@@ -391,7 +391,7 @@ export default function EcommercePedidosPage() {
             color: paused ? RED : "var(--adm-text2)" }}
         >
           {paused ? <PowerOff size={15} /> : <Power size={15} />}
-          {paused ? `Cerrada · ${fmtUntil(pausedUntil)}` : "Cerrar web"}
+          {paused ? `Cerrada · ${isIndefClose(pausedUntil) ? "indefinido" : fmtUntil(pausedUntil)}` : "Cerrar web"}
         </button>
         {(customDomain || storeSlug) && (
           <a
