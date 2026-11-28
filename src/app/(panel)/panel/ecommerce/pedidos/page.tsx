@@ -167,7 +167,7 @@ export default function EcommercePedidosPage() {
   }, [restaurantId]);
   useEffect(() => { loadPause(); }, [loadPause]);
 
-  async function applyPause(opts: { minutes?: number; restOfDay?: boolean; reopen?: boolean }) {
+  async function applyPause(opts: { minutes?: number; restOfDay?: boolean; indefinite?: boolean; reopen?: boolean }) {
     if (!restaurantId || pauseBusy) return;
     setPauseBusy(true);
     try {
@@ -179,7 +179,7 @@ export default function EcommercePedidosPage() {
       if (!res.ok) { toast.error(d.error || "No se pudo aplicar"); setPauseBusy(false); return; }
       setPaused(!!d.paused); setPausedUntil(d.until || null);
       setPauseOpen(false);
-      toast.success(opts.reopen ? "Web reabierta" : `Web cerrada hasta las ${fmtUntil(d.until)}`);
+      toast.success(opts.reopen ? "Web reabierta" : `Web cerrada ${pauseUntilText(d.until)}`);
     } catch { toast.error("Error de conexión"); }
     setPauseBusy(false);
   }
@@ -384,7 +384,7 @@ export default function EcommercePedidosPage() {
         </div>
         <button
           onClick={() => setPauseOpen(true)}
-          title={paused ? `Web cerrada hasta las ${fmtUntil(pausedUntil)}` : "Cerrar la web momentáneamente"}
+          title={paused ? `Web cerrada ${pauseUntilText(pausedUntil)}` : "Cerrar la web momentáneamente"}
           style={{ ...iconBtn, width: "auto", padding: "0 12px", gap: 6, fontFamily: FB, fontSize: "0.82rem", fontWeight: 700,
             borderColor: paused ? RED : "var(--adm-card-border)",
             background: paused ? `${RED}14` : "var(--adm-hover)",
@@ -560,9 +560,9 @@ export default function EcommercePedidosPage() {
 
 function PauseModal({ paused, until, busy, onClose, onPause, onReopen }: {
   paused: boolean; until: string | null; busy: boolean;
-  onClose: () => void; onPause: (o: { minutes?: number; restOfDay?: boolean }) => void; onReopen: () => void;
+  onClose: () => void; onPause: (o: { minutes?: number; restOfDay?: boolean; indefinite?: boolean }) => void; onReopen: () => void;
 }) {
-  const [sel, setSel] = useState<"30" | "60" | "day">("60");
+  const [sel, setSel] = useState<"30" | "60" | "day" | "indef">("60");
   useEffect(() => { const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, []);
 
   // El portal debe montarse dentro del contenedor con las variables de tema
@@ -570,10 +570,11 @@ function PauseModal({ paused, until, busy, onClose, onPause, onReopen }: {
   if (typeof document === "undefined") return null;
   const target = document.querySelector(".theme-dark, .theme-light") ?? document.body;
 
-  const opts: { key: "30" | "60" | "day"; label: string; sub: string }[] = [
+  const opts: { key: "30" | "60" | "day" | "indef"; label: string; sub: string }[] = [
     { key: "30", label: "30 minutos", sub: "Pausa corta" },
     { key: "60", label: "1 hora", sub: "Pausa estándar" },
     { key: "day", label: "El resto del día", sub: "Hasta las 23:59" },
+    { key: "indef", label: "Hasta que reabra", sub: "Cierre indefinido" },
   ];
 
   return createPortal(
@@ -594,7 +595,7 @@ function PauseModal({ paused, until, busy, onClose, onPause, onReopen }: {
             <div style={{ display: "flex", alignItems: "center", gap: 8, background: `${RED}10`, border: `1px solid ${RED}33`, borderRadius: 12, padding: "12px 14px", margin: "10px 0 18px" }}>
               <Clock size={16} color={RED} />
               <span style={{ fontSize: "0.88rem", color: "var(--adm-text)", fontWeight: 600 }}>
-                La web está cerrada hasta las <b>{fmtUntil(until)}</b>.
+                {isIndefClose(until) ? <>La web está cerrada <b>indefinidamente</b>.</> : <>La web está cerrada hasta las <b>{fmtUntil(until)}</b>.</>}
               </span>
             </div>
             <p style={{ fontSize: "0.8rem", color: "var(--adm-text3)", margin: "0 0 18px" }}>
@@ -607,7 +608,7 @@ function PauseModal({ paused, until, busy, onClose, onPause, onReopen }: {
         ) : (
           <>
             <p style={{ fontSize: "0.82rem", color: "var(--adm-text2)", margin: "10px 0 16px" }}>
-              La tienda quedará cerrada para nuevos pedidos durante el tiempo que elijas. Se reabre sola al terminar.
+              La tienda quedará cerrada para nuevos pedidos. {sel === "indef" ? "Queda cerrada hasta que la reabras a mano." : "Se reabre sola al terminar el tiempo que elijas."}
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
               {opts.map((o) => (
@@ -625,7 +626,7 @@ function PauseModal({ paused, until, busy, onClose, onPause, onReopen }: {
                 </button>
               ))}
             </div>
-            <button onClick={() => onPause(sel === "day" ? { restOfDay: true } : { minutes: sel === "30" ? 30 : 60 })} disabled={busy}
+            <button onClick={() => onPause(sel === "indef" ? { indefinite: true } : sel === "day" ? { restOfDay: true } : { minutes: sel === "30" ? 30 : 60 })} disabled={busy}
               style={{ width: "100%", padding: "13px", borderRadius: 12, border: "none", background: RED, color: "#fff", fontWeight: 800, fontSize: "0.92rem", cursor: busy ? "default" : "pointer", opacity: busy ? 0.6 : 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
               <PowerOff size={16} /> {busy ? "…" : "Cerrar la web"}
             </button>
@@ -976,6 +977,14 @@ const iconBtn: React.CSSProperties = { width: 38, height: 38, borderRadius: 10, 
 function fmtUntil(wall: string | null): string {
   if (!wall || wall.length < 16) return "";
   return wall.slice(11, 16);
+}
+/** El cierre es indefinido (centinela lejano del route de pausa). */
+function isIndefClose(wall: string | null): boolean {
+  return !!wall && wall.slice(0, 4) === "2999";
+}
+/** Texto del "hasta cuándo" de un cierre (indefinido o una hora). */
+function pauseUntilText(wall: string | null): string {
+  return isIndefClose(wall) ? "indefinidamente" : `hasta las ${fmtUntil(wall)}`;
 }
 const inp: React.CSSProperties = { width: "100%", padding: "8px 10px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "var(--adm-input, var(--adm-card))", color: "var(--adm-text)", fontFamily: FB, fontSize: "0.82rem", outline: "none" };
 function viewBtn(on: boolean): React.CSSProperties {
