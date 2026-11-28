@@ -18,6 +18,9 @@ export function encryptEcommerceSecrets(cfg: EcommerceConfig): EcommerceConfig {
   if (out?.meta?.adsToken) {
     out = { ...out, meta: { ...out.meta, adsToken: encryptSecret(out.meta.adsToken) } };
   }
+  if (out?.tuu?.secretKey) {
+    out = { ...out, tuu: { ...out.tuu, secretKey: encryptSecret(out.tuu.secretKey) } };
+  }
   return out;
 }
 
@@ -36,6 +39,9 @@ export function decryptEcommerceSecrets<T extends EcommerceConfig | null | undef
   }
   if (out.meta?.adsToken) {
     out = { ...out, meta: { ...out.meta, adsToken: decryptSecret(out.meta.adsToken) } };
+  }
+  if (out.tuu?.secretKey) {
+    out = { ...out, tuu: { ...out.tuu, secretKey: decryptSecret(out.tuu.secretKey) } };
   }
   return out as T;
 }

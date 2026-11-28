@@ -1926,6 +1926,10 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
   const [mpEnv, setMpEnv] = useState("sandbox");
   const [mpToken, setMpToken] = useState("");
   const [mpPublic, setMpPublic] = useState("");
+  // TUU (Haulmer) Pago Online
+  const [tuuEnv, setTuuEnv] = useState("sandbox");
+  const [tuuAccount, setTuuAccount] = useState("");
+  const [tuuSecret, setTuuSecret] = useState("");
   // Uber Direct
   const [ubCustomer, setUbCustomer] = useState("");
   const [ubClient, setUbClient] = useState("");
@@ -2011,6 +2015,7 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
     setWpEnv(c.webpay?.env || "integration"); setWpCode(c.webpay?.commerceCode || ""); setWpKey(c.webpay?.apiKey || "");
     setFlEnv(c.flow?.env || "sandbox"); setFlKey(c.flow?.apiKey || ""); setFlSecret(c.flow?.secretKey || "");
     setMpEnv(c.mercadopago?.env || "sandbox"); setMpToken(c.mercadopago?.accessToken || ""); setMpPublic(c.mercadopago?.publicKey || "");
+    setTuuEnv(c.tuu?.env || "sandbox"); setTuuAccount(c.tuu?.accountId || ""); setTuuSecret(c.tuu?.secretKey || "");
     setUbCustomer(c.uberDirect?.customerId || ""); setUbClient(c.uberDirect?.clientId || ""); setUbSecret(c.uberDirect?.clientSecret || ""); setUbSigning(c.uberDirect?.signingKey || "");
     setPyEnv(c.pedidosya?.env || "sandbox"); setPyClient(c.pedidosya?.clientId || ""); setPySecret(c.pedidosya?.clientSecret || "");
     setGmapsKey(c.googleMaps?.apiKey || "");
@@ -2037,6 +2042,7 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
       webpay: { env: wpEnv as "integration" | "production", commerceCode: wpCode.trim() || undefined, apiKey: wpKey.trim() || undefined },
       flow: { env: flEnv as "sandbox" | "production", apiKey: flKey.trim() || undefined, secretKey: flSecret.trim() || undefined },
       mercadopago: { env: mpEnv as "sandbox" | "production", accessToken: mpToken.trim() || undefined, publicKey: mpPublic.trim() || undefined },
+      tuu: { env: tuuEnv as "sandbox" | "production", accountId: tuuAccount.trim() || undefined, secretKey: tuuSecret.trim() || undefined },
       uberDirect: { customerId: ubCustomer.trim() || undefined, clientId: ubClient.trim() || undefined, clientSecret: ubSecret.trim() || undefined, signingKey: ubSigning.trim() || undefined },
       pedidosya: { env: pyEnv as "sandbox" | "production", clientId: pyClient.trim() || undefined, clientSecret: pySecret.trim() || undefined },
       googleMaps: { apiKey: gmapsKey.trim() || undefined },
@@ -2111,6 +2117,13 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
             <EnvSelect label="Ambiente" value={mpEnv} onChange={setMpEnv} options={[{ value: "sandbox", label: "Sandbox (pruebas)" }, { value: "production", label: "Producción" }]} />
             <Input label="Access Token" value={mpToken} onChange={setMpToken} placeholder="APP_USR-... o TEST-..." type="password" />
             <Input label="Public Key (opcional)" value={mpPublic} onChange={setMpPublic} placeholder="APP_USR-... o TEST-..." />
+          </IntegrationGroup>
+
+          <IntegrationGroup title="TUU (Haulmer)" sub="Pago online con tarjeta" ok={st.tuu}>
+            <EnvSelect label="Ambiente" value={tuuEnv} onChange={setTuuEnv} options={[{ value: "sandbox", label: "Sandbox (pruebas)" }, { value: "production", label: "Producción" }]} />
+            <Input label="Account ID" value={tuuAccount} onChange={setTuuAccount} placeholder="62224230" />
+            <Input label="Llave Secreta" value={tuuSecret} onChange={setTuuSecret} placeholder="llave secreta de TUU" type="password" />
+            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "4px 0 0", lineHeight: 1.5 }}>Callback (server-to-server) que recibe el resultado:<br /><code style={{ color: "#a78bfa", wordBreak: "break-all" }}>https://quierocomer.com/api/ecommerce/tuu/callback</code></p>
           </IntegrationGroup>
 
           <IntegrationGroup title="Uber Direct" sub="Delivery con courier bajo demanda" ok={st.uberDirect}>

@@ -34,6 +34,7 @@ const PAY_META: Record<string, { label: string; hint: string; Icon: any; online?
   webpay: { label: "Webpay", hint: "Paga online con tarjeta", Icon: CreditCard, online: true },
   flow: { label: "Flow", hint: "Paga online (tarjetas, transferencia)", Icon: Wallet, online: true },
   mercadopago: { label: "MercadoPago", hint: "Paga online con MercadoPago", Icon: Wallet, online: true },
+  tuu: { label: "TUU", hint: "Paga online con tarjeta", Icon: CreditCard, online: true },
   efectivo: { label: "Efectivo", hint: "Pagas al recibir/retirar", Icon: Banknote },
   transferencia: { label: "Transferencia", hint: "Coordinas la transferencia", Icon: ArrowLeftRight },
   tarjeta: { label: "Tarjeta", hint: "Pagas con tarjeta al recibir", Icon: CreditCard },
@@ -272,7 +273,8 @@ export default function CheckoutForm({ tenant, basePath }: { tenant: StoreTenant
   // La verificación por código SOLO se exige cuando el email es obligatorio (Flow o
   // cupón). Para el resto de métodos el correo es opcional (para el comprobante) y no
   // requiere verificarse — así no molesta al recargar / volver del medio de pago.
-  const emailReady = emailNeeded ? emailVerifiedOk : true;
+  // TUU requiere un email (se lo pasamos a la pasarela) pero NO verificación por código.
+  const emailReady = emailNeeded ? emailVerifiedOk : (payment === "tuu" ? emailOk : true);
   // Descuento en vivo: si el cupón NO incluye delivery, el fee de despacho no entra
   // en la base (se cobra completo y el descuento es solo sobre la comida).
   const discount = coupon ? computeDiscount(coupon, subtotal, deliveryFee) : 0;
@@ -569,7 +571,7 @@ export default function CheckoutForm({ tenant, basePath }: { tenant: StoreTenant
                   <p className="mt-1 text-xs text-red-600">{PHONE_CL_ERROR}</p>
                 ) : null}
               </Field>
-              <Field label={emailNeeded ? "Email *" : "Email"}>
+              <Field label={emailNeeded || payment === "tuu" ? "Email *" : "Email"}>
                 <input id="qc-email" value={email} onChange={(e) => onEmailChange(e.target.value)} inputMode="email" placeholder="tu@email.com"
                   className={`w-full rounded-xl border px-3 py-2.5 text-sm outline-none ${emailNeeded && emailVerifiedOk ? "border-green-400 bg-green-50" : "border-gray-200 focus:border-gray-400"}`} />
                 {emailNeeded && emailOk ? (
@@ -589,6 +591,7 @@ export default function CheckoutForm({ tenant, basePath }: { tenant: StoreTenant
                 ) : null}
                 {otpMsg && <p className={`text-xs mt-1.5 ${otpMsg.includes("incorrecto") || otpMsg.includes("No se pudo") || otpMsg.includes("Error") ? "text-red-500" : "text-gray-500"}`}>{otpMsg}</p>}
                 {emailNeeded && !emailVerifiedOk && !otpMsg && <p className="text-xs text-gray-400 mt-1.5">Necesario para {payment === "flow" ? "pagar con Flow" : "usar el cupón"}. Verifícalo para continuar.</p>}
+                {payment === "tuu" && !emailNeeded && !emailOk && <p className="text-xs text-gray-400 mt-1.5">Necesario para pagar con TUU y recibir tu comprobante.</p>}
               </Field>
               {/* Entrega inline */}
               <div className="pt-1 border-t border-gray-100 mt-1">
@@ -827,7 +830,7 @@ export default function CheckoutForm({ tenant, basePath }: { tenant: StoreTenant
             {sending ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
             {sending ? "Procesando…" : onlineSel ? `Ir a pagar · ${clp(finalTotal)}` : `Confirmar pedido · ${clp(finalTotal)}`}
           </button>
-          {onlineSel && <p className="text-center text-xs text-gray-400 -mt-1">Serás redirigido a {payment === "flow" ? "Flow" : "Webpay"} para pagar de forma segura.</p>}
+          {onlineSel && <p className="text-center text-xs text-gray-400 -mt-1">Serás redirigido a {(payment && PAY_META[payment]?.label) || "la pasarela"} para pagar de forma segura.</p>}
           </div>
         </div>
       )}
