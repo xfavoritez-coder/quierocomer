@@ -393,7 +393,9 @@ export default function PosHomePage() {
   }, [])
 
   // Si Mesas queda apagado para el local, no dejar la pestaña 'mesas' activa.
-  useEffect(() => { if (!posFeat.tables && tab === 'mesas') selectTab('todos') }, [posFeat.tables, tab, selectTab])
+  // Sin Mesas no tiene sentido separar "Todos" de "Pedidos": se oculta la barra de
+  // pestañas y se muestra directo la vista de Pedidos (delivery).
+  useEffect(() => { if (!posFeat.tables && tab !== 'delivery') selectTab('delivery') }, [posFeat.tables, tab, selectTab])
 
   const handleReportesStateChange = useCallback((tab: string, from: string, to: string, chart: string, branch: string) => {
     const params = new URLSearchParams({ tab, from, to, chart, branch })
@@ -655,8 +657,8 @@ export default function PosHomePage() {
               ) : null}
             </div>
 
-            {/* Desktop: tabs centrados — siempre visibles */}
-            {isDesktop && (
+            {/* Desktop: tabs centrados — ocultos si el local no usa Mesas (una sola vista). */}
+            {isDesktop && posFeat.tables && (
               <div className="pos-tabs-bar" style={{ flexShrink: 0, position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}>
                 {visibleTabs.map(t => (
                   <button
@@ -684,8 +686,8 @@ export default function PosHomePage() {
         </div>
 
 
-      {/* ── Tabs mobile: Todos · Pedidos · Mesas — oculto en inner pages ── */}
-      {!isDesktop && !innerPage && (
+      {/* ── Tabs mobile: Todos · Pedidos · Mesas — oculto en inner pages y si no usa Mesas ── */}
+      {!isDesktop && !innerPage && posFeat.tables && (
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           padding: '8px 0', background: 'var(--bg)', borderBottom: '1px solid var(--line)',
