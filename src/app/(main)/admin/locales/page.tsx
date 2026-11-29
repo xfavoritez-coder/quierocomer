@@ -2434,15 +2434,30 @@ function WalletSection({ restaurantId }: { restaurantId: string }) {
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [exempt, setExempt] = useState(false);
+  const [exemptSaving, setExemptSaving] = useState(false);
 
   const load = async () => {
     try {
       const r = await fetch(`/api/admin/locales/${restaurantId}/wallet`);
       const d = await r.json();
-      if (r.ok) { setBalance(d.balance ?? 0); setTxns(d.txns || []); }
+      if (r.ok) { setBalance(d.balance ?? 0); setTxns(d.txns || []); setExempt(d.exempt === true); }
     } catch { /* noop */ }
   };
-  useEffect(() => { setBalance(null); setTxns([]); setAmount(""); setNote(""); setMsg(null); load(); /* eslint-disable-next-line */ }, [restaurantId]);
+  useEffect(() => { setBalance(null); setTxns([]); setAmount(""); setNote(""); setMsg(null); setExempt(false); load(); /* eslint-disable-next-line */ }, [restaurantId]);
+
+  const toggleExempt = async () => {
+    const next = !exempt;
+    setExemptSaving(true); setMsg(null);
+    try {
+      const r = await fetch(`/api/admin/locales/${restaurantId}/wallet`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ exempt: next }) });
+      const d = await r.json();
+      if (!r.ok) { setMsg(d.error || "No se pudo guardar"); setExemptSaving(false); return; }
+      setExempt(d.exempt === true);
+      setMsg(d.exempt ? "Marcado: no requiere saldo" : "Ahora requiere saldo");
+    } catch { setMsg("Error de conexión"); }
+    setExemptSaving(false);
+  };
 
   const topUp = async (amt: number) => {
     if (!amt) { setMsg("Monto inválido"); return; }
@@ -2477,9 +2492,30 @@ function WalletSection({ restaurantId }: { restaurantId: string }) {
         </div>
         <div style={{ textAlign: "right" }}>
           <div style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", textTransform: "uppercase", letterSpacing: "0.5px" }}>Saldo actual</div>
-          <div style={{ fontFamily: F, fontSize: "1.6rem", fontWeight: 800, color: (balance ?? 0) <= 0 ? "#ff6b6b" : "#4ade80" }}>{balance == null ? "…" : clpAdmin(balance)}</div>
+          <div style={{ fontFamily: F, fontSize: "1.6rem", fontWeight: 800, color: exempt ? "#666" : ((balance ?? 0) <= 0 ? "#ff6b6b" : "#4ade80") }}>{balance == null ? "…" : clpAdmin(balance)}</div>
         </div>
       </div>
+
+      {/* "No requiere saldo": exime al local del saldo prepago (paga couriers directo). */}
+      <button onClick={toggleExempt} disabled={exemptSaving} style={{
+        display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left",
+        background: exempt ? "rgba(74,222,128,0.08)" : "#0d0d0d",
+        border: `1px solid ${exempt ? "rgba(74,222,128,0.45)" : "#2A2A2A"}`,
+        borderRadius: 10, padding: "10px 14px", marginBottom: 14, cursor: exemptSaving ? "default" : "pointer",
+      }}>
+        <span style={{
+          width: 40, height: 22, borderRadius: 999, flexShrink: 0, position: "relative",
+          background: exempt ? "#4ade80" : "#3a3a3a", transition: "background .15s",
+        }}>
+          <span style={{ position: "absolute", top: 2, left: exempt ? 20 : 2, width: 18, height: 18, borderRadius: "50%", background: "#fff", transition: "left .15s" }} />
+        </span>
+        <span style={{ flex: 1 }}>
+          <span style={{ display: "block", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, color: exempt ? "#4ade80" : "#fff" }}>No requiere saldo</span>
+          <span style={{ display: "block", fontFamily: F, fontSize: "0.68rem", color: "#999", marginTop: 1, lineHeight: 1.4 }}>
+            El local paga los couriers directo (contrato propio); no se le exige ni cobra el saldo prepago al pedir Uber / PedidosYa.
+          </span>
+        </span>
+      </button>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d-]/g, ""))} placeholder="Monto (ej: 15000)" inputMode="numeric"

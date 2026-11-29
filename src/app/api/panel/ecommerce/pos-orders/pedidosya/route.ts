@@ -4,6 +4,7 @@ import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
 import { pyaSettingsFor, pyaCreateShipping, pyaCancelShipping } from "@/lib/ecommerce/pedidosya";
 import { chargeWallet, refundWallet } from "@/lib/ecommerce/deliveryWallet";
 import { getSurchargeTiers, computeSurcharge } from "@/lib/ecommerce/deliverySurcharge";
+import { parseEcommerceConfig } from "@/lib/ecommerce/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,8 +35,10 @@ export async function POST(req: NextRequest) {
   if (!order.addressLine || !order.customerPhone) return NextResponse.json({ error: "El pedido no tiene dirección o teléfono de entrega" }, { status: 400 });
 
   // Billetera prepaga: requiere saldo para solicitar el repartidor externo.
+  // Salvo que el local esté exento ("No requiere saldo": paga el courier directo).
+  const exempt = parseEcommerceConfig(order.restaurant.ecommerceConfig).deliveryWalletExempt === true;
   const balance = order.restaurant.deliveryBalance ?? 0;
-  if (balance <= 0) return NextResponse.json({ error: "Sin saldo para delivery. Recarga tu saldo para solicitar repartidores externos." }, { status: 402 });
+  if (!exempt && balance <= 0) return NextResponse.json({ error: "Sin saldo para delivery. Recarga tu saldo para solicitar repartidores externos." }, { status: 402 });
 
   // Claim atómico: evita que clics rápidos creen varios envíos PedidosYa.
   const claim = await prisma.posOrder.updateMany({

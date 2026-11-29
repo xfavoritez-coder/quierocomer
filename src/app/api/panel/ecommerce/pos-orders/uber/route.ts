@@ -4,6 +4,7 @@ import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
 import { uberSettingsFor, uberCreateDelivery, uberCancelDelivery, uberCreateQuote, uberQuoteErrorEs, type CreateDeliveryParams } from "@/lib/ecommerce/uberDirect";
 import { chargeWallet, refundWallet } from "@/lib/ecommerce/deliveryWallet";
 import { getSurchargeTiers, computeSurcharge } from "@/lib/ecommerce/deliverySurcharge";
+import { parseEcommerceConfig } from "@/lib/ecommerce/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,10 +47,11 @@ export async function GET(req: NextRequest) {
   });
   if (!res.ok) return NextResponse.json({ error: uberQuoteErrorEs(res.error) }, { status: 502 });
   const balance = order.restaurant.deliveryBalance ?? 0;
+  const exempt = parseEcommerceConfig(order.restaurant.ecommerceConfig).deliveryWalletExempt === true;
   // El recargo de plataforma siempre se descuenta del saldo al pedir el repartidor.
   const surcharge = computeSurcharge(await getSurchargeTiers(), res.fee ?? 0);
   const total = (res.fee ?? 0) + surcharge;
-  return NextResponse.json({ ok: true, fee: res.fee, surcharge, total, durationMin: res.durationMin ?? null, quoteId: res.quoteId ?? null, balance, sufficient: res.fee == null || balance >= total });
+  return NextResponse.json({ ok: true, fee: res.fee, surcharge, total, durationMin: res.durationMin ?? null, quoteId: res.quoteId ?? null, balance, exempt, sufficient: exempt || res.fee == null || balance >= total });
 }
 
 /** POST → solicita repartidor Uber Direct para un PosOrder. Body { restaurantId, id, quoteId? } */
@@ -69,11 +71,13 @@ export async function POST(req: NextRequest) {
   if (order.pyaShippingId) return NextResponse.json({ error: "Este pedido ya tiene PedidosYa" }, { status: 409 });
 
   // Billetera prepaga: debe haber saldo suficiente para cubrir el despacho + el recargo.
+  // Salvo que el local esté exento ("No requiere saldo": paga el courier directo).
   const tiers = await getSurchargeTiers();
   const balance = order.restaurant.deliveryBalance ?? 0;
+  const exempt = parseEcommerceConfig(order.restaurant.ecommerceConfig).deliveryWalletExempt === true;
   const expectedTotal = expectedFee > 0 ? expectedFee + computeSurcharge(tiers, expectedFee) : 0;
-  if (balance <= 0) return NextResponse.json({ error: "Sin saldo para delivery. Recarga tu saldo para solicitar repartidores externos." }, { status: 402 });
-  if (expectedTotal > 0 && balance < expectedTotal) return NextResponse.json({ error: `Saldo insuficiente. El despacho + recargo cuesta ${expectedTotal.toLocaleString("es-CL")} y tu saldo es ${balance.toLocaleString("es-CL")}.` }, { status: 402 });
+  if (!exempt && balance <= 0) return NextResponse.json({ error: "Sin saldo para delivery. Recarga tu saldo para solicitar repartidores externos." }, { status: 402 });
+  if (!exempt && expectedTotal > 0 && balance < expectedTotal) return NextResponse.json({ error: `Saldo insuficiente. El despacho + recargo cuesta ${expectedTotal.toLocaleString("es-CL")} y tu saldo es ${balance.toLocaleString("es-CL")}.` }, { status: 402 });
 
   // Validaciones de datos ANTES de reservar el claim: si fallan después, dejarían el
   // pedido colgado en "PENDING" sin liberar (y el POS mostraría "Uber en camino" en falso).

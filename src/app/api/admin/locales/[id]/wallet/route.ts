@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth, isSuperAdmin } from "@/lib/adminAuth";
-import { getBalance, listTxns, topUpWallet } from "@/lib/ecommerce/deliveryWallet";
+import { getBalance, listTxns, topUpWallet, isWalletExempt, setWalletExempt } from "@/lib/ecommerce/deliveryWallet";
 
 export const runtime = "nodejs";
 
@@ -11,8 +11,20 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (authErr) return authErr;
   if (!isSuperAdmin(req)) return NextResponse.json({ error: "Solo superadmin" }, { status: 403 });
   const { id } = await params;
-  const [balance, txns] = await Promise.all([getBalance(id), listTxns(id, 60)]);
-  return NextResponse.json({ balance, txns });
+  const [balance, txns, exempt] = await Promise.all([getBalance(id), listTxns(id, 60), isWalletExempt(id)]);
+  return NextResponse.json({ balance, txns, exempt });
+}
+
+/** PATCH { exempt } → marca el local como "No requiere saldo" (o lo revierte). Solo superadmin. */
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const authErr = checkAdminAuth(req);
+  if (authErr) return authErr;
+  if (!isSuperAdmin(req)) return NextResponse.json({ error: "Solo superadmin" }, { status: 403 });
+  const { id } = await params;
+  const body = await req.json().catch(() => null);
+  const exempt = body?.exempt === true;
+  await setWalletExempt(id, exempt);
+  return NextResponse.json({ ok: true, exempt });
 }
 
 /** POST { amount, note? } → recarga (o ajusta) el saldo del local. Solo superadmin.

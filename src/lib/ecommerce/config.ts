@@ -158,6 +158,7 @@ export interface EcommerceConfig {
   whatsapp?: WhatsAppCreds;
   ubereats?: UberEatsCreds;
   showWebpayToken?: boolean; // mostrar el token de la transacción en Pedidos → Historial (para certificación Transbank)
+  deliveryWalletExempt?: boolean; // "No requiere saldo": el local paga los couriers directo; no se le exige ni cobra el saldo prepago.
 }
 
 /** Ajustes del pilar Centro de pedidos (Restaurant.centroPedidosConfig, JSON). */

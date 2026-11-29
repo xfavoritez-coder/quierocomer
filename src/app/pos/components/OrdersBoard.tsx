@@ -230,7 +230,7 @@ function PosCourierActions({ order, restaurantId, uberEnabled, pedidosyaEnabled,
 }) {
   const [busy, setBusy] = useState(false)
   const [quoting, setQuoting] = useState(false)
-  type Quote = { fee: number | null; surcharge: number; total: number; durationMin: number | null; quoteId: string | null; balance: number; sufficient: boolean }
+  type Quote = { fee: number | null; surcharge: number; total: number; durationMin: number | null; quoteId: string | null; balance: number; sufficient: boolean; exempt: boolean }
   const [quote, setQuote] = useState<Quote | null>(null)
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
   const hasUber = !!order.uberDeliveryId
@@ -244,7 +244,7 @@ function PosCourierActions({ order, restaurantId, uberEnabled, pedidosyaEnabled,
     try {
       const q = await fetch(`/api/panel/ecommerce/pos-orders/uber?restaurantId=${restaurantId}&id=${order.id}`).then(r => r.json()).catch(() => null)
       if (!q || q.error) { window.alert(q?.error || 'No se pudo cotizar el despacho Uber'); return }
-      setQuote({ fee: q.fee ?? null, surcharge: q.surcharge ?? 0, total: q.total ?? (q.fee ?? 0), durationMin: q.durationMin ?? null, quoteId: q.quoteId ?? null, balance: q.balance ?? 0, sufficient: q.sufficient !== false })
+      setQuote({ fee: q.fee ?? null, surcharge: q.surcharge ?? 0, total: q.total ?? (q.fee ?? 0), durationMin: q.durationMin ?? null, quoteId: q.quoteId ?? null, balance: q.balance ?? 0, sufficient: q.sufficient !== false, exempt: q.exempt === true })
     } catch { window.alert('Error de conexión al cotizar') } finally { setQuoting(false) }
   }
   async function confirmUber() {
@@ -306,7 +306,7 @@ function PosCourierActions({ order, restaurantId, uberEnabled, pedidosyaEnabled,
 // Modal de cotización de Uber Direct (estilo POS QuieroComer).
 function UberQuoteModal({ order, quote, busy, onConfirm, onClose }: {
   order: PosOrderLite
-  quote: { fee: number | null; surcharge: number; total: number; durationMin: number | null; balance: number; sufficient: boolean }
+  quote: { fee: number | null; surcharge: number; total: number; durationMin: number | null; balance: number; sufficient: boolean; exempt?: boolean }
   busy: boolean
   onConfirm: () => void
   onClose: () => void
@@ -331,14 +331,23 @@ function UberQuoteModal({ order, quote, busy, onConfirm, onClose }: {
           {quote.durationMin != null && <div style={{ fontSize: 13, color: 'var(--ink-3)', marginTop: 8 }}>🛵 Llega al local en ~{quote.durationMin} min</div>}
         </div>
         <div style={{ fontSize: 12, color: 'var(--ink-4)', textAlign: 'center', marginBottom: 12 }}>Pedido {ref}</div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 12px', borderRadius: 10, background: quote.sufficient ? 'var(--sunk)' : 'rgba(239,68,68,0.1)', marginBottom: 14 }}>
-          <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>Saldo para delivery</span>
-          <span style={{ fontSize: 15, fontWeight: 800, fontFamily: 'var(--mono)', color: quote.sufficient ? 'var(--ink)' : '#dc2626' }}>{clp(quote.balance)}</span>
-        </div>
-        {!quote.sufficient && (
-          <div style={{ fontSize: 13, color: '#dc2626', textAlign: 'center', marginBottom: 12, fontWeight: 600 }}>
-            Saldo insuficiente para este despacho. Recarga tu saldo para delivery.
+        {quote.exempt ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 12px', borderRadius: 10, background: 'rgba(74,222,128,0.1)', marginBottom: 14 }}>
+            <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>Saldo para delivery</span>
+            <span style={{ fontSize: 13, fontWeight: 800, color: '#16a34a' }}>No requiere saldo</span>
           </div>
+        ) : (
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 12px', borderRadius: 10, background: quote.sufficient ? 'var(--sunk)' : 'rgba(239,68,68,0.1)', marginBottom: 14 }}>
+              <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>Saldo para delivery</span>
+              <span style={{ fontSize: 15, fontWeight: 800, fontFamily: 'var(--mono)', color: quote.sufficient ? 'var(--ink)' : '#dc2626' }}>{clp(quote.balance)}</span>
+            </div>
+            {!quote.sufficient && (
+              <div style={{ fontSize: 13, color: '#dc2626', textAlign: 'center', marginBottom: 12, fontWeight: 600 }}>
+                Saldo insuficiente para este despacho. Recarga tu saldo para delivery.
+              </div>
+            )}
+          </>
         )}
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={onClose} disabled={busy} style={{ flex: 1, padding: '11px', borderRadius: 10, border: '1px solid var(--line)', background: 'transparent', color: 'var(--ink-2)', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Cancelar</button>
