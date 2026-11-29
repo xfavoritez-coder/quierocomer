@@ -75,11 +75,9 @@ export default function ClientesPage() {
   const [actionLoading, setActionLoading] = useState(false);
 
   const reload = () => {
-    // Esta vista es "Cumpleaños registrados": solo clientes con fecha de cumpleaños.
     if (isDemo) {
-      const demo = DEMO_CLIENTS.filter(c => c.birthDate);
-      setClients(demo);
-      setTotal(demo.length);
+      setClients(DEMO_CLIENTS);
+      setTotal(DEMO_CLIENTS.length);
       setLoading(false);
       return;
     }
@@ -87,7 +85,7 @@ export default function ClientesPage() {
     setLoading(true);
     fetch(`/api/panel/clients?restaurantId=${selectedRestaurantId}`)
       .then(r => r.json())
-      .then(d => { const list = (d.clients || []).filter((c: Client) => c.birthDate); setClients(list); setTotal(list.length); })
+      .then(d => { setClients(d.clients || []); setTotal(d.total || 0); })
       .catch(() => {})
       .finally(() => setLoading(false));
   };
