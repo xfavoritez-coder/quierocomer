@@ -393,9 +393,10 @@ export default function PosHomePage() {
   }, [])
 
   // Si Mesas queda apagado para el local, no dejar la pestaña 'mesas' activa.
-  // Sin Mesas no tiene sentido separar "Todos" de "Pedidos": se oculta la barra de
-  // pestañas y se muestra directo la vista de Pedidos (delivery).
-  useEffect(() => { if (!posFeat.tables && tab !== 'delivery') selectTab('delivery') }, [posFeat.tables, tab, selectTab])
+  // Sin Mesas (tablero nativo) se oculta la barra de pestañas y se muestra una sola
+  // vista con TODOS los pedidos — incluidos los dine-in que llegan de Toteat, que
+  // deben verse aunque no se use el tablero de mesas de QuieroComer.
+  useEffect(() => { if (!posFeat.tables && tab !== 'todos') selectTab('todos') }, [posFeat.tables, tab, selectTab])
 
   const handleReportesStateChange = useCallback((tab: string, from: string, to: string, chart: string, branch: string) => {
     const params = new URLSearchParams({ tab, from, to, chart, branch })
