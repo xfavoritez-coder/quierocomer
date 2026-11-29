@@ -29,7 +29,7 @@ const CHAPTER_MODULE: Partial<Record<ChapterId, InterestModule>> = { carta: "car
 type ChapterQr = { path: (slug: string) => string; kicker: string; title: (name: string) => string; hint: string };
 // QR de la página del local (carta, pedir online, valoraciones…): botón flotante solo en Carta QR.
 // (Se declara antes de CHAPTERS porque el capítulo Accesos lo usa.)
-const QR_LANDING: ChapterQr = { path: (s) => `/${s}`, kicker: "Su página", title: (n) => `La página de ${n}`, hint: "Carta, pedidos online, valoraciones y más, en un solo lugar." };
+const QR_LANDING: ChapterQr = { path: (s) => `/${s}`, kicker: "Su página", title: (n) => `La página de ${n}`, hint: "Carta, Pedidos por WhatsApp, valoraciones y más, en un solo lugar." };
 // El QR de la carta abre directo la carta (?carta=1), sin pasar por la portada del local.
 const QR_CARTA: ChapterQr = { path: (s) => `/qr/${s}?carta=1`, kicker: "Pruébalo en tu celular", title: (n) => `Escanea y abre la carta de ${n}`, hint: "Toca la campana para llamar al garzón y mira esta pantalla." };
 const QR_STORE: ChapterQr = { path: (s) => `/ecommerce/${s}`, kicker: "Haz un pedido de prueba", title: (n) => `La tienda de ${n}`, hint: "Pide desde tu celular (retiro, pago en efectivo) y mira cómo llega aquí. No se cobra nada." };

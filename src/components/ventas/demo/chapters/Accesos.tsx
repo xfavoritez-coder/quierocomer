@@ -13,7 +13,7 @@ export default function Accesos({ data }: ChapterProps) {
   const c = data.color;
   const origin = typeof window !== "undefined" ? window.location.origin : "https://quierocomer.com";
   const links = data.slug ? [
-    { icon: QrCode, title: "Su página", sub: "Carta, pedidos online, valoraciones y más, en un solo lugar.", url: `${origin}/${data.slug}` },
+    { icon: QrCode, title: "Su página", sub: "Carta, Pedidos por WhatsApp, valoraciones y más, en un solo lugar.", url: `${origin}/${data.slug}` },
     { icon: ShoppingBag, title: "Su tienda online", sub: "Para pedir retiro o delivery, sin comisiones.", url: `${origin}/ecommerce/${data.slug}` },
   ] : [];
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();

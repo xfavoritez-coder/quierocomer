@@ -26,7 +26,7 @@ const FEATURE_CONFIG: Partial<Record<Feature, { title: string; desc: string; ico
   suggestions: { title: "Cross-selling", desc: "Sugiere acompañamientos para subir el ticket de cada mesa.", icon: UtensilsCrossed },
   multi_menu: { title: "Multi-carta", desc: "Un QR, múltiples cartas. Ideal para locales con más de un concepto.", icon: LayoutGrid },
   print_menu: { title: "Carta imprimible", desc: "Exporta tu carta en PDF con diseño profesional para imprimir.", icon: FileText },
-  online_ordering: { title: "Pedidos Online", desc: "Activa tu carta de pedidos online para que tus clientes hagan sus pedidos y te lo envíen listo por WhatsApp. Sin comisiones ni app de terceros.", icon: ShoppingCart },
+  online_ordering: { title: "Pedidos por WhatsApp", desc: "Activa tu carta de pedidos para que tus clientes hagan sus pedidos y te lo envíen listo por WhatsApp. Sin comisiones ni app de terceros.", icon: ShoppingCart },
 };
 
 interface Props {
