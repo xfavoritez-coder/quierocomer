@@ -2225,7 +2225,6 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
   const tip10 = Math.round(total * 0.1)   // sugerencia de propina: 10% del total
   const grandTotal = total + tipNum        // total a cobrar = cuenta + propina
   const mLabel = (m: string) => payMethods.find(x => x.key === m)?.label ?? m
-  const BILLS = [1000, 2000, 5000, 10000, 20000]
 
   const partsTotal = parts.reduce((s, p) => s + p.amount, 0)
   const remaining = Math.max(0, grandTotal - partsTotal)
@@ -2413,14 +2412,6 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
               )}
             </div>
 
-            {curMethod === 'efectivo' && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-                {BILLS.filter((b) => b >= pendingApplied).slice(0, 4).map((b) => (
-                  <button key={b} onClick={() => setCurReceived(String(b))} style={chipSmall}>{clp(b)}</button>
-                ))}
-              </div>
-            )}
-
             {canSplit && (
               <button onClick={addPart} style={{ width: '100%', padding: '9px', borderRadius: 9, border: '1px dashed var(--amber)', background: 'var(--amber-tint)', color: 'var(--amber-press)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'var(--sans)', marginBottom: 6 }}>
                 + Agregar este pago y dividir ({clp(curAmountNum)}) · resta {clp(remaining - pendingApplied)}
@@ -2523,11 +2514,6 @@ function stagePill(color: string): React.CSSProperties {
     background: color + '18', border: `1px solid ${color}40`,
     color, fontWeight: 700, fontSize: 13, fontFamily: 'var(--sans)',
   }
-}
-
-const chipSmall: React.CSSProperties = {
-  padding: '7px 11px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--sunk)',
-  color: 'var(--ink-2)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--mono)',
 }
 
 const closeXStyle: React.CSSProperties = {
