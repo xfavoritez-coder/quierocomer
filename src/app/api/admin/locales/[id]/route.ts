@@ -207,6 +207,19 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       data.communeSlug = communeData?.communeSlug ?? null
     }
 
+    // Features del POS (Mesas / Arqueo de caja / Cobros): se fusionan en el JSON
+    // centroPedidosConfig preservando el resto de llaves. Solo superadmin.
+    if (isSuperAdmin(req) && body.posFeatures && typeof body.posFeatures === "object") {
+      const cur = await prisma.restaurant.findUnique({ where: { id }, select: { centroPedidosConfig: true } });
+      const base = (cur?.centroPedidosConfig && typeof cur.centroPedidosConfig === "object" && !Array.isArray(cur.centroPedidosConfig))
+        ? { ...(cur.centroPedidosConfig as Record<string, unknown>) } : {};
+      const pf = body.posFeatures as { tables?: boolean; cash?: boolean; charges?: boolean };
+      if (typeof pf.tables === "boolean") base.posTablesEnabled = pf.tables;
+      if (typeof pf.cash === "boolean") base.posCashEnabled = pf.cash;
+      if (typeof pf.charges === "boolean") base.posChargesEnabled = pf.charges;
+      data.centroPedidosConfig = base;
+    }
+
     const restaurant = await prisma.restaurant.update({ where: { id }, data });
     // Invalidar cache del feed si cambiaron campos visibles al usuario
     const feedFields = ['name','phone','website','websiteIsOrderUrl','cartaProvider','instagram','googleMapsUrl','address','logoUrl','isActive'];

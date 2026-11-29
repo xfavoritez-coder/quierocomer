@@ -365,7 +365,7 @@ function OrderCard({
   waitTimeDriver,
   onSelect, onStageChange, onCobro, onBlock, onDismissBlock, onDelifastNoTracking,
   uberEnabled = false, pedidosyaEnabled = false, onCourierChanged, delifastPaused = false,
-  delifastStuck = false,
+  delifastStuck = false, chargesEnabled = true,
 }: {
   order: PosOrderLite
   restaurantId: string
@@ -387,9 +387,11 @@ function OrderCard({
   onCourierChanged?: () => void
   delifastPaused?: boolean
   delifastStuck?: boolean
+  chargesEnabled?: boolean
 }) {
   const isDesktop = useIsDesktop()
-  const paid = isPaid(order)
+  // Si los cobros están apagados, se trata como pagado → sin botón Cobrar ni bloqueo.
+  const paid = isPaid(order) || !chargesEnabled
   const lines = itemLines(order.items)
   const qty = lines.reduce((s, l) => s + l.qty, 0)
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
@@ -814,7 +816,7 @@ function CobroStrip({
 // Exportado para reutilizarlo en el panel derecho de Mesas (mismo componente que
 // el detalle de Todos/Retiro/Delivery → los cajeros ven lo mismo en todas partes).
 export function OrderDetailPanel({
-  order, restaurantId, cajaOpen, stageBusy, delifastEnabled, blocked, onStageChange, onCobro, onBlock, onDismissBlock, onClose, onPaid, navigate, inlineHistory,
+  order, restaurantId, cajaOpen, stageBusy, delifastEnabled, blocked, onStageChange, onCobro, onBlock, onDismissBlock, onClose, onPaid, navigate, inlineHistory, chargesEnabled = true,
 }: {
   order: PosOrderLite
   restaurantId: string
@@ -830,8 +832,10 @@ export function OrderDetailPanel({
   onPaid: () => void
   navigate: (path: string) => void
   inlineHistory?: boolean
+  chargesEnabled?: boolean
 }) {
-  const paid = isPaid(order)
+  // Si los cobros están apagados, se trata como pagado → sin botón Cobrar ni bloqueo.
+  const paid = isPaid(order) || !chargesEnabled
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
   const isDineIn = !isDelivery && (order.saleType === 'dine-in' || order.saleType === 'dinein')
   const isRetiro = !isDelivery && !isDineIn
@@ -1506,7 +1510,7 @@ export function DesktopDetailModal({ children, onClose }: { children: React.Reac
 
 // ── Main component ──────────────────────────────────────────────────
 
-export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersUpdate, refreshRef, onNewOrder }: { restaurantId: string; type: OrderType; allBranches?: BranchInfo[]; onOrdersUpdate?: (orders: PosOrderLite[]) => void; refreshRef?: React.MutableRefObject<() => void>; onNewOrder?: () => void }) {
+export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersUpdate, refreshRef, onNewOrder, chargesEnabled = true, cashEnabled = true }: { restaurantId: string; type: OrderType; allBranches?: BranchInfo[]; onOrdersUpdate?: (orders: PosOrderLite[]) => void; refreshRef?: React.MutableRefObject<() => void>; onNewOrder?: () => void; chargesEnabled?: boolean; cashEnabled?: boolean }) {
   const isDesktop = useIsDesktop()
   const [orders, setOrders] = useState<PosOrderLite[]>([])
   const [delifastEnabled, setDelifastEnabled] = useState(false)
@@ -1595,15 +1599,18 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const navigate = usePosNav()
   const { caja } = usePosCash(restaurantId)
-  const cajaOpen = !!caja
+  // Si el arqueo de caja está apagado, se trata como "siempre abierta" (no exige caja).
+  const cajaOpen = !cashEnabled || !!caja
 
   // Cobrar: si la caja está cerrada se redirige a abrirla; si no, abre el modal.
+  // Si los cobros están apagados, no hay paso de cobro.
   const handleCobro = useCallback((o: PosOrderLite) => {
+    if (!chargesEnabled) return
     setBlockedId(null)
     if (!cajaOpen) { navigate('/pos/caja'); return }
     setCobro(o)
     if (!isDesktop) setSelected(null)
-  }, [cajaOpen, isDesktop, navigate])
+  }, [cajaOpen, isDesktop, navigate, chargesEnabled])
 
   // Intento de avanzar un pedido impago → se intercepta y la tarjeta se pone roja.
   const blockAdvance = useCallback((o: PosOrderLite) => setBlockedId(o.id), [])
@@ -1904,6 +1911,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       onStageChange={changeStage}
       onCobro={handleCobro}
       onBlock={blockAdvance}
+      chargesEnabled={chargesEnabled}
       onDismissBlock={dismissBlock}
       onDelifastNoTracking={handleDelifastNoTracking}
       uberEnabled={uberEnabled}
@@ -2089,6 +2097,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       onStageChange={changeStage}
       onCobro={handleCobro}
       onBlock={blockAdvance}
+      chargesEnabled={chargesEnabled}
       onDismissBlock={dismissBlock}
       onClose={() => setSelected(null)}
       onPaid={() => { setSelected(null); fetchOrders() }}
@@ -2121,6 +2130,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
               onStageChange={changeStage}
               onCobro={handleCobro}
               onBlock={blockAdvance}
+              chargesEnabled={chargesEnabled}
               onDismissBlock={dismissBlock}
               onClose={() => setSelected(null)}
               onPaid={() => { setSelected(null); fetchOrders() }}
@@ -2152,6 +2162,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
             onStageChange={changeStage}
             onCobro={handleCobro}
             onBlock={blockAdvance}
+            chargesEnabled={chargesEnabled}
             onDismissBlock={dismissBlock}
             onClose={() => setSelected(null)}
             onPaid={() => { setSelected(null); fetchOrders() }}

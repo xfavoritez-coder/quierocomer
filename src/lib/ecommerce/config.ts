@@ -200,6 +200,23 @@ export interface CentroPedidosConfig {
   paymentMethods?: PaymentMethodConfig[];
   /** Datos del emisor para la boleta impresa (el RUT sale del timbre, no de aquí). */
   sharkposEmisor?: SharkposEmisor;
+  /** Features del POS que el local puede NO usar aunque tenga el POS encendido.
+   *  Sin definir = activado (comportamiento histórico). Las apaga el superadmin. */
+  posTablesEnabled?: boolean;    // Mesas (tablero de mesas / dine-in)
+  posCashEnabled?: boolean;      // Arqueo de caja (apertura/cierre de turno y caja)
+  posChargesEnabled?: boolean;   // Cobros de pedidos (cobrar/pagar en el POS)
+}
+
+/** Features del POS por local (default TODAS activas). El superadmin puede apagar
+ *  Mesas, Arqueo de caja y/o Cobros aunque el local tenga el pilar POS encendido. */
+export interface PosFeatures { tables: boolean; cash: boolean; charges: boolean }
+export function posFeatures(centro: CentroPedidosConfig | null | undefined): PosFeatures {
+  const c = centro || {};
+  return {
+    tables: c.posTablesEnabled !== false,
+    cash: c.posCashEnabled !== false,
+    charges: c.posChargesEnabled !== false,
+  };
 }
 
 export interface SharkposEmisor {

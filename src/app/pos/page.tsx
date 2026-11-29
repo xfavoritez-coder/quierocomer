@@ -19,6 +19,7 @@ import PosHeader from './components/PosHeader'
 import PosMenuDrawer from './components/PosMenuDrawer'
 import { usePosNav } from './lib/usePosNav'
 import { usePosRestaurant, switchPosBranch } from './lib/usePosRestaurant'
+import { usePosFeatures } from './lib/usePosFeatures'
 import type { PosRestaurant } from './lib/usePosRestaurant'
 import { useIsDesktop } from './lib/useIsDesktop'
 import OrdersBoard, { OrderDetailPanel, CobroModal, DesktopDetailModal } from './components/OrdersBoard'
@@ -221,6 +222,9 @@ export default function PosHomePage() {
 
   const { syncing, ready: syncReady } = usePosSync(restaurantId)
   const { caja: cashSession, step: cajaStep, loading: cashLoading } = usePosCash(restaurantId)
+  // Features del POS que el local puede tener apagadas (Mesas / Arqueo de caja / Cobros).
+  const posFeat = usePosFeatures(restaurantId)
+  const visibleTabs = useMemo(() => TABS.filter(t => t.id !== 'mesas' || posFeat.tables), [posFeat.tables])
   // Sucursales en vista para la cinta de "caja +24h": la seleccionada, o todas en modo "todas".
   const ribbonBranchIds = useMemo(
     () => effectiveBranchMode === 'todas' ? restaurants.map(r => r.id) : [effectiveBranchMode].filter(Boolean),
@@ -246,7 +250,7 @@ export default function PosHomePage() {
     // Los pedidos de internet (ecommerce/Centro) NO pasan por aquí; entran por el
     // webhook y por eso no dependen de la caja. cashSession===null = caja cerrada
     // confirmada por el servidor; mientras carga (cashLoading) no se bloquea.
-    if (!cashLoading && cashSession === null) {
+    if (posFeat.cash && !cashLoading && cashSession === null) {
       toast.warning('Abre la caja para tomar pedidos')
       setInnerPage('caja')
       window.history.replaceState(null, '', '/pos/caja')
@@ -254,7 +258,7 @@ export default function PosHomePage() {
     }
     const id = ++npCounter.current
     setNpOrders(prev => [...prev, { id, open: true, mesa: mesa || null }])
-  }, [cashSession, cashLoading])
+  }, [cashSession, cashLoading, posFeat.cash])
   // Interceptar navegación a tomar-pedido y mesa para abrir modal
   const navigate = useCallback((path: string) => {
     if (path === '/pos/tomar-pedido') { openNewOrder(); return }
@@ -387,6 +391,9 @@ export default function PosHomePage() {
     setInnerPage(null)
     window.history.replaceState(null, '', t === 'todos' ? '/pos' : `/pos?tab=${t}`)
   }, [])
+
+  // Si Mesas queda apagado para el local, no dejar la pestaña 'mesas' activa.
+  useEffect(() => { if (!posFeat.tables && tab === 'mesas') selectTab('todos') }, [posFeat.tables, tab, selectTab])
 
   const handleReportesStateChange = useCallback((tab: string, from: string, to: string, chart: string, branch: string) => {
     const params = new URLSearchParams({ tab, from, to, chart, branch })
@@ -651,7 +658,7 @@ export default function PosHomePage() {
             {/* Desktop: tabs centrados — siempre visibles */}
             {isDesktop && (
               <div className="pos-tabs-bar" style={{ flexShrink: 0, position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}>
-                {TABS.map(t => (
+                {visibleTabs.map(t => (
                   <button
                     key={t.id}
                     className={`pos-tab${tab === t.id ? ' on' : ''}`}
@@ -685,7 +692,7 @@ export default function PosHomePage() {
           flexShrink: 0,
         }}>
           <div className="pos-tabs-bar">
-            {TABS.map(t => (
+            {visibleTabs.map(t => (
               <button
                 key={t.id}
                 className={`pos-tab${tab === t.id ? ' on' : ''}`}
@@ -705,7 +712,7 @@ export default function PosHomePage() {
           (syncReady). Así no parpadea en cada sync incremental ni al cambiar de
           sucursal (mientras sincroniza el nuevo local, syncReady=false → no se
           muestra el falso "caja cerrada"). */}
-      {!isOwner && restaurants.length <= 1 && cashSession === null && syncReady && !cashLoading && (() => {
+      {posFeat.cash && !isOwner && restaurants.length <= 1 && cashSession === null && syncReady && !cashLoading && (() => {
         // Guía del paso pendiente (flujo obligatorio): 1 abrir turno · 2 abrir
         // caja · 4 cerrar turno. (En 3 la caja está abierta → no se muestra.)
         const msg = cajaStep === 1 ? 'Abre el turno para empezar'
@@ -737,7 +744,7 @@ export default function PosHomePage() {
           Aparece cuando la caja de la(s) sucursal(es) en vista lleva 24 h o más
           abierta (olvido de cierre). Es consciente de multi-sucursal: mira la
           sucursal seleccionada, o TODAS en modo "todas". */}
-      {(() => {
+      {posFeat.cash && (() => {
         const now = Date.now()
         const warn = ribbonBranchIds
           .map(id => {
@@ -826,7 +833,7 @@ export default function PosHomePage() {
 
       {/* ── Retiro / Delivery / Todos ── */}
       {(tab === 'delivery' || tab === 'todos') && (
-        <OrdersBoard restaurantId={restaurantId} type={tab} allBranches={allBranches} onOrdersUpdate={handleOrdersUpdate} refreshRef={refreshOrdersRef} onNewOrder={() => openNewOrder()} />
+        <OrdersBoard restaurantId={restaurantId} type={tab} allBranches={allBranches} onOrdersUpdate={handleOrdersUpdate} refreshRef={refreshOrdersRef} onNewOrder={() => openNewOrder()} chargesEnabled={posFeat.charges} cashEnabled={posFeat.cash} />
       )}
 
       {/* ── Mesas en modo Todas: vista multi-sucursal ── */}
@@ -1057,7 +1064,8 @@ export default function PosHomePage() {
           <OrderDetailPanel
             order={mesaCuenta.order}
             restaurantId={restaurantId}
-            cajaOpen={!!cashSession}
+            cajaOpen={!posFeat.cash || !!cashSession}
+            chargesEnabled={posFeat.charges}
             stageBusy={mesaStageBusy}
             delifastEnabled={false}
             blocked={false}
@@ -1086,7 +1094,8 @@ export default function PosHomePage() {
           <OrderDetailPanel
             order={mesaCuenta.order}
             restaurantId={restaurantId}
-            cajaOpen={!!cashSession}
+            cajaOpen={!posFeat.cash || !!cashSession}
+            chargesEnabled={posFeat.charges}
             stageBusy={mesaStageBusy}
             delifastEnabled={false}
             blocked={false}

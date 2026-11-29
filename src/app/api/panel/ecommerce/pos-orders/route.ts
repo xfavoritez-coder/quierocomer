@@ -7,7 +7,7 @@ import { chileTodayYmd, chileDayRangeUtc } from "@/lib/driver/serialize";
 import { dailyOrderNumbers } from "@/lib/kds/dailyNumber";
 import { parseDeliveryConfig } from "@/lib/ecommerce/delivery";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
-import { parseEcommerceConfig, integrationStatus, parseCentroPedidosConfig, effectivePaymentMethods } from "@/lib/ecommerce/config";
+import { parseEcommerceConfig, integrationStatus, parseCentroPedidosConfig, effectivePaymentMethods, posFeatures } from "@/lib/ecommerce/config";
 import { getPlatformSetting } from "@/lib/platformSettings";
 import { mirrorOnlineOrderToCentro } from "@/lib/ecommerce/centroMirror";
 import { markUberOrderReady, denyUberOrder, cancelUberOrder, acceptUberOrder, UBER_DENY_REASONS, type UberDenyReason } from "@/lib/ubereats/client";
@@ -225,13 +225,14 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ order: current, alreadyPaid: true });
     }
     // ── Candado de caja: no se puede COBRAR sin una caja abierta. Todo pedido
-    // cobrado debe pertenecer a una caja (se estampa cashSessionId más abajo). ──
-    const openCaja = await prisma.posCashSession.findFirst({
-      where: { restaurantId, isOpen: true },
-      orderBy: { openedAt: "desc" },
-      select: { id: true },
-    });
-    if (!openCaja) {
+    // cobrado debe pertenecer a una caja (se estampa cashSessionId más abajo).
+    // EXCEPCIÓN: si el local tiene el Arqueo de caja APAGADO, se cobra sin caja
+    // (el cobro no se ancla a ninguna sesión). ──
+    const cashEnabled = posFeatures(parseCentroPedidosConfig(order.restaurant?.centroPedidosConfig)).cash;
+    const openCaja = cashEnabled
+      ? await prisma.posCashSession.findFirst({ where: { restaurantId, isOpen: true }, orderBy: { openedAt: "desc" }, select: { id: true } })
+      : null;
+    if (cashEnabled && !openCaja) {
       return NextResponse.json({ error: "Abre la caja para cobrar", cajaClosed: true }, { status: 409 });
     }
     const tip = Math.max(0, Math.round(Number(body?.tip) || 0));
@@ -284,7 +285,7 @@ export async function PATCH(req: NextRequest) {
         posFactura = { rut, name: s("name"), giro: s("giro"), direccion: s("direccion"), comuna: s("comuna"), ...(s("ciudad") ? { ciudad: s("ciudad") } : {}), ...(s("email") ? { email: s("email") } : {}) };
       }
     }
-    const rawPayload = { ...prevRaw, posPayment: { method, parts, received, tip, change, at: new Date().toISOString(), by, origin: "caja", balance: 0, cashSessionId: openCaja.id }, ...(posFactura ? { posFactura } : {}) };
+    const rawPayload = { ...prevRaw, posPayment: { method, parts, received, tip, change, at: new Date().toISOString(), by, origin: "caja", balance: 0, cashSessionId: openCaja?.id ?? null }, ...(posFactura ? { posFactura } : {}) };
     // Mesa (dine-in): cobrar = cerrar la mesa → marca "entregado" EN EL MISMO update
     // (atómico). Antes el cobro de mesa hacía un PATCH opsStage=delivered aparte; si
     // ese 2º paso fallaba, el pedido quedaba pagado pero sin entregar → desaparecía
@@ -293,7 +294,7 @@ export async function PATCH(req: NextRequest) {
     const deliverNow = isDineIn && order.opsStage !== "delivered";
     const updated = await prisma.posOrder.update({
       where: { id },
-      data: { paidAmount: total, tipAmount: tip, changeAmount: change, rawPayload, cashSessionId: openCaja.id, ...(deliverNow ? { opsStage: "delivered", opsDeliveredAt: new Date() } : {}) },
+      data: { paidAmount: total, tipAmount: tip, changeAmount: change, rawPayload, cashSessionId: openCaja?.id ?? null, ...(deliverNow ? { opsStage: "delivered", opsDeliveredAt: new Date() } : {}) },
     });
     void syncOnlineOrderFromPos(updated).catch(() => {});
     // Boleta SII (SharkPOS): venta recién cobrada → emite en segundo plano (no

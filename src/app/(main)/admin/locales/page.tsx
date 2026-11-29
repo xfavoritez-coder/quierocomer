@@ -1208,6 +1208,12 @@ export default function AdminLocales() {
           </div>
         )}
 
+        {/* Configuración del POS: features que el local puede NO usar aunque tenga
+            el POS encendido (Mesas, Arqueo de caja, Cobros). Solo si el POS está activo. */}
+        {isSuper && detailTab === "pilares" && selected.posEnabled && (
+          <PosFeaturesSection restaurantId={selected.id} />
+        )}
+
         {/* Toggle Módulo APP (panel: Resumen + Notificaciones) — super-admin only. Solo locales con app móvil. */}
         {isSuper && detailTab === "pilares" && (
           <div style={{ padding: "14px 16px", background: selected.appEnabled ? "rgba(99,102,241,0.08)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.appEnabled ? "rgba(99,102,241,0.4)" : "#2A2A2A"}`, borderRadius: 12, marginTop: 8 }}>
@@ -2425,6 +2431,69 @@ function AddBranchBox({ restaurant }: { restaurant: { id: string; name: string }
 
 const clpAdmin = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
 const WALLET_TXN_LABEL: Record<string, string> = { topup: "Recarga", charge: "Despacho", surcharge: "Recargo plataforma", refund: "Reembolso", adjust: "Ajuste" };
+
+// Configuración del POS (superadmin): features que el local puede tener apagadas
+// aunque tenga el pilar POS encendido (Mesas, Arqueo de caja, Cobros).
+function PosFeaturesSection({ restaurantId }: { restaurantId: string }) {
+  const [feat, setFeat] = useState<{ tables: boolean; cash: boolean; charges: boolean } | null>(null);
+  const [saving, setSaving] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFeat(null);
+    fetch(`/api/pos/features?restaurantId=${restaurantId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) setFeat({ tables: d.tables !== false, cash: d.cash !== false, charges: d.charges !== false }); })
+      .catch(() => {});
+  }, [restaurantId]);
+
+  const toggle = async (key: "tables" | "cash" | "charges") => {
+    if (!feat) return;
+    const next = { ...feat, [key]: !feat[key] };
+    setFeat(next); setSaving(key);
+    try {
+      const r = await fetch(`/api/admin/locales/${restaurantId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ posFeatures: { [key]: next[key] } }) });
+      if (!r.ok) { setFeat(feat); alert("Error al guardar"); }
+    } catch { setFeat(feat); alert("Error de conexión"); }
+    setSaving(null);
+  };
+
+  const rows: { key: "tables" | "cash" | "charges"; title: string; desc: string }[] = [
+    { key: "tables", title: "🍽️ Mesas", desc: "Tablero de mesas (salón / dine-in). Apágalo para locales de solo mostrador/delivery." },
+    { key: "cash", title: "💵 Arqueo de caja", desc: "Apertura/cierre de turno y de caja. Apágalo si el local no maneja caja: el POS no exige abrir caja para tomar ni cobrar." },
+    { key: "charges", title: "🧾 Cobros de pedidos", desc: "Cobrar/pagar pedidos en el POS. Apágalo si el cobro se hace por otra vía (ej. Toteat): los pedidos avanzan sin paso de cobro." },
+  ];
+
+  return (
+    <div style={{ padding: "14px 16px", background: "rgba(59,130,246,0.04)", border: "1px solid rgba(59,130,246,0.22)", borderRadius: 12, marginTop: 8 }}>
+      <p style={{ fontFamily: F, fontSize: "0.78rem", fontWeight: 700, color: "#93b4ff", margin: "0 0 2px" }}>Configuración del POS</p>
+      <p style={{ fontFamily: F, fontSize: "0.66rem", color: "#888", margin: "0 0 10px" }}>Un local puede tener POS pero no usar todo. Apaga lo que no necesite.</p>
+      {feat == null ? (
+        <p style={{ fontFamily: F, fontSize: "0.72rem", color: "#777", margin: 0 }}>Cargando…</p>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {rows.map(({ key, title, desc }) => {
+            const on = feat[key];
+            return (
+              <div key={key} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "10px 12px", background: on ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)", border: `1px solid ${on ? "rgba(59,130,246,0.3)" : "#2A2A2A"}`, borderRadius: 10 }}>
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontFamily: F, fontSize: "0.8rem", fontWeight: 600, color: on ? "#cfe0ff" : "#999", margin: 0 }}>{title}</p>
+                  <p style={{ fontFamily: F, fontSize: "0.66rem", color: "#888", margin: "2px 0 0", lineHeight: 1.4 }}>{desc}</p>
+                </div>
+                <button
+                  onClick={() => toggle(key)}
+                  disabled={saving === key}
+                  style={{ width: 44, height: 26, borderRadius: 13, border: "none", cursor: saving === key ? "wait" : "pointer", position: "relative", background: on ? "#3b82f6" : "rgba(255,255,255,0.15)", transition: "background 0.2s", flexShrink: 0, opacity: saving === key ? 0.6 : 1 }}
+                >
+                  <div style={{ width: 20, height: 20, borderRadius: "50%", background: "white", position: "absolute", top: 3, left: on ? 21 : 3, transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.3)" }} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // Saldo para delivery de un local (superadmin): ver saldo, recargar y ver movimientos.
 function WalletSection({ restaurantId }: { restaurantId: string }) {
