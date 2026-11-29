@@ -72,10 +72,8 @@ export default function BrandStore({ brand, representative, basePath, initialPro
 
     // Link con ?coupon= (email de recuperación): el cupón vale en cualquier sucursal de
     // la marca; el cliente elige su sucursal como siempre y el checkout lo aplica solo.
-    const pendingCoupon = capturePendingCouponFromUrl();
-    if (pendingCoupon) {
-      setTimeout(() => toast.success(`Tu cupón ${pendingCoupon} está listo`, { description: "Se aplica automáticamente al pagar, en cualquier sucursal.", duration: 7000 }), 600);
-    }
+    // (El aviso al cliente lo muestra CouponWelcome, en la página de la tienda.)
+    capturePendingCouponFromUrl();
 
     // Marca de una sola sucursal: no tiene sentido pedir que elijan — se liga sola
     // y la tienda se comporta como una normal (el selector de entrega es el de esa

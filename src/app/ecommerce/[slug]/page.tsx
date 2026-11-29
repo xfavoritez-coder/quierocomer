@@ -14,6 +14,7 @@ import AppFlagSync from "@/components/ecommerce/AppFlagSync";
 import AppPushRegister from "@/components/ecommerce/AppPushRegister";
 import AppPushOptIn from "@/components/ecommerce/AppPushOptIn";
 import StoreJsonLd from "@/components/ecommerce/StoreJsonLd";
+import CouponWelcome from "@/components/ecommerce/CouponWelcome";
 import PageHitTracker from "@/components/PageHitTracker";
 
 export const dynamic = "force-dynamic";
@@ -131,6 +132,7 @@ export default async function EcommerceStorePage({ params, searchParams }: { par
             <MetaPixelScript id={brand.metaPixelId ?? representative.tenant.metaPixelId} />
             <PageHitTracker restaurantId={representative.tenant.id} page="ecommerce" />
             <StoreJsonLd tenant={representative.tenant} categories={representative.categories} products={representative.products} />
+            <CouponWelcome restaurantSlug={representative.tenant.slug} color={representative.tenant.primaryColor} />
             <BrandStore brand={brand} representative={representative} basePath="" />
           </>
         );
@@ -165,12 +167,14 @@ export default async function EcommerceStorePage({ params, searchParams }: { par
   const appSync = <>{<AppFlagSync active={fromApp} />}{fromApp && <AppPushRegister restaurantId={data.tenant.id} />}{fromApp && <AppPushOptIn restaurantId={data.tenant.id} brandColor={data.tenant.primaryColor} />}</>;
   // Datos estructurados para que Google muestre las fotos de los productos.
   const jsonLd = <StoreJsonLd tenant={data.tenant} categories={data.categories} products={data.products} />;
+  // Link con ?coupon= (email de recuperación): guarda el cupón y avisa que ya está listo (todos los temas).
+  const couponWelcome = <CouponWelcome restaurantSlug={data.tenant.slug} color={data.tenant.primaryColor} />;
   const effectiveTheme = themeOverride || data.tenant.theme;
   if (effectiveTheme === "modern") {
-    return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}<ModernStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} /></>;
+    return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}{couponWelcome}<ModernStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} /></>;
   }
   if (effectiveTheme === "impact") {
-    return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}<ImpactStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} /></>;
+    return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}{couponWelcome}<ImpactStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} /></>;
   }
-  return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}<StoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} /></>;
+  return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}{couponWelcome}<StoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} /></>;
 }
