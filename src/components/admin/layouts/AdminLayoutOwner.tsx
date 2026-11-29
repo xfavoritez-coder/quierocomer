@@ -85,7 +85,7 @@ function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | nul
     }] : []),
     ...(!isStore && !opts.orderingHidden ? [{
       key: "ordering",
-      label: "Pedidos Online",
+      label: "Pedidos por WhatsApp",
       icon: ShoppingCart,
       items: [
         { icon: ClipboardList, labelKey: "nav_orders", href: `${base}/pedir-online/pedidos` },

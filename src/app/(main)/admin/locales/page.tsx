@@ -1264,7 +1264,7 @@ export default function AdminLocales() {
           <div style={{ padding: "14px 16px", background: visible ? "rgba(99,102,241,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${visible ? "rgba(99,102,241,0.35)" : "#2A2A2A"}`, borderRadius: 12, marginTop: 8 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ flex: 1 }}>
-              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: visible ? "#818cf8" : "white", margin: 0 }}>🛒 Pedidos Online (menú)</p>
+              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: visible ? "#818cf8" : "white", margin: 0 }}>🛒 Pedidos por WhatsApp (menú)</p>
               <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "2px 0 0", lineHeight: 1.4 }}>
                 {visible
                   ? "Visible en el sidebar del local (módulo legacy pedir-online)"
