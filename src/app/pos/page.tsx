@@ -778,12 +778,16 @@ export default function PosHomePage() {
           borderBottom: '1px solid #FECACA',
           padding: '9px 18px', flexShrink: 0,
         }}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2" style={{ flexShrink: 0 }}>
-            <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
-          </svg>
-          <span style={{ color: '#B91C1C', fontWeight: 700, fontSize: 13, fontFamily: 'var(--sans)' }}>
-            {msg}
-          </span>
+          {/* Ícono y texto juntos: en celular el texto se parte en líneas al lado del reloj
+              (antes el reloj quedaba solo arriba) y el botón baja debajo. */}
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0, flex: '0 1 auto' }}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2" style={{ flexShrink: 0, marginTop: 2 }}>
+              <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+            </svg>
+            <span style={{ color: '#B91C1C', fontWeight: 700, fontSize: 13, lineHeight: 1.4, fontFamily: 'var(--sans)' }}>
+              {msg}
+            </span>
+          </div>
           <button
             onClick={goClose}
             style={{ border: 'none', background: '#DC2626', color: '#fff', borderRadius: 8, padding: '6px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--sans)' }}
