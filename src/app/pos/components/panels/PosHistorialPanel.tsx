@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useMemo } from 'react'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import { fmtElapsed } from '../OrderClock'
 import { deliveryPlatformLabel } from '@/lib/pos'
@@ -114,6 +114,71 @@ function DateRangePicker({ fromDate, toDate, today, onFromChange, onToChange, on
   )
 }
 
+// Dropdown-píldora reutilizable para los filtros (tipo de venta / método de pago).
+// Mismo lenguaje visual que el selector de rango: pastilla + menú flotante.
+function FilterPill({ icon, value, options, onChange, allLabel }: {
+  icon: React.ReactNode
+  value: string
+  options: { id: string; label: string }[]
+  onChange: (id: string) => void
+  allLabel: string
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    function handle(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', handle)
+    return () => document.removeEventListener('mousedown', handle)
+  }, [open])
+
+  const active = value !== 'all'
+  const current = options.find(o => o.id === value)
+  const menu = [{ id: 'all', label: allLabel }, ...options]
+
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button
+        onClick={() => setOpen(o => !o)}
+        style={{
+          display: 'flex', alignItems: 'center', gap: 6,
+          fontFamily: F, fontSize: '0.82rem', fontWeight: 600,
+          color: active ? 'var(--amber)' : 'var(--ink-2)',
+          background: active ? 'rgba(222,124,0,.10)' : 'var(--surface)',
+          border: `1px solid ${active ? 'rgba(222,124,0,.38)' : 'var(--line)'}`,
+          borderRadius: 20, padding: '6px 10px', cursor: 'pointer', whiteSpace: 'nowrap',
+        }}
+      >
+        {icon}
+        {active ? (current?.label ?? allLabel) : allLabel}
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      {open && (
+        <div style={{
+          position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 50,
+          background: 'var(--surface)', border: '1px solid var(--line)',
+          borderRadius: 12, boxShadow: '0 4px 16px rgba(0,0,0,.10)',
+          minWidth: 160, padding: '4px 0', overflow: 'hidden auto', maxHeight: 320,
+        }}>
+          {menu.map(o => {
+            const act = o.id === value
+            return (
+              <button key={o.id} onClick={() => { onChange(o.id); setOpen(false) }} style={{
+                display: 'block', width: '100%', textAlign: 'left',
+                fontFamily: F, fontSize: '0.82rem', fontWeight: act ? 700 : 400,
+                color: 'var(--ink)', background: act ? 'var(--sunk)' : 'transparent',
+                border: 'none', padding: '8px 14px', cursor: 'pointer', whiteSpace: 'nowrap',
+              }}>{o.label}</button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // Origen del pedido (por dónde entró): plataforma de delivery, Uber Eats directo,
 // Toteat, tienda ecommerce o tomado a mano en el POS.
 function sourceTag(o: { provider?: string | null; vendorName?: string | null }): { label: string; color: string } {
@@ -154,6 +219,32 @@ interface HistorialOrder {
   rawPayload?: unknown
   _branchName?: string
 }
+
+// Tipo de venta (cómo se despacha): delivery / salón / retiro. Mismo criterio que
+// el chip de la tarjeta.
+function orderTypeKey(o: HistorialOrder): 'delivery' | 'dinein' | 'retiro' {
+  if (o.isDelivery || o.saleType === 'delivery') return 'delivery'
+  if (o.saleType === 'dine-in' || o.saleType === 'dinein') return 'dinein'
+  return 'retiro'
+}
+const TYPE_OPTIONS = [
+  { id: 'delivery', label: 'Delivery' },
+  { id: 'dinein', label: 'Salón' },
+  { id: 'retiro', label: 'Retiro' },
+]
+
+// ¿El pedido quedó cobrado? (mismo criterio que la tarjeta).
+function orderPaid(o: HistorialOrder): boolean {
+  return o.paidAmount >= o.totalAmount && o.totalAmount > 0
+}
+// Métodos de pago individuales del pedido (un cobro mixto "Webpay + Efectivo"
+// se separa en ambos, para que cada filtro lo encuentre).
+function orderPayMethods(o: HistorialOrder): string[] {
+  const s = paymentSummaryFromRaw(o.rawPayload)
+  if (!s) return []
+  return s.split('+').map(x => x.trim()).filter(Boolean)
+}
+const SIN_COBRO = '__sincobro__'
 
 // Tiempo total (congelado) que tomó el pedido. En retiro el tiempo se detiene
 // cuando queda "listo" (el cliente lo pasa a buscar cuando quiere); en el resto,
@@ -372,6 +463,41 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
   const [orders, setOrders] = useState<HistorialOrder[]>([])
   const [loading, setLoading] = useState(false)
   const [selected, setSelected] = useState<HistorialOrder | null>(null)
+  const [typeFilter, setTypeFilter] = useState('all')
+  const [payFilter, setPayFilter] = useState('all')
+
+  // Opciones de método de pago presentes en el rango actual (+ "Sin cobro" si aplica).
+  const payOptions = useMemo(() => {
+    const set = new Set<string>()
+    let anyUnpaid = false
+    for (const o of orders) {
+      const methods = orderPayMethods(o)
+      if (orderPaid(o) && methods.length) methods.forEach(m => set.add(m))
+      else anyUnpaid = true
+    }
+    const opts = [...set].sort((a, b) => a.localeCompare(b, 'es')).map(m => ({ id: m, label: m }))
+    if (anyUnpaid) opts.push({ id: SIN_COBRO, label: 'Sin cobro' })
+    return opts
+  }, [orders])
+
+  // Si el método de pago elegido ya no existe en el nuevo rango, se limpia.
+  useEffect(() => {
+    if (payFilter !== 'all' && !payOptions.some(o => o.id === payFilter)) setPayFilter('all')
+  }, [payOptions, payFilter])
+
+  const filteredOrders = useMemo(() => orders.filter(o => {
+    if (typeFilter !== 'all' && orderTypeKey(o) !== typeFilter) return false
+    if (payFilter !== 'all') {
+      const paid = orderPaid(o)
+      const methods = orderPayMethods(o)
+      if (payFilter === SIN_COBRO) { if (paid && methods.length) return false }
+      else if (!(paid && methods.includes(payFilter))) return false
+    }
+    return true
+  }), [orders, typeFilter, payFilter])
+
+  const filtersActive = typeFilter !== 'all' || payFilter !== 'all'
+  const clearFilters = () => { setTypeFilter('all'); setPayFilter('all'); setSelected(null) }
 
   // Branches to fetch: all branches when multi-mode, otherwise just the single restaurantId
   const branches: BranchInfo[] = allBranches && allBranches.length > 1
@@ -416,6 +542,35 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
           onRange={(f, t) => { setFrom(f); setTo(t) }}
         />
 
+        {/* Filtros: tipo de venta y método de pago (sobre la lista ya cargada). */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', margin: '-8px 0 16px' }}>
+          <FilterPill
+            icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>}
+            value={typeFilter} options={TYPE_OPTIONS}
+            onChange={v => { setTypeFilter(v); setSelected(null) }} allLabel="Todo tipo"
+          />
+          <FilterPill
+            icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>}
+            value={payFilter} options={payOptions}
+            onChange={v => { setPayFilter(v); setSelected(null) }} allLabel="Todo pago"
+          />
+          {filtersActive && (
+            <>
+              <button onClick={clearFilters} style={{
+                fontFamily: F, fontSize: '0.8rem', fontWeight: 600, color: 'var(--ink-3)',
+                background: 'transparent', border: 'none', cursor: 'pointer', padding: '6px 4px',
+                display: 'inline-flex', alignItems: 'center', gap: 4,
+              }}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                Limpiar
+              </button>
+              <span style={{ fontFamily: 'var(--mono)', fontSize: '0.78rem', color: 'var(--ink-3)', marginLeft: 'auto' }}>
+                {filteredOrders.length} de {orders.length}
+              </span>
+            </>
+          )}
+        </div>
+
         {loading ? (
           <div className="pos-empty" style={{ minHeight: 200 }}>
             <div className="w-8 h-8 rounded-full animate-spin" style={{ border: '3px solid var(--line)', borderTopColor: 'var(--amber)' }} />
@@ -424,9 +579,18 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
           <div className="pos-empty" style={{ minHeight: 200 }}>
             <p>Sin pedidos en este rango.</p>
           </div>
+        ) : filteredOrders.length === 0 ? (
+          <div className="pos-empty" style={{ minHeight: 200, gap: 10 }}>
+            <p>Ningún pedido coincide con los filtros.</p>
+            <button onClick={clearFilters} style={{
+              fontFamily: F, fontSize: '0.82rem', fontWeight: 600, color: 'var(--amber)',
+              background: 'rgba(222,124,0,.10)', border: '1px solid rgba(222,124,0,.38)',
+              borderRadius: 20, padding: '6px 14px', cursor: 'pointer',
+            }}>Limpiar filtros</button>
+          </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {orders.map(o => (
+            {filteredOrders.map(o => (
               <HistorialCard
                 key={o.id}
                 order={o}
