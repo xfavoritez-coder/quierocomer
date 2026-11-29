@@ -75,9 +75,11 @@ export default function ClientesPage() {
   const [actionLoading, setActionLoading] = useState(false);
 
   const reload = () => {
+    // Esta vista es "Cumpleaños registrados": solo clientes con fecha de cumpleaños.
     if (isDemo) {
-      setClients(DEMO_CLIENTS);
-      setTotal(DEMO_CLIENTS.length);
+      const demo = DEMO_CLIENTS.filter(c => c.birthDate);
+      setClients(demo);
+      setTotal(demo.length);
       setLoading(false);
       return;
     }
@@ -85,7 +87,7 @@ export default function ClientesPage() {
     setLoading(true);
     fetch(`/api/panel/clients?restaurantId=${selectedRestaurantId}`)
       .then(r => r.json())
-      .then(d => { setClients(d.clients || []); setTotal(d.total || 0); })
+      .then(d => { const list = (d.clients || []).filter((c: Client) => c.birthDate); setClients(list); setTotal(list.length); })
       .catch(() => {})
       .finally(() => setLoading(false));
   };
@@ -144,7 +146,6 @@ export default function ClientesPage() {
   const canExport = canAccess(activePlan, "clients_export");
   const visibleClients = clients.slice(0, maxVisible);
   const lockedClients = clients.slice(maxVisible);
-  const withBirthday = clients.filter(c => c.birthDate);
 
   const exportCSV = () => {
     if (!canExport) return;
@@ -312,10 +313,10 @@ export default function ClientesPage() {
                     <Lock size={16} color={GOLD} />
                   </div>
                   <p style={{ fontFamily: F, fontSize: "0.92rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 4px" }}>
-                    {lockedClients.length} cliente{lockedClients.length !== 1 ? "s" : ""} más
+                    {lockedClients.length} cumpleaños más
                   </p>
                   <p style={{ fontFamily: FB, fontSize: "0.75rem", color: "var(--adm-text2)", margin: "0 0 14px", lineHeight: 1.4 }}>
-                    Desbloquea todos tus clientes con un plan superior.
+                    Desbloquea todos los cumpleaños con un plan superior.
                   </p>
                   <Link href="/panel/planes" style={{
                     display: "inline-flex", alignItems: "center", gap: 6,
