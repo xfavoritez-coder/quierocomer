@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
   // Enrollments (de toda la marca) — siempre se necesitan
   const enrollments = await prisma.recoveryEnrollment.findMany({
     where: { restaurantId: { in: allIds } },
-    select: { restaurantId: true, automation: true, status: true, sentAt: true, openedAt: true, clickedAt: true, convertedAt: true, convertedOrderId: true, couponCode: true, surveyReason: true, surveyDetail: true, surveyComment: true, surveyAnsweredAt: true, createdAt: true, customerName: true, customerEmail: true, customerPhone: true },
+    select: { restaurantId: true, automation: true, status: true, sentAt: true, openedAt: true, clickedAt: true, emailLogId: true, convertedAt: true, convertedOrderId: true, couponCode: true, surveyReason: true, surveyDetail: true, surveyComment: true, surveyAnsweredAt: true, createdAt: true, customerName: true, customerEmail: true, customerPhone: true },
     orderBy: { createdAt: "desc" },
     take: 5000,
   });
@@ -69,6 +69,21 @@ export async function GET(req: NextRequest) {
     : [];
   const useByCode = new Map(couponUses.map(u => [u.couponCode, u]));
   const couponUsed = (e: { couponCode: string | null }) => !!e.couponCode && useByCode.has(e.couponCode);
+
+  // Aperturas/clics REALES desde el EmailLog (fuente de verdad). El sync del cron
+  // a `enrollment.openedAt` es frágil (va dentro de attributeConversions, tras un
+  // early-return y con límite de tiempo), así que leemos el pixel directo del
+  // EmailLog. Una apertura cuenta como "interacción" (vio el email/cupón).
+  const emailLogIds = enrollments.map(e => e.emailLogId).filter((x): x is string => !!x);
+  const emailLogs = emailLogIds.length
+    ? await prisma.emailLog.findMany({ where: { id: { in: emailLogIds } }, select: { id: true, openedAt: true, clickedAt: true } })
+    : [];
+  const logById = new Map(emailLogs.map(l => [l.id, l]));
+  const emailOpened = (e: { emailLogId: string | null; openedAt: Date | null; clickedAt: Date | null }) => {
+    if (e.openedAt || e.clickedAt) return true;
+    const l = e.emailLogId ? logById.get(e.emailLogId) : null;
+    return !!(l?.openedAt || l?.clickedAt);
+  };
 
   // ══════════════════════════════════════════════════════════════
   //  section=queue → datos pesados (segmentación + cola)
@@ -183,7 +198,7 @@ export async function GET(req: NextRequest) {
   const sent = { length: sentEmails.size };
   const convertedEmails = new Set(enrollments.filter(e => e.status === "converted" || couponUsed(e)).map(e => e.customerEmail.toLowerCase()));
   const converted = { length: convertedEmails.size };
-  const openedEmails = new Set(enrollments.filter(e => e.clickedAt || e.surveyAnsweredAt || e.status === "clicked" || e.status === "converted" || couponUsed(e)).map(e => e.customerEmail.toLowerCase()));
+  const openedEmails = new Set(enrollments.filter(e => emailOpened(e) || e.surveyAnsweredAt || e.status === "converted" || couponUsed(e)).map(e => e.customerEmail.toLowerCase()));
   const opened = { length: openedEmails.size };
 
   // Ingresos recuperados
@@ -330,7 +345,7 @@ export async function GET(req: NextRequest) {
       couponRecipientMap.set(key, {
         name: e.customerName, email: e.customerEmail, phone: e.customerPhone || null,
         code: e.couponCode || null, sentAt: e.sentAt.toISOString(),
-        opened: !!(e.clickedAt), used: couponUsed(e),
+        opened: emailOpened(e), used: couponUsed(e),
       });
     }
   }
@@ -345,9 +360,9 @@ export async function GET(req: NextRequest) {
       recoveryRate: sent.length > 0 ? Math.round((converted.length / sent.length) * 100) : 0,
       recoveredRevenue,
       surveysSent: enrollments.filter(e => e.automation === "abandonment_survey" && e.sentAt).length,
-      surveysOpened: enrollments.filter(e => e.automation === "abandonment_survey" && (e.clickedAt || e.surveyAnsweredAt)).length,
+      surveysOpened: enrollments.filter(e => e.automation === "abandonment_survey" && (emailOpened(e) || e.surveyAnsweredAt)).length,
       couponsSent: enrollments.filter(e => e.automation === "recovery_incentive" && e.sentAt).length,
-      couponsOpened: enrollments.filter(e => e.automation === "recovery_incentive" && (e.clickedAt || couponUsed(e))).length,
+      couponsOpened: enrollments.filter(e => e.automation === "recovery_incentive" && (emailOpened(e) || couponUsed(e))).length,
       couponsUsed: enrollments.filter(e => e.automation === "recovery_incentive" && couponUsed(e)).length,
     },
     reasons,
