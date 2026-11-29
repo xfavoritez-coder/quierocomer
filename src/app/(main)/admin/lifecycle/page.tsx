@@ -92,9 +92,9 @@ const ACTION_LABELS: Record<string, string> = {
   plan_tab_viewed: "Vio plan",
   plan_subscribe_clicked: "Intentó suscribirse",
   plan_page_visited: "Visitó suscripción",
-  pedidos_online_visit: "Entró a Pedidos Online",
-  pedidos_online_activated: "✅ Activó pedidos online",
-  pedidos_online_deactivated: "Desactivó pedidos online",
+  pedidos_online_visit: "Entró a Pedidos por WhatsApp",
+  pedidos_online_activated: "✅ Activó Pedidos por WhatsApp",
+  pedidos_online_deactivated: "Desactivó Pedidos por WhatsApp",
 };
 
 export default function LifecyclePage() {

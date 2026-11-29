@@ -8,6 +8,10 @@ import { toast } from 'sonner'
 import PosHeader from '../../components/PosHeader'
 import { usePosRestaurant } from '../../lib/usePosRestaurant'
 
+// Bloques de 5 minutos (mismos valores que PosTiemposInline). Delifast lee este
+// dato, por eso es un número de minutos y no texto libre.
+const PRESETS = ['', '5', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55', '60', '65', '70', '75', '80', '85', '90']
+
 export default function PosTiemposPage() {
   const router = useRouter()
   const { restaurantId } = usePosRestaurant()
@@ -41,11 +45,11 @@ export default function PosTiemposPage() {
   const field = (label: string, value: string, onChange: (v: string) => void, hint?: string) => (
     <label style={{ display: 'block', marginBottom: 14 }}>
       <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--ink-2)', marginBottom: 6 }}>{label}</span>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <input value={value} onChange={e => onChange(e.target.value)} placeholder="ej: 20-30"
-          style={{ flex: 1, minWidth: 0, padding: '11px 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--sunk)', fontSize: 16, color: 'var(--ink)', outline: 'none', boxSizing: 'border-box' }} />
-        <span style={{ fontSize: 14, color: 'var(--ink-3)' }}>min</span>
-      </div>
+      <select value={value} onChange={e => onChange(e.target.value)}
+        style={{ width: '100%', padding: '11px 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--sunk)', fontSize: 16, color: 'var(--ink)', outline: 'none', boxSizing: 'border-box', cursor: 'pointer', appearance: 'auto' }}>
+        {value && !PRESETS.includes(value) && <option value={value}>{value} min</option>}
+        {PRESETS.map(p => <option key={p} value={p}>{p ? `${p} min` : '—'}</option>)}
+      </select>
       {hint && <span style={{ display: 'block', fontSize: 12, color: 'var(--ink-3)', marginTop: 4 }}>{hint}</span>}
     </label>
   )
@@ -55,7 +59,7 @@ export default function PosTiemposPage() {
       <PosHeader mode="back" eyebrow="Configuración" subtitle="Tiempos de entrega" onBack={() => router.push('/pos')} />
       <div style={{ flex: 1, overflowY: 'auto', padding: '24px 16px', maxWidth: 480, margin: '0 auto', width: '100%' }}>
         <p style={{ fontSize: 13.5, color: 'var(--ink-2)', lineHeight: 1.5, marginBottom: 18 }}>
-          Lo que ve el cliente al pedir. Puedes usar un rango (ej: 20-30). El de <b>repartidor</b> se incluye en los datos del pedido.
+          Lo que ve el cliente al pedir, en bloques de 5 minutos. El de <b>repartidor</b> se incluye en los datos del pedido (lo lee Delifast).
         </p>
         {field('Retiro', pickup, setPickup)}
         {field('Delivery', delivery, setDelivery)}

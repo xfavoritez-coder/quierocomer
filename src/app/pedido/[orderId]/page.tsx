@@ -148,6 +148,10 @@ const PAY_LABELS: Record<string, string> = {
   efectivo: "Efectivo",
   transferencia: "Transferencia",
   tarjeta: "Tarjeta",
+  webpay: "Webpay",
+  flow: "Flow",
+  mercadopago: "MercadoPago",
+  tuu: "TUU",
 };
 
 // Para retiro: 5 pasos (Recibido/Aceptado/Preparando/Listo/Entregado)

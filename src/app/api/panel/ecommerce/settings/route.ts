@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
 import { parseStoreConfig, ALL_PAYMENT_METHODS } from "@/lib/ecommerce/store-config";
+import { parseEcommerceConfig } from "@/lib/ecommerce/config";
 import { revalidateEcommerceCache } from "@/lib/ecommerce/revalidate";
 
 async function assertOwnership(req: NextRequest, restaurantId: string): Promise<boolean> {
@@ -28,10 +29,17 @@ export async function GET(req: NextRequest) {
   if (!restaurantId) return NextResponse.json({ error: "Falta restaurantId" }, { status: 400 });
   if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
-  const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ecommerceStoreConfig: true, cartaAccentColor: true, orderingPaymentMethods: true } });
+  const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ecommerceStoreConfig: true, cartaAccentColor: true, orderingPaymentMethods: true, ecommerceConfig: true } });
   if (!r) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
 
-  return NextResponse.json({ config: parseStoreConfig(r.ecommerceStoreConfig, fallbackFor(r)), allMethods: ALL_PAYMENT_METHODS });
+  // TUU solo se ofrece como método al dueño si el superadmin ya configuró sus
+  // credenciales (si no, activarlo rompería el checkout). El resto de métodos no
+  // se gatea (comportamiento previo).
+  const tuuCfg = parseEcommerceConfig(r.ecommerceConfig).tuu;
+  const tuuReady = !!(tuuCfg?.accountId && tuuCfg?.secretKey);
+  const allMethods = ALL_PAYMENT_METHODS.filter((m) => m !== "tuu" || tuuReady);
+
+  return NextResponse.json({ config: parseStoreConfig(r.ecommerceStoreConfig, fallbackFor(r)), allMethods });
 }
 
 /** PUT → guarda la config de tienda. */

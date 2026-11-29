@@ -567,7 +567,7 @@ export default function MiRestaurantePage() {
                       <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
                         <span style={{ fontFamily: F, fontSize: "2rem", fontWeight: 900, color: "var(--adm-text)", lineHeight: 1 }}>Plan Premium</span>
                       </div>
-                      <p style={{ fontFamily: FB, fontSize: "0.78rem", color: "var(--adm-text3)", margin: "4px 0 0" }}>Incluye carta QR, pedidos online y valoraciones</p>
+                      <p style={{ fontFamily: FB, fontSize: "0.78rem", color: "var(--adm-text3)", margin: "4px 0 0" }}>Incluye carta QR, Pedidos por WhatsApp y valoraciones</p>
                       <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 8 }}>
                         <span style={{ fontFamily: F, fontSize: "1.5rem", fontWeight: 900, color: proAccent, lineHeight: 1 }}>{formatCLP(proNet)}</span>
                         <span style={{ fontFamily: FB, fontSize: "0.8rem", color: "var(--adm-text3)" }}>/mes</span>

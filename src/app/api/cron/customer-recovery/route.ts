@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
       if (Date.now() - startMs > TIME_BUDGET_MS) break;
       const cfg = parseStoreConfig(rest.ecommerceStoreConfig);
       const rc = cfg.recovery;
-      const storeUrl = cfg.customDomain ? `https://${cfg.customDomain}` : `${BASE}/ecommerce/${rest.slug}`;
+      const storeUrl = cfg.customDomain ? `https://${cfg.customDomain}` : cfg.brandDomain ? `https://${cfg.brandDomain}` : `${BASE}/ecommerce/${rest.slug}`;
 
       try {
         // Segmentar clientes (+ importados manuales como perdidos sintéticos)
@@ -372,6 +372,34 @@ async function enrollAndSend(args: {
 
 /** Revisa enrollments recientes y marca conversiones (pedido nuevo post-envío). */
 async function attributeConversions(restaurantId: string): Promise<number> {
+  // ── Sync open/click desde EmailLog → enrollment (SIEMPRE, antes que nada) ──
+  // Antes esto vivía al final de la función, después de un early-return cuando no
+  // había conversiones pendientes, así que las aperturas nunca se sincronizaban.
+  // Se batchea el fetch de EmailLog (1 query en vez de N) y corre siempre.
+  const withEmailLog = await prisma.recoveryEnrollment.findMany({
+    where: { restaurantId, emailLogId: { not: null }, status: { in: ["sent", "delivered"] } },
+    select: { id: true, emailLogId: true },
+  });
+  if (withEmailLog.length) {
+    const logIds = withEmailLog.map(e => e.emailLogId!).filter(Boolean);
+    const logs = await prisma.emailLog.findMany({
+      where: { id: { in: logIds }, OR: [{ openedAt: { not: null } }, { clickedAt: { not: null } }] },
+      select: { id: true, openedAt: true, clickedAt: true },
+    });
+    const logMap = new Map(logs.map(l => [l.id, l]));
+    for (const e of withEmailLog) {
+      const log = e.emailLogId ? logMap.get(e.emailLogId) : null;
+      if (!log) continue;
+      await prisma.recoveryEnrollment.update({
+        where: { id: e.id },
+        data: {
+          ...(log.openedAt ? { openedAt: log.openedAt, status: "opened" } : {}),
+          ...(log.clickedAt ? { clickedAt: log.clickedAt, status: "clicked" } : {}),
+        },
+      });
+    }
+  }
+
   const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000);
   const pending = await prisma.recoveryEnrollment.findMany({
     where: {
@@ -410,25 +438,6 @@ async function attributeConversions(restaurantId: string): Promise<number> {
         data: { status: "converted", convertedAt: order.createdAt, convertedOrderId: order.id },
       });
       converted++;
-    }
-  }
-
-  // También sync open/click desde EmailLog
-  const withEmailLog = await prisma.recoveryEnrollment.findMany({
-    where: { restaurantId, emailLogId: { not: null }, status: { in: ["sent", "delivered"] } },
-    select: { id: true, emailLogId: true },
-  });
-  for (const e of withEmailLog) {
-    if (!e.emailLogId) continue;
-    const log = await prisma.emailLog.findUnique({ where: { id: e.emailLogId }, select: { openedAt: true, clickedAt: true } });
-    if (log?.openedAt || log?.clickedAt) {
-      await prisma.recoveryEnrollment.update({
-        where: { id: e.id },
-        data: {
-          ...(log.openedAt ? { openedAt: log.openedAt, status: "opened" } : {}),
-          ...(log.clickedAt ? { clickedAt: log.clickedAt, status: "clicked" } : {}),
-        },
-      });
     }
   }
 

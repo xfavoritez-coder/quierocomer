@@ -60,7 +60,10 @@ export async function POST(req: NextRequest) {
   const now = new Date();
   const fromWall = chileWallString(now);
   let toWall: string;
-  if (body?.restOfDay === true) {
+  if (body?.indefinite === true) {
+    // Cierre indefinido: centinela lejano (siempre futuro). Se reabre solo a mano.
+    toWall = "2999-12-31T23:59";
+  } else if (body?.restOfDay === true) {
     toWall = `${fromWall.slice(0, 10)}T23:59`;
   } else {
     const minutes = Math.min(Math.max(Number(body?.minutes) || 0, 1), 24 * 60);

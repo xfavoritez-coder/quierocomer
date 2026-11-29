@@ -336,7 +336,7 @@ export default function ConfiguracionGeneralPage() {
           <Palette size={16} color="var(--adm-text3)" /> Color del local
         </h3>
         <p style={{ fontFamily: FB, fontSize: "0.75rem", color: "var(--adm-text3)", margin: "0 0 14px" }}>
-          Se aplica en la tarjeta de premios, pedidos online y otros elementos de tu marca.
+          Se aplica en la tarjeta de premios, Pedidos por WhatsApp y otros elementos de tu marca.
         </p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
           {ACCENT_OPTIONS.map((opt) => {
@@ -380,7 +380,7 @@ export default function ConfiguracionGeneralPage() {
           <Sun size={16} color="var(--adm-text3)" /> {isStore ? "Modo de la tarjeta" : "Modo de la carta"}
         </h3>
         <p style={{ fontFamily: FB, fontSize: "0.75rem", color: "var(--adm-text3)", margin: "0 0 14px" }}>
-          {isStore ? "Se aplica en la tarjeta de fidelización y página del local." : "Se aplica en la carta QR, pedidos online, valoraciones, fidelización y página del local."}
+          {isStore ? "Se aplica en la tarjeta de fidelización y página del local." : "Se aplica en la carta QR, Pedidos por WhatsApp, valoraciones, fidelización y página del local."}
         </p>
         <div style={{ display: "flex", gap: 6, background: "var(--adm-input)", borderRadius: 12, padding: 4 }}>
           <button onClick={() => { setColorMode("LIGHT"); save({ cartaColorMode: "LIGHT" }); }} style={{

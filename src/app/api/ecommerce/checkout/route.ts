@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { webpayInit, webpaySettingsFor } from "@/lib/payments/webpay";
 import { flowInit, flowSettingsFor } from "@/lib/payments/flow";
 import { mpCreatePreference, mercadopagoSettingsFor } from "@/lib/payments/mercadopago";
+import { tuuInit, tuuSettingsFor } from "@/lib/payments/tuu";
 import { dispatchOrderToPos } from "@/lib/ecommerce/pos";
 import { mirrorOnlineOrderToCentro } from "@/lib/ecommerce/centroMirror";
 import { notifyNewEcommerceOrder } from "@/lib/ecommerce/notifyOrder";
@@ -23,7 +24,7 @@ import { validateScheduledFor, parseWaitMinutes } from "@/lib/ecommerce/scheduli
 
 export const runtime = "nodejs";
 
-const ONLINE_METHODS = ["webpay", "flow", "mercadopago"];
+const ONLINE_METHODS = ["webpay", "flow", "mercadopago", "tuu"];
 
 interface CartItemIn {
   product_id: string;
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Resolver restaurante + validar que el pilar esté activo y el método permitido.
-    const sel = { id: true, isDemo: true, address: true, ecommerceEnabled: true, ecommerceConfig: true, orderingPaymentMethods: true, orderingMinAmount: true, ecommerceDeliveryZones: true, ecommerceDeliveryConfig: true, ecommerceStoreConfig: true, centroPedidosConfig: true, cartaAccentColor: true, ecommerceCoupons: true, ecommerceHours: true, happyHours: { where: { isActive: true }, select: { id: true, days: true, startTime: true, endTime: true, discountType: true, discountValue: true, categoryIds: true, dishIds: true, channels: true, isActive: true } } } as const;
+    const sel = { id: true, name: true, isDemo: true, address: true, ecommerceEnabled: true, ecommerceConfig: true, orderingPaymentMethods: true, orderingMinAmount: true, ecommerceDeliveryZones: true, ecommerceDeliveryConfig: true, ecommerceStoreConfig: true, centroPedidosConfig: true, cartaAccentColor: true, ecommerceCoupons: true, ecommerceHours: true, happyHours: { where: { isActive: true }, select: { id: true, days: true, startTime: true, endTime: true, discountType: true, discountValue: true, categoryIds: true, dishIds: true, channels: true, isActive: true } } } as const;
     const restaurant = await (restaurantId
       ? prisma.restaurant.findUnique({ where: { id: restaurantId }, select: sel })
       : prisma.restaurant.findUnique({ where: { slug: restaurantSlug! }, select: sel }));
@@ -399,6 +400,36 @@ export async function POST(req: NextRequest) {
       if (!init.ok || !init.redirectUrl) {
         await prisma.onlineOrder.update({ where: { id: order.id }, data: { paymentStatus: "failed" } });
         return NextResponse.json({ error: init.error || "No se pudo iniciar el pago con MercadoPago" }, { status: 502 });
+      }
+      return NextResponse.json({ ok: true, orderId: order.id, redirectUrl: init.redirectUrl, total });
+    }
+
+    // ── Pago online: TUU (Haulmer) ──
+    if (paymentMethod === "tuu") {
+      const email = customerEmail?.trim();
+      if (!email) {
+        await prisma.onlineOrder.update({ where: { id: order.id }, data: { paymentStatus: "failed" } });
+        return NextResponse.json({ error: "El email es obligatorio para pagar con TUU" }, { status: 400 });
+      }
+      const nameParts = String(customerName).trim().split(/\s+/).filter(Boolean);
+      const firstName = nameParts[0] || "Cliente";
+      const lastName = nameParts.slice(1).join(" ") || firstName;
+      const init = await tuuInit(
+        {
+          amount: total,
+          reference: order.id,
+          description: `Pedido #${orderNumber}`,
+          shopName: restaurant.name || "Tienda",
+          customer: { email, firstName, lastName, phone: normalizePhoneCL(customerPhone) || undefined },
+          urlCallback: `${origin}/api/ecommerce/tuu/callback`,
+          urlComplete: `${origin}/api/ecommerce/tuu/return`,
+          urlCancel: `${origin}/api/ecommerce/tuu/return?cancel=1`,
+        },
+        tuuSettingsFor(restaurant),
+      );
+      if (!init.ok || !init.redirectUrl) {
+        await prisma.onlineOrder.update({ where: { id: order.id }, data: { paymentStatus: "failed" } });
+        return NextResponse.json({ error: init.error || "No se pudo iniciar el pago con TUU" }, { status: 502 });
       }
       return NextResponse.json({ ok: true, orderId: order.id, redirectUrl: init.redirectUrl, total });
     }

@@ -12,10 +12,16 @@ const F = "var(--font-display)";
 const FB = "var(--font-body)";
 const ACCENT = "#F4A623";
 
+// Bloques de 5 minutos para los tiempos de entrega. Mismos valores que el
+// selector inline del POS (PosTiemposInline). Delifast lee este dato, así que
+// debe ser un número de minutos, no texto libre ni un rango.
+const WAIT_PRESETS = ["", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90"];
+
 const PAY_LABELS: Record<string, { label: string; hint: string }> = {
   webpay: { label: "Webpay", hint: "Pago online con tarjeta" },
   flow: { label: "Flow", hint: "Pago online (tarjetas, transferencia)" },
   mercadopago: { label: "MercadoPago", hint: "Pago online con MercadoPago" },
+  tuu: { label: "TUU", hint: "Pago online con tarjeta" },
   efectivo: { label: "Efectivo", hint: "Paga al recibir/retirar" },
   transferencia: { label: "Transferencia", hint: "Coordina la transferencia" },
   tarjeta: { label: "Tarjeta", hint: "Con tarjeta al recibir" },
@@ -602,7 +608,7 @@ export default function EcommerceConfiguracionPage() {
           {/* Tiempos de entrega estimados */}
           {tab === "tiempos" && (
           <section style={card}>
-            <SectionTitle icon={Truck} title="Tiempo de entrega estimado" sub="Lo que ve el cliente al pedir. Puedes usar un rango (ej: 20-30)." />
+            <SectionTitle icon={Truck} title="Tiempo de entrega estimado" sub="Lo que ve el cliente al pedir, en bloques de 5 minutos. Este dato lo lee Delifast." />
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 14 }}>
               {[
                 { icon: <Package size={13} />, label: "Retiro", value: cfg.waitTimePickup, onChange: (v: string) => patch({ waitTimePickup: v }) },
@@ -613,15 +619,16 @@ export default function EcommerceConfiguracionPage() {
                   <div style={{ display: "flex", alignItems: "center", gap: 6, fontFamily: F, fontSize: "0.74rem", fontWeight: 700, color: "var(--adm-text2)", marginBottom: 5 }}>
                     {icon} {label}
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <input
-                      value={value ?? ""}
-                      onChange={(e) => onChange(e.target.value)}
-                      placeholder="ej: 20-30"
-                      style={{ flex: 1, minWidth: 0, padding: "8px 10px", background: "var(--adm-input, var(--adm-card))", border: "1px solid var(--adm-input-border, var(--adm-card-border))", borderRadius: 8, color: "var(--adm-text)", fontFamily: FB, fontSize: "0.84rem", outline: "none" }}
-                    />
-                    <span style={{ fontFamily: FB, fontSize: "0.78rem", color: "var(--adm-text3)" }}>min</span>
-                  </div>
+                  <select
+                    value={value ?? ""}
+                    onChange={(e) => onChange(e.target.value)}
+                    style={{ width: "100%", padding: "8px 10px", background: "var(--adm-input, var(--adm-card))", border: "1px solid var(--adm-input-border, var(--adm-card-border))", borderRadius: 8, color: "var(--adm-text)", fontFamily: FB, fontSize: "0.84rem", outline: "none", cursor: "pointer", appearance: "auto" }}
+                  >
+                    {value && !WAIT_PRESETS.includes(value) && <option value={value}>{value} min</option>}
+                    {WAIT_PRESETS.map((p) => (
+                      <option key={p} value={p}>{p ? `${p} min` : "—"}</option>
+                    ))}
+                  </select>
                 </div>
               ))}
             </div>

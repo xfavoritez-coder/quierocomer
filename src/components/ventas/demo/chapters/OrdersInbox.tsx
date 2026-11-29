@@ -55,7 +55,7 @@ export default function OrdersInbox({ data, orders, highlightId }: { data: DemoD
     <div onClick={stop} style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", fontSize: 11, color: "#1a1a1a", background: "#F5F4F1", cursor: "default" }}>
       <div style={{ height: 44, display: "flex", alignItems: "center", gap: 10, padding: "0 14px", background: "#fff", borderBottom: "1px solid #e7e4de", flexShrink: 0 }}>
         <LocalLogo data={data} size={26} />
-        <b style={{ fontSize: 12 }}>Pedidos online</b>
+        <b style={{ fontSize: 12 }}>Pedidos por WhatsApp</b>
         <span style={{ fontSize: 10, fontWeight: 800, color: "#fff", background: "#f59e0b", padding: "2px 8px", borderRadius: 99 }}>{orders.filter((o) => stageOf(o.id) === "nuevo").length} nuevos</span>
         <div style={{ flex: 1 }} />
         <span style={{ fontSize: 10, color: "#888", fontWeight: 700 }}>Tienda · Retiro y delivery</span>

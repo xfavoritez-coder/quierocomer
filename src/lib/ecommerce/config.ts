@@ -16,6 +16,14 @@ export interface FlowCreds {
   secretKey?: string;
 }
 
+/** TUU (Haulmer) Pago Online: pasarela de pagos por internet con página alojada.
+ *  Autenticación por firma HMAC-SHA256 con la llave secreta (server-side). */
+export interface TuuCreds {
+  env?: "sandbox" | "production";
+  accountId?: string;  // x_account_id (proporcionado por TUU)
+  secretKey?: string;  // llave secreta para firmar/verificar (cifrada en reposo)
+}
+
 export interface MercadoPagoCreds {
   env?: "sandbox" | "production";
   accessToken?: string; // Access Token (secreto, server-side)
@@ -138,6 +146,7 @@ export interface EcommerceConfig {
   meta?: MetaCreds;
   webpay?: WebpayCreds;
   flow?: FlowCreds;
+  tuu?: TuuCreds;
   mercadopago?: MercadoPagoCreds;
   uberDirect?: UberDirectCreds;
   pedidosya?: PedidosYaCreds;
@@ -257,7 +266,7 @@ export function paymentMethodLabel(key: string): string {
   const map: Record<string, string> = {
     efectivo: "Efectivo", debito: "Débito", credito: "Crédito",
     transferencia: "Transferencia", webpay: "Webpay", flow: "Flow",
-    mercadopago: "MercadoPago", mercado_pago: "MercadoPago",
+    mercadopago: "MercadoPago", mercado_pago: "MercadoPago", tuu: "TUU",
     tarjeta: "Tarjeta", getnet: "Getnet", khipu: "Khipu", transbank: "Webpay",
   };
   if (map[k]) return map[k];
@@ -329,6 +338,8 @@ export function integrationStatus(cfg: EcommerceConfig) {
     // Flow: igual que Webpay, solo cuenta como configurado en producción. En
     // sandbox (pruebas) NO se muestra como "Configurada".
     flow: !!(cfg.flow?.env === "production" && cfg.flow?.apiKey && cfg.flow?.secretKey),
+    // TUU: solo cuenta como configurado en producción con cuenta + llave secreta.
+    tuu: !!(cfg.tuu?.env === "production" && cfg.tuu?.accountId && cfg.tuu?.secretKey),
     mercadopago: !!cfg.mercadopago?.accessToken,
     uberDirect: !!(cfg.uberDirect?.customerId && cfg.uberDirect?.clientId && cfg.uberDirect?.clientSecret),
     pedidosya: !!(cfg.pedidosya?.clientId && cfg.pedidosya?.clientSecret),

@@ -85,7 +85,7 @@ function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | nul
     }] : []),
     ...(!isStore && !opts.orderingHidden ? [{
       key: "ordering",
-      label: "Pedidos Online",
+      label: "Pedidos por WhatsApp",
       icon: ShoppingCart,
       items: [
         { icon: ClipboardList, labelKey: "nav_orders", href: `${base}/pedir-online/pedidos` },
@@ -97,7 +97,7 @@ function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | nul
     }] : []),
     ...(opts.hasEcommerce ? [{
       key: "ecommerce",
-      label: "Ecommerce",
+      label: "Tienda Online",
       icon: Rocket,
       items: [
         { icon: ClipboardList, labelKey: "nav_ecommerce_orders", href: `${base}/ecommerce/pedidos` },
