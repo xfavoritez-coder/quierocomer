@@ -2404,7 +2404,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
             <div style={{ display: 'flex', gap: 8, marginBottom: curMethod === 'efectivo' ? 8 : 10 }}>
               <div style={{ flex: 1 }}>
                 <label className="pos-modal-label" style={{ marginTop: 0 }}>Monto</label>
-                <input type="number" inputMode="numeric" value={curAmount} onChange={(e) => setCurAmount(e.target.value)} onDoubleClick={() => setCurAmount(String(remaining))} placeholder={clp(remaining)} title="Doble clic: rellenar con lo que resta" style={fieldStyle} />
+                <input autoFocus type="number" inputMode="numeric" value={curAmount} onChange={(e) => setCurAmount(e.target.value)} onDoubleClick={() => setCurAmount(String(remaining))} placeholder={clp(remaining)} title="Doble clic: rellenar con lo que resta" style={fieldStyle} />
               </div>
               {curMethod === 'efectivo' && (
                 <div style={{ flex: 1 }}>
