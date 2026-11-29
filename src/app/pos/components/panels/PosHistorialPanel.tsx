@@ -34,10 +34,11 @@ const DATE_PRESETS = (today: string) => {
   ]
 }
 
-function DateRangePicker({ fromDate, toDate, today, onFromChange, onToChange, onRange }: {
+function DateRangePicker({ fromDate, toDate, today, onFromChange, onToChange, onRange, children }: {
   fromDate: string; toDate: string; today: string
   onFromChange: (v: string) => void; onToChange: (v: string) => void
   onRange: (from: string, to: string) => void
+  children?: React.ReactNode
 }) {
   const [dropOpen, setDropOpen] = useState(false)
   const dropRef = useRef<HTMLDivElement>(null)
@@ -58,8 +59,8 @@ function DateRangePicker({ fromDate, toDate, today, onFromChange, onToChange, on
       .format(new Date(ymd + 'T12:00:00Z')).replace('.', '')
 
   return (
-    <div style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 14, padding: '8px 10px', marginBottom: 18, display: 'flex', alignItems: 'center', gap: 8 }}>
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+    <div style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 14, padding: '8px 10px', marginBottom: 18, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <div style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
         <div className="pos-date-box" style={{ position: 'relative', flex: '1 1 0' }}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" style={{ flexShrink: 0 }}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           <span style={{ fontFamily: F, fontSize: '0.82rem', color: 'var(--ink)', whiteSpace: 'nowrap' }}>{fmtDate(fromDate)}</span>
@@ -110,6 +111,7 @@ function DateRangePicker({ fromDate, toDate, today, onFromChange, onToChange, on
           </div>
         )}
       </div>
+      {children}
     </div>
   )
 }
@@ -540,10 +542,8 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
           onFromChange={v => { setFrom(v); if (v > to) setTo(v) }}
           onToChange={v => { setTo(v); if (v < from) setFrom(v) }}
           onRange={(f, t) => { setFrom(f); setTo(t) }}
-        />
-
-        {/* Filtros: tipo de venta y método de pago (sobre la lista ya cargada). */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', margin: '-8px 0 16px' }}>
+        >
+          {/* Filtros en la misma caja que la fecha: tipo de venta y método de pago. */}
           <FilterPill
             icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>}
             value={typeFilter} options={TYPE_OPTIONS}
@@ -554,22 +554,24 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
             value={payFilter} options={payOptions}
             onChange={v => { setPayFilter(v); setSelected(null) }} allLabel="Todo pago"
           />
-          {filtersActive && (
-            <>
-              <button onClick={clearFilters} style={{
-                fontFamily: F, fontSize: '0.8rem', fontWeight: 600, color: 'var(--ink-3)',
-                background: 'transparent', border: 'none', cursor: 'pointer', padding: '6px 4px',
-                display: 'inline-flex', alignItems: 'center', gap: 4,
-              }}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                Limpiar
-              </button>
-              <span style={{ fontFamily: 'var(--mono)', fontSize: '0.78rem', color: 'var(--ink-3)', marginLeft: 'auto' }}>
-                {filteredOrders.length} de {orders.length}
-              </span>
-            </>
-          )}
-        </div>
+        </DateRangePicker>
+
+        {/* Limpiar + contador: línea fina, solo cuando hay un filtro activo. */}
+        {filtersActive && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '-10px 2px 16px' }}>
+            <button onClick={clearFilters} style={{
+              fontFamily: F, fontSize: '0.8rem', fontWeight: 600, color: 'var(--ink-3)',
+              background: 'transparent', border: 'none', cursor: 'pointer', padding: '2px 2px',
+              display: 'inline-flex', alignItems: 'center', gap: 4,
+            }}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              Limpiar filtros
+            </button>
+            <span style={{ fontFamily: 'var(--mono)', fontSize: '0.78rem', color: 'var(--ink-3)', marginLeft: 'auto' }}>
+              {filteredOrders.length} de {orders.length}
+            </span>
+          </div>
+        )}
 
         {loading ? (
           <div className="pos-empty" style={{ minHeight: 200 }}>
