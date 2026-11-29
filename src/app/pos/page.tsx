@@ -1128,7 +1128,7 @@ export default function PosHomePage() {
       </>}{/* /!innerPage */}
 
       {/* ── Drawer ── */}
-      {menuOpen && <PosMenuDrawer cashSession={!!cashSession} restaurant={restaurant} onClose={() => setMenuOpen(false)} onNavigate={navigate} onInline={openInnerPage} />}
+      {menuOpen && <PosMenuDrawer cashSession={!!cashSession} restaurant={restaurant} onClose={() => setMenuOpen(false)} onNavigate={navigate} onInline={openInnerPage} cashEnabled={posFeat.cash} />}
 
       {/* ── Modales nuevo pedido (multi-pedido) ── */}
       {(() => {

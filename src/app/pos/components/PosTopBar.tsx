@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import PosHeader from './PosHeader'
 import PosMenuDrawer from './PosMenuDrawer'
 import { usePosRestaurant } from '../lib/usePosRestaurant'
+import { usePosFeatures } from '../lib/usePosFeatures'
 import { usePosNav } from '../lib/usePosNav'
 import { usePosCash } from '@/lib/pos/cashApi'
 import { supabase } from '@/lib/supabase'
@@ -14,6 +15,7 @@ type Section = 'mesas' | 'retiro' | 'delivery' | 'centro' | 'none'
 // logo + local + tabs con badges + menú hamburguesa. Las tabs navegan a /pos?tab=.
 export default function PosTopBar({ active, mesasCount }: { active: Section; mesasCount?: number }) {
   const { restaurantId, restaurant } = usePosRestaurant()
+  const posFeat = usePosFeatures(restaurantId)
   const navigate = usePosNav()
   const { caja: cashSession } = usePosCash(restaurantId)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -79,7 +81,7 @@ export default function PosTopBar({ active, mesasCount }: { active: Section; mes
           </div>
         }
       />
-      {menuOpen && <PosMenuDrawer cashSession={!!cashSession} restaurant={restaurant} onClose={() => setMenuOpen(false)} onNavigate={navigate} />}
+      {menuOpen && <PosMenuDrawer cashSession={!!cashSession} restaurant={restaurant} onClose={() => setMenuOpen(false)} onNavigate={navigate} cashEnabled={posFeat.cash} />}
     </>
   )
 }
