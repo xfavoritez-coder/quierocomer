@@ -2239,7 +2239,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
   const totalChange = committedChange + pendingChange
   // Se puede cobrar si las partes ya agregadas + la pendiente cubren el total.
   const canPay = grandTotal > 0 && partsTotal + pendingApplied >= grandTotal
-  // Mostrar "Agregar" (dividir) solo cuando el monto de este método es parcial.
+  // Mostrar "Agregar pago parcial" solo cuando el monto de este método es parcial.
   const canSplit = remaining > 0 && curAmountNum > 0 && curAmountNum < remaining
 
   const addPart = () => {
@@ -2414,7 +2414,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
 
             {canSplit && (
               <button onClick={addPart} style={{ width: '100%', padding: '9px', borderRadius: 9, border: '1px dashed var(--amber)', background: 'var(--amber-tint)', color: 'var(--amber-press)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'var(--sans)', marginBottom: 6 }}>
-                + Agregar este pago y dividir ({clp(curAmountNum)}) · resta {clp(remaining - pendingApplied)}
+                + Agregar pago parcial ({clp(curAmountNum)}) · falta {clp(remaining - pendingApplied)}
               </button>
             )}
           </>
