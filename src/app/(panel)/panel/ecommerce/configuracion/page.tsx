@@ -15,7 +15,7 @@ const ACCENT = "#F4A623";
 // Bloques de 5 minutos para los tiempos de entrega. Mismos valores que el
 // selector inline del POS (PosTiemposInline). Delifast lee este dato, así que
 // debe ser un número de minutos, no texto libre ni un rango.
-const WAIT_PRESETS = ["", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "75", "90"];
+const WAIT_PRESETS = ["", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90"];
 
 const PAY_LABELS: Record<string, { label: string; hint: string }> = {
   webpay: { label: "Webpay", hint: "Pago online con tarjeta" },

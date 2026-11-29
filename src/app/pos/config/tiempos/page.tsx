@@ -10,7 +10,7 @@ import { usePosRestaurant } from '../../lib/usePosRestaurant'
 
 // Bloques de 5 minutos (mismos valores que PosTiemposInline). Delifast lee este
 // dato, por eso es un número de minutos y no texto libre.
-const PRESETS = ['', '5', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55', '60', '75', '90']
+const PRESETS = ['', '5', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55', '60', '65', '70', '75', '80', '85', '90']
 
 export default function PosTiemposPage() {
   const router = useRouter()

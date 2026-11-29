@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 
 // Tiempos de entrega (retiro / delivery / repartidor) EDITABLES inline en el menú
 // del POS. Autoguarda en el ecommerceStoreConfig del local. Valores en minutos.
-const PRESETS = ['', '5', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55', '60', '75', '90']
+const PRESETS = ['', '5', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55', '60', '65', '70', '75', '80', '85', '90']
 
 export default function PosTiemposInline({ restaurantId }: { restaurantId: string }) {
   const cfgRef = useRef<Record<string, unknown> | null>(null)
