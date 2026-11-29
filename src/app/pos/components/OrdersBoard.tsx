@@ -2238,7 +2238,9 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
   const pendingChange = curMethod === 'efectivo' ? Math.max(0, pendingReceived - pendingApplied) : 0
   const totalChange = committedChange + pendingChange
   // Se puede cobrar si las partes ya agregadas + la pendiente cubren el total.
-  const canPay = grandTotal > 0 && partsTotal + pendingApplied >= grandTotal
+  // Además se exige que el MONTO del método en curso esté ingresado (salvo que
+  // las partes ya cubran todo y no quede nada por cobrar en el formulario).
+  const canPay = grandTotal > 0 && partsTotal + pendingApplied >= grandTotal && (remaining <= 0 || curAmountNum > 0)
   // Mostrar "Agregar pago parcial" solo cuando el monto de este método es parcial.
   const canSplit = remaining > 0 && curAmountNum > 0 && curAmountNum < remaining
 
