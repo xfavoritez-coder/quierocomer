@@ -97,29 +97,33 @@ export async function POST(req: NextRequest) {
     const m = mapToteatOrder(ord);
     if (!m) continue;
 
-    // MATCH-AND-MERGE: si este pedido de Toteat NACIÓ en QuieroComer (lo enviamos
-    // nosotros con dispatchOrderToPos y guardamos su toteatOrderId), NO se duplica:
-    // se trae el PAGO real desde Toteat al pedido nativo del POS, conservando lo
-    // operativo (repartidor, etapa, tracking del cliente). Match por el id de Toteat.
+    // MATCH-AND-MERGE: si este pedido de Toteat NACIÓ en QuieroComer, NO se duplica:
+    // se trae el PAGO real de Toteat al pedido nativo del POS, conservando lo operativo
+    // (repartidor, etapa, tracking). Emparejamos por (1) toteatOrderId, o (2) fallback
+    // por orderReference == orderNumber, porque al enviar mandamos orderReference=orderNumber
+    // y la respuesta de creación de Toteat no siempre devuelve el id para guardar toteatOrderId.
+    const isQcOrigin = (m.vendorName || "").startsWith("QC-");
+    let origin: { id: string; total: number | null } | null = null;
     if (m.externalId) {
-      const origin = await prisma.onlineOrder.findFirst({
-        where: { restaurantId, toteatOrderId: m.externalId },
-        select: { id: true, total: true },
-      });
-      if (origin) {
-        await prisma.posOrder.updateMany({
-          where: { restaurantId, externalId: `oo-${origin.id}` },
-          data: { paidAmount: m.paidAmount ?? 0, tipAmount: m.tipAmount ?? 0, changeAmount: m.changeAmount ?? 0 },
-        }).catch(() => {});
-        const paid = (m.paidAmount ?? 0) > 0 && (m.paidAmount ?? 0) >= (m.totalAmount ?? origin.total ?? 0);
-        await prisma.onlineOrder.updateMany({ where: { id: origin.id }, data: { paymentStatus: paid ? "paid" : "unpaid" } }).catch(() => {});
-        processed++;
-        continue; // ni duplicar ni notificar como nuevo
-      }
+      origin = await prisma.onlineOrder.findFirst({ where: { restaurantId, toteatOrderId: m.externalId }, select: { id: true, total: true } });
     }
-    // Guard: pedido con vendorName "QC-*" (origen QuieroComer) que no logramos
-    // emparejar por toteatOrderId → no crear duplicado (el nativo ya existe).
-    if ((m.vendorName || "").startsWith("QC-")) { processed++; continue; }
+    if (!origin && isQcOrigin && m.orderReference && /^\d+$/.test(m.orderReference)) {
+      origin = await prisma.onlineOrder.findFirst({ where: { restaurantId, orderNumber: Number(m.orderReference) }, select: { id: true, total: true } });
+    }
+    if (origin) {
+      // Backfill del id de Toteat para emparejar directo en los próximos webhooks.
+      if (m.externalId) await prisma.onlineOrder.updateMany({ where: { id: origin.id, toteatOrderId: null }, data: { toteatOrderId: m.externalId } }).catch(() => {});
+      await prisma.posOrder.updateMany({
+        where: { restaurantId, externalId: `oo-${origin.id}` },
+        data: { paidAmount: m.paidAmount ?? 0, tipAmount: m.tipAmount ?? 0, changeAmount: m.changeAmount ?? 0 },
+      }).catch(() => {});
+      const paid = (m.paidAmount ?? 0) > 0 && (m.paidAmount ?? 0) >= (m.totalAmount ?? origin.total ?? 0);
+      await prisma.onlineOrder.updateMany({ where: { id: origin.id }, data: { paymentStatus: paid ? "paid" : "unpaid" } }).catch(() => {});
+      processed++;
+      continue; // ni duplicar ni notificar como nuevo
+    }
+    // Guard: QC-origin que no logramos emparejar → no crear duplicado (el nativo ya existe).
+    if (isQcOrigin) { processed++; continue; }
 
     const data = {
       posStatus: m.posStatus, saleType: m.saleType, isDelivery: m.isDelivery, tableLabel: m.tableLabel,

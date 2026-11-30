@@ -836,7 +836,7 @@ export default function PosHomePage() {
 
       {/* ── Retiro / Delivery / Todos ── */}
       {(tab === 'delivery' || tab === 'todos') && (
-        <OrdersBoard restaurantId={restaurantId} type={tab} allBranches={allBranches} onOrdersUpdate={handleOrdersUpdate} refreshRef={refreshOrdersRef} onNewOrder={() => openNewOrder()} chargesEnabled={posFeat.charges} cashEnabled={posFeat.cash} />
+        <OrdersBoard restaurantId={restaurantId} type={tab} allBranches={allBranches} onOrdersUpdate={handleOrdersUpdate} refreshRef={refreshOrdersRef} onNewOrder={() => openNewOrder()} chargesEnabled={posFeat.charges} cashEnabled={posFeat.cash} paymentFromToteat={posFeat.sendToToteat} />
       )}
 
       {/* ── Mesas en modo Todas: vista multi-sucursal ── */}

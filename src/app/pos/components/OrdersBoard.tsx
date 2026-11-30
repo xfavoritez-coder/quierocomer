@@ -368,7 +368,7 @@ function OrderCard({
   waitTimeDriver,
   onSelect, onStageChange, onCobro, onBlock, onDismissBlock, onDelifastNoTracking,
   uberEnabled = false, pedidosyaEnabled = false, onCourierChanged, delifastPaused = false,
-  delifastStuck = false, chargesEnabled = true,
+  delifastStuck = false, chargesEnabled = true, paymentFromToteat = false,
 }: {
   order: PosOrderLite
   restaurantId: string
@@ -391,14 +391,19 @@ function OrderCard({
   delifastPaused?: boolean
   delifastStuck?: boolean
   chargesEnabled?: boolean
+  paymentFromToteat?: boolean
 }) {
   const isDesktop = useIsDesktop()
   // Si los cobros están apagados, se trata como pagado → sin botón Cobrar ni bloqueo.
   const paid = isPaid(order) || !chargesEnabled
   const lines = itemLines(order.items)
+  // Badge de pago: con cobros off el flujo no se bloquea (paid=true), PERO si el
+  // pago lo trae Toteat (modo híbrido) el badge debe mostrar el estado REAL del
+  // pedido (por pagar → pagado), no forzar "Pagado". Las mesas no van a Toteat.
   const qty = lines.reduce((s, l) => s + l.qty, 0)
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
   const isDineIn = !isDelivery && (order.saleType === 'dine-in' || order.saleType === 'dinein')
+  const paidDisplay = (paymentFromToteat && !isDineIn) ? isPaid(order) : paid
   const isRetiro = !isDelivery && !isDineIn
   const typeLabel = isDelivery ? 'Delivery' : isDineIn ? 'Salón' : 'Retiro'
   const typeColor = isDelivery ? '#64748b' : isDineIn ? '#8b5cf6' : '#64748b'
@@ -560,11 +565,11 @@ function OrderCard({
           <span>{new Date(order.createdAt).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}</span>
           {qty > 0 && <><span style={{ color: 'var(--ink-4)' }}>·</span><span>{qty} ítem{qty !== 1 ? 's' : ''}</span></>}
           <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 20, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', flexShrink: 0,
-            background: paid ? '#dcfce7' : 'transparent',
-            color: paid ? '#15803d' : AMBER,
-            border: paid ? 'none' : `1px solid ${AMBER}55`,
+            background: paidDisplay ? '#dcfce7' : 'transparent',
+            color: paidDisplay ? '#15803d' : AMBER,
+            border: paidDisplay ? 'none' : `1px solid ${AMBER}55`,
           }}>
-            {paid ? 'Pagado' : 'Por pagar'}
+            {paidDisplay ? 'Pagado' : 'Por pagar'}
           </span>
         </div>
       </div>
@@ -840,7 +845,7 @@ function CobroStrip({
 // Exportado para reutilizarlo en el panel derecho de Mesas (mismo componente que
 // el detalle de Todos/Retiro/Delivery → los cajeros ven lo mismo en todas partes).
 export function OrderDetailPanel({
-  order, restaurantId, cajaOpen, stageBusy, delifastEnabled, blocked, onStageChange, onCobro, onBlock, onDismissBlock, onClose, onPaid, navigate, inlineHistory, chargesEnabled = true,
+  order, restaurantId, cajaOpen, stageBusy, delifastEnabled, blocked, onStageChange, onCobro, onBlock, onDismissBlock, onClose, onPaid, navigate, inlineHistory, chargesEnabled = true, paymentFromToteat = false,
 }: {
   order: PosOrderLite
   restaurantId: string
@@ -857,11 +862,14 @@ export function OrderDetailPanel({
   navigate: (path: string) => void
   inlineHistory?: boolean
   chargesEnabled?: boolean
+  paymentFromToteat?: boolean
 }) {
   // Si los cobros están apagados, se trata como pagado → sin botón Cobrar ni bloqueo.
   const paid = isPaid(order) || !chargesEnabled
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
   const isDineIn = !isDelivery && (order.saleType === 'dine-in' || order.saleType === 'dinein')
+  // Badge de pago REAL cuando el pago lo trae Toteat (modo híbrido); mesas no van a Toteat.
+  const paidDisplay = (paymentFromToteat && !isDineIn) ? isPaid(order) : paid
   const isRetiro = !isDelivery && !isDineIn
   const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId)
   const lines = itemLines(order.items)
@@ -1294,7 +1302,7 @@ export function OrderDetailPanel({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 18, fontWeight: 800, color: 'var(--ink)' }}>
             <span>Total</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {paid ? (
+              {paidDisplay ? (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', borderRadius: 6, padding: '3px 9px', background: '#f0fdf4', color: '#16a34a' }}>
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M20 6L9 17l-5-5"/></svg>
                   Pagado
@@ -1553,7 +1561,7 @@ export function DesktopDetailModal({ children, onClose }: { children: React.Reac
 
 // ── Main component ──────────────────────────────────────────────────
 
-export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersUpdate, refreshRef, onNewOrder, chargesEnabled = true, cashEnabled = true }: { restaurantId: string; type: OrderType; allBranches?: BranchInfo[]; onOrdersUpdate?: (orders: PosOrderLite[]) => void; refreshRef?: React.MutableRefObject<() => void>; onNewOrder?: () => void; chargesEnabled?: boolean; cashEnabled?: boolean }) {
+export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersUpdate, refreshRef, onNewOrder, chargesEnabled = true, cashEnabled = true, paymentFromToteat = false }: { restaurantId: string; type: OrderType; allBranches?: BranchInfo[]; onOrdersUpdate?: (orders: PosOrderLite[]) => void; refreshRef?: React.MutableRefObject<() => void>; onNewOrder?: () => void; chargesEnabled?: boolean; cashEnabled?: boolean; paymentFromToteat?: boolean }) {
   const isDesktop = useIsDesktop()
   const [orders, setOrders] = useState<PosOrderLite[]>([])
   const [delifastEnabled, setDelifastEnabled] = useState(false)
@@ -1955,6 +1963,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       onCobro={handleCobro}
       onBlock={blockAdvance}
       chargesEnabled={chargesEnabled}
+      paymentFromToteat={paymentFromToteat}
       onDismissBlock={dismissBlock}
       onDelifastNoTracking={handleDelifastNoTracking}
       uberEnabled={uberEnabled}
@@ -2141,6 +2150,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       onCobro={handleCobro}
       onBlock={blockAdvance}
       chargesEnabled={chargesEnabled}
+      paymentFromToteat={paymentFromToteat}
       onDismissBlock={dismissBlock}
       onClose={() => setSelected(null)}
       onPaid={() => { setSelected(null); fetchOrders() }}
@@ -2174,6 +2184,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
               onCobro={handleCobro}
               onBlock={blockAdvance}
               chargesEnabled={chargesEnabled}
+              paymentFromToteat={paymentFromToteat}
               onDismissBlock={dismissBlock}
               onClose={() => setSelected(null)}
               onPaid={() => { setSelected(null); fetchOrders() }}
@@ -2206,6 +2217,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
             onCobro={handleCobro}
             onBlock={blockAdvance}
             chargesEnabled={chargesEnabled}
+            paymentFromToteat={paymentFromToteat}
             onDismissBlock={dismissBlock}
             onClose={() => setSelected(null)}
             onPaid={() => { setSelected(null); fetchOrders() }}
