@@ -13,6 +13,7 @@ type Driver = { id: string; username: string; displayName: string; role: string;
 
 const VEHICLE_EMOJI: Record<string, string> = { motocicleta: "🏍️", auto: "🚗", bicicleta: "🚲", scooter: "🛵" };
 const VEHICLE_LABEL: Record<string, string> = { motocicleta: "Motocicleta", auto: "Auto", bicicleta: "Bicicleta", scooter: "Scooter" };
+const capFirst = (s?: string | null) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
 type Responsible = { id: string; name: string; roleLabel: string | null; active: boolean };
 
 const inp: React.CSSProperties = { width: "100%", padding: "9px 11px", background: "var(--adm-input, var(--adm-card))", border: "1px solid var(--adm-input-border, var(--adm-card-border))", borderRadius: 9, color: "var(--adm-text)", fontFamily: FB, fontSize: "0.86rem", outline: "none", boxSizing: "border-box" };
@@ -70,7 +71,7 @@ export default function RepartidoresPage() {
                     {d.vehicleType ? (
                       <p style={{ fontFamily: FB, fontSize: "0.74rem", color: "var(--adm-text3)", margin: "3px 0 0", display: "inline-flex", alignItems: "center", gap: 5 }}>
                         <span>{VEHICLE_EMOJI[d.vehicleType] || "🛵"}</span>
-                        <span>{[VEHICLE_LABEL[d.vehicleType] || d.vehicleType, d.vehicleColor].filter(Boolean).join(" ")}</span>
+                        <span>{[VEHICLE_LABEL[d.vehicleType] || d.vehicleType, capFirst(d.vehicleColor)].filter(Boolean).join(" ")}</span>
                       </p>
                     ) : null}
                   </div>

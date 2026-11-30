@@ -15,6 +15,7 @@ const clp = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
 
 const VEHICLE_EMOJI: Record<string, string> = { motocicleta: "🏍️", auto: "🚗", bicicleta: "🚲", scooter: "🛵" };
 const VEHICLE_LABEL: Record<string, string> = { motocicleta: "Motocicleta", auto: "Auto", bicicleta: "Bicicleta", scooter: "Scooter" };
+const capFirst = (s?: string | null) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
 
 const STEPS = ["preparing", "ready", "out_for_delivery", "delivered"];
 const STEP_LABEL: Record<string, string> = { preparing: "Preparando", ready: "Listo", out_for_delivery: "En camino", delivered: "Entregado" };
@@ -119,7 +120,7 @@ export default function TrackPage() {
               {d.vehicleType ? (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 5, background: "#F3F4F6", borderRadius: 999, padding: "2px 10px", fontSize: "0.8rem", fontWeight: 600, color: "#374151" }}>
                   <span>{VEHICLE_EMOJI[d.vehicleType] || "🛵"}</span>
-                  <span>{[VEHICLE_LABEL[d.vehicleType] || d.vehicleType, d.vehicleColor].filter(Boolean).join(" ")}</span>
+                  <span>{[VEHICLE_LABEL[d.vehicleType] || d.vehicleType, capFirst(d.vehicleColor)].filter(Boolean).join(" ")}</span>
                 </span>
               ) : null}
             </div>
