@@ -65,6 +65,12 @@ export async function GET(req: NextRequest) {
 
   const scope = req.nextUrl.searchParams.get("scope") || "activos";
 
+  // ¿El local cobra en el POS? Si NO (cobros off), un pedido ENTREGADO ya es final
+  // (no hay cobro que esperar) → sale de "activos" al historial. Si SÍ, el entregado
+  // impago se queda en activos hasta cobrarse (cobro obligatorio).
+  const cfgRow = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { centroPedidosConfig: true } });
+  const chargesEnabled = posFeatures(parseCentroPedidosConfig(cfgRow?.centroPedidosConfig)).charges;
+
   // Rango de fechas (YYYY-MM-DD en hora de Chile). Por defecto: hoy.
   const today = chileTodayYmd();
   const fromYmd = req.nextUrl.searchParams.get("from") || today;
@@ -107,15 +113,18 @@ export async function GET(req: NextRequest) {
     // que se cobren. Los entregados YA pagados viven en el historial. El filtro
     // final paidAmount < totalAmount se hace en JS (Prisma no compara columnas).
     where.posStatus = { not: "canceled" };
-    where.OR = [
-      { opsStage: { not: "delivered" } },
-      // Entregado pero IMPAGO = cobro pendiente: se queda en su pestaña normal
-      // hasta que se cobre, SIN caducar por antigüedad (un cobro pendiente no
-      // desaparece por ser viejo). Se filtra el impago en la BD con paidAmount=0
-      // (los pagos parciales aún no existen; cuando se implementen, revisar aquí)
-      // para que el set quede acotado y no dependa de la ventana de 400.
-      { opsStage: "delivered", totalAmount: { gt: 0 }, paidAmount: { lte: 0 } },
-    ];
+    where.OR = chargesEnabled
+      ? [
+          { opsStage: { not: "delivered" } },
+          // Entregado pero IMPAGO = cobro pendiente: se queda en su pestaña normal
+          // hasta que se cobre, SIN caducar por antigüedad (un cobro pendiente no
+          // desaparece por ser viejo). Se filtra el impago en la BD con paidAmount=0
+          // (los pagos parciales aún no existen; cuando se implementen, revisar aquí)
+          // para que el set quede acotado y no dependa de la ventana de 400.
+          { opsStage: "delivered", totalAmount: { gt: 0 }, paidAmount: { lte: 0 } },
+        ]
+      : // Cobros off: el entregado NO espera cobro → fuera de activos.
+        [{ opsStage: { not: "delivered" } }];
   }
 
   // Antes de listar el board de activos, auto-repara el espejo (crea los PosOrder
@@ -158,10 +167,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ orders: withNum, from: fromYmd, to: toYmd, today, localLat, localLng, driverTime, pickupTime, deliveryTime });
   }
 
-  // Activos: deja fuera los entregados que YA están pagados (esos van al
-  // historial); conserva los entregados impagos (cobro pendiente) y todo lo demás.
+  // Activos: deja fuera los entregados que YA están pagados (esos van al historial).
+  // Solo con cobros ON se conservan los entregados IMPAGOS (cobro pendiente). Con
+  // cobros OFF, cualquier entregado es final y pasa al historial.
   const visible = scope === "activos"
-    ? orders.filter((o) => o.opsStage !== "delivered" || (o.paidAmount || 0) < (o.totalAmount || 0))
+    ? orders.filter((o) => o.opsStage !== "delivered" || (chargesEnabled && (o.paidAmount || 0) < (o.totalAmount || 0)))
     : orders;
   const nums = await dailyOrderNumbers(restaurantId, visible.map((o) => ({ id: o.id, createdAt: o.createdAt })));
 
