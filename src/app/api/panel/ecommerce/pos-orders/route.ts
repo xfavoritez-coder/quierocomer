@@ -194,8 +194,13 @@ export async function GET(req: NextRequest) {
 
   const ordersOut = visible.map((o) => {
     const rp = (o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload)) ? (o.rawPayload as Record<string, unknown>) : {};
+    // El payload CRUDO de Toteat (rawPayload.document) es grande y el board NO lo usa (solo
+    // lee mesa/posPayment/posCancel/uberPendingAccept/customerNote). Quitarlo achica mucho la
+    // respuesta y acelera la carga del board al recargar.
+    const { document: _rawDoc, ...rpLite } = rp;
     return {
       ...o,
+      rawPayload: rpLite,
       customerEmail: o.customerEmail || emailMap.get(o.externalId.slice(3)) || "",
       couponCode: couponMap.get(o.externalId.slice(3)) ?? null,
       // Nota libre del cliente (espejada en rawPayload) → el board la pasa a la comanda.

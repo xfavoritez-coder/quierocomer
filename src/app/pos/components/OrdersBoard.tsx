@@ -62,6 +62,7 @@ interface PosOrderLite {
   createdAt: string
   rawPayload?: unknown
   delifastVentaId?: string | null
+  delifastTracking?: unknown  // tracking Delifast ya persistido (para pintar el pill al instante)
   posStatus?: string | null
   uberDeliveryId?: string | null
   pyaShippingId?: string | null
@@ -688,6 +689,7 @@ function OrderCard({
               <DelifastStatusPill
                 restaurantId={order._branchId ?? restaurantId}
                 posOrderId={order.id}
+                initialTracking={order.delifastTracking}
                 onCancelDetected={() => setDelifastCancelled(true)}
                 onNoTracking={() => setDelifastNoTracking(true)}
               />
