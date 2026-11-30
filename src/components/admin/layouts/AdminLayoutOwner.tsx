@@ -2,7 +2,8 @@
 import { useState, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Home, UtensilsCrossed, Tag, ChevronDown, ChevronRight, X, LogOut, BarChart3, Bell, ContactRound, UsersRound, Store, UserCog, Megaphone, Settings, Sun, Moon, Printer, Calculator, HelpCircle, ShoppingCart, Gift, Menu as MenuIcon, CreditCard, Scan, Star, QrCode, ClipboardList, Users, TrendingUp, Landmark, Rocket, ShoppingBag, ConciergeBell, Warehouse, Truck, ClipboardCheck, ListChecks, Bike, Navigation, Receipt, MonitorPlay, Wallet, Activity, Smartphone } from "lucide-react";
+import { Home, UtensilsCrossed, Tag, ChevronDown, ChevronRight, X, LogOut, BarChart3, Bell, ContactRound, UsersRound, Store, UserCog, Megaphone, Settings, Sun, Moon, Printer, Calculator, HelpCircle, ShoppingCart, Gift, Menu as MenuIcon, CreditCard, Scan, Star, QrCode, ClipboardList, Users, TrendingUp, Landmark, Rocket, ShoppingBag, ConciergeBell, Warehouse, Truck, ClipboardCheck, ListChecks, Bike, Navigation, Receipt, MonitorPlay, Wallet, Activity, Smartphone, Layers } from "lucide-react";
+import { canAccess } from "@/lib/plans";
 import { usePanelLang } from "@/lib/i18n/panel";
 
 const F = "var(--font-display)";
@@ -72,6 +73,8 @@ function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | nul
       items: [
         { icon: BarChart3, labelKey: "nav_analytics", href: `${base}/analytics` },
         { icon: ContactRound, labelKey: "nav_clients", href: `${base}/clientes` },
+        // Multi-Menú (un QR, múltiples cartas): antes era un tab dentro de Mi Carta, ahora vive aquí.
+        ...(canAccess(opts.plan, "multi_menu") ? [{ icon: Layers, labelKey: "nav_multimenu", href: `${base}/menus?tab=multimenu` }] : []),
         // "Ofertas" se movió a un tab dentro de MI CARTA (/panel/menus?tab=ofertas); la ruta /promociones sigue viva.
         { icon: Megaphone, labelKey: "nav_announcements", href: `${base}/anuncios` },
         ...(opts.hasControl && !CONTROL_HIDDEN.includes(opts.slug ?? "") ? [{ icon: Calculator, labelKey: "nav_control", href: `${base}/control` }] : []),

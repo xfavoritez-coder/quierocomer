@@ -1561,7 +1561,9 @@ export default function AdminMenus() {
         </div>
       </div>
 
-      {/* Tabs — pill style */}
+      {/* Tabs — pill style. Multi-Menú ya no es tab: vive en el sidebar (Carta QR).
+          Al entrar a esa vista (?tab=multimenu) se oculta la barra de tabs. */}
+      {menuTab !== "multimenu" && (
       <div style={{ display: "flex", gap: 6, marginBottom: 20, overflowX: "auto", scrollbarWidth: "none" as any, alignItems: "center" }}>
         {([
           { key: "productos" as const, label: t("menu_products_tab") },
@@ -1570,7 +1572,6 @@ export default function AdminMenus() {
           { key: "precios" as const, label: "Tabla de precios" },
           { key: "modificadores" as const, label: t("menu_modifiers_tab") },
           { key: "horarios" as const, label: t("menu_schedules_tab") },
-          ...(canAccess(activePlan, "multi_menu") ? [{ key: "multimenu" as const, label: t("menu_multimenu_tab") }] : []),
         ]).map(tab => (
           <button key={tab.key} onClick={() => handleTabChange(tab.key)} style={{
             padding: "8px 14px", borderRadius: 999, cursor: "pointer",
@@ -1581,6 +1582,7 @@ export default function AdminMenus() {
           }}>{tab.label}</button>
         ))}
       </div>
+      )}
 
 
       {/* Multi-menu group selector */}
