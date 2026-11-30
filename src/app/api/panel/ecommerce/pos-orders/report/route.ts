@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
   }
   const onlineOrders = await prisma.onlineOrder.findMany({
     where: {
-      restaurantId, source: "ecommerce", createdAt: { gte: start, lte: end },
+      restaurantId, source: { in: ["ecommerce", "toteat-import"] }, createdAt: { gte: start, lte: end },
       status: { not: "CANCELLED" },
       OR: [{ paymentStatus: "paid" }, { paymentMethod: { notIn: ONLINE_PAY_METHODS } }],
     },
@@ -557,7 +557,7 @@ export async function GET(req: NextRequest) {
   // OnlineOrder no-espejados del mes en curso (mismo criterio de "venta").
   const monthOnline = await prisma.onlineOrder.findMany({
     where: {
-      restaurantId, source: "ecommerce", createdAt: { gte: monthStart, lte: monthEnd },
+      restaurantId, source: { in: ["ecommerce", "toteat-import"] }, createdAt: { gte: monthStart, lte: monthEnd },
       status: { not: "CANCELLED" },
       OR: [{ paymentStatus: "paid" }, { paymentMethod: { notIn: ONLINE_PAY_METHODS } }],
     },

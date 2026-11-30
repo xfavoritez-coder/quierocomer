@@ -921,6 +921,7 @@ model Category {
   menuGroupId   String?
   normOverride  String?
   cuisineTag    String?
+  hideFromEcommerce Boolean             @default(false)
   scheduleDays  Int[]
   scheduleStart String?
   scheduleEnd   String?

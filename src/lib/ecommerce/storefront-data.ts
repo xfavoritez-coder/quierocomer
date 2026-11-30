@@ -238,7 +238,7 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
   const activeHHs = includeHidden ? [] : activeHappyHours((restaurant.happyHours as any[]).filter((h) => appliesToChannel(h, "ecommerce")));
 
   const categories = await prisma.category.findMany({
-    where: { restaurantId: restaurant.id, ...(includeHidden ? {} : { isActive: true }) },
+    where: { restaurantId: restaurant.id, ...(includeHidden ? {} : { isActive: true, hideFromEcommerce: false }) },
     orderBy: { position: "asc" },
     select: {
       id: true, name: true, position: true, isActive: true,

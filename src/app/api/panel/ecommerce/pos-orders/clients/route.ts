@@ -127,7 +127,7 @@ export async function GET(req: NextRequest) {
       }),
       prisma.onlineOrder.findMany({
         where: {
-          restaurantId: { in: allIds }, source: "ecommerce",
+          restaurantId: { in: allIds }, source: { in: ["ecommerce", "toteat-import"] },
           status: { not: "CANCELLED" },
           OR: [{ paymentStatus: "paid" }, { paymentMethod: { notIn: ["webpay", "flow", "mercadopago"] } }],
         },

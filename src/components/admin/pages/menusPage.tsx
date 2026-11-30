@@ -2227,7 +2227,9 @@ export default function AdminMenus() {
         }} onToggleVisibility={(dishId, isActive) => {
           setDishes(prev => prev.map(x => x.id === dishId ? { ...x, isActive } : x));
           fetch(`/api/admin/dishes/${dishId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isActive }) });
-        }} onPhotoClick={(url) => setPhotoModal(url)} />
+        }} onPhotoClick={(url) => setPhotoModal(url)} hasEcommerce={ecommerceEnabled} onToggleEcommerce={async (id, hide) => {
+          await fetch("/api/admin/categories", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, hideFromEcommerce: hide }) });
+        }} />
       )}
 
       {/* ── Modificadores tab ── */}

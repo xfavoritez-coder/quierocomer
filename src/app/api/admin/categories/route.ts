@@ -4,6 +4,7 @@ import { checkAdminAuth, requireRestaurantForOwner, authErrorResponse } from "@/
 import { translateCategory } from "@/lib/ai/translateContent";
 import { logActivity } from "@/lib/admin/logActivity";
 import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
+import { revalidateEcommerceCache } from "@/lib/ecommerce/revalidate";
 
 const ENTRY_KW = ["entrada", "compartir", "appetizer", "starter", "antipast", "aperitivo", "piqueo", "snack", "para picar", "tapas"];
 const DRINK_KW = ["bebida", "bebestible", "trago", "cerveza", "jugo", "vino", "cocktail", "cóctel", "mocktail", "sour", "schop", "café", "cafe", "coffee", "té", "infusion", "agua", "drink"];
@@ -87,7 +88,7 @@ export async function PUT(req: NextRequest) {
   if (authErr) return authErr;
 
   try {
-    const { id, name, description, position, isActive, dishType, scheduleDays, scheduleStart, scheduleEnd } = await req.json();
+    const { id, name, description, position, isActive, dishType, hideFromEcommerce, scheduleDays, scheduleStart, scheduleEnd } = await req.json();
     if (!id) return NextResponse.json({ error: "id requerido" }, { status: 400 });
 
     const existing = await prisma.category.findUnique({ where: { id }, select: { restaurantId: true } });
@@ -101,6 +102,7 @@ export async function PUT(req: NextRequest) {
     if (position !== undefined) data.position = position;
     if (isActive !== undefined) data.isActive = isActive;
     if (dishType !== undefined) data.dishType = dishType;
+    if (hideFromEcommerce !== undefined) data.hideFromEcommerce = hideFromEcommerce;
     if (scheduleDays !== undefined) data.scheduleDays = Array.isArray(scheduleDays) ? scheduleDays : [];
     if (scheduleStart !== undefined) data.scheduleStart = scheduleStart || null;
     if (scheduleEnd !== undefined) data.scheduleEnd = scheduleEnd || null;
@@ -123,6 +125,7 @@ export async function PUT(req: NextRequest) {
     }
 
     revalidateQrCache();
+    if (hideFromEcommerce !== undefined) revalidateEcommerceCache();
     return NextResponse.json(updated);
   } catch (e: any) {
     if (e.status) return authErrorResponse(e);

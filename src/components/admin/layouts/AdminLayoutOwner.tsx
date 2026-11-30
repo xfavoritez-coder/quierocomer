@@ -168,7 +168,6 @@ function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | nul
       key: "administracion",
       label: "Administración",
       icon: TrendingUp,
-      badge: "Nuevo",
       items: [
         { icon: TrendingUp, labelKey: "nav_flujo_financiero", href: `${base}/administracion/flujo` },
         { icon: Landmark, labelKey: "nav_conciliacion", href: `${base}/administracion/conciliacion` },

@@ -11,7 +11,7 @@ const F = "var(--font-display)";
 const FB = "var(--font-body)";
 
 interface Dish { id: string; name: string; photos: string[]; price: number; discountPrice?: number | null; position: number; isActive?: boolean; tags?: string[]; isHero?: boolean; }
-interface Category { id: string; name: string; position: number; isActive: boolean; dishType?: string; _count?: { dishes: number }; scheduleDays?: number[]; scheduleStart?: string | null; scheduleEnd?: string | null; }
+interface Category { id: string; name: string; position: number; isActive: boolean; dishType?: string; hideFromEcommerce?: boolean; _count?: { dishes: number }; scheduleDays?: number[]; scheduleStart?: string | null; scheduleEnd?: string | null; }
 const DISH_TYPE_LABELS: Record<string, { label: string; emoji: string }> = {
   food: { label: "Platos de fondo", emoji: "🍽️" },
   entry: { label: "Entradas", emoji: "🥗" },
@@ -97,6 +97,8 @@ function SortableCategory({ category, allCategories, dishes, onReorder, onMove, 
   onDelete: (id: string) => void;
   onTypeChange: (id: string, dishType: string) => void;
   onScheduleChange: (id: string, scheduleDays: number[], scheduleStart: string | null, scheduleEnd: string | null) => void;
+  onToggleEcommerce?: (id: string, hide: boolean) => void;
+  hasEcommerce?: boolean;
   menuGroupLabel?: string | null;
   menuGroupOptions?: { id: string; name: string }[];
   onAssignMenuGroup?: (categoryId: string, menuGroupId: string | null) => void;
@@ -194,6 +196,11 @@ function SortableCategory({ category, allCategories, dishes, onReorder, onMove, 
               {menuGroupLabel && (
                 <span style={{ fontFamily: F, fontSize: 9, fontWeight: 600, color: "#F4A623", background: "rgba(244,166,35,0.1)", padding: "2px 7px", borderRadius: 999, letterSpacing: "0.3px", flexShrink: 0 }}>
                   {menuGroupLabel}
+                </span>
+              )}
+              {category.hideFromEcommerce && (
+                <span style={{ fontFamily: F, fontSize: 9, fontWeight: 600, color: "#f97316", background: "rgba(249,115,22,0.1)", padding: "2px 7px", borderRadius: 999, letterSpacing: "0.3px", flexShrink: 0 }}>
+                  Solo QR
                 </span>
               )}
             </span>
@@ -300,6 +307,14 @@ function SortableCategory({ category, allCategories, dishes, onReorder, onMove, 
                   >
                     🕐 Horario
                   </button>
+                  {hasEcommerce && onToggleEcommerce && (
+                    <button
+                      onClick={() => { setMenuOpen(false); onToggleEcommerce(category.id, !category.hideFromEcommerce); }}
+                      style={{ width: "100%", padding: "10px 14px", background: "none", border: "none", textAlign: "left", fontFamily: F, fontSize: 13, color: category.hideFromEcommerce ? "#4ade80" : "var(--adm-text)", cursor: "pointer", borderTop: "0.5px solid var(--adm-card-border)" }}
+                    >
+                      {category.hideFromEcommerce ? "🛒 Mostrar en tienda online" : "🛒 Ocultar de tienda online"}
+                    </button>
+                  )}
                   {menuGroupOptions && menuGroupOptions.length > 0 && onAssignMenuGroup && (
                     <div style={{ borderTop: "0.5px solid var(--adm-card-border)", padding: "6px 14px" }}>
                       <span style={{ fontFamily: F, fontSize: 10, fontWeight: 600, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px" }}>Menú</span>
