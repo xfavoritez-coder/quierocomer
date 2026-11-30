@@ -1589,7 +1589,7 @@ export default function AdminMenus() {
       {isMultiMenu && (menuTab === "productos" || menuTab === "categorias") && (
         <div style={{ marginBottom: 14 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-            <span style={{ fontFamily: F, fontSize: "11px", fontWeight: 600, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px" }}>Multi-Menú</span>
+            <span style={{ fontFamily: F, fontSize: "11px", fontWeight: 600, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px" }}>Multi-Carta</span>
           </div>
           <div style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none" as any }}>
             {[{ id: null as string | null, name: t("menu_all_multimenu") }, ...menuGroups.map(g => ({ id: g.id as string | null, name: g.name }))].map(item => {
