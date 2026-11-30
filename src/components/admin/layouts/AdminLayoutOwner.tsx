@@ -85,7 +85,7 @@ function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | nul
     }] : []),
     ...(!isStore && !opts.orderingHidden ? [{
       key: "ordering",
-      label: "Pedidos por WhatsApp",
+      label: "Pedidos WhatsApp",
       icon: ShoppingCart,
       items: [
         { icon: ClipboardList, labelKey: "nav_orders", href: `${base}/pedir-online/pedidos` },
@@ -436,7 +436,7 @@ export default function AdminLayoutOwner({ name, restaurants, selectedRestaurant
                 <span style={{
                   fontFamily: FB, fontSize: "0.72rem", fontWeight: 800, flex: 1,
                   color: singleActive ? GOLD : "var(--adm-text2)",
-                  textTransform: "uppercase", letterSpacing: "0.08em",
+                  textTransform: "uppercase", letterSpacing: "0.08em", whiteSpace: "nowrap",
                 }}>{section.label}</span>
                 {section.badge && !seenFeatures.includes(section.key) && (
                   <span style={{ fontSize: "0.58rem", fontWeight: 700, fontFamily: F, background: "#ef4444", color: "#fff", borderRadius: 999, padding: "1px 5px", letterSpacing: ".03em", lineHeight: 1.6 }}>
@@ -460,7 +460,7 @@ export default function AdminLayoutOwner({ name, restaurants, selectedRestaurant
                 <span style={{
                   fontFamily: FB, fontSize: "0.72rem", fontWeight: 800, flex: 1, textAlign: "left",
                   color: sectionActive ? GOLD : "var(--adm-text2)",
-                  textTransform: "uppercase", letterSpacing: "0.08em",
+                  textTransform: "uppercase", letterSpacing: "0.08em", whiteSpace: "nowrap",
                 }}>{section.label}</span>
                 {section.badge && !seenFeatures.includes(section.key) && (
                   <span style={{ fontSize: "0.58rem", fontWeight: 700, fontFamily: F, background: "#ef4444", color: "#fff", borderRadius: 999, padding: "1px 5px", letterSpacing: ".03em", lineHeight: 1.6, flexShrink: 0 }}>
