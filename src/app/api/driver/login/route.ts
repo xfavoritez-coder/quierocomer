@@ -47,6 +47,7 @@ export async function POST(req: NextRequest) {
       id: matched.id, username: matched.username, display_name: matched.displayName, role: matched.role,
       is_on_shift: matched.isOnShift, photo_url: matched.photoUrl || "", restaurant_name: rest?.name || "",
       restaurant_logo: rest?.logoUrl || "", restaurant_lat: localLat, restaurant_lng: localLng,
+      vehicle_type: matched.vehicleType || "", vehicle_color: matched.vehicleColor || "",
     },
     expires_at: fmtChile(expiresAt),
   });

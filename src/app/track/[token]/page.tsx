@@ -8,10 +8,13 @@ type Track = {
   isDelivery?: boolean; orderType?: string; orderReference?: string | null;
   customerName?: string; address?: string; destLat?: number | null; destLng?: number | null;
   items?: Line[]; total?: number; deliveryFee?: number; tip?: number; discount?: number; createdAt?: string | null;
-  driverLat?: number | null; driverLng?: number | null; driverName?: string | null; lastPingAt?: string | null; courierTrackingUrl?: string | null; courierPin?: string | null; proofPhotoUrl?: string | null;
+  driverLat?: number | null; driverLng?: number | null; driverName?: string | null; vehicleType?: string | null; vehicleColor?: string | null; lastPingAt?: string | null; courierTrackingUrl?: string | null; courierPin?: string | null; proofPhotoUrl?: string | null;
 };
 
 const clp = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
+
+const VEHICLE_EMOJI: Record<string, string> = { motocicleta: "🏍️", auto: "🚗", bicicleta: "🚲", scooter: "🛵" };
+const VEHICLE_LABEL: Record<string, string> = { motocicleta: "Motocicleta", auto: "Auto", bicicleta: "Bicicleta", scooter: "Scooter" };
 
 const STEPS = ["preparing", "ready", "out_for_delivery", "delivered"];
 const STEP_LABEL: Record<string, string> = { preparing: "Preparando", ready: "Listo", out_for_delivery: "En camino", delivered: "Entregado" };
@@ -110,7 +113,18 @@ export default function TrackPage() {
               </div>
             ))}
           </div>
-          {d.driverName && !d.delivered ? <div style={{ marginTop: 14, fontSize: "0.86rem", color: "#333" }}>Repartidor: <strong>{d.driverName}</strong></div> : null}
+          {d.driverName && !d.delivered ? (
+            <div style={{ marginTop: 14, fontSize: "0.86rem", color: "#333", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+              <span>Repartidor: <strong>{d.driverName}</strong></span>
+              {d.vehicleType ? (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5, background: "#F3F4F6", borderRadius: 999, padding: "2px 10px", fontSize: "0.8rem", fontWeight: 600, color: "#374151" }}>
+                  <span>{VEHICLE_EMOJI[d.vehicleType] || "🛵"}</span>
+                  <span>{VEHICLE_LABEL[d.vehicleType] || d.vehicleType}</span>
+                  {d.vehicleColor ? <span style={{ width: 11, height: 11, borderRadius: "50%", background: d.vehicleColor, border: "1px solid rgba(0,0,0,0.15)" }} /> : null}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
           {d.address ? <div style={{ marginTop: 6, fontSize: "0.82rem", color: "#666" }}>📍 {d.address}</div> : null}
         </div>
 

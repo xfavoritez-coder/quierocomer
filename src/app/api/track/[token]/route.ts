@@ -42,6 +42,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
       createdAt: true, opsDeliveredAt: true,
       customerLat: true, customerLng: true, lastLat: true, lastLng: true,
       trackingLastPingAt: true, assignedTo: true, courier: true,
+      assignedDriver: { select: { displayName: true, vehicleType: true, vehicleColor: true } },
       restaurant: { select: { name: true, logoUrl: true } },
     },
   });
@@ -94,6 +95,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
     driverLat,
     driverLng,
     driverName: o.assignedTo || courier?.courierName || null,
+    vehicleType: o.assignedDriver?.vehicleType || null,
+    vehicleColor: o.assignedDriver?.vehicleColor || null,
     lastPingAt: o.trackingLastPingAt,
     courierTrackingUrl: courier?.trackingUrl || null,
     // PIN que el cliente le da al repartidor de Uber (respaldo de verificación).

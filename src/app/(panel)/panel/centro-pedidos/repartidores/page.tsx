@@ -10,6 +10,9 @@ const FB = "var(--font-body)";
 const ACCENT = "#F4A623";
 
 type Driver = { id: string; username: string; displayName: string; role: string; active: boolean; isOnShift: boolean; photoUrl?: string | null; vehicleType?: string | null; vehicleColor?: string | null };
+
+const VEHICLE_EMOJI: Record<string, string> = { motocicleta: "🏍️", auto: "🚗", bicicleta: "🚲", scooter: "🛵" };
+const VEHICLE_LABEL: Record<string, string> = { motocicleta: "Motocicleta", auto: "Auto", bicicleta: "Bicicleta", scooter: "Scooter" };
 type Responsible = { id: string; name: string; roleLabel: string | null; active: boolean };
 
 const inp: React.CSSProperties = { width: "100%", padding: "9px 11px", background: "var(--adm-input, var(--adm-card))", border: "1px solid var(--adm-input-border, var(--adm-card-border))", borderRadius: 9, color: "var(--adm-text)", fontFamily: FB, fontSize: "0.86rem", outline: "none", boxSizing: "border-box" };
@@ -64,6 +67,13 @@ export default function RepartidoresPage() {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <p style={{ fontFamily: F, fontSize: "0.9rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>{d.displayName} {d.role === "admin" ? <span style={{ fontSize: "0.62rem", color: ACCENT, fontWeight: 800 }}>ADMIN</span> : null} {d.isOnShift ? <span style={{ fontSize: "0.62rem", color: "#22c55e", fontWeight: 800 }}>• EN TURNO</span> : null}</p>
                     <p style={{ fontFamily: FB, fontSize: "0.74rem", color: "var(--adm-text3)", margin: "2px 0 0" }}>usuario: {d.username}{!d.active ? " · inactivo" : ""}</p>
+                    {d.vehicleType ? (
+                      <p style={{ fontFamily: FB, fontSize: "0.74rem", color: "var(--adm-text3)", margin: "3px 0 0", display: "inline-flex", alignItems: "center", gap: 5 }}>
+                        <span>{VEHICLE_EMOJI[d.vehicleType] || "🛵"}</span>
+                        <span>{VEHICLE_LABEL[d.vehicleType] || d.vehicleType}</span>
+                        {d.vehicleColor ? <span style={{ width: 11, height: 11, borderRadius: "50%", background: d.vehicleColor, border: "1px solid rgba(0,0,0,0.2)", display: "inline-block" }} /> : null}
+                      </p>
+                    ) : null}
                   </div>
                   <button onClick={() => setDriverModal(d)} title="Editar" style={{ width: 34, height: 34, display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", cursor: "pointer" }}><Pencil size={14} /></button>
                 </div>
