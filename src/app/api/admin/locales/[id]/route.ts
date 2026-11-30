@@ -6,6 +6,7 @@ import { ensureOwnBodega, makeOwnBodega, shareBodegaWith } from "@/lib/bodega/pr
 import crypto from "crypto";
 import { extractCommune } from "@/lib/communeUtils";
 import { encryptEcommerceSecrets, decryptEcommerceSecrets } from "@/lib/ecommerce/configSecrets";
+import { revalidateEcommerceCache } from "@/lib/ecommerce/revalidate";
 import type { EcommerceConfig } from "@/lib/ecommerce/config";
 
 const OWNER_EDITABLE_FIELDS = [
@@ -229,6 +230,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const qrFields = ['showCategoryLobby','cartaColorMode','cartaAccentColor','defaultView','genioFabEnabled','multiMenuEnabled','filterBarEnabled','bannerUrl','logoUrl','name','description','orderingEnabled','orderingPhone','orderingDelivery','orderingMinAmount','orderingWaitTime','orderingNote','orderingPaymentMethods','orderingBannerUrl','orderingTheme','orderingAccentColor','sectionTitleMenu','sectionTitleRecomendados','sectionTitleCraving'];
     if (qrFields.some(f => data[f] !== undefined)) {
       revalidateTag(`qr-restaurant-${restaurant.slug}`, { expire: 0 });
+    }
+    // Invalidar cache ecommerce si cambiaron campos visibles en la tienda online
+    const ecomFields = ['googleMapsUrl','address','phone','whatsapp','instagram','name','logoUrl'];
+    if (ecomFields.some(f => data[f] !== undefined)) {
+      revalidateEcommerceCache({ slug: restaurant.slug });
     }
     // Invalidar landing page del restaurante si cambiaron campos visibles ahí
     const landingFields = ['name', 'logoUrl', 'cartaAccentColor', 'cartaColorMode', 'orderingEnabled', 'primaryCategory', 'address', 'commune', 'googleReviewUrl', 'googleRating', 'googleRatingCount', 'reviewReward', 'reviewMode'];
