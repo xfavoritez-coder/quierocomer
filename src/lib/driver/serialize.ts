@@ -68,6 +68,9 @@ export function serializeOrder(
   o: PosOrder & { resends?: PosOrderResend[] },
   origin: string,
   pay?: PayInfo,
+  /** ¿Mostrar estado de pago en la app? = (cobros ON) o (enviar a Toteat ON).
+   *  Si ambos están OFF no hay fuente de verdad de pago → la app no muestra badge. */
+  showPayment: boolean = true,
 ) {
   const resends = o.resends || [];
   const resendExtra = resends.reduce((s, r) => s + (r.extraDeliveryAmount || 0), 0);
@@ -79,11 +82,14 @@ export function serializeOrder(
 
   // Pagado: si el pedido nació en QuieroComer usamos el estado del OnlineOrder;
   // si no, derivamos de paidAmount >= totalAmount.
-  const paidByStatus = pay?.paymentStatus
-    ? pay.paymentStatus.toLowerCase() === "paid"
-    : null;
+  // paidAmount >= total es la MISMA verdad que usa el board del POS (isPaid).
+  // Un estado "paid" del OnlineOrder también cuenta (pedidos cobrados en QC donde
+  // el paidAmount podría no reflejarse). Antes `paidByStatus ?? paidByAmount` dejaba
+  // en "por pagar" un pedido ya pagado en Toteat (paidAmount>=total) si el OnlineOrder
+  // seguía en pending → inconsistencia board(PAGADO) vs app(Por pagar).
+  const paidByStatus = (pay?.paymentStatus || "").toLowerCase() === "paid";
   const paidByAmount = (o.totalAmount || 0) > 0 && (o.paidAmount || 0) >= (o.totalAmount || 0);
-  const paid = paidByStatus ?? paidByAmount;
+  const paid = paidByStatus || paidByAmount;
   // Pedidos QC: método del OnlineOrder; pedidos Toteat: del rawPayload.
   const methodLabel =
     paymentMethodLabel(pay?.paymentMethod, pay?.webpayPaymentType) ||
@@ -102,6 +108,7 @@ export function serializeOrder(
     total_amount: o.totalAmount || 0,
     paid_amount: o.paidAmount || 0,
     paid,
+    show_payment: showPayment,
     payment_method: pay?.paymentMethod || "",
     payment_method_label: methodLabel,
     delivery_fee: fee,

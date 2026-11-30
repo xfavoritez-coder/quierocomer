@@ -394,16 +394,17 @@ function OrderCard({
   paymentFromToteat?: boolean
 }) {
   const isDesktop = useIsDesktop()
-  // Si los cobros están apagados, se trata como pagado → sin botón Cobrar ni bloqueo.
+  // `paid` = SOLO para el flujo (avanzar/bloquear): con cobros off no se bloquea.
   const paid = isPaid(order) || !chargesEnabled
   const lines = itemLines(order.items)
-  // Badge de pago: con cobros off el flujo no se bloquea (paid=true), PERO si el
-  // pago lo trae Toteat (modo híbrido) el badge debe mostrar el estado REAL del
-  // pedido (por pagar → pagado), no forzar "Pagado". Las mesas no van a Toteat.
   const qty = lines.reduce((s, l) => s + l.qty, 0)
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
   const isDineIn = !isDelivery && (order.saleType === 'dine-in' || order.saleType === 'dinein')
-  const paidDisplay = (paymentFromToteat && !isDineIn) ? isPaid(order) : paid
+  // Badge de pago: se MUESTRA solo si hay fuente de verdad de pago → cobros ON o
+  // envío a Toteat ON (Toteat reporta el pago de vuelta). Si ambos OFF, no se
+  // muestra nada. Cuando se muestra, refleja el estado REAL (isPaid), nunca forzado.
+  const showPayment = chargesEnabled || paymentFromToteat
+  const paidReal = isPaid(order)
   const isRetiro = !isDelivery && !isDineIn
   const typeLabel = isDelivery ? 'Delivery' : isDineIn ? 'Salón' : 'Retiro'
   const typeColor = isDelivery ? '#64748b' : isDineIn ? '#8b5cf6' : '#64748b'
@@ -564,13 +565,15 @@ function OrderCard({
         <div style={{ fontSize: 13.5, color: 'var(--ink-3)', display: 'flex', alignItems: 'center', gap: 5 }}>
           <span>{new Date(order.createdAt).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}</span>
           {qty > 0 && <><span style={{ color: 'var(--ink-4)' }}>·</span><span>{qty} ítem{qty !== 1 ? 's' : ''}</span></>}
+          {showPayment && (
           <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 20, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', flexShrink: 0,
-            background: paidDisplay ? '#dcfce7' : 'transparent',
-            color: paidDisplay ? '#15803d' : AMBER,
-            border: paidDisplay ? 'none' : `1px solid ${AMBER}55`,
+            background: paidReal ? '#dcfce7' : 'transparent',
+            color: paidReal ? '#15803d' : AMBER,
+            border: paidReal ? 'none' : `1px solid ${AMBER}55`,
           }}>
-            {paidDisplay ? 'Pagado' : 'Por pagar'}
+            {paidReal ? 'Pagado' : 'Por pagar'}
           </span>
+          )}
         </div>
       </div>
 
@@ -864,12 +867,14 @@ export function OrderDetailPanel({
   chargesEnabled?: boolean
   paymentFromToteat?: boolean
 }) {
-  // Si los cobros están apagados, se trata como pagado → sin botón Cobrar ni bloqueo.
+  // `paid` = SOLO para el flujo (avanzar/bloquear/cobrar): con cobros off no bloquea.
   const paid = isPaid(order) || !chargesEnabled
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
   const isDineIn = !isDelivery && (order.saleType === 'dine-in' || order.saleType === 'dinein')
-  // Badge de pago REAL cuando el pago lo trae Toteat (modo híbrido); mesas no van a Toteat.
-  const paidDisplay = (paymentFromToteat && !isDineIn) ? isPaid(order) : paid
+  // Badge de pago: solo si hay fuente de verdad (cobros ON o envío a Toteat ON);
+  // si ambos OFF no se muestra. Cuando se muestra, refleja el estado REAL (isPaid).
+  const showPayment = chargesEnabled || paymentFromToteat
+  const paidReal = isPaid(order)
   const isRetiro = !isDelivery && !isDineIn
   const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId)
   const lines = itemLines(order.items)
@@ -1302,7 +1307,7 @@ export function OrderDetailPanel({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 18, fontWeight: 800, color: 'var(--ink)' }}>
             <span>Total</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {paidDisplay ? (
+              {showPayment && (paidReal ? (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', borderRadius: 6, padding: '3px 9px', background: '#f0fdf4', color: '#16a34a' }}>
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M20 6L9 17l-5-5"/></svg>
                   Pagado
@@ -1311,7 +1316,7 @@ export function OrderDetailPanel({
                 <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: 11, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', borderRadius: 6, padding: '3px 9px', background: 'transparent', color: AMBER, border: `1px solid ${AMBER}55` }}>
                   Por pagar
                 </span>
-              )}
+              ))}
               <span style={{ fontFamily: 'var(--mono)' }}>{clp(order.totalAmount)}</span>
             </div>
           </div>

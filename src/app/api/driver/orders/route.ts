@@ -4,6 +4,7 @@ import { authDriver } from "@/lib/driver/auth";
 import { chileTodayYmd, chileDayRangeUtc, serializeOrder, dashboardStats } from "@/lib/driver/serialize";
 import { geocodePosOrders } from "@/lib/ecommerce/geocode";
 import { parseDeliveryConfig } from "@/lib/ecommerce/delivery";
+import { parseCentroPedidosConfig, posFeatures } from "@/lib/ecommerce/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -68,15 +69,19 @@ export async function GET(req: NextRequest) {
   const payOf = (o: { externalId: string }) =>
     o.externalId?.startsWith("oo-") ? payMap.get(o.externalId.slice(3)) : undefined;
 
-  const availableJson = available.map((o) => serializeOrder(o, origin, payOf(o)));
-  const mineJson = mine.map((o) => serializeOrder(o, origin, payOf(o)));
-  const doneJson = done.map((o) => serializeOrder(o, origin, payOf(o)));
-
-  // Datos del local para el header y el mini-mapa (logo, nombre y ubicación).
+  // Datos del local: header/mini-mapa + toggles de pago.
   const restInfo = await prisma.restaurant.findUnique({
     where: { id: rid },
-    select: { name: true, logoUrl: true, lat: true, lng: true, ecommerceDeliveryConfig: true },
+    select: { name: true, logoUrl: true, lat: true, lng: true, ecommerceDeliveryConfig: true, centroPedidosConfig: true },
   });
+  const centro = parseCentroPedidosConfig(restInfo?.centroPedidosConfig);
+  // Mostrar estado de pago SOLO si hay fuente de verdad: cobros en el POS, o
+  // envío a Toteat (que reporta el pago de vuelta). Si ambos OFF → sin badge en la app.
+  const showPayment = posFeatures(centro).charges || centro?.posSendToToteat === true;
+
+  const availableJson = available.map((o) => serializeOrder(o, origin, payOf(o), showPayment));
+  const mineJson = mine.map((o) => serializeOrder(o, origin, payOf(o), showPayment));
+  const doneJson = done.map((o) => serializeOrder(o, origin, payOf(o), showPayment));
   const deliveryCfg = parseDeliveryConfig(restInfo?.ecommerceDeliveryConfig);
   const localLat = deliveryCfg.origin?.lat ?? restInfo?.lat ?? null;
   const localLng = deliveryCfg.origin?.lng ?? restInfo?.lng ?? null;
