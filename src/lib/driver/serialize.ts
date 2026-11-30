@@ -1,4 +1,5 @@
 import type { PosOrder, PosOrderResend } from "@prisma/client";
+import { toteatPaymentLabel } from "@/lib/ecommerce/posOrders";
 
 // ── Fechas en hora local de Chile (formato "YYYY-MM-DD HH:MM:SS", como el PHP) ──
 export function tzOffset(ymd: string, tz = "America/Santiago"): string {
@@ -83,7 +84,10 @@ export function serializeOrder(
     : null;
   const paidByAmount = (o.totalAmount || 0) > 0 && (o.paidAmount || 0) >= (o.totalAmount || 0);
   const paid = paidByStatus ?? paidByAmount;
-  const methodLabel = paymentMethodLabel(pay?.paymentMethod, pay?.webpayPaymentType);
+  // Pedidos QC: método del OnlineOrder; pedidos Toteat: del rawPayload.
+  const methodLabel =
+    paymentMethodLabel(pay?.paymentMethod, pay?.webpayPaymentType) ||
+    toteatPaymentLabel(o.rawPayload);
 
   return {
     id: o.id,
