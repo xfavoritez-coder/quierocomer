@@ -499,6 +499,7 @@ model OnlineOrder {
   toteatOrderId        String?
   posError             String?
   posRetryCount        Int        @default(0)
+  posDispatchAt        DateTime?  // lock atómico anti-duplicado del envío al POS/Toteat
   deliveryFee          Int        @default(0)
   flowToken            String?
   discount             Int        @default(0)
