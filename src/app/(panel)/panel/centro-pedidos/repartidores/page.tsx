@@ -70,8 +70,7 @@ export default function RepartidoresPage() {
                     {d.vehicleType ? (
                       <p style={{ fontFamily: FB, fontSize: "0.74rem", color: "var(--adm-text3)", margin: "3px 0 0", display: "inline-flex", alignItems: "center", gap: 5 }}>
                         <span>{VEHICLE_EMOJI[d.vehicleType] || "🛵"}</span>
-                        <span>{VEHICLE_LABEL[d.vehicleType] || d.vehicleType}</span>
-                        {d.vehicleColor ? <span style={{ width: 11, height: 11, borderRadius: "50%", background: d.vehicleColor, border: "1px solid rgba(0,0,0,0.2)", display: "inline-block" }} /> : null}
+                        <span>{[VEHICLE_LABEL[d.vehicleType] || d.vehicleType, d.vehicleColor].filter(Boolean).join(" ")}</span>
                       </p>
                     ) : null}
                   </div>
@@ -113,7 +112,7 @@ function DriverModal({ restaurantId, driver, onClose, onSaved }: { restaurantId:
   const [active, setActive] = useState(driver?.active ?? true);
   const [photoUrl, setPhotoUrl] = useState<string | null>(driver?.photoUrl ?? null);
   const [vehicleType, setVehicleType] = useState(driver?.vehicleType ?? "");
-  const [vehicleColor, setVehicleColor] = useState(driver?.vehicleColor || "#2563EB");
+  const [vehicleColor, setVehicleColor] = useState(driver?.vehicleColor ?? "");
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -175,11 +174,7 @@ function DriverModal({ restaurantId, driver, onClose, onSaved }: { restaurantId:
         </select>
       </div>
       <div><span style={label}>Color del vehículo</span>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <input type="color" value={vehicleColor} onChange={(e) => setVehicleColor(e.target.value)}
-            style={{ width: 46, height: 36, border: "1px solid var(--adm-card-border)", borderRadius: 8, background: "none", cursor: "pointer", padding: 2 }} />
-          <span style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text3)" }}>{vehicleColor.toUpperCase()}</span>
-        </div>
+        <input value={vehicleColor} onChange={(e) => setVehicleColor(e.target.value)} placeholder="negro, rojo, blanco…" style={inp} />
       </div>
       {editing && <label style={{ display: "flex", alignItems: "center", gap: 8, fontFamily: FB, fontSize: "0.84rem", color: "var(--adm-text)" }}><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Activo</label>}
       <button onClick={save} disabled={saving} style={{ padding: "11px", borderRadius: 10, border: "none", background: ACCENT, color: "#1a1a1a", fontFamily: F, fontWeight: 800, cursor: "pointer", opacity: saving ? 0.6 : 1 }}>{saving ? "Guardando…" : "Guardar"}</button>

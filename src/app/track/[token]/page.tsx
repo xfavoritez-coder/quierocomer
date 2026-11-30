@@ -119,8 +119,7 @@ export default function TrackPage() {
               {d.vehicleType ? (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 5, background: "#F3F4F6", borderRadius: 999, padding: "2px 10px", fontSize: "0.8rem", fontWeight: 600, color: "#374151" }}>
                   <span>{VEHICLE_EMOJI[d.vehicleType] || "🛵"}</span>
-                  <span>{VEHICLE_LABEL[d.vehicleType] || d.vehicleType}</span>
-                  {d.vehicleColor ? <span style={{ width: 11, height: 11, borderRadius: "50%", background: d.vehicleColor, border: "1px solid rgba(0,0,0,0.15)" }} /> : null}
+                  <span>{[VEHICLE_LABEL[d.vehicleType] || d.vehicleType, d.vehicleColor].filter(Boolean).join(" ")}</span>
                 </span>
               ) : null}
             </div>
