@@ -9,7 +9,7 @@ const F = "var(--font-display)";
 const FB = "var(--font-body)";
 const ACCENT = "#F4A623";
 
-type Driver = { id: string; username: string; displayName: string; role: string; active: boolean; isOnShift: boolean; photoUrl?: string | null };
+type Driver = { id: string; username: string; displayName: string; role: string; active: boolean; isOnShift: boolean; photoUrl?: string | null; vehicleType?: string | null; vehicleColor?: string | null };
 type Responsible = { id: string; name: string; roleLabel: string | null; active: boolean };
 
 const inp: React.CSSProperties = { width: "100%", padding: "9px 11px", background: "var(--adm-input, var(--adm-card))", border: "1px solid var(--adm-input-border, var(--adm-card-border))", borderRadius: 9, color: "var(--adm-text)", fontFamily: FB, fontSize: "0.86rem", outline: "none", boxSizing: "border-box" };
@@ -102,6 +102,8 @@ function DriverModal({ restaurantId, driver, onClose, onSaved }: { restaurantId:
   const [role, setRole] = useState(driver?.role ?? "driver");
   const [active, setActive] = useState(driver?.active ?? true);
   const [photoUrl, setPhotoUrl] = useState<string | null>(driver?.photoUrl ?? null);
+  const [vehicleType, setVehicleType] = useState(driver?.vehicleType ?? "");
+  const [vehicleColor, setVehicleColor] = useState(driver?.vehicleColor || "#2563EB");
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -125,8 +127,8 @@ function DriverModal({ restaurantId, driver, onClose, onSaved }: { restaurantId:
       const res = await fetch("/api/panel/ecommerce/drivers", {
         method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(editing
-          ? { restaurantId, id: driver!.id, displayName, role, active, photoUrl: photoUrl ?? "", ...(password ? { password } : {}) }
-          : { restaurantId, username, displayName, password, role, photoUrl: photoUrl ?? "" }),
+          ? { restaurantId, id: driver!.id, displayName, role, active, photoUrl: photoUrl ?? "", vehicleType, vehicleColor, ...(password ? { password } : {}) }
+          : { restaurantId, username, displayName, password, role, photoUrl: photoUrl ?? "", vehicleType, vehicleColor }),
       });
       const d = await res.json();
       if (!res.ok) { toast.error(d.error || "No se pudo guardar"); setSaving(false); return; }
@@ -152,6 +154,22 @@ function DriverModal({ restaurantId, driver, onClose, onSaved }: { restaurantId:
       <div><span style={label}>{editing ? "Nueva clave (dejar vacío para no cambiar)" : "Clave"}</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} style={inp} /></div>
       <div><span style={label}>Rol</span>
         <select value={role} onChange={(e) => setRole(e.target.value)} style={inp}><option value="driver">Repartidor</option><option value="admin">Admin</option></select>
+      </div>
+      <div><span style={label}>Tipo de vehículo</span>
+        <select value={vehicleType} onChange={(e) => setVehicleType(e.target.value)} style={inp}>
+          <option value="">— Sin especificar —</option>
+          <option value="motocicleta">Motocicleta</option>
+          <option value="auto">Auto</option>
+          <option value="bicicleta">Bicicleta</option>
+          <option value="scooter">Scooter</option>
+        </select>
+      </div>
+      <div><span style={label}>Color del vehículo</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <input type="color" value={vehicleColor} onChange={(e) => setVehicleColor(e.target.value)}
+            style={{ width: 46, height: 36, border: "1px solid var(--adm-card-border)", borderRadius: 8, background: "none", cursor: "pointer", padding: 2 }} />
+          <span style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text3)" }}>{vehicleColor.toUpperCase()}</span>
+        </div>
       </div>
       {editing && <label style={{ display: "flex", alignItems: "center", gap: 8, fontFamily: FB, fontSize: "0.84rem", color: "var(--adm-text)" }}><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Activo</label>}
       <button onClick={save} disabled={saving} style={{ padding: "11px", borderRadius: 10, border: "none", background: ACCENT, color: "#1a1a1a", fontFamily: F, fontWeight: 800, cursor: "pointer", opacity: saving ? 0.6 : 1 }}>{saving ? "Guardando…" : "Guardar"}</button>
