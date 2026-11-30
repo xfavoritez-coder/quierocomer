@@ -478,6 +478,14 @@ export async function PATCH(req: NextRequest) {
   const updated = await prisma.posOrder.update({ where: { id }, data });
   void syncOnlineOrderFromPos(updated).catch(() => {});
 
+  // Push a los repartidores en turno: el pedido de delivery propio quedó listo.
+  // (Uber Eats se despacha por Uber, no por repartidores propios.)
+  if (stage === "ready" && effectiveDelivery && order.provider !== "ubereats") {
+    void import("@/lib/driver/notifyReady").then((m) => m.notifyDriversOrderReady({
+      restaurantId, customerName: updated.customerName, addressLine: updated.addressLine, orderReference: updated.orderReference,
+    })).catch(() => {});
+  }
+
   // Pedido de Uber Eats: al marcarlo "Listo" se avisa a Uber (markReady) para que
   // asigne el despacho. El id de Uber es el externalId sin el prefijo "ue-".
   if (stage === "ready" && order.provider === "ubereats" && order.externalId?.startsWith("ue-")) {

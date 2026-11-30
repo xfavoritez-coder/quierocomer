@@ -651,9 +651,26 @@ model Driver {
   updatedAt      DateTime   @updatedAt
 
   sessions       DriverSession[]
+  devices        DriverDevice[]
   assignedOrders PosOrder[]
 
   @@unique([restaurantId, username])
+  @@index([restaurantId])
+}
+
+/// Token de push (APNs/FCM) del dispositivo del repartidor, para avisarle
+/// de un pedido listo aunque la app esté en segundo plano o cerrada.
+model DriverDevice {
+  id           String   @id @default(cuid())
+  driverId     String
+  driver       Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  restaurantId String
+  platform     String // "ios" | "android"
+  token        String   @unique
+  lastSeenAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  @@index([driverId])
   @@index([restaurantId])
 }
 

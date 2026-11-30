@@ -71,9 +71,11 @@ function apnsPostOnce(host: string, token: string, jwt: string, bundleId: string
 
 /** Envía a APNs. Prueba el entorno configurado y, si el token es de otro entorno
  *  (BadDeviceToken), reintenta en el otro. iOS dev = sandbox; TestFlight/App Store = production. */
-export async function sendApns(token: string, payload: NativePushPayload): Promise<NativePushResult> {
+export async function sendApns(token: string, payload: NativePushPayload, bundleIdOverride?: string): Promise<NativePushResult> {
   const jwt = apnsJwt();
-  const bundleId = process.env.APNS_BUNDLE_ID;
+  // La misma llave .p8 (del Team de Apple) sirve para cualquier app del Team;
+  // solo cambia el apns-topic (bundle id). Permite apuntar a la app de repartidores.
+  const bundleId = bundleIdOverride || process.env.APNS_BUNDLE_ID;
   if (!jwt || !bundleId) return { ok: false, reason: "apns_not_configured" };
   const PROD = "api.push.apple.com";
   const SANDBOX = "api.sandbox.push.apple.com";
