@@ -8,6 +8,7 @@ interface Option {
   name: string;
   priceAdjustment: number;
   isDefault: boolean;
+  soldOut?: boolean;
 }
 
 interface Group {
@@ -51,7 +52,8 @@ export default function DishModifierDrawer({ dish, onClose }: Props) {
 
     const initial: Record<string, string[]> = {};
     allGroups.forEach((g: Group) => {
-      const defaults = g.options.filter((o: Option) => o.isDefault).map((o: Option) => o.id);
+      // Un modificador agotado no se auto-selecciona por default.
+      const defaults = g.options.filter((o: Option) => o.isDefault && o.soldOut !== true).map((o: Option) => o.id);
       initial[g.id] = defaults;
     });
     setSelections(initial);
@@ -167,42 +169,50 @@ export default function DishModifierDrawer({ dish, onClose }: Props) {
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   {group.options.map(opt => {
                     const isSelected = selected.includes(opt.id);
+                    const soldOut = opt.soldOut === true;
 
                     return (
                       <button
                         key={opt.id}
-                        onClick={() => toggleOption(group.id, opt.id, group.maxSelect)}
+                        onClick={() => { if (!soldOut) toggleOption(group.id, opt.id, group.maxSelect); }}
+                        disabled={soldOut}
                         style={{
                           display: "flex", alignItems: "center", gap: 12,
                           padding: "14px 16px", width: "100%", textAlign: "left",
-                          background: isSelected ? "rgba(244,166,35,0.06)" : "#fafafa",
-                          border: isSelected ? "1.5px solid #F4A623" : "1.5px solid #f0f0f0",
-                          borderRadius: 14, cursor: "pointer",
+                          background: soldOut ? "#f6f6f6" : isSelected ? "rgba(244,166,35,0.06)" : "#fafafa",
+                          border: soldOut ? "1.5px solid #eee" : isSelected ? "1.5px solid #F4A623" : "1.5px solid #f0f0f0",
+                          borderRadius: 14, cursor: soldOut ? "not-allowed" : "pointer",
+                          opacity: soldOut ? 0.6 : 1,
                           transition: "all 0.15s ease",
                         }}
                       >
                         {/* Radio/Checkbox indicator */}
                         <div style={{
                           width: 22, height: 22, borderRadius: isRadio ? "50%" : 6, flexShrink: 0,
-                          border: isSelected ? "none" : "2px solid #ddd",
-                          background: isSelected ? "#F4A623" : "white",
+                          border: isSelected && !soldOut ? "none" : "2px solid #ddd",
+                          background: isSelected && !soldOut ? "#F4A623" : "white",
                           display: "flex", alignItems: "center", justifyContent: "center",
                           transition: "all 0.15s ease",
                         }}>
-                          {isSelected && <Check size={14} color="white" strokeWidth={3} />}
+                          {isSelected && !soldOut && <Check size={14} color="white" strokeWidth={3} />}
                         </div>
 
                         {/* Option name */}
                         <span style={{
                           flex: 1, fontSize: "0.88rem",
-                          fontWeight: isSelected ? 600 : 400,
-                          color: isSelected ? "#0e0e0e" : "#555",
+                          fontWeight: isSelected && !soldOut ? 600 : 400,
+                          color: soldOut ? "#999" : isSelected ? "#0e0e0e" : "#555",
+                          textDecoration: soldOut ? "line-through" : "none",
                         }}>
                           {opt.name}
                         </span>
 
-                        {/* Price adjustment */}
-                        {opt.priceAdjustment !== 0 && (
+                        {/* Agotado badge, o ajuste de precio */}
+                        {soldOut ? (
+                          <span style={{ fontSize: "0.72rem", fontWeight: 700, flexShrink: 0, color: "#ef4444", background: "rgba(239,68,68,0.1)", padding: "2px 8px", borderRadius: 20 }}>
+                            Agotado
+                          </span>
+                        ) : opt.priceAdjustment !== 0 && (
                           <span style={{
                             fontSize: "0.82rem", fontWeight: 600, flexShrink: 0,
                             color: opt.priceAdjustment > 0 ? "#F4A623" : "#16a34a",
