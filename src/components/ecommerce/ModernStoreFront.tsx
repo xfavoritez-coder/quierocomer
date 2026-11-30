@@ -756,7 +756,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
             </nav>
 
             {/* Drawer footer */}
-            <div className="mt-auto border-t border-gray-100 px-5 py-4 flex flex-col gap-3">
+            <div className="mt-auto border-t border-gray-100 px-5 py-4 flex flex-col items-center gap-3">
               {(tenant.instagram || (tenant as any).facebook || (tenant as any).tiktok) && (
                 <div className="flex items-center gap-2">
                   {tenant.instagram && (

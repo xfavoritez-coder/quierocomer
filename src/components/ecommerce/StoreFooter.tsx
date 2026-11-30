@@ -327,8 +327,7 @@ export default function StoreFooter({ tenant, primaryColor, variant, brandMode, 
           <div style={{ height: 1, background: border, marginBottom: 16 }} />
 
           {/* Bottom: powered by */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-            <span style={{ fontSize: 11, color: text3 }} />
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 8 }}>
             <a href="https://quierocomer.com" target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none', fontSize: 11, color: text3 }}>
               Creado con
               <img src="https://quierocomer.com/logo.png" alt="QuieroComer" style={{ width: 14, height: 14 }} />
