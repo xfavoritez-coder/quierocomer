@@ -54,7 +54,7 @@ const TABS: { id: Tab; label: string }[] = [
 // ── Modals ────────────────────────────────────────────────────────
 
 // ── Branch Dropdown (custom, no native select) ──
-function BranchDropdown({ restaurants, value, onChange, counts = {}, isDesktop = false }: { restaurants: { id: string; name: string; branchName?: string | null }[]; value: string; onChange: (id: string) => void; counts?: Record<string, number>; isDesktop?: boolean }) {
+function BranchDropdown({ restaurants, value, onChange, counts = {}, isDesktop = false }: { restaurants: { id: string; name: string; branchName?: string | null; brandSlug?: string | null }[]; value: string; onChange: (id: string) => void; counts?: Record<string, number>; isDesktop?: boolean }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -72,12 +72,47 @@ function BranchDropdown({ restaurants, value, onChange, counts = {}, isDesktop =
     </svg>
   )
 
+  // Agrupar por marca (brandSlug)
+  const brands: { slug: string | null; name: string; items: typeof restaurants }[] = []
+  const seen = new Set<string>()
+  for (const r of restaurants) {
+    const key = r.brandSlug || `__solo_${r.id}`
+    if (seen.has(key)) {
+      brands.find(b => (b.slug || `__solo_${b.items[0]?.id}`) === key)?.items.push(r)
+    } else {
+      seen.add(key)
+      brands.push({ slug: r.brandSlug ?? null, name: r.name, items: [r] })
+    }
+  }
+  const hasMultipleBrands = brands.length > 1
+
   const totalCount = Object.values(counts).reduce((s, n) => s + n, 0)
-  const allOptions = [
-    { id: 'todas', label: 'Todas', count: totalCount },
-    ...restaurants.map(b => ({ id: b.id, label: b.branchName ?? b.name, count: counts[b.id] || 0 })),
-  ]
   const currentCount = value === 'todas' ? totalCount : (counts[value] || 0)
+
+  const OptionBtn = ({ id, label, count, indent = false }: { id: string; label: string; count: number; indent?: boolean }) => {
+    const active = value === id
+    return (
+      <button
+        key={id}
+        onClick={() => { onChange(id); setOpen(false) }}
+        style={{
+          display: 'flex', alignItems: 'center', gap: 8, width: '100%',
+          padding: `8px ${indent ? 14 : 10}px`, borderRadius: 8, border: 'none', cursor: 'pointer',
+          background: active ? 'var(--sunk)' : 'transparent',
+          fontFamily: 'var(--sans)', fontSize: 13, fontWeight: active ? 800 : 600,
+          color: 'var(--ink)', textAlign: 'left', transition: 'background .1s',
+        }}
+        onMouseEnter={e => { if (!active) e.currentTarget.style.background = 'var(--sunk)' }}
+        onMouseLeave={e => { if (!active) e.currentTarget.style.background = 'transparent' }}
+      >
+        {!indent && storeIcon(active ? 'var(--ink)' : 'var(--ink-3)', 13)}
+        <span style={{ flex: 1 }}>{label}</span>
+        {!active && count > 0 && (
+          <span style={{ fontSize: 10, fontWeight: 800, minWidth: 16, textAlign: 'center', padding: '1px 5px', borderRadius: 999, lineHeight: '14px', background: 'var(--ink-3)', color: '#fff' }}>{count}</span>
+        )}
+      </button>
+    )
+  }
 
   return (
     <div ref={ref} style={{ position: 'relative', flexShrink: 0 }}>
@@ -106,36 +141,23 @@ function BranchDropdown({ restaurants, value, onChange, counts = {}, isDesktop =
           boxShadow: '0 10px 32px rgba(0,0,0,.14)', minWidth: 200, overflow: 'hidden',
           padding: '4px',
         }}>
-          {allOptions.map(opt => {
-            const active = value === opt.id
-            return (
-              <button
-                key={opt.id}
-                onClick={() => { onChange(opt.id); setOpen(false) }}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 8, width: '100%',
-                  padding: '8px 10px', borderRadius: 8, border: 'none', cursor: 'pointer',
-                  background: active ? 'var(--sunk)' : 'transparent',
-                  fontFamily: 'var(--sans)', fontSize: 13, fontWeight: active ? 800 : 600,
-                  color: active ? 'var(--ink)' : 'var(--ink)',
-                  textAlign: 'left', transition: 'background .1s',
-                }}
-                onMouseEnter={e => { if (!active) e.currentTarget.style.background = 'var(--sunk)' }}
-                onMouseLeave={e => { if (!active) e.currentTarget.style.background = 'transparent' }}
-              >
-                {storeIcon(active ? 'var(--ink)' : 'var(--ink-3)', 13)}
-                <span style={{ flex: 1 }}>{opt.label}</span>
-                {!active && opt.count > 0 && (
-                  <span style={{
-                    fontSize: 10, fontWeight: 800, minWidth: 16, textAlign: 'center',
-                    padding: '1px 5px', borderRadius: 999, lineHeight: '14px',
-                    background: 'var(--ink-3)',
-                    color: '#fff',
-                  }}>{opt.count}</span>
-                )}
-              </button>
-            )
-          })}
+          {!hasMultipleBrands && <OptionBtn id="todas" label="Todas" count={totalCount} />}
+          {brands.map((brand, bi) => (
+            <div key={brand.slug || brand.items[0]?.id}>
+              {hasMultipleBrands && bi > 0 && <div style={{ height: 1, background: 'var(--line)', margin: '4px 8px' }} />}
+              {hasMultipleBrands && (
+                <div style={{ padding: '6px 10px 2px', fontFamily: 'var(--sans)', fontSize: 10, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  {brand.name}
+                </div>
+              )}
+              {hasMultipleBrands && brand.items.length > 1 && (
+                <OptionBtn id="todas" label={`Todas ${brand.name}`} count={brand.items.reduce((s, r) => s + (counts[r.id] || 0), 0)} indent />
+              )}
+              {brand.items.map(r => (
+                <OptionBtn key={r.id} id={r.id} label={r.branchName ?? r.name} count={counts[r.id] || 0} indent={hasMultipleBrands} />
+              ))}
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -197,10 +219,16 @@ export default function PosHomePage() {
       setBranchMode('')
     }
   }, [restaurants, branchMode])
-  // allBranches: only populated when "todas" is active and there are 2+ branches
+  // brandSiblings: restaurantes de la misma marca que el seleccionado (por brandSlug)
+  const brandSiblings = useMemo(() => {
+    const current = restaurants.find(r => r.id === restaurantId)
+    if (!current?.brandSlug) return restaurants.filter(r => r.id === restaurantId)
+    return restaurants.filter(r => r.brandSlug === current.brandSlug)
+  }, [restaurants, restaurantId])
+  // allBranches: only populated when "todas" is active and there are 2+ branches of the same brand
   const allBranches = useMemo(
-    () => effectiveBranchMode === 'todas' && restaurants.length > 1 ? restaurants : undefined,
-    [effectiveBranchMode, restaurants]
+    () => effectiveBranchMode === 'todas' && brandSiblings.length > 1 ? brandSiblings : undefined,
+    [effectiveBranchMode, brandSiblings]
   )
 
   function handleBranchSelect(id: string) {
@@ -227,8 +255,8 @@ export default function PosHomePage() {
   const visibleTabs = useMemo(() => TABS.filter(t => t.id !== 'mesas' || posFeat.tables), [posFeat.tables])
   // Sucursales en vista para la cinta de "caja +24h": la seleccionada, o todas en modo "todas".
   const ribbonBranchIds = useMemo(
-    () => effectiveBranchMode === 'todas' ? restaurants.map(r => r.id) : [effectiveBranchMode].filter(Boolean),
-    [effectiveBranchMode, restaurants]
+    () => effectiveBranchMode === 'todas' ? brandSiblings.map(r => r.id) : [effectiveBranchMode].filter(Boolean),
+    [effectiveBranchMode, brandSiblings]
   )
   const { openedAt: openCajaOpenedAt } = usePosOpenCajas(ribbonBranchIds)
   const tables = useTables(restaurantId)
