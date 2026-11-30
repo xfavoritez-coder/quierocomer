@@ -65,11 +65,18 @@ export async function GET(req: NextRequest) {
 
   const scope = req.nextUrl.searchParams.get("scope") || "activos";
 
+  // FASE 1 (en paralelo): config del local + backfill del espejo + flag de pausa Delifast.
+  // Una sola consulta al restaurante (antes eran 2: cfgRow + rLoc) y todo lo independiente
+  // corre junto en vez de en secuencia → menos latencia al cargar el board.
+  const [restCfg, , delifastPausedRaw] = await Promise.all([
+    prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { lat: true, lng: true, ecommerceDeliveryConfig: true, ecommerceStoreConfig: true, ecommerceConfig: true, centroPedidosConfig: true } }),
+    scope === "activos" ? backfillMirror(restaurantId).catch(() => {}) : Promise.resolve(undefined),
+    getPlatformSetting("delifast_tracking_paused"),
+  ]);
   // ¿El local cobra en el POS? Si NO (cobros off), un pedido ENTREGADO ya es final
   // (no hay cobro que esperar) → sale de "activos" al historial. Si SÍ, el entregado
   // impago se queda en activos hasta cobrarse (cobro obligatorio).
-  const cfgRow = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { centroPedidosConfig: true } });
-  const chargesEnabled = posFeatures(parseCentroPedidosConfig(cfgRow?.centroPedidosConfig)).charges;
+  const chargesEnabled = posFeatures(parseCentroPedidosConfig(restCfg?.centroPedidosConfig)).charges;
 
   // Rango de fechas (YYYY-MM-DD en hora de Chile). Por defecto: hoy.
   const today = chileTodayYmd();
@@ -127,11 +134,7 @@ export async function GET(req: NextRequest) {
         [{ opsStage: { not: "delivered" } }];
   }
 
-  // Antes de listar el board de activos, auto-repara el espejo (crea los PosOrder
-  // de pedidos activos que se hayan quedado sin espejar). Se espera para que
-  // aparezcan en esta misma respuesta.
-  if (scope === "activos") await backfillMirror(restaurantId).catch(() => {});
-
+  // El espejo ya se repara en la FASE 1 (backfillMirror, en paralelo). Aquí solo se listan.
   const orders = await prisma.posOrder.findMany({
     where,
     orderBy: { createdAt: "desc" },
@@ -139,7 +142,8 @@ export async function GET(req: NextRequest) {
   });
 
   // Ubicación del local (origen de despacho) para el mini-mapa en vivo de la tarjeta.
-  const rLoc = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { lat: true, lng: true, ecommerceDeliveryConfig: true, ecommerceStoreConfig: true, ecommerceConfig: true, centroPedidosConfig: true } });
+  // Reusa la config ya traída en la FASE 1 (restCfg), sin otra consulta.
+  const rLoc = restCfg;
   // Umbral (min) de la alerta de retiro atascado en preparación. 0 = off; sin def = 60.
   const cpCfg = (rLoc?.centroPedidosConfig && typeof rLoc.centroPedidosConfig === "object" && !Array.isArray(rLoc.centroPedidosConfig) ? rLoc.centroPedidosConfig : {}) as { prepAlertMinutes?: number; readyAlertMinutes?: number; uberEnabled?: boolean; pedidosyaEnabled?: boolean; alertOpenOrdersOnClose?: boolean; boardView?: "list" | "grouped" };
   const boardView = cpCfg.boardView === "grouped" ? "grouped" : "list";
@@ -173,23 +177,24 @@ export async function GET(req: NextRequest) {
   const visible = scope === "activos"
     ? orders.filter((o) => o.opsStage !== "delivered" || (chargesEnabled && (o.paidAmount || 0) < (o.totalAmount || 0)))
     : orders;
-  const nums = await dailyOrderNumbers(restaurantId, visible.map((o) => ({ id: o.id, createdAt: o.createdAt })));
-
   // Enriquecer desde el OnlineOrder de origen: customerEmail (pedidos sin email,
   // anteriores al fix) y el código del cupón usado (el PosOrder solo guarda el monto).
   const needOnline = visible.filter((o) => o.externalId.startsWith("oo-") && (!o.customerEmail || (o.discountAmount || 0) > 0));
+  // FASE 2 (en paralelo): numeración diaria + enriquecido desde OnlineOrder (antes en serie).
+  const [nums, oos] = await Promise.all([
+    dailyOrderNumbers(restaurantId, visible.map((o) => ({ id: o.id, createdAt: o.createdAt }))),
+    needOnline.length > 0
+      ? prisma.onlineOrder.findMany({
+          where: { id: { in: needOnline.map((o) => o.externalId.slice(3)) } },
+          select: { id: true, customerEmail: true, couponCode: true },
+        })
+      : Promise.resolve([] as { id: string; customerEmail: string | null; couponCode: string | null }[]),
+  ]);
   const emailMap = new Map<string, string>();
   const couponMap = new Map<string, string>();
-  if (needOnline.length > 0) {
-    const ooIds = needOnline.map((o) => o.externalId.slice(3));
-    const oos = await prisma.onlineOrder.findMany({
-      where: { id: { in: ooIds } },
-      select: { id: true, customerEmail: true, couponCode: true },
-    });
-    for (const oo of oos) {
-      if (oo.customerEmail) emailMap.set(oo.id, oo.customerEmail);
-      if (oo.couponCode) couponMap.set(oo.id, oo.couponCode);
-    }
+  for (const oo of oos) {
+    if (oo.customerEmail) emailMap.set(oo.id, oo.customerEmail);
+    if (oo.couponCode) couponMap.set(oo.id, oo.couponCode);
   }
 
   const ordersOut = visible.map((o) => {
@@ -211,7 +216,7 @@ export async function GET(req: NextRequest) {
   });
   // Seguimiento Delifast pausado globalmente (desde /admin/ajustes) → el board
   // no muestra la alerta de "Delifast no asigna" (no hay datos porque no consultamos).
-  const delifastTrackingPaused = (await getPlatformSetting("delifast_tracking_paused")) === "1";
+  const delifastTrackingPaused = delifastPausedRaw === "1";
   return NextResponse.json({ orders: ordersOut, from: fromYmd, to: toYmd, today, localLat, localLng, driverTime, pickupTime, deliveryTime, delifastEnabled, delifastTrackingPaused, prepAlertMinutes, readyAlertMinutes, uberEnabled, pedidosyaEnabled, alertOpenOrdersOnClose, boardView });
 }
 
