@@ -119,7 +119,7 @@ export async function POST(req: NextRequest) {
       const canceled = m.posStatus === "canceled";
       await prisma.posOrder.updateMany({
         where: { restaurantId, externalId: `oo-${origin.id}` },
-        data: { paidAmount: m.paidAmount ?? 0, tipAmount: m.tipAmount ?? 0, changeAmount: m.changeAmount ?? 0, ...(canceled ? { posStatus: "canceled" } : {}) },
+        data: { paidAmount: m.paidAmount ?? 0, tipAmount: m.tipAmount ?? 0, changeAmount: m.changeAmount ?? 0, rawPayload: ord as any, ...(canceled ? { posStatus: "canceled" } : {}) },
       }).catch(() => {});
       const paid = !canceled && (m.paidAmount ?? 0) > 0 && (m.paidAmount ?? 0) >= (m.totalAmount ?? origin.total ?? 0);
       await prisma.onlineOrder.updateMany({ where: { id: origin.id }, data: { paymentStatus: paid ? "paid" : "unpaid", ...(canceled ? { status: "CANCELLED" } : {}) } }).catch(() => {});
