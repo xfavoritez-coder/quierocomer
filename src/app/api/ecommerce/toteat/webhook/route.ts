@@ -113,12 +113,16 @@ export async function POST(req: NextRequest) {
     if (origin) {
       // Backfill del id de Toteat para emparejar directo en los próximos webhooks.
       if (m.externalId) await prisma.onlineOrder.updateMany({ where: { id: origin.id, toteatOrderId: null }, data: { toteatOrderId: m.externalId } }).catch(() => {});
+      // Sincroniza el PAGO siempre; y si Toteat ANULÓ el pedido, lo marca cancelado
+      // (sale del board). El resto del estado operativo (etapa, repartidor) NO se toca:
+      // lo maneja QuieroComer / la app del repartidor.
+      const canceled = m.posStatus === "canceled";
       await prisma.posOrder.updateMany({
         where: { restaurantId, externalId: `oo-${origin.id}` },
-        data: { paidAmount: m.paidAmount ?? 0, tipAmount: m.tipAmount ?? 0, changeAmount: m.changeAmount ?? 0 },
+        data: { paidAmount: m.paidAmount ?? 0, tipAmount: m.tipAmount ?? 0, changeAmount: m.changeAmount ?? 0, ...(canceled ? { posStatus: "canceled" } : {}) },
       }).catch(() => {});
-      const paid = (m.paidAmount ?? 0) > 0 && (m.paidAmount ?? 0) >= (m.totalAmount ?? origin.total ?? 0);
-      await prisma.onlineOrder.updateMany({ where: { id: origin.id }, data: { paymentStatus: paid ? "paid" : "unpaid" } }).catch(() => {});
+      const paid = !canceled && (m.paidAmount ?? 0) > 0 && (m.paidAmount ?? 0) >= (m.totalAmount ?? origin.total ?? 0);
+      await prisma.onlineOrder.updateMany({ where: { id: origin.id }, data: { paymentStatus: paid ? "paid" : "unpaid", ...(canceled ? { status: "CANCELLED" } : {}) } }).catch(() => {});
       processed++;
       continue; // ni duplicar ni notificar como nuevo
     }
