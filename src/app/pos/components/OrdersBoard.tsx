@@ -67,6 +67,9 @@ interface PosOrderLite {
   pyaShippingId?: string | null
   courier?: unknown
   trackingToken?: string | null  // token de la página pública /track/<token> (vista del cliente)
+  assignedTo?: string | null       // nombre del repartidor PROPIO (app QuieroComer Delivery)
+  assignedDriverId?: string | null // id del repartidor propio asignado
+  opsDeliveredAt?: string | null
   _branchId?: string  // set internally in multi-branch mode
 }
 
@@ -681,6 +684,27 @@ function OrderCard({
             {paid && order.isDelivery && isUberDirectDelivery && order.opsStage !== 'preparing' && order.opsStage !== 'delivered' && (
               <UberDirectStatusPill order={order} />
             )}
+            {/* Pill del repartidor PROPIO (app QuieroComer Delivery): muestra quién lleva el pedido
+                y su estado (en reparto / entregado). Se muestra también cuando ya fue entregado,
+                para que el local vea que el repartidor cerró la entrega (aunque falte cobrar). */}
+            {order.isDelivery && !!order.assignedDriverId && !order.uberDeliveryId && !order.pyaShippingId && !order.delifastVentaId && !isUberEats && !isUberDirectDelivery && (order.opsStage === 'out_for_delivery' || order.opsStage === 'delivered') && (() => {
+              const delivered = order.opsStage === 'delivered'
+              const pill = (
+                <span style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700,
+                  padding: '4px 9px', borderRadius: 20, whiteSpace: 'nowrap',
+                  background: delivered ? '#f1f5f9' : '#dbeafe',
+                  color: delivered ? '#475569' : '#1d4ed8',
+                  border: `1px solid ${delivered ? '#cbd5e1' : '#93c5fd'}`,
+                }}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 18h8M4 6h4l2.5 8M15 10h3l2 4"/></svg>
+                  {order.assignedTo || 'Repartidor'} · {delivered ? 'Entregado' : 'En reparto'}
+                </span>
+              )
+              return order.trackingToken
+                ? <a href={`/track/${order.trackingToken}`} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }} onClick={(e) => e.stopPropagation()}>{pill}</a>
+                : pill
+            })()}
             {/* Solicitar repartidor externo (Uber Direct / PedidosYa) — delivery en prep/listo.
                 NO para pedidos de Uber Eats: Uber ya hace el reparto, no se pide otro courier. */}
             {!isUberEats && <PosCourierActions order={order} restaurantId={order._branchId ?? restaurantId} uberEnabled={uberEnabled} pedidosyaEnabled={pedidosyaEnabled} onChanged={() => onCourierChanged?.()} />}
@@ -1164,6 +1188,25 @@ export function OrderDetailPanel({
               ? <UberTracking key={order.id} order={order} ribbon />
               : isUberDirectCourier(order.courier)
               ? <UberDirectTracking key={order.id} order={order} ribbon />
+              : (!!order.assignedDriverId && !order.delifastVentaId && !order.uberDeliveryId && !order.pyaShippingId)
+              // Repartidor PROPIO (app QuieroComer Delivery): ribbon propio (no Delifast).
+              ? (() => {
+                  const delivered = order.opsStage === 'delivered'
+                  return (
+                    <div style={{ padding: '12px 22px', display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <div style={{ width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', background: delivered ? '#f1f5f9' : '#dbeafe', color: delivered ? '#475569' : '#1d4ed8', flexShrink: 0 }}>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 18h8M4 6h4l2.5 8M15 10h3l2 4"/></svg>
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{order.assignedTo || 'Repartidor'}</div>
+                        <div style={{ fontSize: 12.5, color: delivered ? 'var(--ink-3)' : '#1d4ed8', fontWeight: 600 }}>{delivered ? 'Entregado' : 'En reparto'} · QuieroComer Delivery</div>
+                      </div>
+                      {order.trackingToken && (
+                        <a href={`/track/${order.trackingToken}`} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, fontWeight: 700, color: '#1d4ed8', textDecoration: 'none', padding: '6px 12px', borderRadius: 8, border: '1px solid #93c5fd', whiteSpace: 'nowrap' }}>Ver en vivo ↗</a>
+                      )}
+                    </div>
+                  )
+                })()
               : <DelifastTracking key={order.id} restaurantId={restaurantId} posOrderId={order.id} ribbon trackingToken={order.trackingToken} />}
           </div>
         )}
