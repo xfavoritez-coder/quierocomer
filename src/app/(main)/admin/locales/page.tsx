@@ -2435,18 +2435,18 @@ const WALLET_TXN_LABEL: Record<string, string> = { topup: "Recarga", charge: "De
 // Configuración del POS (superadmin): features que el local puede tener apagadas
 // aunque tenga el pilar POS encendido (Mesas, Arqueo de caja, Cobros).
 function PosFeaturesSection({ restaurantId }: { restaurantId: string }) {
-  const [feat, setFeat] = useState<{ tables: boolean; cash: boolean; charges: boolean } | null>(null);
+  const [feat, setFeat] = useState<{ tables: boolean; cash: boolean; charges: boolean; sendToToteat: boolean } | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
 
   useEffect(() => {
     setFeat(null);
     fetch(`/api/pos/features?restaurantId=${restaurantId}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d) setFeat({ tables: d.tables !== false, cash: d.cash !== false, charges: d.charges !== false }); })
+      .then((d) => { if (d) setFeat({ tables: d.tables !== false, cash: d.cash !== false, charges: d.charges !== false, sendToToteat: d.sendToToteat === true }); })
       .catch(() => {});
   }, [restaurantId]);
 
-  const toggle = async (key: "tables" | "cash" | "charges") => {
+  const toggle = async (key: "tables" | "cash" | "charges" | "sendToToteat") => {
     if (!feat) return;
     const next = { ...feat, [key]: !feat[key] };
     setFeat(next); setSaving(key);
@@ -2457,10 +2457,11 @@ function PosFeaturesSection({ restaurantId }: { restaurantId: string }) {
     setSaving(null);
   };
 
-  const rows: { key: "tables" | "cash" | "charges"; title: string; desc: string }[] = [
+  const rows: { key: "tables" | "cash" | "charges" | "sendToToteat"; title: string; desc: string }[] = [
     { key: "tables", title: "🍽️ Mesas", desc: "Tablero de mesas (salón / dine-in). Apágalo para locales de solo mostrador/delivery." },
     { key: "cash", title: "💵 Arqueo de caja", desc: "Apertura/cierre de turno y de caja. Apágalo si el local no maneja caja: el POS no exige abrir caja para tomar ni cobrar." },
     { key: "charges", title: "🧾 Cobros de pedidos", desc: "Cobrar/pagar pedidos en el POS. Apágalo si el cobro se hace por otra vía (ej. Toteat): los pedidos avanzan sin paso de cobro." },
+    { key: "sendToToteat", title: "📤 Enviar pedidos a Toteat", desc: "Modo híbrido: los pedidos creados en el POS (tomador) se comandan TAMBIÉN a Toteat, igual que los del ecommerce. Requiere Toteat configurado y código Toteat en cada producto. (Los pedidos de mesa se cierran aparte.)" },
   ];
 
   return (

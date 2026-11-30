@@ -64,9 +64,21 @@ export async function POST(req: NextRequest) {
     if (!Array.isArray(items) || !items.length) return NextResponse.json({ error: "El pedido no tiene productos" }, { status: 400 });
     if (!isDineIn && !paymentMethod) return NextResponse.json({ error: "Falta el medio de pago" }, { status: 400 });
 
-    // Si se va a enviar a Toteat, TODO producto debe tener código: si falta,
-    // no se comanda (obliga a mapear el código en la carta).
-    if (sendToPos) {
+    // ¿Este pedido del POS debe enviarse a Toteat?
+    //  - Flujo clásico: el cliente pide `sendToPos` y el local NO es POS nativo.
+    //  - Modo híbrido Toteat (flag por local): el POS nativo (tomador) TAMBIÉN manda a
+    //    Toteat los pedidos NO dine-in (los dine-in se cierran aparte, al pagar).
+    const restCfg = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { centroPedidosConfig: true } });
+    const centroCfg = (restCfg?.centroPedidosConfig && typeof restCfg.centroPedidosConfig === "object" && !Array.isArray(restCfg.centroPedidosConfig)) ? (restCfg.centroPedidosConfig as Record<string, unknown>) : {};
+    const posSendToToteat = centroCfg.posSendToToteat === true;
+    const dispatchToToteat = (!!sendToPos && !posNative) || (!!posNative && posSendToToteat && !isDineIn);
+    // El flujo CLÁSICO (ecommerce/manual con sendToPos, no nativo) BLOQUEA si falta
+    // código: el pedido no debe existir sin comandarse. El flujo HÍBRIDO (POS nativo)
+    // NO bloquea: el pedido vive en el POS igual; el envío a Toteat es best-effort
+    // (si falta código o Toteat falla, se crea igual y queda el error para reintentar).
+    const blockOnMissingCode = !!sendToPos && !posNative;
+
+    if (blockOnMissingCode) {
       const missing = Array.from(new Set(items.filter((it) => !it.toteat_code || !String(it.toteat_code).trim()).map((it) => it.name)));
       if (missing.length) return NextResponse.json({ error: `No se puede comandar a Toteat: sin código de producto: ${missing.join(", ")}. Asigna el código en la carta.` }, { status: 400 });
     }
@@ -169,9 +181,9 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // Tomado en el POS nativo (reemplaza a Toteat): nunca se despacha a Toteat.
+    // Despacho a Toteat: flujo clásico (no nativo) o modo híbrido (nativo + flag).
     let pos: { ok: boolean; message: string; skipped?: boolean } | null = null;
-    if (sendToPos && !posNative) pos = await dispatchOrderToPos(order.id, { channel: "manual" }).catch((e) => ({ ok: false, message: String(e) }));
+    if (dispatchToToteat) pos = await dispatchOrderToPos(order.id, { channel: "manual" }).catch((e) => ({ ok: false, message: String(e) }));
     // Espeja el pedido al Centro de pedidos (PosOrder). Normalmente solo cuando el
     // local NO gestiona por POS; con posNative se fuerza (el POS nativo no envía a
     // Toteat, así que el PosOrder debe crearse acá para verse en el board y chips).

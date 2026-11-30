@@ -213,10 +213,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       const cur = await prisma.restaurant.findUnique({ where: { id }, select: { centroPedidosConfig: true } });
       const base = (cur?.centroPedidosConfig && typeof cur.centroPedidosConfig === "object" && !Array.isArray(cur.centroPedidosConfig))
         ? { ...(cur.centroPedidosConfig as Record<string, unknown>) } : {};
-      const pf = body.posFeatures as { tables?: boolean; cash?: boolean; charges?: boolean };
+      const pf = body.posFeatures as { tables?: boolean; cash?: boolean; charges?: boolean; sendToToteat?: boolean };
       if (typeof pf.tables === "boolean") base.posTablesEnabled = pf.tables;
       if (typeof pf.cash === "boolean") base.posCashEnabled = pf.cash;
       if (typeof pf.charges === "boolean") base.posChargesEnabled = pf.charges;
+      if (typeof pf.sendToToteat === "boolean") base.posSendToToteat = pf.sendToToteat;
       data.centroPedidosConfig = base;
     }
 

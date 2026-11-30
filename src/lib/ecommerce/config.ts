@@ -205,6 +205,10 @@ export interface CentroPedidosConfig {
   posTablesEnabled?: boolean;    // Mesas (tablero de mesas / dine-in)
   posCashEnabled?: boolean;      // Arqueo de caja (apertura/cierre de turno y caja)
   posChargesEnabled?: boolean;   // Cobros de pedidos (cobrar/pagar en el POS)
+  /** Modo híbrido Toteat: los pedidos creados en el POS nativo (tomador) TAMBIÉN se
+   *  envían a Toteat (además de aparecer en el board). Requiere pos.provider="toteat"
+   *  y que los productos tengan su toteat_code. Default false. */
+  posSendToToteat?: boolean;
 }
 
 /** Features del POS por local (default TODAS activas). El superadmin puede apagar

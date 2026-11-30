@@ -12,5 +12,6 @@ export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("restaurantId") || req.nextUrl.searchParams.get("id") || "";
   if (!id) return NextResponse.json({ error: "restaurantId required" }, { status: 400 });
   const r = await prisma.restaurant.findUnique({ where: { id }, select: { centroPedidosConfig: true } });
-  return NextResponse.json(posFeatures(parseCentroPedidosConfig(r?.centroPedidosConfig)));
+  const centro = parseCentroPedidosConfig(r?.centroPedidosConfig);
+  return NextResponse.json({ ...posFeatures(centro), sendToToteat: centro?.posSendToToteat === true });
 }
