@@ -32,9 +32,9 @@ export async function GET(req: NextRequest) {
   if (extraIds.length > 0) {
     allIds = Array.from(new Set([restaurantId, ...extraIds]));
   } else {
-    const thisR = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ownerId: true } });
-    if (thisR?.ownerId) {
-      const siblings = await prisma.restaurant.findMany({ where: { ownerId: thisR.ownerId }, select: { id: true } });
+    const thisR = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { brandSlug: true } });
+    if (thisR?.brandSlug) {
+      const siblings = await prisma.restaurant.findMany({ where: { brandSlug: thisR.brandSlug }, select: { id: true } });
       allIds = siblings.length > 1 ? siblings.map(s => s.id) : [restaurantId];
     } else {
       allIds = [restaurantId];

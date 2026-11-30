@@ -257,6 +257,20 @@ function BranchSwitcher({ restaurants, selectedRestaurantId, setSelectedRestaura
       : <div style={{ width: size, height: size, borderRadius: "50%", background: "#1a5f3f", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: size * 0.38, fontWeight: 700, fontFamily: F, flexShrink: 0 }}>{initials}</div>;
   };
 
+  // Agrupar restaurantes por marca (brandSlug). Sin brandSlug = marca independiente.
+  const brands: { slug: string | null; name: string; logo: any; items: any[] }[] = [];
+  const seen = new Set<string>();
+  for (const r of restaurants) {
+    const key = r.brandSlug || `__solo_${r.id}`;
+    if (seen.has(key)) {
+      brands.find(b => (b.slug || `__solo_${b.items[0]?.id}`) === key)?.items.push(r);
+    } else {
+      seen.add(key);
+      brands.push({ slug: r.brandSlug, name: r.name, logo: r, items: [r] });
+    }
+  }
+  const hasMultipleBrands = brands.length > 1;
+
   return (
     <div ref={ref} style={{ position: "relative", flex: 1, minWidth: 0 }}>
       <button
@@ -271,19 +285,32 @@ function BranchSwitcher({ restaurants, selectedRestaurantId, setSelectedRestaura
         <ChevronDown size={15} style={{ flexShrink: 0, color: "var(--adm-text3)", transform: open ? "rotate(180deg)" : "none", transition: "transform 0.15s" }} />
       </button>
       {open && (
-        <div style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, right: 0, background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 8, boxShadow: "0 8px 24px rgba(0,0,0,0.18)", zIndex: 60, maxHeight: 340, overflowY: "auto", padding: 4 }}>
-          {restaurants.map((r: any) => (
-            <button
-              key={r.id}
-              onClick={() => { setSelectedRestaurant(r.id); setOpen(false); }}
-              style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, textAlign: "left", padding: "7px 9px", borderRadius: 6, border: "none", cursor: "pointer", background: r.id === active?.id ? "var(--adm-hover)" : "transparent" }}
-            >
-              <BranchLogo r={r} size={24} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                {r.branchName && <span style={{ fontFamily: F, fontSize: "10.5px", fontWeight: 600, color: "var(--adm-text3)", lineHeight: 1.1, ...ell, display: "block" }}>{r.name}</span>}
-                <span style={{ fontFamily: F, fontSize: "13.5px", fontWeight: 700, color: "var(--adm-text)", lineHeight: 1.25, ...ell, display: "block" }}>{r.branchName || r.name}</span>
-              </div>
-            </button>
+        <div style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, right: 0, background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 8, boxShadow: "0 8px 24px rgba(0,0,0,0.18)", zIndex: 60, maxHeight: 400, overflowY: "auto", padding: 4 }}>
+          {brands.map((brand, bi) => (
+            <div key={brand.slug || brand.items[0]?.id}>
+              {/* Separador entre marcas */}
+              {hasMultipleBrands && bi > 0 && <div style={{ height: 1, background: "var(--adm-card-border)", margin: "4px 8px" }} />}
+              {/* Label de marca si hay múltiples marcas */}
+              {hasMultipleBrands && (
+                <div style={{ padding: "6px 10px 2px", display: "flex", alignItems: "center", gap: 6 }}>
+                  <BranchLogo r={brand.logo} size={16} />
+                  <span style={{ fontFamily: F, fontSize: "10px", fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px" }}>{brand.name}</span>
+                </div>
+              )}
+              {brand.items.map((r: any) => (
+                <button
+                  key={r.id}
+                  onClick={() => { setSelectedRestaurant(r.id); setOpen(false); }}
+                  style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, textAlign: "left", padding: "7px 9px", paddingLeft: hasMultipleBrands && brand.items.length > 1 ? 16 : 9, borderRadius: 6, border: "none", cursor: "pointer", background: r.id === active?.id ? "var(--adm-hover)" : "transparent" }}
+                >
+                  {!hasMultipleBrands && <BranchLogo r={r} size={24} />}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    {!hasMultipleBrands && r.branchName && <span style={{ fontFamily: F, fontSize: "10.5px", fontWeight: 600, color: "var(--adm-text3)", lineHeight: 1.1, ...ell, display: "block" }}>{r.name}</span>}
+                    <span style={{ fontFamily: F, fontSize: "13.5px", fontWeight: 700, color: "var(--adm-text)", lineHeight: 1.25, ...ell, display: "block" }}>{r.branchName || r.name}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
           ))}
         </div>
       )}

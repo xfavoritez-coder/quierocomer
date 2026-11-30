@@ -34,13 +34,11 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
   return r?.ownerId === panelId;
 }
 
-async function resolveAllIds(restaurantId: string, thisR: { ownerId: string | null } | null) {
-  let allIds = [restaurantId];
-  if (thisR?.ownerId) {
-    const siblings = await prisma.restaurant.findMany({ where: { ownerId: thisR.ownerId }, select: { id: true } });
-    if (siblings.length > 1) allIds = siblings.map(s => s.id);
-  }
-  return allIds;
+async function resolveAllIds(restaurantId: string, _thisR?: { ownerId: string | null } | null) {
+  const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { brandSlug: true } });
+  if (!r?.brandSlug) return [restaurantId];
+  const siblings = await prisma.restaurant.findMany({ where: { brandSlug: r.brandSlug }, select: { id: true } });
+  return siblings.length > 1 ? siblings.map(s => s.id) : [restaurantId];
 }
 
 /** GET /api/panel/ecommerce/recovery?restaurantId=X[&section=queue]

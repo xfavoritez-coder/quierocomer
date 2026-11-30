@@ -261,6 +261,7 @@ model Restaurant {
   cartaTheme                 CartaTheme                @default(BASIC)
   isActive                   Boolean                   @default(true)
   ownerId                    String?
+  brandSlug                  String?
   createdAt                  DateTime                  @default(now())
   updatedAt                  DateTime                  @updatedAt
   defaultView                String?
@@ -464,6 +465,7 @@ model Restaurant {
   recoveryEnrollments        RecoveryEnrollment[]
 
   @@index([ownerId])
+  @@index([brandSlug])
   @@index([communeSlug])
   @@index([bodegaId])
 }

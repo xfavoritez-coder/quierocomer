@@ -63,11 +63,12 @@ function extractItemNames(items: unknown): string[] {
   }).flat();
 }
 
-/** Resuelve IDs de todas las sucursales de la misma marca (por ownerId). */
+/** Resuelve IDs de todas las sucursales de la misma marca (por brandSlug).
+ *  Locales sin brandSlug son marca independiente (solo devuelve su propio ID). */
 export async function resolveBrandIds(restaurantId: string): Promise<string[]> {
-  const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ownerId: true } });
-  if (!r?.ownerId) return [restaurantId];
-  const siblings = await prisma.restaurant.findMany({ where: { ownerId: r.ownerId }, select: { id: true } });
+  const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { brandSlug: true } });
+  if (!r?.brandSlug) return [restaurantId];
+  const siblings = await prisma.restaurant.findMany({ where: { brandSlug: r.brandSlug }, select: { id: true } });
   return siblings.length > 1 ? siblings.map(s => s.id) : [restaurantId];
 }
 
