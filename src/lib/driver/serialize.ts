@@ -36,8 +36,38 @@ export function opsToStatus(opsStage: string): string {
 const secDiff = (a: Date | null | undefined, b: Date | null | undefined): number | null =>
   a && b ? Math.max(0, Math.round((b.getTime() - a.getTime()) / 1000)) : null;
 
-/** Serializa un PosOrder (con sus resends) al shape DeliveryOrder que espera la app. */
-export function serializeOrder(o: PosOrder & { resends?: PosOrderResend[] }, origin: string) {
+/** Info de pago del OnlineOrder ligado (para pedidos nacidos en QuieroComer). */
+export interface PayInfo {
+  paymentMethod?: string | null;
+  paymentStatus?: string | null;
+  webpayPaymentType?: string | null;
+}
+
+/** Etiqueta legible del método de pago para la app del repartidor. */
+export function paymentMethodLabel(method?: string | null, webpayType?: string | null): string {
+  const m = (method || "").toLowerCase();
+  if (!m) return "";
+  if (m === "efectivo" || m === "cash") return "Efectivo";
+  if (m === "transfer" || m === "transferencia") return "Transferencia";
+  // Tarjeta (webpay/flow/mercadopago/tuu): distinguir débito/crédito por el tipo.
+  const w = (webpayType || "").toUpperCase();
+  if (w.startsWith("VD") || w.startsWith("VP")) return "Débito";
+  if (w) return "Crédito";
+  if (m === "tarjeta" || m === "card") return "Tarjeta";
+  if (m === "webpay") return "Webpay";
+  if (m === "mercadopago" || m === "mercado_pago") return "Mercado Pago";
+  if (m === "flow") return "Flow";
+  if (m === "tuu") return "TUU";
+  return m.charAt(0).toUpperCase() + m.slice(1);
+}
+
+/** Serializa un PosOrder (con sus resends) al shape DeliveryOrder que espera la app.
+ *  [pay] = info de pago del OnlineOrder ligado (si el pedido nació en QuieroComer). */
+export function serializeOrder(
+  o: PosOrder & { resends?: PosOrderResend[] },
+  origin: string,
+  pay?: PayInfo,
+) {
   const resends = o.resends || [];
   const resendExtra = resends.reduce((s, r) => s + (r.extraDeliveryAmount || 0), 0);
   const lastResend = resends.length ? resends.reduce((a, b) => (b.createdAt > a.createdAt ? b : a)) : null;
@@ -45,6 +75,15 @@ export function serializeOrder(o: PosOrder & { resends?: PosOrderResend[] }, ori
   const fee = o.deliveryFee || 0;
   const driverEarnings = fee + tip + resendExtra;
   const token = o.trackingToken || "";
+
+  // Pagado: si el pedido nació en QuieroComer usamos el estado del OnlineOrder;
+  // si no, derivamos de paidAmount >= totalAmount.
+  const paidByStatus = pay?.paymentStatus
+    ? pay.paymentStatus.toLowerCase() === "paid"
+    : null;
+  const paidByAmount = (o.totalAmount || 0) > 0 && (o.paidAmount || 0) >= (o.totalAmount || 0);
+  const paid = paidByStatus ?? paidByAmount;
+  const methodLabel = paymentMethodLabel(pay?.paymentMethod, pay?.webpayPaymentType);
 
   return {
     id: o.id,
@@ -58,8 +97,9 @@ export function serializeOrder(o: PosOrder & { resends?: PosOrderResend[] }, ori
     notes: "",
     total_amount: o.totalAmount || 0,
     paid_amount: o.paidAmount || 0,
-    // Pagado = el cliente ya pagó (online/Toteat): el repartidor no cobra.
-    paid: (o.totalAmount || 0) > 0 && (o.paidAmount || 0) >= (o.totalAmount || 0),
+    paid,
+    payment_method: pay?.paymentMethod || "",
+    payment_method_label: methodLabel,
     delivery_fee: fee,
     real_tip_amount: tip,
     real_change_amount: o.changeAmount || 0,

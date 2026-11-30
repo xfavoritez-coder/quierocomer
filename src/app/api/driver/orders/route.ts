@@ -45,9 +45,32 @@ export async function GET(req: NextRequest) {
     for (const o of toGeo) { const c = coords.get(o.id); if (c) { o.customerLat = c.lat; o.customerLng = c.lng; } }
   }
 
-  const availableJson = available.map((o) => serializeOrder(o, origin));
-  const mineJson = mine.map((o) => serializeOrder(o, origin));
-  const doneJson = done.map((o) => serializeOrder(o, origin));
+  // Método/estado de pago: del OnlineOrder ligado (pedidos QC: externalId "oo-<id>").
+  const ooIds = [...available, ...mine, ...done]
+    .map((o) => (o.externalId?.startsWith("oo-") ? o.externalId.slice(3) : null))
+    .filter((v): v is string => !!v);
+  const payMap = new Map<
+    string,
+    { paymentMethod: string | null; paymentStatus: string | null; webpayPaymentType: string | null }
+  >();
+  if (ooIds.length) {
+    const oos = await prisma.onlineOrder.findMany({
+      where: { id: { in: ooIds } },
+      select: { id: true, paymentMethod: true, paymentStatus: true, webpayPaymentType: true },
+    });
+    for (const oo of oos)
+      payMap.set(oo.id, {
+        paymentMethod: oo.paymentMethod,
+        paymentStatus: oo.paymentStatus,
+        webpayPaymentType: oo.webpayPaymentType,
+      });
+  }
+  const payOf = (o: { externalId: string }) =>
+    o.externalId?.startsWith("oo-") ? payMap.get(o.externalId.slice(3)) : undefined;
+
+  const availableJson = available.map((o) => serializeOrder(o, origin, payOf(o)));
+  const mineJson = mine.map((o) => serializeOrder(o, origin, payOf(o)));
+  const doneJson = done.map((o) => serializeOrder(o, origin, payOf(o)));
 
   // Datos del local para el header y el mini-mapa (logo, nombre y ubicación).
   const restInfo = await prisma.restaurant.findUnique({
