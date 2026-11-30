@@ -1623,14 +1623,15 @@ function LocalesMap({ googleMapsKey, siblings, tenant, primaryColor }: {
   }, [siblings, tenant.slug, tenant.deliveryConfig.polygonIncluded]);
 
   const pts = useMemo(() => siblings.filter(b => b.lat && b.lng), [siblings]);
-  const hasPoints = pts.length > 0 || (tenant.deliveryConfig.origin != null);
+  const hasPolygon = tenant.deliveryConfig.polygonIncluded.length >= 3 || allPolygons.length > 0;
+  const hasPoints = pts.length > 0 || tenant.deliveryConfig.origin != null || hasPolygon;
 
   // Initialize map ONCE when both Google Maps API and polygons are ready
   const [mapInitialized, setMapInitialized] = useState(false);
   useEffect(() => {
     if (!mapReady || !containerRef.current || !hasPoints || mapInitialized) return;
-    // Wait for polygons to load (or timeout after 3s)
-    if (allPolygons.length === 0 && siblings.length > 0) {
+    // Wait for sibling polygons to load (or timeout after 3s) — skip if no siblings
+    if (allPolygons.length === 0 && siblings.length > 0 && tenant.deliveryConfig.polygonIncluded.length < 3) {
       const timer = setTimeout(() => setMapInitialized(false), 3000); // force init after 3s
       return () => clearTimeout(timer);
     }
@@ -1639,9 +1640,12 @@ function LocalesMap({ googleMapsKey, siblings, tenant, primaryColor }: {
     if (!G) return;
 
     const bounds = new G.LatLngBounds();
+    const polyCenter = tenant.deliveryConfig.polygonIncluded.length >= 3
+      ? { lat: tenant.deliveryConfig.polygonIncluded.reduce((s, p) => s + p.lat, 0) / tenant.deliveryConfig.polygonIncluded.length, lng: tenant.deliveryConfig.polygonIncluded.reduce((s, p) => s + p.lng, 0) / tenant.deliveryConfig.polygonIncluded.length }
+      : null;
     const defaultCenter = pts.length > 0
       ? { lat: pts[0].lat!, lng: pts[0].lng! }
-      : tenant.deliveryConfig.origin ?? { lat: -33.45, lng: -70.65 };
+      : tenant.deliveryConfig.origin ?? polyCenter ?? { lat: -33.45, lng: -70.65 };
 
     const map = new G.Map(containerRef.current, {
       center: defaultCenter,
