@@ -60,7 +60,7 @@ function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | nul
     },
     ...(!isStore ? [{
       key: "mi-carta",
-      label: "Mi Carta",
+      label: "Productos",
       icon: UtensilsCrossed,
       items: [
         { icon: UtensilsCrossed, labelKey: "nav_menu", href: `${base}/menus` },
