@@ -733,9 +733,9 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
                 <span className="text-[15px] font-semibold flex-1">Carta</span>
                 <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
               </button>
-              {tenant.favoritesEnabled && (
+              {tenant.favoritesEnabled && loggedIn && (
                 <button
-                  onClick={() => { closeDrawer(); if (loggedIn === false) { promptLogin(""); return; } openMenu("favorites"); }}
+                  onClick={() => { closeDrawer(); openMenu("favorites"); }}
                   className="flex items-center gap-3 px-3 py-3.5 rounded-xl text-gray-700 hover:bg-gray-50 transition text-left"
                 >
                   <span className="text-[15px] font-semibold flex-1">Favoritos</span>
