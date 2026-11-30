@@ -11,7 +11,13 @@
  * Sin esas variables igual LISTA los tokens registrados (útil para confirmar el registro).
  */
 import { config } from 'dotenv'
-config({ path: '.env.local' }); config()
+// .env.push (opcional): archivo APARTE con las llaves APNs, para NO tocar tu .env.local.
+//   vercel env pull .env.push     → escribe ahí las variables de Vercel
+// dotenv no sobreescribe variables ya cargadas, así que .env.push tiene prioridad
+// y .env.local solo rellena lo que falte.
+config({ path: '.env.push' })
+config({ path: '.env.local' })
+config()
 import { PrismaClient } from '@prisma/client'
 import { sendApns, sendFcm, type NativePushPayload } from '../src/lib/ecommerce/nativePush'
 
@@ -41,10 +47,11 @@ async function main() {
   }
 
   if (!process.env.APNS_AUTH_KEY_B64 || !process.env.APNS_KEY_ID || !process.env.APNS_TEAM_ID) {
-    console.log('\n⚠️  Faltan las llaves APNs locales (están en Vercel). Para enviar de verdad:')
-    console.log('    vercel env pull .env.local')
-    console.log('    (o exporta APNS_AUTH_KEY_B64 / APNS_KEY_ID / APNS_TEAM_ID / APNS_ENV)')
+    console.log('\n⚠️  Faltan las llaves APNs locales (están en Vercel). Para enviar de verdad,')
+    console.log('    sin tocar tu .env.local, trae las variables a un archivo APARTE:')
+    console.log('    vercel env pull .env.push')
     console.log('    Luego vuelve a correr: npx tsx scripts/test-driver-push.ts ' + (arg || '<username>'))
+    console.log('    (puedes borrar .env.push al terminar)')
     return
   }
 
