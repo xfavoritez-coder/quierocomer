@@ -57,6 +57,9 @@ export function serializeOrder(o: PosOrder & { resends?: PosOrderResend[] }, ori
     customer_lng: o.customerLng ?? null,
     notes: "",
     total_amount: o.totalAmount || 0,
+    paid_amount: o.paidAmount || 0,
+    // Pagado = el cliente ya pagó (online/Toteat): el repartidor no cobra.
+    paid: (o.totalAmount || 0) > 0 && (o.paidAmount || 0) >= (o.totalAmount || 0),
     delivery_fee: fee,
     real_tip_amount: tip,
     real_change_amount: o.changeAmount || 0,
