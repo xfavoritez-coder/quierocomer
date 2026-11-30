@@ -32,6 +32,8 @@ interface Props {
   activeMenuGroupId?: string | null;
   menuGroups?: { id: string; name: string; categories: { id: string }[] }[];
   canHighlight?: boolean;
+  hasEcommerce?: boolean;
+  onToggleEcommerce?: (id: string, hide: boolean) => void;
 }
 
 function SortableDish({ dish, onMove, onEdit, onToggleFeatured, onToggleVisibility, onPhotoClick, categories, currentCatId, canHighlight }: { dish: Dish; onMove: (dishId: string, toCatId: string) => void; onEdit?: (dish: Dish) => void; onToggleFeatured?: (dishId: string) => void; onToggleVisibility?: (dishId: string, isActive: boolean) => void; onPhotoClick?: (url: string) => void; categories: Category[]; currentCatId: string; canHighlight?: boolean }) {
@@ -81,7 +83,7 @@ const iconBtnStyle: React.CSSProperties = {
 
 const DAY_LABELS = ["D", "L", "M", "Mi", "J", "V", "S"];
 
-function SortableCategory({ category, allCategories, dishes, onReorder, onMove, onEditDish, onToggleFeatured, onToggleVisibility, onPhotoClick, onAddDish, onRename, onToggle, onDelete, onTypeChange, onScheduleChange, menuGroupLabel, menuGroupOptions, onAssignMenuGroup, canHighlight }: {
+function SortableCategory({ category, allCategories, dishes, onReorder, onMove, onEditDish, onToggleFeatured, onToggleVisibility, onPhotoClick, onAddDish, onRename, onToggle, onDelete, onTypeChange, onScheduleChange, onToggleEcommerce, hasEcommerce, menuGroupLabel, menuGroupOptions, onAssignMenuGroup, canHighlight }: {
   category: Category;
   allCategories: Category[];
   dishes: Dish[];
@@ -456,7 +458,7 @@ function SortableCategory({ category, allCategories, dishes, onReorder, onMove, 
   );
 }
 
-export default function CategoriesManager({ restaurantId, allDishes, onDishesChange, onEditDish, onToggleFeatured, onToggleVisibility, onPhotoClick, activeMenuGroupId, menuGroups, canHighlight }: Props) {
+export default function CategoriesManager({ restaurantId, allDishes, onDishesChange, onEditDish, onToggleFeatured, onToggleVisibility, onPhotoClick, activeMenuGroupId, menuGroups, canHighlight, hasEcommerce, onToggleEcommerce }: Props) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [newCatName, setNewCatName] = useState("");
@@ -653,6 +655,8 @@ export default function CategoriesManager({ restaurantId, allDishes, onDishesCha
               onDelete={deleteCategory}
               onTypeChange={changeDishType}
               onScheduleChange={scheduleCategory}
+              hasEcommerce={hasEcommerce}
+              onToggleEcommerce={onToggleEcommerce ? async (id, hide) => { await onToggleEcommerce(id, hide); setCategories(prev => prev.map(c => c.id === id ? { ...c, hideFromEcommerce: hide } : c)); } : undefined}
               menuGroupLabel={menuGroups?.length ? menuGroups.find(g => g.categories.some(c => c.id === cat.id))?.name || null : null}
               menuGroupOptions={menuGroups || undefined}
               canHighlight={canHighlight}
