@@ -332,7 +332,7 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
             id: g.id,
             name: g.name,
             is_required: g.required || g.minSelect > 0,
-            min_select: g.minSelect,
+            min_select: g.required && g.minSelect < 1 ? 1 : g.minSelect,
             max_select: g.maxSelect,
             values: g.options.map((o) => ({
               id: o.id,
