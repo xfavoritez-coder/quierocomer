@@ -644,6 +644,7 @@ model Driver {
   passwordHash   String
   role           String     @default("driver") // driver | admin
   active         Boolean    @default(true)
+  photoUrl       String?    // foto del repartidor (bucket "fotos"), se ve en la app
   isOnShift      Boolean    @default(false)
   shiftStartedAt DateTime?
   createdAt      DateTime   @default(now())

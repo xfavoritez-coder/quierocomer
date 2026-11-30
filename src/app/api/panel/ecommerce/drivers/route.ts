@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
   if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   const drivers = await prisma.driver.findMany({
     where: { restaurantId }, orderBy: { displayName: "asc" },
-    select: { id: true, username: true, displayName: true, role: true, active: true, isOnShift: true },
+    select: { id: true, username: true, displayName: true, role: true, active: true, isOnShift: true, photoUrl: true },
   });
   return NextResponse.json({ drivers });
 }
@@ -44,9 +44,10 @@ export async function POST(req: NextRequest) {
   if (password.length < 4) return NextResponse.json({ error: "La clave debe tener al menos 4 caracteres" }, { status: 400 });
 
   try {
+    const photoUrl = typeof body?.photoUrl === "string" && body.photoUrl.trim() ? body.photoUrl.trim() : null;
     const driver = await prisma.driver.create({
-      data: { restaurantId, username, displayName, passwordHash: await bcrypt.hash(password, 10), role },
-      select: { id: true, username: true, displayName: true, role: true, active: true, isOnShift: true },
+      data: { restaurantId, username, displayName, passwordHash: await bcrypt.hash(password, 10), role, photoUrl },
+      select: { id: true, username: true, displayName: true, role: true, active: true, isOnShift: true, photoUrl: true },
     });
     return NextResponse.json({ driver });
   } catch (e: any) {
@@ -69,10 +70,13 @@ export async function PATCH(req: NextRequest) {
   if (typeof body.displayName === "string" && body.displayName.trim()) data.displayName = body.displayName.trim();
   if (body.role === "admin" || body.role === "driver") data.role = body.role;
   if (typeof body.active === "boolean") data.active = body.active;
+  // photoUrl: string => set; "" o null => quitar foto
+  if (typeof body.photoUrl === "string") data.photoUrl = body.photoUrl.trim() || null;
+  else if (body.photoUrl === null) data.photoUrl = null;
   if (typeof body.password === "string" && body.password) {
     if (body.password.length < 4) return NextResponse.json({ error: "La clave debe tener al menos 4 caracteres" }, { status: 400 });
     data.passwordHash = await bcrypt.hash(body.password, 10);
   }
-  const driver = await prisma.driver.update({ where: { id }, data, select: { id: true, username: true, displayName: true, role: true, active: true, isOnShift: true } });
+  const driver = await prisma.driver.update({ where: { id }, data, select: { id: true, username: true, displayName: true, role: true, active: true, isOnShift: true, photoUrl: true } });
   return NextResponse.json({ driver });
 }

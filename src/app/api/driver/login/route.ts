@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     token,
     user: {
       id: matched.id, username: matched.username, display_name: matched.displayName, role: matched.role,
-      is_on_shift: matched.isOnShift, restaurant_name: rest?.name || "",
+      is_on_shift: matched.isOnShift, photo_url: matched.photoUrl || "", restaurant_name: rest?.name || "",
       restaurant_logo: rest?.logoUrl || "", restaurant_lat: localLat, restaurant_lng: localLng,
     },
     expires_at: fmtChile(expiresAt),

@@ -62,6 +62,7 @@ export async function GET(req: NextRequest) {
     ok: true,
     date,
     driver: driver.displayName,
+    driver_photo: driver.photoUrl || "",
     restaurant_name: restInfo?.name || "",
     restaurant_logo: restInfo?.logoUrl || "",
     restaurant_lat: localLat,
