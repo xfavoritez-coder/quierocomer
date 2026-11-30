@@ -631,6 +631,9 @@ function OrderCard({
               </span>
               <OrderTimer order={order} isRetiro={isRetiro} style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-2)', whiteSpace: 'nowrap' }} />
             </span>
+            {/* Grupo de acciones: SIEMPRE alineado a la derecha (Listo, Uber/PedidosYa,
+                Entregado, Cobrar, pills, etc.), sin importar cuántos haya. */}
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 'auto', flexShrink: 0, flexWrap: 'nowrap' }}>
             {/* Pedido de Uber Eats por aceptar: Aceptar / Rechazar (reemplaza el avance). */}
             {uberPendingAccept && (
               <span style={{ display: 'inline-flex', gap: 6, marginLeft: 'auto', flexShrink: 0 }}>
@@ -738,6 +741,7 @@ function OrderCard({
                 {busy ? 'Procesando…' : 'Entregado →'}
               </button>
             )}
+            </div>
           </div>
         )
       })()}
