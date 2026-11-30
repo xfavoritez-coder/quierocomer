@@ -21,6 +21,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ord
     select: {
       id: true, orderNumber: true, toteatOrderId: true, status: true, statusHistory: true,
       orderType: true, deliveryLat: true, deliveryLng: true, courier: true, restaurantId: true,
+      customerPhone: true, createdAt: true,
       restaurant: { select: { ecommerceConfig: true } },
     },
   });
@@ -34,7 +35,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ord
     return NextResponse.json({ ok: true, enabled: !!vendor, status: order.status, courier: null, customer, live: false });
   }
 
-  const track = await fetchDhTracking({ vendorName: vendor, orderNumber: order.orderNumber, toteatOrderId: order.toteatOrderId });
+  const track = await fetchDhTracking({ vendorName: vendor, orderNumber: order.orderNumber, toteatOrderId: order.toteatOrderId, expected: { phone: order.customerPhone, createdAt: order.createdAt } });
   const newStatus = mapDhStatus(track);
   const courier = dhCourier(track);
   const custFromDh = track && track.customer_lat != null && track.customer_lng != null ? { lat: Number(track.customer_lat), lng: Number(track.customer_lng) } : null;

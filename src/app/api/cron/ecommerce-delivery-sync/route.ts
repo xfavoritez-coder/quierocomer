@@ -26,6 +26,7 @@ export async function GET(req: NextRequest) {
     take: 150,
     select: {
       id: true, orderNumber: true, toteatOrderId: true, status: true, statusHistory: true, courier: true,
+      customerPhone: true, createdAt: true,
       restaurantId: true, restaurant: { select: { ecommerceConfig: true } },
     },
   });
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest) {
 
   let updated = 0;
   await Promise.allSettled(eligible.map(async ({ o, vendor }) => {
-    const track = await fetchDhTracking({ vendorName: vendor, orderNumber: o.orderNumber, toteatOrderId: o.toteatOrderId });
+    const track = await fetchDhTracking({ vendorName: vendor, orderNumber: o.orderNumber, toteatOrderId: o.toteatOrderId, expected: { phone: o.customerPhone, createdAt: o.createdAt } });
     if (!track) return;
     const newStatus = mapDhStatus(track);
     const courier = dhCourier(track);
