@@ -1660,7 +1660,7 @@ function LocalesMap({ googleMapsKey, siblings, tenant, primaryColor }: {
     });
     mapRef.current = map;
 
-    // Branch markers
+    // Branch markers (siblings)
     const faviconUrl = tenant.faviconUrl || tenant.logoUrl;
     pts.forEach(b => {
       const pos = { lat: b.lat!, lng: b.lng! };
@@ -1672,6 +1672,17 @@ function LocalesMap({ googleMapsKey, siblings, tenant, primaryColor }: {
       });
       bounds.extend(pos);
     });
+    // Current tenant marker (when not in siblings list)
+    if (tenant.lat && tenant.lng && !pts.some(b => b.slug === tenant.slug)) {
+      const pos = { lat: tenant.lat, lng: tenant.lng };
+      new G.Marker({
+        position: pos, map,
+        title: tenant.branchName || tenant.name,
+        icon: faviconUrl ? { url: faviconUrl, scaledSize: new G.Size(28, 28), anchor: new G.Point(14, 14) }
+          : { path: G.SymbolPath.CIRCLE, scale: 10, fillColor: primaryColor, fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2.5 },
+      });
+      bounds.extend(pos);
+    }
 
     // Delivery polygons
     allPolygons.forEach(({ polygon }) => {
