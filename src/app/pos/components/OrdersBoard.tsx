@@ -368,7 +368,7 @@ function OrderCard({
   waitTimeDriver,
   onSelect, onStageChange, onCobro, onBlock, onDismissBlock, onDelifastNoTracking,
   uberEnabled = false, pedidosyaEnabled = false, onCourierChanged, delifastPaused = false,
-  delifastStuck = false, chargesEnabled = true, paymentFromToteat = false,
+  delifastStuck = false, chargesEnabled = true, paymentFromToteat = false, delifastEnabled = false,
 }: {
   order: PosOrderLite
   restaurantId: string
@@ -392,6 +392,7 @@ function OrderCard({
   delifastStuck?: boolean
   chargesEnabled?: boolean
   paymentFromToteat?: boolean
+  delifastEnabled?: boolean
 }) {
   const isDesktop = useIsDesktop()
   // `paid` = SOLO para el flujo (avanzar/bloquear): con cobros off no se bloquea.
@@ -683,7 +684,7 @@ function OrderCard({
                 pedidos de Uber Eats: su reparto lo gestiona Uber (no Delifast), así que
                 el seguimiento de Delifast no aplica y disparaba una alerta falsa de
                 "sin motorista" + borde rojo. */}
-            {paid && order.isDelivery && !isUberEats && !isUberDirectDelivery && !delifastCancelled && !delifastNoTracking && order.opsStage !== 'preparing' && order.opsStage !== 'delivered' && (
+            {delifastEnabled && !order.assignedDriverId && !order.uberDeliveryId && !order.pyaShippingId && paid && order.isDelivery && !isUberEats && !isUberDirectDelivery && !delifastCancelled && !delifastNoTracking && order.opsStage !== 'preparing' && order.opsStage !== 'delivered' && (
               <DelifastStatusPill
                 restaurantId={order._branchId ?? restaurantId}
                 posOrderId={order.id}
@@ -712,8 +713,13 @@ function OrderCard({
                   {order.assignedTo || 'Repartidor'} · {delivered ? 'Entregado' : 'En reparto'}
                 </span>
               )
-              return order.trackingToken
-                ? <a href={`/track/${order.trackingToken}`} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }} onClick={(e) => e.stopPropagation()}>{pill}</a>
+              // "Ver en vivo" del repartidor propio → la MISMA página que ve el cliente
+              // (/pedido/<id del OnlineOrder>). Fallback a /track/<token> si el pedido no
+              // nació en QuieroComer (manual sin OnlineOrder).
+              const onlineId = order.externalId?.startsWith('oo-') ? order.externalId.slice(3) : null
+              const liveHref = onlineId ? `/pedido/${onlineId}` : (order.trackingToken ? `/track/${order.trackingToken}` : null)
+              return liveHref
+                ? <a href={liveHref} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }} onClick={(e) => e.stopPropagation()}>{pill}</a>
                 : pill
             })()}
             {/* Solicitar repartidor externo (Uber Direct / PedidosYa) — delivery en prep/listo.
@@ -1209,6 +1215,10 @@ export function OrderDetailPanel({
               // Repartidor PROPIO (app QuieroComer Delivery): ribbon propio (no Delifast).
               ? (() => {
                   const delivered = order.opsStage === 'delivered'
+                  // "Ver en vivo" → la MISMA página que ve el cliente (/pedido/<OnlineOrder id>);
+                  // fallback a /track/<token> si el pedido no nació en QuieroComer.
+                  const onlineId = order.externalId?.startsWith('oo-') ? order.externalId.slice(3) : null
+                  const liveHref = onlineId ? `/pedido/${onlineId}` : (order.trackingToken ? `/track/${order.trackingToken}` : null)
                   return (
                     <div style={{ padding: '12px 22px', display: 'flex', alignItems: 'center', gap: 12 }}>
                       <div style={{ width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', background: delivered ? '#f1f5f9' : '#dbeafe', color: delivered ? '#475569' : '#1d4ed8', flexShrink: 0 }}>
@@ -1218,8 +1228,8 @@ export function OrderDetailPanel({
                         <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{order.assignedTo || 'Repartidor'}</div>
                         <div style={{ fontSize: 12.5, color: delivered ? 'var(--ink-3)' : '#1d4ed8', fontWeight: 600 }}>{delivered ? 'Entregado' : 'En reparto'} · QuieroComer Delivery</div>
                       </div>
-                      {order.trackingToken && (
-                        <a href={`/track/${order.trackingToken}`} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, fontWeight: 700, color: '#1d4ed8', textDecoration: 'none', padding: '6px 12px', borderRadius: 8, border: '1px solid #93c5fd', whiteSpace: 'nowrap' }}>Ver en vivo ↗</a>
+                      {liveHref && (
+                        <a href={liveHref} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, fontWeight: 700, color: '#1d4ed8', textDecoration: 'none', padding: '6px 12px', borderRadius: 8, border: '1px solid #93c5fd', whiteSpace: 'nowrap' }}>Ver en vivo ↗</a>
                       )}
                     </div>
                   )
@@ -1714,16 +1724,27 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
   // 1. Orders WITH delifastVentaId: check tracking API
   // 2. Orders WITHOUT delifastVentaId in ready/out_for_delivery: Delifast couldn't even create the request
   useEffect(() => {
-    // Sincronización Delifast pausada → sin fuente de datos: no evaluar "sin reparto"
-    // (sería falso positivo). Limpia cualquier alerta previa.
-    if (delifastPaused) {
+    // Sin Delifast integrado (o sincronización pausada) NO hay "falta de motorista Delifast"
+    // que evaluar → limpiar cualquier alerta/borde rojo. Antes, un local SIN Delifast, o un
+    // pedido con repartidor PROPIO / Uber / PedidosYa, disparaba borde rojo + banner falsos.
+    if (!delifastEnabled || delifastPaused) {
       setNoTrackingOrderIds(new Set())
       setStuckOrderIds(new Set())
       return
     }
-    // Uber Eats gestiona su propio reparto (no Delifast) → excluir de la evaluación de
-    // "sin motorista"/stuck, o daría una alerta y borde rojo falsos.
-    const deliveryOrders = orders.filter(o => (o.isDelivery || o.saleType === 'delivery') && o.opsStage !== 'delivered' && !(o.vendorName || '').toLowerCase().includes('uber eats'))
+    // Solo pedidos que DEPENDEN de Delifast: no entregados, no Uber Eats, y SIN repartidor
+    // propio / Uber Direct / PedidosYa (esos tienen su propio reparto, no esperan a Delifast).
+    const deliveryOrders = orders.filter(o =>
+      (o.isDelivery || o.saleType === 'delivery') &&
+      o.opsStage !== 'delivered' &&
+      !(o.vendorName || '').toLowerCase().includes('uber eats') &&
+      !o.assignedDriverId && !o.uberDeliveryId && !o.pyaShippingId && !isUberDirectCourier(o.courier)
+    )
+    // Poda: quita de las alertas los pedidos que ya no dependen de Delifast (p.ej. se les
+    // asignó repartidor propio), para que no quede un borde rojo pegado.
+    const eligible = new Set(deliveryOrders.map(o => o.id))
+    setNoTrackingOrderIds(prev => { const n = new Set([...prev].filter(id => eligible.has(id))); return n.size === prev.size ? prev : n })
+    setStuckOrderIds(prev => { const n = new Set([...prev].filter(id => eligible.has(id))); return n.size === prev.size ? prev : n })
     if (deliveryOrders.length === 0) return
 
     let cancelled = false
@@ -1768,7 +1789,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
     check()
     const interval = setInterval(check, 30000)
     return () => { cancelled = true; clearInterval(interval) }
-  }, [orders, restaurantId, waitTimeDriver, delifastPaused])
+  }, [orders, restaurantId, waitTimeDriver, delifastPaused, delifastEnabled])
 
   // Clean up stuck timers for orders no longer in the list
   useEffect(() => {
@@ -1979,6 +2000,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       pedidosyaEnabled={pedidosyaEnabled}
       onCourierChanged={fetchOrders}
       delifastPaused={delifastPaused}
+      delifastEnabled={delifastEnabled}
       delifastStuck={delifastAlertVisible && (stuckOrderIds.has(o.id) || noTrackingOrderIds.has(o.id))}
     />
   )
