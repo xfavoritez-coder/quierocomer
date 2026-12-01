@@ -83,6 +83,9 @@ export async function GET(req: NextRequest) {
     const amount = o.totalAmount || 0;
     if (amount <= 0 || (o.paidAmount || 0) < amount) continue; // solo pagados
     const rp = (o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload)) ? o.rawPayload as Record<string, any> : {};
+    // POS multimarca: pedido ruteado de OTRA marca → su venta/cobro es del local de
+    // origen, no de la caja de este local. Se excluye del arqueo.
+    if (rp?.brandOrigin) continue;
     // Fecha de cobro: posPayment.at (cobrado en caja) o updatedAt (fallback).
     const paidAtIso = rp?.posPayment?.at as string | undefined;
     const paidDate = paidAtIso ? new Date(paidAtIso) : o.updatedAt;

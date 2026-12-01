@@ -54,9 +54,16 @@ export async function GET(req: NextRequest) {
   const untilHour: number | null = _untilHourRaw !== null ? parseInt(_untilHourRaw, 10) : null;
   const passHour = (d: Date) => untilHour === null || chileHour(d) <= untilHour;
 
-  const orders = await prisma.posOrder.findMany({
+  const ordersRaw = await prisma.posOrder.findMany({
     where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: start, lte: end } },
     select: { id: true, externalId: true, totalAmount: true, paidAmount: true, deliveryFee: true, tipAmount: true, discountAmount: true, createdAt: true, vendorName: true, items: true, isDelivery: true, saleType: true, tableLabel: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true, opsDeliveredAt: true, orderReference: true, customerName: true, customerPhone: true, addressLine: true, delifastVentaId: true, rawPayload: true },
+  });
+  // POS multimarca: los pedidos RUTEADOS desde otra marca (rawPayload.brandOrigin) se
+  // preparan acá pero la VENTA es del local de origen (su reporte ya la cuenta vía
+  // OnlineOrder). Se excluyen del reporte de este local para no contarlas doble.
+  const orders = ordersRaw.filter((o) => {
+    const rp = o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload) ? (o.rawPayload as Record<string, unknown>) : null;
+    return !rp?.brandOrigin;
   });
 
   // OnlineOrder (ecommerce nativo) que NO están espejados al POS. Para locales SIN
