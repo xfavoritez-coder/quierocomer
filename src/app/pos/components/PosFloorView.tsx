@@ -252,7 +252,7 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {/* Sector pills */}
       {sectors.length > 0 && (
-        <div style={{ display: 'flex', gap: 6, padding: '0 4px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 6, padding: '0 4px', flexWrap: 'wrap', justifyContent: 'center' }}>
           {sectors.map(s => (
             <button
               key={s.id}
