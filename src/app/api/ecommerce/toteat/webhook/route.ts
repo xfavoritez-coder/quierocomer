@@ -136,18 +136,24 @@ export async function POST(req: NextRequest) {
       // (sale del board). El resto del estado operativo (etapa, repartidor) NO se toca:
       // lo maneja QuieroComer / la app del repartidor.
       const canceled = m.posStatus === "canceled";
+      const paid = !canceled && (m.paidAmount ?? 0) > 0 && (m.paidAmount ?? 0) >= (m.totalAmount ?? origin.total ?? 0);
+      // MESA pagada por completo (en Toteat) → se cierra y sale del board (misma regla
+      // que el cobro del POS QC). Solo mesas: retiro/delivery los cierra el local al entregar.
+      const closeMesa = m.saleType === "dine-in" && paid;
       await prisma.posOrder.updateMany({
         where: { restaurantId, externalId: `oo-${origin.id}` },
-        data: { paidAmount: m.paidAmount ?? 0, tipAmount: m.tipAmount ?? 0, changeAmount: m.changeAmount ?? 0, rawPayload: ord as any, ...(canceled ? { posStatus: "canceled" } : {}) },
+        data: { paidAmount: m.paidAmount ?? 0, tipAmount: m.tipAmount ?? 0, changeAmount: m.changeAmount ?? 0, rawPayload: ord as any, ...(canceled ? { posStatus: "canceled" } : {}), ...(closeMesa ? { opsStage: "delivered", opsDeliveredAt: new Date() } : {}) },
       }).catch(() => {});
-      const paid = !canceled && (m.paidAmount ?? 0) > 0 && (m.paidAmount ?? 0) >= (m.totalAmount ?? origin.total ?? 0);
-      await prisma.onlineOrder.updateMany({ where: { id: origin.id }, data: { paymentStatus: paid ? "paid" : "unpaid", ...(canceled ? { status: "CANCELLED" } : {}) } }).catch(() => {});
+      await prisma.onlineOrder.updateMany({ where: { id: origin.id }, data: { paymentStatus: paid ? "paid" : "unpaid", ...(canceled ? { status: "CANCELLED" } : closeMesa ? { status: "DONE" } : {}) } }).catch(() => {});
       processed++;
       continue; // ni duplicar ni notificar como nuevo
     }
     // Guard: QC-origin que no logramos emparejar → no crear duplicado (el nativo ya existe).
     if (isQcOrigin) { processed++; continue; }
 
+    // MESA pagada por completo → se cierra (opsStage delivered) y sale del board.
+    const nativePaid = m.posStatus !== "canceled" && (m.paidAmount ?? 0) > 0 && (m.paidAmount ?? 0) >= (m.totalAmount ?? 0);
+    const closeNativeMesa = m.saleType === "dine-in" && nativePaid;
     const data = {
       posStatus: m.posStatus, saleType: m.saleType, isDelivery: m.isDelivery, tableLabel: m.tableLabel,
       customerName: m.customerName, customerPhone: m.customerPhone, addressLine: m.addressLine,
@@ -155,6 +161,7 @@ export async function POST(req: NextRequest) {
       deliveryFee: m.deliveryFee, discountAmount: m.discountAmount, currency: m.currency,
       vendorName: m.vendorName, orderReference: m.orderReference,
       items: m.items ?? undefined, rawPayload: ord as any, completedAt: m.completedAt,
+      ...(closeNativeMesa ? { opsStage: "delivered", opsDeliveredAt: new Date() } : {}),
     };
 
     // Upsert atómico: evita la race condition donde dos webhooks simultáneos del
