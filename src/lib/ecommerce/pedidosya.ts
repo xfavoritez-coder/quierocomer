@@ -53,7 +53,10 @@ export interface PyaCourier {
 }
 
 function waypoint(type: "PICK_UP" | "DROP_OFF", name: string, phone: string, address: string, city?: string, lat?: number | null, lng?: number | null, notes?: string) {
-  const wp: any = { type, addressStreet: address, contact: { name, phone } };
+  // La API v3 espera `name` y `phone` DIRECTO en el waypoint (no bajo `contact`),
+  // igual que el app viejo que funcionaba. Anidarlos en contact daba el error
+  // "Validation errors for waypoint: Prop 'phone'/'name' must be set".
+  const wp: any = { type, name, phone, addressStreet: address };
   if (city) wp.city = city;
   if (lat != null && lng != null) { wp.latitude = lat; wp.longitude = lng; }
   if (notes) wp.notes = notes;
