@@ -1622,7 +1622,7 @@ export function DesktopDetailModal({ children, onClose }: { children: React.Reac
 
 // ── Main component ──────────────────────────────────────────────────
 
-export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersUpdate, refreshRef, onNewOrder, chargesEnabled = true, cashEnabled = true, paymentFromToteat = false, restaurantName, restaurantLogo }: { restaurantId: string; type: OrderType; allBranches?: BranchInfo[]; onOrdersUpdate?: (orders: PosOrderLite[]) => void; refreshRef?: React.MutableRefObject<() => void>; onNewOrder?: () => void; chargesEnabled?: boolean; cashEnabled?: boolean; paymentFromToteat?: boolean; restaurantName?: string; restaurantLogo?: string | null }) {
+export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersUpdate, refreshRef, onNewOrder, chargesEnabled = true, cashEnabled = true, paymentFromToteat = false, restaurantName, restaurantLogo, multiBrandPos = false }: { restaurantId: string; type: OrderType; allBranches?: BranchInfo[]; onOrdersUpdate?: (orders: PosOrderLite[]) => void; refreshRef?: React.MutableRefObject<() => void>; onNewOrder?: () => void; chargesEnabled?: boolean; cashEnabled?: boolean; paymentFromToteat?: boolean; restaurantName?: string; restaurantLogo?: string | null; multiBrandPos?: boolean }) {
   const isDesktop = useIsDesktop()
   const [orders, setOrders] = useState<PosOrderLite[]>([])
   const [delifastEnabled, setDelifastEnabled] = useState(false)
@@ -2017,7 +2017,10 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
     if (bo && bo.name) return { id: bo.id || bo.name, name: bo.name, logoUrl: bo.logoUrl ?? null }
     return { id: '__self__', name: restaurantName || 'Este local', logoUrl: restaurantLogo ?? null }
   }
-  const multiBrand = useMemo(() => new Set(orders.map(o => brandOf(o).id)).size > 1, [orders, restaurantName, restaurantLogo]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Multimarca: el POS está configurado como destino de otra marca (multiBrandPos),
+  // o ya conviven 2+ marcas en los pedidos actuales. En ambos casos cada tarjeta
+  // lleva el pill de su marca (las propias usan el nombre/logo de este local).
+  const multiBrand = useMemo(() => multiBrandPos || new Set(orders.map(o => brandOf(o).id)).size > 1, [orders, restaurantName, restaurantLogo, multiBrandPos]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tarjeta de pedido, reutilizada por la vista en lista y la agrupada.
   const renderCard = (o: PosOrderLite, cardCols: 1 | 2 | 3 | 4 = cols) => (

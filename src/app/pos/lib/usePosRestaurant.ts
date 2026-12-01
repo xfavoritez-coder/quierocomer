@@ -10,6 +10,7 @@ export interface PosRestaurant {
   branchName?: string | null
   brandSlug?: string | null
   commune?: string | null
+  fulfillmentRestaurantId?: string | null
   id: string
   name: string
   slug: string
@@ -89,7 +90,7 @@ function init() {
       _state = {
         restaurantId: id,
         restaurant: rest ? { id: rest.id, name: rest.name, slug: rest.slug, logoUrl: rest.logoUrl ?? null, branchName: (rest as any).branchName ?? null, commune: (rest as any).commune ?? null } : null,
-        restaurants: (data.restaurants as any[]).map((r: any) => ({ id: r.id, name: r.name, slug: r.slug, logoUrl: r.logoUrl ?? null, branchName: r.branchName ?? null, brandSlug: r.brandSlug ?? null, commune: r.commune ?? null })),
+        restaurants: (data.restaurants as any[]).map((r: any) => ({ id: r.id, name: r.name, slug: r.slug, logoUrl: r.logoUrl ?? null, branchName: r.branchName ?? null, brandSlug: r.brandSlug ?? null, commune: r.commune ?? null, fulfillmentRestaurantId: r.fulfillmentRestaurantId ?? null })),
         loading: false,
         posEnabled: rest && typeof rest.posEnabled === "boolean" ? rest.posEnabled : null,
         isOwner: !data.teamMember,
