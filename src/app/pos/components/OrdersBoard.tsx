@@ -528,12 +528,12 @@ function OrderCard({
       }}
       onClick={onSelect}
     >
-      {/* Pill superior de marca (POS multimarca): logo + nombre del local de origen. */}
+      {/* Pill superior de marca (POS multimarca): favicon + nombre del local de origen. */}
       {brandPill && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', background: 'var(--sunk)', borderBottom: '1px solid var(--line)' }}>
           {brandPill.logoUrl
-            ? <img src={brandPill.logoUrl} alt="" style={{ width: 18, height: 18, borderRadius: 4, objectFit: 'cover', flexShrink: 0 }} />
-            : <span style={{ width: 18, height: 18, borderRadius: 4, background: 'var(--line)', flexShrink: 0 }} />}
+            ? <img src={brandPill.logoUrl} alt="" style={{ width: 18, height: 18, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+            : <span style={{ width: 18, height: 18, borderRadius: '50%', background: '#e8960a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: '#fff', flexShrink: 0 }}>{brandPill.name.charAt(0).toUpperCase()}</span>}
           <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--ink-2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', letterSpacing: '.01em' }}>{brandPill.name}</span>
         </div>
       )}
