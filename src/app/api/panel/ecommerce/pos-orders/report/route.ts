@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
 import { isSuperAdmin } from "@/lib/adminAuth";
 import { chileTodayYmd, chileDayRangeUtc } from "@/lib/driver/serialize";
+import { parseCentroPedidosConfig } from "@/lib/ecommerce/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -61,10 +62,50 @@ export async function GET(req: NextRequest) {
   // POS multimarca: los pedidos RUTEADOS desde otra marca (rawPayload.brandOrigin) se
   // preparan acá pero la VENTA es del local de origen (su reporte ya la cuenta vía
   // OnlineOrder). Se excluyen del reporte de este local para no contarlas doble.
-  const orders = ordersRaw.filter((o) => {
+  let orders = ordersRaw.filter((o) => {
     const rp = o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload) ? (o.rawPayload as Record<string, unknown>) : null;
     return !rp?.brandOrigin;
   });
+
+  // ── POS carta compartida: atribución de ventas POR ÍTEM ──────────────────────
+  // Un pedido tomado acá puede llevar productos de la carta de OTRO local del dueño
+  // (item.menuRestaurantId). Según el toggle del local que toma (crossMenuAttributeToOwner):
+  //  (a) este local, con toggle ON → NO cuenta los ítems de otra carta (son del dueño).
+  //  (b) este local es el DUEÑO de una carta que otros venden con toggle ON → SUMA los
+  //      ítems de su carta vendidos en esos locales.
+  {
+    const itemRev = (it: Record<string, unknown>) => (it?.courtesy ? 0 : (Number(it?.unit_price ?? it?.unitTotal ?? 0) || 0) * (Number(it?.quantity) || 1));
+    const itemOwner = (it: Record<string, unknown>) => (typeof it?.menuRestaurantId === "string" && (it.menuRestaurantId as string)) ? (it.menuRestaurantId as string) : null;
+    const restRow = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ownerId: true, centroPedidosConfig: true } });
+    const selfToOwner = parseCentroPedidosConfig(restRow?.centroPedidosConfig).crossMenuAttributeToOwner === true;
+    // (a) quitar de este reporte los ítems de otra carta.
+    if (selfToOwner) {
+      orders = orders.map((o) => {
+        const items = Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : [];
+        const foreign = items.filter((it) => { const ow = itemOwner(it); return ow && ow !== restaurantId; });
+        if (!foreign.length) return o;
+        const own = items.filter((it) => { const ow = itemOwner(it); return !ow || ow === restaurantId; });
+        return { ...o, totalAmount: Math.max(0, (o.totalAmount || 0) - foreign.reduce((s, it) => s + itemRev(it), 0)), items: own as unknown as typeof o.items };
+      });
+    }
+    // (b) sumar los ítems de la carta de ESTE local vendidos en otros locales (con toggle ON).
+    if (restRow?.ownerId) {
+      const siblings = await prisma.restaurant.findMany({ where: { ownerId: restRow.ownerId, id: { not: restaurantId } }, select: { id: true, centroPedidosConfig: true } });
+      const feederIds = siblings.filter((s) => { const c = parseCentroPedidosConfig(s.centroPedidosConfig); return c.sellsMenuFromRestaurantId === restaurantId && c.crossMenuAttributeToOwner === true; }).map((s) => s.id);
+      if (feederIds.length) {
+        const feeders = await prisma.posOrder.findMany({
+          where: { restaurantId: { in: feederIds }, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: start, lte: end } },
+          select: { id: true, externalId: true, totalAmount: true, paidAmount: true, deliveryFee: true, tipAmount: true, discountAmount: true, createdAt: true, vendorName: true, items: true, isDelivery: true, saleType: true, tableLabel: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true, opsDeliveredAt: true, orderReference: true, customerName: true, customerPhone: true, addressLine: true, delifastVentaId: true, rawPayload: true },
+        });
+        for (const fo of feeders) {
+          const items = Array.isArray(fo.items) ? (fo.items as Record<string, unknown>[]) : [];
+          const mine = items.filter((it) => itemOwner(it) === restaurantId);
+          if (!mine.length) continue;
+          orders.push({ ...fo, externalId: "", totalAmount: mine.reduce((s, it) => s + itemRev(it), 0), paidAmount: mine.reduce((s, it) => s + itemRev(it), 0), deliveryFee: 0, tipAmount: 0, discountAmount: 0, items: mine as unknown as typeof fo.items });
+        }
+      }
+    }
+  }
 
   // OnlineOrder (ecommerce nativo) que NO están espejados al POS. Para locales SIN
   // Centro de pedidos/POS (ej. Hand Roll) todas sus ventas viven aquí; el espejo usa
