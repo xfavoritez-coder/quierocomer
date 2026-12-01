@@ -60,8 +60,9 @@ export async function GET(req: NextRequest) {
     data: { panelVisitedAt: new Date() },
   }).then(() => { revalidatePath(`/qr/${slug}`); revalidatePath(`/${slug}`); }).catch(() => {});
 
+  const to = req.nextUrl.searchParams.get("to");
   const nextPage = req.nextUrl.searchParams.get("next");
-  const redirectTo = nextPage ? `/panel/${nextPage}` : "/panel";
+  const redirectTo = to === "pos" ? "/pos" : nextPage ? `/panel/${nextPage}` : "/panel";
   const response = NextResponse.redirect(new URL(redirectTo, req.url));
   response.cookies.set("panel_token", token, { ...base, httpOnly: true });
   response.cookies.set("panel_role", ownerRole, { ...base, httpOnly: true });
