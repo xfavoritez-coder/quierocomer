@@ -1741,7 +1741,7 @@ function ByMonthChart({ data }: { data: { ym: string; sales: number; orders: num
                 <div style={{ fontFamily: F, fontSize: '0.68rem', fontWeight: 800, color: isHovered ? 'var(--ink)' : 'var(--ink-2)', marginBottom: 4, whiteSpace: 'nowrap', textAlign: 'center', minHeight: 16 }}>
                   {d.sales > 0 ? clpShort(d.sales) : ''}
                 </div>
-                <div style={{ width: '100%', height: 120, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+                <div style={{ width: '100%', height: 80, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
                   <div style={{
                     width: '70%', maxWidth: 36,
                     height: `${pct}%`, minHeight: d.sales > 0 ? 4 : 0,
