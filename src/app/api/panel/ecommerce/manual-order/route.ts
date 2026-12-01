@@ -85,10 +85,11 @@ export async function POST(req: NextRequest) {
 
     const isDelivery = orderType === "DELIVERY";
 
-    // Venta rápida: nombre = correlativo diario "Rápida #N" (se reinicia cada día,
-    // hora de Chile). N = cuántas ventas rápidas van hoy + 1.
+    // Venta rápida: si el cajero escribió un nombre (opción "Pedir nombre en venta
+    // rápida"), se respeta; si no, nombre = correlativo diario "Venta rápida #N"
+    // (se reinicia cada día, hora de Chile). N = cuántas ventas rápidas ANÓNIMAS van hoy + 1.
     let effectiveName = String(customerName ?? "").trim();
-    if (isQuick) {
+    if (isQuick && !effectiveName) {
       const now = new Date();
       const chileWall = new Date(now.toLocaleString("en-US", { timeZone: "America/Santiago" }));
       const offsetMs = now.getTime() - chileWall.getTime();

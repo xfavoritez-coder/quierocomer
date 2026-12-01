@@ -168,6 +168,9 @@ export interface EcommerceConfig {
 export interface CentroPedidosConfig {
   /** Pedidos de retiro: pasarlos automáticamente a "Entregado" al marcarlos "Listo". */
   autoDeliverPickup?: boolean;
+  /** Venta rápida del POS: mostrar un campo (opcional) para el nombre del cliente.
+   *  Si queda vacío, el pedido se nombra "Venta rápida #N" como hasta ahora. Default: off. */
+  quickSaleAskName?: boolean;
   /** Gestionar todos los pedidos del POS (Toteat). Si está activo, el board se
    *  alimenta SOLO de los pedidos que envía el POS y NO se espejan los de
    *  ecommerce/tomar-pedidos (evita duplicados). Si está inactivo, los pedidos de

@@ -54,6 +54,7 @@ export async function PUT(req: NextRequest) {
   const merged: CentroPedidosConfig = { ...parseCentroPedidosConfig(current?.centroPedidosConfig) };
   const incoming = parseCentroPedidosConfig(body?.config);
   if (typeof incoming.autoDeliverPickup === "boolean") merged.autoDeliverPickup = incoming.autoDeliverPickup;
+  if (typeof incoming.quickSaleAskName === "boolean") merged.quickSaleAskName = incoming.quickSaleAskName;
   if (typeof incoming.posMode === "boolean") merged.posMode = incoming.posMode;
   if (typeof incoming.uberEnabled === "boolean") merged.uberEnabled = incoming.uberEnabled;
   if (typeof incoming.pedidosyaEnabled === "boolean") merged.pedidosyaEnabled = incoming.pedidosyaEnabled;

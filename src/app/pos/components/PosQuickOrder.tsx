@@ -62,6 +62,17 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const [cart, setCart] = useState<CartItem[]>([])
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
+  // Venta rápida: pedir (opcional) el nombre del cliente si el local lo activó en
+  // Configuración → Pedidos (centroPedidosConfig.quickSaleAskName).
+  const [quickAskName, setQuickAskName] = useState(false)
+  useEffect(() => {
+    let alive = true
+    fetch(`/api/panel/ecommerce/pos-orders/settings?restaurantId=${restaurantId}`, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (alive && d?.config) setQuickAskName(!!d.config.quickSaleAskName) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [restaurantId])
   const [address, setAddress] = useState('')
   const [addressRef, setAddressRef] = useState('')
   // Autocompletado de dirección (Google vía /api/geo/search, con fallback OSM).
@@ -256,7 +267,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           restaurantId,
-          customerName: saleType === 'QUICK' ? '' : customerName.trim(),
+          customerName: saleType === 'QUICK' ? (quickAskName ? customerName.trim() : '') : customerName.trim(),
           customerPhone: saleType === 'QUICK' ? '' : customerPhone.trim(),
           orderType: saleType,
           deliveryAddress: saleType === 'DELIVERY' ? [address, addressRef].filter(Boolean).join(', ') : null,
@@ -327,6 +338,17 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
               }}
             >{icon}{label}</button>
           ))}
+        </div>
+      )}
+
+      {/* Venta rápida: nombre del cliente (opcional, si el local lo activó) */}
+      {!isMesa && saleType === 'QUICK' && quickAskName && (
+        <div>
+          <label style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>
+            Nombre del cliente <span style={{ fontWeight: 500, color: 'var(--ink-4, var(--ink-3))' }}>(opcional)</span>
+          </label>
+          <input value={customerName} onChange={e => setCustomerName(e.target.value)} placeholder="Nombre del cliente"
+            style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1.5px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', fontFamily: F, fontSize: 14, outline: 'none', boxSizing: 'border-box' }} />
         </div>
       )}
 

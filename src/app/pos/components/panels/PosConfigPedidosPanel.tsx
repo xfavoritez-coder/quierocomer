@@ -5,6 +5,7 @@ import type { PaymentMethodConfig } from '@/lib/ecommerce/config'
 
 interface PedidosCfg {
   autoDeliverPickup?: boolean
+  quickSaleAskName?: boolean
   uberEnabled?: boolean
   pedidosyaEnabled?: boolean
   customerAbsorbsSurcharge?: boolean
@@ -192,6 +193,7 @@ export default function PosConfigPedidosPanel({ restaurantId, title, onBack }: {
           <ToggleRow title="Gestionar todos los pedidos del POS" desc="Activado: el tablero se alimenta SOLO de pedidos que envía tu POS (Toteat) y NO trae los de ecommerce ni manuales (evita duplicados)." checked={posMode} disabled={savingPed} onChange={() => updatePedidos({ posMode: !posMode })} />
           {([
             { key: 'autoDeliverPickup' as const, title: 'Auto-entregar retiro', desc: 'Los pedidos de retiro pasan a «Entregado» al marcarlos «Listo».' },
+            { key: 'quickSaleAskName' as const, title: 'Pedir nombre en venta rápida', desc: 'En la venta rápida del POS muestra un campo (opcional) para el nombre del cliente. Si se deja vacío, se nombra «Venta rápida #N».' },
             { key: 'uberEnabled'          as const, title: 'Solicitar Uber Direct',  desc: 'Muestra el botón Uber en las tarjetas. Desactívalo si no usas Uber.' },
             { key: 'pedidosyaEnabled'     as const, title: 'Solicitar PedidosYa',    desc: 'Muestra el botón PedidosYa en las tarjetas. Desactívalo si no lo usas.' },
             { key: 'customerAbsorbsSurcharge' as const, title: 'Cliente paga cargo de servicio', desc: 'El cargo de la plataforma se suma al despacho que paga el cliente.' },
