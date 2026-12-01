@@ -116,16 +116,28 @@ function Iso3DTable({ table, style: ts, order, isSelected, onClick, scale }: {
       }} />
 
       {/* Side (3D depth) */}
-      <div style={{
-        position: 'absolute',
-        left: 0, top: h - 2,
-        width: w, height: depth + 2,
-        borderRadius: isRound ? `0 0 ${w / 2}px ${w / 2}px` : '0 0 10px 10px',
-        background: `linear-gradient(180deg, ${s.side}, ${s.side}cc)`,
-        borderLeft: `1px solid ${s.border}33`,
-        borderRight: `1px solid ${s.border}33`,
-        borderBottom: `1px solid ${s.border}33`,
-      }} />
+      {isRound ? (
+        <div style={{
+          position: 'absolute',
+          left: w * 0.1, top: h - 2,
+          width: w * 0.8, height: depth + 2,
+          borderRadius: `0 0 ${w * 0.4}px ${w * 0.4}px / 0 0 ${depth + 2}px ${depth + 2}px`,
+          background: `linear-gradient(180deg, ${s.side}, ${s.side}cc)`,
+          border: `1px solid ${s.border}33`,
+          borderTop: 'none',
+        }} />
+      ) : (
+        <div style={{
+          position: 'absolute',
+          left: 0, top: h - 2,
+          width: w, height: depth + 2,
+          borderRadius: '0 0 10px 10px',
+          background: `linear-gradient(180deg, ${s.side}, ${s.side}cc)`,
+          borderLeft: `1px solid ${s.border}33`,
+          borderRight: `1px solid ${s.border}33`,
+          borderBottom: `1px solid ${s.border}33`,
+        }} />
+      )}
 
       {/* Top face */}
       <div style={{
