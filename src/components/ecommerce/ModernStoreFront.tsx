@@ -1079,6 +1079,8 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
           primaryColor={primaryColor}
           branchName={brandMode ? (tenant.branchName ?? null) : null}
           onClose={() => setHoursModalOpen(false)}
+          currentlyClosed={!tenant.openStatus.open}
+          opensAt={tenant.openStatus.opensAt}
         />
       )}
     </div>
@@ -1926,7 +1928,7 @@ function BranchCard({ name, address, phone, whatsapp, instagram, googleMapsUrl, 
   );
 }
 
-function HoursModal({ weeklyHours, primaryColor, branchName, onClose }: { weeklyHours: import("@/lib/ecommerce/hours").DayHours[]; primaryColor: string; branchName?: string | null; onClose: () => void }) {
+function HoursModal({ weeklyHours, primaryColor, branchName, onClose, currentlyClosed, opensAt }: { weeklyHours: import("@/lib/ecommerce/hours").DayHours[]; primaryColor: string; branchName?: string | null; onClose: () => void; currentlyClosed?: boolean; opensAt?: string | null }) {
   const DISPLAY = [1, 2, 3, 4, 5, 6, 0];
   const LABELS: Record<number, string> = { 0: "Domingo", 1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado" };
   const today = (() => { try { return new Date(new Date().toLocaleString("en-US", { timeZone: "America/Santiago" })).getDay(); } catch { return -1; } })();
@@ -1953,6 +1955,16 @@ function HoursModal({ weeklyHours, primaryColor, branchName, onClose }: { weekly
           </button>
         </div>
 
+        {/* Closed banner */}
+        {currentlyClosed && (
+          <div className="mx-6 mb-3 px-4 py-3 rounded-xl bg-red-50 border border-red-100 flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center shrink-0"><span className="text-red-500 text-sm font-bold">✕</span></div>
+            <div>
+              <p className="text-[13px] font-bold text-red-600">Cerrado ahora</p>
+              {opensAt && <p className="text-[11px] text-red-400 mt-0.5">Abre {opensAt}</p>}
+            </div>
+          </div>
+        )}
         {/* Schedule */}
         <div className="px-6 pb-2">
           {DISPLAY.map((idx) => {
