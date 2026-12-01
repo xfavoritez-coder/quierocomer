@@ -116,18 +116,21 @@ export async function sendOrderToToteat(order: PosOrder, items: PosOrderItem[], 
     const catRes = await fetchToteatProducts({ credentials: { base: apiUrl, xir, xil, xiu, token } });
     catalog = (catRes.data ?? []).map((p) => ({ name: p.name, id: p.id, isModifier: p.isModifier }));
   } catch { /* si el catálogo falla, los modificadores sin código caen al comentario */ }
-  const resolveModifierCode = (name: string): string | null => {
+  const bestMatch = (name: string, pool: typeof catalog): string | null => {
     const norm = normalizeName(name);
-    if (!norm || !catalog.length) return null;
-    let best: { code: string; score: number; isMod: boolean } | null = null;
-    for (const p of catalog) {
+    if (!norm || !pool.length) return null;
+    let best: { code: string; score: number } | null = null;
+    for (const p of pool) {
       const score = modifierSimilarity(norm, normalizeName(p.name));
-      if (score >= 85 && (!best || score > best.score || (score === best.score && p.isModifier && !best.isMod))) {
-        best = { code: p.id, score, isMod: p.isModifier };
-      }
+      if (score >= 85 && (!best || score > best.score)) best = { code: p.id, score };
     }
     return best?.code ?? null;
   };
+  const catalogMods = catalog.filter((p) => p.isModifier);
+  // Prefiere los productos marcados como MODIFICADOR en Toteat (ej. "Queso Crema" = M072,
+  // gratis) sobre un producto normal parecido ("Extra Queso Crema"). Solo si no hay
+  // modificador que calce, cae a cualquier producto.
+  const resolveModifierCode = (name: string): string | null => bestMatch(name, catalogMods) ?? bestMatch(name, catalog);
 
   for (const item of items) {
     const qty = Math.max(1, item.quantity);
