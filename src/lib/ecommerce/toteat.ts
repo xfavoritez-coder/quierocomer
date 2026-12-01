@@ -55,6 +55,7 @@ interface ToteatLine {
   tax: Array<{ name: string; value: number }>;
   isExtra: boolean;
   referenceLine: number | null;
+  comment?: string; // nota por producto (modificadores sin código + comentario del ítem). Toteat la imprime bajo el producto.
 }
 
 /** Construye una línea con IVA (19%). Si amount=0 → tax:[] (Toteat lo exige). */
@@ -66,6 +67,7 @@ function buildLine(fields: {
   amountAfterTax: number;
   isExtra?: boolean;
   referenceLine?: number | null;
+  comment?: string;
 }): ToteatLine {
   const after = fields.amountAfterTax;
   const before = after === 0 ? 0 : Math.round((after / 1.19) * 100) / 100;
@@ -84,6 +86,7 @@ function buildLine(fields: {
     tax: after === 0 ? [] : [{ name: "IVA", value: iva }],
     isExtra: fields.isExtra ?? false,
     referenceLine: fields.referenceLine ?? null,
+    ...(fields.comment?.trim() ? { comment: fields.comment.trim() } : {}),
   };
 }
 
@@ -113,6 +116,16 @@ export async function sendOrderToToteat(order: PosOrder, items: PosOrderItem[], 
     const totalDelta = options.reduce((s, o) => s + (o.price_delta ?? 0), 0);
     const basePrice = item.unit_price - totalDelta;
 
+    // Nota POR PRODUCTO: modificadores SIN código Toteat (ej. envoltura "Queso Crema")
+    // + el comentario del ítem (ej. "Sin ciboulette"). Va en el campo `comment` de la
+    // LÍNEA del producto para que Toteat la imprima DEBAJO del producto en la comanda
+    // (antes se mandaba al comentario general del pedido y no salía por producto).
+    const withoutCode = options.filter((o) => (o.value || "") && !o.toteat_modifier_code).map((o) => o.value);
+    const perProduct: string[] = [];
+    if (withoutCode.length) perProduct.push(withoutCode.join(", "));
+    if (item.comment?.trim()) perProduct.push(item.comment.trim());
+    const lineComment = perProduct.join(" · ");
+
     lines.push(buildLine({
       lineNumber: lineNum++,
       productName: item.product_name,
@@ -123,33 +136,25 @@ export async function sendOrderToToteat(order: PosOrder, items: PosOrderItem[], 
       ...(item.toteat_code ? { productCode: item.toteat_code } : {}),
       isExtra: false,
       referenceLine: null,
+      ...(lineComment ? { comment: lineComment } : {}),
     }));
 
-    // Modificadores: con código Toteat → línea isExtra; sin código → al comentario.
-    const withoutCode: string[] = [];
+    // Modificadores CON código Toteat → línea isExtra vinculada al producto padre.
     for (const opt of options) {
       const modName = opt.value || "";
-      if (!modName) continue;
-      if (opt.toteat_modifier_code) {
-        lines.push(buildLine({
-          lineNumber: lineNum++,
-          productCode: opt.toteat_modifier_code,
-          productName: modName,
-          quantity: qty,
-          amountAfterTax: (opt.price_delta ?? 0) * qty,
-          isExtra: true,
-          referenceLine: parentLine,
-        }));
-      } else {
-        withoutCode.push(modName);
-      }
+      if (!modName || !opt.toteat_modifier_code) continue;
+      lines.push(buildLine({
+        lineNumber: lineNum++,
+        productCode: opt.toteat_modifier_code,
+        productName: modName,
+        quantity: qty,
+        amountAfterTax: (opt.price_delta ?? 0) * qty,
+        isExtra: true,
+        referenceLine: parentLine,
+      }));
     }
-    // Nota por producto: modificadores sin código + comentario del ítem. Se
-    // etiqueta con el nombre del producto para que quede asociado a él (no
-    // mezclado con la nota general / acompañamientos).
-    const perProduct: string[] = [];
-    if (withoutCode.length) perProduct.push(withoutCode.join(", "));
-    if (item.comment?.trim()) perProduct.push(item.comment.trim());
+    // Respaldo: también en el comentario general del pedido, hasta confirmar que la
+    // comanda ya muestra la nota por línea. TODO: quitar este fallback tras verificar.
     if (perProduct.length) itemOptionNotes.push(`${item.product_name}: ${perProduct.join(" · ")}`);
   }
 
