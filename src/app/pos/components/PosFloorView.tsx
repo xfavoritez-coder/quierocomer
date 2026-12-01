@@ -38,13 +38,13 @@ const F = "var(--sans, 'Inter', system-ui, sans-serif)"
 const MONO = "var(--mono, 'JetBrains Mono', monospace)"
 const DEFAULT_SIZE = 64
 
-// ── 3D Isometric colors ──
+// ── Colores QuieroComer ──
 const STATUS = {
-  libre:      { grad: ['#e8e6e1', '#d6d3cc'], border: '#c5c1b8', text: '#888', side: '#b8b4ab', glow: 'none' },
-  comiendo:   { grad: ['#a78bfa', '#8b5cf6'], border: '#7c3aed', text: '#fff', side: '#6d28d9', glow: '0 0 18px rgba(139,92,246,.35)' },
-  preparando: { grad: ['#fbbf24', '#f59e0b'], border: '#d97706', text: '#fff', side: '#b45309', glow: '0 0 18px rgba(245,158,11,.35)' },
-  listo:      { grad: ['#60a5fa', '#3b82f6'], border: '#2563eb', text: '#fff', side: '#1d4ed8', glow: '0 0 18px rgba(59,130,246,.35)' },
-  esperando:  { grad: ['#f87171', '#ef4444'], border: '#dc2626', text: '#fff', side: '#b91c1c', glow: '0 0 18px rgba(239,68,68,.35)' },
+  libre:      { grad: ['#f5f3ee', '#ebe8e0'], border: '#d9d5cc', text: '#9a9488', side: '#ccc8bf', glow: 'none' },
+  comiendo:   { grad: ['#f7b731', '#f4a623'], border: '#e8960a', text: '#fff', side: '#d4870a', glow: '0 0 18px rgba(244,166,35,.3)' },
+  preparando: { grad: ['#fcd34d', '#fbbf24'], border: '#f59e0b', text: '#92600a', side: '#e8960a', glow: '0 0 18px rgba(251,191,36,.3)' },
+  listo:      { grad: ['#4ade80', '#22c55e'], border: '#16a34a', text: '#fff', side: '#15803d', glow: '0 0 18px rgba(34,197,94,.3)' },
+  esperando:  { grad: ['#f87171', '#ef4444'], border: '#dc2626', text: '#fff', side: '#b91c1c', glow: '0 0 18px rgba(239,68,68,.3)' },
 } as const
 
 function getTableStyle(cfg: FloorConfig | null, tableId: string) {
