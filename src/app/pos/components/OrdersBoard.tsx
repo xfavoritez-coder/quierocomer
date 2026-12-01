@@ -2029,19 +2029,27 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       ? (o.rawPayload as { brandOrigin?: { id?: string; name?: string; logoUrl?: string | null } }).brandOrigin : null
     if (bo && bo.name) return [{ id: bo.id || bo.name, name: bo.name, logoUrl: bo.logoUrl ?? null }]
     const items = Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : []
-    const otherIds: string[] = []
+    const others = new Map<string, { name: string; logoUrl?: string | null }>()
     let hasOwn = false
     for (const it of items) {
       const mid = it && typeof it === 'object' ? (it.menuRestaurantId as string | null | undefined) : null
-      if (mid && typeof mid === 'string') { if (!otherIds.includes(mid)) otherIds.push(mid) } else hasOwn = true
+      if (mid && typeof mid === 'string') {
+        if (!others.has(mid)) {
+          // Preferir la marca guardada en el ítem (nombre+favicon, sin depender de permisos);
+          // si no está, resolver desde la lista de locales; último recurso: "Otra carta".
+          const n = typeof it.menuBrandName === 'string' && it.menuBrandName ? it.menuBrandName as string : null
+          const l = typeof it.menuBrandLogo === 'string' && it.menuBrandLogo ? it.menuBrandLogo as string : null
+          const r = brandDirectory?.find(x => x.id === mid)
+          others.set(mid, {
+            name: n || (r ? (r.branchName ? `${r.name} · ${r.branchName}` : r.name) : 'Otra carta'),
+            logoUrl: l || r?.faviconUrl || r?.logoUrl || null,
+          })
+        }
+      } else hasOwn = true
     }
     const out: { id: string; name: string; logoUrl?: string | null }[] = []
-    if (hasOwn || otherIds.length === 0) out.push(selfBrand)
-    for (const id of otherIds) {
-      const r = brandDirectory?.find(x => x.id === id)
-      const name = r ? (r.branchName ? `${r.name} · ${r.branchName}` : r.name) : 'Otra carta'
-      out.push({ id, name, logoUrl: r?.faviconUrl ?? r?.logoUrl ?? null })
-    }
+    if (hasOwn || others.size === 0) out.push(selfBrand)
+    for (const [id, b] of others) out.push({ id, name: b.name, logoUrl: b.logoUrl })
     return out
   }
   // Multimarca: el POS es destino de otra marca (multiBrandPos), o conviven 2+ marcas en

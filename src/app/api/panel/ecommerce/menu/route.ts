@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
 import { loadEcommerceStorefront } from "@/lib/ecommerce/storefront-data";
+import { parseCentroPedidosConfig } from "@/lib/ecommerce/config";
 
 export const runtime = "nodejs";
 
@@ -17,6 +18,21 @@ async function verifyAccess(req: NextRequest, restaurantId: string): Promise<boo
   return r?.ownerId === panelId;
 }
 
+// Acceso a la carta COMPARTIDA: el usuario tiene acceso a su local (viaRestaurantId) y
+// ese local tiene habilitada la carta de `restaurantId` (sellsMenuFromRestaurantId),
+// ambos del mismo dueño. Así cualquier usuario del local puede cargar la carta compartida
+// aunque no tenga acceso directo al local dueño de la carta.
+async function verifySharedMenuAccess(req: NextRequest, restaurantId: string, viaRestaurantId: string): Promise<boolean> {
+  if (!viaRestaurantId || viaRestaurantId === restaurantId) return false;
+  if (!(await verifyAccess(req, viaRestaurantId))) return false;
+  const [via, target] = await Promise.all([
+    prisma.restaurant.findUnique({ where: { id: viaRestaurantId }, select: { ownerId: true, centroPedidosConfig: true } }),
+    prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ownerId: true } }),
+  ]);
+  if (!via || !target || !via.ownerId || via.ownerId !== target.ownerId) return false;
+  return parseCentroPedidosConfig(via.centroPedidosConfig).sellsMenuFromRestaurantId === restaurantId;
+}
+
 /**
  * GET /api/panel/ecommerce/menu?restaurantId=…
  * Devuelve el catálogo del ecommerce (tenant + categorías + productos con
@@ -26,7 +42,11 @@ export async function GET(req: NextRequest) {
   const restaurantId = req.nextUrl.searchParams.get("restaurantId");
   if (!restaurantId) return NextResponse.json({ error: "restaurantId requerido" }, { status: 400 });
 
-  if (!(await verifyAccess(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  // forRestaurantId: cuando se pide la carta COMPARTIDA, el local del usuario (que tiene
+  // habilitada esa carta). Permite el acceso aunque el usuario no tenga acceso directo.
+  const forRestaurantId = req.nextUrl.searchParams.get("forRestaurantId");
+  const allowed = (await verifyAccess(req, restaurantId)) || (!!forRestaurantId && await verifySharedMenuAccess(req, restaurantId, forRestaurantId));
+  if (!allowed) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
   const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true, ecommerceEnabled: true } });
   if (!r || !r.ecommerceEnabled) return NextResponse.json({ error: "Ecommerce no habilitado" }, { status: 404 });

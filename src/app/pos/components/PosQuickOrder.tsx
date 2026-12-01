@@ -39,6 +39,9 @@ interface CartItem {
   addedAt: string
   // Carta de origen del ítem: id del local dueño de la carta (null = carta de este local).
   menuRestaurantId?: string | null
+  // Nombre + favicon de la marca de origen (para el pill, sin depender de permisos).
+  menuBrandName?: string | null
+  menuBrandLogo?: string | null
 }
 interface CartOption { group_id: string; group_name: string; value_id: string; value: string; price_delta: number }
 
@@ -110,7 +113,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   useEffect(() => {
     if (!sharedMenuRestId) { setSharedData(null); return }
     let alive = true
-    fetch(`/api/panel/ecommerce/menu?restaurantId=${sharedMenuRestId}`, { cache: 'no-store' })
+    fetch(`/api/panel/ecommerce/menu?restaurantId=${sharedMenuRestId}&forRestaurantId=${restaurantId}`, { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
       .then((d: StorefrontData | null) => { if (alive && d) { setSharedData(d); setSharedMenuName(((d.tenant as { branchName?: string | null; name?: string }).branchName) || (d.tenant as { name?: string }).name || 'Otra carta') } })
       .catch(() => {})
@@ -120,6 +123,10 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const activeData = (menuSource === 'shared' && sharedData) ? sharedData : data
   const { categories, products } = activeData
   const itemMenuRestId = menuSource === 'shared' ? sharedMenuRestId : null
+  // Marca de origen (nombre + favicon) para etiquetar los ítems de la carta compartida.
+  const sharedTenant = sharedData?.tenant as { name?: string; branchName?: string | null; faviconUrl?: string | null } | undefined
+  const sharedBrandLabel = sharedTenant ? (sharedTenant.branchName ? `${sharedTenant.name} · ${sharedTenant.branchName}` : (sharedTenant.name || sharedMenuName)) : sharedMenuName
+  const sharedBrandLogo = sharedTenant?.faviconUrl ?? null
   const [address, setAddress] = useState('')
   const [addressRef, setAddressRef] = useState('')
   // Autocompletado de dirección (Google vía /api/geo/search, con fallback OSM).
@@ -269,9 +276,11 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
         quantity: qty, toteat_code: p.toteat_code,
         options, comment: '', courtesy: false, addedAt: new Date().toISOString(),
         menuRestaurantId: itemMenuRestId,
+        menuBrandName: itemMenuRestId ? sharedBrandLabel : null,
+        menuBrandLogo: itemMenuRestId ? sharedBrandLogo : null,
       }])
     }
-  }, [cart, itemMenuRestId])
+  }, [cart, itemMenuRestId, sharedBrandLabel, sharedBrandLogo])
 
   const removeFromCart = useCallback((key: string) => {
     setCart(prev => prev.filter(i => i.key !== key))
@@ -294,6 +303,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
           product_id: i.product_id, name: i.name, unit_price: i.unit_price,
           quantity: i.quantity, comment: i.comment, courtesy: i.courtesy, options: i.options,
           addedAt: i.addedAt, menu_restaurant_id: i.menuRestaurantId ?? null,
+          menu_brand_name: i.menuBrandName ?? null, menu_brand_logo: i.menuBrandLogo ?? null,
         }))
         const res = existingOrderId
           ? await fetch('/api/panel/ecommerce/pos-orders', {
@@ -335,6 +345,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
             product_id: i.product_id, name: i.name, unit_price: i.unit_price,
             quantity: i.quantity, toteat_code: i.toteat_code, comment: i.comment,
             courtesy: i.courtesy, options: i.options, menu_restaurant_id: i.menuRestaurantId ?? null,
+            menu_brand_name: i.menuBrandName ?? null, menu_brand_logo: i.menuBrandLogo ?? null,
           })),
         }),
       })
