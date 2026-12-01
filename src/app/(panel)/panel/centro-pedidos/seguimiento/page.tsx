@@ -15,7 +15,7 @@ interface Delivery {
   id: string; orderReference: string | null; customerName: string; customerPhone: string; addressLine: string;
   totalAmount: number; opsStage: string; isDelivery: boolean; createdAt: string | null; paid: boolean;
   destLat: number | null; destLng: number | null;
-  driverName: string | null; driverLat: number | null; driverLng: number | null;
+  driverName: string | null; driverPhoto: string | null; driverLat: number | null; driverLng: number | null;
   lastPingAt: string | null; dispatchedAt: string | null; trackingUrl: string | null;
   courierName: string | null; courierStatus: string | null; courierTrackingUrl: string | null;
 }
@@ -23,7 +23,6 @@ interface Delivery {
 interface Local { name: string; address: string | null; lat: number; lng: number }
 
 // Emoji del estado actual (para el pin), igual que el tablero.
-const STAGE_EMOJI: Record<string, string> = { preparing: "♨️", ready: "🛎️", out_for_delivery: "🛵" };
 
 // Color según antigüedad y etapa, como en deliveryhandroll:
 // rojo >1h · azul listo/en reparto · naranja 50–60 · amarillo 30–50 · verde <30.
@@ -47,8 +46,13 @@ function agoLabel(iso: string | null): { text: string; stale: boolean; none: boo
   return { text: `hace ${Math.round(m / 60)} h`, stale, none: false };
 }
 
-// Marcador de repartidor: pin redondo con inicial.
-function driverIconHtml(name: string | null, color: string) {
+// Marcador de repartidor: su FOTO (círculo con anillo de color) si la tiene; si no,
+// un pin con la inicial de su nombre en mayúscula.
+function driverIconHtml(name: string | null, color: string, photo?: string | null) {
+  if (photo) {
+    const src = encodeURI(photo);
+    return `<div style="width:36px;height:36px;border-radius:50%;background:#fff center/cover no-repeat;background-image:url('${src}');box-shadow:0 2px 6px rgba(0,0,0,.35);border:3px solid ${color}"></div>`;
+  }
   const initial = (name || "R").trim().charAt(0).toUpperCase();
   return `<div style="width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${color};box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;border:2px solid #fff"><span style="transform:rotate(45deg);color:#fff;font-weight:800;font-family:sans-serif;font-size:14px">${initial}</span></div>`;
 }
@@ -200,7 +204,9 @@ export default function SeguimientoPage() {
       const color = o.courierName ? PURPLE : BLUE;
       if (o.driverLat != null && o.driverLng != null) {
         pts.push([o.driverLat, o.driverLng]);
-        const icon = L.divIcon({ html: driverIconHtml(o.driverName, color), className: "", iconSize: [34, 34], iconAnchor: [17, 34] });
+        const icon = o.driverPhoto
+          ? L.divIcon({ html: driverIconHtml(o.driverName, color, o.driverPhoto), className: "", iconSize: [36, 36], iconAnchor: [18, 18] })
+          : L.divIcon({ html: driverIconHtml(o.driverName, color), className: "", iconSize: [34, 34], iconAnchor: [17, 34] });
         if (!m.driver) m.driver = L.marker([o.driverLat, o.driverLng], { icon }).addTo(map).bindTooltip(o.driverName || "Repartidor", { direction: "top", offset: [0, -34] });
         else { m.driver.setLatLng([o.driverLat, o.driverLng]); m.driver.setIcon(icon); }
       }
@@ -209,7 +215,9 @@ export default function SeguimientoPage() {
         pts.push([o.destLat, o.destLng]);
         const ageM = ageMinNum(o.createdAt);
         const color2 = orderColor(o.opsStage, ageM);
-        const emoji = STAGE_EMOJI[o.opsStage] || "🏠";
+        // La ubicación del cliente SIEMPRE es una casa (antes usaba el emoji de la
+        // etapa, que en "en reparto" mostraba una moto 🛵). La etapa ya se ve en el color.
+        const emoji = "🏠";
         const num = numById.get(o.id) || 0;
         const shortAddr = (o.addressLine || "").split(",")[0].trim();
         const tip = homePillHtml(num, color2, o.customerName || "Cliente", shortAddr, ageLabel(ageM), o.paid);

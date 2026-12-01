@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
   const orders = await prisma.posOrder.findMany({
     where: { restaurantId, opsStage: { not: "delivered" }, posStatus: { not: "canceled" } },
     orderBy: [{ opsDispatchedAt: "desc" }, { updatedAt: "desc" }],
-    include: { assignedDriver: { select: { displayName: true } } },
+    include: { assignedDriver: { select: { displayName: true, photoUrl: true } } },
   });
 
   // Un pedido con dirección pero sin monto de delivery se toma como retiro
@@ -75,6 +75,7 @@ export async function GET(req: NextRequest) {
       destLat: o.customerLat ?? geo.get(o.id)?.lat ?? null,
       destLng: o.customerLng ?? geo.get(o.id)?.lng ?? null,
       driverName: o.assignedDriver?.displayName || o.assignedTo || null,
+      driverPhoto: o.assignedDriver?.photoUrl || null,
       driverLat: o.lastLat,
       driverLng: o.lastLng,
       lastPingAt: o.trackingLastPingAt ? o.trackingLastPingAt.toISOString() : null,
