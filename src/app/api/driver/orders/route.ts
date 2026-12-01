@@ -25,15 +25,15 @@ export async function GET(req: NextRequest) {
     prisma.posOrder.findMany({
       // Un pedido con dirección pero sin monto de delivery se toma como retiro:
       // no debe ofrecerse a los repartidores.
-      where: { restaurantId: rid, isDelivery: true, deliveryFee: { gt: 0 }, opsStage: "ready", assignedDriverId: null, uberDeliveryId: null, pyaShippingId: null, createdAt: range },
+      where: { restaurantId: rid, isDelivery: true, deliveryFee: { gt: 0 }, opsStage: "ready", posStatus: { not: "canceled" }, assignedDriverId: null, uberDeliveryId: null, pyaShippingId: null, createdAt: range },
       include: inc, orderBy: [{ opsReadyForDeliveryAt: "asc" }, { createdAt: "asc" }],
     }),
     prisma.posOrder.findMany({
-      where: { restaurantId: rid, assignedDriverId: driver.id, opsStage: "out_for_delivery", createdAt: range },
+      where: { restaurantId: rid, assignedDriverId: driver.id, opsStage: "out_for_delivery", posStatus: { not: "canceled" }, createdAt: range },
       include: inc, orderBy: [{ opsDispatchedAt: "desc" }, { updatedAt: "desc" }],
     }),
     prisma.posOrder.findMany({
-      where: { restaurantId: rid, assignedDriverId: driver.id, opsStage: "delivered", createdAt: range },
+      where: { restaurantId: rid, assignedDriverId: driver.id, opsStage: "delivered", posStatus: { not: "canceled" }, createdAt: range },
       include: inc, orderBy: { opsDeliveredAt: "desc" }, take: 50,
     }),
   ]);

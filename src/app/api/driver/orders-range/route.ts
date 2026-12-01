@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   const origin = req.nextUrl.origin;
 
   const done = await prisma.posOrder.findMany({
-    where: { restaurantId: driver.restaurantId, assignedDriverId: driver.id, opsStage: "delivered", createdAt: { gte: start, lte: end } },
+    where: { restaurantId: driver.restaurantId, assignedDriverId: driver.id, opsStage: "delivered", posStatus: { not: "canceled" }, createdAt: { gte: start, lte: end } },
     include: { resends: true }, orderBy: { opsDeliveredAt: "desc" },
   });
   const restCfg = await prisma.restaurant.findUnique({ where: { id: driver.restaurantId }, select: { centroPedidosConfig: true } });

@@ -705,6 +705,21 @@ export default function PastOrderDetail({
           </div>
         )}
 
+        {/* Anular pedido (genérico): efectivo/delivery/sin boleta y sin reembolso Webpay.
+            Los pagados con boleta se anulan por la NC de abajo; los Webpay elegibles por el
+            bloque de reembolso. Al anular: posStatus='canceled' → desaparece del repartidor y
+            deja de contar en asistenciarestaurante.cl/propinas. */}
+        {!canceled && !canceledLocal && !anulada && !hasBoleta && !(refundInfo && (refundInfo.eligible || refundInfo.refunded)) && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)' }}>
+            <button onClick={handleCancelOrder} disabled={cancelBusy} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', padding: '11px 14px', borderRadius: 10, border: '1px solid rgba(239,68,68,0.4)', background: 'transparent', color: '#ef4444', cursor: cancelBusy ? 'default' : 'pointer', fontFamily: 'var(--sans)', fontSize: 14, fontWeight: 700, opacity: cancelBusy ? 0.6 : 1 }}>
+              {cancelBusy ? 'Anulando…' : 'Anular pedido'}
+            </button>
+            <span style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4, textAlign: 'center' }}>
+              Se marca como anulado{isDelivery ? ' y deja de contar para el repartidor y sus propinas' : ''}.
+            </span>
+          </div>
+        )}
+
         {/* Anular con nota de crédito (solo pagados con boleta/factura emitida) */}
         {paid && !canceled && (order.boletaFolio != null || order.boletaDteId) && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px', borderRadius: 10, border: `1px solid ${anulada ? 'rgba(239,68,68,0.35)' : 'var(--line)'}`, background: anulada ? 'rgba(239,68,68,0.06)' : 'var(--surface)' }}>
