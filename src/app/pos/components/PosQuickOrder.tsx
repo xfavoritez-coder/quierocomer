@@ -113,7 +113,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   useEffect(() => {
     if (!sharedMenuRestId) { setSharedData(null); return }
     let alive = true
-    fetch(`/api/panel/ecommerce/menu?restaurantId=${sharedMenuRestId}&forRestaurantId=${restaurantId}`, { cache: 'no-store' })
+    fetch(`/api/panel/ecommerce/menu?restaurantId=${sharedMenuRestId}&forRestaurantId=${restaurantId}&forPos=1`, { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
       .then((d: StorefrontData | null) => { if (alive && d) { setSharedData(d); setSharedMenuName((d.tenant as { name?: string }).name || 'Otra carta') } })
       .catch(() => {})

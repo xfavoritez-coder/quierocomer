@@ -64,7 +64,7 @@ export function TomarPedidos({ restaurantId, backHref = "/panel/centro-pedidos",
     if (!restaurantId || preloadedData) return;
     setLoading(true);
     Promise.all([
-      fetch(`/api/panel/ecommerce/menu?restaurantId=${restaurantId}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("No se pudo cargar el catálogo")))),
+      fetch(`/api/panel/ecommerce/menu?restaurantId=${restaurantId}&forPos=1`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("No se pudo cargar el catálogo")))),
       fetch(`/api/panel/ecommerce/status?restaurantId=${restaurantId}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ])
       .then(([menu, status]) => { setData(menu); setPosAvailable(!!status?.integrations?.pos); setMapsKey(status?.googleMapsKey || null); setErr(null); })

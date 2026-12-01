@@ -55,7 +55,10 @@ export async function GET(req: NextRequest) {
   // también productos inactivos/ocultos (p. ej. ofertas de otro día). Tomar
   // pedidos no lo pide → sigue viendo solo lo activo.
   const includeHidden = req.nextUrl.searchParams.get("includeHidden") === "1";
-  const data = await loadEcommerceStorefront(r.slug, { includeHidden });
+  // forPos: la carta la pide el POS (Nuevo pedido/mesa) → incluye productos ocultos
+  // de "Pedidos online" (se venden en el local), pero no los inactivos/borrados.
+  const forPos = req.nextUrl.searchParams.get("forPos") === "1";
+  const data = await loadEcommerceStorefront(r.slug, { includeHidden, forPos });
   if (!data) return NextResponse.json({ error: "No se pudo cargar el catálogo" }, { status: 404 });
 
   return NextResponse.json(data);

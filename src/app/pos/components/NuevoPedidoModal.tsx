@@ -28,7 +28,7 @@ export function prefetchMenu(restaurantId: string) {
   if (!restaurantId || cache.get(restaurantId)?.data || cache.get(restaurantId)?.loading) return
   const entry = { data: null as StorefrontData | null, loading: true }
   cache.set(restaurantId, entry)
-  fetch(`/api/panel/ecommerce/menu?restaurantId=${restaurantId}`, { cache: 'no-store' })
+  fetch(`/api/panel/ecommerce/menu?restaurantId=${restaurantId}&forPos=1`, { cache: 'no-store' })
     .then(r => r.ok ? r.json() : null)
     .then(d => { entry.data = d; entry.loading = false })
     .catch(() => { entry.loading = false })
