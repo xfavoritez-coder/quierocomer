@@ -594,9 +594,11 @@ function OrderCard({
         const timeStr = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)}h ${mins % 60}m`
         const mesaMeta = (order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? (order.rawPayload as Record<string, any>).mesa : null) as { covers?: number; garzon?: string } | null
         const garzon = mesaMeta?.garzon
-        // Estado de la mesa
-        const mesaStatus = order.posStatus === 'preparing' ? 'Preparando' : order.posStatus === 'ready' ? 'Listo para servir' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
-        const statusColor = order.posStatus === 'preparing' ? '#f59e0b' : order.posStatus === 'ready' ? '#3b82f6' : mins > 60 ? '#ef4444' : '#8b5cf6'
+        // Estado de la mesa. "Listo para servir" si la cocina ya marcó Listo (opsStage
+        // 'ready') o Toteat reporta ready.
+        const mesaReady = order.opsStage === 'ready' || order.posStatus === 'ready'
+        const mesaStatus = order.posStatus === 'preparing' ? 'Preparando' : mesaReady ? 'Listo para servir' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
+        const statusColor = order.posStatus === 'preparing' ? '#f59e0b' : mesaReady ? '#3b82f6' : mins > 60 ? '#ef4444' : '#8b5cf6'
         return (
           <div
             style={{
@@ -612,6 +614,19 @@ function OrderCard({
               <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>{timeStr}</span>
               {garzon && <span style={{ fontSize: 11, color: 'var(--ink-4)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>· {garzon}</span>}
             </span>
+            {/* Botón Listo: la cocina marca que la comida de la mesa ya salió (preparing→ready). */}
+            {!mesaReady && (
+              <button
+                onClick={(e) => { e.stopPropagation(); onStageChange(order, 'ready') }}
+                disabled={busy}
+                style={{
+                  fontSize: 12.5, fontWeight: 700, padding: '7px 14px', borderRadius: 8, border: 'none',
+                  background: STAGE_COLOR.ready ?? '#3b82f6', color: '#fff', cursor: busy ? 'default' : 'pointer',
+                  opacity: busy ? 0.6 : 1, fontFamily: 'var(--sans)', flexShrink: 0, whiteSpace: 'nowrap',
+                  display: 'inline-flex', alignItems: 'center', gap: 5,
+                }}
+              >Listo →</button>
+            )}
           </div>
         )
       })()}

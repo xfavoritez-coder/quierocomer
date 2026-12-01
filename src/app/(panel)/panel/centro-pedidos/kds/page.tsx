@@ -49,10 +49,14 @@ function weekdayLabel(ymd: string): string {
 function isDeliveryOrder(o: PosOrder): boolean {
   return o.isDelivery && (o.deliveryFee ?? 0) > 0;
 }
+// "T-2"→"Mesa T-2", "10"→"Mesa 10", "Mesa 10"→"Mesa 10".
+const mesaLabel = (t: string | null) => (!t ? "Mesa" : /^mesa\b/i.test(t) ? t : `Mesa ${t}`);
+const isDineInOrder = (o: PosOrder) => o.saleType === "dine-in" || o.saleType === "dinein" || !!o.tableLabel;
+
 // { cls, text } para la pill de tipo (Delivery / Mesa N / Retiro).
 function tipo(o: PosOrder): { cls: string; text: string } {
   if (isDeliveryOrder(o)) return { cls: "t-delivery", text: "Delivery" };
-  if (o.tableLabel || o.saleType === "dine-in") return { cls: "t-mesa", text: o.tableLabel ? `Mesa ${o.tableLabel}` : "Mesa" };
+  if (o.tableLabel || o.saleType === "dine-in") return { cls: "t-mesa", text: mesaLabel(o.tableLabel) };
   return { cls: "t-retiro", text: "Retiro" };
 }
 
@@ -171,7 +175,7 @@ function Card({ o, now, canComplete, selected, onReady }: { o: PosOrder; now: nu
       </div>
       <div className="kds-body">
         <div className="kds-timer">{fmtHMS(sec)}</div>
-        <div className="kds-customer">{o.customerName || (o.orderReference ? `#${o.orderReference}` : "—")}</div>
+        <div className="kds-customer">{isDineInOrder(o) ? mesaLabel(o.tableLabel) : (o.customerName || (o.orderReference ? `#${o.orderReference}` : "—"))}</div>
         <div className="kds-created">🕐 {createdHM}</div>
         {completed && doneHM && <div className="kds-donetime">Completado {doneHM}</div>}
         {lines.length > 0 && (
