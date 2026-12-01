@@ -144,7 +144,9 @@ function GroupHeader({ color, label, count }: { color: string; label: string; co
   )
 }
 
-function nextAction(stage: string, isDelivery: boolean, delifastVentaId?: string | null): { label: string; stage: string } | null {
+function nextAction(stage: string, isDelivery: boolean, delifastVentaId?: string | null, isDineIn?: boolean): { label: string; stage: string } | null {
+  // Mesas (dine-in): no tienen flujo de estados — se cierran al cobrar
+  if (isDineIn) return null
   if (stage === 'preparing') return { label: 'Listo', stage: 'ready' }
   // Órdenes con Delifast asignado: Delifast controla los estados de reparto y entrega
   if (stage === 'ready' && isDelivery && delifastVentaId) return null
@@ -437,7 +439,7 @@ function OrderCard({
     } catch { window.alert('Error de conexión') }
     finally { setUberBusy(false) }
   }
-  const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId)
+  const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId, isDineIn)
   const busy = stageBusy === order.id
   // Cuando Delifast cancela el reparto el footer pasa a rojo aunque opsStage=ready.
   const [delifastCancelled, setDelifastCancelled] = useState(false)
@@ -933,7 +935,7 @@ export function OrderDetailPanel({
   const showPayment = chargesEnabled || paymentFromToteat
   const paidReal = isPaid(order)
   const isRetiro = !isDelivery && !isDineIn
-  const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId)
+  const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId, isDineIn)
   const lines = itemLines(order.items)
   const busy = stageBusy === order.id
   const [confirmCancel, setConfirmCancel] = useState(false)
