@@ -390,6 +390,7 @@ export default function PosHomePage() {
   }, [])
 
   const [logoSpin, setLogoSpin] = useState(false)
+  const [floorSector, setFloorSector] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>(() => {
     if (typeof window === 'undefined') return 'todos'
     const t = new URLSearchParams(window.location.search).get('tab')
@@ -993,7 +994,7 @@ export default function PosHomePage() {
 
             {/* MESAS — Floor plan view (solo si el local activó "usar distribución real") */}
           {tab === 'mesas' && posFloorConfig?.enabled && tables.some(t => t.x > 0 || t.y > 0) && (
-            <div style={{ display: 'flex', justifyContent: 'center', width: '100%', maxWidth: 800, margin: '0 auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'center', width: '100%', maxWidth: 1100, margin: '0 auto' }}>
             <PosFloorView
               tables={tables}
               config={posFloorConfig}
@@ -1001,6 +1002,8 @@ export default function PosHomePage() {
               sectors={sectors}
               onMesaClick={handleMesaClick}
               selectedKey={mesaCuenta?.key}
+              activeSector={floorSector}
+              onSectorChange={setFloorSector}
             />
             </div>
           )}
