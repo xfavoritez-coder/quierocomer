@@ -65,7 +65,8 @@ function BranchDropdown({ restaurants, value, onChange, counts = {}, isDesktop =
     return () => document.removeEventListener('mousedown', handler)
   }, [open])
 
-  const current = value === 'todas' ? (isDesktop ? 'Todas las sucursales' : 'Todas') : (restaurants.find(r => r.id === value)?.branchName ?? restaurants.find(r => r.id === value)?.name ?? 'Sucursal')
+  const currentBrand = hasMultipleBrands && value === 'todas' ? brands.find(b => b.items.some(r => r.id === restaurants.find(x => x.brandSlug === restaurants.find(y => y.id === value)?.brandSlug)?.id))?.name : null
+  const current = value === 'todas' ? (isDesktop ? (currentBrand ? `Todas ${currentBrand}` : 'Todas las sucursales') : 'Todas') : (restaurants.find(r => r.id === value)?.branchName ?? restaurants.find(r => r.id === value)?.name ?? 'Sucursal')
   const storeIcon = (color: string, size = 12) => (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
       <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
@@ -151,7 +152,7 @@ function BranchDropdown({ restaurants, value, onChange, counts = {}, isDesktop =
                 </div>
               )}
               {hasMultipleBrands && brand.items.length > 1 && (
-                <OptionBtn id="todas" label={`Todas ${brand.name}`} count={brand.items.reduce((s, r) => s + (counts[r.id] || 0), 0)} indent />
+                <OptionBtn id={`todas:${brand.items[0].id}`} label={`Todas ${brand.name}`} count={brand.items.reduce((s, r) => s + (counts[r.id] || 0), 0)} indent />
               )}
               {brand.items.map(r => (
                 <OptionBtn key={r.id} id={r.id} label={r.branchName ?? r.name} count={counts[r.id] || 0} indent={hasMultipleBrands} />
@@ -235,6 +236,16 @@ export default function PosHomePage() {
     if (id === 'todas') {
       localStorage.setItem('pos:branchMode', 'todas')
       setBranchMode('todas')
+    } else if (id.startsWith('todas:')) {
+      // "Todas [marca]": cambiar a la primera sucursal de esa marca y activar "todas"
+      const targetId = id.slice(6)
+      if (targetId !== restaurantId) {
+        localStorage.setItem('pos:branchMode', 'todas')
+        switchPosBranch(targetId)
+      } else {
+        localStorage.setItem('pos:branchMode', 'todas')
+        setBranchMode('todas')
+      }
     } else if (id !== restaurantId) {
       // Different branch → preserve inner page and tab across reload
       if (innerPage) localStorage.setItem('pos:restoreInnerPage', innerPage)
