@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { deliveryHandrollVendor, fetchDhTracking, mapDhStatus, dhCourier, dhCourierRecord, dhStatusLabelEs } from "@/lib/ecommerce/deliverySync";
 import { pyaRefreshAndPersist } from "@/lib/ecommerce/pedidosya";
+import { syncOnlineOrderFromPos, STAGE_TO_STATUS } from "@/lib/ecommerce/syncOnlineFromPos";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,7 +40,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ord
   if (order.orderType === "DELIVERY" && ACTIVE.has(order.status)) {
     const pos = await prisma.posOrder.findFirst({
       where: { externalId: `oo-${order.id}` },
-      select: { id: true, opsStage: true, lastLat: true, lastLng: true, assignedTo: true, courier: true, pyaShippingId: true, uberDeliveryId: true, restaurant: { select: { ecommerceConfig: true, name: true, address: true, phone: true, whatsapp: true } } },
+      select: { id: true, opsStage: true, posStatus: true, lastLat: true, lastLng: true, assignedTo: true, courier: true, pyaShippingId: true, uberDeliveryId: true, restaurant: { select: { ecommerceConfig: true, name: true, address: true, phone: true, whatsapp: true } } },
     });
     if (pos) {
       let pc = (pos.courier && typeof pos.courier === "object" && !Array.isArray(pos.courier)) ? (pos.courier as Record<string, any>) : null;
@@ -54,9 +55,18 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ord
       // Usamos la fuente nativa si hay ubicación (propia o externa) o un courier
       // externo nativo asignado. Si no, caemos a deliveryhandroll (abajo).
       if (dLat != null || nativeExternal) {
+        // SELF-HEAL: el PosOrder es la fuente de verdad. Si va más avanzado que el
+        // OnlineOrder (webhook perdido), sincronizamos el estado aquí mismo
+        // (out_for_delivery→IN_DELIVERY, delivered→DONE) para no quedar pegado.
+        let status = order.status;
+        const mapped = pos.posStatus === "canceled" ? "CANCELLED" : STAGE_TO_STATUS[pos.opsStage];
+        if (mapped && mapped !== order.status) {
+          await syncOnlineOrderFromPos({ restaurantId: order.restaurantId, externalId: `oo-${order.id}`, opsStage: pos.opsStage, posStatus: pos.posStatus }).catch(() => {});
+          status = mapped;
+        }
         const provider = pos.pyaShippingId ? "pedidosya" : (pos.uberDeliveryId || pc?.deliveryId || pc?.source === "ubereats") ? "uber" : null;
         return NextResponse.json({
-          ok: true, enabled: true, status: order.status,
+          ok: true, enabled: true, status,
           courier: { lat: dLat, lng: dLng, name: pc?.courierName || pos.assignedTo || null, label: null, vehicle: pc?.courierVehicle ?? null, provider, pin: pc?.pin ?? pc?.dropoffPin ?? null },
           customer, live: true,
         });
