@@ -70,6 +70,11 @@ export async function mirrorOnlineOrderToCentro(orderId: string, channel: "web" 
       brandOrigin = { id: order.restaurantId, name: brandLabel, logoUrl: originStoreCfg.storeLogoUrl || order.restaurant.logoUrl || null };
     }
   }
+  // Marca el OnlineOrder con el local que lo prepara → su cola de impresión lo imprime
+  // (y el local de origen NO lo imprime). Ver /api/print/queue.
+  if (brandOrigin && order.fulfilledByRestaurantId !== restaurantId) {
+    await prisma.onlineOrder.update({ where: { id: order.id }, data: { fulfilledByRestaurantId: restaurantId } }).catch(() => {});
+  }
   const externalId = `oo-${order.id}`;
 
   const existing = await prisma.posOrder.findUnique({

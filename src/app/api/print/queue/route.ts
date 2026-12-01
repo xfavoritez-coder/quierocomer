@@ -79,13 +79,18 @@ export async function GET(req: NextRequest) {
 
   const orders = await prisma.onlineOrder.findMany({
     where: {
-      restaurantId: restaurant.id,
       source: "ecommerce",
       printedAt: null,
       status: { not: "CANCELLED" },
       // Pedidos programados aún no liberados: NO se imprimen hasta que el cron los
       // libere (marca scheduledReleasedAt). Un pedido normal no tiene scheduledFor.
       AND: [
+        // POS multimarca: imprime los pedidos propios NO ruteados a otro local
+        // (fulfilledByRestaurantId null) + los que OTRA marca rutea A este local.
+        { OR: [
+          { restaurantId: restaurant.id, fulfilledByRestaurantId: null },
+          { fulfilledByRestaurantId: restaurant.id },
+        ] },
         { OR: availability },
         { OR: [{ scheduledFor: null }, { scheduledReleasedAt: { not: null } }] },
         // Solo pedidos REALES: sin gateway (efectivo/transferencia) o con gateway

@@ -519,6 +519,9 @@ model OnlineOrder {
   printedAt            DateTime?
   printRequestedAt     DateTime?
   reprintTicketOnly    Boolean   @default(false)
+  // POS multimarca: si el pedido se prepara en el POS de OTRO local (ruteo por marca),
+  // id de ese local. La cola de impresión de ese local lo imprime (y el de origen NO).
+  fulfilledByRestaurantId String?
   scheduledFor         DateTime?
   scheduledReleasedAt  DateTime?
   pushSubscription     Json?
@@ -529,6 +532,7 @@ model OnlineOrder {
 
   @@index([restaurantId])
   @@index([restaurantId, createdAt])
+  @@index([fulfilledByRestaurantId])
   @@index([scheduledFor, scheduledReleasedAt])
 }
 

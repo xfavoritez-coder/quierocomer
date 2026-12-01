@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
   // cumplida): si queda pegado no causa daño hoy, pero deja los parts inconsistentes.
   // Se conserva todo lo demás (dineIn/tableLabel/covers/garzon/lastRound).
   const existing = await prisma.onlineOrder.findFirst({
-    where: { id: orderId, restaurantId: restaurant.id },
+    where: { id: orderId, OR: [{ restaurantId: restaurant.id }, { fulfilledByRestaurantId: restaurant.id }] },
     select: { deliveryAddressParts: true },
   });
   let partsClear: object | undefined;
@@ -44,9 +44,9 @@ export async function POST(req: NextRequest) {
     partsClear = rest;
   }
 
-  // Solo marca si el pedido pertenece a ese local (evita marcar pedidos ajenos).
+  // Solo marca si el pedido pertenece a ese local o está ruteado a él (POS multimarca).
   const res = await prisma.onlineOrder.updateMany({
-    where: { id: orderId, restaurantId: restaurant.id },
+    where: { id: orderId, OR: [{ restaurantId: restaurant.id }, { fulfilledByRestaurantId: restaurant.id }] },
     data: { printedAt: new Date(), printRequestedAt: null, reprintTicketOnly: false, ...(partsClear ? { deliveryAddressParts: partsClear } : {}) },
   });
   return NextResponse.json({ ok: res.count > 0 });
