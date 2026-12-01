@@ -70,16 +70,46 @@ export interface PyaCreateParams {
   dropoffName: string; dropoffPhone: string; dropoffAddress: string; dropoffCity?: string; dropoffLat?: number | null; dropoffLng?: number | null; dropoffNotes?: string;
 }
 
+/** Extrae el costo del envío (CLP) de la respuesta de PedidosYa. El valor real
+ *  viene en route.pricing.total (v3); portado de pya_extract_fee del app viejo. */
+function pyaExtractFee(resp: any): number | null {
+  if (!resp || typeof resp !== "object") return null;
+  const cands: unknown[] = [
+    resp.route?.pricing?.total,
+    resp.route?.pricing?.subTotal,
+    resp.pricing?.total,
+    resp.price?.total,
+    resp.totalPrice,
+    resp.deliveryPrice,
+    resp.shippingPrice,
+    resp.price,
+    resp.cost,
+    resp.amount,
+    resp.fee,
+  ];
+  const offers = resp.deliveryOffers ?? resp.offers;
+  if (Array.isArray(offers) && offers[0] && typeof offers[0] === "object") {
+    cands.push(offers[0].pricing?.total, offers[0].price);
+  }
+  for (const v of cands) {
+    const n = Number(v);
+    if (v != null && Number.isFinite(n)) return Math.round(n);
+  }
+  return null;
+}
+
 /** POST /v3/shippings → crea el envío. */
 export async function pyaCreateShipping(creds: PyaCreds, params: PyaCreateParams): Promise<{ ok: boolean; courier?: PyaCourier; error?: string }> {
   if (!pyaConfigured(creds)) return { ok: false, error: "PedidosYa no está configurado para este local" };
   const body = {
     referenceId: params.referenceId,
     isTest: creds.isTest,
-    items: [{ value: Math.round(params.totalValue), quantity: 1, weight: 0.5, volume: 1000, description: params.description.slice(0, 120) || "Pedido", type: "STANDARD" }],
+    items: [{ value: Math.max(1, Math.round(params.totalValue || 0)), quantity: 1, weight: 0.5, volume: 1000, description: params.description.slice(0, 120) || "Pedido", type: "STANDARD" }],
     waypoints: [
       waypoint("PICK_UP", creds.store.name, creds.store.phone, creds.store.address, creds.store.city, creds.store.lat, creds.store.lng),
-      waypoint("DROP_OFF", params.dropoffName, params.dropoffPhone, params.dropoffAddress, params.dropoffCity || creds.store.city, params.dropoffLat, params.dropoffLng, params.dropoffNotes),
+      // DROP_OFF: la API exige name/phone/city. Si el pedido no trae nombre/teléfono
+      // del cliente, caemos a valores seguros (igual que el app viejo: name→"Cliente").
+      waypoint("DROP_OFF", params.dropoffName || "Cliente", params.dropoffPhone || creds.store.phone, params.dropoffAddress || "", params.dropoffCity || creds.store.city, params.dropoffLat, params.dropoffLng, params.dropoffNotes),
     ],
   };
   try {
@@ -98,7 +128,7 @@ export async function pyaCreateShipping(creds: PyaCreds, params: PyaCreateParams
       courier: {
         provider: "pya", deliveryId: id, status: String(d.status ?? "CONFIRMED"),
         trackingUrl: d.shareLocationUrl ?? d.trackingUrl ?? null, confirmationCode: d.confirmationCode ?? null,
-        fee: d.fee != null ? Math.round(Number(d.fee)) : null, courierName: null, courierPhone: null, location: null, updatedAt: new Date().toISOString(),
+        fee: pyaExtractFee(d), courierName: null, courierPhone: null, location: null, updatedAt: new Date().toISOString(),
       },
     };
   } catch (e: any) {
