@@ -1045,11 +1045,15 @@ export function OrderDetailPanel({
       return
     }
     const items = itemLines(order.items).map(l => ({ quantity: l.qty, dish_name: l.name, modifiers: l.options.map(o => ({ name: o, price_adjustment: 0 })), note: l.note }))
+    // POS multimarca: antepone la marca de origen al nombre en la comanda de cocina.
+    const brandOrigin = (order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload))
+      ? (order.rawPayload as { brandOrigin?: { name?: string } }).brandOrigin : null
+    const kitchenName = brandOrigin?.name ? `${brandOrigin.name} · ${order.customerName || 'Cliente'}` : order.customerName
     r = await printKitchenComanda({
       jobId: order.id + '-kitchen',
       type: bridgeType(),
       orderLabel,
-      customerName: order.customerName,
+      customerName: kitchenName,
       customerPhone: order.customerPhone,
       customerAddress: order.addressLine,
       customerNote: order.customerNote || undefined,

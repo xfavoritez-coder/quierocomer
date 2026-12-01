@@ -109,6 +109,10 @@ export async function GET(req: NextRequest) {
       orderType: true, deliveryAddress: true, paymentMethod: true, paymentStatus: true, paymentGateway: true,
       items: true, total: true, deliveryFee: true, discount: true, couponCode: true, notes: true, customerNote: true, createdAt: true,
       reprintTicketOnly: true, deliveryAddressParts: true,
+      // POS multimarca: para los pedidos ruteados a este local, el nombre de la marca
+      // de origen se antepone al cliente en la comanda (cocina multimarca).
+      fulfilledByRestaurantId: true,
+      restaurant: { select: { name: true, ecommerceStoreConfig: true } },
     },
   });
 
@@ -119,10 +123,18 @@ export async function GET(req: NextRequest) {
   // Excluir intentos de pago online no completados (no son pedidos reales todavía).
   const real = orders.filter((o) => !(o.paymentGateway && o.paymentStatus !== "paid"));
 
+  // Marca de origen (pedido ruteado a este local): "Horus Vegan · Juan".
+  const brandPrefix = (o: { fulfilledByRestaurantId: string | null; restaurant: { name: string | null; ecommerceStoreConfig: unknown } }): string => {
+    if (o.fulfilledByRestaurantId !== restaurant.id) return "";
+    const sc = parseStoreConfig(o.restaurant.ecommerceStoreConfig);
+    const name = (o.restaurant.name || "").trim();
+    return sc.branchName ? `${name} · ${sc.branchName}` : name;
+  };
+
   const mapped = real.map((o) => ({
       id: o.id,
       orderNumber: o.orderNumber,
-      customerName: o.customerName,
+      customerName: (() => { const b = brandPrefix(o); return b ? `${b} · ${o.customerName || "Cliente"}` : o.customerName; })(),
       customerPhone: o.customerPhone,
       orderType: o.orderType,
       deliveryAddress: o.deliveryAddress,
