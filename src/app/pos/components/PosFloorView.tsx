@@ -40,11 +40,11 @@ const DEFAULT_SIZE = 64
 
 // ── 3D Isometric colors ──
 const STATUS = {
-  libre:      { grad: ['#2a2d3a', '#1e2030'], border: '#3a3d4e', text: '#6b7280', glow: 'none' },
-  comiendo:   { grad: ['#7c3aed', '#6d28d9'], border: '#8b5cf6', text: '#fff', glow: '0 0 20px rgba(139,92,246,.4)' },
-  preparando: { grad: ['#d97706', '#b45309'], border: '#f59e0b', text: '#fff', glow: '0 0 20px rgba(245,158,11,.4)' },
-  listo:      { grad: ['#2563eb', '#1d4ed8'], border: '#3b82f6', text: '#fff', glow: '0 0 20px rgba(59,130,246,.4)' },
-  esperando:  { grad: ['#dc2626', '#b91c1c'], border: '#ef4444', text: '#fff', glow: '0 0 20px rgba(239,68,68,.4)' },
+  libre:      { grad: ['#e8e6e1', '#d6d3cc'], border: '#c5c1b8', text: '#888', side: '#b8b4ab', glow: 'none' },
+  comiendo:   { grad: ['#a78bfa', '#8b5cf6'], border: '#7c3aed', text: '#fff', side: '#6d28d9', glow: '0 0 18px rgba(139,92,246,.35)' },
+  preparando: { grad: ['#fbbf24', '#f59e0b'], border: '#d97706', text: '#fff', side: '#b45309', glow: '0 0 18px rgba(245,158,11,.35)' },
+  listo:      { grad: ['#60a5fa', '#3b82f6'], border: '#2563eb', text: '#fff', side: '#1d4ed8', glow: '0 0 18px rgba(59,130,246,.35)' },
+  esperando:  { grad: ['#f87171', '#ef4444'], border: '#dc2626', text: '#fff', side: '#b91c1c', glow: '0 0 18px rgba(239,68,68,.35)' },
 } as const
 
 function getTableStyle(cfg: FloorConfig | null, tableId: string) {
@@ -111,8 +111,8 @@ function Iso3DTable({ table, style: ts, order, isSelected, onClick, scale }: {
         left: 4, top: depth + 6,
         width: w - 8, height: h - 4,
         borderRadius: isRound ? '50%' : 10,
-        background: 'rgba(0,0,0,.35)',
-        filter: 'blur(8px)',
+        background: 'rgba(0,0,0,.12)',
+        filter: 'blur(6px)',
       }} />
 
       {/* Side (3D depth) */}
@@ -121,10 +121,10 @@ function Iso3DTable({ table, style: ts, order, isSelected, onClick, scale }: {
         left: 0, top: h - 2,
         width: w, height: depth + 2,
         borderRadius: isRound ? `0 0 ${w / 2}px ${w / 2}px` : '0 0 10px 10px',
-        background: `linear-gradient(180deg, ${s.grad[1]}, ${s.grad[1]}cc)`,
-        borderLeft: `1px solid ${s.border}44`,
-        borderRight: `1px solid ${s.border}44`,
-        borderBottom: `1px solid ${s.border}44`,
+        background: `linear-gradient(180deg, ${s.side}, ${s.side}cc)`,
+        borderLeft: `1px solid ${s.border}33`,
+        borderRight: `1px solid ${s.border}33`,
+        borderBottom: `1px solid ${s.border}33`,
       }} />
 
       {/* Top face */}
@@ -145,7 +145,7 @@ function Iso3DTable({ table, style: ts, order, isSelected, onClick, scale }: {
         <div style={{
           position: 'absolute', top: 0, left: 0, right: 0, height: '45%',
           borderRadius: isRound ? '50%' : '10px 10px 0 0',
-          background: 'linear-gradient(180deg, rgba(255,255,255,.08), transparent)',
+          background: occupied ? 'linear-gradient(180deg, rgba(255,255,255,.18), transparent)' : 'linear-gradient(180deg, rgba(255,255,255,.6), transparent)',
           pointerEvents: 'none',
         }} />
 
@@ -224,7 +224,7 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
     const recompute = () => {
       const width = el.clientWidth || el.getBoundingClientRect().width
       if (!width) return
-      setScale(Math.max(0.3, Math.min(width / bbox.w, 1.8)))
+      setScale(Math.max(0.5, Math.min(width / bbox.w, 1.6)))
     }
     recompute()
     const obs = new ResizeObserver(recompute)
@@ -244,10 +244,11 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
           <button
             onClick={() => onSectorChange?.(null)}
             style={{
-              padding: '5px 14px', borderRadius: 20, border: 'none', cursor: 'pointer',
+              padding: '5px 14px', borderRadius: 20, cursor: 'pointer',
               fontFamily: F, fontSize: '0.72rem', fontWeight: 700,
-              background: !activeSector ? '#fff' : 'rgba(255,255,255,.08)',
-              color: !activeSector ? '#111' : '#9ca3af',
+              background: !activeSector ? 'var(--ink, #111)' : 'var(--surface, #fff)',
+              color: !activeSector ? '#fff' : 'var(--ink-3, #888)',
+              border: '1px solid var(--line, #e5e5e5)',
               transition: 'all .15s',
             }}
           >Todos</button>
@@ -256,10 +257,11 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
               key={s.id}
               onClick={() => onSectorChange?.(activeSector === s.id ? null : s.id)}
               style={{
-                padding: '5px 14px', borderRadius: 20, border: 'none', cursor: 'pointer',
+                padding: '5px 14px', borderRadius: 20, cursor: 'pointer',
                 fontFamily: F, fontSize: '0.72rem', fontWeight: 700,
-                background: activeSector === s.id ? '#fff' : 'rgba(255,255,255,.08)',
-                color: activeSector === s.id ? '#111' : '#9ca3af',
+                background: activeSector === s.id ? 'var(--ink, #111)' : 'var(--surface, #fff)',
+                color: activeSector === s.id ? '#fff' : 'var(--ink-3, #888)',
+                border: '1px solid var(--line, #e5e5e5)',
                 transition: 'all .15s',
               }}
             >{s.name}</button>
@@ -276,12 +278,12 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
           transform: `scale(${scale})`,
           transformOrigin: 'top center',
           marginBottom: Math.max(0, bbox.h * scale - bbox.h + 10),
-          background: 'radial-gradient(circle at 50% 30%, #1e2035, #151724)',
+          background: '#f0ede8',
           borderRadius: 20,
-          border: '1px solid rgba(255,255,255,.06)',
-          boxShadow: 'inset 0 2px 20px rgba(0,0,0,.3)',
+          border: '1px solid #d9d5ce',
+          boxShadow: 'inset 0 2px 12px rgba(0,0,0,.06)',
           // Grid dots
-          backgroundImage: 'radial-gradient(circle, rgba(255,255,255,.04) 1px, transparent 1px)',
+          backgroundImage: 'radial-gradient(circle, rgba(0,0,0,.06) 1px, transparent 1px)',
           backgroundSize: '24px 24px',
         }}>
           {visibleTables.map(table => {
