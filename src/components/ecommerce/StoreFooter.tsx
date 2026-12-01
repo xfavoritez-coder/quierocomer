@@ -299,11 +299,7 @@ export default function StoreFooter({ tenant, primaryColor, variant, brandMode, 
                 {brandMode && siblings && siblings.filter(s => !s.hidden).length > 0 && (
                   <a href="/locales" style={{ fontSize: 13, color: text2, textDecoration: 'none' }}>Nuestros locales</a>
                 )}
-                {tenant.website && (
-                  <a href={tenant.website.startsWith('http') ? tenant.website : `https://${tenant.website}`} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, color: text2, textDecoration: 'none' }}>
-                    Sitio web
-                  </a>
-                )}
+                {/* Sitio web: solo si apunta a un dominio externo diferente al ecommerce */}
                 <a href="/politica" onClick={openPrivacy} style={{ fontSize: 13, color: text2, textDecoration: 'none', cursor: 'pointer' }}>Política de privacidad</a>
               </div>
             </div>
