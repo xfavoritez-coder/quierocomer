@@ -264,7 +264,7 @@ export default function PosHomePage() {
   const { caja: cashSession, step: cajaStep, loading: cashLoading } = usePosCash(restaurantId)
   // Features del POS que el local puede tener apagadas (Mesas / Arqueo de caja / Cobros).
   const posFeat = usePosFeatures(restaurantId)
-  const mesasOnly = Array.isArray(posSections) && posSections.length === 1 && posSections[0] === 'mesas'
+  const mesasOnly = Array.isArray(posSections) && posSections.includes('mesas') && !posSections.includes('todos') && !posSections.includes('pedidos')
   const visibleTabs = useMemo(() => {
     let tabs = TABS.filter(t => t.id !== 'mesas' || posFeat.tables)
     if (mesasOnly) tabs = tabs.filter(t => t.id === 'mesas')
