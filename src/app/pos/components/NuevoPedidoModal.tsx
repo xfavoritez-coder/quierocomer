@@ -47,25 +47,25 @@ function MesaSetupModal({ garzones, onConfirm, onClose }: { garzones: string[]; 
         </div>
         <h3 style={{ fontFamily: F, fontSize: 18, fontWeight: 800, color: '#111', textAlign: 'center', margin: '0 0 20px' }}>Abrir mesa</h3>
         <div style={{ marginBottom: 16 }}>
-          <label style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: '#6b7280', display: 'block', marginBottom: 6 }}>Comensales</label>
+          <label style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: '#4b5563', display: 'block', marginBottom: 6 }}>Comensales</label>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button onClick={() => setCovers(Math.max(1, covers - 1))} style={{ width: 38, height: 38, borderRadius: 10, border: '1.5px solid #e5e7eb', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b7280', fontSize: 18, fontWeight: 700 }}>−</button>
+            <button onClick={() => setCovers(Math.max(1, covers - 1))} style={{ width: 38, height: 38, borderRadius: 10, border: '1.5px solid #d1d5db', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4b5563', fontSize: 18, fontWeight: 700 }}>−</button>
             <input type="number" value={covers} min={1} max={50} onChange={e => setCovers(Math.max(1, parseInt(e.target.value) || 1))}
-              style={{ flex: 1, textAlign: 'center', padding: '8px', borderRadius: 10, border: '1.5px solid #e5e7eb', fontFamily: F, fontSize: 18, fontWeight: 800, color: '#111', outline: 'none', boxSizing: 'border-box' }} />
-            <button onClick={() => setCovers(covers + 1)} style={{ width: 38, height: 38, borderRadius: 10, border: '1.5px solid #e5e7eb', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b7280', fontSize: 18, fontWeight: 700 }}>+</button>
+              style={{ flex: 1, textAlign: 'center', padding: '8px', borderRadius: 10, border: '1.5px solid #d1d5db', fontFamily: F, fontSize: 18, fontWeight: 800, color: '#111', outline: 'none', boxSizing: 'border-box' }} />
+            <button onClick={() => setCovers(covers + 1)} style={{ width: 38, height: 38, borderRadius: 10, border: '1.5px solid #d1d5db', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4b5563', fontSize: 18, fontWeight: 700 }}>+</button>
           </div>
         </div>
         {garzones.length > 0 && (
           <div style={{ marginBottom: 20 }}>
-            <label style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: '#6b7280', display: 'block', marginBottom: 6 }}>Garzon</label>
+            <label style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: '#4b5563', display: 'block', marginBottom: 6 }}>Garzon</label>
             <select value={garzon} onChange={e => setGarzon(e.target.value)}
-              style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1.5px solid #e5e7eb', fontFamily: F, fontSize: 14, color: '#111', outline: 'none', background: '#fff', cursor: 'pointer', boxSizing: 'border-box' }}>
+              style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1.5px solid #d1d5db', fontFamily: F, fontSize: 14, color: '#111', outline: 'none', background: '#fff', cursor: 'pointer', boxSizing: 'border-box' }}>
               {garzones.map(g => <option key={g} value={g}>{g}</option>)}
             </select>
           </div>
         )}
         <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: '12px', borderRadius: 12, border: '1.5px solid #e5e7eb', background: '#fff', color: '#6b7280', fontFamily: F, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Cancelar</button>
+          <button onClick={onClose} style={{ flex: 1, padding: '12px', borderRadius: 12, border: '1.5px solid #d1d5db', background: '#fff', color: '#4b5563', fontFamily: F, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Cancelar</button>
           <button onClick={() => onConfirm(covers, garzon)} style={{ flex: 2, padding: '12px', borderRadius: 12, border: 'none', background: AMBER, color: '#fff', fontFamily: F, fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>Abrir mesa</button>
         </div>
       </div>
@@ -132,7 +132,7 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
       <div onClick={e => e.stopPropagation()}
         style={{ width: '100%', maxWidth: 1200, margin: 16, background: '#f8fafc', borderRadius: 20, overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 24px 80px rgba(0,0,0,.35)', position: 'relative' }}>
         {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 18px', background: '#fff', borderBottom: '1px solid #e5e7eb', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 18px', background: '#fff', borderBottom: '1px solid #d1d5db', flexShrink: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ width: 32, height: 32, borderRadius: 10, background: `${AMBER}18`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={AMBER} strokeWidth="2.2"><path d="M12 5v14M5 12h14"/></svg>
@@ -143,11 +143,11 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
           </div>
           <div style={{ display: 'flex', gap: 4 }}>
             {!isMesa && (
-              <button onClick={onMinimize} title="Minimizar" style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', padding: '6px 8px', color: '#6b7280', display: 'flex', borderRadius: 8 }}>
+              <button onClick={onMinimize} title="Minimizar" style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', padding: '6px 8px', color: '#4b5563', display: 'flex', borderRadius: 8 }}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M5 12h14"/></svg>
               </button>
             )}
-            <button onClick={onClose} title="Cerrar" style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', padding: '6px 8px', color: '#6b7280', display: 'flex', borderRadius: 8 }}>
+            <button onClick={onClose} title="Cerrar" style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', padding: '6px 8px', color: '#4b5563', display: 'flex', borderRadius: 8 }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg>
             </button>
           </div>
@@ -160,7 +160,7 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
         ) : (
           <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 0, padding: '12px 14px 8px' }}>
             {!preloaded ? (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, gap: 8, color: '#9ca3af', fontFamily: F, fontSize: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, gap: 8, color: '#4b5563', fontFamily: F, fontSize: 14 }}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
                 <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
                 Cargando...

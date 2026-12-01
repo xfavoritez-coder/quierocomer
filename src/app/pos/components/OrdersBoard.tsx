@@ -114,7 +114,7 @@ const STAGE_COLOR: Record<string, string> = {
   preparing: '#f59e0b',
   ready: '#16a34a',
   out_for_delivery: '#3b82f6',
-  delivered: '#6b7280',
+  delivered: '#4b5563',
 }
 
 // ¿Es un pedido de mesa (consumo en el local)?
@@ -355,7 +355,7 @@ function UberQuoteModal({ order, quote, busy, onConfirm, onClose }: {
         )}
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={onClose} disabled={busy} style={{ flex: 1, padding: '11px', borderRadius: 10, border: '1px solid var(--line)', background: 'transparent', color: 'var(--ink-2)', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Cancelar</button>
-          <button onClick={onConfirm} disabled={busy || !quote.sufficient} style={{ flex: 2, padding: '11px', borderRadius: 10, border: 'none', background: quote.sufficient ? '#000' : '#9ca3af', color: '#fff', fontSize: 14, fontWeight: 800, cursor: busy || !quote.sufficient ? 'default' : 'pointer', opacity: busy ? 0.7 : 1 }}>
+          <button onClick={onConfirm} disabled={busy || !quote.sufficient} style={{ flex: 2, padding: '11px', borderRadius: 10, border: 'none', background: quote.sufficient ? '#000' : '#6b7280', color: '#fff', fontSize: 14, fontWeight: 800, cursor: busy || !quote.sufficient ? 'default' : 'pointer', opacity: busy ? 0.7 : 1 }}>
             {busy ? 'Solicitando…' : 'Solicitar repartidor'}
           </button>
         </div>

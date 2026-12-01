@@ -543,7 +543,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
           <button onClick={canSubmit ? submit : undefined}
             style={{
               width: '100%', padding: '14px', borderRadius: 12, border: 'none',
-              background: canSubmit ? AMBER : '#e5e7eb', color: canSubmit ? '#fff' : '#9ca3af',
+              background: canSubmit ? AMBER : '#d1d5db', color: canSubmit ? '#fff' : '#4b5563',
               fontFamily: F, fontSize: 15, fontWeight: 800, cursor: canSubmit ? 'pointer' : 'default',
               opacity: sending ? 0.6 : 1, position: 'relative',
             }}
@@ -774,12 +774,12 @@ function ModifiersOverlay({ product, groups, onAdd, onClose }: {
       onClick={onClose}>
       <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 16, width: '100%', maxWidth: 400, maxHeight: '85vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 60px rgba(0,0,0,.2)' }}>
         {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '16px 18px', borderBottom: '1px solid #e5e7eb' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '16px 18px', borderBottom: '1px solid #d1d5db' }}>
           <div style={{ flex: 1, minWidth: 0, paddingRight: 12 }}>
             <h2 style={{ fontFamily: F, fontSize: 16, fontWeight: 800, color: '#111', margin: 0 }}>{product.name}</h2>
-            {product.description && <p style={{ fontFamily: F, fontSize: 12, color: '#6b7280', margin: '2px 0 0' }}>{product.description}</p>}
+            {product.description && <p style={{ fontFamily: F, fontSize: 12, color: '#4b5563', margin: '2px 0 0' }}>{product.description}</p>}
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', padding: 2 }}>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#4b5563', padding: 2 }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
         </div>
@@ -790,19 +790,19 @@ function ModifiersOverlay({ product, groups, onAdd, onClose }: {
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                 <span style={{ fontFamily: F, fontSize: 14, fontWeight: 700, color: '#111' }}>{g.name}</span>
                 {g.is_required && <span style={{ fontSize: 10, fontWeight: 700, color: '#ef4444', background: '#fef2f2', padding: '1px 6px', borderRadius: 4 }}>Requerido</span>}
-                {g.max_select > 1 && <span style={{ fontSize: 11, color: '#9ca3af' }}>Max {g.max_select}</span>}
+                {g.max_select > 1 && <span style={{ fontSize: 11, color: '#4b5563' }}>Max {g.max_select}</span>}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {(g.values ?? []).map(v => {
                   const checked = (selected[g.id] ?? []).includes(v.id)
                   return (
                     <button key={v.id} onClick={() => toggle(g.id, g.max_select, v.id)}
-                      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 8, cursor: 'pointer', textAlign: 'left', border: checked ? `2px solid ${AMBER}` : '1.5px solid #e5e7eb', background: checked ? `${AMBER}08` : '#fff' }}>
+                      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 8, cursor: 'pointer', textAlign: 'left', border: checked ? `2px solid ${AMBER}` : '1.5px solid #d1d5db', background: checked ? `${AMBER}08` : '#fff' }}>
                       <span style={{ width: 16, height: 16, borderRadius: '50%', border: `2px solid ${checked ? AMBER : '#d1d5db'}`, background: checked ? AMBER : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                         {checked && <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#fff' }} />}
                       </span>
                       <span style={{ flex: 1, fontFamily: F, fontSize: 13, color: '#111' }}>{v.name}</span>
-                      {v.price_delta !== 0 && <span style={{ fontFamily: MONO, fontSize: 12, color: '#6b7280' }}>{v.price_delta > 0 ? '+' : ''}{clp(v.price_delta)}</span>}
+                      {v.price_delta !== 0 && <span style={{ fontFamily: MONO, fontSize: 12, color: '#4b5563' }}>{v.price_delta > 0 ? '+' : ''}{clp(v.price_delta)}</span>}
                     </button>
                   )
                 })}
@@ -811,14 +811,14 @@ function ModifiersOverlay({ product, groups, onAdd, onClose }: {
           ))}
         </div>
         {/* Footer */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', borderTop: '1px solid #e5e7eb' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', borderTop: '1px solid #d1d5db' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <button onClick={() => setQty(q => Math.max(1, q - 1))} style={{ width: 30, height: 30, borderRadius: 8, border: '1px solid #e5e7eb', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: '#6b7280' }}>−</button>
+            <button onClick={() => setQty(q => Math.max(1, q - 1))} style={{ width: 30, height: 30, borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: '#4b5563' }}>−</button>
             <span style={{ width: 24, textAlign: 'center', fontFamily: F, fontWeight: 800, fontSize: 15 }}>{qty}</span>
-            <button onClick={() => setQty(q => q + 1)} style={{ width: 30, height: 30, borderRadius: 8, border: '1px solid #e5e7eb', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: '#6b7280' }}>+</button>
+            <button onClick={() => setQty(q => q + 1)} style={{ width: 30, height: 30, borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: '#4b5563' }}>+</button>
           </div>
           <button onClick={() => { if (canAdd) onAdd(optionsFlat, qty) }} disabled={!canAdd}
-            style={{ flex: 1, padding: '11px', borderRadius: 10, border: 'none', fontFamily: F, fontSize: 14, fontWeight: 800, cursor: canAdd ? 'pointer' : 'default', background: canAdd ? AMBER : '#e5e7eb', color: canAdd ? '#fff' : '#9ca3af' }}>
+            style={{ flex: 1, padding: '11px', borderRadius: 10, border: 'none', fontFamily: F, fontSize: 14, fontWeight: 800, cursor: canAdd ? 'pointer' : 'default', background: canAdd ? AMBER : '#d1d5db', color: canAdd ? '#fff' : '#4b5563' }}>
             {canAdd ? `Agregar — ${clp(unitPrice * qty)}` : 'Selecciona una opcion'}
           </button>
         </div>
