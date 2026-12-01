@@ -73,7 +73,7 @@ export async function GET(req: NextRequest) {
             : null;
           // Secciones del POS visibles para este usuario (null = todas).
           const memberPos = Array.isArray(s.posSections) ? (s.posSections as string[]) : null;
-          return { ...rest, menuSections: memberSections, posSections: memberPos, branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null, fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null, hasToteat: !!toteatApiToken, isDemo: !!isDemo, hasControl: !!controlEnabled, hasFinancial: true };
+          return { ...rest, menuSections: memberSections, posSections: memberPos, branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null, fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null, faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null, hasToteat: !!toteatApiToken, isDemo: !!isDemo, hasControl: !!controlEnabled, hasFinancial: true };
         });
 
       return NextResponse.json({
@@ -106,6 +106,7 @@ export async function GET(req: NextRequest) {
       ...rest,
       branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null,
       fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null,
+      faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null,
       hasToteat: !!toteatApiToken,
       isDemo: !!isDemo,
       hasControl: !!controlEnabled,

@@ -67,7 +67,9 @@ export async function mirrorOnlineOrderToCentro(orderId: string, channel: "web" 
       // cuando hay branchName, si no solo el nombre.
       const originName = (order.restaurant.name || "").trim();
       const brandLabel = originStoreCfg.branchName ? `${originName} · ${originStoreCfg.branchName}` : originName;
-      brandOrigin = { id: order.restaurantId, name: brandLabel, logoUrl: originStoreCfg.storeLogoUrl || order.restaurant.logoUrl || null };
+      // Ícono de la marca en el pill = FAVICON del local (no el logo). Sin favicon → null
+      // (el board muestra la inicial en mayúscula).
+      brandOrigin = { id: order.restaurantId, name: brandLabel, logoUrl: originStoreCfg.faviconUrl || null };
     }
   }
   // Marca el OnlineOrder con el local que lo prepara → su cola de impresión lo imprime

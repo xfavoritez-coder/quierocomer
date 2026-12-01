@@ -11,6 +11,7 @@ export interface PosRestaurant {
   brandSlug?: string | null
   commune?: string | null
   fulfillmentRestaurantId?: string | null
+  faviconUrl?: string | null
   id: string
   name: string
   slug: string
@@ -89,8 +90,8 @@ function init() {
       syncEventsRestaurant(id)
       _state = {
         restaurantId: id,
-        restaurant: rest ? { id: rest.id, name: rest.name, slug: rest.slug, logoUrl: rest.logoUrl ?? null, branchName: (rest as any).branchName ?? null, commune: (rest as any).commune ?? null } : null,
-        restaurants: (data.restaurants as any[]).map((r: any) => ({ id: r.id, name: r.name, slug: r.slug, logoUrl: r.logoUrl ?? null, branchName: r.branchName ?? null, brandSlug: r.brandSlug ?? null, commune: r.commune ?? null, fulfillmentRestaurantId: r.fulfillmentRestaurantId ?? null })),
+        restaurant: rest ? { id: rest.id, name: rest.name, slug: rest.slug, logoUrl: rest.logoUrl ?? null, branchName: (rest as any).branchName ?? null, commune: (rest as any).commune ?? null, faviconUrl: (rest as any).faviconUrl ?? null } : null,
+        restaurants: (data.restaurants as any[]).map((r: any) => ({ id: r.id, name: r.name, slug: r.slug, logoUrl: r.logoUrl ?? null, branchName: r.branchName ?? null, brandSlug: r.brandSlug ?? null, commune: r.commune ?? null, fulfillmentRestaurantId: r.fulfillmentRestaurantId ?? null, faviconUrl: r.faviconUrl ?? null })),
         loading: false,
         posEnabled: rest && typeof rest.posEnabled === "boolean" ? rest.posEnabled : null,
         isOwner: !data.teamMember,
