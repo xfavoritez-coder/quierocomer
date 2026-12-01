@@ -1623,21 +1623,28 @@ function LocalesMap({ googleMapsKey, siblings, tenant, primaryColor }: {
   }, [siblings, tenant.slug, tenant.deliveryConfig.polygonIncluded]);
 
   const pts = useMemo(() => siblings.filter(b => b.lat && b.lng), [siblings]);
+  const hasTenantCoords = !!(tenant.lat && tenant.lng);
   const hasPolygon = tenant.deliveryConfig.polygonIncluded.length >= 3 || allPolygons.length > 0;
-  const hasPoints = pts.length > 0 || tenant.deliveryConfig.origin != null || hasPolygon;
+  const hasAnything = pts.length > 0 || hasTenantCoords || tenant.deliveryConfig.origin != null || hasPolygon;
 
-  // Initialize map ONCE when both Google Maps API and polygons are ready
-  const [mapInitialized, setMapInitialized] = useState(false);
+  // Initialize map — re-init when polygons arrive (they load async)
+  const [mapVersion, setMapVersion] = useState(0);
+  const prevPolygonCount = useRef(0);
   useEffect(() => {
-    if (!mapReady || !containerRef.current || !hasPoints || mapInitialized) return;
-    // Wait for sibling polygons to load (or timeout after 3s) — skip if no siblings
-    if (allPolygons.length === 0 && siblings.length > 0 && tenant.deliveryConfig.polygonIncluded.length < 3) {
-      const timer = setTimeout(() => setMapInitialized(false), 3000); // force init after 3s
-      return () => clearTimeout(timer);
+    if (allPolygons.length > prevPolygonCount.current) {
+      prevPolygonCount.current = allPolygons.length;
+      setMapVersion(v => v + 1);
     }
+  }, [allPolygons.length]);
+
+  useEffect(() => {
+    if (!mapReady || !containerRef.current || !hasAnything) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const G = (window as any).google?.maps;
     if (!G) return;
+
+    // Clear previous map content on re-init
+    if (mapRef.current) { containerRef.current.innerHTML = ""; mapRef.current = null; }
 
     const bounds = new G.LatLngBounds();
     const polyCenter = tenant.deliveryConfig.polygonIncluded.length >= 3
@@ -1700,11 +1707,11 @@ function LocalesMap({ googleMapsKey, siblings, tenant, primaryColor }: {
     }
 
     // Single fitBounds
-    if (allPolygons.length > 0 || pts.length > 1) {
+    if (allPolygons.length > 0 || pts.length > 1 || hasTenantCoords) {
       map.fitBounds(bounds, 30);
     }
-    setMapInitialized(true);
-  }, [mapReady, hasPoints, pts, allPolygons, deliveryAddress, primaryColor, tenant.deliveryConfig.origin, mapInitialized, siblings.length, tenant.faviconUrl, tenant.logoUrl]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, hasAnything, mapVersion, deliveryAddress?.lat, deliveryAddress?.lng]);
 
   // Fullscreen toggle
   const toggleFullscreen = useCallback(() => {
