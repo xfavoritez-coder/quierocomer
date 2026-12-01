@@ -91,9 +91,23 @@ export function serializeOrder(
   const paidByAmount = (o.totalAmount || 0) > 0 && (o.paidAmount || 0) >= (o.totalAmount || 0);
   const paid = paidByStatus || paidByAmount;
   // Pedidos QC: método del OnlineOrder; pedidos Toteat: del rawPayload.
-  const methodLabel =
+  let methodLabel =
     paymentMethodLabel(pay?.paymentMethod, pay?.webpayPaymentType) ||
     toteatPaymentLabel(o.rawPayload);
+  // Efectivo (por cobrar): si el cajero indicó con cuánto paga el cliente o "monto
+  // justo", se agrega a la etiqueta para que el motorista sepa el vuelto a llevar.
+  const cash = (o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload))
+    ? (o.rawPayload as { cashPayment?: { paysWith?: number | null; exact?: boolean; change?: number } }).cashPayment
+    : null;
+  if (!paid && cash && (cash.exact || (cash.paysWith ?? 0) > 0)) {
+    const base = methodLabel || "Efectivo";
+    if (cash.exact) {
+      methodLabel = `${base} · monto justo`;
+    } else if ((cash.paysWith ?? 0) > 0) {
+      const vuelto = (cash.change ?? 0) > 0 ? ` · vuelto $${Number(cash.change).toLocaleString("es-CL")}` : "";
+      methodLabel = `${base} · paga con $${Number(cash.paysWith).toLocaleString("es-CL")}${vuelto}`;
+    }
+  }
 
   return {
     id: o.id,

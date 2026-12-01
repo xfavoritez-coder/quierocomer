@@ -42,10 +42,12 @@ export async function POST(req: NextRequest) {
     const {
       restaurantId, customerName, customerPhone, orderType, deliveryAddress, deliveryAddressParts,
       deliveryLat, deliveryLng, items, notes, paymentMethod, discount, deliveryFee, sendToPos, posNative, tableLabel, covers, garzon,
+      cashPaysWith, cashExact,
     } = body as {
       restaurantId?: string; customerName?: string; customerPhone?: string; orderType?: string;
       deliveryAddress?: string; deliveryAddressParts?: Record<string, string> | null; deliveryLat?: number; deliveryLng?: number; items?: ManualItem[];
       notes?: string; paymentMethod?: string; discount?: number; deliveryFee?: number; sendToPos?: boolean; posNative?: boolean; tableLabel?: string; covers?: number; garzon?: string;
+      cashPaysWith?: number | null; cashExact?: boolean;
     };
 
     // Venta rápida: no requiere nombre del cliente; el nombre es un correlativo
@@ -195,6 +197,25 @@ export async function POST(req: NextRequest) {
     await mirrorOnlineOrderToCentro(order.id, "manual", { force: !!posNative }).catch((e) => {
       console.error("[ecommerce/manual-order] mirror falló", order.id, e);
     });
+
+    // Efectivo: guardar "con cuánto paga" / "monto justo" en el PosOrder para que el
+    // motorista sepa el vuelto (se muestra en su app vía payment_method_label). Solo
+    // aplica a pedidos en efectivo con dato (paga con N o justo).
+    const paysWith = Number(cashPaysWith);
+    if (paymentMethod === "efectivo" && (cashExact === true || (Number.isFinite(paysWith) && paysWith > 0))) {
+      const change = Number.isFinite(paysWith) && paysWith > total ? Math.round(paysWith - total) : 0;
+      const cashPayment = { paysWith: Number.isFinite(paysWith) && paysWith > 0 ? Math.round(paysWith) : null, exact: cashExact === true, change };
+      try {
+        const po = await prisma.posOrder.findUnique({
+          where: { restaurantId_externalId: { restaurantId, externalId: `oo-${order.id}` } },
+          select: { id: true, rawPayload: true },
+        });
+        if (po) {
+          const prev = (po.rawPayload && typeof po.rawPayload === "object" && !Array.isArray(po.rawPayload)) ? (po.rawPayload as Record<string, unknown>) : {};
+          await prisma.posOrder.update({ where: { id: po.id }, data: { rawPayload: { ...prev, cashPayment } as object } });
+        }
+      } catch (e) { console.error("[manual-order] cashPayment", order.id, e); }
+    }
 
     return NextResponse.json({ ok: true, orderId: order.id, orderNumber, displayName: effectiveName, isQuick, pos });
   } catch (e) {

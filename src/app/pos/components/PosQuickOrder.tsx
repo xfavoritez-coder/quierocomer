@@ -86,6 +86,9 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const custTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const nameAutofilled = useRef(false)
   const [payMethod, setPayMethod] = useState<PayMethod>('efectivo')
+  // Efectivo: con cuánto paga el cliente (para el vuelto) o "efectivo justo".
+  const [cashPaysWith, setCashPaysWith] = useState('')
+  const [cashExact, setCashExact] = useState(false)
   const [deliveryFee, setDeliveryFee] = useState(0)
   const [deliveryMsg, setDeliveryMsg] = useState('')
   const [deliveryLoading, setDeliveryLoading] = useState(false)
@@ -272,6 +275,8 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
           orderType: saleType,
           deliveryAddress: saleType === 'DELIVERY' ? [address, addressRef].filter(Boolean).join(', ') : null,
           paymentMethod: saleType === 'QUICK' ? 'efectivo' : (payMethod === 'debito' || payMethod === 'credito' ? 'tarjeta' : payMethod),
+          // Efectivo (no QUICK): con cuánto paga el cliente / monto justo → para el vuelto del motorista.
+          ...(saleType !== 'QUICK' && payMethod === 'efectivo' ? { cashPaysWith: !cashExact && Number(cashPaysWith) > 0 ? Number(cashPaysWith) : null, cashExact } : {}),
           discount,
           deliveryFee: fee,
           notes: accomNote || null,
@@ -437,11 +442,44 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
           {/* Payment */}
           <div>
             <label style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>Medio de pago</label>
+            {/* Efectivo: fila completa (al elegirlo aparece el cuadro de "con cuánto paga") */}
+            <button onClick={() => setPayMethod('efectivo')}
+              style={{
+                width: '100%', padding: '9px 6px', borderRadius: 8, fontFamily: F, fontSize: 12, fontWeight: 700, cursor: 'pointer', marginBottom: 5,
+                border: payMethod === 'efectivo' ? `2px solid ${AMBER}` : '1.5px solid var(--line)',
+                background: payMethod === 'efectivo' ? `${AMBER}12` : 'var(--surface)',
+                color: payMethod === 'efectivo' ? AMBER : 'var(--ink-3)',
+              }}
+            >Efectivo</button>
+            {payMethod === 'efectivo' && (
+              <div style={{ padding: 10, borderRadius: 8, border: '1.5px solid var(--line)', background: 'var(--surface-2, var(--surface))', marginBottom: 5, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: F, fontSize: 13, fontWeight: 600, color: 'var(--ink-2)', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={cashExact} onChange={e => { setCashExact(e.target.checked); if (e.target.checked) setCashPaysWith('') }} style={{ width: 16, height: 16, accentColor: AMBER }} />
+                  Paga con el monto justo (sin vuelto)
+                </label>
+                {!cashExact && (
+                  <>
+                    <label style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: 'var(--ink-3)' }}>¿Con cuánto paga? <span style={{ fontWeight: 500 }}>(opcional, para el vuelto)</span></label>
+                    <div style={{ display: 'flex', alignItems: 'center', borderRadius: 8, border: '1.5px solid var(--line)', background: 'var(--surface)', overflow: 'hidden' }}>
+                      <span style={{ paddingLeft: 12, paddingRight: 4, fontFamily: F, fontSize: 14, color: 'var(--ink-3)' }}>$</span>
+                      <input value={cashPaysWith ? Number(cashPaysWith).toLocaleString('es-CL') : ''} onChange={e => setCashPaysWith(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder="20.000"
+                        style={{ flex: 1, padding: '9px 12px 9px 0', border: 'none', background: 'transparent', color: 'var(--ink)', fontFamily: F, fontSize: 14, outline: 'none', minWidth: 0 }} />
+                    </div>
+                    {Number(cashPaysWith) > 0 && (
+                      Number(cashPaysWith) >= total
+                        ? <span style={{ fontFamily: F, fontSize: 12, fontWeight: 700, color: 'var(--jade)' }}>Vuelto: ${(Number(cashPaysWith) - total).toLocaleString('es-CL')}</span>
+                        : <span style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: '#ef4444' }}>El monto es menor al total (${total.toLocaleString('es-CL')})</span>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+            {/* Débito / Crédito / Transferencia */}
             <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-              {([['efectivo', 'Efectivo'], ['debito', 'Debito'], ['credito', 'Credito'], ['transferencia', 'Transferencia']] as [PayMethod, string][]).map(([m, label]) => (
+              {([['debito', 'Debito'], ['credito', 'Credito'], ['transferencia', 'Transferencia']] as [PayMethod, string][]).map(([m, label]) => (
                 <button key={m} onClick={() => setPayMethod(m)}
                   style={{
-                    flex: '1 1 calc(50% - 4px)', padding: '8px 6px', borderRadius: 8, fontFamily: F, fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                    flex: '1 1 calc(33.33% - 4px)', padding: '8px 6px', borderRadius: 8, fontFamily: F, fontSize: 12, fontWeight: 600, cursor: 'pointer',
                     border: payMethod === m ? `2px solid ${AMBER}` : '1.5px solid var(--line)',
                     background: payMethod === m ? `${AMBER}12` : 'var(--surface)',
                     color: payMethod === m ? AMBER : 'var(--ink-3)',
