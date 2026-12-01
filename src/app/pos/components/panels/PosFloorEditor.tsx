@@ -52,6 +52,10 @@ export default function PosFloorEditor({ restaurantId }: { restaurantId: string 
   const [loaded, setLoaded] = useState(false)
   const [filterSector, setFilterSector] = useState<string | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
+  // Auto-seleccionar primer sector
+  useEffect(() => {
+    if (sectors.length > 0 && !filterSector) setFilterSector(sectors[0].id)
+  }, [sectors, filterSector])
   const canvasRef = useRef<HTMLDivElement>(null)
   // Ancho REAL del canvas (el elemento es responsive: width:100%, maxWidth:cfg.canvasW).
   // Si usáramos cfg.canvasW (800) para la grilla pero el contenedor es más angosto, las
@@ -331,16 +335,11 @@ export default function PosFloorEditor({ restaurantId }: { restaurantId: string 
         {/* Sector filter + fullscreen */}
         <div style={{ position: 'absolute', top: 8, left: 8, right: 8, display: 'flex', justifyContent: 'space-between', zIndex: 5 }}>
           <div style={{ display: 'flex', gap: 4 }}>
-            {sectors.length > 0 && (
-              <>
-                <button onClick={() => setFilterSector(null)} style={{ fontFamily: F, fontSize: '0.6rem', fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: !filterSector ? 'var(--ink)' : 'var(--surface)', color: !filterSector ? '#fff' : 'var(--ink-3)', border: '1px solid var(--line)', cursor: 'pointer' }}>Todos</button>
-                {sectors.map(s => (
-                  <button key={s.id} onClick={() => setFilterSector(filterSector === s.id ? null : s.id)} style={{ fontFamily: F, fontSize: '0.6rem', fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: filterSector === s.id ? `${sectorColor.get(s.id)}30` : 'var(--surface)', color: sectorColor.get(s.id), border: `1px solid ${filterSector === s.id ? sectorColor.get(s.id) : 'var(--line)'}`, cursor: 'pointer' }}>
-                    {s.name}
-                  </button>
-                ))}
-              </>
-            )}
+            {sectors.length > 0 && sectors.map(s => (
+              <button key={s.id} onClick={() => setFilterSector(s.id)} style={{ fontFamily: F, fontSize: '0.6rem', fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: filterSector === s.id ? `${sectorColor.get(s.id)}30` : 'var(--surface)', color: sectorColor.get(s.id), border: `1px solid ${filterSector === s.id ? sectorColor.get(s.id) : 'var(--line)'}`, cursor: 'pointer' }}>
+                {s.name}
+              </button>
+            ))}
           </div>
           <button onClick={() => setFullscreen(!fullscreen)} style={{ fontFamily: F, fontSize: '0.6rem', fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--surface)', color: 'var(--ink-2)', border: '1px solid var(--line)', cursor: 'pointer' }}>
             {fullscreen ? '✕ Cerrar' : '⛶ Expandir'}

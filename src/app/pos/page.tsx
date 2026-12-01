@@ -391,6 +391,10 @@ export default function PosHomePage() {
 
   const [logoSpin, setLogoSpin] = useState(false)
   const [floorSector, setFloorSector] = useState<string | null>(null)
+  // Auto-seleccionar primer sector si hay sectores
+  useEffect(() => {
+    if (sectors.length > 0 && !floorSector) setFloorSector(sectors[0].id)
+  }, [sectors, floorSector])
   const [tab, setTab] = useState<Tab>(() => {
     if (typeof window === 'undefined') return 'todos'
     const t = new URLSearchParams(window.location.search).get('tab')

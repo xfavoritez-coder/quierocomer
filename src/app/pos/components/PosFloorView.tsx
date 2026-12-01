@@ -253,21 +253,10 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
       {/* Sector pills */}
       {sectors.length > 0 && (
         <div style={{ display: 'flex', gap: 6, padding: '0 4px', flexWrap: 'wrap' }}>
-          <button
-            onClick={() => onSectorChange?.(null)}
-            style={{
-              padding: '5px 14px', borderRadius: 20, cursor: 'pointer',
-              fontFamily: F, fontSize: '0.72rem', fontWeight: 700,
-              background: !activeSector ? 'var(--ink, #111)' : 'var(--surface, #fff)',
-              color: !activeSector ? '#fff' : 'var(--ink-3, #888)',
-              border: '1px solid var(--line, #e5e5e5)',
-              transition: 'all .15s',
-            }}
-          >Todos</button>
           {sectors.map(s => (
             <button
               key={s.id}
-              onClick={() => onSectorChange?.(activeSector === s.id ? null : s.id)}
+              onClick={() => onSectorChange?.(s.id)}
               style={{
                 padding: '5px 14px', borderRadius: 20, cursor: 'pointer',
                 fontFamily: F, fontSize: '0.72rem', fontWeight: 700,
