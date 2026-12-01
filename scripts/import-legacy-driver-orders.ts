@@ -56,8 +56,14 @@ async function main() {
   const data: any[] = []
   for (const r of rows) {
     const name = String(r.assigned_to ?? '').trim()
+    const prov = String(r.courier_provider ?? '').trim().toLowerCase()
     const driverId = byName.get(name.toLowerCase())
-    if (!driverId) { skippedByName[name || '(vacío)'] = (skippedByName[name || '(vacío)'] || 0) + 1; continue }
+    // Externos (couriers sin Driver propio): PedidosYa literal, o courier uber/pedidosya.
+    const isExterno = !driverId && (name.toLowerCase() === 'pedidosya' || prov === 'uber' || prov === 'pedidosya')
+    if (!driverId && !isExterno) { skippedByName[name || '(vacío)'] = (skippedByName[name || '(vacío)'] || 0) + 1; continue }
+    // Para que el endpoint matchee @uber/@pedidosya: el id de courier no debe ser null.
+    const uberId = r.uber_delivery_id ? String(r.uber_delivery_id) : (prov === 'uber' ? `legacy-uber-d${r.d_id}` : undefined)
+    const pyaId = r.pya_shipping_id ? String(r.pya_shipping_id) : (prov === 'pedidosya' ? `legacy-pya-d${r.d_id}` : undefined)
     const createdAt = chileToUtc(r.created_at) || chileToUtc(r.delivered_at) || new Date()
     const deliveredAt = chileToUtc(r.delivered_at)
     data.push({
@@ -71,6 +77,8 @@ async function main() {
       opsDispatchedAt: chileToUtc(r.dispatched_at),
       isDelivery: true,
       isAssigned: true,
+      uberDeliveryId: uberId,
+      pyaShippingId: pyaId,
       saleType: String(r.sale_type || 'delivery'),
       customerName: String(r.customer_name || ''),
       customerPhone: String(r.customer_phone || ''),
@@ -86,21 +94,24 @@ async function main() {
       // El extra por REENVÍO cuenta como delivery adicional (igual que propinas_admin).
       deliveryFee: toInt(r.delivery_fee ?? r.d_delivery_fee ?? r.o_delivery_fee) + toInt(r.resend_extra),
       currency: String(r.currency || 'CLP'),
-      assignedDriverId: driverId,
+      assignedDriverId: driverId || null,
       assignedTo: name,
       items: parseItems(r.items_json) ?? undefined,
       orderReference: r.order_reference ? String(r.order_reference) : null,
       vendorName: r.vendor_name ? String(r.vendor_name) : null,
       completedAt: chileToUtc(r.completed_at) || deliveredAt,
       createdAt,
-      rawPayload: { legacy: true, source: 'deliveryhandroll', d_id: r.d_id, order_id: r.order_id, o_external_id: r.o_external_id ?? null, real_tip: toInt(r.real_tip), resend_extra: toInt(r.resend_extra) },
+      rawPayload: { legacy: true, source: 'deliveryhandroll', d_id: r.d_id, order_id: r.order_id, o_external_id: r.o_external_id ?? null, real_tip: toInt(r.real_tip), resend_extra: toInt(r.resend_extra), courier_provider: prov || null },
     })
   }
 
   console.log(`\nMapeadas ${data.length} entregas a repartidores conocidos.`)
   console.log('Omitidas (sin repartidor en la BD nueva):', skippedByName)
   const perDriver: Record<string, number> = {}
-  for (const d of data) perDriver[d.assignedTo] = (perDriver[d.assignedTo] || 0) + 1
+  for (const d of data) {
+    const label = d.assignedDriverId ? d.assignedTo : (d.assignedTo || (d.uberDeliveryId ? '@uber' : d.pyaShippingId ? '@pedidosya' : '(externo)')) + ' [externo]'
+    perDriver[label] = (perDriver[label] || 0) + 1
+  }
   console.log('Por repartidor:', perDriver)
 
   if (dry) { console.log('\n[dry] no se escribió nada.'); return }
