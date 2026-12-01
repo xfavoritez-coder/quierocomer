@@ -157,7 +157,7 @@ const inputStyle: React.CSSProperties = {
 export default function OrderCheckout({ restaurantName, restaurantSlug, orderingConfig, onBack, onClose, orderingMode }: Props) {
   const { items, total, clearCart } = useCart();
   const { delivery, minAmount, waitTime, note, address, phone, paymentMethods = ["efectivo", "transferencia", "tarjeta"] } = orderingConfig;
-  const isPanelMode = orderingMode === "panel";
+  const isPanelMode = false; // Panel mode eliminado — solo WhatsApp
 
   const showPickup = delivery === "PICKUP" || delivery === "BOTH";
   const showDelivery = delivery === "DELIVERY" || delivery === "BOTH";

@@ -509,46 +509,8 @@ export default function PedirOnlinePage() {
       {/* Config */}
       <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: "20px 18px", marginBottom: 16 }}>
 
-        {/* Modo de recepción */}
-        <Field label="Cómo recibes los pedidos">
-          <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-            {([
-              { value: "whatsapp" as const, label: "WhatsApp", emoji: "💬" },
-              { value: "panel" as const, label: "Panel online", emoji: "📋" },
-            ]).map(opt => {
-              const active = orderingMode === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  onClick={() => changeOrderingMode(opt.value)}
-                  disabled={savingMode}
-                  style={{
-                    flex: 1, padding: "10px 8px", borderRadius: 10, cursor: savingMode ? "wait" : "pointer",
-                    background: active ? "rgba(244,166,35,0.12)" : "var(--adm-input)",
-                    border: active ? `1px solid rgba(244,166,35,0.4)` : "1px solid transparent",
-                    color: active ? GOLD : "var(--adm-text3)",
-                    fontFamily: F, fontSize: "0.78rem", fontWeight: active ? 700 : 500,
-                    transition: "all 0.15s", opacity: savingMode && !active ? 0.5 : 1,
-                  }}
-                >
-                  {opt.emoji} {opt.label}
-                </button>
-              );
-            })}
-          </div>
-          {orderingMode === "whatsapp" ? (
-            <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: 0, lineHeight: 1.5 }}>
-              El cliente verifica el pedido y lo envía por WhatsApp. Tú lo recibes ahí.
-            </p>
-          ) : (
-            <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: 0, lineHeight: 1.5 }}>
-              El cliente confirma el pedido digitalmente. Tú lo recibes en esta pantalla en tiempo real, puedes gestionar estados y el cliente recibe email cuando su pedido está listo.
-            </p>
-          )}
-        </Field>
-
-        {/* WhatsApp destino (solo en modo whatsapp) */}
-        {orderingMode === "whatsapp" && (
+        {/* WhatsApp destino */}
+        {(
         <Field
           label={t("ordering_whatsapp")}
           hint={t("ordering_whatsapp_hint")}
