@@ -459,7 +459,7 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
       where: { restaurantId: restaurant.id, published: true },
       orderBy: { position: "asc" },
       select: { id: true, slug: true, title: true, pageType: true, externalUrl: true, content: true, position: true, published: true, seoTitle: true, seoDescription: true, ogImageUrl: true },
-    })).map(p => ({ ...p, pageType: p.pageType as "external_link" | "content", content: (Array.isArray(p.content) ? p.content : []) as import("./page-blocks").PageBlock[] })),
+    })).map(p => ({ ...p, pageType: p.pageType as "external_link" | "content", content: (Array.isArray(p.content) ? p.content : []) as unknown as import("./page-blocks").PageBlock[] })),
   };
 }
 
