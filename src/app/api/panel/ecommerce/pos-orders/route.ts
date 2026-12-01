@@ -403,10 +403,17 @@ export async function PATCH(req: NextRequest) {
     const prevRaw = (order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload))
       ? (order.rawPayload as Record<string, unknown>) : {};
     const rawPayload = { ...prevRaw, posCancel: { reason: reason || "Anulado en el POS", at: new Date().toISOString() } };
-    const updated = await prisma.posOrder.update({
-      where: { id },
-      data: { posStatus: "canceled", rawPayload },
-    });
+    let updated;
+    try {
+      updated = await prisma.posOrder.update({
+        where: { id },
+        data: { posStatus: "canceled", rawPayload },
+      });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error("[pos-orders cancel] update falló", id, msg);
+      return NextResponse.json({ error: `No se pudo anular: ${msg.slice(0, 300)}` }, { status: 500 });
+    }
     void syncOnlineOrderFromPos(updated).catch(() => {});
     // Pedido de Uber Eats: avisar a Uber. Código de rechazo enumerado desde la UI
     // (body.denyReason) con fallback "OTHER". Se intenta DENY (si aún no aceptado);
