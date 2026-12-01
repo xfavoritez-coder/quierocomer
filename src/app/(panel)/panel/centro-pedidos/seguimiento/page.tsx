@@ -156,7 +156,12 @@ export default function SeguimientoPage() {
           if (row.opsStage !== "out_for_delivery" || row.posStatus === "canceled") { scheduleRefetch(); return; }
           setOrders((prev) => {
             if (!prev.some((o) => o.id === row.id)) { scheduleRefetch(); return prev; }
-            return prev.map((o) => (o.id === row.id ? { ...o, driverLat: row.lastLat ?? o.driverLat, driverLng: row.lastLng ?? o.driverLng, lastPingAt: row.trackingLastPingAt ?? o.lastPingAt } : o));
+            // Ping GPS del repartidor propio (lastLat/lng) o ubicación del courier
+            // externo (courier.location, p. ej. Uber Eats) → mueve el marcador.
+            const cLoc = row.courier && typeof row.courier === "object" ? (row.courier as any).location : null;
+            const cLat = cLoc && typeof cLoc.lat === "number" ? cLoc.lat : null;
+            const cLng = cLoc && typeof cLoc.lng === "number" ? cLoc.lng : null;
+            return prev.map((o) => (o.id === row.id ? { ...o, driverLat: row.lastLat ?? cLat ?? o.driverLat, driverLng: row.lastLng ?? cLng ?? o.driverLng, lastPingAt: row.trackingLastPingAt ?? o.lastPingAt } : o));
           });
         } else { scheduleRefetch(); }
       })
