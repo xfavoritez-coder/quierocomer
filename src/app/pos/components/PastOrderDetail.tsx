@@ -296,7 +296,7 @@ export default function PastOrderDetail({
   async function handleCancelOrder(reason?: string) {
     setCancelBusy(true)
     try {
-      const r = await fetch('/api/panel/ecommerce/pos-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, id: order.id, action: 'cancel', reason: (reason && reason.trim()) || 'Anulado en el POS' }) })
+      const r = await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, id: order.id, action: 'cancel', reason: (reason && reason.trim()) || 'Anulado en el POS' }) })
       if (!r.ok) { const d = await r.json().catch(() => ({})); window.alert(d.error || 'No se pudo anular el pedido'); return }
       setCanceledLocal(true)
       onRefresh?.()
