@@ -174,7 +174,9 @@ export async function POST(req: NextRequest) {
     let deliveryFee = 0;
     if (isDelivery) {
       const dcfg = parseDeliveryConfig(restaurant.ecommerceDeliveryConfig);
-      if (dcfg.mode === "distance") {
+      const zones = parseDeliveryZones(restaurant.ecommerceDeliveryZones).filter((z) => z.active);
+      const effectiveDistance = dcfg.mode === "distance" || (dcfg.mode === "zones" && zones.length === 0 && dcfg.polygonIncluded.length >= 3);
+      if (effectiveDistance) {
         // Recalcular el fee desde la ubicación (no confiar en el cliente).
         if (!Number.isFinite(Number(deliveryLat)) || !Number.isFinite(Number(deliveryLng))) {
           return NextResponse.json({ error: "Falta la ubicación de entrega" }, { status: 400 });
