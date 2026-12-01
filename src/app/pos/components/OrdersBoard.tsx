@@ -12,6 +12,7 @@ import { LiveClock, FrozenClock } from './OrderClock'
 import DelifastTracking, { DelifastStatusPill } from './DelifastTracking'
 import UberTracking from './UberTracking'
 import UberDirectTracking, { isUberDirectCourier, UberDirectStatusPill } from './UberDirectTracking'
+import PedidosYaTracking from './PedidosYaTracking'
 import { playDelifastWarning } from '../lib/orderSound'
 import { supabase } from '@/lib/supabase'
 import CustomerOrdersDrawer, { CustomerOrdersContent } from './CustomerOrdersDrawer'
@@ -1268,6 +1269,9 @@ export function OrderDetailPanel({
               ? <UberTracking key={order.id} order={order} ribbon />
               : isUberDirectCourier(order.courier)
               ? <UberDirectTracking key={order.id} order={order} ribbon />
+              : !!order.pyaShippingId
+              // PedidosYa: seguimiento propio (repartidor + ETA + PIN, por polling).
+              ? <PedidosYaTracking key={order.id} order={order} restaurantId={order._branchId || restaurantId} ribbon />
               : (!!order.assignedDriverId && !order.delifastVentaId && !order.uberDeliveryId && !order.pyaShippingId)
               // Repartidor PROPIO (app QuieroComer Delivery): ribbon propio (no Delifast).
               ? (() => {

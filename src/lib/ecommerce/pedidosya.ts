@@ -4,6 +4,8 @@
 //  header Authorization (NO bearer). Base courier-api.pedidosya.com.
 // ═══════════════════════════════════════════════════════════
 
+import { prisma } from "@/lib/prisma";
+
 export interface PyaCreds {
   apiToken: string;
   base: string;
@@ -15,7 +17,7 @@ export interface PyaCreds {
 const DEFAULT_BASE = "https://courier-api.pedidosya.com";
 
 /** Lee las credenciales de PedidosYa del ecommerceConfig del local. */
-export function pyaSettingsFor(restaurant: { ecommerceConfig?: unknown; name?: string; address?: string | null; phone?: string | null; whatsapp?: string | null } | null): PyaCreds {
+export function pyaSettingsFor(restaurant: { ecommerceConfig?: unknown; name?: string | null; address?: string | null; phone?: string | null; whatsapp?: string | null } | null): PyaCreds {
   const cfg = (restaurant?.ecommerceConfig && typeof restaurant.ecommerceConfig === "object" ? (restaurant.ecommerceConfig as any) : {}) || {};
   const p = cfg.pedidosya || {};
   const s = p.store || {};
@@ -48,8 +50,75 @@ export interface PyaCourier {
   fee: number | null;
   courierName: string | null;
   courierPhone: string | null;
+  courierPhoto?: string | null;
+  courierVehicle?: string | null;
+  pickupEta?: string | null;  // ETA al local (retiro)
+  dropoffEta?: string | null; // ETA al cliente
+  pin?: string | null;        // PIN de 4 dígitos que el cliente da al repartidor
   location: { lat: number; lng: number } | null;
   updatedAt: string;
+}
+
+function pyaVehicleLabel(t: string): string {
+  const m: Record<string, string> = { bike: "Bici", bicycle: "Bici", motorbike: "Moto", motorcycle: "Moto", motorcycle_scooter: "Moto", scooter: "Scooter", car: "Auto", walking: "A pie", walk: "A pie" };
+  const k = t.toLowerCase();
+  return m[k] || (t.charAt(0).toUpperCase() + t.slice(1));
+}
+
+/**
+ * Refresca en vivo el repartidor de un envío PedidosYa consultando su API
+ * (polling; PedidosYa NO empuja ubicación por webhook). Trae nombre/teléfono/foto
+ * (GET /v3/shippings/{id}), ubicación + vehículo + ETAs (/tracking) y el PIN de
+ * entrega (/proofOfDelivery/pin, 404 si aún no está). Portado de courier_status.php
+ * y pya_pin.php del app viejo. Devuelve el courier mergeado sobre `prev`.
+ */
+export async function pyaRefreshCourier(creds: PyaCreds, shippingId: string, prev?: Partial<PyaCourier>): Promise<Partial<PyaCourier>> {
+  const H = { Authorization: creds.apiToken, Accept: "application/json" } as Record<string, string>;
+  const get = async (path: string): Promise<any> => {
+    try {
+      const res = await fetch(`${creds.base}/v3/shippings/${encodeURIComponent(shippingId)}${path}`, { headers: H, signal: AbortSignal.timeout(8000) });
+      const j = await res.json().catch(() => ({}));
+      return { ok: res.ok, status: res.status, body: j };
+    } catch { return { ok: false, status: 0, body: {} }; }
+  };
+  const out: Partial<PyaCourier> = { ...prev, provider: "pya", deliveryId: shippingId, updatedAt: new Date().toISOString() };
+
+  // 1) Detalle del envío → courier (nombre/teléfono/foto), estado, tracking url, fee.
+  const ship = await get("");
+  if (ship.ok) {
+    const s = ship.body || {};
+    const c = (s.courier || s.driver || {}) as any;
+    const nm = `${c.name || ""} ${c.lastName || c.last_name || ""}`.trim();
+    if (nm) out.courierName = nm;
+    if (c.phone || c.phoneNumber) out.courierPhone = String(c.phone || c.phoneNumber);
+    if (c.photo || c.image || c.picture) out.courierPhoto = String(c.photo || c.image || c.picture);
+    if (s.status) out.status = String(s.status);
+    if (s.shareLocationUrl || s.trackingUrl) out.trackingUrl = s.shareLocationUrl || s.trackingUrl;
+    const fee = pyaExtractFee(s); if (fee != null) out.fee = fee;
+  }
+
+  // 2) Tracking → ubicación en vivo, nombre/vehículo, ETAs. Al completarse PedidosYa
+  //    devuelve lat/lng=0 y "Order Completed" (placeholders) → no los pisamos.
+  const trk = await get("/tracking");
+  if (trk.ok) {
+    const t = trk.body || {};
+    const pos = t.courier || t.location || t;
+    const la = Number(pos?.latitude ?? pos?.lat);
+    const ln = Number(pos?.longitude ?? pos?.lng);
+    if (Number.isFinite(la) && Number.isFinite(ln) && !(la === 0 && ln === 0)) out.location = { lat: la, lng: ln };
+    const dn = String(t.deliveryName || "").trim();
+    if (dn && dn.toLowerCase() !== "order completed") out.courierName = dn;
+    const dt = String(t.deliveryTransport || "").trim();
+    if (dt && dt.toLowerCase() !== "order completed") out.courierVehicle = pyaVehicleLabel(dt);
+    out.pickupEta = t.estimatedPickUpTime ?? t.pickupEta ?? t.estimatedPickupTime ?? t.pickup?.eta ?? out.pickupEta ?? null;
+    out.dropoffEta = t.estimatedDropOffTime ?? t.dropoffEta ?? t.estimatedDeliveryTime ?? t.dropoff?.eta ?? out.dropoffEta ?? null;
+  }
+
+  // 3) PIN de entrega (404 = aún no disponible: repartidor no asignado / no en camino).
+  const pinRes = await get("/proofOfDelivery/pin");
+  if (pinRes.ok && pinRes.body?.pin) out.pin = String(pinRes.body.pin).trim();
+
+  return out;
 }
 
 function waypoint(type: "PICK_UP" | "DROP_OFF", name: string, phone: string, address: string, city?: string, lat?: number | null, lng?: number | null, notes?: string) {
@@ -157,4 +226,25 @@ export function pyaStatusToOps(status: string): "out_for_delivery" | "delivered"
   if (s === "COMPLETED" || s === "DELIVERED") return "delivered";
   if (s === "CANCELLED" || s === "CANCELED" || s === "EXPIRED") return "canceled";
   return null; // CONFIRMED | IN_PROGRESS | NEAR_PICKUP → sin cambio de etapa
+}
+
+/** Refresca el courier de un envío PedidosYa (polling) y lo PERSISTE en el
+ *  PosOrder. `minAgeMs` evita reconsultar si el courier se refrescó hace poco
+ *  (el mapa y el detalle pollean en paralelo). Devuelve el courier mergeado. */
+export async function pyaRefreshAndPersist(
+  order: { id: string; pyaShippingId: string | null; courier?: unknown; restaurant?: { ecommerceConfig?: unknown; name?: string | null; address?: string | null; phone?: string | null; whatsapp?: string | null } | null },
+  opts?: { minAgeMs?: number },
+): Promise<Partial<PyaCourier> | null> {
+  if (!order.pyaShippingId) return null;
+  const prev = (order.courier && typeof order.courier === "object" && !Array.isArray(order.courier)) ? (order.courier as Partial<PyaCourier>) : {};
+  const minAge = opts?.minAgeMs ?? 0;
+  if (minAge > 0 && prev.updatedAt) {
+    const age = Date.now() - Date.parse(prev.updatedAt);
+    if (Number.isFinite(age) && age >= 0 && age < minAge) return prev;
+  }
+  const creds = pyaSettingsFor(order.restaurant || null);
+  if (!creds.apiToken) return prev;
+  const merged = await pyaRefreshCourier(creds, order.pyaShippingId, prev);
+  await prisma.posOrder.update({ where: { id: order.id }, data: { courier: merged as object } }).catch(() => { /* la próxima lectura reintenta */ });
+  return merged;
 }

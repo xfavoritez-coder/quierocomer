@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
-import { pyaSettingsFor, pyaCreateShipping, pyaCancelShipping } from "@/lib/ecommerce/pedidosya";
+import { pyaSettingsFor, pyaCreateShipping, pyaCancelShipping, pyaRefreshAndPersist } from "@/lib/ecommerce/pedidosya";
 import { chargeWallet, refundWallet } from "@/lib/ecommerce/deliveryWallet";
 import { getSurchargeTiers, computeSurcharge } from "@/lib/ecommerce/deliverySurcharge";
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
@@ -18,6 +18,19 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
   }
   const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ownerId: true } });
   return r?.ownerId === panelId;
+}
+
+/** GET → refresca en vivo el repartidor PedidosYa (ubicación, nombre, vehículo,
+ *  ETAs, PIN) y lo devuelve. ?restaurantId=&id= */
+export async function GET(req: NextRequest) {
+  const restaurantId = req.nextUrl.searchParams.get("restaurantId") || "";
+  const id = req.nextUrl.searchParams.get("id") || "";
+  if (!restaurantId || !id) return NextResponse.json({ error: "Faltan datos" }, { status: 400 });
+  if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  const order = await prisma.posOrder.findUnique({ where: { id }, select: { id: true, pyaShippingId: true, courier: true, restaurant: { select: { ecommerceConfig: true, name: true, address: true, phone: true, whatsapp: true } } } });
+  if (!order || !order.pyaShippingId) return NextResponse.json({ courier: null });
+  const courier = await pyaRefreshAndPersist(order);
+  return NextResponse.json({ courier });
 }
 
 /** POST → solicita envío PedidosYa para un PosOrder. Body { restaurantId, id } */

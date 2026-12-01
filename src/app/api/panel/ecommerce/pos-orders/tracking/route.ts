@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
 import { geocodePosOrders } from "@/lib/ecommerce/geocode";
 import { parseDeliveryConfig } from "@/lib/ecommerce/delivery";
+import { pyaRefreshAndPersist } from "@/lib/ecommerce/pedidosya";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,6 +48,19 @@ export async function GET(req: NextRequest) {
     include: { assignedDriver: { select: { displayName: true, photoUrl: true } } },
   });
 
+  // Repartidores PedidosYa: PedidosYa NO empuja ubicación por webhook → la
+  // consultamos a su API (throttle 12s) para pintar al repartidor en el mapa en
+  // vivo, igual que Uber. Actualiza order.courier en memoria + lo persiste.
+  const restForPya = { ecommerceConfig: restaurant?.ecommerceConfig, name: restaurant?.name, address: restaurant?.address, phone: null, whatsapp: null };
+  await Promise.all(
+    orders.filter((o) => o.pyaShippingId && o.opsStage !== "delivered").map(async (o) => {
+      try {
+        const c = await pyaRefreshAndPersist({ id: o.id, pyaShippingId: o.pyaShippingId, courier: o.courier, restaurant: restForPya }, { minAgeMs: 12000 });
+        if (c) (o as unknown as { courier: unknown }).courier = c;
+      } catch { /* la próxima vuelta reintenta */ }
+    }),
+  );
+
   // Un pedido con dirección pero sin monto de delivery se toma como retiro
   // (no lleva casa del cliente en el mapa).
   const isDeliveryOrder = (o: { isDelivery: boolean; deliveryFee: number }) => o.isDelivery && o.deliveryFee > 0;
@@ -59,7 +73,7 @@ export async function GET(req: NextRequest) {
     : new Map<string, { lat: number; lng: number }>();
 
   const items = orders.map((o) => {
-    const courier = o.courier as { status?: string; trackingUrl?: string; source?: string; name?: string; location?: { lat?: number; lng?: number } | null } | null;
+    const courier = o.courier as { status?: string; trackingUrl?: string; source?: string; name?: string; courierName?: string; location?: { lat?: number; lng?: number } | null } | null;
     const courierName = o.uberDeliveryId ? "Uber Direct" : o.pyaShippingId ? "PedidosYa" : courier?.source === "ubereats" ? "Uber Eats" : null;
     // Ubicación en vivo del repartidor EXTERNO (Uber Eats/Direct/PedidosYa), que
     // llega por el webhook del courier y vive en PosOrder.courier.location. Los
@@ -80,7 +94,7 @@ export async function GET(req: NextRequest) {
       paid: o.totalAmount > 0 && o.paidAmount >= o.totalAmount,
       destLat: o.customerLat ?? geo.get(o.id)?.lat ?? null,
       destLng: o.customerLng ?? geo.get(o.id)?.lng ?? null,
-      driverName: o.assignedDriver?.displayName || o.assignedTo || courier?.name || null,
+      driverName: o.assignedDriver?.displayName || courier?.courierName || courier?.name || o.assignedTo || null,
       driverPhoto: o.assignedDriver?.photoUrl || null,
       driverLat: o.lastLat ?? courierLat,
       driverLng: o.lastLng ?? courierLng,
