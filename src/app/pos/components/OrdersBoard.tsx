@@ -541,8 +541,17 @@ function OrderCard({
               fontWeight: 700, fontSize: 15.5, color: 'var(--ink)', lineHeight: 1.3,
               overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0,
             }}>
-              {(order.orderReference || order.dailyNumber != null) && <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, color: 'var(--ink-3)', marginRight: 7 }}>#{order.orderReference ?? order.dailyNumber}</span>}
-              {displayName(order.customerName || 'Cliente')}
+              {isDineIn ? (
+                // Mesa (dine-in): el título es el nombre de la mesa (ej. "S-1" o "Mesa 10"),
+                // no el #correlativo ni "Cliente". Antes salía "#..." porque la mesa no tiene
+                // correlativo y el nombre quedaba vacío.
+                <span>{order.tableLabel ? (/^\d+$/.test(order.tableLabel) ? `Mesa ${order.tableLabel}` : order.tableLabel) : 'Mesa'}</span>
+              ) : (
+                <>
+                  {(order.orderReference || order.dailyNumber != null) && <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, color: 'var(--ink-3)', marginRight: 7 }}>#{order.orderReference ?? order.dailyNumber}</span>}
+                  {displayName(order.customerName || 'Cliente')}
+                </>
+              )}
             </div>
             {cols === 2 && showTypeChip && <span style={{ ...chip(typeColor), flexShrink: 0 }}>{typeLabel}</span>}
             {cols === 2 && showTypeChip && isUberEats && <span style={{ ...chip('#16a34a'), flexShrink: 0 }}>UberEats</span>}
@@ -1111,7 +1120,7 @@ export function OrderDetailPanel({
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 22px 0px' }}>
           <span style={{ fontFamily: 'var(--mono)', fontSize: 15, fontWeight: 600, color: 'var(--ink-3)', letterSpacing: '.04em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
             {isDineIn ? (
-              <>Mesa {order.tableLabel || ''}</>
+              <>{order.tableLabel ? (/^\d+$/.test(order.tableLabel) ? `Mesa ${order.tableLabel}` : order.tableLabel) : 'Mesa'}</>
             ) : (
               <>Pedido #{order.orderReference ?? order.id.slice(-6)}</>
             )}

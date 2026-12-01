@@ -141,7 +141,7 @@ export interface MappedPosOrder {
 }
 
 /** Mapea un pedido crudo de Toteat al shape de PosOrder. Devuelve null si no parece pedido. */
-export function mapToteatOrder(ord: AnyObj): MappedPosOrder | null {
+export function mapToteatOrder(ord: AnyObj, opts?: { tableMap?: Record<string, string> | null }): MappedPosOrder | null {
   if (!ord || typeof ord !== "object") return null;
 
   let externalId = String(ord.orderId ?? ord.id ?? ord.orderReference ?? "");
@@ -169,10 +169,21 @@ export function mapToteatOrder(ord: AnyObj): MappedPosOrder | null {
   }
 
   // ── Mesa ──
+  // El ID de mesa de Toteat se traduce a su nombre visible (ej. 10→"S-1") usando el
+  // diccionario configurable del local (centroPedidosConfig.toteatTableMap). Sin
+  // mapeo cae a "Mesa <id>" como antes.
+  const tableMap = opts?.tableMap || null;
   let tableLabel: string | null = null;
   if (!addressLine && Array.isArray(ord.tableId)) {
     const pos = ord.tableId.filter((n: any) => !isNaN(Number(n)) && Number(n) > 0);
-    if (pos.length) tableLabel = "Mesa " + pos.map(String).join(",");
+    if (pos.length) {
+      const names = pos.map((n: any) => {
+        const key = String(Math.round(Number(n)));
+        const mapped = tableMap && typeof tableMap[key] === "string" ? tableMap[key].trim() : "";
+        return mapped || `Mesa ${key}`;
+      });
+      tableLabel = names.join(", ");
+    }
   }
 
   const vendorName = String(ord.vendorName ?? "").trim() || null;

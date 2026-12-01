@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { extractOrders, mapToteatOrder } from "@/lib/ecommerce/posOrders";
 import { notifyNewPosOrder } from "@/lib/ecommerce/notifyPosOrder";
-import { parseEcommerceConfig } from "@/lib/ecommerce/config";
+import { parseEcommerceConfig, parseCentroPedidosConfig } from "@/lib/ecommerce/config";
 import { mirrorOnlineOrderToCentro } from "@/lib/ecommerce/centroMirror";
 import { sendWhatsappTemplate, localNameFromVendor } from "@/lib/ecommerce/twilio";
 
@@ -72,12 +72,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing token" }, { status: 401 });
   }
 
-  const restaurant = await prisma.restaurant.findFirst({ where: { toteatWebhookSecret: { in: candidates.map((c) => c.val) } }, select: { id: true } });
+  const restaurant = await prisma.restaurant.findFirst({ where: { toteatWebhookSecret: { in: candidates.map((c) => c.val) } }, select: { id: true, centroPedidosConfig: true } });
   if (!restaurant) {
     await log({ restaurantId: null, ok: false, reason: "token_no_reconocido", ...base });
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const restaurantId = restaurant.id;
+  // Diccionario ID de mesa Toteat → nombre visible (autoadministrable en Config → Integración Toteat).
+  const tableMap = parseCentroPedidosConfig(restaurant.centroPedidosConfig).toteatTableMap || null;
 
   let payload: unknown;
   try { payload = JSON.parse(raw || "null"); } catch {
@@ -95,7 +97,7 @@ export async function POST(req: NextRequest) {
   const nuevos: { id: string; externalId: string; customerName: string; customerPhone: string; orderReference: string; vendorName: string; trackingToken: string; total: number; isDelivery: boolean }[] = [];
 
   for (const ord of orders) {
-    const m = mapToteatOrder(ord);
+    const m = mapToteatOrder(ord, { tableMap });
     if (!m) continue;
 
     // MATCH-AND-MERGE: si este pedido de Toteat NACIÓ en QuieroComer, NO se duplica:

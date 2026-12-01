@@ -55,6 +55,15 @@ export async function PUT(req: NextRequest) {
   const incoming = parseCentroPedidosConfig(body?.config);
   if (typeof incoming.autoDeliverPickup === "boolean") merged.autoDeliverPickup = incoming.autoDeliverPickup;
   if (typeof incoming.quickSaleAskName === "boolean") merged.quickSaleAskName = incoming.quickSaleAskName;
+  if (incoming.toteatTableMap && typeof incoming.toteatTableMap === "object" && !Array.isArray(incoming.toteatTableMap)) {
+    const clean: Record<string, string> = {};
+    for (const [k, v] of Object.entries(incoming.toteatTableMap)) {
+      const key = String(k).trim();
+      const val = String(v ?? "").trim().slice(0, 40);
+      if (/^\d+$/.test(key) && val) clean[key] = val;
+    }
+    merged.toteatTableMap = clean; // objeto vacío = borrar todo
+  }
   if (typeof incoming.posMode === "boolean") merged.posMode = incoming.posMode;
   if (typeof incoming.uberEnabled === "boolean") merged.uberEnabled = incoming.uberEnabled;
   if (typeof incoming.pedidosyaEnabled === "boolean") merged.pedidosyaEnabled = incoming.pedidosyaEnabled;

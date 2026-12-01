@@ -15,10 +15,29 @@ function CopyField({ label, value }: { label: string; value: string }) {
   )
 }
 
+// "10 = S-1" por línea → { "10": "S-1" }. Tolerante a =, =>, :, , o tab.
+function parseTableMapText(text: string): Record<string, string> {
+  const map: Record<string, string> = {}
+  for (const line of text.split(/[\n;]+/)) {
+    const m = line.match(/^\s*(\d+)\s*(?:=>|=|:|,|\t)\s*(.+?)\s*$/)
+    if (m) {
+      const name = m[2].trim().replace(/^['"]+|['"]+$/g, '').trim().slice(0, 40)
+      if (name) map[m[1]] = name
+    }
+  }
+  return map
+}
+function serializeTableMap(map: Record<string, string>): string {
+  return Object.entries(map).sort((a, b) => Number(a[0]) - Number(b[0])).map(([k, v]) => `${k} = ${v}`).join('\n')
+}
+
 export default function PosConfigToteatPanel({ restaurantId, title, onBack }: { restaurantId: string; title?: string; onBack?: () => void; onDone?: () => void }) {
   const [toteatToken,   setToteatToken]   = useState<string | null>(null)
   const [testingToteat, setTestingToteat] = useState(false)
   const [toteatMsg,     setToteatMsg]     = useState('')
+  const [tableMapText,  setTableMapText]  = useState('')
+  const [savingTables,  setSavingTables]  = useState(false)
+  const [tablesMsg,     setTablesMsg]     = useState('')
 
   const loadToteat = useCallback(async () => {
     if (!restaurantId) return
@@ -29,6 +48,39 @@ export default function PosConfigToteatPanel({ restaurantId, title, onBack }: { 
     } catch { /* noop */ }
   }, [restaurantId])
   useEffect(() => { loadToteat() }, [loadToteat])
+
+  // Carga el diccionario de mesas (centroPedidosConfig.toteatTableMap).
+  useEffect(() => {
+    if (!restaurantId) return
+    let alive = true
+    fetch(`/api/panel/ecommerce/pos-orders/settings?restaurantId=${restaurantId}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (!alive) return
+        const map = (d?.config?.toteatTableMap && typeof d.config.toteatTableMap === 'object') ? d.config.toteatTableMap as Record<string, string> : {}
+        setTableMapText(serializeTableMap(map))
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [restaurantId])
+
+  const saveTableMap = async () => {
+    if (!restaurantId) return
+    setSavingTables(true); setTablesMsg('')
+    try {
+      const map = parseTableMapText(tableMapText)
+      const r = await fetch('/api/panel/ecommerce/pos-orders/settings', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restaurantId, config: { toteatTableMap: map } }),
+      })
+      if (r.ok) {
+        const n = Object.keys(map).length
+        setTableMapText(serializeTableMap(map))
+        setTablesMsg(`✓ Guardado — ${n} ${n === 1 ? 'mesa' : 'mesas'}.`)
+      } else { const d = await r.json().catch(() => ({})); setTablesMsg(d.error || 'No se pudo guardar') }
+    } catch { setTablesMsg('Error de conexión') }
+    setSavingTables(false)
+  }
 
   const generateToteatToken = async () => {
     if (!restaurantId) return
@@ -98,6 +150,33 @@ export default function PosConfigToteatPanel({ restaurantId, title, onBack }: { 
               <button onClick={generateToteatToken} style={{ alignSelf: 'flex-start', background: 'none', border: 'none', color: 'var(--ink-3)', fontSize: '0.72rem', fontWeight: 600, textDecoration: 'underline', cursor: 'pointer', padding: 0, fontFamily: 'var(--sans)' }}>Regenerar token (invalida el anterior)</button>
             </>
           )}
+
+          {/* ── Diccionario de mesas (ID de Toteat → nombre visible en el POS) ── */}
+          <div style={{ borderTop: '1px solid var(--line)', paddingTop: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div>
+              <div style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--ink)' }}>Nombres de las mesas</div>
+              <p style={{ fontSize: '0.78rem', color: 'var(--ink-2)', margin: '2px 0 0', lineHeight: 1.5 }}>
+                Toteat identifica cada mesa con un número. Acá le pones el nombre con el que se verá en el POS (ej. <strong>S-1</strong>, <strong>T-1</strong>, <strong>C-1</strong>). Una por línea, con el formato <code style={{ fontFamily: 'var(--mono)' }}>ID = Nombre</code>.
+              </p>
+            </div>
+            <textarea
+              value={tableMapText}
+              onChange={e => setTableMapText(e.target.value)}
+              rows={8}
+              spellCheck={false}
+              placeholder={'10 = S-1\n20 = S-2\n60 = T-1\n210 = C-1'}
+              style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--sunk)', color: 'var(--ink)', fontFamily: 'var(--mono)', fontSize: '0.8rem', lineHeight: 1.6, outline: 'none', resize: 'vertical', boxSizing: 'border-box' }}
+            />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <button onClick={saveTableMap} disabled={savingTables} style={{ ...amberBtn, opacity: savingTables ? 0.6 : 1 }}>
+                {savingTables ? 'Guardando…' : 'Guardar mesas'}
+              </button>
+              {tablesMsg && <span style={{ fontSize: '0.8rem', fontWeight: 600, color: tablesMsg.startsWith('✓') ? '#16a34a' : '#e05252' }}>{tablesMsg}</span>}
+            </div>
+            <p style={{ fontSize: '0.72rem', color: 'var(--ink-3)', margin: 0, lineHeight: 1.5 }}>
+              Las mesas que no estén en la lista se mostrarán como “Mesa &lt;número&gt;”. El cambio aplica a los pedidos nuevos que lleguen de Toteat.
+            </p>
+          </div>
 
         </div>
       </div>

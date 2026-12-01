@@ -171,6 +171,9 @@ export interface CentroPedidosConfig {
   /** Venta rápida del POS: mostrar un campo (opcional) para el nombre del cliente.
    *  Si queda vacío, el pedido se nombra "Venta rápida #N" como hasta ahora. Default: off. */
   quickSaleAskName?: boolean;
+  /** Diccionario de mesas de Toteat: ID de mesa (string numérico) → nombre visible
+   *  en el POS (ej. {"10":"S-1","20":"S-2"}). Autoadministrable en Config → Integración Toteat. */
+  toteatTableMap?: Record<string, string>;
   /** Gestionar todos los pedidos del POS (Toteat). Si está activo, el board se
    *  alimenta SOLO de los pedidos que envía el POS y NO se espejan los de
    *  ecommerce/tomar-pedidos (evita duplicados). Si está inactivo, los pedidos de
