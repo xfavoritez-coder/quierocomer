@@ -596,6 +596,22 @@ export default function PosHomePage() {
 
   // Render de una tarjeta de mesa. Ocupación = PosOrder dine-in abierto (impago)
   // anclado a esta mesa por tableLabel. Muestra el total acumulado y el tiempo.
+  const handleSplitMesa = async (tableId: string) => {
+    try {
+      await fetch('/api/pos/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, action: 'tables.split', tableId }) })
+      // Refresh tables
+      const { loadPosConfig } = await import('@/lib/pos/configApi')
+      await loadPosConfig(restaurantId, { force: true })
+    } catch {}
+  }
+  const handleMergeMesa = async (tableId: string) => {
+    try {
+      await fetch('/api/pos/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, action: 'tables.merge', tableId }) })
+      const { loadPosConfig } = await import('@/lib/pos/configApi')
+      await loadPosConfig(restaurantId, { force: true })
+    } catch {}
+  }
+
   const renderMesaButton = (table: PosTable) => {
     const key = table.label || String(table.number)
     const order = mesaOrderByLabel.get(key)
@@ -605,6 +621,8 @@ export default function PosHomePage() {
     const mesaMeta = (order?.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? (order.rawPayload as Record<string, any>).mesa : null) as { covers?: number; garzon?: string } | null
     const covers = mesaMeta?.covers
     const garzon = mesaMeta?.garzon
+    const canSplit = !occupied && (table as any).splittable && !(table as any).split_from
+    const canMerge = !occupied && !!(table as any).split_from
     return (
       <div key={table.id} className={`pos-mesa-cell ${status}`}>
         <button
@@ -631,6 +649,17 @@ export default function PosHomePage() {
             </div>
           )}
         </button>
+        {/* Split/Merge buttons */}
+        {canSplit && (
+          <button onClick={(e) => { e.stopPropagation(); handleSplitMesa(table.id) }} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--surface)', cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 11, fontWeight: 600, color: 'var(--ink-3)', marginTop: 2 }}>
+            ✂ Dividir
+          </button>
+        )}
+        {canMerge && (
+          <button onClick={(e) => { e.stopPropagation(); handleMergeMesa(table.id) }} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 8, border: '1px solid #22c55e44', background: '#22c55e14', cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 11, fontWeight: 600, color: '#16a34a', marginTop: 2 }}>
+            ⊕ Unir
+          </button>
+        )}
         {occupied && garzon ? (
           <span className="pos-mesa-garzon" title={garzon}>
             <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M20 20c0-4.418-3.582-8-8-8s-8 3.582-8 8h16z"/></svg>

@@ -31,7 +31,7 @@ const toClientSector = (s: DbSector) => ({ id: s.id, restaurant_id: s.restaurant
 const toClientStaff = (s: DbStaff) => ({ id: s.id, restaurant_id: s.restaurantId, name: s.name, pin_hash: s.pinHash, role: s.role, active: s.active });
 
 // ── Lecturas del cuerpo (acepta forma snake del cliente) ──
-interface InTable { id?: string; number?: number; label?: string; sector_id?: string | null; x?: number; y?: number; active?: boolean }
+interface InTable { id?: string; number?: number; label?: string; sector_id?: string | null; x?: number; y?: number; active?: boolean; splittable?: boolean; split_from?: string | null; split_label?: string | null }
 interface InSector { id?: string; name?: string; position?: number }
 interface InStaff { id?: string; name?: string; role?: string; pin_hash?: string; active?: boolean }
 
@@ -80,6 +80,9 @@ export async function POST(req: NextRequest) {
         x: Math.round(Number(t.x) || 0),
         y: Math.round(Number(t.y) || 0),
         active: t.active !== false,
+        splittable: t.splittable === true,
+        splitFrom: t.split_from ? String(t.split_from) : null,
+        splitLabel: t.split_label ? String(t.split_label) : null,
       }));
       await prisma.$transaction([
         prisma.posTable.deleteMany({ where: { restaurantId } }),

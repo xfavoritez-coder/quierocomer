@@ -255,6 +255,15 @@ export default function PosMesasConfigPanel({ restaurantId, title, onBack }: { r
                             {sectors.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                           </select>
                         )}
+                        {/* Toggle divisible */}
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer', fontSize: 10, fontWeight: 600, color: (table as any).splittable ? '#f59e0b' : 'var(--ink-4)', userSelect: 'none', width: '100%', justifyContent: 'center' }}>
+                          <input type="checkbox" checked={!!(table as any).splittable} onChange={async () => {
+                            await fetch('/api/pos/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, action: 'tables.set', tables: tables.map(t => t.id === table.id ? { ...t, splittable: !(table as any).splittable } : t) }) })
+                            const { loadPosConfig } = await import('@/lib/pos/configApi')
+                            await loadPosConfig(restaurantId, { force: true })
+                          }} style={{ accentColor: '#f59e0b', width: 13, height: 13 }} />
+                          ✂ Divisible
+                        </label>
                         <button
                           onClick={() => handleDelete(table.id)}
                           style={{ position: 'absolute', top: 6, right: 6, width: 22, height: 22, display: 'grid', placeItems: 'center', borderRadius: 6, border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--ink-3)' }}
