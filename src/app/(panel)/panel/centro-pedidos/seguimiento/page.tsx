@@ -9,6 +9,15 @@ const F = "var(--font-display)";
 const FB = "var(--font-body)";
 const ACCENT = "#F4A623";
 const GREEN = "#22c55e", BLUE = "#3b82f6", RED = "#ef4444", GRAY = "#9ca3af", PURPLE = "#7c3aed";
+
+// Marca del repartidor externo → color + monograma para el pin del mapa, para
+// distinguir a simple vista Uber / PedidosYa del repartidor propio.
+function courierBrand(courierName: string | null | undefined): { provider: "pedidosya" | "uber"; color: string; label: string } | null {
+  const s = (courierName || "").toLowerCase();
+  if (s.includes("pedidos")) return { provider: "pedidosya", color: "#E4002B", label: "Py" };
+  if (s.includes("uber")) return { provider: "uber", color: "#0a0a0a", label: "U" };
+  return null;
+}
 const ORANGE = "#f97316", YELLOW = "#f59e0b";
 
 interface Delivery {
@@ -48,13 +57,15 @@ function agoLabel(iso: string | null): { text: string; stale: boolean; none: boo
 
 // Marcador de repartidor: su FOTO (círculo con anillo de color) si la tiene; si no,
 // un pin con la inicial de su nombre en mayúscula.
-function driverIconHtml(name: string | null, color: string, photo?: string | null) {
-  if (photo) {
+function driverIconHtml(name: string | null, color: string, photo?: string | null, brandLabel?: string | null) {
+  if (photo && !brandLabel) {
     const src = encodeURI(photo);
     return `<div style="width:36px;height:36px;border-radius:50%;background:#fff center/cover no-repeat;background-image:url('${src}');box-shadow:0 2px 6px rgba(0,0,0,.35);border:3px solid ${color}"></div>`;
   }
-  const initial = (name || "R").trim().charAt(0).toUpperCase();
-  return `<div style="width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${color};box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;border:2px solid #fff"><span style="transform:rotate(45deg);color:#fff;font-weight:800;font-family:sans-serif;font-size:14px">${initial}</span></div>`;
+  // Marca (Py/U) en vez de la inicial del repartidor → identifica Uber/PedidosYa.
+  const text = brandLabel || (name || "R").trim().charAt(0).toUpperCase();
+  const fontSize = brandLabel && brandLabel.length > 1 ? 12.5 : 14;
+  return `<div style="width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${color};box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;border:2px solid #fff"><span style="transform:rotate(45deg);color:#fff;font-weight:800;font-family:sans-serif;font-size:${fontSize}px;letter-spacing:-.5px">${text}</span></div>`;
 }
 
 // Pin de la casa del cliente: círculo del color de la etapa/antigüedad con el
@@ -206,14 +217,19 @@ export default function SeguimientoPage() {
     for (const o of orders) {
       seen.add(o.id);
       const m = markersRef.current[o.id] || (markersRef.current[o.id] = {});
-      const color = o.courierName ? PURPLE : BLUE;
+      const brand = courierBrand(o.courierName);
+      const color = brand ? brand.color : (o.courierName ? PURPLE : BLUE);
       if (o.driverLat != null && o.driverLng != null) {
         pts.push([o.driverLat, o.driverLng]);
-        const icon = o.driverPhoto
+        // Externo (Uber/PedidosYa) → pin de marca (color + monograma). Propio → foto o inicial.
+        const icon = brand
+          ? L.divIcon({ html: driverIconHtml(o.driverName, brand.color, undefined, brand.label), className: "", iconSize: [34, 34], iconAnchor: [17, 34] })
+          : o.driverPhoto
           ? L.divIcon({ html: driverIconHtml(o.driverName, color, o.driverPhoto), className: "", iconSize: [36, 36], iconAnchor: [18, 18] })
           : L.divIcon({ html: driverIconHtml(o.driverName, color), className: "", iconSize: [34, 34], iconAnchor: [17, 34] });
-        if (!m.driver) m.driver = L.marker([o.driverLat, o.driverLng], { icon }).addTo(map).bindTooltip(o.driverName || "Repartidor", { direction: "top", offset: [0, -34] });
-        else { m.driver.setLatLng([o.driverLat, o.driverLng]); m.driver.setIcon(icon); }
+        const tipName = brand ? `${o.courierName}${o.driverName ? ` · ${o.driverName}` : ""}` : (o.driverName || "Repartidor");
+        if (!m.driver) m.driver = L.marker([o.driverLat, o.driverLng], { icon }).addTo(map).bindTooltip(tipName, { direction: "top", offset: [0, -34] });
+        else { m.driver.setLatLng([o.driverLat, o.driverLng]); m.driver.setIcon(icon); m.driver.setTooltipContent(tipName); }
       }
       // La casa del cliente solo para pedidos delivery con coordenadas.
       if (o.isDelivery && o.destLat != null && o.destLng != null) {
@@ -306,12 +322,14 @@ export default function SeguimientoPage() {
           ) : (
             enReparto.map((o) => {
               const ago = agoLabel(o.lastPingAt);
-              const dotColor = o.courierName ? PURPLE : ago.none ? GRAY : ago.stale ? RED : GREEN;
+              const brand = courierBrand(o.courierName);
+              const badgeColor = brand ? brand.color : o.courierName ? PURPLE : BLUE;
+              const dotColor = o.courierName ? badgeColor : ago.none ? GRAY : ago.stale ? RED : GREEN;
               return (
                 <div key={o.id} onClick={() => focusOrder(o)} style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, padding: 13, cursor: "pointer" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontFamily: F, fontSize: "0.8rem", fontWeight: 800, color: o.courierName ? PURPLE : BLUE, background: `${o.courierName ? PURPLE : BLUE}14`, borderRadius: 7, padding: "3px 8px" }}>
-                      <Bike size={12} /> {o.driverName || o.courierName || "Repartidor"}
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontFamily: F, fontSize: "0.8rem", fontWeight: 800, color: badgeColor, background: `${badgeColor}14`, borderRadius: 7, padding: "3px 8px" }}>
+                      <Bike size={12} /> {brand ? `${o.courierName}${o.driverName ? ` · ${o.driverName}` : ""}` : (o.driverName || o.courierName || "Repartidor")}
                     </span>
                     <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 5, fontFamily: FB, fontSize: "0.72rem", fontWeight: 700, color: dotColor }}>
                       <span style={{ width: 8, height: 8, borderRadius: "50%", background: dotColor }} /> {o.courierName ? (o.courierStatus || "courier") : ago.text}
