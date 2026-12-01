@@ -264,7 +264,12 @@ export default function PosHomePage() {
   const { caja: cashSession, step: cajaStep, loading: cashLoading } = usePosCash(restaurantId)
   // Features del POS que el local puede tener apagadas (Mesas / Arqueo de caja / Cobros).
   const posFeat = usePosFeatures(restaurantId)
-  const visibleTabs = useMemo(() => TABS.filter(t => t.id !== 'mesas' || posFeat.tables), [posFeat.tables])
+  const mesasOnly = Array.isArray(posSections) && posSections.length === 1 && posSections[0] === 'mesas'
+  const visibleTabs = useMemo(() => {
+    let tabs = TABS.filter(t => t.id !== 'mesas' || posFeat.tables)
+    if (mesasOnly) tabs = tabs.filter(t => t.id === 'mesas')
+    return tabs
+  }, [posFeat.tables, mesasOnly])
   // Sucursales en vista para la cinta de "caja +24h": la seleccionada, o todas en modo "todas".
   const ribbonBranchIds = useMemo(
     () => effectiveBranchMode === 'todas' ? brandSiblings.map(r => r.id) : [effectiveBranchMode].filter(Boolean),
@@ -406,6 +411,8 @@ export default function PosHomePage() {
     if (saved) { localStorage.removeItem('pos:restoreTab'); return (saved === 'mesas' || saved === 'delivery') ? saved : 'todos' }
     return 'todos'
   })
+  // Garzón solo mesas: forzar tab
+  useEffect(() => { if (mesasOnly && tab !== 'mesas') setTab('mesas') }, [mesasOnly, tab])
   const [sectorFilter, setSectorFilter] = useState<string>('all')
   const [menuOpen, setMenuOpen] = useState(false)
   const [pendingModal, setPendingModal] = useState(false)
@@ -703,8 +710,8 @@ export default function PosHomePage() {
       {/* ── Header unificado — siempre visible ── */}
         <div style={{ flexShrink: 0, background: 'var(--surface)', borderBottom: '1px solid var(--line)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 14px', height: 54, position: 'relative' }}>
-            {/* Hamburger */}
-            <button className="pos-hamburger" onClick={() => setMenuOpen(m => !m)} aria-label="Menú" style={{ flexShrink: 0, ...(isDesktop ? {} : { position: 'absolute', left: 14, zIndex: 1 }) }}>
+            {/* Hamburger (oculto para garzones solo-mesas) */}
+            <button className="pos-hamburger" onClick={() => setMenuOpen(m => !m)} aria-label="Menú" style={{ flexShrink: 0, ...(isDesktop ? {} : { position: 'absolute', left: 14, zIndex: 1 }), ...(mesasOnly ? { display: 'none' } : {}) }}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M3 6h18M3 12h18M3 18h18"/>
               </svg>
@@ -743,8 +750,8 @@ export default function PosHomePage() {
               ) : null}
             </div>
 
-            {/* Desktop: tabs centrados — ocultos si el local no usa Mesas (una sola vista). */}
-            {isDesktop && posFeat.tables && (
+            {/* Desktop: tabs centrados — ocultos si solo mesas o si no usa Mesas. */}
+            {isDesktop && posFeat.tables && !mesasOnly && (
               <div className="pos-tabs-bar" style={{ flexShrink: 0, position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}>
                 {visibleTabs.map(t => (
                   <button
@@ -773,7 +780,7 @@ export default function PosHomePage() {
 
 
       {/* ── Tabs mobile: Todos · Pedidos · Mesas — oculto en inner pages y si no usa Mesas ── */}
-      {!isDesktop && !innerPage && posFeat.tables && (
+      {!isDesktop && !innerPage && posFeat.tables && !mesasOnly && (
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           padding: '8px 0', background: 'var(--bg)', borderBottom: '1px solid var(--line)',
