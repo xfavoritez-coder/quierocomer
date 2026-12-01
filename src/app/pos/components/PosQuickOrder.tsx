@@ -18,6 +18,8 @@ interface CartItem {
   comment: string
   courtesy: boolean
   addedAt: string
+  // Carta de origen del ítem: id del local dueño de la carta (null = carta de este local).
+  menuRestaurantId?: string | null
 }
 interface CartOption { group_id: string; group_name: string; value_id: string; value: string; price_delta: number }
 
@@ -56,7 +58,6 @@ interface Props {
 
 // ── Main Component ──────────────────────────────────────────
 export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tableLabel, existingOrderId, covers: initCovers, garzon: initGarzon, onClientInfo }: Props) {
-  const { categories, products } = data
   const [view, setView] = useState<View>('order')
   const [saleType, setSaleType] = useState<SaleType>('QUICK')
   const [cart, setCart] = useState<CartItem[]>([])
@@ -65,14 +66,40 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   // Venta rápida: pedir (opcional) el nombre del cliente si el local lo activó en
   // Configuración → Pedidos (centroPedidosConfig.quickSaleAskName).
   const [quickAskName, setQuickAskName] = useState(false)
+  // Carta compartida: este local también vende la carta de otro local del dueño.
+  const [sharedMenuRestId, setSharedMenuRestId] = useState<string | null>(null)
+  const [sharedMenuName, setSharedMenuName] = useState<string>('')
+  const [crossAttributeToOwner, setCrossAttributeToOwner] = useState(false)
+  const [sharedData, setSharedData] = useState<StorefrontData | null>(null)
+  const [menuSource, setMenuSource] = useState<'self' | 'shared'>('self')
   useEffect(() => {
     let alive = true
     fetch(`/api/panel/ecommerce/pos-orders/settings?restaurantId=${restaurantId}`, { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
-      .then(d => { if (alive && d?.config) setQuickAskName(!!d.config.quickSaleAskName) })
+      .then(d => {
+        if (!alive || !d?.config) return
+        setQuickAskName(!!d.config.quickSaleAskName)
+        setCrossAttributeToOwner(!!d.config.crossMenuAttributeToOwner)
+        const other = typeof d.config.sellsMenuFromRestaurantId === 'string' ? d.config.sellsMenuFromRestaurantId : null
+        setSharedMenuRestId(other)
+      })
       .catch(() => {})
     return () => { alive = false }
   }, [restaurantId])
+  // Carga la carta compartida (categorías + productos) del otro local.
+  useEffect(() => {
+    if (!sharedMenuRestId) { setSharedData(null); return }
+    let alive = true
+    fetch(`/api/panel/ecommerce/menu?restaurantId=${sharedMenuRestId}`, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then((d: StorefrontData | null) => { if (alive && d) { setSharedData(d); setSharedMenuName(((d.tenant as { branchName?: string | null; name?: string }).branchName) || (d.tenant as { name?: string }).name || 'Otra carta') } })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [sharedMenuRestId])
+  // Carta activa (propia o compartida) para el buscador/categorías.
+  const activeData = (menuSource === 'shared' && sharedData) ? sharedData : data
+  const { categories, products } = activeData
+  const itemMenuRestId = menuSource === 'shared' ? sharedMenuRestId : null
   const [address, setAddress] = useState('')
   const [addressRef, setAddressRef] = useState('')
   // Autocompletado de dirección (Google vía /api/geo/search, con fallback OSM).
@@ -212,7 +239,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   // ── Cart actions ──────────────────────────────────────────
   const addToCart = useCallback((p: StoreProduct, qty = 1, options: CartOption[] = []) => {
     const optDelta = options.reduce((s, o) => s + o.price_delta, 0)
-    const existing = cart.find(i => i.product_id === p.id && i.options.length === 0 && options.length === 0)
+    const existing = cart.find(i => i.product_id === p.id && i.options.length === 0 && options.length === 0 && (i.menuRestaurantId ?? null) === (itemMenuRestId ?? null))
     if (existing) {
       setCart(prev => prev.map(i => i.key === existing.key ? { ...i, quantity: i.quantity + qty } : i))
     } else {
@@ -221,9 +248,10 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
         base_price: p.price, unit_price: p.price + optDelta,
         quantity: qty, toteat_code: p.toteat_code,
         options, comment: '', courtesy: false, addedAt: new Date().toISOString(),
+        menuRestaurantId: itemMenuRestId,
       }])
     }
-  }, [cart])
+  }, [cart, itemMenuRestId])
 
   const removeFromCart = useCallback((key: string) => {
     setCart(prev => prev.filter(i => i.key !== key))
@@ -245,7 +273,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
         const items = cart.map(i => ({
           product_id: i.product_id, name: i.name, unit_price: i.unit_price,
           quantity: i.quantity, comment: i.comment, courtesy: i.courtesy, options: i.options,
-          addedAt: i.addedAt,
+          addedAt: i.addedAt, menu_restaurant_id: i.menuRestaurantId ?? null,
         }))
         const res = existingOrderId
           ? await fetch('/api/panel/ecommerce/pos-orders', {
@@ -281,10 +309,12 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
           deliveryFee: fee,
           notes: accomNote || null,
           posNative: true,
+          // Carta compartida: atribución de las ventas de otra carta (por ítem).
+          crossMenuAttributeToOwner: crossAttributeToOwner,
           items: cart.map(i => ({
             product_id: i.product_id, name: i.name, unit_price: i.unit_price,
             quantity: i.quantity, toteat_code: i.toteat_code, comment: i.comment,
-            courtesy: i.courtesy, options: i.options,
+            courtesy: i.courtesy, options: i.options, menu_restaurant_id: i.menuRestaurantId ?? null,
           })),
         }),
       })
@@ -621,6 +651,22 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   // ── PRODUCTS VIEW ──────────────────────────────────────────
   const productsPanel = (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+      {/* Selector de carta: este local vs la carta compartida de otro local */}
+      {sharedData && sharedMenuRestId && (
+        <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginBottom: 10 }}>
+          {([['self', (data.tenant as { branchName?: string | null; name?: string }).branchName || (data.tenant as { name?: string }).name || 'Este local'], ['shared', sharedMenuName || 'Otra carta']] as ['self' | 'shared', string][]).map(([m, label]) => (
+            <button key={m} onClick={() => { setMenuSource(m); setActiveCat(null); setSearch('') }}
+              style={{
+                flex: 1, padding: '8px 6px', borderRadius: 8, fontFamily: F, fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
+                border: menuSource === m ? `2px solid ${AMBER}` : '1.5px solid var(--line)',
+                background: menuSource === m ? `${AMBER}12` : 'var(--surface)',
+                color: menuSource === m ? AMBER : 'var(--ink-2)',
+                whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+              }}
+            >{label}</button>
+          ))}
+        </div>
+      )}
       {/* Search */}
       <div style={{ position: 'relative', marginBottom: 10, flexShrink: 0 }}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>

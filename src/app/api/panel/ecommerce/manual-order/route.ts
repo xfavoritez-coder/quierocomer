@@ -27,6 +27,8 @@ interface ManualItem {
   courtesy?: boolean;
   courtesyReason?: string;
   options?: { group_id: string; group_name: string; value_id: string; value: string; price_delta: number; toteat_modifier_code?: string | null }[];
+  // Carta compartida: id del local DUEÑO de la carta de la que salió este ítem (null = carta de este local).
+  menu_restaurant_id?: string | null;
 }
 
 /**
@@ -140,6 +142,8 @@ export async function POST(req: NextRequest) {
       unit_price: it.unit_price,
       toteat_code: it.toteat_code ?? null,
       options: it.options ?? [],
+      // Carta compartida: marca dueña del ítem (para atribución de ventas por ítem).
+      menuRestaurantId: it.menu_restaurant_id ?? null,
     }));
 
     const order = await prisma.onlineOrder.create({
