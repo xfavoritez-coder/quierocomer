@@ -144,9 +144,11 @@ function GroupHeader({ color, label, count }: { color: string; label: string; co
   )
 }
 
-function nextAction(stage: string, isDelivery: boolean, delifastVentaId?: string | null, isDineIn?: boolean): { label: string; stage: string } | null {
-  // Mesas (dine-in): no tienen flujo de estados — se cierran al cobrar
-  if (isDineIn) return null
+function nextAction(stage: string, isDelivery: boolean, delifastVentaId?: string | null, isDineIn?: boolean, mesaReadyButton?: boolean): { label: string; stage: string } | null {
+  // Mesas (dine-in): se cierran al cobrar, sin flujo de estados. Solo muestran el
+  // botón "Listo" (señal a cocina, no cambia el estado visible) si el local lo activa
+  // en Config → Pedidos (mesaReadyButton); y solo mientras está en preparación.
+  if (isDineIn) return mesaReadyButton && stage === 'preparing' ? { label: 'Listo', stage: 'ready' } : null
   if (stage === 'preparing') return { label: 'Listo', stage: 'ready' }
   // Órdenes con Delifast asignado: Delifast controla los estados de reparto y entrega
   if (stage === 'ready' && isDelivery && delifastVentaId) return null
@@ -371,7 +373,7 @@ function OrderCard({
   waitTimeDriver,
   onSelect, onStageChange, onCobro, onBlock, onDismissBlock, onDelifastNoTracking,
   uberEnabled = false, pedidosyaEnabled = false, onCourierChanged, delifastPaused = false,
-  delifastStuck = false, chargesEnabled = true, paymentFromToteat = false, delifastEnabled = false,
+  delifastStuck = false, chargesEnabled = true, paymentFromToteat = false, delifastEnabled = false, mesaReadyButton = false,
 }: {
   order: PosOrderLite
   restaurantId: string
@@ -397,6 +399,7 @@ function OrderCard({
   chargesEnabled?: boolean
   paymentFromToteat?: boolean
   delifastEnabled?: boolean
+  mesaReadyButton?: boolean
 }) {
   const isDesktop = useIsDesktop()
   // `paid` = SOLO para el flujo (avanzar/bloquear): con cobros off no se bloquea.
@@ -439,7 +442,7 @@ function OrderCard({
     } catch { window.alert('Error de conexión') }
     finally { setUberBusy(false) }
   }
-  const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId, isDineIn)
+  const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId, isDineIn, mesaReadyButton)
   const busy = stageBusy === order.id
   // Cuando Delifast cancela el reparto el footer pasa a rojo aunque opsStage=ready.
   const [delifastCancelled, setDelifastCancelled] = useState(false)
@@ -907,13 +910,14 @@ function CobroStrip({
 // Exportado para reutilizarlo en el panel derecho de Mesas (mismo componente que
 // el detalle de Todos/Retiro/Delivery → los cajeros ven lo mismo en todas partes).
 export function OrderDetailPanel({
-  order, restaurantId, cajaOpen, stageBusy, delifastEnabled, blocked, onStageChange, onCobro, onBlock, onDismissBlock, onClose, onPaid, navigate, inlineHistory, chargesEnabled = true, paymentFromToteat = false,
+  order, restaurantId, cajaOpen, stageBusy, delifastEnabled, blocked, onStageChange, onCobro, onBlock, onDismissBlock, onClose, onPaid, navigate, inlineHistory, chargesEnabled = true, paymentFromToteat = false, mesaReadyButton = false,
 }: {
   order: PosOrderLite
   restaurantId: string
   cajaOpen: boolean
   stageBusy: string | null
   delifastEnabled: boolean
+  mesaReadyButton?: boolean
   blocked: boolean
   onStageChange: (o: PosOrderLite, stage: string) => void
   onCobro: (o: PosOrderLite) => void
@@ -935,7 +939,7 @@ export function OrderDetailPanel({
   const showPayment = chargesEnabled || paymentFromToteat
   const paidReal = isPaid(order)
   const isRetiro = !isDelivery && !isDineIn
-  const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId, isDineIn)
+  const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId, isDineIn, mesaReadyButton)
   const lines = itemLines(order.items)
   const busy = stageBusy === order.id
   const [confirmCancel, setConfirmCancel] = useState(false)
@@ -1643,6 +1647,8 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
   // Vista del tablero (config del local): 'list' = pedidos corridos; 'grouped' =
   // agrupados por estado con las mesas activas arriba.
   const [boardView, setBoardView] = useState<'list' | 'grouped'>('list')
+  // Botón "Listo" en las tarjetas de mesa (config del local). Default off.
+  const [mesaReadyButton, setMesaReadyButton] = useState(false)
   const [waitTimeDriver, setWaitTimeDriver] = useState(20) // minutes, default 20
   // Delifast "stuck" alert: orders without tracking & orders stuck past waitTimeDriver
   const [noTrackingOrderIds, setNoTrackingOrderIds] = useState<Set<string>>(new Set())
@@ -1919,6 +1925,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
           setDelifastPaused(!!d.delifastTrackingPaused)
           setUberEnabled(!!d.uberEnabled); setPedidosyaEnabled(!!d.pedidosyaEnabled)
           setBoardView(d.boardView === 'grouped' ? 'grouped' : 'list')
+          setMesaReadyButton(!!d.mesaReadyButton)
           if (d.driverTime) setWaitTimeDriver(parseInt(d.driverTime, 10) || 20)
           setSelected(prev => prev ? (d.orders.find((o: PosOrderLite) => o.id === prev.id) ?? null) : null)
         }
@@ -2098,6 +2105,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       onCourierChanged={fetchOrders}
       delifastPaused={delifastPaused}
       delifastEnabled={delifastEnabled}
+      mesaReadyButton={mesaReadyButton}
       delifastStuck={delifastAlertVisible && (stuckOrderIds.has(o.id) || noTrackingOrderIds.has(o.id))}
     />
   )
@@ -2273,6 +2281,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       cajaOpen={cajaOpen}
       stageBusy={stageBusy}
       delifastEnabled={delifastEnabled}
+      mesaReadyButton={mesaReadyButton}
       blocked={blockedId === selected.id}
       onStageChange={changeStage}
       onCobro={handleCobro}
@@ -2307,6 +2316,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
               cajaOpen={cajaOpen}
               stageBusy={stageBusy}
               delifastEnabled={delifastEnabled}
+              mesaReadyButton={mesaReadyButton}
               blocked={blockedId === selected.id}
               onStageChange={changeStage}
               onCobro={handleCobro}
@@ -2340,6 +2350,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
             cajaOpen={cajaOpen}
             stageBusy={stageBusy}
             delifastEnabled={delifastEnabled}
+            mesaReadyButton={mesaReadyButton}
             blocked={blockedId === selected.id}
             onStageChange={changeStage}
             onCobro={handleCobro}

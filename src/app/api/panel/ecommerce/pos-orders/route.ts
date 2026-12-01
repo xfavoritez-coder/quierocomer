@@ -147,11 +147,13 @@ export async function GET(req: NextRequest) {
   // Reusa la config ya traída en la FASE 1 (restCfg), sin otra consulta.
   const rLoc = restCfg;
   // Umbral (min) de la alerta de retiro atascado en preparación. 0 = off; sin def = 60.
-  const cpCfg = (rLoc?.centroPedidosConfig && typeof rLoc.centroPedidosConfig === "object" && !Array.isArray(rLoc.centroPedidosConfig) ? rLoc.centroPedidosConfig : {}) as { prepAlertMinutes?: number; readyAlertMinutes?: number; uberEnabled?: boolean; pedidosyaEnabled?: boolean; alertOpenOrdersOnClose?: boolean; boardView?: "list" | "grouped" };
+  const cpCfg = (rLoc?.centroPedidosConfig && typeof rLoc.centroPedidosConfig === "object" && !Array.isArray(rLoc.centroPedidosConfig) ? rLoc.centroPedidosConfig : {}) as { prepAlertMinutes?: number; readyAlertMinutes?: number; uberEnabled?: boolean; pedidosyaEnabled?: boolean; alertOpenOrdersOnClose?: boolean; boardView?: "list" | "grouped"; mesaReadyButton?: boolean };
   const boardView = cpCfg.boardView === "grouped" ? "grouped" : "list";
   const prepAlertMinutes = typeof cpCfg.prepAlertMinutes === "number" ? cpCfg.prepAlertMinutes : 60;
   const readyAlertMinutes = typeof cpCfg.readyAlertMinutes === "number" ? cpCfg.readyAlertMinutes : 30;
   const alertOpenOrdersOnClose = cpCfg.alertOpenOrdersOnClose === true;
+  // Botón "Listo" en las tarjetas de mesa (señal a cocina; no cambia el estado). Default off.
+  const mesaReadyButton = cpCfg.mesaReadyButton === true;
   // Couriers externos habilitados por el local (default true), para el botón en las tarjetas.
   const uberEnabled = cpCfg.uberEnabled !== false;
   const pedidosyaEnabled = cpCfg.pedidosyaEnabled !== false;
@@ -219,7 +221,7 @@ export async function GET(req: NextRequest) {
   // Seguimiento Delifast pausado globalmente (desde /admin/ajustes) → el board
   // no muestra la alerta de "Delifast no asigna" (no hay datos porque no consultamos).
   const delifastTrackingPaused = delifastPausedRaw === "1";
-  return NextResponse.json({ orders: ordersOut, from: fromYmd, to: toYmd, today, localLat, localLng, driverTime, pickupTime, deliveryTime, delifastEnabled, delifastTrackingPaused, prepAlertMinutes, readyAlertMinutes, uberEnabled, pedidosyaEnabled, alertOpenOrdersOnClose, boardView });
+  return NextResponse.json({ orders: ordersOut, from: fromYmd, to: toYmd, today, localLat, localLng, driverTime, pickupTime, deliveryTime, delifastEnabled, delifastTrackingPaused, prepAlertMinutes, readyAlertMinutes, uberEnabled, pedidosyaEnabled, alertOpenOrdersOnClose, boardView, mesaReadyButton });
 }
 
 /** PATCH /api/panel/ecommerce/pos-orders → avanza la etapa operativa de un pedido.

@@ -12,6 +12,7 @@ interface PedidosCfg {
   pedidosyaEnabled?: boolean
   customerAbsorbsSurcharge?: boolean
   alertOpenOrdersOnClose?: boolean
+  mesaReadyButton?: boolean
   uberEatsAutoAccept?: boolean
   prepAlertMinutes?: number
   boardView?: 'list' | 'grouped'
@@ -209,6 +210,7 @@ export default function PosConfigPedidosPanel({ restaurantId, title, onBack }: {
             { key: 'pedidosyaEnabled'     as const, title: 'Solicitar PedidosYa',    desc: 'Muestra el botón PedidosYa en las tarjetas. Desactívalo si no lo usas.' },
             { key: 'customerAbsorbsSurcharge' as const, title: 'Cliente paga cargo de servicio', desc: 'El cargo de la plataforma se suma al despacho que paga el cliente.' },
             { key: 'alertOpenOrdersOnClose' as const, title: 'Avisar pedidos abiertos al cerrar caja', desc: 'Al cerrar la caja, si hay pedidos sin entregar, el POS los muestra y deja entregarlos ahí mismo antes de cerrar.' },
+            { key: 'mesaReadyButton' as const, title: 'Botón «Listo» en mesas', desc: 'Muestra el botón «Listo» en las tarjetas de mesa como señal a cocina. No cambia el estado de la mesa (que se cierra al cobrar). Desactivado: las mesas no muestran el botón.' },
             ...(uberEatsEnabled ? [{ key: 'uberEatsAutoAccept' as const, title: 'Auto-aceptar pedidos de Uber Eats', desc: 'Activado: los pedidos de Uber Eats se aceptan solos al entrar. Desactívalo para aceptarlos o rechazarlos a mano desde el tablero.' }] : []),
           ] as { key: keyof PedidosCfg; title: string; desc: string }[]).map(({ key, title, desc }) => {
             const checked = key === 'uberEnabled' || key === 'pedidosyaEnabled' || key === 'uberEatsAutoAccept' ? pedidos[key] !== false : !!pedidos[key]

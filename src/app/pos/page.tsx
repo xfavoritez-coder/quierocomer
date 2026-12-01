@@ -322,6 +322,8 @@ export default function PosHomePage() {
   }, [])
 
   const [mesaOrders, setMesaOrders] = useState<any[]>([])
+  // Botón "Listo" en las tarjetas de mesa (config del local, Config → Pedidos). Default off.
+  const [mesaReadyButton, setMesaReadyButton] = useState(false)
   const [mesaCuenta, setMesaCuenta] = useState<{ order: any; key: string } | null>(null)
   // Multi-branch mesa orders (for "todas las sucursales" mode)
   const [allBranchMesas, setAllBranchMesas] = useState<{ branchId: string; branchName: string; orders: any[] }[]>([])
@@ -332,6 +334,7 @@ export default function PosHomePage() {
       if (!r.ok) return
       const d = await r.json()
       const list = Array.isArray(d.orders) ? d.orders : []
+      setMesaReadyButton(!!d.mesaReadyButton)
       setMesaOrders(list.filter((o: any) =>
         (o.saleType === 'dine-in' || o.saleType === 'dinein') &&
         o.posStatus !== 'canceled' &&
@@ -1165,6 +1168,7 @@ export default function PosHomePage() {
             chargesEnabled={posFeat.charges}
             stageBusy={mesaStageBusy}
             delifastEnabled={false}
+            mesaReadyButton={mesaReadyButton}
             blocked={false}
             onStageChange={changeMesaStage}
             onCobro={(o) => setMesaCobro(o)}
@@ -1195,6 +1199,7 @@ export default function PosHomePage() {
             chargesEnabled={posFeat.charges}
             stageBusy={mesaStageBusy}
             delifastEnabled={false}
+            mesaReadyButton={mesaReadyButton}
             blocked={false}
             onStageChange={changeMesaStage}
             onCobro={(o) => setMesaCobro(o)}
