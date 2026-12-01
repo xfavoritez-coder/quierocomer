@@ -570,6 +570,15 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
 
   return (
     <div className="qc-storefront min-h-screen flex flex-col" style={{ ...modernFontVars, paddingTop: "env(safe-area-inset-top)", background: "#f5f3ee" }}>
+      {/* Desktop: tipografía más grande para mejor legibilidad */}
+      <style>{`
+        @media (min-width: 768px) {
+          .qc-storefront .qc-product-name { font-size: 16.5px !important; }
+          .qc-storefront .qc-product-desc { font-size: 13.5px !important; }
+          .qc-storefront .qc-product-price { font-size: 16.5px !important; }
+          .qc-storefront .qc-cat-title { font-size: 15px !important; letter-spacing: 0.18em !important; }
+        }
+      `}</style>
       {/* Load DM Sans from Google Fonts */}
       {/* eslint-disable-next-line @next/next/no-page-custom-font */}
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&display=swap" />
@@ -947,7 +956,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
             if (!catProducts.length) return null;
             return (
               <section key={cat.id} id={`cat-${cat.id}`}>
-                <h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-gray-500 mb-3">{cat.name}</h2>
+                <h2 className="qc-cat-title text-sm font-semibold uppercase tracking-[0.15em] text-gray-500 mb-3">{cat.name}</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {catProducts.map((p) => (
                     <ModernProductCard
@@ -1156,16 +1165,16 @@ function ModernProductCard({
       <div className="flex-1 min-w-0 p-3 flex flex-col justify-center">
         <button onClick={soldOut ? undefined : onClickDetails} disabled={soldOut} className="text-left w-full">
           <span className="flex items-center gap-1.5">
-            <span className="font-bold text-gray-900 text-[15px] leading-snug line-clamp-2">{product.name}</span>
+            <span className="qc-product-name font-bold text-gray-900 text-[15px] leading-snug line-clamp-2">{product.name}</span>
             {product.diet === "VEGAN" && <span title="Vegano" style={{ fontSize: 14, lineHeight: 1, flexShrink: 0 }}>🍃</span>}
             {product.diet === "VEGETARIAN" && <span title="Vegetariano" style={{ fontSize: 14, lineHeight: 1, flexShrink: 0 }}>🌱</span>}
           </span>
           {product.description && (
-            <p className="text-[11px] text-gray-400 mt-1 line-clamp-2 leading-relaxed">{product.description}</p>
+            <p className="qc-product-desc text-[11px] text-gray-400 mt-1 line-clamp-2 leading-relaxed">{product.description}</p>
           )}
         </button>
         <div className="mt-1.5 flex items-baseline gap-1.5">
-          <span className="font-semibold text-[15px] text-gray-600">{clp(product.price)}</span>
+          <span className="qc-product-price font-semibold text-[15px] text-gray-600">{clp(product.price)}</span>
           {product.original_price ? (
             <span className="text-[11px] text-gray-400 line-through">{clp(product.original_price)}</span>
           ) : null}
