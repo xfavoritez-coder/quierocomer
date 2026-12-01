@@ -1706,9 +1706,14 @@ function LocalesMap({ googleMapsKey, siblings, tenant, primaryColor }: {
       bounds.extend(userPos);
     }
 
-    // Single fitBounds
-    if (allPolygons.length > 0 || pts.length > 1 || hasTenantCoords) {
+    // fitBounds: ajustar zoom para que se vea todo
+    const boundsNotEmpty = !bounds.isEmpty();
+    if (boundsNotEmpty) {
       map.fitBounds(bounds, 30);
+      // Evitar zoom excesivo cuando hay pocos puntos (1 marker sin polígono)
+      const listener = G.event.addListenerOnce(map, "idle", () => {
+        if (map.getZoom() > 14) map.setZoom(14);
+      });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady, hasAnything, mapVersion, deliveryAddress?.lat, deliveryAddress?.lng]);
