@@ -1738,7 +1738,7 @@ function LocalesMap({ googleMapsKey, siblings, tenant, primaryColor }: {
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
 
-  if (!hasPoints) return null;
+  if (!hasAnything) return null;
 
   const wrapperRef = useRef<HTMLDivElement>(null);
   return (
