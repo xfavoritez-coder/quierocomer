@@ -594,11 +594,13 @@ function OrderCard({
         const timeStr = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)}h ${mins % 60}m`
         const mesaMeta = (order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? (order.rawPayload as Record<string, any>).mesa : null) as { covers?: number; garzon?: string } | null
         const garzon = mesaMeta?.garzon
-        // Estado de la mesa. "Listo para servir" si la cocina ya marcó Listo (opsStage
-        // 'ready') o Toteat reporta ready.
-        const mesaReady = order.opsStage === 'ready' || order.posStatus === 'ready'
-        const mesaStatus = order.posStatus === 'preparing' ? 'Preparando' : mesaReady ? 'Listo para servir' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
-        const statusColor = order.posStatus === 'preparing' ? '#f59e0b' : mesaReady ? '#3b82f6' : mins > 60 ? '#ef4444' : '#8b5cf6'
+        // Estado de la mesa (texto natural): Preparando / Listo para servir (lo reporta
+        // Toteat) / Comiendo / Esperando cuenta. El botón "Listo" de abajo es solo la
+        // SEÑAL de cocina (comida afuera) y NO cambia este texto: tras marcarlo, la mesa
+        // sigue mostrando "Comiendo", como antes.
+        const mesaMarkedReady = order.opsStage === 'ready' || order.posStatus === 'ready'
+        const mesaStatus = order.posStatus === 'preparing' ? 'Preparando' : order.posStatus === 'ready' ? 'Listo para servir' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
+        const statusColor = order.posStatus === 'preparing' ? '#f59e0b' : order.posStatus === 'ready' ? '#3b82f6' : mins > 60 ? '#ef4444' : '#8b5cf6'
         return (
           <div
             style={{
@@ -614,8 +616,9 @@ function OrderCard({
               <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>{timeStr}</span>
               {garzon && <span style={{ fontSize: 11, color: 'var(--ink-4)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>· {garzon}</span>}
             </span>
-            {/* Botón Listo: la cocina marca que la comida de la mesa ya salió (preparing→ready). */}
-            {!mesaReady && (
+            {/* Botón Listo: la cocina marca que la comida de la mesa ya salió (señal para
+                el KDS). Se oculta una vez marcada; el texto de estado no cambia por esto. */}
+            {!mesaMarkedReady && (
               <button
                 onClick={(e) => { e.stopPropagation(); onStageChange(order, 'ready') }}
                 disabled={busy}
