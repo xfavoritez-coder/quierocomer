@@ -39,6 +39,15 @@ export default function EcommerceConfiguracionPage() {
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingFav, setUploadingFav] = useState(false);
   const [uploadingBanner, setUploadingBanner] = useState(false);
+  // Locales del dueño (para elegir qué POS prepara los pedidos de esta marca).
+  const [ownerRestaurants, setOwnerRestaurants] = useState<{ id: string; name: string; branchName?: string | null }[]>([]);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/panel/me").then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (alive && Array.isArray(d?.restaurants)) setOwnerRestaurants(d.restaurants.map((r: { id: string; name: string; branchName?: string | null }) => ({ id: r.id, name: r.name, branchName: r.branchName })));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   // Estado inicial de las notificaciones push (suscripción del dispositivo).
   useEffect(() => {
@@ -283,6 +292,25 @@ export default function EcommerceConfiguracionPage() {
                   </div>
                 </div>
               )}
+            </div>
+          </section>
+          )}
+
+          {/* Punto de venta que prepara los pedidos (ruteo por marca) */}
+          {tab === "web" && ownerRestaurants.length > 1 && (
+          <section style={card}>
+            <SectionTitle icon={Store} title="Punto de venta que prepara los pedidos" sub="Elige en qué local se cocinan y despachan los pedidos de ecommerce de esta marca. Si eliges otro local, sus pedidos aparecerán en el POS de ese local con un distintivo de esta marca. No afecta las mesas." />
+            <div style={{ marginTop: 12 }}>
+              <select
+                value={cfg.fulfillmentRestaurantId ?? (restaurantId ?? "")}
+                onChange={(e) => patch({ fulfillmentRestaurantId: (!e.target.value || e.target.value === restaurantId) ? null : e.target.value })}
+                style={{ width: "100%", padding: "10px 12px", background: "var(--adm-input)", border: "1px solid var(--adm-input-border)", borderRadius: 8, fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text)", outline: "none", boxSizing: "border-box", cursor: "pointer" }}
+              >
+                <option value={restaurantId ?? ""}>Este local (por defecto)</option>
+                {ownerRestaurants.filter((r) => r.id !== restaurantId).map((r) => (
+                  <option key={r.id} value={r.id}>{r.branchName || r.name}</option>
+                ))}
+              </select>
             </div>
           </section>
           )}
