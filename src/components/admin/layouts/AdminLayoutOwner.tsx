@@ -339,11 +339,14 @@ export default function AdminLayoutOwner({ name, restaurants, selectedRestaurant
   const orderingHidden = !!(selected as any)?.orderingNavHidden;
   const nav = buildNav(basePath, { hasToteat, plan, hasControl, hasFinancial, slug: selected?.slug, hasLoyalty, profileType, hasEcommerce, hasBodega, hasCentroPedidos, hasPos, hasApp, orderingHidden, isSuperAdmin: role === "SUPERADMIN" });
 
-  // Perfil VIEWER: el owner controla qué secciones del sidebar puede ver.
-  // viewerSections null/undefined = ve todas (comportamiento por defecto).
-  const viewerSections = (selected as any)?.viewerSections as string[] | null | undefined;
-  const SECTIONS = (role === "VIEWER" && Array.isArray(viewerSections))
-    ? nav.SECTIONS.filter((s) => viewerSections.includes(s.key))
+  // Permisos de menú POR USUARIO: el dueño decide qué secciones ve cada miembro
+  // (Admin o Visor por igual). `menuSections` viene de /api/panel/me ya resuelto
+  // para el usuario+local actual (null/undefined = ve todas). El OWNER y el
+  // superadmin siempre ven todo.
+  const memberSections = (selected as any)?.menuSections as string[] | null | undefined;
+  const restrictMenu = role !== "OWNER" && role !== "SUPERADMIN" && Array.isArray(memberSections);
+  const SECTIONS = restrictMenu
+    ? nav.SECTIONS.filter((s) => memberSections!.includes(s.key))
     : nav.SECTIONS;
 
   // Accordion state

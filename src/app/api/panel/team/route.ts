@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
       owner: { select: { id: true, name: true, email: true, role: true, status: true, lastLoginAt: true, createdAt: true } },
       teamMembers: {
         orderBy: { createdAt: "asc" },
-        select: { id: true, name: true, email: true, role: true, status: true, weeklyEmailEnabled: true, lastLoginAt: true, createdAt: true },
+        select: { id: true, name: true, email: true, role: true, status: true, weeklyEmailEnabled: true, lastLoginAt: true, createdAt: true, menuSections: true },
       },
     },
   });
@@ -151,7 +151,7 @@ export async function POST(req: NextRequest) {
 
 // PUT /api/panel/team — update member role/status/weeklyEmail or reset password
 export async function PUT(req: NextRequest) {
-  const { memberId, role, status, weeklyEmailEnabled, resetPassword, restaurantId, newPassword } = await req.json();
+  const { memberId, role, status, weeklyEmailEnabled, resetPassword, restaurantId, newPassword, menuSections } = await req.json();
   if (!memberId) return NextResponse.json({ error: "Missing memberId" }, { status: 400 });
 
   // Direct password change by owner
@@ -259,11 +259,14 @@ export async function PUT(req: NextRequest) {
   if (role === "ADMIN" || role === "VIEWER") data.role = role;
   if (status === "ACTIVE" || status === "SUSPENDED") data.status = status;
   if (typeof weeklyEmailEnabled === "boolean") data.weeklyEmailEnabled = weeklyEmailEnabled;
+  // Secciones del menú visibles para ESTE usuario (null = todas; array = solo esas).
+  if (menuSections === null) data.menuSections = null;
+  else if (Array.isArray(menuSections)) data.menuSections = menuSections.filter((s: unknown) => typeof s === "string");
 
   const member = await prisma.teamMember.update({
     where: { id: memberId },
     data,
-    select: { id: true, name: true, email: true, role: true, status: true, weeklyEmailEnabled: true, createdAt: true },
+    select: { id: true, name: true, email: true, role: true, status: true, weeklyEmailEnabled: true, createdAt: true, menuSections: true },
   });
 
   return NextResponse.json(member);
