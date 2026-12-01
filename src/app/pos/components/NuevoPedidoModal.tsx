@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useStaff } from '@/lib/pos'
 import type { StorefrontData } from '@/lib/ecommerce/storefront-data'
-import PosQuickOrder from './PosQuickOrder'
+import PosQuickOrder, { prefetchPosOrderConfig } from './PosQuickOrder'
 
 const F = "var(--sans, 'Inter', system-ui, sans-serif)"
 const AMBER = '#f59e0b'
@@ -91,6 +91,7 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
 
   useEffect(() => {
     if (!open) return
+    prefetchPosOrderConfig(restaurantId) // precarga la config (carta compartida) para que el selector no "salte"
     const cached = cache.get(restaurantId)?.data
     if (cached) { setPreloaded(cached); return }
     prefetchMenu(restaurantId)

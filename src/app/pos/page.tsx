@@ -34,6 +34,7 @@ import PosHistorialPanel from './components/panels/PosHistorialPanel'
 import PosReportesPanel from './components/panels/PosReportesPanel'
 import PosFloorView from './components/PosFloorView'
 import NuevoPedidoModal, { prefetchMenu } from './components/NuevoPedidoModal'
+import { prefetchPosOrderConfig } from './components/PosQuickOrder'
 
 const TEST_USER_ID = 'pos-garzon'
 
@@ -282,7 +283,7 @@ export default function PosHomePage() {
   const [npOrders, setNpOrders] = useState<{ id: number; open: boolean; mesa: { label: string; orderId?: string } | null }[]>([])
   const npCounter = useRef(0)
   // Pre-cargar menú en background al montar
-  useEffect(() => { if (restaurantId) prefetchMenu(restaurantId) }, [restaurantId])
+  useEffect(() => { if (restaurantId) { prefetchMenu(restaurantId); prefetchPosOrderConfig(restaurantId) } }, [restaurantId])
   const openNewOrder = useCallback((mesa?: { label: string; orderId?: string }) => {
     // Gate obligatorio de caja: no se puede tomar/comandar NINGÚN pedido del POS
     // (mesa nueva, agregar ítems a una mesa, o venta rápida) sin una caja abierta.

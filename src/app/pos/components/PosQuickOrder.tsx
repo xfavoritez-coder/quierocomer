@@ -5,6 +5,25 @@ import type { StorefrontData, StoreProduct, StoreCategory } from '@/lib/ecommerc
 import type { AccompConfig } from '@/lib/ecommerce/accompaniments'
 import AccompanimentsSection from '@/components/ecommerce/AccompanimentsSection'
 
+// Cache de la config del POS (carta compartida + venta rápida) para que el modal la
+// precargue y el selector de carta esté presente desde el primer render (sin salto).
+type PosOrderCfg = { sellsMenuFromRestaurantId: string | null; crossMenuAttributeToOwner: boolean; quickSaleAskName: boolean }
+const posOrderCfgCache = new Map<string, PosOrderCfg>()
+export function prefetchPosOrderConfig(restaurantId: string) {
+  if (!restaurantId || posOrderCfgCache.has(restaurantId)) return
+  fetch(`/api/panel/ecommerce/pos-orders/settings?restaurantId=${restaurantId}`, { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : null))
+    .then(d => {
+      if (!d?.config) return
+      posOrderCfgCache.set(restaurantId, {
+        sellsMenuFromRestaurantId: typeof d.config.sellsMenuFromRestaurantId === 'string' ? d.config.sellsMenuFromRestaurantId : null,
+        crossMenuAttributeToOwner: !!d.config.crossMenuAttributeToOwner,
+        quickSaleAskName: !!d.config.quickSaleAskName,
+      })
+    })
+    .catch(() => {})
+}
+
 // ── Types ──────────────────────────────────────────────────
 interface CartItem {
   key: string
@@ -65,11 +84,12 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const [customerPhone, setCustomerPhone] = useState('')
   // Venta rápida: pedir (opcional) el nombre del cliente si el local lo activó en
   // Configuración → Pedidos (centroPedidosConfig.quickSaleAskName).
-  const [quickAskName, setQuickAskName] = useState(false)
+  const cfg0 = posOrderCfgCache.get(restaurantId)
+  const [quickAskName, setQuickAskName] = useState(cfg0?.quickSaleAskName ?? false)
   // Carta compartida: este local también vende la carta de otro local del dueño.
-  const [sharedMenuRestId, setSharedMenuRestId] = useState<string | null>(null)
+  const [sharedMenuRestId, setSharedMenuRestId] = useState<string | null>(cfg0?.sellsMenuFromRestaurantId ?? null)
   const [sharedMenuName, setSharedMenuName] = useState<string>('')
-  const [crossAttributeToOwner, setCrossAttributeToOwner] = useState(false)
+  const [crossAttributeToOwner, setCrossAttributeToOwner] = useState(cfg0?.crossMenuAttributeToOwner ?? false)
   const [sharedData, setSharedData] = useState<StorefrontData | null>(null)
   const [menuSource, setMenuSource] = useState<'self' | 'shared'>('self')
   useEffect(() => {
@@ -651,19 +671,22 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   // ── PRODUCTS VIEW ──────────────────────────────────────────
   const productsPanel = (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      {/* Selector de carta: este local vs la carta compartida de otro local */}
-      {sharedData && sharedMenuRestId && (
+      {/* Selector de carta: este local vs la carta compartida de otro local. Se muestra
+          apenas se sabe que hay carta compartida (tras cargar la config), con el botón de
+          la otra carta deshabilitado hasta que termine de cargar (evita que "aparezca de
+          repente" al final y mueva el layout). */}
+      {sharedMenuRestId && (
         <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginBottom: 10 }}>
-          {([['self', (data.tenant as { branchName?: string | null; name?: string }).branchName || (data.tenant as { name?: string }).name || 'Este local'], ['shared', sharedMenuName || 'Otra carta']] as ['self' | 'shared', string][]).map(([m, label]) => (
-            <button key={m} onClick={() => { setMenuSource(m); setActiveCat(null); setSearch('') }}
+          {([['self', (data.tenant as { branchName?: string | null; name?: string }).branchName || (data.tenant as { name?: string }).name || 'Este local', true], ['shared', sharedMenuName || 'Otra carta', !!sharedData]] as ['self' | 'shared', string, boolean][]).map(([m, label, ready]) => (
+            <button key={m} disabled={!ready} onClick={() => { if (!ready) return; setMenuSource(m); setActiveCat(null); setSearch('') }}
               style={{
-                flex: 1, padding: '8px 6px', borderRadius: 8, fontFamily: F, fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
+                flex: 1, padding: '8px 6px', borderRadius: 8, fontFamily: F, fontSize: 12.5, fontWeight: 700, cursor: ready ? 'pointer' : 'default',
                 border: menuSource === m ? `2px solid ${AMBER}` : '1.5px solid var(--line)',
                 background: menuSource === m ? `${AMBER}12` : 'var(--surface)',
-                color: menuSource === m ? AMBER : 'var(--ink-2)',
+                color: menuSource === m ? AMBER : 'var(--ink-2)', opacity: ready ? 1 : 0.5,
                 whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
               }}
-            >{label}</button>
+            >{m === 'shared' && !sharedData ? 'Cargando carta…' : label}</button>
           ))}
         </div>
       )}
