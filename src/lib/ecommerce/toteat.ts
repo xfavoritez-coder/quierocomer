@@ -105,7 +105,6 @@ export async function sendOrderToToteat(order: PosOrder, items: PosOrderItem[], 
   const isDelivery = order.orderType === "DELIVERY";
   const lines: ToteatLine[] = [];
   let lineNum = 1;
-  const itemOptionNotes: string[] = [];
 
   for (const item of items) {
     const qty = Math.max(1, item.quantity);
@@ -116,19 +115,17 @@ export async function sendOrderToToteat(order: PosOrder, items: PosOrderItem[], 
     const totalDelta = options.reduce((s, o) => s + (o.price_delta ?? 0), 0);
     const basePrice = item.unit_price - totalDelta;
 
-    // Nota POR PRODUCTO: modificadores SIN código Toteat (ej. envoltura "Queso Crema")
-    // + el comentario del ítem (ej. "Sin ciboulette"). Va en el campo `comment` de la
-    // LÍNEA del producto para que Toteat la imprima DEBAJO del producto en la comanda
-    // (antes se mandaba al comentario general del pedido y no salía por producto).
+    // Modificadores SIN código Toteat (ej. envoltura "Queso Crema") → ENTRE PARÉNTESIS
+    // junto al nombre del producto: "Promo 60 (Queso Crema)".
     const withoutCode = options.filter((o) => (o.value || "") && !o.toteat_modifier_code).map((o) => o.value);
-    const perProduct: string[] = [];
-    if (withoutCode.length) perProduct.push(withoutCode.join(", "));
-    if (item.comment?.trim()) perProduct.push(item.comment.trim());
-    const lineComment = perProduct.join(" · ");
+    const modSuffix = withoutCode.length ? ` (${withoutCode.join(", ")})` : "";
+    // Comentario del ítem (ej. "Sin palta") → campo `comment` de la línea: Toteat lo
+    // imprime ENTRE COMILLAS en una fila debajo del producto.
+    const lineComment = item.comment?.trim() || "";
 
     lines.push(buildLine({
       lineNumber: lineNum++,
-      productName: item.product_name,
+      productName: item.product_name + modSuffix,
       quantity: qty,
       amountAfterTax: basePrice * qty,
       // Toteat EXIGE productCode en cada línea. La validación previa
@@ -153,9 +150,6 @@ export async function sendOrderToToteat(order: PosOrder, items: PosOrderItem[], 
         referenceLine: parentLine,
       }));
     }
-    // Respaldo: también en el comentario general del pedido, hasta confirmar que la
-    // comanda ya muestra la nota por línea. TODO: quitar este fallback tras verificar.
-    if (perProduct.length) itemOptionNotes.push(`${item.product_name}: ${perProduct.join(" · ")}`);
   }
 
   // Descuento (cupón) — Toteat EXIGE productCode en líneas con monto negativo
@@ -208,7 +202,6 @@ export async function sendOrderToToteat(order: PosOrder, items: PosOrderItem[], 
 
   let comment = `${vendorName} | Pedido ${order.orderNumber} | ${payNote}`;
   if (order.notes) comment += ` | ${order.notes}`;
-  if (itemOptionNotes.length) comment += ` | ${itemOptionNotes.join(" | ")}`;
 
   const now = new Date().toLocaleString("sv-SE", {
     timeZone: "America/Santiago",
