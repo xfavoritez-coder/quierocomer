@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getPlatformSetting } from "@/lib/platformSettings";
 import { parseTrackingTexts } from "@/lib/ecommerce/trackingTexts";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
+import { confirmFlowPayment } from "@/lib/payments/flowConfirm";
 
 export async function GET(
   _req: NextRequest,
@@ -22,6 +23,7 @@ export async function GET(
       paymentMethod: true,
       paymentStatus: true,
       paymentGateway: true,
+      flowToken: true,
       items: true,
       total: true,
       notes: true,
@@ -50,13 +52,32 @@ export async function GET(
 
   if (!order) return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 });
 
-  // Auto-avance: si el local lo activó, al abrir el seguimiento el pedido pasa
-  // de ACCEPTED a PREPARING (solo una vez; después queda en PREPARING).
   let status = order.status;
   let statusHistory = Array.isArray(order.statusHistory) ? (order.statusHistory as unknown[]) : [];
+  let paymentStatus = order.paymentStatus;
+
+  // Red de seguridad para Flow (Apple/Google Pay liquidan async): si la orden es
+  // de gateway Flow y sigue sin pagar, re-consultamos Flow en cada polling del
+  // seguimiento. Así un pago que confirma tarde se auto-marca en segundos aunque
+  // el webhook/return no haya llegado. Idempotente (confirmFlowPayment corta si ya
+  // está pagado) y acotado a la ventana pendiente.
+  if (order.paymentGateway === "flow" && order.flowToken && paymentStatus !== "paid" && paymentStatus !== "failed") {
+    const paid = await confirmFlowPayment(order.flowToken).catch(() => false);
+    if (paid) {
+      const fresh = await prisma.onlineOrder.findUnique({ where: { id: order.id }, select: { paymentStatus: true, status: true, statusHistory: true } });
+      if (fresh) {
+        paymentStatus = fresh.paymentStatus;
+        status = fresh.status;
+        statusHistory = Array.isArray(fresh.statusHistory) ? (fresh.statusHistory as unknown[]) : statusHistory;
+      }
+    }
+  }
+
+  // Auto-avance: si el local lo activó, al abrir el seguimiento el pedido pasa
+  // de ACCEPTED a PREPARING (solo una vez; después queda en PREPARING).
   try {
     const cfg = parseStoreConfig(order.restaurant.ecommerceStoreConfig);
-    if (cfg.autoPreparingOnTrack && order.status === "ACCEPTED") {
+    if (cfg.autoPreparingOnTrack && status === "ACCEPTED") {
       status = "PREPARING";
       statusHistory = [...statusHistory, { status: "PREPARING", ts: new Date().toISOString(), auto: "track" }];
       await prisma.onlineOrder.update({ where: { id: order.id }, data: { status, statusHistory: statusHistory as unknown as object } });
@@ -87,7 +108,7 @@ export async function GET(
     total: order.total,
     deliveryAddress: order.deliveryAddress ?? null,
     paymentMethod: order.paymentMethod,
-    paymentStatus: order.paymentStatus ?? null,
+    paymentStatus: paymentStatus ?? null,
     paymentGateway: order.paymentGateway ?? null,
     restaurantSlug: order.restaurant.slug,
     status,
