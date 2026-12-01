@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useTables, useSectors, usePosSync, setRestaurantId, setUserId } from '@/lib/pos'
-import { updateTableSector, updateTableLabel, addTables, addCustomTable, removeTable, saveTables, nextTableNumber, addSector, removeSector } from '@/lib/pos'
+import { updateTableSector, updateTableLabel, addTables, addCustomTable, removeTable, saveTables, nextTableNumber, addSector, removeSector, moveSector } from '@/lib/pos'
 import PosFloorEditor from './PosFloorEditor'
 
 const TEST_USER_ID = 'pos-garzon'
@@ -121,10 +121,14 @@ export default function PosMesasConfigPanel({ restaurantId, title, onBack }: { r
             Zonas del local (Salón, Terraza…). Créalas primero para asignarles mesas.
           </p>
           {sectors.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-              {sectors.map(s => (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 }}>
+              {sectors.map((s, i) => (
                 <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--sunk)', border: '1px solid var(--line)', borderRadius: 10, padding: '6px 12px' }}>
-                  <span style={{ fontSize: 14, fontWeight: 600 }}>{s.name}</span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 0, marginRight: 2 }}>
+                    <button onClick={() => moveSector(restaurantId, s.id, 'up')} disabled={i === 0} style={{ display: 'grid', placeItems: 'center', width: 18, height: 14, border: 0, background: 'transparent', cursor: i === 0 ? 'default' : 'pointer', opacity: i === 0 ? 0.25 : 1, padding: 0, color: 'var(--ink-3)' }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M18 15l-6-6-6 6"/></svg></button>
+                    <button onClick={() => moveSector(restaurantId, s.id, 'down')} disabled={i === sectors.length - 1} style={{ display: 'grid', placeItems: 'center', width: 18, height: 14, border: 0, background: 'transparent', cursor: i === sectors.length - 1 ? 'default' : 'pointer', opacity: i === sectors.length - 1 ? 0.25 : 1, padding: 0, color: 'var(--ink-3)' }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M6 9l6 6 6-6"/></svg></button>
+                  </div>
+                  <span style={{ fontSize: 14, fontWeight: 600, flex: 1 }}>{s.name}</span>
                   <span style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)' }}>{tables.filter(t => t.sector_id === s.id).length} mesas</span>
                   <button onClick={() => handleDeleteSector(s.id)} style={{ display: 'grid', placeItems: 'center', width: 22, height: 22, borderRadius: 6, border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--ink-3)', padding: 0 }} title="Eliminar sector">
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
