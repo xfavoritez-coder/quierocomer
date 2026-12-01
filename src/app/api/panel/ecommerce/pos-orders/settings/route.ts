@@ -55,6 +55,8 @@ export async function PUT(req: NextRequest) {
   const incoming = parseCentroPedidosConfig(body?.config);
   if (typeof incoming.autoDeliverPickup === "boolean") merged.autoDeliverPickup = incoming.autoDeliverPickup;
   if (typeof incoming.quickSaleAskName === "boolean") merged.quickSaleAskName = incoming.quickSaleAskName;
+  if ("sellsMenuFromRestaurantId" in incoming) merged.sellsMenuFromRestaurantId = (typeof incoming.sellsMenuFromRestaurantId === "string" && incoming.sellsMenuFromRestaurantId.trim()) ? incoming.sellsMenuFromRestaurantId.trim() : null;
+  if (typeof incoming.crossMenuAttributeToOwner === "boolean") merged.crossMenuAttributeToOwner = incoming.crossMenuAttributeToOwner;
   if (incoming.toteatTableMap && typeof incoming.toteatTableMap === "object" && !Array.isArray(incoming.toteatTableMap)) {
     const clean: Record<string, string> = {};
     for (const [k, v] of Object.entries(incoming.toteatTableMap)) {

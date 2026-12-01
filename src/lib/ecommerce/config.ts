@@ -174,6 +174,12 @@ export interface CentroPedidosConfig {
   /** Diccionario de mesas de Toteat: ID de mesa (string numérico) → nombre visible
    *  en el POS (ej. {"10":"S-1","20":"S-2"}). Autoadministrable en Config → Integración Toteat. */
   toteatTableMap?: Record<string, string>;
+  /** Este local TAMBIÉN vende la carta de otro local del mismo dueño: id de ese local.
+   *  En "Nuevo pedido"/Mesa aparece un selector de carta (este local / el compartido). */
+  sellsMenuFromRestaurantId?: string | null;
+  /** Atribución de las ventas de productos de la carta compartida: true = cuentan en el
+   *  reporte del local DUEÑO de la carta; false (default) = cuentan en ESTE local. */
+  crossMenuAttributeToOwner?: boolean;
   /** Gestionar todos los pedidos del POS (Toteat). Si está activo, el board se
    *  alimenta SOLO de los pedidos que envía el POS y NO se espejan los de
    *  ecommerce/tomar-pedidos (evita duplicados). Si está inactivo, los pedidos de
