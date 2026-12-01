@@ -7,6 +7,7 @@
 // PedidosYa (tracking + shipping + PIN) y los persiste en order.courier.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Motorbike, Phone } from 'lucide-react'
+import { TrackingLinks, customerTrackingHref } from './TrackingLinks'
 
 interface PyaCourier {
   provider?: string
@@ -75,7 +76,7 @@ function PinBox({ label, pin }: { label: string; pin: string }) {
 }
 
 export default function PedidosYaTracking({ order, restaurantId, ribbon = false }: {
-  order: { id: string; opsStage?: string; courier?: unknown; pyaShippingId?: string | null }
+  order: { id: string; opsStage?: string; courier?: unknown; pyaShippingId?: string | null; externalId?: string | null; trackingToken?: string | null }
   restaurantId: string
   ribbon?: boolean
 }) {
@@ -108,6 +109,7 @@ export default function PedidosYaTracking({ order, restaurantId, ribbon = false 
   const eta = etaLabel(goingToCustomer ? c.dropoffEta : c.pickupEta)
   const rightLabel = !delivered && eta ? `${statusLbl} · ${eta}` : statusLbl
   const hasCourier = !!(c.courierName || c.courierPhone || c.courierPhoto)
+  const customerHref = customerTrackingHref(order)
   const px = ribbon ? '22px' : '14px'
 
   return (
@@ -153,13 +155,9 @@ export default function PedidosYaTracking({ order, restaurantId, ribbon = false 
         {/* PIN de entrega: el cliente se lo da al repartidor para confirmar la entrega. */}
         {c.pin && <PinBox label="PIN de entrega (lo da el cliente)" pin={c.pin} />}
 
-        {c.trackingUrl && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <a href={c.trackingUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, color: '#3b82f6', fontWeight: 600, textDecoration: 'none' }}>
-              Ver seguimiento en vivo ↗
-            </a>
-          </div>
-        )}
+        {/* Dos enlaces: el seguimiento del CLIENTE (el que le enviamos, /pedido/…) y
+            el de la app EXTERNA (PedidosYa), cuando viene. */}
+        <TrackingLinks customerHref={customerHref} externalHref={c.trackingUrl || null} externalLabel="Ver seguimiento en PedidosYa" />
       </div>
     </div>
   )

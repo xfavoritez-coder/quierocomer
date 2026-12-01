@@ -10,6 +10,7 @@
 // repartidor: el enlace "Ver seguimiento en vivo" (tracking_url) abre el mapa de Uber.
 import { useState } from 'react'
 import { Motorbike, Phone } from 'lucide-react'
+import { TrackingLinks, customerTrackingHref } from './TrackingLinks'
 
 // Shape del courier que guarda el webhook de Uber Direct (parseDelivery → CourierInfo).
 interface UberDirectCourier {
@@ -87,7 +88,7 @@ function PinBox({ label, pin }: { label: string; pin: string }) {
 }
 
 export default function UberDirectTracking({ order, ribbon = false }: {
-  order: { opsStage?: string; courier?: unknown }
+  order: { opsStage?: string; courier?: unknown; externalId?: string | null; trackingToken?: string | null }
   ribbon?: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -161,14 +162,8 @@ export default function UberDirectTracking({ order, ribbon = false }: {
           </div>
         )}
 
-        {/* Seguimiento en vivo (mapa de Uber) */}
-        {c.trackingUrl && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <a href={c.trackingUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, color: '#3b82f6', fontWeight: 600, textDecoration: 'none' }}>
-              Ver seguimiento en vivo ↗
-            </a>
-          </div>
-        )}
+        {/* Dos enlaces: seguimiento del CLIENTE (/pedido/…) y el mapa EXTERNO de Uber. */}
+        <TrackingLinks customerHref={customerTrackingHref(order)} externalHref={c.trackingUrl || null} externalLabel="Ver seguimiento en Uber" />
       </div>
     </div>
   )
