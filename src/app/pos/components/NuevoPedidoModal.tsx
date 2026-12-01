@@ -18,6 +18,7 @@ interface Props {
   tableLabel?: string | null
   existingOrderId?: string | null
   minimizedIndex?: number // posición entre los pedidos minimizados (para apilar los pills)
+  currentUserName?: string | null
 }
 
 // ── Pre-fetch cache ──
@@ -34,9 +35,9 @@ export function prefetchMenu(restaurantId: string) {
 }
 
 // ── Mesa Setup Modal ──
-function MesaSetupModal({ garzones, onConfirm, onClose }: { garzones: string[]; onConfirm: (covers: number, garzon: string) => void; onClose: () => void }) {
+function MesaSetupModal({ garzones, defaultGarzon, onConfirm, onClose }: { garzones: string[]; defaultGarzon?: string; onConfirm: (covers: number, garzon: string) => void; onClose: () => void }) {
   const [covers, setCovers] = useState(2)
-  const [garzon, setGarzon] = useState(garzones[0] || '')
+  const [garzon, setGarzon] = useState(defaultGarzon || garzones[0] || '')
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'rgba(15,23,42,.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }} onClick={onClose}>
       <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 340, background: '#fff', borderRadius: 20, padding: '28px 24px', boxShadow: '0 20px 60px rgba(0,0,0,.2)', animation: 'npSlideUp .2s ease-out' }}>
@@ -74,10 +75,12 @@ function MesaSetupModal({ garzones, onConfirm, onClose }: { garzones: string[]; 
 }
 
 // ── Main ──
-export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimize, onRestore, onOrderCreated, tableLabel, existingOrderId, minimizedIndex = 0 }: Props) {
+export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimize, onRestore, onOrderCreated, tableLabel, existingOrderId, minimizedIndex = 0, currentUserName }: Props) {
   const isMesa = !!tableLabel
   const staff = useStaff(restaurantId)
   const garzones = (staff || []).filter(g => g.active !== false).map(g => g.name)
+  // Auto-seleccionar garzón: si el usuario logueado matchea un garzón, usarlo
+  const defaultGarzon = (currentUserName && garzones.find(g => g.toLowerCase() === currentUserName.toLowerCase())) || garzones[0] || ''
   const [preloaded, setPreloaded] = useState<StorefrontData | null>(null)
   const [mesaSetup, setMesaSetup] = useState<{ show: boolean; covers: number; garzon: string }>({ show: isMesa && !existingOrderId, covers: 2, garzon: '' })
   // Track client name from PosQuickOrder via ref callback
@@ -85,7 +88,7 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
   const orderLabelRef = useRef(isMesa ? `Mesa ${tableLabel}` : 'Nuevo pedido')
 
   useEffect(() => {
-    if (isMesa && !existingOrderId) setMesaSetup({ show: true, covers: 2, garzon: garzones[0] || '' })
+    if (isMesa && !existingOrderId) setMesaSetup({ show: true, covers: 2, garzon: defaultGarzon })
     else setMesaSetup(prev => ({ ...prev, show: false }))
   }, [isMesa, existingOrderId])
 
@@ -156,7 +159,7 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
         {/* Content */}
         {isMesa && mesaSetup.show ? (
           <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <MesaSetupModal garzones={garzones} onConfirm={(c, g) => setMesaSetup({ show: false, covers: c, garzon: g })} onClose={onClose} />
+            <MesaSetupModal garzones={garzones} defaultGarzon={defaultGarzon} onConfirm={(c, g) => setMesaSetup({ show: false, covers: c, garzon: g })} onClose={onClose} />
           </div>
         ) : (
           <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 0, padding: '12px 14px 8px' }}>

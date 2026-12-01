@@ -191,7 +191,7 @@ function PendingModal({ count, onClose }: { count: number; onClose: () => void }
 export default function PosHomePage() {
   const rawNavigate = usePosNav()
   const isDesktop = useIsDesktop()
-  const { restaurantId, restaurant, restaurants, loading: posLoading, posEnabled, isOwner, posSections } = usePosRestaurant()
+  const { restaurantId, restaurant, restaurants, loading: posLoading, posEnabled, isOwner, posSections, userName } = usePosRestaurant()
 
   // Auth guard: redirect to login if session resolved but no restaurant found
   useEffect(() => {
@@ -1242,6 +1242,7 @@ export default function PosHomePage() {
             tableLabel={np.mesa?.label}
             existingOrderId={np.mesa?.orderId}
             minimizedIndex={minimizedIds.indexOf(np.id)}
+            currentUserName={userName}
           />
         ))
       })()}
