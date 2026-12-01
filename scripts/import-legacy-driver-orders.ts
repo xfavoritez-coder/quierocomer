@@ -81,8 +81,10 @@ async function main() {
       paidAmount: toInt(r.paid_amount),
       changeAmount: toInt(r.change_amount),
       discountAmount: Math.max(0, toInt(r.discount_amount)),
-      tipAmount: toInt(r.d_tip_amount ?? r.o_tip_amount),
-      deliveryFee: toInt(r.d_delivery_fee ?? r.o_delivery_fee),
+      // Propina REAL (calculada del raw_payload en el servidor viejo, igual que nómina).
+      tipAmount: toInt(r.real_tip ?? r.d_tip_amount ?? r.o_tip_amount),
+      // El extra por REENVÍO cuenta como delivery adicional (igual que propinas_admin).
+      deliveryFee: toInt(r.delivery_fee ?? r.d_delivery_fee ?? r.o_delivery_fee) + toInt(r.resend_extra),
       currency: String(r.currency || 'CLP'),
       assignedDriverId: driverId,
       assignedTo: name,
@@ -91,7 +93,7 @@ async function main() {
       vendorName: r.vendor_name ? String(r.vendor_name) : null,
       completedAt: chileToUtc(r.completed_at) || deliveredAt,
       createdAt,
-      rawPayload: { legacy: true, source: 'deliveryhandroll', d_id: r.d_id, order_id: r.order_id, o_external_id: r.o_external_id ?? null },
+      rawPayload: { legacy: true, source: 'deliveryhandroll', d_id: r.d_id, order_id: r.order_id, o_external_id: r.o_external_id ?? null, real_tip: toInt(r.real_tip), resend_extra: toInt(r.resend_extra) },
     })
   }
 
