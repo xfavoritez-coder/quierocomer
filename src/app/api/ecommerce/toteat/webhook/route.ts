@@ -104,12 +104,13 @@ export async function POST(req: NextRequest) {
     // por orderReference == orderNumber, porque al enviar mandamos orderReference=orderNumber
     // y la respuesta de creación de Toteat no siempre devuelve el id para guardar toteatOrderId.
     const isQcOrigin = (m.vendorName || "").startsWith("QC-");
-    let origin: { id: string; total: number | null } | null = null;
+    const originSelect = { id: true, total: true, status: true, createdAt: true, scheduledReleasedAt: true } as const;
+    let origin: { id: string; total: number | null; status: string; createdAt: Date; scheduledReleasedAt: Date | null } | null = null;
     if (m.externalId) {
-      origin = await prisma.onlineOrder.findFirst({ where: { restaurantId, toteatOrderId: m.externalId }, select: { id: true, total: true } });
+      origin = await prisma.onlineOrder.findFirst({ where: { restaurantId, toteatOrderId: m.externalId }, select: originSelect });
     }
     if (!origin && isQcOrigin && m.orderReference && /^\d+$/.test(m.orderReference)) {
-      origin = await prisma.onlineOrder.findFirst({ where: { restaurantId, orderNumber: Number(m.orderReference) }, select: { id: true, total: true } });
+      origin = await prisma.onlineOrder.findFirst({ where: { restaurantId, orderNumber: Number(m.orderReference) }, select: originSelect });
     }
     if (origin) {
       // Backfill del id de Toteat para emparejar directo en los próximos webhooks.
@@ -118,7 +119,17 @@ export async function POST(req: NextRequest) {
       // espeja (deja el pedido "a Toteat"), pero acá SÍ queremos verlo en el board.
       // Lo creamos con force (idempotente: si ya existe, no hace nada). Sin esto el
       // updateMany de abajo tocaba 0 filas y el pedido ecommerce nunca entraba al POS.
-      await mirrorOnlineOrderToCentro(origin.id, "web", { force: true }).catch(() => {});
+      // GUARDA: solo si el pedido es RECIENTE (≤6h desde creación o liberación
+      // programada) y NO está terminado — así Toteat no puede re-inyectar pedidos
+      // viejos ya resueltos al re-enviar su webhook (Webhook Global reenvía por
+      // cualquier actividad). Si el PosOrder ya existe, el updateMany de abajo igual
+      // sincroniza el pago aunque acá no se cree.
+      const refTime = (origin.scheduledReleasedAt ?? origin.createdAt).getTime();
+      const fresh = Date.now() - refTime < 6 * 60 * 60 * 1000;
+      const terminal = origin.status === "DONE" || origin.status === "CANCELLED";
+      if (fresh && !terminal) {
+        await mirrorOnlineOrderToCentro(origin.id, "web", { force: true }).catch(() => {});
+      }
       // Sincroniza el PAGO siempre; y si Toteat ANULÓ el pedido, lo marca cancelado
       // (sale del board). El resto del estado operativo (etapa, repartidor) NO se toca:
       // lo maneja QuieroComer / la app del repartidor.
