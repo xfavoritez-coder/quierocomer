@@ -1343,7 +1343,7 @@ export default function AdminLocales() {
             const sharedWith = selected.bodegaId ? others.find(s => s.bodegaId === selected.bodegaId) : undefined;
             const q = bodegaSearch.trim().toLowerCase();
             const matches = q
-              ? others.filter(r => r.name.toLowerCase().includes(q) || (r.owner?.email || "").toLowerCase().includes(q)).slice(0, 8)
+              ? others.filter(r => r.name.toLowerCase().includes(q) || r.slug.toLowerCase().includes(q) || (r.ecommerceStoreConfig?.branchName || "").toLowerCase().includes(q) || (r.owner?.email || "").toLowerCase().includes(q)).slice(0, 8)
               : [];
             const share = async (targetId: string | null) => {
               const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bodegaShareWith: targetId }) });
@@ -1384,8 +1384,8 @@ export default function AdminLocales() {
                       <div style={{ marginTop: 6, border: "1px solid #2A2A2A", borderRadius: 8, overflow: "hidden" }}>
                         {matches.map(s => (
                           <button key={s.id} onClick={() => share(s.id)} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", width: "100%", textAlign: "left", padding: "7px 10px", background: "transparent", border: "none", borderBottom: "1px solid #222", color: "white", fontFamily: F, fontSize: "0.78rem", cursor: "pointer" }}>
-                            <span style={{ fontWeight: 600 }}>{s.name}{s.bodegaId ? " · tiene bodega" : ""}</span>
-                            <span style={{ fontSize: "0.66rem", color: "#888" }}>{s.owner?.email || "sin dueño"}</span>
+                            <span style={{ fontWeight: 600 }}>{s.name}{s.ecommerceStoreConfig?.branchName ? ` — ${s.ecommerceStoreConfig.branchName}` : ""}{s.bodegaId ? " · tiene bodega" : ""}</span>
+                            <span style={{ fontSize: "0.66rem", color: "#888" }}>/{s.slug} · {s.owner?.email || "sin dueño"}</span>
                           </button>
                         ))}
                       </div>
