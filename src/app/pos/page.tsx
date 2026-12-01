@@ -928,7 +928,7 @@ export default function PosHomePage() {
 
       {/* ── Retiro / Delivery / Todos ── */}
       {(tab === 'delivery' || tab === 'todos') && (
-        <OrdersBoard restaurantId={restaurantId} type={tab} allBranches={allBranches} onOrdersUpdate={handleOrdersUpdate} refreshRef={refreshOrdersRef} onNewOrder={() => openNewOrder()} chargesEnabled={posFeat.charges} cashEnabled={posFeat.cash} paymentFromToteat={posFeat.sendToToteat} restaurantName={restaurant ? (restaurant.branchName ? `${restaurant.name} · ${restaurant.branchName}` : restaurant.name) : undefined} restaurantLogo={restaurant?.faviconUrl ?? null} multiBrandPos={restaurants.some(r => r.id !== restaurantId && (r as { fulfillmentRestaurantId?: string | null }).fulfillmentRestaurantId === restaurantId)} />
+        <OrdersBoard restaurantId={restaurantId} type={tab} allBranches={allBranches} onOrdersUpdate={handleOrdersUpdate} refreshRef={refreshOrdersRef} onNewOrder={() => openNewOrder()} chargesEnabled={posFeat.charges} cashEnabled={posFeat.cash} paymentFromToteat={posFeat.sendToToteat} restaurantName={restaurant ? (restaurant.branchName ? `${restaurant.name} · ${restaurant.branchName}` : restaurant.name) : undefined} restaurantLogo={restaurant?.faviconUrl ?? null} multiBrandPos={restaurants.some(r => r.id !== restaurantId && (r as { fulfillmentRestaurantId?: string | null }).fulfillmentRestaurantId === restaurantId)} brandDirectory={restaurants.map(r => ({ id: r.id, name: r.name, branchName: r.branchName, logoUrl: r.logoUrl, faviconUrl: (r as { faviconUrl?: string | null }).faviconUrl }))} />
       )}
 
       {/* ── Mesas en modo Todas: vista multi-sucursal ── */}

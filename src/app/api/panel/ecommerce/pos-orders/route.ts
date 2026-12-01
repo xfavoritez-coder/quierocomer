@@ -337,7 +337,7 @@ export async function PATCH(req: NextRequest) {
     const totAmt = order.totalAmount || 0;
     if (totAmt > 0 && (order.paidAmount || 0) >= totAmt) return NextResponse.json({ error: "El pedido ya está cobrado" }, { status: 400 });
 
-    interface InItem { name?: string; unit_price?: number; quantity?: number; comment?: string; courtesy?: boolean; options?: { value?: string }[] }
+    interface InItem { name?: string; unit_price?: number; quantity?: number; comment?: string; courtesy?: boolean; options?: { value?: string }[]; menu_restaurant_id?: string | null }
     const incoming = Array.isArray(body?.items) ? (body.items as InItem[]) : [];
     const roundItems = incoming.map((it) => ({
       productName: String(it.name || "Ítem").trim() || "Ítem",
@@ -346,6 +346,8 @@ export async function PATCH(req: NextRequest) {
       options: (it.options ?? []).map((o) => o?.value).filter((v): v is string => !!v),
       note: it.comment?.trim() || undefined,
       courtesy: !!it.courtesy,
+      // Carta compartida: conservar la marca dueña del ítem (pill multimarca en mesas + atribución).
+      menuRestaurantId: it.menu_restaurant_id ?? null,
     }));
     if (!roundItems.length) return NextResponse.json({ error: "Sin ítems para agregar" }, { status: 400 });
 

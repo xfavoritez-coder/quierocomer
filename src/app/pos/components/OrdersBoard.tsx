@@ -365,7 +365,7 @@ function UberQuoteModal({ order, quote, busy, onConfirm, onClose }: {
 }
 
 function OrderCard({
-  order, restaurantId, isSelected, showTypeChip, stageBusy, blocked, branchLabel, brandPill, cols = 3,
+  order, restaurantId, isSelected, showTypeChip, stageBusy, blocked, branchLabel, brandPills, cols = 3,
   waitTimeDriver,
   onSelect, onStageChange, onCobro, onBlock, onDismissBlock, onDelifastNoTracking,
   uberEnabled = false, pedidosyaEnabled = false, onCourierChanged, delifastPaused = false,
@@ -378,7 +378,7 @@ function OrderCard({
   stageBusy: string | null
   blocked: boolean
   branchLabel?: string
-  brandPill?: { name: string; logoUrl?: string | null } | null
+  brandPills?: { id?: string; name: string; logoUrl?: string | null }[] | null
   cols?: 1 | 2 | 3 | 4
   waitTimeDriver: number
   onSelect: () => void
@@ -528,13 +528,18 @@ function OrderCard({
       }}
       onClick={onSelect}
     >
-      {/* Pill superior de marca (POS multimarca): favicon + nombre del local de origen. */}
-      {brandPill && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', background: 'var(--sunk)', borderBottom: '1px solid var(--line)' }}>
-          {brandPill.logoUrl
-            ? <img src={brandPill.logoUrl} alt="" style={{ width: 18, height: 18, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
-            : <span style={{ width: 18, height: 18, borderRadius: '50%', background: '#e8960a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: '#fff', flexShrink: 0 }}>{brandPill.name.charAt(0).toUpperCase()}</span>}
-          <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--ink-2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', letterSpacing: '.01em' }}>{brandPill.name}</span>
+      {/* Pill superior de marca(s) (POS multimarca): favicon + nombre. Si el pedido mezcla
+          cartas, se muestra una marca por cada carta presente. */}
+      {brandPills && brandPills.length > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '6px 12px', background: 'var(--sunk)', borderBottom: '1px solid var(--line)' }}>
+          {brandPills.map((bp, bi) => (
+            <span key={bp.id ?? bi} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+              {bp.logoUrl
+                ? <img src={bp.logoUrl} alt="" style={{ width: 18, height: 18, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+                : <span style={{ width: 18, height: 18, borderRadius: '50%', background: '#e8960a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: '#fff', flexShrink: 0 }}>{(bp.name || '?').charAt(0).toUpperCase()}</span>}
+              <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--ink-2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', letterSpacing: '.01em' }}>{bp.name}</span>
+            </span>
+          ))}
         </div>
       )}
       {/* Body: nombre + info secundaria. flex:1 para empujar el footer abajo y
@@ -1626,7 +1631,7 @@ export function DesktopDetailModal({ children, onClose }: { children: React.Reac
 
 // ── Main component ──────────────────────────────────────────────────
 
-export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersUpdate, refreshRef, onNewOrder, chargesEnabled = true, cashEnabled = true, paymentFromToteat = false, restaurantName, restaurantLogo, multiBrandPos = false }: { restaurantId: string; type: OrderType; allBranches?: BranchInfo[]; onOrdersUpdate?: (orders: PosOrderLite[]) => void; refreshRef?: React.MutableRefObject<() => void>; onNewOrder?: () => void; chargesEnabled?: boolean; cashEnabled?: boolean; paymentFromToteat?: boolean; restaurantName?: string; restaurantLogo?: string | null; multiBrandPos?: boolean }) {
+export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersUpdate, refreshRef, onNewOrder, chargesEnabled = true, cashEnabled = true, paymentFromToteat = false, restaurantName, restaurantLogo, multiBrandPos = false, brandDirectory }: { restaurantId: string; type: OrderType; allBranches?: BranchInfo[]; onOrdersUpdate?: (orders: PosOrderLite[]) => void; refreshRef?: React.MutableRefObject<() => void>; onNewOrder?: () => void; chargesEnabled?: boolean; cashEnabled?: boolean; paymentFromToteat?: boolean; restaurantName?: string; restaurantLogo?: string | null; multiBrandPos?: boolean; brandDirectory?: { id: string; name: string; branchName?: string | null; logoUrl?: string | null; faviconUrl?: string | null }[] }) {
   const isDesktop = useIsDesktop()
   const [orders, setOrders] = useState<PosOrderLite[]>([])
   const [delifastEnabled, setDelifastEnabled] = useState(false)
@@ -2013,18 +2018,40 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
 
   const newOrderLabel = 'Nuevo pedido'
 
-  // POS multimarca: un pedido ecommerce ruteado desde otra marca trae rawPayload.brandOrigin
-  // (logo+nombre). Si en el board conviven 2+ marcas, se muestra un pill en cada tarjeta.
-  const brandOf = (o: PosOrderLite): { id: string; name: string; logoUrl?: string | null } => {
+  // POS multimarca: marcas presentes en un pedido.
+  //  - Ecommerce ruteado desde otra marca → rawPayload.brandOrigin (una marca).
+  //  - Pedido con cartas MEZCLADAS (tomado acá) → una marca por cada menuRestaurantId
+  //    distinto en los ítems (null = carta de este local); se resuelve el favicon+nombre
+  //    de cada local en brandDirectory.
+  const selfBrand = { id: '__self__', name: restaurantName || 'Este local', logoUrl: restaurantLogo ?? null }
+  const brandsOf = (o: PosOrderLite): { id: string; name: string; logoUrl?: string | null }[] => {
     const bo = (o.rawPayload && typeof o.rawPayload === 'object' && !Array.isArray(o.rawPayload))
       ? (o.rawPayload as { brandOrigin?: { id?: string; name?: string; logoUrl?: string | null } }).brandOrigin : null
-    if (bo && bo.name) return { id: bo.id || bo.name, name: bo.name, logoUrl: bo.logoUrl ?? null }
-    return { id: '__self__', name: restaurantName || 'Este local', logoUrl: restaurantLogo ?? null }
+    if (bo && bo.name) return [{ id: bo.id || bo.name, name: bo.name, logoUrl: bo.logoUrl ?? null }]
+    const items = Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : []
+    const otherIds: string[] = []
+    let hasOwn = false
+    for (const it of items) {
+      const mid = it && typeof it === 'object' ? (it.menuRestaurantId as string | null | undefined) : null
+      if (mid && typeof mid === 'string') { if (!otherIds.includes(mid)) otherIds.push(mid) } else hasOwn = true
+    }
+    const out: { id: string; name: string; logoUrl?: string | null }[] = []
+    if (hasOwn || otherIds.length === 0) out.push(selfBrand)
+    for (const id of otherIds) {
+      const r = brandDirectory?.find(x => x.id === id)
+      const name = r ? (r.branchName ? `${r.name} · ${r.branchName}` : r.name) : 'Otra carta'
+      out.push({ id, name, logoUrl: r?.faviconUrl ?? r?.logoUrl ?? null })
+    }
+    return out
   }
-  // Multimarca: el POS está configurado como destino de otra marca (multiBrandPos),
-  // o ya conviven 2+ marcas en los pedidos actuales. En ambos casos cada tarjeta
-  // lleva el pill de su marca (las propias usan el nombre/logo de este local).
-  const multiBrand = useMemo(() => multiBrandPos || new Set(orders.map(o => brandOf(o).id)).size > 1, [orders, restaurantName, restaurantLogo, multiBrandPos]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Multimarca: el POS es destino de otra marca (multiBrandPos), o conviven 2+ marcas en
+  // los pedidos (incluyendo pedidos con cartas mezcladas). Si sí, cada tarjeta lleva su(s) pill(s).
+  const multiBrand = useMemo(() => {
+    if (multiBrandPos) return true
+    const ids = new Set<string>()
+    for (const o of orders) for (const b of brandsOf(o)) ids.add(b.id)
+    return ids.size > 1
+  }, [orders, restaurantName, restaurantLogo, multiBrandPos, brandDirectory]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tarjeta de pedido, reutilizada por la vista en lista y la agrupada.
   const renderCard = (o: PosOrderLite, cardCols: 1 | 2 | 3 | 4 = cols) => (
@@ -2038,7 +2065,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       stageBusy={stageBusy}
       blocked={blockedId === o.id}
       waitTimeDriver={waitTimeDriver}
-      brandPill={multiBrand ? brandOf(o) : null}
+      brandPills={multiBrand ? brandsOf(o) : null}
       branchLabel={allBranches && allBranches.length > 1 && o._branchId
         ? (allBranches.find(b => b.id === o._branchId)?.branchName || allBranches.find(b => b.id === o._branchId)?.name)
         : undefined}
