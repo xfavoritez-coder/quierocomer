@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
       owner: { select: { id: true, name: true, email: true, role: true, status: true, lastLoginAt: true, createdAt: true } },
       teamMembers: {
         orderBy: { createdAt: "asc" },
-        select: { id: true, name: true, email: true, role: true, status: true, weeklyEmailEnabled: true, lastLoginAt: true, createdAt: true, menuSections: true },
+        select: { id: true, name: true, email: true, role: true, status: true, weeklyEmailEnabled: true, lastLoginAt: true, createdAt: true, menuSections: true, posSections: true },
       },
     },
   });
@@ -151,7 +151,7 @@ export async function POST(req: NextRequest) {
 
 // PUT /api/panel/team — update member role/status/weeklyEmail or reset password
 export async function PUT(req: NextRequest) {
-  const { memberId, role, status, weeklyEmailEnabled, resetPassword, restaurantId, newPassword, menuSections } = await req.json();
+  const { memberId, role, status, weeklyEmailEnabled, resetPassword, restaurantId, newPassword, menuSections, posSections } = await req.json();
   if (!memberId) return NextResponse.json({ error: "Missing memberId" }, { status: 400 });
 
   // Direct password change by owner
@@ -262,11 +262,14 @@ export async function PUT(req: NextRequest) {
   // Secciones del menú visibles para ESTE usuario (null = todas; array = solo esas).
   if (menuSections === null) data.menuSections = null;
   else if (Array.isArray(menuSections)) data.menuSections = menuSections.filter((s: unknown) => typeof s === "string");
+  // Secciones del POS visibles para ESTE usuario (null = todas; array = solo esas).
+  if (posSections === null) data.posSections = null;
+  else if (Array.isArray(posSections)) data.posSections = posSections.filter((s: unknown) => typeof s === "string");
 
   const member = await prisma.teamMember.update({
     where: { id: memberId },
     data,
-    select: { id: true, name: true, email: true, role: true, status: true, weeklyEmailEnabled: true, createdAt: true, menuSections: true },
+    select: { id: true, name: true, email: true, role: true, status: true, weeklyEmailEnabled: true, createdAt: true, menuSections: true, posSections: true },
   });
 
   return NextResponse.json(member);

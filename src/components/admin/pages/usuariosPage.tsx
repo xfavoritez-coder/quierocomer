@@ -20,7 +20,8 @@ interface Member {
   isOwner?: boolean;
   lastLoginAt?: string | null;
   createdAt: string;
-  menuSections?: string[] | null; // null/undefined = ve todas las secciones
+  menuSections?: string[] | null; // null/undefined = ve todas las secciones del panel
+  posSections?: string[] | null; // null/undefined = ve todas las secciones del POS
 }
 
 function Toggle({ active, onToggle, size = "normal" }: { active: boolean; onToggle: () => void; size?: "small" | "normal" }) {
@@ -105,8 +106,9 @@ export default function UsuariosPage() {
   const [editWeekly, setEditWeekly] = useState(true);
   const [editVisible, setEditVisible] = useState(false);
   const [resendingInvite, setResendingInvite] = useState(false);
-  // Secciones del menú que verá ESTE usuario (null = todas).
+  // Secciones del menú (panel) y del POS que verá ESTE usuario (null = todas).
   const [editSections, setEditSections] = useState<string[] | null>(null);
+  const [editPos, setEditPos] = useState<string[] | null>(null);
 
   const openEdit = (user: Member) => {
     setEditingUser(user);
@@ -115,6 +117,7 @@ export default function UsuariosPage() {
     setEditRole(user.role === "ADMIN" ? "ADMIN" : "VIEWER");
     setEditWeekly(user.weeklyEmailEnabled);
     setEditSections(Array.isArray(user.menuSections) ? user.menuSections : null);
+    setEditPos(Array.isArray(user.posSections) ? user.posSections : null);
     setEditNewPassword("");
     setEditVisible(false);
     requestAnimationFrame(() => setEditVisible(true));
@@ -124,6 +127,11 @@ export default function UsuariosPage() {
     const base = editSections === null ? [...VIEWER_ALL_KEYS] : [...editSections];
     const next = base.includes(key) ? base.filter((k) => k !== key) : [...base, key];
     setEditSections(next);
+  };
+  const toggleEditPos = (key: string) => {
+    const base = editPos === null ? [...POS_ALL_KEYS] : [...editPos];
+    const next = base.includes(key) ? base.filter((k) => k !== key) : [...base, key];
+    setEditPos(next);
   };
   const closeEdit = () => { setEditVisible(false); setTimeout(() => setEditingUser(null), 250); };
 
@@ -160,6 +168,7 @@ export default function UsuariosPage() {
         role: editRole,
         weeklyEmailEnabled: editWeekly,
         menuSections: editSections,
+        posSections: editPos,
       });
     }
     closeEdit();
@@ -482,7 +491,7 @@ export default function UsuariosPage() {
         return (<>
           <div onClick={closeEdit} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 300, opacity: editVisible ? 1 : 0, transition: "opacity 0.25s ease" }} />
           <div style={{
-            position: "fixed", top: 0, right: 0, bottom: 0, width: "min(380px, 90vw)", zIndex: 301,
+            position: "fixed", top: 0, right: 0, bottom: 0, width: "min(560px, 94vw)", zIndex: 301,
             background: "var(--adm-card)", boxShadow: "-4px 0 20px rgba(0,0,0,0.2)",
             transform: editVisible ? "translateX(0)" : "translateX(100%)", transition: "transform 0.25s ease-out",
             display: "flex", flexDirection: "column", overflow: "auto",
@@ -576,7 +585,7 @@ export default function UsuariosPage() {
                 <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "0 0 10px", lineHeight: 1.45 }}>
                   Marca solo las secciones que quieres que vea. {editSections === null ? "Hoy ve todas." : "Deja al menos una activa."}
                 </p>
-                <div style={{ display: "grid", gap: 6 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 6 }}>
                   {VIEWER_SECTION_OPTIONS.map((o) => {
                     const on = editSections === null || editSections.includes(o.key);
                     return (
@@ -593,6 +602,37 @@ export default function UsuariosPage() {
                   })}
                 </div>
               </div>
+
+              {/* ¿Qué puede abrir dentro del POS? — solo si tiene acceso a Punto de venta */}
+              {(editSections === null || editSections.includes("pos")) && (
+              <div style={{ paddingTop: 12, borderTop: "1px solid var(--adm-card-border)" }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
+                  <label style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px" }}>¿Qué abre en el POS?</label>
+                  {editPos !== null && (
+                    <button onClick={() => setEditPos(null)} style={{ padding: 0, border: "none", background: "transparent", color: "#60a5fa", fontFamily: FB, fontSize: "0.72rem", fontWeight: 700, textDecoration: "underline", cursor: "pointer" }}>Mostrar todas</button>
+                  )}
+                </div>
+                <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "0 0 10px", lineHeight: 1.45 }}>
+                  Secciones del Punto de Venta que puede abrir. {editPos === null ? "Hoy ve todas." : ""}
+                </p>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 6 }}>
+                  {POS_SECTION_OPTIONS.map((o) => {
+                    const on = editPos === null || editPos.includes(o.key);
+                    return (
+                      <button key={o.key} onClick={() => toggleEditPos(o.key)} style={{
+                        display: "flex", alignItems: "center", gap: 10, padding: "9px 11px", borderRadius: 9, cursor: "pointer", textAlign: "left",
+                        border: `1px solid ${on ? "#60a5fa" : "var(--adm-card-border)"}`, background: on ? "rgba(96,165,250,0.10)" : "var(--adm-hover)",
+                      }}>
+                        <span style={{ width: 34, height: 20, borderRadius: 10, background: on ? "#60a5fa" : "var(--adm-toggle-off, #ccc)", position: "relative", flexShrink: 0, transition: "background .15s" }}>
+                          <span style={{ position: "absolute", top: 2, left: on ? 16 : 2, width: 16, height: 16, borderRadius: "50%", background: "#fff", transition: "left .15s", boxShadow: "0 1px 2px rgba(0,0,0,.3)" }} />
+                        </span>
+                        <span style={{ fontFamily: FB, fontSize: "0.82rem", fontWeight: 600, color: "var(--adm-text)" }}>{o.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              )}
               </>)}
 
               {/* Change password — only for non-owner */}
@@ -676,4 +716,15 @@ const VIEWER_SECTION_OPTIONS: { key: string; label: string }[] = [
   { key: "support", label: "Soporte" },
 ];
 const VIEWER_ALL_KEYS = VIEWER_SECTION_OPTIONS.map((o) => o.key);
+
+// ── Secciones del POS que puede ver/usar cada usuario (gateadas en PosMenuDrawer) ──
+const POS_SECTION_OPTIONS: { key: string; label: string }[] = [
+  { key: "tiempos", label: "Tiempos de entrega" },
+  { key: "historial", label: "Historial de pedidos" },
+  { key: "carta", label: "Carta" },
+  { key: "reportes", label: "Reportes" },
+  { key: "kds", label: "KDS" },
+  { key: "config", label: "Configuración" },
+];
+const POS_ALL_KEYS = POS_SECTION_OPTIONS.map((o) => o.key);
 

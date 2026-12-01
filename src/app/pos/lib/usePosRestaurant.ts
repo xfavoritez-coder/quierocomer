@@ -25,13 +25,15 @@ interface State {
   posEnabled: boolean | null
   // true = owner (dueño del local), false = team member (staff). null = desconocido.
   isOwner: boolean | null
+  // Secciones del POS visibles para ESTE usuario (null = todas). El dueño ve todas.
+  posSections: string[] | null
 }
 
 // Global singleton — fetched once for the lifetime of the SPA session.
 // Arranca VACÍO (no con el FALLBACK): así ninguna pantalla muestra datos de un
 // restaurante equivocado mientras resuelve el real (evita el flash de otra caja).
 let _restaurantId = ''
-let _state: State = { restaurantId: '', restaurant: null, restaurants: [], loading: true, posEnabled: null, isOwner: null }
+let _state: State = { restaurantId: '', restaurant: null, restaurants: [], loading: true, posEnabled: null, isOwner: null, posSections: null }
 let _listeners = new Set<() => void>()
 let _fetched = false
 
@@ -68,7 +70,7 @@ function init() {
           const r = await fetch(`/api/pos/restaurant?id=${id}`).then(r => r.ok ? r.json() : null)
           if (r?.id) {
             syncEventsRestaurant(id)
-            _state = { restaurantId: id, restaurant: { id: r.id, name: r.name, slug: r.slug, logoUrl: r.logoUrl ?? null, branchName: r.branchName ?? null }, restaurants: [], loading: false, posEnabled: typeof r.posEnabled === "boolean" ? r.posEnabled : null, isOwner: null }
+            _state = { restaurantId: id, restaurant: { id: r.id, name: r.name, slug: r.slug, logoUrl: r.logoUrl ?? null, branchName: r.branchName ?? null }, restaurants: [], loading: false, posEnabled: typeof r.posEnabled === "boolean" ? r.posEnabled : null, isOwner: null, posSections: null }
             notify()
             return
           }
@@ -91,6 +93,8 @@ function init() {
         loading: false,
         posEnabled: rest && typeof rest.posEnabled === "boolean" ? rest.posEnabled : null,
         isOwner: !data.teamMember,
+        // El dueño ve todo el POS; un team member se limita a su posSections (null = todas).
+        posSections: !data.teamMember ? null : (Array.isArray((rest as any)?.posSections) ? (rest as any).posSections : null),
       }
       notify()
     })

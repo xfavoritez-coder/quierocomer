@@ -227,6 +227,7 @@ model TeamMember {
   updatedAt          DateTime         @updatedAt
   seenFeatures       String[]         @default([])
   menuSections       Json? // secciones del sidebar visibles para ESTE usuario (null = todas). Aplica a ADMIN y VIEWER por igual.
+  posSections        Json? // secciones del POS visibles para ESTE usuario (null = todas): tiempos, historial, carta, reportes, kds, config.
   restaurant         Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
   @@unique([restaurantId, email])
