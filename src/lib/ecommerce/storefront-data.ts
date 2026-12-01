@@ -224,7 +224,7 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
     where: restaurantByKey(slug),
     select: {
       id: true, slug: true, name: true, logoUrl: true, orderingBannerUrl: true, appAndroidUrl: true, appIosUrl: true,
-      cartaAccentColor: true, address: true, commune: true, whatsapp: true, phone: true, instagram: true, website: true,
+      cartaAccentColor: true, address: true, commune: true, whatsapp: true, phone: true, instagram: true, tiktok: true, facebook: true, youtube: true, googleMapsUrl: true, lat: true, lng: true, website: true,
       primaryCategory: true,
       owner: { select: { email: true } },
       orderingDelivery: true, orderingWaitTime: true, orderingMinAmount: true,
