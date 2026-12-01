@@ -499,11 +499,17 @@ export default function LifecyclePage() {
                   {entry.cartaOriginalUrl && (
                     <ActionBtn label={`📄 Ver original (${entry.cartaType === "LINK" ? "link" : entry.cartaType === "DOCUMENT" ? "PDF" : "foto"})`} onClick={() => window.open(entry.cartaOriginalUrl!, "_blank")} />
                   )}
-                  {entry.ownerId && (
+                  {entry.ownerId ? (
                     <ActionBtn label="🔑 Entrar como él" onClick={async () => {
                       const res = await fetch("/api/admin/impersonate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ownerId: entry.ownerId }) });
-                      if (res.ok) window.open("/panel", "_blank");
-                      else alert("Error al entrar como owner");
+                      if (res.ok) {
+                        try { localStorage.setItem("panel_selected_restaurant", entry.id); } catch {}
+                        window.open("/panel", "_blank");
+                      } else alert("Error al entrar como owner");
+                    }} />
+                  ) : (
+                    <ActionBtn label="🔑 Entrar (demo)" onClick={() => {
+                      window.open(`/api/panel/demo-auth?slug=${encodeURIComponent(entry.slug)}`, "_blank");
                     }} />
                   )}
                   {(ownerEmail || ownerWa) && (
