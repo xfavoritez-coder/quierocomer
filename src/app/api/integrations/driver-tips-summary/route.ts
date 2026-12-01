@@ -39,9 +39,12 @@ export async function GET(req: NextRequest) {
   const rest = await prisma.restaurant.findUnique({ where: { slug }, select: { id: true } });
   if (!rest) return NextResponse.json({ ok: false, error: "Local no encontrado" }, { status: 404 });
 
-  // Match del repartidor: por nombre (assignedTo) o, con prefijo "@", por courier externo.
+  // Match del repartidor: por nombre (assignedTo); "@uber"/"@pedidosya" = courier
+  // externo; "*" = TODOS los repartidores (totales por día del local).
   let driverWhere: Record<string, unknown>;
-  if (driver[0] === "@") {
+  if (driver === "*" || driver === "__all__") {
+    driverWhere = {};
+  } else if (driver[0] === "@") {
     const prov = driver.slice(1).toLowerCase().replace(/\s+/g, "");
     if (prov === "uber") driverWhere = { uberDeliveryId: { not: null } };
     else if (prov === "pedidosya") driverWhere = { pyaShippingId: { not: null } };
