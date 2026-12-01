@@ -539,7 +539,10 @@ function OrderCard({
           <div style={{ minWidth: 0, flex: 1, display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden' }}>
             <div style={{
               fontWeight: 700, fontSize: 15.5, color: 'var(--ink)', lineHeight: 1.3,
-              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0,
+              whiteSpace: 'nowrap',
+              // Mesa: nombre corto (S-1, T-2…) → NO se encoge para que no salga "T...".
+              // Delivery/retiro: el nombre del cliente puede ser largo → se trunca con "…".
+              ...(isDineIn ? { flexShrink: 0 } : { overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }),
             }}>
               {isDineIn ? (
                 // Mesa (dine-in): el título es el nombre de la mesa (ej. "S-1" o "Mesa 10"),
