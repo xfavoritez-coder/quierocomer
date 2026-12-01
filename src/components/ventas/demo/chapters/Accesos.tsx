@@ -37,13 +37,43 @@ export default function Accesos({ data }: ChapterProps) {
           </Reveal>
         ))}
         <Reveal step={0} at={0} delay={0.4} style={{ height: "100%" }}>
-          <ShowcaseCard to="panel" color={c} icon={LayoutDashboard} title="Panel del dueño" sub="Pedidos, clientes, carta, fidelización y reportes de un local de muestra." />
+          {data.slug ? (
+            <DemoPanel slug={data.slug} color={c} icon={LayoutDashboard} title="Panel del dueño" sub="Así se ve el panel donde gestionan su carta, pedidos, clientes y más." />
+          ) : (
+            <ShowcaseCard to="panel" color={c} icon={LayoutDashboard} title="Panel del dueño" sub="Pedidos, clientes, carta, fidelización y reportes de un local de muestra." />
+          )}
         </Reveal>
         <Reveal step={0} at={0} delay={0.48} style={{ height: "100%" }}>
           <ShowcaseCard to="pos" color={c} icon={MonitorSmartphone} title="POS en vivo" sub="Mesas, pedidos, sucursales, reportes y clientes recuperados." dark />
         </Reveal>
       </div>
     </Stage>
+  );
+}
+
+/** Abre el panel del local real del lead (demo-auth por slug). */
+function DemoPanel({ slug, color: c, icon: Icon, title, sub }: { slug: string; color: string; icon: typeof QrCode; title: string; sub: string }) {
+  const [busy, setBusy] = useState(false);
+  const open = () => {
+    setBusy(true);
+    window.open(`/api/panel/demo-auth?slug=${encodeURIComponent(slug)}`, "_blank");
+    setTimeout(() => setBusy(false), 1000);
+  };
+  return (
+    <motion.div whileHover={{ y: -4 }} transition={{ duration: 0.25, ease: EASE }}
+      style={{ height: "100%", boxSizing: "border-box", borderRadius: 26, padding: 22, position: "relative", overflow: "hidden", display: "flex", flexDirection: "column",
+        background: `linear-gradient(160deg, ${rgba(c, 0.14)}, #fff 60%)`, color: "#111",
+        boxShadow: "0 0 0 1px rgba(0,0,0,.06), 0 24px 60px -34px rgba(0,0,0,.35)" }}>
+      <div style={{ width: 46, height: 46, borderRadius: 15, display: "grid", placeItems: "center", background: c, color: onColor(c) }}><Icon size={22} /></div>
+      <div style={{ fontWeight: 800, fontSize: 19, marginTop: 16 }}>{title}</div>
+      <div style={{ fontSize: 13.5, color: "rgba(0,0,0,.55)", marginTop: 6, lineHeight: 1.45 }}>{sub}</div>
+      <div style={{ marginTop: "auto", paddingTop: 20 }}>
+        <motion.button whileTap={{ scale: 0.97 }} onClick={open} disabled={busy}
+          style={{ width: "100%", border: "none", cursor: "pointer", font: "inherit", fontWeight: 750, fontSize: 15, padding: "13px 0", borderRadius: 14, background: c, color: onColor(c), display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, opacity: busy ? 0.7 : 1 }}>
+          {busy ? "Abriendo…" : <>Abrir <ExternalLink size={15} /></>}
+        </motion.button>
+      </div>
+    </motion.div>
   );
 }
 
