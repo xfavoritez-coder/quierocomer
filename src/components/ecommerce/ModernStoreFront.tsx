@@ -1955,16 +1955,6 @@ function HoursModal({ weeklyHours, primaryColor, branchName, onClose, currentlyC
           </button>
         </div>
 
-        {/* Closed banner */}
-        {currentlyClosed && (
-          <div className="mx-6 mb-3 px-4 py-3 rounded-xl bg-red-50 border border-red-100 flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center shrink-0"><span className="text-red-500 text-sm font-bold">✕</span></div>
-            <div>
-              <p className="text-[13px] font-bold text-red-600">Cerrado ahora</p>
-              {opensAt && <p className="text-[11px] text-red-400 mt-0.5">Abre {opensAt}</p>}
-            </div>
-          </div>
-        )}
         {/* Schedule */}
         <div className="px-6 pb-2">
           {DISPLAY.map((idx) => {
