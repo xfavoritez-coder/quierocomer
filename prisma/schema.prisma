@@ -3752,6 +3752,9 @@ model PosTable {
   x            Int      @default(0)
   y            Int      @default(0)
   active       Boolean  @default(true)
+  splittable   Boolean  @default(false)
+  splitFrom    String?
+  splitLabel   String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

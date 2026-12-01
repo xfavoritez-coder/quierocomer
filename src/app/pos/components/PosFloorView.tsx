@@ -18,6 +18,9 @@ interface PosTable {
   x: number
   y: number
   active: boolean
+  splittable?: boolean
+  split_from?: string
+  split_label?: string
 }
 
 interface Props {
