@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { deliveryHandrollVendor, fetchDhTracking, mapDhStatus, dhCourier, dhCourierRecord, dhStatusLabelEs } from "@/lib/ecommerce/deliverySync";
+import { pyaRefreshAndPersist } from "@/lib/ecommerce/pedidosya";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +30,39 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ord
 
   const vendor = deliveryHandrollVendor(order.restaurant.ecommerceConfig);
   const customer = order.deliveryLat != null && order.deliveryLng != null ? { lat: order.deliveryLat, lng: order.deliveryLng } : null;
+
+  // ── Fuente NATIVA de QuieroComer (prioridad sobre deliveryhandroll) ──────────
+  // El PosOrder espejo (externalId "oo-<id>") tiene la ubicación del repartidor
+  // PROPIO (GPS lastLat/lng) o del courier EXTERNO nativo (Uber Direct/PedidosYa:
+  // courier.location), igual que /api/track. PedidosYa no empuja ubicación → se
+  // refresca por polling (throttle 15s) en cada consulta del cliente.
+  if (order.orderType === "DELIVERY" && ACTIVE.has(order.status)) {
+    const pos = await prisma.posOrder.findFirst({
+      where: { externalId: `oo-${order.id}` },
+      select: { id: true, opsStage: true, lastLat: true, lastLng: true, assignedTo: true, courier: true, pyaShippingId: true, uberDeliveryId: true, restaurant: { select: { ecommerceConfig: true, name: true, address: true, phone: true, whatsapp: true } } },
+    });
+    if (pos) {
+      let pc = (pos.courier && typeof pos.courier === "object" && !Array.isArray(pos.courier)) ? (pos.courier as Record<string, any>) : null;
+      if (pos.pyaShippingId && pos.opsStage !== "delivered") {
+        const refreshed = await pyaRefreshAndPersist(pos, { minAgeMs: 15000 }).catch(() => null);
+        if (refreshed) pc = refreshed as Record<string, any>;
+      }
+      let dLat: number | null = pos.lastLat ?? pc?.location?.lat ?? null;
+      let dLng: number | null = pos.lastLng ?? pc?.location?.lng ?? null;
+      if (dLat != null && dLng != null && Math.abs(dLat) < 0.5 && Math.abs(dLng) < 0.5) { dLat = null; dLng = null; }
+      const nativeExternal = !!(pos.pyaShippingId || pos.uberDeliveryId || pc?.deliveryId || pc?.source === "ubereats");
+      // Usamos la fuente nativa si hay ubicación (propia o externa) o un courier
+      // externo nativo asignado. Si no, caemos a deliveryhandroll (abajo).
+      if (dLat != null || nativeExternal) {
+        const provider = pos.pyaShippingId ? "pedidosya" : (pos.uberDeliveryId || pc?.deliveryId || pc?.source === "ubereats") ? "uber" : null;
+        return NextResponse.json({
+          ok: true, enabled: true, status: order.status,
+          courier: { lat: dLat, lng: dLng, name: pc?.courierName || pos.assignedTo || null, label: null, vehicle: pc?.courierVehicle ?? null, provider, pin: pc?.pin ?? pc?.dropoffPin ?? null },
+          customer, live: true,
+        });
+      }
+    }
+  }
 
   // Sin integración, o pedido que no es delivery, o ya terminado → nada que sincronizar.
   if (!vendor || order.orderType !== "DELIVERY" || !ACTIVE.has(order.status)) {
