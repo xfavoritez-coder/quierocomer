@@ -115,7 +115,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
     let alive = true
     fetch(`/api/panel/ecommerce/menu?restaurantId=${sharedMenuRestId}&forRestaurantId=${restaurantId}`, { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
-      .then((d: StorefrontData | null) => { if (alive && d) { setSharedData(d); setSharedMenuName(((d.tenant as { branchName?: string | null; name?: string }).branchName) || (d.tenant as { name?: string }).name || 'Otra carta') } })
+      .then((d: StorefrontData | null) => { if (alive && d) { setSharedData(d); setSharedMenuName((d.tenant as { name?: string }).name || 'Otra carta') } })
       .catch(() => {})
     return () => { alive = false }
   }, [sharedMenuRestId])
@@ -125,7 +125,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const itemMenuRestId = menuSource === 'shared' ? sharedMenuRestId : null
   // Marca de origen (nombre + favicon) para etiquetar los ítems de la carta compartida.
   const sharedTenant = sharedData?.tenant as { name?: string; branchName?: string | null; faviconUrl?: string | null } | undefined
-  const sharedBrandLabel = sharedTenant ? (sharedTenant.branchName ? `${sharedTenant.name} · ${sharedTenant.branchName}` : (sharedTenant.name || sharedMenuName)) : sharedMenuName
+  const sharedBrandLabel = sharedTenant ? (sharedTenant.name || sharedMenuName) : sharedMenuName
   const sharedBrandLogo = sharedTenant?.faviconUrl ?? null
   const [address, setAddress] = useState('')
   const [addressRef, setAddressRef] = useState('')
@@ -688,7 +688,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
           repente" al final y mueva el layout). */}
       {sharedMenuRestId && (
         <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginBottom: 10 }}>
-          {([['self', (data.tenant as { branchName?: string | null; name?: string }).branchName || (data.tenant as { name?: string }).name || 'Este local', true], ['shared', sharedMenuName || 'Otra carta', !!sharedData]] as ['self' | 'shared', string, boolean][]).map(([m, label, ready]) => (
+          {([['self', (data.tenant as { name?: string }).name || 'Este local', true], ['shared', sharedMenuName || 'Otra carta', !!sharedData]] as ['self' | 'shared', string, boolean][]).map(([m, label, ready]) => (
             <button key={m} disabled={!ready} onClick={() => { if (!ready) return; setMenuSource(m); setActiveCat(null); setSearch('') }}
               style={{
                 flex: 1, padding: '8px 6px', borderRadius: 8, fontFamily: F, fontSize: 12.5, fontWeight: 700, cursor: ready ? 'pointer' : 'default',

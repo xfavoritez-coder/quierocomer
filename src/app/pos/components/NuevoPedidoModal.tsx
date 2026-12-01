@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useStaff } from '@/lib/pos'
+import { usePanelGarzones } from '../lib/usePanelGarzones'
 import type { StorefrontData } from '@/lib/ecommerce/storefront-data'
 import PosQuickOrder, { prefetchPosOrderConfig } from './PosQuickOrder'
 
@@ -77,8 +77,8 @@ function MesaSetupModal({ garzones, defaultGarzon, onConfirm, onClose }: { garzo
 // ── Main ──
 export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimize, onRestore, onOrderCreated, tableLabel, existingOrderId, minimizedIndex = 0, currentUserName }: Props) {
   const isMesa = !!tableLabel
-  const staff = useStaff(restaurantId)
-  const garzones = (staff || []).filter(g => g.active !== false).map(g => g.name)
+  // Garzones = usuarios del panel marcados con "Es garzón" (no la config del POS).
+  const garzones = usePanelGarzones(restaurantId)
   // Auto-seleccionar garzón: si el usuario logueado matchea un garzón, usarlo
   const defaultGarzon = (currentUserName && garzones.find(g => g.toLowerCase() === currentUserName.toLowerCase())) || garzones[0] || ''
   const [preloaded, setPreloaded] = useState<StorefrontData | null>(null)

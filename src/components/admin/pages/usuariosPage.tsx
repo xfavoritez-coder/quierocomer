@@ -22,6 +22,7 @@ interface Member {
   createdAt: string;
   menuSections?: string[] | null; // null/undefined = ve todas las secciones del panel
   posSections?: string[] | null; // null/undefined = ve todas las secciones del POS
+  isGarzon?: boolean; // aparece en el selector de garzón al abrir mesas en el POS
 }
 
 function Toggle({ active, onToggle, size = "normal" }: { active: boolean; onToggle: () => void; size?: "small" | "normal" }) {
@@ -110,6 +111,7 @@ export default function UsuariosPage() {
   // Secciones del menú (panel) y del POS que verá ESTE usuario (null = todas).
   const [editSections, setEditSections] = useState<string[] | null>(null);
   const [editPos, setEditPos] = useState<string[] | null>(null);
+  const [editGarzon, setEditGarzon] = useState(false);
 
   const openEdit = (user: Member) => {
     setEditingUser(user);
@@ -119,6 +121,7 @@ export default function UsuariosPage() {
     setEditWeekly(user.weeklyEmailEnabled);
     setEditSections(Array.isArray(user.menuSections) ? user.menuSections : null);
     setEditPos(Array.isArray(user.posSections) ? user.posSections : null);
+    setEditGarzon(!!user.isGarzon);
     setEditNewPassword("");
     setEditVisible(false);
     requestAnimationFrame(() => setEditVisible(true));
@@ -170,6 +173,7 @@ export default function UsuariosPage() {
         weeklyEmailEnabled: editWeekly,
         menuSections: editSections,
         posSections: editPos,
+        isGarzon: editGarzon,
       });
     }
     closeEdit();
@@ -653,6 +657,22 @@ export default function UsuariosPage() {
                 </div>
               </div>
               )}
+
+              {/* ¿Es garzón? → aparece en el selector de garzón al abrir mesas en el POS. */}
+              <div style={{ paddingTop: 12, borderTop: "1px solid var(--adm-card-border)" }}>
+                <button onClick={() => setEditGarzon((v) => !v)} style={{
+                  display: "flex", alignItems: "center", gap: 10, padding: "9px 11px", borderRadius: 9, cursor: "pointer", textAlign: "left", width: "100%",
+                  border: `1px solid ${editGarzon ? "#60a5fa" : "var(--adm-card-border)"}`, background: editGarzon ? "rgba(96,165,250,0.10)" : "var(--adm-hover)",
+                }}>
+                  <span style={{ width: 34, height: 20, borderRadius: 10, background: editGarzon ? "#60a5fa" : "var(--adm-toggle-off, #ccc)", position: "relative", flexShrink: 0, transition: "background .15s" }}>
+                    <span style={{ position: "absolute", top: 2, left: editGarzon ? 16 : 2, width: 16, height: 16, borderRadius: "50%", background: "#fff", transition: "left .15s", boxShadow: "0 1px 2px rgba(0,0,0,.3)" }} />
+                  </span>
+                  <span style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                    <span style={{ fontFamily: FB, fontSize: "0.82rem", fontWeight: 600, color: "var(--adm-text)" }}>Es garzón</span>
+                    <span style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)" }}>Aparece al elegir garzón al abrir una mesa en el POS.</span>
+                  </span>
+                </button>
+              </div>
               </>)}
 
               {/* Change password — only for non-owner */}

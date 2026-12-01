@@ -622,7 +622,7 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
           ) : (
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "11px 13px", borderRadius: 11, border: `1px dashed ${C.border}`, background: C.card, color: C.text2, fontFamily: PS, fontSize: "0.85rem" }}>
               <User size={15} /> <b style={{ color: C.text, fontWeight: 700 }}>Garzón</b>
-              <span style={{ fontSize: "0.72rem", color: C.text3 }}>— configura garzones en el POS para elegir</span>
+              <span style={{ fontSize: "0.72rem", color: C.text3 }}>— marca "Es garzón" en panel → Usuarios para elegir</span>
             </div>
           )}
         </div>

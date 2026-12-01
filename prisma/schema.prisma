@@ -228,6 +228,7 @@ model TeamMember {
   seenFeatures       String[]         @default([])
   menuSections       Json? // secciones del sidebar visibles para ESTE usuario (null = todas). Aplica a ADMIN y VIEWER por igual.
   posSections        Json? // secciones del POS visibles para ESTE usuario (null = todas): tiempos, historial, carta, reportes, kds, config.
+  isGarzon           Boolean          @default(false) // aparece en el selector de garzón al abrir mesas en el POS.
   restaurant         Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
   @@unique([restaurantId, email])
