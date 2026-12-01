@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { extractOrders, mapToteatOrder } from "@/lib/ecommerce/posOrders";
 import { notifyNewPosOrder } from "@/lib/ecommerce/notifyPosOrder";
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
+import { mirrorOnlineOrderToCentro } from "@/lib/ecommerce/centroMirror";
 import { sendWhatsappTemplate, localNameFromVendor } from "@/lib/ecommerce/twilio";
 
 export const runtime = "nodejs";
@@ -113,6 +114,11 @@ export async function POST(req: NextRequest) {
     if (origin) {
       // Backfill del id de Toteat para emparejar directo en los próximos webhooks.
       if (m.externalId) await prisma.onlineOrder.updateMany({ where: { id: origin.id, toteatOrderId: null }, data: { toteatOrderId: m.externalId } }).catch(() => {});
+      // El PosOrder nativo "oo-<id>" puede NO existir: en modo POS/Toteat el mirror no
+      // espeja (deja el pedido "a Toteat"), pero acá SÍ queremos verlo en el board.
+      // Lo creamos con force (idempotente: si ya existe, no hace nada). Sin esto el
+      // updateMany de abajo tocaba 0 filas y el pedido ecommerce nunca entraba al POS.
+      await mirrorOnlineOrderToCentro(origin.id, "web", { force: true }).catch(() => {});
       // Sincroniza el PAGO siempre; y si Toteat ANULÓ el pedido, lo marca cancelado
       // (sale del board). El resto del estado operativo (etapa, repartidor) NO se toca:
       // lo maneja QuieroComer / la app del repartidor.
