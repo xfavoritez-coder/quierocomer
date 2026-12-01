@@ -721,6 +721,7 @@ const VIEWER_ALL_KEYS = VIEWER_SECTION_OPTIONS.map((o) => o.key);
 const POS_SECTION_OPTIONS: { key: string; label: string }[] = [
   { key: "tiempos", label: "Tiempos de entrega" },
   { key: "historial", label: "Historial de pedidos" },
+  { key: "caja", label: "Caja" },
   { key: "carta", label: "Carta" },
   { key: "reportes", label: "Reportes" },
   { key: "kds", label: "KDS" },

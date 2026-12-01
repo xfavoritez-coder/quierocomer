@@ -3,12 +3,14 @@
 import { useState } from 'react'
 import { usePosSync, useStaff, setRestaurantId, setUserId, saveGarzon, deleteGarzon, seedDefaultGarzones } from '@/lib/pos'
 import PosHeader from '../../components/PosHeader'
+import { usePosSectionGuard } from '../../lib/usePosGuard'
 import { usePosNav } from '../../lib/usePosNav'
 import { usePosRestaurant } from '../../lib/usePosRestaurant'
 
 const TEST_USER_ID = 'pos-garzon'
 
 export default function GarzonesConfigPage() {
+  usePosSectionGuard('config') // bloqueo por URL (Configuración)
   const navigate = usePosNav()
   const { restaurantId } = usePosRestaurant()
   const { syncing } = usePosSync(restaurantId)

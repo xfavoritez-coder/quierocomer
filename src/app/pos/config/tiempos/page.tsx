@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import PosHeader from '../../components/PosHeader'
+import { usePosSectionGuard } from '../../lib/usePosGuard'
 import { usePosRestaurant } from '../../lib/usePosRestaurant'
 
 // Bloques de 5 minutos (mismos valores que PosTiemposInline). Delifast lee este
@@ -13,6 +14,7 @@ import { usePosRestaurant } from '../../lib/usePosRestaurant'
 const PRESETS = ['', '5', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55', '60', '65', '70', '75', '80', '85', '90']
 
 export default function PosTiemposPage() {
+  usePosSectionGuard('config') // bloqueo por URL (Configuración)
   const router = useRouter()
   const { restaurantId } = usePosRestaurant()
   const [cfg, setCfg] = useState<Record<string, unknown> | null>(null)

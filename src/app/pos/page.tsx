@@ -19,6 +19,7 @@ import PosHeader from './components/PosHeader'
 import PosMenuDrawer from './components/PosMenuDrawer'
 import { usePosNav } from './lib/usePosNav'
 import { usePosRestaurant, switchPosBranch } from './lib/usePosRestaurant'
+import { canSeePosSection } from './lib/usePosGuard'
 import { usePosFeatures } from './lib/usePosFeatures'
 import type { PosRestaurant } from './lib/usePosRestaurant'
 import { useIsDesktop } from './lib/useIsDesktop'
@@ -189,7 +190,7 @@ function PendingModal({ count, onClose }: { count: number; onClose: () => void }
 export default function PosHomePage() {
   const rawNavigate = usePosNav()
   const isDesktop = useIsDesktop()
-  const { restaurantId, restaurant, restaurants, loading: posLoading, posEnabled, isOwner } = usePosRestaurant()
+  const { restaurantId, restaurant, restaurants, loading: posLoading, posEnabled, isOwner, posSections } = usePosRestaurant()
 
   // Auth guard: redirect to login if session resolved but no restaurant found
   useEffect(() => {
@@ -413,6 +414,17 @@ export default function PosHomePage() {
     }
     return null
   })
+
+  // Bloqueo por URL: si el usuario no puede ver la inner page activa (reportes,
+  // historial, caja, etc.), se cierra el panel y vuelve al /pos (complementa el
+  // ocultamiento del menú para que no se entre por URL directa).
+  useEffect(() => {
+    if (posLoading || !innerPage) return;
+    if (!canSeePosSection(innerPage, posSections, isOwner)) {
+      setInnerPage(null);
+      if (typeof window !== 'undefined') window.history.replaceState(null, '', '/pos');
+    }
+  }, [innerPage, posSections, isOwner, posLoading]);
 
   const openInnerPage = useCallback((id: string | null) => {
     setInnerPage(id)

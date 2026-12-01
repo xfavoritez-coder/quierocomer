@@ -13,9 +13,9 @@ type DrawerItem = {
   sec?: string // clave de permiso del POS (tiempos/historial/carta/reportes/kds/config)
 }
 
-// Secciones del POS que se pueden limitar por usuario. "caja" NO se limita aquí
-// (depende del arqueo cashEnabled), es dinero y se gestiona aparte.
-const POS_GATED = new Set(['tiempos', 'historial', 'carta', 'reportes', 'kds', 'config'])
+// Secciones del POS que se pueden limitar por usuario. "caja" además depende del
+// arqueo (cashEnabled): se muestra solo si el arqueo está activo Y el usuario tiene permiso.
+const POS_GATED = new Set(['tiempos', 'historial', 'caja', 'carta', 'reportes', 'kds', 'config'])
 
 // Fallback URLs for inline items when onInline is not provided (e.g. from PosTopBar)
 const INLINE_FALLBACK_URLS: Record<string, string> = {
