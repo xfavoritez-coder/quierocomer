@@ -1209,17 +1209,19 @@ export default function PosHomePage() {
       {/* Cobro de mesa (reusa CobroModal del board) → al cobrar, cierra el pedido
           (delivered) para liberar la mesa y mandarla al historial, + boleta. */}
       {mesaCobro && (
-        <CobroModal
-          order={mesaCobro}
-          restaurantId={restaurantId}
-          type="todos"
-          delifastEnabled={false}
-          onClose={() => setMesaCobro(null)}
-          onPaid={async () => {
-            try { await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, id: mesaCobro.id, opsStage: 'delivered' }) }) } catch { /* la mesa igual se libera al refrescar (pagada) */ }
-            setMesaCobro(null); setMesaCuenta(null); fetchMesaOrders()
-          }}
-        />
+        <div style={{ position: 'fixed', inset: 0, zIndex: 70 }}>
+          <CobroModal
+            order={mesaCobro}
+            restaurantId={restaurantId}
+            type="todos"
+            delifastEnabled={false}
+            onClose={() => setMesaCobro(null)}
+            onPaid={async () => {
+              try { await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, id: mesaCobro.id, opsStage: 'delivered' }) }) } catch { /* la mesa igual se libera al refrescar (pagada) */ }
+              setMesaCobro(null); setMesaCuenta(null); fetchMesaOrders()
+            }}
+          />
+        </div>
       )}
 
       </>}{/* /!innerPage */}
