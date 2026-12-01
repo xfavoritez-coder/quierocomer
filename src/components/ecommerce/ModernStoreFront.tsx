@@ -770,10 +770,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
                 className={`flex items-center gap-3 px-3 py-3.5 rounded-xl transition text-left ${activeView === "locales" ? "text-gray-900" : "text-gray-700 hover:bg-gray-50"}`}
                 style={activeView === "locales" ? { background: `${primaryColor}10` } : {}}
               >
-                <div className="flex flex-col min-w-0 flex-1">
-                  <span className="text-[15px] font-semibold">Locales</span>
-                  <span className="text-[12px] text-gray-400">Área de reparto y horarios</span>
-                </div>
+                <span className="text-[15px] font-semibold flex-1">Locales</span>
                 <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
               </button>
               {pages.map(pg => pg.pageType === "external_link" ? (
