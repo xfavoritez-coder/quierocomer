@@ -79,7 +79,7 @@ export async function pyaCreateShipping(creds: PyaCreds, params: PyaCreateParams
     items: [{ value: Math.round(params.totalValue), quantity: 1, weight: 0.5, volume: 1000, description: params.description.slice(0, 120) || "Pedido", type: "STANDARD" }],
     waypoints: [
       waypoint("PICK_UP", creds.store.name, creds.store.phone, creds.store.address, creds.store.city, creds.store.lat, creds.store.lng),
-      waypoint("DROP_OFF", params.dropoffName, params.dropoffPhone, params.dropoffAddress, params.dropoffCity, params.dropoffLat, params.dropoffLng, params.dropoffNotes),
+      waypoint("DROP_OFF", params.dropoffName, params.dropoffPhone, params.dropoffAddress, params.dropoffCity || creds.store.city, params.dropoffLat, params.dropoffLng, params.dropoffNotes),
     ],
   };
   try {
