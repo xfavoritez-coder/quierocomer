@@ -162,9 +162,9 @@ function PageEditor({ page, onSave, onCancel }: { page: Partial<Page>; onSave: (
         </div>
       )}
 
-      {/* SEO (collapsible) */}
+      {/* SEO (collapsible, optional) */}
       <button onClick={() => setShowSeo(!showSeo)} style={{ background: "none", border: "none", cursor: "pointer", fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", display: "flex", alignItems: "center", gap: 5, padding: "4px 0" }}>
-        <Search size={12} /> SEO {showSeo ? "▲" : "▼"}
+        <Search size={12} /> Avanzado (opcional) {showSeo ? "▲" : "▼"}
       </button>
       {showSeo && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "8px 12px", background: "var(--adm-hover)", borderRadius: 10 }}>

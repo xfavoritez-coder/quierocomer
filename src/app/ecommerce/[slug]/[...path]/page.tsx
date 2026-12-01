@@ -82,10 +82,27 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (path.length === 1 && data.pages) {
     const customPage = data.pages.find((p) => p.slug === path[0]);
     if (customPage) {
+      // Auto-generar descripción del contenido si no hay override
+      let autoDesc = "";
+      if (!customPage.seoDescription && customPage.pageType === "content" && Array.isArray(customPage.content)) {
+        for (const block of customPage.content) {
+          if (block.type === "text") {
+            const text = [block.data.heading, block.data.body].filter(Boolean).join(". ");
+            if (text) { autoDesc = text.replace(/<[^>]*>/g, "").slice(0, 160); break; }
+          }
+        }
+      }
+      // Auto-generar og:image de la primera imagen del contenido
+      let autoImage: string | null = null;
+      if (!customPage.ogImageUrl && customPage.pageType === "content" && Array.isArray(customPage.content)) {
+        const imgBlock = customPage.content.find((b: any) => b.type === "image" && b.data?.url);
+        if (imgBlock) autoImage = (imgBlock as any).data.url;
+      }
       const pgTitle = customPage.seoTitle || `${customPage.title} · ${tenant.name}`;
-      const pgDesc = customPage.seoDescription || tenant.metaDescription || `${customPage.title} - ${tenant.name}`;
+      const pgDesc = customPage.seoDescription || autoDesc || `${customPage.title} - ${tenant.name}`;
+      const ogImg = customPage.ogImageUrl || autoImage;
       const pgOgImages = [
-        ...(customPage.ogImageUrl ? [{ url: customPage.ogImageUrl, width: 1200, height: 630, alt: customPage.title }] : []),
+        ...(ogImg ? [{ url: ogImg, width: 1200, height: 630, alt: customPage.title }] : []),
         ...(iconUrl ? [{ url: iconUrl, width: 400, height: 400, alt: tenant.name }] : []),
       ];
       return {
