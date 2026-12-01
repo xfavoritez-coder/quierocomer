@@ -70,6 +70,21 @@ export async function POST(req: NextRequest) {
       if (owner.status === "SUSPENDED") return NextResponse.json({ error: "Cuenta suspendida. Contacta al administrador." }, { status: 403 });
       if (owner.status === "PENDING") return NextResponse.json({ error: "Cuenta pendiente de aprobación." }, { status: 403 });
 
+      // Owner sin restaurantes: intentar como TeamMember (ej. se reasignó el local a otro owner)
+      if (owner.restaurants.length === 0) {
+        const memberFallback = await prisma.teamMember.findFirst({
+          where: { email: { equals: email, mode: "insensitive" }, status: "ACTIVE", passwordHash: { not: null } },
+          include: { restaurant: { select: { id: true, name: true, slug: true, logoUrl: true } } },
+        });
+        if (memberFallback?.passwordHash && await bcrypt.compare(password, memberFallback.passwordHash)) {
+          await prisma.teamMember.update({ where: { id: memberFallback.id }, data: { lastLoginAt: new Date() } });
+          const token = crypto.randomUUID();
+          const response = NextResponse.json({ ok: true, role: memberFallback.role, name: memberFallback.name, restaurants: [memberFallback.restaurant], mustChangePassword: false });
+          setPanelCookies(response, token, memberFallback.role, `tm_${memberFallback.id}`, true);
+          return response;
+        }
+      }
+
       await prisma.restaurantOwner.update({ where: { id: owner.id }, data: { lastLoginAt: new Date() } });
 
       // Track panel visit in Lead funnel + invalidar cache ISR de las cartas
