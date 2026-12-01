@@ -1699,59 +1699,69 @@ function ByMonthChart({ data }: { data: { ym: string; sales: number; orders: num
       <div style={{ fontFamily: F, fontSize: '0.72rem', color: 'var(--ink-3)', marginBottom: 18 }}>
         Venta neta con IVA
       </div>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, overflowX: 'auto', paddingBottom: 4 }}>
-        {data.map(d => {
-          const pct = d.sales > 0 ? Math.max(8, Math.round((d.sales / maxSales) * 100)) : 0
-          const isHovered = hovered === d.ym
+      <div style={{ position: 'relative', paddingTop: 28 }}>
+        {/* Tooltip flotante fuera del overflow de las barras */}
+        {hovered && (() => {
+          const idx = data.findIndex(d => d.ym === hovered)
+          if (idx < 0) return null
+          const d = data[idx]
           const monthIdx = parseInt(d.ym.slice(5, 7), 10) - 1
           const monthLabel = MONTH_LABELS[monthIdx] ?? d.ym.slice(5, 7)
           const yearLabel = d.ym.slice(0, 4)
+          const leftPct = data.length > 1 ? (idx / (data.length - 1)) * 100 : 50
           return (
-            <div key={d.ym}
-              style={{ flex: '1 0 44px', minWidth: 44, display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: d.sales > 0 ? 'pointer' : 'default' }}
-              onMouseEnter={() => d.sales > 0 && setHovered(d.ym)}
-              onMouseLeave={() => setHovered(null)}
-            >
-              <div style={{ width: '100%', height: 100, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', position: 'relative' }}>
-                {isHovered && d.sales > 0 && (
-                  <div style={{
-                    position: 'absolute', bottom: `${pct}%`, left: '50%', transform: 'translateX(-50%) translateY(-6px)',
-                    background: 'var(--ink)', color: 'var(--surface)', borderRadius: 8,
-                    padding: '5px 9px', zIndex: 10, whiteSpace: 'nowrap', pointerEvents: 'none',
-                    boxShadow: '0 4px 12px rgba(0,0,0,.18)',
-                  }}>
-                    <div style={{ fontFamily: F, fontSize: '0.72rem', fontWeight: 900 }}>{clp(d.sales)}</div>
-                    <div style={{ fontFamily: F, fontSize: '0.6rem', color: 'rgba(255,255,255,.65)', marginTop: 1 }}>{monthLabel} {yearLabel} · {d.orders} pedidos</div>
-                    <div style={{ position: 'absolute', top: '100%', left: '50%', transform: 'translateX(-50%)', width: 0, height: 0, borderLeft: '5px solid transparent', borderRight: '5px solid transparent', borderTop: '5px solid var(--ink)' }} />
-                  </div>
-                )}
-                {d.sales > 0 && !isHovered && (
-                  <span style={{
-                    position: 'absolute', bottom: `${pct}%`, left: '50%',
-                    transform: 'translateX(-50%) translateY(-4px)',
-                    fontFamily: F, fontSize: '0.52rem', fontWeight: 700,
-                    color: 'var(--ink-3)', whiteSpace: 'nowrap', pointerEvents: 'none',
-                  }}>{clpShort(d.sales)}</span>
-                )}
-                <div style={{
-                  width: '70%', maxWidth: 32,
-                  height: `${pct}%`, minHeight: d.sales > 0 ? 4 : 0,
-                  background: isHovered
-                    ? `linear-gradient(180deg,${GREEN},${GREEN}cc)`
-                    : `linear-gradient(180deg,${GREEN}bb,${GREEN}77)`,
-                  borderRadius: '5px 5px 0 0',
-                  transform: isHovered ? 'scaleX(1.12)' : 'scaleX(1)',
-                  transformOrigin: 'bottom',
-                  transition: 'transform .15s ease, background .15s ease',
-                  boxShadow: isHovered ? `0 0 0 2px ${GREEN}55` : 'none',
-                }} />
-              </div>
-              <span style={{ fontFamily: F, fontSize: '0.65rem', fontWeight: 700, color: 'var(--ink-2)', marginTop: 5, whiteSpace: 'nowrap' }}>{monthLabel}</span>
-              {multiYear && <span style={{ fontFamily: F, fontSize: '0.52rem', color: 'var(--ink-4)', whiteSpace: 'nowrap' }}>{yearLabel}</span>}
-              {d.orders > 0 && <span style={{ fontFamily: F, fontSize: '0.52rem', color: 'var(--ink-4)' }}>{d.orders}p</span>}
+            <div style={{
+              position: 'absolute', top: 0, zIndex: 50,
+              left: leftPct < 15 ? 0 : leftPct > 85 ? 'auto' : `${leftPct}%`,
+              right: leftPct > 85 ? 0 : 'auto',
+              transform: leftPct >= 15 && leftPct <= 85 ? 'translateX(-50%)' : 'none',
+              background: 'var(--ink)', color: 'var(--surface)', borderRadius: 8,
+              padding: '5px 10px', whiteSpace: 'nowrap', pointerEvents: 'none',
+              boxShadow: '0 4px 12px rgba(0,0,0,.18)',
+            }}>
+              <div style={{ fontFamily: F, fontSize: '0.78rem', fontWeight: 900 }}>{clp(d.sales)}</div>
+              <div style={{ fontFamily: F, fontSize: '0.62rem', color: 'rgba(255,255,255,.65)', marginTop: 1 }}>{monthLabel} {yearLabel} · {d.orders} pedidos</div>
             </div>
           )
-        })}
+        })()}
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, overflowX: 'auto', paddingBottom: 4 }}>
+          {data.map(d => {
+            const pct = d.sales > 0 ? Math.max(8, Math.round((d.sales / maxSales) * 100)) : 0
+            const isHovered = hovered === d.ym
+            const monthIdx = parseInt(d.ym.slice(5, 7), 10) - 1
+            const monthLabel = MONTH_LABELS[monthIdx] ?? d.ym.slice(5, 7)
+            const yearLabel = d.ym.slice(0, 4)
+            return (
+              <div key={d.ym}
+                style={{ flex: '1 0 48px', minWidth: 48, display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: d.sales > 0 ? 'pointer' : 'default' }}
+                onMouseEnter={() => d.sales > 0 && setHovered(d.ym)}
+                onMouseLeave={() => setHovered(null)}
+              >
+                {/* Monto siempre visible sobre la barra */}
+                <div style={{ fontFamily: F, fontSize: '0.68rem', fontWeight: 800, color: isHovered ? 'var(--ink)' : 'var(--ink-2)', marginBottom: 4, whiteSpace: 'nowrap', textAlign: 'center', minHeight: 16 }}>
+                  {d.sales > 0 ? clpShort(d.sales) : ''}
+                </div>
+                <div style={{ width: '100%', height: 120, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+                  <div style={{
+                    width: '70%', maxWidth: 36,
+                    height: `${pct}%`, minHeight: d.sales > 0 ? 4 : 0,
+                    background: isHovered
+                      ? `linear-gradient(180deg,${GREEN},${GREEN}cc)`
+                      : `linear-gradient(180deg,${GREEN}bb,${GREEN}77)`,
+                    borderRadius: '5px 5px 0 0',
+                    transform: isHovered ? 'scaleX(1.12)' : 'scaleX(1)',
+                    transformOrigin: 'bottom',
+                    transition: 'transform .15s ease, background .15s ease',
+                    boxShadow: isHovered ? `0 0 0 2px ${GREEN}55` : 'none',
+                  }} />
+                </div>
+                <span style={{ fontFamily: F, fontSize: '0.68rem', fontWeight: 700, color: 'var(--ink-2)', marginTop: 5, whiteSpace: 'nowrap' }}>{monthLabel}</span>
+                {multiYear && <span style={{ fontFamily: F, fontSize: '0.55rem', color: 'var(--ink-4)', whiteSpace: 'nowrap' }}>{yearLabel}</span>}
+                {d.orders > 0 && <span style={{ fontFamily: F, fontSize: '0.55rem', color: 'var(--ink-4)' }}>{d.orders}p</span>}
+              </div>
+            )
+          })}
+        </div>
       </div>
     </Card>
   )
