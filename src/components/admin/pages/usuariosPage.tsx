@@ -93,6 +93,7 @@ export default function UsuariosPage() {
   const [showForm, setShowForm] = useState(false);
   const [formName, setFormName] = useState("");
   const [formEmail, setFormEmail] = useState("");
+  const [formPassword, setFormPassword] = useState("");
   const [formRole, setFormRole] = useState<"ADMIN" | "VIEWER">("ADMIN");
   const [formBranches, setFormBranches] = useState<Set<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
@@ -212,19 +213,22 @@ export default function UsuariosPage() {
 
   const handleInvite = async () => {
     if (!formName.trim() || !formEmail.trim() || !rid) return;
+    // Contraseña escrita por el dueño → el usuario queda activo sin correo de invitación.
+    const pass = formPassword.trim();
+    if (pass && pass.length < 8) { toast.error(t("users_password_min_error")); return; }
     const branchIds = formBranches.size ? Array.from(formBranches) : [rid];
     setSubmitting(true);
     try {
       const res = await fetch("/api/panel/team", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantIds: branchIds, name: formName.trim(), email: formEmail.trim().toLowerCase(), role: formRole }),
+        body: JSON.stringify({ restaurantIds: branchIds, name: formName.trim(), email: formEmail.trim().toLowerCase(), role: formRole, ...(pass ? { password: pass } : {}) }),
       });
       const data = await res.json();
       if (!res.ok) { toast.error(data.error || t("users_error_invite")); setSubmitting(false); return; }
       await fetchTeam();
-      setFormName(""); setFormEmail(""); setShowForm(false);
-      toast.success(t("users_invitation_sent").replace("{email}", formEmail.trim()));
+      setFormName(""); setFormEmail(""); setFormPassword(""); setShowForm(false);
+      toast.success(data.activated ? `Usuario creado: ${formEmail.trim()}` : t("users_invitation_sent").replace("{email}", formEmail.trim()));
     } catch { toast.error(t("users_error_connection")); }
     setSubmitting(false);
   };
@@ -341,6 +345,22 @@ export default function UsuariosPage() {
                 borderRadius: 8, fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text)", outline: "none", boxSizing: "border-box",
               }}
             />
+            <div>
+              <input
+                type="password"
+                placeholder="Contraseña (mín. 8 caracteres)"
+                value={formPassword}
+                onChange={e => setFormPassword(e.target.value)}
+                autoComplete="new-password"
+                style={{
+                  width: "100%", padding: "10px 14px", background: "var(--adm-input)", border: "1px solid var(--adm-input-border)",
+                  borderRadius: 8, fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text)", outline: "none", boxSizing: "border-box",
+                }}
+              />
+              <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "5px 2px 0", lineHeight: 1.4 }}>
+                El usuario queda activo al instante con esta clave. Si lo dejas vacío, se le envía un correo de invitación para que la cree él.
+              </p>
+            </div>
             <div style={{ display: "flex", gap: 8 }}>
               {(["ADMIN", "VIEWER"] as const).map(r => {
                 const cfg = ROLE_CONFIG[r];
