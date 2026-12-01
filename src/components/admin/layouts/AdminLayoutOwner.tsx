@@ -108,6 +108,7 @@ function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | nul
         { icon: Star, labelKey: "nav_ecommerce_surveys", href: `${base}/ecommerce/encuestas` },
         { icon: ContactRound, labelKey: "nav_ecommerce_customers", href: `${base}/ecommerce/clientes` },
         { icon: BarChart3, labelKey: "nav_ecommerce_reports", href: `${base}/ecommerce/reportes` },
+        { icon: Layers, labelKey: "nav_ecommerce_pages", href: `${base}/ecommerce/paginas` },
         { icon: Settings, labelKey: "nav_ecommerce_settings", href: `${base}/ecommerce/configuracion` },
       ],
     }] : []),

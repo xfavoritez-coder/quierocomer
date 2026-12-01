@@ -463,6 +463,7 @@ model Restaurant {
   queuePhoneRequired         Boolean                   @default(true) // pedir teléfono al registrarse en la fila
   queueEntries               QueueEntry[]
   recoveryEnrollments        RecoveryEnrollment[]
+  ecommercePages             EcommercePage[]
 
   @@index([ownerId])
   @@index([brandSlug])
@@ -3888,4 +3889,30 @@ model RecoveryEnrollment {
   @@index([customerEmail])
   @@index([status, scheduledFor])
   @@index([restaurantId, createdAt])
+}
+
+// ── Páginas personalizadas del ecommerce ────────────────────────────
+// Cada local puede crear páginas custom (ej: "Reservas", "Nosotros")
+// que aparecen como tabs en la tienda online. Dos tipos:
+//   - external_link: solo un link que abre en nueva pestaña
+//   - content: editor de bloques (texto, imagen, botón CTA, etc.)
+model EcommercePage {
+  id             String     @id @default(cuid())
+  restaurantId   String
+  slug           String     // URL-safe (ej: "reservas", "nosotros")
+  title          String     // nombre visible en menú/tab
+  pageType       String     @default("content") // "external_link" | "content"
+  externalUrl    String?    // solo para pageType = "external_link"
+  content        Json       @default("[]") // array de bloques para pageType = "content"
+  position       Int        @default(0)
+  published      Boolean    @default(true)
+  seoTitle       String?
+  seoDescription String?
+  ogImageUrl     String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  restaurant     Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, slug])
+  @@index([restaurantId, position])
 }

@@ -41,6 +41,8 @@ interface Props {
   brandControls?: BrandControls;
   siblings?: BrandBranch[]; // otras sucursales de la misma marca (para mostrar en pickup)
   initialProductSlug?: string;
+  pages?: import("@/lib/ecommerce/page-blocks").EcommercePageData[];
+  initialPageSlug?: string;
 }
 
 // Muestra solo hasta la primera coma de la dirección

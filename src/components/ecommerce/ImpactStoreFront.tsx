@@ -27,6 +27,8 @@ interface Props {
   basePath?: string; // ruta base de la tienda ("" en dominio propio, /ecommerce/<slug> en el principal)
   siblings?: BrandBranch[];
   initialProductSlug?: string;
+  pages?: import("@/lib/ecommerce/page-blocks").EcommercePageData[];
+  initialPageSlug?: string;
 }
 
 const FB = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";

@@ -182,10 +182,10 @@ export default async function EcommerceStorePage({ params, searchParams }: { par
   const couponWelcome = <CouponWelcome restaurantSlug={data.tenant.slug} color={data.tenant.primaryColor} />;
   const effectiveTheme = themeOverride || data.tenant.theme;
   if (effectiveTheme === "modern") {
-    return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}{couponWelcome}<ModernStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} /></>;
+    return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}{couponWelcome}<ModernStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} pages={data.pages} /></>;
   }
   if (effectiveTheme === "impact") {
-    return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}{couponWelcome}<ImpactStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} /></>;
+    return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}{couponWelcome}<ImpactStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} pages={data.pages} /></>;
   }
-  return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}{couponWelcome}<StoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} /></>;
+  return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}{couponWelcome}<StoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} pages={data.pages} /></>;
 }

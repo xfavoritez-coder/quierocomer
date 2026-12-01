@@ -15,6 +15,8 @@ import { type BrandControls, shortAddr, DeliveryModal } from "./StoreFront";
 import StoreFooter from "./StoreFooter";
 import CartDrawer from "./CartDrawer";
 import { useGoogleMaps } from "@/lib/ecommerce/useGoogleMaps";
+import PageContentRenderer from "./PageContentRenderer";
+const PageContentRendererLazy = PageContentRenderer;
 
 const MODERN_SANS = "'DM Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const modernFontVars: React.CSSProperties = {
@@ -34,6 +36,8 @@ interface Props {
   brandControls?: BrandControls;
   siblings?: BrandBranch[];
   initialProductSlug?: string;
+  pages?: import("@/lib/ecommerce/page-blocks").EcommercePageData[];
+  initialPageSlug?: string;
 }
 
 function fbTrack(event: string, params?: Record<string, unknown>) {
@@ -51,7 +55,7 @@ function isDarkHex(hex?: string): boolean {
 }
 
 
-export default function ModernStoreFront({ tenant, categories, products, basePath, brandControls, siblings, initialProductSlug }: Props) {
+export default function ModernStoreFront({ tenant, categories, products, basePath, brandControls, siblings, initialProductSlug, pages = [], initialPageSlug }: Props) {
   const storeBase = basePath ?? `/ecommerce/${tenant.slug}`;
   // ?coupon=CODE (link del email de recuperación): el checkout lo aplica solo.
   useEffect(() => { capturePendingCouponFromUrl(); }, []);
@@ -64,20 +68,26 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
   useFavicon(tenant.faviconUrl || tenant.logoUrl);
 
   const [activeCat, setActiveCat] = useState<string | null>(null);
-  type ViewMode = "carta" | "locales" | "branch-detail";
+  const pageSlugs = pages.filter(p => p.pageType === "content").map(p => p.slug);
+  type ViewMode = "carta" | "locales" | "branch-detail" | `page:${string}`;
   const [activeView, setActiveView] = useState<ViewMode>(() => {
     try {
-      if (window.location.pathname.endsWith("/locales")) return "locales";
-      if (window.location.pathname.endsWith("/local")) return "branch-detail";
+      const path = window.location.pathname;
+      if (path.endsWith("/locales")) return "locales";
+      if (path.endsWith("/local")) return "branch-detail";
+      if (initialPageSlug) return `page:${initialPageSlug}`;
+      const lastSeg = path.split("/").pop() || "";
+      if (pageSlugs.includes(lastSeg)) return `page:${lastSeg}`;
       return "carta";
     } catch { return "carta"; }
   });
   // Sync URL with view
   useEffect(() => {
     try {
-      const base = window.location.pathname.replace(/\/(locales|local)$/, "") || "/";
-      const target = activeView === "locales" ? `${base === "/" ? "" : base}/locales`
-        : activeView === "branch-detail" ? `${base === "/" ? "" : base}/local`
+      const base = window.location.pathname.replace(/\/(locales|local|[a-z0-9-]+)$/, "").replace(/\/$/, "") || "";
+      const target = activeView === "locales" ? `${base}/locales`
+        : activeView === "branch-detail" ? `${base}/local`
+        : activeView.startsWith("page:") ? `${base}/${activeView.slice(5)}`
         : (base || "/");
       if (window.location.pathname !== target) window.history.pushState(null, "", target);
     } catch {}
@@ -85,9 +95,14 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
   // Handle browser back/forward
   useEffect(() => {
     const onPop = () => {
-      if (window.location.pathname.endsWith("/locales")) setActiveView("locales");
-      else if (window.location.pathname.endsWith("/local")) setActiveView("branch-detail");
-      else setActiveView("carta");
+      const path = window.location.pathname;
+      if (path.endsWith("/locales")) setActiveView("locales");
+      else if (path.endsWith("/local")) setActiveView("branch-detail");
+      else {
+        const lastSeg = path.split("/").pop() || "";
+        if (pageSlugs.includes(lastSeg)) setActiveView(`page:${lastSeg}`);
+        else setActiveView("carta");
+      }
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -653,6 +668,14 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
             Locales
             {activeView === "locales" && <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full" style={{ background: headerDark ? "#fff" : primaryColor }} />}
           </button>
+          {pages.map(pg => pg.pageType === "external_link" ? (
+            <a key={pg.id} href={pg.externalUrl || "#"} target="_blank" rel="noopener noreferrer" className={`shrink-0 text-[15px] font-semibold px-2 pb-2 transition ${headerDark ? "text-white/50 hover:text-white" : "text-gray-400 hover:text-gray-700"}`}>{pg.title}</a>
+          ) : (
+            <button key={pg.id} onClick={() => { setActiveView(`page:${pg.slug}`); window.scrollTo({ top: 0 }); }} className={`shrink-0 relative text-[15px] font-semibold px-2 pb-2 transition cursor-pointer ${activeView === `page:${pg.slug}` ? (headerDark ? "text-white" : "text-gray-900") : (headerDark ? "text-white/50 hover:text-white" : "text-gray-400 hover:text-gray-700")}`}>
+              {pg.title}
+              {activeView === `page:${pg.slug}` && <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full" style={{ background: headerDark ? "#fff" : primaryColor }} />}
+            </button>
+          ))}
 
           {/* User */}
           <button onClick={() => loggedIn ? openMenu("root") : setLoginModalOpen(true)} aria-label="Mi cuenta" className={`shrink-0 w-9 h-9 flex items-center justify-center rounded-lg transition ${headerDark ? "text-white hover:bg-white/15" : "text-gray-600 hover:bg-black/5"}`}>
@@ -753,6 +776,17 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
                 </div>
                 <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
               </button>
+              {pages.map(pg => pg.pageType === "external_link" ? (
+                <a key={pg.id} href={pg.externalUrl || "#"} target="_blank" rel="noopener noreferrer" onClick={() => closeDrawer()} className="flex items-center gap-3 px-3 py-3.5 rounded-xl text-gray-700 hover:bg-gray-50 transition text-left">
+                  <span className="text-[15px] font-semibold flex-1">{pg.title}</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-gray-300 shrink-0"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </a>
+              ) : (
+                <button key={pg.id} onClick={() => { closeDrawer(); setTimeout(() => { setActiveView(`page:${pg.slug}`); window.scrollTo({ top: 0 }); }, 300); }} className={`flex items-center gap-3 px-3 py-3.5 rounded-xl transition text-left ${activeView === `page:${pg.slug}` ? "text-gray-900" : "text-gray-700 hover:bg-gray-50"}`} style={activeView === `page:${pg.slug}` ? { background: `${primaryColor}10` } : {}}>
+                  <span className="text-[15px] font-semibold flex-1">{pg.title}</span>
+                  <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
+                </button>
+              ))}
             </nav>
 
             {/* Drawer footer */}
@@ -960,6 +994,14 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
       {activeView === "branch-detail" && (
         <BranchDetailView tenant={tenant} primaryColor={primaryColor} storeUrl={storeBase} onGoToMenu={() => { setActiveView("carta"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
       )}
+
+      {/* ── Custom page view ────── */}
+      {activeView.startsWith("page:") && (() => {
+        const pageSlug = activeView.slice(5);
+        const page = pages.find(p => p.slug === pageSlug && p.pageType === "content");
+        if (!page) return null;
+        return <PageContentRendererLazy blocks={page.content} primaryColor={primaryColor} title={page.title} />;
+      })()}
 
       {/* ── Footer ────── */}
       <div className="pb-28 sm:pb-8">

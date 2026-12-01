@@ -125,6 +125,7 @@ export interface StorefrontData {
   tenant: StoreTenant;
   categories: StoreCategory[];
   products: StoreProduct[];
+  pages: import("./page-blocks").EcommercePageData[];
 }
 
 
@@ -454,6 +455,11 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
     },
     categories: storeCategories,
     products,
+    pages: (await prisma.ecommercePage.findMany({
+      where: { restaurantId: restaurant.id, published: true },
+      orderBy: { position: "asc" },
+      select: { id: true, slug: true, title: true, pageType: true, externalUrl: true, content: true, position: true, published: true, seoTitle: true, seoDescription: true, ogImageUrl: true },
+    })).map(p => ({ ...p, pageType: p.pageType as "external_link" | "content", content: (Array.isArray(p.content) ? p.content : []) as import("./page-blocks").PageBlock[] })),
   };
 }
 
@@ -590,7 +596,7 @@ export async function getEcommerceStorefront(key: string, opts?: { fromApp?: boo
       daily_badge: o.daily_badge !== undefined ? o.daily_badge || p.daily_badge : p.daily_badge,
     };
   });
-  return { tenant, categories: base.categories, products };
+  return { tenant, categories: base.categories, products, pages: base.pages };
 }
 
 // ═══════════════════════════════════════════════════════════
