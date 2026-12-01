@@ -291,11 +291,12 @@ export default function PastOrderDetail({
   // la anulación va por la nota de crédito (sección aparte).
   const [canceledLocal, setCanceledLocal] = useState(false)
   const [cancelBusy, setCancelBusy] = useState(false)
-  async function handleCancelOrder() {
-    if (!window.confirm('¿Anular este pedido? Se marcará como anulado.')) return // confirmación 1
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const [cancelReasonInput, setCancelReasonInput] = useState('')
+  async function handleCancelOrder(reason?: string) {
     setCancelBusy(true)
     try {
-      const r = await fetch('/api/panel/ecommerce/pos-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, id: order.id, action: 'cancel', reason: 'Anulado en el POS' }) })
+      const r = await fetch('/api/panel/ecommerce/pos-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, id: order.id, action: 'cancel', reason: (reason && reason.trim()) || 'Anulado en el POS' }) })
       if (!r.ok) { const d = await r.json().catch(() => ({})); window.alert(d.error || 'No se pudo anular el pedido'); return }
       setCanceledLocal(true)
       onRefresh?.()
@@ -710,13 +711,35 @@ export default function PastOrderDetail({
             bloque de reembolso. Al anular: posStatus='canceled' → desaparece del repartidor y
             deja de contar en asistenciarestaurante.cl/propinas. */}
         {!canceled && !canceledLocal && !anulada && !hasBoleta && !(refundInfo && (refundInfo.eligible || refundInfo.refunded)) && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)' }}>
-            <button onClick={handleCancelOrder} disabled={cancelBusy} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', padding: '11px 14px', borderRadius: 10, border: '1px solid rgba(239,68,68,0.4)', background: 'transparent', color: '#ef4444', cursor: cancelBusy ? 'default' : 'pointer', fontFamily: 'var(--sans)', fontSize: 14, fontWeight: 700, opacity: cancelBusy ? 0.6 : 1 }}>
-              {cancelBusy ? 'Anulando…' : 'Anular pedido'}
-            </button>
-            <span style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4, textAlign: 'center' }}>
-              Se marca como anulado{isDelivery ? ' y deja de contar para el repartidor y sus propinas' : ''}.
-            </span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)' }}>
+            {!cancelOpen ? (
+              <>
+                <button onClick={() => setCancelOpen(true)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', padding: '11px 14px', borderRadius: 10, border: '1px solid rgba(239,68,68,0.4)', background: 'transparent', color: '#ef4444', cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 14, fontWeight: 700 }}>
+                  Anular pedido
+                </button>
+                <span style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4, textAlign: 'center' }}>
+                  Se marca como anulado{isDelivery ? ' y deja de contar para el repartidor y sus propinas' : ''}.
+                </span>
+              </>
+            ) : (
+              <>
+                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-2)' }}>Motivo de la anulación</span>
+                <textarea
+                  value={cancelReasonInput}
+                  onChange={e => setCancelReasonInput(e.target.value)}
+                  placeholder="Ej: cliente canceló, pedido duplicado, error de toma…"
+                  rows={2}
+                  autoFocus
+                  style={{ ...ncInp, resize: 'vertical', minHeight: 54, fontFamily: 'var(--sans)' }}
+                />
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button onClick={() => { setCancelOpen(false); setCancelReasonInput('') }} disabled={cancelBusy} style={{ flex: 1, padding: '10px', borderRadius: 10, border: '1px solid var(--line)', background: 'transparent', color: 'var(--ink-2)', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>Cancelar</button>
+                  <button onClick={() => handleCancelOrder(cancelReasonInput)} disabled={cancelBusy} style={{ flex: 2, padding: '10px', borderRadius: 10, border: 'none', background: '#ef4444', color: 'white', cursor: cancelBusy ? 'default' : 'pointer', fontWeight: 800, fontSize: 13, opacity: cancelBusy ? 0.6 : 1 }}>
+                    {cancelBusy ? 'Anulando…' : 'Confirmar anulación'}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -784,7 +807,7 @@ export default function PastOrderDetail({
                 </span>
               ) : !anulado ? (
                 // Aún no anulado y SIN boleta → botón de anular (confirmación 1).
-                <button onClick={handleCancelOrder} disabled={cancelBusy} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', padding: '11px 14px', borderRadius: 10, border: '1px solid rgba(239,68,68,0.4)', background: 'transparent', color: '#ef4444', cursor: cancelBusy ? 'default' : 'pointer', fontFamily: 'var(--sans)', fontSize: 14, fontWeight: 700, opacity: cancelBusy ? 0.6 : 1 }}>
+                <button onClick={() => { const m = window.prompt('Motivo de la anulación (opcional):', ''); if (m === null) return; handleCancelOrder(m) }} disabled={cancelBusy} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', padding: '11px 14px', borderRadius: 10, border: '1px solid rgba(239,68,68,0.4)', background: 'transparent', color: '#ef4444', cursor: cancelBusy ? 'default' : 'pointer', fontFamily: 'var(--sans)', fontSize: 14, fontWeight: 700, opacity: cancelBusy ? 0.6 : 1 }}>
                   {cancelBusy ? 'Anulando…' : 'Anular pedido'}
                 </button>
               ) : (
