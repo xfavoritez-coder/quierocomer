@@ -14,6 +14,9 @@ export interface FlowCreds {
   env?: "sandbox" | "production";
   apiKey?: string;
   secretKey?: string;
+  // ID del medio de pago de Flow (payment/create). "9" = todos los medios (default).
+  // Un ID específico lleva al cliente directo a ese medio (ej. "147" = Flow Pay = tarjetas + Apple/Google Pay).
+  paymentMethod?: string;
 }
 
 /** TUU (Haulmer) Pago Online: pasarela de pagos por internet con página alojada.
