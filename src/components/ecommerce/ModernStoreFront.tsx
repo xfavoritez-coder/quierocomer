@@ -1002,7 +1002,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
 
       {/* ── Footer ────── */}
       <div className="pb-28 sm:pb-8">
-        <StoreFooter tenant={tenant} primaryColor={primaryColor} variant="modern" brandMode={!!brandControls} siblings={siblings} hideAddress={brandControls?.hiddenBranch} />
+        <StoreFooter tenant={tenant} primaryColor={primaryColor} variant="modern" brandMode={!!brandControls} siblings={siblings} hideAddress={brandControls?.hiddenBranch} pages={pages} />
       </div>
 
       {/* ── Product modal ────── */}

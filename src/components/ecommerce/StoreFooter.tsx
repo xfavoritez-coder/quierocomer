@@ -142,9 +142,10 @@ interface FooterProps {
   brandMode?: boolean
   siblings?: { id: string; slug: string; name: string; branchName: string | null; hidden?: boolean }[]
   hideAddress?: boolean
+  pages?: import("@/lib/ecommerce/page-blocks").EcommercePageData[]
 }
 
-export default function StoreFooter({ tenant, primaryColor, variant, brandMode, siblings, hideAddress }: FooterProps) {
+export default function StoreFooter({ tenant, primaryColor, variant, brandMode, siblings, hideAddress, pages = [] }: FooterProps) {
   const dark = variant === 'modern'
   const bg = dark ? '#0f172a' : '#fafaf9'
   const border = dark ? '#1e293b' : '#e7e5e4'
@@ -296,10 +297,13 @@ export default function StoreFooter({ tenant, primaryColor, variant, brandMode, 
             <div>
               <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: text3, marginBottom: 12 }}>Explorar</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {brandMode && siblings && siblings.filter(s => !s.hidden).length > 0 && (
-                  <a href="/locales" style={{ fontSize: 13, color: text2, textDecoration: 'none' }}>Nuestros locales</a>
-                )}
-                {/* Sitio web: solo si apunta a un dominio externo diferente al ecommerce */}
+                <a href="/" style={{ fontSize: 13, color: text2, textDecoration: 'none' }}>Carta</a>
+                <a href="/locales" style={{ fontSize: 13, color: text2, textDecoration: 'none' }}>Locales</a>
+                {pages.map(pg => (
+                  <a key={pg.id} href={pg.pageType === "external_link" ? (pg.externalUrl || "#") : `/${pg.slug}`} {...(pg.pageType === "external_link" ? { target: "_blank", rel: "noopener noreferrer" } : {})} style={{ fontSize: 13, color: text2, textDecoration: 'none' }}>
+                    {pg.title}
+                  </a>
+                ))}
                 <a href="/politica" onClick={openPrivacy} style={{ fontSize: 13, color: text2, textDecoration: 'none', cursor: 'pointer' }}>Política de privacidad</a>
               </div>
             </div>
