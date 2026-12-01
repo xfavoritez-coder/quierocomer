@@ -1087,6 +1087,9 @@ model ModifierTemplateGroup {
   minSelect    Int                        @default(0)
   maxSelect    Int                        @default(1)
   position     Int                        @default(0)
+  // Carta QR (solo presentación): oculta el precio base del producto y muestra el
+  // precio FINAL (base + ajuste) de cada opción de este grupo. Default off.
+  showOptionFinalPrice Boolean            @default(false)
   translations ModifierGroupTranslation[]
   template     ModifierTemplate           @relation(fields: [templateId], references: [id], onDelete: Cascade)
   options      ModifierTemplateOption[]

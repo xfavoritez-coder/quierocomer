@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { checkAdminAuth, requireRestaurantForOwner, authErrorResponse } from "@/lib/adminAuth";
 import { logActivity } from "@/lib/admin/logActivity";
 import { revalidateEcommerceCache } from "@/lib/ecommerce/revalidate";
+import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
 
 const INCLUDE_FULL = {
   groups: {
@@ -168,12 +169,14 @@ export async function PUT(req: NextRequest) {
       if (!group) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
       await requireRestaurantForOwner(req, group.template.restaurantId);
       revalidateEcommerceCache({ id: group.template.restaurantId });
+      revalidateQrCache(); // los modificadores se muestran en la Carta QR (tags qr-restaurant)
 
       const data: Record<string, any> = {};
       if (body.name !== undefined) data.name = body.name;
       if (body.required !== undefined) data.required = body.required;
       if (body.minSelect !== undefined) data.minSelect = body.minSelect;
       if (body.maxSelect !== undefined) data.maxSelect = body.maxSelect;
+      if (body.showOptionFinalPrice !== undefined) data.showOptionFinalPrice = !!body.showOptionFinalPrice;
 
       const updated = await prisma.modifierTemplateGroup.update({ where: { id: body.groupId }, data, include: { options: { orderBy: { position: "asc" } } } });
       if (body.name !== undefined) {
@@ -191,6 +194,7 @@ export async function PUT(req: NextRequest) {
       if (!group) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
       await requireRestaurantForOwner(req, group.template.restaurantId);
       revalidateEcommerceCache({ id: group.template.restaurantId });
+      revalidateQrCache(); // los modificadores se muestran en la Carta QR (tags qr-restaurant)
 
       const option = await prisma.modifierTemplateOption.create({
         data: {
@@ -238,6 +242,7 @@ export async function PUT(req: NextRequest) {
       if (!group) return NextResponse.json({ error: "Grupo no encontrado" }, { status: 404 });
       await requireRestaurantForOwner(req, group.template.restaurantId);
       revalidateEcommerceCache({ id: group.template.restaurantId });
+      revalidateQrCache(); // los modificadores se muestran en la Carta QR (tags qr-restaurant)
 
       let nextPos = (group.options[0]?.position ?? -1) + 1;
       const created = [];
@@ -284,6 +289,7 @@ export async function PUT(req: NextRequest) {
       if (!group) return NextResponse.json({ error: "Grupo no encontrado" }, { status: 404 });
       await requireRestaurantForOwner(req, group.template.restaurantId);
       revalidateEcommerceCache({ id: group.template.restaurantId });
+      revalidateQrCache(); // los modificadores se muestran en la Carta QR (tags qr-restaurant)
 
       await prisma.$transaction(
         body.reorderOptions.ids.map((id: string, position: number) =>
@@ -329,6 +335,7 @@ export async function DELETE(req: NextRequest) {
       if (!group) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
       await requireRestaurantForOwner(req, group.template.restaurantId);
       revalidateEcommerceCache({ id: group.template.restaurantId });
+      revalidateQrCache(); // los modificadores se muestran en la Carta QR (tags qr-restaurant)
       await prisma.modifierTemplateGroup.delete({ where: { id: body.groupId } });
       return NextResponse.json({ success: true });
     }
