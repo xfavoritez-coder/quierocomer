@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
   const passHour = (d: Date) => untilHour === null || chileHour(d) <= untilHour;
 
   const orders = await prisma.posOrder.findMany({
-    where: { restaurantId, posStatus: { not: "canceled" }, createdAt: { gte: start, lte: end } },
+    where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: start, lte: end } },
     select: { id: true, externalId: true, totalAmount: true, paidAmount: true, deliveryFee: true, tipAmount: true, discountAmount: true, createdAt: true, vendorName: true, items: true, isDelivery: true, saleType: true, tableLabel: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true, opsDeliveredAt: true, orderReference: true, customerName: true, customerPhone: true, addressLine: true, delifastVentaId: true, rawPayload: true },
   });
 
@@ -537,7 +537,7 @@ export async function GET(req: NextRequest) {
   const monthStart = chileDayRangeUtc(`${monthYm}-01`).start;
   const monthEnd = chileDayRangeUtc(today).end;
   const monthOrders = await prisma.posOrder.findMany({
-    where: { restaurantId, posStatus: { not: "canceled" }, createdAt: { gte: monthStart, lte: monthEnd } },
+    where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: monthStart, lte: monthEnd } },
     select: { externalId: true, totalAmount: true, deliveryFee: true, tipAmount: true, createdAt: true },
   });
   // Set de OnlineOrder ya espejados DENTRO del mes (para no duplicar en el gráfico mensual).

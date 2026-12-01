@@ -37,6 +37,7 @@ export async function GET(req: NextRequest) {
       where: {
         restaurantId,
         posStatus: { not: "canceled" },
+        provider: { not: "legacy" },
         isDelivery: true,
         customerLat: { not: null },
         customerLng: { not: null },

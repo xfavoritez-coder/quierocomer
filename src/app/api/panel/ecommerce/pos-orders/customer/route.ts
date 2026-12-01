@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
   const orClauses: { customerPhone?: string; customerEmail?: string }[] = [];
   if (phone) orClauses.push({ customerPhone: phone });
   if (email) orClauses.push({ customerEmail: email });
-  const where = { restaurantId: { in: allIds }, posStatus: { not: "canceled" as const }, ...(orClauses.length > 0 ? { OR: orClauses } : {}) };
+  const where = { restaurantId: { in: allIds }, posStatus: { not: "canceled" as const }, provider: { not: "legacy" }, ...(orClauses.length > 0 ? { OR: orClauses } : {}) };
 
   if (countOnly) {
     const count = await prisma.posOrder.count({ where });

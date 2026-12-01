@@ -116,6 +116,7 @@ export async function GET(req: NextRequest) {
         where: {
           restaurantId: { in: allIds },
           posStatus: { not: "canceled" },
+          provider: { not: "legacy" },
           OR: [{ customerEmail: { not: "" } }, { customerPhone: { not: "" } }],
         },
         select: {

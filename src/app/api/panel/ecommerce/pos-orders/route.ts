@@ -86,7 +86,9 @@ export async function GET(req: NextRequest) {
   const end = chileDayRangeUtc(toYmd).end;
   const dateRange = { gte: start, lte: end };
 
-  const where: any = { restaurantId };
+  // Los pedidos legacy (import histórico del app viejo de repartidores) NO se
+  // muestran en el POS: viven solo en el app del repartidor (historial por motorista).
+  const where: any = { restaurantId, provider: { not: "legacy" } };
   if (scope === "kds") {
     // KDS de cocina: Pendientes = en preparación (siempre, trabajo en curso);
     // Completados = los que SALIERON de preparación dentro del rango, por FECHA DE

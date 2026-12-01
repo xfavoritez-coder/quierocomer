@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
   // El cobro bumpea updatedAt y guarda el instante exacto en rawPayload.posPayment.at.
   // Filtramos por eso (NO por createdAt): un pedido viejo cobrado hoy cuenta hoy.
   const pos = await prisma.posOrder.findMany({
-    where: { restaurantId, posStatus: { not: "canceled" }, paidAmount: { gt: 0 }, updatedAt: { gte: start, lte: end } },
+    where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, paidAmount: { gt: 0 }, updatedAt: { gte: start, lte: end } },
     select: { totalAmount: true, paidAmount: true, tipAmount: true, vendorName: true, rawPayload: true, updatedAt: true },
   });
   for (const o of pos) {
