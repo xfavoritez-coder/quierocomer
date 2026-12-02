@@ -64,8 +64,8 @@ function driverIconHtml(opts: { name?: string | null; color: string; photo?: str
     // Logo Uber: wordmark blanco sobre negro (su marca es el wordmark).
     inner = `<div style="width:34px;height:34px;border-radius:9px;background:#0a0a0a;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center"><span style="color:#fff;font-weight:700;font-size:11.5px;letter-spacing:-.3px;font-family:Helvetica,Arial,sans-serif">Uber</span></div>`;
   } else if (provider === "pedidosya") {
-    // Logo PedidosYa: scooter blanco sobre rojo (su ícono de marca).
-    inner = `<div style="width:34px;height:34px;border-radius:9px;background:#E4002B;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.3"/><circle cx="18" cy="18" r="2.3"/><path d="M8.3 18h6.7l1.3-6H19"/><path d="M15 12l-1.6-5H11"/></svg></div>`;
+    // Logo OFICIAL de PedidosYa (cuadro rojo + P blanca).
+    inner = `<div style="width:36px;height:36px;border-radius:9px;overflow:hidden;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45)"><img src="/couriers/pedidosya.png" alt="PedidosYa" style="display:block;width:100%;height:100%;object-fit:cover"/></div>`;
   } else if (photo) {
     const src = encodeURI(photo);
     inner = `<div style="width:36px;height:36px;border-radius:50%;background:#fff center/cover no-repeat;background-image:url('${src}');box-shadow:0 2px 6px rgba(0,0,0,.35);border:3px solid ${color}"></div>`;
