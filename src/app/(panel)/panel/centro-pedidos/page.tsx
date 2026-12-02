@@ -5,6 +5,7 @@ import { ArrowLeft, Radio, RefreshCw, History, ClipboardCheck, Phone, MapPin, Ut
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { supabase } from "@/lib/supabase";
+import { isOrderSoundEnabled, classifyOrderType, getDisabledOrderTypes } from "@/app/pos/lib/orderSound";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -210,7 +211,9 @@ export default function CentroPedidosPage({
           setOrders((prev) => (prev.some((o) => o.id === row.id) ? prev : [row, ...prev]));
           setFlash((f) => ({ ...f, [row.id]: true }));
           setTimeout(() => setFlash((f) => { const n = { ...f }; delete n[row.id]; return n; }), 6000);
-          beep();
+          // Sonido unificado con Config → Sonidos del POS (default ON en el panel):
+          // solo un OFF explícito, o silenciar ese tipo de pedido, lo apaga.
+          if (isOrderSoundEnabled(true) && !getDisabledOrderTypes().includes(classifyOrderType(row))) beep();
         } else if (payload.eventType === "UPDATE") {
           setOrders((prev) => prev.map((o) => (o.id === row.id ? { ...o, ...row } : o)));
         } else if (payload.eventType === "DELETE") {

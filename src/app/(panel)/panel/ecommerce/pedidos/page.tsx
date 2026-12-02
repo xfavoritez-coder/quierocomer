@@ -6,6 +6,7 @@ import { ArrowLeft, ClipboardList, MapPin, Store, RefreshCw, X, History, ListChe
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { supabase } from "@/lib/supabase";
+import { isOrderSoundEnabled } from "@/app/pos/lib/orderSound";
 import ComandaPrinter from "@/components/ecommerce/ComandaPrinter";
 
 const F = "var(--font-display)";
@@ -210,7 +211,8 @@ export default function EcommercePedidosPage() {
   const notifyNew = useCallback((o: Order, jump = true) => {
     if (o.status !== "PENDING" || isAttempt(o) || knownPendingRef.current.has(o.id)) return;
     knownPendingRef.current.add(o.id);
-    beep();
+    // Sonido unificado con Config → Sonidos del POS (default ON aquí): un OFF explícito lo silencia.
+    if (isOrderSoundEnabled(true)) beep();
     setNewIds((s) => new Set([...s, o.id]));
     if (jump) { setView("activos"); setStatusFilter("todos"); }
     if (printModeRef.current === "auto") setPrintOrder(o); // impresión automática de comanda

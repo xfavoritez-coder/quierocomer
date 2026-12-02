@@ -71,9 +71,17 @@ export function setOrderTypeSoundEnabled(key: OrderTypeKey, enabled: boolean): v
 
 let _ctx: AudioContext | null = null
 
-export function isOrderSoundEnabled(): boolean {
-  if (typeof window === 'undefined') return false
-  try { return localStorage.getItem(KEY_ON) === '1' } catch { return false }
+// defaultWhenUnset: qué devolver si el usuario NUNCA tocó el toggle en este
+// dispositivo. El POS usa false (silencioso hasta activar); el Centro de pedidos
+// y la bandeja de ecommerce usan true (históricamente siempre sonaban), de modo
+// que solo un OFF explícito los silencia.
+export function isOrderSoundEnabled(defaultWhenUnset = false): boolean {
+  if (typeof window === 'undefined') return defaultWhenUnset
+  try {
+    const v = localStorage.getItem(KEY_ON)
+    if (v === null) return defaultWhenUnset
+    return v === '1'
+  } catch { return defaultWhenUnset }
 }
 export function setOrderSoundEnabled(v: boolean): void {
   if (typeof window === 'undefined') return

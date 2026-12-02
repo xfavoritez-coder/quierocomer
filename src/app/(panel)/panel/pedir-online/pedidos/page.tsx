@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { supabase } from "@/lib/supabase";
+import { isOrderSoundEnabled } from "@/app/pos/lib/orderSound";
 import { ClipboardList, ChevronDown, ChevronUp } from "lucide-react";
 
 function urlBase64ToUint8Array(base64String: string) {
@@ -570,7 +571,8 @@ export default function PedidosPage() {
             const newOrder = payload.new as Order;
             setOrders(prev => [newOrder, ...prev]);
             if (newOrder.status === "PENDING") {
-              playNotification();
+              // Sonido unificado con Config → Sonidos del POS (default ON): un OFF explícito lo silencia.
+              if (isOrderSoundEnabled(true)) playNotification();
               setTab("active");
               markOrderAsNew(newOrder.id);
             }
