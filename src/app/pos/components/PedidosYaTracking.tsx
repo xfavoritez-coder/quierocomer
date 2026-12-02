@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Motorbike, Phone } from 'lucide-react'
 import { TrackingLinks, customerTrackingHref } from './TrackingLinks'
+import { courierStatusView } from '../lib/courierStatus'
 
 interface PyaCourier {
   provider?: string
@@ -31,15 +32,10 @@ export function isPyaCourier(c: unknown, pyaShippingId?: string | null): boolean
   return (c as Record<string, unknown>).provider === 'pya'
 }
 
-// Estado PedidosYa → etiqueta + color.
-function statusInfo(status?: string | null): { label: string; color: string } {
-  const s = (status || '').toUpperCase()
-  if (s === 'COMPLETED' || s === 'DELIVERED') return { label: 'Entregado', color: '#16a34a' }
-  if (s === 'CANCELLED' || s === 'CANCELED' || s === 'EXPIRED') return { label: 'Cancelado', color: '#dc2626' }
-  if (s === 'PICKED_UP' || s === 'NEAR_DROPOFF') return { label: 'En camino', color: '#3b82f6' }
-  if (s === 'NEAR_PICKUP') return { label: 'Camino al local', color: '#8b5cf6' }
-  if (s === 'IN_PROGRESS' || s === 'CONFIRMED') return { label: 'Buscando repartidor', color: '#f59e0b' }
-  return { label: 'Reparto', color: '#64748b' }
+// Estado PedidosYa → etiqueta + color (mismo set que Delifast, vía courierStatus).
+function statusInfo(status?: string | null, opsStage?: string | null): { label: string; color: string } {
+  const v = courierStatusView('pedidosya', status, opsStage)
+  return { label: v.label, color: v.color }
 }
 
 function etaLabel(eta?: string | null): string | null {
@@ -107,7 +103,7 @@ export default function PedidosYaTracking({ order, restaurantId, ribbon = false 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order.id, keepPolling])
 
-  const { label: statusLbl, color } = statusInfo(c.status)
+  const { label: statusLbl, color } = statusInfo(c.status, order.opsStage)
   const goingToCustomer = /picked_up|near_dropoff/i.test((c.status || '').toString())
   const eta = etaLabel(goingToCustomer ? c.dropoffEta : c.pickupEta)
   const rightLabel = !delivered && eta ? `${statusLbl} · ${eta}` : statusLbl
@@ -187,11 +183,7 @@ export default function PedidosYaTracking({ order, restaurantId, ribbon = false 
 export function PedidosYaStatusPill({ order }: { order: { courier?: unknown; pyaShippingId?: string | null; opsStage?: string } }) {
   if (!order.pyaShippingId) return null
   const c = (order.courier && typeof order.courier === 'object' && !Array.isArray(order.courier)) ? (order.courier as PyaCourier) : null
-  let { label, color } = statusInfo(c?.status)
-  // Respaldo por si el webhook tarda: si el POS ya marcó out_for_delivery, es "En reparto".
-  if (order.opsStage === 'out_for_delivery' && !/picked_up|near_dropoff|completed|delivered/i.test((c?.status || '').toString())) {
-    label = 'En reparto'; color = '#3b82f6'
-  }
+  const { label, color } = statusInfo(c?.status, order.opsStage)
   const delivered = /^(completed|delivered)$/i.test((c?.status || '').toString())
   const goingToCustomer = /picked_up|near_dropoff/i.test((c?.status || '').toString())
   const eta = etaLabel(goingToCustomer ? c?.dropoffEta : c?.pickupEta)

@@ -11,6 +11,7 @@
 import { useState } from 'react'
 import { Motorbike, Phone } from 'lucide-react'
 import { TrackingLinks, customerTrackingHref } from './TrackingLinks'
+import { courierStatusView } from '../lib/courierStatus'
 
 // Shape del courier que guarda el webhook de Uber Direct (parseDelivery → CourierInfo).
 interface UberDirectCourier {
@@ -40,15 +41,10 @@ export function isUberDirectCourier(c: unknown): boolean {
   return typeof o.deliveryId === 'string' && (o.deliveryId as string).length > 0
 }
 
-// Estado de Uber Direct → etiqueta + color.
-function statusInfo(status?: string | null): { label: string; color: string } {
-  const s = (status || '').toLowerCase()
-  if (/delivered/.test(s)) return { label: 'Entregado', color: '#16a34a' }
-  if (/cancel|returned/.test(s)) return { label: /return/.test(s) ? 'Devuelto' : 'Cancelado', color: '#dc2626' }
-  if (/dropoff|pickup_complete/.test(s)) return { label: 'En camino', color: '#3b82f6' }
-  if (/pickup/.test(s)) return { label: 'Camino al local', color: '#8b5cf6' }
-  if (/pending/.test(s)) return { label: 'Buscando repartidor', color: '#f59e0b' }
-  return { label: 'Reparto', color: '#64748b' }
+// Estado de Uber Direct → etiqueta + color (mismo set que Delifast, vía courierStatus).
+function statusInfo(status?: string | null, opsStage?: string | null): { label: string; color: string } {
+  const v = courierStatusView('uber', status, opsStage)
+  return { label: v.label, color: v.color }
 }
 
 // eta puede venir como minutos ("12"), "HH:MM" o timestamp ISO. Devuelve "~N min" /
@@ -96,7 +92,7 @@ export default function UberDirectTracking({ order, ribbon = false }: {
   const c: UberDirectCourier | null = isUberDirectCourier(order.courier) ? (order.courier as UberDirectCourier) : null
   if (!c) return null
 
-  const { label: statusLbl, color } = statusInfo(c.status)
+  const { label: statusLbl, color } = statusInfo(c.status, order.opsStage)
   const delivered = /delivered/.test((c.status || '').toLowerCase())
   // ETA: hacia el cliente mientras va en camino; hacia el local antes de retirar.
   const goingToCustomer = /dropoff|pickup_complete/.test((c.status || '').toLowerCase())
@@ -171,11 +167,11 @@ export default function UberDirectTracking({ order, ribbon = false }: {
 
 /** Pill compacto del estado de Uber Direct para la tarjeta del board. Lee order.courier
  *  (sin fetch; se refresca con el board). No renderiza nada si aún no hay courier. */
-export function UberDirectStatusPill({ order }: { order: { courier?: unknown } }) {
+export function UberDirectStatusPill({ order }: { order: { courier?: unknown; opsStage?: string } }) {
   const c: UberDirectCourier | null = isUberDirectCourier(order.courier) ? (order.courier as UberDirectCourier) : null
   if (!c) return null
 
-  const { label, color } = statusInfo(c.status)
+  const { label, color } = statusInfo(c.status, order.opsStage)
   const delivered = /delivered/.test((c.status || '').toLowerCase())
   const goingToCustomer = /dropoff|pickup_complete/.test((c.status || '').toLowerCase())
   const eta = etaLabel(goingToCustomer ? c.eta : c.pickupEta)
