@@ -51,9 +51,28 @@ function pyaKeyword(status: string): string {
   if (s === 'NEAR_DROPOFF') return 'at_dropoff'
   if (s === 'PICKED_UP') return 'dropoff'
   if (s === 'NEAR_PICKUP') return 'at_pickup'
-  if (s === 'IN_PROGRESS') return 'asignado'
+  if (s === 'IN_PROGRESS') return 'camino al local'  // repartidor asignado, yendo a retirar
   if (s === 'CONFIRMED') return 'buscando'
   return ''
+}
+
+/** ETA del repartidor como DURACIÓN relativa ("~12 min"), no una hora. Acepta
+ *  minutos ("12"), timestamp ISO, o "HH:MM". null si no aplica o ya pasó. */
+export function courierEta(eta?: string | null): string | null {
+  if (!eta) return null
+  const s = String(eta).trim()
+  if (!s) return null
+  if (/^\d+$/.test(s)) { const m = Number(s); return m > 0 && m < 600 ? `~${m} min` : null }
+  let t = Date.parse(s.includes('T') || /[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s.replace(' ', 'T'))
+  if (!Number.isFinite(t)) {
+    const hm = s.match(/^(\d{1,2}):(\d{2})$/)
+    if (hm) { const d = new Date(); d.setHours(Number(hm[1]), Number(hm[2]), 0, 0); t = d.getTime() }
+  }
+  if (!Number.isFinite(t)) return null
+  const mins = Math.round((t - Date.now()) / 60000)
+  if (mins >= 1 && mins < 600) return `~${mins} min`
+  if (mins <= 0 && mins > -10) return 'llegando'
+  return null
 }
 
 /** Vista unificada del estado del courier externo (misma lógica/colores que Delifast). */

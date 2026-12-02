@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Motorbike, Phone } from 'lucide-react'
 import { TrackingLinks, customerTrackingHref } from './TrackingLinks'
-import { courierStatusView } from '../lib/courierStatus'
+import { courierStatusView, courierEta } from '../lib/courierStatus'
 
 interface PyaCourier {
   provider?: string
@@ -38,22 +38,7 @@ function statusInfo(status?: string | null, opsStage?: string | null): { label: 
   return { label: v.label, color: v.color }
 }
 
-function etaLabel(eta?: string | null): string | null {
-  if (!eta) return null
-  const s = String(eta).trim()
-  if (!s) return null
-  if (/^\d+$/.test(s)) { const m = Number(s); return m > 0 && m < 600 ? `~${m} min` : null }
-  const t = Date.parse(s.includes('T') || /[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s.replace(' ', 'T'))
-  if (Number.isFinite(t)) {
-    const mins = Math.round((t - Date.now()) / 60000)
-    if (mins > 0 && mins < 600) {
-      try { return '~' + new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Santiago' }).format(new Date(t)) } catch { return `~${mins} min` }
-    }
-    return null
-  }
-  const hm = s.match(/^(\d{1,2}):(\d{2})$/)
-  return hm ? `~${hm[1].padStart(2, '0')}:${hm[2]}` : null
-}
+const etaLabel = courierEta // ETA como duración relativa ("~12 min"), no una hora.
 
 function Badge({ label, color }: { label: string; color: string }) {
   return (
