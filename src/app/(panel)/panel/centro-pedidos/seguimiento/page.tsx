@@ -59,11 +59,14 @@ function agoLabel(iso: string | null): { text: string; stale: boolean; none: boo
 // un emoji de cajita 📦 en la esquina. Todo en un contenedor 40x40 anclado al centro.
 function driverIconHtml(opts: { name?: string | null; color: string; photo?: string | null; provider?: "uber" | "pedidosya" | null; carrying?: boolean }) {
   const { name, color, provider, carrying } = opts;
-  // Color de marca + letra: Uber = U (negro), PedidosYa = P (rojo), propio = inicial.
+  // Externo → LOGO oficial dentro de la gota (fondo de marca); propio → inicial.
   const bg = provider === "uber" ? "#0a0a0a" : provider === "pedidosya" ? "#E4002B" : color;
-  const letter = provider === "uber" ? "U" : provider === "pedidosya" ? "P" : (name || "R").trim().charAt(0).toUpperCase();
+  const logo = provider === "uber" ? "uber-direct" : provider === "pedidosya" ? "pedidosya" : null;
+  const inner = logo
+    ? `<img src="/couriers/${logo}.png" alt="" style="width:20px;height:20px;border-radius:4px;display:block"/>`
+    : `<span style="color:#fff;font-weight:800;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1">${(name || "R").trim().charAt(0).toUpperCase()}</span>`;
   // GOTA (teardrop): cuadrado con una esquina sin redondear + rotación -45° → punta abajo.
-  const drop = `<div style="position:absolute;left:4px;top:2px;width:32px;height:32px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${bg};box-shadow:0 2px 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;border:2.5px solid #fff"><span style="transform:rotate(45deg);color:#fff;font-weight:800;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1">${letter}</span></div>`;
+  const drop = `<div style="position:absolute;left:4px;top:2px;width:32px;height:32px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${bg};box-shadow:0 2px 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;border:2.5px solid #fff"><span style="transform:rotate(45deg);display:flex;align-items:center;justify-content:center">${inner}</span></div>`;
   const box = carrying ? `<span style="position:absolute;top:0;right:1px;font-size:15px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))">📦</span>` : "";
   return `<div style="position:relative;width:40px;height:44px">${drop}${box}</div>`;
 }
