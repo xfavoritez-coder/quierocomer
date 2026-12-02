@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useRef, useMemo } from 'react'
+import { useEffect, useState, useRef, useMemo, useCallback } from 'react'
 import { useIsDesktop } from '../../lib/useIsDesktop'
 import { fmtElapsed } from '../OrderClock'
 import { deliveryPlatformLabel } from '@/lib/pos'
@@ -507,25 +507,29 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
     : [{ id: restaurantId, name: '', branchName: null }]
   const isMultiBranch = branches.length > 1
 
-  useEffect(() => {
+  // Recarga el historial. keepSelected = tras una acción (p.ej. anular) refresca sin
+  // cerrar el detalle y re-sincroniza el pedido seleccionado con su estado nuevo.
+  const reload = useCallback(async (keepSelected = false) => {
     if (!restaurantId) return
+    const bs: BranchInfo[] = allBranches && allBranches.length > 1 ? allBranches : [{ id: restaurantId, name: '', branchName: null }]
     setLoading(true)
-    setSelected(null)
-    Promise.all(
-      branches.map(b =>
-        fetch(`/api/panel/ecommerce/pos-orders?restaurantId=${b.id}&scope=historial&from=${from}&to=${to}`, { cache: 'no-store' })
-          .then(r => r.ok ? r.json() : { orders: [] })
-          .then(d => (Array.isArray(d.orders) ? d.orders : []).map((o: HistorialOrder) => ({ ...o, _branchName: b.branchName || b.name })))
-          .catch(() => [] as HistorialOrder[])
+    if (!keepSelected) setSelected(null)
+    try {
+      const results = await Promise.all(
+        bs.map(b =>
+          fetch(`/api/panel/ecommerce/pos-orders?restaurantId=${b.id}&scope=historial&from=${from}&to=${to}`, { cache: 'no-store' })
+            .then(r => r.ok ? r.json() : { orders: [] })
+            .then(d => (Array.isArray(d.orders) ? d.orders : []).map((o: HistorialOrder) => ({ ...o, _branchName: b.branchName || b.name })))
+            .catch(() => [] as HistorialOrder[])
+        )
       )
-    )
-      .then(results => {
-        const combined = results.flat().sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-        setOrders(combined)
-      })
-      .finally(() => setLoading(false))
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+      const combined = results.flat().sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      setOrders(combined)
+      if (keepSelected) setSelected(prev => prev ? (combined.find(o => o.id === prev.id) ?? prev) : prev)
+    } finally { setLoading(false) }
   }, [restaurantId, from, to, allBranches])
+
+  useEffect(() => { reload() }, [reload])
 
   const listSection = (
     <div className="pos-scroll">
@@ -608,7 +612,7 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
   )
 
   const detailSection = selected ? (
-    <PastOrderDetail key={(selected as any).id} order={selected as unknown as PastOrder} onClose={() => setSelected(null)} restaurantId={restaurantId} />
+    <PastOrderDetail key={(selected as any).id} order={selected as unknown as PastOrder} onClose={() => setSelected(null)} restaurantId={restaurantId} onRefresh={() => reload(true)} />
   ) : (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, color: 'var(--ink-3)', height: '100%', padding: 24, textAlign: 'center' }}>
       <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3">
@@ -641,7 +645,7 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
             style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: 'var(--surface)', borderRadius: '18px 18px 0 0', maxHeight: '90dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 -4px 32px rgba(0,0,0,.18)' }}
           >
             <div style={{ width: 36, height: 4, borderRadius: 2, background: 'var(--line)', margin: '10px auto 0', flexShrink: 0 }} />
-            <PastOrderDetail order={selected as unknown as PastOrder} onClose={() => setSelected(null)} restaurantId={restaurantId} mobileClose />
+            <PastOrderDetail order={selected as unknown as PastOrder} onClose={() => setSelected(null)} restaurantId={restaurantId} mobileClose onRefresh={() => reload(true)} />
           </div>
         </div>
       )}
