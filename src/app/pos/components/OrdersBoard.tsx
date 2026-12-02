@@ -182,9 +182,10 @@ function itemOptions(o: Record<string, unknown>): string[] {
     .filter(Boolean)
 }
 
-function itemLines(items: unknown): { name: string; qty: number; price: number; options: string[]; note: string }[] {
+type ItemLine = { name: string; qty: number; price: number; options: string[]; note: string; courtesy: boolean; courtesyReason: string; idx: number }
+function itemLines(items: unknown): ItemLine[] {
   if (!Array.isArray(items)) return []
-  return items.map((it) => {
+  return items.map((it, idx) => {
     const o = (it || {}) as Record<string, unknown>
     const name = String(o.name ?? o.productName ?? o.title ?? o.description ?? 'Ítem')
     const qty = Number(o.quantity ?? o.qty ?? o.cantidad ?? 1) || 1
@@ -202,7 +203,9 @@ function itemLines(items: unknown): { name: string; qty: number; price: number; 
     else if (Number(o.amount) > 0) price = Math.round(Number(o.amount) / qty)
     else if (Number(o.total) > 0) price = Math.round(Number(o.total) / qty)
     const note = String(o.note ?? o.comment ?? '').trim()
-    return { name, qty, price, options: itemOptions(o), note }
+    const courtesy = o.courtesy === true
+    const courtesyReason = String(o.courtesyReason ?? '').trim()
+    return { name, qty, price, options: itemOptions(o), note, courtesy, courtesyReason, idx }
   })
 }
 
@@ -929,7 +932,7 @@ function CobroStrip({
 // Exportado para reutilizarlo en el panel derecho de Mesas (mismo componente que
 // el detalle de Todos/Retiro/Delivery → los cajeros ven lo mismo en todas partes).
 export function OrderDetailPanel({
-  order, restaurantId, cajaOpen, stageBusy, delifastEnabled, blocked, onStageChange, onCobro, onBlock, onDismissBlock, onClose, onPaid, navigate, inlineHistory, chargesEnabled = true, paymentFromToteat = false, mesaReadyButton = false,
+  order, restaurantId, cajaOpen, stageBusy, delifastEnabled, blocked, onStageChange, onCobro, onBlock, onDismissBlock, onClose, onPaid, onRefresh, navigate, inlineHistory, chargesEnabled = true, paymentFromToteat = false, mesaReadyButton = false,
 }: {
   order: PosOrderLite
   restaurantId: string
@@ -944,11 +947,27 @@ export function OrderDetailPanel({
   onDismissBlock: () => void
   onClose: () => void
   onPaid: () => void
+  onRefresh?: () => void
   navigate: (path: string) => void
   inlineHistory?: boolean
   chargesEnabled?: boolean
   paymentFromToteat?: boolean
 }) {
+  // Cortesía de un ítem de mesa: marca/desmarca "invita la casa" con motivo; el monto
+  // sale del total (el backend recalcula). Refresca sin cerrar el detalle.
+  const [courtesyBusy, setCourtesyBusy] = useState<number | null>(null)
+  const markCourtesy = async (idx: number, courtesy: boolean, reason: string) => {
+    setCourtesyBusy(idx)
+    try {
+      const r = await fetch('/api/panel/ecommerce/pos-orders', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restaurantId, id: order.id, action: 'itemCourtesy', index: idx, courtesy, reason }),
+      })
+      if (!r.ok) { const d = await r.json().catch(() => ({})); window.alert(d.error || 'No se pudo marcar la cortesía'); return }
+      onRefresh?.()
+    } catch { window.alert('Error de conexión') }
+    finally { setCourtesyBusy(null) }
+  }
   // `paid` = SOLO para el flujo (avanzar/bloquear/cobrar): con cobros off no bloquea.
   const paid = isPaid(order) || !chargesEnabled
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
@@ -1367,7 +1386,7 @@ export function OrderDetailPanel({
         })()}
 
         {/* Items */}
-        {isDineIn ? <MesaItems lines={lines} /> : (
+        {isDineIn ? <MesaItems lines={lines} onCourtesy={!paidReal ? markCourtesy : undefined} busy={courtesyBusy} /> : (
         <div>
           <div style={{ fontFamily: 'var(--mono)', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--ink-3)', marginBottom: 10 }}>Ítems</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1599,8 +1618,11 @@ function MesaDetailHeader({ order, onClose }: { order: PosOrderLite; onClose: ()
   )
 }
 
-function MesaItems({ lines }: { lines: { name: string; qty: number; price: number; options: string[]; note: string }[] }) {
+function MesaItems({ lines, onCourtesy, busy }: { lines: ItemLine[]; onCourtesy?: (idx: number, courtesy: boolean, reason: string) => void; busy?: number | null }) {
   const count = lines.reduce((n, l) => n + l.qty, 0)
+  const [editing, setEditing] = useState<number | null>(null)
+  const [reason, setReason] = useState('')
+  const field: React.CSSProperties = { width: '100%', padding: '9px 11px', borderRadius: 9, border: '1px solid var(--line)', background: 'var(--sunk)', fontSize: 14, color: 'var(--ink)', outline: 'none', boxSizing: 'border-box', fontFamily: 'var(--sans)' }
   return (
     <div>
       <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.07em', margin: '0 2px 10px' }}>Productos · {count}</div>
@@ -1608,18 +1630,28 @@ function MesaItems({ lines }: { lines: { name: string; qty: number; price: numbe
         <div style={{ fontSize: 14, color: 'var(--ink-3)' }}>Sin detalle de productos</div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {lines.map((l, i) => (
-            <div key={i} style={{ padding: '12px 14px', borderRadius: 16, background: 'var(--surface)', boxShadow: '0 0 0 1px var(--line)' }}>
+          {lines.map((l) => {
+            const i = l.idx
+            const isBusy = busy === i
+            return (
+            <div key={i} style={{ padding: '12px 14px', borderRadius: 16, background: 'var(--surface)', boxShadow: `0 0 0 1px ${l.courtesy ? '#16a34a66' : 'var(--line)'}` }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
                 <span style={{ minWidth: 28, height: 28, padding: '0 6px', borderRadius: 9, background: '#f4f3ef', display: 'grid', placeItems: 'center', fontSize: 13.5, fontWeight: 800, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums', flexShrink: 0, boxSizing: 'border-box' }}>{l.qty}</span>
                 <div style={{ flex: 1, minWidth: 0, paddingTop: 3 }}>
                   <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.3 }}>{l.name}</div>
                   {l.options.length > 0 && <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>{l.options.join(' · ')}</div>}
+                  {l.courtesy && (
+                    <div style={{ marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 700, color: '#16a34a' }}>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+                      Cortesía{l.courtesyReason ? ` · ${l.courtesyReason}` : ''}
+                    </div>
+                  )}
                 </div>
                 {l.price > 0 && (
                   <div style={{ textAlign: 'right', flexShrink: 0, paddingTop: 3 }}>
-                    <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>{clp(l.price * l.qty)}</div>
-                    {l.qty > 1 && <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{l.qty} × {clp(l.price)}</div>}
+                    <div style={{ fontSize: 15, fontWeight: 800, color: l.courtesy ? 'var(--ink-3)' : 'var(--ink)', textDecoration: l.courtesy ? 'line-through' : 'none', fontVariantNumeric: 'tabular-nums' }}>{clp(l.price * l.qty)}</div>
+                    {l.courtesy ? <div style={{ fontSize: 13, fontWeight: 800, color: '#16a34a', fontVariantNumeric: 'tabular-nums' }}>$0</div>
+                      : l.qty > 1 && <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{l.qty} × {clp(l.price)}</div>}
                   </div>
                 )}
               </div>
@@ -1629,8 +1661,28 @@ function MesaItems({ lines }: { lines: { name: string; qty: number; price: numbe
                   <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{l.note}</span>
                 </div>
               )}
+              {/* Acción de cortesía (solo mesas no pagadas) */}
+              {onCourtesy && (
+                editing === i ? (
+                  <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motivo de la cortesía (ej. cumpleaños, cliente frecuente)" autoFocus style={field}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { onCourtesy(i, true, reason); setEditing(null) } }} />
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button onClick={() => setEditing(null)} style={{ flex: 1, padding: '9px', borderRadius: 9, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink-2)', fontWeight: 600, fontSize: 13.5, cursor: 'pointer', fontFamily: 'var(--sans)' }}>Cancelar</button>
+                      <button disabled={isBusy} onClick={() => { onCourtesy(i, true, reason); setEditing(null) }} style={{ flex: 1, padding: '9px', borderRadius: 9, border: 'none', background: '#16a34a', color: '#fff', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', opacity: isBusy ? 0.6 : 1, fontFamily: 'var(--sans)' }}>{isBusy ? '…' : 'Aplicar cortesía'}</button>
+                    </div>
+                  </div>
+                ) : l.courtesy ? (
+                  <button disabled={isBusy} onClick={() => onCourtesy(i, false, '')} style={{ marginTop: 10, background: 'none', border: 'none', padding: '2px 0', color: 'var(--ink-3)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--sans)', textDecoration: 'underline' }}>Quitar cortesía</button>
+                ) : (
+                  <button disabled={isBusy} onClick={() => { setReason(''); setEditing(i) }} style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 11px', borderRadius: 9, border: '1px solid var(--line)', background: 'var(--sunk)', color: 'var(--ink-2)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--sans)' }}>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+                    Marcar como cortesía
+                  </button>
+                )
+              )}
             </div>
-          ))}
+          )})}
         </div>
       )}
     </div>
@@ -2405,6 +2457,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       onDismissBlock={dismissBlock}
       onClose={() => setSelected(null)}
       onPaid={() => { setSelected(null); fetchOrders() }}
+      onRefresh={() => fetchOrders()}
       navigate={navigate}
     />
   ) : (
@@ -2440,6 +2493,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
               onDismissBlock={dismissBlock}
               onClose={() => setSelected(null)}
               onPaid={() => { setSelected(null); fetchOrders() }}
+      onRefresh={() => fetchOrders()}
               navigate={navigate}
               inlineHistory
             />
@@ -2474,6 +2528,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
             onDismissBlock={dismissBlock}
             onClose={() => setSelected(null)}
             onPaid={() => { setSelected(null); fetchOrders() }}
+      onRefresh={() => fetchOrders()}
             navigate={navigate}
           />
         </MobileDetailSheet>

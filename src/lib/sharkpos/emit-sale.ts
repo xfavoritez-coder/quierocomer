@@ -61,6 +61,7 @@ export function buildLines(items: unknown, total: number, fallbackName: string, 
   const arr: RawItem[] = Array.isArray(items) ? (items as RawItem[]) : [];
   const lines: BoletaItemInput[] = [];
   for (const it of arr) {
+    if (it.courtesy === true) continue; // cortesía (invita la casa): no se cobra, no va en la boleta
     const name = String(it.productName || it.dishName || it.name || "Ítem").trim() || "Ítem";
     const qty = Math.max(1, Math.round(Number(it.quantity ?? it.qty ?? 1)) || 1);
     let price = Number(it.unit_price ?? it.unitPrice ?? it.price ?? 0);

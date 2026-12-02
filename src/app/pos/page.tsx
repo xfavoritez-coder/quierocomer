@@ -335,6 +335,11 @@ export default function PosHomePage() {
   // Botón "Listo" en las tarjetas de mesa (config del local, Config → Pedidos). Default off.
   const [mesaReadyButton, setMesaReadyButton] = useState(false)
   const [mesaCuenta, setMesaCuenta] = useState<{ order: any; key: string } | null>(null)
+  // Mantener el detalle de mesa abierto en sync con los datos frescos (p.ej. tras marcar
+  // una cortesía): al refrescar mesaOrders, re-apunta mesaCuenta.order al mismo id.
+  useEffect(() => {
+    setMesaCuenta(prev => prev ? { ...prev, order: mesaOrders.find((o: any) => o.id === prev.order?.id) ?? prev.order } : null)
+  }, [mesaOrders])
   // Multi-branch mesa orders (for "todas las sucursales" mode)
   const [allBranchMesas, setAllBranchMesas] = useState<{ branchId: string; branchName: string; orders: any[] }[]>([])
   const fetchMesaOrders = useCallback(async () => {
@@ -1200,6 +1205,7 @@ export default function PosHomePage() {
             onDismissBlock={() => {}}
             onClose={() => setMesaCuenta(null)}
             onPaid={() => { setMesaCuenta(null); fetchMesaOrders() }}
+            onRefresh={() => fetchMesaOrders()}
             navigate={navigate}
             inlineHistory
           />
@@ -1231,6 +1237,7 @@ export default function PosHomePage() {
             onDismissBlock={() => {}}
             onClose={() => setMesaCuenta(null)}
             onPaid={() => { setMesaCuenta(null); fetchMesaOrders() }}
+            onRefresh={() => fetchMesaOrders()}
             navigate={navigate}
           />
         </div>

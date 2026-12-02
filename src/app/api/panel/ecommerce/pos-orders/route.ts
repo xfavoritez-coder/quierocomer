@@ -332,6 +332,36 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ order: updated });
   }
 
+  // ── Cortesía de un ítem (invita la casa) ────────────────────────────
+  // Marca/desmarca un ítem como cortesía con un motivo; su monto sale del total
+  // (totalAmount se recalcula sumando solo los ítems NO cortesía). La boleta
+  // también excluye las cortesías. No se puede sobre un pedido pagado/anulado.
+  if (body?.action === "itemCourtesy") {
+    const order = await prisma.posOrder.findUnique({ where: { id }, select: { restaurantId: true, items: true, totalAmount: true, paidAmount: true, posStatus: true } });
+    if (!order || order.restaurantId !== restaurantId) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+    if (order.posStatus === "canceled") return NextResponse.json({ error: "El pedido está anulado" }, { status: 400 });
+    if ((order.totalAmount || 0) > 0 && (order.paidAmount || 0) >= (order.totalAmount || 0)) return NextResponse.json({ error: "El pedido ya está cobrado" }, { status: 400 });
+
+    const items = Array.isArray(order.items) ? (order.items as Record<string, unknown>[]).map((it) => ({ ...it })) : [];
+    const index = Math.round(Number(body?.index));
+    if (!Number.isInteger(index) || index < 0 || index >= items.length) return NextResponse.json({ error: "Ítem inválido" }, { status: 400 });
+    const courtesy = body?.courtesy === true;
+    const reason = String(body?.reason ?? "").trim().slice(0, 200);
+    items[index] = { ...items[index], courtesy, courtesyReason: courtesy ? (reason || null) : null };
+
+    // Precio de línea tolerante a los distintos formatos (unit_price QC / price / total).
+    const lineTotal = (it: Record<string, unknown>): number => {
+      const qty = Math.max(1, Math.round(Number(it.quantity ?? it.qty ?? 1) || 1));
+      for (const k of ["unit_price", "unitPrice", "price", "precio", "unitTotal"]) { const v = Number(it[k]); if (v > 0) return Math.round(v) * qty; }
+      for (const k of ["amount", "total", "netPrice", "amountAfterTax"]) { const v = Number(it[k]); if (v > 0) return Math.round(v); }
+      return 0;
+    };
+    const newTotal = items.reduce((s, it) => s + (it.courtesy === true ? 0 : lineTotal(it)), 0);
+    const updated = await prisma.posOrder.update({ where: { id }, data: { items: items as unknown as object, totalAmount: newTotal } });
+    void syncOnlineOrderFromPos(updated).catch(() => {});
+    return NextResponse.json({ order: updated });
+  }
+
   // ── Agregar ítems a un pedido abierto (cuenta corriente de mesa) ────
   // Mesas = PosOrder dine-in al que se le suman rondas. Hasta ahora los ítems de
   // un PosOrder eran fijos; esta acción los ACUMULA y recalcula el total. Guarda
