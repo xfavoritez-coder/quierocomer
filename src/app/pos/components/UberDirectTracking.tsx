@@ -173,7 +173,8 @@ export function UberDirectStatusPill({ order }: { order: { courier?: unknown; op
       fontWeight: 700, fontSize: 12, borderRadius: 20, padding: '4px 10px',
       flexShrink: 0, whiteSpace: 'nowrap',
     }}>
-      <Motorbike size={13} strokeWidth={2} style={{ flexShrink: 0 }} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/couriers/uber-direct.png" alt="Uber Direct" width={15} height={15} style={{ borderRadius: 3, flexShrink: 0, display: 'block' }} />
       {text}
     </span>
   )
