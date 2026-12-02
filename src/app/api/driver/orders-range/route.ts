@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authDriver } from "@/lib/driver/auth";
 import { chileTodayYmd, chileDayRangeUtc, serializeOrder, dashboardStats } from "@/lib/driver/serialize";
+import { parseCentroPedidosConfig, posFeatures } from "@/lib/ecommerce/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,10 +20,13 @@ export async function GET(req: NextRequest) {
   const origin = req.nextUrl.origin;
 
   const done = await prisma.posOrder.findMany({
-    where: { restaurantId: driver.restaurantId, assignedDriverId: driver.id, opsStage: "delivered", createdAt: { gte: start, lte: end } },
+    where: { restaurantId: driver.restaurantId, assignedDriverId: driver.id, opsStage: "delivered", posStatus: { not: "canceled" }, createdAt: { gte: start, lte: end } },
     include: { resends: true }, orderBy: { opsDeliveredAt: "desc" },
   });
-  const doneJson = done.map((o) => serializeOrder(o, origin));
+  const restCfg = await prisma.restaurant.findUnique({ where: { id: driver.restaurantId }, select: { centroPedidosConfig: true } });
+  const centro = parseCentroPedidosConfig(restCfg?.centroPedidosConfig);
+  const showPayment = posFeatures(centro).charges || centro?.posSendToToteat === true;
+  const doneJson = done.map((o) => serializeOrder(o, origin, undefined, showPayment));
   const stats = dashboardStats([], doneJson);
 
   return NextResponse.json({

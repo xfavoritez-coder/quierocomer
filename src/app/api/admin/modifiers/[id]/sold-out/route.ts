@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth, isSuperAdmin, getOwnedRestaurantIds } from "@/lib/adminAuth";
+import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
+import { revalidateEcommerceCache } from "@/lib/ecommerce/revalidate";
 
 /**
  * Mark a ModifierTemplateOption as sold out (agotado) or available.
@@ -37,6 +39,12 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     where: { id },
     data: { soldOut },
   });
+
+  // Propaga el cambio a TODAS las superficies cacheadas: carta QR y storefront del
+  // ecommerce (el agotado de modificadores vive en el menú cacheado, no en la capa
+  // en vivo que solo recalcula platos). Sin esto, el cambio no se refleja hasta el TTL.
+  try { revalidateQrCache(); } catch { /* noop */ }
+  try { revalidateEcommerceCache({ id: restaurantId }); } catch { /* noop */ }
 
   return NextResponse.json({ ok: true, soldOut });
 }

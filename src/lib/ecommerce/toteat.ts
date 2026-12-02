@@ -5,6 +5,8 @@
 //  Adaptado a quierocomer: credenciales desde ecommerceConfig.pos.toteat.
 // ═══════════════════════════════════════════════════════════
 import { TOTEAT_DEFAULT_API_URL, type ToteatPosCreds } from "@/lib/ecommerce/config";
+import { fetchToteatProducts } from "@/lib/toteat/fetchProducts";
+import { normalizeName, modifierSimilarity } from "@/lib/toteat/mapping";
 
 export interface PosOrderItemOption {
   value: string;
@@ -55,6 +57,7 @@ interface ToteatLine {
   tax: Array<{ name: string; value: number }>;
   isExtra: boolean;
   referenceLine: number | null;
+  comment?: string; // nota por producto (modificadores sin código + comentario del ítem). Toteat la imprime bajo el producto.
 }
 
 /** Construye una línea con IVA (19%). Si amount=0 → tax:[] (Toteat lo exige). */
@@ -66,6 +69,7 @@ function buildLine(fields: {
   amountAfterTax: number;
   isExtra?: boolean;
   referenceLine?: number | null;
+  comment?: string;
 }): ToteatLine {
   const after = fields.amountAfterTax;
   const before = after === 0 ? 0 : Math.round((after / 1.19) * 100) / 100;
@@ -84,6 +88,7 @@ function buildLine(fields: {
     tax: after === 0 ? [] : [{ name: "IVA", value: iva }],
     isExtra: fields.isExtra ?? false,
     referenceLine: fields.referenceLine ?? null,
+    ...(fields.comment?.trim() ? { comment: fields.comment.trim() } : {}),
   };
 }
 
@@ -102,16 +107,57 @@ export async function sendOrderToToteat(order: PosOrder, items: PosOrderItem[], 
   const isDelivery = order.orderType === "DELIVERY";
   const lines: ToteatLine[] = [];
   let lineNum = 1;
-  const itemOptionNotes: string[] = [];
+
+  // Catálogo Toteat (cacheado 5 min) para resolver el código de los modificadores por
+  // NOMBRE, igual que deliveryhandroll. Los modificadores (ej. envoltura "Queso Crema")
+  // están cargados como PRODUCTOS en Toteat; así se envían como línea de producto (no texto).
+  let catalog: { name: string; id: string; isModifier: boolean }[] = [];
+  try {
+    const catRes = await fetchToteatProducts({ credentials: { base: apiUrl, xir, xil, xiu, token } });
+    catalog = (catRes.data ?? []).map((p) => ({ name: p.name, id: p.id, isModifier: p.isModifier }));
+  } catch { /* si el catálogo falla, los modificadores sin código caen al comentario */ }
+  const bestMatch = (name: string, pool: typeof catalog): string | null => {
+    const norm = normalizeName(name);
+    if (!norm || !pool.length) return null;
+    let best: { code: string; score: number } | null = null;
+    for (const p of pool) {
+      const score = modifierSimilarity(norm, normalizeName(p.name));
+      if (score >= 85 && (!best || score > best.score)) best = { code: p.id, score };
+    }
+    return best?.code ?? null;
+  };
+  const catalogMods = catalog.filter((p) => p.isModifier);
+  // Prefiere los productos marcados como MODIFICADOR en Toteat (ej. "Queso Crema" = M072,
+  // gratis) sobre un producto normal parecido ("Extra Queso Crema"). Solo si no hay
+  // modificador que calce, cae a cualquier producto.
+  const resolveModifierCode = (name: string): string | null => bestMatch(name, catalogMods) ?? bestMatch(name, catalog);
 
   for (const item of items) {
     const qty = Math.max(1, item.quantity);
     const options = item.options ?? [];
-    const parentLine = lineNum;
 
     // Precio base = unit_price menos la suma de deltas de las opciones.
     const totalDelta = options.reduce((s, o) => s + (o.price_delta ?? 0), 0);
     const basePrice = item.unit_price - totalDelta;
+
+    // Código Toteat de cada modificador: el configurado, o resuelto por NOMBRE.
+    const withCode: { name: string; code: string; delta: number }[] = [];
+    const noCode: string[] = [];
+    for (const o of options) {
+      const name = o.value || "";
+      if (!name) continue;
+      const code = o.toteat_modifier_code || resolveModifierCode(name);
+      if (code) withCode.push({ name, code, delta: o.price_delta ?? 0 });
+      else noCode.push(name);
+    }
+
+    // Comentario de LA LÍNEA: comentario del ítem ("Sin palta") +, como respaldo, los
+    // modificadores que no se pudieron resolver a un código. Toteat lo imprime entre
+    // comillas debajo del producto.
+    const notes: string[] = [];
+    if (noCode.length) notes.push(noCode.join(", "));
+    if (item.comment?.trim()) notes.push(item.comment.trim());
+    const lineComment = notes.join(" · ");
 
     lines.push(buildLine({
       lineNumber: lineNum++,
@@ -123,34 +169,21 @@ export async function sendOrderToToteat(order: PosOrder, items: PosOrderItem[], 
       ...(item.toteat_code ? { productCode: item.toteat_code } : {}),
       isExtra: false,
       referenceLine: null,
+      ...(lineComment ? { comment: lineComment } : {}),
     }));
 
-    // Modificadores: con código Toteat → línea isExtra; sin código → al comentario.
-    const withoutCode: string[] = [];
-    for (const opt of options) {
-      const modName = opt.value || "";
-      if (!modName) continue;
-      if (opt.toteat_modifier_code) {
-        lines.push(buildLine({
-          lineNumber: lineNum++,
-          productCode: opt.toteat_modifier_code,
-          productName: modName,
-          quantity: qty,
-          amountAfterTax: (opt.price_delta ?? 0) * qty,
-          isExtra: true,
-          referenceLine: parentLine,
-        }));
-      } else {
-        withoutCode.push(modName);
-      }
+    // Modificadores CON código → línea de PRODUCTO normal, justo después del padre.
+    // Toteat los asocia al producto anterior por posición (igual que deliveryhandroll:
+    // NO usa isExtra/referenceLine, que no se imprimía en la comanda de cocina).
+    for (const m of withCode) {
+      lines.push(buildLine({
+        lineNumber: lineNum++,
+        productCode: m.code,
+        productName: m.name,
+        quantity: qty,
+        amountAfterTax: m.delta * qty,
+      }));
     }
-    // Nota por producto: modificadores sin código + comentario del ítem. Se
-    // etiqueta con el nombre del producto para que quede asociado a él (no
-    // mezclado con la nota general / acompañamientos).
-    const perProduct: string[] = [];
-    if (withoutCode.length) perProduct.push(withoutCode.join(", "));
-    if (item.comment?.trim()) perProduct.push(item.comment.trim());
-    if (perProduct.length) itemOptionNotes.push(`${item.product_name}: ${perProduct.join(" · ")}`);
   }
 
   // Descuento (cupón) — Toteat EXIGE productCode en líneas con monto negativo
@@ -203,7 +236,6 @@ export async function sendOrderToToteat(order: PosOrder, items: PosOrderItem[], 
 
   let comment = `${vendorName} | Pedido ${order.orderNumber} | ${payNote}`;
   if (order.notes) comment += ` | ${order.notes}`;
-  if (itemOptionNotes.length) comment += ` | ${itemOptionNotes.join(" | ")}`;
 
   const now = new Date().toLocaleString("sv-SE", {
     timeZone: "America/Santiago",

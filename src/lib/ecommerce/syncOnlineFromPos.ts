@@ -10,7 +10,7 @@
 // ═══════════════════════════════════════════════════════════
 import { prisma } from "@/lib/prisma";
 
-const STAGE_TO_STATUS: Record<string, string> = {
+export const STAGE_TO_STATUS: Record<string, string> = {
   preparing: "PREPARING",
   ready: "READY",
   out_for_delivery: "IN_DELIVERY",

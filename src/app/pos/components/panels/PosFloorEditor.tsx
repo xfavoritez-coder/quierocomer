@@ -50,6 +50,12 @@ export default function PosFloorEditor({ restaurantId }: { restaurantId: string 
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  const [filterSector, setFilterSector] = useState<string | null>(null)
+  const [fullscreen, setFullscreen] = useState(false)
+  // Auto-seleccionar primer sector
+  useEffect(() => {
+    if (sectors.length > 0 && !filterSector) setFilterSector(sectors[0].id)
+  }, [sectors, filterSector])
   const canvasRef = useRef<HTMLDivElement>(null)
   // Ancho REAL del canvas (el elemento es responsive: width:100%, maxWidth:cfg.canvasW).
   // Si usáramos cfg.canvasW (800) para la grilla pero el contenedor es más angosto, las
@@ -310,30 +316,35 @@ export default function PosFloorEditor({ restaurantId }: { restaurantId: string 
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
         style={{
-          position: 'relative',
-          width: '100%',
-          maxWidth: cfg.canvasW,
-          height: cfg.canvasH,
-          background: 'var(--sunk)',
-          border: '2px solid var(--line)',
-          borderRadius: 16,
+          position: fullscreen ? 'fixed' : 'relative',
+          inset: fullscreen ? 0 : undefined,
+          zIndex: fullscreen ? 9999 : undefined,
+          width: fullscreen ? '100vw' : '100%',
+          maxWidth: fullscreen ? undefined : cfg.canvasW,
+          height: fullscreen ? '100vh' : cfg.canvasH,
+          background: fullscreen ? '#0f1118' : 'var(--sunk)',
+          border: fullscreen ? 'none' : '2px solid var(--line)',
+          borderRadius: fullscreen ? 0 : 16,
           overflow: 'hidden',
           cursor: dragging ? 'grabbing' : 'default',
           touchAction: 'none',
-          backgroundImage: `radial-gradient(circle, var(--line) 1px, transparent 1px)`,
+          backgroundImage: `radial-gradient(circle, ${fullscreen ? 'rgba(255,255,255,.04)' : 'var(--line)'} 1px, transparent 1px)`,
           backgroundSize: `${GRID}px ${GRID}px`,
         }}
       >
-        {/* Sector labels */}
-        {sectors.length > 0 && (
-          <div style={{ position: 'absolute', top: 8, left: 8, display: 'flex', gap: 6, zIndex: 5, pointerEvents: 'none' }}>
-            {sectors.map(s => (
-              <span key={s.id} style={{ fontFamily: F, fontSize: '0.6rem', fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: `${sectorColor.get(s.id)}20`, color: sectorColor.get(s.id), border: `1px solid ${sectorColor.get(s.id)}30` }}>
+        {/* Sector filter + fullscreen */}
+        <div style={{ position: 'absolute', top: 8, left: 8, right: 8, display: 'flex', justifyContent: 'space-between', zIndex: 5 }}>
+          <div style={{ display: 'flex', gap: 4 }}>
+            {sectors.length > 0 && sectors.map(s => (
+              <button key={s.id} onClick={() => setFilterSector(s.id)} style={{ fontFamily: F, fontSize: '0.6rem', fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: filterSector === s.id ? `${sectorColor.get(s.id)}30` : 'var(--surface)', color: sectorColor.get(s.id), border: `1px solid ${filterSector === s.id ? sectorColor.get(s.id) : 'var(--line)'}`, cursor: 'pointer' }}>
                 {s.name}
-              </span>
+              </button>
             ))}
           </div>
-        )}
+          <button onClick={() => setFullscreen(!fullscreen)} style={{ fontFamily: F, fontSize: '0.6rem', fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--surface)', color: 'var(--ink-2)', border: '1px solid var(--line)', cursor: 'pointer' }}>
+            {fullscreen ? '✕ Cerrar' : '⛶ Expandir'}
+          </button>
+        </div>
 
         {/* Marquee (rectángulo de selección) */}
         {marquee && (
@@ -346,8 +357,8 @@ export default function PosFloorEditor({ restaurantId }: { restaurantId: string 
           }} />
         )}
 
-        {/* Tables */}
-        {rawTables.map(table => {
+        {/* Tables (filtered by sector) */}
+        {rawTables.filter(t => !filterSector || t.sector_id === filterSector).map(table => {
           const pos = positions.get(table.id) || { x: 0, y: 0 }
           const style = getTableStyle(cfg, table.id)
           const isSelected = selectedIds.has(table.id)

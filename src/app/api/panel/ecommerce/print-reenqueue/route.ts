@@ -40,7 +40,9 @@ export async function POST(req: NextRequest) {
   if (!restaurantId || !id) return NextResponse.json({ error: "Faltan datos" }, { status: 400 });
   if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
-  const existing = await prisma.onlineOrder.findFirst({ where: { id, restaurantId }, select: { deliveryAddressParts: true } });
+  // POS multimarca: el pedido puede ser propio (restaurantId) o estar ruteado a este
+  // local (fulfilledByRestaurantId). El dueño de ambos es el mismo (assertOwnership ya pasó).
+  const existing = await prisma.onlineOrder.findFirst({ where: { id, OR: [{ restaurantId }, { fulfilledByRestaurantId: restaurantId }] }, select: { deliveryAddressParts: true } });
   if (!existing) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
   const parts = (existing.deliveryAddressParts && typeof existing.deliveryAddressParts === "object" && !Array.isArray(existing.deliveryAddressParts))
     ? { ...(existing.deliveryAddressParts as Record<string, unknown>) } : {};

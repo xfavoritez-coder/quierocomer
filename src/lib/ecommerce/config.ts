@@ -14,6 +14,9 @@ export interface FlowCreds {
   env?: "sandbox" | "production";
   apiKey?: string;
   secretKey?: string;
+  // ID del medio de pago de Flow (payment/create). "9" = todos los medios (default).
+  // Un ID específico lleva al cliente directo a ese medio (ej. "147" = Flow Pay = tarjetas + Apple/Google Pay).
+  paymentMethod?: string;
 }
 
 /** TUU (Haulmer) Pago Online: pasarela de pagos por internet con página alojada.
@@ -158,12 +161,25 @@ export interface EcommerceConfig {
   whatsapp?: WhatsAppCreds;
   ubereats?: UberEatsCreds;
   showWebpayToken?: boolean; // mostrar el token de la transacción en Pedidos → Historial (para certificación Transbank)
+  deliveryWalletExempt?: boolean; // "No requiere saldo": el local paga los couriers directo; no se le exige ni cobra el saldo prepago.
 }
 
 /** Ajustes del pilar Centro de pedidos (Restaurant.centroPedidosConfig, JSON). */
 export interface CentroPedidosConfig {
   /** Pedidos de retiro: pasarlos automáticamente a "Entregado" al marcarlos "Listo". */
   autoDeliverPickup?: boolean;
+  /** Venta rápida del POS: mostrar un campo (opcional) para el nombre del cliente.
+   *  Si queda vacío, el pedido se nombra "Venta rápida #N" como hasta ahora. Default: off. */
+  quickSaleAskName?: boolean;
+  /** Diccionario de mesas de Toteat: ID de mesa (string numérico) → nombre visible
+   *  en el POS (ej. {"10":"S-1","20":"S-2"}). Autoadministrable en Config → Integración Toteat. */
+  toteatTableMap?: Record<string, string>;
+  /** Este local TAMBIÉN vende la carta de otro local del mismo dueño: id de ese local.
+   *  En "Nuevo pedido"/Mesa aparece un selector de carta (este local / el compartido). */
+  sellsMenuFromRestaurantId?: string | null;
+  /** Atribución de las ventas de productos de la carta compartida: true = cuentan en el
+   *  reporte del local DUEÑO de la carta; false (default) = cuentan en ESTE local. */
+  crossMenuAttributeToOwner?: boolean;
   /** Gestionar todos los pedidos del POS (Toteat). Si está activo, el board se
    *  alimenta SOLO de los pedidos que envía el POS y NO se espejan los de
    *  ecommerce/tomar-pedidos (evita duplicados). Si está inactivo, los pedidos de
@@ -186,6 +202,10 @@ export interface CentroPedidosConfig {
   /** Si está activo, al CERRAR LA CAJA el POS avisa si hay pedidos abiertos (no
    *  entregados) y deja entregarlos ahí mismo antes de cerrar. Default: off. */
   alertOpenOrdersOnClose?: boolean;
+  /** Mostrar el botón "Listo" en las tarjetas de MESA del board (señal a cocina;
+   *  NO cambia el estado de la mesa, que se cierra al cobrar). Default: off —
+   *  las mesas no muestran el botón salvo que se active aquí. */
+  mesaReadyButton?: boolean;
   /** Auto-aceptar los pedidos de Uber Eats al recibirlos (default: true). Si se
    *  apaga, los pedidos de Uber llegan "por aceptar" y el POS muestra Aceptar/Rechazar. */
   uberEatsAutoAccept?: boolean;
@@ -199,6 +219,27 @@ export interface CentroPedidosConfig {
   paymentMethods?: PaymentMethodConfig[];
   /** Datos del emisor para la boleta impresa (el RUT sale del timbre, no de aquí). */
   sharkposEmisor?: SharkposEmisor;
+  /** Features del POS que el local puede NO usar aunque tenga el POS encendido.
+   *  Sin definir = activado (comportamiento histórico). Las apaga el superadmin. */
+  posTablesEnabled?: boolean;    // Mesas (tablero de mesas / dine-in)
+  posCashEnabled?: boolean;      // Arqueo de caja (apertura/cierre de turno y caja)
+  posChargesEnabled?: boolean;   // Cobros de pedidos (cobrar/pagar en el POS)
+  /** Modo híbrido Toteat: los pedidos creados en el POS nativo (tomador) TAMBIÉN se
+   *  envían a Toteat (además de aparecer en el board). Requiere pos.provider="toteat"
+   *  y que los productos tengan su toteat_code. Default false. */
+  posSendToToteat?: boolean;
+}
+
+/** Features del POS por local (default TODAS activas). El superadmin puede apagar
+ *  Mesas, Arqueo de caja y/o Cobros aunque el local tenga el pilar POS encendido. */
+export interface PosFeatures { tables: boolean; cash: boolean; charges: boolean }
+export function posFeatures(centro: CentroPedidosConfig | null | undefined): PosFeatures {
+  const c = centro || {};
+  return {
+    tables: c.posTablesEnabled !== false,
+    cash: c.posCashEnabled !== false,
+    charges: c.posChargesEnabled !== false,
+  };
 }
 
 export interface SharkposEmisor {

@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
           status: "ACTIVE",
           ...(ownerId ? { restaurant: { ownerId } } : { restaurantId: member.restaurantId }),
         },
-        select: { role: true, restaurant: { select: { id: true, name: true, slug: true, logoUrl: true, qrToken: true, plan: true, subscriptionStatus: true, toteatApiToken: true, isDemo: true, multiMenuEnabled: true, controlEnabled: true, financialEnabled: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true, reviewReward: true, profileType: true, ecommerceEnabled: true, bodegaEnabled: true, centroPedidosEnabled: true, posEnabled: true, appEnabled: true, orderingNavHidden: true, viewerSections: true, ecommerceStoreConfig: true } } },
+        select: { role: true, menuSections: true, posSections: true, restaurant: { select: { id: true, name: true, slug: true, logoUrl: true, qrToken: true, plan: true, subscriptionStatus: true, toteatApiToken: true, isDemo: true, multiMenuEnabled: true, controlEnabled: true, financialEnabled: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true, reviewReward: true, profileType: true, ecommerceEnabled: true, bodegaEnabled: true, centroPedidosEnabled: true, posEnabled: true, appEnabled: true, orderingNavHidden: true, viewerSections: true, ecommerceStoreConfig: true } } },
         orderBy: { restaurant: { createdAt: "asc" } },
       });
 
@@ -63,8 +63,17 @@ export async function GET(req: NextRequest) {
           return true;
         })
         .map((s) => {
-          const { toteatApiToken, isDemo, controlEnabled, financialEnabled, ecommerceStoreConfig, ...rest } = s.restaurant!;
-          return { ...rest, branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null, hasToteat: !!toteatApiToken, isDemo: !!isDemo, hasControl: !!controlEnabled, hasFinancial: true };
+          const { toteatApiToken, isDemo, controlEnabled, financialEnabled, ecommerceStoreConfig, viewerSections, ...rest } = s.restaurant!;
+          // Secciones visibles PARA ESTE usuario en ESTE local:
+          //  - menuSections del propio miembro (per-usuario) manda;
+          //  - si no tiene, un VIEWER cae al viewerSections del local (compat);
+          //  - null = ve todas.
+          const memberSections = Array.isArray(s.menuSections) ? (s.menuSections as string[])
+            : (s.role === "VIEWER" && Array.isArray(viewerSections)) ? (viewerSections as string[])
+            : null;
+          // Secciones del POS visibles para este usuario (null = todas).
+          const memberPos = Array.isArray(s.posSections) ? (s.posSections as string[]) : null;
+          return { ...rest, menuSections: memberSections, posSections: memberPos, branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null, fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null, faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null, hasToteat: !!toteatApiToken, isDemo: !!isDemo, hasControl: !!controlEnabled, hasFinancial: true };
         });
 
       return NextResponse.json({
@@ -80,7 +89,7 @@ export async function GET(req: NextRequest) {
 
     const owner = await prisma.restaurantOwner.findUnique({
       where: { id: panelId },
-      include: { restaurants: { select: { id: true, name: true, slug: true, logoUrl: true, commune: true, qrToken: true, plan: true, subscriptionStatus: true, toteatApiToken: true, isDemo: true, multiMenuEnabled: true, controlEnabled: true, financialEnabled: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true, reviewReward: true, profileType: true, ecommerceEnabled: true, bodegaEnabled: true, centroPedidosEnabled: true, posEnabled: true, appEnabled: true, orderingNavHidden: true, viewerSections: true, ecommerceStoreConfig: true }, orderBy: { createdAt: 'asc' } } },
+      include: { restaurants: { select: { id: true, name: true, slug: true, logoUrl: true, commune: true, qrToken: true, plan: true, subscriptionStatus: true, toteatApiToken: true, isDemo: true, multiMenuEnabled: true, controlEnabled: true, financialEnabled: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true, reviewReward: true, profileType: true, ecommerceEnabled: true, bodegaEnabled: true, centroPedidosEnabled: true, posEnabled: true, appEnabled: true, orderingNavHidden: true, viewerSections: true, ecommerceStoreConfig: true, brandSlug: true }, orderBy: { createdAt: 'asc' } } },
     });
 
     if (!owner) {
@@ -96,6 +105,8 @@ export async function GET(req: NextRequest) {
     const restaurants = owner.restaurants.map(({ toteatApiToken, isDemo, controlEnabled, financialEnabled, ecommerceStoreConfig, ...rest }) => ({
       ...rest,
       branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null,
+      fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null,
+      faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null,
       hasToteat: !!toteatApiToken,
       isDemo: !!isDemo,
       hasControl: !!controlEnabled,

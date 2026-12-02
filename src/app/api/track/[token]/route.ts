@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { localNameFromVendor } from "@/lib/ecommerce/twilio";
+import { pyaRefreshAndPersist } from "@/lib/ecommerce/pedidosya";
 
 interface Line { name: string; qty: number }
 function normalizeItems(raw: unknown): Line[] {
@@ -36,19 +37,27 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
   const o = await prisma.posOrder.findUnique({
     where: { trackingToken: token },
     select: {
+      id: true,
       opsStage: true, isDelivery: true, saleType: true, tableLabel: true,
       customerName: true, addressLine: true, orderReference: true, vendorName: true,
       items: true, totalAmount: true, deliveryFee: true, tipAmount: true, discountAmount: true,
       createdAt: true, opsDeliveredAt: true,
       customerLat: true, customerLng: true, lastLat: true, lastLng: true,
-      trackingLastPingAt: true, assignedTo: true, courier: true,
-      restaurant: { select: { name: true, logoUrl: true } },
+      trackingLastPingAt: true, assignedTo: true, courier: true, pyaShippingId: true,
+      assignedDriver: { select: { displayName: true, vehicleType: true, vehicleColor: true } },
+      restaurant: { select: { name: true, logoUrl: true, ecommerceConfig: true, address: true, phone: true, whatsapp: true } },
     },
   });
   if (!o) return NextResponse.json({ ok: false, error: "No encontrado" }, { status: 404 });
 
-  const courier = (o.courier as any) || null;
   const delivered = o.opsStage === "delivered";
+  // PedidosYa no empuja ubicación por webhook → la refrescamos (throttle 15s) en
+  // cada polling del cliente, para que el mapa muestre al repartidor en vivo.
+  let courier = (o.courier as any) || null;
+  if (o.pyaShippingId && !delivered) {
+    const refreshed = await pyaRefreshAndPersist({ id: o.id, pyaShippingId: o.pyaShippingId, courier, restaurant: o.restaurant }, { minAgeMs: 15000 }).catch(() => null);
+    if (refreshed) courier = refreshed;
+  }
 
   // Destino (casa del cliente) para el mapa: coords propias del pedido o, si no las
   // hay (pedidos del POS sin geocodificar), las que Uber Direct geocodificó del dropoff.
@@ -94,10 +103,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
     driverLat,
     driverLng,
     driverName: o.assignedTo || courier?.courierName || null,
+    vehicleType: o.assignedDriver?.vehicleType || null,
+    vehicleColor: o.assignedDriver?.vehicleColor || null,
     lastPingAt: o.trackingLastPingAt,
     courierTrackingUrl: courier?.trackingUrl || null,
-    // PIN que el cliente le da al repartidor de Uber (respaldo de verificación).
-    courierPin: courier?.dropoffPin || null,
+    // PIN que el cliente le da al repartidor (Uber Direct: dropoffPin; PedidosYa: pin).
+    courierPin: courier?.dropoffPin || courier?.pin || null,
     // Foto de prueba de entrega (data URI), cuando el courier la entregó.
     proofPhotoUrl: delivered ? (courier?.proofPhotoUrl || null) : null,
   });

@@ -54,11 +54,24 @@ export async function PUT(req: NextRequest) {
   const merged: CentroPedidosConfig = { ...parseCentroPedidosConfig(current?.centroPedidosConfig) };
   const incoming = parseCentroPedidosConfig(body?.config);
   if (typeof incoming.autoDeliverPickup === "boolean") merged.autoDeliverPickup = incoming.autoDeliverPickup;
+  if (typeof incoming.quickSaleAskName === "boolean") merged.quickSaleAskName = incoming.quickSaleAskName;
+  if ("sellsMenuFromRestaurantId" in incoming) merged.sellsMenuFromRestaurantId = (typeof incoming.sellsMenuFromRestaurantId === "string" && incoming.sellsMenuFromRestaurantId.trim()) ? incoming.sellsMenuFromRestaurantId.trim() : null;
+  if (typeof incoming.crossMenuAttributeToOwner === "boolean") merged.crossMenuAttributeToOwner = incoming.crossMenuAttributeToOwner;
+  if (incoming.toteatTableMap && typeof incoming.toteatTableMap === "object" && !Array.isArray(incoming.toteatTableMap)) {
+    const clean: Record<string, string> = {};
+    for (const [k, v] of Object.entries(incoming.toteatTableMap)) {
+      const key = String(k).trim();
+      const val = String(v ?? "").trim().slice(0, 40);
+      if (/^\d+$/.test(key) && val) clean[key] = val;
+    }
+    merged.toteatTableMap = clean; // objeto vacío = borrar todo
+  }
   if (typeof incoming.posMode === "boolean") merged.posMode = incoming.posMode;
   if (typeof incoming.uberEnabled === "boolean") merged.uberEnabled = incoming.uberEnabled;
   if (typeof incoming.pedidosyaEnabled === "boolean") merged.pedidosyaEnabled = incoming.pedidosyaEnabled;
   if (typeof incoming.customerAbsorbsSurcharge === "boolean") merged.customerAbsorbsSurcharge = incoming.customerAbsorbsSurcharge;
   if (typeof incoming.alertOpenOrdersOnClose === "boolean") merged.alertOpenOrdersOnClose = incoming.alertOpenOrdersOnClose;
+  if (typeof incoming.mesaReadyButton === "boolean") merged.mesaReadyButton = incoming.mesaReadyButton;
   if (typeof incoming.uberEatsAutoAccept === "boolean") merged.uberEatsAutoAccept = incoming.uberEatsAutoAccept;
   if (incoming.boardView === "list" || incoming.boardView === "grouped") merged.boardView = incoming.boardView;
   if (typeof incoming.prepAlertMinutes === "number" && Number.isFinite(incoming.prepAlertMinutes)) {

@@ -19,6 +19,8 @@ import PosHeader from './components/PosHeader'
 import PosMenuDrawer from './components/PosMenuDrawer'
 import { usePosNav } from './lib/usePosNav'
 import { usePosRestaurant, switchPosBranch } from './lib/usePosRestaurant'
+import { canSeePosSection } from './lib/usePosGuard'
+import { usePosFeatures } from './lib/usePosFeatures'
 import type { PosRestaurant } from './lib/usePosRestaurant'
 import { useIsDesktop } from './lib/useIsDesktop'
 import OrdersBoard, { OrderDetailPanel, CobroModal, DesktopDetailModal } from './components/OrdersBoard'
@@ -32,6 +34,7 @@ import PosHistorialPanel from './components/panels/PosHistorialPanel'
 import PosReportesPanel from './components/panels/PosReportesPanel'
 import PosFloorView from './components/PosFloorView'
 import NuevoPedidoModal, { prefetchMenu } from './components/NuevoPedidoModal'
+import { prefetchPosOrderConfig } from './components/PosQuickOrder'
 
 const TEST_USER_ID = 'pos-garzon'
 
@@ -53,7 +56,7 @@ const TABS: { id: Tab; label: string }[] = [
 // ── Modals ────────────────────────────────────────────────────────
 
 // ── Branch Dropdown (custom, no native select) ──
-function BranchDropdown({ restaurants, value, onChange, counts = {}, isDesktop = false }: { restaurants: { id: string; name: string; branchName?: string | null }[]; value: string; onChange: (id: string) => void; counts?: Record<string, number>; isDesktop?: boolean }) {
+function BranchDropdown({ restaurants, value, onChange, counts = {}, isDesktop = false }: { restaurants: { id: string; name: string; branchName?: string | null; brandSlug?: string | null }[]; value: string; onChange: (id: string) => void; counts?: Record<string, number>; isDesktop?: boolean }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -71,12 +74,47 @@ function BranchDropdown({ restaurants, value, onChange, counts = {}, isDesktop =
     </svg>
   )
 
+  // Agrupar por marca (brandSlug)
+  const brands: { slug: string | null; name: string; items: typeof restaurants }[] = []
+  const seen = new Set<string>()
+  for (const r of restaurants) {
+    const key = r.brandSlug || `__solo_${r.id}`
+    if (seen.has(key)) {
+      brands.find(b => (b.slug || `__solo_${b.items[0]?.id}`) === key)?.items.push(r)
+    } else {
+      seen.add(key)
+      brands.push({ slug: r.brandSlug ?? null, name: r.name, items: [r] })
+    }
+  }
+  const hasMultipleBrands = brands.length > 1
+
   const totalCount = Object.values(counts).reduce((s, n) => s + n, 0)
-  const allOptions = [
-    { id: 'todas', label: 'Todas', count: totalCount },
-    ...restaurants.map(b => ({ id: b.id, label: b.branchName ?? b.name, count: counts[b.id] || 0 })),
-  ]
   const currentCount = value === 'todas' ? totalCount : (counts[value] || 0)
+
+  const OptionBtn = ({ id, label, count, indent = false }: { id: string; label: string; count: number; indent?: boolean }) => {
+    const active = value === id
+    return (
+      <button
+        key={id}
+        onClick={() => { onChange(id); setOpen(false) }}
+        style={{
+          display: 'flex', alignItems: 'center', gap: 8, width: '100%',
+          padding: `8px ${indent ? 14 : 10}px`, borderRadius: 8, border: 'none', cursor: 'pointer',
+          background: active ? 'var(--sunk)' : 'transparent',
+          fontFamily: 'var(--sans)', fontSize: 13, fontWeight: active ? 800 : 600,
+          color: 'var(--ink)', textAlign: 'left', transition: 'background .1s',
+        }}
+        onMouseEnter={e => { if (!active) e.currentTarget.style.background = 'var(--sunk)' }}
+        onMouseLeave={e => { if (!active) e.currentTarget.style.background = 'transparent' }}
+      >
+        {!indent && storeIcon(active ? 'var(--ink)' : 'var(--ink-3)', 13)}
+        <span style={{ flex: 1 }}>{label}</span>
+        {!active && count > 0 && (
+          <span style={{ fontSize: 10, fontWeight: 800, minWidth: 16, textAlign: 'center', padding: '1px 5px', borderRadius: 999, lineHeight: '14px', background: 'var(--ink-3)', color: '#fff' }}>{count}</span>
+        )}
+      </button>
+    )
+  }
 
   return (
     <div ref={ref} style={{ position: 'relative', flexShrink: 0 }}>
@@ -105,36 +143,23 @@ function BranchDropdown({ restaurants, value, onChange, counts = {}, isDesktop =
           boxShadow: '0 10px 32px rgba(0,0,0,.14)', minWidth: 200, overflow: 'hidden',
           padding: '4px',
         }}>
-          {allOptions.map(opt => {
-            const active = value === opt.id
-            return (
-              <button
-                key={opt.id}
-                onClick={() => { onChange(opt.id); setOpen(false) }}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 8, width: '100%',
-                  padding: '8px 10px', borderRadius: 8, border: 'none', cursor: 'pointer',
-                  background: active ? 'var(--sunk)' : 'transparent',
-                  fontFamily: 'var(--sans)', fontSize: 13, fontWeight: active ? 800 : 600,
-                  color: active ? 'var(--ink)' : 'var(--ink)',
-                  textAlign: 'left', transition: 'background .1s',
-                }}
-                onMouseEnter={e => { if (!active) e.currentTarget.style.background = 'var(--sunk)' }}
-                onMouseLeave={e => { if (!active) e.currentTarget.style.background = 'transparent' }}
-              >
-                {storeIcon(active ? 'var(--ink)' : 'var(--ink-3)', 13)}
-                <span style={{ flex: 1 }}>{opt.label}</span>
-                {!active && opt.count > 0 && (
-                  <span style={{
-                    fontSize: 10, fontWeight: 800, minWidth: 16, textAlign: 'center',
-                    padding: '1px 5px', borderRadius: 999, lineHeight: '14px',
-                    background: 'var(--ink-3)',
-                    color: '#fff',
-                  }}>{opt.count}</span>
-                )}
-              </button>
-            )
-          })}
+          {!hasMultipleBrands && <OptionBtn id="todas" label="Todas" count={totalCount} />}
+          {brands.map((brand, bi) => (
+            <div key={brand.slug || brand.items[0]?.id}>
+              {hasMultipleBrands && bi > 0 && <div style={{ height: 1, background: 'var(--line)', margin: '4px 8px' }} />}
+              {hasMultipleBrands && (
+                <div style={{ padding: '6px 10px 2px', fontFamily: 'var(--sans)', fontSize: 10, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  {brand.name}
+                </div>
+              )}
+              {hasMultipleBrands && brand.items.length > 1 && (
+                <OptionBtn id={`todas:${brand.items[0].id}`} label={`Todas ${brand.name}`} count={brand.items.reduce((s, r) => s + (counts[r.id] || 0), 0)} indent />
+              )}
+              {brand.items.map(r => (
+                <OptionBtn key={r.id} id={r.id} label={r.branchName ?? r.name} count={counts[r.id] || 0} indent={hasMultipleBrands} />
+              ))}
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -166,7 +191,7 @@ function PendingModal({ count, onClose }: { count: number; onClose: () => void }
 export default function PosHomePage() {
   const rawNavigate = usePosNav()
   const isDesktop = useIsDesktop()
-  const { restaurantId, restaurant, restaurants, loading: posLoading, posEnabled, isOwner } = usePosRestaurant()
+  const { restaurantId, restaurant, restaurants, loading: posLoading, posEnabled, isOwner, posSections, userName } = usePosRestaurant()
 
   // Auth guard: redirect to login if session resolved but no restaurant found
   useEffect(() => {
@@ -196,16 +221,32 @@ export default function PosHomePage() {
       setBranchMode('')
     }
   }, [restaurants, branchMode])
-  // allBranches: only populated when "todas" is active and there are 2+ branches
+  // brandSiblings: restaurantes de la misma marca que el seleccionado (por brandSlug)
+  const brandSiblings = useMemo(() => {
+    const current = restaurants.find(r => r.id === restaurantId)
+    if (!current?.brandSlug) return restaurants.filter(r => r.id === restaurantId)
+    return restaurants.filter(r => r.brandSlug === current.brandSlug)
+  }, [restaurants, restaurantId])
+  // allBranches: only populated when "todas" is active and there are 2+ branches of the same brand
   const allBranches = useMemo(
-    () => effectiveBranchMode === 'todas' && restaurants.length > 1 ? restaurants : undefined,
-    [effectiveBranchMode, restaurants]
+    () => effectiveBranchMode === 'todas' && brandSiblings.length > 1 ? brandSiblings : undefined,
+    [effectiveBranchMode, brandSiblings]
   )
 
   function handleBranchSelect(id: string) {
     if (id === 'todas') {
       localStorage.setItem('pos:branchMode', 'todas')
       setBranchMode('todas')
+    } else if (id.startsWith('todas:')) {
+      // "Todas [marca]": cambiar a la primera sucursal de esa marca y activar "todas"
+      const targetId = id.slice(6)
+      if (targetId !== restaurantId) {
+        localStorage.setItem('pos:branchMode', 'todas')
+        switchPosBranch(targetId)
+      } else {
+        localStorage.setItem('pos:branchMode', 'todas')
+        setBranchMode('todas')
+      }
     } else if (id !== restaurantId) {
       // Different branch → preserve inner page and tab across reload
       if (innerPage) localStorage.setItem('pos:restoreInnerPage', innerPage)
@@ -221,10 +262,18 @@ export default function PosHomePage() {
 
   const { syncing, ready: syncReady } = usePosSync(restaurantId)
   const { caja: cashSession, step: cajaStep, loading: cashLoading } = usePosCash(restaurantId)
+  // Features del POS que el local puede tener apagadas (Mesas / Arqueo de caja / Cobros).
+  const posFeat = usePosFeatures(restaurantId)
+  const mesasOnly = Array.isArray(posSections) && posSections.includes('mesas') && !posSections.includes('todos') && !posSections.includes('pedidos')
+  const visibleTabs = useMemo(() => {
+    let tabs = TABS.filter(t => t.id !== 'mesas' || posFeat.tables)
+    if (mesasOnly) tabs = tabs.filter(t => t.id === 'mesas')
+    return tabs
+  }, [posFeat.tables, mesasOnly])
   // Sucursales en vista para la cinta de "caja +24h": la seleccionada, o todas en modo "todas".
   const ribbonBranchIds = useMemo(
-    () => effectiveBranchMode === 'todas' ? restaurants.map(r => r.id) : [effectiveBranchMode].filter(Boolean),
-    [effectiveBranchMode, restaurants]
+    () => effectiveBranchMode === 'todas' ? brandSiblings.map(r => r.id) : [effectiveBranchMode].filter(Boolean),
+    [effectiveBranchMode, brandSiblings]
   )
   const { openedAt: openCajaOpenedAt } = usePosOpenCajas(ribbonBranchIds)
   const tables = useTables(restaurantId)
@@ -239,14 +288,14 @@ export default function PosHomePage() {
   const [npOrders, setNpOrders] = useState<{ id: number; open: boolean; mesa: { label: string; orderId?: string } | null }[]>([])
   const npCounter = useRef(0)
   // Pre-cargar menú en background al montar
-  useEffect(() => { if (restaurantId) prefetchMenu(restaurantId) }, [restaurantId])
+  useEffect(() => { if (restaurantId) { prefetchMenu(restaurantId); prefetchPosOrderConfig(restaurantId) } }, [restaurantId])
   const openNewOrder = useCallback((mesa?: { label: string; orderId?: string }) => {
     // Gate obligatorio de caja: no se puede tomar/comandar NINGÚN pedido del POS
     // (mesa nueva, agregar ítems a una mesa, o venta rápida) sin una caja abierta.
     // Los pedidos de internet (ecommerce/Centro) NO pasan por aquí; entran por el
     // webhook y por eso no dependen de la caja. cashSession===null = caja cerrada
     // confirmada por el servidor; mientras carga (cashLoading) no se bloquea.
-    if (!cashLoading && cashSession === null) {
+    if (posFeat.cash && !cashLoading && cashSession === null) {
       toast.warning('Abre la caja para tomar pedidos')
       setInnerPage('caja')
       window.history.replaceState(null, '', '/pos/caja')
@@ -254,7 +303,7 @@ export default function PosHomePage() {
     }
     const id = ++npCounter.current
     setNpOrders(prev => [...prev, { id, open: true, mesa: mesa || null }])
-  }, [cashSession, cashLoading])
+  }, [cashSession, cashLoading, posFeat.cash])
   // Interceptar navegación a tomar-pedido y mesa para abrir modal
   const navigate = useCallback((path: string) => {
     if (path === '/pos/tomar-pedido') { openNewOrder(); return }
@@ -273,6 +322,8 @@ export default function PosHomePage() {
   }, [])
 
   const [mesaOrders, setMesaOrders] = useState<any[]>([])
+  // Botón "Listo" en las tarjetas de mesa (config del local, Config → Pedidos). Default off.
+  const [mesaReadyButton, setMesaReadyButton] = useState(false)
   const [mesaCuenta, setMesaCuenta] = useState<{ order: any; key: string } | null>(null)
   // Multi-branch mesa orders (for "todas las sucursales" mode)
   const [allBranchMesas, setAllBranchMesas] = useState<{ branchId: string; branchName: string; orders: any[] }[]>([])
@@ -283,6 +334,7 @@ export default function PosHomePage() {
       if (!r.ok) return
       const d = await r.json()
       const list = Array.isArray(d.orders) ? d.orders : []
+      setMesaReadyButton(!!d.mesaReadyButton)
       setMesaOrders(list.filter((o: any) =>
         (o.saleType === 'dine-in' || o.saleType === 'dinein') &&
         o.posStatus !== 'canceled' &&
@@ -347,6 +399,11 @@ export default function PosHomePage() {
   }, [])
 
   const [logoSpin, setLogoSpin] = useState(false)
+  const [floorSector, setFloorSector] = useState<string | null>(null)
+  // Auto-seleccionar primer sector si hay sectores
+  useEffect(() => {
+    if (sectors.length > 0 && !floorSector) setFloorSector(sectors[0].id)
+  }, [sectors, floorSector])
   const [tab, setTab] = useState<Tab>(() => {
     if (typeof window === 'undefined') return 'todos'
     const t = new URLSearchParams(window.location.search).get('tab')
@@ -357,6 +414,8 @@ export default function PosHomePage() {
     if (saved) { localStorage.removeItem('pos:restoreTab'); return (saved === 'mesas' || saved === 'delivery') ? saved : 'todos' }
     return 'todos'
   })
+  // Garzón solo mesas: forzar tab
+  useEffect(() => { if (mesasOnly && tab !== 'mesas') setTab('mesas') }, [mesasOnly, tab])
   const [sectorFilter, setSectorFilter] = useState<string>('all')
   const [menuOpen, setMenuOpen] = useState(false)
   const [pendingModal, setPendingModal] = useState(false)
@@ -371,6 +430,17 @@ export default function PosHomePage() {
     }
     return null
   })
+
+  // Bloqueo por URL: si el usuario no puede ver la inner page activa (reportes,
+  // historial, caja, etc.), se cierra el panel y vuelve al /pos (complementa el
+  // ocultamiento del menú para que no se entre por URL directa).
+  useEffect(() => {
+    if (posLoading || !innerPage) return;
+    if (!canSeePosSection(innerPage, posSections, isOwner)) {
+      setInnerPage(null);
+      if (typeof window !== 'undefined') window.history.replaceState(null, '', '/pos');
+    }
+  }, [innerPage, posSections, isOwner, posLoading]);
 
   const openInnerPage = useCallback((id: string | null) => {
     setInnerPage(id)
@@ -387,6 +457,12 @@ export default function PosHomePage() {
     setInnerPage(null)
     window.history.replaceState(null, '', t === 'todos' ? '/pos' : `/pos?tab=${t}`)
   }, [])
+
+  // Si Mesas queda apagado para el local, no dejar la pestaña 'mesas' activa.
+  // Sin Mesas (tablero nativo) se oculta la barra de pestañas y se muestra una sola
+  // vista con TODOS los pedidos — incluidos los dine-in que llegan de Toteat, que
+  // deben verse aunque no se use el tablero de mesas de QuieroComer.
+  useEffect(() => { if (!posFeat.tables && tab !== 'todos') selectTab('todos') }, [posFeat.tables, tab, selectTab])
 
   const handleReportesStateChange = useCallback((tab: string, from: string, to: string, chart: string, branch: string) => {
     const params = new URLSearchParams({ tab, from, to, chart, branch })
@@ -531,6 +607,22 @@ export default function PosHomePage() {
 
   // Render de una tarjeta de mesa. Ocupación = PosOrder dine-in abierto (impago)
   // anclado a esta mesa por tableLabel. Muestra el total acumulado y el tiempo.
+  const handleSplitMesa = async (tableId: string) => {
+    try {
+      await fetch('/api/pos/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, action: 'tables.split', tableId }) })
+      // Refresh tables
+      const { loadPosConfig } = await import('@/lib/pos/configApi')
+      await loadPosConfig(restaurantId, { force: true })
+    } catch {}
+  }
+  const handleMergeMesa = async (tableId: string) => {
+    try {
+      await fetch('/api/pos/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, action: 'tables.merge', tableId }) })
+      const { loadPosConfig } = await import('@/lib/pos/configApi')
+      await loadPosConfig(restaurantId, { force: true })
+    } catch {}
+  }
+
   const renderMesaButton = (table: PosTable) => {
     const key = table.label || String(table.number)
     const order = mesaOrderByLabel.get(key)
@@ -540,6 +632,8 @@ export default function PosHomePage() {
     const mesaMeta = (order?.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? (order.rawPayload as Record<string, any>).mesa : null) as { covers?: number; garzon?: string } | null
     const covers = mesaMeta?.covers
     const garzon = mesaMeta?.garzon
+    const canSplit = !occupied && (table as any).splittable && !(table as any).split_from
+    const canMerge = !occupied && !!(table as any).split_from
     return (
       <div key={table.id} className={`pos-mesa-cell ${status}`}>
         <button
@@ -566,6 +660,17 @@ export default function PosHomePage() {
             </div>
           )}
         </button>
+        {/* Split/Merge buttons */}
+        {canSplit && (
+          <button onClick={(e) => { e.stopPropagation(); handleSplitMesa(table.id) }} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--surface)', cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 11, fontWeight: 600, color: 'var(--ink-3)', marginTop: 2 }}>
+            ✂ Dividir
+          </button>
+        )}
+        {canMerge && (
+          <button onClick={(e) => { e.stopPropagation(); handleMergeMesa(table.id) }} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 8, border: '1px solid #22c55e44', background: '#22c55e14', cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 11, fontWeight: 600, color: '#16a34a', marginTop: 2 }}>
+            ⊕ Unir
+          </button>
+        )}
         {occupied && garzon ? (
           <span className="pos-mesa-garzon" title={garzon}>
             <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M20 20c0-4.418-3.582-8-8-8s-8 3.582-8 8h16z"/></svg>
@@ -608,8 +713,8 @@ export default function PosHomePage() {
       {/* ── Header unificado — siempre visible ── */}
         <div style={{ flexShrink: 0, background: 'var(--surface)', borderBottom: '1px solid var(--line)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 14px', height: 54, position: 'relative' }}>
-            {/* Hamburger */}
-            <button className="pos-hamburger" onClick={() => setMenuOpen(m => !m)} aria-label="Menú" style={{ flexShrink: 0, ...(isDesktop ? {} : { position: 'absolute', left: 14, zIndex: 1 }) }}>
+            {/* Hamburger (oculto para garzones solo-mesas) */}
+            <button className="pos-hamburger" onClick={() => setMenuOpen(m => !m)} aria-label="Menú" style={{ flexShrink: 0, ...(isDesktop ? {} : { position: 'absolute', left: 14, zIndex: 1 }), ...(mesasOnly ? { display: 'none' } : {}) }}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M3 6h18M3 12h18M3 18h18"/>
               </svg>
@@ -648,10 +753,10 @@ export default function PosHomePage() {
               ) : null}
             </div>
 
-            {/* Desktop: tabs centrados — siempre visibles */}
-            {isDesktop && (
+            {/* Desktop: tabs centrados — ocultos si solo mesas o si no usa Mesas. */}
+            {isDesktop && posFeat.tables && !mesasOnly && (
               <div className="pos-tabs-bar" style={{ flexShrink: 0, position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}>
-                {TABS.map(t => (
+                {visibleTabs.map(t => (
                   <button
                     key={t.id}
                     className={`pos-tab${tab === t.id ? ' on' : ''}`}
@@ -677,15 +782,15 @@ export default function PosHomePage() {
         </div>
 
 
-      {/* ── Tabs mobile: Todos · Pedidos · Mesas — oculto en inner pages ── */}
-      {!isDesktop && !innerPage && (
+      {/* ── Tabs mobile: Todos · Pedidos · Mesas — oculto en inner pages y si no usa Mesas ── */}
+      {!isDesktop && !innerPage && posFeat.tables && !mesasOnly && (
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           padding: '8px 0', background: 'var(--bg)', borderBottom: '1px solid var(--line)',
           flexShrink: 0,
         }}>
           <div className="pos-tabs-bar">
-            {TABS.map(t => (
+            {visibleTabs.map(t => (
               <button
                 key={t.id}
                 className={`pos-tab${tab === t.id ? ' on' : ''}`}
@@ -705,7 +810,7 @@ export default function PosHomePage() {
           (syncReady). Así no parpadea en cada sync incremental ni al cambiar de
           sucursal (mientras sincroniza el nuevo local, syncReady=false → no se
           muestra el falso "caja cerrada"). */}
-      {!isOwner && restaurants.length <= 1 && cashSession === null && syncReady && !cashLoading && (() => {
+      {posFeat.cash && !isOwner && restaurants.length <= 1 && cashSession === null && syncReady && !cashLoading && (() => {
         // Guía del paso pendiente (flujo obligatorio): 1 abrir turno · 2 abrir
         // caja · 4 cerrar turno. (En 3 la caja está abierta → no se muestra.)
         const msg = cajaStep === 1 ? 'Abre el turno para empezar'
@@ -737,7 +842,7 @@ export default function PosHomePage() {
           Aparece cuando la caja de la(s) sucursal(es) en vista lleva 24 h o más
           abierta (olvido de cierre). Es consciente de multi-sucursal: mira la
           sucursal seleccionada, o TODAS en modo "todas". */}
-      {(() => {
+      {posFeat.cash && (() => {
         const now = Date.now()
         const warn = ribbonBranchIds
           .map(id => {
@@ -826,7 +931,7 @@ export default function PosHomePage() {
 
       {/* ── Retiro / Delivery / Todos ── */}
       {(tab === 'delivery' || tab === 'todos') && (
-        <OrdersBoard restaurantId={restaurantId} type={tab} allBranches={allBranches} onOrdersUpdate={handleOrdersUpdate} refreshRef={refreshOrdersRef} onNewOrder={() => openNewOrder()} />
+        <OrdersBoard restaurantId={restaurantId} type={tab} allBranches={allBranches} onOrdersUpdate={handleOrdersUpdate} refreshRef={refreshOrdersRef} onNewOrder={() => openNewOrder()} chargesEnabled={posFeat.charges} cashEnabled={posFeat.cash} paymentFromToteat={posFeat.sendToToteat} restaurantName={restaurant ? (restaurant.branchName ? `${restaurant.name} · ${restaurant.branchName}` : restaurant.name) : undefined} restaurantLogo={restaurant?.faviconUrl ?? null} multiBrandPos={restaurants.some(r => r.id !== restaurantId && (r as { fulfillmentRestaurantId?: string | null }).fulfillmentRestaurantId === restaurantId)} brandDirectory={restaurants.map(r => ({ id: r.id, name: r.name, branchName: r.branchName, logoUrl: r.logoUrl, faviconUrl: (r as { faviconUrl?: string | null }).faviconUrl }))} />
       )}
 
       {/* ── Mesas en modo Todas: vista multi-sucursal ── */}
@@ -889,8 +994,10 @@ export default function PosHomePage() {
                         const mins = Math.round((Date.now() - new Date(o.createdAt).getTime()) / 60000)
                         const timeStr = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)}h ${mins % 60}m`
                         const paid = (o.paidAmount || 0) >= (o.totalAmount || 0) && (o.totalAmount || 0) > 0
-                        const status = paid ? 'Pagado' : o.posStatus === 'preparing' ? 'Preparando' : o.posStatus === 'ready' ? 'Listo' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
-                        const statusColor = paid ? '#22c55e' : o.posStatus === 'preparing' ? '#f59e0b' : o.posStatus === 'ready' ? '#3b82f6' : mins > 60 ? '#ef4444' : '#8b5cf6'
+                        // Antes de marcar "Listo" = "Ordenando"; después = "Comiendo" / "Esperando cuenta".
+                        const mReady = o.opsStage === 'ready' || o.posStatus === 'ready'
+                        const status = paid ? 'Pagado' : !mReady ? 'Ordenando' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
+                        const statusColor = paid ? '#22c55e' : !mReady ? '#f59e0b' : mins > 60 ? '#ef4444' : '#8b5cf6'
                         return (
                           <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderTop: i > 0 ? '1px solid var(--line)' : 'none' }}>
                             {/* Mesa icon */}
@@ -933,7 +1040,7 @@ export default function PosHomePage() {
 
             {/* MESAS — Floor plan view (solo si el local activó "usar distribución real") */}
           {tab === 'mesas' && posFloorConfig?.enabled && tables.some(t => t.x > 0 || t.y > 0) && (
-            <div style={{ display: 'flex', justifyContent: 'center', width: '100%', maxWidth: 800, margin: '0 auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'center', width: '100%', maxWidth: 1100, margin: '0 auto' }}>
             <PosFloorView
               tables={tables}
               config={posFloorConfig}
@@ -941,6 +1048,8 @@ export default function PosHomePage() {
               sectors={sectors}
               onMesaClick={handleMesaClick}
               selectedKey={mesaCuenta?.key}
+              activeSector={floorSector}
+              onSectorChange={setFloorSector}
             />
             </div>
           )}
@@ -1057,9 +1166,11 @@ export default function PosHomePage() {
           <OrderDetailPanel
             order={mesaCuenta.order}
             restaurantId={restaurantId}
-            cajaOpen={!!cashSession}
+            cajaOpen={!posFeat.cash || !!cashSession}
+            chargesEnabled={posFeat.charges}
             stageBusy={mesaStageBusy}
             delifastEnabled={false}
+            mesaReadyButton={mesaReadyButton}
             blocked={false}
             onStageChange={changeMesaStage}
             onCobro={(o) => setMesaCobro(o)}
@@ -1086,9 +1197,11 @@ export default function PosHomePage() {
           <OrderDetailPanel
             order={mesaCuenta.order}
             restaurantId={restaurantId}
-            cajaOpen={!!cashSession}
+            cajaOpen={!posFeat.cash || !!cashSession}
+            chargesEnabled={posFeat.charges}
             stageBusy={mesaStageBusy}
             delifastEnabled={false}
+            mesaReadyButton={mesaReadyButton}
             blocked={false}
             onStageChange={changeMesaStage}
             onCobro={(o) => setMesaCobro(o)}
@@ -1103,23 +1216,25 @@ export default function PosHomePage() {
       {/* Cobro de mesa (reusa CobroModal del board) → al cobrar, cierra el pedido
           (delivered) para liberar la mesa y mandarla al historial, + boleta. */}
       {mesaCobro && (
-        <CobroModal
-          order={mesaCobro}
-          restaurantId={restaurantId}
-          type="todos"
-          delifastEnabled={false}
-          onClose={() => setMesaCobro(null)}
-          onPaid={async () => {
-            try { await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, id: mesaCobro.id, opsStage: 'delivered' }) }) } catch { /* la mesa igual se libera al refrescar (pagada) */ }
-            setMesaCobro(null); setMesaCuenta(null); fetchMesaOrders()
-          }}
-        />
+        <div style={{ position: 'fixed', inset: 0, zIndex: 70 }}>
+          <CobroModal
+            order={mesaCobro}
+            restaurantId={restaurantId}
+            type="todos"
+            delifastEnabled={false}
+            onClose={() => setMesaCobro(null)}
+            onPaid={async () => {
+              try { await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, id: mesaCobro.id, opsStage: 'delivered' }) }) } catch { /* la mesa igual se libera al refrescar (pagada) */ }
+              setMesaCobro(null); setMesaCuenta(null); fetchMesaOrders()
+            }}
+          />
+        </div>
       )}
 
       </>}{/* /!innerPage */}
 
       {/* ── Drawer ── */}
-      {menuOpen && <PosMenuDrawer cashSession={!!cashSession} restaurant={restaurant} onClose={() => setMenuOpen(false)} onNavigate={navigate} onInline={openInnerPage} />}
+      {menuOpen && <PosMenuDrawer cashSession={!!cashSession} restaurant={restaurant} onClose={() => setMenuOpen(false)} onNavigate={navigate} onInline={openInnerPage} cashEnabled={posFeat.cash} />}
 
       {/* ── Modales nuevo pedido (multi-pedido) ── */}
       {(() => {
@@ -1136,6 +1251,7 @@ export default function PosHomePage() {
             tableLabel={np.mesa?.label}
             existingOrderId={np.mesa?.orderId}
             minimizedIndex={minimizedIds.indexOf(np.id)}
+            currentUserName={userName}
           />
         ))
       })()}

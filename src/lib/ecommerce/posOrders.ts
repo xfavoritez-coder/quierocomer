@@ -37,6 +37,30 @@ function isCash(p: AnyObj): boolean {
   return name !== "" && (name.includes("efect") || name.includes("cash"));
 }
 
+/** Etiqueta del método de pago desde el payload de Toteat
+ *  (Efectivo / Débito / Crédito / Transferencia / Tarjeta / …). "" si no se puede. */
+export function toteatPaymentLabel(raw: unknown): string {
+  if (!raw || typeof raw !== "object") return "";
+  const ord = raw as AnyObj;
+  const doc = ord.document && typeof ord.document === "object" ? ord.document : ord;
+  const payments: AnyObj[] = Array.isArray(doc?.payments)
+    ? doc.payments
+    : Array.isArray(ord?.payments)
+      ? ord.payments
+      : [];
+  if (!payments.length) return "";
+  // Pago principal = el de mayor monto.
+  const main = payments.reduce((a, b) => (Number(b?.amount ?? 0) > Number(a?.amount ?? 0) ? b : a));
+  if (isCash(main)) return "Efectivo";
+  const name = String(main?.name ?? main?.paymentName ?? main?.type ?? "").toLowerCase();
+  if (name.includes("transf")) return "Transferencia";
+  if (name.includes("déb") || name.includes("deb") || name.includes("redcompra")) return "Débito";
+  if (name.includes("créd") || name.includes("cred")) return "Crédito";
+  if (name.includes("tarjeta") || name.includes("card")) return "Tarjeta";
+  const rawName = String(main?.name ?? main?.paymentName ?? main?.type ?? "").trim();
+  return rawName ? rawName.charAt(0).toUpperCase() + rawName.slice(1) : "";
+}
+
 /** Propina/vuelto con la misma fórmula que la app de repartidores. Trabaja sobre el
  *  sobrepago (amountPaid - amount) sin restar delivery (amount ya lo incluye). */
 function tipChange(payments: AnyObj[], saleType: string | null): { tip: number; change: number } {
@@ -117,7 +141,7 @@ export interface MappedPosOrder {
 }
 
 /** Mapea un pedido crudo de Toteat al shape de PosOrder. Devuelve null si no parece pedido. */
-export function mapToteatOrder(ord: AnyObj): MappedPosOrder | null {
+export function mapToteatOrder(ord: AnyObj, opts?: { tableMap?: Record<string, string> | null }): MappedPosOrder | null {
   if (!ord || typeof ord !== "object") return null;
 
   let externalId = String(ord.orderId ?? ord.id ?? ord.orderReference ?? "");
@@ -145,10 +169,21 @@ export function mapToteatOrder(ord: AnyObj): MappedPosOrder | null {
   }
 
   // ── Mesa ──
+  // El ID de mesa de Toteat se traduce a su nombre visible (ej. 10→"S-1") usando el
+  // diccionario configurable del local (centroPedidosConfig.toteatTableMap). Sin
+  // mapeo cae a "Mesa <id>" como antes.
+  const tableMap = opts?.tableMap || null;
   let tableLabel: string | null = null;
   if (!addressLine && Array.isArray(ord.tableId)) {
     const pos = ord.tableId.filter((n: any) => !isNaN(Number(n)) && Number(n) > 0);
-    if (pos.length) tableLabel = "Mesa " + pos.map(String).join(",");
+    if (pos.length) {
+      const names = pos.map((n: any) => {
+        const key = String(Math.round(Number(n)));
+        const mapped = tableMap && typeof tableMap[key] === "string" ? tableMap[key].trim() : "";
+        return mapped || `Mesa ${key}`;
+      });
+      tableLabel = names.join(", ");
+    }
   }
 
   const vendorName = String(ord.vendorName ?? "").trim() || null;

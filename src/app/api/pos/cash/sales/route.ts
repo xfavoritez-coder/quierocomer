@@ -76,13 +76,16 @@ export async function GET(req: NextRequest) {
   // El cobro bumpea updatedAt y guarda el instante exacto en rawPayload.posPayment.at.
   // Filtramos por eso (NO por createdAt): un pedido viejo cobrado hoy cuenta hoy.
   const pos = await prisma.posOrder.findMany({
-    where: { restaurantId, posStatus: { not: "canceled" }, paidAmount: { gt: 0 }, updatedAt: { gte: start, lte: end } },
+    where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, paidAmount: { gt: 0 }, updatedAt: { gte: start, lte: end } },
     select: { totalAmount: true, paidAmount: true, tipAmount: true, vendorName: true, rawPayload: true, updatedAt: true },
   });
   for (const o of pos) {
     const amount = o.totalAmount || 0;
     if (amount <= 0 || (o.paidAmount || 0) < amount) continue; // solo pagados
     const rp = (o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload)) ? o.rawPayload as Record<string, any> : {};
+    // POS multimarca: pedido ruteado de OTRA marca → su venta/cobro es del local de
+    // origen, no de la caja de este local. Se excluye del arqueo.
+    if (rp?.brandOrigin) continue;
     // Fecha de cobro: posPayment.at (cobrado en caja) o updatedAt (fallback).
     const paidAtIso = rp?.posPayment?.at as string | undefined;
     const paidDate = paidAtIso ? new Date(paidAtIso) : o.updatedAt;

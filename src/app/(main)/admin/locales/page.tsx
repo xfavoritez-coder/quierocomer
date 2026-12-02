@@ -1208,6 +1208,12 @@ export default function AdminLocales() {
           </div>
         )}
 
+        {/* Configuración del POS: features que el local puede NO usar aunque tenga
+            el POS encendido (Mesas, Arqueo de caja, Cobros). Solo si el POS está activo. */}
+        {isSuper && detailTab === "pilares" && selected.posEnabled && (
+          <PosFeaturesSection restaurantId={selected.id} />
+        )}
+
         {/* Toggle Módulo APP (panel: Resumen + Notificaciones) — super-admin only. Solo locales con app móvil. */}
         {isSuper && detailTab === "pilares" && (
           <div style={{ padding: "14px 16px", background: selected.appEnabled ? "rgba(99,102,241,0.08)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.appEnabled ? "rgba(99,102,241,0.4)" : "#2A2A2A"}`, borderRadius: 12, marginTop: 8 }}>
@@ -1337,7 +1343,7 @@ export default function AdminLocales() {
             const sharedWith = selected.bodegaId ? others.find(s => s.bodegaId === selected.bodegaId) : undefined;
             const q = bodegaSearch.trim().toLowerCase();
             const matches = q
-              ? others.filter(r => r.name.toLowerCase().includes(q) || (r.owner?.email || "").toLowerCase().includes(q)).slice(0, 8)
+              ? others.filter(r => r.name.toLowerCase().includes(q) || r.slug.toLowerCase().includes(q) || (r.ecommerceStoreConfig?.branchName || "").toLowerCase().includes(q) || (r.owner?.email || "").toLowerCase().includes(q)).slice(0, 8)
               : [];
             const share = async (targetId: string | null) => {
               const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bodegaShareWith: targetId }) });
@@ -1378,8 +1384,8 @@ export default function AdminLocales() {
                       <div style={{ marginTop: 6, border: "1px solid #2A2A2A", borderRadius: 8, overflow: "hidden" }}>
                         {matches.map(s => (
                           <button key={s.id} onClick={() => share(s.id)} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", width: "100%", textAlign: "left", padding: "7px 10px", background: "transparent", border: "none", borderBottom: "1px solid #222", color: "white", fontFamily: F, fontSize: "0.78rem", cursor: "pointer" }}>
-                            <span style={{ fontWeight: 600 }}>{s.name}{s.bodegaId ? " · tiene bodega" : ""}</span>
-                            <span style={{ fontSize: "0.66rem", color: "#888" }}>{s.owner?.email || "sin dueño"}</span>
+                            <span style={{ fontWeight: 600 }}>{s.name}{s.ecommerceStoreConfig?.branchName ? ` — ${s.ecommerceStoreConfig.branchName}` : ""}{s.bodegaId ? " · tiene bodega" : ""}</span>
+                            <span style={{ fontSize: "0.66rem", color: "#888" }}>/{s.slug} · {s.owner?.email || "sin dueño"}</span>
                           </button>
                         ))}
                       </div>
@@ -2426,6 +2432,70 @@ function AddBranchBox({ restaurant }: { restaurant: { id: string; name: string }
 const clpAdmin = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
 const WALLET_TXN_LABEL: Record<string, string> = { topup: "Recarga", charge: "Despacho", surcharge: "Recargo plataforma", refund: "Reembolso", adjust: "Ajuste" };
 
+// Configuración del POS (superadmin): features que el local puede tener apagadas
+// aunque tenga el pilar POS encendido (Mesas, Arqueo de caja, Cobros).
+function PosFeaturesSection({ restaurantId }: { restaurantId: string }) {
+  const [feat, setFeat] = useState<{ tables: boolean; cash: boolean; charges: boolean; sendToToteat: boolean } | null>(null);
+  const [saving, setSaving] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFeat(null);
+    fetch(`/api/pos/features?restaurantId=${restaurantId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) setFeat({ tables: d.tables !== false, cash: d.cash !== false, charges: d.charges !== false, sendToToteat: d.sendToToteat === true }); })
+      .catch(() => {});
+  }, [restaurantId]);
+
+  const toggle = async (key: "tables" | "cash" | "charges" | "sendToToteat") => {
+    if (!feat) return;
+    const next = { ...feat, [key]: !feat[key] };
+    setFeat(next); setSaving(key);
+    try {
+      const r = await fetch(`/api/admin/locales/${restaurantId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ posFeatures: { [key]: next[key] } }) });
+      if (!r.ok) { setFeat(feat); alert("Error al guardar"); }
+    } catch { setFeat(feat); alert("Error de conexión"); }
+    setSaving(null);
+  };
+
+  const rows: { key: "tables" | "cash" | "charges" | "sendToToteat"; title: string; desc: string }[] = [
+    { key: "tables", title: "🍽️ Mesas", desc: "Tablero de mesas (salón / dine-in). Apágalo para locales de solo mostrador/delivery." },
+    { key: "cash", title: "💵 Arqueo de caja", desc: "Apertura/cierre de turno y de caja. Apágalo si el local no maneja caja: el POS no exige abrir caja para tomar ni cobrar." },
+    { key: "charges", title: "🧾 Cobros de pedidos", desc: "Cobrar/pagar pedidos en el POS. Apágalo si el cobro se hace por otra vía (ej. Toteat): los pedidos avanzan sin paso de cobro." },
+    { key: "sendToToteat", title: "📤 Enviar pedidos a Toteat", desc: "Modo híbrido: los pedidos creados en el POS (tomador) se comandan TAMBIÉN a Toteat, igual que los del ecommerce. Requiere Toteat configurado y código Toteat en cada producto. (Los pedidos de mesa se cierran aparte.)" },
+  ];
+
+  return (
+    <div style={{ padding: "14px 16px", background: "rgba(59,130,246,0.04)", border: "1px solid rgba(59,130,246,0.22)", borderRadius: 12, marginTop: 8 }}>
+      <p style={{ fontFamily: F, fontSize: "0.78rem", fontWeight: 700, color: "#93b4ff", margin: "0 0 2px" }}>Configuración del POS</p>
+      <p style={{ fontFamily: F, fontSize: "0.66rem", color: "#888", margin: "0 0 10px" }}>Un local puede tener POS pero no usar todo. Apaga lo que no necesite.</p>
+      {feat == null ? (
+        <p style={{ fontFamily: F, fontSize: "0.72rem", color: "#777", margin: 0 }}>Cargando…</p>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {rows.map(({ key, title, desc }) => {
+            const on = feat[key];
+            return (
+              <div key={key} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "10px 12px", background: on ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)", border: `1px solid ${on ? "rgba(59,130,246,0.3)" : "#2A2A2A"}`, borderRadius: 10 }}>
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontFamily: F, fontSize: "0.8rem", fontWeight: 600, color: on ? "#cfe0ff" : "#999", margin: 0 }}>{title}</p>
+                  <p style={{ fontFamily: F, fontSize: "0.66rem", color: "#888", margin: "2px 0 0", lineHeight: 1.4 }}>{desc}</p>
+                </div>
+                <button
+                  onClick={() => toggle(key)}
+                  disabled={saving === key}
+                  style={{ width: 44, height: 26, borderRadius: 13, border: "none", cursor: saving === key ? "wait" : "pointer", position: "relative", background: on ? "#3b82f6" : "rgba(255,255,255,0.15)", transition: "background 0.2s", flexShrink: 0, opacity: saving === key ? 0.6 : 1 }}
+                >
+                  <div style={{ width: 20, height: 20, borderRadius: "50%", background: "white", position: "absolute", top: 3, left: on ? 21 : 3, transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.3)" }} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Saldo para delivery de un local (superadmin): ver saldo, recargar y ver movimientos.
 function WalletSection({ restaurantId }: { restaurantId: string }) {
   const [balance, setBalance] = useState<number | null>(null);
@@ -2434,15 +2504,30 @@ function WalletSection({ restaurantId }: { restaurantId: string }) {
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [exempt, setExempt] = useState(false);
+  const [exemptSaving, setExemptSaving] = useState(false);
 
   const load = async () => {
     try {
       const r = await fetch(`/api/admin/locales/${restaurantId}/wallet`);
       const d = await r.json();
-      if (r.ok) { setBalance(d.balance ?? 0); setTxns(d.txns || []); }
+      if (r.ok) { setBalance(d.balance ?? 0); setTxns(d.txns || []); setExempt(d.exempt === true); }
     } catch { /* noop */ }
   };
-  useEffect(() => { setBalance(null); setTxns([]); setAmount(""); setNote(""); setMsg(null); load(); /* eslint-disable-next-line */ }, [restaurantId]);
+  useEffect(() => { setBalance(null); setTxns([]); setAmount(""); setNote(""); setMsg(null); setExempt(false); load(); /* eslint-disable-next-line */ }, [restaurantId]);
+
+  const toggleExempt = async () => {
+    const next = !exempt;
+    setExemptSaving(true); setMsg(null);
+    try {
+      const r = await fetch(`/api/admin/locales/${restaurantId}/wallet`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ exempt: next }) });
+      const d = await r.json();
+      if (!r.ok) { setMsg(d.error || "No se pudo guardar"); setExemptSaving(false); return; }
+      setExempt(d.exempt === true);
+      setMsg(d.exempt ? "Marcado: no requiere saldo" : "Ahora requiere saldo");
+    } catch { setMsg("Error de conexión"); }
+    setExemptSaving(false);
+  };
 
   const topUp = async (amt: number) => {
     if (!amt) { setMsg("Monto inválido"); return; }
@@ -2477,9 +2562,30 @@ function WalletSection({ restaurantId }: { restaurantId: string }) {
         </div>
         <div style={{ textAlign: "right" }}>
           <div style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", textTransform: "uppercase", letterSpacing: "0.5px" }}>Saldo actual</div>
-          <div style={{ fontFamily: F, fontSize: "1.6rem", fontWeight: 800, color: (balance ?? 0) <= 0 ? "#ff6b6b" : "#4ade80" }}>{balance == null ? "…" : clpAdmin(balance)}</div>
+          <div style={{ fontFamily: F, fontSize: "1.6rem", fontWeight: 800, color: exempt ? "#666" : ((balance ?? 0) <= 0 ? "#ff6b6b" : "#4ade80") }}>{balance == null ? "…" : clpAdmin(balance)}</div>
         </div>
       </div>
+
+      {/* "No requiere saldo": exime al local del saldo prepago (paga couriers directo). */}
+      <button onClick={toggleExempt} disabled={exemptSaving} style={{
+        display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left",
+        background: exempt ? "rgba(74,222,128,0.08)" : "#0d0d0d",
+        border: `1px solid ${exempt ? "rgba(74,222,128,0.45)" : "#2A2A2A"}`,
+        borderRadius: 10, padding: "10px 14px", marginBottom: 14, cursor: exemptSaving ? "default" : "pointer",
+      }}>
+        <span style={{
+          width: 40, height: 22, borderRadius: 999, flexShrink: 0, position: "relative",
+          background: exempt ? "#4ade80" : "#3a3a3a", transition: "background .15s",
+        }}>
+          <span style={{ position: "absolute", top: 2, left: exempt ? 20 : 2, width: 18, height: 18, borderRadius: "50%", background: "#fff", transition: "left .15s" }} />
+        </span>
+        <span style={{ flex: 1 }}>
+          <span style={{ display: "block", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, color: exempt ? "#4ade80" : "#fff" }}>No requiere saldo</span>
+          <span style={{ display: "block", fontFamily: F, fontSize: "0.68rem", color: "#999", marginTop: 1, lineHeight: 1.4 }}>
+            El local paga los couriers directo (contrato propio); no se le exige ni cobra el saldo prepago al pedir Uber / PedidosYa.
+          </span>
+        </span>
+      </button>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d-]/g, ""))} placeholder="Monto (ej: 15000)" inputMode="numeric"

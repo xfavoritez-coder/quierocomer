@@ -35,6 +35,8 @@ export interface StoreTenant {
   facebook: string | null;
   youtube: string | null;
   googleMapsUrl: string | null;
+  lat: number | null;
+  lng: number | null;
   website: string | null;
   contactEmail: string | null;
   // Overrides para la página de Política de Privacidad (null = usa address/whatsapp/contactEmail).
@@ -123,6 +125,7 @@ export interface StorefrontData {
   tenant: StoreTenant;
   categories: StoreCategory[];
   products: StoreProduct[];
+  pages: import("./page-blocks").EcommercePageData[];
 }
 
 
@@ -170,7 +173,7 @@ export async function loadEcommerceTenant(slug: string): Promise<StoreTenant | n
     where: restaurantByKey(slug),
     select: {
       id: true, slug: true, name: true, logoUrl: true, orderingBannerUrl: true, appAndroidUrl: true, appIosUrl: true,
-      cartaAccentColor: true, address: true, commune: true, primaryCategory: true, whatsapp: true, phone: true, instagram: true, tiktok: true, facebook: true, youtube: true, googleMapsUrl: true, website: true,
+      cartaAccentColor: true, address: true, commune: true, primaryCategory: true, whatsapp: true, phone: true, instagram: true, tiktok: true, facebook: true, youtube: true, googleMapsUrl: true, lat: true, lng: true, website: true,
       owner: { select: { email: true } },
       orderingDelivery: true, orderingWaitTime: true, orderingMinAmount: true,
       orderingPaymentMethods: true, ecommerceEnabled: true, ecommerceDeliveryZones: true, ecommerceDeliveryConfig: true, ecommerceConfig: true, ecommerceStoreConfig: true, ecommerceAccompaniments: true, ecommerceHours: true,
@@ -184,7 +187,7 @@ export async function loadEcommerceTenant(slug: string): Promise<StoreTenant | n
     id: r.id, slug: r.slug, name: r.name, branchName: store.branchName, logoUrl: store.storeLogoUrl ?? r.logoUrl, bannerUrl: store.bannerUrl ?? r.orderingBannerUrl, appAndroidUrl: r.appAndroidUrl ?? null, appIosUrl: r.appIosUrl ?? null,
     primaryColor: store.primaryColor, headerBgColor: store.headerBgColor, categoryColor: store.categoryColor, notesEnabled: store.notesEnabled, posShowDescriptions: store.posShowDescriptions,
     address: r.address, whatsapp: r.whatsapp, phone: r.phone,
-    instagram: r.instagram, tiktok: (r as any).tiktok ?? null, facebook: (r as any).facebook ?? null, youtube: (r as any).youtube ?? null, googleMapsUrl: (r as any).googleMapsUrl ?? null, website: r.website, contactEmail: r.owner?.email ?? null, privacyEmail: store.privacyEmail, privacyPhone: store.privacyPhone, privacyAddress: store.privacyAddress, favoritesEnabled: store.favoritesEnabled, theme: store.theme, bannerProductIds: store.bannerProductIds, customDomain: store.customDomain, faviconUrl: store.faviconUrl, gtmId: store.gtmId, metaPixelId: store.metaPixelId, pageTitle: store.pageTitle, metaDescription: store.metaDescription, brandSlug: store.brandSlug,
+    instagram: r.instagram, tiktok: (r as any).tiktok ?? null, facebook: (r as any).facebook ?? null, youtube: (r as any).youtube ?? null, googleMapsUrl: (r as any).googleMapsUrl ?? null, lat: r.lat ?? null, lng: r.lng ?? null, website: r.website, contactEmail: r.owner?.email ?? null, privacyEmail: store.privacyEmail, privacyPhone: store.privacyPhone, privacyAddress: store.privacyAddress, favoritesEnabled: store.favoritesEnabled, theme: store.theme, bannerProductIds: store.bannerProductIds, customDomain: store.customDomain, faviconUrl: store.faviconUrl, gtmId: store.gtmId, metaPixelId: store.metaPixelId, pageTitle: store.pageTitle, metaDescription: store.metaDescription, brandSlug: store.brandSlug,
     deliveryEnabled: avail.deliveryEnabled, pickupEnabled: avail.pickupEnabled,
     waitTime: r.orderingWaitTime, waitTimePickup: store.waitTimePickup, waitTimeDelivery: store.waitTimeDelivery, minAmount: r.orderingMinAmount ?? null, minOrderPickup: store.minOrderPickup, minOrderDelivery: store.minOrderDelivery,
     paymentMethods: store.paymentMethods,
@@ -208,7 +211,7 @@ export async function loadEcommerceTenant(slug: string): Promise<StoreTenant | n
  * Carga los datos del storefront para un restaurante con Ecommerce activado.
  * Devuelve null si el local no existe o no tiene el pilar habilitado.
  */
-export async function loadEcommerceStorefront(slug: string, opts?: { includeHidden?: boolean; fromApp?: boolean }): Promise<StorefrontData | null> {
+export async function loadEcommerceStorefront(slug: string, opts?: { includeHidden?: boolean; fromApp?: boolean; forPos?: boolean }): Promise<StorefrontData | null> {
   // includeHidden: incluye categorías/productos/modificadores inactivos u ocultos
   // (para la gestión de carta en el panel: p. ej. asignar códigos Toteat a
   // productos que aún no están activos o son ofertas de otro día). El storefront
@@ -218,11 +221,16 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
   // normal quedan ocultos para que sean exclusivos de la app.
   const includeHidden = opts?.includeHidden === true;
   const fromApp = opts?.fromApp === true;
+  // forPos: la carta la pide el POS (Nuevo pedido/mesa), canal de venta EN LOCAL.
+  // A diferencia de la tienda online, muestra también los productos/categorías
+  // marcados "Ocultar de pedidos online" (hideFromOrdering/hideFromEcommerce) —
+  // el personal los vende en el local — pero sigue respetando inactivos/borrados.
+  const forPos = opts?.forPos === true && !includeHidden;
   const restaurant = await prisma.restaurant.findFirst({
     where: restaurantByKey(slug),
     select: {
       id: true, slug: true, name: true, logoUrl: true, orderingBannerUrl: true, appAndroidUrl: true, appIosUrl: true,
-      cartaAccentColor: true, address: true, commune: true, whatsapp: true, phone: true, instagram: true, website: true,
+      cartaAccentColor: true, address: true, commune: true, whatsapp: true, phone: true, instagram: true, tiktok: true, facebook: true, youtube: true, googleMapsUrl: true, lat: true, lng: true, website: true,
       primaryCategory: true,
       owner: { select: { email: true } },
       orderingDelivery: true, orderingWaitTime: true, orderingMinAmount: true,
@@ -238,14 +246,14 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
   const activeHHs = includeHidden ? [] : activeHappyHours((restaurant.happyHours as any[]).filter((h) => appliesToChannel(h, "ecommerce")));
 
   const categories = await prisma.category.findMany({
-    where: { restaurantId: restaurant.id, ...(includeHidden ? {} : { isActive: true }) },
+    where: { restaurantId: restaurant.id, ...(includeHidden ? {} : { isActive: true, ...(forPos ? {} : { hideFromEcommerce: false }) }) },
     orderBy: { position: "asc" },
     select: {
       id: true, name: true, position: true, isActive: true,
       dishes: {
         // hideFromOrdering: platos ocultos de "Pedidos online" no se muestran en la tienda.
         // includeHidden (gestión de carta) sí los trae, pero nunca los borrados.
-        where: includeHidden ? { deletedAt: null } : { isActive: true, deletedAt: null, hideFromOrdering: false, ...(fromApp ? {} : { appOnly: false }) },
+        where: includeHidden ? { deletedAt: null } : { isActive: true, deletedAt: null, ...(forPos ? {} : { hideFromOrdering: false }), ...(fromApp ? {} : { appOnly: false }) },
         orderBy: { position: "asc" },
         select: {
           id: true, categoryId: true, name: true, description: true, detailedDescription: true,
@@ -330,7 +338,7 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
             id: g.id,
             name: g.name,
             is_required: g.required || g.minSelect > 0,
-            min_select: g.minSelect,
+            min_select: g.required && g.minSelect < 1 ? 1 : g.minSelect,
             max_select: g.maxSelect,
             values: g.options.map((o) => ({
               id: o.id,
@@ -364,7 +372,7 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
         toteat_code: d.toteatProductId ?? null,
         // Oculto para el cliente: categoría inactiva, plato inactivo u oculto de
         // "Pedidos online". Solo se puebla con includeHidden (gestión de carta).
-        hidden: !cat.isActive || d.isActive === false || d.hideFromOrdering === true,
+        hidden: !cat.isActive || d.isActive === false || (!forPos && d.hideFromOrdering === true),
         diet: (d.dishDiet as StoreProduct["diet"]) || "OMNIVORE",
         option_groups: optionGroups,
         promo_id: activePromo?.id ?? null,
@@ -410,6 +418,8 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
       facebook: (restaurant as any).facebook ?? null,
       youtube: (restaurant as any).youtube ?? null,
       googleMapsUrl: (restaurant as any).googleMapsUrl ?? null,
+      lat: (restaurant as any).lat ?? null,
+      lng: (restaurant as any).lng ?? null,
       website: restaurant.website,
       contactEmail: restaurant.owner?.email ?? null,
       privacyEmail: store.privacyEmail,
@@ -450,6 +460,11 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
     },
     categories: storeCategories,
     products,
+    pages: (await prisma.ecommercePage.findMany({
+      where: { restaurantId: restaurant.id, published: true },
+      orderBy: { position: "asc" },
+      select: { id: true, slug: true, title: true, pageType: true, externalUrl: true, content: true, position: true, published: true, seoTitle: true, seoDescription: true, ogImageUrl: true },
+    })).map(p => ({ ...p, pageType: p.pageType as "external_link" | "content", content: (Array.isArray(p.content) ? p.content : []) as unknown as import("./page-blocks").PageBlock[] })),
   };
 }
 
@@ -586,7 +601,7 @@ export async function getEcommerceStorefront(key: string, opts?: { fromApp?: boo
       daily_badge: o.daily_badge !== undefined ? o.daily_badge || p.daily_badge : p.daily_badge,
     };
   });
-  return { tenant, categories: base.categories, products };
+  return { tenant, categories: base.categories, products, pages: base.pages };
 }
 
 // ═══════════════════════════════════════════════════════════

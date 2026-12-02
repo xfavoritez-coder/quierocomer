@@ -140,6 +140,7 @@ export default function CentroPedidosPage({
   const [uberQuote, setUberQuote] = useState<{ order: PosOrder; fee: number | null; surcharge: number; total: number; durationMin: number | null; quoteId: string | null; balance: number; sufficient: boolean } | null>(null);
   const [quoteLoading, setQuoteLoading] = useState<string | null>(null);
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
+  const [walletExempt, setWalletExempt] = useState(false);
   const [showWalletBalance, setShowWalletBalance] = useState(false);
 
   // Saldo prepago de delivery (gate para solicitar repartidores externos).
@@ -147,7 +148,7 @@ export default function CentroPedidosPage({
     if (!restaurantId) return;
     fetch(`/api/panel/ecommerce/delivery-wallet?restaurantId=${restaurantId}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d && typeof d.balance === "number") { setWalletBalance(d.balance); setShowWalletBalance(d.showBalance === true); } })
+      .then((d) => { if (d && typeof d.balance === "number") { setWalletBalance(d.balance); setShowWalletBalance(d.showBalance === true); setWalletExempt(d.exempt === true); } })
       .catch(() => {});
   }, [restaurantId]);
 
@@ -324,7 +325,7 @@ export default function CentroPedidosPage({
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 999, fontFamily: F, fontSize: "0.66rem", fontWeight: 700, background: live ? "rgba(34,197,94,0.12)" : "var(--adm-hover)", color: live ? GREEN : "var(--adm-text3)", flexShrink: 0, whiteSpace: "nowrap", marginTop: 2 }}>
           <Radio size={11} /> {live ? "En vivo" : "Conectando…"}
         </span>
-        {showWalletBalance && walletBalance != null && (
+        {showWalletBalance && !walletExempt && walletBalance != null && (
           <Link href="/panel/centro-pedidos/saldo" title="Saldo para delivery" style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 10px", borderRadius: 999, fontFamily: F, fontSize: "0.72rem", fontWeight: 800, textDecoration: "none", background: walletBalance <= 0 ? "rgba(239,68,68,0.12)" : "rgba(244,166,35,0.14)", color: walletBalance <= 0 ? RED : "#b45309", flexShrink: 0, whiteSpace: "nowrap", marginTop: 2 }}>
             <Wallet size={12} /> {clp(walletBalance)}
           </Link>
@@ -379,7 +380,7 @@ export default function CentroPedidosPage({
           </div>
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))", gap: 10 }}>
-            {orders.map((o) => <OrderCard key={o.id} o={o} flash={!!flash[o.id]} onAdvance={advance} onDelete={eliminar} onCourier={requestCourier} onCancelCourier={cancelCourier} courierBusy={!!courierBusy[o.id]} quoting={quoteLoading === o.id} uberEnabled={uberEnabled} pedidosyaEnabled={pedidosyaEnabled} local={local} leafletReady={leafletReady} walletBalance={walletBalance} />)}
+            {orders.map((o) => <OrderCard key={o.id} o={o} flash={!!flash[o.id]} onAdvance={advance} onDelete={eliminar} onCourier={requestCourier} onCancelCourier={cancelCourier} courierBusy={!!courierBusy[o.id]} quoting={quoteLoading === o.id} uberEnabled={uberEnabled} pedidosyaEnabled={pedidosyaEnabled} local={local} leafletReady={leafletReady} walletBalance={walletBalance} walletExempt={walletExempt} />)}
           </div>
         )
       ) : (() => {
@@ -431,7 +432,7 @@ export default function CentroPedidosPage({
               </div>
             ) : (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))", gap: 10, alignItems: "start" }}>
-                {items.map((o) => <OrderCard key={o.id} o={o} flash={!!flash[o.id]} onAdvance={advance} onDelete={eliminar} onCourier={requestCourier} onCancelCourier={cancelCourier} courierBusy={!!courierBusy[o.id]} quoting={quoteLoading === o.id} uberEnabled={uberEnabled} pedidosyaEnabled={pedidosyaEnabled} local={local} leafletReady={leafletReady} walletBalance={walletBalance} />)}
+                {items.map((o) => <OrderCard key={o.id} o={o} flash={!!flash[o.id]} onAdvance={advance} onDelete={eliminar} onCourier={requestCourier} onCancelCourier={cancelCourier} courierBusy={!!courierBusy[o.id]} quoting={quoteLoading === o.id} uberEnabled={uberEnabled} pedidosyaEnabled={pedidosyaEnabled} local={local} leafletReady={leafletReady} walletBalance={walletBalance} walletExempt={walletExempt} />)}
               </div>
             )}
           </>
@@ -558,7 +559,7 @@ function CourierMiniMap({ orderId, courier, local, dropoff, leafletReady }: { or
   );
 }
 
-function OrderCard({ o, flash, onAdvance, onDelete, onCourier, onCancelCourier, courierBusy, quoting = false, uberEnabled = true, pedidosyaEnabled = true, local, leafletReady = false, walletBalance = null }: { o: PosOrder; flash: boolean; onAdvance: (o: PosOrder, s: Stage) => void; onDelete: (o: PosOrder) => void; onCourier: (o: PosOrder, p: "uber" | "pedidosya") => void; onCancelCourier: (o: PosOrder) => void; courierBusy?: boolean; quoting?: boolean; uberEnabled?: boolean; pedidosyaEnabled?: boolean; local?: { lat: number | null; lng: number | null }; leafletReady?: boolean; walletBalance?: number | null }) {
+function OrderCard({ o, flash, onAdvance, onDelete, onCourier, onCancelCourier, courierBusy, quoting = false, uberEnabled = true, pedidosyaEnabled = true, local, leafletReady = false, walletBalance = null, walletExempt = false }: { o: PosOrder; flash: boolean; onAdvance: (o: PosOrder, s: Stage) => void; onDelete: (o: PosOrder) => void; onCourier: (o: PosOrder, p: "uber" | "pedidosya") => void; onCancelCourier: (o: PosOrder) => void; courierBusy?: boolean; quoting?: boolean; uberEnabled?: boolean; pedidosyaEnabled?: boolean; local?: { lat: number | null; lng: number | null }; leafletReady?: boolean; walletBalance?: number | null; walletExempt?: boolean }) {
   const badge = saleBadge(o);
   const acts = nextActions(o);
   const canceled = o.posStatus === "canceled";
@@ -759,7 +760,7 @@ function OrderCard({ o, flash, onAdvance, onDelete, onCourier, onCancelCourier, 
         </div>
         );
       })() : canRequestCourier ? (
-        (walletBalance != null && walletBalance <= 0) ? (
+        (!walletExempt && walletBalance != null && walletBalance <= 0) ? (
           <div style={{ marginTop: 8, padding: "9px 10px", borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca" }}>
             <span style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 800, color: "#dc2626", marginBottom: 2 }}>Sin saldo para delivery</span>
             <span style={{ fontFamily: FB, fontSize: "0.68rem", color: "var(--adm-text2)" }}>Recarga para solicitar repartidores. </span>

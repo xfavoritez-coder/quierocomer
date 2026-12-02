@@ -5,6 +5,25 @@ import type { StorefrontData, StoreProduct, StoreCategory } from '@/lib/ecommerc
 import type { AccompConfig } from '@/lib/ecommerce/accompaniments'
 import AccompanimentsSection from '@/components/ecommerce/AccompanimentsSection'
 
+// Cache de la config del POS (carta compartida + venta rápida) para que el modal la
+// precargue y el selector de carta esté presente desde el primer render (sin salto).
+type PosOrderCfg = { sellsMenuFromRestaurantId: string | null; crossMenuAttributeToOwner: boolean; quickSaleAskName: boolean }
+const posOrderCfgCache = new Map<string, PosOrderCfg>()
+export function prefetchPosOrderConfig(restaurantId: string) {
+  if (!restaurantId || posOrderCfgCache.has(restaurantId)) return
+  fetch(`/api/panel/ecommerce/pos-orders/settings?restaurantId=${restaurantId}`, { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : null))
+    .then(d => {
+      if (!d?.config) return
+      posOrderCfgCache.set(restaurantId, {
+        sellsMenuFromRestaurantId: typeof d.config.sellsMenuFromRestaurantId === 'string' ? d.config.sellsMenuFromRestaurantId : null,
+        crossMenuAttributeToOwner: !!d.config.crossMenuAttributeToOwner,
+        quickSaleAskName: !!d.config.quickSaleAskName,
+      })
+    })
+    .catch(() => {})
+}
+
 // ── Types ──────────────────────────────────────────────────
 interface CartItem {
   key: string
@@ -18,6 +37,11 @@ interface CartItem {
   comment: string
   courtesy: boolean
   addedAt: string
+  // Carta de origen del ítem: id del local dueño de la carta (null = carta de este local).
+  menuRestaurantId?: string | null
+  // Nombre + favicon de la marca de origen (para el pill, sin depender de permisos).
+  menuBrandName?: string | null
+  menuBrandLogo?: string | null
 }
 interface CartOption { group_id: string; group_name: string; value_id: string; value: string; price_delta: number }
 
@@ -56,12 +80,53 @@ interface Props {
 
 // ── Main Component ──────────────────────────────────────────
 export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tableLabel, existingOrderId, covers: initCovers, garzon: initGarzon, onClientInfo }: Props) {
-  const { categories, products } = data
   const [view, setView] = useState<View>('order')
   const [saleType, setSaleType] = useState<SaleType>('QUICK')
   const [cart, setCart] = useState<CartItem[]>([])
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
+  // Venta rápida: pedir (opcional) el nombre del cliente si el local lo activó en
+  // Configuración → Pedidos (centroPedidosConfig.quickSaleAskName).
+  const cfg0 = posOrderCfgCache.get(restaurantId)
+  const [quickAskName, setQuickAskName] = useState(cfg0?.quickSaleAskName ?? false)
+  // Carta compartida: este local también vende la carta de otro local del dueño.
+  const [sharedMenuRestId, setSharedMenuRestId] = useState<string | null>(cfg0?.sellsMenuFromRestaurantId ?? null)
+  const [sharedMenuName, setSharedMenuName] = useState<string>('')
+  const [crossAttributeToOwner, setCrossAttributeToOwner] = useState(cfg0?.crossMenuAttributeToOwner ?? false)
+  const [sharedData, setSharedData] = useState<StorefrontData | null>(null)
+  const [menuSource, setMenuSource] = useState<'self' | 'shared'>('self')
+  useEffect(() => {
+    let alive = true
+    fetch(`/api/panel/ecommerce/pos-orders/settings?restaurantId=${restaurantId}`, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (!alive || !d?.config) return
+        setQuickAskName(!!d.config.quickSaleAskName)
+        setCrossAttributeToOwner(!!d.config.crossMenuAttributeToOwner)
+        const other = typeof d.config.sellsMenuFromRestaurantId === 'string' ? d.config.sellsMenuFromRestaurantId : null
+        setSharedMenuRestId(other)
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [restaurantId])
+  // Carga la carta compartida (categorías + productos) del otro local.
+  useEffect(() => {
+    if (!sharedMenuRestId) { setSharedData(null); return }
+    let alive = true
+    fetch(`/api/panel/ecommerce/menu?restaurantId=${sharedMenuRestId}&forRestaurantId=${restaurantId}&forPos=1`, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then((d: StorefrontData | null) => { if (alive && d) { setSharedData(d); setSharedMenuName((d.tenant as { name?: string }).name || 'Otra carta') } })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [sharedMenuRestId])
+  // Carta activa (propia o compartida) para el buscador/categorías.
+  const activeData = (menuSource === 'shared' && sharedData) ? sharedData : data
+  const { categories, products } = activeData
+  const itemMenuRestId = menuSource === 'shared' ? sharedMenuRestId : null
+  // Marca de origen (nombre + favicon) para etiquetar los ítems de la carta compartida.
+  const sharedTenant = sharedData?.tenant as { name?: string; branchName?: string | null; faviconUrl?: string | null } | undefined
+  const sharedBrandLabel = sharedTenant ? (sharedTenant.name || sharedMenuName) : sharedMenuName
+  const sharedBrandLogo = sharedTenant?.faviconUrl ?? null
   const [address, setAddress] = useState('')
   const [addressRef, setAddressRef] = useState('')
   // Autocompletado de dirección (Google vía /api/geo/search, con fallback OSM).
@@ -75,6 +140,9 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const custTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const nameAutofilled = useRef(false)
   const [payMethod, setPayMethod] = useState<PayMethod>('efectivo')
+  // Efectivo: con cuánto paga el cliente (para el vuelto) o "efectivo justo".
+  const [cashPaysWith, setCashPaysWith] = useState('')
+  const [cashExact, setCashExact] = useState(false)
   const [deliveryFee, setDeliveryFee] = useState(0)
   const [deliveryMsg, setDeliveryMsg] = useState('')
   const [deliveryLoading, setDeliveryLoading] = useState(false)
@@ -198,7 +266,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   // ── Cart actions ──────────────────────────────────────────
   const addToCart = useCallback((p: StoreProduct, qty = 1, options: CartOption[] = []) => {
     const optDelta = options.reduce((s, o) => s + o.price_delta, 0)
-    const existing = cart.find(i => i.product_id === p.id && i.options.length === 0 && options.length === 0)
+    const existing = cart.find(i => i.product_id === p.id && i.options.length === 0 && options.length === 0 && (i.menuRestaurantId ?? null) === (itemMenuRestId ?? null))
     if (existing) {
       setCart(prev => prev.map(i => i.key === existing.key ? { ...i, quantity: i.quantity + qty } : i))
     } else {
@@ -207,9 +275,12 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
         base_price: p.price, unit_price: p.price + optDelta,
         quantity: qty, toteat_code: p.toteat_code,
         options, comment: '', courtesy: false, addedAt: new Date().toISOString(),
+        menuRestaurantId: itemMenuRestId,
+        menuBrandName: itemMenuRestId ? sharedBrandLabel : null,
+        menuBrandLogo: itemMenuRestId ? sharedBrandLogo : null,
       }])
     }
-  }, [cart])
+  }, [cart, itemMenuRestId, sharedBrandLabel, sharedBrandLogo])
 
   const removeFromCart = useCallback((key: string) => {
     setCart(prev => prev.filter(i => i.key !== key))
@@ -231,7 +302,8 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
         const items = cart.map(i => ({
           product_id: i.product_id, name: i.name, unit_price: i.unit_price,
           quantity: i.quantity, comment: i.comment, courtesy: i.courtesy, options: i.options,
-          addedAt: i.addedAt,
+          addedAt: i.addedAt, menu_restaurant_id: i.menuRestaurantId ?? null,
+          menu_brand_name: i.menuBrandName ?? null, menu_brand_logo: i.menuBrandLogo ?? null,
         }))
         const res = existingOrderId
           ? await fetch('/api/panel/ecommerce/pos-orders', {
@@ -256,19 +328,24 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           restaurantId,
-          customerName: saleType === 'QUICK' ? '' : customerName.trim(),
+          customerName: saleType === 'QUICK' ? (quickAskName ? customerName.trim() : '') : customerName.trim(),
           customerPhone: saleType === 'QUICK' ? '' : customerPhone.trim(),
           orderType: saleType,
           deliveryAddress: saleType === 'DELIVERY' ? [address, addressRef].filter(Boolean).join(', ') : null,
           paymentMethod: saleType === 'QUICK' ? 'efectivo' : (payMethod === 'debito' || payMethod === 'credito' ? 'tarjeta' : payMethod),
+          // Efectivo (no QUICK): con cuánto paga el cliente / monto justo → para el vuelto del motorista.
+          ...(saleType !== 'QUICK' && payMethod === 'efectivo' ? { cashPaysWith: !cashExact && Number(cashPaysWith) > 0 ? Number(cashPaysWith) : null, cashExact } : {}),
           discount,
           deliveryFee: fee,
           notes: accomNote || null,
           posNative: true,
+          // Carta compartida: atribución de las ventas de otra carta (por ítem).
+          crossMenuAttributeToOwner: crossAttributeToOwner,
           items: cart.map(i => ({
             product_id: i.product_id, name: i.name, unit_price: i.unit_price,
             quantity: i.quantity, toteat_code: i.toteat_code, comment: i.comment,
-            courtesy: i.courtesy, options: i.options,
+            courtesy: i.courtesy, options: i.options, menu_restaurant_id: i.menuRestaurantId ?? null,
+            menu_brand_name: i.menuBrandName ?? null, menu_brand_logo: i.menuBrandLogo ?? null,
           })),
         }),
       })
@@ -328,6 +405,17 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
               }}
             >{icon}{label}</button>
           ))}
+        </div>
+      )}
+
+      {/* Venta rápida: nombre del cliente (opcional, si el local lo activó) */}
+      {!isMesa && saleType === 'QUICK' && quickAskName && (
+        <div>
+          <label style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: 'var(--ink-3)', display: 'block', marginBottom: 4 }}>
+            Nombre del cliente <span style={{ fontWeight: 500, color: 'var(--ink-4, var(--ink-3))' }}>(opcional)</span>
+          </label>
+          <input value={customerName} onChange={e => setCustomerName(e.target.value)} placeholder="Nombre del cliente"
+            style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1.5px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', fontFamily: F, fontSize: 14, outline: 'none', boxSizing: 'border-box' }} />
         </div>
       )}
 
@@ -416,11 +504,44 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
           {/* Payment */}
           <div>
             <label style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>Medio de pago</label>
+            {/* Efectivo: fila completa (al elegirlo aparece el cuadro de "con cuánto paga") */}
+            <button onClick={() => setPayMethod('efectivo')}
+              style={{
+                width: '100%', padding: '9px 6px', borderRadius: 8, fontFamily: F, fontSize: 12, fontWeight: 700, cursor: 'pointer', marginBottom: 5,
+                border: payMethod === 'efectivo' ? `2px solid ${AMBER}` : '1.5px solid var(--line)',
+                background: payMethod === 'efectivo' ? `${AMBER}12` : 'var(--surface)',
+                color: payMethod === 'efectivo' ? AMBER : 'var(--ink-3)',
+              }}
+            >Efectivo</button>
+            {payMethod === 'efectivo' && (
+              <div style={{ padding: 10, borderRadius: 8, border: '1.5px solid var(--line)', background: 'var(--surface-2, var(--surface))', marginBottom: 5, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: F, fontSize: 13, fontWeight: 600, color: 'var(--ink-2)', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={cashExact} onChange={e => { setCashExact(e.target.checked); if (e.target.checked) setCashPaysWith('') }} style={{ width: 16, height: 16, accentColor: AMBER }} />
+                  Paga con el monto justo (sin vuelto)
+                </label>
+                {!cashExact && (
+                  <>
+                    <label style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: 'var(--ink-3)' }}>¿Con cuánto paga? <span style={{ fontWeight: 500 }}>(opcional, para el vuelto)</span></label>
+                    <div style={{ display: 'flex', alignItems: 'center', borderRadius: 8, border: '1.5px solid var(--line)', background: 'var(--surface)', overflow: 'hidden' }}>
+                      <span style={{ paddingLeft: 12, paddingRight: 4, fontFamily: F, fontSize: 14, color: 'var(--ink-3)' }}>$</span>
+                      <input value={cashPaysWith ? Number(cashPaysWith).toLocaleString('es-CL') : ''} onChange={e => setCashPaysWith(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder="20.000"
+                        style={{ flex: 1, padding: '9px 12px 9px 0', border: 'none', background: 'transparent', color: 'var(--ink)', fontFamily: F, fontSize: 14, outline: 'none', minWidth: 0 }} />
+                    </div>
+                    {Number(cashPaysWith) > 0 && (
+                      Number(cashPaysWith) >= total
+                        ? <span style={{ fontFamily: F, fontSize: 12, fontWeight: 700, color: 'var(--jade)' }}>Vuelto: ${(Number(cashPaysWith) - total).toLocaleString('es-CL')}</span>
+                        : <span style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: '#ef4444' }}>El monto es menor al total (${total.toLocaleString('es-CL')})</span>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+            {/* Débito / Crédito / Transferencia */}
             <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-              {([['efectivo', 'Efectivo'], ['debito', 'Debito'], ['credito', 'Credito'], ['transferencia', 'Transferencia']] as [PayMethod, string][]).map(([m, label]) => (
+              {([['debito', 'Debito'], ['credito', 'Credito'], ['transferencia', 'Transferencia']] as [PayMethod, string][]).map(([m, label]) => (
                 <button key={m} onClick={() => setPayMethod(m)}
                   style={{
-                    flex: '1 1 calc(50% - 4px)', padding: '8px 6px', borderRadius: 8, fontFamily: F, fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                    flex: '1 1 calc(33.33% - 4px)', padding: '8px 6px', borderRadius: 8, fontFamily: F, fontSize: 12, fontWeight: 600, cursor: 'pointer',
                     border: payMethod === m ? `2px solid ${AMBER}` : '1.5px solid var(--line)',
                     background: payMethod === m ? `${AMBER}12` : 'var(--surface)',
                     color: payMethod === m ? AMBER : 'var(--ink-3)',
@@ -581,7 +702,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
           <button onClick={canSubmit ? submit : undefined}
             style={{
               width: '100%', padding: '15px', borderRadius: 16, border: 'none',
-              background: canSubmit ? AMBER : '#e5e7eb', color: canSubmit ? '#fff' : '#9ca3af',
+              background: canSubmit ? AMBER : '#d1d5db', color: canSubmit ? '#fff' : '#4b5563',
               fontFamily: F, fontSize: 16, fontWeight: 800, cursor: canSubmit ? 'pointer' : 'default',
               opacity: sending ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9,
               boxShadow: canSubmit ? `0 10px 24px -12px ${AMBER}` : 'none',
@@ -601,6 +722,25 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   // ── PRODUCTS VIEW ──────────────────────────────────────────
   const productsPanel = (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+      {/* Selector de carta: este local vs la carta compartida de otro local. Se muestra
+          apenas se sabe que hay carta compartida (tras cargar la config), con el botón de
+          la otra carta deshabilitado hasta que termine de cargar (evita que "aparezca de
+          repente" al final y mueva el layout). */}
+      {sharedMenuRestId && (
+        <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginBottom: 10 }}>
+          {([['self', (data.tenant as { name?: string }).name || 'Este local', true], ['shared', sharedMenuName || 'Otra carta', !!sharedData]] as ['self' | 'shared', string, boolean][]).map(([m, label, ready]) => (
+            <button key={m} disabled={!ready} onClick={() => { if (!ready) return; setMenuSource(m); setActiveCat(null); setSearch('') }}
+              style={{
+                flex: 1, padding: '8px 6px', borderRadius: 8, fontFamily: F, fontSize: 12.5, fontWeight: 700, cursor: ready ? 'pointer' : 'default',
+                border: menuSource === m ? `2px solid ${AMBER}` : '1.5px solid var(--line)',
+                background: menuSource === m ? `${AMBER}12` : 'var(--surface)',
+                color: menuSource === m ? AMBER : 'var(--ink-2)', opacity: ready ? 1 : 0.5,
+                whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+              }}
+            >{m === 'shared' && !sharedData ? 'Cargando carta…' : label}</button>
+          ))}
+        </div>
+      )}
       {/* Search */}
       <div style={{ position: 'relative', marginBottom: 10, flexShrink: 0 }}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
@@ -814,12 +954,12 @@ function ModifiersOverlay({ product, groups, onAdd, onClose }: {
       onClick={onClose}>
       <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 16, width: '100%', maxWidth: 400, maxHeight: '85vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 60px rgba(0,0,0,.2)' }}>
         {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '16px 18px', borderBottom: '1px solid #e5e7eb' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '16px 18px', borderBottom: '1px solid #d1d5db' }}>
           <div style={{ flex: 1, minWidth: 0, paddingRight: 12 }}>
             <h2 style={{ fontFamily: F, fontSize: 16, fontWeight: 800, color: '#111', margin: 0 }}>{product.name}</h2>
-            {product.description && <p style={{ fontFamily: F, fontSize: 12, color: '#6b7280', margin: '2px 0 0' }}>{product.description}</p>}
+            {product.description && <p style={{ fontFamily: F, fontSize: 12, color: '#4b5563', margin: '2px 0 0' }}>{product.description}</p>}
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', padding: 2 }}>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#4b5563', padding: 2 }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
         </div>
@@ -830,19 +970,19 @@ function ModifiersOverlay({ product, groups, onAdd, onClose }: {
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                 <span style={{ fontFamily: F, fontSize: 14, fontWeight: 700, color: '#111' }}>{g.name}</span>
                 {g.is_required && <span style={{ fontSize: 10, fontWeight: 700, color: '#ef4444', background: '#fef2f2', padding: '1px 6px', borderRadius: 4 }}>Requerido</span>}
-                {g.max_select > 1 && <span style={{ fontSize: 11, color: '#9ca3af' }}>Max {g.max_select}</span>}
+                {g.max_select > 1 && <span style={{ fontSize: 11, color: '#4b5563' }}>Max {g.max_select}</span>}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {(g.values ?? []).map(v => {
                   const checked = (selected[g.id] ?? []).includes(v.id)
                   return (
                     <button key={v.id} onClick={() => toggle(g.id, g.max_select, v.id)}
-                      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 8, cursor: 'pointer', textAlign: 'left', border: checked ? `2px solid ${AMBER}` : '1.5px solid #e5e7eb', background: checked ? `${AMBER}08` : '#fff' }}>
+                      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 8, cursor: 'pointer', textAlign: 'left', border: checked ? `2px solid ${AMBER}` : '1.5px solid #d1d5db', background: checked ? `${AMBER}08` : '#fff' }}>
                       <span style={{ width: 16, height: 16, borderRadius: '50%', border: `2px solid ${checked ? AMBER : '#d1d5db'}`, background: checked ? AMBER : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                         {checked && <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#fff' }} />}
                       </span>
                       <span style={{ flex: 1, fontFamily: F, fontSize: 13, color: '#111' }}>{v.name}</span>
-                      {v.price_delta !== 0 && <span style={{ fontFamily: MONO, fontSize: 12, color: '#6b7280' }}>{v.price_delta > 0 ? '+' : ''}{clp(v.price_delta)}</span>}
+                      {v.price_delta !== 0 && <span style={{ fontFamily: MONO, fontSize: 12, color: '#4b5563' }}>{v.price_delta > 0 ? '+' : ''}{clp(v.price_delta)}</span>}
                     </button>
                   )
                 })}
@@ -851,14 +991,14 @@ function ModifiersOverlay({ product, groups, onAdd, onClose }: {
           ))}
         </div>
         {/* Footer */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', borderTop: '1px solid #e5e7eb' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', borderTop: '1px solid #d1d5db' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <button onClick={() => setQty(q => Math.max(1, q - 1))} style={{ width: 30, height: 30, borderRadius: 8, border: '1px solid #e5e7eb', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: '#6b7280' }}>−</button>
+            <button onClick={() => setQty(q => Math.max(1, q - 1))} style={{ width: 30, height: 30, borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: '#4b5563' }}>−</button>
             <span style={{ width: 24, textAlign: 'center', fontFamily: F, fontWeight: 800, fontSize: 15 }}>{qty}</span>
-            <button onClick={() => setQty(q => q + 1)} style={{ width: 30, height: 30, borderRadius: 8, border: '1px solid #e5e7eb', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: '#6b7280' }}>+</button>
+            <button onClick={() => setQty(q => q + 1)} style={{ width: 30, height: 30, borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: '#4b5563' }}>+</button>
           </div>
           <button onClick={() => { if (canAdd) onAdd(optionsFlat, qty) }} disabled={!canAdd}
-            style={{ flex: 1, padding: '11px', borderRadius: 10, border: 'none', fontFamily: F, fontSize: 14, fontWeight: 800, cursor: canAdd ? 'pointer' : 'default', background: canAdd ? AMBER : '#e5e7eb', color: canAdd ? '#fff' : '#9ca3af' }}>
+            style={{ flex: 1, padding: '11px', borderRadius: 10, border: 'none', fontFamily: F, fontSize: 14, fontWeight: 800, cursor: canAdd ? 'pointer' : 'default', background: canAdd ? AMBER : '#d1d5db', color: canAdd ? '#fff' : '#4b5563' }}>
             {canAdd ? `Agregar — ${clp(unitPrice * qty)}` : 'Selecciona una opcion'}
           </button>
         </div>

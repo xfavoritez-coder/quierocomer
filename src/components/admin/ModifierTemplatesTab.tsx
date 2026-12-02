@@ -14,7 +14,7 @@ const LBL: React.CSSProperties = { fontFamily: F, fontSize: "0.68rem", color: "v
 const INP: React.CSSProperties = { width: "100%", padding: "8px 10px", background: "var(--adm-input)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box" as const };
 
 interface Option { id: string; name: string; description?: string | null; imageUrl?: string | null; priceAdjustment: number; isDefault: boolean; isHidden?: boolean; position: number; }
-interface Group { id: string; name: string; required: boolean; minSelect: number; maxSelect: number; position: number; options: Option[]; }
+interface Group { id: string; name: string; required: boolean; minSelect: number; maxSelect: number; position: number; showOptionFinalPrice?: boolean; options: Option[]; }
 interface Template { id: string; name: string; groups: Group[]; dishes: { id: string; name: string }[]; }
 interface DishRef { id: string; name: string; categoryId?: string; categoryName?: string; }
 
@@ -470,6 +470,13 @@ export default function ModifierTemplatesTab({ restaurantId }: Props) {
                             >
                               {[1,2,3,4,5,6,7,8,10].map(n => <option key={n} value={n}>{n}</option>)}
                             </select>
+                            <button
+                              onClick={() => updateGroup(template.id, group.id, { showOptionFinalPrice: !group.showOptionFinalPrice })}
+                              title="Mostrar precios por modificador: en la Carta QR oculta el precio base del producto y muestra el precio final (base + recargo) de cada opción de este grupo."
+                              style={{ padding: "2px 8px", borderRadius: 6, border: "none", fontSize: "0.62rem", fontFamily: F, fontWeight: 600, cursor: "pointer", background: group.showOptionFinalPrice ? "rgba(244,166,35,0.12)" : "var(--adm-card)", color: group.showOptionFinalPrice ? GOLD : "var(--adm-text3)" }}
+                            >
+                              {group.showOptionFinalPrice ? "💲 Precio final en carta" : "💲 Recargo (+) en carta"}
+                            </button>
                           </>
                         )}
                         <button onClick={() => deleteGroup(template.id, group.id)} style={{ padding: "2px 8px", background: "rgba(239,68,68,0.06)", border: "none", borderRadius: 6, fontSize: "0.62rem", fontFamily: F, color: "#ef4444", cursor: "pointer", fontWeight: 600 }}>Eliminar</button>

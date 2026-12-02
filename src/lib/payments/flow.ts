@@ -12,12 +12,13 @@ export interface FlowSettings {
   env?: "sandbox" | "production";
   apiKey?: string;
   secretKey?: string;
+  paymentMethod?: string; // ID del medio en Flow; "9" = todos (default)
 }
 
 /** Lee las credenciales de Flow del restaurante. */
 export function flowSettingsFor(restaurant: { ecommerceConfig?: unknown } | null): FlowSettings {
   const f = parseEcommerceConfig(restaurant?.ecommerceConfig).flow || {};
-  return { env: f.env === "production" ? "production" : "sandbox", apiKey: f.apiKey, secretKey: f.secretKey };
+  return { env: f.env === "production" ? "production" : "sandbox", apiKey: f.apiKey, secretKey: f.secretKey, paymentMethod: f.paymentMethod };
 }
 
 /** Firma HMAC-SHA256 de los params (ordenados key+value concatenados). */
@@ -66,7 +67,9 @@ export async function flowInit(
     urlConfirmation,
     urlReturn,
     currency: "CLP",
-    paymentMethod: "9", // todos los medios
+    // "9" = todos los medios (default). Un ID específico (ej. "147" = Flow Pay:
+    // tarjetas + Apple Pay + Google Pay) lleva al cliente directo a ese medio.
+    paymentMethod: settings.paymentMethod?.trim() || "9",
   };
   params.s = sign(params, secret);
 

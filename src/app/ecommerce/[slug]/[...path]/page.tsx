@@ -78,6 +78,42 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     }
   }
 
+  // Página custom (si path[0] matchea un page slug)
+  if (path.length === 1 && data.pages) {
+    const customPage = data.pages.find((p) => p.slug === path[0]);
+    if (customPage) {
+      // Auto-generar descripción del contenido si no hay override
+      let autoDesc = "";
+      if (!customPage.seoDescription && customPage.pageType === "content" && Array.isArray(customPage.content)) {
+        for (const block of customPage.content) {
+          if (block.type === "text") {
+            const text = [block.data.heading, block.data.body].filter(Boolean).join(". ");
+            if (text) { autoDesc = text.replace(/<[^>]*>/g, "").slice(0, 160); break; }
+          }
+        }
+      }
+      // Auto-generar og:image de la primera imagen del contenido
+      let autoImage: string | null = null;
+      if (!customPage.ogImageUrl && customPage.pageType === "content" && Array.isArray(customPage.content)) {
+        const imgBlock = customPage.content.find((b: any) => b.type === "image" && b.data?.url);
+        if (imgBlock) autoImage = (imgBlock as any).data.url;
+      }
+      const pgTitle = customPage.seoTitle || `${customPage.title} · ${tenant.name}`;
+      const pgDesc = customPage.seoDescription || autoDesc || `${customPage.title} - ${tenant.name}`;
+      const ogImg = customPage.ogImageUrl || autoImage;
+      const pgOgImages = [
+        ...(ogImg ? [{ url: ogImg, width: 1200, height: 630, alt: customPage.title }] : []),
+        ...(iconUrl ? [{ url: iconUrl, width: 400, height: 400, alt: tenant.name }] : []),
+      ];
+      return {
+        title: pgTitle, description: pgDesc,
+        ...(iconUrl ? { icons: { icon: iconUrl, shortcut: iconUrl, apple: iconUrl } } : {}),
+        openGraph: { title: pgTitle, description: pgDesc, images: pgOgImages, type: "website" },
+        twitter: { card: "summary_large_image", title: pgTitle, description: pgDesc },
+      };
+    }
+  }
+
   // Buscar el producto por slug
   const product = data.products.find((p) => slugify(p.name) === productSlug);
   const productImage = product?.image_url && /^https?:\/\//i.test(product.image_url) ? product.image_url : null;
@@ -173,11 +209,15 @@ export default async function EcommerceProductPage({ params }: { params: Promise
   const appSync = <>{<AppFlagSync active={fromApp} />}{fromApp && <AppPushRegister restaurantId={data.tenant.id} />}{fromApp && <AppPushOptIn restaurantId={data.tenant.id} brandColor={data.tenant.primaryColor} />}</>;
   const jsonLd = <StoreJsonLd tenant={data.tenant} categories={data.categories} products={data.products} />;
 
+  // Detectar si path[0] es un page slug custom
+  const RESERVED = new Set(["checkout", "privacidad", "tags", "locales", "local"]);
+  const initialPageSlug = path.length === 1 && !RESERVED.has(path[0]) && data.pages?.some(p => p.slug === path[0]) ? path[0] : undefined;
+
   if (data.tenant.theme === "modern") {
-    return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}<ModernStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} initialProductSlug={productSlug} /></>;
+    return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}<ModernStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} initialProductSlug={initialPageSlug ? undefined : productSlug} pages={data.pages} initialPageSlug={initialPageSlug} /></>;
   }
   if (data.tenant.theme === "impact") {
-    return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}<ImpactStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} initialProductSlug={productSlug} /></>;
+    return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}<ImpactStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} initialProductSlug={initialPageSlug ? undefined : productSlug} pages={data.pages} initialPageSlug={initialPageSlug} /></>;
   }
-  return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}<StoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} initialProductSlug={productSlug} /></>;
+  return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}<StoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} initialProductSlug={initialPageSlug ? undefined : productSlug} pages={data.pages} initialPageSlug={initialPageSlug} /></>;
 }

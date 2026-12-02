@@ -4,12 +4,14 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import PosHeader from '../../components/PosHeader'
+import { usePosSectionGuard } from '../../lib/usePosGuard'
 import {
   isOrderSoundEnabled, setOrderSoundEnabled, primeOrderSound, playOrderAlert,
   getOrderSoundType, setOrderSoundType, SOUND_OPTIONS, type SoundType,
 } from '../../lib/orderSound'
 
 export default function PosSonidoPage() {
+  usePosSectionGuard('config') // bloqueo por URL (Configuración)
   const router = useRouter()
   const [soundOn, setSoundOn] = useState(isOrderSoundEnabled())
   const [soundType, setSoundTypeState] = useState<SoundType>(getOrderSoundType())

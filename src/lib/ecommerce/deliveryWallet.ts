@@ -1,5 +1,23 @@
 import { prisma } from "@/lib/prisma";
 import { getPlatformSetting, setPlatformSetting } from "@/lib/platformSettings";
+import { parseEcommerceConfig } from "./config";
+
+/** ¿El local está EXENTO de saldo? ("No requiere saldo": paga los couriers
+ *  directo con su propio contrato, no se le exige ni cobra el prepago). */
+export async function isWalletExempt(restaurantId: string): Promise<boolean> {
+  const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ecommerceConfig: true } });
+  return parseEcommerceConfig(r?.ecommerceConfig).deliveryWalletExempt === true;
+}
+
+/** Activa/desactiva la exención de saldo. Escribe SOLO el flag en el JSON de
+ *  ecommerceConfig, preservando el resto (incluidos los secretos cifrados). */
+export async function setWalletExempt(restaurantId: string, exempt: boolean): Promise<void> {
+  const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ecommerceConfig: true } });
+  const raw = (r?.ecommerceConfig && typeof r.ecommerceConfig === "object" && !Array.isArray(r.ecommerceConfig))
+    ? { ...(r.ecommerceConfig as Record<string, unknown>) } : {};
+  raw.deliveryWalletExempt = exempt;
+  await prisma.restaurant.update({ where: { id: restaurantId }, data: { ecommerceConfig: raw as object } });
+}
 
 /** Datos bancarios globales a los que los restaurantes transfieren para recargar saldo. */
 export interface WalletBank {
@@ -48,6 +66,8 @@ export async function chargeWallet(
 ): Promise<{ ok: boolean; insufficient?: boolean; balance: number }> {
   const amt = Math.max(0, Math.round(amount || 0));
   if (amt === 0) return { ok: true, balance: await getBalance(restaurantId) };
+  // Local exento: no requiere saldo ni se le cobra (paga el courier directo).
+  if (await isWalletExempt(restaurantId)) return { ok: true, balance: await getBalance(restaurantId) };
   // Decremento condicional: solo pasa si el saldo alcanza.
   const res = await prisma.restaurant.updateMany({
     where: { id: restaurantId, deliveryBalance: { gte: amt } },
@@ -88,6 +108,8 @@ export async function refundWallet(
 ): Promise<void> {
   const amt = Math.max(0, Math.round(amount || 0));
   if (!amt) return;
+  // Local exento: nunca se le cobró, así que no hay nada que reembolsar.
+  if (await isWalletExempt(restaurantId)) return;
   const r = await prisma.restaurant.update({
     where: { id: restaurantId },
     data: { deliveryBalance: { increment: amt } },

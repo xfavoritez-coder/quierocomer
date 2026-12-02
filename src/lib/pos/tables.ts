@@ -158,6 +158,18 @@ export async function removeSector(restaurantId: string, sectorId: string): Prom
   await setSectorsRemote(restaurantId, rows)
 }
 
+/** Mueve un sector arriba o abajo en el orden, conservando IDs. */
+export async function moveSector(restaurantId: string, sectorId: string, direction: 'up' | 'down'): Promise<void> {
+  const current = await currentSectors(restaurantId)
+  const sorted = [...current].sort((a, b) => a.position - b.position)
+  const idx = sorted.findIndex(s => s.id === sectorId)
+  if (idx < 0) return
+  const swapIdx = direction === 'up' ? idx - 1 : idx + 1
+  if (swapIdx < 0 || swapIdx >= sorted.length) return
+  ;[sorted[idx], sorted[swapIdx]] = [sorted[swapIdx], sorted[idx]]
+  await setSectorsRemote(restaurantId, sorted.map((s, i) => ({ ...s, position: i })))
+}
+
 export async function saveSectors(restaurantId: string, sectors: { name: string; position: number }[]): Promise<void> {
   const rows: PosSector[] = sectors.map(s => ({
     id: uuidv4(),

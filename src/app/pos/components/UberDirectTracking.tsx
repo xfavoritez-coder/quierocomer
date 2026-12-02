@@ -10,6 +10,8 @@
 // repartidor: el enlace "Ver seguimiento en vivo" (tracking_url) abre el mapa de Uber.
 import { useState } from 'react'
 import { Motorbike, Phone } from 'lucide-react'
+import { TrackingLinks, customerTrackingHref } from './TrackingLinks'
+import { courierStatusView, courierEta, courierEtaMin } from '../lib/courierStatus'
 
 // Shape del courier que guarda el webhook de Uber Direct (parseDelivery → CourierInfo).
 interface UberDirectCourier {
@@ -39,35 +41,15 @@ export function isUberDirectCourier(c: unknown): boolean {
   return typeof o.deliveryId === 'string' && (o.deliveryId as string).length > 0
 }
 
-// Estado de Uber Direct → etiqueta + color.
-function statusInfo(status?: string | null): { label: string; color: string } {
-  const s = (status || '').toLowerCase()
-  if (/delivered/.test(s)) return { label: 'Entregado', color: '#16a34a' }
-  if (/cancel|returned/.test(s)) return { label: /return/.test(s) ? 'Devuelto' : 'Cancelado', color: '#dc2626' }
-  if (/dropoff|pickup_complete/.test(s)) return { label: 'En camino', color: '#3b82f6' }
-  if (/pickup/.test(s)) return { label: 'Camino al local', color: '#8b5cf6' }
-  if (/pending/.test(s)) return { label: 'Buscando repartidor', color: '#f59e0b' }
-  return { label: 'Reparto', color: '#64748b' }
+// Estado de Uber Direct → etiqueta + color (mismo set que Delifast, vía courierStatus).
+function statusInfo(status?: string | null, opsStage?: string | null): { label: string; color: string } {
+  const v = courierStatusView('uber', status, opsStage)
+  return { label: v.label, color: v.color }
 }
 
 // eta puede venir como minutos ("12"), "HH:MM" o timestamp ISO. Devuelve "~N min" /
 // "~HH:MM" o null si no se puede interpretar o ya pasó.
-function etaLabel(eta?: string | null): string | null {
-  if (!eta) return null
-  const s = String(eta).trim()
-  if (!s) return null
-  if (/^\d+$/.test(s)) { const m = Number(s); return m > 0 ? `~${m} min` : null }
-  const t = Date.parse(s.includes('T') || /[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s.replace(' ', 'T'))
-  if (Number.isFinite(t)) {
-    const mins = Math.round((t - Date.now()) / 60000)
-    if (mins > 0 && mins < 600) {
-      try { return '~' + new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Santiago' }).format(new Date(t)) } catch { return `~${mins} min` }
-    }
-    return null
-  }
-  const hm = s.match(/^(\d{1,2}):(\d{2})$/)
-  return hm ? `~${hm[1].padStart(2, '0')}:${hm[2]}` : null
-}
+const etaLabel = courierEta // ETA como duración relativa ("~12 min"), no una hora.
 
 function Badge({ label, color }: { label: string; color: string }) {
   return (
@@ -87,7 +69,7 @@ function PinBox({ label, pin }: { label: string; pin: string }) {
 }
 
 export default function UberDirectTracking({ order, ribbon = false }: {
-  order: { opsStage?: string; courier?: unknown }
+  order: { opsStage?: string; courier?: unknown; externalId?: string | null; trackingToken?: string | null }
   ribbon?: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -95,7 +77,7 @@ export default function UberDirectTracking({ order, ribbon = false }: {
   const c: UberDirectCourier | null = isUberDirectCourier(order.courier) ? (order.courier as UberDirectCourier) : null
   if (!c) return null
 
-  const { label: statusLbl, color } = statusInfo(c.status)
+  const { label: statusLbl, color } = statusInfo(c.status, order.opsStage)
   const delivered = /delivered/.test((c.status || '').toLowerCase())
   // ETA: hacia el cliente mientras va en camino; hacia el local antes de retirar.
   const goingToCustomer = /dropoff|pickup_complete/.test((c.status || '').toLowerCase())
@@ -161,14 +143,8 @@ export default function UberDirectTracking({ order, ribbon = false }: {
           </div>
         )}
 
-        {/* Seguimiento en vivo (mapa de Uber) */}
-        {c.trackingUrl && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <a href={c.trackingUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, color: '#3b82f6', fontWeight: 600, textDecoration: 'none' }}>
-              Ver seguimiento en vivo ↗
-            </a>
-          </div>
-        )}
+        {/* Dos enlaces: seguimiento del CLIENTE (/pedido/…) y el mapa EXTERNO de Uber. */}
+        <TrackingLinks customerHref={customerTrackingHref(order)} externalHref={c.trackingUrl || null} externalLabel="Ver seguimiento en Uber" />
       </div>
     </div>
   )
@@ -176,25 +152,30 @@ export default function UberDirectTracking({ order, ribbon = false }: {
 
 /** Pill compacto del estado de Uber Direct para la tarjeta del board. Lee order.courier
  *  (sin fetch; se refresca con el board). No renderiza nada si aún no hay courier. */
-export function UberDirectStatusPill({ order }: { order: { courier?: unknown } }) {
+export function UberDirectStatusPill({ order }: { order: { courier?: unknown; opsStage?: string } }) {
   const c: UberDirectCourier | null = isUberDirectCourier(order.courier) ? (order.courier as UberDirectCourier) : null
   if (!c) return null
 
-  const { label, color } = statusInfo(c.status)
+  const { label, color } = statusInfo(c.status, order.opsStage)
   const delivered = /delivered/.test((c.status || '').toLowerCase())
   const goingToCustomer = /dropoff|pickup_complete/.test((c.status || '').toLowerCase())
-  const eta = etaLabel(goingToCustomer ? c.eta : c.pickupEta)
-  const text = !delivered && eta ? `${label} · ${eta}` : label
+  // Yendo al cliente con ETA → "Entrega en X min" (como Delifast). Buscando → proveedor.
+  const dropMin = goingToCustomer ? courierEtaMin(c.eta) : null
+  const eta = etaLabel(c.pickupEta)
+  const text = dropMin ? `Entrega en ${dropMin} min`
+    : label === 'Buscando repartidor' ? 'Buscando Uber'
+    : (!delivered && !goingToCustomer && eta ? `${label} · ${eta}` : label)
 
   return (
     <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 5,
-      background: color + '18', color, border: `1px solid ${color}40`,
-      fontWeight: 700, fontSize: 12, borderRadius: 20, padding: '4px 10px',
-      flexShrink: 0, whiteSpace: 'nowrap',
+      display: 'inline-flex', alignItems: 'stretch', overflow: 'hidden',
+      background: 'var(--sunk)', color: 'var(--ink-2)', border: '1px solid var(--line-strong)',
+      fontWeight: 700, fontSize: 12, borderRadius: 20, flexShrink: 0, whiteSpace: 'nowrap',
     }}>
-      <Motorbike size={13} strokeWidth={2} style={{ flexShrink: 0 }} />
-      {text}
+      {/* Logo del courier a altura completa, pegado al borde izquierdo. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/couriers/uber-direct.png" alt="Uber Direct" style={{ width: 28, height: 28, objectFit: 'cover', display: 'block', flexShrink: 0 }} />
+      <span style={{ display: 'inline-flex', alignItems: 'center', padding: '0 12px 0 8px' }}>{text}</span>
     </span>
   )
 }

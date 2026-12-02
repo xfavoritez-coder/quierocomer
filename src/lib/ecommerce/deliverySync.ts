@@ -74,8 +74,40 @@ export function deliveryHandrollVendor(ecommerceConfig: unknown): string | null 
   return null;
 }
 
-/** Consulta estado + ubicación del repartidor en deliveryhandroll. null si no está o falla. */
-export async function fetchDhTracking(opts: { vendorName: string; orderNumber?: number | null; toteatOrderId?: string | null }): Promise<DhDelivery | null> {
+const last9Digits = (s: unknown): string => String(s ?? "").replace(/\D/g, "").slice(-9);
+
+/** ¿El pedido que devolvió DH es REALMENTE el de QuieroComer? DH matchea por número
+ *  (oref) y ese número se recicla entre el flujo QC-Web y el flujo regular de Hand Roll,
+ *  así que puede devolver un pedido VIEJO con el mismo número (otro cliente, otra fecha).
+ *  Validamos por teléfono (señal fuerte) y por fecha de creación (ventana amplia). */
+export function dhMatchesOrder(
+  d: DhDelivery | null,
+  expected?: { phone?: string | null; createdAt?: Date | null },
+): boolean {
+  if (!d) return false;
+  if (!expected) return true;
+  // Teléfono: si ambos existen y los últimos 9 dígitos difieren → NO es el mismo pedido.
+  const ep = last9Digits(expected.phone);
+  const dp = last9Digits((d as Record<string, unknown>).customer_phone);
+  if (ep && dp && ep !== dp) return false;
+  // Fecha: el pedido de DH nace poco después del de QC. Si difiere por >18h, es otro
+  // pedido con el mismo oref (reciclado) → descartar.
+  const created = (d as Record<string, unknown>).order_created_at;
+  if (expected.createdAt && typeof created === "string") {
+    const dhMs = Date.parse(created.replace(" ", "T"));
+    if (Number.isFinite(dhMs) && Math.abs(dhMs - expected.createdAt.getTime()) > 18 * 60 * 60 * 1000) return false;
+  }
+  return true;
+}
+
+/** Consulta estado + ubicación del repartidor en deliveryhandroll. null si no está o falla.
+ *  [expected] valida que DH devolvió EL MISMO pedido (anti-match por número reciclado). */
+export async function fetchDhTracking(opts: {
+  vendorName: string;
+  orderNumber?: number | null;
+  toteatOrderId?: string | null;
+  expected?: { phone?: string | null; createdAt?: Date | null };
+}): Promise<DhDelivery | null> {
   try {
     const params = new URLSearchParams();
     params.set("vname", dhVendorName(opts.vendorName));
@@ -86,7 +118,11 @@ export async function fetchDhTracking(opts: { vendorName: string; orderNumber?: 
     if (!res.ok) return null;
     const json = await res.json().catch(() => null);
     if (!json?.ok) return null;
-    return (json.delivery ?? null) as DhDelivery | null;
+    const delivery = (json.delivery ?? null) as DhDelivery | null;
+    // Guard anti-pedido-equivocado: si DH devolvió otro pedido (teléfono/fecha no cuadran)
+    // → tratar como "sin datos" (null) en vez de sincronizar estado/ubicación ajenos.
+    if (!dhMatchesOrder(delivery, opts.expected)) return null;
+    return delivery;
   } catch {
     return null;
   }

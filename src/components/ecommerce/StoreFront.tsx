@@ -41,6 +41,8 @@ interface Props {
   brandControls?: BrandControls;
   siblings?: BrandBranch[]; // otras sucursales de la misma marca (para mostrar en pickup)
   initialProductSlug?: string;
+  pages?: import("@/lib/ecommerce/page-blocks").EcommercePageData[];
+  initialPageSlug?: string;
 }
 
 // Muestra solo hasta la primera coma de la dirección
@@ -1032,7 +1034,9 @@ export function DeliveryModal({ tenant, primaryColor, onClose, siblings, variant
   const { closing, requestClose } = useCloseAnimation(onClose);
   const { deliveryType, deliveryAddress, confirmPickup, setDeliveryAddress } = useCartStore();
   const zones = tenant.deliveryZones;
-  const distanceMode = tenant.deliveryConfig.mode === "distance";
+  // Si modo es "zones" pero no hay zonas y sí hay polígono → fallback a distance
+  const hasPolygon = tenant.deliveryConfig.polygonIncluded.length >= 3;
+  const distanceMode = tenant.deliveryConfig.mode === "distance" || (tenant.deliveryConfig.mode === "zones" && zones.length === 0 && hasPolygon);
   const uberMode = tenant.deliveryConfig.mode === "uber";
   const mapMode = distanceMode || uberMode; // ambos usan dirección en el mapa
   const [tab, setTab] = useState<"pickup" | "delivery">(

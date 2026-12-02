@@ -9,13 +9,21 @@ const F = "var(--font-display)";
 const FB = "var(--font-body)";
 const ACCENT = "#F4A623";
 const GREEN = "#22c55e", BLUE = "#3b82f6", RED = "#ef4444", GRAY = "#9ca3af", PURPLE = "#7c3aed";
+
+// Marca del repartidor externo → proveedor + color, para pintar su LOGO en el pin.
+function courierBrand(courierName: string | null | undefined): { provider: "pedidosya" | "uber"; color: string } | null {
+  const s = (courierName || "").toLowerCase();
+  if (s.includes("pedidos")) return { provider: "pedidosya", color: "#E4002B" };
+  if (s.includes("uber")) return { provider: "uber", color: "#0a0a0a" };
+  return null;
+}
 const ORANGE = "#f97316", YELLOW = "#f59e0b";
 
 interface Delivery {
   id: string; orderReference: string | null; customerName: string; customerPhone: string; addressLine: string;
   totalAmount: number; opsStage: string; isDelivery: boolean; createdAt: string | null; paid: boolean;
   destLat: number | null; destLng: number | null;
-  driverName: string | null; driverLat: number | null; driverLng: number | null;
+  driverName: string | null; driverPhoto: string | null; driverLat: number | null; driverLng: number | null;
   lastPingAt: string | null; dispatchedAt: string | null; trackingUrl: string | null;
   courierName: string | null; courierStatus: string | null; courierTrackingUrl: string | null;
 }
@@ -23,7 +31,6 @@ interface Delivery {
 interface Local { name: string; address: string | null; lat: number; lng: number }
 
 // Emoji del estado actual (para el pin), igual que el tablero.
-const STAGE_EMOJI: Record<string, string> = { preparing: "♨️", ready: "🛎️", out_for_delivery: "🛵" };
 
 // Color según antigüedad y etapa, como en deliveryhandroll:
 // rojo >1h · azul listo/en reparto · naranja 50–60 · amarillo 30–50 · verde <30.
@@ -47,10 +54,21 @@ function agoLabel(iso: string | null): { text: string; stale: boolean; none: boo
   return { text: `hace ${Math.round(m / 60)} h`, stale, none: false };
 }
 
-// Marcador de repartidor: pin redondo con inicial.
-function driverIconHtml(name: string | null, color: string) {
-  const initial = (name || "R").trim().charAt(0).toUpperCase();
-  return `<div style="width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${color};box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;border:2px solid #fff"><span style="transform:rotate(45deg);color:#fff;font-weight:800;font-family:sans-serif;font-size:14px">${initial}</span></div>`;
+// Marcador de repartidor. Externo → LOGO de la marca (Uber/PedidosYa). Propio →
+// su foto (círculo con anillo) o la inicial. Si el pedido ya va en camino, lleva
+// un emoji de cajita 📦 en la esquina. Todo en un contenedor 40x40 anclado al centro.
+function driverIconHtml(opts: { name?: string | null; color: string; photo?: string | null; provider?: "uber" | "pedidosya" | null; carrying?: boolean }) {
+  const { name, color, provider, carrying } = opts;
+  // Externo → LOGO oficial dentro de la gota (fondo de marca); propio → inicial.
+  const bg = provider === "uber" ? "#0a0a0a" : provider === "pedidosya" ? "#E4002B" : color;
+  const logo = provider === "uber" ? "uber-direct" : provider === "pedidosya" ? "pedidosya" : null;
+  const inner = logo
+    ? `<img src="/couriers/${logo}.png" alt="" style="width:20px;height:20px;border-radius:4px;display:block"/>`
+    : `<span style="color:#fff;font-weight:800;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1">${(name || "R").trim().charAt(0).toUpperCase()}</span>`;
+  // GOTA (teardrop): cuadrado con una esquina sin redondear + rotación -45° → punta abajo.
+  const drop = `<div style="position:absolute;left:4px;top:2px;width:32px;height:32px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${bg};box-shadow:0 2px 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;border:2.5px solid #fff"><span style="transform:rotate(45deg);display:flex;align-items:center;justify-content:center">${inner}</span></div>`;
+  const box = carrying ? `<span style="position:absolute;top:0;right:1px;font-size:15px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))">📦</span>` : "";
+  return `<div style="position:relative;width:40px;height:44px">${drop}${box}</div>`;
 }
 
 // Pin de la casa del cliente: círculo del color de la etapa/antigüedad con el
@@ -152,7 +170,12 @@ export default function SeguimientoPage() {
           if (row.opsStage !== "out_for_delivery" || row.posStatus === "canceled") { scheduleRefetch(); return; }
           setOrders((prev) => {
             if (!prev.some((o) => o.id === row.id)) { scheduleRefetch(); return prev; }
-            return prev.map((o) => (o.id === row.id ? { ...o, driverLat: row.lastLat ?? o.driverLat, driverLng: row.lastLng ?? o.driverLng, lastPingAt: row.trackingLastPingAt ?? o.lastPingAt } : o));
+            // Ping GPS del repartidor propio (lastLat/lng) o ubicación del courier
+            // externo (courier.location, p. ej. Uber Eats) → mueve el marcador.
+            const cLoc = row.courier && typeof row.courier === "object" ? (row.courier as any).location : null;
+            const cLat = cLoc && typeof cLoc.lat === "number" ? cLoc.lat : null;
+            const cLng = cLoc && typeof cLoc.lng === "number" ? cLoc.lng : null;
+            return prev.map((o) => (o.id === row.id ? { ...o, driverLat: row.lastLat ?? cLat ?? o.driverLat, driverLng: row.lastLng ?? cLng ?? o.driverLng, lastPingAt: row.trackingLastPingAt ?? o.lastPingAt } : o));
           });
         } else { scheduleRefetch(); }
       })
@@ -171,6 +194,10 @@ export default function SeguimientoPage() {
       mapRef.current = L.map("track-map", { zoomControl: true, attributionControl: false }).setView([-33.45, -70.66], 12);
       // Mapa en escala de grises (Esri Light Gray), sin API key.
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 16 }).addTo(mapRef.current);
+      // Pane propio para los repartidores, POR ENCIMA de las casas y sus tarjetas
+      // (tooltipPane=650) → el pin del repartidor nunca queda tapado.
+      mapRef.current.createPane("drivers");
+      const dp = mapRef.current.getPane("drivers"); if (dp) dp.style.zIndex = "680";
     }
     const map = mapRef.current;
     const seen = new Set<string>();
@@ -197,19 +224,29 @@ export default function SeguimientoPage() {
     for (const o of orders) {
       seen.add(o.id);
       const m = markersRef.current[o.id] || (markersRef.current[o.id] = {});
-      const color = o.courierName ? PURPLE : BLUE;
+      const brand = courierBrand(o.courierName);
+      const color = brand ? brand.color : (o.courierName ? PURPLE : BLUE);
+      // ¿Ya va en camino con el pedido? (retiró / en reparto) → cajita 📦 en el pin.
+      const carrying = o.opsStage === "out_for_delivery";
       if (o.driverLat != null && o.driverLng != null) {
         pts.push([o.driverLat, o.driverLng]);
-        const icon = L.divIcon({ html: driverIconHtml(o.driverName, color), className: "", iconSize: [34, 34], iconAnchor: [17, 34] });
-        if (!m.driver) m.driver = L.marker([o.driverLat, o.driverLng], { icon }).addTo(map).bindTooltip(o.driverName || "Repartidor", { direction: "top", offset: [0, -34] });
-        else { m.driver.setLatLng([o.driverLat, o.driverLng]); m.driver.setIcon(icon); }
+        // Externo → LOGO de la marca; propio → foto o inicial. Siempre con 📦 si va en camino.
+        const icon = L.divIcon({
+          html: driverIconHtml({ name: o.driverName, color, provider: brand?.provider ?? null, carrying }),
+          className: "", iconSize: [40, 44], iconAnchor: [20, 40],
+        });
+        const tipName = brand ? `${o.courierName}${o.driverName ? ` · ${o.driverName}` : ""}` : (o.driverName || "Repartidor");
+        if (!m.driver) m.driver = L.marker([o.driverLat, o.driverLng], { icon, pane: "drivers", zIndexOffset: 1000 }).addTo(map).bindTooltip(tipName, { direction: "top", offset: [0, -40] });
+        else { m.driver.setLatLng([o.driverLat, o.driverLng]); m.driver.setIcon(icon); m.driver.setTooltipContent(tipName); }
       }
       // La casa del cliente solo para pedidos delivery con coordenadas.
       if (o.isDelivery && o.destLat != null && o.destLng != null) {
         pts.push([o.destLat, o.destLng]);
         const ageM = ageMinNum(o.createdAt);
         const color2 = orderColor(o.opsStage, ageM);
-        const emoji = STAGE_EMOJI[o.opsStage] || "🏠";
+        // La ubicación del cliente SIEMPRE es una casa (antes usaba el emoji de la
+        // etapa, que en "en reparto" mostraba una moto 🛵). La etapa ya se ve en el color.
+        const emoji = "🏠";
         const num = numById.get(o.id) || 0;
         const shortAddr = (o.addressLine || "").split(",")[0].trim();
         const tip = homePillHtml(num, color2, o.customerName || "Cliente", shortAddr, ageLabel(ageM), o.paid);
@@ -293,12 +330,14 @@ export default function SeguimientoPage() {
           ) : (
             enReparto.map((o) => {
               const ago = agoLabel(o.lastPingAt);
-              const dotColor = o.courierName ? PURPLE : ago.none ? GRAY : ago.stale ? RED : GREEN;
+              const brand = courierBrand(o.courierName);
+              const badgeColor = brand ? brand.color : o.courierName ? PURPLE : BLUE;
+              const dotColor = o.courierName ? badgeColor : ago.none ? GRAY : ago.stale ? RED : GREEN;
               return (
                 <div key={o.id} onClick={() => focusOrder(o)} style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, padding: 13, cursor: "pointer" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontFamily: F, fontSize: "0.8rem", fontWeight: 800, color: o.courierName ? PURPLE : BLUE, background: `${o.courierName ? PURPLE : BLUE}14`, borderRadius: 7, padding: "3px 8px" }}>
-                      <Bike size={12} /> {o.driverName || o.courierName || "Repartidor"}
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontFamily: F, fontSize: "0.8rem", fontWeight: 800, color: badgeColor, background: `${badgeColor}14`, borderRadius: 7, padding: "3px 8px" }}>
+                      <Bike size={12} /> {brand ? `${o.courierName}${o.driverName ? ` · ${o.driverName}` : ""}` : (o.driverName || o.courierName || "Repartidor")}
                     </span>
                     <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 5, fontFamily: FB, fontSize: "0.72rem", fontWeight: 700, color: dotColor }}>
                       <span style={{ width: 8, height: 8, borderRadius: "50%", background: dotColor }} /> {o.courierName ? (o.courierStatus || "courier") : ago.text}

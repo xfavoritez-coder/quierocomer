@@ -7,7 +7,7 @@ import { chileTodayYmd, chileDayRangeUtc } from "@/lib/driver/serialize";
 import { dailyOrderNumbers } from "@/lib/kds/dailyNumber";
 import { parseDeliveryConfig } from "@/lib/ecommerce/delivery";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
-import { parseEcommerceConfig, integrationStatus, parseCentroPedidosConfig, effectivePaymentMethods } from "@/lib/ecommerce/config";
+import { parseEcommerceConfig, integrationStatus, parseCentroPedidosConfig, effectivePaymentMethods, posFeatures } from "@/lib/ecommerce/config";
 import { getPlatformSetting } from "@/lib/platformSettings";
 import { mirrorOnlineOrderToCentro } from "@/lib/ecommerce/centroMirror";
 import { markUberOrderReady, denyUberOrder, cancelUberOrder, acceptUberOrder, UBER_DENY_REASONS, type UberDenyReason } from "@/lib/ubereats/client";
@@ -65,6 +65,19 @@ export async function GET(req: NextRequest) {
 
   const scope = req.nextUrl.searchParams.get("scope") || "activos";
 
+  // FASE 1 (en paralelo): config del local + backfill del espejo + flag de pausa Delifast.
+  // Una sola consulta al restaurante (antes eran 2: cfgRow + rLoc) y todo lo independiente
+  // corre junto en vez de en secuencia → menos latencia al cargar el board.
+  const [restCfg, , delifastPausedRaw] = await Promise.all([
+    prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { lat: true, lng: true, ecommerceDeliveryConfig: true, ecommerceStoreConfig: true, ecommerceConfig: true, centroPedidosConfig: true } }),
+    scope === "activos" ? backfillMirror(restaurantId).catch(() => {}) : Promise.resolve(undefined),
+    getPlatformSetting("delifast_tracking_paused"),
+  ]);
+  // ¿El local cobra en el POS? Si NO (cobros off), un pedido ENTREGADO ya es final
+  // (no hay cobro que esperar) → sale de "activos" al historial. Si SÍ, el entregado
+  // impago se queda en activos hasta cobrarse (cobro obligatorio).
+  const chargesEnabled = posFeatures(parseCentroPedidosConfig(restCfg?.centroPedidosConfig)).charges;
+
   // Rango de fechas (YYYY-MM-DD en hora de Chile). Por defecto: hoy.
   const today = chileTodayYmd();
   const fromYmd = req.nextUrl.searchParams.get("from") || today;
@@ -73,7 +86,9 @@ export async function GET(req: NextRequest) {
   const end = chileDayRangeUtc(toYmd).end;
   const dateRange = { gte: start, lte: end };
 
-  const where: any = { restaurantId };
+  // Los pedidos legacy (import histórico del app viejo de repartidores) NO se
+  // muestran en el POS: viven solo en el app del repartidor (historial por motorista).
+  const where: any = { restaurantId, provider: { not: "legacy" } };
   if (scope === "kds") {
     // KDS de cocina: Pendientes = en preparación (siempre, trabajo en curso);
     // Completados = los que SALIERON de preparación dentro del rango, por FECHA DE
@@ -107,22 +122,21 @@ export async function GET(req: NextRequest) {
     // que se cobren. Los entregados YA pagados viven en el historial. El filtro
     // final paidAmount < totalAmount se hace en JS (Prisma no compara columnas).
     where.posStatus = { not: "canceled" };
-    where.OR = [
-      { opsStage: { not: "delivered" } },
-      // Entregado pero IMPAGO = cobro pendiente: se queda en su pestaña normal
-      // hasta que se cobre, SIN caducar por antigüedad (un cobro pendiente no
-      // desaparece por ser viejo). Se filtra el impago en la BD con paidAmount=0
-      // (los pagos parciales aún no existen; cuando se implementen, revisar aquí)
-      // para que el set quede acotado y no dependa de la ventana de 400.
-      { opsStage: "delivered", totalAmount: { gt: 0 }, paidAmount: { lte: 0 } },
-    ];
+    where.OR = chargesEnabled
+      ? [
+          { opsStage: { not: "delivered" } },
+          // Entregado pero IMPAGO = cobro pendiente: se queda en su pestaña normal
+          // hasta que se cobre, SIN caducar por antigüedad (un cobro pendiente no
+          // desaparece por ser viejo). Se filtra el impago en la BD con paidAmount=0
+          // (los pagos parciales aún no existen; cuando se implementen, revisar aquí)
+          // para que el set quede acotado y no dependa de la ventana de 400.
+          { opsStage: "delivered", totalAmount: { gt: 0 }, paidAmount: { lte: 0 } },
+        ]
+      : // Cobros off: el entregado NO espera cobro → fuera de activos.
+        [{ opsStage: { not: "delivered" } }];
   }
 
-  // Antes de listar el board de activos, auto-repara el espejo (crea los PosOrder
-  // de pedidos activos que se hayan quedado sin espejar). Se espera para que
-  // aparezcan en esta misma respuesta.
-  if (scope === "activos") await backfillMirror(restaurantId).catch(() => {});
-
+  // El espejo ya se repara en la FASE 1 (backfillMirror, en paralelo). Aquí solo se listan.
   const orders = await prisma.posOrder.findMany({
     where,
     orderBy: { createdAt: "desc" },
@@ -130,13 +144,16 @@ export async function GET(req: NextRequest) {
   });
 
   // Ubicación del local (origen de despacho) para el mini-mapa en vivo de la tarjeta.
-  const rLoc = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { lat: true, lng: true, ecommerceDeliveryConfig: true, ecommerceStoreConfig: true, ecommerceConfig: true, centroPedidosConfig: true } });
+  // Reusa la config ya traída en la FASE 1 (restCfg), sin otra consulta.
+  const rLoc = restCfg;
   // Umbral (min) de la alerta de retiro atascado en preparación. 0 = off; sin def = 60.
-  const cpCfg = (rLoc?.centroPedidosConfig && typeof rLoc.centroPedidosConfig === "object" && !Array.isArray(rLoc.centroPedidosConfig) ? rLoc.centroPedidosConfig : {}) as { prepAlertMinutes?: number; readyAlertMinutes?: number; uberEnabled?: boolean; pedidosyaEnabled?: boolean; alertOpenOrdersOnClose?: boolean; boardView?: "list" | "grouped" };
+  const cpCfg = (rLoc?.centroPedidosConfig && typeof rLoc.centroPedidosConfig === "object" && !Array.isArray(rLoc.centroPedidosConfig) ? rLoc.centroPedidosConfig : {}) as { prepAlertMinutes?: number; readyAlertMinutes?: number; uberEnabled?: boolean; pedidosyaEnabled?: boolean; alertOpenOrdersOnClose?: boolean; boardView?: "list" | "grouped"; mesaReadyButton?: boolean };
   const boardView = cpCfg.boardView === "grouped" ? "grouped" : "list";
   const prepAlertMinutes = typeof cpCfg.prepAlertMinutes === "number" ? cpCfg.prepAlertMinutes : 60;
   const readyAlertMinutes = typeof cpCfg.readyAlertMinutes === "number" ? cpCfg.readyAlertMinutes : 30;
   const alertOpenOrdersOnClose = cpCfg.alertOpenOrdersOnClose === true;
+  // Botón "Listo" en las tarjetas de mesa (señal a cocina; no cambia el estado). Default off.
+  const mesaReadyButton = cpCfg.mesaReadyButton === true;
   // Couriers externos habilitados por el local (default true), para el botón en las tarjetas.
   const uberEnabled = cpCfg.uberEnabled !== false;
   const pedidosyaEnabled = cpCfg.pedidosyaEnabled !== false;
@@ -158,34 +175,41 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ orders: withNum, from: fromYmd, to: toYmd, today, localLat, localLng, driverTime, pickupTime, deliveryTime });
   }
 
-  // Activos: deja fuera los entregados que YA están pagados (esos van al
-  // historial); conserva los entregados impagos (cobro pendiente) y todo lo demás.
+  // Activos: deja fuera los entregados que YA están pagados (esos van al historial).
+  // Solo con cobros ON se conservan los entregados IMPAGOS (cobro pendiente). Con
+  // cobros OFF, cualquier entregado es final y pasa al historial.
   const visible = scope === "activos"
-    ? orders.filter((o) => o.opsStage !== "delivered" || (o.paidAmount || 0) < (o.totalAmount || 0))
+    ? orders.filter((o) => o.opsStage !== "delivered" || (chargesEnabled && (o.paidAmount || 0) < (o.totalAmount || 0)))
     : orders;
-  const nums = await dailyOrderNumbers(restaurantId, visible.map((o) => ({ id: o.id, createdAt: o.createdAt })));
-
   // Enriquecer desde el OnlineOrder de origen: customerEmail (pedidos sin email,
   // anteriores al fix) y el código del cupón usado (el PosOrder solo guarda el monto).
   const needOnline = visible.filter((o) => o.externalId.startsWith("oo-") && (!o.customerEmail || (o.discountAmount || 0) > 0));
+  // FASE 2 (en paralelo): numeración diaria + enriquecido desde OnlineOrder (antes en serie).
+  const [nums, oos] = await Promise.all([
+    dailyOrderNumbers(restaurantId, visible.map((o) => ({ id: o.id, createdAt: o.createdAt }))),
+    needOnline.length > 0
+      ? prisma.onlineOrder.findMany({
+          where: { id: { in: needOnline.map((o) => o.externalId.slice(3)) } },
+          select: { id: true, customerEmail: true, couponCode: true },
+        })
+      : Promise.resolve([] as { id: string; customerEmail: string | null; couponCode: string | null }[]),
+  ]);
   const emailMap = new Map<string, string>();
   const couponMap = new Map<string, string>();
-  if (needOnline.length > 0) {
-    const ooIds = needOnline.map((o) => o.externalId.slice(3));
-    const oos = await prisma.onlineOrder.findMany({
-      where: { id: { in: ooIds } },
-      select: { id: true, customerEmail: true, couponCode: true },
-    });
-    for (const oo of oos) {
-      if (oo.customerEmail) emailMap.set(oo.id, oo.customerEmail);
-      if (oo.couponCode) couponMap.set(oo.id, oo.couponCode);
-    }
+  for (const oo of oos) {
+    if (oo.customerEmail) emailMap.set(oo.id, oo.customerEmail);
+    if (oo.couponCode) couponMap.set(oo.id, oo.couponCode);
   }
 
   const ordersOut = visible.map((o) => {
     const rp = (o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload)) ? (o.rawPayload as Record<string, unknown>) : {};
+    // El payload CRUDO de Toteat (rawPayload.document) es grande y el board NO lo usa (solo
+    // lee mesa/posPayment/posCancel/uberPendingAccept/customerNote). Quitarlo achica mucho la
+    // respuesta y acelera la carga del board al recargar.
+    const { document: _rawDoc, ...rpLite } = rp;
     return {
       ...o,
+      rawPayload: rpLite,
       customerEmail: o.customerEmail || emailMap.get(o.externalId.slice(3)) || "",
       couponCode: couponMap.get(o.externalId.slice(3)) ?? null,
       // Nota libre del cliente (espejada en rawPayload) → el board la pasa a la comanda.
@@ -196,8 +220,8 @@ export async function GET(req: NextRequest) {
   });
   // Seguimiento Delifast pausado globalmente (desde /admin/ajustes) → el board
   // no muestra la alerta de "Delifast no asigna" (no hay datos porque no consultamos).
-  const delifastTrackingPaused = (await getPlatformSetting("delifast_tracking_paused")) === "1";
-  return NextResponse.json({ orders: ordersOut, from: fromYmd, to: toYmd, today, localLat, localLng, driverTime, pickupTime, deliveryTime, delifastEnabled, delifastTrackingPaused, prepAlertMinutes, readyAlertMinutes, uberEnabled, pedidosyaEnabled, alertOpenOrdersOnClose, boardView });
+  const delifastTrackingPaused = delifastPausedRaw === "1";
+  return NextResponse.json({ orders: ordersOut, from: fromYmd, to: toYmd, today, localLat, localLng, driverTime, pickupTime, deliveryTime, delifastEnabled, delifastTrackingPaused, prepAlertMinutes, readyAlertMinutes, uberEnabled, pedidosyaEnabled, alertOpenOrdersOnClose, boardView, mesaReadyButton });
 }
 
 /** PATCH /api/panel/ecommerce/pos-orders → avanza la etapa operativa de un pedido.
@@ -225,13 +249,14 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ order: current, alreadyPaid: true });
     }
     // ── Candado de caja: no se puede COBRAR sin una caja abierta. Todo pedido
-    // cobrado debe pertenecer a una caja (se estampa cashSessionId más abajo). ──
-    const openCaja = await prisma.posCashSession.findFirst({
-      where: { restaurantId, isOpen: true },
-      orderBy: { openedAt: "desc" },
-      select: { id: true },
-    });
-    if (!openCaja) {
+    // cobrado debe pertenecer a una caja (se estampa cashSessionId más abajo).
+    // EXCEPCIÓN: si el local tiene el Arqueo de caja APAGADO, se cobra sin caja
+    // (el cobro no se ancla a ninguna sesión). ──
+    const cashEnabled = posFeatures(parseCentroPedidosConfig(order.restaurant?.centroPedidosConfig)).cash;
+    const openCaja = cashEnabled
+      ? await prisma.posCashSession.findFirst({ where: { restaurantId, isOpen: true }, orderBy: { openedAt: "desc" }, select: { id: true } })
+      : null;
+    if (cashEnabled && !openCaja) {
       return NextResponse.json({ error: "Abre la caja para cobrar", cajaClosed: true }, { status: 409 });
     }
     const tip = Math.max(0, Math.round(Number(body?.tip) || 0));
@@ -284,7 +309,7 @@ export async function PATCH(req: NextRequest) {
         posFactura = { rut, name: s("name"), giro: s("giro"), direccion: s("direccion"), comuna: s("comuna"), ...(s("ciudad") ? { ciudad: s("ciudad") } : {}), ...(s("email") ? { email: s("email") } : {}) };
       }
     }
-    const rawPayload = { ...prevRaw, posPayment: { method, parts, received, tip, change, at: new Date().toISOString(), by, origin: "caja", balance: 0, cashSessionId: openCaja.id }, ...(posFactura ? { posFactura } : {}) };
+    const rawPayload = { ...prevRaw, posPayment: { method, parts, received, tip, change, at: new Date().toISOString(), by, origin: "caja", balance: 0, cashSessionId: openCaja?.id ?? null }, ...(posFactura ? { posFactura } : {}) };
     // Mesa (dine-in): cobrar = cerrar la mesa → marca "entregado" EN EL MISMO update
     // (atómico). Antes el cobro de mesa hacía un PATCH opsStage=delivered aparte; si
     // ese 2º paso fallaba, el pedido quedaba pagado pero sin entregar → desaparecía
@@ -293,7 +318,7 @@ export async function PATCH(req: NextRequest) {
     const deliverNow = isDineIn && order.opsStage !== "delivered";
     const updated = await prisma.posOrder.update({
       where: { id },
-      data: { paidAmount: total, tipAmount: tip, changeAmount: change, rawPayload, cashSessionId: openCaja.id, ...(deliverNow ? { opsStage: "delivered", opsDeliveredAt: new Date() } : {}) },
+      data: { paidAmount: total, tipAmount: tip, changeAmount: change, rawPayload, cashSessionId: openCaja?.id ?? null, ...(deliverNow ? { opsStage: "delivered", opsDeliveredAt: new Date() } : {}) },
     });
     void syncOnlineOrderFromPos(updated).catch(() => {});
     // Boleta SII (SharkPOS): venta recién cobrada → emite en segundo plano (no
@@ -314,7 +339,7 @@ export async function PATCH(req: NextRequest) {
     const totAmt = order.totalAmount || 0;
     if (totAmt > 0 && (order.paidAmount || 0) >= totAmt) return NextResponse.json({ error: "El pedido ya está cobrado" }, { status: 400 });
 
-    interface InItem { name?: string; unit_price?: number; quantity?: number; comment?: string; courtesy?: boolean; options?: { value?: string }[] }
+    interface InItem { name?: string; unit_price?: number; quantity?: number; comment?: string; courtesy?: boolean; options?: { value?: string }[]; menu_restaurant_id?: string | null; menu_brand_name?: string | null; menu_brand_logo?: string | null }
     const incoming = Array.isArray(body?.items) ? (body.items as InItem[]) : [];
     const roundItems = incoming.map((it) => ({
       productName: String(it.name || "Ítem").trim() || "Ítem",
@@ -323,6 +348,10 @@ export async function PATCH(req: NextRequest) {
       options: (it.options ?? []).map((o) => o?.value).filter((v): v is string => !!v),
       note: it.comment?.trim() || undefined,
       courtesy: !!it.courtesy,
+      // Carta compartida: conservar la marca dueña del ítem (pill multimarca en mesas + atribución).
+      menuRestaurantId: it.menu_restaurant_id ?? null,
+      menuBrandName: it.menu_brand_name ?? null,
+      menuBrandLogo: it.menu_brand_logo ?? null,
     }));
     if (!roundItems.length) return NextResponse.json({ error: "Sin ítems para agregar" }, { status: 400 });
 
@@ -380,10 +409,17 @@ export async function PATCH(req: NextRequest) {
     const prevRaw = (order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload))
       ? (order.rawPayload as Record<string, unknown>) : {};
     const rawPayload = { ...prevRaw, posCancel: { reason: reason || "Anulado en el POS", at: new Date().toISOString() } };
-    const updated = await prisma.posOrder.update({
-      where: { id },
-      data: { posStatus: "canceled", rawPayload },
-    });
+    let updated;
+    try {
+      updated = await prisma.posOrder.update({
+        where: { id },
+        data: { posStatus: "canceled", rawPayload },
+      });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error("[pos-orders cancel] update falló", id, msg);
+      return NextResponse.json({ error: `No se pudo anular: ${msg.slice(0, 300)}` }, { status: 500 });
+    }
     void syncOnlineOrderFromPos(updated).catch(() => {});
     // Pedido de Uber Eats: avisar a Uber. Código de rechazo enumerado desde la UI
     // (body.denyReason) con fallback "OTHER". Se intenta DENY (si aún no aceptado);
@@ -476,6 +512,14 @@ export async function PATCH(req: NextRequest) {
 
   const updated = await prisma.posOrder.update({ where: { id }, data });
   void syncOnlineOrderFromPos(updated).catch(() => {});
+
+  // Push a los repartidores en turno: el pedido de delivery propio quedó listo.
+  // (Uber Eats se despacha por Uber, no por repartidores propios.)
+  if (stage === "ready" && effectiveDelivery && order.provider !== "ubereats") {
+    void import("@/lib/driver/notifyReady").then((m) => m.notifyDriversOrderReady({
+      restaurantId, customerName: updated.customerName, addressLine: updated.addressLine, orderReference: updated.orderReference,
+    })).catch(() => {});
+  }
 
   // Pedido de Uber Eats: al marcarlo "Listo" se avisa a Uber (markReady) para que
   // asigne el despacho. El id de Uber es el externalId sin el prefijo "ue-".

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
-import { getBalance, getWalletBank, listTxns } from "@/lib/ecommerce/deliveryWallet";
+import { getBalance, getWalletBank, listTxns, isWalletExempt } from "@/lib/ecommerce/deliveryWallet";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,14 +23,15 @@ export async function GET(req: NextRequest) {
   if (!restaurantId) return NextResponse.json({ error: "Falta restaurantId" }, { status: 400 });
   if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
-  const [balance, bank, txns, r] = await Promise.all([
+  const [balance, bank, txns, r, exempt] = await Promise.all([
     getBalance(restaurantId),
     getWalletBank(),
     listTxns(restaurantId, 60),
     prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { centroPedidosConfig: true } }),
+    isWalletExempt(restaurantId),
   ]);
   const cfg = (r?.centroPedidosConfig as Record<string, unknown> | null) || {};
-  return NextResponse.json({ balance, bank, txns, showBalance: cfg.showWalletBalance === true });
+  return NextResponse.json({ balance, bank, txns, showBalance: cfg.showWalletBalance === true, exempt });
 }
 
 /** PUT { restaurantId, showBalance } → muestra/oculta el saldo en Centro de pedidos. */

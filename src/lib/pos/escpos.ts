@@ -10,18 +10,21 @@ const ESC = 0x1b;
 const GS = 0x1d;
 const WIDTH = 48;
 
-// Acentos/ñ/signos → bytes de la tabla PC850 (code page 850), que es la que
-// selecciona el agente con `ESC t 2`. Así SÍ se imprimen los acentos (antes se
-// quitaban porque las térmicas no comparten code page, pero con PC850 funcionan).
-const CP850: Record<string, number> = {
-  "á": 0xa0, "é": 0x82, "í": 0xa1, "ó": 0xa2, "ú": 0xa3,
-  "Á": 0xb5, "É": 0x90, "Í": 0xd6, "Ó": 0xe0, "Ú": 0xe9,
-  "ñ": 0xa4, "Ñ": 0xa5, "ü": 0x81, "Ü": 0x9a,
-  "¿": 0xa8, "¡": 0xad, "ç": 0x87, "Ç": 0x80, "°": 0xf8,
-  "à": 0x85, "è": 0x8a, "ì": 0x8d, "ò": 0x95, "ù": 0x97,
-  "ä": 0x84, "ë": 0x89, "ï": 0x8b, "ö": 0x94,
-  // Recuadro (líneas simples) de la tabla PC850.
-  "─": 0xc4, "│": 0xb3, "┌": 0xda, "┐": 0xbf, "└": 0xc0, "┘": 0xd9,
+// La comanda se imprime en ASCII puro: transliteramos acentos/ñ/signos a su letra
+// base (á→a, Ñ→N, ü→u, etc). Así el texto sale 100% legible en CUALQUIER impresora
+// térmica, sin depender de que la impresora soporte una tabla de códigos concreta
+// (muchas no interpretan `ESC t 2`=PC850 y los acentos salían como basura).
+const TRANSLIT: Record<string, string> = {
+  "á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u",
+  "Á": "A", "É": "E", "Í": "I", "Ó": "O", "Ú": "U",
+  "ñ": "n", "Ñ": "N", "ü": "u", "Ü": "U", "ç": "c", "Ç": "C", "°": "o",
+  "à": "a", "è": "e", "ì": "i", "ò": "o", "ù": "u",
+  "À": "A", "È": "E", "Ì": "I", "Ò": "O", "Ù": "U",
+  "ä": "a", "ë": "e", "ï": "i", "ö": "o", "Ä": "A", "Ë": "E", "Ï": "I", "Ö": "O",
+  "â": "a", "ê": "e", "î": "i", "ô": "o", "û": "u",
+  "¿": "", "¡": "",
+  // Recuadro → ASCII (por si algún payload trae líneas de caja).
+  "─": "-", "│": "|", "┌": "+", "┐": "+", "└": "+", "┘": "+",
 };
 
 /** Formatea un RUT chileno con puntos y guion (12345678-9 → 12.345.678-9). */
@@ -43,8 +46,11 @@ class Enc {
   raw(...b: number[]) { for (const x of b) this.bytes.push(x & 0xff); return this; }
   text(s: string) {
     for (const ch of normQuotes(s)) {
-      const b = CP850[ch];
-      if (b !== undefined) { this.bytes.push(b); continue; }        // acento → byte PC850
+      const t = TRANSLIT[ch];
+      if (t !== undefined) {                                        // acento → letra base ASCII
+        for (let i = 0; i < t.length; i++) this.bytes.push(t.charCodeAt(i));
+        continue;
+      }
       const code = ch.charCodeAt(0);
       if (code < 0x80) this.bytes.push(code);                       // ASCII tal cual
       // cualquier otro no-ASCII sin mapeo se descarta (la impresora no lo entiende)

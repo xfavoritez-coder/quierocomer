@@ -5,10 +5,14 @@ import type { PaymentMethodConfig } from '@/lib/ecommerce/config'
 
 interface PedidosCfg {
   autoDeliverPickup?: boolean
+  quickSaleAskName?: boolean
+  sellsMenuFromRestaurantId?: string | null
+  crossMenuAttributeToOwner?: boolean
   uberEnabled?: boolean
   pedidosyaEnabled?: boolean
   customerAbsorbsSurcharge?: boolean
   alertOpenOrdersOnClose?: boolean
+  mesaReadyButton?: boolean
   uberEatsAutoAccept?: boolean
   prepAlertMinutes?: number
   boardView?: 'list' | 'grouped'
@@ -69,6 +73,15 @@ export default function PosConfigPedidosPanel({ restaurantId, title, onBack }: {
   const [sharkposEnabled, setSharkposEnabled] = useState(false)
   const [uberEatsEnabled, setUberEatsEnabled] = useState(false)
   const [savingMethods, setSavingMethods] = useState(false)
+  // Locales del dueño (para "este local también vende la carta de…").
+  const [ownerRestaurants, setOwnerRestaurants] = useState<{ id: string; name: string; branchName?: string | null }[]>([])
+  useEffect(() => {
+    let alive = true
+    fetch('/api/panel/me').then(r => r.ok ? r.json() : null).then(d => {
+      if (alive && Array.isArray(d?.restaurants)) setOwnerRestaurants(d.restaurants.map((r: { id: string; name: string; branchName?: string | null }) => ({ id: r.id, name: r.name, branchName: r.branchName })))
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [])
 
   const loadPedidos = useCallback(async () => {
     if (!restaurantId) return
@@ -192,16 +205,48 @@ export default function PosConfigPedidosPanel({ restaurantId, title, onBack }: {
           <ToggleRow title="Gestionar todos los pedidos del POS" desc="Activado: el tablero se alimenta SOLO de pedidos que envía tu POS (Toteat) y NO trae los de ecommerce ni manuales (evita duplicados)." checked={posMode} disabled={savingPed} onChange={() => updatePedidos({ posMode: !posMode })} />
           {([
             { key: 'autoDeliverPickup' as const, title: 'Auto-entregar retiro', desc: 'Los pedidos de retiro pasan a «Entregado» al marcarlos «Listo».' },
+            { key: 'quickSaleAskName' as const, title: 'Pedir nombre en venta rápida', desc: 'En la venta rápida del POS muestra un campo (opcional) para el nombre del cliente. Si se deja vacío, se nombra «Venta rápida #N».' },
             { key: 'uberEnabled'          as const, title: 'Solicitar Uber Direct',  desc: 'Muestra el botón Uber en las tarjetas. Desactívalo si no usas Uber.' },
             { key: 'pedidosyaEnabled'     as const, title: 'Solicitar PedidosYa',    desc: 'Muestra el botón PedidosYa en las tarjetas. Desactívalo si no lo usas.' },
             { key: 'customerAbsorbsSurcharge' as const, title: 'Cliente paga cargo de servicio', desc: 'El cargo de la plataforma se suma al despacho que paga el cliente.' },
             { key: 'alertOpenOrdersOnClose' as const, title: 'Avisar pedidos abiertos al cerrar caja', desc: 'Al cerrar la caja, si hay pedidos sin entregar, el POS los muestra y deja entregarlos ahí mismo antes de cerrar.' },
+            { key: 'mesaReadyButton' as const, title: 'Botón «Listo» en mesas', desc: 'Muestra el botón «Listo» en las tarjetas de mesa como señal a cocina. No cambia el estado de la mesa (que se cierra al cobrar). Desactivado: las mesas no muestran el botón.' },
             ...(uberEatsEnabled ? [{ key: 'uberEatsAutoAccept' as const, title: 'Auto-aceptar pedidos de Uber Eats', desc: 'Activado: los pedidos de Uber Eats se aceptan solos al entrar. Desactívalo para aceptarlos o rechazarlos a mano desde el tablero.' }] : []),
           ] as { key: keyof PedidosCfg; title: string; desc: string }[]).map(({ key, title, desc }) => {
             const checked = key === 'uberEnabled' || key === 'pedidosyaEnabled' || key === 'uberEatsAutoAccept' ? pedidos[key] !== false : !!pedidos[key]
             return <ToggleRow key={key} title={title} desc={desc} checked={checked} disabled={savingPed} onChange={() => updatePedidos({ [key]: !checked })} />
           })}
           <ToggleRow title="Mostrar descripción de productos" desc="En «Tomar pedidos» muestra la descripción debajo del nombre de cada producto." checked={showDesc} disabled={savingPed} onChange={() => updateShowDesc(!showDesc)} />
+
+          {/* Vender también la carta de otro local del dueño */}
+          {ownerRestaurants.length > 1 && (
+            <div style={{ padding: '12px 0', borderTop: '1px solid var(--line)' }}>
+              <div style={{ fontFamily: 'var(--sans)', fontSize: '0.9rem', fontWeight: 700, color: 'var(--ink)' }}>Este local también vende productos de</div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--ink-3)', margin: '2px 0 8px', lineHeight: 1.4 }}>Habilita la carta completa de otro de tus locales. En «Nuevo pedido» y en las mesas podrás elegir entre la carta de este local y la compartida.</div>
+              <select
+                value={pedidos.sellsMenuFromRestaurantId ?? ''}
+                disabled={savingPed}
+                onChange={e => updatePedidos({ sellsMenuFromRestaurantId: e.target.value || null, ...(e.target.value ? {} : { crossMenuAttributeToOwner: false }) })}
+                style={{ width: '100%', padding: '10px 12px', background: 'var(--adm-input, var(--surface))', border: '1px solid var(--line)', borderRadius: 8, fontFamily: 'var(--sans)', fontSize: '0.85rem', color: 'var(--ink)', outline: 'none', boxSizing: 'border-box', cursor: 'pointer' }}
+              >
+                <option value="">Ninguna (solo la carta de este local)</option>
+                {ownerRestaurants.filter(r => r.id !== restaurantId).map(r => (
+                  <option key={r.id} value={r.id}>{r.branchName || r.name}</option>
+                ))}
+              </select>
+              {pedidos.sellsMenuFromRestaurantId && (
+                <div style={{ marginTop: 6 }}>
+                  <ToggleRow
+                    title="Esas ventas van a la marca dueña de la carta"
+                    desc="Activado: los productos vendidos de la carta compartida cuentan en el reporte del local DUEÑO de esa carta (no en el de este local). Desactivado: cuentan en este local."
+                    checked={!!pedidos.crossMenuAttributeToOwner}
+                    disabled={savingPed}
+                    onChange={() => updatePedidos({ crossMenuAttributeToOwner: !pedidos.crossMenuAttributeToOwner })}
+                  />
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Alertas de retiro */}
           <MinutesRow

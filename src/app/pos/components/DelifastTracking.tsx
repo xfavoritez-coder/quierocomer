@@ -329,18 +329,22 @@ export default function DelifastTracking({ restaurantId, posOrderId, live = true
 /** Pill compacto del estado Delifast para embeber en la tarjeta del board.
  *  Solo renderiza algo cuando Delifast está configurado y hay estado disponible. */
 export function DelifastStatusPill({
-  restaurantId, posOrderId, onCancelDetected, onNoTracking,
+  restaurantId, posOrderId, onCancelDetected, onNoTracking, initialTracking,
 }: {
   restaurantId: string
   posOrderId: string
   onCancelDetected?: () => void
   onNoTracking?: () => void
+  // Tracking ya persistido (viene en el pedido del listado): permite pintar el pill
+  // AL INSTANTE al recargar, sin esperar el fetch por tarjeta. El fetch solo refresca.
+  initialTracking?: any
 }) {
-  const [status, setStatus] = useState<string | null>(null)
-  const [llegadaCasa, setLlegadaCasa] = useState<string | null>(null)
-  const [llegadaLocal, setLlegadaLocal] = useState<string | null>(null)
-  const [dropoffEta, setDropoffEta] = useState<string | null>(null)
-  const [timelineCancelado, setTimelineCancelado] = useState(false)
+  const it = initialTracking && typeof initialTracking === 'object' ? initialTracking : null
+  const [status, setStatus] = useState<string | null>(it?.status ?? null)
+  const [llegadaCasa, setLlegadaCasa] = useState<string | null>(it?.timeline?.llegadaCasa ?? null)
+  const [llegadaLocal, setLlegadaLocal] = useState<string | null>(it?.timeline?.llegadaLocal ?? null)
+  const [dropoffEta, setDropoffEta] = useState<string | null>(it?.dropoffEta ?? null)
+  const [timelineCancelado, setTimelineCancelado] = useState(!!it?.timeline?.cancelado)
   const timer = useRef<ReturnType<typeof setInterval> | null>(null)
   const cancelFiredRef = useRef(false)
   const noTrackingFiredRef = useRef(false)

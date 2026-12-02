@@ -64,7 +64,7 @@ export function TomarPedidos({ restaurantId, backHref = "/panel/centro-pedidos",
     if (!restaurantId || preloadedData) return;
     setLoading(true);
     Promise.all([
-      fetch(`/api/panel/ecommerce/menu?restaurantId=${restaurantId}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("No se pudo cargar el catálogo")))),
+      fetch(`/api/panel/ecommerce/menu?restaurantId=${restaurantId}&forPos=1`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("No se pudo cargar el catálogo")))),
       fetch(`/api/panel/ecommerce/status?restaurantId=${restaurantId}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ])
       .then(([menu, status]) => { setData(menu); setPosAvailable(!!status?.integrations?.pos); setMapsKey(status?.googleMapsKey || null); setErr(null); })
@@ -622,7 +622,7 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
           ) : (
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "11px 13px", borderRadius: 11, border: `1px dashed ${C.border}`, background: C.card, color: C.text2, fontFamily: PS, fontSize: "0.85rem" }}>
               <User size={15} /> <b style={{ color: C.text, fontWeight: 700 }}>Garzón</b>
-              <span style={{ fontSize: "0.72rem", color: C.text3 }}>— configura garzones en el POS para elegir</span>
+              <span style={{ fontSize: "0.72rem", color: C.text3 }}>— marca "Es garzón" en panel → Usuarios para elegir</span>
             </div>
           )}
         </div>

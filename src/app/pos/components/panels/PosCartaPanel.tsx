@@ -286,27 +286,54 @@ export default function PosCartaPanel({ restaurantId, title, onBack }: { restaur
   const [newCatName, setNewCatName] = useState('')
   const [savingCat,  setSavingCat]  = useState(false)
 
-  // Load menu
-  const loadMenu = useCallback(() => {
+  // Carta COMPARTIDA: este local también vende la carta de otro local del dueño
+  // (sellsMenuFromRestaurantId). El selector permite administrar esa carta (agotar,
+  // ocultar, editar) desde acá; las acciones apuntan al local DUEÑO de la carta.
+  const [sharedId,   setSharedId]   = useState<string | null>(null)
+  const [sharedName, setSharedName] = useState<string>('')
+  const [menuSource, setMenuSource] = useState<'self' | 'shared'>('self')
+  const effectiveRid = menuSource === 'shared' && sharedId ? sharedId : restaurantId
+  const isShared = menuSource === 'shared' && !!sharedId
+
+  useEffect(() => {
     if (!restaurantId) return
+    fetch(`/api/panel/ecommerce/pos-orders/settings?restaurantId=${restaurantId}`, { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { const sid = d?.config?.sellsMenuFromRestaurantId; if (typeof sid === 'string' && sid) setSharedId(sid) })
+      .catch(() => {})
+  }, [restaurantId])
+
+  // Nombre de la marca compartida (para el selector), de una vez.
+  useEffect(() => {
+    if (!sharedId) return
+    fetch(`/api/panel/ecommerce/menu?restaurantId=${sharedId}&forRestaurantId=${restaurantId}`, { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { const n = (d?.tenant as { name?: string } | undefined)?.name; if (n) setSharedName(n) })
+      .catch(() => {})
+  }, [sharedId, restaurantId])
+
+  // Load menu (carta propia o compartida). En compartida, forRestaurantId da acceso.
+  const loadMenu = useCallback(() => {
+    if (!effectiveRid) return
     setLoading(true)
-    fetch(`/api/panel/ecommerce/menu?restaurantId=${restaurantId}&includeHidden=1`)
+    const url = `/api/panel/ecommerce/menu?restaurantId=${effectiveRid}&includeHidden=1${isShared ? `&forRestaurantId=${restaurantId}` : ''}`
+    fetch(url)
       .then(r => r.ok ? r.json() : null)
       .then(d => setData(d))
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [restaurantId])
+  }, [effectiveRid, isShared, restaurantId])
 
   useEffect(() => { loadMenu() }, [loadMenu])
 
   // Load full categories (with counts)
   const loadCategories = useCallback(() => {
-    if (!restaurantId) return
-    fetch(`/api/admin/categories?restaurantId=${restaurantId}`)
+    if (!effectiveRid) return
+    fetch(`/api/admin/categories?restaurantId=${effectiveRid}`)
       .then(r => r.ok ? r.json() : null)
       .then(d => { if (Array.isArray(d)) setFullCats(d) })
       .catch(() => {})
-  }, [restaurantId])
+  }, [effectiveRid])
 
   useEffect(() => { loadCategories() }, [loadCategories])
 
@@ -371,7 +398,7 @@ export default function PosCartaPanel({ restaurantId, title, onBack }: { restaur
     if (!n) return
     setSavingCat(true)
     try {
-      const res = await fetch('/api/admin/categories', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, name: n }) })
+      const res = await fetch('/api/admin/categories', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId: effectiveRid, name: n }) })
       if (res.ok) { setNewCatName(''); loadCategories(); loadMenu() }
     } catch { /* noop */ }
     setSavingCat(false)
@@ -408,11 +435,11 @@ export default function PosCartaPanel({ restaurantId, title, onBack }: { restaur
       // persist reorder
       fetch('/api/admin/categories/reorder', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ restaurantId, order: updated.map(c => c.id) }),
+        body: JSON.stringify({ restaurantId: effectiveRid, order: updated.map(c => c.id) }),
       }).catch(() => {})
       return updated
     })
-  }, [restaurantId])
+  }, [effectiveRid])
 
 
   const products   = data?.products   ?? []
@@ -472,6 +499,24 @@ export default function PosCartaPanel({ restaurantId, title, onBack }: { restaur
           </div>
         )}
 
+        {/* Selector de carta: la propia de este local vs la carta COMPARTIDA de
+            otro local del dueño (si el local la tiene habilitada). Permite agotar /
+            editar los productos de esa carta desde acá. */}
+        {sharedId && (
+          <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
+            {([['self', 'Este local'], ['shared', sharedName || 'Carta compartida']] as ['self' | 'shared', string][]).map(([m, lbl]) => (
+              <button key={m} onClick={() => { setMenuSource(m); setTab('productos'); setSearch(''); setOnly('all'); setAddingProduct(false); setEditingProdId(null) }}
+                style={{
+                  flex: 1, padding: '9px 10px', borderRadius: 9, fontFamily: F, fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer',
+                  border: menuSource === m ? '2px solid var(--amber)' : '1.5px solid var(--line)',
+                  background: menuSource === m ? 'rgba(244,166,35,0.1)' : 'var(--surface)',
+                  color: menuSource === m ? 'var(--amber)' : 'var(--ink-2)',
+                  whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                }}>{lbl}</button>
+            ))}
+          </div>
+        )}
+
         {/* Tabs */}
         <div style={{ display: 'flex', borderBottom: '1px solid var(--line)', marginBottom: 20 }}>
           <TabBtn active={tab === 'productos'}    onClick={() => { setTab('productos');    setSearch(''); setOnly('all'); setAddingProduct(false); setEditingProdId(null) }} label={`Productos${prodTotal ? ` (${prodTotal})` : ''}`} />
@@ -492,7 +537,7 @@ export default function PosCartaPanel({ restaurantId, title, onBack }: { restaur
 
                 {/* Add product form */}
                 {addingProduct && (
-                  <ProductForm restaurantId={restaurantId} categories={categories}
+                  <ProductForm restaurantId={effectiveRid} categories={categories}
                     onSave={handleProductSaved} onCancel={() => setAddingProduct(false)} />
                 )}
 
@@ -522,7 +567,7 @@ export default function PosCartaPanel({ restaurantId, title, onBack }: { restaur
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                             {catProds.map(p => (
                               editingProdId === p.id ? (
-                                <ProductForm key={p.id} restaurantId={restaurantId} categories={categories}
+                                <ProductForm key={p.id} restaurantId={effectiveRid} categories={categories}
                                   initial={{ id: p.id, name: p.name, price: p.price, description: p.description, category_id: p.category_id, hidden: p.hidden, daily_badge: p.daily_badge, new_badge: p.new_badge }}
                                   onSave={handleProductSaved} onCancel={() => setEditingProdId(null)} />
                               ) : (

@@ -9,7 +9,7 @@ import { LaptopFrame, PhoneFrame, TabletFrame } from "../frames";
 import { BrandText, DishImage, EASE, Eyebrow, Headline, LocalLogo, QrPill, Reveal, Stage, clp, featuredDishes, onColor, rgba, useViewport } from "../ui";
 import OrdersInbox, { sampleOrders } from "./OrdersInbox";
 
-export const ecommerceSteps = 5;
+export const ecommerceSteps = 4;
 
 /** Cada paso entra con una transición corta (fundido, leve zoom y desenfoque). */
 export default function Ecommerce(props: ChapterProps) {
@@ -104,24 +104,6 @@ function EcommerceStep({ data, step, live, onQr }: ChapterProps) {
             </Reveal>
           ))}
         </div>
-      </Stage>
-    );
-  }
-
-  // ── 4 · Despacho ──
-  if (step === 4) {
-    return (
-      <Stage style={{ gap: "clamp(28px, 5vw, 90px)", flexDirection: narrow ? "column" : "row" }}>
-        <div style={{ flex: "1 1 0", maxWidth: 500, minWidth: 0 }}>
-          <Reveal step={step} at={4}><Eyebrow color={c}>Despacho</Eyebrow></Reveal>
-          <Reveal step={step} at={4} delay={0.1}><Headline size="lg" style={{ marginTop: 14 }}>¿Delivery sin repartidores?<br /><BrandText color={c}>Resuelto.</BrandText></Headline></Reveal>
-          <Reveal step={step} at={4} delay={0.3}>
-            <div style={{ fontSize: "clamp(16px, 1.4vw, 20px)", color: "rgba(0,0,0,.55)", marginTop: 20, lineHeight: 1.5 }}>
-              Tu tienda está integrada con <b style={{ color: "#111" }}>una red de motoristas que cubre todo Santiago</b>. Entra un pedido, se asigna un motorista, lo retira en tu local y se lo entrega a tu cliente. Tú sigues cada paso en tu POS.
-            </div>
-          </Reveal>
-        </div>
-        <Reveal step={step} at={4} y={50} delay={0.25}><DeliveryMap data={data} narrow={narrow} /></Reveal>
       </Stage>
     );
   }

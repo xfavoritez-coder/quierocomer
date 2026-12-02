@@ -10,6 +10,7 @@ import crypto from "crypto";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { parseEcommerceConfig, parseCentroPedidosConfig, effectivePosMode } from "@/lib/ecommerce/config";
+import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { notifyNewPosOrder } from "@/lib/ecommerce/notifyPosOrder";
 import { emitBoletaForPosOrder } from "@/lib/sharkpos/emit-sale";
 
@@ -26,7 +27,7 @@ interface StoredItem {
 export async function mirrorOnlineOrderToCentro(orderId: string, channel: "web" | "manual", opts?: { force?: boolean }): Promise<void> {
   const order = await prisma.onlineOrder.findUnique({
     where: { id: orderId },
-    include: { restaurant: { select: { name: true, centroPedidosConfig: true, ecommerceConfig: true } } },
+    include: { restaurant: { select: { name: true, logoUrl: true, ownerId: true, centroPedidosConfig: true, ecommerceConfig: true, ecommerceStoreConfig: true } } },
   });
   if (!order) return;
 
@@ -40,15 +41,6 @@ export async function mirrorOnlineOrderToCentro(orderId: string, channel: "web" 
     if (posMode) return; // el POS (Toteat) gestiona estos pedidos; no espejar
   }
 
-  const restaurantId = order.restaurantId;
-  const externalId = `oo-${order.id}`;
-
-  const existing = await prisma.posOrder.findUnique({
-    where: { restaurantId_externalId: { restaurantId, externalId } },
-    select: { id: true },
-  });
-  if (existing) return; // ya espejado
-
   // Dine-in (mesa): el tomador de pedidos marca la mesa en deliveryAddressParts
   // ({dineIn:true, tableLabel}) para no tocar el schema del OnlineOrder. Se crea
   // como PosOrder saleType="dine-in" + tableLabel → el board lo pinta como "Salón"
@@ -56,6 +48,42 @@ export async function mirrorOnlineOrderToCentro(orderId: string, channel: "web" 
   const dineParts = (order.deliveryAddressParts && typeof order.deliveryAddressParts === "object" && !Array.isArray(order.deliveryAddressParts))
     ? (order.deliveryAddressParts as Record<string, unknown>) : null;
   const isDineIn = !!dineParts?.dineIn;
+
+  // Ruteo por marca: los pedidos de ecommerce/online (NO mesas) pueden prepararse en
+  // el POS de OTRO local del mismo dueño (ecommerceConfig.fulfillmentRestaurantId). El
+  // PosOrder se crea en el board de ese local, guardando la marca de origen (pill).
+  const originStoreCfg = parseStoreConfig(order.restaurant.ecommerceStoreConfig);
+  const fulfillmentId = originStoreCfg.fulfillmentRestaurantId;
+  let restaurantId = order.restaurantId;
+  let brandOrigin: { id: string; name: string; logoUrl: string | null } | null = null;
+  if (!isDineIn && fulfillmentId && fulfillmentId !== order.restaurantId) {
+    const target = await prisma.restaurant.findFirst({
+      where: { id: fulfillmentId, ownerId: order.restaurant.ownerId ?? undefined },
+      select: { id: true },
+    });
+    if (target) {
+      restaurantId = target.id;
+      // Label de la marca de origen: "Nombre · Sucursal" (ej. "Kojo Sushi · Recoleta")
+      // cuando hay branchName, si no solo el nombre.
+      const originName = (order.restaurant.name || "").trim();
+      const brandLabel = originStoreCfg.branchName ? `${originName} · ${originStoreCfg.branchName}` : originName;
+      // Ícono de la marca en el pill = FAVICON del local (no el logo). Sin favicon → null
+      // (el board muestra la inicial en mayúscula).
+      brandOrigin = { id: order.restaurantId, name: brandLabel, logoUrl: originStoreCfg.faviconUrl || null };
+    }
+  }
+  // Marca el OnlineOrder con el local que lo prepara → su cola de impresión lo imprime
+  // (y el local de origen NO lo imprime). Ver /api/print/queue.
+  if (brandOrigin && order.fulfilledByRestaurantId !== restaurantId) {
+    await prisma.onlineOrder.update({ where: { id: order.id }, data: { fulfilledByRestaurantId: restaurantId } }).catch(() => {});
+  }
+  const externalId = `oo-${order.id}`;
+
+  const existing = await prisma.posOrder.findUnique({
+    where: { restaurantId_externalId: { restaurantId, externalId } },
+    select: { id: true },
+  });
+  if (existing) return; // ya espejado
   const tableLabel = isDineIn ? (String(dineParts?.tableLabel ?? "").trim() || null) : null;
   const covers = isDineIn && Number(dineParts?.covers) > 0 ? Math.round(Number(dineParts?.covers)) : null;
   const garzon = isDineIn ? (String(dineParts?.garzon ?? "").trim() || null) : null;
@@ -105,6 +133,8 @@ export async function mirrorOnlineOrderToCentro(orderId: string, channel: "web" 
           ...(order.notes?.trim() ? { orderNotes: order.notes.trim() } : {}),
           ...(order.customerNote?.trim() ? { customerNote: order.customerNote.trim() } : {}),
           ...(isDineIn && (covers || garzon) ? { mesa: { ...(covers ? { covers } : {}), ...(garzon ? { garzon } : {}) } } : {}),
+          // Marca de origen (si el pedido se preparó en el POS de otro local): pill en el board.
+          ...(brandOrigin ? { brandOrigin } : {}),
         } as object),
         deliveryFee: order.deliveryFee || 0,
         discountAmount: order.discount || 0,

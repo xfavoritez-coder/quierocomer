@@ -88,9 +88,9 @@ export async function GET(req: NextRequest) {
   if (extraIds.length > 0) {
     allIds = Array.from(new Set([restaurantId, ...extraIds]));
   } else {
-    const thisR = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ownerId: true } });
-    if (thisR?.ownerId) {
-      const siblings = await prisma.restaurant.findMany({ where: { ownerId: thisR.ownerId }, select: { id: true } });
+    const thisR = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { brandSlug: true } });
+    if (thisR?.brandSlug) {
+      const siblings = await prisma.restaurant.findMany({ where: { brandSlug: thisR.brandSlug }, select: { id: true } });
       allIds = siblings.length > 1 ? siblings.map(s => s.id) : [restaurantId];
     } else {
       allIds = [restaurantId];
@@ -116,6 +116,7 @@ export async function GET(req: NextRequest) {
         where: {
           restaurantId: { in: allIds },
           posStatus: { not: "canceled" },
+          provider: { not: "legacy" },
           OR: [{ customerEmail: { not: "" } }, { customerPhone: { not: "" } }],
         },
         select: {
@@ -127,7 +128,7 @@ export async function GET(req: NextRequest) {
       }),
       prisma.onlineOrder.findMany({
         where: {
-          restaurantId: { in: allIds }, source: "ecommerce",
+          restaurantId: { in: allIds }, source: { in: ["ecommerce", "toteat-import"] },
           status: { not: "CANCELLED" },
           OR: [{ paymentStatus: "paid" }, { paymentMethod: { notIn: ["webpay", "flow", "mercadopago"] } }],
         },

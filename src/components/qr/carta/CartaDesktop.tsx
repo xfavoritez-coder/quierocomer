@@ -9,6 +9,7 @@ import type { Lang } from "@/lib/qr/i18n";
 import { SUPPORTED_LANGS, LANG_FLAGS } from "@/lib/qr/i18n";
 import { norm } from "@/lib/normalize";
 import { getDishPhoto, groupDishesByCategory } from "./utils/dishHelpers";
+import { dishHidesBasePrice, dishBasePrice, optionPriceLabel } from "@/lib/qr/modifierPricing";
 import { setMesaToken, hasMesaToken } from "@/lib/mesaToken";
 import SortChip from "./SortChip";
 import MenuSwitcher from "./MenuSwitcher";
@@ -375,9 +376,11 @@ export default function CartaDesktop({ restaurant, categories, dishes, popularDi
                 <h3 className="font-[family-name:var(--font-playfair)]" style={{ fontSize: "1.5rem", fontWeight: 700, color: "#1a1a1a", flex: 1 }}>
                   {selectedDish.name}
                 </h3>
-                <span className="font-[family-name:var(--font-playfair)]" style={{ fontSize: "1.3rem", fontWeight: 600, color: "#F4A623", flexShrink: 0, marginLeft: 16 }}>
-                  ${(selectedDish.discountPrice || selectedDish.price)?.toLocaleString("es-CL")}
-                </span>
+                {!dishHidesBasePrice(selectedDish) && (
+                  <span className="font-[family-name:var(--font-playfair)]" style={{ fontSize: "1.3rem", fontWeight: 600, color: "#F4A623", flexShrink: 0, marginLeft: 16 }}>
+                    ${(selectedDish.discountPrice || selectedDish.price)?.toLocaleString("es-CL")}
+                  </span>
+                )}
               </div>
               {selectedDish.description && (
                 <p style={{ fontSize: "1rem", color: "#666", lineHeight: 1.6, marginBottom: 16 }}>
@@ -396,6 +399,7 @@ export default function CartaDesktop({ restaurant, categories, dishes, popularDi
                 const templates = (selectedDish as any).modifierTemplates || [];
                 const allGroups = templates.flatMap((t: any) => t.groups || []);
                 if (allGroups.length === 0) return null;
+                const basePrice = dishBasePrice(selectedDish);
                 return (
                   <div style={{ marginTop: 24 }}>
                     {allGroups.map((g: any) => {
@@ -412,11 +416,14 @@ export default function CartaDesktop({ restaurant, categories, dishes, popularDi
                                     <img src={opt.imageUrl} alt="" style={{ width: 36, height: 36, borderRadius: 6, objectFit: "cover", flexShrink: 0 }} />
                                   )}
                                   <span style={{ color: "#333", fontSize: "0.95rem", fontWeight: 600, flex: 1 }}>{opt.name}</span>
-                                  {opt.priceAdjustment !== 0 && (
-                                    <span style={{ color: "#999", fontSize: "0.88rem", fontWeight: 500, flexShrink: 0, marginLeft: 12 }}>
-                                      {opt.priceAdjustment > 0 ? "+" : "-"}${Math.abs(opt.priceAdjustment).toLocaleString("es-CL")}
-                                    </span>
-                                  )}
+                                  {(() => {
+                                    const lbl = optionPriceLabel(g, opt.priceAdjustment, basePrice);
+                                    return lbl.show ? (
+                                      <span style={{ color: "#999", fontSize: "0.88rem", fontWeight: 500, flexShrink: 0, marginLeft: 12 }}>
+                                        {lbl.text}
+                                      </span>
+                                    ) : null;
+                                  })()}
                                 </div>
                                 {opt.description && (
                                   <p style={{ color: "#999", fontSize: "0.85rem", margin: "4px 0 0", lineHeight: 1.4 }}>{opt.description}</p>

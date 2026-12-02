@@ -8,6 +8,7 @@ import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { toast } from "sonner";
 import SkeletonLoading from "@/components/admin/SkeletonLoading";
 import { usePanelLang } from "@/lib/i18n/panel";
+import CentroPedidosConfig from "@/components/ecommerce/CentroPedidosConfig";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -457,6 +458,10 @@ export default function ConfiguracionGeneralPage() {
           </button>
         </div>
       </div>}
+
+      {/* Ajustes del Centro de pedidos (Toteat, flujo, impresión). Se oculta solo
+          si el local no usa POS ni el pilar Centro de pedidos. */}
+      <CentroPedidosConfig />
     </div>
   );
 }

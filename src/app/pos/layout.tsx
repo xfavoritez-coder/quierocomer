@@ -39,11 +39,11 @@ export default function PosLayout({ children }: { children: React.ReactNode }) {
           --bg: #F5F4F1;
           --surface: #FFFFFF;
           --sunk: #FAF9F7;
-          --ink: #1B1A17;
-          --ink-2: #6E6B64;
-          --ink-3: #A19D94;
-          --line: #EAE8E2;
-          --line-strong: #DCD9D1;
+          --ink: #17160F;
+          --ink-2: #4C4A44;
+          --ink-3: #6B675F;
+          --line: #D8D4CB;
+          --line-strong: #C4BFB4;
 
           --amber: #DE7C00;
           --amber-press: #B86500;

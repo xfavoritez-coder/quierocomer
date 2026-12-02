@@ -226,6 +226,9 @@ model TeamMember {
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
   seenFeatures       String[]         @default([])
+  menuSections       Json? // secciones del sidebar visibles para ESTE usuario (null = todas). Aplica a ADMIN y VIEWER por igual.
+  posSections        Json? // secciones del POS visibles para ESTE usuario (null = todas): tiempos, historial, carta, reportes, kds, config.
+  isGarzon           Boolean          @default(false) // aparece en el selector de garzón al abrir mesas en el POS.
   restaurant         Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
   @@unique([restaurantId, email])
@@ -261,6 +264,7 @@ model Restaurant {
   cartaTheme                 CartaTheme                @default(BASIC)
   isActive                   Boolean                   @default(true)
   ownerId                    String?
+  brandSlug                  String?
   createdAt                  DateTime                  @default(now())
   updatedAt                  DateTime                  @updatedAt
   defaultView                String?
@@ -462,8 +466,10 @@ model Restaurant {
   queuePhoneRequired         Boolean                   @default(true) // pedir teléfono al registrarse en la fila
   queueEntries               QueueEntry[]
   recoveryEnrollments        RecoveryEnrollment[]
+  ecommercePages             EcommercePage[]
 
   @@index([ownerId])
+  @@index([brandSlug])
   @@index([communeSlug])
   @@index([bodegaId])
 }
@@ -497,6 +503,7 @@ model OnlineOrder {
   toteatOrderId        String?
   posError             String?
   posRetryCount        Int        @default(0)
+  posDispatchAt        DateTime?  // lock atómico anti-duplicado del envío al POS/Toteat
   deliveryFee          Int        @default(0)
   flowToken            String?
   discount             Int        @default(0)
@@ -513,6 +520,9 @@ model OnlineOrder {
   printedAt            DateTime?
   printRequestedAt     DateTime?
   reprintTicketOnly    Boolean   @default(false)
+  // POS multimarca: si el pedido se prepara en el POS de OTRO local (ruteo por marca),
+  // id de ese local. La cola de impresión de ese local lo imprime (y el de origen NO).
+  fulfilledByRestaurantId String?
   scheduledFor         DateTime?
   scheduledReleasedAt  DateTime?
   pushSubscription     Json?
@@ -523,6 +533,7 @@ model OnlineOrder {
 
   @@index([restaurantId])
   @@index([restaurantId, createdAt])
+  @@index([fulfilledByRestaurantId])
   @@index([scheduledFor, scheduledReleasedAt])
 }
 
@@ -644,15 +655,35 @@ model Driver {
   passwordHash   String
   role           String     @default("driver") // driver | admin
   active         Boolean    @default(true)
+  photoUrl       String?    // foto del repartidor (bucket "fotos"), se ve en la app
+  vehicleType    String?    // motocicleta | auto | bicicleta | scooter
+  vehicleColor   String?    // color del vehículo (hex, ej. "#2563EB")
   isOnShift      Boolean    @default(false)
   shiftStartedAt DateTime?
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
   sessions       DriverSession[]
+  devices        DriverDevice[]
   assignedOrders PosOrder[]
 
   @@unique([restaurantId, username])
+  @@index([restaurantId])
+}
+
+/// Token de push (APNs/FCM) del dispositivo del repartidor, para avisarle
+/// de un pedido listo aunque la app esté en segundo plano o cerrada.
+model DriverDevice {
+  id           String   @id @default(cuid())
+  driverId     String
+  driver       Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  restaurantId String
+  platform     String // "ios" | "android"
+  token        String   @unique
+  lastSeenAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  @@index([driverId])
   @@index([restaurantId])
 }
 
@@ -901,6 +932,7 @@ model Category {
   menuGroupId   String?
   normOverride  String?
   cuisineTag    String?
+  hideFromEcommerce Boolean             @default(false)
   scheduleDays  Int[]
   scheduleStart String?
   scheduleEnd   String?
@@ -1060,6 +1092,9 @@ model ModifierTemplateGroup {
   minSelect    Int                        @default(0)
   maxSelect    Int                        @default(1)
   position     Int                        @default(0)
+  // Carta QR (solo presentación): oculta el precio base del producto y muestra el
+  // precio FINAL (base + ajuste) de cada opción de este grupo. Default off.
+  showOptionFinalPrice Boolean            @default(false)
   translations ModifierGroupTranslation[]
   template     ModifierTemplate           @relation(fields: [templateId], references: [id], onDelete: Cascade)
   options      ModifierTemplateOption[]
@@ -3722,6 +3757,9 @@ model PosTable {
   x            Int      @default(0)
   y            Int      @default(0)
   active       Boolean  @default(true)
+  splittable   Boolean  @default(false)
+  splitFrom    String?
+  splitLabel   String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -3864,4 +3902,30 @@ model RecoveryEnrollment {
   @@index([customerEmail])
   @@index([status, scheduledFor])
   @@index([restaurantId, createdAt])
+}
+
+// ── Páginas personalizadas del ecommerce ────────────────────────────
+// Cada local puede crear páginas custom (ej: "Reservas", "Nosotros")
+// que aparecen como tabs en la tienda online. Dos tipos:
+//   - external_link: solo un link que abre en nueva pestaña
+//   - content: editor de bloques (texto, imagen, botón CTA, etc.)
+model EcommercePage {
+  id             String     @id @default(cuid())
+  restaurantId   String
+  slug           String     // URL-safe (ej: "reservas", "nosotros")
+  title          String     // nombre visible en menú/tab
+  pageType       String     @default("content") // "external_link" | "content"
+  externalUrl    String?    // solo para pageType = "external_link"
+  content        Json       @default("[]") // array de bloques para pageType = "content"
+  position       Int        @default(0)
+  published      Boolean    @default(true)
+  seoTitle       String?
+  seoDescription String?
+  ogImageUrl     String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  restaurant     Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, slug])
+  @@index([restaurantId, position])
 }

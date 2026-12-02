@@ -12,6 +12,7 @@ import { LiveClock, FrozenClock } from './OrderClock'
 import DelifastTracking, { DelifastStatusPill } from './DelifastTracking'
 import UberTracking from './UberTracking'
 import UberDirectTracking, { isUberDirectCourier, UberDirectStatusPill } from './UberDirectTracking'
+import PedidosYaTracking, { PedidosYaStatusPill } from './PedidosYaTracking'
 import { playDelifastWarning } from '../lib/orderSound'
 import { supabase } from '@/lib/supabase'
 import CustomerOrdersDrawer, { CustomerOrdersContent } from './CustomerOrdersDrawer'
@@ -62,11 +63,15 @@ interface PosOrderLite {
   createdAt: string
   rawPayload?: unknown
   delifastVentaId?: string | null
+  delifastTracking?: unknown  // tracking Delifast ya persistido (para pintar el pill al instante)
   posStatus?: string | null
   uberDeliveryId?: string | null
   pyaShippingId?: string | null
   courier?: unknown
   trackingToken?: string | null  // token de la página pública /track/<token> (vista del cliente)
+  assignedTo?: string | null       // nombre del repartidor PROPIO (app QuieroComer Delivery)
+  assignedDriverId?: string | null // id del repartidor propio asignado
+  opsDeliveredAt?: string | null
   _branchId?: string  // set internally in multi-branch mode
 }
 
@@ -110,7 +115,7 @@ const STAGE_COLOR: Record<string, string> = {
   preparing: '#f59e0b',
   ready: '#16a34a',
   out_for_delivery: '#3b82f6',
-  delivered: '#6b7280',
+  delivered: '#4b5563',
 }
 
 // ¿Es un pedido de mesa (consumo en el local)?
@@ -140,14 +145,19 @@ function GroupHeader({ color, label, count }: { color: string; label: string; co
   )
 }
 
-function nextAction(stage: string, isDelivery: boolean, delifastVentaId?: string | null): { label: string; stage: string } | null {
+function nextAction(stage: string, isDelivery: boolean, delifastVentaId?: string | null, isDineIn?: boolean, mesaReadyButton?: boolean, hasExternalCourier?: boolean): { label: string; stage: string } | null {
+  // Mesas (dine-in): se cierran al cobrar, sin flujo de estados. Solo muestran el
+  // botón "Listo" (señal a cocina, no cambia el estado visible) si el local lo activa
+  // en Config → Pedidos (mesaReadyButton); y solo mientras está en preparación.
+  if (isDineIn) return mesaReadyButton && stage === 'preparing' ? { label: 'Listo', stage: 'ready' } : null
   if (stage === 'preparing') return { label: 'Listo', stage: 'ready' }
-  // Órdenes con Delifast asignado: Delifast controla los estados de reparto y entrega
-  if (stage === 'ready' && isDelivery && delifastVentaId) return null
+  // Delivery con repartidor asignado (Delifast / Uber Direct / PedidosYa): el
+  // repartidor marca "en reparto" y "entregado" → no mostramos botón de avance.
+  const courierHandles = isDelivery && (!!delifastVentaId || !!hasExternalCourier)
+  if (stage === 'ready' && courierHandles) return null
   if (stage === 'ready' && isDelivery) return { label: 'Enviado a reparto', stage: 'out_for_delivery' }
   if (stage === 'ready' && !isDelivery) return { label: 'Entregado', stage: 'delivered' }
-  // Con Delifast activo en reparto: Delifast controla la entrega, no mostrar botón.
-  if (stage === 'out_for_delivery' && delifastVentaId) return null
+  if (stage === 'out_for_delivery' && courierHandles) return null
   if (stage === 'out_for_delivery') return { label: 'Entregado', stage: 'delivered' }
   return null
 }
@@ -230,7 +240,7 @@ function PosCourierActions({ order, restaurantId, uberEnabled, pedidosyaEnabled,
 }) {
   const [busy, setBusy] = useState(false)
   const [quoting, setQuoting] = useState(false)
-  type Quote = { fee: number | null; surcharge: number; total: number; durationMin: number | null; quoteId: string | null; balance: number; sufficient: boolean }
+  type Quote = { fee: number | null; surcharge: number; total: number; durationMin: number | null; quoteId: string | null; balance: number; sufficient: boolean; exempt: boolean }
   const [quote, setQuote] = useState<Quote | null>(null)
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
   const hasUber = !!order.uberDeliveryId
@@ -244,7 +254,7 @@ function PosCourierActions({ order, restaurantId, uberEnabled, pedidosyaEnabled,
     try {
       const q = await fetch(`/api/panel/ecommerce/pos-orders/uber?restaurantId=${restaurantId}&id=${order.id}`).then(r => r.json()).catch(() => null)
       if (!q || q.error) { window.alert(q?.error || 'No se pudo cotizar el despacho Uber'); return }
-      setQuote({ fee: q.fee ?? null, surcharge: q.surcharge ?? 0, total: q.total ?? (q.fee ?? 0), durationMin: q.durationMin ?? null, quoteId: q.quoteId ?? null, balance: q.balance ?? 0, sufficient: q.sufficient !== false })
+      setQuote({ fee: q.fee ?? null, surcharge: q.surcharge ?? 0, total: q.total ?? (q.fee ?? 0), durationMin: q.durationMin ?? null, quoteId: q.quoteId ?? null, balance: q.balance ?? 0, sufficient: q.sufficient !== false, exempt: q.exempt === true })
     } catch { window.alert('Error de conexión al cotizar') } finally { setQuoting(false) }
   }
   async function confirmUber() {
@@ -281,11 +291,14 @@ function PosCourierActions({ order, restaurantId, uberEnabled, pedidosyaEnabled,
   if (!isDelivery || canceled) return null
 
   if (hasCourier) {
+    // El estado ya lo muestra el pill dedicado (UberDirect/PedidosYaStatusPill).
+    // Aquí solo el botón Cancelar, y se OCULTA una vez que el pedido está en
+    // reparto (el repartidor ya retiró → no se puede/ debe cancelar).
+    const cStatus = (order.courier && typeof order.courier === 'object' && !Array.isArray(order.courier)) ? String((order.courier as Record<string, unknown>).status || '') : ''
+    const enReparto = order.opsStage === 'out_for_delivery' || order.opsStage === 'delivered' || /picked_up|near_dropoff|dropoff|pickup_complete|completed|delivered/i.test(cStatus)
+    if (enReparto) return null
     return (
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginLeft: 'auto', flexShrink: 0 }}>
-        <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: hasUber ? '#111' : '#D52B1E', color: '#fff' }}>🛵 {hasUber ? 'Uber' : 'PedidosYa'} en camino</span>
-        <button onClick={cancel} disabled={busy} style={{ fontSize: 12, fontWeight: 700, padding: '5px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'transparent', color: 'var(--ink-3)', cursor: busy ? 'default' : 'pointer' }}>Cancelar</button>
-      </div>
+      <button onClick={cancel} disabled={busy} style={{ marginLeft: 'auto', flexShrink: 0, fontSize: 12, fontWeight: 700, padding: '5px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'transparent', color: 'var(--ink-3)', cursor: busy ? 'default' : 'pointer' }}>Cancelar</button>
     )
   }
 
@@ -306,7 +319,7 @@ function PosCourierActions({ order, restaurantId, uberEnabled, pedidosyaEnabled,
 // Modal de cotización de Uber Direct (estilo POS QuieroComer).
 function UberQuoteModal({ order, quote, busy, onConfirm, onClose }: {
   order: PosOrderLite
-  quote: { fee: number | null; surcharge: number; total: number; durationMin: number | null; balance: number; sufficient: boolean }
+  quote: { fee: number | null; surcharge: number; total: number; durationMin: number | null; balance: number; sufficient: boolean; exempt?: boolean }
   busy: boolean
   onConfirm: () => void
   onClose: () => void
@@ -331,18 +344,27 @@ function UberQuoteModal({ order, quote, busy, onConfirm, onClose }: {
           {quote.durationMin != null && <div style={{ fontSize: 13, color: 'var(--ink-3)', marginTop: 8 }}>🛵 Llega al local en ~{quote.durationMin} min</div>}
         </div>
         <div style={{ fontSize: 12, color: 'var(--ink-4)', textAlign: 'center', marginBottom: 12 }}>Pedido {ref}</div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 12px', borderRadius: 10, background: quote.sufficient ? 'var(--sunk)' : 'rgba(239,68,68,0.1)', marginBottom: 14 }}>
-          <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>Saldo para delivery</span>
-          <span style={{ fontSize: 15, fontWeight: 800, fontFamily: 'var(--mono)', color: quote.sufficient ? 'var(--ink)' : '#dc2626' }}>{clp(quote.balance)}</span>
-        </div>
-        {!quote.sufficient && (
-          <div style={{ fontSize: 13, color: '#dc2626', textAlign: 'center', marginBottom: 12, fontWeight: 600 }}>
-            Saldo insuficiente para este despacho. Recarga tu saldo para delivery.
+        {quote.exempt ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 12px', borderRadius: 10, background: 'rgba(74,222,128,0.1)', marginBottom: 14 }}>
+            <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>Saldo para delivery</span>
+            <span style={{ fontSize: 13, fontWeight: 800, color: '#16a34a' }}>No requiere saldo</span>
           </div>
+        ) : (
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 12px', borderRadius: 10, background: quote.sufficient ? 'var(--sunk)' : 'rgba(239,68,68,0.1)', marginBottom: 14 }}>
+              <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>Saldo para delivery</span>
+              <span style={{ fontSize: 15, fontWeight: 800, fontFamily: 'var(--mono)', color: quote.sufficient ? 'var(--ink)' : '#dc2626' }}>{clp(quote.balance)}</span>
+            </div>
+            {!quote.sufficient && (
+              <div style={{ fontSize: 13, color: '#dc2626', textAlign: 'center', marginBottom: 12, fontWeight: 600 }}>
+                Saldo insuficiente para este despacho. Recarga tu saldo para delivery.
+              </div>
+            )}
+          </>
         )}
         <div style={{ display: 'flex', gap: 10 }}>
           <button onClick={onClose} disabled={busy} style={{ flex: 1, padding: '11px', borderRadius: 10, border: '1px solid var(--line)', background: 'transparent', color: 'var(--ink-2)', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Cancelar</button>
-          <button onClick={onConfirm} disabled={busy || !quote.sufficient} style={{ flex: 2, padding: '11px', borderRadius: 10, border: 'none', background: quote.sufficient ? '#000' : '#9ca3af', color: '#fff', fontSize: 14, fontWeight: 800, cursor: busy || !quote.sufficient ? 'default' : 'pointer', opacity: busy ? 0.7 : 1 }}>
+          <button onClick={onConfirm} disabled={busy || !quote.sufficient} style={{ flex: 2, padding: '11px', borderRadius: 10, border: 'none', background: quote.sufficient ? '#000' : '#6b7280', color: '#fff', fontSize: 14, fontWeight: 800, cursor: busy || !quote.sufficient ? 'default' : 'pointer', opacity: busy ? 0.7 : 1 }}>
             {busy ? 'Solicitando…' : 'Solicitar repartidor'}
           </button>
         </div>
@@ -352,11 +374,11 @@ function UberQuoteModal({ order, quote, busy, onConfirm, onClose }: {
 }
 
 function OrderCard({
-  order, restaurantId, isSelected, showTypeChip, stageBusy, blocked, branchLabel, cols = 3,
+  order, restaurantId, isSelected, showTypeChip, stageBusy, blocked, branchLabel, brandPills, cols = 3,
   waitTimeDriver,
   onSelect, onStageChange, onCobro, onBlock, onDismissBlock, onDelifastNoTracking,
   uberEnabled = false, pedidosyaEnabled = false, onCourierChanged, delifastPaused = false,
-  delifastStuck = false,
+  delifastStuck = false, chargesEnabled = true, paymentFromToteat = false, delifastEnabled = false, mesaReadyButton = false, grouped = false,
 }: {
   order: PosOrderLite
   restaurantId: string
@@ -365,6 +387,7 @@ function OrderCard({
   stageBusy: string | null
   blocked: boolean
   branchLabel?: string
+  brandPills?: { id?: string; name: string; logoUrl?: string | null }[] | null
   cols?: 1 | 2 | 3 | 4
   waitTimeDriver: number
   onSelect: () => void
@@ -378,13 +401,24 @@ function OrderCard({
   onCourierChanged?: () => void
   delifastPaused?: boolean
   delifastStuck?: boolean
+  chargesEnabled?: boolean
+  paymentFromToteat?: boolean
+  delifastEnabled?: boolean
+  mesaReadyButton?: boolean
+  grouped?: boolean
 }) {
   const isDesktop = useIsDesktop()
-  const paid = isPaid(order)
+  // `paid` = SOLO para el flujo (avanzar/bloquear): con cobros off no se bloquea.
+  const paid = isPaid(order) || !chargesEnabled
   const lines = itemLines(order.items)
   const qty = lines.reduce((s, l) => s + l.qty, 0)
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
   const isDineIn = !isDelivery && (order.saleType === 'dine-in' || order.saleType === 'dinein')
+  // Badge de pago: se MUESTRA solo si hay fuente de verdad de pago → cobros ON o
+  // envío a Toteat ON (Toteat reporta el pago de vuelta). Si ambos OFF, no se
+  // muestra nada. Cuando se muestra, refleja el estado REAL (isPaid), nunca forzado.
+  const showPayment = chargesEnabled || paymentFromToteat
+  const paidReal = isPaid(order)
   const isRetiro = !isDelivery && !isDineIn
   const typeLabel = isDelivery ? 'Delivery' : isDineIn ? 'Salón' : 'Retiro'
   const typeColor = isDelivery ? '#64748b' : isDineIn ? '#8b5cf6' : '#64748b'
@@ -414,7 +448,7 @@ function OrderCard({
     } catch { window.alert('Error de conexión') }
     finally { setUberBusy(false) }
   }
-  const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId)
+  const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId, isDineIn, mesaReadyButton, !!order.uberDeliveryId || !!order.pyaShippingId)
   const busy = stageBusy === order.id
   // Cuando Delifast cancela el reparto el footer pasa a rojo aunque opsStage=ready.
   const [delifastCancelled, setDelifastCancelled] = useState(false)
@@ -505,6 +539,20 @@ function OrderCard({
       }}
       onClick={onSelect}
     >
+      {/* Pill superior de marca(s) (POS multimarca): favicon + nombre. Si el pedido mezcla
+          cartas, se muestra una marca por cada carta presente. */}
+      {brandPills && brandPills.length > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '6px 12px', background: 'var(--sunk)', borderBottom: '1px solid var(--line)' }}>
+          {brandPills.map((bp, bi) => (
+            <span key={bp.id ?? bi} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+              {bp.logoUrl
+                ? <img src={bp.logoUrl} alt="" style={{ width: 18, height: 18, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+                : <span style={{ width: 18, height: 18, borderRadius: '50%', background: '#e8960a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: '#fff', flexShrink: 0 }}>{(bp.name || '?').charAt(0).toUpperCase()}</span>}
+              <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--ink-2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', letterSpacing: '.01em' }}>{bp.name}</span>
+            </span>
+          ))}
+        </div>
+      )}
       {/* Body: nombre + info secundaria. flex:1 para empujar el footer abajo y
           que todas las tarjetas de una fila queden a la misma altura. */}
       <div style={{
@@ -517,10 +565,22 @@ function OrderCard({
           <div style={{ minWidth: 0, flex: 1, display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden' }}>
             <div style={{
               fontWeight: 700, fontSize: 15.5, color: 'var(--ink)', lineHeight: 1.3,
-              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0,
+              whiteSpace: 'nowrap',
+              // Mesa: nombre corto (S-1, T-2…) → NO se encoge para que no salga "T...".
+              // Delivery/retiro: el nombre del cliente puede ser largo → se trunca con "…".
+              ...(isDineIn ? { flexShrink: 0 } : { overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }),
             }}>
-              {(order.orderReference || order.dailyNumber != null) && <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, color: 'var(--ink-3)', marginRight: 7 }}>#{order.orderReference ?? order.dailyNumber}</span>}
-              {displayName(order.customerName || 'Cliente')}
+              {isDineIn ? (
+                // Mesa (dine-in): el título es el nombre de la mesa (ej. "S-1" o "Mesa 10"),
+                // no el #correlativo ni "Cliente". Antes salía "#..." porque la mesa no tiene
+                // correlativo y el nombre quedaba vacío.
+                <span>{order.tableLabel ? (/^\d+$/.test(order.tableLabel) ? `Mesa ${order.tableLabel}` : order.tableLabel) : 'Mesa'}</span>
+              ) : (
+                <>
+                  {(order.orderReference || order.dailyNumber != null) && <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, color: 'var(--ink-3)', marginRight: 7 }}>#{order.orderReference ?? order.dailyNumber}</span>}
+                  {displayName(order.customerName || 'Cliente')}
+                </>
+              )}
             </div>
             {cols === 2 && showTypeChip && <span style={{ ...chip(typeColor), flexShrink: 0 }}>{typeLabel}</span>}
             {cols === 2 && showTypeChip && isUberEats && <span style={{ ...chip('#16a34a'), flexShrink: 0 }}>UberEats</span>}
@@ -545,13 +605,15 @@ function OrderCard({
         <div style={{ fontSize: 13.5, color: 'var(--ink-3)', display: 'flex', alignItems: 'center', gap: 5 }}>
           <span>{new Date(order.createdAt).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}</span>
           {qty > 0 && <><span style={{ color: 'var(--ink-4)' }}>·</span><span>{qty} ítem{qty !== 1 ? 's' : ''}</span></>}
+          {showPayment && (
           <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 20, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', flexShrink: 0,
-            background: paid ? '#dcfce7' : 'transparent',
-            color: paid ? '#15803d' : AMBER,
-            border: paid ? 'none' : `1px solid ${AMBER}55`,
+            background: paidReal ? '#dcfce7' : 'transparent',
+            color: paidReal ? '#15803d' : AMBER,
+            border: paidReal ? 'none' : `1px solid ${AMBER}55`,
           }}>
-            {paid ? 'Pagado' : 'Por pagar'}
+            {paidReal ? 'Pagado' : 'Por pagar'}
           </span>
+          )}
         </div>
       </div>
 
@@ -561,9 +623,13 @@ function OrderCard({
         const timeStr = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)}h ${mins % 60}m`
         const mesaMeta = (order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? (order.rawPayload as Record<string, any>).mesa : null) as { covers?: number; garzon?: string } | null
         const garzon = mesaMeta?.garzon
-        // Estado de la mesa
-        const mesaStatus = order.posStatus === 'preparing' ? 'Preparando' : order.posStatus === 'ready' ? 'Listo para servir' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
-        const statusColor = order.posStatus === 'preparing' ? '#f59e0b' : order.posStatus === 'ready' ? '#3b82f6' : mins > 60 ? '#ef4444' : '#8b5cf6'
+        // Estado de la mesa: ANTES de marcar "Listo" = "Ordenando" (el cliente pide /
+        // cocina prepara); DESPUÉS de "Listo" (la comida salió) = "Comiendo", y si lleva
+        // mucho rato = "Esperando cuenta". Lo determina si se marcó Listo (mesaMarkedReady),
+        // no posStatus (que en Toteat puede venir distinto).
+        const mesaMarkedReady = order.opsStage === 'ready' || order.posStatus === 'ready'
+        const mesaStatus = !mesaMarkedReady ? 'Ordenando' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
+        const statusColor = !mesaMarkedReady ? '#f59e0b' : mins > 60 ? '#ef4444' : '#8b5cf6'
         return (
           <div
             style={{
@@ -579,6 +645,20 @@ function OrderCard({
               <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>{timeStr}</span>
               {garzon && <span style={{ fontSize: 11, color: 'var(--ink-4)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>· {garzon}</span>}
             </span>
+            {/* Botón Listo: la cocina marca que la comida de la mesa ya salió (señal para
+                el KDS). Se oculta una vez marcada; el texto de estado no cambia por esto. */}
+            {!mesaMarkedReady && (
+              <button
+                onClick={(e) => { e.stopPropagation(); onStageChange(order, 'ready') }}
+                disabled={busy}
+                style={{
+                  fontSize: 12.5, fontWeight: 700, padding: '7px 14px', borderRadius: 8, border: 'none',
+                  background: STAGE_COLOR.ready ?? '#3b82f6', color: '#fff', cursor: busy ? 'default' : 'pointer',
+                  opacity: busy ? 0.6 : 1, fontFamily: 'var(--sans)', flexShrink: 0, whiteSpace: 'nowrap',
+                  display: 'inline-flex', alignItems: 'center', gap: 5,
+                }}
+              >Listo →</button>
+            )}
           </div>
         )
       })()}
@@ -603,12 +683,21 @@ function OrderCard({
             onClick={e => e.stopPropagation()}
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, overflow: 'hidden' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700, fontSize: 12.5, color: footerColor, whiteSpace: 'nowrap' }}>
+              {/* En vista AGRUPADA el estado ya lo dice el encabezado del grupo →
+                  ocultamos la leyenda por tarjeta (dejamos solo el punto + el tiempo). */}
+              {grouped ? (
                 <span style={{ width: 7, height: 7, borderRadius: '50%', background: footerColor, flexShrink: 0 }} />
-                {stageLabel}
-              </span>
+              ) : (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700, fontSize: 12.5, color: footerColor, whiteSpace: 'nowrap' }}>
+                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: footerColor, flexShrink: 0 }} />
+                  {stageLabel}
+                </span>
+              )}
               <OrderTimer order={order} isRetiro={isRetiro} style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-2)', whiteSpace: 'nowrap' }} />
             </span>
+            {/* Grupo de acciones: SIEMPRE alineado a la derecha (Listo, Uber/PedidosYa,
+                Entregado, Cobrar, pills, etc.), sin importar cuántos haya. */}
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 'auto', flexShrink: 0, flexWrap: 'nowrap' }}>
             {/* Pedido de Uber Eats por aceptar: Aceptar / Rechazar (reemplaza el avance). */}
             {uberPendingAccept && (
               <span style={{ display: 'inline-flex', gap: 6, marginLeft: 'auto', flexShrink: 0 }}>
@@ -658,25 +747,59 @@ function OrderCard({
                 pedidos de Uber Eats: su reparto lo gestiona Uber (no Delifast), así que
                 el seguimiento de Delifast no aplica y disparaba una alerta falsa de
                 "sin motorista" + borde rojo. */}
-            {paid && order.isDelivery && !isUberEats && !isUberDirectDelivery && !delifastCancelled && !delifastNoTracking && order.opsStage !== 'preparing' && order.opsStage !== 'delivered' && (
+            {delifastEnabled && !order.assignedDriverId && !order.uberDeliveryId && !order.pyaShippingId && paid && order.isDelivery && !isUberEats && !isUberDirectDelivery && !delifastCancelled && !delifastNoTracking && order.opsStage !== 'preparing' && order.opsStage !== 'delivered' && (
               <DelifastStatusPill
                 restaurantId={order._branchId ?? restaurantId}
                 posOrderId={order.id}
+                initialTracking={order.delifastTracking}
                 onCancelDetected={() => setDelifastCancelled(true)}
                 onNoTracking={() => setDelifastNoTracking(true)}
               />
             )}
-            {/* Pill de estado Uber Direct — cuando el pedido lo lleva Uber Direct (lee order.courier). */}
-            {paid && order.isDelivery && isUberDirectDelivery && order.opsStage !== 'preparing' && order.opsStage !== 'delivered' && (
+            {/* Pill de estado Uber Direct — estado REAL del envío (lee order.courier);
+                visible desde que se solicita hasta que entrega. */}
+            {order.isDelivery && isUberDirectDelivery && order.opsStage !== 'delivered' && (
               <UberDirectStatusPill order={order} />
             )}
+            {/* Pill de estado PedidosYa — estado REAL del envío (buscando / camino al
+                local / en reparto / entregado). Se muestra desde que se solicita (puede
+                seguir en preparación mientras busca repartidor). */}
+            {order.isDelivery && !!order.pyaShippingId && order.opsStage !== 'delivered' && (
+              <PedidosYaStatusPill order={order} />
+            )}
+            {/* Pill del repartidor PROPIO (app QuieroComer Delivery): muestra quién lleva el pedido
+                y su estado (en reparto / entregado). Se muestra también cuando ya fue entregado,
+                para que el local vea que el repartidor cerró la entrega (aunque falte cobrar). */}
+            {order.isDelivery && !!order.assignedDriverId && !order.uberDeliveryId && !order.pyaShippingId && !order.delifastVentaId && !isUberEats && !isUberDirectDelivery && (order.opsStage === 'out_for_delivery' || order.opsStage === 'delivered') && (() => {
+              const delivered = order.opsStage === 'delivered'
+              const pill = (
+                <span style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700,
+                  padding: '4px 9px', borderRadius: 20, whiteSpace: 'nowrap',
+                  background: delivered ? '#f1f5f9' : '#dbeafe',
+                  color: delivered ? '#475569' : '#1d4ed8',
+                  border: `1px solid ${delivered ? '#cbd5e1' : '#93c5fd'}`,
+                }}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 18h8M4 6h4l2.5 8M15 10h3l2 4"/></svg>
+                  {order.assignedTo || 'Repartidor'} · {delivered ? 'Entregado' : 'En reparto'}
+                </span>
+              )
+              // "Ver en vivo" del repartidor propio → la MISMA página que ve el cliente
+              // (/pedido/<id del OnlineOrder>). Fallback a /track/<token> si el pedido no
+              // nació en QuieroComer (manual sin OnlineOrder).
+              const onlineId = order.externalId?.startsWith('oo-') ? order.externalId.slice(3) : null
+              const liveHref = onlineId ? `/pedido/${onlineId}` : (order.trackingToken ? `/track/${order.trackingToken}` : null)
+              return liveHref
+                ? <a href={liveHref} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }} onClick={(e) => e.stopPropagation()}>{pill}</a>
+                : pill
+            })()}
             {/* Solicitar repartidor externo (Uber Direct / PedidosYa) — delivery en prep/listo.
                 NO para pedidos de Uber Eats: Uber ya hace el reparto, no se pide otro courier. */}
             {!isUberEats && <PosCourierActions order={order} restaurantId={order._branchId ?? restaurantId} uberEnabled={uberEnabled} pedidosyaEnabled={pedidosyaEnabled} onChanged={() => onCourierChanged?.()} />}
             {/* Botón "Entregado" — cuando Delifast no tiene tracking, canceló, o en out_for_delivery sin tracking activo.
                 `!next`: si el botón de avance normal ya ofrece "Entregado" (pedido sin delifastVentaId),
                 no duplicarlo aquí. */}
-            {paid && !next && (delifastNoTracking || delifastCancelled || !order.isDelivery || !order.delifastVentaId || delifastPaused) && (order.opsStage === 'out_for_delivery' || (order.opsStage === 'ready' && isDelivery && order.delifastVentaId && (delifastNoTracking || delifastCancelled))) && (
+            {paid && !next && !order.uberDeliveryId && !order.pyaShippingId && (delifastNoTracking || delifastCancelled || !order.isDelivery || !order.delifastVentaId || delifastPaused) && (order.opsStage === 'out_for_delivery' || (order.opsStage === 'ready' && isDelivery && order.delifastVentaId && (delifastNoTracking || delifastCancelled))) && (
               <button
                 onClick={() => {
                   if (!window.confirm('¿Estás seguro que deseas marcar este pedido como entregado?')) return
@@ -695,6 +818,7 @@ function OrderCard({
                 {busy ? 'Procesando…' : 'Entregado →'}
               </button>
             )}
+            </div>
           </div>
         )
       })()}
@@ -805,13 +929,14 @@ function CobroStrip({
 // Exportado para reutilizarlo en el panel derecho de Mesas (mismo componente que
 // el detalle de Todos/Retiro/Delivery → los cajeros ven lo mismo en todas partes).
 export function OrderDetailPanel({
-  order, restaurantId, cajaOpen, stageBusy, delifastEnabled, blocked, onStageChange, onCobro, onBlock, onDismissBlock, onClose, onPaid, navigate, inlineHistory,
+  order, restaurantId, cajaOpen, stageBusy, delifastEnabled, blocked, onStageChange, onCobro, onBlock, onDismissBlock, onClose, onPaid, navigate, inlineHistory, chargesEnabled = true, paymentFromToteat = false, mesaReadyButton = false,
 }: {
   order: PosOrderLite
   restaurantId: string
   cajaOpen: boolean
   stageBusy: string | null
   delifastEnabled: boolean
+  mesaReadyButton?: boolean
   blocked: boolean
   onStageChange: (o: PosOrderLite, stage: string) => void
   onCobro: (o: PosOrderLite) => void
@@ -821,12 +946,19 @@ export function OrderDetailPanel({
   onPaid: () => void
   navigate: (path: string) => void
   inlineHistory?: boolean
+  chargesEnabled?: boolean
+  paymentFromToteat?: boolean
 }) {
-  const paid = isPaid(order)
+  // `paid` = SOLO para el flujo (avanzar/bloquear/cobrar): con cobros off no bloquea.
+  const paid = isPaid(order) || !chargesEnabled
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
   const isDineIn = !isDelivery && (order.saleType === 'dine-in' || order.saleType === 'dinein')
+  // Badge de pago: solo si hay fuente de verdad (cobros ON o envío a Toteat ON);
+  // si ambos OFF no se muestra. Cuando se muestra, refleja el estado REAL (isPaid).
+  const showPayment = chargesEnabled || paymentFromToteat
+  const paidReal = isPaid(order)
   const isRetiro = !isDelivery && !isDineIn
-  const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId)
+  const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId, isDineIn, mesaReadyButton, !!order.uberDeliveryId || !!order.pyaShippingId)
   const lines = itemLines(order.items)
   const busy = stageBusy === order.id
   const [confirmCancel, setConfirmCancel] = useState(false)
@@ -943,11 +1075,15 @@ export function OrderDetailPanel({
       return
     }
     const items = itemLines(order.items).map(l => ({ quantity: l.qty, dish_name: l.name, modifiers: l.options.map(o => ({ name: o, price_adjustment: 0 })), note: l.note }))
+    // POS multimarca: antepone la marca de origen al nombre en la comanda de cocina.
+    const brandOrigin = (order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload))
+      ? (order.rawPayload as { brandOrigin?: { name?: string } }).brandOrigin : null
+    const kitchenName = brandOrigin?.name ? `${brandOrigin.name} · ${order.customerName || 'Cliente'}` : order.customerName
     r = await printKitchenComanda({
       jobId: order.id + '-kitchen',
       type: bridgeType(),
       orderLabel,
-      customerName: order.customerName,
+      customerName: kitchenName,
       customerPhone: order.customerPhone,
       customerAddress: order.addressLine,
       customerNote: order.customerNote || undefined,
@@ -1049,7 +1185,7 @@ export function OrderDetailPanel({
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 22px 0px' }}>
           <span style={{ fontFamily: 'var(--mono)', fontSize: 15, fontWeight: 600, color: 'var(--ink-3)', letterSpacing: '.04em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
             {isDineIn ? (
-              <>Mesa {order.tableLabel || ''}</>
+              <>{order.tableLabel ? (/^\d+$/.test(order.tableLabel) ? `Mesa ${order.tableLabel}` : order.tableLabel) : 'Mesa'}</>
             ) : (
               <>Pedido #{order.orderReference ?? order.id.slice(-6)}</>
             )}
@@ -1151,6 +1287,32 @@ export function OrderDetailPanel({
               ? <UberTracking key={order.id} order={order} ribbon />
               : isUberDirectCourier(order.courier)
               ? <UberDirectTracking key={order.id} order={order} ribbon />
+              : !!order.pyaShippingId
+              // PedidosYa: seguimiento propio (repartidor + ETA + PIN, por polling).
+              ? <PedidosYaTracking key={order.id} order={order} restaurantId={order._branchId || restaurantId} ribbon />
+              : (!!order.assignedDriverId && !order.delifastVentaId && !order.uberDeliveryId && !order.pyaShippingId)
+              // Repartidor PROPIO (app QuieroComer Delivery): ribbon propio (no Delifast).
+              ? (() => {
+                  const delivered = order.opsStage === 'delivered'
+                  // "Ver en vivo" → la MISMA página que ve el cliente (/pedido/<OnlineOrder id>);
+                  // fallback a /track/<token> si el pedido no nació en QuieroComer.
+                  const onlineId = order.externalId?.startsWith('oo-') ? order.externalId.slice(3) : null
+                  const liveHref = onlineId ? `/pedido/${onlineId}` : (order.trackingToken ? `/track/${order.trackingToken}` : null)
+                  return (
+                    <div style={{ padding: '12px 22px', display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <div style={{ width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', background: delivered ? '#f1f5f9' : '#dbeafe', color: delivered ? '#475569' : '#1d4ed8', flexShrink: 0 }}>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 18h8M4 6h4l2.5 8M15 10h3l2 4"/></svg>
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{order.assignedTo || 'Repartidor'}</div>
+                        <div style={{ fontSize: 12.5, color: delivered ? 'var(--ink-3)' : '#1d4ed8', fontWeight: 600 }}>{delivered ? 'Entregado' : 'En reparto'} · QuieroComer Delivery</div>
+                      </div>
+                      {liveHref && (
+                        <a href={liveHref} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, fontWeight: 700, color: '#1d4ed8', textDecoration: 'none', padding: '6px 12px', borderRadius: 8, border: '1px solid #93c5fd', whiteSpace: 'nowrap' }}>Ver en vivo ↗</a>
+                      )}
+                    </div>
+                  )
+                })()
               : <DelifastTracking key={order.id} restaurantId={restaurantId} posOrderId={order.id} ribbon trackingToken={order.trackingToken} />}
           </div>
         )}
@@ -1238,7 +1400,7 @@ export function OrderDetailPanel({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 18, fontWeight: 800, color: 'var(--ink)' }}>
             <span>Total</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {paid ? (
+              {showPayment && (paidReal ? (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', borderRadius: 6, padding: '3px 9px', background: '#f0fdf4', color: '#16a34a' }}>
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M20 6L9 17l-5-5"/></svg>
                   Pagado
@@ -1247,7 +1409,7 @@ export function OrderDetailPanel({
                 <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: 11, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', borderRadius: 6, padding: '3px 9px', background: 'transparent', color: AMBER, border: `1px solid ${AMBER}55` }}>
                   Por pagar
                 </span>
-              )}
+              ))}
               <span style={{ fontFamily: 'var(--mono)' }}>{clp(order.totalAmount)}</span>
             </div>
           </div>
@@ -1497,7 +1659,7 @@ export function DesktopDetailModal({ children, onClose }: { children: React.Reac
 
 // ── Main component ──────────────────────────────────────────────────
 
-export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersUpdate, refreshRef, onNewOrder }: { restaurantId: string; type: OrderType; allBranches?: BranchInfo[]; onOrdersUpdate?: (orders: PosOrderLite[]) => void; refreshRef?: React.MutableRefObject<() => void>; onNewOrder?: () => void }) {
+export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersUpdate, refreshRef, onNewOrder, chargesEnabled = true, cashEnabled = true, paymentFromToteat = false, restaurantName, restaurantLogo, multiBrandPos = false, brandDirectory }: { restaurantId: string; type: OrderType; allBranches?: BranchInfo[]; onOrdersUpdate?: (orders: PosOrderLite[]) => void; refreshRef?: React.MutableRefObject<() => void>; onNewOrder?: () => void; chargesEnabled?: boolean; cashEnabled?: boolean; paymentFromToteat?: boolean; restaurantName?: string; restaurantLogo?: string | null; multiBrandPos?: boolean; brandDirectory?: { id: string; name: string; branchName?: string | null; logoUrl?: string | null; faviconUrl?: string | null }[] }) {
   const isDesktop = useIsDesktop()
   const [orders, setOrders] = useState<PosOrderLite[]>([])
   const [delifastEnabled, setDelifastEnabled] = useState(false)
@@ -1507,6 +1669,8 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
   // Vista del tablero (config del local): 'list' = pedidos corridos; 'grouped' =
   // agrupados por estado con las mesas activas arriba.
   const [boardView, setBoardView] = useState<'list' | 'grouped'>('list')
+  // Botón "Listo" en las tarjetas de mesa (config del local). Default off.
+  const [mesaReadyButton, setMesaReadyButton] = useState(false)
   const [waitTimeDriver, setWaitTimeDriver] = useState(20) // minutes, default 20
   // Delifast "stuck" alert: orders without tracking & orders stuck past waitTimeDriver
   const [noTrackingOrderIds, setNoTrackingOrderIds] = useState<Set<string>>(new Set())
@@ -1586,15 +1750,18 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const navigate = usePosNav()
   const { caja } = usePosCash(restaurantId)
-  const cajaOpen = !!caja
+  // Si el arqueo de caja está apagado, se trata como "siempre abierta" (no exige caja).
+  const cajaOpen = !cashEnabled || !!caja
 
   // Cobrar: si la caja está cerrada se redirige a abrirla; si no, abre el modal.
+  // Si los cobros están apagados, no hay paso de cobro.
   const handleCobro = useCallback((o: PosOrderLite) => {
+    if (!chargesEnabled) return
     setBlockedId(null)
     if (!cajaOpen) { navigate('/pos/caja'); return }
     setCobro(o)
     if (!isDesktop) setSelected(null)
-  }, [cajaOpen, isDesktop, navigate])
+  }, [cajaOpen, isDesktop, navigate, chargesEnabled])
 
   // Intento de avanzar un pedido impago → se intercepta y la tarjeta se pone roja.
   const blockAdvance = useCallback((o: PosOrderLite) => setBlockedId(o.id), [])
@@ -1638,16 +1805,27 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
   // 1. Orders WITH delifastVentaId: check tracking API
   // 2. Orders WITHOUT delifastVentaId in ready/out_for_delivery: Delifast couldn't even create the request
   useEffect(() => {
-    // Sincronización Delifast pausada → sin fuente de datos: no evaluar "sin reparto"
-    // (sería falso positivo). Limpia cualquier alerta previa.
-    if (delifastPaused) {
+    // Sin Delifast integrado (o sincronización pausada) NO hay "falta de motorista Delifast"
+    // que evaluar → limpiar cualquier alerta/borde rojo. Antes, un local SIN Delifast, o un
+    // pedido con repartidor PROPIO / Uber / PedidosYa, disparaba borde rojo + banner falsos.
+    if (!delifastEnabled || delifastPaused) {
       setNoTrackingOrderIds(new Set())
       setStuckOrderIds(new Set())
       return
     }
-    // Uber Eats gestiona su propio reparto (no Delifast) → excluir de la evaluación de
-    // "sin motorista"/stuck, o daría una alerta y borde rojo falsos.
-    const deliveryOrders = orders.filter(o => (o.isDelivery || o.saleType === 'delivery') && o.opsStage !== 'delivered' && !(o.vendorName || '').toLowerCase().includes('uber eats'))
+    // Solo pedidos que DEPENDEN de Delifast: no entregados, no Uber Eats, y SIN repartidor
+    // propio / Uber Direct / PedidosYa (esos tienen su propio reparto, no esperan a Delifast).
+    const deliveryOrders = orders.filter(o =>
+      (o.isDelivery || o.saleType === 'delivery') &&
+      o.opsStage !== 'delivered' &&
+      !(o.vendorName || '').toLowerCase().includes('uber eats') &&
+      !o.assignedDriverId && !o.uberDeliveryId && !o.pyaShippingId && !isUberDirectCourier(o.courier)
+    )
+    // Poda: quita de las alertas los pedidos que ya no dependen de Delifast (p.ej. se les
+    // asignó repartidor propio), para que no quede un borde rojo pegado.
+    const eligible = new Set(deliveryOrders.map(o => o.id))
+    setNoTrackingOrderIds(prev => { const n = new Set([...prev].filter(id => eligible.has(id))); return n.size === prev.size ? prev : n })
+    setStuckOrderIds(prev => { const n = new Set([...prev].filter(id => eligible.has(id))); return n.size === prev.size ? prev : n })
     if (deliveryOrders.length === 0) return
 
     let cancelled = false
@@ -1692,7 +1870,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
     check()
     const interval = setInterval(check, 30000)
     return () => { cancelled = true; clearInterval(interval) }
-  }, [orders, restaurantId, waitTimeDriver, delifastPaused])
+  }, [orders, restaurantId, waitTimeDriver, delifastPaused, delifastEnabled])
 
   // Clean up stuck timers for orders no longer in the list
   useEffect(() => {
@@ -1769,6 +1947,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
           setDelifastPaused(!!d.delifastTrackingPaused)
           setUberEnabled(!!d.uberEnabled); setPedidosyaEnabled(!!d.pedidosyaEnabled)
           setBoardView(d.boardView === 'grouped' ? 'grouped' : 'list')
+          setMesaReadyButton(!!d.mesaReadyButton)
           if (d.driverTime) setWaitTimeDriver(parseInt(d.driverTime, 10) || 20)
           setSelected(prev => prev ? (d.orders.find((o: PosOrderLite) => o.id === prev.id) ?? null) : null)
         }
@@ -1870,6 +2049,49 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
 
   const newOrderLabel = 'Nuevo pedido'
 
+  // POS multimarca: marcas presentes en un pedido.
+  //  - Ecommerce ruteado desde otra marca → rawPayload.brandOrigin (una marca).
+  //  - Pedido con cartas MEZCLADAS (tomado acá) → una marca por cada menuRestaurantId
+  //    distinto en los ítems (null = carta de este local); se resuelve el favicon+nombre
+  //    de cada local en brandDirectory.
+  const selfBrand = { id: '__self__', name: restaurantName || 'Este local', logoUrl: restaurantLogo ?? null }
+  const brandsOf = (o: PosOrderLite): { id: string; name: string; logoUrl?: string | null }[] => {
+    const bo = (o.rawPayload && typeof o.rawPayload === 'object' && !Array.isArray(o.rawPayload))
+      ? (o.rawPayload as { brandOrigin?: { id?: string; name?: string; logoUrl?: string | null } }).brandOrigin : null
+    if (bo && bo.name) return [{ id: bo.id || bo.name, name: bo.name, logoUrl: bo.logoUrl ?? null }]
+    const items = Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : []
+    const others = new Map<string, { name: string; logoUrl?: string | null }>()
+    let hasOwn = false
+    for (const it of items) {
+      const mid = it && typeof it === 'object' ? (it.menuRestaurantId as string | null | undefined) : null
+      if (mid && typeof mid === 'string') {
+        if (!others.has(mid)) {
+          // Preferir la marca guardada en el ítem (nombre+favicon, sin depender de permisos);
+          // si no está, resolver desde la lista de locales; último recurso: "Otra carta".
+          const n = typeof it.menuBrandName === 'string' && it.menuBrandName ? it.menuBrandName as string : null
+          const l = typeof it.menuBrandLogo === 'string' && it.menuBrandLogo ? it.menuBrandLogo as string : null
+          const r = brandDirectory?.find(x => x.id === mid)
+          others.set(mid, {
+            name: n || (r ? (r.branchName ? `${r.name} · ${r.branchName}` : r.name) : 'Otra carta'),
+            logoUrl: l || r?.faviconUrl || r?.logoUrl || null,
+          })
+        }
+      } else hasOwn = true
+    }
+    const out: { id: string; name: string; logoUrl?: string | null }[] = []
+    if (hasOwn || others.size === 0) out.push(selfBrand)
+    for (const [id, b] of others) out.push({ id, name: b.name, logoUrl: b.logoUrl })
+    return out
+  }
+  // Multimarca: el POS es destino de otra marca (multiBrandPos), o conviven 2+ marcas en
+  // los pedidos (incluyendo pedidos con cartas mezcladas). Si sí, cada tarjeta lleva su(s) pill(s).
+  const multiBrand = useMemo(() => {
+    if (multiBrandPos) return true
+    const ids = new Set<string>()
+    for (const o of orders) for (const b of brandsOf(o)) ids.add(b.id)
+    return ids.size > 1
+  }, [orders, restaurantName, restaurantLogo, multiBrandPos, brandDirectory]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Tarjeta de pedido, reutilizada por la vista en lista y la agrupada.
   const renderCard = (o: PosOrderLite, cardCols: 1 | 2 | 3 | 4 = cols) => (
     <OrderCard
@@ -1882,6 +2104,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       stageBusy={stageBusy}
       blocked={blockedId === o.id}
       waitTimeDriver={waitTimeDriver}
+      brandPills={multiBrand ? brandsOf(o) : null}
       branchLabel={allBranches && allBranches.length > 1 && o._branchId
         ? (allBranches.find(b => b.id === o._branchId)?.branchName || allBranches.find(b => b.id === o._branchId)?.name)
         : undefined}
@@ -1895,12 +2118,17 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       onStageChange={changeStage}
       onCobro={handleCobro}
       onBlock={blockAdvance}
+      chargesEnabled={chargesEnabled}
+      paymentFromToteat={paymentFromToteat}
       onDismissBlock={dismissBlock}
       onDelifastNoTracking={handleDelifastNoTracking}
       uberEnabled={uberEnabled}
       pedidosyaEnabled={pedidosyaEnabled}
       onCourierChanged={fetchOrders}
       delifastPaused={delifastPaused}
+      delifastEnabled={delifastEnabled}
+      mesaReadyButton={mesaReadyButton}
+      grouped={boardView === 'grouped'}
       delifastStuck={delifastAlertVisible && (stuckOrderIds.has(o.id) || noTrackingOrderIds.has(o.id))}
     />
   )
@@ -2041,7 +2269,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
               {mesas.length > 0 && (
                 <div>
                   <GroupHeader color="#8b5cf6" label="Mesas activas" count={mesas.length} />
-                  <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isDesktop ? 185 : 150}px, 1fr))`, gap: 10, alignItems: 'stretch' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isDesktop ? 278 : 225}px, 1fr))`, gap: 10, alignItems: 'stretch' }}>
                     {mesas.map((o) => renderCard(o, 2))}
                   </div>
                 </div>
@@ -2076,10 +2304,13 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       cajaOpen={cajaOpen}
       stageBusy={stageBusy}
       delifastEnabled={delifastEnabled}
+      mesaReadyButton={mesaReadyButton}
       blocked={blockedId === selected.id}
       onStageChange={changeStage}
       onCobro={handleCobro}
       onBlock={blockAdvance}
+      chargesEnabled={chargesEnabled}
+      paymentFromToteat={paymentFromToteat}
       onDismissBlock={dismissBlock}
       onClose={() => setSelected(null)}
       onPaid={() => { setSelected(null); fetchOrders() }}
@@ -2108,10 +2339,13 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
               cajaOpen={cajaOpen}
               stageBusy={stageBusy}
               delifastEnabled={delifastEnabled}
+              mesaReadyButton={mesaReadyButton}
               blocked={blockedId === selected.id}
               onStageChange={changeStage}
               onCobro={handleCobro}
               onBlock={blockAdvance}
+              chargesEnabled={chargesEnabled}
+              paymentFromToteat={paymentFromToteat}
               onDismissBlock={dismissBlock}
               onClose={() => setSelected(null)}
               onPaid={() => { setSelected(null); fetchOrders() }}
@@ -2139,10 +2373,13 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
             cajaOpen={cajaOpen}
             stageBusy={stageBusy}
             delifastEnabled={delifastEnabled}
+            mesaReadyButton={mesaReadyButton}
             blocked={blockedId === selected.id}
             onStageChange={changeStage}
             onCobro={handleCobro}
             onBlock={blockAdvance}
+            chargesEnabled={chargesEnabled}
+            paymentFromToteat={paymentFromToteat}
             onDismissBlock={dismissBlock}
             onClose={() => setSelected(null)}
             onPaid={() => { setSelected(null); fetchOrders() }}

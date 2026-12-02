@@ -1,11 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useStaff } from '@/lib/pos'
+import { usePanelGarzones } from '../lib/usePanelGarzones'
 import { staffFirst } from '@/lib/pos/staffOrder'
 import { usePosRestaurant } from '../lib/usePosRestaurant'
 import type { StorefrontData } from '@/lib/ecommerce/storefront-data'
-import PosQuickOrder from './PosQuickOrder'
+import PosQuickOrder, { prefetchPosOrderConfig } from './PosQuickOrder'
 
 const F = "var(--sans, 'Inter', system-ui, sans-serif)"
 const AMBER = '#f59e0b'
@@ -20,6 +20,7 @@ interface Props {
   tableLabel?: string | null
   existingOrderId?: string | null
   minimizedIndex?: number // posición entre los pedidos minimizados (para apilar los pills)
+  currentUserName?: string | null
 }
 
 // ── Pre-fetch cache ──
@@ -29,7 +30,7 @@ export function prefetchMenu(restaurantId: string) {
   if (!restaurantId || cache.get(restaurantId)?.data || cache.get(restaurantId)?.loading) return
   const entry = { data: null as StorefrontData | null, loading: true }
   cache.set(restaurantId, entry)
-  fetch(`/api/panel/ecommerce/menu?restaurantId=${restaurantId}`, { cache: 'no-store' })
+  fetch(`/api/panel/ecommerce/menu?restaurantId=${restaurantId}&forPos=1`, { cache: 'no-store' })
     .then(r => r.ok ? r.json() : null)
     .then(d => { entry.data = d; entry.loading = false })
     .catch(() => { entry.loading = false })
@@ -107,12 +108,13 @@ function TableBadge({ label }: { label: string }) {
 }
 
 // ── Main ──
-export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimize, onRestore, onOrderCreated, tableLabel, existingOrderId, minimizedIndex = 0 }: Props) {
+export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimize, onRestore, onOrderCreated, tableLabel, existingOrderId, minimizedIndex = 0, currentUserName }: Props) {
   const isMesa = !!tableLabel
-  const staff = useStaff(restaurantId)
+  // Garzones = usuarios del panel marcados con "Es garzón" (no la config del POS).
   const { userName } = usePosRestaurant()
-  // El garzón del usuario con sesión va primero y queda elegido al abrir la mesa.
-  const { names: garzones, me } = staffFirst((staff || []).filter(g => g.active !== false).map(g => g.name), userName)
+  // El garzón del usuario con sesión va primero (marcado "Tú") y queda elegido al abrir la mesa.
+  const { names: garzones, me } = staffFirst(usePanelGarzones(restaurantId), currentUserName ?? userName)
+  const defaultGarzon = me || garzones[0] || ''
   const [preloaded, setPreloaded] = useState<StorefrontData | null>(null)
   const [mesaSetup, setMesaSetup] = useState<{ show: boolean; covers: number; garzon: string }>({ show: isMesa && !existingOrderId, covers: 2, garzon: '' })
   // Track client name from PosQuickOrder via ref callback
@@ -120,12 +122,13 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
   const orderLabelRef = useRef(isMesa ? `Mesa ${tableLabel}` : 'Nuevo pedido')
 
   useEffect(() => {
-    if (isMesa && !existingOrderId) setMesaSetup({ show: true, covers: 2, garzon: garzones[0] || '' })
+    if (isMesa && !existingOrderId) setMesaSetup({ show: true, covers: 2, garzon: defaultGarzon })
     else setMesaSetup(prev => ({ ...prev, show: false }))
   }, [isMesa, existingOrderId])
 
   useEffect(() => {
     if (!open) return
+    prefetchPosOrderConfig(restaurantId) // precarga la config (carta compartida) para que el selector no "salte"
     const cached = cache.get(restaurantId)?.data
     if (cached) { setPreloaded(cached); return }
     prefetchMenu(restaurantId)
@@ -193,7 +196,7 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
           </div>
           <div style={{ display: 'flex', gap: 4 }}>
             {!isMesa && (
-              <button onClick={onMinimize} title="Minimizar" style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', padding: '6px 8px', color: '#6b7280', display: 'flex', borderRadius: 8 }}>
+              <button onClick={onMinimize} title="Minimizar" style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', padding: '6px 8px', color: '#4b5563', display: 'flex', borderRadius: 8 }}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M5 12h14"/></svg>
               </button>
             )}
@@ -210,7 +213,7 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
         ) : (
           <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 0, padding: '12px 14px 8px' }}>
             {!preloaded ? (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, gap: 8, color: '#9ca3af', fontFamily: F, fontSize: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, gap: 8, color: '#4b5563', fontFamily: F, fontSize: 14 }}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
                 <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
                 Cargando...

@@ -123,7 +123,7 @@ function OrderCard({
   const [cancelReason, setCancelReason] = useState("");
   const [showCancelForm, setShowCancelForm] = useState(false);
   const items = Array.isArray(order.items) ? order.items : [];
-  const actions = isWhatsAppMode ? [] : (NEXT_ACTIONS[order.status] ?? []);
+  const actions = NEXT_ACTIONS[order.status] ?? [];
   const statusColor = STATUS_COLOR[order.status];
 
   const handleAction = async (status: OrderStatus) => {
@@ -384,8 +384,8 @@ function OrderCard({
 export default function PedidosPage() {
   const { selectedRestaurantId } = useAdminSession();
   const [orders, setOrders] = useState<Order[]>([]);
-  const [orderingMode, setOrderingMode] = useState<"whatsapp" | "panel" | null>(null);
-  const isWhatsAppMode = orderingMode === "whatsapp";
+  const [orderingMode, setOrderingMode] = useState<"whatsapp" | "panel" | null>("whatsapp");
+  const isWhatsAppMode = true; // Panel mode eliminado — solo WhatsApp
   const [tab, setTab] = useState<TabId>("active");
   const [newOrderIds, setNewOrderIds] = useState<Set<string>>(new Set());
   const prevPendingCountRef = useRef<number | null>(null);

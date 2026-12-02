@@ -142,9 +142,10 @@ interface FooterProps {
   brandMode?: boolean
   siblings?: { id: string; slug: string; name: string; branchName: string | null; hidden?: boolean }[]
   hideAddress?: boolean
+  pages?: import("@/lib/ecommerce/page-blocks").EcommercePageData[]
 }
 
-export default function StoreFooter({ tenant, primaryColor, variant, brandMode, siblings, hideAddress }: FooterProps) {
+export default function StoreFooter({ tenant, primaryColor, variant, brandMode, siblings, hideAddress, pages = [] }: FooterProps) {
   const dark = variant === 'modern'
   const bg = dark ? '#0f172a' : '#fafaf9'
   const border = dark ? '#1e293b' : '#e7e5e4'
@@ -296,14 +297,13 @@ export default function StoreFooter({ tenant, primaryColor, variant, brandMode, 
             <div>
               <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: text3, marginBottom: 12 }}>Explorar</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {brandMode && siblings && siblings.filter(s => !s.hidden).length > 0 && (
-                  <a href="/locales" style={{ fontSize: 13, color: text2, textDecoration: 'none' }}>Nuestros locales</a>
-                )}
-                {tenant.website && (
-                  <a href={tenant.website.startsWith('http') ? tenant.website : `https://${tenant.website}`} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, color: text2, textDecoration: 'none' }}>
-                    Sitio web
+                <a href="/" style={{ fontSize: 13, color: text2, textDecoration: 'none' }}>Carta</a>
+                <a href="/locales" style={{ fontSize: 13, color: text2, textDecoration: 'none' }}>Locales</a>
+                {pages.map(pg => (
+                  <a key={pg.id} href={pg.pageType === "external_link" ? (pg.externalUrl || "#") : `/${pg.slug}`} {...(pg.pageType === "external_link" ? { target: "_blank", rel: "noopener noreferrer" } : {})} style={{ fontSize: 13, color: text2, textDecoration: 'none' }}>
+                    {pg.title}
                   </a>
-                )}
+                ))}
                 <a href="/politica" onClick={openPrivacy} style={{ fontSize: 13, color: text2, textDecoration: 'none', cursor: 'pointer' }}>Política de privacidad</a>
               </div>
             </div>
@@ -327,8 +327,7 @@ export default function StoreFooter({ tenant, primaryColor, variant, brandMode, 
           <div style={{ height: 1, background: border, marginBottom: 16 }} />
 
           {/* Bottom: powered by */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-            <span style={{ fontSize: 11, color: text3 }} />
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 8 }}>
             <a href="https://quierocomer.com" target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none', fontSize: 11, color: text3 }}>
               Creado con
               <img src="https://quierocomer.com/logo.png" alt="QuieroComer" style={{ width: 14, height: 14 }} />

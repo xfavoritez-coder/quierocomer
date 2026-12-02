@@ -2,7 +2,8 @@
 import { useState, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Home, UtensilsCrossed, Tag, ChevronDown, ChevronRight, X, LogOut, BarChart3, Bell, ContactRound, UsersRound, Store, UserCog, Megaphone, Settings, Sun, Moon, Printer, Calculator, HelpCircle, ShoppingCart, Gift, Menu as MenuIcon, CreditCard, Scan, Star, QrCode, ClipboardList, Users, TrendingUp, Landmark, Rocket, ShoppingBag, ConciergeBell, Warehouse, Truck, ClipboardCheck, ListChecks, Bike, Navigation, Receipt, MonitorPlay, Wallet, Activity, Smartphone } from "lucide-react";
+import { Home, UtensilsCrossed, Tag, ChevronDown, ChevronRight, X, LogOut, BarChart3, Bell, ContactRound, UsersRound, Store, UserCog, Megaphone, Settings, Sun, Moon, Printer, Calculator, HelpCircle, ShoppingCart, Gift, Menu as MenuIcon, CreditCard, Scan, Star, QrCode, ClipboardList, Users, TrendingUp, Landmark, Rocket, ShoppingBag, ConciergeBell, Warehouse, Truck, ClipboardCheck, ListChecks, Bike, Navigation, Receipt, MonitorPlay, Wallet, Activity, Smartphone, Layers } from "lucide-react";
+import { canAccess } from "@/lib/plans";
 import { usePanelLang } from "@/lib/i18n/panel";
 
 const F = "var(--font-display)";
@@ -59,7 +60,7 @@ function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | nul
     },
     ...(!isStore ? [{
       key: "mi-carta",
-      label: "Mi Carta",
+      label: "Productos",
       icon: UtensilsCrossed,
       items: [
         { icon: UtensilsCrossed, labelKey: "nav_menu", href: `${base}/menus` },
@@ -72,6 +73,8 @@ function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | nul
       items: [
         { icon: BarChart3, labelKey: "nav_analytics", href: `${base}/analytics` },
         { icon: ContactRound, labelKey: "nav_clients", href: `${base}/clientes` },
+        // Multi-Menú (un QR, múltiples cartas): antes era un tab dentro de Mi Carta, ahora vive aquí.
+        ...(canAccess(opts.plan, "multi_menu") ? [{ icon: Layers, labelKey: "nav_multimenu", href: `${base}/menus?tab=multimenu` }] : []),
         // "Ofertas" se movió a un tab dentro de MI CARTA (/panel/menus?tab=ofertas); la ruta /promociones sigue viva.
         { icon: Megaphone, labelKey: "nav_announcements", href: `${base}/anuncios` },
         ...(opts.hasControl && !CONTROL_HIDDEN.includes(opts.slug ?? "") ? [{ icon: Calculator, labelKey: "nav_control", href: `${base}/control` }] : []),
@@ -85,7 +88,7 @@ function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | nul
     }] : []),
     ...(!isStore && !opts.orderingHidden ? [{
       key: "ordering",
-      label: "Pedidos por WhatsApp",
+      label: "Pedidos WhatsApp",
       icon: ShoppingCart,
       items: [
         { icon: ClipboardList, labelKey: "nav_orders", href: `${base}/pedir-online/pedidos` },
@@ -105,6 +108,7 @@ function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | nul
         { icon: Star, labelKey: "nav_ecommerce_surveys", href: `${base}/ecommerce/encuestas` },
         { icon: ContactRound, labelKey: "nav_ecommerce_customers", href: `${base}/ecommerce/clientes` },
         { icon: BarChart3, labelKey: "nav_ecommerce_reports", href: `${base}/ecommerce/reportes` },
+        { icon: Layers, labelKey: "nav_ecommerce_pages", href: `${base}/ecommerce/paginas` },
         { icon: Settings, labelKey: "nav_ecommerce_settings", href: `${base}/ecommerce/configuracion` },
       ],
     }] : []),
@@ -165,7 +169,6 @@ function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | nul
       key: "administracion",
       label: "Administración",
       icon: TrendingUp,
-      badge: "Nuevo",
       items: [
         { icon: TrendingUp, labelKey: "nav_flujo_financiero", href: `${base}/administracion/flujo` },
         { icon: Landmark, labelKey: "nav_conciliacion", href: `${base}/administracion/conciliacion` },
@@ -255,6 +258,20 @@ function BranchSwitcher({ restaurants, selectedRestaurantId, setSelectedRestaura
       : <div style={{ width: size, height: size, borderRadius: "50%", background: "#1a5f3f", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: size * 0.38, fontWeight: 700, fontFamily: F, flexShrink: 0 }}>{initials}</div>;
   };
 
+  // Agrupar restaurantes por marca (brandSlug). Sin brandSlug = marca independiente.
+  const brands: { slug: string | null; name: string; logo: any; items: any[] }[] = [];
+  const seen = new Set<string>();
+  for (const r of restaurants) {
+    const key = r.brandSlug || `__solo_${r.id}`;
+    if (seen.has(key)) {
+      brands.find(b => (b.slug || `__solo_${b.items[0]?.id}`) === key)?.items.push(r);
+    } else {
+      seen.add(key);
+      brands.push({ slug: r.brandSlug, name: r.name, logo: r, items: [r] });
+    }
+  }
+  const hasMultipleBrands = brands.length > 1;
+
   return (
     <div ref={ref} style={{ position: "relative", flex: 1, minWidth: 0 }}>
       <button
@@ -269,19 +286,32 @@ function BranchSwitcher({ restaurants, selectedRestaurantId, setSelectedRestaura
         <ChevronDown size={15} style={{ flexShrink: 0, color: "var(--adm-text3)", transform: open ? "rotate(180deg)" : "none", transition: "transform 0.15s" }} />
       </button>
       {open && (
-        <div style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, right: 0, background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 8, boxShadow: "0 8px 24px rgba(0,0,0,0.18)", zIndex: 60, maxHeight: 340, overflowY: "auto", padding: 4 }}>
-          {restaurants.map((r: any) => (
-            <button
-              key={r.id}
-              onClick={() => { setSelectedRestaurant(r.id); setOpen(false); }}
-              style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, textAlign: "left", padding: "7px 9px", borderRadius: 6, border: "none", cursor: "pointer", background: r.id === active?.id ? "var(--adm-hover)" : "transparent" }}
-            >
-              <BranchLogo r={r} size={24} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                {r.branchName && <span style={{ fontFamily: F, fontSize: "10.5px", fontWeight: 600, color: "var(--adm-text3)", lineHeight: 1.1, ...ell, display: "block" }}>{r.name}</span>}
-                <span style={{ fontFamily: F, fontSize: "13.5px", fontWeight: 700, color: "var(--adm-text)", lineHeight: 1.25, ...ell, display: "block" }}>{r.branchName || r.name}</span>
-              </div>
-            </button>
+        <div style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, right: 0, background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 8, boxShadow: "0 8px 24px rgba(0,0,0,0.18)", zIndex: 60, maxHeight: 400, overflowY: "auto", padding: 4 }}>
+          {brands.map((brand, bi) => (
+            <div key={brand.slug || brand.items[0]?.id}>
+              {/* Separador entre marcas */}
+              {hasMultipleBrands && bi > 0 && <div style={{ height: 1, background: "var(--adm-card-border)", margin: "4px 8px" }} />}
+              {/* Label de marca si hay múltiples marcas */}
+              {hasMultipleBrands && (
+                <div style={{ padding: "6px 10px 2px", display: "flex", alignItems: "center", gap: 6 }}>
+                  <BranchLogo r={brand.logo} size={16} />
+                  <span style={{ fontFamily: F, fontSize: "10px", fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px" }}>{brand.name}</span>
+                </div>
+              )}
+              {brand.items.map((r: any) => (
+                <button
+                  key={r.id}
+                  onClick={() => { setSelectedRestaurant(r.id); setOpen(false); }}
+                  style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, textAlign: "left", padding: "7px 9px", paddingLeft: hasMultipleBrands && brand.items.length > 1 ? 16 : 9, borderRadius: 6, border: "none", cursor: "pointer", background: r.id === active?.id ? "var(--adm-hover)" : "transparent" }}
+                >
+                  {!hasMultipleBrands && <BranchLogo r={r} size={24} />}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    {!hasMultipleBrands && r.branchName && <span style={{ fontFamily: F, fontSize: "10.5px", fontWeight: 600, color: "var(--adm-text3)", lineHeight: 1.1, ...ell, display: "block" }}>{r.name}</span>}
+                    <span style={{ fontFamily: F, fontSize: "13.5px", fontWeight: 700, color: "var(--adm-text)", lineHeight: 1.25, ...ell, display: "block" }}>{r.branchName || r.name}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
           ))}
         </div>
       )}
@@ -309,11 +339,14 @@ export default function AdminLayoutOwner({ name, restaurants, selectedRestaurant
   const orderingHidden = !!(selected as any)?.orderingNavHidden;
   const nav = buildNav(basePath, { hasToteat, plan, hasControl, hasFinancial, slug: selected?.slug, hasLoyalty, profileType, hasEcommerce, hasBodega, hasCentroPedidos, hasPos, hasApp, orderingHidden, isSuperAdmin: role === "SUPERADMIN" });
 
-  // Perfil VIEWER: el owner controla qué secciones del sidebar puede ver.
-  // viewerSections null/undefined = ve todas (comportamiento por defecto).
-  const viewerSections = (selected as any)?.viewerSections as string[] | null | undefined;
-  const SECTIONS = (role === "VIEWER" && Array.isArray(viewerSections))
-    ? nav.SECTIONS.filter((s) => viewerSections.includes(s.key))
+  // Permisos de menú POR USUARIO: el dueño decide qué secciones ve cada miembro
+  // (Admin o Visor por igual). `menuSections` viene de /api/panel/me ya resuelto
+  // para el usuario+local actual (null/undefined = ve todas). El OWNER y el
+  // superadmin siempre ven todo.
+  const memberSections = (selected as any)?.menuSections as string[] | null | undefined;
+  const restrictMenu = role !== "OWNER" && role !== "SUPERADMIN" && Array.isArray(memberSections);
+  const SECTIONS = restrictMenu
+    ? nav.SECTIONS.filter((s) => memberSections!.includes(s.key))
     : nav.SECTIONS;
 
   // Accordion state
@@ -436,7 +469,7 @@ export default function AdminLayoutOwner({ name, restaurants, selectedRestaurant
                 <span style={{
                   fontFamily: FB, fontSize: "0.72rem", fontWeight: 800, flex: 1,
                   color: singleActive ? GOLD : "var(--adm-text2)",
-                  textTransform: "uppercase", letterSpacing: "0.08em",
+                  textTransform: "uppercase", letterSpacing: "0.08em", whiteSpace: "nowrap",
                 }}>{section.label}</span>
                 {section.badge && !seenFeatures.includes(section.key) && (
                   <span style={{ fontSize: "0.58rem", fontWeight: 700, fontFamily: F, background: "#ef4444", color: "#fff", borderRadius: 999, padding: "1px 5px", letterSpacing: ".03em", lineHeight: 1.6 }}>
@@ -460,7 +493,7 @@ export default function AdminLayoutOwner({ name, restaurants, selectedRestaurant
                 <span style={{
                   fontFamily: FB, fontSize: "0.72rem", fontWeight: 800, flex: 1, textAlign: "left",
                   color: sectionActive ? GOLD : "var(--adm-text2)",
-                  textTransform: "uppercase", letterSpacing: "0.08em",
+                  textTransform: "uppercase", letterSpacing: "0.08em", whiteSpace: "nowrap",
                 }}>{section.label}</span>
                 {section.badge && !seenFeatures.includes(section.key) && (
                   <span style={{ fontSize: "0.58rem", fontWeight: 700, fontFamily: F, background: "#ef4444", color: "#fff", borderRadius: 999, padding: "1px 5px", letterSpacing: ".03em", lineHeight: 1.6, flexShrink: 0 }}>

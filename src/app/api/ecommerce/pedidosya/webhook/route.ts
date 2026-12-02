@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { pyaSettingsFor, pyaStatusToOps } from "@/lib/ecommerce/pedidosya";
+import { syncOnlineOrderFromPos } from "@/lib/ecommerce/syncOnlineFromPos";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,10 +51,14 @@ export async function POST(req: NextRequest) {
 
   const ops = pyaStatusToOps(status);
   const upd: any = { courier };
-  if (ops === "out_for_delivery" && pos.opsStage !== "delivered") { upd.opsStage = "out_for_delivery"; upd.opsDispatchedAt = pos.opsDispatchedAt ?? new Date(); }
-  else if (ops === "delivered") { upd.opsStage = "delivered"; upd.opsDeliveredAt = new Date(); }
+  let stageChanged = false;
+  if (ops === "out_for_delivery" && pos.opsStage !== "delivered" && pos.opsStage !== "out_for_delivery") { upd.opsStage = "out_for_delivery"; upd.opsDispatchedAt = pos.opsDispatchedAt ?? new Date(); stageChanged = true; }
+  else if (ops === "delivered" && pos.opsStage !== "delivered") { upd.opsStage = "delivered"; upd.opsDeliveredAt = new Date(); stageChanged = true; }
   else if (ops === "canceled") { upd.pyaShippingId = null; }
 
-  await prisma.posOrder.update({ where: { id: pos.id }, data: upd });
+  const updated = await prisma.posOrder.update({ where: { id: pos.id }, data: upd, select: { restaurantId: true, externalId: true, opsStage: true, posStatus: true, rawPayload: true } });
+  // Propagar el estado al OnlineOrder (seguimiento del cliente: out_for_delivery→
+  // IN_DELIVERY, delivered→DONE). FALTABA → el pedido quedaba pegado en "Listo".
+  if (stageChanged && updated.externalId) void syncOnlineOrderFromPos(updated).catch(() => {});
   return NextResponse.json({ ok: true });
 }

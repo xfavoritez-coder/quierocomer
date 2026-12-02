@@ -108,14 +108,18 @@ export default function MenuGroupsManager({ restaurantId }: { restaurantId: stri
 
   const fetchData = useCallback(async () => {
     setLoading(true);
-    const [groupsRes, catsRes, restRes] = await Promise.all([
-      fetch(`/api/admin/menu-groups?restaurantId=${restaurantId}`).then(r => r.json()),
-      fetch(`/api/admin/categories?restaurantId=${restaurantId}`).then(r => r.json()),
-      fetch(`/api/admin/locales/${restaurantId}`).then(r => r.json()),
-    ]);
-    setGroups(groupsRes);
-    setCategories(catsRes);
-    setMultiMenuEnabled(restRes.multiMenuEnabled || false);
+    try {
+      const [groupsRes, catsRes, restRes] = await Promise.all([
+        fetch(`/api/admin/menu-groups?restaurantId=${restaurantId}`).then(r => r.json()),
+        fetch(`/api/admin/categories?restaurantId=${restaurantId}`).then(r => r.json()),
+        fetch(`/api/admin/locales/${restaurantId}`).then(r => r.json()),
+      ]);
+      if (Array.isArray(groupsRes)) setGroups(groupsRes);
+      if (Array.isArray(catsRes)) setCategories(catsRes);
+      setMultiMenuEnabled(restRes?.multiMenuEnabled || false);
+    } catch (err) {
+      console.error("[MenuGroupsManager] fetch error:", err);
+    }
     setLoading(false);
   }, [restaurantId]);
 
@@ -217,7 +221,7 @@ export default function MenuGroupsManager({ restaurantId }: { restaurantId: stri
         background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14,
       }}>
         <div>
-          <p style={{ fontFamily: F, fontSize: "0.85rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 2px" }}>Multi-Menú</p>
+          <p style={{ fontFamily: F, fontSize: "0.85rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 2px" }}>Multi-Carta</p>
           <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text2)", margin: 0 }}>Un QR, múltiples cartas.</p>
         </div>
         <button onClick={handleToggle} disabled={toggling} style={{
@@ -235,7 +239,7 @@ export default function MenuGroupsManager({ restaurantId }: { restaurantId: stri
 
       {!multiMenuEnabled && (
         <p style={{ fontFamily: FB, fontSize: "0.78rem", color: "var(--adm-text2)", textAlign: "center", padding: "20px 0" }}>
-          Activa Multi-Menú para crear grupos de cartas. Tus clientes verán una landing al escanear el QR.
+          Activa Multi-Carta para crear grupos de cartas. Tus clientes verán una landing al escanear el QR.
         </p>
       )}
 

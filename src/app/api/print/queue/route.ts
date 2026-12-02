@@ -79,13 +79,18 @@ export async function GET(req: NextRequest) {
 
   const orders = await prisma.onlineOrder.findMany({
     where: {
-      restaurantId: restaurant.id,
       source: "ecommerce",
       printedAt: null,
       status: { not: "CANCELLED" },
       // Pedidos programados aún no liberados: NO se imprimen hasta que el cron los
       // libere (marca scheduledReleasedAt). Un pedido normal no tiene scheduledFor.
       AND: [
+        // POS multimarca: imprime los pedidos propios NO ruteados a otro local
+        // (fulfilledByRestaurantId null) + los que OTRA marca rutea A este local.
+        { OR: [
+          { restaurantId: restaurant.id, fulfilledByRestaurantId: null },
+          { fulfilledByRestaurantId: restaurant.id },
+        ] },
         { OR: availability },
         { OR: [{ scheduledFor: null }, { scheduledReleasedAt: { not: null } }] },
         // Solo pedidos REALES: sin gateway (efectivo/transferencia) o con gateway
@@ -104,6 +109,10 @@ export async function GET(req: NextRequest) {
       orderType: true, deliveryAddress: true, paymentMethod: true, paymentStatus: true, paymentGateway: true,
       items: true, total: true, deliveryFee: true, discount: true, couponCode: true, notes: true, customerNote: true, createdAt: true,
       reprintTicketOnly: true, deliveryAddressParts: true,
+      // POS multimarca: para los pedidos ruteados a este local, el nombre de la marca
+      // de origen se antepone al cliente en la comanda (cocina multimarca).
+      fulfilledByRestaurantId: true,
+      restaurant: { select: { name: true, ecommerceStoreConfig: true } },
     },
   });
 
@@ -114,10 +123,18 @@ export async function GET(req: NextRequest) {
   // Excluir intentos de pago online no completados (no son pedidos reales todavía).
   const real = orders.filter((o) => !(o.paymentGateway && o.paymentStatus !== "paid"));
 
+  // Marca de origen (pedido ruteado a este local): "Horus Vegan · Juan".
+  const brandPrefix = (o: { fulfilledByRestaurantId: string | null; restaurant: { name: string | null; ecommerceStoreConfig: unknown } }): string => {
+    if (o.fulfilledByRestaurantId !== restaurant.id) return "";
+    const sc = parseStoreConfig(o.restaurant.ecommerceStoreConfig);
+    const name = (o.restaurant.name || "").trim();
+    return sc.branchName ? `${name} · ${sc.branchName}` : name;
+  };
+
   const mapped = real.map((o) => ({
       id: o.id,
       orderNumber: o.orderNumber,
-      customerName: o.customerName,
+      customerName: (() => { const b = brandPrefix(o); return b ? `${b} · ${o.customerName || "Cliente"}` : o.customerName; })(),
       customerPhone: o.customerPhone,
       orderType: o.orderType,
       deliveryAddress: o.deliveryAddress,

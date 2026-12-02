@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
-import { pyaSettingsFor, pyaCreateShipping, pyaCancelShipping } from "@/lib/ecommerce/pedidosya";
+import { pyaSettingsFor, pyaCreateShipping, pyaCancelShipping, pyaRefreshAndPersist } from "@/lib/ecommerce/pedidosya";
 import { chargeWallet, refundWallet } from "@/lib/ecommerce/deliveryWallet";
 import { getSurchargeTiers, computeSurcharge } from "@/lib/ecommerce/deliverySurcharge";
+import { parseEcommerceConfig } from "@/lib/ecommerce/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +18,19 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
   }
   const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ownerId: true } });
   return r?.ownerId === panelId;
+}
+
+/** GET → refresca en vivo el repartidor PedidosYa (ubicación, nombre, vehículo,
+ *  ETAs, PIN) y lo devuelve. ?restaurantId=&id= */
+export async function GET(req: NextRequest) {
+  const restaurantId = req.nextUrl.searchParams.get("restaurantId") || "";
+  const id = req.nextUrl.searchParams.get("id") || "";
+  if (!restaurantId || !id) return NextResponse.json({ error: "Faltan datos" }, { status: 400 });
+  if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  const order = await prisma.posOrder.findUnique({ where: { id }, select: { id: true, pyaShippingId: true, courier: true, restaurant: { select: { ecommerceConfig: true, name: true, address: true, phone: true, whatsapp: true } } } });
+  if (!order || !order.pyaShippingId) return NextResponse.json({ courier: null });
+  const courier = await pyaRefreshAndPersist(order);
+  return NextResponse.json({ courier });
 }
 
 /** POST → solicita envío PedidosYa para un PosOrder. Body { restaurantId, id } */
@@ -34,8 +48,10 @@ export async function POST(req: NextRequest) {
   if (!order.addressLine || !order.customerPhone) return NextResponse.json({ error: "El pedido no tiene dirección o teléfono de entrega" }, { status: 400 });
 
   // Billetera prepaga: requiere saldo para solicitar el repartidor externo.
+  // Salvo que el local esté exento ("No requiere saldo": paga el courier directo).
+  const exempt = parseEcommerceConfig(order.restaurant.ecommerceConfig).deliveryWalletExempt === true;
   const balance = order.restaurant.deliveryBalance ?? 0;
-  if (balance <= 0) return NextResponse.json({ error: "Sin saldo para delivery. Recarga tu saldo para solicitar repartidores externos." }, { status: 402 });
+  if (!exempt && balance <= 0) return NextResponse.json({ error: "Sin saldo para delivery. Recarga tu saldo para solicitar repartidores externos." }, { status: 402 });
 
   // Claim atómico: evita que clics rápidos creen varios envíos PedidosYa.
   const claim = await prisma.posOrder.updateMany({

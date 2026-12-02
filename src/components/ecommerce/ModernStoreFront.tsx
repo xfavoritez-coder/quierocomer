@@ -15,6 +15,8 @@ import { type BrandControls, shortAddr, DeliveryModal } from "./StoreFront";
 import StoreFooter from "./StoreFooter";
 import CartDrawer from "./CartDrawer";
 import { useGoogleMaps } from "@/lib/ecommerce/useGoogleMaps";
+import PageContentRenderer from "./PageContentRenderer";
+const PageContentRendererLazy = PageContentRenderer;
 
 const MODERN_SANS = "'DM Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const modernFontVars: React.CSSProperties = {
@@ -34,6 +36,8 @@ interface Props {
   brandControls?: BrandControls;
   siblings?: BrandBranch[];
   initialProductSlug?: string;
+  pages?: import("@/lib/ecommerce/page-blocks").EcommercePageData[];
+  initialPageSlug?: string;
 }
 
 function fbTrack(event: string, params?: Record<string, unknown>) {
@@ -51,7 +55,7 @@ function isDarkHex(hex?: string): boolean {
 }
 
 
-export default function ModernStoreFront({ tenant, categories, products, basePath, brandControls, siblings, initialProductSlug }: Props) {
+export default function ModernStoreFront({ tenant, categories, products, basePath, brandControls, siblings, initialProductSlug, pages = [], initialPageSlug }: Props) {
   const storeBase = basePath ?? `/ecommerce/${tenant.slug}`;
   // ?coupon=CODE (link del email de recuperación): el checkout lo aplica solo.
   useEffect(() => { capturePendingCouponFromUrl(); }, []);
@@ -64,20 +68,26 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
   useFavicon(tenant.faviconUrl || tenant.logoUrl);
 
   const [activeCat, setActiveCat] = useState<string | null>(null);
-  type ViewMode = "carta" | "locales" | "branch-detail";
+  const pageSlugs = pages.filter(p => p.pageType === "content").map(p => p.slug);
+  type ViewMode = "carta" | "locales" | "branch-detail" | `page:${string}`;
   const [activeView, setActiveView] = useState<ViewMode>(() => {
     try {
-      if (window.location.pathname.endsWith("/locales")) return "locales";
-      if (window.location.pathname.endsWith("/local")) return "branch-detail";
+      const path = window.location.pathname;
+      if (path.endsWith("/locales")) return "locales";
+      if (path.endsWith("/local")) return "branch-detail";
+      if (initialPageSlug) return `page:${initialPageSlug}`;
+      const lastSeg = path.split("/").pop() || "";
+      if (pageSlugs.includes(lastSeg)) return `page:${lastSeg}`;
       return "carta";
     } catch { return "carta"; }
   });
   // Sync URL with view
   useEffect(() => {
     try {
-      const base = window.location.pathname.replace(/\/(locales|local)$/, "") || "/";
-      const target = activeView === "locales" ? `${base === "/" ? "" : base}/locales`
-        : activeView === "branch-detail" ? `${base === "/" ? "" : base}/local`
+      const base = window.location.pathname.replace(/\/(locales|local|[a-z0-9-]+)$/, "").replace(/\/$/, "") || "";
+      const target = activeView === "locales" ? `${base}/locales`
+        : activeView === "branch-detail" ? `${base}/local`
+        : activeView.startsWith("page:") ? `${base}/${activeView.slice(5)}`
         : (base || "/");
       if (window.location.pathname !== target) window.history.pushState(null, "", target);
     } catch {}
@@ -85,9 +95,14 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
   // Handle browser back/forward
   useEffect(() => {
     const onPop = () => {
-      if (window.location.pathname.endsWith("/locales")) setActiveView("locales");
-      else if (window.location.pathname.endsWith("/local")) setActiveView("branch-detail");
-      else setActiveView("carta");
+      const path = window.location.pathname;
+      if (path.endsWith("/locales")) setActiveView("locales");
+      else if (path.endsWith("/local")) setActiveView("branch-detail");
+      else {
+        const lastSeg = path.split("/").pop() || "";
+        if (pageSlugs.includes(lastSeg)) setActiveView(`page:${lastSeg}`);
+        else setActiveView("carta");
+      }
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -555,6 +570,15 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
 
   return (
     <div className="qc-storefront min-h-screen flex flex-col" style={{ ...modernFontVars, paddingTop: "env(safe-area-inset-top)", background: "#f5f3ee" }}>
+      {/* Desktop: tipografía más grande para mejor legibilidad */}
+      <style>{`
+        @media (min-width: 768px) {
+          .qc-storefront .qc-product-name { font-size: 16.5px !important; }
+          .qc-storefront .qc-product-desc { font-size: 13.5px !important; }
+          .qc-storefront .qc-product-price { font-size: 16.5px !important; }
+          .qc-storefront .qc-cat-title { font-size: 15px !important; letter-spacing: 0.18em !important; }
+        }
+      `}</style>
       {/* Load DM Sans from Google Fonts */}
       {/* eslint-disable-next-line @next/next/no-page-custom-font */}
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&display=swap" />
@@ -653,6 +677,14 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
             Locales
             {activeView === "locales" && <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full" style={{ background: headerDark ? "#fff" : primaryColor }} />}
           </button>
+          {pages.map(pg => pg.pageType === "external_link" ? (
+            <a key={pg.id} href={pg.externalUrl || "#"} target="_blank" rel="noopener noreferrer" className={`shrink-0 text-[15px] font-semibold px-2 pb-2 transition ${headerDark ? "text-white/50 hover:text-white" : "text-gray-400 hover:text-gray-700"}`}>{pg.title}</a>
+          ) : (
+            <button key={pg.id} onClick={() => { setActiveView(`page:${pg.slug}`); window.scrollTo({ top: 0 }); }} className={`shrink-0 relative text-[15px] font-semibold px-2 pb-2 transition cursor-pointer ${activeView === `page:${pg.slug}` ? (headerDark ? "text-white" : "text-gray-900") : (headerDark ? "text-white/50 hover:text-white" : "text-gray-400 hover:text-gray-700")}`}>
+              {pg.title}
+              {activeView === `page:${pg.slug}` && <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full" style={{ background: headerDark ? "#fff" : primaryColor }} />}
+            </button>
+          ))}
 
           {/* User */}
           <button onClick={() => loggedIn ? openMenu("root") : setLoginModalOpen(true)} aria-label="Mi cuenta" className={`shrink-0 w-9 h-9 flex items-center justify-center rounded-lg transition ${headerDark ? "text-white hover:bg-white/15" : "text-gray-600 hover:bg-black/5"}`}>
@@ -733,9 +765,9 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
                 <span className="text-[15px] font-semibold flex-1">Carta</span>
                 <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
               </button>
-              {tenant.favoritesEnabled && (
+              {tenant.favoritesEnabled && loggedIn && (
                 <button
-                  onClick={() => { closeDrawer(); if (loggedIn === false) { promptLogin(""); return; } openMenu("favorites"); }}
+                  onClick={() => { closeDrawer(); openMenu("favorites"); }}
                   className="flex items-center gap-3 px-3 py-3.5 rounded-xl text-gray-700 hover:bg-gray-50 transition text-left"
                 >
                   <span className="text-[15px] font-semibold flex-1">Favoritos</span>
@@ -747,16 +779,24 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
                 className={`flex items-center gap-3 px-3 py-3.5 rounded-xl transition text-left ${activeView === "locales" ? "text-gray-900" : "text-gray-700 hover:bg-gray-50"}`}
                 style={activeView === "locales" ? { background: `${primaryColor}10` } : {}}
               >
-                <div className="flex flex-col min-w-0 flex-1">
-                  <span className="text-[15px] font-semibold">Locales</span>
-                  <span className="text-[12px] text-gray-400">Área de reparto y horarios</span>
-                </div>
+                <span className="text-[15px] font-semibold flex-1">Locales</span>
                 <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
               </button>
+              {pages.map(pg => pg.pageType === "external_link" ? (
+                <a key={pg.id} href={pg.externalUrl || "#"} target="_blank" rel="noopener noreferrer" onClick={() => closeDrawer()} className="flex items-center gap-3 px-3 py-3.5 rounded-xl text-gray-700 hover:bg-gray-50 transition text-left">
+                  <span className="text-[15px] font-semibold flex-1">{pg.title}</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-gray-300 shrink-0"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </a>
+              ) : (
+                <button key={pg.id} onClick={() => { closeDrawer(); setTimeout(() => { setActiveView(`page:${pg.slug}`); window.scrollTo({ top: 0 }); }, 300); }} className={`flex items-center gap-3 px-3 py-3.5 rounded-xl transition text-left ${activeView === `page:${pg.slug}` ? "text-gray-900" : "text-gray-700 hover:bg-gray-50"}`} style={activeView === `page:${pg.slug}` ? { background: `${primaryColor}10` } : {}}>
+                  <span className="text-[15px] font-semibold flex-1">{pg.title}</span>
+                  <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
+                </button>
+              ))}
             </nav>
 
             {/* Drawer footer */}
-            <div className="mt-auto border-t border-gray-100 px-5 py-4 flex flex-col gap-3">
+            <div className="mt-auto border-t border-gray-100 px-5 py-4 flex flex-col items-center gap-3">
               {(tenant.instagram || (tenant as any).facebook || (tenant as any).tiktok) && (
                 <div className="flex items-center gap-2">
                   {tenant.instagram && (
@@ -916,7 +956,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
             if (!catProducts.length) return null;
             return (
               <section key={cat.id} id={`cat-${cat.id}`}>
-                <h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-gray-500 mb-3">{cat.name}</h2>
+                <h2 className="qc-cat-title text-sm font-semibold uppercase tracking-[0.15em] text-gray-500 mb-3">{cat.name}</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {catProducts.map((p) => (
                     <ModernProductCard
@@ -961,9 +1001,17 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
         <BranchDetailView tenant={tenant} primaryColor={primaryColor} storeUrl={storeBase} onGoToMenu={() => { setActiveView("carta"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
       )}
 
+      {/* ── Custom page view ────── */}
+      {activeView.startsWith("page:") && (() => {
+        const pageSlug = activeView.slice(5);
+        const page = pages.find(p => p.slug === pageSlug && p.pageType === "content");
+        if (!page) return null;
+        return <PageContentRendererLazy blocks={page.content} primaryColor={primaryColor} title={page.title} />;
+      })()}
+
       {/* ── Footer ────── */}
       <div className="pb-28 sm:pb-8">
-        <StoreFooter tenant={tenant} primaryColor={primaryColor} variant="modern" brandMode={!!brandControls} siblings={siblings} hideAddress={brandControls?.hiddenBranch} />
+        <StoreFooter tenant={tenant} primaryColor={primaryColor} variant="modern" brandMode={!!brandControls} siblings={siblings} hideAddress={brandControls?.hiddenBranch} pages={pages} />
       </div>
 
       {/* ── Product modal ────── */}
@@ -1031,6 +1079,8 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
           primaryColor={primaryColor}
           branchName={brandMode ? (tenant.branchName ?? null) : null}
           onClose={() => setHoursModalOpen(false)}
+          currentlyClosed={!tenant.openStatus.open}
+          opensAt={tenant.openStatus.opensAt}
         />
       )}
     </div>
@@ -1117,16 +1167,16 @@ function ModernProductCard({
       <div className="flex-1 min-w-0 p-3 flex flex-col justify-center">
         <button onClick={soldOut ? undefined : onClickDetails} disabled={soldOut} className="text-left w-full">
           <span className="flex items-center gap-1.5">
-            <span className="font-bold text-gray-900 text-[15px] leading-snug line-clamp-2">{product.name}</span>
+            <span className="qc-product-name font-bold text-gray-900 text-[15px] leading-snug line-clamp-2">{product.name}</span>
             {product.diet === "VEGAN" && <span title="Vegano" style={{ fontSize: 14, lineHeight: 1, flexShrink: 0 }}>🍃</span>}
             {product.diet === "VEGETARIAN" && <span title="Vegetariano" style={{ fontSize: 14, lineHeight: 1, flexShrink: 0 }}>🌱</span>}
           </span>
           {product.description && (
-            <p className="text-[11px] text-gray-400 mt-1 line-clamp-2 leading-relaxed">{product.description}</p>
+            <p className="qc-product-desc text-[11px] text-gray-400 mt-1 line-clamp-2 leading-relaxed">{product.description}</p>
           )}
         </button>
         <div className="mt-1.5 flex items-baseline gap-1.5">
-          <span className="font-semibold text-[15px] text-gray-600">{clp(product.price)}</span>
+          <span className="qc-product-price font-semibold text-[15px] text-gray-600">{clp(product.price)}</span>
           {product.original_price ? (
             <span className="text-[11px] text-gray-400 line-through">{clp(product.original_price)}</span>
           ) : null}
@@ -1623,25 +1673,36 @@ function LocalesMap({ googleMapsKey, siblings, tenant, primaryColor }: {
   }, [siblings, tenant.slug, tenant.deliveryConfig.polygonIncluded]);
 
   const pts = useMemo(() => siblings.filter(b => b.lat && b.lng), [siblings]);
-  const hasPoints = pts.length > 0 || (tenant.deliveryConfig.origin != null);
+  const hasTenantCoords = !!(tenant.lat && tenant.lng);
+  const hasPolygon = tenant.deliveryConfig.polygonIncluded.length >= 3 || allPolygons.length > 0;
+  const hasAnything = pts.length > 0 || hasTenantCoords || tenant.deliveryConfig.origin != null || hasPolygon;
 
-  // Initialize map ONCE when both Google Maps API and polygons are ready
-  const [mapInitialized, setMapInitialized] = useState(false);
+  // Initialize map — re-init when polygons arrive (they load async)
+  const [mapVersion, setMapVersion] = useState(0);
+  const prevPolygonCount = useRef(0);
   useEffect(() => {
-    if (!mapReady || !containerRef.current || !hasPoints || mapInitialized) return;
-    // Wait for polygons to load (or timeout after 3s)
-    if (allPolygons.length === 0 && siblings.length > 0) {
-      const timer = setTimeout(() => setMapInitialized(false), 3000); // force init after 3s
-      return () => clearTimeout(timer);
+    if (allPolygons.length > prevPolygonCount.current) {
+      prevPolygonCount.current = allPolygons.length;
+      setMapVersion(v => v + 1);
     }
+  }, [allPolygons.length]);
+
+  useEffect(() => {
+    if (!mapReady || !containerRef.current || !hasAnything) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const G = (window as any).google?.maps;
     if (!G) return;
 
+    // Clear previous map content on re-init
+    if (mapRef.current) { containerRef.current.innerHTML = ""; mapRef.current = null; }
+
     const bounds = new G.LatLngBounds();
+    const polyCenter = tenant.deliveryConfig.polygonIncluded.length >= 3
+      ? { lat: tenant.deliveryConfig.polygonIncluded.reduce((s, p) => s + p.lat, 0) / tenant.deliveryConfig.polygonIncluded.length, lng: tenant.deliveryConfig.polygonIncluded.reduce((s, p) => s + p.lng, 0) / tenant.deliveryConfig.polygonIncluded.length }
+      : null;
     const defaultCenter = pts.length > 0
       ? { lat: pts[0].lat!, lng: pts[0].lng! }
-      : tenant.deliveryConfig.origin ?? { lat: -33.45, lng: -70.65 };
+      : tenant.deliveryConfig.origin ?? polyCenter ?? { lat: -33.45, lng: -70.65 };
 
     const map = new G.Map(containerRef.current, {
       center: defaultCenter,
@@ -1656,7 +1717,7 @@ function LocalesMap({ googleMapsKey, siblings, tenant, primaryColor }: {
     });
     mapRef.current = map;
 
-    // Branch markers
+    // Branch markers (siblings)
     const faviconUrl = tenant.faviconUrl || tenant.logoUrl;
     pts.forEach(b => {
       const pos = { lat: b.lat!, lng: b.lng! };
@@ -1668,6 +1729,17 @@ function LocalesMap({ googleMapsKey, siblings, tenant, primaryColor }: {
       });
       bounds.extend(pos);
     });
+    // Current tenant marker (when not in siblings list)
+    if (tenant.lat && tenant.lng && !pts.some(b => b.slug === tenant.slug)) {
+      const pos = { lat: tenant.lat, lng: tenant.lng };
+      new G.Marker({
+        position: pos, map,
+        title: tenant.branchName || tenant.name,
+        icon: faviconUrl ? { url: faviconUrl, scaledSize: new G.Size(28, 28), anchor: new G.Point(14, 14) }
+          : { path: G.SymbolPath.CIRCLE, scale: 10, fillColor: primaryColor, fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2.5 },
+      });
+      bounds.extend(pos);
+    }
 
     // Delivery polygons
     allPolygons.forEach(({ polygon }) => {
@@ -1684,12 +1756,17 @@ function LocalesMap({ googleMapsKey, siblings, tenant, primaryColor }: {
       bounds.extend(userPos);
     }
 
-    // Single fitBounds
-    if (allPolygons.length > 0 || pts.length > 1) {
+    // fitBounds: ajustar zoom para que se vea todo
+    const boundsNotEmpty = !bounds.isEmpty();
+    if (boundsNotEmpty) {
       map.fitBounds(bounds, 30);
+      // Evitar zoom excesivo cuando hay pocos puntos (1 marker sin polígono)
+      const listener = G.event.addListenerOnce(map, "idle", () => {
+        if (map.getZoom() > 14) map.setZoom(14);
+      });
     }
-    setMapInitialized(true);
-  }, [mapReady, hasPoints, pts, allPolygons, deliveryAddress, primaryColor, tenant.deliveryConfig.origin, mapInitialized, siblings.length, tenant.faviconUrl, tenant.logoUrl]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, hasAnything, mapVersion, deliveryAddress?.lat, deliveryAddress?.lng]);
 
   // Fullscreen toggle
   const toggleFullscreen = useCallback(() => {
@@ -1711,7 +1788,7 @@ function LocalesMap({ googleMapsKey, siblings, tenant, primaryColor }: {
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
 
-  if (!hasPoints) return null;
+  if (!hasAnything) return null;
 
   const wrapperRef = useRef<HTMLDivElement>(null);
   return (
@@ -1851,7 +1928,7 @@ function BranchCard({ name, address, phone, whatsapp, instagram, googleMapsUrl, 
   );
 }
 
-function HoursModal({ weeklyHours, primaryColor, branchName, onClose }: { weeklyHours: import("@/lib/ecommerce/hours").DayHours[]; primaryColor: string; branchName?: string | null; onClose: () => void }) {
+function HoursModal({ weeklyHours, primaryColor, branchName, onClose, currentlyClosed, opensAt }: { weeklyHours: import("@/lib/ecommerce/hours").DayHours[]; primaryColor: string; branchName?: string | null; onClose: () => void; currentlyClosed?: boolean; opensAt?: string | null }) {
   const DISPLAY = [1, 2, 3, 4, 5, 6, 0];
   const LABELS: Record<number, string> = { 0: "Domingo", 1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado" };
   const today = (() => { try { return new Date(new Date().toLocaleString("en-US", { timeZone: "America/Santiago" })).getDay(); } catch { return -1; } })();

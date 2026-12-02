@@ -32,9 +32,9 @@ export async function GET(req: NextRequest) {
   if (extraIds.length > 0) {
     allIds = Array.from(new Set([restaurantId, ...extraIds]));
   } else {
-    const thisR = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ownerId: true } });
-    if (thisR?.ownerId) {
-      const siblings = await prisma.restaurant.findMany({ where: { ownerId: thisR.ownerId }, select: { id: true } });
+    const thisR = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { brandSlug: true } });
+    if (thisR?.brandSlug) {
+      const siblings = await prisma.restaurant.findMany({ where: { brandSlug: thisR.brandSlug }, select: { id: true } });
       allIds = siblings.length > 1 ? siblings.map(s => s.id) : [restaurantId];
     } else {
       allIds = [restaurantId];
@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
   const orClauses: { customerPhone?: string; customerEmail?: string }[] = [];
   if (phone) orClauses.push({ customerPhone: phone });
   if (email) orClauses.push({ customerEmail: email });
-  const where = { restaurantId: { in: allIds }, posStatus: { not: "canceled" as const }, ...(orClauses.length > 0 ? { OR: orClauses } : {}) };
+  const where = { restaurantId: { in: allIds }, posStatus: { not: "canceled" as const }, provider: { not: "legacy" }, ...(orClauses.length > 0 ? { OR: orClauses } : {}) };
 
   if (countOnly) {
     const count = await prisma.posOrder.count({ where });

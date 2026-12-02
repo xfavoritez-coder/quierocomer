@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
 import { geocodePosOrders } from "@/lib/ecommerce/geocode";
 import { parseDeliveryConfig } from "@/lib/ecommerce/delivery";
+import { pyaRefreshAndPersist } from "@/lib/ecommerce/pedidosya";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,8 +45,21 @@ export async function GET(req: NextRequest) {
   const orders = await prisma.posOrder.findMany({
     where: { restaurantId, opsStage: { not: "delivered" }, posStatus: { not: "canceled" } },
     orderBy: [{ opsDispatchedAt: "desc" }, { updatedAt: "desc" }],
-    include: { assignedDriver: { select: { displayName: true } } },
+    include: { assignedDriver: { select: { displayName: true, photoUrl: true } } },
   });
+
+  // Repartidores PedidosYa: PedidosYa NO empuja ubicación por webhook → la
+  // consultamos a su API (throttle 12s) para pintar al repartidor en el mapa en
+  // vivo, igual que Uber. Actualiza order.courier en memoria + lo persiste.
+  const restForPya = { ecommerceConfig: restaurant?.ecommerceConfig, name: restaurant?.name, address: restaurant?.address, phone: null, whatsapp: null };
+  await Promise.all(
+    orders.filter((o) => o.pyaShippingId && o.opsStage !== "delivered").map(async (o) => {
+      try {
+        const c = await pyaRefreshAndPersist({ id: o.id, pyaShippingId: o.pyaShippingId, courier: o.courier, restaurant: restForPya }, { minAgeMs: 12000 });
+        if (c) (o as unknown as { courier: unknown }).courier = c;
+      } catch { /* la próxima vuelta reintenta */ }
+    }),
+  );
 
   // Un pedido con dirección pero sin monto de delivery se toma como retiro
   // (no lleva casa del cliente en el mapa).
@@ -59,8 +73,14 @@ export async function GET(req: NextRequest) {
     : new Map<string, { lat: number; lng: number }>();
 
   const items = orders.map((o) => {
-    const courier = o.courier as { status?: string; trackingUrl?: string } | null;
-    const courierName = o.uberDeliveryId ? "Uber Direct" : o.pyaShippingId ? "PedidosYa" : null;
+    const courier = o.courier as { status?: string; trackingUrl?: string; source?: string; name?: string; courierName?: string; location?: { lat?: number; lng?: number } | null } | null;
+    const courierName = o.uberDeliveryId ? "Uber Direct" : o.pyaShippingId ? "PedidosYa" : courier?.source === "ubereats" ? "Uber Eats" : null;
+    // Ubicación en vivo del repartidor EXTERNO (Uber Eats/Direct/PedidosYa), que
+    // llega por el webhook del courier y vive en PosOrder.courier.location. Los
+    // repartidores PROPIOS reportan por GPS en lastLat/lastLng. Usamos la del
+    // courier cuando no hay ping interno → el externo también se pinta en el mapa.
+    const courierLat = typeof courier?.location?.lat === "number" ? courier.location.lat : null;
+    const courierLng = typeof courier?.location?.lng === "number" ? courier.location.lng : null;
     return {
       id: o.id,
       orderReference: o.orderReference,
@@ -74,9 +94,10 @@ export async function GET(req: NextRequest) {
       paid: o.totalAmount > 0 && o.paidAmount >= o.totalAmount,
       destLat: o.customerLat ?? geo.get(o.id)?.lat ?? null,
       destLng: o.customerLng ?? geo.get(o.id)?.lng ?? null,
-      driverName: o.assignedDriver?.displayName || o.assignedTo || null,
-      driverLat: o.lastLat,
-      driverLng: o.lastLng,
+      driverName: o.assignedDriver?.displayName || courier?.courierName || courier?.name || o.assignedTo || null,
+      driverPhoto: o.assignedDriver?.photoUrl || null,
+      driverLat: o.lastLat ?? courierLat,
+      driverLng: o.lastLng ?? courierLng,
       lastPingAt: o.trackingLastPingAt ? o.trackingLastPingAt.toISOString() : null,
       dispatchedAt: o.opsDispatchedAt ? o.opsDispatchedAt.toISOString() : null,
       trackingUrl: o.trackingToken ? `${origin}/track/${o.trackingToken}` : null,

@@ -22,16 +22,16 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
 }
 
 // ── Mapeos DB (camelCase) → forma que ya usan los tipos del cliente (snake) ──
-type DbTable = { id: string; restaurantId: string; number: number; label: string | null; sectorId: string | null; x: number; y: number; active: boolean };
+type DbTable = { id: string; restaurantId: string; number: number; label: string | null; sectorId: string | null; x: number; y: number; active: boolean; splittable: boolean; splitFrom: string | null; splitLabel: string | null };
 type DbSector = { id: string; restaurantId: string; name: string; position: number };
 type DbStaff = { id: string; restaurantId: string; name: string; pinHash: string; role: string; active: boolean };
 
-const toClientTable = (t: DbTable) => ({ id: t.id, restaurant_id: t.restaurantId, number: t.number, label: t.label ?? undefined, sector_id: t.sectorId ?? undefined, x: t.x, y: t.y, active: t.active });
+const toClientTable = (t: DbTable) => ({ id: t.id, restaurant_id: t.restaurantId, number: t.number, label: t.label ?? undefined, sector_id: t.sectorId ?? undefined, x: t.x, y: t.y, active: t.active, splittable: t.splittable, split_from: t.splitFrom ?? undefined, split_label: t.splitLabel ?? undefined });
 const toClientSector = (s: DbSector) => ({ id: s.id, restaurant_id: s.restaurantId, name: s.name, position: s.position });
 const toClientStaff = (s: DbStaff) => ({ id: s.id, restaurant_id: s.restaurantId, name: s.name, pin_hash: s.pinHash, role: s.role, active: s.active });
 
 // ── Lecturas del cuerpo (acepta forma snake del cliente) ──
-interface InTable { id?: string; number?: number; label?: string; sector_id?: string | null; x?: number; y?: number; active?: boolean }
+interface InTable { id?: string; number?: number; label?: string; sector_id?: string | null; x?: number; y?: number; active?: boolean; splittable?: boolean; split_from?: string | null; split_label?: string | null }
 interface InSector { id?: string; name?: string; position?: number }
 interface InStaff { id?: string; name?: string; role?: string; pin_hash?: string; active?: boolean }
 
@@ -80,6 +80,9 @@ export async function POST(req: NextRequest) {
         x: Math.round(Number(t.x) || 0),
         y: Math.round(Number(t.y) || 0),
         active: t.active !== false,
+        splittable: t.splittable === true,
+        splitFrom: t.split_from ? String(t.split_from) : null,
+        splitLabel: t.split_label ? String(t.split_label) : null,
       }));
       await prisma.$transaction([
         prisma.posTable.deleteMany({ where: { restaurantId } }),
@@ -146,6 +149,43 @@ export async function POST(req: NextRequest) {
       ]);
       const staff = await prisma.posStaff.findMany({ where: { restaurantId }, orderBy: { name: "asc" } });
       return NextResponse.json({ staff: staff.map(toClientStaff) });
+    }
+
+    // ── Dividir una mesa en 2 mitades (ej: mesa 8 → 8A + 8B) ──
+    case "tables.split": {
+      const tableId = String(body.tableId || "");
+      if (!tableId) return NextResponse.json({ error: "Falta tableId" }, { status: 400 });
+      const parent = await prisma.posTable.findFirst({ where: { id: tableId, restaurantId } });
+      if (!parent) return NextResponse.json({ error: "Mesa no encontrada" }, { status: 404 });
+      const baseLabel = parent.label || String(parent.number);
+      // Crear 2 mitades
+      const idA = cuid(), idB = cuid();
+      await prisma.$transaction([
+        // Desactivar la mesa padre
+        prisma.posTable.update({ where: { id: tableId }, data: { active: false } }),
+        // Crear mitad A
+        prisma.posTable.create({ data: { id: idA, restaurantId, number: parent.number, label: `${baseLabel}A`, sectorId: parent.sectorId, x: parent.x - 30, y: parent.y, active: true, splittable: false, splitFrom: tableId, splitLabel: "A" } }),
+        // Crear mitad B
+        prisma.posTable.create({ data: { id: idB, restaurantId, number: parent.number, label: `${baseLabel}B`, sectorId: parent.sectorId, x: parent.x + 30, y: parent.y, active: true, splittable: false, splitFrom: tableId, splitLabel: "B" } }),
+      ]);
+      const tables = await prisma.posTable.findMany({ where: { restaurantId }, orderBy: { number: "asc" } });
+      return NextResponse.json({ tables: tables.map(toClientTable) });
+    }
+
+    // ── Unir 2 mitades de vuelta a la mesa original ──
+    case "tables.merge": {
+      const tableId = String(body.tableId || ""); // ID de cualquiera de las 2 mitades
+      if (!tableId) return NextResponse.json({ error: "Falta tableId" }, { status: 400 });
+      const half = await prisma.posTable.findFirst({ where: { id: tableId, restaurantId } });
+      if (!half?.splitFrom) return NextResponse.json({ error: "Esta mesa no es una mitad" }, { status: 400 });
+      // Reactivar padre y eliminar ambas mitades
+      const halves = await prisma.posTable.findMany({ where: { splitFrom: half.splitFrom, restaurantId } });
+      await prisma.$transaction([
+        prisma.posTable.update({ where: { id: half.splitFrom }, data: { active: true } }),
+        prisma.posTable.deleteMany({ where: { id: { in: halves.map(h => h.id) } } }),
+      ]);
+      const tables = await prisma.posTable.findMany({ where: { restaurantId }, orderBy: { number: "asc" } });
+      return NextResponse.json({ tables: tables.map(toClientTable) });
     }
 
     default:

@@ -8,6 +8,7 @@ import { trackDetailOpen, trackDetailClose, getDbSessionId } from "@/lib/session
 import { useLang } from "@/contexts/LangContext";
 import { getCrossSellDishes } from "./utils/getCrossSellDishes";
 import { track } from "./utils/cartaAnalytics";
+import { dishHidesBasePrice, dishBasePrice, optionPriceLabel } from "@/lib/qr/modifierPricing";
 import DishPlaceholderIcon from "./DishPlaceholderIcon";
 
 interface PersonalizationEntry {
@@ -453,7 +454,8 @@ function DishSlide({
             <h2 style={{ fontSize: "32px", fontWeight: 800, color: "var(--carta-detail-heading)", lineHeight: 1.1, margin: 0, letterSpacing: "-0.5px" }}>
               {dish.name}
             </h2>
-            {discountPercent ? (
+            {/* Precio base: se oculta si algún grupo de modificadores usa "precio final por opción". */}
+            {dishHidesBasePrice(dish) ? null : discountPercent ? (
               <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 <span style={{ background: "var(--carta-accent, #F4A623)", color: "#fff", fontSize: "0.78rem", fontWeight: 800, padding: "5px 12px", borderRadius: 8, whiteSpace: "nowrap", letterSpacing: "0.3px" }}>
                   -{discountPercent}% OFERTA
@@ -595,6 +597,7 @@ function DishSlide({
           const allGroups = templates.flatMap((t: any) => t.groups || []);
           if (allGroups.length === 0) return null;
 
+          const basePrice = dishBasePrice(dish);
           // Map options directly — no splitting, each option is one row
           const mapOptions = (options: any[]) =>
             options.map((o: any) => ({ name: o.name, price: o.priceAdjustment || 0, description: o.description, imageUrl: o.imageUrl }));
@@ -617,11 +620,14 @@ function DishSlide({
                               <img src={row.imageUrl} alt="" style={{ width: 36, height: 36, borderRadius: 6, objectFit: "cover", flexShrink: 0 }} />
                             )}
                             <span style={{ color: "var(--carta-text)", fontSize: "0.92rem", fontWeight: 600, flex: 1 }}>{row.name}</span>
-                            {row.price !== 0 && (
-                              <span style={{ color: "var(--carta-detail-sub)", fontSize: "0.85rem", fontWeight: 400, flexShrink: 0, marginLeft: 12 }}>
-                                +${Math.abs(row.price).toLocaleString("es-CL")}
-                              </span>
-                            )}
+                            {(() => {
+                              const lbl = optionPriceLabel(g, row.price, basePrice);
+                              return lbl.show ? (
+                                <span style={{ color: "var(--carta-detail-sub)", fontSize: "0.85rem", fontWeight: 400, flexShrink: 0, marginLeft: 12 }}>
+                                  {lbl.text}
+                                </span>
+                              ) : null;
+                            })()}
                           </div>
                           {row.description && (
                             <p style={{ color: "var(--carta-text3)", fontSize: "0.85rem", margin: "4px 0 0", lineHeight: 1.4 }}>{row.description}</p>

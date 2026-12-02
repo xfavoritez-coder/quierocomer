@@ -211,7 +211,10 @@ export default function CartDrawer({ open, onClose, tenant, primaryColor, onOpen
               <div className="mt-1 w-full py-3 rounded-xl bg-red-50 text-red-500 font-bold text-xs flex items-center justify-center gap-1.5">
                 <AlertTriangle size={13} className="shrink-0" /> Retira los productos no disponibles
               </div>
-            ) : !tenant.openStatus.open ? (
+            ) : !tenant.openStatus.open && !tenant.scheduledOrdersEnabled ? (
+              // Cerrado y SIN pedidos programados → no se puede continuar.
+              // Si el local acepta programados, se deja seguir al checkout (que agenda la hora),
+              // igual que en desktop (canSchedule). Fix: antes el pre-carrito móvil bloqueaba siempre.
               <div className="mt-1 w-full py-3 rounded-xl bg-gray-100 text-gray-500 font-bold text-xs flex items-center justify-center gap-1.5">
                 <Lock size={13} className="shrink-0" /> {tenant.openStatus.closedByClosure && tenant.openStatus.closure ? tenant.openStatus.closure.reason : "Cerrado por ahora"}
               </div>
@@ -233,7 +236,7 @@ export default function CartDrawer({ open, onClose, tenant, primaryColor, onOpen
                 className="mt-1 w-full py-3 rounded-xl text-white font-black text-sm transition hover:opacity-90"
                 style={{ background: primaryColor }}
               >
-                Continuar con mi pedido →
+                {!tenant.openStatus.open ? "Programar mi pedido" : "Continuar con mi pedido"} →
               </button>
             )}
           </div>

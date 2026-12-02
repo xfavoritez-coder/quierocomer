@@ -3,13 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
 import { isSuperAdmin } from "@/lib/adminAuth";
 
-/** Busca sucursales hermanas por ownerId. Devuelve [viewIds, allBrandIds]. */
+/** Busca sucursales hermanas por brandSlug. Devuelve [viewIds, allBrandIds]. */
 async function resolveBrandIds(restaurantId: string, extraIds: string[]): Promise<[string[], string[]]> {
   const viewIds = Array.from(new Set([restaurantId, ...extraIds]));
   if (extraIds.length > 0) return [viewIds, viewIds]; // ya viene "todas"
-  const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ownerId: true } });
-  if (!r?.ownerId) return [viewIds, viewIds];
-  const siblings = await prisma.restaurant.findMany({ where: { ownerId: r.ownerId }, select: { id: true } });
+  const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { brandSlug: true } });
+  if (!r?.brandSlug) return [viewIds, viewIds];
+  const siblings = await prisma.restaurant.findMany({ where: { brandSlug: r.brandSlug }, select: { id: true } });
   return [viewIds, siblings.length > 1 ? siblings.map(s => s.id) : viewIds];
 }
 

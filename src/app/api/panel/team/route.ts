@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
       owner: { select: { id: true, name: true, email: true, role: true, status: true, lastLoginAt: true, createdAt: true } },
       teamMembers: {
         orderBy: { createdAt: "asc" },
-        select: { id: true, name: true, email: true, role: true, status: true, weeklyEmailEnabled: true, lastLoginAt: true, createdAt: true },
+        select: { id: true, name: true, email: true, role: true, status: true, weeklyEmailEnabled: true, lastLoginAt: true, createdAt: true, menuSections: true, posSections: true, isGarzon: true },
       },
     },
   });
@@ -50,7 +50,7 @@ async function resolveOwnerId(req: NextRequest): Promise<string | null> {
 // POST /api/panel/team — invita a un usuario a 1 o más sucursales del dueño.
 export async function POST(req: NextRequest) {
   const body = await req.json();
-  const { name, email, role } = body;
+  const { name, email, role, password } = body;
   // Compatibilidad: acepta restaurantId (uno) o restaurantIds (varios).
   const ids: string[] = Array.isArray(body.restaurantIds) && body.restaurantIds.length
     ? body.restaurantIds
@@ -95,6 +95,15 @@ export async function POST(req: NextRequest) {
     select: { passwordHash: true },
   });
 
+  // Creación directa: si el dueño escribe la contraseña, el usuario queda ACTIVO de
+  // inmediato (sin invitación por correo). Min 8 caracteres (igual que el reset del PUT).
+  const pass = typeof password === "string" ? password.trim() : "";
+  if (pass && pass.length < 8) {
+    return NextResponse.json({ error: "La contraseña debe tener al menos 8 caracteres" }, { status: 400 });
+  }
+  const directHash = (!siblingActive && pass) ? await (await import("bcryptjs")).hash(pass, 10) : null;
+  const activateDirect = !!siblingActive || !!directHash;
+
   const branchLabel = (t: { name: string; ecommerceStoreConfig: unknown }) =>
     (t.ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName || t.name;
 
@@ -108,17 +117,17 @@ export async function POST(req: NextRequest) {
         name,
         email: emailNorm,
         role: validRole,
-        status: siblingActive ? "ACTIVE" : "PENDING",
-        passwordHash: siblingActive?.passwordHash ?? null,
-        inviteToken: siblingActive ? null : (i === 0 ? firstToken : crypto.randomUUID()),
-        inviteExpiresAt: siblingActive ? null : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        status: activateDirect ? "ACTIVE" : "PENDING",
+        passwordHash: siblingActive?.passwordHash ?? directHash ?? null,
+        inviteToken: activateDirect ? null : (i === 0 ? firstToken : crypto.randomUUID()),
+        inviteExpiresAt: activateDirect ? null : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       },
     });
     createdCount++;
   }
 
-  // Un solo email de invitación (salvo que ya tuviera contraseña).
-  if (!siblingActive) {
+  // Un solo email de invitación — SOLO si no se activó directo (sin clave escrita ni sibling).
+  if (!activateDirect) {
     try {
       const { sendAdminEmail, adminEmailTemplate } = await import("@/lib/email/sendAdminEmail");
       const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";
@@ -146,12 +155,12 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, created: createdCount, branches: toCreate.length, activated: !!siblingActive });
+  return NextResponse.json({ ok: true, created: createdCount, branches: toCreate.length, activated: activateDirect });
 }
 
 // PUT /api/panel/team — update member role/status/weeklyEmail or reset password
 export async function PUT(req: NextRequest) {
-  const { memberId, role, status, weeklyEmailEnabled, resetPassword, restaurantId, newPassword } = await req.json();
+  const { memberId, role, status, weeklyEmailEnabled, resetPassword, restaurantId, newPassword, menuSections, posSections, isGarzon } = await req.json();
   if (!memberId) return NextResponse.json({ error: "Missing memberId" }, { status: 400 });
 
   // Direct password change by owner
@@ -259,11 +268,19 @@ export async function PUT(req: NextRequest) {
   if (role === "ADMIN" || role === "VIEWER") data.role = role;
   if (status === "ACTIVE" || status === "SUSPENDED") data.status = status;
   if (typeof weeklyEmailEnabled === "boolean") data.weeklyEmailEnabled = weeklyEmailEnabled;
+  // Secciones del menú visibles para ESTE usuario (null = todas; array = solo esas).
+  if (menuSections === null) data.menuSections = null;
+  else if (Array.isArray(menuSections)) data.menuSections = menuSections.filter((s: unknown) => typeof s === "string");
+  // Secciones del POS visibles para ESTE usuario (null = todas; array = solo esas).
+  if (posSections === null) data.posSections = null;
+  else if (Array.isArray(posSections)) data.posSections = posSections.filter((s: unknown) => typeof s === "string");
+  // ¿Es garzón? → aparece en el selector de garzón al abrir mesas en el POS.
+  if (typeof isGarzon === "boolean") data.isGarzon = isGarzon;
 
   const member = await prisma.teamMember.update({
     where: { id: memberId },
     data,
-    select: { id: true, name: true, email: true, role: true, status: true, weeklyEmailEnabled: true, createdAt: true },
+    select: { id: true, name: true, email: true, role: true, status: true, weeklyEmailEnabled: true, createdAt: true, menuSections: true, posSections: true, isGarzon: true },
   });
 
   return NextResponse.json(member);

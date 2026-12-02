@@ -9,6 +9,9 @@ export type AuthedDriver = {
   displayName: string;
   role: string;
   isOnShift: boolean;
+  photoUrl: string | null;
+  vehicleType: string | null;
+  vehicleColor: string | null;
   sessionId: string;
 };
 
@@ -29,12 +32,12 @@ export async function authDriver(req: NextRequest): Promise<AuthedDriver | null>
   if (!token) return null;
   const session = await prisma.driverSession.findUnique({
     where: { token },
-    include: { driver: { select: { id: true, restaurantId: true, username: true, displayName: true, role: true, active: true, isOnShift: true } } },
+    include: { driver: { select: { id: true, restaurantId: true, username: true, displayName: true, role: true, active: true, isOnShift: true, photoUrl: true, vehicleType: true, vehicleColor: true } } },
   });
   if (!session || !session.driver || !session.driver.active) return null;
   if (session.expiresAt && session.expiresAt.getTime() < Date.now()) return null;
   // last_seen (best-effort, no bloquea)
   prisma.driverSession.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
   const d = session.driver;
-  return { id: d.id, restaurantId: d.restaurantId, username: d.username, displayName: d.displayName, role: d.role, isOnShift: d.isOnShift, sessionId: session.id };
+  return { id: d.id, restaurantId: d.restaurantId, username: d.username, displayName: d.displayName, role: d.role, isOnShift: d.isOnShift, photoUrl: d.photoUrl ?? null, vehicleType: d.vehicleType ?? null, vehicleColor: d.vehicleColor ?? null, sessionId: session.id };
 }

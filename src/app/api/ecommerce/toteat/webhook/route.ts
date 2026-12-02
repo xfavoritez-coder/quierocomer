@@ -3,7 +3,8 @@ import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { extractOrders, mapToteatOrder } from "@/lib/ecommerce/posOrders";
 import { notifyNewPosOrder } from "@/lib/ecommerce/notifyPosOrder";
-import { parseEcommerceConfig } from "@/lib/ecommerce/config";
+import { parseEcommerceConfig, parseCentroPedidosConfig } from "@/lib/ecommerce/config";
+import { mirrorOnlineOrderToCentro } from "@/lib/ecommerce/centroMirror";
 import { sendWhatsappTemplate, localNameFromVendor } from "@/lib/ecommerce/twilio";
 
 export const runtime = "nodejs";
@@ -71,12 +72,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing token" }, { status: 401 });
   }
 
-  const restaurant = await prisma.restaurant.findFirst({ where: { toteatWebhookSecret: { in: candidates.map((c) => c.val) } }, select: { id: true } });
+  const restaurant = await prisma.restaurant.findFirst({ where: { toteatWebhookSecret: { in: candidates.map((c) => c.val) } }, select: { id: true, centroPedidosConfig: true } });
   if (!restaurant) {
     await log({ restaurantId: null, ok: false, reason: "token_no_reconocido", ...base });
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const restaurantId = restaurant.id;
+  // Diccionario ID de mesa Toteat → nombre visible (autoadministrable en Config → Integración Toteat).
+  const tableMap = parseCentroPedidosConfig(restaurant.centroPedidosConfig).toteatTableMap || null;
 
   let payload: unknown;
   try { payload = JSON.parse(raw || "null"); } catch {
@@ -94,9 +97,63 @@ export async function POST(req: NextRequest) {
   const nuevos: { id: string; externalId: string; customerName: string; customerPhone: string; orderReference: string; vendorName: string; trackingToken: string; total: number; isDelivery: boolean }[] = [];
 
   for (const ord of orders) {
-    const m = mapToteatOrder(ord);
+    const m = mapToteatOrder(ord, { tableMap });
     if (!m) continue;
 
+    // MATCH-AND-MERGE: si este pedido de Toteat NACIÓ en QuieroComer, NO se duplica:
+    // se trae el PAGO real de Toteat al pedido nativo del POS, conservando lo operativo
+    // (repartidor, etapa, tracking). Emparejamos por (1) toteatOrderId, o (2) fallback
+    // por orderReference == orderNumber, porque al enviar mandamos orderReference=orderNumber
+    // y la respuesta de creación de Toteat no siempre devuelve el id para guardar toteatOrderId.
+    const isQcOrigin = (m.vendorName || "").startsWith("QC-");
+    const originSelect = { id: true, total: true, status: true, createdAt: true, scheduledReleasedAt: true } as const;
+    let origin: { id: string; total: number | null; status: string; createdAt: Date; scheduledReleasedAt: Date | null } | null = null;
+    if (m.externalId) {
+      origin = await prisma.onlineOrder.findFirst({ where: { restaurantId, toteatOrderId: m.externalId }, select: originSelect });
+    }
+    if (!origin && isQcOrigin && m.orderReference && /^\d+$/.test(m.orderReference)) {
+      origin = await prisma.onlineOrder.findFirst({ where: { restaurantId, orderNumber: Number(m.orderReference) }, select: originSelect });
+    }
+    if (origin) {
+      // Backfill del id de Toteat para emparejar directo en los próximos webhooks.
+      if (m.externalId) await prisma.onlineOrder.updateMany({ where: { id: origin.id, toteatOrderId: null }, data: { toteatOrderId: m.externalId } }).catch(() => {});
+      // El PosOrder nativo "oo-<id>" puede NO existir: en modo POS/Toteat el mirror no
+      // espeja (deja el pedido "a Toteat"), pero acá SÍ queremos verlo en el board.
+      // Lo creamos con force (idempotente: si ya existe, no hace nada). Sin esto el
+      // updateMany de abajo tocaba 0 filas y el pedido ecommerce nunca entraba al POS.
+      // GUARDA: solo si el pedido es RECIENTE (≤6h desde creación o liberación
+      // programada) y NO está terminado — así Toteat no puede re-inyectar pedidos
+      // viejos ya resueltos al re-enviar su webhook (Webhook Global reenvía por
+      // cualquier actividad). Si el PosOrder ya existe, el updateMany de abajo igual
+      // sincroniza el pago aunque acá no se cree.
+      const refTime = (origin.scheduledReleasedAt ?? origin.createdAt).getTime();
+      const fresh = Date.now() - refTime < 6 * 60 * 60 * 1000;
+      const terminal = origin.status === "DONE" || origin.status === "CANCELLED";
+      if (fresh && !terminal) {
+        await mirrorOnlineOrderToCentro(origin.id, "web", { force: true }).catch(() => {});
+      }
+      // Sincroniza el PAGO siempre; y si Toteat ANULÓ el pedido, lo marca cancelado
+      // (sale del board). El resto del estado operativo (etapa, repartidor) NO se toca:
+      // lo maneja QuieroComer / la app del repartidor.
+      const canceled = m.posStatus === "canceled";
+      const paid = !canceled && (m.paidAmount ?? 0) > 0 && (m.paidAmount ?? 0) >= (m.totalAmount ?? origin.total ?? 0);
+      // MESA pagada por completo (en Toteat) → se cierra y sale del board (misma regla
+      // que el cobro del POS QC). Solo mesas: retiro/delivery los cierra el local al entregar.
+      const closeMesa = m.saleType === "dine-in" && paid;
+      await prisma.posOrder.updateMany({
+        where: { restaurantId, externalId: `oo-${origin.id}` },
+        data: { paidAmount: m.paidAmount ?? 0, tipAmount: m.tipAmount ?? 0, changeAmount: m.changeAmount ?? 0, rawPayload: ord as any, ...(canceled ? { posStatus: "canceled" } : {}), ...(closeMesa ? { opsStage: "delivered", opsDeliveredAt: new Date() } : {}) },
+      }).catch(() => {});
+      await prisma.onlineOrder.updateMany({ where: { id: origin.id }, data: { paymentStatus: paid ? "paid" : "unpaid", ...(canceled ? { status: "CANCELLED" } : closeMesa ? { status: "DONE" } : {}) } }).catch(() => {});
+      processed++;
+      continue; // ni duplicar ni notificar como nuevo
+    }
+    // Guard: QC-origin que no logramos emparejar → no crear duplicado (el nativo ya existe).
+    if (isQcOrigin) { processed++; continue; }
+
+    // MESA pagada por completo → se cierra (opsStage delivered) y sale del board.
+    const nativePaid = m.posStatus !== "canceled" && (m.paidAmount ?? 0) > 0 && (m.paidAmount ?? 0) >= (m.totalAmount ?? 0);
+    const closeNativeMesa = m.saleType === "dine-in" && nativePaid;
     const data = {
       posStatus: m.posStatus, saleType: m.saleType, isDelivery: m.isDelivery, tableLabel: m.tableLabel,
       customerName: m.customerName, customerPhone: m.customerPhone, addressLine: m.addressLine,
@@ -104,6 +161,7 @@ export async function POST(req: NextRequest) {
       deliveryFee: m.deliveryFee, discountAmount: m.discountAmount, currency: m.currency,
       vendorName: m.vendorName, orderReference: m.orderReference,
       items: m.items ?? undefined, rawPayload: ord as any, completedAt: m.completedAt,
+      ...(closeNativeMesa ? { opsStage: "delivered", opsDeliveredAt: new Date() } : {}),
     };
 
     // Upsert atómico: evita la race condition donde dos webhooks simultáneos del

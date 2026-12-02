@@ -20,6 +20,9 @@ interface Member {
   isOwner?: boolean;
   lastLoginAt?: string | null;
   createdAt: string;
+  menuSections?: string[] | null; // null/undefined = ve todas las secciones del panel
+  posSections?: string[] | null; // null/undefined = ve todas las secciones del POS
+  isGarzon?: boolean; // aparece en el selector de garzón al abrir mesas en el POS
 }
 
 function Toggle({ active, onToggle, size = "normal" }: { active: boolean; onToggle: () => void; size?: "small" | "normal" }) {
@@ -72,7 +75,7 @@ function StatusDot({ status, statusConfig }: { status: string; statusConfig: Rec
 
 export default function UsuariosPage() {
   const { t } = usePanelLang();
-  const { selectedRestaurantId, role: sessionRole, restaurants } = useAdminSession();
+  const { selectedRestaurantId, restaurants } = useAdminSession();
 
   const ROLE_CONFIG: Record<string, RoleCfg> = {
     OWNER: { label: t("users_owner"), color: GOLD, bg: `rgba(244,166,35,0.12)`, icon: Crown, desc: t("users_role_owner_desc") },
@@ -91,6 +94,7 @@ export default function UsuariosPage() {
   const [showForm, setShowForm] = useState(false);
   const [formName, setFormName] = useState("");
   const [formEmail, setFormEmail] = useState("");
+  const [formPassword, setFormPassword] = useState("");
   const [formRole, setFormRole] = useState<"ADMIN" | "VIEWER">("ADMIN");
   const [formBranches, setFormBranches] = useState<Set<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
@@ -104,6 +108,10 @@ export default function UsuariosPage() {
   const [editWeekly, setEditWeekly] = useState(true);
   const [editVisible, setEditVisible] = useState(false);
   const [resendingInvite, setResendingInvite] = useState(false);
+  // Secciones del menú (panel) y del POS que verá ESTE usuario (null = todas).
+  const [editSections, setEditSections] = useState<string[] | null>(null);
+  const [editPos, setEditPos] = useState<string[] | null>(null);
+  const [editGarzon, setEditGarzon] = useState(false);
 
   const openEdit = (user: Member) => {
     setEditingUser(user);
@@ -111,9 +119,23 @@ export default function UsuariosPage() {
     setEditEmail(user.email);
     setEditRole(user.role === "ADMIN" ? "ADMIN" : "VIEWER");
     setEditWeekly(user.weeklyEmailEnabled);
+    setEditSections(Array.isArray(user.menuSections) ? user.menuSections : null);
+    setEditPos(Array.isArray(user.posSections) ? user.posSections : null);
+    setEditGarzon(!!user.isGarzon);
     setEditNewPassword("");
     setEditVisible(false);
     requestAnimationFrame(() => setEditVisible(true));
+  };
+  const toggleEditSection = (key: string) => {
+    // Al primer cambio desde "todas", partimos del set completo y quitamos/agregamos.
+    const base = editSections === null ? [...VIEWER_ALL_KEYS] : [...editSections];
+    const next = base.includes(key) ? base.filter((k) => k !== key) : [...base, key];
+    setEditSections(next);
+  };
+  const toggleEditPos = (key: string) => {
+    const base = editPos === null ? [...POS_ALL_KEYS] : [...editPos];
+    const next = base.includes(key) ? base.filter((k) => k !== key) : [...base, key];
+    setEditPos(next);
   };
   const closeEdit = () => { setEditVisible(false); setTimeout(() => setEditingUser(null), 250); };
 
@@ -141,9 +163,17 @@ export default function UsuariosPage() {
         await toggleOwnerEmail();
       }
     } else {
+      // Un array vacío dejaría el menú sin nada: lo bloqueamos.
+      if (Array.isArray(editSections) && editSections.length === 0) {
+        toast.error("Deja al menos una sección activa en el menú.");
+        return;
+      }
       await updateMember(editingUser.id, {
         role: editRole,
         weeklyEmailEnabled: editWeekly,
+        menuSections: editSections,
+        posSections: editPos,
+        isGarzon: editGarzon,
       });
     }
     closeEdit();
@@ -187,19 +217,22 @@ export default function UsuariosPage() {
 
   const handleInvite = async () => {
     if (!formName.trim() || !formEmail.trim() || !rid) return;
+    // Contraseña escrita por el dueño → el usuario queda activo sin correo de invitación.
+    const pass = formPassword.trim();
+    if (pass && pass.length < 8) { toast.error(t("users_password_min_error")); return; }
     const branchIds = formBranches.size ? Array.from(formBranches) : [rid];
     setSubmitting(true);
     try {
       const res = await fetch("/api/panel/team", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantIds: branchIds, name: formName.trim(), email: formEmail.trim().toLowerCase(), role: formRole }),
+        body: JSON.stringify({ restaurantIds: branchIds, name: formName.trim(), email: formEmail.trim().toLowerCase(), role: formRole, ...(pass ? { password: pass } : {}) }),
       });
       const data = await res.json();
       if (!res.ok) { toast.error(data.error || t("users_error_invite")); setSubmitting(false); return; }
       await fetchTeam();
-      setFormName(""); setFormEmail(""); setShowForm(false);
-      toast.success(t("users_invitation_sent").replace("{email}", formEmail.trim()));
+      setFormName(""); setFormEmail(""); setFormPassword(""); setShowForm(false);
+      toast.success(data.activated ? `Usuario creado: ${formEmail.trim()}` : t("users_invitation_sent").replace("{email}", formEmail.trim()));
     } catch { toast.error(t("users_error_connection")); }
     setSubmitting(false);
   };
@@ -316,6 +349,22 @@ export default function UsuariosPage() {
                 borderRadius: 8, fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text)", outline: "none", boxSizing: "border-box",
               }}
             />
+            <div>
+              <input
+                type="password"
+                placeholder="Contraseña (mín. 8 caracteres)"
+                value={formPassword}
+                onChange={e => setFormPassword(e.target.value)}
+                autoComplete="new-password"
+                style={{
+                  width: "100%", padding: "10px 14px", background: "var(--adm-input)", border: "1px solid var(--adm-input-border)",
+                  borderRadius: 8, fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text)", outline: "none", boxSizing: "border-box",
+                }}
+              />
+              <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "5px 2px 0", lineHeight: 1.4 }}>
+                El usuario queda activo al instante con esta clave. Si lo dejas vacío, se le envía un correo de invitación para que la cree él.
+              </p>
+            </div>
             <div style={{ display: "flex", gap: 8 }}>
               {(["ADMIN", "VIEWER"] as const).map(r => {
                 const cfg = ROLE_CONFIG[r];
@@ -460,18 +509,13 @@ export default function UsuariosPage() {
         )}
       </div>
 
-      {(sessionRole === "OWNER" || sessionRole === "SUPERADMIN") && rid && (
-        <ViewerSidebarPermissions restaurantId={rid} />
-      )}
-
-
       {/* Edit Drawer */}
       {editingUser && (() => {
         const isOwner = editingUser.isOwner || editingUser.role === "OWNER";
         return (<>
           <div onClick={closeEdit} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 300, opacity: editVisible ? 1 : 0, transition: "opacity 0.25s ease" }} />
           <div style={{
-            position: "fixed", top: 0, right: 0, bottom: 0, width: "min(380px, 90vw)", zIndex: 301,
+            position: "fixed", top: 0, right: 0, bottom: 0, width: "min(560px, 94vw)", zIndex: 301,
             background: "var(--adm-card)", boxShadow: "-4px 0 20px rgba(0,0,0,0.2)",
             transform: editVisible ? "translateX(0)" : "translateX(100%)", transition: "transform 0.25s ease-out",
             display: "flex", flexDirection: "column", overflow: "auto",
@@ -553,6 +597,82 @@ export default function UsuariosPage() {
                   {editRole === "ADMIN" ? t("users_admin_role_desc") : t("users_viewer_role_desc")}
                 </p>
               </div>
+
+              {/* ¿Qué ve este usuario en el menú? — por usuario (Admin o Visor) */}
+              <div style={{ paddingTop: 12, borderTop: "1px solid var(--adm-card-border)" }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
+                  <label style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px" }}>¿Qué ve en el menú?</label>
+                  {editSections !== null && (
+                    <button onClick={() => setEditSections(null)} style={{ padding: 0, border: "none", background: "transparent", color: "#60a5fa", fontFamily: FB, fontSize: "0.72rem", fontWeight: 700, textDecoration: "underline", cursor: "pointer" }}>Mostrar todas</button>
+                  )}
+                </div>
+                <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "0 0 10px", lineHeight: 1.45 }}>
+                  Marca solo las secciones que quieres que vea. {editSections === null ? "Hoy ve todas." : "Deja al menos una activa."}
+                </p>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 6 }}>
+                  {VIEWER_SECTION_OPTIONS.map((o) => {
+                    const on = editSections === null || editSections.includes(o.key);
+                    return (
+                      <button key={o.key} onClick={() => toggleEditSection(o.key)} style={{
+                        display: "flex", alignItems: "center", gap: 10, padding: "9px 11px", borderRadius: 9, cursor: "pointer", textAlign: "left",
+                        border: `1px solid ${on ? "#60a5fa" : "var(--adm-card-border)"}`, background: on ? "rgba(96,165,250,0.10)" : "var(--adm-hover)",
+                      }}>
+                        <span style={{ width: 34, height: 20, borderRadius: 10, background: on ? "#60a5fa" : "var(--adm-toggle-off, #ccc)", position: "relative", flexShrink: 0, transition: "background .15s" }}>
+                          <span style={{ position: "absolute", top: 2, left: on ? 16 : 2, width: 16, height: 16, borderRadius: "50%", background: "#fff", transition: "left .15s", boxShadow: "0 1px 2px rgba(0,0,0,.3)" }} />
+                        </span>
+                        <span style={{ fontFamily: FB, fontSize: "0.82rem", fontWeight: 600, color: "var(--adm-text)" }}>{o.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* ¿Qué puede abrir dentro del POS? — solo si tiene acceso a Punto de venta */}
+              {(editSections === null || editSections.includes("pos")) && (
+              <div style={{ paddingTop: 12, borderTop: "1px solid var(--adm-card-border)" }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
+                  <label style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px" }}>¿Qué abre en el POS?</label>
+                  {editPos !== null && (
+                    <button onClick={() => setEditPos(null)} style={{ padding: 0, border: "none", background: "transparent", color: "#60a5fa", fontFamily: FB, fontSize: "0.72rem", fontWeight: 700, textDecoration: "underline", cursor: "pointer" }}>Mostrar todas</button>
+                  )}
+                </div>
+                <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "0 0 10px", lineHeight: 1.45 }}>
+                  Secciones del Punto de Venta que puede abrir. {editPos === null ? "Hoy ve todas." : ""}
+                </p>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 6 }}>
+                  {POS_SECTION_OPTIONS.map((o) => {
+                    const on = editPos === null || editPos.includes(o.key);
+                    return (
+                      <button key={o.key} onClick={() => toggleEditPos(o.key)} style={{
+                        display: "flex", alignItems: "center", gap: 10, padding: "9px 11px", borderRadius: 9, cursor: "pointer", textAlign: "left",
+                        border: `1px solid ${on ? "#60a5fa" : "var(--adm-card-border)"}`, background: on ? "rgba(96,165,250,0.10)" : "var(--adm-hover)",
+                      }}>
+                        <span style={{ width: 34, height: 20, borderRadius: 10, background: on ? "#60a5fa" : "var(--adm-toggle-off, #ccc)", position: "relative", flexShrink: 0, transition: "background .15s" }}>
+                          <span style={{ position: "absolute", top: 2, left: on ? 16 : 2, width: 16, height: 16, borderRadius: "50%", background: "#fff", transition: "left .15s", boxShadow: "0 1px 2px rgba(0,0,0,.3)" }} />
+                        </span>
+                        <span style={{ fontFamily: FB, fontSize: "0.82rem", fontWeight: 600, color: "var(--adm-text)" }}>{o.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              )}
+
+              {/* ¿Es garzón? → aparece en el selector de garzón al abrir mesas en el POS. */}
+              <div style={{ paddingTop: 12, borderTop: "1px solid var(--adm-card-border)" }}>
+                <button onClick={() => setEditGarzon((v) => !v)} style={{
+                  display: "flex", alignItems: "center", gap: 10, padding: "9px 11px", borderRadius: 9, cursor: "pointer", textAlign: "left", width: "100%",
+                  border: `1px solid ${editGarzon ? "#60a5fa" : "var(--adm-card-border)"}`, background: editGarzon ? "rgba(96,165,250,0.10)" : "var(--adm-hover)",
+                }}>
+                  <span style={{ width: 34, height: 20, borderRadius: 10, background: editGarzon ? "#60a5fa" : "var(--adm-toggle-off, #ccc)", position: "relative", flexShrink: 0, transition: "background .15s" }}>
+                    <span style={{ position: "absolute", top: 2, left: editGarzon ? 16 : 2, width: 16, height: 16, borderRadius: "50%", background: "#fff", transition: "left .15s", boxShadow: "0 1px 2px rgba(0,0,0,.3)" }} />
+                  </span>
+                  <span style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                    <span style={{ fontFamily: FB, fontSize: "0.82rem", fontWeight: 600, color: "var(--adm-text)" }}>Es garzón</span>
+                    <span style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)" }}>Aparece al elegir garzón al abrir una mesa en el POS.</span>
+                  </span>
+                </button>
+              </div>
               </>)}
 
               {/* Change password — only for non-owner */}
@@ -619,7 +739,7 @@ export default function UsuariosPage() {
   );
 }
 
-// ── Permisos del perfil visor: qué secciones del sidebar puede ver ──
+// ── Secciones del sidebar que puede ver cada usuario (se asignan por usuario en el modal de edición) ──
 const VIEWER_SECTION_OPTIONS: { key: string; label: string }[] = [
   { key: "dashboard", label: "Dashboard" },
   { key: "mi-carta", label: "Mi Carta" },
@@ -627,9 +747,11 @@ const VIEWER_SECTION_OPTIONS: { key: string; label: string }[] = [
   { key: "ordering", label: "Pedidos por WhatsApp" },
   { key: "ecommerce", label: "Ecommerce" },
   { key: "centro-pedidos", label: "Centro de pedidos" },
+  { key: "app", label: "App" },
   { key: "pos", label: "Punto de venta" },
   { key: "bodega", label: "Bodega" },
   { key: "loyalty", label: "Loyalty" },
+  { key: "motoristas", label: "Motoristas" },
   { key: "valoraciones", label: "Valoraciones" },
   { key: "config", label: "Configuración" },
   { key: "subscription", label: "Mi Suscripción" },
@@ -637,88 +759,15 @@ const VIEWER_SECTION_OPTIONS: { key: string; label: string }[] = [
 ];
 const VIEWER_ALL_KEYS = VIEWER_SECTION_OPTIONS.map((o) => o.key);
 
-function ViewerSidebarPermissions({ restaurantId }: { restaurantId: string }) {
-  const { t } = usePanelLang();
-  // null = ve todas (por defecto). Array = solo esas.
-  const [allowed, setAllowed] = useState<string[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+// ── Secciones del POS que puede ver/usar cada usuario (gateadas en PosMenuDrawer) ──
+const POS_SECTION_OPTIONS: { key: string; label: string }[] = [
+  { key: "tiempos", label: "Tiempos de entrega" },
+  { key: "historial", label: "Historial de pedidos" },
+  { key: "caja", label: "Caja" },
+  { key: "carta", label: "Carta" },
+  { key: "reportes", label: "Reportes" },
+  { key: "kds", label: "KDS" },
+  { key: "config", label: "Configuración" },
+];
+const POS_ALL_KEYS = POS_SECTION_OPTIONS.map((o) => o.key);
 
-  useEffect(() => {
-    setLoading(true);
-    fetch(`/api/panel/viewer-permissions?restaurantId=${restaurantId}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d) setAllowed(Array.isArray(d.sections) ? d.sections : null); })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [restaurantId]);
-
-  const isOn = (key: string) => allowed === null || allowed.includes(key);
-
-  const toggle = (key: string) => {
-    // Al primer cambio desde "todas", partimos del set completo y quitamos/agregamos.
-    const base = allowed === null ? [...VIEWER_ALL_KEYS] : [...allowed];
-    const next = base.includes(key) ? base.filter((k) => k !== key) : [...base, key];
-    setAllowed(next);
-  };
-
-  const save = async () => {
-    setSaving(true);
-    try {
-      const res = await fetch("/api/panel/viewer-permissions", {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId, sections: allowed }),
-      });
-      if (!res.ok) { const d = await res.json().catch(() => ({})); toast.error(d.error || "No se pudo guardar"); setSaving(false); return; }
-      toast.success("Permisos del visor guardados");
-    } catch { toast.error("Error de conexión"); }
-    setSaving(false);
-  };
-
-  const resetAll = () => setAllowed(null);
-
-  return (
-    <div style={{ marginTop: 22, background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: 18 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-        <Eye size={18} color="#60a5fa" />
-        <h2 style={{ fontFamily: F, fontSize: "0.98rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>Qué ve el perfil visor en el menú</h2>
-      </div>
-      <p style={{ fontFamily: FB, fontSize: "0.76rem", color: "var(--adm-text3)", margin: "0 0 14px", lineHeight: 1.5 }}>
-        Elige qué secciones del menú lateral puede ver un usuario con rol <b>Visor</b>. Deja al menos una activa para que tenga dónde entrar.
-        {allowed === null && " Actualmente ve todas."}
-      </p>
-
-      {loading ? (
-        <p style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text3)" }}>Cargando…</p>
-      ) : (
-        <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 8 }}>
-            {VIEWER_SECTION_OPTIONS.map((o) => {
-              const on = isOn(o.key);
-              return (
-                <button key={o.key} onClick={() => toggle(o.key)} style={{
-                  display: "flex", alignItems: "center", gap: 10, padding: "11px 12px", borderRadius: 10, cursor: "pointer", textAlign: "left",
-                  border: `1px solid ${on ? "#60a5fa" : "var(--adm-card-border)"}`, background: on ? "rgba(96,165,250,0.10)" : "var(--adm-hover)",
-                }}>
-                  <span style={{ width: 34, height: 20, borderRadius: 10, background: on ? "#60a5fa" : "var(--adm-toggle-off, #ccc)", position: "relative", flexShrink: 0, transition: "background .15s" }}>
-                    <span style={{ position: "absolute", top: 2, left: on ? 16 : 2, width: 16, height: 16, borderRadius: "50%", background: "#fff", transition: "left .15s", boxShadow: "0 1px 2px rgba(0,0,0,.3)" }} />
-                  </span>
-                  <span style={{ fontFamily: FB, fontSize: "0.84rem", fontWeight: 600, color: "var(--adm-text)" }}>{o.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 14, flexWrap: "wrap" }}>
-            <button onClick={save} disabled={saving} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 18px", background: "#F4A623", border: "none", borderRadius: 10, color: "#1a1a1a", fontFamily: F, fontSize: "0.84rem", fontWeight: 800, cursor: saving ? "wait" : "pointer", opacity: saving ? 0.6 : 1 }}>
-              {saving ? "Guardando…" : "Guardar permisos del visor"}
-            </button>
-            {allowed !== null && (
-              <button onClick={resetAll} style={{ padding: 0, border: "none", background: "transparent", color: "var(--adm-text3)", fontFamily: FB, fontSize: "0.76rem", fontWeight: 600, textDecoration: "underline", cursor: "pointer" }}>Mostrar todas</button>
-            )}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}

@@ -1561,7 +1561,9 @@ export default function AdminMenus() {
         </div>
       </div>
 
-      {/* Tabs — pill style */}
+      {/* Tabs — pill style. Multi-Menú ya no es tab: vive en el sidebar (Carta QR).
+          Al entrar a esa vista (?tab=multimenu) se oculta la barra de tabs. */}
+      {menuTab !== "multimenu" && (
       <div style={{ display: "flex", gap: 6, marginBottom: 20, overflowX: "auto", scrollbarWidth: "none" as any, alignItems: "center" }}>
         {([
           { key: "productos" as const, label: t("menu_products_tab") },
@@ -1570,7 +1572,6 @@ export default function AdminMenus() {
           { key: "precios" as const, label: "Tabla de precios" },
           { key: "modificadores" as const, label: t("menu_modifiers_tab") },
           { key: "horarios" as const, label: t("menu_schedules_tab") },
-          ...(canAccess(activePlan, "multi_menu") ? [{ key: "multimenu" as const, label: t("menu_multimenu_tab") }] : []),
         ]).map(tab => (
           <button key={tab.key} onClick={() => handleTabChange(tab.key)} style={{
             padding: "8px 14px", borderRadius: 999, cursor: "pointer",
@@ -1581,13 +1582,14 @@ export default function AdminMenus() {
           }}>{tab.label}</button>
         ))}
       </div>
+      )}
 
 
       {/* Multi-menu group selector */}
       {isMultiMenu && (menuTab === "productos" || menuTab === "categorias") && (
         <div style={{ marginBottom: 14 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-            <span style={{ fontFamily: F, fontSize: "11px", fontWeight: 600, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px" }}>Multi-Menú</span>
+            <span style={{ fontFamily: F, fontSize: "11px", fontWeight: 600, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px" }}>Multi-Carta</span>
           </div>
           <div style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none" as any }}>
             {[{ id: null as string | null, name: t("menu_all_multimenu") }, ...menuGroups.map(g => ({ id: g.id as string | null, name: g.name }))].map(item => {
@@ -2225,7 +2227,9 @@ export default function AdminMenus() {
         }} onToggleVisibility={(dishId, isActive) => {
           setDishes(prev => prev.map(x => x.id === dishId ? { ...x, isActive } : x));
           fetch(`/api/admin/dishes/${dishId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isActive }) });
-        }} onPhotoClick={(url) => setPhotoModal(url)} />
+        }} onPhotoClick={(url) => setPhotoModal(url)} hasEcommerce={ecommerceEnabled} onToggleEcommerce={async (id, hide) => {
+          await fetch("/api/admin/categories", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, hideFromEcommerce: hide }) });
+        }} />
       )}
 
       {/* ── Modificadores tab ── */}

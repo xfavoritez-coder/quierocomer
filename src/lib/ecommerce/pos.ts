@@ -74,12 +74,30 @@ export async function dispatchOrderToPos(
     })(),
   };
 
+  // CLAIM ATÓMICO anti-duplicado: solo UNA llamada concurrente gana el envío. El guard
+  // `if (order.toteatOrderId)` de arriba NO es atómico, así que dos envíos simultáneos
+  // (p.ej. el return de Webpay disparado dos veces, o checkout + return) podían crear 2
+  // pedidos en Toteat. Aquí un updateMany condicional "reserva" el envío de forma atómica;
+  // si otra llamada ya lo tomó (o lo tomó hace <2min y sigue en curso) → se salta.
+  const LOCK_STALE_MS = 2 * 60 * 1000;
+  const claimAt = new Date();
+  const claim = await prisma.onlineOrder.updateMany({
+    where: {
+      id: order.id,
+      toteatOrderId: null,
+      OR: [{ posDispatchAt: null }, { posDispatchAt: { lt: new Date(claimAt.getTime() - LOCK_STALE_MS) } }],
+    },
+    data: { posDispatchAt: claimAt },
+  });
+  if (claim.count === 0) return { ok: true, message: "ya enviada o en proceso (anti-duplicado)", skipped: true };
+
   const res = await sendOrderToToteat(posOrder, items, cfg.pos.toteat ?? {});
 
   if (res.ok) {
     await prisma.onlineOrder.update({ where: { id: order.id }, data: { toteatOrderId: res.toteat_id, posError: null } });
   } else {
-    await prisma.onlineOrder.update({ where: { id: order.id }, data: { posError: res.message.slice(0, 300) } });
+    // Falló el envío: liberar el lock para permitir reintento (retryPos/resend).
+    await prisma.onlineOrder.update({ where: { id: order.id }, data: { posError: res.message.slice(0, 300), posDispatchAt: null } });
   }
   return { ok: res.ok, message: res.message };
 }

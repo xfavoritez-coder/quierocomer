@@ -13,7 +13,7 @@ export default function Accesos({ data }: ChapterProps) {
   const c = data.color;
   const origin = typeof window !== "undefined" ? window.location.origin : "https://quierocomer.com";
   const links = data.slug ? [
-    { icon: QrCode, title: "Su página", sub: "Carta, Pedidos por WhatsApp, valoraciones y más, en un solo lugar.", url: `${origin}/${data.slug}` },
+    { icon: QrCode, title: "Su carta QR", sub: "Carta, Pedidos por WhatsApp, valoraciones y más, en un solo lugar.", url: `${origin}/${data.slug}` },
     { icon: ShoppingBag, title: "Su tienda online", sub: "Para pedir retiro o delivery, sin comisiones.", url: `${origin}/ecommerce/${data.slug}` },
   ] : [];
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -37,13 +37,49 @@ export default function Accesos({ data }: ChapterProps) {
           </Reveal>
         ))}
         <Reveal step={0} at={0} delay={0.4} style={{ height: "100%" }}>
-          <ShowcaseCard to="panel" color={c} icon={LayoutDashboard} title="Panel del dueño" sub="Pedidos, clientes, carta, fidelización y reportes de un local de muestra." />
+          {data.slug ? (
+            <DemoPanel slug={data.slug} color={c} icon={LayoutDashboard} title="Panel del dueño" sub="Así se ve el panel donde gestionan su carta, pedidos, clientes y más." />
+          ) : (
+            <ShowcaseCard to="panel" color={c} icon={LayoutDashboard} title="Panel del dueño" sub="Pedidos, clientes, carta, fidelización y reportes de un local de muestra." />
+          )}
         </Reveal>
         <Reveal step={0} at={0} delay={0.48} style={{ height: "100%" }}>
-          <ShowcaseCard to="pos" color={c} icon={MonitorSmartphone} title="POS en vivo" sub="Mesas, pedidos, sucursales, reportes y clientes recuperados." dark />
+          {data.slug ? (
+            <DemoPanel slug={data.slug} color={c} icon={MonitorSmartphone} title="POS en vivo" sub="Punto de venta con mesas, pedidos, reportes y más." dark dest="pos" />
+          ) : (
+            <ShowcaseCard to="pos" color={c} icon={MonitorSmartphone} title="POS en vivo" sub="Mesas, pedidos, sucursales, reportes y clientes recuperados." dark />
+          )}
         </Reveal>
       </div>
     </Stage>
+  );
+}
+
+/** Abre el panel o POS del local real del lead (demo-auth por slug). */
+function DemoPanel({ slug, color: c, icon: Icon, title, sub, dark, dest = "panel" }: { slug: string; color: string; icon: typeof QrCode; title: string; sub: string; dark?: boolean; dest?: "panel" | "pos" }) {
+  const [busy, setBusy] = useState(false);
+  const open = () => {
+    setBusy(true);
+    const url = dest === "pos" ? `/api/panel/demo-auth?slug=${encodeURIComponent(slug)}&to=pos` : `/api/panel/demo-auth?slug=${encodeURIComponent(slug)}`;
+    window.open(url, "_blank");
+    setTimeout(() => setBusy(false), 1000);
+  };
+  return (
+    <motion.div whileHover={{ y: -4 }} transition={{ duration: 0.25, ease: EASE }}
+      style={{ height: "100%", boxSizing: "border-box", borderRadius: 26, padding: 22, position: "relative", overflow: "hidden", display: "flex", flexDirection: "column",
+        background: dark ? `radial-gradient(130% 130% at 0% 0%, ${rgba(c, 0.55)} 0%, #141416 60%)` : `linear-gradient(160deg, ${rgba(c, 0.14)}, #fff 60%)`,
+        color: dark ? "#fff" : "#111",
+        boxShadow: dark ? `0 30px 70px -30px ${rgba(c, 0.8)}` : "0 0 0 1px rgba(0,0,0,.06), 0 24px 60px -34px rgba(0,0,0,.35)" }}>
+      <div style={{ width: 46, height: 46, borderRadius: 15, display: "grid", placeItems: "center", background: c, color: onColor(c) }}><Icon size={22} /></div>
+      <div style={{ fontWeight: 800, fontSize: 19, marginTop: 16 }}>{title}</div>
+      <div style={{ fontSize: 13.5, color: dark ? "rgba(255,255,255,.6)" : "rgba(0,0,0,.55)", marginTop: 6, lineHeight: 1.45 }}>{sub}</div>
+      <div style={{ marginTop: "auto", paddingTop: 20 }}>
+        <motion.button whileTap={{ scale: 0.97 }} onClick={open} disabled={busy}
+          style={{ width: "100%", border: "none", cursor: "pointer", font: "inherit", fontWeight: 750, fontSize: 15, padding: "13px 0", borderRadius: 14, background: dark ? "#fff" : c, color: dark ? "#111" : onColor(c), display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, opacity: busy ? 0.7 : 1 }}>
+          {busy ? "Abriendo…" : <>Abrir <ExternalLink size={15} /></>}
+        </motion.button>
+      </div>
+    </motion.div>
   );
 }
 

@@ -53,7 +53,7 @@ export {
   useStaff,
   usePosConfigLoaded,
 } from './hooks'
-export { saveTables, saveSectors, updateTableSector, updateTableLabel, addTables, addCustomTable, removeTable, nextTableNumber, addSector, removeSector } from './tables'
+export { saveTables, saveSectors, updateTableSector, updateTableLabel, addTables, addCustomTable, removeTable, nextTableNumber, addSector, removeSector, moveSector } from './tables'
 export { saveGarzon, saveStaffMember, deleteGarzon, seedDefaultGarzones } from './staff'
 export { backfillPosConfig, loadPosConfig } from './configApi'
 export { updateAccountCovers, updateAccountGarzon } from './account-meta'
