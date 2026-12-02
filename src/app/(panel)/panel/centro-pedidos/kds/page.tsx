@@ -62,7 +62,20 @@ function tipo(o: PosOrder): { cls: string; text: string } {
 
 const BAN = ["delivery", "envío", "envio", "costo", "fee", "cargo", "tarifa", "propina", "tip", "vuelto", "cambio", "descuento", "discount", "cupón", "cupon", "servicio", "service", "impuesto", "tax", "total"];
 const nameOf = (it: any): string => String(it?.productName ?? it?.name ?? it?.dishName ?? it?.description ?? it?.title ?? "").trim();
-function kitchenLines(items: any): { qty: number; name: string; mods: string }[] {
+// Nombre de un modificador que puede venir como string suelto (espejo de ecommerce
+// guarda `options` como array de strings) o como objeto ({optionName,name,...}).
+const modName = (m: any): string =>
+  typeof m === "string" ? m.trim() : String(m?.optionName ?? m?.name ?? m?.title ?? m?.label ?? m?.value ?? "").trim();
+// Comentario/nota por producto. Las fuentes varían: `note` (espejo de ecommerce),
+// `comment` (POS nativo / Toteat), y variantes en español.
+const commentOf = (it: any): string => {
+  for (const k of ["note", "comment", "notes", "observation", "observations", "comentario", "nota", "specialInstructions", "instructions"]) {
+    const v = it?.[k];
+    if (typeof v === "string" && v.trim()) return v.trim();
+  }
+  return "";
+};
+function kitchenLines(items: any): { qty: number; name: string; mods: string; comment: string }[] {
   const arr = Array.isArray(items) ? items : [];
   // Extras de Toteat: líneas con isExtra=true que referencian el lineNumber del
   // producto padre (los modificadores NO vienen anidados, vienen como líneas aparte).
@@ -77,7 +90,7 @@ function kitchenLines(items: any): { qty: number; name: string; mods: string }[]
       }
     }
   }
-  const out: { qty: number; name: string; mods: string }[] = [];
+  const out: { qty: number; name: string; mods: string; comment: string }[] = [];
   for (const it of arr) {
     if (!it || typeof it !== "object") continue;
     if (it.isExtra) continue; // los extras se adjuntan a su producto padre
@@ -90,21 +103,23 @@ function kitchenLines(items: any): { qty: number; name: string; mods: string }[]
     // Extras de Toteat por referenceLine
     const ln = Number(it.lineNumber);
     if (!Number.isNaN(ln) && extrasByRef.has(ln)) mods.push(...extrasByRef.get(ln)!);
-    // Modificadores anidados (pedidos manuales / otras fuentes)
+    // Modificadores anidados (pedidos manuales / otras fuentes). Las entradas pueden
+    // ser strings (espejo de ecommerce) u objetos.
     for (const k of ["modifiers", "selectedOptions", "extras", "options", "additions"]) {
       if (Array.isArray(it[k])) for (const m of it[k]) {
-        const mn = String(m?.optionName ?? m?.name ?? m?.title ?? m?.label ?? m?.value ?? "").trim();
+        const mn = modName(m);
         if (mn) mods.push(mn);
       }
     }
-    out.push({ qty, name, mods: mods.length ? ` (${mods.join(", ")})` : "" });
+    out.push({ qty, name, mods: mods.length ? ` (${mods.join(", ")})` : "", comment: commentOf(it) });
   }
-  // Agrupa productos idénticos (mismo nombre + mismos modificadores) sumando
-  // cantidades: 6 líneas "1 × Jengibre" → "6 × Jengibre". Conserva el orden.
-  const grouped = new Map<string, { qty: number; name: string; mods: string }>();
+  // Agrupa productos idénticos (mismo nombre + modificadores + comentario) sumando
+  // cantidades: 6 líneas "1 × Jengibre" → "6 × Jengibre". Conserva el orden. El
+  // comentario entra en la clave para no fusionar dos iguales con notas distintas.
+  const grouped = new Map<string, { qty: number; name: string; mods: string; comment: string }>();
   const order: string[] = [];
   for (const li of out) {
-    const key = li.name + "||" + li.mods;
+    const key = li.name + "||" + li.mods + "||" + li.comment;
     const g = grouped.get(key);
     if (g) g.qty += li.qty;
     else { grouped.set(key, { ...li }); order.push(key); }
@@ -181,7 +196,10 @@ function Card({ o, now, canComplete, selected, onReady }: { o: PosOrder; now: nu
         {lines.length > 0 && (
           <ul className="kds-items">
             {lines.map((li, i) => (
-              <li key={i}><strong>{li.qty} × {li.name}</strong>{li.mods}</li>
+              <li key={i}>
+                <strong>{li.qty} × {li.name}</strong>{li.mods}
+                {li.comment && <span className="kds-note">📝 {li.comment}</span>}
+              </li>
             ))}
           </ul>
         )}
@@ -629,6 +647,7 @@ const KDS_CSS = `
   .kds-root .kds-items li{ position:relative; padding-left:20px; color:#000; line-height:1.3; font-size:14px; font-weight:600; word-break:break-word; }
   .kds-root .kds-items li::before{ content:""; position:absolute; left:2px; top:.42em; width:7px; height:7px; border-radius:2px; background:var(--age); box-shadow:0 0 0 2px var(--age-soft); }
   .kds-root .kds-items li strong{ font-weight:800; color:var(--text); }
+  .kds-root .kds-items li .kds-note{ display:block; margin-top:3px; font-size:13px; font-weight:800; color:#9a3412; background:#fff7ed; border-left:3px solid #f97316; border-radius:6px; padding:3px 8px; line-height:1.3; word-break:break-word; }
 
   .kds-root .kds-card.is-completed .kds-body{ background:var(--bg-soft); }
   .kds-root .kds-card.is-completed .kds-band{ animation:none; }
