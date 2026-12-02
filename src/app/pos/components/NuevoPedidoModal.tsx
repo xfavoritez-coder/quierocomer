@@ -38,7 +38,7 @@ export function prefetchMenu(restaurantId: string) {
 
 // ── Mesa Setup Modal ──
 // Al abrir una mesa libre: cuántas personas y qué garzón. El garzón del usuario con
-// sesión aparece primero (marcado "Tú") y queda elegido.
+// sesión aparece primero y queda elegido.
 function MesaSetupModal({ tableLabel, garzones, me, onConfirm, onClose }: { tableLabel: string; garzones: string[]; me: string | null; onConfirm: (covers: number, garzon: string) => void; onClose: () => void }) {
   const [covers, setCovers] = useState(2)
   const [picked, setGarzon] = useState('')
@@ -79,7 +79,6 @@ function MesaSetupModal({ tableLabel, garzones, me, onConfirm, onClose }: { tabl
                     <span style={{ width: 32, height: 32, borderRadius: 99, flexShrink: 0, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 13, background: on ? AMBER : '#fff', color: on ? '#fff' : '#6b7280' }}>{g.charAt(0).toUpperCase()}</span>
                     <span style={{ minWidth: 0, flex: 1 }}>
                       <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: on ? '#b45309' : '#111', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g}</span>
-                      {g === me && <span style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#a16207' }}>Tú</span>}
                     </span>
                   </button>
                 )
@@ -112,7 +111,7 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
   const isMesa = !!tableLabel
   // Garzones = usuarios del panel marcados con "Es garzón" (no la config del POS).
   const { userName } = usePosRestaurant()
-  // El garzón del usuario con sesión va primero (marcado "Tú") y queda elegido al abrir la mesa.
+  // El garzón del usuario con sesión va primero y queda elegido al abrir la mesa.
   const { names: garzones, me } = staffFirst(usePanelGarzones(restaurantId), currentUserName ?? userName)
   const defaultGarzon = me || garzones[0] || ''
   const [preloaded, setPreloaded] = useState<StorefrontData | null>(null)
