@@ -484,7 +484,7 @@
 /* Ocupada: número grande y debajo tiempo + personas (sin monto), centrado */
 .pos-salon-table.occ .n{font-size:27px;font-weight:900;letter-spacing:-.04em;line-height:1;color:#fff}
 .pos-salon-table.occ.round .n{font-size:26px}
-.pos-salon-table.occ .meta{margin-top:5px;display:flex;align-items:center;justify-content:center;gap:9px;font-size:11.5px;font-weight:700;color:rgba(255,255,255,.92);white-space:nowrap}
+.pos-salon-table.occ .meta{margin-top:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11.5px;font-weight:700;color:rgba(255,255,255,.92);white-space:nowrap}
 .pos-salon-table.occ .mi{display:inline-flex;align-items:center;gap:3px}
 .pos-salon-table.occ .mi svg{flex-shrink:0}
 .pos-salon-table.sel{outline:2.5px solid var(--amber);outline-offset:2px}

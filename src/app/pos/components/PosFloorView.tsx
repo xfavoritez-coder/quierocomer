@@ -180,8 +180,10 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
             const fN = Math.min(Math.max(26 / scale, base * 0.32), base * 0.42)
             const isRound = style.shape === 'round'
             // En la redonda solo cabe el tiempo; en la cuadrada, tiempo + personas
-            const fM = fit(Math.min(Math.max(12.5 / scale, base * 0.13), base * 0.18), meta?.covers && !isRound ? 11 : 7)
-            const showMeta = occupied && fM * scale >= 9.5 && fN + fM + 8 <= base
+            // Personas y tiempo van en líneas separadas (cada una corta: ~7 caracteres)
+            const fM = fit(Math.min(Math.max(12 / scale, base * 0.13), base * 0.17), 7)
+            const lines = meta?.covers ? 2 : 1
+            const showMeta = occupied && fM * scale >= 9.5 && fN + fM * lines + 6 + lines * 2 <= base * (isRound ? 0.88 : 0.96)
 
             return (
               <div key={table.id} style={{ display: 'contents' }}>
@@ -220,9 +222,10 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
                   {shown}
                 </span>
                 {showMeta && (
-                  <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: fM * 0.6, marginTop: Math.round(base * 0.07), fontSize: fM, fontWeight: 700, lineHeight: 1, opacity: 0.92, whiteSpace: 'nowrap' }}>
+                  // Debajo del número: personas y luego tiempo, centrados
+                  <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, marginTop: Math.round(base * 0.05), fontSize: fM, fontWeight: 700, lineHeight: 1, opacity: 0.92, whiteSpace: 'nowrap' }}>
+                    {meta?.covers ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><PersonIcon s={fM} />{meta.covers}</span> : null}
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><ClockIcon s={fM} /><LiveTime since={order.createdAt} /></span>
-                    {meta?.covers && !isRound ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><PersonIcon s={fM} />{meta.covers}</span> : null}
                   </span>
                 )}
               </button>
