@@ -61,8 +61,8 @@ function driverIconHtml(opts: { name?: string | null; color: string; photo?: str
   const { name, color, photo, provider, carrying } = opts;
   let inner: string;
   if (provider === "uber") {
-    // Logo Uber: wordmark blanco sobre negro (su marca es el wordmark).
-    inner = `<div style="width:34px;height:34px;border-radius:9px;background:#0a0a0a;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center"><span style="color:#fff;font-weight:700;font-size:11.5px;letter-spacing:-.3px;font-family:Helvetica,Arial,sans-serif">Uber</span></div>`;
+    // Logo OFICIAL de Uber Direct (cuadro negro + wordmark blanco).
+    inner = `<div style="width:36px;height:36px;border-radius:9px;overflow:hidden;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45)"><img src="/couriers/uber-direct.png" alt="Uber Direct" style="display:block;width:100%;height:100%;object-fit:cover"/></div>`;
   } else if (provider === "pedidosya") {
     // Logo OFICIAL de PedidosYa (cuadro rojo + P blanca).
     inner = `<div style="width:36px;height:36px;border-radius:9px;overflow:hidden;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45)"><img src="/couriers/pedidosya.png" alt="PedidosYa" style="display:block;width:100%;height:100%;object-fit:cover"/></div>`;
