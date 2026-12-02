@@ -182,9 +182,10 @@ function itemOptions(o: Record<string, unknown>): string[] {
     .filter(Boolean)
 }
 
-function itemLines(items: unknown): { name: string; qty: number; price: number; options: string[]; note: string }[] {
+type ItemLine = { name: string; qty: number; price: number; options: string[]; note: string; courtesy: boolean; courtesyReason: string; idx: number }
+function itemLines(items: unknown): ItemLine[] {
   if (!Array.isArray(items)) return []
-  return items.map((it) => {
+  return items.map((it, idx) => {
     const o = (it || {}) as Record<string, unknown>
     const name = String(o.name ?? o.productName ?? o.title ?? o.description ?? 'Ítem')
     const qty = Number(o.quantity ?? o.qty ?? o.cantidad ?? 1) || 1
@@ -202,7 +203,9 @@ function itemLines(items: unknown): { name: string; qty: number; price: number; 
     else if (Number(o.amount) > 0) price = Math.round(Number(o.amount) / qty)
     else if (Number(o.total) > 0) price = Math.round(Number(o.total) / qty)
     const note = String(o.note ?? o.comment ?? '').trim()
-    return { name, qty, price, options: itemOptions(o), note }
+    const courtesy = o.courtesy === true
+    const courtesyReason = String(o.courtesyReason ?? '').trim()
+    return { name, qty, price, options: itemOptions(o), note, courtesy, courtesyReason, idx }
   })
 }
 
@@ -929,7 +932,7 @@ function CobroStrip({
 // Exportado para reutilizarlo en el panel derecho de Mesas (mismo componente que
 // el detalle de Todos/Retiro/Delivery → los cajeros ven lo mismo en todas partes).
 export function OrderDetailPanel({
-  order, restaurantId, cajaOpen, stageBusy, delifastEnabled, blocked, onStageChange, onCobro, onBlock, onDismissBlock, onClose, onPaid, navigate, inlineHistory, chargesEnabled = true, paymentFromToteat = false, mesaReadyButton = false,
+  order, restaurantId, cajaOpen, stageBusy, delifastEnabled, blocked, onStageChange, onCobro, onBlock, onDismissBlock, onClose, onPaid, onRefresh, navigate, inlineHistory, chargesEnabled = true, paymentFromToteat = false, mesaReadyButton = false,
 }: {
   order: PosOrderLite
   restaurantId: string
@@ -944,11 +947,27 @@ export function OrderDetailPanel({
   onDismissBlock: () => void
   onClose: () => void
   onPaid: () => void
+  onRefresh?: () => void
   navigate: (path: string) => void
   inlineHistory?: boolean
   chargesEnabled?: boolean
   paymentFromToteat?: boolean
 }) {
+  // Cortesía de un ítem de mesa: marca/desmarca "invita la casa" con motivo; el monto
+  // sale del total (el backend recalcula). Refresca sin cerrar el detalle.
+  const [courtesyBusy, setCourtesyBusy] = useState<number | null>(null)
+  const markCourtesy = async (idx: number, courtesy: boolean, reason: string) => {
+    setCourtesyBusy(idx)
+    try {
+      const r = await fetch('/api/panel/ecommerce/pos-orders', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restaurantId, id: order.id, action: 'itemCourtesy', index: idx, courtesy, reason }),
+      })
+      if (!r.ok) { const d = await r.json().catch(() => ({})); window.alert(d.error || 'No se pudo marcar la cortesía'); return }
+      onRefresh?.()
+    } catch { window.alert('Error de conexión') }
+    finally { setCourtesyBusy(null) }
+  }
   // `paid` = SOLO para el flujo (avanzar/bloquear/cobrar): con cobros off no bloquea.
   const paid = isPaid(order) || !chargesEnabled
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
@@ -1367,7 +1386,7 @@ export function OrderDetailPanel({
         })()}
 
         {/* Items */}
-        {isDineIn ? <MesaItems lines={lines} /> : (
+        {isDineIn ? <MesaItems lines={lines} onCourtesy={!paidReal ? markCourtesy : undefined} busy={courtesyBusy} /> : (
         <div>
           <div style={{ fontFamily: 'var(--mono)', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--ink-3)', marginBottom: 10 }}>Ítems</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1440,10 +1459,18 @@ export function OrderDetailPanel({
           </div>
         )}
 
-        {/* Mesa (dine-in): agregar ítems a la cuenta corriente (nueva ronda) */}
+        {/* Mesa (dine-in): agregar ítems a la cuenta corriente (nueva ronda).
+            Abre el tomador de pedidos NUEVO (PosQuickOrder, modo mesa) vía evento que
+            escucha page.tsx → openNewOrder({label, orderId}). Antes navegaba a la página
+            /pos/mesa/[label] (el tomador antiguo). */}
         {isDineIn && !paid && (
           <button
-            onClick={() => navigate(`/pos/mesa/${encodeURIComponent(order.tableLabel || '')}?order=${order.id}`)}
+            onClick={() => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('pos:add-to-mesa', { detail: { label: order.tableLabel || '', orderId: order.id } }))
+              }
+              onClose?.()
+            }}
             style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%',
               padding: '15px 14px', borderRadius: 16, border: '1.5px dashed #e3b06a',
@@ -1591,8 +1618,11 @@ function MesaDetailHeader({ order, onClose }: { order: PosOrderLite; onClose: ()
   )
 }
 
-function MesaItems({ lines }: { lines: { name: string; qty: number; price: number; options: string[]; note: string }[] }) {
+function MesaItems({ lines, onCourtesy, busy }: { lines: ItemLine[]; onCourtesy?: (idx: number, courtesy: boolean, reason: string) => void; busy?: number | null }) {
   const count = lines.reduce((n, l) => n + l.qty, 0)
+  const [editing, setEditing] = useState<number | null>(null)
+  const [reason, setReason] = useState('')
+  const field: React.CSSProperties = { width: '100%', padding: '9px 11px', borderRadius: 9, border: '1px solid var(--line)', background: 'var(--sunk)', fontSize: 14, color: 'var(--ink)', outline: 'none', boxSizing: 'border-box', fontFamily: 'var(--sans)' }
   return (
     <div>
       <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.07em', margin: '0 2px 10px' }}>Productos · {count}</div>
@@ -1600,18 +1630,28 @@ function MesaItems({ lines }: { lines: { name: string; qty: number; price: numbe
         <div style={{ fontSize: 14, color: 'var(--ink-3)' }}>Sin detalle de productos</div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {lines.map((l, i) => (
-            <div key={i} style={{ padding: '12px 14px', borderRadius: 16, background: 'var(--surface)', boxShadow: '0 0 0 1px var(--line)' }}>
+          {lines.map((l) => {
+            const i = l.idx
+            const isBusy = busy === i
+            return (
+            <div key={i} style={{ padding: '12px 14px', borderRadius: 16, background: 'var(--surface)', boxShadow: `0 0 0 1px ${l.courtesy ? '#16a34a66' : 'var(--line)'}` }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
                 <span style={{ minWidth: 28, height: 28, padding: '0 6px', borderRadius: 9, background: '#f4f3ef', display: 'grid', placeItems: 'center', fontSize: 13.5, fontWeight: 800, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums', flexShrink: 0, boxSizing: 'border-box' }}>{l.qty}</span>
                 <div style={{ flex: 1, minWidth: 0, paddingTop: 3 }}>
                   <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.3 }}>{l.name}</div>
                   {l.options.length > 0 && <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>{l.options.join(' · ')}</div>}
+                  {l.courtesy && (
+                    <div style={{ marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 700, color: '#16a34a' }}>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+                      Cortesía{l.courtesyReason ? ` · ${l.courtesyReason}` : ''}
+                    </div>
+                  )}
                 </div>
                 {l.price > 0 && (
                   <div style={{ textAlign: 'right', flexShrink: 0, paddingTop: 3 }}>
-                    <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>{clp(l.price * l.qty)}</div>
-                    {l.qty > 1 && <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{l.qty} × {clp(l.price)}</div>}
+                    <div style={{ fontSize: 15, fontWeight: 800, color: l.courtesy ? 'var(--ink-3)' : 'var(--ink)', textDecoration: l.courtesy ? 'line-through' : 'none', fontVariantNumeric: 'tabular-nums' }}>{clp(l.price * l.qty)}</div>
+                    {l.courtesy ? <div style={{ fontSize: 13, fontWeight: 800, color: '#16a34a', fontVariantNumeric: 'tabular-nums' }}>$0</div>
+                      : l.qty > 1 && <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{l.qty} × {clp(l.price)}</div>}
                   </div>
                 )}
               </div>
@@ -1621,8 +1661,28 @@ function MesaItems({ lines }: { lines: { name: string; qty: number; price: numbe
                   <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{l.note}</span>
                 </div>
               )}
+              {/* Acción de cortesía (solo mesas no pagadas) */}
+              {onCourtesy && (
+                editing === i ? (
+                  <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motivo de la cortesía (ej. cumpleaños, cliente frecuente)" autoFocus style={field}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { onCourtesy(i, true, reason); setEditing(null) } }} />
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button onClick={() => setEditing(null)} style={{ flex: 1, padding: '9px', borderRadius: 9, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink-2)', fontWeight: 600, fontSize: 13.5, cursor: 'pointer', fontFamily: 'var(--sans)' }}>Cancelar</button>
+                      <button disabled={isBusy} onClick={() => { onCourtesy(i, true, reason); setEditing(null) }} style={{ flex: 1, padding: '9px', borderRadius: 9, border: 'none', background: '#16a34a', color: '#fff', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', opacity: isBusy ? 0.6 : 1, fontFamily: 'var(--sans)' }}>{isBusy ? '…' : 'Aplicar cortesía'}</button>
+                    </div>
+                  </div>
+                ) : l.courtesy ? (
+                  <button disabled={isBusy} onClick={() => onCourtesy(i, false, '')} style={{ marginTop: 10, background: 'none', border: 'none', padding: '2px 0', color: 'var(--ink-3)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--sans)', textDecoration: 'underline' }}>Quitar cortesía</button>
+                ) : (
+                  <button disabled={isBusy} onClick={() => { setReason(''); setEditing(i) }} style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 11px', borderRadius: 9, border: '1px solid var(--line)', background: 'var(--sunk)', color: 'var(--ink-2)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--sans)' }}>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+                    Marcar como cortesía
+                  </button>
+                )
+              )}
             </div>
-          ))}
+          )})}
         </div>
       )}
     </div>
@@ -2397,6 +2457,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       onDismissBlock={dismissBlock}
       onClose={() => setSelected(null)}
       onPaid={() => { setSelected(null); fetchOrders() }}
+      onRefresh={() => fetchOrders()}
       navigate={navigate}
     />
   ) : (
@@ -2432,6 +2493,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
               onDismissBlock={dismissBlock}
               onClose={() => setSelected(null)}
               onPaid={() => { setSelected(null); fetchOrders() }}
+      onRefresh={() => fetchOrders()}
               navigate={navigate}
               inlineHistory
             />
@@ -2466,6 +2528,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
             onDismissBlock={dismissBlock}
             onClose={() => setSelected(null)}
             onPaid={() => { setSelected(null); fetchOrders() }}
+      onRefresh={() => fetchOrders()}
             navigate={navigate}
           />
         </MobileDetailSheet>
@@ -2511,7 +2574,8 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
   const [tip, setTip] = useState<string>('')
   const [discount, setDiscount] = useState<string>('')          // valor del descuento (según modo)
   const [discMode, setDiscMode] = useState<'clp' | 'pct'>('clp') // $ fijo o % del total
-  const [discOnTip, setDiscOnTip] = useState(false)             // aplicar el % también a la propina
+  const [discOnTip, setDiscOnTip] = useState(false)             // aplicar el descuento también a la propina (OFF por defecto)
+  const [discOpen, setDiscOpen] = useState(false)              // descuento colapsado por defecto (desplegable)
   const [sending, setSending] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
@@ -2546,14 +2610,14 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
 
   const tipNum = parseInt(tip, 10) || 0
   const tip10 = Math.round(total * 0.1)   // sugerencia de propina: 10% del total
-  // Descuento de caja: $ fijo o % del total. En modo % se puede incluir la propina.
+  // Descuento de caja: $ fijo o % del total. Si "también a la propina" está activo,
+  // la propina baja en la MISMA proporción que el descuento (en $ y en %).
   const discInput = Math.max(0, parseFloat(discount.replace(',', '.')) || 0)
-  const discPct = Math.min(discInput, 100)
-  const orderDisc = discMode === 'pct' ? Math.round(total * discPct / 100) : Math.min(Math.round(discInput), total)
-  const tipDisc = (discMode === 'pct' && discOnTip) ? Math.round(tipNum * discPct / 100) : 0
-  const effTip = Math.max(0, tipNum - tipDisc)   // propina a cobrar (menos el descuento si aplica)
-  const discTotal = orderDisc + tipDisc           // descuento total (cuenta + propina) para mostrar
-  const grandTotal = (total - orderDisc) + effTip // total a cobrar = cuenta − descuento + propina
+  const orderDisc = discMode === 'pct' ? Math.round(total * Math.min(discInput, 100) / 100) : Math.min(Math.round(discInput), total)
+  const discProp = total > 0 ? orderDisc / total : 0  // proporción del descuento sobre la cuenta
+  const tipDisc = discOnTip ? Math.round(tipNum * discProp) : 0 // la propina baja en la misma proporción
+  const effTip = Math.max(0, tipNum - tipDisc)        // propina a cobrar (reducida si aplica el descuento)
+  const grandTotal = (total - orderDisc) + effTip     // total a cobrar = cuenta − descuento + propina
   const mLabel = (m: string) => payMethods.find(x => x.key === m)?.label ?? m
 
   const partsTotal = parts.reduce((s, p) => s + p.amount, 0)
@@ -2674,7 +2738,19 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
   // descuento también se aplica a la propina. Resta al grandTotal.
   const descuentoBlock = (
     <div style={{ marginBottom: 10 }}>
-      <label className="pos-modal-label" style={{ marginTop: 0 }}>Descuento (opcional)</label>
+      {/* Encabezado desplegable: colapsado por defecto (el descuento no se usa siempre) */}
+      <button type="button" onClick={() => setDiscOpen((o) => !o)}
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', background: 'none', border: 'none', padding: '2px 0', cursor: 'pointer' }}>
+        <span className="pos-modal-label" style={{ marginTop: 0, marginBottom: 0 }}>
+          Descuento (opcional){orderDisc > 0 ? <span style={{ color: '#16a34a', fontWeight: 700 }}> · −{clp(orderDisc)}</span> : null}
+        </span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"
+          style={{ color: 'var(--ink-3)', flexShrink: 0, transition: 'transform .15s', transform: discOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+      {!discOpen ? null : (
+      <div style={{ marginTop: 8 }}>
       <div style={{ display: 'flex', gap: 8 }}>
         <input type="number" inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" style={{ ...fieldStyle, flex: 1 }} />
         <div style={{ display: 'flex', flexShrink: 0, borderRadius: 9, overflow: 'hidden', border: '1px solid var(--line)' }}>
@@ -2686,7 +2762,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
           ))}
         </div>
       </div>
-      {discMode === 'pct' && tipNum > 0 && (
+      {tipNum > 0 && (
         <button type="button" onClick={() => setDiscOnTip((v) => !v)}
           style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '8px 10px', borderRadius: 9, cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 12.5, fontWeight: 600, textAlign: 'left', border: `1px solid ${discOnTip ? 'var(--amber)' : 'var(--line)'}`, background: discOnTip ? 'var(--amber-tint)' : 'transparent', color: discOnTip ? 'var(--amber-press)' : 'var(--ink-2)' }}>
           <span style={{ width: 16, height: 16, borderRadius: 4, border: `1.5px solid ${discOnTip ? 'var(--amber-press)' : 'var(--line-strong)'}`, background: discOnTip ? 'var(--amber-press)' : 'transparent', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
@@ -2695,10 +2771,12 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
           Aplicar el descuento también a la propina
         </button>
       )}
-      {discTotal > 0 && (
+      {orderDisc > 0 && (
         <div style={{ marginTop: 6, fontSize: 12, color: '#16a34a', fontWeight: 700 }}>
-          Descuento −{clp(discTotal)}{discMode === 'pct' ? ` (${discPct}%${discOnTip ? ' con propina' : ''})` : ''}
+          Descuento −{clp(orderDisc)}{discMode === 'pct' ? ` (${Math.min(discInput, 100)}%)` : ''}{tipDisc > 0 ? ` · propina −${clp(tipDisc)}` : ''}
         </div>
+      )}
+      </div>
       )}
     </div>
   )
@@ -2713,12 +2791,12 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
 
         <div style={{ borderBottom: '1px dashed var(--line-strong)', paddingBottom: 8, marginBottom: 8 }}>
           <div style={row}>
-            <span style={{ color: 'var(--ink-2)', fontSize: 14 }}>{(effTip > 0 || discTotal > 0) ? 'Total a cobrar' : 'Total'}</span>
+            <span style={{ color: 'var(--ink-2)', fontSize: 14 }}>{(effTip > 0 || orderDisc > 0) ? 'Total a cobrar' : 'Total'}</span>
             <span style={{ ...num, fontWeight: 800, fontSize: 20, color: 'var(--ink)' }}>{clp(grandTotal)}</span>
           </div>
-          {(effTip > 0 || discTotal > 0) && (
+          {(effTip > 0 || orderDisc > 0) && (
             <div style={{ ...row, padding: 0, fontSize: 12, color: 'var(--ink-3)' }}>
-              <span>Cuenta {clp(total)}{discTotal > 0 ? ` − desc. ${clp(discTotal)}` : ''}{effTip > 0 ? ` + propina ${clp(effTip)}` : ''}</span>
+              <span>Cuenta {clp(total)}{orderDisc > 0 ? ` − desc. ${clp(orderDisc)}` : ''}{effTip > 0 ? ` + propina ${clp(effTip)}` : ''}</span>
             </div>
           )}
         </div>
@@ -2824,8 +2902,6 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
             {sending ? 'Cobrando…' : factura.on ? `Cobrar y facturar ${clp(grandTotal)}` : `Cobrar ${clp(grandTotal)}`}
           </button>
         </div>
-
-        <AnularPedido confirm={confirmCancel} setConfirm={setConfirmCancel} reason={cancelReason} setReason={setCancelReason} canceling={canceling} onConfirm={handleCancel} />
       </div>
     </div>
   )

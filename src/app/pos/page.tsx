@@ -311,6 +311,16 @@ export default function PosHomePage() {
     if (mesaMatch) { openNewOrder({ label: decodeURIComponent(mesaMatch[1]), orderId: mesaMatch[3] || undefined }); return }
     rawNavigate(path)
   }, [rawNavigate, openNewOrder])
+  // "Agregar productos" en el detalle de una mesa abierta → abre el tomador NUEVO
+  // (modal PosQuickOrder en modo mesa, agrega a la cuenta corriente), no la página vieja.
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent).detail as { label?: string; orderId?: string } | undefined
+      if (d) openNewOrder({ label: d.label || '', orderId: d.orderId })
+    }
+    window.addEventListener('pos:add-to-mesa', h)
+    return () => window.removeEventListener('pos:add-to-mesa', h)
+  }, [openNewOrder])
   const closeOrder = useCallback((id: number) => {
     setNpOrders(prev => prev.filter(o => o.id !== id))
   }, [])
@@ -325,6 +335,11 @@ export default function PosHomePage() {
   // Botón "Listo" en las tarjetas de mesa (config del local, Config → Pedidos). Default off.
   const [mesaReadyButton, setMesaReadyButton] = useState(false)
   const [mesaCuenta, setMesaCuenta] = useState<{ order: any; key: string } | null>(null)
+  // Mantener el detalle de mesa abierto en sync con los datos frescos (p.ej. tras marcar
+  // una cortesía): al refrescar mesaOrders, re-apunta mesaCuenta.order al mismo id.
+  useEffect(() => {
+    setMesaCuenta(prev => prev ? { ...prev, order: mesaOrders.find((o: any) => o.id === prev.order?.id) ?? prev.order } : null)
+  }, [mesaOrders])
   // Multi-branch mesa orders (for "todas las sucursales" mode)
   const [allBranchMesas, setAllBranchMesas] = useState<{ branchId: string; branchName: string; orders: any[] }[]>([])
   const fetchMesaOrders = useCallback(async () => {
@@ -1170,6 +1185,7 @@ export default function PosHomePage() {
             onDismissBlock={() => {}}
             onClose={() => setMesaCuenta(null)}
             onPaid={() => { setMesaCuenta(null); fetchMesaOrders() }}
+            onRefresh={() => fetchMesaOrders()}
             navigate={navigate}
             inlineHistory
           />
@@ -1201,6 +1217,7 @@ export default function PosHomePage() {
             onDismissBlock={() => {}}
             onClose={() => setMesaCuenta(null)}
             onPaid={() => { setMesaCuenta(null); fetchMesaOrders() }}
+            onRefresh={() => fetchMesaOrders()}
             navigate={navigate}
           />
         </div>
