@@ -70,19 +70,13 @@ function MesaSetupModal({ tableLabel, garzones, me, onConfirm, onClose }: { tabl
         {garzones.length > 0 && (
           <>
             <div style={{ fontFamily: F, fontSize: 11.5, fontWeight: 700, letterSpacing: '.07em', textTransform: 'uppercase', color: '#8a8780', marginBottom: 8 }}>Garzón</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, marginBottom: 22, maxHeight: 236, overflowY: 'auto', padding: 2 }}>
-              {garzones.map(g => {
-                const on = g === garzon
-                return (
-                  <button key={g} onClick={() => setGarzon(g)}
-                    style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, cursor: 'pointer', textAlign: 'left', fontFamily: F, border: 'none', background: on ? '#fdf1e1' : '#f4f3ef', boxShadow: on ? `inset 0 0 0 2px ${AMBER}` : 'none' }}>
-                    <span style={{ width: 32, height: 32, borderRadius: 99, flexShrink: 0, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 13, background: on ? AMBER : '#fff', color: on ? '#fff' : '#6b7280' }}>{g.charAt(0).toUpperCase()}</span>
-                    <span style={{ minWidth: 0, flex: 1 }}>
-                      <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: on ? '#b45309' : '#111', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g}</span>
-                    </span>
-                  </button>
-                )
-              })}
+            {/* Select: sirve igual con 2 o con 10+ garzones. El de la sesión va primero y elegido. */}
+            <div style={{ position: 'relative', marginBottom: 22 }}>
+              <select value={garzon} onChange={e => setGarzon(e.target.value)} aria-label="Garzón"
+                style={{ width: '100%', appearance: 'none', WebkitAppearance: 'none', padding: '14px 44px 14px 16px', borderRadius: 14, border: 'none', background: '#f4f3ef', fontFamily: F, fontSize: 16, fontWeight: 700, color: '#111', outline: 'none', cursor: 'pointer', boxSizing: 'border-box' }}>
+                {garzones.map(g => <option key={g} value={g}>{g}</option>)}
+              </select>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', right: 16, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}><path d="m6 9 6 6 6-6"/></svg>
             </div>
           </>
         )}
