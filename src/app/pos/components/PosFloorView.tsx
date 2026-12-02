@@ -100,9 +100,9 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
     const recompute = () => {
       const width = el.clientWidth || el.getBoundingClientRect().width
       if (!width) return
-      // Nunca más grande que el tamaño real (en escritorio se veía con zoom). Tampoco se achica
-      // de 0.72: en el celular el plano se desliza de lado y todo sigue legible.
-      setScale(Math.max(0.72, Math.min(width / canvasW, 1)))
+      // En escritorio crece hasta 1.6× (el lienzo ya está recortado a las mesas, así que no
+      // queda vacío). No se achica de 0.9: en el celular se desliza de lado y todo se lee.
+      setScale(Math.max(0.9, Math.min(width / canvasW, 1.6)))
     }
     recompute()
     const obs = new ResizeObserver(recompute)
@@ -169,16 +169,17 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
             // achica en el celular (scale), así que cada texto se ajusta al ANCHO de la mesa y solo
             // se muestra si queda legible en pantalla; si no cabe, la mesa muestra solo el número.
             const base = Math.min(style.w, style.h)
-            const inner = (style.shape === 'round' ? base * 0.78 : style.w) - 10
-            const fit = (want: number, chars: number) => Math.min(want, inner / (chars * 0.62))
+            const inner = (style.shape === 'round' ? base * 0.8 : style.w) - 10
+            const fit = (want: number, chars: number) => Math.min(want, inner / (chars * 0.6))
             const totalTxt = occupied ? `$${Math.round(order.totalAmount || 0).toLocaleString('es-CL')}` : ''
-            const fN = Math.max(base * (occupied ? 0.3 : 0.32), Math.min(15 / scale, base * 0.42))
-            const fT = fit(Math.max(base * 0.17, 11 / scale), totalTxt.length + (meta?.covers && style.shape !== 'round' ? 3 : 0))
-            const fM = Math.max(base * 0.115, 8.5 / scale)
-            // Cuadrada con espacio: diseño en esquinas (número arriba, monto abajo). Si no, centrado.
-            const corner = occupied && style.shape !== 'round' && base >= 76
-            const showTotal = occupied && fT * scale >= 8.5 && fN + fT + 6 <= base - 6
-            const showMeta = showTotal && fM * scale >= 7.5 && fN + fT + fM + 12 <= base - 4
+            // Tamaños pensados EN PANTALLA (legibles), pasados a unidades del plano (÷ scale)
+            const fN = Math.min(Math.max(26 / scale, base * 0.32), base * 0.42)
+            const fT = fit(Math.max(15 / scale, base * 0.17), totalTxt.length + (meta?.covers && style.shape !== 'round' ? 3 : 0))
+            const fM = Math.min(Math.max(12 / scale, base * 0.12), base * 0.17)
+            // Cuadrada con espacio suficiente en pantalla: diseño en esquinas. Si no, centrado.
+            const corner = occupied && style.shape !== 'round' && base * scale >= 92
+            const showTotal = occupied && fT * scale >= 10 && fN + fT + 6 <= base - 4
+            const showMeta = showTotal && fN + fT + fM + 10 <= base - 2
 
             return (
               <div key={table.id} style={{ display: 'contents' }}>
@@ -216,7 +217,7 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
                   // Cuadrada grande: número arriba a la izquierda + tiempo en etiqueta; abajo monto y personas
                   <span style={{ position: 'absolute', inset: 0, padding: Math.round(base * 0.1), display: 'flex', flexDirection: 'column', justifyContent: 'space-between', textAlign: 'left' }}>
                     <span style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 3 }}>
-                      <span style={{ fontSize: base * 0.3, fontWeight: 900, lineHeight: 0.95, letterSpacing: '-.04em' }}>{shown}</span>
+                      <span style={{ fontSize: fN * 1.1, fontWeight: 900, lineHeight: 0.95, letterSpacing: '-.04em' }}>{shown}</span>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, padding: `${fM * 0.3}px ${fM * 0.55}px`, borderRadius: 99, background: 'rgba(255,255,255,.24)', fontSize: fM, fontWeight: 800, lineHeight: 1, whiteSpace: 'nowrap' }}>
                         <ClockIcon s={fM} /><LiveTime since={order.createdAt} />
                       </span>
@@ -244,20 +245,31 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
                   </>
                 )}
               </button>
-              {/* Dividir / unir (solo mesa libre), debajo de la mesa */}
-              {!occupied && (canSplit || canMerge) && (
-                <button
-                  onClick={(e) => { e.stopPropagation(); if (canSplit) onSplit?.(table.id); else onMerge?.(table.id) }}
-                  style={{
-                    position: 'absolute', left: table.x - box.x + style.w / 2, top: table.y - box.y + style.h + 6,
-                    transform: 'translateX(-50%)', zIndex: 15, whiteSpace: 'nowrap',
-                    display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 8,
-                    fontFamily: F, fontSize: 11, fontWeight: 700, cursor: 'pointer',
-                    border: canSplit ? '1px solid var(--line)' : '1px solid #22c55e44',
-                    background: canSplit ? 'var(--surface)' : '#ecfdf3', color: canSplit ? 'var(--ink-2)' : '#16a34a',
-                  }}
-                >{canSplit ? '✂ Dividir' : '⊕ Unir'}</button>
-              )}
+              {/* Dividir / unir (solo mesa libre): círculo chico en la esquina de la mesa, sin tapar a las vecinas */}
+              {!occupied && (canSplit || canMerge) && (() => {
+                const d = 26
+                // Esquina superior derecha; en la redonda, sobre el borde a 45°
+                const cx = table.x - box.x + (style.shape === 'round' ? style.w * 0.854 : style.w)
+                const cy = table.y - box.y + (style.shape === 'round' ? style.h * 0.146 : 0)
+                return (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); if (canSplit) onSplit?.(table.id); else onMerge?.(table.id) }}
+                    title={canSplit ? 'Dividir mesa' : 'Unir mesa'}
+                    aria-label={canSplit ? `Dividir mesa ${key}` : `Unir mesa ${key}`}
+                    style={{
+                      position: 'absolute', left: cx - d / 2 - 2, top: cy - d / 2 + 2, width: d, height: d, zIndex: 15,
+                      display: 'grid', placeItems: 'center', borderRadius: 99, cursor: 'pointer', padding: 0,
+                      border: canSplit ? '1px solid var(--line)' : '1px solid #22c55e66',
+                      background: canSplit ? 'var(--surface)' : '#ecfdf3', color: canSplit ? 'var(--ink-2)' : '#16a34a',
+                      boxShadow: '0 3px 8px -3px rgba(0,0,0,.25)',
+                    }}
+                  >
+                    {canSplit
+                      ? <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg>
+                      : <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>}
+                  </button>
+                )
+              })()}
               </div>
             )
           })}
