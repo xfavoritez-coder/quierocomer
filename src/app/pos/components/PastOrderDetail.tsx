@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react'
 import CouponDiscountRow from './CouponDiscountRow'
 import DelifastTracking from './DelifastTracking'
+import UberDirectTracking, { isUberDirectCourier } from './UberDirectTracking'
+import PedidosYaTracking from './PedidosYaTracking'
 import CustomerOrdersDrawer from './CustomerOrdersDrawer'
 import { deliveryPlatformLabel } from '@/lib/pos'
 import { printBoletaForOrder, printComanda, type ComandaItem } from '@/lib/pos/bridge'
@@ -49,6 +51,13 @@ export interface PastOrder {
   notaCreditoDteId?: string | null
   notaCreditoFolio?: number | null
   anuladaAt?: string | null
+  // Repartidor externo (para la foto de entrega / POD en el historial).
+  courier?: unknown
+  pyaShippingId?: string | null
+  uberDeliveryId?: string | null
+  externalId?: string | null
+  trackingToken?: string | null
+  opsStage?: string
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────
@@ -562,10 +571,15 @@ export default function PastOrderDetail({
           </div>
         </div>
 
-        {/* Delifast — cinta full-width */}
+        {/* Seguimiento del repartidor — cinta full-width. Uber Direct y PedidosYa
+            muestran al repartidor + la FOTO DE ENTREGA (POD); el resto, Delifast. */}
         {isDelivery && (
           <div style={{ margin: '0 -20px', borderTop: '1px solid var(--line)', borderBottom: '1px solid var(--line)', background: 'var(--sunk)' }}>
-            <DelifastTracking restaurantId={restaurantId} posOrderId={order.id} live={false} ribbon onCancelDetected={() => setDelifastCancelled(true)} />
+            {isUberDirectCourier(order.courier)
+              ? <UberDirectTracking order={order} ribbon />
+              : order.pyaShippingId
+              ? <PedidosYaTracking order={order} restaurantId={restaurantId} ribbon />
+              : <DelifastTracking restaurantId={restaurantId} posOrderId={order.id} live={false} ribbon onCancelDetected={() => setDelifastCancelled(true)} />}
           </div>
         )}
         {/* Cuando Delifast cancela y el pedido no está entregado: marcar manualmente */}
