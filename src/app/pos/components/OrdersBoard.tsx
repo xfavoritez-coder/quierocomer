@@ -377,7 +377,7 @@ function OrderCard({
   waitTimeDriver,
   onSelect, onStageChange, onCobro, onBlock, onDismissBlock, onDelifastNoTracking,
   uberEnabled = false, pedidosyaEnabled = false, onCourierChanged, delifastPaused = false,
-  delifastStuck = false, chargesEnabled = true, paymentFromToteat = false, delifastEnabled = false, mesaReadyButton = false,
+  delifastStuck = false, chargesEnabled = true, paymentFromToteat = false, delifastEnabled = false, mesaReadyButton = false, grouped = false,
 }: {
   order: PosOrderLite
   restaurantId: string
@@ -404,6 +404,7 @@ function OrderCard({
   paymentFromToteat?: boolean
   delifastEnabled?: boolean
   mesaReadyButton?: boolean
+  grouped?: boolean
 }) {
   const isDesktop = useIsDesktop()
   // `paid` = SOLO para el flujo (avanzar/bloquear): con cobros off no se bloquea.
@@ -681,10 +682,16 @@ function OrderCard({
             onClick={e => e.stopPropagation()}
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, overflow: 'hidden' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700, fontSize: 12.5, color: footerColor, whiteSpace: 'nowrap' }}>
+              {/* En vista AGRUPADA el estado ya lo dice el encabezado del grupo →
+                  ocultamos la leyenda por tarjeta (dejamos solo el punto + el tiempo). */}
+              {grouped ? (
                 <span style={{ width: 7, height: 7, borderRadius: '50%', background: footerColor, flexShrink: 0 }} />
-                {stageLabel}
-              </span>
+              ) : (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700, fontSize: 12.5, color: footerColor, whiteSpace: 'nowrap' }}>
+                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: footerColor, flexShrink: 0 }} />
+                  {stageLabel}
+                </span>
+              )}
               <OrderTimer order={order} isRetiro={isRetiro} style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-2)', whiteSpace: 'nowrap' }} />
             </span>
             {/* Grupo de acciones: SIEMPRE alineado a la derecha (Listo, Uber/PedidosYa,
@@ -2120,6 +2127,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       delifastPaused={delifastPaused}
       delifastEnabled={delifastEnabled}
       mesaReadyButton={mesaReadyButton}
+      grouped={boardView === 'grouped'}
       delifastStuck={delifastAlertVisible && (stuckOrderIds.has(o.id) || noTrackingOrderIds.has(o.id))}
     />
   )
