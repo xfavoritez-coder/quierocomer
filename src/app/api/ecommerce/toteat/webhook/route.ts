@@ -106,8 +106,8 @@ export async function POST(req: NextRequest) {
     // por orderReference == orderNumber, porque al enviar mandamos orderReference=orderNumber
     // y la respuesta de creación de Toteat no siempre devuelve el id para guardar toteatOrderId.
     const isQcOrigin = (m.vendorName || "").startsWith("QC-");
-    const originSelect = { id: true, total: true, status: true, createdAt: true, scheduledReleasedAt: true } as const;
-    let origin: { id: string; total: number | null; status: string; createdAt: Date; scheduledReleasedAt: Date | null } | null = null;
+    const originSelect = { id: true, total: true, status: true, paymentStatus: true, createdAt: true, scheduledReleasedAt: true } as const;
+    let origin: { id: string; total: number | null; status: string; paymentStatus: string; createdAt: Date; scheduledReleasedAt: Date | null } | null = null;
     if (m.externalId) {
       origin = await prisma.onlineOrder.findFirst({ where: { restaurantId, toteatOrderId: m.externalId }, select: originSelect });
     }
@@ -137,6 +137,13 @@ export async function POST(req: NextRequest) {
       // lo maneja QuieroComer / la app del repartidor.
       const canceled = m.posStatus === "canceled";
       const paid = !canceled && (m.paidAmount ?? 0) > 0 && (m.paidAmount ?? 0) >= (m.totalAmount ?? origin.total ?? 0);
+      // PAGO: Toteat NO conoce el pago online (QuieroComer le envía el pedido sin la
+      // info de pago → en Toteat figura con paidAmount=0). Por eso NUNCA degradamos un
+      // pedido ya "paid" (pagado por Webpay/Flow/MP/TUU): solo UPGRADE unpaid→paid si el
+      // local lo cobró en Toteat (pago contra entrega). Antes, un reenvío del Webhook
+      // Global (p.ej. al ANULAR en Toteat un pedido pagado online) marcaba el pedido como
+      // "unpaid", ocultando un cobro real que requiere reembolso.
+      const nextPaymentStatus = origin.paymentStatus === "paid" ? "paid" : (paid ? "paid" : origin.paymentStatus);
       // MESA pagada por completo (en Toteat) → se cierra y sale del board (misma regla
       // que el cobro del POS QC). Solo mesas: retiro/delivery los cierra el local al entregar.
       const closeMesa = m.saleType === "dine-in" && paid;
@@ -144,7 +151,7 @@ export async function POST(req: NextRequest) {
         where: { restaurantId, externalId: `oo-${origin.id}` },
         data: { paidAmount: m.paidAmount ?? 0, tipAmount: m.tipAmount ?? 0, changeAmount: m.changeAmount ?? 0, rawPayload: ord as any, ...(canceled ? { posStatus: "canceled" } : {}), ...(closeMesa ? { opsStage: "delivered", opsDeliveredAt: new Date() } : {}) },
       }).catch(() => {});
-      await prisma.onlineOrder.updateMany({ where: { id: origin.id }, data: { paymentStatus: paid ? "paid" : "unpaid", ...(canceled ? { status: "CANCELLED" } : closeMesa ? { status: "DONE" } : {}) } }).catch(() => {});
+      await prisma.onlineOrder.updateMany({ where: { id: origin.id }, data: { paymentStatus: nextPaymentStatus, ...(canceled ? { status: "CANCELLED" } : closeMesa ? { status: "DONE" } : {}) } }).catch(() => {});
       processed++;
       continue; // ni duplicar ni notificar como nuevo
     }
