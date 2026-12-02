@@ -32,6 +32,9 @@ interface Props {
   selectedKey?: string | null
   activeSector?: string | null
   onSectorChange?: (sectorId: string | null) => void
+  // Mesas divisibles: partir en A/B y volver a unir (solo con la mesa libre)
+  onSplit?: (tableId: string) => void
+  onMerge?: (tableId: string) => void
 }
 
 const F = "var(--sans, 'Inter', system-ui, sans-serif)"
@@ -64,9 +67,7 @@ const PersonIcon = ({ s }: { s: number }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="currentColor" style={{ flexShrink: 0 }}><circle cx="12" cy="8" r="4" /><path d="M20 20c0-4.418-3.582-8-8-8s-8 3.582-8 8h16z" /></svg>
 )
 
-export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors, onMesaClick, selectedKey, activeSector, onSectorChange }: Props) {
-  const canvasW = config?.canvasW || 800
-  const canvasH = config?.canvasH || 500
+export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors, onMesaClick, selectedKey, activeSector, onSectorChange, onSplit, onMerge }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)
 
@@ -76,15 +77,32 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
     return tables.filter(t => t.sector_id === activeSector)
   }, [tables, activeSector])
 
+  // Lienzo recortado a donde hay mesas (de TODOS los salones, para que todos midan lo mismo),
+  // con margen. Así no queda un espacio vacío enorme ni se agranda el plano de más.
+  const PAD = 36
+  const box = useMemo(() => {
+    const placed = tables.filter(t => t.x > 0 || t.y > 0)
+    if (!placed.length) return { x: 0, y: 0, w: config?.canvasW || 800, h: config?.canvasH || 500 }
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity
+    for (const t of placed) {
+      const s = getTableStyle(config, t.id)
+      x1 = Math.min(x1, t.x); y1 = Math.min(y1, t.y)
+      x2 = Math.max(x2, t.x + s.w); y2 = Math.max(y2, t.y + s.h)
+    }
+    return { x: x1 - PAD, y: y1 - PAD, w: x2 - x1 + PAD * 2, h: y2 - y1 + PAD * 2 }
+  }, [tables, config])
+  const canvasW = box.w
+  const canvasH = box.h
+
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
     const recompute = () => {
       const width = el.clientWidth || el.getBoundingClientRect().width
       if (!width) return
-      // No se achica de 0.72: en el celular el plano se desliza de lado y cada mesa sigue
-      // mostrando su número, monto, tiempo y personas legibles.
-      setScale(Math.max(0.72, Math.min(width / canvasW, 1.8)))
+      // Nunca más grande que el tamaño real (en escritorio se veía con zoom). Tampoco se achica
+      // de 0.72: en el celular el plano se desliza de lado y todo sigue legible.
+      setScale(Math.max(0.72, Math.min(width / canvasW, 1)))
     }
     recompute()
     const obs = new ResizeObserver(recompute)
@@ -143,6 +161,8 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
             const order = mesaOrderByLabel.get(key)
             const occupied = !!order
             const isSelected = selectedKey === key
+            const canSplit = !!table.splittable && !table.split_from
+            const canMerge = !!table.split_from
             const meta = (order?.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? order.rawPayload.mesa : null) as { covers?: number; billRequestedAt?: string | null } | null
             const bg = !occupied ? '#fff' : meta?.billRequestedAt ? BILL : OCC
             // Tamaños proporcionales a la mesa (en el plano cada mesa tiene su tamaño). El plano se
@@ -152,21 +172,24 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
             const inner = (style.shape === 'round' ? base * 0.78 : style.w) - 10
             const fit = (want: number, chars: number) => Math.min(want, inner / (chars * 0.62))
             const totalTxt = occupied ? `$${Math.round(order.totalAmount || 0).toLocaleString('es-CL')}` : ''
-            const fN = Math.max(base * (occupied ? 0.27 : 0.32), Math.min(15 / scale, base * 0.42))
-            const fT = fit(Math.max(base * 0.155, 11 / scale), totalTxt.length)
-            const fM = fit(Math.max(base * 0.125, 9 / scale), 11)
+            const fN = Math.max(base * (occupied ? 0.3 : 0.32), Math.min(15 / scale, base * 0.42))
+            const fT = fit(Math.max(base * 0.17, 11 / scale), totalTxt.length + (meta?.covers && style.shape !== 'round' ? 3 : 0))
+            const fM = Math.max(base * 0.115, 8.5 / scale)
+            // Cuadrada con espacio: diseño en esquinas (número arriba, monto abajo). Si no, centrado.
+            const corner = occupied && style.shape !== 'round' && base >= 76
             const showTotal = occupied && fT * scale >= 8.5 && fN + fT + 6 <= base - 6
             const showMeta = showTotal && fM * scale >= 7.5 && fN + fT + fM + 12 <= base - 4
 
             return (
+              <div key={table.id} style={{ display: 'contents' }}>
               <button
                 key={table.id}
                 onClick={(e) => { e.stopPropagation(); onMesaClick(table) }}
                 aria-label={occupied ? `Mesa ${key}, $${Math.round(order.totalAmount || 0)}` : `Mesa ${key}, libre`}
                 style={{
                   position: 'absolute',
-                  left: table.x,
-                  top: table.y,
+                  left: table.x - box.x,
+                  top: table.y - box.y,
                   width: style.w,
                   height: style.h,
                   borderRadius: style.shape === 'round' ? '50%' : 10,
@@ -189,21 +212,53 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
                   textAlign: 'center',
                 }}
               >
-                <span style={{ fontSize: fN, fontWeight: 800, lineHeight: 1, letterSpacing: '-.02em', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {shown}
-                </span>
-                {showTotal && (
-                  <span style={{ fontSize: fT, fontWeight: 800, lineHeight: 1, marginTop: Math.round(base * 0.05), fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-                    ${Math.round(order.totalAmount || 0).toLocaleString('es-CL')}
+                {corner ? (
+                  // Cuadrada grande: número arriba a la izquierda + tiempo en etiqueta; abajo monto y personas
+                  <span style={{ position: 'absolute', inset: 0, padding: Math.round(base * 0.1), display: 'flex', flexDirection: 'column', justifyContent: 'space-between', textAlign: 'left' }}>
+                    <span style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 3 }}>
+                      <span style={{ fontSize: base * 0.3, fontWeight: 900, lineHeight: 0.95, letterSpacing: '-.04em' }}>{shown}</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, padding: `${fM * 0.3}px ${fM * 0.55}px`, borderRadius: 99, background: 'rgba(255,255,255,.24)', fontSize: fM, fontWeight: 800, lineHeight: 1, whiteSpace: 'nowrap' }}>
+                        <ClockIcon s={fM} /><LiveTime since={order.createdAt} />
+                      </span>
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 3 }}>
+                      <span style={{ fontSize: fT, fontWeight: 800, lineHeight: 1, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{totalTxt}</span>
+                      {meta?.covers ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontSize: fM, fontWeight: 700, opacity: 0.8 }}><PersonIcon s={fM} />{meta.covers}</span> : null}
+                    </span>
                   </span>
-                )}
-                {showMeta && (
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: Math.round(base * 0.05), fontSize: fM, fontWeight: 700, lineHeight: 1, color: 'rgba(255,255,255,.9)', whiteSpace: 'nowrap' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><ClockIcon s={fM} /><LiveTime since={order.createdAt} /></span>
-                    {meta?.covers ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><PersonIcon s={fM} />{meta.covers}</span> : null}
-                  </span>
+                ) : (
+                  <>
+                    <span style={{ fontSize: fN, fontWeight: 900, lineHeight: 1, letterSpacing: '-.03em', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {shown}
+                    </span>
+                    {showTotal && (
+                      <span style={{ fontSize: fT, fontWeight: 800, lineHeight: 1, marginTop: Math.round(base * 0.06), fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                        {totalTxt}
+                      </span>
+                    )}
+                    {showMeta && (
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 2, marginTop: Math.round(base * 0.05), fontSize: fM, fontWeight: 700, lineHeight: 1, opacity: 0.8, whiteSpace: 'nowrap' }}>
+                        <ClockIcon s={fM} /><LiveTime since={order.createdAt} />
+                      </span>
+                    )}
+                  </>
                 )}
               </button>
+              {/* Dividir / unir (solo mesa libre), debajo de la mesa */}
+              {!occupied && (canSplit || canMerge) && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); if (canSplit) onSplit?.(table.id); else onMerge?.(table.id) }}
+                  style={{
+                    position: 'absolute', left: table.x - box.x + style.w / 2, top: table.y - box.y + style.h + 6,
+                    transform: 'translateX(-50%)', zIndex: 15, whiteSpace: 'nowrap',
+                    display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 8,
+                    fontFamily: F, fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                    border: canSplit ? '1px solid var(--line)' : '1px solid #22c55e44',
+                    background: canSplit ? 'var(--surface)' : '#ecfdf3', color: canSplit ? 'var(--ink-2)' : '#16a34a',
+                  }}
+                >{canSplit ? '✂ Dividir' : '⊕ Unir'}</button>
+              )}
+              </div>
             )
           })}
         </div>
