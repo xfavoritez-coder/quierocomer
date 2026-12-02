@@ -1180,6 +1180,9 @@ export function OrderDetailPanel({
         </div>
       )}
       {/* Header */}
+      {isDineIn ? (
+        <MesaDetailHeader order={order} onClose={onClose} />
+      ) : (
       <div style={{ flexShrink: 0, borderBottom: '1px solid var(--line)' }}>
         {/* Fila superior: nro pedido */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 22px 0px' }}>
@@ -1275,6 +1278,7 @@ export function OrderDetailPanel({
           })()}
         </div>
       </div>
+      )}
 
       {/* Scrollable body */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '16px 22px', display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -1316,8 +1320,8 @@ export function OrderDetailPanel({
               : <DelifastTracking key={order.id} restaurantId={restaurantId} posOrderId={order.id} ribbon trackingToken={order.trackingToken} />}
           </div>
         )}
-        {/* Dirección + hora */}
-        {(order.createdAt || (isDelivery && order.addressLine)) && (
+        {/* Dirección + hora (en mesa ya van en el encabezado) */}
+        {!isDineIn && (order.createdAt || (isDelivery && order.addressLine)) && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {isDelivery && order.addressLine ? (
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 15, color: 'var(--ink-2)' }}>
@@ -1363,6 +1367,7 @@ export function OrderDetailPanel({
         })()}
 
         {/* Items */}
+        {isDineIn ? <MesaItems lines={lines} /> : (
         <div>
           <div style={{ fontFamily: 'var(--mono)', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--ink-3)', marginBottom: 10 }}>Ítems</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1387,6 +1392,7 @@ export function OrderDetailPanel({
             )}
           </div>
         </div>
+        )}
 
         {/* Totals */}
         <div style={{ borderTop: '1px dashed var(--line)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1397,8 +1403,10 @@ export function OrderDetailPanel({
             </div>
           )}
           <CouponDiscountRow discountAmount={order.discountAmount} couponCode={order.couponCode} totalAmount={order.totalAmount} />
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 18, fontWeight: 800, color: 'var(--ink)' }}>
-            <span>Total</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: isDineIn ? 24 : 18, fontWeight: 800, color: 'var(--ink)', letterSpacing: isDineIn ? '-.02em' : undefined }}>
+            {isDineIn
+              ? <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink-3)', letterSpacing: 0 }}>Total · {lines.reduce((n, l) => n + l.qty, 0)} {lines.reduce((n, l) => n + l.qty, 0) === 1 ? 'producto' : 'productos'}</span>
+              : <span>Total</span>}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               {showPayment && (paidReal ? (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', borderRadius: 6, padding: '3px 9px', background: '#f0fdf4', color: '#16a34a' }}>
@@ -1410,7 +1418,7 @@ export function OrderDetailPanel({
                   Por pagar
                 </span>
               ))}
-              <span style={{ fontFamily: 'var(--mono)' }}>{clp(order.totalAmount)}</span>
+              <span style={{ fontFamily: isDineIn ? 'var(--sans)' : 'var(--mono)', fontVariantNumeric: 'tabular-nums' }}>{clp(order.totalAmount)}</span>
             </div>
           </div>
           {paid && order.tipAmount > 0 && (
@@ -1438,13 +1446,13 @@ export function OrderDetailPanel({
             onClick={() => navigate(`/pos/mesa/${encodeURIComponent(order.tableLabel || '')}?order=${order.id}`)}
             style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%',
-              padding: '12px 14px', borderRadius: 10, border: '1px solid var(--line)',
-              background: 'var(--sunk)', color: 'var(--ink)',
-              cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 14, fontWeight: 700, marginBottom: 8,
+              padding: '15px 14px', borderRadius: 16, border: '1.5px dashed #e3b06a',
+              background: '#fffaf3', color: '#c06d00',
+              cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 15, fontWeight: 700,
             }}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
-            Agregar ítems
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Agregar productos
           </button>
         )}
 
@@ -1454,9 +1462,10 @@ export function OrderDetailPanel({
             onClick={() => onCobro(order)}
             style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%',
-              padding: '13px 14px', borderRadius: 10, border: 'none',
+              padding: isDineIn ? '15px 14px' : '13px 14px', borderRadius: isDineIn ? 16 : 10, border: 'none',
               background: 'var(--amber)', color: '#fff',
-              cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 15, fontWeight: 800,
+              cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: isDineIn ? 16 : 15, fontWeight: 800,
+              boxShadow: isDineIn ? '0 10px 24px -12px var(--amber)' : undefined,
             }}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
@@ -1542,6 +1551,80 @@ export function OrderDetailPanel({
           <AnularPedido confirm={confirmCancel} setConfirm={setConfirmCancel} reason={cancelReason} setReason={setCancelReason} canceling={canceling} onConfirm={handleCancel} noBorder />
         </div>
       </div>
+    </div>
+  )
+}
+
+// ── Mesa ocupada: encabezado e ítems con el diseño del tomador de pedidos ──
+function MesaDetailHeader({ order, onClose }: { order: PosOrderLite; onClose: () => void }) {
+  const raw = order.tableLabel || ''
+  const label = raw.replace(/^mesa\s+/i, '') || raw || '—'
+  const m = (order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? (order.rawPayload as Record<string, unknown>).mesa : null) as { covers?: number; garzon?: string } | null
+  const bits = [
+    m?.covers ? `${m.covers} ${m.covers === 1 ? 'persona' : 'personas'}` : null,
+    m?.garzon ? `Garzón: ${m.garzon}` : null,
+    order.createdAt ? `Abierta ${fmtTimeAmPm(order.createdAt)}` : null,
+  ].filter(Boolean) as string[]
+  return (
+    <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', background: 'var(--surface)', borderBottom: '1px solid var(--line)' }}>
+      <div style={{ width: 46, height: 46, borderRadius: 14, background: '#fdf1e1', color: '#d97706', display: 'grid', placeItems: 'center', flexShrink: 0, fontWeight: 800, fontSize: label.length > 2 ? 15 : 19 }}>
+        {label.length <= 3 ? label : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10"/><path d="M19 8v10"/><path d="M3 18h18"/></svg>}
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--ink)', letterSpacing: '-.02em' }}>{/^\d+$/.test(label) ? `Mesa ${label}` : raw || 'Mesa'}</div>
+        {bits.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 6px', fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>
+            {bits.map((b, i) => (
+              <span key={b} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+                {i > 0 && <span aria-hidden style={{ width: 3, height: 3, borderRadius: 9, background: 'var(--line-strong)' }} />}
+                {b}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+      <button onClick={onClose} aria-label="Cerrar" title="Cerrar"
+        style={{ width: 38, height: 38, borderRadius: 12, border: 'none', background: '#f1f0ec', color: 'var(--ink-2)', display: 'grid', placeItems: 'center', cursor: 'pointer', flexShrink: 0 }}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+  )
+}
+
+function MesaItems({ lines }: { lines: { name: string; qty: number; price: number; options: string[]; note: string }[] }) {
+  const count = lines.reduce((n, l) => n + l.qty, 0)
+  return (
+    <div>
+      <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.07em', margin: '0 2px 10px' }}>Productos · {count}</div>
+      {lines.length === 0 ? (
+        <div style={{ fontSize: 14, color: 'var(--ink-3)' }}>Sin detalle de productos</div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {lines.map((l, i) => (
+            <div key={i} style={{ padding: '12px 14px', borderRadius: 16, background: 'var(--surface)', boxShadow: '0 0 0 1px var(--line)' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                <span style={{ minWidth: 28, height: 28, padding: '0 6px', borderRadius: 9, background: '#f4f3ef', display: 'grid', placeItems: 'center', fontSize: 13.5, fontWeight: 800, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums', flexShrink: 0, boxSizing: 'border-box' }}>{l.qty}</span>
+                <div style={{ flex: 1, minWidth: 0, paddingTop: 3 }}>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.3 }}>{l.name}</div>
+                  {l.options.length > 0 && <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>{l.options.join(' · ')}</div>}
+                </div>
+                {l.price > 0 && (
+                  <div style={{ textAlign: 'right', flexShrink: 0, paddingTop: 3 }}>
+                    <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>{clp(l.price * l.qty)}</div>
+                    {l.qty > 1 && <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{l.qty} × {clp(l.price)}</div>}
+                  </div>
+                )}
+              </div>
+              {l.note && (
+                <div style={{ marginTop: 10, padding: '8px 11px', borderRadius: 10, background: '#fdf6ec', color: '#9a5a00', fontSize: 13, fontWeight: 600, display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" style={{ flexShrink: 0, marginTop: 2 }}><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+                  <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{l.note}</span>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
