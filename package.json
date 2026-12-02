@@ -67,7 +67,6 @@
     "unpdf": "^1.8.1",
     "uuid": "^14.0.2",
     "web-push": "^3.6.7",
-    "xlsx": "^0.18.5",
     "zod": "^4.3.6",
     "zustand": "^5.0.15"
   },
@@ -82,11 +81,13 @@
     "@types/react-dom": "^19",
     "@types/uuid": "^10.0.0",
     "@types/web-push": "^3.6.4",
+    "csv-parse": "^7.0.3",
     "eslint": "^9",
     "eslint-config-next": "16.2.1",
     "pg": "^8.22.0",
     "tailwindcss": "^4",
     "tsx": "^4.21.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "xlsx": "^0.18.5"
   }
 }

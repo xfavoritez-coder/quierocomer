@@ -80,7 +80,7 @@ interface Props {
 
 // ── Main Component ──────────────────────────────────────────
 export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tableLabel, existingOrderId, covers: initCovers, garzon: initGarzon, onClientInfo }: Props) {
-  const [view, setView] = useState<View>('order')
+  const [view, setView] = useState<View>(existingOrderId ? 'products' : 'order')
   const [saleType, setSaleType] = useState<SaleType>('QUICK')
   const [cart, setCart] = useState<CartItem[]>([])
   const [customerName, setCustomerName] = useState('')
