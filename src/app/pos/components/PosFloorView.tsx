@@ -174,16 +174,23 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
             const grow = 14 / scale
             const W = style.w + grow, H = style.h + grow
             const X = table.x - box.x - grow / 2, Y = table.y - box.y - grow / 2
-            const inner = (style.shape === 'round' ? base * 0.8 : style.w) - 10
-            const fit = (want: number, chars: number) => Math.min(want, inner / (chars * 0.6))
-            // Tamaños pensados EN PANTALLA (legibles), pasados a unidades del plano (÷ scale)
-            const fN = Math.min(Math.max(26 / scale, base * 0.32), base * 0.42)
             const isRound = style.shape === 'round'
-            // En la redonda solo cabe el tiempo; en la cuadrada, tiempo + personas
-            // Personas y tiempo van en líneas separadas (cada una corta: ~7 caracteres)
-            const fM = fit(Math.min(Math.max(12 / scale, base * 0.13), base * 0.17), 7)
-            const lines = meta?.covers ? 2 : 1
-            const showMeta = occupied && fM * scale >= 9.5 && fN + fM * lines + 6 + lines * 2 <= base * (isRound ? 0.88 : 0.96)
+            // Espacio útil dentro de la mesa YA dibujada (W×H), un poco menos en la redonda
+            const drawn = Math.min(W, H)
+            const innerW = (isRound ? drawn * 0.78 : W) - 8
+            const innerH = (isRound ? drawn * 0.8 : H) - 8
+            const lines = occupied && meta?.covers ? 2 : 1
+            // Tamaños deseados EN PANTALLA (legibles), pasados a unidades del plano (÷ scale)
+            let fN = Math.min(Math.max(26 / scale, drawn * 0.3), drawn * 0.42, innerW / (Math.max(1, shown.length) * 0.62))
+            let fM = Math.min(Math.max(12 / scale, drawn * 0.13), drawn * 0.17, innerW / (7 * 0.6))
+            // Ocupada: personas y tiempo SIEMPRE visibles. Si no caben, se achica todo el contenido
+            // en la misma proporción (antes se escondían en mesas chicas, ej. salón Anubis de Kojo).
+            if (occupied) {
+              const need = fN + 5 + lines * (fM * 1.35 + 2)
+              const k = Math.min(1, innerH / need)
+              fN *= k; fM *= k
+            }
+            const showMeta = occupied
 
             return (
               <div key={table.id} style={{ display: 'contents' }}>
