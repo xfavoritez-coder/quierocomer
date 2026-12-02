@@ -13,7 +13,7 @@ const GOLD = "#F4A623";
 const DEFAULT_HEADINGS: Record<keyof PricingHeadings, string> = {
   plansTitle: "Planes Ecommerce",
   plansSub: "Suscripción mensual · precio de implementación por única vez.",
-  addonsTitle: "Paquetes y add-ons",
+  addonsTitle: "Módulos y extras",
   addonsSub: "Módulos que se contratan aparte o se suman a un plan.",
 };
 
