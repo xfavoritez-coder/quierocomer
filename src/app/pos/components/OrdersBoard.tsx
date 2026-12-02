@@ -2511,7 +2511,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
   const [tip, setTip] = useState<string>('')
   const [discount, setDiscount] = useState<string>('')          // valor del descuento (según modo)
   const [discMode, setDiscMode] = useState<'clp' | 'pct'>('clp') // $ fijo o % del total
-  const [discOnTip, setDiscOnTip] = useState(false)             // aplicar el % también a la propina
+  const [discOnTip, setDiscOnTip] = useState(true)              // aplicar el descuento también a la propina (ON por defecto)
   const [sending, setSending] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
@@ -2546,14 +2546,14 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
 
   const tipNum = parseInt(tip, 10) || 0
   const tip10 = Math.round(total * 0.1)   // sugerencia de propina: 10% del total
-  // Descuento de caja: $ fijo o % del total. En modo % se puede incluir la propina.
+  // Descuento de caja: $ fijo o % del total. Si "también a la propina" está activo,
+  // la propina baja en la MISMA proporción que el descuento (en $ y en %).
   const discInput = Math.max(0, parseFloat(discount.replace(',', '.')) || 0)
-  const discPct = Math.min(discInput, 100)
-  const orderDisc = discMode === 'pct' ? Math.round(total * discPct / 100) : Math.min(Math.round(discInput), total)
-  const tipDisc = (discMode === 'pct' && discOnTip) ? Math.round(tipNum * discPct / 100) : 0
-  const effTip = Math.max(0, tipNum - tipDisc)   // propina a cobrar (menos el descuento si aplica)
-  const discTotal = orderDisc + tipDisc           // descuento total (cuenta + propina) para mostrar
-  const grandTotal = (total - orderDisc) + effTip // total a cobrar = cuenta − descuento + propina
+  const orderDisc = discMode === 'pct' ? Math.round(total * Math.min(discInput, 100) / 100) : Math.min(Math.round(discInput), total)
+  const discProp = total > 0 ? orderDisc / total : 0  // proporción del descuento sobre la cuenta
+  const tipDisc = discOnTip ? Math.round(tipNum * discProp) : 0 // la propina baja en la misma proporción
+  const effTip = Math.max(0, tipNum - tipDisc)        // propina a cobrar (reducida si aplica el descuento)
+  const grandTotal = (total - orderDisc) + effTip     // total a cobrar = cuenta − descuento + propina
   const mLabel = (m: string) => payMethods.find(x => x.key === m)?.label ?? m
 
   const partsTotal = parts.reduce((s, p) => s + p.amount, 0)
@@ -2686,7 +2686,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
           ))}
         </div>
       </div>
-      {discMode === 'pct' && tipNum > 0 && (
+      {tipNum > 0 && (
         <button type="button" onClick={() => setDiscOnTip((v) => !v)}
           style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '8px 10px', borderRadius: 9, cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 12.5, fontWeight: 600, textAlign: 'left', border: `1px solid ${discOnTip ? 'var(--amber)' : 'var(--line)'}`, background: discOnTip ? 'var(--amber-tint)' : 'transparent', color: discOnTip ? 'var(--amber-press)' : 'var(--ink-2)' }}>
           <span style={{ width: 16, height: 16, borderRadius: 4, border: `1.5px solid ${discOnTip ? 'var(--amber-press)' : 'var(--line-strong)'}`, background: discOnTip ? 'var(--amber-press)' : 'transparent', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
@@ -2695,9 +2695,9 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
           Aplicar el descuento también a la propina
         </button>
       )}
-      {discTotal > 0 && (
+      {orderDisc > 0 && (
         <div style={{ marginTop: 6, fontSize: 12, color: '#16a34a', fontWeight: 700 }}>
-          Descuento −{clp(discTotal)}{discMode === 'pct' ? ` (${discPct}%${discOnTip ? ' con propina' : ''})` : ''}
+          Descuento −{clp(orderDisc)}{discMode === 'pct' ? ` (${Math.min(discInput, 100)}%)` : ''}{tipDisc > 0 ? ` · propina −${clp(tipDisc)}` : ''}
         </div>
       )}
     </div>
@@ -2713,12 +2713,12 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
 
         <div style={{ borderBottom: '1px dashed var(--line-strong)', paddingBottom: 8, marginBottom: 8 }}>
           <div style={row}>
-            <span style={{ color: 'var(--ink-2)', fontSize: 14 }}>{(effTip > 0 || discTotal > 0) ? 'Total a cobrar' : 'Total'}</span>
+            <span style={{ color: 'var(--ink-2)', fontSize: 14 }}>{(effTip > 0 || orderDisc > 0) ? 'Total a cobrar' : 'Total'}</span>
             <span style={{ ...num, fontWeight: 800, fontSize: 20, color: 'var(--ink)' }}>{clp(grandTotal)}</span>
           </div>
-          {(effTip > 0 || discTotal > 0) && (
+          {(effTip > 0 || orderDisc > 0) && (
             <div style={{ ...row, padding: 0, fontSize: 12, color: 'var(--ink-3)' }}>
-              <span>Cuenta {clp(total)}{discTotal > 0 ? ` − desc. ${clp(discTotal)}` : ''}{effTip > 0 ? ` + propina ${clp(effTip)}` : ''}</span>
+              <span>Cuenta {clp(total)}{orderDisc > 0 ? ` − desc. ${clp(orderDisc)}` : ''}{effTip > 0 ? ` + propina ${clp(effTip)}` : ''}</span>
             </div>
           )}
         </div>
