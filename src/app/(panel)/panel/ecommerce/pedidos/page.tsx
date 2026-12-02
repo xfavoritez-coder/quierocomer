@@ -261,7 +261,19 @@ export default function EcommercePedidosPage() {
 
     // Poll de respaldo lento (45s): red de seguridad si el socket se cae silenciosamente.
     const t = setInterval(() => fetchOrders(true), 45000);
-    return () => { clearInterval(t); supabase.removeChannel(channel); };
+    // Al volver a la pestaña (foco/visible) refrescamos de inmediato: en segundo plano el
+    // navegador frena el websocket y el poll de 45s, así que el pago podía verse atrasado
+    // uno o dos minutos. Con esto el estado (p.ej. "Pagado") se pone al día al mirar la pestaña.
+    const onVis = () => { if (document.visibilityState === "visible") fetchOrders(true); };
+    const onFocus = () => fetchOrders(true);
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(t);
+      supabase.removeChannel(channel);
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [restaurantId, fetchOrders, notifyNew]);
 
   async function updateStatus(id: string, status: OrderStatus, reason?: string) {
