@@ -307,12 +307,24 @@ function PosCourierActions({ order, restaurantId, uberEnabled, pedidosyaEnabled,
 
   if (!stageOk || !(uberEnabled || pedidosyaEnabled)) return null
   const bus = busy || quoting
-  const btn: React.CSSProperties = { fontSize: 13, fontWeight: 800, padding: '7px 14px', borderRadius: 8, border: 'none', cursor: bus ? 'default' : 'pointer', opacity: bus ? 0.6 : 1, color: '#fff', display: 'inline-flex', alignItems: 'center', gap: 6 }
+  // Botón cuadrado de courier: logo de la marca a sangre completa, esquinas
+  // redondeadas al MISMO radio que la tarjeta de pedido (14).
+  const sq: React.CSSProperties = { width: 40, height: 40, padding: 0, borderRadius: 14, border: '1px solid var(--line)', cursor: bus ? 'default' : 'pointer', opacity: bus ? 0.55 : 1, overflow: 'hidden', flexShrink: 0, position: 'relative', background: 'var(--surface)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', WebkitTapHighlightColor: 'transparent' }
+  const logo: React.CSSProperties = { width: '100%', height: '100%', objectFit: 'cover', display: 'block' }
   return (
     <>
-      <div style={{ display: 'inline-flex', gap: 6, marginLeft: 'auto', flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        {uberEnabled && <button onClick={reqUber} disabled={bus} style={{ ...btn, background: '#111' }}>{quoting ? 'Cotizando…' : '🛵 Uber'}</button>}
-        {pedidosyaEnabled && <button onClick={reqPya} disabled={bus} style={{ ...btn, background: '#D52B1E' }}>🛵 PedidosYa</button>}
+      <div style={{ display: 'inline-flex', gap: 8, marginLeft: 'auto', flexShrink: 0, justifyContent: 'flex-end' }}>
+        {uberEnabled && (
+          <button onClick={reqUber} disabled={bus} title="Solicitar repartidor de Uber" aria-label="Solicitar repartidor de Uber" style={sq}>
+            <img src="/couriers/uber-direct.png" alt="Uber" style={logo} />
+            {quoting && <span className="animate-spin" style={{ position: 'absolute', width: 16, height: 16, border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff', borderRadius: '50%' }} />}
+          </button>
+        )}
+        {pedidosyaEnabled && (
+          <button onClick={reqPya} disabled={bus} title="Solicitar repartidor de PedidosYa" aria-label="Solicitar repartidor de PedidosYa" style={sq}>
+            <img src="/couriers/pedidosya.png" alt="PedidosYa" style={logo} />
+          </button>
+        )}
       </div>
       {quote && <UberQuoteModal order={order} quote={quote} busy={busy} onConfirm={confirmUber} onClose={() => setQuote(null)} />}
     </>
