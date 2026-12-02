@@ -2824,8 +2824,6 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
             {sending ? 'Cobrando…' : factura.on ? `Cobrar y facturar ${clp(grandTotal)}` : `Cobrar ${clp(grandTotal)}`}
           </button>
         </div>
-
-        <AnularPedido confirm={confirmCancel} setConfirm={setConfirmCancel} reason={cancelReason} setReason={setCancelReason} canceling={canceling} onConfirm={handleCancel} />
       </div>
     </div>
   )
