@@ -10,9 +10,10 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useStaff } from '@/lib/pos'
 import { TomarPedidos } from '@/app/(panel)/panel/centro-pedidos/tomar-pedidos/page'
 import { usePosRestaurant } from '../../lib/usePosRestaurant'
+import { staffFirst } from '@/lib/pos/staffOrder'
 
 function PosMesaInner() {
-  const { restaurantId } = usePosRestaurant()
+  const { restaurantId, userName } = usePosRestaurant()
   const router = useRouter()
   const params = useParams<{ label: string }>()
   const sp = useSearchParams()
@@ -30,7 +31,7 @@ function PosMesaInner() {
         disableToteat
         tableLabel={label}
         existingOrderId={order}
-        garzones={(staff || []).filter((g) => g.active !== false).map((g) => g.name)}
+        garzones={staffFirst((staff || []).filter((g) => g.active !== false).map((g) => g.name), userName).names}
         onDone={() => router.push('/pos?tab=mesas')}
       />
     </div>

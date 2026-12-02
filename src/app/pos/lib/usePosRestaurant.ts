@@ -24,13 +24,16 @@ interface State {
   posEnabled: boolean | null
   // true = owner (dueño del local), false = team member (staff). null = desconocido.
   isOwner: boolean | null
+  // Nombre del usuario con sesión (dueño o cuenta del equipo). Sirve para mostrar
+  // primero a su garzón al abrir una mesa. null = desconocido.
+  userName: string | null
 }
 
 // Global singleton — fetched once for the lifetime of the SPA session.
 // Arranca VACÍO (no con el FALLBACK): así ninguna pantalla muestra datos de un
 // restaurante equivocado mientras resuelve el real (evita el flash de otra caja).
 let _restaurantId = ''
-let _state: State = { restaurantId: '', restaurant: null, restaurants: [], loading: true, posEnabled: null, isOwner: null }
+let _state: State = { restaurantId: '', restaurant: null, restaurants: [], loading: true, posEnabled: null, isOwner: null, userName: null }
 let _listeners = new Set<() => void>()
 let _fetched = false
 
@@ -67,7 +70,7 @@ function init() {
           const r = await fetch(`/api/pos/restaurant?id=${id}`).then(r => r.ok ? r.json() : null)
           if (r?.id) {
             syncEventsRestaurant(id)
-            _state = { restaurantId: id, restaurant: { id: r.id, name: r.name, slug: r.slug, logoUrl: r.logoUrl ?? null, branchName: r.branchName ?? null }, restaurants: [], loading: false, posEnabled: typeof r.posEnabled === "boolean" ? r.posEnabled : null, isOwner: null }
+            _state = { restaurantId: id, restaurant: { id: r.id, name: r.name, slug: r.slug, logoUrl: r.logoUrl ?? null, branchName: r.branchName ?? null }, restaurants: [], loading: false, posEnabled: typeof r.posEnabled === "boolean" ? r.posEnabled : null, isOwner: null, userName: null }
             notify()
             return
           }
@@ -90,6 +93,7 @@ function init() {
         loading: false,
         posEnabled: rest && typeof rest.posEnabled === "boolean" ? rest.posEnabled : null,
         isOwner: !data.teamMember,
+        userName: typeof data.name === 'string' && data.name.trim() ? data.name.trim() : null,
       }
       notify()
     })

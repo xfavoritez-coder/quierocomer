@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useStaff } from '@/lib/pos'
+import { staffFirst } from '@/lib/pos/staffOrder'
+import { usePosRestaurant } from '../lib/usePosRestaurant'
 import type { StorefrontData } from '@/lib/ecommerce/storefront-data'
 import PosQuickOrder from './PosQuickOrder'
 
@@ -34,41 +36,72 @@ export function prefetchMenu(restaurantId: string) {
 }
 
 // ── Mesa Setup Modal ──
-function MesaSetupModal({ garzones, onConfirm, onClose }: { garzones: string[]; onConfirm: (covers: number, garzon: string) => void; onClose: () => void }) {
+// Al abrir una mesa libre: cuántas personas y qué garzón. El garzón del usuario con
+// sesión aparece primero (marcado "Tú") y queda elegido.
+function MesaSetupModal({ tableLabel, garzones, me, onConfirm, onClose }: { tableLabel: string; garzones: string[]; me: string | null; onConfirm: (covers: number, garzon: string) => void; onClose: () => void }) {
   const [covers, setCovers] = useState(2)
-  const [garzon, setGarzon] = useState(garzones[0] || '')
+  const [picked, setGarzon] = useState('')
+  // Sin elección manual: el del usuario con sesión (o el primero). Se calcula en cada render
+  // porque la config de garzones y la sesión pueden llegar después de abrir.
+  const garzon = picked && garzones.includes(picked) ? picked : (me || garzones[0] || '')
+  const stepBtn: React.CSSProperties = { width: 48, height: 48, borderRadius: 14, border: 'none', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.08)', cursor: 'pointer', display: 'grid', placeItems: 'center', color: '#374151', fontSize: 22, fontWeight: 600, fontFamily: F }
   return (
-    <div style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'rgba(15,23,42,.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }} onClick={onClose}>
-      <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 340, background: '#fff', borderRadius: 20, padding: '28px 24px', boxShadow: '0 20px 60px rgba(0,0,0,.2)', animation: 'npSlideUp .2s ease-out' }}>
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
-          <div style={{ width: 52, height: 52, borderRadius: 14, background: `${AMBER}18`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={AMBER} strokeWidth="2"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10"/><path d="M19 8v10"/><path d="M3 18h18"/></svg>
+    <div style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'rgba(15,23,42,.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onClick={onClose}>
+      <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 400, maxHeight: '100%', overflowY: 'auto', background: '#fff', borderRadius: 24, padding: '24px 20px 20px', boxShadow: '0 24px 70px rgba(0,0,0,.25)', animation: 'npSlideUp .22s ease-out', boxSizing: 'border-box' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 22 }}>
+          <TableBadge label={tableLabel} />
+          <div>
+            <div style={{ fontFamily: F, fontSize: 20, fontWeight: 800, color: '#111', letterSpacing: '-.02em' }}>Abrir mesa {tableLabel}</div>
+            <div style={{ fontFamily: F, fontSize: 13, color: '#8a8780', marginTop: 2 }}>Después eliges lo que pidieron.</div>
           </div>
         </div>
-        <h3 style={{ fontFamily: F, fontSize: 18, fontWeight: 800, color: '#111', textAlign: 'center', margin: '0 0 20px' }}>Abrir mesa</h3>
-        <div style={{ marginBottom: 16 }}>
-          <label style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: '#6b7280', display: 'block', marginBottom: 6 }}>Comensales</label>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button onClick={() => setCovers(Math.max(1, covers - 1))} style={{ width: 38, height: 38, borderRadius: 10, border: '1.5px solid #e5e7eb', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b7280', fontSize: 18, fontWeight: 700 }}>−</button>
-            <input type="number" value={covers} min={1} max={50} onChange={e => setCovers(Math.max(1, parseInt(e.target.value) || 1))}
-              style={{ flex: 1, textAlign: 'center', padding: '8px', borderRadius: 10, border: '1.5px solid #e5e7eb', fontFamily: F, fontSize: 18, fontWeight: 800, color: '#111', outline: 'none', boxSizing: 'border-box' }} />
-            <button onClick={() => setCovers(covers + 1)} style={{ width: 38, height: 38, borderRadius: 10, border: '1.5px solid #e5e7eb', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b7280', fontSize: 18, fontWeight: 700 }}>+</button>
+
+        <div style={{ fontFamily: F, fontSize: 11.5, fontWeight: 700, letterSpacing: '.07em', textTransform: 'uppercase', color: '#8a8780', marginBottom: 8 }}>Personas</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 6, borderRadius: 18, background: '#f4f3ef', marginBottom: 22 }}>
+          <button onClick={() => setCovers(Math.max(1, covers - 1))} aria-label="Menos personas" style={stepBtn}>−</button>
+          <div style={{ flex: 1, textAlign: 'center', fontFamily: F }}>
+            <span style={{ fontSize: 26, fontWeight: 800, color: '#111', fontVariantNumeric: 'tabular-nums' }}>{covers}</span>
+            <span style={{ fontSize: 14, fontWeight: 600, color: '#8a8780', marginLeft: 6 }}>{covers === 1 ? 'persona' : 'personas'}</span>
           </div>
+          <button onClick={() => setCovers(Math.min(50, covers + 1))} aria-label="Más personas" style={stepBtn}>+</button>
         </div>
+
         {garzones.length > 0 && (
-          <div style={{ marginBottom: 20 }}>
-            <label style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: '#6b7280', display: 'block', marginBottom: 6 }}>Garzon</label>
-            <select value={garzon} onChange={e => setGarzon(e.target.value)}
-              style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1.5px solid #e5e7eb', fontFamily: F, fontSize: 14, color: '#111', outline: 'none', background: '#fff', cursor: 'pointer', boxSizing: 'border-box' }}>
-              {garzones.map(g => <option key={g} value={g}>{g}</option>)}
-            </select>
-          </div>
+          <>
+            <div style={{ fontFamily: F, fontSize: 11.5, fontWeight: 700, letterSpacing: '.07em', textTransform: 'uppercase', color: '#8a8780', marginBottom: 8 }}>Garzón</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, marginBottom: 22, maxHeight: 236, overflowY: 'auto', padding: 2 }}>
+              {garzones.map(g => {
+                const on = g === garzon
+                return (
+                  <button key={g} onClick={() => setGarzon(g)}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, cursor: 'pointer', textAlign: 'left', fontFamily: F, border: 'none', background: on ? '#fdf1e1' : '#f4f3ef', boxShadow: on ? `inset 0 0 0 2px ${AMBER}` : 'none' }}>
+                    <span style={{ width: 32, height: 32, borderRadius: 99, flexShrink: 0, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 13, background: on ? AMBER : '#fff', color: on ? '#fff' : '#6b7280' }}>{g.charAt(0).toUpperCase()}</span>
+                    <span style={{ minWidth: 0, flex: 1 }}>
+                      <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: on ? '#b45309' : '#111', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g}</span>
+                      {g === me && <span style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#a16207' }}>Tú</span>}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </>
         )}
+
         <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: '12px', borderRadius: 12, border: '1.5px solid #e5e7eb', background: '#fff', color: '#6b7280', fontFamily: F, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Cancelar</button>
-          <button onClick={() => onConfirm(covers, garzon)} style={{ flex: 2, padding: '12px', borderRadius: 12, border: 'none', background: AMBER, color: '#fff', fontFamily: F, fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>Abrir mesa</button>
+          <button onClick={onClose} style={{ flex: 1, padding: '14px', borderRadius: 14, border: 'none', background: '#f4f3ef', color: '#4b5563', fontFamily: F, fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>Cancelar</button>
+          <button onClick={() => onConfirm(covers, garzon)} style={{ flex: 2, padding: '14px', borderRadius: 14, border: 'none', background: AMBER, color: '#fff', fontFamily: F, fontSize: 15, fontWeight: 800, cursor: 'pointer', boxShadow: `0 10px 24px -10px ${AMBER}` }}>Abrir mesa</button>
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Cuadro con el número de la mesa (o un ícono si el nombre es largo, ej. "Terraza"). */
+function TableBadge({ label }: { label: string }) {
+  const short = label.trim().length <= 3
+  return (
+    <div style={{ width: 46, height: 46, borderRadius: 14, background: '#fdf1e1', color: '#d97706', display: 'grid', placeItems: 'center', flexShrink: 0, fontFamily: F, fontWeight: 800, fontSize: label.length > 2 ? 15 : 19 }}>
+      {short ? label.trim() : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10"/><path d="M19 8v10"/><path d="M3 18h18"/></svg>}
     </div>
   )
 }
@@ -77,7 +110,9 @@ function MesaSetupModal({ garzones, onConfirm, onClose }: { garzones: string[]; 
 export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimize, onRestore, onOrderCreated, tableLabel, existingOrderId, minimizedIndex = 0 }: Props) {
   const isMesa = !!tableLabel
   const staff = useStaff(restaurantId)
-  const garzones = (staff || []).filter(g => g.active !== false).map(g => g.name)
+  const { userName } = usePosRestaurant()
+  // El garzón del usuario con sesión va primero y queda elegido al abrir la mesa.
+  const { names: garzones, me } = staffFirst((staff || []).filter(g => g.active !== false).map(g => g.name), userName)
   const [preloaded, setPreloaded] = useState<StorefrontData | null>(null)
   const [mesaSetup, setMesaSetup] = useState<{ show: boolean; covers: number; garzon: string }>({ show: isMesa && !existingOrderId, covers: 2, garzon: '' })
   // Track client name from PosQuickOrder via ref callback
@@ -130,16 +165,31 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
       <div style={{ position: 'fixed', inset: 0, zIndex: 100, background: 'rgba(15,23,42,.6)', backdropFilter: 'blur(6px)', display: open ? 'flex' : 'none', alignItems: 'stretch', justifyContent: 'center' }}
         onClick={isMesa ? onClose : onMinimize}>
       <div onClick={e => e.stopPropagation()}
-        style={{ width: '100%', maxWidth: 1200, margin: 16, background: '#f8fafc', borderRadius: 20, overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 24px 80px rgba(0,0,0,.35)', position: 'relative' }}>
+        style={{ width: '100%', maxWidth: 1200, margin: 16, background: '#f7f7f5', borderRadius: 20, overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 24px 80px rgba(0,0,0,.35)', position: 'relative' }}>
         {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 18px', background: '#fff', borderBottom: '1px solid #e5e7eb', flexShrink: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ width: 32, height: 32, borderRadius: 10, background: `${AMBER}18`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={AMBER} strokeWidth="2.2"><path d="M12 5v14M5 12h14"/></svg>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: isMesa ? '14px 18px' : '12px 18px', background: '#fff', borderBottom: '1px solid #eceae4', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+            {isMesa ? <TableBadge label={tableLabel || ''} /> : (
+              <div style={{ width: 32, height: 32, borderRadius: 10, background: `${AMBER}18`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={AMBER} strokeWidth="2.2"><path d="M12 5v14M5 12h14"/></svg>
+              </div>
+            )}
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontFamily: F, fontSize: isMesa ? 19 : 16, fontWeight: 800, color: '#111827', letterSpacing: '-.02em' }}>
+                {isMesa ? `Mesa ${tableLabel}` : 'Nuevo pedido'}
+              </div>
+              {isMesa && !mesaSetup.show && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 6px', fontFamily: F, fontSize: 12.5, color: '#8a8780', marginTop: 2 }}>
+                  {existingOrderId ? <span>Agregar a la cuenta abierta</span> : (
+                    <>
+                      <span style={{ whiteSpace: 'nowrap' }}>{mesaSetup.covers} {mesaSetup.covers === 1 ? 'persona' : 'personas'}</span>
+                      {mesaSetup.garzon && <><span aria-hidden style={{ width: 3, height: 3, borderRadius: 9, background: '#c9c6bf' }} /><span style={{ whiteSpace: 'nowrap' }}>Garzón: {mesaSetup.garzon}</span></>}
+                      <span aria-hidden style={{ width: 3, height: 3, borderRadius: 9, background: '#c9c6bf' }} /><span style={{ whiteSpace: 'nowrap' }}>Pedido nuevo</span>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
-            <span style={{ fontFamily: F, fontSize: 16, fontWeight: 800, color: '#111827' }}>
-              {isMesa ? `Mesa ${tableLabel}` : 'Nuevo pedido'}
-            </span>
           </div>
           <div style={{ display: 'flex', gap: 4 }}>
             {!isMesa && (
@@ -147,15 +197,15 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M5 12h14"/></svg>
               </button>
             )}
-            <button onClick={onClose} title="Cerrar" style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', padding: '6px 8px', color: '#6b7280', display: 'flex', borderRadius: 8 }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            <button onClick={onClose} title="Cerrar" aria-label="Cerrar" style={{ background: '#f1f0ec', border: 'none', cursor: 'pointer', width: 38, height: 38, color: '#4b5563', display: 'grid', placeItems: 'center', borderRadius: 12, flexShrink: 0 }}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg>
             </button>
           </div>
         </div>
         {/* Content */}
         {isMesa && mesaSetup.show ? (
           <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <MesaSetupModal garzones={garzones} onConfirm={(c, g) => setMesaSetup({ show: false, covers: c, garzon: g })} onClose={onClose} />
+            <MesaSetupModal tableLabel={tableLabel || ''} garzones={garzones} me={me} onConfirm={(c, g) => setMesaSetup({ show: false, covers: c, garzon: g })} onClose={onClose} />
           </div>
         ) : (
           <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 0, padding: '12px 14px 8px' }}>

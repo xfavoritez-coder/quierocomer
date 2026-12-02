@@ -308,7 +308,8 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
 
   // ── ORDER VIEW (mobile or main) ──────────────────────────
   const orderPanel = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '4px 0', flex: 1, overflowY: 'auto' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '4px 2px 12px', flex: 1, minHeight: 0, overflowY: 'auto' }}>
       {/* Sale type pills (not for mesa) */}
       {!isMesa && (
         <div style={{ display: 'flex', gap: 6 }}>
@@ -460,98 +461,137 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
 
       {/* Cart items */}
       <div>
-        <div style={{ fontFamily: F, fontSize: 11, fontWeight: 700, color: 'var(--ink-4)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 8 }}>
-          Productos {cartCount > 0 && `(${cartCount})`}
-        </div>
         {cart.length === 0 ? (
-          <div style={{ padding: '16px 0', textAlign: 'center', color: 'var(--ink-4)', fontSize: 12, fontFamily: F, fontWeight: 500, opacity: 0.7 }}>
-            Sin productos aun
+          /* Vacío: mesa recién abierta o pedido sin productos */
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '34px 20px 26px', borderRadius: 20, background: 'var(--surface)', boxShadow: '0 0 0 1px var(--line)' }}>
+            <div style={{ width: 64, height: 64, borderRadius: 20, background: '#fdf1e1', color: '#d97706', display: 'grid', placeItems: 'center', marginBottom: 14 }}>
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h2a2 2 0 0 0 2-2V2"/><path d="M6 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/></svg>
+            </div>
+            <div style={{ fontFamily: F, fontSize: 18, fontWeight: 800, color: 'var(--ink)', letterSpacing: '-.01em' }}>{isMesa ? 'La mesa está lista' : 'Pedido vacío'}</div>
+            <div style={{ fontFamily: F, fontSize: 14, color: 'var(--ink-3)', marginTop: 6, lineHeight: 1.45, maxWidth: 260 }}>
+              {isMobile
+                ? (isMesa ? 'Agrega lo que pidieron y envíalo a cocina.' : 'Agrega los productos del pedido.')
+                : (isMesa ? 'Elige a la derecha lo que pidieron y envíalo a cocina.' : 'Elige los productos a la derecha.')}
+            </div>
+            {isMobile && (
+              <button onClick={() => setView('products')}
+                style={{ marginTop: 18, padding: '14px 22px', borderRadius: 14, border: 'none', background: AMBER, color: '#fff', fontFamily: F, fontSize: 15, fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8, boxShadow: `0 10px 24px -10px ${AMBER}` }}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                Agregar productos
+              </button>
+            )}
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {cart.map(item => (
-              <div key={item.key} style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--line)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-                    <button onClick={() => updateQty(item.key, -1)} style={{ width: 26, height: 26, borderRadius: 6, border: '1px solid var(--line)', background: 'var(--surface)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink-3)', fontSize: 14 }}>−</button>
-                    <span style={{ fontFamily: MONO, fontSize: 13, fontWeight: 800, width: 22, textAlign: 'center', color: 'var(--ink)' }}>{item.quantity}</span>
-                    <button onClick={() => updateQty(item.key, 1)} style={{ width: 26, height: 26, borderRadius: 6, border: '1px solid var(--line)', background: 'var(--surface)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink-3)', fontSize: 14 }}>+</button>
-                  </div>
-                  <div onClick={() => setEditComment(editComment === item.key ? null : item.key)} title="Agregar/editar nota" style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}>
-                    <span style={{ fontFamily: F, fontSize: 13, fontWeight: 600, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>{item.name}</span>
-                    {item.options.length > 0 && (
-                      <span style={{ fontFamily: F, fontSize: 11, color: 'var(--ink-3)' }}>{item.options.map(o => o.value).join(', ')}</span>
+          <>
+            <div style={{ fontFamily: F, fontSize: 11.5, fontWeight: 700, color: 'var(--ink-4)', textTransform: 'uppercase', letterSpacing: '.07em', margin: '0 2px 10px' }}>
+              Productos · {cartCount}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {cart.map(item => {
+                const editing = editComment === item.key
+                const toggleNote = () => setEditComment(editing ? null : item.key)
+                return (
+                  <div key={item.key} style={{ padding: 14, borderRadius: 16, background: 'var(--surface)', boxShadow: '0 0 0 1px var(--line)' }}>
+                    {/* Nombre completo + precio */}
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontFamily: F, fontSize: 15, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.3 }}>{item.name}</div>
+                        {item.options.length > 0 && (
+                          <div style={{ fontFamily: F, fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>{item.options.map(o => o.value).join(' · ')}</div>
+                        )}
+                      </div>
+                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <div style={{ fontFamily: F, fontSize: 15, fontWeight: 800, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>{clp(item.unit_price * item.quantity)}</div>
+                        {item.quantity > 1 && <div style={{ fontFamily: F, fontSize: 11.5, color: 'var(--ink-4)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{item.quantity} × {clp(item.unit_price)}</div>}
+                      </div>
+                    </div>
+                    {/* Nota visible (para que cocina no se la pierda) */}
+                    {item.comment && !editing && (
+                      <div onClick={toggleNote} style={{ marginTop: 10, padding: '8px 11px', borderRadius: 10, background: '#fdf6ec', color: '#9a5a00', fontFamily: F, fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" style={{ flexShrink: 0, marginTop: 2 }}><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+                        <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{item.comment}</span>
+                      </div>
                     )}
+                    {editing && (
+                      <input value={item.comment} onChange={e => setCart(prev => prev.map(i => i.key === item.key ? { ...i, comment: e.target.value } : i))}
+                        onKeyDown={e => { if (e.key === 'Enter') setEditComment(null) }}
+                        placeholder="Nota para cocina: ej. sin cebolla"
+                        autoFocus
+                        style={{ width: '100%', marginTop: 10, padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${AMBER}`, background: '#fffaf3', fontFamily: F, fontSize: 14, color: 'var(--ink)', outline: 'none', boxSizing: 'border-box' }} />
+                    )}
+                    {/* Cantidad + nota */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', background: '#f4f3ef', borderRadius: 12, padding: 3 }}>
+                        <button onClick={() => item.quantity === 1 ? removeFromCart(item.key) : updateQty(item.key, -1)} aria-label={item.quantity === 1 ? 'Quitar producto' : 'Uno menos'}
+                          style={{ width: 36, height: 36, borderRadius: 9, border: 'none', background: 'transparent', cursor: 'pointer', display: 'grid', placeItems: 'center', color: item.quantity === 1 ? '#dc2626' : 'var(--ink-2)', fontSize: 20, fontWeight: 600, fontFamily: F }}>
+                          {item.quantity === 1
+                            ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>
+                            : '−'}
+                        </button>
+                        <span style={{ minWidth: 30, textAlign: 'center', fontFamily: F, fontSize: 15, fontWeight: 800, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>{item.quantity}</span>
+                        <button onClick={() => updateQty(item.key, 1)} aria-label="Uno más"
+                          style={{ width: 36, height: 36, borderRadius: 9, border: 'none', background: 'var(--surface)', boxShadow: '0 1px 3px rgba(0,0,0,.08)', cursor: 'pointer', display: 'grid', placeItems: 'center', color: 'var(--ink)', fontSize: 20, fontWeight: 600, fontFamily: F }}>+</button>
+                      </div>
+                      <button onClick={toggleNote}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '10px 13px', borderRadius: 12, border: 'none', cursor: 'pointer', fontFamily: F, fontSize: 13, fontWeight: 700, background: item.comment || editing ? '#fdf1e1' : '#f4f3ef', color: item.comment || editing ? '#b45309' : 'var(--ink-3)' }}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        {editing ? 'Listo' : item.comment ? 'Editar nota' : 'Nota'}
+                      </button>
+                    </div>
                   </div>
-                  <span onClick={() => setEditComment(editComment === item.key ? null : item.key)} title="Agregar/editar nota" style={{ fontFamily: MONO, fontSize: 13, fontWeight: 700, color: 'var(--ink-2)', flexShrink: 0, cursor: 'pointer' }}>{clp(item.unit_price * item.quantity)}</span>
-                  <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
-                    <button onClick={() => setEditComment(editComment === item.key ? null : item.key)} title="Nota" style={{ background: 'none', border: 'none', cursor: 'pointer', color: item.comment ? AMBER : 'var(--ink-4)', padding: 2, display: 'flex' }}>
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                    </button>
-                    <button onClick={() => removeFromCart(item.key)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-4)', padding: 2, display: 'flex' }}>
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
-                    </button>
-                  </div>
-                </div>
-                {editComment === item.key && (
-                  <input value={item.comment} onChange={e => setCart(prev => prev.map(i => i.key === item.key ? { ...i, comment: e.target.value } : i))}
-                    placeholder="Nota: ej. sin cebolla"
-                    autoFocus
-                    style={{ width: '100%', marginTop: 6, padding: '6px 8px', borderRadius: 6, border: '1px solid var(--line)', fontFamily: F, fontSize: 12, color: 'var(--ink)', outline: 'none', boxSizing: 'border-box' }} />
-                )}
-              </div>
-            ))}
-          </div>
+                )
+              })}
+            </div>
+
+            {/* Agregar más (en computador los productos ya están a la derecha) */}
+            {isMobile && (
+              <button onClick={() => setView('products')}
+                style={{ width: '100%', marginTop: 10, padding: '15px', borderRadius: 16, border: '1.5px dashed #e3b06a', background: '#fffaf3', color: '#c06d00', fontFamily: F, fontSize: 15, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                Agregar productos
+              </button>
+            )}
+          </>
         )}
-
-        {/* Add products button */}
-        <button onClick={() => setView('products')}
-          style={{
-            width: '100%', marginTop: 8, padding: '12px', borderRadius: 10,
-            border: `1.5px solid var(--line)`, background: 'var(--surface)',
-            color: 'var(--ink-2)', fontFamily: F, fontSize: 13, fontWeight: 700,
-            cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 5v14M5 12h14"/></svg>
-          Agregar productos
-        </button>
       </div>
+    </div>
 
-      {/* Total + Submit */}
+      {/* Total + enviar: fijo abajo, siempre visible aunque haya muchos productos */}
       {cart.length > 0 && (
-        <div style={{ borderTop: '1px solid var(--line)', paddingTop: 12, marginTop: 'auto' }}>
+        <div style={{ flexShrink: 0, borderTop: '1px solid var(--line)', padding: '12px 2px 4px', background: 'var(--surface, #fff)' }}>
           {(discount > 0 || fee > 0) && (
             <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: F, fontSize: 13, color: 'var(--ink-3)', marginBottom: 4 }}>
-              <span>Subtotal</span><span style={{ fontFamily: MONO }}>{clp(subtotal)}</span>
+              <span>Subtotal</span><span style={{ fontVariantNumeric: 'tabular-nums' }}>{clp(subtotal)}</span>
             </div>
           )}
           {fee > 0 && (
             <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: F, fontSize: 13, color: 'var(--ink-3)', marginBottom: 4 }}>
-              <span>Delivery</span><span style={{ fontFamily: MONO }}>{clp(fee)}</span>
+              <span>Delivery</span><span style={{ fontVariantNumeric: 'tabular-nums' }}>{clp(fee)}</span>
             </div>
           )}
           {discount > 0 && (
             <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: F, fontSize: 13, color: '#ef4444', marginBottom: 4 }}>
-              <span>Descuento</span><span style={{ fontFamily: MONO }}>-{clp(discount)}</span>
+              <span>Descuento</span><span style={{ fontVariantNumeric: 'tabular-nums' }}>-{clp(discount)}</span>
             </div>
           )}
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: F, fontSize: 16, fontWeight: 800, color: 'var(--ink)', marginBottom: 10 }}>
-            <span>Total</span>
-            <span style={{ fontFamily: MONO }}>{clp(total)}</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+            <span style={{ fontFamily: F, fontSize: 13.5, fontWeight: 600, color: 'var(--ink-3)' }}>Total · {cartCount} {cartCount === 1 ? 'producto' : 'productos'}</span>
+            <span style={{ fontFamily: F, fontSize: 24, fontWeight: 800, color: 'var(--ink)', letterSpacing: '-.02em', fontVariantNumeric: 'tabular-nums' }}>{clp(total)}</span>
           </div>
           <button onClick={canSubmit ? submit : undefined}
             style={{
-              width: '100%', padding: '14px', borderRadius: 12, border: 'none',
+              width: '100%', padding: '15px', borderRadius: 16, border: 'none',
               background: canSubmit ? AMBER : '#e5e7eb', color: canSubmit ? '#fff' : '#9ca3af',
-              fontFamily: F, fontSize: 15, fontWeight: 800, cursor: canSubmit ? 'pointer' : 'default',
-              opacity: sending ? 0.6 : 1, position: 'relative',
+              fontFamily: F, fontSize: 16, fontWeight: 800, cursor: canSubmit ? 'pointer' : 'default',
+              opacity: sending ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9,
+              boxShadow: canSubmit ? `0 10px 24px -12px ${AMBER}` : 'none',
             }}
           >
+            {isMesa && !sending && <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>}
             {sending ? 'Enviando...' : isMesa ? 'Enviar a cocina' : 'Tomar pedido'}
           </button>
           {validationMsg && !sending && (
-            <p style={{ fontFamily: F, fontSize: 12, color: '#ef4444', textAlign: 'center', marginTop: 6 }}>{validationMsg}</p>
+            <p style={{ fontFamily: F, fontSize: 12, color: '#ef4444', textAlign: 'center', marginTop: 6, marginBottom: 0 }}>{validationMsg}</p>
           )}
         </div>
       )}
@@ -617,7 +657,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
                       {p.image_url && <img src={p.image_url} alt="" loading="lazy" decoding="async" style={{ width: 48, height: 48, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }} />}
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
-                        <div style={{ fontSize: 14, fontWeight: 800, color: AMBER, fontFamily: MONO }}>{clp(p.price)}</div>
+                        <div style={{ fontSize: 14, fontWeight: 800, color: AMBER, fontFamily: F, fontVariantNumeric: 'tabular-nums' }}>{clp(p.price)}</div>
                       </div>
                       <div style={{ width: 32, height: 32, borderRadius: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: qty > 0 ? AMBER : 'var(--sunk)', color: qty > 0 ? '#fff' : 'var(--ink-3)', fontWeight: 800, fontSize: qty > 0 ? 13 : 16 }}>
                         {qty > 0 ? qty : '+'}
@@ -634,7 +674,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
                       )}
                       <div style={{ padding: '8px 10px' }}>
                         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as any, overflow: 'hidden' }}>{p.name}</div>
-                        <div style={{ fontSize: 14, fontWeight: 800, color: AMBER, fontFamily: MONO, marginTop: 2 }}>{clp(p.price)}</div>
+                        <div style={{ fontSize: 14, fontWeight: 800, color: AMBER, fontFamily: F, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>{clp(p.price)}</div>
                       </div>
                       {qty > 0 && (
                         <div style={{ position: 'absolute', top: 6, right: 6, width: 26, height: 26, borderRadius: 999, background: AMBER, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 12, boxShadow: '0 2px 6px rgba(0,0,0,.2)' }}>{qty}</div>
@@ -707,7 +747,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         {view === 'order' ? (
-          <div style={{ flex: 1, overflowY: 'auto', padding: '0 2px' }}>{orderPanel}</div>
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '0 2px' }}>{orderPanel}</div>
         ) : (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, padding: '0 2px' }}>
             {productsPanel}

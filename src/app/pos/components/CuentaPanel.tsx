@@ -10,6 +10,7 @@ import {
 import PosHeader from './PosHeader'
 import ProductPickerSheet from './ProductPickerSheet'
 import { usePosRestaurant } from '../lib/usePosRestaurant'
+import { matchStaffName } from '@/lib/pos/staffOrder'
 import { usePosNav } from '../lib/usePosNav'
 
 const TEST_USER_ID = 'pos-garzon'
@@ -31,10 +32,13 @@ export default function CuentaPanel({
   onGoToComandero,
 }: CuentaPanelProps) {
   const navigate = usePosNav()
-  const { restaurantId } = usePosRestaurant()
+  const { restaurantId, userName } = usePosRestaurant()
   const { syncing } = usePosSync(restaurantId)
   const account = useAccount(accountId)
-  const garzones = useStaff(restaurantId)
+  const staffAll = useStaff(restaurantId)
+  // El garzón del usuario con sesión aparece primero.
+  const myGarzon = matchStaffName(staffAll.map(g => g.name), userName)
+  const garzones = myGarzon ? [...staffAll.filter(g => g.name === myGarzon), ...staffAll.filter(g => g.name !== myGarzon)] : staffAll
 
   const [showAddItem, setShowAddItem] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -419,6 +423,7 @@ export default function CuentaPanel({
                     {g.name.charAt(0).toUpperCase()}
                   </span>
                   <span style={{ fontWeight: 600, fontSize: 14, color: account.opened_by_name === g.name ? 'var(--amber-press)' : 'var(--ink)' }}>{g.name}</span>
+                  {g.name === myGarzon && <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--amber-press)', background: 'var(--amber-tint)', padding: '2px 8px', borderRadius: 99 }}>Tú</span>}
                   {account.opened_by_name === g.name && (
                     <span style={{ marginLeft: 'auto' }}>
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
