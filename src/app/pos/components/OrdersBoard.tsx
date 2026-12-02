@@ -1440,10 +1440,18 @@ export function OrderDetailPanel({
           </div>
         )}
 
-        {/* Mesa (dine-in): agregar ítems a la cuenta corriente (nueva ronda) */}
+        {/* Mesa (dine-in): agregar ítems a la cuenta corriente (nueva ronda).
+            Abre el tomador de pedidos NUEVO (PosQuickOrder, modo mesa) vía evento que
+            escucha page.tsx → openNewOrder({label, orderId}). Antes navegaba a la página
+            /pos/mesa/[label] (el tomador antiguo). */}
         {isDineIn && !paid && (
           <button
-            onClick={() => navigate(`/pos/mesa/${encodeURIComponent(order.tableLabel || '')}?order=${order.id}`)}
+            onClick={() => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('pos:add-to-mesa', { detail: { label: order.tableLabel || '', orderId: order.id } }))
+              }
+              onClose?.()
+            }}
             style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%',
               padding: '15px 14px', borderRadius: 16, border: '1.5px dashed #e3b06a',

@@ -311,6 +311,16 @@ export default function PosHomePage() {
     if (mesaMatch) { openNewOrder({ label: decodeURIComponent(mesaMatch[1]), orderId: mesaMatch[3] || undefined }); return }
     rawNavigate(path)
   }, [rawNavigate, openNewOrder])
+  // "Agregar productos" en el detalle de una mesa abierta → abre el tomador NUEVO
+  // (modal PosQuickOrder en modo mesa, agrega a la cuenta corriente), no la página vieja.
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent).detail as { label?: string; orderId?: string } | undefined
+      if (d) openNewOrder({ label: d.label || '', orderId: d.orderId })
+    }
+    window.addEventListener('pos:add-to-mesa', h)
+    return () => window.removeEventListener('pos:add-to-mesa', h)
+  }, [openNewOrder])
   const closeOrder = useCallback((id: number) => {
     setNpOrders(prev => prev.filter(o => o.id !== id))
   }, [])
