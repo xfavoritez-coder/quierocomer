@@ -40,7 +40,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ord
   if (order.orderType === "DELIVERY" && ACTIVE.has(order.status)) {
     const pos = await prisma.posOrder.findFirst({
       where: { externalId: `oo-${order.id}` },
-      select: { id: true, opsStage: true, posStatus: true, lastLat: true, lastLng: true, assignedTo: true, courier: true, pyaShippingId: true, uberDeliveryId: true, restaurant: { select: { ecommerceConfig: true, name: true, address: true, phone: true, whatsapp: true } } },
+      select: { id: true, opsStage: true, posStatus: true, customerLat: true, customerLng: true, lastLat: true, lastLng: true, assignedTo: true, courier: true, pyaShippingId: true, uberDeliveryId: true, restaurant: { select: { ecommerceConfig: true, name: true, address: true, phone: true, whatsapp: true } } },
     });
     if (pos) {
       let pc = (pos.courier && typeof pos.courier === "object" && !Array.isArray(pos.courier)) ? (pos.courier as Record<string, any>) : null;
@@ -65,10 +65,16 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ord
           status = mapped;
         }
         const provider = pos.pyaShippingId ? "pedidosya" : (pos.uberDeliveryId || pc?.deliveryId || pc?.source === "ubereats") ? "uber" : null;
+        // Casa del cliente para el mapa: coords del OnlineOrder o, si no las tiene
+        // (pedidos del POS sin geocodificar), las del PosOrder (igual que /api/track)
+        // → así el mapa muestra repartidor Y destino y encuadra ambos.
+        const destLat = order.deliveryLat ?? pos.customerLat ?? pc?.dropoffLat ?? null;
+        const destLng = order.deliveryLng ?? pos.customerLng ?? pc?.dropoffLng ?? null;
+        const custOut = destLat != null && destLng != null ? { lat: destLat, lng: destLng } : customer;
         return NextResponse.json({
           ok: true, enabled: true, status,
           courier: { lat: dLat, lng: dLng, name: pc?.courierName || pos.assignedTo || null, label: null, vehicle: pc?.courierVehicle ?? null, provider, pin: pc?.pin ?? pc?.dropoffPin ?? null },
-          customer, live: true,
+          customer: custOut, live: true,
         });
       }
     }
