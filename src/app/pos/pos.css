@@ -467,45 +467,25 @@
 }
 
 /* ── Plano del salón (mesas) ───────────────────────────────────── */
-.pos-salon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:12px;max-width:900px;margin:0 auto 26px}
-@media(min-width:768px){.pos-salon-grid{grid-template-columns:repeat(auto-fill,minmax(130px,150px));justify-content:center}}
+.pos-salon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,100px));gap:20px 18px;justify-content:center;max-width:860px;margin:0 auto 28px;padding:4px 4px 0}
+@media(min-width:768px){.pos-salon-grid{grid-template-columns:repeat(auto-fill,minmax(112px,128px));gap:22px 20px;justify-content:center}}
 .pos-salon-cell{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
-.pos-salon-table{width:100%;aspect-ratio:1/1;border:0;cursor:pointer;text-align:left;font-family:var(--sans);color:var(--ink);
-  border-radius:18px;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 6px 14px -12px rgba(0,0,0,.3);
-  padding:10px 10px 9px;display:flex;flex-direction:column;min-width:0;transition:transform .12s ease,box-shadow .12s ease}
-.pos-salon-table:active{transform:scale(.97)}
-.pos-salon-table .row{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
-.pos-salon-table .n{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pos-salon-table .mt{font-size:11px;font-weight:700;color:#8a7a5f}
-.pos-salon-table .p{font-size:14px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums}
-.pos-salon-table .st{align-self:flex-start;font-size:10px;font-weight:800;padding:2px 7px;border-radius:6px;margin-top:5px;white-space:nowrap}
-.pos-salon-table .st.amber{background:#FDE7C2;color:#9A5600}
-.pos-salon-table .st.green{background:#DCF3E4;color:#17703B}
-.pos-salon-table .st.blue{background:#DCE8FD;color:#1D4FB8}
-.pos-salon-table .ft{margin-top:auto;display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:#8a7a5f;min-width:0}
-.pos-salon-table .ft-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pos-salon-table.free{justify-content:center;align-items:center}
-.pos-salon-table.free .n{color:var(--ink-2);font-size:24px}
+.pos-salon-table{width:100%;aspect-ratio:1/1;border:0;cursor:pointer;font-family:var(--sans);color:var(--ink);overflow:hidden;
+  border-radius:16px;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 6px 14px -12px rgba(0,0,0,.3);
+  padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-width:0;
+  transition:transform .12s ease,box-shadow .12s ease}
+.pos-salon-table:active{transform:scale(.96)}
+.pos-salon-table.round{border-radius:999px}
+.pos-salon-table .n{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pos-salon-table.free .n{color:var(--ink-2)}
+/* Ocupada: número, monto y abajo tiempo + personas */
 .pos-salon-table.occ{background:#FFF8EC;box-shadow:0 0 0 1.5px #F4C77A,0 8px 18px -12px rgba(245,158,11,.55)}
-.pos-salon-table.occ.bill{background:#F1F6FF;box-shadow:0 0 0 1.5px #93B6F5,0 8px 18px -12px rgba(37,99,235,.5)}
+.pos-salon-table.occ .n{font-size:18px;color:var(--ink)}
+.pos-salon-table .p{margin-top:4px;font-size:13px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos-salon-table .meta{margin-top:6px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:10.5px;font-weight:700;color:#9a6a1f;white-space:nowrap}
+.pos-salon-table .mi{display:inline-flex;align-items:center;gap:3px}
+.pos-salon-table .mi svg{flex-shrink:0;opacity:.85}
 .pos-salon-table.sel{outline:2.5px solid var(--amber);outline-offset:2px}
-/* Redonda */
-.pos-salon-table.round{border-radius:999px;align-items:center;justify-content:center;text-align:center;padding:8px}
-.pos-salon-table.round .n{font-size:20px}
-.pos-salon-table.round .p{font-size:13px}
-.pos-salon-table.round .st{align-self:center;margin-top:4px}
-.pos-salon-table.round .mt{margin-top:4px;font-size:10.5px}
-.pos-salon-table.round.free{justify-content:center;gap:4px}
 /* Dividir / unir */
 .pos-salon-mini{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-family:var(--sans);font-size:11px;font-weight:600;color:var(--ink-3)}
 .pos-salon-mini.merge{border-color:#22c55e44;background:#22c55e14;color:#16a34a}
-/* Mesa cuadrada ocupada: contenido centrado (como las redondas) */
-.pos-salon-table.occ:not(.round){align-items:center;justify-content:center;text-align:center;gap:0}
-.pos-salon-table.occ:not(.round) .row{justify-content:center;gap:7px}
-.pos-salon-table.occ:not(.round) .st{align-self:center}
-.pos-salon-table.occ:not(.round) .ft{margin-top:6px;justify-content:center;max-width:100%}
-.pos-salon-table.occ:not(.round){padding:6px 8px}
-.pos-salon-table.occ:not(.round) .p{margin-top:1px}
-.pos-salon-table.occ:not(.round) .st{margin-top:4px}
-.pos-salon-table.occ:not(.round) .ft{margin-top:4px}
-.pos-salon-table{overflow:hidden}

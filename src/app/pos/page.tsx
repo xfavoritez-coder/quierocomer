@@ -630,56 +630,36 @@ export default function PosHomePage() {
     const isSelected = isDesktop && mesaCuenta?.key === key
     const mesaMeta = (order?.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? (order.rawPayload as Record<string, any>).mesa : null) as { covers?: number; garzon?: string } | null
     const covers = mesaMeta?.covers
-    const garzon = mesaMeta?.garzon
     const canSplit = !occupied && (table as any).splittable && !(table as any).split_from
     const canMerge = !occupied && !!(table as any).split_from
     const round = table.shape === 'round'
-    // Estado (misma regla que "Mesas activas"): sin marcar listo = Ordenando; luego Comiendo;
-    // pasada una hora, Esperando cuenta; pagado = Pagado.
-    let tone: 'amber' | 'green' | 'blue' = 'amber'
-    let statusLabel = ''
-    if (order) {
-      const mins = Math.round((Date.now() - new Date(order.createdAt).getTime()) / 60000)
-      const paid = (order.paidAmount || 0) >= (order.totalAmount || 0) && (order.totalAmount || 0) > 0
-      const ready = order.opsStage === 'ready' || order.posStatus === 'ready'
-      statusLabel = paid ? 'Pagado' : !ready ? 'Ordenando' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
-      tone = paid || statusLabel === 'Esperando cuenta' ? 'blue' : statusLabel === 'Comiendo' ? 'green' : 'amber'
-    }
     const total = order ? `$${Math.round(order.totalAmount || 0).toLocaleString('es-CL')}` : ''
-    const who = [covers ? String(covers) : null, garzon || null].filter(Boolean).join(' · ')
     // En la tarjeta basta el número: "Mesa 12" → "12" (el plano ya dice que son mesas).
     const shown = key.replace(/^mesa\s+/i, '') || key
     return (
       <div key={table.id} className="pos-salon-cell">
         <button
-          className={`pos-salon-table${round ? ' round' : ''}${occupied ? (tone === 'blue' ? ' occ bill' : ' occ') : ' free'}${isSelected ? ' sel' : ''}`}
+          className={`pos-salon-table${round ? ' round' : ''}${occupied ? ' occ' : ' free'}${isSelected ? ' sel' : ''}`}
           onClick={(e) => { e.stopPropagation(); handleMesaClick(table) }}
-          aria-label={occupied ? `Mesa ${key}, ${statusLabel}, ${total}` : `Mesa ${key}, libre`}
+          aria-label={occupied ? `Mesa ${key}, ${total}` : `Mesa ${key}, libre`}
         >
-          {occupied && order ? (
-            round ? (
-              <>
-                <span className="n">{shown}</span>
-                <span className="p">{total}</span>
-                <span className={`st ${tone}`}>{statusLabel}</span>
-                <span className="mt"><LiveMinutes since={order.createdAt} /></span>
-              </>
-            ) : (
-              <>
-                <span className="row"><span className="n">{shown}</span><span className="mt"><LiveMinutes since={order.createdAt} /></span></span>
-                <span className="p">{total}</span>
-                <span className={`st ${tone}`}>{statusLabel}</span>
-                {who && (
-                  <span className="ft">
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style={{ flexShrink: 0 }}><circle cx="12" cy="8" r="4"/><path d="M20 20c0-4.418-3.582-8-8-8s-8 3.582-8 8h16z"/></svg>
-                    <span className="ft-txt">{who}</span>
-                  </span>
-                )}
-              </>
-            )
-          ) : (
+          <span className="n">{shown}</span>
+          {occupied && order && (
             <>
-              <span className="n">{shown}</span>
+              <span className="p">{total}</span>
+              {/* Tiempo y personas en una fila, con íconos */}
+              <span className="meta">
+                <span className="mi">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                  <LiveMinutes since={order.createdAt} />
+                </span>
+                {covers ? (
+                  <span className="mi">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M20 20c0-4.418-3.582-8-8-8s-8 3.582-8 8h16z"/></svg>
+                    {covers}
+                  </span>
+                ) : null}
+              </span>
             </>
           )}
         </button>
