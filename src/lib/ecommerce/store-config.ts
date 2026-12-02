@@ -219,7 +219,7 @@ export function parseStoreConfig(raw: unknown, fb: Fallback = {}): EcommerceStor
     scheduleMaxDaysAhead: nonNegInt(o.scheduleMaxDaysAhead, 0),
     showTableMenu: o.showTableMenu === true,
     posRetryEnabled: o.posRetryEnabled === true,
-    duplicateGuardMinutes: nonNegInt(o.duplicateGuardMinutes, 10), // ON por defecto (10 min); 0 lo desactiva
+    duplicateGuardMinutes: nonNegInt(o.duplicateGuardMinutes, 0), // OFF por defecto (0); el local lo activa (ej. 10 min) desde Config → Pedidos
     favoritesEnabled: o.favoritesEnabled !== false, // ON por defecto en todos los locales (se apaga explícitamente)
     // Modern es el diseño por defecto; "base" (clásico) solo si el local lo eligió.
     theme: o.theme === "impact" ? "impact" : o.theme === "base" ? "base" : "modern",
