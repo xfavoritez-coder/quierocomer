@@ -168,14 +168,14 @@ export function UberDirectStatusPill({ order }: { order: { courier?: unknown; op
 
   return (
     <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 5,
+      display: 'inline-flex', alignItems: 'stretch', overflow: 'hidden',
       background: 'var(--sunk)', color: 'var(--ink-2)', border: '1px solid var(--line-strong)',
-      fontWeight: 700, fontSize: 12, borderRadius: 20, padding: '4px 10px',
-      flexShrink: 0, whiteSpace: 'nowrap',
+      fontWeight: 700, fontSize: 12, borderRadius: 20, flexShrink: 0, whiteSpace: 'nowrap',
     }}>
+      {/* Logo del courier a altura completa, pegado al borde izquierdo. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/couriers/uber-direct.png" alt="Uber Direct" width={15} height={15} style={{ borderRadius: 3, flexShrink: 0, display: 'block' }} />
-      {text}
+      <img src="/couriers/uber-direct.png" alt="Uber Direct" style={{ width: 28, height: 28, objectFit: 'cover', display: 'block', flexShrink: 0 }} />
+      <span style={{ display: 'inline-flex', alignItems: 'center', padding: '0 12px 0 8px' }}>{text}</span>
     </span>
   )
 }
