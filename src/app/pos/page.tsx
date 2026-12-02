@@ -417,8 +417,6 @@ export default function PosHomePage() {
   // Garzón solo mesas: forzar tab
   useEffect(() => { if (mesasOnly && tab !== 'mesas') setTab('mesas') }, [mesasOnly, tab])
   const [sectorFilter, setSectorFilter] = useState<string>('all')
-  // Filtro del plano de mesas: todas, solo libres o solo ocupadas.
-  const [occFilter, setOccFilter] = useState<'all' | 'free' | 'occ'>('all')
   const [menuOpen, setMenuOpen] = useState(false)
   const [pendingModal, setPendingModal] = useState(false)
   const [innerPage, setInnerPage] = useState<string | null>(() => {
@@ -682,7 +680,6 @@ export default function PosHomePage() {
           ) : (
             <>
               <span className="n">{shown}</span>
-              <span className="free-l"><span className="dot" />Libre</span>
             </>
           )}
         </button>
@@ -1077,20 +1074,8 @@ export default function PosHomePage() {
                 ? tables.filter(t => !t.sector_id)
                 : tables.filter(t => t.sector_id === sectorFilter)
 
-            const isOcc = (t: PosTable) => mesaOrderByLabel.has(t.label || String(t.number))
-            const occOk = (t: PosTable) => occFilter === 'all' || (occFilter === 'occ' ? isOcc(t) : !isOcc(t))
-            const nOcc = tables.filter(isOcc).length
             return tables.length > 0 ? (
               <>
-                {/* Libres / ocupadas */}
-                <div className="pos-salon-filters">
-                  {([['all', 'Todas', tables.length, null], ['free', 'Libres', tables.length - nOcc, '#22c55e'], ['occ', 'Ocupadas', nOcc, '#f59e0b']] as const).map(([k, label, n, dot]) => (
-                    <button key={k} className={`pos-salon-chip${occFilter === k ? ' on' : ''}`} onClick={() => setOccFilter(k)}>
-                      {dot && <span className="dot" style={{ background: dot }} />}
-                      {label} <span className="c">{n}</span>
-                    </button>
-                  ))}
-                </div>
                 {/* Sector pills — solo cuando hay 2+ sectores */}
                 {sectors.length > 1 && (
                   <div className="pos-sector-pills">
@@ -1131,7 +1116,7 @@ export default function PosHomePage() {
                       return (
                         <div key={s.id} className="pos-sector-group">
                           <div className="pos-sector-head">{s.name}<span className="pos-sector-count">{group.length}</span></div>
-                          <div className="pos-salon-grid">{group.filter(occOk).map(renderMesaButton)}</div>
+                          <div className="pos-salon-grid">{group.map(renderMesaButton)}</div>
                         </div>
                       )
                     })}
@@ -1141,14 +1126,14 @@ export default function PosHomePage() {
                       return (
                         <div className="pos-sector-group">
                           <div className="pos-sector-head">Sin sector<span className="pos-sector-count">{sinSector.length}</span></div>
-                          <div className="pos-salon-grid">{sinSector.filter(occOk).map(renderMesaButton)}</div>
+                          <div className="pos-salon-grid">{sinSector.map(renderMesaButton)}</div>
                         </div>
                       )
                     })()}
                   </>
                 ) : (
                   <div className="pos-salon-grid">
-                    {filteredTables.filter(occOk).map(renderMesaButton)}
+                    {filteredTables.map(renderMesaButton)}
                     {filteredTables.length === 0 && (
                       <p style={{ gridColumn: '1/-1', textAlign: 'center', color: 'var(--ink-3)', fontSize: 13, padding: '20px 0' }}>
                         Sin mesas en este sector

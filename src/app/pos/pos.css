@@ -467,11 +467,6 @@
 }
 
 /* ── Plano del salón (mesas) ───────────────────────────────────── */
-.pos-salon-filters{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;max-width:900px;margin:0 auto 14px}
-.pos-salon-chip{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:99px;border:0;cursor:pointer;font-family:var(--sans);font-size:13.5px;font-weight:700;background:var(--surface);color:var(--ink-2);box-shadow:0 0 0 1px var(--line)}
-.pos-salon-chip .c{font-weight:600;opacity:.6;font-variant-numeric:tabular-nums}
-.pos-salon-chip .dot{width:7px;height:7px;border-radius:9px}
-.pos-salon-chip.on{background:var(--ink);color:#fff;box-shadow:none}
 .pos-salon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:12px;max-width:900px;margin:0 auto 26px}
 @media(min-width:768px){.pos-salon-grid{grid-template-columns:repeat(auto-fill,minmax(130px,150px));justify-content:center}}
 .pos-salon-cell{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
@@ -489,10 +484,8 @@
 .pos-salon-table .st.blue{background:#DCE8FD;color:#1D4FB8}
 .pos-salon-table .ft{margin-top:auto;display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:#8a7a5f;min-width:0}
 .pos-salon-table .ft-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pos-salon-table.free{justify-content:space-between}
-.pos-salon-table.free .n{color:var(--ink-2)}
-.pos-salon-table .free-l{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink-3)}
-.pos-salon-table .free-l .dot{width:7px;height:7px;border-radius:9px;background:#22c55e}
+.pos-salon-table.free{justify-content:center;align-items:center}
+.pos-salon-table.free .n{color:var(--ink-2);font-size:24px}
 .pos-salon-table.occ{background:#FFF8EC;box-shadow:0 0 0 1.5px #F4C77A,0 8px 18px -12px rgba(245,158,11,.55)}
 .pos-salon-table.occ.bill{background:#F1F6FF;box-shadow:0 0 0 1.5px #93B6F5,0 8px 18px -12px rgba(37,99,235,.5)}
 .pos-salon-table.sel{outline:2.5px solid var(--amber);outline-offset:2px}
