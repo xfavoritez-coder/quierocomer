@@ -885,6 +885,22 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   // Mobile: tabs
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+      {/* Pestañas arriba (debajo del encabezado): así abajo queda libre para "Enviar a cocina" */}
+      <div role="tablist" style={{ display: 'flex', gap: 4, padding: 4, marginBottom: 12, borderRadius: 14, background: '#ebe9e4', flexShrink: 0 }}>
+        {([['order', `Pedido${cartCount > 0 ? ` · ${cartCount}` : ''}`], ['products', 'Productos']] as const).map(([v, label]) => {
+          const on = view === v
+          return (
+            <button key={v} role="tab" aria-selected={on} onClick={() => setView(v)}
+              style={{
+                flex: 1, padding: '10px 8px', borderRadius: 11, border: 'none', cursor: 'pointer',
+                fontFamily: F, fontSize: 14, fontWeight: 700,
+                background: on ? '#fff' : 'transparent', color: on ? 'var(--ink)' : 'var(--ink-2)',
+                boxShadow: on ? '0 1px 3px rgba(0,0,0,.1)' : 'none',
+              }}
+            >{label}</button>
+          )
+        })}
+      </div>
       <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         {view === 'order' ? (
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '0 2px' }}>{orderPanel}</div>
@@ -893,29 +909,6 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
             {productsPanel}
           </div>
         )}
-      </div>
-      {/* Bottom tabs */}
-      <div style={{ display: 'flex', gap: 6, padding: '8px 0 4px', borderTop: '1px solid var(--line)', flexShrink: 0 }}>
-        <button onClick={() => setView('order')}
-          style={{
-            flex: 1, padding: '10px', borderRadius: 10, fontFamily: F, fontSize: 13, fontWeight: 700,
-            border: 'none', cursor: 'pointer',
-            background: view === 'order' ? `${AMBER}14` : 'transparent',
-            color: view === 'order' ? AMBER : 'var(--ink-3)',
-          }}
-        >
-          Pedido {cartCount > 0 && `(${cartCount})`}
-        </button>
-        <button onClick={() => setView('products')}
-          style={{
-            flex: 1, padding: '10px', borderRadius: 10, fontFamily: F, fontSize: 13, fontWeight: 700,
-            border: 'none', cursor: 'pointer',
-            background: view === 'products' ? `${AMBER}14` : 'transparent',
-            color: view === 'products' ? AMBER : 'var(--ink-3)',
-          }}
-        >
-          Productos
-        </button>
       </div>
       {modifiersModal}
     </div>
