@@ -255,6 +255,26 @@ export default function PosMesasConfigPanel({ restaurantId, title, onBack }: { r
                             {sectors.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                           </select>
                         )}
+                        {/* Forma: cuadrada o redonda (se ve así en el plano del salón) */}
+                        <div role="group" aria-label="Forma de la mesa" style={{ display: 'flex', width: '100%', background: 'var(--sunk)', border: '1px solid var(--line)', borderRadius: 9, padding: 2 }}>
+                          {(['square', 'round'] as const).map(shape => {
+                            const on = (table.shape ?? 'square') === shape
+                            return (
+                              <button key={shape} type="button" title={shape === 'square' ? 'Cuadrada' : 'Redonda'} aria-pressed={on}
+                                onClick={async () => {
+                                  if (on) return
+                                  await fetch('/api/pos/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, action: 'tables.set', tables: tables.map(t => t.id === table.id ? { ...t, shape } : t) }) })
+                                  const { loadPosConfig } = await import('@/lib/pos/configApi')
+                                  await loadPosConfig(restaurantId, { force: true })
+                                }}
+                                style={{ flex: 1, height: 26, display: 'grid', placeItems: 'center', border: 0, borderRadius: 7, cursor: 'pointer', background: on ? 'var(--surface)' : 'transparent', color: on ? 'var(--amber-press)' : 'var(--ink-3)', boxShadow: on ? '0 1px 2px rgba(0,0,0,.1)' : 'none' }}>
+                                {shape === 'square'
+                                  ? <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>
+                                  : <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><circle cx="12" cy="12" r="8.5"/></svg>}
+                              </button>
+                            )
+                          })}
+                        </div>
                         {/* Toggle divisible */}
                         <label style={{ display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer', fontSize: 10, fontWeight: 600, color: (table as any).splittable ? '#f59e0b' : 'var(--ink-4)', userSelect: 'none', width: '100%', justifyContent: 'center' }}>
                           <input type="checkbox" checked={!!(table as any).splittable} onChange={async () => {

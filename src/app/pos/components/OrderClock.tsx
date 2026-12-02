@@ -57,3 +57,16 @@ export function FrozenClock({ from, to, icon = true, style }: {
     </span>
   )
 }
+
+/** Tiempo en minutos, legible ("6 min", "1 h 12"). Se refresca cada 30 s. Para el plano de mesas. */
+export function LiveMinutes({ since, style }: { since: string | number | Date; style?: React.CSSProperties }) {
+  const start = new Date(since).getTime()
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30000)
+    return () => clearInterval(id)
+  }, [])
+  const mins = Number.isFinite(start) ? Math.max(0, Math.floor((now - start) / 60000)) : 0
+  const txt = mins < 60 ? `${mins} min` : mins < 1440 ? `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')}` : `${Math.floor(mins / 1440)} d`
+  return <span style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', ...style }}>{txt}</span>
+}

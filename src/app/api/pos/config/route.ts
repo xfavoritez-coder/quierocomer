@@ -31,7 +31,26 @@ const toClientSector = (s: DbSector) => ({ id: s.id, restaurant_id: s.restaurant
 const toClientStaff = (s: DbStaff) => ({ id: s.id, restaurant_id: s.restaurantId, name: s.name, pin_hash: s.pinHash, role: s.role, active: s.active });
 
 // ── Lecturas del cuerpo (acepta forma snake del cliente) ──
-interface InTable { id?: string; number?: number; label?: string; sector_id?: string | null; x?: number; y?: number; active?: boolean; splittable?: boolean; split_from?: string | null; split_label?: string | null }
+interface InTable { id?: string; number?: number; label?: string; sector_id?: string | null; x?: number; y?: number; active?: boolean; splittable?: boolean; split_from?: string | null; split_label?: string | null; shape?: string }
+
+// ── Forma de la mesa (cuadrada/redonda) ──
+// Vive en la columna "PosTable"."shape", que se agrega a mano con SQL. A propósito NO está
+// en el modelo de Prisma: así, si el código llega a producción antes que la columna,
+// las consultas normales de mesas siguen funcionando y todas se ven cuadradas.
+async function readShapes(restaurantId: string): Promise<Map<string, string>> {
+  try {
+    const rows = await prisma.$queryRaw<{ id: string; shape: string | null }[]>`SELECT id, shape FROM "PosTable" WHERE "restaurantId" = ${restaurantId}`;
+    return new Map(rows.map((r) => [r.id, r.shape === "round" ? "round" : "square"]));
+  } catch { return new Map(); }
+}
+async function writeRoundShapes(restaurantId: string, ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  try { await prisma.$executeRaw`UPDATE "PosTable" SET shape = 'round' WHERE "restaurantId" = ${restaurantId} AND id = ANY(${ids})`; } catch { /* sin columna aún */ }
+}
+async function tablesWithShape(restaurantId: string, tables: DbTable[]) {
+  const shapes = await readShapes(restaurantId);
+  return tables.map((t) => ({ ...toClientTable(t), shape: shapes.get(t.id) ?? "square" }));
+}
 interface InSector { id?: string; name?: string; position?: number }
 interface InStaff { id?: string; name?: string; role?: string; pin_hash?: string; active?: boolean }
 
@@ -52,7 +71,7 @@ export async function GET(req: NextRequest) {
     prisma.posStaff.findMany({ where: { restaurantId }, orderBy: { name: "asc" } }),
   ]);
   return NextResponse.json(
-    { tables: tables.map(toClientTable), sectors: sectors.map(toClientSector), staff: staff.map(toClientStaff) },
+    { tables: await tablesWithShape(restaurantId, tables), sectors: sectors.map(toClientSector), staff: staff.map(toClientStaff) },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
@@ -88,8 +107,9 @@ export async function POST(req: NextRequest) {
         prisma.posTable.deleteMany({ where: { restaurantId } }),
         ...(data.length ? [prisma.posTable.createMany({ data })] : []),
       ]);
+      await writeRoundShapes(restaurantId, rows.map((t, i) => (t.shape === "round" ? data[i].id : null)).filter((x): x is string => !!x));
       const tables = await prisma.posTable.findMany({ where: { restaurantId }, orderBy: { number: "asc" } });
-      return NextResponse.json({ tables: tables.map(toClientTable) });
+      return NextResponse.json({ tables: await tablesWithShape(restaurantId, tables) });
     }
 
     // ── Reemplaza el set completo de sectores ──
@@ -169,7 +189,7 @@ export async function POST(req: NextRequest) {
         prisma.posTable.create({ data: { id: idB, restaurantId, number: parent.number, label: `${baseLabel}B`, sectorId: parent.sectorId, x: parent.x + 30, y: parent.y, active: true, splittable: false, splitFrom: tableId, splitLabel: "B" } }),
       ]);
       const tables = await prisma.posTable.findMany({ where: { restaurantId }, orderBy: { number: "asc" } });
-      return NextResponse.json({ tables: tables.map(toClientTable) });
+      return NextResponse.json({ tables: await tablesWithShape(restaurantId, tables) });
     }
 
     // ── Unir 2 mitades de vuelta a la mesa original ──
@@ -185,7 +205,7 @@ export async function POST(req: NextRequest) {
         prisma.posTable.deleteMany({ where: { id: { in: halves.map(h => h.id) } } }),
       ]);
       const tables = await prisma.posTable.findMany({ where: { restaurantId }, orderBy: { number: "asc" } });
-      return NextResponse.json({ tables: tables.map(toClientTable) });
+      return NextResponse.json({ tables: await tablesWithShape(restaurantId, tables) });
     }
 
     default:

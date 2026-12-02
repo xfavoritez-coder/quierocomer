@@ -26,7 +26,7 @@ import { useIsDesktop } from './lib/useIsDesktop'
 import OrdersBoard, { OrderDetailPanel, CobroModal, DesktopDetailModal } from './components/OrdersBoard'
 import PrepAlertWatcher from './components/PrepAlertWatcher'
 import DelifastCancelWatcher from './components/DelifastCancelWatcher'
-import { LiveClock } from './components/OrderClock'
+import { LiveMinutes } from './components/OrderClock'
 import PosCartaPanel from './components/panels/PosCartaPanel'
 import PosCajaPanel from './components/panels/PosCajaPanel'
 import PosConfigPanel from './components/panels/PosConfigPanel'
@@ -417,6 +417,8 @@ export default function PosHomePage() {
   // Garzón solo mesas: forzar tab
   useEffect(() => { if (mesasOnly && tab !== 'mesas') setTab('mesas') }, [mesasOnly, tab])
   const [sectorFilter, setSectorFilter] = useState<string>('all')
+  // Filtro del plano de mesas: todas, solo libres o solo ocupadas.
+  const [occFilter, setOccFilter] = useState<'all' | 'free' | 'occ'>('all')
   const [menuOpen, setMenuOpen] = useState(false)
   const [pendingModal, setPendingModal] = useState(false)
   const [innerPage, setInnerPage] = useState<string | null>(() => {
@@ -627,56 +629,69 @@ export default function PosHomePage() {
     const key = table.label || String(table.number)
     const order = mesaOrderByLabel.get(key)
     const occupied = !!order
-    const status = occupied ? 'con_pedidos' : 'libre'
     const isSelected = isDesktop && mesaCuenta?.key === key
     const mesaMeta = (order?.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? (order.rawPayload as Record<string, any>).mesa : null) as { covers?: number; garzon?: string } | null
     const covers = mesaMeta?.covers
     const garzon = mesaMeta?.garzon
     const canSplit = !occupied && (table as any).splittable && !(table as any).split_from
     const canMerge = !occupied && !!(table as any).split_from
+    const round = table.shape === 'round'
+    // Estado (misma regla que "Mesas activas"): sin marcar listo = Ordenando; luego Comiendo;
+    // pasada una hora, Esperando cuenta; pagado = Pagado.
+    let tone: 'amber' | 'green' | 'blue' = 'amber'
+    let statusLabel = ''
+    if (order) {
+      const mins = Math.round((Date.now() - new Date(order.createdAt).getTime()) / 60000)
+      const paid = (order.paidAmount || 0) >= (order.totalAmount || 0) && (order.totalAmount || 0) > 0
+      const ready = order.opsStage === 'ready' || order.posStatus === 'ready'
+      statusLabel = paid ? 'Pagado' : !ready ? 'Ordenando' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
+      tone = paid || statusLabel === 'Esperando cuenta' ? 'blue' : statusLabel === 'Comiendo' ? 'green' : 'amber'
+    }
+    const total = order ? `$${Math.round(order.totalAmount || 0).toLocaleString('es-CL')}` : ''
+    const who = [covers ? String(covers) : null, garzon || null].filter(Boolean).join(' · ')
+    // En la tarjeta basta el número: "Mesa 12" → "12" (el plano ya dice que son mesas).
+    const shown = key.replace(/^mesa\s+/i, '') || key
     return (
-      <div key={table.id} className={`pos-mesa-cell ${status}`}>
+      <div key={table.id} className="pos-salon-cell">
         <button
-          className={`pos-mesa ${status}${isSelected ? ' panel-active' : ''}`}
+          className={`pos-salon-table${round ? ' round' : ''}${occupied ? (tone === 'blue' ? ' occ bill' : ' occ') : ' free'}${isSelected ? ' sel' : ''}`}
           onClick={(e) => { e.stopPropagation(); handleMesaClick(table) }}
+          aria-label={occupied ? `Mesa ${key}, ${statusLabel}, ${total}` : `Mesa ${key}, libre`}
         >
-          {/* Número/label de la mesa — siempre visible, grande, dentro del cuadrado */}
-          <span className="pos-mesa-num">{key}</span>
-          <div className="pos-mesa-center">
-            {occupied ? (
+          {occupied && order ? (
+            round ? (
               <>
-                {covers ? <span className="pos-mesa-covers"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M20 20c0-4.418-3.582-8-8-8s-8 3.582-8 8h16z"/></svg>{covers}</span> : null}
-                <span className="ms" style={{ fontFamily: 'var(--mono)', fontWeight: 700 }}>${Math.round(order.totalAmount || 0).toLocaleString('es-CL')}</span>
+                <span className="n">{shown}</span>
+                <span className="p">{total}</span>
+                <span className={`st ${tone}`}>{statusLabel}</span>
+                <span className="mt"><LiveMinutes since={order.createdAt} /></span>
               </>
-            ) : null}
-          </div>
-          {occupied ? (
-            <div className="pos-mesa-bottom">
-              <span className="pos-mesa-time" style={{ width: '100%', display: 'inline-flex', justifyContent: 'center' }}><LiveClock since={order.createdAt} icon={false} style={{ fontWeight: 'inherit', color: 'inherit' }} /></span>
-            </div>
+            ) : (
+              <>
+                <span className="row"><span className="n">{shown}</span><span className="mt"><LiveMinutes since={order.createdAt} /></span></span>
+                <span className="p">{total}</span>
+                <span className={`st ${tone}`}>{statusLabel}</span>
+                {who && (
+                  <span className="ft">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style={{ flexShrink: 0 }}><circle cx="12" cy="8" r="4"/><path d="M20 20c0-4.418-3.582-8-8-8s-8 3.582-8 8h16z"/></svg>
+                    <span className="ft-txt">{who}</span>
+                  </span>
+                )}
+              </>
+            )
           ) : (
-            <div className="pos-mesa-bottom">
-              <span className="pos-mesa-time" style={{ width: '100%', textAlign: 'center', opacity: 0.5 }}>Libre</span>
-            </div>
+            <>
+              <span className="n">{shown}</span>
+              <span className="free-l"><span className="dot" />Libre</span>
+            </>
           )}
         </button>
-        {/* Split/Merge buttons */}
         {canSplit && (
-          <button onClick={(e) => { e.stopPropagation(); handleSplitMesa(table.id) }} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--surface)', cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 11, fontWeight: 600, color: 'var(--ink-3)', marginTop: 2 }}>
-            ✂ Dividir
-          </button>
+          <button className="pos-salon-mini" onClick={(e) => { e.stopPropagation(); handleSplitMesa(table.id) }}>✂ Dividir</button>
         )}
         {canMerge && (
-          <button onClick={(e) => { e.stopPropagation(); handleMergeMesa(table.id) }} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 8, border: '1px solid #22c55e44', background: '#22c55e14', cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 11, fontWeight: 600, color: '#16a34a', marginTop: 2 }}>
-            ⊕ Unir
-          </button>
+          <button className="pos-salon-mini merge" onClick={(e) => { e.stopPropagation(); handleMergeMesa(table.id) }}>⊕ Unir</button>
         )}
-        {occupied && garzon ? (
-          <span className="pos-mesa-garzon" title={garzon}>
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M20 20c0-4.418-3.582-8-8-8s-8 3.582-8 8h16z"/></svg>
-            {garzon}
-          </span>
-        ) : null}
       </div>
     )
   }
@@ -1062,8 +1077,20 @@ export default function PosHomePage() {
                 ? tables.filter(t => !t.sector_id)
                 : tables.filter(t => t.sector_id === sectorFilter)
 
+            const isOcc = (t: PosTable) => mesaOrderByLabel.has(t.label || String(t.number))
+            const occOk = (t: PosTable) => occFilter === 'all' || (occFilter === 'occ' ? isOcc(t) : !isOcc(t))
+            const nOcc = tables.filter(isOcc).length
             return tables.length > 0 ? (
               <>
+                {/* Libres / ocupadas */}
+                <div className="pos-salon-filters">
+                  {([['all', 'Todas', tables.length, null], ['free', 'Libres', tables.length - nOcc, '#22c55e'], ['occ', 'Ocupadas', nOcc, '#f59e0b']] as const).map(([k, label, n, dot]) => (
+                    <button key={k} className={`pos-salon-chip${occFilter === k ? ' on' : ''}`} onClick={() => setOccFilter(k)}>
+                      {dot && <span className="dot" style={{ background: dot }} />}
+                      {label} <span className="c">{n}</span>
+                    </button>
+                  ))}
+                </div>
                 {/* Sector pills — solo cuando hay 2+ sectores */}
                 {sectors.length > 1 && (
                   <div className="pos-sector-pills">
@@ -1104,7 +1131,7 @@ export default function PosHomePage() {
                       return (
                         <div key={s.id} className="pos-sector-group">
                           <div className="pos-sector-head">{s.name}<span className="pos-sector-count">{group.length}</span></div>
-                          <div className="pos-mesa-grid">{group.map(renderMesaButton)}</div>
+                          <div className="pos-salon-grid">{group.filter(occOk).map(renderMesaButton)}</div>
                         </div>
                       )
                     })}
@@ -1114,14 +1141,14 @@ export default function PosHomePage() {
                       return (
                         <div className="pos-sector-group">
                           <div className="pos-sector-head">Sin sector<span className="pos-sector-count">{sinSector.length}</span></div>
-                          <div className="pos-mesa-grid">{sinSector.map(renderMesaButton)}</div>
+                          <div className="pos-salon-grid">{sinSector.filter(occOk).map(renderMesaButton)}</div>
                         </div>
                       )
                     })()}
                   </>
                 ) : (
-                  <div className="pos-mesa-grid">
-                    {filteredTables.map(renderMesaButton)}
+                  <div className="pos-salon-grid">
+                    {filteredTables.filter(occOk).map(renderMesaButton)}
                     {filteredTables.length === 0 && (
                       <p style={{ gridColumn: '1/-1', textAlign: 'center', color: 'var(--ink-3)', fontSize: 13, padding: '20px 0' }}>
                         Sin mesas en este sector

@@ -265,6 +265,8 @@ export interface PosTable {
   x: number
   y: number
   active: boolean
+  // Forma para el plano del salón. Sin valor = cuadrada.
+  shape?: 'square' | 'round'
 }
 
 // ── Sector (agrupación de mesas: Salón, Terraza, etc.) ───────────
