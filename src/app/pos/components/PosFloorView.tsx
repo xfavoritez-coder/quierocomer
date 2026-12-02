@@ -72,133 +72,73 @@ function LiveClock({ since }: { since: string }) {
   return <>{Math.floor(mins / 60)}h{mins % 60 > 0 ? ` ${mins % 60}m` : ''}</>
 }
 
-// ── Isometric 3D Table ──
-function Iso3DTable({ table, style: ts, order, isSelected, onClick, scale }: {
+// ── Floor Table (mismo estilo que el grid CSS pos-mesa) ──
+function FloorTable({ table, style: ts, order, isSelected, onClick }: {
   table: PosTable; style: { shape: string; w: number; h: number; rotation: number }
-  order: any; isSelected: boolean; onClick: () => void; scale: number
+  order: any; isSelected: boolean; onClick: () => void
 }) {
   const key = table.label || String(table.number)
   const status = getStatus(order)
-  const s = STATUS[status]
   const occupied = status !== 'libre'
   const isRound = ts.shape === 'round'
-
-  // 3D depth
-  const depth = 8
   const w = ts.w
   const h = ts.h
+
+  // Colores igual que pos.css
+  const colors = occupied
+    ? { bg: 'linear-gradient(165deg, #fbbf24, #f4a623)', border: '#e8960a', shadow: '#d4870a', text: '#fff', numColor: '#fff', priceColor: 'rgba(255,255,255,.95)', timeColor: 'rgba(255,255,255,.75)' }
+    : { bg: 'linear-gradient(165deg, #f5f3ee, #ebe8e0)', border: '#d9d5cc', shadow: '#ccc8bf', text: '#b8b0a6', numColor: '#b8b0a6', priceColor: '#c0b8ae', timeColor: '#c0b8ae' }
+
+  if (status === 'preparando') Object.assign(colors, { bg: 'linear-gradient(165deg, #fcd34d, #fbbf24)', border: '#f59e0b', shadow: '#e8960a' })
+  if (status === 'esperando') Object.assign(colors, { bg: 'linear-gradient(165deg, #f87171, #ef4444)', border: '#dc2626', shadow: '#b91c1c' })
 
   return (
     <button
       onClick={(e) => { e.stopPropagation(); onClick() }}
       style={{
         position: 'absolute',
-        left: table.x,
-        top: table.y,
-        width: w,
-        height: h + depth,
-        padding: 0, margin: 0,
-        background: 'none', border: 'none',
-        cursor: 'pointer',
-        transform: ts.rotation ? `rotate(${ts.rotation}deg)` : undefined,
-        zIndex: isSelected ? 20 : occupied ? 10 : 1,
-        filter: isSelected ? 'brightness(1.15)' : undefined,
-        transition: 'filter .15s',
-      }}
-    >
-      {/* Shadow */}
-      <div style={{
-        position: 'absolute',
-        left: 4, top: depth + 6,
-        width: w - 8, height: h - 4,
-        borderRadius: isRound ? '50%' : 10,
-        background: 'rgba(0,0,0,.12)',
-        filter: 'blur(6px)',
-      }} />
-
-      {/* Side (3D depth) */}
-      {isRound ? (
-        <div style={{
-          position: 'absolute',
-          left: w * 0.1, top: h - 2,
-          width: w * 0.8, height: depth + 2,
-          borderRadius: `0 0 ${w * 0.4}px ${w * 0.4}px / 0 0 ${depth + 2}px ${depth + 2}px`,
-          background: `linear-gradient(180deg, ${s.side}, ${s.side}cc)`,
-          border: `1px solid ${s.border}33`,
-          borderTop: 'none',
-        }} />
-      ) : (
-        <div style={{
-          position: 'absolute',
-          left: 0, top: h - 2,
-          width: w, height: depth + 2,
-          borderRadius: '0 0 10px 10px',
-          background: `linear-gradient(180deg, ${s.side}, ${s.side}cc)`,
-          borderLeft: `1px solid ${s.border}33`,
-          borderRight: `1px solid ${s.border}33`,
-          borderBottom: `1px solid ${s.border}33`,
-        }} />
-      )}
-
-      {/* Top face */}
-      <div style={{
-        position: 'absolute',
-        left: 0, top: 0,
+        left: table.x, top: table.y,
         width: w, height: h,
-        borderRadius: isRound ? '50%' : 10,
-        background: `linear-gradient(145deg, ${s.grad[0]}, ${s.grad[1]})`,
-        border: `2px solid ${isSelected ? '#a78bfa' : s.border}`,
-        boxShadow: isSelected ? '0 0 0 3px rgba(167,139,250,.5), ' + s.glow : s.glow,
+        borderRadius: isRound ? '50%' : 12,
+        background: colors.bg,
+        border: `2px solid ${isSelected ? '#8b5cf6' : colors.border}`,
+        boxShadow: isSelected
+          ? `0 0 0 3px rgba(139,92,246,.35), 0 4px 0 ${colors.shadow}`
+          : `0 4px 0 ${colors.shadow}, 0 6px 12px rgba(0,0,0,.08)`,
         display: 'flex', flexDirection: 'column',
         alignItems: 'center', justifyContent: 'center',
-        gap: 1,
+        cursor: 'pointer', padding: 0, margin: 0,
+        transform: ts.rotation ? `rotate(${ts.rotation}deg)` : undefined,
+        transition: 'transform .15s, box-shadow .15s',
+        zIndex: isSelected ? 20 : occupied ? 10 : 1,
+        fontFamily: F, gap: 1,
         overflow: 'hidden',
-      }}>
-        {/* Inner highlight (glass effect) */}
-        <div style={{
-          position: 'absolute', top: 0, left: 0, right: 0, height: '45%',
-          borderRadius: isRound ? '50%' : '10px 10px 0 0',
-          background: occupied ? 'linear-gradient(180deg, rgba(255,255,255,.18), transparent)' : 'linear-gradient(180deg, rgba(255,255,255,.6), transparent)',
-          pointerEvents: 'none',
-        }} />
+      }}
+    >
+      {/* Glass highlight */}
+      <div style={{
+        position: 'absolute', top: 0, left: 0, right: 0, height: '45%',
+        borderRadius: isRound ? '50%' : '10px 10px 0 0',
+        background: occupied ? 'linear-gradient(180deg, rgba(255,255,255,.25), transparent)' : 'linear-gradient(180deg, rgba(255,255,255,.5), transparent)',
+        pointerEvents: 'none',
+      }} />
 
-        {/* Label */}
-        <span style={{
-          fontSize: w < 55 ? '0.82rem' : '0.95rem', fontWeight: 900,
-          color: occupied ? s.text : '#9ca3af',
-          lineHeight: 1, fontFamily: F,
-          textShadow: occupied ? '0 1px 3px rgba(0,0,0,.3)' : 'none',
-          position: 'relative', zIndex: 1,
-        }}>
-          {key}
-        </span>
+      <span style={{ fontSize: w < 55 ? 14 : 18, fontWeight: 900, color: colors.numColor, lineHeight: 1, position: 'relative', zIndex: 1, textShadow: occupied ? '0 1px 2px rgba(0,0,0,.2)' : 'none' }}>
+        {key}
+      </span>
 
-        {occupied ? (
-          <>
-            <span style={{
-              fontFamily: MONO, fontSize: w < 55 ? '0.7rem' : '0.8rem',
-              fontWeight: 800, color: 'rgba(255,255,255,.95)', lineHeight: 1, marginTop: 2,
-              textShadow: '0 1px 3px rgba(0,0,0,.3)',
-              position: 'relative', zIndex: 1,
-            }}>
-              ${Math.round(order.totalAmount || 0).toLocaleString('es-CL')}
-            </span>
-            <span style={{
-              fontSize: '0.6rem', fontWeight: 700,
-              color: 'rgba(255,255,255,.7)', lineHeight: 1, marginTop: 1,
-              fontFamily: F, position: 'relative', zIndex: 1,
-            }}>
-              <LiveClock since={order.createdAt} />
-            </span>
-          </>
-        ) : (
-          <span style={{
-            fontSize: '0.58rem', fontWeight: 600,
-            color: '#6b7280', lineHeight: 1, marginTop: 2,
-            fontFamily: F, position: 'relative', zIndex: 1,
-          }}>Libre</span>
-        )}
-      </div>
+      {occupied ? (
+        <>
+          <span style={{ fontFamily: MONO, fontSize: w < 55 ? 10 : 11, fontWeight: 700, color: colors.priceColor, lineHeight: 1, marginTop: 3, position: 'relative', zIndex: 1 }}>
+            ${Math.round(order.totalAmount || 0).toLocaleString('es-CL')}
+          </span>
+          <span style={{ fontSize: 10, fontWeight: 600, color: colors.timeColor, lineHeight: 1, marginTop: 2, fontFamily: MONO, position: 'relative', zIndex: 1 }}>
+            <LiveClock since={order.createdAt} />
+          </span>
+        </>
+      ) : (
+        <span style={{ fontSize: 10, fontWeight: 600, color: colors.text, lineHeight: 1, marginTop: 2, position: 'relative', zIndex: 1 }}>Libre</span>
+      )}
     </button>
   )
 }
@@ -297,13 +237,12 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
 
             return (
               <div key={table.id} style={{ position: 'absolute', left: pos.x, top: pos.y }}>
-                <Iso3DTable
+                <FloorTable
                   table={{ ...table, x: 0, y: 0 }}
                   style={style}
                   order={order}
                   isSelected={isSelected}
                   onClick={() => onMesaClick(table)}
-                  scale={scale}
                 />
               </div>
             )
