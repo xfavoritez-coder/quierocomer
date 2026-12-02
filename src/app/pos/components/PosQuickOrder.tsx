@@ -583,24 +583,20 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
       {/* Cart items */}
       <div>
         {cart.length === 0 ? (
-          /* Vacío: mesa recién abierta o pedido sin productos */
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '34px 20px 26px', borderRadius: 20, background: 'var(--surface)', boxShadow: '0 0 0 1px var(--line)' }}>
-            <div style={{ width: 64, height: 64, borderRadius: 20, background: '#fdf1e1', color: '#d97706', display: 'grid', placeItems: 'center', marginBottom: 14 }}>
-              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h2a2 2 0 0 0 2-2V2"/><path d="M6 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/></svg>
-            </div>
-            <div style={{ fontFamily: F, fontSize: 18, fontWeight: 800, color: 'var(--ink)', letterSpacing: '-.01em' }}>{isMesa ? 'La mesa está lista' : 'Pedido vacío'}</div>
-            <div style={{ fontFamily: F, fontSize: 14, color: 'var(--ink-3)', marginTop: 6, lineHeight: 1.45, maxWidth: 260 }}>
-              {isMobile
-                ? (isMesa ? 'Agrega lo que pidieron y envíalo a cocina.' : 'Agrega los productos del pedido.')
-                : (isMesa ? 'Elige a la derecha lo que pidieron y envíalo a cocina.' : 'Elige los productos a la derecha.')}
-            </div>
+          /* Vacío: solo el botón y una línea de ayuda (sin tarjeta ni ícono) */
+          <div style={{ paddingTop: 4 }}>
             {isMobile && (
               <button onClick={() => setView('products')}
-                style={{ marginTop: 18, padding: '14px 22px', borderRadius: 14, border: 'none', background: AMBER, color: '#fff', fontFamily: F, fontSize: 15, fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8, boxShadow: `0 10px 24px -10px ${AMBER}` }}>
+                style={{ width: '100%', padding: '15px', borderRadius: 16, border: 'none', background: AMBER, color: '#fff', fontFamily: F, fontSize: 16, fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, boxShadow: `0 8px 20px -12px ${AMBER}` }}>
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
                 Agregar productos
               </button>
             )}
+            <div style={{ fontFamily: F, fontSize: 13.5, color: 'var(--ink-3)', textAlign: 'center', marginTop: isMobile ? 12 : 8 }}>
+              {isMobile
+                ? (isMesa ? 'Aún no hay productos en esta mesa' : 'Aún no hay productos en el pedido')
+                : 'Elige los productos a la derecha'}
+            </div>
           </div>
         ) : (
           <>
@@ -887,17 +883,23 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       {/* Pestañas arriba (debajo del encabezado): así abajo queda libre para "Enviar a cocina" */}
       <div role="tablist" style={{ display: 'flex', gap: 4, padding: 4, marginBottom: 12, borderRadius: 14, background: '#ebe9e4', flexShrink: 0 }}>
-        {([['order', `Pedido${cartCount > 0 ? ` · ${cartCount}` : ''}`], ['products', 'Productos']] as const).map(([v, label]) => {
+        {([['order', 'Pedido'], ['products', 'Productos']] as const).map(([v, label]) => {
           const on = view === v
           return (
             <button key={v} role="tab" aria-selected={on} onClick={() => setView(v)}
               style={{
                 flex: 1, padding: '10px 8px', borderRadius: 11, border: 'none', cursor: 'pointer',
-                fontFamily: F, fontSize: 14, fontWeight: 700,
+                fontFamily: F, fontSize: 14, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
                 background: on ? '#fff' : 'transparent', color: on ? 'var(--ink)' : 'var(--ink-2)',
                 boxShadow: on ? '0 1px 3px rgba(0,0,0,.1)' : 'none',
               }}
-            >{label}</button>
+            >
+              {label}
+              {/* Cantidad como globito neutro (tipo notificación) */}
+              {v === 'order' && cartCount > 0 && (
+                <span aria-label={`${cartCount} productos`} style={{ minWidth: 20, height: 20, padding: '0 6px', borderRadius: 99, display: 'inline-grid', placeItems: 'center', boxSizing: 'border-box', fontSize: 11.5, fontWeight: 800, fontVariantNumeric: 'tabular-nums', lineHeight: 1, background: on ? '#ebe9e4' : '#fff', color: 'var(--ink)' }}>{cartCount}</span>
+              )}
+            </button>
           )
         })}
       </div>
