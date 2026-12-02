@@ -26,6 +26,23 @@ export const runtime = "nodejs";
 
 const ONLINE_METHODS = ["webpay", "flow", "mercadopago", "tuu"];
 
+// Firma estable de un carrito (nombre+cantidad+opciones de cada ítem, normalizado e
+// independiente del orden) para detectar un pedido IDÉNTICO. Funciona tanto con los
+// `storedItems` recién armados como con el JSON `items` de un pedido ya guardado.
+function cartSignature(items: unknown): string {
+  const arr = Array.isArray(items) ? items : [];
+  return arr
+    .map((raw) => {
+      const it = (raw ?? {}) as { name?: string; dishName?: string; quantity?: number; options?: { value?: string }[] };
+      const name = String(it.name ?? it.dishName ?? "").trim().toLowerCase();
+      const qty = Number(it.quantity) || 0;
+      const opts = Array.isArray(it.options) ? it.options.map((o) => String(o?.value ?? "").trim().toLowerCase()).sort().join(",") : "";
+      return `${name}|${qty}|${opts}`;
+    })
+    .sort()
+    .join(";");
+}
+
 interface CartItemIn {
   product_id: string;
   name: string;
@@ -49,9 +66,9 @@ interface CartItemIn {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { restaurantSlug, restaurantId, customerName, customerPhone, customerEmail, orderType, deliveryAddress, deliveryAddressParts, deliveryZone, deliveryLat, deliveryLng, items, notes, customerNote, paymentMethod, couponCode, scheduledFor, fromApp, guestId } = body as {
+    const { restaurantSlug, restaurantId, customerName, customerPhone, customerEmail, orderType, deliveryAddress, deliveryAddressParts, deliveryZone, deliveryLat, deliveryLng, items, notes, customerNote, paymentMethod, couponCode, scheduledFor, fromApp, guestId, confirmDuplicate } = body as {
       restaurantSlug?: string; restaurantId?: string; customerName?: string; customerPhone?: string; customerEmail?: string;
-      orderType?: string; deliveryAddress?: string; deliveryAddressParts?: Record<string, string> | null; deliveryZone?: string; deliveryLat?: number; deliveryLng?: number; items?: CartItemIn[]; notes?: string; customerNote?: string; paymentMethod?: string; couponCode?: string; scheduledFor?: string; fromApp?: boolean; guestId?: string;
+      orderType?: string; deliveryAddress?: string; deliveryAddressParts?: Record<string, string> | null; deliveryZone?: string; deliveryLat?: number; deliveryLng?: number; items?: CartItemIn[]; notes?: string; customerNote?: string; paymentMethod?: string; couponCode?: string; scheduledFor?: string; fromApp?: boolean; guestId?: string; confirmDuplicate?: boolean;
     };
 
     if (!restaurantId && !restaurantSlug) return NextResponse.json({ error: "restaurante requerido" }, { status: 400 });
@@ -279,6 +296,43 @@ export async function POST(req: NextRequest) {
       promo_id: it.promo_id ?? null,
       options: it.options ?? [],
     }));
+
+    // ── Candado anti-doble-pedido ──
+    // Evita que el MISMO cliente envíe (y pague) un carrito IDÉNTICO dos veces en pocos
+    // minutos (doble submit / "creí que no pasó"). No aplica a pedidos programados ni si
+    // el cliente confirma explícitamente que quiere pedir otro igual (confirmDuplicate).
+    // Reintentos legítimos NO se bloquean: solo cuenta un pedido previo cuyo pago NO está
+    // fallido y que no fue cancelado.
+    const guardMin = store.duplicateGuardMinutes;
+    if (guardMin > 0 && !scheduledDate && confirmDuplicate !== true) {
+      const normPhone = normalizePhoneCL(customerPhone) || String(customerPhone).trim();
+      const sig = cartSignature(storedItems);
+      const since = new Date(Date.now() - guardMin * 60 * 1000);
+      const who: Array<{ customerPhone: string } | { guestId: string }> = [{ customerPhone: normPhone }];
+      if (guestId && typeof guestId === "string" && guestId.length > 10) who.push({ guestId });
+      const recents = await prisma.onlineOrder.findMany({
+        where: {
+          restaurantId: restaurant.id,
+          createdAt: { gte: since },
+          total,
+          paymentStatus: { not: "failed" },
+          status: { not: "CANCELLED" },
+          OR: who,
+        },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, orderNumber: true, items: true, paymentStatus: true, createdAt: true },
+        take: 10,
+      });
+      const dup = recents.find((o) => cartSignature(o.items) === sig);
+      if (dup) {
+        return NextResponse.json({
+          error: "Ya enviaste un pedido idéntico hace unos minutos. Si fue sin querer, no vuelvas a pagar.",
+          code: "DUPLICATE_ORDER",
+          existingOrderNumber: dup.orderNumber ?? null,
+          existingPaid: dup.paymentStatus === "paid",
+        }, { status: 409 });
+      }
+    }
 
     const order = await prisma.onlineOrder.create({
       data: {

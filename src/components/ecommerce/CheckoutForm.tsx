@@ -400,7 +400,7 @@ export default function CheckoutForm({ tenant, basePath }: { tenant: StoreTenant
     setCouponBusy(false);
   }
 
-  async function placeOrder() {
+  async function placeOrder(confirmDuplicate = false) {
     if (!isValid || sending) return;
     if (isDelivery && !deliveryAddress?.address) { toast.error("Falta la dirección de entrega"); return; }
     if (accom.pending.length > 0) { toast.error(`Indica tu preferencia para: ${accom.pending.join(", ")}`); return; }
@@ -429,9 +429,20 @@ export default function CheckoutForm({ tenant, basePath }: { tenant: StoreTenant
           scheduledFor: scheduleMode === "scheduled" && scheduledIso ? scheduledIso : null,
           fromApp: isInApp(),
           guestId: getGuestId(),
+          confirmDuplicate: confirmDuplicate || undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
+      // Candado anti-doble-pedido: el servidor detectó un pedido idéntico reciente del
+      // mismo cliente. Confirmamos si de verdad quiere pedir otro igual y reintentamos.
+      if (res.status === 409 && data.code === "DUPLICATE_ORDER") {
+        setSending(false);
+        const num = data.existingOrderNumber ? ` (#${data.existingOrderNumber})` : "";
+        const paidTxt = data.existingPaid ? "Ese pedido ya está pagado y en preparación. " : "";
+        const ok = window.confirm(`Ya enviaste un pedido idéntico hace unos minutos${num}. ${paidTxt}¿Seguro que quieres hacer OTRO pedido igual?`);
+        if (ok) return placeOrder(true);
+        return;
+      }
       if (!res.ok || !data.ok) {
         if (data.couponInvalid) { setCoupon(null); setCouponCode(""); } // quitar cupón que el servidor rechazó
         toast.error(data.error || "No se pudo crear el pedido");
@@ -822,7 +833,7 @@ export default function CheckoutForm({ tenant, basePath }: { tenant: StoreTenant
           )}
 
           <button
-            onClick={placeOrder}
+            onClick={() => placeOrder()}
             disabled={!isValid || sending}
             className="w-full py-4 rounded-2xl text-white font-black text-sm transition hover:opacity-90 disabled:opacity-40 flex items-center justify-center gap-2 sticky bottom-3 lg:static shadow-lg"
             style={{ background: primaryColor }}
