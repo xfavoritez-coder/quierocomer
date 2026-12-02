@@ -2512,6 +2512,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
   const [discount, setDiscount] = useState<string>('')          // valor del descuento (según modo)
   const [discMode, setDiscMode] = useState<'clp' | 'pct'>('clp') // $ fijo o % del total
   const [discOnTip, setDiscOnTip] = useState(false)             // aplicar el descuento también a la propina (OFF por defecto)
+  const [discOpen, setDiscOpen] = useState(false)              // descuento colapsado por defecto (desplegable)
   const [sending, setSending] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
@@ -2674,7 +2675,19 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
   // descuento también se aplica a la propina. Resta al grandTotal.
   const descuentoBlock = (
     <div style={{ marginBottom: 10 }}>
-      <label className="pos-modal-label" style={{ marginTop: 0 }}>Descuento (opcional)</label>
+      {/* Encabezado desplegable: colapsado por defecto (el descuento no se usa siempre) */}
+      <button type="button" onClick={() => setDiscOpen((o) => !o)}
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', background: 'none', border: 'none', padding: '2px 0', cursor: 'pointer' }}>
+        <span className="pos-modal-label" style={{ marginTop: 0, marginBottom: 0 }}>
+          Descuento (opcional){orderDisc > 0 ? <span style={{ color: '#16a34a', fontWeight: 700 }}> · −{clp(orderDisc)}</span> : null}
+        </span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"
+          style={{ color: 'var(--ink-3)', flexShrink: 0, transition: 'transform .15s', transform: discOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+      {!discOpen ? null : (
+      <div style={{ marginTop: 8 }}>
       <div style={{ display: 'flex', gap: 8 }}>
         <input type="number" inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" style={{ ...fieldStyle, flex: 1 }} />
         <div style={{ display: 'flex', flexShrink: 0, borderRadius: 9, overflow: 'hidden', border: '1px solid var(--line)' }}>
@@ -2699,6 +2712,8 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
         <div style={{ marginTop: 6, fontSize: 12, color: '#16a34a', fontWeight: 700 }}>
           Descuento −{clp(orderDisc)}{discMode === 'pct' ? ` (${Math.min(discInput, 100)}%)` : ''}{tipDisc > 0 ? ` · propina −${clp(tipDisc)}` : ''}
         </div>
+      )}
+      </div>
       )}
     </div>
   )
