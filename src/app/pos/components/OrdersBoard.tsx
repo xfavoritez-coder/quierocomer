@@ -2511,7 +2511,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
   const [tip, setTip] = useState<string>('')
   const [discount, setDiscount] = useState<string>('')          // valor del descuento (según modo)
   const [discMode, setDiscMode] = useState<'clp' | 'pct'>('clp') // $ fijo o % del total
-  const [discOnTip, setDiscOnTip] = useState(true)              // aplicar el descuento también a la propina (ON por defecto)
+  const [discOnTip, setDiscOnTip] = useState(false)             // aplicar el descuento también a la propina (OFF por defecto)
   const [sending, setSending] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
