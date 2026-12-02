@@ -172,7 +172,9 @@ export function PedidosYaStatusPill({ order }: { order: { courier?: unknown; pya
   const delivered = /^(completed|delivered)$/i.test((c?.status || '').toString())
   const goingToCustomer = /picked_up|near_dropoff/i.test((c?.status || '').toString())
   const eta = etaLabel(goingToCustomer ? c?.dropoffEta : c?.pickupEta)
-  const text = !delivered && eta ? `${label} · ${eta}` : label
+  // Buscando: mostramos el proveedor ("Buscando PedidosYa"). El resto, el estado.
+  const lbl = label === 'Buscando repartidor' ? 'Buscando PedidosYa' : label
+  const text = !delivered && eta ? `${lbl} · ${eta}` : lbl
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: 5,

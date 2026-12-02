@@ -160,7 +160,9 @@ export function UberDirectStatusPill({ order }: { order: { courier?: unknown; op
   const delivered = /delivered/.test((c.status || '').toLowerCase())
   const goingToCustomer = /dropoff|pickup_complete/.test((c.status || '').toLowerCase())
   const eta = etaLabel(goingToCustomer ? c.eta : c.pickupEta)
-  const text = !delivered && eta ? `${label} · ${eta}` : label
+  // Buscando: mostramos el proveedor ("Buscando Uber"). El resto, el estado.
+  const lbl = label === 'Buscando repartidor' ? 'Buscando Uber' : label
+  const text = !delivered && eta ? `${lbl} · ${eta}` : lbl
 
   return (
     <span style={{

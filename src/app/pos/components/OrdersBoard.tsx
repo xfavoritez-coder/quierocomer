@@ -297,7 +297,7 @@ function PosCourierActions({ order, restaurantId, uberEnabled, pedidosyaEnabled,
     const enReparto = order.opsStage === 'out_for_delivery' || order.opsStage === 'delivered' || /picked_up|near_dropoff|dropoff|pickup_complete|completed|delivered/i.test(cStatus)
     if (enReparto) return null
     return (
-      <button onClick={cancel} disabled={busy} style={{ marginLeft: 'auto', flexShrink: 0, fontSize: 12, fontWeight: 700, padding: '5px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'transparent', color: 'var(--ink-3)', cursor: busy ? 'default' : 'pointer' }}>Cancelar {hasUber ? 'Uber' : 'PedidosYa'}</button>
+      <button onClick={cancel} disabled={busy} style={{ marginLeft: 'auto', flexShrink: 0, fontSize: 12, fontWeight: 700, padding: '5px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'transparent', color: 'var(--ink-3)', cursor: busy ? 'default' : 'pointer' }}>Cancelar</button>
     )
   }
 
