@@ -224,7 +224,7 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
                 {showMeta && (
                   // Debajo del número: personas y luego tiempo, centrados
                   <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, marginTop: Math.round(base * 0.05), fontSize: fM, fontWeight: 700, lineHeight: 1, opacity: 0.92, whiteSpace: 'nowrap' }}>
-                    {meta?.covers ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><PersonIcon s={fM} />{meta.covers}</span> : null}
+                    {meta?.covers ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, background: '#fff', color: meta?.billRequestedAt ? '#1D4FB8' : '#C46A00', borderRadius: 99, padding: `${fM * 0.18}px ${fM * 0.6}px ${fM * 0.18}px ${fM * 0.45}px`, fontWeight: 800, marginBottom: 2, boxShadow: '0 2px 6px -2px rgba(0,0,0,.18)' }}><PersonIcon s={fM} />{meta.covers}</span> : null}
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><ClockIcon s={fM} /><LiveTime since={order.createdAt} /></span>
                   </span>
                 )}

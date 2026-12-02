@@ -491,3 +491,6 @@
 /* Dividir / unir */
 .pos-salon-mini{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-family:var(--sans);font-size:11px;font-weight:600;color:var(--ink-3)}
 .pos-salon-mini.merge{border-color:#22c55e44;background:#22c55e14;color:#16a34a}
+/* Personas: etiqueta blanca tipo notificación, número del color de la mesa */
+.pos-salon-table.occ .pers{background:#fff;color:#C46A00;border-radius:99px;padding:2px 8px 2px 6px;font-weight:800;margin-bottom:2px;box-shadow:0 2px 6px -2px rgba(0,0,0,.18)}
+.pos-salon-table.occ.bill .pers{color:#1D4FB8}

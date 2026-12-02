@@ -668,7 +668,7 @@ export default function PosHomePage() {
               <span className="n">{shown}</span>
               <span className="meta">
                 {covers ? (
-                  <span className="mi">
+                  <span className="mi pers">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M20 20c0-4.418-3.582-8-8-8s-8 3.582-8 8h16z"/></svg>
                     {covers}
                   </span>
