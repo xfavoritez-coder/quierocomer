@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import { emitBoletaForPosOrder } from "@/lib/sharkpos/emit-sale";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
 import { syncOnlineOrderFromPos } from "@/lib/ecommerce/syncOnlineFromPos";
@@ -232,6 +233,21 @@ export async function PATCH(req: NextRequest) {
   const id = (body?.id || "").toString();
   if (!restaurantId || !id) return NextResponse.json({ error: "Faltan datos" }, { status: 400 });
   if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+
+  // ── Mesa: "pidió la cuenta" (marca/desmarca). Se guarda en rawPayload.mesa.billRequestedAt;
+  // el plano de mesas la pinta azul. Sin cambios de schema. ──
+  if (body?.action === "billRequest") {
+    const order = await prisma.posOrder.findUnique({ where: { id }, select: { restaurantId: true, rawPayload: true } });
+    if (!order || order.restaurantId !== restaurantId) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+    const raw = (order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload) ? order.rawPayload : {}) as Record<string, unknown>;
+    const mesa = (raw.mesa && typeof raw.mesa === "object" && !Array.isArray(raw.mesa) ? raw.mesa : {}) as Record<string, unknown>;
+    const requested = body?.requested !== false;
+    const updated = await prisma.posOrder.update({
+      where: { id },
+      data: { rawPayload: { ...raw, mesa: { ...mesa, billRequestedAt: requested ? new Date().toISOString() : null } } as Prisma.InputJsonValue },
+    });
+    return NextResponse.json({ order: updated });
+  }
 
   // ── Cobro desde el POS (chips Delivery/Retiro) ──────────────────────
   // Registra el pago sobre el PosOrder usando los campos existentes (sin tocar

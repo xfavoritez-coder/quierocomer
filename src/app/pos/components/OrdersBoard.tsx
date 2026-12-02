@@ -1010,10 +1010,25 @@ export function OrderDetailPanel({
 
   const orderLabel = order.orderReference ?? (order.dailyNumber != null ? String(order.dailyNumber) : order.id.slice(-6))
 
+  // Mesa: "pidió la cuenta" (la pinta azul en el plano). Se marca al imprimir la precuenta de la mesa.
+  const billRequestedAt = isDineIn && order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload)
+    ? ((order.rawPayload as Record<string, any>).mesa?.billRequestedAt as string | null | undefined) : null
+  const [billReq, setBillReq] = useState<{ id: string; on: boolean } | null>(null)
+  const billOn = billReq?.id === order.id ? billReq.on : !!billRequestedAt
+  const setBillRequested = async (on: boolean) => {
+    setBillReq({ id: order.id, on })
+    try {
+      const res = await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId: order._branchId || restaurantId, id: order.id, action: 'billRequest', requested: on }) })
+      if (!res.ok) throw new Error()
+      onRefresh?.()
+    } catch { setBillReq({ id: order.id, on: !on }) }
+  }
+
   const handlePrint = async (kind: 'ticket' | 'kitchen' | 'precuenta') => {
     setPrintOpen(false); setPrinting(kind); setPrintMsg(null)
     const rid = order._branchId || restaurantId
     let r: { ok: boolean; error?: string }
+    if (kind === 'precuenta' && isDineIn && !billOn) void setBillRequested(true)
     if (kind === 'precuenta') {
       // Precuenta para garzones (tipo "Consumo" de Toteat): subtotal + propina sugerida
       // (10%) + total con propina. Si ESTE equipo tiene agente local, imprime directo;
@@ -1482,6 +1497,7 @@ export function OrderDetailPanel({
             Agregar productos
           </button>
         )}
+
 
         {/* Acciones: Cobrar + Imprimir + Anular */}
         <div style={{ borderTop: '1px solid var(--line)', paddingTop: 12, marginTop: 4, display: 'flex', flexDirection: 'column', gap: 8 }}>

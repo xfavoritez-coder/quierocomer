@@ -643,7 +643,7 @@ export default function PosHomePage() {
     const order = mesaOrderByLabel.get(key)
     const occupied = !!order
     const isSelected = isDesktop && mesaCuenta?.key === key
-    const mesaMeta = (order?.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? (order.rawPayload as Record<string, any>).mesa : null) as { covers?: number; garzon?: string } | null
+    const mesaMeta = (order?.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? (order.rawPayload as Record<string, any>).mesa : null) as { covers?: number; garzon?: string; billRequestedAt?: string | null } | null
     const covers = mesaMeta?.covers
     const canSplit = !occupied && (table as any).splittable && !(table as any).split_from
     const canMerge = !occupied && !!(table as any).split_from
@@ -654,7 +654,7 @@ export default function PosHomePage() {
     return (
       <div key={table.id} className="pos-salon-cell">
         <button
-          className={`pos-salon-table${round ? ' round' : ''}${occupied ? ' occ' : ' free'}${isSelected ? ' sel' : ''}`}
+          className={`pos-salon-table${round ? ' round' : ''}${occupied ? (mesaMeta?.billRequestedAt ? ' occ bill' : ' occ') : ' free'}${isSelected ? ' sel' : ''}`}
           onClick={(e) => { e.stopPropagation(); handleMesaClick(table) }}
           aria-label={occupied ? `Mesa ${key}, ${total}` : `Mesa ${key}, libre`}
         >
