@@ -60,6 +60,7 @@ const CSS = `
   .card .items{ list-style:none; margin:12px 0 0; padding:12px 0 0; border-top:1px dashed #8a97ad; }
   .card .items li{ color:#000; font-size:16px; font-weight:600; line-height:1.3; margin:0 0 5px; padding-left:19px; position:relative; }
   .card .items li strong{ font-weight:800; }
+  .card .items li .note{ display:block; margin-top:3px; font-size:15px; font-weight:800; color:#9a3412; background:#fff7ed; border-left:3px solid #f97316; padding:3px 8px; line-height:1.3; }
   .card .items li:before{ content:""; position:absolute; left:0; top:7px; width:7px; height:7px; background:#475569; }
   .card.a-yellow .items li:before{ background:#f59e0b; }
   .card.a-red .items li:before{ background:#f97316; }
@@ -108,7 +109,7 @@ const JS = `
     var items = '';
     if(o.lines && o.lines.length){
       items = '<ul class="items">';
-      for(var i=0;i<o.lines.length;i++){ var L=o.lines[i]; items += '<li><strong>'+esc(L.t)+'</strong>'+esc(L.m)+'</li>'; }
+      for(var i=0;i<o.lines.length;i++){ var L=o.lines[i]; items += '<li><strong>'+esc(L.t)+'</strong>'+esc(L.m)+(L.c?'<span class="note">\\uD83D\\uDCDD '+esc(L.c)+'</span>':'')+'</li>'; }
       items += '</ul>';
     }
     var doneT = (completed && o.doneHM) ? '<div class="done-t">Completado '+esc(o.doneHM)+'</div>' : '';

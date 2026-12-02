@@ -35,12 +35,24 @@ export async function resolveKdsRestaurant(token: string): Promise<KdsRestaurant
 
 const BAN = ["delivery", "envío", "envio", "costo", "fee", "cargo", "tarifa", "propina", "tip", "vuelto", "cambio", "descuento", "discount", "cupón", "cupon", "servicio", "service", "impuesto", "tax", "total"];
 const nameOf = (it: any): string => String(it?.productName ?? it?.name ?? it?.dishName ?? it?.description ?? it?.title ?? "").trim();
+// Modificador: string suelto (espejo de ecommerce guarda `options` como strings) u objeto.
+const modName = (m: any): string =>
+  typeof m === "string" ? m.trim() : String(m?.optionName ?? m?.name ?? m?.title ?? m?.label ?? m?.value ?? "").trim();
+// Comentario/nota por producto (las fuentes varían: note/comment y variantes ES).
+const commentOf = (it: any): string => {
+  for (const k of ["note", "comment", "notes", "observation", "observations", "comentario", "nota", "specialInstructions", "instructions"]) {
+    const v = it?.[k];
+    if (typeof v === "string" && v.trim()) return v.trim();
+  }
+  return "";
+};
 
-// Línea de cocina: `t` = "N × Producto" (va en negrita), `m` = " (modificadores)".
-export interface KdsLine { t: string; m: string }
+// Línea de cocina: `t` = "N × Producto" (va en negrita), `m` = " (modificadores)",
+// `c` = comentario por producto (nota del cliente/cajero), si lo hay.
+export interface KdsLine { t: string; m: string; c: string }
 
-// Devuelve las líneas de cocina (producto + modificadores), uniendo los extras de
-// Toteat (isExtra + referenceLine) y los modificadores anidados, agrupando iguales.
+// Devuelve las líneas de cocina (producto + modificadores + comentario), uniendo los
+// extras de Toteat (isExtra + referenceLine) y los modificadores anidados, agrupando iguales.
 export function kitchenLines(items: any): KdsLine[] {
   const arr = Array.isArray(items) ? items : [];
   const extrasByRef = new Map<number, string[]>();
@@ -51,7 +63,7 @@ export function kitchenLines(items: any): KdsLine[] {
       if (!Number.isNaN(ref) && nm) { if (!extrasByRef.has(ref)) extrasByRef.set(ref, []); extrasByRef.get(ref)!.push(nm); }
     }
   }
-  const rows: { qty: number; name: string; mods: string }[] = [];
+  const rows: { qty: number; name: string; mods: string; comment: string }[] = [];
   for (const it of arr) {
     if (!it || typeof it !== "object" || it.isExtra) continue;
     const name = nameOf(it);
@@ -63,22 +75,22 @@ export function kitchenLines(items: any): KdsLine[] {
     if (!Number.isNaN(ln) && extrasByRef.has(ln)) mods.push(...extrasByRef.get(ln)!);
     for (const k of ["modifiers", "selectedOptions", "extras", "options", "additions"]) {
       if (Array.isArray(it[k])) for (const m of it[k]) {
-        const mn = String(m?.optionName ?? m?.name ?? m?.title ?? m?.label ?? m?.value ?? "").trim();
+        const mn = modName(m);
         if (mn) mods.push(mn);
       }
     }
-    rows.push({ qty, name, mods: mods.length ? ` (${mods.join(", ")})` : "" });
+    rows.push({ qty, name, mods: mods.length ? ` (${mods.join(", ")})` : "", comment: commentOf(it) });
   }
-  // Agrupa productos idénticos (nombre + modificadores) sumando cantidades.
-  const grouped = new Map<string, { qty: number; name: string; mods: string }>();
+  // Agrupa productos idénticos (nombre + modificadores + comentario) sumando cantidades.
+  const grouped = new Map<string, { qty: number; name: string; mods: string; comment: string }>();
   const order: string[] = [];
   for (const li of rows) {
-    const key = li.name + "||" + li.mods;
+    const key = li.name + "||" + li.mods + "||" + li.comment;
     const g = grouped.get(key);
     if (g) g.qty += li.qty;
     else { grouped.set(key, { ...li }); order.push(key); }
   }
-  return order.map((k) => { const g = grouped.get(k)!; return { t: `${g.qty} × ${g.name}`, m: g.mods }; });
+  return order.map((k) => { const g = grouped.get(k)!; return { t: `${g.qty} × ${g.name}`, m: g.mods, c: g.comment }; });
 }
 
 function tipo(o: any): { cls: string; text: string } {
