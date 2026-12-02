@@ -20,6 +20,8 @@ interface StoredItem {
   unit_price?: number; unitTotal?: number; price?: number;
   options?: StoredItemOpt[]; selectedOptions?: StoredItemOpt[];
   comment?: string; note?: string;
+  // Carta compartida: marca dueña del ítem (para el/los pill(s) multimarca de la tarjeta).
+  menuRestaurantId?: string | null; menuBrandName?: string | null; menuBrandLogo?: string | null;
 }
 
 /** Espeja un OnlineOrder (ecommerce/manual) al Centro de pedidos como PosOrder,
@@ -101,6 +103,10 @@ export async function mirrorOnlineOrderToCentro(orderId: string, channel: "web" 
         // eso no salían en el Centro de pedidos ni en la comanda).
         options: (it.options ?? it.selectedOptions ?? []).map((o) => o?.value || o?.optionName).filter(Boolean),
         note: it.comment || it.note || undefined,
+        // Carta compartida: conservar la marca dueña del ítem (pill multimarca en la tarjeta).
+        menuRestaurantId: it.menuRestaurantId ?? null,
+        menuBrandName: it.menuBrandName ?? null,
+        menuBrandLogo: it.menuBrandLogo ?? null,
       }))
     : [];
 
