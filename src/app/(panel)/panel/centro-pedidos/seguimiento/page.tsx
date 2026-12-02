@@ -10,12 +10,11 @@ const FB = "var(--font-body)";
 const ACCENT = "#F4A623";
 const GREEN = "#22c55e", BLUE = "#3b82f6", RED = "#ef4444", GRAY = "#9ca3af", PURPLE = "#7c3aed";
 
-// Marca del repartidor externo → color + monograma para el pin del mapa, para
-// distinguir a simple vista Uber / PedidosYa del repartidor propio.
-function courierBrand(courierName: string | null | undefined): { provider: "pedidosya" | "uber"; color: string; label: string } | null {
+// Marca del repartidor externo → proveedor + color, para pintar su LOGO en el pin.
+function courierBrand(courierName: string | null | undefined): { provider: "pedidosya" | "uber"; color: string } | null {
   const s = (courierName || "").toLowerCase();
-  if (s.includes("pedidos")) return { provider: "pedidosya", color: "#E4002B", label: "Py" };
-  if (s.includes("uber")) return { provider: "uber", color: "#0a0a0a", label: "U" };
+  if (s.includes("pedidos")) return { provider: "pedidosya", color: "#E4002B" };
+  if (s.includes("uber")) return { provider: "uber", color: "#0a0a0a" };
   return null;
 }
 const ORANGE = "#f97316", YELLOW = "#f59e0b";
@@ -55,17 +54,27 @@ function agoLabel(iso: string | null): { text: string; stale: boolean; none: boo
   return { text: `hace ${Math.round(m / 60)} h`, stale, none: false };
 }
 
-// Marcador de repartidor: su FOTO (círculo con anillo de color) si la tiene; si no,
-// un pin con la inicial de su nombre en mayúscula.
-function driverIconHtml(name: string | null, color: string, photo?: string | null, brandLabel?: string | null) {
-  if (photo && !brandLabel) {
+// Marcador de repartidor. Externo → LOGO de la marca (Uber/PedidosYa). Propio →
+// su foto (círculo con anillo) o la inicial. Si el pedido ya va en camino, lleva
+// un emoji de cajita 📦 en la esquina. Todo en un contenedor 40x40 anclado al centro.
+function driverIconHtml(opts: { name?: string | null; color: string; photo?: string | null; provider?: "uber" | "pedidosya" | null; carrying?: boolean }) {
+  const { name, color, photo, provider, carrying } = opts;
+  let inner: string;
+  if (provider === "uber") {
+    // Logo Uber: wordmark blanco sobre negro (su marca es el wordmark).
+    inner = `<div style="width:34px;height:34px;border-radius:9px;background:#0a0a0a;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center"><span style="color:#fff;font-weight:700;font-size:11.5px;letter-spacing:-.3px;font-family:Helvetica,Arial,sans-serif">Uber</span></div>`;
+  } else if (provider === "pedidosya") {
+    // Logo PedidosYa: scooter blanco sobre rojo (su ícono de marca).
+    inner = `<div style="width:34px;height:34px;border-radius:9px;background:#E4002B;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.3"/><circle cx="18" cy="18" r="2.3"/><path d="M8.3 18h6.7l1.3-6H19"/><path d="M15 12l-1.6-5H11"/></svg></div>`;
+  } else if (photo) {
     const src = encodeURI(photo);
-    return `<div style="width:36px;height:36px;border-radius:50%;background:#fff center/cover no-repeat;background-image:url('${src}');box-shadow:0 2px 6px rgba(0,0,0,.35);border:3px solid ${color}"></div>`;
+    inner = `<div style="width:36px;height:36px;border-radius:50%;background:#fff center/cover no-repeat;background-image:url('${src}');box-shadow:0 2px 6px rgba(0,0,0,.35);border:3px solid ${color}"></div>`;
+  } else {
+    const initial = (name || "R").trim().charAt(0).toUpperCase();
+    inner = `<div style="width:34px;height:34px;border-radius:50%;background:${color};box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;border:2px solid #fff"><span style="color:#fff;font-weight:800;font-family:sans-serif;font-size:14px">${initial}</span></div>`;
   }
-  // Marca (Py/U) en vez de la inicial del repartidor → identifica Uber/PedidosYa.
-  const text = brandLabel || (name || "R").trim().charAt(0).toUpperCase();
-  const fontSize = brandLabel && brandLabel.length > 1 ? 12.5 : 14;
-  return `<div style="width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${color};box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;border:2px solid #fff"><span style="transform:rotate(45deg);color:#fff;font-weight:800;font-family:sans-serif;font-size:${fontSize}px;letter-spacing:-.5px">${text}</span></div>`;
+  const box = carrying ? `<span style="position:absolute;top:-5px;right:-5px;font-size:16px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))">📦</span>` : "";
+  return `<div style="position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center">${inner}${box}</div>`;
 }
 
 // Pin de la casa del cliente: círculo del color de la etapa/antigüedad con el
@@ -191,6 +200,10 @@ export default function SeguimientoPage() {
       mapRef.current = L.map("track-map", { zoomControl: true, attributionControl: false }).setView([-33.45, -70.66], 12);
       // Mapa en escala de grises (Esri Light Gray), sin API key.
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 16 }).addTo(mapRef.current);
+      // Pane propio para los repartidores, POR ENCIMA de las casas y sus tarjetas
+      // (tooltipPane=650) → el pin del repartidor nunca queda tapado.
+      mapRef.current.createPane("drivers");
+      const dp = mapRef.current.getPane("drivers"); if (dp) dp.style.zIndex = "680";
     }
     const map = mapRef.current;
     const seen = new Set<string>();
@@ -219,16 +232,17 @@ export default function SeguimientoPage() {
       const m = markersRef.current[o.id] || (markersRef.current[o.id] = {});
       const brand = courierBrand(o.courierName);
       const color = brand ? brand.color : (o.courierName ? PURPLE : BLUE);
+      // ¿Ya va en camino con el pedido? (retiró / en reparto) → cajita 📦 en el pin.
+      const carrying = o.opsStage === "out_for_delivery";
       if (o.driverLat != null && o.driverLng != null) {
         pts.push([o.driverLat, o.driverLng]);
-        // Externo (Uber/PedidosYa) → pin de marca (color + monograma). Propio → foto o inicial.
-        const icon = brand
-          ? L.divIcon({ html: driverIconHtml(o.driverName, brand.color, undefined, brand.label), className: "", iconSize: [34, 34], iconAnchor: [17, 34] })
-          : o.driverPhoto
-          ? L.divIcon({ html: driverIconHtml(o.driverName, color, o.driverPhoto), className: "", iconSize: [36, 36], iconAnchor: [18, 18] })
-          : L.divIcon({ html: driverIconHtml(o.driverName, color), className: "", iconSize: [34, 34], iconAnchor: [17, 34] });
+        // Externo → LOGO de la marca; propio → foto o inicial. Siempre con 📦 si va en camino.
+        const icon = L.divIcon({
+          html: driverIconHtml({ name: o.driverName, color, photo: brand ? undefined : o.driverPhoto, provider: brand?.provider ?? null, carrying }),
+          className: "", iconSize: [40, 40], iconAnchor: [20, 20],
+        });
         const tipName = brand ? `${o.courierName}${o.driverName ? ` · ${o.driverName}` : ""}` : (o.driverName || "Repartidor");
-        if (!m.driver) m.driver = L.marker([o.driverLat, o.driverLng], { icon }).addTo(map).bindTooltip(tipName, { direction: "top", offset: [0, -34] });
+        if (!m.driver) m.driver = L.marker([o.driverLat, o.driverLng], { icon, pane: "drivers", zIndexOffset: 1000 }).addTo(map).bindTooltip(tipName, { direction: "top", offset: [0, -22] });
         else { m.driver.setLatLng([o.driverLat, o.driverLng]); m.driver.setIcon(icon); m.driver.setTooltipContent(tipName); }
       }
       // La casa del cliente solo para pedidos delivery con coordenadas.
