@@ -499,3 +499,13 @@
 /* Dividir / unir */
 .pos-salon-mini{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-family:var(--sans);font-size:11px;font-weight:600;color:var(--ink-3)}
 .pos-salon-mini.merge{border-color:#22c55e44;background:#22c55e14;color:#16a34a}
+/* Mesa cuadrada ocupada: contenido centrado (como las redondas) */
+.pos-salon-table.occ:not(.round){align-items:center;justify-content:center;text-align:center;gap:0}
+.pos-salon-table.occ:not(.round) .row{justify-content:center;gap:7px}
+.pos-salon-table.occ:not(.round) .st{align-self:center}
+.pos-salon-table.occ:not(.round) .ft{margin-top:6px;justify-content:center;max-width:100%}
+.pos-salon-table.occ:not(.round){padding:6px 8px}
+.pos-salon-table.occ:not(.round) .p{margin-top:1px}
+.pos-salon-table.occ:not(.round) .st{margin-top:4px}
+.pos-salon-table.occ:not(.round) .ft{margin-top:4px}
+.pos-salon-table{overflow:hidden}
