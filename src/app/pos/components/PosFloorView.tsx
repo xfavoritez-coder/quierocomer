@@ -176,15 +176,12 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
             const X = table.x - box.x - grow / 2, Y = table.y - box.y - grow / 2
             const inner = (style.shape === 'round' ? base * 0.8 : style.w) - 10
             const fit = (want: number, chars: number) => Math.min(want, inner / (chars * 0.6))
-            const totalTxt = occupied ? `$${Math.round(order.totalAmount || 0).toLocaleString('es-CL')}` : ''
             // Tamaños pensados EN PANTALLA (legibles), pasados a unidades del plano (÷ scale)
             const fN = Math.min(Math.max(26 / scale, base * 0.32), base * 0.42)
-            const fT = fit(Math.max(15 / scale, base * 0.17), totalTxt.length + (meta?.covers && style.shape !== 'round' ? 3 : 0))
-            const fM = Math.min(Math.max(12 / scale, base * 0.12), base * 0.17)
-            // Cuadrada con espacio suficiente en pantalla: diseño en esquinas. Si no, centrado.
-            const corner = occupied && style.shape !== 'round' && base * scale >= 92
-            const showTotal = occupied && fT * scale >= 10 && fN + fT + 6 <= base - 4
-            const showMeta = showTotal && fN + fT + fM + 10 <= base - 2
+            const isRound = style.shape === 'round'
+            // En la redonda solo cabe el tiempo; en la cuadrada, tiempo + personas
+            const fM = fit(Math.min(Math.max(12.5 / scale, base * 0.13), base * 0.18), meta?.covers && !isRound ? 11 : 7)
+            const showMeta = occupied && fM * scale >= 9.5 && fN + fM + 8 <= base
 
             return (
               <div key={table.id} style={{ display: 'contents' }}>
@@ -218,36 +215,15 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
                   textAlign: 'center',
                 }}
               >
-                {corner ? (
-                  // Cuadrada grande: número arriba a la izquierda + tiempo en etiqueta; abajo monto y personas
-                  <span style={{ position: 'absolute', inset: 0, padding: Math.round(base * 0.1), display: 'flex', flexDirection: 'column', justifyContent: 'space-between', textAlign: 'left' }}>
-                    <span style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 3 }}>
-                      <span style={{ fontSize: fN * 1.1, fontWeight: 900, lineHeight: 0.95, letterSpacing: '-.04em' }}>{shown}</span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, padding: `${fM * 0.3}px ${fM * 0.55}px`, borderRadius: 99, background: 'rgba(255,255,255,.24)', fontSize: fM, fontWeight: 800, lineHeight: 1, whiteSpace: 'nowrap' }}>
-                        <ClockIcon s={fM} /><LiveTime since={order.createdAt} />
-                      </span>
-                    </span>
-                    <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 3 }}>
-                      <span style={{ fontSize: fT, fontWeight: 800, lineHeight: 1, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{totalTxt}</span>
-                      {meta?.covers ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontSize: fM, fontWeight: 700, opacity: 0.8 }}><PersonIcon s={fM} />{meta.covers}</span> : null}
-                    </span>
+                {/* Número grande y debajo tiempo + personas (sin monto) */}
+                <span style={{ fontSize: fN, fontWeight: 900, lineHeight: 1, letterSpacing: '-.03em', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {shown}
+                </span>
+                {showMeta && (
+                  <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: fM * 0.6, marginTop: Math.round(base * 0.07), fontSize: fM, fontWeight: 700, lineHeight: 1, opacity: 0.92, whiteSpace: 'nowrap' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><ClockIcon s={fM} /><LiveTime since={order.createdAt} /></span>
+                    {meta?.covers && !isRound ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><PersonIcon s={fM} />{meta.covers}</span> : null}
                   </span>
-                ) : (
-                  <>
-                    <span style={{ fontSize: fN, fontWeight: 900, lineHeight: 1, letterSpacing: '-.03em', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {shown}
-                    </span>
-                    {showTotal && (
-                      <span style={{ fontSize: fT, fontWeight: 800, lineHeight: 1, marginTop: Math.round(base * 0.06), fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-                        {totalTxt}
-                      </span>
-                    )}
-                    {showMeta && (
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 2, marginTop: Math.round(base * 0.05), fontSize: fM, fontWeight: 700, lineHeight: 1, opacity: 0.8, whiteSpace: 'nowrap' }}>
-                        <ClockIcon s={fM} /><LiveTime since={order.createdAt} />
-                      </span>
-                    )}
-                  </>
                 )}
               </button>
               {/* Dividir / unir (solo mesa libre): círculo chico en la esquina de la mesa, sin tapar a las vecinas */}
