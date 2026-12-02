@@ -180,3 +180,30 @@ export default function PedidosYaTracking({ order, restaurantId, ribbon = false 
     </div>
   )
 }
+
+/** Pill compacto del estado de PedidosYa para la tarjeta del board. Lee order.courier
+ *  (sin fetch; se refresca con el board) → muestra el estado REAL (Buscando repartidor /
+ *  Camino al local / En reparto / Entregado), no un genérico "en camino". */
+export function PedidosYaStatusPill({ order }: { order: { courier?: unknown; pyaShippingId?: string | null; opsStage?: string } }) {
+  if (!order.pyaShippingId) return null
+  const c = (order.courier && typeof order.courier === 'object' && !Array.isArray(order.courier)) ? (order.courier as PyaCourier) : null
+  let { label, color } = statusInfo(c?.status)
+  // Respaldo por si el webhook tarda: si el POS ya marcó out_for_delivery, es "En reparto".
+  if (order.opsStage === 'out_for_delivery' && !/picked_up|near_dropoff|completed|delivered/i.test((c?.status || '').toString())) {
+    label = 'En reparto'; color = '#3b82f6'
+  }
+  const delivered = /^(completed|delivered)$/i.test((c?.status || '').toString())
+  const goingToCustomer = /picked_up|near_dropoff/i.test((c?.status || '').toString())
+  const eta = etaLabel(goingToCustomer ? c?.dropoffEta : c?.pickupEta)
+  const text = !delivered && eta ? `${label} · ${eta}` : label
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: 5,
+      background: color + '18', color, border: `1px solid ${color}40`,
+      fontWeight: 700, fontSize: 12, borderRadius: 20, padding: '4px 10px',
+      flexShrink: 0, whiteSpace: 'nowrap',
+    }}>
+      <Motorbike size={13} strokeWidth={2} style={{ flexShrink: 0 }} /> {text}
+    </span>
+  )
+}

@@ -12,7 +12,7 @@ import { LiveClock, FrozenClock } from './OrderClock'
 import DelifastTracking, { DelifastStatusPill } from './DelifastTracking'
 import UberTracking from './UberTracking'
 import UberDirectTracking, { isUberDirectCourier, UberDirectStatusPill } from './UberDirectTracking'
-import PedidosYaTracking from './PedidosYaTracking'
+import PedidosYaTracking, { PedidosYaStatusPill } from './PedidosYaTracking'
 import { playDelifastWarning } from '../lib/orderSound'
 import { supabase } from '@/lib/supabase'
 import CustomerOrdersDrawer, { CustomerOrdersContent } from './CustomerOrdersDrawer'
@@ -290,11 +290,14 @@ function PosCourierActions({ order, restaurantId, uberEnabled, pedidosyaEnabled,
   if (!isDelivery || canceled) return null
 
   if (hasCourier) {
+    // El estado ya lo muestra el pill dedicado (UberDirect/PedidosYaStatusPill).
+    // Aquí solo el botón Cancelar, y se OCULTA una vez que el pedido está en
+    // reparto (el repartidor ya retiró → no se puede/ debe cancelar).
+    const cStatus = (order.courier && typeof order.courier === 'object' && !Array.isArray(order.courier)) ? String((order.courier as Record<string, unknown>).status || '') : ''
+    const enReparto = order.opsStage === 'out_for_delivery' || order.opsStage === 'delivered' || /picked_up|near_dropoff|dropoff|pickup_complete|completed|delivered/i.test(cStatus)
+    if (enReparto) return null
     return (
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginLeft: 'auto', flexShrink: 0 }}>
-        <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: hasUber ? '#111' : '#D52B1E', color: '#fff' }}>🛵 {hasUber ? 'Uber' : 'PedidosYa'} en camino</span>
-        <button onClick={cancel} disabled={busy} style={{ fontSize: 12, fontWeight: 700, padding: '5px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'transparent', color: 'var(--ink-3)', cursor: busy ? 'default' : 'pointer' }}>Cancelar</button>
-      </div>
+      <button onClick={cancel} disabled={busy} style={{ marginLeft: 'auto', flexShrink: 0, fontSize: 12, fontWeight: 700, padding: '5px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'transparent', color: 'var(--ink-3)', cursor: busy ? 'default' : 'pointer' }}>Cancelar {hasUber ? 'Uber' : 'PedidosYa'}</button>
     )
   }
 
@@ -745,9 +748,16 @@ function OrderCard({
                 onNoTracking={() => setDelifastNoTracking(true)}
               />
             )}
-            {/* Pill de estado Uber Direct — cuando el pedido lo lleva Uber Direct (lee order.courier). */}
-            {paid && order.isDelivery && isUberDirectDelivery && order.opsStage !== 'preparing' && order.opsStage !== 'delivered' && (
+            {/* Pill de estado Uber Direct — estado REAL del envío (lee order.courier);
+                visible desde que se solicita hasta que entrega. */}
+            {order.isDelivery && isUberDirectDelivery && order.opsStage !== 'delivered' && (
               <UberDirectStatusPill order={order} />
+            )}
+            {/* Pill de estado PedidosYa — estado REAL del envío (buscando / camino al
+                local / en reparto / entregado). Se muestra desde que se solicita (puede
+                seguir en preparación mientras busca repartidor). */}
+            {order.isDelivery && !!order.pyaShippingId && order.opsStage !== 'delivered' && (
+              <PedidosYaStatusPill order={order} />
             )}
             {/* Pill del repartidor PROPIO (app QuieroComer Delivery): muestra quién lleva el pedido
                 y su estado (en reparto / entregado). Se muestra también cuando ya fue entregado,
