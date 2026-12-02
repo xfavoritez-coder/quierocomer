@@ -803,19 +803,23 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
                     /* Desktop: card con foto grande */
                     <button key={p.id} onClick={() => hasModifiers ? setModProduct(p) : addToCart(p)}
                       style={{ display: 'flex', flexDirection: 'column', borderRadius: 12, border: qty > 0 ? `2px solid ${AMBER}` : '1.5px solid var(--line)', background: 'var(--surface)', cursor: 'pointer', textAlign: 'left', fontFamily: F, overflow: 'hidden', position: 'relative', contentVisibility: 'auto', containIntrinsicSize: '180px 168px' }}>
-                      {p.image_url ? (
+                      {/* Con foto: foto arriba. Sin foto: tarjeta limpia, solo nombre y precio (sin ícono de relleno). */}
+                      {p.image_url && (
                         <img src={p.image_url} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: 100, objectFit: 'cover' }} />
-                      ) : (
-                        <div style={{ width: '100%', height: 50, background: 'var(--sunk)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink-4)', fontSize: 20 }}>🍽</div>
                       )}
-                      <div style={{ padding: '8px 10px' }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as any, overflow: 'hidden' }}>{p.name}</div>
-                        <div style={{ fontSize: 14, fontWeight: 800, color: AMBER, fontFamily: F, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>{clp(p.price)}</div>
+                      <div style={{ padding: p.image_url ? '8px 10px' : '12px 12px 11px', paddingRight: !p.image_url && qty > 0 ? 40 : undefined, flex: 1, display: 'flex', flexDirection: 'column' }}>
+                        <div style={{ fontSize: p.image_url ? 13 : 14, fontWeight: 600, color: 'var(--ink)', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as any, overflow: 'hidden' }}>{p.name}</div>
+                        <div style={{ marginTop: 'auto', paddingTop: 4, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: 14, fontWeight: 800, color: AMBER, fontFamily: F, fontVariantNumeric: 'tabular-nums' }}>{clp(p.price)}</span>
+                          {hasModifiers && !p.image_url && (
+                            <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--ink-3)', background: 'var(--sunk)', border: '1px solid var(--line)', borderRadius: 99, padding: '1px 7px' }}>+ Opciones</span>
+                          )}
+                        </div>
                       </div>
                       {qty > 0 && (
                         <div style={{ position: 'absolute', top: 6, right: 6, width: 26, height: 26, borderRadius: 999, background: AMBER, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 12, boxShadow: '0 2px 6px rgba(0,0,0,.2)' }}>{qty}</div>
                       )}
-                      {hasModifiers && (
+                      {hasModifiers && p.image_url && (
                         <div style={{ position: 'absolute', top: 6, left: 6, padding: '2px 6px', borderRadius: 4, background: 'rgba(0,0,0,.5)', color: '#fff', fontSize: 9, fontWeight: 700 }}>+ Opciones</div>
                       )}
                     </button>
