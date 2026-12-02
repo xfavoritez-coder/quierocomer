@@ -1483,25 +1483,22 @@ export function OrderDetailPanel({
           </button>
         )}
 
-        {/* Botón Cobrar — visible cuando el pedido no está pagado */}
-        {!paid && (
-          <button
-            onClick={() => onCobro(order)}
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%',
-              padding: isDineIn ? '15px 14px' : '13px 14px', borderRadius: isDineIn ? 16 : 10, border: 'none',
-              background: 'var(--amber)', color: '#fff',
-              cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: isDineIn ? 16 : 15, fontWeight: 800,
-              boxShadow: isDineIn ? '0 10px 24px -12px var(--amber)' : undefined,
-            }}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
-            Cobrar {clp(Math.max(0, (order.totalAmount || 0) - (order.paidAmount || 0)) || order.totalAmount)}
-          </button>
-        )}
-
-        {/* Acciones finales: Marcar entregado + Imprimir + Anular — mismo contenedor */}
+        {/* Acciones: Cobrar + Imprimir + Anular */}
         <div style={{ borderTop: '1px solid var(--line)', paddingTop: 12, marginTop: 4, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {!paid && (
+            <button
+              onClick={() => onCobro(order)}
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%',
+                padding: '10px 14px', borderRadius: 10, border: '1.5px solid var(--amber)',
+                background: 'none', color: 'var(--amber)',
+                cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 13, fontWeight: 700,
+              }}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+              Cobrar {clp(Math.max(0, (order.totalAmount || 0) - (order.paidAmount || 0)) || order.totalAmount)}
+            </button>
+          )}
           {/* Marcar entregado — solo delivery/retiro (mesa se cierra al cobrar) */}
           {order.opsStage !== 'delivered' && !isDineIn && (
             <button
