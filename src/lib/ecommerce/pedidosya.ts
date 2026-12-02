@@ -55,6 +55,7 @@ export interface PyaCourier {
   pickupEta?: string | null;  // ETA al local (retiro)
   dropoffEta?: string | null; // ETA al cliente
   pin?: string | null;        // PIN de 4 dígitos que el cliente da al repartidor
+  proofPhotoUrl?: string | null; // foto de prueba de entrega (data URI), tras entregar
   location: { lat: number; lng: number } | null;
   updatedAt: string;
 }
@@ -117,6 +118,25 @@ export async function pyaRefreshCourier(creds: PyaCreds, shippingId: string, pre
   // 3) PIN de entrega (404 = aún no disponible: repartidor no asignado / no en camino).
   const pinRes = await get("/proofOfDelivery/pin");
   if (pinRes.ok && pinRes.body?.pin) out.pin = String(pinRes.body.pin).trim();
+
+  // 4) Foto de PRUEBA DE ENTREGA (POD): solo tras entregar, y puede tardar un poco.
+  //    GET /v3/shippings/{id}/proofOfDelivery → base64 (JPG) o {proofOfDelivery:...}.
+  //    Se guarda como data URI una sola vez. Portado de pya_ensure_pod del app viejo.
+  const delivered = /^(completed|delivered)$/i.test(String(out.status || ""));
+  if (delivered && !out.proofPhotoUrl) {
+    try {
+      const res = await fetch(`${creds.base}/v3/shippings/${encodeURIComponent(shippingId)}/proofOfDelivery`, { headers: H, signal: AbortSignal.timeout(12000) });
+      if (res.ok) {
+        const txt = await res.text();
+        let b64 = "";
+        try { const j: any = JSON.parse(txt); b64 = String(j.proofOfDelivery ?? j.image ?? j.content ?? j.pod ?? ""); }
+        catch { b64 = txt.replace(/^["'\s]+|["'\s]+$/g, ""); }
+        const i = b64.indexOf("base64,");
+        if (i >= 0) b64 = b64.slice(i + 7);
+        if (b64 && b64.length > 200) out.proofPhotoUrl = `data:image/jpeg;base64,${b64}`;
+      }
+    } catch { /* la próxima consulta reintenta (la foto puede tardar tras COMPLETED) */ }
+  }
 
   return out;
 }

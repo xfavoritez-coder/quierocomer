@@ -20,6 +20,7 @@ interface PyaCourier {
   pickupEta?: string | null
   dropoffEta?: string | null
   pin?: string | null
+  proofPhotoUrl?: string | null
   location?: { lat?: number; lng?: number } | null
 }
 
@@ -95,14 +96,16 @@ export default function PedidosYaTracking({ order, restaurantId, ribbon = false 
 
   const delivered = /^(completed|delivered)$/i.test((c.status || '').toString())
   const canceled = /^(cancell?ed|expired)$/i.test((c.status || '').toString())
-  // Refresca en vivo mientras el reparto está activo (no entregado/cancelado).
+  // Refresca en vivo mientras el reparto está activo; y tras entregar sigue hasta
+  // conseguir la FOTO de entrega (POD) de PedidosYa, que puede tardar un poco.
+  const keepPolling = !canceled && (!delivered || !c.proofPhotoUrl)
   useEffect(() => {
     refresh()
-    if (delivered || canceled) return
+    if (!keepPolling) return
     timer.current = setInterval(refresh, 18000)
     return () => { if (timer.current) clearInterval(timer.current) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [order.id, delivered, canceled])
+  }, [order.id, keepPolling])
 
   const { label: statusLbl, color } = statusInfo(c.status)
   const goingToCustomer = /picked_up|near_dropoff/i.test((c.status || '').toString())
@@ -153,7 +156,22 @@ export default function PedidosYaTracking({ order, restaurantId, ribbon = false 
         )}
 
         {/* PIN de entrega: el cliente se lo da al repartidor para confirmar la entrega. */}
-        {c.pin && <PinBox label="PIN de entrega (lo da el cliente)" pin={c.pin} />}
+        {c.pin && !delivered && <PinBox label="PIN de entrega (lo da el cliente)" pin={c.pin} />}
+
+        {/* Foto de prueba de entrega (POD) — evidencia de lo que se entregó. */}
+        {delivered && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ fontSize: 12.5, color: 'var(--ink-3)', fontWeight: 600 }}>📸 Foto de la entrega</span>
+            {c.proofPhotoUrl ? (
+              <a href={c.proofPhotoUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'block' }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={c.proofPhotoUrl} alt="Foto de la entrega" style={{ width: '100%', maxHeight: 280, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--line)', display: 'block' }} />
+              </a>
+            ) : (
+              <span style={{ fontSize: 12.5, color: 'var(--ink-4)' }}>PedidosYa aún no entrega la foto; aparecerá en unos minutos.</span>
+            )}
+          </div>
+        )}
 
         {/* Dos enlaces: el seguimiento del CLIENTE (el que le enviamos, /pedido/…) y
             el de la app EXTERNA (PedidosYa), cuando viene. */}
