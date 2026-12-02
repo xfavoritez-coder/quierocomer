@@ -5,11 +5,13 @@ import { useState } from 'react'
 import {
   isOrderSoundEnabled, setOrderSoundEnabled, primeOrderSound, playOrderAlert,
   getOrderSoundType, setOrderSoundType, SOUND_OPTIONS, type SoundType,
+  ORDER_TYPES, getDisabledOrderTypes, setOrderTypeSoundEnabled, type OrderTypeKey,
 } from '../../lib/orderSound'
 
 export default function PosSonidoPanel({ restaurantId, title, onBack }: { restaurantId: string; title?: string; onBack?: () => void; onDone?: () => void }) {
   const [soundOn, setSoundOn] = useState(isOrderSoundEnabled())
   const [soundType, setSoundTypeState] = useState<SoundType>(getOrderSoundType())
+  const [disabledTypes, setDisabledTypes] = useState<OrderTypeKey[]>(getDisabledOrderTypes())
 
   const toggleSound = () => {
     const next = !soundOn
@@ -22,6 +24,12 @@ export default function PosSonidoPanel({ restaurantId, title, onBack }: { restau
     setOrderSoundType(t)
     primeOrderSound(); playOrderAlert(t)
   }
+  const toggleType = (key: OrderTypeKey) => {
+    const willEnable = disabledTypes.includes(key) // estaba silenciado → ahora suena
+    setOrderTypeSoundEnabled(key, willEnable)
+    setDisabledTypes(getDisabledOrderTypes())
+    if (willEnable) { primeOrderSound(); playOrderAlert() }
+  }
 
   return (
     <div className="pos-scroll">
@@ -33,7 +41,7 @@ export default function PosSonidoPanel({ restaurantId, title, onBack }: { restau
           </div>
         )}
         <p style={{ fontSize: 13.5, color: 'var(--ink-2)', lineHeight: 1.5, marginBottom: 18 }}>
-          Suena fuerte cada vez que entra un pedido de la tienda online. Elige el sonido y pruébalo.
+          Suena fuerte cada vez que entra un pedido nuevo. Elige el sonido, pruébalo y marca qué tipos de pedido quieres que suenen.
         </p>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px 16px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--surface)', marginBottom: 16 }}>
@@ -63,6 +71,26 @@ export default function PosSonidoPanel({ restaurantId, title, onBack }: { restau
                   <span style={{ fontSize: 13, color: soundType === s.id ? 'var(--amber-press)' : 'var(--ink-3)' }}>{soundType === s.id ? '✓ Elegido · tocar para oír' : 'Oír'}</span>
                 </button>
               ))}
+            </div>
+
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-2)', margin: '22px 0 4px' }}>¿Qué pedidos suenan?</div>
+            <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginBottom: 10 }}>Desmarca los tipos que no quieras escuchar.</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {ORDER_TYPES.map(t => {
+                const on = !disabledTypes.includes(t.id)
+                return (
+                  <div key={t.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 14px', borderRadius: 12, border: '1px solid var(--line)', background: 'var(--surface)' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--ink)' }}>{t.label}</div>
+                      <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{t.hint}</div>
+                    </div>
+                    <button onClick={() => toggleType(t.id)} role="switch" aria-checked={on} aria-label={t.label}
+                      style={{ flexShrink: 0, width: 50, height: 28, borderRadius: 999, border: 'none', cursor: 'pointer', background: on ? 'var(--amber)' : 'var(--line-strong)', position: 'relative', transition: 'background .2s' }}>
+                      <span style={{ position: 'absolute', top: 3, left: on ? 25 : 3, width: 22, height: 22, borderRadius: '50%', background: '#fff', transition: 'left .2s', boxShadow: '0 1px 3px rgba(0,0,0,.3)' }} />
+                    </button>
+                  </div>
+                )
+              })}
             </div>
           </>
         )}

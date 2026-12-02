@@ -7,6 +7,7 @@
 
 const KEY_ON = 'pos_order_sound'
 const KEY_TYPE = 'pos_order_sound_type'
+const KEY_TYPES_OFF = 'pos_order_sound_types_off' // tipos de pedido SILENCIADOS (lista); vacío = todos suenan
 
 export type SoundType = 'beeps' | 'telefono' | 'campana' | 'alarma'
 export const SOUND_OPTIONS: { id: SoundType; label: string }[] = [
@@ -16,11 +17,71 @@ export const SOUND_OPTIONS: { id: SoundType; label: string }[] = [
   { id: 'alarma', label: 'Alarma' },
 ]
 
+// ── Tipos de pedido que pueden sonar ──────────────────────────────
+// El usuario marca/desmarca cuáles disparan el sonido al entrar un pedido nuevo.
+export type OrderTypeKey = 'delivery' | 'pickup' | 'mesa' | 'ubereats' | 'toteat' | 'otro'
+export const ORDER_TYPES: { id: OrderTypeKey; label: string; hint: string }[] = [
+  { id: 'delivery', label: 'Delivery', hint: 'Pedidos a domicilio de tu tienda y app' },
+  { id: 'pickup', label: 'Retiro / Para llevar', hint: 'Pedidos para retirar en el local' },
+  { id: 'mesa', label: 'Mesa / Salón', hint: 'Pedidos tomados en una mesa' },
+  { id: 'ubereats', label: 'Uber Eats', hint: 'Pedidos del marketplace de Uber Eats' },
+  { id: 'toteat', label: 'Toteat / integración', hint: 'Pedidos que entran por Toteat' },
+  { id: 'otro', label: 'Otros', hint: 'Cualquier otro origen de pedido' },
+]
+
+/** Clasifica una fila cruda de PosOrder (payload del realtime) en un tipo de pedido. */
+export function classifyOrderType(row: {
+  provider?: string | null; saleType?: string | null; isDelivery?: boolean | null;
+  tableLabel?: string | null; vendorName?: string | null;
+} | null | undefined): OrderTypeKey {
+  if (!row) return 'otro'
+  const provider = String(row.provider || '').toLowerCase()
+  const saleType = String(row.saleType || '').toLowerCase()
+  const vendor = String(row.vendorName || '').toLowerCase()
+  if (provider === 'toteat') return 'toteat'
+  if (provider === 'ubereats' || /uber\s*eats/.test(vendor)) return 'ubereats'
+  if (saleType === 'dine-in' || String(row.tableLabel || '').trim()) return 'mesa'
+  if (row.isDelivery || saleType === 'delivery') return 'delivery'
+  if (saleType === 'pickup') return 'pickup'
+  return 'otro'
+}
+
+/** Tipos de pedido silenciados (no suenan). Vacío ⇒ todos suenan (default). */
+export function getDisabledOrderTypes(): OrderTypeKey[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = localStorage.getItem(KEY_TYPES_OFF)
+    if (!raw) return []
+    const arr = JSON.parse(raw)
+    return Array.isArray(arr) ? arr.filter((x): x is OrderTypeKey => typeof x === 'string') : []
+  } catch { return [] }
+}
+export function isOrderTypeSoundEnabled(key: OrderTypeKey): boolean {
+  return !getDisabledOrderTypes().includes(key)
+}
+export function setOrderTypeSoundEnabled(key: OrderTypeKey, enabled: boolean): void {
+  if (typeof window === 'undefined') return
+  try {
+    const set = new Set(getDisabledOrderTypes())
+    if (enabled) set.delete(key); else set.add(key)
+    localStorage.setItem(KEY_TYPES_OFF, JSON.stringify([...set]))
+  } catch { /* noop */ }
+  try { window.dispatchEvent(new Event('pos-order-sound-change')) } catch { /* noop */ }
+}
+
 let _ctx: AudioContext | null = null
 
-export function isOrderSoundEnabled(): boolean {
-  if (typeof window === 'undefined') return false
-  try { return localStorage.getItem(KEY_ON) === '1' } catch { return false }
+// defaultWhenUnset: qué devolver si el usuario NUNCA tocó el toggle en este
+// dispositivo. El POS usa false (silencioso hasta activar); el Centro de pedidos
+// y la bandeja de ecommerce usan true (históricamente siempre sonaban), de modo
+// que solo un OFF explícito los silencia.
+export function isOrderSoundEnabled(defaultWhenUnset = false): boolean {
+  if (typeof window === 'undefined') return defaultWhenUnset
+  try {
+    const v = localStorage.getItem(KEY_ON)
+    if (v === null) return defaultWhenUnset
+    return v === '1'
+  } catch { return defaultWhenUnset }
 }
 export function setOrderSoundEnabled(v: boolean): void {
   if (typeof window === 'undefined') return

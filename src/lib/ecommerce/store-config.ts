@@ -28,6 +28,7 @@ export interface EcommerceStoreConfig {
   scheduleMaxDaysAhead: number; // hasta cuántos días hacia adelante se puede programar (0 = solo hoy, 1 = hasta mañana, N = N días)
   showTableMenu: boolean; // mostrar "Carta mesa" en el menú del storefront (link a /qr/<slug>)
   posRetryEnabled: boolean; // reintentar automáticamente el envío al POS (Toteat) si falla (p. ej. caja cerrada)
+  duplicateGuardMinutes: number; // candado anti-doble-pedido: bloquea un pedido idéntico del mismo cliente dentro de N min (0 = desactivado)
   favoritesEnabled: boolean; // permitir que el cliente marque favoritos
   theme: "base" | "impact" | "modern"; // tema visual del storefront ("base" claro | "impact" oscuro | "modern" moderno)
   bannerProductIds: string[]; // hasta 5 productos destacados en el banner del tema impact
@@ -218,6 +219,7 @@ export function parseStoreConfig(raw: unknown, fb: Fallback = {}): EcommerceStor
     scheduleMaxDaysAhead: nonNegInt(o.scheduleMaxDaysAhead, 0),
     showTableMenu: o.showTableMenu === true,
     posRetryEnabled: o.posRetryEnabled === true,
+    duplicateGuardMinutes: nonNegInt(o.duplicateGuardMinutes, 0), // OFF por defecto (0); el local lo activa (ej. 10 min) desde Config → Pedidos
     favoritesEnabled: o.favoritesEnabled !== false, // ON por defecto en todos los locales (se apaga explícitamente)
     // Modern es el diseño por defecto; "base" (clásico) solo si el local lo eligió.
     theme: o.theme === "impact" ? "impact" : o.theme === "base" ? "base" : "modern",

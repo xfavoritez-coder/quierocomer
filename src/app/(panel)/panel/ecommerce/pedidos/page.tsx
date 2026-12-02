@@ -6,6 +6,7 @@ import { ArrowLeft, ClipboardList, MapPin, Store, RefreshCw, X, History, ListChe
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { supabase } from "@/lib/supabase";
+import { isOrderSoundEnabled } from "@/app/pos/lib/orderSound";
 import ComandaPrinter from "@/components/ecommerce/ComandaPrinter";
 
 const F = "var(--font-display)";
@@ -210,7 +211,8 @@ export default function EcommercePedidosPage() {
   const notifyNew = useCallback((o: Order, jump = true) => {
     if (o.status !== "PENDING" || isAttempt(o) || knownPendingRef.current.has(o.id)) return;
     knownPendingRef.current.add(o.id);
-    beep();
+    // Sonido unificado con Config → Sonidos del POS (default ON aquí): un OFF explícito lo silencia.
+    if (isOrderSoundEnabled(true)) beep();
     setNewIds((s) => new Set([...s, o.id]));
     if (jump) { setView("activos"); setStatusFilter("todos"); }
     if (printModeRef.current === "auto") setPrintOrder(o); // impresión automática de comanda
@@ -259,7 +261,19 @@ export default function EcommercePedidosPage() {
 
     // Poll de respaldo lento (45s): red de seguridad si el socket se cae silenciosamente.
     const t = setInterval(() => fetchOrders(true), 45000);
-    return () => { clearInterval(t); supabase.removeChannel(channel); };
+    // Al volver a la pestaña (foco/visible) refrescamos de inmediato: en segundo plano el
+    // navegador frena el websocket y el poll de 45s, así que el pago podía verse atrasado
+    // uno o dos minutos. Con esto el estado (p.ej. "Pagado") se pone al día al mirar la pestaña.
+    const onVis = () => { if (document.visibilityState === "visible") fetchOrders(true); };
+    const onFocus = () => fetchOrders(true);
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(t);
+      supabase.removeChannel(channel);
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [restaurantId, fetchOrders, notifyNew]);
 
   async function updateStatus(id: string, status: OrderStatus, reason?: string) {

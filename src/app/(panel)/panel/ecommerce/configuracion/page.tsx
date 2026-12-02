@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Settings, Save, Palette, CreditCard, StickyNote, ConciergeBell, Truck, UtensilsCrossed, Store, Package, Bike, Bell, Heart, Globe, BarChart3, Mail, Image as ImageIcon, Upload, X as XIcon, Clock, CalendarClock, Search } from "lucide-react";
+import { ArrowLeft, Settings, Save, Palette, CreditCard, StickyNote, ConciergeBell, Truck, UtensilsCrossed, Store, Package, Bike, Bell, Heart, Globe, BarChart3, Mail, Image as ImageIcon, Upload, X as XIcon, Clock, CalendarClock, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { parseStoreConfig, type EcommerceStoreConfig } from "@/lib/ecommerce/store-config";
@@ -793,6 +793,32 @@ export default function EcommerceConfiguracionPage() {
               </div>
               <Toggle on={cfg.posRetryEnabled} onClick={() => patch({ posRetryEnabled: !cfg.posRetryEnabled })} />
             </div>
+          </section>
+          )}
+
+          {/* Candado anti-doble-pedido */}
+          {tab === "pedidos" && (
+          <section style={card}>
+            <SectionTitle icon={ShieldCheck} title="Candado anti-doble-pedido" sub="Evita que un cliente pague el mismo pedido dos veces por error. Si vuelve a enviar un carrito idéntico a los pocos minutos, le avisamos y debe confirmar antes de pagar de nuevo." />
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
+              <div style={{ maxWidth: 380 }}>
+                <p style={{ fontFamily: F, fontSize: "0.85rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>Bloquear pedidos duplicados</p>
+                <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "1px 0 0" }}>No afecta a reintentos tras un pago fallido ni a pedidos programados; el cliente siempre puede confirmar que quiere pedir otro igual.</p>
+              </div>
+              <Toggle on={cfg.duplicateGuardMinutes > 0} onClick={() => patch({ duplicateGuardMinutes: cfg.duplicateGuardMinutes > 0 ? 0 : 10 })} />
+            </div>
+            {cfg.duplicateGuardMinutes > 0 && (
+              <div style={{ marginTop: 14 }}>
+                <div style={{ fontFamily: F, fontSize: "0.74rem", fontWeight: 700, color: "var(--adm-text2)", marginBottom: 6 }}>Ventana de bloqueo</div>
+                <select
+                  value={cfg.duplicateGuardMinutes}
+                  onChange={(e) => patch({ duplicateGuardMinutes: Number(e.target.value) })}
+                  style={{ width: "100%", maxWidth: 320, padding: "9px 10px", background: "var(--adm-input, var(--adm-card))", border: "1px solid var(--adm-input-border, var(--adm-card-border))", borderRadius: 8, color: "var(--adm-text)", fontFamily: FB, fontSize: "0.84rem", outline: "none", cursor: "pointer" }}
+                >
+                  {[{ v: 3, label: "3 minutos" }, { v: 5, label: "5 minutos" }, { v: 10, label: "10 minutos" }, { v: 15, label: "15 minutos" }, { v: 30, label: "30 minutos" }, { v: 60, label: "1 hora" }].map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
+                </select>
+              </div>
+            )}
           </section>
           )}
 
