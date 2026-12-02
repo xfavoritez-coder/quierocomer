@@ -237,7 +237,7 @@ export async function PATCH(req: NextRequest) {
   // Registra el pago sobre el PosOrder usando los campos existentes (sin tocar
   // el schema): paidAmount/tipAmount/changeAmount + el método en rawPayload.
   if (body?.action === "pay") {
-    const order = await prisma.posOrder.findUnique({ where: { id }, select: { restaurantId: true, totalAmount: true, paidAmount: true, saleType: true, opsStage: true, rawPayload: true, restaurant: { select: { centroPedidosConfig: true } } } });
+    const order = await prisma.posOrder.findUnique({ where: { id }, select: { restaurantId: true, totalAmount: true, paidAmount: true, discountAmount: true, saleType: true, opsStage: true, rawPayload: true, restaurant: { select: { centroPedidosConfig: true } } } });
     if (!order || order.restaurantId !== restaurantId) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
     // Métodos de pago válidos = los configurados por el local (o los 5 por defecto).
     const allowedMethods = new Set(effectivePaymentMethods(parseCentroPedidosConfig(order.restaurant?.centroPedidosConfig)).map((m) => m.key));
@@ -260,6 +260,11 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Abre la caja para cobrar", cajaClosed: true }, { status: 409 });
     }
     const tip = Math.max(0, Math.round(Number(body?.tip) || 0));
+    // Descuento de caja aplicado al cobrar (sobre el total del pedido). Reduce el total
+    // a cobrar y se registra en discountAmount (bruto = totalAmount nuevo + discountAmount).
+    // Nunca puede ser mayor que el total del pedido.
+    const discount = Math.min(total, Math.max(0, Math.round(Number(body?.discount) || 0)));
+    const netTotal = total - discount;
 
     // Pago COMBINADO: se acepta un arreglo `payments` [{method, amount, received?}].
     // Se mantiene compatibilidad con el formato viejo (method + received únicos),
@@ -283,7 +288,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Método inválido" }, { status: 400 });
     }
     const applied = partsClean.reduce((s, p) => s + p.amount, 0);
-    if (applied < total) {
+    if (applied < netTotal) {
       return NextResponse.json({ error: "El pago no cubre el total" }, { status: 400 });
     }
     // Vuelto = total efectivo recibido por sobre lo aplicado (en las partes de efectivo).
@@ -309,7 +314,7 @@ export async function PATCH(req: NextRequest) {
         posFactura = { rut, name: s("name"), giro: s("giro"), direccion: s("direccion"), comuna: s("comuna"), ...(s("ciudad") ? { ciudad: s("ciudad") } : {}), ...(s("email") ? { email: s("email") } : {}) };
       }
     }
-    const rawPayload = { ...prevRaw, posPayment: { method, parts, received, tip, change, at: new Date().toISOString(), by, origin: "caja", balance: 0, cashSessionId: openCaja?.id ?? null }, ...(posFactura ? { posFactura } : {}) };
+    const rawPayload = { ...prevRaw, posPayment: { method, parts, received, tip, discount, change, at: new Date().toISOString(), by, origin: "caja", balance: 0, cashSessionId: openCaja?.id ?? null }, ...(posFactura ? { posFactura } : {}) };
     // Mesa (dine-in): cobrar = cerrar la mesa → marca "entregado" EN EL MISMO update
     // (atómico). Antes el cobro de mesa hacía un PATCH opsStage=delivered aparte; si
     // ese 2º paso fallaba, el pedido quedaba pagado pero sin entregar → desaparecía
@@ -318,7 +323,7 @@ export async function PATCH(req: NextRequest) {
     const deliverNow = isDineIn && order.opsStage !== "delivered";
     const updated = await prisma.posOrder.update({
       where: { id },
-      data: { paidAmount: total, tipAmount: tip, changeAmount: change, rawPayload, cashSessionId: openCaja?.id ?? null, ...(deliverNow ? { opsStage: "delivered", opsDeliveredAt: new Date() } : {}) },
+      data: { paidAmount: netTotal, tipAmount: tip, changeAmount: change, rawPayload, cashSessionId: openCaja?.id ?? null, ...(discount > 0 ? { totalAmount: netTotal, discountAmount: (order.discountAmount || 0) + discount } : {}), ...(deliverNow ? { opsStage: "delivered", opsDeliveredAt: new Date() } : {}) },
     });
     void syncOnlineOrderFromPos(updated).catch(() => {});
     // Boleta SII (SharkPOS): venta recién cobrada → emite en segundo plano (no
