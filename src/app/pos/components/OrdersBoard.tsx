@@ -2268,7 +2268,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
               {mesas.length > 0 && (
                 <div>
                   <GroupHeader color="#8b5cf6" label="Mesas activas" count={mesas.length} />
-                  <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isDesktop ? 185 : 150}px, 1fr))`, gap: 10, alignItems: 'stretch' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isDesktop ? 278 : 225}px, 1fr))`, gap: 10, alignItems: 'stretch' }}>
                     {mesas.map((o) => renderCard(o, 2))}
                   </div>
                 </div>
