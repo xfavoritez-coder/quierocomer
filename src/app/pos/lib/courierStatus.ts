@@ -75,6 +75,22 @@ export function courierEta(eta?: string | null): string | null {
   return null
 }
 
+/** Minutos (entero) hasta la ETA, o null. Para "Entrega en X min". */
+export function courierEtaMin(eta?: string | null): number | null {
+  if (!eta) return null
+  const s = String(eta).trim()
+  if (!s) return null
+  if (/^\d+$/.test(s)) { const m = Number(s); return m > 0 && m < 600 ? m : null }
+  let t = Date.parse(s.includes('T') || /[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s.replace(' ', 'T'))
+  if (!Number.isFinite(t)) {
+    const hm = s.match(/^(\d{1,2}):(\d{2})$/)
+    if (hm) { const d = new Date(); d.setHours(Number(hm[1]), Number(hm[2]), 0, 0); t = d.getTime() }
+  }
+  if (!Number.isFinite(t)) return null
+  const mins = Math.round((t - Date.now()) / 60000)
+  return mins >= 1 && mins < 600 ? mins : null
+}
+
 /** Vista unificada del estado del courier externo (misma lógica/colores que Delifast). */
 export function courierStatusView(provider: 'uber' | 'pedidosya', status: string | null | undefined, opsStage?: string | null): { label: string; color: string; delivered: boolean } {
   let kw = provider === 'uber' ? uberKeyword(String(status || '')) : pyaKeyword(String(status || ''))

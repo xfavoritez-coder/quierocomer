@@ -11,7 +11,7 @@
 import { useState } from 'react'
 import { Motorbike, Phone } from 'lucide-react'
 import { TrackingLinks, customerTrackingHref } from './TrackingLinks'
-import { courierStatusView, courierEta } from '../lib/courierStatus'
+import { courierStatusView, courierEta, courierEtaMin } from '../lib/courierStatus'
 
 // Shape del courier que guarda el webhook de Uber Direct (parseDelivery → CourierInfo).
 interface UberDirectCourier {
@@ -159,15 +159,17 @@ export function UberDirectStatusPill({ order }: { order: { courier?: unknown; op
   const { label, color } = statusInfo(c.status, order.opsStage)
   const delivered = /delivered/.test((c.status || '').toLowerCase())
   const goingToCustomer = /dropoff|pickup_complete/.test((c.status || '').toLowerCase())
-  const eta = etaLabel(goingToCustomer ? c.eta : c.pickupEta)
-  // Buscando: mostramos el proveedor ("Buscando Uber"). El resto, el estado.
-  const lbl = label === 'Buscando repartidor' ? 'Buscando Uber' : label
-  const text = !delivered && eta ? `${lbl} · ${eta}` : lbl
+  // Yendo al cliente con ETA → "Entrega en X min" (como Delifast). Buscando → proveedor.
+  const dropMin = goingToCustomer ? courierEtaMin(c.eta) : null
+  const eta = etaLabel(c.pickupEta)
+  const text = dropMin ? `Entrega en ${dropMin} min`
+    : label === 'Buscando repartidor' ? 'Buscando Uber'
+    : (!delivered && !goingToCustomer && eta ? `${label} · ${eta}` : label)
 
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: 5,
-      background: color + '18', color, border: `1px solid ${color}40`,
+      background: 'var(--sunk)', color: 'var(--ink-2)', border: '1px solid var(--line-strong)',
       fontWeight: 700, fontSize: 12, borderRadius: 20, padding: '4px 10px',
       flexShrink: 0, whiteSpace: 'nowrap',
     }}>

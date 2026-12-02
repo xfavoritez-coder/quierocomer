@@ -145,18 +145,19 @@ function GroupHeader({ color, label, count }: { color: string; label: string; co
   )
 }
 
-function nextAction(stage: string, isDelivery: boolean, delifastVentaId?: string | null, isDineIn?: boolean, mesaReadyButton?: boolean): { label: string; stage: string } | null {
+function nextAction(stage: string, isDelivery: boolean, delifastVentaId?: string | null, isDineIn?: boolean, mesaReadyButton?: boolean, hasExternalCourier?: boolean): { label: string; stage: string } | null {
   // Mesas (dine-in): se cierran al cobrar, sin flujo de estados. Solo muestran el
   // botón "Listo" (señal a cocina, no cambia el estado visible) si el local lo activa
   // en Config → Pedidos (mesaReadyButton); y solo mientras está en preparación.
   if (isDineIn) return mesaReadyButton && stage === 'preparing' ? { label: 'Listo', stage: 'ready' } : null
   if (stage === 'preparing') return { label: 'Listo', stage: 'ready' }
-  // Órdenes con Delifast asignado: Delifast controla los estados de reparto y entrega
-  if (stage === 'ready' && isDelivery && delifastVentaId) return null
+  // Delivery con repartidor asignado (Delifast / Uber Direct / PedidosYa): el
+  // repartidor marca "en reparto" y "entregado" → no mostramos botón de avance.
+  const courierHandles = isDelivery && (!!delifastVentaId || !!hasExternalCourier)
+  if (stage === 'ready' && courierHandles) return null
   if (stage === 'ready' && isDelivery) return { label: 'Enviado a reparto', stage: 'out_for_delivery' }
   if (stage === 'ready' && !isDelivery) return { label: 'Entregado', stage: 'delivered' }
-  // Con Delifast activo en reparto: Delifast controla la entrega, no mostrar botón.
-  if (stage === 'out_for_delivery' && delifastVentaId) return null
+  if (stage === 'out_for_delivery' && courierHandles) return null
   if (stage === 'out_for_delivery') return { label: 'Entregado', stage: 'delivered' }
   return null
 }
@@ -447,7 +448,7 @@ function OrderCard({
     } catch { window.alert('Error de conexión') }
     finally { setUberBusy(false) }
   }
-  const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId, isDineIn, mesaReadyButton)
+  const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId, isDineIn, mesaReadyButton, !!order.uberDeliveryId || !!order.pyaShippingId)
   const busy = stageBusy === order.id
   // Cuando Delifast cancela el reparto el footer pasa a rojo aunque opsStage=ready.
   const [delifastCancelled, setDelifastCancelled] = useState(false)
@@ -798,7 +799,7 @@ function OrderCard({
             {/* Botón "Entregado" — cuando Delifast no tiene tracking, canceló, o en out_for_delivery sin tracking activo.
                 `!next`: si el botón de avance normal ya ofrece "Entregado" (pedido sin delifastVentaId),
                 no duplicarlo aquí. */}
-            {paid && !next && (delifastNoTracking || delifastCancelled || !order.isDelivery || !order.delifastVentaId || delifastPaused) && (order.opsStage === 'out_for_delivery' || (order.opsStage === 'ready' && isDelivery && order.delifastVentaId && (delifastNoTracking || delifastCancelled))) && (
+            {paid && !next && !order.uberDeliveryId && !order.pyaShippingId && (delifastNoTracking || delifastCancelled || !order.isDelivery || !order.delifastVentaId || delifastPaused) && (order.opsStage === 'out_for_delivery' || (order.opsStage === 'ready' && isDelivery && order.delifastVentaId && (delifastNoTracking || delifastCancelled))) && (
               <button
                 onClick={() => {
                   if (!window.confirm('¿Estás seguro que deseas marcar este pedido como entregado?')) return
@@ -957,7 +958,7 @@ export function OrderDetailPanel({
   const showPayment = chargesEnabled || paymentFromToteat
   const paidReal = isPaid(order)
   const isRetiro = !isDelivery && !isDineIn
-  const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId, isDineIn, mesaReadyButton)
+  const next = nextAction(order.opsStage, isDelivery, order.delifastVentaId, isDineIn, mesaReadyButton, !!order.uberDeliveryId || !!order.pyaShippingId)
   const lines = itemLines(order.items)
   const busy = stageBusy === order.id
   const [confirmCancel, setConfirmCancel] = useState(false)

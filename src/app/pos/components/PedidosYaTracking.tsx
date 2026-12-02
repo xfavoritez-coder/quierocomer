@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Motorbike, Phone } from 'lucide-react'
 import { TrackingLinks, customerTrackingHref } from './TrackingLinks'
-import { courierStatusView, courierEta } from '../lib/courierStatus'
+import { courierStatusView, courierEta, courierEtaMin } from '../lib/courierStatus'
 
 interface PyaCourier {
   provider?: string
@@ -171,14 +171,16 @@ export function PedidosYaStatusPill({ order }: { order: { courier?: unknown; pya
   const { label, color } = statusInfo(c?.status, order.opsStage)
   const delivered = /^(completed|delivered)$/i.test((c?.status || '').toString())
   const goingToCustomer = /picked_up|near_dropoff/i.test((c?.status || '').toString())
-  const eta = etaLabel(goingToCustomer ? c?.dropoffEta : c?.pickupEta)
-  // Buscando: mostramos el proveedor ("Buscando PedidosYa"). El resto, el estado.
-  const lbl = label === 'Buscando repartidor' ? 'Buscando PedidosYa' : label
-  const text = !delivered && eta ? `${lbl} · ${eta}` : lbl
+  // Yendo al cliente con ETA → "Entrega en X min" (como Delifast). Buscando → proveedor.
+  const dropMin = goingToCustomer ? courierEtaMin(c?.dropoffEta) : null
+  const eta = etaLabel(c?.pickupEta)
+  const text = dropMin ? `Entrega en ${dropMin} min`
+    : label === 'Buscando repartidor' ? 'Buscando PedidosYa'
+    : (!delivered && !goingToCustomer && eta ? `${label} · ${eta}` : label)
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: 5,
-      background: color + '18', color, border: `1px solid ${color}40`,
+      background: 'var(--sunk)', color: 'var(--ink-2)', border: '1px solid var(--line-strong)',
       fontWeight: 700, fontSize: 12, borderRadius: 20, padding: '4px 10px',
       flexShrink: 0, whiteSpace: 'nowrap',
     }}>
