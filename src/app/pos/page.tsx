@@ -994,8 +994,10 @@ export default function PosHomePage() {
                         const mins = Math.round((Date.now() - new Date(o.createdAt).getTime()) / 60000)
                         const timeStr = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)}h ${mins % 60}m`
                         const paid = (o.paidAmount || 0) >= (o.totalAmount || 0) && (o.totalAmount || 0) > 0
-                        const status = paid ? 'Pagado' : o.posStatus === 'preparing' ? 'Preparando' : o.posStatus === 'ready' ? 'Listo' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
-                        const statusColor = paid ? '#22c55e' : o.posStatus === 'preparing' ? '#f59e0b' : o.posStatus === 'ready' ? '#3b82f6' : mins > 60 ? '#ef4444' : '#8b5cf6'
+                        // Antes de marcar "Listo" = "Ordenando"; después = "Comiendo" / "Esperando cuenta".
+                        const mReady = o.opsStage === 'ready' || o.posStatus === 'ready'
+                        const status = paid ? 'Pagado' : !mReady ? 'Ordenando' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
+                        const statusColor = paid ? '#22c55e' : !mReady ? '#f59e0b' : mins > 60 ? '#ef4444' : '#8b5cf6'
                         return (
                           <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderTop: i > 0 ? '1px solid var(--line)' : 'none' }}>
                             {/* Mesa icon */}

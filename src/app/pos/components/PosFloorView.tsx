@@ -54,8 +54,9 @@ function getTableStyle(cfg: FloorConfig | null, tableId: string) {
 function getStatus(order: any): keyof typeof STATUS {
   if (!order) return 'libre'
   const mins = Math.round((Date.now() - new Date(order.createdAt).getTime()) / 60000)
-  if (order.posStatus === 'preparing') return 'preparando'
-  if (order.posStatus === 'ready') return 'listo'
+  // Antes de marcar "Listo" = Ordenando (usa el slot 'preparando'); después = Comiendo / Esperando.
+  const ready = order.opsStage === 'ready' || order.posStatus === 'ready'
+  if (!ready) return 'preparando'
   if (mins > 60) return 'esperando'
   return 'comiendo'
 }
@@ -314,9 +315,8 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
       <div style={{ display: 'flex', gap: 14, padding: '4px 4px 0', flexWrap: 'wrap', justifyContent: 'center' }}>
         {([
           { key: 'libre', label: 'Libre' },
+          { key: 'preparando', label: 'Ordenando' },
           { key: 'comiendo', label: 'Comiendo' },
-          { key: 'preparando', label: 'Preparando' },
-          { key: 'listo', label: 'Listo' },
           { key: 'esperando', label: 'Esperando cuenta' },
         ] as const).map(s => (
           <div key={s.key} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>

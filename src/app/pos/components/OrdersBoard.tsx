@@ -622,13 +622,13 @@ function OrderCard({
         const timeStr = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)}h ${mins % 60}m`
         const mesaMeta = (order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? (order.rawPayload as Record<string, any>).mesa : null) as { covers?: number; garzon?: string } | null
         const garzon = mesaMeta?.garzon
-        // Estado de la mesa (texto natural): Preparando / Listo para servir (lo reporta
-        // Toteat) / Comiendo / Esperando cuenta. El botón "Listo" de abajo es solo la
-        // SEÑAL de cocina (comida afuera) y NO cambia este texto: tras marcarlo, la mesa
-        // sigue mostrando "Comiendo", como antes.
+        // Estado de la mesa: ANTES de marcar "Listo" = "Ordenando" (el cliente pide /
+        // cocina prepara); DESPUÉS de "Listo" (la comida salió) = "Comiendo", y si lleva
+        // mucho rato = "Esperando cuenta". Lo determina si se marcó Listo (mesaMarkedReady),
+        // no posStatus (que en Toteat puede venir distinto).
         const mesaMarkedReady = order.opsStage === 'ready' || order.posStatus === 'ready'
-        const mesaStatus = order.posStatus === 'preparing' ? 'Preparando' : order.posStatus === 'ready' ? 'Listo para servir' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
-        const statusColor = order.posStatus === 'preparing' ? '#f59e0b' : order.posStatus === 'ready' ? '#3b82f6' : mins > 60 ? '#ef4444' : '#8b5cf6'
+        const mesaStatus = !mesaMarkedReady ? 'Ordenando' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
+        const statusColor = !mesaMarkedReady ? '#f59e0b' : mins > 60 ? '#ef4444' : '#8b5cf6'
         return (
           <div
             style={{
