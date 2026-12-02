@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
+import { cleanAddr, addrDedupKey } from "@/lib/ecommerce/addressClean";
 import { isSuperAdmin } from "@/lib/adminAuth";
 
 export const runtime = "nodejs";
@@ -76,11 +77,15 @@ export async function GET(req: NextRequest) {
     for (const r of rows) {
       const a = (r.addressLine || "").trim();
       if (!(r.isDelivery || r.saleType === "delivery") || !a) continue;
-      const key = a.toLowerCase();
+      // Limpia (calle geocodable + ref) y deduplica por clave normalizada → evita
+      // repetir la misma dirección muchas veces por variaciones de formato.
+      const { street, ref } = cleanAddr(a);
+      if (!street) continue;
+      const key = addrDedupKey(a);
       if (seen.has(key)) continue;
       seen.add(key);
-      addresses.push(a);
-      if (addresses.length >= 8) break;
+      addresses.push(ref ? `${street} · Dpto/casa: ${ref}` : street);
+      if (addresses.length >= 6) break;
     }
     return NextResponse.json({ found: true, name, addresses });
   }

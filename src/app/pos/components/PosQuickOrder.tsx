@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { StorefrontData, StoreProduct, StoreCategory } from '@/lib/ecommerce/storefront-data'
 import type { AccompConfig } from '@/lib/ecommerce/accompaniments'
+import { cleanAddr } from '@/lib/ecommerce/addressClean'
 import AccompanimentsSection from '@/components/ecommerce/AccompanimentsSection'
 
 // Cache de la config del POS (carta compartida + venta rápida) para que el modal la
@@ -60,8 +61,7 @@ function clp(n: number) { return '$' + Math.round(n).toLocaleString('es-CL') }
 // que el campo Dirección tenga SOLO la calle (geocodable) y el Depto su referencia;
 // si no, el " · Dpto/casa: …" hace que Google la marque como imprecisa.
 function splitSavedAddr(a: string): { street: string; ref: string } {
-  const parts = String(a || '').split(/\s*·\s*dpto\/casa:\s*/i)
-  return { street: (parts[0] || '').trim(), ref: (parts[1] || '').trim() }
+  return cleanAddr(a)
 }
 
 // ── Props ──────────────────────────────────────────────────
@@ -146,6 +146,8 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const [deliveryFee, setDeliveryFee] = useState(0)
   const [deliveryMsg, setDeliveryMsg] = useState('')
   const [deliveryLoading, setDeliveryLoading] = useState(false)
+  const [deliveryOk, setDeliveryOk] = useState(false) // quote válido (zona con cobertura); bloquea tomar delivery sin cotizar
+  const [manualFee, setManualFee] = useState('') // cobro de envío MANUAL cuando el quote no da cobertura (sin Google Maps / imprecisa / fuera de zona)
   const [sending, setSending] = useState(false)
   const [search, setSearch] = useState('')
   const [activeCat, setActiveCat] = useState<string | null>(null)
@@ -169,9 +171,9 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const deliveryTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => {
     if (saleType !== 'DELIVERY' || address.trim().length < 6) {
-      setDeliveryFee(0); setDeliveryMsg(''); setDeliveryLoading(false); return
+      setDeliveryFee(0); setDeliveryMsg(''); setDeliveryLoading(false); setDeliveryOk(false); return
     }
-    setDeliveryLoading(true); setDeliveryMsg('Calculando envio...')
+    setDeliveryLoading(true); setDeliveryMsg('Calculando envio...'); setDeliveryOk(false)
     clearTimeout(deliveryTimer.current)
     deliveryTimer.current = setTimeout(async () => {
       try {
@@ -180,9 +182,9 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
           body: JSON.stringify({ restaurantId, address: address.trim() }),
         })
         const q = await res.json()
-        if (q.available) { setDeliveryFee(q.fee); setDeliveryMsg(`${clp(q.fee)} delivery · ${q.formatted || ''}`); }
-        else { setDeliveryFee(0); setDeliveryMsg(q.reason || 'Zona no disponible'); }
-      } catch { setDeliveryFee(0); setDeliveryMsg('Error al calcular'); }
+        if (q.available) { setDeliveryFee(q.fee); setDeliveryMsg(`${clp(q.fee)} delivery · ${q.formatted || ''}`); setDeliveryOk(true) }
+        else { setDeliveryFee(0); setDeliveryMsg(q.reason || 'Zona no disponible'); setDeliveryOk(false) }
+      } catch { setDeliveryFee(0); setDeliveryMsg('Error al calcular'); setDeliveryOk(false) }
       setDeliveryLoading(false)
     }, 800)
     return () => clearTimeout(deliveryTimer.current)
@@ -253,7 +255,9 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0)
   const subtotal = cart.reduce((s, i) => s + (i.courtesy ? 0 : i.unit_price * i.quantity), 0)
   const discount = discountInput ? (discountType === '%' ? Math.round(subtotal * Math.min(100, Number(discountInput) || 0) / 100) : Math.min(subtotal, Number(discountInput) || 0)) : 0
-  const fee = saleType === 'DELIVERY' ? deliveryFee : 0
+  // Envío: el cotizado automáticamente si hay cobertura; si no, el que ingresa el cajero.
+  const manualFeeNum = Math.max(0, parseInt(manualFee.replace(/\D/g, ''), 10) || 0)
+  const fee = saleType === 'DELIVERY' ? (deliveryOk ? deliveryFee : manualFeeNum) : 0
   const total = Math.max(0, subtotal + fee - discount)
 
   // Product quantity map for badges
@@ -372,7 +376,16 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   }, [categories, filtered])
 
   // ── Validation ──────────────────────────────────────────
-  const validationMsg = !cart.length ? 'Agrega productos' : (saleType !== 'QUICK' && !isMesa && !customerName.trim()) ? 'Falta el nombre' : (saleType !== 'QUICK' && !isMesa && !customerPhone.trim()) ? 'Falta el telefono' : (saleType === 'DELIVERY' && !address.trim()) ? 'Falta la direccion' : null
+  const validationMsg = !cart.length ? 'Agrega productos'
+    : (saleType !== 'QUICK' && !isMesa && !customerName.trim()) ? 'Falta el nombre'
+    : (saleType !== 'QUICK' && !isMesa && !customerPhone.trim()) ? 'Falta el telefono'
+    : (saleType === 'DELIVERY' && !address.trim()) ? 'Falta la direccion'
+    // Delivery: NO se toma sin un cobro de envío. Si Google no da cobertura (imprecisa /
+    // sin Google Maps / fuera de zona), el cajero DEBE ingresar el envío manual.
+    // Antes se tomaba con $0 silencioso cuando la dirección salía imprecisa.
+    : (saleType === 'DELIVERY' && deliveryLoading) ? 'Calculando envío…'
+    : (saleType === 'DELIVERY' && !deliveryOk && manualFee.trim() === '') ? 'Ingresa el cobro de envío'
+    : null
   const canSubmit = !validationMsg && !sending
 
   // ── Render ──────────────────────────────────────────────
@@ -493,10 +506,23 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
               </div>
               {/* Delivery fee */}
               {deliveryMsg && (
-                <div style={{ fontFamily: F, fontSize: 13, fontWeight: 600, color: deliveryLoading ? 'var(--ink-3)' : deliveryFee > 0 ? '#16a34a' : '#ef4444', display: 'flex', alignItems: 'center', gap: 6, padding: '4px 0' }}>
+                <div style={{ fontFamily: F, fontSize: 13, fontWeight: 600, color: deliveryLoading ? 'var(--ink-3)' : deliveryOk ? '#16a34a' : '#ef4444', display: 'flex', alignItems: 'center', gap: 6, padding: '4px 0' }}>
                   {deliveryLoading && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>}
                   <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
                   {deliveryMsg}
+                </div>
+              )}
+              {/* Envío MANUAL: cuando el cálculo automático no da cobertura (imprecisa /
+                  sin Google Maps / fuera de zona), el cajero ingresa el envío a mano.
+                  Sin esto el pedido se tomaba con $0 de delivery. */}
+              {saleType === 'DELIVERY' && !deliveryOk && !deliveryLoading && address.trim().length >= 6 && (
+                <div style={{ marginTop: 4 }}>
+                  <label style={{ fontFamily: F, fontSize: 12, fontWeight: 700, color: '#ef4444', display: 'block', marginBottom: 5 }}>Cobro de envío (ingresar manual)</label>
+                  <div style={{ position: 'relative' }}>
+                    <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', fontFamily: F, fontSize: 14, fontWeight: 700, color: 'var(--ink-3)' }}>$</span>
+                    <input value={manualFee} onChange={e => setManualFee(e.target.value)} inputMode="numeric" placeholder="0"
+                      style={{ width: '100%', padding: '10px 12px 10px 26px', borderRadius: 10, border: `1.5px solid ${manualFee.trim() ? AMBER : '#ef4444'}`, background: 'var(--surface)', color: 'var(--ink)', fontFamily: F, fontSize: 14, fontWeight: 700, outline: 'none', boxSizing: 'border-box' }} />
+                  </div>
                 </div>
               )}
             </>
