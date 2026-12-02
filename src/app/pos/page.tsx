@@ -647,7 +647,9 @@ export default function PosHomePage() {
     const covers = mesaMeta?.covers
     const canSplit = !occupied && (table as any).splittable && !(table as any).split_from
     const canMerge = !occupied && !!(table as any).split_from
-    const round = table.shape === 'round'
+    // Forma: la que se eligió en el editor de distribución (Ajustes → Mesas); si no hay, la columna shape.
+    const floorShape = posFloorConfig?.tables?.[table.id]?.shape as string | undefined
+    const round = floorShape ? floorShape === 'round' : table.shape === 'round'
     const total = order ? `$${Math.round(order.totalAmount || 0).toLocaleString('es-CL')}` : ''
     // En la tarjeta basta el número: "Mesa 12" → "12" (el plano ya dice que son mesas).
     const shown = key.replace(/^mesa\s+/i, '') || key
