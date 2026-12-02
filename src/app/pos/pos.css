@@ -467,8 +467,8 @@
 }
 
 /* ── Plano del salón (mesas) ───────────────────────────────────── */
-.pos-salon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,122px));gap:18px 16px;justify-content:center;max-width:860px;margin:0 auto 28px;padding:4px 4px 0}
-@media(min-width:768px){.pos-salon-grid{grid-template-columns:repeat(auto-fill,minmax(132px,150px));gap:22px 20px;justify-content:center}}
+.pos-salon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,132px));gap:18px 16px;justify-content:center;max-width:860px;margin:0 auto 28px;padding:4px 4px 0}
+@media(min-width:768px){.pos-salon-grid{grid-template-columns:repeat(auto-fill,minmax(144px,164px));gap:22px 20px;justify-content:center}}
 .pos-salon-cell{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
 .pos-salon-table{width:100%;aspect-ratio:1/1;border:0;cursor:pointer;font-family:var(--sans);color:var(--ink);overflow:hidden;
   border-radius:10px;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 6px 14px -12px rgba(0,0,0,.3);

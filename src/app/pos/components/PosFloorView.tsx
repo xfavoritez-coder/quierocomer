@@ -169,6 +169,11 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
             // achica en el celular (scale), así que cada texto se ajusta al ANCHO de la mesa y solo
             // se muestra si queda legible en pantalla; si no cabe, la mesa muestra solo el número.
             const base = Math.min(style.w, style.h)
+            // La mesa se dibuja un poco más grande que en el editor (crece desde su centro):
+            // más aire alrededor del número; los textos siguen calculados con el tamaño original.
+            const grow = 14 / scale
+            const W = style.w + grow, H = style.h + grow
+            const X = table.x - box.x - grow / 2, Y = table.y - box.y - grow / 2
             const inner = (style.shape === 'round' ? base * 0.8 : style.w) - 10
             const fit = (want: number, chars: number) => Math.min(want, inner / (chars * 0.6))
             const totalTxt = occupied ? `$${Math.round(order.totalAmount || 0).toLocaleString('es-CL')}` : ''
@@ -189,10 +194,10 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
                 aria-label={occupied ? `Mesa ${key}, $${Math.round(order.totalAmount || 0)}` : `Mesa ${key}, libre`}
                 style={{
                   position: 'absolute',
-                  left: table.x - box.x,
-                  top: table.y - box.y,
-                  width: style.w,
-                  height: style.h,
+                  left: X,
+                  top: Y,
+                  width: W,
+                  height: H,
                   borderRadius: style.shape === 'round' ? '50%' : 10,
                   background: bg,
                   color: occupied ? '#fff' : 'var(--ink)',
@@ -249,8 +254,8 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
               {!occupied && (canSplit || canMerge) && (() => {
                 const d = 26
                 // Esquina superior derecha; en la redonda, sobre el borde a 45°
-                const cx = table.x - box.x + (style.shape === 'round' ? style.w * 0.854 : style.w)
-                const cy = table.y - box.y + (style.shape === 'round' ? style.h * 0.146 : 0)
+                const cx = X + (style.shape === 'round' ? W * 0.854 : W)
+                const cy = Y + (style.shape === 'round' ? H * 0.146 : 0)
                 return (
                   <button
                     onClick={(e) => { e.stopPropagation(); if (canSplit) onSplit?.(table.id); else onMerge?.(table.id) }}
