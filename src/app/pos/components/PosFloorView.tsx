@@ -35,23 +35,34 @@ interface Props {
 }
 
 const F = "var(--sans, 'Inter', system-ui, sans-serif)"
-const MONO = "var(--mono, 'JetBrains Mono', monospace)"
 const DEFAULT_SIZE = 64
+// Mismos colores que la grilla de mesas: libre blanca, ocupada naranja, pidió la cuenta azul.
+const OCC = '#F59E0B'
+const BILL = '#3B82F6'
 
 function getTableStyle(cfg: FloorConfig | null, tableId: string) {
   return cfg?.tables?.[tableId] || { shape: 'round' as const, w: DEFAULT_SIZE, h: DEFAULT_SIZE, rotation: 0 }
 }
 
-function LiveClock({ since }: { since: string }) {
-  const [now, setNow] = useState(Date.now())
+/** "6 min", "1 h 12", "2 d" — se refresca cada 30 s. */
+function LiveTime({ since }: { since: string }) {
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const iv = setInterval(() => setNow(Date.now()), 30_000)
     return () => clearInterval(iv)
   }, [])
-  const mins = Math.round((now - new Date(since).getTime()) / 60000)
-  if (mins < 60) return <>{mins}m</>
-  return <>{Math.floor(mins / 60)}h{mins % 60 > 0 ? ` ${mins % 60}m` : ''}</>
+  const mins = Math.max(0, Math.floor((now - new Date(since).getTime()) / 60000))
+  if (mins < 60) return <>{mins} min</>
+  if (mins < 1440) return <>{Math.floor(mins / 60)} h {String(mins % 60).padStart(2, '0')}</>
+  return <>{Math.floor(mins / 1440)} d</>
 }
+
+const ClockIcon = ({ s }: { s: number }) => (
+  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" style={{ flexShrink: 0 }}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+)
+const PersonIcon = ({ s }: { s: number }) => (
+  <svg width={s} height={s} viewBox="0 0 24 24" fill="currentColor" style={{ flexShrink: 0 }}><circle cx="12" cy="8" r="4" /><path d="M20 20c0-4.418-3.582-8-8-8s-8 3.582-8 8h16z" /></svg>
+)
 
 export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors, onMesaClick, selectedKey, activeSector, onSectorChange }: Props) {
   const canvasW = config?.canvasW || 800
@@ -65,151 +76,138 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
     return tables.filter(t => t.sector_id === activeSector)
   }, [tables, activeSector])
 
-  // Fixed bbox from canvas config (same size for all sectors)
-  const bbox = useMemo(() => {
-    return { x: 0, y: 0, w: canvasW, h: canvasH }
-  }, [canvasW, canvasH])
-
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
     const recompute = () => {
       const width = el.clientWidth || el.getBoundingClientRect().width
       if (!width) return
-      setScale(Math.max(0.3, Math.min(width / bbox.w, 1.8)))
+      // No se achica de 0.72: en el celular el plano se desliza de lado y cada mesa sigue
+      // mostrando su número, monto, tiempo y personas legibles.
+      setScale(Math.max(0.72, Math.min(width / canvasW, 1.8)))
     }
     recompute()
     const obs = new ResizeObserver(recompute)
     obs.observe(el)
     window.addEventListener('resize', recompute)
     return () => { obs.disconnect(); window.removeEventListener('resize', recompute) }
-  }, [bbox])
+  }, [canvasW])
 
   const hasFloorPlan = tables.some(t => t.x > 0 || t.y > 0)
   if (!hasFloorPlan) return null
 
-  const sectorColors = useMemo(() => {
-    const colors = ['#8b5cf6', '#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#ec4899', '#06b6d4']
-    const m = new Map<string, string>()
-    sectors.forEach((s, i) => m.set(s.id, colors[i % colors.length]))
-    return m
-  }, [sectors])
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {/* Sector pills */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%' }}>
+      {/* Salones */}
       {sectors.length > 0 && (
-        <div style={{ display: 'flex', gap: 6, padding: '0 4px', flexWrap: 'wrap', justifyContent: 'center' }}>
-          {sectors.map(s => (
-            <button
-              key={s.id}
-              onClick={() => onSectorChange?.(s.id)}
-              style={{
-                padding: '5px 14px', borderRadius: 20, cursor: 'pointer',
-                fontFamily: F, fontSize: '0.72rem', fontWeight: 700,
-                background: activeSector === s.id ? 'var(--ink, #111)' : 'var(--surface, #fff)',
-                color: activeSector === s.id ? '#fff' : 'var(--ink-3, #888)',
-                border: '1px solid var(--line, #e5e5e5)',
-                transition: 'all .15s',
-              }}
-            >{s.name}</button>
-          ))}
+        <div style={{ display: 'flex', gap: 7, padding: '0 4px', flexWrap: 'wrap', justifyContent: 'center' }}>
+          {sectors.map(s => {
+            const on = activeSector === s.id
+            return (
+              <button
+                key={s.id}
+                onClick={() => onSectorChange?.(s.id)}
+                style={{
+                  padding: '8px 16px', borderRadius: 99, cursor: 'pointer', border: 'none',
+                  fontFamily: F, fontSize: 13.5, fontWeight: 700,
+                  background: on ? 'var(--ink, #111)' : 'var(--surface, #fff)',
+                  color: on ? '#fff' : 'var(--ink-2, #666)',
+                  boxShadow: on ? 'none' : '0 0 0 1px var(--line, #e5e5e5)',
+                  transition: 'all .15s',
+                }}
+              >{s.name}</button>
+            )
+          })}
         </div>
       )}
 
-      {/* Floor map */}
-      <div ref={containerRef} style={{ width: '100%', overflow: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      {/* Plano */}
+      <div ref={containerRef} style={{ width: '100%', overflowX: 'auto', overflowY: 'hidden', WebkitOverflowScrolling: 'touch', paddingBottom: 6 }}>
+        {/* Caja con el tamaño ya escalado (para que el scroll lateral mida bien); el plano va dentro */}
+        <div style={{ position: 'relative', width: canvasW * scale, height: canvasH * scale, margin: '0 auto' }}>
         <div style={{
-          position: 'relative',
-          width: bbox.w,
-          height: bbox.h,
+          position: 'absolute',
+          left: 0, top: 0,
+          width: canvasW,
+          height: canvasH,
           transform: `scale(${scale})`,
-          transformOrigin: 'top center',
-          marginBottom: Math.max(0, bbox.h * scale - bbox.h + 10),
+          transformOrigin: 'top left',
           background: 'var(--sunk)',
           borderRadius: 16,
           border: '1px solid var(--line)',
         }}>
           {visibleTables.map(table => {
-            const pos = { x: table.x, y: table.y }
             const style = getTableStyle(config, table.id)
             const key = table.label || String(table.number)
+            const shown = key.replace(/^mesa\s+/i, '') || key
             const order = mesaOrderByLabel.get(key)
             const occupied = !!order
             const isSelected = selectedKey === key
-
-            let statusColor = 'var(--ink-4)'
-            let statusBg = 'var(--surface)'
-            if (occupied) {
-              const mins = Math.round((Date.now() - new Date(order.createdAt).getTime()) / 60000)
-              const ready = order.opsStage === 'ready' || order.posStatus === 'ready'
-              if (!ready) { statusColor = '#f59e0b'; statusBg = '#fef3c7' }
-              else if (mins > 60) { statusColor = '#ef4444'; statusBg = '#fef2f2' }
-              else { statusColor = '#8b5cf6'; statusBg = '#f3e8ff' }
-            }
-
-            const sColor = table.sector_id ? (sectorColors.get(table.sector_id) || 'var(--ink-4)') : undefined
+            const meta = (order?.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? order.rawPayload.mesa : null) as { covers?: number; billRequestedAt?: string | null } | null
+            const bg = !occupied ? '#fff' : meta?.billRequestedAt ? BILL : OCC
+            // Tamaños proporcionales a la mesa (en el plano cada mesa tiene su tamaño). El plano se
+            // achica en el celular (scale), así que cada texto se ajusta al ANCHO de la mesa y solo
+            // se muestra si queda legible en pantalla; si no cabe, la mesa muestra solo el número.
+            const base = Math.min(style.w, style.h)
+            const inner = (style.shape === 'round' ? base * 0.78 : style.w) - 10
+            const fit = (want: number, chars: number) => Math.min(want, inner / (chars * 0.62))
+            const totalTxt = occupied ? `$${Math.round(order.totalAmount || 0).toLocaleString('es-CL')}` : ''
+            const fN = Math.max(base * (occupied ? 0.27 : 0.32), Math.min(15 / scale, base * 0.42))
+            const fT = fit(Math.max(base * 0.155, 11 / scale), totalTxt.length)
+            const fM = fit(Math.max(base * 0.125, 9 / scale), 11)
+            const showTotal = occupied && fT * scale >= 8.5 && fN + fT + 6 <= base - 6
+            const showMeta = showTotal && fM * scale >= 7.5 && fN + fT + fM + 12 <= base - 4
 
             return (
               <button
                 key={table.id}
                 onClick={(e) => { e.stopPropagation(); onMesaClick(table) }}
+                aria-label={occupied ? `Mesa ${key}, $${Math.round(order.totalAmount || 0)}` : `Mesa ${key}, libre`}
                 style={{
                   position: 'absolute',
-                  left: pos.x,
-                  top: pos.y,
+                  left: table.x,
+                  top: table.y,
                   width: style.w,
                   height: style.h,
-                  borderRadius: style.shape === 'round' ? '50%' : style.shape === 'rect' ? 8 : 10,
-                  background: occupied ? statusBg : 'var(--surface)',
-                  border: `2.5px solid ${isSelected ? '#8b5cf6' : occupied ? statusColor : (sColor || 'var(--line)')}`,
-                  boxShadow: isSelected ? '0 0 0 3px rgba(139,92,246,.35)' : occupied ? `0 4px 14px ${statusColor}22` : '0 1px 4px rgba(0,0,0,.06)',
+                  borderRadius: style.shape === 'round' ? '50%' : 10,
+                  background: bg,
+                  color: occupied ? '#fff' : 'var(--ink)',
+                  border: 'none',
+                  boxShadow: [
+                    occupied ? `0 8px 16px -10px ${bg}` : '0 0 0 1px var(--line), 0 4px 10px -8px rgba(0,0,0,.3)',
+                    isSelected ? '0 0 0 3px #fff, 0 0 0 5.5px var(--ink, #111)' : null,
+                  ].filter(Boolean).join(', '),
                   display: 'flex', flexDirection: 'column',
                   alignItems: 'center', justifyContent: 'center',
                   cursor: 'pointer',
-                  padding: 0,
+                  padding: 4,
                   transform: style.rotation ? `rotate(${style.rotation}deg)` : undefined,
-                  transition: 'box-shadow .15s, border-color .15s',
+                  transition: 'box-shadow .15s, transform .12s',
                   zIndex: isSelected ? 20 : occupied ? 10 : 1,
                   fontFamily: F,
-                  gap: 1,
+                  overflow: 'hidden',
+                  textAlign: 'center',
                 }}
               >
-                <span style={{ fontSize: style.w < 55 ? '0.78rem' : '0.92rem', fontWeight: 900, color: occupied ? statusColor : 'var(--ink-2)', lineHeight: 1 }}>
-                  {key}
+                <span style={{ fontSize: fN, fontWeight: 800, lineHeight: 1, letterSpacing: '-.02em', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {shown}
                 </span>
-
-                {occupied ? (
-                  <>
-                    <span style={{ fontFamily: MONO, fontSize: style.w < 55 ? '0.68rem' : '0.78rem', fontWeight: 800, color: 'var(--ink)', lineHeight: 1, marginTop: 3 }}>
-                      ${Math.round(order.totalAmount || 0).toLocaleString('es-CL')}
-                    </span>
-                    <span style={{ fontSize: '0.62rem', fontWeight: 700, color: statusColor, lineHeight: 1, marginTop: 2 }}>
-                      <LiveClock since={order.createdAt} />
-                    </span>
-                  </>
-                ) : (
-                  <span style={{ fontSize: '0.62rem', fontWeight: 600, color: 'var(--ink-4)', lineHeight: 1, marginTop: 2 }}>Libre</span>
+                {showTotal && (
+                  <span style={{ fontSize: fT, fontWeight: 800, lineHeight: 1, marginTop: Math.round(base * 0.05), fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                    ${Math.round(order.totalAmount || 0).toLocaleString('es-CL')}
+                  </span>
+                )}
+                {showMeta && (
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: Math.round(base * 0.05), fontSize: fM, fontWeight: 700, lineHeight: 1, color: 'rgba(255,255,255,.9)', whiteSpace: 'nowrap' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><ClockIcon s={fM} /><LiveTime since={order.createdAt} /></span>
+                    {meta?.covers ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><PersonIcon s={fM} />{meta.covers}</span> : null}
+                  </span>
                 )}
               </button>
             )
           })}
         </div>
-      </div>
-
-      {/* Legend */}
-      <div style={{ display: 'flex', gap: 12, padding: '10px 4px 0', flexWrap: 'wrap', justifyContent: 'center' }}>
-        {[
-          { color: 'var(--ink-4)', label: 'Libre' },
-          { color: '#f59e0b', label: 'Ordenando' },
-          { color: '#8b5cf6', label: 'Comiendo' },
-          { color: '#ef4444', label: 'Esperando cuenta' },
-        ].map(s => (
-          <div key={s.label} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <div style={{ width: 8, height: 8, borderRadius: '50%', background: s.color, flexShrink: 0 }} />
-            <span style={{ fontFamily: F, fontSize: '0.64rem', color: 'var(--ink-3)' }}>{s.label}</span>
-          </div>
-        ))}
+        </div>
       </div>
     </div>
   )
