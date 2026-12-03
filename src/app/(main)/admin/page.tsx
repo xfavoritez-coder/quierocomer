@@ -361,10 +361,6 @@ export default function AdminDashboard() {
 
       {/* ── Stat cards ── */}
       <div className="adm-stat-cards" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 12, marginBottom: 20 }}>
-        {isSuper && billing && (
-          <StatCard icon="💰" label="MRR" value={fmtMoney(billing.totalMonthlyRevenue)} accent="#4ade80"
-            sub={`${billing.restaurants.filter(r => r.subscriptionStatus === "ACTIVE" && !r.billingExempt).length} locales activos`} />
-        )}
         <StatCard icon="📱" label="Visitas carta QR" value={data.uniqueGuests} accent={GOLD}
           sub={`${data.totalSessions} sesiones · ${fmtDuration(data.avgDurationSec)} prom.`} />
         {ov && ov.totalOrders > 0 && (
