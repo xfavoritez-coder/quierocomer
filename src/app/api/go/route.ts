@@ -24,9 +24,16 @@ export async function POST(req: NextRequest) {
   return res
 }
 
-// GET /api/go — list tasks
+// GET /api/go — list tasks. ?archived=1 devuelve las archivadas.
 export async function GET(req: NextRequest) {
   if (!auth(req)) return NextResponse.json({ error: "No autorizado" }, { status: 401 })
+  if (req.nextUrl.searchParams.get("archived") === "1") {
+    const tasks = await prisma.goTask.findMany({
+      where: { archivedAt: { not: null } },
+      orderBy: [{ archivedAt: "desc" }],
+    })
+    return NextResponse.json({ tasks })
+  }
   const tasks = await prisma.goTask.findMany({
     where: { archivedAt: null },
     orderBy: [{ priority: "desc" }, { position: "asc" }, { createdAt: "asc" }],
@@ -38,13 +45,15 @@ export async function GET(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   if (!auth(req)) return NextResponse.json({ error: "No autorizado" }, { status: 401 })
   const body = await req.json()
-  const { id, title, description, column, assignee, priority, position } = body
+  const { id, title, description, column, assignee, priority, position, restore } = body
 
   if (id) {
     // Update
     const task = await prisma.goTask.update({
       where: { id },
       data: {
+        // Restaurar desde "Archivados": la devuelve al tablero.
+        ...(restore && { archivedAt: null }),
         ...(title !== undefined && { title }),
         ...(description !== undefined && { description }),
         // Al mover a "done" se marca la fecha de completado; al salir de "done" se limpia.

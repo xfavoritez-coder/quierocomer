@@ -13,6 +13,7 @@ interface Task {
   priority: number
   position: number
   completedAt: string | null
+  archivedAt?: string | null
 }
 
 const COLUMNS = [
@@ -364,6 +365,65 @@ function Column({
   )
 }
 
+// ── Archived modal ───────────────────────────────────────────────────
+function ArchivedModal({
+  tasks, loading, onRestore, onClose,
+}: {
+  tasks: Task[]
+  loading: boolean
+  onRestore: (id: string) => void
+  onClose: () => void
+}) {
+  return (
+    <div
+      onClick={onClose}
+      style={{
+        position: 'fixed', inset: 0, background: 'rgba(0,0,0,.6)', zIndex: 50,
+        display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '8vh 16px 16px',
+      }}
+    >
+      <div
+        onClick={e => e.stopPropagation()}
+        style={{
+          width: '100%', maxWidth: 520, maxHeight: '80dvh', background: '#111827',
+          borderRadius: 14, border: '1px solid #1e293b', display: 'flex', flexDirection: 'column',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid #1e293b', flexShrink: 0 }}>
+          <span style={{ fontFamily: FONT, fontSize: 15, fontWeight: 800, color: '#fff' }}>🗄 Archivados</span>
+          <button onClick={onClose} style={{ ...iconBtn, color: '#64748b', fontSize: 18 }}>✕</button>
+        </div>
+        <div style={{ overflowY: 'auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {loading ? (
+            <div style={{ color: '#64748b', fontFamily: FONT, fontSize: 13, textAlign: 'center', padding: 20 }}>Cargando…</div>
+          ) : tasks.length === 0 ? (
+            <div style={{ color: '#64748b', fontFamily: FONT, fontSize: 13, textAlign: 'center', padding: 20 }}>No hay tareas archivadas.</div>
+          ) : tasks.map(t => {
+            const col = COLUMNS.find(c => c.id === t.column)
+            return (
+              <div key={t.id} style={{ background: '#1e293b', borderRadius: 10, padding: '10px 12px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+                <div style={{ minWidth: 0 }}>
+                  <p style={{ margin: 0, fontFamily: FONT, fontSize: 13, fontWeight: 600, color: '#e2e8f0' }}>{t.title}</p>
+                  <p style={{ margin: '4px 0 0', fontFamily: FONT, fontSize: 11, color: '#64748b' }}>
+                    {col ? `${col.icon} ${col.label}` : t.column}
+                    {t.archivedAt && <> · archivada el {fmtDoneDate(t.archivedAt)}</>}
+                  </p>
+                </div>
+                <button
+                  onClick={() => onRestore(t.id)}
+                  style={{ ...btnSmall, background: '#3b82f6', flexShrink: 0, whiteSpace: 'nowrap' }}
+                >
+                  Restaurar
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ── Styles ───────────────────────────────────────────────────────────
 const FONT = "'Inter', system-ui, -apple-system, sans-serif"
 const iconBtn: React.CSSProperties = {
@@ -383,6 +443,9 @@ export default function GoBoard() {
   const [dragState, setDragState] = useState<DragState>({ dragging: null, overColumn: null })
   const [filter, setFilter] = useState<string | null>(null) // null = all
   const [doneSort, setDoneSort] = useState<'recent' | 'oldest'>('recent') // orden de la columna "Hecho" por fecha de completado
+  const [showArchived, setShowArchived] = useState(false)
+  const [archived, setArchived] = useState<Task[]>([])
+  const [loadingArchived, setLoadingArchived] = useState(false)
 
   // Check auth on mount
   useEffect(() => {
@@ -416,12 +479,31 @@ export default function GoBoard() {
   }
 
   const archiveTask = async (id: string) => {
+    if (!window.confirm('¿Archivar esta tarea? Podrás restaurarla desde "Archivados".')) return
     setTasks(prev => prev.filter(t => t.id !== id))
     await fetch('/api/go', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
     })
+  }
+
+  const openArchived = async () => {
+    setShowArchived(true)
+    setLoadingArchived(true)
+    try {
+      const res = await fetch('/api/go?archived=1')
+      const d = await res.json()
+      setArchived(d.tasks || [])
+    } finally {
+      setLoadingArchived(false)
+    }
+  }
+
+  const restoreTask = async (id: string) => {
+    setArchived(prev => prev.filter(t => t.id !== id))
+    await api('PUT', { id, restore: true })
+    refresh()
   }
 
   const addTask = async (column: string, title: string) => {
@@ -481,9 +563,19 @@ export default function GoBoard() {
               {p.charAt(0).toUpperCase() + p.slice(1)}
             </button>
           ))}
-          <button onClick={refresh} title="Refrescar" style={{ ...iconBtn, color: '#64748b', fontSize: 16, marginLeft: 8 }}>🔄</button>
+          <button onClick={openArchived} title="Archivados" style={{ ...iconBtn, color: '#64748b', fontSize: 16, marginLeft: 8 }}>🗄</button>
+          <button onClick={refresh} title="Refrescar" style={{ ...iconBtn, color: '#64748b', fontSize: 16 }}>🔄</button>
         </div>
       </div>
+
+      {showArchived && (
+        <ArchivedModal
+          tasks={archived}
+          loading={loadingArchived}
+          onRestore={restoreTask}
+          onClose={() => setShowArchived(false)}
+        />
+      )}
 
       {/* Board */}
       <div style={{
