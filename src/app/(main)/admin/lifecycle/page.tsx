@@ -120,13 +120,37 @@ export default function LifecyclePage() {
   const loadData = async () => {
     setLoading(true);
     pageRef.current = 1;
-    // Siempre refrescar datos al entrar (recalcula lifecycle)
+    // 1. Mostrar datos cacheados inmediatamente
+    try {
+      const res = await fetch(`/api/admin/lifecycle?limit=20`);
+      const data = await res.json();
+      if (data.entries?.length) {
+        setEntries(data.entries);
+        setStats(data.stats || null);
+        setTotal(data.total || 0);
+        setCached(!!data.cached);
+        setComputedAt(data.computedAt || null);
+        setLoading(false);
+        // 2. Recalcular en background y actualizar silenciosamente
+        fetch("/api/admin/lifecycle", { method: "POST" }).then(() =>
+          fetch(`/api/admin/lifecycle?limit=20`).then(r => r.json()).then(fresh => {
+            if (fresh.entries?.length) {
+              setEntries(fresh.entries);
+              setStats(fresh.stats || null);
+              setTotal(fresh.total || 0);
+              setComputedAt(fresh.computedAt || null);
+            }
+          }).catch(() => {})
+        ).catch(() => {});
+        return;
+      }
+    } catch {}
+    // Sin caché: recalcular y esperar
     try { await fetch("/api/admin/lifecycle", { method: "POST" }); } catch {}
     fetch(`/api/admin/lifecycle?limit=20`).then(r => r.json()).then(data => {
       setEntries(data.entries || []);
       setStats(data.stats || null);
       setTotal(data.total || 0);
-      setCached(!!data.cached);
       setComputedAt(data.computedAt || null);
     }).catch(() => {}).finally(() => setLoading(false));
   };
