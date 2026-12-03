@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import type { StorefrontData } from '@/lib/ecommerce/storefront-data'
 
 type Product  = StorefrontData['products'][number]
@@ -313,14 +313,19 @@ export default function PosCartaPanel({ restaurantId, title, onBack }: { restaur
   }, [sharedId, restaurantId])
 
   // Load menu (carta propia o compartida). En compartida, forRestaurantId da acceso.
+  // AbortController previene race condition: si hay un fetch en vuelo y el usuario
+  // hace una mutación (agotar, ocultar), el fetch viejo se cancela para no sobreescribir.
+  const menuAbortRef = useRef<AbortController | null>(null)
   const loadMenu = useCallback(() => {
     if (!effectiveRid) return
+    menuAbortRef.current?.abort()
+    menuAbortRef.current = new AbortController()
     setLoading(true)
     const url = `/api/panel/ecommerce/menu?restaurantId=${effectiveRid}&includeHidden=1${isShared ? `&forRestaurantId=${restaurantId}` : ''}`
-    fetch(url)
+    fetch(url, { signal: menuAbortRef.current.signal })
       .then(r => r.ok ? r.json() : null)
-      .then(d => setData(d))
-      .catch(() => {})
+      .then(d => { if (d) setData(d) })
+      .catch(e => { if (e?.name !== 'AbortError') {} })
       .finally(() => setLoading(false))
   }, [effectiveRid, isShared, restaurantId])
 
@@ -340,6 +345,7 @@ export default function PosCartaPanel({ restaurantId, title, onBack }: { restaur
 
 
   const toggleHidden = useCallback(async (id: string, nextHidden: boolean) => {
+    menuAbortRef.current?.abort() // cancelar fetch en vuelo
     setData(d => d ? { ...d, products: d.products.map(p => p.id === id ? { ...p, hidden: nextHidden } : p) } : d)
     try {
       const res = await fetch(`/api/admin/dishes/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isActive: !nextHidden }) })
@@ -348,6 +354,7 @@ export default function PosCartaPanel({ restaurantId, title, onBack }: { restaur
   }, [])
 
   const toggleDishSoldOut = useCallback(async (id: string, next: boolean) => {
+    menuAbortRef.current?.abort() // cancelar fetch en vuelo para que no sobreescriba
     setData(d => d ? { ...d, products: d.products.map(p => p.id === id ? { ...p, is_sold_out: next } : p) } : d)
     try {
       const res = await fetch(`/api/admin/dishes/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ soldOut: next }) })

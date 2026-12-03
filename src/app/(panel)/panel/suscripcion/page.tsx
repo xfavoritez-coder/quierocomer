@@ -128,8 +128,8 @@ export default function SuscripcionPage() {
   return (
     <div style={{ maxWidth: 960, margin: "0 auto", fontFamily: F }}>
       {/* Header */}
-      <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-.5px", margin: "0 0 6px", color: "var(--adm-text,#111)" }}>Mi suscripción</h1>
-      <p style={{ color: "#747b86", margin: "0 0 20px", fontSize: 14, lineHeight: 1.5 }}>Administra tus servicios y personaliza las herramientas de tu restaurante.</p>
+      <h1 style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-.3px", margin: "0 0 4px", color: "var(--adm-text,#111)" }}>Mi suscripción</h1>
+      <p style={{ color: "#747b86", margin: "0 0 16px", fontSize: 13, lineHeight: 1.5 }}>Administra tus servicios y personaliza las herramientas de tu restaurante.</p>
 
       {/* Tabs */}
       <div style={{ display: "flex", gap: 30, borderBottom: "1px solid #e0e3e8", marginBottom: 25 }}>
@@ -148,8 +148,8 @@ export default function SuscripcionPage() {
           <div>
             {/* POS Plans */}
             <section style={{ marginBottom: 28 }}>
-              <h2 style={{ fontSize: 19, margin: "0 0 6px", letterSpacing: "-.3px" }}>Punto de venta (POS)</h2>
-              <p style={{ color: "#747b86", margin: "0 0 15px", lineHeight: 1.5 }}>Gestiona las ventas y la operación de tu local.</p>
+              <h2 style={{ fontSize: 15, margin: "0 0 4px", letterSpacing: "-.2px" }}>Punto de venta (POS)</h2>
+              <p style={{ color: "#747b86", margin: "0 0 12px", lineHeight: 1.4, fontSize: 12 }}>Gestiona las ventas y la operación de tu local.</p>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(140px,1fr))", gap: 8 }}>
                 <PlanCard name="Sin POS" price={0} desc="Sin punto de venta" selected={!selectedPos} onClick={() => { setSelectedPos(null); markDirty(); }} />
                 {posPlans.map(p => (
@@ -161,8 +161,8 @@ export default function SuscripcionPage() {
 
             {/* Store Plans */}
             <section style={{ marginBottom: 28 }}>
-              <h2 style={{ fontSize: 19, margin: "0 0 6px", letterSpacing: "-.3px" }}>Tienda online</h2>
-              <p style={{ color: "#747b86", margin: "0 0 15px", lineHeight: 1.5 }}>Recibe pedidos directamente desde tu propia tienda.</p>
+              <h2 style={{ fontSize: 15, margin: "0 0 4px", letterSpacing: "-.2px" }}>Tienda online</h2>
+              <p style={{ color: "#747b86", margin: "0 0 12px", lineHeight: 1.4, fontSize: 12 }}>Recibe pedidos directamente desde tu propia tienda.</p>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(140px,1fr))", gap: 8 }}>
                 <PlanCard name="Sin tienda" price={0} desc="Sin tienda online" selected={!selectedStore} onClick={() => { setSelectedStore(null); markDirty(); }} />
                 {storePlans.map(p => (
@@ -174,8 +174,8 @@ export default function SuscripcionPage() {
 
             {/* Modules */}
             <section style={{ marginBottom: 28 }}>
-              <h2 style={{ fontSize: 19, margin: "0 0 6px", letterSpacing: "-.3px" }}>Módulos adicionales</h2>
-              <p style={{ color: "#747b86", margin: "0 0 15px", lineHeight: 1.5 }}>Complementa tu plan con las herramientas que necesitas.</p>
+              <h2 style={{ fontSize: 15, margin: "0 0 4px", letterSpacing: "-.2px" }}>Módulos adicionales</h2>
+              <p style={{ color: "#747b86", margin: "0 0 12px", lineHeight: 1.4, fontSize: 12 }}>Complementa tu plan con las herramientas que necesitas.</p>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                 {data.catalog.addons.map(a => (
                   <div key={a.id} onClick={() => setDetail(a)} style={{
@@ -210,7 +210,7 @@ export default function SuscripcionPage() {
             </div>
             <div style={{ borderTop: "1px solid #ebedf0", margin: "18px 0" }} />
             <div style={{ fontSize: 12, color: "#747b86" }}>Total mensual</div>
-            <div style={{ fontSize: 36, fontWeight: 780, letterSpacing: "-1.5px", margin: "5px 0" }}>{clp(newTotal.gross)}</div>
+            <div style={{ fontSize: 28, fontWeight: 780, letterSpacing: "-1px", margin: "4px 0" }}>{clp(newTotal.gross)}</div>
             <div style={{ fontSize: 12, color: "#747b86" }}>CLP / mes · IVA incluido</div>
             <div style={{ borderTop: "1px solid #ebedf0", margin: "18px 0" }} />
 
@@ -349,7 +349,7 @@ function PlanCard({ name, price, desc, selected, onClick, onDetail }: {
     }}>
       <span style={{ float: "right", width: 15, height: 15, borderRadius: "50%", border: selected ? "4px solid #eca31c" : "1px solid #cbd0d7", background: "white" }} />
       <b style={{ display: "block", fontSize: 14 }}>{name}</b>
-      <strong style={{ display: "block", margin: "12px 0 5px", fontSize: 20, letterSpacing: "-.8px" }}>{price ? clp(price) : "—"}</strong>
+      <strong style={{ display: "block", margin: "8px 0 4px", fontSize: 16, letterSpacing: "-.5px" }}>{price ? clp(price) : "—"}</strong>
       <small style={{ color: "#777e88", fontSize: 11, lineHeight: 1.5, display: "block" }}>{price ? "/mes · neto" : ""}</small>
       <small style={{ color: "#777e88", fontSize: 11, lineHeight: 1.5, display: "block", marginTop: 8 }}>{desc}</small>
       {onDetail && price > 0 && (
