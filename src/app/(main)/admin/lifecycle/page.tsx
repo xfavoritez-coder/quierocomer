@@ -409,41 +409,84 @@ export default function LifecyclePage() {
               );
             })()}
 
-            {/* Expanded detail — minimal grid */}
+            {/* Expanded detail — prototipo HTML grid */}
             {isOpen && (
-              <div style={{ padding: "16px 20px 20px", borderTop: "1px solid var(--adm-card-border)", background: "var(--adm-select-bg)" }}>
-                {detailLoading === entry.id && (
-                  <div style={{ color: "var(--adm-text3)", fontSize: 12, padding: "8px 0 12px" }}>Cargando…</div>
-                )}
+              <div style={{ padding: "16px 20px 20px", borderTop: "1px solid var(--adm-card-border)", background: "var(--adm-select-bg)" }} onClick={e => e.stopPropagation()}>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-                  {/* Facturación */}
+                  {/* ── Planes ── */}
                   <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: 14 }}>
-                    <h3 style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Facturación</h3>
-                    <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
-                      <span style={{ color: "var(--adm-text3)" }}>Plan</span>
-                      <span style={{ fontWeight: 700, color: PLAN_COLORS[entry.plan] || "var(--adm-text)" }}>{entry.plan}</span>
-                    </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
-                      <span style={{ color: "var(--adm-text3)" }}>Estado</span>
-                      <span style={{ fontWeight: 700, color: entry.subscriptionStatus === "ACTIVE" ? "#16a34a" : entry.subscriptionStatus === "TRIALING" ? GOLD : "#ef4444" }}>
-                        {entry.subscriptionStatus === "ACTIVE" ? "Al día" : entry.subscriptionStatus === "TRIALING" ? "Trial" : entry.subscriptionStatus === "NONE" ? "Sin cobro" : entry.subscriptionStatus}
-                      </span>
-                    </div>
-                    {entry.lastPaymentAt && (
-                      <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
-                        <span style={{ color: "var(--adm-text3)" }}>Último pago</span>
-                        <span style={{ fontWeight: 700, color: "var(--adm-text)" }}>{new Date(entry.lastPaymentAt).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</span>
-                      </div>
-                    )}
-                    {entry.customPlanPriceNet && (
-                      <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
-                        <span style={{ color: "var(--adm-text3)" }}>Precio especial</span>
-                        <span style={{ fontWeight: 700, color: GOLD }}>${entry.customPlanPriceNet.toLocaleString("es-CL")}</span>
-                      </div>
-                    )}
+                    <h3 style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Planes</h3>
+                    {(() => {
+                      const subs = entry.billingSubscriptions || [];
+                      const posSub = subs.find(s => s.categoryId === "__plans");
+                      const storeSub = subs.find(s => s.categoryId === "tienda-online");
+                      const posLabel = posSub ? posSub.itemId.replace("pos-", "").replace(/^\w/, c => c.toUpperCase()) : "Sin POS";
+                      const storeLabel = storeSub ? storeSub.itemId.replace("tienda-", "").replace(/^\w/, c => c.toUpperCase()) : "Sin Tienda";
+                      return (<>
+                        <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                          <span style={{ color: "var(--adm-text3)" }}>Plan POS</span>
+                          <span style={{ fontWeight: 700, color: posSub ? "var(--adm-text)" : "var(--adm-text3)" }}>{posLabel}</span>
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                          <span style={{ color: "var(--adm-text3)" }}>Tienda Online</span>
+                          <span style={{ fontWeight: 700, color: storeSub ? "var(--adm-text)" : "var(--adm-text3)" }}>{storeLabel}</span>
+                        </div>
+                        {/* Barra pedidos (si tiene tienda) */}
+                        {storeSub && (
+                          <div style={{ marginTop: 10 }}>
+                            <div style={{ fontSize: 10, color: "var(--adm-text3)", fontWeight: 700, letterSpacing: ".5px" }}>PEDIDOS ESTE MES</div>
+                            <div style={{ display: "flex", alignItems: "baseline", gap: 5, marginTop: 4 }}>
+                              <span style={{ fontSize: 20, fontWeight: 900, color: "var(--adm-text)" }}>{entry.totalSessions}</span>
+                              <span style={{ fontSize: 12, color: "var(--adm-text3)" }}>/ {storeSub.itemId === "tienda-alto" ? "ilimitado" : storeSub.itemId === "tienda-crecer" ? "500" : "100"}</span>
+                            </div>
+                            <div style={{ width: "100%", height: 7, background: "var(--adm-card-border)", borderRadius: 99, overflow: "hidden", margin: "5px 0" }}>
+                              <div style={{ height: "100%", borderRadius: 99, background: storeSub.itemId === "tienda-alto" ? "#16a34a" : GOLD, width: `${Math.min(100, storeSub.itemId === "tienda-alto" ? 100 : storeSub.itemId === "tienda-crecer" ? (entry.totalSessions / 500 * 100) : (entry.totalSessions / 100 * 100))}%` }} />
+                            </div>
+                          </div>
+                        )}
+                      </>);
+                    })()}
                   </div>
 
-                  {/* Dueño */}
+                  {/* ── Facturación ── */}
+                  <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: 14 }}>
+                    <h3 style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Facturación</h3>
+                    {(() => {
+                      const subs = entry.billingSubscriptions || [];
+                      const subtotal = subs.reduce((s, sub) => s + (sub.priceOverride ?? 0), 0);
+                      const customPrice = entry.billingCustomPrice;
+                      const totalNet = customPrice ?? subtotal;
+                      const totalGross = Math.round(totalNet * 1.19);
+                      return (<>
+                        {subs.length > 0 && <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                          <span style={{ color: "var(--adm-text3)" }}>Subtotal</span>
+                          <span style={{ fontWeight: 700, color: "var(--adm-text)" }}>${totalNet.toLocaleString("es-CL")}</span>
+                        </div>}
+                        {customPrice && customPrice !== subtotal && <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                          <span style={{ color: "var(--adm-text3)" }}>Precio especial</span>
+                          <span style={{ fontWeight: 700, color: GOLD }}>${customPrice.toLocaleString("es-CL")}</span>
+                        </div>}
+                        <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 10, padding: "10px 14px", marginTop: 10, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <span style={{ fontSize: 12, fontWeight: 600, color: "#92400e" }}>Total neto + IVA</span>
+                          <span style={{ fontFamily: "monospace", fontSize: 18, fontWeight: 900, color: GOLD }}>${totalGross.toLocaleString("es-CL")}</span>
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13, marginTop: 6 }}>
+                          <span style={{ color: "var(--adm-text3)" }}>Estado</span>
+                          <span style={{ fontWeight: 700, color: entry.subscriptionStatus === "ACTIVE" ? "#16a34a" : entry.subscriptionStatus === "TRIALING" ? GOLD : "#ef4444" }}>
+                            {entry.subscriptionStatus === "ACTIVE" ? "Al día" : entry.subscriptionStatus === "TRIALING" ? "Trial" : entry.subscriptionStatus === "NONE" ? "Sin cobro" : entry.subscriptionStatus}
+                          </span>
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                          <span style={{ color: "var(--adm-text3)" }}>Último pago</span>
+                          <span style={{ fontWeight: 700, color: entry.lastPaymentAt ? "var(--adm-text)" : "var(--adm-text3)" }}>
+                            {entry.lastPaymentAt ? new Date(entry.lastPaymentAt).toLocaleDateString("es-CL", { day: "numeric", month: "short" }) : "Nunca"}
+                          </span>
+                        </div>
+                      </>);
+                    })()}
+                  </div>
+
+                  {/* ── Dueño ── */}
                   <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: 14 }}>
                     <h3 style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Dueño</h3>
                     {ownerName && <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
@@ -454,33 +497,26 @@ export default function LifecyclePage() {
                       <span style={{ color: "var(--adm-text3)" }}>Email</span>
                       <span style={{ fontWeight: 700, color: "var(--adm-text)", fontSize: 12 }}>{ownerEmail}</span>
                     </div>}
-                    <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
-                      <span style={{ color: "var(--adm-text3)" }}>Platos</span>
-                      <span style={{ fontWeight: 700, color: "var(--adm-text)" }}>{entry.dishes}</span>
-                    </div>
                     <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                       <a href={`/qr/${entry.slug}`} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: GOLD, fontWeight: 700, textDecoration: "none" }}>Carta QR ↗</a>
                       {entry.ownerId && <a href={`/${entry.slug}`} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: GOLD, fontWeight: 700, textDecoration: "none" }}>Tienda ↗</a>}
                     </div>
                   </div>
 
-                  {/* Acciones */}
-                  <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: 14, gridColumn: "1 / -1" }}>
+                  {/* ── Acciones ── */}
+                  <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: 14 }}>
                     <h3 style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Acciones</h3>
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {entry.ownerId ? (
-                        <button onClick={async (e) => { e.stopPropagation(); const res = await fetch("/api/admin/impersonate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ownerId: entry.ownerId }) }); if (res.ok) { try { localStorage.setItem("panel_selected_restaurant", entry.id); } catch {} window.open("/panel", "_blank"); } else alert("Error"); }} style={{ padding: "7px 12px", borderRadius: 10, border: "none", background: GOLD, color: "#111", fontSize: 11, fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4 }}>🔑 Entrar como él</button>
+                        <button onClick={async () => { const res = await fetch("/api/admin/impersonate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ownerId: entry.ownerId }) }); if (res.ok) { try { localStorage.setItem("panel_selected_restaurant", entry.id); } catch {} window.open("/panel", "_blank"); } else alert("Error"); }} style={{ padding: "7px 12px", borderRadius: 10, border: "none", background: GOLD, color: "#111", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>🔑 Entrar como él</button>
                       ) : (
-                        <button onClick={(e) => { e.stopPropagation(); window.open(`/api/panel/demo-auth?slug=${encodeURIComponent(entry.slug)}`, "_blank"); }} style={{ padding: "7px 12px", borderRadius: 10, border: "none", background: GOLD, color: "#111", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>🔑 Entrar (demo)</button>
+                        <button onClick={() => window.open(`/api/panel/demo-auth?slug=${encodeURIComponent(entry.slug)}`, "_blank")} style={{ padding: "7px 12px", borderRadius: 10, border: "none", background: GOLD, color: "#111", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>🔑 Entrar (demo)</button>
                       )}
-                      {ownerWa && <a href={`https://wa.me/${ownerWa}`} target="_blank" rel="noreferrer" style={{ padding: "7px 12px", borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "none", color: "var(--adm-text3)", fontSize: 11, fontWeight: 600, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4 }}>💬 WhatsApp</a>}
-                      <ActionBtn label="⚙️ Configuración" onClick={() => window.open(`/admin/locales?id=${entry.id}`, "_blank")} />
-                      {(ownerEmail || ownerWa) && (
-                        <SendMessageBtn restaurantId={entry.id} ownerName={ownerName || "Dueño"} ownerEmail={ownerEmail} ownerWa={ownerWa} />
-                      )}
+                      {ownerWa && <a href={`https://wa.me/${ownerWa}`} target="_blank" rel="noreferrer" style={{ padding: "7px 12px", borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "none", color: "var(--adm-text3)", fontSize: 11, fontWeight: 600, textDecoration: "none" }}>💬 WhatsApp</a>}
+                      <ActionBtn label="📋 Link de pago" onClick={() => window.open(`/${entry.slug}/pagar`, "_blank")} />
+                      {(ownerEmail || ownerWa) && <SendMessageBtn restaurantId={entry.id} ownerName={ownerName || "Dueño"} ownerEmail={ownerEmail} ownerWa={ownerWa} />}
                     </div>
-                    {/* Plan actions inline */}
-                    <div style={{ marginTop: 10, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <div style={{ marginTop: 10 }}>
                       <PlanActions entry={entry} onUpdate={(updates) => { setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, ...updates } : e)); }} />
                     </div>
                   </div>
