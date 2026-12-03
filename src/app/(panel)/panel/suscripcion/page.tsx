@@ -3,11 +3,12 @@ import { useState, useEffect, useMemo } from "react";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { toast } from "sonner";
 
-const F = "var(--font-display)";
-const FB = "var(--font-body)";
+const F = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+const FB = F;
 const FM = "'Courier New','Menlo',monospace";
 const GOLD = "#eca31c";
 const IVA = 0.19;
+const BASE_FONT: React.CSSProperties = { fontFamily: F };
 
 type Tab = "subscription" | "payments" | "billing";
 type PlanItem = { id: string; name: string; price: number; features: string[]; categoryId?: string; recommended?: boolean; highlightedFeatures?: string[]; subtitle?: string };
@@ -90,23 +91,42 @@ export default function SuscripcionPage() {
     return { items, net, tax, gross: net + tax };
   }, [data, selectedPos, selectedStore, selectedMods]);
 
+  // Determine if this is an upgrade, downgrade, or new
+  const isUpgrade = dirty && newTotal.net > (data?.billing.totalNet ?? 0);
+  const isNew = dirty && (data?.billing.totalNet ?? 0) === 0 && newTotal.net > 0;
+  const buttonLabel = saving ? "Procesando..." : isUpgrade ? `Pagar ${clp(newTotal.gross)}` : dirty ? "Guardar cambios" : "Renovar / Pagar";
+
   const handleSave = async () => {
     if (!data || !selectedRestaurantId) return;
-    const msg = `¿Confirmar los cambios?\nNuevo total mensual: ${clp(newTotal.gross)} IVA incluido.`;
-    if (!confirm(msg)) return;
     setSaving(true);
-    // Build items to activate
     const items: { itemId: string; itemType: string; categoryId: string | null }[] = [];
     if (selectedPos) items.push({ itemId: selectedPos, itemType: "plan", categoryId: "__plans" });
     if (selectedStore) items.push({ itemId: selectedStore, itemType: "plan", categoryId: "tienda-online" });
     for (const [id, on] of Object.entries(selectedMods)) { if (on) items.push({ itemId: id, itemType: "addon", categoryId: null }); }
+
     try {
-      const r = await fetch("/api/billing/update-subscription", {
+      const res = await fetch("/api/billing/subscription-pay", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ restaurantId: selectedRestaurantId, items }),
       });
-      if (r.ok) { toast.success("Cambios guardados"); setDirty(false); }
-      else { const d = await r.json(); toast.error(d.error || "Error al guardar"); }
+      const d = await res.json();
+      if (!res.ok) { toast.error(d.error || "Error"); setSaving(false); return; }
+
+      if (d.action === "pay" && d.url) {
+        // Redirect to Flow for payment
+        toast.info("Redirigiendo a pagar...");
+        window.location.href = d.url;
+        return;
+      }
+      if (d.action === "trial") {
+        toast.success("¡Trial de 7 días activado! Disfruta todos los servicios.");
+        setDirty(false);
+        window.location.reload();
+        return;
+      }
+      // Downgrade or no-change
+      toast.success("Cambios guardados. Se aplican en tu próximo ciclo.");
+      setDirty(false);
     } catch { toast.error("Error de conexión"); }
     setSaving(false);
   };
@@ -118,6 +138,9 @@ export default function SuscripcionPage() {
   const r = data.restaurant;
   const posPlans = data.catalog.plans.filter(p => !p.categoryId || p.categoryId === "__plans");
   const storePlans = data.catalog.plans.filter(p => p.categoryId === "tienda-online");
+  const ordersUsed = (r as any).ordersThisMonth || 0;
+  const orderLimit = selectedStore === "tienda-alto" ? null : selectedStore === "tienda-crecer" ? 500 : selectedStore === "tienda-pequeno" ? 100 : null;
+  const orderPct = orderLimit ? Math.round((ordersUsed / orderLimit) * 100) : 0;
   const statusLabel = r.subscriptionStatus === "ACTIVE" ? "Activa" : r.subscriptionStatus === "TRIALING" ? "Trial" : r.subscriptionStatus === "CANCELED" ? "Cancelada" : "Inactiva";
   const statusColor = r.subscriptionStatus === "ACTIVE" ? "#237a49" : r.subscriptionStatus === "TRIALING" ? "#92400e" : "#b64b4b";
   const statusBg = r.subscriptionStatus === "ACTIVE" ? "#e7f6ed" : r.subscriptionStatus === "TRIALING" ? "#fef3c7" : "#fef2f2";
@@ -125,31 +148,83 @@ export default function SuscripcionPage() {
   const markDirty = () => setDirty(true);
 
   return (
-    <div style={{ maxWidth: 960, margin: "0 auto" }}>
+    <div style={{ maxWidth: 960, margin: "0 auto", fontFamily: F }}>
+      <style>{`
+        .sub-layout { display: grid; grid-template-columns: minmax(0,1fr) 300px; gap: 20px; align-items: start; }
+        .sub-sidebar { position: sticky; top: 20px; }
+        .sub-mobile-pay { display: none; }
+        .sub-modules-grid { grid-template-columns: 1fr 1fr; }
+        .sub-plans-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+        .sub-tabs { gap: 30px; }
+        @media (max-width: 767px) {
+          .sub-layout { grid-template-columns: 1fr !important; }
+          .sub-sidebar { position: static !important; order: 10; }
+          .sub-mobile-pay { display: block !important; }
+          .sub-modules-grid { grid-template-columns: 1fr !important; }
+          .sub-plans-grid { grid-template-columns: repeat(2, 1fr) !important; }
+          .sub-billing-fields { grid-template-columns: 1fr !important; }
+          .sub-tabs { gap: 0 !important; justify-content: space-between !important; }
+          .sub-tabs button { font-size: 12px !important; }
+        }
+      `}</style>
+
       {/* Header */}
-      <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-.5px", margin: "0 0 6px", color: "var(--adm-text,#111)" }}>Mi suscripción</h1>
-      <p style={{ color: "#747b86", margin: "0 0 20px", fontSize: 14, lineHeight: 1.5 }}>Administra tus servicios y personaliza las herramientas de tu restaurante.</p>
+      <h1 style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-.3px", margin: "0 0 4px", color: "var(--adm-text,#111)" }}>Mi suscripción</h1>
+      <p style={{ color: "#747b86", margin: "0 0 16px", fontSize: 13, lineHeight: 1.5 }}>Administra tus servicios y personaliza las herramientas de tu restaurante.</p>
 
       {/* Tabs */}
-      <div style={{ display: "flex", gap: 30, borderBottom: "1px solid #e0e3e8", marginBottom: 25 }}>
-        {([["subscription", "Mi suscripción"], ["payments", "Historial de pagos"], ["billing", "Facturación"]] as [Tab, string][]).map(([k, label]) => (
+      <div className="sub-tabs" style={{ display: "flex", borderBottom: "1px solid #e0e3e8", marginBottom: 20 }}>
+        {([["subscription", "Mi suscripción"], ["payments", "Historial pagos"], ["billing", "Facturación"]] as [Tab, string][]).map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)} style={{
-            background: "none", border: "none", padding: "15px 0", fontSize: 14, fontWeight: 600, cursor: "pointer",
+            background: "none", border: "none", padding: "12px 0", fontSize: 13, fontWeight: 600, cursor: "pointer",
             color: tab === k ? "#222" : "#747b86",
             borderBottom: tab === k ? `3px solid ${GOLD}` : "3px solid transparent",
+            fontFamily: F,
           }}>{label}</button>
         ))}
       </div>
 
       {/* ═══ TAB: SUBSCRIPTION ═══ */}
-      {tab === "subscription" && (
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 300px", gap: 20, alignItems: "start" }}>
+      {tab === "subscription" && (<>
+        {/* Mobile: payment block first */}
+        <div className="sub-mobile-pay" style={{ marginBottom: 20 }}>
+          <div style={{ background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: "16px 18px", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+              <div>
+                <div style={{ fontSize: 11, color: "#747b86" }}>Total mensual</div>
+                <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-1px" }}>{clp(newTotal.gross)}</div>
+                <div style={{ fontSize: 11, color: "#747b86" }}>IVA incluido</div>
+              </div>
+              <span style={{ background: statusBg, color: statusColor, borderRadius: 20, padding: "5px 10px", fontSize: 11, fontWeight: 650 }}>{statusLabel}</span>
+            </div>
+            {newTotal.items.length > 0 && (
+              <div style={{ borderTop: "1px solid #ebedf0", paddingTop: 8, marginTop: 4 }}>
+                {newTotal.items.map((it, i) => (
+                  <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#555", padding: "3px 0" }}>
+                    <span>{it.name}</span><b>{clp(it.price)}</b>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+              <button onClick={handleSave} disabled={!dirty || saving} style={{
+                flex: 1, padding: "12px", borderRadius: 9, border: "none", fontWeight: 700, fontSize: 14, fontFamily: F,
+                background: dirty ? GOLD : "#e9eaec", color: dirty ? "#fff" : "#8c929a", cursor: dirty ? "pointer" : "default",
+              }}>
+                {buttonLabel}
+              </button>
+            </div>
+            {r.currentPeriodEnd && <div style={{ fontSize: 11, color: "#747b86", marginTop: 8, textAlign: "center" }}>Próximo cobro: {fmtDate(r.currentPeriodEnd)}</div>}
+          </div>
+        </div>
+
+        <div className="sub-layout">
           <div>
             {/* POS Plans */}
             <section style={{ marginBottom: 28 }}>
-              <h2 style={{ fontSize: 19, margin: "0 0 6px", letterSpacing: "-.3px" }}>Punto de venta (POS)</h2>
-              <p style={{ color: "#747b86", margin: "0 0 15px", lineHeight: 1.5 }}>Gestiona las ventas y la operación de tu local.</p>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(140px,1fr))", gap: 8 }}>
+              <h2 style={{ fontSize: 15, margin: "0 0 4px", letterSpacing: "-.2px" }}>Punto de venta (POS)</h2>
+              <p style={{ color: "#747b86", margin: "0 0 12px", lineHeight: 1.4, fontSize: 12 }}>Gestiona las ventas y la operación de tu local.</p>
+              <div className="sub-plans-grid" style={{ display: "grid", gap: 8 }}>
                 <PlanCard name="Sin POS" price={0} desc="Sin punto de venta" selected={!selectedPos} onClick={() => { setSelectedPos(null); markDirty(); }} />
                 {posPlans.map(p => (
                   <PlanCard key={p.id} name={p.name} price={p.price} desc={p.features[0] || ""} selected={selectedPos === p.id}
@@ -160,9 +235,9 @@ export default function SuscripcionPage() {
 
             {/* Store Plans */}
             <section style={{ marginBottom: 28 }}>
-              <h2 style={{ fontSize: 19, margin: "0 0 6px", letterSpacing: "-.3px" }}>Tienda online</h2>
-              <p style={{ color: "#747b86", margin: "0 0 15px", lineHeight: 1.5 }}>Recibe pedidos directamente desde tu propia tienda.</p>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(140px,1fr))", gap: 8 }}>
+              <h2 style={{ fontSize: 15, margin: "0 0 4px", letterSpacing: "-.2px" }}>Tienda online</h2>
+              <p style={{ color: "#747b86", margin: "0 0 12px", lineHeight: 1.4, fontSize: 12 }}>Recibe pedidos directamente desde tu propia tienda.</p>
+              <div className="sub-plans-grid" style={{ display: "grid", gap: 8 }}>
                 <PlanCard name="Sin tienda" price={0} desc="Sin tienda online" selected={!selectedStore} onClick={() => { setSelectedStore(null); markDirty(); }} />
                 {storePlans.map(p => (
                   <PlanCard key={p.id} name={p.name} price={p.price} desc={p.features[0] || ""} selected={selectedStore === p.id}
@@ -171,16 +246,36 @@ export default function SuscripcionPage() {
               </div>
             </section>
 
+            {/* Order usage bar */}
+            {selectedStore && (
+              <div style={{ background: "#fff", border: "1px solid #e2e5e9", borderRadius: 10, padding: "12px 16px", marginBottom: 20 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: "#747b86", textTransform: "uppercase", letterSpacing: ".5px" }}>Pedidos este mes</span>
+                  <span style={{ fontSize: 13, fontWeight: 800 }}>
+                    {ordersUsed}{orderLimit ? <span style={{ color: "#747b86", fontWeight: 400 }}> / {orderLimit}</span> : <span style={{ color: "#16a34a", fontWeight: 600 }}> ilimitado</span>}
+                  </span>
+                </div>
+                {orderLimit && (
+                  <div style={{ width: "100%", height: 6, background: "#f0f0f0", borderRadius: 99, overflow: "hidden" }}>
+                    <div style={{ height: "100%", borderRadius: 99, width: `${Math.min(100, orderPct)}%`, background: orderPct >= 90 ? "#ef4444" : orderPct >= 70 ? "#f59e0b" : "#16a34a", transition: "width .3s" }} />
+                  </div>
+                )}
+                {orderLimit && orderPct >= 80 && (
+                  <p style={{ fontSize: 11, color: "#ef4444", fontWeight: 600, marginTop: 6 }}>⚠ Estás al {orderPct}% del límite. Considera subir de plan.</p>
+                )}
+              </div>
+            )}
+
             {/* Modules */}
             <section style={{ marginBottom: 28 }}>
-              <h2 style={{ fontSize: 19, margin: "0 0 6px", letterSpacing: "-.3px" }}>Módulos adicionales</h2>
-              <p style={{ color: "#747b86", margin: "0 0 15px", lineHeight: 1.5 }}>Complementa tu plan con las herramientas que necesitas.</p>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <h2 style={{ fontSize: 15, margin: "0 0 4px", letterSpacing: "-.2px" }}>Módulos adicionales</h2>
+              <p style={{ color: "#747b86", margin: "0 0 12px", lineHeight: 1.4, fontSize: 12 }}>Complementa tu plan con las herramientas que necesitas.</p>
+              <div className="sub-modules-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                 {data.catalog.addons.map(a => (
                   <div key={a.id} onClick={() => setDetail(a)} style={{
                     background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: 15,
                     display: "grid", gridTemplateColumns: "38px 1fr auto", gap: 11, alignItems: "start",
-                    cursor: "pointer", transition: "border-color .15s, box-shadow .15s",
+                    cursor: "pointer", transition: "border-color .15s, box-shadow .15s", fontFamily: F,
                   }}>
                     <div style={{ width: 38, height: 38, background: "#f4f5f7", borderRadius: 10, display: "grid", placeItems: "center", fontSize: 18 }}>
                       {MODULE_ICONS[a.id] || "📦"}
@@ -191,10 +286,10 @@ export default function SuscripcionPage() {
                       <b style={{ display: "block", marginTop: 9 }}>{clp(a.price)} <small style={{ fontWeight: 400, color: "#777" }}>/mes</small></b>
                       <span style={{ fontSize: 11, color: GOLD, fontWeight: 700, marginTop: 6, display: "block" }}>Ver detalle →</span>
                     </div>
-                    <input type="checkbox" checked={!!selectedMods[a.id]} onClick={e => e.stopPropagation()}
-                      onChange={e => { setSelectedMods(p => ({ ...p, [a.id]: e.target.checked })); markDirty(); }}
-                      style={{ appearance: "none", width: 36, height: 21, background: selectedMods[a.id] ? GOLD : "#cdd2d9", borderRadius: 20, position: "relative", cursor: "pointer", marginTop: 2, border: "none" }}
-                    />
+                    <button onClick={e => { e.stopPropagation(); setSelectedMods(p => ({ ...p, [a.id]: !p[a.id] })); markDirty(); }}
+                      style={{ width: 38, height: 22, borderRadius: 11, border: "none", cursor: "pointer", position: "relative", flexShrink: 0, marginTop: 2, background: selectedMods[a.id] ? GOLD : "#cdd2d9", transition: "background .2s" }}>
+                      <div style={{ width: 16, height: 16, borderRadius: "50%", background: "#fff", position: "absolute", top: 3, left: selectedMods[a.id] ? 19 : 3, transition: "left .2s", boxShadow: "0 1px 3px rgba(0,0,0,.2)" }} />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -202,14 +297,14 @@ export default function SuscripcionPage() {
           </div>
 
           {/* Sidebar Summary */}
-          <aside style={{ background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: 22, position: "sticky", top: 20, boxShadow: "0 4px 18px rgba(32,36,44,0.025)" }}>
+          <aside className="sub-sidebar" style={{ background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: 22, position: "sticky", top: 20, boxShadow: "0 4px 18px rgba(32,36,44,0.025)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <h2 style={{ fontSize: 19, margin: 0 }}>Tu suscripción</h2>
               <span style={{ background: statusBg, color: statusColor, borderRadius: 20, padding: "5px 10px", fontSize: 11, fontWeight: 650 }}>{statusLabel}</span>
             </div>
             <div style={{ borderTop: "1px solid #ebedf0", margin: "18px 0" }} />
             <div style={{ fontSize: 12, color: "#747b86" }}>Total mensual</div>
-            <div style={{ fontSize: 36, fontWeight: 780, letterSpacing: "-1.5px", margin: "5px 0" }}>{clp(newTotal.gross)}</div>
+            <div style={{ fontSize: 28, fontWeight: 780, letterSpacing: "-1px", margin: "4px 0" }}>{clp(newTotal.gross)}</div>
             <div style={{ fontSize: 12, color: "#747b86" }}>CLP / mes · IVA incluido</div>
             <div style={{ borderTop: "1px solid #ebedf0", margin: "18px 0" }} />
 
@@ -242,80 +337,82 @@ export default function SuscripcionPage() {
             {dirty && <p style={{ margin: "12px 0", color: "#8a641c", fontSize: 12 }}>Tienes cambios sin guardar.</p>}
             <button onClick={handleSave} disabled={!dirty || saving} style={{
               width: "100%", padding: "13px 16px", borderRadius: 9, border: "none", fontWeight: 700, fontSize: 14,
-              background: dirty ? GOLD : "#e9eaec", color: dirty ? "#242019" : "#8c929a", cursor: dirty ? "pointer" : "default",
+              background: dirty ? GOLD : "#e9eaec", color: dirty ? "#fff" : "#8c929a", cursor: dirty ? "pointer" : "default",
             }}>
-              {saving ? "Guardando..." : "Guardar cambios"}
+              {buttonLabel}
             </button>
             <div style={{ marginTop: 18, textAlign: "center", fontSize: 12, color: "#747b86" }}>Puedes modificar tu suscripción cuando quieras.</div>
           </aside>
         </div>
-      )}
+      </>)}
 
       {/* ═══ TAB: PAYMENTS ═══ */}
       {tab === "payments" && (
-        <div style={{ background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: 24, maxWidth: 960 }}>
-          <h2 style={{ fontSize: 19, margin: "0 0 6px" }}>Historial de pagos</h2>
-          <p style={{ color: "#747b86", margin: "0 0 20px" }}>Consulta tus pagos anteriores.</p>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead>
-              <tr>
-                <th style={{ textAlign: "left", padding: "14px 8px", borderBottom: "1px solid #eee", color: "#727985", fontSize: 12 }}>Fecha</th>
-                <th style={{ textAlign: "left", padding: "14px 8px", borderBottom: "1px solid #eee", color: "#727985", fontSize: 12 }}>Concepto</th>
-                <th style={{ textAlign: "left", padding: "14px 8px", borderBottom: "1px solid #eee", color: "#727985", fontSize: 12 }}>Monto</th>
-                <th style={{ textAlign: "left", padding: "14px 8px", borderBottom: "1px solid #eee", color: "#727985", fontSize: 12 }}>Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.payments.map(p => (
-                <tr key={p.id}>
-                  <td style={{ padding: "14px 8px", borderBottom: "1px solid #eee" }}>{fmtDate(p.date)}</td>
-                  <td style={{ padding: "14px 8px", borderBottom: "1px solid #eee" }}>Pago mensual — {p.method}</td>
-                  <td style={{ padding: "14px 8px", borderBottom: "1px solid #eee", fontFamily: FM, fontWeight: 700 }}>{clp(p.amount)}</td>
-                  <td style={{ padding: "14px 8px", borderBottom: "1px solid #eee" }}><span style={{ background: "#e7f6ed", color: "#237a49", borderRadius: 20, padding: "5px 10px", fontSize: 11, fontWeight: 650 }}>Pagado</span></td>
+        <div style={{ background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: "16px 18px", fontFamily: F }}>
+          <h2 style={{ fontSize: 15, margin: "0 0 4px", fontWeight: 700 }}>Historial de pagos</h2>
+          <p style={{ color: "#747b86", margin: "0 0 14px", fontSize: 12 }}>Consulta tus pagos anteriores.</p>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+              <thead>
+                <tr>
+                  <th style={{ textAlign: "left", padding: "10px 8px", borderBottom: "1px solid #eee", color: "#727985", fontSize: 11, fontWeight: 600 }}>Fecha</th>
+                  <th style={{ textAlign: "left", padding: "10px 8px", borderBottom: "1px solid #eee", color: "#727985", fontSize: 11, fontWeight: 600 }}>Concepto</th>
+                  <th style={{ textAlign: "right", padding: "10px 8px", borderBottom: "1px solid #eee", color: "#727985", fontSize: 11, fontWeight: 600 }}>Monto</th>
+                  <th style={{ textAlign: "center", padding: "10px 8px", borderBottom: "1px solid #eee", color: "#727985", fontSize: 11, fontWeight: 600 }}></th>
                 </tr>
-              ))}
-              {data.invoices.filter(i => i.pdfUrl).map(i => (
-                <tr key={i.id}>
-                  <td style={{ padding: "14px 8px", borderBottom: "1px solid #eee" }}>{fmtDate(i.date)}</td>
-                  <td style={{ padding: "14px 8px", borderBottom: "1px solid #eee" }}>Factura {i.periodo}</td>
-                  <td style={{ padding: "14px 8px", borderBottom: "1px solid #eee", fontFamily: FM, fontWeight: 700 }}>{i.amount ? clp(i.amount) : "—"}</td>
-                  <td style={{ padding: "14px 8px", borderBottom: "1px solid #eee" }}>
-                    <a href={i.pdfUrl!} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: GOLD, fontWeight: 700, padding: "4px 10px", border: `1px solid ${GOLD}40`, borderRadius: 6, textDecoration: "none" }}>PDF</a>
-                  </td>
-                </tr>
-              ))}
-              {data.payments.length === 0 && data.invoices.length === 0 && (
-                <tr><td colSpan={4} style={{ padding: "40px 8px", textAlign: "center", color: "#999" }}>Sin pagos registrados</td></tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {data.payments.map(p => (
+                  <tr key={p.id}>
+                    <td style={{ padding: "10px 8px", borderBottom: "1px solid #f5f5f5", fontSize: 13, color: "#555" }}>{fmtDate(p.date)}</td>
+                    <td style={{ padding: "10px 8px", borderBottom: "1px solid #f5f5f5", fontSize: 13 }}>Pago mensual — {p.method}</td>
+                    <td style={{ padding: "10px 8px", borderBottom: "1px solid #f5f5f5", fontFamily: FM, fontWeight: 700, fontSize: 13, textAlign: "right" }}>{clp(p.amount)}</td>
+                    <td style={{ padding: "10px 8px", borderBottom: "1px solid #f5f5f5", textAlign: "center" }}><span style={{ background: "#e7f6ed", color: "#237a49", borderRadius: 20, padding: "3px 8px", fontSize: 10, fontWeight: 650 }}>Pagado</span></td>
+                  </tr>
+                ))}
+                {data.invoices.filter(i => i.pdfUrl).map(i => (
+                  <tr key={i.id}>
+                    <td style={{ padding: "10px 8px", borderBottom: "1px solid #f5f5f5", fontSize: 13, color: "#555" }}>{fmtDate(i.date)}</td>
+                    <td style={{ padding: "10px 8px", borderBottom: "1px solid #f5f5f5", fontSize: 13 }}>Factura {i.periodo}</td>
+                    <td style={{ padding: "10px 8px", borderBottom: "1px solid #f5f5f5", fontFamily: FM, fontWeight: 700, fontSize: 13, textAlign: "right" }}>{i.amount ? clp(i.amount) : "—"}</td>
+                    <td style={{ padding: "10px 8px", borderBottom: "1px solid #f5f5f5", textAlign: "center" }}>
+                      <a href={i.pdfUrl!} target="_blank" rel="noreferrer" style={{ fontSize: 10, color: GOLD, fontWeight: 700, padding: "3px 8px", border: `1px solid ${GOLD}40`, borderRadius: 6, textDecoration: "none" }}>PDF</a>
+                    </td>
+                  </tr>
+                ))}
+                {data.payments.length === 0 && data.invoices.length === 0 && (
+                  <tr><td colSpan={4} style={{ padding: "32px 8px", textAlign: "center", color: "#999", fontSize: 13 }}>Sin pagos registrados</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {/* ═══ TAB: BILLING ═══ */}
       {tab === "billing" && (
-        <div style={{ background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: 24, maxWidth: 960 }}>
-          <h2 style={{ fontSize: 19, margin: "0 0 6px" }}>Datos de facturación</h2>
-          <p style={{ color: "#747b86", margin: "0 0 20px" }}>Información tributaria de tu restaurante.</p>
+        <div style={{ background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: "16px 18px", fontFamily: F }}>
+          <h2 style={{ fontSize: 15, margin: "0 0 4px", fontWeight: 700 }}>Datos de facturación</h2>
+          <p style={{ color: "#747b86", margin: "0 0 14px", fontSize: 12 }}>Información tributaria de tu restaurante.</p>
           <BillingForm restaurantId={selectedRestaurantId} initial={data.billingInfo} />
 
-          <div style={{ borderTop: "1px solid #ebedf0", margin: "24px 0" }} />
-          <h2 style={{ fontSize: 19, margin: "0 0 6px" }}>Método de pago</h2>
-          <p style={{ color: "#747b86", margin: "0 0 16px" }}>Pago automático mediante Flow.</p>
+          <div style={{ borderTop: "1px solid #ebedf0", margin: "20px 0" }} />
+          <h2 style={{ fontSize: 15, margin: "0 0 4px", fontWeight: 700 }}>Método de pago</h2>
+          <p style={{ color: "#747b86", margin: "0 0 12px", fontSize: 12 }}>Pago automático mediante Flow.</p>
           <button onClick={() => toast.info("Redirigiendo a Flow para registrar nueva tarjeta...")} style={{
-            background: "white", border: "1px solid #dfe2e6", borderRadius: 8, padding: "10px 14px", color: "#343943", fontSize: 14, fontWeight: 600, cursor: "pointer",
+            background: "white", border: "1px solid #dfe2e6", borderRadius: 8, padding: "9px 14px", color: "#343943", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: F,
           }}>Cambiar método de pago</button>
 
-          <div style={{ borderTop: "1px solid #ebedf0", margin: "24px 0" }} />
-          <h2 style={{ fontSize: 19, margin: "0 0 6px" }}>Cancelar suscripción</h2>
-          <p style={{ color: "#747b86", margin: "0 0 16px", lineHeight: 1.5 }}>
-            Al cancelar, seguirás teniendo acceso a todos tus servicios hasta el fin del período actual{r.currentPeriodEnd ? ` (${fmtDate(r.currentPeriodEnd)})` : ""}. Después tu cuenta pasará a plan gratuito.
+          <div style={{ borderTop: "1px solid #ebedf0", margin: "20px 0" }} />
+          <h2 style={{ fontSize: 15, margin: "0 0 4px", fontWeight: 700 }}>Cancelar suscripción</h2>
+          <p style={{ color: "#747b86", margin: "0 0 12px", fontSize: 12, lineHeight: 1.5 }}>
+            Al cancelar, seguirás con acceso hasta el fin del período actual{r.currentPeriodEnd ? ` (${fmtDate(r.currentPeriodEnd)})` : ""}. Después tu cuenta pasa a plan gratuito.
           </p>
-          <div style={{ padding: 16, background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 12 }}>
-            <p style={{ fontSize: 13, color: "#991b1b", margin: "0 0 12px" }}><strong>¿Estás seguro?</strong> Perderás acceso a los módulos contratados al finalizar el período.</p>
+          <div style={{ padding: 14, background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 10 }}>
+            <p style={{ fontSize: 12, color: "#991b1b", margin: "0 0 10px", lineHeight: 1.4 }}><strong>¿Estás seguro?</strong> Perderás acceso a los módulos contratados al finalizar el período.</p>
             <button onClick={() => {
               if (confirm("¿Cancelar tu suscripción?")) toast.success("Suscripción cancelada. Acceso hasta " + fmtDate(r.currentPeriodEnd));
-            }} style={{ background: "none", border: "1px solid #fecaca", borderRadius: 8, padding: "10px 20px", color: "#dc2626", fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
+            }} style={{ background: "none", border: "1px solid #fecaca", borderRadius: 8, padding: "8px 16px", color: "#dc2626", fontWeight: 600, fontSize: 12, cursor: "pointer", fontFamily: F }}>
               Cancelar mi suscripción
             </button>
           </div>
@@ -344,11 +441,11 @@ function PlanCard({ name, price, desc, selected, onClick, onDetail }: {
     <button onClick={onClick} style={{
       textAlign: "left", padding: selected ? "13px 11px" : "14px 12px", minHeight: 138, position: "relative",
       background: selected ? "#fffbf1" : "#fff", border: selected ? "2px solid #eca31c" : "1px solid #e2e5e9",
-      borderRadius: 13, cursor: "pointer", color: "#252932", display: "flex", flexDirection: "column",
+      borderRadius: 13, cursor: "pointer", color: "#252932", display: "flex", flexDirection: "column", fontFamily: F,
     }}>
       <span style={{ float: "right", width: 15, height: 15, borderRadius: "50%", border: selected ? "4px solid #eca31c" : "1px solid #cbd0d7", background: "white" }} />
       <b style={{ display: "block", fontSize: 14 }}>{name}</b>
-      <strong style={{ display: "block", margin: "12px 0 5px", fontSize: 20, letterSpacing: "-.8px" }}>{price ? clp(price) : "—"}</strong>
+      <strong style={{ display: "block", margin: "8px 0 4px", fontSize: 16, letterSpacing: "-.5px" }}>{price ? clp(price) : "—"}</strong>
       <small style={{ color: "#777e88", fontSize: 11, lineHeight: 1.5, display: "block" }}>{price ? "/mes · neto" : ""}</small>
       <small style={{ color: "#777e88", fontSize: 11, lineHeight: 1.5, display: "block", marginTop: 8 }}>{desc}</small>
       {onDetail && price > 0 && (
@@ -363,7 +460,7 @@ function PlanCard({ name, price, desc, selected, onClick, onDetail }: {
 function DetailModal({ item, onClose }: { item: PlanItem; onClose: () => void }) {
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", backdropFilter: "blur(4px)", zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: "#fff", borderRadius: 18, maxWidth: 520, width: "100%", maxHeight: "85vh", overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,.2)", display: "flex", flexDirection: "column" }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: "#fff", borderRadius: 18, maxWidth: 520, width: "100%", maxHeight: "85vh", overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,.2)", display: "flex", flexDirection: "column", fontFamily: F }}>
         {/* Sticky header */}
         <div style={{ padding: "24px 24px 16px", display: "flex", alignItems: "flex-start", gap: 14, position: "sticky", top: 0, background: "#fff", zIndex: 1, borderBottom: "1px solid #f2f3f5", flexShrink: 0 }}>
           <div style={{ width: 48, height: 48, borderRadius: 14, background: "#fef7ec", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, flexShrink: 0 }}>
@@ -426,18 +523,18 @@ function BillingForm({ restaurantId, initial }: { restaurantId: string; initial:
   ];
 
   return (
-    <form onSubmit={save}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, marginBottom: 20 }}>
+    <form onSubmit={save} style={{ fontFamily: F }}>
+      <div className="sub-billing-fields" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 16 }}>
         {fields.map(([k, label, ph]) => (
-          <label key={k} style={{ display: "grid", gap: 7, fontSize: 12, color: "#626975" }}>
+          <label key={k} style={{ display: "grid", gap: 5, fontSize: 11, color: "#626975", fontFamily: F, fontWeight: 600 }}>
             {label}
             <input value={(form as any)[k] || ""} onChange={e => set(k, e.target.value)} placeholder={ph}
-              style={{ border: "1px solid #dfe2e7", borderRadius: 8, padding: 11, color: "#222", width: "100%", fontSize: 14, outline: "none" }} />
+              style={{ border: "1px solid #dfe2e7", borderRadius: 8, padding: "9px 11px", color: "#222", width: "100%", fontSize: 13, outline: "none", fontFamily: F }} />
           </label>
         ))}
       </div>
       <button type="submit" disabled={saving} style={{
-        background: "#f2aa25", color: "#242019", border: "none", borderRadius: 9, padding: "13px 20px", fontWeight: 700, fontSize: 14, cursor: saving ? "wait" : "pointer",
+        background: "#f2aa25", color: "#242019", border: "none", borderRadius: 9, padding: "10px 18px", fontWeight: 700, fontSize: 13, cursor: saving ? "wait" : "pointer", fontFamily: F,
       }}>{saving ? "Guardando..." : "Guardar datos"}</button>
     </form>
   );
