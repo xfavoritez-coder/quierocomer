@@ -22,5 +22,23 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
   Carta sale del POS: se edita en Mi carta.
 - Roles: el menú solo muestra lo que cada persona puede usar (garzón: solo POS en Mesas).
 
-## Pendiente
-- Definir las secciones principales del menú (arquitectura de información final).
+## Secciones principales (aprobadas en general, afinando detalles)
+- Inicio
+- Operación: **Punto de venta** (Caja y turnos, Historial, Reportes de ventas: Resumen/Delivery/Mesa/Platos,
+  Cocina, Tiempos, Configuración del POS: Impresión, Pedidos, Sonido, Mesas) · **Repartidores** (Seguimiento,
+  Repartidores, Reportes, Zonas de delivery, Saldo). Se llama «Repartidores», no «Delivery».
+- Canales de venta: Pedidos WhatsApp · Tienda online (Pedidos, Cupones, Páginas, Comportamiento, Configuración)
+  · **Menú digital** (ex Carta QR) · App.
+- **Mi carta**: sección propia y grande. Ahí se ven todos los productos y se decide en qué canal se ve cada uno
+  (tienda online, menú digital, WhatsApp, POS…) con accesos rápidos, edición, y ofertas por canal.
+- **Clientes**: un solo cliente para todo el ecosistema (menú digital, cumpleaños, tienda, WhatsApp, POS, loyalty,
+  encuestas). Ficha con línea de tiempo. Ver detalle en conversación; pendiente de diseño.
+  Loyalty sigue como sección aparte.
+- Gestión: Inventario · **Finanzas** (Flujo de caja, Conciliación bancaria) **activo para todos los locales**
+  (hoy está amarrado a horusvegan) · Más módulos.
+- Abajo: Configuración (Datos del local, Usuarios y permisos, Sucursales, Métodos de pago, Integraciones),
+  Mi suscripción, Soporte.
+
+## Tema visual
+- Todo el panel pasa a **tema claro blanco** como el prototipo; deja de usar el fondo amarillo/oscuro actual.
+  El amber queda solo como acento (ítem activo, contadores, botones principales).

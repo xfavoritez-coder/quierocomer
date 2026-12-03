@@ -314,59 +314,77 @@ const POS_SUB=[
  {id:'pos-tiempos',label:'Tiempos de entrega',from:'Arriba del menú del POS',act:'times'},
  {id:'pos-cfg',label:'Configuración',from:'Menú del POS › Configuración'}];
 const NAV=[
- {id:'inicio',label:'Inicio',icon:'home',from:'/panel (Dashboard)'},
+ {id:'inicio',label:'Inicio',icon:'home',from:'/panel (Dashboard) + Venta en vivo Toteat'},
  {sec:'Operación'},
  {id:'pos',label:'Punto de venta',icon:'receipt',badge:'9',from:'/pos',items:POS_SUB},
- {id:'delivery',label:'Delivery',icon:'bike',items:[
+ {id:'delivery',label:'Repartidores',icon:'bike',items:[
   {id:'seguimiento',label:'Seguimiento en vivo',from:'/panel/centro-pedidos/seguimiento'},
   {id:'repartidores',label:'Repartidores',from:'/panel/centro-pedidos/repartidores'},
+  {id:'repmoto',label:'Reportes',from:'/panel/centro-pedidos/reportes-motoristas'},
+  {id:'zonas',label:'Zonas de delivery',from:'/panel/ecommerce/delivery (hoy escondida)'},
   {id:'saldo',label:'Saldo para delivery',from:'/panel/centro-pedidos/saldo'}]},
- {sec:'Ventas online'},
+ {sec:'Canales de venta'},
+ {id:'whatsapp',label:'Pedidos WhatsApp',icon:'chat',items:[
+  {id:'wsped',label:'Pedidos',from:'/panel/pedir-online/pedidos'},
+  {id:'wscfg',label:'Configuración',from:'/panel/pedir-online'}]},
  {id:'online',label:'Tienda online',icon:'store',items:[
   {id:'tiendaped',label:'Pedidos',from:'/panel/ecommerce/pedidos'},
   {id:'cupones',label:'Cupones',from:'/panel/ecommerce/cupones'},
   {id:'paginas',label:'Páginas',from:'/panel/ecommerce/paginas'},
-  {id:'encuestas',label:'Encuestas',from:'/panel/ecommerce/encuestas'},
+  {id:'comport',label:'Comportamiento',from:'POS › Reportes › Comportamiento'},
   {id:'tiendacfg',label:'Configuración',from:'/panel/ecommerce/configuracion'}]},
- {id:'whatsapp',label:'Pedidos WhatsApp',icon:'chat',items:[
-  {id:'wsped',label:'Pedidos',from:'/panel/pedir-online/pedidos'},
-  {id:'wscfg',label:'Configuración',from:'/panel/pedir-online'}]},
- {sec:'Carta'},
- {id:'productos',label:'Productos',icon:'utensils',items:[
-  {id:'micarta',label:'Mi carta',from:'/panel/menus y Carta del POS'},
-  {id:'multicarta',label:'Multi-carta',from:'/panel/menus?tab=multimenu'},
-  {id:'ofertas',label:'Ofertas',from:'/panel/menus?tab=ofertas'},
-  {id:'acomp',label:'Acompañamientos',from:'/panel/ecommerce/acompanamientos'}]},
- {id:'cartaqr',label:'Carta QR',icon:'qr',items:[
-  {id:'qranalytics',label:'Analytics',from:'/panel/analytics'},
+ {id:'menudig',label:'Menú digital',icon:'qr',items:[
+  {id:'qranalytics',label:'Estadísticas',from:'/panel/analytics'},
   {id:'llamados',label:'Llamar garzón',from:'/panel/garzon'},
   {id:'fila',label:'Fila virtual',from:'/panel/gestion-fila'},
   {id:'anuncios',label:'Anuncios',from:'/panel/anuncios'},
-  {id:'exportar',label:'Exportar carta PDF',from:'/panel/exportar'},
-  {id:'genqr',label:'Generar QR',from:'/panel/qr'},
+  {id:'genqr',label:'Códigos QR y PDF',from:'/panel/qr + /panel/exportar'},
   {id:'qrajustes',label:'Ajustes',from:'/panel/ajustes'}]},
+ {id:'app',label:'App',icon:'phone',items:[
+  {id:'appres',label:'Resumen',from:'/panel/app'},
+  {id:'appnot',label:'Notificaciones',from:'/panel/app/notificaciones'}]},
+ {sec:'Carta'},
+ {id:'carta',label:'Mi carta',icon:'utensils',items:[
+  {id:'micarta',label:'Productos',from:'/panel/menus › Productos (+ Carta del POS)'},
+  {id:'categorias',label:'Categorías',from:'/panel/menus › Categorías'},
+  {id:'modif',label:'Modificadores y acompañamientos',from:'/panel/menus › Modificadores + /panel/ecommerce/acompanamientos'},
+  {id:'ofertas',label:'Ofertas',from:'/panel/menus › Ofertas'},
+  {id:'precios',label:'Tabla de precios',from:'/panel/menus › Tabla de precios'},
+  {id:'multicarta',label:'Multi-carta',from:'/panel/menus?tab=multimenu (hoy escondida)'},
+  {id:'cartahor',label:'Horarios de la carta',from:'/panel/menus › Horarios'}]},
  {sec:'Clientes'},
  {id:'clientes',label:'Clientes',icon:'users',items:[
-  {id:'clientestodos',label:'Todos los clientes',from:'Clientes de la tienda y de WhatsApp'},
+  {id:'clientestodos',label:'Todos los clientes',from:'POS › Reportes › Clientes + clientes de WhatsApp, tienda y carta'},
+  {id:'recup',label:'Recuperación',from:'POS › Reportes › Recuperación'},
+  {id:'satisf',label:'Satisfacción y reseñas',from:'POS › Reportes › Satisfacción + /panel/valoraciones + encuestas'},
   {id:'cumple',label:'Cumpleaños',from:'/panel/clientes'},
-  {id:'valoraciones',label:'Valoraciones',from:'/panel/valoraciones'}]},
+  {id:'campanas',label:'Campañas',from:'/panel/campanias, segmentos y automatizaciones (hoy escondidas)'}]},
  {id:'loyalty',label:'Loyalty',icon:'gift',isNew:1,items:[
   {id:'tarjeta',label:'Tarjeta',from:'/panel/loyalty/tarjeta'},
   {id:'miembros',label:'Miembros',from:'/panel/loyalty/miembros'},
   {id:'escanear',label:'Escanear',from:'/panel/loyalty/escanear'},
-  {id:'lnotif',label:'Notificaciones',from:'/panel/loyalty/notificaciones'}]},
+  {id:'lnotif',label:'Notificaciones',from:'/panel/loyalty/notificaciones'},
+  {id:'lrep',label:'Reportes',from:'/panel/loyalty/reportes (hoy escondida)'}]},
  {sec:'Gestión'},
- {id:'inventario',label:'Inventario',icon:'box',plan:1,items:[{id:'stock',label:'Stock',from:'/panel/bodega'}]},
+ {id:'inventario',label:'Inventario',icon:'box',items:[
+  {id:'stock',label:'Stock',from:'/panel/bodega'},
+  {id:'compras',label:'Compras',from:'/panel/bodega/compras'},
+  {id:'porcomprar',label:'Por comprar',from:'/panel/bodega/por-comprar'},
+  {id:'proveedores',label:'Proveedores',from:'/panel/bodega/proveedores'},
+  {id:'conteo',label:'Conteo físico',from:'/panel/bodega/conteo'},
+  {id:'costos',label:'Costos y recetas',from:'/panel/control'}]},
  {id:'finanzas',label:'Finanzas',icon:'trend',items:[
   {id:'flujo',label:'Flujo de caja',from:'/panel/administracion/flujo'},
   {id:'conciliacion',label:'Conciliación bancaria',from:'/panel/administracion/conciliacion'}]},
- {id:'app',label:'App',icon:'phone',items:[
-  {id:'appres',label:'Resumen',from:'/panel/app'},
-  {id:'appnot',label:'Notificaciones',from:'/panel/app/notificaciones'}]}];
+ {id:'masmod',label:'Más módulos',icon:'plus',from:'Módulos no contratados'}];
 const BOTTOM=[
  {id:'config',label:'Configuración',icon:'settings',items:[
-  {id:'general',label:'General',from:'/panel/configuracion/general'},
-  {id:'usuarios',label:'Usuarios y permisos',from:'/panel/usuarios + Usuarios del POS'}]},
+  {id:'general',label:'Datos del local',from:'/panel/configuracion/general'},
+  {id:'usuarios',label:'Usuarios y permisos',from:'/panel/usuarios (+ POS › Configuración › Usuarios)'},
+  {id:'sucursales',label:'Sucursales y marcas',from:'Hoy no existe una pantalla'},
+  {id:'pagos',label:'Métodos de pago',from:'POS › Configuración › Pedidos + Tienda › Configuración'},
+  {id:'integr',label:'Integraciones',from:'Toteat, Uber Direct, PedidosYa, Uber Eats, Fintoc, boletas'},
+  {id:'cfgavz',label:'Inventario y finanzas',from:'/panel/bodega/configuracion + /panel/administracion/configuracion'}]},
  {id:'suscripcion',label:'Mi suscripción',icon:'card',from:'/panel/suscripcion'},
  {id:'soporte',label:'Soporte',icon:'help',from:'/panel/ayuda'}];
 const ALL=[...NAV,...BOTTOM];
@@ -376,10 +394,10 @@ const byId=Object.fromEntries(flat.map(i=>[i.id,i]));
 const BRANDS=[{brand:'Raíz Cocina Vegana',ini:'RC',col:'#14532d',items:[['Providencia',8],['Ñuñoa',2]]},{brand:'Horus Vegan',ini:'HV',col:'#7c2d12',items:[['Las Condes',1]]}];
 const brandOf=b=>BRANDS.find(x=>x.items.some(i=>i[0]===b))||BRANDS.find(x=>b==='Todas '+x.brand);
 const ROLES={dueno:{n:'Dueña',who:'Javiera Muñoz',em:'javiera@raiz.cl',ini:'JM',col:'#18181b',d:'Ve todo'},admin:{n:'Administrador',who:'Rodrigo Pérez',em:'rodrigo@raiz.cl',ini:'RP',col:'#7c3aed',d:'Todo menos suscripción'},cajero:{n:'Cajera',who:'Daniela Soto',em:'daniela@raiz.cl',ini:'DS',col:'#0f9d6e',d:'POS, clientes y loyalty'},garzon:{n:'Garzón',who:'Matías Rojas',em:'matias@raiz.cl',ini:'MR',col:'#f59e0b',d:'Solo mesas'}};
-const CAN={garzon:['pos'],cajero:['inicio','pos','pos-caja','pos-hist','pos-kds','pos-tiempos','llamados','clientestodos','cumple','miembros','escanear','tarjeta','tiendaped','wsped','seguimiento']};
+const CAN={garzon:['pos'],cajero:['inicio','pos','pos-caja','pos-hist','pos-kds','pos-tiempos','llamados','clientestodos','cumple','miembros','escanear','tarjeta','tiendaped','wsped','seguimiento','satisf']};
 const can=id=>S.role==='dueno'||(S.role==='admin'?id!=='suscripcion':CAN[S.role].includes(id));
 
-let S={page:'pos',tab:'todos',open:{pos:1},col:false,role:'dueno',branch:'Providencia',focus:false,notes:true,mob:false,sector:'Salón',rep:'Resumen',cfg:null,pinned:['micarta','miembros','cupones'],times:{Delivery:45,Retiro:20,Repartidor:15},cajaOpen:true};
+let S={page:'pos',tab:'todos',open:{pos:1},col:false,role:'dueno',branch:'Providencia',focus:false,notes:true,mob:false,sector:'Salón',rep:'Resumen',cfg:null,pinned:['micarta','clientestodos','miembros'],times:{Delivery:45,Retiro:20,Repartidor:15},cajaOpen:true};
 try{const s=JSON.parse(localStorage.getItem('qcu3')||'null');if(s)S={...S,col:!!s.col,notes:s.notes!==false}}catch(e){}
 if(innerWidth<1180)S.notes=false;
 const save=()=>{try{localStorage.setItem('qcu3',JSON.stringify({col:S.col,notes:S.notes}))}catch(e){}};
@@ -460,10 +478,8 @@ const ihead=t=>`<div class="ihead"><button class="bk" data-go="pos" title="Volve
 const datebar=extra=>`<div class="fbar"><span class="fpill a">${ic('clock')}Hoy ${ic('down')}</span><span class="fdate">3 dic 2026</span>→<span class="fdate">3 dic 2026</span>${extra||''}</div>`;
 const CFG=[['🖨️','Impresión','Agente, configuración de papel e impresora',[['Modo de impresión','Automática, manual o desactivada'],['Impresora de caja','Predeterminada de Windows, por nombre o por IP'],['Impresora de cocina','La misma de caja u otra'],['Ancho del papel y copias','58 u 80 mm · 1 o 2 copias'],['Agente de impresión','Descargar, token y desinstalar']]],
  ['🛒','Pedidos','Modo POS, canales y comportamiento de pedidos',[['Vista del tablero','Lista o agrupado por estado'],['Auto-entregar retiro',''],['Pedir nombre en venta rápida',''],['Uber Direct y PedidosYa','Botones en las tarjetas'],['Cliente paga cargo de servicio',''],['Avisar pedidos abiertos al cerrar caja',''],['Botón «Listo» en mesas',''],['Auto-aceptar Uber Eats',''],['Alertas de retiro','En preparación y sin retirar'],['Métodos de pago','Efectivo, tarjetas, transferencia y propios'],['Carta compartida','Vender productos de otro local']]],
- ['🔗','Integración Toteat','Webhook y token de conexión con tu POS',[['URL del webhook',''],['Token',''],['Pedido de prueba',''],['Nombres de las mesas','']]],
  ['🔊','Sonido','Aviso sonoro al llegar un pedido',[['Sonido de pedidos','Activado'],['Tipo de sonido','Campana'],['¿Qué pedidos suenan?','Delivery, retiro, mesa, Uber Eats, Toteat, otros']]],
- ['🪑','Mesas','Crear y configurar mesas del salón',[['Sectores','Salón, Terraza'],['Crear mesas','Cantidad, sector y prefijo'],['Plano del salón','Mover mesas y elegir forma']]],
- ['👤','Usuarios','Garzones, cajeros y permisos',[['Abre Configuración › Usuarios y permisos','Una sola lista de equipo para panel y POS, con PIN']]]];
+ ['🪑','Mesas','Crear y configurar mesas del salón',[['Sectores','Salón, Terraza'],['Crear mesas','Cantidad, sector y prefijo'],['Plano del salón','Mover mesas y elegir forma']]]];
 const POSP={
  pos:()=>S.tab==='mesas'||S.role==='garzon'?mesas():board(),
  'pos-caja':()=>`<div class="inner" style="max-width:820px">${ihead('Caja')}${isAll()?'<div class="box2">Elige una sucursal en el menú para ver su caja.</div>':`
@@ -475,7 +491,7 @@ const POSP={
  'pos-hist':()=>`<div class="inner">${ihead('Historial de pedidos')}<div class="split"><div>${datebar(`<span class="fpill">Todo tipo ${ic('down')}</span><span class="fpill">Todo pago ${ic('down')}</span>`)}
   <div class="box2">${[[5552,'Mesa 3','SALÓN',38900,'01:05','Débito'],[5551,'Daniela M.','DELIVERY',21400,'00:51','Webpay'],[5550,'Venta rápida #40','RETIRO',7900,'00:40','Efectivo'],[5549,'Uber Eats #9C1','DELIVERY',18300,'00:22','Uber Eats']].map(([n,w,t,m,h,p])=>`<button class="prow" data-past="${n}"><span style="color:var(--ink3)">#${n}</span><b>${w}</b><span class="mt">${t}</span><span style="color:var(--ink3);font-size:12.5px">${h} · ${p}</span><span class="r">${fmt(m)}</span></button>`).join('')}</div></div>
   <div class="box2 empty side-detail">${ic('clock')}<br>Selecciona un pedido</div></div></div>`,
- 'pos-rep':()=>{const tabs=['Resumen','Delivery','Mesa','Platos','Clientes','Recuperación','Comportamiento','Satisfacción'];
+ 'pos-rep':()=>{const tabs=['Resumen','Delivery','Mesa','Platos'];
   return `<div class="inner">${ihead('Reportes')}<div class="rtabs">${tabs.map(t=>`<button class="${S.rep===t?'on':''}" data-rep="${t}">${t}</button>`).join('')}</div>${datebar()}
   ${S.rep==='Resumen'?`<div class="eb">Resumen del día</div><div class="k" style="--c:#7c3aed;margin-bottom:10px"><small>Ingresos del día</small><b>${fmt(1284500)}</b></div>
   <div class="kc"><div class="k" style="--c:#16a34a"><small>Venta del día</small><b>${fmt(1198100)}</b><em>IVA inc.</em></div><div class="k" style="--c:#3b82f6"><small>Delivery</small><b>${fmt(86400)}</b><em>Fee de reparto</em></div><div class="k" style="--c:#DE7C00"><small>Pedidos</small><b>86</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(14935)}</b><em>Por pedido</em></div></div>
@@ -495,8 +511,15 @@ function renderPos(){
  ${garzon?'<span class="ttl">Mesas</span>':`<div class="tabs">${tabs.map(([k,l,n])=>`<button class="tab${S.page==='pos'&&S.tab===k?' on':''}" data-tab="${k}">${l}${n?`<span class="b">${n}</span>`:''}</button>`).join('')}</div>`}
  <div class="right">${garzon?'':`<span class="pend hide-m" title="Eventos sin sincronizar">${ic('clock')}2</span>`}<button class="btn gh sm hide-m" data-a="focus" title="${S.focus?'Salir de pantalla completa':'Pantalla completa'}">${ic(S.focus?'x':'expand')}</button></div></div>
  ${garzon?'':rib}<div class="pscroll">${POSP[S.page]()}</div>`}
+function clientesPage(){const ch=['Todos','Mesa','Delivery','Retiro','Tienda online','WhatsApp','Carta QR'],st=['Todos','Activos','En riesgo','Perdidos','Nuevos'];
+ const L=[['Francisca Castillo','Delivery · Tienda','+56 9 8123 4567',14,'cada 9 días','hace 2 días','Bowl Raíz','Activo'],['Andrés Araya','Retiro · WhatsApp','andres@gmail.com',9,'cada 12 días','hoy','Burger de lentejas','Activo'],['Paula Herrera','Mesa · Delivery','+56 9 7654 3210',6,'cada 20 días','hace 41 días','Bowl teriyaki','En riesgo'],['Joaquín Vidal','Mesa','joaquin@vidal.cl',3,'cada 30 días','hace 95 días','Kombucha','Perdido'],['Camila Ortiz','Carta QR · Loyalty','+56 9 9988 7766',1,'—','ayer','Wrap falafel','Nuevo']];
+ return `<h1>Todos los clientes</h1><p class="lead">Una sola lista con todos tus clientes: mesa, delivery, retiro, tienda, WhatsApp y carta QR. La misma persona se junta por correo o teléfono.</p>
+ <div class="kc" style="margin-bottom:14px"><div class="k" style="--c:#7c3aed"><small>Clientes</small><b>2.418</b></div><div class="k" style="--c:#16a34a"><small>Recurrentes</small><b>38%</b><em>2 o más pedidos</em></div><div class="k" style="--c:#DE7C00"><small>En riesgo</small><b>164</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(14935)}</b></div></div>
+ <div class="fbar"><div class="psearch" style="width:min(320px,100%);padding:6px 10px">${ic('search')}Buscar por nombre, correo o teléfono</div>${ch.map((c,i)=>`<span class="fpill ${i===0?'a':''}">${c}</span>`).join('')}</div>
+ <div class="fbar">${st.map((c,i)=>`<span class="fpill ${i===0?'a':''}">${c}</span>`).join('')}<span style="flex:1"></span><button class="btn gh sm">Exportar</button></div>
+ <div class="box2">${L.map(([n,c,ct,p,fq,u,fav,e])=>`<button class="prow" data-a="cliente"><div style="flex:1;min-width:0"><b>${n}</b><div style="color:var(--ink3);font-size:12.5px">${c} · ${ct}</div></div><span style="color:var(--ink3);font-size:12.5px;text-align:right">${p} ${p===1?'pedido':'pedidos'} · ${fq}<br>último ${u}</span><span class="pp ${e==='Activo'||e==='Nuevo'?'ok':'pay'}" style="${e==='Perdido'?'border-color:#FECACA;color:#B91C1C':''}">${e}</span></button>`).join('')}</div>`}
 function renderOther(){const it=byId[S.page];
- let h=S.page==='inicio'?`<h1>Hola, ${esc(ROLES[S.role].who.split(' ')[0])}</h1><p class="lead">Así va ${esc(S.branch)} hoy.</p><div class="kc" style="margin-bottom:14px"><div class="k" style="--c:#16a34a"><small>Ventas de hoy</small><b>${fmt(1284500)}</b></div><div class="k" style="--c:#DE7C00"><small>Pedidos</small><b>86</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(14935)}</b></div><div class="k" style="--c:#8b5cf6"><small>Mesas ocupadas</small><b>6 de 14</b></div></div><div class="box2"><div class="prow">${ic('store')}2 pedidos online por aceptar<button class="btn gh sm" style="margin-left:auto" data-go="pos">Ir al POS</button></div><div class="prow">${ic('bell')}Mesa 8 llamó al garzón<button class="btn gh sm" style="margin-left:auto" data-go="llamados">Ver</button></div></div>`
+ let h=S.page==='masmod'?`<h1>Más módulos</h1><p class="lead">Lo que no tienes contratado no llena el menú: aparece aquí para conocerlo y activarlo.</p><div class="cfgl" style="margin:0;max-width:560px">${[['📦','Inventario','Stock, compras, proveedores y costos'],['🛵','Repartidores propios','Seguimiento en vivo y reportes'],['📱','App propia','Tu app con notificaciones push'],['💰','Finanzas','Flujo de caja y conciliación bancaria']].map(([e,a,b])=>`<button data-a="plan"><span class="e">${e}</span><span><b>${a}</b><small>${b}</small></span><span class="ch">${ic('chev')}</span></button>`).join('')}</div>`:S.page==='clientestodos'?clientesPage():S.page==='inicio'?`<h1>Hola, ${esc(ROLES[S.role].who.split(' ')[0])}</h1><p class="lead">Así va ${esc(S.branch)} hoy.</p><div class="kc" style="margin-bottom:14px"><div class="k" style="--c:#16a34a"><small>Ventas de hoy</small><b>${fmt(1284500)}</b></div><div class="k" style="--c:#DE7C00"><small>Pedidos</small><b>86</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(14935)}</b></div><div class="k" style="--c:#8b5cf6"><small>Mesas ocupadas</small><b>6 de 14</b></div></div><div class="box2"><div class="prow">${ic('store')}2 pedidos online por aceptar<button class="btn gh sm" style="margin-left:auto" data-go="pos">Ir al POS</button></div><div class="prow">${ic('bell')}Mesa 8 llamó al garzón<button class="btn gh sm" style="margin-left:auto" data-go="llamados">Ver</button></div></div>`
  :`<h1>${esc(it.label)}</h1><p class="lead">${it.g?esc(it.g.label)+' · ':''}Esta pantalla queda igual que hoy; solo cambia dónde vive.</p><div class="box2 ph-lines"><div style="width:60%"></div><div></div><div style="width:80%"></div></div>`;
  h+=`<div class="from"><b>Hoy está en:</b> <code>${esc(it.from)}</code></div>`;
  $('main').innerHTML=`<div class="pbar" style="justify-content:flex-start"><button class="ham" data-a="ham">${ic('menu')}</button><span class="ttl" style="margin-left:4px">${it.g?esc(it.g.label)+' › ':''}${esc(it.label)}</span></div><div class="pscroll gen">${h}</div>`}
@@ -517,16 +540,23 @@ function renderNotes(){
  <h4>Tu usuario</h4><p>Abajo del menú está quién inició sesión. Al hacer clic se abre su menú: nombre, correo y rol, «Cambiar de usuario» con PIN (para la caja compartida), «Cambiar mi PIN» y <b>Cerrar sesión</b>.</p><h4>Sucursales</h4><p>El selector va arriba en el menú y <b>cambia toda la app</b>, no solo el POS: «Todas», «Todas Raíz Cocina Vegana» o una sucursal, con sus pedidos activos. En «Todas», el POS hace lo mismo que hoy: muestra la sucursal de cada pedido, Mesas pasa a resumen y se esconde «Nuevo pedido».</p>
  <h4>Ver como</h4><div class="choice">${Object.entries(ROLES).map(([k,r])=>`<button class="${S.role===k?'on':''}" data-role="${k}">${r.n}<small>${r.d}</small></button>`).join('')}</div>
  <p style="margin:4px 0 0"><button class="btn gh sm" data-a="login">${ic('lock')}Ver pantalla de ingreso</button></p>
- <h4>Arquitectura del menú</h4><p>Ordenado por uso: arriba lo del día a día, abajo lo que se revisa de vez en cuando.</p>
+ <h4>Secciones principales (propuesta)</h4><p>Ordenadas por uso: arriba lo del día a día, abajo lo que se revisa de vez en cuando. Cada sección aparece solo si el local tiene ese módulo.</p>
  <div class="tree">
- <div class="g">Arriba</div><div class="s">Sucursal · Buscar (Ctrl K) · Fijados</div>
- <div class="g">Inicio</div>
- <div class="g">Operación</div><div class="s">Punto de venta › Caja y turnos, Historial, Reportes, Cocina, Tiempos, Configuración</div><div class="s">Delivery › Seguimiento, Repartidores, Saldo</div>
- <div class="g">Ventas online</div><div class="s">Tienda online › Pedidos, Cupones, Páginas, Encuestas, Configuración</div><div class="s">Pedidos WhatsApp › Pedidos, Configuración</div>
- <div class="g">Carta</div><div class="s">Productos › Mi carta, Multi-carta, Ofertas, Acompañamientos</div><div class="s">Carta QR › Analytics, Llamar garzón, Fila virtual, Anuncios, PDF, QR, Ajustes</div>
- <div class="g">Clientes</div><div class="s">Clientes › Todos, Cumpleaños, Valoraciones</div><div class="s">Loyalty › Tarjeta, Miembros, Escanear, Notificaciones</div>
- <div class="g">Gestión</div><div class="s">Inventario · Finanzas (Flujo, Conciliación) · App</div>
- <div class="g">Abajo</div><div class="s">Configuración (General, Usuarios y permisos) · Mi suscripción · Soporte · Tu usuario (cambiar con PIN, cerrar sesión)</div></div>
+ <div class="g">Inicio</div><div class="s">Resumen del día y avisos (incluye Venta en vivo de Toteat)</div>
+ <div class="g">Operación</div><div class="s"><b>Punto de venta</b> › Caja y turnos, Historial, Reportes (Resumen, Delivery, Mesa, Platos), Cocina, Tiempos, Configuración</div><div class="s"><b>Repartidores</b> › Seguimiento, Repartidores, Reportes de repartidores, Zonas, Saldo</div>
+ <div class="g">Canales de venta</div><div class="s"><b>Pedidos WhatsApp</b> › Pedidos, Configuración</div><div class="s"><b>Tienda online</b> › Pedidos, Cupones, Páginas, Comportamiento, Configuración</div><div class="s"><b>Menú digital</b> (ex Carta QR) › Estadísticas, Llamar garzón, Fila virtual, Anuncios, QR y PDF, Ajustes</div><div class="s"><b>App</b> › Resumen, Notificaciones</div>
+ <div class="g">Carta</div><div class="s"><b>Mi carta</b> › Productos, Categorías, Modificadores, Ofertas, Precios, Multi-carta, Horarios</div>
+ <div class="g">Clientes</div><div class="s"><b>Clientes</b> › Todos los clientes, Recuperación, Satisfacción y reseñas, Cumpleaños, Campañas</div><div class="s"><b>Loyalty</b> › Tarjeta, Miembros, Escanear, Notificaciones, Reportes</div>
+ <div class="g">Gestión</div><div class="s"><b>Inventario</b> › Stock, Compras, Por comprar, Proveedores, Conteo, Costos y recetas</div><div class="s"><b>Finanzas</b> › Flujo de caja, Conciliación</div><div class="s"><b>Más módulos</b> › lo no contratado</div>
+ <div class="g">Abajo</div><div class="s"><b>Configuración</b> › Datos del local, Usuarios y permisos, Sucursales, Métodos de pago, Integraciones · Mi suscripción · Soporte</div></div>
+ <h4>Qué se junta</h4><ul>
+ <li><b>Clientes</b>: hoy hay 6 listas de clientes (Reportes del POS, WhatsApp, tienda, carta QR, cumpleaños y miembros). Queda una sola, con filtro por canal (mesa, delivery, retiro, tienda, WhatsApp) y por estado (activos, en riesgo, perdidos, nuevos). <b>El filtro por canal es nuevo</b>: hoy no existe.</li>
+ <li><b>Recuperación, Satisfacción y Comportamiento</b> salen de Reportes del POS: las dos primeras van a Clientes y Comportamiento a Tienda online. Reportes del POS queda con lo de ventas.</li>
+ <li><b>Satisfacción y reseñas</b> junta las encuestas (hoy en POS, WhatsApp y tienda) con las reseñas de Google.</li>
+ <li><b>Usuarios</b>: una sola lista (hoy hay dos y la del POS quedó vieja). <b>Toteat</b> pasa a Configuración › Integraciones.</li>
+ <li><b>Mi carta</b> también reemplaza la Carta del POS y el «Catálogo» escondido de la tienda.</li></ul>
+ <h4>Lo que hoy está escondido y vuelve al menú</h4><ul><li>Campañas, segmentos y automatizaciones (Premium).</li><li>Reportes de loyalty y Zonas de delivery.</li><li>Multi-carta (hoy solo por un link).</li></ul>
+ <h4>Lo que se borra</h4><ul><li>Pantallas viejas del POS (caja, cobro y configuraciones sueltas), la pestaña «centro» que ya no existe y los links del superadmin que dan error 404.</li></ul>
  <h4>Quién ve qué</h4><ul><li><b>Garzón</b>: solo Punto de venta, directo a Mesas, como el modo «solo mesas» de hoy.</li><li><b>Cajera</b>: el POS menos Configuración, más clientes, loyalty y pedidos online.</li><li><b>Administrador</b>: todo menos suscripción.</li><li>Lo que alguien no puede usar no aparece en su menú.</li></ul>
  <h4>Lo que encontré revisando el POS</h4><ul>
  <li>La caja antigua (<code>/pos/caja</code>) sigue activa y el tablero manda ahí cuando la caja está cerrada.</li>
@@ -597,6 +627,7 @@ document.addEventListener('click',e=>{
   case'ham':S.mob=true;S.col=false;renderSide();break;
   case'pal':openPal();break;
   case'me':openMe(t);break;
+  case'cliente':openOv(hd('Francisca Castillo')+`<p style="color:var(--ink2);margin:0 0 8px">La ficha de hoy en Reportes › Clientes: proyección mensual, mejor mes, favoritos, dirección habitual, recuperación, encuestas e historial de pedidos de todos los canales.</p><div class="prow">#5553 · Delivery · hace 2 días<span class="r">${fmt(9390)}</span></div><div class="prow">#5410 · Tienda · hace 11 días<span class="r">${fmt(18200)}</span></div><div class="prow">Mesa 4 · hace 20 días<span class="r">${fmt(24600)}</span></div>`);break;
   case'mypin':toast('Cambiar mi PIN: 4 dígitos para entrar a la caja');break;
   case'logout':openLogin();break;
   case'lock':pinWho=null;pin='';lockRender();break;
