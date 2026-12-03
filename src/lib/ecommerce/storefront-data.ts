@@ -117,6 +117,7 @@ export interface StoreProduct {
   toteat_code: string | null;
   hidden?: boolean; // inactivo/oculto para el cliente (solo en gestión de carta)
   hide_from_ordering?: boolean; // oculto SOLO de la tienda online (sigue en carta QR y POS); solo en gestión
+  is_active?: boolean; // false = deshabilitado en TODAS partes (isActive); solo en gestión
   diet: "OMNIVORE" | "VEGAN" | "VEGETARIAN"; // tipo de dieta del plato
   option_groups: StoreOptionGroup[];
   promo_id?: string | null; // oferta activa hoy sobre este plato (para analytics)
@@ -375,6 +376,7 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
         // "Pedidos online". Solo se puebla con includeHidden (gestión de carta).
         hidden: !cat.isActive || d.isActive === false || (!forPos && d.hideFromOrdering === true),
         hide_from_ordering: d.hideFromOrdering === true,
+        is_active: d.isActive !== false,
         diet: (d.dishDiet as StoreProduct["diet"]) || "OMNIVORE",
         option_groups: optionGroups,
         promo_id: activePromo?.id ?? null,

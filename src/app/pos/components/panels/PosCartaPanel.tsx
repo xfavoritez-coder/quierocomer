@@ -49,7 +49,7 @@ function TabBtn({ active, onClick, label }: { active: boolean; onClick: () => vo
 function ProductForm({ restaurantId, categories, initial, onSave, onCancel }: {
   restaurantId: string
   categories: Category[]
-  initial?: { id: string; name: string; price: number; description?: string | null; category_id: string; hidden?: boolean; hide_from_ordering?: boolean; daily_badge?: boolean; new_badge?: boolean }
+  initial?: { id: string; name: string; price: number; description?: string | null; category_id: string; hidden?: boolean; hide_from_ordering?: boolean; is_active?: boolean; daily_badge?: boolean; new_badge?: boolean }
   onSave: (p: Partial<Product> & { id: string }) => void
   onCancel: () => void
 }) {
@@ -61,6 +61,9 @@ function ProductForm({ restaurantId, categories, initial, onSave, onCancel }: {
   // sigue visible en la carta QR y disponible en el POS. (Antes apagaba isActive,
   // que lo escondía en todas partes.)
   const [hidden, setHidden] = useState(initial?.hide_from_ordering ?? false)
+  // "disabledAll" = ocultar en TODAS partes (isActive=false): tienda online + carta
+  // QR + POS. Independiente del de arriba; si está activo, el de "solo web" sobra.
+  const [disabledAll, setDisabledAll] = useState(initial?.is_active === false)
   const [dailyBadge, setDailyBadge] = useState(initial?.daily_badge ?? false)
   const [newBadge, setNewBadge] = useState(initial?.new_badge ?? false)
   const [busy,   setBusy]   = useState(false)
@@ -81,7 +84,7 @@ function ProductForm({ restaurantId, categories, initial, onSave, onCancel }: {
         res = await fetch(`/api/admin/dishes/${initial.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: n, price: p, description: desc || null, categoryId: catId, hideFromOrdering: hidden }),
+          body: JSON.stringify({ name: n, price: p, description: desc || null, categoryId: catId, hideFromOrdering: hidden, isActive: !disabledAll }),
         })
       } else {
         res = await fetch('/api/admin/dishes', {
@@ -92,7 +95,7 @@ function ProductForm({ restaurantId, categories, initial, onSave, onCancel }: {
       }
       if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(d.error || 'Error al guardar'); setBusy(false); return }
       const saved = await res.json()
-      onSave({ id: saved.id ?? initial?.id ?? '', name: n, price: p, description: desc || null, category_id: catId, hidden, hide_from_ordering: hidden, is_sold_out: false, ...saved })
+      onSave({ id: saved.id ?? initial?.id ?? '', name: n, price: p, description: desc || null, category_id: catId, hidden: disabledAll || hidden, hide_from_ordering: hidden, is_active: !disabledAll, is_sold_out: false, ...saved })
     } catch { setErr('Error de conexión') }
     setBusy(false)
   }
@@ -119,13 +122,25 @@ function ProductForm({ restaurantId, categories, initial, onSave, onCancel }: {
         style={{ padding: '9px 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--sunk)', color: 'var(--ink)', fontFamily: F, fontSize: '0.84rem', outline: 'none', resize: 'vertical' }} />
 
       {isEdit && (
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontFamily: F, fontSize: '0.84rem', color: 'var(--ink-2)' }}>
-          <input type="checkbox" checked={hidden} onChange={e => setHidden(e.target.checked)} style={{ marginTop: 2 }} />
-          <span>
-            Ocultar solo en la tienda online
-            <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--ink-3)', marginTop: 1 }}>Sigue visible en la carta QR y disponible en el POS</span>
-          </span>
-        </label>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {/* Ocultar solo de la web (hideFromOrdering). Se deshabilita si está activo
+              "Ocultar en todos lados", porque ahí ya está oculto en la web igual. */}
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: disabledAll ? 'default' : 'pointer', fontFamily: F, fontSize: '0.84rem', color: 'var(--ink-2)', opacity: disabledAll ? 0.45 : 1 }}>
+            <input type="checkbox" checked={hidden} disabled={disabledAll} onChange={e => setHidden(e.target.checked)} style={{ marginTop: 2 }} />
+            <span>
+              Ocultar solo en la tienda online
+              <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--ink-3)', marginTop: 1 }}>Sigue visible en la carta QR y disponible en el POS</span>
+            </span>
+          </label>
+          {/* Ocultar en todas partes (isActive=false). */}
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontFamily: F, fontSize: '0.84rem', color: 'var(--ink-2)' }}>
+            <input type="checkbox" checked={disabledAll} onChange={e => setDisabledAll(e.target.checked)} style={{ marginTop: 2 }} />
+            <span>
+              Ocultar en todos lados
+              <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--ink-3)', marginTop: 1 }}>No aparece en ningún lado: tienda online, carta QR ni POS</span>
+            </span>
+          </label>
+        </div>
       )}
 
       {isEdit && (
@@ -165,8 +180,10 @@ function ProductRow({ p, onToggleSoldOut, onEdit, onDelete }: {
   // "oculto en web": solo de la tienda online (sigue activo en POS/QR) → NO se
   // atenúa, lleva un pill ámbar. "deshabilitado" (isActive=false o categoría
   // inactiva): oculto en todas partes → sí se atenúa.
-  const webHidden    = p.hide_from_ordering === true
-  const fullyHidden  = !!p.hidden && !webHidden
+  // Deshabilitado del todo = isActive=false o categoría inactiva (p.hidden sin que
+  // sea solo-web). "oculto en web" solo si NO está deshabilitado del todo.
+  const fullyHidden  = p.is_active === false || (!!p.hidden && !p.hide_from_ordering)
+  const webHidden    = !fullyHidden && p.hide_from_ordering === true
   const isSoldOut    = !!p.is_sold_out
   return (
     <div style={{ background: isSoldOut ? 'rgba(239,68,68,0.04)' : fullyHidden ? 'var(--sunk)' : 'var(--surface)', border: `1px solid ${isSoldOut ? 'rgba(239,68,68,0.25)' : 'var(--line)'}`, borderRadius: 12, padding: '10px 12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, opacity: fullyHidden ? 0.5 : 1 }}>
@@ -587,7 +604,7 @@ export default function PosCartaPanel({ restaurantId, title, onBack }: { restaur
                             {catProds.map(p => (
                               editingProdId === p.id ? (
                                 <ProductForm key={p.id} restaurantId={effectiveRid} categories={categories}
-                                  initial={{ id: p.id, name: p.name, price: p.price, description: p.description, category_id: p.category_id, hidden: p.hidden, hide_from_ordering: p.hide_from_ordering, daily_badge: p.daily_badge, new_badge: p.new_badge }}
+                                  initial={{ id: p.id, name: p.name, price: p.price, description: p.description, category_id: p.category_id, hidden: p.hidden, hide_from_ordering: p.hide_from_ordering, is_active: p.is_active, daily_badge: p.daily_badge, new_badge: p.new_badge }}
                                   onSave={handleProductSaved} onCancel={() => setEditingProdId(null)} />
                               ) : (
                                 <ProductRow key={p.id} p={p}
