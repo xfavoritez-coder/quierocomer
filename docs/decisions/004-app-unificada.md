@@ -24,8 +24,10 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
 
 ## Secciones principales (aprobadas en general, afinando detalles)
 - Inicio
-- Operación: **Punto de venta** (Caja y turnos, Historial, Reportes de ventas: Resumen/Delivery/Mesa/Platos,
-  Cocina, Tiempos, Configuración del POS: Impresión, Pedidos, Sonido, Mesas) · **Repartidores** (Seguimiento,
+- **Reportes** (sección grande propia, debajo de Inicio). Detalle abajo en «Reportes y Sugerencias».
+  Los Reportes salen del POS: «Punto de venta» ya no tiene Reportes en su submenú.
+- Operación: **Punto de venta** (Caja y turnos, Historial, Cocina, Tiempos, Configuración del POS: Impresión,
+  Pedidos, Sonido, Mesas) · **Repartidores** (Seguimiento,
   Repartidores, Reportes, Zonas de delivery, Saldo). Se llama «Repartidores», no «Delivery».
 - Canales de venta: Pedidos WhatsApp · Tienda online (Pedidos, Cupones, Páginas, Comportamiento, Configuración)
   · **Menú digital** (ex Carta QR) · App.
@@ -33,8 +35,10 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
   Multi-carta, Horarios de la carta. Detalle completo abajo en «Mi carta por canal».
 - **Clientes** › Todos los clientes, Recuperación, Satisfacción y reseñas, Cumpleaños, Campañas. Loyalty sigue
   como sección aparte. Detalle completo abajo en «Cliente único».
-- Gestión: Inventario · **Finanzas** (Flujo de caja, Conciliación bancaria) **activo para todos los locales**
-  (hoy está amarrado a horusvegan) · Más módulos.
+- Gestión: **Inventario** (Stock, Compras, Por comprar, Proveedores, Conteo físico, Recetas y costos, Mermas)
+  **activo para todos los locales** · **Finanzas** (Flujo de caja, Conciliación bancaria) **activo para todos**
+  (hoy amarrado a horusvegan) · Más módulos (solo lo que de verdad es pagado aparte: Menú digital, Repartidores,
+  App, Pedidos WhatsApp, Tienda…).
 - Abajo: Configuración (Datos del local, Usuarios y permisos, Sucursales, Métodos de pago, Integraciones),
   Mi suscripción, Soporte.
 
@@ -129,3 +133,58 @@ a la ficha del cliente.
   (Dexie, reemplazado por usuarios del panel).
 - PrepAlertWatcher se importa pero las alertas de retiro no aparecen.
 - APIs /api/pos/* y /api/flujo/* sin autenticación; `panel_token` no se valida. Resolver con el login único.
+
+## Recuperación (Clientes › Recuperación y en la ficha)
+- Por cada cliente en recuperación se guarda y se muestra: **encuesta** (enviada, abierta, respondida + motivo y
+  respuesta), **cupón** (enviado, abierto, usado), **si respondió el correo** (y qué dijo), **resultado**
+  (recuperado / en espera / no volvió / en cola) y **qué compró al volver** (pedido, canal, productos, monto) y
+  cuánto siguió comprando después (ingresos recuperados).
+- Pantalla Recuperación: KPIs (en riesgo/perdidos, encuestas enviadas-abiertas-respondidas, cupones
+  enviados-abiertos-usados, recuperados y $ en compras), filtros (Recuperados, En espera, No volvieron,
+  Respondieron el correo, Motivo) y tabla con esas columnas; clic abre la ficha del cliente.
+- En la ficha: bloque «Recuperación» con su línea de tiempo (entró en riesgo → encuesta → cupón → respondió el
+  correo → recuperado con pedido X → siguió comprando). La línea de tiempo general tiene filtro «Recuperación».
+- **Lo que ya existe**: `RecoveryEnrollment` guarda status, sentAt, openedAt, clickedAt, convertedOrderId,
+  surveyReason, contextJson. **Lo que falta**: guardar las **respuestas al correo** (recibir correos entrantes,
+  p. ej. webhook de Resend/inbound), separar encuesta y cupón con sus propios enviado/abierto/usado, y medir lo
+  comprado después de recuperado (no solo el primer pedido). Arreglar que Recuperación ignora el multisucursal.
+
+## Mi carta: ajustes
+- La barra de herramientas va en **una sola línea**: buscador, categoría, «Acciones masivas», «Nuevo producto»
+  (a la derecha, nunca en segunda línea). Los filtros por canal van en una línea aparte debajo («Ver: …»).
+- **Solo se muestran los canales que el local tiene activos.** Ej.: local con solo tienda y POS no ve columnas
+  ni filtros de Menú digital ni WhatsApp. Lo mismo en todo el menú: la sección de un módulo apagado no aparece
+  (va a «Más módulos»), y en Clientes no aparecen orígenes de módulos que no tiene (menú digital, cumpleaños…).
+  El prototipo tiene «Simular local» para verlo.
+
+## Reportes y Sugerencias (sección grande)
+- Pestañas (cada una también en el submenú): **✨ Sugerencias**, Resumen, Ventas, Platos, Clientes,
+  Delivery y repartidores, Mesas, Menú digital, Tienda online, Loyalty, Finanzas e inventario. Solo aparecen
+  las de módulos activos. Filtros comunes: período, comparar con, canal, exportar; siguen la sucursal del menú.
+- Toma como base PosReportesPanel (Resumen, Delivery, Mesa, Platos, Clientes, Recuperación, Comportamiento,
+  Satisfacción) y suma: /panel/analytics (menú digital), reportes de motoristas, loyalty/reportes, y nuevos:
+  margen por plato con costo de receta, platos muy vistos y poco pedidos, comparar sucursales, ventas por garzón,
+  clientes por origen, resultados de recuperación, de la visita al menú digital al pedido en mesa, miembros
+  loyalty vs no miembros, ventas con tarjeta vs depósitos Transbank, food cost, margen bruto, compras vs ventas.
+- Resumen macro: ingresos vs período anterior, pedidos, ticket, margen bruto, ventas por canal (mesa, tienda,
+  retiro, WhatsApp, apps de delivery).
+- **Sugerencias**: tarjetas que interpretan todo y dicen qué hacer, con prioridad (Urgente, Plata, Oportunidad,
+  Clientes, Ventas, Inventario) y de qué datos salen. Ejemplos: plato perdiendo margen porque subió un insumo;
+  Transbank depositó menos de lo vendido con tarjeta; plato muy visto y poco pedido; clientes en riesgo y qué
+  cupón funciona mejor; horario flojo para una oferta; insumo que se acaba. **Fase 1 con reglas simples;
+  fase 2 con IA** cruzando ventas, clientes, carta, inventario y finanzas (flujo de caja, conciliación).
+
+## Inventario (base: módulo Bodega actual, mejorado)
+- Se usa como base lo que ya funciona (/panel/bodega: insumos, lotes, movimientos, compras con factura,
+  proveedores, por comprar, conteo físico, configuración; modelos InsumoMaestro, Bodega, Proveedor, Insumo,
+  InsumoLote, MovimientoInsumo, Compra, CompraLinea). Se le aplica el diseño nuevo y queda **activo para todos**.
+- Mejoras propuestas:
+  - Portada Stock con KPIs: valor del inventario, bajo el mínimo, por vencer, costo de la comida (% de la venta
+    con meta). Lista con barra de stock vs mínimo, «alcanza para N días», vencimientos por lote.
+  - **Unir recetas con el stock**: hoy «Control» (/panel/control: insumos y recetas, modelo Ingredient) está
+    separado de Bodega. Unirlos en «Recetas y costos» para que **cada venta descuente el stock según la receta** y
+    calcular el costo y margen de cada plato.
+  - Mermas (nuevo): registrar pérdidas con motivo.
+  - Compras alimentan Finanzas (egresos del flujo de caja) y Por comprar se arma solo con lo que se acaba.
+- Cruces a futuro (para Sugerencias): compras e inventario + ventas + depósitos Transbank + flujo de caja →
+  saber si el local está bien en plata, costo real de cada plato y diferencias de depósitos.
