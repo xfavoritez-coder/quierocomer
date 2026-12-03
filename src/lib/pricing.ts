@@ -233,7 +233,26 @@ export async function getPricing(): Promise<PricingConfig> {
   const raw = await getPlatformSetting(KEY);
   if (!raw) return DEFAULT_PRICING;
   try {
-    return normalize(JSON.parse(raw));
+    const cfg = normalize(JSON.parse(raw));
+    // Auto-merge: si no tiene categoría tienda-online, agregar planes y categoría desde defaults
+    const hasTienda = (cfg.categories || []).some(c => c.id === "tienda-online");
+    if (!hasTienda && DEFAULT_PRICING.categories?.length) {
+      const defTiendaPlans = DEFAULT_PRICING.plans.filter(p => p.categoryId === "tienda-online");
+      const defTiendaCat = DEFAULT_PRICING.categories!.find(c => c.id === "tienda-online");
+      if (defTiendaCat && defTiendaPlans.length) {
+        cfg.plans = [...cfg.plans, ...defTiendaPlans];
+        cfg.categories = [...(cfg.categories || []), defTiendaCat];
+        // Auto-migrate addons if still using old ones
+        if (cfg.addons.length <= 2) {
+          cfg.addons = DEFAULT_PRICING.addons;
+        }
+        // Update headings
+        cfg.headings = { ...cfg.headings, plansTitle: "Planes POS", plansSub: "Suscripción mensual." };
+        // Persist the migration
+        await setPlatformSetting(KEY, JSON.stringify(normalize(cfg)));
+      }
+    }
+    return cfg;
   } catch {
     return DEFAULT_PRICING;
   }
