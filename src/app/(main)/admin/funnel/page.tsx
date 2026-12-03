@@ -185,7 +185,7 @@ export default function FunnelPage() {
   const sinActivarCount = leads.filter((l) => !l.activated).length;
 
   if (loading) {
-    return <div style={{ padding: 40, color: "#aaa" }}>Cargando...</div>;
+    return <div style={{ padding: 40, color: "var(--adm-text3)" }}>Cargando...</div>;
   }
 
   return (
@@ -193,7 +193,7 @@ export default function FunnelPage() {
 
       {/* Header */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20, flexWrap: "wrap", gap: 10 }}>
-        <h1 style={{ fontFamily: "var(--font-display, Georgia)", fontSize: 22, color: "#F4A623", margin: 0 }}>Funnel</h1>
+        <h1 style={{ fontFamily: "var(--font-display, Georgia)", fontSize: "1.35rem", fontWeight: 800, color: "var(--adm-text)", margin: 0 }}>Funnel</h1>
         <button
           onClick={pushStatus === "idle" ? enablePush : undefined}
           style={{
@@ -232,14 +232,14 @@ export default function FunnelPage() {
         ].map(({ key, label, active_color }) => (
           <button key={key} onClick={() => { setFilter(key); setShowVisits(false); }} style={{
             padding: "7px 14px", borderRadius: 20, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 600,
-            background: filter === key ? (active_color || "#fff") : "#1e1e1e",
-            color: filter === key ? (active_color ? "#0a0a0a" : "#0a0a0a") : "#999",
+            background: filter === key ? (active_color || "var(--adm-text)") : "var(--adm-card)",
+            color: filter === key ? "#0a0a0a" : "var(--adm-text3)",
             transition: "all .15s",
           }}>{label}</button>
         ))}
         <button onClick={() => setShowVisits(!showVisits)} style={{
-          padding: "7px 14px", borderRadius: 20, border: "1px solid #2a2a2a", cursor: "pointer", fontSize: 12, fontWeight: 600,
-          background: showVisits ? "#1e2a3a" : "transparent", color: showVisits ? "#60a5fa" : "#999",
+          padding: "7px 14px", borderRadius: 20, border: "1px solid var(--adm-card-border)", cursor: "pointer", fontSize: 12, fontWeight: 600,
+          background: showVisits ? "rgba(96,165,250,0.1)" : "transparent", color: showVisits ? "#60a5fa" : "var(--adm-text3)",
         }}>Visitas /subircarta ({visits.length})</button>
       </div>
 
@@ -274,7 +274,7 @@ export default function FunnelPage() {
       {!showVisits && (
         <div>
           {filteredLeads.length === 0 && (
-            <div style={{ padding: 32, textAlign: "center", color: "#888" }}>Sin leads en este filtro.</div>
+            <div style={{ padding: 32, textAlign: "center", color: "var(--adm-text3)" }}>Sin leads en este filtro.</div>
           )}
           {filteredLeads.map((lead) => (
             <LeadCard key={lead.id} lead={lead} onDelete={fetchData} onReprocess={fetchData} />
@@ -613,12 +613,12 @@ function TL({ label, time, delta, color }: { label: string; time: string | null;
 /* ─── Metric card ─── */
 function MetricCard({ label, value, color, rate }: { label: string; value: number; color?: string; rate?: string }) {
   return (
-    <div style={{ background: "#141414", borderRadius: 10, padding: "12px 14px", border: "1px solid #1e1e1e" }}>
+    <div style={{ background: "var(--adm-card)", borderRadius: 10, padding: "12px 14px", border: "1px solid var(--adm-card-border)" }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 5 }}>
-        <span style={{ fontSize: 22, fontWeight: 700, color: color || "#fff" }}>{value}</span>
-        {rate && <span style={{ fontSize: 11, color: "#999" }}>{rate}</span>}
+        <span style={{ fontSize: 22, fontWeight: 700, color: color || "var(--adm-text)" }}>{value}</span>
+        {rate && <span style={{ fontSize: 11, color: "var(--adm-text3)" }}>{rate}</span>}
       </div>
-      <div style={{ fontSize: 11, color: "#999", marginTop: 1 }}>{label}</div>
+      <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 1 }}>{label}</div>
     </div>
   );
 }

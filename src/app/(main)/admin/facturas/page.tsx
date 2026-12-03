@@ -181,7 +181,7 @@ export default function FacturasPage() {
   const pendientes = rows.filter(r => !r.invoice?.pdfUrl);
 
   return (
-    <div style={{ padding: "0 0 60px", color: "#fff" }}>
+    <div style={{ padding: "0 0 60px", color: "var(--adm-text)" }}>
       {/* Toast */}
       {toast && (
         <div style={{
@@ -208,10 +208,10 @@ export default function FacturasPage() {
       {/* Header */}
       <div style={{ marginBottom: 24, display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
         <div>
-          <h1 style={{ fontFamily: F, fontSize: 28, fontWeight: 500, color: "#fff", margin: "0 0 4px", letterSpacing: "-0.02em" }}>
+          <h1 style={{ fontFamily: F, fontSize: "1.35rem", fontWeight: 800, color: "var(--adm-text)", margin: "0 0 4px" }}>
             Facturación
           </h1>
-          <p style={{ color: "#888", fontSize: 13, margin: 0 }}>
+          <p style={{ color: "var(--adm-text3)", fontSize: 13, margin: 0 }}>
             Sube las facturas PDF a cada local activo
           </p>
         </div>
@@ -219,14 +219,14 @@ export default function FacturasPage() {
         {/* Period selector */}
         <div style={{
           display: "flex", alignItems: "center", gap: 4,
-          background: "#1a1a1a", border: "1px solid #2a2a2a",
+          background: "var(--adm-card)", border: "1px solid var(--adm-card-border)",
           borderRadius: 10, padding: "6px 10px",
         }}>
           <button
             onClick={() => setPeriodo(p => stepPeriodo(p, -1))}
-            style={{ border: "none", background: "none", cursor: "pointer", color: "#888", fontSize: 18, padding: "0 6px", lineHeight: 1 }}
+            style={{ border: "none", background: "none", cursor: "pointer", color: "var(--adm-text3)", fontSize: 18, padding: "0 6px", lineHeight: 1 }}
           >‹</button>
-          <span style={{ fontFamily: F, fontSize: 14, fontWeight: 600, color: "#fff", minWidth: 150, textAlign: "center" }}>
+          <span style={{ fontFamily: F, fontSize: 14, fontWeight: 600, color: "var(--adm-text)", minWidth: 150, textAlign: "center" }}>
             {periodoLabel(periodo)}
           </span>
           <button
@@ -235,7 +235,7 @@ export default function FacturasPage() {
             style={{
               border: "none", background: "none",
               cursor: periodo >= currentPeriodo() ? "default" : "pointer",
-              color: periodo >= currentPeriodo() ? "#333" : "#888",
+              color: periodo >= currentPeriodo() ? "var(--adm-card-border)" : "var(--adm-text3)",
               fontSize: 18, padding: "0 6px", lineHeight: 1,
             }}
           >›</button>
@@ -245,22 +245,22 @@ export default function FacturasPage() {
       {/* Stats */}
       {!loading && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10, marginBottom: 24 }}>
-          <StatCard label="Activos" value={rows.length} color="#fff" />
+          <StatCard label="Activos" value={rows.length} color="var(--adm-text)" />
           <StatCard label="Facturados" value={facturadas.length} color="#4ade80" />
           <StatCard label="Pendientes" value={pendientes.length} color={GOLD} />
         </div>
       )}
 
       {loading && (
-        <div style={{ textAlign: "center", padding: 80, color: "#999", fontFamily: F }}>
+        <div style={{ textAlign: "center", padding: 80, color: "var(--adm-text3)", fontFamily: F }}>
           Cargando…
         </div>
       )}
 
       {!loading && rows.length === 0 && (
         <div style={{
-          textAlign: "center", padding: 60, color: "#999", fontFamily: F, fontSize: 14,
-          background: "#1a1a1a", borderRadius: 12, border: "1px solid #2a2a2a",
+          textAlign: "center", padding: 60, color: "var(--adm-text3)", fontFamily: F, fontSize: 14,
+          background: "var(--adm-card)", borderRadius: 12, border: "1px solid var(--adm-card-border)",
         }}>
           No hay locales activos en este período.
         </div>
@@ -279,10 +279,10 @@ export default function FacturasPage() {
             }}>{pendientes.length}</span>
           </div>
 
-          <div style={{ background: "#1a1a1a", border: "1px solid #2a2a2a", borderRadius: 12, overflow: "hidden" }}>
+          <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, overflow: "hidden" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
-                <tr style={{ borderBottom: "1px solid #2a2a2a" }}>
+                <tr style={{ borderBottom: "1px solid var(--adm-card-border)" }}>
                   <TH>Local</TH>
                   <TH>RUT</TH>
                   <TH center>Plan</TH>
@@ -295,10 +295,10 @@ export default function FacturasPage() {
                 {pendientes.map((r, i) => (
                   <tr
                     key={r.id}
-                    style={{ borderBottom: i < pendientes.length - 1 ? "1px solid #222" : "none" }}
+                    style={{ borderBottom: i < pendientes.length - 1 ? "1px solid var(--adm-card-border)" : "none" }}
                   >
                     <td style={{ padding: "13px 16px" }}>
-                      <div style={{ fontWeight: 600, color: "#fff", fontFamily: F }}>{r.name}</div>
+                      <div style={{ fontWeight: 600, color: "var(--adm-text)", fontFamily: F }}>{r.name}</div>
                       {r.billingCompanyName && r.billingCompanyName !== r.name && (
                         <div style={{ fontSize: 11, color: "#999", marginTop: 2 }}>{r.billingCompanyName}</div>
                       )}
@@ -362,10 +362,10 @@ export default function FacturasPage() {
             }}>{facturadas.length}</span>
           </div>
 
-          <div style={{ background: "#1a1a1a", border: "1px solid #1e3a2a", borderRadius: 12, overflow: "hidden" }}>
+          <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, overflow: "hidden" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
-                <tr style={{ borderBottom: "1px solid #1e3a2a" }}>
+                <tr style={{ borderBottom: "1px solid var(--adm-card-border)" }}>
                   <TH>Local</TH>
                   <TH>RUT</TH>
                   <TH center>Plan</TH>
@@ -378,7 +378,7 @@ export default function FacturasPage() {
                 {facturadas.map((r, i) => (
                   <tr
                     key={r.id}
-                    style={{ borderBottom: i < facturadas.length - 1 ? "1px solid #1a2e20" : "none", opacity: 0.7 }}
+                    style={{ borderBottom: i < facturadas.length - 1 ? "1px solid var(--adm-card-border)" : "none", opacity: 0.7 }}
                   >
                     <td style={{ padding: "12px 16px" }}>
                       <div style={{ fontWeight: 600, color: "#4a7a5a", fontFamily: F, textDecoration: "line-through", textDecorationColor: "#2d5a3a" }}>
@@ -457,8 +457,8 @@ function TH({ children, center, right }: { children: React.ReactNode; center?: b
   return (
     <th style={{
       padding: "9px 16px", textAlign: center ? "center" : right ? "right" : "left",
-      fontSize: 10, fontWeight: 700, color: "#999", letterSpacing: "0.07em",
-      textTransform: "uppercase", background: "#161616", fontFamily: "var(--font-display)",
+      fontSize: 10, fontWeight: 700, color: "var(--adm-text3)", letterSpacing: "0.07em",
+      textTransform: "uppercase", background: "var(--adm-select-bg)", fontFamily: "var(--font-display)",
     }}>
       {children}
     </th>
@@ -468,11 +468,11 @@ function TH({ children, center, right }: { children: React.ReactNode; center?: b
 function StatCard({ label, value, color }: { label: string; value: number; color: string }) {
   return (
     <div style={{
-      background: "#1a1a1a", border: "1px solid #2a2a2a",
+      background: "var(--adm-card)", border: "1px solid var(--adm-card-border)",
       borderRadius: 12, padding: "14px 16px", textAlign: "center",
     }}>
       <div style={{ fontSize: 26, fontWeight: 700, color, fontFamily: "var(--font-display)" }}>{value}</div>
-      <div style={{ fontSize: 11, color: "#999", marginTop: 2 }}>{label}</div>
+      <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 2 }}>{label}</div>
     </div>
   );
 }
