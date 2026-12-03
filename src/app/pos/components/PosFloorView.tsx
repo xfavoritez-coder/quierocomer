@@ -94,16 +94,22 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
     const recompute = () => {
       const width = el.clientWidth || el.getBoundingClientRect().width
       if (!width) return
-      // En escritorio crece hasta 1.6× (el lienzo ya está recortado a las mesas, así que no
-      // queda vacío). No se achica de 0.9: en el celular se desliza de lado y todo se lee.
-      setScale(Math.max(0.9, Math.min(width / canvasW, 1.6)))
+      if (window.innerWidth < 768) {
+        // Celular: no se achica de 0.9; se desliza de lado y todo se lee.
+        setScale(Math.max(0.9, Math.min(width / canvasW, 1.2)))
+        return
+      }
+      // Escritorio: el plano completo cabe en la pantalla (ancho y alto), sin zoom exagerado.
+      const top = el.getBoundingClientRect().top + window.scrollY
+      const availH = Math.max(380, window.innerHeight - Math.min(top, 260) - 40)
+      setScale(Math.max(0.5, Math.min(width / canvasW, availH / canvasH, 1.15)))
     }
     recompute()
     const obs = new ResizeObserver(recompute)
     obs.observe(el)
     window.addEventListener('resize', recompute)
     return () => { obs.disconnect(); window.removeEventListener('resize', recompute) }
-  }, [canvasW])
+  }, [canvasW, canvasH])
 
   const hasFloorPlan = tables.some(t => t.x > 0 || t.y > 0)
   if (!hasFloorPlan) return null
