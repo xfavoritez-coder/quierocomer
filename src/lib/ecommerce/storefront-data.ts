@@ -116,6 +116,7 @@ export interface StoreProduct {
   new_badge: boolean;  // cinta "Nuevo" visible en la tarjeta
   toteat_code: string | null;
   hidden?: boolean; // inactivo/oculto para el cliente (solo en gestión de carta)
+  hide_from_ordering?: boolean; // oculto SOLO de la tienda online (sigue en carta QR y POS); solo en gestión
   diet: "OMNIVORE" | "VEGAN" | "VEGETARIAN"; // tipo de dieta del plato
   option_groups: StoreOptionGroup[];
   promo_id?: string | null; // oferta activa hoy sobre este plato (para analytics)
@@ -373,6 +374,7 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
         // Oculto para el cliente: categoría inactiva, plato inactivo u oculto de
         // "Pedidos online". Solo se puebla con includeHidden (gestión de carta).
         hidden: !cat.isActive || d.isActive === false || (!forPos && d.hideFromOrdering === true),
+        hide_from_ordering: d.hideFromOrdering === true,
         diet: (d.dishDiet as StoreProduct["diet"]) || "OMNIVORE",
         option_groups: optionGroups,
         promo_id: activePromo?.id ?? null,

@@ -49,7 +49,7 @@ function TabBtn({ active, onClick, label }: { active: boolean; onClick: () => vo
 function ProductForm({ restaurantId, categories, initial, onSave, onCancel }: {
   restaurantId: string
   categories: Category[]
-  initial?: { id: string; name: string; price: number; description?: string | null; category_id: string; hidden?: boolean; daily_badge?: boolean; new_badge?: boolean }
+  initial?: { id: string; name: string; price: number; description?: string | null; category_id: string; hidden?: boolean; hide_from_ordering?: boolean; daily_badge?: boolean; new_badge?: boolean }
   onSave: (p: Partial<Product> & { id: string }) => void
   onCancel: () => void
 }) {
@@ -57,7 +57,10 @@ function ProductForm({ restaurantId, categories, initial, onSave, onCancel }: {
   const [price,  setPrice]  = useState(initial ? String(initial.price) : '')
   const [desc,   setDesc]   = useState(initial?.description ?? '')
   const [catId,  setCatId]  = useState(initial?.category_id ?? (categories[0]?.id ?? ''))
-  const [hidden, setHidden] = useState(initial?.hidden ?? false)
+  // "hidden" aquí = ocultar SOLO de la tienda online (hideFromOrdering). El plato
+  // sigue visible en la carta QR y disponible en el POS. (Antes apagaba isActive,
+  // que lo escondía en todas partes.)
+  const [hidden, setHidden] = useState(initial?.hide_from_ordering ?? false)
   const [dailyBadge, setDailyBadge] = useState(initial?.daily_badge ?? false)
   const [newBadge, setNewBadge] = useState(initial?.new_badge ?? false)
   const [busy,   setBusy]   = useState(false)
@@ -78,7 +81,7 @@ function ProductForm({ restaurantId, categories, initial, onSave, onCancel }: {
         res = await fetch(`/api/admin/dishes/${initial.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: n, price: p, description: desc || null, categoryId: catId, isActive: !hidden }),
+          body: JSON.stringify({ name: n, price: p, description: desc || null, categoryId: catId, hideFromOrdering: hidden }),
         })
       } else {
         res = await fetch('/api/admin/dishes', {
@@ -89,7 +92,7 @@ function ProductForm({ restaurantId, categories, initial, onSave, onCancel }: {
       }
       if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(d.error || 'Error al guardar'); setBusy(false); return }
       const saved = await res.json()
-      onSave({ id: saved.id ?? initial?.id ?? '', name: n, price: p, description: desc || null, category_id: catId, hidden, is_sold_out: false, ...saved })
+      onSave({ id: saved.id ?? initial?.id ?? '', name: n, price: p, description: desc || null, category_id: catId, hidden, hide_from_ordering: hidden, is_sold_out: false, ...saved })
     } catch { setErr('Error de conexión') }
     setBusy(false)
   }
@@ -116,8 +119,12 @@ function ProductForm({ restaurantId, categories, initial, onSave, onCancel }: {
         style={{ padding: '9px 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--sunk)', color: 'var(--ink)', fontFamily: F, fontSize: '0.84rem', outline: 'none', resize: 'vertical' }} />
 
       {isEdit && (
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontFamily: F, fontSize: '0.84rem', color: 'var(--ink-2)' }}>
-          <input type="checkbox" checked={hidden} onChange={e => setHidden(e.target.checked)} /> Ocultar en la tienda
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontFamily: F, fontSize: '0.84rem', color: 'var(--ink-2)' }}>
+          <input type="checkbox" checked={hidden} onChange={e => setHidden(e.target.checked)} style={{ marginTop: 2 }} />
+          <span>
+            Ocultar solo en la tienda online
+            <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--ink-3)', marginTop: 1 }}>Sigue visible en la carta QR y disponible en el POS</span>
+          </span>
         </label>
       )}
 
@@ -155,10 +162,14 @@ function ProductRow({ p, onToggleSoldOut, onEdit, onDelete }: {
   onEdit: () => void
   onDelete: () => void
 }) {
-  const isHidden   = !!p.hidden
-  const isSoldOut  = !!p.is_sold_out
+  // "oculto en web": solo de la tienda online (sigue activo en POS/QR) → NO se
+  // atenúa, lleva un pill ámbar. "deshabilitado" (isActive=false o categoría
+  // inactiva): oculto en todas partes → sí se atenúa.
+  const webHidden    = p.hide_from_ordering === true
+  const fullyHidden  = !!p.hidden && !webHidden
+  const isSoldOut    = !!p.is_sold_out
   return (
-    <div style={{ background: isSoldOut ? 'rgba(239,68,68,0.04)' : isHidden ? 'var(--sunk)' : 'var(--surface)', border: `1px solid ${isSoldOut ? 'rgba(239,68,68,0.25)' : 'var(--line)'}`, borderRadius: 12, padding: '10px 12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, opacity: isHidden ? 0.5 : 1 }}>
+    <div style={{ background: isSoldOut ? 'rgba(239,68,68,0.04)' : fullyHidden ? 'var(--sunk)' : 'var(--surface)', border: `1px solid ${isSoldOut ? 'rgba(239,68,68,0.25)' : 'var(--line)'}`, borderRadius: 12, padding: '10px 12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, opacity: fullyHidden ? 0.5 : 1 }}>
       {/* Thumb */}
       <div style={{ flexShrink: 0, width: 36, height: 36, borderRadius: 8, background: 'var(--sunk)', border: '1px solid var(--line)', overflow: 'hidden', display: 'grid', placeItems: 'center' }}>
         {p.image_url
@@ -170,9 +181,10 @@ function ProductRow({ p, onToggleSoldOut, onEdit, onDelete }: {
       {/* Name + price */}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-          <span style={{ fontFamily: F, fontSize: '0.88rem', fontWeight: 700, color: isSoldOut ? '#ef4444' : isHidden ? 'var(--ink-3)' : 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+          <span style={{ fontFamily: F, fontSize: '0.88rem', fontWeight: 700, color: isSoldOut ? '#ef4444' : fullyHidden ? 'var(--ink-3)' : 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
           {isSoldOut && <span style={{ flexShrink: 0, fontFamily: F, fontSize: '0.62rem', fontWeight: 700, color: '#ef4444', background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: 4, padding: '1px 5px' }}>AGOTADO</span>}
-          {isHidden && !isSoldOut && <span style={{ flexShrink: 0, fontFamily: F, fontSize: '0.62rem', color: 'var(--ink-3)', background: 'var(--sunk)', borderRadius: 4, padding: '1px 5px' }}>oculto</span>}
+          {fullyHidden && !isSoldOut && <span style={{ flexShrink: 0, fontFamily: F, fontSize: '0.62rem', color: 'var(--ink-3)', background: 'var(--sunk)', borderRadius: 4, padding: '1px 5px' }}>oculto</span>}
+          {webHidden && !isSoldOut && <span style={{ flexShrink: 0, fontFamily: F, fontSize: '0.62rem', fontWeight: 700, color: '#b45309', background: 'rgba(245,158,11,0.16)', borderRadius: 4, padding: '1px 5px' }}>oculto en web</span>}
         </div>
         <div style={{ fontFamily: F, fontSize: '0.74rem', color: 'var(--ink-3)', marginTop: 1 }}>{clp(p.price)}</div>
       </div>
@@ -348,7 +360,7 @@ export default function PosCartaPanel({ restaurantId, title, onBack }: { restaur
     menuAbortRef.current?.abort() // cancelar fetch en vuelo
     setData(d => d ? { ...d, products: d.products.map(p => p.id === id ? { ...p, hidden: nextHidden } : p) } : d)
     try {
-      const res = await fetch(`/api/admin/dishes/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isActive: !nextHidden }) })
+      const res = await fetch(`/api/admin/dishes/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hideFromOrdering: nextHidden }) })
       if (!res.ok) setData(d => d ? { ...d, products: d.products.map(p => p.id === id ? { ...p, hidden: !nextHidden } : p) } : d)
     } catch { setData(d => d ? { ...d, products: d.products.map(p => p.id === id ? { ...p, hidden: !nextHidden } : p) } : d) }
   }, [])
@@ -575,7 +587,7 @@ export default function PosCartaPanel({ restaurantId, title, onBack }: { restaur
                             {catProds.map(p => (
                               editingProdId === p.id ? (
                                 <ProductForm key={p.id} restaurantId={effectiveRid} categories={categories}
-                                  initial={{ id: p.id, name: p.name, price: p.price, description: p.description, category_id: p.category_id, hidden: p.hidden, daily_badge: p.daily_badge, new_badge: p.new_badge }}
+                                  initial={{ id: p.id, name: p.name, price: p.price, description: p.description, category_id: p.category_id, hidden: p.hidden, hide_from_ordering: p.hide_from_ordering, daily_badge: p.daily_badge, new_badge: p.new_badge }}
                                   onSave={handleProductSaved} onCancel={() => setEditingProdId(null)} />
                               ) : (
                                 <ProductRow key={p.id} p={p}
