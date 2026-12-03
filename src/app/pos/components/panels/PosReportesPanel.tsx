@@ -178,6 +178,7 @@ interface Report {
     avgTicket: number
     tables: { table: string; orders: number; sales: number }[]
     hourly: { hour: number; orders: number; sales: number }[]
+    bySector?: { sector: string; orders: number; sales: number; pct: number }[]
     history?: any[]
   }
   paymentMethods?: PaymentMethod[]
@@ -3410,6 +3411,11 @@ export default function PosReportesPanel({ restaurantId, title, onBack, allBranc
                 avgTicket: (() => { const o = withDine.reduce((s, r) => s + r.dineInStats!.totalOrders, 0); const v = withDine.reduce((s, r) => s + r.dineInStats!.totalSales, 0); return o > 0 ? Math.round(v / o) : 0 })(),
                 tables: mergeByKey(withDine.flatMap(r => r.dineInStats?.tables ?? []), 'table', ['orders', 'sales']).sort((a: any, b: any) => b.orders - a.orders),
                 hourly: mergeByKey(withDine.flatMap(r => r.dineInStats?.hourly ?? []), 'hour', ['orders']).sort((a: any, b: any) => a.hour - b.hour),
+                bySector: (() => {
+                  const merged = mergeByKey(withDine.flatMap(r => r.dineInStats?.bySector ?? []), 'sector', ['orders', 'sales'])
+                  const tot = merged.reduce((s: number, x: any) => s + x.sales, 0)
+                  return merged.map((x: any) => ({ ...x, pct: tot > 0 ? Math.round((x.sales / tot) * 1000) / 10 : 0 })).sort((a: any, b: any) => b.sales - a.sales)
+                })(),
                 history: withDine.flatMap(r => r.dineInStats?.history ?? []).sort((a: any, b: any) => new Date(b.openedAt ?? 0).getTime() - new Date(a.openedAt ?? 0).getTime()),
               }
             })(),
@@ -3747,6 +3753,52 @@ export default function PosReportesPanel({ restaurantId, title, onBack, allBranc
                       {totalCovers > 0 && <Stat label="Comensales" value={totalCovers.toLocaleString('es-CL')} color={PURPLE} />}
                       {totalTips > 0 && <Stat label="Propinas" value={clp(totalTips)} color={'#16a34a'} />}
                     </div>
+                  )
+                })()}
+
+                {/* Venta por sector */}
+                {(() => {
+                  const bySector: any[] = data.dineInStats?.bySector ?? []
+                  // Solo tiene sentido si hay sectores configurados (más de "Sin sector").
+                  const meaningful = bySector.length > 1 || (bySector.length === 1 && bySector[0].sector !== 'Sin sector')
+                  if (!meaningful) return null
+                  const palette = ['var(--amber)', GREEN, BLUE, PURPLE, '#ef4444', '#0ea5e9', '#ec4899', '#14b8a6']
+                  const colorOf = (s: any, i: number) => s.sector === 'Sin sector' ? 'var(--ink-4)' : palette[i % palette.length]
+                  const total = bySector.reduce((sum: number, s: any) => sum + s.sales, 0)
+                  return (
+                    <>
+                      <SectionLabel>Venta por sector</SectionLabel>
+                      <Card style={{ padding: '14px 16px' }}>
+                        {/* Barra apilada con la proporción de cada sector */}
+                        <div style={{ display: 'flex', width: '100%', height: 14, borderRadius: 7, overflow: 'hidden', background: 'var(--sunk)', marginBottom: 14 }}>
+                          {bySector.map((s: any, i: number) => s.sales > 0 ? (
+                            <div key={s.sector} title={`${s.sector}: ${clp(s.sales)} (${s.pct}%)`}
+                              style={{ width: `${total > 0 ? (s.sales / total) * 100 : 0}%`, background: colorOf(s, i) }} />
+                          ) : null)}
+                        </div>
+                        {/* Detalle por sector: monto, porcentaje y nº de mesas */}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                          {bySector.map((s: any, i: number) => (
+                            <div key={s.sector} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                              <span style={{ width: 10, height: 10, borderRadius: 3, background: colorOf(s, i), flexShrink: 0 }} />
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+                                  <span style={{ fontFamily: F, fontSize: '0.84rem', fontWeight: 700, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.sector}</span>
+                                  <span style={{ fontFamily: 'var(--mono)', fontSize: '0.86rem', fontWeight: 800, color: 'var(--ink)', flexShrink: 0 }}>{clp(s.sales)}</span>
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 3 }}>
+                                  <div style={{ flex: 1, height: 6, borderRadius: 3, background: 'var(--sunk)', overflow: 'hidden' }}>
+                                    <div style={{ width: `${s.pct}%`, height: '100%', background: colorOf(s, i), borderRadius: 3 }} />
+                                  </div>
+                                  <span style={{ fontFamily: F, fontSize: '0.72rem', fontWeight: 700, color: colorOf(s, i), flexShrink: 0, minWidth: 40, textAlign: 'right' }}>{s.pct}%</span>
+                                  <span style={{ fontFamily: F, fontSize: '0.68rem', color: 'var(--ink-3)', flexShrink: 0, whiteSpace: 'nowrap' }}>· {s.orders} {s.orders === 1 ? 'mesa' : 'mesas'}</span>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </Card>
+                    </>
                   )
                 })()}
 

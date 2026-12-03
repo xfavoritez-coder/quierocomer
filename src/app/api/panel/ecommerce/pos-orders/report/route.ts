@@ -698,10 +698,37 @@ export async function GET(req: NextRequest) {
     const he = dineInHourMap.get(h) || { orders: 0, sales: 0 };
     he.orders += 1; he.sales += net; dineInHourMap.set(h, he);
   }
+  // ── Venta por sector (zona de mesas: Salón, Terraza…) ──
+  // El identificador de mesa en el POS es label || number; lo mapeamos a su sector.
+  const [posTables, posSectors] = await Promise.all([
+    prisma.posTable.findMany({ where: { restaurantId }, select: { number: true, label: true, sectorId: true } }),
+    prisma.posSector.findMany({ where: { restaurantId }, select: { id: true, name: true } }),
+  ]);
+  const sectorNameById = new Map(posSectors.map(s => [s.id, s.name]));
+  const labelToSectorName = new Map<string, string>();
+  for (const t of posTables) {
+    const key = (t.label || String(t.number)).trim();
+    const sn = t.sectorId ? sectorNameById.get(t.sectorId) : null;
+    if (sn) labelToSectorName.set(key, sn);
+  }
+  const sectorMap = new Map<string, { orders: number; sales: number }>();
+  for (const o of dineInOrders) {
+    const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0));
+    const tbl = (o.tableLabel || "").trim();
+    const sn = labelToSectorName.get(tbl) || "Sin sector";
+    const e = sectorMap.get(sn) || { orders: 0, sales: 0 };
+    e.orders += 1; e.sales += net; sectorMap.set(sn, e);
+  }
+  const sectorTotalSales = Array.from(sectorMap.values()).reduce((s, v) => s + v.sales, 0);
+  const bySector = Array.from(sectorMap.entries())
+    .map(([sector, v]) => ({ sector, orders: v.orders, sales: v.sales, pct: sectorTotalSales > 0 ? Math.round((v.sales / sectorTotalSales) * 1000) / 10 : 0 }))
+    .sort((a, b) => b.sales - a.sales);
+
   const dineInStats = {
     totalOrders: dineInOrders.length,
     totalSales: typeMap["dine-in"].sales,
     avgTicket: dineInOrders.length > 0 ? Math.round(typeMap["dine-in"].sales / dineInOrders.length) : 0,
+    bySector,
     tables: Array.from(tableCountMap.entries())
       .map(([table, v]) => ({ table, orders: v.orders, sales: v.sales }))
       .sort((a, b) => b.orders - a.orders),
