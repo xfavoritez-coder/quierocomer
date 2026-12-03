@@ -2,6 +2,13 @@
 
 * {
   box-sizing: border-box;
+}
+/* Reset global de márgenes/paddings — PERO excluye el subárbol del admin nuevo
+   (.admin-skin), donde las utilidades de Tailwind/shadcn deben ganar. El reset
+   sin capa vencía a @layer utilities (ml-60, p-5, etc. quedaban en 0). Con
+   :where() la especificidad sigue en 0, así que fuera del admin nada cambia;
+   dentro de .admin-skin el Preflight de Tailwind normaliza la base. */
+*:where(:not(.admin-skin, .admin-skin *)) {
   margin: 0;
   padding: 0;
 }
