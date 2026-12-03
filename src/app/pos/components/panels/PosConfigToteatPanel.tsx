@@ -198,8 +198,11 @@ export default function PosConfigToteatPanel({ restaurantId, title, onBack }: { 
                 </p>
               </div>
 
-              {(missing.products.length === 0 && missing.modifiersPaid.length === 0 && missing.modifiersFree.length === 0) ? (
-                <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#16a34a' }}>✓ Todo tiene código Toteat.</div>
+              {/* Pendiente REAL = productos sin código o modificadores CON precio sin
+                  código. Los modificadores gratis no necesitan código (no afectan el
+                  total), así que no cuentan como pendiente. */}
+              {(missing.products.length === 0 && missing.modifiersPaid.length === 0) ? (
+                <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#16a34a' }}>✓ Todos los productos y modificadores tienen código Toteat.</div>
               ) : (
                 <>
                   {missing.products.length > 0 && (
