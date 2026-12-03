@@ -12,7 +12,7 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
 > amplían las de más arriba; si hay contradicción, **manda la más reciente (la de más abajo)**.
 
 ## Qué se decidió
-- Un solo QuieroComer: panel y POS en la misma app, con un solo ingreso en **`quierocomer.com/login`** (decisión del dueño; hoy `/login` es el ingreso de comensales: ver «Ingreso» más abajo).
+- Un solo QuieroComer: panel y POS en la misma app, con un solo ingreso en **`quierocomer.com/entrar`** (confirmado por el dueño; `/login` sigue siendo el ingreso de comensales).
 - **Menú lateral blanco tipo Notion**, acento amber (#F4A623 / POS #DE7C00). Grupos que se abren y contraen,
   Fijados, búsqueda Ctrl K, se contrae a íconos (tecla `[`) y en celular pasa a cajón con hamburguesa.
 - **Parte de arriba (opción A, estilo Notion):** logo Q + «QuieroComer» y debajo, con un punto de color,
@@ -67,7 +67,14 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
     y códigos. Radios: tarjetas 14–16px, botones 9–10px, pills 999px.
   - Componentes base del prototipo: KPI con borde superior de color, `box2` (tarjeta blanca), filas `prow`,
     pills de filtro, pestañas `rtabs`, interruptores `sw`, etiquetas de origen `otag`, modales, toasts.
-- **El POS conserva su diseño actual** (ya usa esta misma paleta: crema, amber, verde «Listo»).
+- **El POS conserva su diseño actual** (ya usa esta misma paleta: crema, amber, verde «Listo»), con este cambio
+  aprobado en la barra de arriba de los pedidos:
+  - Computador y tablet: **una sola línea** centrada (máx. 640 px): buscador que se estira · botón de filtros ·
+    **«Nuevo pedido» ámbar sólido** (texto blanco) a la derecha. Todo de 40 px de alto.
+  - Celular: **arriba «Nuevo pedido»** ámbar sólido a lo ancho (46 px) con el botón de filtros al lado; **el
+    buscador va abajo**, a lo ancho (44 px). Nunca «Nuevo pedido» en una segunda línea suelta.
+  - En «Todas las sucursales» no hay «Nuevo pedido»: buscador y filtros en una línea.
+  - Las pestañas Todos / Pedidos / Mesas van centradas; sin la cinta roja de caja (ver «Detalles del prototipo»).
 - **Revisión obligatoria por pantalla** antes de darla por terminada: captura en escritorio y celular, sin
   restos oscuros ni CSS anterior, sin textos que se salgan de su caja, botones en su línea.
 
@@ -393,7 +400,7 @@ Mejoras:
   POS › Mesas (sin buscador); Cocina solo KDS.
 - **Celular**: el menú pasa a cajón con la hamburguesa en la barra del POS, sin barra inferior.
 - **Escritorio**: menú contraíble a íconos (botón o tecla `[`); al contraer, los grupos se abren como flotantes.
-- **Ingreso**: una sola entrada en `/login` (correo + contraseña o Google) → elegir sucursal → app. `/panel/login` y
+- **Ingreso**: una sola entrada en `/entrar` (correo + contraseña o Google) → elegir sucursal → app. `/panel/login` y
   `/pos/login` redirigen ahí. Cambio de usuario en la caja con PIN. El POS instalado sigue funcionando sin internet.
 - **Búsqueda Ctrl K**: pantallas y acciones (Nuevo pedido, Cerrar caja, Crear cupón, Configurar impresora).
 
@@ -440,7 +447,7 @@ están a salvo»), «Reintentar», «Ir a Inicio» y un código corto para sopor
 **Mi perfil** (desde el menú del usuario): foto (opcional), nombre, nombre de usuario, correo, teléfono; seguridad:
 cambiar contraseña, conectar Google, cambiar PIN de la caja; preferencias: idioma, resumen semanal por correo.
 
-**Login nuevo** en `quierocomer.com/login`, diseño serio y premium acorde al rediseño (nada del fondo «desierto»
+**Login nuevo** en `quierocomer.com/entrar`, diseño serio y premium acorde al rediseño (nada del fondo «desierto»
 actual del panel y POS):
 - Izquierda: logo QuieroComer, «Hola de nuevo», **Continuar con Google**, «o con tu correo», correo, contraseña con
   «Mostrar», **«¿Olvidaste tu contraseña?»**, «Mantener la sesión iniciada», botón Entrar; abajo «¿Eres cajero o
@@ -450,9 +457,8 @@ actual del panel y POS):
 - Recuperar contraseña: correo → «Revisa tu correo». Después de entrar: elegir sucursal (si tiene más de una).
 - **Todos los links viejos** (`/panel/login`, `/pos/login`, `/panel/...`, `/pos/...`) llevan a la nueva app/login.
 - **Decidido**: `/login` **se queda como está** (ingreso de comensales, `src/app/(main)/(auth)/login`). El ingreso
-  de los restaurantes va en **otra dirección**. Propuesta: **`quierocomer.com/entrar`** (pendiente que el dueño la
-  confirme; alternativas conversadas: `/panel`, `/negocios`, `app.quierocomer.com`). Donde este documento diga
-  `/login` para el restaurante, léase la dirección que se confirme.
+  de los restaurantes es **`quierocomer.com/entrar`** (confirmado por el dueño). Donde este documento diga
+  `/login` para el ingreso del restaurante, es **`/entrar`**.
 
 **Lanzamiento: a todos a la vez**, de noche, después de que cierren los locales (desde las 22:00). Los comensales
 no notan nada (carta QR y tiendas siguen iguales); cambia solo lo que ven los restaurantes al entrar.
@@ -527,14 +533,14 @@ Lista completa a migrar (marcar al terminar cada una): Inicio · Mi carta (todas
 las pestañas) · Punto de venta (dentro del layout, conserva su diseño) · Repartidores · Pedidos WhatsApp · Tienda
 online · Menú digital · App · Clientes · Loyalty · Inventario · Finanzas · Más módulos · Configuración (general y de
 cada módulo) · **Mi suscripción** (planes, módulos, facturación y datos de facturación) · Soporte · Mi perfil ·
-Login `/login`, PIN y elección de sucursal · avisos, buscador Ctrl K, toasts y modales globales.
+Login `/entrar`, PIN y elección de sucursal · avisos, buscador Ctrl K, toasts y modales globales.
 
 ## Checklist de implementación (no olvidar)
 1. Tokens y componentes del diseño nuevo una sola vez; quitar modo oscuro del panel y CSS viejo.
 2. Layout único con el menú nuevo (selector de sucursal global, usuario, Ctrl K, contraer, cajón móvil).
 3. POS dentro del layout sin cambiar su diseño; sacar hamburguesa/logo/selector; rescatar «Dividir cuenta»
    antes de borrar /pos/cobro; arreglar PrepAlertWatcher y el enlace a /pos/caja antigua.
-4. Login único `/login` (con Google y «¿Olvidaste tu contraseña?»), sesión validada (`panel_token`), PIN, permisos por rol aplicados en el servidor;
+4. Login único `/entrar` (con Google y «¿Olvidaste tu contraseña?»), sesión validada (`panel_token`), PIN, permisos por rol aplicados en el servidor;
    proteger /api/pos/* y /api/flujo/*.
 5. Configuración general + configuración por módulo; unificar horarios, métodos de pago y tiempos; Mi perfil.
 6. Mi carta por canal (visibilidad y precio por canal, ofertas por canal) — requiere cambio de datos.

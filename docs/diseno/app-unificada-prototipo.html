@@ -207,10 +207,13 @@ button.lbl.shut .lcount{opacity:1}
 .ribbon.amb{background:var(--amber-tint);color:var(--amber-press)}
 .ribbon button{border-radius:8px;padding:6px 14px;font-weight:700;color:#fff}
 .pscroll{flex:1;overflow-y:auto;padding:20px}
-.ptools{display:flex;justify-content:center;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+.ptools{display:flex;align-items:center;gap:8px;margin:0 auto 18px;max-width:640px}
 .psearch{display:flex;align-items:center;gap:8px;width:min(370px,100%);border:1px solid var(--pline);border-radius:10px;background:#fff;padding:8px 12px;color:var(--mute)}
-.picon{width:38px;height:38px;border:1px solid var(--pline);border-radius:10px;background:#fff;display:grid;place-items:center;color:var(--ink2)}
-.pnew{display:flex;align-items:center;gap:6px;border:1.5px solid #F2C27A;background:var(--amber-tint2);color:var(--amber-press);border-radius:10px;padding:0 14px;font-weight:700;height:38px}
+.ptools .psearch{flex:1;width:auto;min-width:0;height:40px}
+.picon{width:40px;height:40px;flex:none;border:1px solid var(--pline);border-radius:10px;background:#fff;display:grid;place-items:center;color:var(--ink2)}
+.pnew{display:flex;align-items:center;justify-content:center;gap:6px;flex:none;border:0;background:var(--amber);color:#fff;border-radius:10px;padding:0 16px;font-weight:700;height:40px;white-space:nowrap;box-shadow:0 1px 2px rgba(184,101,0,.25)}
+.pnew:hover{background:var(--amber-press)}
+@media(max-width:600px){.ptools{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:14px}.ptools .pnew{grid-row:1;grid-column:1;height:46px;font-size:15.5px}.ptools .picon{grid-row:1;grid-column:2;width:46px;height:46px}.ptools .psearch{grid-row:2;grid-column:1/-1;height:44px}.ptools.all .psearch{grid-row:1;grid-column:1}}
 .pnew svg.i{width:15px;height:15px}
 .cards{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
 .oc{display:block;text-align:left;background:#fff;border:1px solid var(--pline);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.04)}
@@ -746,7 +749,7 @@ function card(o,i){const mesa=o.mesa!=null;const ready=o.st==='ready';
  <div class="f ${ready?'ready':''}"><span class="st">${stl}</span>${mesa?'':ic('clock')}<span class="tm">${o.tm}</span>${o.gz?`<span class="gz">· ${o.gz}</span>`:''}
  ${ready?`<span class="go dk">Entregado →</span>`:`<span class="go">Listo →</span>`}</div></button>`}
 function board(){const list=ORD.map((o,i)=>[o,i]).filter(([o])=>inBranch(o)&&(S.tab!=='pedidos'||o.online));
- return `<div class="ptools"><div class="psearch">${ic('search')}Buscar pedido…</div><button class="picon" data-a="vista" title="Vista y orden">${ic('sliders')}</button>${isAll()?'':`<button class="pnew" data-a="new">${ic('plus')}Nuevo pedido</button>`}</div>
+ return `<div class="ptools${isAll()?' all':''}"><div class="psearch">${ic('search')}Buscar pedido…</div><button class="picon" data-a="vista" title="Vista y orden">${ic('sliders')}</button>${isAll()?'':`<button class="pnew" data-a="new">${ic('plus')}Nuevo pedido</button>`}</div>
  <div class="cards">${list.map(([o,i])=>card(o,i)).join('')||'<div class="empty">No hay pedidos activos.</div>'}</div>`}
 function mesas(){
  if(isAll())return `<div class="kc" style="max-width:760px;margin:0 auto 14px"><div class="k" style="--c:#8b5cf6"><small>Mesas ocupadas</small><b>7</b></div><div class="k" style="--c:#16a34a"><small>Venta en mesa</small><b>${fmt(91770)}</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(13110)}</b></div></div>
@@ -1030,9 +1033,9 @@ const errView=()=>`<div class="errv"><div class="ei">!</div><h2>No pudimos carga
 function openWelcome(){openOv(`<div class="wel"><div class="wtop"><span class="okpill" style="background:var(--amber-tint);color:var(--amber-press)">✨ Nuevo diseño</span><h3>Renovamos QuieroComer</h3><p>Lo hicimos con mucho cariño para que trabajes más fácil. Tus clientes siguen viendo tu tienda y tu carta igual que siempre.</p></div>
  <ul><li><span>🧭</span><div><b>Todo en un solo lugar</b><small>Panel y punto de venta juntos, con un menú a la izquierda.</small></div></li><li><span>🍽️</span><div><b>Mi carta manda en todos tus canales</b><small>Cambias un precio una vez y se ve en todas partes.</small></div></li><li><span>👥</span><div><b>Tus clientes en una sola ficha</b><small>Lo que compran en tu local, tienda, WhatsApp y menú digital.</small></div></li><li><span>📊</span><div><b>Reportes y sugerencias</b><small>Te decimos qué mejorar para vender más.</small></div></li></ul>
  <button class="btn pri" data-a="welok" style="width:100%;justify-content:center;padding:12px">Ver el nuevo inicio</button></div>`)}
-// ── Ingreso (quierocomer.com/login) ──
+// ── Ingreso (quierocomer.com/entrar) ──
 const gLogo=`<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`;
-function lgShell(form){return `<div class="lgw"><div class="lgf"><div class="lgbrand"><div class="logo">Q</div><b>QuieroComer</b></div><div class="lgin">${form}</div><div class="lgfoot">quierocomer.com/login · <a href="#" data-a="lgterms">Términos</a> · <a href="#" data-a="lgprivacy">Privacidad</a></div></div>
+function lgShell(form){return `<div class="lgw"><div class="lgf"><div class="lgbrand"><div class="logo">Q</div><b>QuieroComer</b></div><div class="lgin">${form}</div><div class="lgfoot">quierocomer.com/entrar · <a href="#" data-a="lgterms">Términos</a> · <a href="#" data-a="lgprivacy">Privacidad</a></div></div>
  <div class="lgs" aria-hidden="true"><div class="lgs-in"><div class="lgs-t">Todo tu restaurante,<br>en un solo lugar.</div><p>Punto de venta, tienda online, menú digital, clientes y reportes. Conectados.</p>
  <div class="lgs-cards"><div class="lc lc1"><small>Ventas de hoy</small><b>${fmt(1284500)}</b><span class="kd up">▲ 12% vs el miércoles pasado</span></div><div class="lc lc2"><span class="lcdot"></span><div><b>Nuevo pedido #5555</b><small>Tienda online · Delivery · ${fmt(13800)}</small></div></div><div class="lc lc3"><small>Raíz Club</small><div class="phm-st" style="grid-template-columns:repeat(8,1fr)">${[1,1,1,1,1,0,0,0].map(f=>`<i class="${f?'f':''}" style="border-color:#E2C48F"></i>`).join('')}</div><small>Martina ganó un brownie 🎉</small></div></div></div></div></div>`}
 function openLogin(v){$('login').hidden=false;let f;
