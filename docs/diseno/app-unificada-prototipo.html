@@ -9,7 +9,7 @@
    COLOUR blanco del menú; el POS con sus propios tokens (crema #F5F4F1, amber #DE7C00, verde Listo)
    TYPE Inter + IBM Plex Mono (como el POS)
    LAYOUT laptop: menú 252px + POS + panel de propuesta; teléfono: el menú pasa a cajón, como la hamburguesa de hoy */
-:root{color-scheme:light;--side:#fff;--ink:#17160F;--ink2:#4C4A44;--ink3:#6B675F;--mute:#9a968d;--line:#ECEAE5;--hover:#F4F3F0;
+:root{--dark:#57534E;color-scheme:light;--side:#fff;--ink:#17160F;--ink2:#4C4A44;--ink3:#6B675F;--mute:#9a968d;--line:#ECEAE5;--hover:#F4F3F0;
 --bg:#F5F4F1;--surface:#fff;--pline:#D8D4CB;--amber:#DE7C00;--amber-press:#B86500;--amber-tint:#FBEED6;--amber-tint2:#FDF7EC;--qc:#F4A623;
 --green:#16A34A;--mono:'IBM Plex Mono',ui-monospace,monospace;--occ:#f59e0b;--bill:#3b82f6}
 *{box-sizing:border-box;min-width:0}
@@ -175,7 +175,7 @@ button.lbl.shut .lcount{opacity:1}
 .bcol em{position:absolute;bottom:0;left:0;right:0;height:30px;text-align:center;font-style:normal;font-size:12px;color:var(--ink3);line-height:1.25}
 .bcol em b{color:var(--amber-press);font-weight:700}
 .bcol .bnd{color:var(--mute);font:600 12px var(--mono);margin-bottom:6px}
-.btip{position:absolute;bottom:calc(100% - 20px);left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:12px;line-height:1.45;padding:8px 10px;border-radius:8px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .1s;z-index:3}
+.btip{position:absolute;bottom:calc(100% - 20px);left:50%;transform:translateX(-50%);background:var(--dark);color:#fff;font-size:12px;line-height:1.45;padding:8px 10px;border-radius:8px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .1s;z-index:3}
 .bcol:hover .btip,.bcol:focus .btip{opacity:1}
 .bcol:first-child .btip{left:0;transform:none}
 .bcol:last-child .btip{left:auto;right:0;transform:none}
@@ -197,7 +197,7 @@ button.lbl.shut .lcount{opacity:1}
 .tab{display:flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;font-weight:600;font-size:14.5px;color:var(--ink2)}
 .tab:hover{background:var(--amber-tint2)}
 .tab.on{background:var(--amber-tint2);color:var(--amber-press)}
-.tab .b{min-width:20px;height:20px;border-radius:99px;background:#1c1b19;color:#fff;font:700 11px var(--mono);display:inline-grid;place-items:center;padding:0 5px}
+.tab .b{min-width:20px;height:20px;border-radius:99px;background:var(--dark);color:#fff;font:700 11px var(--mono);display:inline-grid;place-items:center;padding:0 5px}
 .tab.on .b{background:var(--amber)}
 .pend{display:flex;align-items:center;gap:5px;font:700 12px var(--mono);color:var(--amber-press);background:var(--amber-tint);border-radius:99px;padding:4px 10px}
 .pend svg.i{width:13px;height:13px}
@@ -216,12 +216,10 @@ button.lbl.shut .lcount{opacity:1}
 .pfab{display:none}
 @media(max-width:600px){
  .ptools{margin-bottom:14px}.ptools .psearch{height:44px}.ptools .picon{width:44px;height:44px}.ptools .pnew{display:none}
- /* Celular: «Nuevo pedido» flotante abajo a la derecha, con texto (se achica a círculo al bajar) */
- .pfab{display:flex;position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:35;align-items:center;gap:8px;height:56px;padding:0 20px 0 16px;border-radius:999px;border:1.5px solid #F2C27A;background:var(--amber-tint2);color:var(--amber-press);font-weight:700;font-size:15.5px;white-space:nowrap;box-shadow:0 10px 26px -8px rgba(120,80,10,.38),0 2px 6px rgba(120,80,10,.12);transition:padding .2s ease,width .2s ease,gap .2s ease}
+ /* Celular: «Nuevo pedido» flotante abajo a la derecha, siempre con texto */
+ .pfab{display:flex;position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:35;align-items:center;gap:8px;height:56px;padding:0 20px 0 16px;border-radius:999px;border:1.5px solid #E9A548;background:#FBE3B8;color:#9A5200;font-weight:700;font-size:15.5px;white-space:nowrap;box-shadow:0 12px 28px -8px rgba(160,90,0,.45),0 2px 6px rgba(120,80,10,.14)}
  .pfab svg.i{width:22px;height:22px;stroke-width:2.4;flex:none}
- .pfab span{overflow:hidden;max-width:160px;transition:max-width .2s ease,opacity .15s ease}
- .pfab.mini{padding:0;width:56px;justify-content:center;gap:0}.pfab.mini span{max-width:0;opacity:0}
- .pfab:active{background:var(--amber-tint)}
+ .pfab:active{background:#F8D79C}
  body.inpos .notes-tg{right:auto;left:16px}
 }
 .pnew svg.i{width:15px;height:15px}
@@ -251,11 +249,11 @@ button.lbl.shut .lcount{opacity:1}
 .oc .f .tm{font:600 12px var(--mono);color:var(--ink2)}
 .oc .f .gz{color:var(--ink2);font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
 .oc .f .go{margin-left:auto;background:var(--green);color:#fff;border-radius:9px;padding:7px 13px;font-weight:700;flex:none}
-.oc .f .go.dk{background:#4B5563}
+.oc .f .go.dk{background:var(--dark)}
 .oc .cr{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:10.5px;flex:none}
 .sectors{display:flex;gap:8px;justify-content:center;margin-bottom:14px}
 .sector{padding:8px 16px;border-radius:99px;background:#fff;box-shadow:0 0 0 1px var(--pline);font-weight:700;font-size:13.5px;color:var(--ink2)}
-.sector.on{background:#111;color:#fff;box-shadow:none}
+.sector.on{background:var(--dark);color:#fff;box-shadow:none}
 .floorwrap{background:#FAF9F7;border:1px solid var(--pline);border-radius:22px;padding:24px;max-width:880px;margin:0 auto}
 .floor{display:grid;grid-template-columns:repeat(auto-fill,108px);gap:20px;justify-content:center}
 .tb{width:108px;height:108px;border-radius:12px;border:1.5px solid var(--pline);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative}
@@ -674,7 +672,7 @@ const byId=Object.fromEntries(flat.map(i=>[i.id,i]));
 
 const BRANDS=[{brand:'Raíz Cocina Vegana',ini:'RC',col:'#14532d',items:[['Providencia',8],['Ñuñoa',2]]},{brand:'Horus Vegan',ini:'HV',col:'#7c2d12',items:[['Las Condes',1]]}];
 const brandOf=b=>BRANDS.find(x=>x.items.some(i=>i[0]===b))||BRANDS.find(x=>b==='Todas '+x.brand);
-const ROLES={dueno:{n:'Dueña',who:'Javiera Muñoz',em:'javiera@raiz.cl',ini:'JM',col:'#18181b',d:'Ve todo'},admin:{n:'Administrador',who:'Rodrigo Pérez',em:'rodrigo@raiz.cl',ini:'RP',col:'#7c3aed',d:'Todo menos suscripción'},cajero:{n:'Cajera',who:'Daniela Soto',em:'daniela@raiz.cl',ini:'DS',col:'#0f9d6e',d:'POS, clientes y loyalty'},garzon:{n:'Garzón',who:'Matías Rojas',em:'matias@raiz.cl',ini:'MR',col:'#f59e0b',d:'Solo mesas'}};
+const ROLES={dueno:{n:'Dueña',who:'Javiera Muñoz',em:'javiera@raiz.cl',ini:'JM',col:'#57534E',d:'Ve todo'},admin:{n:'Administrador',who:'Rodrigo Pérez',em:'rodrigo@raiz.cl',ini:'RP',col:'#7c3aed',d:'Todo menos suscripción'},cajero:{n:'Cajera',who:'Daniela Soto',em:'daniela@raiz.cl',ini:'DS',col:'#0f9d6e',d:'POS, clientes y loyalty'},garzon:{n:'Garzón',who:'Matías Rojas',em:'matias@raiz.cl',ini:'MR',col:'#f59e0b',d:'Solo mesas'}};
 const CAN={garzon:['pos'],cajero:['inicio','pos','pos-caja','pos-hist','pos-kds','pos-tiempos','llamados','clientestodos','cumple','miembros','escanear','tarjeta','tiendaped','wsped','seguimiento','satisf']};
 const can=id=>id.startsWith('up-')?['dueno','admin'].includes(S.role)&&isLocked(id.slice(3)):modOn(id)&&(S.role==='dueno'||(S.role==='admin'?id!=='suscripcion':CAN[S.role].includes(id)));
 
@@ -709,7 +707,7 @@ function groupHtml(g){
  if(open&&!S.col)h+=`<div class="sub">${vis.map(i=>itemBtn(i,S.page===i.id)).join('')}</div>`;
  return h}
 function localBtn(){const b=brandOf(S.branch);const all=S.branch==='Todas las sucursales';
- return `<button class="local" data-a="branch" title="Cambiar sucursal">${all?`<div class="av" style="background:var(--ink)">${ic('store')}</div>`:`<div class="av" style="background:${b.col}">${b.ini}</div>`}<div class="hide-col" style="flex:1;min-width:0"><small>${all?'Sucursal':S.branch.startsWith('Todas ')?'Todas las sucursales de':esc(b.brand)}</small><span>${all?'Todas':S.branch.startsWith('Todas ')?esc(b.brand):esc(S.branch)}</span></div>${ic('down','hide-col')}</button>`}
+ return `<button class="local" data-a="branch" title="Cambiar sucursal">${all?`<div class="av" style="background:var(--dark)">${ic('store')}</div>`:`<div class="av" style="background:${b.col}">${b.ini}</div>`}<div class="hide-col" style="flex:1;min-width:0"><small>${all?'Sucursal':S.branch.startsWith('Todas ')?'Todas las sucursales de':esc(b.brand)}</small><span>${all?'Todas':S.branch.startsWith('Todas ')?esc(b.brand):esc(S.branch)}</span></div>${ic('down','hide-col')}</button>`}
 // Títulos de sección del menú: se contraen/expanden con un clic (se recuerda por persona)
 const gShut=n=>!S.col&&S.gcol.includes(n);
 const gActive=g=>g.id===S.page||(g.id==='pos'&&inPos())||(g.items&&visItems(g).some(i=>i.id===S.page));
@@ -720,7 +718,7 @@ function navBody(){let out='';let sec=null,parts=[];
 function headHtml(){const b=brandOf(S.branch);const all=S.branch==='Todas las sucursales';
  const name=all?'Todas las sucursales':S.branch.startsWith('Todas ')?'Todas · '+b.brand:S.branch;
  const sub=all?'':S.branch.startsWith('Todas ')?'':b.brand;
- const dot=`<i class="dot" style="background:${all?'var(--ink)':b.col}"></i>`;
+ const dot=`<i class="dot" style="background:${all?'var(--dark)':b.col}"></i>`;
  const tg=`<button class="tg" data-a="col" title="Esconder menú ([)">${ic('panel')}</button>`;
  if(S.col)return `<div class="hdr"><button class="ws" data-a="branch" title="QuieroComer · ${esc(name)}"><div class="logo">Q</div></button>${tg}</div>`;
  return `<div class="hdr"><button class="ws" data-a="branch" title="Cambiar sucursal"><div class="logo">Q</div><div style="flex:1;min-width:0"><b>QuieroComer</b><small>${dot}<span>${esc(all?'Todas las sucursales':S.branch.startsWith('Todas ')?'Todas · '+b.brand:S.branch)}</span>${ic('down')}</small></div></button>${tg}</div>`}
@@ -825,7 +823,7 @@ function clientesPage(){
 function fichaPage(c){
  const TL=[['menu','Hoy 13:42','Escaneó el menú digital en Providencia (mesa 4)','Miró 6 platos · filtró «vegano» · llamó al garzón'],['pos','Hoy 14:20','Pagó la mesa 4 en el POS','2 Bowl Raíz, 1 Kombucha · '+fmt(24600)+' · débito'],['loy','Hoy 14:21','Sumó un sello de loyalty','Lleva 7 de 10 · nivel Plata'],['tienda','Hace 2 días','Pedido #5553 por la tienda online','Delivery a Grecia 3725 · '+fmt(9390)+' · usó cupón VUELVE10'],['tienda','Hace 3 días','Visitó la tienda online sin comprar','Dejó en el carrito: Burger de lentejas'],['enc','Hace 11 días','Respondió la encuesta de satisfacción','★★★★☆ · «La comida rica, el delivery llegó tibio»'],['cumple','14 mar 2026','Registró su cumpleaños en el menú digital','Aceptó recibir saludos y beneficios'],['menu','2 mar 2026','Primera visita al menú digital (anónima)','Se unió a su ficha cuando dejó su correo']];
  return `<div class="ihead"><button class="bk" data-cli="" title="Volver">${ic('back')}</button><h2>Clientes</h2></div>
- <div class="box2" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="ph" style="background:#44403c;width:52px;height:52px;font-size:17px">${c.n.split(' ').map(x=>x[0]).slice(0,2).join('')}</span><div style="flex:1;min-width:200px"><h1 style="margin:0;font-size:22px">${esc(c.n)}</h1><div style="color:var(--ink2);font-size:13px">${esc(c.em)} · ${esc(c.ph)} · 🎂 ${c.bd}</div><div class="otags" style="margin-top:6px">${c.o.map(oTag).join('')}</div></div><span class="pp ${eCls(c.e)}">${c.e}</span><button class="btn gh sm">Editar</button></div>
+ <div class="box2" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="ph" style="background:var(--dark);width:52px;height:52px;font-size:17px">${c.n.split(' ').map(x=>x[0]).slice(0,2).join('')}</span><div style="flex:1;min-width:200px"><h1 style="margin:0;font-size:22px">${esc(c.n)}</h1><div style="color:var(--ink2);font-size:13px">${esc(c.em)} · ${esc(c.ph)} · 🎂 ${c.bd}</div><div class="otags" style="margin-top:6px">${c.o.map(oTag).join('')}</div></div><span class="pp ${eCls(c.e)}">${c.e}</span><button class="btn gh sm">Editar</button></div>
  <div class="kc" style="margin-bottom:12px"><div class="k" style="--c:#16a34a"><small>Total gastado</small><b>${fmt(c.g)}</b><em>${c.p} pedidos</em></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(c.p?c.g/c.p:0)}</b></div><div class="k" style="--c:#DE7C00"><small>Frecuencia</small><b style="font-size:18px">${c.fq}</b></div><div class="k" style="--c:#7c3aed"><small>Visitas al menú digital</small><b>23</b><em>sin pedir en línea</em></div></div>
  <div class="split" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)"><div class="box2"><div class="eb" style="margin-top:0">Línea de tiempo · todo el ecosistema</div><div class="fbar" style="border:0;padding:0;background:none">${['Todo','Pedidos','Visitas','Loyalty','Encuestas','Recuperación'].map((x,i)=>`<span class="fpill ${i?'':'a'}">${x}</span>`).join('')}</div>
  ${TL.map(([k,t,a,b])=>`<div class="tl"><i style="background:${ORIG[k][1]}"></i><div><b>${a}</b><div style="color:var(--ink2);font-size:12.5px">${b}</div><div style="color:var(--ink3);font-size:11.5px;margin-top:2px">${t} · ${ORIG[k][0]}</div></div></div>`).join('')}</div>
@@ -1051,7 +1049,7 @@ function lgShell(form){return `<div class="lgw"><div class="lgf"><div class="lgb
 function openLogin(v){$('login').hidden=false;let f;
  if(v==='forgot')f=`<h1>Recupera tu contraseña</h1><p class="lgsub">Te enviamos un link a tu correo para crear una nueva.</p><form id="lgF" data-k="forgot"><label for="lgE">Correo</label><input id="lgE" type="email" value="javiera@raiz.cl" autocomplete="email"><button class="btn lgmain" type="submit">Enviarme el link</button></form><p class="lgalt"><a href="#" data-a="lgback">← Volver a entrar</a></p>`;
  else if(v==='sent')f=`<div class="lgok">✉️</div><h1>Revisa tu correo</h1><p class="lgsub">Si <b>javiera@raiz.cl</b> tiene una cuenta, te llegará un link en un par de minutos. Revisa también la carpeta de spam.</p><button class="btn lgmain" data-a="lgback">Volver a entrar</button>`;
- else if(v==='loc')f=`<h1>¿Dónde trabajas hoy?</h1><p class="lgsub">Puedes cambiarlo después desde el menú.</p>${['Providencia','Ñuñoa','Las Condes','Todas las sucursales'].map(l=>`<button class="loc" data-loc="${l}"><span class="av" style="background:${l.startsWith('Todas')?'var(--ink2)':brandOf(l).col}">${l.startsWith('Todas')?'★':brandOf(l).ini}</span><span style="flex:1;min-width:0"><b>${l}</b><br><small style="color:var(--mute)">${l.startsWith('Todas')?'Para ver todo junto':brandOf(l).brand}</small></span>${ic('chev')}</button>`).join('')}`;
+ else if(v==='loc')f=`<h1>¿Dónde trabajas hoy?</h1><p class="lgsub">Puedes cambiarlo después desde el menú.</p>${['Providencia','Ñuñoa','Las Condes','Todas las sucursales'].map(l=>`<button class="loc" data-loc="${l}"><span class="av" style="background:${l.startsWith('Todas')?'var(--dark)':brandOf(l).col}">${l.startsWith('Todas')?'★':brandOf(l).ini}</span><span style="flex:1;min-width:0"><b>${l}</b><br><small style="color:var(--mute)">${l.startsWith('Todas')?'Para ver todo junto':brandOf(l).brand}</small></span>${ic('chev')}</button>`).join('')}`;
  else f=`<h1>Hola de nuevo</h1><p class="lgsub">Entra a tu restaurante.</p><button class="btn lggo" data-a="google">${gLogo}Continuar con Google</button><div class="lgor"><span>o con tu correo</span></div><form id="lgF" data-k="in"><label for="lgE">Correo</label><input id="lgE" type="email" value="javiera@raiz.cl" autocomplete="email"><div class="lgrow"><label for="lgP">Contraseña</label><a href="#" data-a="forgot">¿Olvidaste tu contraseña?</a></div><div class="lgpw"><input id="lgP" type="password" value="12345678" autocomplete="current-password"><button type="button" data-a="pwshow">Mostrar</button></div><label class="lgrem"><input type="checkbox" checked> Mantener la sesión iniciada</label><button class="btn lgmain" type="submit">Entrar</button></form><p class="lgalt">¿Eres cajero o garzón? <a href="#" data-a="lock">Entra con tu PIN</a></p><p class="lgalt" style="margin-top:6px">¿Aún no tienes cuenta? <a href="#" data-a="signup">Crea tu restaurante gratis</a></p>`;
  $('lgBox').innerHTML=lgShell(f);
  const F=$('lgF');if(F)F.addEventListener('submit',e=>{e.preventDefault();openLogin(F.dataset.k==='forgot'?'sent':'loc')})}
@@ -1308,7 +1306,6 @@ function lockRender(){
  const r=ROLES[pinWho];openOv(`<div style="text-align:center"><span class="ph" style="width:48px;height:48px;background:${r.col};margin:0 auto">${r.ini}</span><h3 style="margin:10px 0 0;font-size:19px">Hola ${r.who.split(' ')[0]}, ingresa tu PIN</h3><div class="dots">${[0,1,2,3].map(i=>`<i class="${i<pin.length?'f':''}"></i>`).join('')}</div><div class="pad">${[1,2,3,4,5,6,7,8,9,'',0,'←'].map(k=>k===''?'<span></span>':`<button data-k="${k}">${k}</button>`).join('')}</div><p style="margin:14px 0 0"><button class="btn gh" data-a="lock">Volver</button></p></div>`)}
 
 addEventListener('resize',()=>{closeFly();renderNotes()});
-let fabY=0;document.addEventListener('scroll',e=>{const sc=e.target;if(!sc.classList||!sc.classList.contains('pscroll'))return;const f=document.querySelector('.pfab');if(f){const y=sc.scrollTop;if(y>fabY+6&&y>60)f.classList.add('mini');else if(y<fabY-6||y<=60)f.classList.remove('mini');}fabY=sc.scrollTop},true);
 window.QC={get S(){return S},go,openExt,openLogin,showLoading,render,closeOv,openWelcome};
 render();
 }

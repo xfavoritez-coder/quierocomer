@@ -74,9 +74,10 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
   - Computador y tablet: **una sola línea** centrada (máx. 640 px): buscador que se estira · botón de filtros ·
     «Nuevo pedido» a la derecha. Todo de 40 px de alto.
   - Celular: arriba **buscador + filtros en una línea** (44 px). **«Nuevo pedido» va flotando abajo a la derecha**
-    (botón tipo Google, 56 px, con el **+ y el texto «Nuevo pedido»** para que se entienda; mismo estilo crema con
-    sombra). Al bajar la lista se achica a un **círculo con +**; al subir o volver arriba muestra el texto de nuevo.
-    Descartado: «Nuevo pedido» solo en una línea arriba (se veía raro).
+    (botón tipo Google, 56 px de alto, **siempre con el + y el texto «Nuevo pedido»**, nunca solo el +). Lleva
+    **un poco más de color** que el de computador para que se note sobre las tarjetas: fondo `#FBE3B8`, borde
+    `#E9A548`, texto `#9A5200` y sombra ámbar. Descartados: «Nuevo pedido» solo en una línea arriba (se veía raro),
+    ámbar sólido con letra blanca (no le gustó) y achicarlo a un círculo al bajar.
   - En «Todas las sucursales» no hay «Nuevo pedido»: buscador y filtros en una línea.
   - Las pestañas Todos / Pedidos / Mesas van centradas; sin la cinta roja de caja (ver «Detalles del prototipo»).
 - **Revisión obligatoria por pantalla** antes de darla por terminada: captura en escritorio y celular, sin
@@ -480,6 +481,14 @@ no notan nada (carta QR y tiendas siguen iguales); cambia solo lo que ven los re
 - Capturas guardadas (escritorio y celular): Inicio (local con ventas y cuenta nueva), login, olvidé mi contraseña,
   elegir sucursal, aviso de diseño nuevo, ver como cliente, error, cargando, vitrinas de los 6 módulos, Más módulos.
 - Los avisos emergentes (toasts) son **blancos** con borde ámbar a la izquierda (nada negro).
+- **Nada negro: donde hoy hay negro, va gris oscuro** — token `--dark: #57534E` (gris cálido; texto blanco encima
+  se lee bien). Ya cambiado en el prototipo: contadores de las pestañas Todos/Pedidos/Mesas, botón «Entregado»,
+  sector activo del plano de mesas, tooltips de gráficos, avatar de la dueña, ícono de «Todas las sucursales» y
+  avatares de la ficha. Única excepción: logos de marcas ajenas (p. ej. Uber) con su color oficial.
+  El texto principal sigue siendo `#17160F` (eso es tinta, no fondo).
+- **Revisión obligatoria en cada pantalla que se construya**: buscar y cambiar cualquier fondo negro o casi negro
+  (`#000`, `#111`, `#18181b`, `#1c1b19`, `#4B5563`, `bg-black`, `bg-gray-800/900`, `slate`…) por `--dark`, y
+  revisar estos detalles finos (contraste, colores sueltos, cosas que no calzan) aunque nadie los pida.
 
 ## Vitrina de módulos sin activar (aprobado por el dueño)
 Si el local no tiene un módulo (Tienda online, Menú digital, Pedidos WhatsApp, App, Loyalty, Repartidores), ese
