@@ -319,6 +319,10 @@ model Restaurant {
   menuImported               Boolean                   @default(false)
   showCategoryLobby          Boolean                   @default(false)
   customPlanPriceNet         Int?
+  billingDiscount            Int?
+  billingDiscountType        String?                   // "percent" | "fixed"
+  billingCustomPrice         Int?                      // override total neto mensual
+  billingMaxOrders           Int?                      // límite pedidos tienda (null = según plan)
   mpPayerEmail               String?
   genioFabEnabled            Boolean                   @default(false)
   ownerBannerEnabled         Boolean                   @default(false)
@@ -467,11 +471,33 @@ model Restaurant {
   queueEntries               QueueEntry[]
   recoveryEnrollments        RecoveryEnrollment[]
   ecommercePages             EcommercePage[]
+  billingSubscriptions       BillingSubscription[]
 
   @@index([ownerId])
   @@index([brandSlug])
   @@index([communeSlug])
   @@index([bodegaId])
+}
+
+model BillingSubscription {
+  id             String    @id @default(cuid())
+  restaurantId   String
+  itemId         String    // ID del plan o módulo en PricingConfig (ej: "pos-inicial", "carta-qr")
+  itemType       String    // "plan" | "addon"
+  categoryId     String?   // "__plans" | "tienda-online" | null (addons)
+  status         String    @default("ACTIVE") // ACTIVE | TRIALING | PAUSED | CANCELED
+  priceOverride  Int?      // override de precio neto por item (null = usar PricingConfig)
+  activatedAt    DateTime  @default(now())
+  canceledAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  restaurant     Restaurant @relation(fields: [restaurantId], references: [id])
+
+  @@unique([restaurantId, itemId])
+  @@index([restaurantId])
+  @@index([status])
+  @@map("billing_subscription")
 }
 
 model OnlineOrder {
