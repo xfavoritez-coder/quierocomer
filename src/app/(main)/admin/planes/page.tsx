@@ -114,6 +114,22 @@ export default function PlanesPage() {
 
   const hasChanges = cfg && saved && JSON.stringify(cfg) !== JSON.stringify(saved);
 
+  const resetToDefault = async () => {
+    if (!confirm("¿Restaurar todos los planes, módulos y extras a los valores por defecto? Esto reemplaza la configuración actual.")) return;
+    setSaving(true);
+    try {
+      const r = await fetch("/api/admin/pricing", { method: "DELETE" });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) throw new Error("Error al restaurar");
+      const next = d?.pricing;
+      if (next) { setCfg(next); setSaved(clone(next)); }
+      setEditingId(null);
+      toast.success("Planes restaurados a valores por defecto");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Error al restaurar");
+    } finally { setSaving(false); }
+  };
+
   /* ── CRUD helpers ─────────────────────────────────────────── */
   type PK = "plans" | "addons";
   const setPlan = (k: PK, i: number, field: keyof PricePlan, v: string | number | boolean | string[]) =>
@@ -425,6 +441,7 @@ export default function PlanesPage() {
         <h1 style={{ fontFamily: F, fontSize: "1.35rem", fontWeight: 800, color: "var(--adm-text)", margin: 0 }}>Planes y precios</h1>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <Link href="/admin/planes/presentacion" style={{ ...btnNew, textDecoration: "none" }}>▶ Presentación</Link>
+          <button onClick={resetToDefault} disabled={saving} style={{ ...btnNew, color: "#ef4444", borderColor: "#fecaca" }}>Restaurar por defecto</button>
           {hasChanges && (
             <button onClick={save} disabled={saving} style={{ ...goldBtn, opacity: saving ? 0.6 : 1 }}>
               {saving ? "Guardando…" : "Guardar cambios"}

@@ -43,8 +43,8 @@ export interface PricingHeadings {
 }
 
 export const DEFAULT_HEADINGS: Required<PricingHeadings> = {
-  plansTitle: "Planes Ecommerce",
-  plansSub: "Suscripción mensual · precio de implementación por única vez.",
+  plansTitle: "Planes POS",
+  plansSub: "Suscripción mensual.",
   addonsTitle: "Módulos y extras",
   addonsSub: "Módulos que se contratan aparte o se suman a un plan.",
 };
@@ -60,44 +60,85 @@ export interface PricingConfig {
 
 const KEY = "pricing_config";
 
-const COMMON = [
-  "Sitio Web Propio",
-  "Comandador de pedidos",
-  "Pasarela de Pago",
-  "Repartidores externos (cobro por delivery)",
-  "Servicio de soporte",
-  "Impresión de comandas",
-  "Creación de cupones",
-  "Encuestas a clientes",
-  "Reportes de ventas y clientes",
-  "Pantalla KDS",
-];
-const SEGUIMIENTO = "Seguimiento en vivo con tracking propio (App repartidores propios)";
-const WPP_AUTO = "WhatsApp automático al cliente con link de seguimiento y estado del pedido";
-
 export const DEFAULT_PRICING: PricingConfig = {
   plans: [
-    { id: "basico", name: "Plan Básico", price: 19900, features: [...COMMON, SEGUIMIENTO, WPP_AUTO, "Hasta 100 pedidos mensuales"] },
-    { id: "avanzado", name: "Plan Avanzado", price: 39900, features: [...COMMON, SEGUIMIENTO, WPP_AUTO, "Hasta 400 pedidos mensuales"] },
-    { id: "premium", name: "Plan Premium", price: 89900, features: [...COMMON, "Pedidos ilimitados", SEGUIMIENTO, WPP_AUTO] },
-    { id: "futuro-premium", name: "Futuro Plan Premium", price: 99900, features: [...COMMON, "Pedidos ilimitados", SEGUIMIENTO, WPP_AUTO, "POS Propio", "Bodega-Inventario"] },
+    // ── Planes POS ──
+    { id: "pos-inicial", name: "Inicial", price: 19900, categoryId: "__plans", features: [
+      "Tomar pedidos de venta rápida, retiro o delivery",
+      "Reportes básicos",
+      "Impresión de comandas",
+      "Carta QR básica",
+      "Usuarios ilimitados",
+      "Arqueo de caja",
+      "Integración Repartidores Uber y PedidosYa",
+      "Servicio de soporte",
+    ] },
+    { id: "pos-evolucion", name: "Evolución", price: 39900, categoryId: "__plans", recommended: true, highlightedFeatures: ["Todo lo del plan Inicial"], features: [
+      "Todo lo del plan Inicial",
+      "Reportes de ventas y clientes",
+      "Bodega",
+      "Control de inventario",
+      "Registro de gastos",
+      "Carga de recetas y recetario",
+      "Multicaja",
+      "Gestión de clientes y proveedores",
+      "Reportes avanzados, gráficos y estadísticos",
+    ] },
+    { id: "pos-expande", name: "Expande", price: 49900, categoryId: "__plans", highlightedFeatures: ["Todo lo del plan Inicial y Evolución"], features: [
+      "Todo lo del plan Inicial y Evolución",
+      "Conciliación bancaria",
+      "Arqueo de caja ciego",
+      "Pantalla KDS",
+      "Multi-sucursal",
+    ] },
+    // ── Tienda Online ──
+    { id: "tienda-pequeno", name: "Pequeño para empezar", price: 19900, categoryId: "tienda-online", highlightedFeatures: ["Hasta 100 pedidos/mes"], features: [
+      "Hasta 100 pedidos/mes",
+      "0% comisión de venta",
+      "Integración con Webpay, MercadoPago y Flow",
+      "Creación de cupones",
+      "Imprimir comandas",
+      "Reportes de ventas",
+      "Sugerencias inteligentes",
+      "Recuperación de clientes",
+      "Integración con Toteat",
+      "Encuestas a clientes",
+      "20% descuento por sucursal adicional",
+    ] },
+    { id: "tienda-crecer", name: "Para crecer", price: 49900, categoryId: "tienda-online", recommended: true, highlightedFeatures: ["Hasta 500 pedidos/mes"], features: [
+      "Hasta 500 pedidos/mes",
+      "Todas las características del plan anterior",
+    ] },
+    { id: "tienda-alto", name: "Alto volumen", price: 89900, categoryId: "tienda-online", highlightedFeatures: ["Pedidos ilimitados"], features: [
+      "Pedidos ilimitados",
+      "Todas las características del plan anterior",
+    ] },
   ],
   addons: [
-    { id: "loyalty", name: "Loyalty", price: 29900, features: ["Tarjeta de membresía en Apple Wallet y Google Wallet", "Notificaciones a clientes", "Notificaciones automáticas el día del cumpleaños"] },
-    { id: "qr-loyalty", name: "Carta QR Premium + Loyalty", price: 44900, features: ["Carta QR Premium", "Pedidos por WhatsApp", "Valoraciones", "Multilenguaje", "Llamar al garzón", "Exportar carta imprimible", "Tarjeta de membresía", "Gestión de fila virtual"] },
+    { id: "carta-qr", name: "Carta QR Inteligente", price: 25900, features: ["Carta digital interactiva", "Estadísticas", "Multi-idioma"] },
+    { id: "pedidos-wa", name: "Pedidos por WhatsApp", price: 3100, features: ["Carta de pedidos por WhatsApp"] },
+    { id: "loyalty", name: "Loyalty", price: 15900, features: ["Tarjeta de sellos digital", "Apple & Google Wallet", "Campañas automáticas"] },
+    { id: "apps-delivery", name: "Integración Apps Delivery", price: 6900, features: ["Uber Eats, PedidosYa, Rappi"] },
+    { id: "repartidores", name: "App Repartidores propios", price: 9900, features: ["App para tu flota", "Tracking en vivo"] },
+    { id: "mesas", name: "Venta en mesas", price: 3900, features: ["Gestión de mesas", "Cuentas por mesa", "Comanda a cocina"] },
+    { id: "recuperacion", name: "Recuperación de Clientes", price: 9900, features: ["Emails automáticos", "Cupones de regreso", "Encuestas de abandono"] },
+    { id: "boletas", name: "Emisión de boletas electrónica", price: 5990, features: ["Boletas válidas ante SII", "Facturas electrónicas", "Integrado con el POS"] },
   ],
-  implementation: [
-    { id: "imp-basico", label: "Plan Básico", price: 29900 },
-    { id: "imp-avanzado", label: "Plan Avanzado", price: 49900 },
-    { id: "imp-premium", label: "Plan Premium", price: 59900 },
-    { id: "imp-futuro", label: "Futuro Plan Premium", price: 69900 },
-    { id: "imp-loyalty", label: "Loyalty", price: 19900 },
-    { id: "imp-qr-loyalty", label: "Carta QR Premium + Loyalty", price: 29900 },
-  ],
+  implementation: [],
   extras: [
-    { id: "redes", label: "Instalación de redes e impresoras", price: 1000, note: "por metro de cable de red" },
-    { id: "wpp-msg", label: "WhatsApp enviado al cliente", price: 30, note: "por mensaje enviado" },
-    { id: "dominio", label: "Dominio propio .cl", price: 19900, note: "Al contratar 1 año, dominio gratis el primer año. Después, $19.900/año." },
+    { id: "redes", label: "Instalación de redes e impresoras", price: 1000, note: "Por metro de cable de red" },
+    { id: "wpp-msg", label: "WhatsApp enviado al cliente", price: 30, note: "Por mensaje enviado" },
+    { id: "dominio", label: "Dominio propio .cl", price: 19900, note: "Al contratar 1 año, gratis el primer año. Después $19.900/año." },
+    { id: "stickers", label: "Impresión de Stickers QR", price: 5000, note: "5x5 cm, 24 unidades" },
+  ],
+  headings: {
+    plansTitle: "Planes POS",
+    plansSub: "Suscripción mensual.",
+    addonsTitle: "Módulos y extras",
+    addonsSub: "Módulos que se contratan aparte o se suman a un plan.",
+  },
+  categories: [
+    { id: "tienda-online", title: "Tienda Online", subtitle: "Plan de tienda online. Incluye todas las características listadas." },
   ],
 };
 
