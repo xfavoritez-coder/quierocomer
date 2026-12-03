@@ -800,31 +800,72 @@ function AnnualSummary({ restaurantId }: { restaurantId: string }) {
         </div>
       </div>
 
-      {/* Top categorías */}
+      {/* P&L anual por categoría — misma estructura que el mensual */}
       {(incomeCats.length > 0 || expenseCats.length > 0) && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-          {incomeCats.length > 0 && (
-            <div style={{ padding: "16px", borderRadius: 14, background: "var(--adm-card,#fff)", border: "1px solid var(--adm-card-border,#f0f0f0)" }}>
-              <p style={{ fontFamily: F, fontSize: "0.65rem", letterSpacing: "0.12em", textTransform: "uppercase", color: "#16a34a", margin: "0 0 10px" }}>Top ingresos</p>
-              {incomeCats.slice(0, 8).map(c => (
-                <div key={c.name} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: "0.8rem" }}>
-                  <span style={{ fontFamily: FB, color: "var(--adm-text2,#555)", display: "flex", alignItems: "center", gap: 4 }}>{c.icon && <span style={{ fontSize: 12 }}>{c.icon}</span>}{c.name}</span>
-                  <span style={{ fontFamily: FM, fontWeight: 700, color: "#16a34a" }}>{clp(c.total)}</span>
+        <div style={{ padding: "20px", borderRadius: 16, background: "var(--adm-card,#fff)", border: "1px solid var(--adm-card-border,#f0f0f0)" }}>
+          <div style={{ textAlign: "center", marginBottom: 20, paddingBottom: 16, borderBottom: "2px solid var(--adm-card-border,#e5e7eb)" }}>
+            <p style={{ fontFamily: F, fontSize: "0.65rem", letterSpacing: "0.2em", textTransform: "uppercase", color: "var(--adm-text3,#aaa)", margin: "0 0 4px" }}>Estado de Resultados</p>
+            <p style={{ fontFamily: F, fontSize: "1rem", fontWeight: 800, color: "var(--adm-text,#111)", margin: 0 }}>Acumulado {year}</p>
+          </div>
+
+          <ColHeader />
+
+          {/* Ingresos */}
+          <SectionHead label="Ingresos" color="#16a34a" />
+          {incomeCats.map(c => (
+            <DataRow key={c.name} label={c.name} icon={c.icon} value={c.total} base={data.totalIncome} isIncome />
+          ))}
+          <TotalRow label="Total ingresos" value={data.totalIncome} base={data.totalIncome} color="#16a34a" thick />
+
+          <Spacer />
+
+          {/* Egresos agrupados */}
+          <SectionHead label="Egresos" color="#dc2626" />
+          {(() => {
+            const groups: Record<string, typeof expenseCats> = {};
+            for (const c of expenseCats) { const g = c.group || "Otros"; if (!groups[g]) groups[g] = []; groups[g].push(c); }
+            const ordered = GROUP_ORDER.filter(g => groups[g]).map(g => [g, groups[g]] as const);
+            for (const [g, cs] of Object.entries(groups)) if (!GROUP_ORDER.includes(g)) ordered.push([g, cs] as const);
+            return ordered.map(([groupName, cats]) => {
+              const groupTotal = cats.reduce((s, c) => s + c.total, 0);
+              if (!groupTotal) return null;
+              return (
+                <div key={groupName}>
+                  <GroupHead label={groupName} icon={GROUP_ICONS[groupName]} value={groupTotal} base={data.totalIncome} />
+                  {cats.map(c => (
+                    <DataRow key={c.name} label={c.name} icon={c.icon} value={c.total} base={data.totalIncome} indent deep />
+                  ))}
                 </div>
-              ))}
+              );
+            });
+          })()}
+          <TotalRow label="Total egresos" value={data.totalExpense} base={data.totalIncome} color="#dc2626" thick />
+
+          <Spacer />
+
+          {/* Resultado */}
+          <div style={{
+            display: "grid", gridTemplateColumns: "1fr auto auto", gap: 0,
+            padding: "14px 12px", borderRadius: 10,
+            background: data.totalResult >= 0 ? "rgba(22,163,74,0.06)" : "rgba(220,38,38,0.06)",
+            border: `1px solid ${data.totalResult >= 0 ? "#bbf7d0" : "#fecaca"}`,
+            marginTop: 4,
+          }}>
+            <div>
+              <p style={{ fontFamily: F, fontSize: "0.88rem", fontWeight: 800, color: "var(--adm-text,#111)", margin: "0 0 2px" }}>
+                {data.totalResult >= 0 ? "Utilidad neta anual" : "Pérdida neta anual"}
+              </p>
+              <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3,#999)", margin: 0 }}>
+                Margen {data.margin}% sobre ingresos
+              </p>
             </div>
-          )}
-          {expenseCats.length > 0 && (
-            <div style={{ padding: "16px", borderRadius: 14, background: "var(--adm-card,#fff)", border: "1px solid var(--adm-card-border,#f0f0f0)" }}>
-              <p style={{ fontFamily: F, fontSize: "0.65rem", letterSpacing: "0.12em", textTransform: "uppercase", color: "#dc2626", margin: "0 0 10px" }}>Top egresos</p>
-              {expenseCats.slice(0, 8).map(c => (
-                <div key={c.name} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: "0.8rem" }}>
-                  <span style={{ fontFamily: FB, color: "var(--adm-text2,#555)", display: "flex", alignItems: "center", gap: 4 }}>{c.icon && <span style={{ fontSize: 12 }}>{c.icon}</span>}{c.name}</span>
-                  <span style={{ fontFamily: FM, fontWeight: 700, color: "#dc2626" }}>{clp(c.total)}</span>
-                </div>
-              ))}
-            </div>
-          )}
+            <span style={{ fontFamily: FM, fontSize: "0.78rem", color: "var(--adm-text3,#bbb)", alignSelf: "center", paddingRight: 16 }}>
+              {pct(Math.abs(data.totalResult), data.totalIncome)}
+            </span>
+            <span style={{ fontFamily: F, fontSize: "1.1rem", fontWeight: 800, color: data.totalResult >= 0 ? "#16a34a" : "#dc2626", alignSelf: "center" }}>
+              {data.totalResult >= 0 ? "+" : "-"}{clp(data.totalResult)}
+            </span>
+          </div>
         </div>
       )}
     </div>
