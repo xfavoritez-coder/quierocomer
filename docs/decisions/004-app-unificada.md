@@ -237,3 +237,93 @@ a la ficha del cliente.
 - Datos: el «primer pedido al volver» es `RecoveryEnrollment.convertedOrderId`. Falta guardar estrellas y
   comentario de la encuesta de abandono si no se guardan hoy (revisar), las respuestas al correo, y ligar cada
   uso de cupón al cliente y al pedido para «Cupones usados».
+
+## Módulos que quedan como hoy (por ahora)
+- **Tienda online** › Pedidos, Cupones, Encuestas, Páginas, Zonas de delivery, Configuración (lo mismo de hoy;
+  Clientes y Reportes de la tienda pasan a sus secciones grandes, Acompañamientos a Mi carta).
+- **Menú digital** (= Carta QR de hoy) › Analytics, Llamar garzón, Fila virtual, Anuncios, Exportar carta PDF,
+  Generar QR, Ajustes. (Cumpleaños → Clientes, Valoraciones → Clientes › Satisfacción, Multi-carta → Mi carta,
+  Control → Inventario › Recetas y costos.)
+- **Repartidores** (= Motoristas de hoy) › Seguimiento en vivo, Repartidores, Reportes motoristas, Saldo para delivery.
+- **Finanzas** › Flujo de caja, Conciliación bancaria, Configuración (categorías, agentes, reglas; la de hoy).
+
+## Configuración (general) y configuración de cada módulo
+Regla: **Configuración** (abajo del menú) tiene solo lo que es **del local entero**; cada módulo tiene su propia
+subsección «Configuración» con lo que es solo de ese módulo. Las preferencias de la persona van en **Mi perfil**.
+Por ahora se reutilizan las pantallas y campos de hoy; solo se mueven y se quitan duplicados.
+
+### Configuración › (clic abre Mi restaurante)
+- **Mi restaurante**: logo, nombre, descripción, tipo de local (`profileType`), tipo de cocina (`dietType`);
+  dirección con mapa, teléfono, WhatsApp, link de Google Maps; redes (Instagram, TikTok, Facebook, YouTube,
+  sitio web); marca: color del local (`cartaAccentColor`), modo de la carta/tarjeta (`cartaColorMode`), link
+  público (`slug`, avisa que rompe QR impresos). Hoy: /panel/configuracion/general (parte de datos) +
+  campos que solo están en /admin/locales (descripción, sitio web, tipo de local).
+- **Horarios**: **un solo horario del local** + cierres programados, con opción de horario distinto por canal
+  (tienda, WhatsApp, delivery). Hoy hay 3 fuentes: `orderingBusinessHours`, `ecommerceHours`, `scheduleJson`
+  (sin pantalla). Unificar.
+- **Sucursales y marcas**: marcas, sucursales, sucursal que prepara los pedidos de la tienda
+  (`fulfillmentRestaurantId`), link de marca (`brandSlug`), ocultar sucursal. Hoy solo en superadmin y en Tienda ›
+  Web y marca. Ojo: desfase `Restaurant.brandSlug` vs `ecommerceStoreConfig.brandSlug`.
+- **Usuarios**: una sola lista de equipo para panel y POS (`TeamMember`): invitar (nombre, correo, rol,
+  sucursales, con contraseña o invitación), PIN de 4 dígitos para la caja compartida, garzón (`isGarzon`).
+  Se elimina POS › Configuración › Usuarios (`PosStaff`, lista aparte sin efecto real).
+- **Roles y permisos** (nuevo): roles Dueño, Administrador, Cajero, Garzón, Cocina, Visor y roles personalizados.
+  Permisos por sección y subsección (Ver / Editar / Sin acceso), incluidas las del POS (Todos, Pedidos, Mesas,
+  Caja, Historial, Cocina, Tiempos, Configuración). Hoy: roles ADMIN/VIEWER sin control real en las APIs (un
+  VIEWER puede escribir), `menuSections`/`posSections` por persona con claves que no calzan. **Aplicar los
+  permisos también en el servidor**, no solo ocultando el menú.
+- **Métodos de pago**: una sola lista (efectivo, débito/crédito, transferencia, Webpay, Flow, Mercado Pago, TUU,
+  propios) con en qué canal aparece cada uno (POS, Tienda, WhatsApp) y si emite boleta. Hoy hay 3 listas:
+  `orderingPaymentMethods`, `ecommerceStoreConfig.paymentMethods`, `centroPedidosConfig.paymentMethods`.
+- **Integraciones**: estado de Webpay/Flow/MP/TUU, Uber Direct, PedidosYa, Uber Eats (auto-aceptar; hoy en 2
+  lugares), Delifast, deliveryhandroll, **Toteat** (webhook, token, probar, nombres de mesas; hoy en General y en
+  POS), **SharkPOS** boletas/facturas y **datos del emisor** (`sharkposEmisor`, hoy sin pantalla), banco Fintoc.
+  Las credenciales las sigue cargando el superadmin.
+- **Notificaciones**: correo de aviso de pedidos (`orderNotifyEmail`), push en el dispositivo, resumen semanal.
+
+### Mi perfil (desde el menú del usuario, abajo)
+Nombre, correo, WhatsApp, contraseña, PIN de la caja, idioma del panel, resumen semanal. Hoy /panel/perfil solo
+sirve al dueño: los miembros del equipo también deben tener perfil. Se elimina el «modo del panel» (claro/oscuro).
+
+### Configuración de cada módulo (lo que se mueve desde General)
+- **Punto de venta › Configuración**: Impresión (hoy duplicada en General), Pedidos (`posMode`,
+  `autoDeliverPickup`, Uber/PedidosYa, cargo de servicio, mostrar descripciones, vista del tablero, alertas de
+  preparación/retiro, carta compartida), Sonido, Mesas. Toteat → Integraciones; Usuarios → Configuración.
+- **Tienda online › Configuración**: tienda (entrega, mínimos, colores/tema, menú del cliente), tiempos (mismo dato
+  que los Tiempos del POS: una sola fuente `waitTime*`), pedidos (programados, notas, seguimiento, reintento
+  Toteat, anti doble pedido), web y marca (dominio, SEO, pixel, imágenes, privacidad). Horario → Configuración ›
+  Horarios; Pagos → Métodos de pago; Avisos → Notificaciones.
+- **Pedidos WhatsApp › Configuración**: activar, link, número que recibe, tipo de entrega, mínimo, espera, nota,
+  banner, filtros. Horario y pagos salen de Configuración.
+- **Menú digital › Ajustes**: vista por defecto, índice de categorías, filtros, idiomas de la carta (hoy solo en
+  superadmin), títulos, campanita del garzón, fila virtual (pedir teléfono). `filterBarEnabled` hoy se comparte
+  con WhatsApp: separar.
+- **Clientes › Satisfacción y reseñas**: botón de reseña (Google o privada), link de Google, premio; encuestas.
+- **Loyalty › Tarjeta**: como hoy.
+- **Inventario › Configuración**: ingreso manual, precios con IVA, descontar stock por venta, familias (mínimo,
+  cantidad a pedir, proveedor), bodegas compartidas y traspasos.
+- **Finanzas › Configuración**: categorías, grupos, agentes de compras, reglas automáticas.
+- Datos de facturación del plan (razón social, RUT, etc.) → **Mi suscripción**. Se elimina /panel/mi-restaurante.
+
+## Inventario: más ideas de mejora (además de lo anterior)
+Lo que ya existe y se aprovecha: compras desde **foto de boleta/factura u hoja de feria** con revisión
+(`CompraOrigen`, `IngestaEstado`), **lotes con salida FIFO** (`InsumoLote`, src/lib/bodega/movimientos.ts),
+insumos críticos (`esCritico`), rendimiento y precio con rendimiento, orden de conteo, datos bancarios del
+proveedor y estado de pago de cada compra, modelo `Merma` sin pantalla, bodega compartida entre locales.
+Mejoras:
+1. **Recetas conectadas al stock**: hoy hay dos sistemas de ingredientes (Bodega `Insumo` y Control `Ingredient`).
+   Unirlos: cada plato de Mi carta tiene receta con insumos de Bodega; **cada venta (POS, tienda, WhatsApp, apps)
+   descuenta el stock** y se calcula costo y margen por plato (también visible en Mi carta).
+2. **Stock teórico vs real**: el conteo físico compara con lo que debería haber según ventas y mermas, y muestra
+   la diferencia en plata.
+3. **«Alcanza para N días»** con el consumo promedio; Por comprar se arma solo y se puede **enviar el pedido al
+   proveedor por WhatsApp o correo**.
+4. **Vencimientos**: agregar fecha de vencimiento al lote y avisar lo que vence esta semana.
+5. **Mermas** con pantalla: registrar pérdida con motivo (vencido, se cayó, mal preparado), valorizada.
+6. **Historial de precios por insumo** y comparación entre proveedores; alerta cuando un insumo sube.
+7. **Compras → Finanzas**: cada compra confirmada es un egreso del flujo de caja y una cuenta **por pagar al
+   proveedor** (ya existen estado de pago y datos bancarios).
+8. **Agotar en Mi carta automáticamente** cuando un insumo crítico llega a cero (en todos los canales).
+9. **Bodega central y traspasos** entre sucursales (Bodega ya tiene varios locales).
+10. Productos sin receta (bebidas embotelladas) se descuentan 1 a 1.
+11. Todo con el diseño nuevo; conteo cómodo desde el celular.
