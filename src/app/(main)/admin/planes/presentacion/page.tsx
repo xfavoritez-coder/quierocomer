@@ -16,11 +16,28 @@ const SANS = "'DM Sans', system-ui, -apple-system, sans-serif";
 const fmt = (n: number) => `$${(Number(n) || 0).toLocaleString("es-CL")}`;
 const taglineFor = (name: string) => {
   const l = name.toLowerCase();
-  if (l.includes("futuro")) return "Tu operación completa: delivery, POS e inventario.";
+  // POS plans
+  if (l.includes("inicial")) return "Pedidos, reportes y comandas para empezar.";
+  if (l.includes("evolución") || l.includes("evolucion")) return "Bodega, inventario, multicaja y reportes avanzados.";
+  if (l.includes("expande")) return "KDS, multi-sucursal y conciliación bancaria.";
+  // Tienda Online plans
+  if (l.includes("pequeño") || l.includes("pequeno")) return "Hasta 100 pedidos/mes. Para empezar a vender online.";
+  if (l.includes("crecer")) return "Hasta 500 pedidos/mes. Para locales en crecimiento.";
+  if (l.includes("alto volumen")) return "Pedidos ilimitados, sin límites.";
+  // Legacy
   if (l.includes("premium")) return "Sin límites de pedidos, para alto volumen.";
   if (l.includes("avanzado")) return "Para locales que ya venden y quieren crecer.";
   if (l.includes("básico") || l.includes("basico")) return "Para empezar a vender online con tu marca.";
-  return "Plan de QuieroComer.";
+  // Modules
+  if (l.includes("carta qr")) return "Carta digital interactiva con estadísticas.";
+  if (l.includes("whatsapp") || l.includes("wa")) return "Recibe pedidos directamente por WhatsApp.";
+  if (l.includes("loyalty")) return "Tarjeta de sellos y fidelización de clientes.";
+  if (l.includes("delivery")) return "Integración con Uber Eats, PedidosYa y Rappi.";
+  if (l.includes("repartidores")) return "App propia para tu flota de delivery.";
+  if (l.includes("mesas")) return "Gestión de mesas, cuentas y comandas.";
+  if (l.includes("recuperación") || l.includes("recuperacion")) return "Emails automáticos y cupones de regreso.";
+  if (l.includes("boletas")) return "Boletas electrónicas SII integradas al POS.";
+  return "Herramienta de QuieroComer.";
 };
 
 /* ───────────────── Escenas animadas (una por característica) ───────────────── */
