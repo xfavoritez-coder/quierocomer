@@ -365,6 +365,10 @@ Mejoras:
   venta*: Pedidos WhatsApp, Tienda online, Menú digital, App · *Carta*: Mi carta · *Clientes*: Clientes, Loyalty ·
   *Gestión*: Inventario, Finanzas, Más módulos · abajo: Configuración, Mi suscripción, Soporte · usuario.
 - Un título de grupo (Operación, Canales de venta…) se oculta si la persona no tiene ninguna sección de ese grupo.
+- **Los títulos de sección del menú se contraen y expanden** (Fijados, Operación, Canales de venta, Carta, Clientes,
+  Gestión): clic en el título. Contraído muestra una flecha y cuántas secciones esconde; si la página abierta está
+  dentro de una sección contraída, esa sola sigue visible. Se recuerda por persona (en el navegador al principio;
+  idealmente en su perfil). Con el menú colapsado a íconos no aplica: se ven todos los íconos.
 - **Inicio**: saludo, KPIs del día de la sucursal elegida (ventas, pedidos, ticket, mesas ocupadas) y avisos con
   acceso directo (pedidos online por aceptar → POS, mesa que llamó al garzón → Llamar garzón).
 - **Loyalty** › Tarjeta, Miembros, Escanear, Notificaciones, Reportes (Miembros existe solo aquí).

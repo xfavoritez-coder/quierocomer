@@ -38,6 +38,14 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .srch kbd{margin-left:auto;font:600 11px Inter;border:1px solid var(--line);background:#fff;border-radius:5px;padding:1px 5px}
 .s-nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 .lbl{font-size:11.5px;font-weight:600;color:var(--mute);padding:12px 8px 4px}
+button.lbl{display:flex;align-items:center;gap:4px;width:100%;border:0;background:none;font-family:inherit;text-align:left;cursor:pointer;border-radius:6px;margin-top:4px;padding:7px 8px 4px}
+button.lbl:hover{background:var(--hover,#F4F3F0);color:var(--ink2)}
+button.lbl .lchev{width:12px;height:12px;flex:none;transition:transform .15s;transform:rotate(90deg);opacity:0;color:var(--mute)}
+button.lbl:hover .lchev,button.lbl.shut .lchev{opacity:1}
+button.lbl.shut .lchev{transform:none}
+@media (hover:none){button.lbl .lchev{opacity:1}}
+button.lbl .lcount{margin-left:auto;font-weight:500;font-size:11px;color:var(--mute);opacity:0}
+button.lbl.shut .lcount{opacity:1}
 .it{display:flex;align-items:center;gap:10px;width:100%;padding:7px 9px;border-radius:8px;color:var(--ink2);font-weight:500;text-align:left;position:relative;white-space:nowrap}
 .it:hover{background:var(--hover);color:var(--ink)}
 .it.on{background:#FFF4DE;color:var(--ink);font-weight:600}
@@ -482,10 +490,10 @@ const ROLES={dueno:{n:'Dueña',who:'Javiera Muñoz',em:'javiera@raiz.cl',ini:'JM
 const CAN={garzon:['pos'],cajero:['inicio','pos','pos-caja','pos-hist','pos-kds','pos-tiempos','llamados','clientestodos','cumple','miembros','escanear','tarjeta','tiendaped','wsped','seguimiento','satisf']};
 const can=id=>modOn(id)&&(S.role==='dueno'||(S.role==='admin'?id!=='suscripcion':CAN[S.role].includes(id)));
 
-let S={page:'pos',tab:'todos',open:{pos:1},col:false,role:'dueno',branch:'Providencia',focus:false,notes:true,mob:false,sector:'Salón',rep:'Resumen',cfg:null,pinned:[],times:{Delivery:45,Retiro:20,Repartidor:15},cajaOpen:true,mod:'todo'};
-try{const s=JSON.parse(localStorage.getItem('qcu3')||'null');if(s)S={...S,col:!!s.col,notes:s.notes!==false}}catch(e){}
+let S={page:'pos',tab:'todos',open:{pos:1},col:false,role:'dueno',branch:'Providencia',focus:false,notes:true,mob:false,sector:'Salón',rep:'Resumen',cfg:null,pinned:[],times:{Delivery:45,Retiro:20,Repartidor:15},cajaOpen:true,mod:'todo',gcol:[]};
+try{const s=JSON.parse(localStorage.getItem('qcu3')||'null');if(s)S={...S,col:!!s.col,notes:s.notes!==false,gcol:Array.isArray(s.gcol)?s.gcol:[]}}catch(e){}
 if(innerWidth<1180)S.notes=false;
-const save=()=>{try{localStorage.setItem('qcu3',JSON.stringify({col:S.col,notes:S.notes}))}catch(e){}};
+const save=()=>{try{localStorage.setItem('qcu3',JSON.stringify({col:S.col,notes:S.notes,gcol:S.gcol}))}catch(e){}};
 const isAll=()=>S.branch.startsWith('Todas');
 const inPos=()=>S.page==='pos'||S.page.startsWith('pos-');
 let toastT;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
@@ -512,7 +520,13 @@ function groupHtml(g){
  return h}
 function localBtn(){const b=brandOf(S.branch);const all=S.branch==='Todas las sucursales';
  return `<button class="local" data-a="branch" title="Cambiar sucursal">${all?`<div class="av" style="background:var(--ink)">${ic('store')}</div>`:`<div class="av" style="background:${b.col}">${b.ini}</div>`}<div class="hide-col" style="flex:1;min-width:0"><small>${all?'Sucursal':S.branch.startsWith('Todas ')?'Todas las sucursales de':esc(b.brand)}</small><span>${all?'Todas':S.branch.startsWith('Todas ')?esc(b.brand):esc(S.branch)}</span></div>${ic('down','hide-col')}</button>`}
-function navBody(){let out='',lbl='',buf='';const flush=()=>{if(buf)out+=lbl+buf;buf=''};NAV.slice(1).forEach(g=>{if(g.sec){flush();lbl=groupHtml(g)}else buf+=groupHtml(g)});flush();return out}
+// Títulos de sección del menú: se contraen/expanden con un clic (se recuerda por persona)
+const gShut=n=>!S.col&&S.gcol.includes(n);
+const gActive=g=>g.id===S.page||(g.id==='pos'&&inPos())||(g.items&&visItems(g).some(i=>i.id===S.page));
+const secBtn=(n,cnt)=>`<button class="lbl hide-col${gShut(n)?' shut':''}" data-sec="${esc(n)}" aria-expanded="${!gShut(n)}" title="${gShut(n)?'Mostrar':'Ocultar'} ${esc(n)}"><span>${esc(n)}</span><svg class="i lchev" viewBox="0 0 24 24"><path d="${P.chev}"/></svg><span class="lcount">${cnt}</span></button>`;
+function navBody(){let out='';let sec=null,parts=[];
+ const flush=()=>{const vis=parts.filter(p=>p.h);if(vis.length){if(!sec)out+=vis.map(p=>p.h).join('');else{const shut=gShut(sec);out+=secBtn(sec,vis.length)+vis.filter(p=>!shut||p.on).map(p=>p.h).join('')}}parts=[]};
+ NAV.slice(1).forEach(g=>{if(g.sec){flush();sec=g.sec}else parts.push({h:groupHtml(g),on:gActive(g)})});flush();return out}
 function headHtml(){const b=brandOf(S.branch);const all=S.branch==='Todas las sucursales';
  const name=all?'Todas las sucursales':S.branch.startsWith('Todas ')?'Todas · '+b.brand:S.branch;
  const sub=all?'':S.branch.startsWith('Todas ')?'':b.brand;
@@ -526,7 +540,7 @@ function renderSide(){
  $('side').innerHTML=`<div class="s-top">${headHtml()}
   ${S.role==='garzon'?'':`<button class="srch" data-a="pal" title="Buscar (Ctrl K)">${ic('search')}<span class="hide-col">Buscar o ir a…</span><kbd class="hide-col">Ctrl K</kbd></button>`}</div>
  <nav class="s-nav">${groupHtml(NAV[0])}
-  ${pins.length?`<div class="lbl hide-col">Fijados</div>${pins.map(i=>itemBtn(i,S.page===i.id,i.g?i.g.icon:'file')).join('')}`:''}
+  ${pins.length?secBtn('Fijados',pins.length)+pins.filter(i=>!gShut('Fijados')||S.page===i.id).map(i=>itemBtn(i,S.page===i.id,i.g?i.g.icon:'file')).join(''):''}
   ${navBody()}<div style="height:10px"></div>${BOTTOM.map(groupHtml).join('')}</nav>
  <div class="s-bot"><button class="me" data-a="me" title="Tu usuario"><div class="ph" style="background:${r.col}">${r.ini}</div><div class="hide-col" style="flex:1;min-width:0"><b>${r.who}</b><small>${r.n}</small></div>${ic('down','hide-col')}</button></div>`}
 
@@ -871,6 +885,7 @@ document.addEventListener('click',e=>{
  const tr=e.target.closest('[data-clij]');if(tr){S.page='clientestodos';S.cli=+tr.dataset.clij;S.open.clientes=1;closeOv();render();$('main').querySelector('.pscroll').scrollTop=0;return}
  const t=e.target.closest('button');if(!t){if(!e.target.closest('.fly'))closeFly();return}
  const d=t.dataset;
+ if(d.sec!==undefined){const n=d.sec;S.gcol=S.gcol.includes(n)?S.gcol.filter(x=>x!==n):[...S.gcol,n];save();renderSide();return}
  if(d.go!==undefined){go(d.go);return}
  if(d.grp){const g=ALL.find(x=>x.id===d.grp);
   if(g.id==='pos'){if(S.col){if(!inPos()){go('pos');return}place(t,flyList('Punto de venta',[{id:'pos',label:'Pedidos y mesas'},...visItems(g)]),true);return}
