@@ -12,7 +12,7 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
 > amplían las de más arriba; si hay contradicción, **manda la más reciente (la de más abajo)**.
 
 ## Qué se decidió
-- Un solo QuieroComer: panel y POS en la misma app, con un solo ingreso en `/entrar` (`/login` es de comensales).
+- Un solo QuieroComer: panel y POS en la misma app, con un solo ingreso en **`quierocomer.com/login`** (decisión del dueño; hoy `/login` es el ingreso de comensales: ver «Ingreso» más abajo).
 - **Menú lateral blanco tipo Notion**, acento amber (#F4A623 / POS #DE7C00). Grupos que se abren y contraen,
   Fijados, búsqueda Ctrl K, se contrae a íconos (tecla `[`) y en celular pasa a cajón con hamburguesa.
 - **Parte de arriba (opción A, estilo Notion):** logo Q + «QuieroComer» y debajo, con un punto de color,
@@ -392,9 +392,70 @@ Mejoras:
   POS › Mesas (sin buscador); Cocina solo KDS.
 - **Celular**: el menú pasa a cajón con la hamburguesa en la barra del POS, sin barra inferior.
 - **Escritorio**: menú contraíble a íconos (botón o tecla `[`); al contraer, los grupos se abren como flotantes.
-- **Ingreso**: una sola entrada en `/entrar` (correo + contraseña) → elegir sucursal → app. `/panel/login` y
+- **Ingreso**: una sola entrada en `/login` (correo + contraseña o Google) → elegir sucursal → app. `/panel/login` y
   `/pos/login` redirigen ahí. Cambio de usuario en la caja con PIN. El POS instalado sigue funcionando sin internet.
 - **Búsqueda Ctrl K**: pantallas y acciones (Nuevo pedido, Cerrar caja, Crear cupón, Configurar impresora).
+
+## Inicio, primer ingreso, login y lanzamiento (aprobado por el dueño)
+**Inicio es la primera pantalla que ve todo el mundo**, incluidos los restaurantes que se registren solos en el
+futuro desde `quierocomer.com` (al activar su cuenta entran directo a Inicio). Tiene dos modos:
+- **Cuenta recién creada** (mientras no complete la configuración o no tenga ventas reales):
+  - Bienvenida con su nombre, «Cuenta activada» y un anillo con el % listo.
+  - **Primeros pasos** (cada uno con tiempo estimado, «Empezar» en el siguiente y «Ir» en el resto; se marcan
+    solos al completarse): datos del restaurante (ya vienen del registro) · logo y portada · cambiar los productos
+    de ejemplo · horarios · métodos de pago · zona de delivery · invitar al equipo · pedido de prueba.
+  - **Así te ven tus clientes**: vista previa (celular) de su Tienda online, Menú digital y tarjeta de Loyalty, con
+    «Ver como cliente ↗», «Copiar link» y «Descargar QR» (menú digital). Solo los módulos que tenga.
+  - **Te ayudamos**: video corto, WhatsApp de soporte, agendar llamada.
+  - **Tu negocio de un vistazo** con números de ejemplo marcados «Ejemplo», para que vea cómo será.
+- **Local con ventas**: saludo según la hora, fecha y sucursal · KPIs del día comparados con el mismo día de la
+  semana pasada (ventas, pedidos, ticket, mesas) · **Ventas por hora** (hoy; tooltip con el mismo día de la semana
+  pasada) · **Requiere tu atención** (pedidos por aceptar, caja, stock bajo, reseñas sin responder, clientes por
+  recuperar, mesas abiertas hace mucho), cada uno con su botón · ventas por canal · lo más vendido hoy ·
+  **Sugerencia del día** (de Reportes › Sugerencias) · **Tus links** con ↗. Cada bloque respeta permisos y módulos.
+- Si al local con ventas le falta algún paso de configuración, se muestra un aviso chico, no la lista completa.
+
+**Datos de ejemplo al crear una cuenta** (para que vea cómo se ve cada cosa desde el primer minuto):
+- Se crean **5 productos** (con categoría, precio y foto genérica) y **2 clientes**, todos marcados como ejemplo
+  (campo en la base, p. ej. `isExample`) y con la etiqueta **«Ejemplo»** en Mi carta, Clientes, la tienda, etc.
+- La **tienda online y el menú digital funcionan con esos productos** y se pueden pedir (pedido de prueba).
+- Los ejemplos y los pedidos de prueba **no cuentan** en Reportes, Finanzas, caja ni inventario.
+- Botón **«Borrar ejemplos»** (en Inicio, Mi carta y Clientes) que los elimina todos de una vez.
+
+**Ver como cliente (↗)**: en el menú, al lado de **Tienda online, Menú digital y Loyalty**, va un ícono chico de
+flecha hacia afuera que abre en otra pestaña lo que ve el cliente (su link real). También en Inicio.
+
+**Loyalty, Repartidores (hoy «Motoristas») y Finanzas quedan exactamente igual que hoy** en lo que hacen; solo se
+pasan al diseño nuevo. Loyalty ya existe: **sin la etiqueta «Nuevo»**. Tienda online y Menú digital igual: mismo
+funcionamiento, diseño nuevo, revisados con el protocolo de migración.
+
+**Cargando**: velo blanco semitransparente que bloquea la pantalla y al centro el **spinner del POS** (círculo sin
+relleno que gira: borde 3px `#ECEAE5` con la parte de arriba ámbar `#DE7C00`, como en `OrdersBoard.tsx`). Un solo
+componente para toda la app. **Error**: tarjeta al centro con mensaje humano («No pudimos cargar X… tus datos
+están a salvo»), «Reintentar», «Ir a Inicio» y un código corto para soporte.
+
+**Avisos (campanita): por ahora NO.** Se verá más adelante.
+
+**Mi perfil** (desde el menú del usuario): foto (opcional), nombre, nombre de usuario, correo, teléfono; seguridad:
+cambiar contraseña, conectar Google, cambiar PIN de la caja; preferencias: idioma, resumen semanal por correo.
+
+**Login nuevo** en `quierocomer.com/login`, diseño serio y premium acorde al rediseño (nada del fondo «desierto»
+actual del panel y POS):
+- Izquierda: logo QuieroComer, «Hola de nuevo», **Continuar con Google**, «o con tu correo», correo, contraseña con
+  «Mostrar», **«¿Olvidaste tu contraseña?»**, «Mantener la sesión iniciada», botón Entrar; abajo «¿Eres cajero o
+  garzón? Entra con tu PIN» y «¿Aún no tienes cuenta? Crea tu restaurante gratis».
+- Derecha (solo computador): fondo ámbar muy suave con «Todo tu restaurante, en un solo lugar» y tarjetas
+  flotando (ventas de hoy, nuevo pedido, tarjeta de loyalty).
+- Recuperar contraseña: correo → «Revisa tu correo». Después de entrar: elegir sucursal (si tiene más de una).
+- **Todos los links viejos** (`/panel/login`, `/pos/login`, `/panel/...`, `/pos/...`) llevan a la nueva app/login.
+- **Pendiente de decidir**: hoy `/login` es el ingreso de **comensales** (`src/app/(main)/(auth)/login`). Hay que
+  moverlo (p. ej. a `/mi-cuenta/login`) o hacer que `/login` distinga restaurante y comensal.
+
+**Lanzamiento: a todos a la vez**, de noche, después de que cierren los locales (desde las 22:00). Los comensales
+no notan nada (carta QR y tiendas siguen iguales); cambia solo lo que ven los restaurantes al entrar.
+- Al primer ingreso después del cambio, cada usuario ve **una sola vez** el aviso «✨ Nuevo diseño · Renovamos
+  QuieroComer» (lo hicimos con mucho cariño, tus clientes siguen viendo todo igual, y 4 novedades) con el botón
+  **«Ver el nuevo inicio»**, que lo lleva a Inicio.
 
 ## Migración sección por sección (regla, aplica a TODAS sin excepción)
 **Toda** la app pasa al diseño nuevo al 100%, no solo lo que se dibujó en el prototipo: también Mi suscripción,
@@ -419,14 +480,14 @@ Lista completa a migrar (marcar al terminar cada una): Inicio · Mi carta (todas
 las pestañas) · Punto de venta (dentro del layout, conserva su diseño) · Repartidores · Pedidos WhatsApp · Tienda
 online · Menú digital · App · Clientes · Loyalty · Inventario · Finanzas · Más módulos · Configuración (general y de
 cada módulo) · **Mi suscripción** (planes, módulos, facturación y datos de facturación) · Soporte · Mi perfil ·
-Login `/entrar`, PIN y elección de sucursal · avisos, buscador Ctrl K, toasts y modales globales.
+Login `/login`, PIN y elección de sucursal · avisos, buscador Ctrl K, toasts y modales globales.
 
 ## Checklist de implementación (no olvidar)
 1. Tokens y componentes del diseño nuevo una sola vez; quitar modo oscuro del panel y CSS viejo.
 2. Layout único con el menú nuevo (selector de sucursal global, usuario, Ctrl K, contraer, cajón móvil).
 3. POS dentro del layout sin cambiar su diseño; sacar hamburguesa/logo/selector; rescatar «Dividir cuenta»
    antes de borrar /pos/cobro; arreglar PrepAlertWatcher y el enlace a /pos/caja antigua.
-4. Login único `/entrar`, sesión validada (`panel_token`), PIN, permisos por rol aplicados en el servidor;
+4. Login único `/login` (con Google y «¿Olvidaste tu contraseña?»), sesión validada (`panel_token`), PIN, permisos por rol aplicados en el servidor;
    proteger /api/pos/* y /api/flujo/*.
 5. Configuración general + configuración por módulo; unificar horarios, métodos de pago y tiempos; Mi perfil.
 6. Mi carta por canal (visibilidad y precio por canal, ofertas por canal) — requiere cambio de datos.
