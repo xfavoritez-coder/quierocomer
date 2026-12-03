@@ -38,6 +38,14 @@ export default function PosConfigToteatPanel({ restaurantId, title, onBack }: { 
   const [tableMapText,  setTableMapText]  = useState('')
   const [savingTables,  setSavingTables]  = useState(false)
   const [tablesMsg,     setTablesMsg]     = useState('')
+  const [missing, setMissing] = useState<{ products: { name: string; price: number }[]; modifiersPaid: { name: string; price: number }[]; modifiersFree: { name: string }[] } | null>(null)
+  useEffect(() => {
+    if (!restaurantId) return
+    fetch(`/api/panel/ecommerce/pos-orders/toteat-missing-codes?restaurantId=${restaurantId}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (d?.ok) setMissing(d) })
+      .catch(() => {})
+  }, [restaurantId])
 
   const loadToteat = useCallback(async () => {
     if (!restaurantId) return
@@ -117,6 +125,8 @@ export default function PosConfigToteatPanel({ restaurantId, title, onBack }: { 
   const webhookUrlToken = toteatToken ? `${webhookUrl}?token=${toteatToken}` : webhookUrl
 
   const amberBtn: React.CSSProperties = { padding: '12px 14px', borderRadius: 12, border: 'none', background: 'var(--amber)', color: '#fff', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer', fontFamily: 'var(--sans)' }
+  const clp = (n: number) => '$' + Math.round(n || 0).toLocaleString('es-CL')
+  const codeRow: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: '0.8rem', padding: '5px 0', borderTop: '1px solid var(--line)' }
 
   return (
     <div className="pos-scroll">
@@ -177,6 +187,46 @@ export default function PosConfigToteatPanel({ restaurantId, title, onBack }: { 
               Las mesas que no estén en la lista se mostrarán como “Mesa &lt;número&gt;”. El cambio aplica a los pedidos nuevos que lleguen de Toteat.
             </p>
           </div>
+
+          {/* ── Productos y modificadores SIN código Toteat ── */}
+          {missing && (
+            <div style={{ borderTop: '1px solid var(--line)', paddingTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div>
+                <div style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--ink)' }}>Productos y modificadores sin código</div>
+                <p style={{ fontSize: '0.78rem', color: 'var(--ink-2)', margin: '2px 0 0', lineHeight: 1.5 }}>
+                  Toteat exige un código por producto. Los <strong>productos</strong> sin código no se pueden comandar a Toteat. Los <strong>modificadores con precio</strong> sin código no se itemizan (su valor igual va en el total). Mapea su código en la carta.
+                </p>
+              </div>
+
+              {(missing.products.length === 0 && missing.modifiersPaid.length === 0 && missing.modifiersFree.length === 0) ? (
+                <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#16a34a' }}>✓ Todo tiene código Toteat.</div>
+              ) : (
+                <>
+                  {missing.products.length > 0 && (
+                    <div style={{ borderRadius: 12, border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)', padding: '10px 12px' }}>
+                      <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#b91c1c', marginBottom: 2 }}>⚠️ Productos sin código ({missing.products.length}) — bloquean el envío a Toteat</div>
+                      {missing.products.map(p => (
+                        <div key={p.name} style={codeRow}><span style={{ color: 'var(--ink)', fontWeight: 600 }}>{p.name}</span><span style={{ fontFamily: 'var(--mono)', color: 'var(--ink-2)', flexShrink: 0 }}>{clp(p.price)}</span></div>
+                      ))}
+                    </div>
+                  )}
+                  {missing.modifiersPaid.length > 0 && (
+                    <div style={{ borderRadius: 12, border: '1px solid rgba(245,158,11,0.35)', background: 'rgba(245,158,11,0.08)', padding: '10px 12px' }}>
+                      <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#b45309', marginBottom: 2 }}>Modificadores con precio sin código ({missing.modifiersPaid.length})</div>
+                      {missing.modifiersPaid.map(m => (
+                        <div key={m.name} style={codeRow}><span style={{ color: 'var(--ink)', fontWeight: 600 }}>{m.name}</span><span style={{ fontFamily: 'var(--mono)', color: 'var(--ink-2)', flexShrink: 0 }}>+{clp(m.price)}</span></div>
+                      ))}
+                    </div>
+                  )}
+                  {missing.modifiersFree.length > 0 && (
+                    <p style={{ fontSize: '0.74rem', color: 'var(--ink-3)', margin: 0, lineHeight: 1.5 }}>
+                      Modificadores gratis sin código (opcional, no afectan el total): {missing.modifiersFree.map(m => m.name).join(', ')}.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
 
         </div>
       </div>
