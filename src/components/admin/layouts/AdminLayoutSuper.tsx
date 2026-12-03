@@ -2,51 +2,19 @@
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { LayoutDashboard, Users, Target, CreditCard, Receipt } from "lucide-react";
 
-const F = "var(--font-display, system-ui)";
+const F = "var(--font-display, 'Inter', system-ui, sans-serif)";
 const GOLD = "#F4A623";
 
-type NavItem = { icon: string; label: string; href: string; badge?: boolean };
-type NavSection = { key: string; label: string; items: NavItem[] };
+type NavItem = { icon: React.ReactNode; label: string; href: string };
 
-const NAV_TOP: NavItem[] = [
-  { icon: "📊", label: "Dashboard", href: "/admin" },
-  { icon: "🔄", label: "Lifecycle", href: "/admin/lifecycle" },
-  { icon: "👤", label: "Owners", href: "/admin/owners" },
-  { icon: "🎯", label: "Funnel", href: "/admin/funnel" },
-  { icon: "🧪", label: "Tests A/B", href: "/admin/tests-ab" },
-  { icon: "✉️", label: "Mail Marketing", href: "/admin/mailmarketing" },
-  { icon: "💬", label: "WhatsApp", href: "/admin/whatsapp" },
-];
-
-const NAV_SECTIONS: NavSection[] = [
-  {
-    key: "ecommerce",
-    label: "Ecommerce",
-    items: [
-      { icon: "📈", label: "Dashboard", href: "/admin/ecommerce/dashboard" },
-      { icon: "🛒", label: "Pedidos", href: "/admin/ecommerce/pedidos" },
-      { icon: "👥", label: "Clientes", href: "/admin/ecommerce/usuarios" },
-    ],
-  },
-  {
-    key: "cartaqr",
-    label: "Carta QR",
-    items: [
-      { icon: "📊", label: "Analytics", href: "/admin/carta-qr/dashboard" },
-      { icon: "👤", label: "Usuarios", href: "/admin/carta-qr/usuarios" },
-    ],
-  },
-  {
-    key: "general",
-    label: "General",
-    items: [
-      { icon: "🧾", label: "Facturación", href: "/admin/facturas" },
-      { icon: "📦", label: "Planes", href: "/admin/planes" },
-      { icon: "🎧", label: "Soporte", href: "/admin/soporte", badge: true },
-      { icon: "⚙️", label: "Ajustes", href: "/admin/ajustes" },
-    ],
-  },
+const NAV: NavItem[] = [
+  { icon: <LayoutDashboard size={18} />, label: "Dashboard", href: "/admin" },
+  { icon: <Users size={18} />, label: "Clientes", href: "/admin/clientes" },
+  { icon: <Target size={18} />, label: "Leads", href: "/admin/leads" },
+  { icon: <CreditCard size={18} />, label: "Planes", href: "/admin/planes" },
+  { icon: <Receipt size={18} />, label: "Facturación", href: "/admin/facturas" },
 ];
 
 interface Props {
@@ -58,179 +26,109 @@ interface Props {
 export default function AdminLayoutSuper({ name, logout, children }: Props) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [openSections, setOpenSections] = useState<Set<string>>(() => {
-    // Auto-open the section that contains the current route
-    const active = new Set<string>();
-    for (const s of NAV_SECTIONS) {
-      if (s.items.some(i => pathname.startsWith(i.href))) active.add(s.key);
-    }
-    return active;
-  });
-  const [unreadSupport, setUnreadSupport] = useState(0);
 
-  const isActive = (h: string) => h === "/admin" ? pathname === "/admin" : pathname.startsWith(h);
+  // Support legacy routes
+  const effectivePath = pathname.startsWith("/admin/lifecycle") ? "/admin/clientes"
+    : pathname.startsWith("/admin/funnel") ? "/admin/leads"
+    : pathname;
 
-  // Auto-open section when navigating to a route inside it
-  useEffect(() => {
-    setMenuOpen(false);
-    for (const s of NAV_SECTIONS) {
-      if (s.items.some(i => pathname.startsWith(i.href))) {
-        setOpenSections(prev => new Set([...prev, s.key]));
-      }
-    }
-  }, [pathname]);
+  const isActive = (h: string) => h === "/admin" ? effectivePath === "/admin" : effectivePath.startsWith(h);
 
-  useEffect(() => { document.title = "QuieroComer.com - Panel Administración"; }, []);
-
-  useEffect(() => {
-    fetch("/api/admin/soporte?countOnly=1")
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d?.unread) setUnreadSupport(d.unread); })
-      .catch(() => {});
-  }, [pathname]);
-
-  const toggleSection = (key: string) => {
-    setOpenSections(prev => {
-      const next = new Set(prev);
-      next.has(key) ? next.delete(key) : next.add(key);
-      return next;
-    });
-  };
-
-  const itemStyle = (href: string): React.CSSProperties => ({
-    display: "flex", alignItems: "center", gap: 8, padding: "9px 16px",
-    textDecoration: "none", fontFamily: F, fontSize: "0.82rem",
-    color: isActive(href) ? GOLD : "#888",
-    background: isActive(href) ? "rgba(244,166,35,0.08)" : "transparent",
-    borderLeft: isActive(href) ? `3px solid ${GOLD}` : "3px solid transparent",
-  });
-
-  const subItemStyle = (href: string): React.CSSProperties => ({
-    display: "flex", alignItems: "center", gap: 8, padding: "8px 16px 8px 28px",
-    textDecoration: "none", fontFamily: F, fontSize: "0.79rem",
-    color: isActive(href) ? GOLD : "#777",
-    background: isActive(href) ? "rgba(244,166,35,0.07)" : "transparent",
-    borderLeft: isActive(href) ? `3px solid ${GOLD}` : "3px solid transparent",
-  });
+  useEffect(() => { setMenuOpen(false); }, [pathname]);
+  useEffect(() => { document.title = "QuieroComer — Admin"; }, []);
 
   const NavContent = () => (
-    <>
-      {NAV_TOP.map(n => (
-        <Link key={n.href} href={n.href} style={itemStyle(n.href)}>
-          <span>{n.icon}</span>
-          <span>{n.label}</span>
-        </Link>
-      ))}
-
-      {NAV_SECTIONS.map(section => {
-        const isOpen = openSections.has(section.key);
-        const sectionActive = section.items.some(i => isActive(i.href));
+    <nav style={{ display: "flex", flexDirection: "column", gap: 2, padding: "8px" }}>
+      {NAV.map(n => {
+        const active = isActive(n.href);
         return (
-          <div key={section.key} style={{ borderTop: "1px solid #2A2A2A", marginTop: 2 }}>
-            <button
-              onClick={() => toggleSection(section.key)}
-              style={{
-                width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between",
-                padding: "9px 14px 9px 16px", background: "none", border: "none", cursor: "pointer",
-                fontFamily: F, fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em",
-                color: sectionActive ? GOLD : "#666", textTransform: "uppercase",
-              }}
-            >
-              <span>{section.label}</span>
-              <span style={{ fontSize: "0.6rem", color: sectionActive ? GOLD : "#555", transition: "transform 0.15s", display: "inline-block", transform: isOpen ? "rotate(0deg)" : "rotate(-90deg)" }}>▾</span>
-            </button>
-            <div style={{ overflow: "hidden", maxHeight: isOpen ? "300px" : "0", transition: "max-height 0.2s ease" }}>
-              {section.items.map(n => (
-                <Link key={n.href} href={n.href} style={subItemStyle(n.href)}>
-                  <span>{n.icon}</span>
-                  <span style={{ flex: 1 }}>{n.label}</span>
-                  {n.badge && unreadSupport > 0 && (
-                    <span style={{ fontSize: "0.58rem", fontWeight: 800, padding: "1px 5px", borderRadius: 50, background: "#dc2626", color: "#fff" }}>{unreadSupport}</span>
-                  )}
-                </Link>
-              ))}
-            </div>
-          </div>
+          <Link key={n.href} href={n.href} style={{
+            display: "flex", alignItems: "center", gap: 10, padding: "10px 14px",
+            textDecoration: "none", fontFamily: F, fontSize: "0.85rem", fontWeight: active ? 700 : 500,
+            color: active ? GOLD : "#666",
+            background: active ? "rgba(244,166,35,0.08)" : "transparent",
+            borderRadius: 10, transition: "all .15s",
+          }}>
+            <span style={{ color: active ? GOLD : "#999", display: "flex" }}>{n.icon}</span>
+            <span>{n.label}</span>
+          </Link>
         );
       })}
-    </>
+    </nav>
   );
 
   return (
-    <div className="theme-dark" style={{ display: "flex", minHeight: "100vh", background: "#111111", overflowX: "hidden" }}>
+    <div style={{ display: "flex", minHeight: "100vh", background: "#fafaf9", overflowX: "hidden" }}>
       {/* Mobile top bar */}
       <div className="adm-mobilebar">
-        <Link href="/admin" style={{ fontFamily: F, fontSize: "1.1rem", color: GOLD, textDecoration: "none" }}>🧞 Admin</Link>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          {unreadSupport > 0 && (
-            <Link href="/admin/soporte" style={{ fontSize: "0.65rem", fontWeight: 800, padding: "3px 8px", borderRadius: 50, background: "#dc2626", color: "#fff", textDecoration: "none" }}>
-              🎧 {unreadSupport}
-            </Link>
-          )}
-          <button onClick={() => setMenuOpen(o => !o)} style={{ background: "none", border: "1px solid #2A2A2A", borderRadius: 10, width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", color: GOLD, fontSize: "1.2rem", cursor: "pointer" }}>
-            {menuOpen ? "✕" : "☰"}
-          </button>
-        </div>
+        <Link href="/admin" style={{ fontFamily: F, fontSize: "1rem", fontWeight: 800, color: "#111", textDecoration: "none", display: "flex", alignItems: "center", gap: 6 }}>
+          <span style={{ color: GOLD }}>●</span> Admin
+        </Link>
+        <button onClick={() => setMenuOpen(o => !o)} style={{
+          background: "none", border: "1px solid #e8e5df", borderRadius: 10,
+          width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center",
+          color: "#666", fontSize: "1.1rem", cursor: "pointer",
+        }}>
+          {menuOpen ? "✕" : "☰"}
+        </button>
       </div>
 
       {/* Mobile menu */}
       {menuOpen && (<>
-        <div onClick={() => setMenuOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 998 }} />
+        <div onClick={() => setMenuOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.3)", zIndex: 998 }} />
         <div className="adm-mobilemenu">
           <NavContent />
-          <button onClick={logout} style={{ display: "flex", alignItems: "center", gap: 14, padding: "18px 24px", width: "100%", textAlign: "left", fontFamily: F, fontSize: "1.05rem", color: "#ff8080", background: "none", border: "none", borderTop: "1px solid #2A2A2A", cursor: "pointer" }}>🚪 Cerrar sesión</button>
+          <div style={{ padding: "12px 8px", borderTop: "1px solid #e8e5df", marginTop: 4 }}>
+            <button onClick={logout} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 14px", width: "100%", textAlign: "left", fontFamily: F, fontSize: "0.85rem", color: "#ef4444", background: "none", border: "none", borderRadius: 10, cursor: "pointer" }}>
+              Cerrar sesión
+            </button>
+          </div>
         </div>
       </>)}
 
       {/* Desktop sidebar */}
       <aside className="adm-sidebar">
-        <div style={{ padding: "16px 16px 10px", borderBottom: "1px solid #2A2A2A", flexShrink: 0 }}>
-          <Link href="/admin" style={{ fontFamily: F, fontSize: "0.9rem", color: GOLD, textDecoration: "none" }}>🧞 Admin</Link>
-          <div style={{ fontSize: "0.68rem", color: "#666", fontFamily: F, marginTop: 4 }}>{name}</div>
+        <div style={{ padding: "18px 18px 14px", borderBottom: "1px solid #e8e5df", flexShrink: 0 }}>
+          <Link href="/admin" style={{ fontFamily: F, fontSize: "0.95rem", fontWeight: 800, color: "#111", textDecoration: "none", display: "flex", alignItems: "center", gap: 6 }}>
+            <span style={{ color: GOLD }}>●</span> Admin
+          </Link>
+          <div style={{ fontSize: "0.72rem", color: "#999", fontFamily: F, marginTop: 4 }}>{name}</div>
         </div>
-        <nav style={{ flex: 1, overflowY: "auto", padding: "6px 0" }}>
+        <div style={{ flex: 1, overflowY: "auto", padding: "6px 0" }}>
           <NavContent />
-        </nav>
-        <button onClick={logout} style={{ padding: "12px 16px", background: "none", border: "none", borderTop: "1px solid #2A2A2A", color: "#ff6b6b", fontFamily: F, fontSize: "0.78rem", cursor: "pointer", textAlign: "left", flexShrink: 0 }}>🚪 Cerrar sesión</button>
+        </div>
+        <button onClick={logout} style={{
+          padding: "14px 22px", background: "none", border: "none", borderTop: "1px solid #e8e5df",
+          color: "#ef4444", fontFamily: F, fontSize: "0.78rem", fontWeight: 500, cursor: "pointer",
+          textAlign: "left", flexShrink: 0,
+        }}>Cerrar sesión</button>
       </aside>
 
       <main className="adm-main">{children}</main>
 
       <style>{`
         .adm-sidebar {
-          width: 200px; flex-shrink: 0;
-          background: #1A1A1A; border-right: 1px solid #2A2A2A;
+          width: 210px; flex-shrink: 0;
+          background: #fff; border-right: 1px solid #e8e5df;
           display: flex; flex-direction: column;
           position: fixed; top: 0; left: 0; bottom: 0; z-index: 50; overflow: hidden;
         }
-        .adm-sidebar a:hover { background: rgba(255,255,255,0.03); }
-        .adm-main { flex: 1; margin-left: 200px; padding: 24px 32px; min-height: 100vh; }
+        .adm-sidebar a:hover { background: rgba(0,0,0,0.03) !important; }
+        .adm-main { flex: 1; margin-left: 210px; padding: 24px 32px; min-height: 100vh; background: #fafaf9; }
         .adm-mobilebar { display: none; }
         .adm-mobilemenu {
-          position: fixed; top: 64px; right: 0; width: min(300px, 85vw); bottom: 0;
-          background: #1A1A1A; border-left: 1px solid #2A2A2A;
+          position: fixed; top: 60px; right: 0; width: min(280px, 85vw); bottom: 0;
+          background: #fff; border-left: 1px solid #e8e5df;
           z-index: 999; overflow-y: auto;
         }
         @media (max-width: 767px) {
           .adm-sidebar { display: none; }
           .adm-mobilebar {
             display: flex; position: fixed; top: 0; left: 0; right: 0; z-index: 999;
-            padding: 14px 18px; background: #111111; border-bottom: 1px solid #2A2A2A;
+            padding: 12px 18px; background: #fff; border-bottom: 1px solid #e8e5df;
             justify-content: space-between; align-items: center;
           }
-          .adm-main { margin-left: 0; padding: 80px 16px 32px; overflow-x: hidden; }
-          .adm-grid-2 { grid-template-columns: 1fr !important; }
-          .adm-grid-4 { grid-template-columns: 1fr 1fr !important; }
-          .adm-flex-wrap { flex-wrap: wrap !important; }
-          .adm-flex-col { flex-direction: column !important; }
-          .adm-w-full { width: 100% !important; }
-          .adm-btn-row { flex-direction: column !important; }
-          .adm-btn-row > * { width: 100% !important; flex: none !important; }
-        }
-        @media (orientation: landscape) and (max-height: 500px) {
-          .adm-sidebar { display: none; }
-          .adm-mobilebar { display: none; }
-          .adm-main { margin-left: 0; padding: 12px 16px; }
+          .adm-main { margin-left: 0; padding: 76px 16px 32px; overflow-x: hidden; }
         }
       `}</style>
     </div>
