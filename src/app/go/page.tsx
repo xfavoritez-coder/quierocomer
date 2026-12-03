@@ -12,6 +12,7 @@ interface Task {
   assignee: string | null
   priority: number
   position: number
+  completedAt: string | null
 }
 
 const COLUMNS = [
@@ -27,6 +28,10 @@ type Person = typeof PEOPLE[number]
 const AVATARS: Record<Person, { bg: string; letter: string }> = {
   jaime:  { bg: '#3b82f6', letter: 'J' },
   alfredo: { bg: '#f59e0b', letter: 'A' },
+}
+
+function fmtDoneDate(iso: string) {
+  try { return new Date(iso).toLocaleDateString('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', year: 'numeric' }) } catch { return '' }
 }
 
 // ── API helpers ──────────────────────────────────────────────────────
@@ -220,9 +225,16 @@ function TaskCard({
               {task.description}
             </p>
           )}
+          {task.column === 'done' && task.completedAt && (
+            <p style={{ fontFamily: FONT, fontSize: 10.5, fontWeight: 600, color: '#64748b', margin: '5px 0 0', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <span style={{ color: '#22c55e' }}>✓</span> Completado el {fmtDoneDate(task.completedAt)}
+            </p>
+          )}
           <div style={{ display: 'flex', gap: 6, marginTop: 6, justifyContent: 'flex-end' }}>
             <button onClick={togglePriority} title="Urgente" style={{ ...iconBtn, color: task.priority === 1 ? '#f59e0b' : '#475569' }}>⚡</button>
-            <button onClick={() => onArchive(task.id)} title="Archivar" style={{ ...iconBtn, color: '#475569' }}>🗑</button>
+            <button onClick={() => onArchive(task.id)} title="Archivar" style={{ ...iconBtn, color: '#ef4444', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
           </div>
         </>
       )}
@@ -232,7 +244,7 @@ function TaskCard({
 
 // ── Column ───────────────────────────────────────────────────────────
 function Column({
-  col, tasks, onUpdate, onArchive, onAdd, dragState, setDragState,
+  col, tasks, onUpdate, onArchive, onAdd, dragState, setDragState, sortMode, onToggleSort,
 }: {
   col: typeof COLUMNS[number]
   tasks: Task[]
@@ -241,6 +253,8 @@ function Column({
   onAdd: (column: string, title: string) => void
   dragState: DragState
   setDragState: (s: DragState) => void
+  sortMode?: 'recent' | 'oldest'
+  onToggleSort?: () => void
 }) {
   const [adding, setAdding] = useState(false)
   const [newTitle, setNewTitle] = useState('')
@@ -305,7 +319,18 @@ function Column({
             {tasks.length}
           </span>
         </div>
-        <button onClick={() => setAdding(true)} style={{ ...iconBtn, fontSize: 16, color: '#64748b' }}>+</button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          {sortMode && onToggleSort && (
+            <button
+              onClick={onToggleSort}
+              title={sortMode === 'recent' ? 'Más recientes primero' : 'Más antiguos primero'}
+              style={{ ...iconBtn, fontSize: 11, fontWeight: 700, color: '#64748b', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+            >
+              {sortMode === 'recent' ? '↓ Recientes' : '↑ Antiguos'}
+            </button>
+          )}
+          <button onClick={() => setAdding(true)} style={{ ...iconBtn, fontSize: 16, color: '#64748b' }}>+</button>
+        </div>
       </div>
 
       {/* Cards */}
@@ -357,6 +382,7 @@ export default function GoBoard() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [dragState, setDragState] = useState<DragState>({ dragging: null, overColumn: null })
   const [filter, setFilter] = useState<string | null>(null) // null = all
+  const [doneSort, setDoneSort] = useState<'recent' | 'oldest'>('recent') // orden de la columna "Hecho" por fecha de completado
 
   // Check auth on mount
   useEffect(() => {
@@ -464,18 +490,31 @@ export default function GoBoard() {
         flex: 1, display: 'flex', gap: 10, padding: '12px 12px 20px', overflowX: 'auto',
         alignItems: 'flex-start',
       }}>
-        {COLUMNS.map(col => (
-          <Column
-            key={col.id}
-            col={col}
-            tasks={filtered.filter(t => t.column === col.id)}
-            onUpdate={updateTask}
-            onArchive={archiveTask}
-            onAdd={addTask}
-            dragState={dragState}
-            setDragState={setDragState}
-          />
-        ))}
+        {COLUMNS.map(col => {
+          let colTasks = filtered.filter(t => t.column === col.id)
+          if (col.id === 'done') {
+            // Ordena por fecha de completado (los sin fecha al final).
+            colTasks = [...colTasks].sort((a, b) => {
+              const ta = a.completedAt ? new Date(a.completedAt).getTime() : 0
+              const tb = b.completedAt ? new Date(b.completedAt).getTime() : 0
+              return doneSort === 'recent' ? tb - ta : ta - tb
+            })
+          }
+          return (
+            <Column
+              key={col.id}
+              col={col}
+              tasks={colTasks}
+              onUpdate={updateTask}
+              onArchive={archiveTask}
+              onAdd={addTask}
+              dragState={dragState}
+              setDragState={setDragState}
+              sortMode={col.id === 'done' ? doneSort : undefined}
+              onToggleSort={col.id === 'done' ? () => setDoneSort(s => s === 'recent' ? 'oldest' : 'recent') : undefined}
+            />
+          )
+        })}
       </div>
     </div>
   )
