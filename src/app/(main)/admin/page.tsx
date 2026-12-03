@@ -43,7 +43,7 @@ interface BillingData {
 
 const card: React.CSSProperties = {
   background: "var(--adm-card)", border: "1px solid var(--adm-card-border)",
-  borderRadius: 16, padding: "20px 22px",
+  borderRadius: 16, padding: "20px 22px", boxShadow: "var(--adm-card-shadow)",
 };
 
 const sectionTitle: React.CSSProperties = {
@@ -233,6 +233,21 @@ export default function AdminDashboard() {
   const [ecom, setEcom] = useState<EcomData | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Calcula fecha inicio del período en hora Chile (igual que el dashboard API)
+  const getPeriodSince = () => {
+    const chileNow = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Santiago" }));
+    const ymd = `${chileNow.getFullYear()}-${String(chileNow.getMonth() + 1).padStart(2, "0")}-${String(chileNow.getDate()).padStart(2, "0")}`;
+    const todayStart = new Date(ymd + "T00:00:00.000-03:00");
+    switch (period) {
+      case "today": return todayStart.toISOString();
+      case "yesterday": return new Date(todayStart.getTime() - 86400000).toISOString();
+      case "week": return new Date(todayStart.getTime() - 7 * 86400000).toISOString();
+      case "month": return new Date(todayStart.getTime() - 30 * 86400000).toISOString();
+      case "custom": return customFrom ? new Date(customFrom).toISOString() : new Date(todayStart.getTime() - 7 * 86400000).toISOString();
+      default: return todayStart.toISOString();
+    }
+  };
+
   const fetchData = useCallback(() => {
     if (sessionLoading) return;
     setLoading(true);
@@ -248,6 +263,17 @@ export default function AdminDashboard() {
       .then(d => { if (!d.error) setData(d); })
       .catch(() => {})
       .finally(() => setLoading(false));
+
+    // Ecommerce data — misma fecha inicio que el dashboard
+    if (isSuper) {
+      const ecomParams = new URLSearchParams();
+      ecomParams.set("since", getPeriodSince());
+      if (rid) ecomParams.set("restaurantId", rid);
+      fetch(`/api/admin/ecommerce-dashboard?${ecomParams}`)
+        .then(r => r.json())
+        .then(d => { if (!d.error) setEcom(d); })
+        .catch(() => {});
+    }
   }, [sessionLoading, isSuper, filterRestaurant, selectedRestaurantId, period, customFrom, customTo]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
@@ -257,10 +283,6 @@ export default function AdminDashboard() {
     fetch("/api/admin/billing")
       .then(r => r.json())
       .then(d => setBilling(d))
-      .catch(() => {});
-    fetch("/api/admin/ecommerce-dashboard")
-      .then(r => r.json())
-      .then(d => { if (!d.error) setEcom(d); })
       .catch(() => {});
   }, [isSuper]);
 
@@ -339,10 +361,6 @@ export default function AdminDashboard() {
 
       {/* ── Stat cards ── */}
       <div className="adm-stat-cards" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 12, marginBottom: 20 }}>
-        {isSuper && billing && (
-          <StatCard icon="💰" label="MRR" value={fmtMoney(billing.totalMonthlyRevenue)} accent="#4ade80"
-            sub={`${billing.restaurants.filter(r => r.subscriptionStatus === "ACTIVE" && !r.billingExempt).length} locales activos`} />
-        )}
         <StatCard icon="📱" label="Visitas carta QR" value={data.uniqueGuests} accent={GOLD}
           sub={`${data.totalSessions} sesiones · ${fmtDuration(data.avgDurationSec)} prom.`} />
         {ov && ov.totalOrders > 0 && (

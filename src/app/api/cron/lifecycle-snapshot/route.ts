@@ -36,8 +36,9 @@ export async function GET(req: NextRequest) {
           plan: true, subscriptionStatus: true, trialEndsAt: true,
           billingExempt: true, isDemo: true, createdAt: true, ownerId: true,
           mpPayerEmail: true, currentPeriodEnd: true, lastPaymentAt: true,
-          customPlanPriceNet: true,
+          customPlanPriceNet: true, billingCustomPrice: true,
           owner: { select: { id: true, name: true, email: true, whatsapp: true, lastLoginAt: true } },
+          billingSubscriptions: { where: { status: { in: ["ACTIVE", "TRIALING"] } }, select: { itemId: true, itemType: true, categoryId: true, status: true, priceOverride: true } },
           _count: { select: { dishes: true, sessions: true, categories: true } },
         },
     });
@@ -175,6 +176,8 @@ export async function GET(req: NextRequest) {
         currentPeriodEnd: r.currentPeriodEnd?.toISOString() || null,
         lastPaymentAt: r.lastPaymentAt?.toISOString() || null,
         customPlanPriceNet: r.customPlanPriceNet ?? null,
+        billingCustomPrice: r.billingCustomPrice ?? null,
+        billingSubscriptions: r.billingSubscriptions || [],
         ownerId: r.ownerId,
         leadTimeline: lead ? {
           deliveredAt: lead.deliveredAt?.toISOString() || null,
@@ -227,6 +230,8 @@ export async function GET(req: NextRequest) {
         billingExempt: false, subscriptionStatus: "NONE",
         mpPayerEmail: null, currentPeriodEnd: null, lastPaymentAt: null,
         customPlanPriceNet: null,
+        billingCustomPrice: null,
+        billingSubscriptions: [],
         ownerId: null,
         leadTimeline: { deliveredAt: null, emailOpenedAt: null, emailClickedAt: null, activatedAt: null },
       });

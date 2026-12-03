@@ -4,6 +4,7 @@ import { getPlatformSetting } from "@/lib/platformSettings";
 import { parseTrackingTexts } from "@/lib/ecommerce/trackingTexts";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { confirmFlowPayment } from "@/lib/payments/flowConfirm";
+import { confirmWebpayPayment } from "@/lib/payments/webpayConfirm";
 
 export async function GET(
   _req: NextRequest,
@@ -24,6 +25,7 @@ export async function GET(
       paymentStatus: true,
       paymentGateway: true,
       flowToken: true,
+      webpayToken: true,
       items: true,
       total: true,
       notes: true,
@@ -63,6 +65,24 @@ export async function GET(
   // está pagado) y acotado a la ventana pendiente.
   if (order.paymentGateway === "flow" && order.flowToken && paymentStatus !== "paid" && paymentStatus !== "failed") {
     const paid = await confirmFlowPayment(order.flowToken).catch(() => false);
+    if (paid) {
+      const fresh = await prisma.onlineOrder.findUnique({ where: { id: order.id }, select: { paymentStatus: true, status: true, statusHistory: true } });
+      if (fresh) {
+        paymentStatus = fresh.paymentStatus;
+        status = fresh.status;
+        statusHistory = Array.isArray(fresh.statusHistory) ? (fresh.statusHistory as unknown[]) : statusHistory;
+      }
+    }
+  }
+
+  // Red de seguridad para Webpay: si el POST de retorno de Transbank nunca llegó
+  // (el navegador del cliente se cerró / perdió señal), el pedido se queda "por
+  // pagar" aunque el pago esté autorizado. Al abrir el seguimiento re-consultamos
+  // Transbank y, si corresponde, lo confirmamos y procesamos. Así la pantalla "aún
+  // no confirmamos tu pago… se actualizará en unos segundos" se cumple también para
+  // Webpay (antes solo Flow se auto-curaba). Idempotente.
+  if (order.paymentGateway === "webpay" && order.webpayToken && paymentStatus !== "paid" && paymentStatus !== "failed") {
+    const paid = await confirmWebpayPayment(order.webpayToken).catch(() => false);
     if (paid) {
       const fresh = await prisma.onlineOrder.findUnique({ where: { id: order.id }, select: { paymentStatus: true, status: true, statusHistory: true } });
       if (fresh) {

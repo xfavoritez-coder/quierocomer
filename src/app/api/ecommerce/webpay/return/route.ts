@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { webpayConfirm, webpaySettingsFor } from "@/lib/payments/webpay";
 import type { Prisma } from "@prisma/client";
@@ -11,6 +11,9 @@ import { parseStoreConfig, storeBasePath } from "@/lib/ecommerce/store-config";
 import { fireMetaPurchase } from "@/lib/meta/capi";
 
 export const runtime = "nodejs";
+// El cliente se redirige apenas se confirma el pago; el trabajo pesado (Toteat,
+// espejo) corre en after(), así que le damos margen para completarse en background.
+export const maxDuration = 30;
 
 /**
  * Retorno de Webpay (Transbank redirige aquí por POST tras el pago).
@@ -48,6 +51,11 @@ async function handle(req: NextRequest) {
 
   // base = "" en dominio propio (haruna.cl/checkout) o /ecommerce/<slug> en el principal.
   const checkoutFor = (base: string, q: string) => `${baseUrl}${base}/checkout?${q}`;
+  // Pago EXITOSO → directo al seguimiento (página liviana), sin el rodeo pesado por
+  // /checkout (que recargaba toda la tienda solo para mostrar "Confirmando…" y
+  // saltar). `pagado=1` le indica a /pedido que vacíe el carrito. El Purchase de
+  // Meta ya se dispara server-side (CAPI) en el handler, así que no se pierde.
+  const pedidoFor = (id: string) => `${baseUrl}/pedido/${id}?pagado=1`;
 
   // Pago no completado en el formulario de Webpay (no es falla de la pasarela):
   //  - "Anular compra" → Transbank devuelve TBK_TOKEN (sin token_ws).
@@ -79,7 +87,7 @@ async function handle(req: NextRequest) {
 
   // Si ya se confirmó antes, redirigir según su estado (idempotente)
   if (order.paymentStatus === "paid") {
-    return NextResponse.redirect(checkoutFor(base, `pago=exito&order=${order.id}`), 303);
+    return NextResponse.redirect(pedidoFor(order.id), 303);
   }
 
   const result = await webpayConfirm(tokenWs, webpaySettingsFor({ ecommerceConfig: order.restaurant.ecommerceConfig }));
@@ -87,21 +95,33 @@ async function handle(req: NextRequest) {
 
   if (result.ok && result.authorized) {
     console.log("[webpay-return] approved", JSON.stringify({ orderId: order.id, buyOrder: order.webpayBuyOrder, amount: result.amount, secondsOnForm: secsOnForm }));
+    // Lo ÚNICO crítico antes de responderle al cliente es dejar el pedido PAGADO.
+    // Lo marcamos y lo redirigimos de INMEDIATO a su seguimiento. Todo el resto
+    // (Toteat, espejo al Centro, cupón, email, Meta, avisos) corre DESPUÉS de la
+    // respuesta con after(): así el navegador del cliente ya no se queda "dando
+    // vueltas" esperando a que responda Toteat. El pedido quedó pagado, por lo que
+    // la comanda y el seguimiento se completan en segundo plano en 1–2 s. Antes
+    // estos pasos se await-eaban antes del redirect: si Toteat tardaba (o la función
+    // llegaba a su límite de tiempo), el cobro se hacía pero el cliente nunca veía
+    // la confirmación y creía que había fallado.
     await prisma.onlineOrder.update({
       where: { id: order.id },
       data: { paymentStatus: "paid", paidAt: new Date(), status: "ACCEPTED", webpayPaymentType: result.paymentTypeCode ?? null },
     });
-    void fireMetaPurchase(order.id, req); // venta pagada → Purchase a Meta (CAPI)
-    await registerCouponUse(order);
-    void sendOrderStatusEmail(order.id, "ACCEPTED");
-    // Pago confirmado → enviar el pedido al POS (Toteat) si está configurado.
-    // Programado: queda pagado pero NO se despacha; el cron lo libera a su hora.
-    if (!order.scheduledFor || order.scheduledReleasedAt) {
-      await dispatchOrderToPos(order.id, { channel: "web" }).catch((e) => console.error("[ecommerce/webpay/return] POS:", e));
-      await mirrorOnlineOrderToCentro(order.id, "web").catch((e) => console.error("[ecommerce/webpay/return] mirror:", e));
-      if (order.source === "ecommerce") notifyNewEcommerceOrder({ id: order.id, restaurantId: order.restaurantId, customerName: order.customerName, total: order.total, orderType: order.orderType }).catch(() => {});
-    }
-    return NextResponse.redirect(checkoutFor(base, `pago=exito&order=${order.id}`), 303);
+    const dispatchNow = !order.scheduledFor || order.scheduledReleasedAt;
+    after(async () => {
+      try { await registerCouponUse(order); } catch (e) { console.error("[webpay-return/after] cupon:", e); }
+      fireMetaPurchase(order.id, req).catch(() => {}); // venta pagada → Purchase a Meta (CAPI)
+      sendOrderStatusEmail(order.id, "ACCEPTED").catch(() => {});
+      // Pago confirmado → enviar el pedido al POS (Toteat) si está configurado.
+      // Programado: queda pagado pero NO se despacha; el cron lo libera a su hora.
+      if (dispatchNow) {
+        await dispatchOrderToPos(order.id, { channel: "web" }).catch((e) => console.error("[webpay-return/after] POS:", e));
+        await mirrorOnlineOrderToCentro(order.id, "web").catch((e) => console.error("[webpay-return/after] mirror:", e));
+        if (order.source === "ecommerce") notifyNewEcommerceOrder({ id: order.id, restaurantId: order.restaurantId, customerName: order.customerName, total: order.total, orderType: order.orderType }).catch(() => {});
+      }
+    });
+    return NextResponse.redirect(pedidoFor(order.id), 303);
   }
 
   // Falló: puede ser rechazo real del banco (commit ok pero no autorizado, con

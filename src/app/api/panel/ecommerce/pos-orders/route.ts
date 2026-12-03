@@ -378,6 +378,79 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ order: updated });
   }
 
+  // ── Eliminar un ítem de un pedido abierto ──────────────────────────
+  // Saca el producto del pedido (mesa o venta rápida/retiro/delivery), recalcula
+  // el total y, si la cocina YA recibió la comanda (OnlineOrder.printedAt), reencola
+  // una comanda de ANULACIÓN con SOLO el/los producto(s) eliminado(s) para que en
+  // cocina sepan que ya no se prepara. Queda registro en rawPayload.removals.
+  if (body?.action === "removeItem") {
+    const order = await prisma.posOrder.findUnique({ where: { id }, select: { restaurantId: true, items: true, totalAmount: true, paidAmount: true, posStatus: true, rawPayload: true, externalId: true, tableLabel: true } });
+    if (!order || order.restaurantId !== restaurantId) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+    if (order.posStatus === "canceled") return NextResponse.json({ error: "El pedido está anulado" }, { status: 400 });
+    if ((order.totalAmount || 0) > 0 && (order.paidAmount || 0) >= (order.totalAmount || 0)) return NextResponse.json({ error: "El pedido ya está cobrado" }, { status: 400 });
+
+    const items = Array.isArray(order.items) ? (order.items as Record<string, unknown>[]).map((it) => ({ ...it })) : [];
+    const index = Math.round(Number(body?.index));
+    if (!Number.isInteger(index) || index < 0 || index >= items.length) return NextResponse.json({ error: "Ítem inválido" }, { status: 400 });
+    if (items.length <= 1) return NextResponse.json({ error: "No puedes eliminar el último producto. Anula el pedido." }, { status: 400 });
+
+    const removed = items[index];
+    const remaining = items.filter((_, i) => i !== index);
+
+    // Precio de línea tolerante a los distintos formatos (unit_price QC / price / total).
+    const lineTotal = (it: Record<string, unknown>): number => {
+      const qty = Math.max(1, Math.round(Number(it.quantity ?? it.qty ?? 1) || 1));
+      for (const k of ["unit_price", "unitPrice", "price", "precio", "unitTotal"]) { const v = Number(it[k]); if (v > 0) return Math.round(v) * qty; }
+      for (const k of ["amount", "total", "netPrice", "amountAfterTax"]) { const v = Number(it[k]); if (v > 0) return Math.round(v); }
+      return 0;
+    };
+    const newTotal = remaining.reduce((s, it) => s + (it.courtesy === true ? 0 : lineTotal(it)), 0);
+
+    // Datos legibles del producto eliminado (para la comanda de anulación + auditoría).
+    const removedName = String((removed.name ?? removed.productName ?? removed.title ?? "Ítem") as string).trim() || "Ítem";
+    const removedQty = Math.max(1, Math.round(Number(removed.quantity ?? removed.qty ?? 1) || 1));
+    const removedOptions = Array.isArray(removed.options)
+      ? (removed.options as unknown[]).map((o) => (o && typeof o === "object" ? ((o as Record<string, unknown>).value ?? (o as Record<string, unknown>).optionName) : o)).filter((v): v is string => !!v && typeof v === "string")
+      : [];
+    const removedNote = String((removed.note ?? removed.comment ?? "") as string).trim() || undefined;
+
+    const by = req.cookies.get("panel_id")?.value || "pos";
+    const prevRaw = (order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload)) ? (order.rawPayload as Record<string, unknown>) : {};
+    const prevRemovals = Array.isArray(prevRaw.removals) ? (prevRaw.removals as unknown[]) : [];
+    const rawPayload = { ...prevRaw, removals: [...prevRemovals, { at: new Date().toISOString(), by, name: removedName, quantity: removedQty }] };
+
+    const updated = await prisma.posOrder.update({
+      where: { id },
+      data: { items: remaining as unknown as object, totalAmount: newTotal, rawPayload: rawPayload as object },
+    });
+
+    // Comanda de ANULACIÓN a cocina: solo si el pedido tiene espejo OnlineOrder y la
+    // cocina YA lo imprimió (printedAt). Reusa el canal kitchenOnly + un round de
+    // anulación (removedRound) que la cola imprime con el banner "ANULACION".
+    const ooId = order.externalId?.startsWith("oo-") ? order.externalId.slice(3) : null;
+    if (ooId) {
+      const oo = await prisma.onlineOrder.findUnique({ where: { id: ooId }, select: { printedAt: true, deliveryAddressParts: true } });
+      if (oo?.printedAt) {
+        const prevParts = (oo.deliveryAddressParts && typeof oo.deliveryAddressParts === "object" && !Array.isArray(oo.deliveryAddressParts)) ? (oo.deliveryAddressParts as Record<string, unknown>) : {};
+        await prisma.onlineOrder.update({
+          where: { id: ooId },
+          data: {
+            deliveryAddressParts: {
+              ...prevParts,
+              kitchenOnly: true,
+              annulment: true,
+              removedRound: [{ name: removedName, quantity: removedQty, options: removedOptions, note: removedNote ?? null }],
+            } as object,
+            printedAt: null,
+            printRequestedAt: new Date(),
+          },
+        }).catch(() => { /* el ítem igual se eliminó; la comanda de anulación es best-effort */ });
+      }
+    }
+    void syncOnlineOrderFromPos(updated).catch(() => {});
+    return NextResponse.json({ order: updated, removed: { name: removedName, quantity: removedQty } });
+  }
+
   // ── Agregar ítems a un pedido abierto (cuenta corriente de mesa) ────
   // Mesas = PosOrder dine-in al que se le suman rondas. Hasta ahora los ítems de
   // un PosOrder eran fijos; esta acción los ACUMULA y recalcula el total. Guarda

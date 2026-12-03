@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { supabase } from "@/lib/supabase";
 import { DEFAULT_TRACKING_TEXTS, trackingStatusText, type TrackingTexts } from "@/lib/ecommerce/trackingTexts";
 import { useFavicon } from "@/lib/ecommerce/useFavicon";
+import { useCartStore } from "@/lib/ecommerce/cart-store";
 
 const OrderTrackingMap = dynamic(() => import("@/components/ecommerce/OrderTrackingMap"), { ssr: false });
 
@@ -320,6 +321,22 @@ export default function PedidoPage({ params }: { params: Promise<{ orderId: stri
   }
 
   useEffect(() => { fetchOrder(); }, [orderId]);
+
+  // Al llegar recién desde un pago exitoso (el retorno de Webpay redirige a
+  // /pedido/<id>?pagado=1), vaciamos el carrito. Antes esto lo hacía /checkout,
+  // pero ahora el retorno salta directo acá para no cargar dos páginas pesadas.
+  useEffect(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get("pagado") === "1") {
+        useCartStore.getState().clearCart();
+        // Quitar el flag de la URL (un refresh no debe re-disparar; inocuo igual).
+        const u = new URL(window.location.href);
+        u.searchParams.delete("pagado");
+        window.history.replaceState({}, "", u.toString());
+      }
+    } catch { /* no-op */ }
+  }, []);
 
   // Polling fallback cada 12 segundos
   useEffect(() => {

@@ -265,14 +265,14 @@ function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: 
   const active = registered || enabled;
 
   return (
-    <div style={{ padding: "14px 16px", background: active ? "rgba(167,139,250,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${active ? "rgba(167,139,250,0.35)" : "#2A2A2A"}`, borderRadius: 12, marginTop: 8 }}>
+    <div style={{ padding: "14px 16px", background: active ? "rgba(167,139,250,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${active ? "rgba(167,139,250,0.35)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
         <div style={{ flex: 1 }}>
-          <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: active ? SK : "white", margin: 0 }}>
+          <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: active ? SK : "var(--adm-text)", margin: 0 }}>
             🧾 Boletas SII (SharkPOS)
             <span style={{ fontSize: "0.62rem", fontWeight: 700, color: SK, background: "rgba(167,139,250,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 6 }}>{isProd ? "PROD" : "SANDBOX"}</span>
           </p>
-          <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "2px 0 0", lineHeight: 1.4 }}>
+          <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
             {registered
               ? `RUT dado de alta${selected.sharkposTenantRut ? ` · ${selected.sharkposTenantRut}` : ""}${selected.sharkposTenantName ? ` · ${selected.sharkposTenantName}` : ""}`
               : "Emite boletas electrónicas de las ventas del POS (solo locales sin Toteat)"}
@@ -303,11 +303,11 @@ function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: 
       )}
 
       {!registered && (() => {
-        const inp = { padding: "8px 10px", borderRadius: 8, border: "1px solid #333", background: "#111", color: "white", fontFamily: F, fontSize: "0.76rem", width: "100%", boxSizing: "border-box" as const };
+        const inp = { padding: "8px 10px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "var(--adm-select-bg)", color: "var(--adm-text)", fontFamily: F, fontSize: "0.76rem", width: "100%", boxSizing: "border-box" as const };
         const disabled = busy || platformReady === null;
         if (platformReady === false) {
           return (
-            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "10px 0 0" }}>
+            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "10px 0 0" }}>
               Falta <code style={{ color: SK }}>SHARKPOS_PLATFORM_KEY</code> en el servidor para dar de alta RUT. {enabled ? "Este local emite con la llave global (piloto)." : ""}
             </p>
           );
@@ -319,11 +319,11 @@ function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: 
                 <input value={rut} onChange={(e) => setRut(e.target.value)} placeholder="RUT de la empresa (ej. 76.543.210-K)" disabled={disabled} style={{ ...inp, flex: "1 1 200px", width: "auto", minWidth: 180 }} />
                 <button onClick={darDeAlta} disabled={disabled || !rut.trim()} style={{ padding: "8px 14px", borderRadius: 8, border: "none", cursor: busy ? "default" : "pointer", background: SK, color: "#1a1030", fontFamily: F, fontSize: "0.76rem", fontWeight: 700, opacity: busy || !rut.trim() ? 0.6 : 1 }}>{busy ? "Dando de alta…" : "Dar de alta RUT"}</button>
               </div>
-              <label style={{ fontFamily: F, fontSize: "0.72rem", color: "#ccc", display: "flex", alignItems: "center", gap: 8, cursor: "pointer", margin: "8px 0 0" }}>
+              <label style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text2)", display: "flex", alignItems: "center", gap: 8, cursor: "pointer", margin: "8px 0 0" }}>
                 <input type="checkbox" checked={wantsFactura} onChange={(e) => setWantsFactura(e.target.checked)} disabled={disabled} />
                 Este local también emitirá facturas (33)
               </label>
-              <p style={{ fontFamily: F, fontSize: "0.64rem", color: "#777", margin: "6px 0 0" }}>Sandbox: basta el RUT; SharkPOS pone certificado y folios de prueba.</p>
+              <p style={{ fontFamily: F, fontSize: "0.64rem", color: "var(--adm-text3)", margin: "6px 0 0" }}>Sandbox: basta el RUT; SharkPOS pone certificado y folios de prueba.</p>
             </div>
           );
         }
@@ -337,9 +337,9 @@ function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: 
               <input value={pf.businessActivity || ""} onChange={(e) => setF("businessActivity", e.target.value)} placeholder="Giro" disabled={disabled} style={inp} />
             </div>
             <input value={pf.address || ""} onChange={(e) => setF("address", e.target.value)} placeholder="Dirección" disabled={disabled} style={inp} />
-            <select value={pf.locationRegion || ""} onChange={(e) => setF("locationRegion", e.target.value)} disabled={disabled} style={{ ...inp, color: pf.locationRegion ? "white" : "#777" }}>
+            <select value={pf.locationRegion || ""} onChange={(e) => setF("locationRegion", e.target.value)} disabled={disabled} style={{ ...inp, color: pf.locationRegion ? "var(--adm-text)" : "var(--adm-text3)" }}>
               <option value="" disabled>Región…</option>
-              {REGIONES_CHILE.map((reg) => <option key={reg} value={reg} style={{ color: "white", background: "#111" }}>{reg}</option>)}
+              {REGIONES_CHILE.map((reg) => <option key={reg} value={reg} style={{ color: "var(--adm-text)", background: "var(--adm-select-bg)" }}>{reg}</option>)}
             </select>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
               <input value={pf.commune || ""} onChange={(e) => setF("commune", e.target.value)} placeholder="Comuna" disabled={disabled} style={inp} />
@@ -353,31 +353,31 @@ function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: 
               <input value={pf.signerName || ""} onChange={(e) => setF("signerName", e.target.value)} placeholder="Nombre del firmante" disabled={disabled} style={inp} />
               <input value={pf.signerRut || ""} onChange={(e) => setF("signerRut", e.target.value)} placeholder="RUT del firmante" disabled={disabled} style={inp} />
             </div>
-            <label style={{ fontFamily: F, fontSize: "0.68rem", color: "#aaa", display: "grid", gap: 4 }}>
+            <label style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text2)", display: "grid", gap: 4 }}>
               Certificado digital (.pfx / .p12, ≤2 MB)
               <input type="file" accept=".pfx,.p12,application/x-pkcs12" onChange={(e) => { setCert(e.target.files?.[0] || null); setCertInfo(null); setCertMsg(null); }} disabled={disabled} style={{ ...inp, padding: 6 }} />
             </label>
             <input value={pf.certificatePassword || ""} onChange={(e) => setF("certificatePassword", e.target.value)} placeholder="Clave del certificado (.pfx — NO la del SII)" type="password" autoComplete="new-password" disabled={disabled} style={inp} />
-            <p style={{ fontFamily: F, fontSize: "0.62rem", color: "#777", margin: "-2px 0 0" }}>Es la contraseña del archivo del certificado digital, no la Clave Tributaria del SII (esa no se necesita).</p>
+            <p style={{ fontFamily: F, fontSize: "0.62rem", color: "var(--adm-text3)", margin: "-2px 0 0" }}>Es la contraseña del archivo del certificado digital, no la Clave Tributaria del SII (esa no se necesita).</p>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <button type="button" onClick={leerCertificado} disabled={disabled || !cert || !(pf.certificatePassword || "").trim() || certReading}
                 style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid rgba(96,165,250,0.4)", background: "rgba(96,165,250,0.08)", color: "#60a5fa", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: (disabled || !cert || certReading) ? "default" : "pointer", opacity: (!cert || !(pf.certificatePassword || "").trim()) ? 0.5 : 1 }}>
                 {certReading ? "Leyendo…" : "🔎 Leer datos del certificado"}
               </button>
-              <span style={{ fontFamily: F, fontSize: "0.62rem", color: "#777" }}>Rellena firmante y RUT desde el .pfx (local, no se sube).</span>
+              <span style={{ fontFamily: F, fontSize: "0.62rem", color: "var(--adm-text3)" }}>Rellena firmante y RUT desde el .pfx (local, no se sube).</span>
             </div>
             {certMsg && <p style={{ fontFamily: F, fontSize: "0.66rem", color: "#f87171", margin: 0 }}>⚠️ {certMsg}</p>}
             {certInfo && (
-              <div style={{ padding: "9px 11px", background: certInfo.expired ? "rgba(248,113,113,0.08)" : "rgba(74,222,128,0.07)", border: `1px solid ${certInfo.expired ? "rgba(248,113,113,0.35)" : "rgba(74,222,128,0.3)"}`, borderRadius: 9, fontFamily: F, fontSize: "0.7rem", color: "#cbd5e1", display: "grid", gap: 2 }}>
+              <div style={{ padding: "9px 11px", background: certInfo.expired ? "rgba(248,113,113,0.08)" : "rgba(74,222,128,0.07)", border: `1px solid ${certInfo.expired ? "rgba(248,113,113,0.35)" : "rgba(74,222,128,0.3)"}`, borderRadius: 9, fontFamily: F, fontSize: "0.7rem", color: "var(--adm-text2)", display: "grid", gap: 2 }}>
                 <div style={{ fontWeight: 700, color: certInfo.expired ? "#f87171" : "#4ade80" }}>{certInfo.expired ? "⚠️ Certificado VENCIDO" : "✓ Certificado leído (clave correcta)"}</div>
                 {certInfo.name && <div>Firmante: <strong>{certInfo.name}</strong></div>}
                 {certInfo.rut && <div>RUT firmante: <strong>{certInfo.rut}</strong></div>}
                 {certInfo.issuer && <div>Emisor: {certInfo.issuer}</div>}
                 {certInfo.validTo && <div>Vigente hasta: {certInfo.validTo}</div>}
-                <div style={{ color: "#888", marginTop: 2 }}>Completé firmante y RUT. El RUT de la empresa, razón social, giro, dirección y resolución no vienen en el certificado — llénalos a mano.</div>
+                <div style={{ color: "var(--adm-text3)", marginTop: 2 }}>Completé firmante y RUT. El RUT de la empresa, razón social, giro, dirección y resolución no vienen en el certificado — llénalos a mano.</div>
               </div>
             )}
-            <label style={{ fontFamily: F, fontSize: "0.72rem", color: "#ccc", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+            <label style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text2)", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
               <input type="checkbox" checked={wantsFactura} onChange={(e) => setWantsFactura(e.target.checked)} disabled={disabled} />
               Este local también emitirá <strong>facturas (33)</strong> — pide folios 33 (requiere que tu contrato las incluya)
             </label>
@@ -388,11 +388,11 @@ function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: 
 
       {registered && (
         <div style={{ marginTop: 8, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-          <label style={{ fontFamily: F, fontSize: "0.72rem", color: "#ccc", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+          <label style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text2)", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
             <input type="checkbox" checked={!!selected.facturaEnabled} onChange={toggleFactura} />
             Emitir facturas (33) en el POS
           </label>
-          <button onClick={desvincular} disabled={busy} style={{ padding: "4px 10px", borderRadius: 8, border: "1px solid #3a2a2a", background: "transparent", color: "#d88", fontFamily: F, fontSize: "0.68rem", cursor: "pointer" }}>Desvincular RUT</button>
+          <button onClick={desvincular} disabled={busy} style={{ padding: "4px 10px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "transparent", color: "#d88", fontFamily: F, fontSize: "0.68rem", cursor: "pointer" }}>Desvincular RUT</button>
         </div>
       )}
 
@@ -558,7 +558,7 @@ export default function AdminLocales() {
   if (selected) return (
     <div style={{ maxWidth: 600 }}>
       <button onClick={() => setSelected(null)} style={{ background: "none", border: "none", color: "#F4A623", fontFamily: F, fontSize: "0.85rem", cursor: "pointer", marginBottom: 20 }}>&larr; Volver a locales</button>
-      <div style={{ background: "#1A1A1A", border: "1px solid #2A2A2A", borderRadius: 16, padding: 24 }}>
+      <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: 24, boxShadow: "var(--adm-card-shadow)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 20 }}>
           {selected.logoUrl ? (
             <img src={selected.logoUrl} alt="" style={{ width: 48, height: 48, borderRadius: "50%", objectFit: "cover" }} />
@@ -566,14 +566,14 @@ export default function AdminLocales() {
             <div style={{ width: 48, height: 48, borderRadius: "50%", background: "#F4A623", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 700, color: "#0a0a0a" }}>{selected.name.charAt(0)}</div>
           )}
           <div>
-            <h2 style={{ fontFamily: F, fontSize: "1.3rem", color: "white", margin: 0 }}>{selected.name}</h2>
-            <p style={{ fontFamily: F, fontSize: "0.8rem", color: "#888", margin: 0 }}>/{selected.slug}</p>
-            {selected.owner && <p style={{ fontFamily: F, fontSize: "0.72rem", color: "#aaa", margin: "2px 0 0" }}>{selected.owner.name} · {selected.owner.email}</p>}
+            <h2 style={{ fontFamily: F, fontSize: "1.3rem", color: "var(--adm-text)", margin: 0 }}>{selected.name}</h2>
+            <p style={{ fontFamily: F, fontSize: "0.8rem", color: "var(--adm-text3)", margin: 0 }}>/{selected.slug}</p>
+            {selected.owner && <p style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text2)", margin: "2px 0 0" }}>{selected.owner.name} · {selected.owner.email}</p>}
           </div>
           <div style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
             <span style={{ fontSize: "0.7rem", padding: "3px 10px", borderRadius: 20,
               background: selected.plan === "PREMIUM" ? "rgba(124,58,237,0.1)" : selected.plan === "GOLD" ? "rgba(244,166,35,0.1)" : "rgba(255,255,255,0.06)",
-              color: selected.plan === "PREMIUM" ? "#c084fc" : selected.plan === "GOLD" ? "#F4A623" : "#888",
+              color: selected.plan === "PREMIUM" ? "#c084fc" : selected.plan === "GOLD" ? "#F4A623" : "var(--adm-text3)",
               border: `1px solid ${selected.plan === "PREMIUM" ? "rgba(124,58,237,0.2)" : selected.plan === "GOLD" ? "rgba(244,166,35,0.2)" : "rgba(255,255,255,0.1)"}`,
             }}>
               {selected.plan === "PREMIUM" ? "Premium" : selected.plan === "GOLD" ? "Gold" : "Free"}
@@ -591,9 +591,9 @@ export default function AdminLocales() {
             { label: "Sesiones", value: selected._count.sessions },
             { label: "Eventos", value: selected._count.statEvents },
           ].map(s => (
-            <div key={s.label} style={{ background: "#111", borderRadius: 10, padding: "12px 14px" }}>
+            <div key={s.label} style={{ background: "var(--adm-select-bg)", borderRadius: 10, padding: "12px 14px" }}>
               <p style={{ fontFamily: F, fontSize: "1.4rem", color: "#F4A623", margin: 0, fontWeight: 700 }}>{s.value}</p>
-              <p style={{ fontFamily: F, fontSize: "0.72rem", color: "#888", margin: 0 }}>{s.label}</p>
+              <p style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", margin: 0 }}>{s.label}</p>
             </div>
           ))}
         </div>
@@ -615,9 +615,9 @@ export default function AdminLocales() {
         {selected.ecommerceStoreConfig?.branchName && (
           <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 12px", marginBottom: 14, background: "rgba(74,222,128,0.06)", border: "1px solid rgba(74,222,128,0.25)", borderRadius: 10 }}>
             <span style={{ fontSize: "0.95rem" }}>🏷️</span>
-            <span style={{ fontFamily: F, fontSize: "0.8rem", color: "#ccc" }}>
+            <span style={{ fontFamily: F, fontSize: "0.8rem", color: "var(--adm-text2)" }}>
               Estás en la sucursal <strong style={{ color: "#4ade80" }}>{selected.ecommerceStoreConfig.branchName}</strong>
-              {selected.ecommerceStoreConfig.brandSlug && <span style={{ color: "#777" }}> · marca {selected.ecommerceStoreConfig.brandSlug}</span>}
+              {selected.ecommerceStoreConfig.brandSlug && <span style={{ color: "var(--adm-text3)" }}> · marca {selected.ecommerceStoreConfig.brandSlug}</span>}
             </span>
           </div>
         )}
@@ -632,13 +632,13 @@ export default function AdminLocales() {
             { id: "avanzado", label: "Avanzado" },
           ];
           return (
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 18, borderBottom: "1px solid #2A2A2A", paddingBottom: 12 }}>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 18, borderBottom: "1px solid var(--adm-card-border)", paddingBottom: 12 }}>
               {tabs.filter(t => !t.sup || isSuper).map(t => (
                 <button key={t.id} onClick={() => setDetailTab(t.id)} style={{
                   padding: "7px 14px", borderRadius: 8, border: "none", cursor: "pointer",
                   fontFamily: F, fontSize: "0.78rem", fontWeight: 700,
                   background: detailTab === t.id ? "#F4A623" : "rgba(255,255,255,0.05)",
-                  color: detailTab === t.id ? "#0a0a0a" : "#888",
+                  color: detailTab === t.id ? "#0a0a0a" : "var(--adm-text3)",
                 }}>{t.label}</button>
               ))}
             </div>
@@ -650,15 +650,15 @@ export default function AdminLocales() {
         {/* Editable fields */}
         <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
           <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "#999", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Nombre</label>
-            <input value={editName} onChange={e => setEditName(e.target.value)} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRadius: 8, color: "white", fontFamily: F, fontSize: "0.88rem", outline: "none", boxSizing: "border-box" }} />
+            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Nombre</label>
+            <input value={editName} onChange={e => setEditName(e.target.value)} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.88rem", outline: "none", boxSizing: "border-box" }} />
           </div>
           <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "#999", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Descripción</label>
-            <textarea value={editDesc} onChange={e => setEditDesc(e.target.value)} rows={2} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRadius: 8, color: "white", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box", resize: "vertical" }} />
+            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Descripción</label>
+            <textarea value={editDesc} onChange={e => setEditDesc(e.target.value)} rows={2} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box", resize: "vertical" }} />
           </div>
           <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "#999", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 6 }}>Logo</label>
+            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 6 }}>Logo</label>
             <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
               {selected.logoUrl ? (
                 <img src={selected.logoUrl} alt="Logo" style={{ width: 56, height: 56, borderRadius: "50%", objectFit: "cover" }} />
@@ -672,30 +672,30 @@ export default function AdminLocales() {
             </div>
           </div>
           <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "#999", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Teléfono</label>
-            <input value={editPhone} onChange={e => setEditPhone(e.target.value)} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRadius: 8, color: "white", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} placeholder="+56 2 1234 5678" />
+            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Teléfono</label>
+            <input value={editPhone} onChange={e => setEditPhone(e.target.value)} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} placeholder="+56 2 1234 5678" />
           </div>
           <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "#999", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>WhatsApp</label>
-            <input value={editWhatsapp} onChange={e => setEditWhatsapp(e.target.value)} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRadius: 8, color: "white", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} placeholder="+56 9 1234 5678" />
+            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>WhatsApp</label>
+            <input value={editWhatsapp} onChange={e => setEditWhatsapp(e.target.value)} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} placeholder="+56 9 1234 5678" />
           </div>
           <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "#999", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Instagram</label>
+            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Instagram</label>
             <div style={{ display: "flex", alignItems: "center" }}>
-              <span style={{ padding: "8px 10px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRight: "none", borderRadius: "8px 0 0 8px", color: "#999", fontFamily: F, fontSize: "0.82rem" }}>@</span>
-              <input value={editInstagram} onChange={e => setEditInstagram(e.target.value.replace(/^@/, ""))} style={{ flex: 1, padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRadius: "0 8px 8px 0", color: "white", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} placeholder="tu_usuario" />
+              <span style={{ padding: "8px 10px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRight: "none", borderRadius: "8px 0 0 8px", color: "var(--adm-text3)", fontFamily: F, fontSize: "0.82rem" }}>@</span>
+              <input value={editInstagram} onChange={e => setEditInstagram(e.target.value.replace(/^@/, ""))} style={{ flex: 1, padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: "0 8px 8px 0", color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} placeholder="tu_usuario" />
             </div>
           </div>
           <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "#999", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Sitio web</label>
-            <input value={editWebsite} onChange={e => setEditWebsite(e.target.value)} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRadius: 8, color: "white", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} placeholder="https://tu-sitio.cl" />
+            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Sitio web</label>
+            <input value={editWebsite} onChange={e => setEditWebsite(e.target.value)} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} placeholder="https://tu-sitio.cl" />
           </div>
           <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "#999", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Dirección</label>
-            <input value={editAddress} onChange={e => setEditAddress(e.target.value)} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRadius: 8, color: "white", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} placeholder="Av. Providencia 1234, Santiago" />
+            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Dirección</label>
+            <input value={editAddress} onChange={e => setEditAddress(e.target.value)} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} placeholder="Av. Providencia 1234, Santiago" />
           </div>
           <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "#999", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 6 }}>Tipo de local</label>
+            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 6 }}>Tipo de local</label>
             <div style={{ display: "flex", gap: 6 }}>
               {[
                 { value: "OMNIVORE", label: "Carnívoro", icon: "🍖" },
@@ -706,7 +706,7 @@ export default function AdminLocales() {
                   flex: 1, padding: "8px 6px", borderRadius: 8, border: "none", cursor: "pointer",
                   fontFamily: F, fontSize: "0.75rem", fontWeight: 600,
                   background: editDietType === opt.value ? (opt.value === "OMNIVORE" ? "rgba(139,90,43,0.2)" : "rgba(74,222,128,0.15)") : "rgba(255,255,255,0.04)",
-                  color: editDietType === opt.value ? (opt.value === "OMNIVORE" ? "#c9935a" : "#4ade80") : "#999",
+                  color: editDietType === opt.value ? (opt.value === "OMNIVORE" ? "#c9935a" : "#4ade80") : "var(--adm-text3)",
                 }}>
                   {opt.icon} {opt.label}
                 </button>
@@ -714,7 +714,7 @@ export default function AdminLocales() {
             </div>
           </div>
           <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "#999", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 6 }}>Idiomas de la carta</label>
+            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 6 }}>Idiomas de la carta</label>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {[
                 { code: "es", label: "Español", flag: "🇪🇸" },
@@ -732,7 +732,7 @@ export default function AdminLocales() {
                     padding: "8px 12px", borderRadius: 8, border: "none", cursor: isEs ? "default" : "pointer",
                     fontFamily: F, fontSize: "0.75rem", fontWeight: 600,
                     background: isOn ? "rgba(127,191,220,0.15)" : "rgba(255,255,255,0.04)",
-                    color: isOn ? "#7fbfdc" : "#999",
+                    color: isOn ? "#7fbfdc" : "var(--adm-text3)",
                     opacity: isEs ? 0.7 : 1,
                   }}>
                     {lang.flag} {lang.label}
@@ -740,14 +740,14 @@ export default function AdminLocales() {
                 );
               })}
             </div>
-            <p style={{ fontFamily: F, fontSize: "0.62rem", color: "#999", margin: "6px 0 0" }}>Español siempre activo. Los demás se pueden activar o desactivar.</p>
+            <p style={{ fontFamily: F, fontSize: "0.62rem", color: "var(--adm-text3)", margin: "6px 0 0" }}>Español siempre activo. Los demás se pueden activar o desactivar.</p>
           </div>
           <button onClick={saveChanges} disabled={saving} style={{ padding: "12px", background: saved ? "rgba(74,222,128,0.15)" : "#F4A623", color: saved ? "#4ade80" : "#0a0a0a", border: "none", borderRadius: 10, fontFamily: F, fontSize: "0.88rem", fontWeight: 700, cursor: "pointer", marginTop: 6 }}>
             {saving ? "Guardando..." : saved ? "✓ Guardado" : "Guardar cambios"}
           </button>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: "0.85rem", fontFamily: F, color: "#aaa" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: "0.85rem", fontFamily: F, color: "var(--adm-text2)" }}>
           <p style={{ margin: 0 }}>Tema: {selected.cartaTheme}</p>
           <div style={{ display: "flex", alignItems: "center", gap: 8, margin: 0 }}>
             <span>Modo:</span>
@@ -770,7 +770,7 @@ export default function AdminLocales() {
                     flex: 1, padding: "4px 0", borderRadius: 6, border: "none", cursor: "pointer",
                     fontFamily: F, fontSize: "0.72rem", fontWeight: 600, position: "relative", zIndex: 1,
                     background: "transparent",
-                    color: (selected.cartaColorMode || "LIGHT") === m ? "#0a0a0a" : "#888",
+                    color: (selected.cartaColorMode || "LIGHT") === m ? "#0a0a0a" : "var(--adm-text3)",
                     transition: "color 0.2s",
                   }}
                 >
@@ -798,7 +798,7 @@ export default function AdminLocales() {
                     padding: "4px 10px", borderRadius: 6, border: "none", cursor: "pointer",
                     fontFamily: F, fontSize: "0.72rem", fontWeight: 600,
                     background: (selected.cartaAccentColor || null) === c.value ? c.color : "rgba(255,255,255,0.06)",
-                    color: (selected.cartaAccentColor || null) === c.value ? "#fff" : "#888",
+                    color: (selected.cartaAccentColor || null) === c.value ? "#fff" : "var(--adm-text3)",
                   }}
                 >
                   {c.label}
@@ -826,7 +826,7 @@ export default function AdminLocales() {
                     padding: "4px 10px", borderRadius: 6, border: "none", cursor: "pointer",
                     fontFamily: F, fontSize: "0.72rem", fontWeight: 600,
                     background: (selected.defaultView || "premium") === v.value ? "#F4A623" : "rgba(255,255,255,0.06)",
-                    color: (selected.defaultView || "premium") === v.value ? "#0a0a0a" : "#888",
+                    color: (selected.defaultView || "premium") === v.value ? "#0a0a0a" : "var(--adm-text3)",
                   }}
                 >
                   {v.label}
@@ -854,7 +854,7 @@ export default function AdminLocales() {
                     padding: "4px 10px", borderRadius: 6, border: "none", cursor: "pointer",
                     fontFamily: F, fontSize: "0.72rem", fontWeight: 600,
                     background: (selected.plan || "PREMIUM") === p.value ? p.bg : "rgba(255,255,255,0.06)",
-                    color: (selected.plan || "PREMIUM") === p.value ? p.color : "#888",
+                    color: (selected.plan || "PREMIUM") === p.value ? p.color : "var(--adm-text3)",
                     transition: "all 0.15s ease",
                   }}
                 >
@@ -863,7 +863,7 @@ export default function AdminLocales() {
               ))}
             </div>
           </div>
-          <p style={{ margin: 0 }}>Owner: {selected.owner ? `${selected.owner.name} (${selected.owner.email})` : <span style={{ color: "#999" }}>Sin asignar</span>}</p>
+          <p style={{ margin: 0 }}>Owner: {selected.owner ? `${selected.owner.name} (${selected.owner.email})` : <span style={{ color: "var(--adm-text3)" }}>Sin asignar</span>}</p>
           <p style={{ margin: 0 }}>Creado: {new Date(selected.createdAt).toLocaleDateString("es-CL")}</p>
         </div>
 
@@ -879,7 +879,7 @@ export default function AdminLocales() {
               🔑 Entrar como owner
             </button>
           )}
-          <button onClick={() => { navigator.clipboard.writeText(`https://quierocomer.com/qr/generar/${selected.slug}`); setQrModalOpen(true); }} style={{ flex: 1, minWidth: "45%", padding: "10px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRadius: 10, color: "white", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>📱 Generar QR</button>
+          <button onClick={() => { navigator.clipboard.writeText(`https://quierocomer.com/qr/generar/${selected.slug}`); setQrModalOpen(true); }} style={{ flex: 1, minWidth: "45%", padding: "10px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 10, color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>📱 Generar QR</button>
           <a href={`/qr/${selected.slug}?mesa=demo&demo=true`} target="_blank" style={{ flex: 1, minWidth: "45%", padding: "10px", background: "rgba(127,191,220,0.1)", border: "1px solid rgba(127,191,220,0.2)", borderRadius: 10, color: "#7fbfdc", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, textAlign: "center", textDecoration: "none" }}>🔔 Demo Garzón</a>
           <a href={`/qr/admin/garzon/${selected.slug}`} target="_blank" style={{ flex: 1, minWidth: "45%", padding: "10px", background: "rgba(74,222,128,0.1)", border: "1px solid rgba(74,222,128,0.2)", borderRadius: 10, color: "#4ade80", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, textAlign: "center", textDecoration: "none" }}>📱 Panel Garzón</a>
           <button onClick={() => { toggleActive(selected); setSelected({ ...selected, isActive: !selected.isActive }); }} style={{ flex: 1, padding: "10px", background: selected.isActive ? "rgba(255,100,100,0.1)" : "rgba(74,222,128,0.1)", border: `1px solid ${selected.isActive ? "rgba(255,100,100,0.2)" : "rgba(74,222,128,0.2)"}`, borderRadius: 10, color: selected.isActive ? "#ff6b6b" : "#4ade80", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
@@ -888,12 +888,12 @@ export default function AdminLocales() {
         </div>
 
         {/* Inline QR */}
-        <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "16px", background: "rgba(255,255,255,0.02)", border: "1px solid #2A2A2A", borderRadius: 12, marginTop: 16 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "16px", background: "rgba(255,255,255,0.02)", border: "1px solid var(--adm-card-border)", borderRadius: 12, marginTop: 16 }}>
           <div style={{ background: "white", borderRadius: 10, padding: 8, flexShrink: 0 }}>
             <QRCodeCanvas value={`https://quierocomer.com/qr/${selected.slug}`} size={80} level="H" />
           </div>
           <div>
-            <p style={{ fontFamily: F, fontSize: "0.75rem", color: "#888", margin: "0 0 4px" }}>QR de la carta</p>
+            <p style={{ fontFamily: F, fontSize: "0.75rem", color: "var(--adm-text3)", margin: "0 0 4px" }}>QR de la carta</p>
             <p style={{ fontFamily: F, fontSize: "0.78rem", color: "#F4A623", margin: 0, wordBreak: "break-all" }}>quierocomer.com/qr/{selected.slug}</p>
           </div>
         </div>
@@ -911,10 +911,10 @@ export default function AdminLocales() {
         {/* ═══ TAB: PILARES ═══ */}
         {detailTab === "pilares" && (<>
         {/* Toggle garzón */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: "rgba(255,255,255,0.02)", border: "1px solid #2A2A2A", borderRadius: 12, marginTop: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: "rgba(255,255,255,0.02)", border: "1px solid var(--adm-card-border)", borderRadius: 12, marginTop: 12 }}>
           <div>
-            <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: "white", margin: 0 }}>🔔 Campanita garzón</p>
-            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "2px 0 0" }}>{selected.waiterPanelActive ? "Visible en la carta" : "Desactivada"}</p>
+            <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: "var(--adm-text)", margin: 0 }}>🔔 Campanita garzón</p>
+            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0" }}>{selected.waiterPanelActive ? "Visible en la carta" : "Desactivada"}</p>
           </div>
           <button
             onClick={async () => {
@@ -939,10 +939,10 @@ export default function AdminLocales() {
         </div>
 
         {/* Toggle bonificado */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: selected.billingExempt ? "rgba(255,214,0,0.05)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.billingExempt ? "rgba(255,214,0,0.3)" : "#2A2A2A"}`, borderRadius: 12, marginTop: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: selected.billingExempt ? "rgba(255,214,0,0.05)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.billingExempt ? "rgba(255,214,0,0.3)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
           <div style={{ flex: 1 }}>
-            <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.billingExempt ? "#FFD600" : "white", margin: 0 }}>🎁 Plan bonificado</p>
-            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "2px 0 0", lineHeight: 1.4 }}>
+            <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.billingExempt ? "#FFD600" : "var(--adm-text)", margin: 0 }}>🎁 Plan bonificado</p>
+            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
               {selected.billingExempt
                 ? "Sin cobro · Disfruta funciones del plan sin pagar"
                 : "Pago normal — el dueño paga su plan via Flow"}
@@ -978,10 +978,10 @@ export default function AdminLocales() {
         </div>
 
         {/* Toggle demo */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: selected.isDemo ? "rgba(127,191,220,0.05)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.isDemo ? "rgba(127,191,220,0.3)" : "#2A2A2A"}`, borderRadius: 12, marginTop: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: selected.isDemo ? "rgba(127,191,220,0.05)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.isDemo ? "rgba(127,191,220,0.3)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
           <div style={{ flex: 1 }}>
-            <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.isDemo ? "#7fbfdc" : "white", margin: 0 }}>🧪 Local demo</p>
-            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "2px 0 0", lineHeight: 1.4 }}>
+            <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.isDemo ? "#7fbfdc" : "var(--adm-text)", margin: 0 }}>🧪 Local demo</p>
+            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
               {selected.isDemo
                 ? "Este local se muestra como demo · Onboarding activado"
                 : "Local normal — sin modo demo"}
@@ -1014,10 +1014,10 @@ export default function AdminLocales() {
 
         {/* Toggle Ecommerce (pilar nuevo) — super-admin only */}
         {isSuper && detailTab === "pilares" && (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: selected.ecommerceEnabled ? "rgba(167,139,250,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.ecommerceEnabled ? "rgba(167,139,250,0.35)" : "#2A2A2A"}`, borderRadius: 12, marginTop: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: selected.ecommerceEnabled ? "rgba(167,139,250,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.ecommerceEnabled ? "rgba(167,139,250,0.35)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
             <div style={{ flex: 1 }}>
-              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.ecommerceEnabled ? "#a78bfa" : "white", margin: 0 }}>🚀 Ecommerce <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#a78bfa", background: "rgba(167,139,250,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>BETA</span></p>
-              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "2px 0 0", lineHeight: 1.4 }}>
+              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.ecommerceEnabled ? "#a78bfa" : "var(--adm-text)", margin: 0 }}>🚀 Ecommerce <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#a78bfa", background: "rgba(167,139,250,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>BETA</span></p>
+              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
                 {selected.ecommerceEnabled
                   ? "Pilar activo · el menú Ecommerce aparece en el panel del local"
                   : "Tienda online tipo Servio con pago real y delivery — solo locales de prueba"}
@@ -1136,11 +1136,11 @@ export default function AdminLocales() {
 
         {/* Toggle Centro de pedidos (pilar de despacho/operación) — super-admin only */}
         {isSuper && detailTab === "pilares" && (
-          <div style={{ padding: "14px 16px", background: selected.centroPedidosEnabled ? "rgba(251,146,60,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.centroPedidosEnabled ? "rgba(251,146,60,0.35)" : "#2A2A2A"}`, borderRadius: 12, marginTop: 8 }}>
+          <div style={{ padding: "14px 16px", background: selected.centroPedidosEnabled ? "rgba(251,146,60,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.centroPedidosEnabled ? "rgba(251,146,60,0.35)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ flex: 1 }}>
-              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.centroPedidosEnabled ? "#fb923c" : "white", margin: 0 }}>📋 Centro de pedidos <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#fb923c", background: "rgba(251,146,60,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>BETA</span></p>
-              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "2px 0 0", lineHeight: 1.4 }}>
+              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.centroPedidosEnabled ? "#fb923c" : "var(--adm-text)", margin: 0 }}>📋 Centro de pedidos <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#fb923c", background: "rgba(251,146,60,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>BETA</span></p>
+              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
                 {selected.centroPedidosEnabled
                   ? "Pilar activo · el menú Centro de pedidos aparece en el panel del local"
                   : "Ingesta y gestión de pedidos del POS (Toteat) por etapa"}
@@ -1173,11 +1173,11 @@ export default function AdminLocales() {
 
         {/* Toggle POS / Punto de venta (pilar de caja) — super-admin only */}
         {isSuper && detailTab === "pilares" && (
-          <div style={{ padding: "14px 16px", background: selected.posEnabled ? "rgba(59,130,246,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.posEnabled ? "rgba(59,130,246,0.35)" : "#2A2A2A"}`, borderRadius: 12, marginTop: 8 }}>
+          <div style={{ padding: "14px 16px", background: selected.posEnabled ? "rgba(59,130,246,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.posEnabled ? "rgba(59,130,246,0.35)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ flex: 1 }}>
-              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.posEnabled ? "#3b82f6" : "white", margin: 0 }}>🧾 Punto de venta (POS) <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#3b82f6", background: "rgba(59,130,246,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>BETA</span></p>
-              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "2px 0 0", lineHeight: 1.4 }}>
+              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.posEnabled ? "#3b82f6" : "var(--adm-text)", margin: 0 }}>🧾 Punto de venta (POS) <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#3b82f6", background: "rgba(59,130,246,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>BETA</span></p>
+              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
                 {selected.posEnabled
                   ? "Pilar activo · el acceso al POS aparece en el panel del local"
                   : "Caja en mostrador: mesas, retiros, delivery y cobro"}
@@ -1216,11 +1216,11 @@ export default function AdminLocales() {
 
         {/* Toggle Módulo APP (panel: Resumen + Notificaciones) — super-admin only. Solo locales con app móvil. */}
         {isSuper && detailTab === "pilares" && (
-          <div style={{ padding: "14px 16px", background: selected.appEnabled ? "rgba(99,102,241,0.08)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.appEnabled ? "rgba(99,102,241,0.4)" : "#2A2A2A"}`, borderRadius: 12, marginTop: 8 }}>
+          <div style={{ padding: "14px 16px", background: selected.appEnabled ? "rgba(99,102,241,0.08)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.appEnabled ? "rgba(99,102,241,0.4)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ flex: 1 }}>
-              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.appEnabled ? "#818cf8" : "white", margin: 0 }}>📱 APP <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#818cf8", background: "rgba(99,102,241,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>BETA</span></p>
-              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "2px 0 0", lineHeight: 1.4 }}>
+              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.appEnabled ? "#818cf8" : "var(--adm-text)", margin: 0 }}>📱 APP <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#818cf8", background: "rgba(99,102,241,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>BETA</span></p>
+              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
                 {selected.appEnabled
                   ? "Módulo activo · menú APP (Resumen de KPIs + Notificaciones) en el panel del local"
                   : "Solo para locales con app móvil: KPIs de la app y envío de notificaciones push"}
@@ -1267,11 +1267,11 @@ export default function AdminLocales() {
         {isSuper && detailTab === "pilares" && (() => {
           const visible = !selected.orderingNavHidden;
           return (
-          <div style={{ padding: "14px 16px", background: visible ? "rgba(99,102,241,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${visible ? "rgba(99,102,241,0.35)" : "#2A2A2A"}`, borderRadius: 12, marginTop: 8 }}>
+          <div style={{ padding: "14px 16px", background: visible ? "rgba(99,102,241,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${visible ? "rgba(99,102,241,0.35)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ flex: 1 }}>
-              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: visible ? "#818cf8" : "white", margin: 0 }}>🛒 Pedidos por WhatsApp (menú)</p>
-              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "2px 0 0", lineHeight: 1.4 }}>
+              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: visible ? "#818cf8" : "var(--adm-text)", margin: 0 }}>🛒 Pedidos por WhatsApp (menú)</p>
+              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
                 {visible
                   ? "Visible en el sidebar del local (módulo legacy pedir-online)"
                   : "Oculto del sidebar del local"}
@@ -1305,11 +1305,11 @@ export default function AdminLocales() {
 
         {/* Toggle Bodega (pilar de inventario) — super-admin only */}
         {isSuper && detailTab === "pilares" && (
-          <div style={{ padding: "14px 16px", background: selected.bodegaEnabled ? "rgba(45,212,191,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.bodegaEnabled ? "rgba(45,212,191,0.35)" : "#2A2A2A"}`, borderRadius: 12, marginTop: 8 }}>
+          <div style={{ padding: "14px 16px", background: selected.bodegaEnabled ? "rgba(45,212,191,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.bodegaEnabled ? "rgba(45,212,191,0.35)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ flex: 1 }}>
-              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.bodegaEnabled ? "#2dd4bf" : "white", margin: 0 }}>📦 Bodega <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#2dd4bf", background: "rgba(45,212,191,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>BETA</span></p>
-              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "2px 0 0", lineHeight: 1.4 }}>
+              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.bodegaEnabled ? "#2dd4bf" : "var(--adm-text)", margin: 0 }}>📦 Bodega <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#2dd4bf", background: "rgba(45,212,191,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>BETA</span></p>
+              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
                 {selected.bodegaEnabled
                   ? "Pilar activo · el menú Bodega aparece en el panel del local"
                   : "Gestión de inventario e insumos — solo locales de prueba"}
@@ -1361,37 +1361,37 @@ export default function AdminLocales() {
             };
             return (
               <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid rgba(45,212,191,0.2)" }}>
-                <p style={{ fontFamily: F, fontSize: "0.7rem", fontWeight: 600, color: "#bbb", margin: "0 0 6px" }}>Inventario / bodega compartida</p>
+                <p style={{ fontFamily: F, fontSize: "0.7rem", fontWeight: 600, color: "var(--adm-text2)", margin: "0 0 6px" }}>Inventario / bodega compartida</p>
                 {sharedWith ? (
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, background: "rgba(45,212,191,0.08)", border: "1px solid rgba(45,212,191,0.3)", borderRadius: 8, padding: "8px 10px" }}>
                     <span style={{ fontFamily: F, fontSize: "0.78rem", color: "#2dd4bf" }}>
                       Comparte bodega con <strong>{sharedWith.name}</strong> — stock único (compras/conteos/mermas afectan el mismo inventario).
                     </span>
-                    <button onClick={() => share(null)} style={{ flexShrink: 0, padding: "5px 10px", borderRadius: 7, border: "1px solid #2A2A2A", background: "transparent", color: "#bbb", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}>Separar</button>
+                    <button onClick={() => share(null)} style={{ flexShrink: 0, padding: "5px 10px", borderRadius: 7, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}>Separar</button>
                   </div>
                 ) : (
                   <>
-                    <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "0 0 6px", lineHeight: 1.4 }}>
+                    <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "0 0 6px", lineHeight: 1.4 }}>
                       Bodega propia. Para compartir stock con otro local, búscalo por nombre o correo del dueño (puede ser de otro dueño):
                     </p>
                     <input
                       value={bodegaSearch}
                       onChange={(e) => setBodegaSearch(e.target.value)}
                       placeholder="Buscar local para compartir bodega…"
-                      style={{ width: "100%", padding: "8px 10px", background: "#1A1A1A", border: "1px solid #2A2A2A", borderRadius: 8, color: "white", fontFamily: F, fontSize: "0.8rem", outline: "none", boxSizing: "border-box" }}
+                      style={{ width: "100%", padding: "8px 10px", background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.8rem", outline: "none", boxSizing: "border-box" }}
                     />
                     {q && matches.length > 0 && (
-                      <div style={{ marginTop: 6, border: "1px solid #2A2A2A", borderRadius: 8, overflow: "hidden" }}>
+                      <div style={{ marginTop: 6, border: "1px solid var(--adm-card-border)", borderRadius: 8, overflow: "hidden" }}>
                         {matches.map(s => (
-                          <button key={s.id} onClick={() => share(s.id)} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", width: "100%", textAlign: "left", padding: "7px 10px", background: "transparent", border: "none", borderBottom: "1px solid #222", color: "white", fontFamily: F, fontSize: "0.78rem", cursor: "pointer" }}>
+                          <button key={s.id} onClick={() => share(s.id)} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", width: "100%", textAlign: "left", padding: "7px 10px", background: "transparent", border: "none", borderBottom: "1px solid var(--adm-card-border)", color: "var(--adm-text)", fontFamily: F, fontSize: "0.78rem", cursor: "pointer" }}>
                             <span style={{ fontWeight: 600 }}>{s.name}{s.ecommerceStoreConfig?.branchName ? ` — ${s.ecommerceStoreConfig.branchName}` : ""}{s.bodegaId ? " · tiene bodega" : ""}</span>
-                            <span style={{ fontSize: "0.66rem", color: "#888" }}>/{s.slug} · {s.owner?.email || "sin dueño"}</span>
+                            <span style={{ fontSize: "0.66rem", color: "var(--adm-text3)" }}>/{s.slug} · {s.owner?.email || "sin dueño"}</span>
                           </button>
                         ))}
                       </div>
                     )}
                     {q && matches.length === 0 && (
-                      <p style={{ fontFamily: F, fontSize: "0.66rem", color: "#777", margin: "6px 0 0" }}>Sin resultados para “{bodegaSearch}”.</p>
+                      <p style={{ fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", margin: "6px 0 0" }}>Sin resultados para “{bodegaSearch}”.</p>
                     )}
                   </>
                 )}
@@ -1414,12 +1414,12 @@ export default function AdminLocales() {
 
       {handoffOpen && selected && (
         <div onClick={() => !handoffSubmitting && setHandoffOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: 16 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: "#1a1a1a", border: "1px solid #2A2A2A", borderRadius: 16, padding: 28, maxWidth: 460, width: "100%", maxHeight: "90vh", overflowY: "auto" }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: 28, boxShadow: "var(--adm-card-shadow)", maxWidth: 460, width: "100%", maxHeight: "90vh", overflowY: "auto" }}>
             {!handoffResult ? (
               <>
                 <h2 style={{ fontFamily: F, fontSize: "1.1rem", color: "#4ade80", margin: "0 0 6px" }}>🤝 Entregar al dueño</h2>
-                <p style={{ fontFamily: F, fontSize: "0.78rem", color: "#888", margin: "0 0 18px", lineHeight: 1.5 }}>
-                  Crea cuenta para el dueño de <strong style={{ color: "#fff" }}>{selected.name}</strong> y le manda email con sus credenciales y enlaces.
+                <p style={{ fontFamily: F, fontSize: "0.78rem", color: "var(--adm-text3)", margin: "0 0 18px", lineHeight: 1.5 }}>
+                  Crea cuenta para el dueño de <strong style={{ color: "var(--adm-text)" }}>{selected.name}</strong> y le manda email con sus credenciales y enlaces.
                 </p>
 
                 {handoffError && (
@@ -1430,15 +1430,15 @@ export default function AdminLocales() {
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 18 }}>
                   <div>
-                    <label style={{ display: "block", fontFamily: F, fontSize: "0.7rem", color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Plan que escogió el dueño *</label>
+                    <label style={{ display: "block", fontFamily: F, fontSize: "0.7rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Plan que escogió el dueño *</label>
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
                       {(["FREE", "GOLD", "PREMIUM"] as const).map((p) => {
                         const selected = handoffPlan === p;
                         const colors = p === "PREMIUM"
-                          ? { bg: selected ? "rgba(124,58,237,0.18)" : "rgba(255,255,255,0.04)", border: selected ? "rgba(124,58,237,0.6)" : "#2A2A2A", text: selected ? "#c4b5fd" : "#888" }
+                          ? { bg: selected ? "rgba(124,58,237,0.18)" : "rgba(255,255,255,0.04)", border: selected ? "rgba(124,58,237,0.6)" : "var(--adm-card-border)", text: selected ? "#c4b5fd" : "var(--adm-text3)" }
                           : p === "GOLD"
-                            ? { bg: selected ? "rgba(244,166,35,0.18)" : "rgba(255,255,255,0.04)", border: selected ? "rgba(244,166,35,0.6)" : "#2A2A2A", text: selected ? "#F4A623" : "#888" }
-                            : { bg: selected ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.04)", border: selected ? "rgba(255,255,255,0.4)" : "#2A2A2A", text: selected ? "#fff" : "#888" };
+                            ? { bg: selected ? "rgba(244,166,35,0.18)" : "rgba(255,255,255,0.04)", border: selected ? "rgba(244,166,35,0.6)" : "var(--adm-card-border)", text: selected ? "#F4A623" : "var(--adm-text3)" }
+                            : { bg: selected ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.04)", border: selected ? "rgba(255,255,255,0.4)" : "var(--adm-card-border)", text: selected ? "var(--adm-text)" : "var(--adm-text3)" };
                         return (
                           <button
                             key={p}
@@ -1455,28 +1455,28 @@ export default function AdminLocales() {
                         );
                       })}
                     </div>
-                    <p style={{ fontFamily: F, fontSize: "0.7rem", color: "#999", margin: "6px 0 0", lineHeight: 1.4 }}>
+                    <p style={{ fontFamily: F, fontSize: "0.7rem", color: "var(--adm-text3)", margin: "6px 0 0", lineHeight: 1.4 }}>
                       {handoffPlan === "FREE"
                         ? "Sin trial. Email simple sin urgencia."
                         : `Activa 7 días gratis. Email con instrucciones para inscribir tarjeta antes de que venza.`}
                     </p>
                   </div>
                   <div>
-                    <label style={{ display: "block", fontFamily: F, fontSize: "0.7rem", color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>Email del dueño *</label>
-                    <input value={handoffEmail} onChange={(e) => setHandoffEmail(e.target.value)} type="email" placeholder="dueno@restaurante.cl" style={{ width: "100%", padding: "10px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRadius: 8, color: "#fff", fontFamily: "monospace", fontSize: "0.85rem", outline: "none", boxSizing: "border-box" }} />
+                    <label style={{ display: "block", fontFamily: F, fontSize: "0.7rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>Email del dueño *</label>
+                    <input value={handoffEmail} onChange={(e) => setHandoffEmail(e.target.value)} type="email" placeholder="dueno@restaurante.cl" style={{ width: "100%", padding: "10px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: "monospace", fontSize: "0.85rem", outline: "none", boxSizing: "border-box" }} />
                   </div>
                   <div>
-                    <label style={{ display: "block", fontFamily: F, fontSize: "0.7rem", color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>Nombre *</label>
-                    <input value={handoffName} onChange={(e) => setHandoffName(e.target.value)} placeholder="Juan Pérez" style={{ width: "100%", padding: "10px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRadius: 8, color: "#fff", fontSize: "0.85rem", outline: "none", boxSizing: "border-box" }} />
+                    <label style={{ display: "block", fontFamily: F, fontSize: "0.7rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>Nombre *</label>
+                    <input value={handoffName} onChange={(e) => setHandoffName(e.target.value)} placeholder="Juan Pérez" style={{ width: "100%", padding: "10px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontSize: "0.85rem", outline: "none", boxSizing: "border-box" }} />
                   </div>
                   <div>
-                    <label style={{ display: "block", fontFamily: F, fontSize: "0.7rem", color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>WhatsApp (opcional)</label>
-                    <input value={handoffWhatsapp} onChange={(e) => setHandoffWhatsapp(e.target.value)} placeholder="+56 9 1234 5678" style={{ width: "100%", padding: "10px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRadius: 8, color: "#fff", fontSize: "0.85rem", outline: "none", boxSizing: "border-box" }} />
+                    <label style={{ display: "block", fontFamily: F, fontSize: "0.7rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>WhatsApp (opcional)</label>
+                    <input value={handoffWhatsapp} onChange={(e) => setHandoffWhatsapp(e.target.value)} placeholder="+56 9 1234 5678" style={{ width: "100%", padding: "10px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontSize: "0.85rem", outline: "none", boxSizing: "border-box" }} />
                   </div>
                 </div>
 
                 <div style={{ display: "flex", gap: 10 }}>
-                  <button onClick={() => setHandoffOpen(false)} disabled={handoffSubmitting} style={{ flex: 1, padding: "11px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRadius: 8, color: "#aaa", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
+                  <button onClick={() => setHandoffOpen(false)} disabled={handoffSubmitting} style={{ flex: 1, padding: "11px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text2)", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
                     Cancelar
                   </button>
                   <button
@@ -1516,18 +1516,18 @@ export default function AdminLocales() {
               <>
                 <h2 style={{ fontFamily: F, fontSize: "1.1rem", color: "#4ade80", margin: "0 0 18px", textAlign: "center" }}>✓ Local entregado</h2>
                 <div style={{ background: "rgba(74,222,128,0.08)", border: "1px solid rgba(74,222,128,0.25)", borderRadius: 12, padding: 14, marginBottom: 14 }}>
-                  <p style={{ fontFamily: F, fontSize: "0.82rem", color: "#fff", margin: "0 0 6px" }}>
+                  <p style={{ fontFamily: F, fontSize: "0.82rem", color: "var(--adm-text)", margin: "0 0 6px" }}>
                     {handoffResult.isPaidPlan
                       ? `Trial activo · ${handoffResult.plan === "PREMIUM" ? "Premium" : "Gold"}`
                       : "Plan Gratis activado"}
                   </p>
                   {handoffResult.isPaidPlan && handoffResult.trialEndsAt && (
-                    <p style={{ fontFamily: F, fontSize: "0.74rem", color: "#aaa", margin: 0 }}>
+                    <p style={{ fontFamily: F, fontSize: "0.74rem", color: "var(--adm-text2)", margin: 0 }}>
                       Vence: {new Date(handoffResult.trialEndsAt).toLocaleDateString("es-CL", { day: "numeric", month: "long", year: "numeric" })}
                     </p>
                   )}
                   {!handoffResult.isPaidPlan && (
-                    <p style={{ fontFamily: F, fontSize: "0.74rem", color: "#aaa", margin: 0 }}>
+                    <p style={{ fontFamily: F, fontSize: "0.74rem", color: "var(--adm-text2)", margin: 0 }}>
                       Sin trial. El dueño puede subir de plan cuando quiera desde su panel.
                     </p>
                   )}
@@ -1535,8 +1535,8 @@ export default function AdminLocales() {
                 {handoffResult.passwordGenerated && (
                   <div style={{ background: "rgba(255,214,0,0.06)", border: "1px solid rgba(255,214,0,0.2)", borderRadius: 12, padding: 14, marginBottom: 14 }}>
                     <p style={{ fontFamily: F, fontSize: "0.7rem", color: "#FFD600", margin: "0 0 6px", textTransform: "uppercase", letterSpacing: "0.5px" }}>Contraseña generada</p>
-                    <p style={{ fontFamily: "monospace", fontSize: "0.92rem", color: "#fff", margin: 0, wordBreak: "break-all" }}>{handoffResult.passwordGenerated}</p>
-                    <p style={{ fontFamily: F, fontSize: "0.7rem", color: "#888", margin: "8px 0 0" }}>Se la enviamos por email. Cópiala por si acaso.</p>
+                    <p style={{ fontFamily: "monospace", fontSize: "0.92rem", color: "var(--adm-text)", margin: 0, wordBreak: "break-all" }}>{handoffResult.passwordGenerated}</p>
+                    <p style={{ fontFamily: F, fontSize: "0.7rem", color: "var(--adm-text3)", margin: "8px 0 0" }}>Se la enviamos por email. Cópiala por si acaso.</p>
                   </div>
                 )}
                 <div style={{ background: handoffResult.emailSent ? "rgba(74,222,128,0.06)" : "rgba(255,100,100,0.08)", border: `1px solid ${handoffResult.emailSent ? "rgba(74,222,128,0.2)" : "rgba(255,100,100,0.25)"}`, borderRadius: 8, padding: "10px 12px", marginBottom: 18 }}>
@@ -1564,7 +1564,7 @@ export default function AdminLocales() {
           placeholder="Buscar local..."
           value={search}
           onChange={e => setSearch(e.target.value)}
-          style={{ flex: 1, minWidth: 0, padding: "10px 14px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRadius: 10, color: "white", fontFamily: F, fontSize: "0.85rem", outline: "none" }}
+          style={{ flex: 1, minWidth: 0, padding: "10px 14px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 10, color: "var(--adm-text)", fontFamily: F, fontSize: "0.85rem", outline: "none" }}
         />
         <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
           {(["todos", "activos", "inactivos", "sin_owner"] as const).map(f => (
@@ -1572,7 +1572,7 @@ export default function AdminLocales() {
               padding: "8px 14px", borderRadius: 8, border: "none", cursor: "pointer",
               fontFamily: F, fontSize: "0.75rem", fontWeight: 600,
               background: filter === f ? "#F4A623" : "rgba(255,255,255,0.05)",
-              color: filter === f ? "#0a0a0a" : "#888",
+              color: filter === f ? "#0a0a0a" : "var(--adm-text3)",
             }}>
               {f === "sin_owner" ? "Sin owner" : f.charAt(0).toUpperCase() + f.slice(1)}
             </button>
@@ -1586,7 +1586,7 @@ export default function AdminLocales() {
           padding: "7px 14px", borderRadius: 8, border: "none", cursor: "pointer",
           fontFamily: F, fontSize: "0.75rem", fontWeight: 600,
           background: bulkMode ? "rgba(239,68,68,0.12)" : "rgba(255,255,255,0.05)",
-          color: bulkMode ? "#ef4444" : "#888",
+          color: bulkMode ? "#ef4444" : "var(--adm-text3)",
         }}>
           {bulkMode ? "Cancelar selección" : "Seleccionar"}
         </button>
@@ -1595,7 +1595,7 @@ export default function AdminLocales() {
             <button onClick={toggleBulkAll} style={{
               padding: "7px 14px", borderRadius: 8, border: "none", cursor: "pointer",
               fontFamily: F, fontSize: "0.75rem", fontWeight: 600,
-              background: "rgba(255,255,255,0.05)", color: "#aaa",
+              background: "rgba(255,255,255,0.05)", color: "var(--adm-text2)",
             }}>
               {bulkSelected.size === filtered.length ? "Deseleccionar todos" : "Seleccionar todos"}
             </button>
@@ -1621,7 +1621,7 @@ export default function AdminLocales() {
                 style={{
                   width: 36, height: 36, borderRadius: 8, border: "none", cursor: "pointer",
                   background: bulkSelected.has(r.id) ? "rgba(239,68,68,0.15)" : "rgba(255,255,255,0.04)",
-                  color: bulkSelected.has(r.id) ? "#ef4444" : "#999",
+                  color: bulkSelected.has(r.id) ? "#ef4444" : "var(--adm-text3)",
                   display: "flex", alignItems: "center", justifyContent: "center",
                   fontSize: "1rem", flexShrink: 0, marginRight: 6,
                   transition: "all 0.15s",
@@ -1632,13 +1632,13 @@ export default function AdminLocales() {
             )}
             <button onClick={() => !bulkMode && setSelected(r)} style={{
               display: "flex", alignItems: "center", gap: 12, padding: "14px 16px",
-              background: bulkMode && bulkSelected.has(r.id) ? "rgba(239,68,68,0.04)" : "#1A1A1A",
-              border: `1px solid ${bulkMode && bulkSelected.has(r.id) ? "rgba(239,68,68,0.2)" : "#2A2A2A"}`,
+              background: bulkMode && bulkSelected.has(r.id) ? "rgba(239,68,68,0.04)" : "var(--adm-card)",
+              border: `1px solid ${bulkMode && bulkSelected.has(r.id) ? "rgba(239,68,68,0.2)" : "var(--adm-card-border)"}`,
               borderRadius: 12, cursor: bulkMode ? "default" : "pointer",
               width: "100%", textAlign: "left", transition: "border-color 0.2s",
             }}
               onMouseOver={e => !bulkMode && (e.currentTarget.style.borderColor = "rgba(244,166,35,0.3)")}
-              onMouseOut={e => (e.currentTarget.style.borderColor = bulkMode && bulkSelected.has(r.id) ? "rgba(239,68,68,0.2)" : "#2A2A2A")}
+              onMouseOut={e => (e.currentTarget.style.borderColor = bulkMode && bulkSelected.has(r.id) ? "rgba(239,68,68,0.2)" : "var(--adm-card-border)")}
             >
               {r.logoUrl ? (
                 <img src={r.logoUrl} alt="" style={{ width: 36, height: 36, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
@@ -1647,16 +1647,16 @@ export default function AdminLocales() {
               )}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <p style={{ fontFamily: F, fontSize: "0.92rem", color: "white", fontWeight: 600, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</p>
+                  <p style={{ fontFamily: F, fontSize: "0.92rem", color: "var(--adm-text)", fontWeight: 600, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</p>
                   {r.ecommerceStoreConfig?.branchName && <span style={{ fontSize: "0.58rem", padding: "1px 6px", borderRadius: 4, background: "rgba(74,222,128,0.12)", color: "#4ade80", fontFamily: F, fontWeight: 700, flexShrink: 0 }}>🏷️ {r.ecommerceStoreConfig.branchName}</span>}
                   {r.isDemo && <span style={{ fontSize: "0.58rem", padding: "1px 5px", borderRadius: 4, background: "rgba(127,191,220,0.12)", color: "#7fbfdc", fontFamily: F, fontWeight: 600 }}>DEMO</span>}
                 </div>
-                <p style={{ fontFamily: F, fontSize: "0.72rem", color: "#999", margin: 0 }}>/{r.slug} · {r._count.dishes} platos · {r._count.sessions} sesiones</p>
+                <p style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", margin: 0 }}>/{r.slug} · {r._count.dishes} platos · {r._count.sessions} sesiones</p>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
                 <span style={{ fontFamily: F, fontSize: "0.6rem", fontWeight: 600, padding: "2px 6px", borderRadius: 4,
                   background: r.plan === "PREMIUM" ? "rgba(124,58,237,0.15)" : r.plan === "GOLD" ? "rgba(244,166,35,0.15)" : "rgba(255,255,255,0.06)",
-                  color: r.plan === "PREMIUM" ? "#c084fc" : r.plan === "GOLD" ? "#F4A623" : "#999",
+                  color: r.plan === "PREMIUM" ? "#c084fc" : r.plan === "GOLD" ? "#F4A623" : "var(--adm-text3)",
                 }}>
                   {r.plan === "PREMIUM" ? "Premium" : r.plan === "GOLD" ? "Gold" : "Free"}
                 </span>
@@ -1666,7 +1666,7 @@ export default function AdminLocales() {
           </div>
         ))}
         {filtered.length === 0 && (
-          <p style={{ fontFamily: F, fontSize: "0.85rem", color: "#999", textAlign: "center", padding: 40 }}>No hay locales que coincidan</p>
+          <p style={{ fontFamily: F, fontSize: "0.85rem", color: "var(--adm-text3)", textAlign: "center", padding: 40 }}>No hay locales que coincidan</p>
         )}
       </div>
     </div>
@@ -1758,43 +1758,43 @@ function ToteatSection({ restaurant, onUpdate }: { restaurant: Restaurant; onUpd
   };
 
   return (
-    <div style={{ marginTop: 16, padding: "14px 16px", background: "rgba(255,255,255,0.02)", border: "1px solid #2A2A2A", borderRadius: 12 }}>
+    <div style={{ marginTop: 16, padding: "14px 16px", background: "rgba(255,255,255,0.02)", border: "1px solid var(--adm-card-border)", borderRadius: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }} onClick={() => setOpen(!open)}>
         <div>
-          <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 700, color: "#fff", margin: 0 }}>
-            🔌 Integración Toteat {isConfigured ? <span style={{ color: "#4ade80", fontSize: "0.7rem", marginLeft: 6 }}>● Conectado</span> : <span style={{ color: "#999", fontSize: "0.7rem", marginLeft: 6 }}>○ Sin configurar</span>}{hasWebhook && <span style={{ color: "#60a5fa", fontSize: "0.7rem", marginLeft: 6 }}>● Webhook de ingesta</span>}
+          <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>
+            🔌 Integración Toteat {isConfigured ? <span style={{ color: "#4ade80", fontSize: "0.7rem", marginLeft: 6 }}>● Conectado</span> : <span style={{ color: "var(--adm-text3)", fontSize: "0.7rem", marginLeft: 6 }}>○ Sin configurar</span>}{hasWebhook && <span style={{ color: "#60a5fa", fontSize: "0.7rem", marginLeft: 6 }}>● Webhook de ingesta</span>}
           </p>
           {isConfigured && (
-            <p style={{ fontFamily: F, fontSize: "0.7rem", color: "#888", margin: "2px 0 0" }}>
+            <p style={{ fontFamily: F, fontSize: "0.7rem", color: "var(--adm-text3)", margin: "2px 0 0" }}>
               {restaurant.toteatLastSyncAt ? `Última sincronización: ${new Date(restaurant.toteatLastSyncAt).toLocaleString("es-CL", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}` : "Sin sincronizar aún"}
             </p>
           )}
         </div>
-        <span style={{ color: "#999", fontSize: "0.8rem" }}>{open ? "▲" : "▼"}</span>
+        <span style={{ color: "var(--adm-text3)", fontSize: "0.8rem" }}>{open ? "▲" : "▼"}</span>
       </div>
 
       {open && (
-        <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid #2A2A2A", display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--adm-card-border)", display: "flex", flexDirection: "column", gap: 10 }}>
           {hasWebhook && (() => {
-            const codeStyle = { flex: 1, minWidth: 0, fontFamily: "monospace", fontSize: "0.68rem", color: "#bbb", background: "#111", padding: "6px 8px", borderRadius: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" as const };
-            const btnStyle = { flexShrink: 0, padding: "6px 10px", borderRadius: 6, border: "1px solid #333", background: "transparent", color: "#aaa", fontFamily: F, fontSize: "0.68rem", fontWeight: 600, cursor: "pointer" };
+            const codeStyle = { flex: 1, minWidth: 0, fontFamily: "monospace", fontSize: "0.68rem", color: "var(--adm-text2)", background: "var(--adm-select-bg)", padding: "6px 8px", borderRadius: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" as const };
+            const btnStyle = { flexShrink: 0, padding: "6px 10px", borderRadius: 6, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", fontFamily: F, fontSize: "0.68rem", fontWeight: 600, cursor: "pointer" };
             const secret = restaurant.toteatWebhookSecret || "";
             const maskedSecret = secret.length > 6 ? `${"•".repeat(Math.max(4, secret.length - 4))}${secret.slice(-4)}` : "••••";
             return (
               <div style={{ padding: "10px 12px", background: "rgba(96,165,250,0.05)", border: "1px solid rgba(96,165,250,0.25)", borderRadius: 10, display: "flex", flexDirection: "column", gap: 8 }}>
                 <div>
                   <p style={{ fontFamily: F, fontSize: "0.76rem", fontWeight: 700, color: "#cfe3ff", margin: 0 }}>🔑 Webhook de ingesta de pedidos</p>
-                  <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#8aa", margin: "2px 0 0", lineHeight: 1.4 }}>Toteat (o la fuente externa) postea los pedidos a esta URL y autentica con el token. Resuelve el local por el token (es único).</p>
+                  <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>Toteat (o la fuente externa) postea los pedidos a esta URL y autentica con el token. Resuelve el local por el token (es único).</p>
                 </div>
                 <div>
-                  <span style={{ fontFamily: F, fontSize: "0.62rem", color: "#789" }}>URL del webhook</span>
+                  <span style={{ fontFamily: F, fontSize: "0.62rem", color: "var(--adm-text3)" }}>URL del webhook</span>
                   <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 3 }}>
                     <code style={codeStyle}>{WEBHOOK_URL}</code>
                     <button onClick={() => copyTo(WEBHOOK_URL, "url")} style={btnStyle}>{copied === "url" ? "✓" : "Copiar"}</button>
                   </div>
                 </div>
                 <div>
-                  <span style={{ fontFamily: F, fontSize: "0.62rem", color: "#789" }}>Token (header <code>x-webhook-token</code> / <code>Authorization</code> / <code>?token=</code>)</span>
+                  <span style={{ fontFamily: F, fontSize: "0.62rem", color: "var(--adm-text3)" }}>Token (header <code>x-webhook-token</code> / <code>Authorization</code> / <code>?token=</code>)</span>
                   <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 3 }}>
                     <code style={codeStyle}>{showSecret ? secret : maskedSecret}</code>
                     <button onClick={() => setShowSecret((v) => !v)} style={btnStyle}>{showSecret ? "Ocultar" : "Mostrar"}</button>
@@ -1806,14 +1806,14 @@ function ToteatSection({ restaurant, onUpdate }: { restaurant: Restaurant; onUpd
             );
           })()}
           {!editing && isConfigured ? (
-            <div style={{ fontFamily: F, fontSize: "0.78rem", color: "#aaa" }}>
-              <p style={{ margin: 0 }}><span style={{ color: "#999" }}>Restaurant ID (xir):</span> {restaurant.toteatRestaurantId}</p>
-              <p style={{ margin: "4px 0 0" }}><span style={{ color: "#999" }}>Local ID (xil):</span> {restaurant.toteatLocalId}</p>
-              <p style={{ margin: "4px 0 0" }}><span style={{ color: "#999" }}>User ID (xiu):</span> {restaurant.toteatUserId}</p>
-              <p style={{ margin: "4px 0 0" }}><span style={{ color: "#999" }}>Token:</span> ••••••••{restaurant.toteatApiToken?.slice(-4)}</p>
+            <div style={{ fontFamily: F, fontSize: "0.78rem", color: "var(--adm-text2)" }}>
+              <p style={{ margin: 0 }}><span style={{ color: "var(--adm-text3)" }}>Restaurant ID (xir):</span> {restaurant.toteatRestaurantId}</p>
+              <p style={{ margin: "4px 0 0" }}><span style={{ color: "var(--adm-text3)" }}>Local ID (xil):</span> {restaurant.toteatLocalId}</p>
+              <p style={{ margin: "4px 0 0" }}><span style={{ color: "var(--adm-text3)" }}>User ID (xiu):</span> {restaurant.toteatUserId}</p>
+              <p style={{ margin: "4px 0 0" }}><span style={{ color: "var(--adm-text3)" }}>Token:</span> ••••••••{restaurant.toteatApiToken?.slice(-4)}</p>
             </div>
           ) : !editing && !isConfigured ? (
-            <p style={{ fontFamily: F, fontSize: "0.78rem", color: "#888", margin: 0 }}>Este local todavía no tiene integración con Toteat. Configura las credenciales para activar el cruce de vistas vs ventas, dashboard live y badges en tiempo real.</p>
+            <p style={{ fontFamily: F, fontSize: "0.78rem", color: "var(--adm-text3)", margin: 0 }}>Este local todavía no tiene integración con Toteat. Configura las credenciales para activar el cruce de vistas vs ventas, dashboard live y badges en tiempo real.</p>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <Input label="Restaurant ID (xir)" value={xir} onChange={setXir} placeholder="1028812002756304" />
@@ -1835,7 +1835,7 @@ function ToteatSection({ restaurant, onUpdate }: { restaurant: Restaurant; onUpd
                 <button onClick={save} disabled={busy} style={{ padding: "8px 14px", background: "#F4A623", color: "#000", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.75rem", fontWeight: 700, cursor: busy ? "wait" : "pointer", opacity: busy ? 0.6 : 1 }}>
                   {busy ? "Guardando..." : "Guardar"}
                 </button>
-                <button onClick={() => { setEditing(false); setMsg(null); }} disabled={busy} style={{ padding: "8px 14px", background: "transparent", color: "#888", border: "1px solid #2A2A2A", borderRadius: 8, fontFamily: F, fontSize: "0.75rem", cursor: "pointer" }}>
+                <button onClick={() => { setEditing(false); setMsg(null); }} disabled={busy} style={{ padding: "8px 14px", background: "transparent", color: "var(--adm-text3)", border: "1px solid var(--adm-card-border)", borderRadius: 8, fontFamily: F, fontSize: "0.75rem", cursor: "pointer" }}>
                   Cancelar
                 </button>
               </>
@@ -1866,13 +1866,13 @@ function ToteatSection({ restaurant, onUpdate }: { restaurant: Restaurant; onUpd
 function Input({ label, value, onChange, placeholder, type = "text" }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; type?: string }) {
   return (
     <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      <span style={{ fontFamily: F, fontSize: "0.66rem", color: "#888", textTransform: "uppercase", letterSpacing: 0.5 }}>{label}</span>
+      <span style={{ fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: 0.5 }}>{label}</span>
       <input
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        style={{ padding: "8px 10px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRadius: 6, color: "#fff", fontFamily: "monospace", fontSize: "0.78rem", outline: "none" }}
+        style={{ padding: "8px 10px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 6, color: "var(--adm-text)", fontFamily: "monospace", fontSize: "0.78rem", outline: "none" }}
       />
     </label>
   );
@@ -1881,13 +1881,13 @@ function Input({ label, value, onChange, placeholder, type = "text" }: { label: 
 function EnvSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
   return (
     <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      <span style={{ fontFamily: F, fontSize: "0.66rem", color: "#888", textTransform: "uppercase", letterSpacing: 0.5 }}>{label}</span>
+      <span style={{ fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: 0.5 }}>{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        style={{ padding: "8px 10px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRadius: 6, color: "#fff", fontFamily: F, fontSize: "0.78rem", outline: "none" }}
+        style={{ padding: "8px 10px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 6, color: "var(--adm-text)", fontFamily: F, fontSize: "0.78rem", outline: "none" }}
       >
-        {options.map((o) => <option key={o.value} value={o.value} style={{ background: "#1a1a1a" }}>{o.label}</option>)}
+        {options.map((o) => <option key={o.value} value={o.value} style={{ background: "var(--adm-card)" }}>{o.label}</option>)}
       </select>
     </label>
   );
@@ -1896,19 +1896,19 @@ function EnvSelect({ label, value, onChange, options }: { label: string; value: 
 function IntegrationGroup({ title, sub, ok, children }: { title: string; sub: string; ok: boolean; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <div style={{ background: "rgba(255,255,255,0.02)", border: `1px solid ${open ? "#3a3a3a" : "#2A2A2A"}`, borderRadius: 10, overflow: "hidden" }}>
+    <div style={{ background: "rgba(255,255,255,0.02)", border: `1px solid ${open ? "var(--adm-card-border)" : "var(--adm-card-border)"}`, borderRadius: 10, overflow: "hidden" }}>
       <button
         onClick={() => setOpen(o => !o)}
         style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "11px 14px", background: "none", border: "none", cursor: "pointer", textAlign: "left" }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-          <span style={{ fontSize: "0.7rem", color: "#777", transform: open ? "rotate(90deg)" : "none", transition: "transform 0.15s", flexShrink: 0 }}>▶</span>
+          <span style={{ fontSize: "0.7rem", color: "var(--adm-text3)", transform: open ? "rotate(90deg)" : "none", transition: "transform 0.15s", flexShrink: 0 }}>▶</span>
           <div style={{ minWidth: 0 }}>
-            <p style={{ fontFamily: F, fontSize: "0.8rem", fontWeight: 700, color: "#fff", margin: 0 }}>{title}</p>
-            <p style={{ fontFamily: F, fontSize: "0.66rem", color: "#777", margin: "1px 0 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</p>
+            <p style={{ fontFamily: F, fontSize: "0.8rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>{title}</p>
+            <p style={{ fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", margin: "1px 0 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</p>
           </div>
         </div>
-        <span style={{ fontFamily: F, fontSize: "0.66rem", fontWeight: 700, color: ok ? "#4ade80" : "#999", flexShrink: 0 }}>{ok ? "● Configurada" : "○ Sin configurar"}</span>
+        <span style={{ fontFamily: F, fontSize: "0.66rem", fontWeight: 700, color: ok ? "#4ade80" : "var(--adm-text3)", flexShrink: 0 }}>{ok ? "● Configurada" : "○ Sin configurar"}</span>
       </button>
       {open && <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "0 14px 14px" }}>{children}</div>}
     </div>
@@ -2092,12 +2092,12 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
     <div style={{ marginTop: 12, padding: "14px 16px", background: "rgba(167,139,250,0.04)", border: "1px solid rgba(167,139,250,0.25)", borderRadius: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }} onClick={() => setOpen(!open)}>
         <div>
-          <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 700, color: "#fff", margin: 0 }}>
-            🛒 Credenciales Ecommerce <span style={{ color: configuredCount > 0 ? "#4ade80" : "#999", fontSize: "0.7rem", marginLeft: 6 }}>{configuredCount}/{totalCount} configuradas</span>
+          <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>
+            🛒 Credenciales Ecommerce <span style={{ color: configuredCount > 0 ? "#4ade80" : "var(--adm-text3)", fontSize: "0.7rem", marginLeft: 6 }}>{configuredCount}/{totalCount} configuradas</span>
           </p>
-          <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "2px 0 0" }}>Webpay · Flow · MercadoPago · Uber Direct · PedidosYa · Google Maps · Twilio · POS</p>
+          <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0" }}>Webpay · Flow · MercadoPago · Uber Direct · PedidosYa · Google Maps · Twilio · POS</p>
         </div>
-        <span style={{ color: "#999", fontSize: "0.8rem" }}>{open ? "▲" : "▼"}</span>
+        <span style={{ color: "var(--adm-text3)", fontSize: "0.8rem" }}>{open ? "▲" : "▼"}</span>
       </div>
 
       {open && (
@@ -2129,7 +2129,7 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
             <EnvSelect label="Ambiente" value={tuuEnv} onChange={setTuuEnv} options={[{ value: "sandbox", label: "Sandbox (pruebas)" }, { value: "production", label: "Producción" }]} />
             <Input label="Account ID" value={tuuAccount} onChange={setTuuAccount} placeholder="62224230" />
             <Input label="Llave Secreta" value={tuuSecret} onChange={setTuuSecret} placeholder="llave secreta de TUU" type="password" />
-            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "4px 0 0", lineHeight: 1.5 }}>Callback (server-to-server) que recibe el resultado:<br /><code style={{ color: "#a78bfa", wordBreak: "break-all" }}>https://quierocomer.com/api/ecommerce/tuu/callback</code></p>
+            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "4px 0 0", lineHeight: 1.5 }}>Callback (server-to-server) que recibe el resultado:<br /><code style={{ color: "#a78bfa", wordBreak: "break-all" }}>https://quierocomer.com/api/ecommerce/tuu/callback</code></p>
           </IntegrationGroup>
 
           <IntegrationGroup title="Uber Direct" sub="Delivery con courier bajo demanda" ok={st.uberDirect}>
@@ -2137,7 +2137,7 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
             <Input label="Client ID" value={ubClient} onChange={setUbClient} placeholder="client id" />
             <Input label="Client Secret" value={ubSecret} onChange={setUbSecret} placeholder="client secret" type="password" />
             <Input label="Signing Key (webhooks)" value={ubSigning} onChange={setUbSigning} placeholder="clave de firma de webhooks" type="password" />
-            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "4px 0 0", lineHeight: 1.5 }}>Webhook a configurar en el dashboard de Uber Direct:<br /><code style={{ color: "#a78bfa", wordBreak: "break-all" }}>https://quierocomer.com/api/ecommerce/uber/webhook</code></p>
+            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "4px 0 0", lineHeight: 1.5 }}>Webhook a configurar en el dashboard de Uber Direct:<br /><code style={{ color: "#a78bfa", wordBreak: "break-all" }}>https://quierocomer.com/api/ecommerce/uber/webhook</code></p>
           </IntegrationGroup>
 
           <IntegrationGroup title="PedidosYa Envíos" sub="Delivery con courier bajo demanda" ok={st.pedidosya}>
@@ -2157,27 +2157,27 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
             <Input label="Remitente WhatsApp (From)" value={twFrom} onChange={setTwFrom} placeholder="+14155238886" />
             <Input label="Messaging Service SID (opcional)" value={twMsgSid} onChange={setTwMsgSid} placeholder="MGxxxxxxxx... (alternativa a From)" />
             <Input label="Content SID (plantilla aprobada)" value={twContentSid} onChange={setTwContentSid} placeholder="HXxxxxxxxx..." />
-            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "4px 0 0", lineHeight: 1.5 }}>
+            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "4px 0 0", lineHeight: 1.5 }}>
               La plantilla recibe: <code style={{ color: "#a78bfa" }}>{"{{1}}"}</code> n° de pedido · <code style={{ color: "#a78bfa" }}>{"{{2}}"}</code> nombre del local (marca del pedido) · <code style={{ color: "#a78bfa" }}>{"{{3}}"}</code> nombre del cliente. <b>No pongas el nombre del local fijo en el texto</b>: usa <code style={{ color: "#a78bfa" }}>{"{{2}}"}</code> para que muestre la marca correcta (ej. Haruna). Usa el <b>From</b> o el <b>Messaging Service SID</b> (uno de los dos).
             </p>
           </IntegrationGroup>
 
           {/* Zonas de reparto — exportar/importar entre locales */}
-          <div style={{ padding: "12px 14px", background: "rgba(255,255,255,0.02)", border: "1px solid #2A2A2A", borderRadius: 10 }}>
+          <div style={{ padding: "12px 14px", background: "rgba(255,255,255,0.02)", border: "1px solid var(--adm-card-border)", borderRadius: 10 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 8 }}>
               <div>
-                <p style={{ fontFamily: F, fontSize: "0.8rem", fontWeight: 700, color: "#fff", margin: 0 }}>Zonas de reparto</p>
-                <p style={{ fontFamily: F, fontSize: "0.66rem", color: "#888", margin: "2px 0 0" }}>Incluye zonas por comuna + polígono de reparto y zonas excluidas. Copia y pega entre locales.</p>
+                <p style={{ fontFamily: F, fontSize: "0.8rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>Zonas de reparto</p>
+                <p style={{ fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", margin: "2px 0 0" }}>Incluye zonas por comuna + polígono de reparto y zonas excluidas. Copia y pega entre locales.</p>
               </div>
               <button type="button" onClick={() => { navigator.clipboard?.writeText(zonesText).then(() => { setZonesCopied(true); setTimeout(() => setZonesCopied(false), 1500); }).catch(() => {}); }}
-                style={{ flexShrink: 0, padding: "7px 12px", borderRadius: 8, border: "1px solid #3A3A3A", background: zonesCopied ? "rgba(74,222,128,0.12)" : "#242424", color: zonesCopied ? "#4ade80" : "#ddd", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}>
+                style={{ flexShrink: 0, padding: "7px 12px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: zonesCopied ? "rgba(74,222,128,0.12)" : "var(--adm-card)", color: zonesCopied ? "#4ade80" : "var(--adm-text2)", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}>
                 {zonesCopied ? "✓ Copiado" : "Copiar"}
               </button>
             </div>
             <textarea value={zonesText} onChange={(e) => setZonesText(e.target.value)} spellCheck={false} rows={6}
               placeholder='{"deliveryZones":[...],"deliveryConfig":{...}}'
-              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", background: "#141414", border: "1px solid #2A2A2A", borderRadius: 8, color: "#ddd", fontFamily: "monospace", fontSize: "0.72rem", lineHeight: 1.4, outline: "none", resize: "vertical" }} />
-            <p style={{ fontFamily: F, fontSize: "0.66rem", color: "#888", margin: "6px 0 0" }}>Para importar en otro local: pega aquí el JSON y presiona “Guardar cambios”.</p>
+              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text2)", fontFamily: "monospace", fontSize: "0.72rem", lineHeight: 1.4, outline: "none", resize: "vertical" }} />
+            <p style={{ fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", margin: "6px 0 0" }}>Para importar en otro local: pega aquí el JSON y presiona “Guardar cambios”.</p>
           </div>
 
           <IntegrationGroup title="POS destino" sub="A qué punto de venta se envían los pedidos" ok={st.pos}>
@@ -2234,7 +2234,7 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
                   <button onClick={() => setUberStoreStatus("PAUSED")} disabled={ueSyncing} style={{ padding: "8px 14px", background: "transparent", color: "#f59e0b", border: "1px solid #f59e0b", borderRadius: 8, fontFamily: F, fontSize: "0.76rem", fontWeight: 700, cursor: ueSyncing ? "wait" : "pointer", opacity: ueSyncing ? 0.6 : 1 }}>Pausar tienda</button>
                 </div>
               )}
-              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#9ca3af", margin: "2px 0 0" }}>Sube la carta actual del local a Uber Eats (categorías, platos y precios). Pausar/reactivar requiere el scope de producción. Guarda primero el Store ID.</p>
+              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0" }}>Sube la carta actual del local a Uber Eats (categorías, platos y precios). Pausar/reactivar requiere el scope de producción. Guarda primero el Store ID.</p>
             </>}
           </IntegrationGroup>
 
@@ -2298,32 +2298,32 @@ function BrandBranchesBox({ restaurant, onOpenBranch }: { restaurant: { id: stri
   };
 
   return (
-    <div style={{ padding: "14px 16px", background: "rgba(255,255,255,0.02)", border: "1px solid #2A2A2A", borderRadius: 12, marginTop: 8 }}>
-      <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: "white", margin: 0 }}>🏷️ Marca</p>
+    <div style={{ padding: "14px 16px", background: "rgba(255,255,255,0.02)", border: "1px solid var(--adm-card-border)", borderRadius: 12, marginTop: 8 }}>
+      <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: "var(--adm-text)", margin: 0 }}>🏷️ Marca</p>
       {loading ? (
-        <p style={{ fontFamily: F, fontSize: "0.72rem", color: "#999", margin: "8px 0 0" }}>Cargando…</p>
+        <p style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "8px 0 0" }}>Cargando…</p>
       ) : !brandSlug ? (
-        <p style={{ fontFamily: F, fontSize: "0.7rem", color: "#888", margin: "6px 0 0", lineHeight: 1.5 }}>
+        <p style={{ fontFamily: F, fontSize: "0.7rem", color: "var(--adm-text3)", margin: "6px 0 0", lineHeight: 1.5 }}>
           Este local aún no pertenece a una marca. Al crear la primera sucursal se generará el identificador de marca automáticamente.
         </p>
       ) : (
         <>
           <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "6px 0 2px" }}>
             <span style={{ fontFamily: "monospace", fontSize: "0.82rem", color: "#4ade80", background: "rgba(74,222,128,0.1)", border: "1px solid rgba(74,222,128,0.25)", borderRadius: 6, padding: "2px 8px" }}>{brandSlug}</span>
-            <span style={{ fontFamily: F, fontSize: "0.68rem", color: "#888" }}>{branches.length} sucursal{branches.length === 1 ? "" : "es"}</span>
+            <span style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)" }}>{branches.length} sucursal{branches.length === 1 ? "" : "es"}</span>
           </div>
-          <p style={{ fontFamily: F, fontSize: "0.64rem", color: "#999", margin: "0 0 10px" }}>Entrada pública: quierocomer.com/ecommerce/marca/{brandSlug}</p>
+          <p style={{ fontFamily: F, fontSize: "0.64rem", color: "var(--adm-text3)", margin: "0 0 10px" }}>Entrada pública: quierocomer.com/ecommerce/marca/{brandSlug}</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {branches.map(b => {
               const dirty = (draft[b.id] ?? "").trim() !== (b.branchName || "");
               return (
-              <div key={b.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", background: b.self ? "rgba(244,166,35,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${b.self ? "rgba(244,166,35,0.3)" : "#2A2A2A"}`, borderRadius: 8 }}>
+              <div key={b.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", background: b.self ? "rgba(244,166,35,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${b.self ? "rgba(244,166,35,0.3)" : "var(--adm-card-border)"}`, borderRadius: 8 }}>
                 <span style={{ width: 8, height: 8, borderRadius: "50%", background: b.isActive ? "#4ade80" : "#ff6b6b", flexShrink: 0 }} title={b.isActive ? "Activo" : "Inactivo"} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ fontFamily: F, fontSize: "0.72rem", color: "#999", margin: "0 0 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <p style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "0 0 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {b.name}
                     {b.self && <span style={{ fontSize: "0.6rem", fontWeight: 700, color: "#F4A623", marginLeft: 6 }}>(este)</span>}
-                    {!b.ecommerceEnabled && <span style={{ fontSize: "0.58rem", color: "#777", marginLeft: 6 }}>ecommerce off</span>}
+                    {!b.ecommerceEnabled && <span style={{ fontSize: "0.58rem", color: "var(--adm-text3)", marginLeft: 6 }}>ecommerce off</span>}
                   </p>
                   <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                     <input
@@ -2331,7 +2331,7 @@ function BrandBranchesBox({ restaurant, onOpenBranch }: { restaurant: { id: stri
                       onChange={e => setDraft(prev => ({ ...prev, [b.id]: e.target.value }))}
                       placeholder="Nombre de sucursal (ej: Centro)"
                       maxLength={60}
-                      style={{ flex: 1, minWidth: 0, padding: "5px 8px", background: "rgba(255,255,255,0.04)", border: "1px solid #2A2A2A", borderRadius: 6, color: "white", fontFamily: F, fontSize: "0.74rem", outline: "none" }}
+                      style={{ flex: 1, minWidth: 0, padding: "5px 8px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 6, color: "var(--adm-text)", fontFamily: F, fontSize: "0.74rem", outline: "none" }}
                     />
                     {dirty && (
                       <button onClick={() => saveName(b.id)} disabled={savingId === b.id} style={{ padding: "5px 10px", background: "#4ade80", border: "none", borderRadius: 6, color: "#0a0a0a", fontFamily: F, fontSize: "0.68rem", fontWeight: 700, cursor: savingId === b.id ? "wait" : "pointer", flexShrink: 0 }}>
@@ -2341,7 +2341,7 @@ function BrandBranchesBox({ restaurant, onOpenBranch }: { restaurant: { id: stri
                   </div>
                 </div>
                 {!b.self && onOpenBranch && (
-                  <button onClick={() => onOpenBranch(b.id)} style={{ padding: "4px 10px", background: "rgba(255,255,255,0.05)", border: "1px solid #2A2A2A", borderRadius: 6, color: "#aaa", fontFamily: F, fontSize: "0.68rem", fontWeight: 600, cursor: "pointer", flexShrink: 0 }}>Abrir</button>
+                  <button onClick={() => onOpenBranch(b.id)} style={{ padding: "4px 10px", background: "rgba(255,255,255,0.05)", border: "1px solid var(--adm-card-border)", borderRadius: 6, color: "var(--adm-text2)", fontFamily: F, fontSize: "0.68rem", fontWeight: 600, cursor: "pointer", flexShrink: 0 }}>Abrir</button>
                 )}
               </div>
               );
@@ -2382,22 +2382,22 @@ function AddBranchBox({ restaurant }: { restaurant: { id: string; name: string }
 
   const inputStyle = {
     width: "100%", padding: "8px 10px", background: "rgba(255,255,255,0.04)",
-    border: "1px solid #2A2A2A", borderRadius: 8, color: "white",
+    border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)",
     fontFamily: F, fontSize: "0.8rem", outline: "none",
   } as const;
 
   return (
-    <div style={{ padding: "14px 16px", background: open ? "rgba(74,222,128,0.05)" : "rgba(255,255,255,0.02)", border: `1px solid ${open ? "rgba(74,222,128,0.35)" : "#2A2A2A"}`, borderRadius: 12, marginTop: 8 }}>
+    <div style={{ padding: "14px 16px", background: open ? "rgba(74,222,128,0.05)" : "rgba(255,255,255,0.02)", border: `1px solid ${open ? "rgba(74,222,128,0.35)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <div style={{ flex: 1 }}>
-          <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: open ? "#4ade80" : "white", margin: 0 }}>➕ Agregar sucursal <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#4ade80", background: "rgba(74,222,128,0.16)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>EXTRA</span></p>
-          <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", margin: "2px 0 0", lineHeight: 1.4 }}>
+          <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: open ? "#4ade80" : "var(--adm-text)", margin: 0 }}>➕ Agregar sucursal <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#4ade80", background: "rgba(74,222,128,0.16)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>EXTRA</span></p>
+          <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
             Crea un local nuevo de esta marca (misma cuenta y dueño). Es un servicio de pago: el dueño no puede crear sucursales desde su panel.
           </p>
         </div>
         <button
           onClick={() => setOpen(o => !o)}
-          style={{ padding: "7px 12px", background: open ? "rgba(255,255,255,0.06)" : "rgba(74,222,128,0.1)", border: `1px solid ${open ? "#2A2A2A" : "rgba(74,222,128,0.4)"}`, borderRadius: 8, color: open ? "#888" : "#4ade80", fontFamily: F, fontSize: "0.74rem", fontWeight: 700, cursor: "pointer", flexShrink: 0 }}
+          style={{ padding: "7px 12px", background: open ? "rgba(255,255,255,0.06)" : "rgba(74,222,128,0.1)", border: `1px solid ${open ? "var(--adm-card-border)" : "rgba(74,222,128,0.4)"}`, borderRadius: 8, color: open ? "var(--adm-text3)" : "#4ade80", fontFamily: F, fontSize: "0.74rem", fontWeight: 700, cursor: "pointer", flexShrink: 0 }}
         >
           {open ? "Cancelar" : "Nueva sucursal"}
         </button>
@@ -2406,17 +2406,17 @@ function AddBranchBox({ restaurant }: { restaurant: { id: string; name: string }
       {open && (
         <div style={{ display: "grid", gap: 10, marginTop: 14 }}>
           <div>
-            <label style={{ display: "block", fontFamily: F, fontSize: "0.68rem", color: "#aaa", marginBottom: 4 }}>Nombre de la sucursal *</label>
+            <label style={{ display: "block", fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text2)", marginBottom: 4 }}>Nombre de la sucursal *</label>
             <input value={branchName} onChange={e => setBranchName(e.target.value)} placeholder="Providencia" maxLength={60} style={inputStyle} />
-            <p style={{ fontFamily: F, fontSize: "0.64rem", color: "#999", margin: "4px 0 0" }}>El local se llamará &quot;{restaurant.name} · {branchName.trim() || "…"}&quot;.</p>
+            <p style={{ fontFamily: F, fontSize: "0.64rem", color: "var(--adm-text3)", margin: "4px 0 0" }}>El local se llamará &quot;{restaurant.name} · {branchName.trim() || "…"}&quot;.</p>
           </div>
           <div>
-            <label style={{ display: "block", fontFamily: F, fontSize: "0.68rem", color: "#aaa", marginBottom: 4 }}>Dirección (opcional)</label>
+            <label style={{ display: "block", fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text2)", marginBottom: 4 }}>Dirección (opcional)</label>
             <input value={address} onChange={e => setAddress(e.target.value)} placeholder="Av. Providencia 1234, Santiago" style={inputStyle} />
           </div>
-          <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontFamily: F, fontSize: "0.76rem", color: "#ccc" }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontFamily: F, fontSize: "0.76rem", color: "var(--adm-text2)" }}>
             <input type="checkbox" checked={copyMenu} onChange={e => setCopyMenu(e.target.checked)} style={{ width: 16, height: 16, accentColor: "#4ade80" }} />
-            Copiar la carta de {restaurant.name} a la nueva sucursal <span style={{ color: "#999" }}>(sin códigos Toteat)</span>
+            Copiar la carta de {restaurant.name} a la nueva sucursal <span style={{ color: "var(--adm-text3)" }}>(sin códigos Toteat)</span>
           </label>
           <div>
             <button onClick={create} disabled={busy} style={{ padding: "9px 16px", background: "#4ade80", color: "#0a0a0a", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.78rem", fontWeight: 700, cursor: busy ? "wait" : "pointer", opacity: busy ? 0.6 : 1 }}>
@@ -2467,18 +2467,18 @@ function PosFeaturesSection({ restaurantId }: { restaurantId: string }) {
   return (
     <div style={{ padding: "14px 16px", background: "rgba(59,130,246,0.04)", border: "1px solid rgba(59,130,246,0.22)", borderRadius: 12, marginTop: 8 }}>
       <p style={{ fontFamily: F, fontSize: "0.78rem", fontWeight: 700, color: "#93b4ff", margin: "0 0 2px" }}>Configuración del POS</p>
-      <p style={{ fontFamily: F, fontSize: "0.66rem", color: "#888", margin: "0 0 10px" }}>Un local puede tener POS pero no usar todo. Apaga lo que no necesite.</p>
+      <p style={{ fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", margin: "0 0 10px" }}>Un local puede tener POS pero no usar todo. Apaga lo que no necesite.</p>
       {feat == null ? (
-        <p style={{ fontFamily: F, fontSize: "0.72rem", color: "#777", margin: 0 }}>Cargando…</p>
+        <p style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", margin: 0 }}>Cargando…</p>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {rows.map(({ key, title, desc }) => {
             const on = feat[key];
             return (
-              <div key={key} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "10px 12px", background: on ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)", border: `1px solid ${on ? "rgba(59,130,246,0.3)" : "#2A2A2A"}`, borderRadius: 10 }}>
+              <div key={key} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "10px 12px", background: on ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)", border: `1px solid ${on ? "rgba(59,130,246,0.3)" : "var(--adm-card-border)"}`, borderRadius: 10 }}>
                 <div style={{ flex: 1 }}>
-                  <p style={{ fontFamily: F, fontSize: "0.8rem", fontWeight: 600, color: on ? "#cfe0ff" : "#999", margin: 0 }}>{title}</p>
-                  <p style={{ fontFamily: F, fontSize: "0.66rem", color: "#888", margin: "2px 0 0", lineHeight: 1.4 }}>{desc}</p>
+                  <p style={{ fontFamily: F, fontSize: "0.8rem", fontWeight: 600, color: on ? "#cfe0ff" : "var(--adm-text3)", margin: 0 }}>{title}</p>
+                  <p style={{ fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>{desc}</p>
                 </div>
                 <button
                   onClick={() => toggle(key)}
@@ -2554,34 +2554,34 @@ function WalletSection({ restaurantId }: { restaurantId: string }) {
   };
 
   return (
-    <div style={{ background: "#1a1a1a", border: "1px solid #2A2A2A", borderRadius: 14, padding: 20, marginBottom: 20 }}>
+    <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, padding: 20, marginBottom: 20, boxShadow: "var(--adm-card-shadow)" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
         <div>
-          <h3 style={{ fontFamily: F, fontSize: "1rem", color: "#fff", margin: "0 0 2px" }}>Saldo para delivery</h3>
-          <p style={{ fontFamily: F, fontSize: "0.76rem", color: "#888", margin: 0 }}>Saldo prepago para solicitar repartidores externos (Uber / PedidosYa).</p>
+          <h3 style={{ fontFamily: F, fontSize: "1rem", color: "var(--adm-text)", margin: "0 0 2px" }}>Saldo para delivery</h3>
+          <p style={{ fontFamily: F, fontSize: "0.76rem", color: "var(--adm-text3)", margin: 0 }}>Saldo prepago para solicitar repartidores externos (Uber / PedidosYa).</p>
         </div>
         <div style={{ textAlign: "right" }}>
-          <div style={{ fontFamily: F, fontSize: "0.68rem", color: "#888", textTransform: "uppercase", letterSpacing: "0.5px" }}>Saldo actual</div>
-          <div style={{ fontFamily: F, fontSize: "1.6rem", fontWeight: 800, color: exempt ? "#666" : ((balance ?? 0) <= 0 ? "#ff6b6b" : "#4ade80") }}>{balance == null ? "…" : clpAdmin(balance)}</div>
+          <div style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px" }}>Saldo actual</div>
+          <div style={{ fontFamily: F, fontSize: "1.6rem", fontWeight: 800, color: exempt ? "var(--adm-text3)" : ((balance ?? 0) <= 0 ? "#ff6b6b" : "#4ade80") }}>{balance == null ? "…" : clpAdmin(balance)}</div>
         </div>
       </div>
 
       {/* "No requiere saldo": exime al local del saldo prepago (paga couriers directo). */}
       <button onClick={toggleExempt} disabled={exemptSaving} style={{
         display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left",
-        background: exempt ? "rgba(74,222,128,0.08)" : "#0d0d0d",
-        border: `1px solid ${exempt ? "rgba(74,222,128,0.45)" : "#2A2A2A"}`,
+        background: exempt ? "rgba(74,222,128,0.08)" : "var(--adm-select-bg)",
+        border: `1px solid ${exempt ? "rgba(74,222,128,0.45)" : "var(--adm-card-border)"}`,
         borderRadius: 10, padding: "10px 14px", marginBottom: 14, cursor: exemptSaving ? "default" : "pointer",
       }}>
         <span style={{
           width: 40, height: 22, borderRadius: 999, flexShrink: 0, position: "relative",
-          background: exempt ? "#4ade80" : "#3a3a3a", transition: "background .15s",
+          background: exempt ? "#4ade80" : "var(--adm-card-border)", transition: "background .15s",
         }}>
           <span style={{ position: "absolute", top: 2, left: exempt ? 20 : 2, width: 18, height: 18, borderRadius: "50%", background: "#fff", transition: "left .15s" }} />
         </span>
         <span style={{ flex: 1 }}>
-          <span style={{ display: "block", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, color: exempt ? "#4ade80" : "#fff" }}>No requiere saldo</span>
-          <span style={{ display: "block", fontFamily: F, fontSize: "0.68rem", color: "#999", marginTop: 1, lineHeight: 1.4 }}>
+          <span style={{ display: "block", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, color: exempt ? "#4ade80" : "var(--adm-text)" }}>No requiere saldo</span>
+          <span style={{ display: "block", fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", marginTop: 1, lineHeight: 1.4 }}>
             El local paga los couriers directo (contrato propio); no se le exige ni cobra el saldo prepago al pedir Uber / PedidosYa.
           </span>
         </span>
@@ -2589,28 +2589,28 @@ function WalletSection({ restaurantId }: { restaurantId: string }) {
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d-]/g, ""))} placeholder="Monto (ej: 15000)" inputMode="numeric"
-          style={{ width: 150, padding: "9px 12px", background: "#0d0d0d", border: "1px solid #2A2A2A", borderRadius: 8, color: "#fff", fontFamily: F, fontSize: "0.85rem", outline: "none" }} />
+          style={{ width: 150, padding: "9px 12px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.85rem", outline: "none" }} />
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Nota (opcional: n° transferencia)"
-          style={{ flex: 1, minWidth: 180, padding: "9px 12px", background: "#0d0d0d", border: "1px solid #2A2A2A", borderRadius: 8, color: "#fff", fontFamily: F, fontSize: "0.85rem", outline: "none" }} />
+          style={{ flex: 1, minWidth: 180, padding: "9px 12px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.85rem", outline: "none" }} />
         <button disabled={saving || !amount} onClick={() => topUp(Number(amount))} style={{ padding: "9px 18px", background: "#F4A623", color: "#1a1a1a", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: saving || !amount ? "not-allowed" : "pointer", opacity: saving || !amount ? 0.6 : 1 }}>
           {saving ? "Guardando…" : "Recargar"}
         </button>
       </div>
       {msg && <p style={{ fontFamily: F, fontSize: "0.78rem", color: "#4ade80", margin: "8px 0 0" }}>{msg}</p>}
-      <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#999", margin: "6px 0 0" }}>Usa un monto negativo (ej: -5000) para ajustar a la baja.</p>
+      <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "6px 0 0" }}>Usa un monto negativo (ej: -5000) para ajustar a la baja.</p>
 
       {txns.length > 0 && (
-        <div style={{ marginTop: 14, borderTop: "1px solid #2A2A2A", paddingTop: 12 }}>
-          <div style={{ fontFamily: F, fontSize: "0.72rem", color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>Movimientos recientes</div>
+        <div style={{ marginTop: 14, borderTop: "1px solid var(--adm-card-border)", paddingTop: 12 }}>
+          <div style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>Movimientos recientes</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 2, maxHeight: 220, overflowY: "auto" }}>
             {txns.map((t) => (
               <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0" }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ fontFamily: F, fontSize: "0.8rem", color: "#ddd", fontWeight: 600 }}>{WALLET_TXN_LABEL[t.type] || t.type}</span>
-                  <span style={{ fontFamily: F, fontSize: "0.72rem", color: "#777" }}> · {t.description || "—"} · {new Date(t.createdAt).toLocaleString("es-CL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+                  <span style={{ fontFamily: F, fontSize: "0.8rem", color: "var(--adm-text2)", fontWeight: 600 }}>{WALLET_TXN_LABEL[t.type] || t.type}</span>
+                  <span style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)" }}> · {t.description || "—"} · {new Date(t.createdAt).toLocaleString("es-CL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
                 </div>
                 <span style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 700, color: t.amount >= 0 ? "#4ade80" : "#ff6b6b" }}>{t.amount >= 0 ? "+" : "−"}{clpAdmin(Math.abs(t.amount))}</span>
-                <span style={{ fontFamily: F, fontSize: "0.7rem", color: "#999", minWidth: 70, textAlign: "right" }}>{clpAdmin(t.balanceAfter)}</span>
+                <span style={{ fontFamily: F, fontSize: "0.7rem", color: "var(--adm-text3)", minWidth: 70, textAlign: "right" }}>{clpAdmin(t.balanceAfter)}</span>
                 <button onClick={() => removeTxn(t.id)} title="Eliminar movimiento" style={{ border: "none", background: "transparent", color: "#ff6b6b", cursor: "pointer", fontFamily: F, fontSize: "0.9rem", lineHeight: 1, padding: "0 2px", flexShrink: 0 }}>✕</button>
               </div>
             ))}
@@ -2666,19 +2666,19 @@ function OwnerEditor({ restaurantId, owner, onSaved }: { restaurantId: string; o
   };
 
   return (
-    <div style={{ background: "#1a1a1a", border: "1px solid #2A2A2A", borderRadius: 14, padding: 20, marginBottom: 20 }}>
-      <h3 style={{ fontFamily: F, fontSize: "1rem", color: "#fff", margin: "0 0 2px" }}>Dueño del local</h3>
-      <p style={{ fontFamily: F, fontSize: "0.76rem", color: "#888", margin: "0 0 14px" }}>Edita el nombre y el correo del dueño. Si el correo pertenece a otro dueño existente, podrás reasignar este local a ese dueño.</p>
+    <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, padding: 20, marginBottom: 20, boxShadow: "var(--adm-card-shadow)" }}>
+      <h3 style={{ fontFamily: F, fontSize: "1rem", color: "var(--adm-text)", margin: "0 0 2px" }}>Dueño del local</h3>
+      <p style={{ fontFamily: F, fontSize: "0.76rem", color: "var(--adm-text3)", margin: "0 0 14px" }}>Edita el nombre y el correo del dueño. Si el correo pertenece a otro dueño existente, podrás reasignar este local a ese dueño.</p>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
         <div>
-          <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Nombre</label>
+          <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Nombre</label>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del dueño"
-            style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: "#0d0d0d", border: "1px solid #2A2A2A", borderRadius: 8, color: "#fff", fontFamily: F, fontSize: "0.85rem", outline: "none" }} />
+            style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.85rem", outline: "none" }} />
         </div>
         <div>
-          <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Correo</label>
+          <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Correo</label>
           <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="correo@dueño.com" type="email"
-            style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: "#0d0d0d", border: "1px solid #2A2A2A", borderRadius: 8, color: "#fff", fontFamily: F, fontSize: "0.85rem", outline: "none" }} />
+            style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.85rem", outline: "none" }} />
         </div>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 14 }}>

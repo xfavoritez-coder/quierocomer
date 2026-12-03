@@ -210,7 +210,7 @@ function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | nul
       label: "Mi Suscripción",
       icon: Store,
       items: [
-        { icon: Store, labelKey: "nav_restaurant", href: `${base}/mi-restaurante` },
+        { icon: Store, labelKey: "nav_restaurant", href: `${base}/suscripcion` },
       ],
     },
     {

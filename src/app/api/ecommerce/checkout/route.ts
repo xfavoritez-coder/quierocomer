@@ -83,6 +83,11 @@ export async function POST(req: NextRequest) {
       : prisma.restaurant.findUnique({ where: { slug: restaurantSlug! }, select: sel }));
     if (!restaurant || !restaurant.ecommerceEnabled) return NextResponse.json({ error: "Tienda no disponible" }, { status: 404 });
 
+    // Check order limit
+    const { canPlaceOrder } = await import("@/lib/billing/order-limits");
+    const orderCheck = await canPlaceOrder(restaurant.id);
+    if (!orderCheck.allowed) return NextResponse.json({ error: orderCheck.reason }, { status: 429 });
+
     const store = parseStoreConfig(restaurant.ecommerceStoreConfig, { accent: restaurant.cartaAccentColor, paymentMethods: (restaurant.orderingPaymentMethods || "").split(",").map((s) => s.trim()).filter(Boolean), minOrder: restaurant.orderingMinAmount ?? null });
     if (!store.paymentMethods.includes(paymentMethod)) return NextResponse.json({ error: "Método de pago no disponible" }, { status: 400 });
 

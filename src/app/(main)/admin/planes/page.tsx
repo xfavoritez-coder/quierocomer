@@ -19,6 +19,7 @@ const cardS: React.CSSProperties = {
   background: "var(--adm-card)", border: "1.5px solid var(--adm-card-border)",
   borderRadius: 18, padding: "24px 20px 20px", display: "flex", flexDirection: "column",
   position: "relative", transition: "border-color 0.2s, box-shadow 0.2s",
+  boxShadow: "var(--adm-card-shadow)",
 };
 const cardRecS: React.CSSProperties = {
   ...cardS, borderColor: GOLD,
@@ -112,6 +113,22 @@ export default function PlanesPage() {
   };
 
   const hasChanges = cfg && saved && JSON.stringify(cfg) !== JSON.stringify(saved);
+
+  const resetToDefault = async () => {
+    if (!confirm("¿Restaurar todos los planes, módulos y extras a los valores por defecto? Esto reemplaza la configuración actual.")) return;
+    setSaving(true);
+    try {
+      const r = await fetch("/api/admin/pricing", { method: "DELETE" });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) throw new Error("Error al restaurar");
+      const next = d?.pricing;
+      if (next) { setCfg(next); setSaved(clone(next)); }
+      setEditingId(null);
+      toast.success("Planes restaurados a valores por defecto");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Error al restaurar");
+    } finally { setSaving(false); }
+  };
 
   /* ── CRUD helpers ─────────────────────────────────────────── */
   type PK = "plans" | "addons";
@@ -366,7 +383,7 @@ export default function PlanesPage() {
         <button style={btnNew} onClick={() => addLine("extras")}>+ Nuevo extra</button>
       </div>
       {cfg.extras.length > 0 ? (
-        <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, overflow: "hidden" }}>
+        <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, overflow: "hidden", boxShadow: "var(--adm-card-shadow)" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: F }}>
             <thead>
               <tr style={{ fontSize: "0.68rem", fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", background: "var(--adm-select-bg)" }}>

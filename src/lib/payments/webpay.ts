@@ -121,6 +121,29 @@ export async function webpayConfirm(token: string, settings: WebpaySettings = {}
   }
 }
 
+/** Consulta el estado de la transacción SIN capturar (no es commit). Sirve de red
+ *  de seguridad: saber si una transacción ya quedó autorizada en Transbank aunque
+ *  nuestro retorno no haya alcanzado a registrarla. Idempotente y sin efectos. */
+export async function webpayStatus(token: string, settings: WebpaySettings = {}): Promise<WebpayConfirmResult> {
+  try {
+    const tx = getTransaction(settings);
+    const res = await tx.status(token);
+    const authorized = res.response_code === 0 && ["AUTHORIZED", "CAPTURED"].includes(res.status ?? "");
+    return {
+      ok: true,
+      authorized,
+      amount: res.amount,
+      responseCode: res.response_code,
+      status: res.status ?? undefined,
+      paymentTypeCode: (res as { payment_type_code?: string }).payment_type_code,
+      raw: res,
+    };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Error Webpay";
+    return { ok: false, authorized: false, error: msg };
+  }
+}
+
 /** Débito (VD) y prepago (VP) solo admiten reembolso TOTAL en Transbank; el parcial
  *  es exclusivo de crédito. Si no se conoce el tipo (pedidos viejos, null) se permite
  *  para no bloquear el flujo existente. */

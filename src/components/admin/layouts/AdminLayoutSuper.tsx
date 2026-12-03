@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { LayoutDashboard, Users, Target, CreditCard, Receipt } from "lucide-react";
+import { LayoutDashboard, Users, Target, CreditCard, Receipt, Settings } from "lucide-react";
 
 const F = "var(--font-display, 'Inter', system-ui, sans-serif)";
 const GOLD = "#F4A623";
@@ -15,6 +15,7 @@ const NAV: NavItem[] = [
   { icon: <Target size={18} />, label: "Leads", href: "/admin/leads" },
   { icon: <CreditCard size={18} />, label: "Planes", href: "/admin/planes" },
   { icon: <Receipt size={18} />, label: "Facturación", href: "/admin/facturas" },
+  { icon: <Settings size={18} />, label: "Ajustes", href: "/admin/ajustes" },
 ];
 
 interface Props {
@@ -58,7 +59,7 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
   );
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh", background: "#fafaf9", overflowX: "hidden" }}>
+    <div className="theme-light" style={{ display: "flex", minHeight: "100vh", background: "var(--adm-bg)", overflowX: "hidden" }}>
       {/* Mobile top bar */}
       <div className="adm-mobilebar">
         <Link href="/admin" style={{ fontFamily: F, fontSize: "1rem", fontWeight: 800, color: "#111", textDecoration: "none", display: "flex", alignItems: "center", gap: 6 }}>

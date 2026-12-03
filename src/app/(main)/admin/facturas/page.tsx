@@ -469,7 +469,7 @@ function StatCard({ label, value, color }: { label: string; value: number; color
   return (
     <div style={{
       background: "var(--adm-card)", border: "1px solid var(--adm-card-border)",
-      borderRadius: 12, padding: "14px 16px", textAlign: "center",
+      borderRadius: 12, padding: "14px 16px", textAlign: "center", boxShadow: "var(--adm-card-shadow)",
     }}>
       <div style={{ fontSize: 26, fontWeight: 700, color, fontFamily: "var(--font-display)" }}>{value}</div>
       <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 2 }}>{label}</div>
