@@ -14,16 +14,19 @@ const PERIODS = [
 
 interface DashData {
   period: string; from: string; to: string;
-  totalSessions: number; uniqueGuests: number; registeredGuests: number;
-  conversionRate: number; avgDurationSec: number; birthdaysSaved: number;
-  topDishesViewed: { name: string; photo: string | null; count: number }[];
-  viewDistribution: Record<string, number>;
-  deviceDistribution: Record<string, number>;
-  dietDistribution: { type: string; count: number }[];
-  restrictionsList: { name: string; count: number }[];
-  genio: { starts: number; dietMarked: number; completed: number; completionRate: number; dietRate: number };
+  totalSessions: number; uniqueGuests: number; avgDurationSec: number; birthdaysSaved: number;
   restaurantRanking: { name: string; uniqueGuests: number }[];
   birthdaysByRestaurant: { name: string; count: number }[];
+}
+
+interface EcomData {
+  overview: {
+    totalOrders: number; paidOrders: number; totalRevenue: number;
+    avgTicket: number; uniqueCustomers: number; repeatRate: number;
+    pickupCount: number; deliveryCount: number;
+  };
+  byRestaurant: { id: string; name: string; orders: number; revenue: number }[];
+  topDishes: { name: string; qty: number; revenue: number }[];
 }
 
 interface BillingRow {
@@ -38,17 +41,6 @@ interface BillingData {
   totalMonthlyRevenue: number;
 }
 
-interface EngagementReview {
-  restaurantId: string; name: string; slug: string | undefined; count: number; lastAt: string | null;
-}
-interface EngagementLoyalty {
-  restaurantId: string; name: string; slug: string | undefined; members: number; active: boolean; stamps: number; lastStampAt: string | null;
-}
-interface EngagementData {
-  reviews: EngagementReview[];
-  loyalty: EngagementLoyalty[];
-}
-
 const card: React.CSSProperties = {
   background: "var(--adm-card)", border: "1px solid var(--adm-card-border)",
   borderRadius: 16, padding: "20px 22px",
@@ -59,12 +51,6 @@ const sectionTitle: React.CSSProperties = {
   textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700, margin: "0 0 16px",
 };
 
-function fmtDuration(sec: number) {
-  if (!sec) return "—";
-  if (sec < 60) return `${sec}s`;
-  return `${Math.floor(sec / 60)}m ${sec % 60}s`;
-}
-
 function fmtDate(iso: string | null) {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short", year: "numeric" });
@@ -72,6 +58,12 @@ function fmtDate(iso: string | null) {
 
 function fmtMoney(n: number) {
   return `$${n.toLocaleString("es-CL")}`;
+}
+
+function fmtDuration(sec: number) {
+  if (!sec) return "—";
+  if (sec < 60) return `${sec}s`;
+  return `${Math.floor(sec / 60)}m ${sec % 60}s`;
 }
 
 function StatCard({ label, value, sub, accent, icon }: { label: string; value: string | number; sub?: string; accent?: string; icon?: string }) {
@@ -85,21 +77,17 @@ function StatCard({ label, value, sub, accent, icon }: { label: string; value: s
   );
 }
 
-function BarList({ items }: { items: { label: string; value: number; sub?: string; badge?: { text: string; color: string }; value2?: number; value2Label?: string; meta?: string; metaTitle?: string }[] }) {
+function BarList({ items }: { items: { label: string; value: number; sub?: string; value2?: string }[] }) {
   const max = items[0]?.value || 1;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {items.map((item, i) => (
         <div key={i}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 5 }}>
-            <span style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
-              <span style={{ fontFamily: F, fontSize: "0.82rem", color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.label}</span>
-              {item.badge && <span style={{ fontFamily: F, fontSize: "0.6rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.04em", padding: "2px 7px", borderRadius: 999, background: `${item.badge.color}22`, color: item.badge.color, whiteSpace: "nowrap", flexShrink: 0 }}>{item.badge.text}</span>}
-            </span>
-            <span style={{ display: "flex", alignItems: "baseline", gap: 12, flexShrink: 0 }}>
+            <span style={{ fontFamily: F, fontSize: "0.82rem", color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{item.label}</span>
+            <span style={{ display: "flex", alignItems: "baseline", gap: 8, flexShrink: 0 }}>
               <span style={{ fontFamily: F, fontSize: "0.82rem", color: GOLD, fontWeight: 700 }}>{item.value}</span>
-              {item.value2 != null && <span title={item.value2Label} style={{ fontFamily: F, fontSize: "0.78rem", color: "var(--adm-text2)", fontWeight: 700 }}>{item.value2.toLocaleString("es-CL")} <span style={{ fontSize: "0.64rem", color: "var(--adm-text3)", fontWeight: 600 }}>sellos</span></span>}
-              {item.meta && <span title={item.metaTitle} style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", fontWeight: 600, whiteSpace: "nowrap" }}>{item.meta}</span>}
+              {item.value2 && <span style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", fontWeight: 600 }}>{item.value2}</span>}
             </span>
           </div>
           <div style={{ height: 5, borderRadius: 3, background: "var(--adm-card-border)", overflow: "hidden" }}>
@@ -234,58 +222,6 @@ function BillingSection({ data }: { data: BillingData }) {
   );
 }
 
-function EngagementSection({ data }: { data: EngagementData }) {
-  function fmtRelative(iso: string | null) {
-    if (!iso) return null;
-    // Diferencia en DÍAS DE CALENDARIO en hora de Chile (no en períodos de 24h),
-    // para que un sello de ayer 22:43 no aparezca como "hoy".
-    const chileYmd = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
-    const a = new Date(`${chileYmd(new Date(iso))}T00:00:00Z`).getTime();
-    const b = new Date(`${chileYmd(new Date())}T00:00:00Z`).getTime();
-    const days = Math.max(0, Math.round((b - a) / 86400000));
-    if (days === 0) return "hoy";
-    if (days === 1) return "ayer";
-    return `hace ${days} días`;
-  }
-
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginBottom: 20 }}>
-      {data.reviews.length > 0 && (
-        <div style={card}>
-          <h3 style={sectionTitle}>⭐ Valoraciones por local</h3>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {data.reviews.slice(0, 12).map((r, i) => {
-              const max = data.reviews[0].count;
-              return (
-                <div key={r.restaurantId}>
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
-                    <a href={`/${r.slug}`} target="_blank" rel="noreferrer" style={{ fontFamily: F, fontSize: "0.82rem", color: "var(--adm-text)", textDecoration: "none", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "72%" }}>
-                      {r.name}
-                    </a>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                      {r.lastAt && <span style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)" }}>{fmtRelative(r.lastAt)}</span>}
-                      <span style={{ fontFamily: F, fontSize: "0.82rem", color: GOLD, fontWeight: 700 }}>{r.count}</span>
-                    </div>
-                  </div>
-                  <div style={{ height: 4, borderRadius: 2, background: "var(--adm-card-border)", overflow: "hidden" }}>
-                    <div style={{ width: `${Math.min((r.count / max) * 100, 100)}%`, height: "100%", borderRadius: 2, background: i === 0 ? GOLD : `rgba(244,166,35,${Math.max(0.2, 0.7 - i * 0.05)})` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-      {data.loyalty.length > 0 && (
-        <div style={card}>
-          <h3 style={sectionTitle}>🎴 Miembros loyalty por local</h3>
-          <BarList items={data.loyalty.slice(0, 12).map(r => ({ label: r.name, value: r.members, badge: { text: r.active ? "Activo" : "Inactivo", color: r.active ? "#16a34a" : "#94a3b8" }, value2: r.stamps, value2Label: "Sellos aplicados", meta: r.stamps > 0 ? `últ. ${fmtRelative(r.lastStampAt) ?? "—"}` : undefined, metaTitle: "Último sello aplicado" }))} />
-        </div>
-      )}
-    </div>
-  );
-}
-
 export default function AdminDashboard() {
   const { restaurants, isSuper, loading: sessionLoading, selectedRestaurantId } = useAdminSession();
   const [filterRestaurant, setFilterRestaurant] = useState("");
@@ -294,7 +230,7 @@ export default function AdminDashboard() {
   const [customTo, setCustomTo] = useState("");
   const [data, setData] = useState<DashData | null>(null);
   const [billing, setBilling] = useState<BillingData | null>(null);
-  const [engagement, setEngagement] = useState<EngagementData | null>(null);
+  const [ecom, setEcom] = useState<EcomData | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchData = useCallback(() => {
@@ -322,9 +258,9 @@ export default function AdminDashboard() {
       .then(r => r.json())
       .then(d => setBilling(d))
       .catch(() => {});
-    fetch("/api/admin/engagement")
+    fetch("/api/admin/ecommerce-dashboard")
       .then(r => r.json())
-      .then(d => setEngagement(d))
+      .then(d => { if (!d.error) setEcom(d); })
       .catch(() => {});
   }, [isSuper]);
 
@@ -343,14 +279,13 @@ export default function AdminDashboard() {
   }
 
   const periodLabel = PERIODS.find(p => p.key === period)?.label || period;
+  const ov = ecom?.overview;
 
   return (
     <div style={{ maxWidth: 900, margin: "0 auto", padding: "0 0 40px", overflowX: "hidden" }}>
       <style>{`
         @media (max-width: 600px) {
           .adm-stat-cards { grid-template-columns: repeat(2, 1fr) !important; }
-          .adm-period-pills { gap: 4px !important; }
-          .adm-period-pills button { padding: 5px 10px !important; font-size: 0.72rem !important; }
         }
       `}</style>
 
@@ -404,35 +339,57 @@ export default function AdminDashboard() {
 
       {/* ── Stat cards ── */}
       <div className="adm-stat-cards" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 12, marginBottom: 20 }}>
-        <StatCard icon="✨" label="Visitantes únicos" value={data.uniqueGuests} accent={GOLD} />
+        {isSuper && billing && (
+          <StatCard icon="💰" label="MRR" value={fmtMoney(billing.totalMonthlyRevenue)} accent="#4ade80"
+            sub={`${billing.restaurants.filter(r => r.subscriptionStatus === "ACTIVE" && !r.billingExempt).length} locales activos`} />
+        )}
+        <StatCard icon="📱" label="Visitas carta QR" value={data.uniqueGuests} accent={GOLD}
+          sub={`${data.totalSessions} sesiones · ${fmtDuration(data.avgDurationSec)} prom.`} />
+        {ov && ov.totalOrders > 0 && (
+          <StatCard icon="🛒" label="Pedidos tienda" value={ov.totalOrders} accent="#60a5fa"
+            sub={`${ov.paidOrders} pagados · ${ov.uniqueCustomers} clientes`} />
+        )}
         <StatCard icon="🎂" label="Cumpleaños" value={data.birthdaysSaved} accent="#f472b6" />
       </div>
 
       {/* ── Rankings grid ── */}
-      {(data.restaurantRanking.length > 1 || (data.birthdaysByRestaurant && data.birthdaysByRestaurant.length > 0)) && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginBottom: 20 }}>
-          {data.restaurantRanking.length > 1 && (
-            <div style={card}>
-              <h3 style={sectionTitle}>Visitantes únicos por local</h3>
-              <BarList items={data.restaurantRanking.slice(0, 10).map((r, i) => ({ label: `${i + 1}. ${r.name}`, value: r.uniqueGuests }))} />
-            </div>
-          )}
-          {data.birthdaysByRestaurant && data.birthdaysByRestaurant.length > 0 && (
-            <div style={card}>
-              <h3 style={sectionTitle}>Cumpleaños por local</h3>
-              <BarList items={data.birthdaysByRestaurant.slice(0, 10).map(r => ({ label: r.name, value: r.count }))} />
-            </div>
-          )}
-        </div>
-      )}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginBottom: 20 }}>
+        {data.restaurantRanking.length > 1 && (
+          <div style={card}>
+            <h3 style={sectionTitle}>📱 Visitas carta QR por local</h3>
+            <BarList items={data.restaurantRanking.slice(0, 10).map((r, i) => ({ label: `${i + 1}. ${r.name}`, value: r.uniqueGuests }))} />
+          </div>
+        )}
+        {ecom && ecom.byRestaurant.length > 0 && (
+          <div style={card}>
+            <h3 style={sectionTitle}>🛒 Pedidos tienda por local</h3>
+            <BarList items={ecom.byRestaurant.slice(0, 10).map((r, i) => ({
+              label: `${i + 1}. ${r.name}`,
+              value: r.orders,
+              value2: fmtMoney(r.revenue),
+            }))} />
+          </div>
+        )}
+        {ecom && ecom.topDishes.length > 0 && (
+          <div style={card}>
+            <h3 style={sectionTitle}>🍽️ Top platos vendidos</h3>
+            <BarList items={ecom.topDishes.slice(0, 8).map(d => ({
+              label: d.name,
+              value: d.qty,
+              value2: fmtMoney(d.revenue),
+            }))} />
+          </div>
+        )}
+        {data.birthdaysByRestaurant && data.birthdaysByRestaurant.length > 0 && (
+          <div style={card}>
+            <h3 style={sectionTitle}>🎂 Cumpleaños por local</h3>
+            <BarList items={data.birthdaysByRestaurant.slice(0, 10).map(r => ({ label: r.name, value: r.count }))} />
+          </div>
+        )}
+      </div>
 
       {/* ── Billing ── */}
       {isSuper && billing && <BillingSection data={billing} />}
-
-      {/* ── Engagement ── */}
-      {isSuper && engagement && (engagement.reviews.length > 0 || engagement.loyalty.length > 0) && (
-        <EngagementSection data={engagement} />
-      )}
 
     </div>
   );

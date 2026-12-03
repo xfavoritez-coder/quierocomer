@@ -214,7 +214,7 @@ export default function LifecyclePage() {
   const displayed = search.trim() ? filtered : filtered;
 
   const statCards = stats ? [
-    { label: "Total", value: stats.total, color: "#fff" },
+    { label: "Total", value: stats.total, color: "var(--adm-text)" },
     { label: "Leads", value: stats.leads, color: "#60a5fa" },
     { label: "En Trial", value: stats.enTrial, color: "#a855f7" },
     { label: "Activos", value: stats.activos, color: "#4ade80" },
@@ -222,299 +222,245 @@ export default function LifecyclePage() {
     { label: "Tasa Activación", value: `${stats.tasaActivacion}%`, color: GOLD },
   ] : [];
 
-  if (loading) return <div style={{ padding: 40, textAlign: "center", color: "#888" }}>Cargando...</div>;
+  if (loading) return <div style={{ padding: 40, textAlign: "center", color: "var(--adm-text3)" }}>Cargando...</div>;
 
   return (
     <div style={{ padding: "0 0 40px" }}>
       <style>{`
         @media (max-width: 640px) {
-          .lc-table-header { display: none !important; }
-          .lc-table-row { grid-template-columns: 1fr auto auto !important; padding: 10px 12px !important; gap: 4px !important; }
-          .lc-col-owner { display: none !important; }
-          .lc-col-engagement { display: none !important; }
-          /* lc-col-activity stays visible on mobile */
-          .lc-col-reg { display: none !important; }
+          .lc-card-top { flex-wrap: wrap; gap: 8px !important; }
+          .lc-card-meta { display: none !important; }
           .lc-search { width: 100% !important; }
-          .lc-filters { flex-direction: column !important; }
-          .lc-filters-inner { order: 2; display: flex; flex-wrap: wrap; gap: 6px; }
-          .lc-filters-search { order: 1; width: 100% !important; }
         }
       `}</style>
       {/* Header */}
       <div style={{ marginBottom: 24, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div>
-          <h1 style={{ fontFamily: F, fontSize: 28, fontWeight: 500, color: "#fff", margin: "0 0 4px", letterSpacing: "-0.02em" }}>
+          <h1 style={{ fontFamily: F, fontSize: "1.35rem", fontWeight: 800, color: "var(--adm-text)", margin: "0 0 4px" }}>
             Lifecycle
           </h1>
-          <p style={{ color: "#888", fontSize: 13, margin: 0 }}>
+          <p style={{ color: "var(--adm-text3)", fontSize: 13, margin: 0 }}>
             Vista unificada de leads, clientes y su estado actual
-            {computedAt && <span style={{ color: "#999", marginLeft: 8, fontSize: 11 }}>· actualizado {timeAgo(computedAt)}</span>}
+            {computedAt && <span style={{ marginLeft: 8, fontSize: 11 }}>· actualizado {timeAgo(computedAt)}</span>}
           </p>
         </div>
-        <button onClick={() => setShowCreateStore(true)} style={{ padding: "7px 14px", background: "#F4A623", border: "none", borderRadius: 8, color: "#000", fontFamily: F, fontSize: "0.78rem", fontWeight: 700, cursor: "pointer" }}>
-          + Nueva Tienda
-        </button>
-        <button onClick={refreshData} disabled={refreshing || loading} style={{ padding: "7px 14px", background: "#1a1a1a", border: "1px solid #333", borderRadius: 8, color: "#aaa", fontFamily: F, fontSize: "0.78rem", cursor: (refreshing || loading) ? "default" : "pointer", opacity: (refreshing || loading) ? 0.5 : 1 }}>
-          {refreshing ? "Calculando..." : "↻ Actualizar"}
-        </button>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button onClick={() => setShowCreateStore(true)} style={{ padding: "7px 14px", background: GOLD, border: "none", borderRadius: 8, color: "#111", fontFamily: F, fontSize: "0.78rem", fontWeight: 700, cursor: "pointer" }}>
+            + Nueva Tienda
+          </button>
+          <button onClick={refreshData} disabled={refreshing || loading} style={{ padding: "7px 14px", background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text3)", fontFamily: F, fontSize: "0.78rem", cursor: (refreshing || loading) ? "default" : "pointer", opacity: (refreshing || loading) ? 0.5 : 1 }}>
+            {refreshing ? "Calculando..." : "↻ Actualizar"}
+          </button>
+        </div>
       </div>
 
       {/* Stats cards */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10, marginBottom: 20 }}>
         {statCards.map(s => (
-          <div key={s.label} style={{ background: "#1a1a1a", border: "1px solid #2a2a2a", borderRadius: 12, padding: "14px 16px", textAlign: "center" }}>
+          <div key={s.label} style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: "14px 16px", textAlign: "center" }}>
             <div style={{ fontSize: 24, fontWeight: 700, color: s.color, fontFamily: F }}>{s.value}</div>
-            <div style={{ fontSize: 11, color: "#888", marginTop: 2 }}>{s.label}</div>
+            <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 2 }}>{s.label}</div>
           </div>
         ))}
       </div>
 
-      {/* Filters + Search */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 16 }}>
+      {/* Search + Filters */}
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 16, padding: "0 0 16px", borderBottom: "1px solid var(--adm-card-border)" }}>
+        <input
+          placeholder="Buscar local, dueño o email..."
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          style={{
+            flex: 1, minWidth: 200, height: 38, borderRadius: 10, border: "1.5px solid var(--adm-card-border)",
+            background: "var(--adm-card)", color: "var(--adm-text)", padding: "0 14px", fontSize: 14,
+            fontFamily: F, outline: "none",
+          }}
+        />
         {STAGE_FILTERS.map(f => {
           const count = f.stages.length === 0 ? entries.length : entries.filter(e => f.stages.includes(e.stage)).length;
           const active = filter === f.key;
           return (
             <button key={f.key} onClick={() => setFilter(f.key)} style={{
-              padding: "6px 14px", borderRadius: 99, border: "1px solid", fontSize: 12, fontWeight: 600, cursor: "pointer",
-              background: active ? "rgba(244,166,35,.15)" : "transparent",
-              borderColor: active ? GOLD : "#2a2a2a",
-              color: active ? GOLD : "#888",
+              padding: "6px 14px", borderRadius: 20, fontSize: 12, fontWeight: 600, cursor: "pointer",
+              background: active ? "var(--adm-text)" : "var(--adm-card)",
+              border: `1px solid ${active ? "var(--adm-text)" : "var(--adm-card-border)"}`,
+              color: active ? "var(--adm-card)" : "var(--adm-text3)",
             }}>
-              {f.label} <span style={{ opacity: 0.6, marginLeft: 4 }}>{count}</span>
+              {f.label} <span style={{ opacity: 0.6, marginLeft: 2 }}>{count}</span>
             </button>
           );
         })}
-        <div style={{ flex: 1 }} />
-        <input
-          placeholder="Buscar..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          style={{
-            width: 200, height: 34, borderRadius: 8, border: "1px solid #2a2a2a", background: "#1a1a1a",
-            color: "#fff", padding: "0 12px", fontSize: 13, outline: "none",
-          }}
-        />
+        <select value={`${sortBy}-${sortDir}`} onChange={e => { const [k, d] = e.target.value.split("-"); setSortBy(k as any); setSortDir(d as any); }} style={{
+          padding: "6px 10px", borderRadius: 8, border: "1px solid var(--adm-card-border)",
+          background: "var(--adm-card)", color: "var(--adm-text3)", fontFamily: F, fontSize: 12, cursor: "pointer",
+        }}>
+          <option value="lastActivity-desc">Actividad ↓</option>
+          <option value="lastActivity-asc">Actividad ↑</option>
+          <option value="name-asc">Nombre A-Z</option>
+          <option value="name-desc">Nombre Z-A</option>
+          <option value="createdAt-desc">Recientes</option>
+          <option value="engagement-desc">Engagement ↓</option>
+        </select>
       </div>
 
-      {/* Table */}
-      <div style={{ background: "#1a1a1a", border: "1px solid #2a2a2a", borderRadius: 14, overflow: "hidden" }}>
-        {/* Header row */}
-        <div className="lc-table-header" style={{
-          display: "grid", gridTemplateColumns: "2fr 1.3fr 1fr 1.1fr 0.7fr 0.5fr 0.7fr",
-          padding: "10px 16px", borderBottom: "1px solid #2a2a2a", fontSize: 11, fontWeight: 700, color: "#999", textTransform: "uppercase", letterSpacing: "0.05em",
-        }}>
-          {([
-            { key: "name", label: "Restaurante" },
-            { key: "owner", label: "Owner" },
-            { key: "stage", label: "Estado" },
-            { key: "engagement", label: "Engagement" },
-            { key: "lastActivity", label: "Actividad" },
-            { key: "salud", label: "Salud" },
-            { key: "createdAt" as const, label: "Registro" },
-          ] as { key: "name" | "owner" | "stage" | "engagement" | "lastActivity" | "salud" | "createdAt"; label: string }[]).map(col => (
-            <span
-              key={col.key}
-              onClick={() => { if (sortBy === col.key) setSortDir(d => d === "asc" ? "desc" : "asc"); else { setSortBy(col.key); setSortDir("desc"); } }}
-              style={{ cursor: "pointer", color: sortBy === col.key ? GOLD : "#999", userSelect: "none" }}
-            >
-              {col.label} {sortBy === col.key ? (sortDir === "asc" ? "▲" : "▼") : ""}
-            </span>
-          ))}
-        </div>
-
+      {/* Card list */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {displayed.map(entry => {
           const ownerName = entry.owner?.name || entry.leadOwner || null;
           const ownerEmail = entry.owner?.email || entry.leadEmail || null;
           const ownerWa = entry.owner?.whatsapp || entry.leadWhatsapp || null;
           const meta = STAGE_META[entry.stage] || STAGE_META.DEMO;
+          const isOpen = expanded === entry.id;
 
           return (
-          <div key={entry.id}>
-            {/* Row */}
-            <div
-              className="lc-table-row"
-              onClick={() => handleExpand(entry.id)}
-              style={{
-                display: "grid", gridTemplateColumns: "2fr 1.3fr 1fr 1.1fr 0.7fr 0.5fr 0.7fr",
-                padding: "12px 16px", borderBottom: "1px solid #1f1f1f", cursor: "pointer",
-                background: expanded === entry.id ? "#141414" : "transparent",
-                transition: "background 0.15s",
-              }}
-            >
-              {/* Restaurant */}
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                {entry.logoUrl ? (
-                  <img src={entry.logoUrl} alt="" style={{ width: 32, height: 32, borderRadius: 8, objectFit: "cover", flexShrink: 0 }} />
-                ) : (
-                  <div style={{ width: 32, height: 32, borderRadius: 8, background: "#2a2a2a", fontSize: 11, fontWeight: 700, color: "#888", display: "grid", placeItems: "center", flexShrink: 0 }}>
-                    {getInitials(entry.name)}
-                  </div>
-                )}
-                <div>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: "#fff" }}>{entry.name}</div>
-                  <div style={{ fontSize: 11, color: "#999" }}>{entry.slug}</div>
+          <div key={entry.id} style={{
+            background: "var(--adm-card)", border: `1.5px solid ${isOpen ? GOLD + "40" : "var(--adm-card-border)"}`,
+            borderRadius: 16, overflow: "hidden", transition: "border-color 0.2s",
+          }}>
+            {/* Card top */}
+            <div className="lc-card-top" onClick={() => handleExpand(entry.id)} style={{
+              display: "flex", alignItems: "center", gap: 12, padding: "16px 20px", cursor: "pointer",
+            }}>
+              {entry.logoUrl ? (
+                <img src={entry.logoUrl} alt="" style={{ width: 40, height: 40, borderRadius: 12, objectFit: "cover", flexShrink: 0 }} />
+              ) : (
+                <div style={{ width: 40, height: 40, borderRadius: 12, background: "rgba(244,166,35,0.12)", color: "#d97706", fontSize: 14, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  {getInitials(entry.name)}
+                </div>
+              )}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontFamily: F, fontSize: 15, fontWeight: 800, color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.name}</span>
+                  {entry.billingExempt && <span style={{ fontSize: 10, fontWeight: 700, background: "rgba(168,85,247,0.12)", color: "#a855f7", padding: "2px 8px", borderRadius: 6 }}>Bonificado</span>}
+                </div>
+                <div className="lc-card-meta" style={{ fontSize: "0.72rem", color: "var(--adm-text3)", marginTop: 3, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                  {ownerName && <span>{ownerName}</span>}
+                  {ownerEmail && <span>{ownerEmail}</span>}
+                  <span>{entry.dishes} platos</span>
+                  <span>{timeAgo(entry.lastActivity)}</span>
                 </div>
               </div>
-
-              {/* Owner */}
-              <div className="lc-col-owner" style={{ display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                {ownerName ? (
-                  <>
-                    <div style={{ fontSize: 13, color: "#ccc" }}>{ownerName}</div>
-                    <div style={{ fontSize: 11, color: "#999" }}>{ownerEmail}</div>
-                  </>
-                ) : (
-                  <span style={{ fontSize: 12, color: "#999" }}>Sin owner</span>
-                )}
-              </div>
-
-              {/* Stage badge */}
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{
-                  padding: "3px 10px", borderRadius: 99, fontSize: 11, fontWeight: 600,
-                  background: meta.bg, color: meta.color,
-                }}>
-                  {meta.label}{entry.trialDaysLeft != null ? ` · ${entry.trialDaysLeft}d` : ""}
-                </span>
-              </div>
-
-              {/* Engagement bar */}
-              <div className="lc-col-engagement" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <div style={{ flex: 1, height: 6, borderRadius: 3, background: "#2a2a2a", overflow: "hidden" }}>
-                  <div style={{
-                    width: `${entry.engagement}%`, height: "100%", borderRadius: 3,
-                    background: entry.engagement >= 70 ? "#4ade80" : entry.engagement >= 40 ? "#fbbf24" : "#f87171",
-                    transition: "width 0.3s",
-                  }} />
-                </div>
-                <span style={{ fontSize: 12, fontWeight: 600, color: "#999", minWidth: 32 }}>{entry.engagement}%</span>
-              </div>
-
-              {/* Last activity */}
-              <div className="lc-col-activity" style={{ display: "flex", alignItems: "center", fontSize: 12, color: "#888" }}>
-                {timeAgo(entry.lastActivity)}
-              </div>
-
-              {/* Health dot */}
-              <div />
-
-              {/* Registro */}
-              <div className="lc-col-reg" style={{ display: "flex", alignItems: "center", fontSize: 11, color: "#888" }}>
-                {new Date(entry.createdAt).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}
-              </div>
+              {/* Plan badge */}
+              <span style={{
+                fontFamily: F, fontSize: "0.78rem", fontWeight: 800, color: PLAN_COLORS[entry.plan] || "var(--adm-text3)",
+                padding: "4px 10px", borderRadius: 8, background: `${PLAN_COLORS[entry.plan] || "#888"}12`,
+                flexShrink: 0,
+              }}>
+                {entry.plan}
+              </span>
+              {/* Status */}
+              <span style={{
+                padding: "3px 10px", borderRadius: 20, fontSize: 10, fontWeight: 700, flexShrink: 0,
+                background: meta.bg, color: meta.color,
+              }}>
+                {meta.label}{entry.trialDaysLeft != null ? ` · ${entry.trialDaysLeft}d` : ""}
+              </span>
+              {/* Chevron */}
+              <svg style={{ transition: "transform 0.2s", color: "var(--adm-text3)", flexShrink: 0, transform: isOpen ? "rotate(180deg)" : "none" }} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6" /></svg>
             </div>
 
-            {/* Expanded detail */}
-            {expanded === entry.id && (
-              <div style={{ padding: "16px 20px 20px", borderBottom: "1px solid #2a2a2a", background: "#141414" }}>
+            {/* Modules row */}
+            {(() => {
+              const modules = [
+                { icon: "📱", label: "Carta QR", on: entry.plan !== "FREE" },
+                { icon: "💬", label: "Pedidos WA", on: ["GOLD", "PREMIUM"].includes(entry.plan) },
+                { icon: "🎁", label: "Loyalty", on: entry.plan === "PREMIUM" },
+                { icon: "🛒", label: "Tienda Online", on: false },
+                { icon: "💻", label: "POS", on: false },
+              ];
+              return (
+                <div style={{ display: "flex", gap: 5, flexWrap: "wrap", padding: "0 20px 14px", borderBottom: "1px solid var(--adm-card-border)" }}>
+                  {modules.map(m => (
+                    <span key={m.label} style={{
+                      padding: "4px 10px", borderRadius: 8, fontSize: 11, fontWeight: 700,
+                      display: "inline-flex", alignItems: "center", gap: 4,
+                      background: m.on ? "rgba(74,222,128,0.08)" : "rgba(136,136,136,0.04)",
+                      color: m.on ? "#15803d" : "var(--adm-text3)",
+                      border: `1px solid ${m.on ? "rgba(74,222,128,0.2)" : "var(--adm-card-border)"}`,
+                    }}>
+                      <span style={{ width: 8, height: 8, borderRadius: "50%", background: m.on ? "#16a34a" : "var(--adm-card-border)", flexShrink: 0 }} />
+                      {m.icon} {m.label}
+                    </span>
+                  ))}
+                </div>
+              );
+            })()}
+
+            {/* Expanded detail — minimal grid */}
+            {isOpen && (
+              <div style={{ padding: "16px 20px 20px", borderTop: "1px solid var(--adm-card-border)", background: "var(--adm-select-bg)" }}>
                 {detailLoading === entry.id && (
-                  <div style={{ color: "#999", fontSize: 12, padding: "8px 0 12px" }}>Cargando historial…</div>
+                  <div style={{ color: "var(--adm-text3)", fontSize: 12, padding: "8px 0 12px" }}>Cargando…</div>
                 )}
-                <button onClick={(e) => { e.stopPropagation(); setExpanded(null); }} style={{
-                  background: "none", border: "none", color: "#888", fontSize: 12, cursor: "pointer", padding: "0 0 12px", display: "flex", alignItems: "center", gap: 4,
-                }}>← Volver</button>
-                {/* Quick info */}
-                <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
-                  <MiniCard label="Plan" value={entry.plan} />
-                  <MiniCard label="Platos" value={String(entry.dishes)} />
-                  <MiniCard label="Categorías" value={String(entry.categories)} />
-                  <MiniCard label="Sesiones 7d" value={String(entry.sessions7d)} highlight={entry.sessions7d > 0} />
-                  <MiniCard label="Sesiones total" value={String(entry.totalSessions)} highlight={entry.totalSessions > 0} />
-                  <MiniCard label="Registrado" value={new Date(entry.createdAt).toLocaleDateString("es-CL", { day: "numeric", month: "short" })} />
-                  {ownerWa && <MiniCard label="WhatsApp" value={ownerWa} />}
-                </div>
-
-                {/* Engagement breakdown */}
-                <div style={{ marginBottom: 16 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: "#999", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>
-                    Engagement ({entry.engagement}%)
-                  </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                    {ENGAGEMENT_CRITERIA.map((label, i) => (
-                      <span key={label} style={{
-                        padding: "3px 10px", borderRadius: 99, fontSize: 11, fontWeight: 500,
-                        background: entry.engagementChecks[i] ? "rgba(74,222,128,.1)" : "rgba(255,255,255,.04)",
-                        color: entry.engagementChecks[i] ? "#4ade80" : "#999",
-                        border: `1px solid ${entry.engagementChecks[i] ? "rgba(74,222,128,.2)" : "#2a2a2a"}`,
-                      }}>
-                        {entry.engagementChecks[i] ? "✓" : "·"} {label}
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                  {/* Facturación */}
+                  <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: 14 }}>
+                    <h3 style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Facturación</h3>
+                    <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                      <span style={{ color: "var(--adm-text3)" }}>Plan</span>
+                      <span style={{ fontWeight: 700, color: PLAN_COLORS[entry.plan] || "var(--adm-text)" }}>{entry.plan}</span>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                      <span style={{ color: "var(--adm-text3)" }}>Estado</span>
+                      <span style={{ fontWeight: 700, color: entry.subscriptionStatus === "ACTIVE" ? "#16a34a" : entry.subscriptionStatus === "TRIALING" ? GOLD : "#ef4444" }}>
+                        {entry.subscriptionStatus === "ACTIVE" ? "Al día" : entry.subscriptionStatus === "TRIALING" ? "Trial" : entry.subscriptionStatus === "NONE" ? "Sin cobro" : entry.subscriptionStatus}
                       </span>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Timeline visual */}
-                <div style={{ marginBottom: 16 }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: "#999", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                      Timeline
                     </div>
-                    <ActivityBtn restaurantId={entry.id} name={entry.name} />
-                  </div>
-                  <TimelineSection entry={entry} detail={detailCache[entry.id]} />
-                </div>
-
-                {/* Email/WA communication history */}
-                {(() => {
-                  const det = detailCache[entry.id];
-                  const emailsSent = det?.emailsSent || [];
-                  const hasComms = entry.leadTimeline || emailsSent.length > 0;
-                  if (!hasComms) return null;
-                  const purposeLabels: Record<string, string> = {
-                    activation_welcome: "Bienvenida", funnel_carta_lista: "Carta lista",
-                    funnel_carta_ready: "Carta lista", trial_reminder: "Trial reminder",
-                    trial_expired: "Trial vencido", plan_activated: "Plan activado",
-                    weekly_summary: "Informe semanal", lead_failure_help: "Ayuda carta falló",
-                    reset_password: "Reset contraseña", reactivation: "Reactivación",
-                  };
-                  const comms: { date: string; node: React.ReactNode }[] = [];
-                  if (entry.leadTimeline?.deliveredAt) comms.push({ date: entry.leadTimeline.deliveredAt, node: <CommBadge key="ld" icon="📧" label="Email enviado" date={entry.leadTimeline.deliveredAt} color="#60a5fa" /> });
-                  if (entry.leadTimeline?.emailOpenedAt) comms.push({ date: entry.leadTimeline.emailOpenedAt, node: <CommBadge key="lo" icon="👁" label="Email abierto" date={entry.leadTimeline.emailOpenedAt} color="#4ade80" /> });
-                  if (entry.leadTimeline?.emailClickedAt) comms.push({ date: entry.leadTimeline.emailClickedAt, node: <CommBadge key="lc" icon="👆" label="Click en email" date={entry.leadTimeline.emailClickedAt} color="#4ade80" /> });
-                  if (entry.leadTimeline?.activatedAt) comms.push({ date: entry.leadTimeline.activatedAt, node: <CommBadge key="la" icon="🟢" label="Activó" date={entry.leadTimeline.activatedAt} color="#4ade80" /> });
-                  emailsSent.forEach((e, i) => comms.push({ date: e.createdAt, node: <CommBadge key={`e${i}`} icon={e.openedAt ? "📬" : "📧"} label={purposeLabels[e.purpose] || e.purpose} date={e.createdAt} color={e.openedAt ? "#4ade80" : "#60a5fa"} extra={e.clickedAt ? "click" : e.openedAt ? "abierto" : ""} /> }));
-                  comms.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-                  return (
-                    <div style={{ marginBottom: 16 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: "#999", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>Comunicaciones</div>
-                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                        {comms.length === 0
-                          ? <span style={{ fontSize: 11, color: "#999" }}>Sin comunicaciones registradas</span>
-                          : comms.map((c, i) => <div key={i}>{c.node}</div>)}
+                    {entry.lastPaymentAt && (
+                      <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                        <span style={{ color: "var(--adm-text3)" }}>Último pago</span>
+                        <span style={{ fontWeight: 700, color: "var(--adm-text)" }}>{new Date(entry.lastPaymentAt).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</span>
                       </div>
+                    )}
+                    {entry.customPlanPriceNet && (
+                      <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                        <span style={{ color: "var(--adm-text3)" }}>Precio especial</span>
+                        <span style={{ fontWeight: 700, color: GOLD }}>${entry.customPlanPriceNet.toLocaleString("es-CL")}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Dueño */}
+                  <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: 14 }}>
+                    <h3 style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Dueño</h3>
+                    {ownerName && <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                      <span style={{ color: "var(--adm-text3)" }}>Nombre</span>
+                      <span style={{ fontWeight: 700, color: "var(--adm-text)" }}>{ownerName}</span>
+                    </div>}
+                    {ownerEmail && <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                      <span style={{ color: "var(--adm-text3)" }}>Email</span>
+                      <span style={{ fontWeight: 700, color: "var(--adm-text)", fontSize: 12 }}>{ownerEmail}</span>
+                    </div>}
+                    <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                      <span style={{ color: "var(--adm-text3)" }}>Platos</span>
+                      <span style={{ fontWeight: 700, color: "var(--adm-text)" }}>{entry.dishes}</span>
                     </div>
-                  );
-                })()}
+                    <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                      <a href={`/qr/${entry.slug}`} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: GOLD, fontWeight: 700, textDecoration: "none" }}>Carta QR ↗</a>
+                      {entry.ownerId && <a href={`/${entry.slug}`} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: GOLD, fontWeight: 700, textDecoration: "none" }}>Tienda ↗</a>}
+                    </div>
+                  </div>
 
-                {/* Plan & Billing */}
-                <PlanActions entry={entry} onUpdate={(updates) => {
-                  setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, ...updates } : e));
-                }} />
-
-                {/* Actions */}
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <ActionBtn label="⚙️ Configuración" onClick={() => window.open(`/admin/locales?id=${entry.id}`, "_blank")} />
-                  <ActionBtn label="👁 Ver carta" onClick={() => window.open(`/qr/${entry.slug}`, "_blank")} />
-                  {entry.cartaOriginalUrl && (
-                    <ActionBtn label={`📄 Ver original (${entry.cartaType === "LINK" ? "link" : entry.cartaType === "DOCUMENT" ? "PDF" : "foto"})`} onClick={() => window.open(entry.cartaOriginalUrl!, "_blank")} />
-                  )}
-                  {entry.ownerId ? (
-                    <ActionBtn label="🔑 Entrar como él" onClick={async () => {
-                      const res = await fetch("/api/admin/impersonate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ownerId: entry.ownerId }) });
-                      if (res.ok) {
-                        try { localStorage.setItem("panel_selected_restaurant", entry.id); } catch {}
-                        window.open("/panel", "_blank");
-                      } else alert("Error al entrar como owner");
-                    }} />
-                  ) : (
-                    <ActionBtn label="🔑 Entrar (demo)" onClick={() => {
-                      window.open(`/api/panel/demo-auth?slug=${encodeURIComponent(entry.slug)}`, "_blank");
-                    }} />
-                  )}
-                  {(ownerEmail || ownerWa) && (
-                    <SendMessageBtn restaurantId={entry.id} ownerName={ownerName || "Dueño"} ownerEmail={ownerEmail} ownerWa={ownerWa} />
-                  )}
+                  {/* Acciones */}
+                  <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: 14, gridColumn: "1 / -1" }}>
+                    <h3 style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Acciones</h3>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      {entry.ownerId ? (
+                        <button onClick={async (e) => { e.stopPropagation(); const res = await fetch("/api/admin/impersonate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ownerId: entry.ownerId }) }); if (res.ok) { try { localStorage.setItem("panel_selected_restaurant", entry.id); } catch {} window.open("/panel", "_blank"); } else alert("Error"); }} style={{ padding: "7px 12px", borderRadius: 10, border: "none", background: GOLD, color: "#111", fontSize: 11, fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4 }}>🔑 Entrar como él</button>
+                      ) : (
+                        <button onClick={(e) => { e.stopPropagation(); window.open(`/api/panel/demo-auth?slug=${encodeURIComponent(entry.slug)}`, "_blank"); }} style={{ padding: "7px 12px", borderRadius: 10, border: "none", background: GOLD, color: "#111", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>🔑 Entrar (demo)</button>
+                      )}
+                      {ownerWa && <a href={`https://wa.me/${ownerWa}`} target="_blank" rel="noreferrer" style={{ padding: "7px 12px", borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "none", color: "var(--adm-text3)", fontSize: 11, fontWeight: 600, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4 }}>💬 WhatsApp</a>}
+                      <ActionBtn label="⚙️ Configuración" onClick={() => window.open(`/admin/locales?id=${entry.id}`, "_blank")} />
+                      {(ownerEmail || ownerWa) && (
+                        <SendMessageBtn restaurantId={entry.id} ownerName={ownerName || "Dueño"} ownerEmail={ownerEmail} ownerWa={ownerWa} />
+                      )}
+                    </div>
+                    {/* Plan actions inline */}
+                    <div style={{ marginTop: 10, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <PlanActions entry={entry} onUpdate={(updates) => { setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, ...updates } : e)); }} />
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
@@ -523,14 +469,14 @@ export default function LifecyclePage() {
         })}
 
         {filtered.length === 0 && (
-          <div style={{ padding: 40, textAlign: "center", color: "#999", fontSize: 14 }}>Sin resultados</div>
+          <div style={{ padding: 40, textAlign: "center", color: "var(--adm-text3)", fontSize: 14 }}>Sin resultados</div>
         )}
         {entries.length < total && (
-          <div style={{ padding: "14px 16px", textAlign: "center", borderTop: "1px solid #2a2a2a" }}>
+          <div style={{ padding: "14px 0", textAlign: "center" }}>
             <button
               onClick={loadMore}
               disabled={loadingMore}
-              style={{ padding: "8px 20px", background: "#222", border: "1px solid #333", borderRadius: 8, color: "#aaa", fontFamily: F, fontSize: "0.8rem", cursor: loadingMore ? "default" : "pointer", opacity: loadingMore ? 0.6 : 1 }}
+              style={{ padding: "8px 20px", background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text3)", fontFamily: F, fontSize: "0.8rem", cursor: loadingMore ? "default" : "pointer", opacity: loadingMore ? 0.6 : 1 }}
             >
               {loadingMore ? "Cargando..." : `Ver más — ${total - entries.length} restantes`}
             </button>
@@ -1065,9 +1011,9 @@ function PlanActions({ entry, onUpdate }: { entry: Entry; onUpdate: (u: Partial<
 
 function MiniCard({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
   return (
-    <div style={{ background: "#1a1a1a", border: "1px solid #2a2a2a", borderRadius: 10, padding: "8px 14px", minWidth: 80 }}>
-      <div style={{ fontSize: 10, color: "#999", textTransform: "uppercase", letterSpacing: "0.04em" }}>{label}</div>
-      <div style={{ fontSize: 14, fontWeight: 600, color: highlight ? "#4ade80" : "#ccc", marginTop: 2 }}>{value}</div>
+    <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 10, padding: "8px 14px", minWidth: 80 }}>
+      <div style={{ fontSize: 10, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.04em" }}>{label}</div>
+      <div style={{ fontSize: 14, fontWeight: 600, color: highlight ? "#4ade80" : "var(--adm-text2)", marginTop: 2 }}>{value}</div>
     </div>
   );
 }
@@ -1075,8 +1021,8 @@ function MiniCard({ label, value, highlight }: { label: string; value: string; h
 function ActionBtn({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button onClick={(e) => { e.stopPropagation(); onClick(); }} style={{
-      padding: "6px 14px", borderRadius: 8, border: "1px solid #2a2a2a", background: "transparent",
-      color: "#999", fontSize: 12, fontWeight: 500, cursor: "pointer",
+      padding: "6px 14px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "transparent",
+      color: "var(--adm-text3)", fontSize: 12, fontWeight: 500, cursor: "pointer",
     }}>
       {label}
     </button>
