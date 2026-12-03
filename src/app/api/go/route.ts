@@ -47,7 +47,8 @@ export async function PUT(req: NextRequest) {
       data: {
         ...(title !== undefined && { title }),
         ...(description !== undefined && { description }),
-        ...(column !== undefined && { column }),
+        // Al mover a "done" se marca la fecha de completado; al salir de "done" se limpia.
+        ...(column !== undefined && { column, completedAt: column === "done" ? new Date() : null }),
         ...(assignee !== undefined && { assignee }),
         ...(priority !== undefined && { priority }),
         ...(position !== undefined && { position }),

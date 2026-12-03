@@ -3826,6 +3826,7 @@ model GoTask {
   priority    Int      @default(0) // 0=normal, 1=urgente
   position    Int      @default(0)
   archivedAt  DateTime?
+  completedAt DateTime? // fecha en que pasó a "done"
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
