@@ -43,7 +43,7 @@ interface BillingData {
 
 const card: React.CSSProperties = {
   background: "var(--adm-card)", border: "1px solid var(--adm-card-border)",
-  borderRadius: 16, padding: "20px 22px",
+  borderRadius: 16, padding: "20px 22px", boxShadow: "var(--adm-card-shadow)",
 };
 
 const sectionTitle: React.CSSProperties = {

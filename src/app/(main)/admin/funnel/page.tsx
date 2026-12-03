@@ -252,17 +252,17 @@ export default function FunnelPage() {
             const converted = !!v.matchedLeadId;
             return (
               <div key={v.id} style={{
-                background: converted ? "rgba(34,197,94,0.06)" : "#141414",
+                background: converted ? "rgba(34,197,94,0.06)" : "var(--adm-card)",
                 borderRadius: 10, padding: "10px 14px",
-                border: `1px solid ${converted ? "rgba(34,197,94,0.2)" : "#202020"}`, marginBottom: 5,
+                border: `1px solid ${converted ? "rgba(34,197,94,0.2)" : "var(--adm-card-border)"}`, marginBottom: 5,
                 display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap",
               }}>
-                <span style={{ fontSize: 12, color: "#999" }}>{ds}</span>
-                <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 7px", borderRadius: 5, background: converted ? "rgba(34,197,94,0.12)" : "rgba(255,255,255,0.04)", color: converted ? "#22c55e" : "#888" }}>
+                <span style={{ fontSize: 12, color: "var(--adm-text3)" }}>{ds}</span>
+                <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 7px", borderRadius: 5, background: converted ? "rgba(34,197,94,0.12)" : "rgba(255,255,255,0.04)", color: converted ? "#22c55e" : "var(--adm-text3)" }}>
                   {converted ? "Subió carta" : "Solo visitó"}
                 </span>
                 {v.utmCampaign && <span style={{ fontSize: 11, color: "#a78bfa" }}>{v.utmCampaign}</span>}
-                {v.utmSource && <span style={{ fontSize: 11, color: "#999" }}>{v.utmSource}{v.utmMedium ? `/${v.utmMedium}` : ""}</span>}
+                {v.utmSource && <span style={{ fontSize: 11, color: "var(--adm-text3)" }}>{v.utmSource}{v.utmMedium ? `/${v.utmMedium}` : ""}</span>}
                 {v.referrer && <span style={{ fontSize: 11, color: "#60a5fa" }}>{(() => { try { return new URL(v.referrer).hostname; } catch { return v.referrer; } })()}</span>}
               </div>
             );
@@ -556,7 +556,7 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
                   <span key={i} style={{
                     fontSize: 10, padding: "2px 6px", borderRadius: 4, fontWeight: 500,
                     background: isError ? "rgba(239,68,68,0.12)" : "rgba(255,255,255,0.04)",
-                    color: isError ? "#f87171" : "#999",
+                    color: isError ? "#f87171" : "var(--adm-text3)",
                     border: `1px solid ${isError ? "rgba(239,68,68,0.15)" : "rgba(255,255,255,0.06)"}`,
                   }} title={e.error || e.fileName || ""}>
                     {e.action}{e.files ? ` (${e.files} fotos)` : ""}{e.error ? `: ${e.error.slice(0, 30)}` : ""}
@@ -613,7 +613,7 @@ function TL({ label, time, delta, color }: { label: string; time: string | null;
 /* ─── Metric card ─── */
 function MetricCard({ label, value, color, rate }: { label: string; value: number; color?: string; rate?: string }) {
   return (
-    <div style={{ background: "var(--adm-card)", borderRadius: 10, padding: "12px 14px", border: "1px solid var(--adm-card-border)" }}>
+    <div style={{ background: "var(--adm-card)", borderRadius: 10, padding: "12px 14px", border: "1px solid var(--adm-card-border)", boxShadow: "var(--adm-card-shadow)" }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 5 }}>
         <span style={{ fontSize: 22, fontWeight: 700, color: color || "var(--adm-text)" }}>{value}</span>
         {rate && <span style={{ fontSize: 11, color: "var(--adm-text3)" }}>{rate}</span>}
@@ -655,7 +655,7 @@ function OnboardBlock({ events }: { events: any[] }) {
             {isComplete ? `${totalSteps}/${totalSteps} COMPLETO` : abandoned ? `Abandonó paso ${(abandoned.atStep ?? 0) + 1}` : `${completedSteps}/${totalSteps}`}
           </span>
         </div>
-        <span style={{ color: "#888", fontSize: 10 }}>{open ? "▲" : "▼"}</span>
+        <span style={{ color: "var(--adm-text3)", fontSize: 10 }}>{open ? "▲" : "▼"}</span>
       </div>
       {open && (
         <div style={{ padding: "0 12px 10px", display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: 11 }}>
@@ -664,8 +664,8 @@ function OnboardBlock({ events }: { events: any[] }) {
             const delta = s.event && prev ? diff(prev.ts, s.event.ts) : null;
             return (
               <div key={s.label} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <span style={{ color: s.event ? "#84cc16" : "#333", fontWeight: 600 }}>{s.label}</span>
-                {s.event ? <span style={{ color: "#999" }}>{fmt(s.event.ts)}{delta && <span style={{ color: "#888", marginLeft: 2 }}>({delta})</span>}</span> : <span style={{ color: "#2a2a2a" }}>—</span>}
+                <span style={{ color: s.event ? "#84cc16" : "var(--adm-card-border)", fontWeight: 600 }}>{s.label}</span>
+                {s.event ? <span style={{ color: "var(--adm-text3)" }}>{fmt(s.event.ts)}{delta && <span style={{ color: "var(--adm-text3)", marginLeft: 2 }}>({delta})</span>}</span> : <span style={{ color: "var(--adm-card-border)" }}>—</span>}
               </div>
             );
           })}
@@ -705,7 +705,7 @@ function PanelJourneyBlock({ events }: { events: any[] }) {
             {uniqueSections.length} sección{uniqueSections.length !== 1 ? "es" : ""}{totalTime ? ` · ${totalTime}` : ""}
           </span>
         </div>
-        <span style={{ color: "#888", fontSize: 10 }}>{open ? "▲" : "▼"}</span>
+        <span style={{ color: "var(--adm-text3)", fontSize: 10 }}>{open ? "▲" : "▼"}</span>
       </div>
       {open && (
         <div style={{ padding: "0 12px 10px", display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: 11 }}>
@@ -715,7 +715,7 @@ function PanelJourneyBlock({ events }: { events: any[] }) {
             return (
               <div key={i} style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <span style={{ color: "#eab308", fontWeight: 600 }}>{LABELS[v.section] || v.section}</span>
-                <span style={{ color: "#999" }}>{fmt(v.ts)}{delta && <span style={{ color: "#888", marginLeft: 2 }}>({delta})</span>}</span>
+                <span style={{ color: "var(--adm-text3)" }}>{fmt(v.ts)}{delta && <span style={{ color: "var(--adm-text3)", marginLeft: 2 }}>({delta})</span>}</span>
               </div>
             );
           })}
@@ -771,7 +771,7 @@ function DoctorInline({ events }: { events: any[] }) {
                 <span style={{ fontSize: 9, padding: "1px 5px", borderRadius: 4, fontWeight: 700, marginRight: 6, background: isSuccess ? "rgba(34,197,94,0.1)" : isSummary ? "rgba(168,85,247,0.12)" : isRetry ? "rgba(59,130,246,0.1)" : "rgba(255,255,255,0.04)", color: isSuccess ? "#22c55e" : isSummary ? "#a855f7" : isRetry ? "#60a5fa" : "#999" }}>
                   {isSuccess ? "OK" : isSummary ? (e.action?.includes("escalat") ? "ESC" : "FIN") : isRetry ? "RETRY" : e.action?.replace("doctor_", "")}
                 </span>
-                <span style={{ color: "#777" }}>{msg.slice(0, 120)}{msg.length > 120 ? "..." : ""}</span>
+                <span style={{ color: "var(--adm-text3)" }}>{msg.slice(0, 120)}{msg.length > 120 ? "..." : ""}</span>
               </div>
             );
           })}

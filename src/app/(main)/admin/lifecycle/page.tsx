@@ -257,7 +257,7 @@ export default function LifecyclePage() {
       {/* Stats cards */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10, marginBottom: 20 }}>
         {statCards.map(s => (
-          <div key={s.label} style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: "14px 16px", textAlign: "center" }}>
+          <div key={s.label} style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: "14px 16px", textAlign: "center", boxShadow: "var(--adm-card-shadow)" }}>
             <div style={{ fontSize: 24, fontWeight: 700, color: s.color, fontFamily: F }}>{s.value}</div>
             <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 2 }}>{s.label}</div>
           </div>
@@ -315,7 +315,7 @@ export default function LifecyclePage() {
           return (
           <div key={entry.id} style={{
             background: "var(--adm-card)", border: `1.5px solid ${isOpen ? GOLD + "40" : "var(--adm-card-border)"}`,
-            borderRadius: 16, overflow: "hidden", transition: "border-color 0.2s",
+            borderRadius: 16, overflow: "hidden", transition: "border-color 0.2s", boxShadow: "var(--adm-card-shadow)",
           }}>
             {/* Card top */}
             <div className="lc-card-top" onClick={() => handleExpand(entry.id)} style={{
