@@ -117,9 +117,11 @@ export default function LifecyclePage() {
   const [refreshing, setRefreshing] = useState(false);
   const pageRef = useRef(1);
 
-  const loadData = () => {
+  const loadData = async () => {
     setLoading(true);
     pageRef.current = 1;
+    // Siempre refrescar datos al entrar (recalcula lifecycle)
+    try { await fetch("/api/admin/lifecycle", { method: "POST" }); } catch {}
     fetch(`/api/admin/lifecycle?limit=20`).then(r => r.json()).then(data => {
       setEntries(data.entries || []);
       setStats(data.stats || null);
@@ -129,15 +131,7 @@ export default function LifecyclePage() {
     }).catch(() => {}).finally(() => setLoading(false));
   };
 
-  const refreshData = async () => {
-    setRefreshing(true);
-    try {
-      await fetch("/api/admin/lifecycle", { method: "POST" });
-      loadData();
-    } catch {} finally {
-      setRefreshing(false);
-    }
-  };
+  const refreshData = loadData;
 
   const loadMore = () => {
     const nextPage = pageRef.current + 1;
@@ -233,35 +227,19 @@ export default function LifecyclePage() {
           .lc-search { width: 100% !important; }
         }
       `}</style>
-      {/* Header */}
-      <div style={{ marginBottom: 24, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-        <div>
-          <h1 style={{ fontFamily: F, fontSize: "1.35rem", fontWeight: 800, color: "var(--adm-text)", margin: "0 0 4px" }}>
-            Lifecycle
-          </h1>
-          <p style={{ color: "var(--adm-text3)", fontSize: 13, margin: 0 }}>
-            Vista unificada de leads, clientes y su estado actual
-            {computedAt && <span style={{ marginLeft: 8, fontSize: 11 }}>· actualizado {timeAgo(computedAt)}</span>}
-          </p>
-        </div>
-        <div style={{ display: "flex", gap: 8 }}>
+      {/* Header — inline stats like preview */}
+      <div style={{ padding: "20px 0", borderBottom: "1px solid var(--adm-card-border)", marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+        <h1 style={{ fontFamily: F, fontSize: "1.35rem", fontWeight: 800, color: "var(--adm-text)", margin: 0 }}>Lifecycle</h1>
+        <div style={{ display: "flex", gap: 20, fontSize: 13, color: "var(--adm-text3)", alignItems: "center", flexWrap: "wrap" }}>
+          {stats && <>
+            <span>Activos: <b style={{ color: "var(--adm-text)", fontWeight: 800 }}>{stats.activos}</b></span>
+            <span>Trial: <b style={{ color: "var(--adm-text)", fontWeight: 800 }}>{stats.enTrial}</b></span>
+            <span>Dormidos: <b style={{ color: "var(--adm-text)", fontWeight: 800 }}>{stats.dormidos}</b></span>
+          </>}
           <button onClick={() => setShowCreateStore(true)} style={{ padding: "7px 14px", background: GOLD, border: "none", borderRadius: 8, color: "#111", fontFamily: F, fontSize: "0.78rem", fontWeight: 700, cursor: "pointer" }}>
             + Nueva Tienda
           </button>
-          <button onClick={refreshData} disabled={refreshing || loading} style={{ padding: "7px 14px", background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text3)", fontFamily: F, fontSize: "0.78rem", cursor: (refreshing || loading) ? "default" : "pointer", opacity: (refreshing || loading) ? 0.5 : 1 }}>
-            {refreshing ? "Calculando..." : "↻ Actualizar"}
-          </button>
         </div>
-      </div>
-
-      {/* Stats cards */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10, marginBottom: 20 }}>
-        {statCards.map(s => (
-          <div key={s.label} style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: "14px 16px", textAlign: "center", boxShadow: "var(--adm-card-shadow)" }}>
-            <div style={{ fontSize: 24, fontWeight: 700, color: s.color, fontFamily: F }}>{s.value}</div>
-            <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 2 }}>{s.label}</div>
-          </div>
-        ))}
       </div>
 
       {/* Search + Filters */}
@@ -334,10 +312,10 @@ export default function LifecyclePage() {
                   {entry.billingExempt && <span style={{ fontSize: 10, fontWeight: 700, background: "rgba(168,85,247,0.12)", color: "#a855f7", padding: "2px 8px", borderRadius: 6 }}>Bonificado</span>}
                 </div>
                 <div className="lc-card-meta" style={{ fontSize: "0.72rem", color: "var(--adm-text3)", marginTop: 3, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-                  {ownerName && <span>{ownerName}</span>}
                   {ownerEmail && <span>{ownerEmail}</span>}
-                  <span>{entry.dishes} platos</span>
-                  <span>{timeAgo(entry.lastActivity)}</span>
+                  {entry.totalSessions > 0 && <span>{entry.totalSessions} pedidos</span>}
+                  {entry.lastPaymentAt ? <span>Pagó {new Date(entry.lastPaymentAt).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</span>
+                    : entry.createdAt && <span>Creado {new Date(entry.createdAt).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</span>}
                 </div>
               </div>
               {/* Plan badge */}
