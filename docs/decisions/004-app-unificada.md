@@ -353,6 +353,13 @@ Mejoras:
   - Datos: mismos tiempos que ya usa el reporte de Delivery del POS (API pos-orders/report).
 
 ## Detalles del prototipo que también son decisión
+- **Regla de contenido**: los campos, opciones y datos que muestra el prototipo (sobre todo en Configuración y en
+  las configuraciones de cada módulo) son **ilustrativos**. Al implementar se revisa cada pantalla real y se
+  conservan **todos sus campos, opciones y comportamiento tal como están hoy**; solo cambia el diseño y el lugar
+  donde quedan. Lo único que se cambia a propósito es lo acordado en este documento (unificar duplicados:
+  horarios, métodos de pago, tiempos de entrega, impresión/Toteat, staff del POS). Ante duda, manda el código actual.
+- El prototipo ya no muestra la cinta roja de caja del POS (solo la ámbar "Falta abrir la caja"); las pestañas
+  Todos / Pedidos / Mesas van centradas.
 - **Menú completo final** (de arriba abajo): bloque QuieroComer + sucursal · Buscar (Ctrl K) · Fijados (vacío hasta
   que la persona fije algo) · **Inicio** · **Reportes** · *Operación*: Punto de venta, Repartidores · *Canales de
   venta*: Pedidos WhatsApp, Tienda online, Menú digital, App · *Carta*: Mi carta · *Clientes*: Clientes, Loyalty ·
