@@ -127,30 +127,81 @@ export default function SuscripcionPage() {
 
   return (
     <div style={{ maxWidth: 960, margin: "0 auto", fontFamily: F }}>
+      <style>{`
+        .sub-layout { display: grid; grid-template-columns: minmax(0,1fr) 300px; gap: 20px; align-items: start; }
+        .sub-sidebar { position: sticky; top: 20px; }
+        .sub-mobile-pay { display: none; }
+        .sub-modules-grid { grid-template-columns: 1fr 1fr; }
+        .sub-plans-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+        .sub-tabs { gap: 30px; }
+        @media (max-width: 767px) {
+          .sub-layout { grid-template-columns: 1fr !important; }
+          .sub-sidebar { position: static !important; order: 10; }
+          .sub-mobile-pay { display: block !important; }
+          .sub-modules-grid { grid-template-columns: 1fr !important; }
+          .sub-plans-grid { grid-template-columns: repeat(2, 1fr) !important; }
+          .sub-tabs { gap: 0 !important; justify-content: space-between !important; }
+          .sub-tabs button { font-size: 12px !important; }
+        }
+      `}</style>
+
       {/* Header */}
       <h1 style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-.3px", margin: "0 0 4px", color: "var(--adm-text,#111)" }}>Mi suscripción</h1>
       <p style={{ color: "#747b86", margin: "0 0 16px", fontSize: 13, lineHeight: 1.5 }}>Administra tus servicios y personaliza las herramientas de tu restaurante.</p>
 
       {/* Tabs */}
-      <div style={{ display: "flex", gap: 30, borderBottom: "1px solid #e0e3e8", marginBottom: 25 }}>
-        {([["subscription", "Mi suscripción"], ["payments", "Historial de pagos"], ["billing", "Facturación"]] as [Tab, string][]).map(([k, label]) => (
+      <div className="sub-tabs" style={{ display: "flex", borderBottom: "1px solid #e0e3e8", marginBottom: 20 }}>
+        {([["subscription", "Mi suscripción"], ["payments", "Pagos"], ["billing", "Facturación"]] as [Tab, string][]).map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)} style={{
-            background: "none", border: "none", padding: "15px 0", fontSize: 14, fontWeight: 600, cursor: "pointer",
+            background: "none", border: "none", padding: "12px 0", fontSize: 13, fontWeight: 600, cursor: "pointer",
             color: tab === k ? "#222" : "#747b86",
             borderBottom: tab === k ? `3px solid ${GOLD}` : "3px solid transparent",
+            fontFamily: F,
           }}>{label}</button>
         ))}
       </div>
 
       {/* ═══ TAB: SUBSCRIPTION ═══ */}
-      {tab === "subscription" && (
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 300px", gap: 20, alignItems: "start" }}>
+      {tab === "subscription" && (<>
+        {/* Mobile: payment block first */}
+        <div className="sub-mobile-pay" style={{ marginBottom: 20 }}>
+          <div style={{ background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: "16px 18px", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+              <div>
+                <div style={{ fontSize: 11, color: "#747b86" }}>Total mensual</div>
+                <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-1px" }}>{clp(newTotal.gross)}</div>
+                <div style={{ fontSize: 11, color: "#747b86" }}>IVA incluido</div>
+              </div>
+              <span style={{ background: statusBg, color: statusColor, borderRadius: 20, padding: "5px 10px", fontSize: 11, fontWeight: 650 }}>{statusLabel}</span>
+            </div>
+            {newTotal.items.length > 0 && (
+              <div style={{ borderTop: "1px solid #ebedf0", paddingTop: 8, marginTop: 4 }}>
+                {newTotal.items.map((it, i) => (
+                  <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#555", padding: "3px 0" }}>
+                    <span>{it.name}</span><b>{clp(it.price)}</b>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+              <button onClick={handleSave} disabled={!dirty || saving} style={{
+                flex: 1, padding: "12px", borderRadius: 9, border: "none", fontWeight: 700, fontSize: 14, fontFamily: F,
+                background: dirty ? GOLD : "#e9eaec", color: dirty ? "#242019" : "#8c929a", cursor: dirty ? "pointer" : "default",
+              }}>
+                {saving ? "Guardando..." : dirty ? "Guardar cambios" : "Renovar / Pagar"}
+              </button>
+            </div>
+            {r.currentPeriodEnd && <div style={{ fontSize: 11, color: "#747b86", marginTop: 8, textAlign: "center" }}>Próximo cobro: {fmtDate(r.currentPeriodEnd)}</div>}
+          </div>
+        </div>
+
+        <div className="sub-layout">
           <div>
             {/* POS Plans */}
             <section style={{ marginBottom: 28 }}>
               <h2 style={{ fontSize: 15, margin: "0 0 4px", letterSpacing: "-.2px" }}>Punto de venta (POS)</h2>
               <p style={{ color: "#747b86", margin: "0 0 12px", lineHeight: 1.4, fontSize: 12 }}>Gestiona las ventas y la operación de tu local.</p>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(140px,1fr))", gap: 8 }}>
+              <div className="sub-plans-grid" style={{ display: "grid", gap: 8 }}>
                 <PlanCard name="Sin POS" price={0} desc="Sin punto de venta" selected={!selectedPos} onClick={() => { setSelectedPos(null); markDirty(); }} />
                 {posPlans.map(p => (
                   <PlanCard key={p.id} name={p.name} price={p.price} desc={p.features[0] || ""} selected={selectedPos === p.id}
@@ -163,7 +214,7 @@ export default function SuscripcionPage() {
             <section style={{ marginBottom: 28 }}>
               <h2 style={{ fontSize: 15, margin: "0 0 4px", letterSpacing: "-.2px" }}>Tienda online</h2>
               <p style={{ color: "#747b86", margin: "0 0 12px", lineHeight: 1.4, fontSize: 12 }}>Recibe pedidos directamente desde tu propia tienda.</p>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(140px,1fr))", gap: 8 }}>
+              <div className="sub-plans-grid" style={{ display: "grid", gap: 8 }}>
                 <PlanCard name="Sin tienda" price={0} desc="Sin tienda online" selected={!selectedStore} onClick={() => { setSelectedStore(null); markDirty(); }} />
                 {storePlans.map(p => (
                   <PlanCard key={p.id} name={p.name} price={p.price} desc={p.features[0] || ""} selected={selectedStore === p.id}
@@ -176,7 +227,7 @@ export default function SuscripcionPage() {
             <section style={{ marginBottom: 28 }}>
               <h2 style={{ fontSize: 15, margin: "0 0 4px", letterSpacing: "-.2px" }}>Módulos adicionales</h2>
               <p style={{ color: "#747b86", margin: "0 0 12px", lineHeight: 1.4, fontSize: 12 }}>Complementa tu plan con las herramientas que necesitas.</p>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <div className="sub-modules-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                 {data.catalog.addons.map(a => (
                   <div key={a.id} onClick={() => setDetail(a)} style={{
                     background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: 15,
@@ -203,7 +254,7 @@ export default function SuscripcionPage() {
           </div>
 
           {/* Sidebar Summary */}
-          <aside style={{ background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: 22, position: "sticky", top: 20, boxShadow: "0 4px 18px rgba(32,36,44,0.025)" }}>
+          <aside className="sub-sidebar" style={{ background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: 22, position: "sticky", top: 20, boxShadow: "0 4px 18px rgba(32,36,44,0.025)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <h2 style={{ fontSize: 19, margin: 0 }}>Tu suscripción</h2>
               <span style={{ background: statusBg, color: statusColor, borderRadius: 20, padding: "5px 10px", fontSize: 11, fontWeight: 650 }}>{statusLabel}</span>
@@ -250,7 +301,7 @@ export default function SuscripcionPage() {
             <div style={{ marginTop: 18, textAlign: "center", fontSize: 12, color: "#747b86" }}>Puedes modificar tu suscripción cuando quieras.</div>
           </aside>
         </div>
-      )}
+      </>)}
 
       {/* ═══ TAB: PAYMENTS ═══ */}
       {tab === "payments" && (
