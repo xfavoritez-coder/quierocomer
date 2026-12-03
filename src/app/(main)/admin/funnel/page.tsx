@@ -997,7 +997,7 @@ function PanelActivitiesBlock({ leadId }: { leadId: string }) {
           return (
             <div key={a.id} style={{
               display: "flex", gap: 8, alignItems: "center", fontSize: 11,
-              padding: "3px 0", borderBottom: "1px solid var(--adm-card-border)",
+              padding: "3px 0", borderBottom: "1px solid #0d0d0d",
               opacity: isVisit ? 0.65 : 1,
             }}>
               <span style={{ color: "#333", minWidth: 90, fontFamily: "monospace", fontSize: 10 }}>{ts}</span>

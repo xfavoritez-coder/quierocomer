@@ -30,7 +30,7 @@ type SyncResponse = {
 const ACTION_LABEL: Record<SyncResult["action"], { label: string; color: string }> = {
   created: { label: "Creado", color: "#16a34a" },
   updated: { label: "Actualizado", color: "#2563eb" },
-  no_change: { label: "Sin cambios", color: "var(--adm-text2)" },
+  no_change: { label: "Sin cambios", color: "#999" },
   error: { label: "Error", color: "#dc2626" },
 };
 
@@ -54,8 +54,6 @@ export default function AjustesPage() {
   const [apkUploading, setApkUploading] = useState(false);
   const [delifastPaused, setDelifastPaused] = useState(false);
   const [delifastSaving, setDelifastSaving] = useState(false);
-  const [adminNewDesign, setAdminNewDesign] = useState(false);
-  const [designSaving, setDesignSaving] = useState(false);
 
   const fmt = (n: number) => `$${n.toLocaleString("es-CL")}`;
 
@@ -71,24 +69,10 @@ export default function AjustesPage() {
     setDelifastSaving(false);
   };
 
-  // Enciende/apaga el diseño nuevo del admin (shadcn/Tremor). Al cambiar, recarga
-  // para que el nuevo skin se aplique (el layout lee el flag al montar).
-  const toggleAdminDesign = async () => {
-    const val = !adminNewDesign;
-    setDesignSaving(true);
-    setAdminNewDesign(val); // optimista
-    try {
-      const res = await fetch("/api/admin/platform-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ adminNewDesign: val }) });
-      if (!res.ok) { toast.error("No se pudo guardar"); setAdminNewDesign(!val); setDesignSaving(false); return; }
-      toast.success(val ? "Diseño nuevo activado" : "Diseño clásico restaurado");
-      setTimeout(() => window.location.reload(), 500);
-    } catch { toast.error("Error de conexión"); setAdminNewDesign(!val); setDesignSaving(false); }
-  };
-
   useEffect(() => {
     fetch("/api/admin/platform-settings")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d) { setGoogleKey(d.googleApiKey || ""); if (d.deliveryWalletBank) setBank((p) => ({ ...p, ...d.deliveryWalletBank })); if (Array.isArray(d.deliverySurchargeTiers)) setTiers(d.deliverySurchargeTiers); setDelifastPaused(d.delifastTrackingPaused === true); setAdminNewDesign(d.adminNewDesign === true); } })
+      .then((d) => { if (d) { setGoogleKey(d.googleApiKey || ""); if (d.deliveryWalletBank) setBank((p) => ({ ...p, ...d.deliveryWalletBank })); if (Array.isArray(d.deliverySurchargeTiers)) setTiers(d.deliverySurchargeTiers); setDelifastPaused(d.delifastTrackingPaused === true); } })
       .catch(() => {})
       .finally(() => setKeyLoaded(true));
   }, []);
@@ -214,51 +198,28 @@ export default function AjustesPage() {
   };
 
   if (!isSuper) {
-    return <div style={{ padding: 32, color: "var(--adm-text2)", fontFamily: FB }}>Solo superadmin</div>;
+    return <div style={{ padding: 32, color: "#888", fontFamily: FB }}>Solo superadmin</div>;
   }
 
   return (
     <div style={{ padding: "24px 24px 60px", maxWidth: 760, fontFamily: FB }}>
       <h1 style={{ fontFamily: F, fontSize: "1.4rem", color: "#F4A623", margin: "0 0 4px" }}>Ajustes</h1>
-      <p style={{ fontSize: "0.85rem", color: "var(--adm-text2)", margin: "0 0 28px" }}>Herramientas administrativas del sistema</p>
-
-      {/* Diseño nuevo del admin (shadcn/Tremor) — interruptor maestro */}
-      <div style={{ background: "var(--adm-card)", border: `1px solid ${adminNewDesign ? "rgba(244,166,35,0.5)" : "var(--adm-card-border)"}`, borderRadius: 14, padding: 22, marginBottom: 16 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-          <div style={{ flex: 1 }}>
-            <h2 style={{ fontFamily: F, fontSize: "1rem", color: "var(--adm-text)", margin: "0 0 6px" }}>✨ Diseño nuevo del admin (shadcn + Tremor)</h2>
-            <p style={{ fontSize: "0.85rem", color: "var(--adm-text2)", lineHeight: 1.5, margin: 0 }}>
-              Cambia TODO el panel admin al diseño nuevo (sidebar, tarjetas, gráficos). {adminNewDesign
-                ? <strong style={{ color: "#F4A623" }}>Activado.</strong>
-                : <strong style={{ color: "#4ade80" }}>Apagado: ves el diseño clásico actual, intacto.</strong>}
-              {" "}Si no convence, apágalo y vuelve <strong style={{ color: "var(--adm-text)" }}>exactamente</strong> como estaba. (Al cambiar se recarga la página.)
-            </p>
-          </div>
-          <button
-            onClick={toggleAdminDesign}
-            disabled={designSaving}
-            title={adminNewDesign ? "Volver al clásico" : "Activar diseño nuevo"}
-            style={{ width: 54, height: 30, borderRadius: 15, border: "none", cursor: designSaving ? "wait" : "pointer", position: "relative", flexShrink: 0, background: adminNewDesign ? "#F4A623" : "rgba(255,255,255,0.15)", transition: "background 0.2s", opacity: designSaving ? 0.6 : 1 }}
-          >
-            <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#fff", position: "absolute", top: 3, left: adminNewDesign ? 27 : 3, transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.4)" }} />
-          </button>
-        </div>
-      </div>
+      <p style={{ fontSize: "0.85rem", color: "#888", margin: "0 0 28px" }}>Herramientas administrativas del sistema</p>
 
       {/* API Keys de integraciones */}
-      <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, padding: 22, marginBottom: 16 }}>
-        <h2 style={{ fontFamily: F, fontSize: "1rem", color: "var(--adm-text)", margin: "0 0 6px" }}>API Keys de integraciones</h2>
-        <p style={{ fontSize: "0.85rem", color: "var(--adm-text2)", lineHeight: 1.5, margin: "0 0 16px" }}>
-          Claves globales de la plataforma. La de Google se usa en <strong style={{ color: "var(--adm-text)" }}>Configuración → General → Dirección</strong> de los locales (autocompletado de direcciones).
+      <div style={{ background: "#1a1a1a", border: "1px solid #2A2A2A", borderRadius: 14, padding: 22, marginBottom: 16 }}>
+        <h2 style={{ fontFamily: F, fontSize: "1rem", color: "#fff", margin: "0 0 6px" }}>API Keys de integraciones</h2>
+        <p style={{ fontSize: "0.85rem", color: "#999", lineHeight: 1.5, margin: "0 0 16px" }}>
+          Claves globales de la plataforma. La de Google se usa en <strong style={{ color: "#ddd" }}>Configuración → General → Dirección</strong> de los locales (autocompletado de direcciones).
         </p>
 
-        <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text2)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Google API Key (Places / Geocoding)</label>
+        <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Google API Key (Places / Geocoding)</label>
         <input
           value={googleKey}
           onChange={(e) => setGoogleKey(e.target.value)}
           placeholder={keyLoaded ? "AIzaSy…" : "Cargando…"}
           type="password"
-          style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: "var(--adm-input)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: "monospace", fontSize: "0.82rem", outline: "none", marginBottom: 12 }}
+          style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: "#0d0d0d", border: "1px solid #2A2A2A", borderRadius: 8, color: "#fff", fontFamily: "monospace", fontSize: "0.82rem", outline: "none", marginBottom: 12 }}
         />
         <button onClick={saveKeys} disabled={keySaving || !keyLoaded} style={{
           padding: "10px 18px", background: GOLD, color: "#1a1a1a", border: "none", borderRadius: 8,
@@ -269,15 +230,15 @@ export default function AjustesPage() {
       </div>
 
       {/* Seguimiento Delifast (worker) */}
-      <div style={{ background: "var(--adm-card)", border: `1px solid ${delifastPaused ? "rgba(239,68,68,0.4)" : "var(--adm-card-border)"}`, borderRadius: 14, padding: 22, marginBottom: 16 }}>
+      <div style={{ background: "#1a1a1a", border: `1px solid ${delifastPaused ? "rgba(239,68,68,0.4)" : "#2A2A2A"}`, borderRadius: 14, padding: 22, marginBottom: 16 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
           <div style={{ flex: 1 }}>
-            <h2 style={{ fontFamily: F, fontSize: "1rem", color: "var(--adm-text)", margin: "0 0 6px" }}>Seguimiento de repartidores (Delifast)</h2>
-            <p style={{ fontSize: "0.85rem", color: "var(--adm-text2)", lineHeight: 1.5, margin: 0 }}>
-              El worker <strong style={{ color: "var(--adm-text)" }}>consulta (scrapea)</strong> el panel de Delifast cada ~15s para actualizar el estado de los repartidores en el POS. {delifastPaused
+            <h2 style={{ fontFamily: F, fontSize: "1rem", color: "#fff", margin: "0 0 6px" }}>Seguimiento de repartidores (Delifast)</h2>
+            <p style={{ fontSize: "0.85rem", color: "#999", lineHeight: 1.5, margin: 0 }}>
+              El worker <strong style={{ color: "#ddd" }}>consulta (scrapea)</strong> el panel de Delifast cada ~15s para actualizar el estado de los repartidores en el POS. {delifastPaused
                 ? <strong style={{ color: "#ef4444" }}>Pausado: no estamos consultando a Delifast.</strong>
                 : <strong style={{ color: "#4ade80" }}>Activo.</strong>}
-              {" "}Pausa por completo ese scraping (p. ej. cuando Delifast ya nos manda su webhook, o para bajar carga). <strong style={{ color: "var(--adm-text)" }}>El webhook de Delifast sigue funcionando aunque esto esté pausado.</strong>
+              {" "}Pausa por completo ese scraping (p. ej. cuando Delifast ya nos manda su webhook, o para bajar carga). <strong style={{ color: "#ddd" }}>El webhook de Delifast sigue funcionando aunque esto esté pausado.</strong>
             </p>
           </div>
           <button
@@ -289,16 +250,16 @@ export default function AjustesPage() {
             <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#fff", position: "absolute", top: 3, left: delifastPaused ? 27 : 3, transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.4)" }} />
           </button>
         </div>
-        <p style={{ fontSize: "0.76rem", color: "var(--adm-text3)", margin: "10px 0 0" }}>
+        <p style={{ fontSize: "0.76rem", color: "#777", margin: "10px 0 0" }}>
           {delifastPaused ? "🔴 Scraping pausado" : "🟢 Scraping activo"} · el seguimiento del POS se alimenta del scraping y/o del webhook de Delifast; si ambos están apagados, muestra el último estado conocido.
         </p>
       </div>
 
       {/* Datos de transferencia · Saldo para delivery */}
-      <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, padding: 22, marginBottom: 16 }}>
-        <h2 style={{ fontFamily: F, fontSize: "1rem", color: "var(--adm-text)", margin: "0 0 6px" }}>Datos de transferencia · Saldo para delivery</h2>
-        <p style={{ fontSize: "0.85rem", color: "var(--adm-text2)", lineHeight: 1.5, margin: "0 0 16px" }}>
-          Cuenta bancaria que ven los restaurantes en <strong style={{ color: "var(--adm-text)" }}>Centro de pedidos → Saldo para delivery</strong> para transferir y recargar su saldo prepago.
+      <div style={{ background: "#1a1a1a", border: "1px solid #2A2A2A", borderRadius: 14, padding: 22, marginBottom: 16 }}>
+        <h2 style={{ fontFamily: F, fontSize: "1rem", color: "#fff", margin: "0 0 6px" }}>Datos de transferencia · Saldo para delivery</h2>
+        <p style={{ fontSize: "0.85rem", color: "#999", lineHeight: 1.5, margin: "0 0 16px" }}>
+          Cuenta bancaria que ven los restaurantes en <strong style={{ color: "#ddd" }}>Centro de pedidos → Saldo para delivery</strong> para transferir y recargar su saldo prepago.
         </p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
           {([
@@ -310,15 +271,15 @@ export default function AjustesPage() {
             ["email", "Email", "pagos@quierocomer.com"],
           ] as const).map(([k, label, ph]) => (
             <div key={k}>
-              <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text2)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>{label}</label>
+              <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>{label}</label>
               <input value={(bank as any)[k]} onChange={(e) => setBank((p) => ({ ...p, [k]: e.target.value }))} placeholder={ph}
-                style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: "var(--adm-input)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.85rem", outline: "none" }} />
+                style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: "#0d0d0d", border: "1px solid #2A2A2A", borderRadius: 8, color: "#fff", fontFamily: F, fontSize: "0.85rem", outline: "none" }} />
             </div>
           ))}
         </div>
-        <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text2)", textTransform: "uppercase", letterSpacing: "0.5px", margin: "14px 0 6px" }}>Instrucciones (opcional)</label>
+        <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", margin: "14px 0 6px" }}>Instrucciones (opcional)</label>
         <textarea value={bank.instructions} onChange={(e) => setBank((p) => ({ ...p, instructions: e.target.value }))} placeholder="Ej: Envía el comprobante al email con el nombre de tu local." rows={2}
-          style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: "var(--adm-input)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.85rem", outline: "none", marginBottom: 12, resize: "vertical" }} />
+          style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: "#0d0d0d", border: "1px solid #2A2A2A", borderRadius: 8, color: "#fff", fontFamily: F, fontSize: "0.85rem", outline: "none", marginBottom: 12, resize: "vertical" }} />
         <button onClick={saveBank} disabled={bankSaving || !keyLoaded} style={{
           padding: "10px 18px", background: GOLD, color: "#1a1a1a", border: "none", borderRadius: 8,
           fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: bankSaving ? "wait" : "pointer", opacity: bankSaving || !keyLoaded ? 0.6 : 1,
@@ -328,19 +289,19 @@ export default function AjustesPage() {
       </div>
 
       {/* Recargo por repartidores externos (tramos) */}
-      <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, padding: 22, marginBottom: 16 }}>
-        <h2 style={{ fontFamily: F, fontSize: "1rem", color: "var(--adm-text)", margin: "0 0 6px" }}>Recargo por repartidores externos</h2>
-        <p style={{ fontSize: "0.85rem", color: "var(--adm-text2)", lineHeight: 1.5, margin: "0 0 16px" }}>
-          Recargo que la plataforma cobra a los restaurantes cuando piden un repartidor externo (Uber / PedidosYa), según el <strong style={{ color: "var(--adm-text)" }}>costo del reparto</strong>. Se les muestra al cotizar y se descuenta junto con el despacho.
+      <div style={{ background: "#1a1a1a", border: "1px solid #2A2A2A", borderRadius: 14, padding: 22, marginBottom: 16 }}>
+        <h2 style={{ fontFamily: F, fontSize: "1rem", color: "#fff", margin: "0 0 6px" }}>Recargo por repartidores externos</h2>
+        <p style={{ fontSize: "0.85rem", color: "#999", lineHeight: 1.5, margin: "0 0 16px" }}>
+          Recargo que la plataforma cobra a los restaurantes cuando piden un repartidor externo (Uber / PedidosYa), según el <strong style={{ color: "#ddd" }}>costo del reparto</strong>. Se les muestra al cotizar y se descuenta junto con el despacho.
         </p>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 70px 40px", gap: 8, alignItems: "center", marginBottom: 6, fontFamily: F, fontSize: "0.7rem", color: "var(--adm-text2)", textTransform: "uppercase", letterSpacing: "0.5px", fontWeight: 700 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 70px 40px", gap: 8, alignItems: "center", marginBottom: 6, fontFamily: F, fontSize: "0.7rem", color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", fontWeight: 700 }}>
           <span>Desde ($)</span><span>Hasta ($)</span><span>Recargo ($)</span><span style={{ textAlign: "right" }}>%</span><span />
         </div>
-        {tiers.length === 0 && <p style={{ fontFamily: F, fontSize: "0.82rem", color: "var(--adm-text2)", margin: "4px 0 10px" }}>Sin tramos. Agrega el primero abajo.</p>}
+        {tiers.length === 0 && <p style={{ fontFamily: F, fontSize: "0.82rem", color: "#999", margin: "4px 0 10px" }}>Sin tramos. Agrega el primero abajo.</p>}
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {tiers.map((t, i) => {
             const pct = t.min > 0 ? Math.round((t.surcharge / t.min) * 1000) / 10 : 0;
-            const tierInput: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "8px 10px", background: "var(--adm-input)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.85rem", outline: "none" };
+            const tierInput: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "8px 10px", background: "#0d0d0d", border: "1px solid #2A2A2A", borderRadius: 8, color: "#fff", fontFamily: F, fontSize: "0.85rem", outline: "none" };
             return (
               <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 70px 40px", gap: 8, alignItems: "center" }}>
                 <input type="number" value={t.min} onChange={(e) => updateTier(i, "min", Number(e.target.value))} style={tierInput} />
@@ -353,23 +314,23 @@ export default function AjustesPage() {
           })}
         </div>
         <div style={{ display: "flex", gap: 10, marginTop: 14, alignItems: "center" }}>
-          <button onClick={addTier} style={{ padding: "9px 14px", background: "var(--adm-input)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "#eee", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: "pointer" }}>+ Agregar tramo</button>
+          <button onClick={addTier} style={{ padding: "9px 14px", background: "#0d0d0d", border: "1px solid #2A2A2A", borderRadius: 8, color: "#eee", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: "pointer" }}>+ Agregar tramo</button>
           <button onClick={saveTiers} disabled={tiersSaving} style={{ padding: "10px 18px", background: GOLD, color: "#1a1a1a", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: tiersSaving ? "wait" : "pointer", opacity: tiersSaving ? 0.6 : 1 }}>{tiersSaving ? "Guardando…" : "Guardar tramos"}</button>
         </div>
-        <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text2)", margin: "8px 0 0" }}>El % es el recargo sobre el monto base del tramo (recargo ÷ Desde). Si el costo supera el último tramo, se aplica el recargo del tramo más alto.</p>
+        <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#999", margin: "8px 0 0" }}>El % es el recargo sobre el monto base del tramo (recargo ÷ Desde). Si el costo supera el último tramo, se aplica el recargo del tramo más alto.</p>
       </div>
 
       {/* App de repartidores (QuieroComer Delivery) */}
-      <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, padding: 22, marginBottom: 16 }}>
-        <h2 style={{ fontFamily: F, fontSize: "1rem", color: "var(--adm-text)", margin: "0 0 6px" }}>App de repartidores · QuieroComer Delivery</h2>
-        <p style={{ fontSize: "0.85rem", color: "var(--adm-text2)", lineHeight: 1.5, margin: "0 0 18px" }}>
-          Sube el APK y controla la versión. La app consulta esto y ofrece <strong style={{ color: "var(--adm-text)" }}>actualizar</strong> a los repartidores. Si su versión es menor a la <strong style={{ color: "var(--adm-text)" }}>mínima</strong>, se les exige actualizar.
+      <div style={{ background: "#1a1a1a", border: "1px solid #2A2A2A", borderRadius: 14, padding: 22, marginBottom: 16 }}>
+        <h2 style={{ fontFamily: F, fontSize: "1rem", color: "#fff", margin: "0 0 6px" }}>App de repartidores · QuieroComer Delivery</h2>
+        <p style={{ fontSize: "0.85rem", color: "#999", lineHeight: 1.5, margin: "0 0 18px" }}>
+          Sube el APK y controla la versión. La app consulta esto y ofrece <strong style={{ color: "#ddd" }}>actualizar</strong> a los repartidores. Si su versión es menor a la <strong style={{ color: "#ddd" }}>mínima</strong>, se les exige actualizar.
         </p>
 
         {/* Subir APK */}
-        <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text2)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Archivo APK</label>
+        <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Archivo APK</label>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 14 }}>
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 14px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "var(--adm-input)", color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: apkUploading ? "wait" : "pointer" }}>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 14px", borderRadius: 8, border: "1px solid #2A2A2A", background: "#0d0d0d", color: "#fff", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: apkUploading ? "wait" : "pointer" }}>
             {apkUploading ? "Subiendo…" : da.apkUrl ? "Reemplazar APK" : "Subir APK"}
             <input type="file" accept=".apk,application/vnd.android.package-archive" style={{ display: "none" }} disabled={apkUploading}
               onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadApk(f); e.currentTarget.value = ""; }} />
@@ -379,37 +340,37 @@ export default function AjustesPage() {
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
           <div>
-            <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text2)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Versión actual (latest)</label>
-            <input value={da.latestVersion} onChange={(e) => setDa((p) => ({ ...p, latestVersion: e.target.value }))} placeholder="0.2.4" style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: "var(--adm-input)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: "monospace", fontSize: "0.82rem", outline: "none" }} />
+            <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Versión actual (latest)</label>
+            <input value={da.latestVersion} onChange={(e) => setDa((p) => ({ ...p, latestVersion: e.target.value }))} placeholder="0.2.4" style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: "#0d0d0d", border: "1px solid #2A2A2A", borderRadius: 8, color: "#fff", fontFamily: "monospace", fontSize: "0.82rem", outline: "none" }} />
           </div>
           <div>
-            <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text2)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Versión mínima requerida</label>
-            <input value={da.minVersion} onChange={(e) => setDa((p) => ({ ...p, minVersion: e.target.value }))} placeholder="0.2.0" style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: "var(--adm-input)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: "monospace", fontSize: "0.82rem", outline: "none" }} />
+            <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Versión mínima requerida</label>
+            <input value={da.minVersion} onChange={(e) => setDa((p) => ({ ...p, minVersion: e.target.value }))} placeholder="0.2.0" style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: "#0d0d0d", border: "1px solid #2A2A2A", borderRadius: 8, color: "#fff", fontFamily: "monospace", fontSize: "0.82rem", outline: "none" }} />
           </div>
         </div>
-        <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text2)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Notas de la versión</label>
-        <textarea value={da.releaseNotes} onChange={(e) => setDa((p) => ({ ...p, releaseNotes: e.target.value }))} rows={2} placeholder="Mejoras y correcciones." style={{ width: "100%", boxSizing: "border-box", padding: "9px 12px", background: "var(--adm-input)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: FB, fontSize: "0.85rem", outline: "none", resize: "vertical", marginBottom: 14 }} />
+        <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "#888", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Notas de la versión</label>
+        <textarea value={da.releaseNotes} onChange={(e) => setDa((p) => ({ ...p, releaseNotes: e.target.value }))} rows={2} placeholder="Mejoras y correcciones." style={{ width: "100%", boxSizing: "border-box", padding: "9px 12px", background: "#0d0d0d", border: "1px solid #2A2A2A", borderRadius: 8, color: "#fff", fontFamily: FB, fontSize: "0.85rem", outline: "none", resize: "vertical", marginBottom: 14 }} />
 
         <button onClick={saveDriverApp} disabled={daSaving || !daLoaded || apkUploading} style={{ padding: "10px 18px", background: GOLD, color: "#1a1a1a", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: daSaving ? "wait" : "pointer", opacity: daSaving || !daLoaded || apkUploading ? 0.6 : 1 }}>
           {daSaving ? "Guardando…" : "Guardar configuración de la app"}
         </button>
 
-        <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--adm-card-border)" }}>
-          <p style={{ fontSize: "0.8rem", color: "var(--adm-text2)", margin: "0 0 6px" }}>
-            <strong style={{ color: "var(--adm-text)" }}>Link de descarga para los repartidores</strong> (compártelo por WhatsApp; no necesitan el admin):
+        <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid #2A2A2A" }}>
+          <p style={{ fontSize: "0.8rem", color: "#999", margin: "0 0 6px" }}>
+            <strong style={{ color: "#ddd" }}>Link de descarga para los repartidores</strong> (compártelo por WhatsApp; no necesitan el admin):
           </p>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             <a href="/descargar-app" target="_blank" rel="noreferrer" style={{ fontFamily: "monospace", fontSize: "0.82rem", color: "#F4A623", textDecoration: "none" }}>quierocomer.com/descargar-app ↗</a>
-            <button onClick={() => { navigator.clipboard?.writeText("https://quierocomer.com/descargar-app").then(() => toast.success("Link copiado")).catch(() => {}); }} style={{ padding: "5px 10px", borderRadius: 7, border: "1px solid var(--adm-card-border)", background: "var(--adm-input)", color: "var(--adm-text2)", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}>Copiar</button>
+            <button onClick={() => { navigator.clipboard?.writeText("https://quierocomer.com/descargar-app").then(() => toast.success("Link copiado")).catch(() => {}); }} style={{ padding: "5px 10px", borderRadius: 7, border: "1px solid #2A2A2A", background: "#0d0d0d", color: "#ccc", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}>Copiar</button>
           </div>
-          <p style={{ fontSize: "0.72rem", color: "var(--adm-text2)", margin: "8px 0 0" }}>Recuerda tocar <strong style={{ color: "var(--adm-text2)" }}>Guardar</strong> arriba después de subir un APK, o el link no mostrará la descarga.</p>
+          <p style={{ fontSize: "0.72rem", color: "#999", margin: "8px 0 0" }}>Recuerda tocar <strong style={{ color: "#999" }}>Guardar</strong> arriba después de subir un APK, o el link no mostrará la descarga.</p>
         </div>
       </div>
 
       {/* Sync Flow Plans */}
-      <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, padding: 22, marginBottom: 16 }}>
-        <h2 style={{ fontFamily: F, fontSize: "1rem", color: "var(--adm-text)", margin: "0 0 6px" }}>Sincronizar planes Flow.cl</h2>
-        <p style={{ fontSize: "0.85rem", color: "var(--adm-text2)", lineHeight: 1.5, margin: "0 0 14px" }}>
+      <div style={{ background: "#1a1a1a", border: "1px solid #2A2A2A", borderRadius: 14, padding: 22, marginBottom: 16 }}>
+        <h2 style={{ fontFamily: F, fontSize: "1rem", color: "#fff", margin: "0 0 6px" }}>Sincronizar planes Flow.cl</h2>
+        <p style={{ fontSize: "0.85rem", color: "#999", lineHeight: 1.5, margin: "0 0 14px" }}>
           Crea o actualiza los planes en Flow con el monto BRUTO (neto + 19% IVA).
           Los precios netos viven en <code style={{ background: "#000", padding: "1px 6px", borderRadius: 3, color: "#F4A623" }}>plans-config.ts</code> —
           este botón los empuja a Flow para que los cobros mensuales ya incluyan IVA.
@@ -423,21 +384,21 @@ export default function AjustesPage() {
         </button>
 
         {result && (
-          <div style={{ marginTop: 18, paddingTop: 16, borderTop: "1px solid var(--adm-card-border)" }}>
-            <p style={{ fontSize: "0.75rem", color: "var(--adm-text2)", margin: "0 0 4px" }}>
-              Endpoint: <span style={{ color: "var(--adm-text2)" }}>{result.flowApiUrl}</span>
+          <div style={{ marginTop: 18, paddingTop: 16, borderTop: "1px solid #2A2A2A" }}>
+            <p style={{ fontSize: "0.75rem", color: "#999", margin: "0 0 4px" }}>
+              Endpoint: <span style={{ color: "#999" }}>{result.flowApiUrl}</span>
             </p>
-            <p style={{ fontSize: "0.75rem", color: "var(--adm-text2)", margin: "0 0 14px" }}>
-              Callback: <span style={{ color: "var(--adm-text2)" }}>{result.callbackUrl}</span>
+            <p style={{ fontSize: "0.75rem", color: "#999", margin: "0 0 14px" }}>
+              Callback: <span style={{ color: "#999" }}>{result.callbackUrl}</span>
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {result.results.map((r) => {
                 const status = ACTION_LABEL[r.action];
                 return (
-                  <div key={r.planId} style={{ background: "var(--adm-input)", border: "1px solid var(--adm-card-border)", borderRadius: 8, padding: "12px 14px" }}>
+                  <div key={r.planId} style={{ background: "#0d0d0d", border: "1px solid #2A2A2A", borderRadius: 8, padding: "12px 14px" }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 6 }}>
-                      <span style={{ fontFamily: F, fontSize: "0.85rem", fontWeight: 600, color: "var(--adm-text)" }}>
-                        {r.name} <span style={{ color: "var(--adm-text2)", fontWeight: 400, fontSize: "0.75rem" }}>({r.planId})</span>
+                      <span style={{ fontFamily: F, fontSize: "0.85rem", fontWeight: 600, color: "#fff" }}>
+                        {r.name} <span style={{ color: "#999", fontWeight: 400, fontSize: "0.75rem" }}>({r.planId})</span>
                       </span>
                       <span style={{ fontFamily: F, fontSize: "0.7rem", fontWeight: 700, color: status.color, textTransform: "uppercase", letterSpacing: "0.5px" }}>
                         {status.label}
@@ -446,7 +407,7 @@ export default function AjustesPage() {
                     <p style={{ fontSize: "0.78rem", color: "#bbb", margin: 0 }}>
                       Neto {fmt(r.amountNet)} + IVA {fmt(r.amountIva)} = <strong style={{ color: "#F4A623" }}>{fmt(r.amountGross)}</strong>
                       {r.previousAmount !== undefined && r.previousAmount !== r.amountGross && (
-                        <span style={{ color: "var(--adm-text2)" }}> · antes: {fmt(r.previousAmount)}</span>
+                        <span style={{ color: "#999" }}> · antes: {fmt(r.previousAmount)}</span>
                       )}
                     </p>
                     {r.error && <p style={{ fontSize: "0.78rem", color: "#ef4444", margin: "6px 0 0" }}>{r.error}</p>}
@@ -459,9 +420,9 @@ export default function AjustesPage() {
       </div>
 
       {/* Textos del seguimiento del pedido */}
-      <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, padding: 22, marginBottom: 16 }}>
-        <h2 style={{ fontFamily: F, fontSize: "1rem", color: "var(--adm-text)", margin: "0 0 6px" }}>Textos del seguimiento del pedido</h2>
-        <p style={{ fontSize: "0.85rem", color: "var(--adm-text2)", lineHeight: 1.5, margin: "0 0 18px" }}>
+      <div style={{ background: "#1a1a1a", border: "1px solid #2A2A2A", borderRadius: 14, padding: 22, marginBottom: 16 }}>
+        <h2 style={{ fontFamily: F, fontSize: "1rem", color: "#fff", margin: "0 0 6px" }}>Textos del seguimiento del pedido</h2>
+        <p style={{ fontSize: "0.85rem", color: "#999", lineHeight: 1.5, margin: "0 0 18px" }}>
           Todo lo que ve el cliente en su página de seguimiento (<code style={{ background: "#000", padding: "1px 6px", borderRadius: 3, color: "#F4A623" }}>/pedido/…</code>, el link que llega por correo), en cada estado. Aplica a todos los locales. Deja un campo vacío para usar el texto por defecto.
         </p>
 
@@ -472,21 +433,21 @@ export default function AjustesPage() {
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 {grp.fields.map((f) => (
                   <label key={f.key} style={{ display: "block" }}>
-                    <span style={{ display: "block", fontFamily: FB, fontSize: "0.72rem", fontWeight: 600, color: "var(--adm-text2)", marginBottom: 5 }}>{f.label}</span>
+                    <span style={{ display: "block", fontFamily: FB, fontSize: "0.72rem", fontWeight: 600, color: "#888", marginBottom: 5 }}>{f.label}</span>
                     {f.multiline ? (
                       <textarea
                         value={texts[f.key]}
                         onChange={(e) => setTexts((p) => ({ ...p, [f.key]: e.target.value }))}
                         placeholder={textsLoaded ? DEFAULT_TRACKING_TEXTS[f.key] : "Cargando…"}
                         rows={2}
-                        style={{ width: "100%", boxSizing: "border-box", padding: "9px 12px", background: "var(--adm-input)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: FB, fontSize: "0.85rem", outline: "none", resize: "vertical" }}
+                        style={{ width: "100%", boxSizing: "border-box", padding: "9px 12px", background: "#0d0d0d", border: "1px solid #2A2A2A", borderRadius: 8, color: "#fff", fontFamily: FB, fontSize: "0.85rem", outline: "none", resize: "vertical" }}
                       />
                     ) : (
                       <input
                         value={texts[f.key]}
                         onChange={(e) => setTexts((p) => ({ ...p, [f.key]: e.target.value }))}
                         placeholder={textsLoaded ? DEFAULT_TRACKING_TEXTS[f.key] : "Cargando…"}
-                        style={{ width: "100%", boxSizing: "border-box", padding: "9px 12px", background: "var(--adm-input)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: FB, fontSize: "0.85rem", outline: "none" }}
+                        style={{ width: "100%", boxSizing: "border-box", padding: "9px 12px", background: "#0d0d0d", border: "1px solid #2A2A2A", borderRadius: 8, color: "#fff", fontFamily: FB, fontSize: "0.85rem", outline: "none" }}
                       />
                     )}
                   </label>
@@ -504,7 +465,7 @@ export default function AjustesPage() {
             {textsSaving ? "Guardando…" : "Guardar textos"}
           </button>
           <button onClick={() => setTexts({ ...DEFAULT_TRACKING_TEXTS })} disabled={textsSaving} style={{
-            padding: "10px 18px", background: "transparent", color: "var(--adm-text2)", border: "1px solid var(--adm-card-border)", borderRadius: 8,
+            padding: "10px 18px", background: "transparent", color: "#999", border: "1px solid #2A2A2A", borderRadius: 8,
             fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: "pointer",
           }}>
             Restaurar por defecto

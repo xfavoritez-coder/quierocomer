@@ -2,13 +2,6 @@
 
 * {
   box-sizing: border-box;
-}
-/* Reset global de márgenes/paddings — PERO excluye el subárbol del admin nuevo
-   (.admin-skin), donde las utilidades de Tailwind/shadcn deben ganar. El reset
-   sin capa vencía a @layer utilities (ml-60, p-5, etc. quedaban en 0). Con
-   :where() la especificidad sigue en 0, así que fuera del admin nada cambia;
-   dentro de .admin-skin el Preflight de Tailwind normaliza la base. */
-*:where(:not(.admin-skin, .admin-skin *)) {
   margin: 0;
   padding: 0;
 }
@@ -527,60 +520,3 @@ textarea::placeholder {
 .resena-textarea::placeholder { color: rgba(255,255,255,0.28) !important; opacity: 1 !important; }
 .resena-textarea::-webkit-input-placeholder { color: rgba(255,255,255,0.28) !important; opacity: 1 !important; }
 .resena-textarea::-moz-placeholder { color: rgba(255,255,255,0.28) !important; opacity: 1 !important; }
-
-/* ══════════════════════════════════════════════════════════════════
-   Tema shadcn/ui — SOLO para el admin nuevo (flag admin_new_design).
-   100% aditivo: registra utilidades nuevas (bg-background, bg-card, etc.)
-   que NINGUNA otra parte de la app usa. No pisa colores ni radios de
-   Tailwind existentes. Si el flag está OFF, nada de esto se renderiza.
-   ══════════════════════════════════════════════════════════════════ */
-@theme inline {
-  --color-background: var(--sc-background);
-  --color-foreground: var(--sc-foreground);
-  --color-card: var(--sc-card);
-  --color-card-foreground: var(--sc-card-foreground);
-  --color-popover: var(--sc-popover);
-  --color-popover-foreground: var(--sc-popover-foreground);
-  --color-primary: var(--sc-primary);
-  --color-primary-foreground: var(--sc-primary-foreground);
-  --color-secondary: var(--sc-secondary);
-  --color-secondary-foreground: var(--sc-secondary-foreground);
-  --color-muted: var(--sc-muted);
-  --color-muted-foreground: var(--sc-muted-foreground);
-  --color-accent: var(--sc-accent);
-  --color-accent-foreground: var(--sc-accent-foreground);
-  --color-destructive: var(--sc-destructive);
-  --color-destructive-foreground: var(--sc-destructive-foreground);
-  --color-border: var(--sc-border);
-  --color-input: var(--sc-input);
-  --color-ring: var(--sc-ring);
-  --color-sidebar: var(--sc-sidebar);
-  --color-sidebar-foreground: var(--sc-sidebar-foreground);
-  --color-sidebar-border: var(--sc-sidebar-border);
-  --color-sidebar-accent: var(--sc-sidebar-accent);
-}
-:root {
-  --sc-background: #ffffff;
-  --sc-foreground: #1c1917;
-  --sc-card: #ffffff;
-  --sc-card-foreground: #1c1917;
-  --sc-popover: #ffffff;
-  --sc-popover-foreground: #1c1917;
-  --sc-primary: #F4A623;
-  --sc-primary-foreground: #291a00;
-  --sc-secondary: #f5f5f4;
-  --sc-secondary-foreground: #1c1917;
-  --sc-muted: #f5f5f4;
-  --sc-muted-foreground: #78716c;
-  --sc-accent: #f5f5f4;
-  --sc-accent-foreground: #1c1917;
-  --sc-destructive: #dc2626;
-  --sc-destructive-foreground: #ffffff;
-  --sc-border: #e7e5e4;
-  --sc-input: #e7e5e4;
-  --sc-ring: #F4A623;
-  --sc-sidebar: #fafaf9;
-  --sc-sidebar-foreground: #44403c;
-  --sc-sidebar-border: #ececea;
-  --sc-sidebar-accent: #f5f5f4;
-}

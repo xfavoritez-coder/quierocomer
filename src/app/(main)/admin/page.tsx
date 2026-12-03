@@ -1,8 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
-import { useAdminSkin } from "@/components/admin/AdminSkin";
-import DashboardShadcn from "@/components/admin/dashboard/DashboardShadcn";
 
 const F = "var(--font-display)";
 const GOLD = "#F4A623";
@@ -225,11 +223,6 @@ function BillingSection({ data }: { data: BillingData }) {
 }
 
 export default function AdminDashboard() {
-  const newSkin = useAdminSkin();
-  return newSkin ? <DashboardShadcn /> : <DashboardClassic />;
-}
-
-function DashboardClassic() {
   const { restaurants, isSuper, loading: sessionLoading, selectedRestaurantId } = useAdminSession();
   const [filterRestaurant, setFilterRestaurant] = useState("");
   const [period, setPeriod] = useState<string>("today");
