@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════
-//  Cliente server-side del panel de Delifast (admin.delifast.cl).
+//  Cliente server-side del panel de Delifast (admin.delifast.net).
 //  Inicia sesión con el login del local (email/clave) y consulta
 //  qd_listado_ventas_funciones.php para enriquecer el seguimiento
 //  del reparto en el POS: repartidor, estado, ETA, PIN, ubicación
@@ -8,7 +8,11 @@
 // ═══════════════════════════════════════════════════════════
 import type { DelifastCreds } from "@/lib/ecommerce/config";
 
-const BASE = "https://admin.delifast.cl";
+// Delifast migró su panel de admin.delifast.cl → admin.delifast.net (dic-2026):
+// el dominio viejo responde 307 Redirect y NO entrega cookie de sesión, así que
+// el login fallaba en silencio y la red de seguridad quedaba ciega (pedidos
+// colgados en reparto). Override por env por si vuelve a cambiar sin redeploy.
+const BASE = (process.env.DELIFAST_BASE_URL || "https://admin.delifast.net").replace(/\/+$/, "");
 const SESSION_TTL_MS = 20 * 60 * 1000; // re-login preventivo cada 20 min
 
 // Cookie de sesión por local (keyed por email para compartir entre sucursales
