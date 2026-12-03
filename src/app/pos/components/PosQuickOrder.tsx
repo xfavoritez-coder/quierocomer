@@ -44,7 +44,7 @@ interface CartItem {
   menuBrandName?: string | null
   menuBrandLogo?: string | null
 }
-interface CartOption { group_id: string; group_name: string; value_id: string; value: string; price_delta: number }
+interface CartOption { group_id: string; group_name: string; value_id: string; value: string; price_delta: number; toteat_modifier_code?: string | null }
 
 type SaleType = 'QUICK' | 'DELIVERY' | 'PICKUP'
 type View = 'order' | 'products'
@@ -988,7 +988,7 @@ function ModifiersOverlay({ product, groups, onAdd, onClose }: {
 
   const optionsFlat: CartOption[] = groups.flatMap(g => (selected[g.id] ?? []).map(vid => {
     const val = (g.values ?? []).find(v => v.id === vid)!
-    return { group_id: g.id, group_name: g.name, value_id: vid, value: val.name, price_delta: val.price_delta }
+    return { group_id: g.id, group_name: g.name, value_id: vid, value: val.name, price_delta: val.price_delta, toteat_modifier_code: val.toteat_modifier_code ?? null }
   }))
   const unitPrice = product.price + optionsFlat.reduce((s, o) => s + o.price_delta, 0)
   const canAdd = groups.every(g => (selected[g.id]?.length ?? 0) >= Math.max(1, g.min_select))
