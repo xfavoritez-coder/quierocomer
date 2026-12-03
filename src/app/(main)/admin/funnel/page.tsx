@@ -343,12 +343,12 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
   const borderColor = isOrphan ? "rgba(239,68,68,0.3)" :
     lead.activatedAt && lead.ownerLastLoginAt ? "rgba(67,209,123,0.2)" :
     lead.activatedAt ? "rgba(244,166,35,0.25)" :
-    "#202020";
+    "var(--adm-card-border)";
 
   const bgColor = isOrphan ? "rgba(239,68,68,0.04)" :
     lead.activatedAt && lead.ownerLastLoginAt ? "rgba(67,209,123,0.04)" :
     lead.activatedAt ? "rgba(244,166,35,0.04)" :
-    "#141414";
+    "var(--adm-card)";
 
   return (
     <div style={{ borderRadius: 14, border: `1px solid ${borderColor}`, background: bgColor, marginBottom: 8, overflow: "hidden" }}>
@@ -359,7 +359,7 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               {isOrphan && <span style={{ color: "#f87171" }}>⚠</span>}
-              <span style={{ fontSize: 15, fontWeight: 700, color: "#fff" }}>{lead.localName || "Sin nombre"}</span>
+              <span style={{ fontSize: 15, fontWeight: 700, color: "var(--adm-text)" }}>{lead.localName || "Sin nombre"}</span>
               {isLanding && (
                 <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 10, background: "rgba(244,166,35,0.15)", color: "#F4A623" }}>LANDING</span>
               )}
@@ -382,18 +382,18 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
                 <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 10, background: "rgba(239,68,68,0.08)", color: "#f87171" }}>EMAIL NO ABIERTO</span>
               )}
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "3px 10px", marginTop: 5, fontSize: 12, color: "#999" }}>
-              <span style={{ color: "#999" }}>{dateStr}</span>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "3px 10px", marginTop: 5, fontSize: 12, color: "var(--adm-text3)" }}>
+              <span style={{ color: "var(--adm-text3)" }}>{dateStr}</span>
               {lead.city && <span style={{ color: "#60a5fa" }}>{lead.city}</span>}
               {lead.device && <span>{lead.device === "mobile" ? "📱" : lead.device === "tablet" ? "📟" : "💻"}</span>}
-              {lead.ownerName && lead.ownerName !== lead.localName && <span style={{ color: "#888" }}>{lead.ownerName}</span>}
+              {lead.ownerName && lead.ownerName !== lead.localName && <span style={{ color: "var(--adm-text3)" }}>{lead.ownerName}</span>}
               {lead.detectedProvider?.name && <span style={{ color: "#a78bfa" }}>{lead.detectedProvider.name}</span>}
               {!isLanding && (
-                <span style={{ fontSize: 10, padding: "1px 5px", borderRadius: 5, background: "rgba(255,255,255,0.05)", color: "#999" }}>{lead.cartaType}</span>
+                <span style={{ fontSize: 10, padding: "1px 5px", borderRadius: 5, background: "rgba(255,255,255,0.05)", color: "var(--adm-text3)" }}>{lead.cartaType}</span>
               )}
             </div>
             {lead.email && (
-              <div style={{ fontSize: 12, color: "#999", marginTop: 4 }}>
+              <div style={{ fontSize: 12, color: "var(--adm-text3)", marginTop: 4 }}>
                 {lead.email}
                 {lead.openedVia && <span style={{ marginLeft: 6, fontSize: 10, padding: "1px 5px", borderRadius: 4, background: lead.openedVia === "whatsapp" ? "rgba(34,197,94,0.1)" : "rgba(59,130,246,0.1)", color: lead.openedVia === "whatsapp" ? "#22c55e" : "#60a5fa", fontWeight: 600 }}>vía {lead.openedVia}</span>}
               </div>
@@ -423,8 +423,8 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
               : s.highlight ? "#F4A623"
               : s.wa ? "#22c55e"
               : "#60a5fa"
-              : "#2a2a2a";
-            const textColor = step.done ? (s.green ? "#43d17b" : s.highlight ? "#F4A623" : s.wa ? "#22c55e" : "#aaa") : "#888";
+              : "var(--adm-card-border)";
+            const textColor = step.done ? (s.green ? "#43d17b" : s.highlight ? "#F4A623" : s.wa ? "#22c55e" : "var(--adm-text2)") : "var(--adm-text3)";
             return (
               <div key={step.label} style={{ display: "flex", alignItems: "center", flex: 1 }}>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%" }}>
@@ -436,11 +436,11 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
                   }} />
                   <span style={{ fontSize: 9, color: textColor, marginTop: 3, textAlign: "center", lineHeight: 1.2 }}>{step.label}</span>
                   {step.done && step.ts && (
-                    <span style={{ fontSize: 8, color: "#333", marginTop: 1 }}>{fmtDate(step.ts)}</span>
+                    <span style={{ fontSize: 8, color: "var(--adm-text3)", marginTop: 1 }}>{fmtDate(step.ts)}</span>
                   )}
                 </div>
                 {i < steps.length - 1 && (
-                  <div style={{ height: 1, flex: 1, background: steps[i + 1].done ? "#2a4a7a" : "#1e1e1e", marginBottom: 16, flexShrink: 0 }} />
+                  <div style={{ height: 1, flex: 1, background: steps[i + 1].done ? "#2a4a7a" : "var(--adm-card-border)", marginBottom: 16, flexShrink: 0 }} />
                 )}
               </div>
             );
@@ -473,7 +473,7 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
           )}
           <button onClick={() => setExpanded(!expanded)} style={{
             marginLeft: "auto", fontSize: 11, fontWeight: 600, padding: "4px 10px", borderRadius: 6, cursor: "pointer",
-            background: expanded ? "rgba(255,255,255,0.08)" : "transparent", color: expanded ? "#aaa" : "#888",
+            background: expanded ? "rgba(255,255,255,0.08)" : "transparent", color: expanded ? "var(--adm-text2)" : "var(--adm-text3)",
             border: "1px solid rgba(255,255,255,0.08)",
           }}>
             {expanded ? "Ocultar ▲" : "Detalle ▼"}
@@ -487,7 +487,7 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
 
       {/* Expanded detail */}
       {expanded && (
-        <div style={{ borderTop: "1px solid #1e1e1e", padding: "12px 16px", background: "rgba(0,0,0,0.2)" }}>
+        <div style={{ borderTop: "1px solid var(--adm-card-border)", padding: "12px 16px", background: "rgba(0,0,0,0.2)" }}>
 
           {/* Error log */}
           {lead.cartaStatus === "FAILED" && lead.errorLog && (
@@ -499,7 +499,7 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
 
           {/* Full timeline */}
           <div style={{ marginBottom: 10 }}>
-            <div style={{ fontSize: 10, color: "#888", textTransform: "uppercase", letterSpacing: ".06em", fontWeight: 700, marginBottom: 6 }}>Timeline completo</div>
+            <div style={{ fontSize: 10, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: ".06em", fontWeight: 700, marginBottom: 6 }}>Timeline completo</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "5px 14px", fontSize: 11 }}>
               <TL label="Inicio" time={fmtTime(lead.createdAt)} />
               {!isLanding && <>
@@ -581,12 +581,12 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
 
 /* ─── Score Ring ─── */
 function ScoreRing({ score, activated, loggedIn }: { score: number; activated: boolean; loggedIn: boolean }) {
-  const color = loggedIn ? "#43d17b" : activated ? "#F4A623" : score > 60 ? "#60a5fa" : "#333";
+  const color = loggedIn ? "#43d17b" : activated ? "#F4A623" : score > 60 ? "#60a5fa" : "var(--adm-card-border)";
   const r = 16, c = 2 * Math.PI * r;
   return (
     <div style={{ position: "relative", width: 44, height: 44, flexShrink: 0 }}>
       <svg width={44} height={44} style={{ transform: "rotate(-90deg)" }}>
-        <circle cx={22} cy={22} r={r} fill="none" stroke="#222" strokeWidth={4} />
+        <circle cx={22} cy={22} r={r} fill="none" stroke="var(--adm-card-border)" strokeWidth={4} />
         <circle cx={22} cy={22} r={r} fill="none" stroke={color} strokeWidth={4}
           strokeDasharray={`${(score / 100) * c} ${c}`} strokeLinecap="round"
           style={{ transition: "stroke-dasharray .4s ease" }} />
@@ -602,10 +602,10 @@ function ScoreRing({ score, activated, loggedIn }: { score: number; activated: b
 function TL({ label, time, delta, color }: { label: string; time: string | null; delta?: string | null; color?: string }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
-      <span style={{ color: time ? (color || "#60a5fa") : "#2a2a2a", fontWeight: 600 }}>{label}</span>
+      <span style={{ color: time ? (color || "#60a5fa") : "var(--adm-card-border)", fontWeight: 600 }}>{label}</span>
       {time
-        ? <span style={{ color: "#999" }}>{time}{delta && <span style={{ color: "#888", marginLeft: 2 }}>({delta})</span>}</span>
-        : <span style={{ color: "#2a2a2a" }}>—</span>}
+        ? <span style={{ color: "var(--adm-text3)" }}>{time}{delta && <span style={{ color: "var(--adm-text3)", marginLeft: 2 }}>({delta})</span>}</span>
+        : <span style={{ color: "var(--adm-card-border)" }}>—</span>}
     </div>
   );
 }

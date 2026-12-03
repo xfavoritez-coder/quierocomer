@@ -359,113 +359,108 @@ export default function LifecyclePage() {
               <svg style={{ transition: "transform 0.2s", color: "var(--adm-text3)", flexShrink: 0, transform: isOpen ? "rotate(180deg)" : "none" }} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6" /></svg>
             </div>
 
-            {/* Expanded detail */}
+            {/* Modules row */}
+            {(() => {
+              const modules = [
+                { icon: "📱", label: "Carta QR", on: entry.plan !== "FREE" },
+                { icon: "💬", label: "Pedidos WA", on: ["GOLD", "PREMIUM"].includes(entry.plan) },
+                { icon: "🎁", label: "Loyalty", on: entry.plan === "PREMIUM" },
+                { icon: "🛒", label: "Tienda Online", on: false },
+                { icon: "💻", label: "POS", on: false },
+              ];
+              return (
+                <div style={{ display: "flex", gap: 5, flexWrap: "wrap", padding: "0 20px 14px", borderBottom: "1px solid var(--adm-card-border)" }}>
+                  {modules.map(m => (
+                    <span key={m.label} style={{
+                      padding: "4px 10px", borderRadius: 8, fontSize: 11, fontWeight: 700,
+                      display: "inline-flex", alignItems: "center", gap: 4,
+                      background: m.on ? "rgba(74,222,128,0.08)" : "rgba(136,136,136,0.04)",
+                      color: m.on ? "#15803d" : "var(--adm-text3)",
+                      border: `1px solid ${m.on ? "rgba(74,222,128,0.2)" : "var(--adm-card-border)"}`,
+                    }}>
+                      <span style={{ width: 8, height: 8, borderRadius: "50%", background: m.on ? "#16a34a" : "var(--adm-card-border)", flexShrink: 0 }} />
+                      {m.icon} {m.label}
+                    </span>
+                  ))}
+                </div>
+              );
+            })()}
+
+            {/* Expanded detail — minimal grid */}
             {isOpen && (
               <div style={{ padding: "16px 20px 20px", borderTop: "1px solid var(--adm-card-border)", background: "var(--adm-select-bg)" }}>
                 {detailLoading === entry.id && (
-                  <div style={{ color: "var(--adm-text3)", fontSize: 12, padding: "8px 0 12px" }}>Cargando historial…</div>
+                  <div style={{ color: "var(--adm-text3)", fontSize: 12, padding: "8px 0 12px" }}>Cargando…</div>
                 )}
-                {/* Quick info */}
-                <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
-                  <MiniCard label="Plan" value={entry.plan} />
-                  <MiniCard label="Platos" value={String(entry.dishes)} />
-                  <MiniCard label="Categorías" value={String(entry.categories)} />
-                  <MiniCard label="Sesiones 7d" value={String(entry.sessions7d)} highlight={entry.sessions7d > 0} />
-                  <MiniCard label="Sesiones total" value={String(entry.totalSessions)} highlight={entry.totalSessions > 0} />
-                  <MiniCard label="Registrado" value={new Date(entry.createdAt).toLocaleDateString("es-CL", { day: "numeric", month: "short" })} />
-                  {ownerWa && <MiniCard label="WhatsApp" value={ownerWa} />}
-                </div>
-
-                {/* Engagement breakdown */}
-                <div style={{ marginBottom: 16 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>
-                    Engagement ({entry.engagement}%)
-                  </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                    {ENGAGEMENT_CRITERIA.map((label, i) => (
-                      <span key={label} style={{
-                        padding: "3px 10px", borderRadius: 99, fontSize: 11, fontWeight: 500,
-                        background: entry.engagementChecks[i] ? "rgba(74,222,128,.1)" : "rgba(136,136,136,.06)",
-                        color: entry.engagementChecks[i] ? "#4ade80" : "var(--adm-text3)",
-                        border: `1px solid ${entry.engagementChecks[i] ? "rgba(74,222,128,.2)" : "var(--adm-card-border)"}`,
-                      }}>
-                        {entry.engagementChecks[i] ? "✓" : "·"} {label}
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                  {/* Facturación */}
+                  <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: 14 }}>
+                    <h3 style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Facturación</h3>
+                    <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                      <span style={{ color: "var(--adm-text3)" }}>Plan</span>
+                      <span style={{ fontWeight: 700, color: PLAN_COLORS[entry.plan] || "var(--adm-text)" }}>{entry.plan}</span>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                      <span style={{ color: "var(--adm-text3)" }}>Estado</span>
+                      <span style={{ fontWeight: 700, color: entry.subscriptionStatus === "ACTIVE" ? "#16a34a" : entry.subscriptionStatus === "TRIALING" ? GOLD : "#ef4444" }}>
+                        {entry.subscriptionStatus === "ACTIVE" ? "Al día" : entry.subscriptionStatus === "TRIALING" ? "Trial" : entry.subscriptionStatus === "NONE" ? "Sin cobro" : entry.subscriptionStatus}
                       </span>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Timeline visual */}
-                <div style={{ marginBottom: 16 }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                      Timeline
                     </div>
-                    <ActivityBtn restaurantId={entry.id} name={entry.name} />
-                  </div>
-                  <TimelineSection entry={entry} detail={detailCache[entry.id]} />
-                </div>
-
-                {/* Email/WA communication history */}
-                {(() => {
-                  const det = detailCache[entry.id];
-                  const emailsSent = det?.emailsSent || [];
-                  const hasComms = entry.leadTimeline || emailsSent.length > 0;
-                  if (!hasComms) return null;
-                  const purposeLabels: Record<string, string> = {
-                    activation_welcome: "Bienvenida", funnel_carta_lista: "Carta lista",
-                    funnel_carta_ready: "Carta lista", trial_reminder: "Trial reminder",
-                    trial_expired: "Trial vencido", plan_activated: "Plan activado",
-                    weekly_summary: "Informe semanal", lead_failure_help: "Ayuda carta falló",
-                    reset_password: "Reset contraseña", reactivation: "Reactivación",
-                  };
-                  const comms: { date: string; node: React.ReactNode }[] = [];
-                  if (entry.leadTimeline?.deliveredAt) comms.push({ date: entry.leadTimeline.deliveredAt, node: <CommBadge key="ld" icon="📧" label="Email enviado" date={entry.leadTimeline.deliveredAt} color="#60a5fa" /> });
-                  if (entry.leadTimeline?.emailOpenedAt) comms.push({ date: entry.leadTimeline.emailOpenedAt, node: <CommBadge key="lo" icon="👁" label="Email abierto" date={entry.leadTimeline.emailOpenedAt} color="#4ade80" /> });
-                  if (entry.leadTimeline?.emailClickedAt) comms.push({ date: entry.leadTimeline.emailClickedAt, node: <CommBadge key="lc" icon="👆" label="Click en email" date={entry.leadTimeline.emailClickedAt} color="#4ade80" /> });
-                  if (entry.leadTimeline?.activatedAt) comms.push({ date: entry.leadTimeline.activatedAt, node: <CommBadge key="la" icon="🟢" label="Activó" date={entry.leadTimeline.activatedAt} color="#4ade80" /> });
-                  emailsSent.forEach((e, i) => comms.push({ date: e.createdAt, node: <CommBadge key={`e${i}`} icon={e.openedAt ? "📬" : "📧"} label={purposeLabels[e.purpose] || e.purpose} date={e.createdAt} color={e.openedAt ? "#4ade80" : "#60a5fa"} extra={e.clickedAt ? "click" : e.openedAt ? "abierto" : ""} /> }));
-                  comms.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-                  return (
-                    <div style={{ marginBottom: 16 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>Comunicaciones</div>
-                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                        {comms.length === 0
-                          ? <span style={{ fontSize: 11, color: "var(--adm-text3)" }}>Sin comunicaciones registradas</span>
-                          : comms.map((c, i) => <div key={i}>{c.node}</div>)}
+                    {entry.lastPaymentAt && (
+                      <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                        <span style={{ color: "var(--adm-text3)" }}>Último pago</span>
+                        <span style={{ fontWeight: 700, color: "var(--adm-text)" }}>{new Date(entry.lastPaymentAt).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</span>
                       </div>
+                    )}
+                    {entry.customPlanPriceNet && (
+                      <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                        <span style={{ color: "var(--adm-text3)" }}>Precio especial</span>
+                        <span style={{ fontWeight: 700, color: GOLD }}>${entry.customPlanPriceNet.toLocaleString("es-CL")}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Dueño */}
+                  <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: 14 }}>
+                    <h3 style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Dueño</h3>
+                    {ownerName && <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                      <span style={{ color: "var(--adm-text3)" }}>Nombre</span>
+                      <span style={{ fontWeight: 700, color: "var(--adm-text)" }}>{ownerName}</span>
+                    </div>}
+                    {ownerEmail && <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                      <span style={{ color: "var(--adm-text3)" }}>Email</span>
+                      <span style={{ fontWeight: 700, color: "var(--adm-text)", fontSize: 12 }}>{ownerEmail}</span>
+                    </div>}
+                    <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                      <span style={{ color: "var(--adm-text3)" }}>Platos</span>
+                      <span style={{ fontWeight: 700, color: "var(--adm-text)" }}>{entry.dishes}</span>
                     </div>
-                  );
-                })()}
+                    <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                      <a href={`/qr/${entry.slug}`} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: GOLD, fontWeight: 700, textDecoration: "none" }}>Carta QR ↗</a>
+                      {entry.ownerId && <a href={`/${entry.slug}`} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: GOLD, fontWeight: 700, textDecoration: "none" }}>Tienda ↗</a>}
+                    </div>
+                  </div>
 
-                {/* Plan & Billing */}
-                <PlanActions entry={entry} onUpdate={(updates) => {
-                  setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, ...updates } : e));
-                }} />
-
-                {/* Actions */}
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <ActionBtn label="⚙️ Configuración" onClick={() => window.open(`/admin/locales?id=${entry.id}`, "_blank")} />
-                  <ActionBtn label="👁 Ver carta" onClick={() => window.open(`/qr/${entry.slug}`, "_blank")} />
-                  {entry.cartaOriginalUrl && (
-                    <ActionBtn label={`📄 Ver original (${entry.cartaType === "LINK" ? "link" : entry.cartaType === "DOCUMENT" ? "PDF" : "foto"})`} onClick={() => window.open(entry.cartaOriginalUrl!, "_blank")} />
-                  )}
-                  {entry.ownerId ? (
-                    <ActionBtn label="🔑 Entrar como él" onClick={async () => {
-                      const res = await fetch("/api/admin/impersonate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ownerId: entry.ownerId }) });
-                      if (res.ok) {
-                        try { localStorage.setItem("panel_selected_restaurant", entry.id); } catch {}
-                        window.open("/panel", "_blank");
-                      } else alert("Error al entrar como owner");
-                    }} />
-                  ) : (
-                    <ActionBtn label="🔑 Entrar (demo)" onClick={() => {
-                      window.open(`/api/panel/demo-auth?slug=${encodeURIComponent(entry.slug)}`, "_blank");
-                    }} />
-                  )}
-                  {(ownerEmail || ownerWa) && (
-                    <SendMessageBtn restaurantId={entry.id} ownerName={ownerName || "Dueño"} ownerEmail={ownerEmail} ownerWa={ownerWa} />
-                  )}
+                  {/* Acciones */}
+                  <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: 14, gridColumn: "1 / -1" }}>
+                    <h3 style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Acciones</h3>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      {entry.ownerId ? (
+                        <button onClick={async (e) => { e.stopPropagation(); const res = await fetch("/api/admin/impersonate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ownerId: entry.ownerId }) }); if (res.ok) { try { localStorage.setItem("panel_selected_restaurant", entry.id); } catch {} window.open("/panel", "_blank"); } else alert("Error"); }} style={{ padding: "7px 12px", borderRadius: 10, border: "none", background: GOLD, color: "#111", fontSize: 11, fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4 }}>🔑 Entrar como él</button>
+                      ) : (
+                        <button onClick={(e) => { e.stopPropagation(); window.open(`/api/panel/demo-auth?slug=${encodeURIComponent(entry.slug)}`, "_blank"); }} style={{ padding: "7px 12px", borderRadius: 10, border: "none", background: GOLD, color: "#111", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>🔑 Entrar (demo)</button>
+                      )}
+                      {ownerWa && <a href={`https://wa.me/${ownerWa}`} target="_blank" rel="noreferrer" style={{ padding: "7px 12px", borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "none", color: "var(--adm-text3)", fontSize: 11, fontWeight: 600, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4 }}>💬 WhatsApp</a>}
+                      <ActionBtn label="⚙️ Configuración" onClick={() => window.open(`/admin/locales?id=${entry.id}`, "_blank")} />
+                      {(ownerEmail || ownerWa) && (
+                        <SendMessageBtn restaurantId={entry.id} ownerName={ownerName || "Dueño"} ownerEmail={ownerEmail} ownerWa={ownerWa} />
+                      )}
+                    </div>
+                    {/* Plan actions inline */}
+                    <div style={{ marginTop: 10, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <PlanActions entry={entry} onUpdate={(updates) => { setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, ...updates } : e)); }} />
+                    </div>
+                  </div>
                 </div>
               </div>
             )}

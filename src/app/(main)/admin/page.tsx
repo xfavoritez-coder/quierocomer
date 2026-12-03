@@ -349,10 +349,6 @@ export default function AdminDashboard() {
           <StatCard icon="🛒" label="Pedidos tienda" value={ov.totalOrders} accent="#60a5fa"
             sub={`${ov.paidOrders} pagados · ${ov.uniqueCustomers} clientes`} />
         )}
-        {ov && ov.totalRevenue > 0 && (
-          <StatCard icon="💵" label="Revenue tienda" value={fmtMoney(ov.totalRevenue)} accent="#4ade80"
-            sub={`Ticket prom. ${fmtMoney(ov.avgTicket)} · ${ov.repeatRate}% repiten`} />
-        )}
         <StatCard icon="🎂" label="Cumpleaños" value={data.birthdaysSaved} accent="#f472b6" />
       </div>
 
