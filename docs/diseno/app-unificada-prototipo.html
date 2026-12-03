@@ -351,7 +351,7 @@ button.prow:hover{background:#FAF9F7}
 .side{position:fixed;left:0;top:0;bottom:0;transform:translateX(-102%);transition:transform .2s;width:272px!important;box-shadow:0 0 40px rgba(0,0,0,.2)}
 .side.mob{transform:none}
 .side .tg{display:none}
-.pbar{justify-content:flex-end;padding-left:56px}
+.pbar{justify-content:center;padding:0 52px}
 .pbar .ham{display:grid}
 .pbar .right .hide-m{display:none}
 .tab{padding:7px 10px;font-size:13.5px}
@@ -593,8 +593,8 @@ function renderPos(){
  const tabs=[['todos','Todos',ORD.filter(inBranch).length],['pedidos','Pedidos',ORD.filter(o=>inBranch(o)&&o.online).length],['mesas','Mesas',ORD.filter(o=>inBranch(o)&&o.mesa!=null).length]];
  const garzon=S.role==='garzon';
  let rib='';
- if(['Providencia','Todas las sucursales','Todas Raíz Cocina Vegana'].includes(S.branch))rib=`<div class="ribbon red">${ic('clock')}<span>La caja de Providencia tiene 198 horas abierta. Debes cerrar caja y turno.</span><button style="background:#DC2626" data-go="pos-caja">Cerrar caja →</button></div>`;
- else if(!S.cajaOpen||S.branch==='Las Condes')rib=`<div class="ribbon amb">${ic('cash')}<span>Falta abrir la caja</span><button style="background:var(--amber)" data-go="pos-caja">Abrir caja →</button></div>`;
+ if(false)rib='';
+ if(!S.cajaOpen||S.branch==='Las Condes')rib=`<div class="ribbon amb">${ic('cash')}<span>Falta abrir la caja</span><button style="background:var(--amber)" data-go="pos-caja">Abrir caja →</button></div>`;
  $('main').innerHTML=`<div class="pbar"><button class="ham" data-a="ham" title="Menú">${ic('menu')}</button>
  ${garzon?'<span class="ttl">Mesas</span>':`<div class="tabs">${tabs.map(([k,l,n])=>`<button class="tab${S.page==='pos'&&S.tab===k?' on':''}" data-tab="${k}">${l}${n?`<span class="b">${n}</span>`:''}</button>`).join('')}</div>`}
  <div class="right">${garzon?'':`<span class="pend hide-m" title="Eventos sin sincronizar">${ic('clock')}2</span>`}<button class="btn gh sm hide-m" data-a="focus" title="${S.focus?'Salir de pantalla completa':'Pantalla completa'}">${ic(S.focus?'x':'expand')}</button></div></div>
