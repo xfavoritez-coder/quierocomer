@@ -230,6 +230,8 @@ export async function GET(req: NextRequest) {
         billingExempt: false, subscriptionStatus: "NONE",
         mpPayerEmail: null, currentPeriodEnd: null, lastPaymentAt: null,
         customPlanPriceNet: null,
+        billingCustomPrice: null,
+        billingSubscriptions: [],
         ownerId: null,
         leadTimeline: { deliveredAt: null, emailOpenedAt: null, emailClickedAt: null, activatedAt: null },
       });
