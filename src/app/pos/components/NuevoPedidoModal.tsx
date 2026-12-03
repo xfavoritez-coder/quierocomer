@@ -225,10 +225,10 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
               )}
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 4 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             {!isMesa && (
-              <button onClick={onMinimize} title="Minimizar" style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', padding: '6px 8px', color: '#4b5563', display: 'flex', borderRadius: 8 }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M5 12h14"/></svg>
+              <button onClick={onMinimize} title="Minimizar" aria-label="Minimizar" style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', width: 38, height: 38, color: '#4b5563', display: 'grid', placeItems: 'center', borderRadius: 12, flexShrink: 0 }}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M5 12h14"/></svg>
               </button>
             )}
             <button onClick={onClose} title="Cerrar" aria-label="Cerrar" style={{ background: '#f1f0ec', border: 'none', cursor: 'pointer', width: 38, height: 38, color: '#4b5563', display: 'grid', placeItems: 'center', borderRadius: 12, flexShrink: 0 }}>
