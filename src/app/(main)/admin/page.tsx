@@ -233,6 +233,8 @@ export default function AdminDashboard() {
   const [ecom, setEcom] = useState<EcomData | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const periodDays = period === "today" ? 1 : period === "yesterday" ? 2 : period === "week" ? 7 : period === "month" ? 30 : 30;
+
   const fetchData = useCallback(() => {
     if (sessionLoading) return;
     setLoading(true);
@@ -248,7 +250,18 @@ export default function AdminDashboard() {
       .then(d => { if (!d.error) setData(d); })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [sessionLoading, isSuper, filterRestaurant, selectedRestaurantId, period, customFrom, customTo]);
+
+    // Ecommerce data — filtrado por el mismo período
+    if (isSuper) {
+      const ecomParams = new URLSearchParams();
+      ecomParams.set("days", String(periodDays));
+      if (rid) ecomParams.set("restaurantId", rid);
+      fetch(`/api/admin/ecommerce-dashboard?${ecomParams}`)
+        .then(r => r.json())
+        .then(d => { if (!d.error) setEcom(d); })
+        .catch(() => {});
+    }
+  }, [sessionLoading, isSuper, filterRestaurant, selectedRestaurantId, period, customFrom, customTo, periodDays]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -257,10 +270,6 @@ export default function AdminDashboard() {
     fetch("/api/admin/billing")
       .then(r => r.json())
       .then(d => setBilling(d))
-      .catch(() => {});
-    fetch("/api/admin/ecommerce-dashboard")
-      .then(r => r.json())
-      .then(d => { if (!d.error) setEcom(d); })
       .catch(() => {});
   }, [isSuper]);
 
