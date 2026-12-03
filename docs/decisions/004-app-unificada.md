@@ -29,11 +29,10 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
   Repartidores, Reportes, Zonas de delivery, Saldo). Se llama «Repartidores», no «Delivery».
 - Canales de venta: Pedidos WhatsApp · Tienda online (Pedidos, Cupones, Páginas, Comportamiento, Configuración)
   · **Menú digital** (ex Carta QR) · App.
-- **Mi carta**: sección propia y grande. Ahí se ven todos los productos y se decide en qué canal se ve cada uno
-  (tienda online, menú digital, WhatsApp, POS…) con accesos rápidos, edición, y ofertas por canal.
-- **Clientes**: un solo cliente para todo el ecosistema (menú digital, cumpleaños, tienda, WhatsApp, POS, loyalty,
-  encuestas). Ficha con línea de tiempo. Ver detalle en conversación; pendiente de diseño.
-  Loyalty sigue como sección aparte.
+- **Mi carta**: sección propia y grande › Productos, Categorías, Modificadores, Ofertas, Tabla de precios,
+  Multi-carta, Horarios de la carta. Detalle completo abajo en «Mi carta por canal».
+- **Clientes** › Todos los clientes, Recuperación, Satisfacción y reseñas, Cumpleaños, Campañas. Loyalty sigue
+  como sección aparte. Detalle completo abajo en «Cliente único».
 - Gestión: Inventario · **Finanzas** (Flujo de caja, Conciliación bancaria) **activo para todos los locales**
   (hoy está amarrado a horusvegan) · Más módulos.
 - Abajo: Configuración (Datos del local, Usuarios y permisos, Sucursales, Métodos de pago, Integraciones),
@@ -42,3 +41,91 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
 ## Tema visual
 - Todo el panel pasa a **tema claro blanco** como el prototipo; deja de usar el fondo amarillo/oscuro actual.
   El amber queda solo como acento (ítem activo, contadores, botones principales).
+
+## Cliente único (todo el ecosistema)
+Objetivo: una sola ficha por persona con todo lo que hizo en QuieroComer: menú digital, cumpleaños, tienda online,
+pedidos WhatsApp, POS (mesa, retiro, venta rápida, delivery), loyalty, encuestas y reseñas.
+
+### Cómo se identifica (lo que ya existe)
+- `quierocomer_guest_id` (src/lib/guestId.ts): UUID en localStorage + cookie de 10 años. Lo usa el menú digital
+  (StatEvent, Session, GuestProfile) y la tienda online (src/lib/ecommerce/storeAnalytics.ts, mismo StatEvent).
+- El checkout de la tienda ya guarda `guestId` en el pedido (src/app/api/ecommerce/checkout/route.ts).
+- ADR-003: cuando el anónimo deja su correo (QRUser, p. ej. cumpleaños) se une todo su historial previo.
+
+### Reglas de unión (a construir)
+1. Un dispositivo = una cookie (`guestId`). Sigue lo anónimo en menú digital, tienda y loyalty.
+2. Una persona = correo o teléfono (normalizado). Al dejarlo en cualquier canal se unen todos sus dispositivos y
+   todo su historial a un solo cliente (por local/marca). Teléfono y correo en distintos canales también se unen.
+3. Botón manual «Unir con otro cliente» para duplicados.
+
+### Límites conocidos
+- **Tiendas con dominio propio** (ej. raiz.cl): la cookie de quierocomer.com no se comparte. Pasar el `guestId`
+  en el link cuando se salta del menú digital/QR a la tienda (y viceversa); si llega directo, se une al dejar
+  correo/teléfono.
+- **Ventas en el local** (mesa, venta rápida) no tienen cookie: se unen si se pide teléfono/correo/RUT al cobrar o si
+  escanea loyalty al pagar. Evaluar pedir el teléfono en el cobro de forma opcional.
+- Cada dispositivo nuevo es anónimo hasta que la persona se identifica.
+- Loyalty (/fidelidad, /escanear) y pedidos WhatsApp (/pedir) hoy **no** usan el `guestId`: hay que conectarlos.
+- Ventas POS: hoy se juntan por correo/teléfono en Reportes › Clientes (API customers-report).
+
+### Privacidad (Ley 21.719 de datos personales, confirmar con abogado)
+- Aviso de privacidad claro y consentimiento al dejar datos (guardar fecha y texto aceptado).
+- Consentimiento de marketing separado (correo / WhatsApp).
+- Opción «Borrar sus datos» en la ficha y respuesta a solicitudes de la persona.
+- Sin fingerprinting (ya descartado en ADR-003).
+
+### Pantalla «Todos los clientes»
+- KPIs: clientes identificados (+ visitantes anónimos), % recurrentes, en riesgo, cumpleaños este mes.
+- Buscador por nombre, correo o teléfono. Filtros: estado (Activos, En riesgo, Perdidos, Nuevos, Anónimos),
+  sucursal (sigue el selector del menú), y **«Dónde lo conocimos»**: Menú digital, Cumpleaños, Tienda online,
+  WhatsApp, POS, Loyalty, Encuesta. Filtro por canal de compra: Mesa, Delivery, Retiro, Tienda, WhatsApp (**nuevo**).
+- Cada fila: avatar, nombre, etiquetas de color por origen, pedidos y gasto, última vez visto, estado. Exportar.
+
+### Ficha del cliente
+- Cabecera: nombre, correo, teléfono, cumpleaños, etiquetas de origen, estado, Editar.
+- KPIs: total gastado, ticket promedio, frecuencia, visitas al menú digital (aunque no pida en línea).
+- **Línea de tiempo de todo el ecosistema**, con filtros Todo / Pedidos / Visitas / Loyalty / Encuestas. Ejemplos:
+  escaneó el menú digital (sucursal, mesa, platos mirados, filtros, llamó al garzón); pagó en el POS (ítems, total,
+  método); sumó sello loyalty; pedido por la tienda (dirección, cupón); visitó la tienda sin comprar (carrito
+  abandonado); respondió encuesta (estrellas y comentario); registró cumpleaños; primera visita anónima.
+- Gustos: platos favoritos, dieta, canal preferido, dirección habitual.
+- Fidelidad y recuperación: loyalty (sellos/nivel), satisfacción promedio, estado de recuperación, proyección mensual.
+- Identidad y privacidad: dispositivos unidos, aviso de privacidad aceptado, acepta marketing,
+  «Unir con otro cliente», «Borrar sus datos».
+- Reutilizar la ficha actual de POS › Reportes › Clientes (proyección, mejor mes, favoritos, encuestas, historial).
+
+### Qué se reemplaza
+/panel/clientes (cumpleaños), /panel/analytics?tab=clientes, /panel/pedir-online/clientes, /panel/ecommerce/clientes,
+POS › Reportes › Clientes y Recuperación, ficha/CustomerOrdersDrawer del POS. Loyalty › Miembros queda, pero enlaza
+a la ficha del cliente.
+
+## Mi carta por canal
+- Una tabla con **todos los productos**: foto, nombre, categoría, precio (clic = edición rápida), interruptor
+  **Agotado** y un interruptor por canal: **Menú digital · Tienda online · WhatsApp · POS · Uber Eats · PedidosYa**
+  (Uber Eats y PedidosYa separados).
+- Filtros: buscador, categoría, «solo los que están en el canal X». Selección múltiple para mostrar/ocultar en un
+  canal de una vez. «Nuevo producto».
+- Edición rápida sin salir de la lista: precio, foto, descripción, agotado. **Precio distinto por canal** opcional
+  (ej. más caro en apps de delivery).
+- **Ofertas por canal**: cada oferta (porcentaje, 2x1, combo, precio especial, cupón) elige en qué canales aplica.
+- Reemplaza: /panel/menus, Carta del POS (PosCartaPanel y /pos/carta) y /panel/ecommerce/carta (huérfana).
+- **Cambio de datos necesario**: hoy `Dish` solo tiene `isActive`, `hideFromOrdering`, `ecommerceOnly`,
+  `hiddenFromFeed`; no hay visibilidad por canal ni precio por canal, y `Promotion` no tiene canal.
+  Hay que agregar visibilidad y precio por canal (migrando los campos actuales) y canal en ofertas.
+
+## Hallazgos del inventario (para limpiar al implementar)
+- Planes POS/Tienda y módulos adicionales se cobran en Mi suscripción pero **no activan nada**: hoy activan los
+  flags del superadmin. Ordenarlo para «Más módulos».
+- Finanzas amarrado a `FINANCIAL_ALLOWED = ["horusvegan"]` (AdminLayoutOwner.tsx); `financialEnabled` sin uso.
+- `hasLoyalty` no se usa en el menú (Loyalty se ve siempre).
+- Permisos de usuario `centro-pedidos` y `valoraciones` no calzan con grupos reales; `mesasOnly` del garzón no se
+  puede asignar desde Usuarios.
+- Links del superadmin a /panel/ecommerce/{dashboard,usuarios,eventos} y /panel/carta-qr/* dan 404.
+- Escondidas que vuelven al menú: campañas, segmentos, automatizaciones, loyalty/reportes, ecommerce/delivery
+  (zonas), Multi-carta.
+- Borrar: /pos/cuenta, /pos/comandero, /pos/cobro (dividir cuenta solo existe ahí: rescatar antes), /pos/caja
+  antigua (OrdersBoard aún enlaza), /pos/config/{garzones,sonido,tiempos}, PosConfigGeneralPanel, PosTopBar,
+  /pos/centro-pedidos (pestaña «centro» ya no existe), /pos/deportes, /qr/admin vacías, POS › Config › Usuarios
+  (Dexie, reemplazado por usuarios del panel).
+- PrepAlertWatcher se importa pero las alertas de retiro no aparecen.
+- APIs /api/pos/* y /api/flujo/* sin autenticación; `panel_token` no se valida. Resolver con el login único.

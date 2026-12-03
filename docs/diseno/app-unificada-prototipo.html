@@ -99,6 +99,25 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .fly .cur small{color:var(--mute);font-size:12px;margin:0}
 .fly .it .ck{margin-left:6px;width:15px;height:15px;color:#B9740A}
 .fly .foot{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+.otags{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.otag{font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;color:var(--oc);background:color-mix(in srgb,var(--oc) 11%,#fff);white-space:nowrap}
+.tl{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #EFEDE8}
+.tl:last-child{border-bottom:0}
+.tl>i{width:10px;height:10px;border-radius:9px;margin-top:5px;flex:none}
+.ctab table{width:100%;border-collapse:collapse;min-width:820px}
+.ctab th{font:600 10.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);padding:12px 8px;border-bottom:1px solid var(--pline);text-align:center;white-space:nowrap}
+.ctab td{padding:10px 8px;border-bottom:1px solid #EFEDE8;text-align:center}
+.ctab tr:last-child td{border-bottom:0}
+.ctab th:first-child,.ctab td:first-child{padding-left:16px}
+.pimg{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,#e7e5e4,#d6d3d1);flex:none}
+.pchip{font:700 13px var(--mono);border:1px dashed var(--pline);border-radius:7px;padding:4px 8px}
+.pchip:hover{border-color:var(--amber);background:var(--amber-tint2)}
+.sw{width:34px;height:20px;border-radius:99px;background:#D6D3D1;position:relative;transition:background .15s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:99px;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw.on{background:var(--green)}
+.sw.red.on{background:#DC2626}
+.sw.on::after{transform:translateX(14px)}
+@media(max-width:760px){.hide-m2{display:none}}
 .fly{position:fixed;z-index:70;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:6px;min-width:230px;max-height:80vh;overflow-y:auto}
 .fly .t{font-size:12px;font-weight:700;color:var(--mute);padding:6px 9px 4px}
 .fly .grp{font-size:11.5px;font-weight:700;color:var(--mute);padding:8px 9px 2px}
@@ -347,7 +366,7 @@ const NAV=[
  {id:'carta',label:'Mi carta',icon:'utensils',items:[
   {id:'micarta',label:'Productos',from:'/panel/menus › Productos (+ Carta del POS)'},
   {id:'categorias',label:'Categorías',from:'/panel/menus › Categorías'},
-  {id:'modif',label:'Modificadores y acompañamientos',from:'/panel/menus › Modificadores + /panel/ecommerce/acompanamientos'},
+  {id:'modif',label:'Modificadores',from:'/panel/menus › Modificadores + /panel/ecommerce/acompanamientos'},
   {id:'ofertas',label:'Ofertas',from:'/panel/menus › Ofertas'},
   {id:'precios',label:'Tabla de precios',from:'/panel/menus › Tabla de precios'},
   {id:'multicarta',label:'Multi-carta',from:'/panel/menus?tab=multimenu (hoy escondida)'},
@@ -511,15 +530,54 @@ function renderPos(){
  ${garzon?'<span class="ttl">Mesas</span>':`<div class="tabs">${tabs.map(([k,l,n])=>`<button class="tab${S.page==='pos'&&S.tab===k?' on':''}" data-tab="${k}">${l}${n?`<span class="b">${n}</span>`:''}</button>`).join('')}</div>`}
  <div class="right">${garzon?'':`<span class="pend hide-m" title="Eventos sin sincronizar">${ic('clock')}2</span>`}<button class="btn gh sm hide-m" data-a="focus" title="${S.focus?'Salir de pantalla completa':'Pantalla completa'}">${ic(S.focus?'x':'expand')}</button></div></div>
  ${garzon?'':rib}<div class="pscroll">${POSP[S.page]()}</div>`}
-function clientesPage(){const ch=['Todos','Mesa','Delivery','Retiro','Tienda online','WhatsApp','Carta QR'],st=['Todos','Activos','En riesgo','Perdidos','Nuevos'];
- const L=[['Francisca Castillo','Delivery · Tienda','+56 9 8123 4567',14,'cada 9 días','hace 2 días','Bowl Raíz','Activo'],['Andrés Araya','Retiro · WhatsApp','andres@gmail.com',9,'cada 12 días','hoy','Burger de lentejas','Activo'],['Paula Herrera','Mesa · Delivery','+56 9 7654 3210',6,'cada 20 días','hace 41 días','Bowl teriyaki','En riesgo'],['Joaquín Vidal','Mesa','joaquin@vidal.cl',3,'cada 30 días','hace 95 días','Kombucha','Perdido'],['Camila Ortiz','Carta QR · Loyalty','+56 9 9988 7766',1,'—','ayer','Wrap falafel','Nuevo']];
- return `<h1>Todos los clientes</h1><p class="lead">Una sola lista con todos tus clientes: mesa, delivery, retiro, tienda, WhatsApp y carta QR. La misma persona se junta por correo o teléfono.</p>
- <div class="kc" style="margin-bottom:14px"><div class="k" style="--c:#7c3aed"><small>Clientes</small><b>2.418</b></div><div class="k" style="--c:#16a34a"><small>Recurrentes</small><b>38%</b><em>2 o más pedidos</em></div><div class="k" style="--c:#DE7C00"><small>En riesgo</small><b>164</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(14935)}</b></div></div>
- <div class="fbar"><div class="psearch" style="width:min(320px,100%);padding:6px 10px">${ic('search')}Buscar por nombre, correo o teléfono</div>${ch.map((c,i)=>`<span class="fpill ${i===0?'a':''}">${c}</span>`).join('')}</div>
- <div class="fbar">${st.map((c,i)=>`<span class="fpill ${i===0?'a':''}">${c}</span>`).join('')}<span style="flex:1"></span><button class="btn gh sm">Exportar</button></div>
- <div class="box2">${L.map(([n,c,ct,p,fq,u,fav,e])=>`<button class="prow" data-a="cliente"><div style="flex:1;min-width:0"><b>${n}</b><div style="color:var(--ink3);font-size:12.5px">${c} · ${ct}</div></div><span style="color:var(--ink3);font-size:12.5px;text-align:right">${p} ${p===1?'pedido':'pedidos'} · ${fq}<br>último ${u}</span><span class="pp ${e==='Activo'||e==='Nuevo'?'ok':'pay'}" style="${e==='Perdido'?'border-color:#FECACA;color:#B91C1C':''}">${e}</span></button>`).join('')}</div>`}
+// ── Clientes unificados ───────────────────────────────────────────────
+const ORIG={menu:['Menú digital','#7c3aed'],cumple:['Cumpleaños','#db2777'],tienda:['Tienda online','#2563eb'],ws:['WhatsApp','#16a34a'],pos:['POS','#DE7C00'],loy:['Loyalty','#0d9488'],enc:['Encuesta','#64748b']};
+const CLI=[
+ {n:'Francisca Castillo',em:'fran.castillo@gmail.com',ph:'+56 9 8123 4567',o:['menu','cumple','tienda','pos','loy','enc'],p:14,g:212400,fq:'cada 9 días',u:'hace 2 días',e:'Activo',bd:'14 mar',dev:2},
+ {n:'Andrés Araya',em:'andres@gmail.com',ph:'+56 9 6612 0034',o:['ws','tienda','pos'],p:9,g:118300,fq:'cada 12 días',u:'hoy',e:'Activo',bd:'—',dev:1},
+ {n:'Paula Herrera',em:'paula.h@gmail.com',ph:'+56 9 7654 3210',o:['menu','pos','enc'],p:6,g:96500,fq:'cada 20 días',u:'hace 41 días',e:'En riesgo',bd:'2 ago',dev:1},
+ {n:'Joaquín Vidal',em:'joaquin@vidal.cl',ph:'—',o:['tienda'],p:3,g:41200,fq:'cada 30 días',u:'hace 95 días',e:'Perdido',bd:'—',dev:1},
+ {n:'Camila Ortiz',em:'camila.o@gmail.com',ph:'+56 9 9988 7766',o:['menu','cumple','loy'],p:0,g:0,fq:'—',u:'ayer',e:'Nuevo',bd:'21 dic',dev:1},
+ {n:'Visitante anónimo #8F2A',em:'—',ph:'—',o:['menu'],p:0,g:0,fq:'—',u:'hoy',e:'Anónimo',bd:'—',dev:1}];
+const oTag=k=>`<span class="otag" style="--oc:${ORIG[k][1]}">${ORIG[k][0]}</span>`;
+const eCls=e=>e==='Activo'||e==='Nuevo'?'ok':e==='Anónimo'?'':'pay';
+function clientesPage(){
+ if(S.cli!=null)return fichaPage(CLI[S.cli]);
+ const of=S.cliO||'todos';const list=CLI.map((c,i)=>[c,i]).filter(([c])=>of==='todos'||c.o.includes(of));
+ return `<h1>Todos los clientes</h1><p class="lead">Un solo cliente para todo QuieroComer. Se junta por correo o teléfono, y lo que hizo antes de identificarse (con la cookie de su celular) queda unido a su ficha.</p>
+ <div class="kc" style="margin-bottom:14px"><div class="k" style="--c:#7c3aed"><small>Clientes identificados</small><b>2.418</b><em>+ 9.730 visitantes anónimos</em></div><div class="k" style="--c:#16a34a"><small>Recurrentes</small><b>38%</b><em>2 o más pedidos</em></div><div class="k" style="--c:#DE7C00"><small>En riesgo</small><b>164</b></div><div class="k" style="--c:#db2777"><small>Cumpleaños este mes</small><b>37</b></div></div>
+ <div class="fbar"><div class="psearch" style="width:min(320px,100%);padding:6px 10px">${ic('search')}Buscar por nombre, correo o teléfono</div><span class="fpill">Estado: Todos ${ic('down')}</span><span class="fpill">Sucursal: ${esc(S.branch)} ${ic('down')}</span><span style="flex:1"></span><button class="btn gh sm">Exportar</button></div>
+ <div class="fbar"><span style="color:var(--ink3);font-size:12.5px;font-weight:600">Dónde lo conocimos:</span>${[['todos','Todos'],...Object.entries(ORIG).map(([k,v])=>[k,v[0]])].map(([k,l])=>`<button class="fpill ${of===k?'a':''}" data-clio="${k}">${l}</button>`).join('')}</div>
+ <div class="box2">${list.map(([c,i])=>`<button class="prow" data-cli="${i}"><span class="ph" style="background:${c.e==='Anónimo'?'#a8a29e':'#44403c'};width:34px;height:34px;font-size:11px">${c.e==='Anónimo'?'?':c.n.split(' ').map(x=>x[0]).slice(0,2).join('')}</span><div style="flex:1;min-width:0"><b>${esc(c.n)}</b><div class="otags">${c.o.map(oTag).join('')}</div></div><span class="hide-m2" style="color:var(--ink3);font-size:12.5px;text-align:right">${c.p} ${c.p===1?'pedido':'pedidos'}${c.p?' · '+fmt(c.g):''}<br>visto ${c.u}</span><span class="pp ${eCls(c.e)}" style="${c.e==='Perdido'?'border-color:#FECACA;color:#B91C1C':''}${c.e==='Anónimo'?'border:1px solid var(--pline);color:var(--ink3)':''}">${c.e}</span></button>`).join('')}</div>`}
+function fichaPage(c){
+ const TL=[['menu','Hoy 13:42','Escaneó el menú digital en Providencia (mesa 4)','Miró 6 platos · filtró «vegano» · llamó al garzón'],['pos','Hoy 14:20','Pagó la mesa 4 en el POS','2 Bowl Raíz, 1 Kombucha · '+fmt(24600)+' · débito'],['loy','Hoy 14:21','Sumó un sello de loyalty','Lleva 7 de 10 · nivel Plata'],['tienda','Hace 2 días','Pedido #5553 por la tienda online','Delivery a Grecia 3725 · '+fmt(9390)+' · usó cupón VUELVE10'],['tienda','Hace 3 días','Visitó la tienda online sin comprar','Dejó en el carrito: Burger de lentejas'],['enc','Hace 11 días','Respondió la encuesta de satisfacción','★★★★☆ · «La comida rica, el delivery llegó tibio»'],['cumple','14 mar 2026','Registró su cumpleaños en el menú digital','Aceptó recibir saludos y beneficios'],['menu','2 mar 2026','Primera visita al menú digital (anónima)','Se unió a su ficha cuando dejó su correo']];
+ return `<div class="ihead"><button class="bk" data-cli="" title="Volver">${ic('back')}</button><h2>Todos los clientes</h2></div>
+ <div class="box2" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="ph" style="background:#44403c;width:52px;height:52px;font-size:17px">${c.n.split(' ').map(x=>x[0]).slice(0,2).join('')}</span><div style="flex:1;min-width:200px"><h1 style="margin:0;font-size:22px">${esc(c.n)}</h1><div style="color:var(--ink2);font-size:13px">${esc(c.em)} · ${esc(c.ph)} · 🎂 ${c.bd}</div><div class="otags" style="margin-top:6px">${c.o.map(oTag).join('')}</div></div><span class="pp ${eCls(c.e)}">${c.e}</span><button class="btn gh sm">Editar</button></div>
+ <div class="kc" style="margin-bottom:12px"><div class="k" style="--c:#16a34a"><small>Total gastado</small><b>${fmt(c.g)}</b><em>${c.p} pedidos</em></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(c.p?c.g/c.p:0)}</b></div><div class="k" style="--c:#DE7C00"><small>Frecuencia</small><b style="font-size:18px">${c.fq}</b></div><div class="k" style="--c:#7c3aed"><small>Visitas al menú digital</small><b>23</b><em>sin pedir en línea</em></div></div>
+ <div class="split" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)"><div class="box2"><div class="eb" style="margin-top:0">Línea de tiempo · todo el ecosistema</div><div class="fbar" style="border:0;padding:0;background:none">${['Todo','Pedidos','Visitas','Loyalty','Encuestas'].map((x,i)=>`<span class="fpill ${i?'':'a'}">${x}</span>`).join('')}</div>
+ ${TL.map(([k,t,a,b])=>`<div class="tl"><i style="background:${ORIG[k][1]}"></i><div><b>${a}</b><div style="color:var(--ink2);font-size:12.5px">${b}</div><div style="color:var(--ink3);font-size:11.5px;margin-top:2px">${t} · ${ORIG[k][0]}</div></div></div>`).join('')}</div>
+ <div style="display:grid;gap:12px;align-content:start">
+ <div class="box2"><div class="eb" style="margin-top:0">Gustos</div><div class="prow">Platos favoritos<span class="r" style="font-family:Inter;font-weight:600;font-size:13px">Bowl Raíz · Burger</span></div><div class="prow">Dieta<span class="r" style="font-family:Inter;font-weight:600;font-size:13px">Vegana</span></div><div class="prow">Canal preferido<span class="r" style="font-family:Inter;font-weight:600;font-size:13px">Mesa y delivery</span></div><div class="prow">Dirección habitual<span class="r" style="font-family:Inter;font-weight:600;font-size:13px">Grecia 3725</span></div></div>
+ <div class="box2"><div class="eb" style="margin-top:0">Fidelidad y recuperación</div><div class="prow">Loyalty<span class="r" style="font-family:Inter;font-size:13px">7/10 sellos · Plata</span></div><div class="prow">Satisfacción<span class="r" style="font-family:Inter;font-size:13px">★ 4,0 (2 encuestas)</span></div><div class="prow">Recuperación<span class="r" style="font-family:Inter;font-size:13px">No necesita</span></div><div class="prow">Proyección mensual<span class="r">${fmt(70800)}</span></div></div>
+ <div class="box2"><div class="eb" style="margin-top:0">Identidad y privacidad</div><div class="prow">Dispositivos unidos<span class="r" style="font-family:Inter;font-size:13px">${c.dev} (celular y computador)</span></div><div class="prow">Aviso de privacidad<span class="r" style="font-family:Inter;font-size:13px;color:#15803D">Aceptado 14 mar</span></div><div class="prow">Acepta marketing<span class="r" style="font-family:Inter;font-size:13px">Correo y WhatsApp</span></div><div class="acts" style="margin-top:8px"><button class="btn gh sm">Unir con otro cliente</button><button class="btn gh sm bad">Borrar sus datos</button></div></div>
+ </div></div>`}
+
+// ── Mi carta por canal ────────────────────────────────────────────────
+const CH=[['menu','Menú digital'],['tienda','Tienda'],['ws','WhatsApp'],['pos','POS'],['uber','Uber Eats'],['pya','PedidosYa']];
+const PROD=[['Bowl Raíz','Bowls',8900,{menu:1,tienda:1,ws:1,pos:1,uber:1,pya:1}],['Bowl teriyaki','Bowls',9400,{menu:1,tienda:1,ws:1,pos:1,uber:1,pya:0}],['Burger de lentejas','Burgers',9900,{menu:1,tienda:1,ws:1,pos:1,uber:1,pya:1},1],['Wrap falafel','Wraps',7900,{menu:1,tienda:0,ws:0,pos:1,uber:0,pya:0}],['Kombucha','Bebidas',3500,{menu:1,tienda:1,ws:1,pos:1,uber:1,pya:1}],['Menú del día','Almuerzo',6900,{menu:1,tienda:0,ws:0,pos:1,uber:0,pya:0}],['Brownie vegano','Postres',3900,{menu:1,tienda:1,ws:1,pos:1,uber:0,pya:0}]];
+const OFF=[['2x1 en Kombucha','Jueves de 16 a 19 h',['menu','pos']],['10% en tu primer pedido','Cupón BIENVENIDA',['tienda','ws']],['Combo Bowl + bebida $10.900','Todos los días',['menu','tienda','ws','pos']]];
+function cartaPage(){const cf=S.chf||'todos';
+ return `<h1>Mi carta</h1><p class="lead">Todos tus productos en un solo lugar. Elige en qué canal se ve cada uno con un clic.</p>
+ <div class="fbar"><div class="psearch" style="width:min(280px,100%);padding:6px 10px">${ic('search')}Buscar producto</div><span class="fpill">Categoría: Todas ${ic('down')}</span>${[['todos','Todos los canales'],...CH].map(([k,l])=>`<button class="fpill ${cf===k?'a':''}" data-chf="${k}">${l}</button>`).join('')}<span style="flex:1"></span><button class="btn pri sm">${ic('plus')}Nuevo producto</button></div>
+ <div class="box2 ctab" style="padding:0;overflow-x:auto"><table><thead><tr><th style="text-align:left">Producto</th><th>Precio</th><th>Agotado</th>${CH.map(([k,l])=>`<th>${l}</th>`).join('')}</tr></thead><tbody>
+ ${PROD.map((p,i)=>cf==='todos'||p[3][cf]?`<tr><td style="text-align:left"><div style="display:flex;align-items:center;gap:10px"><span class="pimg"></span><div><b>${p[0]}</b><div style="color:var(--ink3);font-size:12px">${p[1]}</div></div></div></td><td><button class="pchip" data-a="editprod">${fmt(p[2])}</button></td><td><button class="sw red ${p[4]?'on':''}" data-sold="${i}" title="Agotado"></button></td>${CH.map(([k])=>`<td><button class="sw ${p[3][k]?'on':''}" data-chan="${i}:${k}" title="${k}"></button></td>`).join('')}</tr>`:'').join('')}
+ </tbody></table></div>
+ <p style="color:var(--ink3);font-size:12.5px">Selecciona varios para mostrarlos u ocultarlos en un canal de una vez. Clic en el precio para edición rápida (y precio distinto por canal, por ejemplo más caro en apps de delivery).</p>`}
+function ofertasPage(){return `<h1>Ofertas</h1><p class="lead">Cada oferta elige en qué canales aplica.</p><div class="acts" style="margin:0 0 12px"><button class="btn pri" data-a="newoff">${ic('plus')}Nueva oferta</button></div>
+ <div class="box2">${OFF.map(([a,b,c])=>`<div class="prow"><div style="flex:1"><b>${a}</b><div style="color:var(--ink3);font-size:12.5px">${b}</div></div><div class="otags" style="justify-content:flex-end">${c.map(k=>`<span class="otag" style="--oc:#78716c">${CH.find(x=>x[0]===k)[1]}</span>`).join('')}</div></div>`).join('')}</div>`}
+
 function renderOther(){const it=byId[S.page];
- let h=S.page==='masmod'?`<h1>Más módulos</h1><p class="lead">Lo que no tienes contratado no llena el menú: aparece aquí para conocerlo y activarlo.</p><div class="cfgl" style="margin:0;max-width:560px">${[['📦','Inventario','Stock, compras, proveedores y costos'],['🛵','Repartidores propios','Seguimiento en vivo y reportes'],['📱','App propia','Tu app con notificaciones push'],['💰','Finanzas','Flujo de caja y conciliación bancaria']].map(([e,a,b])=>`<button data-a="plan"><span class="e">${e}</span><span><b>${a}</b><small>${b}</small></span><span class="ch">${ic('chev')}</span></button>`).join('')}</div>`:S.page==='clientestodos'?clientesPage():S.page==='inicio'?`<h1>Hola, ${esc(ROLES[S.role].who.split(' ')[0])}</h1><p class="lead">Así va ${esc(S.branch)} hoy.</p><div class="kc" style="margin-bottom:14px"><div class="k" style="--c:#16a34a"><small>Ventas de hoy</small><b>${fmt(1284500)}</b></div><div class="k" style="--c:#DE7C00"><small>Pedidos</small><b>86</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(14935)}</b></div><div class="k" style="--c:#8b5cf6"><small>Mesas ocupadas</small><b>6 de 14</b></div></div><div class="box2"><div class="prow">${ic('store')}2 pedidos online por aceptar<button class="btn gh sm" style="margin-left:auto" data-go="pos">Ir al POS</button></div><div class="prow">${ic('bell')}Mesa 8 llamó al garzón<button class="btn gh sm" style="margin-left:auto" data-go="llamados">Ver</button></div></div>`
+ let h=S.page==='masmod'?`<h1>Más módulos</h1><p class="lead">Lo que no tienes contratado no llena el menú: aparece aquí para conocerlo y activarlo.</p><div class="cfgl" style="margin:0;max-width:560px">${[['📦','Inventario','Stock, compras, proveedores y costos'],['🛵','Repartidores propios','Seguimiento en vivo y reportes'],['📱','App propia','Tu app con notificaciones push'],['💰','Finanzas','Flujo de caja y conciliación bancaria']].map(([e,a,b])=>`<button data-a="plan"><span class="e">${e}</span><span><b>${a}</b><small>${b}</small></span><span class="ch">${ic('chev')}</span></button>`).join('')}</div>`:S.page==='clientestodos'?clientesPage():S.page==='micarta'?cartaPage():S.page==='ofertas'?ofertasPage():S.page==='inicio'?`<h1>Hola, ${esc(ROLES[S.role].who.split(' ')[0])}</h1><p class="lead">Así va ${esc(S.branch)} hoy.</p><div class="kc" style="margin-bottom:14px"><div class="k" style="--c:#16a34a"><small>Ventas de hoy</small><b>${fmt(1284500)}</b></div><div class="k" style="--c:#DE7C00"><small>Pedidos</small><b>86</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(14935)}</b></div><div class="k" style="--c:#8b5cf6"><small>Mesas ocupadas</small><b>6 de 14</b></div></div><div class="box2"><div class="prow">${ic('store')}2 pedidos online por aceptar<button class="btn gh sm" style="margin-left:auto" data-go="pos">Ir al POS</button></div><div class="prow">${ic('bell')}Mesa 8 llamó al garzón<button class="btn gh sm" style="margin-left:auto" data-go="llamados">Ver</button></div></div>`
  :`<h1>${esc(it.label)}</h1><p class="lead">${it.g?esc(it.g.label)+' · ':''}Esta pantalla queda igual que hoy; solo cambia dónde vive.</p><div class="box2 ph-lines"><div style="width:60%"></div><div></div><div style="width:80%"></div></div>`;
  h+=`<div class="from"><b>Hoy está en:</b> <code>${esc(it.from)}</code></div>`;
  $('main').innerHTML=`<div class="pbar" style="justify-content:flex-start"><button class="ham" data-a="ham">${ic('menu')}</button><span class="ttl" style="margin-left:4px">${it.g?esc(it.g.label)+' › ':''}${esc(it.label)}</span></div><div class="pscroll gen">${h}</div>`}
@@ -585,7 +643,7 @@ function openBranch(btn){const tot=BRANDS.reduce((s,b)=>s+b.items.reduce((x,i)=>
  BRANDS.forEach(b=>{h+=`<div class="grp">${esc(b.brand)}</div>`;if(b.items.length>1)h+=`<button class="it${S.branch==='Todas '+b.brand?' on':''}" data-branch="Todas ${esc(b.brand)}">Todas ${esc(b.brand)}<small>${b.items.reduce((x,i)=>x+i[1],0)}</small>${ck(S.branch==='Todas '+b.brand)}</button>`;b.items.forEach(([n,c])=>{h+=`<button class="it${S.branch===n?' on':''}" data-branch="${n}" style="padding-left:20px"><i class="dot" style="background:${b.col}"></i>${n}<small>${c}</small>${ck(S.branch===n)}</button>`})});
  place(btn,h+`<div class="foot"><button class="it" data-a="addloc">${ic('plus')}Agregar sucursal</button></div><p style="margin:6px 9px 2px;color:var(--mute);font-size:12px">El número son los pedidos activos. Cambia toda la app.</p>`,S.col)}
 const flyList=(t,list)=>`<div class="t">${esc(t)}</div>`+list.map(i=>itemBtn(i,S.page===i.id)).join('').replace(/ hide-col/g,'');
-function go(id){if(!byId[id]||!can(id))return;S.page=id;S.cfg=null;if(inPos())S.open.pos=1;const g=byId[id].g;if(g&&g.items)S.open[g.id]=1;S.mob=false;closeFly();closeOv();render()}
+function go(id){if(!byId[id]||!can(id))return;S.page=id;S.cfg=null;S.cli=null;if(inPos())S.open.pos=1;const g=byId[id].g;if(g&&g.items)S.open[g.id]=1;S.mob=false;closeFly();closeOv();render()}
 function openOv(html){$('ov').innerHTML=`<div class="box">${html}</div>`;$('ov').hidden=false}
 function closeOv(){$('ov').hidden=true}
 const hd=t=>`<div class="hd"><h3>${t}</h3><button class="btn gh sm" data-a="close">${ic('x')}</button></div>`;
@@ -614,6 +672,11 @@ document.addEventListener('click',e=>{
  if(d.rep){S.rep=d.rep;render();return}
  if(d.cfg!==undefined){S.cfg=d.cfg===''?null:+d.cfg;render();return}
  if(d.ord){orderDetail(ORD[+d.ord]);return}
+ if(d.cli!==undefined){S.cli=d.cli===''?null:+d.cli;render();$('main').querySelector('.pscroll').scrollTop=0;return}
+ if(d.clio){S.cliO=d.clio;render();return}
+ if(d.chf){S.chf=d.chf;render();return}
+ if(d.chan){const[a,k]=d.chan.split(':');PROD[+a][3][k]=PROD[+a][3][k]?0:1;render();toast(`${PROD[+a][0]}: ${PROD[+a][3][k]?'visible':'oculto'} en ${CH.find(x=>x[0]===k)[1]}`);return}
+ if(d.sold){PROD[+d.sold][4]=!PROD[+d.sold][4];render();return}
  if(d.mesa){const[a,b]=d.mesa.split(':');const tt=TABLES[a].find(x=>x[0]==b);if(tt[2]){const o=ORD.find(x=>x.mesa==b&&x.br==='Providencia');orderDetail(o||{mesa:+b,pers:tt[2],items:2,total:21400,gz:'Camila'})}else mesaFree(b);return}
  if(d.past){openOv(hd('Pedido #'+d.past)+`<div class="acts"><button class="btn gh">Imprimir boleta</button><button class="btn gh">Imprimir ticket</button><button class="btn gh">Descargar boleta</button><button class="btn gh">Emitir nota de crédito</button><button class="btn gh">Devolución Webpay</button><button class="btn gh">Editar cliente</button><button class="btn gh bad">Anular pedido</button></div>`);return}
  if(d.pin){pinWho=d.pin;pin='';lockRender();return}
@@ -627,7 +690,8 @@ document.addEventListener('click',e=>{
   case'ham':S.mob=true;S.col=false;renderSide();break;
   case'pal':openPal();break;
   case'me':openMe(t);break;
-  case'cliente':openOv(hd('Francisca Castillo')+`<p style="color:var(--ink2);margin:0 0 8px">La ficha de hoy en Reportes › Clientes: proyección mensual, mejor mes, favoritos, dirección habitual, recuperación, encuestas e historial de pedidos de todos los canales.</p><div class="prow">#5553 · Delivery · hace 2 días<span class="r">${fmt(9390)}</span></div><div class="prow">#5410 · Tienda · hace 11 días<span class="r">${fmt(18200)}</span></div><div class="prow">Mesa 4 · hace 20 días<span class="r">${fmt(24600)}</span></div>`);break;
+  case'editprod':openOv(hd('Bowl Raíz')+`<div class="tsel"><b>Precio base</b><span style="font-family:var(--mono);font-weight:700">${fmt(8900)}</span></div><div class="tsel"><b>Uber Eats</b><span style="font-family:var(--mono);font-weight:700">${fmt(10400)}</span></div><div class="tsel"><b>PedidosYa</b><span style="font-family:var(--mono);font-weight:700">${fmt(10400)}</span></div><p style="color:var(--ink3);font-size:12.5px;margin:10px 0 0">Edición rápida: precio, foto, descripción y agotado sin salir de la lista.</p>`);break;
+  case'newoff':openOv(hd('Nueva oferta')+`<div class="tsel"><b>Tipo</b><select><option>Porcentaje</option><option>2x1</option><option>Combo</option><option>Precio especial</option></select></div><div class="eb">¿Dónde aplica?</div><div class="otags">${CH.map(([k,l],i)=>`<span class="fpill ${i<4?'a':''}">${l}</span>`).join('')}</div><div class="acts"><button class="btn pri" data-a="close">Crear oferta</button></div>`);break;
   case'mypin':toast('Cambiar mi PIN: 4 dígitos para entrar a la caja');break;
   case'logout':openLogin();break;
   case'lock':pinWho=null;pin='';lockRender();break;
