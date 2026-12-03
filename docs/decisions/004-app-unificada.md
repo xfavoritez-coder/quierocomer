@@ -42,9 +42,26 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
 - Abajo: Configuración (Datos del local, Usuarios y permisos, Sucursales, Métodos de pago, Integraciones),
   Mi suscripción, Soporte.
 
-## Tema visual
-- Todo el panel pasa a **tema claro blanco** como el prototipo; deja de usar el fondo amarillo/oscuro actual.
-  El amber queda solo como acento (ítem activo, contadores, botones principales).
+## Tema visual: diseño nuevo TOTAL (regla estricta)
+- Es un **rediseño absoluto**: tipografía, colores, bordes, sombras, espaciados, tablas, formularios, modales,
+  toasts y estados vacíos. Todo debe verse **igual que el prototipo** (`docs/diseno/app-unificada-prototipo.html`).
+- **Tema claro blanco**. Se elimina el modo oscuro del panel (`qc_panel_theme`) y el fondo amarillo actual.
+  El amber es solo acento: ítem activo del menú, contadores, botones principales, pestañas activas.
+- **Se reutiliza la lógica** (APIs, hooks, cálculos, componentes de datos) pero **no el CSS viejo**: cada pantalla
+  que se mueve al nuevo menú se re-estiliza con los tokens nuevos. Prohibido dejar partes negras/oscuras, colores
+  sueltos, fondos amarillos viejos, `dark:` de Tailwind, estilos inline con colores antiguos o tipografías viejas.
+- **Tokens** (salen del prototipo; definirlos una sola vez como variables CSS / tema Tailwind y usar solo esos):
+  - Menú: fondo `#FFFFFF`, borde `#ECEAE5`, hover `#F4F3F0`, activo `#FFF4DE`, logo `#F4A623`.
+  - Contenido: fondo `#F5F4F1`, superficie `#FFFFFF`, borde `#D8D4CB` (fuerte `#C4BFB4`), hundido `#FAF9F7`.
+  - Texto: `#17160F` / `#4C4A44` / `#6B675F` / apagado `#9A968D`.
+  - Acento: amber `#DE7C00`, presionado `#B86500`, tintes `#FBEED6` y `#FDF7EC`. Éxito `#16A34A`, error `#DC2626`.
+  - Tipografía: **Inter** (400–800) para todo; **IBM Plex Mono** para montos, contadores, etiquetas en mayúscula
+    y códigos. Radios: tarjetas 14–16px, botones 9–10px, pills 999px.
+  - Componentes base del prototipo: KPI con borde superior de color, `box2` (tarjeta blanca), filas `prow`,
+    pills de filtro, pestañas `rtabs`, interruptores `sw`, etiquetas de origen `otag`, modales, toasts.
+- **El POS conserva su diseño actual** (ya usa esta misma paleta: crema, amber, verde «Listo»).
+- **Revisión obligatoria por pantalla** antes de darla por terminada: captura en escritorio y celular, sin
+  restos oscuros ni CSS anterior, sin textos que se salgan de su caja, botones en su línea.
 
 ## Cliente único (todo el ecosistema)
 Objetivo: una sola ficha por persona con todo lo que hizo en QuieroComer: menú digital, cumpleaños, tienda online,
@@ -55,6 +72,14 @@ pedidos WhatsApp, POS (mesa, retiro, venta rápida, delivery), loyalty, encuesta
   (StatEvent, Session, GuestProfile) y la tienda online (src/lib/ecommerce/storeAnalytics.ts, mismo StatEvent).
 - El checkout de la tienda ya guarda `guestId` en el pedido (src/app/api/ecommerce/checkout/route.ts).
 - ADR-003: cuando el anónimo deja su correo (QRUser, p. ej. cumpleaños) se une todo su historial previo.
+
+### La idea de fondo (pedido del dueño)
+Poner una cookie en el celular o computador de la persona en **todos** nuestros sistemas (menú digital, tienda
+online, loyalty, pedidos WhatsApp, encuestas) para saber **en qué parte del ecosistema estuvo y qué hizo**:
+qué miró en el menú digital cuando visitó el local, qué pidió después por la tienda, si sumó sellos, etc.
+Todo eso se guarda en su ficha («arriba, que quede para él»), aunque todavía no se haya identificado, y se une
+apenas deja correo o teléfono en cualquier canal (ej. dejó su correo en el menú digital para el cumpleaños y
+antes había pedido delivery con ese correo → es la misma persona).
 
 ### Reglas de unión (a construir)
 1. Un dispositivo = una cookie (`guestId`). Sigue lo anónimo en menú digital, tienda y loyalty.
