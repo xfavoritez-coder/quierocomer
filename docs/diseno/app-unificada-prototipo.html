@@ -151,6 +151,31 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .fval{color:var(--ink2);font-size:13px;border:1px solid var(--pline);border-radius:8px;padding:5px 10px;background:#FAF9F7;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fval.sel{display:inline-flex;align-items:center;gap:6px;background:#fff}
 .fval.sel svg.i{width:13px;height:13px}
+.chhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.bchart{position:relative;height:260px;margin:8px 0 0 34px}
+.bgrid{position:absolute;inset:0 0 34px 0}
+.bgrid>div{position:absolute;left:0;right:0;border-top:1px solid #EFEDE8}
+.bgrid>div>span{position:absolute;left:-34px;top:-8px;width:28px;text-align:right;font:500 11px var(--mono);color:var(--ink3)}
+.bgrid .bavg{border-top:1.5px dashed var(--ink3)}
+.bgrid .bavg span{position:absolute;right:0;left:auto;top:-20px;width:auto;font:600 11px Inter;color:var(--ink2);background:#fff;padding:0 4px}
+.bcols{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.bcol{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:34px;outline:none}
+.bcol i{display:block;width:min(46px,62%);background:#DE7C00;border-radius:4px 4px 0 0;transition:background .12s}
+.bcol:hover i,.bcol:focus i{background:#B86500}
+.bcol .bval{font:700 12px var(--mono);color:var(--ink);margin-bottom:4px}
+.bcol em{position:absolute;bottom:0;left:0;right:0;height:30px;text-align:center;font-style:normal;font-size:12px;color:var(--ink3);line-height:1.25}
+.bcol em b{color:var(--amber-press);font-weight:700}
+.bcol .bnd{color:var(--mute);font:600 12px var(--mono);margin-bottom:6px}
+.btip{position:absolute;bottom:calc(100% - 20px);left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:12px;line-height:1.45;padding:8px 10px;border-radius:8px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .1s;z-index:3}
+.bcol:hover .btip,.bcol:focus .btip{opacity:1}
+.bcol:first-child .btip{left:0;transform:none}
+.bcol:last-child .btip{left:auto;right:0;transform:none}
+.lgd{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2);margin-right:6px}
+.lgd i{width:18px;border-top:1.5px dashed var(--ink3)}
+.heat{margin-top:12px;height:150px;border-radius:12px;border:1px solid var(--pline);background:radial-gradient(circle at 35% 45%,rgba(222,124,0,.55),transparent 22%),radial-gradient(circle at 62% 38%,rgba(222,124,0,.35),transparent 18%),radial-gradient(circle at 50% 70%,rgba(222,124,0,.25),transparent 20%),repeating-linear-gradient(0deg,#F1EFEA 0 1px,transparent 1px 28px),repeating-linear-gradient(90deg,#F1EFEA 0 1px,transparent 1px 28px),#FAF9F7;display:flex;align-items:flex-end;padding:10px}
+.heat span{background:#fff;border:1px solid var(--pline);border-radius:8px;padding:3px 8px;font-size:12px;color:var(--ink2)}
+@media(max-width:760px){.bchart{height:220px}.bcol .bval{font-size:11px}}
 .fly{position:fixed;z-index:70;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:6px;min-width:230px;max-height:80vh;overflow-y:auto}
 .fly .t{font-size:12px;font-weight:700;color:var(--mute);padding:6px 9px 4px}
 .fly .grp{font-size:11.5px;font-weight:700;color:var(--mute);padding:8px 9px 2px}
@@ -657,16 +682,30 @@ const REPS={'rep-res':['Resumen',[['Ya existe','Ingresos y venta con IVA vs el p
  'rep-ven':['Ventas',[['Ya existe','Por canal, por origen y día, métodos de pago, propinas, gráficos por hora, día, semana, mes y año'],['Nuevo','Comparar sucursales lado a lado, ventas por garzón y por cajero']]],
  'rep-pla':['Platos',[['Ya existe','Vendidos, venta, vistas en la carta y conversión por plato, top 10 por sucursal, cancelaciones'],['Nuevo','Margen por plato con el costo de su receta (Inventario), platos muy vistos y poco pedidos']]],
  'rep-cli':['Clientes',[['Ya existe','Nuevos vs recurrentes, top clientes, activos, en riesgo y perdidos'],['Nuevo','Clientes por origen (menú digital, tienda, WhatsApp, POS, loyalty), resultados de recuperación, cumpleaños']]],
- 'rep-del':['Delivery y repartidores',[['Ya existe','Tiempos de preparación y tránsito, costo de delivery, mapa de calor, entregas y pagos por repartidor']]],
+ 'rep-del':['Delivery y repartidores',[['Ya existe','Tiempos de preparación y tránsito, costo de delivery, mapa de calor, entregas y pagos por repartidor'],['Nuevo','Tiempo de entrega promedio por día (barras, parte en la semana actual)']]],
  'rep-mesa':['Mesas',[['Ya existe','Venta en mesa, mesas atendidas, comensales, duración, minutos entre rondas, propinas, historial de mesas'],['Nuevo','Ranking de garzones y ocupación por hora']]],
  'rep-menu':['Menú digital',[['Ya existe','Sesiones, platos vistos, búsquedas, llamadas al garzón, filtros de dieta'],['Nuevo','De la visita al pedido: cuántos que escanearon pidieron en la mesa']]],
  'rep-tienda':['Tienda online',[['Ya existe','Embudo visita → plato → carrito → pago → pedido, carritos abandonados, búsquedas sin resultado, cupones fallidos, satisfacción']]],
  'rep-loy':['Loyalty',[['Ya existe','Reportes de loyalty (hoy escondidos)'],['Nuevo','Miembros activos, sellos y canjes, cuánto más gasta un miembro que un no miembro']]],
  'rep-fin':['Finanzas e inventario',[['Nuevo','Ventas con tarjeta vs depósitos de Transbank, food cost y margen bruto, compras vs ventas, flujo de caja y lo que te queda']]]};
+// Reportes › Delivery: tiempo de entrega promedio por día
+const DELW={
+ sem:{t:'Esta semana · 30 nov al 6 dic',d:[['Lun',30,38,22,16,31],['Mar',1,42,24,18,28],['Mié',2,47,27,20,35],['Jue',3,40,23,17,19,'hoy'],['Vie',4],['Sáb',5],['Dom',6]]},
+ ant:{t:'Semana pasada · 23 al 29 nov',d:[['Lun',23,36,21,15,29],['Mar',24,39,22,17,30],['Mié',25,41,24,17,33],['Jue',26,37,21,16,34],['Vie',27,49,28,21,52],['Sáb',28,53,30,23,61],['Dom',29,44,25,19,40]]}};
+function delPage(){const w=DELW[S.delw||'sem'],has=w.d.filter(x=>x[2]),max=60,avg=Math.round(has.reduce((s,x)=>s+x[2]*x[5],0)/has.reduce((s,x)=>s+x[5],0)),n=has.reduce((s,x)=>s+x[5],0),meta=45;
+ return `<div class="kc" style="margin-bottom:12px"><div class="k" style="--c:#DE7C00"><small>Tiempo promedio de entrega</small><b>${avg} min</b><em>${n} deliveries</em></div><div class="k" style="--c:#3b82f6"><small>Preparación</small><b>${Math.round(has.reduce((s,x)=>s+x[3],0)/has.length)} min</b></div><div class="k" style="--c:#7c3aed"><small>En camino</small><b>${Math.round(has.reduce((s,x)=>s+x[4],0)/has.length)} min</b></div><div class="k" style="--c:#16a34a"><small>Dentro del tiempo prometido</small><b>82%</b><em>prometido ${meta} min</em></div></div>
+ <div class="box2" style="margin-bottom:12px"><div class="chhead"><div><b>Tiempo de entrega promedio por día</b><div style="color:var(--ink3);font-size:12.5px">${w.t} · desde que se recibe el pedido hasta que se entrega</div></div><div class="chips"><span class="lgd"><i></i>Promedio del período: <b>${avg} min</b></span><button class="fpill ${(S.delw||'sem')==='sem'?'a':''}" data-delw="sem">Esta semana</button><button class="fpill ${S.delw==='ant'?'a':''}" data-delw="ant">Semana pasada</button></div></div>
+ <div class="bchart" role="img" aria-label="Tiempo de entrega promedio por día, en minutos"><div class="bgrid">${[60,45,30,15,0].map(v=>`<div style="bottom:${v/max*100}%"><span>${v}</span></div>`).join('')}<div class="bavg" style="bottom:${avg/max*100}%"></div></div>
+ <div class="bcols">${w.d.map(([dn,dd,t,p,tr,nn,hoy])=>`<div class="bcol${t?'':' nod'}"${t?` tabindex="0"`:''}>${t?`<div class="btip"><b>${dn} ${dd} · ${t} min promedio</b><br>Preparación ${p} min · En camino ${tr} min<br>${nn} deliveries${hoy?' · día en curso':''}</div><span class="bval">${t}</span><i style="height:${t/max*100}%"></i>`:`<span class="bnd">—</span>`}<em>${dn} ${dd}${hoy?'<br><b>hoy</b>':''}</em></div>`).join('')}</div></div>
+ <p style="color:var(--ink3);font-size:12.5px;margin:10px 0 0">Pasa el mouse sobre una barra para ver preparación, tiempo en camino y cantidad de pedidos. Los días que todavía no pasan aparecen sin dato.</p></div>
+ <div class="box2"><div class="eb" style="margin-top:0">Lo que ya existe en el POS y se mantiene igual</div>${[['Tabla de tiempos por pedido','Preparación, en camino, total y costo; ordenable, buscador por nombre o número y detalle del pedido'],['Gráfico de tiempos de entrega','El de hoy, por hora y por pedido'],['Costo de delivery','Gráfico del costo de despacho'],['Mapa de calor','De dónde salen los pedidos (DeliveryHeatmap)'],['Reportes motoristas','Entregas por día, resumen por repartidor (ganado y a cobrar), reenvíos']].map(([a,b])=>`<div class="prow"><span class="pp ok" style="flex:none">Ya existe</span><div style="flex:1;min-width:0"><b style="font-weight:600">${a}</b><div style="color:var(--ink3);font-size:12.5px">${b}</div></div></div>`).join('')}<div class="prow"><span class="pp pay" style="flex:none">Nuevo</span><div style="flex:1;min-width:0"><b style="font-weight:600">Tiempo de entrega promedio por día</b><div style="color:var(--ink3);font-size:12.5px">Gráfico de barras de arriba; parte en la semana actual</div></div></div>
+ <div class="heat"><span>Mapa de calor de pedidos (igual que hoy)</span></div></div>`}
+
 function reportesPage(id){const tabs=[['rep-sug','✨ Sugerencias'],...Object.entries(REPS).filter(([k])=>modOn(k)).map(([k,v])=>[k,v[0]])];
  let body;
  if(id==='rep-sug')body=`<div class="sugbanner">✨ <div><b>Tu local, interpretado.</b> Revisamos tus ventas, clientes, carta, inventario y finanzas, y te decimos qué hacer. <span style="color:var(--ink3)">Primero con reglas simples y después con IA.</span></div></div>
   <div class="sugs">${[['🔴','Urgente','Burger de lentejas está perdiendo margen','Las lentejas subieron 18% en tus últimas compras. Su margen bajó de 64% a 52%. Sube el precio $500 o prueba otro proveedor.',['Platos','Inventario']],['🟠','Plata','Transbank depositó $38.000 menos de lo vendido con tarjeta','Ventas con tarjeta del 1 al 2 dic: '+fmt(1240000)+'. Depósitos: '+fmt(1202000)+'. Revisa la conciliación.',['Finanzas','Ventas']],['🟢','Oportunidad','El Wrap falafel se mira mucho y se pide poco','320 vistas en el menú digital y solo 9 pedidos. Prueba una mejor foto o un combo.',['Menú digital','Platos']],['🟠','Clientes','164 clientes en riesgo, 22% vuelve con recuperación','Los que respondieron «precio» vuelven más con cupón del 15% que del 10%.',['Clientes','Recuperación']],['🟢','Ventas','Los martes de 15 a 18 h vendes 40% menos','Una oferta solo en ese horario en el menú digital y la tienda podría llenarlo.',['Ventas']],['🔴','Inventario','La palta alcanza para 2 días','Al ritmo de esta semana se acaba el jueves. Ya está en «Por comprar».',['Inventario']]].map(([e,t,a,b,src])=>`<div class="sug"><div class="sugt">${e} ${t}</div><b>${a}</b><p>${b}</p><div class="otags">${src.map(x=>`<span class="otag" style="--oc:#78716c">${x}</span>`).join('')}</div></div>`).join('')}</div>`;
+ else if(id==='rep-del')body=delPage();
  else{const r=REPS[id];body=(r[2]?`<div class="kc" style="margin-bottom:12px"><div class="k" style="--c:#7c3aed"><small>Ingresos del período</small><b>${fmt(1284500)}</b><em>+12% vs semana pasada</em></div><div class="k" style="--c:#16a34a"><small>Pedidos</small><b>86</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(14935)}</b></div><div class="k" style="--c:#DE7C00"><small>Margen bruto</small><b>64%</b><em>con costo de recetas</em></div></div>
   <div class="box2" style="margin-bottom:12px"><div class="eb" style="margin-top:0">Ventas por canal</div>${[['Mesa (POS)',512000],['Tienda online',398300],['Retiro',236200],['WhatsApp',86000],['Uber Eats y PedidosYa',52000]].map(([k,v])=>`<div class="prow">${k}<span class="bar"><i style="width:${v/5120}%"></i></span><span class="r">${fmt(v)}</span></div>`).join('')}</div>`:'')+
   `<div class="box2">${r[1].map(([t,d])=>`<div class="prow"><span class="pp ${t==='Nuevo'?'pay':'ok'}" style="flex:none">${t}</span><span>${d}</span></div>`).join('')}<div class="ph-lines"><div style="width:70%"></div><div></div><div style="width:55%"></div></div></div>`}
@@ -849,6 +888,7 @@ document.addEventListener('click',e=>{
  if(d.ord){orderDetail(ORD[+d.ord]);return}
  if(d.cli!==undefined){S.cli=d.cli===''?null:+d.cli;render();$('main').querySelector('.pscroll').scrollTop=0;return}
  if(d.rec!==undefined){recDetail(+d.rec);return}
+ if(d.delw){S.delw=d.delw;render();return}
  if(d.mod){S.mod=d.mod;render();return}
  if(d.clio){S.cliO=d.clio;render();return}
  if(d.chf){S.chf=d.chf;render();return}

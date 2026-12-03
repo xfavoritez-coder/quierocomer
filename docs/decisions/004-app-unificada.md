@@ -336,6 +336,22 @@ Mejoras:
 10. Productos sin receta (bebidas embotelladas) se descuentan 1 a 1.
 11. Todo con el diseño nuevo; conteo cómodo desde el celular.
 
+## Reportes › Delivery y repartidores
+- Se **reutiliza tal cual lo que hoy está en el POS** (PosReportesPanel › Delivery) con el diseño nuevo: tabla de
+  tiempos por pedido (preparación, en camino, total, costo; ordenable, buscador por nombre o número, detalle del
+  pedido), gráfico de tiempos de entrega, gráfico de costo de delivery, **mapa de calor** (DeliveryHeatmap) y los
+  reportes de motoristas (entregas por día, resumen por repartidor, reenvíos).
+- **Nuevo: gráfico de barras «Tiempo de entrega promedio por día»**:
+  - Por defecto **la semana actual** (lunes a domingo); botones «Esta semana» / «Semana pasada» (y sigue el
+    filtro de período de Reportes).
+  - Una barra por día con el **promedio de minutos** desde que se recibe el pedido hasta que se entrega, con el
+    valor sobre la barra. Días que aún no pasan se muestran sin dato («—»); el día de hoy marcado «hoy».
+  - Línea punteada con el **promedio del período** (ponderado por cantidad de pedidos), explicada en una
+    leyenda arriba (no encima de las barras).
+  - Al pasar el mouse (o tocar) una barra: día, promedio, preparación, en camino y cantidad de deliveries.
+  - KPIs arriba: tiempo promedio de entrega, preparación, en camino, % dentro del tiempo prometido.
+  - Datos: mismos tiempos que ya usa el reporte de Delivery del POS (API pos-orders/report).
+
 ## Detalles del prototipo que también son decisión
 - **Menú completo final** (de arriba abajo): bloque QuieroComer + sucursal · Buscar (Ctrl K) · Fijados (vacío hasta
   que la persona fije algo) · **Inicio** · **Reportes** · *Operación*: Punto de venta, Repartidores · *Canales de
