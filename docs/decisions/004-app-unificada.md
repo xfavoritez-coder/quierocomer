@@ -69,10 +69,14 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
     pills de filtro, pestañas `rtabs`, interruptores `sw`, etiquetas de origen `otag`, modales, toasts.
 - **El POS conserva su diseño actual** (ya usa esta misma paleta: crema, amber, verde «Listo»), con este cambio
   aprobado en la barra de arriba de los pedidos:
+  - **«Nuevo pedido» conserva el estilo de hoy** (crema `#FDF7EC`, borde ámbar `#F2C27A`, texto ámbar oscuro); el
+    dueño probó el ámbar sólido y **no le gustó**.
   - Computador y tablet: **una sola línea** centrada (máx. 640 px): buscador que se estira · botón de filtros ·
-    **«Nuevo pedido» ámbar sólido** (texto blanco) a la derecha. Todo de 40 px de alto.
-  - Celular: **arriba «Nuevo pedido»** ámbar sólido a lo ancho (46 px) con el botón de filtros al lado; **el
-    buscador va abajo**, a lo ancho (44 px). Nunca «Nuevo pedido» en una segunda línea suelta.
+    «Nuevo pedido» a la derecha. Todo de 40 px de alto.
+  - Celular: arriba **buscador + filtros en una línea** (44 px). **«Nuevo pedido» va flotando abajo a la derecha**
+    (botón tipo Google, 56 px, con el **+ y el texto «Nuevo pedido»** para que se entienda; mismo estilo crema con
+    sombra). Al bajar la lista se achica a un **círculo con +**; al subir o volver arriba muestra el texto de nuevo.
+    Descartado: «Nuevo pedido» solo en una línea arriba (se veía raro).
   - En «Todas las sucursales» no hay «Nuevo pedido»: buscador y filtros en una línea.
   - Las pestañas Todos / Pedidos / Mesas van centradas; sin la cinta roja de caja (ver «Detalles del prototipo»).
 - **Revisión obligatoria por pantalla** antes de darla por terminada: captura en escritorio y celular, sin
