@@ -93,7 +93,7 @@ function CopyBtn({ text }: { text: string }) {
         marginLeft: 7, padding: "2px 8px", fontSize: 11,
         border: `1px solid ${copied ? "#4ade80" : "#333"}`,
         borderRadius: 6,
-        background: copied ? "rgba(74,222,128,0.12)" : "#1a1a1a",
+        background: copied ? "rgba(74,222,128,0.12)" : "var(--adm-card)",
         color: copied ? "#4ade80" : "#999",
         cursor: "pointer", transition: "all 0.15s",
         fontWeight: copied ? 700 : 400,

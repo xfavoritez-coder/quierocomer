@@ -60,7 +60,7 @@ export default function AdminLayoutSuperShadcn({ name, logout, children }: Props
   );
 
   return (
-    <div className="admin-skin flex min-h-screen bg-background text-foreground antialiased">
+    <div className="admin-skin theme-light flex min-h-screen bg-background text-foreground antialiased">
       {/* Sidebar escritorio */}
       <aside className="fixed inset-y-0 left-0 z-50 hidden w-60 flex-col border-r border-sidebar-border bg-sidebar md:flex">
         <div className="flex items-center gap-2 border-b border-sidebar-border px-5 py-4">
