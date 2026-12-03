@@ -58,15 +58,37 @@ export function FrozenClock({ from, to, icon = true, style }: {
   )
 }
 
-/** Tiempo en minutos, legible ("6 min", "1 h 12"). Se refresca cada 30 s. Para el plano de mesas. */
-export function LiveMinutes({ since, style }: { since: string | number | Date; style?: React.CSSProperties }) {
+// ── Reloj del servidor ──
+// El tiempo de cada mesa se calcula contra la hora del SERVIDOR, no la del equipo: si el reloj
+// de la tablet/celular está atrasado, la mesa parecía abierta "en el futuro" y el tiempo quedaba
+// pegado en 0 min. El POS actualiza este desfase con la cabecera Date de sus respuestas.
+let serverOffsetMs = 0
+export function syncServerClock(dateHeader: string | null | undefined) {
+  const t = dateHeader ? Date.parse(dateHeader) : NaN
+  if (Number.isFinite(t)) serverOffsetMs = t - Date.now()
+}
+export const serverNow = () => Date.now() + serverOffsetMs
+
+/** Minutos transcurridos desde `since` (con la hora del servidor). Si el pedido llegó con la hora
+ *  corrida en horas enteras por zona horaria (queda "en el futuro"), se corrige. */
+export function elapsedMinutes(since: string | number | Date, now = serverNow()): number {
   const start = new Date(since).getTime()
-  const [now, setNow] = useState(() => Date.now())
+  if (!Number.isFinite(start)) return 0
+  let mins = (now - start) / 60000
+  if (mins < -5) mins += Math.ceil(-mins / 60) * 60 // hora local guardada como UTC → futuro
+  return Math.max(0, Math.floor(mins))
+}
+
+export function fmtMinutes(mins: number): string {
+  return mins < 60 ? `${mins} min` : mins < 1440 ? `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')}` : `${Math.floor(mins / 1440)} d`
+}
+
+/** Tiempo en minutos, legible ("6 min", "1 h 12"). Se refresca cada 20 s. Para el plano de mesas. */
+export function LiveMinutes({ since, style }: { since: string | number | Date; style?: React.CSSProperties }) {
+  const [now, setNow] = useState(() => serverNow())
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 30000)
+    const id = setInterval(() => setNow(serverNow()), 20000)
     return () => clearInterval(id)
   }, [])
-  const mins = Number.isFinite(start) ? Math.max(0, Math.floor((now - start) / 60000)) : 0
-  const txt = mins < 60 ? `${mins} min` : mins < 1440 ? `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')}` : `${Math.floor(mins / 1440)} d`
-  return <span style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', ...style }}>{txt}</span>
+  return <span style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', ...style }}>{fmtMinutes(elapsedMinutes(since, now))}</span>
 }

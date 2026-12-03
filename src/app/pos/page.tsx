@@ -26,7 +26,7 @@ import { useIsDesktop } from './lib/useIsDesktop'
 import OrdersBoard, { OrderDetailPanel, CobroModal, DesktopDetailModal } from './components/OrdersBoard'
 import PrepAlertWatcher from './components/PrepAlertWatcher'
 import DelifastCancelWatcher from './components/DelifastCancelWatcher'
-import { LiveMinutes } from './components/OrderClock'
+import { LiveMinutes, syncServerClock } from './components/OrderClock'
 import PosCartaPanel from './components/panels/PosCartaPanel'
 import PosCajaPanel from './components/panels/PosCajaPanel'
 import PosConfigPanel from './components/panels/PosConfigPanel'
@@ -347,6 +347,8 @@ export default function PosHomePage() {
     try {
       const r = await fetch(`/api/panel/ecommerce/pos-orders?restaurantId=${restaurantId}&scope=activos`, { cache: 'no-store' })
       if (!r.ok) return
+      // El tiempo de las mesas se cuenta con la hora del servidor (no la del equipo)
+      syncServerClock(r.headers.get('date'))
       const d = await r.json()
       const list = Array.isArray(d.orders) ? d.orders : []
       setMesaReadyButton(!!d.mesaReadyButton)

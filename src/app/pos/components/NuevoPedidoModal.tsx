@@ -36,6 +36,9 @@ export function prefetchMenu(restaurantId: string) {
     .catch(() => { entry.loading = false })
 }
 
+// "7" → "Mesa 7"; si el local ya nombra sus mesas "Mesa 7", no se repite la palabra.
+const mesaTitle = (label?: string | null) => { const l = String(label ?? '').trim(); return /^mesa\b/i.test(l) ? l : `Mesa ${l}` }
+
 // ── Mesa Setup Modal ──
 // Al abrir una mesa libre: cuántas personas y qué garzón. El garzón del usuario con
 // sesión aparece primero y queda elegido.
@@ -52,7 +55,7 @@ function MesaSetupModal({ tableLabel, garzones, me, onConfirm, onClose }: { tabl
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 22 }}>
           <TableBadge label={tableLabel} />
           <div>
-            <div style={{ fontFamily: F, fontSize: 20, fontWeight: 800, color: '#111', letterSpacing: '-.02em' }}>Abrir mesa {tableLabel}</div>
+            <div style={{ fontFamily: F, fontSize: 20, fontWeight: 800, color: '#111', letterSpacing: '-.02em' }}>Abrir {mesaTitle(tableLabel).replace(/^Mesa/, 'mesa')}</div>
             <div style={{ fontFamily: F, fontSize: 13, color: '#8a8780', marginTop: 2 }}>Después eliges lo que pidieron.</div>
           </div>
         </div>
@@ -91,11 +94,12 @@ function MesaSetupModal({ tableLabel, garzones, me, onConfirm, onClose }: { tabl
 }
 
 /** Cuadro con el número de la mesa (o un ícono si el nombre es largo, ej. "Terraza"). */
-function TableBadge({ label }: { label: string }) {
-  const short = label.trim().length <= 3
+function TableBadge({ label: raw }: { label: string }) {
+  const label = raw.trim().replace(/^mesa\s+/i, '') || raw.trim()
+  const short = label.length <= 3
   return (
     <div style={{ width: 46, height: 46, borderRadius: 14, background: '#fdf1e1', color: '#d97706', display: 'grid', placeItems: 'center', flexShrink: 0, fontFamily: F, fontWeight: 800, fontSize: label.length > 2 ? 15 : 19 }}>
-      {short ? label.trim() : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10"/><path d="M19 8v10"/><path d="M3 18h18"/></svg>}
+      {short ? label : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10"/><path d="M19 8v10"/><path d="M3 18h18"/></svg>}
     </div>
   )
 }
@@ -112,7 +116,7 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
   const [mesaSetup, setMesaSetup] = useState<{ show: boolean; covers: number; garzon: string }>({ show: isMesa && !existingOrderId, covers: 2, garzon: '' })
   // Track client name from PosQuickOrder via ref callback
   const clientNameRef = useRef('')
-  const orderLabelRef = useRef(isMesa ? `Mesa ${tableLabel}` : 'Nuevo pedido')
+  const orderLabelRef = useRef(isMesa ? mesaTitle(tableLabel) : 'Nuevo pedido')
 
   useEffect(() => {
     if (isMesa && !existingOrderId) setMesaSetup({ show: true, covers: 2, garzon: defaultGarzon })
@@ -177,7 +181,7 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
             )}
             <div style={{ minWidth: 0 }}>
               <div style={{ fontFamily: F, fontSize: isMesa ? 19 : 16, fontWeight: 800, color: '#111827', letterSpacing: '-.02em' }}>
-                {isMesa ? `Mesa ${tableLabel}` : 'Nuevo pedido'}
+                {isMesa ? mesaTitle(tableLabel) : 'Nuevo pedido'}
               </div>
               {isMesa && !mesaSetup.show && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 6px', fontFamily: F, fontSize: 12.5, color: '#8a8780', marginTop: 2 }}>
@@ -226,7 +230,7 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
                 existingOrderId={existingOrderId}
                 covers={mesaSetup.covers}
                 garzon={mesaSetup.garzon}
-                onClientInfo={(name, label) => { clientNameRef.current = name; orderLabelRef.current = label || (isMesa ? `Mesa ${tableLabel}` : name || 'Nuevo pedido') }}
+                onClientInfo={(name, label) => { clientNameRef.current = name; orderLabelRef.current = label || (isMesa ? mesaTitle(tableLabel) : name || 'Nuevo pedido') }}
               />
             )}
           </div>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { LiveMinutes } from './OrderClock'
 
 // ── Types ──────────────────────────────────────────────────
 interface FloorConfig {
@@ -49,15 +50,8 @@ function getTableStyle(cfg: FloorConfig | null, tableId: string) {
 
 /** "6 min", "1 h 12", "2 d" — se refresca cada 30 s. */
 function LiveTime({ since }: { since: string }) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const iv = setInterval(() => setNow(Date.now()), 30_000)
-    return () => clearInterval(iv)
-  }, [])
-  const mins = Math.max(0, Math.floor((now - new Date(since).getTime()) / 60000))
-  if (mins < 60) return <>{mins} min</>
-  if (mins < 1440) return <>{Math.floor(mins / 60)} h {String(mins % 60).padStart(2, '0')}</>
-  return <>{Math.floor(mins / 1440)} d</>
+  // Misma cuenta que la grilla: hora del servidor y corrección de zona horaria (ver OrderClock)
+  return <LiveMinutes since={since} />
 }
 
 const ClockIcon = ({ s }: { s: number }) => (
