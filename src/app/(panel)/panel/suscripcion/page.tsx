@@ -187,7 +187,7 @@ export default function SuscripcionPage() {
             <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
               <button onClick={handleSave} disabled={!dirty || saving} style={{
                 flex: 1, padding: "12px", borderRadius: 9, border: "none", fontWeight: 700, fontSize: 14, fontFamily: F,
-                background: dirty ? GOLD : "#e9eaec", color: dirty ? "#242019" : "#8c929a", cursor: dirty ? "pointer" : "default",
+                background: dirty ? GOLD : "#e9eaec", color: dirty ? "#fff" : "#8c929a", cursor: dirty ? "pointer" : "default",
               }}>
                 {saving ? "Guardando..." : dirty ? "Guardar cambios" : "Renovar / Pagar"}
               </button>
@@ -244,10 +244,10 @@ export default function SuscripcionPage() {
                       <b style={{ display: "block", marginTop: 9 }}>{clp(a.price)} <small style={{ fontWeight: 400, color: "#777" }}>/mes</small></b>
                       <span style={{ fontSize: 11, color: GOLD, fontWeight: 700, marginTop: 6, display: "block" }}>Ver detalle →</span>
                     </div>
-                    <input type="checkbox" checked={!!selectedMods[a.id]} onClick={e => e.stopPropagation()}
-                      onChange={e => { setSelectedMods(p => ({ ...p, [a.id]: e.target.checked })); markDirty(); }}
-                      style={{ appearance: "none", width: 36, height: 21, background: selectedMods[a.id] ? GOLD : "#cdd2d9", borderRadius: 20, position: "relative", cursor: "pointer", marginTop: 2, border: "none" }}
-                    />
+                    <button onClick={e => { e.stopPropagation(); setSelectedMods(p => ({ ...p, [a.id]: !p[a.id] })); markDirty(); }}
+                      style={{ width: 38, height: 22, borderRadius: 11, border: "none", cursor: "pointer", position: "relative", flexShrink: 0, marginTop: 2, background: selectedMods[a.id] ? GOLD : "#cdd2d9", transition: "background .2s" }}>
+                      <div style={{ width: 16, height: 16, borderRadius: "50%", background: "#fff", position: "absolute", top: 3, left: selectedMods[a.id] ? 19 : 3, transition: "left .2s", boxShadow: "0 1px 3px rgba(0,0,0,.2)" }} />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -295,7 +295,7 @@ export default function SuscripcionPage() {
             {dirty && <p style={{ margin: "12px 0", color: "#8a641c", fontSize: 12 }}>Tienes cambios sin guardar.</p>}
             <button onClick={handleSave} disabled={!dirty || saving} style={{
               width: "100%", padding: "13px 16px", borderRadius: 9, border: "none", fontWeight: 700, fontSize: 14,
-              background: dirty ? GOLD : "#e9eaec", color: dirty ? "#242019" : "#8c929a", cursor: dirty ? "pointer" : "default",
+              background: dirty ? GOLD : "#e9eaec", color: dirty ? "#fff" : "#8c929a", cursor: dirty ? "pointer" : "default",
             }}>
               {saving ? "Guardando..." : "Guardar cambios"}
             </button>
