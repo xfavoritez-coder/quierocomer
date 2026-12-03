@@ -91,23 +91,42 @@ export default function SuscripcionPage() {
     return { items, net, tax, gross: net + tax };
   }, [data, selectedPos, selectedStore, selectedMods]);
 
+  // Determine if this is an upgrade, downgrade, or new
+  const isUpgrade = dirty && newTotal.net > (data?.billing.totalNet ?? 0);
+  const isNew = dirty && (data?.billing.totalNet ?? 0) === 0 && newTotal.net > 0;
+  const buttonLabel = saving ? "Procesando..." : isUpgrade ? `Pagar ${clp(newTotal.gross)}` : dirty ? "Guardar cambios" : "Renovar / Pagar";
+
   const handleSave = async () => {
     if (!data || !selectedRestaurantId) return;
-    const msg = `¿Confirmar los cambios?\nNuevo total mensual: ${clp(newTotal.gross)} IVA incluido.`;
-    if (!confirm(msg)) return;
     setSaving(true);
-    // Build items to activate
     const items: { itemId: string; itemType: string; categoryId: string | null }[] = [];
     if (selectedPos) items.push({ itemId: selectedPos, itemType: "plan", categoryId: "__plans" });
     if (selectedStore) items.push({ itemId: selectedStore, itemType: "plan", categoryId: "tienda-online" });
     for (const [id, on] of Object.entries(selectedMods)) { if (on) items.push({ itemId: id, itemType: "addon", categoryId: null }); }
+
     try {
-      const r = await fetch("/api/billing/update-subscription", {
+      const res = await fetch("/api/billing/subscription-pay", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ restaurantId: selectedRestaurantId, items }),
       });
-      if (r.ok) { toast.success("Cambios guardados"); setDirty(false); }
-      else { const d = await r.json(); toast.error(d.error || "Error al guardar"); }
+      const d = await res.json();
+      if (!res.ok) { toast.error(d.error || "Error"); setSaving(false); return; }
+
+      if (d.action === "pay" && d.url) {
+        // Redirect to Flow for payment
+        toast.info("Redirigiendo a pagar...");
+        window.location.href = d.url;
+        return;
+      }
+      if (d.action === "trial") {
+        toast.success("¡Trial de 7 días activado! Disfruta todos los servicios.");
+        setDirty(false);
+        window.location.reload();
+        return;
+      }
+      // Downgrade or no-change
+      toast.success("Cambios guardados. Se aplican en tu próximo ciclo.");
+      setDirty(false);
     } catch { toast.error("Error de conexión"); }
     setSaving(false);
   };
@@ -119,6 +138,9 @@ export default function SuscripcionPage() {
   const r = data.restaurant;
   const posPlans = data.catalog.plans.filter(p => !p.categoryId || p.categoryId === "__plans");
   const storePlans = data.catalog.plans.filter(p => p.categoryId === "tienda-online");
+  const ordersUsed = (r as any).ordersThisMonth || 0;
+  const orderLimit = selectedStore === "tienda-alto" ? null : selectedStore === "tienda-crecer" ? 500 : selectedStore === "tienda-pequeno" ? 100 : null;
+  const orderPct = orderLimit ? Math.round((ordersUsed / orderLimit) * 100) : 0;
   const statusLabel = r.subscriptionStatus === "ACTIVE" ? "Activa" : r.subscriptionStatus === "TRIALING" ? "Trial" : r.subscriptionStatus === "CANCELED" ? "Cancelada" : "Inactiva";
   const statusColor = r.subscriptionStatus === "ACTIVE" ? "#237a49" : r.subscriptionStatus === "TRIALING" ? "#92400e" : "#b64b4b";
   const statusBg = r.subscriptionStatus === "ACTIVE" ? "#e7f6ed" : r.subscriptionStatus === "TRIALING" ? "#fef3c7" : "#fef2f2";
@@ -189,7 +211,7 @@ export default function SuscripcionPage() {
                 flex: 1, padding: "12px", borderRadius: 9, border: "none", fontWeight: 700, fontSize: 14, fontFamily: F,
                 background: dirty ? GOLD : "#e9eaec", color: dirty ? "#fff" : "#8c929a", cursor: dirty ? "pointer" : "default",
               }}>
-                {saving ? "Guardando..." : dirty ? "Guardar cambios" : "Renovar / Pagar"}
+                {buttonLabel}
               </button>
             </div>
             {r.currentPeriodEnd && <div style={{ fontSize: 11, color: "#747b86", marginTop: 8, textAlign: "center" }}>Próximo cobro: {fmtDate(r.currentPeriodEnd)}</div>}
@@ -223,6 +245,26 @@ export default function SuscripcionPage() {
                 ))}
               </div>
             </section>
+
+            {/* Order usage bar */}
+            {selectedStore && (
+              <div style={{ background: "#fff", border: "1px solid #e2e5e9", borderRadius: 10, padding: "12px 16px", marginBottom: 20 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: "#747b86", textTransform: "uppercase", letterSpacing: ".5px" }}>Pedidos este mes</span>
+                  <span style={{ fontSize: 13, fontWeight: 800 }}>
+                    {ordersUsed}{orderLimit ? <span style={{ color: "#747b86", fontWeight: 400 }}> / {orderLimit}</span> : <span style={{ color: "#16a34a", fontWeight: 600 }}> ilimitado</span>}
+                  </span>
+                </div>
+                {orderLimit && (
+                  <div style={{ width: "100%", height: 6, background: "#f0f0f0", borderRadius: 99, overflow: "hidden" }}>
+                    <div style={{ height: "100%", borderRadius: 99, width: `${Math.min(100, orderPct)}%`, background: orderPct >= 90 ? "#ef4444" : orderPct >= 70 ? "#f59e0b" : "#16a34a", transition: "width .3s" }} />
+                  </div>
+                )}
+                {orderLimit && orderPct >= 80 && (
+                  <p style={{ fontSize: 11, color: "#ef4444", fontWeight: 600, marginTop: 6 }}>⚠ Estás al {orderPct}% del límite. Considera subir de plan.</p>
+                )}
+              </div>
+            )}
 
             {/* Modules */}
             <section style={{ marginBottom: 28 }}>
@@ -297,7 +339,7 @@ export default function SuscripcionPage() {
               width: "100%", padding: "13px 16px", borderRadius: 9, border: "none", fontWeight: 700, fontSize: 14,
               background: dirty ? GOLD : "#e9eaec", color: dirty ? "#fff" : "#8c929a", cursor: dirty ? "pointer" : "default",
             }}>
-              {saving ? "Guardando..." : "Guardar cambios"}
+              {buttonLabel}
             </button>
             <div style={{ marginTop: 18, textAlign: "center", fontSize: 12, color: "#747b86" }}>Puedes modificar tu suscripción cuando quieras.</div>
           </aside>

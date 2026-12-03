@@ -50,6 +50,13 @@ export async function GET(req: NextRequest) {
 
   if (!restaurant) return NextResponse.json({ error: "Restaurante no encontrado" }, { status: 404 });
 
+  // Order count this month
+  const chileNow = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Santiago" }));
+  const monthStart = new Date(chileNow.getFullYear(), chileNow.getMonth(), 1);
+  const ordersThisMonth = await prisma.onlineOrder.count({
+    where: { restaurantId, status: { not: "CANCELLED" }, createdAt: { gte: monthStart } },
+  });
+
   // Get invoices for payment history
   const invoices = await prisma.invoice.findMany({
     where: { restaurantId },
@@ -74,6 +81,7 @@ export async function GET(req: NextRequest) {
       billingDiscount: restaurant.billingDiscount,
       billingDiscountType: restaurant.billingDiscountType,
       hasAutoRenewal,
+      ordersThisMonth,
     },
     subscriptions,
     billing,
