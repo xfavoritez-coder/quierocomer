@@ -189,8 +189,10 @@ function CategoryModal({ cat, entries, onClose }: { cat: Category; entries: Entr
   );
 }
 
-function PLStatement({ categories, entries, monthStr }: {
+function PLStatement({ categories, entries, monthStr, agentPending = 0 }: {
   categories: Category[]; entries: Entry[]; monthStr: string;
+  // Plata que salió del banco hacia agentes y que aún no registran en /flujo: se resta como egreso
+  agentPending?: number;
 }) {
   const [modalCat, setModalCat] = useState<Category | null>(null);
 
@@ -204,7 +206,7 @@ function PLStatement({ categories, entries, monthStr }: {
   const expenseCats = categories.filter(c => c.type === "EXPENSE");
 
   const totalIncome = incomeCats.reduce((s, c) => s + (catTotals[c.id] || 0), 0);
-  const totalExpense = expenseCats.reduce((s, c) => s + (catTotals[c.id] || 0), 0);
+  const totalExpense = expenseCats.reduce((s, c) => s + (catTotals[c.id] || 0), 0) + agentPending;
   const resultado = totalIncome - totalExpense;
   const margen = totalIncome > 0 ? Math.round((resultado / totalIncome) * 100) : 0;
 
@@ -262,6 +264,15 @@ function PLStatement({ categories, entries, monthStr }: {
           </div>
         );
       })}
+      {agentPending > 0 && (
+        <div>
+          <GroupHead label="Agentes" icon="👤" value={agentPending} base={totalIncome} />
+          <DataRow label="Retiros sin justificar" icon="⚠️" value={agentPending} base={totalIncome} indent deep />
+          <p style={{ fontFamily: FB, fontSize: "0.7rem", color: "#b45309", margin: "2px 12px 6px 40px", lineHeight: 1.4 }}>
+            Plata que salió del banco hacia agentes y aún no registran en /flujo. Baja sola a medida que registran sus compras.
+          </p>
+        </div>
+      )}
       <TotalRow label="Total egresos" value={totalExpense} base={totalIncome} color="#dc2626" thick />
 
       <Spacer />
@@ -547,11 +558,23 @@ export default function FlujoFinancieroPage() {
       .catch(() => setLoading(false));
   }, [selectedRestaurantId, year, month]);
 
+  // Retiros de agentes sin justificar del mes (mismo cálculo que Conciliación → Agentes)
+  const [agentPending, setAgentPending] = useState(0)
+  useEffect(() => {
+    if (!selectedRestaurantId) return;
+    let alive = true;
+    fetch(`/api/flujo/resumen?restaurantId=${selectedRestaurantId}&month=${year}-${String(month).padStart(2, "0")}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (alive) setAgentPending(Math.max(0, Number(d?.sinJustificar) || 0)) })
+      .catch(() => { if (alive) setAgentPending(0) });
+    return () => { alive = false };
+  }, [selectedRestaurantId, year, month]);
+
   function goPrev() { if (month === 1) { setMonth(12); setYear(y => y - 1); } else setMonth(m => m - 1); }
   function goNext() { if (month === 12) { setMonth(1); setYear(y => y + 1); } else setMonth(m => m + 1); }
 
   const totalIncome = useMemo(() => entries.filter(e => e.type === "INCOME").reduce((s, e) => s + e.amount, 0), [entries]);
-  const totalExpense = useMemo(() => entries.filter(e => e.type === "EXPENSE").reduce((s, e) => s + e.amount, 0), [entries]);
+  const totalExpense = useMemo(() => entries.filter(e => e.type === "EXPENSE").reduce((s, e) => s + e.amount, 0) + agentPending, [entries, agentPending]);
   const resultado = totalIncome - totalExpense;
 
   const defaultDate = toDateStr(new Date(year, month - 1, Math.min(now.getDate(), daysInMonth)));
@@ -586,6 +609,21 @@ export default function FlujoFinancieroPage() {
         </button>
       </div>
 
+      {/* Aviso: retiros de agentes aún sin justificar (ya restan en egresos) */}
+      {agentPending > 0 && (
+        <div style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "12px 14px", borderRadius: 12, background: "#fffbeb", border: "1px solid #fde68a", marginBottom: 14 }}>
+          <span style={{ fontSize: 18, lineHeight: 1 }}>⚠️</span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p style={{ fontFamily: F, fontSize: "0.86rem", fontWeight: 800, color: "#92400e", margin: 0 }}>
+              Retiros de agentes sin justificar: {clp(agentPending)}
+            </p>
+            <p style={{ fontFamily: FB, fontSize: "0.76rem", color: "#a16207", margin: "3px 0 0", lineHeight: 1.45 }}>
+              Ya se cuentan como egreso (salieron del banco). Cuando el agente registre sus compras en /flujo, este monto baja y el gasto pasa a su categoría.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* KPI strip */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8, marginBottom: 20 }}>
         <Kpi label="Ingresos" value={clp(totalIncome)} color="#16a34a" bg="#f0fdf4" border="#bbf7d0" />
@@ -604,7 +642,7 @@ export default function FlujoFinancieroPage() {
       <div style={{ padding: "20px", borderRadius: 16, background: "var(--adm-card,#fff)", border: "1px solid var(--adm-card-border,#f0f0f0)" }}>
         {loading
           ? <p style={{ fontFamily: FB, color: "var(--adm-text3,#999)", textAlign: "center", padding: "32px 0", margin: 0 }}>Cargando...</p>
-          : <PLStatement categories={categories} entries={entries} monthStr={monthLabel(year, month)} />
+          : <PLStatement categories={categories} entries={entries} monthStr={monthLabel(year, month)} agentPending={agentPending} />
         }
       </div>
 
