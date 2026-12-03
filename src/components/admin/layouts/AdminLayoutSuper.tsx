@@ -59,7 +59,7 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
   );
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh", background: "#fafaf9", overflowX: "hidden" }}>
+    <div className="theme-light" style={{ display: "flex", minHeight: "100vh", background: "var(--adm-bg)", overflowX: "hidden" }}>
       {/* Mobile top bar */}
       <div className="adm-mobilebar">
         <Link href="/admin" style={{ fontFamily: F, fontSize: "1rem", fontWeight: 800, color: "#111", textDecoration: "none", display: "flex", alignItems: "center", gap: 6 }}>

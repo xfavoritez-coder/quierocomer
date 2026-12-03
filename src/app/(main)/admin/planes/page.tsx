@@ -441,7 +441,6 @@ export default function PlanesPage() {
         <h1 style={{ fontFamily: F, fontSize: "1.35rem", fontWeight: 800, color: "var(--adm-text)", margin: 0 }}>Planes y precios</h1>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <Link href="/admin/planes/presentacion" style={{ ...btnNew, textDecoration: "none" }}>▶ Presentación</Link>
-          <button onClick={resetToDefault} disabled={saving} style={{ ...btnNew, color: "#ef4444", borderColor: "#fecaca" }}>Restaurar por defecto</button>
           {hasChanges && (
             <button onClick={save} disabled={saving} style={{ ...goldBtn, opacity: saving ? 0.6 : 1 }}>
               {saving ? "Guardando…" : "Guardar cambios"}
