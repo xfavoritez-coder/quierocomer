@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { uberSettingsFor, uberDeliveryPhoto, parseDelivery, uberStatusToOrder, type CourierInfo } from "@/lib/ecommerce/uberDirect";
+import { syncOnlineOrderFromPos } from "@/lib/ecommerce/syncOnlineFromPos";
 
 export const runtime = "nodejs";
 
@@ -77,14 +78,20 @@ async function handlePosOrder(req: NextRequest, raw: string, deliveryId: string,
   if (merged.status === "delivered" && !merged.proofPhotoUrl) merged.proofPhotoUrl = await uberDeliveryPhoto(creds, deliveryId).catch(() => null);
 
   const upd: Record<string, unknown> = { courier: merged as unknown as object };
+  let stageChanged = false;
   if (merged.status === "pickup_complete" || merged.status === "dropoff") {
-    if (pos.opsStage !== "delivered") { upd.opsStage = "out_for_delivery"; upd.opsDispatchedAt = pos.opsDispatchedAt ?? new Date(); }
+    if (pos.opsStage !== "delivered" && pos.opsStage !== "out_for_delivery") { upd.opsStage = "out_for_delivery"; upd.opsDispatchedAt = pos.opsDispatchedAt ?? new Date(); stageChanged = true; }
   } else if (merged.status === "delivered") {
-    upd.opsStage = "delivered"; upd.opsDeliveredAt = new Date();
+    if (pos.opsStage !== "delivered") { upd.opsStage = "delivered"; upd.opsDeliveredAt = new Date(); stageChanged = true; }
   } else if (merged.status === "canceled" || merged.status === "returned") {
     upd.uberDeliveryId = null; // vuelve a estar disponible para reasignar
   }
-  await prisma.posOrder.update({ where: { id: pos.id }, data: upd });
+  const updated = await prisma.posOrder.update({ where: { id: pos.id }, data: upd, select: { restaurantId: true, externalId: true, opsStage: true, posStatus: true, rawPayload: true } });
+  // Propaga la etapa al OnlineOrder (out_for_delivery→IN_DELIVERY, delivered→DONE).
+  // FALTABA → los pedidos entregados por Uber quedaban pegados en "Activos" de
+  // /panel/ecommerce/pedidos aunque la entrega ya estaba completa. (Mismo fix que
+  // el webhook de PedidosYa.)
+  if (stageChanged && updated.externalId) void syncOnlineOrderFromPos(updated).catch(() => {});
   return NextResponse.json({ ok: true });
 }
 
