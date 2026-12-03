@@ -136,10 +136,6 @@ export async function sendOrderToToteat(order: PosOrder, items: PosOrderItem[], 
     const qty = Math.max(1, item.quantity);
     const options = item.options ?? [];
 
-    // Precio base = unit_price menos la suma de deltas de las opciones.
-    const totalDelta = options.reduce((s, o) => s + (o.price_delta ?? 0), 0);
-    const basePrice = item.unit_price - totalDelta;
-
     // Código Toteat de cada modificador: el configurado, o resuelto por NOMBRE.
     const withCode: { name: string; code: string; delta: number }[] = [];
     const noCode: string[] = [];
@@ -150,6 +146,14 @@ export async function sendOrderToToteat(order: PosOrder, items: PosOrderItem[], 
       if (code) withCode.push({ name, code, delta: o.price_delta ?? 0 });
       else noCode.push(name);
     }
+
+    // Precio base = unit_price menos SOLO los deltas de los modificadores que van como
+    // línea propia (los que tienen código). Los modificadores SIN código no generan
+    // línea (solo van como comentario), así que su precio DEBE quedar dentro del
+    // precio base — si no, se perdía y el total enviado a Toteat salía corto por el
+    // valor de esos modificadores (ej. "Pollo Apanado" +$1.500).
+    const codedDelta = withCode.reduce((s, m) => s + (m.delta ?? 0), 0);
+    const basePrice = item.unit_price - codedDelta;
 
     // Comentario de LA LÍNEA: comentario del ítem ("Sin palta") +, como respaldo, los
     // modificadores que no se pudieron resolver a un código. Toteat lo imprime entre
