@@ -35,6 +35,8 @@ interface Entry {
   currentPeriodEnd: string | null;
   lastPaymentAt: string | null;
   customPlanPriceNet: number | null;
+  billingCustomPrice: number | null;
+  billingSubscriptions: { itemId: string; itemType: string; categoryId: string | null; status: string; priceOverride: number | null }[];
   sessions7d: number;
   totalSessions: number;
   dishes: number;
@@ -361,29 +363,48 @@ export default function LifecyclePage() {
               <svg style={{ transition: "transform 0.2s", color: "var(--adm-text3)", flexShrink: 0, transform: isOpen ? "rotate(180deg)" : "none" }} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6" /></svg>
             </div>
 
-            {/* Modules row */}
+            {/* Modules row — from real BillingSubscription data */}
             {(() => {
-              const modules = [
-                { icon: "📱", label: "Carta QR", on: entry.plan !== "FREE" },
-                { icon: "💬", label: "Pedidos WA", on: ["GOLD", "PREMIUM"].includes(entry.plan) },
-                { icon: "🎁", label: "Loyalty", on: entry.plan === "PREMIUM" },
-                { icon: "🛒", label: "Tienda Online", on: false },
-                { icon: "💻", label: "POS", on: false },
+              const subs = entry.billingSubscriptions || [];
+              const activeIds = new Set(subs.map(s => s.itemId));
+              const MODULE_CATALOG = [
+                { id: "carta-qr", icon: "📱", label: "Carta QR" },
+                { id: "pedidos-wa", icon: "💬", label: "Pedidos WA" },
+                { id: "loyalty", icon: "🎁", label: "Loyalty" },
+                { id: "pos-inicial", icon: "💻", label: "POS Inicial" },
+                { id: "pos-evolucion", icon: "💻", label: "POS Evolución" },
+                { id: "pos-expande", icon: "💻", label: "POS Expande" },
+                { id: "tienda-pequeno", icon: "🛒", label: "Tienda Pequeño" },
+                { id: "tienda-crecer", icon: "🛒", label: "Tienda Crecer" },
+                { id: "tienda-alto", icon: "🛒", label: "Tienda Alto" },
+                { id: "mesas", icon: "🍽️", label: "Mesas" },
+                { id: "apps-delivery", icon: "🚗", label: "Apps Delivery" },
+                { id: "repartidores", icon: "🚴", label: "Repartidores" },
+                { id: "recuperacion", icon: "📧", label: "Recuperación" },
+                { id: "boletas", icon: "🧾", label: "Boletas" },
               ];
+              // Show active items first, then inactive common ones
+              const active = MODULE_CATALOG.filter(m => activeIds.has(m.id));
+              const inactiveCommon = MODULE_CATALOG.filter(m => !activeIds.has(m.id) && ["carta-qr", "pedidos-wa", "loyalty"].includes(m.id));
+              const modules = [...active, ...inactiveCommon];
+              if (modules.length === 0) return null;
               return (
                 <div style={{ display: "flex", gap: 5, flexWrap: "wrap", padding: "0 20px 14px", borderBottom: "1px solid var(--adm-card-border)" }}>
-                  {modules.map(m => (
-                    <span key={m.label} style={{
-                      padding: "4px 10px", borderRadius: 8, fontSize: 11, fontWeight: 700,
-                      display: "inline-flex", alignItems: "center", gap: 4,
-                      background: m.on ? "rgba(74,222,128,0.08)" : "rgba(136,136,136,0.04)",
-                      color: m.on ? "#15803d" : "var(--adm-text3)",
-                      border: `1px solid ${m.on ? "rgba(74,222,128,0.2)" : "var(--adm-card-border)"}`,
-                    }}>
-                      <span style={{ width: 8, height: 8, borderRadius: "50%", background: m.on ? "#16a34a" : "var(--adm-card-border)", flexShrink: 0 }} />
-                      {m.icon} {m.label}
-                    </span>
-                  ))}
+                  {modules.map(m => {
+                    const on = activeIds.has(m.id);
+                    return (
+                      <span key={m.id} style={{
+                        padding: "4px 10px", borderRadius: 8, fontSize: 11, fontWeight: 700,
+                        display: "inline-flex", alignItems: "center", gap: 4,
+                        background: on ? "rgba(74,222,128,0.08)" : "rgba(136,136,136,0.04)",
+                        color: on ? "#15803d" : "var(--adm-text3)",
+                        border: `1px solid ${on ? "rgba(74,222,128,0.2)" : "var(--adm-card-border)"}`,
+                      }}>
+                        <span style={{ width: 8, height: 8, borderRadius: "50%", background: on ? "#16a34a" : "var(--adm-card-border)", flexShrink: 0 }} />
+                        {m.icon} {m.label}
+                      </span>
+                    );
+                  })}
                 </div>
               );
             })()}
