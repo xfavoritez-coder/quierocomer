@@ -400,6 +400,14 @@ const POS_SUB=[
  {id:'pos-cfg',label:'Configuración',from:'Menú del POS › Configuración'}];
 const NAV=[
  {id:'inicio',label:'Inicio',icon:'home',from:'/panel (Dashboard) + Venta en vivo Toteat'},
+ {id:'carta',label:'Mi carta',icon:'utensils',main:'micarta',items:[
+  {id:'micarta',label:'Mi carta',from:'/panel/menus › Productos (+ Carta del POS)'},
+  {id:'categorias',label:'Categorías',from:'/panel/menus › Categorías'},
+  {id:'modif',label:'Modificadores',from:'/panel/menus › Modificadores + /panel/ecommerce/acompanamientos'},
+  {id:'ofertas',label:'Ofertas',from:'/panel/menus › Ofertas'},
+  {id:'precios',label:'Tabla de precios',from:'/panel/menus › Tabla de precios'},
+  {id:'multicarta',label:'Multi-carta',from:'/panel/menus?tab=multimenu (hoy escondida)'},
+  {id:'cartahor',label:'Horarios de la carta',from:'/panel/menus › Horarios'}]},
  {id:'reportes',label:'Reportes',icon:'chart',main:'rep-res',items:[{id:'rep-sug',label:'✨ Sugerencias',from:'Nuevo'},{id:'rep-res',label:'Resumen',from:'POS › Reportes › Resumen'},{id:'rep-ven',label:'Ventas',from:'POS › Reportes'},{id:'rep-pla',label:'Platos',from:'POS › Reportes › Platos'},{id:'rep-cli',label:'Clientes',from:'POS › Reportes › Clientes'},{id:'rep-del',label:'Delivery y repartidores',from:'POS › Reportes › Delivery + reportes de motoristas'},{id:'rep-mesa',label:'Mesas',from:'POS › Reportes › Mesa'},{id:'rep-menu',label:'Menú digital',from:'/panel/analytics'},{id:'rep-tienda',label:'Tienda online',from:'POS › Reportes › Comportamiento'},{id:'rep-loy',label:'Loyalty',from:'/panel/loyalty/reportes'},{id:'rep-fin',label:'Finanzas e inventario',from:'Nuevo'}]},
  {sec:'Operación'},
  {id:'pos',label:'Punto de venta',icon:'receipt',badge:'9',from:'/pos',items:POS_SUB},
@@ -430,15 +438,6 @@ const NAV=[
  {id:'app',label:'App',icon:'phone',items:[
   {id:'appres',label:'Resumen',from:'/panel/app'},
   {id:'appnot',label:'Notificaciones',from:'/panel/app/notificaciones'}]},
- {sec:'Carta'},
- {id:'carta',label:'Mi carta',icon:'utensils',main:'micarta',items:[
-  {id:'micarta',label:'Mi carta',from:'/panel/menus › Productos (+ Carta del POS)'},
-  {id:'categorias',label:'Categorías',from:'/panel/menus › Categorías'},
-  {id:'modif',label:'Modificadores',from:'/panel/menus › Modificadores + /panel/ecommerce/acompanamientos'},
-  {id:'ofertas',label:'Ofertas',from:'/panel/menus › Ofertas'},
-  {id:'precios',label:'Tabla de precios',from:'/panel/menus › Tabla de precios'},
-  {id:'multicarta',label:'Multi-carta',from:'/panel/menus?tab=multimenu (hoy escondida)'},
-  {id:'cartahor',label:'Horarios de la carta',from:'/panel/menus › Horarios'}]},
  {sec:'Clientes'},
  {id:'clientes',label:'Clientes',icon:'users',main:'clientestodos',items:[
   {id:'clientestodos',label:'Clientes',from:'POS › Reportes › Clientes + clientes de WhatsApp, tienda y carta'},
@@ -825,9 +824,10 @@ function renderNotes(){
  <h4>Secciones principales (propuesta)</h4><p>Ordenadas por uso: arriba lo del día a día, abajo lo que se revisa de vez en cuando. Cada sección aparece solo si el local tiene ese módulo.</p>
  <div class="tree">
  <div class="g">Inicio</div><div class="s">Resumen del día y avisos (incluye Venta en vivo de Toteat)</div>
+ <div class="g">Mi carta</div><div class="s"><b>Mi carta</b> (clic abre los productos) › Categorías, Modificadores, Ofertas, Precios, Multi-carta, Horarios</div>
+ <div class="g">Reportes</div><div class="s"><b>Reportes</b> (clic abre Resumen) › Sugerencias, Ventas, Platos, Clientes, Delivery y repartidores, Mesas, Menú digital, Tienda online, Loyalty, Finanzas e inventario</div>
  <div class="g">Operación</div><div class="s"><b>Punto de venta</b> › Caja y turnos, Historial, Reportes (Resumen, Delivery, Mesa, Platos), Cocina, Tiempos, Configuración</div><div class="s"><b>Repartidores</b> › Seguimiento, Repartidores, Reportes de repartidores, Zonas, Saldo</div>
  <div class="g">Canales de venta</div><div class="s"><b>Pedidos WhatsApp</b> › Pedidos, Configuración</div><div class="s"><b>Tienda online</b> › Pedidos, Cupones, Páginas, Comportamiento, Configuración</div><div class="s"><b>Menú digital</b> (ex Carta QR) › Estadísticas, Llamar garzón, Fila virtual, Anuncios, QR y PDF, Ajustes</div><div class="s"><b>App</b> › Resumen, Notificaciones</div>
- <div class="g">Carta</div><div class="s"><b>Mi carta</b> (clic abre los productos) › Categorías, Modificadores, Ofertas, Precios, Multi-carta, Horarios</div>
  <div class="g">Clientes</div><div class="s"><b>Clientes</b> (clic abre la lista de clientes) › Recuperación, Satisfacción y reseñas, Cumpleaños, Campañas</div><div class="s"><b>Loyalty</b> › Tarjeta, Miembros, Escanear, Notificaciones, Reportes</div>
  <div class="g">Gestión</div><div class="s"><b>Inventario</b> › Stock, Compras, Por comprar, Proveedores, Conteo, Costos y recetas</div><div class="s"><b>Finanzas</b> › Flujo de caja, Conciliación</div><div class="s"><b>Más módulos</b> › lo no contratado</div>
  <div class="g">Abajo</div><div class="s"><b>Configuración</b> (clic abre Mi restaurante) › Horarios, Sucursales y marcas, Usuarios, Roles y permisos, Métodos de pago, Integraciones, Notificaciones · Mi suscripción · Soporte · Mi perfil (en tu usuario)</div></div>

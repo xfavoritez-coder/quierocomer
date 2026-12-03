@@ -360,10 +360,15 @@ Mejoras:
   horarios, métodos de pago, tiempos de entrega, impresión/Toteat, staff del POS). Ante duda, manda el código actual.
 - El prototipo ya no muestra la cinta roja de caja del POS (solo la ámbar "Falta abrir la caja"); las pestañas
   Todos / Pedidos / Mesas van centradas.
-- **Menú completo final** (de arriba abajo): bloque QuieroComer + sucursal · Buscar (Ctrl K) · Fijados (vacío hasta
-  que la persona fije algo) · **Inicio** · **Reportes** · *Operación*: Punto de venta, Repartidores · *Canales de
-  venta*: Pedidos WhatsApp, Tienda online, Menú digital, App · *Carta*: Mi carta · *Clientes*: Clientes, Loyalty ·
-  *Gestión*: Inventario, Finanzas, Más módulos · abajo: Configuración, Mi suscripción, Soporte · usuario.
+- **Menú completo final** (de arriba abajo; orden actualizado, manda sobre cualquier orden anterior): bloque
+  QuieroComer + sucursal · Buscar (Ctrl K) · Fijados (vacío hasta que la persona fije algo) · **Inicio** ·
+  **Mi carta** · **Reportes** · *Operación*: Punto de venta, Repartidores · *Canales de venta*: Pedidos WhatsApp,
+  Tienda online, Menú digital, App · *Clientes*: Clientes, Loyalty · *Gestión*: Inventario, Finanzas, Más módulos ·
+  abajo: Configuración, Mi suscripción, Soporte · usuario.
+  - Por qué: arriba y sin título lo que se usa a diario (Inicio, Mi carta, Reportes). Mi carta va arriba porque es
+    la base que alimenta a todos los canales (POS, WhatsApp, tienda, menú digital, app). Después el día a día de la
+    operación, luego los canales por donde entra la venta, después los clientes y al final la gestión del negocio.
+  - Ya no existe el título "Carta": Mi carta queda suelta arriba.
 - Un título de grupo (Operación, Canales de venta…) se oculta si la persona no tiene ninguna sección de ese grupo.
 - **Los títulos de sección del menú se contraen y expanden** (Fijados, Operación, Canales de venta, Carta, Clientes,
   Gestión): clic en el título. Contraído muestra una flecha y cuántas secciones esconde; si la página abierta está
