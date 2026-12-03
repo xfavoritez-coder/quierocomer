@@ -9,7 +9,7 @@ Proyecto de Jaime (Santiago, Chile). Producto B2B2C: se vende al restaurante, lo
 ## Rediseño en curso: app unificada
 
 Panel + POS en una sola app con menú tipo Notion y diseño blanco nuevo. **Todo lo decidido está en
-`docs/decisions/004-app-unificada.md`** y el prototipo aprobado en `docs/diseno/app-unificada-prototipo.html`.
+`docs/decisions/004-app-unificada.md`** y el prototipo aprobado en `docs/diseno/app-unificada-prototipo.html`, con capturas de referencia en `docs/diseno/capturas/` (se construye tal cual).
 
 ## Stack
 

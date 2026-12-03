@@ -186,8 +186,9 @@ a la ficha del cliente.
 - La barra de herramientas va en **una sola línea**: buscador, categoría, «Acciones masivas», «Nuevo producto»
   (a la derecha, nunca en segunda línea). Los filtros por canal van en una línea aparte debajo («Ver: …»).
 - **Solo se muestran los canales que el local tiene activos.** Ej.: local con solo tienda y POS no ve columnas
-  ni filtros de Menú digital ni WhatsApp. Lo mismo en todo el menú: la sección de un módulo apagado no aparece
-  (va a «Más módulos»), y en Clientes no aparecen orígenes de módulos que no tiene (menú digital, cumpleaños…).
+  ni filtros de Menú digital ni WhatsApp. En el menú, la sección de un módulo apagado
+  **sí aparece, atenuada y con «Activar»**, y abre su vitrina (ver «Vitrina de módulos sin activar»; esto reemplaza
+  lo de «no aparece»). Dentro de las demás pantallas no se muestra nada de ese módulo, y en Clientes no aparecen orígenes de módulos que no tiene (menú digital, cumpleaños…).
   El prototipo tiene «Simular local» para verlo.
 
 ## Reportes y Sugerencias (sección grande)
@@ -377,7 +378,7 @@ Mejoras:
 - **Inicio**: saludo, KPIs del día de la sucursal elegida (ventas, pedidos, ticket, mesas ocupadas) y avisos con
   acceso directo (pedidos online por aceptar → POS, mesa que llamó al garzón → Llamar garzón).
 - **Loyalty** › Tarjeta, Miembros, Escanear, Notificaciones, Reportes (Miembros existe solo aquí).
-- **Más módulos**: lo no contratado no llena el menú; aparece aquí para conocerlo y activarlo.
+- **Más módulos**: lista los módulos que el local no tiene activos; cada uno lleva a su vitrina. Si tiene todos: «Tienes todos los módulos activos 🎉». (Actualizado: los módulos sin activar también se ven en el menú, atenuados con «Activar».)
 - **Locales sin todos los módulos**: el menú, las columnas de Mi carta, los orígenes de Clientes y las pestañas de
   Reportes muestran solo lo activo (el prototipo tiene «Simular local: Solo tienda y POS»).
 - **POS**: igual que hoy. Pestañas Todos/Pedidos/Mesas con contadores; botón de eventos sin sincronizar; pantalla
@@ -448,14 +449,60 @@ actual del panel y POS):
   flotando (ventas de hoy, nuevo pedido, tarjeta de loyalty).
 - Recuperar contraseña: correo → «Revisa tu correo». Después de entrar: elegir sucursal (si tiene más de una).
 - **Todos los links viejos** (`/panel/login`, `/pos/login`, `/panel/...`, `/pos/...`) llevan a la nueva app/login.
-- **Pendiente de decidir**: hoy `/login` es el ingreso de **comensales** (`src/app/(main)/(auth)/login`). Hay que
-  moverlo (p. ej. a `/mi-cuenta/login`) o hacer que `/login` distinga restaurante y comensal.
+- **Decidido**: `/login` **se queda como está** (ingreso de comensales, `src/app/(main)/(auth)/login`). El ingreso
+  de los restaurantes va en **otra dirección**. Propuesta: **`quierocomer.com/entrar`** (pendiente que el dueño la
+  confirme; alternativas conversadas: `/panel`, `/negocios`, `app.quierocomer.com`). Donde este documento diga
+  `/login` para el restaurante, léase la dirección que se confirme.
 
 **Lanzamiento: a todos a la vez**, de noche, después de que cierren los locales (desde las 22:00). Los comensales
 no notan nada (carta QR y tiendas siguen iguales); cambia solo lo que ven los restaurantes al entrar.
 - Al primer ingreso después del cambio, cada usuario ve **una sola vez** el aviso «✨ Nuevo diseño · Renovamos
   QuieroComer» (lo hicimos con mucho cariño, tus clientes siguen viendo todo igual, y 4 novedades) con el botón
   **«Ver el nuevo inicio»**, que lo lleva a Inicio.
+
+## Los diseños aprobados se construyen TAL CUAL (regla del dueño)
+- El prototipo (`docs/diseno/app-unificada-prototipo.html`) y las capturas (`docs/diseno/capturas/`) son la
+  **referencia visual exacta**. La app real debe verse **igual**: mismos textos, colores, tipografías, tamaños,
+  espaciados, bordes, sombras, íconos, orden y comportamiento. **Sin ningún cambio** salvo que el dueño lo apruebe.
+- Al construir cada pantalla: abrir el prototipo en esa pantalla, copiar valores exactos del CSS del prototipo y
+  comparar lado a lado con la captura antes de mostrarla (escritorio 1440 px y celular 390 px).
+- Única excepción: el contenido de ejemplo (campos y datos) se reemplaza por los reales, según la regla de contenido.
+- Capturas guardadas (escritorio y celular): Inicio (local con ventas y cuenta nueva), login, olvidé mi contraseña,
+  elegir sucursal, aviso de diseño nuevo, ver como cliente, error, cargando, vitrinas de los 6 módulos, Más módulos.
+- Los avisos emergentes (toasts) son **blancos** con borde ámbar a la izquierda (nada negro).
+
+## Vitrina de módulos sin activar (aprobado por el dueño)
+Si el local no tiene un módulo (Tienda online, Menú digital, Pedidos WhatsApp, App, Loyalty, Repartidores), ese
+módulo **se ve en el menú en su lugar, atenuado y con una pastilla «Activar»**; no se puede usar, pero al entrar se
+abre una **vitrina** para tentarlo, estilo Apple adaptado a nuestro diseño:
+1. **Portada**: ícono del módulo (cuadro ámbar con degradado), nombre en mayúsculas, **titular grande** (p. ej.
+   «Tu tienda online, con tu marca.»), bajada corta, botón **«Activar <módulo>»** y «Hablar con nosotros»; letra
+   chica: «Se suma a tu plan · precio y condiciones en Mi suscripción».
+2. **Escenario en vivo**: fondo ámbar suave con un **celular grande que muestra su propio local** («Así se vería,
+   con tu carta de hoy · <su local>»: su logo, su nombre y **sus productos reales de Mi carta**), con pestañas
+   para cambiar de pantalla y dos tarjetas flotando con lo que pasaría (pedido nuevo, pago aprobado…).
+3. **Todo lo que trae**: 6 tarjetas con ícono, título y una línea.
+4. **Se conecta con todo**: cadena Mi carta → módulo → Punto de venta → Clientes → Reportes (el módulo resaltado).
+5. **Listo en 3 pasos**.
+6. **Cierre**: «Activa <módulo> hoy.» con el botón de activar.
+- **Activar** abre una confirmación (usa tu carta de Mi carta, se suma a tu suscripción, lo desactivas cuando
+  quieras) → «Activar ahora» → el módulo queda activo al tiro, el menú se actualiza y aparece «¡Listo! … quedó activo».
+- Solo dueño y administrador ven las vitrinas; cajeros y garzones no ven módulos sin activar.
+- Contenido de cada vitrina (en el prototipo, objeto `UP`):
+  - **Tienda online** — pestañas Carta · Carrito · Seguimiento; trae: tu propio link (o dominio propio), directo al
+    POS, pago online, zonas de delivery, cupones, tus clientes en su ficha.
+  - **Menú digital** — Carta · Plato · Llamar garzón; trae: QR por mesa, siempre al día, llamar al garzón, fila
+    virtual, anuncios, estadísticas.
+  - **Pedidos WhatsApp** — Conversación · Carta · En el POS; trae: carta en el chat, llega completo, directo al POS,
+    delivery o retiro, mismos precios y ofertas, clientes guardados.
+  - **App** — Pantalla de inicio · Notificación · Pedido; trae: tu logo, notificaciones, repetir pedido, loyalty
+    incluida, directo al POS, clientes que vuelven.
+  - **Loyalty** — Tarjeta · Premio · Cumpleaños; trae: en la billetera, sellos automáticos, premios a tu medida,
+    cumpleaños, escáner en caja, miembros.
+  - **Repartidores** — Mapa · Repartidor · Reporte; trae: seguimiento en vivo, asignar desde el POS, tiempos de
+    entrega, saldo de cada uno, reportes de repartidores, mapa de calor.
+- **Ojo al implementar**: confirmar con el código que cada beneficio que se promete existe de verdad (no prometer
+  nada que el módulo no haga) y cómo se cobra/activa hoy (planes y flags en Mi suscripción, ver «Hallazgos»).
 
 ## Migración sección por sección (regla, aplica a TODAS sin excepción)
 **Toda** la app pasa al diseño nuevo al 100%, no solo lo que se dibujó en el prototipo: también Mi suscripción,
