@@ -20,7 +20,8 @@ export async function GET(req: NextRequest) {
   const deliveryWalletBank = await getWalletBank();
   const deliverySurchargeTiers = await getSurchargeTiers();
   const delifastTrackingPaused = (await getPlatformSetting("delifast_tracking_paused")) === "1";
-  return NextResponse.json({ googleApiKey, deliveryWalletBank, deliverySurchargeTiers, delifastTrackingPaused });
+  const adminNewDesign = (await getPlatformSetting("admin_new_design")) === "1";
+  return NextResponse.json({ googleApiKey, deliveryWalletBank, deliverySurchargeTiers, delifastTrackingPaused, adminNewDesign });
 }
 
 export async function PUT(req: NextRequest) {
@@ -46,6 +47,9 @@ export async function PUT(req: NextRequest) {
   }
   if (body?.delifastTrackingPaused !== undefined) {
     await setPlatformSetting("delifast_tracking_paused", body.delifastTrackingPaused ? "1" : null);
+  }
+  if (body?.adminNewDesign !== undefined) {
+    await setPlatformSetting("admin_new_design", body.adminNewDesign ? "1" : null);
   }
   return NextResponse.json({ ok: true });
 }

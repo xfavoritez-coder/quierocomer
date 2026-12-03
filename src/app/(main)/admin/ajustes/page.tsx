@@ -54,6 +54,8 @@ export default function AjustesPage() {
   const [apkUploading, setApkUploading] = useState(false);
   const [delifastPaused, setDelifastPaused] = useState(false);
   const [delifastSaving, setDelifastSaving] = useState(false);
+  const [adminNewDesign, setAdminNewDesign] = useState(false);
+  const [designSaving, setDesignSaving] = useState(false);
 
   const fmt = (n: number) => `$${n.toLocaleString("es-CL")}`;
 
@@ -69,10 +71,24 @@ export default function AjustesPage() {
     setDelifastSaving(false);
   };
 
+  // Enciende/apaga el diseño nuevo del admin (shadcn/Tremor). Al cambiar, recarga
+  // para que el nuevo skin se aplique (el layout lee el flag al montar).
+  const toggleAdminDesign = async () => {
+    const val = !adminNewDesign;
+    setDesignSaving(true);
+    setAdminNewDesign(val); // optimista
+    try {
+      const res = await fetch("/api/admin/platform-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ adminNewDesign: val }) });
+      if (!res.ok) { toast.error("No se pudo guardar"); setAdminNewDesign(!val); setDesignSaving(false); return; }
+      toast.success(val ? "Diseño nuevo activado" : "Diseño clásico restaurado");
+      setTimeout(() => window.location.reload(), 500);
+    } catch { toast.error("Error de conexión"); setAdminNewDesign(!val); setDesignSaving(false); }
+  };
+
   useEffect(() => {
     fetch("/api/admin/platform-settings")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d) { setGoogleKey(d.googleApiKey || ""); if (d.deliveryWalletBank) setBank((p) => ({ ...p, ...d.deliveryWalletBank })); if (Array.isArray(d.deliverySurchargeTiers)) setTiers(d.deliverySurchargeTiers); setDelifastPaused(d.delifastTrackingPaused === true); } })
+      .then((d) => { if (d) { setGoogleKey(d.googleApiKey || ""); if (d.deliveryWalletBank) setBank((p) => ({ ...p, ...d.deliveryWalletBank })); if (Array.isArray(d.deliverySurchargeTiers)) setTiers(d.deliverySurchargeTiers); setDelifastPaused(d.delifastTrackingPaused === true); setAdminNewDesign(d.adminNewDesign === true); } })
       .catch(() => {})
       .finally(() => setKeyLoaded(true));
   }, []);
@@ -205,6 +221,29 @@ export default function AjustesPage() {
     <div style={{ padding: "24px 24px 60px", maxWidth: 760, fontFamily: FB }}>
       <h1 style={{ fontFamily: F, fontSize: "1.4rem", color: "#F4A623", margin: "0 0 4px" }}>Ajustes</h1>
       <p style={{ fontSize: "0.85rem", color: "#888", margin: "0 0 28px" }}>Herramientas administrativas del sistema</p>
+
+      {/* Diseño nuevo del admin (shadcn/Tremor) — interruptor maestro */}
+      <div style={{ background: "#1a1a1a", border: `1px solid ${adminNewDesign ? "rgba(244,166,35,0.5)" : "#2A2A2A"}`, borderRadius: 14, padding: 22, marginBottom: 16 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+          <div style={{ flex: 1 }}>
+            <h2 style={{ fontFamily: F, fontSize: "1rem", color: "#fff", margin: "0 0 6px" }}>✨ Diseño nuevo del admin (shadcn + Tremor)</h2>
+            <p style={{ fontSize: "0.85rem", color: "#999", lineHeight: 1.5, margin: 0 }}>
+              Cambia TODO el panel admin al diseño nuevo (sidebar, tarjetas, gráficos). {adminNewDesign
+                ? <strong style={{ color: "#F4A623" }}>Activado.</strong>
+                : <strong style={{ color: "#4ade80" }}>Apagado: ves el diseño clásico actual, intacto.</strong>}
+              {" "}Si no convence, apágalo y vuelve <strong style={{ color: "#ddd" }}>exactamente</strong> como estaba. (Al cambiar se recarga la página.)
+            </p>
+          </div>
+          <button
+            onClick={toggleAdminDesign}
+            disabled={designSaving}
+            title={adminNewDesign ? "Volver al clásico" : "Activar diseño nuevo"}
+            style={{ width: 54, height: 30, borderRadius: 15, border: "none", cursor: designSaving ? "wait" : "pointer", position: "relative", flexShrink: 0, background: adminNewDesign ? "#F4A623" : "rgba(255,255,255,0.15)", transition: "background 0.2s", opacity: designSaving ? 0.6 : 1 }}
+          >
+            <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#fff", position: "absolute", top: 3, left: adminNewDesign ? 27 : 3, transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.4)" }} />
+          </button>
+        </div>
+      </div>
 
       {/* API Keys de integraciones */}
       <div style={{ background: "#1a1a1a", border: "1px solid #2A2A2A", borderRadius: 14, padding: 22, marginBottom: 16 }}>
