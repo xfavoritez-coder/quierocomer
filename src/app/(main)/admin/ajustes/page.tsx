@@ -230,7 +230,7 @@ export default function AjustesPage() {
       </div>
 
       {/* Seguimiento Delifast (worker) */}
-      <div style={{ background: "#1a1a1a", border: `1px solid ${delifastPaused ? "rgba(239,68,68,0.4)" : "#2A2A2A"}`, borderRadius: 14, padding: 22, marginBottom: 16 }}>
+      <div style={{ background: "var(--adm-card)", border: `1px solid ${delifastPaused ? "rgba(239,68,68,0.4)" : "var(--adm-card-border)"}`, borderRadius: 14, padding: 22, marginBottom: 16, boxShadow: "var(--adm-card-shadow)" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
           <div style={{ flex: 1 }}>
             <h2 style={{ fontFamily: F, fontSize: "1rem", color: "var(--adm-text)", margin: "0 0 6px" }}>Seguimiento de repartidores (Delifast)</h2>
