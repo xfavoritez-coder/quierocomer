@@ -9,8 +9,8 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, maxi
 
 export default function PanelRootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="theme-light" style={{ '--font-display': '"Space Grotesk", system-ui, sans-serif', '--font-body': '"Inter", system-ui, sans-serif' } as React.CSSProperties}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap');`}</style>
+    <div className="theme-light" style={{ '--font-display': '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', '--font-body': '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' } as React.CSSProperties}>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');`}</style>
       <script dangerouslySetInnerHTML={{ __html: `
         (function(){
           var t=localStorage.getItem('qc_panel_theme');
