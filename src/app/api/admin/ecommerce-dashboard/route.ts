@@ -8,8 +8,9 @@ export async function GET(req: NextRequest) {
   if (!isSuperAdmin(req)) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   const restaurantId = req.nextUrl.searchParams.get("restaurantId") || undefined;
+  const sinceParam = req.nextUrl.searchParams.get("since");
   const days = Number(req.nextUrl.searchParams.get("days") || "30");
-  const since = new Date(Date.now() - days * 86400000);
+  const since = sinceParam ? new Date(sinceParam) : new Date(Date.now() - days * 86400000);
 
   try {
     const orderWhere: any = {

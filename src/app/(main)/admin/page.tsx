@@ -233,7 +233,20 @@ export default function AdminDashboard() {
   const [ecom, setEcom] = useState<EcomData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const periodDays = period === "today" ? 1 : period === "yesterday" ? 2 : period === "week" ? 7 : period === "month" ? 30 : 30;
+  // Calcula fecha inicio del período en hora Chile (igual que el dashboard API)
+  const getPeriodSince = () => {
+    const chileNow = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Santiago" }));
+    const ymd = `${chileNow.getFullYear()}-${String(chileNow.getMonth() + 1).padStart(2, "0")}-${String(chileNow.getDate()).padStart(2, "0")}`;
+    const todayStart = new Date(ymd + "T00:00:00.000-03:00");
+    switch (period) {
+      case "today": return todayStart.toISOString();
+      case "yesterday": return new Date(todayStart.getTime() - 86400000).toISOString();
+      case "week": return new Date(todayStart.getTime() - 7 * 86400000).toISOString();
+      case "month": return new Date(todayStart.getTime() - 30 * 86400000).toISOString();
+      case "custom": return customFrom ? new Date(customFrom).toISOString() : new Date(todayStart.getTime() - 7 * 86400000).toISOString();
+      default: return todayStart.toISOString();
+    }
+  };
 
   const fetchData = useCallback(() => {
     if (sessionLoading) return;
@@ -251,17 +264,17 @@ export default function AdminDashboard() {
       .catch(() => {})
       .finally(() => setLoading(false));
 
-    // Ecommerce data — filtrado por el mismo período
+    // Ecommerce data — misma fecha inicio que el dashboard
     if (isSuper) {
       const ecomParams = new URLSearchParams();
-      ecomParams.set("days", String(periodDays));
+      ecomParams.set("since", getPeriodSince());
       if (rid) ecomParams.set("restaurantId", rid);
       fetch(`/api/admin/ecommerce-dashboard?${ecomParams}`)
         .then(r => r.json())
         .then(d => { if (!d.error) setEcom(d); })
         .catch(() => {});
     }
-  }, [sessionLoading, isSuper, filterRestaurant, selectedRestaurantId, period, customFrom, customTo, periodDays]);
+  }, [sessionLoading, isSuper, filterRestaurant, selectedRestaurantId, period, customFrom, customTo]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
