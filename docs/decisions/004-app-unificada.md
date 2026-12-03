@@ -188,3 +188,27 @@ a la ficha del cliente.
   - Compras alimentan Finanzas (egresos del flujo de caja) y Por comprar se arma solo con lo que se acaba.
 - Cruces a futuro (para Sugerencias): compras e inventario + ventas + depósitos Transbank + flujo de caja →
   saber si el local está bien en plata, costo real de cada plato y diferencias de depósitos.
+
+## Nombres reales y comportamiento del menú (corrección)
+- Los nombres del menú son los acordados, sin inventar otros: la sección se llama **Clientes** (no «Todos los
+  clientes») y **Mi carta** (no «Productos»). **Reportes** es una sección grande.
+- Clientes, Mi carta y Reportes funcionan como Punto de venta: **clic en la sección abre su pantalla principal**
+  (Clientes = lista de clientes, Mi carta = tabla de productos, Reportes = Resumen) y despliega debajo solo sus
+  subsecciones (Clientes › Recuperación, Satisfacción y reseñas, Cumpleaños, Campañas; Mi carta › Categorías,
+  Modificadores, Ofertas, Tabla de precios, Multi-carta, Horarios; Reportes › Sugerencias y las demás pestañas).
+- **Fijados** parte vacío: solo muestra lo que cada persona fija. No se ponen fijados de ejemplo.
+- Todo texto debe caber en su caja (nada se sale): filas que se ajustan en dos líneas, tarjetas en vez de tablas
+  anchas cuando no hay espacio.
+
+## Recuperación: detalle cliqueable y cupones
+- Lista en tarjetas (no tabla ancha). Cada tarjeta: nombre, resultado, encuesta (**estrellas** + motivo),
+  cupón (código, %, estado), si respondió el correo y **monto del primer pedido al volver** + canal.
+- **Clic abre el detalle**: hace cuánto no venía y su frecuencia; encuesta (estrellas, motivo y **comentario**
+  escrito); cupón de recuperación y su estado; **respuesta al correo**; primer pedido al volver (productos,
+  monto, canal, fecha, descuento del cupón) y cuánto compró después; botón «Ver ficha del cliente».
+- En la ficha del cliente: bloque Recuperación cliqueable (mismo detalle) y bloque **Cupones usados**: todos los
+  cupones que usó, de recuperación u otros (bienvenida de la tienda, cumpleaños, ofertas), con pedido, fecha y
+  descuento.
+- Datos: el «primer pedido al volver» es `RecoveryEnrollment.convertedOrderId`. Falta guardar estrellas y
+  comentario de la encuesta de abandono si no se guardan hoy (revisar), las respuestas al correo, y ligar cada
+  uso de cupón al cliente y al pedido para «Cupones usados».

@@ -133,6 +133,21 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .sug .sugt{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin-bottom:6px}
 .sug b{display:block;font-size:15px;line-height:1.3}
 .sug p{margin:6px 0 10px;color:var(--ink2);font-size:13px}
+.rlist{display:grid;gap:10px}
+.rcard{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--pline);border-radius:14px;padding:14px 16px}
+.rcard:hover,.rbox:hover{border-color:#C4BFB4}
+.rtop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.rtop b{font-size:15px}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 16px}
+.rgrid small{display:block;font:600 10.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);margin-bottom:3px}
+.rgrid span{font-size:13px;color:var(--ink2);overflow-wrap:anywhere}
+.mono{font-family:var(--mono)}
+.stars{color:#F59E0B;letter-spacing:1px}
+.stars i{font-style:normal;color:#E7E5E4}
+.quote{background:#FAF9F7;border-left:3px solid var(--amber);border-radius:6px;padding:8px 12px;margin:6px 0;color:var(--ink2);font-size:13.5px}
+.rbox{display:block;width:100%;text-align:left}
+.box2 .prow{flex-wrap:wrap}
+.box2 .prow .r{max-width:100%;overflow-wrap:anywhere;text-align:right}
 .fly{position:fixed;z-index:70;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:6px;min-width:230px;max-height:80vh;overflow-y:auto}
 .fly .t{font-size:12px;font-weight:700;color:var(--mute);padding:6px 9px 4px}
 .fly .grp{font-size:11.5px;font-weight:700;color:var(--mute);padding:8px 9px 2px}
@@ -349,7 +364,7 @@ const POS_SUB=[
  {id:'pos-cfg',label:'Configuración',from:'Menú del POS › Configuración'}];
 const NAV=[
  {id:'inicio',label:'Inicio',icon:'home',from:'/panel (Dashboard) + Venta en vivo Toteat'},
- {id:'reportes',label:'Reportes',icon:'chart',items:[{id:'rep-sug',label:'✨ Sugerencias',from:'Nuevo'},{id:'rep-res',label:'Resumen',from:'POS › Reportes › Resumen'},{id:'rep-ven',label:'Ventas',from:'POS › Reportes'},{id:'rep-pla',label:'Platos',from:'POS › Reportes › Platos'},{id:'rep-cli',label:'Clientes',from:'POS › Reportes › Clientes'},{id:'rep-del',label:'Delivery y repartidores',from:'POS › Reportes › Delivery + reportes de motoristas'},{id:'rep-mesa',label:'Mesas',from:'POS › Reportes › Mesa'},{id:'rep-menu',label:'Menú digital',from:'/panel/analytics'},{id:'rep-tienda',label:'Tienda online',from:'POS › Reportes › Comportamiento'},{id:'rep-loy',label:'Loyalty',from:'/panel/loyalty/reportes'},{id:'rep-fin',label:'Finanzas e inventario',from:'Nuevo'}]},
+ {id:'reportes',label:'Reportes',icon:'chart',main:'rep-res',items:[{id:'rep-sug',label:'✨ Sugerencias',from:'Nuevo'},{id:'rep-res',label:'Resumen',from:'POS › Reportes › Resumen'},{id:'rep-ven',label:'Ventas',from:'POS › Reportes'},{id:'rep-pla',label:'Platos',from:'POS › Reportes › Platos'},{id:'rep-cli',label:'Clientes',from:'POS › Reportes › Clientes'},{id:'rep-del',label:'Delivery y repartidores',from:'POS › Reportes › Delivery + reportes de motoristas'},{id:'rep-mesa',label:'Mesas',from:'POS › Reportes › Mesa'},{id:'rep-menu',label:'Menú digital',from:'/panel/analytics'},{id:'rep-tienda',label:'Tienda online',from:'POS › Reportes › Comportamiento'},{id:'rep-loy',label:'Loyalty',from:'/panel/loyalty/reportes'},{id:'rep-fin',label:'Finanzas e inventario',from:'Nuevo'}]},
  {sec:'Operación'},
  {id:'pos',label:'Punto de venta',icon:'receipt',badge:'9',from:'/pos',items:POS_SUB},
  {id:'delivery',label:'Repartidores',icon:'bike',items:[
@@ -378,8 +393,8 @@ const NAV=[
   {id:'appres',label:'Resumen',from:'/panel/app'},
   {id:'appnot',label:'Notificaciones',from:'/panel/app/notificaciones'}]},
  {sec:'Carta'},
- {id:'carta',label:'Mi carta',icon:'utensils',items:[
-  {id:'micarta',label:'Productos',from:'/panel/menus › Productos (+ Carta del POS)'},
+ {id:'carta',label:'Mi carta',icon:'utensils',main:'micarta',items:[
+  {id:'micarta',label:'Mi carta',from:'/panel/menus › Productos (+ Carta del POS)'},
   {id:'categorias',label:'Categorías',from:'/panel/menus › Categorías'},
   {id:'modif',label:'Modificadores',from:'/panel/menus › Modificadores + /panel/ecommerce/acompanamientos'},
   {id:'ofertas',label:'Ofertas',from:'/panel/menus › Ofertas'},
@@ -387,8 +402,8 @@ const NAV=[
   {id:'multicarta',label:'Multi-carta',from:'/panel/menus?tab=multimenu (hoy escondida)'},
   {id:'cartahor',label:'Horarios de la carta',from:'/panel/menus › Horarios'}]},
  {sec:'Clientes'},
- {id:'clientes',label:'Clientes',icon:'users',items:[
-  {id:'clientestodos',label:'Todos los clientes',from:'POS › Reportes › Clientes + clientes de WhatsApp, tienda y carta'},
+ {id:'clientes',label:'Clientes',icon:'users',main:'clientestodos',items:[
+  {id:'clientestodos',label:'Clientes',from:'POS › Reportes › Clientes + clientes de WhatsApp, tienda y carta'},
   {id:'recup',label:'Recuperación',from:'POS › Reportes › Recuperación'},
   {id:'satisf',label:'Satisfacción y reseñas',from:'POS › Reportes › Satisfacción + /panel/valoraciones + encuestas'},
   {id:'cumple',label:'Cumpleaños',from:'/panel/clientes'},
@@ -432,7 +447,7 @@ const ROLES={dueno:{n:'Dueña',who:'Javiera Muñoz',em:'javiera@raiz.cl',ini:'JM
 const CAN={garzon:['pos'],cajero:['inicio','pos','pos-caja','pos-hist','pos-kds','pos-tiempos','llamados','clientestodos','cumple','miembros','escanear','tarjeta','tiendaped','wsped','seguimiento','satisf']};
 const can=id=>modOn(id)&&(S.role==='dueno'||(S.role==='admin'?id!=='suscripcion':CAN[S.role].includes(id)));
 
-let S={page:'pos',tab:'todos',open:{pos:1},col:false,role:'dueno',branch:'Providencia',focus:false,notes:true,mob:false,sector:'Salón',rep:'Resumen',cfg:null,pinned:['micarta','clientestodos','miembros'],times:{Delivery:45,Retiro:20,Repartidor:15},cajaOpen:true,mod:'todo'};
+let S={page:'pos',tab:'todos',open:{pos:1},col:false,role:'dueno',branch:'Providencia',focus:false,notes:true,mob:false,sector:'Salón',rep:'Resumen',cfg:null,pinned:[],times:{Delivery:45,Retiro:20,Repartidor:15},cajaOpen:true,mod:'todo'};
 try{const s=JSON.parse(localStorage.getItem('qcu3')||'null');if(s)S={...S,col:!!s.col,notes:s.notes!==false}}catch(e){}
 if(innerWidth<1180)S.notes=false;
 const save=()=>{try{localStorage.setItem('qcu3',JSON.stringify({col:S.col,notes:S.notes}))}catch(e){}};
@@ -453,6 +468,9 @@ function groupHtml(g){
   let h=`<button class="it${on||(inPos()&&S.col)?' on':''}${inPos()&&!on?' grp-on':''}" data-grp="pos" title="Punto de venta">${ic(g.icon)}<span class="hide-col">Punto de venta</span><span class="bd hide-col">${g.badge}</span></button>`;
   if(sub)h+=`<div class="sub">${vis.map(i=>itemBtn(i,S.page===i.id)).join('')}</div>`;return h}
  if(!vis.length)return'';
+ if(g.main){if(!can(g.main))return'';const on=S.page===g.main,hasOn=vis.some(i=>i.id===S.page),subs=vis.filter(i=>i.id!==g.main),open=S.open[g.id]&&hasOn;
+  let h=`<button class="it${on||(hasOn&&S.col)?' on':''}${hasOn&&!on?' grp-on':''}" data-grp="${g.id}" title="${esc(g.label)}">${ic(g.icon)}<span class="hide-col">${esc(g.label)}</span>${g.isNew?`<span class="nw hide-col">Nuevo</span>`:''}</button>`;
+  if(open&&!S.col&&subs.length)h+=`<div class="sub">${subs.map(i=>itemBtn(i,S.page===i.id)).join('')}</div>`;return h}
  const hasOn=vis.some(i=>i.id===S.page),open=S.open[g.id];
  let h=`<button class="it${open?' open':''}${hasOn?' grp-on':''}${hasOn&&S.col?' on':''}" data-grp="${g.id}" title="${esc(g.label)}">${ic(g.icon)}<span class="hide-col">${esc(g.label)}</span>${g.isNew?`<span class="nw hide-col">Nuevo</span>`:`<svg class="i chev hide-col" viewBox="0 0 24 24"><path d="${P.chev}"/></svg>`}</button>`;
  if(open&&!S.col)h+=`<div class="sub">${vis.map(i=>itemBtn(i,S.page===i.id)).join('')}</div>`;
@@ -560,14 +578,14 @@ const eCls=e=>e==='Activo'||e==='Nuevo'?'ok':e==='Anónimo'?'':'pay';
 function clientesPage(){
  if(S.cli!=null)return fichaPage(CLI[S.cli]);
  const of=S.cliO||'todos';const list=CLI.map((c,i)=>[c,i]).filter(([c])=>of==='todos'||c.o.includes(of));
- return `<h1>Todos los clientes</h1><p class="lead">Un solo cliente para todo QuieroComer. Se junta por correo o teléfono, y lo que hizo antes de identificarse (con la cookie de su celular) queda unido a su ficha.</p>
+ return `<h1>Clientes</h1><p class="lead">Un solo cliente para todo QuieroComer. Se junta por correo o teléfono, y lo que hizo antes de identificarse (con la cookie de su celular) queda unido a su ficha.</p>
  <div class="kc" style="margin-bottom:14px"><div class="k" style="--c:#7c3aed"><small>Clientes identificados</small><b>2.418</b><em>+ 9.730 visitantes anónimos</em></div><div class="k" style="--c:#16a34a"><small>Recurrentes</small><b>38%</b><em>2 o más pedidos</em></div><div class="k" style="--c:#DE7C00"><small>En riesgo</small><b>164</b></div><div class="k" style="--c:#db2777"><small>Cumpleaños este mes</small><b>37</b></div></div>
  <div class="fbar"><div class="psearch" style="width:min(320px,100%);padding:6px 10px">${ic('search')}Buscar por nombre, correo o teléfono</div><span class="fpill">Estado: Todos ${ic('down')}</span><span class="fpill">Sucursal: ${esc(S.branch)} ${ic('down')}</span><span style="flex:1"></span><button class="btn gh sm">Exportar</button></div>
  <div class="fbar"><span style="color:var(--ink3);font-size:12.5px;font-weight:600">Dónde lo conocimos:</span>${[['todos','Todos'],...Object.entries(ORIG).filter(([k])=>S.mod!=='tienda'||!['menu','cumple','ws'].includes(k)).map(([k,v])=>[k,v[0]])].map(([k,l])=>`<button class="fpill ${of===k?'a':''}" data-clio="${k}">${l}</button>`).join('')}</div>
  <div class="box2">${list.map(([c,i])=>`<button class="prow" data-cli="${i}"><span class="ph" style="background:${c.e==='Anónimo'?'#a8a29e':'#44403c'};width:34px;height:34px;font-size:11px">${c.e==='Anónimo'?'?':c.n.split(' ').map(x=>x[0]).slice(0,2).join('')}</span><div style="flex:1;min-width:0"><b>${esc(c.n)}</b><div class="otags">${c.o.map(oTag).join('')}</div></div><span class="hide-m2" style="color:var(--ink3);font-size:12.5px;text-align:right">${c.p} ${c.p===1?'pedido':'pedidos'}${c.p?' · '+fmt(c.g):''}<br>visto ${c.u}</span><span class="pp ${eCls(c.e)}" style="${c.e==='Perdido'?'border-color:#FECACA;color:#B91C1C':''}${c.e==='Anónimo'?'border:1px solid var(--pline);color:var(--ink3)':''}">${c.e}</span></button>`).join('')}</div>`}
 function fichaPage(c){
  const TL=[['menu','Hoy 13:42','Escaneó el menú digital en Providencia (mesa 4)','Miró 6 platos · filtró «vegano» · llamó al garzón'],['pos','Hoy 14:20','Pagó la mesa 4 en el POS','2 Bowl Raíz, 1 Kombucha · '+fmt(24600)+' · débito'],['loy','Hoy 14:21','Sumó un sello de loyalty','Lleva 7 de 10 · nivel Plata'],['tienda','Hace 2 días','Pedido #5553 por la tienda online','Delivery a Grecia 3725 · '+fmt(9390)+' · usó cupón VUELVE10'],['tienda','Hace 3 días','Visitó la tienda online sin comprar','Dejó en el carrito: Burger de lentejas'],['enc','Hace 11 días','Respondió la encuesta de satisfacción','★★★★☆ · «La comida rica, el delivery llegó tibio»'],['cumple','14 mar 2026','Registró su cumpleaños en el menú digital','Aceptó recibir saludos y beneficios'],['menu','2 mar 2026','Primera visita al menú digital (anónima)','Se unió a su ficha cuando dejó su correo']];
- return `<div class="ihead"><button class="bk" data-cli="" title="Volver">${ic('back')}</button><h2>Todos los clientes</h2></div>
+ return `<div class="ihead"><button class="bk" data-cli="" title="Volver">${ic('back')}</button><h2>Clientes</h2></div>
  <div class="box2" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="ph" style="background:#44403c;width:52px;height:52px;font-size:17px">${c.n.split(' ').map(x=>x[0]).slice(0,2).join('')}</span><div style="flex:1;min-width:200px"><h1 style="margin:0;font-size:22px">${esc(c.n)}</h1><div style="color:var(--ink2);font-size:13px">${esc(c.em)} · ${esc(c.ph)} · 🎂 ${c.bd}</div><div class="otags" style="margin-top:6px">${c.o.map(oTag).join('')}</div></div><span class="pp ${eCls(c.e)}">${c.e}</span><button class="btn gh sm">Editar</button></div>
  <div class="kc" style="margin-bottom:12px"><div class="k" style="--c:#16a34a"><small>Total gastado</small><b>${fmt(c.g)}</b><em>${c.p} pedidos</em></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(c.p?c.g/c.p:0)}</b></div><div class="k" style="--c:#DE7C00"><small>Frecuencia</small><b style="font-size:18px">${c.fq}</b></div><div class="k" style="--c:#7c3aed"><small>Visitas al menú digital</small><b>23</b><em>sin pedir en línea</em></div></div>
  <div class="split" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)"><div class="box2"><div class="eb" style="margin-top:0">Línea de tiempo · todo el ecosistema</div><div class="fbar" style="border:0;padding:0;background:none">${['Todo','Pedidos','Visitas','Loyalty','Encuestas','Recuperación'].map((x,i)=>`<span class="fpill ${i?'':'a'}">${x}</span>`).join('')}</div>
@@ -598,15 +616,32 @@ const OFFMOD={tienda:['menudig','qranalytics','llamados','fila','anuncios','genq
 const modOn=id=>!(OFFMOD[S.mod]||[]).includes(id);
 const chs=()=>CH.filter(([k])=>S.mod!=='tienda'||!['menu','ws'].includes(k));
 // ── Recuperación ──────────────────────────────────────────────────────
-const REC=[['Paula Herrera',2,'Respondida · «Precio muy alto»','Usado','Sí: «Gracias, vuelvo pronto»','Recuperada','Mesa 4 · 2 Bowl teriyaki · '+fmt(18800)],['Joaquín Vidal',3,'Abierta, sin responder','Abierto, sin usar','No','En espera','—'],['Francisca Castillo',0,'Respondida · «Delivery tibio»','Usado','Sí: «Vuelvo el fin de semana»','Recuperada','Tienda #5301 · 2 Bowl Raíz · '+fmt(18200)],['Ignacio Muñoz',null,'Enviada, no abierta','Enviado, no abierto','No','No volvió','—'],['Valentina Rojas',null,'Pendiente (sale hoy 14:00)','—','—','En cola','—']];
-function recupPage(){return `<h1>Recuperación</h1><p class="lead">Clientes que dejaron de venir: qué se les envió, qué respondieron y qué compraron al volver.</p>
- <div class="kc" style="margin-bottom:14px"><div class="k" style="--c:#DE7C00"><small>En riesgo / perdidos</small><b>164 / 58</b></div><div class="k" style="--c:#64748b"><small>Encuestas</small><b>96</b><em>71 abiertas · 38 respondidas</em></div><div class="k" style="--c:#7c3aed"><small>Cupones</small><b>88</b><em>60 abiertos · 21 usados</em></div><div class="k" style="--c:#16a34a"><small>Recuperados</small><b>21</b><em>${fmt(486300)} en compras</em></div></div>
+// Recuperación: datos completos por cliente
+const REC=[
+ {n:'Paula Herrera',ci:2,since:'45 días sin venir (venía cada 20)',stars:2,motivo:'Precio muy alto',com:'Me gusta la comida pero subieron mucho los precios.',enc:'Respondida 13 oct',cup:'VUELVE15 · 15%',cupE:'Usado 16 oct',mail:'«Gracias, vuelvo pronto con mi pareja»',res:'Recuperada',ord:{canal:'Mesa (POS)',det:'Mesa 4 · 2 Bowl teriyaki, 1 Kombucha',monto:18800,desc:3320,fecha:'16 oct'},after:'2 visitas más · '+fmt(31400)},
+ {n:'Joaquín Vidal',ci:3,since:'95 días sin venir (venía cada 30)',stars:null,motivo:null,com:null,enc:'Abierta, sin responder',cup:'VUELVE10 · 10%',cupE:'Abierto, sin usar',mail:null,res:'En espera',ord:null},
+ {n:'Francisca Castillo',ci:0,since:'27 días sin venir (venía cada 9)',stars:3,motivo:'Calidad del delivery',com:'La comida rica, pero el delivery llegó tibio dos veces.',enc:'Respondida 2 sep',cup:'VUELVE10 · 10%',cupE:'Usado 8 sep',mail:'«Gracias, vuelvo el fin de semana»',res:'Recuperada',ord:{canal:'Tienda online · delivery',det:'Pedido #5301 · 2 Bowl Raíz',monto:18200,desc:1820,fecha:'8 sep'},after:'4 pedidos más · '+fmt(61300)},
+ {n:'Ignacio Muñoz',ci:null,since:'62 días sin venir',stars:null,motivo:null,com:null,enc:'Enviada, no abierta',cup:'VUELVE10 · 10%',cupE:'Enviado, no abierto',mail:null,res:'No volvió',ord:null},
+ {n:'Valentina Rojas',ci:null,since:'31 días sin venir',stars:null,motivo:null,com:null,enc:'Sale hoy a las 14:00',cup:'—',cupE:'—',mail:null,res:'En cola',ord:null}];
+const starsH=n=>n==null?'<span style="color:var(--ink3)">Sin respuesta</span>':`<span class="stars">${'★'.repeat(n)}<i>${'★'.repeat(5-n)}</i></span>`;
+const resCls=r=>r==='Recuperada'?'ok':'pay';
+function recupPage(){return `<h1>Recuperación</h1><p class="lead">Clientes que dejaron de venir: qué se les envió, qué respondieron y qué compraron al volver. Haz clic en uno para ver el detalle.</p>
+ <div class="kc" style="margin-bottom:14px"><div class="k" style="--c:#DE7C00"><small>En riesgo / perdidos</small><b>164 / 58</b></div><div class="k" style="--c:#64748b"><small>Encuestas</small><b>96</b><em>71 abiertas · 38 respondidas · ★ 2,9</em></div><div class="k" style="--c:#7c3aed"><small>Cupones</small><b>88</b><em>60 abiertos · 21 usados</em></div><div class="k" style="--c:#16a34a"><small>Recuperados</small><b>21</b><em>${fmt(486300)} en su primer pedido</em></div></div>
  <div class="fbar"><span class="fpill a">Todos</span><span class="fpill">Recuperados</span><span class="fpill">En espera</span><span class="fpill">No volvieron</span><span class="fpill">Respondieron el correo</span><span style="flex:1"></span><span class="fpill">Motivo: Todos ${ic('down')}</span></div>
- <div class="box2 ctab" style="padding:0;overflow-x:auto"><table><thead><tr><th style="text-align:left">Cliente</th><th style="text-align:left">Encuesta</th><th style="text-align:left">Cupón</th><th style="text-align:left">Respondió el correo</th><th style="text-align:left">Resultado</th><th style="text-align:left">Qué compró al volver</th></tr></thead><tbody>
- ${REC.map(([n,i,e,c,r,res,q])=>`<tr ${i!=null?`data-clij="${i}" style="cursor:pointer"`:''}><td style="text-align:left"><b>${n}</b></td><td style="text-align:left;font-size:13px">${e}</td><td style="text-align:left;font-size:13px">${c}</td><td style="text-align:left;font-size:13px">${r}</td><td style="text-align:left"><span class="pp ${res==='Recuperada'?'ok':'pay'}">${res}</span></td><td style="text-align:left;font-size:13px">${q}</td></tr>`).join('')}</tbody></table></div>
+ <div class="rlist">${REC.map((r,i)=>`<button class="rcard" data-rec="${i}"><div class="rtop"><b>${r.n}</b><span class="pp ${resCls(r.res)}">${r.res}</span></div>
+ <div class="rgrid"><div><small>Encuesta</small><span>${starsH(r.stars)}${r.motivo?`<br>${r.motivo}`:`<br>${r.enc}`}</span></div><div><small>Cupón</small><span>${r.cup}<br>${r.cupE}</span></div><div><small>Respondió el correo</small><span>${r.mail?'Sí':'No'}</span></div><div><small>Primer pedido al volver</small><span>${r.ord?`<b class="mono">${fmt(r.ord.monto)}</b><br>${r.ord.canal}`:'—'}</span></div></div></button>`).join('')}</div>
  <p style="color:var(--ink3);font-size:12.5px">Regla de hoy: a los 30 días o 2,5 veces su frecuencia se envía la encuesta; 3 días después, el cupón. Todo queda guardado en la ficha del cliente.</p>`}
-const RECBOX=`<div class="box2"><div class="eb" style="margin-top:0">Recuperación · septiembre 2026</div>
- ${[['2 sep','Entró en riesgo','27 días sin pedir (su frecuencia es cada 9)'],['2 sep','Encuesta enviada','Abierta 2 sep 18:10 · respondida: «El delivery llegó tibio» (motivo: calidad del delivery)'],['5 sep','Cupón VUELVE10 enviado','Abierto 5 sep · usado 8 sep'],['6 sep','Respondió el correo','«Gracias, vuelvo el fin de semana»'],['8 sep','Recuperada ✓','Pedido #5301 por la tienda · 2 Bowl Raíz · '+fmt(18200)+' con VUELVE10'],['Después','Siguió comprando','4 pedidos más · '+fmt(61300)+' recuperados']].map(([t,a,b],i)=>`<div class="tl"><i style="background:${i===4?'#16a34a':'#dc2626'}"></i><div><b>${a}</b><div style="color:var(--ink2);font-size:12.5px">${b}</div><div style="color:var(--ink3);font-size:11.5px">${t}</div></div></div>`).join('')}</div>`;
+function recDetail(i){const r=REC[i];
+ openOv(hd('Recuperación · '+r.n)+`<p style="color:var(--ink2);margin:0 0 10px">${r.since} · <span class="pp ${resCls(r.res)}">${r.res}</span></p>
+ <div class="eb" style="margin-top:6px">Encuesta · ${r.enc}</div><div class="prow">Valoración<span class="r" style="font-family:Inter">${starsH(r.stars)}</span></div>${r.motivo?`<div class="prow">Motivo<span class="r" style="font-family:Inter;font-weight:600">${r.motivo}</span></div><div class="quote">«${r.com}»</div>`:''}
+ <div class="eb">Cupón de recuperación</div><div class="prow">${r.cup}<span class="r" style="font-family:Inter;font-weight:600">${r.cupE}</span></div>
+ <div class="eb">Respuesta al correo</div>${r.mail?`<div class="quote">${r.mail}</div>`:'<p style="color:var(--ink3);margin:0">No respondió.</p>'}
+ <div class="eb">Primer pedido al volver</div>${r.ord?`<div class="prow">${r.ord.det}<span class="r">${fmt(r.ord.monto)}</span></div><div class="prow">Canal y fecha<span class="r" style="font-family:Inter;font-weight:600">${r.ord.canal} · ${r.ord.fecha}</span></div><div class="prow">Descuento del cupón<span class="r">−${fmt(r.ord.desc)}</span></div><div class="prow">Después<span class="r" style="font-family:Inter;font-weight:600">${r.after}</span></div>`:'<p style="color:var(--ink3);margin:0">Todavía no vuelve.</p>'}
+ ${r.ci!=null?`<div class="acts"><button class="btn gh" data-clij="${r.ci}">Ver ficha del cliente</button></div>`:''}`)}
+const RECBOX=`<button class="box2 rbox" data-rec="2"><div class="eb" style="margin-top:0">Recuperación · septiembre 2026</div>
+ <div class="prow">Encuesta<span class="r" style="font-family:Inter">${starsH(3)}</span></div><div class="prow">Motivo<span class="r" style="font-family:Inter;font-weight:600">Calidad del delivery</span></div><div class="prow">Cupón<span class="r" style="font-family:Inter;font-weight:600">VUELVE10 · usado</span></div><div class="prow">Primer pedido al volver<span class="r">${fmt(18200)}</span></div><div class="prow">Respondió el correo<span class="r" style="font-family:Inter;font-weight:600">Sí</span></div><div style="color:var(--amber-press);font-weight:600;font-size:13px;margin-top:8px">Ver detalle →</div></button>
+ <div class="box2"><div class="eb" style="margin-top:0">Cupones usados · 3</div>
+ ${[['VUELVE10','Recuperación','#5301 · 8 sep',1820],['BIENVENIDA','Primer pedido en la tienda','#4870 · 3 jun',1450],['CUMPLE','Cumpleaños','Mesa 6 · 14 mar',3900]].map(([c,t,o,d])=>`<div class="prow"><div style="flex:1;min-width:0"><b class="mono" style="font-size:13px">${c}</b><div style="color:var(--ink3);font-size:12px">${t} · ${o}</div></div><span class="r">−${fmt(d)}</span></div>`).join('')}</div>`;
 // ── Reportes ──────────────────────────────────────────────────────────
 const REPS={'rep-res':['Resumen',[['Ya existe','Ingresos y venta con IVA vs el período anterior, pedidos, ticket, cancelados, descuentos, por sucursal']],1],
  'rep-ven':['Ventas',[['Ya existe','Por canal, por origen y día, métodos de pago, propinas, gráficos por hora, día, semana, mes y año'],['Nuevo','Comparar sucursales lado a lado, ventas por garzón y por cajero']]],
@@ -640,7 +675,7 @@ function renderOther(){const it=byId[S.page];
  let h=S.page==='masmod'?`<h1>Más módulos</h1><p class="lead">Lo que no tienes contratado no llena el menú: aparece aquí para conocerlo y activarlo.</p><div class="cfgl" style="margin:0;max-width:560px">${[['📱','Menú digital','Carta QR, llamar garzón y fila virtual'],['🛵','Repartidores propios','Seguimiento en vivo y reportes'],['📲','App propia','Tu app con notificaciones push'],['💬','Pedidos WhatsApp','Pedidos por WhatsApp con tu carta']].filter(([,a])=>a!=='Menú digital'||S.mod==='tienda').map(([e,a,b])=>`<button data-a="plan"><span class="e">${e}</span><span><b>${a}</b><small>${b}</small></span><span class="ch">${ic('chev')}</span></button>`).join('')}</div>`:S.page==='clientestodos'?clientesPage():S.page==='recup'?recupPage():S.page.startsWith('rep-')?reportesPage(S.page):S.page==='stock'?stockPage():S.page==='micarta'?cartaPage():S.page==='ofertas'?ofertasPage():S.page==='inicio'?`<h1>Hola, ${esc(ROLES[S.role].who.split(' ')[0])}</h1><p class="lead">Así va ${esc(S.branch)} hoy.</p><div class="kc" style="margin-bottom:14px"><div class="k" style="--c:#16a34a"><small>Ventas de hoy</small><b>${fmt(1284500)}</b></div><div class="k" style="--c:#DE7C00"><small>Pedidos</small><b>86</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(14935)}</b></div><div class="k" style="--c:#8b5cf6"><small>Mesas ocupadas</small><b>6 de 14</b></div></div><div class="box2"><div class="prow">${ic('store')}2 pedidos online por aceptar<button class="btn gh sm" style="margin-left:auto" data-go="pos">Ir al POS</button></div><div class="prow">${ic('bell')}Mesa 8 llamó al garzón<button class="btn gh sm" style="margin-left:auto" data-go="llamados">Ver</button></div></div>`
  :`<h1>${esc(it.label)}</h1><p class="lead">${it.g?esc(it.g.label)+' · ':''}Esta pantalla queda igual que hoy; solo cambia dónde vive.</p><div class="box2 ph-lines"><div style="width:60%"></div><div></div><div style="width:80%"></div></div>`;
  h+=`<div class="from"><b>Hoy está en:</b> <code>${esc(it.from)}</code></div>`;
- $('main').innerHTML=`<div class="pbar" style="justify-content:flex-start"><button class="ham" data-a="ham">${ic('menu')}</button><span class="ttl" style="margin-left:4px">${it.g?esc(it.g.label)+' › ':''}${esc(it.label)}</span></div><div class="pscroll gen">${h}</div>`}
+ $('main').innerHTML=`<div class="pbar" style="justify-content:flex-start"><button class="ham" data-a="ham">${ic('menu')}</button><span class="ttl" style="margin-left:4px">${it.g&&it.g.main!==it.id?esc(it.g.label)+' › ':''}${esc(it.label)}</span></div><div class="pscroll gen">${h}</div>`}
 
 // ── Propuesta ─────────────────────────────────────────────────────────
 function renderNotes(){
@@ -652,7 +687,7 @@ function renderNotes(){
  <h4>Qué cambia en el POS</h4><ul>
  <li>Solo cambia la barra de arriba: la <b>hamburguesa</b> y el <b>logo</b> se van al menú, y el <b>selector de sucursal</b> sube al menú.</li>
  <li>Lo que hoy está en la hamburguesa queda bajo «Punto de venta»: Caja y turnos, Historial de pedidos, Reportes, Cocina (KDS), Tiempos de entrega y Configuración.</li>
- <li><b>Carta</b> sale del POS: se edita en Productos › Mi carta (es la misma carta).</li>
+ <li><b>Carta</b> sale del POS: se edita en Mi carta (es la misma carta).</li>
  <li>El aviso de caja, los eventos sin sincronizar, el buscador, «Nuevo pedido», las tarjetas y el plano quedan igual.</li></ul>
  <h4>Parte de arriba del menú</h4><ul><li>Arriba siempre se ve el logo y <b>QuieroComer</b>. Debajo va <b>lo que está seleccionado</b>: una sucursal, «Todas · Raíz Cocina Vegana» o «Todas las sucursales».</li><li>Clic en ese bloque abre el selector de sucursal.</li><li>El botón para esconder el menú tiene su propio espacio a la derecha y no tapa el texto. En computador aparece al pasar el mouse.</li></ul>
  <h4>Tu usuario</h4><p>Abajo del menú está quién inició sesión. Al hacer clic se abre su menú: nombre, correo y rol, «Cambiar de usuario» con PIN (para la caja compartida), «Cambiar mi PIN» y <b>Cerrar sesión</b>.</p><h4>Sucursales</h4><p>El selector va arriba en el menú y <b>cambia toda la app</b>, no solo el POS: «Todas», «Todas Raíz Cocina Vegana» o una sucursal, con sus pedidos activos. En «Todas», el POS hace lo mismo que hoy: muestra la sucursal de cada pedido, Mesas pasa a resumen y se esconde «Nuevo pedido».</p>
@@ -663,8 +698,8 @@ function renderNotes(){
  <div class="g">Inicio</div><div class="s">Resumen del día y avisos (incluye Venta en vivo de Toteat)</div>
  <div class="g">Operación</div><div class="s"><b>Punto de venta</b> › Caja y turnos, Historial, Reportes (Resumen, Delivery, Mesa, Platos), Cocina, Tiempos, Configuración</div><div class="s"><b>Repartidores</b> › Seguimiento, Repartidores, Reportes de repartidores, Zonas, Saldo</div>
  <div class="g">Canales de venta</div><div class="s"><b>Pedidos WhatsApp</b> › Pedidos, Configuración</div><div class="s"><b>Tienda online</b> › Pedidos, Cupones, Páginas, Comportamiento, Configuración</div><div class="s"><b>Menú digital</b> (ex Carta QR) › Estadísticas, Llamar garzón, Fila virtual, Anuncios, QR y PDF, Ajustes</div><div class="s"><b>App</b> › Resumen, Notificaciones</div>
- <div class="g">Carta</div><div class="s"><b>Mi carta</b> › Productos, Categorías, Modificadores, Ofertas, Precios, Multi-carta, Horarios</div>
- <div class="g">Clientes</div><div class="s"><b>Clientes</b> › Todos los clientes, Recuperación, Satisfacción y reseñas, Cumpleaños, Campañas</div><div class="s"><b>Loyalty</b> › Tarjeta, Miembros, Escanear, Notificaciones, Reportes</div>
+ <div class="g">Carta</div><div class="s"><b>Mi carta</b> (clic abre los productos) › Categorías, Modificadores, Ofertas, Precios, Multi-carta, Horarios</div>
+ <div class="g">Clientes</div><div class="s"><b>Clientes</b> (clic abre la lista de clientes) › Recuperación, Satisfacción y reseñas, Cumpleaños, Campañas</div><div class="s"><b>Loyalty</b> › Tarjeta, Miembros, Escanear, Notificaciones, Reportes</div>
  <div class="g">Gestión</div><div class="s"><b>Inventario</b> › Stock, Compras, Por comprar, Proveedores, Conteo, Costos y recetas</div><div class="s"><b>Finanzas</b> › Flujo de caja, Conciliación</div><div class="s"><b>Más módulos</b> › lo no contratado</div>
  <div class="g">Abajo</div><div class="s"><b>Configuración</b> › Datos del local, Usuarios y permisos, Sucursales, Métodos de pago, Integraciones · Mi suscripción · Soporte</div></div>
  <h4>Qué se junta</h4><ul>
@@ -717,13 +752,15 @@ function timesBox(){openOv(hd('Tiempos de entrega')+Object.entries(S.times).map(
 
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.time){S.times[t.dataset.time]=+t.value;renderSide()}});
 document.addEventListener('click',e=>{
- const tr=e.target.closest('[data-clij]');if(tr){S.page='clientestodos';S.cli=+tr.dataset.clij;S.open.clientes=1;render();return}
+ const tr=e.target.closest('[data-clij]');if(tr){S.page='clientestodos';S.cli=+tr.dataset.clij;S.open.clientes=1;closeOv();render();$('main').querySelector('.pscroll').scrollTop=0;return}
  const t=e.target.closest('button');if(!t){if(!e.target.closest('.fly'))closeFly();return}
  const d=t.dataset;
  if(d.go!==undefined){go(d.go);return}
  if(d.grp){const g=ALL.find(x=>x.id===d.grp);
   if(g.id==='pos'){if(S.col){if(!inPos()){go('pos');return}place(t,flyList('Punto de venta',[{id:'pos',label:'Pedidos y mesas'},...visItems(g)]),true);return}
    if(S.page==='pos'&&S.open.pos){S.open.pos=0;renderSide();return}S.open.pos=1;go('pos');return}
+  if(g.main){const hasOn=visItems(g).some(i=>i.id===S.page);if(S.col){if(!hasOn){go(g.main);return}place(t,flyList(g.label,visItems(g)),true);return}
+   if(S.page===g.main&&S.open[g.id]){S.open[g.id]=0;renderSide();return}S.open[g.id]=1;go(g.main);return}
   if(S.col){place(t,flyList(g.label,visItems(g)),true);return}
   S.open[g.id]=S.open[g.id]?0:1;renderSide();return}
  if(d.branch){S.branch=d.branch;closeFly();render();return}
@@ -734,6 +771,7 @@ document.addEventListener('click',e=>{
  if(d.cfg!==undefined){S.cfg=d.cfg===''?null:+d.cfg;render();return}
  if(d.ord){orderDetail(ORD[+d.ord]);return}
  if(d.cli!==undefined){S.cli=d.cli===''?null:+d.cli;render();$('main').querySelector('.pscroll').scrollTop=0;return}
+ if(d.rec!==undefined){recDetail(+d.rec);return}
  if(d.mod){S.mod=d.mod;render();return}
  if(d.clio){S.cliO=d.clio;render();return}
  if(d.chf){S.chf=d.chf;render();return}
