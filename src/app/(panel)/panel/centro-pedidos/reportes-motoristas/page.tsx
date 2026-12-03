@@ -78,8 +78,8 @@ export default function ReportesMotoristasPage() {
 
   return (
     <div style={{ maxWidth: 1000, margin: "0 auto", padding: "8px 4px 60px" }}>
-      <Link href="/panel/centro-pedidos/repartidores" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text3)", textDecoration: "none", marginBottom: 16 }}>
-        <ArrowLeft size={15} /> Repartidores
+      <Link href="/panel/centro-pedidos" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text3)", textDecoration: "none", marginBottom: 16 }}>
+        <ArrowLeft size={15} /> Centro de pedidos
       </Link>
 
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18 }}>

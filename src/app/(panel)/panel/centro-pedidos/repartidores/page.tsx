@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Bike, Plus, Pencil, X, Users, BarChart3 } from "lucide-react";
+import { ArrowLeft, Bike, Plus, Pencil, X, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 
@@ -46,13 +46,10 @@ export default function RepartidoresPage() {
       </Link>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18 }}>
         <div style={{ width: 42, height: 42, borderRadius: 12, background: `${ACCENT}1a`, display: "flex", alignItems: "center", justifyContent: "center" }}><Bike size={20} color={ACCENT} /></div>
-        <div style={{ flex: 1 }}>
+        <div>
           <h1 style={{ fontFamily: F, fontSize: "1.3rem", fontWeight: 800, color: "var(--adm-text)", margin: 0 }}>Repartidores</h1>
           <p style={{ fontFamily: FB, fontSize: "0.8rem", color: "var(--adm-text2)", margin: "2px 0 0" }}>Cuentas de la app de repartidor y responsables del local.</p>
         </div>
-        <Link href="/panel/centro-pedidos/repartidores/reportes" style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "9px 14px", borderRadius: 10, background: `${ACCENT}1a`, border: `1px solid ${ACCENT}44`, color: ACCENT, fontFamily: F, fontSize: "0.82rem", fontWeight: 800, textDecoration: "none", whiteSpace: "nowrap", flexShrink: 0 }}>
-          <BarChart3 size={16} /> Reportes motoristas
-        </Link>
       </div>
 
       {loading ? <p style={{ fontFamily: FB, color: "var(--adm-text3)", padding: 20 }}>Cargando…</p> : (
