@@ -37,10 +37,13 @@ export async function POST(req: NextRequest) {
   });
   let partsClear: object | undefined;
   const parts = existing?.deliveryAddressParts;
-  if (parts && typeof parts === "object" && !Array.isArray(parts) && ((parts as Record<string, unknown>).kitchenOnly || (parts as Record<string, unknown>).precuentaEscpos)) {
-    const rest = { ...(parts as Record<string, unknown>) };
+  const p = parts as Record<string, unknown> | null | undefined;
+  if (p && typeof p === "object" && !Array.isArray(p) && (p.kitchenOnly || p.precuentaEscpos || p.annulment || p.removedRound)) {
+    const rest = { ...p };
     delete rest.kitchenOnly;
     delete rest.precuentaEscpos; // precuenta reenviada ya impresa → quitar el ESC/POS efímero
+    delete rest.annulment;       // comanda de anulación ya impresa → quitar flag efímero
+    delete rest.removedRound;    // y los ítems eliminados que la acompañaban
     partsClear = rest;
   }
 

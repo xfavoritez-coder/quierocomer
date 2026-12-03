@@ -266,6 +266,15 @@ export function encodeKitchenComanda(c: KitchenComandaPayload): Uint8Array {
 
   // Cabecera: número de pedido GRANDE
   e.init().alignCenter();
+  // Banner destacado (ej. ANULACION): productos que se ELIMINARON del pedido. Va
+  // arriba de todo, en doble tamaño e invertido, para que en cocina no se confunda
+  // con una comanda normal.
+  if (c.banner && c.banner.trim()) {
+    const b = c.banner.trim().toUpperCase();
+    e.doubleOn().boldOn().line("*** " + b + " ***").boldOff().doubleOff();
+    e.boldOn().line("NO PREPARAR / RETIRAR").boldOff();
+    e.line("-".repeat(WIDTH));
+  }
   e.doubleOn().boldOn().line(c.orderLabel).boldOff().doubleOff();
   e.boldOn().line(titulo).boldOff();
   // Mesa: garzón que atiende (bajo el título, antes de la hora).

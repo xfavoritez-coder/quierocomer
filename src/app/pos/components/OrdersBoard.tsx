@@ -980,6 +980,22 @@ export function OrderDetailPanel({
     } catch { window.alert('Error de conexión') }
     finally { setCourtesyBusy(null) }
   }
+  // Eliminar un producto del pedido (mesa o venta rápida). El backend recalcula el
+  // total y, si la cocina ya recibió la comanda, reencola una comanda de ANULACIÓN
+  // con el producto eliminado. Refresca sin cerrar el detalle.
+  const [removeBusy, setRemoveBusy] = useState<number | null>(null)
+  const removeItemLine = async (idx: number) => {
+    setRemoveBusy(idx)
+    try {
+      const r = await fetch('/api/panel/ecommerce/pos-orders', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restaurantId, id: order.id, action: 'removeItem', index: idx }),
+      })
+      if (!r.ok) { const d = await r.json().catch(() => ({})); window.alert(d.error || 'No se pudo eliminar el producto'); return }
+      onRefresh?.()
+    } catch { window.alert('Error de conexión') }
+    finally { setRemoveBusy(null) }
+  }
   // `paid` = SOLO para el flujo (avanzar/bloquear/cobrar): con cobros off no bloquea.
   const paid = isPaid(order) || !chargesEnabled
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
@@ -1412,33 +1428,14 @@ export function OrderDetailPanel({
           ) : null
         })()}
 
-        {/* Items */}
-        {isDineIn ? <MesaItems lines={lines} onCourtesy={!paidReal ? markCourtesy : undefined} busy={courtesyBusy} /> : (
-        <div>
-          <div style={{ fontFamily: 'var(--mono)', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--ink-3)', marginBottom: 10 }}>Ítems</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {lines.length > 0 ? lines.map((l, i) => (
-              <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, fontSize: 15 }}>
-                  <span style={{ color: 'var(--ink)', fontWeight: 500 }}>
-                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--amber-press)', marginRight: 6 }}>{l.qty}×</span>
-                    {l.name}
-                  </span>
-                  {l.price > 0 && <span style={{ fontFamily: 'var(--mono)', fontSize: 14, color: 'var(--ink-2)', flexShrink: 0 }}>{clp(l.price * l.qty)}</span>}
-                </div>
-                {l.options.length > 0 && (
-                  <div style={{ fontSize: 13.5, color: 'var(--ink-3)', paddingLeft: 22 }}>{l.options.join(' · ')}</div>
-                )}
-                {l.note && (
-                  <div style={{ fontSize: 13, color: 'var(--ink-3)', fontStyle: 'italic', paddingLeft: 22 }}>“{l.note}”</div>
-                )}
-              </div>
-            )) : (
-              <div style={{ fontSize: 14, color: 'var(--ink-3)' }}>Sin detalle de ítems</div>
-            )}
-          </div>
-        </div>
-        )}
+        {/* Items — mismo CRUD (cortesía + eliminar) en mesa y venta rápida */}
+        <OrderItems
+          lines={lines}
+          onCourtesy={!paidReal ? markCourtesy : undefined}
+          courtesyBusy={courtesyBusy}
+          onRemove={!paidReal && lines.length > 1 ? removeItemLine : undefined}
+          removeBusy={removeBusy}
+        />
 
         {/* Totals */}
         <div style={{ borderTop: '1px dashed var(--line)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1643,65 +1640,101 @@ function MesaDetailHeader({ order, onClose }: { order: PosOrderLite; onClose: ()
   )
 }
 
-function MesaItems({ lines, onCourtesy, busy }: { lines: ItemLine[]; onCourtesy?: (idx: number, courtesy: boolean, reason: string) => void; busy?: number | null }) {
+// Lista de productos del detalle (mesa + venta rápida): tarjetas compactas con
+// cortesía ("invita la casa") y eliminar. Al eliminar, el backend reencola una
+// comanda de ANULACIÓN a cocina. Más chica que las tarjetas grandes de antes.
+function OrderItems({ lines, onCourtesy, courtesyBusy, onRemove, removeBusy }: {
+  lines: ItemLine[]
+  onCourtesy?: (idx: number, courtesy: boolean, reason: string) => void
+  courtesyBusy?: number | null
+  onRemove?: (idx: number) => void
+  removeBusy?: number | null
+}) {
   const count = lines.reduce((n, l) => n + l.qty, 0)
   const [editing, setEditing] = useState<number | null>(null)
   const [reason, setReason] = useState('')
-  const field: React.CSSProperties = { width: '100%', padding: '9px 11px', borderRadius: 9, border: '1px solid var(--line)', background: 'var(--sunk)', fontSize: 14, color: 'var(--ink)', outline: 'none', boxSizing: 'border-box', fontFamily: 'var(--sans)' }
+  const [confirmDel, setConfirmDel] = useState<number | null>(null)
+  const field: React.CSSProperties = { width: '100%', padding: '8px 10px', borderRadius: 9, border: '1px solid var(--line)', background: 'var(--sunk)', fontSize: 13.5, color: 'var(--ink)', outline: 'none', boxSizing: 'border-box', fontFamily: 'var(--sans)' }
   return (
     <div>
-      <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.07em', margin: '0 2px 10px' }}>Productos · {count}</div>
+      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.07em', margin: '0 2px 8px' }}>Productos · {count}</div>
       {lines.length === 0 ? (
         <div style={{ fontSize: 14, color: 'var(--ink-3)' }}>Sin detalle de productos</div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {lines.map((l) => {
             const i = l.idx
-            const isBusy = busy === i
+            const isCourtesyBusy = courtesyBusy === i
+            const isRemoveBusy = removeBusy === i
             return (
-            <div key={i} style={{ padding: '12px 14px', borderRadius: 16, background: 'var(--surface)', boxShadow: `0 0 0 1px ${l.courtesy ? '#16a34a66' : 'var(--line)'}` }}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                <span style={{ minWidth: 28, height: 28, padding: '0 6px', borderRadius: 9, background: '#f4f3ef', display: 'grid', placeItems: 'center', fontSize: 13.5, fontWeight: 800, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums', flexShrink: 0, boxSizing: 'border-box' }}>{l.qty}</span>
-                <div style={{ flex: 1, minWidth: 0, paddingTop: 3 }}>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.3 }}>{l.name}</div>
-                  {l.options.length > 0 && <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>{l.options.join(' · ')}</div>}
+            <div key={i} style={{ padding: '9px 11px', borderRadius: 12, background: 'var(--surface)', boxShadow: `0 0 0 1px ${l.courtesy ? '#16a34a66' : 'var(--line)'}` }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 9 }}>
+                <span style={{ minWidth: 24, height: 24, padding: '0 5px', borderRadius: 8, background: '#f4f3ef', display: 'grid', placeItems: 'center', fontSize: 12.5, fontWeight: 800, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums', flexShrink: 0, boxSizing: 'border-box' }}>{l.qty}</span>
+                <div style={{ flex: 1, minWidth: 0, paddingTop: 2 }}>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.3 }}>{l.name}</div>
+                  {l.options.length > 0 && <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 2 }}>{l.options.join(' · ')}</div>}
                   {l.courtesy && (
-                    <div style={{ marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 700, color: '#16a34a' }}>
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+                    <div style={{ marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 700, color: '#16a34a' }}>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
                       Cortesía{l.courtesyReason ? ` · ${l.courtesyReason}` : ''}
                     </div>
                   )}
                 </div>
                 {l.price > 0 && (
-                  <div style={{ textAlign: 'right', flexShrink: 0, paddingTop: 3 }}>
-                    <div style={{ fontSize: 15, fontWeight: 800, color: l.courtesy ? 'var(--ink-3)' : 'var(--ink)', textDecoration: l.courtesy ? 'line-through' : 'none', fontVariantNumeric: 'tabular-nums' }}>{clp(l.price * l.qty)}</div>
-                    {l.courtesy ? <div style={{ fontSize: 13, fontWeight: 800, color: '#16a34a', fontVariantNumeric: 'tabular-nums' }}>$0</div>
-                      : l.qty > 1 && <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{l.qty} × {clp(l.price)}</div>}
+                  <div style={{ textAlign: 'right', flexShrink: 0, paddingTop: 2 }}>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: l.courtesy ? 'var(--ink-3)' : 'var(--ink)', textDecoration: l.courtesy ? 'line-through' : 'none', fontVariantNumeric: 'tabular-nums' }}>{clp(l.price * l.qty)}</div>
+                    {l.courtesy ? <div style={{ fontSize: 12, fontWeight: 800, color: '#16a34a', fontVariantNumeric: 'tabular-nums' }}>$0</div>
+                      : l.qty > 1 && <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>{l.qty} × {clp(l.price)}</div>}
                   </div>
                 )}
-                {/* Cortesía: ícono discreto. Gris = marcar (abre motivo); verde = ya es cortesía (toca para quitar). */}
-                {onCourtesy && (
-                  <button type="button" disabled={isBusy} title={l.courtesy ? 'Quitar cortesía' : 'Marcar como cortesía'}
-                    onClick={() => { if (l.courtesy) onCourtesy(i, false, ''); else { setReason(''); setEditing(editing === i ? null : i) } }}
-                    style={{ flexShrink: 0, width: 30, height: 30, borderRadius: 8, border: `1px solid ${l.courtesy ? '#16a34a55' : 'var(--line)'}`, background: l.courtesy || editing === i ? '#16a34a14' : 'transparent', color: l.courtesy ? '#16a34a' : 'var(--ink-3)', display: 'grid', placeItems: 'center', cursor: 'pointer', marginTop: 2, opacity: isBusy ? 0.5 : 1 }}>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1"><path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
-                  </button>
+                {/* Acciones: cortesía (invita la casa) + eliminar producto */}
+                {(onCourtesy || onRemove) && (
+                  <div style={{ display: 'flex', gap: 5, flexShrink: 0, paddingTop: 1 }}>
+                    {onCourtesy && (
+                      <button type="button" disabled={isCourtesyBusy} title={l.courtesy ? 'Quitar cortesía' : 'Marcar como cortesía'}
+                        onClick={() => { setConfirmDel(null); if (l.courtesy) onCourtesy(i, false, ''); else { setReason(''); setEditing(editing === i ? null : i) } }}
+                        style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${l.courtesy ? '#16a34a55' : 'var(--line)'}`, background: l.courtesy || editing === i ? '#16a34a14' : 'transparent', color: l.courtesy ? '#16a34a' : 'var(--ink-3)', display: 'grid', placeItems: 'center', cursor: 'pointer', opacity: isCourtesyBusy ? 0.5 : 1 }}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1"><path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+                      </button>
+                    )}
+                    {onRemove && !l.courtesy && (
+                      <button type="button" disabled={isRemoveBusy} title="Eliminar producto"
+                        onClick={() => { setEditing(null); setConfirmDel(confirmDel === i ? null : i) }}
+                        style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${confirmDel === i ? '#dc262655' : 'var(--line)'}`, background: confirmDel === i ? '#dc262614' : 'transparent', color: confirmDel === i ? '#dc2626' : 'var(--ink-3)', display: 'grid', placeItems: 'center', cursor: 'pointer', opacity: isRemoveBusy ? 0.5 : 1 }}>
+                        {isRemoveBusy
+                          ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" style={{ animation: 'spin 1s linear infinite' }}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+                          : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>}
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
               {l.note && (
-                <div style={{ marginTop: 10, padding: '8px 11px', borderRadius: 10, background: '#fdf6ec', color: '#9a5a00', fontSize: 13, fontWeight: 600, display: 'flex', gap: 6, alignItems: 'flex-start' }}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" style={{ flexShrink: 0, marginTop: 2 }}><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+                <div style={{ marginTop: 9, padding: '7px 10px', borderRadius: 9, background: '#fdf6ec', color: '#9a5a00', fontSize: 12.5, fontWeight: 600, display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" style={{ flexShrink: 0, marginTop: 2 }}><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
                   <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{l.note}</span>
                 </div>
               )}
               {/* Motivo de la cortesía: se despliega solo al tocar el ícono (marcar) */}
               {onCourtesy && editing === i && !l.courtesy && (
-                <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ marginTop: 9, display: 'flex', flexDirection: 'column', gap: 7 }}>
                   <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motivo de la cortesía (opcional)" autoFocus style={field}
                     onKeyDown={(e) => { if (e.key === 'Enter') { onCourtesy(i, true, reason); setEditing(null) } }} />
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button onClick={() => setEditing(null)} style={{ flex: 1, padding: '9px', borderRadius: 9, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink-2)', fontWeight: 600, fontSize: 13.5, cursor: 'pointer', fontFamily: 'var(--sans)' }}>Cancelar</button>
-                    <button disabled={isBusy} onClick={() => { onCourtesy(i, true, reason); setEditing(null) }} style={{ flex: 1, padding: '9px', borderRadius: 9, border: 'none', background: '#16a34a', color: '#fff', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', opacity: isBusy ? 0.6 : 1, fontFamily: 'var(--sans)' }}>{isBusy ? '…' : 'Aplicar cortesía'}</button>
+                  <div style={{ display: 'flex', gap: 7 }}>
+                    <button onClick={() => setEditing(null)} style={{ flex: 1, padding: '8px', borderRadius: 9, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink-2)', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'var(--sans)' }}>Cancelar</button>
+                    <button disabled={isCourtesyBusy} onClick={() => { onCourtesy(i, true, reason); setEditing(null) }} style={{ flex: 1, padding: '8px', borderRadius: 9, border: 'none', background: '#16a34a', color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', opacity: isCourtesyBusy ? 0.6 : 1, fontFamily: 'var(--sans)' }}>{isCourtesyBusy ? '…' : 'Aplicar cortesía'}</button>
+                  </div>
+                </div>
+              )}
+              {/* Confirmación de eliminar: al borrar, cocina recibe una comanda de anulación */}
+              {onRemove && confirmDel === i && (
+                <div style={{ marginTop: 9, display: 'flex', flexDirection: 'column', gap: 7 }}>
+                  <div style={{ fontSize: 12.5, color: '#b91c1c', fontWeight: 600, lineHeight: 1.35 }}>
+                    Se quita «{l.name}» del pedido. Cocina recibirá una comanda de anulación.
+                  </div>
+                  <div style={{ display: 'flex', gap: 7 }}>
+                    <button onClick={() => setConfirmDel(null)} style={{ flex: 1, padding: '8px', borderRadius: 9, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink-2)', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'var(--sans)' }}>Cancelar</button>
+                    <button disabled={isRemoveBusy} onClick={() => { onRemove(i); setConfirmDel(null) }} style={{ flex: 1, padding: '8px', borderRadius: 9, border: 'none', background: '#dc2626', color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', opacity: isRemoveBusy ? 0.6 : 1, fontFamily: 'var(--sans)' }}>{isRemoveBusy ? '…' : 'Eliminar'}</button>
                   </div>
                 </div>
               )}

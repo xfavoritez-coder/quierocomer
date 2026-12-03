@@ -40,6 +40,7 @@ export interface KitchenComandaPayload {
   pickupTime?: string
   waiter?: string             // garzón (solo mesa)
   customerNote?: string       // nota libre del cliente (campo "Notas" del checkout) → bloque destacado
+  banner?: string             // encabezado destacado (ej. "ANULACION": productos eliminados del pedido)
   sentBy: string
   items: ComandaItem[]
 }

@@ -16,7 +16,12 @@ function kitchenEscposFor(o: {
     ? (o.deliveryAddressParts as Record<string, unknown>) : null;
   const isDineIn = !!dp?.dineIn;
   const tableLabel = isDineIn ? String(dp?.tableLabel ?? "") : "";
-  const roundItems = isDineIn && Array.isArray(dp?.lastRound) ? (dp!.lastRound as Record<string, unknown>[]) : null;
+  // Anulación: comanda con SOLO los productos eliminados (removedRound), con banner
+  // "ANULACION". Aplica a cualquier tipo de pedido (mesa o venta rápida/retiro/delivery).
+  const annulment = !!dp?.annulment && Array.isArray(dp?.removedRound);
+  const roundItems = annulment
+    ? (dp!.removedRound as Record<string, unknown>[])
+    : (isDineIn && Array.isArray(dp?.lastRound) ? (dp!.lastRound as Record<string, unknown>[]) : null);
   const rawItems = roundItems ?? (Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : []);
   const items = rawItems.map((it) => ({
     quantity: Number(it.quantity) || 1,
@@ -40,7 +45,8 @@ function kitchenEscposFor(o: {
     customerAddress: !isDineIn && o.orderType === "DELIVERY" ? (o.deliveryAddress || undefined) : undefined,
     // Mesa: garzón que abrió la mesa (deliveryAddressParts.garzon) → va en la comanda.
     waiter: isDineIn ? (String(dp?.garzon ?? "").trim() || undefined) : undefined,
-    customerNote: o.customerNote || undefined,
+    customerNote: annulment ? undefined : (o.customerNote || undefined),
+    banner: annulment ? "ANULACION" : undefined,
     sentBy: "ecommerce",
     items,
   });
