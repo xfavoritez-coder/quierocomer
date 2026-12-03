@@ -396,6 +396,31 @@ Mejoras:
   `/pos/login` redirigen ahí. Cambio de usuario en la caja con PIN. El POS instalado sigue funcionando sin internet.
 - **Búsqueda Ctrl K**: pantallas y acciones (Nuevo pedido, Cerrar caja, Crear cupón, Configurar impresora).
 
+## Migración sección por sección (regla, aplica a TODAS sin excepción)
+**Toda** la app pasa al diseño nuevo al 100%, no solo lo que se dibujó en el prototipo: también Mi suscripción,
+Soporte, Mi perfil, el login y el PIN, y cada subpantalla de cada módulo (Tienda online, Menú digital, Pedidos
+WhatsApp, App, Repartidores, Finanzas, Loyalty, Más módulos…). No puede quedar ninguna pantalla con el estilo viejo.
+
+Cada sección se migra de a una, con este protocolo:
+1. **Inventario de lo que tiene hoy**: abrir el código y la pantalla actual y listar cada campo, botón, filtro,
+   pestaña, modal, mensaje, estado (vacío, cargando, error), permiso y acción. Nada se pierde (ver regla de
+   contenido en «Detalles del prototipo»).
+2. **Revisar y mejorar**: proponer mejoras de orden, textos, agrupación y uso (lo que sobra, lo duplicado, lo
+   que confunde). Si la sección no está en el prototipo, se dibuja primero ahí y se aprueba antes de programarla.
+3. **Rehacer con el diseño nuevo**: solo tokens y componentes base (KPI, `box2`, `prow`, pills, `rtabs`, `sw`,
+   modales, toasts), los mismos en todas las secciones para que todo sea **uniforme**: misma cabecera de página,
+   mismos botones, mismas tablas, mismos formularios, mismos estados vacíos.
+4. **Revisión en detalle**: escritorio y celular, cada rol, módulo apagado/sin plan, datos vacíos y datos largos;
+   sin restos oscuros, sin CSS viejo, sin textos fuera de su caja, botones en su línea.
+5. **Mostrar al dueño** las capturas antes de darla por terminada; después, borrar la pantalla vieja y redirigir
+   su link al nuevo.
+
+Lista completa a migrar (marcar al terminar cada una): Inicio · Mi carta (todas sus subsecciones) · Reportes (todas
+las pestañas) · Punto de venta (dentro del layout, conserva su diseño) · Repartidores · Pedidos WhatsApp · Tienda
+online · Menú digital · App · Clientes · Loyalty · Inventario · Finanzas · Más módulos · Configuración (general y de
+cada módulo) · **Mi suscripción** (planes, módulos, facturación y datos de facturación) · Soporte · Mi perfil ·
+Login `/entrar`, PIN y elección de sucursal · avisos, buscador Ctrl K, toasts y modales globales.
+
 ## Checklist de implementación (no olvidar)
 1. Tokens y componentes del diseño nuevo una sola vez; quitar modo oscuro del panel y CSS viejo.
 2. Layout único con el menú nuevo (selector de sucursal global, usuario, Ctrl K, contraer, cajón móvil).
@@ -413,3 +438,5 @@ Mejoras:
 11. Finanzas e Inventario activos para todos (quitar `FINANCIAL_ALLOWED`).
 12. Limpiar pantallas viejas y huérfanas listadas en «Hallazgos».
 13. Revisar cada pantalla en escritorio y celular: nada oscuro, nada de CSS viejo, nada que se salga de su caja.
+14. Migrar **todas** las secciones con el protocolo de «Migración sección por sección», incluida Mi suscripción;
+    ninguna queda con el diseño viejo.
