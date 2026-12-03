@@ -6,6 +6,14 @@ import type { StorefrontData } from '@/lib/ecommerce/storefront-data'
 type Product  = StorefrontData['products'][number]
 type Category = StorefrontData['categories'][number]
 
+// Evento para que el tomador de pedidos (NuevoPedidoModal/PosQuickOrder) refleje
+// al instante el agotar/reponer de la carta, sin recargar la página.
+export const POS_SOLDOUT_EVENT = 'pos:menu-soldout'
+export type PosSoldOutDetail = { kind: 'product' | 'option'; id: string; soldOut: boolean }
+function broadcastSoldOut(kind: 'product' | 'option', id: string, soldOut: boolean) {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(POS_SOLDOUT_EVENT, { detail: { kind, id, soldOut } }))
+}
+
 interface FullCategory { id: string; name: string; position: number; isActive: boolean; _count?: { dishes: number } }
 interface DedupOption  { id: string; name: string; code: string | null; price: number; soldOut: boolean }
 interface DedupGroup   { id: string; name: string; options: DedupOption[]; products: string[] }
@@ -385,10 +393,11 @@ export default function PosCartaPanel({ restaurantId, title, onBack }: { restaur
   const toggleDishSoldOut = useCallback(async (id: string, next: boolean) => {
     menuAbortRef.current?.abort() // cancelar fetch en vuelo para que no sobreescriba
     setData(d => d ? { ...d, products: d.products.map(p => p.id === id ? { ...p, is_sold_out: next } : p) } : d)
+    broadcastSoldOut('product', id, next) // sincroniza el tomador de pedidos al instante
     try {
       const res = await fetch(`/api/admin/dishes/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ soldOut: next }) })
-      if (!res.ok) setData(d => d ? { ...d, products: d.products.map(p => p.id === id ? { ...p, is_sold_out: !next } : p) } : d)
-    } catch { setData(d => d ? { ...d, products: d.products.map(p => p.id === id ? { ...p, is_sold_out: !next } : p) } : d) }
+      if (!res.ok) { setData(d => d ? { ...d, products: d.products.map(p => p.id === id ? { ...p, is_sold_out: !next } : p) } : d); broadcastSoldOut('product', id, !next) }
+    } catch { setData(d => d ? { ...d, products: d.products.map(p => p.id === id ? { ...p, is_sold_out: !next } : p) } : d); broadcastSoldOut('product', id, !next) }
   }, [])
 
   const toggleModSoldOut = useCallback(async (id: string, next: boolean) => {
@@ -397,10 +406,11 @@ export default function PosCartaPanel({ restaurantId, title, onBack }: { restaur
       products: d.products.map(p => ({ ...p, option_groups: (p.option_groups ?? []).map(g => ({ ...g, values: g.values.map(v => v.id === id ? { ...v, is_sold_out: val } : v) })) })),
     } : d)
     apply(next)
+    broadcastSoldOut('option', id, next)
     try {
       const res = await fetch(`/api/admin/modifiers/${id}/sold-out`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ soldOut: next }) })
-      if (!res.ok) apply(!next)
-    } catch { apply(!next) }
+      if (!res.ok) { apply(!next); broadcastSoldOut('option', id, !next) }
+    } catch { apply(!next); broadcastSoldOut('option', id, !next) }
   }, [])
 
 

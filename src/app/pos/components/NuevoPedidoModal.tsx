@@ -26,13 +26,42 @@ interface Props {
 // ── Pre-fetch cache ──
 const cache = new Map<string, { data: StorefrontData | null; loading: boolean }>()
 
+// Agotar/reponer desde la carta del POS debe reflejarse en el tomador al instante,
+// aunque el tomador esté cerrado o el menú aún esté cargando. Guardamos cada cambio
+// en un mapa de overrides y lo aplicamos EN SITIO al menú cacheado (el mismo objeto
+// que usa PosQuickOrder) tanto en vivo como cuando llega el menú fresco. El re-render
+// lo dispara el propio listener del tomador sobre el mismo evento.
+const soldOutOverrides = new Map<string, { kind: 'product' | 'option'; soldOut: boolean }>()
+function applySoldOutOverrides(data: StorefrontData | null) {
+  if (!data || soldOutOverrides.size === 0) return
+  for (const [id, ov] of soldOutOverrides) {
+    if (ov.kind === 'product') {
+      const p = data.products.find((x) => x.id === id)
+      if (p) p.is_sold_out = ov.soldOut
+    } else {
+      for (const p of data.products) for (const g of (p.option_groups ?? [])) {
+        const v = g.values.find((x) => x.id === id)
+        if (v) v.is_sold_out = ov.soldOut
+      }
+    }
+  }
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pos:menu-soldout', (e: Event) => {
+    const d = (e as CustomEvent).detail as { kind: 'product' | 'option'; id: string; soldOut: boolean } | undefined
+    if (!d) return
+    soldOutOverrides.set(d.id, { kind: d.kind, soldOut: d.soldOut })
+    for (const entry of cache.values()) applySoldOutOverrides(entry.data)
+  })
+}
+
 export function prefetchMenu(restaurantId: string) {
   if (!restaurantId || cache.get(restaurantId)?.data || cache.get(restaurantId)?.loading) return
   const entry = { data: null as StorefrontData | null, loading: true }
   cache.set(restaurantId, entry)
   fetch(`/api/panel/ecommerce/menu?restaurantId=${restaurantId}&forPos=1`, { cache: 'no-store' })
     .then(r => r.ok ? r.json() : null)
-    .then(d => { entry.data = d; entry.loading = false })
+    .then(d => { entry.data = d; applySoldOutOverrides(d); entry.loading = false })
     .catch(() => { entry.loading = false })
 }
 
@@ -196,10 +225,10 @@ export default function NuevoPedidoModal({ restaurantId, open, onClose, onMinimi
               )}
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 4 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             {!isMesa && (
-              <button onClick={onMinimize} title="Minimizar" style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', padding: '6px 8px', color: '#4b5563', display: 'flex', borderRadius: 8 }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M5 12h14"/></svg>
+              <button onClick={onMinimize} title="Minimizar" aria-label="Minimizar" style={{ background: '#f3f4f6', border: 'none', cursor: 'pointer', width: 38, height: 38, color: '#4b5563', display: 'grid', placeItems: 'center', borderRadius: 12, flexShrink: 0 }}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M5 12h14"/></svg>
               </button>
             )}
             <button onClick={onClose} title="Cerrar" aria-label="Cerrar" style={{ background: '#f1f0ec', border: 'none', cursor: 'pointer', width: 38, height: 38, color: '#4b5563', display: 'grid', placeItems: 'center', borderRadius: 12, flexShrink: 0 }}>

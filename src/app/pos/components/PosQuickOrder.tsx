@@ -95,6 +95,14 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const [crossAttributeToOwner, setCrossAttributeToOwner] = useState(cfg0?.crossMenuAttributeToOwner ?? false)
   const [sharedData, setSharedData] = useState<StorefrontData | null>(null)
   const [menuSource, setMenuSource] = useState<'self' | 'shared'>('self')
+  // Agotar/reponer en la carta del POS muta el menú cacheado en sitio; este contador
+  // fuerza el re-render para reflejarlo al instante (sin recargar la página).
+  const [, bumpSoldOut] = useState(0)
+  useEffect(() => {
+    const onSoldOut = () => bumpSoldOut(n => n + 1)
+    window.addEventListener('pos:menu-soldout', onSoldOut)
+    return () => window.removeEventListener('pos:menu-soldout', onSoldOut)
+  }, [])
   useEffect(() => {
     let alive = true
     fetch(`/api/panel/ecommerce/pos-orders/settings?restaurantId=${restaurantId}`, { cache: 'no-store' })
@@ -364,10 +372,11 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   }
 
   // ── Filtered products ──────────────────────────────────
+  // Los agotados SÍ se muestran (deshabilitados, con "AGOTADO"); solo se ocultan los
+  // que están ocultos en la carta. El orden deja los agotados al final de cada categoría.
   const filtered = useMemo(() => {
-    if (!search.trim()) return products.filter(p => !p.hidden && !p.is_sold_out)
-    const q = search.toLowerCase()
-    return products.filter(p => !p.hidden && !p.is_sold_out && p.name.toLowerCase().includes(q))
+    const base = !search.trim() ? products.filter(p => !p.hidden) : products.filter(p => !p.hidden && p.name.toLowerCase().includes(search.toLowerCase()))
+    return [...base].sort((a, b) => (a.is_sold_out ? 1 : 0) - (b.is_sold_out ? 1 : 0))
   }, [products, search])
 
   const visibleCats = useMemo(() => {
@@ -812,40 +821,50 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
                 {catProducts.map(p => {
                   const qty = qtyMap.get(p.id) || 0
                   const hasModifiers = p.option_groups && p.option_groups.length > 0
+                  const soldOut = !!p.is_sold_out
+                  const onPick = () => { if (soldOut) return; hasModifiers ? setModProduct(p) : addToCart(p) }
                   return isMobile ? (
                     /* Mobile: lista compacta */
-                    <button key={p.id} onClick={() => hasModifiers ? setModProduct(p) : addToCart(p)}
-                      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, border: 'none', background: qty > 0 ? `${AMBER}08` : 'transparent', cursor: 'pointer', textAlign: 'left', fontFamily: F, width: '100%', contentVisibility: 'auto', containIntrinsicSize: '320px 68px' }}>
-                      {p.image_url && <img src={p.image_url} alt="" loading="lazy" decoding="async" style={{ width: 48, height: 48, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }} />}
+                    <button key={p.id} disabled={soldOut} onClick={onPick}
+                      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, border: 'none', background: qty > 0 ? `${AMBER}08` : 'transparent', cursor: soldOut ? 'not-allowed' : 'pointer', textAlign: 'left', fontFamily: F, width: '100%', contentVisibility: 'auto', containIntrinsicSize: '320px 68px', opacity: soldOut ? 0.6 : 1 }}>
+                      {p.image_url && <img src={p.image_url} alt="" loading="lazy" decoding="async" style={{ width: 48, height: 48, borderRadius: 10, objectFit: 'cover', flexShrink: 0, filter: soldOut ? 'grayscale(1)' : undefined }} />}
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                          <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+                          {soldOut && <span style={{ flexShrink: 0, fontSize: 9.5, fontWeight: 800, color: '#ef4444', background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 5, padding: '1px 6px', letterSpacing: '.03em' }}>AGOTADO</span>}
+                        </div>
                         <div style={{ fontSize: 14, fontWeight: 800, color: AMBER, fontFamily: F, fontVariantNumeric: 'tabular-nums' }}>{clp(p.price)}</div>
                       </div>
-                      <div style={{ width: 32, height: 32, borderRadius: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: qty > 0 ? AMBER : 'var(--sunk)', color: qty > 0 ? '#fff' : 'var(--ink-3)', fontWeight: 800, fontSize: qty > 0 ? 13 : 16 }}>
-                        {qty > 0 ? qty : '+'}
-                      </div>
+                      {!soldOut && (
+                        <div style={{ width: 32, height: 32, borderRadius: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: qty > 0 ? AMBER : 'var(--sunk)', color: qty > 0 ? '#fff' : 'var(--ink-3)', fontWeight: 800, fontSize: qty > 0 ? 13 : 16 }}>
+                          {qty > 0 ? qty : '+'}
+                        </div>
+                      )}
                     </button>
                   ) : (
                     /* Desktop: card con foto grande */
-                    <button key={p.id} onClick={() => hasModifiers ? setModProduct(p) : addToCart(p)}
-                      style={{ display: 'flex', flexDirection: 'column', borderRadius: 12, border: qty > 0 ? `2px solid ${AMBER}` : '1.5px solid var(--line)', background: 'var(--surface)', cursor: 'pointer', textAlign: 'left', fontFamily: F, overflow: 'hidden', position: 'relative', contentVisibility: 'auto', containIntrinsicSize: '180px 168px' }}>
+                    <button key={p.id} disabled={soldOut} onClick={onPick}
+                      style={{ display: 'flex', flexDirection: 'column', borderRadius: 12, border: qty > 0 ? `2px solid ${AMBER}` : '1.5px solid var(--line)', background: 'var(--surface)', cursor: soldOut ? 'not-allowed' : 'pointer', textAlign: 'left', fontFamily: F, overflow: 'hidden', position: 'relative', contentVisibility: 'auto', containIntrinsicSize: '180px 168px', opacity: soldOut ? 0.6 : 1 }}>
                       {/* Con foto: foto arriba. Sin foto: tarjeta limpia, solo nombre y precio (sin ícono de relleno). */}
                       {p.image_url && (
-                        <img src={p.image_url} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: 100, objectFit: 'cover' }} />
+                        <img src={p.image_url} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: 100, objectFit: 'cover', filter: soldOut ? 'grayscale(1)' : undefined }} />
                       )}
                       <div style={{ padding: p.image_url ? '8px 10px' : '12px 12px 11px', paddingRight: !p.image_url && qty > 0 ? 40 : undefined, flex: 1, display: 'flex', flexDirection: 'column' }}>
                         <div style={{ fontSize: p.image_url ? 13 : 14, fontWeight: 600, color: 'var(--ink)', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as any, overflow: 'hidden' }}>{p.name}</div>
                         <div style={{ marginTop: 'auto', paddingTop: 4, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           <span style={{ fontSize: 14, fontWeight: 800, color: AMBER, fontFamily: F, fontVariantNumeric: 'tabular-nums' }}>{clp(p.price)}</span>
-                          {hasModifiers && !p.image_url && (
+                          {hasModifiers && !p.image_url && !soldOut && (
                             <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--ink-3)', background: 'var(--sunk)', border: '1px solid var(--line)', borderRadius: 99, padding: '1px 7px' }}>+ Opciones</span>
                           )}
                         </div>
                       </div>
-                      {qty > 0 && (
+                      {qty > 0 && !soldOut && (
                         <div style={{ position: 'absolute', top: 6, right: 6, width: 26, height: 26, borderRadius: 999, background: AMBER, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 12, boxShadow: '0 2px 6px rgba(0,0,0,.2)' }}>{qty}</div>
                       )}
-                      {hasModifiers && p.image_url && (
+                      {soldOut && (
+                        <div style={{ position: 'absolute', top: 6, right: 6, padding: '2px 7px', borderRadius: 5, background: '#ef4444', color: '#fff', fontSize: 9.5, fontWeight: 800, letterSpacing: '.03em', boxShadow: '0 2px 6px rgba(0,0,0,.2)' }}>AGOTADO</div>
+                      )}
+                      {hasModifiers && p.image_url && !soldOut && (
                         <div style={{ position: 'absolute', top: 6, left: 6, padding: '2px 6px', borderRadius: 4, background: 'rgba(0,0,0,.5)', color: '#fff', fontSize: 9, fontWeight: 700 }}>+ Opciones</div>
                       )}
                     </button>
@@ -1000,14 +1019,17 @@ function ModifiersOverlay({ product, groups, onAdd, onClose }: {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {(g.values ?? []).map(v => {
                   const checked = (selected[g.id] ?? []).includes(v.id)
+                  const soldOut = v.is_sold_out === true
                   return (
-                    <button key={v.id} onClick={() => toggle(g.id, g.max_select, v.id)}
-                      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 8, cursor: 'pointer', textAlign: 'left', border: checked ? `2px solid ${AMBER}` : '1.5px solid #d1d5db', background: checked ? `${AMBER}08` : '#fff' }}>
+                    <button key={v.id} disabled={soldOut} onClick={() => { if (!soldOut) toggle(g.id, g.max_select, v.id) }}
+                      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 8, cursor: soldOut ? 'not-allowed' : 'pointer', textAlign: 'left', border: checked ? `2px solid ${AMBER}` : '1.5px solid #d1d5db', background: checked ? `${AMBER}08` : '#fff', opacity: soldOut ? 0.6 : 1 }}>
                       <span style={{ width: 16, height: 16, borderRadius: '50%', border: `2px solid ${checked ? AMBER : '#d1d5db'}`, background: checked ? AMBER : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                         {checked && <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#fff' }} />}
                       </span>
-                      <span style={{ flex: 1, fontFamily: F, fontSize: 13, color: '#111' }}>{v.name}</span>
-                      {v.price_delta !== 0 && <span style={{ fontFamily: MONO, fontSize: 12, color: '#4b5563' }}>{v.price_delta > 0 ? '+' : ''}{clp(v.price_delta)}</span>}
+                      <span style={{ flex: 1, fontFamily: F, fontSize: 13, color: '#111', textDecoration: soldOut ? 'line-through' : 'none' }}>{v.name}</span>
+                      {soldOut
+                        ? <span style={{ fontFamily: F, fontSize: 10.5, fontWeight: 800, color: '#ef4444', background: 'rgba(239,68,68,0.12)', borderRadius: 5, padding: '1px 6px' }}>Agotado</span>
+                        : (v.price_delta !== 0 && <span style={{ fontFamily: MONO, fontSize: 12, color: '#4b5563' }}>{v.price_delta > 0 ? '+' : ''}{clp(v.price_delta)}</span>)}
                     </button>
                   )
                 })}
