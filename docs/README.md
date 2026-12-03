@@ -6,6 +6,11 @@ Plataforma de cartas QR inteligentes para restaurantes en Chile. Cada local obti
 
 Proyecto de Jaime (Santiago, Chile). Producto B2B2C: se vende al restaurante, lo usa el comensal.
 
+## Rediseño en curso: app unificada
+
+Panel + POS en una sola app con menú tipo Notion y diseño blanco nuevo. **Todo lo decidido está en
+`docs/decisions/004-app-unificada.md`** y el prototipo aprobado en `docs/diseno/app-unificada-prototipo.html`.
+
 ## Stack
 
 - **Framework**: Next.js 16 + React 19 (App Router)

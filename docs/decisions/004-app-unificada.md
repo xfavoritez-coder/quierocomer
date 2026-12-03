@@ -3,6 +3,14 @@
 Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno/app-unificada-prototipo.html`
 (ábrelo en el navegador; es la versión 6 aprobada).
 
+> **Índice** · Qué se decidió · Secciones principales · Tema visual (rediseño total) · Cliente único (cookies,
+> unión, privacidad, ficha) · Mi carta por canal · Hallazgos · Recuperación · Reportes y Sugerencias · Inventario ·
+> Nombres reales · Módulos que quedan como hoy · Configuración general y por módulo · Mi perfil · Ideas de
+> Inventario · Detalles del prototipo · Checklist de implementación.
+>
+> **Estado (3 dic 2026): toda la propuesta está aprobada por el dueño.** Las secciones más abajo corrigen o
+> amplían las de más arriba; si hay contradicción, **manda la más reciente (la de más abajo)**.
+
 ## Qué se decidió
 - Un solo QuieroComer: panel y POS en la misma app, con un solo ingreso en `/entrar` (`/login` es de comensales).
 - **Menú lateral blanco tipo Notion**, acento amber (#F4A623 / POS #DE7C00). Grupos que se abren y contraen,
@@ -327,3 +335,49 @@ Mejoras:
 9. **Bodega central y traspasos** entre sucursales (Bodega ya tiene varios locales).
 10. Productos sin receta (bebidas embotelladas) se descuentan 1 a 1.
 11. Todo con el diseño nuevo; conteo cómodo desde el celular.
+
+## Detalles del prototipo que también son decisión
+- **Menú completo final** (de arriba abajo): bloque QuieroComer + sucursal · Buscar (Ctrl K) · Fijados (vacío hasta
+  que la persona fije algo) · **Inicio** · **Reportes** · *Operación*: Punto de venta, Repartidores · *Canales de
+  venta*: Pedidos WhatsApp, Tienda online, Menú digital, App · *Carta*: Mi carta · *Clientes*: Clientes, Loyalty ·
+  *Gestión*: Inventario, Finanzas, Más módulos · abajo: Configuración, Mi suscripción, Soporte · usuario.
+- Un título de grupo (Operación, Canales de venta…) se oculta si la persona no tiene ninguna sección de ese grupo.
+- **Inicio**: saludo, KPIs del día de la sucursal elegida (ventas, pedidos, ticket, mesas ocupadas) y avisos con
+  acceso directo (pedidos online por aceptar → POS, mesa que llamó al garzón → Llamar garzón).
+- **Loyalty** › Tarjeta, Miembros, Escanear, Notificaciones, Reportes (Miembros existe solo aquí).
+- **Más módulos**: lo no contratado no llena el menú; aparece aquí para conocerlo y activarlo.
+- **Locales sin todos los módulos**: el menú, las columnas de Mi carta, los orígenes de Clientes y las pestañas de
+  Reportes muestran solo lo activo (el prototipo tiene «Simular local: Solo tienda y POS»).
+- **POS**: igual que hoy. Pestañas Todos/Pedidos/Mesas con contadores; botón de eventos sin sincronizar; pantalla
+  completa (esconde el menú); cinta roja de caja abierta +24 h y ámbar «Falta abrir la caja»; en «Todas» las
+  tarjetas muestran la sucursal, Mesas pasa a resumen por sucursal y se esconde «Nuevo pedido»; garzón entra
+  directo a Mesas sin pestañas. Botones de Uber/PedidosYa dentro de la tarjeta (no en el pie, para que no se
+  apriete). Submenú: Caja y turnos, Historial de pedidos, Cocina (KDS), Tiempos de entrega (popover con
+  Delivery/Retiro/Repartidor y los minutos visibles en el menú), Configuración (Impresión, Pedidos, Sonido, Mesas).
+- **Quién ve qué (ejemplo base)**: Dueño todo; Administrador todo menos Mi suscripción; Cajero: Inicio, POS (Caja,
+  Historial, Cocina, Tiempos; sin Configuración del POS), Llamar garzón, Clientes, Cumpleaños, Satisfacción,
+  Loyalty (Tarjeta, Miembros, Escanear), pedidos de Tienda y WhatsApp, Seguimiento de repartidores; Garzón solo
+  POS › Mesas (sin buscador); Cocina solo KDS.
+- **Celular**: el menú pasa a cajón con la hamburguesa en la barra del POS, sin barra inferior.
+- **Escritorio**: menú contraíble a íconos (botón o tecla `[`); al contraer, los grupos se abren como flotantes.
+- **Ingreso**: una sola entrada en `/entrar` (correo + contraseña) → elegir sucursal → app. `/panel/login` y
+  `/pos/login` redirigen ahí. Cambio de usuario en la caja con PIN. El POS instalado sigue funcionando sin internet.
+- **Búsqueda Ctrl K**: pantallas y acciones (Nuevo pedido, Cerrar caja, Crear cupón, Configurar impresora).
+
+## Checklist de implementación (no olvidar)
+1. Tokens y componentes del diseño nuevo una sola vez; quitar modo oscuro del panel y CSS viejo.
+2. Layout único con el menú nuevo (selector de sucursal global, usuario, Ctrl K, contraer, cajón móvil).
+3. POS dentro del layout sin cambiar su diseño; sacar hamburguesa/logo/selector; rescatar «Dividir cuenta»
+   antes de borrar /pos/cobro; arreglar PrepAlertWatcher y el enlace a /pos/caja antigua.
+4. Login único `/entrar`, sesión validada (`panel_token`), PIN, permisos por rol aplicados en el servidor;
+   proteger /api/pos/* y /api/flujo/*.
+5. Configuración general + configuración por módulo; unificar horarios, métodos de pago y tiempos; Mi perfil.
+6. Mi carta por canal (visibilidad y precio por canal, ofertas por canal) — requiere cambio de datos.
+7. Clientes únicos: cookie en todos los canales (loyalty y WhatsApp incluidos), unión por correo/teléfono,
+   `guestId` en el link a tiendas con dominio propio, ficha con línea de tiempo, cupones usados, privacidad.
+8. Recuperación: separar encuesta y cupón, guardar respuestas al correo, estrellas/comentario, compras después.
+9. Reportes como sección grande + Sugerencias (reglas primero, IA después).
+10. Inventario con recetas unidas al stock, mermas, vencimientos, por comprar automático, compras → Finanzas.
+11. Finanzas e Inventario activos para todos (quitar `FINANCIAL_ALLOWED`).
+12. Limpiar pantallas viejas y huérfanas listadas en «Hallazgos».
+13. Revisar cada pantalla en escritorio y celular: nada oscuro, nada de CSS viejo, nada que se salga de su caja.
