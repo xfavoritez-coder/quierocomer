@@ -51,6 +51,11 @@ async function handle(req: NextRequest) {
 
   // base = "" en dominio propio (haruna.cl/checkout) o /ecommerce/<slug> en el principal.
   const checkoutFor = (base: string, q: string) => `${baseUrl}${base}/checkout?${q}`;
+  // Pago EXITOSO → directo al seguimiento (página liviana), sin el rodeo pesado por
+  // /checkout (que recargaba toda la tienda solo para mostrar "Confirmando…" y
+  // saltar). `pagado=1` le indica a /pedido que vacíe el carrito. El Purchase de
+  // Meta ya se dispara server-side (CAPI) en el handler, así que no se pierde.
+  const pedidoFor = (id: string) => `${baseUrl}/pedido/${id}?pagado=1`;
 
   // Pago no completado en el formulario de Webpay (no es falla de la pasarela):
   //  - "Anular compra" → Transbank devuelve TBK_TOKEN (sin token_ws).
@@ -82,7 +87,7 @@ async function handle(req: NextRequest) {
 
   // Si ya se confirmó antes, redirigir según su estado (idempotente)
   if (order.paymentStatus === "paid") {
-    return NextResponse.redirect(checkoutFor(base, `pago=exito&order=${order.id}`), 303);
+    return NextResponse.redirect(pedidoFor(order.id), 303);
   }
 
   const result = await webpayConfirm(tokenWs, webpaySettingsFor({ ecommerceConfig: order.restaurant.ecommerceConfig }));
@@ -116,7 +121,7 @@ async function handle(req: NextRequest) {
         if (order.source === "ecommerce") notifyNewEcommerceOrder({ id: order.id, restaurantId: order.restaurantId, customerName: order.customerName, total: order.total, orderType: order.orderType }).catch(() => {});
       }
     });
-    return NextResponse.redirect(checkoutFor(base, `pago=exito&order=${order.id}`), 303);
+    return NextResponse.redirect(pedidoFor(order.id), 303);
   }
 
   // Falló: puede ser rechazo real del banco (commit ok pero no autorizado, con
