@@ -1,0 +1,640 @@
+<title>QuieroComer unificado</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: la app que un restaurante usa todo el día
+   IDEA el POS de hoy, intacto, dentro de un menú blanco tipo Notion
+   PICTURE la app abierta en Punto de venta con el tablero real
+   COLOUR blanco del menú; el POS con sus propios tokens (crema #F5F4F1, amber #DE7C00, verde Listo)
+   TYPE Inter + IBM Plex Mono (como el POS)
+   LAYOUT laptop: menú 252px + POS + panel de propuesta; teléfono: el menú pasa a cajón, como la hamburguesa de hoy */
+:root{color-scheme:light;--side:#fff;--ink:#17160F;--ink2:#4C4A44;--ink3:#6B675F;--mute:#9a968d;--line:#ECEAE5;--hover:#F4F3F0;
+--bg:#F5F4F1;--surface:#fff;--pline:#D8D4CB;--amber:#DE7C00;--amber-press:#B86500;--amber-tint:#FBEED6;--amber-tint2:#FDF7EC;--qc:#F4A623;
+--green:#16A34A;--mono:'IBM Plex Mono',ui-monospace,monospace;--occ:#f59e0b;--bill:#3b82f6}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.app{display:flex;height:100%}
+.side{width:252px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;transition:width .18s;position:relative;z-index:20}
+.side.col{width:64px}
+.s-top{padding:12px 12px 8px;display:flex;flex-direction:column;gap:8px}
+.brand{display:flex;align-items:center;gap:9px;padding:4px}
+.logo{width:30px;height:30px;border-radius:9px;background:var(--qc);display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px;flex:none}
+.brand b{font-size:15px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.brand .tg{margin-left:auto;color:var(--mute);padding:6px;border-radius:8px}
+.brand .tg:hover{background:var(--hover);color:var(--ink)}
+.local{display:flex;align-items:center;gap:9px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;text-align:left;width:100%}
+.local:hover{background:var(--hover)}
+.av{width:26px;height:26px;border-radius:7px;color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center;flex:none}
+.av svg.i{width:15px;height:15px}
+.local small{display:block;color:var(--mute);font-size:11px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.local span{font-weight:600;font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.srch{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;background:var(--hover);color:var(--mute);width:100%;text-align:left;font-size:13px}
+.srch kbd{margin-left:auto;font:600 11px Inter;border:1px solid var(--line);background:#fff;border-radius:5px;padding:1px 5px}
+.s-nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
+.lbl{font-size:11.5px;font-weight:600;color:var(--mute);padding:12px 8px 4px}
+.it{display:flex;align-items:center;gap:10px;width:100%;padding:7px 9px;border-radius:8px;color:var(--ink2);font-weight:500;text-align:left;position:relative;white-space:nowrap}
+.it:hover{background:var(--hover);color:var(--ink)}
+.it.on{background:#FFF4DE;color:var(--ink);font-weight:600}
+.it.on svg.i{color:#B9740A}
+.it .chev{margin-left:auto;width:14px;height:14px;transition:transform .15s;color:var(--mute)}
+.it.open .chev{transform:rotate(90deg)}
+.it .bd{margin-left:auto;font:700 11px var(--mono);background:var(--qc);color:#1b1406;border-radius:99px;padding:1px 7px}
+.it .nw{margin-left:auto;font-size:10.5px;font-weight:700;color:#B9740A;background:#FFF4DE;border-radius:99px;padding:1px 7px}
+.it .lk{margin-left:auto;width:14px;height:14px;color:var(--mute)}
+.it.grp-on{color:var(--ink);font-weight:600}
+.it .mini{margin-left:auto;font-size:11.5px;color:var(--mute);font-weight:500}
+.sub{margin:2px 0 4px 18px;border-left:1px solid var(--line);padding-left:8px}
+.sub .it{padding:6px 9px;font-size:13.5px}
+.sub .it.on::before{content:"";position:absolute;left:-9px;top:7px;bottom:7px;width:2px;border-radius:2px;background:var(--qc)}
+.s-bot{border-top:1px solid var(--line);padding:8px 10px 10px}
+.me{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:9px;width:100%;text-align:left}
+.me:hover{background:var(--hover)}
+.ph{width:30px;height:30px;border-radius:99px;display:grid;place-items:center;font-weight:700;font-size:12px;flex:none;color:#fff}
+.me b{display:block;font-size:13px;font-weight:600;white-space:nowrap}
+.me small{color:var(--mute);font-size:11.5px}
+.side.col .hide-col{display:none!important}
+.side.col .it{justify-content:center;padding:9px 0}
+.side.col .srch,.side.col .local{justify-content:center;padding:8px 0}
+.side.col .brand{justify-content:center;flex-direction:column}
+.side.col .brand .tg{margin:0}
+.side.col .me{justify-content:center}
+.ws{display:flex;align-items:center;gap:10px;width:100%;padding:6px 8px;border-radius:10px;text-align:left}
+.ws:hover{background:var(--hover)}
+.ws .logo{width:32px;height:32px}
+.ws b{display:block;font-size:15px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
+.ws small{display:flex;align-items:center;gap:6px;color:var(--ink2);font-size:12.5px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden}
+.ws small span{overflow:hidden;text-overflow:ellipsis}
+.ws small svg.i{width:13px;height:13px;color:var(--mute)}
+.dot{width:8px;height:8px;border-radius:9px;flex:none}
+.hdr{position:relative;display:flex;align-items:center;gap:2px}
+.hdr .ws{flex:1;min-width:0}
+.hdr .tg{flex:none;color:var(--mute);padding:7px;border-radius:8px;display:none}
+.hdr:hover .tg,.hdr .tg:focus-visible,.side.col .hdr .tg{display:block}
+.hdr .tg:hover{background:var(--hover);color:var(--ink)}
+.hrow{display:flex;align-items:center;gap:8px;padding:4px}
+.hrow b{font-size:15px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.hrow .logo{width:28px;height:28px;font-size:14px}
+.hrow b{font-size:14.5px}
+.brow{font-weight:600;color:var(--ink)}
+.brow .chev2{width:14px;height:14px;color:var(--mute)}
+.chip{margin-left:auto;flex:none;display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:99px;padding:4px 6px 4px 9px;font-size:12.5px;font-weight:600;white-space:nowrap;max-width:100px}
+.chip span{overflow:hidden;text-overflow:ellipsis}
+.chip:hover{background:var(--hover)}
+.chip svg.i{width:13px;height:13px;color:var(--mute)}
+.hdr-c .tg{position:static;transform:none;opacity:1;margin-left:auto}
+.qcfoot{display:flex;align-items:center;gap:8px;padding:4px 8px 8px;color:var(--mute);font-size:12px;font-weight:600}
+.qcfoot .logo{width:20px;height:20px;border-radius:6px;font-size:11px}
+.qcfoot b{color:var(--ink);font-weight:800;font-size:13px}
+.side.col .hdr .tg{position:static;transform:none;opacity:1}
+.side.col .hdr{display:flex;flex-direction:column;align-items:center;gap:6px}
+.side.col .ws{justify-content:center;padding:4px}
+.fly .cur{display:flex;align-items:center;gap:10px;padding:8px 9px 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.fly .cur b{display:block;font-size:14px}
+.fly .cur small{color:var(--mute);font-size:12px;margin:0}
+.fly .it .ck{margin-left:6px;width:15px;height:15px;color:#B9740A}
+.fly .foot{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+.fly{position:fixed;z-index:70;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:6px;min-width:230px;max-height:80vh;overflow-y:auto}
+.fly .t{font-size:12px;font-weight:700;color:var(--mute);padding:6px 9px 4px}
+.fly .grp{font-size:11.5px;font-weight:700;color:var(--mute);padding:8px 9px 2px}
+.fly .it small{margin-left:auto;font:700 11px var(--mono);color:var(--mute)}
+.main{flex:1;display:flex;flex-direction:column;height:100%;background:var(--bg)}
+.pbar{height:54px;flex:none;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 14px;background:var(--surface);border-bottom:1px solid var(--pline);position:relative}
+.pbar .ham{position:absolute;left:12px;display:none;width:36px;height:36px;border:1px solid var(--pline);border-radius:9px;place-items:center}
+.pbar .right{position:absolute;right:14px;display:flex;gap:8px;align-items:center}
+.pbar .ttl{font-weight:700;font-size:15px}
+.tabs{display:flex;gap:2px}
+.tab{display:flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;font-weight:600;font-size:14.5px;color:var(--ink2)}
+.tab:hover{background:var(--amber-tint2)}
+.tab.on{background:var(--amber-tint2);color:var(--amber-press)}
+.tab .b{min-width:20px;height:20px;border-radius:99px;background:#1c1b19;color:#fff;font:700 11px var(--mono);display:inline-grid;place-items:center;padding:0 5px}
+.tab.on .b{background:var(--amber)}
+.pend{display:flex;align-items:center;gap:5px;font:700 12px var(--mono);color:var(--amber-press);background:var(--amber-tint);border-radius:99px;padding:4px 10px}
+.pend svg.i{width:13px;height:13px}
+.ribbon{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:9px 18px;flex:none;font-weight:700;font-size:13px}
+.ribbon svg.i{width:15px;height:15px}
+.ribbon.red{background:#FEF2F2;border-bottom:1px solid #FECACA;color:#B91C1C}
+.ribbon.amb{background:var(--amber-tint);color:var(--amber-press)}
+.ribbon button{border-radius:8px;padding:6px 14px;font-weight:700;color:#fff}
+.pscroll{flex:1;overflow-y:auto;padding:20px}
+.ptools{display:flex;justify-content:center;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+.psearch{display:flex;align-items:center;gap:8px;width:min(370px,100%);border:1px solid var(--pline);border-radius:10px;background:#fff;padding:8px 12px;color:var(--mute)}
+.picon{width:38px;height:38px;border:1px solid var(--pline);border-radius:10px;background:#fff;display:grid;place-items:center;color:var(--ink2)}
+.pnew{display:flex;align-items:center;gap:6px;border:1.5px solid #F2C27A;background:var(--amber-tint2);color:var(--amber-press);border-radius:10px;padding:0 14px;font-weight:700;height:38px}
+.pnew svg.i{width:15px;height:15px}
+.cards{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.oc{display:block;text-align:left;background:#fff;border:1px solid var(--pline);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.oc:hover{border-color:#C4BFB4}
+.oc .b{padding:14px 16px 12px}
+.oc .h{display:flex;align-items:baseline;gap:6px}
+.oc .h .num{color:var(--ink3);font-weight:600;flex:none}
+.oc .h b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oc .h .tot{margin-left:auto;font:700 16px var(--mono);flex:none}
+.oc .l{display:flex;align-items:center;gap:7px;margin-top:7px;color:var(--ink2);flex-wrap:wrap}
+.oc .l svg.i{width:15px;height:15px}
+.mt{font:600 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;border-radius:5px;background:#F1F0EC;color:var(--ink3)}
+.mt.salon{background:#F1ECFE;color:#7C5CD6}
+.mt.uber{background:#E6F6EC;color:#15803D}
+.pp{font:700 10px var(--mono);letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.pp.pay{border:1px solid #F7D3A1;color:#D97706}
+.pp.ok{background:#DCFCE7;color:#15803D}
+.oc .meta{color:var(--ink3);margin-top:7px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.oc .f{display:flex;align-items:center;gap:7px;padding:10px 16px;background:#F6EFE2;border-top:1px solid #EFE6D4;font-size:13px;white-space:nowrap}
+.oc .f svg.i{width:13px;height:13px;color:var(--ink3)}
+.oc .f.ready{background:#E7F1EC;border-color:#D5E7DC}
+.oc .f .st{font-weight:700;color:#D97706;display:flex;align-items:center;gap:6px}
+.oc .f.ready .st{color:var(--green)}
+.oc .f .st::before{content:"";width:7px;height:7px;border-radius:9px;background:currentColor}
+.oc .f .tm{font:600 12px var(--mono);color:var(--ink2)}
+.oc .f .gz{color:var(--ink2);font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
+.oc .f .go{margin-left:auto;background:var(--green);color:#fff;border-radius:9px;padding:7px 13px;font-weight:700;flex:none}
+.oc .f .go.dk{background:#4B5563}
+.oc .cr{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:10.5px;flex:none}
+.sectors{display:flex;gap:8px;justify-content:center;margin-bottom:14px}
+.sector{padding:8px 16px;border-radius:99px;background:#fff;box-shadow:0 0 0 1px var(--pline);font-weight:700;font-size:13.5px;color:var(--ink2)}
+.sector.on{background:#111;color:#fff;box-shadow:none}
+.floorwrap{background:#FAF9F7;border:1px solid var(--pline);border-radius:22px;padding:24px;max-width:880px;margin:0 auto}
+.floor{display:grid;grid-template-columns:repeat(auto-fill,108px);gap:20px;justify-content:center}
+.tb{width:108px;height:108px;border-radius:12px;border:1.5px solid var(--pline);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative}
+.tb.r{border-radius:999px}
+.tb .n{font-size:27px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.tb.occ{background:var(--occ);border-color:var(--occ);color:#fff;box-shadow:0 6px 16px rgba(245,158,11,.28)}
+.tb.bill{background:var(--bill);border-color:var(--bill);box-shadow:0 6px 16px rgba(59,130,246,.28)}
+.tb .p{background:#fff;color:#c46a00;border-radius:99px;font-size:11.5px;font-weight:800;padding:0 7px}
+.tb.bill .p{color:#1d4fb8}
+.tb .m{font-size:11.5px;font-weight:700}
+.tb .sp{position:absolute;top:-9px;right:-9px;width:28px;height:28px;border-radius:99px;background:#fff;border:1px solid var(--pline);display:grid;place-items:center;color:var(--ink2)}
+.tb .sp svg{width:14px;height:14px}
+.inner{max-width:1080px;margin:0 auto}
+.ihead{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.ihead .bk{width:40px;height:30px;border:1px solid var(--pline);border-radius:9px;background:#fff;display:grid;place-items:center;color:var(--ink2)}
+.ihead h2{margin:0;font-size:18px;font-weight:700;color:var(--ink3);letter-spacing:-.02em}
+.fbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--pline);border-radius:14px;padding:8px 10px;margin-bottom:16px}
+.fpill{display:flex;align-items:center;gap:6px;border:1px solid var(--pline);border-radius:99px;padding:5px 11px;font-weight:600;font-size:13px;background:#fff;white-space:nowrap}
+.fpill svg.i{width:13px;height:13px}
+.fpill.a{background:var(--amber-tint2);border-color:#F2D5A8}
+.fdate{flex:1;min-width:110px;display:flex;align-items:center;gap:6px;border:1px solid #E6E2D9;background:#FAF9F7;border-radius:8px;padding:6px 10px;font-size:13.5px}
+.rtabs{display:flex;gap:2px;background:#EFEDE8;border-radius:12px;padding:4px;margin-bottom:12px;overflow-x:auto}
+.rtabs button{padding:8px 13px;border-radius:9px;font-weight:600;color:var(--ink3);white-space:nowrap}
+.rtabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.eb{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);margin:22px 0 10px}
+.kc{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.k{background:#fff;border:1px solid var(--pline);border-radius:14px;padding:14px 16px;border-top:3px solid var(--c,#7c3aed)}
+.k small{font:600 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+.k b{display:block;font-size:22px;margin-top:4px;white-space:nowrap}
+.k em{font-style:normal;font-size:12px;color:var(--ink3)}
+.box2{background:#fff;border:1px solid var(--pline);border-radius:14px;padding:16px}
+.prow{display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid #EFEDE8}
+.prow:last-child{border-bottom:0}
+.prow .r{margin-left:auto;font:700 14px var(--mono);white-space:nowrap}
+button.prow{width:100%;text-align:left}
+button.prow:hover{background:#FAF9F7}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+.empty{display:grid;place-items:center;min-height:220px;color:var(--ink3);text-align:center}
+.cfgl{display:grid;gap:10px;max-width:490px;margin:0 auto}
+.cfgl button{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--pline);border-radius:14px;padding:14px 16px;text-align:left}
+.cfgl button:hover{border-color:#C4BFB4}
+.cfgl .e{font-size:22px;width:28px;text-align:center}
+.cfgl b{display:block;font-size:15px}
+.cfgl small{color:var(--ink2);font-size:12.5px}
+.cfgl .ch{margin-left:auto;color:var(--ink3)}
+.stepper{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.stp2{flex:1;min-width:130px;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--pline);border-radius:12px;padding:10px 12px;font-weight:600;font-size:13px}
+.stp2 .c{width:24px;height:24px;border-radius:99px;display:grid;place-items:center;font:700 12px var(--mono);background:#EFEDE8;flex:none}
+.stp2.d .c{background:var(--green);color:#fff}
+.stp2.now{border-color:var(--amber);background:var(--amber-tint2)}
+.stp2.now .c{background:var(--amber);color:#fff}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:9px;font-weight:600;font-size:13.5px;white-space:nowrap}
+.btn.pri{background:var(--amber);color:#fff}
+.btn.gh{border:1px solid var(--pline);background:#fff}
+.btn.sm{padding:5px 10px;font-size:12.5px}
+.btn.bad{color:#B91C1C}
+.gen h1{font-size:24px;letter-spacing:-.02em;margin:0 0 4px}
+.gen .lead{color:var(--ink2);margin:0 0 16px}
+.ph-lines div{height:12px;border-radius:6px;background:#EFEDE8;margin:10px 0}
+.from{margin-top:16px;padding:12px 14px;border:1px dashed var(--pline);border-radius:12px;color:var(--ink2);font-size:13px}
+.from code{font:600 12px var(--mono);background:#EFEDE8;padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.app.focus .side{display:none}
+.notes{width:400px;flex:none;border-left:1px solid var(--line);background:#fff;overflow-y:auto;padding:20px 22px 40px}
+.notes h2{font-size:20px;letter-spacing:-.02em;margin:0 0 6px;line-height:1.15}
+.notes h4{font-size:14px;margin:20px 0 6px}
+.notes p,.notes li{color:var(--ink2);font-size:13.5px}
+.notes ul,.notes ol{padding-left:18px;margin:6px 0}
+.notes li{margin:4px 0}
+.tree{font-size:13px;color:var(--ink2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tree div{padding:2px 0}
+.tree .g{font-weight:700;color:var(--ink);margin-top:8px}
+.tree .g:first-child{margin-top:0}
+.tree .s{padding-left:16px;color:var(--ink3)}
+.choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+.choice button{border:1px solid var(--line);border-radius:10px;padding:8px 10px;text-align:left;font-weight:600;font-size:13px}
+.choice button small{display:block;font-weight:400;color:var(--mute);font-size:11.5px}
+.choice button.on{border-color:var(--qc);background:#FFF4DE}
+.notes-tg{position:fixed;right:16px;bottom:16px;z-index:40;box-shadow:0 6px 20px rgba(0,0,0,.15);background:#fff;border:1px solid var(--line)}
+.ov{position:fixed;inset:0;z-index:80;background:rgba(15,15,16,.45);display:grid;place-items:start center;padding:9vh 16px 16px;overflow-y:auto}
+.box{width:min(540px,100%);background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.25);padding:20px}
+.box .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.box .hd h3{margin:0;font-size:19px;flex:1}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pal{width:min(560px,100%);background:#fff;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.25);overflow:hidden}
+.pal input{width:100%;border:0;border-bottom:1px solid var(--line);padding:15px 16px;font-size:16px;outline:none}
+.pal .res{max-height:50vh;overflow-y:auto;padding:6px}
+.pal .it small{margin-left:auto;color:var(--mute);font-size:12px}
+.pal .it.sel{background:var(--hover);color:var(--ink)}
+.staff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.staff button{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;align-items:center;gap:10px;text-align:left}
+.staff button:hover{background:var(--hover)}
+.staff small{display:block;color:var(--mute);font-size:12px}
+.dots{display:flex;gap:12px;justify-content:center;margin:14px 0}
+.dots i{width:13px;height:13px;border-radius:99px;border:2px solid var(--mute)}
+.dots i.f{background:var(--qc);border-color:var(--qc)}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:10px;justify-content:center}
+.pad button{height:56px;border-radius:14px;background:var(--hover);font-size:20px;font-weight:600}
+.tsel{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.tsel b{flex:1}
+.tsel select{border:1px solid var(--pline);border-radius:9px;padding:7px 10px;background:#fff;font-size:15px}
+.login{position:fixed;inset:0;z-index:90;background:var(--bg);display:grid;place-items:center;padding:16px}
+.lg{width:min(400px,100%);background:#fff;border:1px solid var(--line);border-radius:18px;padding:28px}
+.lg .url{font:600 12px var(--mono);color:var(--mute);margin-bottom:18px}
+.lg label{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}
+.lg input{width:100%;font-size:16px;padding:11px 12px;border:1px solid var(--pline);border-radius:10px}
+.lg .btn{width:100%;justify-content:center;margin-top:18px;padding:12px;background:var(--qc);color:#1b1406}
+.lg .loc{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px;text-align:left}
+.lg .loc:hover{border-color:var(--qc);background:#FFF4DE}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:95;max-width:90vw}
+@media(max-width:1180px){.notes{position:fixed;right:0;top:0;bottom:0;z-index:50;box-shadow:-12px 0 40px rgba(0,0,0,.15);width:min(400px,92vw)}}
+@media(max-width:860px){.split{grid-template-columns:minmax(0,1fr)}.split>.side-detail{display:none}}
+
+@media(max-width:760px){
+.side{position:fixed;left:0;top:0;bottom:0;transform:translateX(-102%);transition:transform .2s;width:272px!important;box-shadow:0 0 40px rgba(0,0,0,.2)}
+.side.mob{transform:none}
+.side .tg{display:none}
+.pbar{justify-content:flex-end;padding-left:56px}
+.pbar .ham{display:grid}
+.pbar .right .hide-m{display:none}
+.tab{padding:7px 10px;font-size:13.5px}
+.pscroll{padding:14px 14px 80px}
+.cards{grid-template-columns:minmax(0,1fr)}
+.floorwrap{padding:14px}
+.floor{grid-template-columns:repeat(auto-fill,82px);gap:12px}
+.tb{width:82px;height:82px}
+.tb .n{font-size:21px}
+}
+</style>
+
+<div class="app" id="app">
+  <aside class="side" id="side"></aside>
+  <div class="main" id="main"></div>
+  <aside class="notes" id="notes"></aside>
+</div>
+<button class="btn notes-tg" id="notesTg" data-a="notes"></button>
+<div class="ov" id="ov" hidden></div>
+<div class="login" id="login" hidden><div class="lg" id="lgBox"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const P={home:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',receipt:'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6',utensils:'M7 3v8a2 2 0 0 0 2 2v8M5 3v5a2 2 0 0 0 4 0V3M17 3c-2 0-3 3-3 6s1 4 3 4v8',qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2',users:'M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 20v-1a4 4 0 0 0-3-3.8M16 3.2a4 4 0 0 1 0 7.6',gift:'M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8S10 3 7.5 4.5 9 8 12 8m0 0s2-5 4.5-3.5S15 8 12 8',bike:'M5.5 17.5a3 3 0 1 0 0-.1M18.5 17.5a3 3 0 1 0 0-.1M5.5 17.5l4-8h5l4 8M9.5 9.5 8 6H6M14.5 9.5l-2.5 8',box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',trend:'M3 17l6-6 4 4 8-8M15 7h6v6',phone:'M7 2h10v20H7zM11 18h2',chat:'M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z',settings:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4',card:'M2 5h20v14H2zM2 10h20',help:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01',search:'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3',chev:'M9 6l6 6-6 6',down:'M7 10l5 5 5-5',back:'M15 18l-6-6 6-6',panel:'M3 4h18v16H3zM9 4v16',expand:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',plus:'M12 5v14M5 12h14',menu:'M4 6h16M4 12h16M4 18h16',x:'M6 6l12 12M18 6 6 18',store:'M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 0 0 3.4 0',file:'M14 3H6v18h12V7zM14 3v4h4',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',cash:'M2 6h20v12H2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',pin:'M12 22s7-6.3 7-12a7 7 0 0 0-14 0c0 5.7 7 12 7 12zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4',scissors:'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12',person:'M16 20v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8'};
+const ic=(n,c)=>`<svg class="i ${c||''}" viewBox="0 0 24 24"><path d="${P[n]}"/></svg>`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const fmt=n=>'$'+Math.round(n).toLocaleString('es-CL');
+const $=id=>document.getElementById(id);
+
+// ── Arquitectura del menú ─────────────────────────────────────────────
+const POS_SUB=[
+ {id:'pos-caja',label:'Caja y turnos',from:'Menú del POS › Caja'},
+ {id:'pos-hist',label:'Historial de pedidos',from:'Menú del POS › Historial pedidos'},
+ {id:'pos-rep',label:'Reportes',from:'Menú del POS › Reportes'},
+ {id:'pos-kds',label:'Cocina (KDS)',from:'Menú del POS › KDS'},
+ {id:'pos-tiempos',label:'Tiempos de entrega',from:'Arriba del menú del POS',act:'times'},
+ {id:'pos-cfg',label:'Configuración',from:'Menú del POS › Configuración'}];
+const NAV=[
+ {id:'inicio',label:'Inicio',icon:'home',from:'/panel (Dashboard)'},
+ {sec:'Operación'},
+ {id:'pos',label:'Punto de venta',icon:'receipt',badge:'9',from:'/pos',items:POS_SUB},
+ {id:'delivery',label:'Delivery',icon:'bike',items:[
+  {id:'seguimiento',label:'Seguimiento en vivo',from:'/panel/centro-pedidos/seguimiento'},
+  {id:'repartidores',label:'Repartidores',from:'/panel/centro-pedidos/repartidores'},
+  {id:'saldo',label:'Saldo para delivery',from:'/panel/centro-pedidos/saldo'}]},
+ {sec:'Ventas online'},
+ {id:'online',label:'Tienda online',icon:'store',items:[
+  {id:'tiendaped',label:'Pedidos',from:'/panel/ecommerce/pedidos'},
+  {id:'cupones',label:'Cupones',from:'/panel/ecommerce/cupones'},
+  {id:'paginas',label:'Páginas',from:'/panel/ecommerce/paginas'},
+  {id:'encuestas',label:'Encuestas',from:'/panel/ecommerce/encuestas'},
+  {id:'tiendacfg',label:'Configuración',from:'/panel/ecommerce/configuracion'}]},
+ {id:'whatsapp',label:'Pedidos WhatsApp',icon:'chat',items:[
+  {id:'wsped',label:'Pedidos',from:'/panel/pedir-online/pedidos'},
+  {id:'wscfg',label:'Configuración',from:'/panel/pedir-online'}]},
+ {sec:'Carta'},
+ {id:'productos',label:'Productos',icon:'utensils',items:[
+  {id:'micarta',label:'Mi carta',from:'/panel/menus y Carta del POS'},
+  {id:'multicarta',label:'Multi-carta',from:'/panel/menus?tab=multimenu'},
+  {id:'ofertas',label:'Ofertas',from:'/panel/menus?tab=ofertas'},
+  {id:'acomp',label:'Acompañamientos',from:'/panel/ecommerce/acompanamientos'}]},
+ {id:'cartaqr',label:'Carta QR',icon:'qr',items:[
+  {id:'qranalytics',label:'Analytics',from:'/panel/analytics'},
+  {id:'llamados',label:'Llamar garzón',from:'/panel/garzon'},
+  {id:'fila',label:'Fila virtual',from:'/panel/gestion-fila'},
+  {id:'anuncios',label:'Anuncios',from:'/panel/anuncios'},
+  {id:'exportar',label:'Exportar carta PDF',from:'/panel/exportar'},
+  {id:'genqr',label:'Generar QR',from:'/panel/qr'},
+  {id:'qrajustes',label:'Ajustes',from:'/panel/ajustes'}]},
+ {sec:'Clientes'},
+ {id:'clientes',label:'Clientes',icon:'users',items:[
+  {id:'clientestodos',label:'Todos los clientes',from:'Clientes de la tienda y de WhatsApp'},
+  {id:'cumple',label:'Cumpleaños',from:'/panel/clientes'},
+  {id:'valoraciones',label:'Valoraciones',from:'/panel/valoraciones'}]},
+ {id:'loyalty',label:'Loyalty',icon:'gift',isNew:1,items:[
+  {id:'tarjeta',label:'Tarjeta',from:'/panel/loyalty/tarjeta'},
+  {id:'miembros',label:'Miembros',from:'/panel/loyalty/miembros'},
+  {id:'escanear',label:'Escanear',from:'/panel/loyalty/escanear'},
+  {id:'lnotif',label:'Notificaciones',from:'/panel/loyalty/notificaciones'}]},
+ {sec:'Gestión'},
+ {id:'inventario',label:'Inventario',icon:'box',plan:1,items:[{id:'stock',label:'Stock',from:'/panel/bodega'}]},
+ {id:'finanzas',label:'Finanzas',icon:'trend',items:[
+  {id:'flujo',label:'Flujo de caja',from:'/panel/administracion/flujo'},
+  {id:'conciliacion',label:'Conciliación bancaria',from:'/panel/administracion/conciliacion'}]},
+ {id:'app',label:'App',icon:'phone',items:[
+  {id:'appres',label:'Resumen',from:'/panel/app'},
+  {id:'appnot',label:'Notificaciones',from:'/panel/app/notificaciones'}]}];
+const BOTTOM=[
+ {id:'config',label:'Configuración',icon:'settings',items:[
+  {id:'general',label:'General',from:'/panel/configuracion/general'},
+  {id:'usuarios',label:'Usuarios y permisos',from:'/panel/usuarios + Usuarios del POS'}]},
+ {id:'suscripcion',label:'Mi suscripción',icon:'card',from:'/panel/suscripcion'},
+ {id:'soporte',label:'Soporte',icon:'help',from:'/panel/ayuda'}];
+const ALL=[...NAV,...BOTTOM];
+const flat=[];ALL.forEach(g=>{if(g.sec)return;flat.push({...g,g:null});if(g.items)g.items.forEach(i=>flat.push({...i,g}))});
+const byId=Object.fromEntries(flat.map(i=>[i.id,i]));
+
+const BRANDS=[{brand:'Raíz Cocina Vegana',ini:'RC',col:'#14532d',items:[['Providencia',8],['Ñuñoa',2]]},{brand:'Horus Vegan',ini:'HV',col:'#7c2d12',items:[['Las Condes',1]]}];
+const brandOf=b=>BRANDS.find(x=>x.items.some(i=>i[0]===b))||BRANDS.find(x=>b==='Todas '+x.brand);
+const ROLES={dueno:{n:'Dueña',who:'Javiera Muñoz',em:'javiera@raiz.cl',ini:'JM',col:'#18181b',d:'Ve todo'},admin:{n:'Administrador',who:'Rodrigo Pérez',em:'rodrigo@raiz.cl',ini:'RP',col:'#7c3aed',d:'Todo menos suscripción'},cajero:{n:'Cajera',who:'Daniela Soto',em:'daniela@raiz.cl',ini:'DS',col:'#0f9d6e',d:'POS, clientes y loyalty'},garzon:{n:'Garzón',who:'Matías Rojas',em:'matias@raiz.cl',ini:'MR',col:'#f59e0b',d:'Solo mesas'}};
+const CAN={garzon:['pos'],cajero:['inicio','pos','pos-caja','pos-hist','pos-kds','pos-tiempos','llamados','clientestodos','cumple','miembros','escanear','tarjeta','tiendaped','wsped','seguimiento']};
+const can=id=>S.role==='dueno'||(S.role==='admin'?id!=='suscripcion':CAN[S.role].includes(id));
+
+let S={page:'pos',tab:'todos',open:{pos:1},col:false,role:'dueno',branch:'Providencia',focus:false,notes:true,mob:false,sector:'Salón',rep:'Resumen',cfg:null,pinned:['micarta','miembros','cupones'],times:{Delivery:45,Retiro:20,Repartidor:15},cajaOpen:true};
+try{const s=JSON.parse(localStorage.getItem('qcu3')||'null');if(s)S={...S,col:!!s.col,notes:s.notes!==false}}catch(e){}
+if(innerWidth<1180)S.notes=false;
+const save=()=>{try{localStorage.setItem('qcu3',JSON.stringify({col:S.col,notes:S.notes}))}catch(e){}};
+const isAll=()=>S.branch.startsWith('Todas');
+const inPos=()=>S.page==='pos'||S.page.startsWith('pos-');
+let toastT;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
+
+// ── Menú lateral ──────────────────────────────────────────────────────
+function itemBtn(i,on,icon){return `<button class="it${on?' on':''}" ${i.act?`data-a="${i.act}"`:`data-go="${i.id}"`} title="${esc(i.label)}">${icon?ic(icon):''}<span class="hide-col">${esc(i.label)}</span>${i.badge?`<span class="bd hide-col">${i.badge}</span>`:''}${i.act==='times'?`<span class="mini hide-col">${S.times.Delivery}' · ${S.times.Retiro}'</span>`:''}</button>`}
+const visItems=g=>g.items.filter(i=>can(i.id));
+function groupHtml(g){
+ if(g.sec)return `<div class="lbl hide-col">${g.sec}</div>`;
+ if(!g.items)return can(g.id)?itemBtn(g,S.page===g.id,g.icon):'';
+ if(g.plan)return S.role==='dueno'?`<button class="it" data-a="plan" title="${g.label}">${ic(g.icon)}<span class="hide-col">${g.label}</span><svg class="i lk hide-col" viewBox="0 0 24 24"><path d="${P.lock}"/></svg></button>`:'';
+ const vis=visItems(g);
+ if(g.id==='pos'){
+  if(!can('pos'))return'';const on=S.page==='pos';const sub=vis.length&&S.open.pos&&inPos()&&!S.col;
+  let h=`<button class="it${on||(inPos()&&S.col)?' on':''}${inPos()&&!on?' grp-on':''}" data-grp="pos" title="Punto de venta">${ic(g.icon)}<span class="hide-col">Punto de venta</span><span class="bd hide-col">${g.badge}</span></button>`;
+  if(sub)h+=`<div class="sub">${vis.map(i=>itemBtn(i,S.page===i.id)).join('')}</div>`;return h}
+ if(!vis.length)return'';
+ const hasOn=vis.some(i=>i.id===S.page),open=S.open[g.id];
+ let h=`<button class="it${open?' open':''}${hasOn?' grp-on':''}${hasOn&&S.col?' on':''}" data-grp="${g.id}" title="${esc(g.label)}">${ic(g.icon)}<span class="hide-col">${esc(g.label)}</span>${g.isNew?`<span class="nw hide-col">Nuevo</span>`:`<svg class="i chev hide-col" viewBox="0 0 24 24"><path d="${P.chev}"/></svg>`}</button>`;
+ if(open&&!S.col)h+=`<div class="sub">${vis.map(i=>itemBtn(i,S.page===i.id)).join('')}</div>`;
+ return h}
+function localBtn(){const b=brandOf(S.branch);const all=S.branch==='Todas las sucursales';
+ return `<button class="local" data-a="branch" title="Cambiar sucursal">${all?`<div class="av" style="background:var(--ink)">${ic('store')}</div>`:`<div class="av" style="background:${b.col}">${b.ini}</div>`}<div class="hide-col" style="flex:1;min-width:0"><small>${all?'Sucursal':S.branch.startsWith('Todas ')?'Todas las sucursales de':esc(b.brand)}</small><span>${all?'Todas':S.branch.startsWith('Todas ')?esc(b.brand):esc(S.branch)}</span></div>${ic('down','hide-col')}</button>`}
+function navBody(){let out='',lbl='',buf='';const flush=()=>{if(buf)out+=lbl+buf;buf=''};NAV.slice(1).forEach(g=>{if(g.sec){flush();lbl=groupHtml(g)}else buf+=groupHtml(g)});flush();return out}
+function headHtml(){const b=brandOf(S.branch);const all=S.branch==='Todas las sucursales';
+ const name=all?'Todas las sucursales':S.branch.startsWith('Todas ')?'Todas · '+b.brand:S.branch;
+ const sub=all?'':S.branch.startsWith('Todas ')?'':b.brand;
+ const dot=`<i class="dot" style="background:${all?'var(--ink)':b.col}"></i>`;
+ const tg=`<button class="tg" data-a="col" title="Esconder menú ([)">${ic('panel')}</button>`;
+ if(S.col)return `<div class="hdr"><button class="ws" data-a="branch" title="QuieroComer · ${esc(name)}"><div class="logo">Q</div></button>${tg}</div>`;
+ return `<div class="hdr"><button class="ws" data-a="branch" title="Cambiar sucursal"><div class="logo">Q</div><div style="flex:1;min-width:0"><b>QuieroComer</b><small>${dot}<span>${esc(all?'Todas las sucursales':S.branch.startsWith('Todas ')?'Todas · '+b.brand:S.branch)}</span>${ic('down')}</small></div></button>${tg}</div>`}
+function renderSide(){
+ const r=ROLES[S.role];const pins=S.pinned.filter(can).map(id=>byId[id]);
+ $('side').className='side'+(S.col?' col':'')+(S.mob?' mob':'');
+ $('side').innerHTML=`<div class="s-top">${headHtml()}
+  ${S.role==='garzon'?'':`<button class="srch" data-a="pal" title="Buscar (Ctrl K)">${ic('search')}<span class="hide-col">Buscar o ir a…</span><kbd class="hide-col">Ctrl K</kbd></button>`}</div>
+ <nav class="s-nav">${groupHtml(NAV[0])}
+  ${pins.length?`<div class="lbl hide-col">Fijados</div>${pins.map(i=>itemBtn(i,S.page===i.id,i.g?i.g.icon:'file')).join('')}`:''}
+  ${navBody()}<div style="height:10px"></div>${BOTTOM.map(groupHtml).join('')}</nav>
+ <div class="s-bot"><button class="me" data-a="me" title="Tu usuario"><div class="ph" style="background:${r.col}">${r.ini}</div><div class="hide-col" style="flex:1;min-width:0"><b>${r.who}</b><small>${r.n}</small></div>${ic('down','hide-col')}</button></div>`}
+
+// ── POS: datos de ejemplo ─────────────────────────────────────────────
+const ORD=[
+ {mesa:8,pers:2,t:'01:55 a. m.',items:1,total:4900,paid:0,st:'ord',tm:'19h 27m',gz:'',br:'Providencia'},
+ {n:5555,who:'Andrés Araya',type:'RETIRO',ad:'Retiro en local',t:'02:40 a. m.',items:2,total:13800,paid:1,st:'ready',tm:'00:42:14',br:'Providencia',online:1},
+ {mesa:2,pers:4,t:'02:26 a. m.',items:2,total:19480,paid:0,st:'ord',tm:'1h 56m',gz:'Camila',br:'Providencia'},
+ {mesa:1,pers:4,t:'02:24 a. m.',items:2,total:18500,paid:0,st:'ord',tm:'1h 58m',gz:'Camila',br:'Providencia'},
+ {n:5553,who:'Francisca Castillo',type:'DELIVERY',ad:'Grecia 3725, Providencia',t:'02:23 a. m.',items:1,total:9390,paid:1,st:'prep',tm:'00:18:40',br:'Providencia',couriers:1,online:1},
+ {mesa:5,pers:5,t:'02:22 a. m.',items:1,total:6900,paid:0,st:'ord',tm:'2h 0m',gz:'Camila',br:'Providencia'},
+ {mesa:10,pers:3,t:'02:11 a. m.',items:1,total:10390,paid:0,st:'ord',tm:'2h 11m',gz:'Matías',br:'Providencia'},
+ {n:5554,who:'Francisca C.',type:'DELIVERY',uber:1,ad:'Grecia 3215, Providencia',t:'02:07 a. m.',items:1,total:12980,paid:1,st:'prep',tm:'00:15:14',br:'Providencia',online:1},
+ {n:3120,who:'Paula Herrera',type:'DELIVERY',ad:'Irarrázaval 2930, Ñuñoa',t:'02:15 a. m.',items:3,total:24600,paid:1,st:'prep',tm:'00:09:02',br:'Ñuñoa',online:1},
+ {mesa:4,pers:2,t:'02:01 a. m.',items:2,total:15800,paid:0,st:'ord',tm:'1h 05m',gz:'Rocío',br:'Ñuñoa'},
+ {n:880,who:'Joaquín Vidal',type:'RETIRO',ad:'Retiro en local',t:'02:30 a. m.',items:1,total:8900,paid:1,st:'prep',tm:'00:05:40',br:'Las Condes',online:1}];
+const TABLES={Salón:[[1,'occ',4,'1h 58'],[2,'occ',4,'1h 56'],[3,'',0],[4,'r',0],[5,'occ',5,'2h 0'],[6,'r',0],[7,'',0],[8,'occ',2,'19h 27'],[9,'sp',0],[10,'bill r',3,'2h 11']],Terraza:[[11,'',0],[12,'',0],[13,'r',0],[14,'',0]]};
+const inBranch=o=>S.branch==='Todas las sucursales'||o.br===S.branch||(S.branch.startsWith('Todas ')&&brandOf(o.br)===brandOf(S.branch));
+
+// ── POS: pantallas con el diseño de hoy ──────────────────────────────
+function card(o,i){const mesa=o.mesa!=null;const ready=o.st==='ready';
+ const stl=mesa?'Ordenando':ready?'Listo':'En preparación';
+ return `<button class="oc" data-ord="${i}"><div class="b"><div class="h">${mesa?`<b>Mesa ${o.mesa}</b>`:`<span class="num">#${o.n}</span><b>${esc(o.who)}</b>`}<span class="tot">${fmt(o.total)}</span></div>${o.couriers?`<div class="l" style="margin-top:8px"><span class="cr" style="background:#000">Uber</span><span class="cr" style="background:#E11D48">P</span><span style="color:var(--ink3);font-size:12.5px">Pedir repartidor</span></div>`:''}
+ <div class="l">${mesa?`<span class="mt salon">Salón</span>${ic('person')}<b>${o.pers}</b>`:`<span class="mt">${o.type}</span>${o.uber?'<span class="mt uber">UberEats</span>':''}${o.type==='DELIVERY'?ic('pin'):''}<span>${esc(o.ad)}</span>`}${isAll()?`<span class="mt">${o.br}</span>`:''}</div>
+ <div class="meta">${o.t} · ${o.items} ${o.items>1?'ítems':'ítem'} <span class="pp ${o.paid?'ok':'pay'}">${o.paid?'Pagado':'Por pagar'}</span></div></div>
+ <div class="f ${ready?'ready':''}"><span class="st">${stl}</span>${mesa?'':ic('clock')}<span class="tm">${o.tm}</span>${o.gz?`<span class="gz">· ${o.gz}</span>`:''}
+ ${ready?`<span class="go dk">Entregado →</span>`:`<span class="go">Listo →</span>`}</div></button>`}
+function board(){const list=ORD.map((o,i)=>[o,i]).filter(([o])=>inBranch(o)&&(S.tab!=='pedidos'||o.online));
+ return `<div class="ptools"><div class="psearch">${ic('search')}Buscar pedido…</div><button class="picon" data-a="vista" title="Vista y orden">${ic('sliders')}</button>${isAll()?'':`<button class="pnew" data-a="new">${ic('plus')}Nuevo pedido</button>`}</div>
+ <div class="cards">${list.map(([o,i])=>card(o,i)).join('')||'<div class="empty">No hay pedidos activos.</div>'}</div>`}
+function mesas(){
+ if(isAll())return `<div class="kc" style="max-width:760px;margin:0 auto 14px"><div class="k" style="--c:#8b5cf6"><small>Mesas ocupadas</small><b>7</b></div><div class="k" style="--c:#16a34a"><small>Venta en mesa</small><b>${fmt(91770)}</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(13110)}</b></div></div>
+  <div style="max-width:760px;margin:0 auto;display:grid;gap:10px">${[['Providencia',6,75970],['Ñuñoa',1,15800],['Las Condes',0,0]].map(([b,n,t])=>`<div class="box2"><div class="prow" style="border:0;padding:0"><b>${b}</b><span class="pp ${n?'pay':''}" style="${n?'':'color:var(--ink3)'}">${n} ${n===1?'mesa':'mesas'}</span><span class="r">${n?fmt(t):''}</span></div></div>`).join('')}</div>`;
+ return `<div class="sectors">${Object.keys(TABLES).map(s=>`<button class="sector${S.sector===s?' on':''}" data-sector="${s}">${s}</button>`).join('')}</div>
+ <div class="floorwrap"><div class="floor">${TABLES[S.sector].map(([n,c,p,t])=>`<button class="tb ${c.includes('r')?'r':''} ${c.includes('occ')||c.includes('bill')?'occ':''} ${c.includes('bill')?'bill':''}" data-mesa="${S.sector}:${n}"><span class="n">${n}</span>${p?`<span class="p">${p} pers</span><span class="m">${t}</span>`:''}${c.includes('sp')?`<span class="sp" title="Dividir">${ic('scissors')}</span>`:''}</button>`).join('')}</div></div>`}
+const ihead=t=>`<div class="ihead"><button class="bk" data-go="pos" title="Volver a los pedidos">${ic('back')}</button><h2>${t}</h2></div>`;
+const datebar=extra=>`<div class="fbar"><span class="fpill a">${ic('clock')}Hoy ${ic('down')}</span><span class="fdate">3 dic 2026</span>→<span class="fdate">3 dic 2026</span>${extra||''}</div>`;
+const CFG=[['🖨️','Impresión','Agente, configuración de papel e impresora',[['Modo de impresión','Automática, manual o desactivada'],['Impresora de caja','Predeterminada de Windows, por nombre o por IP'],['Impresora de cocina','La misma de caja u otra'],['Ancho del papel y copias','58 u 80 mm · 1 o 2 copias'],['Agente de impresión','Descargar, token y desinstalar']]],
+ ['🛒','Pedidos','Modo POS, canales y comportamiento de pedidos',[['Vista del tablero','Lista o agrupado por estado'],['Auto-entregar retiro',''],['Pedir nombre en venta rápida',''],['Uber Direct y PedidosYa','Botones en las tarjetas'],['Cliente paga cargo de servicio',''],['Avisar pedidos abiertos al cerrar caja',''],['Botón «Listo» en mesas',''],['Auto-aceptar Uber Eats',''],['Alertas de retiro','En preparación y sin retirar'],['Métodos de pago','Efectivo, tarjetas, transferencia y propios'],['Carta compartida','Vender productos de otro local']]],
+ ['🔗','Integración Toteat','Webhook y token de conexión con tu POS',[['URL del webhook',''],['Token',''],['Pedido de prueba',''],['Nombres de las mesas','']]],
+ ['🔊','Sonido','Aviso sonoro al llegar un pedido',[['Sonido de pedidos','Activado'],['Tipo de sonido','Campana'],['¿Qué pedidos suenan?','Delivery, retiro, mesa, Uber Eats, Toteat, otros']]],
+ ['🪑','Mesas','Crear y configurar mesas del salón',[['Sectores','Salón, Terraza'],['Crear mesas','Cantidad, sector y prefijo'],['Plano del salón','Mover mesas y elegir forma']]],
+ ['👤','Usuarios','Garzones, cajeros y permisos',[['Abre Configuración › Usuarios y permisos','Una sola lista de equipo para panel y POS, con PIN']]]];
+const POSP={
+ pos:()=>S.tab==='mesas'||S.role==='garzon'?mesas():board(),
+ 'pos-caja':()=>`<div class="inner" style="max-width:820px">${ihead('Caja')}${isAll()?'<div class="box2">Elige una sucursal en el menú para ver su caja.</div>':`
+  <div class="stepper">${[['Abrir turno','d'],['Abrir caja',S.cajaOpen?'d':'now'],['Cerrar caja',S.cajaOpen?'now':''],['Cerrar turno','']].map(([a,c],i)=>`<div class="stp2 ${c}"><span class="c">${c==='d'?'✓':i+1}</span>${a}</div>`).join('')}</div>
+  <div class="box2"><div class="prow"><b>Turno de Daniela</b><span style="color:var(--ink3);margin-left:auto">desde 11:00</span><button class="btn gh sm" data-a="cierres">Historial</button></div>
+  <div class="eb">Ventas del turno · 38 cuentas</div>${[['Efectivo',412300],['Débito',286500],['Crédito',198200],['Transferencia',74100],['Webpay',53400],['Propinas',61200]].map(([k,v])=>`<div class="prow">${k}<span class="r">${fmt(v)}</span></div>`).join('')}<div class="prow"><b>Total ventas</b><span class="r">${fmt(1085700)}</span></div>
+  <div class="eb">Arqueo de efectivo</div><div class="prow">Efectivo esperado<span class="r">${fmt(462300)}</span></div><div class="prow">Efectivo contado<span class="r" style="color:var(--ink3)">—</span></div>
+  <div class="acts"><button class="btn pri" data-a="caja">${S.cajaOpen?'Cerrar caja':'Abrir caja'}</button></div></div>`}</div>`,
+ 'pos-hist':()=>`<div class="inner">${ihead('Historial de pedidos')}<div class="split"><div>${datebar(`<span class="fpill">Todo tipo ${ic('down')}</span><span class="fpill">Todo pago ${ic('down')}</span>`)}
+  <div class="box2">${[[5552,'Mesa 3','SALÓN',38900,'01:05','Débito'],[5551,'Daniela M.','DELIVERY',21400,'00:51','Webpay'],[5550,'Venta rápida #40','RETIRO',7900,'00:40','Efectivo'],[5549,'Uber Eats #9C1','DELIVERY',18300,'00:22','Uber Eats']].map(([n,w,t,m,h,p])=>`<button class="prow" data-past="${n}"><span style="color:var(--ink3)">#${n}</span><b>${w}</b><span class="mt">${t}</span><span style="color:var(--ink3);font-size:12.5px">${h} · ${p}</span><span class="r">${fmt(m)}</span></button>`).join('')}</div></div>
+  <div class="box2 empty side-detail">${ic('clock')}<br>Selecciona un pedido</div></div></div>`,
+ 'pos-rep':()=>{const tabs=['Resumen','Delivery','Mesa','Platos','Clientes','Recuperación','Comportamiento','Satisfacción'];
+  return `<div class="inner">${ihead('Reportes')}<div class="rtabs">${tabs.map(t=>`<button class="${S.rep===t?'on':''}" data-rep="${t}">${t}</button>`).join('')}</div>${datebar()}
+  ${S.rep==='Resumen'?`<div class="eb">Resumen del día</div><div class="k" style="--c:#7c3aed;margin-bottom:10px"><small>Ingresos del día</small><b>${fmt(1284500)}</b></div>
+  <div class="kc"><div class="k" style="--c:#16a34a"><small>Venta del día</small><b>${fmt(1198100)}</b><em>IVA inc.</em></div><div class="k" style="--c:#3b82f6"><small>Delivery</small><b>${fmt(86400)}</b><em>Fee de reparto</em></div><div class="k" style="--c:#DE7C00"><small>Pedidos</small><b>86</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(14935)}</b><em>Por pedido</em></div></div>
+  <div class="eb">Desglose</div><div class="box2">${[['Mesa',512000],['Delivery',398300],['Retiro',236200],['Venta rápida',138000]].map(([k,v])=>`<div class="prow">${k}<span class="r">${fmt(v)}</span></div>`).join('')}</div>`:`<div class="box2 ph-lines"><b>${S.rep}</b><div style="width:60%"></div><div></div><div style="width:75%"></div></div>`}</div>`},
+ 'pos-kds':()=>`<div class="inner">${ihead('Cocina (KDS)')}<div class="fbar"><span class="fpill">‹ Hoy ›</span><span class="fpill">✓ Botón Listo</span><span class="fpill">📺 Vincular tablet</span><span class="fpill">🔄 Refrescar</span><span style="flex:1"></span><button class="btn gh sm" data-a="focus">${ic('expand')}Pantalla completa</button></div>
+  <div class="split" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div><div class="eb">📌 Pendientes · 3</div><div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr))">${[['Mesa 5','4 min',['2 Bowl Raíz','1 Kombucha']],['#5553 Delivery','7 min',['1 Burger de lentejas','Sin cebolla']],['Mesa 8','1 min',['3 Bowl teriyaki']]].map(([t,m,l])=>`<div class="box2"><div class="prow" style="padding-top:0"><b>${t}</b><span class="r" style="color:#D97706">${m}</span></div>${l.map(x=>`<div class="prow">${x}</div>`).join('')}</div>`).join('')}</div></div>
+  <div><div class="eb">✅ Completados · 41</div><div class="box2">${['#5551 · 9 min','Mesa 2 · 7 min','#5550 · 11 min'].map(x=>`<div class="prow">${x}</div>`).join('')}</div></div></div></div>`,
+ 'pos-cfg':()=>{if(S.cfg!=null){const c=CFG[S.cfg];return `<div class="inner" style="max-width:640px"><div class="ihead"><button class="bk" data-cfg="" title="Volver">${ic('back')}</button><h2>${c[1]}</h2></div><div class="box2">${c[3].map(([a,b])=>`<div class="prow"><div style="flex:1"><b>${a}</b>${b?`<div style="color:var(--ink3);font-size:12.5px">${b}</div>`:''}</div>${ic('chev')}</div>`).join('')}</div></div>`}
+  return `<div class="inner">${ihead('Configuración')}<div class="cfgl">${CFG.map((c,i)=>`<button data-cfg="${i}"><span class="e">${c[0]}</span><span><b>${c[1]}</b><small>${c[2]}</small></span><span class="ch">${ic('chev')}</span></button>`).join('')}</div></div>`}};
+function renderPos(){
+ const tabs=[['todos','Todos',ORD.filter(inBranch).length],['pedidos','Pedidos',ORD.filter(o=>inBranch(o)&&o.online).length],['mesas','Mesas',ORD.filter(o=>inBranch(o)&&o.mesa!=null).length]];
+ const garzon=S.role==='garzon';
+ let rib='';
+ if(['Providencia','Todas las sucursales','Todas Raíz Cocina Vegana'].includes(S.branch))rib=`<div class="ribbon red">${ic('clock')}<span>La caja de Providencia tiene 198 horas abierta. Debes cerrar caja y turno.</span><button style="background:#DC2626" data-go="pos-caja">Cerrar caja →</button></div>`;
+ else if(!S.cajaOpen||S.branch==='Las Condes')rib=`<div class="ribbon amb">${ic('cash')}<span>Falta abrir la caja</span><button style="background:var(--amber)" data-go="pos-caja">Abrir caja →</button></div>`;
+ $('main').innerHTML=`<div class="pbar"><button class="ham" data-a="ham" title="Menú">${ic('menu')}</button>
+ ${garzon?'<span class="ttl">Mesas</span>':`<div class="tabs">${tabs.map(([k,l,n])=>`<button class="tab${S.page==='pos'&&S.tab===k?' on':''}" data-tab="${k}">${l}${n?`<span class="b">${n}</span>`:''}</button>`).join('')}</div>`}
+ <div class="right">${garzon?'':`<span class="pend hide-m" title="Eventos sin sincronizar">${ic('clock')}2</span>`}<button class="btn gh sm hide-m" data-a="focus" title="${S.focus?'Salir de pantalla completa':'Pantalla completa'}">${ic(S.focus?'x':'expand')}</button></div></div>
+ ${garzon?'':rib}<div class="pscroll">${POSP[S.page]()}</div>`}
+function renderOther(){const it=byId[S.page];
+ let h=S.page==='inicio'?`<h1>Hola, ${esc(ROLES[S.role].who.split(' ')[0])}</h1><p class="lead">Así va ${esc(S.branch)} hoy.</p><div class="kc" style="margin-bottom:14px"><div class="k" style="--c:#16a34a"><small>Ventas de hoy</small><b>${fmt(1284500)}</b></div><div class="k" style="--c:#DE7C00"><small>Pedidos</small><b>86</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(14935)}</b></div><div class="k" style="--c:#8b5cf6"><small>Mesas ocupadas</small><b>6 de 14</b></div></div><div class="box2"><div class="prow">${ic('store')}2 pedidos online por aceptar<button class="btn gh sm" style="margin-left:auto" data-go="pos">Ir al POS</button></div><div class="prow">${ic('bell')}Mesa 8 llamó al garzón<button class="btn gh sm" style="margin-left:auto" data-go="llamados">Ver</button></div></div>`
+ :`<h1>${esc(it.label)}</h1><p class="lead">${it.g?esc(it.g.label)+' · ':''}Esta pantalla queda igual que hoy; solo cambia dónde vive.</p><div class="box2 ph-lines"><div style="width:60%"></div><div></div><div style="width:80%"></div></div>`;
+ h+=`<div class="from"><b>Hoy está en:</b> <code>${esc(it.from)}</code></div>`;
+ $('main').innerHTML=`<div class="pbar" style="justify-content:flex-start"><button class="ham" data-a="ham">${ic('menu')}</button><span class="ttl" style="margin-left:4px">${it.g?esc(it.g.label)+' › ':''}${esc(it.label)}</span></div><div class="pscroll gen">${h}</div>`}
+
+// ── Propuesta ─────────────────────────────────────────────────────────
+function renderNotes(){
+ $('notes').hidden=!S.notes;$('notesTg').hidden=S.notes&&innerWidth>=1180;
+ $('notesTg').innerHTML=S.notes?`${ic('x')}Cerrar propuesta`:`${ic('file')}Ver propuesta`;
+ if(!S.notes)return;
+ $('notes').innerHTML=`<div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">Propuesta: un solo QuieroComer</h2><button class="it" style="width:auto" data-a="notes">${ic('x')}</button></div>
+ <p>Un menú blanco tipo Notion con todo. Al hacer clic en <b>Punto de venta</b> se abre el POS al lado, <b>igual que hoy</b>: Todos / Pedidos / Mesas, sus tarjetas y su plano. Debajo, en el menú, se despliegan sus secciones.</p>
+ <h4>Qué cambia en el POS</h4><ul>
+ <li>Solo cambia la barra de arriba: la <b>hamburguesa</b> y el <b>logo</b> se van al menú, y el <b>selector de sucursal</b> sube al menú.</li>
+ <li>Lo que hoy está en la hamburguesa queda bajo «Punto de venta»: Caja y turnos, Historial de pedidos, Reportes, Cocina (KDS), Tiempos de entrega y Configuración.</li>
+ <li><b>Carta</b> sale del POS: se edita en Productos › Mi carta (es la misma carta).</li>
+ <li>El aviso de caja, los eventos sin sincronizar, el buscador, «Nuevo pedido», las tarjetas y el plano quedan igual.</li></ul>
+ <h4>Parte de arriba del menú</h4><ul><li>Arriba siempre se ve el logo y <b>QuieroComer</b>. Debajo va <b>lo que está seleccionado</b>: una sucursal, «Todas · Raíz Cocina Vegana» o «Todas las sucursales».</li><li>Clic en ese bloque abre el selector de sucursal.</li><li>El botón para esconder el menú tiene su propio espacio a la derecha y no tapa el texto. En computador aparece al pasar el mouse.</li></ul>
+ <h4>Tu usuario</h4><p>Abajo del menú está quién inició sesión. Al hacer clic se abre su menú: nombre, correo y rol, «Cambiar de usuario» con PIN (para la caja compartida), «Cambiar mi PIN» y <b>Cerrar sesión</b>.</p><h4>Sucursales</h4><p>El selector va arriba en el menú y <b>cambia toda la app</b>, no solo el POS: «Todas», «Todas Raíz Cocina Vegana» o una sucursal, con sus pedidos activos. En «Todas», el POS hace lo mismo que hoy: muestra la sucursal de cada pedido, Mesas pasa a resumen y se esconde «Nuevo pedido».</p>
+ <h4>Ver como</h4><div class="choice">${Object.entries(ROLES).map(([k,r])=>`<button class="${S.role===k?'on':''}" data-role="${k}">${r.n}<small>${r.d}</small></button>`).join('')}</div>
+ <p style="margin:4px 0 0"><button class="btn gh sm" data-a="login">${ic('lock')}Ver pantalla de ingreso</button></p>
+ <h4>Arquitectura del menú</h4><p>Ordenado por uso: arriba lo del día a día, abajo lo que se revisa de vez en cuando.</p>
+ <div class="tree">
+ <div class="g">Arriba</div><div class="s">Sucursal · Buscar (Ctrl K) · Fijados</div>
+ <div class="g">Inicio</div>
+ <div class="g">Operación</div><div class="s">Punto de venta › Caja y turnos, Historial, Reportes, Cocina, Tiempos, Configuración</div><div class="s">Delivery › Seguimiento, Repartidores, Saldo</div>
+ <div class="g">Ventas online</div><div class="s">Tienda online › Pedidos, Cupones, Páginas, Encuestas, Configuración</div><div class="s">Pedidos WhatsApp › Pedidos, Configuración</div>
+ <div class="g">Carta</div><div class="s">Productos › Mi carta, Multi-carta, Ofertas, Acompañamientos</div><div class="s">Carta QR › Analytics, Llamar garzón, Fila virtual, Anuncios, PDF, QR, Ajustes</div>
+ <div class="g">Clientes</div><div class="s">Clientes › Todos, Cumpleaños, Valoraciones</div><div class="s">Loyalty › Tarjeta, Miembros, Escanear, Notificaciones</div>
+ <div class="g">Gestión</div><div class="s">Inventario · Finanzas (Flujo, Conciliación) · App</div>
+ <div class="g">Abajo</div><div class="s">Configuración (General, Usuarios y permisos) · Mi suscripción · Soporte · Tu usuario (cambiar con PIN, cerrar sesión)</div></div>
+ <h4>Quién ve qué</h4><ul><li><b>Garzón</b>: solo Punto de venta, directo a Mesas, como el modo «solo mesas» de hoy.</li><li><b>Cajera</b>: el POS menos Configuración, más clientes, loyalty y pedidos online.</li><li><b>Administrador</b>: todo menos suscripción.</li><li>Lo que alguien no puede usar no aparece en su menú.</li></ul>
+ <h4>Lo que encontré revisando el POS</h4><ul>
+ <li>La caja antigua (<code>/pos/caja</code>) sigue activa y el tablero manda ahí cuando la caja está cerrada.</li>
+ <li>Las alertas de retiro (mucho rato en preparación o listo sin retirar) se configuran, pero nunca aparecen.</li>
+ <li>El modo «solo mesas» del garzón no se puede asignar desde Usuarios.</li>
+ <li>Dividir la cuenta solo existe en una pantalla antigua.</li>
+ <li>Hay pantallas viejas sin uso que conviene borrar.</li></ul>
+ <h4>Referentes</h4><ul><li><b>Notion y Linear</b>: grupos que se abren y contraen, favoritos fijados y menú que se esconde.</li><li><b>Shopify y Odoo</b>: el POS vive dentro del mismo admin y se puede usar a pantalla completa.</li><li><b>Vercel y Stripe</b>: selector de cuenta o sucursal arriba y búsqueda con Ctrl K.</li><li><b>Shopify, Toast y Loyverse</b>: PIN por persona para cambiar de usuario en la caja.</li></ul>
+ <h4>Ingreso</h4><p>Un solo ingreso en <b>quierocomer.com/entrar</b> (<code>/login</code> ya es de los comensales). Los links de <code>/panel/login</code> y <code>/pos/login</code> seguirán llevando ahí. El POS instalado en los tablets sigue funcionando sin internet.</p>`}
+
+function render(){if(!can(S.page))S.page=S.role==='garzon'?'pos':'inicio';if(S.role==='garzon')S.tab='mesas';
+ $('app').classList.toggle('focus',S.focus);renderSide();inPos()?renderPos():renderOther();renderNotes()}
+
+// ── Navegación ────────────────────────────────────────────────────────
+let fly=null;
+function closeFly(){if(fly){fly.remove();fly=null}}
+function place(btn,html,side,up){closeFly();const r=btn.getBoundingClientRect();fly=document.createElement('div');fly.className='fly';fly.innerHTML=html;document.body.appendChild(fly);
+ fly.style.left=(side?r.right+8:r.left)+'px';fly.style.top=Math.max(8,up&&!side?r.top-fly.offsetHeight-6:Math.min(side?r.top:r.bottom+6,innerHeight-fly.offsetHeight-8))+'px';if(up&&!side)fly.style.width=Math.max(r.width,240)+'px'}
+function openMe(btn){const r=ROLES[S.role];
+ place(btn,`<div class="cur"><span class="ph" style="background:${r.col};width:36px;height:36px">${r.ini}</span><div style="min-width:0"><b>${esc(r.who)}</b><small style="display:block;overflow:hidden;text-overflow:ellipsis">${esc(r.em)}</small><small style="display:block">${r.n} · ${esc(S.branch)}</small></div></div>
+ <button class="it" data-a="lock">${ic('person')}Cambiar de usuario<small style="font-family:Inter;font-weight:500">PIN</small></button>
+ <button class="it" data-a="mypin">${ic('lock')}Cambiar mi PIN</button>
+ <div class="foot"><button class="it" data-a="logout" style="color:#B91C1C">${ic('back')}Cerrar sesión</button></div>`,S.col,true)}
+function openBranch(btn){const tot=BRANDS.reduce((s,b)=>s+b.items.reduce((x,i)=>x+i[1],0),0);const ck=on=>on?`<svg class="i ck" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>`:'';
+ let h=`<div class="t">Cambiar sucursal</div>`+`<button class="it${S.branch==='Todas las sucursales'?' on':''}" data-branch="Todas las sucursales">${ic('store')}Todas las sucursales<small>${tot}</small>${ck(S.branch==='Todas las sucursales')}</button>`;
+ BRANDS.forEach(b=>{h+=`<div class="grp">${esc(b.brand)}</div>`;if(b.items.length>1)h+=`<button class="it${S.branch==='Todas '+b.brand?' on':''}" data-branch="Todas ${esc(b.brand)}">Todas ${esc(b.brand)}<small>${b.items.reduce((x,i)=>x+i[1],0)}</small>${ck(S.branch==='Todas '+b.brand)}</button>`;b.items.forEach(([n,c])=>{h+=`<button class="it${S.branch===n?' on':''}" data-branch="${n}" style="padding-left:20px"><i class="dot" style="background:${b.col}"></i>${n}<small>${c}</small>${ck(S.branch===n)}</button>`})});
+ place(btn,h+`<div class="foot"><button class="it" data-a="addloc">${ic('plus')}Agregar sucursal</button></div><p style="margin:6px 9px 2px;color:var(--mute);font-size:12px">El número son los pedidos activos. Cambia toda la app.</p>`,S.col)}
+const flyList=(t,list)=>`<div class="t">${esc(t)}</div>`+list.map(i=>itemBtn(i,S.page===i.id)).join('').replace(/ hide-col/g,'');
+function go(id){if(!byId[id]||!can(id))return;S.page=id;S.cfg=null;if(inPos())S.open.pos=1;const g=byId[id].g;if(g&&g.items)S.open[g.id]=1;S.mob=false;closeFly();closeOv();render()}
+function openOv(html){$('ov').innerHTML=`<div class="box">${html}</div>`;$('ov').hidden=false}
+function closeOv(){$('ov').hidden=true}
+const hd=t=>`<div class="hd"><h3>${t}</h3><button class="btn gh sm" data-a="close">${ic('x')}</button></div>`;
+function orderDetail(o){const mesa=o.mesa!=null;
+ openOv(hd(mesa?`Mesa ${o.mesa}`:`Pedido #${o.n} · ${esc(o.who)}`)+`<p style="margin:0 0 8px;color:var(--ink2)">${mesa?`${o.pers} personas · ${o.gz||'Camila'}`:`${o.type.toLowerCase()} · ${esc(o.ad)} · 3 pedidos anteriores`}</p>
+ <div class="prow">${o.items} × Bowl Raíz<span class="r">${fmt(o.total)}</span></div><div class="prow"><b>Total</b><span class="r">${fmt(o.total)}</span></div>
+ <div class="acts">${mesa?`<button class="btn gh">${ic('plus')}Agregar productos</button>`:''}<button class="btn pri" data-a="cobro">Cobrar</button><button class="btn gh">Imprimir ticket ▾</button>${mesa?'':'<button class="btn gh">Marcar entregado</button>'}<button class="btn gh">Editar cliente</button><button class="btn gh bad">Anular pedido</button></div><p style="color:var(--ink3);font-size:12.5px;margin:12px 0 0">Es el mismo detalle de hoy; aquí solo se muestra resumido.</p>`)}
+function mesaFree(n){openOv(hd(`Abrir mesa ${n}`)+`<div class="tsel"><b>Personas</b><select><option>2</option><option>3</option><option>4</option></select></div><div class="tsel"><b>Garzón</b><select><option>${ROLES[S.role].who}</option><option>Camila Rojas</option><option>Tomás Pinto</option></select></div><div class="acts"><button class="btn pri" data-a="close">Abrir mesa</button></div>`)}
+function cobro(){openOv(hd('Cobrar')+`<p style="color:var(--ink2);margin:0">Igual que hoy: método de pago, propina, descuento, pagos combinados, vuelto y factura.</p><div class="acts">${['Efectivo','Débito','Crédito','Transferencia','Webpay'].map(m=>`<button class="btn gh">${m}</button>`).join('')}</div><div class="acts"><button class="btn pri" data-a="close">Cobrar</button></div>`)}
+function timesBox(){openOv(hd('Tiempos de entrega')+Object.entries(S.times).map(([k,v])=>`<div class="tsel"><b>${k}</b><select data-time="${k}">${[5,10,15,20,25,30,35,40,45,50,60].map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select> min</div>`).join('')+`<p style="color:var(--ink3);font-size:12.5px;margin:10px 0 0">Los mismos de hoy: los ven los clientes en la tienda y los usa Delifast.</p>`)}
+
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.time){S.times[t.dataset.time]=+t.value;renderSide()}});
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button');if(!t){if(!e.target.closest('.fly'))closeFly();return}
+ const d=t.dataset;
+ if(d.go!==undefined){go(d.go);return}
+ if(d.grp){const g=ALL.find(x=>x.id===d.grp);
+  if(g.id==='pos'){if(S.col){if(!inPos()){go('pos');return}place(t,flyList('Punto de venta',[{id:'pos',label:'Pedidos y mesas'},...visItems(g)]),true);return}
+   if(S.page==='pos'&&S.open.pos){S.open.pos=0;renderSide();return}S.open.pos=1;go('pos');return}
+  if(S.col){place(t,flyList(g.label,visItems(g)),true);return}
+  S.open[g.id]=S.open[g.id]?0:1;renderSide();return}
+ if(d.branch){S.branch=d.branch;closeFly();render();return}
+ if(d.role){S.role=d.role;render();return}
+ if(d.tab){S.page='pos';S.tab=d.tab;render();return}
+ if(d.sector){S.sector=d.sector;render();return}
+ if(d.rep){S.rep=d.rep;render();return}
+ if(d.cfg!==undefined){S.cfg=d.cfg===''?null:+d.cfg;render();return}
+ if(d.ord){orderDetail(ORD[+d.ord]);return}
+ if(d.mesa){const[a,b]=d.mesa.split(':');const tt=TABLES[a].find(x=>x[0]==b);if(tt[2]){const o=ORD.find(x=>x.mesa==b&&x.br==='Providencia');orderDetail(o||{mesa:+b,pers:tt[2],items:2,total:21400,gz:'Camila'})}else mesaFree(b);return}
+ if(d.past){openOv(hd('Pedido #'+d.past)+`<div class="acts"><button class="btn gh">Imprimir boleta</button><button class="btn gh">Imprimir ticket</button><button class="btn gh">Descargar boleta</button><button class="btn gh">Emitir nota de crédito</button><button class="btn gh">Devolución Webpay</button><button class="btn gh">Editar cliente</button><button class="btn gh bad">Anular pedido</button></div>`);return}
+ if(d.pin){pinWho=d.pin;pin='';lockRender();return}
+ if(d.k!==undefined){if(d.k==='←')pin=pin.slice(0,-1);else pin+=d.k;lockRender();if(pin.length===4)setTimeout(()=>{S.role=pinWho;closeOv();render();toast('Hola '+ROLES[S.role].who.split(' ')[0])},200);return}
+ if(d.loc){S.branch=d.loc;$('login').hidden=true;S.page='pos';render();return}
+ closeFly();
+ switch(d.a){
+  case'col':S.col=!S.col;save();render();break;
+  case'notes':S.notes=!S.notes;save();renderNotes();break;
+  case'focus':S.focus=!S.focus;if(S.focus)S.notes=false;render();break;
+  case'ham':S.mob=true;S.col=false;renderSide();break;
+  case'pal':openPal();break;
+  case'me':openMe(t);break;
+  case'mypin':toast('Cambiar mi PIN: 4 dígitos para entrar a la caja');break;
+  case'logout':openLogin();break;
+  case'lock':pinWho=null;pin='';lockRender();break;
+  case'login':openLogin();break;
+  case'branch':openBranch(t);break;
+  case'times':timesBox();break;
+  case'addloc':toast('Agregar sucursal: igual que hoy en Mi suscripción');break;
+  case'plan':toast('Inventario no está en tu plan · ver Mi suscripción');break;
+  case'new':toast('Abre «Nuevo pedido» igual que hoy: venta rápida, delivery o retiro');break;
+  case'vista':toast('Vista y orden: filas o columnas; por hora, total o estado');break;
+  case'cierres':openOv(hd('Historial de cierres')+[['Ayer','Cuadrado'],['1 dic','Faltó $2.300'],['30 nov','Cuadrado']].map(([a,b])=>`<div class="prow">${a}<span class="pp ${b==='Cuadrado'?'ok':'pay'}" style="margin-left:auto">${b}</span><button class="btn gh sm">Reimprimir</button></div>`).join(''));break;
+  case'caja':S.cajaOpen=!S.cajaOpen;render();toast(S.cajaOpen?'Caja abierta':'Caja cerrada · se imprime el cierre');break;
+  case'cobro':cobro();break;
+  case'close':closeOv();break;
+ }});
+document.addEventListener('mousedown',e=>{if(S.mob&&!e.target.closest('#side,[data-a="ham"]')){S.mob=false;renderSide()}});
+$('ov').addEventListener('mousedown',e=>{if(e.target.id==='ov')closeOv()});
+
+const ACTIONS=[{id:'pos',label:'Nuevo pedido',k:'Acción'},{id:'pos-caja',label:'Cerrar caja',k:'Acción'},{id:'cupones',label:'Crear cupón',k:'Acción'},{id:'pos-cfg',label:'Configurar impresora',k:'Acción'}];
+let palSel=0,palList=[];
+function openPal(){openOv('');$('ov').innerHTML=`<div class="pal"><input id="palIn" placeholder="Buscar pantalla o acción…" autocomplete="off"><div class="res" id="palRes"></div></div>`;palSel=0;palRender();const i=$('palIn');i.focus();
+ i.addEventListener('input',()=>{palSel=0;palRender()});
+ i.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){palSel=Math.min(palSel+1,palList.length-1);palRender();e.preventDefault()}if(e.key==='ArrowUp'){palSel=Math.max(palSel-1,0);palRender();e.preventDefault()}if(e.key==='Enter'&&palList[palSel])go(palList[palSel].id)})}
+function palRender(){const q=$('palIn').value.toLowerCase().trim();const items=[...flat.filter(i=>can(i.id)&&!i.act).map(i=>({id:i.id,label:i.label,k:i.g?i.g.label:''})),...ACTIONS.filter(a=>can(a.id))];palList=items.filter(i=>!q||(i.label+' '+i.k).toLowerCase().includes(q)).slice(0,10);palSel=Math.min(palSel,Math.max(0,palList.length-1));$('palRes').innerHTML=palList.length?palList.map((i,n)=>`<button class="it${n===palSel?' sel':''}" data-go="${i.id}">${esc(i.label)}<small>${esc(i.k)}</small></button>`).join(''):'<p style="padding:12px;color:var(--mute)">Sin resultados</p>'}
+document.addEventListener('keydown',e=>{const typing=/INPUT|SELECT/.test(document.activeElement.tagName);
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPal()}
+ if(e.key==='Escape'){closeOv();closeFly()}
+ if(e.key==='['&&!typing&&$('ov').hidden){S.col=!S.col;save();render()}});
+
+let pinWho=null,pin='';
+function lockRender(){
+ if(!pinWho){openOv(`<div style="text-align:center"><div class="logo" style="margin:0 auto">Q</div><h3 style="margin:10px 0 2px;font-size:20px">¿Quién está usando la caja?</h3><p style="color:var(--mute);margin:0">${esc(S.branch)} · la caja sigue abierta</p></div><div class="staff">${Object.entries(ROLES).map(([k,r])=>`<button data-pin="${k}"><span class="ph" style="background:${r.col}">${r.ini}</span><span><b>${r.who.split(' ')[0]}</b><small>${r.n}</small></span></button>`).join('')}</div><div class="acts" style="justify-content:space-between"><button class="btn gh" data-a="close">Cancelar</button><button class="btn gh bad" data-a="close">Cerrar sesión</button></div>`);return}
+ const r=ROLES[pinWho];openOv(`<div style="text-align:center"><span class="ph" style="width:48px;height:48px;background:${r.col};margin:0 auto">${r.ini}</span><h3 style="margin:10px 0 0;font-size:19px">Hola ${r.who.split(' ')[0]}, ingresa tu PIN</h3><div class="dots">${[0,1,2,3].map(i=>`<i class="${i<pin.length?'f':''}"></i>`).join('')}</div><div class="pad">${[1,2,3,4,5,6,7,8,9,'',0,'←'].map(k=>k===''?'<span></span>':`<button data-k="${k}">${k}</button>`).join('')}</div><p style="margin:14px 0 0"><button class="btn gh" data-a="lock">Volver</button></p></div>`)}
+
+function openLogin(){$('login').hidden=false;$('lgBox').innerHTML=`<div class="logo">Q</div><h3 style="margin:12px 0 2px;font-size:22px;letter-spacing:-.02em">Entra a QuieroComer</h3><div class="url">quierocomer.com/entrar</div><form id="lgF"><label for="lgE">Correo</label><input id="lgE" type="email" value="javiera@raiz.cl"><label for="lgP">Contraseña</label><input id="lgP" type="password" value="12345678"><button class="btn" type="submit">Entrar</button></form><p style="text-align:center;color:var(--mute);font-size:13px;margin:14px 0 0">Una sola entrada para panel, POS y garzones.</p>`;
+ $('lgF').addEventListener('submit',e=>{e.preventDefault();$('lgBox').innerHTML=`<h3 style="margin:0 0 4px;font-size:20px">¿Dónde trabajas hoy?</h3><p style="color:var(--mute);margin:0 0 8px">Puedes cambiarlo después desde el menú.</p>${['Providencia','Ñuñoa','Las Condes','Todas las sucursales'].map(l=>`<button class="loc" data-loc="${l}"><span><b>${l}</b><br><small style="color:var(--mute)">${l.startsWith('Todas')?'Para ver todo junto':brandOf(l).brand}</small></span></button>`).join('')}`})}
+
+addEventListener('resize',()=>{closeFly();renderNotes()});
+render();
+}
+</script>
