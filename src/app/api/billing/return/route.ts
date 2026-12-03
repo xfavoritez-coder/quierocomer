@@ -96,6 +96,7 @@ async function handleReturn(req: NextRequest) {
         plan: appPlan,
         subscriptionStatus: "ACTIVE",
         isActive: true,
+        orderingEnabled: true, // reactivar pedidos si estaban pausados por no pago
         flowPlanId: restaurant.pendingFlowPlanId,
         currentPeriodEnd: periodEnd,
         lastPaymentAt: new Date(),
