@@ -3,11 +3,12 @@ import { useState, useEffect, useMemo } from "react";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { toast } from "sonner";
 
-const F = "var(--font-display)";
-const FB = "var(--font-body)";
+const F = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+const FB = F;
 const FM = "'Courier New','Menlo',monospace";
 const GOLD = "#eca31c";
 const IVA = 0.19;
+const BASE_FONT: React.CSSProperties = { fontFamily: F };
 
 type Tab = "subscription" | "payments" | "billing";
 type PlanItem = { id: string; name: string; price: number; features: string[]; categoryId?: string; recommended?: boolean; highlightedFeatures?: string[]; subtitle?: string };
@@ -125,7 +126,7 @@ export default function SuscripcionPage() {
   const markDirty = () => setDirty(true);
 
   return (
-    <div style={{ maxWidth: 960, margin: "0 auto" }}>
+    <div style={{ maxWidth: 960, margin: "0 auto", fontFamily: F }}>
       {/* Header */}
       <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-.5px", margin: "0 0 6px", color: "var(--adm-text,#111)" }}>Mi suscripción</h1>
       <p style={{ color: "#747b86", margin: "0 0 20px", fontSize: 14, lineHeight: 1.5 }}>Administra tus servicios y personaliza las herramientas de tu restaurante.</p>
@@ -180,7 +181,7 @@ export default function SuscripcionPage() {
                   <div key={a.id} onClick={() => setDetail(a)} style={{
                     background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: 15,
                     display: "grid", gridTemplateColumns: "38px 1fr auto", gap: 11, alignItems: "start",
-                    cursor: "pointer", transition: "border-color .15s, box-shadow .15s",
+                    cursor: "pointer", transition: "border-color .15s, box-shadow .15s", fontFamily: F,
                   }}>
                     <div style={{ width: 38, height: 38, background: "#f4f5f7", borderRadius: 10, display: "grid", placeItems: "center", fontSize: 18 }}>
                       {MODULE_ICONS[a.id] || "📦"}
@@ -253,7 +254,7 @@ export default function SuscripcionPage() {
 
       {/* ═══ TAB: PAYMENTS ═══ */}
       {tab === "payments" && (
-        <div style={{ background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: 24, maxWidth: 960 }}>
+        <div style={{ background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: 24, maxWidth: 960, fontFamily: F }}>
           <h2 style={{ fontSize: 19, margin: "0 0 6px" }}>Historial de pagos</h2>
           <p style={{ color: "#747b86", margin: "0 0 20px" }}>Consulta tus pagos anteriores.</p>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -294,7 +295,7 @@ export default function SuscripcionPage() {
 
       {/* ═══ TAB: BILLING ═══ */}
       {tab === "billing" && (
-        <div style={{ background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: 24, maxWidth: 960 }}>
+        <div style={{ background: "#fff", border: "1px solid #e2e5e9", borderRadius: 13, padding: 24, maxWidth: 960, fontFamily: F }}>
           <h2 style={{ fontSize: 19, margin: "0 0 6px" }}>Datos de facturación</h2>
           <p style={{ color: "#747b86", margin: "0 0 20px" }}>Información tributaria de tu restaurante.</p>
           <BillingForm restaurantId={selectedRestaurantId} initial={data.billingInfo} />
@@ -344,7 +345,7 @@ function PlanCard({ name, price, desc, selected, onClick, onDetail }: {
     <button onClick={onClick} style={{
       textAlign: "left", padding: selected ? "13px 11px" : "14px 12px", minHeight: 138, position: "relative",
       background: selected ? "#fffbf1" : "#fff", border: selected ? "2px solid #eca31c" : "1px solid #e2e5e9",
-      borderRadius: 13, cursor: "pointer", color: "#252932", display: "flex", flexDirection: "column",
+      borderRadius: 13, cursor: "pointer", color: "#252932", display: "flex", flexDirection: "column", fontFamily: F,
     }}>
       <span style={{ float: "right", width: 15, height: 15, borderRadius: "50%", border: selected ? "4px solid #eca31c" : "1px solid #cbd0d7", background: "white" }} />
       <b style={{ display: "block", fontSize: 14 }}>{name}</b>
@@ -363,7 +364,7 @@ function PlanCard({ name, price, desc, selected, onClick, onDetail }: {
 function DetailModal({ item, onClose }: { item: PlanItem; onClose: () => void }) {
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", backdropFilter: "blur(4px)", zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: "#fff", borderRadius: 18, maxWidth: 520, width: "100%", maxHeight: "85vh", overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,.2)", display: "flex", flexDirection: "column" }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: "#fff", borderRadius: 18, maxWidth: 520, width: "100%", maxHeight: "85vh", overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,.2)", display: "flex", flexDirection: "column", fontFamily: F }}>
         {/* Sticky header */}
         <div style={{ padding: "24px 24px 16px", display: "flex", alignItems: "flex-start", gap: 14, position: "sticky", top: 0, background: "#fff", zIndex: 1, borderBottom: "1px solid #f2f3f5", flexShrink: 0 }}>
           <div style={{ width: 48, height: 48, borderRadius: 14, background: "#fef7ec", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, flexShrink: 0 }}>
@@ -426,18 +427,18 @@ function BillingForm({ restaurantId, initial }: { restaurantId: string; initial:
   ];
 
   return (
-    <form onSubmit={save}>
+    <form onSubmit={save} style={{ fontFamily: F }}>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, marginBottom: 20 }}>
         {fields.map(([k, label, ph]) => (
-          <label key={k} style={{ display: "grid", gap: 7, fontSize: 12, color: "#626975" }}>
+          <label key={k} style={{ display: "grid", gap: 7, fontSize: 12, color: "#626975", fontFamily: F }}>
             {label}
             <input value={(form as any)[k] || ""} onChange={e => set(k, e.target.value)} placeholder={ph}
-              style={{ border: "1px solid #dfe2e7", borderRadius: 8, padding: 11, color: "#222", width: "100%", fontSize: 14, outline: "none" }} />
+              style={{ border: "1px solid #dfe2e7", borderRadius: 8, padding: 11, color: "#222", width: "100%", fontSize: 14, outline: "none", fontFamily: F }} />
           </label>
         ))}
       </div>
       <button type="submit" disabled={saving} style={{
-        background: "#f2aa25", color: "#242019", border: "none", borderRadius: 9, padding: "13px 20px", fontWeight: 700, fontSize: 14, cursor: saving ? "wait" : "pointer",
+        background: "#f2aa25", color: "#242019", border: "none", borderRadius: 9, padding: "13px 20px", fontWeight: 700, fontSize: 14, cursor: saving ? "wait" : "pointer", fontFamily: F,
       }}>{saving ? "Guardando..." : "Guardar datos"}</button>
     </form>
   );
