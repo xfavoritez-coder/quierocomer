@@ -27,7 +27,15 @@ export default function MasModulosV2() {
     const h = () => { const p = window.location.pathname; setSlug(p.startsWith(BASE + "/") ? p.slice(BASE.length + 1).split("/")[0] : null); };
     window.addEventListener("popstate", h); return () => window.removeEventListener("popstate", h);
   }, []);
-  const ir = (s: string | null) => { window.history.pushState(null, "", s ? `${BASE}/${s}` : BASE); setSlug(s); window.scrollTo({ top: 0 }); };
+  const ir = (s: string | null) => { window.history.pushState(null, "", s ? `${BASE}/${s}` : BASE); setSlug(s); setVer(null); window.scrollTo({ top: 0 }); };
+  // «Ver más» abre el modal del módulo encima de la lista (/panel/mas-modulos?ver=<modulo>), sin salir de la página.
+  // La presentación completa con su carta («Míralo con tu carta») es /panel/mas-modulos/<modulo>.
+  const [verMod, setVer] = useState<string | null>(null);
+  useEffect(() => {
+    const leer = () => setVer(new URLSearchParams(window.location.search).get("ver"));
+    leer(); window.addEventListener("popstate", leer); return () => window.removeEventListener("popstate", leer);
+  }, []);
+  const abrirModal = (s: string | null) => { window.history.pushState(null, "", s ? `${BASE}?ver=${s}` : BASE); setVer(s); };
 
   const { session, local, sub, loy, prods, err, reload } = useModulos(true);
   const role = session?.role;
@@ -65,7 +73,8 @@ export default function MasModulosV2() {
   if (!ver) return sinPermiso;
   const off = items.filter((it) => !it.on);
   const on = items.filter((it) => it.on);
-  const abrir = (it: Item) => ir(it.m.slug);
+  const abrir = (it: Item) => abrirModal(it.m.slug);
+  const enModal = verMod ? items.find((it) => it.m.slug === verMod) : actual;
 
   return (
     <div className="q"><V2Styles /><Styles />
@@ -75,12 +84,12 @@ export default function MasModulosV2() {
         <div className="mm-grid">{off.map((it) => {
           const Icon = it.m.icon;
           return (
-            <button type="button" key={it.m.slug} className="mm-card" onClick={() => abrir(it)}>
-              <span className="mm-ct"><span className="mm-ic"><Icon /></span>{it.m.vitrina && <span className="mm-tag">Míralo con tu carta</span>}</span>
+            <div role="button" tabIndex={0} key={it.m.slug} className="mm-card" onClick={() => abrir(it)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(it); } }}>
+              <span className="mm-ct"><span className="mm-ic"><Icon /></span>{it.m.vitrina && <a className="mm-tag" href={`${BASE}/${it.m.slug}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); ir(it.m.slug); }}>Míralo con tu carta →</a>}</span>
               <b>{it.m.nombre}</b>
               <small>{it.m.pitch}</small>
               <span className="mm-cb"><span className="mm-cp">{it.p ? <>{it.p.desde && <em>Desde </em>}<b>{fmt(it.p.neto)}</b><small>/mes</small></> : <small>Lo vemos contigo</small>}</span><span className="mm-more">Ver más →</span></span>
-            </button>
+            </div>
           );
         })}</div>
       </>}
@@ -101,12 +110,12 @@ export default function MasModulosV2() {
         })}</div>
       </>}
       <p className="q-note mm-foot">Se cobran por Flow junto a tu mensualidad. Si sumas uno a mitad de mes, pagas solo los días que quedan; si quitas uno, se deja de cobrar desde el mes siguiente. Tus planes están en <a className="mm-lnk" href="/panel/suscripcion">Mi suscripción</a>.</p>
-      {actual && <ModalModulo it={actual} sub={sub} prods={prods} local={local} canAct={canAct} onClose={() => ir(null)} />}
+      {enModal && <ModalModulo it={enModal} sub={sub} prods={prods} local={local} canAct={canAct} onClose={() => (verMod ? abrirModal(null) : ir(null))} onVitrina={enModal.m.vitrina && !enModal.uso ? () => ir(enModal.m.slug) : undefined} />}
     </div>
   );
 }
 
-function ModalModulo({ it, sub, prods, local, canAct, onClose }: { it: Item; sub: NonNullable<ReturnType<typeof useModulos>["sub"]>; prods: Prod[] | null; local: ReturnType<typeof useModulos>["local"]; canAct: boolean; onClose: () => void }) {
+function ModalModulo({ it, sub, prods, local, canAct, onClose, onVitrina }: { it: Item; sub: NonNullable<ReturnType<typeof useModulos>["sub"]>; prods: Prod[] | null; local: ReturnType<typeof useModulos>["local"]; canAct: boolean; onClose: () => void; onVitrina?: () => void }) {
   const { m, on, p } = it;
   const Icon = m.icon;
   const planes = m.cobro?.tipo === "plan" ? planesDe(m.cobro.cat, sub) : [];
@@ -128,6 +137,7 @@ function ModalModulo({ it, sub, prods, local, canAct, onClose }: { it: Item; sub
           <small className="mm-n">{m.nombre}</small>
           <h2>{m.promesa}</h2>
           <div className="mm-v"><Ilus slug={m.slug} local={local} prods={prods} /></div>
+          {onVitrina && <button type="button" className="mm-vit" onClick={onVitrina}>Míralo con tu carta →</button>}
         </div>
         <div className="mm-r">
           <button type="button" className="q-btn q-ghost q-ico mm-x" onClick={onClose} aria-label="Cerrar"><X /></button>
@@ -180,6 +190,8 @@ function Ilus({ slug, local, prods }: { slug: string; local: ReturnType<typeof u
       const tot = ps[0].price * 2 + (ps[1]?.price || 0);
       return <div className="mv-bol"><b>{slug === "punto-de-venta" ? "COMANDA · MESA 4" : "BOLETA ELECTRÓNICA"}</b><small>{slug === "punto-de-venta" ? nombre : "N° 104.233 · SII"}</small><div><span>2 {ps[0].name}</span><span>{fmt(ps[0].price * 2)}</span></div>{ps[1] && <div><span>1 {ps[1].name}</span><span>{fmt(ps[1].price)}</span></div>}<div className="mv-tot"><span>Total</span><span>{fmt(tot)}</span></div></div>;
     }
+    case "inventario": return <div className="mv-ph"><div className="mv-pt">Bodega · {nombre}</div>{[["Tomate", "Quedan 2 kg", "Bajo"], ["Palta", "Quedan 6 un.", "Bajo"], ["Pan", "40 un.", "OK"]].map(([n, q, e]) => <div className="mv-pr" key={n}><span><b>{n}</b><small>{q}</small></span><em className={`mv-st${e === "OK" ? " mv-stok" : ""}`}>{e}</em></div>)}<span className="mv-btn">Ver lista de compras</span></div>;
+    case "finanzas": return <div className="mv-ph"><div className="mv-pt">Flujo de caja · {nombre}</div><div className="mv-cols">{[52, 61, 48, 70, 66, 78].map((h, i) => <i key={i} style={{ height: `${h}%` }} />)}</div><div className="mv-pr"><span><b>Te queda este mes</b><small>Ingresos menos egresos</small></span><em className="mv-st mv-stok">$2.180.000</em></div></div>;
     default: return null;
   }
 }
@@ -192,7 +204,12 @@ const CSS = `
 .q .mm-card:hover{border-color:#E4D3B8;box-shadow:0 6px 20px rgba(41,37,36,.06)}
 .q .mm-ct{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .q .mm-ic{width:40px;height:40px;border-radius:12px;background:var(--amber-tint2);color:#8A5A00;display:grid;place-items:center;flex:none}.q .mm-ic svg{width:20px;height:20px}
-.q .mm-tag{font:600 10.5px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--amber-ink);border:1px solid #F3DDB0;border-radius:99px;padding:2px 8px}
+.q .mm-tag{font:600 10.5px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--amber-ink);border:1px solid #F3DDB0;border-radius:99px;padding:3px 9px;text-decoration:none;background:#fff;transition:background .15s}
+.q .mm-tag:hover{background:var(--amber-tint2)}
+.q .mm-card{cursor:pointer}
+.q .mm-vit{margin:12px 0 22px;align-self:center;background:#fff;border:1px solid #F3DDB0;border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:700;color:var(--amber-ink);cursor:pointer}.q .mm-vit:hover{background:var(--amber-tint2)}
+.q .mv-st{margin-left:auto;font-style:normal;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:#FEF3C7;color:#92400E;white-space:nowrap}.q .mv-stok{background:#ECFDF3;color:#166534}
+.q .mv-cols{height:80px;display:flex;align-items:flex-end;gap:6px;margin:6px 0}.q .mv-cols i{flex:1;border-radius:5px 5px 2px 2px;background:#FFE2A6}.q .mv-cols i:last-child{background:#FEAC01}
 .q .mm-card>b{font-size:15.5px}.q .mm-card>small{color:var(--ink2);font-size:13.5px;line-height:1.45;flex:1}
 .q .mm-cb{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:12px;border-top:1px solid #F3F1EC}
 .q .mm-cp b{font-size:16px;color:var(--ink)}.q .mm-cp small{color:var(--ink3);font-size:12.5px;margin-left:2px}.q .mm-cp em{font-style:normal;font-size:12.5px;color:var(--ink3);font-weight:600}

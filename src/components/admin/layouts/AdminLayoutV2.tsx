@@ -681,12 +681,14 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   );
 
   return (
+    <>
+    {/* La cinta va arriba de todo, sobre el menú lateral y el contenido (en el POS no: ocupa toda la pantalla). */}
+    {!enPos && aviso}
     <div className={`v2${enPos ? " v2-pos" : ""}${enPos && foco ? " v2-foco" : ""}`}>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" precedence="default" />
       {Side}
       {mob && <div className="v2-scrim" onClick={() => setMob(false)} />}
       <div className="v2-main">
-        {aviso}
         <header className="v2-top">
           {/* Botón del menú en celular (opción C, dic 2026): pastilla blanca con el logo del local (redondo) y dos rayas. */}
           <button className="v2-burger qc-mbtn" onClick={() => setMob(true)} aria-label="Abrir menú">{logoMenu}<span className="qc-mn" /></button>
@@ -752,6 +754,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
 
       <style>{CSS}</style>
     </div>
+    </>
   );
 }
 
