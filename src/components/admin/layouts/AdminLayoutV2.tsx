@@ -16,6 +16,7 @@ import { buildNav, type NavSection } from "./AdminLayoutOwner";
 import { usePanelLang } from "@/lib/i18n/panel";
 import { setUiVersion } from "@/lib/admin/uiVersion";
 import AvisoDisenoNuevo from "@/components/v2/AvisoDisenoNuevo";
+import { LogoLocalCtx } from "@/components/v2/LogoLocal";
 import Recorrido, { abrirRecorrido } from "@/components/v2/Recorrido";
 import { VistaSucursalProvider, leerVista, guardarVista, type VistaSucursal } from "@/components/v2/vistaSucursal";
 import { ROL, rolDe } from "@/components/v2/usuarios/roles";
@@ -466,6 +467,8 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     menudig: [`/qr/${slugSel}`, "Ver tu menú digital como lo ve tu cliente (se abre en otra pestaña)"],
     loyalty: [`/fidelidad/${slugSel}`, "Ver tu tarjeta de Loyalty como la ve tu cliente (se abre en otra pestaña)"],
   } : {};
+  // Logo del local en la pastilla del menú (celular); con «Todas» va el ícono de tienda.
+  const logoMenu = vista.tipo === "todas" ? <span className="v2-logo v2-logo-t"><Store /></span> : <Logo r={selected} size={24} />;
   const GroupRow = ({ gr }: { gr: V2Group }) => {
     if (col && !mob) {
       // Menú a íconos: cada grupo es un ícono que lleva a su primera sección (o a la activa).
@@ -554,19 +557,19 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
 
   const Side = (
     <aside className={`v2-side${mob ? " mob" : ""}${col && !mob ? " col" : ""}`}>
-      {/* Cabecera (opción A elegida por el dueño, dic 2026): arriba «QuieroComer» chico; debajo, una tarjeta con el
-          logo del local, su nombre y la sucursal (o «Todas…»). Clic en la tarjeta abre «Cambiar sucursal». El botón
-          para esconder el menú solo aparece al pasar el mouse. Sin punto de color: el logo identifica al local. */}
+      {/* Cabecera: una tarjeta con el logo del local, su nombre y la sucursal (o «Todas…»). Clic en la tarjeta abre
+          «Cambiar sucursal». El botón para esconder el menú solo aparece al pasar el mouse. */}
       <div className="v2-hdr" ref={locRef}>
-        <div className="v2-app"><img className="v2-q" src="/logo.png" alt="" /><b>QuieroComer</b>
+        {/* Opción B (dueño, dic 2026): arriba manda el local; «QuieroComer» va firmado al pie del menú. */}
+        <div className="v2-wsrow">
+          <button className="v2-ws" onClick={() => abreSelector && setLocOpen((o) => !o)} title={col && !mob ? `${tituloVista} · ${subVista || ""}` : abreSelector ? "Cambiar sucursal" : undefined} style={abreSelector ? undefined : { cursor: "default" }} aria-expanded={abreSelector ? locOpen : undefined}>
+            {vista.tipo === "todas" ? <span className="v2-logo v2-logo-t" style={{ width: 34, height: 34 }}><Store /></span> : <Logo r={selected} size={34} />}
+            <span className="v2-ws-t"><b>{tituloVista}</b>{subVista && <small>{subVista}</small>}</span>
+            {abreSelector && <ChevronsUpDown className="ud" />}
+          </button>
           <button className="v2-tg" onClick={toggleCol} title={col ? "Mostrar menú ([)" : "Esconder menú ([)"} aria-label={col ? "Mostrar menú" : "Esconder menú"}><PanelLeft /></button>
           <button className="v2-x" onClick={() => setMob(false)} aria-label="Cerrar menú"><X /></button>
         </div>
-        <button className="v2-ws" onClick={() => abreSelector && setLocOpen((o) => !o)} title={col && !mob ? `${tituloVista} · ${subVista || ""}` : abreSelector ? "Cambiar sucursal" : undefined} style={abreSelector ? undefined : { cursor: "default" }} aria-expanded={abreSelector ? locOpen : undefined}>
-          {vista.tipo === "todas" ? <span className="v2-logo v2-logo-t" style={{ width: 34, height: 34 }}><Store /></span> : <Logo r={selected} size={34} />}
-          <span className="v2-ws-t"><b>{tituloVista}</b>{subVista && <small>{subVista}</small>}</span>
-          {abreSelector && <ChevronsUpDown className="ud" />}
-        </button>
         {locOpen && (
           // Prototipo `openBranch`: Todas, por marca «Todas {marca}» (si tiene más de una) y cada sucursal
           // con el color de su marca, sus pedidos activos y ✓ en la elegida; «Agregar sucursal» y la nota.
@@ -629,6 +632,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
         ))}
         <div className="v2-blk v2-bottom">{bottom.map((gr) => <GroupRow key={gr.id} gr={gr} />)}</div>
       </nav>
+      <div className="v2-brand"><img src="/logo.png" alt="" />Hecho con QuieroComer</div>
       <div className="v2-foot" ref={meRef}>
         <button className="v2-me" onClick={() => setMeOpen((o) => !o)} title="Tu usuario" aria-expanded={meOpen}>
           <span className="v2-av" style={{ background: roleColor }}>{ini(name)}</span>
@@ -665,8 +669,8 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       {mob && <div className="v2-scrim" onClick={() => setMob(false)} />}
       <div className="v2-main">
         <header className="v2-top">
-          {/* Botón del menú en celular (opción C elegida por el dueño, dic 2026): pastilla blanca con la Q y dos rayas. */}
-          <button className="v2-burger qc-mbtn" onClick={() => setMob(true)} aria-label="Abrir menú"><img src="/logo.png" alt="" /><span className="qc-mn" /></button>
+          {/* Botón del menú en celular (opción C, dic 2026): pastilla blanca con el logo del local (redondo) y dos rayas. */}
+          <button className="v2-burger qc-mbtn" onClick={() => setMob(true)} aria-label="Abrir menú">{logoMenu}<span className="qc-mn" /></button>
           <div className="v2-crumb">
             {/* Pantalla principal de un grupo «main» (Mi carta, Clientes…): solo el nombre del grupo, sin «› Productos». */}
             {activeGroup && activeGroup.items.length > 1 && activeItem && !(activeGroup.main && activeItem.href === activeGroup.items[0].href)
@@ -674,6 +678,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
               : <b>{activeGroup?.label || LABELS[pathname.slice(basePath.length)] || "Inicio"}</b>}
           </div>
         </header>
+        <LogoLocalCtx.Provider value={logoMenu}>
         <main className="v2-content">
           <VistaSucursalProvider value={vista}>
             {porSucursal ? (
@@ -695,6 +700,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
             ) : children}
           </VistaSucursalProvider>
         </main>
+        </LogoLocalCtx.Provider>
       </div>
 
       {q !== null && (
@@ -738,6 +744,10 @@ const CSS = `
 .v2 .i{width:17px;height:17px;flex:none}
 .v2-side{width:252px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:40}
 .v2-hdr{position:relative;display:flex;flex-direction:column;gap:4px;padding:10px 10px 6px}
+.v2-wsrow{display:flex;align-items:center;gap:4px}.v2-wsrow>.v2-ws{flex:1;min-width:0}
+.v2-side.col .v2-wsrow{flex-direction:column-reverse;gap:6px}
+.v2-brand{display:flex;align-items:center;gap:6px;margin:0 12px;padding:9px 6px 8px;border-top:1px solid #F1EFEA;font-size:11.5px;font-weight:500;color:#A39E94}.v2-brand img{width:13px;height:13px}
+.v2-side.col .v2-brand{display:none}
 .v2-app{display:flex;align-items:center;gap:7px;min-height:32px;padding:0 0 0 6px}
 .v2-app b{font-size:13.5px;font-weight:700;letter-spacing:-.01em;color:#57534E;flex:1}
 .v2-app .v2-q{width:20px;height:20px}
@@ -855,6 +865,7 @@ const CSS = `
 .qc-mbtn{align-items:center;gap:8px;height:36px;padding:0 12px 0 6px!important;margin-left:-4px;border-radius:999px!important;background:#fff!important;border:1px solid var(--line)!important;box-shadow:0 1px 2px rgba(0,0,0,.04);cursor:pointer;transition:background .15s}
 .qc-mbtn:active{background:#F4F3F0!important}
 .qc-mbtn img{width:24px;height:24px;flex:none}
+.qc-mbtn .v2-logo{width:24px!important;height:24px!important;border-radius:50%!important;object-fit:cover;flex:none;font-size:10px!important}.qc-mbtn .v2-logo-t{display:grid;place-items:center}.qc-mbtn .v2-logo-t svg{width:13px;height:13px}
 .qc-mn{display:flex;flex-direction:column;gap:4px}
 .qc-mn::before,.qc-mn::after{content:"";width:14px;height:2px;border-radius:2px;background:#4C4A44}
 .v2-crumb{display:flex;align-items:center;gap:4px;font-size:14.5px;color:var(--ink2);min-width:0;white-space:nowrap;overflow:hidden}
