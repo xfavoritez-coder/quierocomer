@@ -335,6 +335,12 @@ export default function LifecyclePage() {
                   {entry.subscriptionStatus === "TRIALING" && <span style={{ fontSize: 10, fontWeight: 600, color: "#d97706" }}>Trial{entry.trialDaysLeft != null ? ` ${entry.trialDaysLeft}d` : ""}</span>}
                 </div>
               </div>
+              {/* Entrar como él */}
+              {entry.ownerId ? (
+                <button onClick={async (e) => { e.stopPropagation(); const res = await fetch("/api/admin/impersonate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ownerId: entry.ownerId }) }); if (res.ok) { try { localStorage.setItem("panel_selected_restaurant", entry.id); } catch {} window.open("/panel", "_blank"); } }} style={{ background: "none", border: "1px solid var(--adm-card-border)", borderRadius: 8, padding: "5px 10px", fontSize: 11, fontWeight: 600, color: GOLD, cursor: "pointer", flexShrink: 0, transition: "border-color .15s" }}>Entrar ↗</button>
+              ) : (
+                <button onClick={(e) => { e.stopPropagation(); window.open(`/api/panel/demo-auth?slug=${encodeURIComponent(entry.slug)}`, "_blank"); }} style={{ background: "none", border: "1px solid var(--adm-card-border)", borderRadius: 8, padding: "5px 10px", fontSize: 11, fontWeight: 600, color: "var(--adm-text3)", cursor: "pointer", flexShrink: 0 }}>Demo ↗</button>
+              )}
               {/* Chevron */}
               <svg style={{ transition: "transform 0.2s", color: "var(--adm-text3)", flexShrink: 0, transform: isOpen ? "rotate(180deg)" : "none" }} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6" /></svg>
             </div>
@@ -495,19 +501,6 @@ export default function LifecyclePage() {
                     </div>
                   </div>
 
-                  {/* ── Acciones ── */}
-                  <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: 14 }}>
-                    <h3 style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Acciones</h3>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                      {entry.ownerId ? (
-                        <button onClick={async () => { const res = await fetch("/api/admin/impersonate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ownerId: entry.ownerId }) }); if (res.ok) { try { localStorage.setItem("panel_selected_restaurant", entry.id); } catch {} window.open("/panel", "_blank"); } else alert("Error"); }} style={{ padding: "8px 14px", borderRadius: 10, border: "none", background: GOLD, color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Entrar como él</button>
-                      ) : (
-                        <button onClick={() => window.open(`/api/panel/demo-auth?slug=${encodeURIComponent(entry.slug)}`, "_blank")} style={{ padding: "8px 14px", borderRadius: 10, border: "none", background: GOLD, color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Entrar (demo)</button>
-                      )}
-                      <a href={`/qr/${entry.slug}`} target="_blank" rel="noreferrer" style={{ padding: "8px 14px", borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "none", color: "var(--adm-text2)", fontSize: 12, fontWeight: 600, textDecoration: "none" }}>Ver carta ↗</a>
-                      <ActionBtn label="Configuración" onClick={() => window.open(`/admin/locales?id=${entry.id}`, "_blank")} />
-                    </div>
-                  </div>
                 </div>
               </div>
             )}
