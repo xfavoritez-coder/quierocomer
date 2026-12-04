@@ -955,7 +955,7 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
       {/* Diseño nuevo: la «Q» ámbar de /entrar. El script de (panel)/layout marca <html class="qc-v2"> antes de pintar,
           así quien usa el diseño nuevo nunca ve el genio (y el diseño actual no cambia). */}
       <div className="qcld-v2" aria-busy="true">
-        <div className="qcld-q">Q</div>
+        <img className="qcld-q" src="/logo.png" alt="" />
         <div className="qcld-bar"><i /></div>
         <p>{t("loading_panel")}</p>
       </div>
@@ -963,7 +963,7 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
         .qcld-v2{display:none}
         html.qc-v2 .qcld-v1{display:none!important}
         html.qc-v2 .qcld-v2{display:flex;position:fixed;inset:0;z-index:50;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#F5F4F1;font-family:Inter,system-ui,sans-serif}
-        .qcld-q{width:52px;height:52px;border-radius:15px;background:#DE7C00;color:#fff;display:grid;place-items:center;font-weight:800;font-size:25px;box-shadow:0 10px 22px -12px rgba(222,124,0,.6);animation:qcldP 1.6s ease-in-out infinite}
+        .qcld-q{width:56px;height:56px;object-fit:contain;animation:qcldP 1.6s ease-in-out infinite}
         .qcld-bar{width:120px;height:3px;border-radius:3px;background:#ECEAE5;overflow:hidden}
         .qcld-bar i{display:block;width:40%;height:100%;border-radius:3px;background:#DE7C00;animation:qcldB 1.2s ease-in-out infinite}
         .qcld-v2 p{margin:0;font-size:13.5px;font-weight:500;color:#6B675F}

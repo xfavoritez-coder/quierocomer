@@ -390,7 +390,7 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
           aparece al pasar el mouse y tiene su propio espacio. */}
       <div className="v2-hdr" ref={locRef}>
         <button className="v2-ws" onClick={() => multi && setLocOpen((o) => !o)} title={col && !mob ? `QuieroComer · ${etiqueta(selected)}` : multi ? "Cambiar sucursal" : undefined} style={multi ? undefined : { cursor: "default" }}>
-          <span className="v2-q">Q</span>
+          <img className="v2-q" src="/logo.png" alt="" />
           <span className="v2-ws-t"><b>QuieroComer</b>
             <small><i className="v2-bdot" style={{ background: colorDe(selected) }} /><span>{etiqueta(selected)}</span>{multi && <ChevronDown className="i" />}</small>
           </span>
@@ -507,7 +507,7 @@ const CSS = `
 .v2 .i{width:17px;height:17px;flex:none}
 .v2-side{width:252px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:40}
 .v2-hdr{position:relative;display:flex;align-items:center;gap:2px;padding:12px 10px 6px}
-.v2-q{width:32px;height:32px;border-radius:9px;background:var(--amber);color:#fff;display:grid;place-items:center;font-weight:800;font-size:16px;flex:none}
+.v2-q{width:32px;height:32px;object-fit:contain;flex:none}
 .v2-bdot{width:8px;height:8px;border-radius:9px;flex:none;display:inline-block}
 .v2-tg{flex:none;color:var(--mute)!important;padding:7px;border-radius:8px;display:none;place-items:center}
 .v2-hdr:hover .v2-tg,.v2-tg:focus-visible,.v2-side.col .v2-tg{display:grid}

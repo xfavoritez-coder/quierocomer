@@ -79,7 +79,7 @@ export default function EntrarPage() {
       <div className="lgw">
         <div className="lgf">
           <div className="lgin">
-            <div className="lgbrand"><div className="logo">Q</div><b>QuieroComer</b></div>
+            <div className="lgbrand"><img className="logo" src="/logo.png" alt="" /><b>QuieroComer</b></div>
 
             {view === "in" && (
               <>
@@ -137,7 +137,7 @@ export default function EntrarPage() {
             <div className="lgs-stage">
               <div className="aw">
                 <div className="aw-s">
-                  <div className="lo"><i>Q</i>QuieroComer</div>
+                  <div className="lo"><img src="/logo.png" alt="" />QuieroComer</div>
                   <span className="on">Inicio</span><span>Mi carta</span><span>Reportes</span><span>Punto de venta</span><span>Tienda online</span><span>Clientes</span>
                 </div>
                 <div className="aw-m">
@@ -210,7 +210,8 @@ const CSS = `
 .aw{position:absolute;left:0;right:34px;top:0;background:#fff;border-radius:16px;box-shadow:0 40px 80px -30px rgba(90,40,0,.55),0 0 0 1px rgba(255,255,255,.5);display:grid;grid-template-columns:118px 1fr;overflow:hidden;height:268px;color:var(--ink)}
 .aw-s{background:#FAF9F7;border-right:1px solid #EEEBE5;padding:12px 10px;display:grid;align-content:start;gap:3px}
 .aw-s .lo{display:flex;align-items:center;gap:6px;font-weight:800;font-size:11px;margin-bottom:8px}
-.aw-s .lo i{width:16px;height:16px;border-radius:5px;background:var(--amber);display:grid;place-items:center;color:#fff;font:800 9px Inter,sans-serif;font-style:normal}
+.aw-s .lo img{width:16px;height:16px;object-fit:contain;flex:none}
+.lgbrand img.logo{background:none!important;box-shadow:none!important;border-radius:0!important;object-fit:contain}
 .aw-s span{font-size:10.5px;color:var(--ink2);padding:5px 7px;border-radius:6px}
 .aw-s span.on{background:var(--amber-tint);color:var(--amber-press);font-weight:700}
 .aw-m{padding:14px 16px;min-width:0}.aw-m h6{margin:0 0 10px;font-size:13px}
