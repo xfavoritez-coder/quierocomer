@@ -2,8 +2,8 @@
 // Configuración › Mi restaurante v2 (004 · «Configuración (general)»).
 // Mismos campos y la misma API que /panel/configuracion/general (GET/PUT /api/admin/locales/[id]).
 // Se quitó «Modo del panel» (claro/oscuro) y el idioma pasó a Mi perfil.
-// Delifast y los ajustes del Centro de pedidos siguen aquí hasta que existan
-// Integraciones y Punto de venta › Configuración en el diseño nuevo.
+// La contraseña de Delifast pasó a Integraciones (solo si Delifast la rechaza). Los ajustes del Centro de
+// pedidos siguen aquí hasta rediseñar Punto de venta › Configuración (dueño, 4 dic 2026).
 
 import { useCallback, useEffect, useState } from "react";
 import { Copy, ExternalLink } from "lucide-react";
@@ -35,8 +35,6 @@ export default function MiRestaurante() {
   const [cargado, setCargado] = useState(false);
   const [slug, setSlug] = useState("");
   const [color, setColor] = useState("#F4A623");
-  const [df, setDf] = useState<{ enabled: boolean; email: string; plataforma: string; hasPass: boolean; authError: boolean }>({ enabled: false, email: "", plataforma: "", hasPass: false, authError: false });
-  const [dfPass, setDfPass] = useState("");
   const [guardando, setGuardando] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -55,8 +53,6 @@ export default function MiRestaurante() {
       cartaColorMode: j.cartaColorMode === "DARK" ? "DARK" : "LIGHT",
     };
     setD(x); setOrig(x); setSlug(x.slug); if (x.cartaAccentColor) setColor(x.cartaAccentColor);
-    const f = j.ecommerceConfig?.delifast || {};
-    setDf({ enabled: f.enabled === true, email: f.email || "", plataforma: f.plataforma || "", hasPass: !!f.password, authError: !!f.authErrorAt });
     setCargado(true);
   }, [rid]);
   useEffect(() => { cargar(); }, [cargar]);
@@ -82,16 +78,6 @@ export default function MiRestaurante() {
     const nuevo = slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
     if (!nuevo || nuevo === orig.slug) return;
     if (await guardar({ slug: nuevo }, "slug", "Link actualizado")) { set("slug", nuevo); setSlug(nuevo); } else setSlug(orig.slug);
-  }
-  async function guardarDelifast() {
-    if (!rid) return;
-    setGuardando("df");
-    const body: Record<string, unknown> = { restaurantId: rid, email: df.email.trim(), plataforma: df.plataforma.trim() };
-    if (dfPass) body.password = dfPass;
-    const r = await fetch("/api/panel/delifast-credentials", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-    setGuardando("");
-    if (r?.ok) { setDf({ ...df, hasPass: df.hasPass || !!dfPass, authError: false }); setDfPass(""); avisar("Credenciales de Delifast actualizadas"); }
-    else setError("No se pudieron guardar las credenciales de Delifast");
   }
 
   if (!rid) return <div className="q"><V2Styles /><p>Elige una sucursal.</p></div>;
@@ -158,15 +144,6 @@ export default function MiRestaurante() {
             </div>
           </div>
 
-          {df.enabled && <div className="q-box mr-b">
-            <div className="q-eb">Delifast (reparto)</div>
-            <p className="mr-mut">Si Delifast te cambia la contraseña, actualízala aquí para que el seguimiento del repartidor y el cierre automático sigan funcionando.</p>
-            {df.authError && <p className="q-err">La contraseña dejó de funcionar: Delifast rechazó el último inicio de sesión.</p>}
-            <div className="q-f"><label>Correo</label><input value={df.email} onChange={(e) => setDf({ ...df, email: e.target.value })} /></div>
-            <div className="q-f"><label>Plataforma</label><input value={df.plataforma} onChange={(e) => setDf({ ...df, plataforma: e.target.value })} /></div>
-            <div className="q-f"><label>Contraseña</label><input type="password" value={dfPass} placeholder={df.hasPass ? "•••••••• (déjala vacía para no cambiarla)" : ""} onChange={(e) => setDfPass(e.target.value)} autoComplete="new-password" /></div>
-            <div className="mr-a"><Btn kind="pri" disabled={guardando === "df"} onClick={guardarDelifast}>Guardar credenciales</Btn></div>
-          </div>}
         </div>
       </div>}
 

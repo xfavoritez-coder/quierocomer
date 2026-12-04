@@ -9,6 +9,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Toast, V2Styles } from "@/components/v2/ui";
+import DelifastClave from "./DelifastClave";
 
 type Estado = { integraciones: Record<string, boolean>; toteat: { conectado: boolean; envio: unknown; pendientes: unknown[] } };
 type Card = [id: string, letra: string, color: string, nombre: string, texto: string];
@@ -85,6 +86,7 @@ export default function Integraciones() {
                 : <button key={id} type="button" className="ig-card" onClick={() => avisar("Esta conexión la deja lista el equipo de QuieroComer")}>{body}</button>;
             })}
           </div>
+          {g === "Delivery" && rid && <DelifastClave rid={rid} onListo={avisar} />}
         </section>
       ))}
       <p className="ig-hint">Las conexiones de pagos, delivery y boletas las deja listas el equipo de QuieroComer. ¿Quieres conectar una? <Link href="/panel/ayuda" className="ig-lnk">Escríbenos</Link>.</p>
