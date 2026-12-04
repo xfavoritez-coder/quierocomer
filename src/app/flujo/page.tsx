@@ -99,15 +99,22 @@ export default function FlujoPage() {
   const montoRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    fetch("/api/flujo/gastos").then(r => r.json()).then(setGastos).catch(() => {});
+    fetch("/api/flujo/gastos")
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then((data) => { if (Array.isArray(data)) setGastos(data); })
+      .catch(() => {});
     fetch("/api/flujo/categories")
-      .then(r => r.json())
-      .then((data: any) => { if (Array.isArray(data)) setCategories(data); })
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then((data) => { if (Array.isArray(data)) setCategories(data); })
       .catch(() => {});
     fetch("/api/flujo/category-stats")
-      .then(r => r.json()).then(setCatStats).catch(() => {});
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then((data) => { if (Array.isArray(data)) setCatStats(data); })
+      .catch(() => {});
     fetch(`/api/flujo/resumen?restaurantId=${HORUS_ID}`)
-      .then(r => r.json()).then(setResumen).catch(() => {});
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(setResumen)
+      .catch(() => {});
   }, []);
 
   // Construye los dos grupos del select
