@@ -432,6 +432,113 @@ Capturas: `docs/diseno/capturas/reportes-{ventas,platos}-{escritorio,celular}.pn
   Clientes, Mesas, Menú digital, Tienda online, Loyalty, Finanzas) usan la misma cabecera, pastillas y filtros, y
   al construirlas siguen el patrón de Ventas: 4 tarjetas → gráfico → cuadros → tabla deslizable.
 
+## Recorrido por la app (aprobar con el dueño)
+Es una guía **sobre la app real**: oscurece la pantalla, ilumina una parte con borde ámbar y al lado muestra una
+tarjeta que la explica. No es un video.
+- **Dónde se abre:**
+  - Aviso de bienvenida (clientes actuales): botón principal «Hacer el recorrido (2 min)» y secundario
+    «Ahora no, ir al inicio».
+  - Inicio de cuenta nueva › Te ayudamos › «Haz el recorrido por la app».
+  - Siempre, desde **tu usuario › Recorrido por la app**.
+  - Nunca se abre solo, salvo a través del aviso de bienvenida.
+- **Pantalla inicial:** «Conoce tu nueva app en 2 minutos» con Empezar / Ahora no.
+- **Pasos** (se saltan los que la persona no puede ver por permisos o por módulos sin activar):
+  1. Tu sucursal: cambia toda la app.
+  2. Buscar o ir a… (Ctrl K).
+  3. Mi carta: manda en todos tus canales.
+  4. Punto de venta: lleva a la pantalla e ilumina Todos / Pedidos / Mesas.
+  5. Tiempos de entrega: ilumina la franja de arriba del POS.
+  6. Clientes: una ficha por cliente.
+  7. Reportes y ✨ Sugerencias.
+  8. Canales de venta: con ↗ se ve lo que ve el cliente.
+  9. Tu usuario: perfil, Soporte y cómo repetir el recorrido.
+- **Final:** «¡Listo! Ya conoces lo principal» y el botón Terminar, que vuelve a Inicio.
+- **Tarjeta:**
+  - Muestra «PASO N DE 9», un título, un texto corto con lo importante en negrita y puntitos de avance.
+  - Botones: Atrás, Siguiente / Terminar y una **X** para salir.
+  - Teclado: Esc cierra; las flechas avanzan y retroceden.
+- **Comportamiento:**
+  - Mientras corre el recorrido no se puede tocar la app, para que no se pierda.
+  - Si un paso es del menú, en celular se abre solo el menú lateral.
+  - En celular la tarjeta aparece abajo, o arriba si lo iluminado está abajo.
+  - En computador la tarjeta va a la derecha del menú, o debajo de lo iluminado.
+- **Registro en la base:** se guarda por persona si lo terminó o lo cerró (`tourSeenAt`, junto a `seenRedesignAt`)
+  solo para medir. Nunca bloquea nada.
+
+## Punto de venta: ajustes de la franja de tiempos
+- La franja de arriba (Delivery 45 min · Retiro 20 min · Motoristas 15 min) se ve **más sutil** para no competir
+  con Todos / Pedidos / Mesas:
+  - Nombres en gris claro y minutos en gris (no en negro), un poco más chicos y más bajos (38 px).
+  - Se oscurecen al pasar el mouse o al estar abiertos.
+- El cuadro que se abre al tocar un tiempo, y el de «Tiempos de entrega» del menú, tienen **X arriba a la derecha
+  para cerrar** (además de tocar afuera).
+- Se corrigió el botón «Nuevo pedido» en escritorio: se veía chico y descuadrado porque usaba la misma clase que
+  los títulos del menú.
+
+## ⚠️ Integraciones: NO se puede romper nada (Toteat y todas las demás)
+Revisión completa del código (diciembre 2026). Regla: **el rediseño cambia pantallas y menú, no las integraciones.**
+1. **Ninguna ruta `/api/*` se mueve ni cambia de nombre.** Estas URL ya están registradas afuera:
+   - Toteat: `/api/ecommerce/toteat/webhook`.
+   - SharkPOS: `/api/sharkpos/webhook`.
+   - Uber Eats: `/api/ubereats/webhook`.
+   - Uber Direct: `/api/ecommerce/uber/webhook`.
+   - PedidosYa: `/api/ecommerce/pedidosya/webhook`.
+   - Delifast: el worker llama a `/api/pos/delivery-status`.
+   - Pagos: Webpay, Flow, MercadoPago y TUU (return, confirm y callback).
+   - Suscripción: `/api/billing/*` y `/api/activar/pay/return`.
+   - WhatsApp: Twilio y Meta.
+   - Resend.
+   - Apple Wallet: la URL queda grabada en cada pase.
+   - `/api/integrations/driver-tips-summary`.
+   - Agente de impresión: `/api/print/*`.
+2. **Las direcciones viejas del panel siguen funcionando con redirección** (301/308) a la pantalla nueva, porque
+   están escritas en pagos, emails ya enviados y plantillas aprobadas:
+   - Suscripción y pagos: `/panel/suscripcion` (+`/exito`, `?status=`), `/panel/mi-restaurante?billing=` y
+     `?renew=1`, `/panel/loyalty?loyalty=activated`. Flow y MercadoPago devuelven ahí.
+   - Cuenta: `/panel/reset-password`, `/panel/invite`, `/panel/perfil`, `/panel/login`, `/panel/forgot-password`,
+     `/panel/verificar-email`.
+   - Pedidos: `/panel/ecommerce/pedidos` (email de pedido nuevo), `/panel/ecommerce/centro-pedidos` y
+     `/panel/pedir-online/pedidos` (notificaciones push).
+   - **`/panel/[shortId]`**: está dentro de una plantilla de WhatsApp aprobada por Meta, así que no se toca.
+   - `/api/panel/magic-entry?r=/panel...` y `/api/panel/auto-login`, que van en emails ya enviados.
+3. **El POS en `/pos` se mantiene** (o se redirige y se migra con cuidado). Las tablets tienen instalada la app con
+   `start_url` y `scope` en `/pos` (`/pos/sw.js`, `public/pos/manifest.json`).
+4. **Se mantienen sesión y datos guardados en cada equipo:**
+   - Cookies `panel_*` con path `/`, y `/api/panel/login`, que usa el login.
+   - `panel_selected_restaurant`.
+   - Las claves `pos:*` y `pos_bridge_url`: si se renombran, el local pierde la impresora configurada.
+   - La base local `pos_quierocomer` y la cookie `kds_token`.
+5. **Toteat: todo sigue igual en el diseño nuevo.**
+   - Token y secreto (hoy repetidos en `/panel/configuracion/general` y `/pos/config`) → Configuración ›
+     Integraciones › Toteat. **Una sola pantalla con los mismos campos y la misma API.** Incluye la URL del webhook
+     para copiar y el mapa de mesas `toteatTableMap`.
+   - Mapeo de platos y modificadores (`ToteatMappingPanel`, `ModifierTemplatesTab`) → **Mi carta**, igual que hoy,
+     con importar, sincronizar ahora y auto-mapear. Las mismas APIs `/api/admin/toteat/*` y `.../map-toteat`.
+   - Reintentos de envío (`/api/cron/ecommerce-pos-retry`), venta en vivo (Inicio) y los pedidos Toteat en el
+     tablero del POS **no cambian**.
+   - Corregir el texto viejo de `ToteatMappingPanel.tsx`, que muestra `/api/toteat/webhook` (ya no existe).
+6. **Las demás también siguen igual:**
+   - SharkPOS (boleta y nota de crédito en el detalle del pedido).
+   - Uber Eats: sincronizar menú y precio Uber desde Mi carta; auto-aceptar en la configuración de Pedidos.
+   - Uber Direct, PedidosYa y Delifast: botones en las tarjetas del POS, seguimiento y saldo de delivery.
+   - Medios de pago de la tienda y credenciales de Delifast → Configuración.
+   - Las credenciales sensibles siguen **solo** en `/admin/locales`, el superadmin.
+7. **Código que hay que actualizar si cambia el prefijo:**
+   - `src/middleware.ts`: agregar el prefijo nuevo al redirect de dominios propios.
+   - `public/sw-orders.js`: enfoca pestañas que contienen `/panel`.
+   - `lib/ecommerce/notifyPosOrder.ts` y `lib/ecommerce/newOrderEmail.ts`: URL escritas a mano.
+   - El link «Punto de venta» del menú.
+8. **Antes de publicar cada sección migrada**, se prueba que:
+   - Entra un pedido Toteat y uno de la tienda.
+   - Se envía un pedido a Toteat.
+   - Se emite una boleta SharkPOS.
+   - Entra un pedido de Uber Eats.
+   - Se pide un Uber Direct o PedidosYa.
+   - Delifast actualiza el estado del pedido.
+   - Se hace un pago Webpay y uno de suscripción, y la vuelta llega a la pantalla correcta.
+   - Funcionan el link de un email viejo y el link corto de WhatsApp.
+   - Una tablet con el POS instalado sigue abriendo e imprimiendo.
+
 ## Inventario (base: módulo Bodega actual, mejorado)
 - Se usa como base lo que ya funciona (/panel/bodega: insumos, lotes, movimientos, compras con factura,
   proveedores, por comprar, conteo físico, configuración; modelos InsumoMaestro, Bodega, Proveedor, Insumo,

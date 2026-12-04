@@ -217,7 +217,7 @@ button.lbl.shut .lcount{opacity:1}
 @media(max-width:600px){
  .ptools{margin-bottom:14px}.ptools .psearch{height:44px}.ptools .picon{width:44px;height:44px}
  /* Celular: «+ Nuevo» al lado del filtro, con algo más de color para que se note */
- .ptools .pnew{height:44px;padding:0 12px;background:#FBE3B8;border-color:#E9A548;color:#9A5200}.ptools .pnew .lbl{display:none}.ptools .pnew .lbs{display:inline}
+ .ptools .pnew{height:44px;padding:0 12px;background:#FBE3B8;border-color:#E9A548;color:#9A5200}.ptools .pnew .pnl{display:none}.ptools .pnew .lbs{display:inline}
  body.inpos .notes-tg{right:auto;left:16px}
 }
 .pnew svg.i{width:15px;height:15px}
@@ -595,15 +595,16 @@ button.prow:hover{background:#FAF9F7}
 .tfly .fnote{padding:8px 9px 4px;color:var(--mute);font-size:11.5px;border-top:1px solid var(--line)}
 .pbar .tchip{position:absolute;left:14px}
 .pbar .tchip{display:none}
-.tstrip{display:flex;align-items:center;justify-content:center;gap:6px;flex:none;height:42px;padding:0 10px;background:#FAF9F7;border-bottom:1px solid var(--line)}
-.tcell{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:9px;font-size:13.5px;color:var(--ink3);white-space:nowrap}
+.tstrip{display:flex;align-items:center;justify-content:center;gap:6px;flex:none;height:38px;padding:0 10px;background:#FAF9F7;border-bottom:1px solid var(--line)}
+.tcell{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:9px;font-size:13px;color:var(--ink3);white-space:nowrap}
 .tcell:hover{background:#F1EFEA}.tcell.on{background:var(--amber-tint2);box-shadow:inset 0 0 0 1px #F3DDB0}
-.tcell .tn{font-weight:500}
-.tcell b{display:inline-flex;align-items:center;gap:2px;font:700 13.5px Inter;color:var(--ink)}
+.tcell .tn{font-weight:500;color:#A8A29E}
+.tcell b{display:inline-flex;align-items:center;gap:2px;font:600 13px Inter;color:var(--ink3)}.tcell:hover b,.tcell.on b{color:var(--ink)}
 .tcell b svg.i{width:13px;height:13px;color:var(--mute);transform:rotate(90deg)}
 .tstrip .tdot{width:3px;height:3px;border-radius:50%;background:#CFCAC0;flex:none}
 @media(max-width:600px){.tstrip{gap:2px;padding:0 4px}.tcell{padding:0 7px;gap:5px}.tstrip .tdot{display:none}}
 .tone{width:min(300px,calc(100vw - 32px));padding:4px 4px 2px}.tone .t2{padding:6px 8px 2px;font-weight:700;font-size:15px}
+.fx{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--ink3)}.fx:hover{background:#F1EFEA;color:var(--ink)}.fx svg.i{width:16px;height:16px}.tone,.tfly{position:relative}.tone .t2,.tfly .t2,.tfly .d2{padding-right:40px}
 .tone p{margin:0;padding:0 8px 12px;color:var(--ink2);font-size:12.5px;line-height:1.45}
 .tstep{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 8px 8px;border-top:1px solid var(--line)}
 .tstep>button{width:52px;height:52px;border-radius:14px;border:1px solid var(--pline);background:#fff;display:grid;place-items:center;color:var(--ink);font:500 26px Inter;line-height:1}
@@ -826,6 +827,20 @@ button.prow:hover{background:#FAF9F7}
  .rch .bpair{gap:2px}
  .chhead .lgd2{width:100%}
 }
+/* Recorrido guiado */
+#tblk{position:fixed;inset:0;z-index:95}
+#tspot{position:fixed;z-index:96;border-radius:12px;box-shadow:0 0 0 3px var(--amber),0 0 0 9999px rgba(28,25,23,.6);pointer-events:none;transition:all .25s ease,opacity .15s}
+#tspot.tfull{left:-2px;top:-2px;width:1px;height:1px;box-shadow:0 0 0 9999px rgba(28,25,23,.6)}
+#tcard{position:fixed;z-index:97;width:340px;background:#fff;border-radius:16px;padding:18px 18px 14px;box-shadow:0 20px 50px -12px rgba(0,0,0,.35);transition:opacity .15s,top .25s,left .25s}
+#tcard.tcen{left:50%!important;top:50%!important;transform:translate(-50%,-50%);width:min(400px,calc(100vw - 32px));text-align:center;padding:26px 22px 18px}
+#tcard .fx{position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--ink3)}#tcard .fx:hover{background:#F1EFEA;color:var(--ink)}#tcard .fx svg.i{width:16px;height:16px}
+#tcard h3{margin:0 0 6px;font-size:17px;letter-spacing:-.01em;padding-right:26px}#tcard.tcen h3{font-size:20px;padding:0 10px}
+#tcard p{margin:0 0 14px;color:var(--ink2);font-size:14px;line-height:1.5}#tcard p b{color:var(--ink)}
+#tcard .tce{font-size:34px;margin-bottom:6px}
+#tcard .tcn{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--amber-press);margin-bottom:4px}
+#tcard .tcb{display:flex;align-items:center;gap:8px}#tcard.tcen .tcb{justify-content:center}#tcard.tcen .tcb .btn{flex:1;justify-content:center}
+.tdots{display:flex;gap:4px}.tdots i{width:6px;height:6px;border-radius:99px;background:#E7E5E4;transition:all .2s}.tdots i.ok{background:#F2C27A}.tdots i.on{width:16px;background:var(--amber)}
+#tcard.tsheet{left:10px!important;right:10px;width:auto;transform:none}
 </style>
 
 <div class="app" id="app">
@@ -1025,7 +1040,7 @@ function card(o,i){const mesa=o.mesa!=null;const ready=o.st==='ready';
  <div class="f ${ready?'ready':''}"><span class="st">${stl}</span>${mesa?'':ic('clock')}<span class="tm">${o.tm}</span>${o.gz?`<span class="gz">· ${o.gz}</span>`:''}
  ${ready?`<span class="go dk">Entregado →</span>`:`<span class="go">Listo →</span>`}</div></button>`}
 function board(){const list=ORD.map((o,i)=>[o,i]).filter(([o])=>inBranch(o)&&(S.tab!=='pedidos'||o.online));
- return `<div class="ptools${isAll()?' all':''}"><div class="psearch">${ic('search')}Buscar pedido…</div><button class="picon" data-a="vista" title="Vista y orden">${ic('sliders')}</button>${isAll()?'':`<button class="pnew" data-a="new" title="Nuevo pedido" aria-label="Nuevo pedido">${ic('plus')}<span class="lbl">Nuevo pedido</span><span class="lbs">Nuevo</span></button>`}</div>
+ return `<div class="ptools${isAll()?' all':''}"><div class="psearch">${ic('search')}Buscar pedido…</div><button class="picon" data-a="vista" title="Vista y orden">${ic('sliders')}</button>${isAll()?'':`<button class="pnew" data-a="new" title="Nuevo pedido" aria-label="Nuevo pedido">${ic('plus')}<span class="pnl">Nuevo pedido</span><span class="lbs">Nuevo</span></button>`}</div>
  <div class="cards">${list.map(([o,i])=>card(o,i)).join('')||'<div class="empty">No hay pedidos activos.</div>'}</div>`}
 function mesas(){
  if(isAll())return `<div class="kc" style="max-width:760px;margin:0 auto 14px"><div class="k" style="--c:#8b5cf6"><small>Mesas ocupadas</small><b>7</b></div><div class="k" style="--c:#16a34a"><small>Venta en mesa</small><b>${fmt(91770)}</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(13110)}</b></div></div>
@@ -1401,12 +1416,12 @@ const LINKS={tienda:['Tienda online','raiz.quierocomer.com',mockTienda,'Pedidos 
 const linksOn=()=>Object.keys(LINKS).filter(k=>!isLocked({tienda:'online',menu:'menudig',loyalty:'loyalty'}[k]));
 function pvCard(k){const[t,u,m,d]=LINKS[k];return `<div class="pv"><div class="pv-h"><div><b>${t}</b><span class="url">${u}</span></div></div><div class="pv-s">${m()}</div><div style="color:var(--ink3);font-size:12.5px;margin-top:-4px">${d}</div><div class="pv-a"><button class="btn pri sm" data-ext="${k}">${ic('ext')}Ver como cliente</button><button class="btn gh sm" data-a="excopy">Copiar link</button>${k==='menu'?`<button class="btn gh sm" data-a="exqr">Descargar QR</button>`:''}</div></div>`}
 function openExt(k){const[t,u,m]=LINKS[k];openOv(`<div class="cview"><div class="eb" style="margin:0">Así lo ve tu cliente</div><h3 style="margin:6px 0 2px;font-size:18px">${t}</h3><code style="font:500 12px var(--mono);color:var(--ink3)">${u}</code><div class="pv-s">${m()}</div><div class="acts" style="justify-content:center;display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-a="extopen">${ic('ext')}Abrir en otra pestaña</button><button class="btn gh" data-a="excopy">Copiar link</button><button class="btn gh" data-a="close">Cerrar</button></div><p style="color:var(--mute);font-size:12px;margin:12px 0 0">En la app real el ↗ abre directamente tu ${t.toLowerCase()} en una pestaña nueva.</p></div>`)}
-const demoSw=()=>`<div class="demo-sw"><span>Prototipo · ver Inicio de</span><button class="${S.fresh?'on':''}" data-fresh="1">Cuenta recién creada</button><button class="${S.fresh?'':'on'}" data-fresh="0">Local con ventas</button></div>`;
+const demoSw=()=>`<div class="demo-sw"><span>Prototipo · ver Inicio de</span><button class="${S.fresh?'on':''}" data-fresh="1">Cuenta recién creada</button><button class="${S.fresh?'':'on'}" data-fresh="0">Local con ventas</button><button data-a="tour">🧭 Probar el recorrido</button></div>`;
 function inicioFresh(){const n=STEPS.length,done=S.stepsDone.length,pct=Math.round(done/n*100),nx=STEPS.findIndex((_,i)=>!S.stepsDone.includes(i));
  return demoSw()+`<div class="hero"><div style="flex:1;min-width:240px"><span class="okpill">✓ Cuenta activada</span><h1>Bienvenida a QuieroComer, ${esc(ROLES[S.role].who.split(' ')[0])}</h1><p class="lead" style="margin:0">Raíz Cocina Vegana ya tiene tienda online, menú digital y tarjeta de loyalty funcionando con <b>datos de ejemplo</b>. Mira cómo te ven tus clientes y completa estos pasos para empezar a vender.</p><div class="only-m"><div class="hbar"><i style="width:${Math.max(pct,4)}%"></i></div><small>${done} de ${n} pasos listos · ${pct}%</small></div></div><div class="ring" style="--p:${pct}"><div><div><b>${pct}%</b><small>listo</small></div></div></div></div>
  <div class="i2"><div><div class="eb">Primeros pasos · ${done} de ${n}</div><div class="steps${S.stepsAll?' all':''}">${STEPS.map(([t,d,go,tm],i)=>{const ok=S.stepsDone.includes(i);const xm=ok||(nx>=0&&i>nx+2);return `<div class="step${ok?' done':''}${i===nx?' next':''}${xm?' xm':''}"><button class="sck" data-step="${i}" title="${ok?'Marcar como pendiente':'Marcar como hecho'}"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button><div class="stx"><b>${t}</b><small>${d}</small></div><span class="tm">${tm}</span>${ok?'':`<button class="btn ${i===nx?'pri':'gh'} sm" data-go="${go}">${i===nx?'Empezar':'Ir'}</button>`}</div>`}).join('')}</div>${(()=>{const hid=STEPS.filter((_,i)=>S.stepsDone.includes(i)||(nx>=0&&i>nx+2)).length;return hid?`<div class="only-m" style="margin-top:8px"><button class="smore" data-a="stepsall">${S.stepsAll?'Ver menos':'Ver los '+n+' pasos'}</button></div>`:''})()}</div>
  <div><div class="eb">Datos de ejemplo</div><div class="exb" style="margin:0 0 12px"><div><b>5 productos y 2 clientes de ejemplo</b><small>Están marcados como <span class="tag-ej">Ejemplo</span> para que veas cómo se ve todo. Tu tienda ya se puede probar con ellos.</small></div><button class="btn gh sm" data-a="delex">Borrar ejemplos</button></div>
- <div class="eb">Te ayudamos</div><div class="box2 help" style="padding:6px 16px"><div class="prow"><span class="hi">${ic('play')}</span><div style="flex:1;min-width:0"><b style="font-weight:600">Mira el recorrido en 3 minutos</b><div style="color:var(--ink3);font-size:12.5px">Cómo vender por cada canal</div></div></div><div class="prow"><span class="hi">${ic('chat')}</span><div style="flex:1;min-width:0"><b style="font-weight:600">Escríbenos por WhatsApp</b><div style="color:var(--ink3);font-size:12.5px">Te respondemos en minutos</div></div></div><div class="prow"><span class="hi">${ic('clock')}</span><div style="flex:1;min-width:0"><b style="font-weight:600">Agenda una llamada</b><div style="color:var(--ink3);font-size:12.5px">Te ayudamos a dejar todo listo</div></div></div></div></div></div>
+ <div class="eb">Te ayudamos</div><div class="box2 help" style="padding:6px 16px"><button class="prow" data-a="tour"><span class="hi">${ic('play')}</span><div style="flex:1;min-width:0"><b style="font-weight:600">Haz el recorrido por la app</b><div style="color:var(--ink3);font-size:12.5px">2 minutos, paso a paso, sobre tu propia app</div></div><span class="pchev">${ic('chev')}</span></button><div class="prow"><span class="hi">${ic('chat')}</span><div style="flex:1;min-width:0"><b style="font-weight:600">Escríbenos por WhatsApp</b><div style="color:var(--ink3);font-size:12.5px">Te respondemos en minutos</div></div></div><div class="prow"><span class="hi">${ic('clock')}</span><div style="flex:1;min-width:0"><b style="font-weight:600">Agenda una llamada</b><div style="color:var(--ink3);font-size:12.5px">Te ayudamos a dejar todo listo</div></div></div></div></div></div>
  <div class="eb">Así te ven tus clientes</div><div class="prev">${linksOn().map(pvCard).join('')}</div>
  <div class="eb">Tu negocio de un vistazo <span class="tag-ej">Ejemplo</span></div><p style="color:var(--ink3);margin:-4px 0 10px;font-size:13px">Cuando empieces a vender, aquí verás tus números reales del día. Así se verá:</p>
  <div class="kc" style="opacity:.75"><div class="k" style="--c:#16a34a"><small>Ventas de hoy</small><b>${fmt(184500)}</b><span class="kd up">▲ 12%<span class="lv"> vs el miércoles pasado</span><span class="sv"> vs mié. pasado</span></span></div><div class="k" style="--c:#DE7C00"><small>Pedidos</small><b>14</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(13180)}</b></div><div class="k" style="--c:#8b5cf6"><small>Clientes nuevos</small><b>5</b></div></div>`}
@@ -1433,7 +1448,46 @@ function showLoading(ms){const m=$('main');m.querySelector('.loadv')?.remove();c
 const errView=()=>`<div class="errv"><div class="ei">!</div><h2>No pudimos cargar ${esc(byId[S.page]?byId[S.page].label:'esta pantalla')}</h2><p>Puede ser tu conexión a internet. Tus datos están a salvo: no se perdió nada.</p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn pri" data-a="retry">Reintentar</button><button class="btn gh" data-go="inicio">Ir a Inicio</button></div><p style="margin:14px 0 0"><code>Si sigue pasando, escríbenos y dinos este código: QC-7F3A</code></p></div>`;
 function openWelcome(){openOv(`<div class="wel"><div class="wtop"><span class="okpill" style="background:var(--amber-tint);color:var(--amber-press)">✨ Nuevo diseño</span><h3>Renovamos QuieroComer</h3><p>Lo hicimos con mucho cariño para que trabajes más fácil. Tus clientes siguen viendo tu tienda y tu carta igual que siempre.</p></div>
  <ul><li><span>🧭</span><div><b>Todo en un solo lugar</b><small>Panel y punto de venta juntos, con un menú a la izquierda.</small></div></li><li><span>🍽️</span><div><b>Mi carta manda en todos tus canales</b><small>Cambias un precio una vez y se ve en todas partes.</small></div></li><li><span>👥</span><div><b>Tus clientes en una sola ficha</b><small>Lo que compran en tu local, tienda, WhatsApp y menú digital.</small></div></li><li><span>📊</span><div><b>Reportes y sugerencias</b><small>Te decimos qué mejorar para vender más.</small></div></li></ul>
- <button class="btn pri" data-a="welok" style="width:100%;justify-content:center;padding:12px">Ver el nuevo inicio</button></div>`)}
+ <button class="btn pri" data-a="weltour" style="width:100%;justify-content:center;padding:12px">Hacer el recorrido (2 min)</button><button class="btn gh" data-a="welok" style="width:100%;justify-content:center;padding:11px;margin-top:8px">Ahora no, ir al inicio</button></div>`)}
+// ── Recorrido guiado (ilumina la app real, paso a paso) ──
+const TOUR=[
+ {sel:'#side .ws',side:1,t:'Tu sucursal',d:'Aquí eliges la sucursal. Cambia <b>toda la app</b>: pedidos, carta, clientes y reportes de esa sucursal, o de todas juntas.'},
+ {sel:'#side .srch',side:1,t:'Buscar o ir a…',d:'Escribe un plato, un cliente, un pedido o el nombre de una pantalla y llegas al tiro. Atajo en computador: <b>Ctrl K</b>.'},
+ {sel:'#side [data-grp="carta"]',side:1,t:'Mi carta',d:'Tu carta manda en <b>todos tus canales</b>: cambias un precio o agotas un plato una vez y se ve en el local, la tienda, el menú digital y las apps.'},
+ {sel:'.pbar .tabs',page:'pos',t:'Punto de venta',d:'Todos tus pedidos en un solo tablero: mesas, retiro, delivery, tienda online, WhatsApp y apps. <b>Todos</b>, <b>Pedidos</b> o <b>Mesas</b>, como prefieras.'},
+ {sel:'.tstrip',page:'pos',t:'Tiempos de entrega',d:'Tócalos para cambiarlos en un segundo. Tus clientes ven el tiempo nuevo al tiro en la tienda y el menú.'},
+ {sel:'#side [data-grp="clientes"]',side:1,t:'Clientes',d:'Una ficha por cliente con todo lo que hace en tu local, tienda, WhatsApp y menú digital. Ves quién vuelve y a quién recuperar.'},
+ {sel:'#side [data-grp="reportes"]',side:1,t:'Reportes',d:'Cuánto vendes, qué platos dejan más y cómo van tus canales. En <b>✨ Sugerencias</b> te decimos qué hacer para vender más.'},
+ {sel:'#side [data-sec="Canales de venta"]',side:1,t:'Canales de venta',d:'Tu tienda online, menú digital, WhatsApp y app. Con <b>↗</b> los abres tal como los ve tu cliente.'},
+ {sel:'#side .me',side:1,t:'Tu usuario',d:'Tu perfil y cerrar sesión. Si tienes dudas, <b>Soporte</b> está justo arriba. Aquí mismo, en <b>Recorrido por la app</b>, puedes repetir este recorrido cuando quieras.'}];
+let tourList=[];
+const tourMob=()=>innerWidth<=760;
+function tourStart(){closeOv();closeFly();tourList=TOUR.filter(s=>!s.page||can(s.page));S.tour=-1;S.tourFrom=S.page;tourCard()}
+function tourEnd(goHome){S.tour=null;['tspot','tcard','tblk'].forEach(i=>{const x=$(i);if(x)x.remove()});if(S.mob){S.mob=false;renderSide()}if(goHome&&S.page!=='inicio')go('inicio')}
+function tourGo(n){if(n<0)n=-1;if(n>=tourList.length){S.tour=tourList.length;tourCard();return}S.tour=n;if(n===-1){tourCard();return}
+ const st=tourList[n];let wait=60;
+ if(st.page&&S.page!==st.page){go(st.page);wait=520}else if(!st.page&&!st.side&&S.page==='pos'){}
+ const wantMob=tourMob()&&!!st.side;if(S.mob!==wantMob){S.mob=wantMob;renderSide();wait=Math.max(wait,260)}
+ if(st.side&&S.col){S.col=false;renderSide()}
+ const sp=$('tspot');if(sp)sp.style.opacity=0;const c=$('tcard');if(c)c.style.opacity=0;
+ setTimeout(()=>{if(S.tour!==n)return;const el=document.querySelector(st.sel);if(!el||!el.offsetParent){tourGo(n+(S.tourDir||1));return}el.scrollIntoView({block:'nearest'});tourCard(el)},wait)}
+function tourCard(el){let sp=$('tspot'),c=$('tcard');
+ if(!$('tblk')){const k=document.createElement('div');k.id='tblk';document.body.appendChild(k)}
+ if(!sp){sp=document.createElement('div');sp.id='tspot';document.body.appendChild(sp)}
+ if(!c){c=document.createElement('div');c.id='tcard';c.setAttribute('role','dialog');c.setAttribute('aria-live','polite');document.body.appendChild(c)}
+ const n=S.tour,N=tourList.length,dots=`<div class="tdots">${tourList.map((_,i)=>`<i class="${i===n?'on':i<n?'ok':''}"></i>`).join('')}</div>`;
+ if(n===-1)c.innerHTML=`<button class="fx" data-a="tourx" aria-label="Cerrar recorrido">${ic('x')}</button><div class="tce">🧭</div><h3>Conoce tu nueva app en 2 minutos</h3><p>Te mostramos dónde está cada cosa, paso a paso, sobre tu propia app. Son ${N} pasos y puedes salir cuando quieras.</p><div class="tcb"><button class="btn gh" data-a="tourx">Ahora no</button><button class="btn pri" data-a="tournext">Empezar</button></div>`;
+ else if(n>=N)c.innerHTML=`<button class="fx" data-a="tourx" aria-label="Cerrar recorrido">${ic('x')}</button><div class="tce">🎉</div><h3>¡Listo! Ya conoces lo principal</h3><p>Puedes repetirlo cuando quieras desde <b>tu usuario › Recorrido por la app</b>. Si algo no lo encuentras, escríbenos por WhatsApp.</p><div class="tcb"><button class="btn gh" data-a="tourprev">Atrás</button><button class="btn pri" data-a="tourdone">Terminar</button></div>`;
+ else{const st=tourList[n];c.innerHTML=`<button class="fx" data-a="tourx" aria-label="Cerrar recorrido">${ic('x')}</button><div class="tcn">Paso ${n+1} de ${N}</div><h3>${st.t}</h3><p>${st.d}</p><div class="tcb">${dots}<span style="flex:1"></span>${n?`<button class="btn gh sm" data-a="tourprev">Atrás</button>`:''}<button class="btn pri sm" data-a="tournext">${n===N-1?'Terminar':'Siguiente'}</button></div>`}
+ c.className=el?'':'tcen';sp.className=el?'':'tfull';
+ if(el){const r=el.getBoundingClientRect(),pad=6;Object.assign(sp.style,{left:r.left-pad+'px',top:r.top-pad+'px',width:r.width+pad*2+'px',height:r.height+pad*2+'px'});
+  if(tourMob()){c.classList.add('tsheet');c.style.left=c.style.right='';const low=r.top+r.height/2>innerHeight/2;c.style.top=low?'12px':'';c.style.bottom=low?'':'12px'}
+  else{const cw=340,ch=c.offsetHeight||200;const inSide=!!el.closest('#side');let L=r.right+16,T=r.top+r.height/2-ch/2;if(!inSide||L+cw>innerWidth-12){L=Math.max(12,Math.min(r.left+r.width/2-cw/2,innerWidth-cw-12));T=r.bottom+14;if(T+ch>innerHeight-12)T=r.top-ch-14}
+   T=Math.max(12,Math.min(T,innerHeight-ch-12));Object.assign(c.style,{left:L+'px',top:T+'px',bottom:'',right:''})}}
+ else Object.assign(sp.style,{left:'',top:'',width:'',height:''}),Object.assign(c.style,{left:'',top:'',bottom:'',right:''});
+ sp.style.opacity=1;c.style.opacity=1;const b=c.querySelector('[data-a="tournext"],[data-a="tourdone"]');if(b)b.focus({preventScroll:true})}
+addEventListener('resize',()=>{if(S.tour!=null&&S.tour>=0&&S.tour<tourList.length){const el=document.querySelector(tourList[S.tour].sel);if(el)tourCard(el)}});
+document.addEventListener('keydown',e=>{if(S.tour==null)return;if(e.key==='Escape')tourEnd();else if(e.key==='ArrowRight'){S.tourDir=1;tourGo(S.tour+1)}else if(e.key==='ArrowLeft'&&S.tour>-1){S.tourDir=-1;tourGo(S.tour-1)}});
 // ── Ingreso (quierocomer.com/entrar) ──
 const gLogo=`<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`;
 function lgShell(form){return `<div class="lgw"><div class="lgf"><div class="lgin"><div class="lgbrand"><div class="logo">Q</div><b>QuieroComer</b></div>${form}</div><div class="lgfoot">quierocomer.com/entrar · <a href="#" data-a="lgterms">Términos</a> · <a href="#" data-a="lgprivacy">Privacidad</a></div></div>
@@ -1581,6 +1635,7 @@ function place(btn,html,side,up){closeFly();const r=btn.getBoundingClientRect();
 function openMe(btn){const r=ROLES[S.role];
  place(btn,`<div class="cur"><span class="ph" style="background:${r.col};width:36px;height:36px">${r.ini}</span><div style="min-width:0"><b>${esc(r.who)}</b><small style="display:block;overflow:hidden;text-overflow:ellipsis">${esc(r.em)}</small><small style="display:block">${r.n} · ${esc(S.branch)}</small></div></div>
  <button class="it" data-go="perfil">${ic('person')}Mi perfil</button>
+ <button class="it" data-a="tour">${ic('play')}Recorrido por la app</button>
  <div class="foot"><button class="it" data-a="logout" style="color:#B91C1C">${ic('back')}Cerrar sesión</button></div>`,S.col,true)}
 function openBranch(btn){const tot=BRANDS.reduce((s,b)=>s+b.items.reduce((x,i)=>x+i[1],0),0);const ck=on=>on?`<svg class="i ck" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>`:'';
  let h=`<div class="t">Cambiar sucursal</div>`+`<button class="it${S.branch==='Todas las sucursales'?' on':''}" data-branch="Todas las sucursales">${ic('store')}Todas las sucursales<small>${tot}</small>${ck(S.branch==='Todas las sucursales')}</button>`;
@@ -1608,14 +1663,14 @@ const TOPTS=[5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90];
 function tstrip(){if(!can('pos-tiempos')||S.branch.startsWith('Todas'))return'';
  return `<div class="tstrip" role="group" aria-label="Tiempos de entrega de ${esc(S.branch)}">${TIMES.map(([k],i)=>`${i?'<i class="tdot"></i>':''}<button class="tcell${fly&&fly.dataset.k===k?' on':''}" data-tone="${k}" aria-label="${TLBL[k]}: ${S.times[k]} minutos. Cambiar"><span class="tn">${TLBL[k]}</span><b>${S.times[k]} min${ic('chev')}</b></button>`).join('')}</div>`}
 function openTone(btn,k){const d=TIMES.find(x=>x[0]===k);
- place(btn,`<div class="tone"><div class="t2">${TLBL[k]} · ${esc(S.branch)}</div><p>${d[2]}</p>
+ place(btn,`<div class="tone"><button class="fx" data-a="flyx" aria-label="Cerrar">${ic('x')}</button><div class="t2">${TLBL[k]} · ${esc(S.branch)}</div><p>${d[2]}</p>
  <div class="tstep"><button data-tstep="-5" aria-label="Restar 5 minutos">−</button><label class="tval" title="Toca para escribir"><input id="tIn" type="number" inputmode="numeric" min="0" max="180" value="${S.times[k]}" aria-label="Minutos de ${TLBL[k]}"><span>min</span></label><button data-tstep="5" aria-label="Sumar 5 minutos">+</button></div>
  <div class="tquick"><button data-tstep="-10">−10</button><button data-tstep="10">+10</button><button data-tstep="15">+15</button></div><div class="tsaved" id="tSaved"></div></div>`);
  fly.dataset.k=k;fly.style.left=Math.max(8,Math.min(btn.getBoundingClientRect().left+btn.offsetWidth/2-fly.offsetWidth/2,innerWidth-fly.offsetWidth-8))+'px';refreshTimes()}
 function setTime(k,v){v=Math.max(0,Math.min(180,Math.round(+v||0)));S.times[k]=v;const i=$('tIn');if(i&&document.activeElement!==i)i.value=v;renderSide();refreshTimes();const sv=$('tSaved');if(sv)sv.textContent='✓ Guardado · '+TLBL[k]+' '+v+' min'}
 function refreshTimes(){document.querySelectorAll('.tchip').forEach(c=>c.outerHTML=tchip());document.querySelectorAll('.tstrip').forEach(c=>c.outerHTML=tstrip())}
 function openTimes(btn){const opts=[5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90];
- place(btn,`<div class="tfly"><div class="t2">Tiempos de entrega</div><div class="d2">${esc(S.branch)}</div>${TIMES.map(([k,icn,d])=>`<div class="trow"><span class="ti">${ic(icn)}</span><div><b>${TLBL[k]}</b><small>${d}</small></div><select data-time="${k}" aria-label="${TLBL[k]}">${opts.map(x=>`<option value="${x}" ${x===S.times[k]?'selected':''}>${x} min</option>`).join('')}</select></div>`).join('')}<div class="fnote">Se guarda al tiro, solo para esta sucursal.</div></div>`);
+ place(btn,`<div class="tfly"><button class="fx" data-a="flyx" aria-label="Cerrar">${ic('x')}</button><div class="t2">Tiempos de entrega</div><div class="d2">${esc(S.branch)}</div>${TIMES.map(([k,icn,d])=>`<div class="trow"><span class="ti">${ic(icn)}</span><div><b>${TLBL[k]}</b><small>${d}</small></div><select data-time="${k}" aria-label="${TLBL[k]}">${opts.map(x=>`<option value="${x}" ${x===S.times[k]?'selected':''}>${x} min</option>`).join('')}</select></div>`).join('')}<div class="fnote">Se guarda al tiro, solo para esta sucursal.</div></div>`);
  const r=btn.getBoundingClientRect();fly.style.left=Math.max(8,Math.min(r.right-fly.offsetWidth,innerWidth-fly.offsetWidth-8))+'px';fly.style.top=(r.bottom+6)+'px'}
 function timesBox(){openOv(hd('Tiempos de entrega')+Object.entries(S.times).map(([k,v])=>`<div class="tsel"><b>${k}</b><select data-time="${k}">${[5,10,15,20,25,30,35,40,45,50,60].map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select> min</div>`).join('')+`<p style="color:var(--ink3);font-size:12.5px;margin:10px 0 0">Los mismos de hoy: los ven los clientes en la tienda y los usa Delifast.</p>`)}
 
@@ -1731,6 +1786,12 @@ document.addEventListener('click',e=>{
   case'pdel':closeFly();toast('Eliminar producto (pide confirmación)');break;
   case'stepsall':S.stepsAll=!S.stepsAll;render();break;
   case'uptalk':toast('Abre WhatsApp con nuestro equipo');break;
+  case'weltour':S.welcomed=true;closeOv();go('inicio');setTimeout(tourStart,500);break;
+  case'tour':tourStart();break;
+  case'tourx':tourEnd();break;
+  case'tourdone':tourEnd(true);break;
+  case'tournext':S.tourDir=1;tourGo(S.tour+1);break;
+  case'tourprev':S.tourDir=-1;tourGo(S.tour-1);break;
   case'welok':S.welcomed=true;closeOv();go('inicio');break;
   case'loaddemo':showLoading(1800);break;
   case'errdemo':S.err=true;render();break;
@@ -1750,8 +1811,9 @@ document.addEventListener('click',e=>{
   case'caja':S.cajaOpen=!S.cajaOpen;render();toast(S.cajaOpen?'Caja abierta':'Caja cerrada · se imprime el cierre');break;
   case'cobro':cobro();break;
   case'close':closeOv();break;
+  case'flyx':closeFly();refreshTimes();break;
  }});
-document.addEventListener('mousedown',e=>{if(S.mob&&!e.target.closest('#side,[data-a="ham"]')){S.mob=false;renderSide()}});
+document.addEventListener('mousedown',e=>{if(S.mob&&S.tour==null&&!e.target.closest('#side,[data-a="ham"]')){S.mob=false;renderSide()}});
 $('ov').addEventListener('mousedown',e=>{if(e.target.id==='ov')closeOv()});
 
 const ACTIONS=[{id:'pos',label:'Nuevo pedido',k:'Acción'},{id:'pos-caja',label:'Cerrar caja',k:'Acción'},{id:'cupones',label:'Crear cupón',k:'Acción'},{id:'pos-cfg',label:'Configurar impresora',k:'Acción'}];
@@ -1791,7 +1853,7 @@ let routing=false;
 function syncUrl(){const u='#'+urlOf();if(location.hash===u)return;try{routing?history.replaceState(null,'',u):history.pushState(null,'',u)}catch(e){}}
 addEventListener('popstate',()=>{if(applyUrl(decodeURIComponent(location.hash.slice(1)))){routing=true;closeFly();closeOv();render();if(S.page==='micarta'&&S.prod!=null)openProd(S.prod,true);routing=false}});
 addEventListener('resize',()=>{closeFly();renderNotes()});
-window.QC={get S(){return S},go,openExt,openLogin,showLoading,render,closeOv,openWelcome};
+window.QC={tourStart,tourGo,get S(){return S},go,openExt,openLogin,showLoading,render,closeOv,openWelcome};
 routing=true;applyUrl(decodeURIComponent(location.hash.slice(1)));render();if(S.page==='micarta'&&S.prod!=null)openProd(S.prod,true);routing=false;
 }
 </script>
