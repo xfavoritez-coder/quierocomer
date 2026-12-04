@@ -185,13 +185,13 @@ export const MODS: ModDef[] = [
   },
   {
     slug: "apps-de-delivery", nombre: "Apps de delivery", icon: ShoppingBag, cobro: { tipo: "addon", id: "apps-delivery" },
-    pitch: "Los pedidos de Uber Eats y PedidosYa entran directo a tu punto de venta.", donde: "Punto de venta", abrir: "/pos",
+    pitch: "Los pedidos de Uber Eats y PedidosYa entran directo a tu punto de venta.", donde: "Punto de venta", abrir: "/panel/punto-de-venta",
     promesa: "Uber Eats y PedidosYa en tu punto de venta",
     ben: [["🛍️", "Sin tablets aparte", "Los pedidos de las apps llegan a tu punto de venta."], ["🧾", "Como cualquier pedido", "Se preparan y se cobran igual que los de tu local."], ["🏷️", "Tu precio por app", "Pones un precio distinto para Uber Eats desde Mi carta."]],
   },
   {
     slug: "mesas", nombre: "Mesas", icon: UtensilsCrossed, cobro: { tipo: "addon", id: "mesas" },
-    pitch: "Atiende en mesas: cuentas abiertas, comandas y cobro por mesa.", donde: "Punto de venta › Mesas", abrir: "/pos?vista=mesas",
+    pitch: "Atiende en mesas: cuentas abiertas, comandas y cobro por mesa.", donde: "Punto de venta › Mesas", abrir: "/panel/punto-de-venta?vista=mesas",
     promesa: "Atiende en mesas, sin papeles",
     ben: [["🍽️", "Plano de tu local", "Ves qué mesas están libres, ocupadas o por pagar."], ["🧾", "Comanda directo a cocina", "El garzón toma el pedido y llega solo a cocina."], ["💳", "Dividir la cuenta", "Cobra por persona o por producto, sin calculadora."]],
   },
@@ -209,7 +209,7 @@ export const MODS: ModDef[] = [
   },
   {
     slug: "punto-de-venta", nombre: "Punto de venta", icon: Receipt, cobro: { tipo: "plan", cat: "__plans" },
-    pitch: "Pedidos, comandas a cocina y arqueo de caja, en el computador o la tablet.", donde: "Punto de venta", abrir: "/pos",
+    pitch: "Pedidos, comandas a cocina y arqueo de caja, en el computador o la tablet.", donde: "Punto de venta", abrir: "/panel/punto-de-venta",
     promesa: "Tu caja y tu cocina, conectadas",
     ben: [["🧾", "Pedidos y comandas", "Llegan directo a cocina, sin papeles."], ["💵", "Arqueo en un minuto", "Cuadras la caja al cerrar, sin calculadora."], ["👥", "Usuarios ilimitados", "Cada garzón y cajero con su acceso."]],
   },

@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Clock, Bell, FileText, Check } from "lucide-react";
 import { v4 as uuidv4 } from "uuid";
 import { useSessionContext } from "@/lib/admin/SessionContext";
+import { useRouter } from "next/navigation";
 import { usePosSync, useOpenAccounts, useSessionSummary, flushAndVerify } from "@/lib/pos";
 import { usePosCash, toLegacyCashSession, type ServerCaja } from "@/lib/pos/cashApi";
 import { printCashClose, getBridgeUrl } from "@/lib/pos/bridge";
@@ -40,11 +41,12 @@ async function accion(body: Record<string, unknown>) {
 }
 
 export default function CajaV2() {
+  const router = useRouter();
   const session = useSessionContext();
   const rid = session?.selectedRestaurantId || null;
   const { sp, ir } = useDireccion();
   const vista = sp.get("vista") === "historial" ? "historial" : "hoy";
-  const volver = () => { window.location.href = "/pos"; };
+  const volver = () => { router.push("/panel/punto-de-venta"); };
 
   return (
     <div className="q cj">
@@ -62,6 +64,7 @@ export default function CajaV2() {
 }
 
 function Hoy({ rid, sp, ir }: { rid: string; sp: URLSearchParams; ir: (p: Record<string, string | null>, push?: boolean) => void }) {
+  const router = useRouter();
   const session = useSessionContext();
   const nombre = session?.name?.trim() || "pos";
   const rol = session?.role || "";
@@ -328,7 +331,7 @@ function Hoy({ rid, sp, ir }: { rid: string; sp: URLSearchParams; ir: (p: Record
               <Btn className="cj-sm" style={{ marginTop: 10 }} onClick={imprimirParcial}><FileText />Imprimir parcial</Btn>
             </details>
           </div>
-          {cuentasAbiertas.length > 0 && <div className="cj-warn"><Bell /><div style={{ flex: 1, minWidth: 0 }}><b>{cuentasAbiertas.length} cuenta{cuentasAbiertas.length === 1 ? " sigue abierta" : "s siguen abiertas"}</b><small>Cóbralas antes de cerrar para que entren a esta caja.</small></div><Btn className="cj-sm" onClick={() => { window.location.href = "/pos"; }}>Ver</Btn></div>}
+          {cuentasAbiertas.length > 0 && <div className="cj-warn"><Bell /><div style={{ flex: 1, minWidth: 0 }}><b>{cuentasAbiertas.length} cuenta{cuentasAbiertas.length === 1 ? " sigue abierta" : "s siguen abiertas"}</b><small>Cóbralas antes de cerrar para que entren a esta caja.</small></div><Btn className="cj-sm" onClick={() => { router.push("/panel/punto-de-venta"); }}>Ver</Btn></div>}
           <Btn kind="pri" className="cj-go" onClick={() => document.getElementById("cj-cierre")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Contar el efectivo y cerrar caja ↓</Btn>
         </div>
 
@@ -357,7 +360,7 @@ function Hoy({ rid, sp, ir }: { rid: string; sp: URLSearchParams; ir: (p: Record
       {pendientes && <Modal title={`Hay ${pendientes.length} cuenta${pendientes.length === 1 ? "" : "s"} abierta${pendientes.length === 1 ? "" : "s"}`} onClose={() => setPendientes(null)}>
         <p>Si cierras ahora, no entran a esta caja y quedan para la siguiente.</p>
         {pendientes.map((x) => <div key={x.id} className="cj-ln"><span><b className="cj-n">{x.nombre}</b></span><span>{x.detalle}</span></div>)}
-        <div className="cj-acts"><Btn onClick={() => cerrarCaja(true)} disabled={ocupado}>Cerrar igual</Btn><Btn kind="pri" onClick={() => { window.location.href = "/pos"; }}>Ir a cobrarlas</Btn></div>
+        <div className="cj-acts"><Btn onClick={() => cerrarCaja(true)} disabled={ocupado}>Cerrar igual</Btn><Btn kind="pri" onClick={() => { router.push("/panel/punto-de-venta"); }}>Ir a cobrarlas</Btn></div>
       </Modal>}
 
       {confTurno && <Modal title="¿Cerrar el turno?" onClose={() => setConfTurno(false)}>

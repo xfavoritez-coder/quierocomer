@@ -69,10 +69,10 @@ function Top({ rows }: { rows: [string, number][] }) {
 }
 
 const PASOS = [
-  { k: "datos", t: "Datos de tu restaurante", s: "Nombre, dirección, teléfono e Instagram.", min: "2 min", href: "/panel/mi-restaurante" },
+  { k: "datos", t: "Datos de tu restaurante", s: "Nombre, dirección, teléfono e Instagram.", min: "2 min", href: "/panel/configuracion/general" },
   { k: "productos", t: "Cambia los productos de ejemplo por los tuyos", s: "Sube tu carta o edítala aquí mismo.", min: "10 min", href: "/panel/menus" },
-  { k: "horarios", t: "Define tus horarios", s: "Cuándo abres y cuándo recibes pedidos.", min: "2 min", href: "/panel/mi-restaurante" },
-  { k: "pedidoPrueba", t: "Haz un pedido de prueba", s: "Para ver cómo le llega a tu cocina.", min: "3 min", href: "/pos" },
+  { k: "horarios", t: "Define tus horarios", s: "Cuándo abres y cuándo recibes pedidos.", min: "2 min", href: "/panel/configuracion/horarios" },
+  { k: "pedidoPrueba", t: "Haz un pedido de prueba", s: "Para ver cómo le llega a tu cocina.", min: "3 min", href: "/panel/punto-de-venta" },
 ] as const;
 function avance(ini: Ini) { const done = PASOS.filter((p) => ini.pasos[p.k]).length; return { done, total: PASOS.length, pc: Math.round((done / PASOS.length) * 100) }; }
 function Pasos({ ini }: { ini: Ini }) {
@@ -229,11 +229,11 @@ export default function InicioV2() {
   const sinVentasHoy = periodo === "hoy" && !hoy.ordersCount;
   const a = ini.atencion;
   const att: [string, string, string, string][] = [
-    ...(a.porAceptar ? [["#DE7C00", `${a.porAceptar} ${a.porAceptar === 1 ? "pedido online por aceptar" : "pedidos online por aceptar"}`, "/pos", "Ir al POS"] as [string, string, string, string]] : []),
+    ...(a.porAceptar ? [["#DE7C00", `${a.porAceptar} ${a.porAceptar === 1 ? "pedido online por aceptar" : "pedidos online por aceptar"}`, "/panel/punto-de-venta?vista=pedidos", "Ir al POS"] as [string, string, string, string]] : []),
     ...(a.garzon ? [["#DC2626", `${a.garzon} ${a.garzon === 1 ? "mesa llamó al garzón" : "mesas llamaron al garzón"}`, "/panel/garzon", "Ver"] as [string, string, string, string]] : []),
-    ...(caja === false ? [["#DC2626", "La caja de hoy no está abierta", "/pos", "Abrir caja"] as [string, string, string, string]] : []),
+    ...(caja === false ? [["#DC2626", "La caja de hoy no está abierta", "/panel/caja-y-turnos", "Abrir caja"] as [string, string, string, string]] : []),
     ...(a.stockBajo && rest?.bodegaEnabled ? [["#DC2626", `${a.stockBajo} ${a.stockBajo === 1 ? "insumo llegó" : "insumos llegaron"} al mínimo`, "/panel/bodega/por-comprar", "Ver"] as [string, string, string, string]] : []),
-    ...(a.mesasLargas ? [["#9A968D", `${a.mesasLargas} ${a.mesasLargas === 1 ? "mesa abierta" : "mesas abiertas"} hace más de 6 h`, "/pos", "Revisar"] as [string, string, string, string]] : []),
+    ...(a.mesasLargas ? [["#9A968D", `${a.mesasLargas} ${a.mesasLargas === 1 ? "mesa abierta" : "mesas abiertas"} hace más de 6 h`, "/panel/punto-de-venta?vista=mesas", "Revisar"] as [string, string, string, string]] : []),
   ];
   const faltan = Object.values(ini.pasos).filter((v) => !v).length;
   const canales = (hoy.channels || []).filter((c) => c.sales > 0).map((c) => [CANAL[c.name] || c.name, c.sales] as [string, number]).sort((x, y) => y[1] - x[1]);
