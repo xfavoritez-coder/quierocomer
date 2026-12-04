@@ -449,6 +449,22 @@ futuro desde `quierocomer.com` (al activar su cuenta entran directo a Inicio). T
   **Sugerencia del día** (de Reportes › Sugerencias) · **Tus links** con ↗. Cada bloque respeta permisos y módulos.
 - Si al local con ventas le falta algún paso de configuración, se muestra un aviso chico, no la lista completa.
 
+**Inicio en celular (≤600px), aprobado tal cual** (capturas `inicio-*-celular.png`):
+- **Ambos modos:** KPIs en grilla de 2×2 con la comparación corta (**«▲ 12% vs mié. pasado»**, nunca partida en
+  dos líneas; en escritorio dice «vs el miércoles pasado»). Nada se sale de su caja ni se corta a la mitad.
+- **Local con ventas, orden en celular** (lo urgente primero): saludo → KPIs → **Requiere tu atención** →
+  **Sugerencia de hoy** → Ventas por hora → Ventas por canal → Lo más vendido → Tus links. En escritorio se mantiene
+  el orden de dos columnas.
+  - Ventas por hora: «Ver reporte» queda en la misma línea del título; se quita el texto «pasa el mouse…»
+    (en celular se toca la barra).
+  - **Tus links**: cada uno a todo el ancho (nombre + link cortado con «…» + ↗ a la derecha).
+- **Cuenta recién creada:**
+  - El anillo de % se cambia por una **barra de progreso** ámbar bajo el texto: «1 de 8 pasos listos · 13%».
+  - **Primeros pasos**: se muestra el siguiente (destacado, con «Empezar») y los 2 que siguen; los listos y el
+    resto se esconden tras el botón **«Ver los 8 pasos»** (y «Ver menos»).
+  - **Así te ven tus clientes**: carrusel horizontal con imán (cada tarjeta 84% del ancho, se ve asomar la
+    siguiente), en vez de apilar las 3 vistas.
+
 **Datos de ejemplo al crear una cuenta** (para que vea cómo se ve cada cosa desde el primer minuto):
 - Se crean **5 productos** (con categoría, precio y foto genérica) y **2 clientes**, todos marcados como ejemplo
   (campo en la base, p. ej. `isExample`) y con la etiqueta **«Ejemplo»** en Mi carta, Clientes, la tienda, etc.
