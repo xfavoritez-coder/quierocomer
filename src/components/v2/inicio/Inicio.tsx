@@ -27,10 +27,11 @@ type Periodo = "hoy" | "ayer" | "semana";
 const PERIODOS: [Periodo, string][] = [["hoy", "Hoy"], ["ayer", "Ayer"], ["semana", "Esta semana"]];
 const pct = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
 
-function Delta({ v, unit = "%", vs }: { v: number | null; unit?: string; vs?: string }) {
+// cmp = valor absoluto con el que se compara (monto/cantidad del período pasado), en pequeño junto al %.
+function Delta({ v, unit = "%", vs, cmp }: { v: number | null; unit?: string; vs?: string; cmp?: string }) {
   if (v === null) return <em className="q-kd">Sin datos de la semana pasada</em>;
   const up = v >= 0;
-  return <em className={`q-kd ${up ? "q-up" : "q-dn"}`}>{up ? "▲" : "▼"} {Math.abs(v)}{unit}{vs && <span className="q-kdv"> {vs}</span>}</em>;
+  return <em className={`q-kd ${up ? "q-up" : "q-dn"}`}>{up ? "▲" : "▼"} {Math.abs(v)}{unit}{cmp && <span className="q-kdc"> · {cmp}</span>}{vs && <span className="q-kdv"> {vs}</span>}</em>;
 }
 
 function Kpis({ items }: { items: { label: string; value: React.ReactNode; d: React.ReactNode; c: string }[] }) {
@@ -208,9 +209,9 @@ export default function InicioV2() {
         <div className="q-ej">
           <div className="q-ejh"><span className="q-ejt">Ejemplo</span><b>Tu negocio de un vistazo</b><small>Así se verá tu Inicio cuando empieces a vender</small></div>
           <Kpis items={[
-            { label: "Ventas de hoy", value: fmt(1284500), d: <Delta v={12} vs="vs la semana pasada" />, c: "#16a34a" },
-            { label: "Pedidos", value: 86, d: <Delta v={8} unit=" pedidos" />, c: "#FEAC01" },
-            { label: "Ticket promedio", value: fmt(14935), d: <Delta v={-3} />, c: "#3b82f6" },
+            { label: "Ventas de hoy", value: fmt(1284500), d: <Delta v={12} vs="vs la semana pasada" cmp={fmt(1147000)} />, c: "#16a34a" },
+            { label: "Pedidos", value: 86, d: <Delta v={8} unit=" pedidos" vs="vs la semana pasada" cmp="78 pedidos" />, c: "#FEAC01" },
+            { label: "Ticket promedio", value: fmt(14935), d: <Delta v={-3} vs="vs la semana pasada" cmp={fmt(15397)} />, c: "#3b82f6" },
             { label: "Mesas atendidas", value: 31, d: <em className="q-kd">hoy</em>, c: "#8b5cf6" },
           ]} />
           <div className="q-i2">
@@ -270,9 +271,9 @@ export default function InicioV2() {
       </div>
       <div className={cargando ? "q-dim" : undefined}>
       <Kpis items={[
-        { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} />, c: "#16a34a" },
-        { label: "Pedidos", value: hoy.ordersCount, d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} /> : <Delta v={null} />, c: "#FEAC01" },
-        { label: "Ticket promedio", value: fmt(tk), d: <Delta v={ant ? pct(tk, tkA) : null} />, c: "#3b82f6" },
+        { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} cmp={ant ? fmt(ant.productSales) : undefined} />, c: "#16a34a" },
+        { label: "Pedidos", value: hoy.ordersCount, d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} vs={P.vs} cmp={`${ant.ordersCount} ${ant.ordersCount === 1 ? "pedido" : "pedidos"}`} /> : <Delta v={null} />, c: "#FEAC01" },
+        { label: "Ticket promedio", value: fmt(tk), d: <Delta v={ant ? pct(tk, tkA) : null} vs={P.vs} cmp={ant ? fmt(tkA) : undefined} />, c: "#3b82f6" },
         { label: "Mesas atendidas", value: hoy.dineInStats?.totalOrders ?? 0, d: <em className="q-kd">{P.corto}</em>, c: "#8b5cf6" },
       ]} />
       </div>
@@ -303,7 +304,7 @@ function Styles() {
     .q-k{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;position:relative;overflow:hidden;min-width:0}
     .q-k:before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--c)}
     .q-k small{display:block;color:var(--ink3);font-size:12.5px;font-weight:600}.q-k b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;margin:4px 0 2px;font-variant-numeric:tabular-nums;color:var(--ink)}
-    .q-kd{font-style:normal;font-size:12.5px;font-weight:600;color:var(--ink3)}.q-kd.q-up{color:#15803d}.q-kd.q-dn{color:#DC2626}.q-kdv{color:var(--ink3);font-weight:500}
+    .q-kd{font-style:normal;font-size:12.5px;font-weight:600;color:var(--ink3)}.q-kd.q-up{color:#15803d}.q-kd.q-dn{color:#DC2626}.q-kdv,.q-kdc{color:var(--ink3);font-weight:500}
     .q-i2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}.q-i2 .q-box{margin:0}
     .q-i2w{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
     .q-chh{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 6px}.q-chh>div{flex:1;min-width:0}.q-chh b{display:block}.q-chh small{color:var(--ink3);font-size:12.5px}
