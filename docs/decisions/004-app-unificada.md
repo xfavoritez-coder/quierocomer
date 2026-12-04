@@ -1436,6 +1436,53 @@ Direcciones:
 - Se cierra con la X, con Esc o tocando afuera. Cada módulo mantiene su dirección (`/mas-modulos/<modulo>`).
 - **Capturas:** `modulo-detalle-*` y `modulo-mensajes-de-cumpleanos-*` (regeneradas con v58).
 
+**Prueba gratis de 7 días y carrito (v59, aprobado por el dueño).** Reemplaza el botón «Agregar a mi plan» y el «Probar gratis un mes» de cumpleaños. Se descartó pagar en Flow cada vez que se activa un módulo («cansa»).
+- **Todo se puede probar 7 días gratis:**
+  - Cada módulo de Más módulos.
+  - La **tienda online** (si el local no la tiene).
+  - El **punto de venta** (si el local no lo tiene).
+  - Cada cosa se prueba **una sola vez por local**. Si ya se probó, el botón dice «Ya usaste tu prueba gratis» y se cobra normal.
+- **En Más módulos:**
+  - Cada tarjeta muestra la etiqueta verde «7 días gratis» junto al precio.
+  - Si el local no tiene tienda online o punto de venta, aparecen también como tarjeta («Desde $19.900 /mes»).
+  - La nota al pie dice: «Cada módulo se prueba gratis 7 días, una vez…».
+- **En el modal del módulo:**
+  - Arriba del precio va la pastilla «Gratis los primeros 7 días».
+  - Debajo: «Después, $11.781 al mes con IVA. Si lo quitas antes, no pagas nada».
+  - Botón **«+ Añadir al plan»** (ancho justo, alto 46 px, con el signo +), y al lado «Pruébalo 7 días gratis. Sin permanencia».
+  - Al hacer clic **no se sale del modal**: el botón pasa a «✓ En tu carrito» (borde ámbar; un clic lo saca del carrito) y aparece el enlace «Revisar y activar (N) →».
+  - En tienda online y punto de venta, el modal muestra los planes para elegir (el recomendado viene marcado). Lo que se añade es el plan elegido.
+- **Barra del carrito:**
+  - Aparece abajo en Más módulos mientras haya algo: «2 en tu carrito · Gratis por 7 días» (o «Hoy pagas $X») y el botón «Revisar y activar».
+  - La tarjeta del módulo queda con borde ámbar y la pastilla «✓ En tu carrito».
+- **Carrito** (modal centrado, `/mas-modulos/carrito`):
+  - **Cada línea:** ícono, nombre y su condición: «Gratis 7 días · después $9.900/mes + IVA», «ya usaste la prueba» con lo proporcional de hoy, o, en cumpleaños, «$0 hoy · se cobra a fin de mes según los cumpleaños». Cada línea tiene una X para quitarla. Debajo va «+ Añadir otro módulo».
+  - **Resumen:**
+    - «Hoy pagas $X»: solo lo que no está en prueba, proporcional a los días que quedan del mes. El código actual ya cobra así varios ítems en un solo pago (`/api/billing/subscription-pay`).
+    - «Tu mensualidad desde el 1 de enero: $A → $B (con IVA, si no quitas lo que estás probando)».
+    - Si hay pruebas: «Te avisamos 2 días antes de que termine la prueba (el 11 de diciembre). Si no te convence, lo quitas con un clic y no pagas nada».
+  - **El botón según el caso:**
+    - Todo en prueba: «✦ Empezar prueba gratis».
+    - Hay algo que pagar y el local **tiene pago automático**: «Activar 2 módulos». No pasa por Flow: «Hoy no pagas nada. Los días que quedan de este mes ($7.069) se suman a tu cobro automático del 1 de enero».
+    - Hay algo que pagar y **no tiene pago automático**: «🔒 Pagar $7.069 con Flow». Va a Flow y vuelve. Si falla: «No se pudo completar el pago. No te cobramos nada… Tu carrito sigue guardado» (`?pago=error`).
+  - **Listo** (`/mas-modulos/carrito?estado=listo`): check con una animación suave de papel picado y «¡Listo! Ya tienes tus 2 módulos nuevos · La prueba gratis termina el 11 de diciembre. Te avisamos por correo 2 días antes». Luego cada módulo con su siguiente paso («Elige el descuento del cupón») y un botón «Configurar →» que lleva a su sección.
+- **Durante la prueba:**
+  - En «Ya en tu plan» el módulo lleva la pastilla verde «Prueba · quedan 5 días».
+  - En su modal aparece «Prueba gratis · quedan 5 días. Termina el 11 de diciembre. Si no lo quitas, sigue activo y se suma a tu mensualidad», con «Abrir Recuperación →» y «Quitar (no pagas nada)».
+- **Al terminar la prueba:**
+  - Con pago automático, sigue activo y desde ese día se cobra proporcional en el próximo cobro.
+  - Sin pago automático, se envía el link de Flow. Si no paga, el módulo se pausa y los datos quedan guardados.
+- **Quitar** (`/mas-modulos/<modulo>/quitar`): «¿Quitar Loyalty?».
+  - En prueba: «se desactiva ahora y no pagas nada».
+  - Pagado: «Sigue funcionando hasta el 1 de enero. Desde ahí tu mensualidad baja de $A a $B. Tus datos quedan guardados». Botones «No, mantener» y «Sí, quitar».
+- **Mi suscripción usa las mismas reglas:** si los módulos nuevos están en prueba, el resumen dice «Los módulos nuevos se prueban gratis 7 días. Hoy no pagas nada…» con el botón «Empezar prueba gratis».
+- **Direcciones:** `/mas-modulos/tienda-online`, `/mas-modulos/punto-de-venta`, `/mas-modulos/carrito`, `?estado=listo`, `?pago=error` y `/mas-modulos/<modulo>/quitar`.
+- **Cambios necesarios en el código al construir:**
+  - Hoy la prueba es solo de 7 días para cuentas nuevas (`trialReminderSentAt`). Hay que guardar la prueba **por ítem** (qué se probó y cuándo termina) y avisar 2 días antes.
+  - Con pago automático, sumar lo proporcional al próximo cobro en vez de crear un pago en Flow.
+  - Cumpleaños se cobra a mes vencido, según los enviados.
+- **Capturas:** `mas-modulos-*`, `mas-modulos-con-carrito-*`, `modulo-detalle-*`, `modulo-en-carrito-*`, `carrito-prueba-gratis-*`, `carrito-pago-automatico-*`, `carrito-pagar-con-flow-*`, `carrito-listo-*`, `modulo-en-prueba-*`, `modulo-tienda-online-*` y `modulo-mensajes-de-cumpleanos-*`.
+
 **Fallas del código actual encontradas (arreglar al construir, sin cambiar cómo funciona):**
 - Recuperación:
   - `cooldownDays` dice 3 por defecto, pero se fuerza a mínimo 7.

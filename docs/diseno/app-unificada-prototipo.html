@@ -1294,6 +1294,90 @@ button.prow:hover{background:#FAF9F7}
 .mxwh{color:var(--ink3);font-size:12px;text-align:center}
 @media(max-width:760px){.box.mx{grid-template-columns:1fr;max-height:94vh;border-radius:24px 24px 0 0;overflow-y:auto}.mxl{padding:22px 20px 0}.mxl h2{font-size:23px}.mxv{min-height:0;padding:18px 0 22px}.mxr{overflow:visible;padding:22px 20px 18px}.mvm{transform:none}}
 .mxgo{justify-content:center}
+/* v59: botón Activar y pasos */
+.mxcta{align-items:stretch;gap:10px}
+.mxbr{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.mxbr>small{font-size:12.5px;line-height:1.35;color:var(--ink3)}
+.mxgo,.btn.pri.mxgo{width:auto;height:46px;padding:0 22px 0 18px;font-size:15px;font-weight:700;border-radius:12px;gap:8px;box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 4px 12px rgba(222,124,0,.22);transition:transform .15s,box-shadow .15s}
+.btn.pri.mxgo:hover{transform:translateY(-1px);box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 8px 18px rgba(222,124,0,.28)}
+.mxgo svg.i{width:17px;height:17px;stroke-width:2.4}
+.mxvit{align-self:flex-start;font-size:13px}
+.mxon{display:flex;align-items:center;gap:10px}.mxon b{display:block;font-size:14px}.mxon small{display:block;font-size:12.5px;color:var(--ink3)}
+.mxok{width:30px;height:30px;border-radius:50%;background:#DCFCE7;color:#15803D;display:grid;place-items:center;flex:none}.mxok svg{width:17px;height:17px}
+.mxq{font-size:13px;color:var(--ink3)!important;margin-left:auto}
+.mxbk{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink3);align-self:flex-start;padding:4px 0}.mxbk svg.i{width:15px;height:15px}.mxbk:hover{color:var(--ink)}
+.mxst{display:flex;flex-direction:column;gap:14px;animation:mxfd .25s ease}
+@keyframes mxfd{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
+.mxey{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#9A5200}
+.mxst h3{margin:-6px 0 0;font-size:24px;letter-spacing:-.02em;line-height:1.2;color:#57534E;padding-right:40px}
+.mxst p{margin:0;color:var(--ink2);font-size:14px;line-height:1.5}
+.mxbill{border:1px solid #EFEDE8;border-radius:16px;overflow:hidden;background:#fff}
+.mxbill .ln{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 16px;border-top:1px solid #F3F1EC;font-size:14px}.mxbill .ln:first-child{border-top:0}
+.mxbill .ln span{color:var(--ink2)}.mxbill .ln span small{display:block;font-size:12px;color:var(--ink3);margin-top:1px}
+.mxbill .ln b{white-space:nowrap;font-size:14.5px}.mxbill .ln b small{font-weight:500;color:var(--ink3);font-size:12px}.mxbill .ln s{color:var(--ink3);font-weight:500;margin-right:4px}
+.mxbill .ln.hoy{background:var(--amber-tint2)}.mxbill .ln.hoy span{color:#7A4100;font-weight:600}.mxbill .ln.hoy span small{color:#9A5200;font-weight:500}.mxbill .ln.hoy b{font-size:24px;letter-spacing:-.02em;color:#7A4100}
+.mxfree{padding:14px 16px;background:#F0FDF4}.mxfree b{display:block;color:#15803D;font-size:16px}.mxfree small{display:block;color:#4B7A5A;font-size:12.5px;margin-top:2px;line-height:1.45}
+.mxst>.mxgo{align-self:flex-start}
+.mxfine{font-size:12.5px;color:var(--ink3);line-height:1.45}
+.mxctr{align-items:center;text-align:center;margin:auto 0;padding:10px 0}.mxctr h3{padding:0;margin:0}.mxctr>.mxgo{align-self:center}
+.mxspin{width:46px;height:46px;border-radius:50%;border:4px solid var(--amber-tint);border-top-color:var(--amber);animation:mxsp .8s linear infinite}
+@keyframes mxsp{to{transform:rotate(360deg)}}
+.mxdone{position:relative;width:72px;height:72px;border-radius:50%;background:#16A34A;color:#fff;display:grid;place-items:center;box-shadow:0 0 0 8px #DCFCE7;animation:mxpop .45s cubic-bezier(.3,1.6,.5,1)}.mxdone svg{width:36px;height:36px;stroke-dasharray:30;stroke-dashoffset:30;animation:mxdraw .35s .25s ease forwards}
+.mxdone i{position:absolute;width:7px;height:7px;border-radius:2px;background:var(--amber);opacity:0;animation:mxconf .8s .2s ease-out forwards}
+.mxdone i:nth-child(2){--x:-58px;--y:-30px}.mxdone i:nth-child(3){--x:56px;--y:-36px;background:#86C49A}.mxdone i:nth-child(4){--x:-50px;--y:34px;background:#F4C58C}.mxdone i:nth-child(5){--x:60px;--y:26px}.mxdone i:nth-child(6){--x:-8px;--y:-62px;background:#86C49A}.mxdone i:nth-child(7){--x:10px;--y:60px;background:#F4C58C}
+@keyframes mxpop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes mxdraw{to{stroke-dashoffset:0}}
+@keyframes mxconf{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(160deg)}}
+.mxnext{width:100%;text-align:left;background:#FAF9F7;border:1px solid #EFEDE8;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}.mxnext small{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#9A5200}.mxnext b{font-size:14.5px;line-height:1.4}.mxnext .mxgo{align-self:flex-start;margin-top:2px}
+.mxbad{width:60px;height:60px;border-radius:50%;background:#FEE2E2;color:#B91C1C;display:grid;place-items:center;font-size:28px;font-weight:800}
+.mxqp b{color:var(--ink)}.mxqa{display:flex;gap:10px;flex-wrap:wrap}.mxqa .btn{height:44px}
+@media(max-width:760px){.mxst h3{font-size:21px}.mxbr{gap:12px}.mxq{margin-left:0}}
+.mxqa .btn{width:auto!important;padding:0 18px!important}
+.mxr .mxbk{font-size:13px!important;height:auto;width:auto;padding:2px 0;margin:-6px 0 -4px}
+.mxctr{gap:12px;padding:0}.mxdone{width:60px;height:60px;margin:6px 0 4px}.mxdone svg{width:30px;height:30px}
+.mxctr .lnkb{font-size:13px;white-space:nowrap;width:auto!important}
+.mxbill .ln span{flex:1;min-width:0}
+@media(max-width:760px){.box.mx.stp .mxv{display:none}.box.mx.stp .mxl{padding-bottom:18px}.box.mx.stp .mxl h2{font-size:19px}}
+/* v59: prueba gratis y carrito */
+.mfree{display:inline-block;font-size:11.5px;font-weight:700;color:#15803D;background:#DCFCE7;border-radius:99px;padding:2px 8px;margin-right:8px;vertical-align:2px}
+.mcard.inc{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-tint)}
+.pp.mcin{background:var(--amber);color:#fff}
+.pp.mtry{background:#DCFCE7;color:#15803D}
+.mxtag.try{background:#DCFCE7;color:#15803D}
+.mxok.try{background:var(--amber-tint2);color:#9A5200}.mxok.try svg.i{width:16px;height:16px}
+.mxfr{display:inline-flex;align-self:flex-start;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#15803D;background:#F0FDF4;border:1px solid #DCFCE7;border-radius:99px;padding:5px 11px;margin-bottom:-8px}.mxfr svg.i{width:14px;height:14px}
+.btn.mxgo.mxin{background:#FFF7EC;color:#9A5200;border:1.5px solid var(--amber);box-shadow:none}.mxin svg{width:17px;height:17px}
+.mxpls{display:flex;flex-direction:column;gap:8px}
+.mxpl{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid #EFEDE8;border-radius:14px;padding:11px 14px;background:#fff}.mxpl:hover{border-color:#E2DED6}.mxpl.on{border-color:var(--amber);background:#FFFBF5;box-shadow:0 0 0 3px var(--amber-tint)}
+.mxpl>span:nth-child(2){flex:1;min-width:0}.mxpl b{font-size:14px}.mxpl small{display:block;font-size:12px;color:var(--ink3)}.mxpl>b{white-space:nowrap}
+.mxpl .sor{width:18px;height:18px;border-radius:50%;border:2px solid #D6D3CC;flex:none}.mxpl.on .sor{border:5px solid var(--amber)}
+/* barra del carrito */
+.cbarx{position:sticky;bottom:16px;z-index:5;display:flex;align-items:center;gap:14px;max-width:620px;margin:22px auto 0;background:#57534E;color:#fff;border-radius:18px;padding:12px 12px 12px 16px;box-shadow:0 18px 40px rgba(41,37,36,.28);animation:mvin .35s both}
+.cbi{position:relative;width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.12);display:grid;place-items:center;flex:none}.cbi svg.i{width:19px;height:19px}.cbi em{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;border-radius:99px;background:var(--amber);font-style:normal;font-size:11.5px;font-weight:800;display:grid;place-items:center;padding:0 5px}
+.cbt{flex:1;min-width:0}.cbt b{display:block;font-size:14.5px}.cbt small{display:block;font-size:12.5px;color:#E7E5E0}
+.cbarx .btn.pri{height:44px;padding:0 18px;border-radius:12px;font-weight:700;flex:none}
+/* modal del carrito */
+.box.mx.cartm{display:flex;flex-direction:column;width:560px;max-width:calc(100vw - 32px);padding:24px 26px 22px;gap:14px;background:#fff;grid-template-columns:none}
+.cth{display:flex;align-items:center;justify-content:space-between;gap:10px}.cth h3{margin:0;font-size:22px;letter-spacing:-.02em;color:#57534E}
+.ctl{display:flex;flex-direction:column;border:1px solid #EFEDE8;border-radius:16px;overflow:hidden}
+.cti{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid #F3F1EC}.cti:first-child{border-top:0}
+.ctn{flex:1;min-width:0}.ctn b{display:block;font-size:14.5px}.ctn small{display:block;font-size:12.5px;color:var(--ink3);margin-top:1px;line-height:1.4}
+.ctp{font-weight:700;font-size:14.5px;white-space:nowrap}.ctp em{font-style:normal;color:#15803D;background:#DCFCE7;border-radius:99px;padding:3px 9px;font-size:12.5px}
+.ctx{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:var(--ink3);flex:none}.ctx:hover{background:#F5F4F1;color:var(--ink)}.ctx svg.i{width:15px;height:15px}
+.ctmore{align-self:flex-start;font-size:13.5px;margin-top:-4px}
+.ctsum{background:#FAF9F7;border:1px solid #EFEDE8;border-radius:16px;padding:4px 16px}
+.cts1,.cts2{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0}.cts2{border-top:1px solid #EFEDE8}
+.cts1 span,.cts2 span{flex:1;min-width:0;font-size:14px;color:var(--ink2);font-weight:600}.cts1 small,.cts2 small{display:block;font-weight:500;font-size:12.5px;color:var(--ink3);margin-top:2px;line-height:1.4}
+.cts1>b{font-size:28px;letter-spacing:-.02em;color:#57534E}.cts2>b{font-size:14.5px;white-space:nowrap}.cts2 s{color:var(--ink3);font-weight:500;margin-right:4px}
+.ctnote{display:flex;gap:10px;margin:0 0 12px;background:#fff;border:1px solid #EFEDE8;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.45;color:var(--ink2)}.ctnote svg.i{width:16px;height:16px;flex:none;color:#9A5200;margin-top:1px}
+.ctf{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.ctf small{font-size:12.5px;color:var(--ink3);flex:1;min-width:180px}
+.cto{padding:8px 0 4px}.cto p{max-width:400px}
+.cti .btn.sm{flex:none}
+@media(max-width:760px){.box.mx.cartm{width:100%;max-width:none;padding:20px 18px 18px}.cbarx{bottom:10px;margin:18px 0 0;gap:10px;padding:10px}.cbarx .btn.pri{padding:0 14px;font-size:14px}.cbt small{font-size:12px}.ctf .mxgo{width:100%;justify-content:center}}
+.cto{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}.cto h3{margin:0;font-size:22px;letter-spacing:-.02em;color:#57534E}.cto p{margin:0;color:var(--ink2);font-size:14px;line-height:1.5}
+.cartm .ctf .mxgo[data-a="close"]{margin-left:auto}
+.pscroll:has(.cbarx) .phint{margin-bottom:8px}
+@media(max-width:760px){.cartm .ctf .btn.pri.mxgo{width:100%;justify-content:center}}
 </style>
 
 <div class="app" id="app">
@@ -1996,7 +2080,7 @@ const SPAY=st=>[['1 dic 2026','Mensualidad diciembre','Flow · automático',st==
 function subsCur(){return S.sub||(S.sub={pos:'evolucion',tie:'crecer',mods:['qr','loy','ws','bol'],saved:null})}
 function subsTot(x){const p=SPOS.find(a=>a[0]===x.pos)[2],t=STIE.find(a=>a[0]===x.tie)[2],m=x.mods.reduce((s,k)=>s+SMOD.find(a=>a[0]===k)[2],0);return p+t+m}
 function subsPage(){const x=subsCur();if(!x.saved)x.saved=JSON.stringify({pos:x.pos,tie:x.tie,mods:x.mods});const sv=JSON.parse(x.saved),dirty=JSON.stringify({pos:x.pos,tie:x.tie,mods:x.mods})!==x.saved;
- const st=S.subst||'ok',tab=S.subtab||'plan',net=subsTot(x),iva=Math.round(net*.19),tot=net+iva,oldNet=subsTot(sv),diff=net-oldNet,prorr=Math.max(0,Math.round(diff*1.19*18/30));
+ const st=S.subst||'ok',tab=S.subtab||'plan',net=subsTot(x),iva=Math.round(net*.19),tot=net+iva,oldNet=subsTot(sv),trNet=x.mods.filter(k=>!sv.mods.includes(k)&&typeof canTry==='function'&&canTry(k)).reduce((s,k)=>s+SMOD.find(a=>a[0]===k)[2],0),diff=net-oldNet,prorr=Math.max(0,Math.round((diff-trNet)*1.19*18/30));
  const ret=S.subret?{ok:['ok','✓','¡Pago recibido! Tu plan quedó activo.','Te enviamos la boleta a javiera@raiz.cl.'],pend:['pend','⏳','Tu pago está en revisión.','Flow nos avisará en unos minutos. No pagues de nuevo.'],err:['err','!','No se pudo completar el pago.','No te cobramos nada. Puedes intentarlo otra vez con Flow.'],auto:['ok','✓','Pago automático activado.','Desde el 1 de enero se cobra solo cada mes con Flow. Te avisamos por correo antes de cada cobro.']}[S.subret]:null;
  const au=S.subauto!==false,price=fmt(Math.round(subsTot(sv)*1.19));
  const autoL=au?`<span class="sauto on">✓ Pago automático activado</span><span class="sflow">Se cobra solo cada mes con Flow · <button class="lnkb" data-a="subautooff">Desactivar</button></span>`:`<span class="sauto">Pago manual</span><span class="sflow">Cada mes te enviamos el link para pagar con Flow</span>`;
@@ -2022,7 +2106,7 @@ function subsPage(){const x=subsCur();if(!x.saved)x.saved=JSON.stringify({pos:x.
   <div class="sln"><span>Punto de venta · ${SPOS.find(a=>a[0]===x.pos)[1]}</span><b>${fmt(SPOS.find(a=>a[0]===x.pos)[2])}</b></div><div class="sln"><span>Tienda · ${STIE.find(a=>a[0]===x.tie)[1]}</span><b>${fmt(STIE.find(a=>a[0]===x.tie)[2])}</b></div>
   ${x.mods.map(k=>{const m=SMOD.find(a=>a[0]===k);return `<div class="sln"><span>${m[1]}</span><b>${fmt(m[2])}</b></div>`}).join('')}
   <div class="sln sep"><span>Subtotal neto</span><b>${fmt(net)}</b></div><div class="sln"><span>IVA (19%)</span><b>${fmt(iva)}</b></div><div class="sln stot"><span>Total al mes</span><b>${fmt(tot)}</b></div>
-  ${dirty?(diff>0?`<div class="snote up">Hoy pagas <b>${fmt(prorr)}</b>: la diferencia por los 18 días que quedan de este mes. Desde el 1 de enero pagas ${fmt(tot)}.</div><button class="btn pri" style="width:100%;justify-content:center" data-a="subpay">Pagar ${fmt(prorr)} y activar</button>`:`<div class="snote">El cambio se aplica desde tu próximo cobro, el 1 de enero. Hoy no pagas nada.</div><button class="btn pri" style="width:100%;justify-content:center" data-a="subsave">Guardar cambios</button>`)+`<button class="btn gh" style="width:100%;justify-content:center;margin-top:8px" data-a="subundo">Descartar</button>`:`<div class="snote">Próximo cobro: <b>1 de enero</b>.</div>`}</aside></div>`
+  ${dirty?(diff>0&&prorr===0&&trNet>0?`<div class="snote up">Los módulos nuevos se prueban <b>gratis 7 días</b>. Hoy no pagas nada; si no los quitas antes del ${TEND}, se suman a tu mensualidad.</div><button class="btn pri" style="width:100%;justify-content:center" data-a="subsave">Empezar prueba gratis</button>`:diff>0?`<div class="snote up">Hoy pagas <b>${fmt(prorr)}</b>: la diferencia por los 18 días que quedan de este mes. Desde el 1 de enero pagas ${fmt(tot)}.</div><button class="btn pri" style="width:100%;justify-content:center" data-a="subpay">Pagar ${fmt(prorr)} y activar</button>`:`<div class="snote">El cambio se aplica desde tu próximo cobro, el 1 de enero. Hoy no pagas nada.</div><button class="btn pri" style="width:100%;justify-content:center" data-a="subsave">Guardar cambios</button>`)+`<button class="btn gh" style="width:100%;justify-content:center;margin-top:8px" data-a="subundo">Descartar</button>`:`<div class="snote">Próximo cobro: <b>1 de enero</b>.</div>`}</aside></div>`
  :tab==='pagos'?`<div class="box2 only-m spl" style="padding:4px 16px">${SPAY(st).map(([f,d,m,e,v])=>`<div class="spr"><div style="flex:1;min-width:0"><b>${d}</b><small>${f} · ${m}</small></div><div class="spv"><b class="mono">${fmt(v)}</b><span class="pp ${e==='Pagado'?'ok':'lost'}">${e}</span></div>${e==='Pagado'?`<button class="picon" aria-label="Descargar boleta">${ic('file')}</button>`:'<span style="width:44px"></span>'}</div>`).join('')}</div><div class="box2 ctab ptab only-d" style="padding:0"><div class="psc"><table><thead><tr><th class="pst" style="text-align:left">Fecha</th><th style="text-align:left">Detalle</th><th style="text-align:left">Método</th><th>Monto</th><th>Estado</th><th>Boleta</th></tr></thead><tbody>
   ${SPAY(st).map(([f,d,m,e,v])=>`<tr><td class="pst" style="text-align:left;white-space:nowrap"><b style="font-weight:600">${f}</b></td><td style="text-align:left">${d}</td><td style="text-align:left;color:var(--ink2);white-space:nowrap">${m}</td><td class="mono">${fmt(v)}</td><td><span class="pp ${e==='Pagado'?'ok':'lost'}">${e}</span></td><td>${e==='Pagado'?`<button class="lnkb">${ic('file')}PDF</button>`:'—'}</td></tr>`).join('')}</tbody></table></div></div><p class="phint">Las boletas también llegan a tu correo cada vez que se paga.</p>`
  :`<div class="box2" style="max-width:640px"><div class="pes" style="padding:0;border:0"><div class="pg2" style="margin-top:0"><div><label>RUT</label><input value="76.543.210-K" class="mono"></div><div><label>Razón social</label><input value="Raíz Cocina Vegana SpA"></div></div><label>Giro</label><input value="Restaurantes"><div class="pg2"><div><label>Dirección</label><input value="Av. Providencia 1234"></div><div><label>Ciudad</label><input value="Santiago"></div></div><label>Correo para boletas y facturas</label><input value="contabilidad@raiz.cl"><small class="phint">Si no pones RUT, emitimos boleta. Con RUT y razón social, factura.</small></div><div class="mpa"><button class="btn pri sm" data-a="saved">Guardar</button></div></div>`}`}
@@ -2601,14 +2685,29 @@ const CTR=[[100,4990],[500,19990]],CXT=25;
 const cumpleN=84;// clientes con cumpleaños en enero (se sabe antes de que empiece el mes)
 const ctier=n=>n<=100?4990:n<=500?19990:19990+(n-500)*CXT;
 // ── Más módulos: todos los módulos extra, los que puedes sumar y los que ya tienes ──
-const MGRP={qr:'menudig',ws:'whatsapp',loy:'loyalty',apps:'delivery'};
-const mPitch=k=>k==='cumple'?'Un regalo por correo el día de su cumpleaños, y te avisamos cuando viene a celebrar.':SDET.mods[k][0];
-const mPrice=(k,p)=>k==='cumple'?`<b>Desde ${fmt(4990)}</b><small>/mes</small>`:`<b>${fmt(p)}</b><small>/mes</small>`;
-function masmodPage(){const x=subsCur(),off=SMOD.filter(m=>!x.mods.includes(m[0])),on=SMOD.filter(m=>x.mods.includes(m[0]));
- return `<h1>Más módulos</h1><p class="lead">Suma lo que tu local necesita. Puedes probarlos y quitarlos cuando quieras.</p>
- ${off.length?`<div class="eb" style="margin-top:4px">Para sumar a tu local</div><div class="mgrid">${off.map(([k,n,p,icn])=>`<button class="mcard" data-mmod="${k}"><span class="mct"><span class="psi mi">${ic(icn)}</span>${k==='cumple'?'<span class="pp pay">Nuevo</span>':''}</span><b>${n}</b><small>${mPitch(k)}</small><span class="mcb"><span class="mcp">${mPrice(k,p)}</span><span class="lnkb">Ver más →</span></span></button>`).join('')}</div>`:''}
- ${on.length?`<div class="eb" style="margin-top:22px">Ya en tu plan</div><div class="box2 ilist">${on.map(([k,n,p,icn])=>`<button class="irow" data-mmod="${k}"><span class="psi mi">${ic(icn)}</span><span class="inm"><b>${n}</b><small>${mPitch(k)}</small></span><span class="pp ok">En tu plan</span><span class="rcst only-d"><b class="mono">${k==='cumple'?fmt(ctier(cumpleN)):fmt(p)}</b><small>/mes</small></span>${ic('chev')}</button>`).join('')}</div>`:''}
- <p class="phint">Se cobran por Flow junto a tu mensualidad. Si quitas uno, se deja de cobrar desde el mes siguiente. Tus planes de punto de venta y tienda online están en <button class="lnkb" data-go="suscripcion">Mi suscripción</button>.</p>`}
+const MGRP={qr:'menudig',ws:'whatsapp',loy:'loyalty',apps:'delivery',tie:'online'};
+const mPitch=k=>k==='cumple'?'Un regalo por correo el día de su cumpleaños, y te avisamos cuando viene a celebrar.':k==='tie'?'Tu propia tienda para recibir pedidos de delivery y retiro, sin comisiones.':k==='pos'?'Pedidos, comandas a cocina y arqueo de caja, en el computador o la tablet.':SDET.mods[k][0];
+// ── v59: prueba gratis de 7 días para todo + carrito con un solo pago ──
+const TRYD=7,TEND='11 de diciembre';
+const PL=k=>k==="tie"?STIE:SPOS,PLNM={tie:'Tienda online',pos:'Punto de venta'},PLIC={tie:'store',pos:'receipt'},PLWH={tie:'Canales de venta › Tienda online',pos:'Operación › Punto de venta'};
+function subX(){const x=subsCur();if(!x.cart)x.cart=[];if(!x.tried)x.tried=['rep'];if(!x.trial)x.trial={};return x}
+const isPl=k=>k==='tie'||k==='pos';
+const ckey=(k,pl)=>isPl(k)?k+':'+pl:k;
+const canTry=k=>!subX().tried.includes(k.split(':')[0]);
+const mxSel=k=>S.mxpl||(PL(k).find(a=>a[4])||PL(k)[1])[0];
+function itInfo(c){const [k,pl]=c.split(':');if(isPl(k)){const a=PL(k).find(z=>z[0]===pl);return {k,c,n:PLNM[k]+' · '+a[1],icn:PLIC[k],p:a[2]}}const m=SMOD.find(z=>z[0]===k);return {k,c,n:m[1],icn:m[3],p:k==='cumple'?ctier(cumpleN):m[2],cu:k==='cumple'}}
+const isOn=k=>{const x=subX();return isPl(k)?x[k]!=='ninguno':x.mods.includes(k)};
+const inCart=k=>subX().cart.some(c=>c.split(':')[0]===k);
+function cartCalc(){const x=subX(),L=x.cart.map(itInfo).map(i=>({...i,tr:canTry(i.c),hoy:0}));L.forEach(i=>{if(!i.tr&&!i.cu)i.hoy=Math.round(i.p*1.19*18/30)});
+ const hoy=L.reduce((s,i)=>s+i.hoy,0),nowG=Math.round(subsTot(x)*1.19),addN=L.reduce((s,i)=>s+(i.cu?0:i.p),0),newG=Math.round((subsTot(x)+addN)*1.19);return {L,hoy,nowG,newG,ntr:L.filter(i=>i.tr).length,au:S.subauto!==false}}
+const mPrice=(k,p)=>`${canTry(k)?'<span class="mfree">7 días gratis</span>':''}${k==='cumple'?`<b>Desde ${fmt(4990)}</b><small>/mes</small>`:isPl(k)?`<b>Desde ${fmt(PL(k)[1][2])}</b><small>/mes</small>`:`<b>${fmt(p)}</b><small>/mes</small>`}`;
+function masmodPage(){const x=subX(),pl=['tie','pos'].filter(k=>x[k]==='ninguno').map(k=>[k,PLNM[k],0,PLIC[k]]),off=[...pl,...SMOD.filter(m=>!x.mods.includes(m[0]))],on=SMOD.filter(m=>x.mods.includes(m[0]));
+ return `<h1>Más módulos</h1><p class="lead">Suma lo que tu local necesita. Pruébalos gratis 7 días y quítalos cuando quieras.</p>
+ ${off.length?`<div class="eb" style="margin-top:4px">Para sumar a tu local</div><div class="mgrid">${off.map(([k,n,p,icn])=>{const ic2=inCart(k);return `<button class="mcard${ic2?' inc':''}" data-mmod="${k}"><span class="mct"><span class="psi mi">${ic(icn)}</span>${ic2?'<span class="pp mcin">✓ En tu carrito</span>':k==='cumple'?'<span class="pp pay">Nuevo</span>':''}</span><b>${n}</b><small>${mPitch(k)}</small><span class="mcb"><span class="mcp">${mPrice(k,p)}</span><span class="lnkb">Ver más →</span></span></button>`}).join('')}</div>`:''}
+ ${on.length?`<div class="eb" style="margin-top:22px">Ya en tu plan</div><div class="box2 ilist">${on.map(([k,n,p,icn])=>`<button class="irow" data-mmod="${k}"><span class="psi mi">${ic(icn)}</span><span class="inm"><b>${n}</b><small>${mPitch(k)}</small></span>${x.trial[k]!=null?`<span class="pp mtry">Prueba · quedan ${x.trial[k]} días</span>`:'<span class="pp ok">En tu plan</span>'}<span class="rcst only-d"><b class="mono">${k==='cumple'?fmt(ctier(cumpleN)):fmt(p)}</b><small>/mes</small></span>${ic('chev')}</button>`).join('')}</div>`:''}
+ <p class="phint">Cada módulo se prueba gratis 7 días, una vez. Se cobran por Flow junto a tu mensualidad y, si quitas uno, se deja de cobrar desde el mes siguiente. Tus planes están en <button class="lnkb" data-go="suscripcion">Mi suscripción</button>.</p>
+ ${x.cart.length?cartBar():''}`}
+function cartBar(){const c=cartCalc();return `<div class="cbarx"><span class="cbi">${ic('bag')}<em>${c.L.length}</em></span><span class="cbt"><b>${c.L.length===1?'1 en tu carrito':c.L.length+' en tu carrito'}</b><small>${c.hoy&&!c.au?'Hoy pagas '+fmt(c.hoy):c.ntr===c.L.length?'Gratis por 7 días':'Hoy no pagas nada'}</small></span><button class="btn pri" data-mxa="cart">Revisar y activar</button></div>`}
 // ── Modal de módulo (v58): a la izquierda se ve funcionando, a la derecha precio, lo que ganas y el botón ──
 const MX={
  cumple:{tag:'Nuevo',t:'Que celebren su cumpleaños contigo',g:[['gift','Un regalo que tú eliges','Un postre, un % o un monto. Llega solo el día de su cumpleaños.'],['bell','Sabes cuándo vino','Te avisamos cuando usa el regalo, escanea tu carta o compra online.'],['cash','Y cuánto gastó la mesa','Un cumpleaños casi nunca se celebra solo.']],
@@ -2631,17 +2730,33 @@ const MX={
   v:()=>`<div class="mvloy"><div><b>Raíz Club</b><small>Martina · Plata</small></div><div class="mvst">${Array.from({length:10},(_,i)=>`<i class="${i<7?'on':''}"></i>`).join('')}</div><small>7 de 10 · te faltan 3 para un bowl gratis</small></div>`},
  bol:{t:'Boletas y facturas desde la caja',g:[['receipt','Válidas ante el SII','Boletas y facturas electrónicas al cobrar.'],['card','Integrado con la caja','Se emiten solas con cada venta.'],['file','Todo guardado','Las encuentras en el historial cuando las necesites.']],
   v:()=>`<div class="mvbol"><b>BOLETA ELECTRÓNICA</b><small>N° 104.233 · SII</small><div><span>2 Bowl Raíz</span><span>${fmt(17800)}</span></div><div><span>1 Kombucha</span><span>${fmt(3500)}</span></div><div class="tot"><span>Total</span><span>${fmt(21300)}</span></div><i></i></div>`}};
-function modalMx(k){const x=subsCur(),on=x.mods.includes(k),m=SMOD.find(a=>a[0]===k),D=MX[k],g=MGRP[k],cu=k==='cumple',p=cu?ctier(cumpleN):m[2];
- return `<div class="mxl"><div class="mxtop"><span class="mxi">${ic(m[3])}</span>${D.tag&&!on?`<span class="mxtag">${D.tag}</span>`:''}${on?'<span class="mxtag ok">En tu plan</span>':''}</div><small class="mxn">${m[1]}</small><h2>${D.t}</h2><div class="mxv">${D.v()}</div></div>
- <div class="mxr"><button class="btn gh sm ico mxx" data-a="close" aria-label="Cerrar">${ic('x')}</button>
+MX.tie={tag:'7 días gratis',t:'Tu propia tienda, sin comisiones',g:[['store','Con tu marca','Tus clientes piden en tu link, sin pasar por las apps.'],['bike','Delivery y retiro','Tú defines zonas, costos y horarios.'],['card','Pagan online','La plata llega directo a tu cuenta.']],
+ v:()=>`<div class="mvph"><div class="mvpt">raiz.quierocomer.com</div>${PROD.slice(0,3).map((p,i)=>`<div class="mvpr"><i style="background:${PX[i].img}"></i><span><b>${p[0]}</b><small>${fmt(p[2])}</small></span></div>`).join('')}<span class="mvbtn">Pedir · ${fmt(21300)}</span></div><div class="mvt"><span class="mvti ok">${ic('bag')}</span><span><b>Nuevo pedido #1044</b><small>Retiro a las 13:30 · pagado online · ${fmt(21300)}</small></span></div>`};
+MX.pos={tag:'7 días gratis',t:'Tu caja y tu cocina, conectadas',g:[['receipt','Pedidos y comandas','Llegan directo a cocina, sin papeles.'],['cash','Arqueo en un minuto','Cuadras la caja al cerrar, sin calculadora.'],['users','Usuarios ilimitados','Cada garzón y cajero con su acceso.']],
+ v:()=>`<div class="mvbol"><b>COMANDA · MESA 4</b><small>12:41 · Javiera</small><div><span>2 Bowl Raíz</span><span>${fmt(17800)}</span></div><div><span>1 Kombucha</span><span>${fmt(3500)}</span></div><div class="tot"><span>Total</span><span>${fmt(21300)}</span></div><i></i></div><div class="mvt"><span class="mvti ok">${ic('cash')}</span><span><b>Caja cuadrada</b><small>Hoy · 48 ventas · ${fmt(412300)}</small></span></div>`};
+function mxInfo(k){if(isPl(k)){const a=PL(k).find(z=>z[0]===mxSel(k));return {n:PLNM[k],icn:PLIC[k],p:a[2],wh:PLWH[k]}}const m=SMOD.find(a=>a[0]===k);return {n:m[1],icn:m[3],p:k==='cumple'?ctier(cumpleN):m[2],wh:k==='cumple'?'Clientes › Cumpleaños':SDET.mods[k][2]}}
+function modalMx(k){const x=subX(),on=isOn(k),I=mxInfo(k),D=MX[k],g=MGRP[k],cu=k==='cumple',p=I.p,tr=canTry(k)&&!on,trn=x.trial[k];
+ return `<div class="mxl"><div class="mxtop"><span class="mxi">${ic(I.icn)}</span>${on?(trn!=null?`<span class="mxtag try">Prueba gratis</span>`:'<span class="mxtag ok">En tu plan</span>'):tr?'<span class="mxtag">7 días gratis</span>':D.tag&&D.tag!=='7 días gratis'?`<span class="mxtag">${D.tag}</span>`:''}</div><small class="mxn">${I.n}</small><h2>${D.t}</h2><div class="mxv">${D.v()}</div></div>
+ <div class="mxr"><button class="btn gh sm ico mxx" data-a="close" aria-label="Cerrar">${ic('x')}</button>${S.mxst==='quit'?mxQuit(k)+'</div>':`
+  ${tr?`<div class="mxfr">${ic('sparkle')}Gratis los primeros 7 días</div>`:''}
   <div class="mxp">${cu?'<small>Desde</small>':''}<b>${fmt(cu?4990:p)}</b><span>/mes + IVA</span></div>
-  ${cu?`<div class="mxtr"><span class="${cumpleN<=100?'on':''}">Hasta 100 cumpleaños<b>${fmt(4990)}</b></span><span class="${cumpleN>100&&cumpleN<=500?'on':''}">101 a 500<b>${fmt(19990)}</b></span><span>Más de 500<b>+${fmt(CXT)} c/u</b></span></div><p class="mxnote">En enero cumplen años <b>${cumpleN}</b> de tus clientes: pagarías <b>${fmt(p)}</b>. Si un mes nadie cumple años, no pagas.</p>`:`<p class="mxnote">${fmt(Math.round(p*1.19))} con IVA. Se cobra por Flow junto a tu mensualidad.</p>`}
-  <div class="mxg">${D.g.map(([i,b,s])=>`<div><span>${ic(i)}</span><p><b>${b}</b><small>${s}</small></p></div>`).join('')}</div>
-  ${cu?`<div class="mxroi"><span>Ejemplo: si 8 de tus ${cumpleN} cumpleañeros vienen con 3 amigos</span><b>${fmt(384000)} en ventas</b><small>por ${fmt(p)} al mes</small></div>`:''}
-  <div class="mxcta"><button class="btn ${on?'gh':'pri'} mxgo" data-smod2="${k}">${on?'Quitar de mi plan':cu?'Probar gratis un mes':'Agregar a mi plan'}</button><small>${on?'Se deja de cobrar desde el próximo mes.':'Sin permanencia: lo quitas cuando quieras.'}</small>${g&&!on&&typeof isLocked==='function'&&isLocked(g)?`<button class="lnkb" data-go="up-${g}">Ver cómo se vería con tu carta →</button>`:''}</div>
-  <small class="mxwh">Lo encuentras en el menú en <b>${cu?'Clientes › Cumpleaños</b> (aparece al activarlo)<b>':SDET.mods[k][2]}</b>.</small>
- </div>`}
-function openMx(k){if(k==='cumple'){S.cmopen=true;S.mmopen=null}else{S.mmopen=k;S.cmopen=false}syncUrl();$('ov').innerHTML=`<div class="box mx">${modalMx(k)}</div>`;$('ov').hidden=false;$('ov').classList.remove('ovp');$('ov').classList.add('ovm')}
+  ${isPl(k)&&!on?`<div class="mxpls">${PL(k).slice(1).map(([pk,pn,pp,pd,rec])=>`<button class="mxpl${mxSel(k)===pk?' on':''}" data-mxpl="${pk}"><span class="sor"></span><span><b>${pn}${rec?' <em class="srec">Recomendado</em>':''}</b><small>${pd}</small></span><b>${fmt(pp)}</b></button>`).join('')}</div>`:''}
+  ${cu?`<div class="mxtr"><span class="${cumpleN<=100?'on':''}">Hasta 100 cumpleaños<b>${fmt(4990)}</b></span><span class="${cumpleN>100&&cumpleN<=500?'on':''}">101 a 500<b>${fmt(19990)}</b></span><span>Más de 500<b>+${fmt(CXT)} c/u</b></span></div><p class="mxnote">En enero cumplen años <b>${cumpleN}</b> de tus clientes: pagarías <b>${fmt(p)}</b>. Si un mes nadie cumple años, no pagas.</p>`
+   :`<p class="mxnote">${tr?`Después, ${fmt(Math.round(p*1.19))} al mes con IVA. Si lo quitas antes, no pagas nada.`:`${fmt(Math.round(p*1.19))} con IVA. Se cobra por Flow junto a tu mensualidad.`}</p>`}
+  ${isPl(k)&&!on?'':`<div class="mxg">${D.g.map(([i,b,s])=>`<div><span>${ic(i)}</span><p><b>${b}</b><small>${s}</small></p></div>`).join('')}</div>`}
+  ${cu&&!on?`<div class="mxroi"><span>Ejemplo: si 8 de tus ${cumpleN} cumpleañeros vienen con 3 amigos</span><b>${fmt(384000)} en ventas</b><small>por ${fmt(p)} al mes</small></div>`:''}
+  ${mxCta(k,on,tr,g,I)}
+  <small class="mxwh">Lo encuentras en el menú en <b>${I.wh}</b>${cu&&!on?' (aparece al activarlo)':''}.</small>
+ </div>`}`}
+function mxCta(k,on,tr,g,I){const x=subX(),trn=x.trial[k];
+ if(on)return `<div class="mxcta"><div class="mxon"><span class="mxok${trn!=null?' try':''}">${trn!=null?ic('clock'):CHK}</span><span><b>${trn!=null?`Prueba gratis · quedan ${trn} días`:'Activo en tu plan'}</b><small>${trn!=null?`Termina el ${TEND}. Si no lo quitas, sigue activo y se suma a tu mensualidad.`:'Desde el 3 de noviembre'}</small></span></div><div class="mxbr"><button class="btn pri mxgo" data-mxa="go">Abrir ${I.wh.split('›').pop().trim()} ${ic('chev')}</button><button class="lnkb mxq" data-mxa="quit">${trn!=null?'Quitar (no pagas nada)':'Quitar de mi plan'}</button></div></div>`;
+ if(inCart(k))return `<div class="mxcta"><div class="mxbr"><button class="btn mxgo mxin" data-mxa="rm">${CHK}En tu carrito</button><button class="lnkb" data-mxa="cart">Revisar y activar (${x.cart.length}) →</button></div></div>`;
+ return `<div class="mxcta"><div class="mxbr"><button class="btn pri mxgo" data-mxa="add">${ic('plus')}Añadir al plan</button><small>${tr?'Pruébalo 7 días gratis.<br>Sin permanencia.':'Ya usaste tu prueba gratis.<br>Sin permanencia.'}</small></div>${g&&typeof isLocked==='function'&&isLocked(g)?`<button class="lnkb mxvit" data-go="up-${g}">Ver cómo se vería con tu carta →</button>`:''}</div>`}
+function mxQuit(k){const x=subX(),I=mxInfo(k),trn=x.trial[k],cu=k==='cumple';
+ return `<button class="mxbk" data-mxa="back">${ic('back')}Volver</button><div class="mxst"><h3>¿Quitar ${I.n}?</h3><p class="mxqp">${trn!=null?`Estás en la prueba gratis: se desactiva ahora y <b>no pagas nada</b>.`:`Sigue funcionando hasta el <b>1 de enero</b>. ${cu?'Desde ahí no se envían más regalos.':`Desde ahí tu mensualidad baja de <b>${fmt(Math.round(subsTot(x)*1.19))}</b> a <b>${fmt(Math.round((subsTot(x)-I.p)*1.19))}</b>.`}`} Tus datos quedan guardados por si lo vuelves a activar.</p>
+  <div class="mxqa"><button class="btn gh" data-mxa="back">No, mantener</button><button class="btn gh udel" data-mxa="quitok">Sí, quitar</button></div></div>`}
+function mxName(k){return isPl(k)?PLNM[k]:SMOD.find(m=>m[0]===k)[1]}
+function openMx(k){S.cartopen=false;if(k==='cumple'){S.cmopen=true;S.mmopen=null}else{S.mmopen=k;S.cmopen=false}syncUrl();$('ov').innerHTML=`<div class="box mx${S.mxst?' stp':''}">${modalMx(k)}</div>`;$('ov').hidden=false;$('ov').classList.remove('ovp');$('ov').classList.add('ovm')}
 function openCumpleMod(){openMx('cumple')}
 function openModMdl(k){openMx(k)}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-rcv],[data-rcp],[data-rcm],[data-sttab],[data-stf],[data-sresp],[data-sth],[data-rvm],[data-rvread],[data-a="rccfg"],[data-a="rcon"],[data-a="stcfg"],[data-a="ston"],[data-a="rcsave"],[data-a="stsave"],[data-a="rcimp"],[data-a="stmail"],[data-a="sqadd"],[data-a="sqrm"],[data-sdet="m:cumple"],[data-cmod],[data-mmod]');if(!t)return;const d=t.dataset;e.stopPropagation();
@@ -2660,7 +2775,46 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-rcv],[data
   case'rcsave':closeOv();render();toast('Recuperación guardada');break;case'stsave':closeOv();render();toast('Encuesta guardada');break;
   case'rcimp':toast('Aquí se sube el archivo con nombre, correo y fecha del último pedido');break;case'stmail':toast('Se abre tu correo con el email del cliente');break;
   case'sqadd':toast('Se agrega una pregunta nueva de 1 a 5 estrellas');break;case'sqrm':t.closest('.sqr').remove();break}},true);
-function reopenCli(){if(S.page==='masmod'&&S.cmopen)openCumpleMod();else if(S.page==='masmod'&&S.mmopen)openModMdl(S.mmopen);if(S.page==='recup'){if(S.rccfg)recCfg();else if(S.rcopen!=null)recDetail(S.rcopen)}if(S.page==='satisf'){if(S.stcfg)satCfg();else if(S.stopen!=null)satDetail(S.stopen)}}
+// ── v59: carrito (añades varios y activas todo de una vez, con un solo pago) ──
+const MPG={qr:'menudig',ws:'whatsapp',loy:'tarjeta',apps:'integr',rep:'repartidores',mesas:'pos',recup:'recup',bol:'integr',cumple:'clientestodos',tie:'tiendacfg',pos:'pos'};
+const MNX={recup:'Elige el descuento del cupón.',cumple:'Elige el regalo de cumpleaños.',rep:'Invita a tus repartidores.',mesas:'Arma el plano de tu local.',apps:'Conecta Uber Eats, PedidosYa y Rappi.',qr:'Imprime los QR de tus mesas.',ws:'Conecta tu número de WhatsApp.',loy:'Diseña tu tarjeta de sellos.',bol:'Conecta tu cuenta del SII.',tie:'Elige tus zonas de delivery.',pos:'Abre tu primera caja.'};
+const CHK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const mxK=()=>S.cmopen?'cumple':S.mmopen;
+function cartHtml(){const x=subX(),st=S.cartst;
+ if(st==='flow'){const c=cartCalc();return `<div class="cth"><h3>Pagando con Flow</h3></div><div class="mxctr cto"><span class="mxspin"></span><h3>Te estamos llevando a Flow…</h3><p>Paga ${fmt(c.hoy)} con tarjeta, transferencia o el medio que prefieras. Al terminar vuelves aquí solo.</p></div>`}
+ if(st==='ok'){const D=S.cartdone||[];return `<div class="cth"><span></span><button class="btn gh sm ico" data-a="close" aria-label="Cerrar">${ic('x')}</button></div><div class="mxctr cto"><span class="mxdone">${CHK}<i></i><i></i><i></i><i></i><i></i><i></i></span><h3>¡Listo! ${D.length===1?'Ya tienes tu módulo nuevo':'Ya tienes tus '+D.length+' módulos nuevos'}</h3><p>${D.some(i=>i.tr)?`La prueba gratis termina el <b>${TEND}</b>. Te avisamos por correo 2 días antes.`:'Te enviamos el detalle a javiera@raiz.cl.'}</p></div>
+  <div class="ctl">${D.map(i=>`<div class="cti"><span class="psi mi">${ic(i.icn)}</span><span class="ctn"><b>${i.n}</b><small>${i.tr?'Prueba gratis hasta el '+TEND:'Activo'} · ${MNX[i.k]}</small></span><button class="btn gh sm" data-mxgo="${i.k}">Configurar ${ic('chev')}</button></div>`).join('')}</div>
+  <div class="ctf"><button class="btn pri mxgo" data-a="close">Listo</button></div>`}
+ if(st==='err')return `<div class="cth"><button class="mxbk" data-mxa="cartback">${ic('back')}Volver al carrito</button><button class="btn gh sm ico" data-a="close" aria-label="Cerrar">${ic('x')}</button></div><div class="mxctr cto"><span class="mxbad">!</span><h3>No se pudo completar el pago</h3><p>No te cobramos nada y no se activó ningún módulo. Tu carrito sigue guardado.</p><button class="btn pri mxgo" data-mxa="pay">${ic('lock')}Intentar de nuevo con Flow</button></div>`;
+ const c=cartCalc();if(!c.L.length)return `<div class="cth"><h3>Tu carrito</h3><button class="btn gh sm ico" data-a="close" aria-label="Cerrar">${ic('x')}</button></div><div class="mxctr cto"><h3>Tu carrito está vacío</h3><p>Añade los módulos que quieras probar.</p><button class="btn pri mxgo" data-a="close">Ver módulos</button></div>`;
+ const flow=c.hoy>0&&!c.au,n=c.L.length;
+ return `<div class="cth"><h3>Tu carrito</h3><button class="btn gh sm ico" data-a="close" aria-label="Cerrar">${ic('x')}</button></div>
+ <div class="ctl">${c.L.map(i=>`<div class="cti"><span class="psi mi">${ic(i.icn)}</span><span class="ctn"><b>${i.n}</b><small>${i.tr?`Gratis 7 días · después ${fmt(i.p)}/mes + IVA`:i.cu?`Se cobra a fin de mes según los cumpleaños · enero ${fmt(i.p)}`:`${fmt(i.p)}/mes + IVA · ya usaste la prueba`}</small></span><span class="ctp">${i.tr?'<em>Gratis</em>':i.cu?'<em class="g">$0 hoy</em>':fmt(i.hoy)}</span><button class="ctx" data-ctrm="${i.c}" aria-label="Quitar">${ic('x')}</button></div>`).join('')}</div>
+ <button class="lnkb ctmore" data-a="close">+ Añadir otro módulo</button>
+ <div class="ctsum"><div class="cts1"><span>${c.au&&c.hoy?'Hoy no pagas nada':'Hoy pagas'}${c.hoy?`<small>${c.au?`Los días que quedan de este mes (${fmt(c.hoy)}) se suman a tu cobro automático del 1 de enero`:'Los 18 días que quedan de este mes, con IVA'}</small>`:`<small>${c.ntr?'Empiezas con la prueba gratis':'Se cobra a fin de mes'}</small>`}</span><b>${fmt(c.au?0:c.hoy)}</b></div>
+  <div class="cts2"><span>Tu mensualidad desde el 1 de enero<small>Con IVA${c.ntr?', si no quitas lo que estás probando':''}</small></span><b><s>${fmt(c.nowG)}</s> ${fmt(c.newG)}</b></div>
+  ${c.ntr?`<p class="ctnote">${ic('bell')}<span>Te avisamos 2 días antes de que termine la prueba (el ${TEND}). Si no te convence, lo quitas con un clic y no pagas nada.${c.au?'':' Si sigue, te mandamos el link para pagar con Flow.'}</span></p>`:''}</div>
+ <div class="ctf"><button class="btn pri mxgo" data-mxa="${flow?'pay':'ok'}">${flow?`${ic('lock')}Pagar ${fmt(c.hoy)} con Flow`:c.ntr===n?`${ic('sparkle')}Empezar prueba gratis`:`Activar ${n===1?'módulo':n+' módulos'}`}</button><small>${flow?'Te llevamos a Flow y vuelves aquí. Se activa apenas Flow confirma el pago.':'Se activa al tiro. Sin permanencia.'}</small></div>`}
+function openCart(){S.cartopen=true;S.cmopen=false;S.mmopen=null;S.mxst=null;syncUrl();$('ov').innerHTML=`<div class="box mx cartm">${cartHtml()}</div>`;$('ov').hidden=false;$('ov').classList.remove('ovp');$('ov').classList.add('ovm')}
+function cartR(){const b=document.querySelector('#ov .box.cartm');if(b)b.innerHTML=cartHtml();syncUrl()}
+function mxR(){const b=document.querySelector('#ov .box.mx:not(.cartm)');if(b){const t=document.createElement('div');t.innerHTML=modalMx(mxK());b.querySelector('.mxl .mxtop').replaceWith(t.querySelector('.mxl .mxtop'));b.querySelector('.mxr').replaceWith(t.querySelector('.mxr'))}syncUrl()}
+function mxSave(x){x.saved=JSON.stringify({pos:x.pos,tie:x.tie,mods:x.mods})}
+function cartActivate(){const x=subX(),c=cartCalc();S.cartdone=c.L.map(i=>({k:i.k,n:i.n,icn:i.icn,tr:i.tr}));c.L.forEach(i=>{const [k,pl]=i.c.split(':');if(isPl(k))x[k]=pl;else if(!x.mods.includes(k))x.mods=[...x.mods,k];if(i.tr){x.trial[k]=TRYD;x.tried=[...x.tried,k]}});x.cart=[];mxSave(x);S.cartst='ok';render();cartR()}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-mxa],[data-mxpl],[data-ctrm],[data-mxgo]');if(!t)return;e.stopPropagation();const k=mxK(),x=subX(),d=t.dataset,a=d.mxa;
+ if(d.mxpl){S.mxpl=d.mxpl;mxR();return}
+ if(d.ctrm){x.cart=x.cart.filter(c=>c!==d.ctrm);render();openCart();return}
+ if(d.mxgo){S.cartst=null;S.cartopen=false;closeOv();go(MPG[d.mxgo]);return}
+ if(a==='add'){x.cart=x.cart.filter(c=>c.split(':')[0]!==k);x.cart.push(ckey(k,isPl(k)?mxSel(k):''));render();if($('ov').hidden)openMx(k);else mxR()}
+ else if(a==='rm'){x.cart=x.cart.filter(c=>c.split(':')[0]!==k);render();if($('ov').hidden)openMx(k);else mxR()}
+ else if(a==='cart'){S.cartst=null;openCart()}
+ else if(a==='cartback'){S.cartst=null;cartR()}
+ else if(a==='ok')cartActivate();
+ else if(a==='pay'){S.cartst='flow';cartR();setTimeout(()=>{if(S.cartst==='flow')cartActivate()},1800)}
+ else if(a==='back'){S.mxst=null;mxR()}
+ else if(a==='quit'){S.mxst='quit';mxR()}
+ else if(a==='quitok'){const n=mxName(k),tr=x.trial[k]!=null;if(isPl(k))x[k]='ninguno';else x.mods=x.mods.filter(m=>m!==k);delete x.trial[k];mxSave(x);S.mxst=null;closeOv();render();toast(tr?`Listo. Quitaste ${n} y no pagas nada`:`Listo. ${n} se quita desde el 1 de enero`)}
+ else if(a==='go'){const pg=MPG[k];S.mxst=null;closeOv();go(pg)}},true);
+function reopenCli(){if(S.page==='masmod'&&S.cartopen)openCart();else if(S.page==='masmod'&&S.cmopen)openCumpleMod();else if(S.page==='masmod'&&S.mmopen)openModMdl(S.mmopen);if(S.page==='recup'){if(S.rccfg)recCfg();else if(S.rcopen!=null)recDetail(S.rcopen)}if(S.page==='satisf'){if(S.stcfg)satCfg();else if(S.stopen!=null)satDetail(S.stopen)}}
 // ── Recorrido guiado (ilumina la app real, paso a paso) ──
 const TOUR=[
  {sel:'#side .ws',side:1,t:'Tu sucursal',d:'Aquí eliges la sucursal. Cambia <b>toda la app</b>: pedidos, carta, clientes y reportes de esa sucursal, o de todas juntas.'},
@@ -2858,7 +3012,7 @@ const flyList=(t,list)=>`<div class="t">${esc(t)}</div>`+list.map(i=>itemBtn(i,S
 function go(id){if(id==="integr")S.integ=null;if(id.startsWith('up-')){if(!can(id))return;S.page=id;S.upTab=0;S.mob=false;closeFly();closeOv();S.err=false;render();$('main').querySelector('.pscroll').scrollTop=0;showLoading(450);return}
  if(!byId[id]||!can(id))return;S.page=id;S.cfg=null;S.cli=null;if(inPos())S.open.pos=1;const g=byId[id].g;if(g&&g.items)S.open[g.id]=1;S.mob=false;closeFly();closeOv();S.err=false;render();if(!inPos())showLoading()}
 function openOv(html){$('ov').innerHTML=`<div class="box">${html}</div>`;$('ov').hidden=false}
-function closeOv(){$('ov').hidden=true;$('ov').classList.remove('ovp','ovm');if(S.usr!=null&&!routing){S.usr=null;syncUrl()}if(S.prod!=null&&!routing){S.prod=null;syncUrl()}if(!routing&&(S.mopen!=null||S.oopen!=null||S.hopen!=null||S.iopen||S.ropen!=null||S.rcopen!=null||S.rccfg||S.stopen!=null||S.stcfg||S.cmopen||S.mmopen)){S.cmopen=false;S.mmopen=null;S.mopen=S.oopen=S.hopen=null;S.iopen=null;S.ropen=null;S.rcopen=null;S.rccfg=false;S.stopen=null;S.stcfg=false;syncUrl()}}
+function closeOv(){$('ov').hidden=true;$('ov').classList.remove('ovp','ovm');if(S.usr!=null&&!routing){S.usr=null;syncUrl()}if(S.prod!=null&&!routing){S.prod=null;syncUrl()}if(!routing&&(S.mopen!=null||S.oopen!=null||S.hopen!=null||S.iopen||S.ropen!=null||S.rcopen!=null||S.rccfg||S.stopen!=null||S.stcfg||S.cmopen||S.mmopen||S.cartopen)){S.cmopen=false;S.mmopen=null;S.mxst=null;S.mxpl=null;S.cartopen=false;S.cartst=null;S.mopen=S.oopen=S.hopen=null;S.iopen=null;S.ropen=null;S.rcopen=null;S.rccfg=false;S.stopen=null;S.stcfg=false;syncUrl()}}
 const hd=t=>`<div class="hd"><h3>${t}</h3><button class="btn gh sm" data-a="close">${ic('x')}</button></div>`;
 function orderDetail(o){const mesa=o.mesa!=null;
  openOv(hd(mesa?`Mesa ${o.mesa}`:`Pedido #${o.n} · ${esc(o.who)}`)+`<p style="margin:0 0 8px;color:var(--ink2)">${mesa?`${o.pers} personas · ${o.gz||'Camila'}`:`${o.type.toLowerCase()} · ${esc(o.ad)} · 3 pedidos anteriores`}</p>
@@ -3211,7 +3365,8 @@ const slug=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w\s-
 const PATHS={};ALL.forEach(g=>{if(g.sec)return;const gs=slug(g.label);if(!g.items){PATHS[g.id]='/'+gs;return}if(g.main)PATHS[g.main]='/'+gs;if(g.id==='pos')PATHS.pos='/'+gs;g.items.forEach(i=>{if(!PATHS[i.id])PATHS[i.id]='/'+gs+'/'+slug(i.label)})});
 function urlOf(){const p=S.page;let u=p.startsWith('up-')?'/activar/'+slug(UP[p.slice(3)].n):(PATHS[p]||'/'+p);const q=[];
  if(p==='clientestodos'&&S.cli!=null)u+='/'+S.cli;
- if(p==='masmod'&&S.cmopen)u+='/mensajes-de-cumpleanos';else if(p==='masmod'&&S.mmopen)u+='/'+slug(SMOD.find(m=>m[0]===S.mmopen)[1]);
+ if(p==='masmod'&&S.cmopen)u+='/mensajes-de-cumpleanos';else if(p==='masmod'&&S.mmopen)u+='/'+slug(mxName(S.mmopen));else if(p==='masmod'&&S.cartopen){u+='/carrito';if(S.cartst==='ok'||S.cartst==='err')q.push(S.cartst==='ok'?'estado=listo':'pago=error')}
+ if(p==='masmod'&&(S.cmopen||S.mmopen)&&S.mxst==='quit')u+='/quitar';
  if(p==='recup'){if(S.rccfg)u+='/configurar';else if(S.rcopen!=null)u+='/'+slug(REC[S.rcopen].n);else if(S.rcv&&S.rcv!=='todos')q.push('ver='+S.rcv)}
  if(p==='satisf'){if(S.stcfg)u+='/configurar';else if(S.stopen!=null)u+='/pedido-'+SRESP[S.stopen].o;else{if(S.sttab==='resenas')q.push('pestana=resenas');if(S.stf)q.push('estrellas='+S.stf)}}
  if(p==='ofertas'&&S.ofv&&S.ofv!=='todas')q.push('ver='+S.ofv);
@@ -3242,12 +3397,12 @@ function applyUrl(h){if(!h)return false;const [path,qs]=h.split('?');const q=new
  if((m=path.match(/^\/inventario\/stock\/([a-z0-9-]+)$/))){const k=ikeys().find(k=>slug(iit(k).n)===m[1]);if(k){S.page='stock';S.iopen=k;S.ropen=null;return true}}
  if((m=path.match(/^\/inventario\/recetas\/preparaciones\/([a-z0-9-]+)$/))){const k=m[1]==='nueva'?'new':Object.keys(PREP).find(k=>slug(PREP[k].n)===m[1]);if(k){S.page='costos';S.rtab='prep';S.ropen='p:'+k;S.iopen=null;return true}}
  if((m=path.match(/^\/inventario\/recetas\/([a-z0-9-]+)$/))){const i=PROD.findIndex(p=>slug(p[0])===m[1]);if(i>=0){S.page='costos';S.rtab='platos';S.ropen=i;S.iopen=null;S.rmode=null;return true}}
- if(path==='/mas-modulos/mensajes-de-cumpleanos'){S.page='masmod';S.cmopen=true;S.mmopen=null;return true}
- if((m=path.match(/^\/mas-modulos\/([a-z0-9-]+)$/))){const k=(SMOD.find(x=>slug(x[1])===m[1])||[])[0];if(k){S.page='masmod';S.mmopen=k;S.cmopen=false;return true}}
+ if(path==='/mas-modulos/carrito'){S.page='masmod';S.cartopen=true;S.cmopen=false;S.mmopen=null;S.mxst=null;const pg=q.get('pago');S.cartst=q.get('estado')==='listo'||pg==='ok'?'ok':pg==='error'?'err':null;return true}
+ if((m=path.match(/^\/mas-modulos\/([a-z0-9-]+)(?:\/(quitar))?$/))){const k=m[1]==='mensajes-de-cumpleanos'?'cumple':m[1]==='tienda-online'?'tie':m[1]==='punto-de-venta'?'pos':(SMOD.find(x=>slug(x[1])===m[1])||[])[0];if(k){S.page='masmod';S.cartopen=false;S.mmopen=k==='cumple'?null:k;S.cmopen=k==='cumple';S.mxst=m[2]==='quitar'?'quit':null;return true}}
  if((m=path.match(/^\/clientes\/recuperacion\/([a-z0-9-]+)$/))){S.page='recup';S.rccfg=m[1]==='configurar';S.rcopen=S.rccfg?null:REC.findIndex(r=>slug(r.n)===m[1]);if(S.rcopen<0)S.rcopen=null;return true}
  if((m=path.match(/^\/clientes\/satisfaccion-y-resenas\/([a-z0-9-]+)$/))){S.page='satisf';S.sttab='encuesta';S.stcfg=m[1]==='configurar';const o=m[1].replace('pedido-','');S.stopen=S.stcfg?null:SRESP.findIndex(r=>String(r.o)===o);if(S.stopen<0)S.stopen=null;return true}
  if((m=path.match(/^\/clientes\/(\d+)$/))){S.page='clientestodos';S.cli=+m[1];return true}
- const id=Object.keys(PATHS).find(k=>PATHS[k]===path);if(!id)return false;S.mopen=S.oopen=S.hopen=null;S.cmopen=false;S.mmopen=null;S.rcopen=null;S.rccfg=false;S.stopen=null;S.stcfg=false;S.rcv=id==='recup'&&q.get('ver')||'todos';S.sttab=q.get('pestana')==='resenas'?'resenas':'encuesta';S.stf=+(q.get('estrellas')||0);S.iopen=null;S.ropen=null;S.sver={'bajo-el-minimo':'bajo',insumos:'insumos',preparaciones:'prep'}[q.get('ver')]||'todos';S.sq=id==='stock'?q.get('buscar')||'':'';S.rtab=q.get('pestana')==='preparaciones'?'prep':q.get('pestana')==='por-revisar'||['sin-receta','bajo-meta'].includes(q.get('ver'))?'revisar':'platos';S.rver=['sin-receta','bajo-meta'].includes(q.get('ver'))?q.get('ver'):'todos';
+ const id=Object.keys(PATHS).find(k=>PATHS[k]===path);if(!id)return false;S.mopen=S.oopen=S.hopen=null;S.cmopen=false;S.mmopen=null;S.mxst=null;S.cartopen=false;S.cartst=null;S.rcopen=null;S.rccfg=false;S.stopen=null;S.stcfg=false;S.rcv=id==='recup'&&q.get('ver')||'todos';S.sttab=q.get('pestana')==='resenas'?'resenas':'encuesta';S.stf=+(q.get('estrellas')||0);S.iopen=null;S.ropen=null;S.sver={'bajo-el-minimo':'bajo',insumos:'insumos',preparaciones:'prep'}[q.get('ver')]||'todos';S.sq=id==='stock'?q.get('buscar')||'':'';S.rtab=q.get('pestana')==='preparaciones'?'prep':q.get('pestana')==='por-revisar'||['sin-receta','bajo-meta'].includes(q.get('ver'))?'revisar':'platos';S.rver=['sin-receta','bajo-meta'].includes(q.get('ver'))?q.get('ver'):'todos';
  S.page=id;S.cli=null;S.prod=null;S.tab=id==='pos'?(q.get('vista')||'todos'):S.tab;S.delw=q.get('semana')==='pasada'?'ant':'sem';S.rper=q.get('periodo')||'esta-semana';S.rcmp=q.get('comparar')||'semana-pasada';S.rcan=q.get('canal')||'todos';S.rsort=q.get('orden')||'venta';S.ufr=q.get('rol')||'todos';S.usr=null;S.subtab={pagos:'pagos',facturacion:'fact'}[q.get('pestana')]||'plan';if(id==='integr')S.integ=null;S.ofv=q.get('ver')||'todas';S.mq=q.get('buscar')||'';if(id==='pos-caja'){S.cview=q.get('vista')==='historial'?'hist':'hoy';S.cdifo=q.get('solo')==='diferencias'}S.subret={ok:'ok',pendiente:'pend',error:'err',automatico:'auto'}[q.get('pago')]||null;return true}
 let routing=false;
 function syncUrl(){const u='#'+urlOf();if(location.hash===u)return;try{routing?history.replaceState(null,'',u):history.pushState(null,'',u)}catch(e){}}
