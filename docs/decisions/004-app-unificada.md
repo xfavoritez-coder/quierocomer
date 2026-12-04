@@ -925,6 +925,57 @@ Botón «Guardar y conectar»; después lleva a la pestaña Conexión.
 - El webhook y el token están duplicados entre Configuración general y la configuración del POS. Quedan en un solo lugar.
 - El texto viejo `/api/toteat/webhook` de `ToteatMappingPanel` hay que corregirlo (ya anotado).
 
+## Reportes: pestañas restantes (prototipo v51)
+
+Mismas reglas que Ventas y Platos: título, frase, pestañas, barra de período / comparar / canal / exportar (en la dirección) y nota plegable para el equipo.
+**Regla del dueño:** poca información por pantalla. Cada pestaña lleva 3 o 4 números, **un** gráfico principal y, como mucho, una tabla o dos cuadros.
+Capturas: `docs/diseno/capturas/reportes-{resumen,clientes,mesas,menu-digital,tienda-online,loyalty,finanzas}-*`.
+
+- **Resumen** (`/reportes`):
+  - Arriba, «Vendiste esta semana $845.200» en grande con ▲ vs la semana pasada, pedidos, ticket promedio, «faltan 3 días» y el enlace «Ver ventas →».
+  - Debajo, **una tarjeta por pestaña** (3 columnas; 2 en celular), con su dato principal y «Ver →»:
+    - Platos: el más vendido.
+    - Clientes: nuevos y % que vuelve.
+    - Delivery: minutos promedio (en rojo si está más lento).
+    - Mesas: mesas y gasto por persona.
+    - Menú digital: escaneos y % que pide.
+    - Tienda online: % que compra.
+    - Loyalty: miembros y «gastan 28% más».
+    - Finanzas: lo que te queda.
+  - Solo aparecen las tarjetas de los módulos activos.
+- **Clientes:**
+  - KPIs: clientes que compraron, nuevos (% del total), % que vuelve y en riesgo (no vienen hace 30 días).
+  - Dos cuadros:
+    - «De dónde llegan los nuevos»: barras por tienda, menú digital, punto de venta, WhatsApp y loyalty.
+    - «Cómo están tus clientes»: Activos, En riesgo y Perdidos, con cantidad y definición, más «Ver la lista de clientes →».
+  - Tabla «Los que más compran»: cliente, pedidos, gastado, última vez y por dónde.
+- **Mesas:**
+  - KPIs: venta en mesa, mesas atendidas, gasto por persona (con comensales) y duración promedio.
+  - Barras «Mesas ocupadas por hora», de 12 a 23 h, con la frase «Lo más lleno: 13 a 14 h y 20 a 22 h».
+  - Tabla «Garzones»: mesas, venta, por persona y % de propina.
+- **Menú digital:**
+  - KPIs: escaneos del QR, pidieron en la mesa (% de los que escanearon) y llamadas al garzón.
+  - Embudo «De la visita al pedido»: Escanearon, Miraron un plato y Pidieron en la mesa, con el % que pasa al paso siguiente.
+  - Cuadros «Lo más mirado» (vistas) y «Lo que buscan y no encuentran», con pastillas («sin gluten» 38…) y la frase «Ideas para agregar a la carta o a los filtros».
+- **Tienda online:**
+  - KPIs: visitas, pedidos (% de las visitas) y carritos abandonados (con el monto sin comprar).
+  - Embudo «Cómo compran»: Entraron, Miraron un plato, Agregaron al carrito, Llegaron a pagar y Compraron, con la frase «Donde más se pierden: del plato al carrito».
+  - Cuadros:
+    - «Carritos abandonados»: recibieron el correo de recuperación, volvieron y compraron, y «Ver recuperación →».
+    - «Para revisar»: búsquedas sin resultado, cupones que fallaron y satisfacción.
+- **Loyalty:**
+  - KPIs: miembros (+N esta semana), sellos dados y premios canjeados.
+  - Cuadro «¿Vale la pena?»: dos barras, miembro y no miembro, con el gasto al mes y la frase «Tus miembros gastan 28% más y vuelven 2,3 veces al mes».
+  - Barras «Premios más canjeados».
+- **Finanzas e inventario:**
+  - KPIs: vendiste, ingredientes (food cost con meta) y te queda (% de lo vendido).
+  - Gráfico «De lo que vendiste, ¿cuánto te queda?»: barras en cascada con Vendiste, −Ingredientes, −Gastos del local, −Comisiones (apps y tarjetas) y = Te queda (verde).
+  - Cuadros:
+    - «Tarjetas: lo vendido vs lo depositado»: diferencia en rojo y «Revisar en Conciliación →».
+    - «Compras vs ventas»: compraste a proveedores, usaste en recetas y quedó en bodega.
+- Los números del prototipo cuadran entre pestañas (ventas de la semana $845.200, 178 pedidos; la sugerencia de Transbank usa las mismas cifras que Finanzas).
+- **Gráficos:** una sola escala, ámbar para la magnitud, gris para la comparación, verde solo para «te queda» o lo bueno, y rojo solo para pérdidas o atrasos.
+
 ## Inventario (base: módulo Bodega actual, mejorado)
 - Se usa como base lo que ya funciona (/panel/bodega: insumos, lotes, movimientos, compras con factura,
   proveedores, por comprar, conteo físico, configuración; modelos InsumoMaestro, Bodega, Proveedor, Insumo,
