@@ -78,6 +78,18 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
     fondo `#FBE3B8`, borde `#E9A548`, texto `#9A5200`.
     Descartados: «Nuevo pedido» solo en una línea arriba (se veía raro), ámbar sólido con letra blanca (no gustó),
     solo «+» (hay que enseñarlo) y botón flotante abajo (tapa las tarjetas).
+  - **Tiempos de entrega a mano (muy importante, pedido del dueño)**: hoy se cambian en el menú lateral del POS
+    (`PosTiemposInline.tsx`, autoguarda `waitTimeDelivery`, `waitTimePickup`, `waitTimeDriver` en la config de la
+    tienda del local, con permiso por usuario). Como ese menú desaparece, en el diseño nuevo van así:
+    - Computador y tablet: **chip a la izquierda de la barra del POS** (al lado de donde está la sucursal en el
+      menú): reloj · «Tiempos» · 🛵 Delivery 45' · 🛍 Retiro 20' · 👤 Repartidor 15' (en tablet sin la palabra
+      «Tiempos»).
+    - Celular: **franja delgada bajo las pestañas** con los tres tiempos y «Cambiar ›».
+    - Al tocarlo se abre un cuadro chico «Tiempos de entrega · <sucursal> · los ven tus clientes al pedir» con
+      **un select por cada tiempo** (5 a 90 min, de 5 en 5), con ícono y una línea que explica cada uno. **Se guarda
+      al tiro** al elegir (aviso «Delivery: 55 min · guardado»), solo para esa sucursal.
+    - No aparece en «Todas las sucursales» ni para garzones; respeta el permiso por usuario de hoy.
+    - El ítem «Tiempos de entrega» del submenú del POS abre el mismo cuadro.
   - En «Todas las sucursales» no hay «Nuevo pedido»: buscador y filtros en una línea.
   - Las pestañas Todos / Pedidos / Mesas van centradas; sin la cinta roja de caja (ver «Detalles del prototipo»).
 - **Revisión obligatoria por pantalla** antes de darla por terminada: captura en escritorio y celular, sin

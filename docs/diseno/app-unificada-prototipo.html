@@ -555,6 +555,35 @@ button.prow:hover{background:#FAF9F7}
 .actm{text-align:left}.actm h3{font-size:20px;letter-spacing:-.02em;margin:10px 0 6px}.actm ul{list-style:none;padding:0;margin:14px 0 18px;display:grid;gap:10px}
 .actm li{display:flex;gap:10px}.actm li b{color:var(--green);flex:none}
 @media(max-width:900px){.up-fc{display:none}.up-feats,.up-steps{grid-template-columns:1fr}.up-stage{border-radius:22px}.phx{width:262px;height:540px}.up-hero{padding-top:14px}}
+
+/* Tiempos de entrega: acceso rápido en la barra del POS */
+.tchip{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 11px;border:1px solid var(--pline);border-radius:999px;background:#fff;color:var(--ink2);white-space:nowrap}
+.tchip:hover{border-color:#C4BFB4;background:#FAF9F7}
+.tchip svg.i{width:15px;height:15px;color:var(--ink3)}
+.tchip .tv{display:inline-flex;align-items:center;gap:4px;font:600 12.5px var(--mono);color:var(--ink)}
+.tchip .tv svg.i{width:14px;height:14px}
+.tchip .sep{width:1px;height:14px;background:var(--pline)}
+.tchip .tlb{font:600 12.5px Inter;color:var(--ink2)}
+.tfly{width:300px}
+.tfly .t2{padding:6px 9px 2px;font-weight:700;font-size:14px}
+.tfly .d2{padding:0 9px 6px;color:var(--ink3);font-size:12px}
+.trow{display:flex;align-items:center;gap:10px;padding:9px;border-top:1px solid var(--line)}
+.trow .ti{width:32px;height:32px;border-radius:9px;background:var(--amber-tint2);color:var(--amber-press);display:grid;place-items:center;flex:none}
+.trow .ti svg.i{width:16px;height:16px}
+.trow>div{flex:1;min-width:0}.trow b{display:block;font-size:13.5px}.trow small{display:block;color:var(--ink3);font-size:11.5px;line-height:1.3}
+.trow select{appearance:auto;width:92px;flex:none;padding:7px 8px;border-radius:9px;border:1px solid var(--pline);background:#fff;font:600 13px Inter;color:var(--ink);cursor:pointer}
+.trow select:focus{outline:none;border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-tint2)}
+.tfly .fnote{padding:8px 9px 4px;color:var(--mute);font-size:11.5px;border-top:1px solid var(--line)}
+.pbar .tchip{position:absolute;left:14px}
+@media(max-width:1200px){.pbar .tchip .tlb{display:none}.pbar .tchip{gap:6px;padding:0 9px}}
+.tstrip{display:none}
+@media(max-width:760px){.pbar .tchip{display:none}
+ .tstrip{display:flex;align-items:center;gap:10px;width:100%;flex:none;height:40px;padding:0 14px;background:#fff;border-bottom:1px solid var(--pline);color:var(--ink2);font-size:13px;text-align:left}
+ .tstrip svg.i{width:15px;height:15px;color:var(--ink3)}
+ .tstrip .tv{display:inline-flex;align-items:center;gap:4px;font:600 12.5px var(--mono);color:var(--ink)}
+ .tstrip .tv svg.i{width:14px;height:14px}
+ .tstrip .go2{margin-left:auto;font-weight:600;color:var(--amber-press);display:inline-flex;align-items:center;gap:2px}
+ .tstrip .go2 svg.i{color:var(--amber-press);width:14px;height:14px}}
 </style>
 
 <div class="app" id="app">
@@ -569,7 +598,7 @@ button.prow:hover{background:#FAF9F7}
 
 <script>
 {
-const P={home:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',receipt:'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6',utensils:'M7 3v8a2 2 0 0 0 2 2v8M5 3v5a2 2 0 0 0 4 0V3M17 3c-2 0-3 3-3 6s1 4 3 4v8',qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2',users:'M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 20v-1a4 4 0 0 0-3-3.8M16 3.2a4 4 0 0 1 0 7.6',gift:'M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8S10 3 7.5 4.5 9 8 12 8m0 0s2-5 4.5-3.5S15 8 12 8',bike:'M5.5 17.5a3 3 0 1 0 0-.1M18.5 17.5a3 3 0 1 0 0-.1M5.5 17.5l4-8h5l4 8M9.5 9.5 8 6H6M14.5 9.5l-2.5 8',box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',trend:'M3 17l6-6 4 4 8-8M15 7h6v6',phone:'M7 2h10v20H7zM11 18h2',chat:'M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z',settings:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4',card:'M2 5h20v14H2zM2 10h20',help:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01',search:'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3',chev:'M9 6l6 6-6 6',ext:'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',play:'M8 5v14l11-7z',sparkle:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z',google:'M12 12h8',down:'M7 10l5 5 5-5',back:'M15 18l-6-6 6-6',panel:'M3 4h18v16H3zM9 4v16',expand:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',plus:'M12 5v14M5 12h14',menu:'M4 6h16M4 12h16M4 18h16',x:'M6 6l12 12M18 6 6 18',store:'M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 0 0 3.4 0',file:'M14 3H6v18h12V7zM14 3v4h4',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',cash:'M2 6h20v12H2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',pin:'M12 22s7-6.3 7-12a7 7 0 0 0-14 0c0 5.7 7 12 7 12zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4',scissors:'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12',person:'M16 20v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8'};
+const P={home:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',receipt:'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6',utensils:'M7 3v8a2 2 0 0 0 2 2v8M5 3v5a2 2 0 0 0 4 0V3M17 3c-2 0-3 3-3 6s1 4 3 4v8',qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2',users:'M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 20v-1a4 4 0 0 0-3-3.8M16 3.2a4 4 0 0 1 0 7.6',gift:'M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8S10 3 7.5 4.5 9 8 12 8m0 0s2-5 4.5-3.5S15 8 12 8',bike:'M5.5 17.5a3 3 0 1 0 0-.1M18.5 17.5a3 3 0 1 0 0-.1M5.5 17.5l4-8h5l4 8M9.5 9.5 8 6H6M14.5 9.5l-2.5 8',box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',trend:'M3 17l6-6 4 4 8-8M15 7h6v6',phone:'M7 2h10v20H7zM11 18h2',chat:'M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z',settings:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4',card:'M2 5h20v14H2zM2 10h20',help:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01',search:'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3',chev:'M9 6l6 6-6 6',bag:'M6 2 4 6v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6l-2-4zM4 6h16M9 10a3 3 0 0 0 6 0',ext:'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',play:'M8 5v14l11-7z',sparkle:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z',google:'M12 12h8',down:'M7 10l5 5 5-5',back:'M15 18l-6-6 6-6',panel:'M3 4h18v16H3zM9 4v16',expand:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',plus:'M12 5v14M5 12h14',menu:'M4 6h16M4 12h16M4 18h16',x:'M6 6l12 12M18 6 6 18',store:'M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 0 0 3.4 0',file:'M14 3H6v18h12V7zM14 3v4h4',clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',cash:'M2 6h20v12H2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',pin:'M12 22s7-6.3 7-12a7 7 0 0 0-14 0c0 5.7 7 12 7 12zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4',scissors:'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12',person:'M16 20v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8'};
 P.chart='M4 20V10M10 20V4M16 20v-7M22 20H2';
 const ic=(n,c)=>`<svg class="i ${c||''}" viewBox="0 0 24 24"><path d="${P[n]}"/></svg>`;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -797,8 +826,8 @@ function renderPos(){
  if(!S.cajaOpen||S.branch==='Las Condes')rib=`<div class="ribbon amb">${ic('cash')}<span>Falta abrir la caja</span><button style="background:var(--amber)" data-go="pos-caja">Abrir caja →</button></div>`;
  $('main').innerHTML=`<div class="pbar"><button class="ham" data-a="ham" title="Menú">${ic('menu')}</button>
  ${garzon?'<span class="ttl">Mesas</span>':`<div class="tabs">${tabs.map(([k,l,n])=>`<button class="tab${S.page==='pos'&&S.tab===k?' on':''}" data-tab="${k}">${l}${n?`<span class="b">${n}</span>`:''}</button>`).join('')}</div>`}
- <div class="right">${garzon?'':`<span class="pend hide-m" title="Eventos sin sincronizar">${ic('clock')}2</span>`}<button class="btn gh sm hide-m" data-a="focus" title="${S.focus?'Salir de pantalla completa':'Pantalla completa'}">${ic(S.focus?'x':'expand')}</button></div></div>
- ${garzon?'':rib}<div class="pscroll">${POSP[S.page]()}</div>`}
+ ${tchip()}<div class="right">${garzon?'':`<span class="pend hide-m" title="Eventos sin sincronizar">${ic('clock')}2</span>`}<button class="btn gh sm hide-m" data-a="focus" title="${S.focus?'Salir de pantalla completa':'Pantalla completa'}">${ic(S.focus?'x':'expand')}</button></div></div>
+ ${garzon?'':tstrip()}${garzon?'':rib}<div class="pscroll">${POSP[S.page]()}</div>`}
 // ── Clientes unificados ───────────────────────────────────────────────
 const ORIG={menu:['Menú digital','#7c3aed'],cumple:['Cumpleaños','#db2777'],tienda:['Tienda online','#2563eb'],ws:['WhatsApp','#16a34a'],pos:['POS','#DE7C00'],loy:['Loyalty','#0d9488'],enc:['Encuesta','#64748b']};
 const CLI=[
@@ -1199,9 +1228,20 @@ function orderDetail(o){const mesa=o.mesa!=null;
  <div class="acts">${mesa?`<button class="btn gh">${ic('plus')}Agregar productos</button>`:''}<button class="btn pri" data-a="cobro">Cobrar</button><button class="btn gh">Imprimir ticket ▾</button>${mesa?'':'<button class="btn gh">Marcar entregado</button>'}<button class="btn gh">Editar cliente</button><button class="btn gh bad">Anular pedido</button></div><p style="color:var(--ink3);font-size:12.5px;margin:12px 0 0">Es el mismo detalle de hoy; aquí solo se muestra resumido.</p>`)}
 function mesaFree(n){openOv(hd(`Abrir mesa ${n}`)+`<div class="tsel"><b>Personas</b><select><option>2</option><option>3</option><option>4</option></select></div><div class="tsel"><b>Garzón</b><select><option>${ROLES[S.role].who}</option><option>Camila Rojas</option><option>Tomás Pinto</option></select></div><div class="acts"><button class="btn pri" data-a="close">Abrir mesa</button></div>`)}
 function cobro(){openOv(hd('Cobrar')+`<p style="color:var(--ink2);margin:0">Igual que hoy: método de pago, propina, descuento, pagos combinados, vuelto y factura.</p><div class="acts">${['Efectivo','Débito','Crédito','Transferencia','Webpay'].map(m=>`<button class="btn gh">${m}</button>`).join('')}</div><div class="acts"><button class="btn pri" data-a="close">Cobrar</button></div>`)}
+
+// ── Tiempos de entrega: chip en la barra del POS → selector rápido ──
+const TIMES=[['Delivery','bike','Hasta que llega a la casa del cliente'],['Retiro','bag','Hasta que está listo para retirar'],['Repartidor','person','Lo que se demora en llegar el repartidor']];
+function tchip(){if(!can('pos-tiempos')||S.branch.startsWith('Todas'))return'';const t=S.times;
+ return `<button class="tchip" data-a="tchip" title="Cambiar tiempos de entrega de ${esc(S.branch)}">${ic('clock')}<span class="tlb">Tiempos</span><span class="tv">${ic('bike')}${t.Delivery}'</span><span class="sep xs"></span><span class="tv xs">${ic('bag')}${t.Retiro}'</span><span class="sep xs"></span><span class="tv xs">${ic('person')}${t.Repartidor}'</span></button>`}
+function tstrip(){if(!can('pos-tiempos')||S.branch.startsWith('Todas'))return'';const t=S.times;
+ return `<button class="tstrip" data-a="tchip" title="Cambiar tiempos de entrega">${ic('clock')}<span class="tv">${ic('bike')}${t.Delivery}'</span><span class="tv">${ic('bag')}${t.Retiro}'</span><span class="tv">${ic('person')}${t.Repartidor}'</span><span class="go2">Cambiar${ic('chev')}</span></button>`}
+function refreshTimes(){document.querySelectorAll('.tchip').forEach(c=>c.outerHTML=tchip());document.querySelectorAll('.tstrip').forEach(c=>c.outerHTML=tstrip())}
+function openTimes(btn){const opts=[5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90];
+ place(btn,`<div class="tfly"><div class="t2">Tiempos de entrega</div><div class="d2">${esc(S.branch)} · los ven tus clientes al pedir</div>${TIMES.map(([k,icn,d])=>`<div class="trow"><span class="ti">${ic(icn)}</span><div><b>${k}</b><small>${d}</small></div><select data-time="${k}" aria-label="${k}">${opts.map(x=>`<option value="${x}" ${x===S.times[k]?'selected':''}>${x} min</option>`).join('')}</select></div>`).join('')}<div class="fnote">Se guarda al tiro, solo para esta sucursal.</div></div>`);
+ const r=btn.getBoundingClientRect();fly.style.left=Math.max(8,Math.min(r.right-fly.offsetWidth,innerWidth-fly.offsetWidth-8))+'px';fly.style.top=(r.bottom+6)+'px'}
 function timesBox(){openOv(hd('Tiempos de entrega')+Object.entries(S.times).map(([k,v])=>`<div class="tsel"><b>${k}</b><select data-time="${k}">${[5,10,15,20,25,30,35,40,45,50,60].map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select> min</div>`).join('')+`<p style="color:var(--ink3);font-size:12.5px;margin:10px 0 0">Los mismos de hoy: los ven los clientes en la tienda y los usa Delifast.</p>`)}
 
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset.time){S.times[t.dataset.time]=+t.value;renderSide()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.time){S.times[t.dataset.time]=+t.value;renderSide();refreshTimes();toast(t.dataset.time+': '+t.value+' min · guardado')}});
 document.addEventListener('click',e=>{
  const tr=e.target.closest('[data-clij]');if(tr){S.page='clientestodos';S.cli=+tr.dataset.clij;S.open.clientes=1;closeOv();render();$('main').querySelector('.pscroll').scrollTop=0;return}
  const ex=e.target.closest('[data-ext]');if(ex){e.preventDefault();closeFly();openExt(ex.dataset.ext);return}
@@ -1274,7 +1314,8 @@ document.addEventListener('click',e=>{
   case'exqr':toast('Se descarga el QR en PNG y PDF');break;
   case'extopen':toast('Se abre en una pestaña nueva');break;
   case'branch':openBranch(t);break;
-  case'times':timesBox();break;
+  case'times':{const c=[...document.querySelectorAll('.tchip,.tstrip')].find(x=>x.offsetParent);if(c){closeFly();setTimeout(()=>openTimes(c),0)}else timesBox();break}
+  case'tchip':if(fly&&fly.querySelector('.tfly'))closeFly();else openTimes(t);break;
   case'addloc':toast('Agregar sucursal: igual que hoy en Mi suscripción');break;
   case'plan':toast('Inventario no está en tu plan · ver Mi suscripción');break;
   case'new':toast('Abre «Nuevo pedido» igual que hoy: venta rápida, delivery o retiro');break;
