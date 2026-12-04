@@ -843,6 +843,30 @@ button.prow:hover{background:#FAF9F7}
 #tcard.tsheet{left:10px!important;right:10px;width:auto;transform:none}
 @media(max-width:760px){#tcard p{font-size:15px}#tcard h3{font-size:18px}}
 .tourlnk{display:inline-flex;margin-top:10px;font-weight:600;font-size:14px;color:var(--amber-press);padding:0}.tourlnk:hover{text-decoration:underline}
+/* Primeros pasos de cada módulo */
+.mstp{max-width:860px;background:#fff;border:1px solid var(--pline);border-radius:16px;padding:16px;margin-bottom:16px;box-shadow:0 1px 0 rgba(0,0,0,.02)}
+.mstp.ok{display:flex;align-items:center;gap:12px;background:#F0FDF4;border-color:#BBF7D0}
+.msh{display:flex;align-items:center;gap:12px;margin-bottom:12px}.msh b,.mstp.ok b{display:block;font-size:15px}.msh small,.mstp.ok small{color:var(--ink3);font-size:12.5px}
+.mse{width:40px;height:40px;border-radius:12px;background:var(--amber-tint2);display:grid;place-items:center;font-size:20px;flex:none}.mse.s{width:26px;height:26px;border-radius:8px;font-size:14px}
+.mstp .hbar{margin:0 0 6px}
+.msl{display:grid}.msi{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #EFEDE8}.msi:first-child{border-top:0}
+.msi .stx{flex:1;min-width:0}.msi .stx b{display:block;font-weight:600;font-size:14px}.msi .stx small{color:var(--ink3);font-size:12.5px}
+.msi.done .stx b{color:var(--ink3);text-decoration:line-through;text-decoration-color:#D6D3D1}
+.msi .sck{width:22px;height:22px;border-radius:50%;border:1.5px solid #D6D3D1;display:grid;place-items:center;flex:none;background:#fff}
+.msi .sck svg{width:13px;height:13px;fill:none;stroke:#fff;stroke-width:3}.msi.done .sck{background:var(--green);border-color:var(--green)}
+.msi.next .sck{border-color:var(--amber)}
+.mspill{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--pline);border-radius:99px;padding:5px 12px 5px 5px;font-weight:600;font-size:13px;margin-bottom:14px;max-width:100%}
+.mspill .msc{font:600 11.5px var(--mono);color:var(--amber-press);background:var(--amber-tint2);padding:2px 7px;border-radius:99px}.mspill svg.i{width:14px;height:14px;color:var(--mute)}
+@media(max-width:600px){.msi{align-items:flex-start}.msi .btn{margin-top:2px}}
+/* botón del recorrido en la bienvenida */
+.tourbtn{display:flex;align-items:center;gap:12px;margin-top:14px;background:#fff;border:1px solid #F2C27A;border-radius:14px;padding:10px 14px 10px 10px;text-align:left;max-width:420px;width:100%;box-shadow:0 1px 0 rgba(0,0,0,.02);transition:border-color .12s,box-shadow .12s}
+.tourbtn:hover{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-tint2)}
+.tourbtn .tbi{width:36px;height:36px;border-radius:50%;background:var(--amber);color:#fff;display:grid;place-items:center;flex:none}.tourbtn .tbi svg.i{width:15px;height:15px;fill:#fff;stroke:none;margin-left:2px}
+.tourbtn span.tbt{flex:1;min-width:0}.tourbtn b{display:block;font-size:14px}.tourbtn small{display:block;color:var(--ink3);font-size:12.5px}
+.tourbtn>svg.i{width:16px;height:16px;color:var(--amber-press);flex:none}
+/* ejemplo del resumen */
+.ejw{border:1.5px dashed #E7D3AE;border-radius:18px;padding:14px;background:rgba(255,255,255,.4)}
+.ejh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;color:var(--ink2);font-size:13px}
 </style>
 
 <div class="app" id="app">
@@ -961,7 +985,7 @@ const ROLES={dueno:{n:'Dueña',who:'Javiera Muñoz',em:'javiera@raiz.cl',ini:'JM
 const CAN={garzon:['pos'],cajero:['inicio','pos','pos-caja','pos-hist','pos-kds','pos-tiempos','llamados','clientestodos','cumple','miembros','escanear','tarjeta','tiendaped','wsped','seguimiento','satisf']};
 const can=id=>id.startsWith('up-')?['dueno','admin'].includes(S.role)&&isLocked(id.slice(3)):modOn(id)&&(S.role==='dueno'||(S.role==='admin'?id!=='suscripcion':CAN[S.role].includes(id)));
 
-let S={page:'pos',tab:'todos',open:{pos:1},col:false,role:'dueno',branch:'Providencia',focus:false,notes:true,mob:false,sector:'Salón',rep:'Resumen',cfg:null,pinned:[],times:{Delivery:45,Retiro:20,Repartidor:15},cajaOpen:true,mod:'todo',gcol:[],fresh:false,stepsDone:[0],welcomed:false,err:false,unlocked:[],upTab:0};
+let S={page:'pos',tab:'todos',open:{pos:1},col:false,role:'dueno',branch:'Providencia',focus:false,notes:true,mob:false,sector:'Salón',rep:'Resumen',cfg:null,pinned:[],times:{Delivery:45,Retiro:20,Repartidor:15},cajaOpen:true,mod:'todo',gcol:[],fresh:false,stepsDone:[0],mst:{},welcomed:false,err:false,unlocked:[],upTab:0};
 try{const s=JSON.parse(localStorage.getItem('qcu3')||'null');if(s)S={...S,col:!!s.col,notes:s.notes!==false,gcol:Array.isArray(s.gcol)?s.gcol:[]}}catch(e){}
 if(innerWidth<1180)S.notes=false;
 const save=()=>{try{localStorage.setItem('qcu3',JSON.stringify({col:S.col,notes:S.notes,gcol:S.gcol}))}catch(e){}};
@@ -1223,6 +1247,22 @@ function ofertasPage(){return `<h1>Ofertas</h1><p class="lead">Cada oferta elige
 // Módulos que el local no tiene: no se pueden usar, pero se ven en el menú y abren su vitrina para activarlos
 const LOCKG={todo:[],tienda:['menudig','whatsapp'],pos:['online','menudig','whatsapp','app','loyalty','delivery']};
 const LOCKX={menudig:['rep-menu','cumple'],online:['rep-tienda'],loyalty:['rep-loy']};
+// ── Primeros pasos de cada módulo (aparecen la primera vez que se entra, o al activarlo) ──
+const MSTEPS={
+ online:{n:'tu tienda online',e:'🛍️',s:[['Elige cómo te pagan','Efectivo al recibir, transferencia o pago online con tarjeta','tiendacfg'],['Marca tus zonas de delivery','Hasta dónde llegas y cuánto cobras el despacho en cada zona','zonas'],['Revisa tiempos y horario de pedidos','Cuánto te demoras y desde qué hora recibes pedidos','tiendacfg'],['Comparte el link de tu tienda','Ponlo en tu Instagram y en tu WhatsApp','tiendacfg']]},
+ menudig:{n:'tu menú digital',e:'📱',s:[['Elige qué se ve en tu menú','Precios, fotos, filtros de dieta y botón para llamar al garzón','qrajustes'],['Descarga los QR de tus mesas','Uno por mesa, listos para imprimir','genqr'],['Pruébalo escaneando un QR','Míralo desde tu celular como lo ve tu cliente','genqr']]},
+ loyalty:{n:'tu tarjeta de loyalty',e:'🎁',s:[['Diseña tu tarjeta','Colores y nombre de tu club','tarjeta'],['Define el premio','Cuántos sellos y qué regalas al completarla','tarjeta'],['Imprime el QR para tu mesón','Tus clientes lo escanean y se unen en segundos','escanear'],['Suma tu primer sello de prueba','Escanea tu propia tarjeta','escanear']]},
+ whatsapp:{n:'tus pedidos por WhatsApp',e:'💬',s:[['Conecta tu número de WhatsApp','El número donde tus clientes te escriben','wscfg'],['Escribe tu mensaje de bienvenida','Lo primero que leen cuando te escriben','wscfg'],['Haz un pedido de prueba','Escríbete desde otro celular y míralo llegar al punto de venta','wsped']]},
+ delivery:{n:'tus repartidores',e:'🛵',s:[['Agrega a tus repartidores','Nombre y teléfono; cada uno entra a su app','repartidores'],['Define cuánto les pagas','Por viaje, por distancia o fijo','repartidores'],['Asigna tu primer pedido','Desde el punto de venta, en un toque','seguimiento']]},
+ app:{n:'tu app',e:'📲',s:[['Revisa cómo se ve tu app','Ícono, nombre y colores','appres'],['Prepara tu primera notificación','Avísale a tus clientes de una promo','appnot']]}};
+function modSteps(gid){const m=MSTEPS[gid];if(!m)return'';const st=S.mst[gid]||(S.mst[gid]={done:[],hide:0});const n=m.s.length,d=st.done.length;
+ if(st.gone)return'';
+ if(d===n)return `<div class="mstp ok"><span class="mse">🎉</span><div style="flex:1;min-width:0"><b>¡Listo! Ya configuraste ${m.n}</b><small>Puedes cambiar todo cuando quieras en Configuración.</small></div><button class="btn gh sm" data-mgone="${gid}">Cerrar</button></div>`;
+ if(st.hide)return `<button class="mspill" data-mshow="${gid}"><span class="mse s">${m.e}</span>Primeros pasos de ${m.n}<span class="msc">${d} de ${n}</span>${ic('chev')}</button>`;
+ const nx=m.s.findIndex((_,i)=>!st.done.includes(i));
+ return `<div class="mstp"><div class="msh"><span class="mse">${m.e}</span><div style="flex:1;min-width:0"><b>Primeros pasos de ${m.n}</b><small>${d} de ${n} listos</small></div><button class="lnkb" data-mhide="${gid}">Ocultar</button></div>
+ <div class="hbar"><i style="width:${Math.max(d/n*100,4)}%"></i></div>
+ <div class="msl">${m.s.map(([t,x,go],i)=>{const ok=st.done.includes(i);return `<div class="msi${ok?' done':''}${i===nx?' next':''}"><button class="sck" data-mck="${gid}:${i}" title="${ok?'Marcar como pendiente':'Marcar como hecho'}"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button><div class="stx"><b>${t}</b><small>${x}</small></div>${ok?'':`<button class="btn ${i===nx?'pri':'gh'} sm" data-mgo="${gid}:${i}">${i===nx?'Empezar':'Ir'}</button>`}</div>`}).join('')}</div></div>`}
 const isLocked=g=>(LOCKG[S.mod]||[]).includes(g)&&!S.unlocked.includes(g);
 const offList=()=>(LOCKG[S.mod]||[]).filter(isLocked).flatMap(gid=>{const g=ALL.find(x=>x.id===gid);return [gid,...((g&&g.items)||[]).map(i=>i.id),...(LOCKX[gid]||[])]});
 const modOn=id=>!offList().includes(id);
@@ -1403,13 +1443,9 @@ function comprasPage(){return `<h1>Compras</h1><p class="lead">Sube la foto de l
 // ── Inicio (cuenta nueva y local en marcha) ───────────────────────────
 const EXT_OF={online:'tienda',menudig:'menu',loyalty:'loyalty'};
 const STEPS=[
- ['Datos de tu restaurante','Nombre, dirección, teléfono e Instagram (los pusiste al registrarte)','general','1 min'],
- ['Sube tu logo y una foto de portada','Se ven en tu tienda online, tu menú digital y tu tarjeta de loyalty','general','2 min'],
+ ['Datos de tu restaurante','Nombre, dirección, teléfono e Instagram','general','1 min'],
  ['Cambia los productos de ejemplo por los tuyos','Te dejamos 5 de ejemplo en Mi carta para que veas cómo queda','micarta','10 min'],
  ['Define tus horarios','Cuándo atiendes y cuándo recibes pedidos','horarios','2 min'],
- ['Elige cómo te pagan','Efectivo, tarjeta, transferencia o pago online','pagos','3 min'],
- ['Marca tu zona de delivery','Hasta dónde llegas y cuánto cobras el despacho','zonas','3 min'],
- ['Invita a tu equipo','Agrega a tus cajeros y garzones para que cada uno entre con su propio correo y contraseña','usuarios','2 min'],
  ['Haz un pedido de prueba','Pide en tu tienda online y míralo llegar al punto de venta','pos','1 min']];
 const mockTienda=()=>`<div class="phm"><div class="phm-top"><span class="phm-logo" style="background:#14532d">R</span><b>Raíz Cocina Vegana</b></div><div class="phm-ban">● Abierto · 35–45 min</div>${[['Bowl Raíz',8900],['Hamburguesa de lentejas',7900],['Brownie vegano',3500],['Limonada de menta',2900]].map(([n,p])=>`<div class="phm-row"><i></i><div><b>${n}</b><small>${fmt(p)}</small></div><span>+</span></div>`).join('')}<div class="phm-cta">Ver carrito · 2 productos</div></div>`;
 const mockMenu=()=>`<div class="phm"><div class="phm-top"><span class="phm-logo" style="background:#14532d">R</span><b>Carta · Mesa 4</b></div><div class="phm-pills"><span class="a">Fondos</span><span>Postres</span><span>Bebidas</span></div><div class="phm-grid">${[['Bowl Raíz',8900],['Hamburguesa',7900],['Tacos de jamaica',8500],['Brownie',3500]].map(([n,p])=>`<div><i></i><b>${n}</b><small>${fmt(p)}</small></div>`).join('')}</div><div class="phm-cta" style="background:#fff;color:var(--ink);border:1px solid #E7E4DD">🔔 Llamar al garzón</div></div>`;
@@ -1420,13 +1456,12 @@ function pvCard(k){const[t,u,m,d]=LINKS[k];return `<div class="pv"><div class="p
 function openExt(k){const[t,u,m]=LINKS[k];openOv(`<div class="cview"><div class="eb" style="margin:0">Así lo ve tu cliente</div><h3 style="margin:6px 0 2px;font-size:18px">${t}</h3><code style="font:500 12px var(--mono);color:var(--ink3)">${u}</code><div class="pv-s">${m()}</div><div class="acts" style="justify-content:center;display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-a="extopen">${ic('ext')}Abrir en otra pestaña</button><button class="btn gh" data-a="excopy">Copiar link</button><button class="btn gh" data-a="close">Cerrar</button></div><p style="color:var(--mute);font-size:12px;margin:12px 0 0">En la app real el ↗ abre directamente tu ${t.toLowerCase()} en una pestaña nueva.</p></div>`)}
 const demoSw=()=>`<div class="demo-sw"><span>Prototipo · ver Inicio de</span><button class="${S.fresh?'on':''}" data-fresh="1">Cuenta recién creada</button><button class="${S.fresh?'':'on'}" data-fresh="0">Local con ventas</button><button data-a="tour">🧭 Probar el recorrido</button></div>`;
 function inicioFresh(){const n=STEPS.length,done=S.stepsDone.length,pct=Math.round(done/n*100),nx=STEPS.findIndex((_,i)=>!S.stepsDone.includes(i));
- return demoSw()+`<div class="hero"><div style="flex:1;min-width:240px"><span class="okpill">✓ Cuenta activada</span><h1>Bienvenida a QuieroComer, ${esc(ROLES[S.role].who.split(' ')[0])}</h1><p class="lead" style="margin:0">Raíz Cocina Vegana ya tiene tienda online, menú digital y tarjeta de loyalty funcionando con <b>datos de ejemplo</b>. Mira cómo te ven tus clientes y completa estos pasos para empezar a vender.</p><button class="tourlnk" data-a="tour">🧭 ¿Primera vez? Haz el recorrido por la app (2 min) →</button><div class="only-m"><div class="hbar"><i style="width:${Math.max(pct,4)}%"></i></div><small>${done} de ${n} pasos listos · ${pct}%</small></div></div><div class="ring" style="--p:${pct}"><div><div><b>${pct}%</b><small>listo</small></div></div></div></div>
+ return demoSw()+`<div class="hero"><div style="flex:1;min-width:240px"><span class="okpill">✓ Cuenta activada</span><h1>Bienvenida a QuieroComer, ${esc(ROLES[S.role].who.split(' ')[0])}</h1><p class="lead" style="margin:0">Raíz Cocina Vegana ya tiene tienda online, menú digital y tarjeta de loyalty funcionando con <b>datos de ejemplo</b>. Mira cómo te ven tus clientes y completa estos pasos para empezar a vender.</p><button class="tourbtn" data-a="tour"><span class="tbi">${ic('play')}</span><span class="tbt"><b>¿Primera vez? Haz el recorrido</b><small>2 minutos, paso a paso, sobre tu propia app</small></span>${ic('chev')}</button><div class="only-m"><div class="hbar"><i style="width:${Math.max(pct,4)}%"></i></div><small>${done} de ${n} pasos listos · ${pct}%</small></div></div><div class="ring" style="--p:${pct}"><div><div><b>${pct}%</b><small>listo</small></div></div></div></div>
  <div class="i2"><div><div class="eb">Primeros pasos · ${done} de ${n}</div><div class="steps${S.stepsAll?' all':''}">${STEPS.map(([t,d,go,tm],i)=>{const ok=S.stepsDone.includes(i);const xm=ok||(nx>=0&&i>nx+2);return `<div class="step${ok?' done':''}${i===nx?' next':''}${xm?' xm':''}"><button class="sck" data-step="${i}" title="${ok?'Marcar como pendiente':'Marcar como hecho'}"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button><div class="stx"><b>${t}</b><small>${d}</small></div><span class="tm">${tm}</span>${ok?'':`<button class="btn ${i===nx?'pri':'gh'} sm" data-go="${go}">${i===nx?'Empezar':'Ir'}</button>`}</div>`}).join('')}</div>${(()=>{const hid=STEPS.filter((_,i)=>S.stepsDone.includes(i)||(nx>=0&&i>nx+2)).length;return hid?`<div class="only-m" style="margin-top:8px"><button class="smore" data-a="stepsall">${S.stepsAll?'Ver menos':'Ver los '+n+' pasos'}</button></div>`:''})()}</div>
  <div><div class="eb">Datos de ejemplo</div><div class="exb" style="margin:0 0 12px"><div><b>5 productos y 2 clientes de ejemplo</b><small>Están marcados como <span class="tag-ej">Ejemplo</span> para que veas cómo se ve todo. Tu tienda ya se puede probar con ellos.</small></div><button class="btn gh sm" data-a="delex">Borrar ejemplos</button></div>
- <div class="eb">Te ayudamos</div><div class="box2 help" style="padding:6px 16px"><button class="prow" data-a="tour"><span class="hi">${ic('play')}</span><div style="flex:1;min-width:0"><b style="font-weight:600">Haz el recorrido por la app</b><div style="color:var(--ink3);font-size:12.5px">2 minutos, paso a paso, sobre tu propia app</div></div><span class="pchev">${ic('chev')}</span></button><div class="prow"><span class="hi">${ic('chat')}</span><div style="flex:1;min-width:0"><b style="font-weight:600">Escríbenos por WhatsApp</b><div style="color:var(--ink3);font-size:12.5px">Te respondemos en minutos</div></div></div><div class="prow"><span class="hi">${ic('clock')}</span><div style="flex:1;min-width:0"><b style="font-weight:600">Agenda una llamada</b><div style="color:var(--ink3);font-size:12.5px">Te ayudamos a dejar todo listo</div></div></div></div></div></div>
+ <div class="eb">Te ayudamos</div><div class="box2 help" style="padding:6px 16px"><div class="prow"><span class="hi">${ic('chat')}</span><div style="flex:1;min-width:0"><b style="font-weight:600">Escríbenos por WhatsApp</b><div style="color:var(--ink3);font-size:12.5px">Te respondemos en minutos</div></div></div><div class="prow"><span class="hi">${ic('clock')}</span><div style="flex:1;min-width:0"><b style="font-weight:600">Agenda una llamada</b><div style="color:var(--ink3);font-size:12.5px">Te ayudamos a dejar todo listo</div></div></div></div></div></div>
  <div class="eb">Así te ven tus clientes</div><div class="prev">${linksOn().map(pvCard).join('')}</div>
- <div class="eb">Tu negocio de un vistazo <span class="tag-ej">Ejemplo</span></div><p style="color:var(--ink3);margin:-4px 0 10px;font-size:13px">Cuando empieces a vender, aquí verás tus números reales del día. Así se verá:</p>
- <div class="kc" style="opacity:.75"><div class="k" style="--c:#16a34a"><small>Ventas de hoy</small><b>${fmt(184500)}</b><span class="kd up">▲ 12%<span class="lv"> vs el miércoles pasado</span><span class="sv"> vs mié. pasado</span></span></div><div class="k" style="--c:#DE7C00"><small>Pedidos</small><b>14</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(13180)}</b></div><div class="k" style="--c:#8b5cf6"><small>Clientes nuevos</small><b>5</b></div></div>`}
+ <div class="eb">Tu negocio de un vistazo</div><div class="ejw"><div class="ejh"><span class="tag-ej">Ejemplo</span>Así se verá tu Inicio cuando empieces a vender: tus números del día, al tiro.</div>${dashBlocks(true)}</div>`}
 const HRS=[['12',62,48],['13',188,160],['14',236,201],['15',121,140],['16',84,77],['17',96,0],['18',0,0],['19',0,0],['20',0,0],['21',0,0],['22',0,0],['23',0,0]];
 const HRS_LW=[62,48,160,201,140,77,110,150,210,245,190,90];
 function inicioLive(){const r=ROLES[S.role],h=new Date().getHours(),sal=h<12?'Buenos días':h<20?'Buenas tardes':'Buenas noches',max=250;
@@ -1444,6 +1479,13 @@ function inicioLive(){const r=ROLES[S.role],h=new Date().getHours(),sal=h<12?'Bu
  <div class="box2 top5"><div class="eb" style="margin-top:0">Lo más vendido hoy</div>${[['Bowl Raíz',24],['Hamburguesa de lentejas',19],['Tacos de jamaica',13],['Limonada de menta',12],['Brownie vegano',9]].map(([n,q],i)=>`<div class="prow"><span class="n">${i+1}</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${n}</span><b style="font:600 12.5px var(--mono)">${q}</b></div>`).join('')}</div>
  <div class="box2 sug only-d">${sugH}</div></div>
  <div class="eb">Tus links</div><div class="lnk">${linksOn().map(k=>`<button data-ext="${k}">${esc(LINKS[k][0])}<span style="font:500 11.5px var(--mono);color:var(--ink3)">${LINKS[k][1]}</span>${ic('ext')}</button>`).join('')}</div>`}
+function dashBlocks(ej){const max=250;
+ return `<div class="kc" style="margin-bottom:12px"><div class="k" style="--c:#16a34a"><small>Ventas de hoy</small><b>${fmt(1284500)}</b><span class="kd up">▲ 12%<span class="lv"> vs el miércoles pasado</span><span class="sv"> vs mié. pasado</span></span></div><div class="k" style="--c:#DE7C00"><small>Pedidos</small><b>86</b><span class="kd up">▲ 8 pedidos</span></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(14935)}</b><span class="kd dn">▼ 3%</span></div><div class="k" style="--c:#8b5cf6"><small>Clientes nuevos</small><b>12</b><span class="kd" style="color:var(--ink3)">5 por la tienda</span></div></div>
+ <div class="i2" style="margin-bottom:12px"><div class="box2"><div class="chhead"><div><b>Ventas por hora</b><div style="color:var(--ink3);font-size:12.5px">Hoy, en miles de pesos</div></div></div>
+ <div class="bchart" style="height:200px" role="img" aria-label="Ventas por hora (ejemplo)"><div class="bgrid">${[250,200,150,100,50,0].map(v=>`<div style="bottom:${v/max*100}%"><span>${v}</span></div>`).join('')}</div><div class="bcols" style="grid-template-columns:repeat(12,1fr)">${HRS.map(([hh,v],i)=>`<div class="bcol${v?'':' nod'}"${v?' tabindex="0"':''}>${v?`<div class="btip"><b>${hh}:00 · ${fmt(v*1000)}</b><br>Miércoles pasado ${fmt(HRS_LW[i]*1000)}</div><i style="height:${v/max*100}%"></i>`:`<span class="bnd">·</span>`}<em>${hh}${i===5?'<br><b>ahora</b>':''}</em></div>`).join('')}</div></div></div>
+ <div class="box2 top5"><div class="eb" style="margin-top:0">Lo más vendido hoy</div>${[['Bowl Raíz',24],['Hamburguesa de lentejas',19],['Tacos de jamaica',13],['Limonada de menta',12],['Brownie vegano',9]].map(([n,q],i)=>`<div class="prow"><span class="n">${i+1}</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${n}</span><b style="font:600 12.5px var(--mono)">${q}</b></div>`).join('')}</div></div>
+ <div class="i2"><div class="box2"><div class="eb" style="margin-top:0">Ventas por canal</div><div class="chbar">${[['Punto de venta',742000],['Tienda online',318500],['Pedidos WhatsApp',148000],['Menú digital',76000]].map(([n,v])=>`<div><span>${n}</span><span class="tr"><i style="width:${v/742000*100}%"></i></span><span class="v">${fmt(v)}</span></div>`).join('')}</div></div>
+ <div class="box2 sug"><div class="eb" style="margin-top:0">✨ Sugerencia de hoy</div><b style="display:block;margin-bottom:4px">El Bowl Raíz está perdiendo margen</b><p style="color:var(--ink2);margin:0;font-size:13.5px">La palta subió 18% en tus últimas compras. Subirlo $500 lo deja en tu meta. Así te avisaremos qué hacer, con tus propios datos.</p></div></div>`}
 function inicioPage(){return S.fresh?inicioFresh():inicioLive()}
 // ── Cargando, error y aviso de diseño nuevo ──
 function showLoading(ms){const m=$('main');m.querySelector('.loadv')?.remove();const d=document.createElement('div');d.className='loadv';d.setAttribute('role','status');d.setAttribute('aria-label','Cargando');d.innerHTML='<div class="qspin"></div>';m.appendChild(d);setTimeout(()=>d.remove(),ms||650)}
@@ -1578,6 +1620,7 @@ function renderOther(){if(S.page.startsWith('up-')){renderUp(S.page.slice(3));re
  let h=S.page==='masmod'?`<h1>Más módulos</h1><p class="lead">Lo que todavía no tienes activo. Entra a cada uno para ver cómo se vería con tu carta y activarlo.</p>${(()=>{const L=LOCKG.pos.filter(isLocked);return L.length?`<div class="cfgl" style="margin:0;max-width:560px">${L.map(gid=>{const u=UP[gid];return `<button data-go="up-${gid}"><span class="e">${u.e}</span><span><b>${u.n}</b><small>${u.t}</small></span><span class="ch">${ic('chev')}</span></button>`}).join('')}</div>`:`<div class="box2" style="max-width:560px"><b>Tienes todos los módulos activos 🎉</b><div style="color:var(--ink3)">Cuando lancemos uno nuevo, aparecerá aquí.</div></div>`})()}`:S.page==='clientestodos'?clientesPage():S.page==='recup'?recupPage():S.page.startsWith('rep-')?reportesPage(S.page):S.page==='stock'?stockPage():S.page==='costos'?recetasPage():S.page==='compras'?comprasPage():CONF[S.page]?cfgPage(S.page):S.page==='micarta'?cartaPage():S.page==='ofertas'?ofertasPage():S.page==='precios'?preciosPage():S.page==='inicio'?inicioPage()
  :`<h1>${esc(it.label)}</h1><p class="lead">${it.g?esc(it.g.label)+' · ':''}Esta pantalla queda igual que hoy; solo cambia dónde vive.</p><div class="box2 ph-lines"><div style="width:60%"></div><div></div><div style="width:80%"></div></div>`;
  if(S.fresh&&['micarta','clientestodos'].includes(S.page))h=`<div class="exb"><div><b>Estos son datos de ejemplo</b><small>Los creamos para que veas cómo se ve todo. Cámbialos por los tuyos o bórralos cuando quieras. Están marcados como <span class="tag-ej">Ejemplo</span>.</small></div><button class="btn gh sm" data-a="delex">Borrar ejemplos</button></div>`+h;
+ if(it&&it.g&&MSTEPS[it.g.id]&&!S.page.startsWith('up-'))h=modSteps(it.g.id)+h;
  if(S.err)h=errView();
  h+=`<div class="from"><b>Nota para el equipo (no se ve en la app):</b> hoy esta pantalla está en <code>${esc(it.from)}</code></div>`;
  $('main').innerHTML=`<div class="pbar" style="justify-content:flex-start"><button class="ham" data-a="ham">${ic('menu')}</button><span class="ttl" style="margin-left:4px">${it.g&&it.g.main!==it.id?esc(it.g.label)+' › ':''}${esc(it.label)}</span></div><div class="pscroll gen">${h}</div>`}
@@ -1694,6 +1737,11 @@ document.addEventListener('click',e=>{
  if(d.act){openAct(d.act);return}
  if(d.actok){const gid=d.actok;S.unlocked.push(gid);closeOv();const g=ALL.find(x=>x.id===gid);S.open[gid]=1;S.page=g.main||g.items[0].id;render();showLoading(700);setTimeout(()=>toast('¡Listo! '+UP[gid].n+' quedó activo'),720);return}
  if(d.fresh!==undefined){S.fresh=d.fresh==='1';showLoading(500);render();return}
+ if(d.mck){const[g,i]=d.mck.split(':'),st=S.mst[g];const k=+i;st.done=st.done.includes(k)?st.done.filter(x=>x!==k):[...st.done,k];render();return}
+ if(d.mgo){const[g,i]=d.mgo.split(':');go(MSTEPS[g].s[+i][2]);return}
+ if(d.mhide){S.mst[d.mhide].hide=1;render();return}
+ if(d.mshow){S.mst[d.mshow].hide=0;render();return}
+ if(d.mgone){S.mst[d.mgone].gone=1;render();return}
  if(d.step!==undefined){const i=+d.step;S.stepsDone=S.stepsDone.includes(i)?S.stepsDone.filter(x=>x!==i):[...S.stepsDone,i];render();return}
  if(d.sec!==undefined){const n=d.sec;S.gcol=S.gcol.includes(n)?S.gcol.filter(x=>x!==n):[...S.gcol,n];save();renderSide();return}
  if(d.go!==undefined){go(d.go);return}

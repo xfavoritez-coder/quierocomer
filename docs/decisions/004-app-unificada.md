@@ -737,19 +737,55 @@ Mejoras:
 futuro desde `quierocomer.com` (al activar su cuenta entran directo a Inicio). Tiene dos modos:
 - **Cuenta recién creada** (mientras no complete la configuración o no tenga ventas reales):
   - Bienvenida con su nombre, «Cuenta activada» y un anillo con el % listo.
-  - **Primeros pasos** (cada uno con tiempo estimado, «Empezar» en el siguiente y «Ir» en el resto; se marcan
-    solos al completarse): datos del restaurante (ya vienen del registro) · logo y portada · cambiar los productos
-    de ejemplo · horarios · métodos de pago · zona de delivery · invitar al equipo · pedido de prueba.
+  - **Primeros pasos: SOLO 4, para no espantar** (decisión del dueño, dic 2026). Cada uno con tiempo estimado,
+    «Empezar» en el siguiente e «Ir» en el resto, y se marcan solos al completarse:
+    1. Datos de tu restaurante: nombre, dirección, teléfono e Instagram. Los datos del dueño ya los tenemos.
+    2. Cambia los productos de ejemplo por los tuyos.
+    3. Define tus horarios.
+    4. Haz un pedido de prueba.
+
+    **Lo que ya NO va aquí:**
+    - Logo y portada: son opcionales y no van como paso. Se suben en Configuración.
+    - Invitar al equipo: está en Configuración › Usuarios.
+    - Medios de pago y zonas de delivery: pasan a los primeros pasos de Tienda online (ver abajo).
+  - Bajo el texto de bienvenida va el **botón del recorrido**: tarjeta blanca con borde ámbar suave, círculo ámbar
+    con ▶ blanco, «¿Primera vez? Haz el recorrido» y debajo «2 minutos, paso a paso, sobre tu propia app», con › a
+    la derecha. Nunca se parte la flecha a otra línea. Sin reloj ni brújula.
+    Por eso el recorrido ya no se repite en «Te ayudamos».
   - **Así te ven tus clientes**: vista previa (celular) de su Tienda online, Menú digital y tarjeta de Loyalty, con
     «Ver como cliente ↗», «Copiar link» y «Descargar QR» (menú digital). Solo los módulos que tenga.
-  - **Te ayudamos**: video corto, WhatsApp de soporte, agendar llamada.
-  - **Tu negocio de un vistazo** con números de ejemplo marcados «Ejemplo», para que vea cómo será.
+  - **Te ayudamos**: WhatsApp de soporte y agendar llamada.
+  - **Tu negocio de un vistazo**: el **mismo resumen que el Inicio de un local con ventas**, con datos de ejemplo,
+    dentro de un recuadro punteado con la etiqueta «Ejemplo» y el texto «Así se verá tu Inicio cuando empieces a
+    vender». Incluye 4 KPIs, Ventas por hora, Lo más vendido hoy, Ventas por canal y Sugerencia de hoy, para que el
+    dueño vea desde el primer día lo que va a ganar.
 - **Local con ventas**: saludo según la hora, fecha y sucursal · KPIs del día comparados con el mismo día de la
   semana pasada (ventas, pedidos, ticket, mesas) · **Ventas por hora** (hoy; tooltip con el mismo día de la semana
   pasada) · **Requiere tu atención** (pedidos por aceptar, caja, stock bajo, reseñas sin responder, clientes por
   recuperar, mesas abiertas hace mucho), cada uno con su botón · ventas por canal · lo más vendido hoy ·
   **Sugerencia del día** (de Reportes › Sugerencias) · **Tus links** con ↗. Cada bloque respeta permisos y módulos.
 - Si al local con ventas le falta algún paso de configuración, se muestra un aviso chico, no la lista completa.
+
+**Primeros pasos de cada módulo** (decisión del dueño: cada módulo tiene los suyos, no todos en Inicio)
+Capturas: `primeros-pasos-modulo-{escritorio,celular}.png` y `primeros-pasos-modulo-oculto-celular.png`.
+- **Cuándo aparecen:** la primera vez que se entra a un módulo activo, o justo después de activarlo desde su vitrina.
+  Se ven arriba de **todas las pantallas de ese módulo** hasta completarlos o esconderlos. Nunca bloquean nada.
+- **Diseño:**
+  - Tarjeta blanca de hasta 860 px con el ícono del módulo, «Primeros pasos de tu tienda online», «1 de 4 listos»
+    y una barra de avance ámbar.
+  - Lista de pasos con círculo para marcar, título y explicación corta. «Empezar» (ámbar, texto blanco) en el
+    siguiente e «Ir» en el resto.
+  - «Ocultar» la achica a una pastilla «🛍️ Primeros pasos de tu tienda online · 1 de 4 ›», que la vuelve a abrir.
+  - Al terminar: «🎉 ¡Listo! Ya configuraste tu tienda online» con Cerrar, y no vuelve a aparecer.
+  - Se guarda por restaurante y módulo en la base: pasos hechos, oculto o cerrado.
+- **Pasos de cada módulo:**
+  - **Tienda online:** elige cómo te pagan · marca tus zonas de delivery · revisa tiempos y horario de pedidos ·
+    comparte el link de tu tienda.
+  - **Menú digital:** elige qué se ve en tu menú · descarga los QR de tus mesas · pruébalo escaneando un QR.
+  - **Loyalty:** diseña tu tarjeta · define el premio · imprime el QR para tu mesón · suma tu primer sello de prueba.
+  - **Pedidos WhatsApp:** conecta tu número · escribe tu mensaje de bienvenida · haz un pedido de prueba.
+  - **Repartidores:** agrega a tus repartidores · define cuánto les pagas · asigna tu primer pedido.
+  - **App:** revisa cómo se ve tu app · prepara tu primera notificación.
 
 **Inicio en celular (≤600px), aprobado tal cual** (capturas `inicio-*-celular.png`):
 - **Ambos modos:** KPIs en grilla de 2×2 con la comparación corta (**«▲ 12% vs mié. pasado»**, nunca partida en
@@ -761,9 +797,9 @@ futuro desde `quierocomer.com` (al activar su cuenta entran directo a Inicio). T
     (en celular se toca la barra).
   - **Tus links**: cada uno a todo el ancho (nombre + link cortado con «…» + ↗ a la derecha).
 - **Cuenta recién creada:**
-  - El anillo de % se cambia por una **barra de progreso** ámbar bajo el texto: «1 de 8 pasos listos · 13%».
+  - El anillo de % se cambia por una **barra de progreso** ámbar bajo el texto: «1 de 4 pasos listos · 25%».
   - **Primeros pasos**: se muestra el siguiente (destacado, con «Empezar») y los 2 que siguen; los listos y el
-    resto se esconden tras el botón **«Ver los 8 pasos»** (y «Ver menos»).
+    resto se esconden tras el botón **«Ver los 4 pasos»** (y «Ver menos»).
   - **Así te ven tus clientes**: carrusel horizontal con imán (cada tarjeta 84% del ancho, se ve asomar la
     siguiente), en vez de apilar las 3 vistas.
 
