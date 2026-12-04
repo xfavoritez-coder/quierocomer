@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { puedeVerLocal } from "@/lib/ecommerce/panelAuth";
+import { flujoAutorizado } from "@/lib/flujoAuth";
 
 const HORUS_ID = "cmo31qnls0000k004o6ry1wgq";
 
 export async function GET(req: NextRequest) {
-  if (!(await puedeVerLocal(req, HORUS_ID))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  if (!(await flujoAutorizado(req, HORUS_ID))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   const entries = await prisma.financialEntry.findMany({
     where: { restaurantId: HORUS_ID, source: "FLUJO" },
     include: { category: { select: { name: true, icon: true } } },
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  if (!(await puedeVerLocal(req, HORUS_ID))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  if (!(await flujoAutorizado(req, HORUS_ID))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   const body = await req.json();
   const monto = parseInt(body.monto, 10);
   const comentario = (body.comentario ?? "").trim();
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!(await puedeVerLocal(req, HORUS_ID))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  if (!(await flujoAutorizado(req, HORUS_ID))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   const { id } = await req.json();
   if (!id) return NextResponse.json({ error: "ID requerido" }, { status: 400 });
   // Solo movimientos de este local (antes borraba cualquier movimiento de cualquier local por id).

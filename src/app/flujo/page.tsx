@@ -1,5 +1,6 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 
 type Gasto = { id: string; monto: number; comentario: string; createdAt: string; categoryName?: string; categoryIcon?: string | null };
 type Category = { id: string; name: string; type: string; color: string | null; icon: string | null; position: number };
@@ -83,7 +84,15 @@ function buildCatGroups(categories: Category[], stats: CatStat[]) {
 }
 
 
-export default function FlujoPage() {
+export default function FlujoPageWrapper() {
+  return <Suspense><FlujoPage /></Suspense>;
+}
+
+function FlujoPage() {
+  const searchParams = useSearchParams();
+  const authKey = searchParams.get("key") || "";
+  const q = authKey ? `key=${encodeURIComponent(authKey)}` : "";
+
   const [gastos, setGastos] = useState<Gasto[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [catStats, setCatStats] = useState<CatStat[]>([]);
@@ -99,23 +108,24 @@ export default function FlujoPage() {
   const montoRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    fetch("/api/flujo/gastos")
+    if (!authKey) return;
+    fetch(`/api/flujo/gastos?${q}`)
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then((data) => { if (Array.isArray(data)) setGastos(data); })
       .catch(() => {});
-    fetch("/api/flujo/categories")
+    fetch(`/api/flujo/categories?${q}`)
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then((data) => { if (Array.isArray(data)) setCategories(data); })
       .catch(() => {});
-    fetch("/api/flujo/category-stats")
+    fetch(`/api/flujo/category-stats?${q}`)
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then((data) => { if (Array.isArray(data)) setCatStats(data); })
       .catch(() => {});
-    fetch(`/api/flujo/resumen?restaurantId=${HORUS_ID}`)
+    fetch(`/api/flujo/resumen?restaurantId=${HORUS_ID}&${q}`)
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then(setResumen)
       .catch(() => {});
-  }, []);
+  }, [authKey, q]);
 
   // Construye los dos grupos del select
   const { topCats, restCats } = buildCatGroups(categories, catStats);
@@ -128,7 +138,7 @@ export default function FlujoPage() {
     if (!categoryId) return setError("Selecciona una categoría.");
     setLoading(true);
     try {
-      const res = await fetch("/api/flujo/gastos", {
+      const res = await fetch(`/api/flujo/gastos?${q}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ monto: montoNum, comentario: comentario.trim(), categoryId: categoryId || null, fecha }),
@@ -152,7 +162,7 @@ export default function FlujoPage() {
 
   async function handleDelete(id: string) {
     setDeletingId(id);
-    await fetch("/api/flujo/gastos", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+    await fetch(`/api/flujo/gastos?${q}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
     setGastos(prev => prev.filter(g => g.id !== id));
     setDeletingId(null);
   }
@@ -164,6 +174,18 @@ export default function FlujoPage() {
   const montoDisplay = monto ? formatCLP(parseInt(monto, 10)) : "";
   const todayTotal = totalDelDia(gastos);
   const selectedCat = categories.find(c => c.id === categoryId);
+
+  if (!authKey) {
+    return (
+      <main style={{ background: BG, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY }}>
+        <div style={{ textAlign: "center", color: MUTED }}>
+          <p style={{ fontSize: "2.5rem", margin: "0 0 12px" }}>🔒</p>
+          <p style={{ fontFamily: F_DISPLAY, fontSize: "1.1rem", color: TEXT }}>Acceso restringido</p>
+          <p style={{ fontSize: "0.85rem", marginTop: 8 }}>Necesitas el link con clave para entrar.</p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main style={{ background: BG, minHeight: "100vh", padding: "0 0 80px", fontFamily: F_BODY }}>
