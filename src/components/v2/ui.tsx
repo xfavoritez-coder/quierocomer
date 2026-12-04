@@ -169,6 +169,7 @@ const CSS = `
 @media(max-width:700px){
  .q-hd{flex-direction:column}.q-hd-a{width:100%}
  .q-stats{grid-template-columns:1fr 1fr!important}
+ .q-stats>div:nth-child(3):last-child{grid-column:1/-1}
  .q-pan .q-stats{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px}.q-pan .q-stats>div{padding:10px}.q-pan .q-stats b{font-size:15px}
  .q-g2{grid-template-columns:1fr}
  .q-pan-f{flex-wrap:wrap}.q-pan-f .q-pri{flex:1;justify-content:center}

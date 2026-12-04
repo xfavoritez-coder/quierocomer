@@ -131,7 +131,8 @@ function regroup(sections: NavSection[], base: string): { blocks: V2Block[]; bot
       g("loyalty", "Loyalty", Gift, items(by["loyalty"])),
     ]) },
     { sec: "Gestión", groups: clean([
-      g("inventario", "Inventario", Package, items(by["bodega"])),
+      // Mermas es nueva (004 · v61): solo existe en el menú nuevo, después de Conteo físico.
+      g("inventario", "Inventario", Package, items(by["bodega"]).flatMap((i) => i.href === `${base}/bodega/conteo` ? [i, { label: "Mermas", href: `${base}/bodega/mermas` }] : [i])),
       g("finanzas", "Finanzas", TrendingUp, items(by["administracion"])),
     ]) },
     { sec: "Superadmin", groups: clean([

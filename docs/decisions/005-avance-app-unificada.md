@@ -24,9 +24,10 @@ cambian nada de lo que existe:
 |---|---|
 | `prisma/migrations/app_unificada_01_proveedor_entrega.sql` | `Proveedor.diasEntrega`, `Proveedor.horaLimite` |
 | `prisma/migrations/app_unificada_02_bodega_config.sql` | `Bodega.conteoCiego`, `Bodega.recordatorioConteo`, `Bodega.avisoMinimo` |
+| `prisma/migrations/app_unificada_03_conteo_mermas.sql` | `MovimientoInsumo.mermaMotivo`, `MovimientoInsumo.registradoPor`, `Conteo.contadoPor`, `Conteo.diferencia`, `ConteoLinea.stockSistema` |
 
-⚠️ **Si se publica el código sin correr estas migraciones, se caen las pantallas de Proveedores y Configuración de Inventario (las viejas y las
-nuevas)**, porque las APIs ya leen esas columnas.
+⚠️ **Si se publica el código sin correr estas migraciones, se caen Proveedores, Configuración de Inventario, Conteo y los retiros de Stock (los viejos y los
+nuevos)**, porque las APIs ya leen esas columnas.
 
 ## Lo construido
 
@@ -38,6 +39,8 @@ nuevas)**, porque las APIs ya leen esas columnas.
 | Login `/entrar` (correo y contraseña, recuperar, panel ámbar) | ✅ | `src/app/entrar/` |
 | Inventario › Proveedores | ✅ | `src/components/v2/inventario/Proveedores.tsx` |
 | Inventario › Configuración | ✅ | `src/components/v2/inventario/Configuracion.tsx` |
+| Inventario › Conteo físico (historial, contar ciego con borrador, diferencias, detalle) | ✅ | `src/components/v2/inventario/Conteo.tsx`, API `bodega/conteo` (GET nuevo) |
+| Inventario › Mermas (pantalla nueva) | ✅ | `src/components/v2/inventario/Mermas.tsx`, API `bodega/mermas` |
 
 Capturas: `docs/diseno/capturas/app/`.
 
@@ -47,4 +50,9 @@ Capturas: `docs/diseno/capturas/app/`.
 - **`/panel/login` no redirige todavía a `/entrar`.** Se activa el día del lanzamiento, para que hoy nadie vea un login distinto.
 - **Términos y Privacidad** no aparecen en el pie de `/entrar`: hoy no existen esas páginas. Se agregan cuando existan.
 - **El WhatsApp del proveedor se guarda en el campo `telefono` que ya existe**, en vez de crear una columna nueva.
+- **Mermas = retiros con motivo «merma»** (`MovimientoInsumo`), con el detalle en `mermaMotivo`. Así también cuentan los retiros hechos desde Stock. Las tablas `Merma` y `MermaLinea` quedan para cuando se lea la hoja de mermas en papel (foto).
+- **Merma de «Un plato»** (descuenta la receta) se activa cuando exista Recetas; por ahora solo se registran insumos.
+- **«Se echó a perder»** se guarda como texto `SE_ECHO_A_PERDER` en `mermaMotivo`. No hizo falta cambiar el enum `MermaMotivo`.
+- **El borrador del conteo** se guarda en el navegador de quien cuenta (si cierra la pestaña no lo pierde). Si cuentan dos personas a la vez en distintos aparatos, cada una tiene su borrador.
+- **Mermas aparece solo en el menú nuevo.** En el menú actual no se agregó nada.
 - **Las pantallas que todavía no están migradas** se ven dentro del menú nuevo con su diseño actual. Así el menú nuevo se puede usar desde ya.
