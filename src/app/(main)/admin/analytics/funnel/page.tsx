@@ -49,7 +49,7 @@ export default function FunnelPage() {
       </div>
 
       {loading ? (
-        <p style={{ color: "#F4A623", fontFamily: F, textAlign: "center", padding: 40 }}>Cargando...</p>
+        <div className="qc-loading" />
       ) : data ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <FunnelStep label="Fantasmas únicos" value={data.totalGhosts} pctRelative={100} pctAbsolute={100} color="#F4A623" isFirst />

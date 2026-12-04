@@ -69,7 +69,7 @@ export default function AnalyticsDashboard() {
       </div>
 
       {loading ? (
-        <p style={{ color: "#F4A623", fontFamily: F, fontSize: "0.85rem", textAlign: "center", padding: 40 }}>Cargando...</p>
+        <div className="qc-loading" />
       ) : data ? (
         <div className="adm-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           <Card label="Visitantes únicos" value={data.totalVisitors} color="#F4A623" />

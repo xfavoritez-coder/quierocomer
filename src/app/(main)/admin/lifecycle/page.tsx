@@ -243,7 +243,7 @@ export default function LifecyclePage() {
     { label: "Tasa Activación", value: `${stats.tasaActivacion}%`, color: GOLD },
   ] : [];
 
-  if (loading) return <div style={{ padding: 40, textAlign: "center", color: "var(--adm-text3)" }}>Cargando...</div>;
+  if (loading) return <div className="qc-loading" />;
 
   return (
     <div style={{ padding: "0 0 40px" }}>

@@ -144,7 +144,7 @@ export default function PlanesPage() {
   const removeLine = (k: "implementation" | "extras", i: number) => mutate(c => { c[k].splice(i, 1); });
 
   if (!isSuper) return <div style={{ padding: 32, color: "var(--adm-text3)", fontFamily: F }}>Solo superadmin</div>;
-  if (!cfg) return <div style={{ padding: 32, color: GOLD, fontFamily: F }}>Cargando planes…</div>;
+  if (!cfg) return <div className="qc-loading" />;
 
   /* ── Group plans by category ─────────────────────────────── */
   const categories = cfg.categories || [];

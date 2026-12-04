@@ -251,11 +251,7 @@ export default function FacturasPage() {
         </div>
       )}
 
-      {loading && (
-        <div style={{ textAlign: "center", padding: 80, color: "var(--adm-text3)", fontFamily: F }}>
-          Cargando…
-        </div>
-      )}
+      {loading && <div className="qc-loading" />}
 
       {!loading && rows.length === 0 && (
         <div style={{

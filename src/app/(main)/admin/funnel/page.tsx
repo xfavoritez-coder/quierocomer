@@ -185,7 +185,7 @@ export default function FunnelPage() {
   const sinActivarCount = leads.filter((l) => !l.activated).length;
 
   if (loading) {
-    return <div style={{ padding: 40, color: "var(--adm-text3)" }}>Cargando...</div>;
+    return <div className="qc-loading" />;
   }
 
   return (

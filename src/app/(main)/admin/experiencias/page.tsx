@@ -55,7 +55,7 @@ export default function AdminExperiencias() {
   const assignedLocalIds = new Set(instances.map(i => i.restaurant.id));
   const availableLocals = restaurants.filter(r => !assignedLocalIds.has(r.id));
 
-  if (loading) return <p style={{ color: "#F4A623", fontFamily: F, padding: 40 }}>Cargando...</p>;
+  if (loading) return <div className="qc-loading" />;
 
   return (
     <div style={{ maxWidth: 800 }}>
