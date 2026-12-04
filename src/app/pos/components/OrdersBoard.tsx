@@ -693,7 +693,9 @@ function OrderCard({
               background: footerColor + '14',
               borderTop: `1px solid ${footerColor}28`,
               display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6,
-              flexWrap: 'nowrap',
+              // Si no caben (celular, pedido con repartidor), las acciones bajan de línea en vez de
+              // ensanchar la tarjeta más que la pantalla.
+              flexWrap: 'wrap', minWidth: 0,
             }}
             onClick={e => e.stopPropagation()}
           >
@@ -712,7 +714,7 @@ function OrderCard({
             </span>
             {/* Grupo de acciones: SIEMPRE alineado a la derecha (Listo, Uber/PedidosYa,
                 Entregado, Cobrar, pills, etc.), sin importar cuántos haya. */}
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 'auto', flexShrink: 0, flexWrap: 'nowrap' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, marginLeft: 'auto', flexShrink: 1, minWidth: 0, maxWidth: '100%', flexWrap: 'wrap' }}>
             {/* Pedido de Uber Eats por aceptar: Aceptar / Rechazar (reemplaza el avance). */}
             {uberPendingAccept && (
               <span style={{ display: 'inline-flex', gap: 6, marginLeft: 'auto', flexShrink: 0 }}>
@@ -791,6 +793,7 @@ function OrderCard({
                 <span style={{
                   display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700,
                   padding: '4px 9px', borderRadius: 20, whiteSpace: 'nowrap',
+                  maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0,
                   background: delivered ? '#f1f5f9' : '#dbeafe',
                   color: delivered ? '#475569' : '#1d4ed8',
                   border: `1px solid ${delivered ? '#cbd5e1' : '#93c5fd'}`,
