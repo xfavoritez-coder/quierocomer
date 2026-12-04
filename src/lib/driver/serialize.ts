@@ -151,6 +151,8 @@ export function serializeOrder(
     ops_stage: o.opsStage,
     sec_delivery: secDiff(o.opsDispatchedAt, o.opsDeliveredAt),
     sec_total: secDiff(o.createdAt, o.completedAt),
+    // Minutos prometidos al cliente al crear el pedido (para la cuenta regresiva en la app).
+    promised_minutes: o.promisedMinutes ?? null,
   };
 }
 
