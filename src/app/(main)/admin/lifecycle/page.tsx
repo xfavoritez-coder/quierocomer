@@ -248,9 +248,11 @@ export default function LifecyclePage() {
     <div style={{ padding: "0 0 40px" }}>
       <style>{`
         @media (max-width: 640px) {
-          .lc-card-top { flex-wrap: wrap; gap: 8px !important; }
+          .lc-card-top { flex-wrap: wrap; gap: 6px !important; padding: 12px 14px !important; }
           .lc-card-meta { display: none !important; }
           .lc-search { width: 100% !important; }
+          .lc-mod-row { display: none !important; }
+          .lc-detail-grid { grid-template-columns: 1fr !important; }
         }
       `}</style>
       {/* Header — inline stats like preview */}
@@ -344,14 +346,16 @@ export default function LifecyclePage() {
                     : entry.createdAt && <span>Creado {new Date(entry.createdAt).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</span>}
                 </div>
               </div>
-              {/* Plan badge */}
-              <span style={{
-                fontFamily: F, fontSize: "0.78rem", fontWeight: 800, color: PLAN_COLORS[entry.plan] || "var(--adm-text3)",
-                padding: "4px 10px", borderRadius: 8, background: `${PLAN_COLORS[entry.plan] || "#888"}12`,
-                flexShrink: 0,
-              }}>
-                {entry.plan}
-              </span>
+              {/* Module count badge */}
+              {(entry.billingSubscriptions || []).length > 0 && (
+                <span style={{
+                  fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text3)",
+                  padding: "3px 8px", borderRadius: 8, background: "var(--adm-hover,#f4f5f7)",
+                  flexShrink: 0,
+                }}>
+                  {(entry.billingSubscriptions || []).length} módulos
+                </span>
+              )}
               {/* Status */}
               <span style={{
                 padding: "3px 10px", borderRadius: 20, fontSize: 10, fontWeight: 700, flexShrink: 0,
@@ -363,7 +367,7 @@ export default function LifecyclePage() {
               <svg style={{ transition: "transform 0.2s", color: "var(--adm-text3)", flexShrink: 0, transform: isOpen ? "rotate(180deg)" : "none" }} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6" /></svg>
             </div>
 
-            {/* Modules row — from real BillingSubscription data */}
+            {/* Modules row — from real BillingSubscription data (hidden on mobile) */}
             {(() => {
               const subs = entry.billingSubscriptions || [];
               const activeIds = new Set(subs.map(s => s.itemId));
@@ -389,7 +393,7 @@ export default function LifecyclePage() {
               const modules = [...active, ...inactiveCommon];
               if (modules.length === 0) return null;
               return (
-                <div style={{ display: "flex", gap: 5, flexWrap: "wrap", padding: "0 20px 14px", borderBottom: "1px solid var(--adm-card-border)" }}>
+                <div className="lc-mod-row" style={{ display: "flex", gap: 5, flexWrap: "wrap", padding: "0 20px 14px", borderBottom: "1px solid var(--adm-card-border)" }}>
                   {modules.map(m => {
                     const on = activeIds.has(m.id);
                     return (
@@ -412,7 +416,7 @@ export default function LifecyclePage() {
             {/* Expanded detail — prototipo HTML grid */}
             {isOpen && (
               <div style={{ padding: "16px 20px 20px", borderTop: "1px solid var(--adm-card-border)", background: "var(--adm-select-bg)" }} onClick={e => e.stopPropagation()}>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                <div className="lc-detail-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
                   {/* ── Planes ── */}
                   <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: 14 }}>
                     <h3 style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Planes</h3>
