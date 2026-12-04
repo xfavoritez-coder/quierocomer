@@ -88,6 +88,7 @@ export default function ConfiguracionGeneralPage() {
   const [dfEmail, setDfEmail] = useState("");
   const [dfPlataforma, setDfPlataforma] = useState("");
   const [dfHasPassword, setDfHasPassword] = useState(false);
+  const [dfAuthError, setDfAuthError] = useState(false);
   const [dfPassword, setDfPassword] = useState("");
   const [dfShowPass, setDfShowPass] = useState(false);
   const [dfSaving, setDfSaving] = useState(false);
@@ -125,6 +126,7 @@ export default function ConfiguracionGeneralPage() {
       setDfEmail(df.email || "");
       setDfPlataforma(df.plataforma || "");
       setDfHasPassword(!!df.password);
+      setDfAuthError(!!df.authErrorAt);
       setDfPassword("");
       setLoaded(true);
     } catch {}
@@ -176,6 +178,7 @@ export default function ConfiguracionGeneralPage() {
       if (res.ok) {
         toast.success("Credenciales de Delifast actualizadas");
         if (dfPassword.length > 0) setDfHasPassword(true);
+        setDfAuthError(false);
         setDfPassword("");
       } else {
         const err = await res.json().catch(() => ({}));
@@ -377,6 +380,16 @@ export default function ConfiguracionGeneralPage() {
           <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "0 0 16px" }}>
             Credenciales del panel de Delifast (admin.delifast.net). Si Delifast te cambia la contraseña, actualízala aquí para que el seguimiento del repartidor y el cierre automático de los pedidos entregados sigan funcionando.
           </p>
+          {dfAuthError && (
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 8, padding: "10px 12px", marginBottom: 14, borderRadius: 10, background: "rgba(220,38,38,.10)", border: "1px solid rgba(220,38,38,.35)" }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth="2.2" style={{ flexShrink: 0, marginTop: 1 }}>
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+              <span style={{ fontFamily: FB, fontSize: "0.74rem", fontWeight: 600, color: "#991b1b", lineHeight: 1.4 }}>
+                La contraseña dejó de funcionar: Delifast rechazó el último inicio de sesión. Actualízala aquí para reanudar el seguimiento y el cierre automático de pedidos.
+              </span>
+            </div>
+          )}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
             <div>
               <label style={labelStyle}>Correo</label>

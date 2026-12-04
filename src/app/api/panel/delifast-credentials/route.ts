@@ -39,6 +39,7 @@ export async function GET(req: NextRequest) {
     email: df?.email || "",
     plataforma: df?.plataforma || "",
     hasPassword: !!df?.password,
+    authError: !!df?.authErrorAt, // el worker detectó que la clave no funciona
   });
 }
 
@@ -66,6 +67,9 @@ export async function PUT(req: NextRequest) {
   if (plataforma !== undefined) delifast.plataforma = plataforma || undefined;
   // La contraseña solo se cambia si viene un valor no vacío (no borra la existente).
   if (password !== undefined && password.length > 0) delifast.password = encryptSecret(password);
+  // Guardar = están arreglando la credencial → limpiar la bandera de error de login.
+  // Si sigue mal, el worker la vuelve a marcar en la próxima pasada.
+  delifast.authErrorAt = null;
 
   const nextConfig = { ...(cfg as Record<string, unknown>), delifast };
   await prisma.restaurant.update({ where: { id: restaurantId }, data: { ecommerceConfig: nextConfig as object } });

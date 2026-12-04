@@ -14,7 +14,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseEcommerceConfig, type DelifastCreds } from "@/lib/ecommerce/config";
 import { decryptEcommerceSecrets } from "@/lib/ecommerce/configSecrets";
-import { getDelifastTracking, resolveDelifastVentaId } from "@/lib/delifast/client";
+import { getDelifastTracking, resolveDelifastVentaId, DelifastAuthError } from "@/lib/delifast/client";
 import { getPlatformSetting } from "@/lib/platformSettings";
 import { toOpsStage } from "@/lib/delifast/status";
 import { syncOnlineOrderFromPos } from "@/lib/ecommerce/syncOnlineFromPos";
@@ -47,14 +47,21 @@ async function closeDelivered(): Promise<{ orders: number; closed: number }> {
   });
   if (!pend.length) return { orders: orders.length, closed: 0 };
 
-  // Credenciales Delifast por local (solo los configurados).
+  // Credenciales Delifast por local (solo los configurados). Guardamos también el
+  // config CRUDO (sin descifrar) por local, para poder reescribir la bandera de error
+  // de login sin re-cifrar los demás secretos.
   const rids = [...new Set(pend.map((o) => o.restaurantId))];
   const rests = await prisma.restaurant.findMany({ where: { id: { in: rids } }, select: { id: true, ecommerceConfig: true } });
   const credsByR = new Map<string, DelifastCreds>();
+  const rawCfgByR = new Map<string, Record<string, unknown>>();
   for (const r of rests) {
-    const c = decryptEcommerceSecrets(parseEcommerceConfig(r.ecommerceConfig)).delifast;
+    const parsed = parseEcommerceConfig(r.ecommerceConfig); // SIN descifrar (password sigue cifrado)
+    rawCfgByR.set(r.id, parsed as Record<string, unknown>);
+    const c = decryptEcommerceSecrets(parsed).delifast;
     if (c?.enabled && c.email && c.password && c.plataforma) credsByR.set(r.id, c);
   }
+  // Resultado del login por local en esta pasada: "ok" (conectó) / "fail" (clave rechazada).
+  const authByR = new Map<string, "ok" | "fail">();
 
   let closed = 0;
   const CH = 5;
@@ -62,14 +69,16 @@ async function closeDelivered(): Promise<{ orders: number; closed: number }> {
     await Promise.all(pend.slice(i, i + CH).map(async (o) => {
       const creds = credsByR.get(o.restaurantId);
       if (!creds) return;
+      if (authByR.get(o.restaurantId) === "fail") return; // la clave de este local no sirve: no insistir
       try {
         let idVenta = o.delifastVentaId;
         if (!idVenta && o.orderReference) {
-          idVenta = await resolveDelifastVentaId(o.restaurantId, creds, o.orderReference).catch(() => null);
+          idVenta = await resolveDelifastVentaId(o.restaurantId, creds, o.orderReference).catch((e) => { if (e instanceof DelifastAuthError) throw e; return null; });
           if (idVenta) await prisma.posOrder.update({ where: { id: o.id }, data: { delifastVentaId: idVenta } }).catch(() => {});
         }
         if (!idVenta) return;
         const tracking = await getDelifastTracking(o.restaurantId, creds, idVenta);
+        if (authByR.get(o.restaurantId) !== "fail") authByR.set(o.restaurantId, "ok"); // conectó bien
         // SOLO actuamos si Delifast ya lo marca "Entregado". Lo demás (en camino,
         // en local, etc.) es trabajo del webhook — no lo tocamos.
         if (toOpsStage(tracking?.status) !== "delivered") return;
@@ -88,8 +97,28 @@ async function closeDelivered(): Promise<{ orders: number; closed: number }> {
         });
         void syncOnlineOrderFromPos(res).catch(() => {}); // sincroniza OnlineOrder (DONE) + push al cliente
         closed++;
-      } catch { /* un pedido que falle no detiene la pasada */ }
+      } catch (e) {
+        // Clave rechazada por el panel de Delifast → avisamos al local (abajo), no seguimos insistiendo.
+        if (e instanceof DelifastAuthError) authByR.set(o.restaurantId, "fail");
+        /* otros errores no detienen la pasada */
+      }
     }));
+  }
+
+  // Bandera de "contraseña de Delifast no funciona" por local: se setea al fallar el
+  // login y se limpia al reconectar. El POS la lee para avisar al local (en vez de
+  // dejar los pedidos colgados en silencio). Escritura quirúrgica: solo toca delifast,
+  // conserva el resto de ecommerceConfig y sus secretos ya cifrados.
+  for (const [rid, result] of authByR) {
+    const cfg = rawCfgByR.get(rid);
+    const df = cfg && cfg.delifast && typeof cfg.delifast === "object" ? (cfg.delifast as Record<string, unknown>) : null;
+    if (!cfg || !df) continue;
+    const had = !!df.authErrorAt;
+    if (result === "fail" && !had) {
+      await prisma.restaurant.update({ where: { id: rid }, data: { ecommerceConfig: { ...cfg, delifast: { ...df, authErrorAt: new Date().toISOString() } } as object } }).catch(() => {});
+    } else if (result === "ok" && had) {
+      await prisma.restaurant.update({ where: { id: rid }, data: { ecommerceConfig: { ...cfg, delifast: { ...df, authErrorAt: null } } as object } }).catch(() => {});
+    }
   }
   return { orders: orders.length, closed };
 }

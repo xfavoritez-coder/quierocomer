@@ -116,6 +116,10 @@ export interface DelifastCreds {
    *  el webhook /api/pos/delivery-status resuelve el restaurante buscando el local
    *  que tenga este id guardado (fallback a la env var). Se guarda como texto. */
   localId?: string;
+  /** ISO de cuándo el panel rechazó las credenciales (contraseña cambiada en Delifast).
+   *  Lo setea el worker al fallar el login y lo limpia al reconectar o al guardar una
+   *  clave nueva. El POS lo lee para avisarle al local. */
+  authErrorAt?: string | null;
 }
 
 /** Credenciales de la API oficial de WhatsApp (Cloud API de Meta) del local, para
