@@ -140,7 +140,7 @@ const CSS = `
 
 @media(max-width:900px){
  .pos-eham{display:flex!important}
- .pos-ebar{padding:0 10px 0 82px;justify-content:flex-start}
+ .pos-ebar{padding:0 10px 0 64px;justify-content:flex-start}
  .pos-ebar .pos-tabs-bar{min-width:0;overflow-x:auto;scrollbar-width:none}
  .pos-efoco{display:none}
 }

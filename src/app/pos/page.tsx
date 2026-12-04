@@ -1,7 +1,6 @@
 'use client'
 
 import AgotarProductos from "@/components/v2/pos/AgotarProductos"
-import { LogoMenu } from "@/components/v2/LogoLocal";
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import {
   usePosSync,
@@ -813,7 +812,7 @@ export default function PosHomePage() {
           )}
           <div className="pos-ebar">
             <button className="pos-eham qc-mbtn" onClick={() => window.dispatchEvent(new CustomEvent('qc:menu', { detail: { abrir: true } }))} aria-label="Menú">
-              <LogoMenu /><span className="qc-mn" />
+              <span className="qc-mn" />
             </button>
             {mesasOnly ? <span className="pos-ettl">Mesas</span> : posFeat.tables ? (
               <div className="pos-tabs-bar" data-tour="pos-pestanas">

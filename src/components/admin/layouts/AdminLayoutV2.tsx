@@ -728,7 +728,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
                     const on = vista.tipo === "una" && r.id === selected?.id;
                     return (
                       <button key={r.id} className={`v2-popi v2-pin${on ? " on" : ""}`} onClick={() => elegirSucursal(r.id)}>
-                        <span>{lugar(r) || r.name}{r.branchName && r.commune && r.commune !== r.branchName && <small>{r.commune}</small>}</span><Num n={activos?.[r.id]} />
+                        <span>{lugar(r) || r.name}</span><Num n={activos?.[r.id]} />
                         {on && !(activos && typeof activos[r.id] === "number") && <Check className="ck" />}
                       </button>
                     );
