@@ -951,7 +951,27 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div style={{ minHeight: "100vh", background: "var(--adm-bg, #0e0e0e)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <>
+      {/* Diseño nuevo: la «Q» ámbar de /entrar. El script de (panel)/layout marca <html class="qc-v2"> antes de pintar,
+          así quien usa el diseño nuevo nunca ve el genio (y el diseño actual no cambia). */}
+      <div className="qcld-v2" aria-busy="true">
+        <div className="qcld-q">Q</div>
+        <div className="qcld-bar"><i /></div>
+        <p>{t("loading_panel")}</p>
+      </div>
+      <style>{`
+        .qcld-v2{display:none}
+        html.qc-v2 .qcld-v1{display:none!important}
+        html.qc-v2 .qcld-v2{display:flex;position:fixed;inset:0;z-index:50;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#F5F4F1;font-family:Inter,system-ui,sans-serif}
+        .qcld-q{width:52px;height:52px;border-radius:15px;background:#DE7C00;color:#fff;display:grid;place-items:center;font-weight:800;font-size:25px;box-shadow:0 10px 22px -12px rgba(222,124,0,.6);animation:qcldP 1.6s ease-in-out infinite}
+        .qcld-bar{width:120px;height:3px;border-radius:3px;background:#ECEAE5;overflow:hidden}
+        .qcld-bar i{display:block;width:40%;height:100%;border-radius:3px;background:#DE7C00;animation:qcldB 1.2s ease-in-out infinite}
+        .qcld-v2 p{margin:0;font-size:13.5px;font-weight:500;color:#6B675F}
+        @keyframes qcldP{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+        @keyframes qcldB{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+        @media (prefers-reduced-motion:reduce){.qcld-q,.qcld-bar i{animation:none}}
+      `}</style>
+      <div className="qcld-v1" style={{ minHeight: "100vh", background: "var(--adm-bg, #0e0e0e)", display: "flex", alignItems: "center", justifyContent: "center" }}>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
           <div style={{ position: "relative", fontSize: "2.2rem", animation: "panelLoadFloat 1.5s ease-in-out infinite" }}>
             🧞
@@ -964,6 +984,7 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
           @keyframes panelStarPulse { 0%,100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 0.7; transform: scale(1.1); } }
         `}</style>
       </div>
+      </>
     );
   }
 

@@ -16,6 +16,7 @@ export function getUiVersion(): UiVersion {
 
 export function setUiVersion(v: UiVersion) {
   document.cookie = `${COOKIE}=${v}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+  document.documentElement.classList.toggle("qc-v2", v === "v2"); // pantalla de carga (ver (panel)/layout.tsx)
 }
 
 /** Lee la cookie y atiende ?diseno=nuevo|anterior. Devuelve null hasta montar (evita parpadeo de SSR). */

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es">
+    <html lang="es" suppressHydrationWarning>
       <head>
         <link rel="alternate" hrefLang="es" href="https://quierocomer.com" />
         <link rel="alternate" hrefLang="es-CL" href="https://quierocomer.com" />
