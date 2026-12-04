@@ -21,7 +21,7 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
   El botón para esconder el menú solo aparece al pasar el mouse y tiene su propio espacio (no tapa el texto).
 - **La sucursal cambia toda la app**, no solo el POS.
 - **Usuario abajo del menú:** avatar, nombre y rol. Clic abre menú con nombre, correo, rol y sucursal;
-  «Cambiar de usuario» (PIN), «Cambiar mi PIN» y «Cerrar sesión».
+  «Mi perfil» y «Cerrar sesión». **Sin PIN** (ver «PIN: fuera por ahora»).
 - **El POS se ve exactamente como hoy.** Clic en «Punto de venta» abre el POS al lado con sus pestañas
   Todos / Pedidos / Mesas, aviso de caja, buscador, «Nuevo pedido», tarjetas y plano. Solo se van del POS
   la hamburguesa, el logo y el selector de sucursal (pasan al menú).
@@ -307,7 +307,7 @@ Por ahora se reutilizan las pantallas y campos de hoy; solo se mueven y se quita
   (`fulfillmentRestaurantId`), link de marca (`brandSlug`), ocultar sucursal. Hoy solo en superadmin y en Tienda ›
   Web y marca. Ojo: desfase `Restaurant.brandSlug` vs `ecommerceStoreConfig.brandSlug`.
 - **Usuarios**: una sola lista de equipo para panel y POS (`TeamMember`): invitar (nombre, correo, rol,
-  sucursales, con contraseña o invitación), PIN de 4 dígitos para la caja compartida, garzón (`isGarzon`).
+  sucursales, con contraseña o invitación), garzón (`isGarzon`). Sin PIN por ahora.
   Se elimina POS › Configuración › Usuarios (`PosStaff`, lista aparte sin efecto real).
 - **Roles y permisos** (nuevo): roles Dueño, Administrador, Cajero, Garzón, Cocina, Visor y roles personalizados.
   Permisos por sección y subsección (Ver / Editar / Sin acceso), incluidas las del POS (Todos, Pedidos, Mesas,
@@ -324,7 +324,7 @@ Por ahora se reutilizan las pantallas y campos de hoy; solo se mueven y se quita
 - **Notificaciones**: correo de aviso de pedidos (`orderNotifyEmail`), push en el dispositivo, resumen semanal.
 
 ### Mi perfil (desde el menú del usuario, abajo)
-Nombre, correo, WhatsApp, contraseña, PIN de la caja, idioma del panel, resumen semanal. Hoy /panel/perfil solo
+Nombre, correo, WhatsApp, contraseña, idioma del panel, resumen semanal (sin PIN por ahora). Hoy /panel/perfil solo
 sirve al dueño: los miembros del equipo también deben tener perfil. Se elimina el «modo del panel» (claro/oscuro).
 
 ### Configuración de cada módulo (lo que se mueve desde General)
@@ -427,7 +427,7 @@ Mejoras:
 - **Celular**: el menú pasa a cajón con la hamburguesa en la barra del POS, sin barra inferior.
 - **Escritorio**: menú contraíble a íconos (botón o tecla `[`); al contraer, los grupos se abren como flotantes.
 - **Ingreso**: una sola entrada en `/entrar` (correo + contraseña o Google) → directo a la app (Inicio, con su última sucursal). `/panel/login` y
-  `/pos/login` redirigen ahí. Cambio de usuario en la caja con PIN. El POS instalado sigue funcionando sin internet.
+  `/pos/login` redirigen ahí. Cada persona entra con su propio usuario (sin PIN por ahora). El POS instalado sigue funcionando sin internet.
 - **Búsqueda Ctrl K**: pantallas y acciones (Nuevo pedido, Cerrar caja, Crear cupón, Configurar impresora).
 
 ## Inicio, primer ingreso, login y lanzamiento (aprobado por el dueño)
@@ -487,7 +487,7 @@ están a salvo»), «Reintentar», «Ir a Inicio» y un código corto para sopor
 **Avisos (campanita): por ahora NO.** Se verá más adelante.
 
 **Mi perfil** (desde el menú del usuario): foto (opcional), nombre, nombre de usuario, correo, teléfono; seguridad:
-cambiar contraseña, conectar Google, cambiar PIN de la caja; preferencias: idioma, resumen semanal por correo.
+cambiar contraseña, conectar Google; preferencias: idioma, resumen semanal por correo.
 
 **Login nuevo** en `quierocomer.com/entrar`, diseño serio y premium acorde al rediseño (nada del fondo «desierto»
 actual del panel y POS):
@@ -496,6 +496,13 @@ actual del panel y POS):
   «¿Aún no tienes cuenta? Crea tu restaurante gratis».
 - **Sin «Entra con tu PIN»**: todos entran con su usuario (correo) y contraseña, o con Google. El PIN todavía no
   se trabaja; no se muestra en el login.
+
+**PIN: fuera por ahora, de TODAS partes** (decisión del dueño). El PIN no existe hoy como funcionalidad, así que no
+aparece en ningún lado: ni en el login, ni en el menú del usuario («Cambiar de usuario» y «Cambiar mi PIN» se
+quitaron), ni en Usuarios (ni «PIN activo» ni «PIN de 4 dígitos» al invitar), ni en Mi perfil, ni en Primeros
+pasos («Invita a tu equipo: cajeros y garzones, cada uno con su usuario»). **A futuro** quizás se agregue, pensado
+para el POS: que garzones y cajeros puedan configurar su PIN para cambiar de usuario rápido en la caja o entrar a
+las mesas. Cuando se haga, se diseña aparte; no se construye nada de PIN en esta migración.
 - **Sin título «Hola de nuevo»**: arriba solo el logo QuieroComer y debajo «Entra a tu restaurante.» (chico, gris).
 - **Logo sutil, sin pelear con el resto** (pedido del dueño: que se note, pero no demasiado imponente):
   - Computador: cuadro ámbar de 38px con sombra ámbar leve y «QuieroComer» en 21px negrita, arriba del formulario
@@ -527,6 +534,14 @@ no notan nada (carta QR y tiendas siguen iguales); cambia solo lo que ven los re
 - Al primer ingreso después del cambio, cada usuario ve **una sola vez** el aviso «✨ Nuevo diseño · Renovamos
   QuieroComer» (lo hicimos con mucho cariño, tus clientes siguen viendo todo igual, y 4 novedades) con el botón
   **«Ver el nuevo inicio»**, que lo lleva a Inicio.
+- **Quiénes lo ven:** los **clientes actuales** (restaurantes que ya usaban QuieroComer), cada persona de su equipo,
+  la primera vez que entran después del lanzamiento. Sale **justo después de entrar** (ya no hay elegir sucursal),
+  sobre Inicio, después del cargando. Los restaurantes **nuevos** que se registren después no lo ven (para ellos no
+  hay «antes»; ven Inicio en modo cuenta recién creada).
+- **Una sola vez por persona:** al cerrarlo (botón o ✕) se guarda en la base que ya lo vio (p. ej. un campo
+  `seenRedesignAt` en el usuario/miembro del equipo), así no vuelve a salir aunque entre desde otro computador o
+  celular. No se guarda solo en el navegador.
+- Captura de referencia: `aviso-diseno-nuevo-escritorio.png` y `aviso-diseno-nuevo-celular.png`.
 
 ## ⚠️ CADA PÁGINA TIENE SU PROPIA DIRECCIÓN (regla del dueño, obligatoria en TODAS)
 **Todo lo que se ve en pantalla tiene que estar en la dirección de arriba del navegador**, para que el botón
@@ -600,7 +615,7 @@ abre una **vitrina** para tentarlo, estilo Apple adaptado a nuestro diseño:
 
 ## Migración sección por sección (regla, aplica a TODAS sin excepción)
 **Toda** la app pasa al diseño nuevo al 100%, no solo lo que se dibujó en el prototipo: también Mi suscripción,
-Soporte, Mi perfil, el login y el PIN, y cada subpantalla de cada módulo (Tienda online, Menú digital, Pedidos
+Soporte, Mi perfil, el login, y cada subpantalla de cada módulo (Tienda online, Menú digital, Pedidos
 WhatsApp, App, Repartidores, Finanzas, Loyalty, Más módulos…). No puede quedar ninguna pantalla con el estilo viejo.
 
 Cada sección se migra de a una, con este protocolo:
@@ -621,14 +636,14 @@ Lista completa a migrar (marcar al terminar cada una): Inicio · Mi carta (todas
 las pestañas) · Punto de venta (dentro del layout, conserva su diseño) · Repartidores · Pedidos WhatsApp · Tienda
 online · Menú digital · App · Clientes · Loyalty · Inventario · Finanzas · Más módulos · Configuración (general y de
 cada módulo) · **Mi suscripción** (planes, módulos, facturación y datos de facturación) · Soporte · Mi perfil ·
-Login `/entrar`, PIN y elección de sucursal · avisos, buscador Ctrl K, toasts y modales globales.
+Login `/entrar` (sin PIN ni elección de sucursal) · avisos, buscador Ctrl K, toasts y modales globales.
 
 ## Checklist de implementación (no olvidar)
 1. Tokens y componentes del diseño nuevo una sola vez; quitar modo oscuro del panel y CSS viejo.
 2. Layout único con el menú nuevo (selector de sucursal global, usuario, Ctrl K, contraer, cajón móvil).
 3. POS dentro del layout sin cambiar su diseño; sacar hamburguesa/logo/selector; rescatar «Dividir cuenta»
    antes de borrar /pos/cobro; arreglar PrepAlertWatcher y el enlace a /pos/caja antigua.
-4. Login único `/entrar` (con Google y «¿Olvidaste tu contraseña?»), sesión validada (`panel_token`), PIN, permisos por rol aplicados en el servidor;
+4. Login único `/entrar` (con Google y «¿Olvidaste tu contraseña?»), sesión validada (`panel_token`), permisos por rol aplicados en el servidor;
    proteger /api/pos/* y /api/flujo/*.
 5. Configuración general + configuración por módulo; unificar horarios, métodos de pago y tiempos; Mi perfil.
 6. Mi carta por canal (visibilidad y precio por canal, ofertas por canal) — requiere cambio de datos.

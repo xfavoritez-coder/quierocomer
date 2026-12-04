@@ -1028,8 +1028,8 @@ const CONF={
   ['Horus Vegan',[['Las Condes','n','Sucursal']]],
   ['Marca en la tienda',[['Link de la marca','t','quierocomer.com/raiz (todas las sucursales)'],['Ocultar sucursal en la tienda','s',0],['Agregar sucursal','l','+ Agregar sucursal']]]]],
  usuarios:['Usuarios','Todo tu equipo en una sola lista, para el panel y el POS.',[
-  ['Equipo',[['Javiera Muñoz','n','Dueña · todas las sucursales'],['Rodrigo Pérez','n','Administrador · Providencia, Ñuñoa'],['Daniela Soto','n','Cajera · Providencia · PIN activo'],['Matías Rojas','n','Garzón · Providencia · PIN activo'],['Camila Rojas','n','Garzón · Providencia · invitación pendiente']]],
-  ['Al invitar',[['Nombre, correo, rol y sucursales','n','Con contraseña o por invitación al correo'],['PIN de 4 dígitos','n','Para cambiar de usuario en la caja compartida'],['Invitar persona','l','+ Invitar']]]]],
+  ['Equipo',[['Javiera Muñoz','n','Dueña · todas las sucursales'],['Rodrigo Pérez','n','Administrador · Providencia, Ñuñoa'],['Daniela Soto','n','Cajera · Providencia'],['Matías Rojas','n','Garzón · Providencia'],['Camila Rojas','n','Garzón · Providencia · invitación pendiente']]],
+  ['Al invitar',[['Nombre, correo, rol y sucursales','n','Con contraseña o por invitación al correo'],['Invitar persona','l','+ Invitar']]]]],
  roles:['Roles y permisos','Qué puede ver y hacer cada rol. Lo que un rol no puede usar no aparece en su menú.',[
   ['Roles',[['Dueño','n','Todo'],['Administrador','n','Todo menos Mi suscripción'],['Cajero','n','POS (sin su configuración), clientes, loyalty y pedidos online'],['Garzón','n','Solo Punto de venta › Mesas'],['Cocina','n','Solo Cocina (KDS)'],['Visor','n','Solo ver, sin editar'],['Crear rol','l','+ Rol personalizado']]],
   ['Permisos por sección',[['Cada sección y subsección del menú','n','Ver · Editar · Sin acceso'],['Dentro del POS','n','Todos, Pedidos, Mesas, Caja, Historial, Cocina, Tiempos, Configuración']]]]],
@@ -1064,8 +1064,8 @@ const CONF={
   ['Categorías',[['Ingresos y egresos con grupo, ícono y color','l','Editar categorías']]],
   ['Automatizaciones',[['Agentes de compras','n','Reconocen pagos a proveedores en la cartola'],['Reglas automáticas','n','Categorizan movimientos solos']]]]],
  perfil:['Mi perfil','Tus datos personales. Son tuyos, no del local.',[
-  ['Tus datos',[['Foto','l','Subir foto','Se ve en el menú, en el cambio de usuario con PIN y en los registros'],['Nombre','t','Javiera Muñoz'],['Nombre de usuario','t','javiera.munoz'],['Correo','t','javiera@raiz.cl'],['Teléfono','t','+56 9 …']]],
-  ['Seguridad',[['Contraseña','l','Cambiar contraseña'],['Ingresar con Google','l','Conectar Google'],['PIN de la caja','l','Cambiar PIN']]],
+  ['Tus datos',[['Foto','l','Subir foto','Se ve en el menú y en los registros'],['Nombre','t','Javiera Muñoz'],['Nombre de usuario','t','javiera.munoz'],['Correo','t','javiera@raiz.cl'],['Teléfono','t','+56 9 …']]],
+  ['Seguridad',[['Contraseña','l','Cambiar contraseña'],['Ingresar con Google','l','Conectar Google']]],
   ['Preferencias',[['Idioma del panel','o','Español'],['Resumen semanal por correo','s',1]]]]]};
 function cfgPage(id){const c=CONF[id];
  return `<h1>${c[0]}</h1>${c[1]?`<p class="lead">${c[1]}</p>`:''}${c[2].map(([t,rows])=>`<div class="box2" style="margin-bottom:12px"><div class="eb" style="margin-top:0">${t}</div>${rows.map(([a,k,v,h])=>`<div class="prow"><div style="flex:1;min-width:0"><b style="font-weight:600">${a}</b>${h?`<div style="color:var(--ink3);font-size:12.5px">${h}</div>`:''}${k==='n'?`<div style="color:var(--ink3);font-size:12.5px">${v}</div>`:''}</div>${k==='t'?`<span class="fval">${v}</span>`:k==='o'?`<span class="fval sel">${v} ${ic('down')}</span>`:k==='s'?`<button class="sw ${v?'on':''}" data-a="swx"></button>`:k==='l'?`<button class="btn gh sm">${v}</button>`:''}</div>`).join('')}</div>`).join('')}<div class="acts"><button class="btn pri" data-a="saved">Guardar cambios</button></div>`}
@@ -1088,7 +1088,7 @@ const STEPS=[
  ['Define tus horarios','Cuándo atiendes y cuándo recibes pedidos','horarios','2 min'],
  ['Elige cómo te pagan','Efectivo, tarjeta, transferencia o pago online','pagos','3 min'],
  ['Marca tu zona de delivery','Hasta dónde llegas y cuánto cobras el despacho','zonas','3 min'],
- ['Invita a tu equipo','Cajeros y garzones, cada uno con su PIN','usuarios','2 min'],
+ ['Invita a tu equipo','Cajeros y garzones, cada uno con su usuario','usuarios','2 min'],
  ['Haz un pedido de prueba','Pide en tu tienda online y míralo llegar al punto de venta','pos','1 min']];
 const mockTienda=()=>`<div class="phm"><div class="phm-top"><span class="phm-logo" style="background:#14532d">R</span><b>Raíz Cocina Vegana</b></div><div class="phm-ban">● Abierto · 35–45 min</div>${[['Bowl Raíz',8900],['Hamburguesa de lentejas',7900],['Brownie vegano',3500],['Limonada de menta',2900]].map(([n,p])=>`<div class="phm-row"><i></i><div><b>${n}</b><small>${fmt(p)}</small></div><span>+</span></div>`).join('')}<div class="phm-cta">Ver carrito · 2 productos</div></div>`;
 const mockMenu=()=>`<div class="phm"><div class="phm-top"><span class="phm-logo" style="background:#14532d">R</span><b>Carta · Mesa 4</b></div><div class="phm-pills"><span class="a">Fondos</span><span>Postres</span><span>Bebidas</span></div><div class="phm-grid">${[['Bowl Raíz',8900],['Hamburguesa',7900],['Tacos de jamaica',8500],['Brownie',3500]].map(([n,p])=>`<div><i></i><b>${n}</b><small>${fmt(p)}</small></div>`).join('')}</div><div class="phm-cta" style="background:#fff;color:var(--ink);border:1px solid #E7E4DD">🔔 Llamar al garzón</div></div>`;
@@ -1235,7 +1235,7 @@ function renderNotes(){
  <li><b>Carta</b> sale del POS: se edita en Mi carta (es la misma carta).</li>
  <li>El aviso de caja, los eventos sin sincronizar, el buscador, «Nuevo pedido», las tarjetas y el plano quedan igual.</li></ul>
  <h4>Parte de arriba del menú</h4><ul><li>Arriba siempre se ve el logo y <b>QuieroComer</b>. Debajo va <b>lo que está seleccionado</b>: una sucursal, «Todas · Raíz Cocina Vegana» o «Todas las sucursales».</li><li>Clic en ese bloque abre el selector de sucursal.</li><li>El botón para esconder el menú tiene su propio espacio a la derecha y no tapa el texto. En computador aparece al pasar el mouse.</li></ul>
- <h4>Tu usuario</h4><p>Abajo del menú está quién inició sesión. Al hacer clic se abre su menú: nombre, correo y rol, «Cambiar de usuario» con PIN (para la caja compartida), «Cambiar mi PIN» y <b>Cerrar sesión</b>.</p><h4>Sucursales</h4><p>El selector va arriba en el menú y <b>cambia toda la app</b>, no solo el POS: «Todas», «Todas Raíz Cocina Vegana» o una sucursal, con sus pedidos activos. En «Todas», el POS hace lo mismo que hoy: muestra la sucursal de cada pedido, Mesas pasa a resumen y se esconde «Nuevo pedido».</p>
+ <h4>Tu usuario</h4><p>Abajo del menú está quién inició sesión. Al hacer clic se abre su menú: nombre, correo y rol, Mi perfil y <b>Cerrar sesión</b>. Sin PIN por ahora (se verá a futuro para garzones).</p><h4>Sucursales</h4><p>El selector va arriba en el menú y <b>cambia toda la app</b>, no solo el POS: «Todas», «Todas Raíz Cocina Vegana» o una sucursal, con sus pedidos activos. En «Todas», el POS hace lo mismo que hoy: muestra la sucursal de cada pedido, Mesas pasa a resumen y se esconde «Nuevo pedido».</p>
  <h4>Simular local</h4><div class="choice"><button class="${S.mod==='todo'?'on':''}" data-mod="todo">Con todo<small>Todos los módulos</small></button><button class="${S.mod==='tienda'?'on':''}" data-mod="tienda">Solo tienda y POS<small>Sin menú digital ni WhatsApp</small></button><button class="${S.mod==='pos'?'on':''}" data-mod="pos">Solo punto de venta<small>Ver las vitrinas para activar</small></button></div><h4>Ver como</h4><div class="choice">${Object.entries(ROLES).map(([k,r])=>`<button class="${S.role===k?'on':''}" data-role="${k}">${r.n}<small>${r.d}</small></button>`).join('')}</div>
  <p style="margin:4px 0 0;display:flex;gap:6px;flex-wrap:wrap"><button class="btn gh sm" data-a="login">${ic('lock')}Ver ingreso</button><button class="btn gh sm" data-a="welcome">Aviso de diseño nuevo</button><button class="btn gh sm" data-a="loaddemo">Ver cargando</button><button class="btn gh sm" data-a="errdemo">Ver error</button></p>
  <h4>Secciones principales (propuesta)</h4><p>Ordenadas por uso: arriba lo del día a día, abajo lo que se revisa de vez en cuando. Cada sección aparece solo si el local tiene ese módulo.</p>
@@ -1263,7 +1263,7 @@ function renderNotes(){
  <li>El modo «solo mesas» del garzón no se puede asignar desde Usuarios.</li>
  <li>Dividir la cuenta solo existe en una pantalla antigua.</li>
  <li>Hay pantallas viejas sin uso que conviene borrar.</li></ul>
- <h4>Referentes</h4><ul><li><b>Notion y Linear</b>: grupos que se abren y contraen, favoritos fijados y menú que se esconde.</li><li><b>Shopify y Odoo</b>: el POS vive dentro del mismo admin y se puede usar a pantalla completa.</li><li><b>Vercel y Stripe</b>: selector de cuenta o sucursal arriba y búsqueda con Ctrl K.</li><li><b>Shopify, Toast y Loyverse</b>: PIN por persona para cambiar de usuario en la caja.</li></ul>
+ <h4>Referentes</h4><ul><li><b>Notion y Linear</b>: grupos que se abren y contraen, favoritos fijados y menú que se esconde.</li><li><b>Shopify y Odoo</b>: el POS vive dentro del mismo admin y se puede usar a pantalla completa.</li><li><b>Vercel y Stripe</b>: selector de cuenta o sucursal arriba y búsqueda con Ctrl K.</li></ul>
  <h4>Ingreso</h4><p>Un solo ingreso en <b>quierocomer.com/entrar</b> (<code>/login</code> ya es de los comensales). Los links de <code>/panel/login</code> y <code>/pos/login</code> seguirán llevando ahí. El POS instalado en los tablets sigue funcionando sin internet.</p>`}
 
 function render(){if(!can(S.page))S.page=S.role==='garzon'?'pos':'inicio';if(S.role==='garzon')S.tab='mesas';
@@ -1276,9 +1276,7 @@ function place(btn,html,side,up){closeFly();const r=btn.getBoundingClientRect();
  fly.style.left=(side?r.right+8:r.left)+'px';fly.style.top=Math.max(8,up&&!side?r.top-fly.offsetHeight-6:Math.min(side?r.top:r.bottom+6,innerHeight-fly.offsetHeight-8))+'px';if(up&&!side)fly.style.width=Math.max(r.width,240)+'px'}
 function openMe(btn){const r=ROLES[S.role];
  place(btn,`<div class="cur"><span class="ph" style="background:${r.col};width:36px;height:36px">${r.ini}</span><div style="min-width:0"><b>${esc(r.who)}</b><small style="display:block;overflow:hidden;text-overflow:ellipsis">${esc(r.em)}</small><small style="display:block">${r.n} · ${esc(S.branch)}</small></div></div>
- <button class="it" data-a="lock">${ic('person')}Cambiar de usuario<small style="font-family:Inter;font-weight:500">PIN</small></button>
  <button class="it" data-go="perfil">${ic('person')}Mi perfil</button>
- <button class="it" data-a="mypin">${ic('lock')}Cambiar mi PIN</button>
  <div class="foot"><button class="it" data-a="logout" style="color:#B91C1C">${ic('back')}Cerrar sesión</button></div>`,S.col,true)}
 function openBranch(btn){const tot=BRANDS.reduce((s,b)=>s+b.items.reduce((x,i)=>x+i[1],0),0);const ck=on=>on?`<svg class="i ck" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>`:'';
  let h=`<div class="t">Cambiar sucursal</div>`+`<button class="it${S.branch==='Todas las sucursales'?' on':''}" data-branch="Todas las sucursales">${ic('store')}Todas las sucursales<small>${tot}</small>${ck(S.branch==='Todas las sucursales')}</button>`;
