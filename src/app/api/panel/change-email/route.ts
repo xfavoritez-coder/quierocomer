@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { bloquearDemo, esOwnerDemo, respuestaDemo } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
 import { buildAutoLoginUrl } from "@/lib/email/autoLoginUrl";
@@ -16,6 +17,7 @@ const BLOCKED_DOMAINS = [
 export async function POST(req: NextRequest) {
   try {
     const { ownerId, newEmail } = await req.json();
+    if ((await bloquearDemo(req)) || (await esOwnerDemo(ownerId))) return respuestaDemo();
     if (!ownerId || !newEmail) {
       return NextResponse.json({ error: "Faltan campos" }, { status: 400 });
     }

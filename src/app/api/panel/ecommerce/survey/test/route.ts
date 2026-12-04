@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { esLocalDemo, respuestaDemo } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { assertOwnership } from "@/lib/ecommerce/panelAuth";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
@@ -18,6 +19,7 @@ export async function POST(req: NextRequest) {
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   if (!restaurantId) return NextResponse.json({ error: "Falta restaurantId" }, { status: 400 });
   if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  if (await esLocalDemo(restaurantId)) return respuestaDemo();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return NextResponse.json({ error: "Email inválido" }, { status: 400 });
 
   const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { name: true, logoUrl: true, cartaAccentColor: true, ecommerceStoreConfig: true } });
@@ -26,6 +28,7 @@ export async function POST(req: NextRequest) {
 
   const link = `${storeAbsBase({ customDomain: cfg.customDomain })}/encuesta/preview_${restaurantId}`;
   const ok = await sendSurveyEmail({
+    restaurantId,
     to: email, link, storeName: r.name, logoUrl: cfg.storeLogoUrl ?? r.logoUrl, accent: cfg.primaryColor,
     customerName: null, survey: cfg.survey,
   });

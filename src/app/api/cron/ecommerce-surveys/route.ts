@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     orderBy: { updatedAt: "asc" },
     take: 120,
     select: {
-      id: true, customerName: true, customerEmail: true, statusHistory: true, updatedAt: true,
+      id: true, restaurantId: true, customerName: true, customerEmail: true, statusHistory: true, updatedAt: true,
       restaurant: { select: { name: true, logoUrl: true, cartaAccentColor: true, ecommerceStoreConfig: true } },
     },
   });
@@ -72,6 +72,7 @@ export async function GET(req: NextRequest) {
 
     const link = `${storeAbsBase({ customDomain: cfg.customDomain })}/encuesta/${o.id}`;
     const ok = await sendSurveyEmail({
+      restaurantId: o.restaurantId,
       to: o.customerEmail as string, link, storeName: o.restaurant.name, logoUrl: cfg.storeLogoUrl ?? o.restaurant.logoUrl,
       accent: cfg.primaryColor, customerName: o.customerName, survey: s,
     });

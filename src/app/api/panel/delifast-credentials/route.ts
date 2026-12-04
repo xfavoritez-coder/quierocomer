@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { bloquearDemo } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
@@ -50,6 +51,8 @@ export async function PUT(req: NextRequest) {
   if (!restaurantId) return NextResponse.json({ error: "Falta restaurantId" }, { status: 400 });
   if (!(await verifyAccess(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
+  const bloqDemo = await bloquearDemo(req, [restaurantId]);
+  if (bloqDemo) return bloqDemo;
   const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ecommerceConfig: true } });
   const cfg = parseEcommerceConfig(r?.ecommerceConfig);
   if (!cfg.delifast?.enabled) {

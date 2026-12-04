@@ -141,6 +141,7 @@ export async function PATCH(req: NextRequest) {
         const cfg = parseStoreConfig(rest.ecommerceStoreConfig as any, { accent: rest.cartaAccentColor });
         const link = `${storeAbsBase({ customDomain: (cfg as any).customDomain })}/encuesta/${order.id}`;
         const ok = await sendSurveyEmail({
+          restaurantId: order.restaurantId,
           to: toEmail,
           link,
           storeName: rest.name,

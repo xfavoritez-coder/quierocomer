@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { esLocalDemo } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { parseStoreConfig, type RecoveryConfig } from "@/lib/ecommerce/store-config";
 import { getClientSegmentation, resolveBrandIds, type ClientRow } from "@/lib/ecommerce/client-segmentation";
@@ -69,6 +70,7 @@ export async function GET(req: NextRequest) {
 
     for (const rest of eligible) {
       if (Date.now() - startMs > TIME_BUDGET_MS) break;
+      if (await esLocalDemo(rest.id)) continue; // local demo: sin correos reales
       const cfg = parseStoreConfig(rest.ecommerceStoreConfig);
       const rc = cfg.recovery;
       const storeUrl = cfg.customDomain ? `https://${cfg.customDomain}` : cfg.brandDomain ? `https://${cfg.brandDomain}` : `${BASE}/ecommerce/${rest.slug}`;
@@ -230,6 +232,7 @@ async function enrollAndSend(args: {
   accent: string; storeUrl: string; client: ClientRow; automation: Automation; rc: RecoveryConfig;
 }): Promise<boolean> {
   const { restaurantId, storeName, branchName, logoUrl, accent, storeUrl, client, automation, rc } = args;
+  if (await esLocalDemo(restaurantId)) return false; // local demo: sin correos reales
 
   // Verificación de seguridad: consulta directa a DB para evitar duplicados
   // (protege contra idx incompleto o race conditions entre crons)

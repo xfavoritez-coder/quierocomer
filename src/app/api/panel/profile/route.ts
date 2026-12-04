@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { esOwnerDemo, respuestaDemo } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { normalizePhone } from "@/lib/normalizePhone";
@@ -34,6 +35,8 @@ export async function PUT(req: NextRequest) {
 
   try {
     const { name, email, whatsapp, currentPassword, newPassword } = await req.json();
+    // Cuenta demo: se puede cambiar el nombre/WhatsApp, pero no el correo ni la clave.
+    if (((email !== undefined && String(email).trim() && !/^demo$/i.test(String(email).trim())) || newPassword) && (await esOwnerDemo(panelId))) return respuestaDemo();
 
     const owner = await prisma.restaurantOwner.findUnique({
       where: { id: panelId },
