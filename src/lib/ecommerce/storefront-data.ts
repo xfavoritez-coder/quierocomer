@@ -5,6 +5,7 @@
 // ═══════════════════════════════════════════════════════════
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { ocultosEnCanal } from "@/lib/carta/canales";
 import { parseDeliveryZones, parseDeliveryConfig, type DeliveryZone, type DeliveryConfig } from "@/lib/ecommerce/delivery";
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
@@ -213,7 +214,7 @@ export async function loadEcommerceTenant(slug: string): Promise<StoreTenant | n
  * Carga los datos del storefront para un restaurante con Ecommerce activado.
  * Devuelve null si el local no existe o no tiene el pilar habilitado.
  */
-export async function loadEcommerceStorefront(slug: string, opts?: { includeHidden?: boolean; fromApp?: boolean; forPos?: boolean }): Promise<StorefrontData | null> {
+export async function loadEcommerceStorefront(slug: string, opts?: { includeHidden?: boolean; fromApp?: boolean; forPos?: boolean; canal?: "uber" }): Promise<StorefrontData | null> {
   // includeHidden: incluye categorías/productos/modificadores inactivos u ocultos
   // (para la gestión de carta en el panel: p. ej. asignar códigos Toteat a
   // productos que aún no están activos o son ofertas de otro día). El storefront
@@ -242,6 +243,10 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
   });
 
   if (!restaurant || !restaurant.ecommerceEnabled) return null;
+
+  // 004 · Mi carta «Se ve en»: productos apagados en este canal (POS, tienda o Uber).
+  // Si la tabla aún no existe devuelve vacío y no oculta nada.
+  const ocultosCanal = includeHidden ? new Set<string>() : await ocultosEnCanal(restaurant.id, forPos ? "pos" : opts?.canal === "uber" ? "uber" : "tienda");
 
   // Happy hours activos ahora para el canal ecommerce (puede haber varios a la
   // vez; cada producto toma el mejor). No se aplica en modo gestión de carta.
@@ -317,7 +322,7 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
     // días no incluidos, igual que en la carta QR (getRestaurant.ts).
     const visibleDishes = includeHidden
       ? cat.dishes
-      : cat.dishes.filter((d: any) => !d.daysOfWeek?.length || d.daysOfWeek.includes(todayDow));
+      : cat.dishes.filter((d: any) => (!d.daysOfWeek?.length || d.daysOfWeek.includes(todayDow)) && !ocultosCanal.has(d.id));
     if (!visibleDishes.length) continue;
     storeCategories.push({ id: cat.id, name: cat.name, position: cat.position });
     for (const d of visibleDishes) {

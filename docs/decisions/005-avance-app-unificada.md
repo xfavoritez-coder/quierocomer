@@ -25,9 +25,12 @@ cambian nada de lo que existe:
 | `prisma/migrations/app_unificada_01_proveedor_entrega.sql` | `Proveedor.diasEntrega`, `Proveedor.horaLimite` |
 | `prisma/migrations/app_unificada_02_bodega_config.sql` | `Bodega.conteoCiego`, `Bodega.recordatorioConteo`, `Bodega.avisoMinimo` |
 | `prisma/migrations/app_unificada_03_conteo_mermas.sql` | `MovimientoInsumo.mermaMotivo`, `MovimientoInsumo.registradoPor`, `Conteo.contadoPor`, `Conteo.diferencia`, `ConteoLinea.stockSistema` |
+| `prisma/migrations/app_unificada_04_carta_canales.sql` | `Dish.soldOutHoy` y la tabla nueva `ProductoCanal` |
 
 ⚠️ **Si se publica el código sin correr estas migraciones, se caen Proveedores, Configuración de Inventario, Conteo y los retiros de Stock (los viejos y los
 nuevos)**, porque las APIs ya leen esas columnas.
+
+🚨 **La 04 es la más importante: sin ella se cae TODO lo que lee productos (carta QR, tienda, pedidos, POS)**, porque Prisma pide la columna `Dish.soldOutHoy` en cada consulta de platos. Correr la 04 antes de publicar, sin excepción. (Las lecturas de `ProductoCanal` sí aguantan que la tabla no exista: no ocultan nada.)
 
 ## Lo construido
 
@@ -42,6 +45,10 @@ nuevos)**, porque las APIs ya leen esas columnas.
 | Inventario › Conteo físico (historial, contar ciego con borrador, diferencias, detalle) | ✅ | `src/components/v2/inventario/Conteo.tsx`, API `bodega/conteo` (GET nuevo) |
 | Inventario › Compras (lista con indicadores y filtro `?ver=`; el detalle y registrar siguen con la pantalla actual) | 🟡 parcial | `src/components/v2/inventario/Compras.tsx` |
 | Inventario › Mermas (pantalla nueva) | ✅ | `src/components/v2/inventario/Mermas.tsx`, API `bodega/mermas` |
+| Inventario › Stock y Por comprar | ✅ falta «Alcanza para» (llega con Recetas) | `src/components/v2/inventario/Stock.tsx`, `PorComprar.tsx` |
+| Inventario › Compras: detalle y Registrar compra | ✅ falta leer la factura con foto y el estado «Por recibir» | `CompraDetalle.tsx`, `CompraNueva.tsx` |
+| Mi carta › Productos (lista, filtros, «Se ve en» por canal, estados Disponible / Agotado hoy / Agotado, selección múltiple, editor a la derecha) | ✅ | `src/components/v2/carta/MiCarta.tsx`, API `panel/carta`, `lib/carta/canales.ts` |
+| Mi carta › Categorías, Modificadores, Ofertas, Tabla de precios, Multi-carta, Horarios especiales | 🟡 en el menú nuevo, con la pantalla actual | `/panel/menus?tab=…` |
 | Inicio (local con ventas y cuenta nueva) | ✅ falta «Sugerencia de hoy» y «Así te ven» en celular | `src/components/v2/inicio/Inicio.tsx`, API nueva `panel/inicio` (solo lectura) |
 
 Capturas: `docs/diseno/capturas/app/`.
@@ -62,4 +69,10 @@ Capturas: `docs/diseno/capturas/app/`.
 - **«Sugerencia de hoy» no aparece todavía**: depende de Reportes › Sugerencias, que aún no existe. Tampoco «reseñas sin responder» ni «clientes por recuperar» (llegan con Clientes).
 - **Cuándo un local es «cuenta nueva»**: si nunca tuvo un pedido (ni POS ni tienda). Los 4 pasos se marcan solos: datos = dirección y teléfono; productos = tiene platos; horarios = tiene algún horario guardado; pedido de prueba = tiene algún pedido.
 - **El botón del recorrido lleva por ahora a Ayuda**: el recorrido guiado se construye al final, con todas las pantallas listas.
+- **«Se ve en» por canal:** el Menú digital sigue guardándose en `Dish.ecommerceOnly` (era exactamente eso). Tienda, WhatsApp, POS, Uber y PedidosYa usan la tabla nueva `ProductoCanal`, y ya la respetan la tienda, la página de pedidos WhatsApp, la carta del POS y el menú que se manda a Uber. El viejo «Ocultar de pedidos online» sigue funcionando: si estaba prendido, el producto sale oculto en Tienda, WhatsApp y Uber; al prender uno de esos canales desde Mi carta se suelta y los otros dos quedan como estaban.
+- **PedidosYa no aparece** en «Se ve en» porque hoy no hay conexión de carta con PedidosYa. La tabla ya lo admite.
+- **«Agotado hoy»** = agotado + marca `soldOutHoy`; el cron diario lo repone de madrugada. «Agotado» queda hasta reponerlo. Ambos usan el `soldOut` de siempre, así el POS, la tienda y Uber lo respetan sin cambios.
+- **El editor de producto vive en `/panel/menus?producto=<id>`** (no en `/mi-carta/producto/<id>`), porque la app quedó toda bajo `/panel` y la carta ya está en `/panel/menus`. Atrás lo cierra y el link copiado lo abre directo.
+- **«Importar carta» no está en la cabecera nueva todavía**; sigue en la pantalla actual. **Precio PedidosYa** y **precio por canal** se editan cuando se construya la Tabla de precios.
+- **Las sub-secciones de Mi carta** (Categorías, Modificadores, Ofertas, Tabla de precios, Multi-carta, Horarios especiales) quedaron en el menú lateral como en el prototipo, y por ahora abren la pantalla actual.
 - **Las pantallas que todavía no están migradas** se ven dentro del menú nuevo con su diseño actual. Así el menú nuevo se puede usar desde ya.

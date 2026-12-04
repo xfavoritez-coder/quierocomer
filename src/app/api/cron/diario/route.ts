@@ -541,6 +541,14 @@ export async function GET(req: NextRequest) {
       console.error("[diario] dailyBadge expiry error:", e);
     }
 
+    // 7b. 004 · Mi carta «Agotado hoy»: vuelve a estar disponible al día siguiente.
+    try {
+      const repuestos = await prisma.dish.updateMany({ where: { soldOutHoy: true }, data: { soldOut: false, soldOutHoy: false } });
+      if (repuestos.count > 0) console.log(`[diario] Agotado hoy repuesto: ${repuestos.count} platos`);
+    } catch (e) {
+      console.error("[diario] soldOutHoy reset error:", e);
+    }
+
     // 8. Compute daily stats snapshot for monitoring
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);

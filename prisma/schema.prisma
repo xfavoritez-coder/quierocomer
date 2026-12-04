@@ -1046,6 +1046,9 @@ model Dish {
   toteatNoDirectMapping Boolean                @default(false)
   dailyBadge            Boolean                @default(false)
   newBadge              Boolean                @default(false)
+  /// «Agotado hoy» (004 · Mi carta): soldOut=true y el cron diario lo repone de madrugada.
+  soldOutHoy            Boolean                @default(false)
+  canales               ProductoCanal[]
   badgeSnapshots        BadgeSnapshot[]
   category              Category               @relation(fields: [categoryId], references: [id])
   restaurant            Restaurant             @relation(fields: [restaurantId], references: [id])
@@ -3977,4 +3980,20 @@ model EcommercePage {
 
   @@unique([restaurantId, slug])
   @@index([restaurantId, position])
+}
+
+/// Visibilidad y precio de un producto en cada canal (004 · Mi carta «Se ve en»).
+/// canal: "tienda" | "whatsapp" | "pos" | "uber" | "pedidosya" (el Menú digital sigue en Dish.ecommerceOnly).
+/// Sin fila = visible y con el precio normal. precio null = usa el precio normal.
+model ProductoCanal {
+  id        String   @id @default(cuid())
+  dishId    String
+  canal     String
+  visible   Boolean  @default(true)
+  precio    Float?
+  updatedAt DateTime @updatedAt
+  dish      Dish     @relation(fields: [dishId], references: [id], onDelete: Cascade)
+
+  @@unique([dishId, canal])
+  @@index([dishId])
 }

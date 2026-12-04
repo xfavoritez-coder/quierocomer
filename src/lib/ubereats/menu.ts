@@ -26,7 +26,7 @@ export interface UberMenuPayload { menus: unknown[]; categories: unknown[]; item
 export async function buildUberMenu(restaurantId: string): Promise<{ menu: UberMenuPayload; counts: { categories: number; items: number; options: number } } | null> {
   const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true } });
   if (!r?.slug) return null;
-  const sf = await loadEcommerceStorefront(r.slug);
+  const sf = await loadEcommerceStorefront(r.slug, { canal: "uber" });
   if (!sf) return null;
 
   // Solo platos pedibles: visibles, no agotados, con nombre y precio > 0.

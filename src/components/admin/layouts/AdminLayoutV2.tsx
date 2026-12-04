@@ -4,7 +4,7 @@
 // menuSections por usuario): solo cambia cómo se agrupa y se ve. Se activa por
 // local con la cookie `qc_ui=v2` (ver src/lib/admin/uiVersion.ts).
 import { useState, useEffect, useMemo, useRef } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   Home, UtensilsCrossed, BarChart3, Receipt, Bike, MessageCircle, Store, QrCode, Smartphone,
@@ -112,7 +112,15 @@ function regroup(sections: NavSection[], base: string): { blocks: V2Block[]; bot
       g("inicio", "Inicio", Home, items(by["dashboard"])),
       g("carta", "Mi carta", UtensilsCrossed, [
         ...items(by["mi-carta"]),
+        // Sub-secciones de Mi carta como en el prototipo (hoy son pestañas de /panel/menus).
+        ...(has(by["mi-carta"], "/menus") ? [
+          { label: "Categorías", href: `${base}/menus?tab=categorias` },
+          { label: "Modificadores", href: `${base}/menus?tab=modificadores` },
+          { label: "Ofertas", href: `${base}/menus?tab=ofertas` },
+          { label: "Tabla de precios", href: `${base}/menus?tab=precios` },
+        ] : []),
         ...(has(carta, "/menus?tab=multimenu") ? [{ label: "Multi-carta", href: `${base}/menus?tab=multimenu` }] : []),
+        ...(has(by["mi-carta"], "/menus") ? [{ label: "Horarios especiales", href: `${base}/menus?tab=horarios` }] : []),
       ]),
       g("reportes", "Reportes", BarChart3, has(carta, "/analytics") ? [{ label: "Reportes", href: `${base}/analytics` }] : []),
     ]) },
@@ -152,6 +160,8 @@ const pathOf = (href: string) => href.split("?")[0];
 
 export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId, setSelectedRestaurant, logout, basePath = "/panel", activePlan, hasLoyalty, role, children }: Props) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const tabActual = searchParams?.get("tab") || "";
   const router = useRouter();
   usePanelLang();
   const selected: any = restaurants.find((r) => r.id === selectedRestaurantId) || restaurants[0];
@@ -175,10 +185,14 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
     allGroups.forEach((gr) => gr.items.forEach((i) => {
       const p = pathOf(i.href);
       const ok = p === basePath ? pathname === basePath : pathname === p || pathname.startsWith(p + "/");
-      if (ok && p.length > bestLen) { best = i.href; bestLen = p.length; }
+      // Si el ítem lleva ?tab=, solo calza con esa pestaña; sin ?tab= calza cuando no hay pestaña.
+      const t = i.href.includes("?tab=") ? new URLSearchParams(i.href.split("?")[1]).get("tab") || "" : "";
+      const tabOk = t ? t === tabActual : !tabActual || tabActual === "productos" || !allGroups.some((g2) => g2.items.some((j) => pathOf(j.href) === p && j.href.includes(`tab=${tabActual}`)));
+      const score = p.length + (t ? 1000 : 0);
+      if (ok && tabOk && score > bestLen) { best = i.href; bestLen = score; }
     }));
     return best;
-  }, [allGroups, pathname, basePath]);
+  }, [allGroups, pathname, basePath, tabActual]);
   const activeGroup = allGroups.find((gr) => gr.items.some((i) => i.href === activeHref));
   const activeItem = activeGroup?.items.find((i) => i.href === activeHref);
 

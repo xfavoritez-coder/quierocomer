@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getRestaurantBySlug } from "@/lib/qr/queries/getRestaurant";
+import { ocultosEnCanal } from "@/lib/carta/canales";
 import { prisma } from "@/lib/prisma";
 import { getCachedTopDishIds } from "@/lib/qr/utils/getTopDishIds";
 import OrderMenuPage from "@/components/order/OrderMenuPage";
@@ -122,6 +123,8 @@ export default async function PedirPage({ params }: { params: Promise<{ slug: st
     return true;
   });
   const visibleCatIds = new Set(filteredCats.map((c: any) => c.id));
+  // 004 · Mi carta «Se ve en»: productos apagados en WhatsApp (nunca rompe si falta la tabla).
+  const ocultosWsp = await ocultosEnCanal(config.id, "whatsapp");
   const scheduledRestaurant = {
     ...(restaurant as any),
     // filterBarEnabled se lee del query `config` (sin caché) para que el toggle se refleje
@@ -129,7 +132,7 @@ export default async function PedirPage({ params }: { params: Promise<{ slug: st
     filterBarEnabled: (config as any).filterBarEnabled ?? true,
     categories: filteredCats,
     // En Pedidos online se ocultan los platos marcados como hideFromOrdering (siguen en la carta /qr).
-    dishes: (restaurant as any).dishes.filter((d: any) => visibleCatIds.has(d.categoryId) && !d.hideFromOrdering),
+    dishes: (restaurant as any).dishes.filter((d: any) => visibleCatIds.has(d.categoryId) && !d.hideFromOrdering && !ocultosWsp.has(d.id)),
   };
 
   // Empty carta: demo restaurant with no dishes yet

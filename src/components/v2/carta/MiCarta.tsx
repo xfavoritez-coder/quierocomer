@@ -1,0 +1,489 @@
+"use client";
+// Mi carta › Productos (diseño nuevo, 004 «Mi carta: diseño aprobado para construir TAL CUAL»).
+// Lista liviana /api/panel/carta; el detalle se pide al abrir el editor (/api/panel/carta/[id]).
+// Guardar usa la API de siempre (/api/admin/dishes/[id]) para no perder nada de lo que hace hoy.
+// Direcciones: ?buscar= ?estado= ?orden= ?categoria= y el editor en ?producto=<id>|nuevo (Atrás lo cierra).
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Plus, Search, Pencil, MoreHorizontal, ChevronDown, ChevronRight, X, Check, Copy, Trash2, Lock } from "lucide-react";
+import { useSessionContext } from "@/lib/admin/SessionContext";
+import { Box, Btn, Empty, Field, Panel, Switch, Toast, V2Styles, fmt } from "@/components/v2/ui";
+
+type Canal = "menu" | "tienda" | "whatsapp" | "pos" | "uber" | "pedidosya";
+type Estado = "disponible" | "hoy" | "agotado" | "oculto";
+type Prod = { id: string; name: string; foto: string | null; price: number; discountPrice: number | null; categoryId: string; codigo: string | null; updatedAt: string; position: number; tags: string[]; isSpicy: boolean; isGlutenFree: boolean; dishDiet: string; nuevo: boolean; estado: Estado; canales: Record<Canal, boolean>; precios: { uber: number | null; pedidosya: number | null } };
+type Cat = { id: string; name: string; activa: boolean };
+type Data = { canalesActivos: Canal[]; categorias: Cat[]; productos: Prod[] };
+type Det = { id: string; name: string; description: string | null; categoryId: string; price: number; discountPrice: number | null; uberEatsPrice: number | null; photos: string[]; isPhotoReferential: boolean; tags: string[]; newBadge: boolean; isSpicy: boolean; isGlutenFree: boolean; isLactoseFree: boolean; dishDiet: string; ingredients: string | null; toteatProductId: string | null; modifierTemplates: { id: string; name: string; groups: { id: string }[] }[]; sugeridos: { id: string; name: string }[]; translations: { lang: string; isManual: boolean }[]; alergenos: Record<string, string[]> };
+
+const CL: Record<Canal, string> = { menu: "Menú", tienda: "Tienda", whatsapp: "WhatsApp", pos: "POS", uber: "Uber", pedidosya: "PedidosYa" };
+const CL_LARGO: Record<Canal, string> = { menu: "Menú digital", tienda: "Tienda online", whatsapp: "Pedidos WhatsApp", pos: "Punto de venta", uber: "Uber Eats", pedidosya: "PedidosYa" };
+const EST: Record<Exclude<Estado, "oculto">, [string, string, string]> = {
+  disponible: ["Disponible", "#16a34a", "Se puede pedir en todos tus canales."],
+  hoy: ["Agotado hoy", "#DE7C00", "Vuelve solo mañana, al abrir."],
+  agotado: ["Agotado", "#DC2626", "Hasta que lo repongas."],
+};
+const ORDEN: [string, string][] = [["categoria", "Categoría"], ["az", "A → Z"], ["precio-asc", "Precio ↑"], ["precio-desc", "Precio ↓"], ["modificado", "Último modificado"]];
+
+function caracts(p: { tags: string[]; isSpicy: boolean; isGlutenFree: boolean; dishDiet: string; nuevo?: boolean; newBadge?: boolean }): [string, boolean][] {
+  const r: [string, boolean][] = [];
+  if (p.tags.includes("RECOMMENDED")) r.push(["Recomendado", true]);
+  if (p.nuevo || p.newBadge || p.tags.includes("NEW")) r.push(["Nuevo", true]);
+  if (p.dishDiet === "VEGAN") r.push(["Vegano", false]); else if (p.dishDiet === "VEGETARIAN") r.push(["Vegetariano", false]);
+  if (p.isGlutenFree) r.push(["Sin gluten", false]);
+  if (p.isSpicy) r.push(["Picante", false]);
+  return r;
+}
+
+function setParams(ch: Record<string, string | null>, push = false) {
+  const u = new URL(window.location.href);
+  for (const [k, v] of Object.entries(ch)) { if (v) u.searchParams.set(k, v); else u.searchParams.delete(k); }
+  (push ? window.history.pushState : window.history.replaceState).call(window.history, null, "", u.pathname + u.search);
+}
+
+export default function MiCartaV2() {
+  const session = useSessionContext();
+  const rid = session?.selectedRestaurantId;
+  const [data, setData] = useState<Data | null>(null);
+  const [err, setErr] = useState(false);
+  const [q, setQ] = useState("");
+  const [estado, setEstado] = useState("todos");
+  const [orden, setOrden] = useState("categoria");
+  const [cat, setCat] = useState("todas");
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [selMode, setSelMode] = useState(false);
+  const [toast, setToastS] = useState<string | null>(null);
+  const [menuEst, setMenuEst] = useState<string | null>(null);
+  const [menuMas, setMenuMas] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [hoja, setHoja] = useState(false);
+  const [mob, setMob] = useState(false);
+  useEffect(() => { setMob(window.matchMedia("(max-width:900px)").matches); }, []);
+  const tt = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flash = (t: string) => { setToastS(t); if (tt.current) clearTimeout(tt.current); tt.current = setTimeout(() => setToastS(null), 2600); };
+
+  const load = useCallback(() => {
+    if (!rid) return;
+    fetch(`/api/panel/carta?restaurantId=${rid}`).then((r) => r.json()).then((d) => { if (d.error) { setErr(true); return; } setData(d); setErr(false); }).catch(() => setErr(true));
+  }, [rid]);
+  useEffect(() => { load(); }, [load]);
+
+  const leerUrl = useCallback(() => {
+    const s = new URLSearchParams(window.location.search);
+    setQ(s.get("buscar") || ""); setEstado(s.get("estado") || "todos"); setOrden(s.get("orden") || "categoria"); setCat(s.get("categoria") || "todas");
+    setEditId(s.get("producto"));
+  }, []);
+  useEffect(() => { leerUrl(); window.addEventListener("popstate", leerUrl); return () => window.removeEventListener("popstate", leerUrl); }, [leerUrl]);
+
+  const canales = data?.canalesActivos || [];
+  const prods = data?.productos || [];
+  const catName = useMemo(() => new Map((data?.categorias || []).map((c) => [c.id, c.name])), [data]);
+  const agotados = prods.filter((p) => p.estado === "hoy" || p.estado === "agotado").length;
+  const catsUsadas = (data?.categorias || []).filter((c) => prods.some((p) => p.categoryId === c.id));
+
+  const filtrados = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    let l = prods.filter((p) =>
+      (!t || p.name.toLowerCase().includes(t) || (p.codigo || "").toLowerCase().includes(t)) &&
+      (cat === "todas" || p.categoryId === cat) &&
+      (estado === "todos" || (estado === "agotados" ? p.estado === "hoy" || p.estado === "agotado" : estado === "ocultos" ? canales.every((c) => !p.canales[c]) || p.estado === "oculto" : true)));
+    if (orden === "az") l = [...l].sort((a, b) => a.name.localeCompare(b.name, "es"));
+    if (orden === "precio-asc") l = [...l].sort((a, b) => a.price - b.price);
+    if (orden === "precio-desc") l = [...l].sort((a, b) => b.price - a.price);
+    if (orden === "modificado") l = [...l].sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt));
+    return l;
+  }, [prods, q, cat, estado, orden, canales]);
+  const grupos = useMemo(() => {
+    if (orden !== "categoria") return [["", filtrados]] as [string, Prod[]][];
+    const g: [string, Prod[]][] = [];
+    filtrados.forEach((p) => { const last = g[g.length - 1]; if (last && last[0] === p.categoryId) last[1].push(p); else g.push([p.categoryId, [p]]); });
+    return g;
+  }, [filtrados, orden]);
+
+  const patch = async (ids: string[], body: Record<string, unknown>, ok: string, optimista?: (p: Prod) => Prod) => {
+    if (optimista && data) setData({ ...data, productos: data.productos.map((p) => (ids.includes(p.id) ? optimista(p) : p)) });
+    const r = await fetch("/api/panel/carta", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, ids, ...body }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { flash(d.error || "No se pudo guardar"); load(); return false; }
+    flash(ok); if (!optimista) load(); return true;
+  };
+  const toggleCanal = (p: Prod, c: Canal) => {
+    const v = !p.canales[c];
+    patch([p.id], { canal: c, visible: v }, `${p.name}: ${v ? "visible" : "oculto"} en ${CL_LARGO[c]}`, (x) => ({ ...x, canales: { ...x.canales, [c]: v } }));
+  };
+  const cambiarEstado = (ids: string[], e: Exclude<Estado, "oculto">) => {
+    setMenuEst(null);
+    const n = ids.length === 1 ? prods.find((p) => p.id === ids[0])?.name : `${ids.length} productos`;
+    patch(ids, { estado: e }, `${n}: ${EST[e][0].toLowerCase()}`, (x) => ({ ...x, estado: e }));
+  };
+
+  const abrir = (id: string) => { setParams({ producto: id }, true); setEditId(id); };
+  const cerrar = () => { setParams({ producto: null }); setEditId(null); };
+  const setF = (k: string, v: string, def: string) => { setParams({ [k]: v === def ? null : v }); };
+
+  const toggleSel = (id: string) => { const s = new Set(sel); if (s.has(id)) s.delete(id); else s.add(id); setSel(s); };
+  const todosSel = filtrados.length > 0 && filtrados.every((p) => sel.has(p.id));
+  const algunoSel = filtrados.some((p) => sel.has(p.id));
+  const ids = [...sel];
+
+  const eliminar = async (lista: string[]) => {
+    if (!window.confirm(lista.length === 1 ? "¿Eliminar este producto? Se quita de todos tus canales." : `¿Eliminar ${lista.length} productos? Se quitan de todos tus canales.`)) return;
+    await Promise.all(lista.map((id) => fetch(`/api/admin/dishes/${id}`, { method: "DELETE" })));
+    setSel(new Set()); flash(lista.length === 1 ? "Producto eliminado" : `${lista.length} productos eliminados`); load();
+  };
+  const duplicar = async (id: string) => {
+    setMenuMas(null);
+    const r = await fetch(`/api/admin/dishes/${id}/duplicate`, { method: "POST" });
+    if (r.ok) { flash("Producto duplicado"); load(); } else flash("No se pudo duplicar");
+  };
+
+  const estadoPill = (p: Prod) => {
+    if (p.estado === "oculto") return <span className="q-est" style={{ ["--c" as string]: "#9a968d" }}><i />Oculto</span>;
+    const [l, c] = EST[p.estado];
+    return (
+      <span className="q-estw">
+        <button type="button" className="q-est" style={{ ["--c" as string]: c }} onClick={(e) => { e.stopPropagation(); setMenuEst(menuEst === p.id ? null : p.id); }}><i />{l}<ChevronDown /></button>
+        {menuEst === p.id && (
+          <div className="q-pop" onClick={(e) => e.stopPropagation()}>
+            {(Object.keys(EST) as Exclude<Estado, "oculto">[]).map((k) => (
+              <button key={k} type="button" className={p.estado === k ? "on" : ""} onClick={() => cambiarEstado([p.id], k)}>
+                <i style={{ background: EST[k][1] }} /><span><b>{EST[k][0]}</b><small>{EST[k][2]}</small></span>{p.estado === k && <Check />}
+              </button>
+            ))}
+          </div>
+        )}
+      </span>
+    );
+  };
+  const chips = (p: Prod) => (
+    <span className="q-chs" onClick={(e) => e.stopPropagation()}>
+      {canales.map((c) => <button key={c} type="button" className={`q-ch${p.canales[c] ? " on" : ""}`} title={`${p.canales[c] ? "Visible" : "Oculto"} en ${CL_LARGO[c]}. Clic para ${p.canales[c] ? "ocultar" : "mostrar"}.`} onClick={() => toggleCanal(p, c)}>{CL[c]}</button>)}
+    </span>
+  );
+  const precio = (p: Prod) => (
+    <span className="q-pr">{p.discountPrice ? <><s>{fmt(p.price)}</s> <b>{fmt(p.discountPrice)}</b></> : <b>{fmt(p.price)}</b>}</span>
+  );
+  const foto = (p: Prod, s: number) => p.foto ? <img src={p.foto} alt="" className="q-ft" style={{ width: s, height: s }} loading="lazy" /> : <span className="q-ft q-ft0" style={{ width: s, height: s }}>{p.name.slice(0, 1)}</span>;
+
+  const filtroActivo = estado !== "todos";
+  const nuevo = () => abrir("nuevo");
+
+  return (
+    <div className="q" onClick={() => { setMenuEst(null); setMenuMas(null); }}>
+      <V2Styles /><Styles />
+      <div className="q-hd">
+        <div><h1>Mi carta</h1>
+          <p className="q-lead">{prods.length} productos<span className="q-dsk"> · {catsUsadas.length} categorías</span>{agotados > 0 && <> · <button type="button" className="q-lnkb" onClick={() => { setF("estado", "agotados", "todos"); setEstado("agotados"); }}>{agotados} {agotados === 1 ? "agotado" : "agotados"}</button></>}</p></div>
+        <div className="q-hd-a"><Btn kind="pri" onClick={nuevo}><Plus /><span className="q-dsk">Nuevo producto</span><span className="q-mob">Nuevo</span></Btn></div>
+      </div>
+
+      {err ? <Box><Empty title="No pudimos cargar tu carta" text="Puede ser tu conexión. Tus datos están a salvo." action={<Btn kind="pri" onClick={load}>Reintentar</Btn>} /></Box> : !data ? <p className="q-note">Cargando…</p> : (<>
+        <div className="q-fb">
+          <label className="q-srch"><Search /><input value={q} placeholder={mob ? "Buscar producto" : "Buscar producto o código"} onChange={(e) => { setQ(e.target.value); setParams({ buscar: e.target.value || null }); }} /></label>
+          <label className="q-fsel q-dsk"><span>Estado:</span><select value={estado} onChange={(e) => { setEstado(e.target.value); setF("estado", e.target.value, "todos"); }}><option value="todos">Todos</option><option value="agotados">Agotados</option><option value="ocultos">Ocultos en todos los canales</option></select><ChevronDown /></label>
+          <label className="q-fsel q-dsk"><span>Ordenar:</span><select value={orden} onChange={(e) => { setOrden(e.target.value); setF("orden", e.target.value, "categoria"); }}>{ORDEN.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><ChevronDown /></label>
+          <button type="button" className={`q-btn q-ghost q-mob q-fbt${filtroActivo || orden !== "categoria" ? " dot" : ""}`} onClick={(e) => { e.stopPropagation(); setHoja(true); }} aria-label="Filtros"><SlidersIcon /></button>
+          <button type="button" className="q-btn q-ghost q-mob" onClick={() => { setSelMode(!selMode); if (selMode) setSel(new Set()); }}>{selMode ? "Listo" : "Seleccionar"}</button>
+        </div>
+        <div className="q-cats">
+          <button type="button" className={cat === "todas" ? "on" : ""} onClick={() => { setCat("todas"); setF("categoria", "todas", "todas"); }}>Todas <span>{prods.length}</span></button>
+          {catsUsadas.map((c) => <button type="button" key={c.id} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setF("categoria", c.id, "todas"); }}>{c.name} <span>{prods.filter((p) => p.categoryId === c.id).length}</span></button>)}
+        </div>
+        {filtroActivo && <div className="q-fil">Mostrando: {estado === "agotados" ? "Agotados" : "Ocultos en todos los canales"} · <button type="button" className="q-lnkb" onClick={() => { setEstado("todos"); setF("estado", "todos", "todos"); }}>Quitar filtro ✕</button></div>}
+
+        {!prods.length ? <Box><Empty title="Tu carta está vacía" text="Agrega tu primer producto. Aparece en todos tus canales." action={<Btn kind="pri" onClick={nuevo}><Plus />Nuevo producto</Btn>} /></Box>
+          : !filtrados.length ? <Box><Empty title="No hay productos con este filtro" /></Box> : (<>
+          {/* Escritorio: tabla agrupada por categoría */}
+          <div className="q-box q-tbl q-dsk-b">
+            <table>
+              <thead><tr>
+                <th className="q-cb"><input type="checkbox" checked={todosSel} ref={(el) => { if (el) el.indeterminate = !todosSel && algunoSel; }} onChange={() => setSel(todosSel ? new Set() : new Set(filtrados.map((p) => p.id)))} aria-label="Seleccionar todos" /></th>
+                <th>Producto</th><th>Precio</th><th>Estado</th><th>Se ve en</th><th />
+              </tr></thead>
+              <tbody>
+                {grupos.map(([cid, list]) => [
+                  cid ? <tr key={"g" + cid} className="q-gr"><td colSpan={6}>{(catName.get(cid) || "Sin categoría").toUpperCase()} <span>{list.length}</span></td></tr> : null,
+                  ...list.map((p) => (
+                    <tr key={p.id} className={`q-pr-row${sel.has(p.id) ? " sel" : ""}`} onClick={() => abrir(p.id)}>
+                      <td className="q-cb" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={sel.has(p.id)} onChange={() => toggleSel(p.id)} aria-label={`Seleccionar ${p.name}`} /></td>
+                      <td><div className="q-pn">{foto(p, 40)}<span><b>{p.name}</b><span className="q-tg">{caracts(p).map(([t, a]) => <em key={t} className={a ? "a" : ""}>{t}</em>)}</span></span></div></td>
+                      <td><span className="q-prc">{precio(p)}</span></td>
+                      <td onClick={(e) => e.stopPropagation()}>{estadoPill(p)}</td>
+                      <td>{chips(p)}</td>
+                      <td className="q-acc" onClick={(e) => e.stopPropagation()}>
+                        <button type="button" className="q-btn q-ghost q-sm q-ed" onClick={() => abrir(p.id)}><Pencil />Editar</button>
+                        <span className="q-estw"><button type="button" className="q-btn q-ghost q-sm q-ico" aria-label="Más" onClick={() => setMenuMas(menuMas === p.id ? null : p.id)}><MoreHorizontal /></button>
+                          {menuMas === p.id && <div className="q-pop q-pop-r"><button type="button" onClick={() => abrir(p.id)}><Pencil />Editar</button><button type="button" onClick={() => duplicar(p.id)}><Copy />Duplicar</button><button type="button" className="dn" onClick={() => { setMenuMas(null); eliminar([p.id]); }}><Trash2 />Eliminar</button></div>}</span>
+                      </td>
+                    </tr>
+                  )),
+                ])}
+              </tbody>
+            </table>
+          </div>
+          {/* Celular: tarjetas */}
+          <div className="q-mob-b">
+            {grupos.map(([cid, list]) => (
+              <div key={"m" + cid}>
+                {cid && <div className="q-rgh">{catName.get(cid) || "Sin categoría"} <span>{list.length}</span></div>}
+                <Box>{list.map((p) => (
+                  <button type="button" key={p.id} className={`q-card${sel.has(p.id) ? " sel" : ""}`} onClick={() => (selMode ? toggleSel(p.id) : abrir(p.id))}>
+                    {selMode && <span className={`q-ck${sel.has(p.id) ? " on" : ""}`}>{sel.has(p.id) && <Check />}</span>}
+                    {foto(p, 52)}
+                    <span className="q-cb2"><b>{p.name}</b>{precio(p)}<small>{canales.filter((c) => p.canales[c]).length} de {canales.length} canales</small>
+                      {caracts(p).length > 0 && <span className="q-tg">{caracts(p).map(([t, a]) => <em key={t} className={a ? "a" : ""}>{t}</em>)}</span>}
+                      {p.estado !== "disponible" && <span className="q-est" style={{ ["--c" as string]: p.estado === "oculto" ? "#9a968d" : EST[p.estado][1] }}><i />{p.estado === "oculto" ? "Oculto" : EST[p.estado][0]}</span>}
+                    </span>
+                    <ChevronRight className="q-chev" />
+                  </button>
+                ))}</Box>
+              </div>
+            ))}
+          </div>
+        </>)}
+        <p className="q-note">Clic en una etiqueta de «Se ve en» la prende o la apaga en ese canal. El estado «Agotado» aplica a todos los canales.</p>
+      </>)}
+
+      {ids.length > 0 && (
+        <div className="q-selb" onClick={(e) => e.stopPropagation()}>
+          <b>{ids.length} {ids.length === 1 ? "seleccionado" : "seleccionados"}</b>
+          <div className="q-sela">
+            <label className="q-fsel"><select value="" onChange={(e) => { const c = e.target.value as Canal; if (c) patch(ids, { canal: c, visible: true }, `Visibles en ${CL_LARGO[c]}`, (x) => ({ ...x, canales: { ...x.canales, [c]: true } })); }}><option value="">Mostrar en…</option>{canales.map((c) => <option key={c} value={c}>{CL_LARGO[c]}</option>)}</select><ChevronDown /></label>
+            <label className="q-fsel"><select value="" onChange={(e) => { const c = e.target.value as Canal; if (c) patch(ids, { canal: c, visible: false }, `Ocultos en ${CL_LARGO[c]}`, (x) => ({ ...x, canales: { ...x.canales, [c]: false } })); }}><option value="">Ocultar en…</option>{canales.map((c) => <option key={c} value={c}>{CL_LARGO[c]}</option>)}</select><ChevronDown /></label>
+            <label className="q-fsel"><select value="" onChange={(e) => { const c = e.target.value; if (c) patch(ids, { categoryId: c }, `Movidos a ${catName.get(c)}`); }}><option value="">Cambiar categoría</option>{(data?.categorias || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select><ChevronDown /></label>
+            <button type="button" className="q-btn q-ghost q-sm" onClick={() => cambiarEstado(ids, "hoy")}>Agotar (por hoy)</button>
+            <button type="button" className="q-btn q-ghost q-sm" onClick={() => cambiarEstado(ids, "disponible")}>Reponer</button>
+            <button type="button" className="q-btn q-ghost q-sm q-dnt" onClick={() => eliminar(ids)}>Eliminar</button>
+          </div>
+          <button type="button" className="q-btn q-ghost q-sm q-ico" aria-label="Quitar selección" onClick={() => { setSel(new Set()); setSelMode(false); }}><X /></button>
+        </div>
+      )}
+
+      {hoja && (
+        <div className="q-ov q-ovh" onClick={() => setHoja(false)}>
+          <div className="q-hoja" onClick={(e) => e.stopPropagation()}>
+            <h3>Filtros</h3>
+            <Field label="Estado"><select value={estado} onChange={(e) => { setEstado(e.target.value); setF("estado", e.target.value, "todos"); }}><option value="todos">Todos</option><option value="agotados">Agotados</option><option value="ocultos">Ocultos en todos los canales</option></select></Field>
+            <Field label="Ordenar"><select value={orden} onChange={(e) => { setOrden(e.target.value); setF("orden", e.target.value, "categoria"); }}>{ORDEN.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+            <Btn kind="pri" onClick={() => setHoja(false)} style={{ width: "100%", justifyContent: "center" }}>Ver productos</Btn>
+          </div>
+        </div>
+      )}
+
+      {editId && data && rid && <Editor id={editId} rid={rid} data={data} onClose={cerrar} onSaved={(m) => { flash(m); load(); }} onDup={duplicar} onDel={(id) => eliminar([id]).then(cerrar)} />}
+      <Toast text={toast} />
+    </div>
+  );
+}
+
+function SlidersIcon() {
+  return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>;
+}
+
+// ── Editor de producto (panel a la derecha, 640px; pantalla completa en celular) ──
+function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string; rid: string; data: Data; onClose: () => void; onSaved: (m: string) => void; onDup: (id: string) => void; onDel: (id: string) => void }) {
+  const nuevo = id === "nuevo";
+  const lista = data.productos.find((p) => p.id === id);
+  const [det, setDet] = useState<Det | null>(null);
+  const [f, setF] = useState({ name: "", description: "", categoryId: data.categorias[0]?.id || "", price: "", discountPrice: "", uberEatsPrice: "", photos: [] as string[], isPhotoReferential: false, rec: false, nuevo: false, dishDiet: "OMNIVORE", isSpicy: false, isGlutenFree: false, isLactoseFree: false, ingredients: "" });
+  const [vis, setVis] = useState<Record<Canal, boolean>>({ menu: true, tienda: true, whatsapp: true, pos: true, uber: true, pedidosya: true });
+  const [saving, setSaving] = useState(false);
+  const [subiendo, setSubiendo] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (nuevo) return;
+    setDet(null);
+    fetch(`/api/panel/carta/${id}`).then((r) => r.json()).then((d) => {
+      if (!d.producto) { setError(d.error || "No encontramos este producto"); return; }
+      const p: Det = d.producto; setDet(p);
+      setF({ name: p.name, description: p.description || "", categoryId: p.categoryId, price: String(p.price ?? ""), discountPrice: p.discountPrice ? String(p.discountPrice) : "", uberEatsPrice: p.uberEatsPrice ? String(p.uberEatsPrice) : "", photos: p.photos || [], isPhotoReferential: p.isPhotoReferential, rec: p.tags.includes("RECOMMENDED"), nuevo: p.newBadge, dishDiet: p.dishDiet, isSpicy: p.isSpicy, isGlutenFree: p.isGlutenFree, isLactoseFree: p.isLactoseFree, ingredients: p.ingredients || "" });
+    }).catch(() => setError("No pudimos cargar el producto"));
+    if (lista) setVis(lista.canales);
+  }, [id, nuevo]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const num = (s: string) => { const n = Number(String(s).replace(/[^\d]/g, "")); return s.trim() === "" ? null : n; };
+  const subir = async (file: File) => {
+    setSubiendo(true);
+    const fd = new FormData(); fd.append("file", file, file.name); fd.append("localId", rid); fd.append("dishName", f.name || "plato");
+    const r = await fetch("/api/admin/upload-dish-image", { method: "POST", body: fd }).then((x) => x.json()).catch(() => ({}));
+    setSubiendo(false);
+    if (r.url) setF((x) => ({ ...x, photos: [r.url, ...x.photos].slice(0, 5) })); else setError(r.error || "No se pudo subir la foto");
+  };
+
+  const guardar = async () => {
+    setError("");
+    const price = num(f.price);
+    if (!f.name.trim()) return setError("Ponle un nombre al producto");
+    if (!price) return setError("Ponle un precio");
+    if (!f.categoryId) return setError("Elige una categoría");
+    setSaving(true);
+    const tags = (det?.tags || []).filter((t) => t !== "RECOMMENDED");
+    if (f.rec) tags.push("RECOMMENDED");
+    const body = { name: f.name.trim(), description: f.description.trim() || null, categoryId: f.categoryId, price, discountPrice: num(f.discountPrice), uberEatsPrice: num(f.uberEatsPrice), photos: f.photos, isPhotoReferential: f.isPhotoReferential, tags, newBadge: f.nuevo, dishDiet: f.dishDiet, isSpicy: f.isSpicy, isGlutenFree: f.isGlutenFree, isLactoseFree: f.isLactoseFree, ingredients: f.ingredients.trim() || null };
+    let dishId = id;
+    const r = nuevo
+      ? await fetch("/api/admin/dishes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, ...body }) })
+      : await fetch(`/api/admin/dishes/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { setSaving(false); return setError(d.error || "No se pudo guardar"); }
+    if (nuevo) {
+      dishId = d.id || d.dish?.id;
+      // El POST no guarda todos los campos (oferta, Uber, características): se completan con un PUT.
+      if (dishId) await fetch(`/api/admin/dishes/${dishId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    }
+    // Canales que cambiaron
+    const antes = lista?.canales;
+    for (const c of data.canalesActivos) {
+      const prev = antes ? antes[c] : true;
+      if (dishId && vis[c] !== prev) await fetch("/api/panel/carta", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, ids: [dishId], canal: c, visible: vis[c] }) });
+    }
+    setSaving(false);
+    onSaved(nuevo ? "Producto creado" : "Cambios guardados");
+    onClose();
+  };
+
+  const cargando = !nuevo && !det && !error;
+  const titulo = nuevo ? "Nuevo producto" : det?.name || lista?.name || "Producto";
+  const alerg = Object.entries(det?.alergenos || {});
+  const tieneUber = data.canalesActivos.includes("uber");
+
+  return (
+    <Panel open onClose={onClose} title={titulo}
+      footer={<><Btn onClick={onClose}>Cancelar</Btn><Btn kind="pri" disabled={saving || cargando} onClick={guardar}>{saving ? "Guardando…" : nuevo ? "Crear producto" : "Guardar"}</Btn></>}>
+      {error && <div className="q-err" style={{ marginTop: 16 }}>{error}</div>}
+      {cargando ? <div className="q-spinw"><span className="q-spin" /></div> : (<>
+        <div className="q-sec">
+          <div className="q-fot">
+            {f.photos[0] ? <img src={f.photos[0]} alt="" /> : <span className="q-ft0">Sin foto</span>}
+            <div>
+              <label className="q-btn q-ghost q-sm" style={{ cursor: "pointer" }}>{subiendo ? "Subiendo…" : f.photos[0] ? "Cambiar foto" : "Subir foto"}<input type="file" accept="image/*" hidden onChange={(e) => { const x = e.target.files?.[0]; if (x) subir(x); e.target.value = ""; }} /></label>
+              {f.photos.length > 1 && <small className="q-hint">{f.photos.length} fotos</small>}
+              <label className="q-chk"><input type="checkbox" checked={f.isPhotoReferential} onChange={(e) => setF({ ...f, isPhotoReferential: e.target.checked })} /> Foto referencial</label>
+              <small className="q-hint">Hasta 5 fotos. La primera es la principal.</small>
+            </div>
+          </div>
+        </div>
+        <div className="q-sec">
+          <Field label="Nombre"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ej: Bowl Raíz" /></Field>
+          <Field label="Descripción" opt><textarea rows={3} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Lo que lleva, cómo se sirve" /></Field>
+          <div className="q-g2">
+            <Field label="Categoría"><select value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })}>{data.categorias.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+            <Field label="Código" opt><input value={det?.toteatProductId || ""} readOnly placeholder="—" title="Se cambia en «Códigos en otros sistemas»" /></Field>
+          </div>
+        </div>
+        <div className="q-sec"><h4>Precio</h4>
+          <div className="q-g2">
+            <Field label="Precio"><input inputMode="numeric" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} placeholder="$" /></Field>
+            <Field label="Precio oferta" opt><input inputMode="numeric" value={f.discountPrice} onChange={(e) => setF({ ...f, discountPrice: e.target.value })} placeholder="$" /></Field>
+          </div>
+          {tieneUber && <div className="q-rec"><b>Precio distinto en apps de delivery</b><Field label="Uber Eats" opt><input inputMode="numeric" value={f.uberEatsPrice} onChange={(e) => setF({ ...f, uberEatsPrice: e.target.value })} placeholder={f.price ? `Usa ${fmt(Number(f.price) || 0)}` : "$"} /></Field></div>}
+        </div>
+        <div className="q-sec"><h4>Dónde se ve</h4>
+          <div className="q-g2">{data.canalesActivos.map((c) => <Switch key={c} on={vis[c]} onChange={(v) => setVis({ ...vis, [c]: v })} label={CL_LARGO[c]} />)}</div>
+        </div>
+        <div className="q-sec"><h4>Características</h4>
+          <div className="q-tgs">
+            {([["rec", "Recomendado"], ["nuevo", "Nuevo"], ["isSpicy", "Picante"], ["isGlutenFree", "Sin gluten"], ["isLactoseFree", "Sin lactosa"]] as const).map(([k, l]) => <button key={k} type="button" className={f[k] ? "on" : ""} onClick={() => setF({ ...f, [k]: !f[k] })}>{f[k] ? "✓ " : ""}{l}</button>)}
+            {([["VEGAN", "Vegano"], ["VEGETARIAN", "Vegetariano"]] as const).map(([k, l]) => <button key={k} type="button" className={f.dishDiet === k ? "on" : ""} onClick={() => setF({ ...f, dishDiet: f.dishDiet === k ? "OMNIVORE" : k })}>{f.dishDiet === k ? "✓ " : ""}{l}</button>)}
+          </div>
+          <small className="q-hint">Se muestran como íconos en tu tienda y en el menú digital.</small>
+        </div>
+        <div className="q-sec"><h4>Ingredientes y alérgenos</h4>
+          <Field label="Ingredientes" opt><textarea rows={2} value={f.ingredients} onChange={(e) => setF({ ...f, ingredients: e.target.value })} placeholder="Ej: quinoa, palta, garbanzos, tahini" /></Field>
+          {alerg.length > 0 && <div className="q-alg">{alerg.map(([a, ins]) => <span key={a}><b>{a}</b>: por {ins.join(", ")}</span>)}</div>}
+        </div>
+        {!nuevo && det && <>
+          <div className="q-sec"><h4>Modificadores</h4>
+            {det.modifierTemplates.length ? det.modifierTemplates.map((m) => <div key={m.id} className="q-li">{m.name}<small>{m.groups.length} {m.groups.length === 1 ? "grupo" : "grupos"}</small></div>) : <p className="q-hint" style={{ margin: 0 }}>Sin modificadores.</p>}
+            <a className="q-lnkb" href="/panel/menus?tab=modificadores">Agregar o cambiar en Modificadores →</a>
+          </div>
+          <div className="q-sec"><h4>Sugerir con este plato</h4>
+            {det.sugeridos.length ? <div className="q-tg">{det.sugeridos.map((s) => <em key={s.id}>{s.name}</em>)}</div> : <p className="q-hint" style={{ margin: 0 }}>«¿Lo acompañas con…?» al pedir online. Aún no tiene sugeridos.</p>}
+          </div>
+          <div className="q-sec"><h4>Traducciones</h4>
+            {(["en", "pt"] as const).map((l) => { const t = det.translations.find((x) => x.lang === l); return <div key={l} className="q-li">{l === "en" ? "Inglés" : "Portugués"}<small>{t ? (t.isManual ? "Manual" : "Automática · al día") : "Se genera al guardar"}</small></div>; })}
+          </div>
+          <div className="q-sec q-dz">
+            <Btn onClick={() => onDup(id)}><Copy />Duplicar</Btn>
+            <Btn kind="danger" onClick={() => onDel(id)}><Trash2 />Eliminar producto</Btn>
+          </div>
+        </>}
+      </>)}
+    </Panel>
+  );
+}
+
+function Styles() {
+  return <style>{`
+    .q .q-dsk{display:inline}.q .q-mob{display:none}.q-mob-b{display:none}
+    .q-lnkb{background:none;border:0;padding:0;color:#B45309;font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+    .q-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 14px;overflow-x:auto}
+    .q-tabs a{padding:9px 12px;font-size:13.5px;font-weight:600;color:var(--ink3);text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap}
+    .q-tabs a.on{color:var(--ink);border-bottom-color:var(--amber)}
+    .q-fb{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+    .q-srch{flex:1;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--pline);border-radius:10px;padding:0 12px;min-width:0}
+    .q-srch svg{width:16px;height:16px;color:var(--ink3);flex:none}.q-srch input{border:0;outline:0;padding:9px 0;width:100%;font:inherit;font-size:14px;background:none}
+    .q-fsel{position:relative;display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid var(--pline);border-radius:10px;padding:0 28px 0 11px;font-size:13.5px;color:var(--ink2);white-space:nowrap}
+    .q .q-fsel select{appearance:none;border:0;background:none;box-shadow:none;width:auto;min-width:0;font:inherit;font-weight:600;color:var(--ink);padding:9px 0;margin:0;outline:0;cursor:pointer}.q .q-fsel{flex:none;display:inline-flex;width:auto;margin:0;gap:5px}
+    .q-fsel svg{position:absolute;right:9px;width:14px;height:14px;pointer-events:none;color:var(--ink3)}
+    .q-fbt{position:relative}.q-fbt.dot:after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--amber)}
+    .q-cats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+    .q-cats button{padding:6px 12px;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1px var(--pline);font-size:13px;font-weight:600;color:var(--ink2);cursor:pointer;border:0;font-family:inherit;white-space:nowrap}
+    .q-cats button span{color:var(--ink3);font-weight:500;margin-left:2px}.q-cats button.on{box-shadow:inset 0 0 0 1.5px var(--amber);color:var(--ink);background:var(--amber-tint2)}
+    .q-fil{font-size:13px;color:var(--ink2);margin:-4px 2px 10px}
+    .q-tbl{overflow:visible}.q-tbl table{width:100%;border-collapse:collapse;font-size:13.5px}
+    .q-tbl th{text-align:left;font-size:12px;font-weight:600;color:var(--ink3);padding:10px 12px;border-bottom:1px solid var(--line)}
+    .q-tbl td{padding:9px 12px;border-top:1px solid #F3F1EC;vertical-align:middle}
+    .q-cb{width:36px;padding-right:0!important}.q-cb input,.q-tbl input[type=checkbox]{width:16px;height:16px;accent-color:#DE7C00;cursor:pointer}
+    .q-gr td{background:#FAF9F7;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--ink2);padding:7px 12px}.q-gr td span{color:var(--ink3);font-weight:500;margin-left:4px}
+    .q-pr-row{cursor:pointer}.q-pr-row:hover td{background:#FCFBF9}.q-pr-row.sel td{background:var(--amber-tint2)}
+    .q-pr-row:hover .q-pn b{text-decoration:underline;text-decoration-color:#E8A03D;text-underline-offset:3px}
+    .q-pn{display:flex;align-items:center;gap:10px;min-width:0}.q-pn b{display:block;font-weight:600}
+    .q-ft{border-radius:10px;object-fit:cover;flex:none;background:#F3F1EC}.q-ft0{display:grid;place-items:center;color:var(--ink3);font-weight:700}
+    .q-tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.q-tg em{font-style:normal;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:#F3F1EC;color:var(--ink2)}.q-tg em.a{background:var(--amber-tint);color:#9A5200}
+    .q-prc{display:inline-block;padding:4px 9px;border:1px dashed var(--pline);border-radius:8px;white-space:nowrap}
+    .q-pr s{color:var(--ink3);font-weight:500}.q-pr b{font-variant-numeric:tabular-nums}
+    .q-estw{position:relative;display:inline-block}
+    .q-est{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1px var(--pline);font:inherit;font-size:12.5px;font-weight:600;color:var(--ink2);cursor:pointer;border:0;white-space:nowrap}
+    .q-est i{width:8px;height:8px;border-radius:50%;background:var(--c)}.q-est svg{width:13px;height:13px;color:var(--ink3)}
+    .q-pop{position:absolute;top:calc(100% + 4px);left:0;z-index:20;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(23,22,15,.12);padding:6px;min-width:240px}
+    .q-pop-r{left:auto;right:0;min-width:160px}
+    .q-pop button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:8px;background:none;border:0;font:inherit;font-size:13.5px;text-align:left;cursor:pointer;color:var(--ink)}
+    .q-pop button:hover{background:var(--hover)}.q-pop button i{width:9px;height:9px;border-radius:50%;flex:none}.q-pop button span{flex:1}.q-pop button small{display:block;color:var(--ink3);font-size:12px}
+    .q-pop button svg{width:15px;height:15px;color:var(--ink3)}.q-pop button.dn{color:#B91C1C}.q-pop button.dn svg{color:#B91C1C}
+    .q-chs{display:flex;flex-wrap:nowrap;gap:4px}
+    .q-ch{font:inherit;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:999px;border:1px dashed #D6D3CD;background:#fff;color:var(--mute);text-decoration:line-through;cursor:pointer}
+    .q-ch.on{border:1px solid transparent;background:#ECFDF3;color:#15803D;text-decoration:none}
+    .q-acc{white-space:nowrap;text-align:right;width:1%}.q-sm{padding:6px 10px;font-size:12.5px}.q-sm svg{width:14px;height:14px}
+    .q-ed{opacity:0;transition:opacity .12s}.q-pr-row:hover .q-ed,.q-pr-row:focus-within .q-ed{opacity:1}
+    @media(hover:none){.q-ed{opacity:1}}
+    .q-ico{padding:6px}.q-dnt{color:#B91C1C}
+    .q-selb{position:sticky;bottom:12px;z-index:15;display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:12px;padding:10px 12px;box-shadow:0 10px 30px rgba(23,22,15,.12);margin-top:12px}
+    .q-sela{display:flex;gap:6px;flex:1;overflow-x:auto}.q-sela>*{flex:none}
+    .q-rgh{font-size:13px;font-weight:700;color:var(--ink2);margin:14px 2px 8px}.q-rgh span{color:var(--ink3);font-weight:500}
+    .q-card{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;background:none;border:0;border-top:1px solid #F3F1EC;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+    .q-box>.q-card:first-child{border-top:0}.q-card.sel{background:var(--amber-tint2)}
+    .q-cb2{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.q-cb2>b{font-weight:600;line-height:1.3}.q-cb2 small{color:var(--ink3);font-size:12px}.q-cb2 .q-est{align-self:flex-start;cursor:default;margin-top:2px}
+    .q-ck{width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 1.5px var(--pline);display:grid;place-items:center;flex:none}.q-ck.on{background:#DE7C00;box-shadow:none;color:#fff}.q-ck svg{width:14px;height:14px}
+    .q-ovh{align-items:flex-end;justify-content:stretch}
+    .q-hoja{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:18px 16px 22px}.q-hoja h3{margin:0 0 12px;font-size:17px}
+    .q-fot{display:flex;gap:14px;align-items:flex-start}.q-fot img,.q-fot .q-ft0{width:84px;height:84px;border-radius:12px;object-fit:cover;background:#F3F1EC;flex:none;font-size:12px}
+    .q-fot>div{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+    .q-chk{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}.q-chk input{accent-color:#DE7C00;width:16px;height:16px}
+    .q-rec{margin-top:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#FAF9F7}.q-rec>b{display:block;font-size:13px;margin-bottom:8px}
+    .q-tgs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+    .q-tgs button{padding:7px 12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);font-weight:600;font-size:13px;color:var(--ink2);background:#fff;border:0;font-family:inherit;cursor:pointer}
+    .q-tgs button.on{background:var(--amber-tint);box-shadow:inset 0 0 0 1px #F0C37C;color:#9A5200}
+    .q-alg{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink2)}
+    .q-li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #F3F1EC;font-size:13.5px}.q-li small{color:var(--ink3)}
+    .q-sec .q-lnkb{display:inline-block;margin-top:10px;font-size:13px}
+    .q-dz{display:flex;gap:8px;flex-wrap:wrap}
+    .q-spinw{display:grid;place-items:center;padding:60px 0}.q-spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--amber-tint);border-top-color:#DE7C00;animation:qspin .8s linear infinite}@keyframes qspin{to{transform:rotate(360deg)}}
+    @media(max-width:900px){
+      .q .q-dsk{display:none}.q .q-mob{display:inline-flex}.q-dsk-b{display:none}.q-mob-b{display:block}
+      .q-cats{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px 12px;padding:0 16px}
+      .q-selb{position:fixed;left:0;right:0;bottom:0;border-radius:14px 14px 0 0;margin:0;border-left:0;border-top:3px solid var(--amber)}
+      .q-pan{width:100%!important}
+    }
+  `}</style>;
+}
