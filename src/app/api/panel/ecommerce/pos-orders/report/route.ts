@@ -67,6 +67,15 @@ export async function GET(req: NextRequest) {
     return !rp?.brandOrigin;
   });
 
+  // OnlineOrder ya espejados a un PosOrder (externalId "oo-<id>"). Se captura ACÁ,
+  // ANTES de la atribución cruzada: si un pedido 100% de otra marca se descarta abajo
+  // del reporte de este local, su OnlineOrder sigue estando "espejado" y NO debe volver
+  // a entrar como pedido online no espejado (si no, reaparecería como "Pendiente").
+  const mirroredOnlineIds = new Set<string>();
+  for (const o of orders) {
+    if (o.externalId && o.externalId.startsWith("oo-")) mirroredOnlineIds.add(o.externalId.slice(3));
+  }
+
   // ── POS carta compartida: atribución de ventas POR ÍTEM ──────────────────────
   // Un pedido tomado acá puede llevar productos de la carta de OTRO local del dueño
   // (item.menuRestaurantId). Según el toggle del local que toma (crossMenuAttributeToOwner):
@@ -129,10 +138,7 @@ export async function GET(req: NextRequest) {
   // OnlineOrder (ecommerce nativo) que NO están espejados al POS. Para locales SIN
   // Centro de pedidos/POS (ej. Hand Roll) todas sus ventas viven aquí; el espejo usa
   // externalId "oo-<id>", así que excluimos los ya espejados para no duplicar.
-  const mirroredOnlineIds = new Set<string>();
-  for (const o of orders) {
-    if (o.externalId && o.externalId.startsWith("oo-")) mirroredOnlineIds.add(o.externalId.slice(3));
-  }
+  // (mirroredOnlineIds se arma arriba, ANTES de la atribución cruzada.)
   const onlineOrders = await prisma.onlineOrder.findMany({
     where: {
       restaurantId, source: { in: ["ecommerce", "toteat-import"] }, createdAt: { gte: start, lte: end },
