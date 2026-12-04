@@ -1,6 +1,7 @@
 "use client";
 // Reportes v2: piezas compartidas (fechas, datos, gráficos y tablas).
 import { useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { fmt } from "@/components/v2/ui";
 
 // ── Tipos de las APIs de solo lectura /api/panel/reportes-v2 ──
@@ -154,4 +155,38 @@ export function Caja({ t, children, extra, className }: { t: React.ReactNode; ch
 /** Estado vacío honesto: qué falta y dónde se consigue. */
 export function SinDatos({ t, txt, accion }: { t: string; txt: string; accion?: React.ReactNode }) {
   return <div className="q-rp-sd"><b>{t}</b><p>{txt}</p>{accion}</div>;
+}
+
+// ── Tablas ordenables ──
+// Cada columna se ordena con clic en su título; otro clic invierte. Números parten de mayor a menor y
+// textos de la A a la Z. Queda en la dirección (?orden=<col>&dir=asc|desc); los vacíos («—») van al final.
+type SpCtx = { sp: URLSearchParams; setSp: (p: Record<string, string | null>) => void };
+type Col<T> = { v: (x: T) => number | string | null | undefined; txt?: boolean };
+export function ordenTabla<T>(c: SpCtx, filas: T[], cols: Record<string, Col<T>>, def: string) {
+  const q = c.sp.get("orden");
+  const k = q && cols[q] ? q : def;
+  const ini = (key: string) => (cols[key].txt ? "asc" : "desc");
+  const d0 = c.sp.get("dir");
+  const dir: "asc" | "desc" = q === k && (d0 === "asc" || d0 === "desc") ? d0 : ini(k);
+  const col = cols[k];
+  const ordenadas = filas.slice().sort((a, b) => {
+    const x = col.v(a), y = col.v(b);
+    const nx = x == null || x === "", ny = y == null || y === "";
+    if (nx || ny) return nx && ny ? 0 : nx ? 1 : -1;
+    const r = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "es", { numeric: true });
+    return dir === "asc" ? r : -r;
+  });
+  const clic = (key: string) => {
+    const nd = key === k ? (dir === "asc" ? "desc" : "asc") : ini(key);
+    c.setSp({ orden: key === def ? (nd === ini(key) ? null : key) : key, dir: nd === ini(key) ? null : nd });
+  };
+  const th = (id: string, children: React.ReactNode, className?: string) => {
+    const on = id === k;
+    return (
+      <th key={id} className={`q-rp-so${on ? " on" : ""}${className ? " " + className : ""}`} aria-sort={on ? (dir === "asc" ? "ascending" : "descending") : "none"}>
+        <button type="button" onClick={() => clic(id)}>{children}{on ? (dir === "asc" ? <ArrowUp /> : <ArrowDown />) : <ArrowUpDown className="z" />}</button>
+      </th>
+    );
+  };
+  return { filas: ordenadas, th, orden: k, dir };
 }

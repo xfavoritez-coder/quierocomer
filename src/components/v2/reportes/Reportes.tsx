@@ -2,7 +2,7 @@
 // Reportes (diseño nuevo, 004 «Reportes: diseño aprobado…», «pestañas restantes (v51)» y «Delivery y repartidores»).
 // Datos: /api/panel/reportes-v2 (ventas, platos, mesas, delivery, clientes; solo lectura) y
 //        /api/panel/reportes-v2/modulos (menú digital, tienda online, loyalty; solo lectura) + /api/panel/clientes-v2.
-// Direcciones: ?pestana= · ?periodo= · ?desde=&hasta= (personalizado) · ?comparar= · ?canal= · ?orden= (Platos) · ?filtros=1 (hoja en celular).
+// Direcciones: ?pestana= · ?periodo= · ?desde=&hasta= (personalizado) · ?comparar= · ?canal= · ?orden=&dir= (clic en el título de cada columna de las tablas) · ?filtros=1 (hoja en celular).
 // Los valores normales (esta semana, su comparación por defecto, todos los canales, orden por venta) no se escriben.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -10,7 +10,7 @@ import { ChevronDown, Clock, Download, FileSpreadsheet, Printer, SlidersHorizont
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { Btn, Stats, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import {
-  Barras, BarrasH, CANALES, COMPARAR, Caja, Delta, PERIODOS, SinDatos, compararDefecto, diaCorto, diaSem, hoyCL, miles, num, pct, rango, rangoComparar, rangoTxt, useJson,
+  Barras, BarrasH, CANALES, COMPARAR, Caja, Delta, PERIODOS, SinDatos, compararDefecto, diaCorto, diaSem, hoyCL, miles, num, pct, rango, rangoComparar, rangoTxt, useJson, ordenTabla,
   type Agg, type Canal, type MenuRep, type Rango, type Reporte,
 } from "./comun";
 import { ClientesTab, DeliveryTab, FinanzasTab, LoyaltyTab, MenuTab, MesasTab, ResumenTab, SugerenciasTab, TiendaTab, RpOtrosStyles } from "./Pestanas";
@@ -83,7 +83,7 @@ export default function ReportesV2() {
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => { tabsRef.current?.querySelector<HTMLElement>(".on")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [pestana]);
 
-  const ctx: Ctx | null = rid ? { rid, r, cmp, cmpNombre, canal, canalNombre, sp, setSp, hoy: hoyCL(), ir: (p) => setSp({ pestana: p === "resumen" ? null : p, orden: null }), mods } : null;
+  const ctx: Ctx | null = rid ? { rid, r, cmp, cmpNombre, canal, canalNombre, sp, setSp, hoy: hoyCL(), ir: (p) => setSp({ pestana: p === "resumen" ? null : p, orden: null, dir: null }), mods } : null;
   const filtrosActivos = (sp.get("comparar") && sp.get("comparar") !== compararDefecto(periodo)) || !!canal;
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
 
@@ -264,12 +264,18 @@ function Leyenda({ c }: { c: Ctx }) {
 }
 
 function DetalleDias({ c, a, b }: { c: Ctx; a: Agg; b: Agg | null }) {
-  const filas = a.dias.map((d, i) => ({ d, cd: b?.dias[i] })).filter(({ d }) => d.ymd <= c.hoy);
+  const filas0 = a.dias.map((d, i) => ({ d, cd: b?.dias[i] })).filter(({ d }) => d.ymd <= c.hoy);
   const tb = totales(b);
+  const o = ordenTabla(c, filas0, {
+    dia: { v: (x) => x.d.ymd, txt: true }, pedidos: { v: (x) => x.d.pedidos }, ventas: { v: (x) => x.d.ventas },
+    ticket: { v: (x) => (x.d.pedidos ? x.d.ventas / x.d.pedidos : null) }, propinas: { v: (x) => x.d.propinas },
+    vs: { v: (x) => (x.cd && x.cd.ventas > 0 ? x.d.ventas / x.cd.ventas : null) },
+  }, "dia");
+  const filas = o.filas;
   return (
     <Caja t="Detalle por día" extra={<span className="q-rp-sw">Desliza →</span>} className="q-rp-tw">
       <div className="q-rp-sc"><table className="q-rp-t">
-        <thead><tr><th className="fx">Día</th><th>Pedidos</th><th>Ventas</th><th>Ticket</th><th>Propinas</th>{b && <th>vs {c.cmpNombre?.toLowerCase()}</th>}</tr></thead>
+        <thead><tr>{o.th("dia", "Día", "fx")}{o.th("pedidos", "Pedidos")}{o.th("ventas", "Ventas")}{o.th("ticket", "Ticket")}{o.th("propinas", "Propinas")}{b && o.th("vs", `vs ${c.cmpNombre?.toLowerCase()}`)}</tr></thead>
         <tbody>
           {filas.map(({ d, cd }) => (
             <tr key={d.ymd}><td className="fx"><b>{diaSem(d.ymd)}</b> <small>{diaCorto(d.ymd)}</small></td><td>{d.pedidos}</td><td>{fmt(d.ventas)}</td><td>{d.pedidos ? fmt(d.ventas / d.pedidos) : "—"}</td><td>{fmt(d.propinas)}</td>
@@ -287,11 +293,16 @@ const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 function PlatosTab({ c }: { c: Ctx }) {
   const { data, error } = useReporte(c);
   const menu = useMenuRep(c);
-  const orden = c.sp.get("orden") === "vendidos" ? "vendidos" : "venta";
   if (!data) return <Cargando error={error} />;
   const a = data.actual, b = data.comparar;
   const vistas = new Map((menu.data?.vistas || []).map((v) => [norm(v.name), v.vistas]));
-  const filas = a.platos.map((p) => ({ ...p, vistas: vistas.get(norm(p.name)) ?? null })).sort((x, y) => (orden === "vendidos" ? y.qty - x.qty : y.venta - x.venta));
+  // El número del ranking es siempre el lugar por venta; ordenar la tabla no lo cambia.
+  const base = a.platos.map((p) => ({ ...p, vistas: vistas.get(norm(p.name)) ?? null })).sort((x, y) => y.venta - x.venta).map((p, i) => ({ ...p, rk: i + 1 }));
+  const o = ordenTabla(c, base, {
+    plato: { v: (p) => p.name, txt: true }, vendidos: { v: (p) => p.qty }, venta: { v: (p) => p.venta }, margen: { v: () => null },
+    vistas: { v: (p) => p.vistas }, sepiden: { v: (p) => (p.vistas ? p.qty / p.vistas : null) },
+  }, "venta");
+  const filas = o.filas;
   const vendidos = a.platos.reduce((s, p) => s + p.qty, 0);
   const vendidosB = b ? b.platos.reduce((s, p) => s + p.qty, 0) : null;
   const top = [...a.platos].sort((x, y) => y.venta - x.venta)[0];
@@ -306,13 +317,12 @@ function PlatosTab({ c }: { c: Ctx }) {
       { label: "Margen promedio", value: "—", sub: "Falta el costo de las recetas" },
       { label: "Para mirar", value: <span className="q-rp-kt">{mirar ? mirar.name : "—"}</span>, sub: mirar ? `${num(mirar.vistas)} vistas, ${num(Math.round(mirar.pedidos))} pedidos` : menu.data ? "Ningún plato muy visto y poco pedido" : "…" },
     ]} /></div>
-    <Caja t="Ranking de platos" className="q-rp-tw" extra={<div className="q-rp-srt">{[["venta", "Venta"], ["vendidos", "Vendidos"]].map(([k, l]) => <button key={k} className={orden === k ? "on" : ""} onClick={() => c.setSp({ orden: k === "venta" ? null : k })}>{l}</button>)}</div>}>
+    <Caja t="Ranking de platos" className="q-rp-tw" extra={<span className="q-rp-sw">Desliza →</span>}>
       {!filas.length ? <SinDatos t="Sin platos vendidos en este período" txt="Los platos salen de las líneas de cada pedido del punto de venta y de la tienda online." /> : (<>
-        <span className="q-rp-sw sola">Desliza la tabla hacia el lado →</span>
         <div className="q-rp-sc"><table className="q-rp-t">
-          <thead><tr><th className="fx">Plato</th><th>Vendidos</th><th>Venta</th><th>Margen</th><th>Vistas en el menú</th><th>Se piden</th></tr></thead>
-          <tbody>{filas.slice(0, 100).map((p, i) => (
-            <tr key={p.name}><td className="fx"><span className="q-rp-rk">{i + 1}</span><b>{p.name}</b></td><td>{num(Math.round(p.qty * 10) / 10)}</td><td>{fmt(p.venta)}</td>
+          <thead><tr>{o.th("plato", "Plato", "fx")}{o.th("vendidos", "Vendidos")}{o.th("venta", "Venta")}{o.th("margen", "Margen")}{o.th("vistas", "Vistas en el menú")}{o.th("sepiden", "Se piden")}</tr></thead>
+          <tbody>{filas.slice(0, 100).map((p) => (
+            <tr key={p.name}><td className="fx"><span className="q-rp-rk">{p.rk}</span><b>{p.name}</b></td><td>{num(Math.round(p.qty * 10) / 10)}</td><td>{fmt(p.venta)}</td>
               <td><span className="q-rp-mg">—</span></td><td>{p.vistas == null ? "—" : num(p.vistas)}</td><td>{p.vistas ? `${Math.min(100, Math.round((p.qty / p.vistas) * 100))}%` : "—"}</td></tr>
           ))}</tbody>
         </table></div>
@@ -395,16 +405,21 @@ function RpStyles() {
     .q-rp-t th{font:600 11px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--mute);text-align:right;padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap;background:#fff}
     .q-rp-t td{text-align:right;padding:10px 14px;border-top:1px solid #F3F1EC;font-variant-numeric:tabular-nums;white-space:nowrap;background:#fff}
     .q-rp-t tbody tr:first-child td{border-top:0}
-    .q-rp-t .fx{text-align:left;position:sticky;left:0;z-index:1}
+    .q-rp-t .fx{text-align:left}
+    .q-rp-t th.q-rp-so{padding:0}
+    .q-rp-so button{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;gap:5px;width:100%;padding:10px 14px;cursor:pointer;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;white-space:nowrap}
+    .q-rp-so.fx button{justify-content:flex-start}
+    .q-rp-so button:hover{color:var(--ink)}
+    .q-rp-so button:focus-visible{outline:2px solid var(--amber);outline-offset:-2px;border-radius:6px}
+    .q-rp-so svg{width:13px;height:13px;flex:none}
+    .q-rp-so svg.z{opacity:.35}
+    .q-rp-so button:hover svg.z{opacity:.7}
+    .q-rp-so.on{color:var(--ink)}.q-rp-so.on svg{color:var(--amber)}
     .q-rp-t td.fx small{color:var(--mute);margin-left:4px}
     .q-rp-t tr.tot td{background:#FAF9F7;font-weight:700;border-top:1px solid var(--line)}
     .q-rp-rk{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#F5F3EF;color:var(--ink3);font-size:11.5px;font-weight:700;margin-right:10px}
     .q-rp-mg{display:inline-block;padding:2px 9px;border-radius:999px;background:#F5F5F4;color:var(--mute);font-weight:600;font-size:12px}
     .q-rp-sw{display:none;font-size:12px;color:var(--mute)}
-    .q-rp-sw.sola{padding:0 18px 8px}
-    .q-rp-srt{display:flex;gap:6px}
-    .q-rp-srt button{padding:6px 12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff;font-weight:600;font-size:12.5px;color:var(--ink2)}
-    .q-rp-srt button.on{box-shadow:inset 0 0 0 1.5px var(--amber);color:var(--ink)}
     .q-rp-nota{font-size:12.5px;color:var(--ink3);margin:2px 2px 14px;line-height:1.5}
     .q-rp-sd{padding:6px 18px 4px}.q-rp-sd b{display:block;font-size:14.5px;margin-bottom:4px}.q-rp-sd p{margin:0 0 10px;color:var(--ink3);font-size:13.5px;line-height:1.5}
     .q-rp-load{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.q-rp-load i{height:84px;border-radius:12px;background:linear-gradient(90deg,#F3F1EC,#FAF9F7,#F3F1EC);background-size:200% 100%;animation:qrpl 1.2s infinite}
@@ -427,7 +442,6 @@ function RpStyles() {
       .q-rp-val{font-size:10px}
       .q-rp-cols{gap:3px}
       .q-rp-sw{display:inline}
-      .q-rp-t .fx{box-shadow:6px 0 8px -6px rgba(23,22,15,.18)}
       .q-rp-bh>div{grid-template-columns:minmax(96px,42%) 1fr auto}
       .q-rp-load{grid-template-columns:1fr 1fr}
     }

@@ -173,7 +173,7 @@ export default function MiCartaV2() {
     <div className="q" onClick={() => { setMenuEst(null); setMenuMas(null); }}>
       <V2Styles /><Styles />
       <div className="q-hd">
-        <div><h1>Mi carta</h1>
+        <div><h1>Productos</h1>
           <p className="q-lead">{prods.length} productos<span className="q-dsk"> · {catsUsadas.length} categorías</span>{agotados > 0 && <> · <button type="button" className="q-lnkb" onClick={() => { setF("estado", "agotados", "todos"); setEstado("agotados"); }}>{agotados} {agotados === 1 ? "agotado" : "agotados"}</button></>}</p></div>
         <div className="q-hd-a"><Btn onClick={imp.abrir} className="q-dsk">Importar carta</Btn><Btn kind="pri" onClick={nuevo}><Plus /><span className="q-dsk">Nuevo producto</span><span className="q-mob">Nuevo</span></Btn></div>
       </div>

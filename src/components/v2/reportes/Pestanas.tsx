@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { Stats, fmt } from "@/components/v2/ui";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
-import { Barras, BarrasH, Caja, Delta, SinDatos, diaSem, hoyCL, num, pct, rango, rangoComparar, useJson, type LoyRep, type TiendaRep } from "./comun";
+import { Barras, BarrasH, Caja, Delta, SinDatos, diaSem, hoyCL, num, pct, rango, rangoComparar, useJson, ordenTabla, type LoyRep, type TiendaRep } from "./comun";
 import { Cargando, totales, useMenuRep, useReporte, type Ctx } from "./Reportes";
 
 const pc = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
@@ -64,6 +64,10 @@ export function ClientesTab({ c }: { c: Ctx }) {
   if (!data || !data.clientes) return <Cargando error={error} />;
   const cl = data.clientes;
   const cuenta = (e: string) => (est.data ? est.data.clientes.filter((x) => x.estado === e).length : null);
+  const o = ordenTabla(c, cl.top, {
+    cliente: { v: (x) => x.nombre, txt: true }, pedidos: { v: (x) => x.pedidos }, gastado: { v: (x) => x.gastado },
+    ultima: { v: (x) => x.ultima }, canal: { v: (x) => x.canal, txt: true },
+  }, "gastado");
   return (<>
     <div className="q-rp-k4"><Stats items={[
       { label: "Compraron", value: num(cl.compradores), sub: cl.sinIdentificar ? `+ ${num(cl.sinIdentificar)} ventas sin datos` : "clientes identificados" },
@@ -71,6 +75,7 @@ export function ClientesTab({ c }: { c: Ctx }) {
       { label: "Vuelven", value: cl.compradores ? `${pc(cl.vuelven, cl.compradores)}%` : "—", sub: "ya habían comprado o repitieron" },
       { label: "En riesgo", value: cuenta("riesgo") == null ? "…" : num(cuenta("riesgo") as number), tone: cuenta("riesgo") ? "warn" : undefined, sub: "no vuelven hace rato" },
     ]} /></div>
+    <NuevosRecurrentes c={c} />
     <div className="q-rp-g2">
       <Caja t="De dónde llegan los nuevos"><BarrasH fmtV={(n) => num(n)} rows={cl.nuevosPorCanal.map((x) => ({ k: x.key, label: x.label, v: x.n }))} vacio="No hubo clientes nuevos identificados" /></Caja>
       <Caja t="Cómo están tus clientes" extra={<Link className="q-rp-ver" href="/panel/clientes">Ver la lista →</Link>}>
@@ -84,12 +89,53 @@ export function ClientesTab({ c }: { c: Ctx }) {
     <Caja t="Los que más compran" className="q-rp-tw" extra={<span className="q-rp-sw">Desliza →</span>}>
       {!cl.top.length ? <SinDatos t="Sin compradores identificados" txt="Aparecen cuando el pedido tiene correo o teléfono." /> : (
         <div className="q-rp-sc"><table className="q-rp-t">
-          <thead><tr><th className="fx">Cliente</th><th>Pedidos</th><th>Gastado</th><th>Última vez</th><th>Por dónde</th></tr></thead>
-          <tbody>{cl.top.map((x, i) => <tr key={i}><td className="fx"><b>{x.nombre}</b></td><td>{x.pedidos}</td><td>{fmt(x.gastado)}</td><td>{diaSem(x.ultima.slice(0, 10))}</td><td>{x.canal}</td></tr>)}</tbody>
+          <thead><tr>{o.th("cliente", "Cliente", "fx")}{o.th("pedidos", "Pedidos")}{o.th("gastado", "Gastado")}{o.th("ultima", "Última vez")}{o.th("canal", "Por dónde")}</tr></thead>
+          <tbody>{o.filas.map((x, i) => <tr key={i}><td className="fx"><b>{x.nombre}</b></td><td>{x.pedidos}</td><td>{fmt(x.gastado)}</td><td>{diaSem(x.ultima.slice(0, 10))}</td><td>{x.canal}</td></tr>)}</tbody>
         </table></div>
       )}
     </Caja>
   </>);
+}
+
+// Nuevos vs recurrentes (venía de POS › Reportes › Clientes). API existente /api/panel/ecommerce/pos-orders/clients/chart,
+// que trabaja con rangos hacia atrás desde hoy; por eso tiene su propio selector (?serie=7d|30d|90d|365d, 30d no se escribe).
+type Bucket = { date: string; label: string; newClients: number; recurringClients: number };
+const SERIES: [string, string][] = [["7d", "7 días"], ["30d", "30 días"], ["90d", "90 días"], ["365d", "1 año"]];
+function NuevosRecurrentes({ c }: { c: Ctx }) {
+  const serie = SERIES.some((x) => x[0] === c.sp.get("serie")) ? (c.sp.get("serie") as string) : "30d";
+  const { data, error } = useJson<{ buckets: Bucket[]; gran: string }>(`/api/panel/ecommerce/pos-orders/clients/chart?restaurantId=${c.rid}&range=${serie}`);
+  const bs = data?.buckets || [];
+  const nuevos = bs.reduce((s, b) => s + b.newClients, 0), rec = bs.reduce((s, b) => s + b.recurringClients, 0);
+  const max = Math.max(1, ...bs.map((b) => b.newClients + b.recurringClients));
+  const cada = bs.length <= 12 ? 1 : bs.length <= 31 ? 5 : 4;
+  return (
+    <Caja t="Nuevos vs recurrentes" extra={<div className="q-rp-ser">{SERIES.map(([k, l]) => <button key={k} className={serie === k ? "on" : ""} onClick={() => c.setSp({ serie: k === "30d" ? null : k })}>{l}</button>)}</div>}>
+      <div className="q-rp-nrl">
+        <span><i className="n" />Nuevos <b>{data ? num(nuevos) : "…"}</b></span>
+        <span><i className="r" />Recurrentes <b>{data ? num(rec) : "…"}</b></span>
+        <small>{data && nuevos + rec ? `${Math.round((rec / (nuevos + rec)) * 100)}% ya te había comprado` : ""}</small>
+      </div>
+      {error ? <SinDatos t="No se pudo cargar" txt={error} /> : !data ? <div className="q-rp-nr q-rp-nrv" /> : !(nuevos + rec) ? (
+        <SinDatos t="Sin clientes identificados en este rango" txt="Se cuentan los pedidos con correo o teléfono. Nuevo = su primer pedido cayó en esa barra; recurrente = ya había comprado antes." />
+      ) : (
+        <div className="q-rp-nr" role="img" aria-label={`Nuevos vs recurrentes: ${nuevos} nuevos y ${rec} recurrentes`}>
+          {bs.map((b, i) => {
+            const t = b.newClients + b.recurringClients;
+            return (
+              <div key={b.date} className="q-rp-nrc" tabIndex={t ? 0 : undefined}>
+                {t > 0 && <div className="q-rp-tip"><b>{b.label}</b><br />{b.newClients} nuevos · {b.recurringClients} recurrentes</div>}
+                <div className="q-rp-nrs" style={{ height: `${(t / max) * 100}%` }}>
+                  {b.newClients > 0 && <i className="n" style={{ flexGrow: b.newClients }} />}
+                  {b.recurringClients > 0 && <i className="r" style={{ flexGrow: b.recurringClients }} />}
+                </div>
+                <em>{i % cada === 0 ? b.label : ""}</em>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Caja>
+  );
 }
 
 // ── Delivery y repartidores ────────────────────────────────────────────
@@ -143,15 +189,26 @@ export function MesasTab({ c }: { c: Ctx }) {
         <Barras aria="Mesas abiertas por hora" data={horas.map((h) => ({ k: String(h.hora), label: `${h.hora}h`, v: h.mesas, tip: <><b>{h.hora}:00 a {h.hora + 1}:00</b><br />{h.mesas} mesas abiertas</> }))} />
       )}
     </Caja>
+    <TablaGarzones c={c} g={m.garzones} />
+  </>);
+}
+
+function TablaGarzones({ c, g: lista }: { c: Ctx; g: { nombre: string; mesas: number; venta: number; comensales: number; propinas: number }[] }) {
+  const o = ordenTabla(c, lista, {
+    garzon: { v: (g) => g.nombre, txt: true }, mesas: { v: (g) => g.mesas }, venta: { v: (g) => g.venta },
+    persona: { v: (g) => (g.comensales ? g.venta / g.comensales : null) }, propina: { v: (g) => (g.venta ? g.propinas / g.venta : null) },
+  }, "venta");
+  const m = { garzones: o.filas };
+  return (
     <Caja t="Garzones" className="q-rp-tw" extra={<span className="q-rp-sw">Desliza →</span>}>
       {!m.garzones.length ? <SinDatos t="Sin garzón en las mesas" txt="Aparece cuando la mesa se abre con garzón en el punto de venta." /> : (
         <div className="q-rp-sc"><table className="q-rp-t">
-          <thead><tr><th className="fx">Garzón</th><th>Mesas</th><th>Venta</th><th>Por persona</th><th>% propina</th></tr></thead>
+          <thead><tr>{o.th("garzon", "Garzón", "fx")}{o.th("mesas", "Mesas")}{o.th("venta", "Venta")}{o.th("persona", "Por persona")}{o.th("propina", "% propina")}</tr></thead>
           <tbody>{m.garzones.map((g) => <tr key={g.nombre}><td className="fx"><b>{g.nombre}</b></td><td>{g.mesas}</td><td>{fmt(g.venta)}</td><td>{g.comensales ? fmt(g.venta / g.comensales) : "—"}</td><td>{g.venta ? `${(Math.round((g.propinas / g.venta) * 1000) / 10).toLocaleString("es-CL")}%` : "—"}</td></tr>)}</tbody>
         </table></div>
       )}
     </Caja>
-  </>);
+  );
 }
 
 // ── Menú digital ────────────────────────────────────────────────────────
@@ -333,6 +390,22 @@ export function SugerenciasTab({ c }: { c: Ctx }) {
 
 export function RpOtrosStyles() {
   return <style>{`
+    .q-rp-ser{display:flex;gap:4px;flex-wrap:wrap}
+    .q-rp-ser button{padding:5px 11px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff;font-weight:600;font-size:12.5px;color:var(--ink2);white-space:nowrap}
+    .q-rp-ser button.on{box-shadow:inset 0 0 0 1.5px var(--amber);color:var(--ink)}
+    .q-rp-nrl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:0 18px 12px;font-size:13px;color:var(--ink3)}
+    .q-rp-nrl span{display:inline-flex;align-items:center;gap:6px}.q-rp-nrl b{color:var(--ink);font-variant-numeric:tabular-nums}
+    .q-rp-nrl small{font-size:12.5px}
+    .q-rp-nrl i,.q-rp-nrs i{display:block;background:#DE7C00}.q-rp-nrl i{width:10px;height:10px;border-radius:3px}
+    .q-rp-nrl i.r,.q-rp-nrs i.r{background:#0D9488}
+    .q-rp-nr{display:flex;align-items:flex-end;gap:3px;height:170px;margin:0 18px 34px;border-bottom:1px solid var(--line)}
+    .q-rp-nrv{background:linear-gradient(90deg,#F3F1EC,#FAF9F7,#F3F1EC);background-size:200% 100%;animation:qrpl 1.2s infinite;border-radius:10px;border:0}
+    .q-rp-nrc{position:relative;flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;outline:none}
+    .q-rp-nrs{display:flex;flex-direction:column;gap:2px;width:min(26px,80%);min-height:0}
+    .q-rp-nrs i{flex-basis:0;min-height:2px}.q-rp-nrs i:first-child{border-radius:4px 4px 0 0}
+    .q-rp-nrc em{position:absolute;top:calc(100% + 6px);font-style:normal;font-size:11px;color:var(--ink3);white-space:nowrap}
+    .q-rp-nrc:hover .q-rp-tip,.q-rp-nrc:focus .q-rp-tip{display:block}
+    .q-rp-nrc:hover .q-rp-nrs{opacity:.85}
     .q .q-rp-ver{color:var(--amber-press);font-weight:600;font-size:13px;text-decoration:none;white-space:nowrap}
     .q-rp-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:18px 20px}
     .q-rp-hero small{display:block;font-size:13px;font-weight:600;color:var(--ink3)}
