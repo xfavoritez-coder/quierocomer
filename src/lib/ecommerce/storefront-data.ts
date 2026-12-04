@@ -5,7 +5,7 @@
 // ═══════════════════════════════════════════════════════════
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { ocultosEnCanal } from "@/lib/carta/canales";
+import { ocultosEnCanal, preciosEnCanal } from "@/lib/carta/canales";
 import { parseDeliveryZones, parseDeliveryConfig, type DeliveryZone, type DeliveryConfig } from "@/lib/ecommerce/delivery";
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
@@ -136,22 +136,45 @@ export interface StorefrontData {
 // Extraído para compartir la MISMA lógica entre la carga completa del catálogo
 // (cacheada) y la capa "en vivo" (loadEcommerceLive), y que no diverjan.
 type ActiveHHs = ReturnType<typeof activeHappyHours>;
+// precioCanal (Mi carta › Tabla de precios, ProductoCanal.precio de «tienda» o «pos»): si existe,
+// REEMPLAZA a d.price como precio regular y todo lo demás se calcula sobre él:
+//  - discountPrice (precio fijo de oferta): solo se aplica si es menor que el precio del canal (gana el menor).
+//  - Happy hour: % y monto fijo se descuentan del precio del canal; precio fijo solo si es menor (bestHappyHourPrice).
+//  - Precio exclusivo app (appPrice): sigue mandando en la app (es más específico que el canal).
+// Sin precioCanal (null/undefined) el resultado es EXACTAMENTE el de siempre.
+// OJO: el checkout (/api/ecommerce/checkout) replica esta misma regla; si cambias una, cambia la otra.
 export function dishEffectivePricing(
   d: { id: string; categoryId: string; price: number; discountPrice: number | null; appPrice?: number | null },
   activeHHs: ActiveHHs,
   fromApp?: boolean,
+  precioCanal?: number | null,
 ): { price: number; original_price: number | null; is_happy_hour: boolean } {
+  const regular = precioCanal != null && precioCanal > 0 ? precioCanal : d.price;
   // Precio exclusivo en la app: si existe y la visita viene de la app, ES el precio
   // (reemplaza oferta/happy hour). Se muestra el precio normal tachado si es menor.
   if (fromApp === true && d.appPrice != null && d.appPrice > 0) {
-    return { price: d.appPrice, original_price: d.appPrice < d.price ? d.price : null, is_happy_hour: false };
+    return { price: d.appPrice, original_price: d.appPrice < regular ? regular : null, is_happy_hour: false };
   }
   // discountPrice = oferta (menor). Happy hour (si activo) compite: gana el menor.
-  const offer = d.discountPrice != null && d.discountPrice > 0 && d.discountPrice < d.price ? d.discountPrice : null;
-  const hhPrice = activeHHs.length ? bestHappyHourPrice({ id: d.id, categoryId: d.categoryId, price: d.price }, activeHHs) : null;
-  const effective = Math.min(offer ?? d.price, hhPrice ?? d.price);
-  const hasOffer = effective < d.price;
-  return { price: hasOffer ? effective : d.price, original_price: hasOffer ? d.price : null, is_happy_hour: hhPrice != null };
+  const offer = d.discountPrice != null && d.discountPrice > 0 && d.discountPrice < regular ? d.discountPrice : null;
+  const hhPrice = activeHHs.length ? bestHappyHourPrice({ id: d.id, categoryId: d.categoryId, price: regular }, activeHHs) : null;
+  const effective = Math.min(offer ?? regular, hhPrice ?? regular);
+  const hasOffer = effective < regular;
+  return { price: hasOffer ? effective : regular, original_price: hasOffer ? regular : null, is_happy_hour: hhPrice != null };
+}
+/** Precio a mostrar cuando hay una oferta (Promotion) activa con promoPrice.
+ *  Sin precio de canal: igual que siempre (manda el promoPrice, tachado originalPrice o el precio base).
+ *  Con precio de canal: el promoPrice es un precio fijo → gana el menor entre él y el precio del canal
+ *  (ya con oferta/happy hour); el tachado es el precio del canal. */
+function promoPricing(
+  promo: { promoPrice: number | null; originalPrice: number | null } | null | undefined,
+  pricing: { price: number; original_price: number | null; is_happy_hour: boolean },
+  precioBase: number,
+  precioCanal: number | null,
+): { price: number; original_price: number | null; is_happy_hour: boolean } {
+  if (promo?.promoPrice == null) return pricing;
+  if (precioCanal == null || !(precioCanal > 0)) return { price: promo.promoPrice, original_price: promo.originalPrice ?? precioBase, is_happy_hour: false };
+  return promo.promoPrice < pricing.price ? { price: promo.promoPrice, original_price: precioCanal, is_happy_hour: false } : pricing;
 }
 export function dishSoldOut(d: { soldOut: boolean | null; stockCountdown: number | null }): boolean {
   return d.soldOut === true || (d.stockCountdown != null && d.stockCountdown <= 0);
@@ -247,6 +270,10 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
   // 004 · Mi carta «Se ve en»: productos apagados en este canal (POS, tienda o Uber).
   // Si la tabla aún no existe devuelve vacío y no oculta nada.
   const ocultosCanal = includeHidden ? new Set<string>() : await ocultosEnCanal(restaurant.id, forPos ? "pos" : opts?.canal === "uber" ? "uber" : "tienda");
+  // Tabla de precios: precio propio del canal (POS o tienda). Uber NO (usa Dish.uberEatsPrice en lib/ubereats/menu.ts,
+  // con el precio base como respaldo) ni la gestión de carta (includeHidden: se editan precios base).
+  // Sin filas con precio → Map vacío → mismos precios de siempre.
+  const preciosCanal = includeHidden || opts?.canal === "uber" ? new Map<string, number>() : await preciosEnCanal(restaurant.id, forPos ? "pos" : "tienda");
 
   // Happy hours activos ahora para el canal ecommerce (puede haber varios a la
   // vez; cada producto toma el mejor). No se aplica en modo gestión de carta.
@@ -327,14 +354,13 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
     storeCategories.push({ id: cat.id, name: cat.name, position: cat.position });
     for (const d of visibleDishes) {
       // Precio/oferta/happy hour vigentes (lógica compartida con loadEcommerceLive).
-      const pricing = dishEffectivePricing(d, activeHHs, fromApp);
+      const precioCanal = preciosCanal.get(d.id) ?? null;
+      const pricing = dishEffectivePricing(d, activeHHs, fromApp, precioCanal);
       const activePromo = promoByDishId.get(d.id);
 
       // Override de nombre y precio si hay una oferta activa hoy
       const displayName = activePromo?.promoName || d.name;
-      const displayPricing = activePromo?.promoPrice != null
-        ? { price: activePromo.promoPrice, original_price: activePromo.originalPrice ?? d.price, is_happy_hour: false }
-        : pricing;
+      const displayPricing = promoPricing(activePromo, pricing, d.price, precioCanal);
 
       // Aplanar los grupos de modificadores de todas las plantillas del plato.
       const optionGroups: StoreOptionGroup[] = [];
@@ -574,12 +600,14 @@ export async function loadEcommerceLive(key: string, opts?: { fromApp?: boolean 
   const promoByDishIdLive = new Map<string, { id: string; promoName: string | null; promoPrice: number | null; originalPrice: number | null; daysOfWeek: number[] }>();
   for (const p of livePromos) promoByDishIdLive.set(p.dishId, p);
 
+  // Precio propio de la tienda (Tabla de precios). Vacío → precios de siempre.
+  const preciosTienda = await preciosEnCanal(r.id, "tienda");
+
   const products: StorefrontLive["products"] = {};
   for (const c of r.categories) for (const d of c.dishes) {
     const promo = promoByDishIdLive.get(d.id);
-    const pricing = promo?.promoPrice != null
-      ? { price: promo.promoPrice, original_price: promo.originalPrice ?? d.price, is_happy_hour: false }
-      : dishEffectivePricing(d, activeHHs, fromApp);
+    const precioCanal = preciosTienda.get(d.id) ?? null;
+    const pricing = promoPricing(promo, dishEffectivePricing(d, activeHHs, fromApp, precioCanal), d.price, precioCanal);
     products[d.id] = { ...pricing, is_sold_out: dishSoldOut(d), promo_name: promo?.promoName ?? null, promo_id: promo?.id ?? null, daily_badge: promo != null && (promo.daysOfWeek?.length ?? 0) > 0 };
   }
   return { openStatus: avail.openStatus, deliveryEnabled: avail.deliveryEnabled, pickupEnabled: avail.pickupEnabled, products };

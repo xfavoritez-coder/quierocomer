@@ -22,6 +22,7 @@ import { nextOrderNumber } from "@/lib/ecommerce/orderNumber";
 import { parseHours, resolveAvailability } from "@/lib/ecommerce/hours";
 import { activeHappyHours, bestHappyHourPrice, appliesToChannel } from "@/lib/happyHour";
 import { validateScheduledFor, parseWaitMinutes } from "@/lib/ecommerce/scheduling";
+import { preciosEnCanal, precioRegular } from "@/lib/carta/canales";
 
 export const runtime = "nodejs";
 
@@ -160,15 +161,19 @@ export async function POST(req: NextRequest) {
     // Happy hours activos ahora (canal ecommerce): pueden ser varios; cada
     // producto toma el mejor precio. Compiten con la oferta; se cobra el menor.
     const activeHHs = activeHappyHours((restaurant.happyHours as any[]).filter((h) => appliesToChannel(h, "ecommerce")));
+    // Precio propio de la tienda (Mi carta › Tabla de precios, ProductoCanal.precio canal «tienda»): reemplaza a
+    // d.price como precio regular, igual que en el storefront (dishEffectivePricing). Sin filas → Map vacío → como siempre.
+    const preciosTienda = await preciosEnCanal(restaurant.id, "tienda");
     const dishMap = new Map<string, { base: number; opt: Map<string, number> }>();
     for (const d of dishes) {
-      const offer = d.discountPrice != null && d.discountPrice > 0 && d.discountPrice < d.price ? d.discountPrice : null;
-      const hhPrice = activeHHs.length ? bestHappyHourPrice({ id: d.id, categoryId: d.categoryId, price: d.price }, activeHHs) : null;
+      const regular = precioRegular(d.id, d.price, preciosTienda);
+      const offer = d.discountPrice != null && d.discountPrice > 0 && d.discountPrice < regular ? d.discountPrice : null;
+      const hhPrice = activeHHs.length ? bestHappyHourPrice({ id: d.id, categoryId: d.categoryId, price: regular }, activeHHs) : null;
       // Precio exclusivo app: si la request viene de la app y el plato lo tiene, ES
       // el precio (reemplaza oferta/HH). Debe coincidir con dishEffectivePricing.
       const base = (fromApp === true && d.appPrice != null && d.appPrice > 0)
         ? d.appPrice
-        : Math.min(offer ?? d.price, hhPrice ?? d.price);
+        : Math.min(offer ?? regular, hhPrice ?? regular);
       const opt = new Map<string, number>();
       for (const t of d.modifierTemplates) for (const g of t.groups) for (const o of g.options) opt.set(o.id, o.priceAdjustment || 0);
       dishMap.set(d.id, { base, opt });

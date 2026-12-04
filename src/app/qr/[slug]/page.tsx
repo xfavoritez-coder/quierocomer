@@ -4,6 +4,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { unstable_cache } from "next/cache";
 import { getRestaurantBySlug } from "@/lib/qr/queries/getRestaurant";
+import { conPrecioCanal } from "@/lib/carta/canales";
 import {
   getTimeOfDay,
   getWeatherCondition,
@@ -111,11 +112,13 @@ export default async function CartaPage({
   }
 
   // Run restaurant fetch (with translations) and weather check in parallel
-  const [restaurant, weather] = await Promise.all([
+  const [restaurantCache, weather] = await Promise.all([
     getCachedRestaurant(slug, lang),
     getWeatherCondition(),
   ]);
-  if (!restaurant) return notFound();
+  if (!restaurantCache) return notFound();
+  // Mi carta › Tabla de precios: precio propio del Menú digital (vacío = precio base, misma lista de siempre).
+  const restaurant = { ...restaurantCache, dishes: conPrecioCanal(restaurantCache.dishes, restaurantCache._preciosCanal?.menu) };
 
   // Verificar si el menú está activo (plan vigente)
   const _r = restaurant as any;

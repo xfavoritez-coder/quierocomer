@@ -9,12 +9,13 @@ import Link from "next/link";
 import {
   Home, UtensilsCrossed, BarChart3, Receipt, Bike, MessageCircle, Store, QrCode, Smartphone,
   Users, Gift, Package, TrendingUp, Settings, CreditCard, HelpCircle, ChevronRight, ChevronDown,
-  Search, Menu as MenuIcon, X, LogOut, User, ExternalLink, Check, Shield, Undo2, Plus,
+  Search, Menu as MenuIcon, X, LogOut, User, ExternalLink, Check, Shield, Undo2, Plus, PanelLeft,
 } from "lucide-react";
 import { MODS, usable, type LoyaltyInfo } from "@/components/v2/modulos/catalogo";
 import { buildNav, type NavSection } from "./AdminLayoutOwner";
 import { usePanelLang } from "@/lib/i18n/panel";
 import { setUiVersion } from "@/lib/admin/uiVersion";
+import AvisoDisenoNuevo from "@/components/v2/AvisoDisenoNuevo";
 
 interface Restaurant { id: string; name: string; slug: string; logoUrl?: string | null; plan?: string; hasToteat?: boolean; profileType?: string; branchName?: string | null }
 
@@ -139,7 +140,6 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
           { label: "Ofertas", href: `${base}/menus?tab=ofertas` },
           { label: "Tabla de precios", href: `${base}/menus?tab=precios` },
         ] : []),
-        ...(has(carta, "/menus?tab=multimenu") ? [{ label: "Multi-carta", href: `${base}/menus?tab=multimenu` }] : []),
         ...(has(by["mi-carta"], "/menus") ? [{ label: "Horarios especiales", href: `${base}/menus?tab=horarios` }] : []),
       ]),
       g("reportes", "Reportes", BarChart3, has(carta, "/analytics") ? [{ label: "Reportes", href: `${base}/analytics` }] : []),
@@ -151,7 +151,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
     { sec: "Canales de venta", groups: clean([
       g("whatsapp", "Pedidos WhatsApp", MessageCircle, items(by["ordering"])),
       g("tienda", "Tienda online", Store, items(by["ecommerce"])),
-      g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/menus?tab=multimenu"].includes(r))),
+      // Multi-carta va aquí (dueño, dic 2026: «esa función es para el menú digital»); Valoraciones vive en Clientes › Satisfacción y reseñas.
+      g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)),
       g("app", "App", Smartphone, items(by["app"])),
     ]) },
     { sec: "Clientes", groups: clean([
@@ -179,7 +180,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
 
 const pathOf = (href: string) => href.split("?")[0];
 
-export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId, setSelectedRestaurant, logout, basePath = "/panel", activePlan, hasLoyalty, role, children }: Props) {
+export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId, setSelectedRestaurant, logout, basePath = "/panel", activePlan, isDemo, hasLoyalty, role, children }: Props) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const tabActual = searchParams?.get("tab") || "";
@@ -244,6 +245,25 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
   const [mob, setMob] = useState(false);
   useEffect(() => { setMob(false); }, [pathname]);
 
+  // Menú a íconos («[» o el botón de la cabecera) y títulos de sección contraídos (004 «Menú completo final»).
+  // Se recuerda por persona en este navegador.
+  const [col, setCol] = useState(false);
+  const [gcol, setGcol] = useState<string[]>([]);
+  useEffect(() => {
+    try { const v = JSON.parse(localStorage.getItem("qc_v2_menu") || "null"); if (v) { setCol(!!v.col); setGcol(Array.isArray(v.gcol) ? v.gcol : []); } } catch {}
+  }, []);
+  const guardarMenu = (c: boolean, g: string[]) => { try { localStorage.setItem("qc_v2_menu", JSON.stringify({ col: c, gcol: g })); } catch {} };
+  const toggleCol = () => setCol((c) => { guardarMenu(!c, gcol); return !c; });
+  const toggleSec = (n: string) => setGcol((g) => { const ng = g.includes(n) ? g.filter((x) => x !== n) : [...g, n]; guardarMenu(col, ng); return ng; });
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.key !== "[" || e.ctrlKey || e.metaKey || e.altKey || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
+      toggleCol();
+    };
+    window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
+  });
+
   // Buscador (Ctrl K)
   const [q, setQ] = useState<string | null>(null);
   useEffect(() => {
@@ -269,6 +289,9 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
     document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h);
   }, [locOpen]);
   const [meOpen, setMeOpen] = useState(false);
+  const multi = restaurants.length > 1;
+  // Debajo del nombre del local: la sucursal (Tienda online › Configuración) o, si no tiene, la comuna del local.
+  const lugar = (r: any): string => (r?.branchName || r?.commune || "").toString();
 
   const ini = (s?: string) => (s || "?").split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   const roleLabel = role === "OWNER" ? "Dueño" : role === "ADMIN" ? "Administrador" : role === "SUPERADMIN" ? "Superadmin" : "Equipo";
@@ -277,7 +300,33 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
     ? <img src={r.logoUrl} alt="" className="v2-logo" style={{ width: size, height: size }} />
     : <span className="v2-logo v2-logo-i" style={{ width: size, height: size, fontSize: size * .4 }}>{ini(r?.name)}</span>;
 
+  // ↗ «Ver como cliente» (004): al lado de Tienda online, Menú digital y Loyalty abre su link real en otra pestaña.
+  const slugSel = selected?.slug;
+  const EXT: Record<string, [string, string]> = slugSel ? {
+    tienda: [`/ecommerce/${slugSel}`, "Ver tu tienda como la ve tu cliente (se abre en otra pestaña)"],
+    menudig: [`/qr/${slugSel}`, "Ver tu menú digital como lo ve tu cliente (se abre en otra pestaña)"],
+    loyalty: [`/fidelidad/${slugSel}`, "Ver tu tarjeta de Loyalty como la ve tu cliente (se abre en otra pestaña)"],
+  } : {};
   const GroupRow = ({ gr }: { gr: V2Group }) => {
+    if (col && !mob) {
+      // Menú a íconos: cada grupo es un ícono que lleva a su primera sección (o a la activa).
+      const Icon = gr.icon;
+      const isOn = activeGroup?.id === gr.id;
+      const it = isOn && activeItem ? activeItem : gr.items[0];
+      return it.external
+        ? <a className={`v2-it v2-ic${isOn ? " on" : ""}`} href={it.href} target="_blank" rel="noopener noreferrer" title={gr.label}><Icon className="i" /></a>
+        : <Link className={`v2-it v2-ic${isOn ? " on" : ""}${gr.locked ? " v2-lock" : ""}`} href={it.href} title={gr.label}><Icon className="i" /></Link>;
+    }
+    const ext = !gr.locked ? EXT[gr.id] : undefined;
+    if (ext) return (
+      <div className={`v2-itw${gr.items.length === 1 ? " sg" : ""}`}>
+        <GroupRowBase gr={gr} />
+        <a className="v2-ext" href={ext[0]} target="_blank" rel="noopener noreferrer" title={ext[1]} aria-label={ext[1]}><ExternalLink /></a>
+      </div>
+    );
+    return <GroupRowBase gr={gr} />;
+  };
+  const GroupRowBase = ({ gr }: { gr: V2Group }) => {
     const Icon = gr.icon;
     const single = gr.items.length === 1;
     const isOn = activeGroup?.id === gr.id;
@@ -309,32 +358,40 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
   };
 
   const Side = (
-    <aside className={`v2-side${mob ? " mob" : ""}`}>
-      <div className="v2-hdr" ref={locRef}>
-        <button className="v2-ws" onClick={() => restaurants.length > 1 && setLocOpen((o) => !o)}>
-          <Logo r={selected} />
-          <span className="v2-ws-t"><b>{selected?.name || "Local"}</b>
-            {(selected?.branchName || restaurants.length > 1) && <small><i className="v2-dot" /><span>{selected?.branchName || "Cambiar local"}</span>{restaurants.length > 1 && <ChevronDown className="i" />}</small>}
-          </span>
-        </button>
+    <aside className={`v2-side${mob ? " mob" : ""}${col && !mob ? " col" : ""}`}>
+      {/* Cabecera: la marca QuieroComer arriba y, debajo, el local con su logo, su comuna y el selector de sucursal. */}
+      <div className="v2-hdr">
+        <div className="v2-brand" title="QuieroComer"><span className="v2-q">Q</span><b>QuieroComer</b></div>
+        <button className="v2-tg" onClick={toggleCol} title={col ? "Mostrar menú ([)" : "Esconder menú ([)"} aria-label={col ? "Mostrar menú" : "Esconder menú"}><PanelLeft /></button>
         <button className="v2-x" onClick={() => setMob(false)} aria-label="Cerrar menú"><X /></button>
+      </div>
+      <div className="v2-locw" ref={locRef}>
+        <button className={`v2-loc${multi ? "" : " solo"}`} onClick={() => multi && setLocOpen((o) => !o)} title={multi ? "Cambiar de sucursal" : selected?.name}>
+          <Logo r={selected} size={col && !mob ? 32 : 30} />
+          <span className="v2-loc-t"><b>{selected?.name || "Local"}</b>{lugar(selected) && <small>{lugar(selected)}</small>}</span>
+          {multi && <ChevronDown className="i v2-loc-c" />}
+        </button>
         {locOpen && (
           <div className="v2-pop v2-locs">
             {restaurants.map((r) => (
               <button key={r.id} className="v2-popi" onClick={() => { setSelectedRestaurant(r.id); setLocOpen(false); }}>
-                <Logo r={r} size={24} /><span>{r.branchName ? <><small>{r.name}</small>{r.branchName}</> : r.name}</span>
+                <Logo r={r} size={26} /><span>{r.name}{lugar(r) && <small>{lugar(r)}</small>}</span>
                 {r.id === selected?.id && <Check className="ck" />}
               </button>
             ))}
           </div>
         )}
       </div>
-      <button className="v2-srch" onClick={() => setQ("")}><Search className="i" /><span>Buscar o ir a…</span><kbd>Ctrl K</kbd></button>
+      <button className="v2-srch" onClick={() => setQ("")} title="Buscar (Ctrl K)"><Search className="i" /><span>Buscar o ir a…</span><kbd>Ctrl K</kbd></button>
       <nav className="v2-nav">
         {blocks.map((b, bi) => (
           <div key={bi} className="v2-blk">
-            {b.sec && <div className="v2-sec">{b.sec}</div>}
-            {b.groups.map((gr) => <GroupRow key={gr.id} gr={gr} />)}
+            {b.sec && !(col && !mob) && (
+              <button className={`v2-sec${gcol.includes(b.sec) ? " shut" : ""}`} onClick={() => toggleSec(b.sec!)} aria-expanded={!gcol.includes(b.sec)} title={`${gcol.includes(b.sec) ? "Mostrar" : "Ocultar"} ${b.sec}`}>
+                <span>{b.sec}</span><ChevronDown className="i" /><em>{b.groups.length}</em>
+              </button>
+            )}
+            {b.groups.filter((gr) => col && !mob ? true : !b.sec || !gcol.includes(b.sec) || gr.id === activeGroup?.id).map((gr) => <GroupRow key={gr.id} gr={gr} />)}
           </div>
         ))}
         <div className="v2-blk v2-bottom">{bottom.map((gr) => <GroupRow key={gr.id} gr={gr} />)}</div>
@@ -397,6 +454,9 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
         </div>
       )}
 
+      {/* Aviso de lanzamiento «Renovamos QuieroComer»: una sola vez por persona (decide /api/panel/aviso-diseno). */}
+      {!isDemo && <AvisoDisenoNuevo basePath={basePath} />}
+
       <style>{CSS}</style>
     </div>
   );
@@ -409,7 +469,34 @@ const CSS = `
 .v2 a{color:inherit;text-decoration:none}
 .v2 .i{width:17px;height:17px;flex:none}
 .v2-side{width:252px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:40}
-.v2-hdr{position:relative;display:flex;align-items:center;gap:2px;padding:12px 10px 6px}
+.v2-hdr{position:relative;display:flex;align-items:center;gap:2px;padding:12px 10px 4px 14px}
+.v2-brand{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+.v2-brand b{font-size:15px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.v2-q{width:26px;height:26px;border-radius:8px;background:var(--amber);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none;box-shadow:0 4px 10px -6px rgba(222,124,0,.6)}
+.v2-tg{color:var(--mute)!important;padding:6px;border-radius:8px;display:grid;place-items:center}.v2-tg:hover{background:var(--hover);color:var(--ink)!important}.v2-tg svg{width:17px;height:17px}
+.v2-locw{position:relative;padding:2px 10px 6px}
+.v2-loc{display:flex;align-items:center;gap:10px;width:100%;padding:7px 9px;border:1px solid var(--line)!important;border-radius:11px;text-align:left;background:#fff}
+.v2-loc:hover{background:var(--hover)}.v2-loc.solo{cursor:default}.v2-loc.solo:hover{background:#fff}
+.v2-loc-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.v2-loc-t b{font-size:13.5px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v2-loc-t small{font-size:12px;color:var(--ink3);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v2-loc-c{width:15px!important;height:15px!important;color:var(--mute)}
+.v2-sec{display:flex;align-items:center;gap:4px;width:100%;font-size:11.5px!important;font-weight:600;color:var(--mute)!important;padding:8px 9px 4px;text-align:left;border-radius:6px}
+.v2-sec:hover{color:var(--ink2)!important}
+.v2-sec .i{width:12px!important;height:12px!important;opacity:0;transition:transform .15s,opacity .15s}
+.v2-sec:hover .i,.v2-sec.shut .i{opacity:1}.v2-sec.shut .i{transform:rotate(-90deg)}
+.v2-sec em{display:none;font-style:normal;margin-left:auto;font-size:11px;color:var(--mute);background:var(--hover);border-radius:999px;padding:0 7px}.v2-sec.shut em{display:inline}
+.v2-side.col{width:68px}
+.v2-side.col .v2-hdr{flex-direction:column;padding:12px 6px 4px;gap:6px}.v2-side.col .v2-brand b,.v2-side.col .v2-x{display:none}
+.v2-side.col .v2-brand{flex:none}
+.v2-side.col .v2-locw{padding:2px 8px 6px}.v2-side.col .v2-loc{padding:4px;justify-content:center;border-color:transparent!important}
+.v2-side.col .v2-loc-t,.v2-side.col .v2-loc-c{display:none}
+.v2-side.col .v2-locs{width:240px;right:auto}
+.v2-side.col .v2-srch{justify-content:center;margin:4px 10px 8px;padding:8px}.v2-side.col .v2-srch span,.v2-side.col .v2-srch kbd{display:none}
+.v2-side.col .v2-nav{padding:0 10px 10px}
+.v2-it.v2-ic{justify-content:center;padding:9px}
+.v2-side.col .v2-me{justify-content:center;padding:6px}.v2-side.col .v2-me-t,.v2-side.col .v2-me>.i{display:none}
+.v2-side.col .v2-mepop{width:220px;right:auto}
 .v2-ws{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:10px;text-align:left}
 .v2-ws:hover{background:var(--hover)}
 .v2-logo{border-radius:9px;object-fit:cover;flex:none}
@@ -425,7 +512,6 @@ const CSS = `
 .v2-srch kbd,.v2-cmd kbd{margin-left:auto;font:600 11px Inter,system-ui;border:1px solid var(--line);background:#fff;border-radius:5px;padding:1px 5px;color:var(--mute)}
 .v2-nav{flex:1;overflow-y:auto;padding:0 10px 10px;display:flex;flex-direction:column}
 .v2-blk{display:flex;flex-direction:column;gap:1px;margin-bottom:8px}
-.v2-sec{font-size:11.5px;font-weight:600;color:var(--mute);padding:8px 9px 4px}
 .v2-bottom{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);margin-bottom:0}
 .v2-it{display:flex;align-items:center;gap:10px;width:100%;padding:7px 9px;border-radius:8px;color:var(--ink2)!important;font-weight:500;text-align:left;position:relative;white-space:nowrap;font-size:14px}
 .v2-it:hover{background:var(--hover);color:var(--ink)!important}
@@ -435,6 +521,10 @@ const CSS = `
 .v2-it .chev{margin-left:auto;width:14px;height:14px;transition:transform .15s;color:var(--mute)}
 .v2-it.open .chev{transform:rotate(90deg)}
 .v2-it .lk{margin-left:auto;width:14px;height:14px;color:var(--mute)}
+.v2-itw{position:relative}.v2-itw>.v2-it>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;padding-right:30px}
+.v2-ext{position:absolute;right:28px;top:4px;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--mute)!important}
+.v2-itw.sg .v2-ext{right:4px}
+.v2-ext:hover{background:#ECEAE5;color:var(--ink)!important}.v2-ext svg{width:14px;height:14px}
 .v2-it.v2-lock{color:var(--ink3)!important}.v2-it.v2-lock .i{opacity:.55}.v2-it.v2-lock.on .i{opacity:1}
 .v2-act{margin-left:auto;font:600 10.5px Inter,system-ui,sans-serif;color:var(--amber-press);background:var(--amber-tint2);border:1px solid #F3DDB0;border-radius:999px;padding:1px 7px;flex:none}
 .v2-sub{margin:2px 0 4px 18px;border-left:1px solid var(--line);padding-left:8px;display:flex;flex-direction:column;gap:1px}
@@ -449,6 +539,7 @@ const CSS = `
 .v2-locs{top:calc(100% - 2px)}.v2-mepop{bottom:calc(100% - 4px)}
 .v2-popi{display:flex;align-items:center;gap:9px;width:100%;padding:8px 9px;border-radius:8px;text-align:left;font-size:13.5px;font-weight:500;color:var(--ink2)!important}
 .v2-popi:hover{background:var(--hover)}.v2-popi small{display:block;font-size:11px;color:var(--mute)}.v2-popi span{flex:1;min-width:0}
+.v2-popi span.v2-logo{flex:none}.v2-popi span>small{margin-top:1px}
 .v2-popi .ck{width:15px;height:15px;color:#B9740A}.v2-popi .i{width:16px;height:16px;color:var(--ink3)}
 .v2-red{color:#B91C1C!important}.v2-red .i{color:#B91C1C!important}
 .v2-main{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -472,6 +563,7 @@ const CSS = `
  .v2-side{position:fixed;left:0;top:0;bottom:0;height:auto;width:272px;transform:translateX(-102%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.2)}
  .v2-side.mob{transform:none}
  .v2-x{display:block}
+ .v2-tg{display:none}
  .v2-burger{display:grid}
  .v2-top{padding:0 12px}
  .v2-content{padding:18px 16px 40px}

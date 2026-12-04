@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 
 import { prisma } from "@/lib/prisma";
+import { conPrecioCanal, preciosEnCanal } from "@/lib/carta/canales";
 import { notFound } from "next/navigation";
 import CartaImprimible from "./CartaImprimible";
 
@@ -36,7 +37,9 @@ export default async function CartaImprimiblePage({ params, searchParams }: { pa
 
   const accent = restaurant.cartaAccentColor || "#1a1a1a";
   const dishesByCategory = new Map<string, any[]>();
-  for (const d of restaurant.dishes) {
+  // Mi carta › Tabla de precios: la carta impresa muestra el precio del Menú digital (vacío = precio base).
+  const dishesCarta = conPrecioCanal(restaurant.dishes, await preciosEnCanal(restaurant.id, "menu"));
+  for (const d of dishesCarta) {
     const key = d.categoryId || "__uncategorized";
     if (!dishesByCategory.has(key)) dishesByCategory.set(key, []);
     dishesByCategory.get(key)!.push({

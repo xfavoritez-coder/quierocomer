@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { preciosEnCanal } from "@/lib/carta/canales";
 import type { Lang } from "@/lib/qr/i18n";
 
 async function _getRestaurantBySlug(slug: string, lang: Lang) {
@@ -127,7 +128,14 @@ async function _getRestaurantBySlug(slug: string, lang: Lang) {
     }
   }
 
-  return { ...r, dishes: filteredDishes, ratingMap: {} as Record<string, { avg: number; count: number }> };
+  // Mi carta › Tabla de precios: precio propio del Menú digital y de WhatsApp (ProductoCanal.precio).
+  // Se cargan aquí para quedar dentro del caché (se invalida con revalidateQrCache al guardar un precio).
+  // NO se aplican aquí porque esta misma carta la usan /qr (canal menu) y /pedir (canal whatsapp):
+  // cada página aplica el suyo con conPrecioCanal. Nunca rompe: si falla, objetos vacíos (= precio base).
+  const [pMenu, pWsp] = await Promise.all([preciosEnCanal(restaurant.id, "menu"), preciosEnCanal(restaurant.id, "whatsapp")]);
+  const _preciosCanal = { menu: Object.fromEntries(pMenu) as Record<string, number>, whatsapp: Object.fromEntries(pWsp) as Record<string, number> };
+
+  return { ...r, dishes: filteredDishes, _preciosCanal, ratingMap: {} as Record<string, { avg: number; count: number }> };
 }
 
 // Cache per slug+lang — 5 minutes TTL (tag-based invalidation garantiza actualización inmediata en cambios del panel)

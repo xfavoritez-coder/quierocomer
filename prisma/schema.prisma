@@ -203,6 +203,9 @@ model RestaurantOwner {
   mustChangePassword Boolean            @default(false)
   whatsapp           String?
   seenFeatures       String[]           @default([])
+  // seenRedesignAt (TIMESTAMP, opcional): cuándo vio el aviso «Renovamos QuieroComer» (migración
+  // app_unificada_08_aviso_diseno.sql). NO se declara aquí a propósito: se lee/escribe con SQL crudo en
+  // src/lib/admin/avisoDiseno.ts para que nada se caiga si la migración 08 no está corrida.
   emailVerificado    Boolean            @default(false)
   emailVerificadoAt  DateTime?
   restaurants        Restaurant[]
@@ -226,6 +229,9 @@ model TeamMember {
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
   seenFeatures       String[]         @default([])
+  // seenRedesignAt (TIMESTAMP, opcional): cuándo vio el aviso «Renovamos QuieroComer» (migración
+  // app_unificada_08_aviso_diseno.sql). NO se declara aquí a propósito: se lee/escribe con SQL crudo en
+  // src/lib/admin/avisoDiseno.ts para que nada se caiga si la migración 08 no está corrida.
   menuSections       Json? // secciones del sidebar visibles para ESTE usuario (null = todas). Aplica a ADMIN y VIEWER por igual.
   posSections        Json? // secciones del POS visibles para ESTE usuario (null = todas): tiempos, historial, carta, reportes, kds, config.
   isGarzon           Boolean          @default(false) // aparece en el selector de garzón al abrir mesas en el POS.

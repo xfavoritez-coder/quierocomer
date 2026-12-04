@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { ListOrdered, Plus, Bell, Check, X, Copy, RefreshCw, QrCode } from "lucide-react";
 
@@ -59,13 +59,19 @@ export default function GestionFilaPage() {
   const [adding, setAdding] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
+  // Cada cambio de ajuste sube esta versión: una recarga (cada 8 s) que salió antes del cambio, o mientras se guarda,
+  // no puede pisar los interruptores con el valor antiguo (antes se «activaba y desactivaba» solo).
+  const ajustesVer = useRef(0);
+  const guardando = useRef(0);
   const load = useCallback(async () => {
     if (!rid) return;
+    const v = ajustesVer.current;
     try {
       const res = await fetch(`/api/panel/queue?restaurantId=${rid}`);
       if (!res.ok) return;
       const d = await res.json();
-      setEnabled(!!d.enabled); setPhoneRequired(d.phoneRequired !== false); setSlug(d.slug ?? null); setEntries(d.entries ?? []);
+      if (v === ajustesVer.current && guardando.current === 0) { setEnabled(!!d.enabled); setPhoneRequired(d.phoneRequired !== false); }
+      setSlug(d.slug ?? null); setEntries(d.entries ?? []);
     } catch {} finally { setLoading(false); }
   }, [rid]);
 
@@ -73,16 +79,25 @@ export default function GestionFilaPage() {
   // Refresco en vivo (incluye auto-registros públicos).
   useEffect(() => { const t = setInterval(load, 8000); return () => clearInterval(t); }, [load]);
 
+  const guardarAjuste = async (body: { enabled?: boolean; phoneRequired?: boolean }, revertir: () => void) => {
+    ajustesVer.current++; guardando.current++;
+    try {
+      const r = await fetch("/api/panel/queue", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, ...body }) });
+      if (!r.ok) throw new Error();
+    } catch { revertir(); setMsg("No se pudo guardar el cambio. Intenta de nuevo."); }
+    finally { guardando.current--; ajustesVer.current++; }
+  };
+
   const toggleEnabled = async () => {
     if (!rid) return;
     const next = !enabled; setEnabled(next);
-    await fetch("/api/panel/queue", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, enabled: next }) }).catch(() => setEnabled(!next));
+    await guardarAjuste({ enabled: next }, () => setEnabled(!next));
   };
 
   const togglePhone = async () => {
     if (!rid) return;
     const next = !phoneRequired; setPhoneRequired(next);
-    await fetch("/api/panel/queue", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, phoneRequired: next }) }).catch(() => setPhoneRequired(!next));
+    await guardarAjuste({ phoneRequired: next }, () => setPhoneRequired(!next));
   };
 
   const add = async () => {

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getRestaurantBySlug } from "@/lib/qr/queries/getRestaurant";
-import { ocultosEnCanal } from "@/lib/carta/canales";
+import { ocultosEnCanal, conPrecioCanal } from "@/lib/carta/canales";
 import { prisma } from "@/lib/prisma";
 import { getCachedTopDishIds } from "@/lib/qr/utils/getTopDishIds";
 import OrderMenuPage from "@/components/order/OrderMenuPage";
@@ -132,7 +132,12 @@ export default async function PedirPage({ params }: { params: Promise<{ slug: st
     filterBarEnabled: (config as any).filterBarEnabled ?? true,
     categories: filteredCats,
     // En Pedidos online se ocultan los platos marcados como hideFromOrdering (siguen en la carta /qr).
-    dishes: (restaurant as any).dishes.filter((d: any) => visibleCatIds.has(d.categoryId) && !d.hideFromOrdering && !ocultosWsp.has(d.id)),
+    // Mi carta › Tabla de precios: precio propio de WhatsApp (vacío = precio base). El carrito y el total del pedido
+    // (OrderMenuPage/OrderCheckout → /api/orders) salen de estos mismos price/discountPrice.
+    dishes: conPrecioCanal(
+      (restaurant as any).dishes.filter((d: any) => visibleCatIds.has(d.categoryId) && !d.hideFromOrdering && !ocultosWsp.has(d.id)),
+      (restaurant as any)._preciosCanal?.whatsapp,
+    ),
   };
 
   // Empty carta: demo restaurant with no dishes yet

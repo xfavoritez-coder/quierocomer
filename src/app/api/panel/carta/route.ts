@@ -4,7 +4,7 @@ import { checkAdminAuth, assertOwnsRestaurant, authErrorResponse } from "@/lib/a
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
 import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
 import { revalidateEcommerceCache } from "@/lib/ecommerce/revalidate";
-import { CANALES, type Canal } from "@/lib/carta/canales";
+import { CANALES, CANALES_PRECIO, type Canal } from "@/lib/carta/canales";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -87,7 +87,11 @@ export async function GET(req: NextRequest) {
         tags: d.tags, isSpicy: d.isSpicy, isGlutenFree: d.isGlutenFree, dishDiet: d.dishDiet, nuevo: d.newBadge,
         estado: !d.isActive ? "oculto" : d.soldOut ? (d.soldOutHoy ? "hoy" : "agotado") : "disponible",
         canales: visDe(d, rs),
-        precios: { uber: d.uberEatsPrice ?? null, pedidosya: rs.find((r) => r.canal === "pedidosya")?.precio ?? null },
+        // Precio propio por canal (null = usa el precio base). Uber sale de Dish.uberEatsPrice; el resto de ProductoCanal.precio.
+        precios: {
+          uber: d.uberEatsPrice ?? null,
+          ...Object.fromEntries(CANALES_PRECIO.map((c) => [c, rs.find((r) => r.canal === c)?.precio ?? null])),
+        } as Record<Canal, number | null>,
       };
     }),
   });

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { preciosEnCanal } from '@/lib/carta/canales'
 
 export async function GET(req: NextRequest) {
   const restaurantId = req.nextUrl.searchParams.get('restaurantId')
@@ -60,7 +61,16 @@ export async function GET(req: NextRequest) {
 
   // Filter dishes to only include those in active categories
   const activeCatIds = new Set(categories.map(c => c.id))
-  const filteredDishes = dishes.filter(d => activeCatIds.has(d.categoryId))
+  // Precio propio del POS (Mi carta › Tabla de precios, ProductoCanal canal «pos»). Sin filas → Map vacío → igual que siempre.
+  // Con precio de canal, la oferta (discountPrice, precio fijo) solo vale si es menor: el cliente cobra discount_price ?? price.
+  const preciosPos = await preciosEnCanal(restaurantId, 'pos')
+  const filteredDishes = dishes
+    .filter(d => activeCatIds.has(d.categoryId))
+    .map(d => {
+      const pc = preciosPos.get(d.id)
+      if (pc == null) return d
+      return { ...d, price: pc, discountPrice: d.discountPrice != null && d.discountPrice > 0 && d.discountPrice < pc ? d.discountPrice : null }
+    })
 
   return NextResponse.json({ categories, dishes: filteredDishes })
 }
