@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
-import { Users, RefreshCw, Search, Phone, Repeat, TrendingUp, ShoppingBag } from "lucide-react";
+import { Users, RefreshCw, Search, Phone, Repeat, TrendingUp, ShoppingBag, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
+import { useUiVersion } from "@/lib/admin/uiVersion";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -14,7 +15,10 @@ const clp = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
 interface Customer { name: string; phone: string; email: string | null; orders: number; totalSpent: number; avgTicket: number; firstOrder: string; lastOrder: string; manualOnly: boolean }
 interface Summary { totalCustomers: number; recurring: number; recurringPct: number; avgOrdersPerCustomer: number; avgSpentPerCustomer: number; totalRevenue: number; totalOrders: number }
 
-type SortKey = "totalSpent" | "orders" | "lastOrder";
+// Orden: clic en el título de cada columna (otro clic invierte). Queda en la dirección (?orden=&dir=).
+type SortKey = "name" | "totalSpent" | "orders" | "avgTicket" | "lastOrder";
+const SORT_KEYS: SortKey[] = ["name", "totalSpent", "orders", "avgTicket", "lastOrder"];
+const dirInicial = (k: SortKey) => (k === "name" ? "asc" : "desc");
 
 export default function ClientesPage() {
   const session = useSessionContext();
@@ -23,8 +27,25 @@ export default function ClientesPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<SortKey>("totalSpent");
-
+  const [sort, setSortSt] = useState<SortKey>("totalSpent");
+  const [dir, setDir] = useState<"asc" | "desc">("desc");
+  const ui = useUiVersion();
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const o = sp.get("orden") as SortKey | null;
+    const k = o && SORT_KEYS.includes(o) ? o : "totalSpent";
+    const d = sp.get("dir");
+    setSortSt(k); setDir(d === "asc" || d === "desc" ? d : dirInicial(k));
+  }, []);
+  const ordenar = (k: SortKey, forzarInicial = false) => {
+    const d = !forzarInicial && k === sort ? (dir === "asc" ? "desc" : "asc") : dirInicial(k);
+    setSortSt(k); setDir(d);
+    const u = new URL(window.location.href);
+    if (k === "totalSpent" && d === "desc") { u.searchParams.delete("orden"); u.searchParams.delete("dir"); }
+    else { u.searchParams.set("orden", k); if (d === dirInicial(k)) u.searchParams.delete("dir"); else u.searchParams.set("dir", d); }
+    window.history.replaceState(null, "", u);
+  };
+  const setSort = (k: SortKey) => ordenar(k, true);
   const load = useCallback(async () => {
     if (!restaurantId) return;
     setLoading(true);
@@ -43,8 +64,17 @@ export default function ClientesPage() {
     const qd = q.replace(/\D/g, "");
     let list = customers;
     if (q) list = list.filter((c) => c.name.toLowerCase().includes(q) || (qd.length >= 3 && c.phone.replace(/\D/g, "").includes(qd)) || (c.email || "").toLowerCase().includes(q));
-    return [...list].sort((a, b) => sort === "orders" ? b.orders - a.orders : sort === "lastOrder" ? (a.lastOrder < b.lastOrder ? 1 : -1) : b.totalSpent - a.totalSpent);
-  }, [customers, query, sort]);
+    const s = dir === "asc" ? 1 : -1;
+    return [...list].sort((a, b) => s * (sort === "name" ? a.name.localeCompare(b.name, "es")
+      : sort === "lastOrder" ? a.lastOrder.localeCompare(b.lastOrder)
+      : (a[sort] as number) - (b[sort] as number)));
+  }, [customers, query, sort, dir]);
+  const Th = (k: SortKey, label: string, right = true) => (
+    <button type="button" onClick={() => ordenar(k)} aria-sort={sort === k ? (dir === "asc" ? "ascending" : "descending") : "none"}
+      style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4, justifyContent: right ? "flex-end" : "flex-start", color: sort === k ? "var(--adm-text)" : "inherit" }}>
+      {label}{sort === k ? (dir === "asc" ? <ArrowUp size={12} color={ACCENT} /> : <ArrowDown size={12} color={ACCENT} />) : <ArrowUpDown size={12} style={{ opacity: 0.4 }} />}
+    </button>
+  );
 
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("es-CL", { day: "2-digit", month: "2-digit", year: "2-digit" });
 
@@ -85,19 +115,22 @@ export default function ClientesPage() {
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nombre o teléfono…"
                 style={{ width: "100%", boxSizing: "border-box", padding: "9px 12px 9px 34px", borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "var(--adm-input, var(--adm-card))", color: "var(--adm-text)", fontFamily: FB, fontSize: "0.85rem", outline: "none" }} />
             </div>
+            {ui === "v1" && (<>
             <span style={{ fontFamily: FB, fontSize: "0.74rem", color: "var(--adm-text3)" }}>Ordenar:</span>
             <button onClick={() => setSort("totalSpent")} style={sortBtn("totalSpent", "")}>Más gastan</button>
             <button onClick={() => setSort("orders")} style={sortBtn("orders", "")}>Más pedidos</button>
             <button onClick={() => setSort("lastOrder")} style={sortBtn("lastOrder", "")}>Más recientes</button>
+            </>)}
           </div>
 
           {/* Tabla */}
-          <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, overflow: "hidden" }}>
-            <div style={{ display: "grid", gridTemplateColumns: "28px 1fr 70px 110px 100px 80px", gap: 8, padding: "10px 14px", borderBottom: "1px solid var(--adm-card-border)", fontFamily: F, fontSize: "0.68rem", fontWeight: 800, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-              <span>#</span><span>Cliente</span><span style={{ textAlign: "right" }}>Pedidos</span><span style={{ textAlign: "right" }}>Total</span><span style={{ textAlign: "right" }}>Ticket</span><span style={{ textAlign: "right" }}>Último</span>
+          <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, overflowX: "auto" }}>
+           <div style={{ minWidth: 560 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "28px 1fr 78px 110px 100px 80px", gap: 8, padding: "10px 14px", borderBottom: "1px solid var(--adm-card-border)", fontFamily: F, fontSize: "0.68rem", fontWeight: 800, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+              <span>#</span>{Th("name", "Cliente", false)}<span style={{ textAlign: "right" }}>{Th("orders", "Pedidos")}</span><span style={{ textAlign: "right" }}>{Th("totalSpent", "Total")}</span><span style={{ textAlign: "right" }}>{Th("avgTicket", "Ticket")}</span><span style={{ textAlign: "right" }}>{Th("lastOrder", "Último")}</span>
             </div>
             {shown.map((c, i) => (
-              <div key={c.phone + c.name + i} style={{ display: "grid", gridTemplateColumns: "28px 1fr 70px 110px 100px 80px", gap: 8, padding: "10px 14px", borderBottom: "1px solid var(--adm-card-border)", alignItems: "center" }}>
+              <div key={c.phone + c.name + i} style={{ display: "grid", gridTemplateColumns: "28px 1fr 78px 110px 100px 80px", gap: 8, padding: "10px 14px", borderBottom: "1px solid var(--adm-card-border)", alignItems: "center" }}>
                 <span style={{ fontFamily: F, fontSize: "0.78rem", fontWeight: 800, color: i < 3 ? ACCENT : "var(--adm-text3)" }}>{i + 1}</span>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontFamily: F, fontSize: "0.85rem", fontWeight: 700, color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -112,6 +145,7 @@ export default function ClientesPage() {
               </div>
             ))}
             {shown.length === 0 && <div style={{ padding: 30, textAlign: "center", fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text3)" }}>Sin resultados para “{query}”.</div>}
+           </div>
           </div>
           <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "10px 2px 0" }}>Se agrupan los pedidos reales (no intentos de pago fallidos ni cancelados) por teléfono del cliente.</p>
         </>

@@ -81,7 +81,7 @@ const LABELS: Record<string, string> = {
   "/loyalty/miembros": "Miembros",
   "/loyalty/notificaciones": "Notificaciones",
   "/loyalty/escanear": "Escanear",
-  "/bodega": "Stock",
+  "/bodega": "Bodega",
   "/bodega/recetas": "Recetas",
   "/bodega/compras": "Compras",
   "/bodega/por-comprar": "Por comprar",
@@ -168,10 +168,12 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       g("repartidores", "Repartidores", Bike, items(by["motoristas"])),
     ]) },
     { sec: "Canales de venta", groups: clean([
-      g("whatsapp", "Pedidos WhatsApp", MessageCircle, items(by["ordering"])),
-      g("tienda", "Tienda online", Store, items(by["ecommerce"])),
+      // Orden pedido por el dueño (dic 2026): Tienda online, Menú digital, Pedidos WhatsApp, App.
+      // Encuestas es configuración: va como pestaña «Encuesta de satisfacción» en Configuración (?tab=encuesta).
+      g("tienda", "Tienda online", Store, items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas")),
       // Multi-carta va aquí (dueño, dic 2026: «esa función es para el menú digital»); Valoraciones vive en Clientes › Satisfacción y reseñas.
       g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)),
+      g("whatsapp", "Pedidos WhatsApp", MessageCircle, items(by["ordering"])),
       g("app", "App", Smartphone, items(by["app"])),
     ]) },
     { sec: "Clientes", groups: clean([
@@ -481,7 +483,7 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
           <div key={bi} className="v2-blk">
             {b.sec && !(col && !mob) && (
               <button data-sec={b.sec} className={`v2-sec${gcol.includes(b.sec) ? " shut" : ""}`} onClick={() => toggleSec(b.sec!)} aria-expanded={!gcol.includes(b.sec)} title={`${gcol.includes(b.sec) ? "Mostrar" : "Ocultar"} ${b.sec}`}>
-                <span>{b.sec}</span><ChevronDown className="i" /><em>{b.groups.length}</em>
+                <span>{b.sec}</span><em>{b.groups.length}</em><ChevronDown className="i" />
               </button>
             )}
             {b.groups.filter((gr) => col && !mob ? true : !b.sec || !gcol.includes(b.sec) || gr.id === activeGroup?.id).map((gr) => <GroupRow key={gr.id} gr={gr} />)}
@@ -578,9 +580,10 @@ const CSS = `
 .v2-pnote{margin:6px 9px 2px;color:var(--mute);font-size:12px}
 .v2-sec{display:flex;align-items:center;gap:4px;width:100%;font-size:11.5px!important;font-weight:600;color:var(--mute)!important;padding:8px 9px 4px;text-align:left;border-radius:6px}
 .v2-sec:hover{color:var(--ink2)!important}
-.v2-sec .i{width:12px!important;height:12px!important;opacity:0;transition:transform .15s,opacity .15s}
-.v2-sec:hover .i,.v2-sec.shut .i{opacity:1}.v2-sec.shut .i{transform:rotate(-90deg)}
-.v2-sec em{display:none;font-style:normal;margin-left:auto;font-size:11px;color:var(--mute);background:var(--hover);border-radius:999px;padding:0 7px}.v2-sec.shut em{display:inline}
+.v2-sec>span{flex:1;min-width:0}
+.v2-sec .i{flex:none;width:14px!important;height:14px!important;opacity:.55;transition:transform .15s,opacity .15s}
+.v2-sec:hover .i,.v2-sec.shut .i{opacity:.9}.v2-sec.shut .i{transform:rotate(-90deg)}
+.v2-sec em{display:none;font-style:normal;font-size:11px;color:var(--mute);background:var(--hover);border-radius:999px;padding:0 7px}.v2-sec.shut em{display:inline}
 .v2-side.col{width:68px}
 .v2-side.col .v2-hdr{flex-direction:column;padding:12px 6px 4px;gap:6px}.v2-side.col .v2-x,.v2-side.col .v2-ws-t{display:none}
 .v2-side.col .v2-ws{justify-content:center;padding:4px;flex:none}

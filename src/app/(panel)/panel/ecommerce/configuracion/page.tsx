@@ -1,12 +1,14 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Settings, Save, Palette, CreditCard, StickyNote, ConciergeBell, Truck, UtensilsCrossed, Store, Package, Bike, Bell, Heart, Globe, BarChart3, Mail, Image as ImageIcon, Upload, X as XIcon, Clock, CalendarClock, Search, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Settings, Save, Palette, CreditCard, StickyNote, ConciergeBell, Truck, UtensilsCrossed, Store, Package, Bike, Bell, Heart, Globe, BarChart3, Mail, Image as ImageIcon, Upload, X as XIcon, Clock, CalendarClock, Search, ShieldCheck, Star } from "lucide-react";
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { parseStoreConfig, type EcommerceStoreConfig } from "@/lib/ecommerce/store-config";
 import HorarioEditor from "@/components/ecommerce/HorarioEditor";
 import CierresEditor from "@/components/ecommerce/CierresEditor";
+import EncuestaSatisfaccion from "@/components/ecommerce/EncuestaSatisfaccion";
+import { useUiVersion } from "@/lib/admin/uiVersion";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -34,7 +36,23 @@ export default function EcommerceConfiguracionPage() {
   const [allMethods, setAllMethods] = useState<string[]>(["webpay", "efectivo", "transferencia", "tarjeta"]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState<"tienda" | "horario" | "pagos" | "pedidos" | "avisos" | "web" | "tiempos">("tienda");
+  type TabId = "tienda" | "horario" | "pagos" | "pedidos" | "avisos" | "web" | "tiempos" | "encuesta";
+  const TABS_OK: TabId[] = ["tienda", "horario", "pagos", "pedidos", "avisos", "web", "tiempos", "encuesta"];
+  const ui = useUiVersion();
+  const [tab, setTabSt] = useState<TabId>("tienda");
+  // Cada pestaña con su dirección (?tab=). «Encuesta de satisfacción» solo existe en el diseño nuevo.
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab") as TabId | null;
+    if (t && TABS_OK.includes(t) && (t !== "encuesta" || ui === "v2")) setTabSt(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ui]);
+  const setTab = (t: TabId) => {
+    setTabSt(t);
+    const u = new URL(window.location.href);
+    if (t === "tienda") u.searchParams.delete("tab"); else u.searchParams.set("tab", t);
+    window.history.replaceState(null, "", u);
+  };
+  const surveyGuardada = useCallback((survey: EcommerceStoreConfig["survey"]) => setCfg((c) => ({ ...c, survey })), []);
   const [pushState, setPushState] = useState<"unknown" | "unsupported" | "denied" | "inactive" | "active">("unknown");
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingFav, setUploadingFav] = useState(false);
@@ -182,6 +200,7 @@ export default function EcommerceConfiguracionPage() {
           <TabChip active={tab === "pedidos"} onClick={() => setTab("pedidos")} icon={ConciergeBell} label="Pedidos" />
           <TabChip active={tab === "avisos"} onClick={() => setTab("avisos")} icon={Bell} label="Avisos" />
           <TabChip active={tab === "web"} onClick={() => setTab("web")} icon={Globe} label="Web y marca" />
+          {ui === "v2" && <TabChip active={tab === "encuesta"} onClick={() => setTab("encuesta")} icon={Star} label="Encuesta de satisfacción" />}
           <TabLink href="/panel/ecommerce/delivery" icon={Truck} label="Delivery" />
           <TabLink href="/panel/ecommerce/acompanamientos" icon={UtensilsCrossed} label="Acompañamientos" />
         </div>
@@ -822,7 +841,9 @@ export default function EcommerceConfiguracionPage() {
           </section>
           )}
 
-          {tab !== "horario" && (
+          {tab === "encuesta" && <EncuestaSatisfaccion embebido onSaved={surveyGuardada} />}
+
+          {tab !== "horario" && tab !== "encuesta" && (
           <button onClick={save} disabled={saving || cfg.paymentMethods.length === 0 || (!cfg.pickupEnabled && !cfg.deliveryEnabled)} style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 6, padding: "11px 20px", background: ACCENT, border: "none", borderRadius: 10, color: "#1a1a1a", fontFamily: F, fontSize: "0.85rem", fontWeight: 800, cursor: saving ? "wait" : "pointer", opacity: saving || cfg.paymentMethods.length === 0 || (!cfg.pickupEnabled && !cfg.deliveryEnabled) ? 0.5 : 1 }}>
             <Save size={16} /> {saving ? "Guardando…" : "Guardar configuración"}
           </button>
