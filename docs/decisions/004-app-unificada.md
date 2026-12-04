@@ -976,6 +976,60 @@ Capturas: `docs/diseno/capturas/reportes-{resumen,clientes,mesas,menu-digital,ti
 - Los números del prototipo cuadran entre pestañas (ventas de la semana $845.200, 178 pedidos; la sugerencia de Transbank usa las mismas cifras que Finanzas).
 - **Gráficos:** una sola escala, ámbar para la magnitud, gris para la comparación, verde solo para «te queda» o lo bueno, y rojo solo para pérdidas o atrasos.
 
+## Mi carta: Modificadores, Ofertas, Multi-carta y Horarios especiales (prototipo v52)
+
+Direcciones:
+- `/mi-carta/modificadores?buscar=`
+- `/mi-carta/ofertas?ver=activas|pausadas|sugeridas`
+- `/mi-carta/multi-carta`
+- `/mi-carta/horarios-especiales`
+
+Capturas: `docs/diseno/capturas/mi-carta-{modificadores,modificador-editar,ofertas,oferta-nueva,multi-carta,horarios-especiales,horario-especial-editar}-*`.
+Base en el código: `ModifierTemplatesTab.tsx` (+ `/panel/ecommerce/acompanamientos`), `promocionesPage` (AdminPromos), `MenuGroupsManager.tsx` y `HappyHoursTab.tsx`.
+
+**Modificadores:**
+- Cabecera con «Traer de Toteat» (importar opciones desde Toteat, como hoy) y «+ Nuevo».
+- Buscador de modificadores y opciones, guardado en la dirección.
+- Tarjetas en grilla: nombre, pastilla Obligatorio (crema con texto ámbar oscuro) u Opcional (gris), «Elige 1» o «Hasta N» y cantidad de opciones.
+- Las opciones van como pastillas con su precio (+$2.000); las agotadas, tachadas con «· agotado».
+- Abajo de cada tarjeta: «En N platos» y, si falta, «Sin código Toteat» en ámbar.
+- **Panel lateral de edición:**
+  - Nombre interno y «Lo que ve el cliente», con el aviso «Este título aparece en la carta, arriba de las opciones» (hoy es «⚠️ Este título se muestra al cliente»).
+  - ¿Es obligatorio? (Sí, tiene que elegir / No, es opcional), con mínimo y máximo.
+  - **Opciones**: arrastrar, nombre, +$ precio e interruptor de disponible (apaga una opción agotada sin borrarla), más «+ Agregar opción».
+  - «En qué platos aparece»: pastillas con ✕, «+ Agregar platos» y la opción de asignar una categoría completa.
+  - Toteat: ✓ o el aviso de qué opción con precio no tiene código, con «Conectar →» (lleva a Integraciones › Toteat).
+  - «Eliminar modificador», con confirmación.
+
+**Ofertas:**
+- Pastillas Todas, Activas, Pausadas y ✨ Sugeridas, con su cantidad (en la dirección).
+- Tarjetas: imagen o emoji, nombre y pastilla de estado. Debajo, los platos que incluye, precio normal tachado → precio de oferta y «Ahorras N%» en verde, días y dónde aparece (Carta QR · Tienda · POS · WhatsApp), con los botones Editar y Pausar/Activar.
+- **Sugeridas** (las del Genio de hoy): borde punteado crema y un cuadro «✨ por qué» (p. ej. «Quien pide la burger agrega postre solo 1 de cada 10 veces…»), con los botones Activar o Descartar.
+- **Nueva oferta** (modal):
+  - Tipo: «Combo o precio especial» o «Con tu propia gráfica» (flyer JPG/PNG/WebP, como hoy).
+  - Nombre, platos, precio normal (sumado solo) y precio de oferta.
+  - Días («si no eliges, todos») y ¿Dónde aparece?
+
+**Multi-carta:**
+- «Un solo QR, varias cartas. Al escanear, el cliente elige cuál ver».
+- Lista ordenable de cartas (emoji o imagen, nombre, descripción, categorías que muestra) con Editar.
+- Nota: «Si borras una carta, sus categorías no se borran» (igual que hoy).
+- A la derecha, **un celular con la vista del cliente**: logo, «¿Qué carta quieres ver?» y un botón por carta. En celular, ese preview va debajo de la lista.
+- El editor (modal) tiene nombre, descripción, categorías e imagen.
+
+**Horarios especiales** (antes «Horarios de la carta»):
+- **Hallazgo:** la pestaña «Horarios» de hoy **no es el horario en que se ve la carta**, sino precios especiales por horario (`HappyHoursTab`). Por eso se llama «Horarios especiales».
+- Tarjetas: nombre, «● Activo ahora» o «Pausado», días, horario y qué productos, más una etiqueta grande ámbar con el descuento (−20% / −$1.000 / a $5.900), dónde aplica (Carta QR, Tienda online) y el aviso, si tiene.
+- **Panel de edición:**
+  - Nombre.
+  - ¿Cuándo? (días y desde/hasta).
+  - Descuento en 3 tarjetas: Porcentaje, Monto a descontar o Precio fijo, con los textos de hoy.
+  - ¿Qué productos? (categorías o productos).
+  - ¿Dónde aplica?
+  - Aviso para el cliente, con su vista previa.
+  - Eliminar, con confirmación.
+- Al pie de la página: «El precio especial se aplica solo en esos días y horas, con la hora de Chile. Fuera del horario, cada plato vuelve a su precio normal».
+
 ## Inventario (base: módulo Bodega actual, mejorado)
 - Se usa como base lo que ya funciona (/panel/bodega: insumos, lotes, movimientos, compras con factura,
   proveedores, por comprar, conteo físico, configuración; modelos InsumoMaestro, Bodega, Proveedor, Insumo,
