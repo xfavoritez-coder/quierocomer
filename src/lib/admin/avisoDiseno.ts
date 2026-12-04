@@ -90,3 +90,22 @@ export async function marcarVisto(p: PersonaAviso): Promise<boolean> {
     return false;
   }
 }
+
+// ── Recorrido por la app (004 · «Recorrido por la app») ──
+// Columna `tourSeenAt` en "RestaurantOwner" y "TeamMember" (misma migración 08, mismo trato: SQL
+// crudo, no está en schema.prisma). Solo para medir quién lo hizo: se marca al terminarlo o cerrarlo
+// y nunca bloquea nada (el recorrido no se abre solo; lo abre el aviso o la persona).
+
+/** Marca que hizo (o cerró) el recorrido; guarda la primera vez. Devuelve false si no se pudo guardar en la base. */
+export async function marcarRecorrido(p: PersonaAviso): Promise<boolean> {
+  try {
+    if (p.tipo === "owner") {
+      await prisma.$executeRaw`UPDATE "RestaurantOwner" SET "tourSeenAt" = NOW() WHERE "id" = ${p.id} AND "tourSeenAt" IS NULL`;
+    } else {
+      await prisma.$executeRaw`UPDATE "TeamMember" SET "tourSeenAt" = NOW() WHERE "id" = ANY(${p.ids}) AND "tourSeenAt" IS NULL`;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}

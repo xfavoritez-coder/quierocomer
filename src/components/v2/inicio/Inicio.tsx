@@ -144,7 +144,7 @@ export default function InicioV2() {
             <p className="q-lead">Te faltan {total - done} pasos para empezar a vender con {rest?.name || "tu restaurante"}.</p>
           </div>
         </div>
-        <a className="q-tour" href="/panel/ayuda"><span className="q-tpl"><Play /></span><span><b>¿Primera vez? Haz el recorrido</b><small>2 minutos, paso a paso, sobre tu propia app</small></span><ChevronRight className="q-tch" /></a>
+        <a className="q-tour" href="/panel?recorrido=1"><span className="q-tpl"><Play /></span><span><b>¿Primera vez? Haz el recorrido</b><small>2 minutos, paso a paso, sobre tu propia app</small></span><ChevronRight className="q-tch" /></a>
         <Pasos ini={ini} />
         <div className="q-i2">
           <Box title="Así te ven tus clientes">

@@ -9,13 +9,14 @@ import Link from "next/link";
 import {
   Home, UtensilsCrossed, BarChart3, Receipt, Bike, MessageCircle, Store, QrCode, Smartphone,
   Users, Gift, Package, TrendingUp, Settings, CreditCard, HelpCircle, ChevronRight, ChevronDown,
-  Search, Menu as MenuIcon, X, LogOut, User, ExternalLink, Check, Shield, Undo2, Plus, PanelLeft,
+  Search, Menu as MenuIcon, X, LogOut, User, ExternalLink, Check, Shield, Undo2, Plus, PanelLeft, Play,
 } from "lucide-react";
 import { MODS, usable, type LoyaltyInfo } from "@/components/v2/modulos/catalogo";
 import { buildNav, type NavSection } from "./AdminLayoutOwner";
 import { usePanelLang } from "@/lib/i18n/panel";
 import { setUiVersion } from "@/lib/admin/uiVersion";
 import AvisoDisenoNuevo from "@/components/v2/AvisoDisenoNuevo";
+import Recorrido, { abrirRecorrido } from "@/components/v2/Recorrido";
 
 interface Restaurant { id: string; name: string; slug: string; logoUrl?: string | null; plan?: string; hasToteat?: boolean; profileType?: string; branchName?: string | null }
 
@@ -255,6 +256,21 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
   const guardarMenu = (c: boolean, g: string[]) => { try { localStorage.setItem("qc_v2_menu", JSON.stringify({ col: c, gcol: g })); } catch {} };
   const toggleCol = () => setCol((c) => { guardarMenu(!c, gcol); return !c; });
   const toggleSec = (n: string) => setGcol((g) => { const ng = g.includes(n) ? g.filter((x) => x !== n) : [...g, n]; guardarMenu(col, ng); return ng; });
+  // Recorrido por la app (src/components/v2/Recorrido.tsx): mientras ilumina el menú pide abrir el cajón
+  // en celular (abrir) y mostrar el menú completo, sin íconos ni secciones contraídas (expandir). Nada
+  // de eso se guarda; al terminar pide «restaurar» y el menú vuelve a como lo tenía la persona.
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent<{ abrir?: boolean; expandir?: boolean; restaurar?: boolean }>).detail || {};
+      if (typeof d.abrir === "boolean") setMob(d.abrir);
+      if (d.expandir) { setCol(false); setGcol([]); }
+      if (d.restaurar) {
+        setMob(false);
+        try { const v = JSON.parse(localStorage.getItem("qc_v2_menu") || "null"); setCol(!!v?.col); setGcol(Array.isArray(v?.gcol) ? v.gcol : []); } catch {}
+      }
+    };
+    window.addEventListener("qc:menu", h); return () => window.removeEventListener("qc:menu", h);
+  }, []);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -324,12 +340,12 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
       const isOn = activeGroup?.id === gr.id;
       const it = isOn && activeItem ? activeItem : gr.items[0];
       return it.external
-        ? <a className={`v2-it v2-ic${isOn ? " on" : ""}`} href={it.href} target="_blank" rel="noopener noreferrer" title={gr.label}><Icon className="i" /></a>
-        : <Link className={`v2-it v2-ic${isOn ? " on" : ""}${gr.locked ? " v2-lock" : ""}`} href={it.href} title={gr.label}><Icon className="i" /></Link>;
+        ? <a data-tour={gr.id} className={`v2-it v2-ic${isOn ? " on" : ""}`} href={it.href} target="_blank" rel="noopener noreferrer" title={gr.label}><Icon className="i" /></a>
+        : <Link data-tour={gr.id} className={`v2-it v2-ic${isOn ? " on" : ""}${gr.locked ? " v2-lock" : ""}`} href={it.href} title={gr.label}><Icon className="i" /></Link>;
     }
     const ext = !gr.locked ? EXT[gr.id] : undefined;
     if (ext) return (
-      <div className={`v2-itw${gr.items.length === 1 ? " sg" : ""}`}>
+      <div data-tour={gr.id} className={`v2-itw${gr.items.length === 1 ? " sg" : ""}`}>
         <GroupRowBase gr={gr} />
         <a className="v2-ext" href={ext[0]} target="_blank" rel="noopener noreferrer" title={ext[1]} aria-label={ext[1]}><ExternalLink /></a>
       </div>
@@ -341,19 +357,19 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
     const single = gr.items.length === 1;
     const isOn = activeGroup?.id === gr.id;
     if (gr.locked) {
-      return <Link className={`v2-it v2-lock${isOn ? " on" : ""}`} href={gr.items[0].href} title={`${gr.label} · no lo tienes activo: conócelo y actívalo`}><Icon className="i" /><span>{gr.label}</span><span className="v2-act">Activar</span></Link>;
+      return <Link data-tour={gr.id} className={`v2-it v2-lock${isOn ? " on" : ""}`} href={gr.items[0].href} title={`${gr.label} · no lo tienes activo: conócelo y actívalo`}><Icon className="i" /><span>{gr.label}</span><span className="v2-act">Activar</span></Link>;
     }
     if (single) {
       const it = gr.items[0];
       const cls = `v2-it${isOn ? " on" : ""}`;
       return it.external
-        ? <a className={cls} href={it.href} target="_blank" rel="noopener noreferrer"><Icon className="i" /><span>{gr.label}</span><ExternalLink className="lk" /></a>
-        : <Link className={cls} href={it.href}><Icon className="i" /><span>{gr.label}</span></Link>;
+        ? <a data-tour={gr.id} className={cls} href={it.href} target="_blank" rel="noopener noreferrer"><Icon className="i" /><span>{gr.label}</span><ExternalLink className="lk" /></a>
+        : <Link data-tour={gr.id} className={cls} href={it.href}><Icon className="i" /><span>{gr.label}</span></Link>;
     }
     const isOpen = open.has(gr.id);
     return (
       <>
-        <button className={`v2-it${isOn ? " grp-on" : ""}${isOpen ? " open" : ""}`} onClick={() => toggle(gr.id)} aria-expanded={isOpen}>
+        <button data-tour={gr.id} className={`v2-it${isOn ? " grp-on" : ""}${isOpen ? " open" : ""}`} onClick={() => toggle(gr.id)} aria-expanded={isOpen}>
           <Icon className="i" /><span>{gr.label}</span><ChevronRight className="chev" />
         </button>
         {isOpen && (
@@ -405,7 +421,7 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
         {blocks.map((b, bi) => (
           <div key={bi} className="v2-blk">
             {b.sec && !(col && !mob) && (
-              <button className={`v2-sec${gcol.includes(b.sec) ? " shut" : ""}`} onClick={() => toggleSec(b.sec!)} aria-expanded={!gcol.includes(b.sec)} title={`${gcol.includes(b.sec) ? "Mostrar" : "Ocultar"} ${b.sec}`}>
+              <button data-sec={b.sec} className={`v2-sec${gcol.includes(b.sec) ? " shut" : ""}`} onClick={() => toggleSec(b.sec!)} aria-expanded={!gcol.includes(b.sec)} title={`${gcol.includes(b.sec) ? "Mostrar" : "Ocultar"} ${b.sec}`}>
                 <span>{b.sec}</span><ChevronDown className="i" /><em>{b.groups.length}</em>
               </button>
             )}
@@ -423,6 +439,7 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
         {meOpen && (
           <div className="v2-pop v2-mepop">
             <Link className="v2-popi" href={`${basePath}/perfil`}><User className="i" />Mi perfil</Link>
+            <button className="v2-popi" onClick={() => { setMeOpen(false); abrirRecorrido(); }}><Play className="i" />Recorrido por la app</button>
             {selected?.slug && <a className="v2-popi" href={`https://quierocomer.com/${selected.slug}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="i" />Ver mi página</a>}
             <button className="v2-popi" onClick={() => { setUiVersion("v1"); window.location.reload(); }}><Undo2 className="i" />Volver al diseño anterior</button>
             <button className="v2-popi v2-red" onClick={logout}><LogOut className="i" />Cerrar sesión</button>
@@ -474,6 +491,8 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
 
       {/* Aviso de lanzamiento «Renovamos QuieroComer»: una sola vez por persona (decide /api/panel/aviso-diseno). */}
       {!isDemo && <AvisoDisenoNuevo basePath={basePath} />}
+      {/* Recorrido por la app: desde el aviso, tu usuario › Recorrido por la app o /panel?recorrido=1. */}
+      <Recorrido basePath={basePath} />
 
       <style>{CSS}</style>
     </div>
