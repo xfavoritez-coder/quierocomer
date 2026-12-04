@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { preciosEnCanal } from '@/lib/carta/canales'
+import { puedeVerLocal } from "@/lib/ecommerce/panelAuth";
 
 export async function GET(req: NextRequest) {
   const restaurantId = req.nextUrl.searchParams.get('restaurantId')
   if (!restaurantId) {
     return NextResponse.json({ error: 'restaurantId required' }, { status: 400 })
   }
+  if (!(await puedeVerLocal(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   const categories = await prisma.category.findMany({
     where: { restaurantId, isActive: true },

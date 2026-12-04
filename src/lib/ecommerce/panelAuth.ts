@@ -53,3 +53,14 @@ export async function demoPuede(req: NextRequest, restaurantId: string): Promise
   const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true, isDemo: true, ownerId: true } });
   return !!r && r.slug === slug && r.isDemo && !r.ownerId;
 }
+
+/**
+ * Dueño o equipo del local (assertOwnership) o superadmin. Para APIs que también abre el superadmin
+ * (p. ej. /admin/locales) además del panel y el POS. Las cookies ya vienen verificadas por src/proxy.ts.
+ */
+export async function puedeVerLocal(req: NextRequest, restaurantId: string): Promise<boolean> {
+  if (!restaurantId) return false;
+  const rol = req.cookies.get("admin_role")?.value || req.cookies.get("panel_role")?.value;
+  if (rol === "SUPERADMIN") return true;
+  return assertOwnership(req, restaurantId);
+}
