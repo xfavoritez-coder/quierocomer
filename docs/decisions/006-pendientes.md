@@ -74,8 +74,13 @@ línea y sin cinta roja; ver 005.)
   `syncRestaurantDishDiscounts`), ofertas por horario; «Receta y costo» en el editor; PedidosYa.
 - **Precio por canal:** ya se cobra en Menú digital, Tienda, WhatsApp, POS y Uber. Faltan las páginas SEO
   (`/[restaurantSlug]`) y los banners de promoción del QR; probar en un local de prueba con happy hour y ofertas.
-- **Clientes:** unir clientes, cookie `guestId` en Loyalty/WhatsApp/dominios propios, consentimiento y marketing;
-  editar/borrar solo funciona en clientes del menú digital.
+- **Clientes:** correr `prisma/migrations/09_cliente_unico.sql` (sin ella no se guardan consentimientos ni dispositivos
+  y no se puede unir a mano). Revisar con abogado los textos de privacidad y marketing (`src/lib/consentimiento.ts`).
+  Falta: anonimizar de verdad al «Borrar sus datos» (hoy oculta y desactiva; pedidos, miembro loyalty y consentimientos
+  quedan); responder solicitudes de la persona; que una baja de marketing quede registrada (hoy solo el alta) y que los
+  envíos respeten `ClienteConsentimiento`; editar clientes que no son del menú digital; pedir el teléfono al cobrar
+  en el POS (opcional) para unir ventas en el local; consentimiento en Genio/favoritos/CTA del menú; unir ids cuando el
+  dispositivo ya tenía otro y llega por `?gid=` pero no se identifica; ver «Dispositivos unidos» con detalle.
 - **Recuperación:** fallas del código actual (enfriamiento, multisucursal, recuperado solo con POS, encuesta
   enviada estando apagada) (L1761-1773).
 - **Cumpleaños:** no envía ni cobra; unificar las 3 fechas (L1643-1683).
