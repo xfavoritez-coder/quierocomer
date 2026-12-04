@@ -25,8 +25,9 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
 - **El POS se ve exactamente como hoy.** Clic en «Punto de venta» abre el POS al lado con sus pestañas
   Todos / Pedidos / Mesas, aviso de caja, buscador, «Nuevo pedido», tarjetas y plano. Solo se van del POS
   la hamburguesa, el logo y el selector de sucursal (pasan al menú).
-- Bajo «Punto de venta» se despliegan sus secciones: Caja y turnos, Historial de pedidos, Reportes,
-  Cocina (KDS), Tiempos de entrega (popover) y Configuración (Impresión, Pedidos, Toteat, Sonido, Mesas, Usuarios).
+- Bajo «Punto de venta» se despliegan sus secciones: Caja y turnos, Historial de pedidos, Cocina (KDS),
+  Tiempos de entrega y Configuración (Impresión, Pedidos, Sonido, Mesas). Reportes es una sección grande propia
+  (sale del POS); Toteat y Usuarios tampoco van en la Configuración del POS.
   Carta sale del POS: se edita en Mi carta.
 - Roles: el menú solo muestra lo que cada persona puede usar (garzón: solo POS en Mesas).
 
@@ -404,22 +405,23 @@ Mejoras:
     operación, luego los canales por donde entra la venta, después los clientes y al final la gestión del negocio.
   - Ya no existe el título "Carta": Mi carta queda suelta arriba.
 - Un título de grupo (Operación, Canales de venta…) se oculta si la persona no tiene ninguna sección de ese grupo.
-- **Los títulos de sección del menú se contraen y expanden** (Fijados, Operación, Canales de venta, Carta, Clientes,
-  Gestión): clic en el título. Contraído muestra una flecha y cuántas secciones esconde; si la página abierta está
+- **Los títulos de sección del menú se contraen y expanden** (Fijados, Operación, Canales de venta,
+  Clientes, Gestión; Mi carta va suelta, sin título): clic en el título. Contraído muestra una flecha y cuántas secciones esconde; si la página abierta está
   dentro de una sección contraída, esa sola sigue visible. Se recuerda por persona (en el navegador al principio;
   idealmente en su perfil). Con el menú colapsado a íconos no aplica: se ven todos los íconos.
 - **Inicio**: saludo, KPIs del día de la sucursal elegida (ventas, pedidos, ticket, mesas ocupadas) y avisos con
   acceso directo (pedidos online por aceptar → POS, mesa que llamó al garzón → Llamar garzón).
 - **Loyalty** › Tarjeta, Miembros, Escanear, Notificaciones, Reportes (Miembros existe solo aquí).
 - **Más módulos**: lista los módulos que el local no tiene activos; cada uno lleva a su vitrina. Si tiene todos: «Tienes todos los módulos activos 🎉». (Actualizado: los módulos sin activar también se ven en el menú, atenuados con «Activar».)
-- **Locales sin todos los módulos**: el menú, las columnas de Mi carta, los orígenes de Clientes y las pestañas de
-  Reportes muestran solo lo activo (el prototipo tiene «Simular local: Solo tienda y POS»).
+- **Locales sin todos los módulos**: las columnas de Mi carta, los orígenes de Clientes y las pestañas de
+  Reportes muestran solo lo activo; **el menú sí muestra los módulos sin activar, atenuados con «Activar»**, que
+  llevan a su vitrina (el prototipo tiene «Simular local: Solo tienda y POS»).
 - **POS**: igual que hoy. Pestañas Todos/Pedidos/Mesas con contadores; botón de eventos sin sincronizar; pantalla
-  completa (esconde el menú); cinta roja de caja abierta +24 h y ámbar «Falta abrir la caja»; en «Todas» las
+  completa (esconde el menú); sin cinta roja de caja abierta (se quitó); aviso ámbar «Falta abrir la caja»; en «Todas» las
   tarjetas muestran la sucursal, Mesas pasa a resumen por sucursal y se esconde «Nuevo pedido»; garzón entra
   directo a Mesas sin pestañas. Botones de Uber/PedidosYa dentro de la tarjeta (no en el pie, para que no se
-  apriete). Submenú: Caja y turnos, Historial de pedidos, Cocina (KDS), Tiempos de entrega (popover con
-  Delivery/Retiro/Repartidor y los minutos visibles en el menú), Configuración (Impresión, Pedidos, Sonido, Mesas).
+  apriete). Submenú: Caja y turnos, Historial de pedidos, Cocina (KDS), Tiempos de entrega (franja de una línea
+  arriba del POS: Delivery, Retiro y Motoristas, ver «Barra del POS y tiempos»), Configuración (Impresión, Pedidos, Sonido, Mesas).
 - **Quién ve qué (ejemplo base)**: Dueño todo; Administrador todo menos Mi suscripción; Cajero: Inicio, POS (Caja,
   Historial, Cocina, Tiempos; sin Configuración del POS), Llamar garzón, Clientes, Cumpleaños, Satisfacción,
   Loyalty (Tarjeta, Miembros, Escanear), pedidos de Tienda y WhatsApp, Seguimiento de repartidores; Garzón solo
@@ -491,7 +493,7 @@ cambiar contraseña, conectar Google; preferencias: idioma, resumen semanal por 
 
 **Login nuevo** en `quierocomer.com/entrar`, diseño serio y premium acorde al rediseño (nada del fondo «desierto»
 actual del panel y POS):
-- Izquierda: logo QuieroComer, «Hola de nuevo», **Continuar con Google**, «o con tu correo», correo, contraseña con
+- Izquierda: logo QuieroComer, «Entra a tu restaurante.», **Continuar con Google**, «o con tu correo», correo, contraseña con
   «Mostrar», **«¿Olvidaste tu contraseña?»**, «Mantener la sesión iniciada», botón Entrar; abajo solo
   «¿Aún no tienes cuenta? Crea tu restaurante gratis».
 - **Sin «Entra con tu PIN»**: todos entran con su usuario (correo) y contraseña, o con Google. El PIN todavía no
@@ -521,8 +523,6 @@ las mesas. Cuando se haga, se diseña aparte; no se construye nada de PIN en est
   tarjetas blancas flotando suavemente alrededor: «Nuevo pedido #5555» (punto verde), tarjeta Raíz Club con sellos y
   «🛵 Delivery 45 min». Al final, pastillas blancas translúcidas con los canales: Punto de venta · Tienda online ·
   Menú digital · WhatsApp · Loyalty. Las animaciones se apagan si el sistema pide menos movimiento.
-- Derecha (solo computador): fondo ámbar muy suave con «Todo tu restaurante, en un solo lugar» y tarjetas
-  flotando (ventas de hoy, nuevo pedido, tarjeta de loyalty).
 - Recuperar contraseña: correo → «Revisa tu correo». Después de entrar: directo a Inicio, sin elegir sucursal.
 - **Todos los links viejos** (`/panel/login`, `/pos/login`, `/panel/...`, `/pos/...`) llevan a la nueva app/login.
 - **Decidido**: `/login` **se queda como está** (ingreso de comensales, `src/app/(main)/(auth)/login`). El ingreso
