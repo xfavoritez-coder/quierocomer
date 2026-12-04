@@ -4,6 +4,7 @@
 // contraseña (/api/admin/forgot-password). Sin Google ni PIN en esta etapa
 // («Revisión final», 4 dic 2026). Al entrar va directo a /panel, sin elegir sucursal.
 import { useEffect, useRef, useState } from "react";
+import { setUiVersion } from "@/lib/admin/uiVersion";
 
 type View = "in" | "forgot" | "sent";
 
@@ -49,6 +50,9 @@ export default function EntrarPage() {
       if (remember) localStorage.setItem("qc_panel_remember", "1");
       else { localStorage.removeItem("qc_panel_remember"); sessionStorage.setItem("panel_session", "1"); }
       sessionStorage.setItem("panel_welcome", data.name || "");
+      // Mientras se prueba (antes del lanzamiento): entrar por /entrar abre el diseño nuevo.
+      // Desde el menú del usuario se puede volver al diseño anterior.
+      setUiVersion("v2");
       const next = new URLSearchParams(window.location.search).get("next");
       window.location.href = next && next.startsWith("/panel") ? next : "/panel";
     } catch {
