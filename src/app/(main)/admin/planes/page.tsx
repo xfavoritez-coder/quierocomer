@@ -30,6 +30,11 @@ const badgeS: React.CSSProperties = {
   fontFamily: F, fontSize: "0.6rem", fontWeight: 800, letterSpacing: "0.5px",
   textTransform: "uppercase", padding: "3px 10px", borderRadius: 50,
 };
+const soonBadge: React.CSSProperties = {
+  position: "absolute", top: -9, right: 12, background: "#1f2937", color: "#fff",
+  fontFamily: F, fontSize: "0.56rem", fontWeight: 800, letterSpacing: "0.4px",
+  textTransform: "uppercase", padding: "3px 9px", borderRadius: 50,
+};
 const btnOutline: React.CSSProperties = {
   flex: 1, padding: "8px 0", borderRadius: 10, border: "1px solid var(--adm-card-border)",
   background: "none", color: "var(--adm-text3)", fontFamily: F, fontSize: "0.72rem",
@@ -300,13 +305,20 @@ export default function PlanesPage() {
             <button onClick={() => mutate(c => { c.addons[idx].features.push(""); })}
               style={{ ...btnOutline, alignSelf: "flex-start", padding: "3px 8px", fontSize: "0.68rem" }}>+ característica</button>
           </div>
+          <label style={{ display: "flex", alignItems: "center", gap: 7, cursor: "pointer", marginBottom: 10, fontFamily: F, fontSize: "0.74rem", color: "var(--adm-text2)", fontWeight: 600 }}>
+            <input type="checkbox" checked={p.comingSoon === true}
+              onChange={e => setPlan("addons", idx, "comingSoon", e.target.checked)} />
+            Próximamente (aún no disponible)
+          </label>
           <button onClick={() => setEditingId(null)} style={{ ...goldBtn, fontSize: "0.72rem", padding: "6px 12px", alignSelf: "flex-end" }}>Listo</button>
         </div>
       );
     }
 
+    const soon = p.comingSoon === true;
     return (
-      <div key={p.id} style={{ ...cardS, borderRadius: 14, padding: "18px 16px" }}>
+      <div key={p.id} style={{ ...cardS, borderRadius: 14, padding: "18px 16px", ...(soon ? { opacity: 0.85 } : {}) }}>
+        {soon && <span style={soonBadge}>Próximamente</span>}
         <div style={moduleIcon}>{icon}</div>
         <div style={{ fontFamily: F, fontSize: "0.88rem", fontWeight: 800, color: "var(--adm-text)", marginBottom: 3 }}>{p.name}</div>
         <div style={{ fontFamily: F, fontSize: "0.75rem", color: "var(--adm-text3)", fontWeight: 600, marginBottom: 8 }}>{fmt(p.price)} /mes</div>
@@ -317,7 +329,12 @@ export default function PlanesPage() {
             </span>
           ))}
         </div>
-        <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
+        <button
+          style={{ ...btnOutline, padding: "5px 8px", fontSize: "0.66rem", marginTop: 10, ...(soon ? { borderColor: GOLD, color: "#b45309", background: "rgba(244,166,35,0.1)" } : {}) }}
+          onClick={() => setPlan("addons", idx, "comingSoon", !soon)}>
+          {soon ? "★ Próximamente" : "☆ Marcar Próximamente"}
+        </button>
+        <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
           <button style={{ ...btnOutline, padding: "4px 8px", fontSize: "0.68rem" }} onClick={() => setEditingId(p.id)}>✏️</button>
           <button style={{ ...btnDanger, padding: "4px 8px", fontSize: "0.68rem", flex: 0 }} onClick={() => removePlan("addons", idx)}>🗑</button>
         </div>
