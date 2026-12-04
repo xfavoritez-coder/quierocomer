@@ -119,6 +119,7 @@ const LABELS: Record<string, string> = {
   "/punto-de-venta/historial": "Historial de pedidos",
   "/punto-de-venta/cocina": "Cocina (KDS)",
   "/punto-de-venta/tiempos": "Tiempos de entrega",
+  "/punto-de-venta/agotar": "Agotar productos",
   "/punto-de-venta/configuracion": "Configuración",
   "/configuracion/horarios": "Horarios",
   "/configuracion/sucursales": "Sucursales y marcas",
@@ -152,7 +153,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
     ...(posVe("caja") ? [{ label: "Caja y turnos", href: `${base}/caja-y-turnos` }] : []),
     ...(posVe("historial") ? [{ label: "Historial de pedidos", href: `${base}/punto-de-venta/historial` }] : []),
     ...(posVe("kds") ? [{ label: "Cocina (KDS)", href: `${base}/punto-de-venta/cocina` }] : []),
-    ...(posVe("tiempos") ? [{ label: "Tiempos de entrega", href: `${base}/punto-de-venta/tiempos` }] : []),
+    // «Tiempos de entrega» salió del menú (ya están en la franja del POS); su dirección sigue funcionando.
+    ...(posVe("carta") ? [{ label: "Agotar productos", href: `${base}/punto-de-venta/agotar` }] : []),
     ...(posVe("config") ? [{ label: "Configuración", href: `${base}/punto-de-venta/configuracion` }] : []),
   ] : [];
   const carta = by["carta"];

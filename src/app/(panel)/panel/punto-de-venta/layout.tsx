@@ -9,7 +9,7 @@ import { usePathname } from "next/navigation";
 import { pickUi } from "@/components/v2/pick";
 import PosEmbebido from "@/components/v2/pos/PosEmbebido";
 
-const AL_POS: Record<string, string> = { historial: "/pos/historial", cocina: "/pos/kds", configuracion: "/pos/config", tiempos: "/pos" };
+const AL_POS: Record<string, string> = { historial: "/pos/historial", cocina: "/pos/kds", configuracion: "/pos/config", tiempos: "/pos", agotar: "/pos/carta" };
 
 function PosActual() {
   const pathname = usePathname();

@@ -1,5 +1,6 @@
 'use client'
 
+import AgotarProductos from "@/components/v2/pos/AgotarProductos"
 import { LogoMenu } from "@/components/v2/LogoLocal";
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import {
@@ -44,7 +45,7 @@ import { usePosEmbed, urlTablero, type PosVista, type PosSub } from './lib/posEm
 const KdsPage = dynamic(() => import('@/app/(panel)/panel/centro-pedidos/kds/page'), { ssr: false })
 
 // POS embebido (diseño nuevo): parte de la dirección → página interna del POS, y pestaña ↔ ?vista=.
-const SUB_INNER: Record<PosSub, string | null> = { tablero: null, tiempos: null, historial: 'historial', configuracion: 'config', cocina: 'kds' }
+const SUB_INNER: Record<PosSub, string | null> = { tablero: null, tiempos: null, historial: 'historial', configuracion: 'config', cocina: 'kds', agotar: 'agotar' }
 const vistaATab = (v: PosVista | null | undefined): Tab => (v === 'mesas' ? 'mesas' : v === 'pedidos' ? 'delivery' : 'todos')
 const tabAVista = (t: Tab): PosVista => (t === 'mesas' ? 'mesas' : t === 'delivery' ? 'pedidos' : 'todos')
 // Secciones de Configuración del POS dentro de la app (004: sin Toteat ni Usuarios).
@@ -483,7 +484,8 @@ export default function PosHomePage() {
   // ocultamiento del menú para que no se entre por URL directa).
   useEffect(() => {
     if (posLoading || !innerPage) return;
-    if (!canSeePosSection(innerPage, posSections, isOwner)) {
+    // Agotar productos (solo embebido) usa el permiso «Carta» del POS.
+    if (!canSeePosSection(innerPage === 'agotar' ? 'carta' : innerPage, posSections, isOwner)) {
       setInnerPage(null);
       if (embed) { embed.go(embed.base, true); return }
       if (typeof window !== 'undefined') window.history.replaceState(null, '', '/pos');
@@ -1062,6 +1064,9 @@ export default function PosHomePage() {
             })}
         </>
       )}
+
+      {/* ── Agotar productos dentro de la app (solo embebido) ── */}
+      {embed && innerPage === 'agotar' && <AgotarProductos restaurantId={restaurantId} />}
 
       {/* ── Cocina (KDS) dentro de la app (solo embebido) ── */}
       {embed && innerPage === 'kds' && (

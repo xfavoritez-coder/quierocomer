@@ -25,7 +25,7 @@ import "@/app/pos/pos.css";
 
 const PANEL = "/panel";
 const BASE = `${PANEL}/punto-de-venta`;
-const SUBS: PosSub[] = ["historial", "cocina", "tiempos", "configuracion"];
+const SUBS: PosSub[] = ["historial", "cocina", "tiempos", "configuracion", "agotar"];
 
 export default function PosEmbebido() {
   const pathname = usePathname();

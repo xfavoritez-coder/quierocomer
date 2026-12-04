@@ -8,7 +8,7 @@
 import { createContext, useContext } from 'react'
 
 /** Parte del POS que muestra la dirección actual dentro de /panel/punto-de-venta. */
-export type PosSub = 'tablero' | 'historial' | 'cocina' | 'tiempos' | 'configuracion'
+export type PosSub = 'tablero' | 'historial' | 'cocina' | 'tiempos' | 'configuracion' | 'agotar'
 /** Pestaña del tablero (?vista=). */
 export type PosVista = 'todos' | 'pedidos' | 'mesas'
 /** Tiempo de entrega abierto en la franja (?tiempo=). */
