@@ -17,7 +17,7 @@ type Cat = StorefrontData["categories"][number];
 // (ej. "Hand Roll Tori") suele ser una opción distinta en varios grupos (1er/2do/3er sabor),
 // cada una con su propio id. Se agrupan todas bajo el nombre → se muestra UNA vez y al agotarla
 // se agota en todos los grupos donde aparece. `ids` = todas las opciones que comparten el nombre.
-type ModItem = { key: string; name: string; ids: string[]; delta: number | null; soldOut: boolean; count: number };
+type ModItem = { key: string; name: string; ids: string[]; delta: number | null; soldOut: boolean; prods: string[] };
 const clp = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
@@ -53,6 +53,8 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
   const [soloAgotados, setSoloAgotados] = useState(inicial.soloAgotados);
   const [cat, setCat] = useState<string | null>(inicial.cat);
   const [modo, setModo] = useState<"productos" | "modificadores">("productos");
+  const [modExp, setModExp] = useState<Set<string>>(new Set()); // modificadores con la lista de productos desplegada
+  const toggleExp = (key: string) => setModExp((s) => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; });
   const [aviso, setAviso] = useState<{ id: string; nombre: string; agotado: boolean; mod?: boolean } | null>(null);
   const [reponiendo, setReponiendo] = useState(false);
   const avisoT = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -145,18 +147,19 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
   // (ej. "Hand Roll Tori" aparece como opción en 1er/2do/3er sabor → se muestra una sola vez).
   // soldOut del grupo = todas sus opciones agotadas; delta = precio solo si es el mismo en todas.
   const modItems = useMemo(() => {
-    const m = new Map<string, { name: string; ids: string[]; deltas: Set<number>; sold: number }>();
+    const m = new Map<string, { name: string; ids: Set<string>; soldIds: Set<string>; deltas: Set<number>; prods: Set<string> }>();
     for (const p of productos) for (const g of (p.option_groups ?? [])) for (const v of (g.values ?? [])) {
       const key = norm(v.name);
       let e = m.get(key);
-      if (!e) { e = { name: v.name, ids: [], deltas: new Set(), sold: 0 }; m.set(key, e); }
-      if (!e.ids.includes(v.id)) { e.ids.push(v.id); e.deltas.add(v.price_delta); if (v.is_sold_out === true) e.sold++; }
+      if (!e) { e = { name: v.name, ids: new Set(), soldIds: new Set(), deltas: new Set(), prods: new Set() }; m.set(key, e); }
+      e.ids.add(v.id); if (v.is_sold_out === true) e.soldIds.add(v.id);
+      e.deltas.add(v.price_delta); e.prods.add(p.name);
     }
     return [...m.entries()].map(([key, e]): ModItem => ({
-      key, name: e.name, ids: e.ids,
+      key, name: e.name, ids: [...e.ids],
       delta: e.deltas.size === 1 ? [...e.deltas][0] : null,
-      soldOut: e.ids.length > 0 && e.sold === e.ids.length,
-      count: e.ids.length,
+      soldOut: e.ids.size > 0 && e.soldIds.size === e.ids.size,
+      prods: [...e.prods].sort((a, b) => a.localeCompare(b, "es")),
     })).sort((a, b) => a.name.localeCompare(b.name, "es"));
   }, [productos]);
   const modAgotados = modItems.filter((o) => o.soldOut);
@@ -250,13 +253,23 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
           ) : (
             <section className="ag-sec">
               <div className="ag-grid">
-                {modVisibles.map((o) => (
-                  <button type="button" role="switch" aria-checked={!o.soldOut} key={o.key} className={`ag-it${o.soldOut ? " off" : ""}`} onClick={() => cambiarMod(o, !o.soldOut)}>
-                    <span className="ag-ph"><span>{o.name.slice(0, 1)}</span></span>
-                    <span className="ag-tx"><b>{o.name}</b><small>{o.delta === null ? "Varios precios" : o.delta !== 0 ? `${o.delta > 0 ? "+" : ""}${clp(o.delta)}` : "Incluido"}{o.count > 1 && ` · en ${o.count} grupos`}</small></span>
-                    <span className="ag-sw">{o.soldOut && <span className="ag-st">Agotado</span>}<span className="ag-tg"><span /></span></span>
-                  </button>
-                ))}
+                {modVisibles.map((o) => {
+                  const exp = modExp.has(o.key);
+                  const precio = o.delta === null ? "Varios precios" : o.delta !== 0 ? `${o.delta > 0 ? "+" : ""}${clp(o.delta)}` : "Incluido";
+                  return (
+                    <div key={o.key} className={`ag-it ag-mod${o.soldOut ? " off" : ""}`}>
+                      <span className="ag-ph"><span>{o.name.slice(0, 1)}</span></span>
+                      <span className="ag-tx">
+                        <b>{o.name}</b>
+                        <small>{precio}{o.prods.length > 0 && <> · <button type="button" className="ag-link" aria-expanded={exp} onClick={() => toggleExp(o.key)}>{exp ? "ocultar" : `en ${o.prods.length} producto${o.prods.length > 1 ? "s" : ""}`} {exp ? "▲" : "▼"}</button></>}</small>
+                        {exp && o.prods.length > 0 && <span className="ag-prods">{o.prods.map((n) => <span key={n} className="ag-chip">{n}</span>)}</span>}
+                      </span>
+                      <button type="button" role="switch" aria-checked={!o.soldOut} aria-label={`${o.soldOut ? "Reponer" : "Agotar"} ${o.name}`} className="ag-swbtn" onClick={() => cambiarMod(o, !o.soldOut)}>
+                        {o.soldOut && <span className="ag-st">Agotado</span>}<span className="ag-tg"><span /></span>
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </section>
           )
@@ -346,6 +359,15 @@ const CSS = `
 .ag-it.off .ag-st{color:#B42318}
 .ag-it.off .ag-tg{background:#D6D3D1}
 .ag-it.off .ag-tg span{left:3px}
+.ag-mod{cursor:default;align-items:flex-start}
+.ag-mod .ag-ph{margin-top:0}
+.ag-mod .ag-tx{gap:3px}
+.ag-link{border:0;background:none;padding:0;margin:0;font:inherit;color:#B45309;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.ag-link:hover{color:#92400E}
+.ag-prods{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.ag-chip{font:600 11.5px var(--sans);background:var(--sunk);color:var(--ink-2);border:1px solid var(--line);border-radius:7px;padding:2px 7px;line-height:1.3}
+.ag-it.off .ag-chip{background:#fff;border-color:#FDD8D3;color:#9A3412}
+.ag-swbtn{flex:none;display:flex;align-items:center;gap:9px;border:0;background:none;padding:4px 0 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ag-sk{height:74px;border-radius:14px;background:linear-gradient(90deg,var(--sunk),#EFEDE8,var(--sunk));background-size:200% 100%;animation:agsk 1.2s infinite}
 @keyframes agsk{to{background-position:-200% 0}}
 .ag-empty{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:56px 16px;color:var(--ink-3);font-size:14px}
