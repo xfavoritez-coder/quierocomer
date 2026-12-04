@@ -1,0 +1,283 @@
+// Catálogo de módulos para «Más módulos» y las vitrinas (decisión 004 · «Vitrina de módulos sin activar» y v57-v58).
+// Precios: vienen SIEMPRE de /api/billing/subscription-data (pricing.ts del superadmin). Aquí solo va el texto,
+// el ícono y cómo se sabe si el local ya lo tiene. Cada beneficio de este archivo se revisó contra el código
+// (ver el informe de la tarea): lo que el producto no hace se quitó o se reformuló.
+import type { LucideIcon } from "lucide-react";
+import { Store, QrCode, MessageCircle, Smartphone, Gift, Bike, ShoppingBag, UtensilsCrossed, Users, FileText, Receipt, Sparkles } from "lucide-react";
+
+export type ModId =
+  | "tienda-online" | "menu-digital" | "pedidos-whatsapp" | "app" | "loyalty" | "repartidores"
+  | "apps-de-delivery" | "mesas" | "recuperacion-de-clientes" | "boletas-electronicas" | "punto-de-venta";
+
+/** Con qué ítem del catálogo de precios se cobra. `null` = no tiene precio publicado (se activa conversando). */
+export type Cobro = { tipo: "addon"; id: string } | { tipo: "plan"; cat: "tienda-online" | "__plans" } | null;
+
+export type Beneficio = [titulo: string, linea: string];
+export type ModDef = {
+  slug: ModId;
+  nombre: string;
+  icon: LucideIcon;
+  cobro: Cobro;
+  /** Id del grupo en el menú v2 (para la pastilla «Activar»). Solo los 6 con vitrina. */
+  grupo?: "online" | "menudig" | "whatsapp" | "app" | "loyalty" | "delivery";
+  pitch: string;
+  /** Dónde queda en el menú una vez activo. */
+  donde?: string;
+  /** A dónde lleva «Abrir …» cuando está activo. */
+  abrir?: string;
+  /** Promesa grande y 3 beneficios del modal (v58). */
+  promesa: string;
+  ben: [string, string, string][]; // [emoji, título, línea]
+  vitrina?: VitrinaDef;
+};
+
+export type VitrinaDef = {
+  h: string;
+  sub: string;
+  /** Frase corta para la confirmación de «Activar». */
+  t: string;
+  tabs: string[];
+  fc: [string, string][];
+  feats: [string, string, string][];
+  flow: string[];
+  hl: string;
+  steps: [string, string][];
+};
+
+export const MODS: ModDef[] = [
+  {
+    slug: "tienda-online", nombre: "Tienda online", icon: Store, cobro: { tipo: "plan", cat: "tienda-online" }, grupo: "online",
+    pitch: "Tu propia tienda para recibir pedidos de delivery y retiro, sin comisiones.", donde: "Tienda online", abrir: "/panel/ecommerce/pedidos",
+    promesa: "Tu propia tienda, sin comisiones",
+    ben: [["🏪", "Con tu marca", "Tus clientes piden en tu link, sin pasar por las apps."], ["🛵", "Delivery y retiro", "Tú defines zonas, costos y horarios."], ["💳", "Pagan online", "Con Webpay, Mercado Pago o Flow."]],
+    vitrina: {
+      h: "Tu tienda online, con tu marca.",
+      sub: "Tus clientes piden delivery o retiro desde tu propio link, con la carta que ya tienes en Mi carta. Cada pedido llega directo a tu punto de venta.",
+      t: "Pedidos de delivery y retiro con tu propio link",
+      tabs: ["Carta", "Carrito", "Seguimiento"],
+      fc: [["Nuevo pedido #1044", "Tienda online · Delivery"], ["Pago online aprobado", "#1044 · pagado con Webpay"]],
+      feats: [
+        ["🔗", "Tu propio link", "quierocomer.com/ecommerce/tu-local, o tu propio dominio si ya tienes uno."],
+        ["🧾", "Directo al punto de venta", "Los pedidos llegan solos al POS. Nadie tiene que traspasar nada."],
+        ["💳", "Pago online", "Tus clientes pagan al pedir con Webpay, Mercado Pago o Flow."],
+        ["🗺️", "Zonas de delivery", "Tú decides hasta dónde llegas y cuánto cobras en cada zona."],
+        ["🎟️", "Cupones", "Descuentos para atraer clientes nuevos o recuperar a los que no vuelven."],
+        ["👥", "Tus clientes, tuyos", "Cada pedido queda en los clientes de tu tienda, con todo su historial."],
+      ],
+      flow: ["Mi carta", "Tienda online", "Punto de venta", "Clientes", "Reportes"], hl: "Tienda online",
+      steps: [["Elige tu plan", "Según cuántos pedidos recibes al mes. Sin comisión por venta."], ["Revisa tu carta", "Elige qué productos se muestran en la tienda y a qué precio."], ["Comparte tu link", "En Instagram, WhatsApp y Google. Y a recibir pedidos."]],
+    },
+  },
+  {
+    slug: "menu-digital", nombre: "Menú digital", icon: QrCode, cobro: { tipo: "addon", id: "carta-qr" }, grupo: "menudig",
+    pitch: "Tu carta en el celular del cliente: con fotos, filtros y en varios idiomas.", donde: "Menú digital", abrir: "/panel/qr",
+    promesa: "Tu carta en el celular de cada mesa",
+    ben: [["🔳", "Escanean y ven tu carta", "Con fotos y filtros (vegano, sin gluten), siempre al día."], ["🔔", "Llaman al garzón", "Desde la carta, sin levantar la mano."], ["📊", "Sabes qué miran", "Qué platos se ven más y a qué hora."]],
+    vitrina: {
+      h: "Tu carta, en el celular de cada mesa.",
+      sub: "Tus clientes escanean el QR y ven tu carta con fotos, siempre al día. Llaman al garzón con un toque.",
+      t: "Tu carta con QR, llamar al garzón y fila virtual",
+      tabs: ["Carta", "Plato", "Llamar garzón"],
+      fc: [["Mesa 4 llamó al garzón", "hace 10 segundos"], ["Lo más mirado hoy", "tu plato estrella"]],
+      feats: [
+        ["🔳", "Tu código QR", "Listo para descargar, imprimir y poner en tus mesas."],
+        ["⚡", "Siempre al día", "Cambias un precio o escondes un plato en Mi carta y se ve al instante."],
+        ["🔔", "Llamar al garzón", "El cliente lo llama con un toque y el garzón recibe el aviso con su mesa."],
+        ["⏳", "Fila virtual", "Tus clientes esperan su mesa sin hacer fila en la puerta."],
+        ["📣", "Anuncios", "Destaca promociones y platos nuevos arriba de tu carta."],
+        ["📊", "Estadísticas", "Qué platos se miran más y a qué hora."],
+      ],
+      flow: ["Mi carta", "Menú digital", "Garzones", "Clientes", "Reportes"], hl: "Menú digital",
+      steps: [["Actívalo", "Usa la carta que ya tienes en Mi carta."], ["Descarga tu QR", "En PDF, listo para imprimir."], ["Ponlo en las mesas", "Y tus clientes ya pueden ver tu carta."]],
+    },
+  },
+  {
+    slug: "pedidos-whatsapp", nombre: "Pedidos WhatsApp", icon: MessageCircle, cobro: { tipo: "addon", id: "pedidos-wa" }, grupo: "whatsapp",
+    pitch: "Tus clientes piden por WhatsApp con una carta ordenada, sin escribir todo a mano.", donde: "Pedidos WhatsApp", abrir: "/panel/pedir-online/pedidos",
+    promesa: "Pedidos por WhatsApp, ordenados",
+    ben: [["💬", "Tu carta en un link", "Tus clientes eligen y el pedido llega armado."], ["📦", "Llega completo", "Productos, dirección y forma de pago, todo junto."], ["👥", "Clientes guardados", "Cada número queda con lo que pide."]],
+    vitrina: {
+      h: "Pedidos por WhatsApp, sin anotar nada.",
+      sub: "Tus clientes eligen en tu carta y el pedido te llega completo y ordenado, con productos, dirección y forma de pago. Sin audios, sin errores.",
+      t: "Pedidos por WhatsApp que llegan completos y ordenados",
+      tabs: ["Conversación", "Carta", "En tu panel"],
+      fc: [["Pedido nuevo por WhatsApp", "2 productos · delivery"], ["Cliente guardado", "Andrea · 3er pedido"]],
+      feats: [
+        ["🔗", "Tu carta en el chat", "Mandas un link o un QR y el cliente arma su pedido solo."],
+        ["📦", "Llega completo", "Productos, notas, dirección y forma de pago, todo junto."],
+        ["🔔", "Te avisa al tiro", "El pedido llega a tu panel con aviso en tu celular."],
+        ["🛵", "Delivery o retiro", "Tú eliges si ofreces delivery, retiro o los dos."],
+        ["🏷️", "Mismos precios", "Los de Mi carta, sin mantener otra lista."],
+        ["👥", "Clientes guardados", "Cada número queda en tus clientes con lo que pide."],
+      ],
+      flow: ["Mi carta", "WhatsApp", "Pedidos", "Clientes"], hl: "WhatsApp",
+      steps: [["Actívalo", "Queda listo con tu carta de hoy."], ["Pon tu número", "El WhatsApp donde quieres recibir los pedidos."], ["Comparte el link", "En tus chats, estados e Instagram."]],
+    },
+  },
+  {
+    slug: "app", nombre: "App", icon: Smartphone, cobro: null, grupo: "app",
+    pitch: "Tu propia app con tu logo, en App Store y Google Play.", donde: "App", abrir: "/panel/app",
+    promesa: "Tu propia app, en el celular de tus clientes",
+    ben: [["✨", "Con tu logo", "Tu marca en la pantalla de inicio de tus clientes."], ["🔔", "Notificaciones", "Avisa promociones y novedades directo al celular."], ["📊", "Sabes cuánto vende", "Descargas, pedidos y ventas de la app."]],
+    vitrina: {
+      h: "Tu propia app, en el celular de tus clientes.",
+      sub: "Con tu logo en su pantalla de inicio. Piden en dos toques con tu carta de siempre y reciben tus novedades.",
+      t: "Tu propia app con tu logo y notificaciones",
+      tabs: ["Pantalla de inicio", "Notificación", "Pedido"],
+      fc: [["Notificación enviada", "A tus clientes con la app"], ["Pedido desde la app", "Llega como uno de tu tienda"]],
+      feats: [
+        ["✨", "Con tu logo y colores", "Tu marca en la pantalla de inicio de tus clientes."],
+        ["🔔", "Notificaciones", "Avisa promociones y novedades directo al celular."],
+        ["⭐", "Productos solo en la app", "Premia a los que la descargan con productos exclusivos."],
+        ["🛍️", "Tu misma carta", "Usa tu tienda online: mismos productos y precios."],
+        ["📲", "Un link de descarga", "Abre App Store o Google Play según el celular."],
+        ["📊", "Sabes cuánto vende", "Descargas, pedidos desde la app y ventas, en su resumen."],
+      ],
+      flow: ["Mi carta", "Tienda online", "App", "Clientes"], hl: "App",
+      steps: [["Escríbenos", "Te contamos cómo funciona y lo que necesitas."], ["La preparamos", "Con tu logo y tus colores, y la publicamos."], ["Comparte el link", "Con un QR en tu local y en tu tienda."]],
+    },
+  },
+  {
+    slug: "loyalty", nombre: "Loyalty", icon: Gift, cobro: { tipo: "addon", id: "loyalty" }, grupo: "loyalty",
+    pitch: "Haz que vuelvan: tarjeta de sellos y premios en el celular de tus clientes.", donde: "Loyalty", abrir: "/panel/loyalty/tarjeta",
+    promesa: "Que vuelvan por su próximo premio",
+    ben: [["💳", "Tarjeta de sellos en el celular", "En Apple Wallet y Google Wallet, sin descargar nada."], ["🎁", "Premios a tu medida", "Tú decides cuántos sellos y qué regalas."], ["🔔", "Avisos en la tarjeta", "Les recordamos su premio y su cumpleaños."]],
+    vitrina: {
+      h: "Clientes que vuelven, una y otra vez.",
+      sub: "Una tarjeta de sellos digital en el celular de tus clientes. Juntan sellos con cada compra y vuelven por su premio.",
+      t: "Tarjeta de sellos digital para que tus clientes vuelvan",
+      tabs: ["Tarjeta", "Premio", "Cumpleaños"],
+      fc: [["Sello sumado", "Martina · 4 de 8"], ["Premio canjeado", "Postre de regalo 🎉"]],
+      feats: [
+        ["💳", "En su billetera", "La tarjeta vive en Apple Wallet o Google Wallet: nada de cartoncitos."],
+        ["📷", "Sellos en un toque", "Escaneas su tarjeta en caja y el sello se suma al instante."],
+        ["🎁", "Premios a tu medida", "Tú eliges cuántos sellos y qué premio."],
+        ["🎂", "Cumpleaños", "Un saludo en su tarjeta el día de su cumpleaños."],
+        ["🔔", "Avisos en la tarjeta", "Mándales novedades y recordatorios directo a su billetera."],
+        ["👥", "Tus miembros", "Quiénes son y cuántos sellos lleva cada uno."],
+      ],
+      flow: ["Punto de venta", "Loyalty", "Clientes", "Reportes"], hl: "Loyalty",
+      steps: [["Actívala", "Tu tarjeta queda con tu logo."], ["Elige tu premio", "Cuántos sellos y qué regalas."], ["Muestra el QR en caja", "Tus clientes se suman en un toque."]],
+    },
+  },
+  {
+    slug: "repartidores", nombre: "Repartidores", icon: Bike, cobro: { tipo: "addon", id: "repartidores" }, grupo: "delivery",
+    pitch: "Una app para tus propios repartidores, con seguimiento en vivo.", donde: "Repartidores", abrir: "/panel/centro-pedidos/seguimiento",
+    promesa: "Tus repartidores, con seguimiento en vivo",
+    ben: [["🛵", "Una app para tu flota", "Cada repartidor ve sus pedidos en su celular."], ["📍", "El cliente lo ve llegar", "Le llega un link para seguir su pedido."], ["🧾", "Asignas en un toque", "Desde el punto de venta eliges quién lleva cada pedido."]],
+    vitrina: {
+      h: "Tus repartidores, en el mapa.",
+      sub: "Asigna pedidos a tu equipo de reparto, síguelos en vivo y paga a cada uno lo justo, con todo registrado.",
+      t: "Tu equipo de reparto con seguimiento en vivo",
+      tabs: ["Mapa", "Repartidor", "Reporte"],
+      fc: [["Pedro va en camino", "Llega en 8 min"], ["Entregado", "#5553 · 32 min"]],
+      feats: [
+        ["🗺️", "Seguimiento en vivo", "Ves dónde va cada repartidor y cada pedido."],
+        ["🧾", "Asignas desde el POS", "Eliges quién lleva cada pedido en un toque."],
+        ["⏱️", "Tiempos de entrega", "Cuánto se demora cada pedido y cada repartidor."],
+        ["💰", "Saldo de cada uno", "Lo que se le debe a cada repartidor, claro y al día."],
+        ["📊", "Reportes de repartidores", "Entregas por día y cuánto ganó cada uno."],
+        ["🔥", "Mapa de calor", "De dónde salen tus pedidos."],
+      ],
+      flow: ["Punto de venta", "Repartidores", "Clientes", "Reportes"], hl: "Repartidores",
+      steps: [["Actívalo", "Queda listo en tu punto de venta."], ["Agrega a tus repartidores", "Cada uno entra con su celular."], ["Asigna el primer pedido", "Y síguelo en el mapa."]],
+    },
+  },
+  {
+    slug: "apps-de-delivery", nombre: "Apps de delivery", icon: ShoppingBag, cobro: { tipo: "addon", id: "apps-delivery" },
+    pitch: "Los pedidos de Uber Eats y PedidosYa entran directo a tu punto de venta.", donde: "Punto de venta", abrir: "/pos",
+    promesa: "Uber Eats y PedidosYa en tu punto de venta",
+    ben: [["🛍️", "Sin tablets aparte", "Los pedidos de las apps llegan a tu punto de venta."], ["🧾", "Como cualquier pedido", "Se preparan y se cobran igual que los de tu local."], ["🏷️", "Tu precio por app", "Pones un precio distinto para Uber Eats desde Mi carta."]],
+  },
+  {
+    slug: "mesas", nombre: "Mesas", icon: UtensilsCrossed, cobro: { tipo: "addon", id: "mesas" },
+    pitch: "Atiende en mesas: cuentas abiertas, comandas y cobro por mesa.", donde: "Punto de venta › Mesas", abrir: "/pos?vista=mesas",
+    promesa: "Atiende en mesas, sin papeles",
+    ben: [["🍽️", "Plano de tu local", "Ves qué mesas están libres, ocupadas o por pagar."], ["🧾", "Comanda directo a cocina", "El garzón toma el pedido y llega solo a cocina."], ["💳", "Dividir la cuenta", "Cobra por persona o por producto, sin calculadora."]],
+  },
+  {
+    slug: "recuperacion-de-clientes", nombre: "Recuperación de clientes", icon: Users, cobro: { tipo: "addon", id: "recuperacion" },
+    pitch: "Recupera a los clientes que dejaron de venir, en automático.",
+    promesa: "Los que dejaron de venir, de vuelta",
+    ben: [["✉️", "Les escribimos solos", "Cuando un cliente deja de venir, le llega un correo. Tú no haces nada."], ["🎁", "Un cupón para volver", "Con un descuento para que regrese."], ["📈", "Ves quién volvió", "Y cuánto compró al volver."]],
+  },
+  {
+    slug: "boletas-electronicas", nombre: "Boletas electrónicas", icon: FileText, cobro: { tipo: "addon", id: "boletas" },
+    pitch: "Boletas y facturas electrónicas válidas ante el SII, desde la caja.", donde: "Punto de venta",
+    promesa: "Boletas y facturas desde la caja",
+    ben: [["🧾", "Válidas ante el SII", "Boletas y facturas electrónicas al cobrar."], ["💳", "Integrado con la caja", "Se emiten desde el punto de venta."], ["🗂️", "Notas de crédito", "Si algo sale mal, la anulas desde ahí mismo."]],
+  },
+  {
+    slug: "punto-de-venta", nombre: "Punto de venta", icon: Receipt, cobro: { tipo: "plan", cat: "__plans" },
+    pitch: "Pedidos, comandas a cocina y arqueo de caja, en el computador o la tablet.", donde: "Punto de venta", abrir: "/pos",
+    promesa: "Tu caja y tu cocina, conectadas",
+    ben: [["🧾", "Pedidos y comandas", "Llegan directo a cocina, sin papeles."], ["💵", "Arqueo en un minuto", "Cuadras la caja al cerrar, sin calculadora."], ["👥", "Usuarios ilimitados", "Cada garzón y cajero con su acceso."]],
+  },
+];
+
+export const modBySlug = (s: string) => MODS.find((m) => m.slug === s);
+export const modByGrupo = (g: string) => MODS.find((m) => m.grupo === g);
+/** Ícono genérico para un módulo del catálogo que aún no tiene ficha aquí (lo agregó el superadmin). */
+export const IconoGenerico = Sparkles;
+
+// ── Estado de cada módulo en el local ───────────────────────────────────────────────
+
+export type PlanItem = { id: string; name: string; price: number; features: string[]; categoryId?: string; recommended?: boolean; subtitle?: string };
+export type SubData = {
+  restaurant: { id: string; name: string; subscriptionStatus: string; currentPeriodEnd: string | null; billingExempt: boolean; hasAutoRenewal: boolean };
+  subscriptions: { itemId: string; itemType: string; categoryId: string | null; status: string; name: string; price: number }[];
+  billing: { totalNet: number; totalGross: number };
+  catalog: { plans: PlanItem[]; addons: PlanItem[] };
+};
+export type Local = {
+  id: string; name: string; slug: string; logoUrl?: string | null; profileType?: string;
+  ecommerceEnabled?: boolean; centroPedidosEnabled?: boolean; appEnabled?: boolean; posEnabled?: boolean; orderingNavHidden?: boolean;
+};
+export type LoyaltyInfo = { hasLoyalty: boolean; billingExempt: boolean } | null;
+
+/**
+ * ¿El local puede usar el módulo HOY? Es lo mismo que decide el menú (flags del superadmin y plan de Loyalty).
+ * `null` = aún no se sabe (no se atenúa nada mientras carga).
+ */
+export function usable(m: ModDef, r: Local | undefined, loy: LoyaltyInfo): boolean | null {
+  if (!r) return null;
+  const store = r.profileType === "STORE";
+  switch (m.slug) {
+    case "tienda-online": return !!r.ecommerceEnabled;
+    case "menu-digital": return !store; // hoy todo restaurante tiene su carta QR (incluida en el plan Inicial)
+    case "pedidos-whatsapp": return !store && !r.orderingNavHidden;
+    case "app": return !!r.appEnabled;
+    case "loyalty": return loy ? loy.hasLoyalty || loy.billingExempt : null;
+    case "repartidores": return !!r.centroPedidosEnabled;
+    case "punto-de-venta": return !!r.posEnabled;
+    default: return false; // los demás solo se saben por la suscripción
+  }
+}
+
+/** ¿Está en la suscripción (pagado o en prueba)? */
+export function enSuscripcion(m: ModDef | null, itemId: string | null, d: SubData | null): boolean {
+  if (!d) return false;
+  const act = d.subscriptions.filter((s) => !["CANCELED", "canceled"].includes(s.status));
+  if (m?.cobro?.tipo === "plan") { const cat = m.cobro.cat; return act.some((s) => (cat === "__plans" ? !s.categoryId || s.categoryId === "__plans" : s.categoryId === cat) && s.itemType === "plan"); }
+  const id = m?.cobro?.tipo === "addon" ? m.cobro.id : itemId;
+  return !!id && act.some((s) => s.itemId === id);
+}
+
+/** Precio neto mensual del catálogo (o «desde» para los planes). */
+export function precio(m: ModDef, d: SubData | null): { neto: number; desde: boolean } | null {
+  if (!d || !m.cobro) return null;
+  if (m.cobro.tipo === "addon") { const id = m.cobro.id; const a = d.catalog.addons.find((x) => x.id === id); return a ? { neto: a.price, desde: false } : null; }
+  const cat = m.cobro.cat;
+  const ps = planesDe(cat, d);
+  return ps.length ? { neto: Math.min(...ps.map((p) => p.price)), desde: ps.length > 1 } : null;
+}
+
+export const planesDe = (cat: "tienda-online" | "__plans", d: SubData) =>
+  d.catalog.plans.filter((p) => (cat === "__plans" ? !p.categoryId || p.categoryId === "__plans" : p.categoryId === cat) && p.price > 0);
+
+/** Dirección de Mi suscripción con el módulo ya marcado (la confirmación y el pago se hacen ahí). */
+export function hrefAgregar(m: ModDef, planId?: string | null): string {
+  if (!m.cobro) return "/panel/ayuda";
+  if (m.cobro.tipo === "addon") return `/panel/suscripcion?agregar=mod:${m.cobro.id}`;
+  return `/panel/suscripcion?agregar=${m.cobro.cat === "__plans" ? "pos" : "tienda"}:${planId || ""}`;
+}

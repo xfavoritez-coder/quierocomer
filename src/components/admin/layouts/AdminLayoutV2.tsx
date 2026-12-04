@@ -9,8 +9,9 @@ import Link from "next/link";
 import {
   Home, UtensilsCrossed, BarChart3, Receipt, Bike, MessageCircle, Store, QrCode, Smartphone,
   Users, Gift, Package, TrendingUp, Settings, CreditCard, HelpCircle, ChevronRight, ChevronDown,
-  Search, Menu as MenuIcon, X, LogOut, User, ExternalLink, Check, Shield, Undo2,
+  Search, Menu as MenuIcon, X, LogOut, User, ExternalLink, Check, Shield, Undo2, Plus,
 } from "lucide-react";
+import { MODS, usable, type LoyaltyInfo } from "@/components/v2/modulos/catalogo";
 import { buildNav, type NavSection } from "./AdminLayoutOwner";
 import { usePanelLang } from "@/lib/i18n/panel";
 import { setUiVersion } from "@/lib/admin/uiVersion";
@@ -32,7 +33,11 @@ interface Props {
 }
 
 type V2Item = { label: string; href: string; external?: boolean };
-type V2Group = { id: string; label: string; icon: any; items: V2Item[]; badge?: string };
+type V2Group = { id: string; label: string; icon: any; items: V2Item[]; badge?: string; locked?: boolean };
+/** Módulos sin activar (004 · Vitrina): id del grupo del menú → dirección de su vitrina. */
+type Locked = Record<string, string>;
+// Grupo del menú de cada módulo con vitrina (en el catálogo se usan los ids del prototipo).
+const GRUPO_MENU: Record<string, string> = { online: "tienda", menudig: "menudig", whatsapp: "whatsapp", app: "app", loyalty: "loyalty", delivery: "repartidores" };
 type V2Block = { sec?: string; groups: V2Group[] };
 
 // Nombres de los sub-ítems en el diseño nuevo (por href relativo a /panel).
@@ -87,6 +92,11 @@ const LABELS: Record<string, string> = {
   "/perfil": "Mi perfil",
   "/roles": "Roles y permisos",
   "/notificaciones": "Notificaciones",
+  "/integraciones": "Integraciones",
+  "/integraciones/toteat": "Integraciones",
+  "/configuracion/horarios": "Horarios",
+  "/configuracion/sucursales": "Sucursales y marcas",
+  "/configuracion/pagos": "Métodos de pago",
   "/suscripcion": "Mi suscripción",
   "/ayuda": "Soporte",
   "/ecommerce/dashboard": "Ecommerce · resumen",
@@ -97,7 +107,7 @@ const LABELS: Record<string, string> = {
 };
 
 /** Reagrupa las secciones ya filtradas (plan, módulos, permisos) en el menú del 004. */
-function regroup(sections: NavSection[], base: string): { blocks: V2Block[]; bottom: V2Group[] } {
+function regroup(sections: NavSection[], base: string, locked: Locked = {}, masModulos = false): { blocks: V2Block[]; bottom: V2Group[] } {
   const by: Record<string, NavSection | undefined> = {};
   sections.forEach((s) => { by[s.key] = s; });
   const rel = (h: string) => (h.startsWith(base) ? h.slice(base.length) : h);
@@ -105,7 +115,9 @@ function regroup(sections: NavSection[], base: string): { blocks: V2Block[]; bot
     (s?.items || [])
       .filter((i) => !filter || filter(rel(i.href)))
       .map((i) => ({ label: LABELS[rel(i.href)] ?? rel(i.href), href: i.href, external: i.href === "/pos" }));
-  const g = (id: string, label: string, icon: any, its: V2Item[], badge?: string): V2Group | null => (its.length ? { id, label, icon, items: its, badge } : null);
+  // Si el local no tiene el módulo, el grupo se muestra atenuado con «Activar» y lleva a su vitrina.
+  const g = (id: string, label: string, icon: any, its: V2Item[], badge?: string): V2Group | null =>
+    locked[id] ? { id, label, icon, items: [{ label, href: locked[id] }], locked: true } : its.length ? { id, label, icon, items: its, badge } : null;
   const carta = by["carta"];
   const has = (s: NavSection | undefined, r: string) => !!s?.items.some((i) => rel(i.href) === r);
   const clean = (xs: (V2Group | null)[]) => xs.filter(Boolean) as V2Group[];
@@ -145,6 +157,7 @@ function regroup(sections: NavSection[], base: string): { blocks: V2Block[]; bot
       // Mermas es nueva (004 · v61): solo existe en el menú nuevo, después de Conteo físico.
       g("inventario", "Inventario", Package, items(by["bodega"]).flatMap((i) => i.href === `${base}/bodega/conteo` ? [i, { label: "Mermas", href: `${base}/bodega/mermas` }] : [i])),
       g("finanzas", "Finanzas", TrendingUp, items(by["administracion"])),
+      g("masmod", "Más módulos", Plus, masModulos ? [{ label: "Más módulos", href: `${base}/mas-modulos` }] : []),
     ]) },
     { sec: "Superadmin", groups: clean([
       g("super", "Superadmin", Shield, [...items(by["super-ecommerce"]), ...items(by["super-carta-qr"])]),
@@ -152,7 +165,7 @@ function regroup(sections: NavSection[], base: string): { blocks: V2Block[]; bot
   ].filter((b) => b.groups.length);
 
   const bottom = clean([
-    g("config", "Configuración", Settings, items(by["config"]).flatMap((i) => i.href === `${base}/usuarios` ? [i, { label: "Roles y permisos", href: `${base}/roles` }, { label: "Notificaciones", href: `${base}/notificaciones` }] : [i])),
+    g("config", "Configuración", Settings, items(by["config"]).flatMap((i) => i.href === `${base}/configuracion/general` ? [i, { label: "Horarios", href: `${base}/configuracion/horarios` }, { label: "Sucursales y marcas", href: `${base}/configuracion/sucursales` }] : i.href === `${base}/usuarios` ? [i, { label: "Roles y permisos", href: `${base}/roles` }, { label: "Métodos de pago", href: `${base}/configuracion/pagos` }, { label: "Integraciones", href: `${base}/integraciones` }, { label: "Notificaciones", href: `${base}/notificaciones` }] : [i])),
     g("suscripcion", "Mi suscripción", CreditCard, items(by["subscription"]).map((i) => ({ ...i, label: "Mi suscripción" }))),
     g("soporte", "Soporte", HelpCircle, items(by["support"]).map((i) => ({ ...i, label: "Soporte" }))),
   ]);
@@ -179,7 +192,27 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
   const memberSections = selected?.menuSections as string[] | null | undefined;
   const restrict = role !== "OWNER" && role !== "SUPERADMIN" && Array.isArray(memberSections);
   const sections = restrict ? nav.SECTIONS.filter((s) => memberSections!.includes(s.key)) : nav.SECTIONS;
-  const { blocks, bottom } = useMemo(() => regroup(sections, basePath), [sections, basePath]);
+  // Vitrinas y Más módulos: solo dueño y administrador (004). Cajeros y garzones no ven módulos sin activar.
+  const verModulos = role === "OWNER" || role === "ADMIN" || role === "SUPERADMIN";
+  const [loy, setLoy] = useState<LoyaltyInfo>(null);
+  useEffect(() => {
+    setLoy(null);
+    if (!verModulos || !selected?.id) return;
+    let vivo = true;
+    fetch(`/api/billing/status?restaurantId=${selected.id}`).then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (vivo && d) setLoy({ hasLoyalty: !!d.hasLoyalty, billingExempt: !!d.billingExempt }); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [verModulos, selected?.id]);
+  const locked = useMemo(() => {
+    const out: Locked = {};
+    if (!verModulos || !selected) return out;
+    // Atenuado solo si de verdad no lo puede usar (`false`); mientras carga (`null`) el menú queda como siempre.
+    MODS.forEach((m) => { if (m.grupo && usable(m, selected, loy) === false) out[GRUPO_MENU[m.grupo]] = `${basePath}/mas-modulos/${m.slug}`; });
+    return out;
+  }, [verModulos, selected, loy, basePath]);
+  const lockedKey = JSON.stringify(locked);
+  const { blocks, bottom } = useMemo(() => regroup(sections, basePath, locked, verModulos), [sections, basePath, lockedKey, verModulos]); // eslint-disable-line react-hooks/exhaustive-deps
   const allGroups = useMemo(() => [...blocks.flatMap((b) => b.groups), ...bottom], [blocks, bottom]);
 
   // Ítem activo = el href más largo que calza con la dirección actual.
@@ -243,6 +276,9 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
     const Icon = gr.icon;
     const single = gr.items.length === 1;
     const isOn = activeGroup?.id === gr.id;
+    if (gr.locked) {
+      return <Link className={`v2-it v2-lock${isOn ? " on" : ""}`} href={gr.items[0].href} title={`${gr.label} · no lo tienes activo: conócelo y actívalo`}><Icon className="i" /><span>{gr.label}</span><span className="v2-act">Activar</span></Link>;
+    }
     if (single) {
       const it = gr.items[0];
       const cls = `v2-it${isOn ? " on" : ""}`;
@@ -394,6 +430,8 @@ const CSS = `
 .v2-it .chev{margin-left:auto;width:14px;height:14px;transition:transform .15s;color:var(--mute)}
 .v2-it.open .chev{transform:rotate(90deg)}
 .v2-it .lk{margin-left:auto;width:14px;height:14px;color:var(--mute)}
+.v2-it.v2-lock{color:var(--ink3)!important}.v2-it.v2-lock .i{opacity:.55}.v2-it.v2-lock.on .i{opacity:1}
+.v2-act{margin-left:auto;font:600 10.5px Inter,system-ui,sans-serif;color:var(--amber-press);background:var(--amber-tint2);border:1px solid #F3DDB0;border-radius:999px;padding:1px 7px;flex:none}
 .v2-sub{margin:2px 0 4px 18px;border-left:1px solid var(--line);padding-left:8px;display:flex;flex-direction:column;gap:1px}
 .v2-sub .v2-it{padding:6px 9px;font-size:13.5px}
 .v2-sub .v2-it.on::before{content:"";position:absolute;left:-9px;top:7px;bottom:7px;width:2px;border-radius:2px;background:var(--amber)}

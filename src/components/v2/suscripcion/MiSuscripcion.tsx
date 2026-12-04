@@ -3,7 +3,7 @@
 // Datos: /api/billing/subscription-data. Cambios y pago: /api/billing/subscription-pay (Flow, prorrateo
 // y prueba de 7 días los hace el servidor). Cancelar: /api/billing/cancel. Pago automático: /api/billing/unsubscribe.
 // Las URL de retorno de Flow NO se tocan: vuelven a /panel/suscripcion?upgraded=ok, que aquí se muestra como aviso.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Lock, X, FileText } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Field, Panel, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
@@ -50,10 +50,28 @@ export default function MiSuscripcionV2() {
     setStore(d.catalog.plans.find((p) => p.categoryId === "tienda-online" && act.has(p.id))?.id || null);
     setMods(Object.fromEntries(d.catalog.addons.map((a) => [a.id, act.has(a.id)])));
   }, []);
+  // ?agregar=mod:<id> | tienda:<planId> | pos:<planId>: llega desde Más módulos o una vitrina con el módulo
+  // ya marcado. Solo se marca en el resumen: se confirma y se paga con el botón de siempre.
+  const agregarRef = useRef<string | null>(typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("agregar") : null);
+  // Se vuelve a aplicar en cada carga (en desarrollo la carga corre dos veces) hasta que la persona guarda o descarta.
+  const avisadoRef = useRef(false);
+  const aplicarAgregar = useCallback((d: SubData) => {
+    const a = agregarRef.current; if (!a) return;
+    const [tipo, id] = a.split(":");
+    let nombre: string | null = null;
+    if (tipo === "mod") { const x = d.catalog.addons.find((p) => p.id === id); if (x) { setMods((m) => ({ ...m, [x.id]: true })); nombre = x.name; } }
+    else if (tipo === "tienda" || tipo === "pos") {
+      const lista = d.catalog.plans.filter((p) => (tipo === "pos" ? !p.categoryId || p.categoryId === "__plans" : p.categoryId === "tienda-online") && p.price > 0);
+      const x = lista.find((p) => p.id === id) || lista.find((p) => p.recommended) || lista[0];
+      if (x) { if (tipo === "pos") setPos(x.id); else setStore(x.id); nombre = `${tipo === "pos" ? "Punto de venta" : "Tienda online"} · ${x.name}`; }
+    }
+    const u = new URL(window.location.href); u.searchParams.delete("agregar"); window.history.replaceState(null, "", u.pathname + u.search);
+    if (nombre && !avisadoRef.current) { avisadoRef.current = true; setToastS(`Marcamos ${nombre}. Revisa el resumen y confirma`); setTimeout(() => setToastS(null), 4000); }
+  }, []);
   const load = useCallback(() => {
     if (!rid) return;
-    fetch(`/api/billing/subscription-data?restaurantId=${rid}`).then((r) => r.json()).then((d) => { if (d.error) return setErr(true); setData(d); init(d); }).catch(() => setErr(true));
-  }, [rid, init]);
+    fetch(`/api/billing/subscription-data?restaurantId=${rid}`).then((r) => r.json()).then((d) => { if (d.error) return setErr(true); setData(d); init(d); aplicarAgregar(d); }).catch(() => setErr(true));
+  }, [rid, init, aplicarAgregar]);
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
@@ -99,6 +117,7 @@ export default function MiSuscripcionV2() {
 
   const guardar = async () => {
     if (!rid) return;
+    agregarRef.current = null;
     setSaving(true);
     const items: { itemId: string; itemType: string; categoryId: string | null }[] = [];
     if (pos) items.push({ itemId: pos, itemType: "plan", categoryId: "__plans" });
@@ -169,7 +188,7 @@ export default function MiSuscripcionV2() {
         {sube ? <p>{actualNet === 0 ? <>Hoy pagas <b>{fmt(hoyPagas)}</b> (o empiezas tu prueba gratis si aún no la usas).</> : <>Hoy pagas aprox. <b>{fmt(hoyPagas)}</b>: la diferencia por los {Math.min(30, quedan)} días que quedan de este mes.</>}</p>
           : <p>El cambio se aplica desde tu próximo cobro. Hoy no pagas nada.</p>}
         <Btn kind="pri" disabled={saving} onClick={guardar} style={{ width: "100%", justifyContent: "center" }}>{saving ? "Procesando…" : sube ? (actualNet === 0 ? "Activar" : `Pagar ${fmt(hoyPagas)} y activar`) : "Guardar cambios"}</Btn>
-        <Btn onClick={() => data && init(data)} style={{ width: "100%", justifyContent: "center", marginTop: 6 }}>Descartar</Btn>
+        <Btn onClick={() => { agregarRef.current = null; if (data) init(data); }} style={{ width: "100%", justifyContent: "center", marginTop: 6 }}>Descartar</Btn>
       </div>}
       <p className="q-seg-f"><Lock /> Pagos 100% seguros con Flow · nosotros nunca vemos tus datos de pago</p>
     </div>

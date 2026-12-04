@@ -1,0 +1,277 @@
+"use client";
+// Vitrina de un módulo sin activar (004 · «Vitrina de módulos sin activar», prototipo `UP` / `upPage`).
+// Portada → escenario con el celular mostrando SU local y SUS productos de Mi carta → Todo lo que trae →
+// Se conecta con todo → Listo en 3 pasos → Cierre. «Activar» abre la confirmación y lleva a Mi suscripción
+// con el módulo marcado: ahí se ve el precio final y se paga (o se empieza la prueba) con el flujo de siempre.
+import { useEffect, useState } from "react";
+import { Check } from "lucide-react";
+import { fmt } from "@/components/v2/ui";
+import { type ModDef, type SubData, type Local, precio, planesDe, hrefAgregar } from "./catalogo";
+import type { Prod } from "./useModulos";
+
+const IVA = 0.19;
+const PANT = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-");
+
+export function useQuery(key: string): [string | null, (v: string | null) => void] {
+  const [v, setV] = useState<string | null>(null);
+  useEffect(() => {
+    const leer = () => setV(new URLSearchParams(window.location.search).get(key));
+    leer(); window.addEventListener("popstate", leer); return () => window.removeEventListener("popstate", leer);
+  }, [key]);
+  const set = (nv: string | null) => {
+    const u = new URL(window.location.href);
+    if (nv == null) u.searchParams.delete(key); else u.searchParams.set(key, nv);
+    window.history.replaceState(null, "", u.pathname + u.search); setV(nv);
+  };
+  return [v, set];
+}
+
+export function Vitrina({ m, local, sub, prods, canAct, enPlan }: { m: ModDef; local?: Local; sub: SubData | null; prods: Prod[] | null; canAct: boolean; enPlan: boolean }) {
+  const v = m.vitrina!;
+  const Icon = m.icon;
+  const [pq, setPq] = useQuery("pantalla");
+  const tab = Math.max(0, v.tabs.findIndex((t) => PANT(t) === pq));
+  const [act, setAct] = useQuery("activar");
+  const p = precio(m, sub);
+  const nombre = local?.name || "Tu local";
+  const items: Prod[] = prods && prods.length ? prods : EJ.map((n, i) => ({ id: "e" + i, name: n[0], price: n[1], foto: null }));
+  const precioTxt = p ? `${p.desde ? "Desde " : ""}${fmt(p.neto)}/mes + IVA` : null;
+  const abrirAct = () => setAct("1");
+
+  const cta = (grande = true) => !canAct
+    ? <p className="vt-ask">Pídele al dueño del local que lo active desde Mi suscripción.</p>
+    : m.cobro
+      ? <button type="button" className={`q-btn q-pri${grande ? " vt-xl" : ""}`} onClick={abrirAct}>Activar {m.nombre}</button>
+      : <a className={`q-btn q-pri${grande ? " vt-xl" : ""}`} href="/panel/ayuda">Quiero mi {m.nombre}</a>;
+
+  return (
+    <div className="vt">
+      <section className="vt-hero">
+        <div className="vt-ic"><Icon /></div>
+        <div className="vt-eb">{m.nombre}</div>
+        <h1 className="vt-h">{v.h}</h1>
+        <p className="vt-sub">{v.sub}</p>
+        {enPlan && <p className="vt-enplan">Ya lo tienes en tu plan. Si aún no lo ves en tu menú, <a href="/panel/ayuda">escríbenos</a> y lo dejamos listo.</p>}
+        {!enPlan && <div className="vt-cta">{cta()}<a className="q-btn q-ghost vt-xl" href="/panel/ayuda">Hablar con nosotros</a></div>}
+        {!enPlan && <p className="vt-fine">Se suma a tu plan{precioTxt ? ` · ${precioTxt}` : ""} · condiciones en Mi suscripción</p>}
+      </section>
+
+      <section className="vt-stage">
+        <div className="vt-cap">Así se vería, <b>con tu carta de hoy</b> · {nombre}</div>
+        <div className="vt-tabs" role="tablist">
+          {v.tabs.map((t, i) => <button type="button" role="tab" aria-selected={i === tab} key={t} className={i === tab ? "vt-on" : ""} onClick={() => setPq(i ? PANT(t) : null)}>{t}</button>)}
+        </div>
+        <div className="vt-ph"><div className="vt-notch" /><div className="vt-scr" key={tab}><Pantalla slug={m.slug} tab={tab} local={local} items={items} /></div></div>
+        {v.fc.map(([a, b], i) => <div key={a} className={`vt-fc ${i ? "vt-r" : "vt-l"}`}><span className="vt-dot" /><div><b>{a}</b><small>{i === 0 && m.slug === "tienda-online" ? `${b} · ${fmt(items[0].price + (items[1]?.price || 0))}` : i === 1 && m.slug === "menu-digital" ? items[0].name : b}</small></div></div>)}
+      </section>
+
+      <h2 className="vt-st">Todo lo que trae</h2>
+      <p className="vt-sd">Pensado para restaurantes como el tuyo, conectado con lo que ya usas.</p>
+      <div className="vt-feats">{v.feats.map(([e, a, b]) => <div key={a} className="vt-f"><div className="vt-fi">{e}</div><h3>{a}</h3><p>{m.slug === "tienda-online" && a === "Tu propio link" && local?.slug ? `quierocomer.com/ecommerce/${local.slug}, o tu propio dominio si ya tienes uno.` : b}</p></div>)}</div>
+
+      <h2 className="vt-st">Se conecta con todo</h2>
+      <p className="vt-sd">Usa tu misma carta, tus mismos clientes y tus mismos reportes. Nada que mantener por separado.</p>
+      <div className="vt-flow">{v.flow.map((x, i) => <span key={x} className="vt-fl">{i > 0 && <i>→</i>}<span className={x === v.hl ? "vt-hl" : ""}>{x}</span></span>)}</div>
+
+      <h2 className="vt-st">Listo en 3 pasos</h2>
+      <p className="vt-sd">Sin instalar nada.</p>
+      <div className="vt-steps">{v.steps.map(([a, b], i) => <div key={a}><b className="vt-n">{i + 1}</b><h3>{a}</h3><p>{b}</p></div>)}</div>
+
+      {!enPlan && <section className="vt-end">
+        <div className="vt-ic vt-ic-s"><Icon /></div>
+        <h2>{m.cobro ? `Activa ${m.nombre} hoy.` : `Tu ${m.nombre}, con tu marca.`}</h2>
+        <p>{m.cobro ? "Lo usas con tu carta de siempre y lo quitas cuando quieras desde Mi suscripción." : "La preparamos contigo, con tu logo y tus colores."}</p>
+        <div className="vt-cta">{cta()}</div>
+      </section>}
+
+      {act && canAct && m.cobro && <Confirmar m={m} sub={sub} onClose={() => setAct(null)} />}
+    </div>
+  );
+}
+
+function Confirmar({ m, sub, onClose }: { m: ModDef; sub: SubData | null; onClose: () => void }) {
+  const Icon = m.icon;
+  const planes = sub && m.cobro?.tipo === "plan" ? planesDe(m.cobro.cat, sub) : [];
+  const [plan, setPlan] = useState<string | null>(planes.find((p) => p.recommended)?.id || planes[0]?.id || null);
+  const p = precio(m, sub);
+  const neto = planes.length ? planes.find((x) => x.id === plan)?.price ?? 0 : p?.neto ?? 0;
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
+  }, [onClose]);
+  return (
+    <div className="vt-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="vt-act" role="dialog" aria-modal="true" aria-label={`Activar ${m.nombre}`}>
+        <div className="vt-ic vt-ic-m"><Icon /></div>
+        <h3>Activar {m.nombre}</h3>
+        <p className="vt-act-t">{m.vitrina?.t}.</p>
+        {planes.length > 0 && <div className="vt-pls">{planes.map((x) => (
+          <button type="button" key={x.id} className={`vt-pl${plan === x.id ? " vt-sel" : ""}`} onClick={() => setPlan(x.id)}>
+            <span className="vt-or" /><span className="vt-pln"><b>{x.name}{x.recommended && <em>Recomendado</em>}</b><small>{x.features[0]}</small></span><b>{fmt(x.price)}</b>
+          </button>))}</div>}
+        {neto > 0 && <div className="vt-pr"><b>{fmt(neto)}</b><span>/mes + IVA · {fmt(Math.round(neto * (1 + IVA)))} con IVA</span></div>}
+        <ul>
+          <li><Check /><span>Usa tu carta de Mi carta: eliges qué productos mostrar.</span></li>
+          <li><Check /><span>Se suma a tu suscripción y se cobra por Flow junto a tu mensualidad. Si lo sumas a mitad de mes, pagas solo los días que quedan.</span></li>
+          <li><Check /><span>Sin permanencia: lo quitas cuando quieras.</span></li>
+        </ul>
+        <p className="vt-act-n">Te llevamos a Mi suscripción para confirmar el monto y activarlo.</p>
+        <div className="vt-act-b"><button type="button" className="q-btn q-ghost" onClick={onClose}>Cancelar</button><a className="q-btn q-pri" href={hrefAgregar(m, plan)}>Activar ahora</a></div>
+      </div>
+    </div>
+  );
+}
+
+const EJ: [string, number][] = [["Tu plato estrella", 8900], ["Tu segundo favorito", 7900], ["Algo para compartir", 8500], ["Un postre", 3500]];
+
+function Logo({ local, big }: { local?: Local; big?: boolean }) {
+  const ini = (local?.name || "Q").trim()[0]?.toUpperCase();
+  return local?.logoUrl ? <img className={`vt-lg${big ? " vt-lg-b" : ""}`} src={local.logoUrl} alt="" /> : <span className={`vt-lg${big ? " vt-lg-b" : ""}`}>{ini}</span>;
+}
+const Top = ({ local, t }: { local?: Local; t?: string }) => <div className="vt-top"><Logo local={local} /><b>{t || local?.name || "Tu local"}</b></div>;
+const Foto = ({ p, cls = "vt-th" }: { p: Prod; cls?: string }) => p.foto ? <i className={cls} style={{ backgroundImage: `url("${p.foto}")` }} /> : <i className={cls} />;
+const Fila = ({ p, mas = false, sub }: { p: Prod; mas?: boolean; sub?: string }) => (
+  <div className="vt-row"><Foto p={p} /><div><b>{p.name}</b><small>{sub || fmt(p.discountPrice || p.price)}</small></div>{mas && <span>+</span>}</div>
+);
+
+/** Pantalla del celular: cada módulo con su local y sus productos. */
+function Pantalla({ slug, tab, local, items }: { slug: string; tab: number; local?: Local; items: Prod[] }) {
+  const [a, b] = items;
+  const dos = a.price + (b?.price || 0);
+  const nombre = local?.name || "Tu local";
+  if (slug === "tienda-online") {
+    if (tab === 1) return <><div className="vt-x-h">Tu pedido</div><Fila p={a} sub={`1 × ${fmt(a.price)}`} />{b && <Fila p={b} sub={`1 × ${fmt(b.price)}`} />}<div className="vt-opt">🛵 Delivery · a tu dirección</div><div className="vt-opt">💳 Pago online</div><div className="vt-tot"><span>Total</span><span>{fmt(dos)}</span></div><div className="vt-pcta">Pagar {fmt(dos)}</div></>;
+    if (tab === 2) return <><div className="vt-x-h">Pedido #1044</div><div className="vt-x-m">Llega en 35 a 45 minutos</div><div className="vt-tl"><div className="vt-ok"><i /><div><b>Recibido</b><small>20:02</small></div></div><div className="vt-ok"><i /><div><b>En preparación</b><small>20:05</small></div></div><div className="vt-now"><i /><div><b>En camino</b><small>Va hacia tu dirección</small></div></div><div><i /><div><b>Entregado</b><small>—</small></div></div></div></>;
+    return <><Top local={local} /><div className="vt-ban">● Abierto · delivery y retiro</div>{items.slice(0, 4).map((p) => <Fila key={p.id} p={p} mas />)}<div className="vt-pcta vt-auto">Ver carrito · 2 productos · {fmt(dos)}</div></>;
+  }
+  if (slug === "menu-digital") {
+    if (tab === 1) return <><Foto p={a} cls="vt-img" /><div className="vt-x-h">{a.name}</div><div className="vt-x-m">Con su foto, su descripción y sus etiquetas, tal como está en Mi carta.</div><div className="vt-x-p vt-auto">{fmt(a.discountPrice || a.price)}</div></>;
+    if (tab === 2) return <><Top local={local} t="Mesa 4" /><div className="vt-big"><div className="vt-bell">🔔</div><b>Llamar al garzón</b><span className="vt-x-m">Te avisamos cuando venga</span></div></>;
+    return <><Top local={local} t={`${nombre} · Mesa 4`} /><div className="vt-grid">{items.slice(0, 4).map((p) => <div key={p.id}><Foto p={p} cls="vt-gi" /><b>{p.name}</b><small>{fmt(p.discountPrice || p.price)}</small></div>)}</div></>;
+  }
+  if (slug === "pedidos-whatsapp") {
+    if (tab === 1) return <><Top local={local} t="Pedir por WhatsApp" />{items.slice(0, 4).map((p) => <Fila key={p.id} p={p} mas />)}<div className="vt-pcta vt-auto vt-green">Enviar pedido por WhatsApp</div></>;
+    if (tab === 2) return <><div className="vt-x-h">Pedido nuevo</div><div className="vt-x-m">WhatsApp · Andrea Rojas · Delivery</div><Fila p={a} />{b && <Fila p={b} />}<div className="vt-opt">📍 Irarrázaval 2930, Ñuñoa</div><div className="vt-opt">💵 Paga en efectivo</div><div className="vt-pcta vt-auto">Aceptar pedido</div></>;
+    return <><Top local={local} /><div className="vt-bub vt-in">¡Hola! Quiero pedir para delivery 🙌</div><div className="vt-bub vt-out">¡Hola Andrea! Arma tu pedido aquí 👉 <b>tu link de pedidos</b></div><div className="vt-bub vt-in vt-card"><b>Pedido listo</b><br />1 × {a.name}{b && <><br />1 × {b.name}</>}<br /><b>{fmt(dos)}</b> · Delivery</div><div className="vt-bub vt-out">✅ Recibido. ¡Gracias!</div></>;
+  }
+  if (slug === "app") {
+    if (tab === 1) return <div className="vt-home vt-home1"><div className="vt-push"><Logo local={local} /><div><b>{nombre}</b><div className="vt-x-m">🎉 Hoy 2×1 en {b?.name || a.name}. ¡Pide desde la app!</div></div></div></div>;
+    if (tab === 2) return <><Top local={local} /><div className="vt-x-h">Hola, Martina 👋</div><div className="vt-opt vt-star">⭐ Solo en la app<br /><small className="vt-x-m">{a.name} · {fmt(a.price)}</small></div>{items.slice(1, 4).map((p) => <Fila key={p.id} p={p} mas />)}</>;
+    return <div className="vt-home">{Array.from({ length: 16 }, (_, i) => i === 5 ? <div key={i} className="vt-mine"><Logo local={local} big /></div> : <div key={i} />)}</div>;
+  }
+  if (slug === "loyalty") {
+    if (tab === 1) return <><Top local={local} t={`${nombre} Club`} /><div className="vt-big"><div className="vt-emo">🎉</div><div className="vt-x-h">¡Ganaste un premio!</div><span className="vt-x-m">{(items.find((p) => p.price < 5000) || a).name} gratis en tu próxima visita</span></div><div className="vt-pcta">Mostrar en caja</div></>;
+    if (tab === 2) return <><Top local={local} t={`${nombre} Club`} /><div className="vt-big"><div className="vt-emo">🎂</div><div className="vt-x-h">¡Feliz cumpleaños, Martina!</div><span className="vt-x-m">Te esperamos para celebrarlo</span></div></>;
+    return <><Top local={local} t={`${nombre} Club`} /><div className="vt-lc"><small>Tarjeta de</small><b>Martina Fuentes</b><div className="vt-stp">{[1, 1, 1, 1, 0, 0, 0, 0].map((f, i) => <i key={i} className={f ? "vt-f1" : ""} />)}</div><small>4 de 8 sellos · el 8° es gratis</small></div><div className="vt-pcta vt-auto">Agregar a mi billetera</div></>;
+  }
+  // repartidores
+  if (tab === 1) return <><div className="vt-x-h">Hola, Pedro</div><div className="vt-x-m">2 pedidos asignados</div><div className="vt-opt"><b>#5553</b> · En camino<br /><small className="vt-x-m">{a.name}{b ? ` + ${b.name}` : ""}</small></div><div className="vt-opt"><b>#5554</b> · Por retirar<br /><small className="vt-x-m">{items[2]?.name || a.name}</small></div><div className="vt-pcta vt-auto">Marcar entregado</div></>;
+  if (tab === 2) return <><div className="vt-x-h">Hoy</div>{[["Pedro", 9], ["Camilo", 7], ["Sofía", 5]].map(([n, q]) => <div className="vt-row" key={n}><div><b>{n}</b><small>{q} entregas</small></div><b className="vt-mono">{q} 🛵</b></div>)}<div className="vt-x-m vt-auto">Promedio de entrega: 34 min</div></>;
+  return <><div className="vt-x-h">En vivo</div><div className="vt-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M18 82 C30 60 45 66 55 46 S80 30 82 16" fill="none" stroke="#DE7C00" strokeWidth="2.4" strokeDasharray="4 3" /></svg><span className="vt-pin" style={{ left: "12%", top: "76%" }}><span>🏠</span></span><span className="vt-pin vt-pa" style={{ left: "48%", top: "40%" }}><span>🛵</span></span><span className="vt-pin vt-pw" style={{ left: "76%", top: "9%" }}><span>📍</span></span></div><div className="vt-opt"><b>Pedro</b> · #5553 · llega en 8 min</div></>;
+}
+
+export const VITRINA_CSS = `
+.q .vt{max-width:1080px;margin:0 auto}
+.q .vt-hero{text-align:center;padding:22px 8px 0}
+.q .vt-ic{width:66px;height:66px;border-radius:19px;background:linear-gradient(145deg,#F7B13C,#DE7C00);color:#fff;display:grid;place-items:center;margin:0 auto 16px;box-shadow:0 14px 30px -12px rgba(222,124,0,.7)}
+.q .vt-ic svg{width:32px;height:32px;stroke-width:1.8}
+.q .vt-ic-s{width:52px;height:52px;border-radius:15px}.q .vt-ic-s svg{width:26px;height:26px}
+.q .vt-ic-m{width:48px;height:48px;border-radius:14px;margin:0}.q .vt-ic-m svg{width:24px;height:24px}
+.q .vt-eb{font:600 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--amber-press)}
+.q h1.vt-h{font-size:clamp(32px,5vw,56px);font-weight:800;letter-spacing:-.045em;line-height:1.03;margin:10px auto 14px;max-width:780px;color:var(--ink)}
+.q .vt-sub{font-size:clamp(15px,1.7vw,19px);line-height:1.5;color:var(--ink2);max-width:640px;margin:0 auto 24px}
+.q .vt-cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.q .vt-cta a,.q .vt-act-b a{text-decoration:none}
+.q .vt-xl{padding:13px 22px;font-size:15px;border-radius:12px}
+.q .vt-fine{color:var(--mute);font-size:12.5px;margin:12px 0 0}
+.q .vt-ask{margin:0;padding:12px 16px;border-radius:12px;background:var(--amber-tint2);color:#7A4100;font-weight:600}
+.q .vt-enplan{max-width:560px;margin:0 auto;padding:12px 16px;border-radius:12px;background:#ECFDF3;color:#166534;font-weight:500;line-height:1.5}.q .vt-enplan a{color:#166534;font-weight:700}
+.q .vt-stage{position:relative;margin:34px 0 0;border-radius:30px;background:radial-gradient(70% 75% at 50% 22%,#FBEED6 0%,#FDF7EC 48%,#F5F4F1 100%);border:1px solid #F1E4CB;padding:28px 16px 0;overflow:hidden;display:flex;flex-direction:column;align-items:center}
+.q .vt-cap{font-size:13px;color:var(--ink2);margin-bottom:10px;text-align:center}.q .vt-cap b{color:var(--ink)}
+.q .vt-tabs{display:inline-flex;background:#fff;border:1px solid #ECE3D2;border-radius:999px;padding:4px;margin-bottom:22px;gap:2px;flex-wrap:wrap;justify-content:center}
+.q .vt-tabs button{padding:7px 14px;border-radius:999px;font-weight:600;font-size:13px;color:var(--ink2)}
+.q .vt-tabs button.vt-on{background:var(--amber);color:#fff}
+.q .vt-ph{width:292px;height:600px;flex:none;margin-bottom:-12px;border-radius:46px;background:#fff;border:10px solid #ECE9E2;box-shadow:0 40px 80px -30px rgba(120,80,10,.38),0 0 0 1px #E0DBD1;position:relative;overflow:hidden}
+.q .vt-notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:88px;height:24px;border-radius:999px;background:#ECE9E2;z-index:2}
+.q .vt-scr{position:absolute;inset:0;padding:44px 14px 26px;font-size:12.5px;display:flex;flex-direction:column;gap:10px;overflow:hidden;animation:vtfade .25s ease;text-align:left}
+@keyframes vtfade{from{opacity:0}to{opacity:1}}
+.q .vt-auto{margin-top:auto}
+.q .vt-top{display:flex;align-items:center;gap:8px}.q .vt-top b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q .vt-lg{width:28px;height:28px;border-radius:8px;background:var(--dark);color:#fff;display:grid;place-items:center;font-weight:800;font-size:12px;flex:none;object-fit:cover}
+.q .vt-lg-b{width:100%;height:100%;border-radius:14px;font-size:20px}
+.q .vt-ban{background:#ECFDF3;color:#166534;border-radius:9px;padding:7px 9px;font-weight:600}
+.q .vt-row{display:flex;align-items:center;gap:9px;border-bottom:1px solid #F0EEE9;padding-bottom:9px}
+.q .vt-th{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#FDF1DC,#F7DDB0) center/cover;flex:none}
+.q .vt-row>div{flex:1;min-width:0}.q .vt-row b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q .vt-row small{color:var(--ink3);font-family:var(--mono)}
+.q .vt-row>span{width:24px;height:24px;border-radius:7px;background:var(--amber);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.q .vt-pcta{background:var(--amber);color:#fff;border-radius:12px;text-align:center;padding:10px;font-weight:700;font-size:13px}
+.q .vt-green{background:#16A34A}
+.q .vt-x-h{font-size:19px;font-weight:800;letter-spacing:-.02em}
+.q .vt-x-m{color:var(--ink3);line-height:1.45}
+.q .vt-x-p{font:700 18px var(--mono)}
+.q .vt-img{display:block;height:170px;border-radius:16px;background:linear-gradient(135deg,#FDF1DC,#F7DDB0) center/cover;flex:none}
+.q .vt-opt{border:1px solid #E7E4DD;border-radius:12px;padding:11px;font-weight:600;line-height:1.4}
+.q .vt-star{background:var(--amber-tint2);border-color:#F3DDB0}
+.q .vt-tot{display:flex;justify-content:space-between;font-weight:700;font-size:14px;margin-top:auto}
+.q .vt-tl>div{display:flex;gap:10px;align-items:flex-start;padding-bottom:16px;position:relative}
+.q .vt-tl>div::before{content:'';position:absolute;left:8px;top:18px;bottom:0;border-left:2px solid #E7E4DD}.q .vt-tl>div:last-child::before{display:none}
+.q .vt-tl i{width:18px;height:18px;border-radius:50%;border:2px solid #CFCAC0;background:#fff;flex:none;position:relative;z-index:1}
+.q .vt-tl .vt-ok i{background:#16A34A;border-color:#16A34A}.q .vt-tl .vt-now i{border-color:var(--amber);box-shadow:0 0 0 4px #FBEED6}
+.q .vt-tl b{display:block}.q .vt-tl small{color:var(--ink3)}
+.q .vt-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.q .vt-grid>div{border:1px solid #F0EEE9;border-radius:10px;padding:6px;min-width:0}
+.q .vt-gi{display:block;height:70px;border-radius:8px;background:linear-gradient(135deg,#FDF1DC,#F7DDB0) center/cover;margin-bottom:5px}
+.q .vt-grid b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q .vt-grid small{font-family:var(--mono);color:var(--ink3)}
+.q .vt-big{margin:auto 0;display:grid;place-items:center;gap:10px;text-align:center}.q .vt-big>b{font-size:16px;margin-top:18px}
+.q .vt-bell{width:120px;height:120px;border-radius:50%;background:var(--amber);color:#fff;display:grid;place-items:center;font-size:44px;box-shadow:0 0 0 14px #FBEED6,0 0 0 28px #FDF7EC}
+.q .vt-emo{font-size:64px;line-height:1}
+.q .vt-bub{max-width:82%;padding:8px 11px;border-radius:14px;line-height:1.4}.q .vt-in{background:#F1EFEA;align-self:flex-start;border-bottom-left-radius:4px}.q .vt-out{background:#DCF8C6;align-self:flex-end;border-bottom-right-radius:4px}
+.q .vt-card{background:#fff;border:1px solid #E7E4DD}
+.q .vt-home{flex:1;border-radius:18px;background:linear-gradient(160deg,#FDF1DC,#F5D9A8);padding:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-content:start}
+.q .vt-home>div{aspect-ratio:1;border-radius:14px;background:rgba(255,255,255,.55)}.q .vt-home .vt-mine{background:none;box-shadow:0 6px 14px rgba(120,70,10,.25);border-radius:14px}
+.q .vt-home1{grid-template-columns:1fr}
+.q .vt-push{background:rgba(255,255,255,.95);border-radius:16px;padding:10px 12px;box-shadow:0 10px 24px rgba(0,0,0,.12);display:flex;gap:10px;align-items:flex-start}.q .vt-push .vt-lg{width:30px;height:30px}
+.q .vt-lc{border-radius:14px;padding:16px;color:#fff;background:linear-gradient(135deg,#57534E,#78716C);display:flex;flex-direction:column;gap:10px}
+.q .vt-lc small{opacity:.85}.q .vt-lc b{font-size:17px}
+.q .vt-stp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.q .vt-stp i{aspect-ratio:1;border-radius:50%;border:1.5px dashed rgba(255,255,255,.6)}.q .vt-stp i.vt-f1{background:#F4A623;border:0}
+.q .vt-map{flex:1;border-radius:16px;background:#EEF1EA;position:relative;overflow:hidden;background-image:linear-gradient(#E1E6DB 2px,transparent 2px),linear-gradient(90deg,#E1E6DB 2px,transparent 2px);background-size:46px 46px}
+.q .vt-map svg{position:absolute;inset:0;width:100%;height:100%}
+.q .vt-pin{position:absolute;width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:grid;place-items:center;box-shadow:0 6px 14px rgba(0,0,0,.18);background:var(--dark)}.q .vt-pin span{transform:rotate(45deg);font-size:14px}
+.q .vt-pa{background:var(--amber)}.q .vt-pw{background:#fff}
+.q .vt-mono{font-family:var(--mono)}
+.q .vt-fc{position:absolute;z-index:3;display:flex;gap:10px;align-items:center;background:#fff;border-radius:14px;padding:11px 14px;box-shadow:0 24px 44px -18px rgba(90,40,0,.45);animation:vtfloat 6s ease-in-out infinite;text-align:left}
+.q .vt-fc b{display:block;font-size:13.5px}.q .vt-fc small{display:block;color:var(--ink3);font-size:11.5px;margin-top:1px}
+.q .vt-l{left:max(16px,calc(50% - 440px));top:190px;width:240px}.q .vt-r{right:max(16px,calc(50% - 440px));top:330px;width:250px;animation-delay:-3s}
+@keyframes vtfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.q .vt-dot{width:10px;height:10px;border-radius:50%;background:#16A34A;box-shadow:0 0 0 5px #DCFCE7;flex:none}
+.q h2.vt-st{text-align:center;font-size:clamp(24px,3.2vw,36px);font-weight:800;letter-spacing:-.035em;margin:60px 0 6px;color:var(--ink)}
+.q .vt-sd{text-align:center;color:var(--ink2);margin:0 auto 22px;max-width:560px;line-height:1.5}
+.q .vt-feats,.q .vt-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.q .vt-f,.q .vt-steps>div{background:#fff;border:1px solid var(--pline);border-radius:20px;padding:22px}
+.q .vt-fi{width:44px;height:44px;border-radius:13px;background:var(--amber-tint2);border:1px solid #F3E3C3;display:grid;place-items:center;font-size:21px;margin-bottom:14px}
+.q .vt-f h3,.q .vt-steps h3{font-weight:700;color:var(--ink);font-size:16.5px;letter-spacing:-.01em;margin:0 0 6px}.q .vt-f p,.q .vt-steps p{margin:0;color:var(--ink2);font-size:14px;line-height:1.5}
+.q .vt-flow{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.q .vt-fl{display:inline-flex;align-items:center;gap:8px}.q .vt-fl i{color:var(--mute);font-style:normal}
+.q .vt-fl>span{background:#fff;border:1px solid var(--pline);border-radius:999px;padding:9px 16px;font-weight:600}
+.q .vt-fl>span.vt-hl{background:var(--amber);border-color:var(--amber);color:#fff}
+.q .vt-n{display:block;font:700 30px var(--mono);color:var(--amber);margin-bottom:6px}
+.q .vt-end{margin:60px 0 28px;text-align:center;background:#fff;border:1px solid var(--pline);border-radius:28px;padding:44px 20px}
+.q .vt-end h2{font-size:clamp(24px,3.4vw,38px);font-weight:800;letter-spacing:-.035em;margin:0 0 8px;color:var(--ink)}.q .vt-end p{color:var(--ink2);margin:0 0 20px}
+.q .vt-ov{position:fixed;inset:0;background:rgba(23,22,15,.38);z-index:130;display:grid;place-items:center;padding:16px}
+.q .vt-act{width:min(480px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:20px;padding:24px;box-shadow:0 30px 80px rgba(41,37,36,.3);animation:vtup .2s ease-out}
+@keyframes vtup{from{transform:translateY(12px);opacity:.4}}
+.q .vt-act h3{font-weight:800;color:var(--ink);font-size:20px;letter-spacing:-.02em;margin:12px 0 4px}
+.q .vt-act-t{color:var(--ink2);margin:0 0 12px}
+.q .vt-act ul{list-style:none;padding:0;margin:14px 0 12px;display:grid;gap:10px}
+.q .vt-act li{display:flex;gap:10px;line-height:1.45;color:var(--ink2)}.q .vt-act li svg{width:17px;height:17px;color:#15803D;flex:none;margin-top:2px}
+.q .vt-act-n{font-size:12.5px;color:var(--ink3);margin:0 0 16px}
+.q .vt-act-b{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.q .vt-pr{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}.q .vt-pr b{font-size:28px;letter-spacing:-.03em;color:var(--dark)}.q .vt-pr span{color:var(--ink3);font-size:13px}
+.q .vt-pls{display:grid;gap:8px;margin-bottom:12px}
+.q .vt-pl{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--pline);border-radius:12px;padding:10px 12px}
+.q .vt-pl.vt-sel{border-color:var(--amber);background:var(--amber-tint2)}
+.q .vt-or{width:16px;height:16px;border-radius:50%;border:2px solid #CFCAC0;flex:none}.q .vt-pl.vt-sel .vt-or{border:5px solid var(--amber)}
+.q .vt-pln{flex:1;min-width:0}.q .vt-pln b{display:block;font-size:14px}.q .vt-pln small{color:var(--ink3);font-size:12px}
+.q .vt-pln em{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:var(--amber);border-radius:99px;padding:1px 7px;margin-left:6px;vertical-align:1px}
+@media(max-width:900px){.q .vt-fc{display:none}.q .vt-feats,.q .vt-steps{grid-template-columns:1fr}.q .vt-stage{border-radius:22px}.q .vt-ph{width:262px;height:540px}.q .vt-hero{padding-top:6px}}
+@media(max-width:700px){.q .vt-ov{place-items:end center;padding:0}.q .vt-act{border-radius:20px 20px 0 0;width:100%}.q .vt-cta>*{flex:1 1 auto;justify-content:center}}
+`;
