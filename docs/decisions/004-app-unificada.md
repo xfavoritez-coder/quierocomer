@@ -170,6 +170,44 @@ antes había pedido delivery con ese correo → es la misma persona).
 POS › Reportes › Clientes y Recuperación, ficha/CustomerOrdersDrawer del POS. Loyalty › Miembros queda, pero enlaza
 a la ficha del cliente.
 
+## Clientes: diseño aprobado para construir TAL CUAL (lista y ficha)
+Capturas: `clientes-{escritorio,celular}.png`, `clientes-ficha-{escritorio,celular}.png`,
+`clientes-ficha-detalles-celular.png`. Mismo lenguaje visual que Mi carta. Lo de «Cliente único» de arriba sigue
+igual (qué datos se juntan); esto define cómo se ve. **Pendiente: que el dueño lo revise.**
+
+**Lista (`/clientes`)**
+- Cabecera: «Clientes» · «Todos tus clientes de todos los canales, en un solo lugar.» (se quitó el texto técnico de
+  la cookie) · «Exportar» a la derecha.
+- 4 KPIs (2×2 en celular): Identificados 2.418 (+ 9.730 anónimos) · Recurrentes 38% (2 o más pedidos) · En riesgo
+  164 (no vuelven hace rato) · Cumpleaños 37 (este mes).
+- Barra en una línea: buscador «Buscar por nombre, correo o teléfono» («Buscar cliente» en celular) · «Origen:
+  Todos ▾» (lo conocimos por: Menú digital, Cumpleaños, Tienda online, WhatsApp, POS, Loyalty, Encuesta) ·
+  «Ordenar: Última visita ▾» (más gastado, más pedidos, nombre, más antiguo). En celular, el ícono de filtros abre
+  una hoja con Origen y Ordenar (punto ámbar si hay filtro). **Sin filtro de sucursal**: la sucursal es la del
+  menú (cambia toda la app). La fila grande de pastillas «Dónde lo conocimos» se reemplaza por el menú Origen.
+- **Pastillas de estado con su número**: Todos 2.418 · Activos 1.342 · Nuevos 212 · En riesgo 164 · Perdidos 58 ·
+  Anónimos 9.730 (en celular se deslizan). Filtro de origen activo: «Origen: X · Quitar filtro ✕».
+- **Escritorio: tabla** — Cliente (avatar gris oscuro con iniciales, nombre y correo debajo; anónimo: «?» y «Sin
+  datos de contacto») · Lo conocimos por (máx. 3 etiquetas de color + «+3») · Pedidos · Total gastado · Última
+  visita · Estado · ›. Fila entera clicable (se pinta y subraya el nombre al pasar el mouse).
+- **Celular: tarjetas** — avatar 44px · nombre + estado a la derecha · «14 pedidos · $212.400 · hace 2 días» ·
+  etiquetas de origen (máx. 3 + «+n») · ›.
+- Estados: Activo/Nuevo verde · En riesgo ámbar · Perdido rojo suave · Anónimo gris. Avatares en gris oscuro
+  `--dark` (nada negro).
+
+**Ficha (`/clientes/123`)**
+- Volver «‹ Clientes». Tarjeta del cliente: avatar 56px, nombre + estado, correo (ícono sobre), teléfono, 🎂
+  cumpleaños, etiquetas de origen; a la derecha «✏️ Editar» y «⋯» (Enviar WhatsApp, Unir con otro cliente, Borrar sus
+  datos en rojo). En celular los botones quedan abajo a todo el ancho.
+- KPIs: Total gastado · Ticket promedio · Frecuencia · Visitas al menú (sin pedir en línea).
+- **Escritorio: dos columnas** — izquierda «Actividad en todos los canales» (pastillas Todo, Pedidos, Visitas,
+  Loyalty, Encuestas, Recuperación) con línea de tiempo: punto del color del canal, título en negrita, detalle, y
+  «Hoy 14:20 · POS» en gris; derecha: Gustos · Fidelidad y recuperación · Recuperación (con «Ver detalle →») ·
+  Cupones usados · Identidad y privacidad (Unir con otro cliente, Borrar sus datos).
+- **Celular: pestañas «Actividad | Detalles»** (selector gris con la elegida en blanco) para no tener una página
+  eterna: Actividad = línea de tiempo; Detalles = las cajas de la derecha, una debajo de otra.
+- Se corrigió la línea de tiempo (antes se descuadraba: el punto quedaba arriba y el texto en columnas).
+
 ## Mi carta por canal
 - Una tabla con **todos los productos**: foto, nombre, categoría, precio (clic = edición rápida), interruptor
   **Agotado** y un interruptor por canal: **Menú digital · Tienda online · WhatsApp · POS · Uber Eats · PedidosYa**
