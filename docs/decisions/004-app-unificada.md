@@ -718,9 +718,9 @@ para lo delicado (dinero, anulaciones, datos de clientes).
 - **Los permisos se revisan también en las APIs**, no solo escondiendo botones. Las acciones delicadas quedan
   registradas: quién, cuándo y sobre qué pedido o caja.
 
-## Mi suscripción (prototipo v46)
+## Mi suscripción (prototipo v47, aprobada con ajustes del dueño)
 
-Dirección: `/mi-suscripcion`, con pestañas `?pestana=pagos|facturacion` y regreso del pago `?pago=ok|pendiente|error`. Solo la dueña la ve (permiso `sus.*`).
+Dirección: `/mi-suscripcion`, con pestañas `?pestana=pagos|facturacion` y regreso del pago `?pago=ok|pendiente|error|automatico`. Solo la dueña la ve (permiso `sus.*`).
 Capturas: `docs/diseno/capturas/mi-suscripcion-*`.
 
 **Se basa en el catálogo por módulos** (`src/lib/pricing.ts`). Precios netos más IVA 19%:
@@ -733,10 +733,15 @@ Capturas: `docs/diseno/capturas/mi-suscripcion-*`.
    - ok: verde, «¡Pago recibido! Tu plan quedó activo» y a qué correo llegó la boleta.
    - pendiente: ámbar, «Tu pago está en revisión… No pagues de nuevo».
    - error: rojo, «No te cobramos nada», con «Intentar de nuevo».
-2. **Tarjeta de estado.** Pastilla, frase clara, método de pago y, a la derecha, «Pagas al mes» con IVA incluido. Cinco estados:
-   - Activa: próximo cobro y «Pago automático con Visa •••• 4242». Botón «Cambiar tarjeta».
-   - En prueba · quedan N días: cuándo termina y cuánto se cobrará después. Botón «Agregar tarjeta».
-   - Pago pendiente: borde ámbar, días que quedan antes de pausar los canales (gracia de 7 días, `GRACE_DAYS`). Botones «Pagar ahora» y «Usar otra tarjeta».
+2. **Tarjeta de estado.** Pastilla, frase clara, forma de pago y, a la derecha, «Pagas al mes» con IVA incluido.
+   - **⚠️ Nunca se habla de tarjetas** (nada de «Cambiar tarjeta», «Agregar tarjeta» ni «Visa ••••»). El dueño lo pidió: QuieroComer no pide tarjetas, **todo se paga con Flow**. Siempre se muestra «🔒 Pagos 100% seguros con Flow · nosotros nunca vemos tus datos de pago».
+   - **Forma de pago, con dos casos:**
+     - Pago automático activado: pastilla verde «✓ Pago automático activado», «Se cobra solo cada mes con Flow» y el enlace «Desactivar». Desactivar abre una confirmación: «Desde el próximo mes te enviaremos el link para pagar con Flow; si no pagas a tiempo, tus canales se pausan después de 7 días».
+     - Pago manual: pastilla gris «Pago manual», «Cada mes te enviamos el link para pagar con Flow» y el botón **«Activar pago automático»**. Abre un modal con tres pasos numerados: «Te llevamos a Flow», «Ahí eliges cómo pagar; Flow guarda tu medio de pago de forma segura, nosotros nunca vemos tus datos» y «Vuelves aquí con todo listo; te avisamos por correo antes de cada cobro». Tiene el sello verde «Pago 100% seguro con Flow» y los botones «Ahora no» y «Continuar a Flow». Al volver se muestra el aviso verde «Pago automático activado» (`?pago=automatico`).
+   - **Cinco estados:**
+   - Activa: próximo cobro. Si es manual, aparece el botón «Activar pago automático».
+   - En prueba · quedan N días: cuándo termina y cuánto se cobrará después. Botones «Pagar ahora» y, si es manual, «Activar pago automático».
+   - Pago pendiente: borde ámbar, «El cobro automático no pasó» o «Tu pago está pendiente», y los días que quedan antes de pausar los canales (gracia de 7 días, `GRACE_DAYS`). Botones «Pagar ahora» y, si es manual, «Activar pago automático».
    - Vencida: borde rojo, qué canales están fuera de línea y «tus datos están guardados». Botón «Renovar ahora».
    - Cancelada: hasta cuándo sigue el acceso. Botón «Reactivar suscripción».
 3. **Pestañas:**
@@ -744,9 +749,18 @@ Capturas: `docs/diseno/capturas/mi-suscripcion-*`.
      - Barra de uso «Pedidos de la tienda este mes: 312 de 500».
      - Opciones de POS y de tienda como tarjetas de selección (dos columnas; una en celular).
      - Módulos con interruptor, precio y «Ver detalle».
+     - Bajo los planes de POS y de tienda, el enlace «Ver y comparar los planes de … →».
+   - **Detalle de planes** (panel lateral, igual para POS y tienda; contenido sacado de `pricing.ts`):
+     - Arriba, un selector con los 3 planes; muestra «Tu plan» o «Recomendado» bajo el nombre.
+     - Precio grande con «/mes + IVA · $X con IVA», una frase de para quién es y «Qué incluye» con checks verdes. «Todo lo del plan anterior» lleva un check ámbar.
+       - POS. Inicial: para partir vendiendo ordenado, con una caja. Evolución: controlar costos, inventario y gastos. Expande: cadenas o locales grandes, con cocina en pantalla.
+       - Tienda. Pequeño: empezar sin pagar comisión. Para crecer: ya vende online todos los días. Alto volumen: sin pensar en límites.
+     - «Compara los planes»: tabla con una fila por característica y una columna por plan (✓ verde, — gris, o el valor, como 100 / 500 / Sin límite). La columna del plan mirado se resalta en crema.
+     - Abajo: «Si subes, pagas solo la diferencia de los días que quedan del mes». Botones «Cerrar» y «Elegir {plan}» (o «Es tu plan actual», desactivado). Al elegir, el plan cambia en el resumen y falta confirmar el pago.
+   - **Detalle de módulo** (mismo panel): ícono y nombre, precio con y sin IVA, pastilla «En tu plan» si ya lo tiene, frase de qué hace, «Qué incluye», dónde se encuentra en el menú y «Puedes quitarlo cuando quieras: se deja de cobrar desde el próximo mes». Botón «Agregar a mi plan» o «Quitar de mi plan».
      - «¿Necesitas algo distinto? Escríbenos».
      - «Cancelar suscripción» discreta, al final.
-   - **Pagos y boletas.** Tabla en escritorio (fecha, detalle, método, monto, estado, PDF). En celular, una lista con el monto, la pastilla y el botón de descarga. Abajo: «Las boletas también llegan a tu correo».
+   - **Pagos y boletas.** Tabla en escritorio (fecha, detalle, método —«Flow», «Flow · automático» o «Transferencia»—, monto, estado, PDF). En celular, una lista con el monto, la pastilla y el botón de descarga. Abajo: «Las boletas también llegan a tu correo».
    - **Datos de facturación.** RUT, razón social, giro, dirección, ciudad y correo para boletas. «Sin RUT emitimos boleta; con RUT y razón social, factura».
 4. **Resumen fijo a la derecha** (en celular, arriba). Muestra cada línea, el subtotal neto, el IVA y el total al mes. Si se cambia algo, se resalta en ámbar:
    - Si sube: «Hoy pagas $X: la diferencia por los N días que quedan de este mes». Botón «Pagar $X y activar» (Flow, prorrateo en base 30 días; si es menos de $350, se aplica sin cobrar).
