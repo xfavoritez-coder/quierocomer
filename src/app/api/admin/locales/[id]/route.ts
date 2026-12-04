@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { esLocalDemo, respuestaDemo } from "@/lib/cuentaDemo";
 import { revalidateTag, revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth, assertOwnsRestaurant, authErrorResponse, isSuperAdmin } from "@/lib/adminAuth";
@@ -175,6 +176,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     } else {
       // Owner: silently filter to allowed fields only
       data = pickFields(body, OWNER_EDITABLE_FIELDS);
+      // Local demo: el resumen semanal por correo queda apagado (nada de correos reales).
+      if (data.weeklyEmailEnabled && (await esLocalDemo(id))) data.weeklyEmailEnabled = false;
       // Lat/lng: owners need to set their coordinates for geo notifications
       if (body.lat !== undefined) data.lat = body.lat === null ? null : Number(body.lat);
       if (body.lng !== undefined) data.lng = body.lng === null ? null : Number(body.lng);
@@ -188,6 +191,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         }
         // Toteat credentials: solo owners de locales PREMIUM pueden editarlos
         const wantsToteat = body.toteatRestaurantId !== undefined || body.toteatLocalId !== undefined || body.toteatUserId !== undefined || body.toteatApiToken !== undefined;
+        // Local demo: no se conectan integraciones reales.
+        if (wantsToteat && (await esLocalDemo(id))) return respuestaDemo();
         if (wantsToteat && r?.plan === "PREMIUM") {
           if (body.toteatRestaurantId !== undefined) data.toteatRestaurantId = body.toteatRestaurantId || null;
           if (body.toteatLocalId !== undefined) data.toteatLocalId = body.toteatLocalId === null || body.toteatLocalId === "" ? null : Number(body.toteatLocalId);

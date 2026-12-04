@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { esLocalDemo } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { FROM_QC } from "@/lib/email/from";
 
@@ -33,6 +34,11 @@ export async function GET(req: NextRequest) {
     let failed = 0;
 
     for (const sub of pending) {
+      // Local demo: sin correos reales (se marca para que no vuelva a la cola).
+      if (await esLocalDemo(sub.experience.restaurantId)) {
+        await prisma.experienceSubmission.update({ where: { id: sub.id }, data: { status: "failed" } }).catch(() => {});
+        continue;
+      }
       try {
         await prisma.experienceSubmission.update({ where: { id: sub.id }, data: { status: "processing" } });
 

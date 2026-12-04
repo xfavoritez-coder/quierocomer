@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { bloquearDemo } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 
 export async function POST(req: NextRequest) {
+  const bloqDemo = await bloquearDemo(req);
+  if (bloqDemo) return bloqDemo;
   const token = req.cookies.get("panel_token")?.value;
   const panelId = req.cookies.get("panel_id")?.value;
   if (!token || !panelId) {

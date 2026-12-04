@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { algunLocalDemo, bloquearDemo, respuestaDemo, MSG_DEMO } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import crypto from "crypto";
 import { guardRestaurant, guardMember } from "@/lib/team/guard";
@@ -106,6 +107,10 @@ export async function POST(req: NextRequest) {
   }
   const directHash = (!siblingActive && pass) ? await (await import("bcryptjs")).hash(pass, 10) : null;
   const activateDirect = !!siblingActive || !!directHash;
+  // Local demo: se pueden crear usuarios con contraseña, pero no invitaciones por correo.
+  if (!activateDirect && (await algunLocalDemo(ids))) {
+    return NextResponse.json({ error: `${MSG_DEMO} Crea el usuario escribiendo una contraseña (sin invitación por correo).`, demo: true }, { status: 403 });
+  }
 
   const branchLabel = (t: { name: string; ecommerceStoreConfig: unknown }) =>
     (t.ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName || t.name;
@@ -188,6 +193,9 @@ export async function PUT(req: NextRequest) {
     }
     return NextResponse.json({ ok: true });
   }
+
+  // Local demo: nada que mande correos (reenviar invitación / reiniciar clave por correo).
+  if ((req.nextUrl.searchParams.get("action") === "resend-invite" || resetPassword) && (await bloquearDemo(req))) return respuestaDemo();
 
   // Resend invite email for PENDING members
   if (req.nextUrl.searchParams.get("action") === "resend-invite") {
