@@ -438,7 +438,8 @@ tarjeta que la explica. No es un video.
 - **Dónde se abre:**
   - Aviso de bienvenida (clientes actuales): botón principal «Hacer el recorrido (2 min)» y secundario
     «Ahora no, ir al inicio».
-  - Inicio de cuenta nueva › Te ayudamos › «Haz el recorrido por la app».
+  - **Cuenta nueva, primera vez:** link en la bienvenida de Inicio, bajo el texto: «🧭 ¿Primera vez? Haz el recorrido
+    por la app (2 min) →». También en Inicio › Te ayudamos › «Haz el recorrido por la app».
   - Siempre, desde **tu usuario › Recorrido por la app**.
   - Nunca se abre solo, salvo a través del aviso de bienvenida.
 - **Pantalla inicial:** «Conoce tu nueva app en 2 minutos» con Empezar / Ahora no.
@@ -460,8 +461,10 @@ tarjeta que la explica. No es un video.
 - **Comportamiento:**
   - Mientras corre el recorrido no se puede tocar la app, para que no se pierda.
   - Si un paso es del menú, en celular se abre solo el menú lateral.
-  - En celular la tarjeta aparece abajo, o arriba si lo iluminado está abajo.
-  - En computador la tarjeta va a la derecha del menú, o debajo de lo iluminado.
+  - La tarjeta va **pegada a lo iluminado**: justo debajo o, si no cabe, justo encima. **Nunca pegada al borde de
+    abajo** (al menos 110 px libres en celular y 90 px en computador), para que se lea completa aunque el navegador
+    tenga barras abajo. En celular la letra es más grande (15 px).
+  - En computador va a la derecha del menú cuando lo iluminado es del menú.
 - **Registro en la base:** se guarda por persona si lo terminó o lo cerró (`tourSeenAt`, junto a `seenRedesignAt`)
   solo para medir. Nunca bloquea nada.
 
