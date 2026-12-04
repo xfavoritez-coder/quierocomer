@@ -73,14 +73,11 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
     dueño probó el ámbar sólido y **no le gustó**.
   - Computador y tablet: **una sola línea** centrada (máx. 640 px): buscador que se estira · botón de filtros ·
     «Nuevo pedido» a la derecha. Todo de 40 px de alto.
-  - Celular: arriba **buscador + filtros en una línea** (44 px). **«Nuevo pedido» va flotando abajo a la derecha**
-    (botón tipo Google, 56 px de alto, **siempre con el + y el texto «Nuevo pedido»**, nunca solo el +). Lleva
-    **un poco más de color** que el de computador para que se note sobre las tarjetas: fondo `#FBE3B8`, borde
-    `#E9A548`, texto `#9A5200` y sombra ámbar. Descartados: «Nuevo pedido» solo en una línea arriba (se veía raro),
-    ámbar sólido con letra blanca (no le gustó) y achicarlo a un círculo al bajar.
-  - **En evaluación** (el dueño propuso ponerlo arriba al lado del filtro): el prototipo tiene 3 variantes para
-    comparar en «Ver propuesta»: **Solo +** (cuadrado 44 px al lado del filtro), **+ Nuevo** (con texto corto) y
-    **Flotante** (la descrita arriba). Las dos de arriba usan el mismo color más notorio. Queda la que elija el dueño.
+  - **Celular (decidido): todo en una línea arriba**: buscador que se estira · filtros · botón **«+ Nuevo»** (con el +
+    y la palabra «Nuevo», 44 px de alto). Lleva **un poco más de color** que el de computador para que se note:
+    fondo `#FBE3B8`, borde `#E9A548`, texto `#9A5200`.
+    Descartados: «Nuevo pedido» solo en una línea arriba (se veía raro), ámbar sólido con letra blanca (no gustó),
+    solo «+» (hay que enseñarlo) y botón flotante abajo (tapa las tarjetas).
   - En «Todas las sucursales» no hay «Nuevo pedido»: buscador y filtros en una línea.
   - Las pestañas Todos / Pedidos / Mesas van centradas; sin la cinta roja de caja (ver «Detalles del prototipo»).
 - **Revisión obligatoria por pantalla** antes de darla por terminada: captura en escritorio y celular, sin

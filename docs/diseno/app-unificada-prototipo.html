@@ -213,18 +213,11 @@ button.lbl.shut .lcount{opacity:1}
 .picon{width:40px;height:40px;flex:none;border:1px solid var(--pline);border-radius:10px;background:#fff;display:grid;place-items:center;color:var(--ink2)}
 .pnew{display:flex;align-items:center;justify-content:center;gap:6px;flex:none;border:1.5px solid #F2C27A;background:var(--amber-tint2);color:var(--amber-press);border-radius:10px;padding:0 14px;font-weight:700;height:40px;white-space:nowrap}
 .pnew:hover{background:var(--amber-tint)}
-.pfab{display:none}.pnew .lbs{display:none}
+.pnew .lbs{display:none}
 @media(max-width:600px){
  .ptools{margin-bottom:14px}.ptools .psearch{height:44px}.ptools .picon{width:44px;height:44px}
- /* Variantes del botón en celular (se elige en la propuesta): «+» al lado del filtro, «+ Nuevo», o flotante */
- .ptools .pnew{height:44px;background:#FBE3B8;border-color:#E9A548;color:#9A5200}
- body.fv-plus .ptools .pnew{width:44px;padding:0}body.fv-plus .ptools .pnew .lbl,body.fv-plus .ptools .pnew .lbs{display:none}body.fv-plus .ptools .pnew svg.i{width:20px;height:20px;stroke-width:2.6}
- body.fv-nuevo .ptools .pnew{padding:0 12px}body.fv-nuevo .ptools .pnew .lbl{display:none}body.fv-nuevo .ptools .pnew .lbs{display:inline}
- body.fv-flot .ptools .pnew{display:none}body:not(.fv-flot) .pfab{display:none!important}
- /* Celular: «Nuevo pedido» flotante abajo a la derecha, siempre con texto */
- .pfab{display:flex;position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:35;align-items:center;gap:8px;height:56px;padding:0 20px 0 16px;border-radius:999px;border:1.5px solid #E9A548;background:#FBE3B8;color:#9A5200;font-weight:700;font-size:15.5px;white-space:nowrap;box-shadow:0 12px 28px -8px rgba(160,90,0,.45),0 2px 6px rgba(120,80,10,.14)}
- .pfab svg.i{width:22px;height:22px;stroke-width:2.4;flex:none}
- .pfab:active{background:#F8D79C}
+ /* Celular: «+ Nuevo» al lado del filtro, con algo más de color para que se note */
+ .ptools .pnew{height:44px;padding:0 12px;background:#FBE3B8;border-color:#E9A548;color:#9A5200}.ptools .pnew .lbl{display:none}.ptools .pnew .lbs{display:inline}
  body.inpos .notes-tg{right:auto;left:16px}
 }
 .pnew svg.i{width:15px;height:15px}
@@ -681,7 +674,7 @@ const ROLES={dueno:{n:'Dueña',who:'Javiera Muñoz',em:'javiera@raiz.cl',ini:'JM
 const CAN={garzon:['pos'],cajero:['inicio','pos','pos-caja','pos-hist','pos-kds','pos-tiempos','llamados','clientestodos','cumple','miembros','escanear','tarjeta','tiendaped','wsped','seguimiento','satisf']};
 const can=id=>id.startsWith('up-')?['dueno','admin'].includes(S.role)&&isLocked(id.slice(3)):modOn(id)&&(S.role==='dueno'||(S.role==='admin'?id!=='suscripcion':CAN[S.role].includes(id)));
 
-let S={page:'pos',tab:'todos',open:{pos:1},col:false,role:'dueno',branch:'Providencia',focus:false,notes:true,mob:false,sector:'Salón',rep:'Resumen',cfg:null,pinned:[],times:{Delivery:45,Retiro:20,Repartidor:15},cajaOpen:true,mod:'todo',gcol:[],fresh:false,fabv:'plus',stepsDone:[0],welcomed:false,err:false,unlocked:[],upTab:0};
+let S={page:'pos',tab:'todos',open:{pos:1},col:false,role:'dueno',branch:'Providencia',focus:false,notes:true,mob:false,sector:'Salón',rep:'Resumen',cfg:null,pinned:[],times:{Delivery:45,Retiro:20,Repartidor:15},cajaOpen:true,mod:'todo',gcol:[],fresh:false,stepsDone:[0],welcomed:false,err:false,unlocked:[],upTab:0};
 try{const s=JSON.parse(localStorage.getItem('qcu3')||'null');if(s)S={...S,col:!!s.col,notes:s.notes!==false,gcol:Array.isArray(s.gcol)?s.gcol:[]}}catch(e){}
 if(innerWidth<1180)S.notes=false;
 const save=()=>{try{localStorage.setItem('qcu3',JSON.stringify({col:S.col,notes:S.notes,gcol:S.gcol}))}catch(e){}};
@@ -762,7 +755,7 @@ function card(o,i){const mesa=o.mesa!=null;const ready=o.st==='ready';
  <div class="f ${ready?'ready':''}"><span class="st">${stl}</span>${mesa?'':ic('clock')}<span class="tm">${o.tm}</span>${o.gz?`<span class="gz">· ${o.gz}</span>`:''}
  ${ready?`<span class="go dk">Entregado →</span>`:`<span class="go">Listo →</span>`}</div></button>`}
 function board(){const list=ORD.map((o,i)=>[o,i]).filter(([o])=>inBranch(o)&&(S.tab!=='pedidos'||o.online));
- return `${isAll()?'':`<button class="pfab" data-a="new" aria-label="Nuevo pedido">${ic('plus')}<span>Nuevo pedido</span></button>`}<div class="ptools${isAll()?' all':''}"><div class="psearch">${ic('search')}Buscar pedido…</div><button class="picon" data-a="vista" title="Vista y orden">${ic('sliders')}</button>${isAll()?'':`<button class="pnew" data-a="new" title="Nuevo pedido" aria-label="Nuevo pedido">${ic('plus')}<span class="lbl">Nuevo pedido</span><span class="lbs">Nuevo</span></button>`}</div>
+ return `<div class="ptools${isAll()?' all':''}"><div class="psearch">${ic('search')}Buscar pedido…</div><button class="picon" data-a="vista" title="Vista y orden">${ic('sliders')}</button>${isAll()?'':`<button class="pnew" data-a="new" title="Nuevo pedido" aria-label="Nuevo pedido">${ic('plus')}<span class="lbl">Nuevo pedido</span><span class="lbs">Nuevo</span></button>`}</div>
  <div class="cards">${list.map(([o,i])=>card(o,i)).join('')||'<div class="empty">No hay pedidos activos.</div>'}</div>`}
 function mesas(){
  if(isAll())return `<div class="kc" style="max-width:760px;margin:0 auto 14px"><div class="k" style="--c:#8b5cf6"><small>Mesas ocupadas</small><b>7</b></div><div class="k" style="--c:#16a34a"><small>Venta en mesa</small><b>${fmt(91770)}</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(13110)}</b></div></div>
@@ -1146,7 +1139,7 @@ function renderNotes(){
  <li>El aviso de caja, los eventos sin sincronizar, el buscador, «Nuevo pedido», las tarjetas y el plano quedan igual.</li></ul>
  <h4>Parte de arriba del menú</h4><ul><li>Arriba siempre se ve el logo y <b>QuieroComer</b>. Debajo va <b>lo que está seleccionado</b>: una sucursal, «Todas · Raíz Cocina Vegana» o «Todas las sucursales».</li><li>Clic en ese bloque abre el selector de sucursal.</li><li>El botón para esconder el menú tiene su propio espacio a la derecha y no tapa el texto. En computador aparece al pasar el mouse.</li></ul>
  <h4>Tu usuario</h4><p>Abajo del menú está quién inició sesión. Al hacer clic se abre su menú: nombre, correo y rol, «Cambiar de usuario» con PIN (para la caja compartida), «Cambiar mi PIN» y <b>Cerrar sesión</b>.</p><h4>Sucursales</h4><p>El selector va arriba en el menú y <b>cambia toda la app</b>, no solo el POS: «Todas», «Todas Raíz Cocina Vegana» o una sucursal, con sus pedidos activos. En «Todas», el POS hace lo mismo que hoy: muestra la sucursal de cada pedido, Mesas pasa a resumen y se esconde «Nuevo pedido».</p>
- <h4>Botón «Nuevo pedido» en celular</h4><div class="choice" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button class="${S.fabv==='plus'?'on':''}" data-fabv="plus">Solo +<small>Al lado del filtro</small></button><button class="${S.fabv==='nuevo'?'on':''}" data-fabv="nuevo">+ Nuevo<small>Al lado del filtro</small></button><button class="${S.fabv==='flot'?'on':''}" data-fabv="flot">Flotante<small>Abajo a la derecha</small></button></div><h4>Simular local</h4><div class="choice"><button class="${S.mod==='todo'?'on':''}" data-mod="todo">Con todo<small>Todos los módulos</small></button><button class="${S.mod==='tienda'?'on':''}" data-mod="tienda">Solo tienda y POS<small>Sin menú digital ni WhatsApp</small></button><button class="${S.mod==='pos'?'on':''}" data-mod="pos">Solo punto de venta<small>Ver las vitrinas para activar</small></button></div><h4>Ver como</h4><div class="choice">${Object.entries(ROLES).map(([k,r])=>`<button class="${S.role===k?'on':''}" data-role="${k}">${r.n}<small>${r.d}</small></button>`).join('')}</div>
+ <h4>Simular local</h4><div class="choice"><button class="${S.mod==='todo'?'on':''}" data-mod="todo">Con todo<small>Todos los módulos</small></button><button class="${S.mod==='tienda'?'on':''}" data-mod="tienda">Solo tienda y POS<small>Sin menú digital ni WhatsApp</small></button><button class="${S.mod==='pos'?'on':''}" data-mod="pos">Solo punto de venta<small>Ver las vitrinas para activar</small></button></div><h4>Ver como</h4><div class="choice">${Object.entries(ROLES).map(([k,r])=>`<button class="${S.role===k?'on':''}" data-role="${k}">${r.n}<small>${r.d}</small></button>`).join('')}</div>
  <p style="margin:4px 0 0;display:flex;gap:6px;flex-wrap:wrap"><button class="btn gh sm" data-a="login">${ic('lock')}Ver ingreso</button><button class="btn gh sm" data-a="welcome">Aviso de diseño nuevo</button><button class="btn gh sm" data-a="loaddemo">Ver cargando</button><button class="btn gh sm" data-a="errdemo">Ver error</button></p>
  <h4>Secciones principales (propuesta)</h4><p>Ordenadas por uso: arriba lo del día a día, abajo lo que se revisa de vez en cuando. Cada sección aparece solo si el local tiene ese módulo.</p>
  <div class="tree">
@@ -1177,7 +1170,7 @@ function renderNotes(){
  <h4>Ingreso</h4><p>Un solo ingreso en <b>quierocomer.com/entrar</b> (<code>/login</code> ya es de los comensales). Los links de <code>/panel/login</code> y <code>/pos/login</code> seguirán llevando ahí. El POS instalado en los tablets sigue funcionando sin internet.</p>`}
 
 function render(){if(!can(S.page))S.page=S.role==='garzon'?'pos':'inicio';if(S.role==='garzon')S.tab='mesas';
- $('app').classList.toggle('focus',S.focus);document.body.classList.toggle('inpos',inPos());['plus','nuevo','flot'].forEach(v=>document.body.classList.toggle('fv-'+v,S.fabv===v));renderSide();inPos()?renderPos():renderOther();renderNotes()}
+ $('app').classList.toggle('focus',S.focus);document.body.classList.toggle('inpos',inPos());renderSide();inPos()?renderPos():renderOther();renderNotes()}
 
 // ── Navegación ────────────────────────────────────────────────────────
 let fly=null;
@@ -1238,7 +1231,6 @@ document.addEventListener('click',e=>{
  if(d.cli!==undefined){S.cli=d.cli===''?null:+d.cli;render();$('main').querySelector('.pscroll').scrollTop=0;return}
  if(d.rec!==undefined){recDetail(+d.rec);return}
  if(d.delw){S.delw=d.delw;render();return}
- if(d.fabv){S.fabv=d.fabv;render();return}
  if(d.mod){S.mod=d.mod;S.unlocked=[];render();return}
  if(d.clio){S.cliO=d.clio;render();return}
  if(d.chf){S.chf=d.chf;render();return}
