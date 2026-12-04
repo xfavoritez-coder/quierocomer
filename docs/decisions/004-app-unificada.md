@@ -696,6 +696,10 @@ para lo delicado (dinero, anulaciones, datos de clientes).
 - **Mi suscripción:** V/E, delicado. Por defecto solo la dueña.
 
 **Permisos sugeridos por rol** (se pueden cambiar):
+- **Toda cuenta nueva trae siempre estos 6 roles ya creados** (Dueña, Administrador, Cajero, Garzón, Cocina y Visor), cada uno con los permisos de abajo. Se crean solos al registrar el restaurante (seed con `isSystem`) y también al migrar las cuentas que ya existen.
+- Si el dueño cambia un rol, «Volver a los permisos sugeridos» lo deja otra vez como viene de fábrica.
+- Los roles de sistema se pueden editar, pero no borrar (salvo los creados por el dueño). La Dueña no se puede editar.
+- **Dueña:** todo, siempre (incluida Mi suscripción).
 - **Administrador:** todo menos Mi suscripción.
 - **Cajero:**
   - Punto de venta: pedidos (ver, tomar y editar, sin anular), mesas, ver cocina e historial, tiempos y caja.
@@ -976,59 +980,79 @@ Capturas: `docs/diseno/capturas/reportes-{resumen,clientes,mesas,menu-digital,ti
 - Los números del prototipo cuadran entre pestañas (ventas de la semana $845.200, 178 pedidos; la sugerencia de Transbank usa las mismas cifras que Finanzas).
 - **Gráficos:** una sola escala, ámbar para la magnitud, gris para la comparación, verde solo para «te queda» o lo bueno, y rojo solo para pérdidas o atrasos.
 
-## Mi carta: Modificadores, Ofertas, Multi-carta y Horarios especiales (prototipo v52)
+## Mi carta: Modificadores, Ofertas, Multi-carta y Horarios especiales (prototipo v53, ajustado por el dueño)
+
+**Ajuste v53 (pedido del dueño):**
+- Todos los editores (modificador, oferta, horario especial) usan **el mismo panel lateral que el editor de producto** (aprobado): secciones separadas por línea, títulos en negrita, mismos campos, interruptores de «Dónde se ve», botones «+ Agregar…» grises, «Duplicar» y «Eliminar…» (en rojo) al final y «Cancelar / Guardar» fijos abajo. Nada de modales centrados ni pastillas con ✕.
+- **Ofertas: se sacan las «Sugeridas»** (filtro, tarjetas y botones). Quedan solo Todas, Activas y Pausadas. La idea de sugerir ofertas con datos queda anotada para más adelante.
+- **Horarios especiales: se rediseña.** Se quita la etiqueta ámbar grande (−20%, a $5.900, −$1.000): se veía fea y tenía el mismo color que el botón «Nuevo horario». Ahora el descuento se lee como frase en gris oscuro con el número en negrita.
+- Cada editor tiene su propia dirección (sirve Atrás y se puede compartir el enlace).
 
 Direcciones:
-- `/mi-carta/modificadores?buscar=`
-- `/mi-carta/ofertas?ver=activas|pausadas|sugeridas`
+- `/mi-carta/modificadores?buscar=`, `/mi-carta/modificadores/2`, `/mi-carta/modificadores/nuevo`
+- `/mi-carta/ofertas?ver=activas|pausadas`, `/mi-carta/ofertas/1`, `/mi-carta/ofertas/nueva`
 - `/mi-carta/multi-carta`
-- `/mi-carta/horarios-especiales`
+- `/mi-carta/horarios-especiales`, `/mi-carta/horarios-especiales/1`, `/mi-carta/horarios-especiales/nuevo`
 
-Capturas: `docs/diseno/capturas/mi-carta-{modificadores,modificador-editar,ofertas,oferta-nueva,multi-carta,horarios-especiales,horario-especial-editar}-*`.
+Capturas (escritorio y celular): `docs/diseno/capturas/mi-carta-{modificadores,modificador-editar,modificador-nuevo,ofertas,oferta-editar,oferta-nueva,oferta-nueva-grafica,multi-carta,horarios-especiales,horario-especial-editar,horario-especial-precio-fijo}-*`.
 Base en el código: `ModifierTemplatesTab.tsx` (+ `/panel/ecommerce/acompanamientos`), `promocionesPage` (AdminPromos), `MenuGroupsManager.tsx` y `HappyHoursTab.tsx`.
 
 **Modificadores:**
-- Cabecera con «Traer de Toteat» (importar opciones desde Toteat, como hoy) y «+ Nuevo».
+- Cabecera con «Traer de Toteat» (importa opciones desde Toteat, como hoy) y «+ Nuevo».
 - Buscador de modificadores y opciones, guardado en la dirección.
-- Tarjetas en grilla: nombre, pastilla Obligatorio (crema con texto ámbar oscuro) u Opcional (gris), «Elige 1» o «Hasta N» y cantidad de opciones.
+- Tarjetas en grilla: nombre, pastilla Obligatorio (crema con texto ámbar oscuro) u Opcional (gris), «Elige 1» o «Hasta N» y la cantidad de opciones.
 - Las opciones van como pastillas con su precio (+$2.000); las agotadas, tachadas con «· agotado».
 - Abajo de cada tarjeta: «En N platos» y, si falta, «Sin código Toteat» en ámbar.
-- **Panel lateral de edición:**
-  - Nombre interno y «Lo que ve el cliente», con el aviso «Este título aparece en la carta, arriba de las opciones» (hoy es «⚠️ Este título se muestra al cliente»).
-  - ¿Es obligatorio? (Sí, tiene que elegir / No, es opcional), con mínimo y máximo.
-  - **Opciones**: arrastrar, nombre, +$ precio e interruptor de disponible (apaga una opción agotada sin borrarla), más «+ Agregar opción».
-  - «En qué platos aparece»: pastillas con ✕, «+ Agregar platos» y la opción de asignar una categoría completa.
-  - Toteat: ✓ o el aviso de qué opción con precio no tiene código, con «Conectar →» (lleva a Integraciones › Toteat).
-  - «Eliminar modificador», con confirmación.
+- **Panel de edición** (mismo diseño que el producto):
+  1. **Nombre** y **Lo que ve el cliente**, con la ayuda «Aparece en la carta, arriba de las opciones».
+  2. **¿Cuántas puede elegir?**: selector segmentado Obligatorio / Opcional (gris con la opción elegida en blanco, no parece botón de acción), mínimo y máximo, y una frase que lo explica: «Tiene que elegir 1» o «Puede elegir hasta 2, o ninguna».
+  3. **Opciones** con encabezado de columnas (Nombre · Precio extra · Hay): arrastrar, nombre, precio con «+$» dentro del campo e interruptor de disponible. Debajo, «+ Agregar opción» y la ayuda «Si se acaba una opción, apágala: no se borra y vuelves a prenderla cuando llegue».
+  4. **Así lo ve el cliente**: vista previa en vivo con el título, «Opcional · hasta 2» u «Obligatorio · elige 1», círculos (elige 1) o casillas (elige varias), el precio extra y las agotadas tachadas con «Agotado».
+  5. **Platos que lo usan** (con cantidad): una fila por plato con «Quitar», más «+ Agregar platos o una categoría».
+  6. **Toteat**: cuadro verde «✓ Todas las opciones con precio tienen su código de Toteat» o aviso crema «"Tahini" (+$500) no tiene código de Toteat. Llega a Toteat sin el detalle. Asignar código →».
+  7. «Duplicar» y «Eliminar modificador» (con confirmación). Abajo, Cancelar y Guardar («Crear modificador» si es nuevo).
 
 **Ofertas:**
-- Pastillas Todas, Activas, Pausadas y ✨ Sugeridas, con su cantidad (en la dirección).
-- Tarjetas: imagen o emoji, nombre y pastilla de estado. Debajo, los platos que incluye, precio normal tachado → precio de oferta y «Ahorras N%» en verde, días y dónde aparece (Carta QR · Tienda · POS · WhatsApp), con los botones Editar y Pausar/Activar.
-- **Sugeridas** (las del Genio de hoy): borde punteado crema y un cuadro «✨ por qué» (p. ej. «Quien pide la burger agrega postre solo 1 de cada 10 veces…»), con los botones Activar o Descartar.
-- **Nueva oferta** (modal):
-  - Tipo: «Combo o precio especial» o «Con tu propia gráfica» (flyer JPG/PNG/WebP, como hoy).
-  - Nombre, platos, precio normal (sumado solo) y precio de oferta.
-  - Días («si no eliges, todos») y ¿Dónde aparece?
+- Pastillas Todas, Activas y Pausadas, con su cantidad (en la dirección). **Sin Sugeridas.**
+- Tarjetas (toda la tarjeta abre el editor):
+  - Miniatura con las fotos de los platos del combo (dos mitades si son dos platos) o un cuadro crema con ícono si es gráfica propia.
+  - Nombre, platos que incluye («Bowl Raíz + Kombucha», «2 Kombuchas»), precio de oferta en grande, precio normal tachado y el % de ahorro en verde.
+  - Pie: días y horario («Jue · 16 a 19 h», «Todos los días») y canales (Menú digital · Tienda · POS).
+  - **Interruptor para pausar o activar** en la misma tarjeta, en vez de los botones Editar y Pausar. La pausada se ve atenuada.
+- **Panel de edición o nueva oferta** (mismo diseño que el producto):
+  1. Solo si es nueva, **¿Qué tipo de oferta?** con dos tarjetas: «Combo o precio especial» o «Con tu propia gráfica» (flyer JPG/PNG/WebP, como hoy). Al cambiar, el panel muestra los campos de ese tipo.
+  2. **Nombre** y **Descripción** (opcional, lo que ve el cliente bajo el nombre).
+  3. Combo: **Platos de la oferta** (foto, nombre, precio y «Quitar», más «+ Agregar plato») y **Precio**: precio normal (suma de los platos, gris y sin editar), precio de oferta, «El cliente ahorra $1.500 −12%» y la ayuda «El precio normal es la suma de los platos. Se actualiza solo si cambias sus precios».
+     Gráfica: zona para subir la imagen («JPG, PNG o WebP · hasta 5 MB · ideal 1080 × 1080»; si ya existe, muestra el archivo con «Cambiar») y «Al tocarla, lleva a» (una categoría o un producto).
+  4. **¿Cuándo?**: días (Lun…Dom; «Si no eliges días, se ve todos los días») y desde/hasta opcionales («Todo el día»).
+  5. **Dónde se ve**: interruptores por canal, igual que en el producto (Menú digital, Tienda, WhatsApp, POS).
+  6. **Así se ve en tu menú**: vista previa con la etiqueta «OFERTA», el nombre, la descripción y los precios.
+  7. «Duplicar» y «Eliminar oferta» (con confirmación, que sugiere pausarla si es solo por un tiempo). Abajo, Cancelar y Guardar o «Crear oferta».
 
 **Multi-carta:**
 - «Un solo QR, varias cartas. Al escanear, el cliente elige cuál ver».
-- Lista ordenable de cartas (emoji o imagen, nombre, descripción, categorías que muestra) con Editar.
+- Lista ordenable de cartas (emoji o imagen, nombre, descripción y categorías que muestra), con Editar.
 - Nota: «Si borras una carta, sus categorías no se borran» (igual que hoy).
-- A la derecha, **un celular con la vista del cliente**: logo, «¿Qué carta quieres ver?» y un botón por carta. En celular, ese preview va debajo de la lista.
-- El editor (modal) tiene nombre, descripción, categorías e imagen.
+- A la derecha, **un celular con la vista del cliente**: logo, «¿Qué carta quieres ver?» y un botón por carta. En celular, esa vista previa va debajo de la lista.
+- El editor tiene nombre, descripción, categorías e imagen.
 
 **Horarios especiales** (antes «Horarios de la carta»):
 - **Hallazgo:** la pestaña «Horarios» de hoy **no es el horario en que se ve la carta**, sino precios especiales por horario (`HappyHoursTab`). Por eso se llama «Horarios especiales».
-- Tarjetas: nombre, «● Activo ahora» o «Pausado», días, horario y qué productos, más una etiqueta grande ámbar con el descuento (−20% / −$1.000 / a $5.900), dónde aplica (Carta QR, Tienda online) y el aviso, si tiene.
-- **Panel de edición:**
-  - Nombre.
-  - ¿Cuándo? (días y desde/hasta).
-  - Descuento en 3 tarjetas: Porcentaje, Monto a descontar o Precio fijo, con los textos de hoy.
-  - ¿Qué productos? (categorías o productos).
-  - ¿Dónde aplica?
-  - Aviso para el cliente, con su vista previa.
-  - Eliminar, con confirmación.
-- Al pie de la página: «El precio especial se aplica solo en esos días y horas, con la hora de Chile. Fuera del horario, cada plato vuelve a su precio normal».
+- **Tarjetas (v53)**, una por horario; toda la tarjeta abre el editor:
+  - A la izquierda, **un cuadro con la hora** («17:00 / a 20:00»), gris claro. Si está corriendo en este momento, el cuadro se pone verde suave.
+  - Nombre y estado: «● Ahora» en verde (con punto) o «Pausado».
+  - **El descuento como frase**: «**20% menos** en Bebidas», «Menú del día **a $5.900**», «**$1.000 menos** en Burgers». Va en gris oscuro con el número en negrita: sin etiqueta de color.
+  - Días y canales en gris con íconos: «Lun a vie · Menú digital y Tienda online».
+  - **Interruptor** a la derecha para pausar o activar (sin botones Editar/Pausar). Pausado = atenuado.
+- **Panel de edición** (mismo diseño que el producto):
+  1. Nombre.
+  2. **¿Cuándo?**: días (Lun…Dom), desde y hasta, «Con la hora de Chile».
+  3. **¿Qué precio tienen?**: selector segmentado «% de descuento / $ de descuento / Precio fijo», campo con el símbolo dentro (% al final, $ al inicio) y **un ejemplo en vivo**: «Kombucha ~~$3.500~~ $2.800».
+  4. **¿A qué productos?**: fila «Bebidas · Categoría, 3 productos» con Quitar y «+ Agregar categoría o producto».
+  5. **Dónde aplica**: interruptores Menú digital y Tienda online, con la ayuda «El punto de venta cobra el precio normal» (hoy los happy hours aplican a carta y tienda).
+  6. **Aviso para el cliente** (opcional): campo y vista previa «Así se ve arriba de tu menú», en franja crema con texto ámbar oscuro.
+  7. «Duplicar» y «Eliminar horario» (con confirmación). Abajo, Cancelar y Guardar o «Crear horario».
+- Al pie de la página: «Usa la hora de Chile. Fuera del horario, cada plato vuelve a su precio normal».
 
 ## Inventario (base: módulo Bodega actual, mejorado)
 - Se usa como base lo que ya funciona (/panel/bodega: insumos, lotes, movimientos, compras con factura,

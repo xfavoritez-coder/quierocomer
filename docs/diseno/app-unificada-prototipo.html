@@ -1064,28 +1064,72 @@ button.prow:hover{background:#FAF9F7}
 /* Mi carta 2 */
 .psearch #mq{border:0;outline:0;background:none;font:inherit;font-size:14px;flex:1;min-width:0;color:var(--ink);box-shadow:none}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
-.mcard{text-align:left;display:flex;flex-direction:column;gap:4px}.mcard:hover{border-color:#D6D3D1}.mch,.och{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mch b,.och b{font-size:15px}
+.mcard{text-align:left;display:flex;flex-direction:column;gap:4px}.mcard:hover{border-color:#D6D3D1}.mch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mch b{font-size:15px}
 .mops{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 4px}.mop{background:#F3F1EC;border-radius:8px;padding:4px 9px;font-size:12.5px}.mop b{font:600 11.5px var(--mono);color:var(--ink2)}.mop.ag{opacity:.55;text-decoration:line-through}
 .mft{display:flex;justify-content:space-between;gap:8px;margin-top:6px;padding-top:8px;border-top:1px solid #F3F1EC;font-size:12.5px;color:var(--ink3)}.mft span{display:flex;align-items:center;gap:5px}.mft svg.i{width:14px;height:14px}
-.mwarn{color:#9A5200!important;font-weight:600}.mwarn2{background:var(--amber-tint2);border-radius:10px;padding:10px 12px;font-size:13px;color:#7A4100}
-.mol{display:flex;flex-direction:column;gap:6px}.mor{display:grid;grid-template-columns:18px 1fr 110px 44px;gap:8px;align-items:center}.mdr{color:#C9C4B8;cursor:grab;font-size:12px;letter-spacing:-2px}
-.mpr{display:flex;align-items:center;border:1px solid var(--pline);border-radius:10px;padding-left:9px;background:#fff}.mpr span{font:600 12px var(--mono);color:var(--ink3)}.pes .mpr input{border:0;padding:10px 8px 10px 4px;text-align:right}
-.ogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}
-.ocard{display:flex;gap:14px}.ocard.pause{opacity:.75}.ocard.sug{border-style:dashed;border-color:#F2C27A;background:#FFFDF8}
-.oimg{width:64px;height:64px;border-radius:14px;background:#F3F1EC;display:grid;place-items:center;font-size:30px;flex:none}.ob{flex:1;min-width:0}
-.opr{display:flex;align-items:baseline;gap:8px;margin-top:6px}.opr s{color:var(--ink3);font-size:13px}.opr b{font-size:17px}.osv{font:700 11.5px var(--mono);color:#15803D;background:#DCFCE7;padding:2px 7px;border-radius:99px}
-.ometa{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:12.5px;color:var(--ink3)}.ometa span{display:flex;align-items:center;gap:5px}.ometa svg.i{width:13px;height:13px}
-.owhy{margin-top:10px;background:var(--amber-tint2);border-radius:10px;padding:9px 11px;font-size:13px;color:#7A4100}
+.mwarn{color:#9A5200!important;font-weight:600}
+.mwarn2{background:var(--amber-tint2);border-radius:10px;padding:10px 12px;font-size:13px;color:#7A4100;line-height:1.45}.mwarn2 .lnkb{display:inline;margin-left:2px}
+.mok{background:#F0FDF4;border-radius:10px;padding:10px 12px;font-size:13px;color:#15803D;font-weight:500}
+/* Editor: piezas compartidas */
+.seg{display:flex;background:#F3F1EC;border-radius:11px;padding:3px;gap:3px}.seg button{flex:1;padding:8px 6px;border-radius:8px;font-size:13px;font-weight:600;color:var(--ink2);white-space:nowrap}.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(41,37,36,.12),0 0 0 1px #E7E4DD}
+.lnkx{font-size:12.5px;font-weight:600;color:var(--ink3);padding:2px 4px;border-radius:6px}.lnkx:hover{color:#B91C1C;background:#FEF2F2}
+.prow2>span{min-width:0}.pes h4 small{display:inline!important;font:600 11px var(--mono);margin-left:4px;color:var(--ink3)}
+.pes .mpr{display:flex;align-items:center;border:1px solid var(--pline);border-radius:10px;padding:0 0 0 10px;background:#fff;margin:0;font-weight:400}.pes .mpr:focus-within{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-tint2)}
+.mpr span{font:600 12.5px var(--mono);color:var(--ink3)}.pes .mpr input{border:0;box-shadow:none!important;padding:10px 10px 10px 4px;text-align:right;min-width:0}
+.pes .mpr.afx{width:160px}.pes .mpr.suf{padding:0 12px 0 0}.pes .mpr.suf input{padding-left:12px}
+.ro{background:#FAF9F7!important;color:var(--ink3)!important}
+/* Modificador */
+.morh,.mor{display:grid;grid-template-columns:16px minmax(0,1fr) 112px 36px;gap:8px;align-items:center}
+.morh{font-size:11.5px;font-weight:600;color:var(--ink3);margin-bottom:6px}.morh span:nth-child(3){text-align:right;padding-right:10px}.morh span:last-child{text-align:center}
+.mol{display:flex;flex-direction:column;gap:6px}.mdr{color:#C9C4B8;cursor:grab;font-size:12px;letter-spacing:-2px}
+.mprev{border:1px solid var(--pline);border-radius:14px;background:#fff;overflow:hidden}
+.mprev .mph{margin:0;display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:11px 14px;background:#FAF9F7;border-bottom:1px solid #EFEDE8}.mph b{font-size:14px}.mph span{font-size:12px;color:var(--ink3);white-space:nowrap}
+.mpo{display:flex;align-items:center;gap:10px;padding:10px 14px;font-size:13.5px;border-top:1px solid #F3F1EC}.mph+.mpo{border-top:0}.mpo span{flex:1}.mpo em{font:600 12px var(--mono);font-style:normal;color:var(--ink2)}
+.mpo i{width:18px;height:18px;border:1.5px solid #CFCAC0;flex:none;border-radius:50%}.mpo i.ck{border-radius:5px}.mpo i.on{border:5px solid var(--amber)}
+.mpo.ag span{color:var(--ink3);text-decoration:line-through}.mpo.ag em{font-family:Inter;font-weight:600;color:var(--ink3)}
+/* Ofertas */
+.ogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+.ocard{display:flex;flex-direction:column;gap:12px;cursor:pointer;padding:16px}.ocard:hover{border-color:#D6D3D1}.ocard.off .otop{opacity:.55}
+.otop{display:flex;gap:14px;align-items:flex-start}.ob{flex:1;min-width:0}.ob .on1{display:block;font-size:15px}.ob small{display:block;color:var(--ink3);font-size:12.5px;margin-top:1px}
+.oth{position:relative;width:60px;height:60px;flex:none;border-radius:14px;background:#F3F1EC;overflow:hidden;display:flex}.oth i{flex:1}.oth i+i{border-left:2px solid #fff}
+.oth.img{display:grid;place-items:center;background:linear-gradient(135deg,#FDE7C2,#F9C98A);color:#9A5200}.oth.img svg{width:22px;height:22px}
+.oth.big{width:68px;height:68px}
+.opr{display:flex;align-items:baseline;gap:8px;margin-top:6px}.opr b{font-size:17px}.opr s{color:var(--ink3);font-size:13px}.osv{font:700 11.5px var(--mono);color:#15803D;background:#DCFCE7;padding:2px 7px;border-radius:99px}
+.oft{display:flex;align-items:center;gap:12px;padding-top:11px;border-top:1px solid #F3F1EC}.oft .ometa{flex:1;min-width:0;margin:0}
+.ometa{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--ink3)}.ometa span{display:flex;align-items:center;gap:5px}.ometa svg.i{width:13px;height:13px}
 .cn{font:600 11px var(--mono);opacity:.6;margin-left:2px}
+.otyp{display:grid;grid-template-columns:1fr 1fr;gap:8px}.otyp button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:12px;border:1px solid var(--pline);border-radius:12px;background:#fff}
+.otyp svg.i{width:18px;height:18px;color:var(--ink3);margin-bottom:4px}.otyp b{font-size:13.5px}.otyp small{font-size:12px;color:var(--ink3)}
+.otyp button.on{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-tint2)}.otyp button.on svg.i{color:var(--amber-press)}
+.oprow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed #EFEDE8;font-size:13.5px}.oprow i{width:30px;height:30px;border-radius:8px;flex:none}.oprow b{flex:1;min-width:0}.oprow .mono{font-weight:600;font-size:13px;color:var(--ink2)}
+.oup{display:flex;flex-direction:column;align-items:center;gap:4px;border:1.5px dashed #D6D3D1;border-radius:14px;padding:22px 14px;text-align:center;background:#FAF9F7;color:var(--ink2)}.oup small{color:var(--ink3);font-size:12px}
+.oup:has(.oupi){flex-direction:row;gap:12px;padding:12px;border-style:solid;background:#fff}.oupi{width:52px;height:52px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,#FDE7C2,#F9C98A);color:#9A5200;flex:none}.oup b{display:block;font-size:13.5px}
+.oprev{display:flex;gap:12px;align-items:center;border:1px solid var(--pline);border-radius:14px;padding:12px;background:#fff}.oprev b{display:block;font-size:14.5px}.oprev small{display:block;color:var(--ink3);font-size:12.5px}.oprev .opr{margin-top:4px}.oprev .opr b{font-size:15px}
+.opl{display:inline-block;font:700 10px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:#9A5200;background:var(--amber-tint);padding:2px 7px;border-radius:99px;margin-bottom:3px}
+/* Multi-carta */
 .mclay{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
 .mgr{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #F3F1EC}.mgr:first-child{border-top:0}.mgr b{display:block;font-size:14.5px}.mgr small{color:var(--ink3);font-size:12.5px}.mge{width:40px;height:40px;border-radius:11px;background:#F3F1EC;display:grid;place-items:center;font-size:20px;flex:none}
 .mphone{position:sticky;top:0}.mpt{font:600 11px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);margin-bottom:8px;text-align:center}
 .mps{border:8px solid #57534E;border-radius:30px;background:#FAF9F7;padding:24px 16px;min-height:380px;text-align:center}.mpl{width:56px;height:56px;border-radius:16px;background:var(--amber);color:#fff;font-weight:800;display:grid;place-items:center;margin:0 auto 8px;font-size:14px}.mps small{display:block;color:var(--ink3);margin-bottom:14px}
 .mpb{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--pline);border-radius:14px;padding:12px 14px;margin-bottom:8px;font-weight:600;text-align:left}.mpb span{font-size:20px}
-.hhl{display:flex;flex-direction:column;gap:10px;max-width:760px}.hhc.off{opacity:.7}.hhh{display:flex;align-items:flex-start;gap:12px}.hhv{font:700 18px var(--mono);background:var(--amber);color:#fff;border-radius:10px;padding:6px 10px;white-space:nowrap}
-.hban{margin-top:10px;background:var(--amber);color:#fff;border-radius:10px;padding:10px 12px;font-weight:600;font-size:13.5px;text-align:center}
+/* Horarios especiales */
+.hhl{display:flex;flex-direction:column;gap:10px;max-width:760px}
+.hhc{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:16px;align-items:center;padding:14px 16px;cursor:pointer}.hhc:hover{border-color:#D6D3D1}
+.hht{display:flex;flex-direction:column;align-items:center;justify-content:center;height:72px;border-radius:12px;background:#FAF9F7;border:1px solid #EFEDE8}.hht b{font-size:17px;letter-spacing:-.02em}.hht span{font-size:12px;color:var(--ink3);margin-top:1px}
+.hhc.now .hht{background:#F0FDF4;border-color:#BBF7D0}.hhc.now .hht b{color:#166534}
+.hhn{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.hhn b{font-size:15px}
+.hlive{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#15803D}.hlive i{width:7px;height:7px;border-radius:50%;background:#22C55E;box-shadow:0 0 0 3px #DCFCE7}
+.hhs{font-size:14px;color:var(--ink2);margin-top:3px}.hhs b{color:var(--ink);font-weight:700}
+.hhm{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin-top:8px}
+.hdw{display:flex;gap:3px}.hdw i{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font:600 10.5px var(--mono);font-style:normal;color:#B5AFA4;background:#F5F4F1}.hdw i.on{background:#EAE6DE;color:var(--ink)}
+.hch{font-size:12.5px;color:var(--ink3)}
+.hhc.off .hht,.hhc.off .hhb{opacity:.55}
+.hhex{display:flex;align-items:baseline;gap:8px;margin-top:12px;padding:10px 12px;border-radius:10px;background:#FAF9F7;font-size:13.5px}.hhex span{font-size:12px;color:var(--ink3);margin-right:auto}.hhex s{color:var(--ink3);font-size:12.5px}.hhex b.mono{font-size:14px}
+.hban{margin-top:10px;border:1px solid #EFEDE8;border-radius:12px;padding:10px;background:#FAF9F7}.hban span{display:block;font-size:11.5px;font-weight:600;color:var(--ink3);margin-bottom:6px}.hban div{background:var(--amber-tint);color:#7A4100;border-radius:9px;padding:9px 12px;font-weight:600;font-size:13.5px;text-align:center}
 @media(max-width:900px){.mclay{grid-template-columns:1fr}.mphone{position:static;max-width:300px;margin:0 auto}}
-@media(max-width:600px){.ogrid,.mgrid{grid-template-columns:1fr}.ocard{gap:12px}.oimg{width:52px;height:52px;font-size:24px}.mor{grid-template-columns:14px 1fr 92px 44px;gap:6px}.cth .btn.pri.sm{flex:none}}
+@media(max-width:600px){.ogrid,.mgrid{grid-template-columns:1fr}.oth{width:52px;height:52px}.morh,.mor{grid-template-columns:12px minmax(0,1fr) 96px 36px;gap:6px}.cth .btn.pri.sm{flex:none}
+ .hhc{grid-template-columns:62px minmax(0,1fr) auto;gap:12px;padding:12px}.hht{height:62px}.hht b{font-size:14.5px}.hhs{font-size:13.5px}
+ .seg.s3 button{font-size:12px;padding:8px 4px}.otyp{grid-template-columns:1fr}.pes .mpr.afx{width:100%}}
 </style>
 
 <div class="app" id="app">
@@ -2027,63 +2071,102 @@ const MODS=[{n:'Tamaño',t:'Elige el tamaño',req:1,min:1,max:1,o:[['Normal',0],
  {n:'Proteína extra',t:'¿Le agregas proteína?',req:0,min:0,max:2,o:[['Tofu',1500],['Tempeh',1800],['Huevo',1000,1]],p:['Bowl Raíz','Bowl teriyaki','Wrap falafel','Burger de lentejas'],tt:1},
  {n:'Salsas',t:'Elige tus salsas',req:0,min:0,max:3,o:[['Teriyaki',0],['Mayo vegana',0],['Ají',0],['Tahini',500]],p:['Wrap falafel','Burger de lentejas'],tt:0},
  {n:'Punto del pan',t:'¿Cómo quieres el pan?',req:1,min:1,max:1,o:[['Normal',0],['Tostado',0],['Sin pan',0]],p:['Burger de lentejas'],tt:1}];
-const OFS=[{n:'Combo Bowl + bebida',k:'prod',it:['Bowl Raíz','Kombucha'],pn:12400,pp:10900,d:'Todos los días',c:['Carta QR','Tienda','POS'],st:'on',e:'🥗'},
- {n:'2x1 en Kombucha',k:'prod',it:['Kombucha ×2'],pn:7000,pp:3500,d:'Jue · 16 a 19 h',c:['Carta QR','POS'],st:'on',e:'🍹'},
- {n:'Flyer de verano',k:'img',d:'Vie y sáb',c:['Tienda'],st:'pause',e:'🖼️'},
- {n:'Burger + brownie',k:'prod',it:['Burger de lentejas','Brownie vegano'],pn:13800,pp:11900,d:'Lun a vie',c:['Tienda','WhatsApp'],st:'sug',e:'🍔',why:'Quien pide la burger agrega postre solo 1 de cada 10 veces. Un combo puede subir el ticket.'}];
+// Ofertas: it = índices de PROD (los platos del combo)
+const OFS=[{n:'Combo Bowl + bebida',k:'prod',it:[0,4],pp:10900,ds:'Bowl Raíz con una kombucha a elección.',dd:[],c:{menu:1,tienda:1,ws:0,pos:1},on:1},
+ {n:'2×1 en Kombucha',k:'prod',it:[4,4],pp:3500,ds:'Llevas dos y pagas una.',dd:['Ju'],a:'16:00',b:'19:00',c:{menu:1,tienda:0,ws:0,pos:1},on:1},
+ {n:'Flyer de verano',k:'img',ds:'',dd:['Vi','Sá'],c:{menu:0,tienda:1,ws:0,pos:0},on:0}];
 const MGR=[{n:'Almuerzo',d:'De lunes a viernes, de 12 a 16 h',c:['Menú del día','Bowls','Bebidas'],e:'🍱'},{n:'Carta',d:'Toda la carta',c:['Bowls','Burgers','Wraps','Postres','Bebidas'],e:'📖'},{n:'Bebestibles',d:'',c:['Bebidas','Kombuchas'],e:'🍹'}];
-const HHS=[{n:'Happy hour de kombucha',dd:['Lu','Ma','Mi','Ju','Vi'],a:'17:00',b:'20:00',k:'pct',v:20,c:['Carta QR','Tienda online'],w:'Bebidas (categoría)',ban:'🍹 Kombucha 20% menos hasta las 20 h',on:1,now:1},
- {n:'Almuerzo express',dd:['Lu','Ma','Mi','Ju','Vi'],a:'12:00',b:'15:00',k:'fix',v:5900,c:['Tienda online'],w:'Menú del día',ban:'',on:1},
- {n:'Noche de burgers',dd:['Ju'],a:'19:00',b:'23:00',k:'amt',v:1000,c:['Carta QR','Tienda online'],w:'Burgers (categoría)',ban:'',on:0}];
-const hhv=h=>h.k==='pct'?`−${h.v}%`:h.k==='amt'?`−${fmt(h.v)}`:`a ${fmt(h.v)}`;
+// Horarios especiales (hoy: HappyHoursTab). w = a qué aplica, wn = cuántos productos
+const HHS=[{n:'Happy hour de kombucha',dd:['Lu','Ma','Mi','Ju','Vi'],a:'17:00',b:'20:00',k:'pct',v:20,c:{menu:1,tienda:1},w:'Bebidas',wt:'Categoría',wn:3,ex:['Kombucha',3500],ban:'🍹 Kombucha 20% menos hasta las 20 h',on:1,now:1},
+ {n:'Almuerzo express',dd:['Lu','Ma','Mi','Ju','Vi'],a:'12:00',b:'15:00',k:'fix',v:5900,c:{menu:0,tienda:1},w:'Menú del día',wt:'Producto',wn:1,ex:['Menú del día',6900],ban:'',on:1},
+ {n:'Noche de burgers',dd:['Ju'],a:'19:00',b:'23:00',k:'amt',v:1000,c:{menu:1,tienda:1},w:'Burgers',wt:'Categoría',wn:2,ex:['Burger de lentejas',9900],ban:'',on:0}];
+const DD=['Lu','Ma','Mi','Ju','Vi','Sá','Do'],DN={Lu:'Lun',Ma:'Mar',Mi:'Mié',Ju:'Jue',Vi:'Vie',Sá:'Sáb',Do:'Dom'},DL={Lu:'L',Ma:'M',Mi:'M',Ju:'J',Vi:'V',Sá:'S',Do:'D'};
+const hr=x=>x.replace(':00','');
+const dtx=(dd,a,b)=>(!dd.length||dd.length===7?'Todos los días':dd.length===5&&!dd.includes('Sá')&&!dd.includes('Do')?'Lun a vie':dd.map(d=>DN[d]).join(', '))+(a?` · ${hr(a)} a ${hr(b)} h`:'');
+const HCH=[['menu','Menú digital'],['tienda','Tienda online']];
+const chOn=c=>chs().filter(([k])=>c[k]).map(([,l])=>l);
+const opn=o=>o.k==='prod'?o.it.reduce((s,i)=>s+PROD[i][2],0):0;
+const oits=o=>{const n={};o.it.forEach(i=>n[i]=(n[i]||0)+1);return Object.entries(n).map(([i,q])=>(q>1?q+' ':'')+PROD[i][0]+(q>1?'s':''))};
+const othumb=(o,big)=>o.k==='img'?`<span class="oth img${big?' big':''}">${ic('file')}</span>`:`<span class="oth${big?' big':''}">${[...new Set(o.it)].slice(0,2).map(i=>`<i style="background:${PX[i].img}"></i>`).join('')}</span>`;
+const hhs=(h,w)=>{w=w||h.w;return h.k==='pct'?`<b>${h.v}% menos</b> en ${w}`:h.k==='amt'?`<b>${fmt(h.v)} menos</b> en ${w}`:`${w} <b>a ${fmt(h.v)}</b>`};
+const hhp=(h,p)=>h.k==='pct'?Math.round(p*(1-h.v/100)/10)*10:h.k==='amt'?Math.max(0,p-h.v):h.v;
+
+// ── Modificadores ──
 function modifPage(){const q=(S.mq||'').toLowerCase(),L=MODS.map((m,i)=>[m,i]).filter(([m])=>!q||m.n.toLowerCase().includes(q)||m.o.some(o=>o[0].toLowerCase().includes(q)));
  return `<div class="cth"><div style="flex:1;min-width:0"><h1>Modificadores</h1><p class="lead" style="margin:0">Opciones que el cliente elige al pedir: tamaños, extras, salsas, punto de cocción.</p></div><button class="btn gh sm only-d" data-a="mimp">Traer de Toteat</button><button class="btn pri sm" data-mopen="new">${ic('plus')}Nuevo</button></div>
  <div class="fbar cbar"><label class="psearch">${ic('search')}<input id="mq" placeholder="Buscar modificador u opción…" value="${esc(S.mq||'')}"></label></div>
  <div class="mgrid">${L.map(([m,i])=>`<button class="box2 mcard" data-mopen="${i}"><div class="mch"><b>${m.n}</b><span class="pp ${m.req?'pay':'anon'}">${m.req?'Obligatorio':'Opcional'}</span></div><small class="cmu">${m.req?`Elige ${m.max}`:`Hasta ${m.max}`} · ${m.o.length} opciones</small>
   <div class="mops">${m.o.map(([n,p,ag])=>`<span class="mop${ag?' ag':''}">${n}${p?` <b>+${fmt(p)}</b>`:''}${ag?' · agotado':''}</span>`).join('')}</div>
   <div class="mft"><span>${ic('utensils')}En ${m.p.length} plato${m.p.length>1?'s':''}</span>${m.tt?'':'<span class="mwarn">Sin código Toteat</span>'}</div></button>`).join('')||'<div class="box2 cmu">No encontramos modificadores con ese nombre.</div>'}</div>`}
-function openMod(i){const nw=i==='new',m=nw?{n:'',t:'',req:0,min:0,max:1,o:[['',0]],p:[]}:MODS[i];S.mopen=i;syncUrl();
+const mrule=m=>m.req?(m.min===m.max?`Tiene que elegir ${m.max}`:`Tiene que elegir entre ${m.min} y ${m.max}`):`Puede elegir hasta ${m.max}, o ninguna`;
+function openMod(i){const nw=i==='new',m=nw?{n:'',t:'',req:0,min:0,max:1,o:[['',0],['',0]],p:[],tt:1}:MODS[i];S.mopen=i;syncUrl();
+ const multi=m.max>1,pv=m.o.filter(o=>o[0]);
  $('ov').innerHTML=`<div class="box pedit"><div class="peh"><h3>${nw?'Nuevo modificador':esc(m.n)}</h3><button class="btn gh sm ico" data-a="close" aria-label="Cerrar">${ic('x')}</button></div><div class="peb">
- <div class="pes"><label>Nombre interno</label><input value="${esc(m.n)}" placeholder="Ej: Tamaño, Salsas, Extras"><label>Lo que ve el cliente</label><input value="${esc(m.t)}" placeholder="Ej: Elige tu salsa"><small class="phint">Este título aparece en la carta, arriba de las opciones.</small></div>
- <div class="pes"><h4>¿Es obligatorio?</h4><div class="ptg"><button class="tgb ${m.req?'on':''}" data-a="tgx">Sí, tiene que elegir</button><button class="tgb ${m.req?'':'on'}" data-a="tgx">No, es opcional</button></div>
-  <div class="pg2"><div><label>Mínimo</label><input class="mono" value="${m.min}"></div><div><label>Máximo</label><input class="mono" value="${m.max}"></div></div></div>
- <div class="pes"><h4>Opciones</h4><div class="mol">${m.o.map(([n,p,ag])=>`<div class="mor"><span class="mdr">⋮⋮</span><input value="${esc(n)}" placeholder="Nombre de la opción"><span class="mpr"><span>+$</span><input class="mono" value="${p?p.toLocaleString('es-CL'):''}" placeholder="0"></span><button class="sw ${ag?'':'on'}" data-a="swx" aria-label="Disponible" title="Disponible"></button></div>`).join('')}</div>
-  <button class="lnkb" data-a="mopt" style="margin-top:8px">${ic('plus')}Agregar opción</button><small class="phint">El interruptor apaga una opción cuando se agota, sin borrarla.</small></div>
- <div class="pes"><h4>En qué platos aparece</h4><div class="ptg">${m.p.map(x=>`<span class="tgb on">${x} ✕</span>`).join('')}<button class="tgb" data-a="mpick">${ic('plus')}Agregar platos</button></div><small class="phint">También puedes asignarlo a una categoría completa.</small></div>
- ${nw?'':`<div class="pes"><h4>Toteat</h4>${m.tt?'<small class="phint">✓ Todas las opciones con precio tienen código Toteat.</small>':'<div class="mwarn2">«Tahini» (+$500) no tiene código Toteat: llega a Toteat sin detalle. <button class="lnkb" data-integ="toteat">Conectar →</button></div>'}</div>
- <div class="pes" style="border:0"><button class="lnkb" style="color:#B91C1C" data-a="mdel">Eliminar modificador</button></div>`}
- </div><div class="pef"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pri" data-a="msave">Guardar</button></div></div>`;$('ov').hidden=false;$('ov').classList.add('ovp')}
-function ofertasPage(){const f=S.ofv||'todas',cnt=k=>OFS.filter(o=>o.st===k).length,L=OFS.filter(o=>f==='todas'||o.st===({activas:'on',pausadas:'pause',sugeridas:'sug'}[f]));
- return `<div class="cth"><div style="flex:1;min-width:0"><h1>Ofertas</h1><p class="lead" style="margin:0">Combos y promociones que se ven en tu carta, tu tienda y el punto de venta.</p></div><button class="btn pri sm" data-a="onew">${ic('plus')}Nueva oferta</button></div>
- <div class="ccats" style="margin-bottom:12px">${[['todas','Todas',OFS.length],['activas','Activas',cnt('on')],['pausadas','Pausadas',cnt('pause')],['sugeridas','✨ Sugeridas',cnt('sug')]].map(([k,l,n])=>`<button class="ccat ${f===k?'on':''}" data-ofv="${k}">${l} <span class="cn">${n}</span></button>`).join('')}</div>
- <div class="ogrid">${L.map((o,i)=>`<div class="box2 ocard ${o.st}"><div class="oimg">${o.e}</div><div class="ob"><div class="och"><b>${o.n}</b>${o.st==='on'?'<span class="pp ok">Activa</span>':o.st==='pause'?'<span class="pp anon">Pausada</span>':'<span class="pp pay">✨ Sugerida</span>'}</div>
-  ${o.k==='img'?'<small class="cmu">Oferta con tu propia gráfica</small>':`<small class="cmu">${o.it.join(' + ')}</small><div class="opr"><s>${fmt(o.pn)}</s><b class="mono">${fmt(o.pp)}</b><span class="osv">Ahorras ${Math.round((1-o.pp/o.pn)*100)}%</span></div>`}
-  <div class="ometa"><span>${ic('clock')}${o.d}</span><span>${o.c.join(' · ')}</span></div>
-  ${o.st==='sug'?`<div class="owhy">✨ ${o.why}</div><div class="acts" style="justify-content:flex-start;margin-top:10px"><button class="btn pri sm" data-a="oapr">Activar</button><button class="btn gh sm" data-a="odisc">Descartar</button></div>`:`<div class="acts" style="justify-content:flex-start;margin-top:10px"><button class="btn gh sm" data-a="onew">Editar</button><button class="btn gh sm" data-a="otog">${o.st==='on'?'Pausar':'Activar'}</button></div>`}</div></div>`).join('')||'<div class="box2 cmu">No hay ofertas aquí.</div>'}</div>`}
-function openOfer(){openOv(hd('Nueva oferta')+`<div class="flyh" style="padding-left:0">¿Qué tipo de oferta?</div><div class="rlcs" style="margin-bottom:12px"><button class="rlc on" data-a="tgx"><i style="background:var(--amber)"></i><span><b>Combo o precio especial</b><small>Eliges platos y les pones un precio de oferta.</small></span></button><button class="rlc" data-a="tgx"><i style="background:#78716c"></i><span><b>Con tu propia gráfica</b><small>Subes un flyer o imagen (JPG, PNG o WebP).</small></span></button></div>
- <label>Nombre</label><input placeholder="Ej: Combo almuerzo" style="width:100%"><label style="margin-top:10px">Platos</label><div class="ptg"><span class="tgb on">Bowl Raíz ✕</span><span class="tgb on">Kombucha ✕</span><button class="tgb" data-a="tgx">+ Agregar</button></div>
- <div class="pg2"><div><label>Precio normal</label><input class="mono" value="12.400" readonly></div><div><label>Precio de oferta</label><input class="mono" value="10.900"></div></div>
- <div class="flyh" style="padding-left:0;margin-top:12px">Días (si no eliges, todos)</div><div class="ptg">${['Lu','Ma','Mi','Ju','Vi','Sá','Do'].map(d=>`<button class="tgb" data-a="tgx">${d}</button>`).join('')}</div>
- <div class="flyh" style="padding-left:0;margin-top:12px">¿Dónde aparece?</div><div class="ptg">${['Carta QR','Tienda online','WhatsApp','Punto de venta'].map((d,i)=>`<button class="tgb ${i<2?'on':''}" data-a="tgx">${d}</button>`).join('')}</div>
- <div class="acts" style="margin-top:16px"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pri" data-a="osave">Crear oferta</button></div>`)}
+ <div class="pes"><label>Nombre</label><input value="${esc(m.n)}" placeholder="Ej: Tamaño, Salsas, Extras"><label>Lo que ve el cliente</label><input value="${esc(m.t)}" placeholder="Ej: Elige tu salsa"><small class="phint">Aparece en la carta, arriba de las opciones.</small></div>
+ <div class="pes"><h4>¿Cuántas puede elegir?</h4><div class="seg"><button class="${m.req?'on':''}" data-a="rdx">Obligatorio</button><button class="${m.req?'':'on'}" data-a="rdx">Opcional</button></div>
+  <div class="pg2"><div><label>Mínimo</label><input class="mono" inputmode="numeric" value="${m.min}"></div><div><label>Máximo</label><input class="mono" inputmode="numeric" value="${m.max}"></div></div><small class="phint">${mrule(m)}.</small></div>
+ <div class="pes"><h4>Opciones</h4><div class="morh"><span></span><span>Nombre</span><span>Precio extra</span><span>Hay</span></div><div class="mol">${m.o.map(([n,p,ag])=>`<div class="mor"><span class="mdr" title="Arrastra para ordenar">⋮⋮</span><input value="${esc(n)}" placeholder="Ej: Grande" aria-label="Nombre de la opción"><label class="mpr"><span>+$</span><input class="mono" inputmode="numeric" value="${p?p.toLocaleString('es-CL'):''}" placeholder="0" aria-label="Precio extra"></label><button class="sw ${ag?'':'on'}" data-a="swx" aria-label="Disponible" title="${ag?'Agotada':'Disponible'}"></button></div>`).join('')}</div>
+  <button class="btn gh sm" data-a="mopt" style="margin-top:10px">${ic('plus')}Agregar opción</button><small class="phint">Si se acaba una opción, apágala: no se borra y vuelves a prenderla cuando llegue.</small></div>
+ ${pv.length?`<div class="pes"><h4>Así lo ve el cliente</h4><div class="mprev"><div class="mph"><b>${esc(m.t||m.n)}</b><span>${m.req?'Obligatorio':'Opcional'} · ${multi?`hasta ${m.max}`:`elige ${m.max}`}</span></div>${pv.map(([n,p,ag],j)=>`<div class="mpo${ag?' ag':''}"><i class="${multi?'ck':'rd'}${!ag&&j===0&&m.req?' on':''}"></i><span>${n}</span><em>${ag?'Agotado':p?'+'+fmt(p):''}</em></div>`).join('')}</div></div>`:''}
+ <div class="pes"><h4>Platos que lo usan${m.p.length?` <small class="cmu">${m.p.length}</small>`:''}</h4>${m.p.map(x=>`<div class="prow2"><b>${x}</b><button class="lnkx" data-a="mrm">Quitar</button></div>`).join('')||'<small class="phint" style="margin-top:0">Todavía no está en ningún plato.</small>'}<button class="btn gh sm" data-a="mpick">${ic('plus')}Agregar platos o una categoría</button></div>
+ ${nw?'':`<div class="pes"><h4>Toteat</h4>${m.tt?'<div class="mok">✓ Todas las opciones con precio tienen su código de Toteat.</div>':'<div class="mwarn2"><b>«Tahini» (+$500) no tiene código de Toteat.</b> Llega a Toteat sin el detalle. <button class="lnkb" data-integ="toteat">Asignar código →</button></div>'}</div>
+ <div class="pes pdz"><button class="btn gh sm" data-a="mdup">Duplicar</button><button class="btn gh sm dz" data-a="mdel">Eliminar modificador</button></div>`}
+ </div><div class="pef"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pri" data-a="msave">${nw?'Crear modificador':'Guardar'}</button></div></div>`;$('ov').hidden=false;$('ov').classList.add('ovp')}
+
+// ── Ofertas ──
+function ofertasPage(){const f=S.ofv||'todas',L=OFS.map((o,i)=>[o,i]).filter(([o])=>f==='todas'||(f==='activas'?o.on:!o.on));
+ return `<div class="cth"><div style="flex:1;min-width:0"><h1>Ofertas</h1><p class="lead" style="margin:0">Combos y promociones que se ven en tu menú, tu tienda y el punto de venta.</p></div><button class="btn pri sm" data-oopen="new">${ic('plus')}Nueva oferta</button></div>
+ <div class="ccats" style="margin-bottom:12px">${[['todas','Todas',OFS.length],['activas','Activas',OFS.filter(o=>o.on).length],['pausadas','Pausadas',OFS.filter(o=>!o.on).length]].map(([k,l,n])=>`<button class="ccat ${f===k?'on':''}" data-ofv="${k}">${l} <span class="cn">${n}</span></button>`).join('')}</div>
+ <div class="ogrid">${L.map(([o,i])=>{const pn=opn(o);return `<div class="box2 ocard${o.on?'':' off'}" data-ocard="${i}" tabindex="0"><div class="otop">${othumb(o)}<div class="ob"><b class="on1">${o.n}</b><small>${o.k==='img'?'Oferta con tu propia gráfica':oits(o).join(' + ')}</small>
+  ${o.k==='prod'?`<div class="opr"><b class="mono">${fmt(o.pp)}</b><s>${fmt(pn)}</s><span class="osv">−${Math.round((1-o.pp/pn)*100)}%</span></div>`:''}</div></div>
+  <div class="oft"><div class="ometa"><span>${ic('clock')}${dtx(o.dd,o.a,o.b)}</span><span>${ic('store')}${chOn(o.c).join(' · ')||'Sin canales'}</span></div><button class="sw ${o.on?'on':''}" data-otog="${i}" aria-label="${o.on?'Pausar':'Activar'} ${o.n}" title="${o.on?'Activa':'Pausada'}"></button></div></div>`}).join('')||'<div class="box2 cmu">No hay ofertas aquí.</div>'}</div>`}
+function openOfer(i){const nw=i==='new',o=nw?{n:'',k:S.otype||'prod',it:[0,4],pp:0,ds:'',dd:[],c:{menu:1,tienda:1,ws:0,pos:1},on:1}:OFS[i];S.oopen=i;syncUrl();
+ const pn=opn(o),pp=nw?Math.round(pn*.88/100)*100:o.pp,img=o.k==='img';
+ $('ov').innerHTML=`<div class="box pedit"><div class="peh"><h3>${nw?'Nueva oferta':esc(o.n)}</h3><button class="btn gh sm ico" data-a="close" aria-label="Cerrar">${ic('x')}</button></div><div class="peb">
+ ${nw?`<div class="pes"><h4>¿Qué tipo de oferta?</h4><div class="otyp">${[['prod','Combo o precio especial','Eliges platos y les pones un precio.','utensils'],['img','Con tu propia gráfica','Subes un flyer o una imagen.','file']].map(([k,t,d,c])=>`<button class="${o.k===k?'on':''}" data-otype="${k}">${ic(c)}<b>${t}</b><small>${d}</small></button>`).join('')}</div></div>`:''}
+ <div class="pes"><label>Nombre</label><input value="${esc(o.n)}" placeholder="${img?'Ej: Promo de verano':'Ej: Combo almuerzo'}"><label>Descripción <small>opcional</small></label><textarea rows="2" placeholder="Lo que ve el cliente bajo el nombre">${esc(o.ds)}</textarea></div>
+ ${img?`<div class="pes"><h4>Gráfica</h4><div class="oup">${nw?`${ic('plus')}<b>Sube tu imagen</b><small>JPG, PNG o WebP · hasta 5 MB · ideal 1080 × 1080</small>`:`<span class="oupi">${ic('file')}</span><div style="text-align:left;flex:1;min-width:0"><b>flyer-verano.jpg</b><small>1080 × 1080 · 420 KB</small></div><button class="btn gh sm" data-a="oimg">Cambiar</button>`}</div>
+  <label style="margin-top:12px">Al tocarla, lleva a</label><button class="fsel">Una categoría: Bowls${ic('down')}</button></div>`
+ :`<div class="pes"><h4>Platos de la oferta</h4>${o.it.map(j=>`<div class="oprow"><i style="background:${PX[j].img}"></i><b>${PROD[j][0]}</b><span class="mono">${fmt(PROD[j][2])}</span><button class="lnkx" data-a="orm">Quitar</button></div>`).join('')}<button class="btn gh sm" data-a="opick" style="margin-top:10px">${ic('plus')}Agregar plato</button></div>
+ <div class="pes"><h4>Precio</h4><div class="pg2" style="margin-top:0"><div><label>Precio normal</label><input class="mono ro" value="${fmt(pn)}" readonly tabindex="-1"></div><div><label>Precio de oferta</label><input class="mono" inputmode="numeric" value="${fmt(pp)}"></div></div>
+  <div class="pmg"><span>El cliente ahorra</span><b class="mono">${fmt(pn-pp)}</b><span class="pp ok">−${Math.round((1-pp/pn)*100)}%</span></div><small class="phint">El precio normal es la suma de los platos. Se actualiza solo si cambias sus precios.</small></div>`}
+ <div class="pes"><h4>¿Cuándo?</h4><div class="ptg" style="margin-top:0">${DD.map(d=>`<button class="tgb ${o.dd.includes(d)?'on':''}" data-a="tgx">${DN[d]}</button>`).join('')}</div><small class="phint">Si no eliges días, se ve todos los días.</small>
+  <div class="pg2"><div><label>Desde <small>opcional</small></label><input class="mono" value="${o.a||''}" placeholder="Todo el día"></div><div><label>Hasta <small>opcional</small></label><input class="mono" value="${o.b||''}" placeholder="Todo el día"></div></div></div>
+ <div class="pes"><h4>Dónde se ve</h4><div class="pchk">${chs().filter(([k])=>k in o.c).map(([k,l])=>`<label class="sw2"><span>${l}</span><button class="sw ${o.c[k]?'on':''}" data-a="swx" aria-label="${l}"></button></label>`).join('')}</div></div>
+ <div class="pes"><h4>Así se ve en tu menú</h4><div class="oprev">${othumb(o,1)}<div style="flex:1;min-width:0"><span class="opl">Oferta</span><b>${esc(o.n||(img?'Promo de verano':'Combo almuerzo'))}</b>${o.ds?`<small>${esc(o.ds)}</small>`:''}${img?'':`<div class="opr"><b class="mono">${fmt(pp)}</b><s>${fmt(pn)}</s></div>`}</div></div></div>
+ ${nw?'':`<div class="pes pdz"><button class="btn gh sm" data-a="odup">Duplicar</button><button class="btn gh sm dz" data-a="odel">Eliminar oferta</button></div>`}
+ </div><div class="pef"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pri" data-a="osave">${nw?'Crear oferta':'Guardar'}</button></div></div>`;$('ov').hidden=false;$('ov').classList.add('ovp')}
+
+// ── Multi-carta ──
 function multiPage(){return `<div class="cth"><div style="flex:1;min-width:0"><h1>Multi-carta</h1><p class="lead" style="margin:0">Un solo QR, varias cartas. Al escanear, el cliente elige cuál ver.</p></div><button class="btn pri sm" data-a="mgnew">${ic('plus')}Nueva carta</button></div>
  <div class="mclay"><div class="box2" style="padding:4px 16px">${MGR.map((g,i)=>`<div class="mgr"><span class="mdr">⋮⋮</span><span class="mge">${g.e}</span><div style="flex:1;min-width:0"><b>${g.n}</b><small>${g.d?g.d+' · ':''}${g.c.length} categorías: ${g.c.join(', ')}</small></div><button class="btn gh sm" data-a="mgedit">Editar</button></div>`).join('')}
   <p class="phint" style="margin:10px 0 12px">Arrastra para cambiar el orden. Si borras una carta, sus categorías no se borran.</p></div>
  <div class="mphone"><div class="mpt">Así lo ve el cliente</div><div class="mps"><div class="mpl">Raíz</div><small>¿Qué carta quieres ver?</small>${MGR.map(g=>`<div class="mpb"><span>${g.e}</span>${g.n}</div>`).join('')}</div></div></div>`}
+
+// ── Horarios especiales ──
 function hhPage(){return `<div class="cth"><div style="flex:1;min-width:0"><h1>Horarios especiales</h1><p class="lead" style="margin:0">Precios distintos en ciertos días y horas: happy hour, almuerzo, noches temáticas.</p></div><button class="btn pri sm" data-hopen="new">${ic('plus')}Nuevo horario</button></div>
- <div class="hhl">${HHS.map((h,i)=>`<div class="box2 hhc${h.on?'':' off'}"><div class="hhh"><div style="flex:1;min-width:0"><div class="och"><b>${h.n}</b>${h.now&&h.on?'<span class="pp ok">● Activo ahora</span>':h.on?'':'<span class="pp anon">Pausado</span>'}</div><small class="cmu">${h.dd.length===5?'Lunes a viernes':h.dd.join(', ')} · ${h.a} a ${h.b} · ${h.w}</small></div><span class="hhv">${hhv(h)}</span></div>
-  <div class="ometa"><span>${h.c.join(' · ')}</span>${h.ban?`<span>Con aviso: «${h.ban}»</span>`:''}</div>
-  <div class="acts" style="justify-content:flex-start;margin-top:10px"><button class="btn gh sm" data-hopen="${i}">Editar</button><button class="btn gh sm" data-a="htog">${h.on?'Pausar':'Activar'}</button></div></div>`).join('')}</div>
- <p class="phint">El precio especial se aplica solo en esos días y horas, con la hora de Chile. Fuera del horario, cada plato vuelve a su precio normal.</p>`}
-function openHH(i){const nw=i==='new',h=nw?{n:'',dd:[],a:'17:00',b:'20:00',k:'pct',v:20,c:['Carta QR'],w:'',ban:''}:HHS[i];
+ <div class="hhl">${HHS.map((h,i)=>`<div class="box2 hhc${h.on?'':' off'}${h.now&&h.on?' now':''}" data-hcard="${i}" tabindex="0">
+  <div class="hht"><b class="mono">${h.a}</b><span>a ${h.b}</span></div>
+  <div class="hhb"><div class="hhn"><b>${h.n}</b>${h.now&&h.on?'<span class="hlive"><i></i>Ahora</span>':h.on?'':'<span class="pp anon">Pausado</span>'}</div>
+   <div class="hhs">${hhs(h)}</div>
+   <div class="ometa hhm"><span>${ic('clock')}${dtx(h.dd)}</span><span>${ic('store')}${HCH.filter(([k])=>h.c[k]).map(([,l])=>l).join(' y ')}</span></div></div>
+  <button class="sw ${h.on?'on':''}" data-htog="${i}" aria-label="${h.on?'Pausar':'Activar'} ${h.n}" title="${h.on?'Activo':'Pausado'}"></button></div>`).join('')}</div>
+ <p class="phint" style="max-width:760px">Usa la hora de Chile. Fuera del horario, cada plato vuelve a su precio normal.</p>`}
+function openHH(i){const nw=i==='new',h0=nw?{n:'',dd:[],a:'17:00',b:'20:00',k:'pct',v:20,c:{menu:1,tienda:1},w:'',wt:'',wn:0,ex:['Kombucha',3500],ban:''}:HHS[i];S.hopen=i;syncUrl();
+ const k=S.hk||h0.k,h={...h0,k,v:k===h0.k?h0.v:{pct:20,amt:500,fix:Math.round(h0.ex[1]*.8/100)*100}[k]},np=hhp(h,h.ex[1]);
  $('ov').innerHTML=`<div class="box pedit"><div class="peh"><h3>${nw?'Nuevo horario especial':esc(h.n)}</h3><button class="btn gh sm ico" data-a="close" aria-label="Cerrar">${ic('x')}</button></div><div class="peb">
  <div class="pes"><label>Nombre</label><input value="${esc(h.n)}" placeholder="Ej: Happy hour, Almuerzo express"></div>
- <div class="pes"><h4>¿Cuándo?</h4><div class="ptg">${['Lu','Ma','Mi','Ju','Vi','Sá','Do'].map(d=>`<button class="tgb ${h.dd.includes(d)?'on':''}" data-a="tgx">${d}</button>`).join('')}</div><div class="pg2"><div><label>Desde</label><input class="mono" value="${h.a}"></div><div><label>Hasta</label><input class="mono" value="${h.b}"></div></div></div>
- <div class="pes"><h4>Descuento</h4><div class="rlcs">${[['pct','Porcentaje','Se descuenta este % del precio normal.'],['amt','Monto a descontar','A cada producto se le resta este monto.'],['fix','Precio fijo','Todos los productos quedan a este precio.']].map(([k,n,d])=>`<button class="rlc ${h.k===k?'on':''}" data-a="tgx"><i style="background:${h.k===k?'var(--amber)':'#D6D3D1'}"></i><span><b>${n}</b><small>${d}</small></span></button>`).join('')}</div><label style="margin-top:10px">${h.k==='pct'?'Descuento (%)':h.k==='amt'?'Monto a descontar ($)':'Precio final ($)'}</label><input class="mono" value="${h.k==='pct'?h.v:h.v.toLocaleString('es-CL')}"></div>
- <div class="pes"><h4>¿Qué productos?</h4><div class="ptg">${h.w?`<span class="tgb on">${h.w} ✕</span>`:''}<button class="tgb" data-a="tgx">${ic('plus')}Categorías o productos</button></div></div>
- <div class="pes"><h4>¿Dónde aplica?</h4><div class="ptg">${['Carta QR','Tienda online'].map(c=>`<button class="tgb ${h.c.includes(c)?'on':''}" data-a="tgx">${c}</button>`).join('')}</div></div>
- <div class="pes" style="border:0"><h4>Aviso para el cliente (opcional)</h4><input value="${esc(h.ban)}" placeholder="Ej: 🍹 Happy hour hasta las 20 h"><div class="hban">${h.ban||'🔥 Así se ve el aviso arriba de la carta'}</div></div>
- </div><div class="pef">${nw?'':'<button class="lnkb" style="color:#B91C1C;margin-right:auto" data-a="hdel">Eliminar</button>'}<button class="btn gh" data-a="close">Cancelar</button><button class="btn pri" data-a="hsave">Guardar</button></div></div>`;$('ov').hidden=false;$('ov').classList.add('ovp')}
+ <div class="pes"><h4>¿Cuándo?</h4><div class="ptg" style="margin-top:0">${DD.map(d=>`<button class="tgb ${h.dd.includes(d)?'on':''}" data-a="tgx">${DN[d]}</button>`).join('')}</div>
+  <div class="pg2"><div><label>Desde</label><input class="mono" value="${h.a}"></div><div><label>Hasta</label><input class="mono" value="${h.b}"></div></div><small class="phint">Con la hora de Chile.</small></div>
+ <div class="pes"><h4>¿Qué precio tienen?</h4><div class="seg s3">${[['pct','% de descuento'],['amt','$ de descuento'],['fix','Precio fijo']].map(([x,l])=>`<button class="${k===x?'on':''}" data-hk="${x}">${l}</button>`).join('')}</div>
+  <label>${k==='pct'?'Porcentaje de descuento':k==='amt'?'Monto que se descuenta':'Precio final de cada producto'}</label><label class="mpr afx${k==='pct'?' suf':''}">${k==='pct'?'':'<span>$</span>'}<input class="mono" inputmode="numeric" value="${k==='pct'?h.v:h.v.toLocaleString('es-CL')}">${k==='pct'?'<span>%</span>':''}</label>
+  <div class="hhex"><span>Ejemplo</span><b>${h.ex[0]}</b><s class="mono">${fmt(h.ex[1])}</s><b class="mono">${fmt(np)}</b></div></div>
+ <div class="pes"><h4>¿A qué productos?</h4>${h.w?`<div class="prow2"><span><b>${h.w}</b> <small>· ${h.wt}${h.wt==='Categoría'?`, ${h.wn} productos`:''}</small></span><button class="lnkx" data-a="hrm">Quitar</button></div>`:'<small class="phint" style="margin-top:0">Elige una categoría completa o productos sueltos.</small>'}<button class="btn gh sm" data-a="hpick">${ic('plus')}Agregar categoría o producto</button></div>
+ <div class="pes"><h4>Dónde aplica</h4><div class="pchk">${HCH.map(([x,l])=>`<label class="sw2"><span>${l}</span><button class="sw ${h.c[x]?'on':''}" data-a="swx" aria-label="${l}"></button></label>`).join('')}</div><small class="phint">El punto de venta cobra el precio normal.</small></div>
+ <div class="pes"><h4>Aviso para el cliente <small class="cmu" style="font-weight:500">opcional</small></h4><input value="${esc(h.ban)}" placeholder="Ej: 🍹 Happy hour hasta las 20 h"><div class="hban"><span>Así se ve arriba de tu menú</span><div>${esc(h.ban)||'🍹 Happy hour hasta las 20 h'}</div></div></div>
+ ${nw?'':`<div class="pes pdz"><button class="btn gh sm" data-a="hdup">Duplicar</button><button class="btn gh sm dz" data-a="hdel">Eliminar horario</button></div>`}
+ </div><div class="pef"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pri" data-a="hsave">${nw?'Crear horario':'Guardar'}</button></div></div>`;$('ov').hidden=false;$('ov').classList.add('ovp')}
+function reopenEd(){if(S.page==='modif'&&S.mopen!=null)openMod(S.mopen);if(S.page==='ofertas'&&S.oopen!=null)openOfer(S.oopen);if(S.page==='cartahor'&&S.hopen!=null)openHH(S.hopen)}
 // ── Recorrido guiado (ilumina la app real, paso a paso) ──
 const TOUR=[
  {sel:'#side .ws',side:1,t:'Tu sucursal',d:'Aquí eliges la sucursal. Cambia <b>toda la app</b>: pedidos, carta, clientes y reportes de esa sucursal, o de todas juntas.'},
@@ -2281,7 +2364,7 @@ const flyList=(t,list)=>`<div class="t">${esc(t)}</div>`+list.map(i=>itemBtn(i,S
 function go(id){if(id==="integr")S.integ=null;if(id.startsWith('up-')){if(!can(id))return;S.page=id;S.upTab=0;S.mob=false;closeFly();closeOv();S.err=false;render();$('main').querySelector('.pscroll').scrollTop=0;showLoading(450);return}
  if(!byId[id]||!can(id))return;S.page=id;S.cfg=null;S.cli=null;if(inPos())S.open.pos=1;const g=byId[id].g;if(g&&g.items)S.open[g.id]=1;S.mob=false;closeFly();closeOv();S.err=false;render();if(!inPos())showLoading()}
 function openOv(html){$('ov').innerHTML=`<div class="box">${html}</div>`;$('ov').hidden=false}
-function closeOv(){$('ov').hidden=true;$('ov').classList.remove('ovp');if(S.usr!=null&&!routing){S.usr=null;syncUrl()}if(S.prod!=null&&!routing){S.prod=null;syncUrl()}}
+function closeOv(){$('ov').hidden=true;$('ov').classList.remove('ovp');if(S.usr!=null&&!routing){S.usr=null;syncUrl()}if(S.prod!=null&&!routing){S.prod=null;syncUrl()}if(!routing&&(S.mopen!=null||S.oopen!=null||S.hopen!=null)){S.mopen=S.oopen=S.hopen=null;syncUrl()}}
 const hd=t=>`<div class="hd"><h3>${t}</h3><button class="btn gh sm" data-a="close">${ic('x')}</button></div>`;
 function orderDetail(o){const mesa=o.mesa!=null;
  openOv(hd(mesa?`Mesa ${o.mesa}`:`Pedido #${o.n} · ${esc(o.who)}`)+`<p style="margin:0 0 8px;color:var(--ink2)">${mesa?`${o.pers} personas · ${o.gz||'Camila'}`:`${o.type.toLowerCase()} · ${esc(o.ad)} · 3 pedidos anteriores`}</p>
@@ -2323,6 +2406,8 @@ document.addEventListener('click',e=>{
  const tr=e.target.closest('[data-clij]');if(tr){S.page='clientestodos';S.cli=+tr.dataset.clij;S.open.clientes=1;closeOv();render();$('main').querySelector('.pscroll').scrollTop=0;return}
  const ex=e.target.closest('[data-ext]');if(ex){e.preventDefault();closeFly();openExt(ex.dataset.ext);return}
  const urw=e.target.closest('tr[data-uopen]');if(urw&&!e.target.closest('button,a')){S.unr=null;S.ucust=null;openUser(+urw.dataset.uopen);return}
+ const ocd=e.target.closest('[data-ocard]');if(ocd&&!e.target.closest('button,a,input')){S.otype=null;openOfer(+ocd.dataset.ocard);return}
+ const hcd=e.target.closest('[data-hcard]');if(hcd&&!e.target.closest('button,a,input')){S.hk=null;openHH(+hcd.dataset.hcard);return}
  const prw=e.target.closest('[data-prow]');if(prw&&!e.target.closest('button,a,input')){openProd(+prw.dataset.prow);return}
  const rsa=e.target.closest('[data-rsall]');if(rsa){const r=S.rsel||'cajero',P=S.perm[r],sc=PERM.find(x=>x.id===rsa.dataset.rsall),ks=[];sc.rows.forEach(([id,,,c])=>[...c].forEach(x=>ks.push(id+'.'+x)));sc.sp.forEach(([id])=>ks.push(id));const all=ks.every(k=>P.has(k));ks.forEach(k=>all?P.delete(k):P.add(k));S.rdirty=1;render();return}
  const t=e.target.closest('button,a[data-a]');if(!t){if(!e.target.closest('.fly'))closeFly();return}if(t.tagName==='A')e.preventDefault();
@@ -2332,7 +2417,12 @@ document.addEventListener('click',e=>{
  if(d.actok){const gid=d.actok;S.unlocked.push(gid);closeOv();const g=ALL.find(x=>x.id===gid);S.open[gid]=1;S.page=g.main||g.items[0].id;render();showLoading(700);setTimeout(()=>toast('¡Listo! '+UP[gid].n+' quedó activo'),720);return}
  if(d.fresh!==undefined){S.fresh=d.fresh==='1';showLoading(500);render();return}
  if(d.mopen!=null){openMod(d.mopen==='new'?'new':+d.mopen);return}
- if(d.hopen!=null){openHH(d.hopen==='new'?'new':+d.hopen);return}
+ if(d.hopen!=null){S.hk=null;openHH(d.hopen==='new'?'new':+d.hopen);return}
+ if(d.oopen!=null){S.otype=null;openOfer(d.oopen==='new'?'new':+d.oopen);return}
+ if(d.otype){S.otype=d.otype;openOfer('new');return}
+ if(d.hk){S.hk=d.hk;openHH(S.hopen);return}
+ if(d.otog!=null){const o=OFS[+d.otog];o.on=!o.on;render();toast(o.on?'Oferta activada':'Oferta pausada');return}
+ if(d.htog!=null){const o=HHS[+d.htog];o.on=o.on?0:1;render();toast(o.on?'Horario activado':'Horario pausado');return}
  if(d.ofv){S.ofv=d.ofv;syncUrl();render();return}
  if(d.integ!=null){S.integ=d.integ||null;S.ttab='res';syncUrl();render();document.querySelector('.pscroll')?.scrollTo(0,0);return}
  if(d.tst){S.tst=d.tst;render();return}
@@ -2522,16 +2612,21 @@ document.addEventListener('click',e=>{
   case'mimp':toast('Aquí ves los modificadores de Toteat y eliges cuáles traer');break;
   case'mopt':{const l=document.querySelector('.mol');if(l){const r=l.lastElementChild.cloneNode(true);r.querySelectorAll('input').forEach(x=>x.value='');l.appendChild(r)}}break;
   case'mpick':toast('Aquí se buscan los platos o una categoría completa');break;
-  case'msave':closeOv();toast('Modificador guardado');break;
+  case'msave':{const n=S.mopen==='new';closeOv();toast(n?'Modificador creado':'Modificador guardado')}break;
   case'mdel':openOv(hd('¿Eliminar este modificador?')+`<p style="color:var(--ink2);margin:0 0 14px">Se quita de todos los platos donde aparece, con sus opciones. No se puede deshacer.</p><div class="acts"><button class="btn gh" data-a="close">Volver</button><button class="btn gh udel" data-a="close">Sí, eliminar</button></div>`);break;
-  case'onew':openOfer();break;
-  case'osave':closeOv();toast('Oferta creada');break;
-  case'oapr':toast('Oferta activada');break;
-  case'odisc':toast('Sugerencia descartada');break;
-  case'otog':toast('Listo');break;
+  case'osave':{const n=S.oopen==='new';closeOv();toast(n?'Oferta creada':'Oferta guardada')}break;
+  case'tgx':t.classList.toggle('on');break;
+  case'rdx':t.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===t));break;
+  case'mrm':case'orm':case'hrm':t.closest('.prow2,.oprow').remove();break;
+  case'mdup':closeOv();toast('Modificador duplicado');break;
+  case'odup':closeOv();toast('Oferta duplicada');break;
+  case'hdup':closeOv();toast('Horario duplicado');break;
+  case'opick':toast('Aquí se busca el plato por nombre');break;
+  case'hpick':toast('Aquí se elige una categoría o productos sueltos');break;
+  case'oimg':toast('Aquí se sube la nueva imagen');break;
+  case'odel':openOv(hd('¿Eliminar esta oferta?')+`<p style="color:var(--ink2);margin:0 0 14px">Deja de verse en todos los canales. Si solo quieres sacarla un tiempo, mejor págala con el interruptor.</p><div class="acts"><button class="btn gh" data-a="close">Volver</button><button class="btn gh udel" data-a="close">Sí, eliminar</button></div>`);break;
   case'mgnew':case'mgedit':openOv(hd('Carta')+`<label>Nombre</label><input value="Almuerzo" style="width:100%"><label style="margin-top:10px">Descripción (opcional)</label><input value="De lunes a viernes, de 12 a 16 h" style="width:100%"><div class="flyh" style="padding-left:0;margin-top:12px">Categorías que muestra</div><div class="ptg">${['Menú del día','Bowls','Bebidas','Burgers','Postres'].map((c,i)=>`<button class="tgb ${i<3?'on':''}" data-a="tgx">${c}</button>`).join('')}</div><label style="margin-top:12px">Imagen (opcional)</label><button class="btn gh sm">Subir imagen</button><div class="acts" style="margin-top:16px"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pri" data-a="close">Guardar</button></div>`);break;
-  case'htog':toast('Listo');break;
-  case'hsave':closeOv();toast('Horario especial guardado');break;
+  case'hsave':{const n=S.hopen==='new';closeOv();toast(n?'Horario especial creado':'Horario especial guardado')}break;
   case'hdel':openOv(hd('¿Eliminar este horario especial?')+`<p style="color:var(--ink2);margin:0 0 14px">Los productos vuelven a su precio normal en ese horario.</p><div class="acts"><button class="btn gh" data-a="close">Volver</button><button class="btn gh udel" data-a="close">Sí, eliminar</button></div>`);break;
   case'intx':toast('Esta conexión la deja lista el equipo de QuieroComer');break;
   case'tretry':toast('Reenviando 2 pedidos a Toteat…');break;
@@ -2599,6 +2694,9 @@ function urlOf(){const p=S.page;let u=p.startsWith('up-')?'/activar/'+slug(UP[p.
  if(p==='clientestodos'&&S.cli!=null)u+='/'+S.cli;
  if(p==='ofertas'&&S.ofv&&S.ofv!=='todas')q.push('ver='+S.ofv);
  if(p==='modif'&&S.mq)q.push('buscar='+encodeURIComponent(S.mq));
+ if(p==='modif'&&S.mopen!=null)u+='/'+(S.mopen==='new'?'nuevo':S.mopen+1);
+ if(p==='ofertas'&&S.oopen!=null)u+='/'+(S.oopen==='new'?'nueva':S.oopen+1);
+ if(p==='cartahor'&&S.hopen!=null)u+='/'+(S.hopen==='new'?'nuevo':S.hopen+1);
  if(p==='integr'&&S.integ){u+='/'+S.integ;if(S.ttab&&S.ttab!=='res')q.push('pestana='+({con:'conexion',prod:'productos',mesas:'mesas',reg:'registro'}[S.ttab]));if(S.ttab==='reg'&&S.terr)q.push('solo=errores')}
  if(p==='pos-caja'){if(S.cview==='hist')q.push('vista=historial');if(S.cview==='hist'&&S.cdifo)q.push('solo=diferencias')}
  if(p==='suscripcion'){if(S.subtab&&S.subtab!=='plan')q.push('pestana='+({pagos:'pagos',fact:'facturacion'}[S.subtab]));if(S.subret)q.push('pago='+({ok:'ok',pend:'pendiente',err:'error',auto:'automatico'}[S.subret]))}
@@ -2616,14 +2714,15 @@ function applyUrl(h){if(!h)return false;const [path,qs]=h.split('?');const q=new
  if((m=path.match(/^\/configuracion\/roles-y-permisos\/([a-z0-9]+)$/))){S.page='roles';S.rsel=m[1];S.rq=q.get('buscar')||'';S.rfl=q.get('ver')||'todos';return true}
  if((m=path.match(/^\/configuracion\/usuarios\/(invitar|\d+)$/))){S.page='usuarios';S.usr=m[1]==='invitar'?'new':(+m[1]-1);return true}
  if((m=path.match(/^\/configuracion\/integraciones\/(toteat)$/))){S.page='integr';S.integ=m[1];S.ttab={conexion:'con',productos:'prod',mesas:'mesas',registro:'reg'}[q.get('pestana')]||'res';S.terr=q.get('solo')==='errores';return true}
+ if((m=path.match(/^\/mi-carta\/(modificadores|ofertas|horarios-especiales)\/(nuevo|nueva|\d+)$/))){const pg={modificadores:'modif',ofertas:'ofertas','horarios-especiales':'cartahor'}[m[1]],v=/^\d+$/.test(m[2])?+m[2]-1:'new';S.page=pg;S.mopen=S.oopen=S.hopen=null;S.ofv='todas';S.mq='';S.hk=null;S.otype=null;S[{modif:'mopen',ofertas:'oopen',cartahor:'hopen'}[pg]]=v;return true}
  if((m=path.match(/^\/clientes\/(\d+)$/))){S.page='clientestodos';S.cli=+m[1];return true}
- const id=Object.keys(PATHS).find(k=>PATHS[k]===path);if(!id)return false;
+ const id=Object.keys(PATHS).find(k=>PATHS[k]===path);if(!id)return false;S.mopen=S.oopen=S.hopen=null;
  S.page=id;S.cli=null;S.prod=null;S.tab=id==='pos'?(q.get('vista')||'todos'):S.tab;S.delw=q.get('semana')==='pasada'?'ant':'sem';S.rper=q.get('periodo')||'esta-semana';S.rcmp=q.get('comparar')||'semana-pasada';S.rcan=q.get('canal')||'todos';S.rsort=q.get('orden')||'venta';S.ufr=q.get('rol')||'todos';S.usr=null;S.subtab={pagos:'pagos',facturacion:'fact'}[q.get('pestana')]||'plan';if(id==='integr')S.integ=null;S.ofv=q.get('ver')||'todas';S.mq=q.get('buscar')||'';if(id==='pos-caja'){S.cview=q.get('vista')==='historial'?'hist':'hoy';S.cdifo=q.get('solo')==='diferencias'}S.subret={ok:'ok',pendiente:'pend',error:'err',automatico:'auto'}[q.get('pago')]||null;return true}
 let routing=false;
 function syncUrl(){const u='#'+urlOf();if(location.hash===u)return;try{routing?history.replaceState(null,'',u):history.pushState(null,'',u)}catch(e){}}
-addEventListener('popstate',()=>{if(applyUrl(decodeURIComponent(location.hash.slice(1)))){routing=true;closeFly();closeOv();render();if(S.page==='micarta'&&S.prod!=null)openProd(S.prod,true);if(S.page==='usuarios'&&S.usr!=null)openUser(S.usr);routing=false}});
+addEventListener('popstate',()=>{if(applyUrl(decodeURIComponent(location.hash.slice(1)))){routing=true;closeFly();closeOv();render();if(S.page==='micarta'&&S.prod!=null)openProd(S.prod,true);if(S.page==='usuarios'&&S.usr!=null)openUser(S.usr);reopenEd();routing=false}});
 addEventListener('resize',()=>{closeFly();renderNotes()});
 window.QC={tourStart,tourGo,get S(){return S},go,openExt,openLogin,showLoading,render,closeOv,openWelcome};
-routing=true;applyUrl(decodeURIComponent(location.hash.slice(1)));render();if(S.page==='micarta'&&S.prod!=null)openProd(S.prod,true);routing=false;
+routing=true;applyUrl(decodeURIComponent(location.hash.slice(1)));render();if(S.page==='micarta'&&S.prod!=null)openProd(S.prod,true);reopenEd();routing=false;
 }
 </script>
