@@ -18,10 +18,13 @@ type Det = { id: string; name: string; description: string | null; categoryId: s
 
 const CL: Record<Canal, string> = { menu: "Menú", tienda: "Tienda", whatsapp: "WhatsApp", pos: "POS", uber: "Uber", pedidosya: "PedidosYa" };
 const CL_LARGO: Record<Canal, string> = { menu: "Menú digital", tienda: "Tienda online", whatsapp: "Pedidos WhatsApp", pos: "Punto de venta", uber: "Uber Eats", pedidosya: "PedidosYa" };
-const EST: Record<Exclude<Estado, "oculto">, [string, string, string]> = {
+// «Oculto» = el producto apagado en todos lados (Dish.isActive = false, el «ocultar» del panel antiguo).
+// Se puede elegir y quitar desde el mismo selector: los otros estados lo vuelven a prender.
+const EST: Record<Estado, [string, string, string]> = {
   disponible: ["Disponible", "#16a34a", "Se puede pedir en todos tus canales."],
   hoy: ["Agotado hoy", "#DE7C00", "Vuelve solo mañana, al abrir."],
   agotado: ["Agotado", "#DC2626", "Hasta que lo repongas."],
+  oculto: ["Oculto", "#9a968d", "No se ve en ningún canal."],
 };
 const ORDEN: [string, string][] = [["categoria", "Categoría"], ["az", "A → Z"], ["precio-asc", "Precio ↑"], ["precio-desc", "Precio ↓"], ["modificado", "Último modificado"]];
 
@@ -111,7 +114,7 @@ export default function MiCartaV2() {
     const v = !p.canales[c];
     patch([p.id], { canal: c, visible: v }, `${p.name}: ${v ? "visible" : "oculto"} en ${CL_LARGO[c]}`, (x) => ({ ...x, canales: { ...x.canales, [c]: v } }));
   };
-  const cambiarEstado = (ids: string[], e: Exclude<Estado, "oculto">) => {
+  const cambiarEstado = (ids: string[], e: Estado) => {
     setMenuEst(null);
     const n = ids.length === 1 ? prods.find((p) => p.id === ids[0])?.name : `${ids.length} productos`;
     patch(ids, { estado: e }, `${n}: ${EST[e][0].toLowerCase()}`, (x) => ({ ...x, estado: e }));
@@ -138,14 +141,13 @@ export default function MiCartaV2() {
   };
 
   const estadoPill = (p: Prod) => {
-    if (p.estado === "oculto") return <span className="q-est" style={{ ["--c" as string]: "#9a968d" }}><i />Oculto</span>;
     const [l, c] = EST[p.estado];
     return (
       <span className="q-estw">
         <button type="button" className="q-est" style={{ ["--c" as string]: c }} onClick={(e) => { e.stopPropagation(); setMenuEst(menuEst === p.id ? null : p.id); }}><i />{l}<ChevronDown /></button>
         {menuEst === p.id && (
           <div className="q-pop" onClick={(e) => e.stopPropagation()}>
-            {(Object.keys(EST) as Exclude<Estado, "oculto">[]).map((k) => (
+            {(Object.keys(EST) as Estado[]).map((k) => (
               <button key={k} type="button" className={p.estado === k ? "on" : ""} onClick={() => cambiarEstado([p.id], k)}>
                 <i style={{ background: EST[k][1] }} /><span><b>{EST[k][0]}</b><small>{EST[k][2]}</small></span>{p.estado === k && <Check />}
               </button>
@@ -234,7 +236,7 @@ export default function MiCartaV2() {
                     {foto(p, 52)}
                     <span className="q-cb2"><b>{p.name}</b>{precio(p)}<small>{canales.filter((c) => p.canales[c]).length} de {canales.length} canales</small>
                       {caracts(p).length > 0 && <span className="q-tg">{caracts(p).map(([t, a]) => <em key={t} className={a ? "a" : ""}>{t}</em>)}</span>}
-                      {p.estado !== "disponible" && <span className="q-est" style={{ ["--c" as string]: p.estado === "oculto" ? "#9a968d" : EST[p.estado][1] }}><i />{p.estado === "oculto" ? "Oculto" : EST[p.estado][0]}</span>}
+                      {p.estado !== "disponible" && <span className="q-est" style={{ ["--c" as string]: EST[p.estado][1] }}><i />{EST[p.estado][0]}</span>}
                     </span>
                     <ChevronRight className="q-chev" />
                   </button>

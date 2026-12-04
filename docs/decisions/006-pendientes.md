@@ -102,3 +102,8 @@ Kojo Sushi Recoleta (`cmvcjbx090001jn074i0eg9zu`), para que el dueño pruebe tod
   apps-delivery, mesas, recuperacion, boletas. Su cobro es el precio fijo `billingCustomPrice` 44.900.
 - Usuario Visor «koj…» del local: `menuSections` pasó de 10 secciones a todas.
 - Ese mismo usuario pasó de rol `VIEWER` (Visor) a `ADMIN` (Administrador), a pedido del dueño.
+Hand Roll (`cmo22e53z0000l404vsw2cksk`, del dueño de cuenta alfredo@handroll.cl), lo mismo que Kojo, a pedido del dueño:
+- `controlEnabled` false → true (`appEnabled`, `financialEnabled` ya estaban en true y `orderingNavHidden` en false).
+- Filas nuevas en `billing_subscription` con `priceOverride = 0` (ids `qcdemo_*_handroll`): repartidores, apps-delivery,
+  mesas, recuperacion, boletas. Su cobro es el precio fijo `billingCustomPrice` 44.900. Sus otros locales (Haruna,
+  El Suculento, Pa’que Viejo) no se tocaron.

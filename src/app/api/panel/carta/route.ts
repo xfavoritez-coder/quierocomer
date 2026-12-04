@@ -115,12 +115,14 @@ export async function PATCH(req: NextRequest) {
   try {
     if (body.estado) {
       const e = String(body.estado);
-      if (!["disponible", "hoy", "agotado"].includes(e)) return NextResponse.json({ error: "Estado inválido" }, { status: 400 });
-      const data = e === "disponible" ? { soldOut: false, soldOutHoy: false } : e === "hoy" ? { soldOut: true, soldOutHoy: true } : { soldOut: true, soldOutHoy: false };
+      if (!["disponible", "hoy", "agotado", "oculto"].includes(e)) return NextResponse.json({ error: "Estado inválido" }, { status: 400 });
+      // «Oculto» apaga el producto en todos lados (isActive=false); los otros estados lo vuelven a prender.
+      const data = e === "oculto" ? { isActive: false }
+        : e === "disponible" ? { isActive: true, soldOut: false, soldOutHoy: false } : e === "hoy" ? { isActive: true, soldOut: true, soldOutHoy: true } : { isActive: true, soldOut: true, soldOutHoy: false };
       await prisma.dish.updateMany({ where: { id: { in: dIds } }, data }).catch(async (err) => {
         // Sin la migración 04 no existe soldOutHoy: «Agotado hoy» no se puede guardar todavía.
         if (e === "hoy") throw new Error("Falta correr la migración 04 para «Agotado hoy»");
-        await prisma.dish.updateMany({ where: { id: { in: dIds } }, data: { soldOut: e !== "disponible" } });
+        await prisma.dish.updateMany({ where: { id: { in: dIds } }, data: e === "oculto" ? { isActive: false } : { isActive: true, soldOut: e !== "disponible" } });
         void err;
       });
     } else if (body.categoryId) {
