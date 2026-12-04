@@ -351,6 +351,41 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ order: updated });
   }
 
+  // ── Cambiar la forma de pago de un pedido YA cobrado en caja ─────────
+  // Corrige el método mal seleccionado (ej. "débito" → "efectivo") después de cerrar.
+  // Reescribe posPayment.method + parts a un único método; se refleja en reportes y en
+  // el arqueo de una caja ABIERTA (una caja ya cerrada conserva su cuadre histórico).
+  if (body?.action === "changePaymentMethod") {
+    const order = await prisma.posOrder.findUnique({ where: { id }, select: { restaurantId: true, paidAmount: true, posStatus: true, rawPayload: true, restaurant: { select: { centroPedidosConfig: true } } } });
+    if (!order || order.restaurantId !== restaurantId) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+    if (order.posStatus === "canceled") return NextResponse.json({ error: "El pedido está anulado" }, { status: 400 });
+    const prevRaw = (order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload)) ? (order.rawPayload as Record<string, unknown>) : {};
+    const pp = prevRaw.posPayment as Record<string, unknown> | undefined;
+    if (!pp || typeof pp !== "object") return NextResponse.json({ error: "El pedido no tiene un cobro registrado en caja" }, { status: 400 });
+    const allowed = new Set(effectivePaymentMethods(parseCentroPedidosConfig(order.restaurant?.centroPedidosConfig)).map((m) => m.key));
+    const method = String(body?.method || "").toLowerCase();
+    if (!allowed.has(method)) return NextResponse.json({ error: "Método inválido" }, { status: 400 });
+    const prevParts = Array.isArray(pp.parts) ? (pp.parts as { method?: string }[]) : [];
+    const prevMethod = String(pp.method || prevParts[0]?.method || "");
+    if (prevMethod === method) {
+      const current = await prisma.posOrder.findUnique({ where: { id } });
+      return NextResponse.json({ order: current, unchanged: true });
+    }
+    const paid = Math.max(0, Math.round(Number(order.paidAmount) || 0));
+    const by = req.cookies.get("panel_id")?.value || "caja";
+    const newPp = {
+      ...pp,
+      method,
+      parts: [{ method, amount: paid, received: method === "efectivo" ? paid : paid, change: 0 }],
+      received: method === "efectivo" ? paid : 0,
+      change: 0,
+      methodChange: { from: prevMethod, to: method, at: new Date().toISOString(), by },
+    };
+    const updated = await prisma.posOrder.update({ where: { id }, data: { rawPayload: { ...prevRaw, posPayment: newPp }, changeAmount: 0 } });
+    void syncOnlineOrderFromPos(updated).catch(() => {});
+    return NextResponse.json({ order: updated });
+  }
+
   // ── Cortesía de un ítem (invita la casa) ────────────────────────────
   // Marca/desmarca un ítem como cortesía con un motivo; su monto sale del total
   // (totalAmount se recalcula sumando solo los ítems NO cortesía). La boleta

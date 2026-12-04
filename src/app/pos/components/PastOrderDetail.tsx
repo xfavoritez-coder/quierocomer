@@ -190,6 +190,10 @@ const PURPLE = '#7c3aed'
 const GREEN = '#16a34a'
 
 // ── Componente principal ───────────────────────────────────────────────
+// Métodos estándar del POS para corregir la forma de pago (el backend valida contra los
+// configurados por el local). Cubre el caso común (débito/crédito/efectivo/transferencia).
+const PAY_METHODS: [string, string][] = [['efectivo', 'Efectivo'], ['debito', 'Débito'], ['credito', 'Crédito'], ['transferencia', 'Transferencia']]
+
 export default function PastOrderDetail({
   order, restaurantId, onClose, onRefresh, branchName, backLabel, mobileClose,
 }: {
@@ -311,6 +315,23 @@ export default function PastOrderDetail({
       onRefresh?.()
     } catch { window.alert('Error de conexión al anular') }
     finally { setCancelBusy(false) }
+  }
+
+  // Cambiar la forma de pago de un pedido ya cobrado (corregir método mal seleccionado).
+  const [methodOpen, setMethodOpen] = useState(false)
+  const [methodBusy, setMethodBusy] = useState(false)
+  const [methodLocal, setMethodLocal] = useState<string | null>(null)
+  async function cambiarMetodo(m: string) {
+    if (methodBusy) return
+    setMethodBusy(true)
+    try {
+      const r = await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, id: order.id, action: 'changePaymentMethod', method: m }) })
+      if (!r.ok) { const d = await r.json().catch(() => ({})); window.alert(d.error || 'No se pudo cambiar la forma de pago'); return }
+      setMethodLocal(m)
+      setMethodOpen(false)
+      onRefresh?.()
+    } catch { window.alert('Error de conexión') }
+    finally { setMethodBusy(false) }
   }
 
   async function doRefund(amount?: number) {
@@ -649,18 +670,36 @@ export default function PastOrderDetail({
             <span style={{ fontFamily: 'var(--mono)' }}>{clp(order.totalAmount)}</span>
           </div>
           {(payMethod || canceled) && (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid var(--line)' }}>
-              <span style={{ fontSize: 13, color: 'var(--ink-3)', fontWeight: 600 }}>
-                {payMethod ? payMethod.charAt(0).toUpperCase() + payMethod.slice(1) : 'Pago'}
-              </span>
-              {canceled ? (
-                <span style={{ ...chip('#6b7280'), fontSize: 11 }}>{cancelReason ? `Anulado · ${cancelReason}` : 'Anulado'}</span>
-              ) : paid ? (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: 'var(--mono)', fontSize: 13, fontWeight: 800, color: 'var(--jade)', background: 'var(--jade-tint)', padding: '4px 10px', borderRadius: 8 }}>
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>
-                  {clp(order.paidAmount)}
+            <div style={{ paddingTop: 4, borderTop: '1px solid var(--line)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 13, color: 'var(--ink-3)', fontWeight: 600 }}>
+                  {(() => { const pm = methodLocal ?? payMethod; return pm ? pm.charAt(0).toUpperCase() + pm.slice(1) : 'Pago' })()}
                 </span>
-              ) : null}
+                {canceled ? (
+                  <span style={{ ...chip('#6b7280'), fontSize: 11 }}>{cancelReason ? `Anulado · ${cancelReason}` : 'Anulado'}</span>
+                ) : paid ? (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: 'var(--mono)', fontSize: 13, fontWeight: 800, color: 'var(--jade)', background: 'var(--jade-tint)', padding: '4px 10px', borderRadius: 8 }}>
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>
+                    {clp(order.paidAmount)}
+                  </span>
+                ) : null}
+              </div>
+              {/* Corregir la forma de pago de un pedido ya cobrado (ej. se marcó débito y fue efectivo). */}
+              {paid && payMethod && !canceled && (
+                <div style={{ marginTop: 8 }}>
+                  {methodOpen ? (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                      <span style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 600, width: '100%' }}>Cambiar a:</span>
+                      {PAY_METHODS.filter(([k]) => k !== (methodLocal ?? payMethod)).map(([k, l]) => (
+                        <button key={k} disabled={methodBusy} onClick={() => cambiarMetodo(k)} style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', fontSize: 13, fontWeight: 700, cursor: methodBusy ? 'default' : 'pointer', fontFamily: 'var(--sans)', opacity: methodBusy ? 0.6 : 1 }}>{l}</button>
+                      ))}
+                      <button disabled={methodBusy} onClick={() => setMethodOpen(false)} style={{ padding: '7px 10px', borderRadius: 8, border: 'none', background: 'none', color: 'var(--ink-3)', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--sans)' }}>Cancelar</button>
+                    </div>
+                  ) : (
+                    <button onClick={() => setMethodOpen(true)} style={{ padding: 0, border: 'none', background: 'none', color: '#B45309', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2, fontFamily: 'var(--sans)' }}>Cambiar forma de pago</button>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
