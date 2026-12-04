@@ -7,6 +7,19 @@
 // WhatsApp (pedidos tomados a mano por el tomador de pedidos) o Apps (Uber Eats / PedidosYa).
 import { prisma } from "@/lib/prisma";
 import { chileDayRangeUtc } from "@/lib/driver/serialize";
+import { parseCentroPedidosConfig } from "@/lib/ecommerce/config";
+
+// ── Carta compartida (multimarca): atribución POR ÍTEM, igual que el reporte del POS ──
+// Un pedido tomado en un local puede llevar productos de la carta de OTRO local del mismo
+// dueño (item.menuRestaurantId). Si el local que toma tiene el toggle crossMenuAttributeToOwner:
+//  (a) a ESTE local se le QUITAN los ítems de otra carta (son del dueño de esa carta).
+//  (b) al local DUEÑO de la carta se le SUMAN sus ítems vendidos en esos locales.
+// Así el reporte de cada marca cuenta solo lo suyo (ej. Kojo Recoleta vende la carta de Horus Vegan).
+const itemOwner = (it: Record<string, unknown>): string | null =>
+  typeof it?.menuRestaurantId === "string" && it.menuRestaurantId ? (it.menuRestaurantId as string) : null;
+// Ingreso bruto del ítem con el MISMO cálculo que el reporte del POS (para repartir entre marcas).
+const itemRevRaw = (it: Record<string, unknown>): number =>
+  it?.courtesy ? 0 : (Number(it?.unit_price ?? it?.unitTotal ?? 0) || 0) * (Number(it?.quantity) || 1);
 
 export type Canal = "mesa" | "tienda" | "retiro" | "delivery" | "ws" | "apps";
 export const CANALES: [Canal, string][] = [
@@ -91,10 +104,34 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
     for (const o of await prisma.onlineOrder.findMany({ where: { id: { in: faltan } }, select: { id: true, channel: true } })) canalOnline.set(o.id, o.channel);
   }
 
+  // Config de carta compartida de ESTE local (para la atribución por ítem).
+  const restRow = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ownerId: true, centroPedidosConfig: true } });
+  const selfToOwner = parseCentroPedidosConfig(restRow?.centroPedidosConfig).crossMenuAttributeToOwner === true;
+
   const out: Venta[] = [];
   for (const o of pos) {
     const rp = o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload) ? (o.rawPayload as Record<string, any>) : {};
     if (rp.brandOrigin) continue;
+
+    // (a) Si este local vende carta de otra marca con atribución al dueño: quitar esos ítems.
+    let items = o.items;
+    let totalAmount = o.totalAmount || 0;
+    let tip = o.tipAmount || 0;
+    if (selfToOwner) {
+      const raw = Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : [];
+      const foreign = raw.filter((it) => { const ow = itemOwner(it); return ow && ow !== restaurantId; });
+      if (foreign.length) {
+        const own = raw.filter((it) => { const ow = itemOwner(it); return !ow || ow === restaurantId; });
+        if (own.length === 0) continue; // pedido 100% de otra marca → no es venta de este local
+        const foreignRev = foreign.reduce((s, it) => s + itemRevRaw(it), 0);
+        const ownRev = own.reduce((s, it) => s + itemRevRaw(it), 0);
+        const allRev = ownRev + foreignRev;
+        tip = allRev > 0 ? Math.round((tip * ownRev) / allRev) : tip; // propina proporcional a lo propio
+        totalAmount = Math.max(0, totalAmount - foreignRev);
+        items = own as unknown as typeof o.items;
+      }
+    }
+
     const ooId = o.externalId?.startsWith("oo-") ? o.externalId.slice(3) : null;
     const mesa = !o.isDelivery && ((o.tableLabel && o.tableLabel.trim()) || o.saleType === "dine-in");
     const canal: Canal = o.provider === "ubereats" || o.provider === "pya" || o.provider === "pedidosya" ? "apps"
@@ -105,9 +142,9 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
     const covers = Number(rp.mesa?.covers);
     out.push({
       id: o.id, t: created, ymd: chileYmd(o.createdAt), hora: chileHour(o.createdAt), canal,
-      neto: Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0)), propina: o.tipAmount || 0, descuento: o.discountAmount || 0,
+      neto: Math.max(0, totalAmount - (o.deliveryFee || 0) - tip), propina: tip, descuento: o.discountAmount || 0,
       pago: canal === "apps" ? "En la app de delivery" : pagoDe(String(rp.posPayment?.method || rp.webPayment?.method || "")),
-      items: lineas(o.items), email: (o.customerEmail || "").trim().toLowerCase(), phone: o.customerPhone || "", nombre: (o.customerName || "").trim(),
+      items: lineas(items), email: (o.customerEmail || "").trim().toLowerCase(), phone: o.customerPhone || "", nombre: (o.customerName || "").trim(),
       mesa: mesa ? {
         label: (o.tableLabel || "Sin mesa").trim(), covers: covers > 0 ? covers : null, garzon: typeof rp.mesa?.garzon === "string" ? rp.mesa.garzon : rp.mesa?.garzon?.name || null,
         minutos: Number.isFinite(cerrada) && cerrada > created ? Math.round((cerrada - created) / 60000) : null,
@@ -127,6 +164,59 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
       items: lineas(o.items), email: (o.customerEmail || "").trim().toLowerCase(), phone: o.customerPhone || "", nombre: (o.customerName || "").trim(), mesa: null,
       delivery: null,
     });
+  }
+
+  // (b) Si ESTE local es dueño de una carta que otros locales venden con atribución al dueño:
+  //     sumar los ítems de su carta vendidos en esos locales (entradas sintéticas).
+  if (restRow?.ownerId) {
+    const siblings = await prisma.restaurant.findMany({ where: { ownerId: restRow.ownerId, id: { not: restaurantId } }, select: { id: true, centroPedidosConfig: true } });
+    const feederIds = siblings.filter((s) => {
+      const c = parseCentroPedidosConfig(s.centroPedidosConfig);
+      return c.sellsMenuFromRestaurantId === restaurantId && c.crossMenuAttributeToOwner === true;
+    }).map((s) => s.id);
+    if (feederIds.length) {
+      const feeders = await prisma.posOrder.findMany({
+        where: { restaurantId: { in: feederIds }, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: start, lte: end } },
+        select: {
+          id: true, createdAt: true, totalAmount: true, deliveryFee: true, tipAmount: true, items: true, isDelivery: true, saleType: true,
+          tableLabel: true, provider: true, customerEmail: true, customerPhone: true, customerName: true, opsDispatchedAt: true, opsDeliveredAt: true, rawPayload: true,
+        },
+      });
+      for (const fo of feeders) {
+        const rp = fo.rawPayload && typeof fo.rawPayload === "object" && !Array.isArray(fo.rawPayload) ? (fo.rawPayload as Record<string, any>) : {};
+        if (rp.brandOrigin) continue; // un pedido ruteado no es venta de carta compartida
+        const raw = Array.isArray(fo.items) ? (fo.items as Record<string, unknown>[]) : [];
+        const mine = raw.filter((it) => itemOwner(it) === restaurantId);
+        if (!mine.length) continue;
+        const mineRev = mine.reduce((s, it) => s + itemRevRaw(it), 0);
+        const allRev = raw.reduce((s, it) => s + itemRevRaw(it), 0);
+        const tip = fo.tipAmount || 0;
+        const mineTip = allRev > 0 ? Math.round((tip * mineRev) / allRev) : 0; // solo su parte de la propina
+        const created = fo.createdAt.getTime();
+        const mesa = !fo.isDelivery && ((fo.tableLabel && fo.tableLabel.trim()) || fo.saleType === "dine-in");
+        const canal: Canal = fo.provider === "ubereats" || fo.provider === "pya" || fo.provider === "pedidosya" ? "apps"
+          : fo.provider === "ecommerce" ? "tienda"
+          : mesa ? "mesa" : fo.isDelivery ? "delivery" : "retiro";
+        const cerrada = rp.posPayment?.at ? new Date(rp.posPayment.at).getTime() : NaN;
+        const covers = Number(rp.mesa?.covers);
+        out.push({
+          id: `xm-${fo.id}`, t: created, ymd: chileYmd(fo.createdAt), hora: chileHour(fo.createdAt), canal,
+          neto: Math.max(0, mineRev - mineTip), propina: mineTip, descuento: 0,
+          pago: canal === "apps" ? "En la app de delivery" : pagoDe(String(rp.posPayment?.method || rp.webPayment?.method || "")),
+          items: lineas(mine), email: (fo.customerEmail || "").trim().toLowerCase(), phone: fo.customerPhone || "", nombre: (fo.customerName || "").trim(),
+          mesa: mesa ? {
+            label: (fo.tableLabel || "Sin mesa").trim(), covers: covers > 0 ? covers : null,
+            garzon: typeof rp.mesa?.garzon === "string" ? rp.mesa.garzon : rp.mesa?.garzon?.name || null,
+            minutos: Number.isFinite(cerrada) && cerrada > created ? Math.round((cerrada - created) / 60000) : null,
+          } : null,
+          delivery: fo.isDelivery ? {
+            prep: fo.opsDispatchedAt ? Math.round((fo.opsDispatchedAt.getTime() - created) / 60000) : null,
+            transit: fo.opsDeliveredAt && fo.opsDispatchedAt ? Math.round((fo.opsDeliveredAt.getTime() - fo.opsDispatchedAt.getTime()) / 60000) : null,
+            total: fo.opsDeliveredAt && fo.opsDeliveredAt.getTime() > created ? Math.round((fo.opsDeliveredAt.getTime() - created) / 60000) : null,
+          } : null,
+        });
+      }
+    }
   }
   return out;
 }
