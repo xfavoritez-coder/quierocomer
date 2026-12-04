@@ -83,7 +83,7 @@ export default function ReportesV2() {
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => { tabsRef.current?.querySelector<HTMLElement>(".on")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [pestana]);
 
-  const ctx: Ctx | null = rid ? { rid, r, cmp, cmpNombre, canal, canalNombre, sp, setSp, hoy: hoyCL(), ir: (p) => setSp({ pestana: p === "resumen" ? null : p, orden: null, dir: null }), mods } : null;
+  const ctx: Ctx | null = rid ? { rid, r, cmp, cmpNombre, canal, canalNombre, sp, setSp, hoy: hoyCL(), ir: (p) => setSp({ pestana: p === "resumen" ? null : p, orden: null, dir: null, pag: null }), mods } : null;
   const filtrosActivos = (sp.get("comparar") && sp.get("comparar") !== compararDefecto(periodo)) || !!canal;
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
 

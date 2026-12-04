@@ -54,7 +54,7 @@ function drawHeatmap(canvas: HTMLCanvasElement, map: L.Map, points: Pt[], radius
   const size = map.getSize()
   canvas.width  = size.x
   canvas.height = size.y
-  if (points.length === 0) return
+  if (points.length === 0 || !size.x || !size.y) return
 
   const ctx = canvas.getContext('2d')!
   ctx.clearRect(0, 0, canvas.width, canvas.height)
@@ -156,7 +156,8 @@ interface ClientPt {
   firstOrderAt: string; lastOrderAt: string;
 }
 
-export default function DeliveryHeatmap({ points, restaurantId, allBranches, fromDate, toDate }: { points: Pt[]; restaurantId?: string; allBranches?: { id: string }[]; fromDate?: string; toDate?: string }) {
+// acento/alto/fondoPantallaCompleta: ajustes de estilo opcionales (Reportes v2 usa el ámbar de la marca); /pos usa los valores por defecto.
+export default function DeliveryHeatmap({ points, restaurantId, allBranches, fromDate, toDate, acento = '#3b82f6', alto = 340, fondoPantallaCompleta = '#000' }: { points: Pt[]; restaurantId?: string; allBranches?: { id: string }[]; fromDate?: string; toDate?: string; acento?: string; alto?: number; fondoPantallaCompleta?: string }) {
   const divRef         = useRef<HTMLDivElement>(null)
   const mapRef         = useRef<L.Map | null>(null)
   const canvasRef      = useRef<HTMLCanvasElement | null>(null)
@@ -188,7 +189,7 @@ export default function DeliveryHeatmap({ points, restaurantId, allBranches, fro
     mapRef.current = map
 
     const redraw = () => {
-      if (!canvasRef.current || !mapRef.current) return
+      if (!canvasRef.current || mapRef.current !== map) return
       const topLeft = map.containerPointToLayerPoint([0, 0])
       L.DomUtil.setPosition(canvas, topLeft)
       drawHeatmap(canvas, map, points, getRadius(map.getZoom()))
@@ -209,9 +210,11 @@ export default function DeliveryHeatmap({ points, restaurantId, allBranches, fro
       map.setView([-33.45, -70.66], 11)
     }
 
-    setTimeout(() => { map.invalidateSize(); redraw() }, 150)
+    // Con StrictMode (dev) el mapa se monta, se desmonta y se vuelve a montar: el timeout del mapa ya removido no debe correr.
+    const t0 = setTimeout(() => { if (mapRef.current === map) { map.invalidateSize(); redraw() } }, 150)
 
     return () => {
+      clearTimeout(t0)
       map.remove()
       mapRef.current = null
       canvasRef.current = null
@@ -225,6 +228,7 @@ export default function DeliveryHeatmap({ points, restaurantId, allBranches, fro
     const map = mapRef.current
     if (!map) return
     const t = setTimeout(() => {
+      if (mapRef.current !== map) return
       map.invalidateSize()
       const canvas = canvasRef.current
       if (canvas && view === 'heat') {
@@ -262,7 +266,7 @@ export default function DeliveryHeatmap({ points, restaurantId, allBranches, fro
     // Reasignar el handler con los nuevos puntos
     map.off('moveend zoomend resize')
     const redraw = () => {
-      if (!canvasRef.current || !mapRef.current) return
+      if (!canvasRef.current || mapRef.current !== map) return
       const topLeft = map.containerPointToLayerPoint([0, 0])
       L.DomUtil.setPosition(canvas, topLeft)
       drawHeatmap(canvas, map, points, getRadius(map.getZoom()))
@@ -272,11 +276,12 @@ export default function DeliveryHeatmap({ points, restaurantId, allBranches, fro
     // Actualizar la vista actual
     if (view === 'heat') {
       canvas.style.opacity = '1'
-      setTimeout(() => redraw(), 50)
+      const t1 = setTimeout(() => redraw(), 50)
       if (clusterLayerRef.current) {
         map.removeLayer(clusterLayerRef.current)
         clusterLayerRef.current = null
       }
+      return () => clearTimeout(t1)
     } else {
       canvas.style.opacity = '0'
       if (clusterLayerRef.current) map.removeLayer(clusterLayerRef.current)
@@ -370,7 +375,7 @@ export default function DeliveryHeatmap({ points, restaurantId, allBranches, fro
               borderLeft: i > 0 ? '1px solid rgba(0,0,0,0.1)' : 'none',
               cursor: 'pointer', fontSize: 11, fontWeight: 700,
               fontFamily: 'system-ui,sans-serif',
-              background: view === v ? '#3b82f6' : 'transparent',
+              background: view === v ? acento : 'transparent',
               color: view === v ? '#fff' : '#444',
               transition: 'background .15s, color .15s',
             }}
@@ -409,12 +414,12 @@ export default function DeliveryHeatmap({ points, restaurantId, allBranches, fro
 
   return (
     <div style={fullscreen
-      ? { position: 'fixed', inset: 0, zIndex: 9999, background: '#000' }
+      ? { position: 'fixed', inset: 0, zIndex: 9999, background: fondoPantallaCompleta }
       : { position: 'relative', width: '100%' }
     }>
       <div style={fullscreen
         ? { width: '100%', height: '100%' }
-        : { width: '100%', height: 340, borderRadius: 14, overflow: 'hidden', border: '1px solid var(--line)' }
+        : { width: '100%', height: alto, borderRadius: 14, overflow: 'hidden', border: '1px solid var(--line)' }
       }>
         <div ref={divRef} style={{ width: '100%', height: '100%' }} />
       </div>

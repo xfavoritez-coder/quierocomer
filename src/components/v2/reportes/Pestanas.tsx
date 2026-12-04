@@ -2,6 +2,7 @@
 // Reportes v2: pestañas Resumen, Clientes, Delivery, Mesas, Menú digital, Tienda online, Loyalty, Finanzas y Sugerencias.
 // Regla del dueño: 3 o 4 números, un gráfico principal y como mucho una tabla o dos cuadros. Sin datos reales → estado vacío.
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { Stats, fmt } from "@/components/v2/ui";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { Barras, BarrasH, Caja, Delta, SinDatos, diaSem, hoyCL, num, pct, rango, rangoComparar, useJson, ordenTabla, type LoyRep, type TiendaRep } from "./comun";
@@ -160,13 +161,88 @@ export function DeliveryTab({ c }: { c: Ctx }) {
         }))} />
       )}
     </Caja>
+    <PedidosDelivery c={c} />
+    <MapaDelivery c={c} />
     <Caja t="Más detalle de delivery">
       <div className="q-rp-kv">
-        <Link href="/pos"><span><b>Tabla por pedido, costo de delivery y mapa de calor</b><small>En el punto de venta, como hoy</small></span><strong>→</strong></Link>
         <Link href="/panel/centro-pedidos/reportes-motoristas"><span><b>Reportes de repartidores</b><small>Entregas por día, resumen por repartidor y reenvíos</small></span><strong>→</strong></Link>
       </div>
     </Caja>
   </>);
+}
+
+// Pedido por pedido (venía de POS › Reportes › Delivery). Misma API de solo lectura que usa el POS
+// (/api/panel/ecommerce/pos-orders/report → deliveryTimes), con el período y la sucursal de Reportes.
+// Orden por columna en la dirección (?orden=&dir=) y página en ?pag= (25 por página).
+type FilaDelivery = { orderId: string; ref: string; name: string; createdAt: string; deliveryFee: number; prepMin: number | null; transitMin: number | null; totalMin: number | null };
+const POR_PAG = 25;
+const horaCL = (iso: string) => new Date(iso).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Santiago" });
+const ymdCL = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+function PedidosDelivery({ c }: { c: Ctx }) {
+  const { data, error } = useJson<{ deliveryTimes?: { orders: FilaDelivery[] } }>(`/api/panel/ecommerce/pos-orders/report?restaurantId=${c.rid}&from=${c.r.from}&to=${c.r.to}`);
+  const filas = data?.deliveryTimes?.orders || [];
+  // Al cambiar el orden se vuelve a la primera página.
+  const o = ordenTabla({ sp: c.sp, setSp: (p) => c.setSp({ ...p, pag: null }) }, filas, {
+    pedido: { v: (x) => Date.parse(x.createdAt) || null }, prep: { v: (x) => x.prepMin }, transito: { v: (x) => x.transitMin },
+    total: { v: (x) => x.totalMin }, costo: { v: (x) => x.deliveryFee || null },
+  }, "pedido");
+  const paginas = Math.max(1, Math.ceil(filas.length / POR_PAG));
+  const pag = Math.min(paginas, Math.max(1, Number(c.sp.get("pag")) || 1));
+  const vista = o.filas.slice((pag - 1) * POR_PAG, pag * POR_PAG);
+  const costo = filas.reduce((s, x) => s + (x.deliveryFee || 0), 0);
+  const entregados = filas.filter((x) => x.totalMin != null).length;
+  const variosDias = c.r.from !== c.r.to;
+  const ir = (n: number) => c.setSp({ pag: n <= 1 ? null : String(n) });
+  return (
+    <Caja t="Pedido por pedido" className="q-rp-tw" extra={filas.length ? <span className="q-rp-sw">Desliza →</span> : undefined}>
+      {error ? <SinDatos t="No se pudo cargar" txt={error} /> : !data ? <div className="q-rp-sd"><div className="q-rp-nr q-rp-nrv" style={{ height: 120, margin: 0 }} /></div> : !filas.length ? (
+        <SinDatos t="Sin deliveries en este período" txt="Aquí aparece cada delivery con sus tiempos y lo que se cobró de envío." />
+      ) : (<>
+        <p className="q-rp-sub">{num(filas.length)} {filas.length === 1 ? "delivery" : "deliveries"} · {num(entregados)} con la entrega marcada{costo > 0 ? ` · ${fmt(costo)} cobrados de envío` : ""}</p>
+        <div className="q-rp-sc"><table className="q-rp-t q-rp-dlt">
+          <thead><tr>{o.th("pedido", "Pedido", "fx")}{o.th("prep", "Preparación")}{o.th("transito", "En camino")}{o.th("total", "Total")}{o.th("costo", "Costo delivery")}</tr></thead>
+          <tbody>{vista.map((x) => (
+            <tr key={x.orderId}>
+              <td className="fx"><b>{x.ref ? `#${x.ref}` : "Sin número"}</b><small>{variosDias ? `${diaSem(ymdCL(x.createdAt))} · ` : ""}{horaCL(x.createdAt)}</small>{x.name && <span>{x.name}</span>}</td>
+              <td>{minTxt(x.prepMin)}</td><td>{minTxt(x.transitMin)}</td>
+              <td className={x.totalMin != null && x.totalMin > 45 ? "q-warn" : undefined}><b>{minTxt(x.totalMin)}</b></td>
+              <td>{x.deliveryFee > 0 ? fmt(x.deliveryFee) : "—"}</td>
+            </tr>
+          ))}</tbody>
+          <tfoot><tr className="tot"><td className="fx">Total · {num(filas.length)}</td><td /><td /><td /><td>{costo > 0 ? fmt(costo) : "—"}</td></tr></tfoot>
+        </table></div>
+        <div className="q-rp-pgf">
+          <small>Preparación: de recibido a despachado. En camino: de despachado a entregado. «—»: no quedó marcado. Total sobre 45 min en ámbar.</small>
+          {paginas > 1 && (
+            <div className="q-rp-ser">
+              <button disabled={pag <= 1} onClick={() => ir(pag - 1)}>‹ Anterior</button>
+              <span>{num((pag - 1) * POR_PAG + 1)}–{num(Math.min(pag * POR_PAG, filas.length))} de {num(filas.length)}</span>
+              <button disabled={pag >= paginas} onClick={() => ir(pag + 1)}>Siguiente ›</button>
+            </div>
+          )}
+        </div>
+      </>)}
+    </Caja>
+  );
+}
+
+// Mapa de calor de los deliveries con ubicación: el mismo componente del POS (Leaflet, solo en el navegador).
+const DeliveryHeatmap = dynamic(() => import("@/app/pos/components/DeliveryHeatmap"), { ssr: false, loading: () => <div className="q-rp-map0" /> });
+function MapaDelivery({ c }: { c: Ctx }) {
+  const { data, error } = useJson<{ points: { lat: number; lng: number; net?: number }[] }>(`/api/panel/ecommerce/pos-orders/delivery-locations?restaurantId=${c.rid}&from=${c.r.from}&to=${c.r.to}`);
+  const pts = data?.points || [];
+  return (
+    <Caja t="Dónde salen los pedidos" extra={pts.length ? <span className="q-rp-lg"><span>{num(pts.length)} {pts.length === 1 ? "pedido" : "pedidos"} con ubicación</span></span> : undefined}>
+      {error ? <SinDatos t="No se pudo cargar" txt={error} /> : !data ? <div className="q-rp-map"><div className="q-rp-map0" /></div> : !pts.length ? (
+        <SinDatos t="Sin deliveries con ubicación en este período" txt="El mapa usa los deliveries cuya dirección quedó ubicada en el mapa al tomar el pedido." />
+      ) : (
+        <div className="q-rp-map">
+          <p className="q-rp-sub" style={{ padding: 0, margin: "0 0 10px" }}>Calor: dónde se concentran. Sectores: cuántos pedidos y ticket promedio por zona. Clientes: quién pide desde cada punto.</p>
+          <DeliveryHeatmap key={`${c.rid}-${c.r.from}-${c.r.to}`} points={pts} restaurantId={c.rid} fromDate={c.r.from} toDate={c.r.to} acento="#DE7C00" alto={380} fondoPantallaCompleta="#57534E" />
+        </div>
+      )}
+    </Caja>
+  );
 }
 
 // ── Mesas ───────────────────────────────────────────────────────────────
@@ -393,6 +469,14 @@ export function RpOtrosStyles() {
     .q-rp-ser{display:flex;gap:4px;flex-wrap:wrap}
     .q-rp-ser button{padding:5px 11px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff;font-weight:600;font-size:12.5px;color:var(--ink2);white-space:nowrap}
     .q-rp-ser button.on{box-shadow:inset 0 0 0 1.5px var(--amber);color:var(--ink)}
+    .q-rp-ser button:disabled{opacity:.45;cursor:default}
+    .q-rp-dlt td.fx b{font-weight:700}.q-rp-dlt td.fx span{display:block;color:var(--ink3);font-size:12.5px;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+    .q-rp-pgf{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:12px 18px 14px;border-top:1px solid var(--line)}
+    .q-rp-pgf small{color:var(--ink3);font-size:12px;line-height:1.45;flex:1;min-width:220px}
+    .q-rp-pgf .q-rp-ser{align-items:center}.q-rp-pgf .q-rp-ser span{font-size:12.5px;color:var(--ink3);padding:0 6px;font-variant-numeric:tabular-nums}
+    .q-rp-map{padding:0 18px 4px}
+    .q-rp-map0{height:380px;border-radius:14px;background:linear-gradient(90deg,#F3F1EC,#FAF9F7,#F3F1EC);background-size:200% 100%;animation:qrpl 1.2s infinite}
+    .q-rp-map .leaflet-container{font-family:inherit}
     .q-rp-nrl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:0 18px 12px;font-size:13px;color:var(--ink3)}
     .q-rp-nrl span{display:inline-flex;align-items:center;gap:6px}.q-rp-nrl b{color:var(--ink);font-variant-numeric:tabular-nums}
     .q-rp-nrl small{font-size:12.5px}
@@ -445,6 +529,8 @@ export function RpOtrosStyles() {
       .q-rp-cards{grid-template-columns:1fr 1fr}
       .q-rp-fun>div{grid-template-columns:96px 1fr 74px;gap:8px;font-size:12.5px}
       .q-rp-sugs{grid-template-columns:1fr}
+      .q-rp-map{padding:0 12px 4px}.q-rp-map0{height:300px}
+      .q-rp-pgf{padding:12px 14px 14px}.q-rp-pgf .q-rp-ser{width:100%;justify-content:space-between}
     }
   `}</style>;
 }
