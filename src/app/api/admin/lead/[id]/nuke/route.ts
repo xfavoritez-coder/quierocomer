@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { soloSuperadmin } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -13,6 +14,7 @@ export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const noAuth = soloSuperadmin(_req); if (noAuth) return noAuth;
   const { id } = await params;
   if (!id) return NextResponse.json({ error: "missing id" }, { status: 400 });
 

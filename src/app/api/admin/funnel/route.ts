@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { soloSuperadmin } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 
 function parseDevice(ua: string): string {
@@ -8,7 +9,8 @@ function parseDevice(ua: string): string {
   return "desktop";
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const noAuth = soloSuperadmin(req); if (noAuth) return noAuth;
   try {
     const [leads, visitCount, recentVisits] = await Promise.all([
       prisma.lead.findMany({

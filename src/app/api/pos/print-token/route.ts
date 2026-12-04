@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
+import { puedeVerLocal } from "@/lib/ecommerce/panelAuth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const restaurantId = (req.nextUrl.searchParams.get("restaurantId") || "").trim();
   if (!restaurantId) return NextResponse.json({ ok: false, error: "Falta restaurantId" }, { status: 400 });
+  if (!(await puedeVerLocal(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: restaurantId },

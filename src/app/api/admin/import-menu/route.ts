@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { puedeVerLocal } from "@/lib/ecommerce/panelAuth";
 import { prisma } from "@/lib/prisma";
 import { supabase } from "@/lib/supabase";
 import { extractWithScraper } from "@/lib/extractors/scrape";
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest) {
     // File upload (single or multiple) — legacy path
     const formData = await req.formData();
     restaurantId = formData.get("restaurantId") as string;
+    if (!(await puedeVerLocal(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
     const files = formData.getAll("file") as File[];
 
     if (!restaurantId || !files.length) {
@@ -77,6 +79,7 @@ export async function POST(req: NextRequest) {
     // JSON body — link mode or pre-uploaded URLs
     const body = await req.json();
     restaurantId = body.restaurantId;
+    if (!(await puedeVerLocal(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
     // New: array of pre-uploaded photo URLs
     if (Array.isArray(body.urls) && body.urls.length > 0) {

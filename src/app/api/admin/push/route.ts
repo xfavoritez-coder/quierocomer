@@ -1,7 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { soloSuperadmin } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
+  const noAuth = soloSuperadmin(req); if (noAuth) return noAuth;
   try {
     const { endpoint, p256dh, auth } = await req.json();
     if (!endpoint || !p256dh || !auth) {
@@ -21,7 +23,8 @@ export async function POST(req: Request) {
   }
 }
 
-export async function DELETE(req: Request) {
+export async function DELETE(req: NextRequest) {
+  const noAuth = soloSuperadmin(req); if (noAuth) return noAuth;
   try {
     const { endpoint } = await req.json();
     if (endpoint) {

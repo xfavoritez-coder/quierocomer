@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { soloSuperadmin } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import crypto from "crypto";
 
 // GET /api/admin/team?restaurantId=xxx — list owner + team members
 export async function GET(req: NextRequest) {
+  const noAuth = soloSuperadmin(req); if (noAuth) return noAuth;
   const restaurantId = req.nextUrl.searchParams.get("restaurantId");
   if (!restaurantId) return NextResponse.json({ error: "Missing restaurantId" }, { status: 400 });
 
@@ -34,6 +36,7 @@ export async function GET(req: NextRequest) {
 
 // POST /api/admin/team — invite new member
 export async function POST(req: NextRequest) {
+  const noAuth = soloSuperadmin(req); if (noAuth) return noAuth;
   const { restaurantId, name, email, role } = await req.json();
   if (!restaurantId || !name || !email) {
     return NextResponse.json({ error: "Faltan datos" }, { status: 400 });
@@ -100,6 +103,7 @@ export async function POST(req: NextRequest) {
 
 // PUT /api/admin/team — update member role/status/weeklyEmail
 export async function PUT(req: NextRequest) {
+  const noAuth = soloSuperadmin(req); if (noAuth) return noAuth;
   const { memberId, role, status, weeklyEmailEnabled } = await req.json();
   if (!memberId) return NextResponse.json({ error: "Missing memberId" }, { status: 400 });
 
@@ -119,6 +123,7 @@ export async function PUT(req: NextRequest) {
 
 // DELETE /api/admin/team — remove member
 export async function DELETE(req: NextRequest) {
+  const noAuth = soloSuperadmin(req); if (noAuth) return noAuth;
   const { memberId } = await req.json();
   if (!memberId) return NextResponse.json({ error: "Missing memberId" }, { status: 400 });
 

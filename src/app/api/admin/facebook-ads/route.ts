@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { soloSuperadmin } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(req: NextRequest) {
+  const noAuth = soloSuperadmin(req); if (noAuth) return noAuth;
   try {
     const daysParam = req.nextUrl.searchParams.get("days");
     const sinceParam = req.nextUrl.searchParams.get("since");

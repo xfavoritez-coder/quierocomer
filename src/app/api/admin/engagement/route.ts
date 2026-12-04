@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { soloSuperadmin } from "@/lib/adminAuth";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
@@ -9,6 +10,7 @@ import { prisma } from "@/lib/prisma";
  * Usado en el dashboard de admin para monitoreo rápido.
  */
 export async function GET(req: NextRequest) {
+  const noAuth = soloSuperadmin(req); if (noAuth) return noAuth;
   const adminId = req.cookies.get("admin_id")?.value;
   if (!adminId) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 

@@ -113,3 +113,12 @@ export function authErrorResponse(err: any): NextResponse {
   const message = err.message || "Error de autorización";
   return NextResponse.json({ error: message }, { status });
 }
+
+/**
+ * Solo el superadmin (cookies verificadas por src/proxy.ts). Devuelve la respuesta de error o null.
+ * Para rutas /api/admin que solo usa el panel de superadmin.
+ */
+export function soloSuperadmin(req: NextRequest): NextResponse | null {
+  if (isSuperAdmin(req)) return null;
+  return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+}
