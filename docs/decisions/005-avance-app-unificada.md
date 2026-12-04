@@ -54,6 +54,7 @@ nuevos)**, porque las APIs ya leen esas columnas.
 | Clientes (lista unificada de todos los canales, estados, orígenes, anónimos, ficha con línea de tiempo, gustos, fidelidad, recuperación, editar y borrar) | ✅ falta «Unir con otro cliente» | `src/components/v2/clientes/Clientes.tsx`, API nueva `panel/clientes-v2` (solo lectura) |
 | Usuarios (lista por persona y no por sucursal, filtros por rol, panel de persona, invitar por correo o con contraseña, suspender, eliminar, reenviar y copiar invitación, cambiar contraseña de otro) | ✅ | `src/components/v2/usuarios/`, API nueva `panel/equipo` (solo lectura) |
 | Mi perfil (tus datos, contraseña con reglas, resumen semanal, idioma, cerrar sesión) | ✅ sin «Cambiar foto» | `src/components/v2/perfil/MiPerfil.tsx` |
+| Roles y permisos (lista de roles con cuántas personas, catálogo completo Ver/Editar/Eliminar y acciones especiales, delicados, buscador y filtros en la dirección) | 🟡 solo consulta: muestra los permisos sugeridos; editar y crear roles pendiente | `src/components/v2/roles/`, `/panel/roles` |
 
 Capturas: `docs/diseno/capturas/app/`.
 
@@ -91,4 +92,6 @@ Capturas: `docs/diseno/capturas/app/`.
 - **El correo de una persona del equipo no se puede cambiar** (es su usuario para entrar; tampoco se podía antes). Si cambió de correo, se le invita de nuevo.
 - **Mi perfil:** no hay «Cambiar foto» ni «Cambiada hace 3 meses» porque hoy no se guarda foto ni la fecha de cambio de contraseña. Cambiar el correo lo cambia al tiro, como antes (no hay correo de confirmación todavía). El correo de pago de Mercado Pago de la pantalla antigua no pasó al diseño nuevo: los pagos ahora van por Flow. Los miembros del equipo ven un aviso: su perfil lo administra el dueño en Usuarios (igual que antes).
 - **Clientes (hecho por el agente):** la ficha es un panel ancho en `?cliente=`; editar y borrar solo en clientes del menú digital (los demás no tienen dónde guardarse sin tabla nueva); «Borrar sus datos» desactiva, como antes; con 1 pedido es Nuevo hasta 45 días, En riesgo hasta 90 y Perdido después; «Recurrentes» = % con 2 o más pedidos.
+- **Roles y permisos es por ahora de consulta.** Muestra el catálogo y los permisos sugeridos de cada rol, con un aviso arriba. Para que editar un permiso sirva de verdad hacen falta: una tabla de roles por restaurante, que cada persona apunte a su rol y **revisar cada permiso en las APIs** (hoy un Visor puede escribir). Eso es una migración más cambios en muchas APIs del POS, la caja y el panel; no se hizo de noche para no dejar botones que prometen algo que no se cumple. Lo que sí se aplica hoy: qué secciones ve cada rol en el menú y en el POS (desde Usuarios).
+- **Roles y permisos vive en `/panel/roles?rol=cajero&buscar=&ver=activados|delicados`.** En el diseño actual esa dirección muestra Usuarios.
 
