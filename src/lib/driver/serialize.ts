@@ -153,6 +153,8 @@ export function serializeOrder(
     sec_total: secDiff(o.createdAt, o.completedAt),
     // Minutos prometidos al cliente al crear el pedido (para la cuenta regresiva en la app).
     promised_minutes: o.promisedMinutes ?? null,
+    // createdAt como epoch (ms) → la app calcula el tiempo transcurrido sin ambigüedad de zona.
+    order_created_ms: o.createdAt ? o.createdAt.getTime() : null,
   };
 }
 
