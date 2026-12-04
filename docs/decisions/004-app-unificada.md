@@ -623,6 +623,101 @@ permisos. Lo que no puede usar no aparece en su menú.
 - **Se quitó del borrador anterior:** «Nombre de usuario» (no existe) e «Ingresar con Google» (no hay login con
   Google). PIN fuera.
 
+## Roles y permisos: diseño aprobado para construir (pantalla NUEVA, hoy no existe)
+Capturas: `roles-{escritorio,celular}.png`, `roles-buscador-escritorio.png`, `roles-cambios-sin-guardar-celular.png`,
+`roles-garzon-activados-celular.png`.
+Dirección: `/configuracion/roles-y-permisos/cajero` (+ `?buscar=descuento`, `?ver=activados|delicados`).
+Idea tomada de los POS grandes: permisos **Ver / Editar / Eliminar** en cada parte, más **acciones especiales**
+para lo delicado (dinero, anulaciones, datos de clientes).
+
+**Pantalla:**
+- **Cabecera:** «Roles y permisos», con «Qué puede ver y hacer cada rol. Asignas un rol a cada persona en Usuarios,
+  y lo que su rol no permite ni siquiera aparece en su menú». Botón «+ Crear rol».
+- **Izquierda, la lista de roles** (en celular, pastillas deslizables): punto de color, nombre, cuántas personas lo
+  tienen y cuántos permisos tiene. Roles: Dueña · Administrador · Cajero · Garzón · Cocina · Visor + los creados.
+- **Derecha, el rol elegido:**
+  - Tarjeta con nombre, descripción, avatares de quienes lo tienen («Daniela tiene este rol») y
+    «Asignar a una persona».
+  - Menú ⋯ con: Duplicar rol, Cambiar nombre y color, Volver a los permisos sugeridos y Eliminar rol. Solo se puede
+    eliminar si nadie lo tiene; si no, explica que primero hay que cambiar de rol a esas personas.
+  - **Buscador de permisos** («descuento», «caja», «anular»…). Busca en nombres, explicaciones y sectores, y si no
+    encuentra nada lo dice con sugerencias.
+  - Pastillas: **Todos** (129) · **Activados** · **Delicados**.
+  - **Sectores plegables**: ícono, nombre, contador («16 de 23», «Todo» en verde, «Sin acceso» en gris) y
+    «Dar todo / Quitar todo». Vienen abiertos los que tienen algún permiso y cerrados los sin acceso.
+  - En cada sector hay una **tabla Ver · Editar · Eliminar**:
+    - Casillas ámbar con ✓ blanco; «—» donde esa acción no existe.
+    - Algunas columnas tienen nombre propio: «Tomar y editar» / «Anular» en pedidos, «Abrir y cerrar» en caja,
+      «Marcar listo» en cocina, «Responder» en reseñas, «Enviar» en notificaciones, «Atender» en llamados, «Pagar»
+      en saldo y «Ajustar» en stock.
+  - Debajo, **Acciones especiales** con interruptor.
+  - Lo delicado lleva la etiqueta roja **DELICADO**.
+- **Cambios sin guardar:** barra fija abajo «Cambios sin guardar en Cajero · Afecta a 1 persona con este rol», con
+  Descartar y Guardar cambios. En celular los botones van a todo el ancho.
+- **Dueña:** todo marcado y bloqueado, con «👑 La dueña tiene todos los permisos siempre».
+- **Crear o duplicar rol:** nombre + «Empezar con los permisos de» (pastillas de cada rol o Ninguno). Después se
+  ajusta cada permiso.
+- **Enlaces:** desde el panel de una persona en Usuarios se puede ir a «Ver permisos del rol →», y sigue existiendo
+  «Ajustar solo para esta persona».
+
+**Catálogo de permisos** (base inicial; la lista vive en código y se puede ampliar):
+- **Punto de venta**
+  - Ver / editar / eliminar: Tablero de pedidos (V · Tomar y editar · Anular), Mesas (V/E), Cocina KDS
+    (V · Marcar listo), Historial (V), Tiempos de entrega (V/E), Configuración del POS (V/E).
+  - Especiales:
+    - Cobrar pedidos · Descuentos de hasta 10%.
+    - Delicadas: descuentos sin límite, dar cortesías, anular pedidos ya pagados, cambiar el precio al vender.
+    - Reabrir una mesa cerrada · Mover o juntar mesas · Aceptar o rechazar pedidos online · Pedir repartidor ·
+      Reimprimir comanda o boleta.
+- **Caja y turnos**
+  - Caja (V · Abrir y cerrar), Cajas de otras personas (V).
+  - Especiales, todas delicadas: ingresos y retiros de efectivo, ver el monto esperado al cerrar (si no lo tiene,
+    cierra «a ciegas»), reabrir caja cerrada, reembolsar pagos online (Webpay), emitir notas de crédito (SharkPOS).
+- **Mi carta**
+  - Productos, Categorías, Modificadores, Ofertas y Multi-carta (V/E/D); Tabla de precios (V/E).
+  - Especiales: agotar y reponer (también desde el POS); conectar con Toteat y Uber Eats (delicado).
+- **Clientes**
+  - Clientes (V/E/D), Recuperación (V/E), Satisfacción y reseñas (V · Responder), Cumpleaños (V/E).
+  - Especiales, delicadas: ver correo y teléfono (si no, aparecen ocultos), exportar clientes.
+- **Loyalty**
+  - Tarjeta y premio (V/E), Miembros (V/E/D), Notificaciones (V · Enviar).
+  - Especiales: sumar sellos, canjear premios.
+- **Canales de venta:** Tienda online, Menú digital, Pedidos WhatsApp y App (V/E); Cupones y Zonas de delivery
+  (V/E/D); Llamados al garzón (V · Atender).
+- **Repartidores:** Seguimiento (V), Repartidores (V/E/D), Saldo para delivery (V · Pagar, delicado),
+  Reportes motoristas (V).
+- **Reportes**
+  - Reportes y Sugerencias (V).
+  - Especiales: ver montos de venta (delicado; si no, solo cantidades), exportar reportes.
+- **Inventario:** Stock (V · Ajustar), Recetas y costos (V/E/D), Compras (V/E/D).
+- **Finanzas:** V/E/D, delicado.
+- **Configuración:** Datos, Horarios e Impresoras (V/E); Sucursales (V/E/D); Usuarios y Roles (V/E/D, delicados);
+  Métodos de pago e Integraciones (V/E, delicados).
+- **Mi suscripción:** V/E, delicado. Por defecto solo la dueña.
+
+**Permisos sugeridos por rol** (se pueden cambiar):
+- **Administrador:** todo menos Mi suscripción.
+- **Cajero:**
+  - Punto de venta: pedidos (ver, tomar y editar, sin anular), mesas, ver cocina e historial, tiempos y caja.
+  - Clientes: ver y editar. Reseñas y cumpleaños: ver.
+  - Loyalty: tarjeta, miembros, sellos y canjes.
+  - Canales: tienda, WhatsApp y llamados.
+  - Seguimiento de repartidores y ver productos.
+  - Especiales: cobrar, descuento hasta 10%, mover mesas, aceptar online, pedir repartidor, reimprimir, agotar,
+    ingresos y retiros de caja.
+- **Garzón:** mesas, ver cocina, llamados al garzón, ver productos, mover mesas, reimprimir comanda y agotar.
+- **Cocina:** cocina (ver y marcar listo) y agotar.
+- **Visor:** ver todo, sin editar ni acciones especiales.
+
+**En el código real:**
+- Hoy hay OWNER / ADMIN / VIEWER con secciones (`VIEWER_SECTION_OPTIONS` y `POS_SECTION_OPTIONS` en
+  `usuariosPage.tsx`).
+- Se crea una tabla de roles por restaurante (nombre, color, descripción, `isSystem`, lista de claves de permiso
+  como `pos.tab.d` o `caja.mov`). Cada usuario apunta a un rol, con ajustes propios opcionales.
+- Las secciones viejas del VIEWER se migran a claves `.v`.
+- **Los permisos se revisan también en las APIs**, no solo escondiendo botones. Las acciones delicadas quedan
+  registradas: quién, cuándo y sobre qué pedido o caja.
+
 ## Inventario (base: módulo Bodega actual, mejorado)
 - Se usa como base lo que ya funciona (/panel/bodega: insumos, lotes, movimientos, compras con factura,
   proveedores, por comprar, conteo físico, configuración; modelos InsumoMaestro, Bodega, Proveedor, Insumo,
