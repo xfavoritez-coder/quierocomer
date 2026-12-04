@@ -81,6 +81,10 @@ export async function POST(req: NextRequest) {
     // JSON body — link mode or pre-uploaded URLs
     const body = await req.json();
     restaurantId = body.restaurantId;
+    if (!restaurantId) return NextResponse.json({ error: "Falta restaurantId" }, { status: 400 });
+    // Seguridad: cubre también las fotos ya subidas (`urls`), que borran la carta igual que el link.
+    const denegadoJson = await guardRestaurant(req, String(restaurantId));
+    if (denegadoJson) return denegadoJson;
 
     // New: array of pre-uploaded photo URLs
     if (Array.isArray(body.urls) && body.urls.length > 0) {

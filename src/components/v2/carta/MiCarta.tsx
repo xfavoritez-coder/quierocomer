@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Search, Pencil, MoreHorizontal, ChevronDown, ChevronRight, X, Check, Copy, Trash2, Lock } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Empty, Field, Panel, Switch, Toast, V2Styles, fmt } from "@/components/v2/ui";
+import ImportarCarta, { useImportar } from "@/components/v2/carta/ImportarCarta";
 
 type Canal = "menu" | "tienda" | "whatsapp" | "pos" | "uber" | "pedidosya";
 type Estado = "disponible" | "hoy" | "agotado" | "oculto";
@@ -166,6 +167,7 @@ export default function MiCartaV2() {
 
   const filtroActivo = estado !== "todos";
   const nuevo = () => abrir("nuevo");
+  const imp = useImportar();
 
   return (
     <div className="q" onClick={() => { setMenuEst(null); setMenuMas(null); }}>
@@ -173,9 +175,10 @@ export default function MiCartaV2() {
       <div className="q-hd">
         <div><h1>Mi carta</h1>
           <p className="q-lead">{prods.length} productos<span className="q-dsk"> · {catsUsadas.length} categorías</span>{agotados > 0 && <> · <button type="button" className="q-lnkb" onClick={() => { setF("estado", "agotados", "todos"); setEstado("agotados"); }}>{agotados} {agotados === 1 ? "agotado" : "agotados"}</button></>}</p></div>
-        <div className="q-hd-a"><Btn kind="pri" onClick={nuevo}><Plus /><span className="q-dsk">Nuevo producto</span><span className="q-mob">Nuevo</span></Btn></div>
+        <div className="q-hd-a"><Btn onClick={imp.abrir} className="q-dsk">Importar carta</Btn><Btn kind="pri" onClick={nuevo}><Plus /><span className="q-dsk">Nuevo producto</span><span className="q-mob">Nuevo</span></Btn></div>
       </div>
 
+      <ImportarCarta open={imp.open} onClose={imp.cerrar} restaurantId={rid || null} productos={prods.length} onDone={(m) => { flash(m); load(); }} />
       {err ? <Box><Empty title="No pudimos cargar tu carta" text="Puede ser tu conexión. Tus datos están a salvo." action={<Btn kind="pri" onClick={load}>Reintentar</Btn>} /></Box> : !data ? <p className="q-note">Cargando…</p> : (<>
         <div className="q-fb">
           <label className="q-srch"><Search /><input value={q} placeholder={mob ? "Buscar producto" : "Buscar producto o código"} onChange={(e) => { setQ(e.target.value); setParams({ buscar: e.target.value || null }); }} /></label>
@@ -190,7 +193,7 @@ export default function MiCartaV2() {
         </div>
         {filtroActivo && <div className="q-fil">Mostrando: {estado === "agotados" ? "Agotados" : "Ocultos en todos los canales"} · <button type="button" className="q-lnkb" onClick={() => { setEstado("todos"); setF("estado", "todos", "todos"); }}>Quitar filtro ✕</button></div>}
 
-        {!prods.length ? <Box><Empty title="Tu carta está vacía" text="Agrega tu primer producto. Aparece en todos tus canales." action={<Btn kind="pri" onClick={nuevo}><Plus />Nuevo producto</Btn>} /></Box>
+        {!prods.length ? <Box><Empty title="Tu carta está vacía" text="Agrega tu primer producto o importa tu carta desde fotos, un PDF o un link." action={<div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}><Btn onClick={imp.abrir}>Importar carta</Btn><Btn kind="pri" onClick={nuevo}><Plus />Nuevo producto</Btn></div>} /></Box>
           : !filtrados.length ? <Box><Empty title="No hay productos con este filtro" /></Box> : (<>
           {/* Escritorio: tabla agrupada por categoría */}
           <div className="q-box q-tbl q-dsk-b">
