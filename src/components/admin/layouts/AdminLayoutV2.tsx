@@ -490,7 +490,11 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       // Punto de venta: el grupo lleva al tablero; su submenú se ve mientras se está dentro.
       const [it, ...subs] = gr.items;
       const badge = gr.id === "pos" && posBadge > 0 ? String(posBadge) : gr.badge;
-      const mini = posMin?.delivery || posMin?.retiro ? `${posMin?.delivery || "—"} · ${posMin?.retiro || "—"} min` : "";
+      // Minutos de Delivery y Retiro en una segunda línea bajo «Tiempos de entrega» (antes «50 · 35 min» al lado,
+      // que no se entendía y se cortaba).
+      const mini = posMin?.delivery || posMin?.retiro
+        ? [posMin?.delivery && `Delivery ${posMin.delivery}′`, posMin?.retiro && `Retiro ${posMin.retiro}′`].filter(Boolean).join(" · ")
+        : "";
       return (
         <>
           <Link data-tour={gr.id} className={`v2-it${activeHref === it.href ? " on" : isOn ? " grp-on" : ""}`} href={it.href}>
@@ -500,7 +504,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
             <div className="v2-sub">
               {subs.map((s) => (
                 <Link key={s.href} className={`v2-it${s.href === activeHref ? " on" : ""}`} href={s.href}>
-                  {s.label}{mini && s.href.endsWith("/punto-de-venta/tiempos") && <span className="v2-mini">{mini}</span>}
+                  {mini && s.href.endsWith("/punto-de-venta/tiempos") ? <span className="v2-two">{s.label}<small className="v2-mini">{mini}</small></span> : s.label}
                 </Link>
               ))}
             </div>
@@ -607,7 +611,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
                 <span>{b.sec}</span><em>{b.groups.length}</em><ChevronDown className="i" />
               </button>
             )}
-            {b.groups.filter((gr) => col && !mob ? true : !b.sec || !gcol.includes(b.sec) || gr.id === activeGroup?.id).map((gr) => <GroupRow key={gr.id} gr={gr} />)}
+            {b.groups.filter(() => col && !mob ? true : !b.sec || !gcol.includes(b.sec)).map((gr) => <GroupRow key={gr.id} gr={gr} />)}
           </div>
         ))}
         <div className="v2-blk v2-bottom">{bottom.map((gr) => <GroupRow key={gr.id} gr={gr} />)}</div>
@@ -800,7 +804,7 @@ const CSS = `
 .v2-ext:hover{background:#ECEAE5;color:var(--ink)!important}.v2-ext svg{width:14px;height:14px}
 .v2-it.v2-lock{color:var(--ink3)!important}.v2-it.v2-lock .i{opacity:.55}.v2-it.v2-lock.on .i{opacity:1}
 .v2-bd{margin-left:auto;font:700 11px 'IBM Plex Mono',ui-monospace,monospace;background:var(--amber);color:#fff;border-radius:99px;padding:1px 7px;flex:none}
-.v2-mini{margin-left:auto;font-size:11.5px;color:var(--mute);font-weight:500}
+.v2-two{display:flex;flex-direction:column;line-height:1.25;min-width:0}.v2-mini{font-size:11.5px;color:var(--mute);font-weight:500;font-variant-numeric:tabular-nums;margin-top:1px}
 /* Punto de venta dentro de la app: alto completo, sin barra de arriba ni márgenes. */
 .v2.v2-pos{height:100dvh;min-height:0;overflow:hidden}
 .v2-pos .v2-top{display:none}
