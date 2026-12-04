@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import SkeletonLoading from "@/components/admin/SkeletonLoading";
 import { usePanelLang } from "@/lib/i18n/panel";
 import CentroPedidosConfig from "@/components/ecommerce/CentroPedidosConfig";
+import { pickUi } from "@/components/v2/pick";
+import MiRestauranteV2 from "@/components/v2/configuracion/MiRestaurante";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -54,7 +56,7 @@ function Toggle({ active, onToggle }: { active: boolean; onToggle: () => void })
   );
 }
 
-export default function ConfiguracionGeneralPage() {
+function ConfiguracionGeneralPage() {
   const { selectedRestaurantId, restaurants } = useAdminSession();
   const selectedRestaurant = restaurants?.find((r: any) => r.id === selectedRestaurantId);
   const isStore = (selectedRestaurant as any)?.profileType === "STORE";
@@ -564,3 +566,5 @@ export default function ConfiguracionGeneralPage() {
     </div>
   );
 }
+
+export default pickUi(ConfiguracionGeneralPage, MiRestauranteV2);
