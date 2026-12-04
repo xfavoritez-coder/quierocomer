@@ -265,6 +265,9 @@ model Restaurant {
   isActive                   Boolean                   @default(true)
   ownerId                    String?
   brandSlug                  String?
+  // Contador atómico del correlativo de pedido (nextOrderNumber). Reemplaza el
+  // viejo count()+1 que bajo concurrencia generaba números duplicados.
+  orderSeq                   Int                       @default(0)
   createdAt                  DateTime                  @default(now())
   updatedAt                  DateTime                  @updatedAt
   defaultView                String?
