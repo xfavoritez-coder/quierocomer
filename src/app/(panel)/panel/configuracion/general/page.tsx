@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
-import { Settings, Moon, Sun, Camera, ExternalLink, Copy, Palette } from "lucide-react";
+import { Settings, Moon, Sun, Camera, ExternalLink, Copy, Palette, Truck, Eye, EyeOff } from "lucide-react";
 import SubirFoto from "@/components/SubirFoto";
 import AddressPicker from "@/components/admin/AddressPicker";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
@@ -83,6 +83,14 @@ export default function ConfiguracionGeneralPage() {
   const [customDirty, setCustomDirty] = useState(false);
   const [colorMode, setColorMode] = useState<"LIGHT" | "DARK">("LIGHT");
   const [loaded, setLoaded] = useState(false);
+  // Delifast (reparto): credenciales del panel editables por el local.
+  const [dfEnabled, setDfEnabled] = useState(false);
+  const [dfEmail, setDfEmail] = useState("");
+  const [dfPlataforma, setDfPlataforma] = useState("");
+  const [dfHasPassword, setDfHasPassword] = useState(false);
+  const [dfPassword, setDfPassword] = useState("");
+  const [dfShowPass, setDfShowPass] = useState(false);
+  const [dfSaving, setDfSaving] = useState(false);
 
   useEffect(() => { setPanelTheme(localStorage.getItem("qc_panel_theme") || "light"); }, []);
 
@@ -112,6 +120,12 @@ export default function ConfiguracionGeneralPage() {
       setSlugInput(d.slug || "");
       setAccentColor(d.cartaAccentColor || null);
       setColorMode((d.cartaColorMode as "LIGHT" | "DARK") || "LIGHT");
+      const df = (d.ecommerceConfig && d.ecommerceConfig.delifast) || {};
+      setDfEnabled(df.enabled === true);
+      setDfEmail(df.email || "");
+      setDfPlataforma(df.plataforma || "");
+      setDfHasPassword(!!df.password);
+      setDfPassword("");
       setLoaded(true);
     } catch {}
     setLoading(false);
@@ -146,6 +160,29 @@ export default function ConfiguracionGeneralPage() {
       }
     } catch { toast.error(t("save_error")); }
     setSaving(false);
+  };
+
+  const saveDelifast = async () => {
+    if (!rid) return;
+    setDfSaving(true);
+    try {
+      const payload: Record<string, unknown> = { restaurantId: rid, email: dfEmail.trim(), plataforma: dfPlataforma.trim() };
+      if (dfPassword.length > 0) payload.password = dfPassword; // vacío = no cambiar
+      const res = await fetch("/api/panel/delifast-credentials", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        toast.success("Credenciales de Delifast actualizadas");
+        if (dfPassword.length > 0) setDfHasPassword(true);
+        setDfPassword("");
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || "No se pudo guardar");
+      }
+    } catch { toast.error("No se pudo guardar"); }
+    setDfSaving(false);
   };
 
   if (loading) return <SkeletonLoading type="form" />;
@@ -330,6 +367,55 @@ export default function ConfiguracionGeneralPage() {
           {saving ? "Guardando..." : "Guardar información"}
         </button>
       </div>
+
+      {/* ── Delifast (reparto) — solo si el superadmin lo habilitó ── */}
+      {dfEnabled && (
+        <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: "20px", marginBottom: 16, boxShadow: "var(--adm-card-shadow, none)" }}>
+          <h3 style={{ fontFamily: F, fontSize: "0.88rem", fontWeight: 600, color: "var(--adm-text)", margin: "0 0 6px", display: "flex", alignItems: "center", gap: 8 }}>
+            <Truck size={18} color={GOLD} /> Delifast (reparto)
+          </h3>
+          <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "0 0 16px" }}>
+            Credenciales del panel de Delifast (admin.delifast.net). Si Delifast te cambia la contraseña, actualízala aquí para que el seguimiento del repartidor y el cierre automático de los pedidos entregados sigan funcionando.
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
+            <div>
+              <label style={labelStyle}>Correo</label>
+              <input value={dfEmail} onChange={e => setDfEmail(e.target.value)} style={inputStyle} placeholder="correo@ejemplo.com" autoComplete="off" />
+            </div>
+            <div>
+              <label style={labelStyle}>Plataforma</label>
+              <input value={dfPlataforma} onChange={e => setDfPlataforma(e.target.value)} style={inputStyle} placeholder="quierosushi.cl" autoComplete="off" />
+            </div>
+          </div>
+          <div style={{ marginBottom: 14 }}>
+            <label style={labelStyle}>Contraseña</label>
+            <div style={{ position: "relative" }}>
+              <input
+                type={dfShowPass ? "text" : "password"}
+                value={dfPassword}
+                onChange={e => setDfPassword(e.target.value)}
+                style={{ ...inputStyle, paddingRight: 40 }}
+                placeholder={dfHasPassword ? "•••••••• (déjala vacía para no cambiarla)" : "Escribe la contraseña"}
+                autoComplete="new-password"
+              />
+              <button type="button" onClick={() => setDfShowPass(v => !v)} title={dfShowPass ? "Ocultar" : "Mostrar"}
+                style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "var(--adm-text3)", display: "flex", padding: 4 }}>
+                {dfShowPass ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+            <p style={{ fontFamily: FB, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "4px 0 0" }}>
+              {dfHasPassword ? "Hay una contraseña guardada. Escribe una nueva solo si quieres cambiarla." : "Aún no hay contraseña guardada."}
+            </p>
+          </div>
+          <button
+            onClick={saveDelifast}
+            disabled={dfSaving}
+            style={{ width: "100%", padding: 10, background: GOLD, color: "white", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}
+          >
+            {dfSaving ? "Guardando..." : "Guardar credenciales de Delifast"}
+          </button>
+        </div>
+      )}
 
       {/* ── Color del local ── */}
       <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: "20px", marginBottom: 16, boxShadow: "var(--adm-card-shadow, none)" }}>
