@@ -85,10 +85,11 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
       menú): reloj · «Tiempos» · 🛵 Delivery 45' · 🛍 Retiro 20' · 👤 Repartidor 15' (en tablet sin la palabra
       «Tiempos»).
     - **Nombres**: **Delivery**, **Retiro** y **Despacho** (Despacho = el tiempo del repartidor, `waitTimeDriver`).
-    - **Celular (decidido por el dueño): franja arriba de todo**, como primera cosa de la pantalla (antes de las
-      pestañas Todos/Pedidos/Mesas), dividida en 3: cada parte dice el nombre (DELIVERY / RETIRO / DESPACHO, con su
-      ícono) y debajo el tiempo con una flechita (p. ej. «45 min ⌄»). **Se cambia ahí mismo**: al tocar cualquiera
-      de los tres se abre directo su select (sin botón «Cambiar»).
+    - **Celular (decidido por el dueño): franja minimal de una sola línea arriba de todo** (antes de las pestañas
+      Todos/Pedidos/Mesas), 34 px de alto, fondo `#FAF9F7`, centrada y sin íconos: «Delivery **45'** ⌄  Retiro
+      **20'** ⌄  Despacho **15'** ⌄» (nombre en gris, minutos en negrita, flechita chica). **Se cambia ahí mismo**:
+      al tocar cualquiera de los tres se abre directo su select (sin botón «Cambiar»).
+      Descartado: franja alta en 3 columnas con íconos (muy cargada).
     - Computador y tablet: el chip de la izquierda abre un cuadro chico con un select por cada tiempo (5 a 90 min,
       de 5 en 5), con ícono y una línea que explica cada uno.
     - **Se guarda al tiro** al elegir (aviso «Delivery: 55 min · guardado»), solo para esa sucursal.

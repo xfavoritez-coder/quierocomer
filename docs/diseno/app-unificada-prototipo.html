@@ -578,16 +578,14 @@ button.prow:hover{background:#FAF9F7}
 @media(max-width:1200px){.pbar .tchip .tlb{display:none}.pbar .tchip{gap:6px;padding:0 9px}}
 .tstrip{display:none}
 @media(max-width:760px){.pbar .tchip{display:none}
- .tstrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;background:#fff;border-bottom:1px solid var(--pline)}
- .tcell{position:relative;display:flex;flex-direction:column;justify-content:center;gap:1px;height:50px;padding:0 12px;border-left:1px solid var(--line)}
- .tcell:first-child{border-left:0}
- .tcell small{display:flex;align-items:center;gap:5px;font:600 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
- .tcell small svg.i{width:13px;height:13px}
- .tcell b{display:flex;align-items:center;gap:3px;font:700 15px Inter;color:var(--ink)}
- .tcell b svg.i{width:14px;height:14px;color:var(--amber-press);transform:rotate(90deg)}
- .tcell select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
- .tcell:active{background:var(--amber-tint2)}
- .tcell:focus-within{box-shadow:inset 0 -2px 0 var(--amber)}}
+ .tstrip{display:flex;align-items:center;justify-content:center;gap:18px;flex:none;height:34px;padding:0 12px;background:#FAF9F7;border-bottom:1px solid var(--line)}
+ .tcell{position:relative;display:inline-flex;align-items:baseline;gap:5px;font-size:12.5px;color:var(--ink3);white-space:nowrap}
+ .tcell small{display:none}
+ .tcell .tn{font-weight:500}
+ .tcell b{display:inline-flex;align-items:center;gap:1px;font:600 12.5px Inter;color:var(--ink)}
+ .tcell b svg.i{width:12px;height:12px;color:var(--mute);transform:rotate(90deg)}
+ .tcell select{position:absolute;inset:-8px -6px;width:calc(100% + 12px);height:calc(100% + 16px);opacity:0;cursor:pointer;font-size:16px}
+ .tcell:focus-within b{color:var(--amber-press)}}
 </style>
 
 <div class="app" id="app">
@@ -1240,7 +1238,7 @@ function tchip(){if(!can('pos-tiempos')||S.branch.startsWith('Todas'))return'';c
 const TLBL={Delivery:'Delivery',Retiro:'Retiro',Repartidor:'Despacho'};
 const TOPTS=[5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90];
 function tstrip(){if(!can('pos-tiempos')||S.branch.startsWith('Todas'))return'';
- return `<div class="tstrip" role="group" aria-label="Tiempos de entrega de ${esc(S.branch)}">${TIMES.map(([k,icn])=>`<label class="tcell"><small>${ic(icn)}${TLBL[k]}</small><b>${S.times[k]} min${ic('chev')}</b><select data-time="${k}" aria-label="${TLBL[k]}">${TOPTS.map(x=>`<option value="${x}" ${x===S.times[k]?'selected':''}>${x} min</option>`).join('')}</select></label>`).join('')}</div>`}
+ return `<div class="tstrip" role="group" aria-label="Tiempos de entrega de ${esc(S.branch)}">${TIMES.map(([k,icn])=>`<label class="tcell"><span class="tn">${TLBL[k]}</span><b>${S.times[k]}'${ic('chev')}</b><select data-time="${k}" aria-label="${TLBL[k]}">${TOPTS.map(x=>`<option value="${x}" ${x===S.times[k]?'selected':''}>${x} min</option>`).join('')}</select></label>`).join('')}</div>`}
 function refreshTimes(){document.querySelectorAll('.tchip').forEach(c=>c.outerHTML=tchip());document.querySelectorAll('.tstrip').forEach(c=>c.outerHTML=tstrip())}
 function openTimes(btn){const opts=[5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90];
  place(btn,`<div class="tfly"><div class="t2">Tiempos de entrega</div><div class="d2">${esc(S.branch)} · los ven tus clientes al pedir</div>${TIMES.map(([k,icn,d])=>`<div class="trow"><span class="ti">${ic(icn)}</span><div><b>${TLBL[k]}</b><small>${d}</small></div><select data-time="${k}" aria-label="${TLBL[k]}">${opts.map(x=>`<option value="${x}" ${x===S.times[k]?'selected':''}>${x} min</option>`).join('')}</select></div>`).join('')}<div class="fnote">Se guarda al tiro, solo para esta sucursal.</div></div>`);
