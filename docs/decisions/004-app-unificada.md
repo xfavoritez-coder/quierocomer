@@ -1204,6 +1204,85 @@ Capturas (escritorio y celular): `docs/diseno/capturas/inventario-{stock,insumo,
 - Con varias sucursales, cada una descuenta de su bodega (la bodega puede ser compartida).
 - **Plan:** solo Evolución y Expande. En el plan Inicial, la vitrina de Inventario.
 
+## Inventario v55: cómo se calcula «Alcanza», barra con lo que queda y mejoras del recetario Kojo · Horus
+Ajustes pedidos por el dueño sobre el prototipo v54. Reemplazan lo anterior donde no coincida.
+
+**«Alcanza N días»: de dónde sale el dato (regla para construirlo)**
+- **Consumo de cada insumo:** se suman sus `MovimientoInsumo` de salida de los **últimos 14 días** (tipos `venta`, `produccion` y `merma`). Las compras, los ingresos y los ajustes por conteo **no** cuentan, porque no son consumo.
+- **Promedio:** se divide por los **días abiertos** de esas 2 semanas. Un día abierto es un día con al menos una venta, así que los lunes cerrados no bajan el promedio. Ejemplo: palta, 141 un en 12 días abiertos = 12 un al día.
+- **Peso de cada día de la semana:** con el mismo historial se calcula cuánto se usa cada día comparado con el promedio. En el ejemplo, el viernes es 1,15× y el sábado 1,34×.
+- **Proyección:** desde hoy se resta día a día lo que se espera usar, con el peso de cada día. Los días que el local no abre restan 0. «Alcanza» es la cantidad de días completos que cubre el stock actual. Así, «alcanza 2 días» un viernes es más exacto que dividir stock ÷ promedio, porque el sábado se vende más.
+- **Sin historial suficiente:** si el insumo lleva **menos de 7 días** descontándose (recién se le puso receta o es nuevo), no se muestra un número. Aparece «— · sin datos aún» y en el panel: «Todavía no se puede calcular. Lleva 4 días descontándose; desde el día 7 verás para cuántos días te alcanza».
+- **Preparaciones:** su consumo son las ventas de los platos que la usan. Los insumos de una preparación se consumen cuando se produce (`produccion`).
+- **Sin receta no hay dato:** el número depende de que los platos tengan receta. Por eso existe la pestaña «Por revisar».
+- **Se calcula en el servidor** una vez al día (y al registrar una compra o un conteo), y se guarda en el insumo (`consumoDiario`, `pesosDia[7]`, `diasHistorial`). La lista no recalcula 14 días de movimientos cada vez que se abre.
+- Las alertas usan el mismo número: «Se acaban en 2 días», el aviso de Inicio y «Avisar cuando un insumo alcance para menos de 2 días».
+
+**Barra de stock: ahora dice cuánto queda**
+- Sobre la barra va «**Quedan 14 un**», en rojo si está bajo el mínimo, y a la derecha «mín. 20». La raya sigue marcando el mínimo.
+- A la derecha de la fila, en grande: «**1 día** · alcanza» (rojo si son 2 días o menos), «Hoy · se acaba» o «— · sin datos aún».
+- En el celular, la barra con su texto baja a su propia línea, a todo el ancho.
+
+**Panel del insumo: «¿Para cuántos días alcanza?»**
+- Gráfico chico de barras con lo usado cada día de los últimos 14 días. Los días cerrados aparecen como una raya gris. Tiene una línea punteada con el promedio («12 un/día»). Al pasar el mouse por una barra se ve el día y la cantidad.
+- Frase que explica la cuenta: «En las últimas 2 semanas usaste 141 un en 12 días abiertos: 12 un al día en promedio. Hay 14 un y el viernes y sábado se usa más, así que alcanza **solo para hoy**». Las variantes son «hasta mañana» o «hasta el dom 6 dic».
+- Nota: «Cuenta las ventas (según las recetas), las producciones y las mermas. Las compras y los ajustes no cambian el promedio».
+- El 4.º cuadro pasa a ser **Costo real** (con lo que se aprovecha).
+
+**Tomado del recetario Kojo · Horus (lo mejor, adaptado a la app)**
+- **Unidad de compra y lo que se aprovecha.** Cada insumo tiene la sección «Cómo lo compras»:
+  - «Lo compras por: Caja de 18 un · $16.200», o «Saco de 5 kg», «Bidón de 5 L», «Paquete de 50 un».
+  - «Se aprovecha: 85% · después de pelar», con lo que sale el «Costo real para recetas: $1.412/kg».
+  - «Último precio: hace 3 días»; en rojo si tiene más de 60 días («revisa si subió») o si falta el precio.
+  - En «Datos del insumo» se editan «Lo compras por», «¿Cuánto trae?» y «Se aprovecha (%)».
+  - En el recetario estas eran las «Unidades de uso» y el «kg limpio».
+- **El costo de las recetas usa el costo real** (precio ÷ % aprovechable), igual que el recetario.
+- **Preparaciones dentro de preparaciones** (sub-recetas anidadas): el hummus lleva garbanzos cocidos y salsa tahini. El costo se calcula en cadena. La lista lo marca con «usa otra preparación». El buscador no deja agregar una preparación que ya usa a la que se está editando (evita vueltas infinitas).
+- **Tabla de ingredientes con total al pie:**
+  - Cada línea muestra el costo por unidad bajo el nombre («$4.200/kg», o «Preparación · $3.025/L»), la cantidad y el subtotal.
+  - Al pie, «**Costo por porción $2.690**» (o «Costo de la tanda»).
+  - Un insumo sin precio dice «sin precio» en rojo, y arriba aparece el aviso «Un insumo no tiene precio: el costo real es más alto».
+- **Buscador para agregar ingredientes** (reemplaza el botón):
+  - Se escribe «gar» y aparecen Garbanzos secos (etiqueta gris «Insumo») y Garbanzos cocidos (etiqueta crema «Preparación»), cada uno con su costo por unidad.
+  - Un clic lo agrega con una cantidad por defecto (1 un, 100 g o 50 ml).
+  - Si no existe, ofrece «Crear "…"».
+  - La ✕ quita la línea.
+- **Para llevar (el «Delivery» del recetario):**
+  - Nueva sección en la receta con los envases que se suman (envase kraft, cubiertos, bolsa), con su propio buscador (solo de la familia Envases) y el total «Envases $560».
+  - Abajo, «Costo para llevar · $3.250» con la pastilla de margen.
+  - Se descuentan solo en pedidos para llevar, Tienda online y delivery.
+  - Los envases son insumos normales del Stock (familia Envases), así que también avisan cuando se acaban.
+- **Agrupado por categoría:** la pestaña Platos agrupa por las categorías de Mi carta (Bowls 2, Burgers 1, Wraps 1…), como el recetario agrupaba por local y categoría.
+- **Pestaña «Por revisar»** (la de «Revisar» del recetario):
+  - Reemplaza los filtros «Sin receta» y «Bajo la meta». El contador se pone rojo si hay algo.
+  - Junta todo lo que hace que los costos o el descuento no sean confiables:
+    - Insumo sin precio («Sésamo: no tiene precio. Bowl teriyaki muestra un costo más bajo de lo real»).
+    - Precio viejo («Tahini: el último precio es de hace 75 días»).
+    - Plato sin receta.
+    - Plato con margen bajo la meta.
+  - Cada fila lleva una etiqueta (Insumo gris, Plato crema) y abre directo el insumo en Stock o la receta.
+  - Se limpia sola. Si no queda nada, muestra «Todo en orden».
+- **No se tomó del recetario:**
+  - La edición directa dentro de la tabla (aquí se edita en el panel, como en el resto de la app).
+  - Los encabezados ordenables.
+  - La meta como «costo %» (aquí se usa margen, que ya aprobó el dueño: meta de margen 70% = costo 30%).
+  - Varios rendimientos por receta (una preparación tiene una sola unidad; se puede sumar después si hace falta).
+
+**Direcciones nuevas o cambiadas:**
+- `/inventario/recetas?pestana=por-revisar` (las direcciones viejas `?ver=sin-receta|bajo-meta` llevan ahí).
+- Desde «Por revisar», un insumo abre `/inventario/stock/<insumo>`.
+- «Editar receta» de una preparación en Stock abre `/inventario/recetas/preparaciones/<slug>`.
+
+**Para construirlo (además de lo del v54):**
+- En `Insumo`:
+  - `unidadCompra` y `cantidadPorCompra`. Ya existe `rendimiento`: usarlo como % aprovechable en el costo.
+  - `fechaUltimoPrecio`, que sale de la última `CompraLinea`.
+- En `RecetaLinea`, un `tipo` que distinga `ingrediente` de `envase`.
+- `Preparacion` puede llevar otras preparaciones, con un control de ciclos al guardar.
+- Un trabajo diario que calcula el consumo, los pesos por día y «alcanza» por insumo.
+
+Capturas nuevas (escritorio y celular): `inventario-recetas-por-revisar-*`, `inventario-insumo-sin-precio-*`, `inventario-insumo-sin-datos-*`, `inventario-preparacion-anidada-*`, `inventario-receta-buscador-*`. También se actualizaron las de stock, insumo y receta.
+
 ## Nombres reales y comportamiento del menú (corrección)
 - Los nombres del menú son los acordados, sin inventar otros: la sección se llama **Clientes** (no «Todos los
   clientes») y **Mi carta** (no «Productos»). **Reportes** es una sección grande.

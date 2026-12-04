@@ -1170,12 +1170,46 @@ button.prow:hover{background:#FAF9F7}
 .stp{display:flex;align-items:center;border:1px solid var(--pline);border-radius:12px;overflow:hidden}.stp button{width:40px;height:40px;font-size:18px;color:var(--ink2)}.stp button:hover{background:#F5F4F1}.stp b{min-width:36px;text-align:center;font-size:16px}
 .pqres{margin-top:12px;background:#F0FDF4;border-radius:10px;padding:10px 12px;font-size:13.5px;color:#166534}.pqres small{color:#4B7A5A}
 @media(max-width:600px){
- .irow{gap:12px;padding:12px 14px;flex-wrap:wrap}.ibar{order:5;width:auto;flex:1 1 100%;margin-left:52px}.iq{width:auto}
+ .irow{gap:12px;padding:12px 14px;flex-wrap:wrap}.iq{width:auto}
  .rrow{flex-wrap:nowrap}.rrow .rcst{display:none}.rmg{width:auto}
  .irow[data-pcard] .rcst{width:auto}
  .istat{grid-template-columns:1fr 1fr}.istat.s3{grid-template-columns:1fr 1fr 1fr}.istat.s3 b{font-size:14px}
  .rlh{display:none}.rln{grid-template-columns:28px minmax(0,1fr) 88px 24px}.rln .icst{display:none}
 }
+/* v55: barra con lo que queda, cálculo de «alcanza», compra y recetas */
+.ibw{width:190px;flex:none}.ibl{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:5px}.ibl b{font-size:12.5px;font-weight:600;color:var(--ink2);white-space:nowrap}.ibl small{font-size:11.5px;color:var(--ink3);white-space:nowrap}
+.ibw .ibar{width:100%}
+.iq{width:78px}.iq b{font-size:14.5px}
+.ich{position:relative;display:flex;align-items:flex-end;gap:4px;height:72px;margin-top:4px;border-bottom:1px solid #E7E5E0}
+.ich i{flex:1;background:#F4C58C;border-radius:4px 4px 0 0;min-height:3px}.ich i:hover{background:#E9A55A}.ich i.c{height:3px;background:#E7E5E0}
+.ich .avg{position:absolute;left:0;right:0;border-top:1.5px dashed #78716C;pointer-events:none}.ich .avg em{position:absolute;right:0;bottom:3px;font-style:normal;font-size:11px;font-weight:600;color:var(--ink2);background:rgba(255,255,255,.85);padding:0 4px;border-radius:4px}
+.ichx{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink3);margin-top:4px}
+.icalc{margin-top:12px;background:#FAF9F7;border:1px solid #EFEDE8;border-radius:12px;padding:11px 13px;font-size:13.5px;line-height:1.5;color:var(--ink2)}.icalc b{color:var(--ink)}.icalc b.dn{color:#B91C1C}
+.rgh{font-size:13px;font-weight:700;color:var(--ink2);margin:16px 2px 6px}.rgh small{font-weight:600;color:var(--ink3);margin-left:4px}.rgh:first-of-type{margin-top:4px}
+.cn.al{background:#FEE2E2!important;color:#B91C1C!important}
+.rvk{flex:none;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:99px;background:#F3F1EC;color:var(--ink2)}.rvk.p{background:var(--amber-tint2);color:#7A4100}
+.irow>.rvk{width:68px;text-align:center}
+.rvok{padding:22px 16px;text-align:center}.rvok b{display:block;font-size:15px}.rvok small{color:var(--ink3)}
+.rnm small{color:var(--ink3);font-weight:500}.rnm small .rk{font-style:normal;color:#9A5200;font-weight:600}
+.rtot{display:flex;justify-content:space-between;align-items:center;padding:10px 32px 2px 36px;font-size:13.5px;font-weight:700;color:var(--ink)}
+.rpk{position:relative;margin-top:10px}.rpk .psearch{width:100%;max-width:none}
+.rpq{border:0;outline:0;background:none;font:inherit;font-size:14px;flex:1;min-width:0;color:var(--ink);box-shadow:none;padding:0}
+.rpl{margin-top:6px;border:1px solid var(--pline);border-radius:12px;background:#fff;box-shadow:0 8px 24px rgba(41,37,36,.08);padding:4px;overflow:hidden}
+.rpo{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:9px;text-align:left}.rpo:hover{background:#F7F6F3}.rpo b{flex:1;min-width:0;font-size:13.5px}.rpo small{font-size:12px;color:var(--ink3)}
+@media(max-width:600px){
+ .ibw{order:5;width:auto;flex:1 1 100%;margin-left:52px}.iq{width:auto}
+ .irow>.rvk{width:auto}
+ .rtot{padding:10px 32px 2px 36px}
+ .rpo small{display:none}
+}
+.ibw,.ibw .ibar{display:block}.pes h4 small.cmu{font-family:inherit;font-weight:500;font-size:12px}
+.pes .rpk .psearch{display:flex!important;align-items:center;gap:8px;height:44px;margin:0!important;padding:0 12px;width:100%!important;max-width:none;font-size:14px;font-weight:400}
+.pes .rpk .rpq{border:0!important;padding:0!important;box-shadow:none!important;width:auto;background:none;height:auto}
+.pes .rnm small,.pes .rnm small .rk{font-family:var(--font,inherit)!important;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pes .rnm small{font-family:inherit!important}
+.pes .rnm small .rk{display:inline!important;overflow:visible!important;color:#9A5200;font-weight:600}
+.pes .rnm small{display:block!important}
+.rpl{display:block!important}.rpl[hidden]{display:none!important}.rpo b{font-weight:600}.rpo small{font-family:var(--mono)}
 </style>
 
 <div class="app" id="app">
@@ -2205,93 +2239,126 @@ function openHH(i){const nw=i==='new',h0=nw?{n:'',dd:[],a:'17:00',b:'20:00',k:'p
  ${nw?'':`<div class="pes pdz"><button class="btn gh sm" data-a="hdup">Duplicar</button><button class="btn gh sm dz" data-a="hdel">Eliminar horario</button></div>`}
  </div><div class="pef"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pri" data-a="hsave">${nw?'Crear horario':'Guardar'}</button></div></div>`;$('ov').hidden=false;$('ov').classList.add('ovp')}
 function reopenEd(){if(S.page==='modif'&&S.mopen!=null)openMod(S.mopen);if(S.page==='ofertas'&&S.oopen!=null)openOfer(S.oopen);if(S.page==='cartahor'&&S.hopen!=null)openHH(S.hopen)}
-// ── Inventario: stock, preparaciones y recetas (v54) ──
+// ── Inventario: stock, preparaciones y recetas (v54) · v55 ──
 // Insumos de Bodega. u = unidad base, pr = precio por unidad base (último de compra), uso = consumo diario promedio
-const INS={quinoa:{n:'Quinoa',f:'Granos',u:'kg',st:6.2,min:5,pr:4200,uso:1.6,col:'#E8DCC0'},
- palta:{n:'Palta Hass',f:'Verduras y frutas',u:'un',st:14,min:20,pr:900,uso:12,col:'#A9C08A',crit:1},
+const INS={quinoa:{n:'Quinoa',f:'Granos',u:'kg',st:6.2,min:5,pr:4200,uso:1.6,col:'#E8DCC0',uc:'Saco',cx:5},
+ palta:{n:'Palta Hass',f:'Verduras y frutas',u:'un',st:14,min:20,pr:900,uso:12,col:'#A9C08A',crit:1,uc:'Caja',cx:18},
  tofu:{n:'Tofu firme',f:'Proteínas',u:'kg',st:2.4,min:4,pr:6500,uso:1.3,col:'#EFE9DA',crit:1},
  tempeh:{n:'Tempeh',f:'Proteínas',u:'kg',st:3.1,min:1.5,pr:14000,uso:.7,col:'#D9C29C'},
  garbs:{n:'Garbanzos secos',f:'Legumbres',u:'kg',st:8,min:3,pr:2200,uso:.5,col:'#E3C99A'},
  lentejas:{n:'Lentejas',f:'Legumbres',u:'kg',st:9,min:4,pr:2000,uso:.8,col:'#B99470'},
  hojas:{n:'Mix de hojas',f:'Verduras y frutas',u:'kg',st:1.8,min:1.5,pr:6000,uso:.6,col:'#9DBF7E',venc:'vence mañana'},
- zan:{n:'Zanahoria y betarraga',f:'Verduras y frutas',u:'kg',st:7,min:3,pr:1200,uso:1.6,col:'#E59866'},
+ zan:{n:'Zanahoria y betarraga',f:'Verduras y frutas',u:'kg',st:7,min:3,pr:1200,uso:1.6,col:'#E59866',rend:.85,rn:'después de pelar'},
  semillas:{n:'Semillas de zapallo',f:'Abarrotes',u:'kg',st:1.2,min:.5,pr:14000,uso:.12,col:'#A8B57C'},
- aceite:{n:'Aceite de oliva',f:'Abarrotes',u:'L',st:4,min:2,pr:8000,uso:.5,col:'#D8C36A'},
- tahini:{n:'Tahini',f:'Abarrotes',u:'kg',st:1.1,min:1,pr:12000,uso:.2,col:'#D4B483'},
+ aceite:{n:'Aceite de oliva',f:'Abarrotes',u:'L',st:4,min:2,pr:8000,uso:.5,col:'#D8C36A',uc:'Bidón',cx:5},
+ tahini:{n:'Tahini',f:'Abarrotes',u:'kg',st:1.1,min:1,pr:12000,uso:.2,col:'#D4B483',pf:75},
  limon:{n:'Limón',f:'Verduras y frutas',u:'kg',st:3,min:2,pr:1500,uso:.4,col:'#EAD96B'},
  soya:{n:'Salsa de soya',f:'Abarrotes',u:'L',st:2.5,min:1,pr:4500,uso:.3,col:'#8C5A3C'},
- pan:{n:'Pan brioche vegano',f:'Panadería',u:'un',st:40,min:24,pr:650,uso:13,col:'#D9A86C',venc:'vence 6 dic'},
+ pan:{n:'Pan brioche vegano',f:'Panadería',u:'un',st:58,min:24,pr:650,uso:13,col:'#D9A86C',venc:'vence 6 dic'},
  papas:{n:'Papas',f:'Verduras y frutas',u:'kg',st:15,min:10,pr:1900,uso:2.6,col:'#E6CF95'},
  queso:{n:'Queso vegano',f:'Lácteos vegetales',u:'kg',st:.8,min:1,pr:16000,uso:.2,col:'#F0D98C'},
- tomate:{n:'Lechuga y tomate',f:'Verduras y frutas',u:'kg',st:2.5,min:2,pr:2500,uso:.7,col:'#D9735B'},
+ tomate:{n:'Lechuga y tomate',f:'Verduras y frutas',u:'kg',st:2.5,min:2,pr:2500,uso:.7,col:'#D9735B',rend:.9,rn:'después de limpiar'},
  arroz:{n:'Arroz basmati',f:'Granos',u:'kg',st:22,min:10,pr:2600,uso:1.2,col:'#EFE7D4'},
- edamame:{n:'Edamame',f:'Congelados',u:'kg',st:2,min:1,pr:9000,uso:.4,col:'#8DB36B'},
+ edamame:{n:'Edamame',f:'Congelados',u:'kg',st:2,min:1,pr:9000,uso:.4,col:'#8DB36B',h:4},
  avena:{n:'Avena',f:'Granos',u:'kg',st:5,min:2,pr:3000,uso:.2,col:'#E2D3B0'},
  cacao:{n:'Cacao amargo',f:'Abarrotes',u:'kg',st:1.5,min:.5,pr:11000,uso:.05,col:'#7B5A44'},
- kombucha:{n:'Kombucha botella 330 ml',f:'Bebidas',u:'un',st:46,min:24,pr:1100,uso:10,col:'#F0D9A0'}};
+ kombucha:{n:'Kombucha botella 330 ml',f:'Bebidas',u:'un',st:46,min:24,pr:1100,uso:10,col:'#F0D9A0',uc:'Caja',cx:12},
+ sesamo:{n:'Sésamo',f:'Abarrotes',u:'kg',st:.6,min:.3,pr:0,uso:.06,col:'#E9DDB8'},
+ envase:{n:'Envase kraft con tapa',f:'Envases',u:'un',st:180,min:100,pr:320,uso:26,col:'#C9A27A',uc:'Paquete',cx:50},
+ bolsa:{n:'Bolsa de papel',f:'Envases',u:'un',st:140,min:100,pr:150,uso:22,col:'#D8BC94',uc:'Paquete',cx:100},
+ cubiertos:{n:'Cubiertos de madera',f:'Envases',u:'un',st:300,min:150,pr:90,uso:18,col:'#E3CBA4',uc:'Caja',cx:500}};
 // Preparaciones (sub-recetas): se producen por tanda (rinde), descuentan sus insumos y suman su propio stock
-const PREP={garbc:{n:'Garbanzos cocidos',u:'kg',st:3.2,rinde:2.5,uso:1,col:'#E9D3A8',l:[['garbs',1000,'g']]},
- tahs:{n:'Salsa tahini',u:'L',st:1.4,rinde:2,uso:.4,col:'#E4CFA3',l:[['tahini',400,'g'],['limon',300,'g'],['aceite',100,'ml']]},
- hamb:{n:'Hamburguesa de lentejas',u:'un',st:34,rinde:20,uso:11,col:'#A97E5B',l:[['lentejas',1500,'g'],['avena',500,'g'],['aceite',60,'ml']]},
- teri:{n:'Salsa teriyaki',u:'L',st:.9,rinde:1.5,uso:.3,col:'#9A6646',l:[['soya',600,'ml'],['limon',100,'g']]},
+const PREP={garbc:{n:'Garbanzos cocidos',u:'kg',st:4.6,rinde:2.5,uso:1,col:'#E9D3A8',l:[['garbs',1000,'g']]},
+ tahs:{n:'Salsa tahini',u:'L',st:2.2,rinde:2,uso:.4,col:'#E4CFA3',l:[['tahini',400,'g'],['limon',300,'g'],['aceite',100,'ml']]},
+ hamb:{n:'Hamburguesa de lentejas',u:'un',st:52,rinde:20,uso:11,col:'#A97E5B',l:[['lentejas',1500,'g'],['avena',500,'g'],['aceite',60,'ml']]},
+ teri:{n:'Salsa teriyaki',u:'L',st:1.4,rinde:1.5,uso:.3,col:'#9A6646',l:[['soya',600,'ml'],['limon',100,'g']]},
  mayo:{n:'Mayo vegana',u:'L',st:1.1,rinde:1,uso:.25,col:'#F3E7B5',l:[['aceite',700,'ml'],['limon',50,'g']]},
- brownie:{n:'Brownie vegano (bandeja)',u:'un',st:14,rinde:16,uso:4,col:'#6E4B36',l:[['cacao',300,'g'],['avena',400,'g'],['aceite',200,'ml']]}};
+hummus:{n:'Hummus',u:'kg',st:1.6,rinde:1,uso:.3,col:'#DCC69A',l:[['garbc',800,'g'],['tahs',150,'ml'],['limon',50,'g'],['aceite',40,'ml']]},
+ brownie:{n:'Brownie vegano (bandeja)',u:'un',st:22,rinde:16,uso:4,col:'#6E4B36',l:[['cacao',300,'g'],['avena',400,'g'],['aceite',200,'ml']]}};
 // Receta de cada producto de Mi carta (mismo orden que PROD). m: rec = con receta · tal = se vende tal cual · no = no descuenta · '' = sin receta
-const RCP=[{m:'rec',l:[['quinoa',150,'g'],['palta',.5,'un'],['garbc',100,'g'],['tofu',80,'g'],['tahs',40,'ml'],['hojas',60,'g'],['zan',120,'g'],['semillas',15,'g'],['aceite',10,'ml']],mods:[['Tamaño','Grande','quinoa',60,'g'],['Proteína extra','Tofu','tofu',100,'g'],['Proteína extra','Tempeh','tempeh',100,'g']]},
- {m:'rec',l:[['tempeh',150,'g'],['arroz',150,'g'],['teri',50,'ml'],['edamame',60,'g'],['palta',.5,'un']],mods:[['Tamaño','Grande','arroz',60,'g']]},
- {m:'rec',l:[['hamb',1,'un'],['pan',1,'un'],['mayo',30,'ml'],['tomate',80,'g'],['papas',200,'g'],['aceite',40,'ml'],['queso',25,'g']],mods:[['Salsas','Tahini','tahs',30,'ml'],['Punto del pan','Sin pan','pan',-1,'un']]},
+const RCP=[{m:'rec',l:[['quinoa',150,'g'],['palta',.5,'un'],['garbc',100,'g'],['tofu',80,'g'],['tahs',40,'ml'],['hojas',60,'g'],['zan',120,'g'],['semillas',15,'g'],['aceite',10,'ml'],['hummus',40,'g']],pk:[['envase',1,'un'],['cubiertos',1,'un'],['bolsa',1,'un']],mods:[['Tamaño','Grande','quinoa',60,'g'],['Proteína extra','Tofu','tofu',100,'g'],['Proteína extra','Tempeh','tempeh',100,'g']]},
+ {m:'rec',l:[['tempeh',150,'g'],['arroz',150,'g'],['teri',50,'ml'],['edamame',60,'g'],['palta',.5,'un'],['sesamo',5,'g']],pk:[['envase',1,'un'],['cubiertos',1,'un'],['bolsa',1,'un']],mods:[['Tamaño','Grande','arroz',60,'g']]},
+ {m:'rec',l:[['hamb',1,'un'],['pan',1,'un'],['mayo',30,'ml'],['tomate',80,'g'],['papas',200,'g'],['aceite',40,'ml'],['queso',25,'g']],pk:[['envase',1,'un'],['bolsa',1,'un']],mods:[['Salsas','Tahini','tahs',30,'ml'],['Punto del pan','Sin pan','pan',-1,'un']]},
  {m:'',l:[],mods:[]},
  {m:'tal',l:[['kombucha',1,'un']],mods:[]},
  {m:'no',l:[],mods:[]},
- {m:'rec',l:[['brownie',1,'un']],mods:[]}];
+ {m:'rec',l:[['brownie',1,'un']],pk:[['bolsa',1,'un']],mods:[]}];
 const IMETA=70;// meta de margen (sobre el precio sin IVA)
 const iit=k=>INS[k]||PREP[k],isP=k=>!!PREP[k];
 const bq=(q,u)=>u==='g'||u==='ml'?q/1000:q;
-const ipr=k=>isP(k)?PREP[k].l.reduce((s,[r,q,u])=>s+bq(q,u)*ipr(r),0)/PREP[k].rinde:INS[k].pr;
+const ipr=k=>isP(k)?PREP[k].l.reduce((s,[r,q,u])=>s+bq(q,u)*ipr(r),0)/PREP[k].rinde:INS[k].pr/(INS[k].rend||1);
 const lcost=([r,q,u])=>Math.round(bq(q,u)*ipr(r));
 const rcost=i=>RCP[i].l.reduce((s,x)=>s+lcost(x),0);
+const pkcost=i=>(RCP[i].pk||[]).reduce((s,x)=>s+lcost(x),0);
 const rmar=i=>{const n=PROD[i][2]/1.19;return Math.round((1-rcost(i)/n)*100)};
 const mcls=m=>m>=IMETA?'hi':m>=60?'mid':'lo';
 const nf=(x,d=1)=>Number(x).toLocaleString('es-CL',{maximumFractionDigits:d});
 const fq=(q,u)=>u==='un'?(q===.5?'½':nf(q,2))+' un':nf(q,0)+' '+u;
 const fst=k=>{const x=iit(k);return nf(x.st)+' '+x.u};
-const idays=k=>{const x=iit(k);return Math.floor(x.st/x.uso)};
+// «Alcanza»: consumo de los últimos 14 días (ventas según receta + producciones + mermas), por día de la semana.
+// Proyecta hacia adelante restando lo que se usa cada día (lunes cerrado = 0). Con menos de 7 días de historial no se calcula.
+const HOY=new Date(2026,11,4),WD=[1.1,0,.8,.9,1,1.25,1.45],WM=6.5/6,IDN=['dom','lun','mar','mié','jue','vie','sáb'],MN=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n),fdt=d=>d.getDate()+' '+MN[d.getMonth()];
+const ineed=(k,d)=>iit(k).uso*WD[d.getDay()]/WM;
+const ihist=k=>{const s=[...k].reduce((a,c)=>a+c.charCodeAt(0),0);return Array.from({length:14},(_,j)=>{const d=addD(HOY,j-14),n=(Math.sin(s+j*1.7)+1)/2;return {d,v:ineed(k,d)*(.85+.3*n)}})};
+const idays=k=>{const x=iit(k);if((x.h||99)<7||!x.uso)return null;let s=x.st,d=0;while(d<60){const n=ineed(k,addD(HOY,d));if(s<n)break;s-=n;d++}return d};
+const iuntil=k=>{const d=idays(k);return d==null?'':d<1?'se acaba hoy':d===1?'solo para hoy':d===2?'hasta mañana':'hasta el '+IDN[addD(HOY,d-1).getDay()]+' '+fdt(addD(HOY,d-1))};
 const ilow=k=>{const x=iit(k);return x.min!=null&&x.st<x.min};
 const ithumb=(k,s)=>`<span class="ith${isP(k)?' pr':''}" style="background:${iit(k).col}${s?`;width:${s}px;height:${s}px`:''}"></span>`;
-const idTxt=d=>d<1?'Se acaba hoy':d===1?'Alcanza 1 día':'Alcanza '+d+' días';
-const iuses=k=>{const L=[];RCP.forEach((r,i)=>r.l.forEach(([x,q,u])=>{if(x===k)L.push([PROD[i][0],fq(q,u)+' por plato'])}));Object.entries(PREP).forEach(([pk,p])=>p.l.forEach(([x,q,u])=>{if(x===k)L.push([p.n,fq(q,u)+' por tanda','prep'])}));return L};
+const idTxt=d=>d==null?'Sin datos aún':d<1?'Se acaba hoy':d===1?'Alcanza 1 día':'Alcanza '+d+' días';
+const dsort=k=>{const d=idays(k);return d==null?999:d};
+const iuses=k=>{const L=[];RCP.forEach((r,i)=>r.l.forEach(([x,q,u])=>{if(x===k)L.push([PROD[i][0],fq(q,u)+' por plato'])}));RCP.forEach((r,i)=>(r.pk||[]).forEach(([x,q,u])=>{if(x===k)L.push([PROD[i][0],fq(q,u)+' por pedido para llevar'])}));Object.entries(PREP).forEach(([pk,p])=>p.l.forEach(([x,q,u])=>{if(x===k)L.push([p.n,fq(q,u)+' por tanda','prep'])}));return L};
 const rcanP=i=>{const r=RCP[i];if(!r.l.length)return null;let mn=1e9,lim=null;r.l.forEach(([x,q,u])=>{const n=Math.floor(iit(x).st/bq(q,u));if(n<mn){mn=n;lim=x}});return [mn,lim]};
 const ikeys=()=>[...Object.keys(INS),...Object.keys(PREP)];
 
 // ── Stock ──
+const ibarH=(k)=>{const x=iit(k),lw=ilow(k),top=Math.max(x.min||0,x.st)*1.25||1,pc=Math.min(100,x.st/top*100),mp=x.min?x.min/top*100:null;
+ return `<span class="ibw"><span class="ibl"><b class="${lw?'dn':''}">Quedan ${fst(k)}</b>${x.min?`<small>mín. ${nf(x.min)}</small>`:''}</span><span class="ibar${lw?' lo':''}"><i style="width:${pc}%"></i>${mp!=null?`<u style="left:${mp}%"></u>`:''}</span></span>`};
 function stockPage(){const v=S.sver||'todos',q=(S.sq||'').toLowerCase();
- const K=ikeys().filter(k=>(v==='todos'||(v==='bajo'?ilow(k):v==='prep'?isP(k):!isP(k)))&&(!q||iit(k).n.toLowerCase().includes(q))).sort((a,b)=>idays(a)-idays(b));
+ const K=ikeys().filter(k=>(v==='todos'||(v==='bajo'?ilow(k):v==='prep'?isP(k):!isP(k)))&&(!q||iit(k).n.toLowerCase().includes(q))).sort((a,b)=>dsort(a)-dsort(b));
  const val=Object.keys(INS).reduce((s,k)=>s+INS[k].st*INS[k].pr,0)+Object.keys(PREP).reduce((s,k)=>s+PREP[k].st*ipr(k),0);
- const nb=ikeys().filter(ilow).length,n2=ikeys().filter(k=>idays(k)<=2).length;
+ const nb=ikeys().filter(ilow).length,n2=ikeys().filter(k=>idays(k)!=null&&idays(k)<=2).length;
  return `<div class="cth"><div style="flex:1;min-width:0"><h1>Stock</h1><p class="lead" style="margin:0">Lo que tienes en bodega. Baja solo con cada venta, según las recetas.</p></div><button class="btn gh sm only-d" data-a="iajus">Ajustar por conteo</button><button class="btn pri sm" data-go="compras">${ic('plus')}Registrar compra</button></div>
  ${S.idesc===false?`<div class="ioff">${ic('box')}<span><b>El descuento automático está apagado.</b> Las ventas no bajan el stock.</span><button class="btn gh sm" data-a="idon">Activar</button></div>`:''}
  <div class="kc" style="margin-bottom:12px"><div class="k" style="--c:#7c3aed"><small>Valor en bodega</small><b>${fmt(Math.round(val/1000)*1000)}</b><em>con el último precio de compra</em></div><div class="k" style="--c:#dc2626"><small>Bajo el mínimo</small><b>${nb}</b><em>van a Por comprar</em></div><div class="k" style="--c:#DE7C00"><small>Se acaban en 2 días</small><b>${n2}</b><em>con lo que vendes</em></div></div>
  <div class="fbar cbar"><label class="psearch">${ic('search')}<input id="sq" placeholder="Buscar insumo o preparación…" value="${esc(S.sq||'')}"></label></div>
  <div class="ccats" style="margin-bottom:12px">${[['todos','Todo',ikeys().length],['bajo','Bajo el mínimo',nb],['insumos','Insumos',Object.keys(INS).length],['prep','Preparaciones',Object.keys(PREP).length]].map(([k,l,n])=>`<button class="ccat ${v===k?'on':''}" data-sver="${k}">${l} <span class="cn">${n}</span></button>`).join('')}</div>
- <div class="box2 ilist">${K.map(k=>{const x=iit(k),d=idays(k),lw=ilow(k),pc=Math.min(100,x.st/(Math.max(x.min||x.st,x.st)*1.25)*100),mp=x.min?Math.min(100,x.min/(Math.max(x.min,x.st)*1.25)*100):null;
+ <div class="box2 ilist">${K.map(k=>{const x=iit(k),d=idays(k);
   return `<button class="irow" data-iopen="${k}">${ithumb(k)}<span class="inm"><b>${x.n}</b><small>${isP(k)?'Preparación':x.f}${x.venc?` · <em class="iv">${x.venc}</em>`:''}</small></span>
-  <span class="ibar${lw?' lo':''}"><i style="width:${pc}%"></i>${mp!=null?`<u style="left:${mp}%"></u>`:''}</span><span class="iq"><b class="mono">${fst(k)}</b><small class="${d<=2?'dn':''}">${idTxt(d)}</small></span>${ic('chev')}</button>`}).join('')||'<div class="cmu" style="padding:16px">No encontramos nada con ese nombre.</div>'}</div>
- <p class="phint">Ordenado por lo que se acaba primero. La raya en cada barra es el stock mínimo. «Alcanza» se calcula con lo que vendiste las últimas 2 semanas.</p>`}
+  ${ibarH(k)}<span class="iq">${d==null?'<b class="cmu">—</b><small>sin datos aún</small>':d<1?'<b class="dn">Hoy</b><small class="dn">se acaba</small>':`<b class="${d<=2?'dn':''}">${d} ${d===1?'día':'días'}</b><small>alcanza</small>`}</span>${ic('chev')}</button>`}).join('')||'<div class="cmu" style="padding:16px">No encontramos nada con ese nombre.</div>'}</div>
+ <p class="phint">Ordenado por lo que se acaba primero. La raya en la barra es el stock mínimo. «Alcanza» = lo que queda, descontando día a día lo que usas según las ventas de las últimas 2 semanas.</p>`}
 const IMOV=k=>{const x=iit(k),us=iuses(k),u=x.u,r=RCP.findIndex(rr=>rr.l.some(l=>l[0]===k)),L=[];
  if(r>=0){const ln=RCP[r].l.find(l=>l[0]===k),b=bq(ln[1],ln[2]);L.push(['hoy 13:42','Venta',`${PROD[r][0]} ×2 · Mesa 4`,-2*b]);L.push(['hoy 12:58','Venta',`${PROD[r][0]} ×1 · Tienda online #1043`,-b])}
- else if(us.length){const p=Object.values(PREP).find(p=>p.l.some(l=>l[0]===k)),ln=p.l.find(l=>l[0]===k);L.push(['hoy 10:15','Producción',`${p.n} · 1 tanda`,-bq(ln[1],ln[2])])}
+ else if(us.length){const p=Object.values(PREP).find(p=>p.l.some(l=>l[0]===k));if(p){const ln=p.l.find(l=>l[0]===k);L.push(['hoy 10:15','Producción',`${p.n} · 1 tanda`,-bq(ln[1],ln[2])])}else L.push(['hoy 12:58','Venta','Para llevar · Tienda online #1043',-1])}
  if(isP(k))L.push(['hoy 10:15','Producción','1 tanda',x.rinde]);else L.push(['hoy 09:05','Compra','Distribuidora Verde · Factura 10293',Math.round(x.min*1.5*10)/10]);
  L.push(['ayer 22:40','Ajuste por conteo','Conteo físico',x.u==='un'?-1:-Math.round(x.uso*.05*100)/100]);return L};
+// Gráfico chico: lo que se usó cada día (14 días). Lunes = cerrado.
+const ichart=k=>{const H=ihist(k),u=iit(k).u,mx=Math.max(...H.map(h=>h.v)),av=iit(k).uso;
+ return `<div class="ich" role="img" aria-label="Consumo diario de los últimos 14 días">${H.map(h=>h.v?`<i style="height:${Math.max(4,h.v/mx*100)}%" title="${IDN[h.d.getDay()]} ${fdt(h.d)} · ${nf(h.v,u==='un'?0:1)} ${u}"></i>`:`<i class="c" title="${IDN[h.d.getDay()]} ${fdt(h.d)} · cerrado"></i>`).join('')}<span class="avg" style="bottom:${av/mx*100}%"><em>${nf(av,u==='un'?0:1)} ${u}/día</em></span></div><div class="ichx"><span>${fdt(H[0].d)}</span><span>ayer</span></div>`};
+function icalc(k){const x=iit(k),d=idays(k),u=x.u,dd=u==='un'?0:1;
+ if(d==null)return `<div class="pes"><h4>¿Para cuántos días alcanza?</h4><div class="icalc"><b>Todavía no se puede calcular.</b> Lleva ${x.h} días descontándose con las ventas; desde el día 7 verás para cuántos días te alcanza.</div></div>`;
+ const H=ihist(k),tot=H.reduce((s,h)=>s+h.v,0),ab=H.filter(h=>h.v).length;
+ return `<div class="pes"><h4>¿Para cuántos días alcanza?</h4>${ichart(k)}
+ <div class="icalc">En las últimas 2 semanas usaste <b>${nf(tot,dd)} ${u}</b> en ${ab} días abiertos: <b>${nf(x.uso,dd)} ${u} al día</b> en promedio. Hay ${fst(k)} y el viernes y sábado se usa más, así que alcanza <b class="${d<=2?'dn':''}">${iuntil(k)}</b>.</div>
+ <small class="phint">Cuenta las ventas (según las recetas)${isP(k)?'':', las producciones'} y las mermas. Las compras y los ajustes no cambian el promedio.</small></div>`}
+function ibuy(k){const x=INS[k];if(!x)return '';const pc=x.pr*(x.cx||1),old=(x.pf||3)>60;
+ return `<div class="pes"><h4>Cómo lo compras</h4>
+ <div class="prow2"><span><b>Lo compras por</b></span><small>${x.uc?`${x.uc} de ${nf(x.cx)} ${x.u} · ${fmt(pc)}`:`${x.u} · ${x.pr?fmt(x.pr):'sin precio'}`}</small></div>
+ ${x.rend?`<div class="prow2"><span><b>Se aprovecha</b> <small>· ${x.rn}</small></span><small class="mono">${Math.round(x.rend*100)}%</small></div><div class="prow2"><span><b>Costo real para recetas</b></span><small class="mono">${fmt(Math.round(ipr(k)))}/${x.u}</small></div>`:''}
+ <div class="prow2"><span><b>Último precio</b></span><small class="${old||!x.pr?'dn':''}">${!x.pr?'Falta el precio':'hace '+(x.pf||3)+' días'+(old?' · revisa si subió':'')}</small></div>
+ ${x.pr?'':`<div class="iwarn">Sin precio, los platos que lo usan muestran un costo más bajo de lo real. Se llena solo con la próxima compra.</div>`}</div>`}
 function openIns(k){const x=iit(k);if(!x)return;S.iopen=k;syncUrl();const P=isP(k),d=idays(k),lw=ilow(k),us=iuses(k),pu=ipr(k);
  $('ov').innerHTML=`<div class="box pedit"><div class="peh">${ithumb(k,36)}<h3>${x.n}</h3><button class="btn gh sm ico" data-a="close" aria-label="Cerrar">${ic('x')}</button></div><div class="peb">
- <div class="pes"><div class="istat"><div><small>Hay</small><b class="mono">${fst(k)}</b></div><div><small>${P?'Rinde por tanda':'Mínimo'}</small><b class="mono">${P?nf(x.rinde)+' '+x.u:nf(x.min)+' '+x.u}</b></div><div><small>Alcanza</small><b class="${d<=2?'dn':''}">${d<1?'hoy':d+(d===1?' día':' días')}</b></div><div><small>${P?'Costo':'Último precio'}</small><b class="mono">${fmt(Math.round(pu))}<em>/${x.u}</em></b></div></div>
+ <div class="pes"><div class="istat"><div><small>Hay</small><b class="mono ${lw?'dn':''}">${fst(k)}</b></div><div><small>${P?'Rinde por tanda':'Mínimo'}</small><b class="mono">${P?nf(x.rinde)+' '+x.u:nf(x.min)+' '+x.u}</b></div><div><small>Alcanza</small><b class="${d!=null&&d<=2?'dn':''}">${d==null?'—':d<1?'hoy':d+(d===1?' día':' días')}</b></div><div><small>${P?'Costo':'Costo real'}</small><b class="mono">${x.pr===0?'—':fmt(Math.round(pu))}<em>/${x.u}</em></b></div></div>
   ${lw?`<div class="iwarn">Está bajo el mínimo. Ya aparece en <button class="lnkb" data-go="porcomprar">Por comprar →</button></div>`:''}${x.venc?`<div class="iwarn">El lote más antiguo ${x.venc}.</div>`:''}
   <div class="iacts">${P?`<button class="btn pri sm" data-pmake="${k}">Producir</button>`:`<button class="btn gh sm" data-imov="in">${ic('plus')}Ingreso</button><button class="btn gh sm" data-imov="out">Retiro o merma</button>`}<button class="btn gh sm" data-imov="adj">Ajustar</button></div></div>
- ${P?`<div class="pes"><h4>Receta de la preparación</h4>${x.l.map(l=>`<div class="oprow">${ithumb(l[0],28)}<b>${iit(l[0]).n}</b><span class="mono">${fq(l[1],l[2])}</span><span class="mono icst">${fmt(lcost(l))}</span></div>`).join('')}<div class="pmg"><span>Rinde ${nf(x.rinde)} ${x.u} por tanda</span><b class="mono">${fmt(Math.round(pu))} por ${x.u}</b></div><button class="btn gh sm" data-ropen="p:${k}" style="margin-top:10px">Editar receta</button></div>`:''}
+ ${icalc(k)}
+ ${P?`<div class="pes"><h4>Receta de la preparación</h4>${x.l.map(l=>`<div class="oprow">${ithumb(l[0],28)}<b>${iit(l[0]).n}</b><span class="mono">${fq(l[1],l[2])}</span><span class="mono icst">${fmt(lcost(l))}</span></div>`).join('')}<div class="pmg"><span>Rinde ${nf(x.rinde)} ${x.u} por tanda</span><b class="mono">${fmt(Math.round(pu))} por ${x.u}</b></div><button class="btn gh sm" data-gprep="${k}" style="margin-top:10px">Editar receta</button></div>`:ibuy(k)}
  <div class="pes"><h4>Se usa en</h4>${us.map(([n,q,t])=>`<div class="prow2"><span><b>${n}</b>${t?' <small>· preparación</small>':''}</span><small>${q}</small></div>`).join('')||'<small class="phint" style="margin-top:0">Todavía no está en ninguna receta.</small>'}${!P&&k==='kombucha'?'<div class="prow2"><span><b>Kombucha</b> <small>· se vende tal cual</small></span><small>1 un por venta</small></div>':''}</div>
- <div class="pes"><h4>Últimos movimientos</h4>${IMOV(k).map(([w,t,dsc,q])=>`<div class="imv"><span class="imt ${q<0?'o':'i'}">${q<0?'−':'+'}</span><span class="imd"><b>${t}</b><small>${dsc} · ${w}</small></span><b class="mono ${q<0?'':'up'}">${q<0?'−':'+'}${nf(Math.abs(q)*(x.u==='un'?1:1),2)} ${x.u}</b></div>`).join('')}<button class="lnkb" data-a="imore" style="margin-top:8px">Ver todos los movimientos →</button></div>
+ <div class="pes"><h4>Últimos movimientos</h4>${IMOV(k).map(([w,t,dsc,q])=>`<div class="imv"><span class="imt ${q<0?'o':'i'}">${q<0?'−':'+'}</span><span class="imd"><b>${t}</b><small>${dsc} · ${w}</small></span><b class="mono ${q<0?'':'up'}">${q<0?'−':'+'}${nf(Math.abs(q),2)} ${x.u}</b></div>`).join('')}<button class="lnkb" data-a="imore" style="margin-top:8px">Ver todos los movimientos →</button></div>
  ${P?'':`<div class="pes"><h4>Lotes <small class="cmu">sale primero el más antiguo</small></h4><div class="prow2"><span><b>28 nov</b> <small>· ${fmt(Math.round(x.pr*.96))}/${x.u}</small></span><small class="mono">${nf(x.u==='un'?Math.round(x.st*.3):x.st*.3)} ${x.u}</small></div><div class="prow2"><span><b>2 dic</b> <small>· ${fmt(x.pr)}/${x.u}</small></span><small class="mono">${nf(x.u==='un'?x.st-Math.round(x.st*.3):x.st*.7)} ${x.u}</small></div></div>`}
  <details class="pes idet"><summary>Datos del ${P?'preparación':'insumo'}</summary><label>Nombre</label><input value="${esc(x.n)}"><div class="pg2"><div><label>${P?'Unidad':'Familia'}</label><button class="fsel">${P?x.u:x.f}${ic('down')}</button></div><div><label>Stock mínimo</label><input class="mono" value="${nf(x.min||0)} ${x.u}"></div></div>
+  ${P?'':`<div class="pg2"><div><label>Lo compras por</label><input value="${esc(x.uc||x.u)}"></div><div><label>¿Cuánto trae?</label><input class="mono" value="${nf(x.cx||1)} ${x.u}"></div></div><label>Se aprovecha <small>lo que queda después de pelar o limpiar</small></label><label class="mpr afx suf" style="width:100%"><input class="mono" inputmode="numeric" value="${Math.round((x.rend||1)*100)}" style="text-align:left"><span>%</span></label>`}
   <label class="sw2" style="margin-top:12px!important"><span>Es crítico <small class="phint" style="margin:2px 0 0">Si se acaba, se agotan solos los platos que lo usan.</small></span><button class="sw ${x.crit?'on':''}" data-a="swx" aria-label="Es crítico"></button></label></details>
  </div><div class="pef"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pri" data-a="isave">Guardar</button></div></div>`;$('ov').hidden=false;$('ov').classList.add('ovp')}
 function openIMov(t){const k=S.iopen,x=iit(k);const T={in:['Ingreso de '+x.n,'Entra a la bodega sin factura. Si tienes la boleta, mejor regístrala en Compras.','Agregar'],out:['Retiro o merma de '+x.n,'Sale de la bodega y queda registrado con su motivo.','Registrar'],adj:['Ajustar '+x.n,'Escribe cuánto hay realmente. La diferencia queda registrada.','Ajustar']}[t];
@@ -2306,42 +2373,67 @@ function openMake(k){const x=PREP[k],n=S.pq||1;S.pmk=k;
  <div class="acts" style="margin-top:16px"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pri" data-a="pdone">Producir ${n} tanda${n>1?'s':''}</button></div>`)}
 
 // ── Recetas ──
-function recetasPage(){const t=S.rtab||'platos',v=S.rver||'todos';
- const sin=RCP.filter(r=>!r.m).length,baj=PROD.map((p,i)=>i).filter(i=>RCP[i].l.length&&RCP[i].m!=='no'&&rmar(i)<IMETA).length;
- const L=PROD.map((p,i)=>i).filter(i=>v==='todos'||(v==='sin-receta'?!RCP[i].m:RCP[i].l.length&&RCP[i].m!=='no'&&rmar(i)<IMETA));
+const rbajo=i=>RCP[i].l.length&&RCP[i].m!=='no'&&RCP[i].m&&rmar(i)<IMETA;
+// Revisar: lo que hace que los costos o el descuento no sean confiables
+function rvItems(){const L=[];
+ Object.keys(INS).forEach(k=>{const x=INS[k],us=iuses(k);if(!x.pr&&us.length)L.push(['Insumo',k,x.n,`No tiene precio. ${us.map(u=>u[0]).join(', ')} muestra un costo más bajo de lo real.`,'gins']);else if((x.pf||3)>60)L.push(['Insumo',k,x.n,`El último precio es de hace ${x.pf} días. Revisa si subió.`,'gins'])});
+ PROD.forEach((p,i)=>{if(!RCP[i].m)L.push(['Plato',i,p[0],'Sin receta: sus ventas no bajan el stock.','ropen']);else if(rbajo(i))L.push(['Plato',i,p[0],`Margen ${rmar(i)}%, bajo tu meta de ${IMETA}%.`,'ropen'])});
+ return L}
+function recetasPage(){const t=S.rtab||'platos',rv=rvItems();
+ const cats=[...new Set(PROD.map(p=>p[1]))];
+ const prow=i=>{const r=RCP[i],m=r.l.length&&r.m!=='no'&&r.m?rmar(i):null;return `<button class="irow rrow" data-ropen="${i}"><span class="ith" style="background:${PX[i].img}"></span><span class="inm"><b>${PROD[i][0]}</b><small>${!r.m?'<em class="iv">Sin receta · no descuenta</em>':r.m==='no'?'No descuenta de bodega':r.m==='tal'?'Se vende tal cual · '+iit(r.l[0][0]).n:r.l.length+(r.l.length===1?' ingrediente':' ingredientes')+(r.mods.length?' · '+r.mods.length+' con modificadores':'')}</small></span>
+  <span class="rcst">${m!=null?`<small>Costo</small><b class="mono">${fmt(rcost(i))}</b>`:''}</span><span class="rmg">${m!=null?`<span class="mg ${mcls(m)}">${m}%</span>`:!r.m?'<span class="lnkb">Agregar</span>':''}</span>${ic('chev')}</button>`};
  return `<div class="cth"><div style="flex:1;min-width:0"><h1>Recetas</h1><p class="lead" style="margin:0">Lo que lleva cada plato. Al enviarlo a cocina, se descuenta solo de tu bodega.</p></div>${t==='prep'?`<button class="btn pri sm" data-ropen="p:new">${ic('plus')}Nueva preparación</button>`:''}</div>
  <div class="rstat${S.idesc===false?' off':''}"><i></i><span>${S.idesc===false?'<b>Descuento automático apagado.</b> Las ventas no bajan el stock.':'<b>Descuento automático activado.</b> <span class="only-d">Se descuenta al enviar a cocina; los pedidos online, al aceptarlos.</span>'}</span><button class="lnkb" data-go="bodcfg">${S.idesc===false?'Activar':'Configurar'}</button></div>
- <div class="ctabs2 rtabs3">${[['platos','Platos',PROD.length],['prep','Preparaciones',Object.keys(PREP).length]].map(([k,l,n])=>`<button class="${t===k?'on':''}" data-rtab="${k}">${l} <span class="cn">${n}</span></button>`).join('')}</div>
- ${t==='platos'?`<div class="ccats" style="margin-bottom:12px">${[['todos','Todos',PROD.length],['sin-receta','Sin receta',sin],['bajo-meta','Bajo la meta',baj]].map(([k,l,n])=>`<button class="ccat ${v===k?'on':''}" data-rver="${k}">${l} <span class="cn">${n}</span></button>`).join('')}</div>
- <div class="box2 ilist">${L.map(i=>{const r=RCP[i],m=r.l.length&&r.m!=='no'?rmar(i):null;return `<button class="irow rrow" data-ropen="${i}"><span class="ith" style="background:${PX[i].img}"></span><span class="inm"><b>${PROD[i][0]}</b><small>${!r.m?'<em class="iv">Sin receta · no descuenta</em>':r.m==='no'?'No descuenta de bodega':r.m==='tal'?'Se vende tal cual · '+iit(r.l[0][0]).n:r.l.length+(r.l.length===1?' ingrediente':' ingredientes')+(r.mods.length?' · '+r.mods.length+' con modificadores':'')}</small></span>
-  <span class="rcst">${m!=null?`<small>Costo</small><b class="mono">${fmt(rcost(i))}</b>`:''}</span><span class="rmg">${m!=null?`<span class="mg ${mcls(m)}">${m}%</span>`:!r.m?'<span class="lnkb">Agregar</span>':''}</span>${ic('chev')}</button>`}).join('')||'<div class="cmu" style="padding:16px">Todo en orden por aquí.</div>'}</div>
- <p class="phint">Margen sobre el precio sin IVA, con el último precio de compra de cada insumo. Tu meta: ${IMETA}%.</p>`
- :`<div class="box2 ilist">${Object.keys(PREP).map(k=>{const x=PREP[k];return `<div class="irow" data-pcard="${k}">${ithumb(k)}<span class="inm"><b>${x.n}</b><small>Rinde ${nf(x.rinde)} ${x.u} por tanda · ${x.l.length} ingredientes</small></span><span class="rcst"><small>Hay</small><b class="mono">${fst(k)}</b></span><span class="rcst only-d"><small>Costo</small><b class="mono">${fmt(Math.round(ipr(k)))}/${x.u}</b></span><button class="btn gh sm" data-pmake="${k}">Producir</button></div>`}).join('')}</div>
- <p class="phint">Una preparación se hace por tanda (una olla, una bandeja). Al producirla se descuentan sus insumos y suma stock; los platos que la usan la descuentan al venderse.</p>`}`}
+ <div class="ctabs2 rtabs3">${[['platos','Platos',PROD.length],['prep','Preparaciones',Object.keys(PREP).length],['revisar','Por revisar',rv.length]].map(([k,l,n])=>`<button class="${t===k?'on':''}" data-rtab="${k}">${l} <span class="cn${k==='revisar'&&n?' al':''}">${n}</span></button>`).join('')}</div>
+ ${t==='platos'?`${cats.map(c=>{const I=PROD.map((p,i)=>i).filter(i=>PROD[i][1]===c);return `<div class="rgh">${c} <small>${I.length}</small></div><div class="box2 ilist">${I.map(prow).join('')}</div>`}).join('')}
+ <p class="phint">Margen sobre el precio sin IVA, con el último precio de compra de cada insumo (y lo que se aprovecha de él). Tu meta: ${IMETA}%.</p>`
+ :t==='prep'?`<div class="box2 ilist">${Object.keys(PREP).map(k=>{const x=PREP[k],sub=x.l.some(l=>isP(l[0]));return `<div class="irow" data-pcard="${k}">${ithumb(k)}<span class="inm"><b>${x.n}</b><small>Rinde ${nf(x.rinde)} ${x.u} por tanda · ${x.l.length} ingrediente${x.l.length===1?'':'s'}${sub?' · <em class="iv">usa otra preparación</em>':''}</small></span><span class="rcst"><small>Hay</small><b class="mono">${fst(k)}</b></span><span class="rcst only-d"><small>Costo</small><b class="mono">${fmt(Math.round(ipr(k)))}/${x.u}</b></span><button class="btn gh sm" data-pmake="${k}">Producir</button></div>`}).join('')}</div>
+ <p class="phint">Una preparación se hace por tanda (una olla, una bandeja). Puede llevar otra preparación: el hummus usa garbanzos cocidos y salsa tahini. Si cambia el precio de un insumo, se actualizan todas las que lo usan.</p>`
+ :rv.length?`<div class="box2 ilist">${rv.map(([kd,k,n,msg,a])=>`<button class="irow" data-${a}="${k}"><span class="rvk${kd==='Plato'?' p':''}">${kd}</span><span class="inm"><b>${n}</b><small>${msg}</small></span>${ic('chev')}</button>`).join('')}</div><p class="phint">Se limpia solo: cuando el insumo tiene precio, el plato tiene receta o el margen vuelve a la meta.</p>`
+ :`<div class="box2 rvok"><b>Todo en orden</b><small>No hay insumos sin precio, precios viejos ni platos sin receta.</small></div>`}`}
+// Tabla de ingredientes: nombre + costo unitario, cantidad, subtotal y total al pie. Usa insumos y preparaciones (anidadas).
+const rlines=(L,w,foot)=>`${L.length?`<div class="rlh"><span></span><span>${w==='pk'?'Envase':'Insumo o preparación'}</span><span>Cantidad</span><span>Subtotal</span><span></span></div>`:''}${L.map((l,j)=>{const it=iit(l[0]);return `<div class="rln">${ithumb(l[0],28)}<span class="rnm"><b>${it.n}</b><small>${isP(l[0])?'<span class="rk">Preparación</span> · ':''}${it.pr===0?'<span class="dn">sin precio</span>':fmt(Math.round(ipr(l[0])))+'/'+it.u}</small></span><label class="mpr suf rq"><input class="mono" inputmode="decimal" value="${l[2]==='un'?nf(l[1],2):nf(l[1],0)}" aria-label="Cantidad de ${it.n}"><span>${l[2]}</span></label><span class="mono icst">${fmt(lcost(l))}</span><button class="lnkx" data-rlrm="${w}:${j}" aria-label="Quitar ${it.n}">✕</button></div>`}).join('')}${L.length?`<div class="rtot"><span>${foot}</span><b class="mono">${fmt(L.reduce((s,l)=>s+lcost(l),0))}</b></div>`:''}`;
+const rpicker=(w,ph)=>`<div class="rpk"><label class="psearch">${ic('search')}<input class="rpq" data-w="${w}" placeholder="${ph}" autocomplete="off"></label><div class="rpl" hidden></div></div>`;
+function rpopts(q,w){q=q.toLowerCase();const own=String(S.ropen).startsWith('p:')?String(S.ropen).slice(2):null;
+ const K=ikeys().filter(k=>k!==own&&iit(k).n.toLowerCase().includes(q)&&(w!=='pk'||INS[k]&&INS[k].f==='Envases')&&!(own&&isP(k)&&PREP[k].l.some(l=>l[0]===own))).slice(0,6);
+ return K.map(k=>{const x=iit(k);return `<button class="rpo" data-radd="${w}:${k}">${ithumb(k,24)}<b>${x.n}</b><span class="rvk${isP(k)?' p':''}">${isP(k)?'Preparación':'Insumo'}</span><small class="mono">${x.pr===0?'sin precio':fmt(Math.round(ipr(k)))+'/'+x.u}</small></button>`}).join('')||'<small class="cmu" style="padding:8px 10px;display:block">No está en tu bodega. <button class="lnkb">Crear «'+esc(q)+'»</button></small>'}
 function openRec(i){const P=String(i).startsWith('p:'),k=P?String(i).slice(2):null;S.ropen=i;syncUrl();
  if(P)return openPrepRec(k);
- const r=RCP[i],p=PROD[i],m=S.rmode||r.m||'rec',hasL=m==='rec'&&r.l.length,c=m==='no'?0:rcost(i),net=Math.round(p[2]/1.19),mg=Math.round((1-c/net)*100),cn=m==='rec'&&r.l.length?rcanP(i):null;
+ const r=RCP[i],p=PROD[i],m=S.rmode||r.m||'rec',hasL=m==='rec'&&r.l.length,c=m==='no'?0:rcost(i),net=Math.round(p[2]/1.19),mg=Math.round((1-c/net)*100),cn=m==='rec'&&r.l.length?rcanP(i):null,pk=r.pk||[],cl=c+pkcost(i),mgl=Math.round((1-cl/net)*100);
  $('ov').innerHTML=`<div class="box pedit"><div class="peh"><span class="ith" style="background:${PX[i].img};width:36px;height:36px"></span><h3>${p[0]}</h3><button class="btn gh sm ico" data-a="close" aria-label="Cerrar">${ic('x')}</button></div><div class="peb">
- ${m!=='no'&&(m==='tal'||hasL)?`<div class="pes"><div class="istat s3"><div><small>Precio sin IVA</small><b class="mono">${fmt(net)}</b></div><div><small>Costo</small><b class="mono">${fmt(c)}</b></div><div><small>Margen · meta ${IMETA}%</small><b><span class="mg ${mcls(mg)}">${mg}%</span></b></div></div></div>`:''}
+ ${m!=='no'&&(m==='tal'||hasL)?`<div class="pes"><div class="istat s3"><div><small>Precio sin IVA</small><b class="mono">${fmt(net)}</b></div><div><small>Costo</small><b class="mono">${fmt(c)}</b></div><div><small>Margen · meta ${IMETA}%</small><b><span class="mg ${mcls(mg)}">${mg}%</span></b></div></div>${r.l.some(l=>iit(l[0]).pr===0)?`<div class="iwarn">Un insumo no tiene precio: el costo real es más alto.</div>`:''}</div>`:''}
  <div class="pes"><h4>¿Cómo se descuenta de bodega?</h4><div class="seg s3">${[['rec','Con receta'],['tal','Tal cual'],['no','No descontar']].map(([x,l])=>`<button class="${m===x?'on':''}" data-rm="${x}">${l}</button>`).join('')}</div>
   <small class="phint">${m==='rec'?'Cada venta descuenta lo que lleva el plato.':m==='tal'?'Se vende como llega (una bebida en lata): cada venta descuenta 1 del insumo.':'El plato no baja el stock. Sirve para platos que cambian cada día.'}</small></div>
- ${m==='rec'?`<div class="pes"><h4>Ingredientes <small class="cmu">por porción</small></h4>${r.l.length?`<div class="rlh"><span></span><span>Insumo o preparación</span><span>Cantidad</span><span>Costo</span><span></span></div>`:''}${r.l.map(l=>{const it=iit(l[0]);return `<div class="rln">${ithumb(l[0],28)}<span class="rnm"><b>${it.n}</b>${isP(l[0])?'<small>Preparación</small>':''}</span><label class="mpr suf rq"><input class="mono" inputmode="decimal" value="${l[2]==='un'?nf(l[1],2):nf(l[1],0)}" aria-label="Cantidad de ${it.n}"><span>${l[2]}</span></label><span class="mono icst">${fmt(lcost(l))}</span><button class="lnkx" data-a="rlrm" aria-label="Quitar ${it.n}">✕</button></div>`}).join('')||'<small class="phint" style="margin-top:0">Agrega lo que lleva una porción: insumos de tu bodega o preparaciones.</small>'}
-  <button class="btn gh sm" data-a="radd" style="margin-top:10px">${ic('plus')}Agregar insumo o preparación</button><small class="phint">Si una porción lleva media palta, escribe 0,5.</small></div>
+ ${m==='rec'?`<div class="pes"><h4>Ingredientes <small class="cmu">por porción</small></h4>${rlines(r.l,'l','Costo por porción')||'<small class="phint" style="margin-top:0">Agrega lo que lleva una porción: insumos de tu bodega o preparaciones.</small>'}
+  ${rpicker('l','Agregar insumo o preparación…')}<small class="phint">Si una porción lleva media palta, escribe 0,5.</small></div>
+ <div class="pes"><h4>Para llevar <small class="cmu">envases que se suman</small></h4>${rlines(pk,'pk','Envases')||'<small class="phint" style="margin-top:0">Agrega el envase, la bolsa o los cubiertos.</small>'}${rpicker('pk','Agregar envase…')}
+  ${pk.length?`<div class="pmg"><span>Costo para llevar · ${fmt(cl)}</span><b><span class="mg ${mcls(mgl)}">${mgl}%</span></b></div>`:''}<small class="phint">Se descuentan solo en pedidos para llevar, Tienda online y delivery.</small></div>
  <div class="pes"><h4>Con modificadores</h4>${r.mods.map(([mo,op,x,q,u])=>`<div class="prow2"><span><b>${mo} › ${op}</b></span><small>${q<0?'−':'+'}${fq(Math.abs(q),u)} ${iit(x).n} · <span class="mono">${q<0?'−':'+'}${fmt(Math.abs(lcost([x,q,u])))}</span></small></div>`).join('')||'<small class="phint" style="margin-top:0">Si una opción cambia lo que lleva (tamaño grande, proteína extra), agrégala aquí.</small>'}<button class="btn gh sm" data-a="rmadd">${ic('plus')}Agregar opción que cambia la receta</button></div>
- ${cn?`<div class="pes"><h4>Con tu stock de hoy</h4><div class="rcan"><b class="mono">${cn[0]}</b><span>${p[0]} se pueden preparar.<small>Lo primero que se acaba: ${iit(cn[1]).n} (hay ${fst(cn[1])}).</small></span></div></div>`:''}`
- :m==='tal'?`<div class="pes"><h4>¿Qué insumo es?</h4><button class="fsel">${r.l[0]?iit(r.l[0][0]).n:'Elige un insumo'}${ic('down')}</button><small class="phint">Cada venta descuenta 1 un${r.l[0]?`. Hay ${fst(r.l[0][0])}`:''}.</small></div>`
+ ${cn?`<div class="pes"><h4>Con tu stock de hoy</h4><div class="rcan"><b class="mono">${cn[0]}</b><span>${p[0]} se pueden preparar.<small>Lo primero que se acaba: ${iit(cn[1]).n} (quedan ${fst(cn[1])}).</small></span></div></div>`:''}`
+ :m==='tal'?`<div class="pes"><h4>¿Qué insumo es?</h4><button class="fsel">${r.l[0]?iit(r.l[0][0]).n:'Elige un insumo'}${ic('down')}</button><small class="phint">Cada venta descuenta 1 un${r.l[0]?`. Quedan ${fst(r.l[0][0])}`:''}.</small></div>`
  :`<div class="pes"><label>Costo estimado <small>opcional, para ver el margen</small></label><label class="mpr afx" style="width:100%"><span>$</span><input class="mono" inputmode="numeric" placeholder="0" style="text-align:left"></label></div>`}
  <div class="pes" style="border:0"><button class="lnkb" data-gprod="${i}">Ver el producto en Mi carta →</button></div>
  </div><div class="pef"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pri" data-a="rsave">Guardar</button></div></div>`;$('ov').hidden=false;$('ov').classList.add('ovp')}
-function openPrepRec(k){const nw=k==='new',x=nw?{n:'',u:'L',rinde:1,l:[],st:0}:PREP[k];
+const NEWP={n:'',u:'L',rinde:1,l:[],st:0};
+function openPrepRec(k){const nw=k==='new',x=nw?NEWP:PREP[k];
+ const us=nw?[]:iuses(k);
  $('ov').innerHTML=`<div class="box pedit"><div class="peh">${nw?'':ithumb(k,36)}<h3>${nw?'Nueva preparación':x.n}</h3><button class="btn gh sm ico" data-a="close" aria-label="Cerrar">${ic('x')}</button></div><div class="peb">
  <div class="pes"><label>Nombre</label><input value="${esc(x.n)}" placeholder="Ej: Salsa tahini, Garbanzos cocidos"></div>
  <div class="pes"><h4>¿Cuánto rinde una tanda?</h4><div class="pg2" style="margin-top:0"><div><label>Cantidad</label><input class="mono" inputmode="decimal" value="${nf(x.rinde)}"></div><div><label>Unidad</label><button class="fsel">${{L:'Litros',kg:'Kilos',un:'Unidades'}[x.u]}${ic('down')}</button></div></div><small class="phint">Una olla, una bandeja, un lote. Ej: la salsa se hace de a 2 litros.</small></div>
- <div class="pes"><h4>Ingredientes <small class="cmu">por tanda</small></h4>${x.l.map(l=>{const it=iit(l[0]);return `<div class="rln">${ithumb(l[0],28)}<span class="rnm"><b>${it.n}</b></span><label class="mpr suf rq"><input class="mono" inputmode="decimal" value="${nf(l[1],0)}"><span>${l[2]}</span></label><span class="mono icst">${fmt(lcost(l))}</span><button class="lnkx" data-a="rlrm" aria-label="Quitar">✕</button></div>`}).join('')}<button class="btn gh sm" data-a="radd" style="margin-top:10px">${ic('plus')}Agregar insumo</button>
-  ${nw?'':`<div class="pmg"><span>Costo por ${x.u}</span><b class="mono">${fmt(Math.round(ipr(k)))}</b></div>`}</div>
- ${nw?'':`<div class="pes"><h4>Se usa en</h4>${RCP.map((r,i)=>r.l.filter(l=>l[0]===k).map(l=>`<div class="prow2"><b>${PROD[i][0]}</b><small>${fq(l[1],l[2])} por plato</small></div>`).join('')).join('')}</div>
+ <div class="pes"><h4>Ingredientes <small class="cmu">por tanda</small></h4>${rlines(x.l,'l','Costo de la tanda')}${rpicker('l','Agregar insumo o preparación…')}
+  ${nw||!x.l.length?'':`<div class="pmg"><span>Rinde ${nf(x.rinde)} ${x.u} · costo por ${x.u}</span><b class="mono">${fmt(Math.round(ipr(k)))}</b></div>`}</div>
+ ${nw?'':`<div class="pes"><h4>Se usa en</h4>${us.map(([n,q,t])=>`<div class="prow2"><span><b>${n}</b>${t?' <small>· preparación</small>':''}</span><small>${q}</small></div>`).join('')||'<small class="phint" style="margin-top:0">Todavía no está en ningún plato.</small>'}</div>
  <div class="pes pdz"><button class="btn gh sm" data-pmake="${k}">Producir</button><button class="btn gh sm dz" data-a="pdel">Eliminar preparación</button></div>`}
  </div><div class="pef"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pri" data-a="psave2">${nw?'Crear preparación':'Guardar'}</button></div></div>`;$('ov').hidden=false;$('ov').classList.add('ovp')}
+// Buscador de ingredientes, quitar líneas y enlaces cruzados (Stock ⇄ Recetas)
+const rtarget=w=>{const o=String(S.ropen);if(o==='p:new')return NEWP.l;if(o.startsWith('p:'))return PREP[o.slice(2)].l;const r=RCP[+o];if(w==='pk')return r.pk=r.pk||[];return r.l};
+document.addEventListener('input',e=>{const q=e.target.closest&&e.target.closest('.rpq');if(!q)return;const l=q.closest('.rpk').querySelector('.rpl');l.hidden=!q.value.trim();if(q.value.trim())l.innerHTML=rpopts(q.value.trim(),q.dataset.w)});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-radd],[data-rlrm],[data-gprep],[data-gins]');if(!t)return;const d=t.dataset;e.stopPropagation();
+ if(d.radd){const [w,k]=d.radd.split(':'),x=iit(k);const L=rtarget(w);if(!L.some(l=>l[0]===k))L.push(x.u==='un'?[k,1,'un']:[k,x.u==='L'?50:100,x.u==='L'?'ml':'g']);openRec(S.ropen);return}
+ if(d.rlrm){const [w,j]=d.rlrm.split(':');rtarget(w).splice(+j,1);openRec(S.ropen);return}
+ if(d.gprep){closeOv();S.rtab='prep';go('costos');openRec('p:'+d.gprep);return}
+ if(d.gins){closeOv();S.sver='todos';S.sq='';go('stock');openIns(d.gins);return}},true);
 function reopenInv(){if(S.page==='stock'&&S.iopen)openIns(S.iopen);if(S.page==='costos'&&S.ropen!=null)openRec(S.ropen)}
 // ── Recorrido guiado (ilumina la app real, paso a paso) ──
 const TOUR=[
@@ -2896,7 +2988,7 @@ function urlOf(){const p=S.page;let u=p.startsWith('up-')?'/activar/'+slug(UP[p.
  if(p==='ofertas'&&S.ofv&&S.ofv!=='todas')q.push('ver='+S.ofv);
  if(p==='modif'&&S.mq)q.push('buscar='+encodeURIComponent(S.mq));
  if(p==='stock'){if(S.iopen)u+='/'+slug(iit(S.iopen).n);else{if(S.sver&&S.sver!=='todos')q.push('ver='+({bajo:'bajo-el-minimo',insumos:'insumos',prep:'preparaciones'}[S.sver]));if(S.sq)q.push('buscar='+encodeURIComponent(S.sq))}}
- if(p==='costos'){if(S.ropen!=null){const r=String(S.ropen);u+=r.startsWith('p:')?'/preparaciones/'+(r==='p:new'?'nueva':slug(PREP[r.slice(2)].n)):'/'+slug(PROD[S.ropen][0])}else{if(S.rtab==='prep')q.push('pestana=preparaciones');else if(S.rver&&S.rver!=='todos')q.push('ver='+S.rver)}}
+ if(p==='costos'){if(S.ropen!=null){const r=String(S.ropen);u+=r.startsWith('p:')?'/preparaciones/'+(r==='p:new'?'nueva':slug(PREP[r.slice(2)].n)):'/'+slug(PROD[S.ropen][0])}else{if(S.rtab==='prep')q.push('pestana=preparaciones');else if(S.rtab==='revisar')q.push('pestana=por-revisar')}}
  if(p==='modif'&&S.mopen!=null)u+='/'+(S.mopen==='new'?'nuevo':S.mopen+1);
  if(p==='ofertas'&&S.oopen!=null)u+='/'+(S.oopen==='new'?'nueva':S.oopen+1);
  if(p==='cartahor'&&S.hopen!=null)u+='/'+(S.hopen==='new'?'nuevo':S.hopen+1);
@@ -2922,7 +3014,7 @@ function applyUrl(h){if(!h)return false;const [path,qs]=h.split('?');const q=new
  if((m=path.match(/^\/inventario\/recetas\/preparaciones\/([a-z0-9-]+)$/))){const k=m[1]==='nueva'?'new':Object.keys(PREP).find(k=>slug(PREP[k].n)===m[1]);if(k){S.page='costos';S.rtab='prep';S.ropen='p:'+k;S.iopen=null;return true}}
  if((m=path.match(/^\/inventario\/recetas\/([a-z0-9-]+)$/))){const i=PROD.findIndex(p=>slug(p[0])===m[1]);if(i>=0){S.page='costos';S.rtab='platos';S.ropen=i;S.iopen=null;S.rmode=null;return true}}
  if((m=path.match(/^\/clientes\/(\d+)$/))){S.page='clientestodos';S.cli=+m[1];return true}
- const id=Object.keys(PATHS).find(k=>PATHS[k]===path);if(!id)return false;S.mopen=S.oopen=S.hopen=null;S.iopen=null;S.ropen=null;S.sver={'bajo-el-minimo':'bajo',insumos:'insumos',preparaciones:'prep'}[q.get('ver')]||'todos';S.sq=id==='stock'?q.get('buscar')||'':'';S.rtab=q.get('pestana')==='preparaciones'?'prep':'platos';S.rver=['sin-receta','bajo-meta'].includes(q.get('ver'))?q.get('ver'):'todos';
+ const id=Object.keys(PATHS).find(k=>PATHS[k]===path);if(!id)return false;S.mopen=S.oopen=S.hopen=null;S.iopen=null;S.ropen=null;S.sver={'bajo-el-minimo':'bajo',insumos:'insumos',preparaciones:'prep'}[q.get('ver')]||'todos';S.sq=id==='stock'?q.get('buscar')||'':'';S.rtab=q.get('pestana')==='preparaciones'?'prep':q.get('pestana')==='por-revisar'||['sin-receta','bajo-meta'].includes(q.get('ver'))?'revisar':'platos';S.rver=['sin-receta','bajo-meta'].includes(q.get('ver'))?q.get('ver'):'todos';
  S.page=id;S.cli=null;S.prod=null;S.tab=id==='pos'?(q.get('vista')||'todos'):S.tab;S.delw=q.get('semana')==='pasada'?'ant':'sem';S.rper=q.get('periodo')||'esta-semana';S.rcmp=q.get('comparar')||'semana-pasada';S.rcan=q.get('canal')||'todos';S.rsort=q.get('orden')||'venta';S.ufr=q.get('rol')||'todos';S.usr=null;S.subtab={pagos:'pagos',facturacion:'fact'}[q.get('pestana')]||'plan';if(id==='integr')S.integ=null;S.ofv=q.get('ver')||'todas';S.mq=q.get('buscar')||'';if(id==='pos-caja'){S.cview=q.get('vista')==='historial'?'hist':'hoy';S.cdifo=q.get('solo')==='diferencias'}S.subret={ok:'ok',pendiente:'pend',error:'err',automatico:'auto'}[q.get('pago')]||null;return true}
 let routing=false;
 function syncUrl(){const u='#'+urlOf();if(location.hash===u)return;try{routing?history.replaceState(null,'',u):history.pushState(null,'',u)}catch(e){}}
