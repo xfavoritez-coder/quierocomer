@@ -1521,6 +1521,7 @@ Direcciones:
   uso de cupón al cliente y al pedido para «Cupones usados».
 
 ## Módulos que quedan como hoy (por ahora)
+- **Mapa de mesas del punto de venta** (dic 2026): se mostraron 3 versiones nuevas (plano limpio, sala en vivo y simple) y el dueño no aprobó ninguna. Queda igual que hoy; se retoma otro día.
 - **Tienda online** › Pedidos, Cupones, Encuestas, Páginas, Zonas de delivery, Configuración (lo mismo de hoy;
   Clientes y Reportes de la tienda pasan a sus secciones grandes, Acompañamientos a Mi carta).
 - **Menú digital** (= Carta QR de hoy) › Analytics, Llamar garzón, Fila virtual, Anuncios, Exportar carta PDF,
