@@ -4,9 +4,9 @@
 // y prueba de 7 días los hace el servidor). Cancelar: /api/billing/cancel. Pago automático: /api/billing/unsubscribe.
 // Las URL de retorno de Flow NO se tocan: vuelven a /panel/suscripcion?upgraded=ok, que aquí se muestra como aviso.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Lock, X, FileText } from "lucide-react";
+import { Check, Lock, X, FileText, ShieldCheck, Receipt, Building2, MapPin } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
-import { Box, Btn, Field, Panel, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
+import { Box, Btn, Field, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
 
 import CargaQC from "@/components/v2/CargaQC";
 type PlanItem = { id: string; name: string; price: number; features: string[]; categoryId?: string; recommended?: boolean; highlightedFeatures?: string[]; subtitle?: string };
@@ -146,7 +146,7 @@ export default function MiSuscripcionV2() {
     const cfg: Record<string, { pill: React.ReactNode; title: string; sub: string; tone?: string; btn?: React.ReactNode }> = {
       EXEMPT: { pill: <Pill tone="ok">Sin costo</Pill>, title: "Tu cuenta no paga suscripción", sub: "Acuerdo especial con QuieroComer." },
       ACTIVE: { pill: <Pill tone="ok">Activa</Pill>, title: `Próximo cobro el ${fecha(r.currentPeriodEnd)}`, sub: legacy ? `Tienes un plan anterior (${r.plan === "PREMIUM" ? "Premium" : "Gold"}). Puedes pasarte al plan por módulos cuando quieras.` : "Todo al día." },
-      TRIALING: { pill: <Pill tone="warn">En prueba · quedan {dias(r.trialEndsAt || r.currentPeriodEnd)} días</Pill>, title: `Tu prueba termina el ${fecha(r.trialEndsAt || r.currentPeriodEnd)}`, sub: `Después se cobran ${fmt(total)} al mes con Flow.`, btn: <Btn kind="pri" onClick={guardar}>Pagar ahora</Btn> },
+      TRIALING: { pill: <Pill tone="warn">En prueba · quedan {dias(r.trialEndsAt || r.currentPeriodEnd)} días</Pill>, title: `Tu prueba termina el ${fecha(r.trialEndsAt || r.currentPeriodEnd)}`, sub: `Después se cobran ${fmt(total)} al mes.`, btn: <Btn kind="pri" onClick={guardar}>Pagar ahora</Btn> },
       PAST_DUE: { tone: "warn", pill: <Pill tone="warn">Pago pendiente</Pill>, title: auto ? "El cobro automático no pasó" : "Tu pago está pendiente", sub: `Tienes ${dias(graciaFin)} días para pagar antes de que se pausen tus canales.`, btn: <Btn kind="pri" onClick={guardar}>Pagar ahora</Btn> },
       UNPAID: { tone: "dn", pill: <Pill tone="dn">Vencida</Pill>, title: "Tus canales están fuera de línea", sub: "Tu tienda, tu carta y tus pedidos están pausados. Tus datos están guardados.", btn: <Btn kind="pri" onClick={guardar}>Renovar ahora</Btn> },
       CANCELED: { pill: <Pill>Cancelada</Pill>, title: `Tienes acceso hasta el ${fecha(r.currentPeriodEnd)}`, sub: "Después se pausan tus canales. Tus datos quedan guardados.", btn: <Btn kind="pri" onClick={guardar}>Reactivar suscripción</Btn> },
@@ -159,8 +159,8 @@ export default function MiSuscripcionV2() {
           {c.pill}
           <h3>{c.title}</h3><p>{c.sub}</p>
           {st !== "EXEMPT" && <div className="q-fp">
-            {auto ? <><span className="q-pill q-pill-ok">✓ Pago automático activado</span><small>Se cobra solo cada mes con Flow · <button type="button" className="q-lnkb" onClick={() => setDesactivar(true)}>Desactivar</button></small></>
-              : <><span className="q-pill q-pill-mute">Pago manual</span><small>Cada mes te enviamos el link para pagar con Flow</small></>}
+            {auto ? <><span className="q-pill q-pill-ok">✓ Pago automático activado</span><small>Se cobra solo cada mes · <button type="button" className="q-lnkb" onClick={() => setDesactivar(true)}>Desactivar</button></small></>
+              : <span className="q-pill q-pill-mute">Pago manual</span>}
           </div>}
           {c.btn && <div style={{ marginTop: 12 }}>{c.btn}</div>}
         </div>
@@ -194,7 +194,7 @@ export default function MiSuscripcionV2() {
         <Btn kind="pri" disabled={saving} onClick={guardar} style={{ width: "100%", justifyContent: "center" }}>{saving ? "Procesando…" : sube ? (actualNet === 0 ? "Activar" : `Pagar ${fmt(hoyPagas)} y activar`) : "Guardar cambios"}</Btn>
         <Btn onClick={() => { agregarRef.current = null; if (data) init(data); }} style={{ width: "100%", justifyContent: "center", marginTop: 6 }}>Descartar</Btn>
       </div>}
-      <p className="q-seg-f"><Lock /> Pagos 100% seguros con Flow · nosotros nunca vemos tus datos de pago</p>
+      <div className="q-sello"><span className="q-sello-i"><Lock /></span><span><b>Pago online 100% seguro</b><small>Con Webpay · tus datos de tarjeta nunca pasan por QuieroComer.</small></span></div>
     </div>
   );
 
@@ -238,7 +238,7 @@ export default function MiSuscripcionV2() {
             {!data.payments.length && !data.invoices.length ? <p className="q-note" style={{ margin: 18 }}>Aún no hay pagos.</p> : <>
               {data.payments.map((p) => {
                 const inv = data.invoices.find((i) => Math.abs(+new Date(i.date) - +new Date(p.date)) < 3 * 864e5);
-                const met = /flow/i.test(p.method) ? (r?.hasAutoRenewal ? "Flow · automático" : "Flow") : /transf/i.test(p.method) ? "Transferencia" : p.method;
+                const met = /flow/i.test(p.method) ? (r?.hasAutoRenewal ? "Pago online · automático" : "Pago online") : /transf/i.test(p.method) ? "Transferencia" : p.method;
                 return (
                   <div key={p.id} className="q-pg">
                     <span className="q-row-t"><b>{new Date(p.date).toLocaleDateString("es-CL", { day: "numeric", month: "short", year: "numeric" })}</b><small>{p.plan || "Suscripción"} · {met}</small></span>
@@ -262,12 +262,38 @@ export default function MiSuscripcionV2() {
       }} />}
       {desactivar && <Modal title="¿Desactivar el pago automático?" onClose={() => setDesactivar(false)}
         footer={<><Btn onClick={() => setDesactivar(false)}>Volver</Btn><Btn kind="pri" onClick={async () => { const res = await fetch("/api/billing/unsubscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid }) }); setDesactivar(false); if (res.ok) { flash("Pago automático desactivado"); load(); } else flash("No se pudo desactivar"); }}>Sí, desactivar</Btn></>}>
-        <p>Desde el próximo mes te enviaremos el link para pagar con Flow. Si no pagas a tiempo, tus canales se pausan después de {GRACE_DAYS} días.</p>
+        <p>Desde el próximo mes te enviaremos el link de pago online. Si no pagas a tiempo, tus canales se pausan después de {GRACE_DAYS} días.</p>
       </Modal>}
       <Toast text={toast} />
     </div>
   );
 }
+
+function DetModal({ onClose, ico, eb, title, tag, children, footer }: { onClose: () => void; ico: React.ReactNode; eb: string; title: React.ReactNode; tag?: React.ReactNode; children: React.ReactNode; footer: React.ReactNode }) {
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const prev = document.body.style.overflow; document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", h);
+    return () => { window.removeEventListener("keydown", h); document.body.style.overflow = prev; };
+  }, [onClose]);
+  return (
+    <div className="qd-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="qd" role="dialog" aria-modal="true">
+        <div className="qd-h">
+          <span className="qd-ico">{ico}</span>
+          <div className="qd-ht"><small>{eb}</small><h3>{title}{tag}</h3></div>
+          <button type="button" className="qd-x" onClick={onClose} aria-label="Cerrar"><X /></button>
+        </div>
+        <div className="qd-b">{children}</div>
+        <div className="qd-f">{footer}</div>
+      </div>
+    </div>
+  );
+}
+
+const Precio = ({ price }: { price: number }) => (
+  <div className="qd-pr"><b>{fmt(price)}</b><span>/mes + IVA</span><small>{fmt(Math.round(price * (1 + IVA)))} con IVA incluido</small></div>
+);
 
 function Detalle({ det, data, activos, sel, onClose, onElegir }: { det: { tipo: "pos" | "tienda" | "mod"; id: string }; data: SubData; activos: Set<string>; sel: { pos: string | null; store: string | null; mods: Record<string, boolean> }; onClose: () => void; onElegir: (tipo: "pos" | "tienda" | "mod", id: string) => void }) {
   const [ver, setVer] = useState(det.id);
@@ -276,38 +302,39 @@ function Detalle({ det, data, activos, sel, onClose, onElegir }: { det: { tipo: 
     if (!a) return null;
     const on = !!sel.mods[a.id];
     return (
-      <Panel open onClose={onClose} title={<>{iconoMod(a)} {a.name}</>}
+      <DetModal onClose={onClose} ico={<span className="qd-emo">{iconoMod(a)}</span>} eb="Módulo" title={a.name}
+        tag={activos.has(a.id) ? <em className="qd-tag ok">En tu plan</em> : undefined}
         footer={<><Btn onClick={onClose}>Cerrar</Btn><Btn kind={on ? "ghost" : "pri"} onClick={() => onElegir("mod", a.id)}>{on ? "Quitar de mi plan" : "Agregar a mi plan"}</Btn></>}>
-        <div className="q-sec">
-          <div className="q-dp"><b>{fmt(a.price)}</b><small>/mes + IVA · {fmt(Math.round(a.price * (1 + IVA)))} con IVA</small></div>
-          {activos.has(a.id) && <Pill tone="ok">En tu plan</Pill>}
-          {a.subtitle && <p>{a.subtitle}</p>}
+        <div className="qd-hero">
+          <Precio price={a.price} />
+          {a.subtitle && <p className="qd-sub">{a.subtitle}</p>}
         </div>
-        {a.features?.length > 0 && <div className="q-sec"><h4>Qué incluye</h4><ul className="q-ck">{a.features.map((f) => <li key={f}><Check />{f}</li>)}</ul></div>}
-        <div className="q-sec"><p className="q-hint" style={{ margin: 0 }}>Puedes quitarlo cuando quieras: se deja de cobrar desde el próximo mes.</p></div>
-      </Panel>
+        {a.features?.length > 0 && <div className="qd-sec"><h4>Qué incluye</h4><ul className="qd-ck">{a.features.map((f) => <li key={f}><span><Check /></span>{f}</li>)}</ul></div>}
+        <p className="qd-nota">Puedes quitarlo cuando quieras: se deja de cobrar desde el próximo mes.</p>
+      </DetModal>
     );
   }
   const lista = data.catalog.plans.filter((p) => (det.tipo === "pos" ? !p.categoryId || p.categoryId === "__plans" : p.categoryId === "tienda-online") && p.price > 0);
   const p = lista.find((x) => x.id === ver) || lista[0];
   if (!p) return null;
   const actual = (det.tipo === "pos" ? sel.pos : sel.store) === p.id;
-  const todas = [...new Set(lista.flatMap((x) => x.features || []))];
+  const todas = [...new Set(lista.flatMap((x) => x.features || []))].filter((f) => !/todo lo del plan/i.test(f));
   return (
-    <Panel open onClose={onClose} title={det.tipo === "pos" ? "Planes del punto de venta" : "Planes de la tienda online"}
-      footer={<><Btn onClick={onClose}>Cerrar</Btn><Btn kind="pri" disabled={actual} onClick={() => onElegir(det.tipo, p.id)}>{actual ? "Es tu plan actual" : `Elegir ${p.name}`}</Btn></>}>
-      <div className="q-sec">
-        <div className="q-psel">{lista.map((x) => <button type="button" key={x.id} className={x.id === p.id ? "on" : ""} onClick={() => setVer(x.id)}><b>{x.name}</b><small>{activos.has(x.id) ? "Tu plan" : x.recommended ? "Recomendado" : " "}</small></button>)}</div>
-        <div className="q-dp"><b>{fmt(p.price)}</b><small>/mes + IVA · {fmt(Math.round(p.price * (1 + IVA)))} con IVA</small></div>
-        {p.subtitle && <p>{p.subtitle}</p>}
+    <DetModal onClose={onClose} ico={<span className="qd-emo">{det.tipo === "pos" ? "🧾" : "🛍️"}</span>} eb={det.tipo === "pos" ? "Plan del punto de venta" : "Plan de la tienda online"} title={p.name}
+      tag={activos.has(p.id) ? <em className="qd-tag ok">Tu plan</em> : p.recommended ? <em className="qd-tag">Recomendado</em> : undefined}
+      footer={<><Btn onClick={onClose}>Cerrar</Btn><Btn kind="pri" disabled={actual} onClick={() => onElegir(det.tipo, p.id)}>{actual ? "Es tu plan elegido" : `Elegir ${p.name}`}</Btn></>}>
+      {lista.length > 1 && <div className="qd-tabs" role="tablist">{lista.map((x) => <button type="button" role="tab" aria-selected={x.id === p.id} key={x.id} className={x.id === p.id ? "on" : ""} onClick={() => setVer(x.id)}>{x.name}<small>{fmt(x.price)}</small></button>)}</div>}
+      <div className="qd-hero">
+        <Precio price={p.price} />
+        {p.subtitle && <p className="qd-sub">{p.subtitle}</p>}
       </div>
-      <div className="q-sec"><h4>Qué incluye</h4><ul className="q-ck">{(p.features || []).map((f) => <li key={f} className={/todo lo del plan/i.test(f) ? "a" : ""}><Check />{f}</li>)}</ul></div>
-      {todas.length > 0 && <div className="q-sec"><h4>Compara los planes</h4>
-        <div className="q-cmp"><table><thead><tr><th />{lista.map((x) => <th key={x.id} className={x.id === p.id ? "on" : ""}>{x.name}</th>)}</tr></thead>
-          <tbody>{todas.filter((f) => !/todo lo del plan/i.test(f)).map((f) => <tr key={f}><td>{f}</td>{lista.map((x, i) => { const tiene = /hasta \d+|ilimitad/i.test(f) ? (x.features || []).includes(f) : lista.slice(0, i + 1).some((y) => (y.features || []).includes(f)); return <td key={x.id} className={x.id === p.id ? "on" : ""}>{tiene ? <Check className="ok" /> : <span className="no">—</span>}</td>; })}</tr>)}</tbody></table></div>
+      {(p.features || []).length > 0 && <div className="qd-sec"><h4>Qué incluye</h4><ul className="qd-ck">{(p.features || []).map((f) => <li key={f} className={/todo lo del plan/i.test(f) ? "a" : ""}><span><Check /></span>{f}</li>)}</ul></div>}
+      {todas.length > 0 && lista.length > 1 && <div className="qd-sec"><h4>Compara los planes</h4>
+        <div className="qd-cmp"><table><thead><tr><th />{lista.map((x) => <th key={x.id} className={x.id === p.id ? "on" : ""}>{x.name}</th>)}</tr></thead>
+          <tbody>{todas.map((f) => <tr key={f}><td>{f}</td>{lista.map((x, i) => { const tiene = /hasta \d+|ilimitad/i.test(f) ? (x.features || []).includes(f) : lista.slice(0, i + 1).some((y) => (y.features || []).includes(f)); return <td key={x.id} className={x.id === p.id ? "on" : ""}>{tiene ? <Check className="ok" /> : <span className="no">—</span>}</td>; })}</tr>)}</tbody></table></div>
       </div>}
-      <div className="q-sec"><p className="q-hint" style={{ margin: 0 }}>Si subes, pagas solo la diferencia de los días que quedan del mes.</p></div>
-    </Panel>
+      <p className="qd-nota">Si subes de plan, hoy pagas solo la diferencia de los días que quedan del mes.</p>
+    </DetModal>
   );
 }
 
@@ -327,17 +354,45 @@ function Cancelar({ fin, onClose, onOk }: { fin: string | null; onClose: () => v
 }
 
 function Facturacion({ rid, initial, onOk }: { rid: string; initial: Record<string, string | null>; onOk: () => void }) {
-  const [f, setF] = useState<Record<string, string>>(Object.fromEntries(Object.entries(initial || {}).map(([k, v]) => [k, v || ""])));
+  const ini = useMemo(() => Object.fromEntries(Object.entries(initial || {}).map(([k, v]) => [k, v || ""])) as Record<string, string>, [initial]);
+  const [f, setF] = useState<Record<string, string>>(ini);
+  const [base, setBase] = useState<Record<string, string>>(ini);
   const [saving, setSaving] = useState(false);
-  const campos: [string, string, string][] = [["rut", "RUT", "76.123.456-7"], ["companyName", "Razón social", "Mi Restaurante SpA"], ["giro", "Giro", "Restaurante"], ["address", "Dirección", "Av. Providencia 1234"], ["city", "Ciudad", "Santiago"], ["email", "Correo para boletas", "pagos@mirestaurante.cl"]];
+  const [err, setErr] = useState(false);
+  const cambio = ["rut", "companyName", "giro", "address", "city", "email"].some((k) => (f[k] || "") !== (base[k] || ""));
+  const factura = !!(f.rut?.trim() && f.companyName?.trim());
+  const campo = (k: string, l: string, ph: string, extra?: { type?: string; full?: boolean; hint?: string }) => (
+    <div className={`qf-c${extra?.full ? " full" : ""}`}><Field label={l} hint={extra?.hint}><input type={extra?.type || "text"} value={f[k] || ""} placeholder={ph} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field></div>
+  );
+  const guardar = async () => {
+    setSaving(true); setErr(false);
+    const r = await fetch("/api/billing/billing-info", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, ...f }) }).catch(() => null);
+    setSaving(false);
+    if (r?.ok) { setBase(f); onOk(); } else setErr(true);
+  };
   return (
-    <Box>
-      <div className="q-in">
-        <p className="q-hint" style={{ marginTop: 0 }}>Sin RUT emitimos boleta; con RUT y razón social, factura.</p>
-        <div className="q-g2">{campos.map(([k, l, ph]) => <Field key={k} label={l}><input value={f[k] || ""} placeholder={ph} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field>)}</div>
-        <Btn kind="pri" disabled={saving} onClick={async () => { setSaving(true); const r = await fetch("/api/billing/billing-info", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, ...f }) }); setSaving(false); if (r.ok) onOk(); }}>{saving ? "Guardando…" : "Guardar"}</Btn>
-      </div>
-    </Box>
+    <div className="qf">
+      <Box className="qf-box">
+        <div className="qf-top">
+          <span className="qf-ti"><Receipt /></span>
+          <div><h3>Datos de facturación</h3><p>Con estos datos emitimos el documento de cada pago.</p></div>
+          <span className={`qf-doc${factura ? " on" : ""}`}><FileText />{factura ? "Te emitimos factura" : "Te emitimos boleta"}</span>
+        </div>
+        <div className="qf-sec">
+          <div className="qf-st"><Building2 /><b>Empresa</b><small>Opcional · completa RUT y razón social si necesitas factura</small></div>
+          <div className="qf-g">{campo("rut", "RUT", "76.123.456-7")}{campo("companyName", "Razón social", "Mi Restaurante SpA")}{campo("giro", "Giro", "Restaurante", { full: true })}</div>
+        </div>
+        <div className="qf-sec">
+          <div className="qf-st"><MapPin /><b>Dirección y contacto</b></div>
+          <div className="qf-g">{campo("address", "Dirección", "Av. Providencia 1234")}{campo("city", "Ciudad", "Santiago")}{campo("email", "Correo para boletas y facturas", "pagos@mirestaurante.cl", { type: "email", full: true, hint: "Ahí te llega el documento de cada pago." })}</div>
+        </div>
+        <div className="qf-f">
+          {err ? <span className="qf-err">No se pudo guardar. Inténtalo de nuevo.</span> : <span className="qf-st2">{cambio ? "Tienes cambios sin guardar" : "Todo guardado"}</span>}
+          {cambio && <Btn onClick={() => { setF(base); setErr(false); }}>Descartar</Btn>}
+          <Btn kind="pri" disabled={saving || !cambio} onClick={guardar}>{saving ? "Guardando…" : "Guardar datos"}</Btn>
+        </div>
+      </Box>
+    </div>
   );
 }
 
@@ -370,7 +425,47 @@ function Styles() {
     .q-rl,.q-rt{padding:0 18px}.q-rl>div,.q-rt>div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:13.5px}.q-rl b,.q-rt b{font-variant-numeric:tabular-nums}
     .q-rt{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}.q-rt span{color:var(--ink3)}.q-rtt span{color:var(--ink)!important;font-weight:700}.q-rtt b{font-size:17px}
     .q-rch{margin:10px 18px 0;padding:12px;border-radius:12px;background:var(--amber-tint2)}.q-rch p{margin:0 0 10px;font-size:13px}
-    .q-seg-f{display:flex;align-items:center;gap:6px;margin:12px 18px 0;font-size:12px;color:#15803D}.q-seg-f svg{width:13px;height:13px;flex:none}
+    .q-sello{display:flex;align-items:center;gap:10px;margin:14px 18px 0;padding:10px 12px;border-radius:12px;background:#FAF9F7;box-shadow:inset 0 0 0 1px var(--line)}
+    .q-sello-i{width:30px;height:30px;border-radius:9px;background:#57534E;color:#fff;display:grid;place-items:center;flex:none}.q-sello-i svg{width:15px;height:15px}
+    .q-sello b{display:block;font-size:12.5px;color:var(--ink);line-height:1.3}.q-sello small{display:block;font-size:11.5px;color:var(--ink3);line-height:1.35;margin-top:1px}
+    .qd-ov{position:fixed;inset:0;z-index:1300;background:rgba(41,37,36,.42);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:24px;animation:qdf .15s ease}
+    .qd{background:#fff;border-radius:20px;width:100%;max-width:620px;max-height:min(88vh,760px);display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(41,37,36,.28);overflow:hidden;animation:qdu .2s cubic-bezier(.2,.9,.3,1)}
+    @keyframes qdf{from{opacity:0}}@keyframes qdu{from{opacity:0;transform:translateY(12px) scale(.98)}}
+    .qd-h{display:flex;align-items:center;gap:14px;padding:20px 20px 16px;background:linear-gradient(180deg,#FFF7E6,#fff)}
+    .qd-ico{width:48px;height:48px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px #F6E3B8,0 4px 12px rgba(254,172,1,.18);display:grid;place-items:center;flex:none}.qd-emo{font-size:24px;line-height:1}
+    .qd-ht{flex:1;min-width:0}.qd-ht small{display:block;font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#A86E00}
+    .qd-ht h3{margin:3px 0 0;font-size:21px;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .qd-tag{font-style:normal;font-size:11.5px;font-weight:700;letter-spacing:0;color:#8A5A00;background:var(--amber-tint);padding:2px 9px;border-radius:999px}.qd-tag.ok{color:#15803D;background:#ECFDF3}
+    .qd-x{width:34px;height:34px;border-radius:10px;border:0;background:rgba(87,83,78,.06);color:var(--ink2);display:grid;place-items:center;cursor:pointer;flex:none;align-self:flex-start}.qd-x:hover{background:rgba(87,83,78,.12)}.qd-x svg{width:17px;height:17px}
+    .qd-b{padding:4px 20px 18px;overflow-y:auto;flex:1}
+    .qd-tabs{display:flex;gap:6px;padding:4px;border-radius:12px;background:#F5F4F1;margin:0 0 16px;overflow-x:auto;scrollbar-width:none}
+    .qd-tabs button{flex:1;min-width:max-content;padding:8px 12px;border:0;border-radius:9px;background:none;font:inherit;font-size:13px;font-weight:700;color:var(--ink2);cursor:pointer;text-align:center}
+    .qd-tabs button small{display:block;font-weight:500;font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+    .qd-tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(41,37,36,.12),0 0 0 1px #FBD786}
+    .qd-hero{padding:16px;border-radius:14px;background:#FAF9F7;margin-bottom:18px}
+    .qd-pr{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 6px}.qd-pr b{font-size:32px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.qd-pr span{color:var(--ink3);font-size:14px;font-weight:600}.qd-pr small{flex-basis:100%;color:var(--ink3);font-size:12.5px}
+    .qd-sub{margin:10px 0 0;font-size:14px;color:var(--ink2);line-height:1.5}
+    .qd-sec{margin-bottom:18px}.qd-sec h4{margin:0 0 10px;font-size:13px;font-weight:700;color:var(--ink)}
+    .qd-ck{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:9px 16px}.qd-ck li{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;line-height:1.4;color:var(--ink2)}
+    .qd-ck li>span{width:20px;height:20px;border-radius:999px;background:var(--amber-tint);color:#A86E00;display:grid;place-items:center;flex:none}.qd-ck li>span svg{width:12px;height:12px;stroke-width:3}
+    .qd-ck li.a{grid-column:1/-1;font-weight:700;color:var(--ink)}.qd-ck li.a>span{background:#FEAC01;color:#fff}
+    .qd-cmp{overflow-x:auto;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line)}.qd-cmp table{width:100%;border-collapse:collapse;font-size:12.5px}
+    .qd-cmp th,.qd-cmp td{padding:8px 10px;border-bottom:1px solid #F3F1EC;text-align:center}.qd-cmp tr:last-child td{border-bottom:0}.qd-cmp th{font-size:12px;color:var(--ink2);background:#FAF9F7}.qd-cmp td:first-child,.qd-cmp th:first-child{text-align:left;color:var(--ink2)}
+    .qd-cmp .on{background:#FFF7E6;color:var(--ink)}.qd-cmp svg.ok{width:15px;height:15px;color:#A86E00;stroke-width:3}.qd-cmp .no{color:#D6D3CD}
+    .qd-nota{margin:0;font-size:12.5px;color:var(--ink3)}
+    .qd-f{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--line);background:#fff}
+    @media(max-width:640px){.qd-ov{align-items:flex-end;padding:0}.qd{max-width:none;max-height:92vh;border-radius:20px 20px 0 0;animation:qdm .22s cubic-bezier(.2,.9,.3,1)}@keyframes qdm{from{transform:translateY(40px);opacity:.6}}.qd-ck{grid-template-columns:1fr}.qd-f>*{flex:1;justify-content:center}.qd-pr b{font-size:28px}}
+    .qf-box{padding:0;overflow:hidden}
+    .qf-top{display:flex;align-items:center;gap:14px;padding:18px 20px;border-bottom:1px solid var(--line)}
+    .qf-ti{width:40px;height:40px;border-radius:12px;background:var(--amber-tint);color:#A86E00;display:grid;place-items:center;flex:none}.qf-ti svg{width:19px;height:19px}
+    .qf-top>div{flex:1;min-width:0}.qf-top h3{margin:0;font-size:16px}.qf-top p{margin:2px 0 0;font-size:13px;color:var(--ink3)}
+    .qf-doc{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:#F5F4F1;color:var(--ink2);font-size:12.5px;font-weight:700;white-space:nowrap}.qf-doc svg{width:14px;height:14px}.qf-doc.on{background:#FEAC01;color:#fff}
+    .qf-sec{padding:18px 20px 6px}.qf-sec+.qf-sec{border-top:1px solid #F3F1EC}
+    .qf-st{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}.qf-st svg{width:16px;height:16px;color:var(--ink3)}.qf-st b{font-size:14px}.qf-st small{font-size:12.5px;color:var(--ink3)}
+    .qf-g{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.qf-c.full{grid-column:1/-1}
+    .qf .q-f{margin-bottom:14px}.qf .q-f label{font-size:12.5px;color:var(--ink2);margin-bottom:5px}.qf .q-f input{height:42px;padding:0 12px;font-size:14px;border-radius:10px}.qf .q-f input::placeholder{color:#B8B3AA}.qf .q-f .q-hint{display:block;margin-top:5px;font-size:12px;color:var(--ink3)}
+    .qf-f{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--line);background:#FAF9F7}.qf-st2{margin-right:auto;font-size:12.5px;color:var(--ink3)}.qf-err{margin-right:auto;font-size:12.5px;color:#B91C1C;font-weight:600}
+    @media(max-width:640px){.qf-top{flex-wrap:wrap}.qf-doc{order:3}.qf-g{grid-template-columns:1fr}.qf-f{flex-wrap:wrap}.qf-st2,.qf-err{flex-basis:100%}}
     .q-pg{display:flex;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid #F3F1EC}.q-box>.q-pg:first-child{border-top:0}.q-pgm{font-variant-numeric:tabular-nums}.q-pgx{width:78px}
     .q-dp b{font-size:28px;letter-spacing:-.02em}.q-dp small{display:block;color:var(--ink3)}
     .q-psel{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px}.q-psel button{padding:9px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff;border:0;font:inherit;cursor:pointer}

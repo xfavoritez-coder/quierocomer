@@ -213,7 +213,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
   ].filter((b) => b.groups.length);
 
   const bottom = clean([
-    g("config", "Configuración", Settings, items(by["config"]).flatMap((i) => i.href === `${base}/configuracion/general` ? [i, { label: "Horarios", href: `${base}/configuracion/horarios` }, { label: "Sucursales y marcas", href: `${base}/configuracion/sucursales` }] : i.href === `${base}/usuarios` ? [i, { label: "Roles y permisos", href: `${base}/roles` }, { label: "Métodos de pago", href: `${base}/configuracion/pagos` }, { label: "Integraciones", href: `${base}/integraciones` }, { label: "Notificaciones", href: `${base}/notificaciones` }] : [i]), undefined, true),
+    // «Configuración» (dueño, dic 2026): como los otros grupos, el clic solo abre o cierra; «General» (Mi restaurante) es la primera subsección.
+    g("config", "Configuración", Settings, items(by["config"]).flatMap((i) => i.href === `${base}/configuracion/general` ? [{ ...i, label: "General" }, { label: "Horarios", href: `${base}/configuracion/horarios` }, { label: "Sucursales y marcas", href: `${base}/configuracion/sucursales` }] : i.href === `${base}/usuarios` ? [i, { label: "Roles y permisos", href: `${base}/roles` }, { label: "Métodos de pago", href: `${base}/configuracion/pagos` }, { label: "Integraciones", href: `${base}/integraciones` }, { label: "Notificaciones", href: `${base}/notificaciones` }] : [i])),
     g("suscripcion", "Mi suscripción", CreditCard, items(by["subscription"]).map((i) => ({ ...i, label: "Mi suscripción" }))),
     g("soporte", "Soporte", HelpCircle, items(by["support"]).map((i) => ({ ...i, label: "Soporte" }))),
   ]);
@@ -630,7 +631,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       ? [posMin?.delivery && `Delivery ${posMin.delivery}′`, posMin?.retiro && `Retiro ${posMin.retiro}′`].filter(Boolean).join(" · ")
       : "";
     if (gr.main) {
-      // Punto de venta, Mi carta, Clientes, Bodega, Configuración: el nombre lleva a su pantalla y abre sus subsecciones.
+      // Punto de venta, Mi carta, Clientes, Bodega: el nombre lleva a su pantalla y abre sus subsecciones.
       const [it, ...subs] = gr.items;
       return (
         <>
@@ -969,8 +970,8 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-it.open .chev{transform:rotate(90deg)}
 .v2-it .lk{margin-left:auto;width:14px;height:14px;color:var(--mute)}
 .v2-itw{position:relative}.v2-itw>.v2-it>span:not(.v2-lead){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;padding-right:30px}
-.v2-ext{position:absolute;right:28px;top:4px;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--mute)!important}
-.v2-itw.sg .v2-ext{right:4px}
+.v2-ext{position:absolute;right:6px;top:4px;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--mute)!important}
+.v2-itw.sg .v2-ext{right:6px}
 .v2-ext:hover{background:#ECEAE5;color:var(--ink)!important}.v2-ext svg{width:14px;height:14px}
 .v2-it.v2-lock{color:var(--ink3)!important}.v2-it.v2-lock .i{opacity:.55}.v2-it.v2-lock.on .i{opacity:1}
 .v2-bd{margin-left:auto;font:700 11px 'IBM Plex Mono',ui-monospace,monospace;background:var(--amber);color:#fff;border-radius:99px;padding:1px 7px;flex:none}
