@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
 
   try {
     // Virtual demo session (no real owner)
-    if (token.startsWith("demo_") && panelId === "demo") {
+    if (panelId === "demo") {
       const demoSlug = req.cookies.get("panel_demo_slug")?.value;
       if (!demoSlug) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Demo tokens don't require ACTIVE status check
-    if (!token.startsWith("demo_") && owner.status !== "ACTIVE") {
+    if (owner.status === "SUSPENDED") {
       return NextResponse.json({ error: "Cuenta no activa" }, { status: 403 });
     }
 

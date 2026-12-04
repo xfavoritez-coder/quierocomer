@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ponerSesionPanel, ponerSesionAdmin } from "@/lib/sesion";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -9,17 +10,16 @@ import { revalidatePath } from "next/cache";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 40; // 40 days
 const IS_PROD = process.env.NODE_ENV === "production";
 
-function setPanelCookies(
+async function setPanelCookies(
   response: NextResponse,
-  token: string,
+  _token: string,
   role: string,
   id: string,
   emailVerificado?: boolean,
 ) {
   const base = { path: "/", maxAge: COOKIE_MAX_AGE, sameSite: "lax" as const, secure: IS_PROD };
-  response.cookies.set("panel_token", token, { ...base, httpOnly: true });
-  response.cookies.set("panel_role", role, { ...base, httpOnly: true });
-  response.cookies.set("panel_id", id, { ...base, httpOnly: true });
+  // Token firmado (src/lib/sesion.ts): el proxy rechaza cookies inventadas.
+  await ponerSesionPanel(response, { id, role, maxAge: COOKIE_MAX_AGE, secure: IS_PROD });
   response.cookies.set("panel_logged", "1", { ...base, httpOnly: false });
   if (emailVerificado) {
     response.cookies.set("panel_ev", "1", { ...base, httpOnly: true });
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
           await prisma.teamMember.update({ where: { id: memberAlt.id }, data: { lastLoginAt: new Date() } });
           const token = crypto.randomUUID();
           const response = NextResponse.json({ ok: true, role: memberAlt.role, name: memberAlt.name, restaurants: [memberAlt.restaurant], mustChangePassword: false });
-          setPanelCookies(response, token, memberAlt.role, `tm_${memberAlt.id}`, true);
+          await setPanelCookies(response, token, memberAlt.role, `tm_${memberAlt.id}`, true);
           return response;
         }
         return NextResponse.json({ error: "Credenciales incorrectas" }, { status: 401 });
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
           await prisma.teamMember.update({ where: { id: memberFallback.id }, data: { lastLoginAt: new Date() } });
           const token = crypto.randomUUID();
           const response = NextResponse.json({ ok: true, role: memberFallback.role, name: memberFallback.name, restaurants: [memberFallback.restaurant], mustChangePassword: false });
-          setPanelCookies(response, token, memberFallback.role, `tm_${memberFallback.id}`, true);
+          await setPanelCookies(response, token, memberFallback.role, `tm_${memberFallback.id}`, true);
           return response;
         }
       }
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
         mustChangePassword: owner.mustChangePassword,
         emailVerificado: owner.emailVerificado ?? true,
       });
-      setPanelCookies(response, token, owner.role, owner.id, true);
+      await setPanelCookies(response, token, owner.role, owner.id, true);
       if (owner.restaurants[0]) logActivity(owner.restaurants[0].id, "panel_login", { email: owner.email, ip }, owner.id, req);
       return response;
     }
@@ -136,7 +136,7 @@ export async function POST(req: NextRequest) {
       restaurants: [member.restaurant],
       mustChangePassword: false,
     });
-    setPanelCookies(response, token, member.role, `tm_${member.id}`, true);
+    await setPanelCookies(response, token, member.role, `tm_${member.id}`, true);
     return response;
   } catch (error) {
     console.error("Panel login error:", error);

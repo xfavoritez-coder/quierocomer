@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
+import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { pyaSettingsFor, pyaCreateShipping, pyaCancelShipping, pyaRefreshAndPersist } from "@/lib/ecommerce/pedidosya";
 import { chargeWallet, refundWallet } from "@/lib/ecommerce/deliveryWallet";
 import { getSurchargeTiers, computeSurcharge } from "@/lib/ecommerce/deliverySurcharge";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 async function assertOwnership(req: NextRequest, restaurantId: string): Promise<boolean> {
   const panelId = req.cookies.get("panel_id")?.value;
   if (!panelId) return false;
-  if (panelId === "demo") return true;
+  if (panelId === "demo") return demoPuede(req, restaurantId);
   if (panelId.startsWith("tm_")) {
     return teamMemberCanAccess(panelId.slice(3), restaurantId);
   }

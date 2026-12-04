@@ -1,3 +1,4 @@
+import { firmaLinkPanel } from "@/lib/sesion";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth, isSuperAdmin } from "@/lib/adminAuth";
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await sendAdminEmail({
       to: owner.email,
       subject: `${firstName}, tu carta digital está lista 🧞`,
-      html: activationWelcomeEmailHtml({ ownerName: firstName, restaurantName: restaurant?.name || "tu restaurante", panelLink: restaurant ? `${BASE_URL}/api/panel/demo-auth?slug=${restaurant.slug}` : `${BASE_URL}/panel`, qrLink: qrLink || BASE_URL, credentials: { email: owner.email, password: tempPassword } }),
+      html: activationWelcomeEmailHtml({ ownerName: firstName, restaurantName: restaurant?.name || "tu restaurante", panelLink: restaurant ? `${BASE_URL}/api/panel/demo-auth?slug=${restaurant.slug}&k=${await firmaLinkPanel(restaurant.slug!)}` : `${BASE_URL}/panel`, qrLink: qrLink || BASE_URL, credentials: { email: owner.email, password: tempPassword } }),
       purpose: "activation_welcome",
     });
 

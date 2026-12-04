@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
+import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { parseDeliveryZones, parseDeliveryConfig } from "@/lib/ecommerce/delivery";
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
 import { uberSettingsFor, uberConfigured } from "@/lib/ecommerce/uberDirect";
@@ -10,7 +10,7 @@ import { revalidateEcommerceCache } from "@/lib/ecommerce/revalidate";
 async function assertOwnership(req: NextRequest, restaurantId: string): Promise<boolean> {
   const panelId = req.cookies.get("panel_id")?.value;
   if (!panelId) return false;
-  if (panelId === "demo") return true;
+  if (panelId === "demo") return demoPuede(req, restaurantId);
   if (panelId.startsWith("tm_")) {
     return teamMemberCanAccess(panelId.slice(3), restaurantId);
   }

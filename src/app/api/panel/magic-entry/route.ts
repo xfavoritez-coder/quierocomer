@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ponerSesionPanel, ponerSesionAdmin } from "@/lib/sesion";
 import { prisma } from "@/lib/prisma";
 import { verifyPanelMagicToken } from "@/lib/magicLink";
 import crypto from "crypto";
@@ -42,9 +43,8 @@ export async function GET(req: NextRequest) {
   const base = { path: "/", maxAge: COOKIE_MAX_AGE, sameSite: "lax" as const, secure: IS_PROD };
 
   const response = NextResponse.redirect(new URL(redirectTo, "https://quierocomer.com"));
-  response.cookies.set("panel_token", panelToken, { ...base, httpOnly: true });
-  response.cookies.set("panel_role", owner.role, { ...base, httpOnly: true });
-  response.cookies.set("panel_id", owner.id, { ...base, httpOnly: true });
+  void panelToken;
+  await ponerSesionPanel(response, { id: owner.id, role: owner.role, maxAge: COOKIE_MAX_AGE, secure: IS_PROD });
   response.cookies.set("panel_ev", "1", { ...base, httpOnly: true });
   response.cookies.set("panel_logged", "1", { ...base, httpOnly: false });
 

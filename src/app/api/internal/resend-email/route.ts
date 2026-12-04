@@ -1,3 +1,4 @@
+import { firmaLinkPanel } from "@/lib/sesion";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
   const openPixel = `${baseUrl}/api/funnel/track/open?lid=${lead.id}`;
   const clickUrl = `${baseUrl}/api/funnel/track/click?lid=${lead.id}&url=${encodeURIComponent(`${baseUrl}/qr/${rest.slug}`)}`;
   const activarUrl = `${baseUrl}/activar/${rest.slug}`;
-  let panelUrl = `${baseUrl}/api/panel/demo-auth?slug=${rest.slug}`;
+  let panelUrl = `${baseUrl}/api/panel/demo-auth?slug=${rest.slug}&k=${await firmaLinkPanel(rest.slug!)}`;
   try {
     const owner = await prisma.restaurantOwner.findFirst({
       where: { restaurants: { some: { id: rest.id } }, status: "ACTIVE" },

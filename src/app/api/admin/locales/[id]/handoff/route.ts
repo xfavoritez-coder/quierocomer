@@ -1,3 +1,4 @@
+import { firmaLinkPanel } from "@/lib/sesion";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
@@ -118,7 +119,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const emailHtml = activationWelcomeEmailHtml({
       ownerName: name,
       restaurantName: restaurant.name,
-      panelLink: `${BASE_URL}/api/panel/demo-auth?slug=${restaurant.slug}`,
+      panelLink: `${BASE_URL}/api/panel/demo-auth?slug=${restaurant.slug}&k=${await firmaLinkPanel(restaurant.slug!)}`,
       qrLink,
       credentials: { email, password },
       planLabel: isPaidPlan ? `${planLabel} (${TRIAL_DAYS} dias gratis)` : "Gratis",

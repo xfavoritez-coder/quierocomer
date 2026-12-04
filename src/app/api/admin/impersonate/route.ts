@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ponerSesionPanel, ponerSesionAdmin } from "@/lib/sesion";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth, isSuperAdmin } from "@/lib/adminAuth";
 import crypto from "crypto";
@@ -27,9 +28,8 @@ export async function POST(req: NextRequest) {
     const token = crypto.randomUUID();
     const base = { path: "/", maxAge: COOKIE_MAX_AGE, sameSite: "lax" as const, secure: IS_PROD };
     const response = NextResponse.json({ ok: true, slug: owner.restaurants[0]?.slug });
-    response.cookies.set("panel_token", token, { ...base, httpOnly: true });
-    response.cookies.set("panel_role", owner.role, { ...base, httpOnly: true });
-    response.cookies.set("panel_id", owner.id, { ...base, httpOnly: true });
+    void token; void base;
+    await ponerSesionPanel(response, { id: owner.id, role: owner.role, maxAge: COOKIE_MAX_AGE, secure: IS_PROD });
 
     return response;
   } catch (e) {

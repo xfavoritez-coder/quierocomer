@@ -34,10 +34,22 @@ export async function teamMemberCanAccess(memberId: string, restaurantId: string
 export async function assertOwnership(req: NextRequest, restaurantId: string): Promise<boolean> {
   const panelId = req.cookies.get("panel_id")?.value;
   if (!panelId) return false;
-  if (panelId === "demo") return true;
+  if (panelId === "demo") return demoPuede(req, restaurantId);
   if (panelId.startsWith("tm_")) {
     return teamMemberCanAccess(panelId.slice(3), restaurantId);
   }
   const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ownerId: true } });
   return r?.ownerId === panelId;
+}
+
+/**
+ * Sesión demo (panel_id "demo", de /api/panel/demo-auth): solo puede tocar SU local demo sin dueño
+ * (panel_demo_slug, firmado junto con la sesión; ver src/lib/sesion.ts y src/proxy.ts).
+ * Antes «demo» podía leer y cambiar todos los locales.
+ */
+export async function demoPuede(req: NextRequest, restaurantId: string): Promise<boolean> {
+  const slug = req.cookies.get("panel_demo_slug")?.value;
+  if (!slug || !restaurantId) return false;
+  const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true, isDemo: true, ownerId: true } });
+  return !!r && r.slug === slug && r.isDemo && !r.ownerId;
 }

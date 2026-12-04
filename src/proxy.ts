@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { verificar } from "@/lib/sesion";
 
 // ═══════════════════════════════════════════════════════════
 //  Enrutado por dominio propio.
@@ -41,7 +42,52 @@ function isAppHost(host: string): boolean {
   return false;
 }
 
-export function middleware(req: NextRequest) {
+// ═══════════════════════════════════════════════════════════
+//  Sesiones (seguridad, dic 2026): en cada pedido (páginas y /api) se revisa la firma de
+//  panel_token / admin_token contra panel_id + panel_role (+ panel_demo_slug) y admin_id + admin_role
+//  (src/lib/sesion.ts). Si no calza (cookie inventada, cambiada a mano o de antes de este arreglo),
+//  esas cookies se borran: la página o API ve a alguien sin sesión y el navegador las olvida.
+// ═══════════════════════════════════════════════════════════
+const PANEL = ["panel_token", "panel_role", "panel_id", "panel_demo_slug", "panel_logged", "panel_ev", "panel_demo"];
+const ADMIN = ["admin_token", "admin_role", "admin_id"];
+
+async function cookiesMalas(req: NextRequest): Promise<string[]> {
+  const c = (n: string) => req.cookies.get(n)?.value;
+  const malas: string[] = [];
+  if (c("panel_token") || c("panel_id") || c("panel_role") || c("panel_demo_slug")) {
+    const ok = await verificar("panel", c("panel_token"), c("panel_id"), c("panel_role"), c("panel_demo_slug") || "");
+    if (!ok) malas.push(...PANEL.filter((n) => req.cookies.has(n)));
+  }
+  if (c("admin_token") || c("admin_id") || c("admin_role")) {
+    const ok = await verificar("admin", c("admin_token"), c("admin_id"), c("admin_role"));
+    if (!ok) malas.push(...ADMIN.filter((n) => req.cookies.has(n)));
+  }
+  return malas;
+}
+
+export async function proxy(req: NextRequest) {
+  const malas = await cookiesMalas(req);
+  if (malas.length) {
+    const esApi = req.nextUrl.pathname.startsWith("/api/");
+    let res: NextResponse;
+    if (esApi) {
+      // La API sigue, pero sin esas cookies.
+      const headers = new Headers(req.headers);
+      const quedan = req.cookies.getAll().filter((x) => !malas.includes(x.name)).map((x) => `${x.name}=${encodeURIComponent(x.value)}`).join("; ");
+      if (quedan) headers.set("cookie", quedan); else headers.delete("cookie");
+      res = NextResponse.next({ request: { headers } });
+    } else {
+      // Páginas: se vuelve a pedir la misma dirección ya sin esas cookies.
+      res = NextResponse.redirect(req.nextUrl.clone());
+    }
+    for (const n of malas) res.cookies.set(n, "", { path: "/", maxAge: 0 });
+    return res;
+  }
+  if (req.nextUrl.pathname.startsWith("/api/")) return NextResponse.next();
+  return dominios(req);
+}
+
+function dominios(req: NextRequest) {
   const rawHost = (req.headers.get("host") || "").split(":")[0].toLowerCase();
   if (isAppHost(rawHost)) return NextResponse.next();
 
@@ -79,6 +125,6 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  // Excluye API, assets de Next, favicon y archivos con extensión.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\..*).*)"],
+  // Excluye assets de Next, favicon y archivos con extensión. /api pasa solo por la revisión de sesiones.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)"],
 };

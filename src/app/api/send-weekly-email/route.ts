@@ -1,3 +1,4 @@
+import { firmaLinkPanel } from "@/lib/sesion";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
@@ -141,7 +142,7 @@ export async function GET(req: NextRequest) {
       topViewed,
       leastViewed,
       visitsByHour,
-      panelUrl: `https://quierocomer.com/api/panel/demo-auth?slug=${restaurant.slug}`,
+      panelUrl: `https://quierocomer.com/api/panel/demo-auth?slug=${restaurant.slug}&k=${await firmaLinkPanel(restaurant.slug!)}`,
       slug: restaurant.slug,
       isDemo: true,
       insight: demoInsight,

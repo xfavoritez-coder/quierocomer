@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ponerSesionPanel, ponerSesionAdmin } from "@/lib/sesion";
 import { prisma } from "@/lib/prisma";
 import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
 import { buildAutoLoginUrl } from "@/lib/email/autoLoginUrl";
@@ -8,7 +9,9 @@ import bcrypt from "bcryptjs";
 
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 40; // 40 days
 const IS_PROD = process.env.NODE_ENV === "production";
-const SECRET = process.env.AUTO_LOGIN_SECRET || "qc-auto-login-secret-2026";
+// Seguridad (dic 2026): sin AUTO_LOGIN_SECRET ya no se usa una clave escrita en el código (cualquiera podía
+// fabricar links); se deriva de DATABASE_URL, que es secreta y solo vive en el servidor.
+const SECRET = process.env.AUTO_LOGIN_SECRET || crypto.createHash("sha256").update(`qc-auto-login|${process.env.DATABASE_URL || crypto.randomUUID()}`).digest("hex");
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.cl";
 
 /**
@@ -176,9 +179,8 @@ export async function GET(req: NextRequest) {
     : welcomeCookie ? "/bienvenida" : "/panel";
 
   const response = NextResponse.redirect(new URL(destination, req.url));
-  response.cookies.set("panel_token", token, { ...base, httpOnly: true });
-  response.cookies.set("panel_role", owner.role, { ...base, httpOnly: true });
-  response.cookies.set("panel_id", oid, { ...base, httpOnly: true });
+  void token;
+  await ponerSesionPanel(response, { id: oid, role: owner.role, maxAge: COOKIE_MAX_AGE, secure: IS_PROD });
   response.cookies.set("panel_ev", "1", { ...base, httpOnly: true });
   response.cookies.set("panel_logged", "1", { ...base, httpOnly: false });
 
