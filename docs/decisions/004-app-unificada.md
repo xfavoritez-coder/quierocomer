@@ -776,6 +776,61 @@ Capturas: `docs/diseno/capturas/mi-suscripcion-*`.
 - **Redirecciones obligatorias:** `/panel/suscripcion` (con `?status=` y `?upgraded=ok`, traducidos a `?pago=`) y `/exito` deben llevar a `/mi-suscripcion`. Las URL de retorno de Flow (`urlReturn`/`urlConfirmation` en `/api/*`) **no se tocan**.
 - Los avisos de prueba y vencimiento viven hoy en `layout.tsx`. `GRACE_DAYS` = 7 existe pero no se muestra: la tarjeta de estado nueva lo muestra («Tienes N días para pagar»).
 
+## Caja y turnos (prototipo v48)
+
+Dirección: `/punto-de-venta/caja-y-turnos`, con `?vista=historial` y `&solo=diferencias`.
+Capturas: `docs/diseno/capturas/caja-*`.
+Base en el código actual: `src/app/pos/components/panels/PosCajaPanel.tsx`, `TurnoBar.tsx`, `CajaStepper.tsx`, `PosCajaHistorial.tsx`, `src/app/pos/caja/page.tsx`, la API `/api/pos/cash*` y los modelos `PosShift`/`PosCashSession`, donde el servidor manda.
+**Se mantiene el flujo actual**: abrir turno → (abrir caja → cerrar caja)* → cerrar turno.
+
+**Estructura:**
+- Título «Caja y turnos» con volver a los pedidos. Pestañas «Caja de hoy» e «Historial de cierres».
+- Debajo, la barra de 4 pasos: Abrir turno, Abrir caja, Cerrar caja, Cerrar turno. Los pasos hechos llevan ✓ verde; el actual, borde y número ámbar.
+- Con «Todas las sucursales» aparece «Elige una sucursal en el menú para ver su caja».
+- La franja «Falta abrir la caja» del POS **no** se muestra dentro de esta página, porque sería redundante.
+
+**Los 4 momentos:**
+1. **Sin turno.** Tarjeta crema con ícono ámbar: «Abre el turno para empezar — El turno es tu día de trabajo. Dentro puede haber una o varias cajas, por ejemplo una en la mañana y otra en la tarde». Botón «Abrir turno». Abajo, «Último turno»: fecha, horario, cajas, quién cerró, total y pastilla de diferencia, con el enlace «Ver historial de cierres →».
+2. **Turno sin caja.** Franja «● Turno abierto · Desde las 10:58 · lo abrió Daniela» con «Cerrar turno» (sin caja abierta se puede cerrar). Tarjeta «Abrir caja»:
+   - «Cuenta el efectivo con que partes (el sencillo para dar vuelto)».
+   - Monto grande en mono con $.
+   - Atajos «Lo mismo que ayer · $50.000» y «Parto sin efectivo».
+   - Botón «Abrir caja».
+3. **Caja abierta.** Dos columnas; en celular, una sola, con el botón «Contar el efectivo y cerrar caja ↓» que baja al cierre.
+   - **Izquierda:**
+     - Cabecera «Caja abierta · desde las 11:02 · Daniela · partió con $50.000» con «Imprimir parcial».
+     - KPIs: Ventas (N cuentas cobradas), Ticket promedio y Propinas («aparte de las ventas»).
+     - Aviso ámbar «3 cuentas siguen abiertas: Mesa 4, Mesa 7 y Retiro #212. Cóbralas antes de cerrar para que entren a esta caja», con «Ver».
+     - «Cómo te pagaron»: método, cantidad de pagos y monto, total y «+ propinas».
+     - «Por canal»: Mesa y venta rápida, Tienda online, Uber/PedidosYa, Toteat y WhatsApp, con la nota «Lo pagado online, en Uber, PedidosYa y Toteat entra solo a esta caja» (hoy lo hace el cierre al barrer los prepagados).
+     - **Movimientos de efectivo (NUEVO)**: retiros e ingresos con motivo, hora y persona. Botón «Registrar» que abre un modal (Retiro/Ingreso, monto, motivo). Entran al arqueo.
+   - **Derecha, «Cerrar caja»** (fija, con borde ámbar):
+     - Arqueo: Partió con + Ventas en efectivo ± Movimientos = **Debería haber**.
+     - «¿Cuánto efectivo hay en la caja?», en grande.
+     - «Contar por billete y moneda» (NUEVO): $20.000 a $10 × cantidad, y suma sola.
+     - Resultado en vivo: verde «✓ Cuadra perfecto», rojo «Faltan $X» o crema con texto ámbar oscuro «Sobran $X».
+     - Nota opcional (el mismo ejemplo de hoy), «Imprimir el cierre» marcado y el botón «Cerrar caja».
+     - Debajo: «Si no cuentas el efectivo, se cierra con lo que debería haber» (es lo que hace hoy el código).
+   - **Arqueo ciego (plan Expande):** se oculta «Debería haber» y se muestra «🙈 Arqueo ciego: cuenta el efectivo sin ver cuánto debería haber. Al cerrar te mostramos si cuadró». Con el primer «Cerrar caja» se revela la diferencia; con el segundo se confirma. Se activa en Configuración del POS.
+   - **Al cerrar con cuentas abiertas** (y con los pedidos sin entregar si está activo «Avisar pedidos abiertos al cerrar caja»), aparece un modal: «Hay 3 cuentas abiertas. Si cierras ahora, no entran a esta caja y quedan para la siguiente», con la lista y los botones «Cerrar igual» o «Ir a cobrarlas».
+4. **Caja cerrada, falta el turno.** Tarjeta verde «✓ Caja cerrada · falta cerrar el turno», con quién, la hora, las ventas y la pastilla «Cuadró», «Faltó» o «Sobró». Debajo: «Si el local sigue atendiendo (por ejemplo, cambio de cajero), abre otra caja. Si terminaste el día, cierra el turno: subimos todo a la nube y queda el resumen del día». Botones «Cerrar turno», «Abrir otra caja» y «Reimprimir cierre».
+   - **Cerrar turno** abre una confirmación: «Subimos a la nube todo lo del día antes de cerrar. Si algo no alcanza a subir, el turno no se cierra y te avisamos» (es la barrera `flushAndVerify` de hoy). Muestra un resumen con cajas, ventas y diferencia. El aviso final es el mismo de hoy: «Turno cerrado · N cajas · $X · todo sincronizado ✓».
+
+**Historial de cierres:**
+- Barra con período (igual que Reportes), «Solo con diferencias» y Exportar.
+- KPIs: vendido en el período, cajas que cuadraron (4 de 6) y diferencia total (faltó/sobró).
+- **Un turno por fila**, plegable: fecha, horario, N cajas, quién, total y pastilla (En curso / Cuadró / Faltó $X / Sobró $X).
+- Al abrir un turno se ven **sus cajas**: horario, persona, con cuánto partió, pastilla, cuadros (Ventas, Cuentas, Propinas, Efectivo contado), la nota 📝 si la hay y los botones «Reimprimir», «Ver detalle por pago» y «Eliminar» (discreto, con confirmación «Se borra del historial y de los reportes… No se puede deshacer»; solo con permiso).
+- Hoy el historial es una lista plana de cajas; la nueva **agrupa por turno**.
+
+**Permisos:** «Caja» (ver, abrir y cerrar) y «Cajas de otras personas» (ver los turnos de los demás), de Roles y permisos.
+
+**Hallazgos (para la migración):**
+- **El arqueo ciego se vende en el plan Expande (`pricing.ts`), pero no existe en el código.** Hay que construirlo o sacarlo del plan.
+- No existen los movimientos de efectivo (retiros e ingresos) ni el conteo por billete. Son nuevos: necesitan un modelo (p. ej. `PosCashMovement`) y sumarse al `expectedAmounts` del cierre.
+- No romper: la API `/api/pos/cash*`, el ticket de cierre por el agente de impresión (`printCashClose` en `localhost:7777`, con su mensaje «El cierre se guardó. No se pudo imprimir…»), el barrido de los prepagados web/Uber/Toteat al cerrar, el aviso `alertOpenOrdersOnClose` ni la barrera de sincronización al cerrar el turno.
+- La ruta actual `/pos/caja` (PWA) se mantiene o redirige a la nueva dirección.
+
 ## Inventario (base: módulo Bodega actual, mejorado)
 - Se usa como base lo que ya funciona (/panel/bodega: insumos, lotes, movimientos, compras con factura,
   proveedores, por comprar, conteo físico, configuración; modelos InsumoMaestro, Bodega, Proveedor, Insumo,
