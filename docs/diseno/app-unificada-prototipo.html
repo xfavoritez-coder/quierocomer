@@ -794,6 +794,38 @@ button.prow:hover{background:#FAF9F7}
  .cdet .prow{gap:12px}.cdet .prow .r{text-align:right}
  .kc .k b{font-size:20px}
 }
+/* Reportes */
+.reb{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin-bottom:2px}
+.rtabs2{margin-bottom:12px}
+.rbar{margin-bottom:12px}.rper b{font-weight:600}.rdt{color:var(--amber-press);font-weight:500;opacity:.85}
+.rcmpm{font-size:12.5px;color:var(--ink3);margin:-6px 0 12px}
+.kc .k em.up{color:#15803D}
+.lgd2{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);white-space:nowrap}.lgd2 i{width:10px;height:10px;border-radius:3px;background:var(--amber)}.lgd2 i.b{background:#E9DFCB;margin-left:6px}
+.rch .bpair{position:absolute;top:0;bottom:34px;left:50%;transform:translateX(-50%);display:flex;align-items:flex-end;gap:3px;width:min(46px,70%)}.rch .bpair i{flex:1;background:var(--amber);border-radius:4px 4px 0 0;display:block;width:auto}.rch .bpair i.b{background:#E9DFCB}
+.rch .bpair i{position:relative}.rch .bpair i .bval{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:4px}.rch .bcol:hover .bpair i:not(.b),.rch .bcol:focus .bpair i:not(.b){background:#B86500}
+.rtab table{min-width:560px}@media(min-width:601px){.rtab table{min-width:0}}
+.rgrid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rth{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px 10px;flex-wrap:wrap}.rth b{font-size:14.5px}
+.rsrt{display:flex;gap:4px}.rsrt .ccat{padding:5px 11px}
+.ptab td.mono{font:600 13px var(--mono);white-space:nowrap}
+.dlt{font:700 12px var(--mono)}.dlt.up{color:#15803D}.dlt.dn{color:#B91C1C}
+.rtot td{background:#FAF9F7!important;border-top:1px solid var(--pline)}
+.rpl{display:flex;align-items:center;gap:10px}.rk{width:22px;height:22px;border-radius:7px;background:#F1EFEA;font:700 11px var(--mono);color:var(--ink2);display:grid;place-items:center;flex:none}
+.mg{font:700 12px var(--mono);padding:3px 8px;border-radius:99px}.mg.hi{background:#DCFCE7;color:#15803D}.mg.mid{background:var(--amber-tint);color:#9A5200}.mg.lo{background:#FEE2E2;color:#B91C1C}
+.k b.kt{font-size:17px;font-family:Inter;letter-spacing:-.01em;line-height:1.25}
+.rgrid2 .prow{display:grid;grid-template-columns:minmax(0,8.5em) 1fr 6.2em;gap:12px}.rgrid2 .prow .bar{width:auto;max-width:none;margin:0}
+.lgd2{flex-wrap:wrap;gap:4px 12px}.lgd2>span{display:inline-flex;align-items:center;gap:6px}.lgd2 i{flex:none;display:inline-block;margin:0!important}
+.rtab .pst b{font-size:14px}
+@media(min-width:601px){.rtabs2{flex-wrap:wrap;overflow:visible}}
+.rnote{margin-top:12px}.rnote summary{cursor:pointer;font-size:12.5px;color:var(--ink3);font-weight:600;padding:6px 0}
+@media(max-width:600px){
+ .rgrid2{grid-template-columns:1fr}
+ .rbar{background:none;border:0;padding:0;flex-wrap:nowrap}.rbar .rper{flex:1;height:44px;border-radius:10px;justify-content:flex-start;min-width:0}.rbar .rper .rdt{margin-left:auto;white-space:nowrap}.rbar .picon{width:44px;height:44px}
+ .rbar .picon.only-m{display:grid!important}
+ .rtabs2{margin:0 -14px 12px;padding:0 14px 2px}
+ .rch .bpair{gap:2px}
+ .chhead .lgd2{width:100%}
+}
 </style>
 
 <div class="app" id="app">
@@ -1229,17 +1261,52 @@ function delPage(){const w=DELW[S.delw||'sem'],has=w.d.filter(x=>x[2]),max=60,av
  <div class="box2"><div class="eb" style="margin-top:0">Lo que ya existe en el POS y se mantiene igual</div>${[['Tabla de tiempos por pedido','Preparación, en camino, total y costo; ordenable, buscador por nombre o número y detalle del pedido'],['Gráfico de tiempos de entrega','El de hoy, por hora y por pedido'],['Costo de delivery','Gráfico del costo de despacho'],['Mapa de calor','De dónde salen los pedidos (DeliveryHeatmap)'],['Reportes motoristas','Entregas por día, resumen por repartidor (ganado y a cobrar), reenvíos']].map(([a,b])=>`<div class="prow"><span class="pp ok" style="flex:none">Ya existe</span><div style="flex:1;min-width:0"><b style="font-weight:600">${a}</b><div style="color:var(--ink3);font-size:12.5px">${b}</div></div></div>`).join('')}<div class="prow"><span class="pp pay" style="flex:none">Nuevo</span><div style="flex:1;min-width:0"><b style="font-weight:600">Tiempo de entrega promedio por día</b><div style="color:var(--ink3);font-size:12.5px">Gráfico de barras de arriba; parte en la semana actual</div></div></div>
  <div class="heat"><span>Mapa de calor de pedidos (igual que hoy)</span></div></div>`}
 
+// ── Reportes: filtros compartidos (van en la dirección) ──
+const RPER=[['hoy','Hoy','3 dic'],['ayer','Ayer','2 dic'],['esta-semana','Esta semana','30 nov – 6 dic'],['semana-pasada','Semana pasada','23 – 29 nov'],['este-mes','Este mes','1 – 31 dic'],['mes-pasado','Mes pasado','1 – 30 nov'],['personalizado','Personalizado','Elige fechas']];
+const RCMP=[['semana-pasada','Semana pasada'],['mismo-dia','Mismo día semana pasada'],['mes-pasado','Mes pasado'],['ano-pasado','Mismo período año pasado'],['nada','No comparar']];
+const RCAN=[['todos','Todos los canales'],['mesa','Mesa (POS)'],['tienda','Tienda online'],['retiro','Retiro'],['ws','WhatsApp'],['apps','Uber Eats y PedidosYa']];
+const rper=()=>RPER.find(x=>x[0]===(S.rper||'esta-semana')),rcmp=()=>RCMP.find(x=>x[0]===(S.rcmp||'semana-pasada')),rcan=()=>RCAN.find(x=>x[0]===(S.rcan||'todos'));
+const RLEAD={'rep-sug':'Tu local, interpretado: qué hacer hoy, según tus datos.','rep-res':'Lo más importante del período, en una mirada.','rep-ven':'Cuánto vendiste, cuándo y cómo te pagaron.','rep-pla':'Qué platos se venden, cuánto dejan y cuáles mirar.','rep-cli':'Quiénes te compran y cuántos vuelven.','rep-del':'Cuánto se demoran tus deliveries y dónde se atrasan.','rep-mesa':'Cómo rinden tus mesas y garzones.','rep-menu':'Qué miran tus clientes en el menú digital.','rep-tienda':'Cómo compran en tu tienda online.','rep-loy':'Cómo funciona tu programa de fidelidad.','rep-fin':'Plata que entra, plata que sale y lo que cuesta cada plato.'};
+function rbar(){const p=rper(),c=rcmp(),k=rcan(),act=(S.rcmp&&S.rcmp!=='semana-pasada')||(S.rcan&&S.rcan!=='todos');
+ return `<div class="fbar rbar"><button class="fpill a rper" data-a="rper">${ic('clock')}<b>${p[1]}</b><span class="rdt">${p[2]}</span>${ic('down')}</button>
+  <button class="fpill only-d" data-a="rcmp">vs ${c[1]} ${ic('down')}</button><button class="fpill only-d ${S.rcan&&S.rcan!=='todos'?'a':''}" data-a="rcan">${k[0]==='todos'?'Canal: Todos':k[1]} ${ic('down')}</button>
+  <span style="flex:1" class="only-d"></span><button class="btn gh sm only-d" data-a="rexp">${ic('file')}Exportar</button>
+  <button class="picon only-m" data-a="rfilt" aria-label="Más filtros">${ic('sliders')}${act?'<i class="fdot"></i>':''}</button><button class="picon only-m" data-a="rexp" aria-label="Exportar">${ic('file')}</button></div>
+ ${c[0]!=='nada'?`<div class="rcmpm only-m">Comparando con ${c[1].toLowerCase()}${k[0]!=='todos'?` · ${k[1]}`:''}</div>`:''}`}
+const VDAY=[['Lun 30',38,182400,4.8,169000],['Mar 1',41,196300,5.1,188200],['Mié 2',47,224900,5.9,201500],['Jue 3',52,241600,6.4,215800],['Vie 4',0],['Sáb 5',0],['Dom 6',0]];
+function venPage(){const has=VDAY.filter(d=>d[1]),max=260000,tot=has.reduce((s,d)=>s+d[2],0),ped=has.reduce((s,d)=>s+d[1],0);
+ return `<div class="kc" style="margin-bottom:12px"><div class="k" style="--c:#7c3aed"><small>Ventas</small><b>${fmt(tot)}</b><em class="up">▲ 9% vs semana pasada</em></div><div class="k" style="--c:#16a34a"><small>Pedidos</small><b>${ped}</b><em class="up">▲ 6%</em></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(Math.round(tot/ped))}</b><em class="up">▲ 3%</em></div><div class="k" style="--c:#DE7C00"><small>Propinas</small><b>${fmt(98400)}</b><em>10,8% de la venta en mesa</em></div></div>
+ <div class="box2" style="margin-bottom:12px"><div class="chhead"><div><b>Ventas por día</b><div style="color:var(--ink3);font-size:12.5px">En miles de pesos · <span class="lbd">pasa el mouse para comparar</span><span class="lbm">toca una barra para comparar</span></div></div><span class="lgd2"><span><i></i>Esta semana</span><span><i class="b"></i>Semana pasada</span></span></div>
+ <div class="bchart rch" role="img" aria-label="Ventas por día"><div class="bgrid">${[250,200,150,100,50,0].map(v=>`<div style="bottom:${v*1000/max*100}%"><span>${v}</span></div>`).join('')}</div>
+ <div class="bcols">${VDAY.map(([d,n,v,_,a],i)=>`<div class="bcol${n?'':' nod'}"${n?' tabindex="0"':''}>${n?`<div class="btip"><b>${d} · ${fmt(v)}</b><br>${n} pedidos · semana pasada ${fmt(a)}</div><div class="bpair"><i class="b" style="height:${a/max*100}%"></i><i style="height:${v/max*100}%"><span class="bval">${Math.round(v/1000)}</span></i></div>`:`<span class="bnd">—</span>`}<em>${d}${i===3?'<br><b>hoy</b>':''}</em></div>`).join('')}</div></div></div>
+ <div class="rgrid2"><div class="box2"><div class="eb" style="margin-top:0">Cómo te pagaron</div>${[['Débito',402000],['Crédito',298600],['Efectivo',181200],['Transferencia',96800],['Pago online',866200-801300]].map(([k,v])=>`<div class="prow">${k}<span class="bar"><i style="width:${v/4020}%;background:var(--amber)"></i></span><span class="r">${fmt(v)}</span></div>`).join('')}</div>
+ <div class="box2"><div class="eb" style="margin-top:0">Por canal</div>${[['Mesa (POS)',412000],['Tienda online',298300],['Retiro',96200],['WhatsApp',58000],['Uber Eats y PedidosYa',41500]].map(([k,v])=>`<div class="prow">${k}<span class="bar"><i style="width:${v/4120}%"></i></span><span class="r">${fmt(v)}</span></div>`).join('')}</div></div>
+ <div class="box2 ctab ptab rtab" style="padding:0;margin-top:12px"><div class="rth"><b>Detalle por día</b><span class="pswipe only-m" style="margin:0">Desliza →</span></div><div class="psc"><table><thead><tr><th class="pst" style="text-align:left">Día</th><th>Pedidos</th><th>Ventas</th><th>Ticket</th><th>Propinas</th><th>vs sem. pasada</th></tr></thead><tbody>
+ ${has.map(([d,n,v,pr,a])=>`<tr><td class="pst" style="text-align:left"><b>${d}</b></td><td class="mono">${n}</td><td class="mono">${fmt(v)}</td><td class="mono">${fmt(Math.round(v/n))}</td><td class="mono">${fmt(Math.round(v*pr/100/10)*10)}</td><td><span class="dlt ${v>=a?'up':'dn'}">${v>=a?'▲':'▼'} ${Math.abs(Math.round((v/a-1)*100))}%</span></td></tr>`).join('')}
+ <tr class="rtot"><td class="pst" style="text-align:left"><b>Total</b></td><td class="mono">${ped}</td><td class="mono">${fmt(tot)}</td><td class="mono">${fmt(Math.round(tot/ped))}</td><td class="mono">${fmt(98400)}</td><td><span class="dlt up">▲ 9%</span></td></tr></tbody></table></div></div>`}
+const PLR=[['Bowl Raíz',62,551800,69,410,'15%'],['Burger de lentejas',48,475200,52,380,'13%'],['Bowl teriyaki',41,385400,66,290,'14%'],['Kombucha',73,255500,78,150,'49%'],['Brownie vegano',38,121600,71,220,'17%'],['Menú del día',35,241500,58,90,'39%'],['Wrap falafel',9,71100,63,320,'3%']];
+function plaPage(){const so=S.rsort||'venta';const L=[...PLR].sort((a,b)=>so==='margen'?b[3]-a[3]:so==='vendidos'?b[1]-a[1]:b[2]-a[2]);
+ return `<div class="kc" style="margin-bottom:12px"><div class="k" style="--c:#7c3aed"><small>Platos vendidos</small><b>306</b><em class="up">▲ 7%</em></div><div class="k" style="--c:#16a34a"><small>El que más vende</small><b class="kt">Bowl Raíz</b><em>${fmt(551800)}</em></div><div class="k" style="--c:#DE7C00"><small>Margen promedio</small><b>64%</b><em>meta 70%</em></div><div class="k" style="--c:#dc2626"><small>Para mirar</small><b class="kt">Wrap falafel</b><em>320 vistas, 9 pedidos</em></div></div>
+ <div class="box2 ctab ptab rtab" style="padding:0"><div class="rth"><b>Ranking de platos</b><div class="rsrt">${[['venta','Venta'],['vendidos','Vendidos'],['margen','Margen']].map(([k,l])=>`<button class="ccat ${so===k?'on':''}" data-rsort="${k}">${l}</button>`).join('')}</div></div><div class="pswipe only-m" style="padding:0 14px 8px;margin:0">Desliza la tabla hacia el lado →</div><div class="psc"><table><thead><tr><th class="pst" style="text-align:left">Plato</th><th>Vendidos</th><th>Venta</th><th>Margen</th><th>Vistas en el menú</th><th>Se piden</th></tr></thead><tbody>
+ ${L.map(([n,v,t,m,vi,c],i)=>`<tr><td class="pst" style="text-align:left"><div class="rpl"><span class="rk">${i+1}</span><b>${n}</b></div></td><td class="mono">${v}</td><td class="mono">${fmt(t)}</td><td><span class="mg ${m<60?'lo':m<68?'mid':'hi'}">${m}%</span></td><td class="mono">${vi}</td><td class="mono">${c}</td></tr>`).join('')}</tbody></table></div></div>
+ <p class="phint" style="margin-top:10px">Margen con el costo de la receta (Inventario). «Se piden» = de cada 100 que lo miran en el menú digital, cuántos lo piden.</p>`}
+
+function openRfilt(){openOv(hd('Filtros del reporte')+`<div class="flyh" style="padding-left:0">Comparar con</div><div class="ptg" style="margin-bottom:14px">${RCMP.map(([k,l])=>`<button class="tgb ${(S.rcmp||'semana-pasada')===k?'on':''}" data-rcmp="${k}" data-keep="1">${l}</button>`).join('')}</div><div class="flyh" style="padding-left:0">Canal</div><div class="ptg">${RCAN.map(([k,l])=>`<button class="tgb ${(S.rcan||'todos')===k?'on':''}" data-rcan="${k}" data-keep="1">${l}</button>`).join('')}</div><button class="btn pri" style="width:100%;justify-content:center;margin-top:18px" data-a="close">Ver reporte</button>`)}
 function reportesPage(id){const tabs=[['rep-sug','✨ Sugerencias'],...Object.entries(REPS).filter(([k])=>modOn(k)).map(([k,v])=>[k,v[0]])];
  let body;
  if(id==='rep-sug')body=`<div class="sugbanner">✨ <div><b>Tu local, interpretado.</b> Revisamos tus ventas, clientes, carta, inventario y finanzas, y te decimos qué hacer. <span style="color:var(--ink3)">Primero con reglas simples y después con IA.</span></div></div>
   <div class="sugs">${[['🔴','Urgente','Burger de lentejas está perdiendo margen','Las lentejas subieron 18% en tus últimas compras. Su margen bajó de 64% a 52%. Sube el precio $500 o prueba otro proveedor.',['Platos','Inventario']],['🟠','Plata','Transbank depositó $38.000 menos de lo vendido con tarjeta','Ventas con tarjeta del 1 al 2 dic: '+fmt(1240000)+'. Depósitos: '+fmt(1202000)+'. Revisa la conciliación.',['Finanzas','Ventas']],['🟢','Oportunidad','El Wrap falafel se mira mucho y se pide poco','320 vistas en el menú digital y solo 9 pedidos. Prueba una mejor foto o un combo.',['Menú digital','Platos']],['🟠','Clientes','164 clientes en riesgo, 22% vuelve con recuperación','Los que respondieron «precio» vuelven más con cupón del 15% que del 10%.',['Clientes','Recuperación']],['🟢','Ventas','Los martes de 15 a 18 h vendes 40% menos','Una oferta solo en ese horario en el menú digital y la tienda podría llenarlo.',['Ventas']],['🔴','Inventario','La palta alcanza para 2 días','Al ritmo de esta semana se acaba el jueves. Ya está en «Por comprar».',['Inventario']]].map(([e,t,a,b,src])=>`<div class="sug"><div class="sugt">${e} ${t}</div><b>${a}</b><p>${b}</p><div class="otags">${src.map(x=>`<span class="otag" style="--oc:#78716c">${x}</span>`).join('')}</div></div>`).join('')}</div>`;
  else if(id==='rep-del')body=delPage();
- else{const r=REPS[id];body=(r[2]?`<div class="kc" style="margin-bottom:12px"><div class="k" style="--c:#7c3aed"><small>Ingresos del período</small><b>${fmt(1284500)}</b><em>+12% vs semana pasada</em></div><div class="k" style="--c:#16a34a"><small>Pedidos</small><b>86</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(14935)}</b></div><div class="k" style="--c:#DE7C00"><small>Margen bruto</small><b>64%</b><em>con costo de recetas</em></div></div>
+ else if(id!=='rep-ven'&&id!=='rep-pla'){const r=REPS[id];body=(r[2]?`<div class="kc" style="margin-bottom:12px"><div class="k" style="--c:#7c3aed"><small>Ingresos del período</small><b>${fmt(1284500)}</b><em>+12% vs semana pasada</em></div><div class="k" style="--c:#16a34a"><small>Pedidos</small><b>86</b></div><div class="k" style="--c:#3b82f6"><small>Ticket promedio</small><b>${fmt(14935)}</b></div><div class="k" style="--c:#DE7C00"><small>Margen bruto</small><b>64%</b><em>con costo de recetas</em></div></div>
   <div class="box2" style="margin-bottom:12px"><div class="eb" style="margin-top:0">Ventas por canal</div>${[['Mesa (POS)',512000],['Tienda online',398300],['Retiro',236200],['WhatsApp',86000],['Uber Eats y PedidosYa',52000]].map(([k,v])=>`<div class="prow">${k}<span class="bar"><i style="width:${v/5120}%"></i></span><span class="r">${fmt(v)}</span></div>`).join('')}</div>`:'')+
   `<div class="box2">${r[1].map(([t,d])=>`<div class="prow"><span class="pp ${t==='Nuevo'?'pay':'ok'}" style="flex:none">${t}</span><span>${d}</span></div>`).join('')}<div class="ph-lines"><div style="width:70%"></div><div></div><div style="width:55%"></div></div></div>`}
- return `<h1>Reportes</h1><p class="lead">Todo lo que pasa en tu local, de lo general a lo particular. Sigue la sucursal elegida en el menú.</p>
- <div class="rtabs">${tabs.map(([k,l])=>`<button class="${k===id?'on':''}" data-go="${k}">${l}</button>`).join('')}</div>
- ${id==='rep-sug'?'':`<div class="fbar"><span class="fpill a">${ic('clock')}Esta semana ${ic('down')}</span><span class="fpill">Comparar con: semana pasada ${ic('down')}</span><span class="fpill">Canal: Todos ${ic('down')}</span><span style="flex:1"></span><button class="btn gh sm">Exportar</button></div>`}${body}`}
+ else if(id==='rep-ven')body=venPage();
+ else if(id==='rep-pla')body=plaPage();
+ const r=REPS[id],note=r?`<details class="rnote"><summary>Nota para el equipo (no se ve en la app): qué trae esta pestaña</summary><div class="box2">${r[1].map(([t,d])=>`<div class="prow"><span class="pp ${t==='Nuevo'?'pay':'ok'}" style="flex:none">${t}</span><span>${d}</span></div>`).join('')}</div></details>`:'';
+ const title=id==='rep-sug'?'Sugerencias':r[0];
+ return `<div class="reb">Reportes</div><h1>${title}</h1><p class="lead">${RLEAD[id]||''}</p>
+ <div class="ccats rtabs2">${tabs.map(([k,l])=>`<button class="ccat ${k===id?'on':''}" data-go="${k}">${l}</button>`).join('')}</div>
+ ${id==='rep-sug'?'':rbar()}${body}${['rep-ven','rep-pla','rep-del'].includes(id)?note:''}`}
 // ── Inventario ────────────────────────────────────────────────────────
 function stockPage(){const I=[['Palta Hass','Verduras',4.2,10,'kg','2 días','bajo'],['Lentejas','Legumbres',18,8,'kg','',''],['Leche de avena','Bebidas',12,12,'L','vence 6 dic','vence'],['Tofu firme','Proteínas',3,6,'kg','','bajo'],['Pan brioche vegano','Panadería',40,24,'un','vence 4 dic','vence'],['Arroz basmati','Granos',22,10,'kg','','']];
  return `<h1>Inventario</h1><p class="lead">Lo que tienes, lo que se acaba y cuánto te cuesta cada plato. Se descuenta solo con cada venta, según la receta.</p>
@@ -1504,7 +1571,7 @@ function renderNotes(){
  <h4>Ingreso</h4><p>Un solo ingreso en <b>quierocomer.com/entrar</b> (<code>/login</code> ya es de los comensales). Los links de <code>/panel/login</code> y <code>/pos/login</code> seguirán llevando ahí. El POS instalado en los tablets sigue funcionando sin internet.</p>`}
 
 function render(){if(!can(S.page))S.page=S.role==='garzon'?'pos':'inicio';if(S.role==='garzon')S.tab='mesas';
- $('app').classList.toggle('focus',S.focus);document.body.classList.toggle('inpos',inPos());renderSide();inPos()?renderPos():renderOther();renderNotes();if(typeof syncUrl==='function')syncUrl()}
+ $('app').classList.toggle('focus',S.focus);document.body.classList.toggle('inpos',inPos());renderSide();inPos()?renderPos():renderOther();renderNotes();if(typeof syncUrl==='function')syncUrl();const rt=document.querySelector('.rtabs2 .on');if(rt&&rt.parentNode.scrollWidth>rt.parentNode.clientWidth)rt.parentNode.scrollLeft=rt.offsetLeft-rt.parentNode.offsetLeft-40}
 
 // ── Navegación ────────────────────────────────────────────────────────
 let fly=null;
@@ -1595,6 +1662,10 @@ document.addEventListener('click',e=>{
  if(d.mod){S.mod=d.mod;S.unlocked=[];render();return}
  if(d.clio){S.cliO=d.clio;closeFly();closeOv();render();return}
  if(d.clie){S.cliE=d.clie;render();return}
+ if(d.rper){S.rper=d.rper;closeFly();closeOv();render();if(d.rper==='personalizado')toast('Aquí se abre el calendario para elegir desde y hasta');return}
+ if(d.rcmp){S.rcmp=d.rcmp;closeFly();if(!d.keep)closeOv();else openRfilt();render();return}
+ if(d.rcan){S.rcan=d.rcan;closeFly();if(!d.keep)closeOv();else openRfilt();render();return}
+ if(d.rsort){S.rsort=d.rsort;render();return}
  if(d.clit){S.cliTab=d.clit;render();return}
  if(d.chf){S.chf=d.chf;render();return}
  if(d.ccat){S.ccat=d.ccat;S.csel=[];render();return}
@@ -1638,6 +1709,11 @@ document.addEventListener('click',e=>{
   case'lgterms':case'lgprivacy':toast('Abre la página legal');break;
   case'pwshow':{const i=$('lgP');i.type=i.type==='password'?'text':'password';t.textContent=i.type==='password'?'Mostrar':'Ocultar';break}
   case'welcome':openWelcome();break;
+  case'rper':place(t,`<div class="flyh">Período</div>${RPER.map(([k,l,dt])=>`<button class="it${(S.rper||'esta-semana')===k?' cur':''}" data-rper="${k}">${l}<span style="margin-left:auto;color:var(--ink3);font-size:12px;padding-left:14px">${dt}</span></button>`).join('')}`);break;
+  case'rcmp':place(t,`<div class="flyh">Comparar con</div>${RCMP.map(([k,l])=>`<button class="it${(S.rcmp||'semana-pasada')===k?' cur':''}" data-rcmp="${k}">${l}</button>`).join('')}`);break;
+  case'rcan':place(t,`<div class="flyh">Canal</div>${RCAN.map(([k,l])=>`<button class="it${(S.rcan||'todos')===k?' cur':''}" data-rcan="${k}">${l}</button>`).join('')}`);break;
+  case'rfilt':openRfilt();break;
+  case'rexp':place(t,`<div class="flyh">Exportar ${rper()[1].toLowerCase()}</div><button class="it" data-a="close">${ic('file')}Excel (.xlsx)</button><button class="it" data-a="close">${ic('file')}PDF para imprimir</button><button class="it" data-a="close">${ic('mail')}Enviarlo a mi correo</button>`,'r');break;
   case'cliorig':place(t,`<div class="flyh">Lo conocimos por</div>${[['todos','Todos los orígenes'],...Object.entries(ORIG).map(([k,v])=>[k,v[0]])].map(([k,l])=>`<button class="it${(S.cliO||'todos')===k?' cur':''}" data-clio="${k}">${l}</button>`).join('')}`);break;
   case'clisort':place(t,`<div class="flyh">Ordenar</div>${['Última visita','Más gastado','Más pedidos','Nombre A → Z','Cliente más antiguo'].map((l,j)=>`<button class="it${j?'':' cur'}" data-a="close">${l}</button>`).join('')}`);break;
   case'clifilt':openOv(hd('Filtros')+`<div class="flyh" style="padding-left:0">Lo conocimos por</div><div class="ptg" style="margin-bottom:14px">${[['todos','Todos'],...Object.entries(ORIG).map(([k,v])=>[k,v[0]])].map(([k,l])=>`<button class="tgb ${(S.cliO||'todos')===k?'on':''}" data-clio="${k}">${l}</button>`).join('')}</div><div class="flyh" style="padding-left:0">Ordenar</div><div class="ptg">${['Última visita','Más gastado','Más pedidos','Nombre A → Z'].map((l,j)=>`<button class="tgb ${j?'':'on'}">${l}</button>`).join('')}</div><button class="btn pri" style="width:100%;justify-content:center;margin-top:18px" data-a="close">Ver clientes</button>`);break;
@@ -1703,13 +1779,14 @@ function urlOf(){const p=S.page;let u=p.startsWith('up-')?'/activar/'+slug(UP[p.
  if(p==='micarta'&&S.prod!=null)u+='/producto/'+(S.prod==='new'?'nuevo':S.prod+1);
  if(p==='pos'&&S.tab&&S.tab!=='todos')q.push('vista='+S.tab);
  if(p==='rep-del'&&S.delw==='ant')q.push('semana=pasada');
+ if(p.startsWith('rep-')&&p!=='rep-sug'){if(S.rper&&S.rper!=='esta-semana')q.push('periodo='+S.rper);if(S.rcmp&&S.rcmp!=='semana-pasada')q.push('comparar='+S.rcmp);if(S.rcan&&S.rcan!=='todos')q.push('canal='+S.rcan);if(p==='rep-pla'&&S.rsort&&S.rsort!=='venta')q.push('orden='+S.rsort)}
  return u+(q.length?'?'+q.join('&'):'')}
 function applyUrl(h){if(!h)return false;const [path,qs]=h.split('?');const q=new URLSearchParams(qs||'');let m;
  if((m=path.match(/^\/activar\/(.+)$/))){const g=Object.keys(UP).find(k=>slug(UP[k].n)===m[1]);if(g){S.page='up-'+g;return true}}
  if((m=path.match(/^\/mi-carta\/producto\/(nuevo|\d+)$/))){S.page='micarta';S.prod=m[1]==='nuevo'?'new':(+m[1]-1);return true}
  if((m=path.match(/^\/clientes\/(\d+)$/))){S.page='clientestodos';S.cli=+m[1];return true}
  const id=Object.keys(PATHS).find(k=>PATHS[k]===path);if(!id)return false;
- S.page=id;S.cli=null;S.prod=null;S.tab=id==='pos'?(q.get('vista')||'todos'):S.tab;S.delw=q.get('semana')==='pasada'?'ant':'sem';return true}
+ S.page=id;S.cli=null;S.prod=null;S.tab=id==='pos'?(q.get('vista')||'todos'):S.tab;S.delw=q.get('semana')==='pasada'?'ant':'sem';S.rper=q.get('periodo')||'esta-semana';S.rcmp=q.get('comparar')||'semana-pasada';S.rcan=q.get('canal')||'todos';S.rsort=q.get('orden')||'venta';return true}
 let routing=false;
 function syncUrl(){const u='#'+urlOf();if(location.hash===u)return;try{routing?history.replaceState(null,'',u):history.pushState(null,'',u)}catch(e){}}
 addEventListener('popstate',()=>{if(applyUrl(decodeURIComponent(location.hash.slice(1)))){routing=true;closeFly();closeOv();render();if(S.page==='micarta'&&S.prod!=null)openProd(S.prod,true);routing=false}});

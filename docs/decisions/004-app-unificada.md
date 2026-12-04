@@ -387,6 +387,51 @@ ejemplos» arriba (ya definida).
   cupón funciona mejor; horario flojo para una oferta; insumo que se acaba. **Fase 1 con reglas simples;
   fase 2 con IA** cruzando ventas, clientes, carta, inventario y finanzas (flujo de caja, conciliación).
 
+## Reportes: diseño aprobado para construir TAL CUAL (cabecera, pestañas, filtros, Ventas y Platos)
+Capturas: `docs/diseno/capturas/reportes-{ventas,platos}-{escritorio,celular}.png`,
+`reportes-periodo-celular.png`, `reportes-filtros-celular.png`.
+- **Cabecera**: arriba, chico y en mayúsculas, «REPORTES»; como título el **nombre de la pestaña** (Ventas, Platos…)
+  y una explicación corta de una línea (ej. Ventas: «Cuánto vendiste, cuándo y cómo te pagaron»; Platos: «Qué platos
+  se venden, cuánto dejan y cuáles mirar»). Se quitó la explicación larga repetida («Todo lo que pasa en tu local…»).
+  La migaja dice «Reportes › Ventas».
+- **Pestañas** como pastillas (mismo estilo que las categorías de Mi carta y los estados de Clientes):
+  la activa en blanco con borde ámbar. En escritorio bajan a una segunda línea si no caben (nunca cortadas);
+  en celular se deslizan de lado y **la pestaña activa siempre queda a la vista** (la lista se corre sola).
+- **Filtros en UNA línea** (antes eran 3 filas en celular):
+  - Escritorio: Período con sus fechas (ej. «Esta semana 30 nov – 6 dic ▾») · «vs Semana pasada ▾» ·
+    «Canal: Todos ▾» · a la derecha «Exportar».
+  - Celular: el período ocupa el ancho, + botón de filtros (Comparar con y Canal, en una hoja; con punto ámbar si hay
+    algo distinto a lo normal) + botón Exportar. Debajo, en gris: «Comparando con semana pasada».
+  - Período: Hoy, Ayer, Esta semana, Semana pasada, Este mes, Mes pasado, Personalizado (abre calendario desde/hasta).
+    Comparar con: Semana pasada, Mismo día semana pasada, Mes pasado, Mismo período año pasado, No comparar.
+    Canal: Todos, Mesa (POS), Tienda online, Retiro, WhatsApp, Uber Eats y PedidosYa.
+  - Exportar: Excel, PDF para imprimir, Enviarlo a mi correo.
+  - Los filtros son **los mismos en todas las pestañas** y se mantienen al cambiar de pestaña; siguen la sucursal del menú.
+  - **Van en la dirección**: `/reportes/ventas?periodo=mes-pasado&comparar=ano-pasado&canal=tienda`,
+    `/reportes/platos?orden=margen`. Los valores normales (esta semana, vs semana pasada, todos) no se escriben.
+    Atrás vuelve al filtro anterior y recargar mantiene todo (probado en el prototipo).
+- **Ventas**:
+  - 4 tarjetas: Ventas (▲ % vs comparación, en verde; ▼ en rojo), Pedidos, Ticket promedio, Propinas (% de la venta en mesa).
+  - Gráfico «Ventas por día» en miles de pesos: por cada día dos barras, **ámbar = este período**, crema = el de
+    comparación; número arriba de la barra ámbar; días que aún no pasan con «—»; «hoy» marcado bajo el día.
+    Al pasar el mouse (o tocar en celular) muestra día, total, pedidos y el valor de la comparación. Leyenda arriba.
+  - Dos cuadros lado a lado (uno bajo el otro en celular): «Cómo te pagaron» (Débito, Crédito, Efectivo,
+    Transferencia, Pago online) y «Por canal», con barras alineadas y montos alineados a la derecha.
+  - «Detalle por día»: tabla Día · Pedidos · Ventas · Ticket · Propinas · vs período anterior (▲/▼ %), con fila Total.
+    En celular la tabla se desliza de lado con la columna Día fija (igual que la Tabla de precios) y dice «Desliza →».
+- **Platos**:
+  - 4 tarjetas: Platos vendidos, El que más vende (nombre + monto), Margen promedio (vs meta), **Para mirar**
+    (el plato muy visto y poco pedido, ej. «Wrap falafel · 320 vistas, 9 pedidos»).
+  - «Ranking de platos»: tabla # · Plato · Vendidos · Venta · Margen · Vistas en el menú · Se piden.
+    Orden con pastillas Venta / Vendidos / Margen (en la dirección). Margen en pastilla: verde ≥68%, crema 60–67%,
+    rojo <60%. Celular: se desliza de lado con la columna Plato fija.
+  - Nota bajo la tabla: margen con el costo de la receta (Inventario); «Se piden» = de cada 100 que lo miran en el
+    menú digital, cuántos lo piden.
+- La lista «Ya existe / Nuevo» de cada pestaña ya no ocupa la pantalla: queda como **nota plegable para el equipo**
+  al final («Nota para el equipo (no se ve en la app)»). Las pestañas que aún no se diseñan en detalle (Resumen,
+  Clientes, Mesas, Menú digital, Tienda online, Loyalty, Finanzas) usan la misma cabecera, pastillas y filtros, y
+  al construirlas siguen el patrón de Ventas: 4 tarjetas → gráfico → cuadros → tabla deslizable.
+
 ## Inventario (base: módulo Bodega actual, mejorado)
 - Se usa como base lo que ya funciona (/panel/bodega: insumos, lotes, movimientos, compras con factura,
   proveedores, por comprar, conteo físico, configuración; modelos InsumoMaestro, Bodega, Proveedor, Insumo,
