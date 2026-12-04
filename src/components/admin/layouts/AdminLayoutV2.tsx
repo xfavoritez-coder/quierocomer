@@ -165,7 +165,9 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
           { label: "Tabla de precios", href: `${base}/menus?tab=precios` },
         ] : []),
         ...(has(by["mi-carta"], "/menus") ? [{ label: "Horarios especiales", href: `${base}/menus?tab=horarios` }] : []),
-      ]),
+      // Como Punto de venta (004 «Nombres reales y comportamiento del menú», prototipo `main`): el clic abre
+      // Productos y debajo quedan solo las subsecciones.
+      ], undefined, true),
       g("reportes", "Reportes", BarChart3, has(carta, "/analytics") ? [{ label: "Reportes", href: `${base}/analytics` }] : []),
     ]) },
     { sec: "Operación", groups: clean([
@@ -184,7 +186,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       g("app", "App", Smartphone, items(by["app"])),
     ]) },
     { sec: "Clientes", groups: clean([
-      g("clientes", "Clientes", Users, has(carta, "/clientes") ? [{ label: "Clientes", href: `${base}/clientes` }, { label: "Recuperación", href: `${base}/clientes/recuperacion` }, { label: "Satisfacción y reseñas", href: `${base}/clientes/satisfaccion-y-resenas` }] : []),
+      g("clientes", "Clientes", Users, has(carta, "/clientes") ? [{ label: "Clientes", href: `${base}/clientes` }, { label: "Recuperación", href: `${base}/clientes/recuperacion` }, { label: "Satisfacción y reseñas", href: `${base}/clientes/satisfaccion-y-resenas` }] : [], undefined, true),
       g("loyalty", "Loyalty", Gift, items(by["loyalty"])),
     ]) },
     { sec: "Gestión", groups: clean([
@@ -199,7 +201,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
   ].filter((b) => b.groups.length);
 
   const bottom = clean([
-    g("config", "Configuración", Settings, items(by["config"]).flatMap((i) => i.href === `${base}/configuracion/general` ? [i, { label: "Horarios", href: `${base}/configuracion/horarios` }, { label: "Sucursales y marcas", href: `${base}/configuracion/sucursales` }] : i.href === `${base}/usuarios` ? [i, { label: "Roles y permisos", href: `${base}/roles` }, { label: "Métodos de pago", href: `${base}/configuracion/pagos` }, { label: "Integraciones", href: `${base}/integraciones` }, { label: "Notificaciones", href: `${base}/notificaciones` }] : [i])),
+    g("config", "Configuración", Settings, items(by["config"]).flatMap((i) => i.href === `${base}/configuracion/general` ? [i, { label: "Horarios", href: `${base}/configuracion/horarios` }, { label: "Sucursales y marcas", href: `${base}/configuracion/sucursales` }] : i.href === `${base}/usuarios` ? [i, { label: "Roles y permisos", href: `${base}/roles` }, { label: "Métodos de pago", href: `${base}/configuracion/pagos` }, { label: "Integraciones", href: `${base}/integraciones` }, { label: "Notificaciones", href: `${base}/notificaciones` }] : [i]), undefined, true),
     g("suscripcion", "Mi suscripción", CreditCard, items(by["subscription"]).map((i) => ({ ...i, label: "Mi suscripción" }))),
     g("soporte", "Soporte", HelpCircle, items(by["support"]).map((i) => ({ ...i, label: "Soporte" }))),
   ]);
