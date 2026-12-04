@@ -125,6 +125,7 @@ export default function SeguimientoPage() {
   const [local, setLocal] = useState<Local | null>(null);
   const [loading, setLoading] = useState(true);
   const [live, setLive] = useState(false);
+  const [filtro, setFiltro] = useState<"todos" | "preparing" | "ready" | "out_for_delivery">("out_for_delivery");
   const [, force] = useState(0); // re-render para refrescar los "hace Xs"
 
   const mapRef = useRef<any>(null);
@@ -285,7 +286,24 @@ export default function SeguimientoPage() {
     if (map && pts.length) map.fitBounds(pts, { padding: [50, 50], maxZoom: 15 });
   };
 
-  const enReparto = orders.filter((o) => o.opsStage === "out_for_delivery");
+  // Etapa operativa del pedido → bucket del filtro. Lo que no está listo ni en reparto
+  // (preparing, new, recién entrado…) cae en "en preparación".
+  const stageKey = (s: string): "preparing" | "ready" | "out_for_delivery" =>
+    s === "out_for_delivery" ? "out_for_delivery" : s === "ready" ? "ready" : "preparing";
+  const STAGE_META: Record<"preparing" | "ready" | "out_for_delivery", { label: string; short: string; emoji: string; color: string }> = {
+    preparing: { label: "En preparación", short: "En preparación", emoji: "👨‍🍳", color: YELLOW },
+    ready: { label: "Listo para entregar", short: "Listo", emoji: "📦", color: BLUE },
+    out_for_delivery: { label: "En reparto", short: "En reparto", emoji: "🛵", color: GREEN },
+  };
+  const counts = { todos: orders.length, preparing: 0, ready: 0, out_for_delivery: 0 };
+  for (const o of orders) counts[stageKey(o.opsStage)]++;
+  const lista = filtro === "todos" ? orders : orders.filter((o) => stageKey(o.opsStage) === filtro);
+  const FILTROS: { key: typeof filtro; label: string; n: number }[] = [
+    { key: "out_for_delivery", label: "🛵 En reparto", n: counts.out_for_delivery },
+    { key: "preparing", label: "👨‍🍳 En preparación", n: counts.preparing },
+    { key: "ready", label: "📦 Listo", n: counts.ready },
+    { key: "todos", label: "Todos", n: counts.todos },
+  ];
 
   return (
     <div style={{ maxWidth: 1240, margin: "0 auto", padding: "8px 4px 60px" }}>
@@ -320,34 +338,59 @@ export default function SeguimientoPage() {
       <div style={{ display: "flex", gap: 16, alignItems: "flex-start", flexWrap: "wrap" }}>
         {/* Lista de repartos */}
         <div style={{ width: 340, flexShrink: 0, minWidth: 280, flex: "1 1 300px", maxWidth: 380, display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 2px" }}>
-            <span style={{ fontFamily: F, fontSize: "0.92rem", fontWeight: 800, color: "var(--adm-text)" }}>🛵 En reparto</span>
-            <span style={{ fontFamily: FB, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text3)", background: "var(--adm-hover)", borderRadius: 999, padding: "2px 8px" }}>{enReparto.length}</span>
-            <button onClick={fitAll} title="Ver todo en el mapa" style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 9px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}><Crosshair size={13} /> Ver todo</button>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "0 2px", flexWrap: "wrap" }}>
+            {FILTROS.map((f) => {
+              const on = filtro === f.key;
+              return (
+                <button key={f.key} onClick={() => setFiltro(f.key)} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 11px", borderRadius: 999, border: `1px solid ${on ? "var(--adm-text)" : "var(--adm-card-border)"}`, background: on ? "var(--adm-text)" : "transparent", color: on ? "var(--adm-card)" : "var(--adm-text2)", fontFamily: F, fontSize: "0.76rem", fontWeight: 700, cursor: "pointer" }}>
+                  {f.label}
+                  <span style={{ fontFamily: FB, fontSize: "0.68rem", fontWeight: 800, color: on ? "inherit" : "var(--adm-text3)", background: on ? "rgba(128,128,128,.25)" : "var(--adm-hover)", borderRadius: 999, padding: "1px 7px", minWidth: 18, textAlign: "center" }}>{f.n}</span>
+                </button>
+              );
+            })}
+            <button onClick={fitAll} title="Ver todo en el mapa" style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 5, padding: "6px 9px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}><Crosshair size={13} /> Ver todo</button>
           </div>
 
           {loading ? (
             <p style={{ fontFamily: FB, color: "var(--adm-text3)", padding: 24, textAlign: "center" }}>Cargando…</p>
-          ) : enReparto.length === 0 ? (
+          ) : lista.length === 0 ? (
             <div style={{ padding: "30px 16px", textAlign: "center", background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14 }}>
-              <p style={{ fontFamily: F, fontSize: "0.95rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 4px" }}>Sin repartos activos</p>
-              <p style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text3)", margin: 0 }}>Cuando un repartidor tome un pedido, aparecerá aquí con su ubicación en vivo.</p>
+              <p style={{ fontFamily: F, fontSize: "0.95rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 4px" }}>
+                {filtro === "out_for_delivery" ? "Sin repartos activos" : filtro === "preparing" ? "Nada en preparación" : filtro === "ready" ? "Nada listo para entregar" : "Sin pedidos activos"}
+              </p>
+              <p style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text3)", margin: 0 }}>
+                {filtro === "out_for_delivery" ? "Cuando un repartidor tome un pedido, aparecerá aquí con su ubicación en vivo." : "Los pedidos de esta etapa aparecerán aquí."}
+              </p>
             </div>
           ) : (
-            enReparto.map((o) => {
+            lista.map((o) => {
               const ago = agoLabel(o.lastPingAt);
               const brand = courierBrand(o.courierName);
               const badgeColor = brand ? brand.color : o.courierName ? PURPLE : BLUE;
               const dotColor = o.courierName ? badgeColor : ago.none ? GRAY : ago.stale ? RED : GREEN;
+              const sk = stageKey(o.opsStage);
+              const sm = STAGE_META[sk];
+              const enRuta = sk === "out_for_delivery";
+              const tieneRepartidor = !!(o.driverName || o.courierName);
               return (
                 <div key={o.id} onClick={() => focusOrder(o)} style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, padding: 13, cursor: "pointer" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontFamily: F, fontSize: "0.8rem", fontWeight: 800, color: badgeColor, background: `${badgeColor}14`, borderRadius: 7, padding: "3px 8px" }}>
-                      <Bike size={12} /> {brand ? `${o.courierName}${o.driverName ? ` · ${o.driverName}` : ""}` : (o.driverName || o.courierName || "Repartidor")}
-                    </span>
-                    <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 5, fontFamily: FB, fontSize: "0.72rem", fontWeight: 700, color: dotColor }}>
-                      <span style={{ width: 8, height: 8, borderRadius: "50%", background: dotColor }} /> {o.courierName ? (o.courierStatus || "courier") : ago.text}
-                    </span>
+                    {enRuta && tieneRepartidor ? (
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontFamily: F, fontSize: "0.8rem", fontWeight: 800, color: badgeColor, background: `${badgeColor}14`, borderRadius: 7, padding: "3px 8px" }}>
+                        <Bike size={12} /> {brand ? `${o.courierName}${o.driverName ? ` · ${o.driverName}` : ""}` : (o.driverName || o.courierName)}
+                      </span>
+                    ) : (
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontFamily: F, fontSize: "0.8rem", fontWeight: 800, color: sm.color, background: `${sm.color}1a`, borderRadius: 7, padding: "3px 8px" }}>
+                        {sm.emoji} {sm.short}
+                      </span>
+                    )}
+                    {enRuta ? (
+                      <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 5, fontFamily: FB, fontSize: "0.72rem", fontWeight: 700, color: dotColor }}>
+                        <span style={{ width: 8, height: 8, borderRadius: "50%", background: dotColor }} /> {o.courierName ? (o.courierStatus || "courier") : ago.text}
+                      </span>
+                    ) : (
+                      <span style={{ marginLeft: "auto", fontFamily: FB, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text3)" }}>{agoLabel(o.createdAt).text}</span>
+                    )}
                   </div>
                   <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
                     <span style={{ fontFamily: F, fontSize: "0.9rem", fontWeight: 800, color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.customerName || (o.orderReference ? `#${o.orderReference}` : "Pedido")}</span>
