@@ -1,4 +1,6 @@
-export default function RootLoading() {
+import CargaQC from "@/components/v2/CargaQC";
+
+function SkeletonSitio() {
   return (
     <>
       <style>{`
@@ -72,6 +74,22 @@ export default function RootLoading() {
           </div>
         </div>
       </div>
+    </>
+  )
+}
+
+// Mientras se abre el panel con el diseño nuevo (cookie qc_ui=v2 o ?diseno=nuevo) nunca se ve este skeleton: va la
+// pantalla de carga de QuieroComer (dueño, dic 2026: «siempre el loading de QuieroComer»). El script marca
+// <html class="qc-v2"> antes de pintar, igual que (panel)/layout. El resto del sitio sigue con el skeleton.
+const MARCA_V2 = `try{var d=new URLSearchParams(location.search).get('diseno');if(/^\\/panel(\\/|$)/.test(location.pathname)&&(d?d==='nuevo':/(?:^|;\\s*)qc_ui=v2/.test(document.cookie)))document.documentElement.classList.add('qc-v2')}catch(e){}`;
+
+export default function RootLoading() {
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: MARCA_V2 }} />
+      <style>{`.rl-v2{display:none}html.qc-v2 .rl-v2{display:block}html.qc-v2 .rl-v1{display:none}`}</style>
+      <div className="rl-v2"><CargaQC /></div>
+      <div className="rl-v1"><SkeletonSitio /></div>
     </>
   )
 }

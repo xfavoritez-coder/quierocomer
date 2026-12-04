@@ -560,15 +560,17 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       {/* Cabecera: una tarjeta con el logo del local, su nombre y la sucursal (o «Todas…»). Clic en la tarjeta abre
           «Cambiar sucursal». El botón para esconder el menú solo aparece al pasar el mouse. */}
       <div className="v2-hdr" ref={locRef}>
-        {/* Opción B (dueño, dic 2026): arriba manda el local; «QuieroComer» va firmado al pie del menú. */}
+        {/* Opción A (dueño, dic 2026): «QuieroComer» chico y gris arriba, para que no compita con el nombre del local. */}
+        <div className="v2-app"><img className="v2-q" src="/logo.png" alt="" /><b>QuieroComer</b>
+          <button className="v2-tg" onClick={toggleCol} title={col ? "Mostrar menú ([)" : "Esconder menú ([)"} aria-label={col ? "Mostrar menú" : "Esconder menú"}><PanelLeft /></button>
+          <button className="v2-x" onClick={() => setMob(false)} aria-label="Cerrar menú"><X /></button>
+        </div>
         <div className="v2-wsrow">
           <button className="v2-ws" onClick={() => abreSelector && setLocOpen((o) => !o)} title={col && !mob ? `${tituloVista} · ${subVista || ""}` : abreSelector ? "Cambiar sucursal" : undefined} style={abreSelector ? undefined : { cursor: "default" }} aria-expanded={abreSelector ? locOpen : undefined}>
             {vista.tipo === "todas" ? <span className="v2-logo v2-logo-t" style={{ width: 34, height: 34 }}><Store /></span> : <Logo r={selected} size={34} />}
             <span className="v2-ws-t"><b>{tituloVista}</b>{subVista && <small>{subVista}</small>}</span>
             {abreSelector && <ChevronsUpDown className="ud" />}
           </button>
-          <button className="v2-tg" onClick={toggleCol} title={col ? "Mostrar menú ([)" : "Esconder menú ([)"} aria-label={col ? "Mostrar menú" : "Esconder menú"}><PanelLeft /></button>
-          <button className="v2-x" onClick={() => setMob(false)} aria-label="Cerrar menú"><X /></button>
         </div>
         {locOpen && (
           // Prototipo `openBranch`: Todas, por marca «Todas {marca}» (si tiene más de una) y cada sucursal
@@ -632,7 +634,6 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
         ))}
         <div className="v2-blk v2-bottom">{bottom.map((gr) => <GroupRow key={gr.id} gr={gr} />)}</div>
       </nav>
-      <div className="v2-brand"><img src="/logo.png" alt="" />Hecho con QuieroComer</div>
       <div className="v2-foot" ref={meRef}>
         <button className="v2-me" onClick={() => setMeOpen((o) => !o)} title="Tu usuario" aria-expanded={meOpen}>
           <span className="v2-av" style={{ background: roleColor }}>{ini(name)}</span>
@@ -746,11 +747,9 @@ const CSS = `
 .v2-hdr{position:relative;display:flex;flex-direction:column;gap:4px;padding:10px 10px 6px}
 .v2-wsrow{display:flex;align-items:center;gap:4px}.v2-wsrow>.v2-ws{flex:1;min-width:0}
 .v2-side.col .v2-wsrow{flex-direction:column-reverse;gap:6px}
-.v2-brand{display:flex;align-items:center;gap:6px;margin:0 12px;padding:9px 6px 8px;border-top:1px solid #F1EFEA;font-size:11.5px;font-weight:500;color:#A39E94}.v2-brand img{width:13px;height:13px}
-.v2-side.col .v2-brand{display:none}
-.v2-app{display:flex;align-items:center;gap:7px;min-height:32px;padding:0 0 0 6px}
-.v2-app b{font-size:13.5px;font-weight:700;letter-spacing:-.01em;color:#57534E;flex:1}
-.v2-app .v2-q{width:20px;height:20px}
+.v2-app{display:flex;align-items:center;gap:6px;min-height:30px;padding:0 0 0 6px}
+.v2-app b{font-size:11.5px;font-weight:600;letter-spacing:.01em;color:#A39E94;flex:1}
+.v2-app .v2-q{width:14px;height:14px;opacity:.85}
 .v2-q{width:32px;height:32px;object-fit:contain;flex:none}
 .v2-bdot{width:8px;height:8px;border-radius:9px;flex:none;display:inline-block}
 .v2-tg{flex:none;color:var(--mute)!important;padding:7px;border-radius:8px;display:grid;place-items:center;opacity:0;transition:opacity .12s}
@@ -763,7 +762,7 @@ const CSS = `
 .v2-psrch{display:flex;align-items:center;gap:8px;height:34px;margin:2px 2px 6px;padding:0 10px;border-radius:9px;background:#F5F3F0}.v2-psrch .i{width:14px;height:14px;color:var(--mute)}.v2-psrch input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:13px;color:var(--ink)}
 .v2-popi.on{color:var(--ink)!important;font-weight:600}
 .v2-popi .v2-num{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--ink3);background:#F3F1ED;border-radius:20px;padding:1px 8px;flex:none}
-.v2-popi .v2-num+.ck{margin-left:6px}.v2-popi span+.ck{margin-left:auto}
+.v2-popi .v2-num+.ck{display:none}.v2-popi span+.ck{margin-left:auto}
 .v2-locs{max-height:min(80vh,560px);overflow-y:auto;right:auto;min-width:272px;border-radius:14px;padding:6px;box-shadow:0 18px 48px rgba(41,37,36,.16),0 2px 6px rgba(41,37,36,.06);width:max-content;max-width:min(360px,calc(100vw - 20px))}
 .v2-locs .v2-popi.on{background:#FFF6E6}.v2-locs .v2-popi{padding:8px 10px;border-radius:9px}
 .v2-cur{display:flex;align-items:center;gap:10px;padding:8px 9px 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
