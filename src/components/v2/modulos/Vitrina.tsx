@@ -75,12 +75,12 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan }: { m: ModDef; l
 
       <h2 className="vt-st">Listo en 3 pasos</h2>
       <p className="vt-sd">Sin instalar nada.</p>
-      <div className="vt-steps">{v.steps.map(([a, b], i) => <div key={a}><b className="vt-n">{i + 1}</b><h3>{a}</h3><p>{b}</p></div>)}</div>
+      <ol className="vt-steps">{v.steps.map(([a, b], i) => <li key={a} className={i === v.steps.length - 1 ? "vt-last" : ""}><b className="vt-n">{i === v.steps.length - 1 ? <Check /> : i + 1}</b><div><h3>{a}</h3><p>{b}</p></div></li>)}</ol>
 
       {!enPlan && <section className="vt-end">
         <div className="vt-ic vt-ic-s"><Icon /></div>
         <h2>{m.slug === "app" ? `Tu ${m.nombre}, con tu marca.` : `Activa ${m.nombre} hoy.`}</h2>
-        <p>{m.cobro ? "Lo usas con tu carta de siempre y lo quitas cuando quieras desde Mi suscripción." : m.slug === "app" ? "La preparamos contigo, con tu logo y tus colores." : "Escríbenos y lo dejamos activo en tu local."}</p>
+        <p>{m.cobro ? "Lo usas con tu carta de siempre y lo quitas cuando quieras desde Mi suscripción." : m.slug === "app" ? "La preparamos contigo, con tu logo y tus colores." : "Lo activas y empiezas a usarlo con tu carta de siempre."}</p>
         <div className="vt-cta">{cta()}</div>
       </section>}
 
@@ -116,7 +116,7 @@ function Confirmar({ m, sub, onClose }: { m: ModDef; sub: SubData | null; onClos
           <li><Check /><span>Sin permanencia: lo quitas cuando quieras.</span></li>
         </ul>
         <p className="vt-act-n">Te llevamos a Mi suscripción para confirmar el monto y activarlo.</p>
-        <div className="vt-act-b"><button type="button" className="q-btn q-ghost" onClick={onClose}>Cancelar</button><a className="q-btn q-pri" href={hrefAgregar(m, plan)}>Activar ahora</a></div>
+        <div className="vt-act-b"><button type="button" className="q-btn q-ghost" onClick={onClose}>Cancelar</button><a className="q-btn q-pri" href={hrefAgregar(m, plan, sub)}>Activar ahora</a></div>
       </div>
     </div>
   );
@@ -203,9 +203,10 @@ export const VITRINA_CSS = `
 .q .vt-enplan{max-width:560px;margin:0 auto;padding:12px 16px;border-radius:12px;background:#ECFDF3;color:#166534;font-weight:500;line-height:1.5}.q .vt-enplan a{color:#166534;font-weight:700}
 .q .vt-stage{position:relative;margin:34px 0 0;border-radius:30px;background:radial-gradient(70% 75% at 50% 22%,#FFF1D1 0%,#FFF8E8 48%,#F5F4F1 100%);border:1px solid #F1E4CB;padding:28px 16px 0;overflow:hidden;display:flex;flex-direction:column;align-items:center}
 .q .vt-cap{font-size:13px;color:var(--ink2);margin-bottom:10px;text-align:center}.q .vt-cap b{color:var(--ink)}
-.q .vt-tabs{display:inline-flex;background:#fff;border:1px solid #ECE3D2;border-radius:999px;padding:4px;margin-bottom:22px;gap:2px;flex-wrap:wrap;justify-content:center}
-.q .vt-tabs button{padding:7px 14px;border-radius:999px;font-weight:600;font-size:13px;color:var(--ink2)}
-.q .vt-tabs button.vt-on{background:var(--amber);color:#fff}
+.q .vt-tabs{display:inline-flex;background:rgba(87,83,78,.07);border-radius:999px;padding:4px;margin-bottom:22px;gap:2px;flex-wrap:wrap;justify-content:center}
+.q .vt-tabs button{padding:7px 14px;border-radius:999px;font-weight:600;font-size:13px;color:var(--ink3)}
+.q .vt-tabs button:hover{color:var(--ink)}
+.q .vt-tabs button.vt-on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(23,22,15,.12)}
 .q .vt-ph{width:292px;height:600px;flex:none;margin-bottom:-12px;border-radius:46px;background:#fff;border:10px solid #ECE9E2;box-shadow:0 40px 80px -30px rgba(120,80,10,.38),0 0 0 1px #E0DBD1;position:relative;overflow:hidden}
 .q .vt-notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:88px;height:24px;border-radius:999px;background:#ECE9E2;z-index:2}
 .q .vt-scr{position:absolute;inset:0;padding:44px 14px 26px;font-size:12.5px;display:flex;flex-direction:column;gap:10px;overflow:hidden;animation:vtfade .25s ease;text-align:left}
@@ -265,15 +266,20 @@ export const VITRINA_CSS = `
 .q .vt-dot{width:10px;height:10px;border-radius:50%;background:#16A34A;box-shadow:0 0 0 5px #DCFCE7;flex:none}
 .q h2.vt-st{text-align:center;font-size:clamp(24px,3.2vw,36px);font-weight:800;letter-spacing:-.035em;margin:60px 0 6px;color:var(--ink)}
 .q .vt-sd{text-align:center;color:var(--ink2);margin:0 auto 22px;max-width:560px;line-height:1.5}
-.q .vt-feats,.q .vt-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.q .vt-f,.q .vt-steps>div{background:#fff;border:1px solid var(--pline);border-radius:20px;padding:22px}
+.q .vt-feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.q .vt-f{background:#fff;border:1px solid var(--pline);border-radius:20px;padding:22px}
 .q .vt-fi{width:44px;height:44px;border-radius:13px;background:var(--amber-tint2);border:1px solid #F3E3C3;display:grid;place-items:center;font-size:21px;margin-bottom:14px}
 .q .vt-f h3,.q .vt-steps h3{font-weight:700;color:var(--ink);font-size:16.5px;letter-spacing:-.01em;margin:0 0 6px}.q .vt-f p,.q .vt-steps p{margin:0;color:var(--ink2);font-size:14px;line-height:1.5}
 .q .vt-flow{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
 .q .vt-fl{display:inline-flex;align-items:center;gap:8px}.q .vt-fl i{color:var(--mute);font-style:normal}
 .q .vt-fl>span{background:#fff;border:1px solid var(--pline);border-radius:999px;padding:9px 16px;font-weight:600}
 .q .vt-fl>span.vt-hl{background:var(--amber);border-color:var(--amber);color:#fff}
-.q .vt-n{display:block;font:700 30px var(--mono);color:var(--amber-ink);margin-bottom:6px}
+.q .vt-steps{list-style:none;margin:0 auto;padding:28px 24px;max-width:960px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;background:#fff;border:1px solid var(--pline);border-radius:24px;position:relative}
+.q .vt-steps li{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
+.q .vt-steps li:not(:last-child)::after{content:"";position:absolute;top:22px;left:calc(50% + 32px);right:calc(-50% + 20px);border-top:2px dashed #EADFC8}
+.q .vt-n{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--amber-tint);color:var(--amber-ink);font:700 17px var(--mono);flex:none;position:relative;z-index:1}
+.q .vt-last .vt-n{background:#ECFDF3;color:#15803D}.q .vt-n svg{width:20px;height:20px;stroke-width:2.6}
+.q .vt-steps p{max-width:250px;margin:0 auto}
 .q .vt-end{margin:60px 0 28px;text-align:center;background:#fff;border:1px solid var(--pline);border-radius:28px;padding:44px 20px}
 .q .vt-end h2{font-size:clamp(24px,3.4vw,38px);font-weight:800;letter-spacing:-.035em;margin:0 0 8px;color:var(--ink)}.q .vt-end p{color:var(--ink2);margin:0 0 20px}
 .q .vt-ov{position:fixed;inset:0;background:rgba(23,22,15,.38);z-index:130;display:grid;place-items:center;padding:16px}
@@ -292,6 +298,6 @@ export const VITRINA_CSS = `
 .q .vt-or{width:16px;height:16px;border-radius:50%;border:2px solid #CFCAC0;flex:none}.q .vt-pl.vt-sel .vt-or{border:5px solid var(--amber)}
 .q .vt-pln{flex:1;min-width:0}.q .vt-pln b{display:block;font-size:14px}.q .vt-pln small{color:var(--ink3);font-size:12px}
 .q .vt-pln em{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:var(--amber);border-radius:99px;padding:1px 7px;margin-left:6px;vertical-align:1px}
-@media(max-width:900px){.q .vt-fc{display:none}.q .vt-feats,.q .vt-steps{grid-template-columns:1fr}.q .vt-stage{border-radius:22px}.q .vt-ph{width:262px;height:540px}.q .vt-hero{padding-top:6px}}
+@media(max-width:900px){.q .vt-fc{display:none}.q .vt-feats,.q .vt-steps{grid-template-columns:1fr}.q .vt-steps{padding:20px;gap:18px}.q .vt-steps li{flex-direction:row;text-align:left;align-items:flex-start}.q .vt-steps li:not(:last-child)::after{top:48px;bottom:-14px;left:21px;right:auto;border-top:0;border-left:2px dashed #EADFC8}.q .vt-steps p{margin:0}.q .vt-stage{border-radius:22px}.q .vt-ph{width:262px;height:540px}.q .vt-hero{padding-top:6px}}
 @media(max-width:700px){.q .vt-ov{place-items:end center;padding:0}.q .vt-act{border-radius:20px 20px 0 0;width:100%}.q .vt-cta>*{flex:1 1 auto;justify-content:center}}
 `;

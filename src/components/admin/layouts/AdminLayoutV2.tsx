@@ -36,6 +36,8 @@ interface Props {
   isDemo?: boolean;
   hasLoyalty?: boolean;
   role?: string;
+  /** Cinta de aviso (plan vencido o por vencer) a todo el ancho, arriba de la página. */
+  aviso?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -222,7 +224,7 @@ const pathOf = (href: string) => href.split("?")[0];
 const VEN_TODAS_EXACTO = ["/punto-de-venta", "/punto-de-venta/historial"];
 const VEN_TODAS = ["/configuracion/sucursales", "/perfil", "/usuarios", "/roles", "/suscripcion", "/ayuda"];
 
-export default function AdminLayoutV2({ name, email, restaurants, selectedRestaurantId, setSelectedRestaurant, logout, basePath = "/panel", activePlan, isDemo, hasLoyalty, role, children }: Props) {
+export default function AdminLayoutV2({ name, email, restaurants, selectedRestaurantId, setSelectedRestaurant, logout, basePath = "/panel", activePlan, isDemo, hasLoyalty, role, aviso, children }: Props) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const tabActual = searchParams?.get("tab") || "";
@@ -684,6 +686,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       {Side}
       {mob && <div className="v2-scrim" onClick={() => setMob(false)} />}
       <div className="v2-main">
+        {aviso}
         <header className="v2-top">
           {/* Botón del menú en celular (opción C, dic 2026): pastilla blanca con el logo del local (redondo) y dos rayas. */}
           <button className="v2-burger qc-mbtn" onClick={() => setMob(true)} aria-label="Abrir menú">{logoMenu}<span className="qc-mn" /></button>

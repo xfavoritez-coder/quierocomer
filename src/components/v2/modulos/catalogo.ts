@@ -250,7 +250,7 @@ export const MODS: ModDef[] = [
         ["🗑️", "Mermas", "Registras lo que se pierde y sabes cuánto te cuesta."],
       ],
       flow: ["Proveedores", "Inventario", "Recetas", "Mi carta"], hl: "Inventario",
-      steps: [["Escríbenos", "Te contamos cómo funciona y lo dejamos activo."], ["Carga tus insumos", "Con su unidad y su costo."], ["Arma tus recetas", "Y sabes cuánto te cuesta cada plato."]],
+      steps: [["Actívalo", "Aparece al tiro en tu menú, en Inventario."], ["Carga tus insumos y recetas", "Cada insumo con su unidad y su costo, y cada plato con lo que lleva."], ["Y ya está funcionando", "Ves tu stock, lo que te falta y cuánto te cuesta cada plato."]],
     },
   },
   {
@@ -273,7 +273,7 @@ export const MODS: ModDef[] = [
         ["⚙️", "A tu medida", "Defines tus categorías y tus cuentas."],
       ],
       flow: ["Banco", "Finanzas", "Reportes"], hl: "Finanzas",
-      steps: [["Escríbenos", "Te contamos cómo funciona y lo dejamos activo."], ["Define tus categorías", "Arriendo, sueldos, insumos y lo que uses."], ["Revisa tu flujo", "Cada mes, con todo cuadrado."]],
+      steps: [["Actívalo", "Aparece al tiro en tu menú, en Finanzas."], ["Define tus categorías", "Arriendo, sueldos, insumos y lo que uses."], ["Y ya está funcionando", "Ves tu flujo de cada mes, con todo cuadrado."]],
     },
   },
 ];
@@ -320,19 +320,33 @@ export function usable(m: ModDef, r: Local | undefined, loy: LoyaltyInfo): boole
   }
 }
 
+// En producción el superadmin creó los add-ons con ids generados (p. ej. «App Repartidores propios» = 049ffb16-…),
+// no con los ids de pricing.ts. Por eso cada módulo se busca por su id o, si no está, por su nombre.
+const NOMBRE_ADDON: Record<string, RegExp> = {
+  "carta-qr": /carta\s*qr|men[uú]\s*digital/i, "pedidos-wa": /whats\s*app/i, loyalty: /loyalty/i, "apps-delivery": /apps?\s*(de\s*)?delivery/i,
+  repartidores: /repartidor/i, mesas: /mesas/i, recuperacion: /recuperaci[oó]n/i, boletas: /boleta/i,
+};
+/** El add-on del catálogo que cobra este módulo (por id o por nombre). */
+export function addonDe(m: ModDef | null, d: SubData | null): PlanItem | null {
+  if (!d || m?.cobro?.tipo !== "addon") return null;
+  const id = m.cobro.id;
+  const re = NOMBRE_ADDON[id];
+  return d.catalog.addons.find((a) => a.id === id) || (re ? d.catalog.addons.find((a) => re.test(a.name)) : undefined) || null;
+}
+
 /** ¿Está en la suscripción (pagado o en prueba)? */
 export function enSuscripcion(m: ModDef | null, itemId: string | null, d: SubData | null): boolean {
   if (!d) return false;
   const act = d.subscriptions.filter((s) => !["CANCELED", "canceled"].includes(s.status));
   if (m?.cobro?.tipo === "plan") { const cat = m.cobro.cat; return act.some((s) => (cat === "__plans" ? !s.categoryId || s.categoryId === "__plans" : s.categoryId === cat) && s.itemType === "plan"); }
-  const id = m?.cobro?.tipo === "addon" ? m.cobro.id : itemId;
+  const id = m?.cobro?.tipo === "addon" ? addonDe(m, d)?.id ?? m.cobro.id : itemId;
   return !!id && act.some((s) => s.itemId === id);
 }
 
 /** Precio neto mensual del catálogo (o «desde» para los planes). */
 export function precio(m: ModDef, d: SubData | null): { neto: number; desde: boolean } | null {
   if (!d || !m.cobro) return null;
-  if (m.cobro.tipo === "addon") { const id = m.cobro.id; const a = d.catalog.addons.find((x) => x.id === id); return a ? { neto: a.price, desde: false } : null; }
+  if (m.cobro.tipo === "addon") { const a = addonDe(m, d); return a ? { neto: a.price, desde: false } : null; }
   const cat = m.cobro.cat;
   const ps = planesDe(cat, d);
   return ps.length ? { neto: Math.min(...ps.map((p) => p.price)), desde: ps.length > 1 } : null;
@@ -342,8 +356,8 @@ export const planesDe = (cat: "tienda-online" | "__plans", d: SubData) =>
   d.catalog.plans.filter((p) => (cat === "__plans" ? !p.categoryId || p.categoryId === "__plans" : p.categoryId === cat) && p.price > 0);
 
 /** Dirección de Mi suscripción con el módulo ya marcado (la confirmación y el pago se hacen ahí). */
-export function hrefAgregar(m: ModDef, planId?: string | null): string {
+export function hrefAgregar(m: ModDef, planId?: string | null, d?: SubData | null): string {
   if (!m.cobro) return "/panel/ayuda";
-  if (m.cobro.tipo === "addon") return `/panel/suscripcion?agregar=mod:${m.cobro.id}`;
+  if (m.cobro.tipo === "addon") return `/panel/suscripcion?agregar=mod:${addonDe(m, d ?? null)?.id ?? m.cobro.id}`;
   return `/panel/suscripcion?agregar=${m.cobro.cat === "__plans" ? "pos" : "tienda"}:${planId || ""}`;
 }

@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { X, Plus, Check, ChevronRight } from "lucide-react";
 import { Btn, Empty, Pill, V2Styles, fmt } from "@/components/v2/ui";
-import { MODS, IconoGenerico, type ModDef, type ModId, usable, enSuscripcion, precio, planesDe, hrefAgregar } from "./catalogo";
+import { MODS, IconoGenerico, type ModDef, type ModId, usable, enSuscripcion, precio, planesDe, hrefAgregar, addonDe } from "./catalogo";
 import { useModulos, puedeVerModulos, puedeActivar } from "./useModulos";
 import { Vitrina, VITRINA_CSS } from "./Vitrina";
 import type { Prod } from "./useModulos";
@@ -39,7 +39,7 @@ export default function MasModulosV2() {
   const items: Item[] = useMemo(() => {
     if (!sub) return [];
     const extra: ModDef[] = sub.catalog.addons
-      .filter((a) => !MODS.some((m) => m.cobro?.tipo === "addon" && m.cobro.id === a.id))
+      .filter((a) => !MODS.some((m) => addonDe(m, sub)?.id === a.id))
       .map((a) => ({ slug: a.id as ModId, nombre: a.name, icon: IconoGenerico, cobro: { tipo: "addon", id: a.id }, pitch: a.subtitle || a.features.join(" · "), promesa: a.name, ben: a.features.slice(0, 3).map((f) => ["✓", f, ""] as [string, string, string]) }));
     return [...MODS, ...extra].map((m) => {
       const u = usable(m, local, loy);
@@ -118,7 +118,7 @@ function ModalModulo({ it, sub, prods, local, canAct, onClose }: { it: Item; sub
     const o = document.body.style.overflow; document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", h); document.body.style.overflow = o; };
   }, [onClose]);
-  const addonId = m.cobro?.tipo === "addon" ? m.cobro.id : null;
+  const addonId = addonDe(m, sub)?.id ?? null;
 
   return (
     <div className="mm-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -148,7 +148,7 @@ function ModalModulo({ it, sub, prods, local, canAct, onClose }: { it: Item; sub
                 {it.sub && addonId && canAct && <a className="mm-q" href={`/panel/suscripcion?detalle=mod:${addonId}`}>Quitar de mi plan</a>}
               </div>
             </> : !canAct ? <p className="mm-ask">Pídele al dueño del local que lo active desde Mi suscripción.</p>
-              : m.cobro ? <div className="mm-br"><a className="q-btn q-pri mm-go" href={hrefAgregar(m, plan)}><Plus />Añadir al plan</a><small>Sin permanencia.<br />Lo confirmas en Mi suscripción.</small></div>
+              : m.cobro ? <div className="mm-br"><a className="q-btn q-pri mm-go" href={hrefAgregar(m, plan, sub)}><Plus />Añadir al plan</a><small>Sin permanencia.<br />Lo confirmas en Mi suscripción.</small></div>
                 : <div className="mm-br"><a className="q-btn q-pri mm-go" href="/panel/ayuda">Hablar con nosotros</a></div>}
           </div>
           {m.donde && <small className="mm-wh">Lo encuentras en el menú en <b>{m.donde}</b>.</small>}

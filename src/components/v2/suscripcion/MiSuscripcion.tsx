@@ -25,6 +25,9 @@ const GRACE_DAYS = 7;
 const fecha = (s: string | null) => (s ? new Date(s).toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "—");
 const dias = (s: string | null) => (s ? Math.max(0, Math.ceil((+new Date(s) - Date.now()) / 864e5)) : 0);
 const MOD_ICON: Record<string, string> = { "carta-qr": "📱", "pedidos-wa": "💬", loyalty: "🎁", "apps-delivery": "🛵", repartidores: "🚴", mesas: "🍽️", recuperacion: "💌", boletas: "🧾" };
+// En producción los add-ons tienen ids generados: el ícono se elige también por el nombre.
+const ICONO_NOMBRE: [RegExp, string][] = [[/carta\s*qr|men[uú]\s*digital/i, "📱"], [/whats\s*app/i, "💬"], [/loyalty/i, "🎁"], [/apps?\s*(de\s*)?delivery/i, "🛵"], [/repartidor/i, "🚴"], [/mesas/i, "🍽️"], [/recuperaci/i, "💌"], [/boleta/i, "🧾"]];
+const iconoMod = (a: { id: string; name: string }) => MOD_ICON[a.id] || ICONO_NOMBRE.find(([re]) => re.test(a.name))?.[1] || "✨";
 const CANCEL_MOTIVOS = ["Es muy caro", "No lo estoy usando", "Me cambio a otro sistema", "Cierro el local", "Otro"];
 
 export default function MiSuscripcionV2() {
@@ -218,7 +221,7 @@ export default function MiSuscripcionV2() {
             <Box title="Módulos"><p className="q-bs q-bsm">Súmalos a tu plan o quítalos cuando quieras.</p>
               {addons.map((a) => (
                 <div key={a.id} className="q-mr">
-                  <span className="q-mi">{MOD_ICON[a.id] || "✨"}</span>
+                  <span className="q-mi">{iconoMod(a)}</span>
                   <span className="q-row-t"><b>{a.name}</b>{(a.subtitle || a.features?.length > 0) && <small className="q-mdd">{a.subtitle || a.features.slice(0, 2).join(" · ")}</small>}<small>{fmt(a.price)} /mes + IVA · <button type="button" className="q-lnkb" onClick={() => abrirDet({ tipo: "mod", id: a.id })}>Ver detalle</button></small></span>
                   <button type="button" role="switch" aria-checked={!!mods[a.id]} aria-label={a.name} className={`q-swb${mods[a.id] ? " on" : ""}`} onClick={() => setMods({ ...mods, [a.id]: !mods[a.id] })} />
                 </div>
@@ -272,7 +275,7 @@ function Detalle({ det, data, activos, sel, onClose, onElegir }: { det: { tipo: 
     if (!a) return null;
     const on = !!sel.mods[a.id];
     return (
-      <Panel open onClose={onClose} title={<>{MOD_ICON[a.id] || "✨"} {a.name}</>}
+      <Panel open onClose={onClose} title={<>{iconoMod(a)} {a.name}</>}
         footer={<><Btn onClick={onClose}>Cerrar</Btn><Btn kind={on ? "ghost" : "pri"} onClick={() => onElegir("mod", a.id)}>{on ? "Quitar de mi plan" : "Agregar a mi plan"}</Btn></>}>
         <div className="q-sec">
           <div className="q-dp"><b>{fmt(a.price)}</b><small>/mes + IVA · {fmt(Math.round(a.price * (1 + IVA)))} con IVA</small></div>

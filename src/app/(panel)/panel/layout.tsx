@@ -276,7 +276,7 @@ export function TrialBanner({ restaurantId, plan: propPlan, trialEndsAt: propTri
   );
 }
 
-function ExpiryBanner({ restaurantId }: { restaurantId: string | null }) {
+function ExpiryBanner({ restaurantId, v2 = false }: { restaurantId: string | null; v2?: boolean }) {
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const { t } = usePanelLang();
 
@@ -317,6 +317,29 @@ function ExpiryBanner({ restaurantId }: { restaurantId: string | null }) {
   if (!isExpiringSoon && !isExpiredActive && !wasDowngraded && !isFreePlan) return null;
 
   const isExpired = isExpiredActive || wasDowngraded;
+
+  // Diseño nuevo: una cinta delgada arriba de toda la página que lleva a Mi suscripción.
+  if (v2) {
+    // Rojo cuando ya está fuera de línea o vence hoy/mañana; amarillo para «vence en 2 días» y la prueba gratis.
+    const peligro = isExpired || isFreeTrialExpired || isToday || isTomorrow;
+    const [tit, txt, cta] = isFreeNeverTried
+      ? ["Prueba todo gratis por 7 días", "Elige tu plan y empieza hoy.", "Empezar prueba"]
+      : isExpired || isFreeTrialExpired ? ["Tu menú digital está fuera de línea", "Renueva tu plan para que tus clientes vuelvan a verlo.", "Renovar ahora"]
+      : isToday ? ["Tu plan vence hoy", "Si no renuevas, tu menú digital deja de verse mañana.", "Renovar ahora"]
+      : isTomorrow ? ["Tu plan vence mañana", "Renueva para que tu menú digital siga activo.", "Renovar ahora"]
+      : ["Tu plan vence en 2 días", "Renueva ahora para no perder el acceso a tus funciones.", "Renovar ahora"];
+    return (
+      <div className={`qc-cinta${peligro ? " qc-cinta-dn" : ""}`} role="status">
+        <style>{`.qc-cinta{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center}
+.qc-cinta-dn{background:#B42318}.qc-cinta b{font-weight:700}.qc-cinta span{opacity:.92}
+.qc-cinta a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.qc-cinta svg{width:15px;height:15px;flex:none}
+@media(max-width:700px){.qc-cinta span{display:none}}`}</style>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></svg>
+        <b>{tit}</b><span>{txt}</span><a href="/panel/suscripcion">{cta} →</a>
+      </div>
+    );
+  }
 
   // FREE sin trial usado → ofrecer prueba gratuita de 7 días
   if (isFreeNeverTried) {
@@ -1036,9 +1059,9 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
           isDemo={isDemo}
           hasLoyalty={hasLoyalty}
           role={role}
+          aviso={!isDemo && <ExpiryBanner restaurantId={selectedRestaurantId || null} v2 />}
         >
           <div className="theme-light v2-legacy">
-            {!isDemo && <ExpiryBanner restaurantId={selectedRestaurantId || null} />}
             {children}
           </div>
         </AdminLayoutV2>
