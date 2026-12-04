@@ -20,18 +20,25 @@ function getDbUrl(): string {
   return url.toString();
 }
 
-// Errores transitorios de conexión: la operación NO llegó a ejecutarse (falló al
-// tomar/alcanzar la conexión), así que reintentar es seguro e idempotente.
+// Errores transitorios: la operación NO llegó a confirmarse, así que reintentar es
+// seguro e idempotente.
 //  P2024 = Timed out fetching a new connection from the connection pool
 //  P1001 = Can't reach database server   P1002 = server terminated the connection
 //  P1008 = Operations timed out          P1017 = Server has closed the connection
-const RETRYABLE_CODES = new Set(["P2024", "P1001", "P1002", "P1008", "P1017"]);
+//  P2034 = Write conflict / DEADLOCK → la transacción se abortó entera (rollback),
+//          nada se escribió → reintentar es seguro. Es la causa típica del "falla
+//          3 veces y a la 4ta toma" en el local de más volumen (Hand Roll): varias
+//          escrituras concurrentes (pedido + espejo al Centro + Toteat) chocan en
+//          un deadlock y, al reintentar sin el choque, pasa.
+const RETRYABLE_CODES = new Set(["P2024", "P1001", "P1002", "P1008", "P1017", "P2034"]);
 export function isRetryable(e: unknown): boolean {
   const code = (e as { code?: string } | null)?.code;
   if (typeof code === "string" && RETRYABLE_CODES.has(code)) return true;
-  // OS-level TCP reset (Windows 10054 / POSIX ECONNRESET) aparece en el mensaje.
+  // OS-level TCP reset (Windows 10054 / POSIX ECONNRESET) y deadlock/serialización
+  // de Postgres que a veces llega sin code tipado, aparecen en el mensaje.
   const msg = String((e as any)?.message ?? "");
-  return msg.includes("ConnectionReset") || msg.includes("ECONNRESET") || msg.includes("10054");
+  return msg.includes("ConnectionReset") || msg.includes("ECONNRESET") || msg.includes("10054")
+    || msg.includes("deadlock detected") || msg.includes("could not serialize");
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

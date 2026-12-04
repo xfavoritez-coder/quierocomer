@@ -234,7 +234,11 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: true, orderId: order.id, orderNumber, displayName: effectiveName, isQuick, pos });
   } catch (e) {
-    console.error("[ecommerce/manual-order]", e);
-    return NextResponse.json({ error: "Error al registrar el pedido" }, { status: 500 });
+    // Log con el código Prisma/Postgres explícito para poder diagnosticar el 500
+    // intermitente (deadlock P2034, timeout, etc.) desde los logs de Vercel.
+    const code = (e as { code?: string } | null)?.code;
+    const meta = (e as { meta?: unknown } | null)?.meta;
+    console.error("[ecommerce/manual-order] fallo al crear pedido", { code, message: String((e as any)?.message ?? e), meta });
+    return NextResponse.json({ error: "Error al registrar el pedido", code: code ?? null }, { status: 500 });
   }
 }
