@@ -578,12 +578,16 @@ button.prow:hover{background:#FAF9F7}
 @media(max-width:1200px){.pbar .tchip .tlb{display:none}.pbar .tchip{gap:6px;padding:0 9px}}
 .tstrip{display:none}
 @media(max-width:760px){.pbar .tchip{display:none}
- .tstrip{display:flex;align-items:center;gap:10px;width:100%;flex:none;height:40px;padding:0 14px;background:#fff;border-bottom:1px solid var(--pline);color:var(--ink2);font-size:13px;text-align:left}
- .tstrip svg.i{width:15px;height:15px;color:var(--ink3)}
- .tstrip .tv{display:inline-flex;align-items:center;gap:4px;font:600 12.5px var(--mono);color:var(--ink)}
- .tstrip .tv svg.i{width:14px;height:14px}
- .tstrip .go2{margin-left:auto;font-weight:600;color:var(--amber-press);display:inline-flex;align-items:center;gap:2px}
- .tstrip .go2 svg.i{color:var(--amber-press);width:14px;height:14px}}
+ .tstrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;background:#fff;border-bottom:1px solid var(--pline)}
+ .tcell{position:relative;display:flex;flex-direction:column;justify-content:center;gap:1px;height:50px;padding:0 12px;border-left:1px solid var(--line)}
+ .tcell:first-child{border-left:0}
+ .tcell small{display:flex;align-items:center;gap:5px;font:600 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+ .tcell small svg.i{width:13px;height:13px}
+ .tcell b{display:flex;align-items:center;gap:3px;font:700 15px Inter;color:var(--ink)}
+ .tcell b svg.i{width:14px;height:14px;color:var(--amber-press);transform:rotate(90deg)}
+ .tcell select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+ .tcell:active{background:var(--amber-tint2)}
+ .tcell:focus-within{box-shadow:inset 0 -2px 0 var(--amber)}}
 </style>
 
 <div class="app" id="app">
@@ -824,10 +828,10 @@ function renderPos(){
  let rib='';
  if(false)rib='';
  if(!S.cajaOpen||S.branch==='Las Condes')rib=`<div class="ribbon amb">${ic('cash')}<span>Falta abrir la caja</span><button style="background:var(--amber)" data-go="pos-caja">Abrir caja →</button></div>`;
- $('main').innerHTML=`<div class="pbar"><button class="ham" data-a="ham" title="Menú">${ic('menu')}</button>
+ $('main').innerHTML=`${garzon?'':tstrip()}<div class="pbar"><button class="ham" data-a="ham" title="Menú">${ic('menu')}</button>
  ${garzon?'<span class="ttl">Mesas</span>':`<div class="tabs">${tabs.map(([k,l,n])=>`<button class="tab${S.page==='pos'&&S.tab===k?' on':''}" data-tab="${k}">${l}${n?`<span class="b">${n}</span>`:''}</button>`).join('')}</div>`}
  ${tchip()}<div class="right">${garzon?'':`<span class="pend hide-m" title="Eventos sin sincronizar">${ic('clock')}2</span>`}<button class="btn gh sm hide-m" data-a="focus" title="${S.focus?'Salir de pantalla completa':'Pantalla completa'}">${ic(S.focus?'x':'expand')}</button></div></div>
- ${garzon?'':tstrip()}${garzon?'':rib}<div class="pscroll">${POSP[S.page]()}</div>`}
+ ${garzon?'':rib}<div class="pscroll">${POSP[S.page]()}</div>`}
 // ── Clientes unificados ───────────────────────────────────────────────
 const ORIG={menu:['Menú digital','#7c3aed'],cumple:['Cumpleaños','#db2777'],tienda:['Tienda online','#2563eb'],ws:['WhatsApp','#16a34a'],pos:['POS','#DE7C00'],loy:['Loyalty','#0d9488'],enc:['Encuesta','#64748b']};
 const CLI=[
@@ -1233,15 +1237,17 @@ function cobro(){openOv(hd('Cobrar')+`<p style="color:var(--ink2);margin:0">Igua
 const TIMES=[['Delivery','bike','Hasta que llega a la casa del cliente'],['Retiro','bag','Hasta que está listo para retirar'],['Repartidor','person','Lo que se demora en llegar el repartidor']];
 function tchip(){if(!can('pos-tiempos')||S.branch.startsWith('Todas'))return'';const t=S.times;
  return `<button class="tchip" data-a="tchip" title="Cambiar tiempos de entrega de ${esc(S.branch)}">${ic('clock')}<span class="tlb">Tiempos</span><span class="tv">${ic('bike')}${t.Delivery}'</span><span class="sep xs"></span><span class="tv xs">${ic('bag')}${t.Retiro}'</span><span class="sep xs"></span><span class="tv xs">${ic('person')}${t.Repartidor}'</span></button>`}
-function tstrip(){if(!can('pos-tiempos')||S.branch.startsWith('Todas'))return'';const t=S.times;
- return `<button class="tstrip" data-a="tchip" title="Cambiar tiempos de entrega">${ic('clock')}<span class="tv">${ic('bike')}${t.Delivery}'</span><span class="tv">${ic('bag')}${t.Retiro}'</span><span class="tv">${ic('person')}${t.Repartidor}'</span><span class="go2">Cambiar${ic('chev')}</span></button>`}
+const TLBL={Delivery:'Delivery',Retiro:'Retiro',Repartidor:'Despacho'};
+const TOPTS=[5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90];
+function tstrip(){if(!can('pos-tiempos')||S.branch.startsWith('Todas'))return'';
+ return `<div class="tstrip" role="group" aria-label="Tiempos de entrega de ${esc(S.branch)}">${TIMES.map(([k,icn])=>`<label class="tcell"><small>${ic(icn)}${TLBL[k]}</small><b>${S.times[k]} min${ic('chev')}</b><select data-time="${k}" aria-label="${TLBL[k]}">${TOPTS.map(x=>`<option value="${x}" ${x===S.times[k]?'selected':''}>${x} min</option>`).join('')}</select></label>`).join('')}</div>`}
 function refreshTimes(){document.querySelectorAll('.tchip').forEach(c=>c.outerHTML=tchip());document.querySelectorAll('.tstrip').forEach(c=>c.outerHTML=tstrip())}
 function openTimes(btn){const opts=[5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90];
- place(btn,`<div class="tfly"><div class="t2">Tiempos de entrega</div><div class="d2">${esc(S.branch)} · los ven tus clientes al pedir</div>${TIMES.map(([k,icn,d])=>`<div class="trow"><span class="ti">${ic(icn)}</span><div><b>${k}</b><small>${d}</small></div><select data-time="${k}" aria-label="${k}">${opts.map(x=>`<option value="${x}" ${x===S.times[k]?'selected':''}>${x} min</option>`).join('')}</select></div>`).join('')}<div class="fnote">Se guarda al tiro, solo para esta sucursal.</div></div>`);
+ place(btn,`<div class="tfly"><div class="t2">Tiempos de entrega</div><div class="d2">${esc(S.branch)} · los ven tus clientes al pedir</div>${TIMES.map(([k,icn,d])=>`<div class="trow"><span class="ti">${ic(icn)}</span><div><b>${TLBL[k]}</b><small>${d}</small></div><select data-time="${k}" aria-label="${TLBL[k]}">${opts.map(x=>`<option value="${x}" ${x===S.times[k]?'selected':''}>${x} min</option>`).join('')}</select></div>`).join('')}<div class="fnote">Se guarda al tiro, solo para esta sucursal.</div></div>`);
  const r=btn.getBoundingClientRect();fly.style.left=Math.max(8,Math.min(r.right-fly.offsetWidth,innerWidth-fly.offsetWidth-8))+'px';fly.style.top=(r.bottom+6)+'px'}
 function timesBox(){openOv(hd('Tiempos de entrega')+Object.entries(S.times).map(([k,v])=>`<div class="tsel"><b>${k}</b><select data-time="${k}">${[5,10,15,20,25,30,35,40,45,50,60].map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select> min</div>`).join('')+`<p style="color:var(--ink3);font-size:12.5px;margin:10px 0 0">Los mismos de hoy: los ven los clientes en la tienda y los usa Delifast.</p>`)}
 
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset.time){S.times[t.dataset.time]=+t.value;renderSide();refreshTimes();toast(t.dataset.time+': '+t.value+' min · guardado')}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.time){S.times[t.dataset.time]=+t.value;renderSide();refreshTimes();toast(TLBL[t.dataset.time]+': '+t.value+' min · guardado')}});
 document.addEventListener('click',e=>{
  const tr=e.target.closest('[data-clij]');if(tr){S.page='clientestodos';S.cli=+tr.dataset.clij;S.open.clientes=1;closeOv();render();$('main').querySelector('.pscroll').scrollTop=0;return}
  const ex=e.target.closest('[data-ext]');if(ex){e.preventDefault();closeFly();openExt(ex.dataset.ext);return}
@@ -1314,7 +1320,7 @@ document.addEventListener('click',e=>{
   case'exqr':toast('Se descarga el QR en PNG y PDF');break;
   case'extopen':toast('Se abre en una pestaña nueva');break;
   case'branch':openBranch(t);break;
-  case'times':{const c=[...document.querySelectorAll('.tchip,.tstrip')].find(x=>x.offsetParent);if(c){closeFly();setTimeout(()=>openTimes(c),0)}else timesBox();break}
+  case'times':{const st=document.querySelector('.tstrip');if(st&&st.offsetParent){S.mob=false;closeFly();render();toast('Cámbialos arriba: toca Delivery, Retiro o Despacho');break}const c=document.querySelector('.tchip');if(c&&c.offsetParent){closeFly();setTimeout(()=>openTimes(c),0)}else timesBox();break}
   case'tchip':if(fly&&fly.querySelector('.tfly'))closeFly();else openTimes(t);break;
   case'addloc':toast('Agregar sucursal: igual que hoy en Mi suscripción');break;
   case'plan':toast('Inventario no está en tu plan · ver Mi suscripción');break;

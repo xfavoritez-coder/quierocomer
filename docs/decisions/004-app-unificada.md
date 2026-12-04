@@ -84,12 +84,17 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
     - Computador y tablet: **chip a la izquierda de la barra del POS** (al lado de donde está la sucursal en el
       menú): reloj · «Tiempos» · 🛵 Delivery 45' · 🛍 Retiro 20' · 👤 Repartidor 15' (en tablet sin la palabra
       «Tiempos»).
-    - Celular: **franja delgada bajo las pestañas** con los tres tiempos y «Cambiar ›».
-    - Al tocarlo se abre un cuadro chico «Tiempos de entrega · <sucursal> · los ven tus clientes al pedir» con
-      **un select por cada tiempo** (5 a 90 min, de 5 en 5), con ícono y una línea que explica cada uno. **Se guarda
-      al tiro** al elegir (aviso «Delivery: 55 min · guardado»), solo para esa sucursal.
+    - **Nombres**: **Delivery**, **Retiro** y **Despacho** (Despacho = el tiempo del repartidor, `waitTimeDriver`).
+    - **Celular (decidido por el dueño): franja arriba de todo**, como primera cosa de la pantalla (antes de las
+      pestañas Todos/Pedidos/Mesas), dividida en 3: cada parte dice el nombre (DELIVERY / RETIRO / DESPACHO, con su
+      ícono) y debajo el tiempo con una flechita (p. ej. «45 min ⌄»). **Se cambia ahí mismo**: al tocar cualquiera
+      de los tres se abre directo su select (sin botón «Cambiar»).
+    - Computador y tablet: el chip de la izquierda abre un cuadro chico con un select por cada tiempo (5 a 90 min,
+      de 5 en 5), con ícono y una línea que explica cada uno.
+    - **Se guarda al tiro** al elegir (aviso «Delivery: 55 min · guardado»), solo para esa sucursal.
     - No aparece en «Todas las sucursales» ni para garzones; respeta el permiso por usuario de hoy.
-    - El ítem «Tiempos de entrega» del submenú del POS abre el mismo cuadro.
+    - El ítem «Tiempos de entrega» del submenú del POS abre el mismo cuadro (en celular cierra el menú y avisa que
+      se cambian en la franja de arriba).
   - En «Todas las sucursales» no hay «Nuevo pedido»: buscador y filtros en una línea.
   - Las pestañas Todos / Pedidos / Mesas van centradas; sin la cinta roja de caja (ver «Detalles del prototipo»).
 - **Revisión obligatoria por pantalla** antes de darla por terminada: captura en escritorio y celular, sin
