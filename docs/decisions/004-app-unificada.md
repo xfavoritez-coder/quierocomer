@@ -81,17 +81,19 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
   - **Tiempos de entrega a mano (muy importante, pedido del dueño)**: hoy se cambian en el menú lateral del POS
     (`PosTiemposInline.tsx`, autoguarda `waitTimeDelivery`, `waitTimePickup`, `waitTimeDriver` en la config de la
     tienda del local, con permiso por usuario). Como ese menú desaparece, en el diseño nuevo van así:
-    - Computador y tablet: **chip a la izquierda de la barra del POS** (al lado de donde está la sucursal en el
-      menú): reloj · «Tiempos» · 🛵 Delivery 45' · 🛍 Retiro 20' · 👤 Repartidor 15' (en tablet sin la palabra
-      «Tiempos»).
-    - **Nombres**: **Delivery**, **Retiro** y **Despacho** (Despacho = el tiempo del repartidor, `waitTimeDriver`).
-    - **Celular (decidido por el dueño): franja minimal de una sola línea arriba de todo** (antes de las pestañas
-      Todos/Pedidos/Mesas), 34 px de alto, fondo `#FAF9F7`, centrada y sin íconos: «Delivery **45'** ⌄  Retiro
-      **20'** ⌄  Despacho **15'** ⌄» (nombre en gris, minutos en negrita, flechita chica). **Se cambia ahí mismo**:
-      al tocar cualquiera de los tres se abre directo su select (sin botón «Cambiar»).
-      Descartado: franja alta en 3 columnas con íconos (muy cargada).
-    - Computador y tablet: el chip de la izquierda abre un cuadro chico con un select por cada tiempo (5 a 90 min,
-      de 5 en 5), con ícono y una línea que explica cada uno.
+    - **Nombres** (decididos): **Delivery**, **Retiro** y **Motoristas**. Siempre se escribe «45 min» (nunca «45'»).
+      Explicación de cada uno (sale al abrirlo):
+      - Delivery: «El tiempo de entrega que ven tus clientes cuando piden delivery.» (`waitTimeDelivery`)
+      - Retiro: «El tiempo que ven tus clientes para pasar a retirar su pedido.» (`waitTimePickup`)
+      - Motoristas: «Lo que se demora el motorista en llegar al local desde que se inicia el pedido.» (`waitTimeDriver`)
+    - **Celular y tablet (≤1200 px): franja minimal de una sola línea arriba de todo** (antes de las pestañas
+      Todos/Pedidos/Mesas), 34 px de alto, fondo `#FAF9F7`, centrada, sin íconos: «Delivery **45 min** ⌄  Retiro
+      **20 min** ⌄  Motoristas **15 min** ⌄» (nombre en gris, minutos en negrita, flechita chica).
+      Al tocar cualquiera se abre **un cuadro chico con el nombre, la sucursal, la explicación y los minutos como
+      botones** (5 a 90, de 5 en 5, en grilla de 4; el actual marcado en ámbar). Un toque elige y cierra. Sin botón
+      «Cambiar». Descartados: franja alta en 3 columnas con íconos; select nativo sin explicación.
+    - Computador (>1200 px): chip a la izquierda de la barra del POS (reloj · «Tiempos» · íconos con «45 min»…) que
+      abre un cuadro con los tres, cada uno con su ícono, su explicación y un select (5 a 90 min).
     - **Se guarda al tiro** al elegir (aviso «Delivery: 55 min · guardado»), solo para esa sucursal.
     - No aparece en «Todas las sucursales» ni para garzones; respeta el permiso por usuario de hoy.
     - El ítem «Tiempos de entrega» del submenú del POS abre el mismo cuadro (en celular cierra el menú y avisa que
