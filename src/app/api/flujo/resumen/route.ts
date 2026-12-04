@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { flujoAutorizado } from "@/lib/flujoAuth";
 
 function toMonthKey(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -13,7 +12,6 @@ export async function GET(req: NextRequest) {
   const restaurantId = req.nextUrl.searchParams.get("restaurantId");
   const monthParam = req.nextUrl.searchParams.get("month");
   if (!restaurantId) return NextResponse.json({ error: "restaurantId required" }, { status: 400 });
-  if (!(await flujoAutorizado(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   const agents = await prisma.cashAgent.findMany({
     where: { restaurantId, isActive: true },
