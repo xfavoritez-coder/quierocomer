@@ -3,7 +3,7 @@
 // Usa EXACTAMENTE la misma lógica de visibilidad que AdminLayoutOwner (buildNav +
 // menuSections por usuario): solo cambia cómo se agrupa y se ve. Se activa por
 // local con la cookie `qc_ui=v2` (ver src/lib/admin/uiVersion.ts).
-import { useState, useEffect, useMemo, useRef } from "react";
+import { Fragment, useState, useEffect, useMemo, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -469,6 +469,8 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   } : {};
   // Logo del local en la pastilla del menú (celular); con «Todas» va el ícono de tienda.
   const logoMenu = vista.tipo === "todas" ? <span className="v2-logo v2-logo-t"><Store /></span> : <Logo r={selected} size={24} />;
+  // Se llaman como funciones (no <GroupRow />): como se definen dentro del render, como componentes se
+  // re-montarían en cada clic y el ícono/flecha parpadeaba al abrir un grupo.
   const GroupRow = ({ gr }: { gr: V2Group }) => {
     if (col && !mob) {
       // Menú a íconos: cada grupo es un ícono que lleva a su primera sección (o a la activa).
@@ -482,11 +484,11 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     const ext = !gr.locked ? EXT[gr.id] : undefined;
     if (ext) return (
       <div data-tour={gr.id} className={`v2-itw${gr.items.length === 1 ? " sg" : ""}`}>
-        <GroupRowBase gr={gr} />
+        {GroupRowBase({ gr })}
         <a className="v2-ext" href={ext[0]} target="_blank" rel="noopener noreferrer" title={ext[1]} aria-label={ext[1]}><ExternalLink /></a>
       </div>
     );
-    return <GroupRowBase gr={gr} />;
+    return GroupRowBase({ gr });
   };
   const GroupRowBase = ({ gr }: { gr: V2Group }) => {
     const Icon = gr.icon;
@@ -631,10 +633,10 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
                 <span>{b.sec}</span><em>{b.groups.length}</em><ChevronDown className="i" />
               </button>
             )}
-            {b.groups.filter(() => col && !mob ? true : !b.sec || !gcol.includes(b.sec)).map((gr) => <GroupRow key={gr.id} gr={gr} />)}
+            {b.groups.filter(() => col && !mob ? true : !b.sec || !gcol.includes(b.sec)).map((gr) => <Fragment key={gr.id}>{GroupRow({ gr })}</Fragment>)}
           </div>
         ))}
-        <div className="v2-blk v2-bottom">{bottom.map((gr) => <GroupRow key={gr.id} gr={gr} />)}</div>
+        <div className="v2-blk v2-bottom">{bottom.map((gr) => <Fragment key={gr.id}>{GroupRow({ gr })}</Fragment>)}</div>
       </nav>
       <div className="v2-foot" ref={meRef}>
         <button className="v2-me" onClick={() => setMeOpen((o) => !o)} title="Tu usuario" aria-expanded={meOpen}>
