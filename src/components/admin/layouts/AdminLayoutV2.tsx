@@ -708,7 +708,7 @@ const CSS = `
 .v2-side{width:252px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:40}
 .v2-hdr{position:relative;display:flex;flex-direction:column;gap:4px;padding:10px 10px 6px}
 .v2-app{display:flex;align-items:center;gap:7px;min-height:32px;padding:0 0 0 6px}
-.v2-app b{font-size:13px;font-weight:600;letter-spacing:-.01em;color:var(--ink3);flex:1}
+.v2-app b{font-size:13.5px;font-weight:700;letter-spacing:-.01em;color:#57534E;flex:1}
 .v2-app .v2-q{width:20px;height:20px}
 .v2-q{width:32px;height:32px;object-fit:contain;flex:none}
 .v2-bdot{width:8px;height:8px;border-radius:9px;flex:none;display:inline-block}
