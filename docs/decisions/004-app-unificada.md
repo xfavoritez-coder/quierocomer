@@ -851,6 +851,80 @@ Base en el código actual: `src/app/pos/components/panels/PosCajaPanel.tsx`, `Tu
 - No romper: la API `/api/pos/cash*`, el ticket de cierre por el agente de impresión (`printCashClose` en `localhost:7777`, con su mensaje «El cierre se guardó. No se pudo imprimir…»), el barrido de los prepagados web/Uber/Toteat al cerrar, el aviso `alertOpenOrdersOnClose` ni la barrera de sincronización al cerrar el turno.
 - La ruta actual `/pos/caja` (PWA) se mantiene o redirige a la nueva dirección.
 
+## Integraciones y Toteat (prototipo v50)
+
+Direcciones: `/configuracion/integraciones` y `/configuracion/integraciones/toteat`, con
+`?pestana=conexion|productos|mesas|registro` y, en Registro, `&solo=errores`.
+Capturas: `docs/diseno/capturas/integraciones-*` y `toteat-*`.
+
+**Hoy Toteat está repartida en 4 lugares:**
+- Webhook y token en `/panel/configuracion/general` (`CentroPedidosConfig`).
+- Otra copia en el POS (`PosConfigToteatPanel`: webhook, token, mesas, productos sin código).
+- Credenciales y mapeo en el panel antiguo (`ToteatMappingPanel`, que pide plan Premium legacy).
+- Credenciales de envío en el superadmin (`/admin/locales`).
+
+La pantalla nueva junta **lo que ve y ajusta el local** en un solo lugar, con **las mismas APIs**.
+
+**Integraciones (lista):**
+- Tarjetas agrupadas: Punto de venta externo (Toteat), Pagos online (Webpay, Flow, Mercado Pago), Delivery (Uber Eats, Uber Direct, PedidosYa, Delifast), Boletas y facturas (SharkPOS) y Banco (Fintoc).
+- Cada tarjeta lleva logo, nombre, para qué sirve y la pastilla «Conectado» o «Sin conectar».
+- Solo Toteat abre su pantalla (con flecha). Las demás muestran «Esta conexión la deja lista el equipo de QuieroComer». Abajo: «¿Quieres conectar una? Escríbenos».
+
+**Toteat:**
+- Encabezado: «‹ Integraciones», logo, título con pastilla (Conectado / 2 cosas por revisar / Sin conectar) y la frase «Tu caja Toteat y QuieroComer conversan solas: los pedidos pasan en ambos sentidos».
+- Pestañas: **Resumen**, **Conexión**, **Productos** (con globo ámbar si faltan códigos), **Mesas** y **Registro**.
+
+1. **Resumen.**
+   - Problemas arriba, solo si existen, en tarjetas ámbar:
+     - «4 productos no tienen código Toteat. Si un cliente los pide online, el pedido no puede llegar a Toteat», con el botón «Conectarlos», que lleva a Productos.
+     - «2 pedidos no llegaron a Toteat. La caja de Toteat estaba cerrada. Se reintentan solos», con el botón «Reintentar ahora».
+   - Los 3 flujos, cada uno con su punto verde o ámbar y la última actividad:
+     - Pedidos de Toteat → tu tablero.
+     - Pedidos online → Toteat.
+     - Ventas de Toteat → Inicio y Reportes, con el botón «Actualizar» (`/api/admin/toteat/sync-now`).
+   - «Cómo trabajas con Toteat», con 3 interruptores:
+     - «Ver todos los pedidos de Toteat en el tablero» (`posMode`).
+     - «Enviar a Toteat los pedidos que tomas aquí» (`posSendToToteat`, modo híbrido).
+     - «Reintentar solo si un envío falla» (reintento automático, `/api/cron/ecommerce-pos-retry`).
+2. **Conexión.**
+   - **Recibir pedidos de Toteat:**
+     - «En Toteat, en la configuración del Post Hook de pedidos, pega esta dirección y agrega el encabezado con tu token».
+     - Dirección `/api/ecommerce/toteat/webhook`, encabezado `x-webhook-token` y token del local (oculto, con «Ver»), cada uno con «Copiar».
+     - Plegado: la dirección con el token incluido, por si Toteat no deja agregar encabezados (`?token=`).
+     - «Probar conexión» muestra «✓ ¡Funciona! Llegó un pedido de prueba. Míralo en el tablero» (el mismo texto de hoy).
+     - «Generar un token nuevo» es discreto y pide confirmar: «El token actual deja de funcionar al tiro. Tendrás que pegar el nuevo en Toteat».
+   - **Enviar pedidos a Toteat:** Restaurant ID (xir), Local ID (xil), User ID (xiu) y API Token, de solo lectura y enmascarados; «✓ Claves guardadas y funcionando» y «Cambiar claves», que abre un modal: «Probamos las claves antes de guardarlas; si no funcionan, se mantienen las de ahora».
+3. **Productos.**
+   - Barras de avance: «Productos conectados con Toteat 86 de 90» y «Modificadores con precio 14 de 14».
+   - Botones «Conectar por nombre» (auto-mapear), «Traer la carta de Toteat» (import-preview/apply) y «Ver en Mi carta».
+   - Lista «Sin código Toteat»: cada producto con su categoría. Si hay coincidencia, muestra en verde «¿Es «Bowl Teriyaki» HV0230?» con «Sí, conectar» y «Otro»; si no, «Elegir producto».
+   - Nota: «Los productos sin código no se pueden enviar a Toteat. Los modificadores con precio sin código llegan sin su detalle».
+   - El mapeo completo de toda la carta sigue en **Mi carta**, como ya estaba decidido.
+4. **Mesas.**
+   - «Nombres de las mesas. Toteat manda cada mesa con un número; aquí le pones el nombre que usas en tu local».
+   - Una tabla editable (Número en Toteat | Nombre en tu tablero | quitar), con «+ Agregar mesa» y Guardar.
+   - Reemplaza el cuadro de texto «ID = Nombre» de hoy; se guarda igual en `toteatTableMap`.
+5. **Registro (NUEVO para el local).**
+   - Muestra cada pedido que entra («↓ Recibido») o sale («↑ Enviado») con hora, detalle y la pastilla Ok / Error / Rechazado (token inválido).
+   - Filtros: «Hoy» y «Solo errores».
+   - Usa `PosWebhookLog`, que ya existe y hoy solo lo ve el superadmin.
+
+**Sin conectar.** «Conéctalo en 3 pasos»:
+1. «Pide tus claves a Toteat», con el enlace «Te ayudamos a pedirlas →», que arma el correo a clientes@toteat.com como hoy.
+2. «Pégalas aquí»: los 4 campos.
+3. «Copia la dirección en Toteat».
+
+Botón «Guardar y conectar»; después lleva a la pestaña Conexión.
+
+**No romper (repite lo de la sección de integraciones):**
+- `/api/ecommerce/toteat/webhook` (GET de salud y POST), el token por encabezado o por `?token=`, las credenciales de `pos.toteat`, `toteatTableMap`, `posMode` y `posSendToToteat`.
+- Los crons `toteat-sync` y `ecommerce-pos-retry`, las APIs `/api/admin/toteat/*`, `map-toteat`, `auto-map-toteat` y `toteat-missing-codes`, y el corte de la integración desde el superadmin.
+
+**Hallazgos:**
+- `ToteatMappingPanel` dice «Esta integración requiere plan Premium» (plan legacy). Con el catálogo nuevo, la «Integración con Toteat» viene incluida en **todos** los planes de tienda online. **Hay que alinear eso.**
+- El webhook y el token están duplicados entre Configuración general y la configuración del POS. Quedan en un solo lugar.
+- El texto viejo `/api/toteat/webhook` de `ToteatMappingPanel` hay que corregirlo (ya anotado).
+
 ## Inventario (base: módulo Bodega actual, mejorado)
 - Se usa como base lo que ya funciona (/panel/bodega: insumos, lotes, movimientos, compras con factura,
   proveedores, por comprar, conteo físico, configuración; modelos InsumoMaestro, Bodega, Proveedor, Insumo,
