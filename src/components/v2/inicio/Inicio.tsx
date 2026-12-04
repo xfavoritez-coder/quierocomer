@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, Check, MessageCircle, Play, ChevronRight } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
+import TiemposPorHora from "@/components/v2/reportes/TiemposPorHora";
 
 type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; sales: number; orders: number }[]; channels: { name: string; sales: number; orders: number }[]; products: { name: string; qty: number }[]; dineInStats?: { totalOrders: number } };
 // Se marca la primera vez que Inicio termina de cargar en esta pestaña.
@@ -164,6 +165,8 @@ export default function InicioV2() {
   useEffect(() => { if (listo) inicioYaCargo = true; }, [listo]);
   const yaCargo = inicioYaCargo;
   const h = new Date().getHours();
+  // Día del gráfico de tiempos: ayer → ayer; hoy/semana → hoy (el gráfico es por hora de un día).
+  const tiemposDay = periodo === "ayer" ? masD(ymd(new Date()), -1) : ymd(new Date());
   const saludo = h < 12 ? "Buenos días" : h < 20 ? "Buenas tardes" : "Buenas noches";
   const nombre = (session?.name || "").split(" ")[0];
   const slug = ini?.slug || rest?.slug;
@@ -290,6 +293,13 @@ export default function InicioV2() {
         <Box title="Ventas por canal">{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
         <Box title={`Lo más vendido ${P.corto}`}>{top.length ? <Top rows={top} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
       </div>
+      {rid && rest?.ecommerceEnabled && (
+        <Box title={`Tiempos de entrega por hora${periodo === "ayer" ? " · ayer" : periodo === "semana" ? " · hoy" : ""}`}>
+          <div style={{ padding: "0 18px 16px" }}>
+            <TiemposPorHora rid={rid} day={tiemposDay} nowHour={periodo === "ayer" ? null : nowH} alto={230} />
+          </div>
+        </Box>
+      )}
       {links.length > 0 && <><div className="q-eb2">Tus links</div>
         <div className="q-lnk q-lnkr">{links.map(([n, u]) => <a key={n} href={`https://${u}`} target="_blank" rel="noopener noreferrer"><span><b>{n}</b><small>{u}</small></span><ExternalLink /></a>)}</div></>}
     </div>

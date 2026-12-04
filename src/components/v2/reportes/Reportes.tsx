@@ -16,6 +16,7 @@ import {
 import { ClientesTab, DeliveryTab, FinanzasTab, LoyaltyTab, MenuTab, MesasTab, ResumenTab, SugerenciasTab, TiendaTab, RpOtrosStyles } from "./Pestanas";
 
 import CargaQC from "@/components/v2/CargaQC";
+import TiemposPorHora from "./TiemposPorHora";
 export type Ctx = {
   rid: string; r: Rango; cmp: { from: string; to: string } | null; cmpNombre: string | null; canal: Canal | null; canalNombre: string;
   sp: URLSearchParams; setSp: (p: Record<string, string | null>) => void; hoy: string; ir: (p: string) => void; mods: Mods;
@@ -29,6 +30,7 @@ const TABS: [string, string, string][] = [
   ["platos", "Platos", "Qué platos se venden, cuánto dejan y cuáles mirar."],
   ["clientes", "Clientes", "Quiénes te compran y cuántos vuelven."],
   ["delivery", "Delivery y repartidores", "Cuánto se demoran tus deliveries y dónde se atrasan."],
+  ["tiempos", "Tiempos de entrega", "Cómo cambiaron durante el día los tiempos que ven tus clientes (Delivery, Retiro) y el de solicitar motoristas."],
   ["mesas", "Mesas", "Cómo rinden tus mesas y garzones."],
   ["menu", "Menú digital", "Qué miran tus clientes en el menú digital."],
   ["tienda", "Tienda online", "Cómo compran en tu tienda online."],
@@ -76,7 +78,7 @@ export default function ReportesV2() {
     tienda: !!rest?.ecommerceEnabled, pos: !!rest?.posEnabled || !!rest?.hasToteat,
     loyalty: !!est.data?.loyalty, delivery: !!rest?.ecommerceEnabled || !!rest?.centroPedidosEnabled || !!rest?.posEnabled || !!rest?.hasToteat,
   };
-  const tabs = TABS.filter(([k]) => (k === "tienda" ? mods.tienda : k === "mesas" ? mods.pos : k === "loyalty" ? mods.loyalty : k === "delivery" ? mods.delivery : true));
+  const tabs = TABS.filter(([k]) => (k === "tienda" ? mods.tienda : k === "mesas" ? mods.pos : k === "loyalty" ? mods.loyalty : (k === "delivery" || k === "tiempos") ? mods.delivery : true));
   const pestana = tabs.some((t) => t[0] === sp.get("pestana")) ? (sp.get("pestana") as string) : "resumen";
   const tab = TABS.find((t) => t[0] === pestana) as [string, string, string];
 
@@ -140,6 +142,7 @@ export default function ReportesV2() {
         : pestana === "platos" ? <PlatosTab c={ctx} />
         : pestana === "clientes" ? <ClientesTab c={ctx} />
         : pestana === "delivery" ? <DeliveryTab c={ctx} />
+        : pestana === "tiempos" ? <TiemposTab c={ctx} />
         : pestana === "mesas" ? <MesasTab c={ctx} />
         : pestana === "menu" ? <MenuTab c={ctx} />
         : pestana === "tienda" ? <TiendaTab c={ctx} />
@@ -213,6 +216,20 @@ export const Cargando = ({ error }: { error?: string | null }) => (error ? <div 
 export const totales = (a: Agg | null | undefined) => (a ? { ventas: a.ventas, pedidos: a.pedidos, ticket: a.pedidos ? a.ventas / a.pedidos : 0 } : null);
 
 // ── Ventas ──────────────────────────────────────────────────────────────
+function TiemposTab({ c }: { c: Ctx }) {
+  // Vista por hora de UN día: el último del período elegido (para "Hoy"/"Ayer" es ese día).
+  const day = c.r.to || c.hoy;
+  const esHoy = day === c.hoy;
+  const nowHour = esHoy ? (parseInt(new Intl.DateTimeFormat("en-US", { timeZone: "America/Santiago", hour: "numeric", hour12: false }).format(new Date()), 10) || 0) % 24 : null;
+  const fecha = (() => { const [y, m, dd] = day.split("-"); return `${dd}/${m}/${y}`; })();
+  return (
+    <Caja t={`Tiempos por hora · ${esHoy ? "hoy" : fecha}`}>
+      <p className="q-rp-sub">Los minutos que ven tus clientes para Delivery y Retiro, y el tiempo con que se solicitan motoristas. Se registra solo cuando los cambias.</p>
+      <TiemposPorHora rid={c.rid} day={esHoy ? undefined : day} nowHour={nowHour} alto={260} />
+    </Caja>
+  );
+}
+
 function VentasTab({ c }: { c: Ctx }) {
   const { data, error } = useReporte(c);
   if (!data) return <Cargando error={error} />;

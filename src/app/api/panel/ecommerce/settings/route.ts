@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { parseStoreConfig, ALL_PAYMENT_METHODS } from "@/lib/ecommerce/store-config";
+import { appendWaitLog } from "@/lib/ecommerce/tiemposLog";
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
 import { revalidateEcommerceCache } from "@/lib/ecommerce/revalidate";
 
@@ -62,6 +63,15 @@ export async function PUT(req: NextRequest) {
   const prevRaw = (r.ecommerceStoreConfig && typeof r.ecommerceStoreConfig === "object" && !Array.isArray(r.ecommerceStoreConfig))
     ? (r.ecommerceStoreConfig as Record<string, unknown>) : {};
   const merged = { ...prevRaw, ...(config as unknown as Record<string, unknown>) };
+  // Historial de tiempos (Delivery/Retiro/Motoristas): se registra solo cuando cambian,
+  // dentro del mismo JSON (clave waitTimeLog). Alimenta el gráfico "por hora" sin polling.
+  const old = parseStoreConfig(prevRaw);
+  const newLog = appendWaitLog(
+    prevRaw.waitTimeLog,
+    { d: old.waitTimeDelivery, r: old.waitTimePickup, m: old.waitTimeDriver },
+    { d: config.waitTimeDelivery, r: config.waitTimePickup, m: config.waitTimeDriver },
+  );
+  if (newLog) merged.waitTimeLog = newLog;
   await prisma.restaurant.update({ where: { id: restaurantId }, data: { ecommerceStoreConfig: merged as object } });
   revalidateEcommerceCache({ id: restaurantId });
   return NextResponse.json({ ok: true, config });
