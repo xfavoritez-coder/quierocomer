@@ -4,6 +4,8 @@ import { Truck, Plus, X, Pencil, Trash2, Phone, Mail, MapPin, Globe, FileText } 
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { clp } from "@/lib/bodega/labels";
+import { pickUi } from "@/components/v2/pick";
+import ProveedoresV2 from "@/components/v2/inventario/Proveedores";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -26,7 +28,7 @@ const inputStyle: React.CSSProperties = {
 };
 const labelSpan: React.CSSProperties = { display: "block", fontFamily: F, fontSize: "0.76rem", fontWeight: 700, color: "var(--adm-text)", marginBottom: 5 };
 
-export default function ProveedoresPage() {
+function ProveedoresPage() {
   const session = useSessionContext();
   const restaurantId = session?.selectedRestaurantId;
   const [proveedores, setProveedores] = useState<Proveedor[]>([]);
@@ -309,3 +311,6 @@ function ContactRow({ icon: Icon, value }: { icon: any; value: string }) {
     </div>
   );
 }
+
+// Diseño nuevo (004) detrás del interruptor qc_ui; por defecto, la pantalla de siempre.
+export default pickUi(ProveedoresPage, ProveedoresV2);

@@ -28,7 +28,7 @@ async function authProveedor(req: NextRequest, proveedorId: string, restaurantId
 
 const DETAIL_SELECT = {
   id: true, nombre: true, rut: true, razonSocial: true, telefono: true, correo: true, direccion: true, web: true,
-  ctaNombre: true, ctaRut: true, ctaBanco: true, ctaTipo: true, ctaNumero: true,
+  ctaNombre: true, ctaRut: true, ctaBanco: true, ctaTipo: true, ctaNumero: true, diasEntrega: true, horaLimite: true,
   _count: { select: { compras: true } },
 } as const;
 
@@ -70,6 +70,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
   for (const f of ["rut", "razonSocial", "telefono", "correo", "direccion", "web", "ctaNombre", "ctaRut", "ctaBanco", "ctaTipo", "ctaNumero"]) {
     if (body[f] !== undefined) data[f] = clean(body[f]);
+  }
+  if (Array.isArray(body.diasEntrega)) {
+    data.diasEntrega = Array.from(new Set(body.diasEntrega.map(Number).filter((n: number) => Number.isInteger(n) && n >= 0 && n <= 6))).sort((a: any, b: any) => a - b);
+  }
+  if (body.horaLimite !== undefined) {
+    const h = typeof body.horaLimite === "string" ? body.horaLimite.trim() : "";
+    data.horaLimite = /^([01]?\d|2[0-3]):[0-5]\d$/.test(h) ? h.padStart(5, "0") : null;
   }
 
   try {

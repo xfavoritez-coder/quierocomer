@@ -2403,6 +2403,10 @@ model Proveedor {
   ctaBanco       String?
   ctaTipo        String?
   ctaNumero      String?
+  /// Días que entrega (0=lunes … 6=domingo). 004 · Inventario v61.
+  diasEntrega    Int[]           @default([])
+  /// Hora límite para pedir, «HH:MM». 004 · Inventario v61.
+  horaLimite     String?
   compras        Compra[]
   familiaConfigs FamiliaConfig[]
   bodega         Bodega          @relation(fields: [bodegaId], references: [id])

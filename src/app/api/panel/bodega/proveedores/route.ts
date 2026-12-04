@@ -19,9 +19,16 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
 
 const SELECT = {
   id: true, nombre: true, rut: true, razonSocial: true, telefono: true, correo: true, direccion: true, web: true,
-  ctaNombre: true, ctaRut: true, ctaBanco: true, ctaTipo: true, ctaNumero: true,
+  ctaNombre: true, ctaRut: true, ctaBanco: true, ctaTipo: true, ctaNumero: true, diasEntrega: true, horaLimite: true,
   _count: { select: { compras: true } },
 } as const;
+
+function dias(v: unknown): number[] {
+  return Array.isArray(v) ? Array.from(new Set(v.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))).sort((a: any, b: any) => a - b) : [];
+}
+function hora(v: unknown): string | null {
+  return typeof v === "string" && /^([01]?\d|2[0-3]):[0-5]\d$/.test(v.trim()) ? v.trim().padStart(5, "0") : null;
+}
 
 function clean(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim() : null;
@@ -64,6 +71,7 @@ export async function POST(req: NextRequest) {
         correo: clean(body?.correo), direccion: clean(body?.direccion), web: clean(body?.web),
         ctaNombre: clean(body?.ctaNombre), ctaRut: clean(body?.ctaRut), ctaBanco: clean(body?.ctaBanco),
         ctaTipo: clean(body?.ctaTipo), ctaNumero: clean(body?.ctaNumero),
+        diasEntrega: dias(body?.diasEntrega), horaLimite: hora(body?.horaLimite),
       },
       select: SELECT,
     });
