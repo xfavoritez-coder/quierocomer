@@ -53,9 +53,16 @@ export async function algunLocalDemo(restaurantIds: (string | null | undefined)[
   return restaurantIds.some((id) => !!id && locales.has(id));
 }
 
+function cookiePanelId(req: Request): string | undefined {
+  const nr = req as NextRequest;
+  if (nr.cookies && typeof nr.cookies.get === "function") return nr.cookies.get("panel_id")?.value;
+  const m = /(?:^|;\s*)panel_id=([^;]*)/.exec(req.headers.get("cookie") || "");
+  return m ? decodeURIComponent(m[1]) : undefined;
+}
+
 /** ¿La sesión del panel es del dueño demo o de un usuario del equipo de un local demo? */
-export async function esSesionDemo(req: NextRequest): Promise<boolean> {
-  const panelId = req.cookies.get("panel_id")?.value;
+export async function esSesionDemo(req: Request): Promise<boolean> {
+  const panelId = cookiePanelId(req);
   if (!panelId || panelId === "demo") return false;
   if (panelId.startsWith("tm_")) {
     try {
@@ -74,8 +81,29 @@ export function respuestaDemo(): NextResponse {
 }
 
 /** Atajo para rutas: devuelve la respuesta 403 si la sesión es demo o si algún local es demo; si no, null. */
-export async function bloquearDemo(req: NextRequest | null, restaurantIds: (string | null | undefined)[] = []): Promise<NextResponse | null> {
+export async function bloquearDemo(req: Request | null, restaurantIds: (string | null | undefined)[] = []): Promise<NextResponse | null> {
   if (req && (await esSesionDemo(req))) return respuestaDemo();
   if (restaurantIds.length && (await algunLocalDemo(restaurantIds))) return respuestaDemo();
   return null;
+}
+
+/**
+ * Igual que bloquearDemo, pero además mira el restaurantId que venga en la URL (?restaurantId=) o en el cuerpo
+ * JSON (sin consumirlo: lee una copia). Sirve para rutas que también llama el POS con token y no con sesión.
+ */
+export async function bloquearDemoReq(req: Request): Promise<NextResponse | null> {
+  if (await esSesionDemo(req)) return respuestaDemo();
+  const ids: string[] = [];
+  try {
+    const u = new URL(req.url);
+    const q = u.searchParams.get("restaurantId");
+    if (q) ids.push(q);
+  } catch {}
+  if (req.method !== "GET" && (req.headers.get("content-type") || "").includes("json")) {
+    try {
+      const b = await req.clone().json();
+      if (b && typeof b === "object" && typeof b.restaurantId === "string") ids.push(b.restaurantId);
+    } catch {}
+  }
+  return ids.length && (await algunLocalDemo(ids)) ? respuestaDemo() : null;
 }

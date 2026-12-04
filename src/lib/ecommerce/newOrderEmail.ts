@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { esLocalDemo } from "@/lib/cuentaDemo";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { clp } from "@/lib/ecommerce/format";
 import { FROM_QC } from "@/lib/email/from";
@@ -25,11 +26,12 @@ export async function sendNewOrderEmailToStore(orderId: string): Promise<void> {
       select: {
         orderNumber: true, customerName: true, customerPhone: true, customerEmail: true,
         orderType: true, deliveryAddress: true, total: true, deliveryFee: true,
-        paymentMethod: true, paymentStatus: true, items: true, notes: true, createdAt: true,
+        paymentMethod: true, paymentStatus: true, items: true, notes: true, createdAt: true, restaurantId: true,
         restaurant: { select: { name: true, ecommerceStoreConfig: true, cartaAccentColor: true } },
       },
     });
     if (!o) return;
+    if (await esLocalDemo(o.restaurantId)) return; // local demo: sin correos reales
     const cfg = parseStoreConfig(o.restaurant.ecommerceStoreConfig, { accent: o.restaurant.cartaAccentColor });
     const to = cfg.orderNotifyEmail;
     if (!to) return; // el local no configuró correo de avisos

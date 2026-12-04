@@ -161,7 +161,7 @@ export default function PanelLogin() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="login-form" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <form onSubmit={handleSubmit} noValidate className="login-form" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div>
             <label style={{ display: "block", fontFamily: F, fontSize: 12, color: night ? "#888" : "#8a7550", letterSpacing: "1px", fontWeight: 500, textTransform: "uppercase", marginBottom: 6 }}>Email</label>
             <input

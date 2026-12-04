@@ -3,6 +3,7 @@
 // Auth: cookie panel_id (dueño o miembro del equipo con acceso al local).
 // Ver WHATSAPP_CRM_PLAN.md.
 import { NextRequest, NextResponse } from "next/server";
+import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
@@ -26,6 +27,8 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
 }
 
 export async function POST(req: NextRequest) {
+  const bloqDemo = await bloquearDemoReq(req); // local demo: sin cobros, envíos ni integraciones reales
+  if (bloqDemo) return bloqDemo;
   const body = await req.json().catch(() => null);
   const restaurantId = (body?.restaurantId || "").toString();
   const conversationId = (body?.conversationId || "").toString();

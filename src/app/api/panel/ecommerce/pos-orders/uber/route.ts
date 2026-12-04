@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { uberSettingsFor, uberCreateDelivery, uberCancelDelivery, uberCreateQuote, uberQuoteErrorEs, type CreateDeliveryParams } from "@/lib/ecommerce/uberDirect";
@@ -56,6 +57,8 @@ export async function GET(req: NextRequest) {
 
 /** POST → solicita repartidor Uber Direct para un PosOrder. Body { restaurantId, id, quoteId? } */
 export async function POST(req: NextRequest) {
+  const bloqDemo = await bloquearDemoReq(req); // local demo: sin cobros, envíos ni integraciones reales
+  if (bloqDemo) return bloqDemo;
   const body = await req.json().catch(() => null);
   const restaurantId = (body?.restaurantId || "").toString();
   const id = (body?.id || "").toString();

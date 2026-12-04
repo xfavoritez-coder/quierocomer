@@ -5,6 +5,7 @@
 //  los tokens inválidos (optedIn=false). Reusa src/lib/ecommerce/nativePush.ts.
 // ═══════════════════════════════════════════════════════════
 import { NextRequest, NextResponse } from "next/server";
+import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { isSuperAdmin } from "@/lib/adminAuth";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
@@ -37,6 +38,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const bloqDemo = await bloquearDemoReq(req); // local demo: sin cobros, envíos ni integraciones reales
+  if (bloqDemo) return bloqDemo;
   const body = await req.json().catch(() => null);
   const restaurantId = String(body?.restaurantId || "").trim();
   const title = String(body?.title || "").trim();

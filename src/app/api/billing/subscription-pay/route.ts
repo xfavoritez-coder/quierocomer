@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { flowPost } from "@/lib/billing/flow";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
@@ -18,6 +19,8 @@ const IVA = 0.19;
  * - If new (was $0): charge full month or offer trial
  */
 export async function POST(req: NextRequest) {
+  const bloqDemo = await bloquearDemoReq(req); // local demo: sin cobros, envíos ni integraciones reales
+  if (bloqDemo) return bloqDemo;
   const panelId = req.cookies.get("panel_id")?.value;
   if (!panelId) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 

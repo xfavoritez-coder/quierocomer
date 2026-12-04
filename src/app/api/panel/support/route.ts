@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
+import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { resend } from "@/lib/resend";
 
 export async function POST(req: Request) {
+  const bloqDemo = await bloquearDemoReq(req); // local demo: sin cobros, envíos ni integraciones reales
+  if (bloqDemo) return bloqDemo;
   const cookieStore = await cookies();
   const token = cookieStore.get("panel_token")?.value;
   const panelId = cookieStore.get("panel_id")?.value;

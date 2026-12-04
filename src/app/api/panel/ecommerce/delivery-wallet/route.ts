@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { getBalance, getWalletBank, listTxns, isWalletExempt } from "@/lib/ecommerce/deliveryWallet";
@@ -36,6 +37,8 @@ export async function GET(req: NextRequest) {
 
 /** PUT { restaurantId, showBalance } → muestra/oculta el saldo en Centro de pedidos. */
 export async function PUT(req: NextRequest) {
+  const bloqDemo = await bloquearDemoReq(req); // local demo: sin cobros, envíos ni integraciones reales
+  if (bloqDemo) return bloqDemo;
   const body = await req.json().catch(() => null);
   const restaurantId = (body?.restaurantId || "").toString();
   if (!restaurantId) return NextResponse.json({ error: "Falta restaurantId" }, { status: 400 });

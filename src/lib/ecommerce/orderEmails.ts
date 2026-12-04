@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { esLocalDemo } from "@/lib/cuentaDemo";
 import { sendAdminEmail, orderAcceptedEmailHtml, orderInDeliveryEmailHtml } from "@/lib/email/sendAdminEmail";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 
@@ -15,11 +16,12 @@ export async function sendOrderStatusEmail(orderId: string, status: OrderEmailSt
     const order = await prisma.onlineOrder.findUnique({
       where: { id: orderId },
       select: {
-        id: true, orderNumber: true, customerName: true, customerEmail: true, total: true, orderType: true,
+        id: true, orderNumber: true, customerName: true, customerEmail: true, total: true, orderType: true, restaurantId: true,
         restaurant: { select: { name: true, orderingWaitTime: true, logoUrl: true, cartaAccentColor: true, ecommerceStoreConfig: true } },
       },
     });
     if (!order?.customerEmail) return;
+    if (await esLocalDemo(order.restaurantId)) return; // local demo: sin correos reales
 
     const restaurantName = order.restaurant?.name ?? "";
     const rn = restaurantName || "el local";

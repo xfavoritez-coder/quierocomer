@@ -2,6 +2,7 @@
 // La suscripción se guarda en OnlineOrder.pushSubscription (el cliente la activa
 // desde la página de seguimiento). Reutiliza el VAPID del proyecto.
 import { prisma } from "@/lib/prisma";
+import { esLocalDemo } from "@/lib/cuentaDemo";
 
 // Mensajes por estado (los que vale la pena avisar; ACCEPTED se omite porque el
 // cliente acaba de pedir).
@@ -41,11 +42,12 @@ export async function sendOrderStatusPush(orderId: string, status: string): Prom
     where: { id: orderId },
     select: {
       pushSubscription: true, nativePush: true, liveActivityToken: true,
-      orderType: true, orderNumber: true, source: true,
+      orderType: true, orderNumber: true, source: true, restaurantId: true,
       restaurant: { select: { name: true } },
     },
   });
   if (!order || order.source !== "ecommerce") return;
+  if (await esLocalDemo(order.restaurantId)) return; // local demo: sin push reales
 
   const url = `/pedido/${orderId}`;
   const body = order.orderNumber ? `${msg.body} (Pedido #${order.orderNumber})` : msg.body;

@@ -35,8 +35,8 @@ export async function PUT(req: NextRequest) {
 
   try {
     const { name, email, whatsapp, currentPassword, newPassword } = await req.json();
-    // Cuenta demo: se puede cambiar el nombre/WhatsApp, pero no el correo ni la clave.
-    if (((email !== undefined && String(email).trim() && !/^demo$/i.test(String(email).trim())) || newPassword) && (await esOwnerDemo(panelId))) return respuestaDemo();
+    // Cuenta demo: se puede cambiar el nombre, pero no el correo, la clave ni el WhatsApp (recibe avisos reales).
+    if (((email !== undefined && String(email).trim() && !/^demo$/i.test(String(email).trim())) || newPassword || (whatsapp !== undefined && String(whatsapp || "").trim())) && (await esOwnerDemo(panelId))) return respuestaDemo();
 
     const owner = await prisma.restaurantOwner.findUnique({
       where: { id: panelId },

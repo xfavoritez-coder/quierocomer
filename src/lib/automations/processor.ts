@@ -9,6 +9,7 @@
  * - milestone: send on Nth visit (5th, 10th, etc)
  */
 import { prisma } from "@/lib/prisma";
+import { esLocalDemo } from "@/lib/cuentaDemo";
 import { FROM_QC } from "@/lib/email/from";
 
 const FREQUENCY_CAP_DAYS = 7;
@@ -36,6 +37,7 @@ export async function processAutomations(): Promise<ProcessResult[]> {
   const cutoff = new Date(Date.now() - FREQUENCY_CAP_DAYS * 24 * 60 * 60 * 1000);
 
   for (const rule of rules) {
+    if (await esLocalDemo(rule.restaurantId)) continue; // local demo: sin correos reales
     let queued = 0;
     let skipped = 0;
 
