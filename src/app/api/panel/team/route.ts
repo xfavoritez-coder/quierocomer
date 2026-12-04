@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import crypto from "crypto";
+import { guardRestaurant, guardMember } from "@/lib/team/guard";
 
 // GET /api/admin/team?restaurantId=xxx — list owner + team members
 export async function GET(req: NextRequest) {
   const restaurantId = req.nextUrl.searchParams.get("restaurantId");
   if (!restaurantId) return NextResponse.json({ error: "Missing restaurantId" }, { status: 400 });
+  const denied = await guardRestaurant(req, restaurantId);
+  if (denied) return denied;
 
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: restaurantId },
@@ -160,8 +163,10 @@ export async function POST(req: NextRequest) {
 
 // PUT /api/panel/team — update member role/status/weeklyEmail or reset password
 export async function PUT(req: NextRequest) {
-  const { memberId, role, status, weeklyEmailEnabled, resetPassword, restaurantId, newPassword, menuSections, posSections, isGarzon } = await req.json();
+  const { memberId, role, status, weeklyEmailEnabled, resetPassword, restaurantId, newPassword, menuSections, posSections, isGarzon, name } = await req.json();
   if (!memberId) return NextResponse.json({ error: "Missing memberId" }, { status: 400 });
+  const denied = await guardMember(req, memberId);
+  if (denied) return denied;
 
   // Direct password change by owner
   if (newPassword && typeof newPassword === "string" && newPassword.length >= 8) {
@@ -266,6 +271,7 @@ export async function PUT(req: NextRequest) {
 
   const data: any = {};
   if (role === "ADMIN" || role === "VIEWER") data.role = role;
+  if (typeof name === "string" && name.trim()) data.name = name.trim().slice(0, 120);
   if (status === "ACTIVE" || status === "SUSPENDED") data.status = status;
   if (typeof weeklyEmailEnabled === "boolean") data.weeklyEmailEnabled = weeklyEmailEnabled;
   // Secciones del menú visibles para ESTE usuario (null = todas; array = solo esas).
@@ -290,6 +296,8 @@ export async function PUT(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const { memberId } = await req.json();
   if (!memberId) return NextResponse.json({ error: "Missing memberId" }, { status: 400 });
+  const denied = await guardMember(req, memberId);
+  if (denied) return denied;
 
   await prisma.teamMember.delete({ where: { id: memberId } });
   return NextResponse.json({ ok: true });

@@ -51,6 +51,9 @@ nuevos)**, porque las APIs ya leen esas columnas.
 | Mi carta › Categorías, Modificadores, Ofertas, Tabla de precios, Multi-carta, Horarios especiales | 🟡 en el menú nuevo, con la pantalla actual | `/panel/menus?tab=…` |
 | Mi suscripción (estado, Tu plan con resumen y prorrateo, detalle y comparación de planes, módulos, Pagos y boletas, Datos de facturación, cancelar) | ✅ | `src/components/v2/suscripcion/MiSuscripcion.tsx` |
 | Inicio (local con ventas y cuenta nueva) | ✅ falta «Sugerencia de hoy» y «Así te ven» en celular | `src/components/v2/inicio/Inicio.tsx`, API nueva `panel/inicio` (solo lectura) |
+| Clientes (lista unificada de todos los canales, estados, orígenes, anónimos, ficha con línea de tiempo, gustos, fidelidad, recuperación, editar y borrar) | ✅ falta «Unir con otro cliente» | `src/components/v2/clientes/Clientes.tsx`, API nueva `panel/clientes-v2` (solo lectura) |
+| Usuarios (lista por persona y no por sucursal, filtros por rol, panel de persona, invitar por correo o con contraseña, suspender, eliminar, reenviar y copiar invitación, cambiar contraseña de otro) | ✅ | `src/components/v2/usuarios/`, API nueva `panel/equipo` (solo lectura) |
+| Mi perfil (tus datos, contraseña con reglas, resumen semanal, idioma, cerrar sesión) | ✅ sin «Cambiar foto» | `src/components/v2/perfil/MiPerfil.tsx` |
 
 Capturas: `docs/diseno/capturas/app/`.
 
@@ -81,3 +84,11 @@ Capturas: `docs/diseno/capturas/app/`.
 - **«Hoy pagas aprox.»** es un cálculo de la pantalla; el monto real lo calcula el servidor (`subscription-pay`) y es el que cobra Flow.
 - **El motivo de cancelación** se manda a `/api/billing/cancel`, pero esa API todavía no lo guarda.
 - **Las pantallas que todavía no están migradas** se ven dentro del menú nuevo con su diseño actual. Así el menú nuevo se puede usar desde ya.
+- **🔒 Arreglo de seguridad en `/api/panel/team` y `/api/admin/team`:** no revisaban quién llamaba en GET, PUT y DELETE (cualquiera podía cambiarle la contraseña a un miembro del equipo o borrarlo). Ahora exigen sesión del dueño, de un administrador de su equipo o de superadmin, y solo sobre sucursales propias (`src/lib/team/guard.ts`). La pantalla antigua de Usuarios sigue funcionando igual.
+- **Usuarios: una persona = un correo.** Hoy cada sucursal crea un registro aparte del mismo correo; la lista nueva los junta (`/api/panel/equipo`). Cambiar sucursales suma o quita esos registros con las mismas APIs de siempre.
+- **Cajero, Garzón, Cocina y Visor no son columnas nuevas:** son combinaciones fijas de las secciones que ya existen (`menuSections`, `posSections`, `isGarzon`, en `src/components/v2/usuarios/roles.ts`). Si alguien tiene secciones que no calzan con ningún rol, sale como «Personalizado». **Administrador** ahora no ve Mi suscripción (como dice el 004) cuando se guarda desde la pantalla nueva; los administradores viejos no cambian hasta que alguien los guarde.
+- **Visor todavía puede cambiar cosas** en las secciones que ve: el «solo mirar» de verdad llega con Roles y permisos, que revisa los permisos en las APIs.
+- **El correo de una persona del equipo no se puede cambiar** (es su usuario para entrar; tampoco se podía antes). Si cambió de correo, se le invita de nuevo.
+- **Mi perfil:** no hay «Cambiar foto» ni «Cambiada hace 3 meses» porque hoy no se guarda foto ni la fecha de cambio de contraseña. Cambiar el correo lo cambia al tiro, como antes (no hay correo de confirmación todavía). El correo de pago de Mercado Pago de la pantalla antigua no pasó al diseño nuevo: los pagos ahora van por Flow. Los miembros del equipo ven un aviso: su perfil lo administra el dueño en Usuarios (igual que antes).
+- **Clientes (hecho por el agente):** la ficha es un panel ancho en `?cliente=`; editar y borrar solo en clientes del menú digital (los demás no tienen dónde guardarse sin tabla nueva); «Borrar sus datos» desactiva, como antes; con 1 pedido es Nuevo hasta 45 días, En riesgo hasta 90 y Perdido después; «Recurrentes» = % con 2 o más pedidos.
+

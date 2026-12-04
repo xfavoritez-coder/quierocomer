@@ -5,12 +5,14 @@ import { ArrowLeft, Mail } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { usePanelLang } from "@/lib/i18n/panel";
+import { pickUi } from "@/components/v2/pick";
+import MiPerfilV2 from "@/components/v2/perfil/MiPerfil";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
 const GOLD = "#F4A623";
 
-export default function PanelPerfilPage() {
+function PanelPerfilPage() {
   const { t } = usePanelLang();
   const { loading: sessionLoading } = useAdminSession();
   const [name, setName] = useState("");
@@ -199,3 +201,5 @@ export default function PanelPerfilPage() {
     </div>
   );
 }
+
+export default pickUi(PanelPerfilPage, MiPerfilV2);

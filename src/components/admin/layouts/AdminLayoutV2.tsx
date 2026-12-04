@@ -84,6 +84,7 @@ const LABELS: Record<string, string> = {
   "/administracion/configuracion": "Configuración",
   "/configuracion/general": "Mi restaurante",
   "/usuarios": "Usuarios",
+  "/perfil": "Mi perfil",
   "/suscripcion": "Mi suscripción",
   "/ayuda": "Soporte",
   "/ecommerce/dashboard": "Ecommerce · resumen",
@@ -324,7 +325,7 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
           <div className="v2-crumb">
             {activeGroup && activeGroup.items.length > 1 && activeItem
               ? <><span>{activeGroup.label}</span><ChevronRight className="i" /><b>{activeItem.label}</b></>
-              : <b>{activeGroup?.label || "Inicio"}</b>}
+              : <b>{activeGroup?.label || LABELS[pathname.slice(basePath.length)] || "Inicio"}</b>}
           </div>
         </header>
         <main className="v2-content">{children}</main>
