@@ -104,4 +104,4 @@ Hand Roll (`cmo22e53z0000l404vsw2cksk`, del dueño de cuenta alfredo@handroll.cl
 - `controlEnabled` false → true (`appEnabled`, `financialEnabled` ya estaban en true y `orderingNavHidden` en false).
 - Filas nuevas en `billing_subscription` con `priceOverride = 0` (ids `qcdemo_*_handroll`): repartidores, apps-delivery,
   mesas, recuperacion, boletas. Su cobro es el precio fijo `billingCustomPrice` 44.900. Sus otros locales (Haruna,
-  El Suculento, Pa’que Viejo) no se tocaron.
+  El Suculento, Pa’que Viejo) no se tocan: el dueño confirmó (4 dic 2026) que solo Hand Roll.

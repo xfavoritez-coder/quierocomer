@@ -229,7 +229,10 @@ antes había pedido delivery con ese correo → es la misma persona).
 1. Un dispositivo = una cookie (`guestId`). Sigue lo anónimo en menú digital, tienda y loyalty.
 2. Una persona = correo o teléfono (normalizado). Al dejarlo en cualquier canal se unen todos sus dispositivos y
    todo su historial a un solo cliente (por local/marca). Teléfono y correo en distintos canales también se unen.
-3. Botón manual «Unir con otro cliente» para duplicados.
+3. ~~Botón manual «Unir con otro cliente»~~ — quitado (dueño, 4 dic 2026): la unión es solo automática.
+4. **La cookie `guestId` es clave y se mantiene (dueño, 4 dic 2026):** une todo lo que hizo un mismo dispositivo
+   aunque nunca haya dejado correo ni teléfono (qué platos vio en la carta en el local, qué pidió, encuestas, etc.).
+   Debe saber todo lo que hizo esa persona en el ecosistema QuieroComer.
 
 ### Límites conocidos
 - **Tiendas con dominio propio** (ej. raiz.cl): la cookie de quierocomer.com no se comparte. Pasar el `guestId`
@@ -264,7 +267,7 @@ antes había pedido delivery con ese correo → es la misma persona).
 - Gustos: platos favoritos, dieta, canal preferido, dirección habitual.
 - Fidelidad y recuperación: loyalty (sellos/nivel), satisfacción promedio, estado de recuperación, proyección mensual.
 - Identidad y privacidad: dispositivos unidos, aviso de privacidad aceptado, acepta marketing,
-  «Unir con otro cliente», «Borrar sus datos».
+  «Borrar sus datos» (sin «Unir con otro cliente»).
 - Reutilizar la ficha actual de POS › Reportes › Clientes (proyección, mejor mes, favoritos, encuestas, historial).
 
 ### Qué se reemplaza
