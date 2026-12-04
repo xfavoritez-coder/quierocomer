@@ -1099,7 +1099,7 @@ Revisión del código antes de diseñar:
 > **Actualizado en v55** (sección siguiente «Inventario v55»): la barra de stock, el cálculo de «Alcanza», los filtros de Recetas (ahora pestaña «Por revisar»), la tabla de ingredientes (ahora con buscador y total al pie) y la sección «Para llevar». Donde esta sección y la v55 no coincidan, manda la v55.
 
 **Menú de Inventario:** Stock · Recetas · Compras · Por comprar · Proveedores · Conteo físico · Mermas · Configuración.
-Compras, Por comprar, Proveedores, Conteo y Mermas se diseñan en la siguiente vuelta.
+Compras, Por comprar, Proveedores, Conteo y Mermas se diseñan en la siguiente vuelta. *(Compras y Por comprar: ver «Inventario v60».)*
 
 Direcciones:
 - `/inventario/stock?ver=bajo-el-minimo|insumos|preparaciones&buscar=`
@@ -1286,6 +1286,113 @@ Ajustes pedidos por el dueño sobre el prototipo v54. Reemplazan lo anterior don
 - Un trabajo diario que calcula el consumo, los pesos por día y «alcanza» por insumo.
 
 Capturas nuevas (escritorio y celular): `inventario-recetas-por-revisar-*`, `inventario-insumo-sin-precio-*`, `inventario-insumo-sin-datos-*`, `inventario-preparacion-anidada-*`, `inventario-receta-buscador-*`. También se actualizaron las de stock, insumo y receta.
+
+## Inventario v60: Por comprar y Compras (aprobado por el dueño en sus decisiones; diseño en prototipo)
+Decisiones del dueño (dic 2026):
+1. **Por comprar se arma por familia, como hoy** (`FamiliaConfig`: mínimo, cantidad a pedir y proveedor por familia).
+2. El pedido le llega al proveedor por **WhatsApp o correo**.
+3. La compra se registra **recibiendo el pedido y subiendo la foto de la factura**.
+
+**Flujo completo:** el stock de una familia llega a su mínimo → aparece en Por comprar, agrupado por proveedor → «Enviar pedido» (WhatsApp o correo) → queda en Compras como «Por recibir» → al llegar, «Recibir pedido» con la foto de la factura (se lee sola) → entra al stock, queda en Finanzas (egreso; «por pagar» si no se pagó) → «Marcar como pagada».
+
+**Por comprar** (`/inventario/por-comprar`):
+- **Cabecera:** «Lo que llegó a su mínimo, por proveedor. Revisa cuánto pedir y envía el pedido».
+- **Pestañas:** «Por pedir (6)» y «Familias (14)» (`?pestana=familias`).
+- **Aviso ámbar** si hay insumos sin familia: «3 insumos sin familia no aparecen aquí: Sésamo, Cacao amargo, Avena. Asignar familia →». Abre el panel «Insumos sin familia» (`/inventario/por-comprar/sin-familia`), con un selector por insumo: elegir familia o «Crear «Sésamo»». Hoy existe como pantalla aparte (`/panel/bodega/por-comprar/sin-familia`).
+- **Resumen:** «6 cosas para 4 proveedores · por enviar aprox. $93.900».
+- **Una tarjeta por proveedor:**
+  - **Cabecera:** iniciales en cuadro crema, nombre, cuándo entrega («Entrega de lunes a sábado · pide antes de las 18:00»), el total aproximado y el botón «Enviar pedido» (con ícono de WhatsApp, o de correo si no tiene WhatsApp).
+  - **Cada línea** (una por familia):
+    - Una casilla ámbar para incluirla o no en el pedido.
+    - El nombre y «Quedan 14 un · mín. 20» (lo que queda va en rojo si está bajo el mínimo). Si la familia tiene varios insumos, se nombran: «Mix de hojas + Lechuga y tomate».
+    - Un selector − / + con la cantidad a pedir. Parte de la «cantidad a pedir» de la familia, sube de a una caja o saco cuando el insumo tiene unidad de compra y muestra la equivalencia («36 un · 2 cajas»).
+    - El costo aproximado con el último precio.
+  - **Si ya se le envió el pedido:** la tarjeta queda chica: «✓ Pedido enviado ayer» y el botón «Recibir →», que abre la recepción en Compras. Así no se pide dos veces.
+  - **«Sin proveedor asignado»** (borde punteado): las familias sin proveedor, con «Asignar proveedor», que abre el panel de la familia.
+- **Nota al pie:** «Aparece aquí cuando el stock de la familia llega a su mínimo. La cantidad a pedir y el proveedor se cambian en Familias».
+- Vacío: «Nada por comprar. Todas tus familias están sobre su mínimo».
+
+**Enviar pedido** (modal centrado, `/inventario/por-comprar/enviar/<proveedor>`):
+- **«Enviar por»:** WhatsApp o Correo (solo los que el proveedor tenga).
+- **«Para cuándo»:** «Mañana · vie 5 dic», «Sábado 6 dic», «Otra fecha».
+- **Vista previa:**
+  - En WhatsApp, una burbuja verde como en el chat, con el número arriba.
+  - En correo: Para, Asunto («Pedido Raíz Cocina Vegana · vie 5 dic») y el texto.
+  - El mensaje: «Hola Distribuidora Verde 👋 Les hago un pedido para mañana viernes 5 de diciembre: • Palta: 2 cajas (36 un) • Hojas verdes: 4 kg • Limón: 5 kg — Raíz Cocina Vegana · Av. Providencia 1234 ¡Gracias!».
+- **Botón «Abrir WhatsApp» / «Abrir correo»:** abre `wa.me/<número>?text=…` o `mailto:` con el mensaje listo, que se puede cambiar ahí. El pedido queda guardado en Compras como «Por recibir», con lo pedido.
+- **Nota:** «Se abre WhatsApp con el mensaje listo. Puedes cambiarlo ahí antes de enviarlo. El pedido queda en Compras como «Por recibir»».
+- **Decidido por Claude (revisable):** WhatsApp se abre con el link `wa.me`, sin enviar automático por la API de WhatsApp Business (no requiere configurar nada y el dueño ve el mensaje antes de mandarlo).
+
+**Familias** (pestaña, y panel lateral `/inventario/por-comprar/familias/<familia>`):
+- **Texto:** «Agrupa insumos que se compran juntos o se reemplazan entre sí (por ejemplo, dos marcas de tofu). El mínimo es de la familia completa». Botón «+ Nueva familia».
+- **Lista:** nombre (con «Bajo el mínimo» si corresponde), insumos, «hay 4,3 kg · mín. 5 · pide 4 kg» y el proveedor a la derecha («Sin proveedor» en ámbar).
+- **Panel:**
+  - Nombre.
+  - «Insumos de esta familia» en chips con su stock y una X, más «+ Agregar insumo» (misma unidad), y «Se suma el stock de todos: hoy hay 4,3 kg».
+  - «Cuándo pedir»: Mínimo y Cuánto pedir con su unidad y la equivalencia («= 2 cajas»), y la nota «Cuando el stock de la familia llega al mínimo, aparece en Por comprar con esta cantidad».
+  - Proveedor (selector) y sus días de entrega.
+  - Botones «Cancelar» y «Guardar».
+- **El mínimo que se ve en Stock** («Quedan N · mín.») es el de la familia del insumo. Si la familia tiene un solo insumo, es lo mismo. **Decidido por Claude:** al crear un insumo nuevo se le crea su familia con el mismo nombre (sin mínimo), para que no quede «sin familia».
+
+**Compras** (`/inventario/compras`):
+- **Cabecera:** «Lo que les compras a tus proveedores. Al recibirla, entra al stock y queda en Finanzas», con el botón «+ Registrar compra».
+- **3 indicadores:** «Compraste en diciembre», «Por pagar ($332.843 · 2 facturas)» y «Por recibir (1 pedido)».
+- **Filtros** (`?ver=`): Todas · Por recibir · Por revisar · Por pagar · Pagadas, con contador (rojo si hay por recibir o por revisar).
+- **Lista agrupada por día** («Hoy · jueves 4 de diciembre»). Cada fila lleva:
+  - Las iniciales del proveedor, su nombre y «Factura 10293 · 6 insumos · Hoy 09:40».
+  - La pastilla de estado: Por recibir (celeste), Por revisar (crema), Por pagar (amarillo) o Pagada (verde).
+  - El total («aprox.» si es un pedido aún no recibido).
+  - En el celular, la pastilla va debajo del nombre.
+- **Nota al pie:** «Las compras recibidas quedan como egreso en Finanzas › Flujo de caja. Los pedidos se arman en Por comprar».
+
+**Detalle de una compra** (panel lateral, `/inventario/compras/<documento>`, ej. `factura-10293`):
+- **3 datos:** Documento, Llegó y Total.
+- **«Lo que llegó»:** cada insumo con cantidad, precio unitario y total. Si el precio subió respecto de la compra anterior: «▲ 12% vs la última vez», con el aviso «La quinoa subió de $4.200 a $4.700 el kg. Ya se actualizó el costo de tus recetas». Al final, neto, IVA y total (boletas y hoja de feria sin desglose de IVA).
+- **Pago:**
+  - Si está por pagar: «Por pagar · Vence el 18 dic», los datos para transferir del proveedor (nombre, RUT, banco, tipo y número de cuenta; ya existen en `Proveedor.cta*`), «Copiar datos» y el botón «✓ Marcar como pagada».
+  - Si está pagada: «Pagada · Transferencia · fecha» y «Ver comprobante».
+- **Documento:** «Foto de la factura · Tócala para verla en grande».
+- **Franja verde:** «Entró al stock el … Quedó como egreso en Finanzas › Flujo de caja».
+- **Botones:** «Editar» (corrige cantidades o precios y ajusta el stock solo) y «Cerrar».
+
+**Recibir pedido** (panel lateral, `/inventario/compras/<pedido>/recibir`):
+- **Arriba, la zona punteada:** «Sube la foto de la factura · La leemos y completamos lo que llegó y los precios. También puedes llenarlo a mano».
+- **Al leerla**, una franja verde: «Leímos la factura 4410 · Completamos lo que llegó y los precios. Revisa lo marcado», con «Ver foto».
+- **«¿Qué llegó?»:** una fila por insumo pedido, con la casilla, «Pediste 6 kg», lo que llegó (editable, con su unidad) y el precio por unidad sin IVA (editable).
+  - Si llegó menos: «faltó 1 kg» en rojo y el campo con borde ámbar.
+  - Si el precio cambió: «▲ 6% vs la última vez».
+- **Totales:** neto, IVA y total.
+- **Documento:** tipo (Factura, Boleta, Nota de entrega u Hoja de feria) y número. Se completan solos al leer la foto.
+- **Pago:** «Por pagar» o «Ya la pagué». Si la pagó, elige el método (Transferencia, Efectivo, Débito, Webpay). Si no: «Queda en Finanzas como cuenta por pagar a …».
+- **Abajo:** el total, «Después» y «✓ Confirmar recepción». Al confirmar entra al stock (lotes FIFO, como hoy), se actualiza el último precio de cada insumo y aparece el aviso «Listo. Entró al stock: Tofu +6 kg y Tempeh +2 kg».
+
+**Revisar compra desde foto** (sin pedido, mismo panel; estado «Por revisar»):
+- «Leímos la foto de la boleta 3321 · Revisa 1 cosa: hay un producto que no encontramos en tus insumos».
+- La línea desconocida («Cilantro (atado)») va en fondo crema, con «No lo encontramos en tus insumos» y los botones «Elegir insumo» (la próxima vez se reconoce solo) y «Crear «Cilantro»». No se puede confirmar hasta resolverla.
+- Usa lo que ya existe: `CompraOrigen` e `IngestaEstado` (`PENDIENTE_REVISION`).
+
+**Registrar compra sin pedido** (modal chico, `/inventario/compras/nueva`), con 3 opciones:
+- «Subir foto de boleta o factura · Se lee sola. Revisas y confirmas».
+- «Hoja de feria · Foto de la hoja escrita a mano. También se lee sola».
+- «Escribirla a mano · Proveedor, documento e insumo por insumo». Es el formulario actual, con el diseño nuevo.
+- Abajo: «¿Le enviaste un pedido a tu proveedor? Recíbelo en Por recibir y no tienes que escribir nada».
+
+**Lo que hay hoy y no se pierde:**
+- Fecha de solicitud y de entrega.
+- Tipo y número de documento, total declarado, método y estado de pago, y comentarios.
+- Foto de la factura y foto del pago.
+- Crear proveedor al vuelo y crear insumo al vuelo (con precio sin IVA y rendimiento).
+- Neto y bruto por línea, y el aviso «Faltan $X para llegar al total del documento» o «La suma supera…».
+- Al quitar una línea se revierte su stock.
+
+**Cambios de datos al construir:**
+- `Compra.estado` necesita los estados «pedido enviado» y «recibida» además de los de ingesta. **Decidido por Claude:** se agregan `PEDIDO` y `RECIBIDA` al flujo, sin romper `PENDIENTE_REVISION`.
+- Guardar en el pedido lo pedido y, en la recepción, lo que llegó.
+- Al confirmar, crear el egreso en Finanzas (flujo de caja) y la cuenta por pagar si corresponde.
+- `Proveedor` necesita `whatsapp` y `diasEntrega` (opcional). El teléfono actual se usa como WhatsApp si no hay otro.
+- Se agrega `Compra.vencePago` (fecha) para «Vence el 18 dic» (hoy no existe).
+
+**Capturas:** `por-comprar-*`, `por-comprar-enviar-whatsapp-*`, `por-comprar-enviar-correo-*`, `por-comprar-familias-*`, `por-comprar-familia-*`, `por-comprar-sin-familia-*`, `compras-*`, `compras-detalle-*`, `compras-recibir-*`, `compras-recibir-foto-leida-*`, `compras-revisar-foto-*` y `compras-registrar-*`.
 
 ## Clientes v56: Recuperación, Satisfacción y reseñas, y módulo «Mensajes de cumpleaños»
 Decisiones del dueño (dic 2026), antes de diseñar:
