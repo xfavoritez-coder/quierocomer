@@ -2359,6 +2359,12 @@ model Bodega {
   updatedAt            DateTime        @updatedAt
   ingresoManualEnabled Boolean         @default(true)
   mostrarPreciosConIva Boolean         @default(true)
+  /// Conteo ciego: quien cuenta no ve el stock del sistema. 004 · Inventario v61.
+  conteoCiego          Boolean         @default(true)
+  /// Recordatorio de conteo: "diario" | "lunes" | "quincena" | "fin_mes" | null (nunca).
+  recordatorioConteo   String?         @default("lunes")
+  /// Aviso diario cuando un insumo llega al mínimo.
+  avisoMinimo          Boolean         @default(true)
   compras              Compra[]
   familiaConfigs       FamiliaConfig[]
   insumos              Insumo[]

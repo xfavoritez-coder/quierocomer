@@ -1,0 +1,53 @@
+"use client";
+// Inventario › Configuración (diseño nuevo, 004 «Inventario v61»).
+import { useEffect, useState } from "react";
+import { useSessionContext } from "@/lib/admin/SessionContext";
+import { Box, PageHead, Switch, Toast, V2Styles } from "@/components/v2/ui";
+
+type Cfg = { ingresoManualEnabled: boolean; mostrarPreciosConIva: boolean; conteoCiego: boolean; recordatorioConteo: string | null; avisoMinimo: boolean; locales: string[] };
+const REC: [string, string][] = [["lunes", "Cada lunes"], ["diario", "Cada día"], ["quincena", "Cada 15 días"], ["fin_mes", "A fin de mes"], ["", "Nunca"]];
+
+export default function ConfiguracionV2() {
+  const session = useSessionContext();
+  const restaurantId = session?.selectedRestaurantId;
+  const [cfg, setCfg] = useState<Cfg | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!restaurantId) return;
+    fetch(`/api/panel/bodega/config?restaurantId=${restaurantId}`).then((r) => r.json()).then(setCfg).catch(() => setCfg(null));
+  }, [restaurantId]);
+
+  const save = async (patch: Partial<Cfg>) => {
+    const prev = cfg;
+    setCfg((c) => (c ? { ...c, ...patch } : c));
+    const r = await fetch("/api/panel/bodega/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, ...patch }) });
+    if (r.ok) setToast("Guardado"); else { setCfg(prev); setToast("No se pudo guardar"); }
+    setTimeout(() => setToast(null), 2000);
+  };
+
+  return (
+    <div className="q">
+      <V2Styles />
+      <PageHead title="Configuración de Inventario" lead="Cómo se muestran los precios, cómo entra el stock y cuándo contar." />
+      {!cfg ? <p className="q-note">Cargando…</p> : (<>
+        <Box title="Precios"><Switch on={cfg.mostrarPreciosConIva} onChange={(v) => save({ mostrarPreciosConIva: v })} label="Mostrar precios con IVA" hint="En Stock, Recetas y Compras. Los márgenes siempre se calculan sin IVA." /></Box>
+        <Box title="Stock"><Switch on={cfg.ingresoManualEnabled} onChange={(v) => save({ ingresoManualEnabled: v })} label="Permitir ingreso manual" hint="Si lo apagas, el botón «+ Ingreso» del insumo se oculta y el stock solo entra con Compras. Los retiros y mermas siguen disponibles." /></Box>
+        <Box title="Conteo físico">
+          <Switch on={cfg.conteoCiego} onChange={(v) => save({ conteoCiego: v })} label="Conteo sin ver cuánto debería haber" hint="Quien cuenta no ve el stock del sistema. Así el conteo es honesto." />
+          <div className="q-bcr"><b>Recordarme contar</b>
+            <select value={cfg.recordatorioConteo || ""} onChange={(e) => save({ recordatorioConteo: e.target.value || null })}>{REC.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          </div>
+        </Box>
+        <Box title="Avisos"><Switch on={cfg.avisoMinimo} onChange={(v) => save({ avisoMinimo: v })} label="Avisarme cuando algo llega al mínimo" hint="Te llega un aviso en Inicio y por correo, una vez al día, con lo que hay que pedir." /></Box>
+        {cfg.locales.length > 1 && <Box title="Bodega compartida"><p className="q-bcp">Esta bodega la usan {cfg.locales.map((l, i) => <span key={l}>{i ? (i === cfg.locales.length - 1 ? " y " : ", ") : ""}<b>{l}</b></span>)}. Las ventas de todos descuentan del mismo stock.</p></Box>}
+      </>)}
+      <Toast text={toast} />
+      <style>{`
+        .q-bcr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-top:1px solid #F3F1EC}
+        .q-bcr select{font:inherit;padding:9px 12px;border:1px solid var(--pline);border-radius:10px;background:#fff;min-width:170px}
+        .q-bcp{margin:4px 18px 16px;line-height:1.5;color:var(--ink2)}
+      `}</style>
+    </div>
+  );
+}

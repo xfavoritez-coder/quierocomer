@@ -17,6 +17,20 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
   return r?.ownerId === panelId;
 }
 
+const RECORDATORIOS = ["diario", "lunes", "quincena", "fin_mes"];
+
+function out(b: any) {
+  return {
+    ingresoManualEnabled: b?.ingresoManualEnabled ?? true,
+    mostrarPreciosConIva: b?.mostrarPreciosConIva ?? true,
+    conteoCiego: b?.conteoCiego ?? true,
+    recordatorioConteo: b?.recordatorioConteo ?? null,
+    avisoMinimo: b?.avisoMinimo ?? true,
+    // Locales que comparten esta bodega (las ventas de todos descuentan del mismo stock).
+    locales: (b?.restaurants || []).map((r: any) => r.ecommerceStoreConfig?.branchName || r.name),
+  };
+}
+
 /** GET /api/panel/bodega/config?restaurantId=X → configuración de la bodega. */
 export async function GET(req: NextRequest) {
   const restaurantId = req.nextUrl.searchParams.get("restaurantId") || "";
@@ -24,8 +38,8 @@ export async function GET(req: NextRequest) {
   if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   const bodegaId = await ensureOwnBodega(restaurantId);
-  const bodega = await prisma.bodega.findUnique({ where: { id: bodegaId }, select: { ingresoManualEnabled: true, mostrarPreciosConIva: true } });
-  return NextResponse.json({ ingresoManualEnabled: bodega?.ingresoManualEnabled ?? true, mostrarPreciosConIva: bodega?.mostrarPreciosConIva ?? true });
+  const bodega = await prisma.bodega.findUnique({ where: { id: bodegaId }, select: { ingresoManualEnabled: true, mostrarPreciosConIva: true, conteoCiego: true, recordatorioConteo: true, avisoMinimo: true, restaurants: { select: { name: true, ecommerceStoreConfig: true } } } });
+  return NextResponse.json(out(bodega));
 }
 
 /** PUT /api/panel/bodega/config → actualiza la configuración de la bodega. */

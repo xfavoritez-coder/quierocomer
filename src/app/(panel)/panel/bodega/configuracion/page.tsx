@@ -3,12 +3,14 @@ import { useEffect, useState } from "react";
 import { Settings } from "lucide-react";
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
+import { pickUi } from "@/components/v2/pick";
+import ConfiguracionV2 from "@/components/v2/inventario/Configuracion";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
 const ACCENT = "#2dd4bf";
 
-export default function BodegaConfigPage() {
+function BodegaConfigPage() {
   const session = useSessionContext();
   const restaurantId = session?.selectedRestaurantId;
   const [ingresoManual, setIngresoManual] = useState(true);
@@ -91,3 +93,5 @@ function ToggleRow({ titulo, desc, on, saving, onToggle }: { titulo: string; des
     </div>
   );
 }
+
+export default pickUi(BodegaConfigPage, ConfiguracionV2);
