@@ -203,11 +203,38 @@ export async function GET(req: NextRequest) {
     // web (webPayment.method, p.ej. webpay/flow/mercadopago). Antes solo se miraba
     // posPayment → los pedidos web pagados online no aparecían en "Métodos de pago".
     const rp = typeof o.rawPayload === "object" && o.rawPayload ? (o.rawPayload as Record<string, any>) : {};
-    const rawMethod = ((rp?.posPayment?.method || rp?.webPayment?.method || "") as string).toLowerCase().trim();
-    if (rawMethod) {
-      const label = PM_LABELS[rawMethod] || rawMethod.charAt(0).toUpperCase() + rawMethod.slice(1);
-      const pm = pmMap.get(rawMethod) || { method: rawMethod, label, count: 0, amount: 0 };
-      pm.count += 1; pm.amount += net; pmMap.set(rawMethod, pm);
+    const pp = rp?.posPayment;
+    const ppParts: Array<{ method?: string; amount?: number }> = Array.isArray(pp?.parts)
+      ? pp.parts.filter((p: any) => (Number(p?.amount) || 0) > 0) : [];
+    const addPm = (methodRaw: string, amount: number) => {
+      const method = (methodRaw || "").toLowerCase().trim();
+      if (!method) return;
+      const label = PM_LABELS[method] || method.charAt(0).toUpperCase() + method.slice(1);
+      const pm = pmMap.get(method) || { method, label, count: 0, amount: 0 };
+      pm.count += 1; pm.amount += amount; pmMap.set(method, pm);
+    };
+    // Agrupar las partes del cobro POR MÉTODO (un mismo medio puede venir en varias
+    // partes, p.ej. 3 pagos con débito). Así, en vez de una categoría "Mixto" aparte,
+    // el monto (net) se reparte en cada medio REAL, proporcional a lo pagado con cada
+    // uno, y cada medio se cuenta UNA vez por pedido (si el pedido usó 2 medios distintos
+    // suma a los dos → el total de "pedidos" puede superar los pedidos reales).
+    const byMethod = new Map<string, number>();
+    for (const p of ppParts) {
+      const m = String(p.method || "").toLowerCase().trim();
+      if (m) byMethod.set(m, (byMethod.get(m) || 0) + (Number(p.amount) || 0));
+    }
+    const methodEntries = [...byMethod.entries()];
+    if (methodEntries.length) {
+      const partsTotal = methodEntries.reduce((s, [, a]) => s + a, 0) || 1;
+      let acc = 0;
+      methodEntries.forEach(([m, a], idx) => {
+        const portion = idx === methodEntries.length - 1 ? net - acc : Math.round((net * a) / partsTotal);
+        acc += portion;
+        addPm(m, portion);
+      });
+    } else {
+      // Sin partes (pago online web, o pedido viejo): método único.
+      addPm((pp?.method || rp?.webPayment?.method || "") as string, net);
     }
 
     // Venta por canal — clasificar por tipo: venta rapida, delivery, retiro, mesa.
