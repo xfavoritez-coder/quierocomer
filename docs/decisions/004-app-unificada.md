@@ -42,7 +42,8 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
   · **Menú digital** (ex Carta QR) · App.
 - **Mi carta**: sección propia y grande › Productos, Categorías, Modificadores, Ofertas, Tabla de precios,
   Multi-carta, Horarios de la carta. Detalle completo abajo en «Mi carta por canal».
-- **Clientes** › Todos los clientes, Recuperación, Satisfacción y reseñas, Cumpleaños, Campañas. Loyalty sigue
+- **Clientes** › Todos los clientes, Recuperación, Satisfacción y reseñas, Cumpleaños (**sin Campañas por ahora**: hoy no existe en la
+  app; se saca del menú hasta que se haga). Loyalty sigue
   como sección aparte. Detalle completo abajo en «Cliente único».
 - Gestión: **Inventario** (Stock, Compras, Por comprar, Proveedores, Conteo físico, Recetas y costos, Mermas)
   **activo para todos los locales** · **Finanzas** (Flujo de caja, Conciliación bancaria) **activo para todos**
@@ -52,6 +53,11 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
   Mi suscripción, Soporte.
 
 ## Tema visual: diseño nuevo TOTAL (regla estricta)
+- **⚠️ Fondo ámbar/amarillo/naranjo = texto BLANCO, siempre** (regla del dueño, repetida): botones, contadores y
+  notificaciones con fondo ámbar (`--amber` #DE7C00 o `--qc` #F4A623) llevan el número o la letra en **blanco**,
+  nunca negro ni café oscuro. Ej.: el contador «9» de Punto de venta en el menú es ámbar con número blanco. Solo los
+  fondos **crema muy claros** (`--amber-tint` #FBEED6, `--amber-tint2` #FDF7EC) llevan texto ámbar oscuro. Revisar
+  esto en cada pantalla al construirla.
 - Es un **rediseño absoluto**: tipografía, colores, bordes, sombras, espaciados, tablas, formularios, modales,
   toasts y estados vacíos. Todo debe verse **igual que el prototipo** (`docs/diseno/app-unificada-prototipo.html`).
 - **Tema claro blanco**. Se elimina el modo oscuro del panel (`qc_panel_theme`) y el fondo amarillo actual.
@@ -230,7 +236,7 @@ igual (qué datos se juntan); esto define cómo se ve. **Pendiente: que el dueñ
 - Permisos de usuario `centro-pedidos` y `valoraciones` no calzan con grupos reales; `mesasOnly` del garzón no se
   puede asignar desde Usuarios.
 - Links del superadmin a /panel/ecommerce/{dashboard,usuarios,eventos} y /panel/carta-qr/* dan 404.
-- Escondidas que vuelven al menú: campañas, segmentos, automatizaciones, loyalty/reportes, ecommerce/delivery
+- Escondidas que vuelven al menú (menos campañas/segmentos/automatizaciones: **fuera por ahora**, decisión del dueño): loyalty/reportes, ecommerce/delivery
   (zonas), Multi-carta.
 - Borrar: /pos/cuenta, /pos/comandero, /pos/cobro (dividir cuenta solo existe ahí: rescatar antes), /pos/caja
   antigua (OrdersBoard aún enlaza), /pos/config/{garzones,sonido,tiempos}, PosConfigGeneralPanel, PosTopBar,
@@ -401,7 +407,7 @@ ejemplos» arriba (ya definida).
   clientes») y **Mi carta** (no «Productos»). **Reportes** es una sección grande.
 - Clientes, Mi carta y Reportes funcionan como Punto de venta: **clic en la sección abre su pantalla principal**
   (Clientes = lista de clientes, Mi carta = tabla de productos, Reportes = Resumen) y despliega debajo solo sus
-  subsecciones (Clientes › Recuperación, Satisfacción y reseñas, Cumpleaños, Campañas; Mi carta › Categorías,
+  subsecciones (Clientes › Recuperación, Satisfacción y reseñas, Cumpleaños; Mi carta › Categorías,
   Modificadores, Ofertas, Tabla de precios, Multi-carta, Horarios; Reportes › Sugerencias y las demás pestañas).
 - **Fijados** parte vacío: solo muestra lo que cada persona fija. No se ponen fijados de ejemplo.
 - Todo texto debe caber en su caja (nada se sale): filas que se ajustan en dos líneas, tarjetas en vez de tablas
@@ -776,6 +782,10 @@ las pestañas) · Punto de venta (dentro del layout, conserva su diseño) · Rep
 online · Menú digital · App · Clientes · Loyalty · Inventario · Finanzas · Más módulos · Configuración (general y de
 cada módulo) · **Mi suscripción** (planes, módulos, facturación y datos de facturación) · Soporte · Mi perfil ·
 Login `/entrar` (sin PIN ni elección de sucursal) · avisos, buscador Ctrl K, toasts y modales globales.
+
+**Nota «Hoy está en…» del prototipo**: el recuadro punteado al final de cada pantalla del prototipo es **solo una
+nota para el equipo** (dice en qué parte de la app actual vive hoy esa pantalla, para no perder nada al migrar).
+**No se construye ni se muestra en la app real** y no sale en las capturas.
 
 ## Checklist de implementación (no olvidar)
 1. Tokens y componentes del diseño nuevo una sola vez; quitar modo oscuro del panel y CSS viejo.

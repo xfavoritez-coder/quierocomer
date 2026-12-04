@@ -52,7 +52,7 @@ button.lbl.shut .lcount{opacity:1}
 .it.on svg.i{color:#B9740A}
 .it .chev{margin-left:auto;width:14px;height:14px;transition:transform .15s;color:var(--mute)}
 .it.open .chev{transform:rotate(90deg)}
-.it .bd{margin-left:auto;font:700 11px var(--mono);background:var(--qc);color:#1b1406;border-radius:99px;padding:1px 7px}
+.it .bd{margin-left:auto;font:700 11px var(--mono);background:var(--amber);color:#fff;border-radius:99px;padding:1px 7px}
 .it .nw{margin-left:auto;font-size:10.5px;font-weight:700;color:#B9740A;background:#FFF4DE;border-radius:99px;padding:1px 7px}
 .it .lk{margin-left:auto;width:14px;height:14px;color:var(--mute)}
 .it.grp-on{color:var(--ink);font-weight:600}
@@ -867,8 +867,7 @@ const NAV=[
   {id:'clientestodos',label:'Clientes',from:'POS › Reportes › Clientes + clientes de WhatsApp, tienda y carta'},
   {id:'recup',label:'Recuperación',from:'POS › Reportes › Recuperación'},
   {id:'satisf',label:'Satisfacción y reseñas',from:'POS › Reportes › Satisfacción + /panel/valoraciones + encuestas'},
-  {id:'cumple',label:'Cumpleaños',from:'/panel/clientes'},
-  {id:'campanas',label:'Campañas',from:'/panel/campanias, segmentos y automatizaciones (hoy escondidas)'}]},
+  {id:'cumple',label:'Cumpleaños',from:'/panel/clientes'}]},
  {id:'loyalty',label:'Loyalty',icon:'gift',items:[
   {id:'tarjeta',label:'Tarjeta',from:'/panel/loyalty/tarjeta'},
   {id:'miembros',label:'Miembros',from:'/panel/loyalty/miembros'},
@@ -1457,7 +1456,7 @@ function renderOther(){if(S.page.startsWith('up-')){renderUp(S.page.slice(3));re
  :`<h1>${esc(it.label)}</h1><p class="lead">${it.g?esc(it.g.label)+' · ':''}Esta pantalla queda igual que hoy; solo cambia dónde vive.</p><div class="box2 ph-lines"><div style="width:60%"></div><div></div><div style="width:80%"></div></div>`;
  if(S.fresh&&['micarta','clientestodos'].includes(S.page))h=`<div class="exb"><div><b>Estos son datos de ejemplo</b><small>Los creamos para que veas cómo se ve todo. Cámbialos por los tuyos o bórralos cuando quieras. Están marcados como <span class="tag-ej">Ejemplo</span>.</small></div><button class="btn gh sm" data-a="delex">Borrar ejemplos</button></div>`+h;
  if(S.err)h=errView();
- h+=`<div class="from"><b>Hoy está en:</b> <code>${esc(it.from)}</code></div>`;
+ h+=`<div class="from"><b>Nota para el equipo (no se ve en la app):</b> hoy esta pantalla está en <code>${esc(it.from)}</code></div>`;
  $('main').innerHTML=`<div class="pbar" style="justify-content:flex-start"><button class="ham" data-a="ham">${ic('menu')}</button><span class="ttl" style="margin-left:4px">${it.g&&it.g.main!==it.id?esc(it.g.label)+' › ':''}${esc(it.label)}</span></div><div class="pscroll gen">${h}</div>`}
 
 // ── Propuesta ─────────────────────────────────────────────────────────
@@ -1469,7 +1468,7 @@ function renderNotes(){
  <p>Un menú blanco tipo Notion con todo. Al hacer clic en <b>Punto de venta</b> se abre el POS al lado, <b>igual que hoy</b>: Todos / Pedidos / Mesas, sus tarjetas y su plano. Debajo, en el menú, se despliegan sus secciones.</p>
  <h4>Qué cambia en el POS</h4><ul>
  <li>Solo cambia la barra de arriba: la <b>hamburguesa</b> y el <b>logo</b> se van al menú, y el <b>selector de sucursal</b> sube al menú.</li>
- <li>Lo que hoy está en la hamburguesa queda bajo «Punto de venta»: Caja y turnos, Historial de pedidos, Reportes, Cocina (KDS), Tiempos de entrega y Configuración.</li>
+ <li>Lo que hoy está en la hamburguesa queda bajo «Punto de venta»: Caja y turnos, Historial de pedidos, Cocina (KDS), Tiempos de entrega y Configuración.</li>
  <li><b>Carta</b> sale del POS: se edita en Mi carta (es la misma carta).</li>
  <li>El aviso de caja, los eventos sin sincronizar, el buscador, «Nuevo pedido», las tarjetas y el plano quedan igual.</li></ul>
  <h4>Parte de arriba del menú</h4><ul><li>Arriba siempre se ve el logo y <b>QuieroComer</b>. Debajo va <b>lo que está seleccionado</b>: una sucursal, «Todas · Raíz Cocina Vegana» o «Todas las sucursales».</li><li>Clic en ese bloque abre el selector de sucursal.</li><li>El botón para esconder el menú tiene su propio espacio a la derecha y no tapa el texto. En computador aparece al pasar el mouse.</li></ul>
