@@ -1069,6 +1069,141 @@ Base en el código: `ModifierTemplatesTab.tsx` (+ `/panel/ecommerce/acompanamien
 - Cruces a futuro (para Sugerencias): compras e inventario + ventas + depósitos Transbank + flujo de caja →
   saber si el local está bien en plata, costo real de cada plato y diferencias de depósitos.
 
+## Recetas e inventario: decisiones del dueño (dic 2026)
+Revisión del código antes de diseñar:
+- **Bodega existe y funciona**: insumos (stock, unidad, rendimiento, crítico, familia), lotes FIFO, ingresos/retiros manuales, compras desde foto, proveedores, Por comprar, conteo, configuración.
+- **Recetas NO existen.** `DishIngredient` es solo la lista de ingredientes del plato para alérgenos y traducciones, sin cantidades. Hoy ninguna venta descuenta stock.
+- El plan **Evolución ya vende «Carga de recetas y recetario»** (`pricing.ts`) sin que exista. Es lo mismo que pasa con el arqueo ciego.
+- Las ventas llegan de 3 fuentes, y todas deben descontar: `PosOrder` (POS), `OnlineOrder.items` (tienda/WhatsApp) y Toteat (`VentaDia`/`VentaLinea`, resumen diario por `productoExterno`).
+
+**Decisiones:**
+1. **Ubicación: Inventario › Recetas.** Inventario queda con Stock, Recetas, Compras, Proveedores, Por comprar, Conteo y Mermas. La receta también se ve y edita desde el producto en Mi carta, en la sección «Receta y costo».
+2. **Se descuenta al enviar a cocina.** Si se anula antes de prepararse, el stock vuelve. Los pedidos online se descuentan al aceptarlos. Las ventas de Toteat se descuentan al llegar el resumen del día.
+3. **Preparaciones (sub-recetas) desde el inicio.** Ej.: salsa tahini en olla de 2 L con sus insumos. «Producir» descuenta los insumos y suma stock de la preparación; cada plato descuenta la preparación (30 ml).
+4. **Plan: solo Evolución y Expande.** En el plan Inicial, Inventario muestra la vitrina del módulo para activarlo. **Esto reemplaza lo anotado antes («activo para todos»).**
+
+**Cómo funciona (propuesta aceptada):**
+- **Receta por producto**: insumos o preparaciones con cantidad y unidad. Costo y margen calculados con el último precio de compra (o el del lote FIFO).
+- **Los modificadores también descuentan.** Ej.: «Grande» suma 60 g de quinoa; «Proteína: tofu» suma 100 g de tofu.
+- **Productos que se venden tal cual** (bebida en lata): se enlazan a un insumo y descuentan 1 a 1.
+- **Interruptor general** «Descontar de bodega al vender» y, por producto, la opción de no descontar.
+- Cada salida queda como movimiento del insumo: «Venta · Bowl Raíz ×2 · −240 g» (`MovimientoInsumo` tipo venta, con el pedido en `detalle`).
+- **Dónde se ve lo que queda:**
+  - Inventario › Stock: cuánto hay, «alcanza para N días» y bajo el mínimo.
+  - En Inicio, un aviso: «Te queda quinoa para 2 días».
+  - Opcional: agotar el plato solo cuando se acaba un insumo crítico.
+
+## Inventario: Stock, Recetas y Preparaciones (prototipo v54)
+**Menú de Inventario:** Stock · Recetas · Compras · Por comprar · Proveedores · Conteo físico · Mermas · Configuración.
+Compras, Por comprar, Proveedores, Conteo y Mermas se diseñan en la siguiente vuelta.
+
+Direcciones:
+- `/inventario/stock?ver=bajo-el-minimo|insumos|preparaciones&buscar=`
+- `/inventario/stock/palta-hass` (insumo o preparación)
+- `/inventario/recetas?ver=sin-receta|bajo-meta`, `/inventario/recetas?pestana=preparaciones`
+- `/inventario/recetas/bowl-raiz` (receta del plato)
+- `/inventario/recetas/preparaciones/salsa-tahini`, `/inventario/recetas/preparaciones/nueva`
+
+Capturas (escritorio y celular): `docs/diseno/capturas/inventario-{stock,insumo,insumo-retiro-o-merma,preparacion-en-stock,producir-preparacion,recetas,receta-plato,receta-tal-cual,receta-sin-receta,recetas-preparaciones,receta-preparacion,configuracion}-*` y `mi-carta-producto-receta-*`.
+
+**Stock:**
+- **Cabecera:** «Lo que tienes en bodega. Baja solo con cada venta, según las recetas». Botones «Ajustar por conteo» (lleva a Conteo físico) y «+ Registrar compra».
+- **Aviso si el descuento automático está apagado:** franja crema «Las ventas no bajan el stock», con «Activar».
+- **3 indicadores:**
+  - Valor en bodega (con el último precio de compra).
+  - Bajo el mínimo («van a Por comprar»).
+  - Se acaban en 2 días («con lo que vendes»).
+- **Buscador y filtros** Todo · Bajo el mínimo · Insumos · Preparaciones, con su cantidad. Todo queda en la dirección.
+- **Lista ordenada por lo que se acaba primero.** Cada fila lleva:
+  - Miniatura de color. Las preparaciones llevan un punto ámbar.
+  - Nombre y familia, o «Preparación».
+  - Aviso de vencimiento en ámbar («vence mañana»).
+  - Barra de stock: verde, o roja si está bajo el mínimo. Una raya marca el mínimo.
+  - Cantidad («14 un») y «Alcanza N días», en rojo si son 2 días o menos.
+- **Nota:** «"Alcanza" se calcula con lo que vendiste las últimas 2 semanas».
+- **Panel del insumo:**
+  - 4 cuadros: Hay · Mínimo · Alcanza · Último precio (por unidad).
+  - Aviso «Está bajo el mínimo. Ya aparece en Por comprar →» y aviso de vencimiento.
+  - Botones: + Ingreso · Retiro o merma · Ajustar.
+  - Ventanas chicas para cada acción:
+    - Cantidad con su unidad.
+    - En «Retiro o merma», el motivo: Vencido, Se echó a perder, Se cayó, Mal preparado, Consumo del personal u Otro.
+    - En «Ingreso», el costo opcional y el consejo «si tienes boleta, regístrala en Compras».
+    - En «Ajustar», «¿Cuánto hay?», junto a lo que dice el sistema.
+  - **Se usa en:** cada plato o preparación con la cantidad que lleva («½ un por plato»).
+  - **Últimos movimientos:**
+    - Venta «Bowl Raíz ×2 · Mesa 4», venta de la tienda online, compra con su factura, producción y ajuste por conteo.
+    - Entradas en verde (+) y salidas (−).
+    - Enlace «Ver todos los movimientos».
+  - **Lotes:** «sale primero el más antiguo», con fecha, precio y cuánto queda.
+  - «Datos del insumo» plegable: nombre, familia, stock mínimo e interruptor «Es crítico» («Si se acaba, se agotan solos los platos que lo usan»).
+- **Panel de una preparación** (desde Stock): igual, con «Rinde por tanda» y Costo, el botón **Producir**, su receta con costo por línea y «Editar receta».
+
+**Producir una preparación** (ventana):
+- «¿Cuántas tandas?» con los botones − y +.
+- En verde: «Vas a tener 4 L más de salsa tahini (hoy hay 1,4 L)».
+- «Se descuenta de tu bodega»: cada insumo con «−800 g · quedan 0,3 kg», o «no alcanza» en rojo.
+- Botón «Producir 2 tandas».
+- Al confirmar, descuenta los insumos, suma el stock de la preparación y queda como movimiento «Producción».
+
+**Recetas:**
+- **Cabecera:** «Lo que lleva cada plato. Al enviarlo a cocina, se descuenta solo de tu bodega».
+- **Franja de estado:** «● Descuento automático activado. Se descuenta al enviar a cocina; los pedidos online, al aceptarlos», con «Configurar». Si está apagado: punto ámbar y «Activar».
+- **Pestañas:** Platos · Preparaciones.
+- **Platos:**
+  - Filtros Todos · Sin receta · Bajo la meta.
+  - Cada fila muestra la foto, el nombre y una línea que dice cómo descuenta: «9 ingredientes · 3 con modificadores», «Se vende tal cual · Kombucha botella 330 ml», «No descuenta de bodega» o, en ámbar, «Sin receta · no descuenta» con «Agregar».
+  - También el costo y el margen en pastilla: verde si llega a la meta (70%), ámbar entre 60 y 70%, roja bajo 60%.
+  - Nota: «Margen sobre el precio sin IVA, con el último precio de compra de cada insumo».
+- **Preparaciones:**
+  - Cada fila: «Rinde 2 L por tanda · 3 ingredientes», cuánto hay, costo por unidad y el botón Producir.
+  - Botón «+ Nueva preparación».
+  - Nota que explica cómo funcionan.
+- **Panel de la receta del plato:**
+  1. Precio sin IVA · Costo · Margen (meta 70%).
+  2. **¿Cómo se descuenta de bodega?**, con 3 opciones: Con receta · Tal cual · No descontar, y una frase que explica cada una.
+  3. **Con receta:**
+     - **Ingredientes por porción:** columnas Insumo o preparación · Cantidad (campo con la unidad dentro) · Costo · ✕. Las preparaciones llevan la etiqueta «Preparación».
+     - Botón «+ Agregar insumo o preparación» y la ayuda «Si una porción lleva media palta, escribe 0,5».
+  4. **Con modificadores:** «Tamaño › Grande: +60 g Quinoa · +$252», «Proteína extra › Tofu: +100 g Tofu firme», «Punto del pan › Sin pan: −1 un Pan brioche». Botón «+ Agregar opción que cambia la receta».
+  5. **Con tu stock de hoy:** «28 Bowl Raíz se pueden preparar. Lo primero que se acaba: Palta Hass (hay 14 un)».
+  6. **Tal cual:** se elige el insumo; cada venta descuenta 1.
+  7. **No descontar:** costo estimado opcional, para ver el margen. Sirve para el menú del día, que cambia cada día.
+  8. Enlace «Ver el producto en Mi carta →».
+- **Panel de la preparación:** nombre, «¿Cuánto rinde una tanda?» (cantidad y unidad), ingredientes por tanda con costo, costo por unidad, en qué platos se usa, Producir y Eliminar.
+
+**Mi carta, editor de producto:**
+- La línea fija «Costo según tus recetas» pasa a ser un cuadro con el costo real de la receta y la pastilla de margen.
+- Abajo, cómo descuenta («Según su receta: 9 ingredientes» o «Se vende tal cual»), con «Ver receta →».
+- Si no tiene receta, dice «Sin receta: agrégala para saber cuánto te cuesta y descontar de bodega», con el botón «Agregar receta».
+- Esos botones llevan a Inventario › Recetas con el plato abierto.
+
+**Configuración de inventario:**
+- **Descuento automático:**
+  - Interruptor «Descontar de bodega al vender», que explica cuándo se descuenta cada canal.
+  - «Si se anula un pedido antes de prepararse, el stock vuelve» (siempre activo).
+  - «Agotar los platos cuando se acaba un insumo crítico».
+  - «Avisar cuando un insumo alcance para menos de 2 días».
+- **Costos:** meta de margen (70%, sobre el precio sin IVA) y «Costo de cada insumo: último precio de compra».
+- **Stock:** ingreso manual y precios con IVA.
+- Siguen las familias y las bodegas, como antes.
+
+**Para construirlo (código real):**
+- Modelos nuevos:
+  - `Receta` (por `Dish`, con `modo` rec, tal o no).
+  - `RecetaLinea` (insumo o preparación, cantidad y unidad).
+  - `RecetaModificador` (opción de modificador, insumo y cantidad, que puede ser negativa).
+  - `Preparacion`, que puede ser un `Insumo` con `esPreparacion` y su propia receta y rendimiento.
+- **El descuento va en el servidor y no debe romper nada:**
+  - POS: al enviar a cocina.
+  - Tienda y WhatsApp: al aceptar el pedido.
+  - Toteat: al importar `VentaLinea`, mapeando `productoExterno` → `Dish`.
+  - Todo usa `MovimientoInsumo` (tipo `venta`, `produccion`, `anulacion`) y los lotes FIFO de `src/lib/bodega/movimientos.ts`.
+  - Si una venta falla al descontar, el pedido igual se guarda; el descuento queda pendiente para reintentar.
+- El stock puede quedar negativo (se vendió sin registrar la compra). Se muestra en rojo y lo corrige el conteo.
+- Con varias sucursales, cada una descuenta de su bodega (la bodega puede ser compartida).
+- **Plan:** solo Evolución y Expande. En el plan Inicial, la vitrina de Inventario.
+
 ## Nombres reales y comportamiento del menú (corrección)
 - Los nombres del menú son los acordados, sin inventar otros: la sección se llama **Clientes** (no «Todos los
   clientes») y **Mi carta** (no «Productos»). **Reportes** es una sección grande.
