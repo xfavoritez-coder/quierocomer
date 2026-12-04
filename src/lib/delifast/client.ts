@@ -69,6 +69,17 @@ function pt(lat: unknown, lng: unknown): { lat: number; lng: number } | null {
 
 // ── Sesión ───────────────────────────────────────────────────────
 
+/** Credenciales rechazadas por el panel de Delifast (contraseña/correo incorrectos).
+ *  Distinta de un error de red o de sesión caducada: significa que el login NO va a
+ *  funcionar hasta que alguien actualice la contraseña. El worker la usa para avisar
+ *  al local en el POS en vez de dejar los pedidos colgados en silencio. */
+export class DelifastAuthError extends Error {
+  constructor(msg = "Delifast: credenciales rechazadas") {
+    super(msg);
+    this.name = "DelifastAuthError";
+  }
+}
+
 async function login(creds: DelifastCreds): Promise<string> {
   const body = new URLSearchParams();
   body.set("email", creds.email || "");
@@ -85,8 +96,20 @@ async function login(creds: DelifastCreds): Promise<string> {
     .map((c) => c.split(";")[0])
     .filter((c) => /=/.test(c) && !/=deleted|=;?$/.test(c))
     .join("; ");
-  if (!cookie) throw new Error("Delifast: login sin cookie (¿credenciales inválidas?)");
-  return cookie;
+  // Un login EXITOSO redirige (3xx) al dashboard. Uno FALLIDO re-renderiza la página
+  // de login (200) con "Contraseña incorrecta". Distinguir el rechazo de credenciales
+  // de un hipo de red permite avisar al local que actualice la clave.
+  if (res.status >= 300 && res.status < 400 && cookie) return cookie; // éxito
+  let authRejected = false;
+  try {
+    const html = await res.text();
+    const isLoginPage = /name=["']pass["']/.test(html) && /name=["']email["']/.test(html);
+    const hasErr = /contraseña\s*incorrect|password\s*incorrect|credencial(es)?\s*(inv|incorrect)|(correo|usuario|email)[^<]{0,40}no\s*(existe|válid)/i.test(html);
+    authRejected = isLoginPage || hasErr;
+  } catch { /* si no podemos leer el cuerpo, caemos al chequeo de cookie */ }
+  if (authRejected) throw new DelifastAuthError();
+  if (!cookie) throw new DelifastAuthError("Delifast: login sin cookie (¿credenciales inválidas?)");
+  return cookie; // 200 sin señales de error: asumimos sesión válida
 }
 
 async function getSession(key: string, creds: DelifastCreds, force = false): Promise<string> {

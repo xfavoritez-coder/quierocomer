@@ -1863,6 +1863,8 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
   const isDesktop = useIsDesktop()
   const [orders, setOrders] = useState<PosOrderLite[]>([])
   const [delifastEnabled, setDelifastEnabled] = useState(false)
+  const [delifastAuthError, setDelifastAuthError] = useState(false)
+  const [authAlertDismissed, setAuthAlertDismissed] = useState(false)
   const [delifastPaused, setDelifastPaused] = useState(false)
   const [uberEnabled, setUberEnabled] = useState(false)
   const [pedidosyaEnabled, setPedidosyaEnabled] = useState(false)
@@ -2134,6 +2136,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
         setOrders(merged)
         onOrdersUpdate?.(merged)
         setDelifastEnabled(false)
+        setDelifastAuthError(false)
         setDelifastPaused(false)
         setUberEnabled(false); setPedidosyaEnabled(false)
         setSelected(prev => prev ? (merged.find(o => o.id === prev.id) ?? null) : null)
@@ -2144,6 +2147,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
           setOrders(d.orders)
           onOrdersUpdate?.(d.orders)
           setDelifastEnabled(!!d.delifastEnabled)
+          setDelifastAuthError(!!d.delifastAuthError)
           setDelifastPaused(!!d.delifastTrackingPaused)
           setUberEnabled(!!d.uberEnabled); setPedidosyaEnabled(!!d.pedidosyaEnabled)
           setBoardView(d.boardView === 'grouped' ? 'grouped' : 'list')
@@ -2422,6 +2426,31 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
             </button>
           )}
         </div>
+
+        {/* Delifast: la contraseña del panel dejó de funcionar (el worker no puede
+            entrar → los pedidos entregados no se cierran solos). Avisar al local. */}
+        {delifastEnabled && delifastAuthError && !authAlertDismissed && (
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px',
+            marginBottom: 14, borderRadius: 12,
+            background: 'rgba(220,38,38,.10)', border: '1.5px solid rgba(220,38,38,.45)',
+          }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth="2.2" style={{ flexShrink: 0 }}>
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+            <span style={{ flex: 1, fontSize: 13.5, fontWeight: 700, color: '#991b1b', lineHeight: 1.4 }}>
+              No podemos conectarnos a Delifast: la contraseña dejó de funcionar. Actualízala en el panel → Configuración general → Delifast. Mientras tanto, los pedidos entregados no se cierran solos (márcalos a mano).
+            </span>
+            <button
+              onClick={() => setAuthAlertDismissed(true)}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: '#991b1b', flexShrink: 0, display: 'flex' }}
+              aria-label="Descartar alerta"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+        )}
 
         {/* Delifast stuck alert banner */}
         {delifastAlertVisible && (

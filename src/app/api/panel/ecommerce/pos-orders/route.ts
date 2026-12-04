@@ -160,6 +160,9 @@ export async function GET(req: NextRequest) {
   const pedidosyaEnabled = cpCfg.pedidosyaEnabled !== false;
   // ¿El local usa Delifast? Si no, el POS no consulta el seguimiento al entregar.
   const delifastEnabled = integrationStatus(parseEcommerceConfig(rLoc?.ecommerceConfig)).delifast;
+  // Bandera: el worker marcó que la contraseña de Delifast dejó de funcionar → el
+  // POS muestra una alerta para que el local la actualice (y no queden pedidos colgados).
+  const delifastAuthError = !!parseEcommerceConfig(rLoc?.ecommerceConfig).delifast?.authErrorAt;
   const dCfg = parseDeliveryConfig(rLoc?.ecommerceDeliveryConfig);
   const localLat = dCfg.origin?.lat ?? rLoc?.lat ?? null;
   const localLng = dCfg.origin?.lng ?? rLoc?.lng ?? null;
@@ -222,7 +225,7 @@ export async function GET(req: NextRequest) {
   // Seguimiento Delifast pausado globalmente (desde /admin/ajustes) → el board
   // no muestra la alerta de "Delifast no asigna" (no hay datos porque no consultamos).
   const delifastTrackingPaused = delifastPausedRaw === "1";
-  return NextResponse.json({ orders: ordersOut, from: fromYmd, to: toYmd, today, localLat, localLng, driverTime, pickupTime, deliveryTime, delifastEnabled, delifastTrackingPaused, prepAlertMinutes, readyAlertMinutes, uberEnabled, pedidosyaEnabled, alertOpenOrdersOnClose, boardView, mesaReadyButton });
+  return NextResponse.json({ orders: ordersOut, from: fromYmd, to: toYmd, today, localLat, localLng, driverTime, pickupTime, deliveryTime, delifastEnabled, delifastAuthError, delifastTrackingPaused, prepAlertMinutes, readyAlertMinutes, uberEnabled, pedidosyaEnabled, alertOpenOrdersOnClose, boardView, mesaReadyButton });
 }
 
 /** PATCH /api/panel/ecommerce/pos-orders → avanza la etapa operativa de un pedido.
