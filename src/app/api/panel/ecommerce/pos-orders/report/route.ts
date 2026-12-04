@@ -80,12 +80,17 @@ export async function GET(req: NextRequest) {
     const selfToOwner = parseCentroPedidosConfig(restRow?.centroPedidosConfig).crossMenuAttributeToOwner === true;
     // (a) quitar de este reporte los ítems de otra carta.
     if (selfToOwner) {
-      orders = orders.map((o) => {
+      orders = orders.flatMap((o) => {
         const items = Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : [];
         const foreign = items.filter((it) => { const ow = itemOwner(it); return ow && ow !== restaurantId; });
-        if (!foreign.length) return o;
+        if (!foreign.length) return [o];
         const own = items.filter((it) => { const ow = itemOwner(it); return !ow || ow === restaurantId; });
-        return { ...o, totalAmount: Math.max(0, (o.totalAmount || 0) - foreign.reduce((s, it) => s + itemRev(it), 0)), items: own as unknown as typeof o.items };
+        // Pedido 100% de otra marca (p.ej. una mesa solo con platos de Horus vendida
+        // en Kojo): su venta se atribuye al dueño de esa carta y aparece en el reporte
+        // de ESA marca (lógica (b)). NO debe figurar en este reporte ni inflar el conteo
+        // de mesas / ticket promedio con un pedido en $0.
+        if (own.length === 0) return [];
+        return [{ ...o, totalAmount: Math.max(0, (o.totalAmount || 0) - foreign.reduce((s, it) => s + itemRev(it), 0)), items: own as unknown as typeof o.items }];
       });
     }
     // (b) sumar los ítems de la carta de ESTE local vendidos en otros locales (con toggle ON).
