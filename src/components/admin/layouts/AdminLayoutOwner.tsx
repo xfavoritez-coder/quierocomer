@@ -45,7 +45,7 @@ const ORDERING_EXCEPTIONS = ["el-menu-de-la-esquina"];
 export type NavItem = { icon: any; labelKey: string; href: string; badge?: string };
 export type NavSection = { key: string; label: string; icon: any; badge?: string; items: NavItem[] };
 
-export function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | null; hasControl?: boolean; hasFinancial?: boolean; slug?: string; hasLoyalty?: boolean; profileType?: string; hasEcommerce?: boolean; hasBodega?: boolean; hasCentroPedidos?: boolean; hasPos?: boolean; hasApp?: boolean; orderingHidden?: boolean; isSuperAdmin?: boolean } = {}) {
+export function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | null; hasControl?: boolean; hasFinancial?: boolean; slug?: string; hasLoyalty?: boolean; profileType?: string; hasEcommerce?: boolean; hasBodega?: boolean; hasCentroPedidos?: boolean; hasPos?: boolean; hasApp?: boolean; orderingHidden?: boolean; isSuperAdmin?: boolean; finanzas?: boolean } = {}) {
   const showLive = opts.hasToteat && opts.plan === "PREMIUM" && !LIVE_HIDDEN.includes(opts.slug ?? "");
   const isStore = opts.profileType === "STORE";
 
@@ -166,7 +166,8 @@ export function buildNav(base: string, opts: { hasToteat?: boolean; plan?: strin
         { icon: Wallet, labelKey: "nav_centro_wallet", href: `${base}/centro-pedidos/saldo` },
       ],
     }] : []),
-    ...(FINANCIAL_ALLOWED.includes(opts.slug ?? "") ? [{
+    // `finanzas` (Restaurant.financialEnabled) solo lo pasa el menú nuevo; el menú actual sigue con la lista FINANCIAL_ALLOWED.
+    ...(FINANCIAL_ALLOWED.includes(opts.slug ?? "") || opts.finanzas ? [{
       key: "administracion",
       label: "Administración",
       icon: TrendingUp,
