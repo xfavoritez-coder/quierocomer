@@ -457,14 +457,15 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   const tituloVista = vista.tipo === "todas" ? "Todas las sucursales" : vista.tipo === "marca" ? vista.marca : (selected?.name || "Local");
   const subVista = vista.tipo === "todas" ? `${restaurants.length} locales` : vista.tipo === "marca" ? "Todas las sucursales" : (selected ? lugar(selected) : "");
   const nombreVista = vista.tipo === "todas" ? "Todas las sucursales" : vista.tipo === "marca" ? `Todas · ${vista.marca}` : etiqueta(selected);
-  const elegirTodas = () => { guardarVista("todas"); setVistaRaw("todas"); setLocOpen(false); };
+  const elegirTodas = () => { guardarVista("todas"); setVistaRaw("todas"); setLocOpen(false); setMob(false); };
   const elegirMarca = (k: string, rs: any[]) => {
-    guardarVista(`marca:${k}`); setVistaRaw(`marca:${k}`); setLocOpen(false);
+    guardarVista(`marca:${k}`); setVistaRaw(`marca:${k}`); setLocOpen(false); setMob(false);
     // La sucursal elegida queda dentro de la marca (el POS en «todas» parte de ella).
     if (!rs.some((r) => r.id === selected?.id)) setSelectedRestaurant(rs[0].id);
   };
   const elegirSucursal = (id: string) => {
-    guardarVista(""); setVistaRaw(""); setLocOpen(false); setMeOpen(false);
+    // En celular, elegir sucursal cierra el cajón y se ve la misma sección del local elegido.
+    guardarVista(""); setVistaRaw(""); setLocOpen(false); setMeOpen(false); setMob(false);
     if (id !== selected?.id) setSelectedRestaurant(id);
   };
 
@@ -687,7 +688,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
           «Cambiar sucursal». El botón para esconder el menú solo aparece al pasar el mouse. */}
       <div className="v2-hdr" ref={locRef}>
         {/* Opción A (dueño, dic 2026): «QuieroComer» chico y gris arriba, para que no compita con el nombre del local. */}
-        <div className="v2-app"><img className="v2-q" src="/logo.png" alt="" /><b>QuieroComer</b>
+        <div className="v2-app"><Link className="v2-home" href={basePath} title="Ir al inicio"><img className="v2-q" src="/logo.png" alt="" /><b>QuieroComer</b></Link>
           <button className="v2-tg" onClick={toggleCol} title={col ? "Mostrar menú ([)" : "Esconder menú ([)"} aria-label={col ? "Mostrar menú" : "Esconder menú"}><PanelLeft /></button>
           <button className="v2-x" onClick={() => setMob(false)} aria-label="Cerrar menú"><X /></button>
         </div>
@@ -809,7 +810,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
           {/* Celular (dueño, dic 2026, opción 3): botón gris con dos rayas a la izquierda y la marca al lado.
               El nombre de la sección ya va como título de cada página. */}
           <button className="v2-burger qc-mbtn" onClick={() => setMob(true)} aria-label="Abrir menú"><span className="qc-mn" /></button>
-          <span className="v2-brand"><img src="/logo.png" alt="" /><b>QuieroComer</b>{tituloVista && <span className="v2-brand-l">{tituloVista}</span>}</span>
+          <Link className="v2-brand" href={basePath} aria-label="Ir al inicio del panel"><img src="/logo.png" alt="" /><b>QuieroComer</b>{tituloVista && <span className="v2-brand-l">{tituloVista}</span>}</Link>
           <div className="v2-crumb">
             {/* Pantalla principal de un grupo «main» (Mi carta, Clientes…): solo el nombre del grupo, sin «› Productos». */}
             {activeGroup && activeGroup.items.length > 1 && activeItem && !(activeGroup.main && activeItem.href === activeGroup.items[0].href)
@@ -887,7 +888,8 @@ const CSS = `
 .v2-wsrow{display:flex;align-items:center;gap:4px}.v2-wsrow>.v2-ws{flex:1;min-width:0}
 .v2-side.col .v2-wsrow{flex-direction:column-reverse;gap:6px}
 .v2-app{display:flex;align-items:center;gap:6px;min-height:30px;padding:0 0 0 6px}
-.v2-app b{font-size:13px;font-weight:600;letter-spacing:0;color:#A39E94;flex:1}
+.v2-app b{font-size:13px;font-weight:600;letter-spacing:0;color:#A39E94}
+.v2-home{display:flex;align-items:center;gap:6px;flex:1;min-width:0;text-decoration:none}.v2-home:hover b{color:#57534E}
 .v2-app .v2-q{width:16px;height:16px;opacity:.85}
 .v2-q{width:32px;height:32px;object-fit:contain;flex:none}
 .v2-bdot{width:8px;height:8px;border-radius:9px;flex:none;display:inline-block}
@@ -1046,7 +1048,7 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
  .v2-burger{display:flex}
  .v2-side.mob .v2-app{display:none}
  .v2-crumb{display:none}
- .v2-brand{display:flex;align-items:center;gap:7px;min-width:0}
+ .v2-brand{display:flex;align-items:center;gap:7px;min-width:0;text-decoration:none;color:inherit}
  .v2-brand img{width:23px;height:23px;object-fit:contain;flex:none}
  .v2-brand b{font-size:16.5px;font-weight:800;letter-spacing:-.03em;color:var(--ink);white-space:nowrap}
  /* Nombre del local al lado de la marca, sutil (gris, más chico, separado por una rayita). */
