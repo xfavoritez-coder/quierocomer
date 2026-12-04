@@ -4,10 +4,16 @@
 //  - Registros del menú digital (RestaurantClient + QRUser; «Cumpleaños» si vino del banner de cumpleaños).
 //  - Miembros de loyalty (LoyaltyMember) y encuestas respondidas (EcommerceSurveyResponse por pedido).
 // Se unen por correo o teléfono (normalizado a 9 dígitos), de forma transitiva (union-find).
+// Cliente único (004): también por dispositivo (guestId de la cookie): pedidos de la tienda y WhatsApp con guestId,
+// dispositivos del menú unidos a su registro (GuestProfile.linkedQrUserId), y la tabla "ClienteDispositivo"
+// (loyalty, WhatsApp, saltos entre dominios). Más las uniones hechas a mano («Unir con otro cliente», "ClienteUnion")
+// y sin los clientes borrados ("ClienteBorrado"). Si la migración 09 no corre, esas tablas se leen vacías.
+// Claves de unión: e:<correo> t:<teléfono> g:<guestId> u:<QRUser> m:<miembro loyalty>.
 // Los pedidos se leen a nivel de marca (sucursales hermanas por brandSlug), igual que pos-orders/clients;
 // se muestran los clientes que tienen algo en la sucursal elegida.
 import { prisma } from "@/lib/prisma";
 import { phoneKey } from "@/lib/ecommerce/phoneCL";
+import { guestIdValido, leerClienteUnico, type UnionRow } from "@/lib/clienteUnico";
 
 export type Origen = "menu" | "cumple" | "tienda" | "ws" | "pos" | "loy" | "enc";
 export type Estado = "activo" | "nuevo" | "riesgo" | "perdido";
@@ -35,6 +41,9 @@ export interface Grupo {
   stampAt: number | null;
   enrolledAt: number | null;
   stamps: number;
+  guestIds: string[];
+  claves: string[];
+  uniones: UnionRow[];
 }
 
 export interface Base {
@@ -43,14 +52,26 @@ export interface Base {
   grupos: Grupo[];
   anonimos: { guestId: string; n: number; last: number }[];
   stampGoal: number | null;
+  /** ¿Corrió la migración 09 (unir y borrar clientes unidos)? */
+  migracion: boolean;
   ts: number;
 }
 
 const DIA = 864e5;
+const MAX_POR_DISPOSITIVO = 3;
 const cache = new Map<string, Base>();
 const TTL = 60_000;
 
-export const normEmail = (e: string | null | undefined) => (e || "").trim().toLowerCase();
+export const normEmail = (e: string | null | undefined) => (e || "").replace(/\s+/g, "").toLowerCase();
+
+/** Clave de unión que corresponde al id de un cliente de la lista (u_, e_, t_, m_, g_). */
+export function claveDeId(id: string): string | null {
+  const i = id.indexOf("_");
+  if (i < 1) return null;
+  const p = id.slice(0, i), v = id.slice(i + 1);
+  if (!v || !["u", "e", "t", "m", "g"].includes(p)) return null;
+  return `${p}:${p === "e" ? normEmail(v) : p === "t" ? phoneKey(v) : v}`;
+}
 
 export function itemNames(items: unknown): { name: string; qty: number }[] {
   if (!Array.isArray(items)) return [];
@@ -93,7 +114,7 @@ export async function cargarBase(restaurantId: string, fresh = false): Promise<B
   }
   const desde90 = new Date(Date.now() - 90 * DIA);
 
-  const [posOrders, onlineOrders, regs, members, program, surveys, ses, anon] = await Promise.all([
+  const [posOrders, onlineOrders, regs, members, program, surveys, ses, anon, cu] = await Promise.all([
     prisma.posOrder.findMany({
       where: { restaurantId: { in: allIds }, posStatus: { not: "canceled" }, provider: { not: "legacy" }, OR: [{ customerEmail: { not: "" } }, { customerPhone: { not: "" } }] },
       select: { id: true, restaurantId: true, externalId: true, customerEmail: true, customerName: true, customerPhone: true, totalAmount: true, deliveryFee: true, tipAmount: true, createdAt: true, items: true },
@@ -103,7 +124,7 @@ export async function cargarBase(restaurantId: string, fresh = false): Promise<B
         restaurantId: { in: allIds }, source: { in: ["ecommerce", "toteat-import", "pedir-online"] }, status: { not: "CANCELLED" },
         OR: [{ paymentStatus: "paid" }, { paymentMethod: { notIn: ["webpay", "flow", "mercadopago"] } }],
       },
-      select: { id: true, restaurantId: true, source: true, customerEmail: true, customerName: true, customerPhone: true, total: true, deliveryFee: true, createdAt: true, items: true },
+      select: { id: true, restaurantId: true, source: true, customerEmail: true, customerName: true, customerPhone: true, total: true, deliveryFee: true, createdAt: true, items: true, guestId: true, channel: true },
     }),
     prisma.restaurantClient.findMany({
       where: { restaurantId, isActive: true },
@@ -121,13 +142,21 @@ export async function cargarBase(restaurantId: string, fresh = false): Promise<B
       where: { restaurantId, isBot: false, qrUserId: null, startedAt: { gte: desde90 }, guest: { linkedQrUserId: null } },
       _count: { _all: true }, _max: { startedAt: true },
     }),
+    leerClienteUnico(allIds),
   ]);
+  // Dispositivos del menú digital ya unidos a un registro (cuando dejó su correo, ADR-003).
+  const regIds = regs.map((x) => x.qrUser?.id).filter(Boolean) as string[];
+  const linkedGuests = regIds.length
+    ? await prisma.guestProfile.findMany({ where: { linkedQrUserId: { in: regIds } }, select: { id: true, linkedQrUserId: true } }).catch(() => [])
+    : [];
+  const guestsDe = new Map<string, string[]>();
+  for (const gp of linkedGuests) (guestsDe.get(gp.linkedQrUserId as string) || guestsDe.set(gp.linkedQrUserId as string, []).get(gp.linkedQrUserId as string)!).push(gp.id);
 
   const onlineIds = new Set(onlineOrders.map((o) => o.id));
   const conEncuesta = new Set(surveys.map((s) => s.orderId as string));
 
   // ── Nodos: cada pedido, cada registro del menú y cada miembro de loyalty ──
-  type Nodo = { email: string; phone: string; name: string };
+  type Nodo = { email: string; phone: string; name: string; keys?: string[] };
   const nodos: Nodo[] = [];
   const parent: number[] = [];
   const add = (n: Nodo) => { nodos.push(n); parent.push(parent.length); return nodos.length - 1; };
@@ -142,16 +171,33 @@ export async function cargarBase(restaurantId: string, fresh = false): Promise<B
   }
   for (const o of onlineOrders) {
     if (!(o.customerEmail?.trim() || o.customerPhone?.trim())) continue;
-    const nodo = add({ email: normEmail(o.customerEmail), phone: phoneKey(o.customerPhone), name: (o.customerName || "").trim() });
+    const nodo = add({ email: normEmail(o.customerEmail), phone: phoneKey(o.customerPhone), name: (o.customerName || "").trim(), keys: guestIdValido(o.guestId) && o.channel !== "manual" ? ["g:" + o.guestId] : undefined });
     pedidos.push({ nodo, k: "on", id: o.id, t: o.createdAt.getTime(), net: Math.max(0, (o.total || 0) - (o.deliveryFee || 0)), origen: o.source === "pedir-online" ? "ws" : "tienda", rid: o.restaurantId, items: o.items, enc: conEncuesta.has(o.id) });
   }
-  const regNodos = regs.filter((x) => x.qrUser).map((x) => ({ x, nodo: add({ email: normEmail(x.qrUser.email), phone: "", name: (x.qrUser.name || "").trim() }) }));
-  const memNodos = members.map((m) => ({ m, nodo: add({ email: normEmail(m.email), phone: phoneKey(m.phone), name: (m.name || "").trim() }) }));
+  const regNodos = regs.filter((x) => x.qrUser).map((x) => ({ x, nodo: add({ email: normEmail(x.qrUser.email), phone: "", name: (x.qrUser.name || "").trim(), keys: ["u:" + x.qrUser.id, ...(guestsDe.get(x.qrUser.id) || []).map((g) => "g:" + g)] }) }));
+  const memNodos = members.map((m) => ({ m, nodo: add({ email: normEmail(m.email), phone: phoneKey(m.phone), name: (m.name || "").trim(), keys: ["m:" + m.id] }) }));
+  // Puentes (no son clientes por sí solos): dispositivo ↔ correo/teléfono, y uniones manuales.
+  for (const d of cu.dispositivos) add({ email: normEmail(d.email), phone: phoneKey(d.telefono), name: "", keys: ["g:" + d.guestId] });
+  const unionNodo = new Map<number, UnionRow>();
+  for (const u of cu.uniones) unionNodo.set(add({ email: "", phone: "", name: "", keys: [u.claveA, u.claveB] }), u);
+
+  // Dispositivo compartido (tablet del local, celular del garzón, computador de la casa…): si un mismo guestId dejó más de
+  // MAX_POR_DISPOSITIVO correos/teléfonos distintos, no se usa para unir (sí se respetan las uniones hechas a mano).
+  const identidades = new Map<string, Set<string>>();
+  nodos.forEach((n) => {
+    for (const k of n.keys || []) if (k.startsWith("g:")) {
+      const set = identidades.get(k) || identidades.set(k, new Set()).get(k)!;
+      if (n.email) set.add("e" + n.email);
+      if (n.phone && n.phone.length >= 8) set.add("t" + n.phone);
+    }
+  });
+  const compartido = new Set([...identidades].filter(([, set]) => set.size > MAX_POR_DISPOSITIVO).map(([k]) => k));
 
   const porClave = new Map<string, number>();
   nodos.forEach((n, i) => {
-    for (const k of [n.email && "e:" + n.email, n.phone && n.phone.length >= 8 && "t:" + n.phone]) {
-      if (!k) continue;
+    const manual = unionNodo.has(i);
+    for (const k of [n.email && "e:" + n.email, n.phone && n.phone.length >= 8 && "t:" + n.phone, ...(n.keys || [])]) {
+      if (!k || (!manual && compartido.has(k))) continue;
       const prev = porClave.get(k);
       if (prev === undefined) porClave.set(k, i); else union(prev, i);
     }
@@ -163,7 +209,7 @@ export async function cargarBase(restaurantId: string, fresh = false): Promise<B
     const root = find(nodo);
     let x = byRoot.get(root);
     if (!x) {
-      x = { id: "", name: "", email: "", phone: "", emails: [], phones: [], qrUserIds: [], memberIds: [], pedidos: [], origenes: new Set(), birthDate: null, dietType: null, registeredAt: null, regSource: null, lastSessionAt: null, sessions: 0, stampAt: null, enrolledAt: null, stamps: 0 };
+      x = { id: "", name: "", email: "", phone: "", emails: [], phones: [], qrUserIds: [], memberIds: [], pedidos: [], origenes: new Set(), birthDate: null, dietType: null, registeredAt: null, regSource: null, lastSessionAt: null, sessions: 0, stampAt: null, enrolledAt: null, stamps: 0, guestIds: [], claves: [], uniones: [] };
       byRoot.set(root, x);
     }
     const n = nodos[nodo];
@@ -212,7 +258,42 @@ export async function cargarBase(restaurantId: string, fresh = false): Promise<B
     activos.add(x);
   }
 
-  const grupos = [...activos];
+  // Claves, dispositivos y uniones manuales de cada grupo (de todos sus nodos, también los puentes).
+  const claveSet = new Map<Grupo, Set<string>>();
+  nodos.forEach((n, i) => {
+    const x = byRoot.get(find(i));
+    if (!x) return;
+    const set = claveSet.get(x) || claveSet.set(x, new Set()).get(x)!;
+    const u = unionNodo.get(i);
+    for (const k of [n.email && "e:" + n.email, n.phone && n.phone.length >= 8 && "t:" + n.phone, ...(n.keys || [])]) if (k && (u || !compartido.has(k))) set.add(k);
+    if (u) x.uniones.push(u);
+  });
+  for (const [x, set] of claveSet) {
+    x.claves = [...set];
+    x.guestIds = x.claves.filter((k) => k.startsWith("g:")).map((k) => k.slice(2));
+  }
+
+  // Visitas al menú de dispositivos anónimos que ya quedaron unidos a un cliente: cuentan en su ficha, no como anónimos.
+  const anonSueltos: typeof anon = [];
+  for (const a of anon) {
+    const i = porClave.get("g:" + a.guestId);
+    const x = i === undefined ? undefined : byRoot.get(find(i));
+    if (!x || !activos.has(x)) { anonSueltos.push(a); continue; }
+    x.sessions += a._count._all;
+    const t = a._max.startedAt?.getTime() || 0;
+    if (t > (x.lastSessionAt || 0)) x.lastSessionAt = t;
+    x.origenes.add("menu");
+  }
+
+  // «Borrar sus datos» de un cliente unido: se oculta mientras no tenga actividad posterior al borrado.
+  const borrado = new Map(cu.borrados.map((b) => [b.clave, new Date(b.createdAt).getTime()]));
+  const grupos = [...activos].filter((x) => {
+    if (!borrado.size) return true;
+    const b = Math.max(0, ...x.claves.map((k) => borrado.get(k) || 0));
+    if (!b) return true;
+    const u = Math.max(x.pedidos[0]?.t || 0, x.lastSessionAt || 0, x.stampAt || 0, x.registeredAt || 0, x.enrolledAt || 0);
+    return u > b;
+  });
   for (const x of grupos) {
     x.email = x.emails[0] || "";
     x.phone = x.phones[0] || "";
@@ -232,18 +313,21 @@ export async function cargarBase(restaurantId: string, fresh = false): Promise<B
 
   const base: Base = {
     allIds, modulos, grupos,
-    anonimos: anon.map((a) => ({ guestId: a.guestId, n: a._count._all, last: a._max.startedAt?.getTime() || 0 })).sort((a, b) => b.last - a.last),
+    anonimos: anonSueltos.map((a) => ({ guestId: a.guestId, n: a._count._all, last: a._max.startedAt?.getTime() || 0 })).sort((a, b) => b.last - a.last),
     stampGoal: program?.stampGoal ?? null,
+    migracion: cu.migracion,
     ts: Date.now(),
   };
   cache.set(restaurantId, base);
   return base;
 }
 
-/** Busca el grupo por su id (u_, e_, t_, m_) aunque la unión haya cambiado desde que se armó la lista. */
+/** Busca el grupo por su id (u_, e_, t_, m_, g_) aunque la unión haya cambiado desde que se armó la lista.
+ *  Un anónimo (g_) cuyo dispositivo ya quedó unido a un cliente abre la ficha de ese cliente. */
 export function buscarGrupo(base: Base, id: string): Grupo | null {
-  const [p, ...rest] = id.split("_");
-  const v = rest.join("_");
-  return base.grupos.find((x) =>
-    p === "u" ? x.qrUserIds.includes(v) : p === "e" ? x.emails.includes(v) : p === "t" ? x.phones.includes(v) : p === "m" ? x.memberIds.includes(v) : false) || null;
+  const k = claveDeId(id);
+  if (!k) return null;
+  const [p, v] = [id.slice(0, id.indexOf("_")), id.slice(id.indexOf("_") + 1)];
+  return base.grupos.find((x) => x.claves.includes(k))
+    || base.grupos.find((x) => (p === "t" ? x.phones.includes(v) : p === "e" ? x.emails.includes(v) : false)) || null;
 }

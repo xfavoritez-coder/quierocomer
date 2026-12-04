@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { isSuperAdmin } from "@/lib/adminAuth";
 import { assertOwnership } from "@/lib/ecommerce/panelAuth";
 import { buscarGrupo, cargarBase, estadoDe, itemNames, type Origen } from "../datos";
+import { consentimientosDe } from "@/lib/clienteUnico";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,8 +44,11 @@ export async function GET(req: NextRequest) {
   if (!isSuperAdmin(req) && !(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   try {
-    // ── Visitante anónimo (solo menú digital) ──
-    if (id.startsWith("g_")) {
+    const base = await cargarBase(restaurantId);
+    const g = buscarGrupo(base, id);
+
+    // ── Visitante anónimo (solo menú digital), si su dispositivo no quedó unido a un cliente ──
+    if (!g && id.startsWith("g_")) {
       const guestId = id.slice(2);
       const ses = await prisma.session.findMany({
         where: { restaurantId, guestId, isBot: false }, orderBy: { startedAt: "desc" }, take: 40,
@@ -57,15 +61,13 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const base = await cargarBase(restaurantId);
-    const g = buscarGrupo(base, id);
     if (!g) return NextResponse.json({ error: "No encontramos a este cliente" }, { status: 404 });
 
     const posIds = g.pedidos.filter((p) => p.k === "pos").map((p) => p.id);
     const onIds = g.pedidos.filter((p) => p.k === "on").map((p) => p.id);
     const multi = base.allIds.length > 1;
 
-    const [pos, on, onGuests, surveys, qrUsers, linked, members, recs, branches] = await Promise.all([
+    const [pos, on, surveys, qrUsers, consents, members, recs, branches] = await Promise.all([
       prisma.posOrder.findMany({
         where: { id: { in: posIds.slice(0, 80) } },
         select: { id: true, restaurantId: true, provider: true, saleType: true, tableLabel: true, totalAmount: true, tipAmount: true, deliveryFee: true, discountAmount: true, items: true, createdAt: true, addressLine: true, isDelivery: true, orderReference: true },
@@ -74,10 +76,9 @@ export async function GET(req: NextRequest) {
         where: { id: { in: onIds.slice(0, 80) } },
         select: { id: true, restaurantId: true, source: true, orderNumber: true, total: true, deliveryFee: true, discount: true, couponCode: true, deliveryAddress: true, items: true, createdAt: true },
       }),
-      onIds.length ? prisma.onlineOrder.findMany({ where: { id: { in: onIds }, guestId: { not: null } }, select: { guestId: true }, distinct: ["guestId"] }) : Promise.resolve([]),
       prisma.ecommerceSurveyResponse.findMany({ where: { orderId: { in: [...posIds, ...onIds] } }, select: { orderId: true, ratings: true, comment: true, createdAt: true } }).catch(() => []),
       g.qrUserIds.length ? prisma.qRUser.findMany({ where: { id: { in: g.qrUserIds } }, select: { id: true, email: true, name: true, birthDate: true, dietType: true, unsubscribedAt: true, createdAt: true } }) : Promise.resolve([]),
-      g.qrUserIds.length ? prisma.guestProfile.findMany({ where: { linkedQrUserId: { in: g.qrUserIds } }, select: { id: true } }) : Promise.resolve([]),
+      consentimientosDe(base.allIds, g.emails, g.phones, g.guestIds),
       g.memberIds.length ? prisma.loyaltyMember.findMany({
         where: { id: { in: g.memberIds } },
         select: { id: true, stamps: true, completedCards: true, enrolledAt: true, transactions: { orderBy: { createdAt: "desc" }, take: 30, select: { type: true, amount: true, createdAt: true } } },
@@ -92,7 +93,9 @@ export async function GET(req: NextRequest) {
 
     const suc = new Map(branches.map((b) => [b.id, b.name]));
     const enSuc = (rid: string) => (multi && suc.get(rid) ? ` · ${suc.get(rid)}` : "");
-    const guestIds = [...new Set([...linked.map((l) => l.id), ...onGuests.map((o) => o.guestId as string)])];
+    // Todos los dispositivos de la persona: del menú (registro), de sus pedidos y de loyalty/WhatsApp (Cliente único).
+    // (sin dispositivos compartidos por varias personas, ver datos.ts).
+    const guestIds = g.guestIds;
     const sesWhere = { restaurantId, isBot: false, OR: [...(g.qrUserIds.length ? [{ qrUserId: { in: g.qrUserIds } }] : []), ...(guestIds.length ? [{ guestId: { in: guestIds } }] : [])] };
     const [ses, nSes] = sesWhere.OR.length
       ? await Promise.all([
@@ -186,12 +189,28 @@ export async function GET(req: NextRequest) {
       recuperacion: recup, cupones: cupones.sort((a, b) => b.t.localeCompare(a.t)),
       dispositivos: guestIds.length, registrado: g.registeredAt ? new Date(g.registeredAt).toISOString() : null,
       recibeCorreos: qr ? !qr.unsubscribedAt : null,
+      privacidad: consents?.length ? { aceptado: consents[consents.length - 1].privacidadAt.toISOString(), canal: consents[consents.length - 1].canal, texto: consents[consents.length - 1].privacidadTexto } : null,
+      marketing: consents?.length ? { acepta: consents[0].marketing, t: (consents[0].marketingAt || consents[0].createdAt).toISOString(), canal: consents[0].canal, texto: consents[0].marketingTexto } : null,
+      uniones: g.uniones.map((u) => ({ id: u.id, a: claveTxt(u.claveA), b: claveTxt(u.claveB), t: new Date(u.createdAt).toISOString(), por: u.creadoPor })),
+      migracion: base.migracion,
+      claves: g.claves.length,
       eventos: ev.slice(0, 120),
     });
   } catch (e) {
     console.error("[clientes-v2/ficha]", e);
     return NextResponse.json({ error: "No se pudo cargar la ficha" }, { status: 500 });
   }
+}
+
+/** Texto legible de una clave de unión (e:, t:, u:, m:, g:). */
+function claveTxt(k: string): string {
+  const v = k.slice(2);
+  if (k.startsWith("e:")) return v;
+  if (k.startsWith("t:")) return /^9\d{8}$/.test(v) ? `+56 9 ${v.slice(1, 5)} ${v.slice(5)}` : v;
+  if (k.startsWith("g:")) return `Visitante anónimo #${v.slice(-4).toUpperCase()}`;
+  if (k.startsWith("m:")) return "Tarjeta de fidelidad";
+  if (k.startsWith("u:")) return "Registro del menú digital";
+  return k;
 }
 
 function visita(s: { startedAt: Date; dishesViewed: unknown; durationMs: number | null; tableId: string | null }): Ev {

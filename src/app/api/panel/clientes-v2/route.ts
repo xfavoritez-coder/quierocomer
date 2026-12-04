@@ -46,6 +46,7 @@ export async function GET(req: NextRequest) {
       anonimos: base.anonimos.slice(0, 100).map((a) => ({ id: "g_" + a.guestId, visitas: a.n, ultima: new Date(a.last).toISOString() })),
       totalAnonimos: base.anonimos.length,
       stampGoal: base.stampGoal,
+      migracion: base.migracion,
     });
   } catch (e) {
     console.error("[clientes-v2]", e);
