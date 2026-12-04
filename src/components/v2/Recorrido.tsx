@@ -33,11 +33,11 @@ type Paso = { sel: string; menu?: boolean; pos?: boolean; t: string; d: React.Re
 // (permisos o módulos que el local no tiene) se saltan solos.
 const PASOS: Paso[] = [
   { sel: ".v2-side .v2-ws", menu: true, t: "Tu sucursal", d: <>Aquí eliges la sucursal. Cambia <b>toda la app</b>: pedidos, carta, clientes y reportes de esa sucursal, o de todas juntas.</> },
-  { sel: ".v2-side .v2-srch", menu: true, t: "Buscar o ir a…", d: <>Escribe un plato, un cliente, un pedido o el nombre de una pantalla y llegas al tiro. Atajo en computador: <b>Ctrl K</b>.</> },
+  { sel: ".v2-side .v2-srch", menu: true, t: "Buscar o ir a…", d: <>Escribe el nombre de una pantalla y llegas al tiro.</> },
   { sel: '.v2-side [data-tour="carta"]', menu: true, t: "Mi carta", d: <>Tu carta manda en <b>todos tus canales</b>: cambias un precio o agotas un plato una vez y se ve en el local, la tienda, el menú digital y las apps.</> },
-  // Pasos 4 y 5 del prototipo: viven dentro del punto de venta. En la app real el POS se abre en su
-  // propia pantalla (/pos, en otra pestaña, fuera de este menú), así que desde el panel no se pueden
-  // iluminar y se saltan (`pos: true`). Quedan aquí para no perder el orden ni los textos aprobados.
+  // Pasos 4 y 5 del prototipo: viven dentro del punto de venta (/panel/punto-de-venta). El recorrido
+  // abre el POS, espera a que se vean las pestañas o la franja de tiempos y las ilumina; si no
+  // aparecen (sin Mesas, sin permiso de tiempos) el paso se salta.
   { sel: '[data-tour="pos-pestanas"]', pos: true, t: "Punto de venta", d: <>Todos tus pedidos en un solo tablero: mesas, retiro, delivery, tienda online, WhatsApp y apps. <b>Todos</b>, <b>Pedidos</b> o <b>Mesas</b>, como prefieras.</> },
   { sel: '[data-tour="pos-tiempos"]', pos: true, t: "Tiempos de entrega", d: <>Tócalos para cambiarlos en un segundo. Tus clientes ven el tiempo nuevo al tiro en la tienda y el menú.</> },
   { sel: '.v2-side [data-tour="clientes"]', menu: true, t: "Clientes", d: <>Una ficha por cliente con todo lo que hace en tu local, tienda, WhatsApp y menú digital. Ves quién vuelve y a quién recuperar.</> },
@@ -73,7 +73,8 @@ export default function Recorrido({ basePath = "/panel" }: { basePath?: string }
     setAncho(window.innerWidth);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      const l = PASOS.filter((p) => !p.pos && document.querySelector(p.sel));
+      const hayPos = !!document.querySelector('.v2-side [data-tour="pos"]');
+      const l = PASOS.filter((p) => (p.pos ? hayPos : !!document.querySelector(p.sel)));
       dirRef.current = 1;
       setLista(l);
       setBlanco(null);
@@ -105,15 +106,21 @@ export default function Recorrido({ basePath = "/panel" }: { basePath?: string }
     if (movil && cajonAbierto !== quiereCajon) { menu({ abrir: quiereCajon }); espera = 260; }
     if (spotRef.current) spotRef.current.style.opacity = "0";
     if (cardRef.current) cardRef.current.style.opacity = "0";
-    timer.current = setTimeout(() => {
+    const enPos = window.location.pathname.startsWith(`${basePath}/punto-de-venta`);
+    if (st.pos && !enPos) { router.push(`${basePath}/punto-de-venta`); espera = 300; }
+    // Los pasos del POS esperan hasta 6 s a que cargue el tablero.
+    let intentos = st.pos ? 40 : 0;
+    const mostrar = () => {
       if (pasoRef.current == null) return;
       const el = document.querySelector(st.sel);
+      if (!visible(el) && intentos-- > 0) { timer.current = setTimeout(mostrar, 150); return; }
       if (!visible(el)) { ir(n + dirRef.current); return; }
       el.scrollIntoView({ block: "nearest" });
       setBlanco(el);
       setPaso(n);
-    }, espera);
-  }, []);
+    };
+    timer.current = setTimeout(mostrar, espera);
+  }, [basePath, router]);
 
   // Desde el aviso o el menú del usuario.
   useEffect(() => {
@@ -168,7 +175,10 @@ export default function Recorrido({ basePath = "/panel" }: { basePath?: string }
     const W = window.innerWidth, H = window.innerHeight;
     if (!centrada && blanco) {
       const r = blanco.getBoundingClientRect(), pad = 6;
-      Object.assign(sp.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
+      // El marco no se sale de la pantalla (la franja de tiempos va pegada arriba).
+      const L = Math.max(2, r.left - pad), T0 = Math.max(2, r.top - pad);
+      const R = Math.min(W - 2, r.right + pad), B = Math.min(H - 2, r.bottom + pad);
+      Object.assign(sp.style, { left: L + "px", top: T0 + "px", width: R - L + "px", height: B - T0 + "px" });
       const ch = c.offsetHeight || 200;
       if (W <= MOVIL_TARJETA) {
         // Pegada a lo iluminado: debajo o, si no cabe, encima; nunca pegada al borde de abajo (110 px libres).

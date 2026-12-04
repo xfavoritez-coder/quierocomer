@@ -114,7 +114,7 @@ export default function PosTiemposStrip({ restaurantId, sucursal, abierto, onAbr
   const campo = abierto ? CAMPOS.find(c => c.k === abierto)! : null
 
   return (
-    <div className="pos-tstrip" ref={stripRef} role="group" aria-label={`Tiempos de entrega de ${sucursal}`}>
+    <div className="pos-tstrip" data-tour="pos-tiempos" ref={stripRef} role="group" aria-label={`Tiempos de entrega de ${sucursal}`}>
       {CAMPOS.map((c, i) => (
         <span key={c.k} style={{ display: 'contents' }}>
           {i > 0 && <i className="pos-tdot" />}

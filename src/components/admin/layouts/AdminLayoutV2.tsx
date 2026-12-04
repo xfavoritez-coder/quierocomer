@@ -586,7 +586,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
           </div>
         )}
       </div>
-      <button className="v2-srch" onClick={() => setQ("")} title="Buscar (Ctrl K)"><Search className="i" /><span>Buscar o ir a…</span></button>
+      <button className="v2-srch" onClick={() => setQ("")} title="Buscar una sección"><Search className="i" /><span>Buscar o ir a…</span></button>
       <nav className="v2-nav">
         {blocks.map((b, bi) => (
           <div key={bi} className="v2-blk">
