@@ -170,7 +170,7 @@ export default function EntrarPage() {
 }
 
 const CSS = `
-.lg{--amber:#DE7C00;--amber-press:#B86500;--amber-tint:#FBEED6;--amber-tint2:#FDF7EC;--ink:#17160F;--ink2:#4C4A44;--ink3:#6B675F;--mute:#9a968d;--pline:#E2DFD8;--green:#16A34A;--mono:'JetBrains Mono',ui-monospace,monospace;
+.lg{--amber:#FEAC01;--amber-press:#EE9C00;--amber-ink:#A86E00;--amber-tint:#FFF1D1;--amber-tint2:#FFF8E8;--ink:#17160F;--ink2:#4C4A44;--ink3:#6B675F;--mute:#9a968d;--pline:#E2DFD8;--green:#16A34A;--mono:'JetBrains Mono',ui-monospace,monospace;
  min-height:100vh;background:#fff;color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:14px}
 .lg *{box-sizing:border-box}
 .lg button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
@@ -178,7 +178,7 @@ const CSS = `
 .lgf{display:flex;flex-direction:column;padding:28px 32px}
 .lgin{width:min(380px,100%);margin:auto;padding:36px 0}
 .lgbrand{display:flex;align-items:center;gap:11px;margin-bottom:10px}
-.lgbrand .logo{width:38px;height:38px;border-radius:11px;background:var(--amber);color:#fff;display:grid;place-items:center;font-weight:800;font-size:19px;box-shadow:0 6px 14px -8px rgba(222,124,0,.5)}
+.lgbrand .logo{width:38px;height:38px;border-radius:11px;background:var(--amber);color:#fff;display:grid;place-items:center;font-weight:800;font-size:19px;box-shadow:0 6px 14px -8px rgba(254,172,1,.6)}
 .lgbrand b{font-size:21px;font-weight:800;letter-spacing:-.03em}
 .lgbrand~h1{margin-top:22px}
 .lgin h1{font-size:28px;letter-spacing:-.03em;margin:0 0 6px;font-weight:800}
@@ -188,7 +188,7 @@ const CSS = `
 .lgin input[type=email],.lgin input[type=password],.lgin input[type=text]{width:100%;font:inherit;font-size:15px;padding:12px 13px;border:1px solid var(--pline);border-radius:11px;background:#fff;outline:none;color:var(--ink);transition:border-color .12s,box-shadow .12s}
 .lgin input:focus{border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-tint2)}
 .lgrow{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-.lgrow a,.lgalt a{color:var(--amber-press);font-weight:600;font-size:13px;text-decoration:none}
+.lgrow a,.lgalt a{color:var(--amber-ink);font-weight:600;font-size:13px;text-decoration:none}
 .lgrow a:hover,.lgalt a:hover{text-decoration:underline}
 .lgpw{position:relative}.lgpw input{padding-right:78px!important}
 .lgpw button{position:absolute;right:6px;top:6px;bottom:6px;padding:0 10px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--ink3)}
@@ -202,7 +202,7 @@ const CSS = `
 .lgfoot{font:500 11.5px var(--mono);color:var(--mute);text-align:center}
 .lgfoot a{color:var(--mute)}
 .lgok{width:52px;height:52px;border-radius:14px;background:var(--amber-tint);display:grid;place-items:center;font-size:24px;margin:22px 0 14px}
-.lgs{position:relative;background:linear-gradient(155deg,#F3A73F 0%,#E58A12 42%,#C46C00 100%);display:flex;align-items:center;justify-content:center;padding:48px 40px;overflow:hidden;color:#fff}
+.lgs{position:relative;background:linear-gradient(155deg,#FFC23D 0%,#FEAC01 45%,#F29A00 100%);display:flex;align-items:center;justify-content:center;padding:48px 40px;overflow:hidden;color:#fff}
 .lgs::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 1px 1px,rgba(255,255,255,.16) 1px,transparent 0) 0 0/22px 22px;-webkit-mask:linear-gradient(180deg,#000,transparent 80%);mask:linear-gradient(180deg,#000,transparent 80%)}
 .lgs::after{content:'';position:absolute;width:560px;height:560px;right:-180px;bottom:-220px;border-radius:50%;background:radial-gradient(circle,rgba(255,236,200,.45),transparent 65%)}
 .lgs-in{position:relative;z-index:1;width:min(520px,100%)}
@@ -217,7 +217,7 @@ const CSS = `
 .aw-s .lo img{width:16px;height:16px;object-fit:contain;flex:none}
 .lgbrand img.logo{background:none!important;box-shadow:none!important;border-radius:0!important;object-fit:contain}
 .aw-s span{font-size:10.5px;color:var(--ink2);padding:5px 7px;border-radius:6px}
-.aw-s span.on{background:var(--amber-tint);color:var(--amber-press);font-weight:700}
+.aw-s span.on{background:var(--amber-tint);color:var(--amber-ink);font-weight:700}
 .aw-m{padding:14px 16px;min-width:0}.aw-m h6{margin:0 0 10px;font-size:13px}
 .aw-k{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 .aw-k div{border:1px solid #EEEBE5;border-radius:10px;padding:8px 10px}
@@ -237,7 +237,7 @@ const CSS = `
 .fl2 .st{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
 .fl2 .st i{aspect-ratio:1;border-radius:50%;border:1.5px solid #E2C48F}.fl2 .st i.f{background:var(--amber);border-color:var(--amber)}
 .fl3{right:12px;bottom:26px;display:flex;align-items:center;gap:7px;padding:9px 13px;font-size:12.5px;font-weight:600;animation-delay:-1.5s}
-.fl3 b{font:700 13px var(--mono);color:var(--amber-press);display:inline}
+.fl3 b{font:700 13px var(--mono);color:var(--amber-ink);display:inline}
 @media(prefers-reduced-motion:reduce){.fl,.aw-c i{animation:none}}
 @media(max-width:900px){
  .lgw{grid-template-columns:1fr}.lgs{display:none}
