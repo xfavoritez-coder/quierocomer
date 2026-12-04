@@ -42,10 +42,10 @@ const CONTROL_HIDDEN = ["horusvegan"];
 const FINANCIAL_ALLOWED = ["horusvegan"];
 const ORDERING_EXCEPTIONS = ["el-menu-de-la-esquina"];
 
-type NavItem = { icon: any; labelKey: string; href: string; badge?: string };
-type NavSection = { key: string; label: string; icon: any; badge?: string; items: NavItem[] };
+export type NavItem = { icon: any; labelKey: string; href: string; badge?: string };
+export type NavSection = { key: string; label: string; icon: any; badge?: string; items: NavItem[] };
 
-function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | null; hasControl?: boolean; hasFinancial?: boolean; slug?: string; hasLoyalty?: boolean; profileType?: string; hasEcommerce?: boolean; hasBodega?: boolean; hasCentroPedidos?: boolean; hasPos?: boolean; hasApp?: boolean; orderingHidden?: boolean; isSuperAdmin?: boolean } = {}) {
+export function buildNav(base: string, opts: { hasToteat?: boolean; plan?: string | null; hasControl?: boolean; hasFinancial?: boolean; slug?: string; hasLoyalty?: boolean; profileType?: string; hasEcommerce?: boolean; hasBodega?: boolean; hasCentroPedidos?: boolean; hasPos?: boolean; hasApp?: boolean; orderingHidden?: boolean; isSuperAdmin?: boolean } = {}) {
   const showLive = opts.hasToteat && opts.plan === "PREMIUM" && !LIVE_HIDDEN.includes(opts.slug ?? "");
   const isStore = opts.profileType === "STORE";
 

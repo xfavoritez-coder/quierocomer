@@ -4,6 +4,8 @@ import { usePathname } from "next/navigation";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { SessionContext } from "@/lib/admin/SessionContext";
 import AdminLayoutOwner from "@/components/admin/layouts/AdminLayoutOwner";
+import AdminLayoutV2 from "@/components/admin/layouts/AdminLayoutV2";
+import { useUiVersion } from "@/lib/admin/uiVersion";
 import { toast } from "sonner";
 import { trackFunnelEventBySlug, beaconFunnelEvent } from "@/lib/funnelTracker";
 import {
@@ -801,6 +803,8 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { t } = usePanelLang();
   const { name, loading, error, logout, restaurants, selectedRestaurantId, setSelectedRestaurant, role, mustChangePassword, clearMustChangePassword, activePlan, seenFeatures, markFeatureSeen } = usePanelSession();
+  // Diseño nuevo (004) detrás de interruptor: por defecto sigue el actual.
+  const uiVersion = useUiVersion();
   const [planModalOpen, setPlanModalOpen] = useState(false);
   const [demoScrolled, setDemoScrolled] = useState(false);
   const [demoTip, setDemoTip] = useState(false);
@@ -992,6 +996,33 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
             {children}
           </div>
         </div>
+      </SessionContext.Provider>
+    );
+  }
+
+  if (uiVersion === "v2") {
+    return (
+      <SessionContext.Provider value={ctxValue}>
+        <AdminLayoutV2
+          name={name}
+          restaurants={restaurants}
+          selectedRestaurantId={selectedRestaurantId}
+          setSelectedRestaurant={setSelectedRestaurant}
+          logout={logout}
+          basePath="/panel"
+          activePlan={activePlan}
+          isDemo={isDemo}
+          hasLoyalty={hasLoyalty}
+          role={role}
+        >
+          <div className="theme-light v2-legacy">
+            {!isDemo && <ExpiryBanner restaurantId={selectedRestaurantId || null} />}
+            {children}
+          </div>
+        </AdminLayoutV2>
+        {planModalOpen && (
+          <PlanModal plan={activePlan} restaurantId={selectedRestaurantId || null} initialTab={planModalInitialTab} renewMode={planModalRenewMode} context={planModalContext} onClose={() => { setPlanModalOpen(false); setPlanModalRenewMode(false); setPlanModalContext(undefined); }} />
+        )}
       </SessionContext.Provider>
     );
   }
