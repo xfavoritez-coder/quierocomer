@@ -695,6 +695,8 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
             <span className="v2-ws-t"><b>{tituloVista}</b>{subVista && <small>{subVista}</small>}</span>
             {abreSelector && <ChevronsUpDown className="ud" />}
           </button>
+          {/* Celular: el menú abierto no repite «QuieroComer» (ya está fijo arriba): solo el local y la X para cerrar. */}
+          <button className="v2-x v2-x2" onClick={() => setMob(false)} aria-label="Cerrar menú"><X /></button>
         </div>
         {locOpen && (
           // Prototipo `openBranch`: Todas, por marca «Todas {marca}» (si tiene más de una) y cada sucursal
@@ -802,10 +804,10 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       <div className="v2-main">
         <header className="v2-top">
           {/* Botón del menú en celular (opción C, dic 2026): pastilla blanca con el logo del local (redondo) y dos rayas. */}
-          {/* Celular (dueño, dic 2026, «como Facebook»): arriba solo la marca a la izquierda y el botón del menú
-              (logo del local + dos rayas) a la derecha. El nombre de la sección ya va como título de cada página. */}
+          {/* Celular (dueño, dic 2026, opción 3): botón gris con dos rayas a la izquierda y la marca al lado.
+              El nombre de la sección ya va como título de cada página. */}
+          <button className="v2-burger qc-mbtn" onClick={() => setMob(true)} aria-label="Abrir menú"><span className="qc-mn" /></button>
           <span className="v2-brand"><img src="/logo.png" alt="" /><b>QuieroComer</b></span>
-          <button className="v2-burger qc-mbtn" onClick={() => setMob(true)} aria-label="Abrir menú">{logoMenu}<span className="qc-mn" /></button>
           <div className="v2-crumb">
             {/* Pantalla principal de un grupo «main» (Mi carta, Clientes…): solo el nombre del grupo, sin «› Productos». */}
             {activeGroup && activeGroup.items.length > 1 && activeItem && !(activeGroup.main && activeItem.href === activeGroup.items[0].href)
@@ -1006,12 +1008,12 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .v2-top{position:sticky;top:0;z-index:30;height:53px;display:flex;align-items:center;gap:10px;padding:0 20px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .v2-burger{display:none}.v2-brand{display:none}
-.qc-mbtn{align-items:center;gap:8px;height:36px;padding:0 12px 0 6px!important;margin-right:-4px;border-radius:999px!important;background:#fff!important;border:1px solid var(--line)!important;box-shadow:0 1px 2px rgba(0,0,0,.04);cursor:pointer;transition:background .15s}
-.qc-mbtn:active{background:#F4F3F0!important}
+.qc-mbtn{align-items:center;justify-content:center;width:40px;height:40px;padding:0!important;margin-left:-4px;border-radius:12px!important;background:#F2F1EE!important;border:0!important;cursor:pointer;transition:background .15s;flex:none}
+.qc-mbtn:active{background:#E8E6E1!important}
 .qc-mbtn img{width:24px;height:24px;flex:none}
 .qc-mbtn .v2-logo{width:24px!important;height:24px!important;border-radius:50%!important;object-fit:cover;flex:none;font-size:10px!important}.qc-mbtn .v2-logo-t{display:grid;place-items:center}.qc-mbtn .v2-logo-t svg{width:13px;height:13px}
 .qc-mn{display:flex;flex-direction:column;gap:4px}
-.qc-mn::before,.qc-mn::after{content:"";width:14px;height:2px;border-radius:2px;background:#4C4A44}
+.qc-mn::before,.qc-mn::after{content:"";width:20px;height:2.2px;border-radius:2px;background:#4C4A44}.qc-mn::after{width:13px}
 .v2-crumb{display:flex;align-items:center;gap:4px;font-size:14.5px;color:var(--ink2);min-width:0;white-space:nowrap;overflow:hidden}
 .v2-crumb b{font-weight:700;color:var(--ink)}.v2-crumb span{font-weight:700;color:var(--ink)}.v2-crumb .i{width:14px;height:14px;color:var(--mute)}
 .v2-content{flex:1;padding:24px 28px 48px;max-width:1240px;width:100%}
@@ -1039,12 +1041,13 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
  .v2-side.mob{transform:none}
  .v2-x{display:block}
  .v2-tg,.v2-hdr:hover .v2-tg{display:none}
- .v2-burger{display:flex;order:2;margin-left:auto}
+ .v2-burger{display:flex}
+ .v2-side.mob .v2-app{display:none}
  .v2-crumb{display:none}
  .v2-brand{display:flex;align-items:center;gap:8px;min-width:0}
  .v2-brand img{width:28px;height:28px;object-fit:contain;flex:none}
  .v2-brand b{font-size:19px;font-weight:800;letter-spacing:-.03em;color:var(--ink);white-space:nowrap}
- .v2-top{padding:0 12px 0 16px}
+ .v2-top{padding:0 16px;gap:10px}
  .v2-content{padding:18px 16px 40px}
 }
 `;

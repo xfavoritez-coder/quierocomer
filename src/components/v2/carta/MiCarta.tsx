@@ -246,9 +246,15 @@ export default function MiCartaV2() {
                   <button type="button" key={p.id} className={`q-card${sel.has(p.id) ? " sel" : ""}`} onClick={() => (selMode ? toggleSel(p.id) : abrir(p.id))}>
                     {selMode && <span className={`q-ck${sel.has(p.id) ? " on" : ""}`}>{sel.has(p.id) && <Check />}</span>}
                     {foto(p, 52)}
-                    <span className="q-cb2"><b>{p.name}</b>{precio(p)}<small>{canales.filter((c) => p.canales[c]).length} de {canales.length} canales</small>
-                      {caracts(p).length > 0 && <span className="q-tg">{caracts(p).map(([t, a]) => <em key={t} className={a ? "a" : ""}>{t}</em>)}</span>}
-                      {p.estado !== "disponible" && <span className="q-est" style={{ ["--c" as string]: EST[p.estado][1] }}><i />{EST[p.estado][0]}</span>}
+                    {/* Celular (dueño, dic 2026: «muy apretado»): dos líneas. Nombre y precio arriba; abajo, en una sola
+                        línea chica, el estado (si no está disponible), los canales y las etiquetas. */}
+                    <span className="q-cb2">
+                      <span className="q-c1"><b>{p.name}</b>{precio(p)}</span>
+                      <span className="q-c2">
+                        {p.estado !== "disponible" && <span className="q-c2e" style={{ ["--c" as string]: EST[p.estado][1] }}><i />{EST[p.estado][0]}</span>}
+                        <small>{canales.filter((c) => p.canales[c]).length}/{canales.length} canales</small>
+                        {caracts(p).map(([t, a]) => <em key={t} className={a ? "a" : ""}>{t}</em>)}
+                      </span>
                     </span>
                     <ChevronRight className="q-chev" />
                   </button>
@@ -502,7 +508,12 @@ function Styles() {
     .q-rgh{font-size:13px;font-weight:700;color:var(--ink2);margin:14px 2px 8px}.q-rgh span{color:var(--ink3);font-weight:500}
     .q-card{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;background:none;border:0;border-top:1px solid #F3F1EC;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
     .q-box>.q-card:first-child{border-top:0}.q-card.sel{background:var(--amber-tint2)}
-    .q-cb2{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.q-cb2>b{font-weight:600;line-height:1.3}.q-cb2 small{color:var(--ink3);font-size:12px}.q-cb2 .q-est{align-self:flex-start;cursor:default;margin-top:2px}
+    .q-cb2{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+    .q-c1{display:flex;align-items:flex-start;gap:10px}.q-c1>b{flex:1;min-width:0;font-weight:600;font-size:14.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .q-c1 .q-pr{flex:none;font-size:14px;text-align:right;line-height:1.3}.q-c1 .q-pr s{display:block;font-size:11.5px}
+    .q-c2{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;font-size:11.5px;line-height:1.3}.q-c2 small{color:var(--ink3);font-size:11.5px}
+    .q-c2 em{font-style:normal;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:#F3F1EC;color:var(--ink2)}.q-c2 em.a{background:var(--amber-tint);color:#8A5A00}
+    .q-c2e{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:var(--ink2)}.q-c2e i{width:7px;height:7px;border-radius:50%;background:var(--c)}
     .q-ck{width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 1.5px var(--pline);display:grid;place-items:center;flex:none}.q-ck.on{background:#FEAC01;box-shadow:none;color:#fff}.q-ck svg{width:14px;height:14px}
     .q-ovh{align-items:flex-end;justify-content:stretch}
     .q-hoja{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:18px 16px 22px}.q-hoja h3{margin:0 0 12px;font-size:17px}
