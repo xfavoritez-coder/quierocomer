@@ -86,6 +86,7 @@ const LABELS: Record<string, string> = {
   "/usuarios": "Usuarios",
   "/perfil": "Mi perfil",
   "/roles": "Roles y permisos",
+  "/notificaciones": "Notificaciones",
   "/suscripcion": "Mi suscripción",
   "/ayuda": "Soporte",
   "/ecommerce/dashboard": "Ecommerce · resumen",
@@ -151,7 +152,7 @@ function regroup(sections: NavSection[], base: string): { blocks: V2Block[]; bot
   ].filter((b) => b.groups.length);
 
   const bottom = clean([
-    g("config", "Configuración", Settings, items(by["config"]).flatMap((i) => i.href === `${base}/usuarios` ? [i, { label: "Roles y permisos", href: `${base}/roles` }] : [i])),
+    g("config", "Configuración", Settings, items(by["config"]).flatMap((i) => i.href === `${base}/usuarios` ? [i, { label: "Roles y permisos", href: `${base}/roles` }, { label: "Notificaciones", href: `${base}/notificaciones` }] : [i])),
     g("suscripcion", "Mi suscripción", CreditCard, items(by["subscription"]).map((i) => ({ ...i, label: "Mi suscripción" }))),
     g("soporte", "Soporte", HelpCircle, items(by["support"]).map((i) => ({ ...i, label: "Soporte" }))),
   ]);
