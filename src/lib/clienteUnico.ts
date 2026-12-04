@@ -3,7 +3,7 @@
 // directo y, si la migración aún no corre, TODO degrada en silencio (no se guarda nada y nada se rompe).
 //  - "ClienteDispositivo": este dispositivo (guestId) dejó este correo/teléfono en este canal.
 //  - "ClienteConsentimiento": aviso de privacidad aceptado y marketing (fecha y texto).
-//  - "ClienteUnion": «Unir con otro cliente» hecho a mano en el panel (se puede deshacer).
+//  (Sin unión manual: el dueño decidió que se une solo por correo o teléfono, automático.)
 //  - "ClienteBorrado": «Borrar sus datos» de un cliente unido (lo saca de Clientes).
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
@@ -82,13 +82,11 @@ export type ConsentRow = { email: string | null; telefono: string | null; guestI
 /** Todo lo de Cliente único de un grupo de sucursales. Si falta la migración devuelve listas vacías. */
 export async function leerClienteUnico(restaurantIds: string[]): Promise<{ dispositivos: DispositivoRow[]; uniones: UnionRow[]; borrados: BorradoRow[]; migracion: boolean }> {
   const out = { dispositivos: [] as DispositivoRow[], uniones: [] as UnionRow[], borrados: [] as BorradoRow[], migracion: false };
-  const [td, tu, tb] = await Promise.all([tablaExiste("ClienteDispositivo"), tablaExiste("ClienteUnion"), tablaExiste("ClienteBorrado")]);
-  out.migracion = td && tu && tb;
+  const [td, tb] = await Promise.all([tablaExiste("ClienteDispositivo"), tablaExiste("ClienteBorrado")]);
+  out.migracion = td && tb;
   await Promise.all([
     td && prisma.$queryRaw<DispositivoRow[]>`SELECT "guestId", "email", "telefono", "canal" FROM "ClienteDispositivo" WHERE "restaurantId" = ANY(${restaurantIds})`
       .then((r) => { out.dispositivos = r; }).catch(() => {}),
-    tu && prisma.$queryRaw<UnionRow[]>`SELECT "id", "claveA", "claveB", "creadoPor", "createdAt" FROM "ClienteUnion" WHERE "restaurantId" = ANY(${restaurantIds}) AND "deshechoAt" IS NULL`
-      .then((r) => { out.uniones = r; }).catch(() => {}),
     tb && prisma.$queryRaw<BorradoRow[]>`SELECT "clave", "createdAt" FROM "ClienteBorrado" WHERE "restaurantId" = ANY(${restaurantIds})`
       .then((r) => { out.borrados = r; }).catch(() => {}),
   ]);

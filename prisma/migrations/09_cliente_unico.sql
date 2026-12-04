@@ -1,8 +1,8 @@
 -- 004 · Cliente único: unir a una persona entre menú digital, tienda, WhatsApp, POS, loyalty y encuestas.
--- Pegar completo en Supabase › SQL Editor › Run. Solo CREA 4 tablas nuevas: no cambia ni borra nada de lo que existe.
+-- Pegar completo en Supabase › SQL Editor › Run. Solo CREA 3 tablas nuevas: no cambia ni borra nada de lo que existe.
 -- Se puede correr dos veces sin problema (todo usa IF NOT EXISTS). Si algo falla, no se aplica nada.
 -- Mientras no corra: la app funciona igual que hoy; no se guardan consentimientos ni dispositivos de loyalty,
--- y en Clientes «Unir con otro cliente» y «Borrar sus datos» (clientes sin registro en el menú) avisan que falta este paso.
+-- y en Clientes «Borrar sus datos» (clientes sin registro en el menú) avisan que falta este paso.
 BEGIN;
 
 -- Este dispositivo (cookie quierocomer_guest_id) dejó este correo/teléfono en este canal (loyalty, whatsapp, tienda…).
@@ -42,19 +42,6 @@ CREATE INDEX IF NOT EXISTS "ClienteConsentimiento_restaurantId_idx" ON "ClienteC
 CREATE INDEX IF NOT EXISTS "ClienteConsentimiento_email_idx" ON "ClienteConsentimiento" ("email");
 CREATE INDEX IF NOT EXISTS "ClienteConsentimiento_telefono_idx" ON "ClienteConsentimiento" ("telefono");
 
--- «Unir con otro cliente» hecho a mano en el panel. Claves: e:<correo> t:<teléfono> u:<QRUser> m:<miembro loyalty> g:<guestId>.
-CREATE TABLE IF NOT EXISTS "ClienteUnion" (
-  "id"           TEXT PRIMARY KEY,
-  "restaurantId" TEXT NOT NULL,
-  "claveA"       TEXT NOT NULL,
-  "claveB"       TEXT NOT NULL,
-  "creadoPor"    TEXT,
-  "createdAt"    TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  "deshechoAt"   TIMESTAMP(3),
-  "deshechoPor"  TEXT
-);
-CREATE INDEX IF NOT EXISTS "ClienteUnion_restaurantId_idx" ON "ClienteUnion" ("restaurantId");
-
 -- «Borrar sus datos» de un cliente unido: deja de aparecer en Clientes (sus pedidos siguen en las ventas).
 -- Si vuelve a comprar o a dejar sus datos después de borrado, aparece de nuevo.
 CREATE TABLE IF NOT EXISTS "ClienteBorrado" (
@@ -69,7 +56,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS "ClienteBorrado_unico" ON "ClienteBorrado" ("r
 -- Las tablas nuevas no se exponen por la API pública de Supabase (solo el servidor las usa).
 ALTER TABLE "ClienteDispositivo" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "ClienteConsentimiento" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "ClienteUnion" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "ClienteBorrado" ENABLE ROW LEVEL SECURITY;
 
 COMMIT;
