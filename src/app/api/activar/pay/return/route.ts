@@ -1,3 +1,4 @@
+import { firmaLinkPanel } from "@/lib/sesion";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { flowPost } from "@/lib/billing/flow";
@@ -87,7 +88,7 @@ async function handleReturn(req: NextRequest) {
   const nextAmount = `$${regularGross.toLocaleString("es-CL")} CLP`;
   const ownerEmail = restaurant.owner?.email;
   const ownerName = restaurant.owner?.name || ownerEmail?.split("@")[0] || "Hola";
-  const panelLink = `${baseUrl}/api/panel/demo-auth?slug=${restaurant.slug}`;
+  const panelLink = `${baseUrl}/api/panel/demo-auth?slug=${restaurant.slug}&k=${await firmaLinkPanel(restaurant.slug!)}`;
   const qrLink = `${baseUrl}/qr/${restaurant.slug}`;
 
   if (ownerEmail) {

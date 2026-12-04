@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ponerSesionPanel, ponerSesionAdmin } from "@/lib/sesion";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -7,16 +8,14 @@ import { rateLimit, RATE_LIMITS, getClientIp, formatRetryAfter } from "@/lib/rat
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 const IS_PROD = process.env.NODE_ENV === "production";
 
-function setCookies(
+async function setCookies(
   response: NextResponse,
-  token: string,
+  _token: string,
   role: string,
   id: string,
 ) {
-  const base = { path: "/", maxAge: COOKIE_MAX_AGE, sameSite: "lax" as const, secure: IS_PROD };
-  response.cookies.set("admin_token", token, { ...base, httpOnly: true });
-  response.cookies.set("admin_role", role, { ...base, httpOnly: true });
-  response.cookies.set("admin_id", id, { ...base, httpOnly: true });
+  // Token firmado (src/lib/sesion.ts): el proxy rechaza cookies inventadas.
+  await ponerSesionAdmin(response, { id, role, maxAge: COOKIE_MAX_AGE, secure: IS_PROD });
 }
 
 export async function POST(req: NextRequest) {
@@ -45,7 +44,7 @@ export async function POST(req: NextRequest) {
         name: "Super Admin",
         restaurantIds: [],
       });
-      setCookies(response, token, "SUPERADMIN", "superadmin");
+      await setCookies(response, token, "SUPERADMIN", "superadmin");
       return response;
     }
 

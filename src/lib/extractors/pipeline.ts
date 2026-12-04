@@ -1,3 +1,4 @@
+import { firmaLinkPanel } from "@/lib/sesion";
 import { prisma } from "@/lib/prisma";
 import { supabase } from "@/lib/supabase";
 import { revalidatePath } from "next/cache";
@@ -1043,7 +1044,7 @@ export async function processLead(leadId: string): Promise<{ slug: string; url: 
         const { activationWelcomeEmailHtml } = await import("@/app/api/preview-email/activation/route");
         const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";
         const ownerName = (lead.ownerName || "Hola").split(" ")[0];
-        const panelLink = `${baseUrl}/api/panel/demo-auth?slug=${restaurant.slug}`;
+        const panelLink = `${baseUrl}/api/panel/demo-auth?slug=${restaurant.slug}&k=${await firmaLinkPanel(restaurant.slug!)}`;
         const qrLink = `${baseUrl}/${restaurant.slug}`;
         const password = `${restaurant.slug}2026`;
         const openPixel = `${baseUrl}/api/funnel/track/open?lid=${leadId}`;

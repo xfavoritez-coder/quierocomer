@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
+import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { chileDayRangeUtc } from "@/lib/driver/serialize";
 
 export const runtime = "nodejs";
@@ -36,7 +36,7 @@ const secBetween = (a: Date | null, b: Date | null): number | null => {
 async function assertOwnership(req: NextRequest, restaurantId: string): Promise<boolean> {
   const panelId = req.cookies.get("panel_id")?.value;
   if (!panelId) return false;
-  if (panelId === "demo") return true;
+  if (panelId === "demo") return demoPuede(req, restaurantId);
   // Miembros del equipo (Admin/Visor): la cookie es "tm_<id>" (guion BAJO).
   if (panelId.startsWith("tm_")) return teamMemberCanAccess(panelId.slice(3), restaurantId);
   const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ownerId: true } });

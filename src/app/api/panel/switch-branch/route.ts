@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ponerSesionPanel, ponerSesionAdmin } from "@/lib/sesion";
 import { prisma } from "@/lib/prisma";
 
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 40; // 40 días
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest) {
 
   const res = NextResponse.json({ ok: true, memberId: target.id });
   const base = { path: "/", maxAge: COOKIE_MAX_AGE, sameSite: "lax" as const, secure: IS_PROD };
-  res.cookies.set("panel_id", `tm_${target.id}`, { ...base, httpOnly: true });
-  res.cookies.set("panel_role", target.role, { ...base, httpOnly: true });
+  void base;
+  await ponerSesionPanel(res, { id: `tm_${target.id}`, role: target.role, maxAge: COOKIE_MAX_AGE, secure: IS_PROD });
   return res;
 }

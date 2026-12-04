@@ -1,3 +1,4 @@
+import { firmaLinkPanel } from "@/lib/sesion";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth, isSuperAdmin } from "@/lib/adminAuth";
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
   const owner = restaurant.owner;
   const firstName = owner.name.split(" ")[0];
   const qrLink = `${BASE_URL}/qr/${restaurant.slug}`;
-  const panelLink = `${BASE_URL}/api/panel/demo-auth?slug=${restaurant.slug}`;
+  const panelLink = `${BASE_URL}/api/panel/demo-auth?slug=${restaurant.slug}&k=${await firmaLinkPanel(restaurant.slug!)}`;
 
   if (channel === "email") {
     let html: string;

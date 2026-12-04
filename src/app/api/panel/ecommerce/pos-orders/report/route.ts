@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
+import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { isSuperAdmin } from "@/lib/adminAuth";
 import { chileTodayYmd, chileDayRangeUtc } from "@/lib/driver/serialize";
 import { parseCentroPedidosConfig } from "@/lib/ecommerce/config";
@@ -16,7 +16,7 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
   if (isSuperAdmin(req)) return true;
   const panelId = req.cookies.get("panel_id")?.value;
   if (!panelId) return false;
-  if (panelId === "demo") return true;
+  if (panelId === "demo") return demoPuede(req, restaurantId);
   if (panelId.startsWith("tm_")) {
     return teamMemberCanAccess(panelId.slice(3), restaurantId);
   }
@@ -66,6 +66,15 @@ export async function GET(req: NextRequest) {
     const rp = o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload) ? (o.rawPayload as Record<string, unknown>) : null;
     return !rp?.brandOrigin;
   });
+
+  // OnlineOrder ya espejados a un PosOrder (externalId "oo-<id>"). Se captura ACÁ,
+  // ANTES de la atribución cruzada: si un pedido 100% de otra marca se descarta abajo
+  // del reporte de este local, su OnlineOrder sigue estando "espejado" y NO debe volver
+  // a entrar como pedido online no espejado (si no, reaparecería como "Pendiente").
+  const mirroredOnlineIds = new Set<string>();
+  for (const o of orders) {
+    if (o.externalId && o.externalId.startsWith("oo-")) mirroredOnlineIds.add(o.externalId.slice(3));
+  }
 
   // ── POS carta compartida: atribución de ventas POR ÍTEM ──────────────────────
   // Un pedido tomado acá puede llevar productos de la carta de OTRO local del dueño
@@ -129,10 +138,7 @@ export async function GET(req: NextRequest) {
   // OnlineOrder (ecommerce nativo) que NO están espejados al POS. Para locales SIN
   // Centro de pedidos/POS (ej. Hand Roll) todas sus ventas viven aquí; el espejo usa
   // externalId "oo-<id>", así que excluimos los ya espejados para no duplicar.
-  const mirroredOnlineIds = new Set<string>();
-  for (const o of orders) {
-    if (o.externalId && o.externalId.startsWith("oo-")) mirroredOnlineIds.add(o.externalId.slice(3));
-  }
+  // (mirroredOnlineIds se arma arriba, ANTES de la atribución cruzada.)
   const onlineOrders = await prisma.onlineOrder.findMany({
     where: {
       restaurantId, source: { in: ["ecommerce", "toteat-import"] }, createdAt: { gte: start, lte: end },
@@ -197,11 +203,38 @@ export async function GET(req: NextRequest) {
     // web (webPayment.method, p.ej. webpay/flow/mercadopago). Antes solo se miraba
     // posPayment → los pedidos web pagados online no aparecían en "Métodos de pago".
     const rp = typeof o.rawPayload === "object" && o.rawPayload ? (o.rawPayload as Record<string, any>) : {};
-    const rawMethod = ((rp?.posPayment?.method || rp?.webPayment?.method || "") as string).toLowerCase().trim();
-    if (rawMethod) {
-      const label = PM_LABELS[rawMethod] || rawMethod.charAt(0).toUpperCase() + rawMethod.slice(1);
-      const pm = pmMap.get(rawMethod) || { method: rawMethod, label, count: 0, amount: 0 };
-      pm.count += 1; pm.amount += net; pmMap.set(rawMethod, pm);
+    const pp = rp?.posPayment;
+    const ppParts: Array<{ method?: string; amount?: number }> = Array.isArray(pp?.parts)
+      ? pp.parts.filter((p: any) => (Number(p?.amount) || 0) > 0) : [];
+    const addPm = (methodRaw: string, amount: number) => {
+      const method = (methodRaw || "").toLowerCase().trim();
+      if (!method) return;
+      const label = PM_LABELS[method] || method.charAt(0).toUpperCase() + method.slice(1);
+      const pm = pmMap.get(method) || { method, label, count: 0, amount: 0 };
+      pm.count += 1; pm.amount += amount; pmMap.set(method, pm);
+    };
+    // Agrupar las partes del cobro POR MÉTODO (un mismo medio puede venir en varias
+    // partes, p.ej. 3 pagos con débito). Así, en vez de una categoría "Mixto" aparte,
+    // el monto (net) se reparte en cada medio REAL, proporcional a lo pagado con cada
+    // uno, y cada medio se cuenta UNA vez por pedido (si el pedido usó 2 medios distintos
+    // suma a los dos → el total de "pedidos" puede superar los pedidos reales).
+    const byMethod = new Map<string, number>();
+    for (const p of ppParts) {
+      const m = String(p.method || "").toLowerCase().trim();
+      if (m) byMethod.set(m, (byMethod.get(m) || 0) + (Number(p.amount) || 0));
+    }
+    const methodEntries = [...byMethod.entries()];
+    if (methodEntries.length) {
+      const partsTotal = methodEntries.reduce((s, [, a]) => s + a, 0) || 1;
+      let acc = 0;
+      methodEntries.forEach(([m, a], idx) => {
+        const portion = idx === methodEntries.length - 1 ? net - acc : Math.round((net * a) / partsTotal);
+        acc += portion;
+        addPm(m, portion);
+      });
+    } else {
+      // Sin partes (pago online web, o pedido viejo): método único.
+      addPm((pp?.method || rp?.webPayment?.method || "") as string, net);
     }
 
     // Venta por canal — clasificar por tipo: venta rapida, delivery, retiro, mesa.

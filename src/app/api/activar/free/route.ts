@@ -1,3 +1,4 @@
+import { firmaLinkPanel } from "@/lib/sesion";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -63,7 +64,7 @@ export async function POST(req: NextRequest) {
   const ownerEmail = restaurant.owner?.email;
   const ownerName = restaurant.owner?.name || ownerEmail?.split("@")[0] || "Hola";
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";
-  const panelLink = `${baseUrl}/api/panel/demo-auth?slug=${restaurant.slug}`;
+  const panelLink = `${baseUrl}/api/panel/demo-auth?slug=${restaurant.slug}&k=${await firmaLinkPanel(restaurant.slug!)}`;
   const qrLink = `${baseUrl}/qr/${restaurant.slug}`;
 
   // Send welcome email to owner with credentials

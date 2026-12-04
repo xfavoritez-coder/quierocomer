@@ -1,3 +1,4 @@
+import { firmaLinkPanel } from "@/lib/sesion";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
@@ -168,7 +169,7 @@ async function _weeklyEmailImpl(req: NextRequest) {
           topViewed,
           leastViewed,
           visitsByHour,
-          panelUrl: `https://quierocomer.com/api/panel/demo-auth?slug=${r.slug}`,
+          panelUrl: `https://quierocomer.com/api/panel/demo-auth?slug=${r.slug}&k=${await firmaLinkPanel(r.slug!)}`,
           slug: r.slug,
           isDemo: true,
           insight: demoInsight,
