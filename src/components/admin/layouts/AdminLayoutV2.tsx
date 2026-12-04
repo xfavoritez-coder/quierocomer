@@ -17,11 +17,15 @@ import { usePanelLang } from "@/lib/i18n/panel";
 import { setUiVersion } from "@/lib/admin/uiVersion";
 import AvisoDisenoNuevo from "@/components/v2/AvisoDisenoNuevo";
 import Recorrido, { abrirRecorrido } from "@/components/v2/Recorrido";
+import { VistaSucursalProvider, leerVista, guardarVista, type VistaSucursal } from "@/components/v2/vistaSucursal";
+import { ROL, rolDe } from "@/components/v2/usuarios/roles";
 
 interface Restaurant { id: string; name: string; slug: string; logoUrl?: string | null; plan?: string; hasToteat?: boolean; profileType?: string; branchName?: string | null }
 
 interface Props {
   name: string;
+  /** Correo de quien inició sesión (/api/panel/me). */
+  email?: string | null;
   restaurants: Restaurant[];
   selectedRestaurantId: string | null;
   setSelectedRestaurant: (id: string) => void;
@@ -62,6 +66,7 @@ const LABELS: Record<string, string> = {
   "/valoraciones": "Valoraciones",
   "/qr": "Código QR",
   "/ajustes": "Configuración",
+  "/menu-digital/reportes": "Reportes",
   "/pedir-online/pedidos": "Pedidos",
   "/pedir-online/clientes": "Clientes",
   "/pedir-online/valoraciones": "Valoraciones",
@@ -172,7 +177,9 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       // Encuestas es configuración: va como pestaña «Encuesta de satisfacción» en Configuración (?tab=encuesta).
       g("tienda", "Tienda online", Store, items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas")),
       // Multi-carta va aquí (dueño, dic 2026: «esa función es para el menú digital»); Valoraciones vive en Clientes › Satisfacción y reseñas.
-      g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)),
+      g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)
+        // Reportes del menú digital (página propia, al final del submenú).
+        .flatMap((i, k, xs) => k === xs.length - 1 ? [i, { label: "Reportes", href: `${base}/menu-digital/reportes` }] : [i])),
       g("whatsapp", "Pedidos WhatsApp", MessageCircle, items(by["ordering"])),
       g("app", "App", Smartphone, items(by["app"])),
     ]) },
@@ -201,7 +208,13 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
 
 const pathOf = (href: string) => href.split("?")[0];
 
-export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId, setSelectedRestaurant, logout, basePath = "/panel", activePlan, isDemo, hasLoyalty, role, children }: Props) {
+// Con «Todas las sucursales» o «Todas · {marca}» elegido arriba, casi todas las secciones muestran el aviso
+// «Esta sección se ve por sucursal». Estas se ven normal: el Punto de venta (tablero e historial ya saben
+// mostrar varias sucursales) y las secciones de la cuenta o que ya juntan sucursales (rutas relativas a /panel).
+const VEN_TODAS_EXACTO = ["/punto-de-venta", "/punto-de-venta/historial"];
+const VEN_TODAS = ["/configuracion/sucursales", "/perfil", "/usuarios", "/roles", "/suscripcion", "/ayuda"];
+
+export default function AdminLayoutV2({ name, email, restaurants, selectedRestaurantId, setSelectedRestaurant, logout, basePath = "/panel", activePlan, isDemo, hasLoyalty, role, children }: Props) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const tabActual = searchParams?.get("tab") || "";
@@ -272,11 +285,11 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
   // Punto de venta dentro de la app: ocupa todo el alto, sin la barra de arriba (el POS trae la suya).
   // «Pantalla completa» del POS esconde el menú. El POS avisa sus pedidos activos (contador ámbar del
   // menú) y los minutos de Delivery y Retiro (al lado de «Tiempos de entrega»).
-  const enPos = pathname === `${basePath}/punto-de-venta` || pathname.startsWith(`${basePath}/punto-de-venta/`);
+  const enPosRuta = pathname === `${basePath}/punto-de-venta` || pathname.startsWith(`${basePath}/punto-de-venta/`);
   const [foco, setFoco] = useState(false);
   const [posBadge, setPosBadge] = useState(0);
   const [posMin, setPosMin] = useState<{ delivery?: string; retiro?: string } | null>(null);
-  useEffect(() => { if (!enPos) { setFoco(false); setPosBadge(0); setPosMin(null); } }, [enPos]);
+  useEffect(() => { if (!enPosRuta) { setFoco(false); setPosBadge(0); setPosMin(null); } }, [enPosRuta]);
   useEffect(() => {
     const b = (e: Event) => setPosBadge(Number((e as CustomEvent<{ n?: number }>).detail?.n) || 0);
     const t = (e: Event) => setPosMin((e as CustomEvent<{ delivery?: string; retiro?: string }>).detail || null);
@@ -335,31 +348,95 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
   useEffect(() => setQi(0), [q]);
   const go = (href: string) => { setQ(null); if (href === "/pos") window.open("/pos", "_blank"); else router.push(href); };
 
-  // Selector de local
+  // Selector de sucursal (004 L114-117, prototipo `openBranch`).
   const [locOpen, setLocOpen] = useState(false);
   const locRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!locOpen) return;
-    const h = (e: MouseEvent) => { if (locRef.current && !locRef.current.contains(e.target as Node)) setLocOpen(false); };
-    document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h);
-  }, [locOpen]);
   const [meOpen, setMeOpen] = useState(false);
+  const meRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!locOpen && !meOpen) return;
+    const h = (e: MouseEvent) => {
+      if (locRef.current && !locRef.current.contains(e.target as Node)) setLocOpen(false);
+      if (meRef.current && !meRef.current.contains(e.target as Node)) setMeOpen(false);
+    };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { setLocOpen(false); setMeOpen(false); } };
+    document.addEventListener("mousedown", h); document.addEventListener("keydown", k);
+    return () => { document.removeEventListener("mousedown", h); document.removeEventListener("keydown", k); };
+  }, [locOpen, meOpen]);
   const multi = restaurants.length > 1;
-  // Debajo del nombre del local: la sucursal (Tienda online › Configuración) o, si no tiene, la comuna del local.
+  const puedeAgregar = role === "OWNER" || role === "ADMIN" || role === "SUPERADMIN";
+  // Con un solo local el selector solo sirve para «Agregar sucursal» (dueño y administrador).
+  const abreSelector = multi || puedeAgregar;
+  // Nombre de la sucursal (Tienda online › Configuración) o, si no tiene, la comuna del local.
   const lugar = (r: any): string => (r?.branchName || r?.commune || "").toString();
   // Marcas = mismo link de marca (brandSlug) o, si no tiene, mismo nombre (igual que Configuración › Sucursales y marcas).
   const marcas = useMemo(() => {
     const m = new Map<string, any[]>();
     for (const r of restaurants as any[]) { const k = r.brandSlug ? `b:${r.brandSlug}` : `n:${(r.name || "").trim().toLowerCase()}`; m.set(k, [...(m.get(k) || []), r]); }
-    return [...m.values()].map((rs) => [rs[0].name as string, rs] as [string, any[]]);
+    return [...m.entries()].map(([k, rs]) => ({ k, marca: rs[0].name as string, rs }));
   }, [restaurants]);
   const COLORES = ["#DE7C00", "#0F9D6E", "#7C3AED", "#3B82F6", "#BE185D", "#B45309"];
-  const colorDe = (r: any) => { const k = marcas.findIndex(([, rs]) => rs.some((x) => x.id === r?.id)); return COLORES[(k < 0 ? 0 : k) % COLORES.length]; };
-  // Lo que se ve bajo «QuieroComer»: la sucursal; si es un solo local sin sucursal, su nombre; con varias marcas, «Marca · Sucursal».
-  const etiqueta = (r: any): string => { if (!r) return "Local"; const l = lugar(r); if (!l) return r.name; return marcas.length > 1 ? `${r.name} · ${l}` : l; };
+  const colorDe = (r: any) => { const k = marcas.findIndex((m) => m.rs.some((x) => x.id === r?.id)); return COLORES[(k < 0 ? 0 : k) % COLORES.length]; };
+  // Lo que se ve bajo «QuieroComer» con una sucursal: su nombre (prototipo `headHtml`); si no tiene, el del local.
+  const etiqueta = (r: any): string => (r ? lugar(r) || r.name : "Local");
+
+  // Vista: una sucursal (la elegida, como siempre), «Todas · {marca}» o «Todas las sucursales».
+  // Las dos «Todas» se recuerdan en este navegador (qc_v2_vista) y valen solo si siguen calzando.
+  const [vistaRaw, setVistaRaw] = useState("");
+  useEffect(() => { setVistaRaw(leerVista()); }, []);
+  const vista = useMemo<VistaSucursal>(() => {
+    if (!multi) return { tipo: "una" };
+    if (vistaRaw === "todas") return { tipo: "todas", ids: restaurants.map((r) => r.id) };
+    if (vistaRaw.startsWith("marca:")) {
+      const m = marcas.find((x) => x.k === vistaRaw.slice(6));
+      if (m && m.rs.length > 1 && m.rs.some((r) => r.id === selected?.id)) return { tipo: "marca", marca: m.marca, ids: m.rs.map((r) => r.id) };
+    }
+    return { tipo: "una" };
+  }, [multi, vistaRaw, restaurants, marcas, selected?.id]);
+  const nombreVista = vista.tipo === "todas" ? "Todas las sucursales" : vista.tipo === "marca" ? `Todas · ${vista.marca}` : etiqueta(selected);
+  const colorVista = vista.tipo === "todas" ? "var(--dark)" : colorDe(selected);
+  const elegirTodas = () => { guardarVista("todas"); setVistaRaw("todas"); setLocOpen(false); };
+  const elegirMarca = (k: string, rs: any[]) => {
+    guardarVista(`marca:${k}`); setVistaRaw(`marca:${k}`); setLocOpen(false);
+    // La sucursal elegida queda dentro de la marca (el POS en «todas» parte de ella).
+    if (!rs.some((r) => r.id === selected?.id)) setSelectedRestaurant(rs[0].id);
+  };
+  const elegirSucursal = (id: string) => {
+    guardarVista(""); setVistaRaw(""); setLocOpen(false); setMeOpen(false);
+    if (id !== selected?.id) setSelectedRestaurant(id);
+  };
+
+  // Pedidos activos por sucursal (el número del selector). Se piden al abrirlo y cada 60 s mientras está
+  // abierto. Si la API falla, el selector se muestra sin números.
+  const [activos, setActivos] = useState<Record<string, number> | null>(null);
+  const idsKey = restaurants.map((r) => r.id).slice(0, 30).join(",");
+  useEffect(() => {
+    if (!locOpen || !idsKey) return;
+    let vivo = true;
+    const cargar = () => fetch(`/api/panel/sucursales/activos?ids=${encodeURIComponent(idsKey)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (vivo) setActivos(d?.activos && typeof d.activos === "object" && Object.keys(d.activos).length ? d.activos : null); })
+      .catch(() => { if (vivo) setActivos(null); });
+    cargar();
+    const iv = setInterval(cargar, 60_000);
+    return () => { vivo = false; clearInterval(iv); };
+  }, [locOpen, idsKey]);
+  const suma = (rs: { id: string }[]) => rs.reduce((n, r) => n + (Number(activos?.[r.id]) || 0), 0);
+  const Num = ({ n }: { n: number | undefined }) => (activos && typeof n === "number" ? <small className="v2-num">{n}</small> : null);
+
+  // «Esta sección se ve por sucursal»: en las vistas «Todas», salvo las secciones de VEN_TODAS(_EXACTO).
+  const rel = pathname.startsWith(basePath) ? pathname.slice(basePath.length) || "/" : pathname;
+  const porSucursal = vista.tipo !== "una" && !VEN_TODAS_EXACTO.includes(rel) && !VEN_TODAS.some((x) => rel === x || rel.startsWith(x + "/"));
+  // Con el aviso en vez del POS (Cocina, Tiempos o Configuración en «Todas»), la página se ve como cualquier otra.
+  const enPos = enPosRuta && !porSucursal;
 
   const ini = (s?: string) => (s || "?").split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-  const roleLabel = role === "OWNER" ? "Dueño" : role === "ADMIN" ? "Administrador" : role === "SUPERADMIN" ? "Superadmin" : "Equipo";
+  // Rol para mostrar: Cajero, Garzón, Cocina y Visor salen de las secciones de la persona en esta sucursal
+  // (igual que en Configuración › Usuarios, src/components/v2/usuarios/roles.ts).
+  const rolEquipo = role === "OWNER" || role === "ADMIN" || role === "SUPERADMIN" ? null
+    : ROL[rolDe({ role: "VIEWER", menuSections: Array.isArray(selected?.menuSections) ? selected.menuSections : null, posSections: Array.isArray(selected?.posSections) ? selected.posSections : null, isGarzon: !!selected?.isGarzon }).rol];
+  const roleLabel = role === "OWNER" ? "Dueño" : role === "ADMIN" ? "Administrador" : role === "SUPERADMIN" ? "Superadmin" : rolEquipo?.nombre || "Equipo";
+  const roleColor = role === "OWNER" || role === "SUPERADMIN" ? ROL.duena.color : role === "ADMIN" ? ROL.admin.color : rolEquipo?.color || ROL.duena.color;
 
   const Logo = ({ r, size = 32 }: { r: any; size?: number }) => r?.logoUrl
     ? <img src={r.logoUrl} alt="" className="v2-logo" style={{ width: size, height: size }} />
@@ -399,7 +476,7 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
       // Punto de venta: el grupo lleva al tablero; su submenú se ve mientras se está dentro.
       const [it, ...subs] = gr.items;
       const badge = gr.id === "pos" && posBadge > 0 ? String(posBadge) : gr.badge;
-      const mini = posMin?.delivery || posMin?.retiro ? `${posMin?.delivery || "—"}' · ${posMin?.retiro || "—"}'` : "";
+      const mini = posMin?.delivery || posMin?.retiro ? `${posMin?.delivery || "—"} · ${posMin?.retiro || "—"} min` : "";
       return (
         <>
           <Link data-tour={gr.id} className={`v2-it${activeHref === it.href ? " on" : isOn ? " grp-on" : ""}`} href={it.href}>
@@ -450,30 +527,50 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
           la sucursal elegida. Clic abre «Cambiar sucursal» agrupado por marca. El botón para esconder el menú solo
           aparece al pasar el mouse y tiene su propio espacio. */}
       <div className="v2-hdr" ref={locRef}>
-        <button className="v2-ws" onClick={() => multi && setLocOpen((o) => !o)} title={col && !mob ? `QuieroComer · ${etiqueta(selected)}` : multi ? "Cambiar sucursal" : undefined} style={multi ? undefined : { cursor: "default" }}>
+        <button className="v2-ws" onClick={() => abreSelector && setLocOpen((o) => !o)} title={col && !mob ? `QuieroComer · ${nombreVista}` : abreSelector ? "Cambiar sucursal" : undefined} style={abreSelector ? undefined : { cursor: "default" }} aria-expanded={abreSelector ? locOpen : undefined}>
           <img className="v2-q" src="/logo.png" alt="" />
           <span className="v2-ws-t"><b>QuieroComer</b>
-            <small><i className="v2-bdot" style={{ background: colorDe(selected) }} /><span>{etiqueta(selected)}</span>{multi && <ChevronDown className="i" />}</small>
+            <small><i className="v2-bdot" style={{ background: colorVista }} /><span>{nombreVista}</span>{abreSelector && <ChevronDown className="i" />}</small>
           </span>
         </button>
         <button className="v2-tg" onClick={toggleCol} title={col ? "Mostrar menú ([)" : "Esconder menú ([)"} aria-label={col ? "Mostrar menú" : "Esconder menú"}><PanelLeft /></button>
         <button className="v2-x" onClick={() => setMob(false)} aria-label="Cerrar menú"><X /></button>
         {locOpen && (
+          // Prototipo `openBranch`: Todas, por marca «Todas {marca}» (si tiene más de una) y cada sucursal
+          // con el color de su marca, sus pedidos activos y ✓ en la elegida; «Agregar sucursal» y la nota.
           <div className="v2-pop v2-locs">
             <div className="v2-pt">Cambiar sucursal</div>
-            {marcas.map(([marca, rs]) => (
-              <div key={marca}>
-                {marcas.length > 1 || rs.length > 1 ? <div className="v2-pg">{marca}</div> : null}
-                {rs.map((r) => (
-                  <button key={r.id} className={`v2-popi${r.id === selected?.id ? " on" : ""}`} style={{ paddingLeft: 20 }} onClick={() => { setSelectedRestaurant(r.id); setLocOpen(false); }}>
-                    <i className="v2-bdot" style={{ background: colorDe(r) }} /><span>{lugar(r) || r.name}</span>
-                    {r.id === selected?.id && <Check className="ck" />}
-                  </button>
-                ))}
-              </div>
-            ))}
-            <div className="v2-pfoot"><Link className="v2-popi" href={`${basePath}/configuracion/sucursales`} onClick={() => setLocOpen(false)}><Plus className="i" />Agregar sucursal</Link></div>
-            <p className="v2-pnote">Cambia toda la app.</p>
+            {multi && (
+              <button className={`v2-popi${vista.tipo === "todas" ? " on" : ""}`} onClick={elegirTodas}>
+                <Store className="i" /><span>Todas las sucursales</span><Num n={activos ? suma(restaurants) : undefined} />
+                {vista.tipo === "todas" && <Check className="ck" />}
+              </button>
+            )}
+            {marcas.map(({ k, marca, rs }) => {
+              const marcaOn = vista.tipo === "marca" && rs.some((r) => r.id === selected?.id);
+              return (
+                <div key={k}>
+                  <div className="v2-pg">{marca}</div>
+                  {rs.length > 1 && (
+                    <button className={`v2-popi${marcaOn ? " on" : ""}`} onClick={() => elegirMarca(k, rs)}>
+                      <span>Todas {marca}</span><Num n={activos ? suma(rs) : undefined} />
+                      {marcaOn && <Check className="ck" />}
+                    </button>
+                  )}
+                  {rs.map((r) => {
+                    const on = vista.tipo === "una" && r.id === selected?.id;
+                    return (
+                      <button key={r.id} className={`v2-popi${on ? " on" : ""}`} style={{ paddingLeft: 20 }} onClick={() => elegirSucursal(r.id)}>
+                        <i className="v2-bdot" style={{ background: colorDe(r) }} /><span>{lugar(r) || r.name}</span><Num n={activos?.[r.id]} />
+                        {on && <Check className="ck" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+            {puedeAgregar && <div className="v2-pfoot"><Link className="v2-popi" href={`${basePath}/configuracion/sucursales`} onClick={() => setLocOpen(false)}><Plus className="i" />Agregar sucursal</Link></div>}
+            <p className="v2-pnote">{multi ? "El número son los pedidos activos. Cambia toda la app." : "Cambia toda la app."}</p>
           </div>
         )}
       </div>
@@ -491,19 +588,29 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
         ))}
         <div className="v2-blk v2-bottom">{bottom.map((gr) => <GroupRow key={gr.id} gr={gr} />)}</div>
       </nav>
-      <div className="v2-foot">
-        <button className="v2-me" onClick={() => setMeOpen((o) => !o)}>
-          <span className="v2-av">{ini(name)}</span>
+      <div className="v2-foot" ref={meRef}>
+        <button className="v2-me" onClick={() => setMeOpen((o) => !o)} title="Tu usuario" aria-expanded={meOpen}>
+          <span className="v2-av" style={{ background: roleColor }}>{ini(name)}</span>
           <span className="v2-me-t"><b>{name}</b><small>{roleLabel}</small></span>
           <ChevronDown className="i" />
         </button>
         {meOpen && (
+          // Prototipo `openMe`: arriba quién es (nombre, correo, rol · sucursal), Mi perfil, Recorrido y, abajo,
+          // Cerrar sesión en rojo. «Ver mi página» y «Volver al diseño anterior» se quedan entre medio.
           <div className="v2-pop v2-mepop">
-            <Link className="v2-popi" href={`${basePath}/perfil`}><User className="i" />Mi perfil</Link>
+            <div className="v2-cur">
+              <span className="v2-av" style={{ background: roleColor, width: 36, height: 36, fontSize: 12.5 }}>{ini(name)}</span>
+              <div>
+                <b>{name}</b>
+                {email && <small title={email}>{email}</small>}
+                <small>{roleLabel} · {nombreVista}</small>
+              </div>
+            </div>
+            <Link className="v2-popi" href={`${basePath}/perfil`} onClick={() => setMeOpen(false)}><User className="i" />Mi perfil</Link>
             <button className="v2-popi" onClick={() => { setMeOpen(false); abrirRecorrido(); }}><Play className="i" />Recorrido por la app</button>
-            {selected?.slug && <a className="v2-popi" href={`https://quierocomer.com/${selected.slug}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="i" />Ver mi página</a>}
+            {selected?.slug && <a className="v2-popi" href={`https://quierocomer.com/${selected.slug}`} target="_blank" rel="noopener noreferrer" onClick={() => setMeOpen(false)}><ExternalLink className="i" />Ver mi página</a>}
             <button className="v2-popi" onClick={() => { setUiVersion("v1"); window.location.reload(); }}><Undo2 className="i" />Volver al diseño anterior</button>
-            <button className="v2-popi v2-red" onClick={logout}><LogOut className="i" />Cerrar sesión</button>
+            <div className="v2-pfoot"><button className="v2-popi v2-red" onClick={logout}><LogOut className="i" />Cerrar sesión</button></div>
           </div>
         )}
       </div>
@@ -524,7 +631,27 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
               : <b>{activeGroup?.label || LABELS[pathname.slice(basePath.length)] || "Inicio"}</b>}
           </div>
         </header>
-        <main className="v2-content">{children}</main>
+        <main className="v2-content">
+          <VistaSucursalProvider value={vista}>
+            {porSucursal ? (
+              // Vista «Todas»: esta sección es de una sucursal. Se elige aquí (o arriba en el menú).
+              <div className="v2-porsuc">
+                <span className="v2-porsuc-i"><Store /></span>
+                <h2>Esta sección se ve por sucursal</h2>
+                <p>Estás viendo <b>{nombreVista}</b>. Elige una sucursal para ver {activeItem && activeGroup && activeGroup.items.length > 1 ? `${activeGroup.label} › ${activeItem.label}` : activeGroup?.label || "esta sección"}.</p>
+                <div className="v2-porsuc-l">
+                  {restaurants.filter((r) => "ids" in vista && vista.ids.includes(r.id)).map((r: any) => (
+                    <button key={r.id} onClick={() => elegirSucursal(r.id)}>
+                      <i className="v2-bdot" style={{ background: colorDe(r) }} />
+                      <span>{lugar(r) || r.name}{vista.tipo === "todas" && marcas.length > 1 && <small>{r.name}</small>}</span>
+                      <ChevronRight className="i" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : children}
+          </VistaSucursalProvider>
+        </main>
       </div>
 
       {q !== null && (
@@ -576,6 +703,24 @@ const CSS = `
 .v2-pt{font-size:12px;font-weight:700;color:var(--mute);padding:6px 9px 4px}
 .v2-pg{font-size:11.5px;font-weight:700;color:var(--mute);padding:8px 9px 2px}
 .v2-popi.on{color:var(--ink)!important;font-weight:600}
+.v2-popi .v2-num{margin-left:auto;font:700 11px 'IBM Plex Mono',ui-monospace,monospace;color:var(--mute);flex:none}
+.v2-popi .v2-num+.ck{margin-left:6px}.v2-popi span+.ck{margin-left:auto}
+.v2-locs{max-height:min(80vh,560px);overflow-y:auto;right:auto;min-width:232px;width:max-content;max-width:min(360px,calc(100vw - 20px))}
+.v2-locs .v2-popi.on{background:#FFF4DE}
+.v2-cur{display:flex;align-items:center;gap:10px;padding:8px 9px 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.v2-cur>div{min-width:0}.v2-cur b{display:block;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v2-cur small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v2-cur small:last-child{white-space:normal}
+.v2-porsuc{max-width:460px;margin:8vh auto 0;text-align:center;padding:0 4px}
+.v2-porsuc-i{width:48px;height:48px;border-radius:14px;background:var(--amber-tint2);color:var(--amber-press);display:inline-grid;place-items:center;margin-bottom:14px}
+.v2-porsuc-i svg{width:22px;height:22px}
+.v2-porsuc h2{font-size:19px;font-weight:800;letter-spacing:-.01em;margin:0 0 6px;color:var(--ink)}
+.v2-porsuc p{margin:0 0 18px;color:var(--ink2);font-size:14px;line-height:1.5}.v2-porsuc p b{color:var(--ink)}
+.v2-porsuc-l{display:flex;flex-direction:column;gap:8px;text-align:left}
+.v2-porsuc-l button{text-align:left;display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border:1px solid var(--line)!important;background:#fff!important;border-radius:12px;font-weight:600;color:var(--ink)!important}
+.v2-porsuc-l button:hover{border-color:#E9A548!important;background:var(--amber-tint2)!important}
+.v2-porsuc-l button>span{flex:1;min-width:0}.v2-porsuc-l small{display:block;font-weight:500;font-size:12px;color:var(--mute)}
+.v2-porsuc-l .i{color:var(--mute)}
 .v2-pfoot{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
 .v2-pnote{margin:6px 9px 2px;color:var(--mute);font-size:12px}
 .v2-sec{display:flex;align-items:center;gap:4px;width:100%;font-size:11.5px!important;font-weight:600;color:var(--mute)!important;padding:8px 9px 4px;text-align:left;border-radius:6px}
@@ -587,12 +732,12 @@ const CSS = `
 .v2-side.col{width:68px}
 .v2-side.col .v2-hdr{flex-direction:column;padding:12px 6px 4px;gap:6px}.v2-side.col .v2-x,.v2-side.col .v2-ws-t{display:none}
 .v2-side.col .v2-ws{justify-content:center;padding:4px;flex:none}
-.v2-side.col .v2-locs{width:240px;right:auto;left:10px}
+.v2-side.col .v2-locs{width:260px;right:auto;left:calc(100% - 4px);top:8px}
 .v2-side.col .v2-srch{justify-content:center;margin:4px 10px 8px;padding:8px}.v2-side.col .v2-srch span,.v2-side.col .v2-srch kbd{display:none}
 .v2-side.col .v2-nav{padding:0 10px 10px}
 .v2-it.v2-ic{justify-content:center;padding:9px}
 .v2-side.col .v2-me{justify-content:center;padding:6px}.v2-side.col .v2-me-t,.v2-side.col .v2-me>.i{display:none}
-.v2-side.col .v2-mepop{width:220px;right:auto}
+.v2-side.col .v2-mepop{width:260px;right:auto;left:calc(100% - 4px);bottom:8px}
 .v2-ws{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:10px;text-align:left}
 .v2-ws:hover{background:var(--hover)}
 .v2-logo{border-radius:9px;object-fit:cover;flex:none}
@@ -668,7 +813,7 @@ const CSS = `
  .v2-side{position:fixed;left:0;top:0;bottom:0;height:auto;width:272px;transform:translateX(-102%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.2)}
  .v2-side.mob{transform:none}
  .v2-x{display:block}
- .v2-tg{display:none}
+ .v2-tg,.v2-hdr:hover .v2-tg{display:none}
  .v2-burger{display:grid}
  .v2-top{padding:0 12px}
  .v2-content{padding:18px 16px 40px}

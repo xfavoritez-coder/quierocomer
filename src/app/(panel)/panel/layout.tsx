@@ -802,7 +802,7 @@ function PlanModal({ plan, restaurantId, initialTab, renewMode, context, onClose
 function PanelLayoutInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { t } = usePanelLang();
-  const { name, loading, error, logout, restaurants, selectedRestaurantId, setSelectedRestaurant, role, mustChangePassword, clearMustChangePassword, activePlan, seenFeatures, markFeatureSeen } = usePanelSession();
+  const { name, email, loading, error, logout, restaurants, selectedRestaurantId, setSelectedRestaurant, role, mustChangePassword, clearMustChangePassword, activePlan, seenFeatures, markFeatureSeen } = usePanelSession();
   // Diseño nuevo (004) detrás de interruptor: por defecto sigue el actual.
   const uiVersion = useUiVersion();
   const [planModalOpen, setPlanModalOpen] = useState(false);
@@ -1026,6 +1026,7 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
       <SessionContext.Provider value={ctxValue}>
         <AdminLayoutV2
           name={name}
+          email={email}
           restaurants={restaurants}
           selectedRestaurantId={selectedRestaurantId}
           setSelectedRestaurant={setSelectedRestaurant}

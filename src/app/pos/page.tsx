@@ -231,8 +231,11 @@ export default function PosHomePage() {
   // escribieran al local equivocado → "No autorizado" (assertOwnership falla por
   // dueño distinto). Si no pertenece, se cae a la sucursal primaria.
   const branchIsValid = branchMode === 'todas' || (!!branchMode && restaurants.some(r => r.id === branchMode))
-  // Embebido: la sucursal es siempre la elegida en el menú lateral de la app.
-  const effectiveBranchMode = embedded ? restaurantId : (branchIsValid ? branchMode : restaurantId)
+  // Embebido: la sucursal es siempre la elegida en el menú lateral de la app. Si en el menú se eligió
+  // «Todas las sucursales» o «Todas · {marca}», el POS usa su modo 'todas' con esas sucursales
+  // (embed.todas). En /pos (sin embed) nada de esto aplica.
+  const embedTodas = embed?.todas && embed.todas.length > 1 ? embed.todas : null
+  const effectiveBranchMode = embedded ? (embedTodas ? 'todas' : restaurantId) : (branchIsValid ? branchMode : restaurantId)
   // Limpia el localStorage si quedó una sucursal de otra sesión/dueño.
   useEffect(() => {
     if (embedded) return
@@ -244,10 +247,12 @@ export default function PosHomePage() {
   }, [restaurants, branchMode, embedded])
   // brandSiblings: restaurantes de la misma marca que el seleccionado (por brandSlug)
   const brandSiblings = useMemo(() => {
+    // Embebido en «Todas»: las sucursales de la vista elegida en el menú (pueden ser de varias marcas).
+    if (embedTodas) return restaurants.filter(r => embedTodas.includes(r.id))
     const current = restaurants.find(r => r.id === restaurantId)
     if (!current?.brandSlug) return restaurants.filter(r => r.id === restaurantId)
     return restaurants.filter(r => r.brandSlug === current.brandSlug)
-  }, [restaurants, restaurantId])
+  }, [restaurants, restaurantId, embedTodas])
   // allBranches: only populated when "todas" is active and there are 2+ branches of the same brand
   const allBranches = useMemo(
     () => effectiveBranchMode === 'todas' && brandSiblings.length > 1 ? brandSiblings : undefined,
@@ -787,7 +792,8 @@ export default function PosHomePage() {
           logo ni selector de sucursal; la hamburguesa abre el menú lateral en celular). ── */}
       {embed && (
         <>
-          {!mesasOnly && canSeePosSection('tiempos', posSections, isOwner) && (
+          {/* En «Todas» no hay franja: los tiempos son de cada sucursal. */}
+          {!mesasOnly && !embedTodas && canSeePosSection('tiempos', posSections, isOwner) && (
             <PosTiemposStrip
               restaurantId={restaurantId}
               sucursal={restaurant?.branchName || restaurant?.name || 'tu local'}

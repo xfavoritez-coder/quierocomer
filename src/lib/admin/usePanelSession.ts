@@ -21,6 +21,8 @@ interface PanelRestaurant {
 export interface PanelSession {
   role: string;
   name: string;
+  /** Correo de quien inició sesión (null en el demo). */
+  email: string | null;
   restaurants: PanelRestaurant[];
   selectedRestaurantId: string | null;
   teamMember: boolean;
@@ -36,6 +38,7 @@ const SELECTED_KEY = "panel_selected_restaurant";
 let _session: PanelSession = {
   role: "OWNER",
   name: "",
+  email: null,
   restaurants: [],
   selectedRestaurantId: null,
   teamMember: false,
@@ -75,6 +78,7 @@ function fetchSession() {
       _session = {
         role: data.role,
         name: data.name,
+        email: typeof data.email === "string" ? data.email : null,
         restaurants: data.restaurants,
         selectedRestaurantId: validSaved ? savedId : (data.selectedRestaurantId || data.restaurants[0]?.id || null),
         teamMember: data.teamMember || false,
@@ -97,6 +101,7 @@ export function resetPanelSession() {
   _session = {
     role: "OWNER",
     name: "",
+    email: null,
     restaurants: [],
     selectedRestaurantId: null,
     teamMember: false,
@@ -143,6 +148,7 @@ export function usePanelSession() {
     _session = {
       role: "OWNER",
       name: "",
+      email: null,
       restaurants: [],
       selectedRestaurantId: null,
       teamMember: false,

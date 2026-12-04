@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
           status: "ACTIVE",
           ...(ownerId ? { restaurant: { ownerId } } : { restaurantId: member.restaurantId }),
         },
-        select: { role: true, menuSections: true, posSections: true, restaurant: { select: { id: true, name: true, slug: true, logoUrl: true, commune: true, qrToken: true, plan: true, subscriptionStatus: true, toteatApiToken: true, isDemo: true, multiMenuEnabled: true, controlEnabled: true, financialEnabled: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true, reviewReward: true, profileType: true, ecommerceEnabled: true, bodegaEnabled: true, centroPedidosEnabled: true, posEnabled: true, appEnabled: true, orderingNavHidden: true, viewerSections: true, ecommerceStoreConfig: true } } },
+        select: { role: true, menuSections: true, posSections: true, isGarzon: true, restaurant: { select: { id: true, name: true, slug: true, logoUrl: true, commune: true, qrToken: true, plan: true, subscriptionStatus: true, toteatApiToken: true, isDemo: true, multiMenuEnabled: true, controlEnabled: true, financialEnabled: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true, reviewReward: true, profileType: true, ecommerceEnabled: true, bodegaEnabled: true, centroPedidosEnabled: true, posEnabled: true, appEnabled: true, orderingNavHidden: true, viewerSections: true, ecommerceStoreConfig: true } } },
         orderBy: { restaurant: { createdAt: "asc" } },
       });
 
@@ -73,12 +73,14 @@ export async function GET(req: NextRequest) {
             : null;
           // Secciones del POS visibles para este usuario (null = todas).
           const memberPos = Array.isArray(s.posSections) ? (s.posSections as string[]) : null;
-          return { ...rest, menuSections: memberSections, posSections: memberPos, branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null, fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null, faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null, hasToteat: !!toteatApiToken, isDemo: !!isDemo, hasControl: !!controlEnabled, hasFinancial: true, finanzasOn: !!financialEnabled };
+          return { ...rest, menuSections: memberSections, posSections: memberPos, isGarzon: !!s.isGarzon, branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null, fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null, faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null, hasToteat: !!toteatApiToken, isDemo: !!isDemo, hasControl: !!controlEnabled, hasFinancial: true, finanzasOn: !!financialEnabled };
         });
 
       return NextResponse.json({
         role: member.role,
         name: member.name,
+        // Correo de la persona (es su usuario para entrar): se muestra en el menú de usuario del diseño nuevo.
+        email: member.email,
         restaurants,
         selectedRestaurantId: member.restaurantId,
         teamMember: true,
@@ -117,6 +119,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       role: owner.role,
       name: owner.name,
+      email: owner.email,
       restaurants,
       selectedRestaurantId: restaurants[0]?.id || null,
       mustChangePassword: owner.mustChangePassword,

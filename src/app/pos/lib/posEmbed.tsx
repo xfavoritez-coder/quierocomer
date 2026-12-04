@@ -24,6 +24,11 @@ export interface PosEmbed {
   /** ?seccion= de Configuración (impresion | pedidos | sonido | mesas). */
   seccion: string | null
   tiempo: PosTiempo | null
+  /**
+   * Sucursales en vista cuando en el menú se eligió «Todas las sucursales» o «Todas · {marca}»
+   * (ids; incluye la sucursal elegida). null = una sola sucursal. Con 2 o más, el POS usa su modo 'todas'.
+   */
+  todas?: string[] | null
   /** Navega dentro de la app (router de Next). replace = no suma al historial. */
   go: (url: string, replace?: boolean) => void
 }

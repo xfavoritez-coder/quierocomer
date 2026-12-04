@@ -8,6 +8,8 @@
 // Sesión: el POS siempre usó la sesión del panel (/pos/login entra con /api/panel/login y el POS lee
 // /api/panel/me), así que aquí funciona con la misma cookie, sin relajar nada.
 // Sucursal: la elige el selector del menú; al cambiarla se vuelve a montar el POS con la nueva.
+// «Todas las sucursales» / «Todas · {marca}» del menú pasan como `todas` (ids) y el POS usa su modo
+// 'todas' de siempre: muestra la sucursal de cada pedido, Mesas pasa a resumen y no hay «Nuevo pedido».
 //
 // Estilos: los tokens del POS (que en /pos van en :root) se definen SOLO en `.pos-embed`, así no
 // cambian el resto del panel. pos.css solo tiene clases `.pos-*`, por eso se puede cargar aquí.
@@ -18,6 +20,7 @@ import PosOrderSound from "@/app/pos/components/PosOrderSound";
 import { PosEmbedProvider, type PosEmbed, type PosSub, type PosTiempo, type PosVista } from "@/app/pos/lib/posEmbed";
 import { resetPosRestaurant } from "@/app/pos/lib/usePosRestaurant";
 import { useSessionContext } from "@/lib/admin/SessionContext";
+import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import "@/app/pos/pos.css";
 
 const PANEL = "/panel";
@@ -30,6 +33,9 @@ export default function PosEmbebido() {
   const router = useRouter();
   const session = useSessionContext();
   const sel = session?.selectedRestaurantId || null;
+  const vistaSuc = useVistaSucursal();
+  const idsVista = vistaSuc.tipo === "una" ? "" : vistaSuc.ids.join(",");
+  const todas = useMemo(() => (idsVista ? idsVista.split(",") : null), [idsVista]);
 
   // Monta el POS recién cuando su estado quedó apuntando a la sucursal del menú (y lo vuelve a
   // montar si se cambia de sucursal en el menú lateral).
@@ -51,13 +57,13 @@ export default function PosEmbebido() {
   const t = sp?.get("tiempo");
   const tiempo: PosTiempo | null = t === "delivery" || t === "retiro" || t === "motoristas" ? t : null;
   const seccion = sp?.get("seccion") || null;
-  const embed = useMemo<PosEmbed>(() => ({ panel: PANEL, base: BASE, sub, vista, seccion, tiempo, go }), [sub, vista, seccion, tiempo, go]);
+  const embed = useMemo<PosEmbed>(() => ({ panel: PANEL, base: BASE, sub, vista, seccion, tiempo, todas, go }), [sub, vista, seccion, tiempo, todas, go]);
 
   return (
     <div className="pos-embed">
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" precedence="default" />
       {montado && montado === sel && (
-        <PosEmbedProvider value={embed} key={montado}>
+        <PosEmbedProvider value={embed} key={`${montado}|${idsVista}`}>
           {/* Sonido de pedido nuevo: igual que en el POS de siempre (lo monta su layout). */}
           <PosOrderSound />
           <PosHomePage />
