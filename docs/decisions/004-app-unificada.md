@@ -216,6 +216,69 @@ a la ficha del cliente.
   p. ej. webhook de Resend/inbound), separar encuesta y cupón con sus propios enviado/abierto/usado, y medir lo
   comprado después de recuperado (no solo el primer pedido). Arreglar que Recuperación ignora el multisucursal.
 
+## Mi carta: diseño aprobado para construir TAL CUAL (pantalla Productos)
+Capturas: `mi-carta-{escritorio,celular}.png`, `mi-carta-seleccion-*.png`, `mi-carta-editar-producto-*.png`.
+Reemplaza lo anterior de «Mi carta por canal» y «Mi carta: ajustes» donde choque (6 columnas de interruptores verdes,
+fila «Ver: …» de canales, menú «Acciones masivas», «Categoría: Todas» como menú desplegable).
+
+**Nada de lo que hace hoy la carta se pierde** (inventario de `menusPage.tsx` y `PosCartaPanel.tsx`): foto(s) y
+«foto referencial», nombre, descripción, categoría, código, precio, precio oferta, precio Uber Eats, características
+(vegano, vegetariano, sin gluten, picante, recomendado, nuevo, destacado), ingredientes y alérgenos (detectados por
+ingrediente), modificadores, «sugerir con este plato», traducciones automáticas (inglés y portugués), costo y
+margen, ocultar, duplicar, eliminar, ordenar, acciones masivas (mostrar, ocultar, cambiar categoría, marcar o quitar
+característica, cambiar dieta, eliminar), importar carta, agotado «solo hoy» o indefinido del POS, buscar por código.
+
+**Cabecera**: «Mi carta» y debajo un resumen: «7 productos · 6 categorías · **2 agotados**» (el número de agotados
+es un link que filtra los agotados). A la derecha: «Importar carta» (secundario, abre «Sube fotos o PDF de tu carta,
+o pega el link») y **«+ Nuevo producto»** (ámbar). En celular se esconde «· 6 categorías» y el botón dice «+ Nuevo».
+
+**Barra de filtros (una línea)**: buscador «Buscar producto o código» que se estira · «Estado: Todos ▾» (Todos,
+Agotados, Ocultos en todos los canales) · «Ordenar: Categoría ▾» (tu orden, A→Z, precio ↑, precio ↓, último
+modificado). En celular: buscador «Buscar producto» · botón de filtros (ícono, con punto ámbar si hay filtro activo;
+abre una hoja con Estado y Ordenar) · «Seleccionar» (cambia a «Listo»).
+
+**Categorías como pastillas** debajo, con su número («Todas 7 · Bowls 2 · Burgers 1…»); la elegida va con borde
+ámbar. En celular se deslizan hacia el lado. Si hay un filtro activo se muestra «Mostrando: Agotados · Quitar
+filtro ✕». Sin resultados: «No hay productos con este filtro».
+
+**Escritorio: tabla agrupada por categoría** (fila gris con el nombre en mayúsculas y cuántos tiene). Columnas:
+casilla · **Producto** (foto 40px, nombre, y debajo sus características como etiquetas chicas; «Recomendado» y
+«Nuevo» en ámbar) · **Precio** (chip con borde punteado; si tiene oferta: precio normal tachado + precio oferta;
+clic abre el editor) · **Estado** · **Se ve en** · botón «⋯» (Editar, Duplicar, Eliminar).
+- **Se ve en**: una etiqueta chica por canal activo del local (Menú · Tienda · WhatsApp · POS · Uber · PedidosYa).
+  Visible = verde suave; oculto = gris punteado y tachado. **Clic en la etiqueta la prende o apaga** (con aviso
+  «Bowl Raíz: oculto en PedidosYa»). Reemplaza las 6 columnas de interruptores.
+- **Estado** (pastilla con flecha): **Disponible** (punto verde) · **Agotado hoy** (ámbar, vuelve solo al abrir
+  mañana) · **Agotado** (rojo, hasta que lo repongas). Clic abre un menú con las 3 opciones y su explicación. Viene
+  del POS («Solo hoy» / «Agotar» / «Reponer») y aplica a todos los canales.
+- Casilla en el título: selecciona todos los visibles (si hay algunos, muestra «–»). Fila seleccionada en crema.
+
+**Celular: tarjetas por categoría** (sin tabla): foto 52px · nombre · precio (con oferta tachada si aplica) · «6 de 6
+canales» · etiquetas · pastilla de estado a la derecha (sin flecha). Tocar la tarjeta abre el editor. Con
+«Seleccionar» aparece la casilla a la izquierda y tocar la tarjeta la marca.
+
+**Barra de selección** (al marcar 1 o más): blanca, borde ámbar a la izquierda, «2 seleccionados» y acciones:
+Mostrar en… · Ocultar en… (elige el canal) · Cambiar categoría · Característica · Agotar (por hoy) · Eliminar (rojo,
+pide confirmación) · ✕ para quitar la selección. En escritorio queda pegada abajo de la tabla; en celular fija abajo
+de la pantalla a todo el ancho, con las acciones deslizables.
+
+**Editor de producto**: panel que entra desde la derecha (en celular pantalla completa), con título del producto,
+✕, y abajo fijos «Cancelar» y «Guardar» («Crear producto» si es nuevo). Secciones en orden:
+1. Foto (84px) · «Cambiar foto» · casilla «Foto referencial» · «Hasta 5 fotos. La primera es la principal.»
+2. Nombre · Descripción · Categoría | Código (opcional).
+3. **Precio**: Precio | Precio oferta (opcional) · recuadro «Precio distinto en apps de delivery»: Uber Eats |
+   PedidosYa · «Costo según tus recetas $2.760 · MARGEN 69%» (de Inventario).
+4. **Dónde se ve**: un interruptor por canal activo (dos columnas; una en celular).
+5. **Características**: pastillas para marcar · «Se muestran como íconos en tu tienda y en el menú digital».
+6. **Ingredientes y alérgenos**: una línea por ingrediente + pastillas de alérgenos (detecta «Sésamo: por el tahini»).
+7. **Modificadores**: los grupos que tiene (obligatorio/opcional, n opciones) + «Agregar modificador».
+8. **Sugerir con este plato**: productos sugeridos + «Agregar» («¿Lo acompañas con…?» al pedir online).
+9. **Traducciones**: Inglés y Portugués, «Automática · al día» (se generan al guardar).
+10. Duplicar · Eliminar producto (rojo).
+
+**Cuenta nueva**: los 5 productos de ejemplo se ven aquí con la franja «Estos son datos de ejemplo… Borrar
+ejemplos» arriba (ya definida).
+
 ## Mi carta: ajustes
 - La barra de herramientas va en **una sola línea**: buscador, categoría, «Acciones masivas», «Nuevo producto»
   (a la derecha, nunca en segunda línea). Los filtros por canal van en una línea aparte debajo («Ver: …»).
