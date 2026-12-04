@@ -160,7 +160,8 @@ export default function ExportarCarta({ restaurant, categories, categoryTranslat
     return () => ro.disconnect();
   }, [sections, incluirFotos, tema]);
 
-  const isTrial = !isPaid;
+  // Ya no hay planes que bloqueen la carta imprimible (dueño, dic 2026): todos pueden exportarla.
+  const isTrial = false;
 
   const handlePrint = () => {
     if (!sheetRef.current) return;
@@ -349,9 +350,9 @@ export default function ExportarCarta({ restaurant, categories, categoryTranslat
                 style={{
                   width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
                   padding: "11px 18px", borderRadius: 10, cursor: "pointer",
-                  background: GOLD, border: "none",
+                  background: "#FEAC01", border: "none",
                   fontFamily: F, fontSize: "0.88rem", fontWeight: 700,
-                  color: "#0a0a0a",
+                  color: "#fff",
                 }}>
                 <Printer size={16} />
                 Guardar como PDF

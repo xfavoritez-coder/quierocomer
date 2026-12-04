@@ -60,11 +60,11 @@ const LABELS: Record<string, string> = {
   "/menus?tab=multimenu": "Multi-carta",
   "/anuncios": "Anuncios",
   "/control": "Control",
-  "/exportar": "Exportar carta",
+  "/exportar": "Exportar PDF",
   "/garzon": "Llamar al garzón",
   "/gestion-fila": "Fila de espera",
   "/valoraciones": "Valoraciones",
-  "/qr": "Código QR",
+  "/qr": "Generar QR",
   "/ajustes": "Configuración",
   "/menu-digital/reportes": "Reportes",
   "/pedir-online/pedidos": "Pedidos",
@@ -152,6 +152,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
   const has = (s: NavSection | undefined, r: string) => !!s?.items.some((i) => rel(i.href) === r);
   const clean = (xs: (V2Group | null)[]) => xs.filter(Boolean) as V2Group[];
 
+  // «Control» (costos y márgenes) va en Bodega (dueño, dic 2026); si el local no tiene Bodega, sigue en Menú digital.
+  const bodegaTieneControl = !!by["bodega"]?.items.length && !locked["inventario"] && has(carta, "/control");
   const blocks: V2Block[] = [
     { groups: clean([
       g("inicio", "Inicio", Home, items(by["dashboard"])),
@@ -180,7 +182,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       // Encuestas es configuración: va como pestaña «Encuesta de satisfacción» en Configuración (?tab=encuesta).
       g("tienda", "Tienda online", Store, items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas")),
       // Multi-carta va aquí (dueño, dic 2026: «esa función es para el menú digital»); Valoraciones vive en Clientes › Satisfacción y reseñas.
-      g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)
+      g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r) && !(r === "/control" && bodegaTieneControl)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)
         // Reportes del menú digital (página propia, al final del submenú).
         .flatMap((i, k, xs) => k === xs.length - 1 ? [i, { label: "Reportes", href: `${base}/menu-digital/reportes` }] : [i])),
       g("whatsapp", "Pedidos WhatsApp", MessageCircle, items(by["ordering"])),
@@ -193,7 +195,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
     { sec: "Gestión", groups: clean([
       // Mermas es nueva (004 · v61): solo existe en el menú nuevo, después de Conteo físico.
       // «Bodega» (dueño, dic 2026): el clic abre la bodega (stock) y debajo van sus partes.
-      g("inventario", "Bodega", Package, items(by["bodega"]).flatMap((i) => i.href === `${base}/bodega` ? [i, { label: "Recetas", href: `${base}/bodega/recetas` }] : i.href === `${base}/bodega/conteo` ? [i, { label: "Mermas", href: `${base}/bodega/mermas` }] : [i]), undefined, true),
+      g("inventario", "Bodega", Package, [...items(by["bodega"]), ...(bodegaTieneControl ? items(carta, (r) => r === "/control") : [])].flatMap((i) => i.href === `${base}/bodega` ? [i, { label: "Recetas", href: `${base}/bodega/recetas` }] : i.href === `${base}/bodega/conteo` ? [i, { label: "Mermas", href: `${base}/bodega/mermas` }] : [i]), undefined, true),
       g("finanzas", "Finanzas", TrendingUp, items(by["administracion"])),
       g("masmod", "Más módulos", Plus, masModulos ? [{ label: "Más módulos", href: `${base}/mas-modulos` }] : []),
     ]) },
