@@ -94,6 +94,7 @@ const LABELS: Record<string, string> = {
   "/notificaciones": "Notificaciones",
   "/integraciones": "Integraciones",
   "/integraciones/toteat": "Integraciones",
+  "/caja-y-turnos": "Caja y turnos",
   "/configuracion/horarios": "Horarios",
   "/configuracion/sucursales": "Sucursales y marcas",
   "/configuracion/pagos": "Métodos de pago",
@@ -140,7 +141,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       g("reportes", "Reportes", BarChart3, has(carta, "/analytics") ? [{ label: "Reportes", href: `${base}/analytics` }] : []),
     ]) },
     { sec: "Operación", groups: clean([
-      g("pos", "Punto de venta", Receipt, items(by["pos"]).map((i) => ({ ...i, label: "Abrir punto de venta" }))),
+      g("pos", "Punto de venta", Receipt, items(by["pos"]).flatMap((i) => [{ ...i, label: "Abrir punto de venta" }, { label: "Caja y turnos", href: `${base}/caja-y-turnos` }])),
       g("repartidores", "Repartidores", Bike, items(by["motoristas"])),
     ]) },
     { sec: "Canales de venta", groups: clean([
