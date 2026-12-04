@@ -42,6 +42,7 @@ nuevos)**, porque las APIs ya leen esas columnas.
 | Inventario › Conteo físico (historial, contar ciego con borrador, diferencias, detalle) | ✅ | `src/components/v2/inventario/Conteo.tsx`, API `bodega/conteo` (GET nuevo) |
 | Inventario › Compras (lista con indicadores y filtro `?ver=`; el detalle y registrar siguen con la pantalla actual) | 🟡 parcial | `src/components/v2/inventario/Compras.tsx` |
 | Inventario › Mermas (pantalla nueva) | ✅ | `src/components/v2/inventario/Mermas.tsx`, API `bodega/mermas` |
+| Inicio (local con ventas y cuenta nueva) | ✅ falta «Sugerencia de hoy» y «Así te ven» en celular | `src/components/v2/inicio/Inicio.tsx`, API nueva `panel/inicio` (solo lectura) |
 
 Capturas: `docs/diseno/capturas/app/`.
 
@@ -56,4 +57,9 @@ Capturas: `docs/diseno/capturas/app/`.
 - **«Se echó a perder»** se guarda como texto `SE_ECHO_A_PERDER` en `mermaMotivo`. No hizo falta cambiar el enum `MermaMotivo`.
 - **El borrador del conteo** se guarda en el navegador de quien cuenta (si cierra la pestaña no lo pierde). Si cuentan dos personas a la vez en distintos aparatos, cada una tiene su borrador.
 - **Mermas aparece solo en el menú nuevo.** En el menú actual no se agregó nada.
+- **Inicio usa el reporte de ventas que ya existe** (`pos-orders/report`): hoy hasta esta hora contra el mismo día de la semana pasada hasta la misma hora (comparación justa). Cuenta POS + tienda sin duplicar, igual que Reportes.
+- **«Mesas ocupadas» quedó como «Mesas atendidas» hoy**: el estado en vivo de las mesas vive en el POS del navegador y no en la base. Cuando el POS guarde las mesas abiertas en el servidor, se cambia.
+- **«Sugerencia de hoy» no aparece todavía**: depende de Reportes › Sugerencias, que aún no existe. Tampoco «reseñas sin responder» ni «clientes por recuperar» (llegan con Clientes).
+- **Cuándo un local es «cuenta nueva»**: si nunca tuvo un pedido (ni POS ni tienda). Los 4 pasos se marcan solos: datos = dirección y teléfono; productos = tiene platos; horarios = tiene algún horario guardado; pedido de prueba = tiene algún pedido.
+- **El botón del recorrido lleva por ahora a Ayuda**: el recorrido guiado se construye al final, con todas las pantallas listas.
 - **Las pantallas que todavía no están migradas** se ven dentro del menú nuevo con su diseño actual. Así el menú nuevo se puede usar desde ya.
