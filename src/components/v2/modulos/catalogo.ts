@@ -3,11 +3,11 @@
 // el ícono y cómo se sabe si el local ya lo tiene. Cada beneficio de este archivo se revisó contra el código
 // (ver el informe de la tarea): lo que el producto no hace se quitó o se reformuló.
 import type { LucideIcon } from "lucide-react";
-import { Store, QrCode, MessageCircle, Smartphone, Gift, Bike, ShoppingBag, UtensilsCrossed, Users, FileText, Receipt, Sparkles } from "lucide-react";
+import { Store, QrCode, MessageCircle, Smartphone, Gift, Bike, ShoppingBag, UtensilsCrossed, Users, FileText, Receipt, Sparkles, Package, TrendingUp } from "lucide-react";
 
 export type ModId =
   | "tienda-online" | "menu-digital" | "pedidos-whatsapp" | "app" | "loyalty" | "repartidores"
-  | "apps-de-delivery" | "mesas" | "recuperacion-de-clientes" | "boletas-electronicas" | "punto-de-venta";
+  | "apps-de-delivery" | "mesas" | "recuperacion-de-clientes" | "boletas-electronicas" | "punto-de-venta" | "inventario" | "finanzas";
 
 /** Con qué ítem del catálogo de precios se cobra. `null` = no tiene precio publicado (se activa conversando). */
 export type Cobro = { tipo: "addon"; id: string } | { tipo: "plan"; cat: "tienda-online" | "__plans" } | null;
@@ -18,8 +18,8 @@ export type ModDef = {
   nombre: string;
   icon: LucideIcon;
   cobro: Cobro;
-  /** Id del grupo en el menú v2 (para la pastilla «Activar»). Solo los 6 con vitrina. */
-  grupo?: "online" | "menudig" | "whatsapp" | "app" | "loyalty" | "delivery";
+  /** Id del grupo en el menú v2: si el local no lo tiene, el grupo lleva a su vitrina. Solo los que tienen vitrina. */
+  grupo?: "online" | "menudig" | "whatsapp" | "app" | "loyalty" | "delivery" | "pos" | "inventario" | "finanzas";
   pitch: string;
   /** Dónde queda en el menú una vez activo. */
   donde?: string;
@@ -208,10 +208,73 @@ export const MODS: ModDef[] = [
     ben: [["🧾", "Válidas ante el SII", "Boletas y facturas electrónicas al cobrar."], ["💳", "Integrado con la caja", "Se emiten desde el punto de venta."], ["🗂️", "Notas de crédito", "Si algo sale mal, la anulas desde ahí mismo."]],
   },
   {
-    slug: "punto-de-venta", nombre: "Punto de venta", icon: Receipt, cobro: { tipo: "plan", cat: "__plans" },
+    slug: "punto-de-venta", nombre: "Punto de venta", icon: Receipt, cobro: { tipo: "plan", cat: "__plans" }, grupo: "pos",
     pitch: "Pedidos, comandas a cocina y arqueo de caja, en el computador o la tablet.", donde: "Punto de venta", abrir: "/panel/punto-de-venta",
     promesa: "Tu caja y tu cocina, conectadas",
     ben: [["🧾", "Pedidos y comandas", "Llegan directo a cocina, sin papeles."], ["💵", "Arqueo en un minuto", "Cuadras la caja al cerrar, sin calculadora."], ["👥", "Usuarios ilimitados", "Cada garzón y cajero con su acceso."]],
+    vitrina: {
+      h: "Tu caja y tu cocina, conectadas.",
+      sub: "Todos tus pedidos en un solo tablero: los del local, la tienda online y WhatsApp. La comanda llega sola a cocina y cuadras la caja en un minuto.",
+      t: "Pedidos, comandas a cocina y arqueo de caja en un solo lugar",
+      tabs: ["Tablero", "Cobrar", "Cocina"],
+      fc: [["Pedido #212 listo", "Para retiro · avisa al cliente"], ["Caja cuadrada", "Turno de la tarde · sin diferencias"]],
+      feats: [
+        ["🧾", "Todos los pedidos juntos", "Local, tienda online y WhatsApp en un mismo tablero."],
+        ["👩‍🍳", "Pantalla de cocina", "La comanda llega sola a cocina, sin papeles ni gritos."],
+        ["💳", "Cobra como quieras", "Efectivo, tarjeta o transferencia, desde la misma pantalla."],
+        ["💵", "Caja y turnos", "Abres y cierras turno y cuadras la caja en un minuto."],
+        ["⏱️", "Tiempos de entrega", "Defines cuánto se demora delivery y retiro, y el cliente lo ve."],
+        ["👥", "Usuarios ilimitados", "Cada cajero, garzón y cocinero con su acceso y sus permisos."],
+      ],
+      flow: ["Mi carta", "Punto de venta", "Cocina", "Clientes", "Reportes"], hl: "Punto de venta",
+      steps: [["Elige tu plan", "Según el tamaño de tu local."], ["Tu carta ya está", "Usa los productos y precios de Mi carta."], ["Abre tu primer turno", "Y empieza a vender desde el computador o la tablet."]],
+    },
+  },
+  {
+    slug: "inventario", nombre: "Inventario", icon: Package, cobro: null, grupo: "inventario",
+    pitch: "Tu bodega al día: stock, compras, proveedores y recetas con su costo.", donde: "Inventario", abrir: "/panel/bodega",
+    promesa: "Sabes lo que tienes y lo que te cuesta",
+    ben: [["📦", "Stock al día", "Ves cuánto te queda de cada insumo."], ["🛒", "Compras y proveedores", "Registras lo que compras y a quién."], ["💰", "Costo de cada plato", "Ves cuánto te cuesta y cuánto ganas."]],
+    vitrina: {
+      h: "Tu bodega, siempre al día.",
+      sub: "Sabes qué tienes, qué te falta y cuánto te cuesta cada plato. Sin planillas ni conteos eternos.",
+      t: "Stock, compras, proveedores y recetas con su costo",
+      tabs: ["Stock", "Por comprar", "Receta"],
+      fc: [["Queda poco tomate", "Alcanza para 2 días"], ["Compra registrada", "Proveedor Don Pepe · 14 ítems"]],
+      feats: [
+        ["📦", "Stock de cada insumo", "Ves cuánto te queda de cada insumo, en cada sucursal."],
+        ["🥘", "Recetas", "Cada plato con sus insumos y su costo real."],
+        ["🛒", "Lista de compras", "Te dice qué comprar antes de que se acabe."],
+        ["🚚", "Proveedores", "Tus proveedores, sus precios y lo que les compras."],
+        ["📋", "Conteo físico", "Cuentas la bodega desde el celular y ajustas el stock."],
+        ["🗑️", "Mermas", "Registras lo que se pierde y sabes cuánto te cuesta."],
+      ],
+      flow: ["Proveedores", "Inventario", "Recetas", "Mi carta"], hl: "Inventario",
+      steps: [["Escríbenos", "Te contamos cómo funciona y lo dejamos activo."], ["Carga tus insumos", "Con su unidad y su costo."], ["Arma tus recetas", "Y sabes cuánto te cuesta cada plato."]],
+    },
+  },
+  {
+    slug: "finanzas", nombre: "Finanzas", icon: TrendingUp, cobro: null, grupo: "finanzas",
+    pitch: "Flujo de caja y conciliación bancaria de tu local, en un solo lugar.", donde: "Finanzas", abrir: "/panel/administracion/flujo",
+    promesa: "Sabes cuánta plata entra y sale",
+    ben: [["📈", "Flujo de caja", "Lo que entra y lo que sale, mes a mes."], ["🏦", "Conciliación", "Cruza tus ventas con lo que llega al banco."], ["🧮", "Por categoría", "Arriendo, sueldos, insumos: dónde se va la plata."]],
+    vitrina: {
+      h: "Sabes cuánta plata entra y sale.",
+      sub: "Tu flujo de caja y la conciliación con el banco en un solo lugar. Ves dónde se va la plata y cuánto te queda cada mes.",
+      t: "Flujo de caja y conciliación bancaria",
+      tabs: ["Flujo", "Conciliación", "Gastos"],
+      fc: [["Movimiento conciliado", "Depósito del banco · cuadra"], ["Gasto clasificado", "Insumos · proveedor"]],
+      feats: [
+        ["📈", "Flujo de caja", "Ingresos y egresos mes a mes, con lo que te queda."],
+        ["🏦", "Conciliación bancaria", "Cruza lo que vendiste con lo que llegó al banco."],
+        ["🧮", "Gastos por categoría", "Arriendo, sueldos, insumos: ves dónde se va la plata."],
+        ["📊", "Mes a mes", "Comparas cada mes y ves cómo va tu negocio."],
+        ["🔍", "Movimientos sugeridos", "Te sugerimos la categoría de cada movimiento del banco."],
+        ["⚙️", "A tu medida", "Defines tus categorías y tus cuentas."],
+      ],
+      flow: ["Banco", "Finanzas", "Reportes"], hl: "Finanzas",
+      steps: [["Escríbenos", "Te contamos cómo funciona y lo dejamos activo."], ["Define tus categorías", "Arriendo, sueldos, insumos y lo que uses."], ["Revisa tu flujo", "Cada mes, con todo cuadrado."]],
+    },
   },
 ];
 
@@ -232,6 +295,7 @@ export type SubData = {
 export type Local = {
   id: string; name: string; slug: string; logoUrl?: string | null; profileType?: string;
   ecommerceEnabled?: boolean; centroPedidosEnabled?: boolean; appEnabled?: boolean; posEnabled?: boolean; orderingNavHidden?: boolean;
+  bodegaEnabled?: boolean; finanzasOn?: boolean;
 };
 export type LoyaltyInfo = { hasLoyalty: boolean; billingExempt: boolean } | null;
 
@@ -250,6 +314,8 @@ export function usable(m: ModDef, r: Local | undefined, loy: LoyaltyInfo): boole
     case "loyalty": return loy ? loy.hasLoyalty || loy.billingExempt : null;
     case "repartidores": return !!r.centroPedidosEnabled;
     case "punto-de-venta": return !!r.posEnabled;
+    case "inventario": return !!r.bodegaEnabled;
+    case "finanzas": return !!r.finanzasOn || r.slug === "horusvegan"; // misma regla que el menú (FINANCIAL_ALLOWED)
     default: return false; // los demás solo se saben por la suscripción
   }
 }

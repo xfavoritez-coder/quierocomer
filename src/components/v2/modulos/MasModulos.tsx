@@ -51,7 +51,10 @@ export default function MasModulosV2() {
     }).filter((it) => it.on || it.p || !it.m.cobro); // si el superadmin sacó un add-on del catálogo, no se ofrece
   }, [sub, local, loy]);
 
-  if (!ver) return <div className="q"><V2Styles /><Empty title="Más módulos lo ve el dueño del local" text="Si necesitas algo nuevo, pídeselo al dueño o a un administrador." /></div>;
+  // La lista la ve el dueño o el administrador; la vitrina de un módulo la ve cualquiera que llegue desde el menú
+  // (dueño, dic 2026: «todos ven todos los módulos»). Quien no puede activar ve «Pídele al dueño…».
+  const sinPermiso = <div className="q"><V2Styles /><Empty title="Más módulos lo ve el dueño del local" text="Si necesitas algo nuevo, pídeselo al dueño o a un administrador." /></div>;
+  if (!ver && !MODS.find((m) => m.slug === slug)?.vitrina) return sinPermiso;
   if (err) return <div className="q"><V2Styles /><Empty title="No pudimos cargar los módulos" action={<Btn onClick={reload}>Reintentar</Btn>} /></div>;
   if (!sub || !loy) return <div className="q"><V2Styles /><Styles /><p className="q-note">Cargando…</p></div>;
 
@@ -59,6 +62,7 @@ export default function MasModulosV2() {
   if (actual?.m.vitrina && !actual.uso) {
     return <div className="q"><V2Styles /><Styles /><Vitrina m={actual.m} local={local} sub={sub} prods={prods} canAct={canAct} enPlan={actual.sub} /></div>;
   }
+  if (!ver) return sinPermiso;
   const off = items.filter((it) => !it.on);
   const on = items.filter((it) => it.on);
   const abrir = (it: Item) => ir(it.m.slug);

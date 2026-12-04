@@ -42,7 +42,7 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan }: { m: ModDef; l
     ? <p className="vt-ask">Pídele al dueño del local que lo active desde Mi suscripción.</p>
     : m.cobro
       ? <button type="button" className={`q-btn q-pri${grande ? " vt-xl" : ""}`} onClick={abrirAct}>Activar {m.nombre}</button>
-      : <a className={`q-btn q-pri${grande ? " vt-xl" : ""}`} href="/panel/ayuda">Quiero mi {m.nombre}</a>;
+      : <a className={`q-btn q-pri${grande ? " vt-xl" : ""}`} href="/panel/ayuda">{m.slug === "app" ? `Quiero mi ${m.nombre}` : `Activar ${m.nombre}`}</a>;
 
   return (
     <div className="vt">
@@ -53,7 +53,7 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan }: { m: ModDef; l
         <p className="vt-sub">{v.sub}</p>
         {enPlan && <p className="vt-enplan">Ya lo tienes en tu plan. Si aún no lo ves en tu menú, <a href="/panel/ayuda">escríbenos</a> y lo dejamos listo.</p>}
         {!enPlan && <div className="vt-cta">{cta()}<a className="q-btn q-ghost vt-xl" href="/panel/ayuda">Hablar con nosotros</a></div>}
-        {!enPlan && <p className="vt-fine">Se suma a tu plan{precioTxt ? ` · ${precioTxt}` : ""} · condiciones en Mi suscripción</p>}
+        {!enPlan && <p className="vt-fine">{m.cobro ? <>Se suma a tu plan{precioTxt ? ` · ${precioTxt}` : ""} · condiciones en Mi suscripción</> : "Lo dejamos activo contigo · sin instalar nada"}</p>}
       </section>
 
       <section className="vt-stage">
@@ -79,8 +79,8 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan }: { m: ModDef; l
 
       {!enPlan && <section className="vt-end">
         <div className="vt-ic vt-ic-s"><Icon /></div>
-        <h2>{m.cobro ? `Activa ${m.nombre} hoy.` : `Tu ${m.nombre}, con tu marca.`}</h2>
-        <p>{m.cobro ? "Lo usas con tu carta de siempre y lo quitas cuando quieras desde Mi suscripción." : "La preparamos contigo, con tu logo y tus colores."}</p>
+        <h2>{m.slug === "app" ? `Tu ${m.nombre}, con tu marca.` : `Activa ${m.nombre} hoy.`}</h2>
+        <p>{m.cobro ? "Lo usas con tu carta de siempre y lo quitas cuando quieras desde Mi suscripción." : m.slug === "app" ? "La preparamos contigo, con tu logo y tus colores." : "Escríbenos y lo dejamos activo en tu local."}</p>
         <div className="vt-cta">{cta()}</div>
       </section>}
 
@@ -164,6 +164,21 @@ function Pantalla({ slug, tab, local, items }: { slug: string; tab: number; loca
     if (tab === 2) return <><Top local={local} t={`${nombre} Club`} /><div className="vt-big"><div className="vt-emo">🎂</div><div className="vt-x-h">¡Feliz cumpleaños, Martina!</div><span className="vt-x-m">Te esperamos para celebrarlo</span></div></>;
     return <><Top local={local} t={`${nombre} Club`} /><div className="vt-lc"><small>Tarjeta de</small><b>Martina Fuentes</b><div className="vt-stp">{[1, 1, 1, 1, 0, 0, 0, 0].map((f, i) => <i key={i} className={f ? "vt-f1" : ""} />)}</div><small>4 de 8 sellos · el 8° es gratis</small></div><div className="vt-pcta vt-auto">Agregar a mi billetera</div></>;
   }
+  if (slug === "punto-de-venta") {
+    if (tab === 1) return <><div className="vt-x-h">Cobrar</div><div className="vt-x-m">Para llevar · 2 productos</div><Fila p={a} sub={`1 × ${fmt(a.price)}`} />{b && <Fila p={b} sub={`1 × ${fmt(b.price)}`} />}<div className="vt-tot"><span>Total</span><span>{fmt(dos)}</span></div><div className="vt-pays"><span className="vt-pon">💳 Tarjeta</span><span>💵 Efectivo</span><span>🏦 Transf.</span></div><div className="vt-pcta">Cobrar {fmt(dos)}</div></>;
+    if (tab === 2) return <><div className="vt-x-h">Cocina</div>{[["#212", "Retiro", "hace 4 min"], ["#213", "Para llevar", "hace 1 min"]].map(([n, t, h], i) => <div key={n} className="vt-opt"><b>{n}</b> · {t} <small className="vt-x-m">· {h}</small><br /><small className="vt-x-m">1 × {(i ? b || a : a).name}</small></div>)}<div className="vt-pcta vt-auto vt-green">Listo #212</div></>;
+    return <><Top local={local} t="Pedidos de hoy" />{[["#212", "Retiro", "En preparación", "vt-st-p"], ["#213", "Para llevar", "Nuevo", "vt-st-n"], ["#214", "Tienda online", "Nuevo", "vt-st-n"], ["#215", "WhatsApp", "Listo", "vt-st-l"]].map(([n, c, e, k], i) => <div className="vt-row" key={n}><div><b>{n} · {c}</b><small>{items[i % items.length].name}</small></div><em className={`vt-st ${k}`}>{e}</em></div>)}</>;
+  }
+  if (slug === "inventario") {
+    if (tab === 1) return <><div className="vt-x-h">Por comprar</div><div className="vt-x-m">Lo que se está acabando</div>{[["Tomate", "Quedan 2 kg", "Comprar 10 kg"], ["Palta", "Quedan 6 un.", "Comprar 30 un."], ["Queso", "Queda 1 kg", "Comprar 5 kg"]].map(([n, q, c]) => <div className="vt-row" key={n}><div><b>{n}</b><small>{q}</small></div><em className="vt-st vt-st-p">{c}</em></div>)}<div className="vt-pcta vt-auto">Enviar pedido al proveedor</div></>;
+    if (tab === 2) return <><Foto p={a} cls="vt-img" /><div className="vt-x-h">{a.name}</div>{[["Insumo principal", "200 g", 1450], ["Acompañamiento", "120 g", 620], ["Salsa", "40 ml", 210]].map(([n, q, c]) => <div className="vt-row" key={n as string}><div><b>{n}</b><small>{q}</small></div><b className="vt-mono">{fmt(c as number)}</b></div>)}<div className="vt-tot"><span>Costo · margen</span><span>{fmt(2280)} · {Math.max(0, Math.round((1 - 2280 / a.price) * 100))}%</span></div></>;
+    return <><Top local={local} t="Bodega" />{[["Tomate", 2, 12, "vt-st-p", "Bajo"], ["Pan", 40, 30, "vt-st-l", "OK"], ["Palta", 6, 20, "vt-st-p", "Bajo"], ["Carne", 18, 10, "vt-st-l", "OK"], ["Queso", 1, 6, "vt-st-n", "Agotándose"]].map(([n, q, m, k, e]) => <div className="vt-row" key={n as string}><div><b>{n}</b><small>{q} de {m} mín.</small></div><em className={`vt-st ${k}`}>{e}</em></div>)}</>;
+  }
+  if (slug === "finanzas") {
+    if (tab === 1) return <><div className="vt-x-h">Conciliación</div><div className="vt-x-m">Movimientos del banco</div>{[["Depósito tarjetas", "+ $1.240.500", "vt-st-l", "Cuadra"], ["Transferencia proveedor", "− $312.000", "vt-st-l", "Insumos"], ["Pago arriendo", "− $850.000", "vt-st-n", "Por revisar"]].map(([n, m, k, e]) => <div className="vt-row" key={n}><div><b>{n}</b><small>{m}</small></div><em className={`vt-st ${k}`}>{e}</em></div>)}</>;
+    if (tab === 2) return <><div className="vt-x-h">Gastos del mes</div>{[["Insumos", 38], ["Sueldos", 32], ["Arriendo", 18], ["Otros", 12]].map(([n, p]) => <div key={n as string} className="vt-bar"><span><b>{n}</b><small>{p}%</small></span><i><i style={{ width: `${p}%` }} /></i></div>)}</>;
+    return <><Top local={local} t="Flujo de caja" /><div className="vt-opt"><small className="vt-x-m">Te queda este mes</small><div className="vt-x-p">$2.180.000</div></div><div className="vt-cols">{[52, 61, 48, 70, 66, 78].map((h, i) => <i key={i} style={{ height: `${h}%` }} />)}</div><div className="vt-row"><div><b>Ingresos</b><small>$9.420.000</small></div></div><div className="vt-row"><div><b>Egresos</b><small>$7.240.000</small></div></div></>;
+  }
   // repartidores
   if (tab === 1) return <><div className="vt-x-h">Hola, Pedro</div><div className="vt-x-m">2 pedidos asignados</div><div className="vt-opt"><b>#5553</b> · En camino<br /><small className="vt-x-m">{a.name}{b ? ` + ${b.name}` : ""}</small></div><div className="vt-opt"><b>#5554</b> · Por retirar<br /><small className="vt-x-m">{items[2]?.name || a.name}</small></div><div className="vt-pcta vt-auto">Marcar entregado</div></>;
   if (tab === 2) return <><div className="vt-x-h">Hoy</div>{[["Pedro", 9], ["Camilo", 7], ["Sofía", 5]].map(([n, q]) => <div className="vt-row" key={n}><div><b>{n}</b><small>{q} entregas</small></div><b className="vt-mono">{q} 🛵</b></div>)}<div className="vt-x-m vt-auto">Promedio de entrega: 34 min</div></>;
@@ -236,6 +251,11 @@ export const VITRINA_CSS = `
 .q .vt-map{flex:1;border-radius:16px;background:#EEF1EA;position:relative;overflow:hidden;background-image:linear-gradient(#E1E6DB 2px,transparent 2px),linear-gradient(90deg,#E1E6DB 2px,transparent 2px);background-size:46px 46px}
 .q .vt-map svg{position:absolute;inset:0;width:100%;height:100%}
 .q .vt-pin{position:absolute;width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:grid;place-items:center;box-shadow:0 6px 14px rgba(0,0,0,.18);background:var(--dark)}.q .vt-pin span{transform:rotate(45deg);font-size:14px}
+.q .vt-st{font-style:normal;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;flex:none;white-space:nowrap}
+.q .vt-st-n{background:#FFF1D1;color:#8A5A00}.q .vt-st-p{background:#FEF3C7;color:#92400E}.q .vt-st-l{background:#ECFDF3;color:#166534}
+.q .vt-pays{display:flex;gap:6px}.q .vt-pays span{flex:1;text-align:center;border:1px solid #E7E4DD;border-radius:10px;padding:8px 4px;font-weight:600;font-size:11.5px}.q .vt-pays .vt-pon{border-color:var(--amber);background:var(--amber-tint2)}
+.q .vt-bar span{display:flex;justify-content:space-between;margin-bottom:5px}.q .vt-bar small{color:var(--ink3);font-family:var(--mono)}.q .vt-bar>i{display:block;height:10px;border-radius:99px;background:#F1EFEA}.q .vt-bar>i>i{display:block;height:100%;border-radius:99px;background:var(--amber)}
+.q .vt-cols{height:110px;display:flex;align-items:flex-end;gap:8px;padding:0 4px}.q .vt-cols i{flex:1;border-radius:6px 6px 2px 2px;background:#FFE2A6}.q .vt-cols i:last-child{background:var(--amber)}
 .q .vt-pa{background:var(--amber)}.q .vt-pw{background:#fff}
 .q .vt-mono{font-family:var(--mono)}
 .q .vt-fc{position:absolute;z-index:3;display:flex;gap:10px;align-items:center;background:#fff;border-radius:14px;padding:11px 14px;box-shadow:0 24px 44px -18px rgba(90,40,0,.45);animation:vtfloat 6s ease-in-out infinite;text-align:left}

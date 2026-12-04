@@ -46,7 +46,9 @@ type V2Group = { id: string; label: string; icon: any; items: V2Item[]; badge?: 
 /** Módulos sin activar (004 · Vitrina): id del grupo del menú → dirección de su vitrina. */
 type Locked = Record<string, string>;
 // Grupo del menú de cada módulo con vitrina (en el catálogo se usan los ids del prototipo).
-const GRUPO_MENU: Record<string, string> = { online: "tienda", menudig: "menudig", whatsapp: "whatsapp", app: "app", loyalty: "loyalty", delivery: "repartidores" };
+const GRUPO_MENU: Record<string, string> = { online: "tienda", menudig: "menudig", whatsapp: "whatsapp", app: "app", loyalty: "loyalty", delivery: "repartidores", pos: "pos", inventario: "inventario", finanzas: "finanzas" };
+// Permiso de rol (menuSections) que corresponde a cada grupo con vitrina: si el rol lo esconde, no se muestra ni la vitrina.
+const SECCION_GRUPO: Record<string, string> = { tienda: "ecommerce", menudig: "carta", whatsapp: "ordering", app: "app", loyalty: "loyalty", repartidores: "motoristas", pos: "pos", inventario: "bodega", finanzas: "administracion" };
 type V2Block = { sec?: string; groups: V2Group[] };
 
 // Nombres de los sub-ítems en el diseño nuevo (por href relativo a /panel).
@@ -247,25 +249,34 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     reportes: !ms || role === "ADMIN" || ms.includes("carta") || (ms.includes("pos") && (!posSecsSel || posSecsSel.includes("reportes"))),
     clientes: !ms || role === "ADMIN" || ["carta", "ecommerce", "ordering", "loyalty", "valoraciones", "centro-pedidos"].some((k) => ms.includes(k)),
   };
-  // Vitrinas y Más módulos: solo dueño y administrador (004). Cajeros y garzones no ven módulos sin activar.
+  // «Más módulos» (la lista): solo dueño y administrador (004).
   const verModulos = role === "OWNER" || role === "ADMIN" || role === "SUPERADMIN";
   const [loy, setLoy] = useState<LoyaltyInfo>(null);
   useEffect(() => {
     setLoy(null);
-    if (!verModulos || !selected?.id) return;
+    if (!selected?.id) return;
     let vivo = true;
     fetch(`/api/billing/status?restaurantId=${selected.id}`).then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (vivo && d) setLoy({ hasLoyalty: !!d.hasLoyalty, billingExempt: !!d.billingExempt }); })
       .catch(() => {});
     return () => { vivo = false; };
-  }, [verModulos, selected?.id]);
+  }, [selected?.id]);
+  // Dueño (dic 2026): todos ven todos los módulos. Si el local no lo tiene, el grupo lleva a su vitrina para
+  // activarlo; solo se esconde si el rol de la persona no tiene ese permiso. Quien no puede activar (cajero,
+  // garzón) ve la vitrina con «Pídele al dueño del local que lo active».
+  const msKey = JSON.stringify(ms);
   const locked = useMemo(() => {
     const out: Locked = {};
-    if (!verModulos || !selected) return out;
+    if (!selected) return out;
     // Atenuado solo si de verdad no lo puede usar (`false`); mientras carga (`null`) el menú queda como siempre.
-    MODS.forEach((m) => { if (m.grupo && usable(m, selected, loy) === false) out[GRUPO_MENU[m.grupo]] = `${basePath}/mas-modulos/${m.slug}`; });
+    MODS.forEach((m) => {
+      if (!m.grupo || usable(m, selected, loy) !== false) return;
+      const id = GRUPO_MENU[m.grupo];
+      if (ms && !ms.includes(SECCION_GRUPO[id])) return;
+      out[id] = `${basePath}/mas-modulos/${m.slug}`;
+    });
     return out;
-  }, [verModulos, selected, loy, basePath]);
+  }, [selected, loy, basePath, msKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const lockedKey = JSON.stringify(locked);
   // Permisos del POS de la persona (los mismos que usa el POS): el dueño y superadmin ven todo.
   const posSecs = role === "OWNER" || role === "SUPERADMIN" || !Array.isArray(selected?.posSections) ? null : (selected.posSections as string[]);
