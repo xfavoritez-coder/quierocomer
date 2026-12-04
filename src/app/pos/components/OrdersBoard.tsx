@@ -684,6 +684,8 @@ function OrderCard({
         const stageLabel = delifastCancelled
           ? 'Reparto cancelado'
           : (STAGE_LABEL[order.opsStage] ?? order.opsStage)
+        // Pastilla del repartidor PROPIO (app QuieroComer Delivery).
+        const conPillRepartidor = order.isDelivery && !!order.assignedDriverId && !order.uberDeliveryId && !order.pyaShippingId && !order.delifastVentaId && !isUberEats && !isUberDirectDelivery && (order.opsStage === 'out_for_delivery' || order.opsStage === 'delivered')
         return (
           <div
             style={{
@@ -702,7 +704,8 @@ function OrderCard({
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, overflow: 'hidden' }}>
               {/* En vista AGRUPADA el estado ya lo dice el encabezado del grupo →
                   ocultamos la leyenda por tarjeta (dejamos solo el punto + el tiempo). */}
-              {grouped ? (
+              {/* Con la pastilla del repartidor el estado ya se lee ahí: aquí solo el punto + el tiempo. */}
+              {grouped || conPillRepartidor ? (
                 <span style={{ width: 7, height: 7, borderRadius: '50%', background: footerColor, flexShrink: 0 }} />
               ) : (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700, fontSize: 12.5, color: footerColor, whiteSpace: 'nowrap' }}>
@@ -787,10 +790,10 @@ function OrderCard({
             {/* Pill del repartidor PROPIO (app QuieroComer Delivery): muestra quién lleva el pedido
                 y su estado (en reparto / entregado). Se muestra también cuando ya fue entregado,
                 para que el local vea que el repartidor cerró la entrega (aunque falte cobrar). */}
-            {order.isDelivery && !!order.assignedDriverId && !order.uberDeliveryId && !order.pyaShippingId && !order.delifastVentaId && !isUberEats && !isUberDirectDelivery && (order.opsStage === 'out_for_delivery' || order.opsStage === 'delivered') && (() => {
+            {conPillRepartidor && (() => {
               const delivered = order.opsStage === 'delivered'
               const pill = (
-                <span style={{
+                <span title={`${order.assignedTo || 'Repartidor'} · ${delivered ? 'Entregado' : 'En reparto'}`} style={{
                   display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700,
                   padding: '4px 9px', borderRadius: 20, whiteSpace: 'nowrap',
                   maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0,
@@ -799,7 +802,8 @@ function OrderCard({
                   border: `1px solid ${delivered ? '#cbd5e1' : '#93c5fd'}`,
                 }}>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 18h8M4 6h4l2.5 8M15 10h3l2 4"/></svg>
-                  {order.assignedTo || 'Repartidor'} · {delivered ? 'Entregado' : 'En reparto'}
+                  {/* Solo el estado (dueño, dic 2026); el nombre del repartidor va en el title. */}
+                  {delivered ? 'Entregado' : 'En reparto'}
                 </span>
               )
               // "Ver en vivo" del repartidor propio → la MISMA página que ve el cliente

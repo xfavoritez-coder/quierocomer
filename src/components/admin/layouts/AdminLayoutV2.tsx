@@ -142,7 +142,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
   // sus partes. Cada una se muestra según los permisos del POS de la persona (posSections; null = todas).
   const posVe = (sec: string) => !posSecs || posSecs.includes(sec);
   const posItems: V2Item[] = by["pos"]?.items.length ? [
-    { label: "Punto de venta", href: `${base}/punto-de-venta` },
+    { label: "Abrir punto de venta", href: `${base}/punto-de-venta` },
     ...(posVe("caja") ? [{ label: "Caja y turnos", href: `${base}/caja-y-turnos` }] : []),
     ...(posVe("historial") ? [{ label: "Historial de pedidos", href: `${base}/punto-de-venta/historial` }] : []),
     ...(posVe("kds") ? [{ label: "Cocina (KDS)", href: `${base}/punto-de-venta/cocina` }] : []),
@@ -168,14 +168,13 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
           { label: "Tabla de precios", href: `${base}/menus?tab=precios` },
         ] : []),
         ...(has(by["mi-carta"], "/menus") ? [{ label: "Horarios especiales", href: `${base}/menus?tab=horarios` }] : []),
-      // Como Punto de venta (004 «Nombres reales y comportamiento del menú», prototipo `main`): el clic abre
-      // Productos y debajo quedan solo las subsecciones.
-      ], undefined, true),
+      // Dueño (dic 2026): el clic en «Mi carta» solo abre o cierra; «Productos» es la primera subsección.
+      ]),
       // Reportes y Clientes son secciones propias (004): no dependen del permiso del Menú digital (ver `ver`).
       g("reportes", "Reportes", BarChart3, ver.reportes ? [{ label: "Reportes", href: `${base}/analytics` }] : []),
     ]) },
     { sec: "Operación", groups: clean([
-      g("pos", "Punto de venta", Receipt, posItems, undefined, true),
+      g("pos", "Punto de venta", Receipt, posItems),
       g("repartidores", "Repartidores", Bike, items(by["motoristas"])),
     ]) },
     { sec: "Canales de venta", groups: clean([
@@ -190,13 +189,13 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       g("app", "App", Smartphone, items(by["app"])),
     ]) },
     { sec: "Clientes", groups: clean([
-      g("clientes", "Clientes", Users, ver.clientes ? [{ label: "Clientes", href: `${base}/clientes` }, { label: "Recuperación", href: `${base}/clientes/recuperacion` }, { label: "Satisfacción y reseñas", href: `${base}/clientes/satisfaccion-y-resenas` }] : [], undefined, true),
+      g("clientes", "Clientes", Users, ver.clientes ? [{ label: "Todos los clientes", href: `${base}/clientes` }, { label: "Recuperación", href: `${base}/clientes/recuperacion` }, { label: "Satisfacción y reseñas", href: `${base}/clientes/satisfaccion-y-resenas` }] : []),
       g("loyalty", "Loyalty", Gift, items(by["loyalty"])),
     ]) },
     { sec: "Gestión", groups: clean([
       // Mermas es nueva (004 · v61): solo existe en el menú nuevo, después de Conteo físico.
-      // «Bodega» (dueño, dic 2026): el clic abre la bodega (stock) y debajo van sus partes.
-      g("inventario", "Bodega", Package, [...items(by["bodega"]), ...(bodegaTieneControl ? items(carta, (r) => r === "/control") : [])].flatMap((i) => i.href === `${base}/bodega` ? [i, { label: "Recetas", href: `${base}/bodega/recetas` }] : i.href === `${base}/bodega/conteo` ? [i, { label: "Mermas", href: `${base}/bodega/mermas` }] : [i]), undefined, true),
+      // «Inventario» (dueño, dic 2026): el clic solo abre o cierra; «Bodega» (el stock) es la primera subsección.
+      g("inventario", "Inventario", Package, [...items(by["bodega"]), ...(bodegaTieneControl ? items(carta, (r) => r === "/control") : [])].flatMap((i) => i.href === `${base}/bodega` ? [i, { label: "Recetas", href: `${base}/bodega/recetas` }] : i.href === `${base}/bodega/conteo` ? [i, { label: "Mermas", href: `${base}/bodega/mermas` }] : [i])),
       g("finanzas", "Finanzas", TrendingUp, items(by["administracion"])),
       g("masmod", "Más módulos", Plus, masModulos ? [{ label: "Más módulos", href: `${base}/mas-modulos` }] : []),
     ]) },
@@ -503,15 +502,15 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
         <Icon className="i v2-li" /><ChevronRight className="v2-tw" />
       </span>
     );
+    const badge = gr.id === "pos" && posBadge > 0 ? String(posBadge) : gr.badge;
+    // Minutos de Delivery y Retiro en una segunda línea bajo «Tiempos de entrega» (antes «50 · 35 min» al lado,
+    // que no se entendía y se cortaba).
+    const mini = posMin?.delivery || posMin?.retiro
+      ? [posMin?.delivery && `Delivery ${posMin.delivery}′`, posMin?.retiro && `Retiro ${posMin.retiro}′`].filter(Boolean).join(" · ")
+      : "";
     if (gr.main) {
       // Punto de venta, Mi carta, Clientes, Bodega, Configuración: el nombre lleva a su pantalla y abre sus subsecciones.
       const [it, ...subs] = gr.items;
-      const badge = gr.id === "pos" && posBadge > 0 ? String(posBadge) : gr.badge;
-      // Minutos de Delivery y Retiro en una segunda línea bajo «Tiempos de entrega» (antes «50 · 35 min» al lado,
-      // que no se entendía y se cortaba).
-      const mini = posMin?.delivery || posMin?.retiro
-        ? [posMin?.delivery && `Delivery ${posMin.delivery}′`, posMin?.retiro && `Retiro ${posMin.retiro}′`].filter(Boolean).join(" · ")
-        : "";
       return (
         <>
           <Link data-tour={gr.id} className={`v2-it v2-nt${subs.length ? " v2-has" : ""}${activeHref === it.href ? " on" : isOn ? " grp-on" : ""}${isOpen && subs.length ? " open" : ""}`} href={it.href}
@@ -543,12 +542,14 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     return (
       <>
         <button data-tour={gr.id} className={`v2-it v2-nt v2-has${isOn ? " grp-on" : ""}${isOpen ? " open" : ""}`} onClick={() => toggle(gr.id)} aria-expanded={isOpen}>
-          {lead}<span>{gr.label}</span>
+          {lead}<span>{gr.label}</span>{badge && <span className="v2-bd">{badge}</span>}
         </button>
         {isOpen && (
           <div className="v2-sub">
             {gr.items.map((it) => (
-              <Link key={it.href} className={`v2-it${it.href === activeHref ? " on" : ""}`} href={it.href}>{it.label}</Link>
+              <Link key={it.href} className={`v2-it${it.href === activeHref ? " on" : ""}`} href={it.href}>
+                {mini && it.href.endsWith("/punto-de-venta/tiempos") ? <span className="v2-two">{it.label}<small className="v2-mini">{mini}</small></span> : it.label}
+              </Link>
             ))}
           </div>
         )}
@@ -749,8 +750,8 @@ const CSS = `
 .v2-wsrow{display:flex;align-items:center;gap:4px}.v2-wsrow>.v2-ws{flex:1;min-width:0}
 .v2-side.col .v2-wsrow{flex-direction:column-reverse;gap:6px}
 .v2-app{display:flex;align-items:center;gap:6px;min-height:30px;padding:0 0 0 6px}
-.v2-app b{font-size:11.5px;font-weight:600;letter-spacing:.01em;color:#A39E94;flex:1}
-.v2-app .v2-q{width:14px;height:14px;opacity:.85}
+.v2-app b{font-size:13px;font-weight:600;letter-spacing:0;color:#A39E94;flex:1}
+.v2-app .v2-q{width:16px;height:16px;opacity:.85}
 .v2-q{width:32px;height:32px;object-fit:contain;flex:none}
 .v2-bdot{width:8px;height:8px;border-radius:9px;flex:none;display:inline-block}
 .v2-tg{flex:none;color:var(--mute)!important;padding:7px;border-radius:8px;display:grid;place-items:center;opacity:0;transition:opacity .12s}
