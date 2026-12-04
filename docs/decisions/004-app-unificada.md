@@ -776,7 +776,27 @@ Capturas: `docs/diseno/capturas/mi-suscripcion-*`.
 - **Redirecciones obligatorias:** `/panel/suscripcion` (con `?status=` y `?upgraded=ok`, traducidos a `?pago=`) y `/exito` deben llevar a `/mi-suscripcion`. Las URL de retorno de Flow (`urlReturn`/`urlConfirmation` en `/api/*`) **no se tocan**.
 - Los avisos de prueba y vencimiento viven hoy en `layout.tsx`. `GRACE_DAYS` = 7 existe pero no se muestra: la tarjeta de estado nueva lo muestra («Tienes N días para pagar»).
 
-## Caja y turnos (prototipo v48)
+## Caja y turnos (prototipo v49, simplificada a pedido del dueño)
+
+> **Ajuste del dueño (v49):** «se ve con mucha información, marea» y «los estados de arriba parecen botones, sobre todo en celular». Cambios:
+> - **Pasos = indicador de progreso, no botones.**
+>   - Una barra fina de 4 segmentos: verde lo hecho, ámbar el paso actual, gris lo que falta.
+>   - Debajo, en escritorio, los nombres en texto plano («✓ Abrir turno»…).
+>   - En celular, solo «PASO 3 DE 4 · Cerrar caja» y la barra.
+>   - Sin cajas, bordes ni fondos, para que no parezcan tocables.
+> - **Caja abierta, solo lo esencial:**
+>   - Una tarjeta con «● Caja abierta · desde las 11:02 · Daniela», «Vendido $1.085.700» en grande y «38 cuentas · $61.200 en propinas».
+>   - «Cómo te pagaron», «Por canal» e «Imprimir parcial» quedan dentro de «Ver detalle de ventas» (plegado).
+>   - Se quitaron las tarjetas de KPI (ticket promedio), la franja de turno (el turno solo se muestra cuando no hay caja abierta) y la tarjeta de movimientos de efectivo.
+>   - Aviso de cuentas abiertas en una línea: «Cóbralas antes de cerrar para que entren a esta caja».
+> - **Cerrar caja, más limpio:**
+>   - Un solo número «Debería haber en efectivo $437.300»; el desglose (partió con, ventas en efectivo, retiros) va en «¿De dónde sale?», plegado.
+>   - El monto contado en grande.
+>   - Dos enlaces chicos: «Contar por billete» y «Retiro o ingreso de plata» (abre el modal de movimiento).
+>   - El resultado en vivo (cuadra, faltan o sobran).
+>   - «Agregar una nota» plegado, el botón «Cerrar caja» y debajo «☑ Imprimir el cierre».
+> - Lo de abajo describe la versión v48 completa; donde choque con este ajuste, **manda este ajuste**.
+
 
 Dirección: `/punto-de-venta/caja-y-turnos`, con `?vista=historial` y `&solo=diferencias`.
 Capturas: `docs/diseno/capturas/caja-*`.

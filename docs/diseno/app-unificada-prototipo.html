@@ -976,6 +976,20 @@ button.prow:hover{background:#FAF9F7}
 @media(max-width:900px){.slay{grid-template-columns:1fr}.ssum{position:static;order:-1}}
 @media(max-width:600px){.sret{flex-wrap:wrap;align-items:flex-start}.sret>div{flex:1 1 calc(100% - 90px)!important}.sret .btn.gh.sm:not(.ico){order:3;margin-left:42px}.shero{flex-direction:column;align-items:stretch}.shr{align-items:flex-start;text-align:left;flex-direction:row;justify-content:space-between;align-items:flex-end;border-top:1px solid #EFEDE8;padding-top:12px}.sopts{grid-template-columns:1fr}.sha{justify-content:flex-start}.shr{flex-direction:column;align-items:stretch}.sha{flex-direction:column}.sha .btn{width:100%;justify-content:center;height:44px}}
 /* Caja y turnos */
+.cprog{margin:2px 0 16px}.cpt{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}.cpt span{font:600 11px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink3)}.cpt b{font-size:14px}
+.cpb{display:flex;gap:4px}.cpb i{flex:1;height:4px;border-radius:99px;background:#E7E5E0}.cpb i.d{background:var(--green)}.cpb i.now{background:var(--amber)}
+.cpl{display:flex;margin-top:6px}.cpl span{flex:1;font-size:12px;color:var(--ink3)}.cpl span.d{color:#15803D}.cpl span.now{color:var(--ink);font-weight:600}
+.cprog .cpt{display:none}
+.cjh .chl1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cjh .chl1 b{font-size:14.5px}
+.chv2{margin:12px 0 4px}.chv2 small{display:block;color:var(--ink3);font-size:12.5px}.chv2 b{display:block;font:700 30px var(--mono);letter-spacing:-.02em;margin:2px 0}.chv2 .cmu{font-size:13px}
+.cdet{margin-top:10px;border-top:1px solid #EFEDE8;padding-top:10px}.cdet summary,.cdet2 summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--amber-press)}
+.cdet2 summary{font-size:13px;margin-top:6px}.cdet2 textarea{width:100%;margin-top:8px;font:14px Inter}
+.cjh+.cwarn{margin-top:12px}.cclose label:not(.pck):not(.cbl){display:block;margin-top:16px!important}
+.cexp{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:10px;padding:12px;background:#FAF9F7;border-radius:12px}.cexp span{color:var(--ink2);font-size:13.5px}.cexp b{font:700 20px var(--mono)}
+.clinks{display:flex;justify-content:space-between;gap:10px;margin-top:8px}.clinks .lnkb{font-size:13px;white-space:nowrap}
+.cprt{justify-content:center;margin-top:10px!important;font-size:13px;color:var(--ink2)}
+@media(max-width:600px){.cprog .cpt{display:flex}.chv2 b{font-size:26px}}
+
 .cmu{color:var(--ink3);font-size:12.5px}small.cmu{display:block}
 .cbig{display:flex;align-items:center;gap:14px;border-color:var(--amber);background:var(--amber-tint2)}.cbig b{font-size:16px}.cbig p{margin:4px 0 0;color:var(--ink2);font-size:14px}
 .cbi{width:42px;height:42px;border-radius:12px;background:var(--amber);color:#fff;display:grid;place-items:center;flex:none}.cbi svg.i{width:22px;height:22px}
@@ -1808,36 +1822,33 @@ function cajaPage(){if(isAll())return `<div class="inner" style="max-width:980px
  return `<div class="inner" style="max-width:980px">${ihead('Caja y turnos')}
  <div class="demo-sw"><span>Prototipo · paso</span>${[['sinturno','Sin turno'],['sincaja','Turno sin caja'],['abierta','Caja abierta'],['cerrada','Caja cerrada']].map(([k,l])=>`<button class="${st===k?'on':''}" data-cst="${k}">${l}</button>`).join('')}<span>· arqueo ciego</span><button class="${S.cblind?'on':''}" data-a="cblind">${S.cblind?'Sí':'No'}</button></div>
  <div class="ctabs2"><button class="${v==='hoy'?'on':''}" data-cview="hoy">Caja de hoy</button><button class="${v==='hist'?'on':''}" data-cview="hist">Historial de cierres</button></div>
- ${v==='hist'?cajaHist():`<div class="stepper">${steps.map(([a],i)=>`<div class="stp2 ${i<cur?'d':i===cur?'now':''}"><span class="c">${i<cur?'✓':i+1}</span>${a}</div>`).join('')}</div>
+ ${v==='hist'?cajaHist():`<div class="cprog" aria-label="Paso ${cur+1} de 4: ${steps[cur][0]}"><div class="cpt"><span>Paso ${cur+1} de 4</span><b>${steps[cur][0]}</b></div><div class="cpb">${steps.map((_,i)=>`<i class="${i<cur?'d':i===cur?'now':''}"></i>`).join('')}</div><div class="cpl only-d">${steps.map(([a],i)=>`<span class="${i<cur?'d':i===cur?'now':''}">${i<cur?'✓ ':''}${a}</span>`).join('')}</div></div>
  ${st==='sinturno'?`<div class="box2 cbig"><span class="cbi">${ic('clock')}</span><div style="flex:1;min-width:0"><b>Abre el turno para empezar</b><p>El turno es tu día de trabajo. Dentro puede haber una o varias cajas, por ejemplo una en la mañana y otra en la tarde.</p></div><button class="btn pri" data-a="copenshift">Abrir turno</button></div>
   <div class="box2 clast"><div class="eb" style="margin-top:0">Último turno</div><div class="prow" style="border:0;padding:4px 0"><div style="flex:1;min-width:0"><b>Mar 2 dic · 10:55 – 23:41</b><small class="cmu">2 cajas · cerró Daniela</small></div><b class="mono">${fmt(1280700)}</b>${cdif(-2300)}</div><button class="lnkb" data-cview="hist">Ver historial de cierres →</button></div>`
- :`<div class="cturn"><span class="cdot"></span><div style="flex:1;min-width:0"><b>Turno abierto</b><small>Desde las 10:58 · lo abrió Daniela${st==='cerrada'?' · 1 caja cerrada':''}</small></div>${st==='cerrada'?'':`<button class="btn gh sm" data-a="${st==='abierta'?'cshiftwhy':'cshift'}">Cerrar turno</button>`}</div>
+ :st==='abierta'?cajaOpenView():`<div class="cturn"><span class="cdot"></span><div style="flex:1;min-width:0"><b>Turno abierto</b><small>Desde las 10:58 · lo abrió Daniela${st==='cerrada'?' · 1 caja cerrada':''}</small></div>${st==='cerrada'?'':`<button class="btn gh sm" data-a="${st==='abierta'?'cshiftwhy':'cshift'}">Cerrar turno</button>`}</div>
  ${st==='sincaja'?`<div class="box2 copen"><h3>Abrir caja</h3><p class="cmu" style="margin:0 0 14px">Cuenta el efectivo con que partes (el sencillo para dar vuelto).</p><label>Monto inicial en efectivo</label><div class="cin"><span>$</span><input id="cini" inputmode="numeric" value="50.000" class="mono"></div><div class="ptg" style="margin-top:8px"><button class="tgb" data-cini="50.000">Lo mismo que ayer · $50.000</button><button class="tgb" data-cini="0">Parto sin efectivo</button></div><div class="acts" style="margin-top:16px"><button class="btn pri" data-a="copencaja">Abrir caja</button></div></div>`
  :st==='cerrada'?`<div class="box2 cdone"><span class="cok">✓</span><div style="flex:1;min-width:0"><b>Caja cerrada · falta cerrar el turno</b><p>Cerró Daniela a las 23:38 · ventas ${fmt(1085700)} · ${cdif(0)}</p></div></div>
   <div class="box2"><p style="margin:0 0 14px;color:var(--ink2)">Si el local sigue atendiendo (por ejemplo, cambio de cajero), <b>abre otra caja</b>. Si terminaste el día, <b>cierra el turno</b>: subimos todo a la nube y queda el resumen del día.</p><div class="acts" style="justify-content:flex-start"><button class="btn pri" data-a="cshift">Cerrar turno</button><button class="btn gh" data-cst="sincaja">Abrir otra caja</button><button class="btn gh" data-a="cprint">${ic('file')}Reimprimir cierre</button></div></div>`
- :cajaOpenView()}`}`}</div>`}
+ :''}`}`}</div>`}
 function cajaOpenView(){const ini=50000,ef=412300,mov=-25000,esp=ini+ef+mov,cnt=S.ccnt,dif=cnt==null?null:cnt-esp,bl=S.cblind;
  return `<div class="clay"><div>
- <div class="box2 chead"><div style="flex:1;min-width:0"><b>Caja abierta</b><small class="cmu">Desde las 11:02 · Daniela · partió con ${fmt(ini)}</small></div><button class="btn gh sm" data-a="cprint">${ic('file')}Imprimir parcial</button></div>
+ <div class="box2 cjh"><div class="chl1"><span class="cdot"></span><b>Caja abierta</b><small class="cmu">desde las 11:02 · Daniela</small></div>
+  <div class="chv2"><small>Vendido</small><b>${fmt(1085700)}</b><span class="cmu">38 cuentas · ${fmt(61200)} en propinas</span></div>
+  <details class="cdet"><summary>Ver detalle de ventas</summary><div class="rgrid2" style="margin-top:10px"><div><div class="eb" style="margin-top:0">Cómo te pagaron</div>${CMET.map(([k,v,n])=>`<div class="cln"><span>${k}<small>${n} pagos</small></span><b class="mono">${fmt(v)}</b></div>`).join('')}</div>
+  <div><div class="eb" style="margin-top:0">Por canal</div>${CCAN.map(([k,v])=>`<div class="cln"><span>${k}</span><b class="mono">${fmt(v)}</b></div>`).join('')}<small class="cmu" style="display:block;margin-top:6px">Lo pagado online, en Uber, PedidosYa y Toteat entra solo a esta caja.</small></div></div>
+  <button class="btn gh sm" data-a="cprint" style="margin-top:10px">${ic('file')}Imprimir parcial</button></details></div>
+ <div class="cwarn">${ic('bell')}<div style="flex:1;min-width:0"><b>3 cuentas siguen abiertas</b><small>Cóbralas antes de cerrar para que entren a esta caja.</small></div><button class="btn gh sm" data-go="pos">Ver</button></div>
  <button class="btn pri only-m cgo" data-a="cgo">Contar el efectivo y cerrar caja ↓</button>
- <div class="kc" style="margin:12px 0"><div class="k" style="--c:#7c3aed"><small>Ventas</small><b>${fmt(1085700)}</b><em>38 cuentas cobradas</em></div><div class="k" style="--c:#16a34a"><small>Ticket promedio</small><b>${fmt(28571)}</b></div><div class="k" style="--c:#DE7C00"><small>Propinas</small><b>${fmt(61200)}</b><em>aparte de las ventas</em></div></div>
- <div class="cwarn">${ic('bell')}<div style="flex:1;min-width:0"><b>3 cuentas siguen abiertas</b><small>Mesa 4, Mesa 7 y Retiro #212. Cóbralas antes de cerrar para que entren a esta caja.</small></div><button class="btn gh sm" data-go="pos">Ver</button></div>
- <div class="rgrid2" style="margin-top:12px"><div class="box2"><div class="eb" style="margin-top:0">Cómo te pagaron</div>${CMET.map(([k,v,n])=>`<div class="cln"><span>${k}<small>${n} pagos</small></span><b class="mono">${fmt(v)}</b></div>`).join('')}<div class="cln ctot"><span>Total</span><b class="mono">${fmt(1024500)}</b></div><small class="cmu">+ ${fmt(61200)} en propinas</small></div>
- <div class="box2"><div class="eb" style="margin-top:0">Por canal</div>${CCAN.map(([k,v])=>`<div class="cln"><span>${k}</span><b class="mono">${fmt(v)}</b></div>`).join('')}<small class="cmu" style="display:block;margin-top:8px">Lo pagado online, en Uber, PedidosYa y Toteat entra solo a esta caja.</small></div></div>
- <div class="box2" style="margin-top:12px"><div class="chh"><div class="eb" style="margin:0">Movimientos de efectivo <em class="cnew">Nuevo</em></div><button class="btn gh sm" data-a="cmov">${ic('plus')}Registrar</button></div>
-  <div class="cln"><span>Retiro · pago a proveedor de verduras<small>14:20 · Daniela</small></span><b class="mono" style="color:#B91C1C">−${fmt(25000)}</b></div><small class="cmu">Si sacas o metes plata a la caja, regístralo aquí para que el arqueo cuadre.</small></div>
  </div>
  <aside class="box2 cclose" id="ccl"><h3>Cerrar caja</h3>
-  <div class="eb">Arqueo de efectivo</div>
-  ${bl?`<div class="snote">🙈 <b>Arqueo ciego:</b> cuenta el efectivo sin ver cuánto debería haber. Al cerrar te mostramos si cuadró.</div>`:`<div class="cln"><span>Partió con</span><b class="mono">${fmt(ini)}</b></div><div class="cln"><span>Ventas en efectivo</span><b class="mono">+${fmt(ef)}</b></div><div class="cln"><span>Movimientos</span><b class="mono">${fmt(mov).replace('$-','−$')}</b></div><div class="cln ctot"><span>Debería haber</span><b class="mono">${fmt(esp)}</b></div>`}
-  <label style="margin-top:12px">¿Cuánto efectivo hay en la caja?</label><div class="cin"><span>$</span><input id="ccnt" inputmode="numeric" class="mono" placeholder="0" value="${cnt==null?'':cnt.toLocaleString('es-CL')}"></div>
-  <button class="lnkb" data-a="cbills" style="margin-top:6px;font-size:13px">${S.cbills?'Ocultar':'Contar por billete y moneda'}</button>
+  ${bl?`<p class="cmu" style="font-size:13.5px;margin:4px 0 0">🙈 Arqueo ciego: cuenta sin ver cuánto debería haber. Al cerrar te mostramos si cuadró.</p>`:`<div class="cexp"><span>Debería haber en efectivo</span><b class="mono">${fmt(esp)}</b></div><details class="cdet2"><summary>¿De dónde sale?</summary><div class="cln"><span>Partió con</span><b class="mono">${fmt(ini)}</b></div><div class="cln"><span>Ventas en efectivo</span><b class="mono">+${fmt(ef)}</b></div><div class="cln"><span>Retiro · pago a proveedor <em class="cnew">Nuevo</em></span><b class="mono">−${fmt(25000)}</b></div></details>`}
+  <label style="margin-top:14px">¿Cuánto efectivo hay en la caja?</label><div class="cin"><span>$</span><input id="ccnt" inputmode="numeric" class="mono" placeholder="0" value="${cnt==null?'':cnt.toLocaleString('es-CL')}"></div>
+  <div class="clinks"><button class="lnkb" data-a="cbills">${S.cbills?'Ocultar billetes':'Contar por billete'}</button><button class="lnkb" data-a="cmov">Retiro o ingreso de plata</button></div>
   ${S.cbills?`<div class="cbills">${[20000,10000,5000,2000,1000,500,100,50,10].map(b=>`<label class="cbl"><span>${fmt(b)}</span>×<input data-bill="${b}" inputmode="numeric" class="mono" value="${(S.cbn||{})[b]||''}" placeholder="0"></label>`).join('')}</div>`:''}
   ${cnt==null?'':bl&&!S.cshow?'':`<div class="cdif ${dif===0?'ok':dif<0?'neg':'pos'}">${dif===0?'✓ Cuadra perfecto':dif<0?`Faltan ${fmt(-dif)}`:`Sobran ${fmt(dif)}`}</div>`}
-  <label style="margin-top:12px">Nota (opcional)</label><textarea rows="2" placeholder="Ej: faltaron billetes de $1.000, se pagó en otra caja…"></textarea>
-  <label class="pck" style="margin-top:10px"><input type="checkbox" checked> Imprimir el cierre</label>
-  <button class="btn pri" style="width:100%;justify-content:center;margin-top:12px" data-a="cclose">Cerrar caja</button>
-  <small class="cmu" style="display:block;margin-top:8px;text-align:center">Si no cuentas el efectivo, se cierra con lo que debería haber.</small>
+  <details class="cdet2" style="margin-top:10px"><summary>Agregar una nota</summary><textarea rows="2" placeholder="Ej: faltaron billetes de $1.000, se pagó en otra caja…"></textarea></details>
+  <button class="btn pri" style="width:100%;justify-content:center;margin-top:14px" data-a="cclose">Cerrar caja</button>
+  <label class="pck cprt"><input type="checkbox" checked> Imprimir el cierre</label>
  </aside></div>`}
 function cajaHist(){const so=S.cdifo;const L=CHIST.filter(t=>!so||t.cajas.some(c=>c.dif));
  return `<div class="fbar rbar chbar"><button class="fpill a rper" data-a="rper">${ic('clock')}<b>Últimos 7 días</b><span class="rdt">27 nov – 3 dic</span>${ic('down')}</button><button class="fpill ${so?'a':''}" data-a="cdifo">${so?'✓ ':''}Solo con diferencias</button><span style="flex:1" class="only-d"></span><button class="btn gh sm only-d" data-a="rexp">${ic('file')}Exportar</button></div>
