@@ -90,7 +90,14 @@ export async function GET(req: NextRequest) {
         // de ESA marca (lógica (b)). NO debe figurar en este reporte ni inflar el conteo
         // de mesas / ticket promedio con un pedido en $0.
         if (own.length === 0) return [];
-        return [{ ...o, totalAmount: Math.max(0, (o.totalAmount || 0) - foreign.reduce((s, it) => s + itemRev(it), 0)), items: own as unknown as typeof o.items }];
+        // Pedido MIXTO: nos quedamos con la porción propia, y la propina se reparte
+        // proporcional a la venta de ESTE local (el resto va a la otra marca en (b)).
+        const foreignRev = foreign.reduce((s, it) => s + itemRev(it), 0);
+        const ownRev = own.reduce((s, it) => s + itemRev(it), 0);
+        const allRev = ownRev + foreignRev;
+        const tip = o.tipAmount || 0;
+        const ownTip = allRev > 0 ? Math.round((tip * ownRev) / allRev) : tip;
+        return [{ ...o, totalAmount: Math.max(0, (o.totalAmount || 0) - foreignRev), tipAmount: ownTip, items: own as unknown as typeof o.items }];
       });
     }
     // (b) sumar los ítems de la carta de ESTE local vendidos en otros locales (con toggle ON).
@@ -106,7 +113,14 @@ export async function GET(req: NextRequest) {
           const items = Array.isArray(fo.items) ? (fo.items as Record<string, unknown>[]) : [];
           const mine = items.filter((it) => itemOwner(it) === restaurantId);
           if (!mine.length) continue;
-          orders.push({ ...fo, externalId: "", totalAmount: mine.reduce((s, it) => s + itemRev(it), 0), paidAmount: mine.reduce((s, it) => s + itemRev(it), 0), deliveryFee: 0, tipAmount: 0, discountAmount: 0, items: mine as unknown as typeof fo.items });
+          // Propina proporcional a la venta de ESTA marca dentro del pedido: si es 100%
+          // suyo le toca completa; si es mixto, solo su parte (el resto queda en el local
+          // feeder vía (a)). Así nunca se cuenta dos veces ni se pierde.
+          const mineRev = mine.reduce((s, it) => s + itemRev(it), 0);
+          const allRev = items.reduce((s, it) => s + itemRev(it), 0);
+          const tip = fo.tipAmount || 0;
+          const mineTip = allRev > 0 ? Math.round((tip * mineRev) / allRev) : 0;
+          orders.push({ ...fo, externalId: "", totalAmount: mineRev, paidAmount: mineRev, deliveryFee: 0, tipAmount: mineTip, discountAmount: 0, items: mine as unknown as typeof fo.items });
         }
       }
     }
