@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
         where: { ownerId: { not: null } },
         orderBy: { createdAt: "desc" },
         select: {
-          id: true, slug: true, name: true, logoUrl: true,
+          id: true, slug: true, name: true, logoUrl: true, communeSlug: true,
           plan: true, subscriptionStatus: true, trialEndsAt: true,
           billingExempt: true, isDemo: true, createdAt: true, ownerId: true,
           mpPayerEmail: true, currentPeriodEnd: true, lastPaymentAt: true,
@@ -156,7 +156,7 @@ export async function GET(req: NextRequest) {
       if (lead?.activated) totalActivated++;
 
       return {
-        id: r.id, slug: r.slug, name: r.name, logoUrl: r.logoUrl,
+        id: r.id, slug: r.slug, name: r.name, logoUrl: r.logoUrl, commune: r.communeSlug || null,
         plan: r.plan, stage, engagement, engagementChecks, salud, trialDaysLeft,
         lastActivity: lastKnownAt?.toISOString() || null,
         sessions7d, totalSessions,
@@ -217,7 +217,7 @@ export async function GET(req: NextRequest) {
 
       entries.push({
         id: `lead-${lead.id}`, slug: lead.generatedSlug,
-        name: lead.localName || "Sin nombre", logoUrl: null,
+        name: lead.localName || "Sin nombre", logoUrl: null, commune: null,
         plan: "FREE" as any, stage, engagement, engagementChecks,
         salud: "gray", trialDaysLeft: null, lastActivity: null,
         sessions7d: 0, totalSessions: 0, dishes: 0, categories: 0,

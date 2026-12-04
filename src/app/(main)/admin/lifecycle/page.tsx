@@ -22,6 +22,7 @@ interface Entry {
   name: string;
   slug: string;
   logoUrl: string | null;
+  commune: string | null;
   owner: { name: string; email: string; whatsapp: string | null } | null;
   stage: Stage;
   engagement: number;
@@ -255,19 +256,9 @@ export default function LifecyclePage() {
           .lc-detail-grid { grid-template-columns: 1fr !important; }
         }
       `}</style>
-      {/* Header — inline stats like preview */}
-      <div style={{ padding: "20px 0", borderBottom: "1px solid var(--adm-card-border)", marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-        <h1 style={{ fontFamily: F, fontSize: "1.35rem", fontWeight: 800, color: "var(--adm-text)", margin: 0 }}>Lifecycle</h1>
-        <div style={{ display: "flex", gap: 20, fontSize: 13, color: "var(--adm-text3)", alignItems: "center", flexWrap: "wrap" }}>
-          {stats && <>
-            <span>Activos: <b style={{ color: "var(--adm-text)", fontWeight: 800 }}>{stats.activos}</b></span>
-            <span>Trial: <b style={{ color: "var(--adm-text)", fontWeight: 800 }}>{stats.enTrial}</b></span>
-            <span>Dormidos: <b style={{ color: "var(--adm-text)", fontWeight: 800 }}>{stats.dormidos}</b></span>
-          </>}
-          <button onClick={() => setShowCreateStore(true)} style={{ padding: "7px 14px", background: GOLD, border: "none", borderRadius: 8, color: "#111", fontFamily: F, fontSize: "0.78rem", fontWeight: 700, cursor: "pointer" }}>
-            + Nueva Tienda
-          </button>
-        </div>
+      {/* Header */}
+      <div style={{ padding: "20px 0", borderBottom: "1px solid var(--adm-card-border)", marginBottom: 16 }}>
+        <h1 style={{ fontFamily: F, fontSize: "1.35rem", fontWeight: 800, color: "var(--adm-text)", margin: 0 }}>Clientes</h1>
       </div>
 
       {/* Search + Filters */}
@@ -325,44 +316,25 @@ export default function LifecyclePage() {
           }}>
             {/* Card top */}
             <div className="lc-card-top" onClick={() => handleExpand(entry.id)} style={{
-              display: "flex", alignItems: "center", gap: 12, padding: "16px 20px", cursor: "pointer",
+              display: "flex", alignItems: "center", gap: 12, padding: "14px 18px", cursor: "pointer",
             }}>
               {entry.logoUrl ? (
                 <img src={entry.logoUrl} alt="" style={{ width: 40, height: 40, borderRadius: 12, objectFit: "cover", flexShrink: 0 }} />
               ) : (
-                <div style={{ width: 40, height: 40, borderRadius: 12, background: "rgba(244,166,35,0.12)", color: "#d97706", fontSize: 14, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <div style={{ width: 40, height: 40, borderRadius: 12, background: "#f4f5f7", color: "#555", fontSize: 14, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                   {getInitials(entry.name)}
                 </div>
               )}
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ fontFamily: F, fontSize: 15, fontWeight: 800, color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.name}</span>
-                  {entry.billingExempt && <span style={{ fontSize: 10, fontWeight: 700, background: "rgba(168,85,247,0.12)", color: "#a855f7", padding: "2px 8px", borderRadius: 6 }}>Bonificado</span>}
-                </div>
-                <div className="lc-card-meta" style={{ fontSize: "0.72rem", color: "var(--adm-text3)", marginTop: 3, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-                  {ownerEmail && <span>{ownerEmail}</span>}
-                  {entry.totalSessions > 0 && <span>{entry.totalSessions} pedidos</span>}
-                  {entry.lastPaymentAt ? <span>Pagó {new Date(entry.lastPaymentAt).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</span>
-                    : entry.createdAt && <span>Creado {new Date(entry.createdAt).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</span>}
+                <div style={{ fontFamily: F, fontSize: 14, fontWeight: 700, color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.name}</div>
+                <div style={{ fontSize: "0.7rem", color: "var(--adm-text3)", marginTop: 3, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                  {entry.commune && <span>{entry.commune.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase())}</span>}
+                  {entry.billingExempt && <span style={{ fontSize: 10, fontWeight: 700, background: "#f0fdf4", color: "#16a34a", padding: "1px 6px", borderRadius: 4 }}>Bonificado</span>}
+                  {(entry.billingSubscriptions || []).length > 0 && <span style={{ fontSize: 10, fontWeight: 600, color: "var(--adm-text3)" }}>{(entry.billingSubscriptions || []).length} módulos</span>}
+                  {entry.subscriptionStatus === "ACTIVE" && <span style={{ fontSize: 10, fontWeight: 600, color: "#16a34a" }}>Activo</span>}
+                  {entry.subscriptionStatus === "TRIALING" && <span style={{ fontSize: 10, fontWeight: 600, color: "#d97706" }}>Trial{entry.trialDaysLeft != null ? ` ${entry.trialDaysLeft}d` : ""}</span>}
                 </div>
               </div>
-              {/* Module count badge */}
-              {(entry.billingSubscriptions || []).length > 0 && (
-                <span style={{
-                  fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text3)",
-                  padding: "3px 8px", borderRadius: 8, background: "var(--adm-hover,#f4f5f7)",
-                  flexShrink: 0,
-                }}>
-                  {(entry.billingSubscriptions || []).length} módulos
-                </span>
-              )}
-              {/* Status */}
-              <span style={{
-                padding: "3px 10px", borderRadius: 20, fontSize: 10, fontWeight: 700, flexShrink: 0,
-                background: meta.bg, color: meta.color,
-              }}>
-                {meta.label}{entry.trialDaysLeft != null ? ` · ${entry.trialDaysLeft}d` : ""}
-              </span>
               {/* Chevron */}
               <svg style={{ transition: "transform 0.2s", color: "var(--adm-text3)", flexShrink: 0, transform: isOpen ? "rotate(180deg)" : "none" }} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6" /></svg>
             </div>
@@ -417,38 +389,54 @@ export default function LifecyclePage() {
             {isOpen && (
               <div style={{ padding: "16px 20px 20px", borderTop: "1px solid var(--adm-card-border)", background: "var(--adm-select-bg)" }} onClick={e => e.stopPropagation()}>
                 <div className="lc-detail-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-                  {/* ── Planes ── */}
+                  {/* ── Servicios (módulos activos con toggle) ── */}
                   <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, padding: 14 }}>
-                    <h3 style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Planes</h3>
+                    <h3 style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Servicios contratados</h3>
                     {(() => {
                       const subs = entry.billingSubscriptions || [];
-                      const posSub = subs.find(s => s.categoryId === "__plans");
-                      const storeSub = subs.find(s => s.categoryId === "tienda-online");
-                      const posLabel = posSub ? posSub.itemId.replace("pos-", "").replace(/^\w/, c => c.toUpperCase()) : "Sin POS";
-                      const storeLabel = storeSub ? storeSub.itemId.replace("tienda-", "").replace(/^\w/, c => c.toUpperCase()) : "Sin Tienda";
-                      return (<>
-                        <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
-                          <span style={{ color: "var(--adm-text3)" }}>Plan POS</span>
-                          <span style={{ fontWeight: 700, color: posSub ? "var(--adm-text)" : "var(--adm-text3)" }}>{posLabel}</span>
+                      const activeIds = new Set(subs.map(s => s.itemId));
+                      const ALL_ITEMS = [
+                        { id: "pos-inicial", label: "POS Inicial", cat: "__plans" },
+                        { id: "pos-evolucion", label: "POS Evolución", cat: "__plans" },
+                        { id: "pos-expande", label: "POS Expande", cat: "__plans" },
+                        { id: "tienda-pequeno", label: "Tienda Pequeño", cat: "tienda-online" },
+                        { id: "tienda-crecer", label: "Tienda Crecer", cat: "tienda-online" },
+                        { id: "tienda-alto", label: "Tienda Alto", cat: "tienda-online" },
+                        { id: "carta-qr", label: "Carta QR", cat: null },
+                        { id: "pedidos-wa", label: "Pedidos WA", cat: null },
+                        { id: "loyalty", label: "Loyalty", cat: null },
+                        { id: "apps-delivery", label: "Apps Delivery", cat: null },
+                        { id: "repartidores", label: "Repartidores", cat: null },
+                        { id: "mesas", label: "Mesas", cat: null },
+                        { id: "recuperacion", label: "Recuperación", cat: null },
+                        { id: "boletas", label: "Boletas", cat: null },
+                      ];
+                      const toggleItem = async (itemId: string, itemType: string, categoryId: string | null, activate: boolean) => {
+                        if (activate) {
+                          await fetch("/api/billing/update-subscription", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: entry.id, items: [...subs.filter(s => !(categoryId && s.categoryId === categoryId)).map(s => ({ itemId: s.itemId, itemType: s.itemType, categoryId: s.categoryId })), { itemId, itemType, categoryId }] }) });
+                        } else {
+                          await fetch("/api/billing/update-subscription", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: entry.id, items: subs.filter(s => s.itemId !== itemId).map(s => ({ itemId: s.itemId, itemType: s.itemType, categoryId: s.categoryId })) }) });
+                        }
+                        // Reload entry data
+                        setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, billingSubscriptions: activate ? [...subs, { itemId, itemType, categoryId, status: "ACTIVE", priceOverride: null }] : subs.filter(s => s.itemId !== itemId) } : e));
+                      };
+                      return (
+                        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                          {ALL_ITEMS.map(item => {
+                            const on = activeIds.has(item.id);
+                            return (
+                              <div key={item.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+                                <span style={{ color: on ? "var(--adm-text)" : "var(--adm-text3)", fontWeight: on ? 600 : 400 }}>{item.label}</span>
+                                <button onClick={() => toggleItem(item.id, item.cat ? "plan" : "addon", item.cat, !on)} style={{
+                                  width: 34, height: 18, borderRadius: 9, border: "none", cursor: "pointer", position: "relative", background: on ? "#16a34a" : "#ddd", transition: "background .2s",
+                                }}>
+                                  <div style={{ width: 14, height: 14, borderRadius: "50%", background: "#fff", position: "absolute", top: 2, left: on ? 18 : 2, transition: "left .2s", boxShadow: "0 1px 2px rgba(0,0,0,.2)" }} />
+                                </button>
+                              </div>
+                            );
+                          })}
                         </div>
-                        <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
-                          <span style={{ color: "var(--adm-text3)" }}>Tienda Online</span>
-                          <span style={{ fontWeight: 700, color: storeSub ? "var(--adm-text)" : "var(--adm-text3)" }}>{storeLabel}</span>
-                        </div>
-                        {/* Barra pedidos (si tiene tienda) */}
-                        {storeSub && (
-                          <div style={{ marginTop: 10 }}>
-                            <div style={{ fontSize: 10, color: "var(--adm-text3)", fontWeight: 700, letterSpacing: ".5px" }}>PEDIDOS ESTE MES</div>
-                            <div style={{ display: "flex", alignItems: "baseline", gap: 5, marginTop: 4 }}>
-                              <span style={{ fontSize: 20, fontWeight: 900, color: "var(--adm-text)" }}>{entry.totalSessions}</span>
-                              <span style={{ fontSize: 12, color: "var(--adm-text3)" }}>/ {storeSub.itemId === "tienda-alto" ? "ilimitado" : storeSub.itemId === "tienda-crecer" ? "500" : "100"}</span>
-                            </div>
-                            <div style={{ width: "100%", height: 7, background: "var(--adm-card-border)", borderRadius: 99, overflow: "hidden", margin: "5px 0" }}>
-                              <div style={{ height: "100%", borderRadius: 99, background: storeSub.itemId === "tienda-alto" ? "#16a34a" : GOLD, width: `${Math.min(100, storeSub.itemId === "tienda-alto" ? 100 : storeSub.itemId === "tienda-crecer" ? (entry.totalSessions / 500 * 100) : (entry.totalSessions / 100 * 100))}%` }} />
-                            </div>
-                          </div>
-                        )}
-                      </>);
+                      );
                     })()}
                   </div>
 
@@ -512,16 +500,12 @@ export default function LifecyclePage() {
                     <h3 style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>Acciones</h3>
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {entry.ownerId ? (
-                        <button onClick={async () => { const res = await fetch("/api/admin/impersonate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ownerId: entry.ownerId }) }); if (res.ok) { try { localStorage.setItem("panel_selected_restaurant", entry.id); } catch {} window.open("/panel", "_blank"); } else alert("Error"); }} style={{ padding: "7px 12px", borderRadius: 10, border: "none", background: GOLD, color: "#111", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>🔑 Entrar como él</button>
+                        <button onClick={async () => { const res = await fetch("/api/admin/impersonate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ownerId: entry.ownerId }) }); if (res.ok) { try { localStorage.setItem("panel_selected_restaurant", entry.id); } catch {} window.open("/panel", "_blank"); } else alert("Error"); }} style={{ padding: "8px 14px", borderRadius: 10, border: "none", background: GOLD, color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Entrar como él</button>
                       ) : (
-                        <button onClick={() => window.open(`/api/panel/demo-auth?slug=${encodeURIComponent(entry.slug)}`, "_blank")} style={{ padding: "7px 12px", borderRadius: 10, border: "none", background: GOLD, color: "#111", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>🔑 Entrar (demo)</button>
+                        <button onClick={() => window.open(`/api/panel/demo-auth?slug=${encodeURIComponent(entry.slug)}`, "_blank")} style={{ padding: "8px 14px", borderRadius: 10, border: "none", background: GOLD, color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Entrar (demo)</button>
                       )}
-                      {ownerWa && <a href={`https://wa.me/${ownerWa}`} target="_blank" rel="noreferrer" style={{ padding: "7px 12px", borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "none", color: "var(--adm-text3)", fontSize: 11, fontWeight: 600, textDecoration: "none" }}>💬 WhatsApp</a>}
-                      <ActionBtn label="📋 Link de pago" onClick={() => window.open(`/${entry.slug}/pagar`, "_blank")} />
-                      {(ownerEmail || ownerWa) && <SendMessageBtn restaurantId={entry.id} ownerName={ownerName || "Dueño"} ownerEmail={ownerEmail} ownerWa={ownerWa} />}
-                    </div>
-                    <div style={{ marginTop: 10 }}>
-                      <PlanActions entry={entry} onUpdate={(updates) => { setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, ...updates } : e)); }} />
+                      <a href={`/qr/${entry.slug}`} target="_blank" rel="noreferrer" style={{ padding: "8px 14px", borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "none", color: "var(--adm-text2)", fontSize: 12, fontWeight: 600, textDecoration: "none" }}>Ver carta ↗</a>
+                      <ActionBtn label="Configuración" onClick={() => window.open(`/admin/locales?id=${entry.id}`, "_blank")} />
                     </div>
                   </div>
                 </div>
@@ -546,7 +530,6 @@ export default function LifecyclePage() {
           </div>
         )}
       </div>
-      {showCreateStore && <CreateStoreModal onClose={() => setShowCreateStore(false)} onCreated={refreshData} />}
     </div>
   );
 }
