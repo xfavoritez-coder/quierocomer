@@ -244,7 +244,10 @@ filtro ✕». Sin resultados: «No hay productos con este filtro».
 **Escritorio: tabla agrupada por categoría** (fila gris con el nombre en mayúsculas y cuántos tiene). Columnas:
 casilla · **Producto** (foto 40px, nombre, y debajo sus características como etiquetas chicas; «Recomendado» y
 «Nuevo» en ámbar) · **Precio** (chip con borde punteado; si tiene oferta: precio normal tachado + precio oferta;
-clic abre el editor) · **Estado** · **Se ve en** · botón «⋯» (Editar, Duplicar, Eliminar).
+clic abre el editor) · **Estado** · **Se ve en** · botón «✏️ Editar» + «⋯» (Editar, Duplicar, Eliminar).
+- **Que se note que se puede editar** (pedido del dueño): al pasar el mouse la fila se pinta suave, el nombre se
+  subraya en ámbar, el puntero es la manito y aparece el botón **«✏️ Editar»** a la derecha (en pantallas táctiles
+  se ve siempre). **Clic en cualquier parte de la fila** abre el editor (menos en casilla, estado, canales y ⋯).
 - **Se ve en**: una etiqueta chica por canal activo del local (Menú · Tienda · WhatsApp · POS · Uber · PedidosYa).
   Visible = verde suave; oculto = gris punteado y tachado. **Clic en la etiqueta la prende o apaga** (con aviso
   «Bowl Raíz: oculto en PedidosYa»). Reemplaza las 6 columnas de interruptores.
@@ -254,7 +257,8 @@ clic abre el editor) · **Estado** · **Se ve en** · botón «⋯» (Editar, Du
 - Casilla en el título: selecciona todos los visibles (si hay algunos, muestra «–»). Fila seleccionada en crema.
 
 **Celular: tarjetas por categoría** (sin tabla): foto 52px · nombre · precio (con oferta tachada si aplica) · «6 de 6
-canales» · etiquetas · pastilla de estado a la derecha (sin flecha). Tocar la tarjeta abre el editor. Con
+canales» · etiquetas · pastilla de estado · **flechita › a la derecha** (para que se entienda que se entra). El
+nombre puede usar 2 líneas (no se corta con «…»). Tocar la tarjeta abre el editor. Con
 «Seleccionar» aparece la casilla a la izquierda y tocar la tarjeta la marca.
 
 **Barra de selección** (al marcar 1 o más): blanca, borde ámbar a la izquierda, «2 seleccionados» y acciones:
@@ -262,7 +266,13 @@ Mostrar en… · Ocultar en… (elige el canal) · Cambiar categoría · Caracte
 pide confirmación) · ✕ para quitar la selección. En escritorio queda pegada abajo de la tabla; en celular fija abajo
 de la pantalla a todo el ancho, con las acciones deslizables.
 
-**Editor de producto**: panel que entra desde la derecha (en celular pantalla completa), con título del producto,
+**Editor de producto**: **panel que entra desde la derecha, 640px** (en celular pantalla completa). Se eligió panel
+(no modal ni página aparte) porque son 10 secciones (en un modal quedan apretadas) y así se editan varios productos
+seguidos sin perder la lista (como Shopify, Notion, Linear). **Tiene su propia dirección**
+`/mi-carta/producto/123` (`/mi-carta/producto/nuevo` al crear): «Atrás» del navegador o del celular lo cierra y
+vuelve a la lista; el link copiado abre directo ese producto. **No carga la página**: la lista trae solo nombre,
+foto, precio, estado y canales; el detalle se pide al abrir el panel, mostrando el spinner ámbar mientras llega.
+El panel tiene, con título del producto,
 ✕, y abajo fijos «Cancelar» y «Guardar» («Crear producto» si es nuevo). Secciones en orden:
 1. Foto (84px) · «Cambiar foto» · casilla «Foto referencial» · «Hasta 5 fotos. La primera es la principal.»
 2. Nombre · Descripción · Categoría | Código (opcional).
@@ -275,6 +285,27 @@ de la pantalla a todo el ancho, con las acciones deslizables.
 8. **Sugerir con este plato**: productos sugeridos + «Agregar» («¿Lo acompañas con…?» al pedir online).
 9. **Traducciones**: Inglés y Portugués, «Automática · al día» (se generan al guardar).
 10. Duplicar · Eliminar producto (rojo).
+
+**Tabla de precios (Mi carta › Tabla de precios)**: capturas `mi-carta-tabla-de-precios-{escritorio,celular}.png`.
+**Hoy no se pueden editar los precios ahí mismo; ahora sí** (pedido del dueño). Un precio distinto por canal.
+- Cabecera: «Tabla de precios» · «El precio de cada producto en cada canal. Escribe directo en la celda: se guarda
+  solo.» · botón «Subir o bajar precios» (cambio masivo: canal, subir/bajar %, cuánto, qué productos; muestra cómo
+  quedan antes de guardar). Leyenda: blanco = usa el precio base · crema = precio propio del canal · gris punteado =
+  no se vende en ese canal. Pastillas de categoría como en Productos.
+- **Escritorio**: tabla agrupada por categoría. Columnas: Producto · **Precio base** · una por canal activo (Menú
+  digital, Tienda, WhatsApp, POS, Uber Eats, PedidosYa). Cada celda es un campo `$` editable: vacío muestra el precio
+  base en gris (lo usa); con precio propio queda crema con texto ámbar y debajo la diferencia («+17%»). Si el producto
+  no se vende en ese canal: «No se vende» (se cambia en Mi carta › Se ve en). Al salir de la celda o con Enter se
+  guarda solo (borde verde un instante + aviso «Precio guardado»). Borrar la celda = vuelve al precio base.
+- **Celular**: una tarjeta por producto: foto, nombre y precio base arriba; debajo una fila por canal con su campo.
+- Nota abajo: «Si dejas una celda vacía, ese canal usa el precio base…».
+- Es el mismo dato que «Precio distinto en apps de delivery» del editor, ahora para **todos** los canales
+  (requiere el cambio de datos de precio por canal ya anotado arriba).
+
+**Las demás pestañas de Mi carta** (Categorías, Modificadores, Ofertas, Multi-carta, Horarios de la carta) **quedan
+igual en lo que hacen**, pero se pasan al diseño nuevo al 100% al construirlas (protocolo de migración): mismos
+estilos de tabla, pastillas, panel de edición a la derecha con dirección propia, barra de selección, celular sin
+tablas cortadas.
 
 **Cuenta nueva**: los 5 productos de ejemplo se ven aquí con la franja «Estos son datos de ejemplo… Borrar
 ejemplos» arriba (ya definida).
