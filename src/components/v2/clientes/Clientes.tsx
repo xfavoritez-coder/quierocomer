@@ -2,12 +2,14 @@
 // Clientes (diseño nuevo, 004 «Clientes: diseño aprobado para construir TAL CUAL» + «Cliente único»).
 // Lista unificada de todos los canales y ficha en panel lateral.
 // APIs: /api/panel/clientes-v2 (lista, solo lectura) · /api/panel/clientes-v2/ficha (ficha, solo lectura) ·
-//       /api/panel/clients/[id] PATCH/DELETE (editar y «Borrar sus datos» de clientes del menú digital, ya existían).
+//       /api/panel/clients/[id] PATCH (editar clientes del menú digital, ya existía) ·
+//       /api/panel/clientes-v2/unir POST/DELETE («Unir con otro cliente» y deshacer) · /api/panel/clientes-v2/borrar POST («Borrar sus datos»).
 // Direcciones: ?q= · ?estado= · ?origen= · ?orden= · ?dir=asc|desc (clic en el título de cada columna) · ?filtros=1 (hoja en celular) · ?cliente=<id> (ficha) ·
-//              ?vista=detalles (pestaña en celular) · ?act=<tipo> (filtro de la línea de tiempo) · ?editar=1 · ?borrar=1.
+//              ?vista=detalles (pestaña en celular) · ?act=<tipo> (filtro de la línea de tiempo) · ?editar=1 · ?borrar=1 ·
+//              ?unir=1 (buscador para unir) · ?unir=1&con=<id> (confirmación) · ?deshacer=<id de la unión>.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, Download, Lock, Mail, MessageCircle, MoreHorizontal, Pencil, Phone, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, Download, Lock, Mail, MessageCircle, MoreHorizontal, Merge, Pencil, Phone, Search, SlidersHorizontal, Trash2, Undo2, X } from "lucide-react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { canAccess, maxVisibleClients } from "@/lib/plans";
@@ -35,7 +37,11 @@ type Ficha = {
   favoritos: string[]; canal: string[]; direccion: string | null; loyalty: { sellos: number; meta: number | null; tarjetas: number } | null;
   satisfaccion: { promedio: number; n: number } | null; recuperacion: Rec[]; cupones: { codigo: string; t: string; pedido: string; descuento: number }[];
   dispositivos: number; registrado: string | null; recibeCorreos: boolean | null; eventos: Ev[];
+  privacidad?: { aceptado: string; canal: string; texto: string } | null; marketing?: { acepta: boolean; t: string; canal: string; texto: string } | null;
+  uniones?: Union[]; migracion?: boolean;
 } | { anonimo: true; visitas: number; eventos: Ev[] };
+type Union = { id: string; a: string; b: string; t: string; por: string | null };
+const CANAL_TXT: Record<string, string> = { menu: "menú digital", tienda: "tienda online", loyalty: "loyalty", whatsapp: "WhatsApp" };
 
 export const ORIG: Record<Origen, [string, string]> = {
   menu: ["Menú digital", "#7C3AED"], cumple: ["Cumpleaños", "#DB2777"], tienda: ["Tienda online", "#2563EB"], ws: ["WhatsApp", "#16A34A"],
@@ -73,6 +79,8 @@ const VIA: Record<string, string> = {
   birthday_banner: "Cumpleaños", post_genio: "Genio", cta_post_genio: "CTA Genio", cta_repeat_dish: "CTA Plato", cta_promo_unlock: "CTA Promo",
   favorites: "Favoritos", session: "Sesión", unknown: "Directo",
 };
+// Parámetros de la ficha que se limpian al abrir o cerrar otra.
+const CERRAR = { vista: null, act: null, editar: null, borrar: null, unir: null, con: null, deshacer: null };
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];
 const DIA = 864e5;
 const POR_PAGINA = 50;
@@ -223,7 +231,7 @@ export default function ClientesV2() {
   };
 
   const filtroActivo = origen !== "todos" || orden !== "ultima" || !!sp.get("dir");
-  const abrir = (id: string) => setSp({ cliente: id, vista: null, act: null, editar: null, borrar: null });
+  const abrir = (id: string) => setSp({ cliente: id, ...CERRAR });
 
   return (
     <div className="q q-cl">
@@ -338,9 +346,9 @@ export default function ClientesV2() {
 
       {cliente && (
         <FichaPanel
-          key={cliente} id={cliente} rid={rid} isDemo={isDemo} sp={sp} setSp={setSp} lista={datos?.clientes || []}
-          onClose={() => setSp({ cliente: null, vista: null, act: null, editar: null, borrar: null })}
-          onChanged={(msg, cerrar) => { say(msg); load(true); if (cerrar) setSp({ cliente: null, vista: null, act: null, editar: null, borrar: null }); }}
+          key={cliente} id={cliente} rid={rid} isDemo={isDemo} sp={sp} setSp={setSp} lista={datos?.clientes || []} anonimos={datos?.anonimos || []}
+          onClose={() => setSp({ cliente: null, ...CERRAR })}
+          onChanged={(msg, cerrar, nuevoId) => { say(msg); load(true); if (cerrar) setSp({ cliente: null, ...CERRAR }); else if (nuevoId) setSp({ cliente: nuevoId, ...CERRAR }); }}
         />
       )}
       <Toast text={toast} />
@@ -403,9 +411,9 @@ function FiltrosHoja({ open, onClose, origen, orden, origenes, onOrigen, onOrden
 }
 
 // ── Ficha ────────────────────────────────────────────────────────────────
-function FichaPanel({ id, rid, isDemo, sp, setSp, lista, onClose, onChanged }: {
-  id: string; rid: string | null; isDemo: boolean; sp: URLSearchParams; setSp: (p: Record<string, string | null>) => void; lista: Cli[];
-  onClose: () => void; onChanged: (msg: string, cerrar?: boolean) => void;
+function FichaPanel({ id, rid, isDemo, sp, setSp, lista, anonimos, onClose, onChanged }: {
+  id: string; rid: string | null; isDemo: boolean; sp: URLSearchParams; setSp: (p: Record<string, string | null>) => void; lista: Cli[]; anonimos: Anon[];
+  onClose: () => void; onChanged: (msg: string, cerrar?: boolean, nuevoId?: string) => void;
 }) {
   const [f, setF] = useState<Ficha | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -436,6 +444,7 @@ function FichaPanel({ id, rid, isDemo, sp, setSp, lista, onClose, onChanged }: {
   const ff = f && !f.anonimo ? f : null;
   const tel = ff?.telefono || null;
   const puedeEditar = !!ff?.qrUserId && !isDemo;
+  const puedeUnir = !!f && !isDemo;
 
   return (<>
     <div className="q-cl-fp">
@@ -453,9 +462,10 @@ function FichaPanel({ id, rid, isDemo, sp, setSp, lista, onClose, onChanged }: {
                   {!ff.email && !tel && <span>Sin datos de contacto</span>}
                 </div>
               ) : <div className="q-cl-hc"><span>Sin datos de contacto · se une a una ficha cuando deje su correo o teléfono</span></div>}
+              {!ff && puedeUnir && <div><Btn onClick={() => setSp({ unir: "1", con: null })}><Merge />Unir con un cliente</Btn></div>}
               <OTags o={ff ? ff.origenes : ["menu"]} />
             </div>
-            {ff && !isDemo && (puedeEditar || tel) && (
+            {ff && !isDemo && (
               <div className="q-cl-ha" ref={menuRef}>
                 {puedeEditar && <Btn className="q-cl-ed" onClick={() => setSp({ editar: "1" })}><Pencil />Editar</Btn>}
                 <Btn className="q-ico" aria-label="Más acciones" onClick={() => setMenu(!menu)}><MoreHorizontal /></Btn>
@@ -464,7 +474,8 @@ function FichaPanel({ id, rid, isDemo, sp, setSp, lista, onClose, onChanged }: {
                     {tel ? <a href={`https://wa.me/${waNum(tel)}`} target="_blank" rel="noopener noreferrer" onClick={() => setMenu(false)}><MessageCircle />Enviar WhatsApp</a>
                       : <span className="off"><MessageCircle />Enviar WhatsApp<small>No tiene teléfono</small></span>}
                     {ff.email && <a href={`mailto:${ff.email}`} onClick={() => setMenu(false)}><Mail />Enviar correo</a>}
-                    {puedeEditar && <button className="bad" onClick={() => { setMenu(false); setSp({ borrar: "1" }); }}><Trash2 />Borrar sus datos</button>}
+                    <button onClick={() => { setMenu(false); setSp({ unir: "1", con: null }); }}><Merge />Unir con otro cliente</button>
+                    <button className="bad" onClick={() => { setMenu(false); setSp({ borrar: "1" }); }}><Trash2 />Borrar sus datos</button>
                   </div>
                 )}
               </div>
@@ -528,7 +539,22 @@ function FichaPanel({ id, rid, isDemo, sp, setSp, lista, onClose, onChanged }: {
                   <KV k="Dispositivos unidos" v={ff.dispositivos ? String(ff.dispositivos) : "—"} />
                   <KV k="Registrado en el menú" v={ff.registrado ? fechaCorta(ff.registrado) : "No"} />
                   <KV k="Recibe correos" v={ff.recibeCorreos == null ? "—" : ff.recibeCorreos ? "Sí" : "Se dio de baja"} />
-                  {puedeEditar && <div className="q-cl-pa"><Btn kind="danger" onClick={() => setSp({ borrar: "1" })}>Borrar sus datos</Btn></div>}
+                  <KV k="Aviso de privacidad" sub={ff.privacidad ? `En ${CANAL_TXT[ff.privacidad.canal] || ff.privacidad.canal}` : undefined}
+                    v={ff.privacidad ? `Aceptado el ${fechaCorta(ff.privacidad.aceptado)}` : "Sin registro"} />
+                  <KV k="Acepta marketing" sub={ff.marketing ? `${CANAL_TXT[ff.marketing.canal] || ff.marketing.canal} · ${fechaCorta(ff.marketing.t)}` : undefined}
+                    v={ff.marketing ? (ff.marketing.acepta ? "Sí" : "No") : "Sin registro"} tone={ff.marketing?.acepta ? "ok" : undefined} />
+                  {(ff.uniones || []).map((u) => (
+                    <div key={u.id} className="q-cl-kv">
+                      <span>Unido a mano<small>{u.a} + {u.b} · {fechaCorta(u.t)}</small></span>
+                      {!isDemo && <button className="q-cl-vd" onClick={() => setSp({ deshacer: u.id })}><Undo2 />Deshacer</button>}
+                    </div>
+                  ))}
+                  {!isDemo && (
+                    <div className="q-cl-pa">
+                      <Btn onClick={() => setSp({ unir: "1", con: null })}><Merge />Unir con otro cliente</Btn>
+                      <Btn kind="danger" onClick={() => setSp({ borrar: "1" })}>Borrar sus datos</Btn>
+                    </div>
+                  )}
                 </Box>
               </div>
             )}
@@ -539,8 +565,17 @@ function FichaPanel({ id, rid, isDemo, sp, setSp, lista, onClose, onChanged }: {
       {ff && puedeEditar && sp.get("editar") === "1" && (
         <EditarPanel f={ff} rid={rid!} onClose={() => setSp({ editar: null })} onSaved={() => { setSp({ editar: null }); load(); onChanged("Cliente actualizado"); }} />
       )}
-      {ff && puedeEditar && sp.get("borrar") === "1" && (
+      {ff && !isDemo && sp.get("borrar") === "1" && (
         <BorrarPanel f={ff} rid={rid!} onClose={() => setSp({ borrar: null })} onDone={() => onChanged("Datos borrados de tus clientes", true)} />
+      )}
+      {puedeUnir && sp.get("unir") === "1" && (
+        <UnirPanel id={id} nombre={nombre} rid={rid!} lista={lista} anonimos={anonimos} con={sp.get("con")} anon={anon}
+          onPick={(con) => setSp({ con })} onClose={() => setSp({ unir: null, con: null })}
+          onDone={(nuevoId) => { load(); onChanged("Clientes unidos en una sola ficha", false, nuevoId); }} />
+      )}
+      {ff && !isDemo && sp.get("deshacer") && (
+        <DeshacerPanel u={(ff.uniones || []).find((u) => u.id === sp.get("deshacer")) || null} rid={rid!}
+          onClose={() => setSp({ deshacer: null })} onDone={() => { setSp({ deshacer: null }); load(); onChanged("Unión deshecha"); }} />
       )}
   </>);
 }
@@ -611,7 +646,9 @@ function BorrarPanel({ f, rid, onClose, onDone }: { f: Extract<Ficha, { anonimo:
   const borrar = async () => {
     setBusy(true); setErr(null);
     try {
-      const r = await fetch(`/api/panel/clients/${f.qrUserId}?restaurantId=${rid}`, { method: "DELETE" });
+      const r = await fetch(`/api/panel/clientes-v2/borrar`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, id: f.id }),
+      });
       if (!r.ok) { const d = await r.json().catch(() => ({})); setErr(d.error || "No se pudo borrar"); return; }
       onDone();
     } finally { setBusy(false); }
@@ -620,8 +657,105 @@ function BorrarPanel({ f, rid, onClose, onDone }: { f: Extract<Ficha, { anonimo:
     <Panel open onClose={onClose} title="Borrar sus datos" footer={<><Btn onClick={onClose} disabled={busy}>Cancelar</Btn><Btn kind="pri" className="q-cl-red" onClick={borrar} disabled={busy}>{busy ? "Borrando…" : "Sí, borrar"}</Btn></>}>
       <div className="q-sec">
         {err && <div className="q-err">{err}</div>}
-        <p style={{ margin: "0 0 10px", lineHeight: 1.55 }}><b>{f.nombre}</b> deja de aparecer entre tus clientes del menú digital (su correo, cumpleaños y dieta).</p>
-        <p className="q-note">Sus pedidos siguen en el historial de ventas, porque son parte de tu contabilidad.</p>
+        <p style={{ margin: "0 0 10px", lineHeight: 1.55 }}><b>{f.nombre}</b> deja de aparecer en Clientes{f.qrUserId ? " y se borra su registro del menú digital (correo, cumpleaños y dieta)" : ""}.</p>
+        <p className="q-note">Sus pedidos siguen en el historial de ventas, porque son parte de tu contabilidad. Si vuelve a comprar o a dejar sus datos, aparece de nuevo.</p>
+      </div>
+    </Panel>
+  );
+}
+
+// «Unir con otro cliente»: buscador → confirmación → guarda la unión manual (se puede deshacer).
+function UnirPanel({ id, nombre, rid, lista, anonimos, con, anon, onPick, onClose, onDone }: {
+  id: string; nombre: string; rid: string; lista: Cli[]; anonimos: Anon[]; con: string | null; anon: boolean;
+  onPick: (id: string | null) => void; onClose: () => void; onDone: (nuevoId: string) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const res = useMemo(() => {
+    const nq = norm(q.trim()); const dq = q.replace(/\D/g, "");
+    const cl = lista.filter((c) => c.id !== id && (!nq || norm(c.nombre).includes(nq) || (c.email || "").includes(nq) || (dq.length >= 3 && (c.telefono || "").includes(dq))));
+    // Un anónimo solo se puede unir a un cliente identificado (no anónimo con anónimo).
+    const an = anon || !nq ? [] : anonimos.filter((a) => a.id !== id && norm(anonNombre(a.id)).includes(nq));
+    return [...cl.slice(0, 8), ...an.slice(0, 3).map((a) => ({ id: a.id, nombre: anonNombre(a.id), email: null, telefono: null, origenes: ["menu"] as Origen[], pedidos: 0, gastado: 0, ultima: a.ultima, anon: true }))];
+  }, [q, lista, anonimos, id, anon]);
+  const elegido = con ? (lista.find((c) => c.id === con) || (con.startsWith("g_") ? { id: con, nombre: anonNombre(con), email: null, telefono: null, origenes: ["menu"] as Origen[], pedidos: 0, gastado: 0, ultima: null } : null)) : null;
+
+  const unir = async () => {
+    if (!elegido) return;
+    setBusy(true); setErr(null);
+    try {
+      // El lado «a» siempre es un cliente identificado.
+      const [a, b] = anon ? [elegido.id, id] : [id, elegido.id];
+      const r = await fetch("/api/panel/clientes-v2/unir", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, a, b }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErr(d.error || "No se pudo unir"); return; }
+      onDone(d.cliente || a);
+    } finally { setBusy(false); }
+  };
+
+  if (elegido) return (
+    <Panel open onClose={onClose} title="Unir con otro cliente"
+      footer={<><Btn onClick={() => onPick(null)} disabled={busy}>Volver</Btn><Btn kind="pri" onClick={unir} disabled={busy}>{busy ? "Uniendo…" : "Sí, unir"}</Btn></>}>
+      <div className="q-sec">
+        {err && <div className="q-err">{err}</div>}
+        <div className="q-cl-uq">
+          <div className="q-cl-who"><CAv nombre={nombre} anon={anon} /><span><b>{nombre}</b><small>Esta ficha</small></span></div>
+          <Merge className="q-cl-um" />
+          <div className="q-cl-who"><CAv nombre={elegido.nombre} anon={elegido.id.startsWith("g_")} /><span><b>{elegido.nombre}</b><small>{elegido.email || telTxt(elegido.telefono) || "Sin datos de contacto"}</small></span></div>
+        </div>
+        <p style={{ margin: "14px 0 10px", lineHeight: 1.55 }}>¿Son la misma persona? Sus pedidos, visitas al menú, sellos y encuestas quedan en <b>una sola ficha</b>.</p>
+        <p className="q-note">No se borra ni se cambia nada de sus pedidos. Puedes deshacerlo cuando quieras desde «Identidad y privacidad».</p>
+      </div>
+    </Panel>
+  );
+  return (
+    <Panel open onClose={onClose} title="Unir con otro cliente">
+      <div className="q-sec">
+        <p className="q-note" style={{ marginTop: 0 }}>Busca al cliente que es la misma persona que <b>{nombre}</b> (por ejemplo, dejó otro correo o teléfono).</p>
+        <label className="q-cl-srch"><Search />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, correo o teléfono" aria-label="Buscar cliente para unir" />
+          {q && <button onClick={() => setQ("")} aria-label="Borrar búsqueda"><X /></button>}
+        </label>
+        <div className="q-cl-ul">
+          {res.length ? res.map((c) => (
+            <button key={c.id} className="q-cl-card" onClick={() => onPick(c.id)}>
+              <CAv nombre={c.nombre} anon={c.id.startsWith("g_")} />
+              <span className="q-cl-cb">
+                <span className="q-cl-ct"><b>{c.nombre}</b></span>
+                <span className="q-cl-cm">{c.email || telTxt(c.telefono) || "Sin datos de contacto"}{c.pedidos ? ` · ${c.pedidos} ${c.pedidos === 1 ? "pedido" : "pedidos"}` : ""}</span>
+                <OTags o={c.origenes} max={3} />
+              </span>
+              <ChevronRight className="q-chev" />
+            </button>
+          )) : <p className="q-note">No encontramos clientes con esa búsqueda.</p>}
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+function DeshacerPanel({ u, rid, onClose, onDone }: { u: Union | null; rid: string; onClose: () => void; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const deshacer = async () => {
+    if (!u) return;
+    setBusy(true); setErr(null);
+    try {
+      const r = await fetch(`/api/panel/clientes-v2/unir?restaurantId=${rid}&union=${encodeURIComponent(u.id)}`, { method: "DELETE" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErr(d.error || "No se pudo deshacer"); return; }
+      onDone();
+    } finally { setBusy(false); }
+  };
+  return (
+    <Panel open onClose={onClose} title="Deshacer unión" footer={<><Btn onClick={onClose} disabled={busy}>Cancelar</Btn><Btn kind="pri" onClick={deshacer} disabled={busy || !u}>{busy ? "Deshaciendo…" : "Sí, deshacer"}</Btn></>}>
+      <div className="q-sec">
+        {err && <div className="q-err">{err}</div>}
+        {u ? <>
+          <p style={{ margin: "0 0 10px", lineHeight: 1.55 }}>Se separan <b>{u.a}</b> y <b>{u.b}</b>, unidos a mano el {fechaCorta(u.t)}.</p>
+          <p className="q-note">Si comparten correo, teléfono o dispositivo seguirán juntos, porque esa unión es automática.</p>
+        </> : <p className="q-note">Esta unión ya no existe.</p>}
       </div>
     </Panel>
   );
@@ -768,7 +902,13 @@ function ClStyles() {
     .q-cl-kv .q-cl-vd{flex:none;color:var(--amber-press);font-weight:600;font-size:12.5px;max-width:none}
     .q-cl-rec{margin:0 18px 12px;padding:10px 12px;border-radius:10px;background:#FAF9F7;border:1px solid #F3F1EC;display:flex;flex-direction:column;gap:6px;font-size:13px}
     .q-cl-rec div{display:flex;gap:10px;justify-content:space-between}.q-cl-rec span{color:var(--ink3)}.q-cl-rec b{font-weight:600;text-align:right}
-    .q-cl-pa{padding:6px 18px 14px}
+    .q-cl-pa{padding:6px 18px 14px;display:flex;flex-wrap:wrap;gap:8px}
+    .q-cl-kv button.q-cl-vd{display:inline-flex;align-items:center;gap:5px}.q-cl-kv button.q-cl-vd svg{width:14px;height:14px}
+    .q-cl-hi .q-btn svg,.q-cl-pa .q-btn svg{width:15px;height:15px}
+    .q-cl-ul{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+    .q-cl-ul .q-cl-card:hover{border-color:#F0C37C!important;background:#FFFBF5!important}
+    .q-cl-uq{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px;border:1px solid var(--line);border-radius:12px;background:#FAF9F7}
+    .q-cl-uq .q-cl-who{flex:1;min-width:180px}.q-cl-um{width:18px;height:18px;color:var(--amber);flex:none}
     .q-cl-red{background:#B91C1C!important}.q-cl-red:hover{background:#991B1B!important}
     .q-cl-tabs{display:none;background:#F3F1EC;border-radius:10px;padding:3px;margin-bottom:12px}
     .q-cl-tabs button{flex:1;padding:8px;border-radius:8px;font-weight:600;color:var(--ink3)}
