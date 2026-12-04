@@ -6,9 +6,9 @@
 // (?agregar=...), donde se confirma y se paga con /api/billing/subscription-pay como siempre.
 import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import { X, Plus, Check, ChevronRight } from "lucide-react";
+import { X, Plus, Check, ChevronRight, Clock } from "lucide-react";
 import { Btn, Empty, Pill, V2Styles, fmt } from "@/components/v2/ui";
-import { MODS, IconoGenerico, type ModDef, type ModId, usable, enSuscripcion, precio, planesDe, hrefAgregar, addonDe } from "./catalogo";
+import { MODS, IconoGenerico, type ModDef, type ModId, usable, enSuscripcion, precio, planesDe, hrefAgregar, addonDe, esProximamente } from "./catalogo";
 import { useModulos, puedeVerModulos, puedeActivar } from "./useModulos";
 import { Vitrina, VITRINA_CSS } from "./Vitrina";
 import type { Prod } from "./useModulos";
@@ -19,7 +19,7 @@ const BASE = "/panel/mas-modulos";
 // Tienda online: su tienda real en vista previa (aunque no esté activada), con pedidos de prueba.
 const tiendaPrevia = (slug: string) => `/api/panel/vista-tienda?slug=${encodeURIComponent(slug)}`;
 
-type Item = { m: ModDef; on: boolean; sub: boolean; uso: boolean | null; p: { neto: number; desde: boolean } | null };
+type Item = { m: ModDef; on: boolean; sub: boolean; uso: boolean | null; p: { neto: number; desde: boolean } | null; soon: boolean };
 
 export default function MasModulosV2() {
   const pathname = usePathname() || BASE;
@@ -58,7 +58,7 @@ export default function MasModulosV2() {
       // Si ya paga un plan (tienda o POS), se muestra el precio de SU plan, no el «desde».
       const cob = m.cobro;
       const suyo = s && cob?.tipo === "plan" ? sub.subscriptions.find((x) => x.itemType === "plan" && (cob.cat === "__plans" ? !x.categoryId || x.categoryId === "__plans" : x.categoryId === cob.cat)) : null;
-      return { m, uso: u, sub: s, on: s || u === true, p: suyo ? { neto: suyo.price, desde: false } : precio(m, sub) };
+      return { m, uso: u, sub: s, on: s || u === true, p: suyo ? { neto: suyo.price, desde: false } : precio(m, sub), soon: esProximamente(m, sub) };
     }).filter((it) => it.on || it.p || !it.m.cobro); // si el superadmin sacó un add-on del catálogo, no se ofrece
   }, [sub, local, loy]);
 
@@ -93,7 +93,7 @@ export default function MasModulosV2() {
                 : <a className="mm-tag" href={`${BASE}/${it.m.slug}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); ir(it.m.slug); }}>Míralo con tu carta →</a>)}</span>
               <b>{it.m.nombre}</b>
               <small>{it.m.pitch}</small>
-              <span className="mm-cb"><span className="mm-cp">{it.p ? <>{it.p.desde && <em>Desde </em>}<b>{fmt(it.p.neto)}</b><small>/mes</small></> : <small>Lo vemos contigo</small>}</span><span className="mm-more">Ver más →</span></span>
+              <span className="mm-cb"><span className="mm-cp">{it.soon ? <span className="mm-soon">Próximamente</span> : it.p ? <>{it.p.desde && <em>Desde </em>}<b>{fmt(it.p.neto)}</b><small>/mes</small></> : <small>Lo vemos contigo</small>}</span><span className="mm-more">Ver más →</span></span>
             </div>
           );
         })}</div>
@@ -121,7 +121,7 @@ export default function MasModulosV2() {
 }
 
 function ModalModulo({ it, sub, prods, local, canAct, onClose, onVitrina }: { it: Item; sub: NonNullable<ReturnType<typeof useModulos>["sub"]>; prods: Prod[] | null; local: ReturnType<typeof useModulos>["local"]; canAct: boolean; onClose: () => void; onVitrina?: () => void }) {
-  const { m, on, p } = it;
+  const { m, on, p, soon } = it;
   const Icon = m.icon;
   const planes = m.cobro?.tipo === "plan" ? planesDe(m.cobro.cat, sub) : [];
   const [plan, setPlan] = useState<string | null>(planes.find((x) => x.recommended)?.id || planes[0]?.id || null);
@@ -164,7 +164,8 @@ function ModalModulo({ it, sub, prods, local, canAct, onClose, onVitrina }: { it
                 {m.abrir && it.uso !== false && <a className="q-btn q-pri mm-go" href={m.abrir}>Abrir {m.donde?.split("›").pop()?.trim() || m.nombre}<ChevronRight /></a>}
                 {it.sub && addonId && canAct && <a className="mm-q" href={`/panel/suscripcion?detalle=mod:${addonId}`}>Quitar de mi plan</a>}
               </div>
-            </> : !canAct ? <p className="mm-ask">Pídele al dueño del local que lo active desde Mi suscripción.</p>
+            </> : soon ? <div className="mm-br"><span className="q-btn mm-go mm-soon-btn" aria-disabled="true"><Clock />Próximamente</span><small>Estamos terminando este módulo.<br />Te avisamos apenas puedas activarlo.</small></div>
+              : !canAct ? <p className="mm-ask">Pídele al dueño del local que lo active desde Mi suscripción.</p>
               : m.cobro ? <div className="mm-br"><a className="q-btn q-pri mm-go" href={hrefAgregar(m, plan, sub)}><Plus />Añadir al plan</a><small>Sin permanencia.<br />Lo confirmas en Mi suscripción.</small></div>
                 : <div className="mm-br"><a className="q-btn q-pri mm-go" href="/panel/ayuda">Hablar con nosotros</a></div>}
           </div>
@@ -255,6 +256,9 @@ const CSS = `
 .q .mm-br{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.q .mm-br>small{font-size:12.5px;line-height:1.35;color:var(--ink3)}
 .q a.mm-go{height:46px;padding:0 22px 0 18px;font-size:15px;font-weight:700;border-radius:12px;gap:8px;text-decoration:none;justify-content:center;box-shadow:0 4px 12px rgba(254,172,1,.22)}
 .q .mm-go svg{width:17px;height:17px;stroke-width:2.4}
+.q .mm-soon{display:inline-block;font-size:11.5px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:#6B4600;background:var(--amber-tint2);border:1px solid var(--amber);border-radius:50px;padding:3px 10px}
+.q span.mm-soon-btn{display:inline-flex;align-items:center;height:46px;padding:0 22px 0 18px;font-size:15px;font-weight:700;border-radius:12px;gap:8px;justify-content:center;background:#EFE9DD;color:#6B4600;border:1px solid var(--amber);cursor:default;box-shadow:none}
+.q .mm-soon-btn svg{width:17px;height:17px;stroke-width:2.4}
 .q .mm-on{display:flex;align-items:center;gap:10px}.q .mm-on b{display:block;font-size:14px}.q .mm-on small{display:block;font-size:12.5px;color:var(--ink3)}.q .mm-on a{color:var(--amber-ink);font-weight:600}
 .q .mm-ok2{width:30px;height:30px;border-radius:50%;background:#DCFCE7;color:#15803D;display:grid;place-items:center;flex:none}.q .mm-ok2 svg{width:17px;height:17px}
 .q .mm-q{font-size:13px;color:var(--ink3);margin-left:auto;text-decoration:underline;text-underline-offset:3px}

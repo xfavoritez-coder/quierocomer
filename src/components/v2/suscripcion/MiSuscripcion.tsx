@@ -9,7 +9,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Field, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
 
 import CargaQC from "@/components/v2/CargaQC";
-type PlanItem = { id: string; name: string; price: number; features: string[]; categoryId?: string; recommended?: boolean; highlightedFeatures?: string[]; subtitle?: string };
+type PlanItem = { id: string; name: string; price: number; features: string[]; categoryId?: string; recommended?: boolean; highlightedFeatures?: string[]; subtitle?: string; comingSoon?: boolean };
 type SubItem = { itemId: string; itemType: string; categoryId: string | null; status: string; name: string; price: number };
 type SubData = {
   restaurant: { id: string; name: string; plan: string; subscriptionStatus: string; currentPeriodEnd: string | null; lastPaymentAt: string | null; trialEndsAt: string | null; billingExempt: boolean; billingCustomPrice: number | null; hasAutoRenewal: boolean; ordersThisMonth?: number };
@@ -63,7 +63,8 @@ export default function MiSuscripcionV2() {
     const a = agregarRef.current; if (!a) return;
     const [tipo, id] = a.split(":");
     let nombre: string | null = null;
-    if (tipo === "mod") { const x = d.catalog.addons.find((p) => p.id === id); if (x) { setMods((m) => ({ ...m, [x.id]: true })); nombre = x.name; } }
+    // No auto-marcar un módulo "Próximamente" (marcado por el superadmin): aún no se puede contratar.
+    if (tipo === "mod") { const x = d.catalog.addons.find((p) => p.id === id); if (x && !x.comingSoon) { setMods((m) => ({ ...m, [x.id]: true })); nombre = x.name; } }
     else if (tipo === "tienda" || tipo === "pos") {
       const lista = d.catalog.plans.filter((p) => (tipo === "pos" ? !p.categoryId || p.categoryId === "__plans" : p.categoryId === "tienda-online") && p.price > 0);
       const x = lista.find((p) => p.id === id) || lista.find((p) => p.recommended) || lista[0];
@@ -220,13 +221,18 @@ export default function MiSuscripcionV2() {
             <Box title="Tienda online"><div className="q-in"><p className="q-bs">Pedidos de delivery y retiro desde tu propia tienda.</p>{planCards(storePlans, store, setStore, "tienda", "Sin tienda")}
               {limite && <div className="q-use"><span>Pedidos este mes</span><b>{usados} de {limite}</b><span className="q-ub"><i style={{ width: `${Math.min(100, (usados / limite) * 100)}%` }} /></span></div>}</div></Box>
             <Box title="Módulos"><p className="q-bs q-bsm">Súmalos a tu plan o quítalos cuando quieras.</p>
-              {addons.map((a) => (
+              {addons.map((a) => {
+                const soon = a.comingSoon === true && !actIds.has(a.id); // "Próximamente" salvo que ya lo tenga activo
+                return (
                 <div key={a.id} className="q-mr">
                   <span className="q-mi">{iconoMod(a)}</span>
                   <span className="q-row-t"><b>{a.name}</b>{(a.subtitle || a.features?.length > 0) && <small className="q-mdd">{a.subtitle || a.features.slice(0, 2).join(" · ")}</small>}<small>{fmt(a.price)} /mes + IVA · <button type="button" className="q-lnkb" onClick={() => abrirDet({ tipo: "mod", id: a.id })}>Ver detalle</button></small></span>
-                  <button type="button" role="switch" aria-checked={!!mods[a.id]} aria-label={a.name} className={`q-swb${mods[a.id] ? " on" : ""}`} onClick={() => setMods({ ...mods, [a.id]: !mods[a.id] })} />
+                  {soon
+                    ? <span className="q-soon-tag">Próximamente</span>
+                    : <button type="button" role="switch" aria-checked={!!mods[a.id]} aria-label={a.name} className={`q-swb${mods[a.id] ? " on" : ""}`} onClick={() => setMods({ ...mods, [a.id]: !mods[a.id] })} />}
                 </div>
-              ))}
+                );
+              })}
             </Box>
             <p className="q-note">¿Necesitas algo distinto? <a className="q-lnkb" href="/panel/ayuda">Escríbenos</a>.</p>
             {r?.subscriptionStatus !== "CANCELED" && actualNet > 0 && <p className="q-note"><button type="button" className="q-lnkb q-mute" onClick={() => setCancelar(true)}>Cancelar suscripción</button></p>}
@@ -420,6 +426,7 @@ function Styles() {
     .q-mdd{color:var(--ink2)!important}
     .q-mr{display:flex;align-items:center;gap:12px;padding:10px 18px;border-top:1px solid #F3F1EC}.q-eb+.q-mr{border-top:0}
     .q-mi{width:34px;height:34px;border-radius:10px;background:#FAF9F7;display:grid;place-items:center;font-size:17px;flex:none}
+    .q-soon-tag{flex:none;font-size:11px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:#6B4600;background:var(--amber-tint2);border:1px solid var(--amber);border-radius:50px;padding:4px 11px;white-space:nowrap}
     .q-use{margin-top:12px;padding:12px 14px;border-radius:12px;background:#FAF9F7;display:grid;grid-template-columns:1fr auto;gap:8px;font-size:13px;color:var(--ink2)}.q-use .q-ub{grid-column:1/-1}.q-ub{height:8px;border-radius:9px;background:#F3F1EC;overflow:hidden}.q-ub i{display:block;height:100%;background:#FEAC01}
     .q-res{padding-bottom:14px}.q-res.dirty{border-color:#FBD786}
     .q-rl,.q-rt{padding:0 18px}.q-rl>div,.q-rt>div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:13.5px}.q-rl b,.q-rt b{font-variant-numeric:tabular-nums}

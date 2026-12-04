@@ -4,9 +4,9 @@
 // Se conecta con todo → Listo en 3 pasos → Cierre. «Activar» abre la confirmación y lleva a Mi suscripción
 // con el módulo marcado: ahí se ve el precio final y se paga (o se empieza la prueba) con el flujo de siempre.
 import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Clock } from "lucide-react";
 import { fmt } from "@/components/v2/ui";
-import { type ModDef, type SubData, type Local, precio, planesDe, hrefAgregar } from "./catalogo";
+import { type ModDef, type SubData, type Local, precio, planesDe, hrefAgregar, esProximamente } from "./catalogo";
 import type { Prod } from "./useModulos";
 
 const IVA = 0.19;
@@ -36,9 +36,12 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan }: { m: ModDef; l
   const nombre = local?.name || "Tu local";
   const items: Prod[] = prods && prods.length ? prods : EJ.map((n, i) => ({ id: "e" + i, name: n[0], price: n[1], foto: null }));
   const precioTxt = p ? `${p.desde ? "Desde " : ""}${fmt(p.neto)}/mes + IVA` : null;
+  const soon = esProximamente(m, sub);
   const abrirAct = () => setAct("1");
 
-  const cta = (grande = true) => !canAct
+  const cta = (grande = true) => soon
+    ? <span className={`q-btn vt-soon-btn${grande ? " vt-xl" : ""}`} aria-disabled="true"><Clock />Próximamente</span>
+    : !canAct
     ? <p className="vt-ask">Pídele al dueño del local que lo active desde Mi suscripción.</p>
     : m.cobro
       ? <button type="button" className={`q-btn q-pri${grande ? " vt-xl" : ""}`} onClick={abrirAct}>Activar {m.nombre}</button>
@@ -55,7 +58,7 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan }: { m: ModDef; l
         {!enPlan && <div className="vt-cta">{cta()}{m.slug === "tienda-online" && local?.slug
           ? <a className="q-btn q-ghost vt-xl" href={`/api/panel/vista-tienda?slug=${encodeURIComponent(local.slug)}`} target="_blank" rel="noopener">Prueba tu tienda ↗</a>
           : <a className="q-btn q-ghost vt-xl" href="/panel/ayuda">Hablar con nosotros</a>}</div>}
-        {!enPlan && <p className="vt-fine">{m.cobro ? <>Se suma a tu plan{precioTxt ? ` · ${precioTxt}` : ""} · condiciones en Mi suscripción</> : "Lo dejamos activo contigo · sin instalar nada"}</p>}
+        {!enPlan && <p className="vt-fine">{soon ? <>Estamos terminando este módulo{precioTxt ? ` · ${precioTxt}` : ""} · te avisamos apenas puedas activarlo</> : m.cobro ? <>Se suma a tu plan{precioTxt ? ` · ${precioTxt}` : ""} · condiciones en Mi suscripción</> : "Lo dejamos activo contigo · sin instalar nada"}</p>}
       </section>
 
       <section className="vt-stage">
@@ -81,12 +84,12 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan }: { m: ModDef; l
 
       {!enPlan && <section className="vt-end">
         <div className="vt-ic vt-ic-s"><Icon /></div>
-        <h2>{m.slug === "app" ? `Tu ${m.nombre}, con tu marca.` : `Activa ${m.nombre} hoy.`}</h2>
-        <p>{m.cobro ? "Lo usas con tu carta de siempre y lo quitas cuando quieras desde Mi suscripción." : m.slug === "app" ? "La preparamos contigo, con tu logo y tus colores." : "Lo activas y empiezas a usarlo con tu carta de siempre."}</p>
+        <h2>{soon ? `${m.nombre}, muy pronto.` : m.slug === "app" ? `Tu ${m.nombre}, con tu marca.` : `Activa ${m.nombre} hoy.`}</h2>
+        <p>{soon ? "Estamos afinando los últimos detalles. Te avisamos apenas puedas activarlo." : m.cobro ? "Lo usas con tu carta de siempre y lo quitas cuando quieras desde Mi suscripción." : m.slug === "app" ? "La preparamos contigo, con tu logo y tus colores." : "Lo activas y empiezas a usarlo con tu carta de siempre."}</p>
         <div className="vt-cta">{cta()}</div>
       </section>}
 
-      {act && canAct && m.cobro && <Confirmar m={m} sub={sub} onClose={() => setAct(null)} />}
+      {act && canAct && m.cobro && !soon && <Confirmar m={m} sub={sub} onClose={() => setAct(null)} />}
     </div>
   );
 }
@@ -202,6 +205,7 @@ export const VITRINA_CSS = `
 .q .vt-xl{padding:13px 22px;font-size:15px;border-radius:12px}
 .q .vt-fine{color:var(--mute);font-size:12.5px;margin:12px 0 0}
 .q .vt-ask{margin:0;padding:12px 16px;border-radius:12px;background:var(--amber-tint2);color:#6B4600;font-weight:600}
+.q span.vt-soon-btn{display:inline-flex;align-items:center;gap:8px;background:#EFE9DD;color:#6B4600;border:1px solid var(--amber);cursor:default;box-shadow:none}.q .vt-soon-btn svg{width:17px;height:17px;stroke-width:2.4}
 .q .vt-enplan{max-width:560px;margin:0 auto;padding:12px 16px;border-radius:12px;background:#ECFDF3;color:#166534;font-weight:500;line-height:1.5}.q .vt-enplan a{color:#166534;font-weight:700}
 .q .vt-stage{position:relative;margin:34px 0 0;border-radius:30px;background:radial-gradient(70% 75% at 50% 22%,#FFF1D1 0%,#FFF8E8 48%,#F5F4F1 100%);border:1px solid #F1E4CB;padding:28px 16px 0;overflow:hidden;display:flex;flex-direction:column;align-items:center}
 .q .vt-cap{font-size:13px;color:var(--ink2);margin-bottom:10px;text-align:center}.q .vt-cap b{color:var(--ink)}

@@ -285,7 +285,7 @@ export const IconoGenerico = Sparkles;
 
 // ── Estado de cada módulo en el local ───────────────────────────────────────────────
 
-export type PlanItem = { id: string; name: string; price: number; features: string[]; categoryId?: string; recommended?: boolean; subtitle?: string };
+export type PlanItem = { id: string; name: string; price: number; features: string[]; categoryId?: string; recommended?: boolean; subtitle?: string; comingSoon?: boolean };
 export type SubData = {
   restaurant: { id: string; name: string; subscriptionStatus: string; currentPeriodEnd: string | null; billingExempt: boolean; hasAutoRenewal: boolean };
   subscriptions: { itemId: string; itemType: string; categoryId: string | null; status: string; name: string; price: number }[];
@@ -342,6 +342,19 @@ export function enSuscripcion(m: ModDef | null, itemId: string | null, d: SubDat
   if (m?.cobro?.tipo === "plan") { const cat = m.cobro.cat; return act.some((s) => (cat === "__plans" ? !s.categoryId || s.categoryId === "__plans" : s.categoryId === cat) && s.itemType === "plan"); }
   const id = m?.cobro?.tipo === "addon" ? addonDe(m, d)?.id ?? m.cobro.id : itemId;
   return !!id && act.some((s) => s.itemId === id);
+}
+
+/**
+ * ¿El módulo está marcado como «Próximamente» por el superadmin (en /admin/planes)?
+ * Para add-ons: el ítem del catálogo que lo cobra tiene `comingSoon`. Para planes:
+ * solo si TODOS los planes de la categoría están marcados (caso raro). Si está así,
+ * se muestra como "Próximamente" y no se deja activar/pagar todavía.
+ */
+export function esProximamente(m: ModDef | null, d: SubData | null): boolean {
+  if (!m || !d || !m.cobro) return false;
+  if (m.cobro.tipo === "addon") return addonDe(m, d)?.comingSoon === true;
+  const ps = planesDe(m.cobro.cat, d);
+  return ps.length > 0 && ps.every((p) => p.comingSoon === true);
 }
 
 /** Precio neto mensual del catálogo (o «desde» para los planes). */
