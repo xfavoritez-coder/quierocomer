@@ -5,7 +5,7 @@
 // ═══════════════════════════════════════════════════════════
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { ocultosEnCanal, preciosEnCanal } from "@/lib/carta/canales";
+import { filasApp, ocultosEnCanal, preciosEnCanal, visibleEnApp } from "@/lib/carta/canales";
 import { parseDeliveryZones, parseDeliveryConfig, type DeliveryZone, type DeliveryConfig } from "@/lib/ecommerce/delivery";
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
@@ -269,7 +269,12 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
 
   // 004 · Mi carta «Se ve en»: productos apagados en este canal (POS, tienda o Uber).
   // Si la tabla aún no existe devuelve vacío y no oculta nada.
-  const ocultosCanal = includeHidden ? new Set<string>() : await ocultosEnCanal(restaurant.id, forPos ? "pos" : opts?.canal === "uber" ? "uber" : "tienda");
+  // En la App (fromApp) manda visibleEnApp (lib/carta/canales): la fila «app» si existe; si no, lo de siempre
+  // (se ve si no está oculto en la tienda; los «Solo en la app» ya entran por el where). Sin filas «app» = idéntico a antes.
+  const enApp = fromApp && !includeHidden && !forPos && opts?.canal !== "uber";
+  const ocultosCanal = includeHidden || enApp ? new Set<string>() : await ocultosEnCanal(restaurant.id, forPos ? "pos" : opts?.canal === "uber" ? "uber" : "tienda");
+  const app = enApp ? await filasApp(restaurant.id) : null;
+  const ocultoEnCanal = (d: { id: string }) => (app ? !visibleEnApp(app.app.get(d.id), app.tiendaOcultos.has(d.id)) : ocultosCanal.has(d.id));
   // Tabla de precios: precio propio del canal (POS o tienda). Uber NO (usa Dish.uberEatsPrice en lib/ubereats/menu.ts,
   // con el precio base como respaldo) ni la gestión de carta (includeHidden: se editan precios base).
   // Sin filas con precio → Map vacío → mismos precios de siempre.
@@ -349,7 +354,7 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
     // días no incluidos, igual que en la carta QR (getRestaurant.ts).
     const visibleDishes = includeHidden
       ? cat.dishes
-      : cat.dishes.filter((d: any) => (!d.daysOfWeek?.length || d.daysOfWeek.includes(todayDow)) && !ocultosCanal.has(d.id));
+      : cat.dishes.filter((d: any) => (!d.daysOfWeek?.length || d.daysOfWeek.includes(todayDow)) && !ocultoEnCanal(d));
     if (!visibleDishes.length) continue;
     storeCategories.push({ id: cat.id, name: cat.name, position: cat.position });
     for (const d of visibleDishes) {

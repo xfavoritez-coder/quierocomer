@@ -16,15 +16,17 @@ const MAX_ITEMS = 1000;
  *  - precio null = se borra el precio propio y el canal vuelve a usar el precio base. La fila NO se borra si guarda
  *    «Se ve en» (visible=false); si queda sin nada (visible=true y sin precio) se elimina, que es lo mismo que no tenerla.
  *  - Uber Eats no pasa por aquí: su precio vive en Dish.uberEatsPrice (PUT /api/admin/dishes/[id]), como siempre.
+ *  - canal «app»: el precio exclusivo de la app vive en Dish.appPrice (como siempre; null = usa el de la tienda). Manda en
+ *    la app sobre oferta y happy hour (dishEffectivePricing y el checkout con fromApp).
  *  Misma verificación de dueño que /api/panel/carta, y cada producto debe ser del local. */
 export async function PATCH(req: NextRequest) {
   const authErr = checkAdminAuth(req);
   if (authErr) return authErr;
   const body = await req.json().catch(() => ({}));
   const restaurantId: string = typeof body.restaurantId === "string" ? body.restaurantId : "";
-  const canal = body.canal as CanalPrecio;
+  const canal = body.canal as CanalPrecio | "app";
   if (!restaurantId) return NextResponse.json({ error: "Faltan datos" }, { status: 400 });
-  if (!CANALES_PRECIO.includes(canal)) return NextResponse.json({ error: "Canal inválido" }, { status: 400 });
+  if (canal !== "app" && !CANALES_PRECIO.includes(canal)) return NextResponse.json({ error: "Canal inválido" }, { status: 400 });
   try { await assertOwnsRestaurant(req, restaurantId); } catch (e) { return authErrorResponse(e); }
 
   // Normaliza y valida la lista (último valor gana si un producto viene repetido).
@@ -47,7 +49,9 @@ export async function PATCH(req: NextRequest) {
   try {
     const ops = [];
     for (const [dishId, precio] of cambios) {
-      if (precio != null) {
+      if (canal === "app") {
+        ops.push(prisma.dish.update({ where: { id: dishId }, data: { appPrice: precio } }));
+      } else if (precio != null) {
         ops.push(prisma.productoCanal.upsert({ where: { dishId_canal: { dishId, canal } }, create: { dishId, canal, precio }, update: { precio } }));
       } else {
         ops.push(prisma.productoCanal.updateMany({ where: { dishId, canal }, data: { precio: null } }));

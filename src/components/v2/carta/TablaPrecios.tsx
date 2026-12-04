@@ -8,26 +8,30 @@
 //     el precio base). Se cobran de verdad: carta QR y /pedir (lib/qr/queries/getRestaurant + conPrecioCanal), tienda y su
 //     checkout (dishEffectivePricing / api/ecommerce/checkout) y POS (loadEcommerceStorefront forPos y /api/pos/catalog).
 //     Las ofertas (discountPrice) y happy hours se calculan sobre el precio del canal; un precio fijo solo vale si es menor.
+//   - App (app móvil de la tienda, si el local la tiene) → PATCH /api/panel/carta/precios canal «app» = Dish.appPrice (el
+//     «precio exclusivo app» de siempre; vacío = usa el precio de la tienda). En la app manda sobre oferta y happy hour.
 //   - PedidosYa: no hay integración que publique la carta (solo el courier), así que la celda muestra el precio base y no se
 //     escribe. La API ya acepta el canal para cuando se conecte.
 // Dirección: /panel/menus?tab=precios [&categoria=<id>] y el cambio masivo en
-// &ajustar=base|menu|tienda|whatsapp|pos|uber [&cambio=&cuanto=&productos=&redondeo=] [&revisar=1].
+// &ajustar=base|menu|tienda|app|whatsapp|pos|uber [&cambio=&cuanto=&productos=&redondeo=] [&revisar=1].
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Lock, SlidersHorizontal, ArrowRight } from "lucide-react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { Btn, Empty, Panel, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import { EstilosComun, useUrl } from "./comun";
 
-type Canal = "menu" | "tienda" | "whatsapp" | "pos" | "uber" | "pedidosya";
+type Canal = "menu" | "tienda" | "app" | "whatsapp" | "pos" | "uber" | "pedidosya";
 type Prod = { id: string; name: string; price: number; categoryId: string; estado: string; canales: Record<Canal, boolean>; precios: Partial<Record<Canal, number | null>> };
 type Cat = { id: string; name: string };
 type Data = { canalesActivos: Canal[]; categorias: Cat[]; productos: Prod[] };
 
-const CL: Record<Canal, string> = { menu: "Menú digital", tienda: "Tienda", whatsapp: "WhatsApp", pos: "POS", uber: "Uber Eats", pedidosya: "PedidosYa" };
+const CL: Record<Canal, string> = { menu: "Menú digital", tienda: "Tienda", app: "App", whatsapp: "WhatsApp", pos: "POS", uber: "Uber Eats", pedidosya: "PedidosYa" };
 /** Canales donde se puede guardar un precio propio que de verdad se cobra (PedidosYa aún no publica la carta). */
-const EDITABLE: Canal[] = ["menu", "tienda", "whatsapp", "pos", "uber"];
+const EDITABLE: Canal[] = ["menu", "tienda", "app", "whatsapp", "pos", "uber"];
 /** Precio propio guardado del producto en ese canal (null = usa el precio base). */
 const propio = (p: Prod, k: Canal) => p.precios?.[k] ?? null;
+/** Precio que usa el canal cuando no tiene uno propio: el base; la App usa el de la tienda (precio propio de tienda o base). */
+const baseDe = (p: Prod, k: Canal | "base") => (k === "app" ? propio(p, "tienda") ?? p.price : p.price);
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 const num = (s: string) => { const d = s.replace(/\D/g, ""); return d ? Number(d) : null; };
 
@@ -83,15 +87,15 @@ export default function TablaPrecios() {
     catch (e) { avisar((e as Error).message); return false; }
   }
   async function guardarCanal(p: Prod, k: Canal, v: number | null): Promise<boolean> {
-    // Igual al precio base = no tiene precio propio (la celda vuelve a quedar vacía).
-    const nuevo = v == null || v === p.price ? null : v;
+    // Igual al precio que usaría igual (base; en la App, el de la tienda) = no tiene precio propio (la celda queda vacía).
+    const nuevo = v == null || v === baseDe(p, k) ? null : v;
     if (nuevo === propio(p, k)) return false;
     try {
       if (k === "uber") await putDish(p.id, { uberEatsPrice: nuevo });
       else await patchPrecios(rid!, k, [{ dishId: p.id, precio: nuevo }]);
       cambiarLocal(p.id, (x) => ({ ...x, precios: { ...x.precios, [k]: nuevo } }));
       if (k === "uber") setUberPend(true);
-      avisar(nuevo == null ? "Vuelve al precio base" : "Precio guardado");
+      avisar(nuevo == null ? (k === "app" ? "Vuelve al precio de la tienda" : "Vuelve al precio base") : "Precio guardado");
       return true;
     } catch (e) { avisar((e as Error).message); return false; }
   }
@@ -134,12 +138,12 @@ export default function TablaPrecios() {
                 {canales.map((k) => <td key={k}>{!p.canales[k]
                   ? <span className="tp-oc" title={`Este producto está oculto en ${CL[k]}. Se cambia en Mi carta › Se ve en`} aria-label={`Oculto en ${CL[k]}`}><Lock />Oculto</span>
                   : EDITABLE.includes(k)
-                    ? <Celda valor={propio(p, k)} placeholder={miles(p.price)} etiqueta={`${p.name} en ${CL[k]}`} onGuardar={(v) => guardarCanal(p, k, v)} />
+                    ? <Celda valor={propio(p, k)} placeholder={miles(baseDe(p, k))} etiqueta={`${p.name} en ${CL[k]}`} onGuardar={(v) => guardarCanal(p, k, v)} />
                     : <span className="tp-fija" title={`En ${CL[k]} se usa el precio base: se podrá cambiar cuando se conecte ${CL[k]}.`}>{fmt(p.price)}</span>}</td>)}
               </tr>)}
             </tbody>)}
           </table></div></div>
-          <p className="tp-nota">Celda vacía = ese canal usa el precio base. «Oculto» es solo informativo: el producto no se muestra en ese canal y se cambia en Mi carta › Se ve en.{hayFijos && ` ${canales.filter((c) => !EDITABLE.includes(c)).map((c) => CL[c]).join(", ")} usa el precio base hasta que se conecte.`}</p>
+          <p className="tp-nota">Celda vacía = ese canal usa el precio base. «Oculto» es solo informativo: el producto no se muestra en ese canal y se cambia en Mi carta › Se ve en.{canales.includes("app") && " En la App, vacío = usa el precio de la tienda; un precio propio de la App manda sobre ofertas y happy hours y el producto sale en «Exclusivo de la APP»."}{hayFijos && ` ${canales.filter((c) => !EDITABLE.includes(c)).map((c) => CL[c]).join(", ")} usa el precio base hasta que se conecte.`}</p>
         </>}
 
       {ajustar && data && <Ajustar rid={rid} data={data} sp={sp!} set={set} onClose={() => set({ ajustar: null, cambio: null, cuanto: null, productos: null, redondeo: null, revisar: null })}
@@ -196,7 +200,7 @@ function Ajustar({ rid, data, sp, set, onClose, onListo }: { rid: string; data: 
     return data.productos
       .filter((p) => (productos === "todas" || p.categoryId === productos) && (canal === "base" || p.canales[canal]))
       .map((p) => {
-        const antes = canal === "base" ? p.price : propio(p, canal) ?? p.price;
+        const antes = canal === "base" ? p.price : propio(p, canal) ?? baseDe(p, canal);
         let d = pct ? antes * (1 + (signo * n) / 100) : antes + signo * n;
         if (redondeo) d = Math.round(d / redondeo) * redondeo;
         return { p, antes, despues: Math.max(0, Math.round(d)) };
@@ -222,9 +226,9 @@ function Ajustar({ rid, data, sp, set, onClose, onListo }: { rid: string; data: 
       const trabajador = async () => { for (let f = cola.shift(); f; f = cola.shift()) { try { await putDish(f.p.id, { [campo]: canal === "uber" && f.despues === f.p.price ? null : f.despues }); ok++; } catch { /* se informa abajo */ } } };
       await Promise.all(Array.from({ length: 4 }, trabajador));
     } else {
-      // Menú, tienda, WhatsApp o POS: todo en una sola llamada (de a 200 por si la carta es muy larga).
+      // Menú, tienda, App, WhatsApp o POS: todo en una sola llamada (de a 200 por si la carta es muy larga).
       // Si queda igual al precio base se guarda vacío (= usa el base).
-      const lista = cambian.map((f) => ({ dishId: f.p.id, precio: f.despues === f.p.price ? null : f.despues }));
+      const lista = cambian.map((f) => ({ dishId: f.p.id, precio: f.despues === baseDe(f.p, canal) ? null : f.despues }));
       for (let i = 0; i < lista.length; i += 200) {
         const parte = lista.slice(i, i + 200);
         try { await patchPrecios(rid, canal, parte); ok += parte.length; } catch { /* se informa abajo */ }
@@ -253,7 +257,7 @@ function Ajustar({ rid, data, sp, set, onClose, onListo }: { rid: string; data: 
             <option value="todas">Todos ({data.productos.length})</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
           <div className="q-f" style={{ marginBottom: 0 }}><label>Redondear</label><select value={String(redondeo)} onChange={(e) => set({ redondeo: e.target.value === "10" ? null : e.target.value })}>
             <option value="10">A $10</option><option value="100">A $100</option><option value="0">Sin redondear</option></select></div>
-          {canal !== "base" && <small className="q-hint">Se calcula sobre el precio que hoy tiene cada producto en {CL[canal]} (o el base, si no tiene uno propio). Los ocultos en {CL[canal]} no cambian.</small>}
+          {canal !== "base" && <small className="q-hint">Se calcula sobre el precio que hoy tiene cada producto en {CL[canal]} (o {canal === "app" ? "el de la tienda" : "el base"}, si no tiene uno propio). Los ocultos en {CL[canal]} no cambian.</small>}
         </div>
       </> : <>
         <div className="q-sec"><p className="tp-lead"><b>{CAMBIOS.find((c) => c[0] === cambio)![1].replace("%", `${cuantoUrl}%`).replace("$", fmt(Number(cuantoUrl)))}</b> · {canal === "base" ? "Precio base" : CL[canal]} · {nombreProd}</p>

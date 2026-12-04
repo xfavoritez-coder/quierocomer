@@ -4,9 +4,38 @@
 // Las lecturas NUNCA rompen: si la tabla aún no existe (migración 04 sin correr), no ocultan nada ni cambian precios.
 import { prisma } from "@/lib/prisma";
 
-export const CANALES = ["menu", "tienda", "whatsapp", "pos", "uber", "pedidosya"] as const;
+// «app» = la app móvil de la tienda (Restaurant.appEnabled). Su precio propio vive en Dish.appPrice y «Solo en la app»
+// en Dish.appOnly (como siempre); ProductoCanal(canal "app") solo guarda si se ve en la app. Regla en visibleEnApp().
+export const CANALES = ["menu", "tienda", "app", "whatsapp", "pos", "uber", "pedidosya"] as const;
 export type Canal = (typeof CANALES)[number];
-export const CANAL_LABEL: Record<Canal, string> = { menu: "Menú", tienda: "Tienda", whatsapp: "WhatsApp", pos: "POS", uber: "Uber", pedidosya: "PedidosYa" };
+export const CANAL_LABEL: Record<Canal, string> = { menu: "Menú", tienda: "Tienda", app: "App", whatsapp: "WhatsApp", pos: "POS", uber: "Uber", pedidosya: "PedidosYa" };
+
+/** ¿Se ve el producto en la App? (para lo que ya pasó los filtros de siempre: activo, no borrado, categoría visible y
+ *  sin «Ocultar de pedidos online» = hideFromOrdering; en la app los «Solo en la app» = appOnly sí pasan).
+ *  1. Si hay fila ProductoCanal «app», manda ella (visible true/false). La escribe Mi carta al tocar el chip App o
+ *     al marcar «Solo en la app».
+ *  2. Si no hay fila: lo de siempre, se ve si no está oculto en la tienda (fila «tienda» visible=false).
+ *  Sin filas «app» el resultado es EXACTAMENTE el de antes de que existiera el canal App. */
+export function visibleEnApp(filaApp: boolean | undefined, tiendaOculta: boolean): boolean {
+  return filaApp !== undefined ? filaApp : !tiendaOculta;
+}
+
+/** Filas que deciden la App en el storefront: productos ocultos en la tienda y la fila «app» de cada producto.
+ *  Nunca rompe: si la tabla no existe devuelve vacío (= todo como siempre). */
+export async function filasApp(restaurantId: string): Promise<{ tiendaOcultos: Set<string>; app: Map<string, boolean> }> {
+  try {
+    const rows = await prisma.productoCanal.findMany({ where: { canal: { in: ["tienda", "app"] }, dish: { restaurantId } }, select: { dishId: true, canal: true, visible: true } });
+    const tiendaOcultos = new Set<string>();
+    const app = new Map<string, boolean>();
+    for (const r of rows) {
+      if (r.canal === "tienda" && !r.visible) tiendaOcultos.add(r.dishId);
+      if (r.canal === "app") app.set(r.dishId, r.visible);
+    }
+    return { tiendaOcultos, app };
+  } catch {
+    return { tiendaOcultos: new Set(), app: new Map() };
+  }
+}
 
 /** Ids de productos del local ocultos en ese canal (por ProductoCanal). */
 export async function ocultosEnCanal(restaurantId: string, canal: Exclude<Canal, "menu">): Promise<Set<string>> {

@@ -14,7 +14,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const d = await prisma.dish.findFirst({
     where: { id, deletedAt: null },
     select: {
-      id: true, restaurantId: true, name: true, description: true, categoryId: true, price: true, discountPrice: true, uberEatsPrice: true,
+      id: true, restaurantId: true, name: true, description: true, categoryId: true, price: true, discountPrice: true, uberEatsPrice: true, appPrice: true,
       photos: true, isPhotoReferential: true, tags: true, newBadge: true, isSpicy: true, isGlutenFree: true, isLactoseFree: true, dishDiet: true,
       ingredients: true, toteatProductId: true, isActive: true, soldOut: true,
       modifierTemplates: { select: { id: true, name: true, groups: { select: { id: true } } } },
