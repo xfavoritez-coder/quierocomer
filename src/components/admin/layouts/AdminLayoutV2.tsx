@@ -757,7 +757,7 @@ const CSS = `
 .v2-porsuc-l .i{color:var(--mute)}
 .v2-pfoot{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
 .v2-pnote{margin:6px 9px 2px;color:var(--mute);font-size:12px}
-.v2-sec{display:flex;align-items:center;gap:4px;width:100%;font-size:11.5px!important;font-weight:600;color:var(--mute)!important;padding:8px 9px 4px;text-align:left;border-radius:6px}
+.v2-sec{display:flex;align-items:center;gap:4px;width:100%;font-size:11.5px!important;font-weight:600;color:#78736A!important;padding:8px 9px 4px;text-align:left;border-radius:6px}
 .v2-sec:hover{color:var(--ink2)!important}
 .v2-sec>span{flex:1;min-width:0}
 .v2-sec .i{flex:none;width:14px!important;height:14px!important;opacity:.55;transition:transform .15s,opacity .15s}
