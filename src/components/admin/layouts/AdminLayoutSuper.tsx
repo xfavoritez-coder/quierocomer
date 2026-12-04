@@ -77,8 +77,8 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
         }}>
           {menuOpen ? "✕" : "☰"}
         </button>
-        <Link href="/admin" style={{ fontFamily: F, fontSize: "0.88rem", fontWeight: 800, color: "#111", textDecoration: "none", display: "flex", alignItems: "center", gap: 6 }}>
-          quiero<span style={{ color: GOLD }}>comer</span> <span style={{ fontSize: "0.7rem", fontWeight: 500, color: "#999", marginLeft: 2 }}>admin</span>
+        <Link href="/admin" style={{ fontFamily: F, fontSize: "0.92rem", fontWeight: 800, color: "#111", textDecoration: "none", display: "flex", alignItems: "center", gap: 7 }}>
+          <QCLogo size={22} /> Admin
         </Link>
         <div style={{ width: 40 }} />
       </div>
@@ -88,8 +88,8 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
         <div onClick={() => setMenuOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.3)", zIndex: 998 }} />
         <div className="adm-mobilemenu">
           <div style={{ padding: "14px 16px 10px", borderBottom: "1px solid var(--adm-card-border)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <span style={{ fontFamily: F, fontSize: "0.88rem", fontWeight: 800, color: "#111" }}>
-              quiero<span style={{ color: GOLD }}>comer</span> <span style={{ fontSize: "0.7rem", fontWeight: 500, color: "#999" }}>admin</span>
+            <span style={{ fontFamily: F, fontSize: "0.92rem", fontWeight: 800, color: "#111", display: "flex", alignItems: "center", gap: 8 }}>
+              <QCLogo size={24} /> Admin
             </span>
             <button onClick={() => setMenuOpen(false)} style={{ background: "none", border: "none", color: "#999", fontSize: "1.2rem", cursor: "pointer", padding: "4px" }}>✕</button>
           </div>
@@ -106,8 +106,8 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
       {/* Desktop sidebar */}
       <aside className="adm-sidebar">
         <div style={{ padding: "18px 18px 14px", borderBottom: "1px solid var(--adm-card-border)", flexShrink: 0 }}>
-          <Link href="/admin" style={{ fontFamily: F, fontSize: "0.92rem", fontWeight: 800, color: "#111", textDecoration: "none" }}>
-            quiero<span style={{ color: GOLD }}>comer</span> <span style={{ fontSize: "0.68rem", fontWeight: 500, color: "#999", marginLeft: 2 }}>admin</span>
+          <Link href="/admin" style={{ fontFamily: F, fontSize: "0.92rem", fontWeight: 800, color: "#111", textDecoration: "none", display: "flex", alignItems: "center", gap: 8 }}>
+            <QCLogo size={24} /> Admin
           </Link>
           <div style={{ fontSize: "0.72rem", color: "#999", fontFamily: F, marginTop: 4 }}>{name}</div>
         </div>
