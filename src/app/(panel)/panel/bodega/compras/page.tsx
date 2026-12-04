@@ -5,8 +5,10 @@ import { Receipt, Plus, ChevronRight } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { clp } from "@/lib/bodega/labels";
 import { F, FB, ACCENT, TIPO_DOC, ESTADO_PAGO, type Compra } from "./_shared";
+import { pickUi } from "@/components/v2/pick";
+import ComprasV2 from "@/components/v2/inventario/Compras";
 
-export default function ComprasPage() {
+function ComprasPage() {
   const session = useSessionContext();
   const restaurantId = session?.selectedRestaurantId;
   const router = useRouter();
@@ -84,3 +86,5 @@ export default function ComprasPage() {
     </div>
   );
 }
+
+export default pickUi(ComprasPage, ComprasV2);

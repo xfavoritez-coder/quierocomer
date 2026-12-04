@@ -40,6 +40,7 @@ nuevos)**, porque las APIs ya leen esas columnas.
 | Inventario › Proveedores | ✅ | `src/components/v2/inventario/Proveedores.tsx` |
 | Inventario › Configuración | ✅ | `src/components/v2/inventario/Configuracion.tsx` |
 | Inventario › Conteo físico (historial, contar ciego con borrador, diferencias, detalle) | ✅ | `src/components/v2/inventario/Conteo.tsx`, API `bodega/conteo` (GET nuevo) |
+| Inventario › Compras (lista con indicadores y filtro `?ver=`; el detalle y registrar siguen con la pantalla actual) | 🟡 parcial | `src/components/v2/inventario/Compras.tsx` |
 | Inventario › Mermas (pantalla nueva) | ✅ | `src/components/v2/inventario/Mermas.tsx`, API `bodega/mermas` |
 
 Capturas: `docs/diseno/capturas/app/`.
