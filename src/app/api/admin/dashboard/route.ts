@@ -7,6 +7,7 @@ import {
   requireRestaurantForOwner,
   authErrorResponse,
 } from "@/lib/adminAuth";
+import { branchFullName } from "@/lib/ecommerce/store-config";
 
 function getDateRange(period: string | null, from: string | null, to: string | null) {
   const chileNow = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Santiago" }));
@@ -119,8 +120,8 @@ export async function GET(req: NextRequest) {
         ...restaurantRankingRaw.map((r: any) => r.restaurantId),
         ...(birthdaysByRestaurantRaw as any[]).map((r: any) => r.restaurantId),
       ])];
-      const restRecords = restIds.length ? await prisma.restaurant.findMany({ where: { id: { in: restIds } }, select: { id: true, name: true } }) : [];
-      const restMap = Object.fromEntries(restRecords.map(r => [r.id, r.name]));
+      const restRecords = restIds.length ? await prisma.restaurant.findMany({ where: { id: { in: restIds } }, select: { id: true, name: true, ecommerceStoreConfig: true } }) : [];
+      const restMap = Object.fromEntries(restRecords.map(r => [r.id, branchFullName(r)]));
 
       // Filter usage
       const filterUsage: Record<string, number> = { popular: 0, estrella: 0, veggie: 0, "gluten-free": 0 };
@@ -139,8 +140,8 @@ export async function GET(req: NextRequest) {
       const langRestIds = (langUsageRaw as any[]).map((r: any) => r.restaurantId);
       const filterRestIds = Object.keys(filterByRestaurantMap).filter(id => !restMap[id]);
       const extraIds = [...new Set([...filterRestIds, ...langRestIds.filter((id: string) => !restMap[id])])];
-      const extraRests = extraIds.length ? await prisma.restaurant.findMany({ where: { id: { in: extraIds } }, select: { id: true, name: true } }) : [];
-      for (const r of extraRests) restMap[r.id] = r.name;
+      const extraRests = extraIds.length ? await prisma.restaurant.findMany({ where: { id: { in: extraIds } }, select: { id: true, name: true, ecommerceStoreConfig: true } }) : [];
+      for (const r of extraRests) restMap[r.id] = branchFullName(r);
 
       const filterUsageByRestaurant = Object.entries(filterByRestaurantMap)
         .map(([rid, counts]) => ({ name: restMap[rid] || rid, ...counts, total: counts.popular + counts.estrella + counts.veggie + (counts["gluten-free"] || 0) }))
@@ -346,7 +347,7 @@ export async function GET(req: NextRequest) {
         ? prisma.dish.findMany({ where: { id: { in: allDishIds } }, select: { id: true, name: true, photos: true } })
         : [],
       restIds.length
-        ? prisma.restaurant.findMany({ where: { id: { in: restIds } }, select: { id: true, name: true } })
+        ? prisma.restaurant.findMany({ where: { id: { in: restIds } }, select: { id: true, name: true, ecommerceStoreConfig: true } })
         : [],
       allGenioGuestIds.length
         ? prisma.guestProfile.findMany({ where: { id: { in: allGenioGuestIds } }, select: { id: true, preferences: true } })
@@ -354,7 +355,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     const dishMap = Object.fromEntries(dishRecords.map(d => [d.id, d]));
-    const restMap = Object.fromEntries(restRecords.map(r => [r.id, r.name]));
+    const restMap = Object.fromEntries(restRecords.map(r => [r.id, branchFullName(r)]));
     const guestMap = Object.fromEntries(guestProfiles.map(g => [g.id, g.preferences]));
 
     // Period diet/restrictions distribution
@@ -413,9 +414,9 @@ export async function GET(req: NextRequest) {
     // Collect restaurant IDs from filter usage that may not be in restMap yet
     const filterRestIds = Object.keys(filterByRestaurantMap).filter(id => !restMap[id]);
     const extraRests = filterRestIds.length
-      ? await prisma.restaurant.findMany({ where: { id: { in: filterRestIds } }, select: { id: true, name: true } })
+      ? await prisma.restaurant.findMany({ where: { id: { in: filterRestIds } }, select: { id: true, name: true, ecommerceStoreConfig: true } })
       : [];
-    for (const r of extraRests) restMap[r.id] = r.name;
+    for (const r of extraRests) restMap[r.id] = branchFullName(r);
     const filterUsageByRestaurant = Object.entries(filterByRestaurantMap)
       .map(([rid, counts]) => ({ name: restMap[rid] || rid, ...counts, total: counts.popular + counts.estrella + counts.veggie + (counts["gluten-free"] || 0) }))
       .sort((a, b) => b.total - a.total);

@@ -267,6 +267,14 @@ export function parseStoreConfig(raw: unknown, fb: Fallback = {}): EcommerceStor
   };
 }
 
+/** Nombre completo con sucursal para listados/reportes: "Marca · Sucursal" si hay
+ *  branchName configurado (y distinto del nombre), si no solo el nombre del local.
+ *  Sirve para distinguir sucursales de una misma marca (ej. "Kojo Sushi · Recoleta"). */
+export function branchFullName(r: { name: string; ecommerceStoreConfig?: unknown }): string {
+  const b = parseStoreConfig(r.ecommerceStoreConfig).branchName?.trim();
+  return b && b !== r.name ? `${r.name} · ${b}` : r.name;
+}
+
 /** Normaliza un dominio: minúsculas, sin protocolo, sin "www.", sin ruta ni espacios.
  *  Devuelve null si no parece un dominio válido. */
 export function normalizeDomain(v: unknown): string | null {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth, isSuperAdmin } from "@/lib/adminAuth";
+import { branchFullName } from "@/lib/ecommerce/store-config";
 
 export async function GET(req: NextRequest) {
   const authErr = checkAdminAuth(req);
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
         createdAt: true,
         guestId: true,
         items: true,
-        restaurant: { select: { id: true, name: true } },
+        restaurant: { select: { id: true, name: true, ecommerceStoreConfig: true } },
       },
     });
 
@@ -99,7 +100,7 @@ export async function GET(req: NextRequest) {
           const map = new Map<string, { name: string; orders: number; revenue: number }>();
           for (const o of orders) {
             const id = o.restaurant.id;
-            if (!map.has(id)) map.set(id, { name: o.restaurant.name, orders: 0, revenue: 0 });
+            if (!map.has(id)) map.set(id, { name: branchFullName(o.restaurant), orders: 0, revenue: 0 });
             const r = map.get(id)!;
             r.orders++;
             if (o.paymentStatus === "paid") r.revenue += o.total;
