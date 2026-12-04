@@ -38,15 +38,16 @@ revisándolas juntos**:
 - Con el menú a íconos, los grupos deberían abrirse como flotantes (L118).
 - Ctrl K: faltan acciones (Nuevo pedido, Cerrar caja, Crear cupón, Configurar impresora) (L1948).
 - Menú del usuario: encabezado con correo, rol y sucursal; distinguir Cajero/Garzón/Cocina (L119, L541).
-- Submenús según el prototipo: Punto de venta (Historial, Cocina KDS, Tiempos de entrega, Configuración con
-  contador), Reportes con submenú (Sugerencias…).
+- Submenús según el prototipo: Reportes con submenú (Sugerencias…).
 - Inventario depende del interruptor del superadmin y no del plan; no hay vitrina de Inventario ni Finanzas.
 - Contraer secciones se recuerda solo en el navegador (idealmente en el perfil).
 
-## 4. Punto de venta (no se tocó `src/app/pos`)
-- Abrir el POS dentro de la app (hoy otra pestaña); sacarle hamburguesa, logo y selector (L121).
-- Franja de tiempos Delivery · Retiro · Motoristas (L184-207), barra de una línea, quitar la cinta roja.
-- `/pos/caja` → Caja y turnos; `/pos/login` → `/entrar`.
+## 4. Punto de venta
+(Hecho: el POS se abre dentro de la app en `/panel/punto-de-venta` con su submenú, franja de tiempos, barra de una
+línea y sin cinta roja; ver 005.)
+- «Todas las sucursales» dentro del POS de la app (depende del selector del menú, punto 3).
+- Filtros del Historial y del KDS en la dirección; contador ámbar del menú fuera del POS.
+- `/pos/caja` → Caja y turnos; `/pos/login` → `/entrar`; redirigir `/pos` a la app cuando todos usen el diseño nuevo.
 - Interruptor de arqueo ciego en Configuración del POS (L936).
 - Borrar pantallas huérfanas (`/pos/cuenta`, `/pos/comandero`, `/pos/cobro` rescatando «Dividir cuenta",
   `/pos/deportes`) y arreglar `PrepAlertWatcher` (L337-341).

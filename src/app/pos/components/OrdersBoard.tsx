@@ -1859,7 +1859,7 @@ export function DesktopDetailModal({ children, onClose }: { children: React.Reac
 
 // ── Main component ──────────────────────────────────────────────────
 
-export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersUpdate, refreshRef, onNewOrder, chargesEnabled = true, cashEnabled = true, paymentFromToteat = false, restaurantName, restaurantLogo, multiBrandPos = false, brandDirectory }: { restaurantId: string; type: OrderType; allBranches?: BranchInfo[]; onOrdersUpdate?: (orders: PosOrderLite[]) => void; refreshRef?: React.MutableRefObject<() => void>; onNewOrder?: () => void; chargesEnabled?: boolean; cashEnabled?: boolean; paymentFromToteat?: boolean; restaurantName?: string; restaurantLogo?: string | null; multiBrandPos?: boolean; brandDirectory?: { id: string; name: string; branchName?: string | null; logoUrl?: string | null; faviconUrl?: string | null }[] }) {
+export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersUpdate, refreshRef, onNewOrder, chargesEnabled = true, cashEnabled = true, paymentFromToteat = false, restaurantName, restaurantLogo, multiBrandPos = false, brandDirectory, barraNueva = false }: { barraNueva?: boolean; restaurantId: string; type: OrderType; allBranches?: BranchInfo[]; onOrdersUpdate?: (orders: PosOrderLite[]) => void; refreshRef?: React.MutableRefObject<() => void>; onNewOrder?: () => void; chargesEnabled?: boolean; cashEnabled?: boolean; paymentFromToteat?: boolean; restaurantName?: string; restaurantLogo?: string | null; multiBrandPos?: boolean; brandDirectory?: { id: string; name: string; branchName?: string | null; logoUrl?: string | null; faviconUrl?: string | null }[] }) {
   const isDesktop = useIsDesktop()
   const [orders, setOrders] = useState<PosOrderLite[]>([])
   const [delifastEnabled, setDelifastEnabled] = useState(false)
@@ -2173,7 +2173,8 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
 
     // Realtime: re-fetch inmediato cuando cambia cualquier PosOrder del restaurante.
     const ids = allBranches && allBranches.length > 1 ? allBranches.map(b => b.id) : (restaurantId ? [restaurantId] : [])
-    const channels = ids.map(id =>
+    // (Sin Supabase configurado —solo en desarrollo— queda con el refresco cada 15 s.)
+    const channels = !supabase ? [] : ids.map(id =>
       supabase
         .channel(`orders-board-${id}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'PosOrder', filter: `restaurantId=eq.${id}` }, fetchOrders)
@@ -2341,7 +2342,9 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
     <div className="pos-scroll">
       <div className="pos-pad">
         {/* Header: buscador + botones */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: isDesktop ? 560 : undefined, margin: isDesktop ? '0 auto 16px' : '0 0 20px' }}>
+        {/* barraNueva (solo el POS dentro de la app, diseño nuevo): una línea de 40 px, máx. 640 px, y en
+            celular «+ Nuevo» con más color (004 «Barra del POS y tiempos»). Estilos en PosEmbebido. */}
+        <div className={barraNueva ? 'pos-ptools' : undefined} style={barraNueva ? undefined : { display: 'flex', alignItems: 'center', gap: 8, maxWidth: isDesktop ? 560 : undefined, margin: isDesktop ? '0 auto 16px' : '0 0 20px' }}>
           {/* Buscador */}
           <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: 'var(--ink-3)', pointerEvents: 'none' }}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
@@ -2350,6 +2353,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
               placeholder="Buscar pedido…"
               value={search}
               onChange={e => setSearch(e.target.value)}
+              className={barraNueva ? 'pos-psearch' : undefined}
               style={{ width: '100%', boxSizing: 'border-box', padding: '8px 32px 8px 32px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'var(--sans)', fontSize: 14, outline: 'none' }}
             />
             {search && (
@@ -2360,7 +2364,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
           </div>
           {/* Botón unificado: vista + orden */}
           <div style={{ position: 'relative', flexShrink: 0 }}>
-            <button onClick={() => setSortOpen(o => !o)} aria-label="Vista y orden" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, border: '1px solid var(--line)', background: sortOpen ? 'var(--sunk)' : 'var(--surface)', color: 'var(--ink-2)', borderRadius: 9, padding: '8px 10px', cursor: 'pointer', alignSelf: 'stretch' }}>
+            <button onClick={() => setSortOpen(o => !o)} aria-label="Vista y orden" className={barraNueva ? 'pos-picon' : undefined} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, border: '1px solid var(--line)', background: sortOpen ? 'var(--sunk)' : 'var(--surface)', color: 'var(--ink-2)', borderRadius: 9, padding: '8px 10px', cursor: 'pointer', alignSelf: 'stretch' }}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                 <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
                 <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
@@ -2420,10 +2424,17 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
             )}
           </div>
           {!allBranches && (
+            barraNueva ? (
+              <button className="pos-pnew" title={newOrderLabel} aria-label={newOrderLabel} onClick={() => { if (!cajaOpen) { navigate('/pos/caja'); return } if (onNewOrder) onNewOrder(); else navigate('/pos/tomar-pedido') }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                <span className="pnl">{newOrderLabel}</span><span className="lbs">Nuevo</span>
+              </button>
+            ) : (
             <button onClick={() => { if (!cajaOpen) { navigate('/pos/caja'); return } if (onNewOrder) onNewOrder(); else navigate('/pos/tomar-pedido') }} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, border: '1.5px solid var(--amber)', background: 'var(--amber-tint)', color: 'var(--amber-press)', borderRadius: 9, padding: '7px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--sans)', flexShrink: 0 }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
               {newOrderLabel}
             </button>
+            )
           )}
         </div>
 

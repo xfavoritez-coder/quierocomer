@@ -132,6 +132,17 @@ export function switchPosBranch(id: string): void {
   window.location.href = '/pos'
 }
 
+/** POS embebido en la app (diseño nuevo): la sucursal la elige el selector del menú lateral
+ *  (que ya guardó `panel_selected_restaurant`). Vacía el estado para que el POS, al volver a
+ *  montarse, lea de nuevo la sesión con la sucursal nueva (sin recargar la página).
+ *  El POS de /pos no lo usa: ahí se sigue cambiando con switchPosBranch. */
+export function resetPosRestaurant(): void {
+  _fetched = false
+  _restaurantId = ''
+  _state = { restaurantId: '', restaurant: null, restaurants: [], loading: true, posEnabled: null, isOwner: null, posSections: null, userName: null }
+  notify()
+}
+
 /** Get the restaurant ID synchronously (from module-level cache, no re-render) */
 export function getPosRestaurantId(): string {
   if (typeof window !== 'undefined') {

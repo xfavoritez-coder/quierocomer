@@ -35,6 +35,19 @@ import PosReportesPanel from './components/panels/PosReportesPanel'
 import PosFloorView from './components/PosFloorView'
 import NuevoPedidoModal, { prefetchMenu } from './components/NuevoPedidoModal'
 import { prefetchPosOrderConfig } from './components/PosQuickOrder'
+import dynamic from 'next/dynamic'
+import PosTiemposStrip from './components/PosTiemposStrip'
+import { usePosEmbed, urlTablero, type PosVista, type PosSub } from './lib/posEmbed'
+
+// Cocina (KDS) dentro de la app (solo POS embebido): se carga recién cuando se abre.
+const KdsPage = dynamic(() => import('@/app/(panel)/panel/centro-pedidos/kds/page'), { ssr: false })
+
+// POS embebido (diseño nuevo): parte de la dirección → página interna del POS, y pestaña ↔ ?vista=.
+const SUB_INNER: Record<PosSub, string | null> = { tablero: null, tiempos: null, historial: 'historial', configuracion: 'config', cocina: 'kds' }
+const vistaATab = (v: PosVista | null | undefined): Tab => (v === 'mesas' ? 'mesas' : v === 'pedidos' ? 'delivery' : 'todos')
+const tabAVista = (t: Tab): PosVista => (t === 'mesas' ? 'mesas' : t === 'delivery' ? 'pedidos' : 'todos')
+// Secciones de Configuración del POS dentro de la app (004: sin Toteat ni Usuarios).
+const SECCIONES_APP = ['impresion', 'pedidos', 'sonido', 'mesas']
 
 const TEST_USER_ID = 'pos-garzon'
 
@@ -192,13 +205,19 @@ export default function PosHomePage() {
   const rawNavigate = usePosNav()
   const isDesktop = useIsDesktop()
   const { restaurantId, restaurant, restaurants, loading: posLoading, posEnabled, isOwner, posSections, userName } = usePosRestaurant()
+  // POS dentro de la app (diseño nuevo, /panel/punto-de-venta). null = POS de siempre (/pos).
+  // Embebido: sin hamburguesa, logo ni selector de sucursal (pasan al menú lateral), sin la
+  // cinta roja de caja, con la franja de tiempos y cada parte con su dirección.
+  const embed = usePosEmbed()
+  const embedded = !!embed
 
   // Auth guard: redirect to login if session resolved but no restaurant found
+  // (embebido, la sesión la cuida el panel).
   useEffect(() => {
-    if (!posLoading && !restaurantId) {
+    if (!embedded && !posLoading && !restaurantId) {
       window.location.href = '/pos/login'
     }
-  }, [posLoading, restaurantId])
+  }, [posLoading, restaurantId, embedded])
 
   // ── Multi-branch mode ────────────────────────────────────────────
   // branchMode: restaurantId (single branch) | 'todas' | '' (defaults to current)
@@ -212,15 +231,17 @@ export default function PosHomePage() {
   // escribieran al local equivocado → "No autorizado" (assertOwnership falla por
   // dueño distinto). Si no pertenece, se cae a la sucursal primaria.
   const branchIsValid = branchMode === 'todas' || (!!branchMode && restaurants.some(r => r.id === branchMode))
-  const effectiveBranchMode = branchIsValid ? branchMode : restaurantId
+  // Embebido: la sucursal es siempre la elegida en el menú lateral de la app.
+  const effectiveBranchMode = embedded ? restaurantId : (branchIsValid ? branchMode : restaurantId)
   // Limpia el localStorage si quedó una sucursal de otra sesión/dueño.
   useEffect(() => {
+    if (embedded) return
     if (!restaurants.length) return // esperar a que carguen las sucursales
     if (branchMode && branchMode !== 'todas' && !restaurants.some(r => r.id === branchMode)) {
       localStorage.setItem('pos:branchMode', '')
       setBranchMode('')
     }
-  }, [restaurants, branchMode])
+  }, [restaurants, branchMode, embedded])
   // brandSiblings: restaurantes de la misma marca que el seleccionado (por brandSlug)
   const brandSiblings = useMemo(() => {
     const current = restaurants.find(r => r.id === restaurantId)
@@ -297,13 +318,14 @@ export default function PosHomePage() {
     // confirmada por el servidor; mientras carga (cashLoading) no se bloquea.
     if (posFeat.cash && !cashLoading && cashSession === null) {
       toast.warning('Abre la caja para tomar pedidos')
+      if (embed) { embed.go(`${embed.panel}/caja-y-turnos`); return }
       setInnerPage('caja')
       window.history.replaceState(null, '', '/pos/caja')
       return
     }
     const id = ++npCounter.current
     setNpOrders(prev => [...prev, { id, open: true, mesa: mesa || null }])
-  }, [cashSession, cashLoading, posFeat.cash])
+  }, [cashSession, cashLoading, posFeat.cash, embed])
   // Interceptar navegación a tomar-pedido y mesa para abrir modal
   const navigate = useCallback((path: string) => {
     if (path === '/pos/tomar-pedido') { openNewOrder(); return }
@@ -422,6 +444,7 @@ export default function PosHomePage() {
     if (sectors.length > 0 && !floorSector) setFloorSector(sectors[0].id)
   }, [sectors, floorSector])
   const [tab, setTab] = useState<Tab>(() => {
+    if (embed) return vistaATab(embed.vista)
     if (typeof window === 'undefined') return 'todos'
     const t = new URLSearchParams(window.location.search).get('tab')
     if (t === 'mesas' || t === 'delivery' || t === 'todos') return t
@@ -437,6 +460,7 @@ export default function PosHomePage() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [pendingModal, setPendingModal] = useState(false)
   const [innerPage, setInnerPage] = useState<string | null>(() => {
+    if (embed) return SUB_INNER[embed.sub]
     if (typeof window === 'undefined') return null
     const saved = localStorage.getItem('pos:restoreInnerPage')
     if (saved) { localStorage.removeItem('pos:restoreInnerPage'); return saved }
@@ -455,25 +479,47 @@ export default function PosHomePage() {
     if (posLoading || !innerPage) return;
     if (!canSeePosSection(innerPage, posSections, isOwner)) {
       setInnerPage(null);
+      if (embed) { embed.go(embed.base, true); return }
       if (typeof window !== 'undefined') window.history.replaceState(null, '', '/pos');
     }
-  }, [innerPage, posSections, isOwner, posLoading]);
+  }, [innerPage, posSections, isOwner, posLoading, embed]);
+
+  // Embebido: la dirección manda (menú lateral, atrás/adelante del navegador).
+  useEffect(() => {
+    if (!embed) return
+    setInnerPage(SUB_INNER[embed.sub])
+    if (embed.sub === 'tablero' || embed.sub === 'tiempos') setTab(vistaATab(embed.vista))
+  }, [embed?.sub, embed?.vista]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const openInnerPage = useCallback((id: string | null) => {
+    if (embed) {
+      // Cada parte tiene su dirección dentro de la app; Caja, Reportes y Carta son secciones propias.
+      const url = id === null ? urlTablero(embed, tabAVista(tab))
+        : id === 'historial' ? `${embed.base}/historial`
+        : id === 'config' ? `${embed.base}/configuracion`
+        : id === 'kds' ? `${embed.base}/cocina`
+        : id === 'caja' ? `${embed.panel}/caja-y-turnos`
+        : id === 'reportes' ? `${embed.panel}/analytics`
+        : id === 'carta' ? `${embed.panel}/menus`
+        : embed.base
+      embed.go(url)
+      return
+    }
     setInnerPage(id)
     // Al cerrar una inner page se conserva la pestaña activa en la URL, así un refresh
     // vuelve a la misma pestaña (y NO reabre Config por una URL /pos/config stale).
     const base = tab === 'todos' ? '/pos' : `/pos?tab=${tab}`
     window.history.replaceState(null, '', id ? `/pos/${id}` : base)
-  }, [tab])
+  }, [tab, embed])
 
   // Cambiar de pestaña: limpia la inner page Y la URL (si no, al salir de Config la URL
   // quedaba en /pos/config y el refresh reabría Config).
   const selectTab = useCallback((t: Tab) => {
     setTab(t)
     setInnerPage(null)
+    if (embed) { embed.go(urlTablero(embed, tabAVista(t)), embed.sub === 'tablero'); return }
     window.history.replaceState(null, '', t === 'todos' ? '/pos' : `/pos?tab=${t}`)
-  }, [])
+  }, [embed])
 
   // Si Mesas queda apagado para el local, no dejar la pestaña 'mesas' activa.
   // Sin Mesas (tablero nativo) se oculta la barra de pestañas y se muestra una sola
@@ -494,6 +540,16 @@ export default function PosHomePage() {
     backfillPosConfig(restaurantId)
     purgeMirrorAccounts()
   })
+
+  // Embebido: «Pantalla completa» esconde el menú lateral de la app (prototipo `focus`).
+  const [foco, setFoco] = useState(false)
+  useEffect(() => {
+    if (!embedded) return
+    window.dispatchEvent(new CustomEvent('qc:menu', { detail: { foco } }))
+  }, [foco, embedded])
+  useEffect(() => () => { if (embedded) window.dispatchEvent(new CustomEvent('qc:menu', { detail: { foco: false } })) }, [embedded])
+  // Desde dónde se abrió un tiempo de la franja, para volver ahí al cerrarlo.
+  const tiemposVolverRef = useRef<string | null>(null)
 
   // Tab counts for badges — mesas ocupadas = PosOrder dine-in abiertos.
   const ocupadas = mesaOrders.length
@@ -602,6 +658,11 @@ export default function PosHomePage() {
 
   const totalAll = orderCounts.retiro + orderCounts.delivery + ocupadas
   const totalOnline = orderCounts.retiro + orderCounts.delivery
+  // Embebido: el contador ámbar de «Punto de venta» en el menú lateral = pedidos activos (pestaña Todos).
+  useEffect(() => {
+    if (!embedded) return
+    window.dispatchEvent(new CustomEvent('qc:pos-badge', { detail: { n: totalAll } }))
+  }, [embedded, totalAll])
   const tabCounts: Partial<Record<Tab, number>> = {
     ...(totalAll > 0 ? { todos: totalAll } : {}),
     ...(totalOnline > 0 ? { delivery: totalOnline } : {}),
@@ -722,7 +783,53 @@ export default function PosHomePage() {
       {restaurantId && (
         <DelifastCancelWatcher restaurantId={restaurantId} orders={activeOrders} onChanged={() => refreshOrdersRef.current()} />
       )}
+      {/* ── POS dentro de la app: franja de tiempos + barra con pestañas (sin hamburguesa propia,
+          logo ni selector de sucursal; la hamburguesa abre el menú lateral en celular). ── */}
+      {embed && (
+        <>
+          {!mesasOnly && canSeePosSection('tiempos', posSections, isOwner) && (
+            <PosTiemposStrip
+              restaurantId={restaurantId}
+              sucursal={restaurant?.branchName || restaurant?.name || 'tu local'}
+              abierto={embed.sub === 'tiempos' ? (embed.tiempo || 'delivery') : null}
+              onAbrir={(k) => {
+                if (k) { if (embed.sub !== 'tiempos') tiemposVolverRef.current = window.location.pathname + window.location.search; embed.go(`${embed.base}/tiempos?tiempo=${k}`, true) }
+                else { const v = tiemposVolverRef.current; tiemposVolverRef.current = null; embed.go(v || urlTablero(embed, tabAVista(tab)), true) }
+              }}
+            />
+          )}
+          <div className="pos-ebar">
+            <button className="pos-hamburger pos-eham" onClick={() => window.dispatchEvent(new CustomEvent('qc:menu', { detail: { abrir: true } }))} aria-label="Menú">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+            </button>
+            {mesasOnly ? <span className="pos-ettl">Mesas</span> : posFeat.tables ? (
+              <div className="pos-tabs-bar">
+                {visibleTabs.map(t => (
+                  <button key={t.id} className={`pos-tab${!innerPage && tab === t.id ? ' on' : ''}`} onClick={() => selectTab(t.id)}>
+                    {t.label}
+                    {tabCounts[t.id] ? <span className="pos-tab-badge">{tabCounts[t.id]}</span> : null}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <div className="pos-eright">
+              {pendingCount > 0 && !mesasOnly && (
+                <button className="pos-pending-btn" onClick={() => setPendingModal(true)} title={`${pendingCount} eventos sin sincronizar`}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
+                  {pendingCount}
+                </button>
+              )}
+              <button className="pos-efoco" onClick={() => setFoco(f => !f)} title={foco ? 'Salir de pantalla completa' : 'Pantalla completa'} aria-label={foco ? 'Salir de pantalla completa' : 'Pantalla completa'}>
+                {foco
+                  ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                  : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
       {/* ── Header unificado — siempre visible ── */}
+      {!embedded && (
         <div style={{ flexShrink: 0, background: 'var(--surface)', borderBottom: '1px solid var(--line)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 14px', height: 54, position: 'relative' }}>
             {/* Hamburger (oculto para garzones solo-mesas) */}
@@ -792,10 +899,11 @@ export default function PosHomePage() {
             )}
           </div>
         </div>
+      )}
 
 
       {/* ── Tabs mobile: Todos · Pedidos · Mesas — oculto en inner pages y si no usa Mesas ── */}
-      {!isDesktop && !innerPage && posFeat.tables && !mesasOnly && (
+      {!embedded && !isDesktop && !innerPage && posFeat.tables && !mesasOnly && (
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           padding: '8px 0', background: 'var(--bg)', borderBottom: '1px solid var(--line)',
@@ -843,7 +951,7 @@ export default function PosHomePage() {
           <span style={{ color: 'var(--amber-press)', fontWeight: 700, fontSize: 13, fontFamily: 'var(--sans)' }}>{msg}</span>
           <button
             onClick={() => openInnerPage('caja')}
-            style={{ border: 'none', background: 'var(--amber)', color: '#fff', borderRadius: 8, padding: '6px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--sans)' }}
+            style={{ border: 'none', background: embedded ? '#DE7C00' : 'var(--amber)', color: '#fff', borderRadius: 8, padding: '6px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--sans)' }}
           >
             {cta}
           </button>
@@ -854,7 +962,8 @@ export default function PosHomePage() {
           Aparece cuando la caja de la(s) sucursal(es) en vista lleva 24 h o más
           abierta (olvido de cierre). Es consciente de multi-sucursal: mira la
           sucursal seleccionada, o TODAS en modo "todas". */}
-      {posFeat.cash && (() => {
+      {/* Embebido: sin la cinta roja (004 «sin cinta roja de caja abierta»). */}
+      {!embedded && posFeat.cash && (() => {
         const now = Date.now()
         const warn = ribbonBranchIds
           .map(id => {
@@ -927,6 +1036,11 @@ export default function PosHomePage() {
               onDone: () => openInnerPage(null),
               onBack: () => openInnerPage(null),
               allBranches,
+              ...(embed && innerPage === 'config' ? {
+                secciones: SECCIONES_APP,
+                seccion: embed.seccion,
+                onSeccion: (id: string | null) => embed.go(`${embed.base}/configuracion${id ? `?seccion=${id}` : ''}`),
+              } : {}),
               ...(innerPage === 'reportes' ? {
                 initialTab: new URLSearchParams(window.location.search).get('tab') || undefined,
                 initialFrom: new URLSearchParams(window.location.search).get('from') || undefined,
@@ -938,12 +1052,19 @@ export default function PosHomePage() {
         </>
       )}
 
+      {/* ── Cocina (KDS) dentro de la app (solo embebido) ── */}
+      {embed && innerPage === 'kds' && (
+        <div className="pos-scroll pos-ekds">
+          <KdsPage embedded restaurantId={restaurantId} backHref={urlTablero(embed, tabAVista(tab))} restaurantName={restaurant?.name} restaurantCommune={restaurant?.branchName ?? undefined} />
+        </div>
+      )}
+
       {/* ── Main content (solo cuando no hay inner page) ── */}
       {!innerPage && <>
 
       {/* ── Retiro / Delivery / Todos ── */}
       {(tab === 'delivery' || tab === 'todos') && (
-        <OrdersBoard restaurantId={restaurantId} type={tab} allBranches={allBranches} onOrdersUpdate={handleOrdersUpdate} refreshRef={refreshOrdersRef} onNewOrder={() => openNewOrder()} chargesEnabled={posFeat.charges} cashEnabled={posFeat.cash} paymentFromToteat={posFeat.sendToToteat} restaurantName={restaurant ? (restaurant.branchName ? `${restaurant.name} · ${restaurant.branchName}` : restaurant.name) : undefined} restaurantLogo={restaurant?.faviconUrl ?? null} multiBrandPos={restaurants.some(r => r.id !== restaurantId && (r as { fulfillmentRestaurantId?: string | null }).fulfillmentRestaurantId === restaurantId)} brandDirectory={restaurants.map(r => ({ id: r.id, name: r.name, branchName: r.branchName, logoUrl: r.logoUrl, faviconUrl: (r as { faviconUrl?: string | null }).faviconUrl }))} />
+        <OrdersBoard barraNueva={embedded} restaurantId={restaurantId} type={tab} allBranches={allBranches} onOrdersUpdate={handleOrdersUpdate} refreshRef={refreshOrdersRef} onNewOrder={() => openNewOrder()} chargesEnabled={posFeat.charges} cashEnabled={posFeat.cash} paymentFromToteat={posFeat.sendToToteat} restaurantName={restaurant ? (restaurant.branchName ? `${restaurant.name} · ${restaurant.branchName}` : restaurant.name) : undefined} restaurantLogo={restaurant?.faviconUrl ?? null} multiBrandPos={restaurants.some(r => r.id !== restaurantId && (r as { fulfillmentRestaurantId?: string | null }).fulfillmentRestaurantId === restaurantId)} brandDirectory={restaurants.map(r => ({ id: r.id, name: r.name, branchName: r.branchName, logoUrl: r.logoUrl, faviconUrl: (r as { faviconUrl?: string | null }).faviconUrl }))} />
       )}
 
       {/* ── Mesas en modo Todas: vista multi-sucursal ── */}
@@ -1250,7 +1371,7 @@ export default function PosHomePage() {
       </>}{/* /!innerPage */}
 
       {/* ── Drawer ── */}
-      {menuOpen && <PosMenuDrawer cashSession={!!cashSession} restaurant={restaurant} onClose={() => setMenuOpen(false)} onNavigate={navigate} onInline={openInnerPage} cashEnabled={posFeat.cash} />}
+      {!embedded && menuOpen && <PosMenuDrawer cashSession={!!cashSession} restaurant={restaurant} onClose={() => setMenuOpen(false)} onNavigate={navigate} onInline={openInnerPage} cashEnabled={posFeat.cash} />}
 
       {/* ── Modales nuevo pedido (multi-pedido) ── */}
       {(() => {

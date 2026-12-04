@@ -26,10 +26,20 @@ const SECTIONS: SectionItem[] = [
   { id: 'usuarios',  icon: '👤', title: 'Usuarios',            desc: 'Garzones, cajeros y permisos',                           component: PosGarzonesPanel },
 ]
 
-export default function PosConfigPanel({ restaurantId, title, onDone, onBack }: { restaurantId: string; title?: string; onDone?: () => void; onBack?: () => void }) {
-  const [activeSection, setActiveSection] = useState<SectionId | null>(null)
+export default function PosConfigPanel({ restaurantId, title, onDone, onBack, secciones, seccion, onSeccion }: {
+  restaurantId: string; title?: string; onDone?: () => void; onBack?: () => void
+  // Solo en la app (POS embebido, diseño nuevo): qué secciones se muestran (sin Toteat ni Usuarios,
+  // que viven en Integraciones y Usuarios) y la sección abierta según la dirección (?seccion=).
+  // Sin estas props, /pos funciona igual que siempre.
+  secciones?: SectionId[]; seccion?: string | null; onSeccion?: (id: SectionId | null) => void
+}) {
+  const [localSection, setLocalSection] = useState<SectionId | null>(null)
+  const controlled = !!onSeccion
+  const activeSection = controlled ? ((seccion as SectionId | null) ?? null) : localSection
+  const setActiveSection = (id: SectionId | null) => { if (controlled) onSeccion!(id); else setLocalSection(id) }
+  const visibles = secciones ? SECTIONS.filter(s => secciones.includes(s.id)) : SECTIONS
 
-  const active = activeSection ? SECTIONS.find(s => s.id === activeSection) ?? null : null
+  const active = activeSection ? visibles.find(s => s.id === activeSection) ?? null : null
 
   if (active) {
     const SubPanel = active.component
@@ -50,7 +60,7 @@ export default function PosConfigPanel({ restaurantId, title, onDone, onBack }: 
           </div>
         )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {SECTIONS.map(section => (
+          {visibles.map(section => (
             <button
               key={section.id}
               onClick={() => setActiveSection(section.id)}

@@ -314,7 +314,8 @@ export default function KdsPage({
 
   useEffect(() => {
     if (!restaurantId) return;
-    const channel = supabase
+    // (Sin Supabase configurado —solo en desarrollo— queda con el respaldo de polling.)
+    const channel = !supabase ? null : supabase
       .channel(`kds-pos-orders-${restaurantId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "PosOrder", filter: `restaurantId=eq.${restaurantId}` }, () => { fetchOrders(); })
       .subscribe();
@@ -323,7 +324,7 @@ export default function KdsPage({
     // Respaldo de polling: una pantalla de cocina debe mostrar un pedido nuevo rápido.
     // Si Realtime tiene algún hipo, 60s era demasiado → se baja a 8s.
     const backup = setInterval(fetchOrders, 8000);
-    return () => { supabase.removeChannel(channel); document.removeEventListener("visibilitychange", onVis); clearInterval(backup); };
+    return () => { if (channel) supabase.removeChannel(channel); document.removeEventListener("visibilitychange", onVis); clearInterval(backup); };
   }, [restaurantId, fetchOrders]);
 
   // ── Control por teclado ──────────────────────────────────────────────

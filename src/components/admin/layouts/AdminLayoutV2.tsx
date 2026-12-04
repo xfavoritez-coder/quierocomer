@@ -35,7 +35,9 @@ interface Props {
 }
 
 type V2Item = { label: string; href: string; external?: boolean };
-type V2Group = { id: string; label: string; icon: any; items: V2Item[]; badge?: string; locked?: boolean };
+// main: el primer ítem es el link del propio grupo (Punto de venta → el tablero) y el resto es su
+// submenú, que se ve mientras se está dentro (prototipo `POS_SUB` / `inPos`).
+type V2Group = { id: string; label: string; icon: any; items: V2Item[]; badge?: string; locked?: boolean; main?: boolean };
 /** Módulos sin activar (004 · Vitrina): id del grupo del menú → dirección de su vitrina. */
 type Locked = Record<string, string>;
 // Grupo del menú de cada módulo con vitrina (en el catálogo se usan los ids del prototipo).
@@ -45,7 +47,7 @@ type V2Block = { sec?: string; groups: V2Group[] };
 // Nombres de los sub-ítems en el diseño nuevo (por href relativo a /panel).
 const LABELS: Record<string, string> = {
   "": "Inicio",
-  "/menus": "Mi carta",
+  "/menus": "Productos",
   "/analytics": "Reportes",
   "/clientes": "Clientes",
   "/clientes/recuperacion": "Recuperación",
@@ -101,6 +103,11 @@ const LABELS: Record<string, string> = {
   "/integraciones": "Integraciones",
   "/integraciones/toteat": "Integraciones",
   "/caja-y-turnos": "Caja y turnos",
+  "/punto-de-venta": "Punto de venta",
+  "/punto-de-venta/historial": "Historial de pedidos",
+  "/punto-de-venta/cocina": "Cocina (KDS)",
+  "/punto-de-venta/tiempos": "Tiempos de entrega",
+  "/punto-de-venta/configuracion": "Configuración",
   "/configuracion/horarios": "Horarios",
   "/configuracion/sucursales": "Sucursales y marcas",
   "/configuracion/pagos": "Métodos de pago",
@@ -114,17 +121,28 @@ const LABELS: Record<string, string> = {
 };
 
 /** Reagrupa las secciones ya filtradas (plan, módulos, permisos) en el menú del 004. */
-function regroup(sections: NavSection[], base: string, locked: Locked = {}, masModulos = false): { blocks: V2Block[]; bottom: V2Group[] } {
+function regroup(sections: NavSection[], base: string, locked: Locked = {}, masModulos = false, posSecs: string[] | null = null): { blocks: V2Block[]; bottom: V2Group[] } {
   const by: Record<string, NavSection | undefined> = {};
   sections.forEach((s) => { by[s.key] = s; });
   const rel = (h: string) => (h.startsWith(base) ? h.slice(base.length) : h);
   const items = (s: NavSection | undefined, filter?: (r: string) => boolean): V2Item[] =>
     (s?.items || [])
       .filter((i) => !filter || filter(rel(i.href)))
-      .map((i) => ({ label: LABELS[rel(i.href)] ?? rel(i.href), href: i.href, external: i.href === "/pos" }));
+      .map((i) => ({ label: LABELS[rel(i.href)] ?? rel(i.href), href: i.href }));
   // Si el local no tiene el módulo, el grupo se muestra atenuado con «Activar» y lleva a su vitrina.
-  const g = (id: string, label: string, icon: any, its: V2Item[], badge?: string): V2Group | null =>
-    locked[id] ? { id, label, icon, items: [{ label, href: locked[id] }], locked: true } : its.length ? { id, label, icon, items: its, badge } : null;
+  const g = (id: string, label: string, icon: any, its: V2Item[], badge?: string, main?: boolean): V2Group | null =>
+    locked[id] ? { id, label, icon, items: [{ label, href: locked[id] }], locked: true } : its.length ? { id, label, icon, items: its, badge, main } : null;
+  // Punto de venta (004 L121-L127, prototipo POS_SUB): el POS se abre dentro de la app y debajo van
+  // sus partes. Cada una se muestra según los permisos del POS de la persona (posSections; null = todas).
+  const posVe = (sec: string) => !posSecs || posSecs.includes(sec);
+  const posItems: V2Item[] = by["pos"]?.items.length ? [
+    { label: "Punto de venta", href: `${base}/punto-de-venta` },
+    ...(posVe("caja") ? [{ label: "Caja y turnos", href: `${base}/caja-y-turnos` }] : []),
+    ...(posVe("historial") ? [{ label: "Historial de pedidos", href: `${base}/punto-de-venta/historial` }] : []),
+    ...(posVe("kds") ? [{ label: "Cocina (KDS)", href: `${base}/punto-de-venta/cocina` }] : []),
+    ...(posVe("tiempos") ? [{ label: "Tiempos de entrega", href: `${base}/punto-de-venta/tiempos` }] : []),
+    ...(posVe("config") ? [{ label: "Configuración", href: `${base}/punto-de-venta/configuracion` }] : []),
+  ] : [];
   const carta = by["carta"];
   const has = (s: NavSection | undefined, r: string) => !!s?.items.some((i) => rel(i.href) === r);
   const clean = (xs: (V2Group | null)[]) => xs.filter(Boolean) as V2Group[];
@@ -146,7 +164,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       g("reportes", "Reportes", BarChart3, has(carta, "/analytics") ? [{ label: "Reportes", href: `${base}/analytics` }] : []),
     ]) },
     { sec: "Operación", groups: clean([
-      g("pos", "Punto de venta", Receipt, items(by["pos"]).flatMap((i) => [{ ...i, label: "Abrir punto de venta" }, { label: "Caja y turnos", href: `${base}/caja-y-turnos` }])),
+      g("pos", "Punto de venta", Receipt, posItems, undefined, true),
       g("repartidores", "Repartidores", Bike, items(by["motoristas"])),
     ]) },
     { sec: "Canales de venta", groups: clean([
@@ -219,7 +237,10 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
     return out;
   }, [verModulos, selected, loy, basePath]);
   const lockedKey = JSON.stringify(locked);
-  const { blocks, bottom } = useMemo(() => regroup(sections, basePath, locked, verModulos), [sections, basePath, lockedKey, verModulos]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Permisos del POS de la persona (los mismos que usa el POS): el dueño y superadmin ven todo.
+  const posSecs = role === "OWNER" || role === "SUPERADMIN" || !Array.isArray(selected?.posSections) ? null : (selected.posSections as string[]);
+  const posSecsKey = JSON.stringify(posSecs);
+  const { blocks, bottom } = useMemo(() => regroup(sections, basePath, locked, verModulos, posSecs), [sections, basePath, lockedKey, verModulos, posSecsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const allGroups = useMemo(() => [...blocks.flatMap((b) => b.groups), ...bottom], [blocks, bottom]);
 
   // Ítem activo = el href más largo que calza con la dirección actual.
@@ -246,6 +267,21 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
   const [mob, setMob] = useState(false);
   useEffect(() => { setMob(false); }, [pathname]);
 
+  // Punto de venta dentro de la app: ocupa todo el alto, sin la barra de arriba (el POS trae la suya).
+  // «Pantalla completa» del POS esconde el menú. El POS avisa sus pedidos activos (contador ámbar del
+  // menú) y los minutos de Delivery y Retiro (al lado de «Tiempos de entrega»).
+  const enPos = pathname === `${basePath}/punto-de-venta` || pathname.startsWith(`${basePath}/punto-de-venta/`);
+  const [foco, setFoco] = useState(false);
+  const [posBadge, setPosBadge] = useState(0);
+  const [posMin, setPosMin] = useState<{ delivery?: string; retiro?: string } | null>(null);
+  useEffect(() => { if (!enPos) { setFoco(false); setPosBadge(0); setPosMin(null); } }, [enPos]);
+  useEffect(() => {
+    const b = (e: Event) => setPosBadge(Number((e as CustomEvent<{ n?: number }>).detail?.n) || 0);
+    const t = (e: Event) => setPosMin((e as CustomEvent<{ delivery?: string; retiro?: string }>).detail || null);
+    window.addEventListener("qc:pos-badge", b); window.addEventListener("qc:pos-tiempos", t);
+    return () => { window.removeEventListener("qc:pos-badge", b); window.removeEventListener("qc:pos-tiempos", t); };
+  }, []);
+
   // Menú a íconos («[» o el botón de la cabecera) y títulos de sección contraídos (004 «Menú completo final»).
   // Se recuerda por persona en este navegador.
   const [col, setCol] = useState(false);
@@ -261,8 +297,9 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
   // de eso se guarda; al terminar pide «restaurar» y el menú vuelve a como lo tenía la persona.
   useEffect(() => {
     const h = (e: Event) => {
-      const d = (e as CustomEvent<{ abrir?: boolean; expandir?: boolean; restaurar?: boolean }>).detail || {};
+      const d = (e as CustomEvent<{ abrir?: boolean; expandir?: boolean; restaurar?: boolean; foco?: boolean }>).detail || {};
       if (typeof d.abrir === "boolean") setMob(d.abrir);
+      if (typeof d.foco === "boolean") setFoco(d.foco);
       if (d.expandir) { setCol(false); setGcol([]); }
       if (d.restaurar) {
         setMob(false);
@@ -356,6 +393,28 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
     const Icon = gr.icon;
     const single = gr.items.length === 1;
     const isOn = activeGroup?.id === gr.id;
+    if (gr.main) {
+      // Punto de venta: el grupo lleva al tablero; su submenú se ve mientras se está dentro.
+      const [it, ...subs] = gr.items;
+      const badge = gr.id === "pos" && posBadge > 0 ? String(posBadge) : gr.badge;
+      const mini = posMin?.delivery || posMin?.retiro ? `${posMin?.delivery || "—"}' · ${posMin?.retiro || "—"}'` : "";
+      return (
+        <>
+          <Link data-tour={gr.id} className={`v2-it${activeHref === it.href ? " on" : isOn ? " grp-on" : ""}`} href={it.href}>
+            <Icon className="i" /><span>{gr.label}</span>{badge && <span className="v2-bd">{badge}</span>}
+          </Link>
+          {isOn && subs.length > 0 && (
+            <div className="v2-sub">
+              {subs.map((s) => (
+                <Link key={s.href} className={`v2-it${s.href === activeHref ? " on" : ""}`} href={s.href}>
+                  {s.label}{mini && s.href.endsWith("/punto-de-venta/tiempos") && <span className="v2-mini">{mini}</span>}
+                </Link>
+              ))}
+            </div>
+          )}
+        </>
+      );
+    }
     if (gr.locked) {
       return <Link data-tour={gr.id} className={`v2-it v2-lock${isOn ? " on" : ""}`} href={gr.items[0].href} title={`${gr.label} · no lo tienes activo: conócelo y actívalo`}><Icon className="i" /><span>{gr.label}</span><span className="v2-act">Activar</span></Link>;
     }
@@ -450,7 +509,7 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
   );
 
   return (
-    <div className="v2">
+    <div className={`v2${enPos ? " v2-pos" : ""}${enPos && foco ? " v2-foco" : ""}`}>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" precedence="default" />
       {Side}
       {mob && <div className="v2-scrim" onClick={() => setMob(false)} />}
@@ -502,8 +561,8 @@ export default function AdminLayoutV2({ name, restaurants, selectedRestaurantId,
 const CSS = `
 .v2{--amber:#DE7C00;--amber-press:#B86500;--amber-tint:#FBEED6;--amber-tint2:#FDF7EC;--bg:#F5F4F1;--side:#fff;--line:#ECEAE5;--hover:#F4F3F0;--ink:#17160F;--ink2:#4C4A44;--ink3:#6B675F;--mute:#9a968d;--dark:#57534E;
  display:flex;min-height:100vh;background:var(--bg);color:var(--ink);font-family:Inter,var(--font-body),system-ui,sans-serif;font-size:14px}
-.v2 button{font:inherit;background:none;border:0;cursor:pointer;color:inherit}
-.v2 a{color:inherit;text-decoration:none}
+.v2 button:where(:not(.pos-embed *)){font:inherit;background:none;border:0;cursor:pointer;color:inherit}
+.v2 a:where(:not(.pos-embed *)){color:inherit;text-decoration:none}
 .v2 .i{width:17px;height:17px;flex:none}
 .v2-side{width:252px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:40}
 .v2-hdr{position:relative;display:flex;align-items:center;gap:2px;padding:12px 10px 6px}
@@ -560,6 +619,15 @@ const CSS = `
 .v2-itw.sg .v2-ext{right:4px}
 .v2-ext:hover{background:#ECEAE5;color:var(--ink)!important}.v2-ext svg{width:14px;height:14px}
 .v2-it.v2-lock{color:var(--ink3)!important}.v2-it.v2-lock .i{opacity:.55}.v2-it.v2-lock.on .i{opacity:1}
+.v2-bd{margin-left:auto;font:700 11px 'IBM Plex Mono',ui-monospace,monospace;background:var(--amber);color:#fff;border-radius:99px;padding:1px 7px;flex:none}
+.v2-mini{margin-left:auto;font-size:11.5px;color:var(--mute);font-weight:500}
+/* Punto de venta dentro de la app: alto completo, sin barra de arriba ni márgenes. */
+.v2.v2-pos{height:100dvh;min-height:0;overflow:hidden}
+.v2-pos .v2-top{display:none}
+.v2-pos .v2-main{height:100dvh;min-height:0}
+.v2-pos .v2-content{padding:0;max-width:none;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.v2-pos .v2-content>.v2-legacy{flex:1;min-height:0;display:flex;flex-direction:column}
+.v2-foco .v2-side{display:none}
 .v2-act{margin-left:auto;font:600 10.5px Inter,system-ui,sans-serif;color:var(--amber-press);background:var(--amber-tint2);border:1px solid #F3DDB0;border-radius:999px;padding:1px 7px;flex:none}
 .v2-sub{margin:2px 0 4px 18px;border-left:1px solid var(--line);padding-left:8px;display:flex;flex-direction:column;gap:1px}
 .v2-sub .v2-it{padding:6px 9px;font-size:13.5px}
