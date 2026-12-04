@@ -2465,6 +2465,10 @@ model MovimientoInsumo {
   nota          String?
   fecha         DateTime @default(now())
   detalle       Json?
+  /// Motivo de la merma cuando motivo = "merma" (VENCIDO, SE_ECHO_A_PERDER…). 004 · Inventario v61.
+  mermaMotivo   String?
+  /// Nombre de quien registró el movimiento.
+  registradoPor String?
   insumo        Insumo   @relation(fields: [insumoId], references: [id])
 
   @@index([insumoId, fecha])
@@ -2546,6 +2550,9 @@ model Conteo {
   estado       IngestaEstado @default(PENDIENTE_REVISION)
   hojaId       String?
   createdAt    DateTime      @default(now())
+  /// Quién contó y la diferencia total valorizada (negativa = faltó). 004 · Inventario v61.
+  contadoPor   String?
+  diferencia   Float?
   hoja         HojaImpresa?  @relation(fields: [hojaId], references: [id])
   restaurant   Restaurant    @relation(fields: [restaurantId], references: [id])
   lineas       ConteoLinea[]
@@ -2561,6 +2568,8 @@ model ConteoLinea {
   cantidad   Float
   unidad     UnidadMedida
   valorizado Float?
+  /// Stock que decía el sistema al contar. 004 · Inventario v61.
+  stockSistema Float?
   conteo     Conteo       @relation(fields: [conteoId], references: [id], onDelete: Cascade)
   insumo     Insumo       @relation(fields: [insumoId], references: [id])
 

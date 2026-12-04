@@ -5,6 +5,8 @@ import { ArrowLeft, ClipboardCheck, Package } from "lucide-react";
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { CATEGORIA_LABEL, CATEGORIA_ORDER, UNIDAD_LABEL, clp, fmtStock } from "@/lib/bodega/labels";
+import { pickUi } from "@/components/v2/pick";
+import ConteoV2 from "@/components/v2/inventario/Conteo";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -23,7 +25,7 @@ const inputStyle: React.CSSProperties = {
   textAlign: "right", width: 92,
 };
 
-export default function ConteoPage() {
+function ConteoPage() {
   const session = useSessionContext();
   const restaurantId = session?.selectedRestaurantId;
   const router = useRouter();
@@ -168,3 +170,5 @@ function Fila({ it, value, onChange }: { it: Insumo; value: string; onChange: (v
     </div>
   );
 }
+
+export default pickUi(ConteoPage, ConteoV2);

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
 import { prisma, runInTx } from "@/lib/prisma";
 import { aplicarEfecto } from "@/lib/bodega/movimientos";
+import { quienEs } from "@/lib/bodega/quien";
+import { MERMA_KEYS } from "@/lib/bodega/mermas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,6 +47,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const nota = typeof body?.nota === "string" && body.nota.trim() ? body.nota.trim().slice(0, 240) : null;
   const MOTIVOS = ["consumo", "merma", "ajuste", "otro"];
   const motivo = tipo === "retiro" ? (MOTIVOS.includes((body?.motivo || "").toString()) ? (body.motivo as string) : "consumo") : null;
+  // 004 · Inventario v61: motivo de la merma y quién la registró (opcionales).
+  const mermaMotivo = motivo === "merma" && MERMA_KEYS.includes(body?.mermaMotivo) ? (body.mermaMotivo as string) : null;
+  const registradoPor = await quienEs(req);
 
   let precio: number | undefined;
   if (tipo === "ingreso") {
@@ -61,7 +66,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const out = await runInTx(async (tx) => {
     const eff = await aplicarEfecto(tx, { insumoId: id, tipo: tipo as "ingreso" | "retiro", cantidad, precioConIva: precio, fecha: new Date() });
-    await tx.movimientoInsumo.create({ data: { insumoId: id, bodegaId: insumo.bodegaId, restaurantId, tipo, motivo, cantidad: eff.cantidadAplicada, costoUnitario: eff.costoUnitario, costoTotal: eff.costoTotal, nota, detalle: eff.detalle } });
+    await tx.movimientoInsumo.create({ data: { insumoId: id, bodegaId: insumo.bodegaId, restaurantId, tipo, motivo, mermaMotivo, registradoPor, cantidad: eff.cantidadAplicada, costoUnitario: eff.costoUnitario, costoTotal: eff.costoTotal, nota, detalle: eff.detalle } });
     const insumoUpd = await tx.insumo.findUnique({ where: { id }, select: INSUMO_SELECT });
     return { insumo: insumoUpd, eff };
   });
