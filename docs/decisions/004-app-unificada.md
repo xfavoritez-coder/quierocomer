@@ -42,7 +42,7 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
   · **Menú digital** (ex Carta QR) · App.
 - **Mi carta**: sección propia y grande › Productos, Categorías, Modificadores, Ofertas, Tabla de precios,
   Multi-carta, Horarios de la carta. Detalle completo abajo en «Mi carta por canal».
-- **Clientes** › Todos los clientes, Recuperación, Satisfacción y reseñas, Cumpleaños (**sin Campañas por ahora**: hoy no existe en la
+- **Clientes** › Todos los clientes, Recuperación, Satisfacción y reseñas *(v56: Cumpleaños sale del menú; ver «Clientes v56»)* (**sin Campañas por ahora**: hoy no existe en la
   app; se saca del menú hasta que se haga). Loyalty sigue
   como sección aparte. Detalle completo abajo en «Cliente único».
 - Gestión: **Inventario** (Stock, Compras, Por comprar, Proveedores, Conteo físico, Recetas y costos, Mermas)
@@ -246,6 +246,8 @@ igual (qué datos se juntan); esto define cómo se ve. **Pendiente: que el dueñ
 - APIs /api/pos/* y /api/flujo/* sin autenticación; `panel_token` no se valida. Resolver con el login único.
 
 ## Recuperación (Clientes › Recuperación y en la ficha)
+> **Actualizado en v56** (sección «Clientes v56»): sin «Respondió el correo» (hoy no existe y el dueño decidió dejarla como hoy), con 3 indicadores, «¿Por qué se van?» y panel lateral con la línea de tiempo.
+
 - Por cada cliente en recuperación se guarda y se muestra: **encuesta** (enviada, abierta, respondida + motivo y
   respuesta), **cupón** (enviado, abierto, usado), **si respondió el correo** (y qué dijo), **resultado**
   (recuperado / en espera / no volvió / en cola) y **qué compró al volver** (pedido, canal, productos, monto) y
@@ -677,7 +679,7 @@ para lo delicado (dinero, anulaciones, datos de clientes).
   - Productos, Categorías, Modificadores, Ofertas y Multi-carta (V/E/D); Tabla de precios (V/E).
   - Especiales: agotar y reponer (también desde el POS); conectar con Toteat y Uber Eats (delicado).
 - **Clientes**
-  - Clientes (V/E/D), Recuperación (V/E), Satisfacción y reseñas (V · Responder), Cumpleaños (V/E).
+  - Clientes (V/E/D), Recuperación (V/E), Satisfacción y reseñas (V · Responder), Cumpleaños (V/E) *(v56: Cumpleaños pasa a ser el módulo extra «Mensajes de cumpleaños»; su permiso se define cuando se construya)*.
   - Especiales, delicadas: ver correo y teléfono (si no, aparecen ocultos), exportar clientes.
 - **Loyalty**
   - Tarjeta y premio (V/E), Miembros (V/E/D), Notificaciones (V · Enviar).
@@ -1284,6 +1286,126 @@ Ajustes pedidos por el dueño sobre el prototipo v54. Reemplazan lo anterior don
 - Un trabajo diario que calcula el consumo, los pesos por día y «alcanza» por insumo.
 
 Capturas nuevas (escritorio y celular): `inventario-recetas-por-revisar-*`, `inventario-insumo-sin-precio-*`, `inventario-insumo-sin-datos-*`, `inventario-preparacion-anidada-*`, `inventario-receta-buscador-*`. También se actualizaron las de stock, insumo y receta.
+
+## Clientes v56: Recuperación, Satisfacción y reseñas, y módulo «Mensajes de cumpleaños»
+Decisiones del dueño (dic 2026), antes de diseñar:
+- **Canal:** solo correo, como hoy. Nada de WhatsApp por ahora.
+- **Recuperación:** solo a los clientes **perdidos**, como hoy (no a los «en riesgo»).
+- **Encuesta de satisfacción:** solo a los **pedidos online**, como hoy. Sin pedir reseña en Google según la nota.
+- **Cumpleaños:**
+  - **Sale de Clientes.** Se guarda el dato del cumpleaños y se muestra en la ficha del cliente, como ahora («🎂 14 mar»).
+  - Solo sigue activo el aviso de cumpleaños en la tarjeta de **Loyalty** (incluido en Loyalty).
+  - Se propone un **módulo extra nuevo de pago**, «Mensajes de cumpleaños», con precio según la cantidad de clientes a los que se envía.
+
+Capturas (escritorio y celular), en `docs/diseno/capturas/`: `clientes-recuperacion-*`, `clientes-recuperacion-cliente-*`, `clientes-recuperacion-proximo-envio-*`, `clientes-recuperacion-configurar-*`, `clientes-satisfaccion-*`, `clientes-satisfaccion-nota-baja-*`, `clientes-satisfaccion-configurar-*`, `clientes-resenas-carta-*`, `modulo-mensajes-de-cumpleanos-*`, `mas-modulos-*`.
+
+Direcciones:
+- `/clientes/recuperacion?ver=recuperados|en-espera|no-volvieron|proximos`
+- `/clientes/recuperacion/paula-herrera` (panel del cliente) y `/clientes/recuperacion/configurar`
+- `/clientes/satisfaccion-y-resenas?estrellas=1..5`, `?pestana=resenas`
+- `/clientes/satisfaccion-y-resenas/pedido-5397` (una respuesta) y `/clientes/satisfaccion-y-resenas/configurar`
+- `/mas-modulos/mensajes-de-cumpleanos`
+- `/clientes/cumpleanos` ya no existe.
+
+**Recuperación (funciona como hoy, con diseño nuevo):**
+- **Cabecera:** «Les escribimos solos a los clientes que dejaron de venir: primero una encuesta y después un cupón».
+- **Franja de estado:** «● Recuperación automática activada. Cada mañana revisa quién dejó de venir y le escribe por correo», con «Configurar». Si está apagada, el punto es ámbar y dice «Activar».
+- **3 indicadores:**
+  - Volvieron: 21 de 96 contactados (22%).
+  - Venta recuperada: $486.300 en su primer pedido al volver.
+  - Cupones usados: 21 de 88, cupón de 15%.
+- **Cómo funciona, en una línea** (texto, no parecen botones): Deja de venir (30 días, o 2,5 veces lo que tardaba en volver) → Encuesta (¿por qué no volviste?) → Cupón 15% (3 días después) → Vuelve.
+- **Filtros** con su cantidad: Todos · Recuperados · En espera · No volvieron · Próximos envíos.
+- **Lista:** cada fila lleva:
+  - Iniciales en círculo y el nombre.
+  - Una línea con lo que pasó («Encuesta ★★ · cupón usado», «Encuesta abierta, sin responder · cupón sin usar», «Encuesta sale hoy 07:50»).
+  - Los días sin venir.
+  - El estado en pastilla: Recuperada (verde), En espera y Próximo envío (crema), No volvió (gris).
+  - El monto del pedido con que volvió.
+- **«¿Por qué se van?»:** cuadro al lado (abajo en el celular) con los motivos de la encuesta de abandono en barras: Precios altos 11, Calidad de la comida 8, Delivery lento 7, Delivery caro 5, Encontré otro local 4, Mala atención 2, Otro 1. Sale de `surveyReason`.
+- **Nota:** «Solo se escribe a clientes perdidos que ya habían pedido 2 veces o más. Un mismo cliente recibe la encuesta y el cupón una sola vez».
+- **Panel del cliente** (lateral):
+  - 3 cuadros: Venía cada · Sin venir · Estado.
+  - **«Qué pasó»**, como línea de tiempo con puntos verdes en lo que ya pasó y grises en lo que viene:
+    1. Dejó de venir (último pedido).
+    2. Encuesta: respondida con estrellas, motivo, sub-motivo y comentario; abierta sin responder; o enviada sin abrir.
+    3. Cupón: código `VUELVE-8K2PQX`, % y si se usó, se abrió o no se abrió.
+    4. Volvió: pedido, monto, descuento del cupón y «Después: 2 visitas más · $31.400».
+    5. Si no ha vuelto: «Todavía no vuelve», con «El cupón no vence» o «Pasaron 14 días desde el cupón».
+  - Botón «Ver ficha del cliente».
+- **Configurar** (panel):
+  - Interruptor «Recuperación automática».
+  - «¿Cuándo se les escribe?»: la regla de hoy (encuesta a los 30 días o 2,5 veces su frecuencia, con un máximo de 90; cupón 3 días después aunque no responda). Solo a clientes con 2 o más pedidos; los dados de baja no reciben nada.
+  - **Descuento del cupón:** 10 · 15 · 20 · 25%, con un ejemplo en pesos. Un solo uso, en cualquier local de la marca.
+  - **Máximo de correos al mes por cliente:** 1 · 2 · 3. El cupón no cuenta.
+  - **Clientes de antes:** «Importar desde Excel o CSV».
+- **Se quitó** «Respondió el correo»: hoy no se reciben respuestas a los correos.
+
+**Satisfacción y reseñas:**
+- **Pestañas:** «Encuesta de pedidos» (128) · «Reseñas de la carta» (con «2 nuevas» en rojo si hay sin leer).
+- **Encuesta de pedidos** (como hoy: solo pedidos de la Tienda online con correo; estrellas de 1 a 5 por pregunta, más comentario):
+  - Franja: «● Encuesta activada. Llega por correo 3 horas después de entregar un pedido online», con «Configurar».
+  - 3 indicadores: Nota promedio ★ 4,4 (128 respuestas este mes) · Respondieron 31% (de 412 pedidos online) · Notas bajas 9 (1 o 2 estrellas).
+  - Filtros por nota: Todas · 5★ · 4★ · 3★ · 2★ · 1★, cada uno con su cantidad.
+  - Lista: la nota en un cuadro de color (verde 4-5, crema 3, rojo 1-2), el nombre, el comentario (o «Sin comentario»), la sucursal y cuándo.
+  - Cuadro al lado: «Por pregunta», con el promedio de cada una en barras (La comida 4,6 · Rapidez de la entrega 4,0 · Experiencia en la web 4,5), y «Últimas 8 semanas», con barras de la nota semanal (empiezan en 3 estrellas, y lo dice).
+  - Nota: «Solo pedidos de la Tienda online con correo. Los pedidos del punto de venta y de las mesas no reciben encuesta».
+  - **Panel de una respuesta:** el comentario grande entre comillas, sus estrellas por pregunta, el pedido (número, productos, sucursal) y, si la nota es 1-2, el aviso crema «Nota baja. Escríbele para saber qué pasó». Botones «Escribirle por correo» (abre el correo del dueño) y «Ver ficha del cliente».
+  - **Configurar encuesta:**
+    - Interruptor.
+    - «¿Cuándo llega?»: 1 hora · 3 horas · 6 horas · Al otro día, después de marcar el pedido como entregado.
+    - Asunto y texto de arriba, con {nombre} y {local}.
+    - Preguntas editables, de 1 a 5 estrellas y hasta 12, con ✕ y «+ Agregar pregunta». El comentario va siempre al final.
+    - Vista previa «Así le llega».
+- **Reseñas de la carta** (el sistema de valoraciones del menú digital, como hoy):
+  - «Cuando alguien quiere dejar una reseña desde la carta» tiene 3 opciones: No mostrar · Ir a Google (pide el link de Google) · Que quede aquí (privadas, con aviso por correo al dueño).
+  - Campo opcional «Regalo por dejar una reseña».
+  - En modo privado: Nota promedio y Sin leer, y la lista de reseñas con la nota, el comentario, la fecha, la etiqueta «Nueva» y «Marcar leída».
+  - En modo Google: «Las reseñas de Google se ven y se responden en Google».
+
+**Módulo extra «Mensajes de cumpleaños» (propuesta para que la apruebe el dueño):**
+- **Qué es:** un correo con el nombre y el logo del local y un regalo con cupón (un postre, un % o un monto). Se envía 7 días antes y vale todo el mes del cumpleaños. Se canjea en la caja o en la tienda online. Incluye la lista de próximos cumpleaños y muestra quién vino a celebrar y cuánto gastó.
+- **Precio por tramos, según cuántos clientes cumplen años ese mes** (sube o baja solo cada mes):
+
+  | Cumpleaños en el mes | Precio /mes + IVA |
+  |---|---|
+  | 1 a 30 | $3.990 |
+  | 31 a 100 | $7.990 |
+  | 101 a 250 | $12.990 |
+  | 251 a 600 | $19.990 |
+  | Más de 600 | $19.990 + $25 por cada uno extra |
+
+  - Ejemplo: en enero cumplen años 84 clientes → $7.990.
+  - Si un mes no cumple años nadie, no se paga.
+  - El primer mes es gratis.
+- **Por qué es rentable:**
+  - Un correo cuesta menos de $1 (Resend). Incluso con 600 cumpleaños el costo de envío no llega a $1.000, así que el margen supera el 90% en todos los tramos.
+  - El cobro es predecible: los cumpleaños del mes siguiente se conocen antes de que empiece el mes, así que se cobra al inicio de cada mes por Flow, junto con la mensualidad, sin sorpresas.
+  - Si más adelante se agrega WhatsApp, iría aparte a $30 por mensaje (el precio de hoy en `pricing.ts`), porque con WhatsApp el costo sí sube con cada envío.
+- **Por qué es atractivo:**
+  - Se paga solo con poco. El panel muestra la cuenta: «Si de tus 84 cumpleañeros 8 vienen a celebrar, con 3 amigos y $12.000 por persona → $384.000; pagas $7.990».
+  - Comparado con Recuperación ($9.900 fijo), el tramo de entrada ($3.990) es fácil de probar.
+- **Dónde aparece:**
+  - En **Más módulos**, bajo «Módulos extra», hay una tarjeta «Mensajes de cumpleaños (Nuevo)» que abre el panel con los tramos (el tramo del mes resaltado: «tu mes»), qué incluye, «¿Vale la pena?» y el botón «Probar gratis un mes».
+  - En **Mi suscripción › Módulos adicionales**, aparece como «Según cumpleaños del mes · enero $7.990».
+- **Arreglos que necesita al construirlo** (hoy hay 3 sistemas de cumpleaños y ninguno da un cupón):
+  - Unificar la fecha (`QRUser.birthDate`, `LoyaltyMember.birthDate`, `Customer.birthDate`) en la ficha única.
+  - El interruptor actual «Email automático de cumpleaños» (`birthdayEmailEnabled`) no envía nada y sus números quedan en 0: reemplazarlo por este módulo.
+  - Las automatizaciones de cumpleaños salen a nombre de QuieroComer y sin cupón: reemplazarlas.
+  - Corregir la zona horaria del aviso de Loyalty (llega un día antes) y que no pise `LoyaltyProgram.pushMessage`.
+
+**Fallas del código actual encontradas (arreglar al construir, sin cambiar cómo funciona):**
+- Recuperación:
+  - `cooldownDays` dice 3 por defecto, pero se fuerza a mínimo 7.
+  - `recoveryIncentive.daysInactive` no se usa.
+  - `at_risk` y `first_buyer` son código muerto.
+  - Revisar si ya se envió algo mira todas las marcas, no solo la del local.
+  - Solo se marca como recuperado con pedidos del POS: un pedido online sin cupón no cuenta.
+- Encuesta:
+  - Se envía al marcar el pedido entregado aunque esté apagada, y sin esperar las horas configuradas.
+  - El cron corre 1 vez al día, pero el código asume que corre cada hora.
+  - Si el envío falla, no se reintenta.
+  - «Email abierto» nunca funciona (falta el píxel, y `track-open` escribe un campo que no existe en `posOrder`).
 
 ## Nombres reales y comportamiento del menú (corrección)
 - Los nombres del menú son los acordados, sin inventar otros: la sección se llama **Clientes** (no «Todos los
