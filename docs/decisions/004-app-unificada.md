@@ -492,8 +492,17 @@ cambiar contraseña, conectar Google, cambiar PIN de la caja; preferencias: idio
 **Login nuevo** en `quierocomer.com/entrar`, diseño serio y premium acorde al rediseño (nada del fondo «desierto»
 actual del panel y POS):
 - Izquierda: logo QuieroComer, «Hola de nuevo», **Continuar con Google**, «o con tu correo», correo, contraseña con
-  «Mostrar», **«¿Olvidaste tu contraseña?»**, «Mantener la sesión iniciada», botón Entrar; abajo «¿Eres cajero o
-  garzón? Entra con tu PIN» y «¿Aún no tienes cuenta? Crea tu restaurante gratis».
+  «Mostrar», **«¿Olvidaste tu contraseña?»**, «Mantener la sesión iniciada», botón Entrar; abajo solo
+  «¿Aún no tienes cuenta? Crea tu restaurante gratis».
+- **Sin «Entra con tu PIN»**: todos entran con su usuario (correo) y contraseña, o con Google. El PIN todavía no
+  se trabaja; no se muestra en el login.
+- **Logo imponente** (pedido del dueño: «que se note, que no pase piola»):
+  - Computador: el logo va arriba del formulario (no en la esquina), cuadro ámbar de 48px con sombra ámbar suave
+    y «QuieroComer» en 25px negrita, a la izquierda, alineado con el formulario.
+  - Celular: **logo al centro**, cuadro de 68px con sombra ámbar y «QuieroComer» de 28px debajo; el título
+    («Hola de nuevo», «Recupera tu contraseña», «¿Dónde trabajas hoy?») y el subtítulo también centrados. Los
+    campos y botones siguen a todo el ancho.
+  - El pie (quierocomer.com/entrar · Términos · Privacidad) va centrado.
 - Derecha (solo computador): fondo ámbar muy suave con «Todo tu restaurante, en un solo lugar» y tarjetas
   flotando (ventas de hoy, nuevo pedido, tarjeta de loyalty).
 - Recuperar contraseña: correo → «Revisa tu correo». Después de entrar: elegir sucursal (si tiene más de una).
