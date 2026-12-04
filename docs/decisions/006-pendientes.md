@@ -5,10 +5,12 @@ Lista guardada el 4 de diciembre de 2026, a pedido del dueño, después de revis
 `005-avance-app-unificada.md`. Los números «L» son líneas de 004.
 
 ## 1. Seguridad (lo primero)
-- 🚨 **Las APIs aceptan cualquier cookie.** `/api/*` no pasa por el middleware y `checkAdminAuth` /
-  `assertOwnership` solo miran que existan `admin_token` / `panel_token`, sin verificarlas. Con la cookie
-  `admin_role=SUPERADMIN` cualquiera pasa por superadmin en todas las rutas `/api/admin`. Arreglo: verificar el
-  token contra la base (o firmar las cookies) en `src/lib/adminAuth.ts` y `src/lib/ecommerce/panelAuth.ts`.
+- ✅ **Las APIs aceptaban cualquier cookie** — arreglado en main (c189e94, 4 dic 2026): sesiones firmadas
+  (`src/lib/sesion.ts`) y el proxy (`src/proxy.ts`, antes middleware.ts) revisa la firma en páginas y `/api` y borra
+  las cookies que no calzan. `demo-auth?slug=` ya no entra como el dueño real de cualquier local (solo locales demo
+  sin dueño, o con la firma `k` de los links de correo / `ot` / sesión propia / superadmin) y la sesión «demo» solo
+  ve su local (`demoPuede`). Auto-login sin clave escrita en el código. Opcional: agregar `SESSION_SECRET` en Vercel
+  (sin ella se deriva de DATABASE_URL; agregarla después cierra todas las sesiones una vez).
 - `/api/pos/*` y `/api/flujo/*` no tienen protección.
 - Otras rutas `/api/admin` sin autenticar (lista en 005, sección de seguridad).
 - Permisos por rol revisados en el servidor (hoy un Visor puede escribir si llama la API) y registro de
