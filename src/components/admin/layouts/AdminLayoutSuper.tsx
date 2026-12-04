@@ -77,25 +77,25 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
         }}>
           {menuOpen ? "✕" : "☰"}
         </button>
-        <Link href="/admin" style={{ fontFamily: F, fontSize: "0.9rem", fontWeight: 800, color: "#111", textDecoration: "none", display: "flex", alignItems: "center", gap: 6 }}>
-          <QCLogo size={22} /> Admin
+        <Link href="/admin" style={{ fontFamily: F, fontSize: "0.88rem", fontWeight: 800, color: "#111", textDecoration: "none", display: "flex", alignItems: "center", gap: 6 }}>
+          quiero<span style={{ color: GOLD }}>comer</span> <span style={{ fontSize: "0.7rem", fontWeight: 500, color: "#999", marginLeft: 2 }}>admin</span>
         </Link>
         <div style={{ width: 40 }} />
       </div>
 
-      {/* Mobile menu — opens from LEFT */}
+      {/* Mobile menu — full height from top */}
       {menuOpen && (<>
         <div onClick={() => setMenuOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.3)", zIndex: 998 }} />
         <div className="adm-mobilemenu">
-          <div style={{ padding: "16px 16px 12px", borderBottom: "1px solid var(--adm-card-border)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <QCLogo size={24} />
-              <span style={{ fontFamily: F, fontSize: "0.95rem", fontWeight: 800, color: "#111" }}>Admin</span>
-            </div>
-            <div style={{ fontSize: "0.72rem", color: "#999", marginTop: 4 }}>{name}</div>
+          <div style={{ padding: "14px 16px 10px", borderBottom: "1px solid var(--adm-card-border)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <span style={{ fontFamily: F, fontSize: "0.88rem", fontWeight: 800, color: "#111" }}>
+              quiero<span style={{ color: GOLD }}>comer</span> <span style={{ fontSize: "0.7rem", fontWeight: 500, color: "#999" }}>admin</span>
+            </span>
+            <button onClick={() => setMenuOpen(false)} style={{ background: "none", border: "none", color: "#999", fontSize: "1.2rem", cursor: "pointer", padding: "4px" }}>✕</button>
           </div>
           <NavContent />
-          <div style={{ padding: "12px 8px", borderTop: "1px solid var(--adm-card-border)", marginTop: 4 }}>
+          <div style={{ padding: "12px 16px", borderTop: "1px solid var(--adm-card-border)", marginTop: "auto" }}>
+            <div style={{ fontSize: "0.72rem", color: "#999", marginBottom: 8 }}>{name}</div>
             <button onClick={logout} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 14px", width: "100%", textAlign: "left", fontFamily: F, fontSize: "0.85rem", color: "#ef4444", background: "none", border: "none", borderRadius: 10, cursor: "pointer" }}>
               Cerrar sesión
             </button>
@@ -106,8 +106,8 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
       {/* Desktop sidebar */}
       <aside className="adm-sidebar">
         <div style={{ padding: "18px 18px 14px", borderBottom: "1px solid var(--adm-card-border)", flexShrink: 0 }}>
-          <Link href="/admin" style={{ fontFamily: F, fontSize: "0.95rem", fontWeight: 800, color: "#111", textDecoration: "none", display: "flex", alignItems: "center", gap: 8 }}>
-            <QCLogo size={22} /> Admin
+          <Link href="/admin" style={{ fontFamily: F, fontSize: "0.92rem", fontWeight: 800, color: "#111", textDecoration: "none" }}>
+            quiero<span style={{ color: GOLD }}>comer</span> <span style={{ fontSize: "0.68rem", fontWeight: 500, color: "#999", marginLeft: 2 }}>admin</span>
           </Link>
           <div style={{ fontSize: "0.72rem", color: "#999", fontFamily: F, marginTop: 4 }}>{name}</div>
         </div>
@@ -134,10 +134,11 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
         .adm-main { flex: 1; margin-left: 210px; padding: 24px 32px; min-height: 100vh; background: var(--adm-bg); }
         .adm-mobilebar { display: none; }
         .adm-mobilemenu {
-          position: fixed; top: 56px; left: 0; width: min(280px, 85vw); bottom: 0;
+          position: fixed; top: 0; left: 0; width: min(280px, 85vw); bottom: 0;
           background: #fff; border-right: 1px solid var(--adm-card-border);
-          z-index: 999; overflow-y: auto;
-          box-shadow: 4px 0 20px rgba(0,0,0,0.08);
+          z-index: 1000; overflow-y: auto;
+          box-shadow: 4px 0 20px rgba(0,0,0,0.1);
+          display: flex; flex-direction: column;
         }
         @media (max-width: 767px) {
           .adm-sidebar { display: none; }
