@@ -3,11 +3,11 @@
 // Lista unificada de todos los canales y ficha en panel lateral.
 // APIs: /api/panel/clientes-v2 (lista, solo lectura) · /api/panel/clientes-v2/ficha (ficha, solo lectura) ·
 //       /api/panel/clients/[id] PATCH/DELETE (editar y «Borrar sus datos» de clientes del menú digital, ya existían).
-// Direcciones: ?q= · ?estado= · ?origen= · ?orden= · ?filtros=1 (hoja en celular) · ?cliente=<id> (ficha) ·
+// Direcciones: ?q= · ?estado= · ?origen= · ?orden= · ?dir=asc|desc (clic en el título de cada columna) · ?filtros=1 (hoja en celular) · ?cliente=<id> (ficha) ·
 //              ?vista=detalles (pestaña en celular) · ?act=<tipo> (filtro de la línea de tiempo) · ?editar=1 · ?borrar=1.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, Download, Lock, Mail, MessageCircle, MoreHorizontal, Pencil, Phone, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, Download, Lock, Mail, MessageCircle, MoreHorizontal, Pencil, Phone, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { canAccess, maxVisibleClients } from "@/lib/plans";
@@ -45,7 +45,28 @@ const EST: Record<Estado | "anonimo", [string, string]> = {
   activo: ["Activo", "ok"], nuevo: ["Nuevo", "ok"], riesgo: ["En riesgo", "warn"], perdido: ["Perdido", "dn"], anonimo: ["Anónimo", "mute"],
 };
 const FILTROS: [string, string][] = [["todos", "Todos"], ["activo", "Activos"], ["nuevo", "Nuevos"], ["riesgo", "En riesgo"], ["perdido", "Perdidos"], ["anonimo", "Anónimos"]];
-const ORDEN: [string, string][] = [["ultima", "Última visita"], ["gastado", "Más gastado"], ["pedidos", "Más pedidos"], ["nombre", "Nombre"], ["antiguo", "Más antiguo"]];
+const ORDEN: [string, string][] = [["ultima", "Última visita"], ["gastado", "Más gastado"], ["pedidos", "Más pedidos"], ["nombre", "Nombre"], ["antiguo", "Más antiguo"], ["origen", "Origen"], ["estado", "Estado"]];
+// Orden por columna: clic en el título ordena; otro clic invierte. Números y fechas parten de mayor a menor.
+type Dir = "asc" | "desc";
+const DIR_INICIAL: Record<string, Dir> = { nombre: "asc", antiguo: "asc", estado: "asc" };
+const dirDe = (orden: string, d: string | null): Dir => (d === "asc" || d === "desc" ? d : DIR_INICIAL[orden] || "desc");
+const EST_RANK: Record<Estado, number> = { activo: 0, nuevo: 1, riesgo: 2, perdido: 3 };
+const ASC: Record<string, (a: Cli, b: Cli) => number> = {
+  ultima: (a, b) => (a.ultima || "").localeCompare(b.ultima || ""), gastado: (a, b) => a.gastado - b.gastado,
+  pedidos: (a, b) => a.pedidos - b.pedidos, nombre: (a, b) => a.nombre.localeCompare(b.nombre, "es"),
+  antiguo: (a, b) => a.primera.localeCompare(b.primera), estado: (a, b) => EST_RANK[a.estado] - EST_RANK[b.estado],
+  origen: (a, b) => a.origenes.length - b.origenes.length || (ORIG[a.origenes[0]]?.[0] || "").localeCompare(ORIG[b.origenes[0]]?.[0] || "", "es"),
+};
+function Th({ k, label, n, orden, dir, onSort }: { k: string; label: string; n?: boolean; orden: string; dir: Dir; onSort: (k: string) => void }) {
+  const on = orden === k;
+  return (
+    <th className={`q-cl-sort${n ? " n" : ""}${on ? " on" : ""}`} aria-sort={on ? (dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button onClick={() => onSort(k)} title={`Ordenar por ${label.toLowerCase()}`}>
+        {label}{on ? (dir === "asc" ? <ArrowUp /> : <ArrowDown />) : <ArrowUpDown className="z" />}
+      </button>
+    </th>
+  );
+}
 const ACT: [string, string][] = [["todo", "Todo"], ["pedido", "Pedidos"], ["visita", "Visitas"], ["loyalty", "Loyalty"], ["encuesta", "Encuestas"], ["recuperacion", "Recuperación"]];
 const DIETA: Record<string, string> = { omnivore: "Come de todo", vegetarian: "Vegetariana", vegan: "Vegana", OMNIVORE: "Come de todo", VEGETARIAN: "Vegetariana", VEGAN: "Vegana" };
 const VIA: Record<string, string> = {
@@ -114,6 +135,11 @@ export default function ClientesV2() {
   const estado = sp.get("estado") || "todos";
   const origen = (sp.get("origen") || "todos") as Origen | "todos";
   const orden = sp.get("orden") || "ultima";
+  const dir = dirDe(orden, sp.get("dir"));
+  const ordenar = (k: string) => {
+    const d: Dir = orden === k ? (dir === "asc" ? "desc" : "asc") : dirDe(k, null);
+    setSp({ orden: k === "ultima" ? null : k, dir: d === dirDe(k, null) ? null : d });
+  };
   const cliente = sp.get("cliente");
 
   const [datos, setDatos] = useState<Datos | null>(null);
@@ -136,7 +162,7 @@ export default function ClientesV2() {
       .catch((e) => { setErr(e.message || "No se pudieron cargar los clientes"); setDatos({ modulos: [], clientes: [], anonimos: [], totalAnonimos: 0 }); });
   }, [rid, isDemo]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { setPag(1); }, [q, estado, origen, orden]);
+  useEffect(() => { setPag(1); }, [q, estado, origen, orden, dir]);
 
   // Plan: el plan limita cuántos clientes del menú digital (registro y cumpleaños) se ven, como la pantalla anterior.
   const maxVisible = maxVisibleClients(activePlan);
@@ -172,13 +198,15 @@ export default function ClientesV2() {
   }, [base, datos]);
   const lista = useMemo(() => {
     const l = estado === "todos" ? base.slice() : base.filter((c) => c.estado === estado);
-    const by: Record<string, (a: Cli, b: Cli) => number> = {
-      ultima: (a, b) => (b.ultima || "").localeCompare(a.ultima || ""), gastado: (a, b) => b.gastado - a.gastado,
-      pedidos: (a, b) => b.pedidos - a.pedidos, nombre: (a, b) => a.nombre.localeCompare(b.nombre, "es"), antiguo: (a, b) => a.primera.localeCompare(b.primera),
-    };
-    return l.sort(by[orden] || by.ultima);
-  }, [base, estado, orden]);
-  const anonimos = estado === "anonimo" && origen === "todos" && !q ? datos?.anonimos || [] : [];
+    const f = ASC[orden] || ASC.ultima; const s = dir === "asc" ? 1 : -1;
+    return l.sort((a, b) => s * f(a, b) || a.nombre.localeCompare(b.nombre, "es"));
+  }, [base, estado, orden, dir]);
+  const anonimos = useMemo(() => {
+    const l = estado === "anonimo" && origen === "todos" && !q ? (datos?.anonimos || []).slice() : [];
+    const s = dir === "asc" ? 1 : -1;
+    if (orden === "visitas" || orden === "pedidos") return l.sort((a, b) => s * (a.visitas - b.visitas));
+    return l.sort((a, b) => s * a.ultima.localeCompare(b.ultima));
+  }, [datos, estado, origen, q, orden, dir]);
   const origenes = (datos?.modulos || []).filter((o) => o in ORIG);
 
   const exportar = () => {
@@ -194,7 +222,7 @@ export default function ClientesV2() {
     const a = document.createElement("a"); a.href = url; a.download = "clientes.csv"; a.click(); URL.revokeObjectURL(url);
   };
 
-  const filtroActivo = origen !== "todos" || orden !== "ultima";
+  const filtroActivo = origen !== "todos" || orden !== "ultima" || !!sp.get("dir");
   const abrir = (id: string) => setSp({ cliente: id, vista: null, act: null, editar: null, borrar: null });
 
   return (
@@ -229,8 +257,8 @@ export default function ClientesV2() {
             </select>
           </label>
           <label className="q-cl-sel q-cl-d">
-            <span>Ordenar: {(ORDEN.find((o) => o[0] === orden) || ORDEN[0])[1]}</span><ChevronDown />
-            <select value={orden} onChange={(e) => setSp({ orden: e.target.value === "ultima" ? null : e.target.value })} aria-label="Ordenar">
+            <span>Ordenar: {(ORDEN.find((o) => o[0] === orden) || ORDEN[0])[1]}{sp.get("dir") ? (dir === "asc" ? " ↑" : " ↓") : ""}</span><ChevronDown />
+            <select value={orden} onChange={(e) => setSp({ orden: e.target.value === "ultima" ? null : e.target.value, dir: null })} aria-label="Ordenar">
               {ORDEN.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
           </label>
@@ -247,14 +275,22 @@ export default function ClientesV2() {
         {origen !== "todos" && <div className="q-cl-fo">Origen: <b>{ORIG[origen]?.[0] || origen}</b><button onClick={() => setSp({ origen: null })}>Quitar filtro ✕</button></div>}
 
         {estado === "anonimo" ? (
-          anonimos.length ? <AnonList list={anonimos} total={datos.totalAnonimos} onOpen={abrir} />
+          anonimos.length ? <AnonList list={anonimos} total={datos.totalAnonimos} onOpen={abrir} orden={orden} dir={dir} onSort={ordenar} />
             : <Box><Empty title={origen !== "todos" || q ? "Los anónimos no tienen origen ni datos para buscar" : "Sin visitantes anónimos"} text={origen !== "todos" || q ? "Quita el filtro o la búsqueda para verlos." : "Aquí aparecen quienes miraron tu menú digital sin dejar sus datos (últimos 90 días)."} /></Box>
         ) : !lista.length ? (
           <Box><Empty title={datos.clientes.length ? "No hay clientes con este filtro" : "Todavía no tienes clientes"} text={datos.clientes.length ? "Prueba con otro estado u origen." : "Aparecen cuando alguien compra, deja su correo en el menú digital o se une a loyalty."} /></Box>
         ) : (<>
           <Box className="q-cl-d q-cl-tw">
             <table className="q-cl-t">
-              <thead><tr><th>Cliente</th><th>Lo conocimos por</th><th className="n">Pedidos</th><th className="n">Total gastado</th><th>Última visita</th><th>Estado</th><th /></tr></thead>
+              <thead><tr>
+                <Th k="nombre" label="Cliente" orden={orden} dir={dir} onSort={ordenar} />
+                <Th k="origen" label="Lo conocimos por" orden={orden} dir={dir} onSort={ordenar} />
+                <Th k="pedidos" label="Pedidos" n orden={orden} dir={dir} onSort={ordenar} />
+                <Th k="gastado" label="Total gastado" n orden={orden} dir={dir} onSort={ordenar} />
+                <Th k="ultima" label="Última visita" orden={orden} dir={dir} onSort={ordenar} />
+                <Th k="estado" label="Estado" orden={orden} dir={dir} onSort={ordenar} />
+                <th />
+              </tr></thead>
               <tbody>
                 {lista.slice(0, pag * POR_PAGINA).map((c) => (
                   <tr key={c.id} onClick={() => abrir(c.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") abrir(c.id); }}>
@@ -298,7 +334,7 @@ export default function ClientesV2() {
       </>)}
 
       <FiltrosHoja open={movil && sp.get("filtros") === "1"} onClose={() => setSp({ filtros: null })} origen={origen} orden={orden} origenes={origenes}
-        onOrigen={(o) => setSp({ origen: o === "todos" ? null : o })} onOrden={(o) => setSp({ orden: o === "ultima" ? null : o })} />
+        onOrigen={(o) => setSp({ origen: o === "todos" ? null : o })} onOrden={(o) => setSp({ orden: o === "ultima" ? null : o, dir: null })} />
 
       {cliente && (
         <FichaPanel
@@ -312,11 +348,15 @@ export default function ClientesV2() {
   );
 }
 
-function AnonList({ list, total, onOpen }: { list: Anon[]; total: number; onOpen: (id: string) => void }) {
+function AnonList({ list, total, onOpen, orden, dir, onSort }: { list: Anon[]; total: number; onOpen: (id: string) => void; orden: string; dir: Dir; onSort: (k: string) => void }) {
+  const o = orden === "visitas" || orden === "pedidos" ? "visitas" : "ultima";
   return (<>
     <Box className="q-cl-d q-cl-tw">
       <table className="q-cl-t">
-        <thead><tr><th>Cliente</th><th>Lo conocimos por</th><th className="n">Visitas</th><th>Última visita</th><th>Estado</th><th /></tr></thead>
+        <thead><tr><th>Cliente</th><th>Lo conocimos por</th>
+          <Th k="visitas" label="Visitas" n orden={o} dir={dir} onSort={onSort} />
+          <Th k="ultima" label="Última visita" orden={o} dir={dir} onSort={onSort} />
+          <th>Estado</th><th /></tr></thead>
         <tbody>{list.map((a) => (
           <tr key={a.id} onClick={() => onOpen(a.id)}>
             <td><div className="q-cl-who"><CAv nombre="" anon /><span><b>{anonNombre(a.id)}</b><small>Sin datos de contacto</small></span></div></td>
@@ -657,6 +697,15 @@ function ClStyles() {
     .q-cl-tw{overflow-x:auto}
     .q-cl-t{width:100%;border-collapse:collapse;font-size:14px}
     .q-cl-t th{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+    .q-cl-t th.q-cl-sort{padding:0}
+    .q-cl-sort button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:5px;width:100%;padding:12px 14px;cursor:pointer;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit}
+    .q-cl-sort.n button{justify-content:flex-end}
+    .q-cl-sort button:hover{color:var(--ink)}
+    .q-cl-sort button:focus-visible{outline:2px solid var(--amber);outline-offset:-2px;border-radius:6px}
+    .q-cl-sort svg{width:13px;height:13px;flex:none}
+    .q-cl-sort svg.z{opacity:0;transition:opacity .12s}
+    .q-cl-sort button:hover svg.z{opacity:.55}
+    .q-cl-sort.on{color:var(--ink)}.q-cl-sort.on svg{color:var(--amber)}
     .q-cl-t td{padding:11px 14px;border-top:1px solid #F3F1EC;vertical-align:middle}
     .q-cl-t tbody tr:first-child td{border-top:0}
     .q-cl-t tbody tr{cursor:pointer}.q-cl-t tbody tr:hover{background:#FCFBF9}.q-cl-t tbody tr:hover b{text-decoration:underline;text-underline-offset:3px}
