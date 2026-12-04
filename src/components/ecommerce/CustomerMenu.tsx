@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useCallback, useRef } from "react";
+import { alSaltarConGid } from "@/lib/guestId";
 import { X, ChevronRight, ChevronDown, ArrowLeft, User, ClipboardList, Heart, MessageCircle, MapPin, LogOut, Camera, Globe, Mail, RotateCcw, QrCode, Download } from "lucide-react";
 import { toast } from "sonner";
 import type { StoreTenant, StoreProduct } from "@/lib/ecommerce/storefront-data";
@@ -488,7 +489,7 @@ function ContactView({ tenant, primaryColor }: { tenant: StoreTenant; primaryCol
         </a>
       ) : null}
       {webUrl ? (
-        <a href={webUrl} target="_blank" rel="noopener noreferrer" className="bg-white rounded-2xl border border-gray-100 p-4 flex items-center gap-3 hover:bg-gray-50">
+        <a href={webUrl} onClick={alSaltarConGid} target="_blank" rel="noopener noreferrer" className="bg-white rounded-2xl border border-gray-100 p-4 flex items-center gap-3 hover:bg-gray-50">
           <Globe className="w-6 h-6 shrink-0" style={{ color: primaryColor }} />
           <div className="min-w-0"><p className="text-sm font-black text-gray-900">Sitio web</p><p className="text-xs text-gray-400 truncate">{web}</p></div>
         </a>
@@ -513,7 +514,7 @@ function SocialView({ tenant, primaryColor }: { tenant: StoreTenant; primaryColo
         </a>
       )}
       {webUrl && (
-        <a href={webUrl} target="_blank" rel="noopener noreferrer" className="bg-white rounded-2xl border border-gray-100 p-4 flex items-center gap-3 hover:bg-gray-50">
+        <a href={webUrl} onClick={alSaltarConGid} target="_blank" rel="noopener noreferrer" className="bg-white rounded-2xl border border-gray-100 p-4 flex items-center gap-3 hover:bg-gray-50">
           <Globe className="w-6 h-6 shrink-0" style={{ color: primaryColor }} />
           <div className="min-w-0"><p className="text-sm font-black text-gray-900">Sitio web</p><p className="text-xs text-gray-400 truncate">{web}</p></div>
         </a>

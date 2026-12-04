@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { alSaltarConGid } from '@/lib/guestId'
 import type { StoreTenant } from '@/lib/ecommerce/storefront-data'
 import type { DayHours } from '@/lib/ecommerce/hours'
 
@@ -300,7 +301,7 @@ export default function StoreFooter({ tenant, primaryColor, variant, brandMode, 
                 <a href="/" style={{ fontSize: 13, color: text2, textDecoration: 'none' }}>Carta</a>
                 <a href="/locales" style={{ fontSize: 13, color: text2, textDecoration: 'none' }}>Locales</a>
                 {pages.map(pg => (
-                  <a key={pg.id} href={pg.pageType === "external_link" ? (pg.externalUrl || "#") : `/${pg.slug}`} {...(pg.pageType === "external_link" ? { target: "_blank", rel: "noopener noreferrer" } : {})} style={{ fontSize: 13, color: text2, textDecoration: 'none' }}>
+                  <a key={pg.id} href={pg.pageType === "external_link" ? (pg.externalUrl || "#") : `/${pg.slug}`} {...(pg.pageType === "external_link" ? { target: "_blank", rel: "noopener noreferrer", onClick: alSaltarConGid } : {})} style={{ fontSize: 13, color: text2, textDecoration: 'none' }}>
                     {pg.title}
                   </a>
                 ))}

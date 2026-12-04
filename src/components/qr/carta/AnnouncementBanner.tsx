@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { alSaltarConGid } from "@/lib/guestId";
 
 interface Announcement {
   id: string;
@@ -136,7 +137,7 @@ export default function AnnouncementBanner({ announcements, variant = "solid", a
           boxShadow: "0 0 12px color-mix(in srgb, var(--carta-accent, #F4A623) 25%, transparent), inset 0 0 12px rgba(255,255,255,0.03)",
         }}>
           {ann.linkUrl && !isClamped ? (
-            <a href={ann.linkUrl} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none", display: "block" }}>
+            <a href={ann.linkUrl} onClick={alSaltarConGid} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none", display: "block" }}>
               {textNode}
             </a>
           ) : textNode}
@@ -179,7 +180,7 @@ export default function AnnouncementBanner({ announcements, variant = "solid", a
         zIndex: 15,
       }}>
       {ann.linkUrl && !isClamped ? (
-        <a href={ann.linkUrl} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none", display: "block" }}>
+        <a href={ann.linkUrl} onClick={alSaltarConGid} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none", display: "block" }}>
           {textNode}
         </a>
       ) : textNode}
