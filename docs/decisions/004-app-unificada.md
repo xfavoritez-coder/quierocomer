@@ -1094,13 +1094,15 @@ Revisión del código antes de diseñar:
   - Opcional: agotar el plato solo cuando se acaba un insumo crítico.
 
 ## Inventario: Stock, Recetas y Preparaciones (prototipo v54)
+> **Actualizado en v55** (sección siguiente «Inventario v55»): la barra de stock, el cálculo de «Alcanza», los filtros de Recetas (ahora pestaña «Por revisar»), la tabla de ingredientes (ahora con buscador y total al pie) y la sección «Para llevar». Donde esta sección y la v55 no coincidan, manda la v55.
+
 **Menú de Inventario:** Stock · Recetas · Compras · Por comprar · Proveedores · Conteo físico · Mermas · Configuración.
 Compras, Por comprar, Proveedores, Conteo y Mermas se diseñan en la siguiente vuelta.
 
 Direcciones:
 - `/inventario/stock?ver=bajo-el-minimo|insumos|preparaciones&buscar=`
 - `/inventario/stock/palta-hass` (insumo o preparación)
-- `/inventario/recetas?ver=sin-receta|bajo-meta`, `/inventario/recetas?pestana=preparaciones`
+- ~~`/inventario/recetas?ver=sin-receta|bajo-meta`~~ → en v55 es `/inventario/recetas?pestana=por-revisar`; `/inventario/recetas?pestana=preparaciones`
 - `/inventario/recetas/bowl-raiz` (receta del plato)
 - `/inventario/recetas/preparaciones/salsa-tahini`, `/inventario/recetas/preparaciones/nueva`
 
@@ -1119,8 +1121,8 @@ Capturas (escritorio y celular): `docs/diseno/capturas/inventario-{stock,insumo,
   - Nombre y familia, o «Preparación».
   - Aviso de vencimiento en ámbar («vence mañana»).
   - Barra de stock: verde, o roja si está bajo el mínimo. Una raya marca el mínimo.
-  - Cantidad («14 un») y «Alcanza N días», en rojo si son 2 días o menos.
-- **Nota:** «"Alcanza" se calcula con lo que vendiste las últimas 2 semanas».
+  - Cantidad («14 un») y «Alcanza N días», en rojo si son 2 días o menos. *(v55: «Quedan 14 un · mín. 20» sobre la barra y «1 día · alcanza» a la derecha.)*
+- **Nota:** «"Alcanza" se calcula con lo que vendiste las últimas 2 semanas». *(v55 define la regla exacta: consumo de 14 días por día abierto, con peso por día de la semana y sin número si hay menos de 7 días de historial.)*
 - **Panel del insumo:**
   - 4 cuadros: Hay · Mínimo · Alcanza · Último precio (por unidad).
   - Aviso «Está bajo el mínimo. Ya aparece en Por comprar →» y aviso de vencimiento.
@@ -1151,7 +1153,7 @@ Capturas (escritorio y celular): `docs/diseno/capturas/inventario-{stock,insumo,
 - **Franja de estado:** «● Descuento automático activado. Se descuenta al enviar a cocina; los pedidos online, al aceptarlos», con «Configurar». Si está apagado: punto ámbar y «Activar».
 - **Pestañas:** Platos · Preparaciones.
 - **Platos:**
-  - Filtros Todos · Sin receta · Bajo la meta.
+  - ~~Filtros Todos · Sin receta · Bajo la meta.~~ *(v55: agrupado por categoría; lo pendiente va en la pestaña «Por revisar».)*
   - Cada fila muestra la foto, el nombre y una línea que dice cómo descuenta: «9 ingredientes · 3 con modificadores», «Se vende tal cual · Kombucha botella 330 ml», «No descuenta de bodega» o, en ámbar, «Sin receta · no descuenta» con «Agregar».
   - También el costo y el margen en pastilla: verde si llega a la meta (70%), ámbar entre 60 y 70%, roja bajo 60%.
   - Nota: «Margen sobre el precio sin IVA, con el último precio de compra de cada insumo».
@@ -1164,7 +1166,7 @@ Capturas (escritorio y celular): `docs/diseno/capturas/inventario-{stock,insumo,
   2. **¿Cómo se descuenta de bodega?**, con 3 opciones: Con receta · Tal cual · No descontar, y una frase que explica cada una.
   3. **Con receta:**
      - **Ingredientes por porción:** columnas Insumo o preparación · Cantidad (campo con la unidad dentro) · Costo · ✕. Las preparaciones llevan la etiqueta «Preparación».
-     - Botón «+ Agregar insumo o preparación» y la ayuda «Si una porción lleva media palta, escribe 0,5».
+     - *(v55: buscador con etiquetas Insumo/Preparación en vez del botón, costo por unidad bajo el nombre, subtotal y «Costo por porción» al pie.)* Botón «+ Agregar insumo o preparación» y la ayuda «Si una porción lleva media palta, escribe 0,5».
   4. **Con modificadores:** «Tamaño › Grande: +60 g Quinoa · +$252», «Proteína extra › Tofu: +100 g Tofu firme», «Punto del pan › Sin pan: −1 un Pan brioche». Botón «+ Agregar opción que cambia la receta».
   5. **Con tu stock de hoy:** «28 Bowl Raíz se pueden preparar. Lo primero que se acaba: Palta Hass (hay 14 un)».
   6. **Tal cual:** se elige el insumo; cada venta descuenta 1.
