@@ -91,6 +91,7 @@ export async function GET(req: NextRequest) {
       totalAmount: o.totalAmount,
       opsStage: o.opsStage,
       isDelivery: isDeliveryOrder(o),
+      promisedMinutes: o.promisedMinutes ?? null,
       createdAt: o.createdAt ? o.createdAt.toISOString() : null,
       paid: o.totalAmount > 0 && o.paidAmount >= o.totalAmount,
       destLat: o.customerLat ?? geo.get(o.id)?.lat ?? null,

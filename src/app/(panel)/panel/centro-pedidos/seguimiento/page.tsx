@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
-import { ArrowLeft, Radio, RefreshCw, Bike, Phone, MapPin, ExternalLink, Crosshair, Navigation } from "lucide-react";
+import { ArrowLeft, Radio, RefreshCw, Bike, Phone, MapPin, ExternalLink, Crosshair, Navigation, Timer } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { supabase } from "@/lib/supabase";
 
@@ -21,7 +21,7 @@ const ORANGE = "#f97316", YELLOW = "#f59e0b";
 
 interface Delivery {
   id: string; orderReference: string | null; customerName: string; customerPhone: string; addressLine: string;
-  totalAmount: number; opsStage: string; isDelivery: boolean; createdAt: string | null; paid: boolean;
+  totalAmount: number; opsStage: string; isDelivery: boolean; promisedMinutes: number | null; createdAt: string | null; paid: boolean;
   destLat: number | null; destLng: number | null;
   driverName: string | null; driverPhoto: string | null; driverLat: number | null; driverLng: number | null;
   lastPingAt: string | null; dispatchedAt: string | null; trackingUrl: string | null;
@@ -49,6 +49,18 @@ function stageKey(s: string): "preparing" | "ready" | "out_for_delivery" {
 }
 
 const clp = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
+
+// Cuenta regresiva: tiempo prometido al cliente − tiempo transcurrido desde que entró.
+// Verde (>10 min), ámbar (≤10), rojo (atrasado). Se refresca con el re-render de 10s.
+function countdown(createdAt: string | null, promised: number | null): { text: string; sub: string; color: string; bg: string } | null {
+  if (!createdAt || promised == null || promised <= 0) return null;
+  const remainMin = promised - (Date.now() - new Date(createdAt).getTime()) / 60000;
+  if (remainMin >= 0) {
+    const ok = remainMin > 10;
+    return { text: `${Math.ceil(remainMin)} min restantes`, sub: `de ${promised} min prometidos`, color: ok ? "#15803d" : "#B45309", bg: ok ? "rgba(34,197,94,0.12)" : "rgba(245,158,11,0.15)" };
+  }
+  return { text: `${Math.ceil(-remainMin)} min atrasado`, sub: `prometidos ${promised} min`, color: "#DC2626", bg: "rgba(239,68,68,0.12)" };
+}
 
 function agoLabel(iso: string | null): { text: string; stale: boolean; none: boolean } {
   if (!iso) return { text: "sin señal", stale: true, none: true };
@@ -378,6 +390,7 @@ export default function SeguimientoPage() {
               const sm = STAGE_META[sk];
               const enRuta = sk === "out_for_delivery";
               const tieneRepartidor = !!(o.driverName || o.courierName);
+              const cd = countdown(o.createdAt, o.promisedMinutes);
               return (
                 <div key={o.id} onClick={() => focusOrder(o)} style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, padding: 13, cursor: "pointer" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
@@ -403,6 +416,13 @@ export default function SeguimientoPage() {
                     <span style={{ fontFamily: F, fontSize: "0.88rem", fontWeight: 800, color: ACCENT, flexShrink: 0 }}>{clp(o.totalAmount)}</span>
                   </div>
                   {o.addressLine && <div style={{ display: "flex", alignItems: "flex-start", gap: 5, marginTop: 4, fontFamily: FB, fontSize: "0.76rem", color: "var(--adm-text2)" }}><MapPin size={12} style={{ marginTop: 2, flexShrink: 0 }} /> {o.addressLine}</div>}
+                  {cd && (
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: 7, marginTop: 9, padding: "6px 10px", borderRadius: 9, background: cd.bg, color: cd.color }} title={`Tiempo prometido al cliente: ${o.promisedMinutes} min`}>
+                      <Timer size={14} style={{ flexShrink: 0 }} />
+                      <span style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 800 }}>{cd.text}</span>
+                      <span style={{ fontFamily: FB, fontSize: "0.7rem", fontWeight: 600, opacity: 0.85 }}>{cd.sub}</span>
+                    </div>
+                  )}
                   <div style={{ display: "flex", gap: 8, marginTop: 9, flexWrap: "wrap" }} onClick={(e) => e.stopPropagation()}>
                     {o.customerPhone && <a href={`tel:${o.customerPhone}`} style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "6px 10px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", fontFamily: F, fontSize: "0.74rem", fontWeight: 700, textDecoration: "none" }}><Phone size={12} /> Llamar cliente</a>}
                     {(o.trackingUrl || o.courierTrackingUrl) && <a href={(o.courierTrackingUrl || o.trackingUrl)!} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "6px 10px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "transparent", color: BLUE, fontFamily: F, fontSize: "0.74rem", fontWeight: 700, textDecoration: "none" }}><ExternalLink size={12} /> Seguir</a>}
