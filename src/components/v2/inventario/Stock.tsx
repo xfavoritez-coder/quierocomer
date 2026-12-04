@@ -118,7 +118,7 @@ export default function StockV2() {
   return (
     <div className="q">
       <V2Styles />
-      <PageHead title="Bodega" lead="Lo que tienes en stock. Baja solo con cada venta, según las recetas."
+      <PageHead title="Bodega" lead="Lo que tienes en stock. Súbelo con tus compras y ajústalo con un conteo."
         actions={<>
           <Btn className="q-only-d" onClick={() => (window.location.href = "/panel/bodega/conteo")}>Ajustar por conteo</Btn>
           <Btn kind="pri" onClick={() => (window.location.href = "/panel/bodega/compras/nueva")}><Plus />Registrar compra</Btn>

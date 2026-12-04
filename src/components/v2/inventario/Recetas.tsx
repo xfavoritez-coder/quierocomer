@@ -417,7 +417,7 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
             <button key={k} type="button" className={modo === k ? "is-on" : ""} onClick={() => setModo(k)}>{l}</button>
           ))}
         </div>
-        <small className="rc2-ph">{modo === "receta" ? "Cada venta descuenta lo que lleva el plato." : modo === "tal_cual" ? "Se vende como llega (una bebida en lata): cada venta descuenta 1 del insumo." : "El plato no baja el stock. Sirve para platos que cambian cada día."}</small>
+        <small className="rc2-ph">{modo === "receta" ? "Lo que lleva el plato, con cantidades." : modo === "tal_cual" ? "Se vende como llega (una bebida en lata): equivale a 1 del insumo." : "El plato no tiene receta. Sirve para platos que cambian cada día."}</small>
       </div>
 
       {modo === "receta" && (<>
