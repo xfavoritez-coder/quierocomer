@@ -867,6 +867,28 @@ button.prow:hover{background:#FAF9F7}
 /* ejemplo del resumen */
 .ejw{border:1.5px dashed #E7D3AE;border-radius:18px;padding:14px;background:rgba(255,255,255,.4)}
 .ejh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;color:var(--ink2);font-size:13px}
+/* Usuarios y Mi perfil */
+.rpl2{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:13.5px;white-space:nowrap}.rpl2 i{width:8px;height:8px;border-radius:50%}
+.ucus{display:inline-block;margin-left:6px;font:600 10.5px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:#6D28D9;background:#F3E8FF;padding:2px 6px;border-radius:6px;vertical-align:middle}
+.utag{font:600 11px Inter;color:var(--ink3);background:#F1EFEA;padding:1px 6px;border-radius:6px;margin-left:4px}
+.uhelp{display:flex;gap:12px;align-items:flex-start;margin-top:14px;font-size:13.5px;color:var(--ink2)}.uhelp b{color:var(--ink)}
+.rlcs{display:grid;gap:8px}
+.rlc{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--pline);border-radius:12px;background:#fff}
+.rlc i{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none}.rlc b{display:block;font-size:14px}.rlc small{display:block;color:var(--ink3);font-size:12.5px}
+.rlc:hover{border-color:#C9C4B8}.rlc.on{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-tint2);background:#FFFDF8}
+.rlc[disabled]{opacity:.7}
+.uown{background:#FAF9F7;border-radius:10px;padding:10px 12px;font-size:13.5px;color:var(--ink2)}
+.udel{color:#B91C1C!important}.udel:hover{border-color:#FECACA!important;background:#FEF2F2!important}
+.pdz{flex-wrap:wrap}
+.peh .cav{flex:none}
+.usec{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;color:var(--ink2)}.usec span{white-space:nowrap}
+/* Mi perfil */
+.mph{display:flex;align-items:center;gap:16px;margin-bottom:18px;max-width:980px}.mph h1{margin:0;font-size:26px}.mpm{color:var(--ink2);font-size:14px;margin-top:2px}
+.mpg{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;max-width:980px}
+.mpb .eb{margin-top:18px}.mpa{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.pwr{display:grid;gap:4px;margin-top:10px;font-size:12.5px;color:var(--ink3)}.pwr .ok{color:#15803D;font-weight:600}
+.mpout{margin-top:16px;max-width:980px}.mpout .btn{color:#B91C1C}
+@media(max-width:760px){.mpg{grid-template-columns:1fr}.mph h1{font-size:22px}}
 </style>
 
 <div class="app" id="app">
@@ -1493,6 +1515,47 @@ const errView=()=>`<div class="errv"><div class="ei">!</div><h2>No pudimos carga
 function openWelcome(){openOv(`<div class="wel"><div class="wtop"><span class="okpill" style="background:var(--amber-tint);color:var(--amber-press)">✨ Nuevo diseño</span><h3>Renovamos QuieroComer</h3><p>Lo hicimos con mucho cariño para que trabajes más fácil. Tus clientes siguen viendo tu tienda y tu carta igual que siempre.</p></div>
  <ul><li><span>🧭</span><div><b>Todo en un solo lugar</b><small>Panel y punto de venta juntos, con un menú a la izquierda.</small></div></li><li><span>🍽️</span><div><b>Mi carta manda en todos tus canales</b><small>Cambias un precio una vez y se ve en todas partes.</small></div></li><li><span>👥</span><div><b>Tus clientes en una sola ficha</b><small>Lo que compran en tu local, tienda, WhatsApp y menú digital.</small></div></li><li><span>📊</span><div><b>Reportes y sugerencias</b><small>Te decimos qué mejorar para vender más.</small></div></li></ul>
  <button class="btn pri" data-a="weltour" style="width:100%;justify-content:center;padding:12px">Hacer el recorrido (2 min)</button><button class="btn gh" data-a="welok" style="width:100%;justify-content:center;padding:11px;margin-top:8px">Ahora no, ir al inicio</button></div>`)}
+// ── Usuarios y Mi perfil ──
+const RL={dueno:['Dueña','#57534E','Ve y hace todo, incluida Mi suscripción.'],admin:['Administrador','#7c3aed','Todo, menos Mi suscripción.'],cajero:['Cajero','#0f9d6e','Punto de venta, caja, clientes, loyalty y pedidos online.'],garzon:['Garzón','#B45309','Solo las mesas del punto de venta.'],cocina:['Cocina','#3b82f6','Solo la pantalla de cocina (KDS).'],visor:['Visor','#78716c','Puede mirar todo, pero no cambiar nada.']};
+const RSEC={dueno:['Todo'],admin:['Inicio','Mi carta','Reportes','Punto de venta','Clientes','Canales de venta','Inventario','Finanzas','Configuración'],cajero:['Inicio','Punto de venta','Caja y turnos','Clientes','Loyalty','Pedidos online'],garzon:['Punto de venta › Mesas'],cocina:['Cocina (KDS)'],visor:['Todo, solo para mirar']};
+const SECS=['Inicio','Mi carta','Reportes','Clientes','Loyalty','Tienda online','Menú digital','Pedidos WhatsApp','Repartidores','Inventario','Finanzas','Configuración','Mi suscripción'];
+const POSS=['Todos','Pedidos','Mesas','Caja y turnos','Historial de pedidos','Cocina (KDS)','Tiempos de entrega','Configuración del POS'];
+const BRS=['Providencia','Ñuñoa','Las Condes'];
+const TEAM=[{n:'Javiera Muñoz',em:'javiera@raiz.cl',r:'dueno',br:BRS,last:'Ahora',st:'ok',owner:1},{n:'Rodrigo Pérez',em:'rodrigo@raiz.cl',r:'admin',br:['Providencia','Ñuñoa'],last:'Hoy 10:42',st:'ok'},{n:'Daniela Soto',em:'daniela@raiz.cl',r:'cajero',br:['Providencia'],last:'Hoy 11:02',st:'ok'},{n:'Matías Rojas',em:'matias@raiz.cl',r:'garzon',br:['Providencia'],last:'Ayer 22:15',st:'ok'},{n:'Camila Rojas',em:'camila.rojas@gmail.com',r:'garzon',br:['Providencia'],last:'',st:'pend',inv:'hace 2 días'},{n:'Pedro Lagos',em:'pedro@raiz.cl',r:'cocina',br:['Ñuñoa'],last:'12 nov',st:'susp',cust:1}];
+const brTxt=b=>b.length===BRS.length?'Todas las sucursales':b.join(', ');
+const rpill=r=>`<span class="rpl2"><i style="background:${RL[r][1]}"></i>${RL[r][0]}</span>`;
+const ustat=u=>u.st==='pend'?`<span class="pp pay">Invitación pendiente</span>`:u.st==='susp'?`<span class="pp lost">Suspendido</span>`:`<span class="pp ok">Activo</span>`;
+const uav=(u,s)=>`<span class="cav" style="background:${u.st==='pend'?'#B5B0A6':RL[u.r][1]};${s?`width:${s}px;height:${s}px;font-size:${Math.round(s/3)}px`:''}">${ini(u.n)}</span>`;
+function usersPage(){const fr=S.ufr||'todos';const cnt=k=>TEAM.filter(u=>u.r===k).length;
+ const tabs=[['todos','Todos',TEAM.length],...Object.keys(RL).filter(cnt).map(k=>[k,(cnt(k)>1?{admin:'Administradores',cajero:'Cajeros',garzon:'Garzones',visor:'Visores'}[k]||RL[k][0]:RL[k][0]),cnt(k)]),['pend','Pendientes',TEAM.filter(u=>u.st==='pend').length]];
+ const L=TEAM.map((u,i)=>[u,i]).filter(([u])=>fr==='todos'||(fr==='pend'?u.st==='pend':u.r===fr));
+ return `<div class="cth"><div style="flex:1;min-width:0"><h1>Usuarios</h1><p class="lead" style="margin:0">Tu equipo: quién entra a QuieroComer y qué puede ver. Cada persona entra con su propio correo y contraseña.</p></div><button class="btn pri sm" data-unew="1">${ic('plus')}<span class="lbd">Invitar persona</span><span class="lbm">Invitar</span></button></div>
+ <div class="fbar cbar"><div class="psearch">${ic('search')}<span class="phs"><span class="lbd">Buscar por nombre o correo</span><span class="lbm">Buscar persona</span></span></div><button class="fpill only-d" data-a="ubr">Sucursal: Todas ${ic('down')}</button><a class="lnkb only-d" data-go="roles" href="#" style="margin-left:auto">Ver qué puede hacer cada rol →</a></div>
+ <div class="ccats">${tabs.map(([k,l,n])=>`<button class="ccat ${fr===k?'on':''}" data-ufr="${k}">${l}<span>${n}</span></button>`).join('')}</div>
+ <div class="only-d"><div class="box2 ctab ctab2 cltab" style="padding:0"><table><thead><tr><th style="text-align:left">Persona</th><th style="text-align:left">Rol</th><th style="text-align:left">Sucursales</th><th>Último ingreso</th><th>Estado</th><th></th></tr></thead><tbody>
+ ${L.map(([u,i])=>`<tr data-uopen="${i}"><td style="text-align:left"><div class="pname">${uav(u)}<span style="min-width:0"><b>${esc(u.n)}${u.owner?' <small class="utag">Tú</small>':''}</b><small class="cem">${esc(u.em)}</small></span></div></td><td style="text-align:left">${rpill(u.r)}${u.cust?'<small class="ucus">Personalizado</small>':''}</td><td style="text-align:left;color:var(--ink2);font-size:13px">${brTxt(u.br)}</td><td class="cvis">${u.st==='pend'?`<button class="lnkb" data-ures="${i}">Reenviar invitación</button>`:u.last}</td><td>${ustat(u)}</td><td><span class="pchev">${ic('chev')}</span></td></tr>`).join('')}</tbody></table></div></div>
+ <div class="only-m"><div class="pcards">${L.map(([u,i])=>`<button class="ccard" data-uopen="${i}">${uav(u,44)}<span class="ccb"><span class="cct"><b>${esc(u.n)}</b>${u.st!=='ok'?ustat(u):''}</span><span class="ccm">${RL[u.r][0]} · ${brTxt(u.br)}</span><span class="ccm" style="color:var(--ink3)">${u.st==='pend'?'Invitada '+u.inv:'Último ingreso: '+u.last}</span></span><span class="pchev">${ic('chev')}</span></button>`).join('')}</div></div>
+ <div class="box2 uhelp"><span class="mse s">💡</span><div><b>¿Alguien se fue del local?</b> Suspende su acceso en vez de eliminarlo: sus ventas y movimientos de caja quedan guardados con su nombre.</div></div>`}
+function roleCards(sel,lock){return `<div class="rlcs">${Object.keys(RL).filter(k=>k!=='dueno'||sel==='dueno').map(k=>`<button class="rlc${sel===k?' on':''}" ${lock?'disabled':`data-urole="${k}"`}><i style="background:${RL[k][1]}"></i><span><b>${RL[k][0]}</b><small>${RL[k][2]}</small></span></button>`).join('')}</div>`}
+function openUser(i){const nw=i==='new';S.usr=i;syncUrl();const u=nw?{n:'',em:'',r:S.unr||'cajero',br:['Providencia'],st:'new'}:TEAM[i];const r=nw?(S.unr||'cajero'):(S.unr||u.r),cust=!nw&&(S.ucust||u.cust),own=u.owner;
+ $('ov').innerHTML=`<div class="box pedit"><div class="peh">${nw?'':uav(u,36)}<h3>${nw?'Invitar persona':esc(u.n)}</h3><button class="btn gh sm ico" data-a="close" aria-label="Cerrar">${ic('x')}</button></div><div class="peb">
+ <div class="pes"><label>Nombre</label><input value="${esc(u.n)}" placeholder="Ej: Daniela Soto"><label>Correo</label><input value="${esc(u.em)}" placeholder="nombre@correo.cl" type="email">${nw?'<small class="phint">Con este correo entra a QuieroComer.</small>':''}</div>
+ <div class="pes"><h4>Rol</h4>${own?`<div class="uown">👑 Es la dueña de la cuenta. Su rol no se puede cambiar.</div>`:roleCards(r)}</div>
+ ${own?'':`<div class="pes"><h4>Sucursales donde trabaja</h4><div class="ptg">${BRS.map(b=>`<button class="tgb ${u.br.includes(b)?'on':''}" data-a="tgx">${u.br.includes(b)?'✓ ':''}${b}</button>`).join('')}</div><small class="phint">Solo ve los pedidos, la caja y los datos de estas sucursales.</small></div>
+ <div class="pes"><h4>Qué puede ver ${cust?'<small class="ucus">Personalizado</small>':''}</h4>${cust?`<div class="eb" style="margin:4px 0 6px">En el menú</div><div class="pchk">${SECS.map(x=>`<label class="pck"><input type="checkbox" ${RSEC[r].includes(x)||RSEC[r][0]==='Todo'?'checked':''}> ${x}</label>`).join('')}</div><div class="eb" style="margin:14px 0 6px">Dentro del punto de venta</div><div class="pchk">${POSS.map(x=>`<label class="pck"><input type="checkbox" ${['cajero','admin'].includes(r)&&!x.startsWith('Config')||r==='garzon'&&x==='Mesas'||r==='cocina'&&x==='Cocina (KDS)'?'checked':''}> ${x}</label>`).join('')}</div><button class="lnkb" data-ucust="0" style="margin-top:12px">Volver a lo que trae el rol</button>`:`<div class="usec">${RSEC[r].map(x=>`<span>✓ ${x}</span>`).join('')}</div><button class="lnkb" data-ucust="1" style="margin-top:10px">Ajustar solo para esta persona</button>`}</div>`}
+ ${nw?`<div class="pes"><h4>¿Cómo entra?</h4><div class="rlcs"><button class="rlc ${S.uhow!=='pw'?'on':''}" data-uhow="mail"><i style="background:var(--amber)"></i><span><b>Le enviamos una invitación al correo</b><small>Recomendado. Crea su propia contraseña.</small></span></button><button class="rlc ${S.uhow==='pw'?'on':''}" data-uhow="pw"><i style="background:#78716c"></i><span><b>Le creo una contraseña yo</b><small>Para quien no revisa su correo. Se la entregas tú.</small></span></button></div>${S.uhow==='pw'?`<label style="margin-top:12px">Contraseña</label><input type="text" placeholder="Al menos 8 caracteres y un número">`:''}</div>`
+ :`<div class="pes"><h4>Acceso</h4>${u.st==='pend'?`<div class="prow2"><span>Invitación enviada a ${esc(u.em)}</span><small>${u.inv}</small></div><div class="pdz" style="margin-top:10px"><button class="btn gh sm" data-ures="${i}">${ic('mail')}Reenviar invitación</button><button class="btn gh sm" data-a="excopy">Copiar link de invitación</button></div>`:`<div class="prow2"><span>Último ingreso</span><small>${u.last}</small></div>${own?'':`<div class="pdz" style="margin-top:10px"><button class="btn gh sm" data-a="upwmail">${ic('mail')}Enviarle correo para cambiar contraseña</button><button class="btn gh sm" data-a="upwset">Ponerle una nueva</button></div>`}`}</div>
+ ${own?'':`<div class="pes"><h4>Si deja de trabajar contigo</h4><p class="phint" style="margin:0 0 10px">Suspender le quita el acceso al tiro, pero guarda sus ventas y movimientos de caja con su nombre. Lo puedes reactivar cuando quieras.</p><div class="pdz">${u.st==='susp'?`<button class="btn gh sm" data-a="uact">Reactivar acceso</button>`:`<button class="btn gh sm" data-a="ususp">Suspender acceso</button>`}<button class="btn gh sm udel" data-a="udel">Eliminar de tu equipo</button></div></div>`}`}
+ </div><div class="pef"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pri" data-a="usave">${nw?(S.uhow==='pw'?'Crear usuario':'Enviar invitación'):'Guardar cambios'}</button></div></div>`;
+ $('ov').hidden=false;$('ov').classList.add('ovp')}
+function perfilPage(){const r=ROLES[S.role],me=TEAM.find(u=>u.em===r.em)||{r:S.role==='dueno'?'dueno':S.role,br:['Providencia']},pw=S.ppw||'';
+ const rules=[['Al menos 8 caracteres',pw.length>=8],['Un número',/\d/.test(pw)],['Las dos coinciden',pw&&pw===(S.ppw2||'')]];
+ return `<div class="mph">${`<span class="cav" style="width:64px;height:64px;font-size:21px;background:${r.col}">${r.ini}</span>`}<div style="flex:1;min-width:0"><h1>${esc(r.who)}</h1><div class="mpm">${RL[me.r]?RL[me.r][0]:r.n} · ${brTxt(me.br)}</div></div><button class="btn gh sm">${ic('pen')}<span class="lbd">Cambiar foto</span><span class="lbm">Foto</span></button></div>
+ <div class="mpg"><div class="box2 mpb"><div class="eb" style="margin-top:0">Tus datos</div><div class="pes" style="padding:0;border:0"><label>Nombre</label><input value="${esc(r.who)}"><label>Correo</label><input value="${esc(r.em)}" type="email"><small class="phint">Si lo cambias, te mandamos un correo al nuevo para confirmarlo.</small><label>WhatsApp</label><input value="+56 9 8765 4321"></div><div class="mpa"><button class="btn pri sm" data-a="saved">Guardar</button></div></div>
+ <div class="box2 mpb"><div class="eb" style="margin-top:0">Contraseña</div>${S.ppwo?`<div class="pes" style="padding:0;border:0"><label>Contraseña nueva</label><input type="password" id="pw1" value="${esc(pw)}" placeholder="Escribe tu nueva contraseña"><label>Repítela</label><input type="password" id="pw2" value="${esc(S.ppw2||'')}" placeholder="La misma otra vez"><div class="pwr">${rules.map(([t,ok])=>`<span class="${ok?'ok':''}">${ok?'✓':'○'} ${t}</span>`).join('')}</div></div><div class="mpa"><button class="btn gh sm" data-a="ppwx">Cancelar</button><button class="btn pri sm" data-a="ppwok" ${rules.every(x=>x[1])?'':'disabled'}>Cambiar contraseña</button></div>`:`<div class="prow2" style="border:0"><span>••••••••••</span><small>Cambiada hace 3 meses</small></div><div class="mpa"><button class="btn gh sm" data-a="ppw">Cambiar contraseña</button></div>`}
+ ${['dueno','admin'].includes(S.role)?`<div class="eb">Correos que recibes</div><div class="prow" style="padding:8px 0"><div style="flex:1;min-width:0"><b style="font-weight:600">Resumen semanal</b><div style="color:var(--ink3);font-size:12.5px">Cada lunes, cómo le fue a tu local la semana anterior</div></div><button class="sw ${S.pwk!==0?'on':''}" data-a="pwk" aria-label="Resumen semanal"></button></div>`:''}
+ <div class="eb">Preferencias</div><div class="prow" style="padding:8px 0;border:0"><b style="font-weight:600;flex:1">Idioma</b><span class="fval sel">Español ${ic('down')}</span></div></div></div>
+ <div class="mpout"><button class="btn gh sm" data-a="logout">${ic('back')}Cerrar sesión</button></div>`}
 // ── Recorrido guiado (ilumina la app real, paso a paso) ──
 const TOUR=[
  {sel:'#side .ws',side:1,t:'Tu sucursal',d:'Aquí eliges la sucursal. Cambia <b>toda la app</b>: pedidos, carta, clientes y reportes de esa sucursal, o de todas juntas.'},
@@ -1617,7 +1680,7 @@ function openAct(gid){const u=UP[gid];openOv(`<div class="actm"><div class="up-i
 function renderUp(gid){$('main').innerHTML=`<div class="pbar" style="justify-content:flex-start"><button class="ham" data-a="ham">${ic('menu')}</button><span class="ttl" style="margin-left:4px">${esc(UP[gid].n)}</span></div><div class="pscroll gen">${upPage(gid)}</div>`}
 
 function renderOther(){if(S.page.startsWith('up-')){renderUp(S.page.slice(3));return}const it=byId[S.page];
- let h=S.page==='masmod'?`<h1>Más módulos</h1><p class="lead">Lo que todavía no tienes activo. Entra a cada uno para ver cómo se vería con tu carta y activarlo.</p>${(()=>{const L=LOCKG.pos.filter(isLocked);return L.length?`<div class="cfgl" style="margin:0;max-width:560px">${L.map(gid=>{const u=UP[gid];return `<button data-go="up-${gid}"><span class="e">${u.e}</span><span><b>${u.n}</b><small>${u.t}</small></span><span class="ch">${ic('chev')}</span></button>`}).join('')}</div>`:`<div class="box2" style="max-width:560px"><b>Tienes todos los módulos activos 🎉</b><div style="color:var(--ink3)">Cuando lancemos uno nuevo, aparecerá aquí.</div></div>`})()}`:S.page==='clientestodos'?clientesPage():S.page==='recup'?recupPage():S.page.startsWith('rep-')?reportesPage(S.page):S.page==='stock'?stockPage():S.page==='costos'?recetasPage():S.page==='compras'?comprasPage():CONF[S.page]?cfgPage(S.page):S.page==='micarta'?cartaPage():S.page==='ofertas'?ofertasPage():S.page==='precios'?preciosPage():S.page==='inicio'?inicioPage()
+ let h=S.page==='masmod'?`<h1>Más módulos</h1><p class="lead">Lo que todavía no tienes activo. Entra a cada uno para ver cómo se vería con tu carta y activarlo.</p>${(()=>{const L=LOCKG.pos.filter(isLocked);return L.length?`<div class="cfgl" style="margin:0;max-width:560px">${L.map(gid=>{const u=UP[gid];return `<button data-go="up-${gid}"><span class="e">${u.e}</span><span><b>${u.n}</b><small>${u.t}</small></span><span class="ch">${ic('chev')}</span></button>`}).join('')}</div>`:`<div class="box2" style="max-width:560px"><b>Tienes todos los módulos activos 🎉</b><div style="color:var(--ink3)">Cuando lancemos uno nuevo, aparecerá aquí.</div></div>`})()}`:S.page==='clientestodos'?clientesPage():S.page==='recup'?recupPage():S.page.startsWith('rep-')?reportesPage(S.page):S.page==='stock'?stockPage():S.page==='costos'?recetasPage():S.page==='compras'?comprasPage():S.page==='usuarios'?usersPage():S.page==='perfil'?perfilPage():CONF[S.page]?cfgPage(S.page):S.page==='micarta'?cartaPage():S.page==='ofertas'?ofertasPage():S.page==='precios'?preciosPage():S.page==='inicio'?inicioPage()
  :`<h1>${esc(it.label)}</h1><p class="lead">${it.g?esc(it.g.label)+' · ':''}Esta pantalla queda igual que hoy; solo cambia dónde vive.</p><div class="box2 ph-lines"><div style="width:60%"></div><div></div><div style="width:80%"></div></div>`;
  if(S.fresh&&['micarta','clientestodos'].includes(S.page))h=`<div class="exb"><div><b>Estos son datos de ejemplo</b><small>Los creamos para que veas cómo se ve todo. Cámbialos por los tuyos o bórralos cuando quieras. Están marcados como <span class="tag-ej">Ejemplo</span>.</small></div><button class="btn gh sm" data-a="delex">Borrar ejemplos</button></div>`+h;
  if(it&&it.g&&MSTEPS[it.g.id]&&!S.page.startsWith('up-'))h=modSteps(it.g.id)+h;
@@ -1690,7 +1753,7 @@ const flyList=(t,list)=>`<div class="t">${esc(t)}</div>`+list.map(i=>itemBtn(i,S
 function go(id){if(id.startsWith('up-')){if(!can(id))return;S.page=id;S.upTab=0;S.mob=false;closeFly();closeOv();S.err=false;render();$('main').querySelector('.pscroll').scrollTop=0;showLoading(450);return}
  if(!byId[id]||!can(id))return;S.page=id;S.cfg=null;S.cli=null;if(inPos())S.open.pos=1;const g=byId[id].g;if(g&&g.items)S.open[g.id]=1;S.mob=false;closeFly();closeOv();S.err=false;render();if(!inPos())showLoading()}
 function openOv(html){$('ov').innerHTML=`<div class="box">${html}</div>`;$('ov').hidden=false}
-function closeOv(){$('ov').hidden=true;$('ov').classList.remove('ovp');if(S.prod!=null&&!routing){S.prod=null;syncUrl()}}
+function closeOv(){$('ov').hidden=true;$('ov').classList.remove('ovp');if(S.usr!=null&&!routing){S.usr=null;syncUrl()}if(S.prod!=null&&!routing){S.prod=null;syncUrl()}}
 const hd=t=>`<div class="hd"><h3>${t}</h3><button class="btn gh sm" data-a="close">${ic('x')}</button></div>`;
 function orderDetail(o){const mesa=o.mesa!=null;
  openOv(hd(mesa?`Mesa ${o.mesa}`:`Pedido #${o.n} · ${esc(o.who)}`)+`<p style="margin:0 0 8px;color:var(--ink2)">${mesa?`${o.pers} personas · ${o.gz||'Camila'}`:`${o.type.toLowerCase()} · ${esc(o.ad)} · 3 pedidos anteriores`}</p>
@@ -1719,7 +1782,7 @@ function openTimes(btn){const opts=[5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,
  const r=btn.getBoundingClientRect();fly.style.left=Math.max(8,Math.min(r.right-fly.offsetWidth,innerWidth-fly.offsetWidth-8))+'px';fly.style.top=(r.bottom+6)+'px'}
 function timesBox(){openOv(hd('Tiempos de entrega')+Object.entries(S.times).map(([k,v])=>`<div class="tsel"><b>${k}</b><select data-time="${k}">${[5,10,15,20,25,30,35,40,45,50,60].map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select> min</div>`).join('')+`<p style="color:var(--ink3);font-size:12.5px;margin:10px 0 0">Los mismos de hoy: los ven los clientes en la tienda y los usa Delifast.</p>`)}
 
-document.addEventListener('input',e=>{if(e.target.id==='tIn'&&fly&&fly.dataset.k&&e.target.value!=='')setTime(fly.dataset.k,e.target.value)});
+document.addEventListener('input',e=>{if(e.target.id==='pw1'||e.target.id==='pw2'){S[e.target.id==='pw1'?'ppw':'ppw2']=e.target.value;const id=e.target.id,pos=e.target.selectionStart;render();const x=$(id);if(x){x.focus();x.setSelectionRange(pos,pos)}return}if(e.target.id==='tIn'&&fly&&fly.dataset.k&&e.target.value!=='')setTime(fly.dataset.k,e.target.value)});
 document.addEventListener('keydown',e=>{if(e.target.id==='tIn'&&e.key==='Enter'){closeFly();refreshTimes()}});
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset.pc&&!t.dataset.pb)return;const v=+t.value.replace(/\D/g,'');
  if(t.dataset.pb){const i=+t.dataset.pb;if(!v){t.value=PROD[i][2].toLocaleString('es-CL');return}PROD[i][2]=v}
@@ -1730,6 +1793,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t.dataset.time){S.tim
 document.addEventListener('click',e=>{
  const tr=e.target.closest('[data-clij]');if(tr){S.page='clientestodos';S.cli=+tr.dataset.clij;S.open.clientes=1;closeOv();render();$('main').querySelector('.pscroll').scrollTop=0;return}
  const ex=e.target.closest('[data-ext]');if(ex){e.preventDefault();closeFly();openExt(ex.dataset.ext);return}
+ const urw=e.target.closest('tr[data-uopen]');if(urw&&!e.target.closest('button,a')){S.unr=null;S.ucust=null;openUser(+urw.dataset.uopen);return}
  const prw=e.target.closest('[data-prow]');if(prw&&!e.target.closest('button,a,input')){openProd(+prw.dataset.prow);return}
  const t=e.target.closest('button,a[data-a]');if(!t){if(!e.target.closest('.fly'))closeFly();return}if(t.tagName==='A')e.preventDefault();
  const d=t.dataset;
@@ -1737,6 +1801,13 @@ document.addEventListener('click',e=>{
  if(d.act){openAct(d.act);return}
  if(d.actok){const gid=d.actok;S.unlocked.push(gid);closeOv();const g=ALL.find(x=>x.id===gid);S.open[gid]=1;S.page=g.main||g.items[0].id;render();showLoading(700);setTimeout(()=>toast('¡Listo! '+UP[gid].n+' quedó activo'),720);return}
  if(d.fresh!==undefined){S.fresh=d.fresh==='1';showLoading(500);render();return}
+ if(d.ufr){S.ufr=d.ufr;render();return}
+ if(d.uopen!==undefined){S.unr=null;S.ucust=null;openUser(+d.uopen);return}
+ if(d.unew){S.unr=null;S.uhow='mail';openUser('new');return}
+ if(d.urole){S.unr=d.urole;openUser(S.usr);return}
+ if(d.ucust!==undefined){S.ucust=d.ucust==='1';openUser(S.usr);return}
+ if(d.uhow){S.uhow=d.uhow;openUser(S.usr);return}
+ if(d.ures!==undefined){toast('Invitación reenviada a '+TEAM[+d.ures].em);return}
  if(d.mck){const[g,i]=d.mck.split(':'),st=S.mst[g];const k=+i;st.done=st.done.includes(k)?st.done.filter(x=>x!==k):[...st.done,k];render();return}
  if(d.mgo){const[g,i]=d.mgo.split(':');go(MSTEPS[g].s[+i][2]);return}
  if(d.mhide){S.mst[d.mhide].hide=1;render();return}
@@ -1838,6 +1909,16 @@ document.addEventListener('click',e=>{
   case'uptalk':toast('Abre WhatsApp con nuestro equipo');break;
   case'weltour':S.welcomed=true;closeOv();go('inicio');setTimeout(tourStart,500);break;
   case'tour':tourStart();break;
+  case'usave':closeOv();toast(S.usr==='new'?(S.uhow==='pw'?'Usuario creado':'Invitación enviada'):'Cambios guardados');break;
+  case'upwmail':toast('Le enviamos un correo para cambiar su contraseña');break;
+  case'upwset':toast('Aquí se escribe la contraseña nueva');break;
+  case'ususp':closeOv();toast('Acceso suspendido. Sus ventas quedan guardadas');break;
+  case'uact':closeOv();toast('Acceso reactivado');break;
+  case'udel':if(confirm('¿Eliminar a esta persona de tu equipo? Mejor suspéndela si quieres guardar su historial.')){closeOv();toast('Eliminada del equipo')}break;
+  case'ppw':S.ppwo=1;S.ppw='';S.ppw2='';render();setTimeout(()=>{const x=$('pw1');if(x)x.focus()},30);break;
+  case'ppwx':S.ppwo=0;render();break;
+  case'ppwok':S.ppwo=0;render();toast('Contraseña cambiada');break;
+  case'pwk':S.pwk=S.pwk===0?1:0;render();break;
   case'tourx':tourEnd();break;
   case'tourdone':tourEnd(true);break;
   case'tournext':S.tourDir=1;tourGo(S.tour+1);break;
@@ -1888,6 +1969,8 @@ const slug=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w\s-
 const PATHS={};ALL.forEach(g=>{if(g.sec)return;const gs=slug(g.label);if(!g.items){PATHS[g.id]='/'+gs;return}if(g.main)PATHS[g.main]='/'+gs;if(g.id==='pos')PATHS.pos='/'+gs;g.items.forEach(i=>{if(!PATHS[i.id])PATHS[i.id]='/'+gs+'/'+slug(i.label)})});
 function urlOf(){const p=S.page;let u=p.startsWith('up-')?'/activar/'+slug(UP[p.slice(3)].n):(PATHS[p]||'/'+p);const q=[];
  if(p==='clientestodos'&&S.cli!=null)u+='/'+S.cli;
+ if(p==='usuarios'&&S.usr!=null)u+=S.usr==='new'?'/invitar':'/'+(S.usr+1);
+ if(p==='usuarios'&&S.ufr&&S.ufr!=='todos'&&S.usr==null)q.push('rol='+S.ufr);
  if(p==='micarta'&&S.prod!=null)u+='/producto/'+(S.prod==='new'?'nuevo':S.prod+1);
  if(p==='pos'&&S.tab&&S.tab!=='todos')q.push('vista='+S.tab);
  if(p==='rep-del'&&S.delw==='ant')q.push('semana=pasada');
@@ -1896,12 +1979,13 @@ function urlOf(){const p=S.page;let u=p.startsWith('up-')?'/activar/'+slug(UP[p.
 function applyUrl(h){if(!h)return false;const [path,qs]=h.split('?');const q=new URLSearchParams(qs||'');let m;
  if((m=path.match(/^\/activar\/(.+)$/))){const g=Object.keys(UP).find(k=>slug(UP[k].n)===m[1]);if(g){S.page='up-'+g;return true}}
  if((m=path.match(/^\/mi-carta\/producto\/(nuevo|\d+)$/))){S.page='micarta';S.prod=m[1]==='nuevo'?'new':(+m[1]-1);return true}
+ if((m=path.match(/^\/configuracion\/usuarios\/(invitar|\d+)$/))){S.page='usuarios';S.usr=m[1]==='invitar'?'new':(+m[1]-1);return true}
  if((m=path.match(/^\/clientes\/(\d+)$/))){S.page='clientestodos';S.cli=+m[1];return true}
  const id=Object.keys(PATHS).find(k=>PATHS[k]===path);if(!id)return false;
- S.page=id;S.cli=null;S.prod=null;S.tab=id==='pos'?(q.get('vista')||'todos'):S.tab;S.delw=q.get('semana')==='pasada'?'ant':'sem';S.rper=q.get('periodo')||'esta-semana';S.rcmp=q.get('comparar')||'semana-pasada';S.rcan=q.get('canal')||'todos';S.rsort=q.get('orden')||'venta';return true}
+ S.page=id;S.cli=null;S.prod=null;S.tab=id==='pos'?(q.get('vista')||'todos'):S.tab;S.delw=q.get('semana')==='pasada'?'ant':'sem';S.rper=q.get('periodo')||'esta-semana';S.rcmp=q.get('comparar')||'semana-pasada';S.rcan=q.get('canal')||'todos';S.rsort=q.get('orden')||'venta';S.ufr=q.get('rol')||'todos';S.usr=null;return true}
 let routing=false;
 function syncUrl(){const u='#'+urlOf();if(location.hash===u)return;try{routing?history.replaceState(null,'',u):history.pushState(null,'',u)}catch(e){}}
-addEventListener('popstate',()=>{if(applyUrl(decodeURIComponent(location.hash.slice(1)))){routing=true;closeFly();closeOv();render();if(S.page==='micarta'&&S.prod!=null)openProd(S.prod,true);routing=false}});
+addEventListener('popstate',()=>{if(applyUrl(decodeURIComponent(location.hash.slice(1)))){routing=true;closeFly();closeOv();render();if(S.page==='micarta'&&S.prod!=null)openProd(S.prod,true);if(S.page==='usuarios'&&S.usr!=null)openUser(S.usr);routing=false}});
 addEventListener('resize',()=>{closeFly();renderNotes()});
 window.QC={tourStart,tourGo,get S(){return S},go,openExt,openLogin,showLoading,render,closeOv,openWelcome};
 routing=true;applyUrl(decodeURIComponent(location.hash.slice(1)));render();if(S.page==='micarta'&&S.prod!=null)openProd(S.prod,true);routing=false;

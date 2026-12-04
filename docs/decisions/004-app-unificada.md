@@ -544,6 +544,85 @@ Revisión completa del código (diciembre 2026). Regla: **el rediseño cambia pa
    - Funcionan el link de un email viejo y el link corto de WhatsApp.
    - Una tablet con el POS instalado sigue abriendo e imprimiendo.
 
+## Usuarios y Mi perfil: diseño aprobado para construir TAL CUAL (pendiente de visto bueno del dueño)
+Capturas: `usuarios-{escritorio,celular}.png`, `usuarios-persona-*`, `usuarios-invitar-*`, `mi-perfil-*`.
+Se mantiene **todo lo que hace hoy** `usuariosPage.tsx` y `/panel/perfil`, con las mismas APIs
+(`/api/panel/team` GET/POST/PUT/DELETE + `action=resend-invite`, `/api/panel/profile`):
+- Invitar por correo o creando la contraseña.
+- Rol, sucursales, qué ve en el menú y qué abre en el POS.
+- Reenviar invitación, último ingreso y cambiar la contraseña de otra persona.
+- Eliminar persona y resumen semanal.
+- **Sin PIN.**
+
+**Usuarios** (Configuración › Usuarios, `/configuracion/usuarios`):
+- **Cabecera:** «Usuarios», con «Tu equipo: quién entra a QuieroComer y qué puede ver. Cada persona entra con su
+  propio correo y contraseña». Botón ámbar «+ Invitar persona» («Invitar» en celular).
+- **Barra:**
+  - Buscador por nombre o correo · Sucursal ▾ · enlace «Ver qué puede hacer cada rol →» (Roles y permisos).
+  - Pastillas: Todos · Dueña · Administradores · Cajeros · Garzones · Cocina · Pendientes, con contador.
+    Van en la dirección (`?rol=garzon`).
+- **Tabla en escritorio:** Persona (avatar con iniciales del color del rol, nombre, «Tú», correo) · Rol (punto de
+  color + nombre; etiqueta morada «PERSONALIZADO» si tiene ajustes propios) · Sucursales · Último ingreso · Estado
+  (Activo / Invitación pendiente / Suspendido) · ›.
+  - Si la invitación está pendiente, en «Último ingreso» aparece «Reenviar invitación».
+  - Toda la fila se puede cliquear.
+- **Celular:** tarjetas con avatar, nombre, estado (solo si no está activo), rol · sucursales y último ingreso.
+- **Consejo abajo:** «¿Alguien se fue del local? Suspende su acceso en vez de eliminarlo: sus ventas y movimientos
+  de caja quedan guardados con su nombre».
+- **Colores de rol:** Dueña gris oscuro, Administrador morado, Cajero verde, Garzón café ámbar, Cocina azul, Visor gris.
+  Avatar con iniciales blancas; las invitaciones pendientes en gris.
+
+**Panel de una persona** (panel lateral igual al de Mi carta, con su propia dirección
+`/configuracion/usuarios/3`; «Atrás» lo cierra):
+- Nombre y correo.
+- **Rol:** tarjetas para elegir, cada una con lo que puede hacer:
+  - Administrador: todo, menos Mi suscripción.
+  - Cajero: punto de venta, caja, clientes, loyalty y pedidos online.
+  - Garzón: solo las mesas.
+  - Cocina: solo KDS.
+  - Visor: mirar sin cambiar.
+  - La dueña: «👑 Es la dueña de la cuenta. Su rol no se puede cambiar» (no se puede suspender ni eliminar).
+- **Sucursales donde trabaja** (pastillas): «Solo ve los pedidos, la caja y los datos de estas sucursales».
+- **Qué puede ver:** resumen con ✓ de lo que trae el rol y el enlace «Ajustar solo para esta persona».
+  - Ese enlace abre dos listas de casillas: **En el menú** y **Dentro del punto de venta** (Todos, Pedidos, Mesas,
+    Caja y turnos, Historial, Cocina, Tiempos de entrega, Configuración del POS). Equivale a lo que hoy es el
+    VIEWER con secciones.
+  - «Volver a lo que trae el rol» deshace los ajustes.
+- **Acceso:**
+  - Último ingreso.
+  - «Enviarle correo para cambiar contraseña» / «Ponerle una nueva».
+  - Si está pendiente: «Invitación enviada a … hace 2 días», «Reenviar invitación» y «Copiar link de invitación».
+- **Si deja de trabajar contigo:** texto explicativo + «Suspender acceso» (o «Reactivar acceso») y «Eliminar de tu
+  equipo» en rojo, con confirmación que sugiere suspender.
+- **Pie:** Cancelar · Guardar cambios.
+
+**Invitar persona** (mismo panel, `/configuracion/usuarios/invitar`):
+- Pide nombre, correo («Con este correo entra a QuieroComer»), rol (Cajero marcado por defecto) y sucursales.
+- **¿Cómo entra?**
+  - «Le enviamos una invitación al correo» (recomendado: crea su propia contraseña).
+  - «Le creo una contraseña yo» (para quien no revisa su correo): aparece el campo «Al menos 8 caracteres y un número».
+- El botón cambia entre «Enviar invitación» y «Crear usuario».
+
+**Roles nuevos vs hoy:** hoy existen OWNER, ADMIN y VIEWER (con secciones). Cajero, Garzón, Cocina y Visor se
+construyen como **roles con permisos predefinidos** sobre el mismo sistema de secciones, así que no hay que rehacer
+permisos. Lo que no puede usar no aparece en su menú.
+
+**Mi perfil** (`/mi-perfil`, se abre desde tu usuario):
+- **Cabecera:** avatar grande, nombre, «Dueña · Todas las sucursales» y «Cambiar foto».
+- **Dos columnas en escritorio, una en celular:**
+  - **Tus datos:** nombre, correo («Si lo cambias, te mandamos un correo al nuevo para confirmarlo») y WhatsApp.
+    Botón Guardar.
+  - **Contraseña:** «•••••• Cambiada hace 3 meses» + «Cambiar contraseña».
+    - Al tocarlo se abren «Contraseña nueva» y «Repítela», con reglas que se marcan en verde mientras escribe:
+      al menos 8 caracteres · un número · las dos coinciden.
+    - El botón se activa solo cuando se cumplen todas (mismas reglas que hoy).
+  - **Correos que recibes** (dueño y administrador): Resumen semanal, «Cada lunes, cómo le fue a tu local la
+    semana anterior» (interruptor, hoy `weeklyEmailEnabled`).
+  - **Preferencias:** idioma.
+- **Abajo:** «Cerrar sesión» en rojo.
+- **Se quitó del borrador anterior:** «Nombre de usuario» (no existe) e «Ingresar con Google» (no hay login con
+  Google). PIN fuera.
+
 ## Inventario (base: módulo Bodega actual, mejorado)
 - Se usa como base lo que ya funciona (/panel/bodega: insumos, lotes, movimientos, compras con factura,
   proveedores, por comprar, conteo físico, configuración; modelos InsumoMaestro, Bodega, Proveedor, Insumo,
