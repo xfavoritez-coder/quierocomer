@@ -387,6 +387,8 @@ export async function POST(req: NextRequest) {
         scheduledFor: scheduledDate,
         guestId: guestId && typeof guestId === "string" && guestId.length > 10 ? guestId : null,
         fromApp: fromApp === true,
+        // Tiempo prometido al cliente = el waitTime (delivery/retiro) vigente al pedir.
+        promisedMinutes: estimatedMinutes,
       },
     });
 

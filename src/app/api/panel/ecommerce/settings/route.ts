@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { parseStoreConfig, ALL_PAYMENT_METHODS } from "@/lib/ecommerce/store-config";
-import { appendWaitLog } from "@/lib/ecommerce/tiemposLog";
+import { parseWaitMinutes } from "@/lib/ecommerce/scheduling";
+
+/** Minutos a Int para el historial (null si no hay valor). */
+const minsOrNull = (s: string): number | null => { const v = parseWaitMinutes(s, -1); return v > 0 ? v : null; };
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
 import { revalidateEcommerceCache } from "@/lib/ecommerce/revalidate";
 
@@ -63,16 +66,25 @@ export async function PUT(req: NextRequest) {
   const prevRaw = (r.ecommerceStoreConfig && typeof r.ecommerceStoreConfig === "object" && !Array.isArray(r.ecommerceStoreConfig))
     ? (r.ecommerceStoreConfig as Record<string, unknown>) : {};
   const merged = { ...prevRaw, ...(config as unknown as Record<string, unknown>) };
-  // Historial de tiempos (Delivery/Retiro/Motoristas): se registra solo cuando cambian,
-  // dentro del mismo JSON (clave waitTimeLog). Alimenta el gráfico "por hora" sin polling.
+  // Historial permanente de tiempos (Delivery/Retiro/Motoristas): se registra SOLO cuando
+  // alguno cambia → una fila en WaitTimeChange (append-only, sin polling). Alimenta el
+  // gráfico "por hora" sin límite de días.
   const old = parseStoreConfig(prevRaw);
-  const newLog = appendWaitLog(
-    prevRaw.waitTimeLog,
-    { d: old.waitTimeDelivery, r: old.waitTimePickup, m: old.waitTimeDriver },
-    { d: config.waitTimeDelivery, r: config.waitTimePickup, m: config.waitTimeDriver },
-  );
-  if (newLog) merged.waitTimeLog = newLog;
+  const changedTimes = old.waitTimeDelivery !== config.waitTimeDelivery
+    || old.waitTimePickup !== config.waitTimePickup
+    || old.waitTimeDriver !== config.waitTimeDriver;
   await prisma.restaurant.update({ where: { id: restaurantId }, data: { ecommerceStoreConfig: merged as object } });
+  if (changedTimes) {
+    await prisma.waitTimeChange.create({
+      data: {
+        restaurantId,
+        deliveryMin: minsOrNull(config.waitTimeDelivery),
+        pickupMin: minsOrNull(config.waitTimePickup),
+        driverMin: minsOrNull(config.waitTimeDriver),
+        changedBy: req.cookies.get("panel_id")?.value ?? null,
+      },
+    }).catch(() => { /* el historial no debe romper el guardado */ });
+  }
   revalidateEcommerceCache({ id: restaurantId });
   return NextResponse.json({ ok: true, config });
 }

@@ -5,6 +5,8 @@ import { dispatchOrderToPos } from "@/lib/ecommerce/pos";
 import { mirrorOnlineOrderToCentro } from "@/lib/ecommerce/centroMirror";
 import { normalizePhoneCL } from "@/lib/ecommerce/phoneCL";
 import { nextOrderNumber } from "@/lib/ecommerce/orderNumber";
+import { parseStoreConfig } from "@/lib/ecommerce/store-config";
+import { parseWaitMinutes } from "@/lib/ecommerce/scheduling";
 
 export const runtime = "nodejs";
 
@@ -82,7 +84,7 @@ export async function POST(req: NextRequest) {
     //  - Flujo clásico: el cliente pide `sendToPos` y el local NO es POS nativo.
     //  - Modo híbrido Toteat (flag por local): el POS nativo (tomador) TAMBIÉN manda a
     //    Toteat los pedidos NO dine-in (los dine-in se cierran aparte, al pagar).
-    const restCfg = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { centroPedidosConfig: true } });
+    const restCfg = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { centroPedidosConfig: true, ecommerceStoreConfig: true } });
     const centroCfg = (restCfg?.centroPedidosConfig && typeof restCfg.centroPedidosConfig === "object" && !Array.isArray(restCfg.centroPedidosConfig)) ? (restCfg.centroPedidosConfig as Record<string, unknown>) : {};
     const posSendToToteat = centroCfg.posSendToToteat === true;
     const dispatchToToteat = (!!sendToPos && !posNative) || (!!posNative && posSendToToteat && !isDineIn);
@@ -98,6 +100,13 @@ export async function POST(req: NextRequest) {
     }
 
     const isDelivery = orderType === "DELIVERY";
+
+    // Tiempo prometido al cliente (solo delivery/retiro; venta rápida y mesa no aplican):
+    // el waitTime vigente en la config del local al momento de tomar el pedido.
+    const storeCfgMO = parseStoreConfig(restCfg?.ecommerceStoreConfig);
+    const promisedMinutes = (!isDineIn && !isQuick)
+      ? parseWaitMinutes(isDelivery ? storeCfgMO.waitTimeDelivery : storeCfgMO.waitTimePickup)
+      : null;
 
     // Venta rápida: si el cajero escribió un nombre (opción "Pedir nombre en venta
     // rápida"), se respeta; si no, nombre = correlativo diario "Venta rápida #N"
@@ -197,6 +206,7 @@ export async function POST(req: NextRequest) {
         orderNumber,
         status: "ACCEPTED",
         statusHistory: [{ status: "ACCEPTED", ts: new Date().toISOString() }],
+        promisedMinutes,
       },
     });
 

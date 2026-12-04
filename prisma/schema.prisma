@@ -564,6 +564,9 @@ model OnlineOrder {
   nativePush           Json?
   liveActivityToken    String?
   guestId              String?
+  // Tiempo (min) que se le PROMETIÓ al cliente al crear el pedido = el waitTime
+  // (delivery o retiro) vigente en ese momento. Snapshot permanente por pedido.
+  promisedMinutes      Int?
   restaurant           Restaurant @relation(fields: [restaurantId], references: [id])
 
   @@index([restaurantId])
@@ -669,6 +672,10 @@ model PosOrder {
   uberDeliveryId String?
   pyaShippingId  String?
 
+  // Tiempo (min) prometido al cliente al crear el pedido = waitTime (delivery/retiro)
+  // vigente en ese momento. Snapshot permanente por pedido (null si no aplica).
+  promisedMinutes Int?
+
   resends   PosOrderResend[]
   locations PosDriverLocation[]
 
@@ -678,6 +685,22 @@ model PosOrder {
   @@index([restaurantId, opsStage])
   @@index([restaurantId, delifastVentaId])
   @@index([assignedDriverId])
+}
+
+/// Historial PERMANENTE (append-only) de los tiempos que el local muestra a sus clientes:
+/// Delivery (deliveryMin), Retiro (pickupMin) y el tiempo para solicitar motorista (driverMin).
+/// Una fila por CAMBIO — se inserta desde PUT /api/panel/ecommerce/settings solo cuando alguno
+/// cambia (sin polling). Alimenta el gráfico "por hora" sin límite de días.
+model WaitTimeChange {
+  id           String   @id @default(cuid())
+  restaurantId String
+  changedAt    DateTime @default(now())
+  deliveryMin  Int?
+  pickupMin    Int?
+  driverMin    Int?
+  changedBy    String? // panel_id / tm_<id> que hizo el cambio (auditoría)
+
+  @@index([restaurantId, changedAt])
 }
 
 /// Repartidor de un local (login de la app). Multi-tenant por restaurantId.

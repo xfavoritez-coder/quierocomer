@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { deriveHourly } from "@/lib/ecommerce/tiemposLog";
-import { toChileDateStr } from "@/lib/promoDates";
+import { toChileDateStr, chileDayEnd } from "@/lib/promoDates";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,10 +33,24 @@ export async function GET(req: NextRequest) {
   const dayParam = req.nextUrl.searchParams.get("day");
   const day = dayParam && /^\d{4}-\d{2}-\d{2}$/.test(dayParam) ? dayParam : toChileDateStr(new Date());
 
-  const raw = (r.ecommerceStoreConfig && typeof r.ecommerceStoreConfig === "object" && !Array.isArray(r.ecommerceStoreConfig))
-    ? (r.ecommerceStoreConfig as Record<string, unknown>) : {};
-  const cfg = parseStoreConfig(raw);
-  const series = deriveHourly(raw.waitTimeLog, day, { d: cfg.waitTimeDelivery, r: cfg.waitTimePickup, m: cfg.waitTimeDriver });
+  const cfg = parseStoreConfig(r.ecommerceStoreConfig);
+
+  // Cambios registrados hasta el fin del día pedido (los últimos ~300 bastan: incluye el
+  // vigente antes del día para el arrastre + todos los del día). Historial permanente.
+  const dayEnd = chileDayEnd(day)?.getTime() ?? Date.now();
+  const rows = await prisma.waitTimeChange.findMany({
+    where: { restaurantId, changedAt: { lte: new Date(dayEnd) } },
+    orderBy: { changedAt: "desc" },
+    take: 300,
+    select: { changedAt: true, deliveryMin: true, pickupMin: true, driverMin: true },
+  });
+  const log = rows.reverse().map((x) => ({
+    t: x.changedAt.getTime(),
+    d: x.deliveryMin != null ? String(x.deliveryMin) : "",
+    r: x.pickupMin != null ? String(x.pickupMin) : "",
+    m: x.driverMin != null ? String(x.driverMin) : "",
+  }));
+  const series = deriveHourly(log, day, { d: cfg.waitTimeDelivery, r: cfg.waitTimePickup, m: cfg.waitTimeDriver });
 
   return NextResponse.json(series);
 }

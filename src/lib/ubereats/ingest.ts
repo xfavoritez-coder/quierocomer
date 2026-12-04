@@ -12,6 +12,7 @@ import { notifyNewPosOrder } from "@/lib/ecommerce/notifyPosOrder";
 import { STAGE_ORDER } from "@/lib/delifast/status";
 import { syncOnlineOrderFromPos } from "@/lib/ecommerce/syncOnlineFromPos";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
+import { parseWaitMinutes } from "@/lib/ecommerce/scheduling";
 
 /** Minutos de preparación para informar a Uber en el accept (`pickup_time`). Usa el
  *  tiempo "Repartidor" configurado en el POS (ecommerceStoreConfig.waitTimeDriver, ej.
@@ -62,6 +63,10 @@ export async function createPosOrderFromUberOrder(restaurantId: string, order: J
   const typeRaw = str(order.type || order.fulfillment_type).toUpperCase();
   const isDelivery = typeRaw.includes("DELIVERY");
 
+  // Tiempo que el local tenía configurado (delivery/retiro) al entrar el pedido.
+  const storeCfgUE = parseStoreConfig((await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ecommerceStoreConfig: true } }))?.ecommerceStoreConfig);
+  const promisedMinutes = parseWaitMinutes(isDelivery ? storeCfgUE.waitTimeDelivery : storeCfgUE.waitTimePickup, -1);
+
   const delivery = obj(order.delivery || (Array.isArray(order.deliveries) ? (order.deliveries as unknown[])[0] : undefined));
   const addr = obj(delivery.location || delivery.address);
   const addressLine = str(addr.address || addr.street_address || addr.formatted_address);
@@ -109,6 +114,7 @@ export async function createPosOrderFromUberOrder(restaurantId: string, order: J
       items: items as unknown as object,
       ...(orderNote ? { rawPayload: { orderNotes: orderNote } as object } : {}),
       trackingToken: crypto.randomBytes(20).toString("hex"),
+      ...(promisedMinutes > 0 ? { promisedMinutes } : {}),
     },
     select: { id: true },
   });

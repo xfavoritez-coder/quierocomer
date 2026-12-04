@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { extractOrders, mapToteatOrder } from "@/lib/ecommerce/posOrders";
 import { notifyNewPosOrder } from "@/lib/ecommerce/notifyPosOrder";
 import { parseEcommerceConfig, parseCentroPedidosConfig } from "@/lib/ecommerce/config";
+import { parseStoreConfig } from "@/lib/ecommerce/store-config";
+import { parseWaitMinutes } from "@/lib/ecommerce/scheduling";
 import { mirrorOnlineOrderToCentro } from "@/lib/ecommerce/centroMirror";
 import { sendWhatsappTemplate, localNameFromVendor } from "@/lib/ecommerce/twilio";
 
@@ -72,7 +74,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing token" }, { status: 401 });
   }
 
-  const restaurant = await prisma.restaurant.findFirst({ where: { toteatWebhookSecret: { in: candidates.map((c) => c.val) } }, select: { id: true, centroPedidosConfig: true } });
+  const restaurant = await prisma.restaurant.findFirst({ where: { toteatWebhookSecret: { in: candidates.map((c) => c.val) } }, select: { id: true, centroPedidosConfig: true, ecommerceStoreConfig: true } });
   if (!restaurant) {
     await log({ restaurantId: null, ok: false, reason: "token_no_reconocido", ...base });
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -80,6 +82,7 @@ export async function POST(req: NextRequest) {
   const restaurantId = restaurant.id;
   // Diccionario ID de mesa Toteat → nombre visible (autoadministrable en Config → Integración Toteat).
   const tableMap = parseCentroPedidosConfig(restaurant.centroPedidosConfig).toteatTableMap || null;
+  const storeCfgTT = parseStoreConfig(restaurant.ecommerceStoreConfig);
 
   let payload: unknown;
   try { payload = JSON.parse(raw || "null"); } catch {
@@ -174,9 +177,11 @@ export async function POST(req: NextRequest) {
     // Upsert atómico: evita la race condition donde dos webhooks simultáneos del
     // mismo pedido pasan el findUnique antes de que ninguno haya creado el registro.
     const trackingToken = crypto.randomBytes(20).toString("hex");
+    // Tiempo prometido (solo delivery/retiro): config vigente al entrar el pedido. Solo al CREAR.
+    const promisedTT = m.saleType === "dine-in" ? -1 : parseWaitMinutes(m.isDelivery ? storeCfgTT.waitTimeDelivery : storeCfgTT.waitTimePickup, -1);
     const upserted = await prisma.posOrder.upsert({
       where: { restaurantId_externalId: { restaurantId, externalId: m.externalId } },
-      create: { restaurantId, externalId: m.externalId, provider: "toteat", trackingToken, ...data },
+      create: { restaurantId, externalId: m.externalId, provider: "toteat", trackingToken, ...(promisedTT > 0 ? { promisedMinutes: promisedTT } : {}), ...data },
       update: data,
       select: { id: true, trackingToken: true },
     });

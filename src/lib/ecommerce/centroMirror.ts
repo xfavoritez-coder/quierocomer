@@ -151,6 +151,8 @@ export async function mirrorOnlineOrderToCentro(orderId: string, channel: "web" 
         customerLat: isDelivery ? order.deliveryLat : null,
         customerLng: isDelivery ? order.deliveryLng : null,
         trackingToken: crypto.randomBytes(20).toString("hex"),
+        // Tiempo prometido al cliente (heredado del OnlineOrder: delivery/retiro vigente al pedir).
+        promisedMinutes: order.promisedMinutes ?? null,
       },
       select: { id: true },
     });
