@@ -440,6 +440,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     return () => { vivo = false; clearInterval(iv); };
   }, [locOpen, idsKey]);
   const suma = (rs: { id: string }[]) => rs.reduce((n, r) => n + (Number(activos?.[r.id]) || 0), 0);
+  // Con número de pedidos activos, la elegida se marca solo con el fondo (sin ✓, para que los números queden alineados).
   const Num = ({ n }: { n: number | undefined }) => (activos && typeof n === "number" ? <small className="v2-num">{n}</small> : null);
 
   // «Esta sección se ve por sucursal»: en las vistas «Todas», salvo las secciones de VEN_TODAS(_EXACTO).
@@ -582,7 +583,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
             {multi && !locQ && (
               <button className={`v2-popi${vista.tipo === "todas" ? " on" : ""}`} onClick={elegirTodas}>
                 <span className="v2-pico"><Store /></span><span>Todas las sucursales<small>{restaurants.length} locales{marcas.length > 1 ? ` · ${marcas.length} marcas` : ""}</small></span><Num n={activos ? suma(restaurants) : undefined} />
-                {vista.tipo === "todas" && <Check className="ck" />}
+                {vista.tipo === "todas" && !activos && <Check className="ck" />}
               </button>
             )}
             {marcas.map(({ k, marca, rs: todos }) => {
@@ -595,7 +596,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
                   {todos.length > 1 && !locQ && (
                     <button className={`v2-popi v2-pin${marcaOn ? " on" : ""}`} onClick={() => elegirMarca(k, todos)}>
                       <span>Todas {marca}</span><Num n={activos ? suma(rs) : undefined} />
-                      {marcaOn && <Check className="ck" />}
+                      {marcaOn && !activos && <Check className="ck" />}
                     </button>
                   )}
                   {rs.map((r) => {
@@ -603,7 +604,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
                     return (
                       <button key={r.id} className={`v2-popi v2-pin${on ? " on" : ""}`} onClick={() => elegirSucursal(r.id)}>
                         <span>{lugar(r) || r.name}{r.branchName && r.commune && r.commune !== r.branchName && <small>{r.commune}</small>}</span><Num n={activos?.[r.id]} />
-                        {on && <Check className="ck" />}
+                        {on && !(activos && typeof activos[r.id] === "number") && <Check className="ck" />}
                       </button>
                     );
                   })}
