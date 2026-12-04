@@ -9,7 +9,7 @@ import Link from "next/link";
 import {
   Home, UtensilsCrossed, BarChart3, Receipt, Bike, MessageCircle, Store, QrCode, Smartphone,
   Users, Gift, Package, TrendingUp, Settings, CreditCard, HelpCircle, ChevronRight, ChevronDown,
-  Search, Menu as MenuIcon, X, LogOut, User, ExternalLink, Check, Shield, Undo2, Plus, PanelLeft, Play,
+  Search, Menu as MenuIcon, X, LogOut, User, ExternalLink, Check, Shield, Undo2, Plus, PanelLeft, Play, ChevronsUpDown,
 } from "lucide-react";
 import { MODS, usable, type LoyaltyInfo } from "@/components/v2/modulos/catalogo";
 import { buildNav, type NavSection } from "./AdminLayoutOwner";
@@ -375,14 +375,14 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     for (const r of restaurants as any[]) { const k = r.brandSlug ? `b:${r.brandSlug}` : `n:${(r.name || "").trim().toLowerCase()}`; m.set(k, [...(m.get(k) || []), r]); }
     return [...m.entries()].map(([k, rs]) => ({ k, marca: rs[0].name as string, rs }));
   }, [restaurants]);
-  const COLORES = ["#DE7C00", "#0F9D6E", "#7C3AED", "#3B82F6", "#BE185D", "#B45309"];
-  const colorDe = (r: any) => { const k = marcas.findIndex((m) => m.rs.some((x) => x.id === r?.id)); return COLORES[(k < 0 ? 0 : k) % COLORES.length]; };
   // Lo que se ve bajo «QuieroComer» con una sucursal: su nombre (prototipo `headHtml`); si no tiene, el del local.
   const etiqueta = (r: any): string => (r ? lugar(r) || r.name : "Local");
 
   // Vista: una sucursal (la elegida, como siempre), «Todas · {marca}» o «Todas las sucursales».
   // Las dos «Todas» se recuerdan en este navegador (qc_v2_vista) y valen solo si siguen calzando.
   const [vistaRaw, setVistaRaw] = useState("");
+  const [locQ, setLocQ] = useState("");
+  useEffect(() => { if (!locOpen) setLocQ(""); }, [locOpen]);
   useEffect(() => { setVistaRaw(leerVista()); }, []);
   const vista = useMemo<VistaSucursal>(() => {
     if (!multi) return { tipo: "una" };
@@ -393,8 +393,10 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     }
     return { tipo: "una" };
   }, [multi, vistaRaw, restaurants, marcas, selected?.id]);
+  // Tarjeta de la cabecera: título (local, marca o «Todas las sucursales») y debajo la sucursal.
+  const tituloVista = vista.tipo === "todas" ? "Todas las sucursales" : vista.tipo === "marca" ? vista.marca : (selected?.name || "Local");
+  const subVista = vista.tipo === "todas" ? `${restaurants.length} locales` : vista.tipo === "marca" ? "Todas las sucursales" : (selected ? lugar(selected) : "");
   const nombreVista = vista.tipo === "todas" ? "Todas las sucursales" : vista.tipo === "marca" ? `Todas · ${vista.marca}` : etiqueta(selected);
-  const colorVista = vista.tipo === "todas" ? "var(--dark)" : colorDe(selected);
   const elegirTodas = () => { guardarVista("todas"); setVistaRaw("todas"); setLocOpen(false); };
   const elegirMarca = (k: string, rs: any[]) => {
     guardarVista(`marca:${k}`); setVistaRaw(`marca:${k}`); setLocOpen(false);
@@ -523,36 +525,41 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
 
   const Side = (
     <aside className={`v2-side${mob ? " mob" : ""}${col && !mob ? " col" : ""}`}>
-      {/* Cabecera «opción A» (004 L114-117, prototipo headHtml): logo Q + «QuieroComer» y debajo, con un punto de color,
-          la sucursal elegida. Clic abre «Cambiar sucursal» agrupado por marca. El botón para esconder el menú solo
-          aparece al pasar el mouse y tiene su propio espacio. */}
+      {/* Cabecera (opción A elegida por el dueño, dic 2026): arriba «QuieroComer» chico; debajo, una tarjeta con el
+          logo del local, su nombre y la sucursal (o «Todas…»). Clic en la tarjeta abre «Cambiar sucursal». El botón
+          para esconder el menú solo aparece al pasar el mouse. Sin punto de color: el logo identifica al local. */}
       <div className="v2-hdr" ref={locRef}>
-        <button className="v2-ws" onClick={() => abreSelector && setLocOpen((o) => !o)} title={col && !mob ? `QuieroComer · ${nombreVista}` : abreSelector ? "Cambiar sucursal" : undefined} style={abreSelector ? undefined : { cursor: "default" }} aria-expanded={abreSelector ? locOpen : undefined}>
-          <img className="v2-q" src="/logo.png" alt="" />
-          <span className="v2-ws-t"><b>QuieroComer</b>
-            <small><i className="v2-bdot" style={{ background: colorVista }} /><span>{nombreVista}</span>{abreSelector && <ChevronDown className="i" />}</small>
-          </span>
+        <div className="v2-app"><img className="v2-q" src="/logo.png" alt="" /><b>QuieroComer</b>
+          <button className="v2-tg" onClick={toggleCol} title={col ? "Mostrar menú ([)" : "Esconder menú ([)"} aria-label={col ? "Mostrar menú" : "Esconder menú"}><PanelLeft /></button>
+          <button className="v2-x" onClick={() => setMob(false)} aria-label="Cerrar menú"><X /></button>
+        </div>
+        <button className="v2-ws" onClick={() => abreSelector && setLocOpen((o) => !o)} title={col && !mob ? `${tituloVista} · ${subVista || ""}` : abreSelector ? "Cambiar sucursal" : undefined} style={abreSelector ? undefined : { cursor: "default" }} aria-expanded={abreSelector ? locOpen : undefined}>
+          {vista.tipo === "todas" ? <span className="v2-logo v2-logo-t" style={{ width: 34, height: 34 }}><Store /></span> : <Logo r={selected} size={34} />}
+          <span className="v2-ws-t"><b>{tituloVista}</b>{subVista && <small>{subVista}</small>}</span>
+          {abreSelector && <ChevronsUpDown className="ud" />}
         </button>
-        <button className="v2-tg" onClick={toggleCol} title={col ? "Mostrar menú ([)" : "Esconder menú ([)"} aria-label={col ? "Mostrar menú" : "Esconder menú"}><PanelLeft /></button>
-        <button className="v2-x" onClick={() => setMob(false)} aria-label="Cerrar menú"><X /></button>
         {locOpen && (
           // Prototipo `openBranch`: Todas, por marca «Todas {marca}» (si tiene más de una) y cada sucursal
           // con el color de su marca, sus pedidos activos y ✓ en la elegida; «Agregar sucursal» y la nota.
           <div className="v2-pop v2-locs">
-            <div className="v2-pt">Cambiar sucursal</div>
-            {multi && (
+            {restaurants.length > 5 && (
+              <label className="v2-psrch"><Search className="i" /><input autoFocus value={locQ} onChange={(e) => setLocQ(e.target.value)} placeholder="Buscar sucursal…" /></label>
+            )}
+            {multi && !locQ && (
               <button className={`v2-popi${vista.tipo === "todas" ? " on" : ""}`} onClick={elegirTodas}>
-                <Store className="i" /><span>Todas las sucursales</span><Num n={activos ? suma(restaurants) : undefined} />
+                <span className="v2-pico"><Store /></span><span>Todas las sucursales<small>{restaurants.length} locales{marcas.length > 1 ? ` · ${marcas.length} marcas` : ""}</small></span><Num n={activos ? suma(restaurants) : undefined} />
                 {vista.tipo === "todas" && <Check className="ck" />}
               </button>
             )}
-            {marcas.map(({ k, marca, rs }) => {
+            {marcas.map(({ k, marca, rs: todos }) => {
+              const rs = locQ ? todos.filter((r) => `${r.name} ${lugar(r)} ${r.commune || ""}`.toLowerCase().includes(locQ.toLowerCase())) : todos;
+              if (!rs.length) return null;
               const marcaOn = vista.tipo === "marca" && rs.some((r) => r.id === selected?.id);
               return (
                 <div key={k}>
-                  <div className="v2-pg">{marca}</div>
-                  {rs.length > 1 && (
-                    <button className={`v2-popi${marcaOn ? " on" : ""}`} onClick={() => elegirMarca(k, rs)}>
+                  <div className="v2-pg"><Logo r={todos[0]} size={18} />{marca}</div>
+                  {todos.length > 1 && !locQ && (
+                    <button className={`v2-popi v2-pin${marcaOn ? " on" : ""}`} onClick={() => elegirMarca(k, todos)}>
                       <span>Todas {marca}</span><Num n={activos ? suma(rs) : undefined} />
                       {marcaOn && <Check className="ck" />}
                     </button>
@@ -560,8 +567,8 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
                   {rs.map((r) => {
                     const on = vista.tipo === "una" && r.id === selected?.id;
                     return (
-                      <button key={r.id} className={`v2-popi${on ? " on" : ""}`} style={{ paddingLeft: 20 }} onClick={() => elegirSucursal(r.id)}>
-                        <i className="v2-bdot" style={{ background: colorDe(r) }} /><span>{lugar(r) || r.name}</span><Num n={activos?.[r.id]} />
+                      <button key={r.id} className={`v2-popi v2-pin${on ? " on" : ""}`} onClick={() => elegirSucursal(r.id)}>
+                        <span>{lugar(r) || r.name}{r.branchName && r.commune && r.commune !== r.branchName && <small>{r.commune}</small>}</span><Num n={activos?.[r.id]} />
                         {on && <Check className="ck" />}
                       </button>
                     );
@@ -569,8 +576,13 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
                 </div>
               );
             })}
-            {puedeAgregar && <div className="v2-pfoot"><Link className="v2-popi" href={`${basePath}/configuracion/sucursales`} onClick={() => setLocOpen(false)}><Plus className="i" />Agregar sucursal</Link></div>}
-            <p className="v2-pnote">{multi ? "El número son los pedidos activos. Cambia toda la app." : "Cambia toda la app."}</p>
+            {puedeAgregar && (
+              <div className="v2-pfoot">
+                <Link className="v2-popi" href={`${basePath}/configuracion/sucursales`} onClick={() => setLocOpen(false)}><Plus className="i" />Agregar sucursal</Link>
+                {multi && <Link className="v2-popi" href={`${basePath}/configuracion/sucursales`} onClick={() => setLocOpen(false)}><Settings className="i" />Administrar sucursales</Link>}
+              </div>
+            )}
+            {multi && activos && <p className="v2-pnote">El número son los pedidos activos.</p>}
           </div>
         )}
       </div>
@@ -642,7 +654,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
                 <div className="v2-porsuc-l">
                   {restaurants.filter((r) => "ids" in vista && vista.ids.includes(r.id)).map((r: any) => (
                     <button key={r.id} onClick={() => elegirSucursal(r.id)}>
-                      <i className="v2-bdot" style={{ background: colorDe(r) }} />
+                      <Logo r={r} size={22} />
                       <span>{lugar(r) || r.name}{vista.tipo === "todas" && marcas.length > 1 && <small>{r.name}</small>}</span>
                       <ChevronRight className="i" />
                     </button>
@@ -694,19 +706,25 @@ const CSS = `
 .v2 a:where(:not(.pos-embed *)){color:inherit;text-decoration:none}
 .v2 .i{width:17px;height:17px;flex:none}
 .v2-side{width:252px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:40}
-.v2-hdr{position:relative;display:flex;align-items:center;gap:2px;padding:12px 10px 6px}
+.v2-hdr{position:relative;display:flex;flex-direction:column;gap:4px;padding:10px 10px 6px}
+.v2-app{display:flex;align-items:center;gap:7px;min-height:32px;padding:0 0 0 6px}
+.v2-app b{font-size:13px;font-weight:600;letter-spacing:-.01em;color:var(--ink3);flex:1}
+.v2-app .v2-q{width:20px;height:20px}
 .v2-q{width:32px;height:32px;object-fit:contain;flex:none}
 .v2-bdot{width:8px;height:8px;border-radius:9px;flex:none;display:inline-block}
-.v2-tg{flex:none;color:var(--mute)!important;padding:7px;border-radius:8px;display:none;place-items:center}
-.v2-hdr:hover .v2-tg,.v2-tg:focus-visible,.v2-side.col .v2-tg{display:grid}
+.v2-tg{flex:none;color:var(--mute)!important;padding:7px;border-radius:8px;display:grid;place-items:center;opacity:0;transition:opacity .12s}
+.v2-hdr:hover .v2-tg,.v2-tg:focus-visible,.v2-side.col .v2-tg{opacity:1}
 .v2-tg:hover{background:var(--hover);color:var(--ink)!important}.v2-tg svg{width:17px;height:17px}
 .v2-pt{font-size:12px;font-weight:700;color:var(--mute);padding:6px 9px 4px}
-.v2-pg{font-size:11.5px;font-weight:700;color:var(--mute);padding:8px 9px 2px}
+.v2-pg{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:600;color:var(--ink3);padding:10px 9px 4px}.v2-pg .v2-logo{border-radius:5px}
+.v2-pin{padding-left:35px!important}
+.v2-pico{width:28px;height:28px;border-radius:8px;background:#F3F1ED;display:grid;place-items:center;color:var(--ink3);flex:none!important}.v2-pico svg{width:15px;height:15px}
+.v2-psrch{display:flex;align-items:center;gap:8px;height:34px;margin:2px 2px 6px;padding:0 10px;border-radius:9px;background:#F5F3F0}.v2-psrch .i{width:14px;height:14px;color:var(--mute)}.v2-psrch input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:13px;color:var(--ink)}
 .v2-popi.on{color:var(--ink)!important;font-weight:600}
-.v2-popi .v2-num{margin-left:auto;font:700 11px 'IBM Plex Mono',ui-monospace,monospace;color:var(--mute);flex:none}
+.v2-popi .v2-num{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--ink3);background:#F3F1ED;border-radius:20px;padding:1px 8px;flex:none}
 .v2-popi .v2-num+.ck{margin-left:6px}.v2-popi span+.ck{margin-left:auto}
-.v2-locs{max-height:min(80vh,560px);overflow-y:auto;right:auto;min-width:232px;width:max-content;max-width:min(360px,calc(100vw - 20px))}
-.v2-locs .v2-popi.on{background:#FFF4DE}
+.v2-locs{max-height:min(80vh,560px);overflow-y:auto;right:auto;min-width:272px;border-radius:14px;padding:6px;box-shadow:0 18px 48px rgba(41,37,36,.16),0 2px 6px rgba(41,37,36,.06);width:max-content;max-width:min(360px,calc(100vw - 20px))}
+.v2-locs .v2-popi.on{background:#FFF6E6}.v2-locs .v2-popi{padding:8px 10px;border-radius:9px}
 .v2-cur{display:flex;align-items:center;gap:10px;padding:8px 9px 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
 .v2-cur>div{min-width:0}.v2-cur b{display:block;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v2-cur small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -730,21 +748,23 @@ const CSS = `
 .v2-sec:hover .i,.v2-sec.shut .i{opacity:.9}.v2-sec.shut .i{transform:rotate(-90deg)}
 .v2-sec em{display:none;font-style:normal;font-size:11px;color:var(--mute);background:var(--hover);border-radius:999px;padding:0 7px}.v2-sec.shut em{display:inline}
 .v2-side.col{width:68px}
-.v2-side.col .v2-hdr{flex-direction:column;padding:12px 6px 4px;gap:6px}.v2-side.col .v2-x,.v2-side.col .v2-ws-t{display:none}
-.v2-side.col .v2-ws{justify-content:center;padding:4px;flex:none}
+.v2-side.col .v2-hdr{align-items:center;padding:12px 6px 4px;gap:6px}.v2-side.col .v2-x,.v2-side.col .v2-ws-t,.v2-side.col .v2-app b,.v2-side.col .v2-app .v2-q,.v2-side.col .v2-ws .ud{display:none}.v2-side.col .v2-app{padding:0}
+.v2-side.col .v2-ws{justify-content:center;padding:4px;flex:none;border-color:transparent;box-shadow:none;background:none}
 .v2-side.col .v2-locs{width:260px;right:auto;left:calc(100% - 4px);top:8px}
 .v2-side.col .v2-srch{justify-content:center;margin:4px 10px 8px;padding:8px}.v2-side.col .v2-srch span,.v2-side.col .v2-srch kbd{display:none}
 .v2-side.col .v2-nav{padding:0 10px 10px}
 .v2-it.v2-ic{justify-content:center;padding:9px}
 .v2-side.col .v2-me{justify-content:center;padding:6px}.v2-side.col .v2-me-t,.v2-side.col .v2-me>.i{display:none}
 .v2-side.col .v2-mepop{width:260px;right:auto;left:calc(100% - 4px);bottom:8px}
-.v2-ws{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:10px;text-align:left}
-.v2-ws:hover{background:var(--hover)}
+.v2-ws{min-width:0;display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:11px;text-align:left;background:#fff;border:1px solid var(--line);box-shadow:0 1px 2px rgba(41,37,36,.05);transition:border-color .12s,box-shadow .12s}
+.v2-ws:hover{border-color:#DDD8D0;box-shadow:0 2px 6px rgba(41,37,36,.07)}.v2-ws[aria-expanded="true"]{border-color:#E8C98F;box-shadow:0 0 0 3px #FFF1D9}
+.v2-ws .ud{width:16px;height:16px;color:var(--mute);flex:none;margin-left:auto}
+.v2-logo-t{display:grid;place-items:center;background:#F3F1ED;color:var(--ink3)}.v2-logo-t svg{width:17px;height:17px}
 .v2-logo{border-radius:9px;object-fit:cover;flex:none}
 .v2-logo-i{display:grid;place-items:center;background:var(--amber);color:#fff;font-weight:800}
 .v2-ws-t{min-width:0;display:flex;flex-direction:column}
-.v2-ws-t b{font-size:15px;font-weight:800;letter-spacing:-.01em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.v2-ws-t small{display:flex;align-items:center;gap:6px;color:var(--ink2);font-size:12.5px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden}
+.v2-ws-t b{font-size:14px;font-weight:600;letter-spacing:-.01em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v2-ws-t small{display:block;color:var(--ink3);font-size:12px;font-weight:400;line-height:1.3;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v2-ws-t small span{overflow:hidden;text-overflow:ellipsis}.v2-ws-t small .i{width:13px;height:13px;color:var(--mute)}
 .v2-dot{width:7px;height:7px;border-radius:50%;background:#16A34A;flex:none}
 .v2-x{display:none;padding:7px;border-radius:8px;color:var(--mute)}.v2-x svg{width:18px;height:18px}
