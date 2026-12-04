@@ -40,10 +40,11 @@ export async function GET(req: NextRequest) {
   const localLng = deliveryCfg.origin?.lng ?? restaurant?.lng ?? null;
   const localAddress = deliveryCfg.originAddress ?? restaurant?.address ?? null;
 
-  // Todos los pedidos activos (no entregados ni cancelados) para posicionarlos
-  // en el mapa: en preparación, listos y en reparto.
+  // Pedidos de DELIVERY activos (no entregados ni cancelados) para posicionarlos en
+  // el mapa: en preparación, listos y en reparto. Los RETIROS NO aplican a esta pantalla
+  // (es seguimiento de reparto): se excluyen con isDelivery=true.
   const orders = await prisma.posOrder.findMany({
-    where: { restaurantId, opsStage: { not: "delivered" }, posStatus: { not: "canceled" } },
+    where: { restaurantId, isDelivery: true, opsStage: { not: "delivered" }, posStatus: { not: "canceled" } },
     orderBy: [{ opsDispatchedAt: "desc" }, { updatedAt: "desc" }],
     include: { assignedDriver: { select: { displayName: true, photoUrl: true } } },
   });
