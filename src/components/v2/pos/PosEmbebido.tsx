@@ -77,7 +77,7 @@ export default function PosEmbebido() {
 const CSS = `
 .pos-embed{
   --bg:#F5F4F1;--surface:#FFFFFF;--sunk:#FAF9F7;--ink:#17160F;--ink-2:#4C4A44;--ink-3:#6B675F;--line:#D8D4CB;--line-strong:#C4BFB4;
-  --amber:#DE7C00;--amber-press:#B86500;--amber-tint:#FBEED6;--amber-tint-2:#FDF7EC;
+  --amber:#FEAC01;--amber-press:#EE9C00;--amber-ink:#A86E00;--amber-tint:#FFF1D1;--amber-tint-2:#FFF8E8;
   --jade:#2F8F6B;--jade-tint:#E7F1EC;--slate:#3B6FB0;--slate-tint:#EAF0F8;
   --r-card:16px;--r-btn:12px;--r-chip:999px;
   --sh-1:0 1px 2px rgba(27,26,23,.04),0 1px 3px rgba(27,26,23,.03);--sh-2:0 2px 4px rgba(27,26,23,.05),0 6px 16px rgba(27,26,23,.06);
@@ -118,18 +118,18 @@ const CSS = `
 .pos-tval:hover{background:#FAF9F7}
 .pos-tval input{width:3ch;border:0;background:transparent;text-align:right;font:800 38px var(--sans);letter-spacing:-.03em;color:var(--ink);padding:0;outline:none;-moz-appearance:textfield;appearance:textfield}
 .pos-tval input::-webkit-outer-spin-button,.pos-tval input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.pos-tval input:focus{color:var(--amber-press)}
+.pos-tval input:focus{color:var(--amber-ink)}
 .pos-tval span{font:600 15px var(--sans);color:var(--ink-3)}
 .pos-tquick{display:flex;gap:6px;justify-content:center;padding:4px 8px 8px}
 .pos-tquick button{height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font:600 12.5px var(--sans);color:var(--ink-2);cursor:pointer}
-.pos-tquick button:hover{border-color:#E9A548;color:var(--amber-press)}
+.pos-tquick button:hover{border-color:#E9A548;color:var(--amber-ink)}
 .pos-tsaved{text-align:center;font-size:12px;color:#15803D;padding:2px 8px 8px;min-height:16px}
 
 /* Buscador · filtros · «Nuevo pedido» en una línea (prototipo .ptools). */
 .pos-embed .pos-ptools{display:flex;align-items:center;gap:8px;margin:0 auto 18px;max-width:640px}
 .pos-embed .pos-psearch{height:40px!important;border-radius:10px!important}
 .pos-embed .pos-picon{width:40px!important;height:40px!important;padding:0!important;border-radius:10px!important;display:grid!important;place-items:center}
-.pos-pnew{display:flex;align-items:center;justify-content:center;gap:6px;flex:none;border:1.5px solid #F2C27A;background:var(--amber-tint-2);color:var(--amber-press);border-radius:10px;padding:0 14px;font:700 14px var(--sans);height:40px;white-space:nowrap;cursor:pointer}
+.pos-pnew{display:flex;align-items:center;justify-content:center;gap:6px;flex:none;border:1.5px solid #FBD786;background:var(--amber-tint-2);color:var(--amber-ink);border-radius:10px;padding:0 14px;font:700 14px var(--sans);height:40px;white-space:nowrap;cursor:pointer}
 .pos-pnew:hover{background:var(--amber-tint)}
 .pos-pnew .lbs{display:none}
 
@@ -152,7 +152,7 @@ const CSS = `
  .pos-embed .pos-ptools{margin-bottom:14px}
  .pos-embed .pos-psearch{height:44px!important}
  .pos-embed .pos-picon{width:44px!important;height:44px!important}
- .pos-pnew{height:44px;padding:0 12px;background:#FBE3B8;border-color:#E9A548;color:#9A5200}
+ .pos-pnew{height:44px;padding:0 12px;background:#FBE3B8;border-color:#E9A548;color:#8A5A00}
  .pos-pnew .pnl{display:none}.pos-pnew .lbs{display:inline}
 }
 `;

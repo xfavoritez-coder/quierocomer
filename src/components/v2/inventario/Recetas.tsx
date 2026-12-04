@@ -667,7 +667,7 @@ function RecetasStyles() {
 .rc2-stat>i{width:8px;height:8px;border-radius:50%;background:#22C55E;box-shadow:0 0 0 3px #DCFCE7;flex:none}
 .rc2-stat.is-off>i{background:var(--amber);box-shadow:0 0 0 3px var(--amber-tint)}
 .rc2-stat>span{flex:1;min-width:0}.rc2-stat b{color:var(--ink)}
-.rc2-lnk{color:var(--amber-press)!important;font-weight:600;text-decoration:underline!important;text-underline-offset:2px;white-space:nowrap}
+.rc2-lnk{color:var(--amber-ink)!important;font-weight:600;text-decoration:underline!important;text-underline-offset:2px;white-space:nowrap}
 .rc2-tabs{display:flex;gap:4px;border-bottom:1px solid var(--pline);margin-bottom:16px;overflow-x:auto;scrollbar-width:none}
 .rc2 .rc2-tabs button{padding:10px 12px;font-weight:600;color:var(--ink3);border-bottom:2px solid transparent!important;margin-bottom:-1px;white-space:nowrap;font-size:14.5px}
 .rc2 .rc2-tabs button.is-on{color:var(--ink);border-bottom-color:var(--amber)!important}
@@ -685,16 +685,16 @@ function RecetasStyles() {
 .rc2-th.is-sm.is-prep::after{right:-3px;bottom:-3px;width:11px;height:11px;box-shadow:0 0 0 2px #fff,inset 0 0 0 3px var(--amber)}
 .rc2-nm{flex:1;min-width:0;display:flex;flex-direction:column}
 .rc2-nm b{font-weight:600;font-size:14.5px}.rc2-nm small{color:var(--ink3);font-size:12.5px;margin-top:1px}
-.rc2-iv{font-style:normal;color:#9A5200;font-weight:600}
+.rc2-iv{font-style:normal;color:#8A5A00;font-weight:600}
 .rc2-cst{width:96px;text-align:right;flex:none;display:flex;flex-direction:column;align-items:flex-end}
 .rc2-cst small{font-size:11.5px;color:var(--ink3)}.rc2-cst b{font:700 13.5px var(--mono);white-space:nowrap}
 .rc2-prow .rc2-cst{width:auto;min-width:70px}
 .rc2-mgc{width:70px;text-align:right;flex:none}
 .rc2-mg{font:700 12px var(--mono);padding:3px 8px;border-radius:99px;display:inline-block}
-.rc2-mg.is-ok{background:#DCFCE7;color:#15803D}.rc2-mg.is-mid{background:var(--amber-tint);color:#9A5200}.rc2-mg.is-low{background:#FEE2E2;color:#B91C1C}
+.rc2-mg.is-ok{background:#DCFCE7;color:#15803D}.rc2-mg.is-mid{background:var(--amber-tint);color:#8A5A00}.rc2-mg.is-low{background:#FEE2E2;color:#B91C1C}
 .rc2-chev{width:16px;height:16px;color:#C9C4B8;flex:none}
 .rc2-tag{flex:none;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:99px;background:#F3F1EC;color:var(--ink2);min-width:68px;text-align:center}
-.rc2-tag.is-plato{background:var(--amber-tint);color:#9A5200}
+.rc2-tag.is-plato{background:var(--amber-tint);color:#8A5A00}
 .rc2-hint{font-size:12.5px;color:var(--ink3);margin:6px 2px 0;line-height:1.5}
 .rc2-ok{padding:22px 16px;text-align:center;display:flex;flex-direction:column;gap:4px}.rc2-ok small{color:var(--ink3)}
 .rc2-dn{color:#B91C1C!important}
@@ -706,7 +706,7 @@ function RecetasStyles() {
 .rc2-st3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .rc2-st3>div{background:#FAF9F7;border:1px solid #EFEDE8;border-radius:12px;padding:10px 12px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 .rc2-st3 small{font-size:12px;font-weight:600;color:var(--ink3)}.rc2-st3 b{font:700 14px var(--mono);white-space:nowrap}
-.rc2-warn{margin-top:10px;background:var(--amber-tint2);border-radius:10px;padding:9px 12px;font-size:13px;color:#7A4100}
+.rc2-warn{margin-top:10px;background:var(--amber-tint2);border-radius:10px;padding:9px 12px;font-size:13px;color:#6B4600}
 .rc2-seg{display:grid;grid-template-columns:repeat(3,1fr);background:#F3F1EC;border-radius:11px;padding:3px;gap:3px}
 .rc2 .rc2-seg button{padding:8px 6px;border-radius:9px;font-weight:600;font-size:13px;color:var(--ink2)}
 .rc2-seg button.is-on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(41,37,36,.12),0 0 0 1px #E7E4DD}
@@ -718,7 +718,7 @@ function RecetasStyles() {
 .rc2-ln{padding:6px 0;border-bottom:1px dashed #EFEDE8}
 .rc2-lnm{min-width:0}.rc2-lnm b{display:block;font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rc2-lnm small{display:block;font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rc2-pk{color:#9A5200;font-weight:600}
+.rc2-pk{color:#8A5A00;font-weight:600}
 .rc2-q{display:flex;align-items:center;border:1px solid var(--pline);border-radius:10px;background:#fff;padding:0 10px 0 0;height:40px}
 .rc2-q input{flex:1;min-width:0;width:100%;border:0;outline:0;background:none;font:600 14px var(--mono);text-align:right;padding:0 6px 0 10px;color:var(--ink)}
 .rc2-q span{font:600 12.5px var(--mono);color:var(--ink3)}

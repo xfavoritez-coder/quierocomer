@@ -958,10 +958,10 @@ export default function PosHomePage() {
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--amber-press)" strokeWidth="2" style={{ flexShrink: 0 }}>
             <rect x="3" y="7" width="18" height="12" rx="2"/><path d="M3 11h18M7 15h3"/>
           </svg>
-          <span style={{ color: 'var(--amber-press)', fontWeight: 700, fontSize: 13, fontFamily: 'var(--sans)' }}>{msg}</span>
+          <span style={{ color: 'var(--amber-ink,var(--amber-press))', fontWeight: 700, fontSize: 13, fontFamily: 'var(--sans)' }}>{msg}</span>
           <button
             onClick={() => openInnerPage('caja')}
-            style={{ border: 'none', background: embedded ? '#DE7C00' : 'var(--amber)', color: '#fff', borderRadius: 8, padding: '6px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--sans)' }}
+            style={{ border: 'none', background: embedded ? '#FEAC01' : 'var(--amber)', color: '#fff', borderRadius: 8, padding: '6px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--sans)' }}
           >
             {cta}
           </button>
@@ -1293,7 +1293,7 @@ export default function PosHomePage() {
                   Sin mesas configuradas.{' '}
                   <button
                     onClick={() => navigate('/pos/config/mesas')}
-                    style={{ color: 'var(--amber-press)', fontWeight: 600, background: 'none', border: 0, cursor: 'pointer', fontSize: 'inherit', fontFamily: 'inherit', padding: 0 }}
+                    style={{ color: 'var(--amber-ink,var(--amber-press))', fontWeight: 600, background: 'none', border: 0, cursor: 'pointer', fontSize: 'inherit', fontFamily: 'inherit', padding: 0 }}
                   >
                     Configurar mesas
                   </button>

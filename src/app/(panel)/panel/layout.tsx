@@ -965,7 +965,7 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
         html.qc-v2 .qcld-v2{display:flex;position:fixed;inset:0;z-index:50;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#F5F4F1;font-family:Inter,system-ui,sans-serif}
         .qcld-q{width:56px;height:56px;object-fit:contain;animation:qcldP 1.6s ease-in-out infinite}
         .qcld-bar{width:120px;height:3px;border-radius:3px;background:#ECEAE5;overflow:hidden}
-        .qcld-bar i{display:block;width:40%;height:100%;border-radius:3px;background:#DE7C00;animation:qcldB 1.2s ease-in-out infinite}
+        .qcld-bar i{display:block;width:40%;height:100%;border-radius:3px;background:#FEAC01;animation:qcldB 1.2s ease-in-out infinite}
         .qcld-v2 p{margin:0;font-size:13.5px;font-weight:500;color:#6B675F}
         @keyframes qcldP{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
         @keyframes qcldB{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}

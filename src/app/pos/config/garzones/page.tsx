@@ -88,7 +88,7 @@ export default function GarzonesConfigPage() {
               {garzones.map(g => (
                 <div key={g.id} style={{ display: 'flex', alignItems: 'center', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 14, padding: '14px 16px', boxShadow: 'var(--sh-1)' }}>
                   <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--amber-tint)', display: 'grid', placeItems: 'center', flexShrink: 0, marginRight: 12 }}>
-                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, fontSize: 13, color: 'var(--amber-press)' }}>
+                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, fontSize: 13, color: 'var(--amber-ink,var(--amber-press))' }}>
                       {g.name.charAt(0).toUpperCase()}
                     </span>
                   </div>

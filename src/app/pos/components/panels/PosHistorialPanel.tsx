@@ -321,7 +321,7 @@ function OrderTimeline({ order }: { order: HistorialOrder }) {
   const steps: Step[] = [
     { label: 'Recibido', ts: order.createdAt, color: 'var(--ink-3)' },
     { label: 'Listo', ts: order.opsReadyForDeliveryAt, color: 'var(--jade)' },
-    ...(isDelivery ? [{ label: 'En camino', ts: order.opsDispatchedAt, color: 'var(--amber)' }] : []),
+    ...(isDelivery ? [{ label: 'En camino', ts: order.opsDispatchedAt, color: 'var(--amber-ink,var(--amber))' }] : []),
     canceled
       ? { label: 'Anulado', ts: order.updatedAt, color: '#ef4444' }
       : { label: isDelivery ? 'Entregado' : 'Completado', ts: order.opsDeliveredAt ?? order.completedAt, color: 'var(--jade)' },
@@ -589,7 +589,7 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
           <div className="pos-empty" style={{ minHeight: 200, gap: 10 }}>
             <p>Ningún pedido coincide con los filtros.</p>
             <button onClick={clearFilters} style={{
-              fontFamily: F, fontSize: '0.82rem', fontWeight: 600, color: 'var(--amber)',
+              fontFamily: F, fontSize: '0.82rem', fontWeight: 600, color: 'var(--amber-ink,var(--amber))',
               background: 'rgba(222,124,0,.10)', border: '1px solid rgba(222,124,0,.38)',
               borderRadius: 20, padding: '6px 14px', cursor: 'pointer',
             }}>Limpiar filtros</button>

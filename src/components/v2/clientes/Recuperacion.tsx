@@ -110,7 +110,7 @@ export default function RecuperacionV2() {
         <Kpis items={[
           { c: "#16a34a", label: "Volvieron", value: k!.volvieron.toLocaleString("es-CL"), sub: `de ${k!.contactados.toLocaleString("es-CL")} contactados${k!.contactados ? ` · ${Math.round((k!.volvieron / k!.contactados) * 100)}%` : ""}` },
           { c: "#7c3aed", label: "Venta recuperada", value: fmt(k!.venta), sub: "en su primer pedido al volver" },
-          { c: "#DE7C00", label: "Cupones usados", value: <>{k!.cuponesUsados.toLocaleString("es-CL")} <span className="kof">de {k!.cuponesEnviados.toLocaleString("es-CL")}</span></>, sub: `cupón de ${pct}%` },
+          { c: "#FEAC01", label: "Cupones usados", value: <>{k!.cuponesUsados.toLocaleString("es-CL")} <span className="kof">de {k!.cuponesEnviados.toLocaleString("es-CL")}</span></>, sub: `cupón de ${pct}%` },
         ]} />
         <div className="cr-flow">
           <span><b>Deja de venir</b><small>{datos.config.diasEncuesta} días, o 2,5 veces lo que tardaba en volver</small></span><i>→</i>

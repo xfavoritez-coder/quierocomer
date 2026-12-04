@@ -617,7 +617,7 @@ function MdStyles() {
     .q-md-hor>div{display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;padding:12px 10px;border-radius:12px;background:#FAF9F7;border:1px solid var(--line);min-width:0}
     .q-md-hor small{font-size:12px;font-weight:700;color:var(--ink2)}.q-md-hor small em{font-style:normal;font-weight:500;color:var(--mute)}
     .q-md-hor img,.q-md-ph{width:56px;height:56px;border-radius:12px;object-fit:cover}
-    .q-md-ph{display:grid;place-items:center;background:var(--amber-tint2);color:#9A5200;font-weight:800}
+    .q-md-ph{display:grid;place-items:center;background:var(--amber-tint2);color:#8A5A00;font-weight:800}
     .q-md-hor b{font-size:13.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
     .q-md-hor span{font-size:12px;color:var(--ink3)}
     .q-md-in{padding:0 18px;gap:20px}.q-md-in>div{min-width:0}

@@ -167,26 +167,26 @@ function Pantalla({ slug, tab, local, items }: { slug: string; tab: number; loca
   // repartidores
   if (tab === 1) return <><div className="vt-x-h">Hola, Pedro</div><div className="vt-x-m">2 pedidos asignados</div><div className="vt-opt"><b>#5553</b> · En camino<br /><small className="vt-x-m">{a.name}{b ? ` + ${b.name}` : ""}</small></div><div className="vt-opt"><b>#5554</b> · Por retirar<br /><small className="vt-x-m">{items[2]?.name || a.name}</small></div><div className="vt-pcta vt-auto">Marcar entregado</div></>;
   if (tab === 2) return <><div className="vt-x-h">Hoy</div>{[["Pedro", 9], ["Camilo", 7], ["Sofía", 5]].map(([n, q]) => <div className="vt-row" key={n}><div><b>{n}</b><small>{q} entregas</small></div><b className="vt-mono">{q} 🛵</b></div>)}<div className="vt-x-m vt-auto">Promedio de entrega: 34 min</div></>;
-  return <><div className="vt-x-h">En vivo</div><div className="vt-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M18 82 C30 60 45 66 55 46 S80 30 82 16" fill="none" stroke="#DE7C00" strokeWidth="2.4" strokeDasharray="4 3" /></svg><span className="vt-pin" style={{ left: "12%", top: "76%" }}><span>🏠</span></span><span className="vt-pin vt-pa" style={{ left: "48%", top: "40%" }}><span>🛵</span></span><span className="vt-pin vt-pw" style={{ left: "76%", top: "9%" }}><span>📍</span></span></div><div className="vt-opt"><b>Pedro</b> · #5553 · llega en 8 min</div></>;
+  return <><div className="vt-x-h">En vivo</div><div className="vt-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M18 82 C30 60 45 66 55 46 S80 30 82 16" fill="none" stroke="#FEAC01" strokeWidth="2.4" strokeDasharray="4 3" /></svg><span className="vt-pin" style={{ left: "12%", top: "76%" }}><span>🏠</span></span><span className="vt-pin vt-pa" style={{ left: "48%", top: "40%" }}><span>🛵</span></span><span className="vt-pin vt-pw" style={{ left: "76%", top: "9%" }}><span>📍</span></span></div><div className="vt-opt"><b>Pedro</b> · #5553 · llega en 8 min</div></>;
 }
 
 export const VITRINA_CSS = `
 .q .vt{max-width:1080px;margin:0 auto}
 .q .vt-hero{text-align:center;padding:22px 8px 0}
-.q .vt-ic{width:66px;height:66px;border-radius:19px;background:linear-gradient(145deg,#F7B13C,#DE7C00);color:#fff;display:grid;place-items:center;margin:0 auto 16px;box-shadow:0 14px 30px -12px rgba(222,124,0,.7)}
+.q .vt-ic{width:66px;height:66px;border-radius:19px;background:linear-gradient(145deg,#FFC23D,#FEAC01);color:#fff;display:grid;place-items:center;margin:0 auto 16px;box-shadow:0 14px 30px -12px rgba(254,172,1,.7)}
 .q .vt-ic svg{width:32px;height:32px;stroke-width:1.8}
 .q .vt-ic-s{width:52px;height:52px;border-radius:15px}.q .vt-ic-s svg{width:26px;height:26px}
 .q .vt-ic-m{width:48px;height:48px;border-radius:14px;margin:0}.q .vt-ic-m svg{width:24px;height:24px}
-.q .vt-eb{font:600 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--amber-press)}
+.q .vt-eb{font:600 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--amber-ink)}
 .q h1.vt-h{font-size:clamp(32px,5vw,56px);font-weight:800;letter-spacing:-.045em;line-height:1.03;margin:10px auto 14px;max-width:780px;color:var(--ink)}
 .q .vt-sub{font-size:clamp(15px,1.7vw,19px);line-height:1.5;color:var(--ink2);max-width:640px;margin:0 auto 24px}
 .q .vt-cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .q .vt-cta a,.q .vt-act-b a{text-decoration:none}
 .q .vt-xl{padding:13px 22px;font-size:15px;border-radius:12px}
 .q .vt-fine{color:var(--mute);font-size:12.5px;margin:12px 0 0}
-.q .vt-ask{margin:0;padding:12px 16px;border-radius:12px;background:var(--amber-tint2);color:#7A4100;font-weight:600}
+.q .vt-ask{margin:0;padding:12px 16px;border-radius:12px;background:var(--amber-tint2);color:#6B4600;font-weight:600}
 .q .vt-enplan{max-width:560px;margin:0 auto;padding:12px 16px;border-radius:12px;background:#ECFDF3;color:#166534;font-weight:500;line-height:1.5}.q .vt-enplan a{color:#166534;font-weight:700}
-.q .vt-stage{position:relative;margin:34px 0 0;border-radius:30px;background:radial-gradient(70% 75% at 50% 22%,#FBEED6 0%,#FDF7EC 48%,#F5F4F1 100%);border:1px solid #F1E4CB;padding:28px 16px 0;overflow:hidden;display:flex;flex-direction:column;align-items:center}
+.q .vt-stage{position:relative;margin:34px 0 0;border-radius:30px;background:radial-gradient(70% 75% at 50% 22%,#FFF1D1 0%,#FFF8E8 48%,#F5F4F1 100%);border:1px solid #F1E4CB;padding:28px 16px 0;overflow:hidden;display:flex;flex-direction:column;align-items:center}
 .q .vt-cap{font-size:13px;color:var(--ink2);margin-bottom:10px;text-align:center}.q .vt-cap b{color:var(--ink)}
 .q .vt-tabs{display:inline-flex;background:#fff;border:1px solid #ECE3D2;border-radius:999px;padding:4px;margin-bottom:22px;gap:2px;flex-wrap:wrap;justify-content:center}
 .q .vt-tabs button{padding:7px 14px;border-radius:999px;font-weight:600;font-size:13px;color:var(--ink2)}
@@ -201,7 +201,7 @@ export const VITRINA_CSS = `
 .q .vt-lg-b{width:100%;height:100%;border-radius:14px;font-size:20px}
 .q .vt-ban{background:#ECFDF3;color:#166534;border-radius:9px;padding:7px 9px;font-weight:600}
 .q .vt-row{display:flex;align-items:center;gap:9px;border-bottom:1px solid #F0EEE9;padding-bottom:9px}
-.q .vt-th{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#FDF1DC,#F7DDB0) center/cover;flex:none}
+.q .vt-th{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#FFF1D1,#F7DDB0) center/cover;flex:none}
 .q .vt-row>div{flex:1;min-width:0}.q .vt-row b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q .vt-row small{color:var(--ink3);font-family:var(--mono)}
 .q .vt-row>span{width:24px;height:24px;border-radius:7px;background:var(--amber);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
 .q .vt-pcta{background:var(--amber);color:#fff;border-radius:12px;text-align:center;padding:10px;font-weight:700;font-size:13px}
@@ -209,24 +209,24 @@ export const VITRINA_CSS = `
 .q .vt-x-h{font-size:19px;font-weight:800;letter-spacing:-.02em}
 .q .vt-x-m{color:var(--ink3);line-height:1.45}
 .q .vt-x-p{font:700 18px var(--mono)}
-.q .vt-img{display:block;height:170px;border-radius:16px;background:linear-gradient(135deg,#FDF1DC,#F7DDB0) center/cover;flex:none}
+.q .vt-img{display:block;height:170px;border-radius:16px;background:linear-gradient(135deg,#FFF1D1,#F7DDB0) center/cover;flex:none}
 .q .vt-opt{border:1px solid #E7E4DD;border-radius:12px;padding:11px;font-weight:600;line-height:1.4}
 .q .vt-star{background:var(--amber-tint2);border-color:#F3DDB0}
 .q .vt-tot{display:flex;justify-content:space-between;font-weight:700;font-size:14px;margin-top:auto}
 .q .vt-tl>div{display:flex;gap:10px;align-items:flex-start;padding-bottom:16px;position:relative}
 .q .vt-tl>div::before{content:'';position:absolute;left:8px;top:18px;bottom:0;border-left:2px solid #E7E4DD}.q .vt-tl>div:last-child::before{display:none}
 .q .vt-tl i{width:18px;height:18px;border-radius:50%;border:2px solid #CFCAC0;background:#fff;flex:none;position:relative;z-index:1}
-.q .vt-tl .vt-ok i{background:#16A34A;border-color:#16A34A}.q .vt-tl .vt-now i{border-color:var(--amber);box-shadow:0 0 0 4px #FBEED6}
+.q .vt-tl .vt-ok i{background:#16A34A;border-color:#16A34A}.q .vt-tl .vt-now i{border-color:var(--amber);box-shadow:0 0 0 4px #FFF1D1}
 .q .vt-tl b{display:block}.q .vt-tl small{color:var(--ink3)}
 .q .vt-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.q .vt-grid>div{border:1px solid #F0EEE9;border-radius:10px;padding:6px;min-width:0}
-.q .vt-gi{display:block;height:70px;border-radius:8px;background:linear-gradient(135deg,#FDF1DC,#F7DDB0) center/cover;margin-bottom:5px}
+.q .vt-gi{display:block;height:70px;border-radius:8px;background:linear-gradient(135deg,#FFF1D1,#F7DDB0) center/cover;margin-bottom:5px}
 .q .vt-grid b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q .vt-grid small{font-family:var(--mono);color:var(--ink3)}
 .q .vt-big{margin:auto 0;display:grid;place-items:center;gap:10px;text-align:center}.q .vt-big>b{font-size:16px;margin-top:18px}
-.q .vt-bell{width:120px;height:120px;border-radius:50%;background:var(--amber);color:#fff;display:grid;place-items:center;font-size:44px;box-shadow:0 0 0 14px #FBEED6,0 0 0 28px #FDF7EC}
+.q .vt-bell{width:120px;height:120px;border-radius:50%;background:var(--amber);color:#fff;display:grid;place-items:center;font-size:44px;box-shadow:0 0 0 14px #FFF1D1,0 0 0 28px #FFF8E8}
 .q .vt-emo{font-size:64px;line-height:1}
 .q .vt-bub{max-width:82%;padding:8px 11px;border-radius:14px;line-height:1.4}.q .vt-in{background:#F1EFEA;align-self:flex-start;border-bottom-left-radius:4px}.q .vt-out{background:#DCF8C6;align-self:flex-end;border-bottom-right-radius:4px}
 .q .vt-card{background:#fff;border:1px solid #E7E4DD}
-.q .vt-home{flex:1;border-radius:18px;background:linear-gradient(160deg,#FDF1DC,#F5D9A8);padding:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-content:start}
+.q .vt-home{flex:1;border-radius:18px;background:linear-gradient(160deg,#FFF1D1,#F5D9A8);padding:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-content:start}
 .q .vt-home>div{aspect-ratio:1;border-radius:14px;background:rgba(255,255,255,.55)}.q .vt-home .vt-mine{background:none;box-shadow:0 6px 14px rgba(120,70,10,.25);border-radius:14px}
 .q .vt-home1{grid-template-columns:1fr}
 .q .vt-push{background:rgba(255,255,255,.95);border-radius:16px;padding:10px 12px;box-shadow:0 10px 24px rgba(0,0,0,.12);display:flex;gap:10px;align-items:flex-start}.q .vt-push .vt-lg{width:30px;height:30px}
@@ -253,7 +253,7 @@ export const VITRINA_CSS = `
 .q .vt-fl{display:inline-flex;align-items:center;gap:8px}.q .vt-fl i{color:var(--mute);font-style:normal}
 .q .vt-fl>span{background:#fff;border:1px solid var(--pline);border-radius:999px;padding:9px 16px;font-weight:600}
 .q .vt-fl>span.vt-hl{background:var(--amber);border-color:var(--amber);color:#fff}
-.q .vt-n{display:block;font:700 30px var(--mono);color:var(--amber);margin-bottom:6px}
+.q .vt-n{display:block;font:700 30px var(--mono);color:var(--amber-ink);margin-bottom:6px}
 .q .vt-end{margin:60px 0 28px;text-align:center;background:#fff;border:1px solid var(--pline);border-radius:28px;padding:44px 20px}
 .q .vt-end h2{font-size:clamp(24px,3.4vw,38px);font-weight:800;letter-spacing:-.035em;margin:0 0 8px;color:var(--ink)}.q .vt-end p{color:var(--ink2);margin:0 0 20px}
 .q .vt-ov{position:fixed;inset:0;background:rgba(23,22,15,.38);z-index:130;display:grid;place-items:center;padding:16px}

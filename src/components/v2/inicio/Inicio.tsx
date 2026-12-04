@@ -5,12 +5,16 @@
 // vs el mismo día de la semana pasada hasta la misma hora). Avisos: /api/panel/inicio.
 // Período: ?periodo=ayer|semana (hoy no se escribe). Ayer se compara con el mismo día de la semana anterior;
 // esta semana (lunes a hoy) con los mismos días de la semana pasada.
+import CargaQC from "@/components/v2/CargaQC";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, Check, MessageCircle, Play, ChevronRight } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
 
 type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; sales: number; orders: number }[]; channels: { name: string; sales: number; orders: number }[]; products: { name: string; qty: number }[]; dineInStats?: { totalOrders: number } };
+// Se marca la primera vez que Inicio termina de cargar en esta pestaña.
+let inicioYaCargo = false;
+
 type Ini = { atencion: { porAceptar: number; garzon: number; mesasLargas: number; stockBajo: number }; pasos: { datos: boolean; productos: boolean; horarios: boolean; pedidoPrueba: boolean }; conVentas: boolean; slug: string | null; dominio?: string | null };
 
 const TZ = "America/Santiago";
@@ -155,6 +159,9 @@ export default function InicioV2() {
     return () => { vivo = false; };
   }, [rid, periodo]);
 
+  const listo = !!(ini && hoy);
+  useEffect(() => { if (listo) inicioYaCargo = true; }, [listo]);
+  const yaCargo = inicioYaCargo;
   const h = new Date().getHours();
   const saludo = h < 12 ? "Buenos días" : h < 20 ? "Buenas tardes" : "Buenas noches";
   const nombre = (session?.name || "").split(" ")[0];
@@ -166,6 +173,9 @@ export default function InicioV2() {
   ] : [];
 
   if (session && !rid) return <div className="q"><V2Styles /><h1 className="q-h1">Inicio</h1><p className="q-lead">Elige un local en el selector de arriba para ver su resumen.</p></div>;
+  // Primera carga después de entrar: sigue la pantalla de carga de QuieroComer (sin skeleton entremedio).
+  // Si después se vuelve a Inicio o se cambia de local, ahí sí el skeleton (no tapa el menú).
+  if ((!ini || !hoy) && !yaCargo) return <CargaQC />;
   if (!ini || !hoy) return <div className="q"><V2Styles /><Styles /><div className="q-skel" style={{ height: 70, width: 320 }} /><div className="q-kc">{[0, 1, 2, 3].map((i) => <div key={i} className="q-skel" style={{ height: 96 }} />)}</div><div className="q-skel" style={{ height: 260 }} /></div>;
 
   // ── Cuenta recién creada ──
@@ -199,7 +209,7 @@ export default function InicioV2() {
           <div className="q-ejh"><span className="q-ejt">Ejemplo</span><b>Tu negocio de un vistazo</b><small>Así se verá tu Inicio cuando empieces a vender</small></div>
           <Kpis items={[
             { label: "Ventas de hoy", value: fmt(1284500), d: <Delta v={12} vs="vs la semana pasada" />, c: "#16a34a" },
-            { label: "Pedidos", value: 86, d: <Delta v={8} unit=" pedidos" />, c: "#DE7C00" },
+            { label: "Pedidos", value: 86, d: <Delta v={8} unit=" pedidos" />, c: "#FEAC01" },
             { label: "Ticket promedio", value: fmt(14935), d: <Delta v={-3} />, c: "#3b82f6" },
             { label: "Mesas atendidas", value: 31, d: <em className="q-kd">hoy</em>, c: "#8b5cf6" },
           ]} />
@@ -229,7 +239,7 @@ export default function InicioV2() {
   const sinVentasHoy = periodo === "hoy" && !hoy.ordersCount;
   const a = ini.atencion;
   const att: [string, string, string, string][] = [
-    ...(a.porAceptar ? [["#DE7C00", `${a.porAceptar} ${a.porAceptar === 1 ? "pedido online por aceptar" : "pedidos online por aceptar"}`, "/panel/punto-de-venta?vista=pedidos", "Ir al POS"] as [string, string, string, string]] : []),
+    ...(a.porAceptar ? [["#FEAC01", `${a.porAceptar} ${a.porAceptar === 1 ? "pedido online por aceptar" : "pedidos online por aceptar"}`, "/panel/punto-de-venta?vista=pedidos", "Ir al POS"] as [string, string, string, string]] : []),
     ...(a.garzon ? [["#DC2626", `${a.garzon} ${a.garzon === 1 ? "mesa llamó al garzón" : "mesas llamaron al garzón"}`, "/panel/garzon", "Ver"] as [string, string, string, string]] : []),
     ...(caja === false ? [["#DC2626", "La caja de hoy no está abierta", "/panel/caja-y-turnos", "Abrir caja"] as [string, string, string, string]] : []),
     ...(a.stockBajo && rest?.bodegaEnabled ? [["#DC2626", `${a.stockBajo} ${a.stockBajo === 1 ? "insumo llegó" : "insumos llegaron"} al mínimo`, "/panel/bodega/por-comprar", "Ver"] as [string, string, string, string]] : []),
@@ -261,7 +271,7 @@ export default function InicioV2() {
       <div className={cargando ? "q-dim" : undefined}>
       <Kpis items={[
         { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} />, c: "#16a34a" },
-        { label: "Pedidos", value: hoy.ordersCount, d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} /> : <Delta v={null} />, c: "#DE7C00" },
+        { label: "Pedidos", value: hoy.ordersCount, d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} /> : <Delta v={null} />, c: "#FEAC01" },
         { label: "Ticket promedio", value: fmt(tk), d: <Delta v={ant ? pct(tk, tkA) : null} />, c: "#3b82f6" },
         { label: "Mesas atendidas", value: hoy.dineInStats?.totalOrders ?? 0, d: <em className="q-kd">{P.corto}</em>, c: "#8b5cf6" },
       ]} />
@@ -301,20 +311,20 @@ function Styles() {
     .q-bgrid>div{position:absolute;left:0;right:0;border-top:1px solid #F3F1EC}.q-bgrid span{position:absolute;left:-40px;top:-8px;width:32px;text-align:right;font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums}
     .q-bcols{position:absolute;inset:0;display:grid;gap:4px}
     .q-bcol{position:relative;display:flex;align-items:flex-end;justify-content:center;outline:none}
-    .q-bcol i{display:block;width:70%;max-width:26px;background:#E8A03D;border-radius:4px 4px 0 0;min-height:2px}
-    .q-bcol:hover i,.q-bcol:focus i{background:#DE7C00}
+    .q-bcol i{display:block;width:70%;max-width:26px;background:#FEAC01;border-radius:4px 4px 0 0;min-height:2px}
+    .q-bcol:hover i,.q-bcol:focus i{background:#FEAC01}
     .q-bnd{color:#D6D3CD;font-size:12px;line-height:1}
-    .q-bcol em{position:absolute;top:100%;left:0;right:0;text-align:center;font-style:normal;font-size:11px;color:var(--ink3);margin-top:6px;line-height:1.2}.q-bcol em b{color:#9A5200;font-weight:700}
+    .q-bcol em{position:absolute;top:100%;left:0;right:0;text-align:center;font-style:normal;font-size:11px;color:var(--ink3);margin-top:6px;line-height:1.2}.q-bcol em b{color:#8A5A00;font-weight:700}
     .q-btip{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#57534E;color:#fff;font-size:12px;padding:7px 10px;border-radius:8px;white-space:nowrap;z-index:3;pointer-events:none}
     .q-bcol:hover .q-btip,.q-bcol:focus .q-btip{display:block}.q-bcol .q-btip{bottom:auto;top:-10px;transform:translate(-50%,-100%)}
     .q-ar{display:flex;align-items:center;gap:10px;padding:10px 18px;border-top:1px solid #F3F1EC;font-size:13.5px}.q-ar:first-of-type{border-top:0}
     .q-ar i{width:8px;height:8px;border-radius:50%;flex:none}.q-ar span{flex:1;min-width:0}.q-sm{padding:6px 11px;font-size:12.5px}
     .q-att{padding-bottom:6px}
     .q-chb{padding:0 18px 14px}.q-chb>div{display:grid;grid-template-columns:140px 1fr 96px;align-items:center;gap:12px;padding:6px 0;font-size:13.5px}
-    .q-tr{height:10px;background:#F3F1EC;border-radius:9px;overflow:hidden}.q-tr i{display:block;height:100%;background:#E8A03D;border-radius:0 4px 4px 0}
+    .q-tr{height:10px;background:#F3F1EC;border-radius:9px;overflow:hidden}.q-tr i{display:block;height:100%;background:#FEAC01;border-radius:0 4px 4px 0}
     .q-v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
     .q-tp{display:flex;align-items:center;gap:10px;padding:8px 18px;border-top:1px solid #F3F1EC;font-size:13.5px}.q-eb+.q-tp{border-top:0}
-    .q-n{width:22px;height:22px;border-radius:50%;background:var(--amber-tint);color:#9A5200;font-size:12px;font-weight:700;display:grid;place-items:center;flex:none}
+    .q-n{width:22px;height:22px;border-radius:50%;background:var(--amber-tint);color:#8A5A00;font-size:12px;font-weight:700;display:grid;place-items:center;flex:none}
     .q-tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q-tp b{font-variant-numeric:tabular-nums}
     .q-eb2{font-size:13px;font-weight:700;color:var(--ink2);margin:18px 2px 8px}
     .q-lnk{display:grid;gap:8px;padding:0 18px 16px}.q-lnkr{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));padding:0}
@@ -325,18 +335,18 @@ function Styles() {
     .q-segp button{border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink3);padding:6px 14px;border-radius:8px;cursor:pointer;white-space:nowrap}
     .q-segp button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(23,22,15,.08),0 0 0 1px var(--line)}
     .q-segp button:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
-    .q-per-n{font-size:13px;color:var(--ink3)}.q-per-n button{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--amber-press,#B86500);cursor:pointer}
-    .q .q-per-r{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--amber-press,#B86500);text-decoration:none;white-space:nowrap}.q-per-r svg{width:15px;height:15px}
+    .q-per-n{font-size:13px;color:var(--ink3)}.q-per-n button{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--amber-ink);cursor:pointer}
+    .q .q-per-r{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--amber-ink);text-decoration:none;white-space:nowrap}.q-per-r svg{width:15px;height:15px}
     .q-dim{opacity:.5;transition:opacity .15s}
     @media(max-width:700px){.q-per{gap:8px}.q-segp{width:100%}.q-segp button{flex:1}.q .q-per-r{margin-left:0}}
-    .q .q-fal{border:0;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:4px;margin-top:10px;padding:7px 12px;border-radius:999px;background:var(--amber-tint);color:#9A5200;font-size:13px;font-weight:600;text-decoration:none}.q .q-fal svg{width:15px;height:15px;transition:transform .15s}
+    .q .q-fal{border:0;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:4px;margin-top:10px;padding:7px 12px;border-radius:999px;background:var(--amber-tint);color:#8A5A00;font-size:13px;font-weight:600;text-decoration:none}.q .q-fal svg{width:15px;height:15px;transition:transform .15s}
     .q-mo{display:none}.q-dk{display:block}.q-dk .q-box{height:100%}
     .q-wel{display:flex;align-items:center;gap:18px;margin-bottom:14px}.q-wel h1{font-size:26px;font-weight:700;margin:6px 0 2px;letter-spacing:-.02em}
     .q-okp{display:inline-block;padding:4px 10px;border-radius:999px;background:#DCFCE7;color:#15803d;font-size:12px;font-weight:700}
-    .q-ring{--p:0;width:84px;height:84px;border-radius:50%;flex:none;background:conic-gradient(#E8A03D calc(var(--p)*1%),#F3F1EC 0);display:grid;place-items:center}
+    .q-ring{--p:0;width:84px;height:84px;border-radius:50%;flex:none;background:conic-gradient(#FEAC01 calc(var(--p)*1%),#F3F1EC 0);display:grid;place-items:center}
     .q-ring span{width:66px;height:66px;border-radius:50%;background:#fff;display:grid;place-items:center;align-content:center;font-weight:700;font-size:18px;line-height:1}.q-ring small{display:block;font-size:11px;color:var(--ink3);font-weight:600;margin-top:2px}
-    .q-tour{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:14px;background:#fff;border:1px solid #F0C37C;border-radius:14px;color:var(--ink);text-decoration:none;max-width:520px}
-    .q-tpl{width:36px;height:36px;border-radius:50%;background:#DE7C00;display:grid;place-items:center;flex:none}.q-tpl svg{width:16px;height:16px;color:#fff;fill:#fff}
+    .q-tour{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:14px;background:#fff;border:1px solid #FBD786;border-radius:14px;color:var(--ink);text-decoration:none;max-width:520px}
+    .q-tpl{width:36px;height:36px;border-radius:50%;background:#FEAC01;display:grid;place-items:center;flex:none}.q-tpl svg{width:16px;height:16px;color:#fff;fill:#fff}
     .q-tour>span:nth-child(2){flex:1;min-width:0}.q-tour b{display:block;font-size:14px}.q-tour small{color:var(--ink3);font-size:12.5px}.q-tch{width:18px;height:18px;color:var(--ink3);flex:none}
     .q-st{display:flex;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid #F3F1EC}.q-eb+.q-st{border-top:0}
     .q-sc{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--pline);display:grid;place-items:center;font-size:12.5px;font-weight:700;color:var(--ink3);flex:none}

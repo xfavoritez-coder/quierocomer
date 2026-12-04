@@ -114,7 +114,7 @@ export default function TestSeedPage() {
           {tables.length === 0 ? (
             <p style={{ fontSize: 13, color: 'var(--ink-3)', marginBottom: 20 }}>
               No hay mesas. Configúralas en{' '}
-              <button onClick={() => navigate('/pos/config/mesas')} style={{ color: 'var(--amber-press)', fontWeight: 600, background: 'none', border: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit', padding: 0 }}>
+              <button onClick={() => navigate('/pos/config/mesas')} style={{ color: 'var(--amber-ink,var(--amber-press))', fontWeight: 600, background: 'none', border: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit', padding: 0 }}>
                 Configurar mesas →
               </button>
             </p>
@@ -123,7 +123,7 @@ export default function TestSeedPage() {
               {tables.slice(0, 6).map((t, i) => (
                 <div key={t.id} style={row}>
                   <span>{t.label ?? `Mesa ${t.number}`}</span>
-                  {i < 3 && <span style={{ fontSize: 12, color: 'var(--amber-press)', fontWeight: 600 }}>← se abrirá ({FAKE_MESAS[i].covers} pax · {FAKE_MESAS[i].garzon})</span>}
+                  {i < 3 && <span style={{ fontSize: 12, color: 'var(--amber-ink,var(--amber-press))', fontWeight: 600 }}>← se abrirá ({FAKE_MESAS[i].covers} pax · {FAKE_MESAS[i].garzon})</span>}
                 </div>
               ))}
               {tables.length > 6 && <div style={{ ...row, borderBottom: 0, color: 'var(--ink-3)', fontSize: 12 }}>+{tables.length - 6} más…</div>}

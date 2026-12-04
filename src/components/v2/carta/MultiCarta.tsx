@@ -182,21 +182,21 @@ function Estilos() {
     .mu-img{width:40px;height:40px;border-radius:10px;overflow:hidden;flex:none;background:#F4F3F0;display:grid;place-items:center}
     .mu-img.grande{width:64px;height:64px;border-radius:12px}
     .mu-img img,.mu-bt-i img{width:100%;height:100%;object-fit:cover;display:block}
-    .mu-img.ini,.mu-bt-i.ini{background:#FDF3E1;color:#9A5200;font-weight:800}
+    .mu-img.ini,.mu-bt-i.ini{background:#FFF1D1;color:#8A5A00;font-weight:800}
     .mu-tx{flex:1;min-width:0;display:flex;flex-direction:column}.mu-tx b{font-size:15px}.mu-tx small{color:var(--ink3);font-size:13px}
     .mu-nota{font-size:12.5px;color:var(--ink3);margin:12px 0 0}
     .mu-der{display:flex;flex-direction:column;align-items:center;gap:8px;position:sticky;top:16px}
     .mu-eb{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
     .mu-cel{width:100%;border:8px solid #57534E;border-radius:30px;background:#F7F6F3;padding:22px 14px 26px;min-height:360px}
     .mu-pant{display:flex;flex-direction:column;align-items:center;gap:8px}
-    .mu-logo{width:56px;height:56px;border-radius:14px;object-fit:cover}.mu-logo.ini{display:grid;place-items:center;background:#DE7C00;color:#fff;font-weight:800;font-size:17px}
+    .mu-logo{width:56px;height:56px;border-radius:14px;object-fit:cover}.mu-logo.ini{display:grid;place-items:center;background:#FEAC01;color:#fff;font-weight:800;font-size:17px}
     .mu-pant p{margin:2px 0 6px;font-size:12.5px;color:var(--ink2)}
     .mu-bt{display:flex;align-items:center;gap:10px;width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
     .mu-bt-i{width:28px;height:28px;border-radius:8px;overflow:hidden;flex:none;display:grid;place-items:center;font-size:12px}.mu-bt b{font-size:14px}
     .mu-apag{font-size:12px;color:var(--ink3);text-align:center}
     .mu-imgr{display:flex;align-items:center;gap:14px}.mu-imgtx{display:flex;flex-direction:column;gap:8px}.mu-imgr small{color:var(--ink3);font-size:12.5px}
     .mu-cat{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #F3F1EC;cursor:pointer}
-    .mu-cat input{width:17px;height:17px;accent-color:#DE7C00;flex:none}.mu-cat span{display:flex;flex-direction:column}.mu-cat small{color:var(--ink3);font-size:12.5px}
+    .mu-cat input{width:17px;height:17px;accent-color:#FEAC01;flex:none}.mu-cat span{display:flex;flex-direction:column}.mu-cat small{color:var(--ink3);font-size:12.5px}
     @media(max-width:900px){.mu-cols{grid-template-columns:1fr}.mu-der{position:static;max-width:320px;margin:0 auto;width:100%}}
   `}</style>;
 }

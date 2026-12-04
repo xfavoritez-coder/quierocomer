@@ -1516,7 +1516,7 @@ export function OrderDetailPanel({
               style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%',
                 padding: '10px 14px', borderRadius: 10, border: '1.5px solid var(--amber)',
-                background: 'none', color: 'var(--amber)',
+                background: 'none', color: 'var(--amber-ink,var(--amber))',
                 cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 13, fontWeight: 700,
               }}
             >
@@ -2430,7 +2430,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
                 <span className="pnl">{newOrderLabel}</span><span className="lbs">Nuevo</span>
               </button>
             ) : (
-            <button onClick={() => { if (!cajaOpen) { navigate('/pos/caja'); return } if (onNewOrder) onNewOrder(); else navigate('/pos/tomar-pedido') }} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, border: '1.5px solid var(--amber)', background: 'var(--amber-tint)', color: 'var(--amber-press)', borderRadius: 9, padding: '7px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--sans)', flexShrink: 0 }}>
+            <button onClick={() => { if (!cajaOpen) { navigate('/pos/caja'); return } if (onNewOrder) onNewOrder(); else navigate('/pos/tomar-pedido') }} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, border: '1.5px solid var(--amber)', background: 'var(--amber-tint)', color: 'var(--amber-ink,var(--amber-press))', borderRadius: 9, padding: '7px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--sans)', flexShrink: 0 }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
               {newOrderLabel}
             </button>
@@ -2916,7 +2916,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
             ))}
             <div style={{ ...row, padding: '2px 2px 0' }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: remaining > 0 ? 'var(--amber-press)' : '#16a34a' }}>{remaining > 0 ? 'Restante' : 'Cubierto ✓'}</span>
-              {remaining > 0 && <span style={{ ...num, fontWeight: 800, fontSize: 15, color: 'var(--amber-press)' }}>{clp(remaining)}</span>}
+              {remaining > 0 && <span style={{ ...num, fontWeight: 800, fontSize: 15, color: 'var(--amber-ink,var(--amber-press))' }}>{clp(remaining)}</span>}
             </div>
           </div>
         )}
@@ -2956,7 +2956,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
             </div>
 
             {canSplit && (
-              <button onClick={addPart} style={{ width: '100%', padding: '9px', borderRadius: 9, border: '1px dashed var(--amber)', background: 'var(--amber-tint)', color: 'var(--amber-press)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'var(--sans)', marginBottom: 6 }}>
+              <button onClick={addPart} style={{ width: '100%', padding: '9px', borderRadius: 9, border: '1px dashed var(--amber)', background: 'var(--amber-tint)', color: 'var(--amber-ink,var(--amber-press))', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'var(--sans)', marginBottom: 6 }}>
                 + Agregar pago parcial ({clp(curAmountNum)}) · falta {clp(remaining - pendingApplied)}
               </button>
             )}
@@ -2966,7 +2966,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
         {totalChange > 0 && (
           <div style={{ ...row, marginBottom: 4 }}>
             <span style={{ color: 'var(--ink-2)', fontSize: 14 }}>Vuelto</span>
-            <span style={{ ...num, fontWeight: 700, fontSize: 18, color: 'var(--amber-press)' }}>{clp(totalChange)}</span>
+            <span style={{ ...num, fontWeight: 700, fontSize: 18, color: 'var(--amber-ink,var(--amber-press))' }}>{clp(totalChange)}</span>
           </div>
         )}
 

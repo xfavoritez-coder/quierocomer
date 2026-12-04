@@ -117,7 +117,7 @@ export function CompraStyles() {
     .q-frow>input:focus,.q-frow>select:focus{border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-tint2)}
     .q-tgs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
     .q-tgs button{padding:7px 12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff;font-weight:600;font-size:13px;color:var(--ink2)}
-    .q-tgs button.on{background:var(--amber-tint);box-shadow:inset 0 0 0 1px #F0C37C;color:#9A5200}
+    .q-tgs button.on{background:var(--amber-tint);box-shadow:inset 0 0 0 1px #FBD786;color:#8A5A00}
     .q-clab{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
     .q-cfoto{display:flex;align-items:center;gap:10px;border:1.5px dashed #D6D3CD;border-radius:12px;padding:10px 12px;background:#FAF9F7}
     .q-cfoto.has{border-style:solid;border-color:var(--line);background:#fff}

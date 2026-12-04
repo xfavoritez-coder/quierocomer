@@ -84,7 +84,7 @@ export default function ImportarCarta({ open, onClose, restaurantId, productos, 
       footer={<><Btn onClick={onClose} disabled={!!paso}>Cancelar</Btn><Btn kind="pri" disabled={!listo || !!paso} onClick={importar}>{paso ? "Importando…" : "Importar carta"}</Btn></>}>
       <style>{`.ic-ay{margin:0 0 14px;color:var(--ink3);font-size:13.5px;line-height:1.5}
 .q button.ic-drop{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;padding:26px 16px;border:1.5px dashed var(--pline);border-radius:14px;background:#FAF9F7;cursor:pointer;font:inherit;color:var(--ink2);text-align:center}
-.q button.ic-drop:hover{border-color:#DE7C00}.ic-drop svg{width:22px;height:22px;color:#DE7C00}.ic-drop b{font-weight:600;color:var(--ink)}.ic-drop small{color:var(--ink3);font-size:12.5px}
+.q button.ic-drop:hover{border-color:#FEAC01}.ic-drop svg{width:22px;height:22px;color:#A86E00}.ic-drop b{font-weight:600;color:var(--ink)}.ic-drop small{color:var(--ink3);font-size:12.5px}
 .ic-fs{margin:10px 0 0;padding:0;list-style:none;font-size:13px;color:var(--ink2)}.ic-fs li{padding:3px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .q .ic-p input[type=url]{width:100%;border:1px solid var(--pline);border-radius:10px;padding:9px 12px;font:inherit;font-size:14px;background:#fff;color:var(--ink);box-sizing:border-box}
 .ic-av{margin:16px 0 0;padding:12px 14px;border:1px solid #F5C9A0;background:#FFF8F0;border-radius:12px;font-size:13.5px;line-height:1.5;color:var(--ink2)}

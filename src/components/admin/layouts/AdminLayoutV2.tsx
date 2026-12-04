@@ -654,7 +654,8 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
         <header className="v2-top">
           <button className="v2-burger" onClick={() => setMob(true)} aria-label="Abrir menú"><MenuIcon /></button>
           <div className="v2-crumb">
-            {activeGroup && activeGroup.items.length > 1 && activeItem
+            {/* Pantalla principal de un grupo «main» (Mi carta, Clientes…): solo el nombre del grupo, sin «› Productos». */}
+            {activeGroup && activeGroup.items.length > 1 && activeItem && !(activeGroup.main && activeItem.href === activeGroup.items[0].href)
               ? <><span>{activeGroup.label}</span><ChevronRight className="i" /><b>{activeItem.label}</b></>
               : <b>{activeGroup?.label || LABELS[pathname.slice(basePath.length)] || "Inicio"}</b>}
           </div>
@@ -716,7 +717,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
 }
 
 const CSS = `
-.v2{--amber:#DE7C00;--amber-press:#B86500;--amber-tint:#FBEED6;--amber-tint2:#FDF7EC;--bg:#F5F4F1;--side:#fff;--line:#ECEAE5;--hover:#F4F3F0;--ink:#17160F;--ink2:#4C4A44;--ink3:#6B675F;--mute:#9a968d;--dark:#57534E;
+.v2{--amber:#FEAC01;--amber-press:#EE9C00;--amber-ink:#A86E00;--amber-tint:#FFF1D1;--amber-tint2:#FFF8E8;--bg:#F5F4F1;--side:#fff;--line:#ECEAE5;--hover:#F4F3F0;--ink:#17160F;--ink2:#4C4A44;--ink3:#6B675F;--mute:#9a968d;--dark:#57534E;
  display:flex;min-height:100vh;background:var(--bg);color:var(--ink);font-family:Inter,var(--font-body),system-ui,sans-serif;font-size:14px}
 .v2 button:where(:not(.pos-embed *)){font:inherit;background:none;border:0;cursor:pointer;color:inherit}
 .v2 a:where(:not(.pos-embed *)){color:inherit;text-decoration:none}
@@ -746,7 +747,7 @@ const CSS = `
 .v2-cur small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v2-cur small:last-child{white-space:normal}
 .v2-porsuc{max-width:460px;margin:8vh auto 0;text-align:center;padding:0 4px}
-.v2-porsuc-i{width:48px;height:48px;border-radius:14px;background:var(--amber-tint2);color:var(--amber-press);display:inline-grid;place-items:center;margin-bottom:14px}
+.v2-porsuc-i{width:48px;height:48px;border-radius:14px;background:var(--amber-tint2);color:var(--amber-ink);display:inline-grid;place-items:center;margin-bottom:14px}
 .v2-porsuc-i svg{width:22px;height:22px}
 .v2-porsuc h2{font-size:19px;font-weight:800;letter-spacing:-.01em;margin:0 0 6px;color:var(--ink)}
 .v2-porsuc p{margin:0 0 18px;color:var(--ink2);font-size:14px;line-height:1.5}.v2-porsuc p b{color:var(--ink)}
@@ -812,7 +813,7 @@ const CSS = `
 .v2-pos .v2-content{padding:0;max-width:none;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .v2-pos .v2-content>.v2-legacy{flex:1;min-height:0;display:flex;flex-direction:column}
 .v2-foco .v2-side{display:none}
-.v2-act{margin-left:auto;font:600 10.5px Inter,system-ui,sans-serif;color:var(--amber-press);background:var(--amber-tint2);border:1px solid #F3DDB0;border-radius:999px;padding:1px 7px;flex:none}
+.v2-act{margin-left:auto;font:600 10.5px Inter,system-ui,sans-serif;color:var(--amber-ink);background:var(--amber-tint2);border:1px solid #F3DDB0;border-radius:999px;padding:1px 7px;flex:none}
 .v2-sub{margin:2px 0 4px 18px;border-left:1px solid var(--line);padding-left:8px;display:flex;flex-direction:column;gap:1px}
 .v2-sub .v2-it{padding:6px 9px;font-size:13.5px}
 .v2-sub .v2-it.on::before{content:"";position:absolute;left:-9px;top:7px;bottom:7px;width:2px;border-radius:2px;background:var(--amber)}

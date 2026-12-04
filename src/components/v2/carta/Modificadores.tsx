@@ -365,7 +365,7 @@ function Estilos() {
     .mo-card:hover{border-color:#D6D3CD}
     .mo-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mo-t b{font-size:15.5px}
     .mo-t em{font:600 10px var(--mono);font-style:normal;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px}
-    .mo-obl{background:#FDF3E1;color:#9A5200;border:1px solid #F5D9A8}.mo-opc{background:#F1EFEA;color:var(--dark);border:1px solid #E7E4DD}
+    .mo-obl{background:#FFF1D1;color:#8A5A00;border:1px solid #F5D9A8}.mo-opc{background:#F1EFEA;color:var(--dark);border:1px solid #E7E4DD}
     .mo-s{color:var(--ink3);font-size:13px}
     .mo-pills{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
     .mo-pills span{background:#F4F3F0;border-radius:8px;padding:5px 9px;font-size:13px;color:var(--ink)}
@@ -401,7 +401,7 @@ function Estilos() {
     .mo-ic{width:18px;height:18px;color:var(--ink3)}
     .mo-tsr{border:1px solid var(--pline);border-radius:10px}
     .mo-ti{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #F3F1EC;cursor:pointer}
-    .mo-ti input{width:17px;height:17px;accent-color:#DE7C00;flex:none}
+    .mo-ti input{width:17px;height:17px;accent-color:#FEAC01;flex:none}
     .mo-ti span{flex:1;min-width:0;display:flex;flex-direction:column}.mo-ti small{color:var(--ink3);font-size:12.5px}
     .mo-ti em{font-style:normal;font:600 12.5px var(--mono);color:var(--ink2)}
     @media(max-width:760px){.mo-grid{grid-template-columns:1fr}.mo-oh,.mo-or{grid-template-columns:16px 1fr 96px 40px 20px;gap:6px}}

@@ -279,7 +279,7 @@ function Estilos() {
     .of-fil{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
     .q .of-fil button{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;border:1px solid transparent;font-size:13.5px;font-weight:600;color:var(--ink2)}
     .q .of-fil button small{font:500 11px var(--mono);color:var(--mute)}
-    .q .of-fil button.is-on{border-color:#F5C27A;background:#fff;color:#B45309}.q .of-fil button.is-on small{color:#B45309}
+    .q .of-fil button.is-on{border-color:#FBD786;background:#fff;color:#B45309}.q .of-fil button.is-on small{color:#B45309}
     .of-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}
     .of-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;cursor:pointer}
     .of-card:hover{border-color:#D6D3CD}.of-card.off .of-top{opacity:.55}
@@ -287,7 +287,7 @@ function Estilos() {
     .of-mini{width:60px;height:60px;border-radius:12px;overflow:hidden;flex:none;display:flex;background:#F4F3F0}
     .of-mini.chica{width:68px;height:68px}
     .of-mini img{width:100%;height:100%;object-fit:cover;display:block}.of-mini.dos img{width:50%}.of-mini.dos img+img{border-left:2px solid #fff}
-    .of-mini.vacia{background:#FDF3E1;color:#B45309;align-items:center;justify-content:center}.of-mini.vacia svg{width:22px;height:22px}
+    .of-mini.vacia{background:#FFF1D1;color:#B45309;align-items:center;justify-content:center}.of-mini.vacia svg{width:22px;height:22px}
     .of-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.of-tx b{font-size:15.5px}.of-tx small{color:var(--ink3);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .of-pr{display:flex;align-items:baseline;gap:8px;margin-top:6px;flex-wrap:wrap}.of-pr strong{font:700 16px var(--mono)}.of-pr s{color:var(--mute);font-size:13px}
     .of-pr em,.of-ah em{font-style:normal;font:700 11.5px var(--mono);color:#15803D;background:#ECFDF3;padding:2px 7px;border-radius:999px}
@@ -308,7 +308,7 @@ function Estilos() {
     .of-img img{width:64px;height:64px;border-radius:8px;object-fit:cover}.of-img>span{flex:1;display:flex;flex-direction:column}.of-img small{color:var(--ink3);font-size:12.5px}
     .of-prev{display:flex;gap:14px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px}
     .of-pv{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-    .of-pv>em{align-self:flex-start;font:700 10px var(--mono);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:#9A5200;background:#FDF3E1;padding:2px 7px;border-radius:6px;margin-bottom:2px}
+    .of-pv>em{align-self:flex-start;font:700 10px var(--mono);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:#8A5A00;background:#FFF1D1;padding:2px 7px;border-radius:6px;margin-bottom:2px}
     .of-prev b{font-size:15px}.of-prev small{color:var(--ink3);font-size:13px}
     .of-copia{white-space:pre-wrap;font:12.5px var(--mono);margin:10px 0 0;color:#15803D}.of-copia.mal{color:#B91C1C}
     @media(max-width:760px){.of-grid{grid-template-columns:1fr}.of-tipos{grid-template-columns:1fr}}

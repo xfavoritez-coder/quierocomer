@@ -354,7 +354,7 @@ export default function RecuperacionSection({ restaurantId, onSelectClient }: { 
           </div>
           {/* Indicador de ritmo: el cron envía hasta ~480/día, no los 50 que se listan. */}
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12, padding: '9px 11px', borderRadius: 10, background: 'var(--amber-tint-2)', border: '1px solid var(--amber-tint)' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 7, background: 'var(--surface)', border: '1px solid var(--amber-tint)', fontFamily: F, fontSize: '0.74rem', fontWeight: 800, color: 'var(--amber-press)' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 7, background: 'var(--surface)', border: '1px solid var(--amber-tint)', fontFamily: F, fontSize: '0.74rem', fontWeight: 800, color: 'var(--amber-ink,var(--amber-press))' }}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>
               ~{DAILY_SEND_CAP} correos/día
             </span>

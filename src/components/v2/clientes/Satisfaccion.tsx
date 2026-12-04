@@ -313,7 +313,7 @@ function Resenas({ d, rid, say, onChange }: { d: Datos; rid: string; say: (t: st
     {modo === "private" && (<>
       <Kpis items={[
         { c: "#F59E0B", label: "Nota promedio", value: r.promedio != null ? `★ ${n1(r.promedio)}` : "—", sub: `${r.delMes.toLocaleString("es-CL")} ${r.delMes === 1 ? "reseña" : "reseñas"} este mes` },
-        { c: "#DE7C00", label: "Sin leer", value: r.sinLeer.toLocaleString("es-CL"), sub: "llegaron por la carta" },
+        { c: "#FEAC01", label: "Sin leer", value: r.sinLeer.toLocaleString("es-CL"), sub: "llegaron por la carta" },
       ]} />
       <div className="cr-list">
         {r.lista.length ? r.lista.map((x) => (

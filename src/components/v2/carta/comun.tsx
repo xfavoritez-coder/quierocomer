@@ -121,7 +121,7 @@ export function EstilosComun() {
     .q .mc-lnk{padding:0;color:var(--ink2);font-size:13px}.q .mc-lnk:hover{color:var(--ink)}
     .mc-dias{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
     .q .mc-dias button{padding:6px 12px;border-radius:999px;border:1px solid var(--pline);background:#fff;font-size:13px;font-weight:600;color:var(--ink2)}
-    .q .mc-dias button.is-on{background:#FFF7E6;border-color:#F5C27A;color:#B45309}
+    .q .mc-dias button.is-on{background:#FFF1D1;border-color:#FBD786;color:#B45309}
     .mc-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#F1EFEA;border-radius:10px;padding:3px;gap:2px}
     .q .mc-seg button{padding:8px 6px;border-radius:8px;font-size:13.5px;font-weight:600;color:var(--ink2)}
     .q .mc-seg button.is-on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
@@ -129,8 +129,8 @@ export function EstilosComun() {
     .mc-modb{background:#fff;border-radius:16px;max-width:420px;width:100%;padding:20px}.mc-modb h3{margin:0 0 8px;font-size:17px}.mc-modb p{margin:0 0 14px;color:var(--ink2);font-size:14px;line-height:1.5}
     .mc-asa{color:#B9B5AC;cursor:grab;touch-action:none;display:grid;place-items:center;width:18px;flex:none;user-select:none}.mc-asa svg{width:15px;height:15px}
     .mc-ok{background:#ECFDF3;color:#15803D;border-radius:10px;padding:10px 12px;font-size:13.5px}
-    .mc-aviso{background:#FDF3E1;color:#9A5200;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.5}
-    .mc-aviso a{color:#9A5200;font-weight:700;white-space:nowrap}
+    .mc-aviso{background:#FFF1D1;color:#8A5A00;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.5}
+    .mc-aviso a{color:#8A5A00;font-weight:700;white-space:nowrap}
     .mc-swr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #F3F1EC;font-size:14px}
     @media(max-width:760px){.mc-hd{flex-direction:column;align-items:stretch}.mc-hd-a{justify-content:flex-start}}
   `}</style>;

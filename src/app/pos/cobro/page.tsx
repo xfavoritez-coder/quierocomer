@@ -271,7 +271,7 @@ function CobroPageInner() {
                         {isSelected && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3"><path d="M20 6L9 17l-5-5"/></svg>}
                       </div>
                     )}
-                    <span style={{ ...mono, fontWeight: 600, fontSize: 13, color: 'var(--amber-press)', minWidth: 22 }}>{item.quantity}×</span>
+                    <span style={{ ...mono, fontWeight: 600, fontSize: 13, color: 'var(--amber-ink,var(--amber-press))', minWidth: 22 }}>{item.quantity}×</span>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 14, fontWeight: 500, color: isPaid ? 'var(--ink-3)' : 'var(--ink)', textDecoration: isPaid ? 'line-through' : undefined }}>{item.dish_name}</div>
                       {item.modifiers?.length > 0 && (

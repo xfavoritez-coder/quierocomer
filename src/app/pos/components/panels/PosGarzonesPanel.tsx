@@ -7,7 +7,7 @@ import type { StaffRole } from '@/lib/pos/types'
 const TEST_USER_ID = 'pos-garzon'
 
 const ROLES: { value: StaffRole; label: string; color: string; bg: string }[] = [
-  { value: 'garzon',   label: 'Garzón',         color: 'var(--amber-press)', bg: 'var(--amber-tint)' },
+  { value: 'garzon',   label: 'Garzón',         color: 'var(--amber-ink,var(--amber-press))', bg: 'var(--amber-tint)' },
   { value: 'cocinero', label: 'Cocinero',        color: '#2563eb',            bg: '#eff6ff' },
   { value: 'cajero',   label: 'Cajero',          color: '#16a34a',            bg: '#f0fdf4' },
   { value: 'admin',    label: 'Administrador',   color: '#7c3aed',            bg: '#f5f3ff' },

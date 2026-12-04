@@ -335,7 +335,7 @@ function PanelPersona({ fila, datos, rid, onClose, onListo, onReenviar }: {
       {nuevo ? (
         <div className="q-sec"><h4>¿Cómo entra?</h4>
           <div className="u-rlcs">
-            <button type="button" className={`u-rlc${como === "mail" ? " is-on" : ""}`} onClick={() => setComo("mail")}><i style={{ background: "#DE7C00" }} /><span><b>Le enviamos una invitación al correo</b><small>Recomendado. Crea su propia contraseña.</small></span></button>
+            <button type="button" className={`u-rlc${como === "mail" ? " is-on" : ""}`} onClick={() => setComo("mail")}><i style={{ background: "#FEAC01" }} /><span><b>Le enviamos una invitación al correo</b><small>Recomendado. Crea su propia contraseña.</small></span></button>
             <button type="button" className={`u-rlc${como === "pw" ? " is-on" : ""}`} onClick={() => setComo("pw")}><i style={{ background: "#78716C" }} /><span><b>Le creo una contraseña yo</b><small>Para quien no revisa su correo. Se la entregas tú.</small></span></button>
           </div>
           {como === "pw" && <div className="q-f" style={{ marginTop: 12 }}><label>Contraseña</label><input type="text" value={clave} placeholder="Al menos 8 caracteres y un número" onChange={(e) => setClave(e.target.value)} /></div>}
@@ -413,7 +413,7 @@ function Estilos() {
     .u-cus{display:inline-block;margin-left:6px;font:600 10.5px var(--mono,ui-monospace,monospace);letter-spacing:.04em;text-transform:uppercase;color:#6D28D9;background:#F3E8FF;padding:2px 6px;border-radius:6px;vertical-align:middle}
     .u-suc{color:var(--ink2);font-size:13px}
     .u-st{display:inline-block;font:600 10.5px var(--mono,ui-monospace,monospace);letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;white-space:nowrap}
-    .u-st-a{background:#ECFDF3;color:#15803D}.u-st-p{background:#FFF7ED;color:#B45309;box-shadow:inset 0 0 0 1px #F5C27A}.u-st-s{background:#FEF2F2;color:#B91C1C;box-shadow:inset 0 0 0 1px #FECACA}
+    .u-st-a{background:#ECFDF3;color:#15803D}.u-st-p{background:#FFF7ED;color:#B45309;box-shadow:inset 0 0 0 1px #FBD786}.u-st-s{background:#FEF2F2;color:#B91C1C;box-shadow:inset 0 0 0 1px #FECACA}
     .u-chev{width:16px;height:16px;color:var(--ink3)}
     .u-cards{padding:0}.q .u-card{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;background:none;border:0;box-shadow:none;border-top:1px solid #F3F1EC;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
     .u-card:first-child{border-top:0}.u-cb{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.u-ct{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.u-ct b{font-weight:600}
@@ -427,12 +427,12 @@ function Estilos() {
     .u-own{background:#FAF9F7;border-radius:10px;padding:10px 12px;font-size:13.5px;color:var(--ink2)}
     .u-tgs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
     .q .u-tg{padding:6px 12px;border-radius:999px;border:1px solid var(--pline);background:#fff;box-shadow:none;font:inherit;font-size:13px;font-weight:600;color:var(--ink2);cursor:pointer}
-    .q .u-tg.is-on{border-color:#F5C27A;background:#FFF7E6;color:#B45309}
+    .q .u-tg.is-on{border-color:#FBD786;background:#FFF1D1;color:#B45309}
     .u-usec{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;color:var(--ink2)}.u-usec span{white-space:nowrap}
     .u-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px}
     .u-chk+.q-eb,.q-sec>.q-eb{padding-left:0;padding-right:0}
     .u-chk{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:13.5px}.u-chk label{display:flex;align-items:center;gap:7px;cursor:pointer}
-    .u-chk input{width:16px;height:16px;accent-color:#DE7C00;margin:0}
+    .u-chk input{width:16px;height:16px;accent-color:#FEAC01;margin:0}
     .u-pr{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;font-size:13.5px}.u-pr small{color:var(--ink3)}
     .u-npw{display:flex;gap:8px;margin-top:10px}.u-npw input{flex:1}
     .u-mod{position:fixed;inset:0;z-index:80;background:rgba(28,25,23,.4);display:grid;place-items:center;padding:16px}

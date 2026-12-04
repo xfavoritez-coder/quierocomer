@@ -77,7 +77,7 @@ export default function PosMenuDrawer({ cashSession, restaurant, onClose, onNavi
               <div style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--amber-tint)', display: 'grid', placeItems: 'center', flexShrink: 0, overflow: 'hidden' }}>
                 {restaurant.logoUrl
                   ? <img src={restaurant.logoUrl} alt={restaurant.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  : <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, fontSize: 13, color: 'var(--amber-press)' }}>{restaurant.name.charAt(0).toUpperCase()}</span>
+                  : <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, fontSize: 13, color: 'var(--amber-ink,var(--amber-press))' }}>{restaurant.name.charAt(0).toUpperCase()}</span>
                 }
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>

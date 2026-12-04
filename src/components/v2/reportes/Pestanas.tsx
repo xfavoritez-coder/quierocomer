@@ -238,7 +238,7 @@ function MapaDelivery({ c }: { c: Ctx }) {
       ) : (
         <div className="q-rp-map">
           <p className="q-rp-sub" style={{ padding: 0, margin: "0 0 10px" }}>Calor: dónde se concentran. Sectores: cuántos pedidos y ticket promedio por zona. Clientes: quién pide desde cada punto.</p>
-          <DeliveryHeatmap key={`${c.rid}-${c.r.from}-${c.r.to}`} points={pts} restaurantId={c.rid} fromDate={c.r.from} toDate={c.r.to} acento="#DE7C00" alto={380} fondoPantallaCompleta="#57534E" />
+          <DeliveryHeatmap key={`${c.rid}-${c.r.from}-${c.r.to}`} points={pts} restaurantId={c.rid} fromDate={c.r.from} toDate={c.r.to} acento="#FEAC01" alto={380} fondoPantallaCompleta="#57534E" />
         </div>
       )}
     </Caja>
@@ -422,7 +422,7 @@ export function FinanzasTab({ c }: { c: Ctx }) {
 
 // ── Sugerencias (fase 1: reglas simples sobre los datos de esta semana) ──
 type Sug = { p: "Urgente" | "Plata" | "Oportunidad" | "Clientes" | "Ventas" | "Inventario"; t: string; txt: string; src: string[]; ir?: string; href?: string };
-const COLOR: Record<Sug["p"], string> = { Urgente: "#DC2626", Plata: "#DE7C00", Oportunidad: "#16A34A", Clientes: "#DE7C00", Ventas: "#16A34A", Inventario: "#DC2626" };
+const COLOR: Record<Sug["p"], string> = { Urgente: "#DC2626", Plata: "#FEAC01", Oportunidad: "#16A34A", Clientes: "#FEAC01", Ventas: "#16A34A", Inventario: "#DC2626" };
 export function SugerenciasTab({ c }: { c: Ctx }) {
   const r = rango("esta-semana", null, null);
   const cmp = rangoComparar(r, "semana-pasada");
@@ -480,7 +480,7 @@ export function RpOtrosStyles() {
     .q-rp-nrl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:0 18px 12px;font-size:13px;color:var(--ink3)}
     .q-rp-nrl span{display:inline-flex;align-items:center;gap:6px}.q-rp-nrl b{color:var(--ink);font-variant-numeric:tabular-nums}
     .q-rp-nrl small{font-size:12.5px}
-    .q-rp-nrl i,.q-rp-nrs i{display:block;background:#DE7C00}.q-rp-nrl i{width:10px;height:10px;border-radius:3px}
+    .q-rp-nrl i,.q-rp-nrs i{display:block;background:#FEAC01}.q-rp-nrl i{width:10px;height:10px;border-radius:3px}
     .q-rp-nrl i.r,.q-rp-nrs i.r{background:#0D9488}
     .q-rp-nr{display:flex;align-items:flex-end;gap:3px;height:170px;margin:0 18px 34px;border-bottom:1px solid var(--line)}
     .q-rp-nrv{background:linear-gradient(90deg,#F3F1EC,#FAF9F7,#F3F1EC);background-size:200% 100%;animation:qrpl 1.2s infinite;border-radius:10px;border:0}
@@ -490,7 +490,7 @@ export function RpOtrosStyles() {
     .q-rp-nrc em{position:absolute;top:calc(100% + 6px);font-style:normal;font-size:11px;color:var(--ink3);white-space:nowrap}
     .q-rp-nrc:hover .q-rp-tip,.q-rp-nrc:focus .q-rp-tip{display:block}
     .q-rp-nrc:hover .q-rp-nrs{opacity:.85}
-    .q .q-rp-ver{color:var(--amber-press);font-weight:600;font-size:13px;text-decoration:none;white-space:nowrap}
+    .q .q-rp-ver{color:var(--amber-ink);font-weight:600;font-size:13px;text-decoration:none;white-space:nowrap}
     .q-rp-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:18px 20px}
     .q-rp-hero small{display:block;font-size:13px;font-weight:600;color:var(--ink3)}
     .q-rp-hero>div>b{display:block;font-size:34px;font-weight:800;letter-spacing:-.03em;margin:2px 0 6px;font-variant-numeric:tabular-nums}
@@ -501,7 +501,7 @@ export function RpOtrosStyles() {
     .q-rp-card small{font-size:12px;font-weight:600;color:var(--ink3)}
     .q-rp-card b{font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .q-rp-card span{font-size:12.5px;color:var(--ink3)}
-    .q-rp-card em{font-style:normal;font-size:12.5px;font-weight:600;color:var(--amber-press);margin-top:6px}
+    .q-rp-card em{font-style:normal;font-size:12.5px;font-weight:600;color:var(--amber-ink);margin-top:6px}
     .q-rp-kv{display:flex;flex-direction:column;padding:0 18px}
     .q-rp-kv>a,.q-rp-kv>div{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #F3F1EC;color:inherit;text-decoration:none}
     .q-rp-kv>:first-child{border-top:0}

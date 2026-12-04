@@ -150,7 +150,7 @@ function PastOrderTimeline({ order }: { order: PastOrder }) {
   const steps: Step[] = [
     { label: 'Recibido', ts: order.createdAt, color: 'var(--ink-3)' },
     { label: 'Listo', ts: order.opsReadyForDeliveryAt, color: 'var(--jade)' },
-    ...(isDelivery ? [{ label: 'En camino', ts: order.opsDispatchedAt, color: 'var(--amber)' }] : []),
+    ...(isDelivery ? [{ label: 'En camino', ts: order.opsDispatchedAt, color: 'var(--amber-ink,var(--amber))' }] : []),
     canceled
       ? { label: 'Anulado', ts: order.updatedAt, color: '#ef4444' }
       : { label: isDelivery ? 'Entregado' : 'Completado', ts: order.opsDeliveredAt ?? order.completedAt, color: 'var(--jade)' },
@@ -619,7 +619,7 @@ export default function PastOrderDetail({
               {lines.map((l, i) => (
                 <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, fontSize: 15, color: 'var(--ink)' }}>
                   <span>
-                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--amber-press)', marginRight: 6 }}>{l.qty}×</span>
+                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--amber-ink,var(--amber-press))', marginRight: 6 }}>{l.qty}×</span>
                     {l.name}
                   </span>
                   {l.price > 0 && <span style={{ fontFamily: 'var(--mono)', fontSize: 14, color: 'var(--ink-2)', flexShrink: 0 }}>{clp(l.price * l.qty)}</span>}

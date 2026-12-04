@@ -237,14 +237,14 @@ export default function CuentaPanel({
                       <div key={item.id} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '12px 16px', gap: 12, borderBottom: '1px solid var(--line)', opacity: isVoided ? 0.4 : 1, background: isVoided ? 'var(--sunk)' : undefined }}>
                         <div style={{ flex: 1 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span style={{ fontFamily: 'var(--mono)', fontWeight: 600, fontSize: 13, color: 'var(--amber-press)', width: 22 }}>{item.quantity}×</span>
+                            <span style={{ fontFamily: 'var(--mono)', fontWeight: 600, fontSize: 13, color: 'var(--amber-ink,var(--amber-press))', width: 22 }}>{item.quantity}×</span>
                             <span style={{ fontWeight: 500, fontSize: 14, color: 'var(--ink)', textDecoration: isVoided ? 'line-through' : undefined }}>{item.dish_name}</span>
                           </div>
                           {item.modifiers?.length > 0 && (
                             <div style={{ marginLeft: 30, marginTop: 3, fontSize: 12, color: 'var(--ink-3)' }}>{item.modifiers.map(m => m.option_name).join(' · ')}</div>
                           )}
                           {item.note && (
-                            <div style={{ marginLeft: 30, marginTop: 3, fontSize: 12, color: 'var(--amber-press)', fontWeight: 500 }}>!! {item.note}</div>
+                            <div style={{ marginLeft: 30, marginTop: 3, fontSize: 12, color: 'var(--amber-ink,var(--amber-press))', fontWeight: 500 }}>!! {item.note}</div>
                           )}
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -288,7 +288,7 @@ export default function CuentaPanel({
               onClick={() => navigate(`/pos/cobro?cuenta=${accountId}`)}
               style={{ padding: '10px 16px', borderRadius: 'var(--r-btn)', border: '1px solid var(--line)', background: 'var(--sunk)', color: 'var(--ink)', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'var(--sans)', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 8 }}>
               Cobrar
-              <span style={{ fontFamily: 'var(--mono)', fontSize: 13, fontWeight: 700, color: 'var(--amber-press)', fontVariantNumeric: 'tabular-nums' }}>
+              <span style={{ fontFamily: 'var(--mono)', fontSize: 13, fontWeight: 700, color: 'var(--amber-ink,var(--amber-press))', fontVariantNumeric: 'tabular-nums' }}>
                 ${account.total.toLocaleString('es-CL')}
               </span>
             </button>
@@ -415,7 +415,7 @@ export default function CuentaPanel({
                   disabled={savingMeta}
                   style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 14px', borderRadius: 12, border: `1px solid ${account.opened_by_name === g.name ? 'var(--amber)' : 'var(--line)'}`, background: account.opened_by_name === g.name ? 'var(--amber-tint-2)' : 'var(--sunk)', cursor: 'pointer', fontFamily: 'var(--sans)' }}
                 >
-                  <span style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--amber-tint)', display: 'grid', placeItems: 'center', fontFamily: 'var(--mono)', fontWeight: 700, fontSize: 13, color: 'var(--amber-press)', flexShrink: 0 }}>
+                  <span style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--amber-tint)', display: 'grid', placeItems: 'center', fontFamily: 'var(--mono)', fontWeight: 700, fontSize: 13, color: 'var(--amber-ink,var(--amber-press))', flexShrink: 0 }}>
                     {g.name.charAt(0).toUpperCase()}
                   </span>
                   <span style={{ fontWeight: 600, fontSize: 14, color: account.opened_by_name === g.name ? 'var(--amber-press)' : 'var(--ink)' }}>{g.name}</span>

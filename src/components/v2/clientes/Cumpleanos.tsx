@@ -61,7 +61,7 @@ export default function CumpleanosV2() {
         </Franja>
         <Kpis items={[
           { c: "#DB2777", label: "Cumplen este mes", value: datos.porMes[datos.mesActual].toLocaleString("es-CL"), sub: `en ${MESES_L[datos.mesActual]}` },
-          { c: "#DE7C00", label: `Cumplen en ${MESES_L[sig]}`, value: datos.porMes[sig].toLocaleString("es-CL"), sub: datos.porMes[sig] ? `pagarías ${fmt(precioCumple(datos.porMes[sig]))}` : "ese mes no pagarías" },
+          { c: "#FEAC01", label: `Cumplen en ${MESES_L[sig]}`, value: datos.porMes[sig].toLocaleString("es-CL"), sub: datos.porMes[sig] ? `pagarías ${fmt(precioCumple(datos.porMes[sig]))}` : "ese mes no pagarías" },
           { c: "#16a34a", label: "Con su cumpleaños", value: datos.conFecha.toLocaleString("es-CL"), sub: `de ${datos.clientes.toLocaleString("es-CL")} clientes` },
         ]} />
         <div className="cr-grid">
@@ -187,7 +187,7 @@ function CuStyles() {
 .cu-top{display:flex;align-items:center;gap:10px;position:relative;z-index:1}
 .cu-i{width:46px;height:46px;border-radius:14px;background:#fff;color:#B45F06;display:grid;place-items:center;box-shadow:0 6px 18px rgba(180,95,6,.18)}.cu-i svg{width:22px;height:22px}
 .cu-tag{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--amber);color:#fff;letter-spacing:.02em}
-.cu-n{display:block;margin-top:18px;font-size:12.5px;font-weight:700;color:#9A5200;letter-spacing:.04em;text-transform:uppercase;position:relative;z-index:1}
+.cu-n{display:block;margin-top:18px;font-size:12.5px;font-weight:700;color:#8A5A00;letter-spacing:.04em;text-transform:uppercase;position:relative;z-index:1}
 .cu-l h2{font-size:27px;line-height:1.15;letter-spacing:-.02em;margin:6px 0 0;color:#57534E;max-width:380px;position:relative;z-index:1;font-weight:800}
 .cu-v{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:24px 0 28px;position:relative;z-index:1;min-height:250px}
 .cu-mvm{background:#fff;border-radius:18px;box-shadow:0 18px 40px rgba(120,70,10,.16);overflow:hidden;transform:rotate(-1.5deg);max-width:340px}
@@ -204,7 +204,7 @@ function CuStyles() {
 .cu-fr{display:inline-flex;align-self:flex-start;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#15803D;background:#F0FDF4;border:1px solid #DCFCE7;border-radius:99px;padding:5px 11px;margin-bottom:-8px}.cu-fr svg{width:14px;height:14px}
 .cu-p{display:flex;align-items:baseline;gap:6px;padding-right:40px}.cu-p small{font-size:13px;color:var(--ink3);font-weight:600}.cu-p b{font-size:38px;letter-spacing:-.03em;color:#57534E;font-weight:800}.cu-p span{color:var(--ink3);font-size:13.5px}
 .cu-tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.cu-tr span{border:1px solid #EFEDE8;border-radius:12px;padding:8px 10px;font-size:11.5px;color:var(--ink3)}
-.cu-tr b{display:block;color:#57534E;font-size:14px;margin-top:2px}.cu-tr .is-on{border-color:var(--amber);background:var(--amber-tint2);color:#7A4100}
+.cu-tr b{display:block;color:#57534E;font-size:14px;margin-top:2px}.cu-tr .is-on{border-color:var(--amber);background:var(--amber-tint2);color:#6B4600}
 .cu-note{margin:-8px 0 0;color:var(--ink2);font-size:13px;line-height:1.5}
 .cu-g{display:flex;flex-direction:column;gap:14px;padding:4px 0}.cu-g>div{display:flex;gap:12px;align-items:flex-start}
 .cu-g>div>span{width:36px;height:36px;border-radius:11px;background:#FAF6EE;color:#B45F06;display:grid;place-items:center;flex:none}.cu-g svg{width:18px;height:18px}
@@ -212,9 +212,9 @@ function CuStyles() {
 .cu-roi{background:#F0FDF4;border:1px solid #DCFCE7;border-radius:14px;padding:12px 14px}.cu-roi span{display:block;font-size:12.5px;color:#4B7A5A}.cu-roi b{font-size:20px;color:#15803D;letter-spacing:-.01em}.cu-roi small{color:#4B7A5A;font-size:12.5px;margin-left:6px}
 .cu-cta{display:flex;flex-direction:column;align-items:stretch;gap:10px;margin-top:auto;padding-top:4px}
 .cu-br{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.cu-br>small{font-size:12.5px;line-height:1.35;color:var(--ink3)}
-.cu-go{height:46px;padding:0 22px 0 18px!important;font-size:15px!important;font-weight:700!important;border-radius:12px!important;gap:8px;box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 4px 12px rgba(222,124,0,.22);justify-content:center}
+.cu-go{height:46px;padding:0 22px 0 18px!important;font-size:15px!important;font-weight:700!important;border-radius:12px!important;gap:8px;box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 4px 12px rgba(254,172,1,.22);justify-content:center}
 .cu-go svg{width:17px!important;height:17px!important;stroke-width:2.4}
-.cu-soon{margin:0;background:var(--amber-tint2);border-radius:10px;padding:9px 12px;font-size:13px;color:#7A4100;line-height:1.5}.cu-soon a{color:var(--amber-press);font-weight:600}
+.cu-soon{margin:0;background:var(--amber-tint2);border-radius:10px;padding:9px 12px;font-size:13px;color:#6B4600;line-height:1.5}.cu-soon a{color:var(--amber-ink);font-weight:600}
 .cu-wh{color:var(--ink3);font-size:12px;text-align:center}
 @media(max-width:760px){
  .cu-ov{place-items:end stretch;padding:0}

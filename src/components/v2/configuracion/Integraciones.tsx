@@ -34,9 +34,9 @@ export const IG_CSS = `
 .q .ig-chev{width:16px;height:16px;color:var(--ink3);flex:none}
 .q .ig-pp{display:inline-flex;align-items:center;font:700 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:99px;white-space:nowrap;flex:none}
 .q .ig-pp.ok{background:#DCFCE7;color:#15803D}.q .ig-pp.off{background:#FAF9F7;color:var(--ink3);box-shadow:inset 0 0 0 1px var(--pline)}
-.q .ig-pp.warn{background:var(--amber-tint2);color:#B45309;box-shadow:inset 0 0 0 1px #F2C27A}.q .ig-pp.err{background:#FEF2F2;color:#B91C1C;box-shadow:inset 0 0 0 1px #FECACA}
+.q .ig-pp.warn{background:var(--amber-tint2);color:#B45309;box-shadow:inset 0 0 0 1px #FBD786}.q .ig-pp.err{background:#FEF2F2;color:#B91C1C;box-shadow:inset 0 0 0 1px #FECACA}
 .q .ig-hint{font-size:12.5px;color:var(--ink3);margin:14px 2px 0;line-height:1.5}
-.q .ig-lnk{color:var(--amber-press);text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.q .ig-lnk{color:var(--amber-ink);text-decoration:underline;text-underline-offset:3px;font-weight:600}
 @media(max-width:700px){.q .ig-grid{grid-template-columns:1fr}}
 `;
 

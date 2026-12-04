@@ -220,18 +220,18 @@ export default function ProductPickerSheet({ accountId, restaurantId, onClose }:
                 <div key={item.item_id} style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'var(--amber-tint-2)', border: '1px solid var(--amber-tint)', borderRadius: 99, padding: '4px 6px', whiteSpace: 'nowrap', flexShrink: 0 }}>
                   <button
                     onClick={() => updateQty(item.item_id, -1)}
-                    style={{ width: 22, height: 22, borderRadius: '50%', border: '1px solid var(--amber-tint)', background: 'var(--surface)', cursor: 'pointer', display: 'grid', placeItems: 'center', color: 'var(--amber-press)', flexShrink: 0 }}
+                    style={{ width: 22, height: 22, borderRadius: '50%', border: '1px solid var(--amber-tint)', background: 'var(--surface)', cursor: 'pointer', display: 'grid', placeItems: 'center', color: 'var(--amber-ink,var(--amber-press))', flexShrink: 0 }}
                   >
                     {item.quantity === 1
                       ? <svg width="9" height="9" viewBox="0 0 10 10" fill="none"><path d="M8 2L2 8M2 2l6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
                       : <svg width="9" height="9" viewBox="0 0 10 10" fill="none"><path d="M2 5h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
                     }
                   </button>
-                  <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, fontSize: 12, color: 'var(--amber-press)', minWidth: 14, textAlign: 'center' }}>{item.quantity}</span>
+                  <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, fontSize: 12, color: 'var(--amber-ink,var(--amber-press))', minWidth: 14, textAlign: 'center' }}>{item.quantity}</span>
                   <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink-2)', maxWidth: 100, overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.dish_name}</span>
                   <button
                     onClick={() => updateQty(item.item_id, 1)}
-                    style={{ width: 22, height: 22, borderRadius: '50%', border: '1px solid var(--amber-tint)', background: 'var(--surface)', cursor: 'pointer', display: 'grid', placeItems: 'center', color: 'var(--amber-press)', flexShrink: 0 }}
+                    style={{ width: 22, height: 22, borderRadius: '50%', border: '1px solid var(--amber-tint)', background: 'var(--surface)', cursor: 'pointer', display: 'grid', placeItems: 'center', color: 'var(--amber-ink,var(--amber-press))', flexShrink: 0 }}
                   >
                     <svg width="9" height="9" viewBox="0 0 10 10" fill="none"><path d="M5 2v6M2 5h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
                   </button>

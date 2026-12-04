@@ -2050,8 +2050,8 @@ function HistoricoAnualSection({ restaurantId }: { restaurantId: string }) {
               <div style={{ fontFamily: F, fontSize: '0.6rem', color: 'var(--ink-3)', marginTop: 2 }}>{daysElapsed} días</div>
             </div>
             <div style={{ background: 'var(--amber-tint)', borderRadius: 10, padding: '10px 12px', borderLeft: '3px solid var(--amber)' }}>
-              <div style={{ fontFamily: F, fontSize: '0.6rem', fontWeight: 700, color: 'var(--amber-press)', textTransform: 'uppercase', marginBottom: 4 }}>Proyecta</div>
-              <div style={{ fontFamily: F, fontSize: '0.95rem', fontWeight: 900, color: 'var(--amber-press)' }}>{clpShort(projection)}</div>
+              <div style={{ fontFamily: F, fontSize: '0.6rem', fontWeight: 700, color: 'var(--amber-ink,var(--amber-press))', textTransform: 'uppercase', marginBottom: 4 }}>Proyecta</div>
+              <div style={{ fontFamily: F, fontSize: '0.95rem', fontWeight: 900, color: 'var(--amber-ink,var(--amber-press))' }}>{clpShort(projection)}</div>
               <div style={{ fontFamily: F, fontSize: '0.6rem', color: 'var(--ink-3)', marginTop: 2 }}>al ritmo actual</div>
             </div>
             {histRef != null && (
@@ -2711,7 +2711,7 @@ function ClientsSection({ restaurantId, allBranches }: { restaurantId: string; a
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
         {[
           { label: 'Total clientes', value: cd.total.toLocaleString('es-CL'), color: BLUE },
-          { label: 'Ticket promedio', value: clp(cd.avgTicketGlobal), color: 'var(--amber)' },
+          { label: 'Ticket promedio', value: clp(cd.avgTicketGlobal), color: 'var(--amber-ink,var(--amber))' },
         ].map(k => (
           <div key={k.label} style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 16, padding: '16px 18px', borderTop: `4px solid ${k.color}` }}>
             <div style={{ fontFamily: F, fontSize: '0.65rem', fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>{k.label}</div>
@@ -3179,7 +3179,7 @@ function SatisfaccionTabSection({ restaurantId, allBranches }: { restaurantId: s
             })}
           </div>
           {filterStar !== null && (
-            <button onClick={() => setFilterStar(null)} style={{ marginTop: 10, fontFamily: F, fontSize: '0.72rem', fontWeight: 700, color: 'var(--amber)', background: 'var(--amber-tint)', border: 'none', borderRadius: 8, padding: '5px 10px', cursor: 'pointer', width: '100%' }}>
+            <button onClick={() => setFilterStar(null)} style={{ marginTop: 10, fontFamily: F, fontSize: '0.72rem', fontWeight: 700, color: 'var(--amber-ink,var(--amber))', background: 'var(--amber-tint)', border: 'none', borderRadius: 8, padding: '5px 10px', cursor: 'pointer', width: '100%' }}>
               Ver todas
             </button>
           )}
@@ -3893,7 +3893,7 @@ export default function PosReportesPanel({ restaurantId, title, onBack, allBranc
                               {m.items.map((it: any, idx: number) => (
                                 <div key={idx} style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, padding: '3px 0', fontSize: '0.78rem' }}>
                                   <span style={{ color: 'var(--ink)' }}>
-                                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, color: 'var(--amber)', marginRight: 4 }}>{it.qty}×</span>
+                                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, color: 'var(--amber-ink,var(--amber))', marginRight: 4 }}>{it.qty}×</span>
                                     {it.name}
                                     {it.addedAt && <span style={{ fontSize: '0.65rem', color: 'var(--ink-4)', marginLeft: 6 }}>{new Date(it.addedAt).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' })}</span>}
                                   </span>

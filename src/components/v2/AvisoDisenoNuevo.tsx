@@ -104,8 +104,8 @@ const CSS = `
 .qa-box{position:relative;width:min(540px,100%);background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(23,22,15,.25);padding:20px;text-align:left;animation:qau .22s ease-out;outline:none}
 @keyframes qaf{from{opacity:0}}
 @keyframes qau{from{transform:translateY(10px);opacity:.4}}
-.qa-top{background:linear-gradient(135deg,#FFF4DE,#FDF7EC);border-radius:14px;padding:18px;margin-bottom:14px;text-align:center}
-.qa-pill{display:inline-flex;align-items:center;gap:6px;font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;background:var(--amber-tint);color:var(--amber-press);border-radius:999px;padding:4px 10px}
+.qa-top{background:linear-gradient(135deg,#FFF4DE,#FFF8E8);border-radius:14px;padding:18px;margin-bottom:14px;text-align:center}
+.qa-pill{display:inline-flex;align-items:center;gap:6px;font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;background:var(--amber-tint);color:var(--amber-ink);border-radius:999px;padding:4px 10px}
 .qa-top h3{font-size:21px;font-weight:700;letter-spacing:-.02em;margin:10px 0 6px;color:var(--ink)}
 .qa-top p{color:var(--ink2);margin:0;line-height:1.5}
 .qa-box ul{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:10px}

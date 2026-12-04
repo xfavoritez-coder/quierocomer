@@ -198,12 +198,12 @@ export default function CompraDetalleV2({ params }: { params: Promise<{ id: stri
         <style>{`
           .q-sm{font-weight:500;color:var(--ink3);font-size:12.5px;margin-left:4px}
           .q-cpl{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 0;border-top:1px solid #F3F1EC}.q-sec h4+.q-cpl,.q-sec h4+p+.q-cpl{border-top:0}
-          .q-cpl:hover b:first-child{color:var(--amber-press)}.q-cpl>b{font-variant-numeric:tabular-nums;flex:none}
+          .q-cpl:hover b:first-child{color:var(--amber-ink)}.q-cpl>b{font-variant-numeric:tabular-nums;flex:none}
           .q-addl{margin-top:10px}
           .q-ctot{margin-top:12px;border-top:1px solid var(--line);padding-top:8px;font-size:13.5px}
           .q-ctot>div{display:flex;justify-content:space-between;padding:3px 0;color:var(--ink3)}.q-ctot>div span:last-child{font-variant-numeric:tabular-nums}
           .q-ctot>.b{color:var(--ink);font-weight:700;font-size:14.5px}
-          .q-iwarn{background:#FFF7E6;color:#9A5200;border-radius:10px;padding:10px 12px;font-size:13px;margin-top:10px}
+          .q-iwarn{background:#FFF1D1;color:#8A5A00;border-radius:10px;padding:10px 12px;font-size:13px;margin-top:10px}
           .q-cpst{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:13.5px;color:var(--ink2)}.q-cpst .q-link{margin-left:auto;font-size:13px}
           .q-cbank{background:#FAF9F7;border:1px solid #F3F1EC;border-radius:12px;padding:12px 14px;font-size:13.5px}
           .q-cbank>small{display:block;font-size:12px;font-weight:600;color:var(--ink3);margin-bottom:6px}

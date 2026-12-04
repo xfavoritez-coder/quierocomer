@@ -271,13 +271,13 @@ const CSS = `
 .qt-card.cen h3{font-size:20px;padding:0 10px}
 .qt-card p{margin:0 0 14px;color:var(--ink2);font-size:14px;line-height:1.5}.qt-card p b{color:var(--ink)}
 .qt-e{font-size:34px;margin-bottom:6px;line-height:1.2}
-.qt-n{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--amber-press);margin-bottom:4px}
+.qt-n{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--amber-ink);margin-bottom:4px}
 .qt-b{display:flex;align-items:center;gap:8px}
 .qt-card.cen .qt-b{justify-content:center}.qt-card.cen .qt-b .q-btn{flex:1;justify-content:center}
 .qt-b .q-btn{padding:8px 14px;font-size:13.5px}
 .qt-b .q-btn.sm{padding:5px 10px;font-size:12.5px}
 .qt-dots{display:flex;gap:4px}.qt-dots i{width:6px;height:6px;border-radius:99px;background:#E7E5E4;transition:all .2s}
-.qt-dots i.ok{background:#F2C27A}.qt-dots i.on{width:16px;background:var(--amber)}
+.qt-dots i.ok{background:#FBD786}.qt-dots i.on{width:16px;background:var(--amber)}
 /* Nada negro: sin anillo de foco del navegador; con teclado, anillo gris #57534E. */
 .qt button:focus{outline:none}.qt button:focus-visible{outline:2px solid #F5C9A0;outline-offset:2px}
 @media(max-width:${MOVIL_TARJETA}px){.qt-card p{font-size:15px}.qt-card h3{font-size:18px}}

@@ -206,7 +206,7 @@ export default function PorComprarV2() {
       <Toast text={toast} />
       <style>{`
         .q-cptabs{margin-bottom:12px}.q-only-m{display:none}
-        .q-cpsf{display:flex;align-items:center;gap:12px;justify-content:space-between;background:#FFF7E6;border:1px solid #F5D9A8;border-radius:12px;padding:12px 14px;margin-bottom:12px;color:#7A4A00;text-decoration:none;font-size:13.5px;line-height:1.45}
+        .q-cpsf{display:flex;align-items:center;gap:12px;justify-content:space-between;background:#FFF1D1;border:1px solid #F5D9A8;border-radius:12px;padding:12px 14px;margin-bottom:12px;color:#7A4A00;text-decoration:none;font-size:13.5px;line-height:1.45}
         .q-cpsf .q-link{flex:none;font-weight:600}
         .q-cpsum{margin:4px 2px 10px;color:var(--ink2);font-size:14px}
         .q-cpfh{margin:0 2px 12px;color:var(--ink3);font-size:13.5px;line-height:1.5}
@@ -346,7 +346,7 @@ function EnviarModal({ prov, nombre, local, items, onClose, onSent }: { prov: Pr
         .q-mo-date{font:inherit;padding:9px 12px;border:1px solid var(--pline);border-radius:10px;margin-top:-4px}
         .q-tgs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
         .q-tgs button{padding:7px 12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff;font-weight:600;font-size:13px;color:var(--ink2)}
-        .q-tgs button.on{background:var(--amber-tint);box-shadow:inset 0 0 0 1px #F0C37C;color:#9A5200}
+        .q-tgs button.on{background:var(--amber-tint);box-shadow:inset 0 0 0 1px #FBD786;color:#8A5A00}
         .q-wa{background:#EFEAE2;border-radius:12px;padding:12px 14px}.q-wa small{display:block;font-size:12px;color:var(--ink3);margin-bottom:6px}
         .q-bub{background:#DCF8C6;border-radius:10px 10px 2px 10px;padding:10px 12px;white-space:pre-wrap;font-size:13.5px;line-height:1.5;margin-left:auto;max-width:92%;box-shadow:0 1px 1px rgba(0,0,0,.06)}
         .q-em{border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13.5px}

@@ -134,13 +134,13 @@ export default function MermasV2() {
         .q-rgh{font-size:13px;font-weight:700;color:var(--ink2);margin:16px 2px 8px}
         .q-mmot{padding-bottom:10px}
         .q-mmr{display:grid;grid-template-columns:170px 1fr 90px;align-items:center;gap:12px;padding:6px 18px;font-size:13.5px}
-        .q-mmb{height:10px;background:#F3F1EC;border-radius:9px;overflow:hidden}.q-mmb i{display:block;height:100%;background:#E8A03D;border-radius:0 4px 4px 0}
+        .q-mmb{height:10px;background:#F3F1EC;border-radius:9px;overflow:hidden}.q-mmb i{display:block;height:100%;background:#FEAC01;border-radius:0 4px 4px 0}
         .q-mmr b{text-align:right;font-variant-numeric:tabular-nums}
         .q-mrow{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid #F3F1EC}.q-box>.q-mrow:first-child{border-top:0}
         .q-mv{width:90px;text-align:right;font-variant-numeric:tabular-nums;flex:none}
         .q-tgs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
         .q-tgs button{padding:7px 12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);font-weight:600;font-size:13px;color:var(--ink2)}
-        .q-tgs button.on{background:var(--amber-tint);box-shadow:inset 0 0 0 1px #F0C37C;color:#9A5200}
+        .q-tgs button.on{background:var(--amber-tint);box-shadow:inset 0 0 0 1px #FBD786;color:#8A5A00}
         .q-cin{display:flex;align-items:center;gap:6px}.q-cin em{font-style:normal;font-size:12.5px;color:var(--ink3);min-width:20px}
         .q-mval{padding:10px 12px;border-radius:10px;background:#FAF9F7;border:1px solid #F3F1EC;font-weight:700;font-variant-numeric:tabular-nums}
         @media(max-width:700px){.q-mmr{grid-template-columns:105px 1fr 70px;padding:6px 14px;font-size:12.5px}
