@@ -2,6 +2,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { toast } from "sonner";
+import { pickUi } from "@/components/v2/pick";
+import MiSuscripcionV2 from "@/components/v2/suscripcion/MiSuscripcion";
 
 const F = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 const FB = F;
@@ -40,7 +42,7 @@ const MODULE_ICONS: Record<string, string> = {
   "repartidores": "🚴", "mesas": "🍽️", "recuperacion": "📧", "boletas": "🧾",
 };
 
-export default function SuscripcionPage() {
+function SuscripcionPage() {
   const { selectedRestaurantId } = usePanelSession();
   const [tab, setTab] = useState<Tab>("subscription");
   const [data, setData] = useState<SubData | null>(null);
@@ -539,3 +541,5 @@ function BillingForm({ restaurantId, initial }: { restaurantId: string; initial:
     </form>
   );
 }
+
+export default pickUi(SuscripcionPage, MiSuscripcionV2);

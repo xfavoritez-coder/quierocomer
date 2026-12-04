@@ -49,6 +49,7 @@ nuevos)**, porque las APIs ya leen esas columnas.
 | Inventario › Compras: detalle y Registrar compra | ✅ falta leer la factura con foto y el estado «Por recibir» | `CompraDetalle.tsx`, `CompraNueva.tsx` |
 | Mi carta › Productos (lista, filtros, «Se ve en» por canal, estados Disponible / Agotado hoy / Agotado, selección múltiple, editor a la derecha) | ✅ | `src/components/v2/carta/MiCarta.tsx`, API `panel/carta`, `lib/carta/canales.ts` |
 | Mi carta › Categorías, Modificadores, Ofertas, Tabla de precios, Multi-carta, Horarios especiales | 🟡 en el menú nuevo, con la pantalla actual | `/panel/menus?tab=…` |
+| Mi suscripción (estado, Tu plan con resumen y prorrateo, detalle y comparación de planes, módulos, Pagos y boletas, Datos de facturación, cancelar) | ✅ | `src/components/v2/suscripcion/MiSuscripcion.tsx` |
 | Inicio (local con ventas y cuenta nueva) | ✅ falta «Sugerencia de hoy» y «Así te ven» en celular | `src/components/v2/inicio/Inicio.tsx`, API nueva `panel/inicio` (solo lectura) |
 
 Capturas: `docs/diseno/capturas/app/`.
@@ -75,4 +76,8 @@ Capturas: `docs/diseno/capturas/app/`.
 - **El editor de producto vive en `/panel/menus?producto=<id>`** (no en `/mi-carta/producto/<id>`), porque la app quedó toda bajo `/panel` y la carta ya está en `/panel/menus`. Atrás lo cierra y el link copiado lo abre directo.
 - **«Importar carta» no está en la cabecera nueva todavía**; sigue en la pantalla actual. **Precio PedidosYa** y **precio por canal** se editan cuando se construya la Tabla de precios.
 - **Las sub-secciones de Mi carta** (Categorías, Modificadores, Ofertas, Tabla de precios, Multi-carta, Horarios especiales) quedaron en el menú lateral como en el prototipo, y por ahora abren la pantalla actual.
+- **Mi suscripción queda en `/panel/suscripcion`** (no `/mi-suscripcion`): todo bajo `/panel`, y así el regreso de Flow (`?upgraded=ok`) llega directo, sin tocar las URL de retorno. Se muestra como el aviso verde «¡Pago recibido!». También entiende `?pago=ok|pendiente|error`.
+- **«Activar pago automático» no se muestra todavía.** El pago automático con Flow que existe hoy (`/api/billing/subscribe`) solo funciona con los planes antiguos Gold y Premium, no con el plan por módulos. Mostrar el botón sería un botón falso, y el 004 lo prohíbe. Quien ya tiene pago automático ve «✓ Pago automático activado» y puede desactivarlo (`/api/billing/unsubscribe`, que sí funciona). **Pendiente:** crear en Flow la suscripción por monto variable.
+- **«Hoy pagas aprox.»** es un cálculo de la pantalla; el monto real lo calcula el servidor (`subscription-pay`) y es el que cobra Flow.
+- **El motivo de cancelación** se manda a `/api/billing/cancel`, pero esa API todavía no lo guarda.
 - **Las pantallas que todavía no están migradas** se ven dentro del menú nuevo con su diseño actual. Así el menú nuevo se puede usar desde ya.
