@@ -209,9 +209,9 @@ export default function InicioV2() {
         <div className="q-ej">
           <div className="q-ejh"><span className="q-ejt">Ejemplo</span><b>Tu negocio de un vistazo</b><small>Así se verá tu Inicio cuando empieces a vender</small></div>
           <Kpis items={[
-            { label: "Ventas de hoy", value: fmt(1284500), d: <Delta v={12} vs="vs la semana pasada" cmp={fmt(1147000)} />, c: "#16a34a" },
-            { label: "Pedidos", value: 86, d: <Delta v={8} unit=" pedidos" vs="vs la semana pasada" cmp="78 pedidos" />, c: "#FEAC01" },
-            { label: "Ticket promedio", value: fmt(14935), d: <Delta v={-3} vs="vs la semana pasada" cmp={fmt(15397)} />, c: "#3b82f6" },
+            { label: "Ventas de hoy", value: fmt(1284500), d: <Delta v={12} vs="la semana pasada" cmp={fmt(1147000)} />, c: "#16a34a" },
+            { label: "Pedidos", value: 86, d: <Delta v={8} unit=" pedidos" vs="la semana pasada" cmp="78 pedidos" />, c: "#FEAC01" },
+            { label: "Ticket promedio", value: fmt(14935), d: <Delta v={-3} vs="la semana pasada" cmp={fmt(15397)} />, c: "#3b82f6" },
             { label: "Mesas atendidas", value: 31, d: <em className="q-kd">hoy</em>, c: "#8b5cf6" },
           ]} />
           <div className="q-i2">
@@ -232,10 +232,10 @@ export default function InicioV2() {
   const diaAyer = diaDe(masD(tHoy, -1));
   const cap = (x: string) => (x ? x[0].toUpperCase() + x.slice(1) : x);
   const P = periodo === "ayer"
-    ? { ventas: "Ventas de ayer", corto: "ayer", vs: `vs el ${diaAyer} anterior`, cmp: `${cap(diaAyer)} anterior`, sub: "Ayer", rep: "ayer" }
+    ? { ventas: "Ventas de ayer", corto: "ayer", vs: `el ${diaAyer} anterior`, cmp: `${cap(diaAyer)} anterior`, sub: "Ayer", rep: "ayer" }
     : periodo === "semana"
-    ? { ventas: "Ventas de la semana", corto: "esta semana", vs: "vs los mismos días de la semana pasada", cmp: "Semana pasada", sub: "Esta semana (lunes a hoy), sumando cada hora", rep: null }
-    : { ventas: "Ventas de hoy", corto: "hoy", vs: `vs el ${fecha.dia} pasado`, cmp: `${cap(fecha.dia) || "Mismo día"} pasado`, sub: "Hoy", rep: "hoy" };
+    ? { ventas: "Ventas de la semana", corto: "esta semana", vs: "los mismos días de la semana pasada", cmp: "Semana pasada", sub: "Esta semana (lunes a hoy), sumando cada hora", rep: null }
+    : { ventas: "Ventas de hoy", corto: "hoy", vs: `el ${fecha.dia} pasado`, cmp: `${cap(fecha.dia) || "Mismo día"} pasado`, sub: "Hoy", rep: "hoy" };
   const dia = P.cmp;
   const sinVentasHoy = periodo === "hoy" && !hoy.ordersCount;
   const a = ini.atencion;
