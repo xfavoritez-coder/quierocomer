@@ -216,18 +216,67 @@ export const Cargando = ({ error }: { error?: string | null }) => (error ? <div 
 export const totales = (a: Agg | null | undefined) => (a ? { ventas: a.ventas, pedidos: a.pedidos, ticket: a.pedidos ? a.ventas / a.pedidos : 0 } : null);
 
 // ── Ventas ──────────────────────────────────────────────────────────────
+type CumplTipo = { medidos: number; prometidoProm: number | null; realProm: number | null; aTiempo: number; tarde: number; pctATiempo: number | null };
+type Cumpl = CumplTipo & { from: string; to: string; porTipo: { delivery: CumplTipo; retiro: CumplTipo } };
+const minT = (n: number | null) => (n == null ? "—" : `${n} min`);
+
+// Desglose de cumplimiento de un tipo (delivery o retiro).
+function CumplBloque({ d }: { d: CumplTipo }) {
+  if (!d.medidos) return <SinDatos t="Sin pedidos medidos" txt="No hubo pedidos de este tipo con tiempo prometido y completados en el período." />;
+  const pct = d.pctATiempo ?? 0;
+  const color = pct >= 85 ? "#15803d" : pct >= 65 ? "#B45309" : "#DC2626";
+  return (
+    <div style={{ padding: "4px 2px 2px" }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 10 }}>
+        <b style={{ fontSize: 26, fontWeight: 800, color }}>{d.pctATiempo != null ? `${d.pctATiempo}%` : "—"}</b>
+        <span style={{ fontSize: 13, color: "var(--ink2,#57534e)", fontWeight: 600 }}>a tiempo · {d.aTiempo} de {d.medidos}</span>
+      </div>
+      <div style={{ height: 8, borderRadius: 99, background: "var(--sunk,#EFEDE8)", overflow: "hidden", marginBottom: 12 }}>
+        <div style={{ width: `${pct}%`, height: "100%", background: color, borderRadius: 99 }} />
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, fontSize: 13.5 }}>
+        <div><span style={{ color: "var(--ink3,#8a857c)" }}>Prometido prom.</span><br /><b style={{ fontSize: 16 }}>{minT(d.prometidoProm)}</b></div>
+        <div><span style={{ color: "var(--ink3,#8a857c)" }}>Real prom.</span><br /><b style={{ fontSize: 16, color: d.realProm != null && d.prometidoProm != null && d.realProm > d.prometidoProm ? "#DC2626" : "#15803d" }}>{minT(d.realProm)}</b></div>
+      </div>
+      {d.tarde > 0 && <p style={{ margin: "10px 0 0", fontSize: 12.5, color: "var(--ink3,#8a857c)" }}>{d.tarde} {d.tarde === 1 ? "pedido llegó" : "pedidos llegaron"} tarde (real sobre lo prometido).</p>}
+    </div>
+  );
+}
+
 function TiemposTab({ c }: { c: Ctx }) {
   // Vista por hora de UN día: el último del período elegido (para "Hoy"/"Ayer" es ese día).
   const day = c.r.to || c.hoy;
   const esHoy = day === c.hoy;
   const nowHour = esHoy ? (parseInt(new Intl.DateTimeFormat("en-US", { timeZone: "America/Santiago", hour: "numeric", hour12: false }).format(new Date()), 10) || 0) % 24 : null;
   const fecha = (() => { const [y, m, dd] = day.split("-"); return `${dd}/${m}/${y}`; })();
-  return (
-    <Caja t={`Tiempos por hora · ${esHoy ? "hoy" : fecha}`}>
+  const cmp = useJson<Cumpl>(c.rid ? `/api/panel/ecommerce/tiempos-cumplimiento?restaurantId=${c.rid}&from=${c.r.from}&to=${c.r.to}` : null);
+  const k = cmp.data;
+  return (<>
+    {/* ── Cumplimiento de la promesa (prometido vs real), delivery + retiro ── */}
+    {!k ? <Caja t="Cumplimiento de la promesa"><SinDatos t="Cargando…" txt="" /></Caja>
+      : k.medidos === 0 ? (
+        <Caja t="Cumplimiento de la promesa">
+          <SinDatos t="Aún no hay pedidos medidos" txt="En cuanto entren pedidos con un tiempo prometido y se marquen entregados (delivery) o listos (retiro), verás acá cuánto cumpliste vs lo que prometiste." />
+        </Caja>
+      ) : (<>
+        <div className="q-rp-k4"><Stats items={[
+          { label: "Pedidos medidos", value: num(k.medidos), sub: c.r.nombre.toLowerCase() },
+          { label: "Prometido prom.", value: minT(k.prometidoProm) },
+          { label: "Real prom.", value: minT(k.realProm), sub: k.realProm != null && k.prometidoProm != null ? (k.realProm > k.prometidoProm ? `${k.realProm - k.prometidoProm} min sobre lo prometido` : `${k.prometidoProm - k.realProm} min bajo lo prometido`) : "" },
+          { label: "A tiempo", value: k.pctATiempo != null ? `${k.pctATiempo}%` : "—", sub: `${k.aTiempo} de ${k.medidos}` },
+        ]} /></div>
+        <div className="q-rp-g2">
+          <Caja t="Delivery · creado → entregado"><CumplBloque d={k.porTipo.delivery} /></Caja>
+          <Caja t="Retiro · creado → listo"><CumplBloque d={k.porTipo.retiro} /></Caja>
+        </div>
+      </>)}
+
+    {/* ── Tiempos configurados por hora (lo que ve el cliente) ── */}
+    <Caja t={`Tiempos mostrados por hora · ${esHoy ? "hoy" : fecha}`}>
       <p className="q-rp-sub">Los minutos que ven tus clientes para Delivery y Retiro, y el tiempo con que se solicitan motoristas. Se registra solo cuando los cambias.</p>
-      <TiemposPorHora rid={c.rid} day={esHoy ? undefined : day} nowHour={nowHour} alto={260} />
+      <TiemposPorHora rid={c.rid} day={esHoy ? undefined : day} nowHour={nowHour} alto={240} />
     </Caja>
-  );
+  </>);
 }
 
 function VentasTab({ c }: { c: Ctx }) {
