@@ -6,8 +6,10 @@ import MenusPage from "@/components/admin/pages/menusPage";
 import MiCartaV2 from "@/components/v2/carta/MiCarta";
 import { pickUi } from "@/components/v2/pick";
 
+import HorariosV2 from "@/components/v2/carta/HorariosEspeciales";
 function MiCartaOTab() {
   const tab = useSearchParams()?.get("tab");
+  if (tab === "horarios") return <HorariosV2 />;
   return !tab || tab === "productos" ? <MiCartaV2 /> : <MenusPage />;
 }
 
