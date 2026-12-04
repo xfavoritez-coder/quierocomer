@@ -20,6 +20,7 @@ export interface PricePlan {
   offerPrice?: number;   // Precio oferta (promo). Si se setea, se muestra como precio final y el sumado va tachado.
   categoryId?: string;   // Sección donde se muestra ("__plans", "__addons", o id de una categoría custom). Vacío = sección por defecto de su pool.
   highlightedFeatures?: string[]; // Textos de características resaltadas (se muestran con ★ y en negrita).
+  comingSoon?: boolean;  // Marca el módulo/extra como "Próximamente" (badge; aún no disponible para contratar).
 }
 
 export interface PricingCategory {
@@ -174,6 +175,7 @@ function cleanPlans(a: unknown): PricePlan[] {
       ...(offerPrice > 0 ? { offerPrice } : {}),
       ...(categoryId ? { categoryId } : {}),
       ...(highlightedFeatures.length ? { highlightedFeatures } : {}),
+      ...(o.comingSoon === true ? { comingSoon: true } : {}),
     };
   });
 }

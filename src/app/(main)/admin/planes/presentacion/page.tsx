@@ -14,6 +14,9 @@ const DISP = "'Fraunces', Georgia, serif";
 const SANS = "'DM Sans', system-ui, -apple-system, sans-serif";
 
 const fmt = (n: number) => `$${(Number(n) || 0).toLocaleString("es-CL")}`;
+const soonPill = (
+  <span style={{ fontFamily: SANS, fontSize: "clamp(0.6rem,0.75vw,0.8rem)", fontWeight: 800, letterSpacing: "0.5px", textTransform: "uppercase", color: GOLDT, background: "rgba(217,138,31,0.14)", border: `1px solid ${GOLD}`, borderRadius: 50, padding: "3px 11px", whiteSpace: "nowrap", lineHeight: 1 }}>Próximamente</span>
+);
 const taglineFor = (name: string) => {
   const l = name.toLowerCase();
   // POS plans
@@ -727,7 +730,7 @@ export default function PresentacionPage() {
             <div key={p.id} style={{ background: CARD, border: `1px solid ${CARDB}`, borderRadius: 22, padding: "clamp(24px,2.4vw,36px)", display: "flex", flexDirection: "column", gap: "clamp(14px,1.6vw,20px)", boxShadow: CARDSHADOW }}>
               <div style={{ display: "flex", justifyContent: "center", padding: "6px 0 2px", minHeight: "clamp(80px,8vw,120px)", alignItems: "center" }}><AddonIcon name={p.name} /></div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-                <h3 style={{ fontFamily: DISP, fontSize: "clamp(1.4rem,2.2vw,2.3rem)", fontWeight: 600, color: INK, margin: 0 }}>{p.name}</h3>
+                <h3 style={{ fontFamily: DISP, fontSize: "clamp(1.4rem,2.2vw,2.3rem)", fontWeight: 600, color: INK, margin: 0, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>{p.name}{p.comingSoon ? soonPill : null}</h3>
                 {priceLineBig(p)}
               </div>
               {p.subtitle && p.subtitle.trim() ? <p style={{ fontFamily: SANS, fontSize: "clamp(0.78rem,0.95vw,1.05rem)", color: INKSOFT, margin: "-6px 0 0" }}>{p.subtitle.trim()}</p> : null}
@@ -757,7 +760,7 @@ export default function PresentacionPage() {
             <div key={p.id} style={{ background: CARD, border: `1px solid ${CARDB}`, borderRadius: 22, padding: "clamp(22px,2.2vw,34px)", display: "flex", flexDirection: "column", gap: "clamp(12px,1.4vw,18px)", boxShadow: CARDSHADOW }}>
               <div style={{ display: "flex", justifyContent: "center", padding: "2px 0 4px", minHeight: "clamp(80px,8vw,120px)", alignItems: "center" }}><AddonIcon name={p.name} /></div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-                <h3 style={{ fontFamily: DISP, fontSize: "clamp(1.4rem,2.2vw,2.3rem)", fontWeight: 600, color: INK, margin: 0 }}>{p.name}</h3>
+                <h3 style={{ fontFamily: DISP, fontSize: "clamp(1.4rem,2.2vw,2.3rem)", fontWeight: 600, color: INK, margin: 0, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>{p.name}{p.comingSoon ? soonPill : null}</h3>
                 {priceLineBig(p)}
               </div>
               {p.subtitle && p.subtitle.trim() ? <p style={{ fontFamily: SANS, fontSize: "clamp(0.78rem,0.95vw,1.05rem)", color: INKSOFT, margin: "-4px 0 0" }}>{p.subtitle.trim()}</p> : null}
