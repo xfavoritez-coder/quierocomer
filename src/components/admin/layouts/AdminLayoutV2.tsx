@@ -807,7 +807,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
           {/* Celular (dueño, dic 2026, opción 3): botón gris con dos rayas a la izquierda y la marca al lado.
               El nombre de la sección ya va como título de cada página. */}
           <button className="v2-burger qc-mbtn" onClick={() => setMob(true)} aria-label="Abrir menú"><span className="qc-mn" /></button>
-          <span className="v2-brand"><img src="/logo.png" alt="" /><b>QuieroComer</b></span>
+          <span className="v2-brand"><img src="/logo.png" alt="" /><b>QuieroComer</b>{tituloVista && <span className="v2-brand-l">{tituloVista}</span>}</span>
           <div className="v2-crumb">
             {/* Pantalla principal de un grupo «main» (Mi carta, Clientes…): solo el nombre del grupo, sin «› Productos». */}
             {activeGroup && activeGroup.items.length > 1 && activeItem && !(activeGroup.main && activeItem.href === activeGroup.items[0].href)
@@ -1047,6 +1047,8 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
  .v2-brand{display:flex;align-items:center;gap:8px;min-width:0}
  .v2-brand img{width:28px;height:28px;object-fit:contain;flex:none}
  .v2-brand b{font-size:19px;font-weight:800;letter-spacing:-.03em;color:var(--ink);white-space:nowrap}
+ /* Nombre del local al lado de la marca, sutil (gris, más chico, separado por una rayita). */
+ .v2-brand-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px;font-weight:500;color:#9a968d;padding-left:9px;margin-left:1px;border-left:1.5px solid #E2DFD9;line-height:18px}
  .v2-top{padding:0 16px;gap:10px}
  .v2-content{padding:18px 16px 40px}
 }
