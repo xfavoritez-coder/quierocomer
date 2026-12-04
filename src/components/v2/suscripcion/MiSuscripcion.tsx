@@ -160,7 +160,6 @@ export default function MiSuscripcionV2() {
           </div>}
           {c.btn && <div style={{ marginTop: 12 }}>{c.btn}</div>}
         </div>
-        {st !== "EXEMPT" && <div className="q-str"><small>Pagas al mes</small><b>{fmt(total)}</b><small>IVA incluido</small></div>}
       </div>
     );
   };
@@ -168,14 +167,15 @@ export default function MiSuscripcionV2() {
   const planCards = (lista: PlanItem[], val: string | null, set: (v: string | null) => void, tipo: "pos" | "tienda", sinNombre: string) => (
     <>
       <div className="q-pcs">
-        <button type="button" className={`q-pc${!val ? " on" : ""}`} onClick={() => set(null)}><b>{sinNombre}</b><span>$0</span></button>
+        <button type="button" className={`q-pc${!val ? " on" : ""}`} onClick={() => set(null)}><b>{sinNombre}</b><span>$0</span><small className="q-pd">{tipo === "pos" ? "Sin punto de venta" : "Sin tienda online"}</small></button>
         {lista.filter((p) => p.price > 0).map((p) => (
-          <button type="button" key={p.id} className={`q-pc${val === p.id ? " on" : ""}`} onClick={() => set(p.id)}>
-            <b>{p.name}{p.recommended && <em>Recomendado</em>}</b><span>{fmt(p.price)} <small>/mes + IVA</small></span>{actIds.has(p.id) && <small className="q-tu">Tu plan</small>}
-          </button>
+          <div role="button" tabIndex={0} key={p.id} className={`q-pc${val === p.id ? " on" : ""}`} onClick={() => set(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); set(p.id); } }}>
+            <b>{p.name}{actIds.has(p.id) ? <em className="q-tu">Tu plan</em> : p.recommended && <em>Recomendado</em>}</b><span>{fmt(p.price)} <small>/mes + IVA</small></span>
+            {(p.subtitle || p.highlightedFeatures?.[0] || p.features?.[0]) && <small className="q-pd">{p.subtitle || p.highlightedFeatures?.[0] || p.features?.[0]}</small>}
+            <button type="button" className="q-vd" onClick={(e) => { e.stopPropagation(); abrirDet({ tipo, id: p.id }); }}>Ver detalle →</button>
+          </div>
         ))}
       </div>
-      <button type="button" className="q-lnkb" onClick={() => abrirDet({ tipo, id: val || lista.find((p) => p.recommended)?.id || lista.find((p) => p.price > 0)?.id || "" })}>Ver y comparar los planes {tipo === "pos" ? "del punto de venta" : "de la tienda"} →</button>
     </>
   );
 
@@ -212,14 +212,14 @@ export default function MiSuscripcionV2() {
         {pest === "plan" && <div className="q-sg">
           <div className="q-mob-only">{resumen}</div>
           <div style={{ minWidth: 0 }}>
-            {limite && <Box><div className="q-use"><span>Pedidos de la tienda este mes: <b>{usados} de {limite}</b></span><span className="q-ub"><i style={{ width: `${Math.min(100, (usados / limite) * 100)}%` }} /></span></div></Box>}
-            <Box title="Punto de venta"><div className="q-in">{planCards(posPlans, pos, setPos, "pos", "Sin POS")}</div></Box>
-            <Box title="Tienda online"><div className="q-in">{planCards(storePlans, store, setStore, "tienda", "Sin tienda")}</div></Box>
-            <Box title="Módulos">
+            <Box title="Punto de venta"><div className="q-in"><p className="q-bs">Las ventas y la operación de tu local.</p>{planCards(posPlans, pos, setPos, "pos", "Sin POS")}</div></Box>
+            <Box title="Tienda online"><div className="q-in"><p className="q-bs">Pedidos de delivery y retiro desde tu propia tienda.</p>{planCards(storePlans, store, setStore, "tienda", "Sin tienda")}
+              {limite && <div className="q-use"><span>Pedidos este mes</span><b>{usados} de {limite}</b><span className="q-ub"><i style={{ width: `${Math.min(100, (usados / limite) * 100)}%` }} /></span></div>}</div></Box>
+            <Box title="Módulos"><p className="q-bs q-bsm">Súmalos a tu plan o quítalos cuando quieras.</p>
               {addons.map((a) => (
                 <div key={a.id} className="q-mr">
                   <span className="q-mi">{MOD_ICON[a.id] || "✨"}</span>
-                  <span className="q-row-t"><b>{a.name}</b><small>{fmt(a.price)} /mes + IVA · <button type="button" className="q-lnkb" onClick={() => abrirDet({ tipo: "mod", id: a.id })}>Ver detalle</button></small></span>
+                  <span className="q-row-t"><b>{a.name}</b>{(a.subtitle || a.features?.length > 0) && <small className="q-mdd">{a.subtitle || a.features.slice(0, 2).join(" · ")}</small>}<small>{fmt(a.price)} /mes + IVA · <button type="button" className="q-lnkb" onClick={() => abrirDet({ tipo: "mod", id: a.id })}>Ver detalle</button></small></span>
                   <button type="button" role="switch" aria-checked={!!mods[a.id]} aria-label={a.name} className={`q-swb${mods[a.id] ? " on" : ""}`} onClick={() => setMods({ ...mods, [a.id]: !mods[a.id] })} />
                 </div>
               ))}
@@ -350,13 +350,18 @@ function Styles() {
     .q .q-tabs button{padding:9px 12px;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink3);background:none;border:0;border-bottom:2px solid transparent;white-space:nowrap;cursor:pointer}.q .q-tabs button.on{color:var(--ink);border-bottom-color:var(--amber)}
     .q-sg{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}.q-stk{position:sticky;top:16px}.q-mob-only{display:none}
     .q-in{padding:0 18px 16px}
-    .q-pcs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+    .q-pcs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    @media(min-width:1280px){.q-pcs{grid-template-columns:repeat(4,minmax(0,1fr))}}
     .q-pc{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px var(--pline);border:0;font:inherit;text-align:left;cursor:pointer;color:var(--ink)}
     .q-pc.on{box-shadow:inset 0 0 0 2px #FEAC01;background:var(--amber-tint2)}.q-pc b{font-size:14px}.q-pc b em{font-style:normal;font-size:11px;font-weight:700;color:#8A5A00;background:var(--amber-tint);padding:1px 7px;border-radius:999px;margin-left:6px}
-    .q-pc span{font-weight:700;font-variant-numeric:tabular-nums}.q-pc span small{font-weight:500;color:var(--ink3)}.q-tu{color:#15803D;font-weight:600}
+    .q-pc span{font-weight:700;font-variant-numeric:tabular-nums}.q-pc span small{font-weight:500;color:var(--ink3)}.q .q-pc b em.q-tu{color:#15803D;background:#ECFDF3}
+    .q-pd{font-size:12px;color:var(--ink3);line-height:1.4;margin-top:4px}
+    .q .q-vd{margin-top:auto;padding:8px 0 0;background:none;border:0;font:inherit;font-size:12.5px;font-weight:700;color:var(--amber-ink);cursor:pointer}
+    .q-bs{margin:-2px 0 12px;font-size:13px;color:var(--ink3)}.q-bsm{padding:0 18px;margin-bottom:4px}
+    .q-mdd{color:var(--ink2)!important}
     .q-mr{display:flex;align-items:center;gap:12px;padding:10px 18px;border-top:1px solid #F3F1EC}.q-eb+.q-mr{border-top:0}
     .q-mi{width:34px;height:34px;border-radius:10px;background:#FAF9F7;display:grid;place-items:center;font-size:17px;flex:none}
-    .q-use{padding:14px 18px;display:flex;flex-direction:column;gap:8px;font-size:13.5px}.q-ub{height:8px;border-radius:9px;background:#F3F1EC;overflow:hidden}.q-ub i{display:block;height:100%;background:#FEAC01}
+    .q-use{margin-top:12px;padding:12px 14px;border-radius:12px;background:#FAF9F7;display:grid;grid-template-columns:1fr auto;gap:8px;font-size:13px;color:var(--ink2)}.q-use .q-ub{grid-column:1/-1}.q-ub{height:8px;border-radius:9px;background:#F3F1EC;overflow:hidden}.q-ub i{display:block;height:100%;background:#FEAC01}
     .q-res{padding-bottom:14px}.q-res.dirty{border-color:#FBD786}
     .q-rl,.q-rt{padding:0 18px}.q-rl>div,.q-rt>div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:13.5px}.q-rl b,.q-rt b{font-variant-numeric:tabular-nums}
     .q-rt{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}.q-rt span{color:var(--ink3)}.q-rtt span{color:var(--ink)!important;font-weight:700}.q-rtt b{font-size:17px}
