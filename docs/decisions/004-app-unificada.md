@@ -286,21 +286,29 @@ El panel tiene, con título del producto,
 9. **Traducciones**: Inglés y Portugués, «Automática · al día» (se generan al guardar).
 10. Duplicar · Eliminar producto (rojo).
 
-**Tabla de precios (Mi carta › Tabla de precios)**: capturas `mi-carta-tabla-de-precios-{escritorio,celular}.png`.
-**Hoy no se pueden editar los precios ahí mismo; ahora sí** (pedido del dueño). Un precio distinto por canal.
+**Tabla de precios (Mi carta › Tabla de precios)**: capturas `mi-carta-tabla-de-precios-{escritorio,celular}.png`
+y `…-celular-deslizada.png`. **Hoy no se pueden editar los precios ahí mismo; ahora sí** (pedido del dueño).
 - Cabecera: «Tabla de precios» · «El precio de cada producto en cada canal. Escribe directo en la celda: se guarda
-  solo.» · botón «Subir o bajar precios» (cambio masivo: canal, subir/bajar %, cuánto, qué productos; muestra cómo
-  quedan antes de guardar). Leyenda: blanco = usa el precio base · crema = precio propio del canal · gris punteado =
-  no se vende en ese canal. Pastillas de categoría como en Productos.
-- **Escritorio**: tabla agrupada por categoría. Columnas: Producto · **Precio base** · una por canal activo (Menú
-  digital, Tienda, WhatsApp, POS, Uber Eats, PedidosYa). Cada celda es un campo `$` editable: vacío muestra el precio
-  base en gris (lo usa); con precio propio queda crema con texto ámbar y debajo la diferencia («+17%»). Si el producto
-  no se vende en ese canal: «No se vende» (se cambia en Mi carta › Se ve en). Al salir de la celda o con Enter se
-  guarda solo (borde verde un instante + aviso «Precio guardado»). Borrar la celda = vuelve al precio base.
-- **Celular**: una tarjeta por producto: foto, nombre y precio base arriba; debajo una fila por canal con su campo.
-- Nota abajo: «Si dejas una celda vacía, ese canal usa el precio base…».
-- Es el mismo dato que «Precio distinto en apps de delivery» del editor, ahora para **todos** los canales
-  (requiere el cambio de datos de precio por canal ya anotado arriba).
+  solo.» · botón «Subir o bajar precios» («Subir o bajar» en celular): cambio masivo por canal (subir/bajar %,
+  cuánto, qué productos), muestra cómo quedan antes de guardar. Leyenda: blanco = usa el precio base · crema =
+  precio propio del canal · gris punteado = oculto en ese canal (toca para mostrarlo). Pastillas de categoría.
+- **Una sola tabla, igual en computador y celular** (decisión del dueño: en celular también es tabla, **no
+  tarjetas**). En celular se **desliza hacia el lado**, con la columna Producto **fija** a la izquierda (150px, sin
+  foto, nombre en 2 líneas), un degradé blanco a la derecha y el texto «Desliza la tabla hacia el lado para ver todos
+  los canales →».
+- Columnas: **Producto** · **Estado** · **Precio base** · una por canal activo (Menú digital, Tienda, WhatsApp, POS,
+  Uber Eats, PedidosYa). Agrupada por categoría.
+- **Estado editable ahí mismo** (acceso directo, pedido del dueño): la misma pastilla de Mi carta (Disponible ·
+  Agotado hoy · Agotado); clic abre el menú con las 3 opciones. Aplica a todos los canales. Si está agotado, sus
+  precios se ven atenuados.
+- Cada celda de canal es un campo `$` editable: vacío muestra el precio base en gris (lo usa); con precio propio queda
+  crema con el número en ámbar. **Sin porcentajes debajo** (el dueño los encontró raros; se quitaron). Al salir de la
+  celda o con Enter se guarda solo (borde verde un instante + «Precio guardado»). Borrar la celda = vuelve al base.
+- Si el producto está apagado en ese canal (Mi carta › Se ve en), la celda dice **«✕ Oculto»** (no «No se vende»);
+  **tocarla lo vuelve a mostrar** en ese canal y aparece su campo de precio.
+- Nota abajo: «Celda vacía = ese canal usa el precio base. Toca «Oculto» para volver a mostrar… El estado se cambia
+  aquí mismo y aplica a todos los canales.»
+- Requiere el cambio de datos de precio por canal ya anotado arriba.
 
 **Las demás pestañas de Mi carta** (Categorías, Modificadores, Ofertas, Multi-carta, Horarios de la carta) **quedan
 igual en lo que hacen**, pero se pasan al diseño nuevo al 100% al construirlas (protocolo de migración): mismos
