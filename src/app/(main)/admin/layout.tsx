@@ -13,8 +13,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (loading) {
     return (
-      <div style={{ minHeight: "100vh", background: "#fafaf9", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <p style={{ color: "#F4A623", fontFamily: "var(--font-display)", fontSize: "0.8rem" }}>Cargando...</p>
+      <div style={{ minHeight: "100vh", background: "rgba(255,255,255,0.9)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14 }}>
+        <div style={{ width: 36, height: 36, border: "3px solid #F4A623", borderTopColor: "transparent", borderRadius: "50%", animation: "qcSpin 0.8s linear infinite" }} />
+        <style>{`@keyframes qcSpin { to { transform: rotate(360deg) } }`}</style>
       </div>
     );
   }
