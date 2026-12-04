@@ -680,7 +680,9 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   };
 
   const Side = (
-    <aside className={`v2-side${mob ? " mob" : ""}${col && !mob ? " col" : ""}`}>
+    <aside className={`v2-side${mob ? " mob" : ""}${col && !mob ? " col" : ""}`}
+      // Cualquier link del menú cierra el cajón en celular, también los que solo cambian ?tab= (Categorías, Modificadores…).
+      onClick={(e) => { if (mob && (e.target as HTMLElement).closest("a[href]")) setMob(false); }}>
       {/* Cabecera: una tarjeta con el logo del local, su nombre y la sucursal (o «Todas…»). Clic en la tarjeta abre
           «Cambiar sucursal». El botón para esconder el menú solo aparece al pasar el mouse. */}
       <div className="v2-hdr" ref={locRef}>
@@ -1044,11 +1046,11 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
  .v2-burger{display:flex}
  .v2-side.mob .v2-app{display:none}
  .v2-crumb{display:none}
- .v2-brand{display:flex;align-items:center;gap:8px;min-width:0}
- .v2-brand img{width:28px;height:28px;object-fit:contain;flex:none}
- .v2-brand b{font-size:19px;font-weight:800;letter-spacing:-.03em;color:var(--ink);white-space:nowrap}
+ .v2-brand{display:flex;align-items:center;gap:7px;min-width:0}
+ .v2-brand img{width:23px;height:23px;object-fit:contain;flex:none}
+ .v2-brand b{font-size:16.5px;font-weight:800;letter-spacing:-.03em;color:var(--ink);white-space:nowrap}
  /* Nombre del local al lado de la marca, sutil (gris, más chico, separado por una rayita). */
- .v2-brand-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px;font-weight:500;color:#9a968d;padding-left:9px;margin-left:1px;border-left:1.5px solid #E2DFD9;line-height:18px}
+ .v2-brand-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;font-weight:500;color:#9a968d;padding-left:8px;margin-left:1px;border-left:1.5px solid #E2DFD9;line-height:18px}
  .v2-top{padding:0 16px;gap:10px}
  .v2-content{padding:18px 16px 40px}
 }
