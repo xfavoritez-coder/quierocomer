@@ -3,7 +3,8 @@
 // Usa solo las APIs existentes: /api/panel/bodega/insumos (+ [id], movimiento, movimientos, lotes),
 // /api/panel/bodega/familias (mínimo de la familia) y /api/panel/bodega/config (IVA, ingreso manual).
 // Direcciones: ?ver=bajo-el-minimo|inactivos · ?buscar= · ?insumo=<id>|nuevo · &accion=ingreso|retiro|ajustar.
-// «Alcanza para» y «Se usa en» dependen de Recetas (aún no existe): se omiten, sin inventar datos.
+// «Alcanza» sale de /api/panel/bodega/alcanza (solo lee movimientos de consumo; si falla, no se muestra).
+// «Se usa en» depende de las recetas guardadas (migración 07): se ve en Inventario › Recetas.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Search, ImagePlus, Loader2 } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
@@ -65,6 +66,7 @@ export default function StockV2() {
   const [familias, setFamilias] = useState<Familia[]>([]);
   const [cfg, setCfg] = useState({ ingresoManual: true, conIva: true });
   const [toast, setToast] = useState<string | null>(null);
+  const [alc, setAlc] = useState<Record<string, AlcanzaInfo>>({});
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
   const f = cfg.conIva ? 1 : 1 / 1.19;
 
@@ -78,6 +80,10 @@ export default function StockV2() {
     fetch(`/api/panel/bodega/insumos?restaurantId=${restaurantId}&estado=inactivos`).then((r) => r.json()).then((d) => setInactivos(d.insumos || [])).catch(() => setInactivos([]));
   }, [restaurantId]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!restaurantId) return;
+    fetch(`/api/panel/bodega/alcanza?restaurantId=${restaurantId}`).then((r) => (r.ok ? r.json() : null)).then((d: { alcance?: Record<string, AlcanzaInfo> } | null) => setAlc(d?.alcance || {})).catch(() => {});
+  }, [restaurantId, insumos]);
   useEffect(() => { if (ver === "inactivos" && inactivos === null) loadInactivos(); }, [ver, inactivos, loadInactivos]);
   useEffect(() => {
     if (!restaurantId) return;
@@ -150,7 +156,7 @@ export default function StockV2() {
                   <span className="q-inm"><b>{it.nombre}{it.esCritico && <span className="q-crit" title="Es crítico">★</span>}</b>
                     <small>{it.familia || "Sin familia"}{ver === "inactivos" ? " · inactivo" : ""}</small></span>
                   <span className="q-ibw">
-                    <span className="q-ibl"><b className={lw ? "q-dn" : ""}>Quedan {qty(it.stockActual)} {u(it.unidadBase)}</b>{mn != null ? <small>mín. {fm && fm.insumos > 1 ? "familia " : ""}{qty(mn)}</small> : <small>sin mínimo</small>}</span>
+                    <span className="q-ibl"><b className={lw ? "q-dn" : ""}>Quedan {qty(it.stockActual)} {u(it.unidadBase)}</b>{alcTxt(alc[it.id]) ? <small className={alcBajo(alc[it.id]) ? "q-dn" : ""}>{alcTxt(alc[it.id])}</small> : mn != null ? <small>mín. {fm && fm.insumos > 1 ? "familia " : ""}{qty(mn)}</small> : <small>sin mínimo</small>}</span>
                     {mn != null && <span className={`q-ibar${lw ? " lo" : ""}`}><i style={{ width: `${Math.min(100, (Math.max(0, ref) / top) * 100)}%` }} /><u style={{ left: `${(mn / top) * 100}%` }} /></span>}
                   </span>
                   <span className="q-iq"><b>{fmt((it.valorStock || 0) * f)}</b><small>{it.precioConIva != null ? `${fmt(it.precioConIva * f)}/${u(it.unidadBase)}` : "sin precio"}</small></span>
@@ -164,7 +170,7 @@ export default function StockV2() {
 
       {open && restaurantId && (
         <InsumoPanel key={sel || ""} restaurantId={restaurantId} it={current} accion={accion} setAccion={(a) => setSp({ accion: a })}
-          fam={current ? minOf(current) : null} lw={current ? isLow(current) : false} familias={nombresFam} cfg={cfg}
+          fam={current ? minOf(current) : null} alcanza={current ? alc[current.id] : undefined} lw={current ? isLow(current) : false} familias={nombresFam} cfg={cfg}
           onClose={close} onSaved={(msg, nuevoId) => { say(msg); reloadAll(); if (nuevoId) setSp({ insumo: nuevoId }); }}
           onGone={(msg) => { say(msg); close(); reloadAll(); }} onErr={say} />
       )}
@@ -174,7 +180,18 @@ export default function StockV2() {
   );
 }
 
-function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, cfg, onClose, onSaved, onGone, onErr }: {
+type AlcanzaInfo = { dias: number | null; estado: "ok" | "sin-datos" | "sin-consumo"; consumoDiario: number };
+function alcTxt(a?: AlcanzaInfo) {
+  if (!a) return "";
+  if (a.estado === "sin-datos") return "— · sin datos aún";
+  if (a.estado === "sin-consumo" || a.dias == null) return "";
+  if (a.dias <= 0) return "Hoy · se acaba";
+  return `${Math.round(a.dias)} ${Math.round(a.dias) === 1 ? "día" : "días"} · alcanza`;
+}
+const alcBajo = (a?: AlcanzaInfo) => !!a && a.estado === "ok" && a.dias != null && a.dias <= 2;
+
+function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, cfg, onClose, onSaved, onGone, onErr, alcanza }: {
+  alcanza?: AlcanzaInfo;
   restaurantId: string; it: Insumo | null; accion: Accion | null; setAccion: (a: Accion | null) => void; fam: Familia | null; lw: boolean;
   familias: string[]; cfg: { ingresoManual: boolean; conIva: boolean }; onClose: () => void;
   onSaved: (msg: string, nuevoId?: string) => void; onGone: (msg: string) => void; onErr: (msg: string) => void;
@@ -369,6 +386,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
           { label: `Precio ${cfg.conIva ? "con" : "sin"} IVA`, value: x.precioConIva != null ? fmt(x.precioConIva * pf) : "—", sub: `por ${un}, promedio` },
           { label: "En bodega", value: fmt((x.valorStock || 0) * pf) },
         ]} />
+        {alcTxt(alcanza) && <p className={`q-note${alcBajo(alcanza) ? " q-dn" : ""}`} style={{ margin: "10px 0 0" }}>{alcanza?.estado === "sin-datos" ? "Alcanza: sin datos aún. Se calcula con lo que usas en los próximos días" : alcanza?.dias != null && alcanza.dias <= 0 ? "Se acaba hoy" : `Alcanza para ${Math.round(alcanza?.dias || 0)} ${Math.round(alcanza?.dias || 0) === 1 ? "día" : "días"}`}{alcanza?.estado === "ok" && alcanza.consumoDiario > 0 ? ` (usas ~${qty(alcanza.consumoDiario)} ${un} por día abierto)` : ""}</p>}
         {lw && <div className="q-iwarn">Está bajo el mínimo. Ya aparece en <a className="q-link" href="/panel/bodega/por-comprar">Por comprar →</a></div>}
         {x.activo === false && <div className="q-iwarn">Este insumo está desactivado. Actívalo en «Datos del insumo».</div>}
         {!accion && (
