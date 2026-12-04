@@ -437,6 +437,6 @@ function Estilos() {
     .u-npw{display:flex;gap:8px;margin-top:10px}.u-npw input{flex:1}
     .u-mod{position:fixed;inset:0;z-index:80;background:rgba(28,25,23,.4);display:grid;place-items:center;padding:16px}
     .u-modb{background:#fff;border-radius:16px;max-width:440px;width:100%;padding:20px}.u-modb h3{margin:0 0 8px;font-size:17px}.u-modb p{margin:0 0 6px;color:var(--ink2);font-size:14px;line-height:1.5}
-    @media(max-width:760px){.u-cats{flex-wrap:nowrap;overflow-x:auto;margin-right:-16px;padding-right:16px}.q .u-cats button{flex:none}.q .u-d{display:none}.q .u-m{display:revert}.q .u-cards.u-m{display:block}.u-hd{align-items:flex-start}.u-hd h1{font-size:24px}.u-chk{grid-template-columns:1fr}}
+    @media(max-width:760px){.u-cats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}.q .u-cats button{flex:none}.q .u-d{display:none}.q .u-m{display:revert}.q .u-cards.u-m{display:block}.u-hd{align-items:flex-start}.u-hd h1{font-size:24px}.u-chk{grid-template-columns:1fr}}
   `}</style>;
 }

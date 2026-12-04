@@ -435,7 +435,7 @@ function StockStyles() {
     .q-srch{flex:1;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--pline);border-radius:10px;padding:0 12px}
     .q-srch svg{width:16px;height:16px;color:var(--mute);flex:none}.q-srch input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:14.5px;padding:10px 0;background:none;color:var(--ink)}
     .q-srch:focus-within{border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-tint2)}
-    .q-sfil{margin-bottom:4px;overflow-x:auto}
+    .q-sfil{margin-bottom:4px;overflow-x:auto;scrollbar-width:none}
     .q-ith{border-radius:10px;flex:none;display:grid;place-items:center;font-weight:800;font-size:12px;color:#57534E;object-fit:cover;box-shadow:inset 0 0 0 1px rgba(41,37,36,.06)}
     .q-irow{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 16px;border-top:1px solid #F3F1EC;background:#fff}
     .q-box>.q-irow:first-child{border-top:0}.q-irow:hover{background:#FCFBF9}

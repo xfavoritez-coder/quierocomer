@@ -346,7 +346,7 @@ function Styles() {
     .q-stl{flex:1;min-width:0}.q-stl h3{margin:8px 0 2px;font-size:17px}.q-stl p{margin:0;color:var(--ink2);font-size:13.5px}
     .q-fp{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}.q-fp small{color:var(--ink3);font-size:12.5px}
     .q-str{text-align:right;flex:none}.q-str small{display:block;color:var(--ink3);font-size:12px}.q-str b{display:block;font-size:24px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-    .q-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 14px;overflow-x:auto}
+    .q-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 14px;overflow-x:auto;scrollbar-width:none}
     .q .q-tabs button{padding:9px 12px;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink3);background:none;border:0;border-bottom:2px solid transparent;white-space:nowrap;cursor:pointer}.q .q-tabs button.on{color:var(--ink);border-bottom-color:var(--amber)}
     .q-sg{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}.q-stk{position:sticky;top:16px}.q-mob-only{display:none}
     .q-in{padding:0 18px 16px}

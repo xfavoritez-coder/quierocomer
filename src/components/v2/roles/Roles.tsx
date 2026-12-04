@@ -175,7 +175,7 @@ function Estilos() {
     .r-na{text-align:center;color:#D6D3CD}
     .r-sp{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #F7F5F0}
     .r-sw{position:relative;width:38px;height:22px;border-radius:99px;flex:none}.r-sw i{position:absolute;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
-    @media(max-width:860px){.r-lay{grid-template-columns:1fr}.r-list{position:static}.r-ls{display:flex;overflow-x:auto;gap:6px;margin-right:-16px;padding-right:16px}.q .r-li{flex:none;width:auto;border-color:var(--pline);background:#fff}
+    @media(max-width:860px){.r-lay{grid-template-columns:1fr}.r-list{position:static}.r-ls{display:flex;overflow-x:auto;scrollbar-width:none;gap:6px;margin-right:-16px;padding-right:16px}.q .r-li{flex:none;width:auto;border-color:var(--pline);background:#fff}
       .r-mh,.r-mr{grid-template-columns:minmax(0,1fr) 52px 52px 52px}.r-mh span{font-size:9.5px;letter-spacing:.02em}}
   `}</style>;
 }
