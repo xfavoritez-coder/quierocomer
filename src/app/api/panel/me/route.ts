@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { localesConFinanzas } from "@/lib/billing/subscription-helpers";
 
 export async function GET(req: NextRequest) {
   const token = req.cookies.get("panel_token")?.value;
@@ -22,10 +23,12 @@ export async function GET(req: NextRequest) {
 
       const { toteatApiToken, isDemo, controlEnabled: _ce, financialEnabled: _fe, ecommerceStoreConfig, ...rest } = restaurant;
       const branchName = (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null;
+      void _fe;
+      const finDemo = await localesConFinanzas([restaurant]);
       return NextResponse.json({
         role: "OWNER",
         name: restaurant.name,
-        restaurants: [{ ...rest, branchName, hasToteat: !!toteatApiToken, isDemo: true, hasControl: !!_ce, hasFinancial: true, finanzasOn: !!_fe }],
+        restaurants: [{ ...rest, branchName, hasToteat: !!toteatApiToken, isDemo: true, hasControl: !!_ce, hasFinancial: true, finanzasOn: finDemo.has(restaurant.id) }],
         selectedRestaurantId: restaurant.id,
         mustChangePassword: false,
       });
@@ -56,6 +59,7 @@ export async function GET(req: NextRequest) {
       });
 
       const seen = new Set<string>();
+      const finMiembro = await localesConFinanzas(siblings.flatMap((s) => (s.restaurant ? [{ id: s.restaurant.id, slug: s.restaurant.slug }] : [])));
       const restaurants = siblings
         .filter((s) => {
           if (!s.restaurant || seen.has(s.restaurant.id)) return false;
@@ -63,7 +67,8 @@ export async function GET(req: NextRequest) {
           return true;
         })
         .map((s) => {
-          const { toteatApiToken, isDemo, controlEnabled, financialEnabled, ecommerceStoreConfig, viewerSections, ...rest } = s.restaurant!;
+          const { toteatApiToken, isDemo, controlEnabled, financialEnabled: _fin, ecommerceStoreConfig, viewerSections, ...rest } = s.restaurant!;
+          void _fin;
           // Secciones visibles PARA ESTE usuario en ESTE local:
           //  - menuSections del propio miembro (per-usuario) manda;
           //  - si no tiene, un VIEWER cae al viewerSections del local (compat);
@@ -73,7 +78,7 @@ export async function GET(req: NextRequest) {
             : null;
           // Secciones del POS visibles para este usuario (null = todas).
           const memberPos = Array.isArray(s.posSections) ? (s.posSections as string[]) : null;
-          return { ...rest, menuSections: memberSections, posSections: memberPos, isGarzon: !!s.isGarzon, branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null, fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null, faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null, hasToteat: !!toteatApiToken, isDemo: !!isDemo, hasControl: !!controlEnabled, hasFinancial: true, finanzasOn: !!financialEnabled };
+          return { ...rest, menuSections: memberSections, posSections: memberPos, isGarzon: !!s.isGarzon, branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null, fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null, faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null, hasToteat: !!toteatApiToken, isDemo: !!isDemo, hasControl: !!controlEnabled, hasFinancial: true, finanzasOn: finMiembro.has(rest.id) };
         });
 
       return NextResponse.json({
@@ -104,7 +109,8 @@ export async function GET(req: NextRequest) {
     }
 
     // Don't leak the API token to the client; just expose a boolean
-    const restaurants = owner.restaurants.map(({ toteatApiToken, isDemo, controlEnabled, financialEnabled, ecommerceStoreConfig, ...rest }) => ({
+    const finDueno = await localesConFinanzas(owner.restaurants);
+    const restaurants = owner.restaurants.map(({ toteatApiToken, isDemo, controlEnabled, financialEnabled: _fin, ecommerceStoreConfig, ...rest }) => ({
       ...rest,
       branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null,
       fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null,
@@ -113,7 +119,7 @@ export async function GET(req: NextRequest) {
       isDemo: !!isDemo,
       hasControl: !!controlEnabled,
       hasFinancial: true,
-      finanzasOn: !!financialEnabled,
+      finanzasOn: finDueno.has(rest.id),
     }));
 
     return NextResponse.json({

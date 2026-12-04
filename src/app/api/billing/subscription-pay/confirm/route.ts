@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { flowPost } from "@/lib/billing/flow";
+import { sincronizarModulos } from "@/lib/billing/subscription-helpers";
 
 /**
  * POST /api/billing/subscription-pay/confirm
@@ -54,6 +55,8 @@ export async function POST(req: NextRequest) {
         });
       }
     }
+
+    await sincronizarModulos(restaurantId, [...currentIds], [...newItemIds]);
 
     // Update restaurant billing state
     const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { flowPost } from "@/lib/billing/flow";
-import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
+import { calculateMonthlyTotal, sincronizarModulos } from "@/lib/billing/subscription-helpers";
 
 const IVA = 0.19;
 
@@ -175,4 +175,5 @@ async function applyItems(restaurantId: string, items: { itemId: string; itemTyp
       });
     }
   }
+  await sincronizarModulos(restaurantId, [...currentIds], [...newItemIds]);
 }

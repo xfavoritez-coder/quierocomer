@@ -24,9 +24,9 @@ const IVA = 0.19;
 const GRACE_DAYS = 7;
 const fecha = (s: string | null) => (s ? new Date(s).toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "—");
 const dias = (s: string | null) => (s ? Math.max(0, Math.ceil((+new Date(s) - Date.now()) / 864e5)) : 0);
-const MOD_ICON: Record<string, string> = { "carta-qr": "📱", "pedidos-wa": "💬", loyalty: "🎁", "apps-delivery": "🛵", repartidores: "🚴", mesas: "🍽️", recuperacion: "💌", boletas: "🧾" };
+const MOD_ICON: Record<string, string> = { "carta-qr": "📱", "pedidos-wa": "💬", loyalty: "🎁", "apps-delivery": "🛵", repartidores: "🚴", mesas: "🍽️", recuperacion: "💌", boletas: "🧾", inventario: "📦", finanzas: "📈" };
 // En producción los add-ons tienen ids generados: el ícono se elige también por el nombre.
-const ICONO_NOMBRE: [RegExp, string][] = [[/carta\s*qr|men[uú]\s*digital/i, "📱"], [/whats\s*app/i, "💬"], [/loyalty/i, "🎁"], [/apps?\s*(de\s*)?delivery/i, "🛵"], [/repartidor/i, "🚴"], [/mesas/i, "🍽️"], [/recuperaci/i, "💌"], [/boleta/i, "🧾"]];
+const ICONO_NOMBRE: [RegExp, string][] = [[/carta\s*qr|men[uú]\s*digital/i, "📱"], [/whats\s*app/i, "💬"], [/loyalty/i, "🎁"], [/apps?\s*(de\s*)?delivery/i, "🛵"], [/repartidor/i, "🚴"], [/mesas/i, "🍽️"], [/recuperaci/i, "💌"], [/boleta/i, "🧾"], [/inventario|bodega/i, "📦"], [/finanzas/i, "📈"]];
 const iconoMod = (a: { id: string; name: string }) => MOD_ICON[a.id] || ICONO_NOMBRE.find(([re]) => re.test(a.name))?.[1] || "✨";
 const CANCEL_MOTIVOS = ["Es muy caro", "No lo estoy usando", "Me cambio a otro sistema", "Cierro el local", "Otro"];
 

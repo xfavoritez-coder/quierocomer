@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth } from "@/lib/adminAuth";
+import { sincronizarModulos } from "@/lib/billing/subscription-helpers";
 
 /**
  * POST /api/billing/update-subscription
@@ -52,6 +53,8 @@ export async function POST(req: NextRequest) {
       create: { restaurantId, itemId: item.itemId, itemType: item.itemType, categoryId: item.categoryId, status: "ACTIVE" },
     });
   }
+
+  await sincronizarModulos(restaurantId, [...currentIds], [...newItemIds]);
 
   // Log the change
   await prisma.panelActivity.create({

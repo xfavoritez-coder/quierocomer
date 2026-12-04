@@ -111,7 +111,7 @@ function Confirmar({ m, sub, onClose }: { m: ModDef; sub: SubData | null; onClos
           </button>))}</div>}
         {neto > 0 && <div className="vt-pr"><b>{fmt(neto)}</b><span>/mes + IVA · {fmt(Math.round(neto * (1 + IVA)))} con IVA</span></div>}
         <ul>
-          <li><Check /><span>Usa tu carta de Mi carta: eliges qué productos mostrar.</span></li>
+          {!["inventario", "finanzas", "repartidores"].includes(m.slug) && <li><Check /><span>Usa tu carta de Mi carta: eliges qué productos mostrar.</span></li>}
           <li><Check /><span>Se suma a tu suscripción y se cobra por Flow junto a tu mensualidad. Si lo sumas a mitad de mes, pagas solo los días que quedan.</span></li>
           <li><Check /><span>Sin permanencia: lo quitas cuando quieras.</span></li>
         </ul>

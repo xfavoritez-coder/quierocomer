@@ -231,7 +231,7 @@ export const MODS: ModDef[] = [
     },
   },
   {
-    slug: "inventario", nombre: "Inventario", icon: Package, cobro: null, grupo: "inventario",
+    slug: "inventario", nombre: "Inventario", icon: Package, cobro: { tipo: "addon", id: "inventario" }, grupo: "inventario",
     pitch: "Tu bodega al día: stock, compras, proveedores y recetas con su costo.", donde: "Inventario", abrir: "/panel/bodega",
     promesa: "Sabes lo que tienes y lo que te cuesta",
     ben: [["📦", "Stock al día", "Ves cuánto te queda de cada insumo."], ["🛒", "Compras y proveedores", "Registras lo que compras y a quién."], ["💰", "Costo de cada plato", "Ves cuánto te cuesta y cuánto ganas."]],
@@ -254,7 +254,7 @@ export const MODS: ModDef[] = [
     },
   },
   {
-    slug: "finanzas", nombre: "Finanzas", icon: TrendingUp, cobro: null, grupo: "finanzas",
+    slug: "finanzas", nombre: "Finanzas", icon: TrendingUp, cobro: { tipo: "addon", id: "finanzas" }, grupo: "finanzas",
     pitch: "Flujo de caja y conciliación bancaria de tu local, en un solo lugar.", donde: "Finanzas", abrir: "/panel/administracion/flujo",
     promesa: "Sabes cuánta plata entra y sale",
     ben: [["📈", "Flujo de caja", "Lo que entra y lo que sale, mes a mes."], ["🏦", "Conciliación", "Cruza tus ventas con lo que llega al banco."], ["🧮", "Por categoría", "Arriendo, sueldos, insumos: dónde se va la plata."]],
@@ -315,7 +315,7 @@ export function usable(m: ModDef, r: Local | undefined, loy: LoyaltyInfo): boole
     case "repartidores": return !!r.centroPedidosEnabled;
     case "punto-de-venta": return !!r.posEnabled;
     case "inventario": return !!r.bodegaEnabled;
-    case "finanzas": return !!r.finanzasOn || r.slug === "horusvegan"; // misma regla que el menú (FINANCIAL_ALLOWED)
+    case "finanzas": return !!r.finanzasOn; // lo calcula /api/panel/me: incluido (Horus Vegan) o add-on activo
     default: return false; // los demás solo se saben por la suscripción
   }
 }
@@ -325,6 +325,7 @@ export function usable(m: ModDef, r: Local | undefined, loy: LoyaltyInfo): boole
 const NOMBRE_ADDON: Record<string, RegExp> = {
   "carta-qr": /carta\s*qr|men[uú]\s*digital/i, "pedidos-wa": /whats\s*app/i, loyalty: /loyalty/i, "apps-delivery": /apps?\s*(de\s*)?delivery/i,
   repartidores: /repartidor/i, mesas: /mesas/i, recuperacion: /recuperaci[oó]n/i, boletas: /boleta/i,
+  inventario: /inventario|bodega/i, finanzas: /finanzas/i,
 };
 /** El add-on del catálogo que cobra este módulo (por id o por nombre). */
 export function addonDe(m: ModDef | null, d: SubData | null): PlanItem | null {

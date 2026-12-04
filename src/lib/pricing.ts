@@ -124,6 +124,8 @@ export const DEFAULT_PRICING: PricingConfig = {
     { id: "mesas", name: "Venta en mesas", price: 3900, features: ["Gestión de mesas", "Cuentas por mesa", "Comanda a cocina"] },
     { id: "recuperacion", name: "Recuperación de Clientes", price: 9900, features: ["Emails automáticos", "Cupones de regreso", "Encuestas de abandono"] },
     { id: "boletas", name: "Emisión de boletas electrónica", price: 5990, features: ["Boletas válidas ante SII", "Facturas electrónicas", "Integrado con el POS"] },
+    { id: "inventario", name: "Inventario", price: 6900, features: ["Stock de cada insumo", "Recetas con su costo", "Compras y proveedores", "Conteo físico y mermas"] },
+    { id: "finanzas", name: "Finanzas", price: 4900, features: ["Flujo de caja", "Conciliación bancaria", "Gastos por categoría"] },
   ],
   implementation: [],
   extras: [

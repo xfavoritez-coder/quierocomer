@@ -195,3 +195,35 @@ export async function deactivateItem(restaurantId: string, itemId: string) {
     data: { status: "CANCELED", canceledAt: new Date() },
   });
 }
+
+/**
+ * Módulos que se encienden solos al contratarlos en Mi suscripción (dic 2026).
+ * - Inventario (add-on «inventario»): enciende Restaurant.bodegaEnabled, que es lo que revisan las API de Bodega.
+ *   Si se quita del plan, se apaga; si el superadmin lo encendió a mano (sin add-on), no se toca.
+ * - Finanzas (add-on «finanzas») no usa una marca: /api/panel/me lo calcula desde la suscripción.
+ */
+export const ADDON_INVENTARIO = "inventario";
+export const ADDON_FINANZAS = "finanzas";
+export async function sincronizarModulos(restaurantId: string, antes: string[], despues: string[]) {
+  const tenia = antes.includes(ADDON_INVENTARIO);
+  const tiene = despues.includes(ADDON_INVENTARIO);
+  if (tiene && !tenia) await prisma.restaurant.update({ where: { id: restaurantId }, data: { bodegaEnabled: true } });
+  else if (tenia && !tiene) await prisma.restaurant.update({ where: { id: restaurantId }, data: { bodegaEnabled: false } });
+}
+
+/** Locales que tienen Finanzas incluido sin contratarlo (los que lo usaban antes de que fuera un módulo pagado). */
+const FINANZAS_INCLUIDO = ["horusvegan"];
+/**
+ * Ids de los locales que pueden usar Finanzas: los incluidos y los que tienen el add-on activo.
+ * Restaurant.financialEnabled NO se usa: quedó encendido en casi todos los locales y no dice si lo pagan.
+ */
+export async function localesConFinanzas(locales: { id: string; slug: string }[]): Promise<Set<string>> {
+  const out = new Set(locales.filter((l) => FINANZAS_INCLUIDO.includes(l.slug)).map((l) => l.id));
+  if (!locales.length) return out;
+  const subs = await prisma.billingSubscription.findMany({
+    where: { restaurantId: { in: locales.map((l) => l.id) }, itemId: ADDON_FINANZAS, status: { in: ["ACTIVE", "TRIALING"] } },
+    select: { restaurantId: true },
+  });
+  subs.forEach((s) => out.add(s.restaurantId));
+  return out;
+}
