@@ -1,7 +1,7 @@
 # 004 · App unificada (panel + POS) con menú lateral tipo Notion
 
 Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno/app-unificada-prototipo.html`
-(ábrelo en el navegador; es la versión 6 aprobada).
+(ábrelo en el navegador; va en la versión 61).
 
 > **Índice** · Qué se decidió · Secciones principales · Tema visual (rediseño total) · Cliente único (cookies,
 > unión, privacidad, ficha) · Mi carta por canal · Hallazgos · Recuperación · Reportes y Sugerencias · Inventario ·
@@ -9,7 +9,103 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
 > Inventario · Detalles del prototipo · Checklist de implementación.
 >
 > **Estado (3 dic 2026): toda la propuesta está aprobada por el dueño.** Las secciones más abajo corrigen o
-> amplían las de más arriba; si hay contradicción, **manda la más reciente (la de más abajo)**.
+> amplían las de más arriba; si hay contradicción, **mira primero «Revisión final (4 dic 2026)»**, justo abajo.
+
+## ⚠️ Revisión final (4 dic 2026): esto manda sobre todo lo demás
+
+Antes de construir se revisó el documento completo. La regla «manda la de más abajo» **ya no sirve sola**: las secciones «Nombres reales…», «Recuperación: detalle cliqueable», «Módulos que quedan como hoy», «Configuración», «Detalles del prototipo», «Inicio, login…» y el Checklist son **más antiguas** que v53–v61, aunque estén más abajo.
+
+**Orden de autoridad:**
+1. Esta sección.
+2. Las secciones con número de prototipo (v47 a v61): manda la de número mayor.
+3. Lo demás.
+
+**Si el prototipo y el texto no calzan, manda el prototipo** (`docs/diseno/app-unificada-prototipo.html`, hoy en v61). Las decisiones de abajo las tomó Claude porque el dueño pidió «si algo está mal o no lo definimos, toma la mejor decisión»; son **revisables**.
+
+### Rutas
+- **Toda la app nueva vive bajo `/panel`.** Las direcciones del documento (`/inicio`, `/clientes/…`, `/inventario/…`) son relativas a `/panel`: `/panel/inicio`, `/panel/clientes`, `/panel/inventario/compras`, etc. Así se evitan choques con:
+  - la página pública `/clientes` (marketing);
+  - `/soporte/responder`;
+  - el alta `/activar/[slug]` y su retorno de Flow;
+  - las cartas públicas `/[restaurantSlug]`, que pierden su página si un local se llama «inicio» o «reportes».
+
+  `/panel` sin más lleva a `/panel/inicio`. Las rutas viejas de `/panel/...` que cambian de nombre redirigen a la nueva (p. ej. `/panel/bodega/compras` → `/panel/inventario/compras`).
+- **El POS se queda en `/pos`.** Las tablets tienen la app instalada con ese `scope` y funcionan sin internet. Las direcciones del documento que dicen `/punto-de-venta/...` se leen como `/pos/...`: `/pos/caja-y-turnos`, `/pos?vista=mesas`, `/pos/pedido/5555`. En el menú, «Punto de venta» abre `/pos`. `/pos/caja` redirige a `/pos/caja-y-turnos`.
+- **Más módulos:** la dirección es `/panel/mas-modulos/<modulo>` (v57-v59). No se usa `/activar/<modulo>`, que es del alta.
+- **La sucursal no va en la dirección.** Sale del selector y de la cookie `panel_selected_restaurant`, que no se rompe. Si un enlace con otra sucursal se abre, se muestra la sucursal elegida.
+- Reportes › Delivery: `/panel/reportes/delivery-y-repartidores`.
+
+### Planes
+- **Inventario:** solo **Evolución y Expande** (manda v54). El Checklist ítem 11 se corrige.
+- **Finanzas:** también solo **Evolución y Expande**, junto con «Gastos, clientes y proveedores» de la tabla de planes. En los demás planes, ambos se ven en la vitrina de módulos sin activar.
+- **Loyalty:** $15.900 al mes, el precio del catálogo actual `pricing.ts`. El $29.900 del sistema legacy se ignora.
+- **Planes legacy (FREE/GOLD/PREMIUM):** no se migran solos. En Mi suscripción se muestran como «Plan anterior» con su equivalencia y el botón «Cambiar al plan nuevo». Nadie paga más sin elegirlo.
+- **Arqueo ciego (vendido en Expande):** se construye. Al cerrar caja, quien cuenta no ve el monto esperado hasta confirmar su conteo. Es un interruptor en Caja y turnos, encendido en Expande.
+- **Recetario (Evolución):** queda cubierto con Inventario › Recetas (v54).
+- **Mensajes de cumpleaños:** se cobra **a mes vencido, según los mensajes enviados** (manda v59 sobre v56).
+- **Módulos pagados que no están activos** (Mesas, Recuperación, Apps de delivery, Boletas, etc.): no aparecen en el menú. Se ven en Más módulos con su modal, prueba de 7 días y carrito (v57-v59). Si alguien entra a su dirección, ve la vitrina del módulo.
+- **Quién puede activar:** solo quien tiene el permiso «Mi suscripción». Los demás ven «Pídele a <nombre del dueño> que lo active» en vez de «+ Añadir al plan».
+
+### Clientes
+- **Recuperación:** se quita «Respondió el correo» (manda v56). Lo dicho en «Recuperación: detalle cliqueable» y en el Checklist sobre guardar respuestas al correo **no se construye**.
+- **Cumpleaños:** ya no es una página de Clientes. Es el módulo «Mensajes de cumpleaños» de Más módulos (v56). `/panel/clientes/cumpleanos` no existe. Se quita del submenú de Clientes y de lo que ve el Cajero.
+
+### Login, perfil y roles
+- **No se construye el login con Google en esta etapa.** `/entrar` queda con correo y contraseña (y el enlace por correo, si ya existe). Mi perfil no tiene «Conectar Google» ni nombre de usuario (manda L625). Se deja anotado como idea.
+- **Permisos:** Ver / Editar / Eliminar más acciones especiales (el catálogo detallado de «Roles y permisos»). «Ver / Editar / Sin acceso» era la versión anterior.
+- **El catálogo de permisos agrega:** Horarios especiales, Por comprar, Proveedores, Conteo físico, Mermas, Preparaciones y Configuración de Inventario.
+- **Nombre del rol principal:** **«Dueño»**, creado por el seed en todas las cuentas y editable por el local. Javiera aparece como «Dueña» solo en el prototipo.
+
+### Menús y nombres
+- **El submenú de cada sección es el del prototipo** (arreglo `ALL` / `BOTTOM` en el HTML). Las listas antiguas de este documento que difieren no mandan.
+- **Mi carta:** la pestaña se llama **«Horarios especiales»**.
+- **Zonas de delivery:** viven en **Repartidores**. Tienda online enlaza a ellas en sus primeros pasos.
+- **Recorrido:** no se repite en «Inicio › Te ayudamos» (manda L1801).
+- **La referencia «Barra del POS y tiempos»** apunta a «Punto de venta: ajustes de la franja de tiempos».
+- **Estado:** Clientes y Usuarios quedan aprobados (el dueño aprobó toda la propuesta el 3 dic). El prototipo va en v61, no en «versión 6».
+
+### Datos y riesgos
+- **Precio y visibilidad por canal:**
+  - Tabla nueva `ProductoCanal` (dishId, canal, visible, precio opcional). Si no tiene precio, usa el normal.
+  - Migración: `hideFromOrdering=true` → `visible=false` en tienda y WhatsApp; `ecommerceOnly=true` → `visible=false` en POS y menú digital; el precio Uber actual → `precio` del canal Uber.
+  - La sincronización con Uber Eats lee de ahí.
+  - Los campos viejos se mantienen hasta que todo lea de la tabla nueva; recién entonces se dejan de usar (no se borran en esta etapa).
+- **Toteat y stock:**
+  - Las ventas de Toteat llegan como resumen diario por `productoExterno`. Se descuentan con el mapeo producto de Toteat → plato, que vive en el editor de producto de Mi carta, en la sección **«Códigos en otros sistemas»**.
+  - Un producto sin mapeo no descuenta y aparece en Stock como aviso «N productos de Toteat sin receta».
+- **POS sin internet:** el stock se descuenta **en el servidor cuando la venta se sincroniza**, no en la tablet. Sin conexión, la venta queda en cola como hoy.
+- **Pago automático y prueba de 7 días:** se construyen tal como están en v59, sobre `subscription-pay`. Las URL de retorno de Flow no se tocan.
+- **Credenciales de Delifast y de los demás proveedores:** siguen **solo en el superadmin**. Configuración muestra el estado («Conectado») sin las claves.
+- **Migraciones:**
+  - Solo se **agregan** tablas o columnas opcionales.
+  - No se borra ni renombra nada mientras conviven la app vieja y la nueva.
+  - Cada migración queda en `prisma/migrations` y en el registro de avance.
+
+### Sigue abierto (no bloquea construir)
+- Privacidad del cliente único: confirmar con abogado.
+- Pedir el teléfono al cobrar.
+- Plano de mesas nuevo («otro día»).
+- Campanita de avisos.
+
+### Orden de construcción
+1. Rutas `/panel/...` y redirecciones; el POS en `/pos`.
+2. Login y sesión.
+3. Roles y permisos, porque el menú depende de ellos.
+4. Diseño base: layout, menú lateral, buscador, tema blanco y ámbar.
+5. Inicio.
+6. Datos de canal (`ProductoCanal`), antes de Mi carta.
+7. Mi carta.
+8. Recetas, antes del costo en Mi carta, Reportes y Finanzas.
+9. Inventario.
+10. Catálogo de planes y módulos, antes de la vitrina, Más módulos e Inventario por plan.
+11. Mi suscripción, carrito y prueba.
+12. Clientes.
+13. Reportes.
+14. Configuración.
+15. POS (caja y turnos, arqueo ciego).
+16. El resto de los módulos con el diseño nuevo.
+
+Cada paso queda funcionando y se puede publicar solo.
 
 ## Qué se decidió
 - Un solo QuieroComer: panel y POS en la misma app, con un solo ingreso en **`quierocomer.com/entrar`** (confirmado por el dueño; `/login` sigue siendo el ingreso de comensales).
@@ -1099,7 +1195,7 @@ Revisión del código antes de diseñar:
 > **Actualizado en v55** (sección siguiente «Inventario v55»): la barra de stock, el cálculo de «Alcanza», los filtros de Recetas (ahora pestaña «Por revisar»), la tabla de ingredientes (ahora con buscador y total al pie) y la sección «Para llevar». Donde esta sección y la v55 no coincidan, manda la v55.
 
 **Menú de Inventario:** Stock · Recetas · Compras · Por comprar · Proveedores · Conteo físico · Mermas · Configuración.
-Compras, Por comprar, Proveedores, Conteo y Mermas se diseñan en la siguiente vuelta. *(Compras y Por comprar: ver «Inventario v60».)*
+*(Compras y Por comprar: ver «Inventario v60». Proveedores, Conteo físico, Mermas y Configuración: ver «Inventario v61».)*
 
 Direcciones:
 - `/inventario/stock?ver=bajo-el-minimo|insumos|preparaciones&buscar=`
@@ -1393,6 +1489,78 @@ Decisiones del dueño (dic 2026):
 - Se agrega `Compra.vencePago` (fecha) para «Vence el 18 dic» (hoy no existe).
 
 **Capturas:** `por-comprar-*`, `por-comprar-enviar-whatsapp-*`, `por-comprar-enviar-correo-*`, `por-comprar-familias-*`, `por-comprar-familia-*`, `por-comprar-sin-familia-*`, `compras-*`, `compras-detalle-*`, `compras-recibir-*`, `compras-recibir-foto-leida-*`, `compras-revisar-foto-*` y `compras-registrar-*`.
+
+## Inventario v61: Proveedores, Conteo físico, Mermas y Configuración (diseño en prototipo)
+
+Diseñado por Claude a partir de las pantallas reales de Bodega y de lo que pidió el dueño («si algo no está definido, toma la mejor decisión»). Lo que no venía definido de antes está marcado **Decidido por Claude (revisable)**. Capturas: `docs/diseno/capturas/proveedores-*`, `proveedor-*`, `conteo-*`, `mermas-*`, `inventario-configuracion-*`.
+
+### Proveedores (`/inventario/proveedores`)
+- **Lista** en una caja: iniciales, nombre, WhatsApp, cuándo entrega y cuántas familias se le compran. A la derecha, **lo que se le debe (en ámbar, «por pagar»)** o, si no se le debe nada, lo comprado en el mes.
+- Pie con enlaces a Compras y a Por comprar › Familias. Botón «+ Nuevo proveedor».
+- **Panel** `/inventario/proveedores/<slug>` (nuevo: `/inventario/proveedores/nuevo`):
+  - 3 indicadores: comprado en el mes, por pagar y n° de compras.
+  - **Datos:** nombre, razón social, RUT, WhatsApp, correo y dirección.
+  - **¿Cuándo entrega?:** días L-D en botones y «Pedir antes de las» (hora). Se muestra en Por comprar y alimenta el «para cuándo» al enviar el pedido. *Decidido por Claude (revisable): campos nuevos `Proveedor.whatsapp`, `diasEntrega` (Int[] 0-6) y `horaLimite` (String «HH:MM»), opcionales.*
+  - **Cuenta para pagarle:** titular, RUT, banco, tipo de cuenta y número (los campos `cta*` que ya existen). Aparece en cada compra por pagar con «Copiar datos».
+  - **Lo que le pides:** las familias que tienen este proveedor (solo lectura; se cambia en Por comprar › Familias).
+  - **Últimas compras:** 4, con su estado y monto; cada una abre la compra.
+  - Pie: **«Archivar»** (en rojo, a la izquierda), Cancelar y Guardar. *Decidido por Claude (revisable): si el proveedor tiene compras no se elimina, se archiva (campo `Proveedor.archivado`), y sus compras siguen intactas. Si no tiene ninguna, «Archivar» lo borra de verdad.*
+
+### Conteo físico (`/inventario/conteo-fisico`)
+- **Cabecera:** «Cuenta lo que hay de verdad en bodega. Se corrige el stock y ves dónde se pierde» y el botón «Empezar conteo».
+- **Franja de 3:**
+  - Último conteo: fecha, tipo, quién y n° de insumos.
+  - Diferencia: en $ y en % del valor de la bodega.
+  - Próximo conteo: según el recordatorio, con «Cambiar», que lleva a Configuración.
+- **Conteos anteriores:** lista con la diferencia en $ (rojo si falta). Cada uno abre el panel `/inventario/conteo-fisico/<fecha>` con el tipo, quién contó, la diferencia, los insumos con diferencia («Sistema X · contó Y» y su $) y la foto de la hoja, si la subieron.
+- Pie: «¿Cuentan en papel? Imprime la hoja de conteo y después sube la foto: se lee sola».
+- **Contar** `/inventario/conteo-fisico/nuevo` (página completa, no panel, porque se usa con el celular en la bodega):
+  - Arriba, «Salir», la barra de progreso «23 de 26 contados» y «Subir foto de la hoja».
+  - Insumos agrupados por familia. Cada fila tiene su color, nombre, la unidad de compra como ayuda («Saco de 5 kg») y una casilla con la unidad. La casilla queda verde cuando se llenó.
+  - **Conteo ciego por defecto:** no se muestra cuánto debería haber («para que el conteo sea honesto»). Se puede apagar en Configuración.
+  - Pie fijo: «Faltan 3: si no los cuentas, quedan como están» y «Ver diferencias ›».
+  - *Decidido por Claude (revisable): lo que se va contando se guarda solo (borrador del conteo), para no perderlo si se cierra el celular.*
+- **Diferencias** `/inventario/conteo-fisico/nuevo/diferencias`:
+  - Indicadores: diferencia total en $, cuántos tienen diferencia y cuántos quedaron sin contar («quedan igual»).
+  - Lista **ordenada por la pérdida en $** (lo que más duele, arriba), con «Sistema X · contaste Y», una pastilla con la diferencia en unidad y el $.
+  - Si falta un insumo y no hay merma registrada que lo explique, aparece un aviso que sugiere registrarla en Mermas.
+  - Tipo de conteo: Semanal / Apertura / Cierre de mes (enum `ConteoTipo` existente).
+  - Botón «✓ Confirmar y ajustar el stock». El stock queda como se contó. Los ajustes por conteo **no cambian el consumo promedio de «Alcanza para»** (ya decidido en v55).
+
+### Mermas (`/inventario/mermas`)
+- **Cabecera:** «Lo que se pierde: vencido, se cayó, mal preparado. Saber cuánto y por qué ayuda a perder menos» y «+ Registrar merma».
+- **3 indicadores:** lo perdido en el mes (rojo), el % de lo comprado y lo que más se pierde (con su $).
+- **«Por qué se pierde»:** barras horizontales por motivo, ordenadas de mayor a menor, con el $.
+- **Lista por día** («Hoy · jueves 4 de diciembre»…). Cada fila muestra el insumo o el plato, la cantidad, quién lo registró, la nota entre comillas, una pastilla con el motivo y el $. En el celular la pastilla baja bajo el nombre.
+- Pie: las mermas bajan el stock y cuentan en el consumo de «Alcanza para». También se registran desde Stock con «Retiro o merma». Hay una hoja de mermas imprimible para pegar en la cocina.
+- **Registrar** (panel `/inventario/mermas/nueva`):
+  - «¿Qué se perdió?»: **Un insumo / Un plato**. Un plato **descuenta los insumos de su receta**, y se dice cuáles.
+  - Cantidad y «Se pierde aprox.» en $.
+  - Motivo en pastillas y nota opcional.
+- **Motivos (los mismos que el retiro en Stock):** Vencido · Se echó a perder · Se cayó o rompió · Mal preparado · Devolución de cliente · Sobró del día · Consumo del personal · Otro.
+  - *Decidido por Claude (revisable):* se mapean al enum `MermaMotivo` existente:
+    - VENCIDO
+    - **SE_ECHO_A_PERDER (valor nuevo, se agrega al enum)**
+    - DERRAME_ROTURA
+    - QUEMADO_ERROR
+    - DEVOLUCION_CLIENTE
+    - SOBREPRODUCCION
+    - COLACION_PERSONAL
+    - OTRO
+  - Los nombres en pantalla cambian; los valores guardados no.
+- *Decidido por Claude (revisable):* una merma de plato guarda una `Merma` con una `MermaLinea` por cada insumo de la receta, valorizada al costo actual, más una referencia al plato (`MermaLinea.dishId`, opcional, nuevo).
+
+### Configuración de Inventario (`/inventario/configuracion`)
+Cajas separadas, cada una con su título:
+- **Precios:** «Mostrar precios con IVA». Aplica en Stock, Recetas y Compras; los márgenes siempre se calculan sin IVA. Es `Bodega.mostrarPreciosConIva`.
+- **Stock:** «Permitir ingreso manual». Si se apaga, se oculta «+ Ingreso» del insumo y el stock solo entra con Compras; retiros y mermas siguen. Es `Bodega.ingresoManualEnabled`.
+- **Conteo físico:**
+  - «Conteo sin ver cuánto debería haber» (encendido por defecto).
+  - «Recordarme contar»: Cada lunes, cada día, cada 15 días, a fin de mes o nunca.
+  - *Decidido por Claude (revisable): campos nuevos `Bodega.conteoCiego` (Boolean, true) y `Bodega.recordatorioConteo` (String, opcional).*
+- **Avisos:** «Avisarme cuando algo llega al mínimo». Un aviso al día en Inicio y por correo. *Campo nuevo `Bodega.avisoMinimo` (Boolean, true).*
+- **Bodega compartida:** solo informa qué locales usan esta bodega («las ventas de los dos locales descuentan del mismo stock»).
+- Pie: la meta de margen se cambia en Recetas › Configurar.
 
 ## Clientes v56: Recuperación, Satisfacción y reseñas, y módulo «Mensajes de cumpleaños»
 Decisiones del dueño (dic 2026), antes de diseñar:
@@ -2039,7 +2207,7 @@ nota para el equipo** (dice en qué parte de la app actual vive hoy esa pantalla
 8. Recuperación: separar encuesta y cupón, guardar respuestas al correo, estrellas/comentario, compras después.
 9. Reportes como sección grande + Sugerencias (reglas primero, IA después).
 10. Inventario con recetas unidas al stock, mermas, vencimientos, por comprar automático, compras → Finanzas.
-11. Finanzas e Inventario activos para todos (quitar `FINANCIAL_ALLOWED`).
+11. Finanzas e Inventario solo en Evolución y Expande (ver «Revisión final»); en los demás planes, vitrina con prueba de 7 días.
 12. Limpiar pantallas viejas y huérfanas listadas en «Hallazgos».
 13. Revisar cada pantalla en escritorio y celular: nada oscuro, nada de CSS viejo, nada que se salga de su caja.
 14. Migrar **todas** las secciones con el protocolo de «Migración sección por sección», incluida Mi suscripción;
