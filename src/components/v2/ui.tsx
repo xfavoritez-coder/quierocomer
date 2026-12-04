@@ -167,7 +167,8 @@ const CSS = `
 .q-note{font-size:12.5px;color:var(--ink3);margin:6px 2px 0;line-height:1.5}
 .q-err{background:#FEF2F2;color:#B91C1C;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px}
 @media(max-width:700px){
- .q-hd{flex-direction:column}.q-hd-a{width:100%}
+ /* Celular: título a la izquierda y botones a la derecha, a la misma altura (si no caben, bajan alineados a la derecha). */
+ .q-hd{flex-wrap:wrap;gap:10px 12px}.q-hd>div:first-child{flex:1 1 160px;min-width:0}.q-hd-a{margin-left:auto;padding-top:4px}
  .q-stats{grid-template-columns:1fr 1fr!important}
  .q-stats>div:nth-child(3):last-child{grid-column:1/-1}
  .q-pan .q-stats{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px}.q-pan .q-stats>div{padding:10px}.q-pan .q-stats b{font-size:15px}

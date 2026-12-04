@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import { SALDO_DELIVERY_VISIBLE } from "@/lib/saldoDelivery";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Home, UtensilsCrossed, Tag, ChevronDown, ChevronRight, X, LogOut, BarChart3, Bell, ContactRound, UsersRound, Store, UserCog, Megaphone, Settings, Sun, Moon, Printer, Calculator, HelpCircle, ShoppingCart, Gift, Menu as MenuIcon, CreditCard, Scan, Star, QrCode, ClipboardList, Users, TrendingUp, Landmark, Rocket, ShoppingBag, ConciergeBell, Warehouse, Truck, ClipboardCheck, ListChecks, Bike, Navigation, Receipt, MonitorPlay, Wallet, Activity, Smartphone, Layers } from "lucide-react";
@@ -163,7 +164,8 @@ export function buildNav(base: string, opts: { hasToteat?: boolean; plan?: strin
         { icon: Navigation, labelKey: "nav_centro_tracking", href: `${base}/centro-pedidos/seguimiento` },
         { icon: Bike, labelKey: "nav_centro_drivers", href: `${base}/centro-pedidos/repartidores` },
         { icon: BarChart3, labelKey: "nav_centro_driver_reports", href: `${base}/centro-pedidos/reportes-motoristas` },
-        { icon: Wallet, labelKey: "nav_centro_wallet", href: `${base}/centro-pedidos/saldo` },
+        // Saldo para delivery: escondida por ahora (ver src/lib/saldoDelivery.ts).
+        ...(SALDO_DELIVERY_VISIBLE ? [{ icon: Wallet, labelKey: "nav_centro_wallet", href: `${base}/centro-pedidos/saldo` }] : []),
       ],
     }] : []),
     // `finanzas` (Restaurant.financialEnabled) solo lo pasa el menú nuevo; el menú actual sigue con la lista FINANCIAL_ALLOWED.

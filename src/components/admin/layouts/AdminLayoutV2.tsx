@@ -802,6 +802,9 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       <div className="v2-main">
         <header className="v2-top">
           {/* Botón del menú en celular (opción C, dic 2026): pastilla blanca con el logo del local (redondo) y dos rayas. */}
+          {/* Celular (dueño, dic 2026, «como Facebook»): arriba solo la marca a la izquierda y el botón del menú
+              (logo del local + dos rayas) a la derecha. El nombre de la sección ya va como título de cada página. */}
+          <span className="v2-brand"><img src="/logo.png" alt="" /><b>QuieroComer</b></span>
           <button className="v2-burger qc-mbtn" onClick={() => setMob(true)} aria-label="Abrir menú">{logoMenu}<span className="qc-mn" /></button>
           <div className="v2-crumb">
             {/* Pantalla principal de un grupo «main» (Mi carta, Clientes…): solo el nombre del grupo, sin «› Productos». */}
@@ -920,6 +923,7 @@ const CSS = `
 .v2-sec:hover .i,.v2-sec.shut .i{opacity:.9}.v2-sec.shut .i{transform:rotate(-90deg)}
 .v2-sec em{display:none;font-style:normal;font-size:11px;color:var(--mute);background:var(--hover);border-radius:999px;padding:0 7px}.v2-sec.shut em{display:inline}
 .v2-side.col{width:68px}
+.v2{--v2-sw:252px}.v2:has(.v2-side.col){--v2-sw:68px}.v2-pos,.v2-foco{--v2-sw:0px}
 .v2-side.col .v2-hdr{align-items:center;padding:12px 6px 4px;gap:6px}.v2-side.col .v2-x,.v2-side.col .v2-ws-t,.v2-side.col .v2-app b,.v2-side.col .v2-app .v2-q,.v2-side.col .v2-ws .ud{display:none}.v2-side.col .v2-app{padding:0}
 .v2-side.col .v2-ws{justify-content:center;padding:4px;flex:none;border-color:transparent;box-shadow:none;background:none}
 .v2-side.col .v2-locs{width:260px;right:auto;left:calc(100% - 4px);top:8px}
@@ -1001,8 +1005,8 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-red{color:#B91C1C!important}.v2-red .i{color:#B91C1C!important}
 .v2-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .v2-top{position:sticky;top:0;z-index:30;height:53px;display:flex;align-items:center;gap:10px;padding:0 20px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.v2-burger{display:none}
-.qc-mbtn{align-items:center;gap:8px;height:36px;padding:0 12px 0 6px!important;margin-left:-4px;border-radius:999px!important;background:#fff!important;border:1px solid var(--line)!important;box-shadow:0 1px 2px rgba(0,0,0,.04);cursor:pointer;transition:background .15s}
+.v2-burger{display:none}.v2-brand{display:none}
+.qc-mbtn{align-items:center;gap:8px;height:36px;padding:0 12px 0 6px!important;margin-right:-4px;border-radius:999px!important;background:#fff!important;border:1px solid var(--line)!important;box-shadow:0 1px 2px rgba(0,0,0,.04);cursor:pointer;transition:background .15s}
 .qc-mbtn:active{background:#F4F3F0!important}
 .qc-mbtn img{width:24px;height:24px;flex:none}
 .qc-mbtn .v2-logo{width:24px!important;height:24px!important;border-radius:50%!important;object-fit:cover;flex:none;font-size:10px!important}.qc-mbtn .v2-logo-t{display:grid;place-items:center}.qc-mbtn .v2-logo-t svg{width:13px;height:13px}
@@ -1023,6 +1027,7 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-cmd-r.on{background:#FFF4DE;color:var(--ink)!important}
 .v2-cmd-e{padding:14px 12px;color:var(--mute);margin:0}
 @media(max-width:900px){
+ .v2{--v2-sw:0px!important}
  .v2-nt.v2-has{padding-left:4px}
  .v2-lead{width:auto;height:auto;margin:-4px 0;display:flex;align-items:center;gap:7px;padding:4px 2px 4px 5px}
  .v2-lead>svg{position:static;margin:0}
@@ -1034,8 +1039,12 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
  .v2-side.mob{transform:none}
  .v2-x{display:block}
  .v2-tg,.v2-hdr:hover .v2-tg{display:none}
- .v2-burger{display:flex}
- .v2-top{padding:0 12px}
+ .v2-burger{display:flex;order:2;margin-left:auto}
+ .v2-crumb{display:none}
+ .v2-brand{display:flex;align-items:center;gap:8px;min-width:0}
+ .v2-brand img{width:28px;height:28px;object-fit:contain;flex:none}
+ .v2-brand b{font-size:19px;font-weight:800;letter-spacing:-.03em;color:var(--ink);white-space:nowrap}
+ .v2-top{padding:0 12px 0 16px}
  .v2-content{padding:18px 16px 40px}
 }
 `;

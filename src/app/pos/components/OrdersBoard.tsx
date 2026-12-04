@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { SALDO_DELIVERY_VISIBLE } from "@/lib/saldoDelivery";
 import CouponDiscountRow from './CouponDiscountRow'
 import { setRestaurantId, setUserId } from '@/lib/pos'
 import { usePosCash } from '@/lib/pos/cashApi'
@@ -359,7 +360,10 @@ function UberQuoteModal({ order, quote, busy, onConfirm, onClose }: {
           {quote.durationMin != null && <div style={{ fontSize: 13, color: 'var(--ink-3)', marginTop: 8 }}>🛵 Llega al local en ~{quote.durationMin} min</div>}
         </div>
         <div style={{ fontSize: 12, color: 'var(--ink-4)', textAlign: 'center', marginBottom: 12 }}>Pedido {ref}</div>
-        {quote.exempt ? (
+        {/* Saldo para delivery escondido por ahora (src/lib/saldoDelivery.ts). */}
+        {!SALDO_DELIVERY_VISIBLE ? (
+          !quote.sufficient && !quote.exempt && <div style={{ fontSize: 13, color: '#dc2626', textAlign: 'center', marginBottom: 12, fontWeight: 600 }}>Este despacho no está disponible por ahora.</div>
+        ) : quote.exempt ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 12px', borderRadius: 10, background: 'rgba(74,222,128,0.1)', marginBottom: 14 }}>
             <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>Saldo para delivery</span>
             <span style={{ fontSize: 13, fontWeight: 800, color: '#16a34a' }}>No requiere saldo</span>

@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, useRef } from "react";
+import { SALDO_DELIVERY_VISIBLE } from "@/lib/saldoDelivery";
 import Link from "next/link";
 import { ArrowLeft, Radio, RefreshCw, History, ClipboardCheck, Phone, MapPin, Utensils, Bike, ShoppingBag, Check, Trash2, MoreVertical, MapPinned, ChevronLeft, ChevronRight, Calendar, Clock, Flame, Bell, CheckSquare, Truck, MonitorPlay, Wallet, ConciergeBell } from "lucide-react";
 import { toast } from "sonner";
@@ -328,7 +329,7 @@ export default function CentroPedidosPage({
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 999, fontFamily: F, fontSize: "0.66rem", fontWeight: 700, background: live ? "rgba(34,197,94,0.12)" : "var(--adm-hover)", color: live ? GREEN : "var(--adm-text3)", flexShrink: 0, whiteSpace: "nowrap", marginTop: 2 }}>
           <Radio size={11} /> {live ? "En vivo" : "Conectando…"}
         </span>
-        {showWalletBalance && !walletExempt && walletBalance != null && (
+        {SALDO_DELIVERY_VISIBLE && showWalletBalance && !walletExempt && walletBalance != null && (
           <Link href="/panel/centro-pedidos/saldo" title="Saldo para delivery" style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 10px", borderRadius: 999, fontFamily: F, fontSize: "0.72rem", fontWeight: 800, textDecoration: "none", background: walletBalance <= 0 ? "rgba(239,68,68,0.12)" : "rgba(244,166,35,0.14)", color: walletBalance <= 0 ? RED : "#b45309", flexShrink: 0, whiteSpace: "nowrap", marginTop: 2 }}>
             <Wallet size={12} /> {clp(walletBalance)}
           </Link>
@@ -462,14 +463,14 @@ export default function CentroPedidosPage({
               {uberQuote.durationMin != null && <div style={{ fontFamily: FB, fontSize: "0.78rem", color: "var(--adm-text2)", marginTop: 8 }}>🏍️ Llega al local en ~{uberQuote.durationMin} min</div>}
             </div>
             <div style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", textAlign: "center", marginBottom: 12 }}>Pedido {uberQuote.order.orderReference ? `#${uberQuote.order.orderReference}` : uberQuote.order.customerName}</div>
-            {/* Saldo prepago */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 12px", borderRadius: 10, background: uberQuote.sufficient ? "var(--adm-hover)" : "#fef2f2", marginBottom: 14 }}>
+            {/* Saldo prepago (escondido por ahora: src/lib/saldoDelivery.ts) */}
+            {SALDO_DELIVERY_VISIBLE && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 12px", borderRadius: 10, background: uberQuote.sufficient ? "var(--adm-hover)" : "#fef2f2", marginBottom: 14 }}>
               <span style={{ fontFamily: FB, fontSize: "0.78rem", color: "var(--adm-text2)" }}>Saldo para delivery</span>
               <span style={{ fontFamily: F, fontSize: "0.9rem", fontWeight: 800, color: uberQuote.sufficient ? "var(--adm-text)" : "#dc2626" }}>{clp(uberQuote.balance)}</span>
-            </div>
+            </div>}
             {!uberQuote.sufficient && (
               <div style={{ fontFamily: FB, fontSize: "0.78rem", color: "#dc2626", textAlign: "center", marginBottom: 12 }}>
-                Saldo insuficiente para este despacho. <a href="/panel/centro-pedidos/saldo" style={{ color: "#dc2626", fontWeight: 800 }}>Recargar saldo →</a>
+                {SALDO_DELIVERY_VISIBLE ? <>Saldo insuficiente para este despacho. <a href="/panel/centro-pedidos/saldo" style={{ color: "#dc2626", fontWeight: 800 }}>Recargar saldo →</a></> : "Este despacho no está disponible por ahora."}
               </div>
             )}
             <div style={{ display: "flex", gap: 10 }}>
@@ -765,9 +766,9 @@ function OrderCard({ o, flash, onAdvance, onDelete, onCourier, onCancelCourier, 
       })() : canRequestCourier ? (
         (!walletExempt && walletBalance != null && walletBalance <= 0) ? (
           <div style={{ marginTop: 8, padding: "9px 10px", borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca" }}>
-            <span style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 800, color: "#dc2626", marginBottom: 2 }}>Sin saldo para delivery</span>
-            <span style={{ fontFamily: FB, fontSize: "0.68rem", color: "var(--adm-text2)" }}>Recarga para solicitar repartidores. </span>
-            <a href="/panel/centro-pedidos/saldo" onClick={(e) => e.stopPropagation()} style={{ fontFamily: FB, fontSize: "0.68rem", fontWeight: 800, color: "#dc2626", textDecoration: "none" }}>Recargar →</a>
+            <span style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 800, color: "#dc2626", marginBottom: 2 }}>{SALDO_DELIVERY_VISIBLE ? "Sin saldo para delivery" : "Repartidor no disponible por ahora"}</span>
+            {SALDO_DELIVERY_VISIBLE && <><span style={{ fontFamily: FB, fontSize: "0.68rem", color: "var(--adm-text2)" }}>Recarga para solicitar repartidores. </span>
+            <a href="/panel/centro-pedidos/saldo" onClick={(e) => e.stopPropagation()} style={{ fontFamily: FB, fontSize: "0.68rem", fontWeight: 800, color: "#dc2626", textDecoration: "none" }}>Recargar →</a></>}
           </div>
         ) : (
         <div style={{ marginTop: 8, padding: "8px 9px", borderRadius: 10, background: "var(--adm-hover)" }}>
