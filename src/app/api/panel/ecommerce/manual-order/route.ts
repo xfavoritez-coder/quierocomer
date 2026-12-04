@@ -4,6 +4,7 @@ import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
 import { dispatchOrderToPos } from "@/lib/ecommerce/pos";
 import { mirrorOnlineOrderToCentro } from "@/lib/ecommerce/centroMirror";
 import { normalizePhoneCL } from "@/lib/ecommerce/phoneCL";
+import { nextOrderNumber } from "@/lib/ecommerce/orderNumber";
 
 export const runtime = "nodejs";
 
@@ -125,8 +126,8 @@ export async function POST(req: NextRequest) {
     const fee = isDelivery ? Math.max(0, Math.round(Number(deliveryFee) || 0)) : 0;
     const total = Math.max(0, subtotal + fee - disc);
 
-    // Correlativo por restaurante.
-    const orderNumber = (await prisma.onlineOrder.count({ where: { restaurantId } })) + 1;
+    // Correlativo por restaurante (atómico; ver nextOrderNumber).
+    const orderNumber = await nextOrderNumber(restaurantId);
 
     // Nota general: solo notas generales + cortesías. El comentario por ítem NO
     // va aquí (iría junto a los acompañamientos); se guarda en el ítem y se

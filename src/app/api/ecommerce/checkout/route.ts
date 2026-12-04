@@ -18,6 +18,7 @@ import { parseCoupons, validateCoupon, computeDiscount } from "@/lib/ecommerce/c
 import { isRecoveryCouponCode, validateRecoveryCoupon } from "@/lib/ecommerce/recoveryCoupon";
 import { registerCouponUse } from "@/lib/ecommerce/couponUse";
 import { sendOrderStatusEmail } from "@/lib/ecommerce/orderEmails";
+import { nextOrderNumber } from "@/lib/ecommerce/orderNumber";
 import { parseHours, resolveAvailability } from "@/lib/ecommerce/hours";
 import { activeHappyHours, bestHappyHourPrice, appliesToChannel } from "@/lib/happyHour";
 import { validateScheduledFor, parseWaitMinutes } from "@/lib/ecommerce/scheduling";
@@ -278,9 +279,8 @@ export async function POST(req: NextRequest) {
     const total = Math.max(0, subtotal + deliveryFee - discount);
     const finalNotes = [notes?.trim(), couponNote].filter(Boolean).join(" · ") || null;
 
-    // Correlativo por restaurante.
-    const prevCount = await prisma.onlineOrder.count({ where: { restaurantId: restaurant.id } });
-    const orderNumber = prevCount + 1;
+    // Correlativo por restaurante (atómico; ver nextOrderNumber).
+    const orderNumber = await nextOrderNumber(restaurant.id);
 
     const isOnline = ONLINE_METHODS.includes(paymentMethod);
     // Local demo (pedido de prueba durante una demo de ventas): nunca pagos reales.
