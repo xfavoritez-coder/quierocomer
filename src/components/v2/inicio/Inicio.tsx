@@ -11,7 +11,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
 
 type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; sales: number; orders: number }[]; channels: { name: string; sales: number; orders: number }[]; products: { name: string; qty: number }[]; dineInStats?: { totalOrders: number } };
-type Ini = { atencion: { porAceptar: number; garzon: number; mesasLargas: number; stockBajo: number }; pasos: { datos: boolean; productos: boolean; horarios: boolean; pedidoPrueba: boolean }; conVentas: boolean; slug: string | null };
+type Ini = { atencion: { porAceptar: number; garzon: number; mesasLargas: number; stockBajo: number }; pasos: { datos: boolean; productos: boolean; horarios: boolean; pedidoPrueba: boolean }; conVentas: boolean; slug: string | null; dominio?: string | null };
 
 const TZ = "America/Santiago";
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
@@ -161,7 +161,7 @@ export default function InicioV2() {
   const slug = ini?.slug || rest?.slug;
   const links: [string, string][] = slug ? [
     ["Tu página", `quierocomer.com/${slug}`],
-    ...(rest?.ecommerceEnabled ? [["Tienda online", `quierocomer.com/ecommerce/${slug}`] as [string, string]] : []),
+    ...(rest?.ecommerceEnabled ? [["Tienda online", ini?.dominio || `quierocomer.com/ecommerce/${slug}`] as [string, string]] : []),
     ["Menú digital", `quierocomer.com/qr/${slug}`],
   ] : [];
 

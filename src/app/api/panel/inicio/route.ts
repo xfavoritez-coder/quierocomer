@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { isSuperAdmin } from "@/lib/adminAuth";
+import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
 
   const rest = await safe(prisma.restaurant.findUnique({
     where: { id: restaurantId },
-    select: { bodegaId: true, slug: true, address: true, phone: true, scheduleJson: true, ecommerceHours: true, orderingBusinessHours: true, _count: { select: { dishes: true } } },
+    select: { bodegaId: true, slug: true, ecommerceStoreConfig: true, address: true, phone: true, scheduleJson: true, ecommerceHours: true, orderingBusinessHours: true, _count: { select: { dishes: true } } },
   }), null);
 
   const [porAceptar, garzon, mesasLargas, stockBajo, pedidosTotales] = await Promise.all([
@@ -68,5 +69,7 @@ export async function GET(req: NextRequest) {
     },
     conVentas: pedidosTotales > 0,
     slug: rest?.slug || null,
+    // Dominio propio de la tienda (haruna.cl) o, si no tiene, el de su marca (kojo.cl): Inicio lo muestra en «Tus links».
+    dominio: (() => { const c = parseStoreConfig(rest?.ecommerceStoreConfig); return c.customDomain || c.brandDomain || null; })(),
   });
 }
