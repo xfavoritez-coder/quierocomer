@@ -1307,6 +1307,8 @@ Direcciones:
 - `/mas-modulos/mensajes-de-cumpleanos`
 - `/clientes/cumpleanos` ya no existe.
 
+> **v57:** el módulo de cumpleaños y Más módulos cambiaron (modal centrado, nuevos precios, aviso de visita). Ver más abajo en esta misma sección.
+
 **Recuperación (funciona como hoy, con diseño nuevo):**
 - **Cabecera:** «Les escribimos solos a los clientes que dejaron de venir: primero una encuesta y después un cupón».
 - **Franja de estado:** «● Recuperación automática activada. Cada mañana revisa quién dejó de venir y le escribe por correo», con «Configurar». Si está apagada, el punto es ámbar y dice «Activar».
@@ -1363,36 +1365,76 @@ Direcciones:
   - En modo privado: Nota promedio y Sin leer, y la lista de reseñas con la nota, el comentario, la fecha, la etiqueta «Nueva» y «Marcar leída».
   - En modo Google: «Las reseñas de Google se ven y se responden en Google».
 
-**Módulo extra «Mensajes de cumpleaños» (propuesta para que la apruebe el dueño):**
-- **Qué es:** un correo con el nombre y el logo del local y un regalo con cupón (un postre, un % o un monto). Se envía 7 días antes y vale todo el mes del cumpleaños. Se canjea en la caja o en la tienda online. Incluye la lista de próximos cumpleaños y muestra quién vino a celebrar y cuánto gastó.
-- **Precio por tramos, según cuántos clientes cumplen años ese mes** (sube o baja solo cada mes):
+**Módulo extra «Mensajes de cumpleaños» (v57, ajustado por el dueño):**
+- **Qué es:**
+  - El **día de su cumpleaños**, el cliente recibe un correo con el nombre y el logo del local, y un **regalo que elige el dueño**: un postre, un % o un monto de descuento, y cuántos días vale.
+  - El correo trae un botón «Ver mi regalo».
+  - El módulo muestra la lista de los próximos cumpleaños.
+- **Avisar cuando viene a celebrar y cuánto gastó** (lo pidió el dueño):
+  - Se reconoce al cliente si **usa el cupón** (en caja o en la tienda), si **compra en la tienda online** con su correo, o si **escanea la carta en una mesa** desde el mismo celular con que abrió «Ver mi regalo».
+  - Ese botón abre la página del regalo en su navegador y deja guardada una marca (cookie) o su sesión de cliente (`QRUser`).
+  - Al escanear la carta, la sesión queda unida a la mesa. Cuando la mesa se paga en el POS, se sabe cuánto gastó la mesa completa.
+  - Aviso en el módulo: «🎂 Martina vino a celebrar · Mesa 4 · 4 personas · la mesa gastó $48.200 · usó su postre de regalo».
+  - **Ojo:** solo abrir el correo no basta. El píxel de apertura se carga dentro del programa de correo y no puede dejar una marca en el navegador del celular. Por eso hace falta el clic en «Ver mi regalo», el uso del cupón o la compra online. Abrir el correo se mide aparte, como «abrió».
+- **Precio (decidido por el dueño)**, según cuántos clientes cumplen años ese mes; sube o baja solo cada mes:
 
   | Cumpleaños en el mes | Precio /mes + IVA |
   |---|---|
-  | 1 a 30 | $3.990 |
-  | 31 a 100 | $7.990 |
-  | 101 a 250 | $12.990 |
-  | 251 a 600 | $19.990 |
-  | Más de 600 | $19.990 + $25 por cada uno extra |
+  | Hasta 100 | $4.990 |
+  | De 101 a 500 | $19.990 |
+  | Más de 500 | $19.990 + $25 por cada uno extra |
 
-  - Ejemplo: en enero cumplen años 84 clientes → $7.990.
+  - Ejemplo: en enero cumplen años 84 clientes → $4.990.
   - Si un mes no cumple años nadie, no se paga.
   - El primer mes es gratis.
-- **Por qué es rentable:**
-  - Un correo cuesta menos de $1 (Resend). Incluso con 600 cumpleaños el costo de envío no llega a $1.000, así que el margen supera el 90% en todos los tramos.
-  - El cobro es predecible: los cumpleaños del mes siguiente se conocen antes de que empiece el mes, así que se cobra al inicio de cada mes por Flow, junto con la mensualidad, sin sorpresas.
-  - Si más adelante se agrega WhatsApp, iría aparte a $30 por mensaje (el precio de hoy en `pricing.ts`), porque con WhatsApp el costo sí sube con cada envío.
-- **Por qué es atractivo:**
-  - Se paga solo con poco. El panel muestra la cuenta: «Si de tus 84 cumpleañeros 8 vienen a celebrar, con 3 amigos y $12.000 por persona → $384.000; pagas $7.990».
-  - Comparado con Recuperación ($9.900 fijo), el tramo de entrada ($3.990) es fácil de probar.
+  - Se cobra al inicio de cada mes por Flow, junto con la mensualidad. Los cumpleaños del mes se conocen de antemano, así que el monto no sorprende.
+- **Rentable:** un correo cuesta menos de $1 (Resend), así que el margen supera el 90% en todos los tramos.
+- **Sin WhatsApp** (decisión del dueño).
 - **Dónde aparece:**
-  - En **Más módulos**, bajo «Módulos extra», hay una tarjeta «Mensajes de cumpleaños (Nuevo)» que abre el panel con los tramos (el tramo del mes resaltado: «tu mes»), qué incluye, «¿Vale la pena?» y el botón «Probar gratis un mes».
-  - En **Mi suscripción › Módulos adicionales**, aparece como «Según cumpleaños del mes · enero $7.990».
+  - En Más módulos, como tarjeta con la etiqueta «Nuevo».
+  - En Mi suscripción › Módulos adicionales, como «Según cumpleaños del mes · enero $4.990».
+  - Se abre como **modal centrado** con:
+    - Precio «Desde $4.990».
+    - «Cuánto pagas», con el tramo del mes marcado «tu mes».
+    - «Cómo funciona», en 3 pasos: Tú eliges el regalo → Llega el día de su cumpleaños → Te avisamos cuando viene.
+    - El ejemplo del aviso.
+    - «¿Vale la pena?»: 8 de 84 vienen con 3 amigos → $384.000; pagas $4.990.
+    - El botón «Probar gratis un mes».
 - **Arreglos que necesita al construirlo** (hoy hay 3 sistemas de cumpleaños y ninguno da un cupón):
   - Unificar la fecha (`QRUser.birthDate`, `LoyaltyMember.birthDate`, `Customer.birthDate`) en la ficha única.
   - El interruptor actual «Email automático de cumpleaños» (`birthdayEmailEnabled`) no envía nada y sus números quedan en 0: reemplazarlo por este módulo.
   - Las automatizaciones de cumpleaños salen a nombre de QuieroComer y sin cupón: reemplazarlas.
   - Corregir la zona horaria del aviso de Loyalty (llega un día antes) y que no pise `LoyaltyProgram.pushMessage`.
+
+**Regla de diseño (v57): panel lateral o modal centrado**
+- **Panel lateral (a la derecha):** solo para ver o editar el detalle de una cosa. Por ejemplo: un producto, un modificador, una oferta, un insumo, una receta, un cliente en recuperación, una respuesta de encuesta, y la configuración de una pantalla.
+- **Modal centrado:** para conocer, contratar o cambiar algo de la suscripción. Por ejemplo: el detalle de un módulo (en Más módulos o en Mi suscripción) y los planes del punto de venta y de la tienda online («Ver y comparar»).
+  - En el celular, el modal sube desde abajo y ocupa casi toda la pantalla.
+- Las ventanas chicas de una sola acción (ingreso, retiro, producir, confirmar) siguen siendo el modal chico de siempre.
+
+**Más módulos (v57):** antes solo mostraba los módulos sin activar, con su vitrina. Ahora queda así:
+- **Cabecera:** «Suma lo que tu local necesita. Puedes probarlos y quitarlos cuando quieras».
+- **«Para sumar a tu local»:** tarjetas en grilla (3 por fila en escritorio, 1 en el celular). Cada una trae ícono en cuadro crema, nombre, una frase de qué hace, precio («$9.900 /mes», o «Desde $4.990 /mes») y «Ver más →». Las nuevas llevan la etiqueta «Nuevo».
+- **«Ya en tu plan»:** lista compacta con ícono, nombre, frase, la pastilla «En tu plan» y el precio.
+- **Clic en cualquiera:** abre el modal centrado con precio (neto y con IVA), qué hace, qué incluye, dónde se encuentra en el menú y «Agregar a mi plan» o «Quitar de mi plan». Si el módulo tiene vitrina y no está activo, aparece también «Ver cómo se vería con tu carta →».
+- **Nota al pie:** «Se cobran por Flow junto a tu mensualidad… Tus planes de punto de venta y tienda online están en Mi suscripción».
+- **Direcciones:** `/mas-modulos`, `/mas-modulos/<modulo>` (ej. `/mas-modulos/repartidores`) y `/mas-modulos/mensajes-de-cumpleanos`.
+- **Capturas:** `mas-modulos-*`, `modulo-detalle-*`, `modulo-mensajes-de-cumpleanos-*` y `suscripcion-planes-modal-*`.
+
+**Modal de módulo premium (v58, reemplaza el modal simple de v57).** El dueño pidió que fuera «más bonito, atractivo, magnético, tentador». Todos los módulos usan el mismo modal, en Más módulos y en Mi suscripción.
+- **Dos columnas en escritorio (940 px, bordes de 26 px, entra con una animación suave):**
+  - **Izquierda, fondo degradado crema:** ícono en cuadro blanco, la pastilla «Nuevo» o «En tu plan», el nombre del módulo en ámbar oscuro y una promesa grande (ej. «Que celebren su cumpleaños contigo»). Abajo, una ilustración del módulo funcionando, con datos de ejemplo:
+    - Cumpleaños: el correo «¡Feliz cumpleaños, Martina!» con «Ver mi regalo» y el aviso «Martina vino a celebrar · Mesa 4 · 4 personas · gastaron $48.200».
+    - Recuperación: el correo con el cupón y el aviso «Joaquín volvió».
+    - Apps de delivery: pedidos de Uber Eats, PedidosYa y Rappi llegando con «Nuevo».
+    - Repartidores: el mapa con la ruta. Mesas: la grilla de mesas libres y ocupadas con su total.
+    - Menú QR: el teléfono con la carta. WhatsApp: el chat. Loyalty: la tarjeta de sellos. Boletas: la boleta electrónica.
+  - **Derecha, fondo blanco:** precio grande («$3.900 /mes + IVA»), el precio con IVA y «Se cobra por Flow junto a tu mensualidad». Luego 3 beneficios con ícono y una línea cada uno, el botón grande y, debajo, «Sin permanencia: lo quitas cuando quieras» y «Lo encuentras en el menú en …».
+  - **Botón:** «Probar gratis un mes» (módulos nuevos), «Agregar a mi plan», o «Quitar de mi plan» (con borde, sin relleno) si ya está activo. Si el módulo tiene vitrina y no está activo: «Ver cómo se vería con tu carta →».
+- **Cumpleaños, además:** los 3 tramos en cajitas (hasta 100 · 101 a 500 · más de 500 = +$25 c/u), con el tramo del mes marcado; «En enero cumplen años 84 de tus clientes: pagarías $4.990. Si un mes nadie cumple años, no pagas», y un ejemplo en verde: «si 8 de tus 84 cumpleañeros vienen con 3 amigos → $384.000 en ventas por $4.990 al mes».
+- **Celular:** una sola columna que sube desde abajo: primero la ilustración y la promesa, después el precio, los beneficios y el botón.
+- Se cierra con la X, con Esc o tocando afuera. Cada módulo mantiene su dirección (`/mas-modulos/<modulo>`).
+- **Capturas:** `modulo-detalle-*` y `modulo-mensajes-de-cumpleanos-*` (regeneradas con v58).
 
 **Fallas del código actual encontradas (arreglar al construir, sin cambiar cómo funciona):**
 - Recuperación:
