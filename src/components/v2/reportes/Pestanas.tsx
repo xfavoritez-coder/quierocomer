@@ -1,0 +1,377 @@
+"use client";
+// Reportes v2: pestañas Resumen, Clientes, Delivery, Mesas, Menú digital, Tienda online, Loyalty, Finanzas y Sugerencias.
+// Regla del dueño: 3 o 4 números, un gráfico principal y como mucho una tabla o dos cuadros. Sin datos reales → estado vacío.
+import Link from "next/link";
+import { Stats, fmt } from "@/components/v2/ui";
+import { useAdminSession } from "@/lib/admin/useAdminSession";
+import { Barras, BarrasH, Caja, Delta, SinDatos, diaSem, hoyCL, num, pct, rango, rangoComparar, useJson, type LoyRep, type TiendaRep } from "./comun";
+import { Cargando, totales, useMenuRep, useReporte, type Ctx } from "./Reportes";
+
+const pc = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
+const VerLink = ({ onClick, children = "Ver →" }: { onClick: () => void; children?: React.ReactNode }) => <button className="q-rp-ver" onClick={onClick}>{children}</button>;
+const minTxt = (n: number | null) => (n == null ? "—" : `${n} min`);
+
+// ── Resumen ─────────────────────────────────────────────────────────────
+export function ResumenTab({ c }: { c: Ctx }) {
+  const { data, error } = useReporte(c, true);
+  const menu = useMenuRep(c);
+  const tienda = useJson<TiendaRep>(c.mods.tienda ? `/api/panel/reportes-v2/modulos?restaurantId=${c.rid}&que=tienda&from=${c.r.from}&to=${c.r.to}` : null);
+  const loy = useJson<LoyRep>(c.mods.loyalty ? `/api/panel/reportes-v2/modulos?restaurantId=${c.rid}&que=loyalty&from=${c.r.from}&to=${c.r.to}` : null);
+  if (!data) return <Cargando error={error} />;
+  const a = data.actual, b = data.comparar, tb = totales(b);
+  const faltan = a.dias.filter((d) => d.ymd > c.hoy).length;
+  const top = [...a.platos].sort((x, y) => y.qty - x.qty)[0];
+  const cl = data.clientes;
+  const m = menu.data, t = tienda.data, l = loy.data;
+  const tarjetas: { k: string; t: string; v: string; s: string; tone?: "up" | "dn"; show: boolean }[] = [
+    { k: "platos", t: "Platos", v: top?.name || "Sin ventas", s: top ? `el más vendido · ${num(Math.round(top.qty))}` : "en este período", show: true },
+    { k: "clientes", t: "Clientes", v: cl ? `${num(cl.nuevos)} nuevos` : "…", s: cl && cl.compradores ? `${pc(cl.vuelven, cl.compradores)}% vuelve` : "sin compradores identificados", show: true },
+    { k: "delivery", t: "Delivery", v: minTxt(a.delivery.prom), s: a.delivery.prom == null ? "sin entregas registradas" : b?.delivery.prom != null ? `promedio · ${Math.abs(a.delivery.prom - b.delivery.prom)} min más ${a.delivery.prom > b.delivery.prom ? "lento" : "rápido"}` : "promedio", tone: a.delivery.prom != null && b?.delivery.prom != null && a.delivery.prom > b.delivery.prom ? "dn" : undefined, show: c.mods.delivery },
+    { k: "mesas", t: "Mesas", v: `${num(a.mesa.mesas)} mesas`, s: a.mesa.porPersona ? `${fmt(a.mesa.porPersona)} por persona` : "sin comensales registrados", show: c.mods.pos },
+    { k: "menu", t: "Menú digital", v: m ? `${num(m.visitas)} escaneos` : "…", s: m && m.visitas ? `${pc(m.miraron, m.visitas)}% abre un plato` : "sin visitas", show: true },
+    { k: "tienda", t: "Tienda online", v: t ? `${t.embudo[0].n ? Math.round((t.embudo[4].n / t.embudo[0].n) * 1000) / 10 : 0}% compra`.replace(".", ",") : "…", s: "de cada 100 visitas", show: c.mods.tienda },
+    { k: "loyalty", t: "Loyalty", v: l ? `${num(l.miembros || 0)} miembros` : "…", s: l?.miembro && l.noMiembro && l.noMiembro.gasto ? `gastan ${Math.abs(pct(l.miembro.gasto, l.noMiembro.gasto) || 0)}% ${l.miembro.gasto >= l.noMiembro.gasto ? "más" : "menos"}` : "sin compras de miembros", tone: l?.miembro && l.noMiembro && l.miembro.gasto > l.noMiembro.gasto ? "up" : undefined, show: c.mods.loyalty },
+    { k: "finanzas", t: "Finanzas", v: "Sin costos", s: "falta cargar recetas y gastos", show: true },
+  ];
+  return (<>
+    <div className="q-box q-rp-hero">
+      <div>
+        <small>Vendiste {c.r.nombre.toLowerCase()}{c.canal ? ` · ${c.canalNombre}` : ""}</small>
+        <b>{fmt(a.ventas)}</b>
+        <div className="q-rp-hs">
+          <Delta a={a.ventas} b={tb?.ventas} sufijo={c.cmpNombre ? ` vs ${c.cmpNombre.toLowerCase()}` : ""} />
+          <span>{num(a.pedidos)} pedidos</span><span>Ticket {a.pedidos ? fmt(a.ventas / a.pedidos) : "—"}</span>
+          {faltan > 0 && <span>Faltan {faltan} {faltan === 1 ? "día" : "días"}</span>}
+        </div>
+      </div>
+      <VerLink onClick={() => c.ir("ventas")}>Ver ventas →</VerLink>
+    </div>
+    <div className="q-rp-cards">
+      {tarjetas.filter((x) => x.show).map((x) => (
+        <button key={x.k} className="q-rp-card" onClick={() => c.ir(x.k)}>
+          <small>{x.t}</small><b>{x.v}</b><span className={x.tone ? `q-rp-dl ${x.tone}` : ""}>{x.s}</span><em>Ver →</em>
+        </button>
+      ))}
+    </div>
+  </>);
+}
+
+// ── Clientes ────────────────────────────────────────────────────────────
+type CliV2 = { clientes: { estado: "activo" | "nuevo" | "riesgo" | "perdido" }[] };
+export function ClientesTab({ c }: { c: Ctx }) {
+  const { data, error } = useReporte(c, true);
+  const est = useJson<CliV2>(`/api/panel/clientes-v2?restaurantId=${c.rid}`);
+  if (!data || !data.clientes) return <Cargando error={error} />;
+  const cl = data.clientes;
+  const cuenta = (e: string) => (est.data ? est.data.clientes.filter((x) => x.estado === e).length : null);
+  return (<>
+    <div className="q-rp-k4"><Stats items={[
+      { label: "Compraron", value: num(cl.compradores), sub: cl.sinIdentificar ? `+ ${num(cl.sinIdentificar)} ventas sin datos` : "clientes identificados" },
+      { label: "Nuevos", value: num(cl.nuevos), sub: cl.compradores ? `${pc(cl.nuevos, cl.compradores)}% del total` : "—" },
+      { label: "Vuelven", value: cl.compradores ? `${pc(cl.vuelven, cl.compradores)}%` : "—", sub: "ya habían comprado o repitieron" },
+      { label: "En riesgo", value: cuenta("riesgo") == null ? "…" : num(cuenta("riesgo") as number), tone: cuenta("riesgo") ? "warn" : undefined, sub: "no vuelven hace rato" },
+    ]} /></div>
+    <div className="q-rp-g2">
+      <Caja t="De dónde llegan los nuevos"><BarrasH fmtV={(n) => num(n)} rows={cl.nuevosPorCanal.map((x) => ({ k: x.key, label: x.label, v: x.n }))} vacio="No hubo clientes nuevos identificados" /></Caja>
+      <Caja t="Cómo están tus clientes" extra={<Link className="q-rp-ver" href="/panel/clientes">Ver la lista →</Link>}>
+        <div className="q-rp-kv">
+          {([["activo", "Activos", "Vuelven a su ritmo de siempre"], ["riesgo", "En riesgo", "Se están demorando más de lo normal"], ["perdido", "Perdidos", "No vuelven hace más de 3 meses"]] as const).map(([k, l, d]) => (
+            <Link key={k} href={`/panel/clientes?estado=${k}`}><span><b>{l}</b><small>{d}</small></span><strong className={k === "riesgo" ? "q-warn" : k === "perdido" ? "q-dn" : ""}>{cuenta(k) == null ? "…" : num(cuenta(k) as number)}</strong></Link>
+          ))}
+        </div>
+      </Caja>
+    </div>
+    <Caja t="Los que más compran" className="q-rp-tw" extra={<span className="q-rp-sw">Desliza →</span>}>
+      {!cl.top.length ? <SinDatos t="Sin compradores identificados" txt="Aparecen cuando el pedido tiene correo o teléfono." /> : (
+        <div className="q-rp-sc"><table className="q-rp-t">
+          <thead><tr><th className="fx">Cliente</th><th>Pedidos</th><th>Gastado</th><th>Última vez</th><th>Por dónde</th></tr></thead>
+          <tbody>{cl.top.map((x, i) => <tr key={i}><td className="fx"><b>{x.nombre}</b></td><td>{x.pedidos}</td><td>{fmt(x.gastado)}</td><td>{diaSem(x.ultima.slice(0, 10))}</td><td>{x.canal}</td></tr>)}</tbody>
+        </table></div>
+      )}
+    </Caja>
+  </>);
+}
+
+// ── Delivery y repartidores ────────────────────────────────────────────
+export function DeliveryTab({ c }: { c: Ctx }) {
+  const { data, error } = useReporte(c);
+  if (!data) return <Cargando error={error} />;
+  const d = data.actual.delivery, b = data.comparar?.delivery;
+  return (<>
+    <div className="q-rp-k4"><Stats items={[
+      { label: "Tiempo promedio de entrega", value: minTxt(d.prom), sub: `${num(d.n)} deliveries entregados` },
+      { label: "Preparación", value: minTxt(d.prep), sub: b?.prep != null && d.prep != null ? <Delta a={d.prep} b={b.prep} inverso /> : undefined },
+      { label: "En camino", value: minTxt(d.transito), sub: b?.transito != null && d.transito != null ? <Delta a={d.transito} b={b.transito} inverso /> : undefined },
+      { label: "Dentro de 45 min", value: d.dentro45 == null ? "—" : `${d.dentro45}%`, sub: "de los entregados" },
+    ]} /></div>
+    <Caja t="Tiempo de entrega promedio por día" extra={d.prom != null ? <span className="q-rp-lg"><span><i className="ln" />Promedio del período: <b>{d.prom} min</b></span></span> : undefined}>
+      <p className="q-rp-sub">{c.r.fechas} · desde que se recibe el pedido hasta que se entrega</p>
+      {!d.n ? <SinDatos t="Sin entregas registradas" txt="Los tiempos salen de los deliveries del punto de venta marcados como despachados y entregados." /> : (
+        <Barras aria="Tiempo de entrega promedio por día, en minutos" promedio={d.prom} data={d.dias.map((x) => ({
+          k: x.ymd, label: d.dias.length > 7 ? String(Number(x.ymd.slice(8))) : diaSem(x.ymd), sub: x.ymd === c.hoy ? "hoy" : undefined,
+          v: x.ymd > c.hoy || x.prom == null ? null : x.prom, valor: x.prom != null ? String(x.prom) : undefined,
+          tip: <><b>{diaSem(x.ymd)} · {x.prom} min promedio</b><br />Preparación {minTxt(x.prep)} · En camino {minTxt(x.transito)}<br />{x.n} deliveries</>,
+        }))} />
+      )}
+    </Caja>
+    <Caja t="Más detalle de delivery">
+      <div className="q-rp-kv">
+        <Link href="/pos"><span><b>Tabla por pedido, costo de delivery y mapa de calor</b><small>En el punto de venta, como hoy</small></span><strong>→</strong></Link>
+        <Link href="/panel/centro-pedidos/reportes-motoristas"><span><b>Reportes de repartidores</b><small>Entregas por día, resumen por repartidor y reenvíos</small></span><strong>→</strong></Link>
+      </div>
+    </Caja>
+  </>);
+}
+
+// ── Mesas ───────────────────────────────────────────────────────────────
+export function MesasTab({ c }: { c: Ctx }) {
+  const { data, error } = useReporte(c);
+  if (!data) return <Cargando error={error} />;
+  const m = data.actual.mesa, b = data.comparar?.mesa;
+  const horas = data.actual.horas.filter((h) => h.hora >= 12 && h.hora <= 23);
+  const top = [...horas].sort((x, y) => y.mesas - x.mesas).filter((h) => h.mesas > 0).slice(0, 2).sort((x, y) => x.hora - y.hora);
+  return (<>
+    <div className="q-rp-k4"><Stats items={[
+      { label: "Venta en mesa", value: fmt(m.ventas), sub: <Delta a={m.ventas} b={b?.ventas} /> },
+      { label: "Mesas atendidas", value: num(m.mesas), sub: <Delta a={m.mesas} b={b?.mesas} /> },
+      { label: "Gasto por persona", value: m.porPersona ? fmt(m.porPersona) : "—", sub: m.comensales ? `${num(m.comensales)} comensales` : "sin comensales registrados" },
+      { label: "Duración promedio", value: minTxt(m.duracion), sub: "de abrir a cobrar" },
+    ]} /></div>
+    <Caja t="Mesas abiertas por hora">
+      <p className="q-rp-sub">{top.length ? `Lo más lleno: ${top.map((h) => `${h.hora} a ${h.hora + 1} h`).join(" y ")}` : "De 12 a 23 h"}</p>
+      {!m.mesas ? <SinDatos t="Sin mesas en este período" txt="Las mesas salen del punto de venta." /> : (
+        <Barras aria="Mesas abiertas por hora" data={horas.map((h) => ({ k: String(h.hora), label: `${h.hora}h`, v: h.mesas, tip: <><b>{h.hora}:00 a {h.hora + 1}:00</b><br />{h.mesas} mesas abiertas</> }))} />
+      )}
+    </Caja>
+    <Caja t="Garzones" className="q-rp-tw" extra={<span className="q-rp-sw">Desliza →</span>}>
+      {!m.garzones.length ? <SinDatos t="Sin garzón en las mesas" txt="Aparece cuando la mesa se abre con garzón en el punto de venta." /> : (
+        <div className="q-rp-sc"><table className="q-rp-t">
+          <thead><tr><th className="fx">Garzón</th><th>Mesas</th><th>Venta</th><th>Por persona</th><th>% propina</th></tr></thead>
+          <tbody>{m.garzones.map((g) => <tr key={g.nombre}><td className="fx"><b>{g.nombre}</b></td><td>{g.mesas}</td><td>{fmt(g.venta)}</td><td>{g.comensales ? fmt(g.venta / g.comensales) : "—"}</td><td>{g.venta ? `${(Math.round((g.propinas / g.venta) * 1000) / 10).toLocaleString("es-CL")}%` : "—"}</td></tr>)}</tbody>
+        </table></div>
+      )}
+    </Caja>
+  </>);
+}
+
+// ── Menú digital ────────────────────────────────────────────────────────
+function Embudo({ pasos, nota }: { pasos: { l: string; n: number }[]; nota?: string }) {
+  const max = Math.max(1, pasos[0]?.n || 0);
+  return (<div className="q-rp-fun">
+    {pasos.map((p, i) => (
+      <div key={p.l}>
+        <span className="l">{p.l}</span>
+        <span className="b"><i style={{ width: `${Math.max(1, (p.n / max) * 100)}%` }} /></span>
+        <span className="v">{num(p.n)}{i > 0 && <small>{pasos[i - 1].n ? `${pc(p.n, pasos[i - 1].n)}% pasa` : "—"}</small>}</span>
+      </div>
+    ))}
+    {nota && <p className="q-rp-sub" style={{ margin: "8px 0 0" }}>{nota}</p>}
+  </div>);
+}
+export function MenuTab({ c }: { c: Ctx }) {
+  const { data, error } = useMenuRep(c);
+  if (!data) return <Cargando error={error} />;
+  return (<>
+    <div className="q-rp-k3"><Stats items={[
+      { label: "Escaneos del QR", value: num(data.visitas), sub: "visitas al menú digital" },
+      { label: "Pidieron en la mesa", value: num(data.conCuenta), sub: data.visitas ? `${pc(data.conCuenta, data.visitas)}% · visitas ligadas a su cuenta` : "visitas ligadas a su cuenta" },
+      { label: "Llamadas al garzón", value: num(data.llamadas) },
+    ]} /></div>
+    <Caja t="De la visita al pedido">
+      {!data.visitas ? <SinDatos t="Sin visitas en este período" txt="Las visitas se cuentan cuando alguien escanea el QR de tu menú digital." /> :
+        <Embudo pasos={[{ l: "Escanearon", n: data.visitas }, { l: "Miraron un plato", n: data.miraron }, { l: "Pidieron en la mesa", n: data.conCuenta }]}
+          nota="«Pidieron en la mesa» cuenta las visitas que quedaron ligadas a la cuenta cobrada (Menú digital › Carta vs caja)." />}
+    </Caja>
+    <div className="q-rp-g2">
+      <Caja t="Lo más mirado"><BarrasH fmtV={(n) => `${num(n)} vistas`} rows={data.vistas.slice(0, 8).map((v) => ({ k: v.name, label: v.name, v: v.vistas }))} vacio="Nadie abrió un plato en este período" /></Caja>
+      <Caja t="Lo que buscan y no encuentran">
+        {data.sinResultado.length ? (<>
+          <div className="q-rp-pills">{data.sinResultado.map((s) => <span key={s.query}>«{s.query}» <b>{s.n}</b></span>)}</div>
+          <p className="q-rp-sub" style={{ marginTop: 10 }}>Ideas para agregar a la carta o a los filtros.</p>
+        </>) : <p className="q-rp-vac">Todas las búsquedas encontraron algo.</p>}
+      </Caja>
+    </div>
+  </>);
+}
+
+// ── Tienda online ───────────────────────────────────────────────────────
+export function TiendaTab({ c }: { c: Ctx }) {
+  const { data, error } = useJson<TiendaRep>(`/api/panel/reportes-v2/modulos?restaurantId=${c.rid}&que=tienda&from=${c.r.from}&to=${c.r.to}`);
+  if (!data) return <Cargando error={error} />;
+  const e = data.embudo.map((x) => x.n);
+  const nombres = ["Entraron", "Miraron un plato", "Agregaron al carrito", "Llegaron a pagar", "Compraron"];
+  let peor = -1, peorP = 101;
+  for (let i = 1; i < e.length; i++) if (e[i - 1] > 0) { const p = pc(e[i], e[i - 1]); if (p < peorP) { peorP = p; peor = i; } }
+  return (<>
+    <div className="q-rp-k3"><Stats items={[
+      { label: "Visitas", value: num(e[0]) },
+      { label: "Pedidos", value: num(e[4]), sub: e[0] ? `${(Math.round((e[4] / e[0]) * 1000) / 10).toLocaleString("es-CL")}% de las visitas` : "—" },
+      { label: "Carritos abandonados", value: num(data.abandonos), sub: data.montoAbandonado ? `${fmt(data.montoAbandonado)} sin comprar` : "—" },
+    ]} /></div>
+    <Caja t="Cómo compran">
+      {!e[0] ? <SinDatos t="Sin visitas en este período" txt="Las visitas se cuentan cuando alguien entra a tu tienda online." /> :
+        <Embudo pasos={nombres.map((l, i) => ({ l, n: e[i] }))} nota={peor > 0 ? `Donde más se pierden: ${nombres[peor - 1].toLowerCase()} → ${nombres[peor].toLowerCase()}.` : undefined} />}
+    </Caja>
+    <div className="q-rp-g2">
+      <Caja t="Carritos abandonados" extra={<Link className="q-rp-ver" href="/panel/automatizaciones">Ver recuperación →</Link>}>
+        <SinDatos t={`${num(data.abandonos)} carritos sin comprar`} txt="Todavía no medimos cuántos volvieron a comprar después del correo de recuperación de carrito." />
+      </Caja>
+      <Caja t="Para revisar">
+        <div className="q-rp-kv">
+          <div><span><b>Cupones que fallaron</b><small>{data.cuponesFallidos.length ? data.cuponesFallidos.map((x) => `${x.codigo} (${x.n})`).join(" · ") : "Ninguno"}</small></span><strong>{num(data.cuponesFallidos.reduce((s, x) => s + x.n, 0))}</strong></div>
+          <div><span><b>Satisfacción</b><small>{data.satisfaccion ? `${data.satisfaccion.n} ${data.satisfaccion.n === 1 ? "encuesta" : "encuestas"}` : "Sin encuestas respondidas"}</small></span><strong>{data.satisfaccion ? `★ ${data.satisfaccion.promedio.toFixed(1).replace(".", ",")}` : "—"}</strong></div>
+        </div>
+      </Caja>
+    </div>
+  </>);
+}
+
+// ── Loyalty ─────────────────────────────────────────────────────────────
+export function LoyaltyTab({ c }: { c: Ctx }) {
+  const { data, error } = useJson<LoyRep>(`/api/panel/reportes-v2/modulos?restaurantId=${c.rid}&que=loyalty&from=${c.r.from}&to=${c.r.to}`);
+  if (!data) return <Cargando error={error} />;
+  const m = data.miembro, n = data.noMiembro;
+  const max = Math.max(1, m?.gasto || 0, n?.gasto || 0);
+  return (<>
+    <div className="q-rp-k3"><Stats items={[
+      { label: "Miembros", value: num(data.miembros || 0), sub: data.nuevos ? `+${num(data.nuevos)} en el período` : "sin nuevos en el período" },
+      { label: "Sellos dados", value: num(data.sellos || 0) },
+      { label: "Premios canjeados", value: num(data.canjes || 0) },
+    ]} /></div>
+    <Caja t="¿Vale la pena?">
+      {!m || !n ? <SinDatos t="Aún no hay cómo comparar" txt="Se compara cuando hay compras de miembros y de no miembros con correo o teléfono en el período." /> : (<>
+        <div className="q-rp-bh">
+          {[["Miembro", m], ["No miembro", n]].map(([l, x]) => {
+            const v = x as { gasto: number; clientes: number; visitas: number };
+            return <div key={l as string}><span className="l">{l as string}<small>{num(v.clientes)} clientes · {v.visitas.toFixed(1).replace(".", ",")} compras</small></span><span className="b"><i style={{ width: `${(v.gasto / max) * 100}%` }} /></span><span className="v">{fmt(v.gasto)}</span></div>;
+          })}
+        </div>
+        <p className="q-rp-sub" style={{ marginTop: 10 }}>Gasto por cliente en el período. Tus miembros gastan <b>{Math.abs(pct(m.gasto, n.gasto) || 0)}% {m.gasto >= n.gasto ? "más" : "menos"}</b> y compran {m.visitas.toFixed(1).replace(".", ",")} veces en el período.</p>
+      </>)}
+    </Caja>
+    <p className="q-rp-nota">«Premios más canjeados» aparece cuando loyalty guarde qué premio se canjeó (hoy solo guarda que hubo un canje).</p>
+  </>);
+}
+
+// ── Finanzas e inventario ───────────────────────────────────────────────
+type Compras = { compras: { fecha: string; totalDeclarado: number | null }[] };
+export function FinanzasTab({ c }: { c: Ctx }) {
+  const { restaurants } = useAdminSession();
+  const bodega = !!restaurants?.find((x) => x.id === c.rid)?.bodegaEnabled;
+  const { data, error } = useReporte(c);
+  const comp = useJson<Compras>(bodega ? `/api/panel/bodega/compras?restaurantId=${c.rid}` : null);
+  if (!data) return <Cargando error={error} />;
+  const compras = comp.data ? comp.data.compras.filter((x) => x.fecha.slice(0, 10) >= c.r.from && x.fecha.slice(0, 10) <= c.r.to).reduce((s, x) => s + (x.totalDeclarado || 0), 0) : null;
+  return (<>
+    <div className="q-rp-k3"><Stats items={[
+      { label: "Vendiste", value: fmt(data.actual.ventas), sub: <Delta a={data.actual.ventas} b={data.comparar?.ventas} /> },
+      { label: "Ingredientes (food cost)", value: "—", sub: "falta el costo de las recetas" },
+      { label: "Te queda", value: "—", sub: "falta costos y gastos" },
+    ]} /></div>
+    <Caja t="De lo que vendiste, ¿cuánto te queda?">
+      <SinDatos t="Todavía no podemos calcularlo" txt="Para restar ingredientes, gastos del local y comisiones necesitamos las recetas con costo (Inventario), los gastos (Finanzas) y las comisiones de apps y tarjetas. No mostramos números inventados." accion={<div className="q-rp-acts"><Link className="q-btn q-ghost" href="/panel/bodega">Ir a Inventario</Link></div>} />
+    </Caja>
+    <div className="q-rp-g2">
+      <Caja t="Tarjetas: lo vendido vs lo depositado"><SinDatos t="Sin conciliación" txt="Aparece cuando Finanzas tenga los depósitos de Transbank conectados." /></Caja>
+      <Caja t="Compras vs ventas">
+        {compras == null ? <SinDatos t="Sin compras registradas" txt={bodega ? "Cargando compras…" : "Activa Inventario para registrar compras a proveedores."} /> : (
+          <div className="q-rp-kv">
+            <div><span><b>Compraste a proveedores</b><small>{c.r.fechas}</small></span><strong>{fmt(compras)}</strong></div>
+            <div><span><b>Vendiste</b><small>{c.r.fechas}</small></span><strong>{fmt(data.actual.ventas)}</strong></div>
+            <div><span><b>Usaste en recetas</b><small>Falta el costo de las recetas</small></span><strong>—</strong></div>
+          </div>
+        )}
+      </Caja>
+    </div>
+    {error && <div className="q-err">{error}</div>}{comp.error && <div className="q-err">{comp.error}</div>}
+  </>);
+}
+
+// ── Sugerencias (fase 1: reglas simples sobre los datos de esta semana) ──
+type Sug = { p: "Urgente" | "Plata" | "Oportunidad" | "Clientes" | "Ventas" | "Inventario"; t: string; txt: string; src: string[]; ir?: string; href?: string };
+const COLOR: Record<Sug["p"], string> = { Urgente: "#DC2626", Plata: "#DE7C00", Oportunidad: "#16A34A", Clientes: "#DE7C00", Ventas: "#16A34A", Inventario: "#DC2626" };
+export function SugerenciasTab({ c }: { c: Ctx }) {
+  const r = rango("esta-semana", null, null);
+  const cmp = rangoComparar(r, "semana-pasada");
+  const sc: Ctx = { ...c, r, cmp, canal: null, cmpNombre: "Semana pasada" };
+  const { data, error } = useReporte(sc);
+  const menu = useMenuRep(sc);
+  const cli = useJson<CliV2>(`/api/panel/clientes-v2?restaurantId=${c.rid}`);
+  if (!data) return <Cargando error={error} />;
+  const a = data.actual, b = data.comparar;
+  const sugs: Sug[] = [];
+  const dv = b && b.ventas > 0 ? pct(a.ventas, b.ventas) : null;
+  if (dv != null && dv <= -10) sugs.push({ p: "Ventas", t: `Esta semana vendes ${Math.abs(dv)}% menos que la pasada`, txt: `Llevas ${fmt(a.ventas)} contra ${fmt(b!.ventas)} a esta misma altura de la semana pasada. Revisa qué canal bajó.`, src: ["Ventas"], ir: "ventas" });
+  if (dv != null && dv >= 10) sugs.push({ p: "Ventas", t: `Vas ${dv}% arriba de la semana pasada`, txt: `Llevas ${fmt(a.ventas)} contra ${fmt(b!.ventas)} a esta misma altura. Mira qué platos y canales empujan.`, src: ["Ventas"], ir: "ventas" });
+  if (a.delivery.prom != null && b?.delivery.prom != null && a.delivery.prom - b.delivery.prom >= 5)
+    sugs.push({ p: "Urgente", t: `El delivery está ${a.delivery.prom - b.delivery.prom} min más lento`, txt: `Promedio de ${a.delivery.prom} min esta semana contra ${b.delivery.prom} min la pasada. Revisa preparación (${minTxt(a.delivery.prep)}) y tiempo en camino (${minTxt(a.delivery.transito)}).`, src: ["Delivery"], ir: "delivery" });
+  if (menu.data) {
+    const vend = new Map(a.platos.map((p) => [p.name.toLowerCase().trim(), p.qty]));
+    const x = menu.data.vistas.filter((v) => v.vistas >= 30).map((v) => ({ ...v, q: vend.get(v.name.toLowerCase().trim()) || 0 })).filter((v) => v.q / v.vistas < 0.05).sort((p, q) => q.vistas - p.vistas)[0];
+    if (x) sugs.push({ p: "Oportunidad", t: `${x.name} se mira mucho y se pide poco`, txt: `${num(x.vistas)} vistas en el menú digital y ${num(Math.round(x.q))} vendidos esta semana. Prueba una mejor foto, otra descripción o un combo.`, src: ["Menú digital", "Platos"], ir: "platos" });
+    const s = menu.data.sinResultado[0];
+    if (s && s.n >= 5) sugs.push({ p: "Oportunidad", t: `Buscan «${s.query}» y no lo encuentran`, txt: `${s.n} búsquedas sin resultado esta semana en el menú digital. Agrégalo a la carta o como filtro.`, src: ["Menú digital"], ir: "menu" });
+  }
+  const riesgo = cli.data ? cli.data.clientes.filter((x) => x.estado === "riesgo").length : 0;
+  if (riesgo > 0) sugs.push({ p: "Clientes", t: `${num(riesgo)} ${riesgo === 1 ? "cliente en riesgo" : "clientes en riesgo"}`, txt: "Se están demorando más de lo normal en volver. Mándales un cupón o un mensaje antes de que se pierdan.", src: ["Clientes"], href: "/panel/clientes?estado=riesgo" });
+  const cargando = menu.loading || cli.loading;
+  return (<>
+    <div className="q-box q-rp-sban">✨ <div><b>Tu local, interpretado.</b> Revisamos tus ventas, clientes, carta y menú digital de esta semana y te decimos qué hacer. <span>Por ahora con reglas simples; después con IA.</span></div></div>
+    {!sugs.length ? (cargando ? <Cargando /> : <div className="q-box"><SinDatos t="Todo en orden esta semana" txt="No encontramos nada que requiera tu atención. Volvemos a revisar con los datos de mañana." /></div>) : (
+      <div className="q-rp-sugs">{sugs.map((s, i) => (
+        <div key={i} className="q-rp-sug" style={{ ["--sc" as string]: COLOR[s.p] }}>
+          <div className="q-rp-sgt"><i />{s.p}</div>
+          <b>{s.t}</b><p>{s.txt}</p>
+          <div className="q-rp-sgf"><span>{s.src.map((x) => <em key={x}>{x}</em>)}</span>
+            {s.href ? <Link className="q-rp-ver" href={s.href}>Ver →</Link> : s.ir ? <VerLink onClick={() => c.ir(s.ir!)} /> : null}</div>
+        </div>
+      ))}</div>
+    )}
+    <p className="q-rp-nota">Datos de esta semana ({r.fechas}) comparados con la misma altura de la semana pasada. Hoy: {hoyCL().split("-").reverse().join("-")}.</p>
+  </>);
+}
+
+export function RpOtrosStyles() {
+  return <style>{`
+    .q .q-rp-ver{color:var(--amber-press);font-weight:600;font-size:13px;text-decoration:none;white-space:nowrap}
+    .q-rp-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:18px 20px}
+    .q-rp-hero small{display:block;font-size:13px;font-weight:600;color:var(--ink3)}
+    .q-rp-hero>div>b{display:block;font-size:34px;font-weight:800;letter-spacing:-.03em;margin:2px 0 6px;font-variant-numeric:tabular-nums}
+    .q-rp-hs{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;color:var(--ink3)}
+    .q-rp-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+    .q-rp-card{display:flex;flex-direction:column;gap:3px;text-align:left;background:#fff!important;border:1px solid var(--line)!important;border-radius:14px;padding:14px 16px;min-width:0}
+    .q-rp-card:hover{background:#FCFBF9!important}
+    .q-rp-card small{font-size:12px;font-weight:600;color:var(--ink3)}
+    .q-rp-card b{font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .q-rp-card span{font-size:12.5px;color:var(--ink3)}
+    .q-rp-card em{font-style:normal;font-size:12.5px;font-weight:600;color:var(--amber-press);margin-top:6px}
+    .q-rp-kv{display:flex;flex-direction:column;padding:0 18px}
+    .q-rp-kv>a,.q-rp-kv>div{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #F3F1EC;color:inherit;text-decoration:none}
+    .q-rp-kv>:first-child{border-top:0}
+    .q-rp-kv>a:hover b{text-decoration:underline;text-underline-offset:3px}
+    .q-rp-kv span{flex:1;min-width:0;display:flex;flex-direction:column}.q-rp-kv span b{font-weight:600;font-size:13.5px}.q-rp-kv span small{color:var(--ink3);font-size:12.5px}
+    .q-rp-kv strong{font-weight:700;font-variant-numeric:tabular-nums}
+    .q-rp-fun{display:flex;flex-direction:column;gap:8px;padding:4px 18px 0}
+    .q-rp-fun>div{display:grid;grid-template-columns:160px 1fr 110px;gap:12px;align-items:center;font-size:13.5px}
+    .q-rp-fun .b{height:26px;border-radius:7px;background:#F5F3EF;overflow:hidden}.q-rp-fun .b i{display:block;height:100%;background:var(--amber);border-radius:7px}
+    .q-rp-fun .v{display:flex;flex-direction:column;align-items:flex-end;font-weight:700;font-variant-numeric:tabular-nums}.q-rp-fun .v small{font-weight:500;color:var(--ink3);font-size:11.5px}
+    .q-rp-pills{display:flex;flex-wrap:wrap;gap:6px;padding:2px 18px 0}
+    .q-rp-pills span{padding:5px 11px;border-radius:999px;background:#F5F3EF;font-size:13px;color:var(--ink2)}.q-rp-pills b{color:var(--ink);margin-left:3px}
+    .q-rp-acts{display:flex;gap:8px;flex-wrap:wrap}.q-rp-acts a{text-decoration:none}
+    .q-rp-sban{display:flex;gap:10px;align-items:flex-start;padding:14px 18px;background:var(--amber-tint2)!important;border-color:#F3DDB4!important;font-size:14px;line-height:1.5}
+    .q-rp-sban span{color:var(--ink3)}
+    .q-rp-sugs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+    .q-rp-sug{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+    .q-rp-sgt{display:flex;align-items:center;gap:7px;font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+    .q-rp-sgt i{width:9px;height:9px;border-radius:50%;background:var(--sc)}
+    .q-rp-sug>b{font-size:15.5px;font-weight:700}.q-rp-sug p{margin:0;color:var(--ink2);font-size:13.5px;line-height:1.5}
+    .q-rp-sgf{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}
+    .q-rp-sgf span{display:flex;gap:5px;flex-wrap:wrap}.q-rp-sgf em{font-style:normal;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:#F5F5F4;color:var(--ink3)}
+    @media(max-width:700px){
+      .q-rp-hero{flex-direction:column;align-items:flex-start}.q-rp-hero>div>b{font-size:30px}
+      .q-rp-cards{grid-template-columns:1fr 1fr}
+      .q-rp-fun>div{grid-template-columns:96px 1fr 74px;gap:8px;font-size:12.5px}
+      .q-rp-sugs{grid-template-columns:1fr}
+    }
+  `}</style>;
+}

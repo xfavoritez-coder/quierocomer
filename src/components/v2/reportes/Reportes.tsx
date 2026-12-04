@@ -1,0 +1,436 @@
+"use client";
+// Reportes (diseño nuevo, 004 «Reportes: diseño aprobado…», «pestañas restantes (v51)» y «Delivery y repartidores»).
+// Datos: /api/panel/reportes-v2 (ventas, platos, mesas, delivery, clientes; solo lectura) y
+//        /api/panel/reportes-v2/modulos (menú digital, tienda online, loyalty; solo lectura) + /api/panel/clientes-v2.
+// Direcciones: ?pestana= · ?periodo= · ?desde=&hasta= (personalizado) · ?comparar= · ?canal= · ?orden= (Platos) · ?filtros=1 (hoja en celular).
+// Los valores normales (esta semana, su comparación por defecto, todos los canales, orden por venta) no se escriben.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { ChevronDown, Clock, Download, FileSpreadsheet, Printer, SlidersHorizontal, X } from "lucide-react";
+import { useAdminSession } from "@/lib/admin/useAdminSession";
+import { Btn, Stats, Toast, V2Styles, fmt } from "@/components/v2/ui";
+import {
+  Barras, BarrasH, CANALES, COMPARAR, Caja, Delta, PERIODOS, SinDatos, compararDefecto, diaCorto, diaSem, hoyCL, miles, num, pct, rango, rangoComparar, rangoTxt, useJson,
+  type Agg, type Canal, type MenuRep, type Rango, type Reporte,
+} from "./comun";
+import { ClientesTab, DeliveryTab, FinanzasTab, LoyaltyTab, MenuTab, MesasTab, ResumenTab, SugerenciasTab, TiendaTab, RpOtrosStyles } from "./Pestanas";
+
+export type Ctx = {
+  rid: string; r: Rango; cmp: { from: string; to: string } | null; cmpNombre: string | null; canal: Canal | null; canalNombre: string;
+  sp: URLSearchParams; setSp: (p: Record<string, string | null>) => void; hoy: string; ir: (p: string) => void; mods: Mods;
+};
+type Mods = { tienda: boolean; pos: boolean; loyalty: boolean; delivery: boolean };
+
+const TABS: [string, string, string][] = [
+  ["sugerencias", "✨ Sugerencias", "Tu local, interpretado: qué hacer hoy, según tus datos."],
+  ["resumen", "Resumen", "Lo más importante del período, en una mirada."],
+  ["ventas", "Ventas", "Cuánto vendiste, cuándo y cómo te pagaron."],
+  ["platos", "Platos", "Qué platos se venden, cuánto dejan y cuáles mirar."],
+  ["clientes", "Clientes", "Quiénes te compran y cuántos vuelven."],
+  ["delivery", "Delivery y repartidores", "Cuánto se demoran tus deliveries y dónde se atrasan."],
+  ["mesas", "Mesas", "Cómo rinden tus mesas y garzones."],
+  ["menu", "Menú digital", "Qué miran tus clientes en el menú digital."],
+  ["tienda", "Tienda online", "Cómo compran en tu tienda online."],
+  ["loyalty", "Loyalty", "Cómo funciona tu programa de fidelidad."],
+  ["finanzas", "Finanzas e inventario", "Plata que entra, plata que sale y lo que cuesta cada plato."],
+];
+
+function useParams() {
+  const [sp, setSp] = useState<URLSearchParams>(() => new URLSearchParams());
+  useEffect(() => {
+    const r = () => setSp(new URLSearchParams(window.location.search));
+    r(); window.addEventListener("popstate", r); return () => window.removeEventListener("popstate", r);
+  }, []);
+  // pushState: «Atrás» vuelve al filtro anterior (004).
+  const set = useCallback((patch: Record<string, string | null>) => {
+    const url = new URL(window.location.href);
+    for (const [k, v] of Object.entries(patch)) { if (v) url.searchParams.set(k, v); else url.searchParams.delete(k); }
+    if (url.search !== window.location.search) window.history.pushState(null, "", url.pathname + url.search);
+    setSp(new URLSearchParams(url.search));
+  }, []);
+  return [sp, set] as const;
+}
+
+export default function ReportesV2() {
+  const { selectedRestaurantId: rid, restaurants } = useAdminSession();
+  const rest = restaurants?.find((x) => x.id === rid) as { ecommerceEnabled?: boolean; posEnabled?: boolean; hasToteat?: boolean; centroPedidosEnabled?: boolean } | undefined;
+  const [sp, setSp] = useParams();
+  const [movil, setMovil] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    const m = window.matchMedia("(max-width:700px)"); const r = () => setMovil(m.matches);
+    r(); m.addEventListener("change", r); return () => m.removeEventListener("change", r);
+  }, []);
+
+  const periodo = PERIODOS.some((p) => p[0] === sp.get("periodo")) ? (sp.get("periodo") as string) : "esta-semana";
+  const r = useMemo(() => rango(periodo, sp.get("desde"), sp.get("hasta")), [periodo, sp]);
+  const cmpKey = COMPARAR.some((c) => c[0] === sp.get("comparar")) ? (sp.get("comparar") as string) : compararDefecto(periodo);
+  const cmp = useMemo(() => rangoComparar(r, cmpKey), [r, cmpKey]);
+  const canal = (CANALES.some((c) => c[0] === sp.get("canal") && c[0] !== "todos") ? sp.get("canal") : null) as Canal | null;
+  const canalNombre = (CANALES.find((c) => c[0] === (canal || "todos")) as [string, string])[1];
+  const cmpNombre = cmpKey === "nada" ? null : (COMPARAR.find((c) => c[0] === cmpKey) as [string, string])[1];
+
+  const est = useJson<{ loyalty: boolean }>(rid ? `/api/panel/reportes-v2/modulos?restaurantId=${rid}&que=estado&from=${r.from}&to=${r.to}` : null);
+  const mods: Mods = {
+    tienda: !!rest?.ecommerceEnabled, pos: !!rest?.posEnabled || !!rest?.hasToteat,
+    loyalty: !!est.data?.loyalty, delivery: !!rest?.ecommerceEnabled || !!rest?.centroPedidosEnabled || !!rest?.posEnabled || !!rest?.hasToteat,
+  };
+  const tabs = TABS.filter(([k]) => (k === "tienda" ? mods.tienda : k === "mesas" ? mods.pos : k === "loyalty" ? mods.loyalty : k === "delivery" ? mods.delivery : true));
+  const pestana = tabs.some((t) => t[0] === sp.get("pestana")) ? (sp.get("pestana") as string) : "resumen";
+  const tab = TABS.find((t) => t[0] === pestana) as [string, string, string];
+
+  // En celular la pestaña activa siempre queda a la vista.
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { tabsRef.current?.querySelector<HTMLElement>(".on")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [pestana]);
+
+  const ctx: Ctx | null = rid ? { rid, r, cmp, cmpNombre, canal, canalNombre, sp, setSp, hoy: hoyCL(), ir: (p) => setSp({ pestana: p === "resumen" ? null : p, orden: null }), mods } : null;
+  const filtrosActivos = (sp.get("comparar") && sp.get("comparar") !== compararDefecto(periodo)) || !!canal;
+  const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
+
+  return (
+    <div className="q q-rp">
+      <V2Styles /><RpStyles /><RpOtrosStyles />
+      <div className="q-rp-eb">Reportes</div>
+      <h1>{pestana === "sugerencias" ? "Sugerencias" : tab[1]}</h1>
+      <p className="q-lead">{tab[2]}</p>
+      <div className="q-rp-tabs" ref={tabsRef}>
+        {tabs.map(([k, l]) => <button key={k} className={k === pestana ? "on" : ""} onClick={() => ctx?.ir(k)}>{l}</button>)}
+      </div>
+
+      {pestana !== "sugerencias" && (<>
+        <div className="q-rp-bar">
+          <label className="q-rp-sel per">
+            <Clock /><b>{r.nombre}</b><span className="q-rp-dt">{r.fechas}</span><ChevronDown />
+            <select value={periodo} onChange={(e) => {
+              const v = e.target.value;
+              if (v === "personalizado") setSp({ periodo: v, desde: r.from, hasta: r.to, comparar: null });
+              else setSp({ periodo: v === "esta-semana" ? null : v, desde: null, hasta: null, comparar: null });
+            }} aria-label="Período">{PERIODOS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          </label>
+          {!movil && (<>
+            <label className="q-rp-sel">
+              <span>{cmpNombre ? `vs ${cmpNombre}` : "Sin comparar"}</span><ChevronDown />
+              <select value={cmpKey} onChange={(e) => setSp({ comparar: e.target.value === compararDefecto(periodo) ? null : e.target.value })} aria-label="Comparar con">
+                {COMPARAR.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            </label>
+            <label className={`q-rp-sel${canal ? " on" : ""}`}>
+              <span>{canal ? canalNombre : "Canal: Todos"}</span><ChevronDown />
+              <select value={canal || "todos"} onChange={(e) => setSp({ canal: e.target.value === "todos" ? null : e.target.value })} aria-label="Canal">
+                {CANALES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            </label>
+            <span className="q-rp-sp" />
+          </>)}
+          {movil && <button className="q-rp-ic" onClick={() => setSp({ filtros: "1" })} aria-label="Más filtros"><SlidersHorizontal />{filtrosActivos && <i />}</button>}
+          <Exportar movil={movil} onCsv={() => exportarCsv(pestana, r, say)} />
+        </div>
+        {periodo === "personalizado" && (
+          <div className="q-rp-cus">
+            <label>Desde<input type="date" value={r.from} max={r.to} onChange={(e) => e.target.value && setSp({ desde: e.target.value })} /></label>
+            <label>Hasta<input type="date" value={r.to} min={r.from} onChange={(e) => e.target.value && setSp({ hasta: e.target.value })} /></label>
+          </div>
+        )}
+        {movil && (cmpNombre || canal) && <div className="q-rp-cmpm">{cmpNombre ? `Comparando con ${cmpNombre.toLowerCase()}` : "Sin comparar"}{canal ? ` · ${canalNombre}` : ""}</div>}
+      </>)}
+
+      {!ctx ? <p className="q-note">Cargando…</p>
+        : pestana === "ventas" ? <VentasTab c={ctx} />
+        : pestana === "platos" ? <PlatosTab c={ctx} />
+        : pestana === "clientes" ? <ClientesTab c={ctx} />
+        : pestana === "delivery" ? <DeliveryTab c={ctx} />
+        : pestana === "mesas" ? <MesasTab c={ctx} />
+        : pestana === "menu" ? <MenuTab c={ctx} />
+        : pestana === "tienda" ? <TiendaTab c={ctx} />
+        : pestana === "loyalty" ? <LoyaltyTab c={ctx} />
+        : pestana === "finanzas" ? <FinanzasTab c={ctx} />
+        : pestana === "sugerencias" ? <SugerenciasTab c={ctx} />
+        : <ResumenTab c={ctx} />}
+
+      {movil && sp.get("filtros") === "1" && (
+        <div className="q-ov q-rp-sheet" onMouseDown={(e) => { if (e.target === e.currentTarget) setSp({ filtros: null }); }}>
+          <div className="q-rp-sh" role="dialog" aria-modal="true" aria-label="Filtros del reporte">
+            <div className="q-rp-shh"><b>Filtros del reporte</b><button className="q-btn q-ghost q-ico" onClick={() => setSp({ filtros: null })} aria-label="Cerrar"><X /></button></div>
+            <div className="q-eb">Comparar con</div>
+            <div className="q-rp-opts">{COMPARAR.map(([k, l]) => <button key={k} className={cmpKey === k ? "on" : ""} onClick={() => setSp({ comparar: k === compararDefecto(periodo) ? null : k })}>{l}</button>)}</div>
+            <div className="q-eb">Canal</div>
+            <div className="q-rp-opts">{CANALES.map(([k, l]) => <button key={k} className={(canal || "todos") === k ? "on" : ""} onClick={() => setSp({ canal: k === "todos" ? null : k })}>{l}</button>)}</div>
+            <div className="q-rp-shf"><Btn kind="pri" onClick={() => setSp({ filtros: null })}>Ver reporte</Btn></div>
+          </div>
+        </div>
+      )}
+      <Toast text={toast} />
+    </div>
+  );
+}
+
+function Exportar({ movil, onCsv }: { movil: boolean; onCsv: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h);
+  }, [open]);
+  return (
+    <div className="q-rp-exp" ref={ref}>
+      {movil ? <button className="q-rp-ic" onClick={() => setOpen(!open)} aria-label="Exportar"><Download /></button>
+        : <Btn onClick={() => setOpen(!open)}><Download />Exportar</Btn>}
+      {open && (
+        <div className="q-rp-menu" role="menu">
+          <button onClick={() => { setOpen(false); onCsv(); }}><FileSpreadsheet />Excel (CSV)</button>
+          <button onClick={() => { setOpen(false); setTimeout(() => window.print(), 50); }}><Printer />PDF para imprimir</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Exporta las tablas visibles de la pestaña como CSV (se abre en Excel). */
+function exportarCsv(pestana: string, r: Rango, say: (t: string) => void) {
+  const tablas = [...document.querySelectorAll<HTMLTableElement>(".q-rp table")];
+  if (!tablas.length) { say("Esta pestaña no tiene tablas para exportar; usa «PDF para imprimir»"); return; }
+  const filas: string[][] = [[`Reporte ${pestana}`, rangoTxt(r.from, r.to)]];
+  for (const t of tablas) { filas.push([]); for (const tr of t.querySelectorAll("tr")) filas.push([...tr.querySelectorAll("th,td")].map((c) => (c.textContent || "").trim())); }
+  const csv = "﻿" + filas.map((f) => f.map((v) => `"${v.replace(/"/g, '""')}"`).join(",")).join("\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a"); a.href = url; a.download = `reporte-${pestana}-${r.from}-a-${r.to}.csv`; a.click(); URL.revokeObjectURL(url);
+}
+
+export function useReporte(c: Ctx, conClientes = false) {
+  const q = new URLSearchParams({ restaurantId: c.rid, from: c.r.from, to: c.r.to });
+  if (c.cmp) { q.set("cfrom", c.cmp.from); q.set("cto", c.cmp.to); }
+  if (c.canal) q.set("canal", c.canal);
+  if (conClientes) q.set("clientes", "1");
+  return useJson<Reporte>(`/api/panel/reportes-v2?${q}`);
+}
+export function useMenuRep(c: Ctx) { return useJson<MenuRep>(`/api/panel/reportes-v2/modulos?restaurantId=${c.rid}&que=menu&from=${c.r.from}&to=${c.r.to}`); }
+
+export const Cargando = ({ error }: { error?: string | null }) => (error ? <div className="q-err">{error}</div> : <div className="q-rp-load"><i /><i /><i /><i /></div>);
+
+/** Totales del período de comparación (ya viene recortado a los días que pasaron). */
+export const totales = (a: Agg | null | undefined) => (a ? { ventas: a.ventas, pedidos: a.pedidos, ticket: a.pedidos ? a.ventas / a.pedidos : 0 } : null);
+
+// ── Ventas ──────────────────────────────────────────────────────────────
+function VentasTab({ c }: { c: Ctx }) {
+  const { data, error } = useReporte(c);
+  if (!data) return <Cargando error={error} />;
+  const a = data.actual, b = data.comparar, tb = totales(b);
+  const ticket = a.pedidos ? a.ventas / a.pedidos : 0;
+  const unDia = c.r.from === c.r.to;
+  const cn = c.cmpNombre?.toLowerCase();
+  const vacio = a.pedidos === 0;
+  return (<>
+    <div className="q-rp-k4"><Stats items={[
+      { label: "Ventas", value: fmt(a.ventas), sub: <Delta a={a.ventas} b={tb?.ventas} sufijo={cn ? ` vs ${cn}` : ""} /> },
+      { label: "Pedidos", value: num(a.pedidos), sub: <Delta a={a.pedidos} b={tb?.pedidos} /> },
+      { label: "Ticket promedio", value: a.pedidos ? fmt(ticket) : "—", sub: <Delta a={ticket} b={tb?.ticket} /> },
+      { label: "Propinas", value: fmt(a.propinas), sub: a.ventaMesa ? `${(Math.round((a.propinaMesa / a.ventaMesa) * 1000) / 10).toLocaleString("es-CL")}% de la venta en mesa` : "Sin ventas en mesa" },
+    ]} /></div>
+    {vacio ? <Caja t="Sin ventas"><SinDatos t="No hay ventas en este período" txt={`Revisa otro período${c.canal ? " o quita el filtro de canal" : ""}. Las ventas salen del punto de venta y de la tienda online.`} /></Caja> : (<>
+      <Caja t={unDia ? "Ventas por hora" : "Ventas por día"} extra={<Leyenda c={c} />}>
+        <p className="q-rp-sub">En miles de pesos · <span className="q-rp-hd">pasa el mouse para comparar</span><span className="q-rp-hm">toca una barra para comparar</span></p>
+        {unDia ? <Barras aria="Ventas por hora" fmtEje={miles} data={horasConVenta(a, b).map((h) => ({
+          k: String(h.hora), label: `${h.hora}h`, v: h.v, c: h.c,
+          tip: <><b>{h.hora}:00 · {fmt(h.v)}</b><br />{h.n} pedidos{b ? ` · ${cn} ${fmt(h.c || 0)}` : ""}</>,
+        }))} /> : <Barras aria="Ventas por día" fmtEje={miles} data={a.dias.map((d, i) => {
+          const futuro = d.ymd > c.hoy; const cd = b?.dias[i];
+          return {
+            k: d.ymd, label: a.dias.length > 7 ? String(Number(d.ymd.slice(8))) : diaSem(d.ymd), sub: d.ymd === c.hoy ? "hoy" : undefined,
+            v: futuro ? null : d.ventas, c: cd ? cd.ventas : null,
+            tip: <><b>{diaSem(d.ymd)} · {fmt(d.ventas)}</b><br />{d.pedidos} pedidos{cd ? ` · ${cn} ${fmt(cd.ventas)}` : ""}</>,
+          };
+        })} />}
+      </Caja>
+      <div className="q-rp-g2">
+        <Caja t="Cómo te pagaron"><BarrasH rows={a.pagos.map((p) => ({ k: p.label, label: p.label, v: p.monto, sub: `${p.pedidos} ${p.pedidos === 1 ? "pedido" : "pedidos"}` }))} /></Caja>
+        <Caja t="Por canal"><BarrasH rows={a.canales.map((x) => ({ k: x.key, label: x.label, v: x.ventas, sub: `${x.pedidos} ${x.pedidos === 1 ? "pedido" : "pedidos"}` }))} /></Caja>
+      </div>
+      {!unDia && <DetalleDias c={c} a={a} b={b} />}
+    </>)}
+  </>);
+}
+
+function horasConVenta(a: Agg, b: Agg | null) {
+  const hs = a.horas.map((h, i) => ({ hora: h.hora, v: h.ventas, n: h.pedidos, c: b ? b.horas[i].ventas : null }));
+  const con = hs.filter((h) => h.v || h.c);
+  if (!con.length) return hs.slice(12, 24);
+  const min = Math.min(...con.map((h) => h.hora)), max = Math.max(...con.map((h) => h.hora));
+  return hs.slice(min, max + 1);
+}
+
+function Leyenda({ c }: { c: Ctx }) {
+  return <span className="q-rp-lg"><span><i />{c.r.nombre}</span>{c.cmpNombre && <span><i className="b" />{c.cmpNombre}</span>}</span>;
+}
+
+function DetalleDias({ c, a, b }: { c: Ctx; a: Agg; b: Agg | null }) {
+  const filas = a.dias.map((d, i) => ({ d, cd: b?.dias[i] })).filter(({ d }) => d.ymd <= c.hoy);
+  const tb = totales(b);
+  return (
+    <Caja t="Detalle por día" extra={<span className="q-rp-sw">Desliza →</span>} className="q-rp-tw">
+      <div className="q-rp-sc"><table className="q-rp-t">
+        <thead><tr><th className="fx">Día</th><th>Pedidos</th><th>Ventas</th><th>Ticket</th><th>Propinas</th>{b && <th>vs {c.cmpNombre?.toLowerCase()}</th>}</tr></thead>
+        <tbody>
+          {filas.map(({ d, cd }) => (
+            <tr key={d.ymd}><td className="fx"><b>{diaSem(d.ymd)}</b> <small>{diaCorto(d.ymd)}</small></td><td>{d.pedidos}</td><td>{fmt(d.ventas)}</td><td>{d.pedidos ? fmt(d.ventas / d.pedidos) : "—"}</td><td>{fmt(d.propinas)}</td>
+              {b && <td>{cd && cd.ventas > 0 ? <Delta a={d.ventas} b={cd.ventas} /> : "—"}</td>}</tr>
+          ))}
+          <tr className="tot"><td className="fx"><b>Total</b></td><td>{a.pedidos}</td><td>{fmt(a.ventas)}</td><td>{a.pedidos ? fmt(a.ventas / a.pedidos) : "—"}</td><td>{fmt(a.propinas)}</td>{b && <td><Delta a={a.ventas} b={tb?.ventas} /></td>}</tr>
+        </tbody>
+      </table></div>
+    </Caja>
+  );
+}
+
+// ── Platos ──────────────────────────────────────────────────────────────
+const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+function PlatosTab({ c }: { c: Ctx }) {
+  const { data, error } = useReporte(c);
+  const menu = useMenuRep(c);
+  const orden = c.sp.get("orden") === "vendidos" ? "vendidos" : "venta";
+  if (!data) return <Cargando error={error} />;
+  const a = data.actual, b = data.comparar;
+  const vistas = new Map((menu.data?.vistas || []).map((v) => [norm(v.name), v.vistas]));
+  const filas = a.platos.map((p) => ({ ...p, vistas: vistas.get(norm(p.name)) ?? null })).sort((x, y) => (orden === "vendidos" ? y.qty - x.qty : y.venta - x.venta));
+  const vendidos = a.platos.reduce((s, p) => s + p.qty, 0);
+  const vendidosB = b ? b.platos.reduce((s, p) => s + p.qty, 0) : null;
+  const top = [...a.platos].sort((x, y) => y.venta - x.venta)[0];
+  // «Para mirar»: el plato más abierto en el menú digital que menos se pide (mín. 20 vistas).
+  const ventasPorNombre = new Map(a.platos.map((p) => [norm(p.name), p.qty]));
+  const mirar = (menu.data?.vistas || []).filter((v) => v.vistas >= 20).map((v) => ({ ...v, pedidos: ventasPorNombre.get(norm(v.name)) || 0 }))
+    .sort((x, y) => x.pedidos / x.vistas - y.pedidos / y.vistas)[0];
+  return (<>
+    <div className="q-rp-k4"><Stats items={[
+      { label: "Platos vendidos", value: num(Math.round(vendidos)), sub: <Delta a={vendidos} b={vendidosB} /> },
+      { label: "El que más vende", value: <span className="q-rp-kt">{top?.name || "—"}</span>, sub: top ? fmt(top.venta) : "Sin ventas" },
+      { label: "Margen promedio", value: "—", sub: "Falta el costo de las recetas" },
+      { label: "Para mirar", value: <span className="q-rp-kt">{mirar ? mirar.name : "—"}</span>, sub: mirar ? `${num(mirar.vistas)} vistas, ${num(Math.round(mirar.pedidos))} pedidos` : menu.data ? "Ningún plato muy visto y poco pedido" : "…" },
+    ]} /></div>
+    <Caja t="Ranking de platos" className="q-rp-tw" extra={<div className="q-rp-srt">{[["venta", "Venta"], ["vendidos", "Vendidos"]].map(([k, l]) => <button key={k} className={orden === k ? "on" : ""} onClick={() => c.setSp({ orden: k === "venta" ? null : k })}>{l}</button>)}</div>}>
+      {!filas.length ? <SinDatos t="Sin platos vendidos en este período" txt="Los platos salen de las líneas de cada pedido del punto de venta y de la tienda online." /> : (<>
+        <span className="q-rp-sw sola">Desliza la tabla hacia el lado →</span>
+        <div className="q-rp-sc"><table className="q-rp-t">
+          <thead><tr><th className="fx">Plato</th><th>Vendidos</th><th>Venta</th><th>Margen</th><th>Vistas en el menú</th><th>Se piden</th></tr></thead>
+          <tbody>{filas.slice(0, 100).map((p, i) => (
+            <tr key={p.name}><td className="fx"><span className="q-rp-rk">{i + 1}</span><b>{p.name}</b></td><td>{num(Math.round(p.qty * 10) / 10)}</td><td>{fmt(p.venta)}</td>
+              <td><span className="q-rp-mg">—</span></td><td>{p.vistas == null ? "—" : num(p.vistas)}</td><td>{p.vistas ? `${Math.min(100, Math.round((p.qty / p.vistas) * 100))}%` : "—"}</td></tr>
+          ))}</tbody>
+        </table></div>
+      </>)}
+    </Caja>
+    <p className="q-rp-nota">El margen aparece cuando cada plato tenga su receta con costo en <b>Inventario</b>. «Se piden» = de cada 100 que lo abren en el menú digital, cuántos se venden.{filas.length > 100 ? ` Se muestran los 100 primeros de ${filas.length}.` : ""}</p>
+  </>);
+}
+
+export { Link, pct };
+
+function RpStyles() {
+  return <style>{`
+    .q-rp-eb{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-bottom:4px}
+    .q-rp>.q-lead{margin-bottom:14px}
+    .q-rp-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+    .q-rp-tabs button{flex:none;padding:7px 13px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff;font-weight:600;font-size:13.5px;color:var(--ink2);white-space:nowrap}
+    .q-rp-tabs button.on{box-shadow:inset 0 0 0 1.5px var(--amber);color:var(--ink)}
+    .q-rp-bar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+    .q-rp-sel{position:relative;display:inline-flex;align-items:center;gap:6px;padding:9px 12px;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px var(--pline);font-weight:600;color:var(--ink2);white-space:nowrap;cursor:pointer;min-width:0}
+    .q-rp-sel svg{width:15px;height:15px;color:var(--mute);flex:none}
+    .q-rp-sel select{position:absolute;inset:0;opacity:0;cursor:pointer;font:inherit;width:100%}
+    .q-rp-sel.on,.q-rp-sel.per{background:var(--amber-tint);box-shadow:inset 0 0 0 1px #F0C37C;color:#9A5200}
+    .q-rp-sel.per svg{color:#B86500}.q-rp-sel.per b{font-weight:700}.q-rp-dt{font-weight:500;color:#9A5200;opacity:.85}
+    .q-rp-sel:focus-within{box-shadow:inset 0 0 0 1px var(--amber),0 0 0 4px var(--amber-tint2)}
+    .q-rp-sp{flex:1}
+    .q-rp-ic{position:relative;width:42px;height:42px;flex:none;border-radius:10px;background:#fff!important;box-shadow:inset 0 0 0 1px var(--pline);display:grid;place-items:center;color:var(--ink2)!important}
+    .q-rp-ic svg{width:18px;height:18px}.q-rp-ic i{position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--amber)}
+    .q-rp-exp{position:relative;flex:none}
+    .q-rp-menu{position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(23,22,15,.14);padding:6px;min-width:210px;z-index:20;display:flex;flex-direction:column}
+    .q-rp-menu button{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:8px;font-weight:600;font-size:13.5px;color:var(--ink2);text-align:left}
+    .q-rp-menu button:hover{background:var(--hover)}.q-rp-menu svg{width:16px;height:16px}
+    .q-rp-cus{display:flex;gap:10px;margin:-4px 0 12px;flex-wrap:wrap}
+    .q-rp-cus label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ink3)}
+    .q-rp-cus input{font:inherit;padding:8px 10px;border:1px solid var(--pline);border-radius:10px;background:#fff;color:var(--ink)}
+    .q-rp-cmpm{font-size:12.5px;color:var(--ink3);margin:-4px 2px 12px}
+    .q-rp-k4 .q-stats{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+    .q-rp-k3 .q-stats{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+    .q-rp-kt{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .q-rp-dl{font-weight:600}.q-rp-dl.up{color:#15803D}.q-rp-dl.dn{color:#B91C1C}
+    .q-rp-box{padding:0 0 14px}
+    .q-rp-bt{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 18px 6px}
+    .q-rp-bt>b{font-size:15px;font-weight:700}
+    .q-rp-sub{margin:-2px 18px 8px;color:var(--ink3);font-size:12.5px}
+    .q-rp-hm{display:none}
+    .q-rp-lg{display:flex;gap:14px;font-size:12.5px;color:var(--ink3)}.q-rp-lg span{display:inline-flex;align-items:center;gap:6px}
+    .q-rp-lg i{width:10px;height:10px;border-radius:3px;background:var(--amber)}.q-rp-lg i.b{background:#EADFC8}
+    .q-rp-lg i.ln{height:0;border-top:2px dashed var(--dark);border-radius:0;background:none;width:16px}
+    .q-rp-ch{position:relative;height:var(--h);margin:22px 18px 0 52px}
+    .q-rp-grid{position:absolute;inset:0}
+    .q-rp-grid>div{position:absolute;left:0;right:0;border-top:1px solid #F1EFEA}
+    .q-rp-grid span{position:absolute;right:calc(100% + 8px);top:-8px;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+    .q-rp-avg{position:absolute;left:0;right:0;border-top:2px dashed var(--dark);opacity:.7}
+    .q-rp-cols{position:absolute;inset:0;display:flex;gap:6px}
+    .q-rp-col{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;outline:none}
+    .q-rp-col em{position:absolute;top:calc(100% + 6px);font-style:normal;font-size:11.5px;color:var(--ink3);text-align:center;white-space:nowrap;line-height:1.3}
+    .q-rp-col em b{color:#9A5200}
+    .q-rp-pair{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:100%;width:100%}
+    .q-rp-pair i{position:relative;display:block;width:min(26px,42%);background:var(--amber);border-radius:5px 5px 0 0;min-height:1px}
+    .q-rp-pair i.b{background:#EADFC8}
+    .q-rp-cols.many .q-rp-pair i{width:45%;border-radius:3px 3px 0 0}.q-rp-cols.many{gap:2px}
+    .q-rp-val{font-style:normal;position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;color:var(--ink2);white-space:nowrap}
+    .q-rp-nd{color:var(--mute);margin-bottom:4px}
+    .q-rp-tip{display:none;position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);background:var(--dark);color:#fff;padding:8px 10px;border-radius:9px;font-size:12px;line-height:1.45;white-space:nowrap;z-index:5;pointer-events:none}
+    .q-rp-col:hover .q-rp-tip,.q-rp-col:focus .q-rp-tip{display:block}
+    .q-rp-col:hover .q-rp-pair i:not(.b),.q-rp-col:focus .q-rp-pair i:not(.b){background:var(--amber-press)}
+    .q-rp-box .q-rp-ch{margin-bottom:34px}
+    .q-rp-g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .q-rp-g2>.q-box{margin-bottom:12px}
+    .q-rp-bh{display:flex;flex-direction:column;padding:0 18px}
+    .q-rp-bh>div{display:grid;grid-template-columns:minmax(110px,40%) 1fr auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid #F3F1EC;font-size:13.5px}
+    .q-rp-bh>div:first-child{border-top:0}
+    .q-rp-bh .l{display:flex;flex-direction:column;min-width:0}.q-rp-bh .l small{color:var(--mute);font-size:11.5px}
+    .q-rp-bh .b{height:8px;border-radius:99px;background:#F5F3EF;overflow:hidden}.q-rp-bh .b i{display:block;height:100%;border-radius:99px;background:var(--amber)}
+    .q-rp-bh .v{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;min-width:84px}
+    .q-rp-vac{margin:4px 18px 0;color:var(--ink3);font-size:13px}
+    .q-rp-tw{padding-bottom:0}
+    .q-rp-sc{overflow-x:auto}
+    .q-rp-t{width:100%;border-collapse:collapse;font-size:13.5px}
+    .q-rp-t th{font:600 11px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--mute);text-align:right;padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap;background:#fff}
+    .q-rp-t td{text-align:right;padding:10px 14px;border-top:1px solid #F3F1EC;font-variant-numeric:tabular-nums;white-space:nowrap;background:#fff}
+    .q-rp-t tbody tr:first-child td{border-top:0}
+    .q-rp-t .fx{text-align:left;position:sticky;left:0;z-index:1}
+    .q-rp-t td.fx small{color:var(--mute);margin-left:4px}
+    .q-rp-t tr.tot td{background:#FAF9F7;font-weight:700;border-top:1px solid var(--line)}
+    .q-rp-rk{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#F5F3EF;color:var(--ink3);font-size:11.5px;font-weight:700;margin-right:10px}
+    .q-rp-mg{display:inline-block;padding:2px 9px;border-radius:999px;background:#F5F5F4;color:var(--mute);font-weight:600;font-size:12px}
+    .q-rp-sw{display:none;font-size:12px;color:var(--mute)}
+    .q-rp-sw.sola{padding:0 18px 8px}
+    .q-rp-srt{display:flex;gap:6px}
+    .q-rp-srt button{padding:6px 12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff;font-weight:600;font-size:12.5px;color:var(--ink2)}
+    .q-rp-srt button.on{box-shadow:inset 0 0 0 1.5px var(--amber);color:var(--ink)}
+    .q-rp-nota{font-size:12.5px;color:var(--ink3);margin:2px 2px 14px;line-height:1.5}
+    .q-rp-sd{padding:6px 18px 4px}.q-rp-sd b{display:block;font-size:14.5px;margin-bottom:4px}.q-rp-sd p{margin:0 0 10px;color:var(--ink3);font-size:13.5px;line-height:1.5}
+    .q-rp-load{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.q-rp-load i{height:84px;border-radius:12px;background:linear-gradient(90deg,#F3F1EC,#FAF9F7,#F3F1EC);background-size:200% 100%;animation:qrpl 1.2s infinite}
+    @keyframes qrpl{to{background-position:-200% 0}}
+    .q-rp-sheet{align-items:flex-end;justify-content:stretch}
+    .q-rp-sh{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:6px 0 16px;max-height:85vh;overflow:auto}
+    .q-rp-shh{display:flex;align-items:center;justify-content:space-between;padding:8px 16px 0}.q-rp-shh b{font-size:17px}
+    .q-rp-opts{display:flex;flex-wrap:wrap;gap:6px;padding:4px 16px 6px}
+    .q-rp-opts button{padding:8px 13px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff;font-weight:600;font-size:13.5px;color:var(--ink2)}
+    .q-rp-opts button.on{background:var(--amber-tint);box-shadow:inset 0 0 0 1px #F0C37C;color:#9A5200}
+    .q-rp-shf{display:flex;padding:14px 16px 0}.q-rp-shf .q-pri{flex:1;justify-content:center}
+    @media(max-width:700px){
+      .q-rp-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:0 16px}.q-rp-tabs::-webkit-scrollbar{display:none}
+      .q-rp-sel.per{flex:1}.q-rp-sel.per .q-rp-dt{overflow:hidden;text-overflow:ellipsis}
+      .q-rp-k4 .q-stats,.q-rp-k3 .q-stats{grid-template-columns:1fr 1fr!important}
+      .q-rp-k4 .q-stats>div:nth-child(3):last-child,.q-rp-k3 .q-stats>div:nth-child(3):last-child{grid-column:1/-1}
+      .q-rp-g2{grid-template-columns:1fr;gap:0}
+      .q-rp-hd{display:none}.q-rp-hm{display:inline}
+      .q-rp-ch{margin-left:40px;margin-right:12px}
+      .q-rp-val{font-size:10px}
+      .q-rp-cols{gap:3px}
+      .q-rp-sw{display:inline}
+      .q-rp-t .fx{box-shadow:6px 0 8px -6px rgba(23,22,15,.18)}
+      .q-rp-bh>div{grid-template-columns:minmax(96px,42%) 1fr auto}
+      .q-rp-load{grid-template-columns:1fr 1fr}
+    }
+    @media print{.q-rp-bar,.q-rp-tabs,.q-rp-cmpm{display:none!important}}
+  `}</style>;
+}

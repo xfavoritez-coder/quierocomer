@@ -1,0 +1,141 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { isSuperAdmin } from "@/lib/adminAuth";
+import { assertOwnership } from "@/lib/ecommerce/panelAuth";
+import { phoneKey } from "@/lib/ecommerce/phoneCL";
+import { chileDayRangeUtc } from "@/lib/driver/serialize";
+import { CANALES, cargarVentas, type Canal, type Venta } from "./ventas";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+const DIA = 864e5;
+
+function dias(from: string, to: string): string[] {
+  const out: string[] = [];
+  let t = Date.parse(from + "T12:00:00Z");
+  const end = Date.parse(to + "T12:00:00Z");
+  while (t <= end && out.length < 400) { out.push(new Date(t).toISOString().slice(0, 10)); t += DIA; }
+  return out;
+}
+const clave = (v: { email: string; phone: string }) => (v.email ? "e:" + v.email : phoneKey(v.phone).length >= 8 ? "t:" + phoneKey(v.phone) : "");
+
+function agregar(vs: Venta[], from: string, to: string) {
+  const porDia = new Map(dias(from, to).map((d) => [d, { ymd: d, ventas: 0, pedidos: 0, propinas: 0 }]));
+  const pagos = new Map<string, { label: string; monto: number; pedidos: number }>();
+  const canales = new Map<Canal, { key: Canal; label: string; ventas: number; pedidos: number }>();
+  const platos = new Map<string, { name: string; qty: number; venta: number }>();
+  const horas = Array.from({ length: 24 }, (_, h) => ({ hora: h, ventas: 0, pedidos: 0, mesas: 0 }));
+  const garz = new Map<string, { nombre: string; mesas: number; venta: number; comensales: number; propinas: number }>();
+  let ventas = 0, propinas = 0, descuentos = 0, ventaMesa = 0, propinaMesa = 0, mesas = 0, comensales = 0, ventaConComensales = 0, durSum = 0, durN = 0;
+  const dl = { n: 0, sum: 0, prep: 0, prepN: 0, tr: 0, trN: 0, ok45: 0, dias: new Map<string, { ymd: string; n: number; sum: number; prep: number; prepN: number; tr: number; trN: number }>() };
+  for (const v of vs) {
+    ventas += v.neto; propinas += v.propina; descuentos += v.descuento;
+    const d = porDia.get(v.ymd); if (d) { d.ventas += v.neto; d.pedidos++; d.propinas += v.propina; }
+    const p = pagos.get(v.pago) || { label: v.pago, monto: 0, pedidos: 0 }; p.monto += v.neto; p.pedidos++; pagos.set(v.pago, p);
+    const c = canales.get(v.canal) || { key: v.canal, label: CANALES.find((x) => x[0] === v.canal)![1], ventas: 0, pedidos: 0 }; c.ventas += v.neto; c.pedidos++; canales.set(v.canal, c);
+    horas[v.hora].ventas += v.neto; horas[v.hora].pedidos++;
+    for (const it of v.items) { const x = platos.get(it.name) || { name: it.name, qty: 0, venta: 0 }; x.qty += it.qty; x.venta += it.rev; platos.set(it.name, x); }
+    if (v.mesa) {
+      mesas++; ventaMesa += v.neto; propinaMesa += v.propina; horas[v.hora].mesas++;
+      if (v.mesa.covers) { comensales += v.mesa.covers; ventaConComensales += v.neto; }
+      if (v.mesa.minutos != null && v.mesa.minutos < 600) { durSum += v.mesa.minutos; durN++; }
+      if (v.mesa.garzon) {
+        const g = garz.get(v.mesa.garzon) || { nombre: v.mesa.garzon, mesas: 0, venta: 0, comensales: 0, propinas: 0 };
+        g.mesas++; g.venta += v.neto; g.comensales += v.mesa.covers || 0; g.propinas += v.propina; garz.set(v.mesa.garzon, g);
+      }
+    }
+    if (v.delivery && v.delivery.total != null && v.delivery.total < 600) {
+      const x = dl.dias.get(v.ymd) || { ymd: v.ymd, n: 0, sum: 0, prep: 0, prepN: 0, tr: 0, trN: 0 };
+      dl.n++; dl.sum += v.delivery.total; x.n++; x.sum += v.delivery.total;
+      if (v.delivery.total <= 45) dl.ok45++;
+      if (v.delivery.prep != null) { dl.prep += v.delivery.prep; dl.prepN++; x.prep += v.delivery.prep; x.prepN++; }
+      if (v.delivery.transit != null) { dl.tr += v.delivery.transit; dl.trN++; x.tr += v.delivery.transit; x.trN++; }
+      dl.dias.set(v.ymd, x);
+    }
+  }
+  const avg = (s: number, n: number) => (n ? Math.round(s / n) : null);
+  return {
+    ventas, pedidos: vs.length, propinas, descuentos, ventaMesa, propinaMesa,
+    dias: [...porDia.values()],
+    pagos: [...pagos.values()].sort((a, b) => b.monto - a.monto),
+    canales: [...canales.values()].sort((a, b) => b.ventas - a.ventas),
+    platos: [...platos.values()].sort((a, b) => b.venta - a.venta).slice(0, 300),
+    horas,
+    mesa: {
+      mesas, ventas: ventaMesa, comensales, porPersona: comensales ? Math.round(ventaConComensales / comensales) : null, duracion: avg(durSum, durN),
+      garzones: [...garz.values()].sort((a, b) => b.venta - a.venta),
+    },
+    delivery: {
+      n: dl.n, prom: avg(dl.sum, dl.n), prep: avg(dl.prep, dl.prepN), transito: avg(dl.tr, dl.trN), dentro45: dl.n ? Math.round((dl.ok45 / dl.n) * 100) : null,
+      dias: dias(from, to).map((ymd) => { const x = dl.dias.get(ymd); return { ymd, n: x?.n || 0, prom: x ? avg(x.sum, x.n) : null, prep: x ? avg(x.prep, x.prepN) : null, transito: x ? avg(x.tr, x.trN) : null }; }),
+    },
+  };
+}
+
+/** Clientes del período: quién compró, quién es nuevo (no tenía compras antes) y los que más compran. */
+async function clientes(restaurantId: string, vs: Venta[], from: string) {
+  const por = new Map<string, { nombre: string; pedidos: number; gastado: number; ultima: number; canales: Map<string, number> }>();
+  for (const v of vs) {
+    const k = clave(v); if (!k) continue;
+    const x = por.get(k) || { nombre: "", pedidos: 0, gastado: 0, ultima: 0, canales: new Map() };
+    x.pedidos++; x.gastado += v.neto; if (v.t > x.ultima) { x.ultima = v.t; if (v.nombre) x.nombre = v.nombre; } else if (!x.nombre && v.nombre) x.nombre = v.nombre;
+    x.canales.set(v.canal, (x.canales.get(v.canal) || 0) + 1); por.set(k, x);
+  }
+  const start = chileDayRangeUtc(from).start;
+  const [pp, oo] = await Promise.all([
+    prisma.posOrder.findMany({ where: { restaurantId, createdAt: { lt: start }, posStatus: { not: "canceled" }, OR: [{ customerEmail: { not: "" } }, { customerPhone: { not: "" } }] }, select: { customerEmail: true, customerPhone: true }, distinct: ["customerEmail", "customerPhone"] }),
+    prisma.onlineOrder.findMany({ where: { restaurantId, createdAt: { lt: start }, status: { not: "CANCELLED" } }, select: { customerEmail: true, customerPhone: true }, distinct: ["customerEmail", "customerPhone"] }),
+  ]);
+  const antes = new Set<string>();
+  for (const o of [...pp, ...oo]) {
+    const e = (o.customerEmail || "").trim().toLowerCase(); if (e) antes.add("e:" + e);
+    const t = phoneKey(o.customerPhone); if (t.length >= 8) antes.add("t:" + t);
+  }
+  let nuevos = 0, vuelven = 0;
+  const nuevosPorCanal = new Map<string, number>();
+  for (const [k, x] of por) {
+    const nuevo = !antes.has(k);
+    if (nuevo) { nuevos++; const c = [...x.canales.entries()].sort((a, b) => b[1] - a[1])[0][0]; nuevosPorCanal.set(c, (nuevosPorCanal.get(c) || 0) + 1); }
+    if (!nuevo || x.pedidos >= 2) vuelven++;
+  }
+  return {
+    compradores: por.size, nuevos, vuelven, sinIdentificar: vs.filter((v) => !clave(v)).length,
+    nuevosPorCanal: CANALES.map(([k, l]) => ({ key: k, label: l, n: nuevosPorCanal.get(k) || 0 })).filter((x) => x.n > 0),
+    top: [...por.values()].sort((a, b) => b.gastado - a.gastado).slice(0, 10).map((x) => ({
+      nombre: x.nombre || "Sin nombre", pedidos: x.pedidos, gastado: x.gastado, ultima: new Date(x.ultima).toISOString(),
+      canal: CANALES.find((c) => c[0] === [...x.canales.entries()].sort((a, b) => b[1] - a[1])[0][0])![1],
+    })),
+  };
+}
+
+/** GET /api/panel/reportes-v2?restaurantId=X&from=YYYY-MM-DD&to=YYYY-MM-DD[&cfrom=&cto=][&canal=mesa|tienda|…][&clientes=1]
+ *  SOLO LECTURA. Ventas, platos, mesas, delivery y (opcional) clientes del período y del período de comparación. */
+export async function GET(req: NextRequest) {
+  const sp = req.nextUrl.searchParams;
+  const restaurantId = sp.get("restaurantId") || "";
+  const from = sp.get("from") || "", to = sp.get("to") || "";
+  if (!restaurantId || !YMD.test(from) || !YMD.test(to) || from > to) return NextResponse.json({ error: "Parámetros inválidos" }, { status: 400 });
+  if (!isSuperAdmin(req) && !(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  const cfrom = sp.get("cfrom") || "", cto = sp.get("cto") || "";
+  const canal = sp.get("canal") as Canal | null;
+  const filtra = (vs: Venta[]) => (canal && CANALES.some((c) => c[0] === canal) ? vs.filter((v) => v.canal === canal) : vs);
+  try {
+    const [act, cmp] = await Promise.all([
+      cargarVentas(restaurantId, from, to),
+      YMD.test(cfrom) && YMD.test(cto) && cfrom <= cto ? cargarVentas(restaurantId, cfrom, cto) : Promise.resolve(null),
+    ]);
+    const a = filtra(act);
+    return NextResponse.json({
+      desde: from, hasta: to,
+      canalesConVenta: CANALES.filter(([k]) => act.some((v) => v.canal === k)).map(([k]) => k),
+      actual: agregar(a, from, to),
+      comparar: cmp ? agregar(filtra(cmp), cfrom, cto) : null,
+      clientes: sp.get("clientes") === "1" ? await clientes(restaurantId, a, from) : null,
+    });
+  } catch (e) {
+    console.error("[reportes-v2]", e);
+    return NextResponse.json({ error: "No se pudo armar el reporte" }, { status: 500 });
+  }
+}

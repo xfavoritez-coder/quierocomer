@@ -1,0 +1,157 @@
+"use client";
+// Reportes v2: piezas compartidas (fechas, datos, gráficos y tablas).
+import { useEffect, useState } from "react";
+import { fmt } from "@/components/v2/ui";
+
+// ── Tipos de las APIs de solo lectura /api/panel/reportes-v2 ──
+export type Canal = "mesa" | "tienda" | "retiro" | "delivery" | "ws" | "apps";
+export type Dia = { ymd: string; ventas: number; pedidos: number; propinas: number };
+export type Agg = {
+  ventas: number; pedidos: number; propinas: number; descuentos: number; ventaMesa: number; propinaMesa: number;
+  dias: Dia[]; pagos: { label: string; monto: number; pedidos: number }[];
+  canales: { key: Canal; label: string; ventas: number; pedidos: number }[];
+  platos: { name: string; qty: number; venta: number }[];
+  horas: { hora: number; ventas: number; pedidos: number; mesas: number }[];
+  mesa: { mesas: number; ventas: number; comensales: number; porPersona: number | null; duracion: number | null; garzones: { nombre: string; mesas: number; venta: number; comensales: number; propinas: number }[] };
+  delivery: { n: number; prom: number | null; prep: number | null; transito: number | null; dentro45: number | null; dias: { ymd: string; n: number; prom: number | null; prep: number | null; transito: number | null }[] };
+};
+export type ClientesRep = {
+  compradores: number; nuevos: number; vuelven: number; sinIdentificar: number;
+  nuevosPorCanal: { key: Canal; label: string; n: number }[];
+  top: { nombre: string; pedidos: number; gastado: number; ultima: string; canal: string }[];
+};
+export type Reporte = { desde: string; hasta: string; canalesConVenta: Canal[]; actual: Agg; comparar: Agg | null; clientes: ClientesRep | null };
+export type MenuRep = { visitas: number; miraron: number; conCuenta: number; llamadas: number; vistas: { name: string; vistas: number }[]; sinResultado: { query: string; n: number }[] };
+export type TiendaRep = { embudo: { paso: string; n: number }[]; abandonos: number; montoAbandonado: number; cuponesFallidos: { codigo: string; n: number }[]; satisfaccion: { promedio: number; n: number } | null };
+export type LoyRep = { activo: boolean; meta?: number; miembros?: number; nuevos?: number; sellos?: number; canjes?: number; miembro?: { clientes: number; gasto: number; visitas: number } | null; noMiembro?: { clientes: number; gasto: number; visitas: number } | null };
+
+// ── Fechas (siempre en hora de Chile, como YYYY-MM-DD) ──
+const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];
+const DSEM = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+export const hoyCL = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const D = (ymd: string) => new Date(ymd + "T12:00:00Z");
+export const addD = (ymd: string, n: number) => { const d = D(ymd); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const addM = (ymd: string, n: number) => {
+  const d = D(ymd); const day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n);
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(day, last)); return d.toISOString().slice(0, 10);
+};
+export const diasEntre = (a: string, b: string) => Math.round((D(b).getTime() - D(a).getTime()) / 864e5);
+export const diaCorto = (ymd: string) => `${D(ymd).getUTCDate()} ${MES[D(ymd).getUTCMonth()]}`;
+export const diaSem = (ymd: string) => `${DSEM[D(ymd).getUTCDay()]} ${D(ymd).getUTCDate()}`;
+export const rangoTxt = (a: string, b: string) => {
+  if (a === b) return diaCorto(a);
+  const da = D(a), db = D(b);
+  return da.getUTCMonth() === db.getUTCMonth() && da.getUTCFullYear() === db.getUTCFullYear() ? `${da.getUTCDate()} – ${diaCorto(b)}` : `${diaCorto(a)} – ${diaCorto(b)}`;
+};
+
+export const PERIODOS: [string, string][] = [["hoy", "Hoy"], ["ayer", "Ayer"], ["esta-semana", "Esta semana"], ["semana-pasada", "Semana pasada"], ["este-mes", "Este mes"], ["mes-pasado", "Mes pasado"], ["personalizado", "Personalizado"]];
+export const COMPARAR: [string, string][] = [["semana-pasada", "Semana pasada"], ["mismo-dia", "Mismo día semana pasada"], ["mes-pasado", "Mes pasado"], ["ano-pasado", "Mismo período año pasado"], ["nada", "No comparar"]];
+export const CANALES: [Canal | "todos", string][] = [["todos", "Todos los canales"], ["mesa", "Mesa (POS)"], ["tienda", "Tienda online"], ["retiro", "Retiro"], ["delivery", "Delivery propio"], ["ws", "WhatsApp"], ["apps", "Uber Eats y PedidosYa"]];
+
+export type Rango = { from: string; to: string; nombre: string; fechas: string };
+export function rango(periodo: string, desde: string | null, hasta: string | null): Rango {
+  const hoy = hoyCL();
+  const lun = addD(hoy, -((D(hoy).getUTCDay() + 6) % 7));
+  const mes1 = hoy.slice(0, 8) + "01";
+  const finMes = (m1: string) => addD(addM(m1, 1), -1);
+  let from = addD(lun, 0), to = addD(lun, 6);
+  if (periodo === "hoy") from = to = hoy;
+  else if (periodo === "ayer") from = to = addD(hoy, -1);
+  else if (periodo === "semana-pasada") { from = addD(lun, -7); to = addD(lun, -1); }
+  else if (periodo === "este-mes") { from = mes1; to = finMes(mes1); }
+  else if (periodo === "mes-pasado") { from = addM(mes1, -1); to = finMes(from); }
+  else if (periodo === "personalizado" && desde && hasta && /^\d{4}-\d{2}-\d{2}$/.test(desde) && /^\d{4}-\d{2}-\d{2}$/.test(hasta)) {
+    from = desde <= hasta ? desde : hasta; to = desde <= hasta ? hasta : desde;
+    if (diasEntre(from, to) > 366) from = addD(to, -366);
+  }
+  const nombre = (PERIODOS.find((p) => p[0] === periodo) || PERIODOS[2])[1];
+  return { from, to, nombre, fechas: rangoTxt(from, to) };
+}
+/** Comparación por defecto según el período: día → mismo día semana pasada, mes → mes pasado, semana → semana pasada. */
+export const compararDefecto = (periodo: string) => (periodo === "hoy" || periodo === "ayer" ? "mismo-dia" : periodo === "este-mes" || periodo === "mes-pasado" ? "mes-pasado" : "semana-pasada");
+/** Rango de comparación, recortado a los días que ya pasaron del período actual (comparación justa). */
+export function rangoComparar(r: Rango, cmp: string): { from: string; to: string } | null {
+  if (cmp === "nada") return null;
+  const hoy = hoyCL();
+  const hastaReal = r.to > hoy ? (r.from > hoy ? r.from : hoy) : r.to;
+  const mover = (x: string) => (cmp === "mes-pasado" ? addM(x, -1) : cmp === "ano-pasado" ? addM(x, -12) : addD(x, -7));
+  return { from: mover(r.from), to: mover(hastaReal) };
+}
+
+// ── Formato ──
+export const miles = (n: number) => Math.round(n / 1000).toLocaleString("es-CL");
+export const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b - 1) * 100) : null);
+export const num = (n: number) => n.toLocaleString("es-CL");
+export function Delta({ a, b, inverso, sufijo = "" }: { a: number; b: number | null | undefined; inverso?: boolean; sufijo?: string }) {
+  if (b == null || b <= 0) return null;
+  const p = pct(a, b) as number;
+  const bueno = inverso ? p <= 0 : p >= 0;
+  return <span className={`q-rp-dl ${p === 0 ? "" : bueno ? "up" : "dn"}`}>{p === 0 ? "=" : p > 0 ? "▲" : "▼"} {Math.abs(p)}%{sufijo}</span>;
+}
+
+// ── Datos ──
+export function useJson<T>(url: string | null): { data: T | null; error: string | null; loading: boolean } {
+  const [st, setSt] = useState<{ url: string | null; data: T | null; error: string | null }>({ url: null, data: null, error: null });
+  useEffect(() => {
+    if (!url) return;
+    let vivo = true;
+    fetch(url).then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || "Error"); if (vivo) setSt({ url, data: d, error: null }); })
+      .catch((e) => { if (vivo) setSt({ url, data: null, error: e.message || "No se pudo cargar" }); });
+    return () => { vivo = false; };
+  }, [url]);
+  return { data: st.url === url ? st.data : null, error: st.url === url ? st.error : null, loading: !!url && st.url !== url };
+}
+
+// ── Gráfico de barras (una o dos series) ──
+export type Barra = { k: string; label: string; sub?: string; v: number | null; c?: number | null; tip?: React.ReactNode; valor?: string };
+export function Barras({ data, fmtEje = (n) => num(n), promedio, alto = 200, aria }: { data: Barra[]; fmtEje?: (n: number) => string; promedio?: number | null; alto?: number; aria: string }) {
+  const max0 = Math.max(1, ...data.map((d) => Math.max(d.v || 0, d.c || 0)), promedio || 0);
+  const paso = escala(max0);
+  const max = paso * 4;
+  const doble = data.some((d) => d.c != null);
+  return (
+    <div className="q-rp-ch" role="img" aria-label={aria} style={{ ["--h" as string]: alto + "px" }}>
+      <div className="q-rp-grid">{[4, 3, 2, 1, 0].map((i) => <div key={i} style={{ bottom: `${(i / 4) * 100}%` }}><span>{fmtEje(paso * i)}</span></div>)}
+        {promedio != null && <div className="q-rp-avg" style={{ bottom: `${(promedio / max) * 100}%` }} />}
+      </div>
+      <div className={`q-rp-cols${data.length > 16 ? " many" : ""}`}>
+        {data.map((d) => (
+          <div key={d.k} className={`q-rp-col${d.v == null ? " nod" : ""}`} tabIndex={d.v == null ? undefined : 0}>
+            {d.v == null ? <span className="q-rp-nd">—</span> : (<>
+              {d.tip && <div className="q-rp-tip">{d.tip}</div>}
+              <div className="q-rp-pair">
+                {doble && <i className="b" style={{ height: `${((d.c || 0) / max) * 100}%` }} />}
+                <i style={{ height: `${(d.v / max) * 100}%` }}>{data.length <= 16 && d.v > 0 && <span className="q-rp-val">{d.valor ?? fmtEje(d.v)}</span>}</i>
+              </div>
+            </>)}
+            <em>{d.label}{d.sub && <><br /><b>{d.sub}</b></>}</em>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+function escala(max: number) {
+  const raw = max / 4; const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= raw) return m * p;
+  return 10 * p;
+}
+
+/** Filas con barra horizontal y monto alineado a la derecha. */
+export function BarrasH({ rows, fmtV = fmt, vacio = "Sin datos en este período" }: { rows: { k: string; label: string; v: number; sub?: string }[]; fmtV?: (n: number) => string; vacio?: string }) {
+  const max = Math.max(1, ...rows.map((r) => r.v));
+  if (!rows.length) return <p className="q-rp-vac">{vacio}</p>;
+  return <div className="q-rp-bh">{rows.map((r) => (
+    <div key={r.k}><span className="l">{r.label}{r.sub && <small>{r.sub}</small>}</span><span className="b"><i style={{ width: `${(r.v / max) * 100}%` }} /></span><span className="v">{fmtV(r.v)}</span></div>
+  ))}</div>;
+}
+
+/** Caja con título (eyebrow). */
+export function Caja({ t, children, extra, className }: { t: React.ReactNode; children: React.ReactNode; extra?: React.ReactNode; className?: string }) {
+  return <div className={`q-box q-rp-box${className ? " " + className : ""}`}><div className="q-rp-bt"><b>{t}</b>{extra}</div>{children}</div>;
+}
+
+/** Estado vacío honesto: qué falta y dónde se consigue. */
+export function SinDatos({ t, txt, accion }: { t: string; txt: string; accion?: React.ReactNode }) {
+  return <div className="q-rp-sd"><b>{t}</b><p>{txt}</p>{accion}</div>;
+}
