@@ -131,7 +131,7 @@ export default function EntrarPage() {
             )}
           </div>
           {/* Términos y Privacidad se agregan cuando existan esas páginas (hoy no hay). */}
-          <div className="lgfoot">quierocomer.com/entrar</div>
+          <div className="lgfoot">© {new Date().getFullYear()} QuieroComer · Todos los derechos reservados</div>
         </div>
 
         <div className="lgs" aria-hidden="true">
