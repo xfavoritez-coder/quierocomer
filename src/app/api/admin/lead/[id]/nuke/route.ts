@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { checkAdminAuth, isSuperAdmin } from "@/lib/adminAuth";
 
 /**
  * DELETE /api/admin/lead/[id]/nuke
@@ -13,6 +14,10 @@ export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  // Seguridad: borra una cuenta completa. Antes no verificaba sesión; ahora solo superadmin.
+  const authErr = checkAdminAuth(_req);
+  if (authErr) return authErr;
+  if (!isSuperAdmin(_req)) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   const { id } = await params;
   if (!id) return NextResponse.json({ error: "missing id" }, { status: 400 });
 

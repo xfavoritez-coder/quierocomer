@@ -7,6 +7,7 @@ import { extractGoogleDrive } from "@/lib/extractors/googledrive";
 import { detectDishFlags } from "@/lib/utils/detectDishFlags";
 import { revalidateEcommerceCache } from "@/lib/ecommerce/revalidate";
 import type { ExtractionResult } from "@/lib/extractors/types";
+import { guardRestaurant } from "@/lib/team/guard";
 
 export const maxDuration = 300;
 
@@ -52,6 +53,9 @@ export async function POST(req: NextRequest) {
     if (!restaurantId || !files.length) {
       return NextResponse.json({ error: "Falta restaurantId o archivo" }, { status: 400 });
     }
+    // Seguridad: esta API borra la carta entera del local. Solo superadmin, el dueño o un ADMIN del equipo.
+    const denegado = await guardRestaurant(req, restaurantId);
+    if (denegado) return denegado;
 
     const allDishes: ExtractionResult["dishes"] = [];
     let mergedLogoUrl: string | undefined;
@@ -96,6 +100,9 @@ export async function POST(req: NextRequest) {
     if (!restaurantId || !cartaUrl) {
       return NextResponse.json({ error: "Falta restaurantId o cartaUrl" }, { status: 400 });
     }
+    // Seguridad: esta API borra la carta entera del local. Solo superadmin, el dueño o un ADMIN del equipo.
+    const denegado = await guardRestaurant(req, restaurantId);
+    if (denegado) return denegado;
 
     // Detect provider for better extraction
     const provider = await prisma.menuProvider.findFirst({
