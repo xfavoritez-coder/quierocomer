@@ -35,7 +35,7 @@ const TABS: [string, string, string][] = [
   ["finanzas", "Finanzas e inventario", "Plata que entra, plata que sale y lo que cuesta cada plato."],
 ];
 
-function useParams() {
+export function useParams() {
   const [sp, setSp] = useState<URLSearchParams>(() => new URLSearchParams());
   useEffect(() => {
     const r = () => setSp(new URLSearchParams(window.location.search));
@@ -164,7 +164,7 @@ export default function ReportesV2() {
   );
 }
 
-function Exportar({ movil, onCsv }: { movil: boolean; onCsv: () => void }) {
+export function Exportar({ movil, onCsv }: { movil: boolean; onCsv: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -187,7 +187,7 @@ function Exportar({ movil, onCsv }: { movil: boolean; onCsv: () => void }) {
 }
 
 /** Exporta las tablas visibles de la pestaña como CSV (se abre en Excel). */
-function exportarCsv(pestana: string, r: Rango, say: (t: string) => void) {
+export function exportarCsv(pestana: string, r: Rango, say: (t: string) => void) {
   const tablas = [...document.querySelectorAll<HTMLTableElement>(".q-rp table")];
   if (!tablas.length) { say("Esta pestaña no tiene tablas para exportar; usa «PDF para imprimir»"); return; }
   const filas: string[][] = [[`Reporte ${pestana}`, rangoTxt(r.from, r.to)]];
@@ -334,7 +334,7 @@ function PlatosTab({ c }: { c: Ctx }) {
 
 export { Link, pct };
 
-function RpStyles() {
+export function RpStyles() {
   return <style>{`
     .q-rp-eb{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-bottom:4px}
     .q-rp>.q-lead{margin-bottom:14px}

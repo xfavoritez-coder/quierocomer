@@ -212,7 +212,7 @@ function TablaGarzones({ c, g: lista }: { c: Ctx; g: { nombre: string; mesas: nu
 }
 
 // ── Menú digital ────────────────────────────────────────────────────────
-function Embudo({ pasos, nota }: { pasos: { l: string; n: number }[]; nota?: string }) {
+export function Embudo({ pasos, nota }: { pasos: { l: string; n: number }[]; nota?: string }) {
   const max = Math.max(1, pasos[0]?.n || 0);
   return (<div className="q-rp-fun">
     {pasos.map((p, i) => (
