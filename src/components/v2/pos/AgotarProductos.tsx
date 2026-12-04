@@ -13,9 +13,11 @@ import { POS_SOLDOUT_EVENT } from "@/app/pos/components/panels/PosCartaPanel";
 
 type Prod = StorefrontData["products"][number];
 type Cat = StorefrontData["categories"][number];
-// Fila de modificador (opción): una opción puede repetirse en varios productos (plantilla
-// compartida) → se deduplica por id. `group` es el nombre del grupo (ej. "Salsas", "Extras").
-type OptRow = { id: string; name: string; group: string; delta: number; soldOut: boolean };
+// Fila de modificador agrupada POR NOMBRE (unidad operativa): un mismo ingrediente/sabor
+// (ej. "Hand Roll Tori") suele ser una opción distinta en varios grupos (1er/2do/3er sabor),
+// cada una con su propio id. Se agrupan todas bajo el nombre → se muestra UNA vez y al agotarla
+// se agota en todos los grupos donde aparece. `ids` = todas las opciones que comparten el nombre.
+type ModItem = { key: string; name: string; ids: string[]; delta: number | null; soldOut: boolean; count: number };
 const clp = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
@@ -120,39 +122,48 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
       return r.ok;
     } catch { return false; }
   };
-  const cambiarMod = async (o: OptRow, v: boolean, conAviso = true) => {
-    ponerMod(o.id, v); avisarMod(o.id, v);
+  // Agota/repone un modificador = TODAS las opciones que comparten su nombre (todos los grupos).
+  const cambiarMod = async (it: ModItem, v: boolean, conAviso = true) => {
+    it.ids.forEach((id) => { ponerMod(id, v); avisarMod(id, v); });
     if (conAviso) {
       if (avisoT.current) clearTimeout(avisoT.current);
-      setAviso({ id: o.id, nombre: o.name, agotado: v, mod: true });
+      setAviso({ id: it.key, nombre: it.name, agotado: v, mod: true });
       avisoT.current = setTimeout(() => setAviso(null), 4500);
     }
-    if (!(await guardarMod(o.id, v))) {
-      ponerMod(o.id, !v); avisarMod(o.id, !v);
-      setAviso({ id: "", nombre: o.name, agotado: !v, mod: true });
+    const res = await Promise.all(it.ids.map(async (id) => ({ id, ok: await guardarMod(id, v) })));
+    const fallidos = res.filter((r) => !r.ok);
+    if (fallidos.length) {
+      fallidos.forEach((r) => { ponerMod(r.id, !v); avisarMod(r.id, !v); });
+      setAviso({ id: "", nombre: it.name, agotado: !v, mod: true });
     }
   };
 
   const productos = data?.products ?? [];
   const agotados = productos.filter((p) => p.is_sold_out);
 
-  // Modificadores: se arman desde los option_groups de la carta ya cargada. Se agrupan por
-  // grupo (ej. "Salsas") y se deduplican las opciones compartidas entre productos.
-  const modGrupos = useMemo(() => {
-    const gm = new Map<string, { id: string; name: string; opts: Map<string, OptRow> }>();
-    for (const p of productos) for (const g of (p.option_groups ?? [])) {
-      let e = gm.get(g.id);
-      if (!e) { e = { id: g.id, name: g.name, opts: new Map() }; gm.set(g.id, e); }
-      for (const v of (g.values ?? [])) if (!e.opts.has(v.id)) e.opts.set(v.id, { id: v.id, name: v.name, group: g.name, delta: v.price_delta, soldOut: v.is_sold_out === true });
+  // Modificadores: se arman desde los option_groups de la carta ya cargada, AGRUPADOS POR NOMBRE
+  // (ej. "Hand Roll Tori" aparece como opción en 1er/2do/3er sabor → se muestra una sola vez).
+  // soldOut del grupo = todas sus opciones agotadas; delta = precio solo si es el mismo en todas.
+  const modItems = useMemo(() => {
+    const m = new Map<string, { name: string; ids: string[]; deltas: Set<number>; sold: number }>();
+    for (const p of productos) for (const g of (p.option_groups ?? [])) for (const v of (g.values ?? [])) {
+      const key = norm(v.name);
+      let e = m.get(key);
+      if (!e) { e = { name: v.name, ids: [], deltas: new Set(), sold: 0 }; m.set(key, e); }
+      if (!e.ids.includes(v.id)) { e.ids.push(v.id); e.deltas.add(v.price_delta); if (v.is_sold_out === true) e.sold++; }
     }
-    return [...gm.values()].map((e) => ({ id: e.id, name: e.name, opts: [...e.opts.values()] }));
+    return [...m.entries()].map(([key, e]): ModItem => ({
+      key, name: e.name, ids: e.ids,
+      delta: e.deltas.size === 1 ? [...e.deltas][0] : null,
+      soldOut: e.ids.length > 0 && e.sold === e.ids.length,
+      count: e.ids.length,
+    })).sort((a, b) => a.name.localeCompare(b.name, "es"));
   }, [productos]);
-  const modOpts = useMemo(() => modGrupos.flatMap((g) => g.opts), [modGrupos]);
-  const modAgotados = modOpts.filter((o) => o.soldOut);
-  const hayMods = modOpts.length > 0;
+  const modAgotados = modItems.filter((o) => o.soldOut);
+  const hayMods = modItems.length > 0;
   const modoEf = hayMods ? modo : "productos";
 
-  const totalCount = modoEf === "modificadores" ? modOpts.length : productos.length;
+  const totalCount = modoEf === "modificadores" ? modItems.length : productos.length;
   const agotadosCount = modoEf === "modificadores" ? modAgotados.length : agotados.length;
 
   const reponerTodos = async () => {
@@ -178,7 +189,7 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
   const qn = norm(q.trim());
   const visibles = productos.filter((p) => (!soloAgotados || p.is_sold_out) && (!cat || p.category_id === cat) && (!qn || norm(p.name).includes(qn)));
   const grupos = cats.map((c) => ({ c, ps: visibles.filter((p) => p.category_id === c.id) })).filter((g) => g.ps.length);
-  const modVisibles = modGrupos.map((g) => ({ g, os: g.opts.filter((o) => (!soloAgotados || o.soldOut) && (!qn || norm(o.name).includes(qn))) })).filter((x) => x.os.length);
+  const modVisibles = modItems.filter((o) => (!soloAgotados || o.soldOut) && (!qn || norm(o.name).includes(qn)));
 
   return (
     <div className="pos-scroll ag">
@@ -236,20 +247,19 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
             <div className="ag-empty">
               {soloAgotados && !qn ? <><b>No hay modificadores agotados</b><span>Todas las opciones están disponibles.</span></> : <><b>No encontramos modificadores</b><span>Prueba con otra búsqueda.</span></>}
             </div>
-          ) : modVisibles.map(({ g, os }) => (
-            <section key={g.id} className="ag-sec">
-              <h2>{g.name}<small>{os.length}</small></h2>
+          ) : (
+            <section className="ag-sec">
               <div className="ag-grid">
-                {os.map((o) => (
-                  <button type="button" role="switch" aria-checked={!o.soldOut} key={o.id} className={`ag-it${o.soldOut ? " off" : ""}`} onClick={() => cambiarMod(o, !o.soldOut)}>
+                {modVisibles.map((o) => (
+                  <button type="button" role="switch" aria-checked={!o.soldOut} key={o.key} className={`ag-it${o.soldOut ? " off" : ""}`} onClick={() => cambiarMod(o, !o.soldOut)}>
                     <span className="ag-ph"><span>{o.name.slice(0, 1)}</span></span>
-                    <span className="ag-tx"><b>{o.name}</b><small>{o.delta !== 0 ? `${o.delta > 0 ? "+" : ""}${clp(o.delta)}` : "Incluido"}</small></span>
+                    <span className="ag-tx"><b>{o.name}</b><small>{o.delta === null ? "Varios precios" : o.delta !== 0 ? `${o.delta > 0 ? "+" : ""}${clp(o.delta)}` : "Incluido"}{o.count > 1 && ` · en ${o.count} grupos`}</small></span>
                     <span className="ag-sw">{o.soldOut && <span className="ag-st">Agotado</span>}<span className="ag-tg"><span /></span></span>
                   </button>
                 ))}
               </div>
             </section>
-          ))
+          )
         ) : !grupos.length ? (
           <div className="ag-empty">
             {soloAgotados && !qn ? <><b>No hay productos agotados</b><span>Todo está disponible para vender.</span></> : <><b>No encontramos productos</b><span>Prueba con otra búsqueda o categoría.</span></>}
@@ -276,7 +286,7 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
             ? <span>{aviso.agotado ? `No se pudo guardar «${aviso.nombre}». Inténtalo de nuevo.` : `${aviso.nombre} repuestos`}</span>
             : <><span><b>{aviso.nombre}</b> {aviso.agotado ? "quedó agotado" : "está disponible"}</span>
                 <button type="button" onClick={() => {
-                  if (aviso.mod) { const o = modOpts.find((x) => x.id === aviso.id); if (o) cambiarMod(o, !aviso.agotado, false); }
+                  if (aviso.mod) { const o = modItems.find((x) => x.key === aviso.id); if (o) cambiarMod(o, !aviso.agotado, false); }
                   else { const p = productos.find((x) => x.id === aviso.id); if (p) cambiar(p, !aviso.agotado, false); }
                   setAviso(null);
                 }}>Deshacer</button></>}
