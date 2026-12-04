@@ -26,19 +26,28 @@ function getDbUrl(): string {
 //  P1001 = Can't reach database server   P1002 = server terminated the connection
 //  P1008 = Operations timed out          P1017 = Server has closed the connection
 //  P2034 = Write conflict / DEADLOCK → la transacción se abortó entera (rollback),
-//          nada se escribió → reintentar es seguro. Es la causa típica del "falla
-//          3 veces y a la 4ta toma" en el local de más volumen (Hand Roll): varias
-//          escrituras concurrentes (pedido + espejo al Centro + Toteat) chocan en
-//          un deadlock y, al reintentar sin el choque, pasa.
+//          nada se escribió → reintentar es seguro.
 const RETRYABLE_CODES = new Set(["P2024", "P1001", "P1002", "P1008", "P1017", "P2034"]);
 export function isRetryable(e: unknown): boolean {
   const code = (e as { code?: string } | null)?.code;
   if (typeof code === "string" && RETRYABLE_CODES.has(code)) return true;
-  // OS-level TCP reset (Windows 10054 / POSIX ECONNRESET) y deadlock/serialización
-  // de Postgres que a veces llega sin code tipado, aparecen en el mensaje.
+  // PrismaClientInitializationError = el cliente NO logró conectarse → la consulta
+  // nunca se ejecutó → reintentar es seguro. Esta es la causa REAL del "Error al
+  // registrar el pedido" que el cajero veía 3 veces seguidas: en un pico de tráfico
+  // el pooler de Supabase llega a su tope de conexiones ("FATAL: (EMAXCONN) max
+  // client connections reached, limit: 200") y rechaza conexiones nuevas en varias
+  // rutas a la vez. Estos errores NO traen `code` (errorCode: undefined), por eso
+  // el reintento por-`code` no los tomaba y explotaban como 500. En modo transacción
+  // las conexiones del pooler son muy cortas, así que un reintento 80-240ms después
+  // casi siempre encuentra una libre. (El fix de capacidad es subir ese límite en
+  // Supabase; esto absorbe el pico.)
+  const name = String((e as { name?: string } | null)?.name ?? "");
+  if (name === "PrismaClientInitializationError") return true;
   const msg = String((e as any)?.message ?? "");
   return msg.includes("ConnectionReset") || msg.includes("ECONNRESET") || msg.includes("10054")
-    || msg.includes("deadlock detected") || msg.includes("could not serialize");
+    || msg.includes("deadlock detected") || msg.includes("could not serialize")
+    || msg.includes("max client connections") || msg.includes("EMAXCONN")
+    || msg.includes("too many connections") || msg.includes("Can't reach database");
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
