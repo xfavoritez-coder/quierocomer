@@ -13,8 +13,23 @@ import { POS_SOLDOUT_EVENT } from "@/app/pos/components/panels/PosCartaPanel";
 
 type Prod = StorefrontData["products"][number];
 type Cat = StorefrontData["categories"][number];
+// Fila de modificador (opción): una opción puede repetirse en varios productos (plantilla
+// compartida) → se deduplica por id. `group` es el nombre del grupo (ej. "Salsas", "Extras").
+type OptRow = { id: string; name: string; group: string; delta: number; soldOut: boolean };
 const clp = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+// Marca/repone una opción de modificador en TODOS los productos que la comparten.
+function conOpcion(d: { categories: Cat[]; products: Prod[] }, id: string, v: boolean) {
+  return {
+    ...d,
+    products: d.products.map((p) => {
+      const gs = p.option_groups ?? [];
+      if (!gs.some((g) => (g.values ?? []).some((x) => x.id === id))) return p;
+      return { ...p, option_groups: gs.map((g) => ({ ...g, values: (g.values ?? []).map((x) => (x.id === id ? { ...x, is_sold_out: v } : x)) })) };
+    }),
+  };
+}
 
 function leerUrl() {
   if (typeof window === "undefined") return { q: "", soloAgotados: false, cat: null as string | null };
@@ -35,7 +50,8 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
   const [q, setQ] = useState(inicial.q);
   const [soloAgotados, setSoloAgotados] = useState(inicial.soloAgotados);
   const [cat, setCat] = useState<string | null>(inicial.cat);
-  const [aviso, setAviso] = useState<{ id: string; nombre: string; agotado: boolean } | null>(null);
+  const [modo, setModo] = useState<"productos" | "modificadores">("productos");
+  const [aviso, setAviso] = useState<{ id: string; nombre: string; agotado: boolean; mod?: boolean } | null>(null);
   const [reponiendo, setReponiendo] = useState(false);
   const avisoT = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => { escribirUrl({ q, soloAgotados, cat }); }, [q, soloAgotados, cat]);
@@ -66,8 +82,8 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
   useEffect(() => {
     const h = (e: Event) => {
       const d = (e as CustomEvent<{ kind: string; id: string; soldOut: boolean }>).detail;
-      if (d?.kind !== "product") return;
-      setData((x) => (x ? { ...x, products: x.products.map((p) => (p.id === d.id ? { ...p, is_sold_out: d.soldOut } : p)) } : x));
+      if (d?.kind === "product") setData((x) => (x ? { ...x, products: x.products.map((p) => (p.id === d.id ? { ...p, is_sold_out: d.soldOut } : p)) } : x));
+      else if (d?.kind === "option") setData((x) => (x ? conOpcion(x, d.id, d.soldOut) : x));
     };
     window.addEventListener(POS_SOLDOUT_EVENT, h);
     return () => window.removeEventListener(POS_SOLDOUT_EVENT, h);
@@ -95,10 +111,62 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
     }
   };
 
+  // ── Modificadores (opciones): agotar/reponer una opción (ej. una salsa o un extra) ──
+  const ponerMod = (id: string, v: boolean) => setData((x) => (x ? conOpcion(x, id, v) : x));
+  const avisarMod = (id: string, v: boolean) => window.dispatchEvent(new CustomEvent(POS_SOLDOUT_EVENT, { detail: { kind: "option", id, soldOut: v } }));
+  const guardarMod = async (id: string, v: boolean) => {
+    try {
+      const r = await fetch(`/api/admin/modifiers/${id}/sold-out`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ soldOut: v }) });
+      return r.ok;
+    } catch { return false; }
+  };
+  const cambiarMod = async (o: OptRow, v: boolean, conAviso = true) => {
+    ponerMod(o.id, v); avisarMod(o.id, v);
+    if (conAviso) {
+      if (avisoT.current) clearTimeout(avisoT.current);
+      setAviso({ id: o.id, nombre: o.name, agotado: v, mod: true });
+      avisoT.current = setTimeout(() => setAviso(null), 4500);
+    }
+    if (!(await guardarMod(o.id, v))) {
+      ponerMod(o.id, !v); avisarMod(o.id, !v);
+      setAviso({ id: "", nombre: o.name, agotado: !v, mod: true });
+    }
+  };
+
   const productos = data?.products ?? [];
   const agotados = productos.filter((p) => p.is_sold_out);
+
+  // Modificadores: se arman desde los option_groups de la carta ya cargada. Se agrupan por
+  // grupo (ej. "Salsas") y se deduplican las opciones compartidas entre productos.
+  const modGrupos = useMemo(() => {
+    const gm = new Map<string, { id: string; name: string; opts: Map<string, OptRow> }>();
+    for (const p of productos) for (const g of (p.option_groups ?? [])) {
+      let e = gm.get(g.id);
+      if (!e) { e = { id: g.id, name: g.name, opts: new Map() }; gm.set(g.id, e); }
+      for (const v of (g.values ?? [])) if (!e.opts.has(v.id)) e.opts.set(v.id, { id: v.id, name: v.name, group: g.name, delta: v.price_delta, soldOut: v.is_sold_out === true });
+    }
+    return [...gm.values()].map((e) => ({ id: e.id, name: e.name, opts: [...e.opts.values()] }));
+  }, [productos]);
+  const modOpts = useMemo(() => modGrupos.flatMap((g) => g.opts), [modGrupos]);
+  const modAgotados = modOpts.filter((o) => o.soldOut);
+  const hayMods = modOpts.length > 0;
+  const modoEf = hayMods ? modo : "productos";
+
+  const totalCount = modoEf === "modificadores" ? modOpts.length : productos.length;
+  const agotadosCount = modoEf === "modificadores" ? modAgotados.length : agotados.length;
+
   const reponerTodos = async () => {
-    if (!agotados.length || reponiendo) return;
+    if (reponiendo) return;
+    if (modoEf === "modificadores") {
+      if (!modAgotados.length) return;
+      if (!window.confirm(`¿Reponer los ${modAgotados.length} modificadores agotados?`)) return;
+      setReponiendo(true);
+      await Promise.all(modAgotados.map((o) => cambiarMod(o, false, false)));
+      setReponiendo(false);
+      setAviso({ id: "", nombre: `${modAgotados.length} modificadores`, agotado: false, mod: true });
+      return;
+    }
+    if (!agotados.length) return;
     if (!window.confirm(`¿Reponer los ${agotados.length} productos agotados?`)) return;
     setReponiendo(true);
     await Promise.all(agotados.map((p) => cambiar(p, false, false)));
@@ -110,6 +178,7 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
   const qn = norm(q.trim());
   const visibles = productos.filter((p) => (!soloAgotados || p.is_sold_out) && (!cat || p.category_id === cat) && (!qn || norm(p.name).includes(qn)));
   const grupos = cats.map((c) => ({ c, ps: visibles.filter((p) => p.category_id === c.id) })).filter((g) => g.ps.length);
+  const modVisibles = modGrupos.map((g) => ({ g, os: g.opts.filter((o) => (!soloAgotados || o.soldOut) && (!qn || norm(o.name).includes(qn))) })).filter((x) => x.os.length);
 
   return (
     <div className="pos-scroll ag">
@@ -118,28 +187,37 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
         <header className="ag-head">
           <div>
             <h1>Agotar productos</h1>
-            <p>Toca un producto para agotarlo o reponerlo. Se actualiza al instante en el punto de venta, la tienda online y la carta.</p>
+            <p>{modoEf === "modificadores"
+              ? "Toca un modificador (salsa, extra, ingrediente) para agotarlo o reponerlo. Se deshabilita al instante en el punto de venta, la tienda online y la carta."
+              : "Toca un producto para agotarlo o reponerlo. Se actualiza al instante en el punto de venta, la tienda online y la carta."}</p>
           </div>
-          {agotados.length > 0 && (
+          {agotadosCount > 0 && (
             <button type="button" className="ag-all" onClick={reponerTodos} disabled={reponiendo}>
-              <RotateCcw size={15} />{reponiendo ? "Reponiendo…" : `Reponer todos (${agotados.length})`}
+              <RotateCcw size={15} />{reponiendo ? "Reponiendo…" : `Reponer todos (${agotadosCount})`}
             </button>
           )}
         </header>
 
+        {hayMods && (
+          <div className="ag-modos" role="tablist" aria-label="Qué agotar">
+            <button type="button" role="tab" aria-selected={modoEf === "productos"} className={modoEf === "productos" ? "on" : ""} onClick={() => setModo("productos")}>Productos</button>
+            <button type="button" role="tab" aria-selected={modoEf === "modificadores"} className={modoEf === "modificadores" ? "on" : ""} onClick={() => setModo("modificadores")}>Modificadores{modAgotados.length > 0 && <i>{modAgotados.length}</i>}</button>
+          </div>
+        )}
+
         <div className="ag-bar">
           <label className="ag-q">
             <Search size={16} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar producto" enterKeyHint="search" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={modoEf === "modificadores" ? "Buscar modificador" : "Buscar producto"} enterKeyHint="search" />
             {q && <button type="button" aria-label="Borrar búsqueda" onClick={() => setQ("")}><X size={15} /></button>}
           </label>
           <div className="ag-seg" role="tablist">
-            <button type="button" role="tab" aria-selected={!soloAgotados} className={!soloAgotados ? "on" : ""} onClick={() => setSoloAgotados(false)}>Todos <span>{productos.length}</span></button>
-            <button type="button" role="tab" aria-selected={soloAgotados} className={soloAgotados ? "on" : ""} onClick={() => setSoloAgotados(true)}>Agotados <span className={agotados.length ? "ag-n" : ""}>{agotados.length}</span></button>
+            <button type="button" role="tab" aria-selected={!soloAgotados} className={!soloAgotados ? "on" : ""} onClick={() => setSoloAgotados(false)}>Todos <span>{totalCount}</span></button>
+            <button type="button" role="tab" aria-selected={soloAgotados} className={soloAgotados ? "on" : ""} onClick={() => setSoloAgotados(true)}>Agotados <span className={agotadosCount ? "ag-n" : ""}>{agotadosCount}</span></button>
           </div>
         </div>
 
-        {cats.length > 1 && (
+        {modoEf === "productos" && cats.length > 1 && (
           <nav className="ag-cats" aria-label="Categorías">
             <button type="button" className={!cat ? "on" : ""} onClick={() => setCat(null)}>Todas</button>
             {cats.map((c) => {
@@ -153,6 +231,25 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
           <div className="ag-empty"><b>No pudimos cargar la carta</b><button type="button" className="ag-retry" onClick={cargar}>Reintentar</button></div>
         ) : !data ? (
           <div className="ag-grid">{Array.from({ length: 8 }, (_, i) => <div key={i} className="ag-sk" />)}</div>
+        ) : modoEf === "modificadores" ? (
+          !modVisibles.length ? (
+            <div className="ag-empty">
+              {soloAgotados && !qn ? <><b>No hay modificadores agotados</b><span>Todas las opciones están disponibles.</span></> : <><b>No encontramos modificadores</b><span>Prueba con otra búsqueda.</span></>}
+            </div>
+          ) : modVisibles.map(({ g, os }) => (
+            <section key={g.id} className="ag-sec">
+              <h2>{g.name}<small>{os.length}</small></h2>
+              <div className="ag-grid">
+                {os.map((o) => (
+                  <button type="button" role="switch" aria-checked={!o.soldOut} key={o.id} className={`ag-it${o.soldOut ? " off" : ""}`} onClick={() => cambiarMod(o, !o.soldOut)}>
+                    <span className="ag-ph"><span>{o.name.slice(0, 1)}</span></span>
+                    <span className="ag-tx"><b>{o.name}</b><small>{o.delta !== 0 ? `${o.delta > 0 ? "+" : ""}${clp(o.delta)}` : "Incluido"}</small></span>
+                    <span className="ag-sw">{o.soldOut && <span className="ag-st">Agotado</span>}<span className="ag-tg"><span /></span></span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))
         ) : !grupos.length ? (
           <div className="ag-empty">
             {soloAgotados && !qn ? <><b>No hay productos agotados</b><span>Todo está disponible para vender.</span></> : <><b>No encontramos productos</b><span>Prueba con otra búsqueda o categoría.</span></>}
@@ -178,7 +275,11 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
           {aviso.id === ""
             ? <span>{aviso.agotado ? `No se pudo guardar «${aviso.nombre}». Inténtalo de nuevo.` : `${aviso.nombre} repuestos`}</span>
             : <><span><b>{aviso.nombre}</b> {aviso.agotado ? "quedó agotado" : "está disponible"}</span>
-                <button type="button" onClick={() => { const p = productos.find((x) => x.id === aviso.id); if (p) cambiar(p, !aviso.agotado, false); setAviso(null); }}>Deshacer</button></>}
+                <button type="button" onClick={() => {
+                  if (aviso.mod) { const o = modOpts.find((x) => x.id === aviso.id); if (o) cambiarMod(o, !aviso.agotado, false); }
+                  else { const p = productos.find((x) => x.id === aviso.id); if (p) cambiar(p, !aviso.agotado, false); }
+                  setAviso(null);
+                }}>Deshacer</button></>}
         </div>
       )}
     </div>
@@ -193,6 +294,10 @@ const CSS = `
 .ag-head p{margin:0;color:var(--ink-3);font-size:14px;line-height:1.45;max-width:560px}
 .ag-all{flex:none;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);color:#57534E;border-radius:999px;padding:9px 14px;font:700 13.5px var(--sans);cursor:pointer}
 .ag-all:hover{background:var(--sunk)}.ag-all:disabled{opacity:.6;cursor:default}
+.ag-modos{display:inline-flex;gap:4px;padding:4px;margin:0 0 12px;border-radius:12px;background:rgba(87,83,78,.07)}
+.ag-modos button{display:inline-flex;align-items:center;gap:7px;border:0;background:none;border-radius:9px;padding:8px 16px;font:700 14px var(--sans);color:var(--ink-3);cursor:pointer}
+.ag-modos button.on{background:var(--surface);color:#3F3B36;box-shadow:0 1px 3px rgba(87,83,78,.14)}
+.ag-modos i{font:700 11px var(--mono);font-style:normal;background:#FEE4E2;color:#B42318;border-radius:99px;padding:1px 7px}
 .ag-bar{position:sticky;top:0;z-index:3;display:flex;gap:10px;align-items:center;padding:10px 0;margin:-10px 0 4px;background:var(--bg)}
 .ag-q{flex:1;display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink-3)}
 .ag-q:focus-within{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-tint)}
