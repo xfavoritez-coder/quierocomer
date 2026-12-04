@@ -809,8 +809,8 @@ export default function PosHomePage() {
             />
           )}
           <div className="pos-ebar">
-            <button className="pos-hamburger pos-eham" onClick={() => window.dispatchEvent(new CustomEvent('qc:menu', { detail: { abrir: true } }))} aria-label="Menú">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+            <button className="pos-eham qc-mbtn" onClick={() => window.dispatchEvent(new CustomEvent('qc:menu', { detail: { abrir: true } }))} aria-label="Menú">
+              <img src="/logo.png" alt="" /><span className="qc-mn" />
             </button>
             {mesasOnly ? <span className="pos-ettl">Mesas</span> : posFeat.tables ? (
               <div className="pos-tabs-bar" data-tour="pos-pestanas">

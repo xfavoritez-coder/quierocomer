@@ -91,7 +91,7 @@ const CSS = `
 
 /* Barra de una línea (prototipo .pbar): pestañas al centro; hamburguesa del menú solo en celular. */
 .pos-ebar{height:54px;flex:none;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 14px;background:var(--surface);border-bottom:1px solid var(--line);position:relative}
-.pos-eham{position:absolute;left:12px;display:none!important;width:36px!important;height:36px!important}
+.pos-eham{position:absolute;left:12px;display:none!important}
 .pos-ettl{font-weight:700;font-size:15px}
 .pos-eright{position:absolute;right:14px;display:flex;gap:8px;align-items:center}
 .pos-efoco{display:grid;place-items:center;width:40px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);cursor:pointer}
@@ -139,8 +139,8 @@ const CSS = `
 .pos-embed .kds-root .kds-num,.pos-embed .kds-root .kds-keyhint{background:#57534E}
 
 @media(max-width:900px){
- .pos-eham{display:grid!important}
- .pos-ebar{padding:0 52px}
+ .pos-eham{display:flex!important}
+ .pos-ebar{padding:0 84px}
  .pos-efoco{display:none}
 }
 @media(max-width:760px){
