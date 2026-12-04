@@ -46,7 +46,7 @@ export default function SearchesPage() {
       </div>
 
       {loading ? (
-        <p style={{ color: "#F4A623", fontFamily: F, textAlign: "center", padding: 40 }}>Cargando...</p>
+        <div className="qc-loading" />
       ) : data.length > 0 ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {data.map((d, i) => (

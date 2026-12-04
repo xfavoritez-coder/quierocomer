@@ -185,7 +185,7 @@ export default function FunnelPage() {
   const sinActivarCount = leads.filter((l) => !l.activated).length;
 
   if (loading) {
-    return <div style={{ padding: 40, color: "var(--adm-text3)" }}>Cargando...</div>;
+    return <div className="qc-loading" />;
   }
 
   return (
@@ -199,8 +199,8 @@ export default function FunnelPage() {
           style={{
             padding: "7px 14px", borderRadius: 8, border: "none",
             cursor: pushStatus === "idle" ? "pointer" : "default",
-            background: pushStatus === "active" ? "#1a3a1a" : pushStatus === "denied" ? "#3a1a1a" : "#F4A623",
-            color: pushStatus === "active" ? "#43d17b" : pushStatus === "denied" ? "#e85d5d" : "#0a0a0a",
+            background: pushStatus === "active" ? "rgba(67,209,123,0.1)" : pushStatus === "denied" ? "rgba(239,68,68,0.1)" : "#F4A623",
+            color: pushStatus === "active" ? "#43d17b" : pushStatus === "denied" ? "#e85d5d" : "#fff",
             fontSize: 12, fontWeight: 600,
           }}
         >
@@ -233,7 +233,7 @@ export default function FunnelPage() {
           <button key={key} onClick={() => { setFilter(key); setShowVisits(false); }} style={{
             padding: "7px 14px", borderRadius: 20, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 600,
             background: filter === key ? (active_color || "var(--adm-text)") : "var(--adm-card)",
-            color: filter === key ? "#0a0a0a" : "var(--adm-text3)",
+            color: filter === key ? "#fff" : "var(--adm-text3)",
             transition: "all .15s",
           }}>{label}</button>
         ))}
@@ -258,7 +258,7 @@ export default function FunnelPage() {
                 display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap",
               }}>
                 <span style={{ fontSize: 12, color: "var(--adm-text3)" }}>{ds}</span>
-                <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 7px", borderRadius: 5, background: converted ? "rgba(34,197,94,0.12)" : "rgba(255,255,255,0.04)", color: converted ? "#22c55e" : "var(--adm-text3)" }}>
+                <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 7px", borderRadius: 5, background: converted ? "rgba(34,197,94,0.12)" : "var(--adm-hover,#f4f5f7)", color: converted ? "#22c55e" : "var(--adm-text3)" }}>
                   {converted ? "Subió carta" : "Solo visitó"}
                 </span>
                 {v.utmCampaign && <span style={{ fontSize: 11, color: "#a78bfa" }}>{v.utmCampaign}</span>}
@@ -389,7 +389,7 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
               {lead.ownerName && lead.ownerName !== lead.localName && <span style={{ color: "var(--adm-text3)" }}>{lead.ownerName}</span>}
               {lead.detectedProvider?.name && <span style={{ color: "#a78bfa" }}>{lead.detectedProvider.name}</span>}
               {!isLanding && (
-                <span style={{ fontSize: 10, padding: "1px 5px", borderRadius: 5, background: "rgba(255,255,255,0.05)", color: "var(--adm-text3)" }}>{lead.cartaType}</span>
+                <span style={{ fontSize: 10, padding: "1px 5px", borderRadius: 5, background: "var(--adm-hover,#f4f5f7)", color: "var(--adm-text3)" }}>{lead.cartaType}</span>
               )}
             </div>
             {lead.email && (
@@ -440,7 +440,7 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
                   )}
                 </div>
                 {i < steps.length - 1 && (
-                  <div style={{ height: 1, flex: 1, background: steps[i + 1].done ? "#2a4a7a" : "var(--adm-card-border)", marginBottom: 16, flexShrink: 0 }} />
+                  <div style={{ height: 1, flex: 1, background: steps[i + 1].done ? "rgba(96,165,250,0.3)" : "var(--adm-card-border)", marginBottom: 16, flexShrink: 0 }} />
                 )}
               </div>
             );
@@ -473,8 +473,8 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
           )}
           <button onClick={() => setExpanded(!expanded)} style={{
             marginLeft: "auto", fontSize: 11, fontWeight: 600, padding: "4px 10px", borderRadius: 6, cursor: "pointer",
-            background: expanded ? "rgba(255,255,255,0.08)" : "transparent", color: expanded ? "var(--adm-text2)" : "var(--adm-text3)",
-            border: "1px solid rgba(255,255,255,0.08)",
+            background: expanded ? "var(--adm-hover,#f4f5f7)" : "transparent", color: expanded ? "var(--adm-text2)" : "var(--adm-text3)",
+            border: "1px solid var(--adm-card-border)",
           }}>
             {expanded ? "Ocultar ▲" : "Detalle ▼"}
           </button>
@@ -487,7 +487,7 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
 
       {/* Expanded detail */}
       {expanded && (
-        <div style={{ borderTop: "1px solid var(--adm-card-border)", padding: "12px 16px", background: "rgba(0,0,0,0.2)" }}>
+        <div style={{ borderTop: "1px solid var(--adm-card-border)", padding: "12px 16px", background: "var(--adm-hover,#f4f5f7)" }}>
 
           {/* Error log */}
           {lead.cartaStatus === "FAILED" && lead.errorLog && (
@@ -555,9 +555,9 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
                 return (
                   <span key={i} style={{
                     fontSize: 10, padding: "2px 6px", borderRadius: 4, fontWeight: 500,
-                    background: isError ? "rgba(239,68,68,0.12)" : "rgba(255,255,255,0.04)",
+                    background: isError ? "rgba(239,68,68,0.12)" : "var(--adm-hover,#f4f5f7)",
                     color: isError ? "#f87171" : "var(--adm-text3)",
-                    border: `1px solid ${isError ? "rgba(239,68,68,0.15)" : "rgba(255,255,255,0.06)"}`,
+                    border: `1px solid ${isError ? "rgba(239,68,68,0.15)" : "var(--adm-card-border)"}`,
                   }} title={e.error || e.fileName || ""}>
                     {e.action}{e.files ? ` (${e.files} fotos)` : ""}{e.error ? `: ${e.error.slice(0, 30)}` : ""}
                   </span>
@@ -768,7 +768,7 @@ function DoctorInline({ events }: { events: any[] }) {
             if (!msg) return null;
             return (
               <div key={i} style={{ fontSize: 11, marginBottom: 4, padding: "4px 0", borderBottom: "1px solid rgba(168,85,247,0.06)" }}>
-                <span style={{ fontSize: 9, padding: "1px 5px", borderRadius: 4, fontWeight: 700, marginRight: 6, background: isSuccess ? "rgba(34,197,94,0.1)" : isSummary ? "rgba(168,85,247,0.12)" : isRetry ? "rgba(59,130,246,0.1)" : "rgba(255,255,255,0.04)", color: isSuccess ? "#22c55e" : isSummary ? "#a855f7" : isRetry ? "#60a5fa" : "#999" }}>
+                <span style={{ fontSize: 9, padding: "1px 5px", borderRadius: 4, fontWeight: 700, marginRight: 6, background: isSuccess ? "rgba(34,197,94,0.1)" : isSummary ? "rgba(168,85,247,0.12)" : isRetry ? "rgba(59,130,246,0.1)" : "var(--adm-hover,#f4f5f7)", color: isSuccess ? "#22c55e" : isSummary ? "#a855f7" : isRetry ? "#60a5fa" : "var(--adm-text3)" }}>
                   {isSuccess ? "OK" : isSummary ? (e.action?.includes("escalat") ? "ESC" : "FIN") : isRetry ? "RETRY" : e.action?.replace("doctor_", "")}
                 </span>
                 <span style={{ color: "var(--adm-text3)" }}>{msg.slice(0, 120)}{msg.length > 120 ? "..." : ""}</span>
@@ -796,11 +796,11 @@ function DeleteButton({ leadId, onDone }: { leadId: string; onDone: () => void }
   if (state === "confirm") return (
     <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
       <button onClick={del} style={{ fontSize: 10, fontWeight: 700, padding: "3px 8px", borderRadius: 6, cursor: "pointer", background: "rgba(239,68,68,0.12)", color: "#f87171", border: "1px solid rgba(239,68,68,0.2)" }}>Confirmar</button>
-      <button onClick={() => setState("idle")} style={{ fontSize: 10, fontWeight: 700, padding: "3px 8px", borderRadius: 6, cursor: "pointer", background: "transparent", color: "#999", border: "1px solid rgba(255,255,255,0.06)" }}>No</button>
+      <button onClick={() => setState("idle")} style={{ fontSize: 10, fontWeight: 700, padding: "3px 8px", borderRadius: 6, cursor: "pointer", background: "transparent", color: "var(--adm-text3)", border: "1px solid var(--adm-card-border)" }}>No</button>
     </span>
   );
   return (
-    <button onClick={() => setState("confirm")} disabled={state === "loading"} style={{ fontSize: 10, fontWeight: 700, padding: "3px 8px", borderRadius: 6, cursor: "pointer", background: "transparent", color: "#333", border: "1px solid rgba(255,255,255,0.06)" }}>
+    <button onClick={() => setState("confirm")} disabled={state === "loading"} style={{ fontSize: 10, fontWeight: 700, padding: "3px 8px", borderRadius: 6, cursor: "pointer", background: "transparent", color: "var(--adm-text3)", border: "1px solid var(--adm-card-border)" }}>
       {state === "loading" ? "..." : "✕"}
     </button>
   );
@@ -827,7 +827,7 @@ function NukeButton({ leadId, onDone }: { leadId: string; onDone: () => void }) 
     <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
       <span style={{ fontSize: 10, color: "#f87171" }}>¿Eliminar cuenta?</span>
       <button onClick={nuke} style={{ fontSize: 10, fontWeight: 800, padding: "3px 8px", borderRadius: 6, cursor: "pointer", background: "rgba(239,68,68,0.2)", color: "#f87171", border: "1px solid rgba(239,68,68,0.3)" }}>Sí, eliminar todo</button>
-      <button onClick={() => setState("idle")} style={{ fontSize: 10, fontWeight: 700, padding: "3px 8px", borderRadius: 6, cursor: "pointer", background: "transparent", color: "#999", border: "1px solid rgba(255,255,255,0.06)" }}>No</button>
+      <button onClick={() => setState("idle")} style={{ fontSize: 10, fontWeight: 700, padding: "3px 8px", borderRadius: 6, cursor: "pointer", background: "transparent", color: "var(--adm-text3)", border: "1px solid var(--adm-card-border)" }}>No</button>
     </span>
   );
   return (
@@ -867,8 +867,8 @@ function PanelActivitiesBlock({ leadId }: { leadId: string }) {
 
   useEffect(() => { load(); }, [load]);
 
-  if (loading) return <div style={{ fontSize: 11, color: "#888", padding: "6px 0" }}>Cargando acciones...</div>;
-  if (!activities || activities.length === 0) return <div style={{ fontSize: 11, color: "#333", padding: "4px 0" }}>Sin acciones registradas en el panel.</div>;
+  if (loading) return <div style={{ fontSize: 11, color: "var(--adm-text3)", padding: "6px 0" }}>Cargando acciones...</div>;
+  if (!activities || activities.length === 0) return <div style={{ fontSize: 11, color: "var(--adm-text3)", padding: "4px 0" }}>Sin acciones registradas en el panel.</div>;
 
   const SECTION_LABELS: Record<string, string> = {
     "": "Dashboard",
@@ -977,9 +977,9 @@ function PanelActivitiesBlock({ leadId }: { leadId: string }) {
 
   return (
     <div style={{ marginTop: 10 }}>
-      <div style={{ fontSize: 10, color: "#888", textTransform: "uppercase", letterSpacing: ".06em", fontWeight: 700, marginBottom: 6, display: "flex", alignItems: "center", gap: 8 }}>
+      <div style={{ fontSize: 10, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: ".06em", fontWeight: 700, marginBottom: 6, display: "flex", alignItems: "center", gap: 8 }}>
         Acciones en panel
-        <span style={{ color: "#999", fontWeight: 400, fontSize: 9, textTransform: "none" }}>{activities.length} eventos</span>
+        <span style={{ color: "var(--adm-text3)", fontWeight: 400, fontSize: 9, textTransform: "none" }}>{activities.length} eventos</span>
         {uniqueIps.length > 0 && (
           <span style={{ fontSize: 9, color: "#ef4444", fontWeight: 600, background: "rgba(239,68,68,0.08)", padding: "1px 6px", borderRadius: 4, border: "1px solid rgba(239,68,68,0.15)" }}>
             IP{uniqueIps.length > 1 ? "s" : ""}: {uniqueIps.join(", ")}
@@ -997,23 +997,23 @@ function PanelActivitiesBlock({ leadId }: { leadId: string }) {
           return (
             <div key={a.id} style={{
               display: "flex", gap: 8, alignItems: "center", fontSize: 11,
-              padding: "3px 0", borderBottom: "1px solid #0d0d0d",
+              padding: "3px 0", borderBottom: "1px solid var(--adm-card-border)",
               opacity: isVisit ? 0.65 : 1,
             }}>
-              <span style={{ color: "#333", minWidth: 90, fontFamily: "monospace", fontSize: 10 }}>{ts}</span>
+              <span style={{ color: "var(--adm-text3)", minWidth: 90, fontFamily: "monospace", fontSize: 10 }}>{ts}</span>
               <span title={device}>{device === "mobile" ? "📱" : "💻"}</span>
               <span style={{
                 flex: 1,
-                color: isAction ? "#e8c87a" : isVisit ? "#999" : "#aaa",
+                color: isAction ? "#b8860b" : isVisit ? "var(--adm-text3)" : "var(--adm-text3)",
                 fontWeight: isAction ? 600 : 400,
               }}>
                 {label}
-                {a.count > 1 && <span style={{ color: "#888", fontSize: 10, marginLeft: 4 }}>×{a.count}</span>}
+                {a.count > 1 && <span style={{ color: "var(--adm-text3)", fontSize: 10, marginLeft: 4 }}>×{a.count}</span>}
               </span>
               {(a.details as any)?.email && (
-                <span style={{ color: "#999", fontSize: 10 }}>{(a.details as any).email}</span>
+                <span style={{ color: "var(--adm-text3)", fontSize: 10 }}>{(a.details as any).email}</span>
               )}
-              {a.ip && <span style={{ color: "#333", fontSize: 10, fontFamily: "monospace" }}>{a.ip}</span>}
+              {a.ip && <span style={{ color: "var(--adm-text3)", fontSize: 10, fontFamily: "monospace" }}>{a.ip}</span>}
             </div>
           );
         })}

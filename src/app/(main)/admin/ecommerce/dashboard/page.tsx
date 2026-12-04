@@ -107,7 +107,7 @@ export default function EcommerceDashboardPage() {
       </div>
 
       {loading ? (
-        <div style={{ padding: 60, textAlign: "center", color: "var(--adm-text3)", fontFamily: F }}>Cargando...</div>
+        <div className="qc-loading" />
       ) : !data ? (
         <div style={{ padding: 60, textAlign: "center", color: RED, fontFamily: F }}>Error al cargar datos</div>
       ) : (

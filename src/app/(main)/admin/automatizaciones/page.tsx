@@ -70,7 +70,7 @@ export default function AdminAutomatizaciones() {
 
   const triggerInfo = TRIGGERS.find(t => t.value === fTrigger);
 
-  if (loading) return <p style={{ color: "#F4A623", fontFamily: F, padding: 40 }}>Cargando...</p>;
+  if (loading) return <div className="qc-loading" />;
   if (!selectedRestaurantId) return <div style={{ padding: 40, textAlign: "center" }}><p style={{ color: "#888", fontFamily: F }}>Selecciona un local</p><RestaurantPicker /></div>;
 
   return (

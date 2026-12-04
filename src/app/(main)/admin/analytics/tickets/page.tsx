@@ -115,7 +115,7 @@ export default function TicketsPage() {
       </div>
 
       {loading ? (
-        <p style={{ color: "#F4A623", fontFamily: F, textAlign: "center", padding: 40 }}>Cargando...</p>
+        <div className="qc-loading" />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {tickets.map((t) => (

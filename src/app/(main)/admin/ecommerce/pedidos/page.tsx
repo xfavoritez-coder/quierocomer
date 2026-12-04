@@ -296,7 +296,7 @@ export default function PedidosOnlinePage() {
       {/* Table */}
       <div style={{ background: "#1a1a1a", borderRadius: 16, border: "1px solid #262626", overflow: "hidden" }}>
         {loading ? (
-          <div style={{ padding: 48, textAlign: "center", color: "#999" }}>Cargando...</div>
+          <div className="qc-loading" />
         ) : filtered.length === 0 ? (
           <div style={{ padding: 48, textAlign: "center", color: "#999" }}>No hay pedidos</div>
         ) : (

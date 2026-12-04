@@ -64,7 +64,7 @@ const PLAN_COLORS: Record<string, { text: string; bg: string; border: string }> 
 };
 
 function PlanBadge({ plan }: { plan: string }) {
-  const c = PLAN_COLORS[plan] ?? { text: "#999", bg: "rgba(100,100,100,0.12)", border: "#333" };
+  const c = PLAN_COLORS[plan] ?? { text: "var(--adm-text3)", bg: "rgba(100,100,100,0.08)", border: "var(--adm-card-border)" };
   return (
     <span style={{
       fontSize: 11, fontWeight: 700, padding: "3px 8px",
@@ -91,10 +91,10 @@ function CopyBtn({ text }: { text: string }) {
       title="Copiar RUT"
       style={{
         marginLeft: 7, padding: "2px 8px", fontSize: 11,
-        border: `1px solid ${copied ? "#4ade80" : "#333"}`,
+        border: `1px solid ${copied ? "#4ade80" : "var(--adm-card-border)"}`,
         borderRadius: 6,
-        background: copied ? "rgba(74,222,128,0.12)" : "#1a1a1a",
-        color: copied ? "#4ade80" : "#999",
+        background: copied ? "rgba(74,222,128,0.12)" : "var(--adm-card)",
+        color: copied ? "#4ade80" : "var(--adm-text3)",
         cursor: "pointer", transition: "all 0.15s",
         fontWeight: copied ? 700 : 400,
       }}
@@ -190,7 +190,7 @@ export default function FacturasPage() {
           background: toast.type === "ok" ? "rgba(74,222,128,0.15)" : "rgba(248,113,113,0.15)",
           color: toast.type === "ok" ? "#4ade80" : "#f87171",
           border: `1px solid ${toast.type === "ok" ? "rgba(74,222,128,0.4)" : "rgba(248,113,113,0.4)"}`,
-          boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
+          boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
           fontFamily: F,
         }}>
           {toast.type === "ok" ? "✓ " : "✕ "}{toast.msg}
@@ -251,11 +251,7 @@ export default function FacturasPage() {
         </div>
       )}
 
-      {loading && (
-        <div style={{ textAlign: "center", padding: 80, color: "var(--adm-text3)", fontFamily: F }}>
-          Cargando…
-        </div>
-      )}
+      {loading && <div className="qc-loading" />}
 
       {!loading && rows.length === 0 && (
         <div style={{
@@ -300,29 +296,29 @@ export default function FacturasPage() {
                     <td style={{ padding: "13px 16px" }}>
                       <div style={{ fontWeight: 600, color: "var(--adm-text)", fontFamily: F }}>{r.name}</div>
                       {r.billingCompanyName && r.billingCompanyName !== r.name && (
-                        <div style={{ fontSize: 11, color: "#999", marginTop: 2 }}>{r.billingCompanyName}</div>
+                        <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 2 }}>{r.billingCompanyName}</div>
                       )}
                       {r.ownerEmail && (
-                        <div style={{ fontSize: 11, color: "#999", marginTop: 1 }}>{r.ownerEmail}</div>
+                        <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 1 }}>{r.ownerEmail}</div>
                       )}
                     </td>
                     <td style={{ padding: "13px 16px", whiteSpace: "nowrap" }}>
                       {r.billingRut ? (
-                        <span style={{ fontFamily: "monospace", fontSize: 13, color: "#ccc" }}>
+                        <span style={{ fontFamily: "monospace", fontSize: 13, color: "var(--adm-text2)" }}>
                           {cleanRut(r.billingRut)}
                           <CopyBtn text={cleanRut(r.billingRut)} />
                         </span>
                       ) : (
-                        <span style={{ color: "#888", fontSize: 12 }}>—</span>
+                        <span style={{ color: "var(--adm-text3)", fontSize: 12 }}>—</span>
                       )}
                     </td>
                     <td style={{ padding: "13px 16px", textAlign: "center" }}>
                       <PlanBadge plan={r.plan} />
                     </td>
-                    <td style={{ padding: "13px 16px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#ccc" }}>
+                    <td style={{ padding: "13px 16px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--adm-text)" }}>
                       {fmt(r.amountNet)}
                     </td>
-                    <td style={{ padding: "13px 16px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#999" }}>
+                    <td style={{ padding: "13px 16px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--adm-text2)" }}>
                       {fmt(r.amountGross)}
                     </td>
                     <td style={{ padding: "13px 16px", textAlign: "center" }}>
@@ -331,8 +327,8 @@ export default function FacturasPage() {
                         disabled={uploading === r.id}
                         style={{
                           padding: "6px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700,
-                          border: "none", background: uploading === r.id ? "#2a2a2a" : GOLD,
-                          color: uploading === r.id ? "#999" : "#000",
+                          border: "none", background: uploading === r.id ? "var(--adm-hover,#f4f5f7)" : GOLD,
+                          color: uploading === r.id ? "var(--adm-text3)" : "#fff",
                           cursor: uploading === r.id ? "default" : "pointer",
                           fontFamily: F, whiteSpace: "nowrap",
                           transition: "opacity 0.15s",
@@ -381,30 +377,30 @@ export default function FacturasPage() {
                     style={{ borderBottom: i < facturadas.length - 1 ? "1px solid var(--adm-card-border)" : "none", opacity: 0.7 }}
                   >
                     <td style={{ padding: "12px 16px" }}>
-                      <div style={{ fontWeight: 600, color: "#4a7a5a", fontFamily: F, textDecoration: "line-through", textDecorationColor: "#2d5a3a" }}>
+                      <div style={{ fontWeight: 600, color: "var(--adm-text2)", fontFamily: F, textDecoration: "line-through", textDecorationColor: "var(--adm-card-border)" }}>
                         {r.name}
                       </div>
                       {r.ownerEmail && (
-                        <div style={{ fontSize: 11, color: "#3a5a44", marginTop: 1 }}>{r.ownerEmail}</div>
+                        <div style={{ fontSize: 11, color: "var(--adm-text3)", marginTop: 1 }}>{r.ownerEmail}</div>
                       )}
                     </td>
                     <td style={{ padding: "12px 16px", whiteSpace: "nowrap" }}>
                       {r.billingRut ? (
-                        <span style={{ fontFamily: "monospace", fontSize: 13, color: "#4a7a5a" }}>
+                        <span style={{ fontFamily: "monospace", fontSize: 13, color: "var(--adm-text3)" }}>
                           {r.billingRut}
                           <CopyBtn text={r.billingRut} />
                         </span>
                       ) : (
-                        <span style={{ color: "#333", fontSize: 12 }}>—</span>
+                        <span style={{ color: "var(--adm-text3)", fontSize: 12 }}>—</span>
                       )}
                     </td>
                     <td style={{ padding: "12px 16px", textAlign: "center" }}>
                       <PlanBadge plan={r.plan} />
                     </td>
-                    <td style={{ padding: "12px 16px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#4a7a5a" }}>
+                    <td style={{ padding: "12px 16px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--adm-text3)" }}>
                       {fmt(r.amountNet)}
                     </td>
-                    <td style={{ padding: "12px 16px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#3a5a44" }}>
+                    <td style={{ padding: "12px 16px", textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--adm-text3)" }}>
                       {fmt(r.amountGross)}
                     </td>
                     <td style={{ padding: "12px 16px", textAlign: "center" }}>
@@ -422,9 +418,9 @@ export default function FacturasPage() {
                             target="_blank"
                             rel="noopener noreferrer"
                             style={{
-                              fontSize: 11, color: "#999", padding: "3px 8px",
-                              borderRadius: 99, border: "1px solid #2a2a2a",
-                              textDecoration: "none", background: "#111",
+                              fontSize: 11, color: "var(--adm-text3)", padding: "3px 8px",
+                              borderRadius: 99, border: "1px solid var(--adm-card-border)",
+                              textDecoration: "none", background: "var(--adm-card)",
                             }}
                           >
                             PDF
@@ -435,7 +431,7 @@ export default function FacturasPage() {
                           title="Eliminar"
                           style={{
                             border: "none", background: "none", cursor: "pointer",
-                            color: "#333", fontSize: 16, padding: "0 2px", lineHeight: 1,
+                            color: "var(--adm-text3)", fontSize: 16, padding: "0 2px", lineHeight: 1,
                           }}
                         >
                           ×

@@ -47,7 +47,7 @@ export default function ActividadPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <div style={{ padding: 40, color: "#888" }}>Cargando...</div>;
+  if (loading) return <div className="qc-loading" />;
 
   const filtered = filter === "all" ? locales : locales.filter(l => l.status === filter);
   const counts = {

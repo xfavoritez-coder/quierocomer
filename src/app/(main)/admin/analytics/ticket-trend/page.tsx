@@ -49,7 +49,7 @@ export default function TicketTrendPage() {
       {!restaurantId ? (
         <p style={{ color: "#999", fontFamily: F, textAlign: "center", padding: 40 }}>Selecciona un local para ver la tendencia</p>
       ) : loading ? (
-        <p style={{ color: "#F4A623", fontFamily: F, textAlign: "center", padding: 40 }}>Cargando...</p>
+        <div className="qc-loading" />
       ) : data.length > 0 ? (
         <>
           {/* Simple bar chart */}

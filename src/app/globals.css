@@ -275,6 +275,17 @@
   --adm-toggle-off: #cdd2d9;
 }
 
+/* Admin unified loading spinner */
+@keyframes qcSpin { to { transform: rotate(360deg) } }
+.qc-loading {
+  display: flex; align-items: center; justify-content: center; padding: 80px 0;
+}
+.qc-loading::before {
+  content: ''; width: 32px; height: 32px;
+  border: 3px solid #F4A623; border-top-color: transparent;
+  border-radius: 50%; animation: qcSpin 0.8s linear infinite;
+}
+
 html, body {
   background: var(--qc-bg);
   color: var(--qc-text);
