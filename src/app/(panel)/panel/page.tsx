@@ -8,6 +8,8 @@ import { QrCode, Bell, ExternalLink, Copy, Cake, Users, ShoppingCart, UserPlus, 
 import DemoBanner from "@/components/qr/carta/DemoBanner";
 import { TrialBanner } from "./layout";
 import { usePanelLang } from "@/lib/i18n/panel";
+import { pickUi } from "@/components/v2/pick";
+import InicioV2 from "@/components/v2/inicio/Inicio";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -84,7 +86,7 @@ function fmtDuration(secs: number) {
   return m > 0 ? `${m}m ${s}s` : `${s}s`;
 }
 
-export default function PanelDashboard() {
+function PanelDashboard() {
   const { t } = usePanelLang();
   const { restaurants, loading: sessionLoading, selectedRestaurantId, name: ownerName } = useAdminSession();
   const [data, setData] = useState<DashData | null>(null);
@@ -713,3 +715,5 @@ export default function PanelDashboard() {
     </div>
   );
 }
+
+export default pickUi(PanelDashboard, InicioV2);
