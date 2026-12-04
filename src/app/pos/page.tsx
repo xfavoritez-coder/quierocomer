@@ -797,10 +797,14 @@ export default function PosHomePage() {
             <PosTiemposStrip
               restaurantId={restaurantId}
               sucursal={restaurant?.branchName || restaurant?.name || 'tu local'}
-              abierto={embed.sub === 'tiempos' ? (embed.tiempo || 'delivery') : null}
+              abierto={embed.tiempo || (embed.sub === 'tiempos' ? 'delivery' : null)}
               onAbrir={(k) => {
-                if (k) { if (embed.sub !== 'tiempos') tiemposVolverRef.current = window.location.pathname + window.location.search; embed.go(`${embed.base}/tiempos?tiempo=${k}`, true) }
-                else { const v = tiemposVolverRef.current; tiemposVolverRef.current = null; embed.go(v || urlTablero(embed, tabAVista(tab)), true) }
+                // Como el prototipo: tocar un tiempo abre el cuadro encima de lo que se está viendo (?tiempo=),
+                // sin cambiar de página; el menú sigue marcando «Punto de venta». /tiempos queda para el ítem del menú.
+                const u = new URL(window.location.href)
+                if (k) { u.searchParams.set('tiempo', k); embed.go(u.pathname + u.search, true) }
+                else if (embed.sub === 'tiempos') { const v = tiemposVolverRef.current; tiemposVolverRef.current = null; embed.go(v || urlTablero(embed, tabAVista(tab)), true) }
+                else { u.searchParams.delete('tiempo'); embed.go(u.pathname + u.search, true) }
               }}
             />
           )}

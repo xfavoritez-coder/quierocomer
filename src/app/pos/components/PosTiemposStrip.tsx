@@ -26,7 +26,7 @@ export default function PosTiemposStrip({ restaurantId, sucursal, abierto, onAbr
   restaurantId: string
   /** Nombre de la sucursal para el título del cuadro («Delivery · Providencia»). */
   sucursal: string
-  /** Tiempo con el cuadro abierto (lo decide la dirección: /punto-de-venta/tiempos?tiempo=). */
+  /** Tiempo con el cuadro abierto (lo decide la dirección: ?tiempo= sobre la página actual del POS). */
   abierto: PosTiempo | null
   onAbrir: (k: PosTiempo | null) => void
 }) {
