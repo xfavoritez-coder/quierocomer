@@ -291,23 +291,22 @@ y `…-celular-deslizada.png`. **Hoy no se pueden editar los precios ahí mismo;
 - Cabecera: «Tabla de precios» · «El precio de cada producto en cada canal. Escribe directo en la celda: se guarda
   solo.» · botón «Subir o bajar precios» («Subir o bajar» en celular): cambio masivo por canal (subir/bajar %,
   cuánto, qué productos), muestra cómo quedan antes de guardar. Leyenda: blanco = usa el precio base · crema =
-  precio propio del canal · gris punteado = oculto en ese canal (toca para mostrarlo). Pastillas de categoría.
+  precio propio del canal · gris punteado = oculto en ese canal (se cambia en Mi carta). Pastillas de categoría.
 - **Una sola tabla, igual en computador y celular** (decisión del dueño: en celular también es tabla, **no
   tarjetas**). En celular se **desliza hacia el lado**, con la columna Producto **fija** a la izquierda (150px, sin
   foto, nombre en 2 líneas), un degradé blanco a la derecha y el texto «Desliza la tabla hacia el lado para ver todos
   los canales →».
-- Columnas: **Producto** · **Estado** · **Precio base** · una por canal activo (Menú digital, Tienda, WhatsApp, POS,
-  Uber Eats, PedidosYa). Agrupada por categoría.
-- **Estado editable ahí mismo** (acceso directo, pedido del dueño): la misma pastilla de Mi carta (Disponible ·
-  Agotado hoy · Agotado); clic abre el menú con las 3 opciones. Aplica a todos los canales. Si está agotado, sus
-  precios se ven atenuados.
+- Columnas: **Producto** · **Precio base** · una por canal activo (Menú digital, Tienda, WhatsApp, POS, Uber Eats,
+  PedidosYa). Agrupada por categoría. **Solo precios** (decisión del dueño: «si se llama tabla de precios debería
+  haber solo precios»): **sin columna Estado** ni agotados aquí; eso se maneja en Mi carta › Productos.
 - Cada celda de canal es un campo `$` editable: vacío muestra el precio base en gris (lo usa); con precio propio queda
   crema con el número en ámbar. **Sin porcentajes debajo** (el dueño los encontró raros; se quitaron). Al salir de la
   celda o con Enter se guarda solo (borde verde un instante + «Precio guardado»). Borrar la celda = vuelve al base.
-- Si el producto está apagado en ese canal (Mi carta › Se ve en), la celda dice **«✕ Oculto»** (no «No se vende»);
-  **tocarla lo vuelve a mostrar** en ese canal y aparece su campo de precio.
-- Nota abajo: «Celda vacía = ese canal usa el precio base. Toca «Oculto» para volver a mostrar… El estado se cambia
-  aquí mismo y aplica a todos los canales.»
+- Si el producto está apagado en ese canal (Mi carta › Se ve en), la celda dice **«🔒 Oculto»** (con candado, gris
+  punteado, **bloqueada y solo informativa**: no se puede escribir ni tocar; cursor de prohibido y al pasar el mouse
+  «Este producto está oculto en Tienda. Se cambia en Mi carta › Se ve en»). Reemplaza «No se vende».
+- Nota abajo: «Celda vacía = ese canal usa el precio base. «Oculto» es solo informativo: el producto no se muestra
+  en ese canal y se cambia en Mi carta › Se ve en.»
 - Requiere el cambio de datos de precio por canal ya anotado arriba.
 
 **Las demás pestañas de Mi carta** (Categorías, Modificadores, Ofertas, Multi-carta, Horarios de la carta) **quedan
