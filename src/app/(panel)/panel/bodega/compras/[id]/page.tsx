@@ -4,8 +4,10 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, PackagePlus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { F, FB, ACCENT, CompraHeaderForm, type Compra } from "../_shared";
+import { pickUi } from "@/components/v2/pick";
+import CompraDetalleV2 from "@/components/v2/inventario/CompraDetalle";
 
-export default function EditarCompraPage({ params }: { params: Promise<{ id: string }> }) {
+function EditarCompraPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const session = useSessionContext();
   const restaurantId = session?.selectedRestaurantId;
@@ -54,3 +56,5 @@ export default function EditarCompraPage({ params }: { params: Promise<{ id: str
     </div>
   );
 }
+
+export default pickUi(EditarCompraPage, CompraDetalleV2);

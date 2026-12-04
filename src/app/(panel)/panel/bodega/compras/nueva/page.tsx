@@ -3,8 +3,10 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { F, FB, CompraHeaderForm } from "../_shared";
+import { pickUi } from "@/components/v2/pick";
+import CompraNuevaV2 from "@/components/v2/inventario/CompraNueva";
 
-export default function NuevaCompraPage() {
+function NuevaCompraPage() {
   const session = useSessionContext();
   const restaurantId = session?.selectedRestaurantId;
   const router = useRouter();
@@ -28,3 +30,5 @@ export default function NuevaCompraPage() {
     </div>
   );
 }
+
+export default pickUi(NuevaCompraPage, CompraNuevaV2);

@@ -5,8 +5,10 @@ import { ArrowLeft } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { clp } from "@/lib/bodega/labels";
 import { F, FB, ACCENT, btnPrimary, LineasEditor, type Compra } from "../../_shared";
+import { pickUi } from "@/components/v2/pick";
+import CompraDetalleV2 from "@/components/v2/inventario/CompraDetalle";
 
-export default function InsumosCompraPage({ params }: { params: Promise<{ id: string }> }) {
+function InsumosCompraPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const session = useSessionContext();
   const restaurantId = session?.selectedRestaurantId;
@@ -46,3 +48,6 @@ export default function InsumosCompraPage({ params }: { params: Promise<{ id: st
     </div>
   );
 }
+
+// En el diseño nuevo, lo que llegó se maneja dentro del detalle de la compra.
+export default pickUi(InsumosCompraPage, CompraDetalleV2);
