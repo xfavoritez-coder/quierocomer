@@ -126,7 +126,7 @@ const LABELS: Record<string, string> = {
 };
 
 /** Reagrupa las secciones ya filtradas (plan, módulos, permisos) en el menú del 004. */
-function regroup(sections: NavSection[], base: string, locked: Locked = {}, masModulos = false, posSecs: string[] | null = null): { blocks: V2Block[]; bottom: V2Group[] } {
+function regroup(sections: NavSection[], base: string, locked: Locked = {}, masModulos = false, posSecs: string[] | null = null, ver: { reportes: boolean; clientes: boolean } = { reportes: true, clientes: true }): { blocks: V2Block[]; bottom: V2Group[] } {
   const by: Record<string, NavSection | undefined> = {};
   sections.forEach((s) => { by[s.key] = s; });
   const rel = (h: string) => (h.startsWith(base) ? h.slice(base.length) : h);
@@ -168,7 +168,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       // Como Punto de venta (004 «Nombres reales y comportamiento del menú», prototipo `main`): el clic abre
       // Productos y debajo quedan solo las subsecciones.
       ], undefined, true),
-      g("reportes", "Reportes", BarChart3, has(carta, "/analytics") ? [{ label: "Reportes", href: `${base}/analytics` }] : []),
+      // Reportes y Clientes son secciones propias (004): no dependen del permiso del Menú digital (ver `ver`).
+      g("reportes", "Reportes", BarChart3, ver.reportes ? [{ label: "Reportes", href: `${base}/analytics` }] : []),
     ]) },
     { sec: "Operación", groups: clean([
       g("pos", "Punto de venta", Receipt, posItems, undefined, true),
@@ -186,7 +187,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       g("app", "App", Smartphone, items(by["app"])),
     ]) },
     { sec: "Clientes", groups: clean([
-      g("clientes", "Clientes", Users, has(carta, "/clientes") ? [{ label: "Clientes", href: `${base}/clientes` }, { label: "Recuperación", href: `${base}/clientes/recuperacion` }, { label: "Satisfacción y reseñas", href: `${base}/clientes/satisfaccion-y-resenas` }] : [], undefined, true),
+      g("clientes", "Clientes", Users, ver.clientes ? [{ label: "Clientes", href: `${base}/clientes` }, { label: "Recuperación", href: `${base}/clientes/recuperacion` }, { label: "Satisfacción y reseñas", href: `${base}/clientes/satisfaccion-y-resenas` }] : [], undefined, true),
       g("loyalty", "Loyalty", Gift, items(by["loyalty"])),
     ]) },
     { sec: "Gestión", groups: clean([
@@ -234,6 +235,15 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   const memberSections = selected?.menuSections as string[] | null | undefined;
   const restrict = role !== "OWNER" && role !== "SUPERADMIN" && Array.isArray(memberSections);
   const sections = restrict ? nav.SECTIONS.filter((s) => memberSections!.includes(s.key)) : nav.SECTIONS;
+  // Reportes y Clientes (secciones propias del 004, antes colgadas del Menú digital): dueño y administrador
+  // siempre; el equipo, según lo que ya puede ver. Clientes: cualquier canal con clientes (un Cajero sí la ve;
+  // Garzón y Cocina no). Reportes: Menú digital o Reportes del POS.
+  const ms = restrict ? memberSections! : null;
+  const posSecsSel = Array.isArray(selected?.posSections) ? (selected.posSections as string[]) : null;
+  const ver = {
+    reportes: !ms || role === "ADMIN" || ms.includes("carta") || (ms.includes("pos") && (!posSecsSel || posSecsSel.includes("reportes"))),
+    clientes: !ms || role === "ADMIN" || ["carta", "ecommerce", "ordering", "loyalty", "valoraciones", "centro-pedidos"].some((k) => ms.includes(k)),
+  };
   // Vitrinas y Más módulos: solo dueño y administrador (004). Cajeros y garzones no ven módulos sin activar.
   const verModulos = role === "OWNER" || role === "ADMIN" || role === "SUPERADMIN";
   const [loy, setLoy] = useState<LoyaltyInfo>(null);
@@ -257,7 +267,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   // Permisos del POS de la persona (los mismos que usa el POS): el dueño y superadmin ven todo.
   const posSecs = role === "OWNER" || role === "SUPERADMIN" || !Array.isArray(selected?.posSections) ? null : (selected.posSections as string[]);
   const posSecsKey = JSON.stringify(posSecs);
-  const { blocks, bottom } = useMemo(() => regroup(sections, basePath, locked, verModulos, posSecs), [sections, basePath, lockedKey, verModulos, posSecsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { blocks, bottom } = useMemo(() => regroup(sections, basePath, locked, verModulos, posSecs, ver), [sections, basePath, lockedKey, verModulos, posSecsKey, ver.reportes, ver.clientes]); // eslint-disable-line react-hooks/exhaustive-deps
   const allGroups = useMemo(() => [...blocks.flatMap((b) => b.groups), ...bottom], [blocks, bottom]);
 
   // Ítem activo = el href más largo que calza con la dirección actual.
