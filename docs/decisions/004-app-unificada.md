@@ -426,7 +426,7 @@ Mejoras:
   POS › Mesas (sin buscador); Cocina solo KDS.
 - **Celular**: el menú pasa a cajón con la hamburguesa en la barra del POS, sin barra inferior.
 - **Escritorio**: menú contraíble a íconos (botón o tecla `[`); al contraer, los grupos se abren como flotantes.
-- **Ingreso**: una sola entrada en `/entrar` (correo + contraseña o Google) → elegir sucursal → app. `/panel/login` y
+- **Ingreso**: una sola entrada en `/entrar` (correo + contraseña o Google) → directo a la app (Inicio, con su última sucursal). `/panel/login` y
   `/pos/login` redirigen ahí. Cambio de usuario en la caja con PIN. El POS instalado sigue funcionando sin internet.
 - **Búsqueda Ctrl K**: pantallas y acciones (Nuevo pedido, Cerrar caja, Crear cupón, Configurar impresora).
 
@@ -496,16 +496,27 @@ actual del panel y POS):
   «¿Aún no tienes cuenta? Crea tu restaurante gratis».
 - **Sin «Entra con tu PIN»**: todos entran con su usuario (correo) y contraseña, o con Google. El PIN todavía no
   se trabaja; no se muestra en el login.
-- **Logo imponente** (pedido del dueño: «que se note, que no pase piola»):
-  - Computador: el logo va arriba del formulario (no en la esquina), cuadro ámbar de 48px con sombra ámbar suave
-    y «QuieroComer» en 25px negrita, a la izquierda, alineado con el formulario.
-  - Celular: **logo al centro**, cuadro de 68px con sombra ámbar y «QuieroComer» de 28px debajo; el título
-    («Hola de nuevo», «Recupera tu contraseña», «¿Dónde trabajas hoy?») y el subtítulo también centrados. Los
-    campos y botones siguen a todo el ancho.
+- **Sin título «Hola de nuevo»**: arriba solo el logo QuieroComer y debajo «Entra a tu restaurante.» (chico, gris).
+- **Logo sutil, sin pelear con el resto** (pedido del dueño: que se note, pero no demasiado imponente):
+  - Computador: cuadro ámbar de 38px con sombra ámbar leve y «QuieroComer» en 21px negrita, arriba del formulario
+    y alineado a la izquierda con él.
+  - Celular: **al centro**, cuadro de 50px y «QuieroComer» de 22px debajo; el subtítulo y los títulos de las otras
+    vistas («Recupera tu contraseña», «Revisa tu correo») también centrados. Campos y botones a todo el ancho.
   - El pie (quierocomer.com/entrar · Términos · Privacidad) va centrado.
+- **Sin «¿Dónde trabajas hoy?»**: al entrar (correo o Google) se pasa **directo al sistema**, a Inicio, con la
+  última sucursal que usó esa persona (o la primera a la que tiene acceso). La sucursal se cambia después desde el
+  menú. No hay pantalla intermedia de elegir sucursal.
+- **Panel derecho (solo computador), llamativo**: fondo **ámbar intenso en degradé** (#F3A73F → #E58A12 → #C46C00)
+  con una trama de puntos blancos muy suave arriba y un brillo cálido abajo a la derecha. Título blanco grande
+  «Todo tu restaurante, en un solo lugar.» y subtítulo «Punto de venta, tienda online, menú digital, clientes y
+  reportes. Conectados y en tiempo real.». Debajo, una **ventana de la app en miniatura** (menú lateral con Inicio
+  activo, «Buenos días, Javiera», KPIs Ventas de hoy y Pedidos, gráfico de barras ámbar que crece al cargar) y
+  tarjetas blancas flotando suavemente alrededor: «Nuevo pedido #5555» (punto verde), tarjeta Raíz Club con sellos y
+  «🛵 Delivery 45 min». Al final, pastillas blancas translúcidas con los canales: Punto de venta · Tienda online ·
+  Menú digital · WhatsApp · Loyalty. Las animaciones se apagan si el sistema pide menos movimiento.
 - Derecha (solo computador): fondo ámbar muy suave con «Todo tu restaurante, en un solo lugar» y tarjetas
   flotando (ventas de hoy, nuevo pedido, tarjeta de loyalty).
-- Recuperar contraseña: correo → «Revisa tu correo». Después de entrar: elegir sucursal (si tiene más de una).
+- Recuperar contraseña: correo → «Revisa tu correo». Después de entrar: directo a Inicio, sin elegir sucursal.
 - **Todos los links viejos** (`/panel/login`, `/pos/login`, `/panel/...`, `/pos/...`) llevan a la nueva app/login.
 - **Decidido**: `/login` **se queda como está** (ingreso de comensales, `src/app/(main)/(auth)/login`). El ingreso
   de los restaurantes es **`quierocomer.com/entrar`** (confirmado por el dueño). Donde este documento diga
@@ -543,7 +554,7 @@ no notan nada (carta QR y tiendas siguen iguales); cambia solo lo que ven los re
   comparar lado a lado con la captura antes de mostrarla (escritorio 1440 px y celular 390 px).
 - Única excepción: el contenido de ejemplo (campos y datos) se reemplaza por los reales, según la regla de contenido.
 - Capturas guardadas (escritorio y celular): Inicio (local con ventas y cuenta nueva), login, olvidé mi contraseña,
-  elegir sucursal, aviso de diseño nuevo, ver como cliente, error, cargando, vitrinas de los 6 módulos, Más módulos.
+  aviso de diseño nuevo, ver como cliente, error, cargando, vitrinas de los 6 módulos, Más módulos.
 - Los avisos emergentes (toasts) son **blancos** con borde ámbar a la izquierda (nada negro).
 - **Nada negro: donde hoy hay negro, va gris oscuro** — token `--dark: #57534E` (gris cálido; texto blanco encima
   se lee bien). Ya cambiado en el prototipo: contadores de las pestañas Todos/Pedidos/Mesas, botón «Entregado»,

@@ -356,7 +356,8 @@ button.prow:hover{background:#FAF9F7}
 .lg{min-height:100%}
 .lgw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);min-height:100vh}
 .lgf{display:flex;flex-direction:column;padding:28px 32px}
-.lgbrand{display:flex;align-items:center;gap:13px;margin-bottom:40px}.lgbrand .logo{width:48px;height:48px;border-radius:14px;font-size:24px;box-shadow:0 8px 20px -8px rgba(222,124,0,.55)}.lgbrand b{font-size:25px;font-weight:800;letter-spacing:-.035em}
+.lgbrand{display:flex;align-items:center;gap:11px;margin-bottom:10px}.lgbrand .logo{width:38px;height:38px;border-radius:11px;font-size:19px;box-shadow:0 6px 14px -8px rgba(222,124,0,.5)}.lgbrand b{font-size:21px;font-weight:800;letter-spacing:-.03em}
+.lgin .lgbrand+.lgsub{margin-bottom:26px}
 .lgin{width:min(380px,100%);margin:auto;padding:36px 0}
 .lgin h1{font-size:28px;letter-spacing:-.03em;margin:0 0 6px}
 .lgsub{color:var(--ink3);margin:0 0 22px}
@@ -377,20 +378,37 @@ button.prow:hover{background:#FAF9F7}
 .lgin .loc:hover{border-color:var(--amber);background:var(--amber-tint2)}
 .lgin .loc .av{width:34px;height:34px;border-radius:10px;color:#fff;display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}
 .lgin .loc svg{width:16px;height:16px;color:var(--mute)}
-.lgs{background:radial-gradient(120% 80% at 100% 0%,#FBEED6 0%,#FDF7EC 45%,#F5F4F1 100%);border-left:1px solid #ECEAE5;display:flex;align-items:center;justify-content:center;padding:40px;overflow:hidden}
-.lgs-in{width:min(460px,100%)}
-.lgs-t{font-size:34px;font-weight:800;letter-spacing:-.035em;line-height:1.1;color:var(--ink)}
-.lgs p{color:var(--ink2);font-size:15px;margin:12px 0 30px}
-.lgs-cards{position:relative;height:300px}
-.lc{position:absolute;background:#fff;border:1px solid #ECE3D2;border-radius:16px;padding:14px 16px;box-shadow:0 18px 40px -18px rgba(120,80,10,.28);animation:lgfloat 6s ease-in-out infinite}
-.lc small{display:block;color:var(--ink3);font-size:12px}.lc b{display:block}
-.lc1{left:0;top:0;width:250px}.lc1 b{font:700 26px var(--mono);margin:2px 0}
-.lc2{right:0;top:118px;width:270px;display:flex;gap:12px;align-items:center;animation-delay:-2s}
+.lgs{position:relative;background:linear-gradient(155deg,#F3A73F 0%,#E58A12 42%,#C46C00 100%);display:flex;align-items:center;justify-content:center;padding:48px 40px;overflow:hidden;color:#fff}
+.lgs::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 1px 1px,rgba(255,255,255,.16) 1px,transparent 0) 0 0/22px 22px;-webkit-mask:linear-gradient(180deg,#000,transparent 80%);mask:linear-gradient(180deg,#000,transparent 80%)}
+.lgs::after{content:'';position:absolute;width:560px;height:560px;right:-180px;bottom:-220px;border-radius:50%;background:radial-gradient(circle,rgba(255,236,200,.45),transparent 65%)}
+.lgs-in{position:relative;z-index:1;width:min(520px,100%)}
+.lgs-t{font-size:38px;font-weight:800;letter-spacing:-.04em;line-height:1.06;color:#fff;text-shadow:0 2px 18px rgba(120,60,0,.18)}
+.lgs p{color:rgba(255,255,255,.92);font-size:15.5px;margin:14px 0 0;max-width:420px}
+.lgs-stage{position:relative;height:330px;margin-top:44px}
+.aw{position:absolute;left:0;right:34px;top:0;background:#fff;border-radius:16px;box-shadow:0 40px 80px -30px rgba(90,40,0,.55),0 0 0 1px rgba(255,255,255,.5);display:grid;grid-template-columns:118px 1fr;overflow:hidden;height:268px;color:var(--ink)}
+.aw-s{background:#FAF9F7;border-right:1px solid #EEEBE5;padding:12px 10px;display:grid;align-content:start;gap:3px}
+.aw-s .lo{display:flex;align-items:center;gap:6px;font-weight:800;font-size:11px;margin-bottom:8px}.aw-s .lo i{width:16px;height:16px;border-radius:5px;background:var(--qc);display:grid;place-items:center;color:#fff;font:800 9px Inter;font-style:normal}
+.aw-s span{font-size:10.5px;color:var(--ink2);padding:5px 7px;border-radius:6px}.aw-s span.on{background:var(--amber-tint);color:var(--amber-press);font-weight:700}
+.aw-m{padding:14px 16px;min-width:0}
+.aw-m h6{margin:0 0 10px;font-size:13px}
+.aw-k{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.aw-k div{border:1px solid #EEEBE5;border-radius:10px;padding:8px 10px}.aw-k small{display:block;font:600 8.5px var(--mono);letter-spacing:.06em;color:var(--mute);text-transform:uppercase}.aw-k b{display:block;font:700 16px var(--mono);margin-top:2px}.aw-k em{font-style:normal;font-size:9.5px;color:var(--green);font-weight:600}
+.aw-c{display:flex;align-items:flex-end;gap:7px;height:96px;border-bottom:1px solid #EEEBE5;padding:0 2px}
+.aw-c i{flex:1;background:var(--amber);border-radius:4px 4px 0 0;transform-origin:bottom;animation:awgrow 1.1s cubic-bezier(.2,.8,.2,1) both}.aw-c i.f{background:#F1E9DA}
+@keyframes awgrow{from{transform:scaleY(0)}}
+.fl{position:absolute;background:#fff;color:var(--ink);border-radius:14px;padding:11px 14px;box-shadow:0 24px 44px -18px rgba(90,40,0,.5);animation:lgfloat 6s ease-in-out infinite}
+.fl small{display:block;color:var(--ink3);font-size:11.5px}.fl b{display:block;font-size:13.5px}
+.fl1{right:-10px;top:-30px;width:236px;display:flex;gap:11px;align-items:center}
 .lcdot{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 0 5px #DCFCE7;flex:none}
-.lc3{left:30px;top:210px;width:260px;display:grid;gap:8px;animation-delay:-4s}
+.fl2{left:-14px;bottom:0;width:232px;display:grid;gap:7px;animation-delay:-3s}
+.fl3{right:12px;bottom:26px;display:flex;align-items:center;gap:7px;padding:9px 13px;font-size:12.5px;font-weight:600;animation-delay:-1.5s}.fl3 b{font:700 13px var(--mono);color:var(--amber-press);display:inline}
+.lgs-ch{display:flex;flex-wrap:wrap;gap:7px;margin-top:26px}
+.lgs-ch span{font-size:12px;font-weight:600;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.32);color:#fff}
+@media(prefers-reduced-motion:reduce){.fl,.aw-c i{animation:none}}
+@media(max-width:1200px){.fl1{top:-48px;right:-4px}.lgs-stage{margin-top:60px}}
 @keyframes lgfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 @media(max-width:900px){.lgw{grid-template-columns:1fr}.lgs{display:none}.lgf{padding:20px 18px}.lgin{padding:28px 0}}
-@media(max-width:600px){.lgbrand{flex-direction:column;gap:12px;margin-bottom:34px}.lgbrand .logo{width:68px;height:68px;border-radius:19px;font-size:34px;box-shadow:0 12px 28px -10px rgba(222,124,0,.6)}.lgbrand b{font-size:28px}.lgin h1,.lgsub{text-align:center}}
+@media(max-width:600px){.lgbrand{flex-direction:column;gap:10px;margin-bottom:8px}.lgbrand .logo{width:50px;height:50px;border-radius:14px;font-size:24px}.lgbrand b{font-size:22px}.lgbrand~h1{margin-top:18px}.lgin h1,.lgsub{text-align:center}}
 @media(prefers-reduced-motion:reduce){.lc,.qspin{animation-duration:0s}}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:var(--ink);border:1px solid var(--pline);border-left:4px solid var(--amber);box-shadow:0 14px 34px -12px rgba(23,22,15,.28);padding:11px 16px;border-radius:12px;font-weight:600;z-index:95;max-width:90vw}
 @media(max-width:1180px){.notes{position:fixed;right:0;top:0;bottom:0;z-index:50;box-shadow:-12px 0 40px rgba(0,0,0,.15);width:min(400px,92vw)}}
@@ -1115,15 +1133,21 @@ function openWelcome(){openOv(`<div class="wel"><div class="wtop"><span class="o
 // ── Ingreso (quierocomer.com/entrar) ──
 const gLogo=`<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`;
 function lgShell(form){return `<div class="lgw"><div class="lgf"><div class="lgin"><div class="lgbrand"><div class="logo">Q</div><b>QuieroComer</b></div>${form}</div><div class="lgfoot">quierocomer.com/entrar · <a href="#" data-a="lgterms">Términos</a> · <a href="#" data-a="lgprivacy">Privacidad</a></div></div>
- <div class="lgs" aria-hidden="true"><div class="lgs-in"><div class="lgs-t">Todo tu restaurante,<br>en un solo lugar.</div><p>Punto de venta, tienda online, menú digital, clientes y reportes. Conectados.</p>
- <div class="lgs-cards"><div class="lc lc1"><small>Ventas de hoy</small><b>${fmt(1284500)}</b><span class="kd up">▲ 12% vs el miércoles pasado</span></div><div class="lc lc2"><span class="lcdot"></span><div><b>Nuevo pedido #5555</b><small>Tienda online · Delivery · ${fmt(13800)}</small></div></div><div class="lc lc3"><small>Raíz Club</small><div class="phm-st" style="grid-template-columns:repeat(8,1fr)">${[1,1,1,1,1,0,0,0].map(f=>`<i class="${f?'f':''}" style="border-color:#E2C48F"></i>`).join('')}</div><small>Martina ganó un brownie 🎉</small></div></div></div></div></div>`}
+ <div class="lgs" aria-hidden="true"><div class="lgs-in"><div class="lgs-t">Todo tu restaurante,<br>en un solo lugar.</div><p>Punto de venta, tienda online, menú digital, clientes y reportes. Conectados y en tiempo real.</p>
+ <div class="lgs-stage"><div class="aw"><div class="aw-s"><div class="lo"><i>Q</i>QuieroComer</div><span class="on">Inicio</span><span>Mi carta</span><span>Reportes</span><span>Punto de venta</span><span>Tienda online</span><span>Clientes</span></div>
+ <div class="aw-m"><h6>Buenos días, Javiera</h6><div class="aw-k"><div><small>Ventas de hoy</small><b>${fmt(1284500)}</b><em>▲ 12%</em></div><div><small>Pedidos</small><b>86</b><em>▲ 8</em></div></div>
+ <div class="aw-c"><i style="height:30%;animation-delay:0.00s"></i><i style="height:48%;animation-delay:0.06s"></i><i style="height:82%;animation-delay:0.12s"></i><i style="height:100%;animation-delay:0.18s"></i><i style="height:58%;animation-delay:0.24s"></i><i style="height:44%;animation-delay:0.30s"></i><i style="height:52%;animation-delay:0.36s"></i><i class="f" style="height:8%;animation-delay:0.42s"></i><i class="f" style="height:8%;animation-delay:0.48s"></i><i class="f" style="height:8%;animation-delay:0.54s"></i></div></div></div>
+ <div class="fl fl1"><span class="lcdot"></span><div><b>Nuevo pedido #5555</b><small>Tienda online · ${fmt(13800)}</small></div></div>
+ <div class="fl fl2"><small>Raíz Club</small><div class="phm-st" style="grid-template-columns:repeat(8,1fr)">${[1,1,1,1,1,0,0,0].map(f=>`<i class="${f?'f':''}" style="border-color:#E2C48F"></i>`).join('')}</div><small>Martina ganó un brownie 🎉</small></div>
+ <div class="fl fl3">🛵 Delivery <b>45 min</b></div></div>
+ <div class="lgs-ch"><span>Punto de venta</span><span>Tienda online</span><span>Menú digital</span><span>WhatsApp</span><span>Loyalty</span></div></div></div></div>`}
+function enterApp(){$('login').hidden=true;S.page='inicio';render();showLoading(700);if(!S.welcomed)setTimeout(openWelcome,750)}
 function openLogin(v){$('login').hidden=false;let f;
  if(v==='forgot')f=`<h1>Recupera tu contraseña</h1><p class="lgsub">Te enviamos un link a tu correo para crear una nueva.</p><form id="lgF" data-k="forgot"><label for="lgE">Correo</label><input id="lgE" type="email" value="javiera@raiz.cl" autocomplete="email"><button class="btn lgmain" type="submit">Enviarme el link</button></form><p class="lgalt"><a href="#" data-a="lgback">← Volver a entrar</a></p>`;
  else if(v==='sent')f=`<div class="lgok">✉️</div><h1>Revisa tu correo</h1><p class="lgsub">Si <b>javiera@raiz.cl</b> tiene una cuenta, te llegará un link en un par de minutos. Revisa también la carpeta de spam.</p><button class="btn lgmain" data-a="lgback">Volver a entrar</button>`;
- else if(v==='loc')f=`<h1>¿Dónde trabajas hoy?</h1><p class="lgsub">Puedes cambiarlo después desde el menú.</p>${['Providencia','Ñuñoa','Las Condes','Todas las sucursales'].map(l=>`<button class="loc" data-loc="${l}"><span class="av" style="background:${l.startsWith('Todas')?'var(--dark)':brandOf(l).col}">${l.startsWith('Todas')?'★':brandOf(l).ini}</span><span style="flex:1;min-width:0"><b>${l}</b><br><small style="color:var(--mute)">${l.startsWith('Todas')?'Para ver todo junto':brandOf(l).brand}</small></span>${ic('chev')}</button>`).join('')}`;
- else f=`<h1>Hola de nuevo</h1><p class="lgsub">Entra a tu restaurante.</p><button class="btn lggo" data-a="google">${gLogo}Continuar con Google</button><div class="lgor"><span>o con tu correo</span></div><form id="lgF" data-k="in"><label for="lgE">Correo</label><input id="lgE" type="email" value="javiera@raiz.cl" autocomplete="email"><div class="lgrow"><label for="lgP">Contraseña</label><a href="#" data-a="forgot">¿Olvidaste tu contraseña?</a></div><div class="lgpw"><input id="lgP" type="password" value="12345678" autocomplete="current-password"><button type="button" data-a="pwshow">Mostrar</button></div><label class="lgrem"><input type="checkbox" checked> Mantener la sesión iniciada</label><button class="btn lgmain" type="submit">Entrar</button></form><p class="lgalt">¿Aún no tienes cuenta? <a href="#" data-a="signup">Crea tu restaurante gratis</a></p>`;
+ else f=`<p class="lgsub">Entra a tu restaurante.</p><button class="btn lggo" data-a="google">${gLogo}Continuar con Google</button><div class="lgor"><span>o con tu correo</span></div><form id="lgF" data-k="in"><label for="lgE">Correo</label><input id="lgE" type="email" value="javiera@raiz.cl" autocomplete="email"><div class="lgrow"><label for="lgP">Contraseña</label><a href="#" data-a="forgot">¿Olvidaste tu contraseña?</a></div><div class="lgpw"><input id="lgP" type="password" value="12345678" autocomplete="current-password"><button type="button" data-a="pwshow">Mostrar</button></div><label class="lgrem"><input type="checkbox" checked> Mantener la sesión iniciada</label><button class="btn lgmain" type="submit">Entrar</button></form><p class="lgalt">¿Aún no tienes cuenta? <a href="#" data-a="signup">Crea tu restaurante gratis</a></p>`;
  $('lgBox').innerHTML=lgShell(f);
- const F=$('lgF');if(F)F.addEventListener('submit',e=>{e.preventDefault();openLogin(F.dataset.k==='forgot'?'sent':'loc')})}
+ const F=$('lgF');if(F)F.addEventListener('submit',e=>{e.preventDefault();F.dataset.k==='forgot'?openLogin('sent'):enterApp()})}
 
 
 // ── Vitrina de un módulo sin activar ──────────────────────────────────
@@ -1355,7 +1379,7 @@ document.addEventListener('click',e=>{
   case'login':openLogin();break;
   case'forgot':openLogin('forgot');break;
   case'lgback':openLogin();break;
-  case'google':openLogin('loc');break;
+  case'google':enterApp();break;
   case'signup':toast('Lleva al registro en quierocomer.com');break;
   case'lgterms':case'lgprivacy':toast('Abre la página legal');break;
   case'pwshow':{const i=$('lgP');i.type=i.type==='password'?'text':'password';t.textContent=i.type==='password'?'Mostrar':'Ocultar';break}
