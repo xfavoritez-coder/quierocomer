@@ -256,19 +256,9 @@ export default function LifecyclePage() {
           .lc-detail-grid { grid-template-columns: 1fr !important; }
         }
       `}</style>
-      {/* Header — inline stats like preview */}
-      <div style={{ padding: "20px 0", borderBottom: "1px solid var(--adm-card-border)", marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-        <h1 style={{ fontFamily: F, fontSize: "1.35rem", fontWeight: 800, color: "var(--adm-text)", margin: 0 }}>Lifecycle</h1>
-        <div style={{ display: "flex", gap: 20, fontSize: 13, color: "var(--adm-text3)", alignItems: "center", flexWrap: "wrap" }}>
-          {stats && <>
-            <span>Activos: <b style={{ color: "var(--adm-text)", fontWeight: 800 }}>{stats.activos}</b></span>
-            <span>Trial: <b style={{ color: "var(--adm-text)", fontWeight: 800 }}>{stats.enTrial}</b></span>
-            <span>Dormidos: <b style={{ color: "var(--adm-text)", fontWeight: 800 }}>{stats.dormidos}</b></span>
-          </>}
-          <button onClick={() => setShowCreateStore(true)} style={{ padding: "7px 14px", background: GOLD, border: "none", borderRadius: 8, color: "#111", fontFamily: F, fontSize: "0.78rem", fontWeight: 700, cursor: "pointer" }}>
-            + Nueva Tienda
-          </button>
-        </div>
+      {/* Header */}
+      <div style={{ padding: "20px 0", borderBottom: "1px solid var(--adm-card-border)", marginBottom: 16 }}>
+        <h1 style={{ fontFamily: F, fontSize: "1.35rem", fontWeight: 800, color: "var(--adm-text)", margin: 0 }}>Clientes</h1>
       </div>
 
       {/* Search + Filters */}
@@ -540,7 +530,6 @@ export default function LifecyclePage() {
           </div>
         )}
       </div>
-      {showCreateStore && <CreateStoreModal onClose={() => setShowCreateStore(false)} onCreated={refreshData} />}
     </div>
   );
 }
