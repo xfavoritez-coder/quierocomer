@@ -101,3 +101,4 @@ Kojo Sushi Recoleta (`cmvcjbx090001jn074i0eg9zu`), para que el dueño pruebe tod
 - Filas nuevas en `billing_subscription` con `priceOverride = 0` (ids `qcdemo_*_recoleta`): repartidores,
   apps-delivery, mesas, recuperacion, boletas. Su cobro es el precio fijo `billingCustomPrice` 44.900.
 - Usuario Visor «koj…» del local: `menuSections` pasó de 10 secciones a todas.
+- Ese mismo usuario pasó de rol `VIEWER` (Visor) a `ADMIN` (Administrador), a pedido del dueño.
