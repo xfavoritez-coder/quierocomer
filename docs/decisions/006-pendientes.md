@@ -1,0 +1,97 @@
+# 006 · Pendientes de la app unificada (para retomar)
+
+Lista guardada el 4 de diciembre de 2026, a pedido del dueño, después de revisar el plan
+`004-app-unificada.md` contra el código de la rama `claude/relaxed-curie-nzm31u`. Lo ya construido está en
+`005-avance-app-unificada.md`. Los números «L» son líneas de 004.
+
+## 1. Seguridad (lo primero)
+- 🚨 **Las APIs aceptan cualquier cookie.** `/api/*` no pasa por el middleware y `checkAdminAuth` /
+  `assertOwnership` solo miran que existan `admin_token` / `panel_token`, sin verificarlas. Con la cookie
+  `admin_role=SUPERADMIN` cualquiera pasa por superadmin en todas las rutas `/api/admin`. Arreglo: verificar el
+  token contra la base (o firmar las cookies) en `src/lib/adminAuth.ts` y `src/lib/ecommerce/panelAuth.ts`.
+- `/api/pos/*` y `/api/flujo/*` no tienen protección.
+- Otras rutas `/api/admin` sin autenticar (lista en 005, sección de seguridad).
+- Permisos por rol revisados en el servidor (hoy un Visor puede escribir si llama la API) y registro de
+  acciones delicadas (L820, checklist 4).
+- Pedidos WhatsApp (`/api/orders`) y POS confían en el total que manda el navegador.
+
+## 2. Secciones que en el diseño nuevo siguen con la pantalla antigua
+El plan decía dejarlas igual «por ahora» (L1798-1807); el dueño ahora quiere rehacerlas, **sección por sección,
+revisándolas juntos**:
+- **Menú digital:** Llamar garzón, Fila virtual, Anuncios, Exportar carta, Código QR, Multi-carta, Ajustes
+  (los títulos internos aún dicen «Exportar PDF», «Generar QR»). Control → Inventario › Recetas (L1804).
+- **Tienda online:** Pedidos, Cupones, Encuestas, Páginas, Configuración; Zonas de delivery no está en el menú
+  nuevo; Clientes y Reportes deben salir del submenú (L1800).
+- **Pedidos WhatsApp:** Pedidos, Configuración, En vivo (Clientes y Valoraciones salen del submenú).
+- **App:** Resumen, Notificaciones.
+- **Loyalty:** Tarjeta, Miembros, Escanear, Notificaciones, Reportes (Reportes está escondido; sobra «Cómo funciona»).
+- **Repartidores:** Seguimiento, Repartidores, Reportes, Saldo.
+- **Finanzas:** Flujo de caja, Conciliación, Configuración. Debería salir por plan (Evolución/Expande, L40);
+  hoy el menú nuevo lo muestra con `Restaurant.financialEnabled`.
+- **Soporte**, ficha de insumo `/bodega/insumo/[id]`, insumos sin familia, `suscripcion/exito`,
+  `/panel/mi-restaurante` (el plan dice eliminarla, L1864).
+
+## 3. Menú lateral
+- Selector de sucursal: falta **«Todas las sucursales»** y **«Todas {marca}»** (la app aún no sabe mostrar
+  varias sucursales a la vez) y los **pedidos activos** por sucursal (L114).
+- **Fijados** (L1781, L1915).
+- Con el menú a íconos, los grupos deberían abrirse como flotantes (L118).
+- Ctrl K: faltan acciones (Nuevo pedido, Cerrar caja, Crear cupón, Configurar impresora) (L1948).
+- Menú del usuario: encabezado con correo, rol y sucursal; distinguir Cajero/Garzón/Cocina (L119, L541).
+- Submenús según el prototipo: Punto de venta (Historial, Cocina KDS, Tiempos de entrega, Configuración con
+  contador), Reportes con submenú (Sugerencias…).
+- Inventario depende del interruptor del superadmin y no del plan; no hay vitrina de Inventario ni Finanzas.
+- Contraer secciones se recuerda solo en el navegador (idealmente en el perfil).
+
+## 4. Punto de venta (no se tocó `src/app/pos`)
+- Abrir el POS dentro de la app (hoy otra pestaña); sacarle hamburguesa, logo y selector (L121).
+- Franja de tiempos Delivery · Retiro · Motoristas (L184-207), barra de una línea, quitar la cinta roja.
+- `/pos/caja` → Caja y turnos; `/pos/login` → `/entrar`.
+- Interruptor de arqueo ciego en Configuración del POS (L936).
+- Borrar pantallas huérfanas (`/pos/cuenta`, `/pos/comandero`, `/pos/cobro` rescatando «Dividir cuenta",
+  `/pos/deportes`) y arreglar `PrepAlertWatcher` (L337-341).
+- Retiros de caja hechos en el panel no los ve el POS antiguo.
+
+## 5. Estados, onboarding y lanzamiento
+- Componente único de **cargando** (velo blanco + spinner del POS, L2035) y de **error** con Reintentar / Ir a
+  Inicio / código (L2038). Toasts blancos con borde ámbar (hoy gris oscuro, L2124).
+- **Datos de ejemplo** al crear cuenta y **«Borrar ejemplos»** (L2021-2027).
+- **Primeros pasos** de cada módulo (L1984-2004).
+- Redirecciones: `/panel/login` → `/entrar` y direcciones viejas (L597-607, L2079).
+- Quitar modo oscuro y CSS viejo cuando todo esté migrado.
+- `/entrar`: páginas de Términos y Privacidad.
+- Aviso «Renovamos QuieroComer»: ajustar `LANZAMIENTO_DISENO` al publicar.
+
+## 6. Usuarios y permisos
+- Roles: crear, editar, duplicar, borrar; seed de los 6 roles (L724-822). Hoy solo consulta.
+- Mi perfil: cambiar foto, fecha de cambio de contraseña, confirmación al cambiar correo; perfil para miembros.
+- Sucursales y marcas: crear y editar (hoy solo consulta).
+
+## 7. Funciones a medias
+- **Inicio:** Sugerencia de hoy; en «Requiere tu atención»: reseñas sin responder, clientes por recuperar, caja.
+- **Mi carta:** ofertas por canal, combos de varios platos (hay un error de precio en
+  `syncRestaurantDishDiscounts`), ofertas por horario; «Receta y costo» en el editor; PedidosYa.
+- **Precio por canal:** ya se cobra en Menú digital, Tienda, WhatsApp, POS y Uber. Faltan las páginas SEO
+  (`/[restaurantSlug]`) y los banners de promoción del QR; probar en un local de prueba con happy hour y ofertas.
+- **Clientes:** unir clientes, cookie `guestId` en Loyalty/WhatsApp/dominios propios, consentimiento y marketing;
+  editar/borrar solo funciona en clientes del menú digital.
+- **Recuperación:** fallas del código actual (enfriamiento, multisucursal, recuperado solo con POS, encuesta
+  enviada estando apagada) (L1761-1773).
+- **Cumpleaños:** no envía ni cobra; unificar las 3 fechas (L1643-1683).
+- **Reportes:** Delivery completo, exportar PDF y por correo, nota para el equipo, margen y food cost,
+  sugerencias con IA.
+- **Inventario:** descontar stock con cada venta (`descontarVenta`), leer factura con foto, «Por recibir»,
+  compras → Finanzas, hoja de conteo imprimible, merma de un plato, «Alcanza» guardado, agotar platos por
+  insumo crítico, bodega central y traspasos.
+- **Más módulos / suscripción:** pagar enciende el módulo; prueba de 7 días; carrito; pago automático; activar
+  solo con permiso.
+- **Configuración:** horario distinto para delivery; probar claves de integraciones; configuración de cada módulo
+  (POS, Tienda, WhatsApp, Menú digital, Finanzas).
+
+## 8. Cambios hechos en datos reales (para revertir si hace falta)
+Kojo Sushi Recoleta (`cmvcjbx090001jn074i0eg9zu`), para que el dueño pruebe todo:
+- `appEnabled` false → true, `orderingNavHidden` true → false, `financialEnabled` false → true,
+  `controlEnabled` false → true.
+- Filas nuevas en `billing_subscription` con `priceOverride = 0` (ids `qcdemo_*_recoleta`): repartidores,
+  apps-delivery, mesas, recuperacion, boletas. Su cobro es el precio fijo `billingCustomPrice` 44.900.
+- Usuario Visor «koj…» del local: `menuSections` pasó de 10 secciones a todas.
