@@ -575,18 +575,31 @@ button.prow:hover{background:#FAF9F7}
 .trow select:focus{outline:none;border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-tint2)}
 .tfly .fnote{padding:8px 9px 4px;color:var(--mute);font-size:11.5px;border-top:1px solid var(--line)}
 .pbar .tchip{position:absolute;left:14px}
-.tstrip{display:none}
-@media(max-width:1200px){.pbar .tchip{display:none}
- .tstrip{display:flex;align-items:center;justify-content:center;gap:16px;flex:none;height:34px;padding:0 12px;background:#FAF9F7;border-bottom:1px solid var(--line)}
- .tcell{display:inline-flex;align-items:baseline;gap:5px;font-size:12.5px;color:var(--ink3);white-space:nowrap;padding:6px 2px}
- .tcell .tn{font-weight:500}
- .tcell b{display:inline-flex;align-items:center;gap:1px;font:600 12.5px Inter;color:var(--ink)}
- .tcell b svg.i{width:12px;height:12px;color:var(--mute);transform:rotate(90deg)}}
-.tone{width:min(320px,calc(100vw - 32px))}.tone .t2{padding:6px 9px 2px;font-weight:700;font-size:14px}
-.tone p{margin:0;padding:0 9px 10px;color:var(--ink2);font-size:12.5px;line-height:1.45;border-bottom:1px solid var(--line)}
-.tgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px 6px 4px}
-.tgrid button{height:38px;border:1px solid var(--pline);border-radius:9px;background:#fff;font:600 13px Inter;color:var(--ink)}
-.tgrid button:hover{border-color:#C4BFB4}.tgrid button.on{background:var(--amber-tint);border-color:#E9A548;color:var(--amber-press)}
+.pbar .tchip{display:none}
+.tstrip{display:flex;align-items:center;justify-content:center;gap:6px;flex:none;height:42px;padding:0 10px;background:#FAF9F7;border-bottom:1px solid var(--line)}
+.tcell{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:9px;font-size:13.5px;color:var(--ink3);white-space:nowrap}
+.tcell:hover{background:#F1EFEA}.tcell.on{background:var(--amber-tint2);box-shadow:inset 0 0 0 1px #F3DDB0}
+.tcell .tn{font-weight:500}
+.tcell b{display:inline-flex;align-items:center;gap:2px;font:700 13.5px Inter;color:var(--ink)}
+.tcell b svg.i{width:13px;height:13px;color:var(--mute);transform:rotate(90deg)}
+.tstrip .tdot{width:3px;height:3px;border-radius:50%;background:#CFCAC0;flex:none}
+@media(max-width:600px){.tstrip{gap:2px;padding:0 4px}.tcell{padding:0 7px;gap:5px}.tstrip .tdot{display:none}}
+.tone{width:min(300px,calc(100vw - 32px));padding:4px 4px 2px}.tone .t2{padding:6px 8px 2px;font-weight:700;font-size:15px}
+.tone p{margin:0;padding:0 8px 12px;color:var(--ink2);font-size:12.5px;line-height:1.45}
+.tstep{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 8px 8px;border-top:1px solid var(--line)}
+.tstep>button{width:52px;height:52px;border-radius:14px;border:1px solid var(--pline);background:#fff;display:grid;place-items:center;color:var(--ink);font:500 26px Inter;line-height:1}
+.tstep>button:hover{border-color:#C4BFB4;background:#FAF9F7}.tstep>button:active{background:var(--amber-tint2)}
+.tval{flex:1;display:flex;align-items:baseline;justify-content:center;gap:5px;border-radius:12px;padding:4px 0;cursor:text}
+.tval:hover{background:#FAF9F7}
+.tval input{width:3ch;border:0;background:transparent;text-align:right;font:800 38px Inter;letter-spacing:-.03em;color:var(--ink);padding:0;outline:none;-moz-appearance:textfield}
+.tval input::-webkit-outer-spin-button,.tval input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.tval input:focus{color:var(--amber-press)}
+.tval span{font:600 15px Inter;color:var(--ink3)}
+.tquick{display:flex;gap:6px;justify-content:center;padding:4px 8px 8px}
+.tquick button{height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--pline);background:#fff;font:600 12.5px Inter;color:var(--ink2)}
+.tquick button:hover{border-color:#E9A548;color:var(--amber-press)}
+.tsaved{text-align:center;font-size:12px;color:#15803D;padding:2px 8px 8px;min-height:16px}
+.urlbar{display:flex;align-items:center;gap:7px;background:#F4F3F0;border:1px solid var(--line);border-radius:999px;padding:6px 12px;margin-bottom:12px;font:500 12px var(--mono);color:var(--ink3);overflow:hidden;white-space:nowrap}.urlbar svg.i{width:12px;height:12px;flex:none}.urlbar span{overflow:hidden;text-overflow:ellipsis}.urlbar b{color:var(--ink);font-weight:600}
 </style>
 
 <div class="app" id="app">
@@ -1162,7 +1175,7 @@ function renderNotes(){
  $('notes').hidden=!S.notes;$('notesTg').hidden=S.notes&&innerWidth>=1180;
  $('notesTg').innerHTML=S.notes?`${ic('x')}Cerrar propuesta`:`${ic('file')}Ver propuesta`;
  if(!S.notes)return;
- $('notes').innerHTML=`<div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">Propuesta: un solo QuieroComer</h2><button class="it" style="width:auto" data-a="notes">${ic('x')}</button></div>
+ $('notes').innerHTML=`<div class="urlbar" title="Cada página tiene su propia dirección">${ic('lock')}<span>quierocomer.com<b>${esc(typeof urlOf==='function'?urlOf():'')}</b></span></div><div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">Propuesta: un solo QuieroComer</h2><button class="it" style="width:auto" data-a="notes">${ic('x')}</button></div>
  <p>Un menú blanco tipo Notion con todo. Al hacer clic en <b>Punto de venta</b> se abre el POS al lado, <b>igual que hoy</b>: Todos / Pedidos / Mesas, sus tarjetas y su plano. Debajo, en el menú, se despliegan sus secciones.</p>
  <h4>Qué cambia en el POS</h4><ul>
  <li>Solo cambia la barra de arriba: la <b>hamburguesa</b> y el <b>logo</b> se van al menú, y el <b>selector de sucursal</b> sube al menú.</li>
@@ -1202,11 +1215,11 @@ function renderNotes(){
  <h4>Ingreso</h4><p>Un solo ingreso en <b>quierocomer.com/entrar</b> (<code>/login</code> ya es de los comensales). Los links de <code>/panel/login</code> y <code>/pos/login</code> seguirán llevando ahí. El POS instalado en los tablets sigue funcionando sin internet.</p>`}
 
 function render(){if(!can(S.page))S.page=S.role==='garzon'?'pos':'inicio';if(S.role==='garzon')S.tab='mesas';
- $('app').classList.toggle('focus',S.focus);document.body.classList.toggle('inpos',inPos());renderSide();inPos()?renderPos():renderOther();renderNotes()}
+ $('app').classList.toggle('focus',S.focus);document.body.classList.toggle('inpos',inPos());renderSide();inPos()?renderPos():renderOther();renderNotes();if(typeof syncUrl==='function')syncUrl()}
 
 // ── Navegación ────────────────────────────────────────────────────────
 let fly=null;
-function closeFly(){if(fly){fly.remove();fly=null}}
+function closeFly(){if(fly){fly.remove();fly=null;document.querySelectorAll('.tcell.on').forEach(x=>x.classList.remove('on'))}}
 function place(btn,html,side,up){closeFly();const r=btn.getBoundingClientRect();fly=document.createElement('div');fly.className='fly';fly.innerHTML=html;document.body.appendChild(fly);
  fly.style.left=(side?r.right+8:r.left)+'px';fly.style.top=Math.max(8,up&&!side?r.top-fly.offsetHeight-6:Math.min(side?r.top:r.bottom+6,innerHeight-fly.offsetHeight-8))+'px';if(up&&!side)fly.style.width=Math.max(r.width,240)+'px'}
 function openMe(btn){const r=ROLES[S.role];
@@ -1239,16 +1252,21 @@ function tchip(){if(!can('pos-tiempos')||S.branch.startsWith('Todas'))return'';c
 const TLBL={Delivery:'Delivery',Retiro:'Retiro',Repartidor:'Motoristas'};
 const TOPTS=[5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90];
 function tstrip(){if(!can('pos-tiempos')||S.branch.startsWith('Todas'))return'';
- return `<div class="tstrip" role="group" aria-label="Tiempos de entrega de ${esc(S.branch)}">${TIMES.map(([k])=>`<button class="tcell" data-tone="${k}" aria-label="${TLBL[k]}: ${S.times[k]} minutos. Cambiar"><span class="tn">${TLBL[k]}</span><b>${S.times[k]} min${ic('chev')}</b></button>`).join('')}</div>`}
+ return `<div class="tstrip" role="group" aria-label="Tiempos de entrega de ${esc(S.branch)}">${TIMES.map(([k],i)=>`${i?'<i class="tdot"></i>':''}<button class="tcell${fly&&fly.dataset.k===k?' on':''}" data-tone="${k}" aria-label="${TLBL[k]}: ${S.times[k]} minutos. Cambiar"><span class="tn">${TLBL[k]}</span><b>${S.times[k]} min${ic('chev')}</b></button>`).join('')}</div>`}
 function openTone(btn,k){const d=TIMES.find(x=>x[0]===k);
- place(btn,`<div class="tone"><div class="t2">${TLBL[k]} · ${esc(S.branch)}</div><p>${d[2]}</p><div class="tgrid">${TOPTS.map(x=>`<button class="${x===S.times[k]?'on':''}" data-tset="${k}:${x}">${x} min</button>`).join('')}</div></div>`);
- fly.style.left=Math.max(8,Math.min(btn.getBoundingClientRect().left-20,innerWidth-fly.offsetWidth-8))+'px'}
+ place(btn,`<div class="tone"><div class="t2">${TLBL[k]} · ${esc(S.branch)}</div><p>${d[2]}</p>
+ <div class="tstep"><button data-tstep="-5" aria-label="Restar 5 minutos">−</button><label class="tval" title="Toca para escribir"><input id="tIn" type="number" inputmode="numeric" min="0" max="180" value="${S.times[k]}" aria-label="Minutos de ${TLBL[k]}"><span>min</span></label><button data-tstep="5" aria-label="Sumar 5 minutos">+</button></div>
+ <div class="tquick"><button data-tstep="-10">−10</button><button data-tstep="10">+10</button><button data-tstep="15">+15</button></div><div class="tsaved" id="tSaved"></div></div>`);
+ fly.dataset.k=k;fly.style.left=Math.max(8,Math.min(btn.getBoundingClientRect().left+btn.offsetWidth/2-fly.offsetWidth/2,innerWidth-fly.offsetWidth-8))+'px';refreshTimes()}
+function setTime(k,v){v=Math.max(0,Math.min(180,Math.round(+v||0)));S.times[k]=v;const i=$('tIn');if(i&&document.activeElement!==i)i.value=v;renderSide();refreshTimes();const sv=$('tSaved');if(sv)sv.textContent='✓ Guardado · '+TLBL[k]+' '+v+' min'}
 function refreshTimes(){document.querySelectorAll('.tchip').forEach(c=>c.outerHTML=tchip());document.querySelectorAll('.tstrip').forEach(c=>c.outerHTML=tstrip())}
 function openTimes(btn){const opts=[5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90];
  place(btn,`<div class="tfly"><div class="t2">Tiempos de entrega</div><div class="d2">${esc(S.branch)}</div>${TIMES.map(([k,icn,d])=>`<div class="trow"><span class="ti">${ic(icn)}</span><div><b>${TLBL[k]}</b><small>${d}</small></div><select data-time="${k}" aria-label="${TLBL[k]}">${opts.map(x=>`<option value="${x}" ${x===S.times[k]?'selected':''}>${x} min</option>`).join('')}</select></div>`).join('')}<div class="fnote">Se guarda al tiro, solo para esta sucursal.</div></div>`);
  const r=btn.getBoundingClientRect();fly.style.left=Math.max(8,Math.min(r.right-fly.offsetWidth,innerWidth-fly.offsetWidth-8))+'px';fly.style.top=(r.bottom+6)+'px'}
 function timesBox(){openOv(hd('Tiempos de entrega')+Object.entries(S.times).map(([k,v])=>`<div class="tsel"><b>${k}</b><select data-time="${k}">${[5,10,15,20,25,30,35,40,45,50,60].map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select> min</div>`).join('')+`<p style="color:var(--ink3);font-size:12.5px;margin:10px 0 0">Los mismos de hoy: los ven los clientes en la tienda y los usa Delifast.</p>`)}
 
+document.addEventListener('input',e=>{if(e.target.id==='tIn'&&fly&&fly.dataset.k&&e.target.value!=='')setTime(fly.dataset.k,e.target.value)});
+document.addEventListener('keydown',e=>{if(e.target.id==='tIn'&&e.key==='Enter'){closeFly();refreshTimes()}});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.time){S.times[t.dataset.time]=+t.value;renderSide();refreshTimes();toast(TLBL[t.dataset.time]+': '+t.value+' min · guardado')}});
 document.addEventListener('click',e=>{
  const tr=e.target.closest('[data-clij]');if(tr){S.page='clientestodos';S.cli=+tr.dataset.clij;S.open.clientes=1;closeOv();render();$('main').querySelector('.pscroll').scrollTop=0;return}
@@ -1279,8 +1297,8 @@ document.addEventListener('click',e=>{
  if(d.cli!==undefined){S.cli=d.cli===''?null:+d.cli;render();$('main').querySelector('.pscroll').scrollTop=0;return}
  if(d.rec!==undefined){recDetail(+d.rec);return}
  if(d.delw){S.delw=d.delw;render();return}
- if(d.tone){if(fly&&fly.querySelector('.tone')&&fly.dataset.k===d.tone){closeFly();return}openTone(t,d.tone);fly.dataset.k=d.tone;return}
- if(d.tset){const[k,v]=d.tset.split(':');S.times[k]=+v;closeFly();renderSide();refreshTimes();toast(TLBL[k]+': '+v+' min · guardado');return}
+ if(d.tone){if(fly&&fly.querySelector('.tone')&&fly.dataset.k===d.tone){closeFly();refreshTimes();return}openTone(t,d.tone);return}
+ if(d.tstep){const k=fly.dataset.k;setTime(k,S.times[k]+(+d.tstep));return}
  if(d.mod){S.mod=d.mod;S.unlocked=[];render();return}
  if(d.clio){S.cliO=d.clio;render();return}
  if(d.chf){S.chf=d.chf;render();return}
@@ -1324,7 +1342,7 @@ document.addEventListener('click',e=>{
   case'exqr':toast('Se descarga el QR en PNG y PDF');break;
   case'extopen':toast('Se abre en una pestaña nueva');break;
   case'branch':openBranch(t);break;
-  case'times':{const st=document.querySelector('.tstrip');if(st&&st.offsetParent){S.mob=false;closeFly();render();toast('Cámbialos arriba: toca Delivery, Retiro o Motoristas');break}const c=document.querySelector('.tchip');if(c&&c.offsetParent){closeFly();setTimeout(()=>openTimes(c),0)}else timesBox();break}
+  case'times':{const st=document.querySelector('.tstrip');if(st&&st.offsetParent){S.mob=false;closeFly();render();setTimeout(()=>{const c=document.querySelector('[data-tone="Delivery"]');if(c)openTone(c,'Delivery')},0);break}const c=document.querySelector('.tchip');if(c&&c.offsetParent){closeFly();setTimeout(()=>openTimes(c),0)}else timesBox();break}
   case'tchip':if(fly&&fly.querySelector('.tfly'))closeFly();else openTimes(t);break;
   case'addloc':toast('Agregar sucursal: igual que hoy en Mi suscripción');break;
   case'plan':toast('Inventario no está en tu plan · ver Mi suscripción');break;
@@ -1354,8 +1372,25 @@ function lockRender(){
  if(!pinWho){openOv(`<div style="text-align:center"><div class="logo" style="margin:0 auto">Q</div><h3 style="margin:10px 0 2px;font-size:20px">¿Quién está usando la caja?</h3><p style="color:var(--mute);margin:0">${esc(S.branch)} · la caja sigue abierta</p></div><div class="staff">${Object.entries(ROLES).map(([k,r])=>`<button data-pin="${k}"><span class="ph" style="background:${r.col}">${r.ini}</span><span><b>${r.who.split(' ')[0]}</b><small>${r.n}</small></span></button>`).join('')}</div><div class="acts" style="justify-content:space-between"><button class="btn gh" data-a="close">Cancelar</button><button class="btn gh bad" data-a="close">Cerrar sesión</button></div>`);return}
  const r=ROLES[pinWho];openOv(`<div style="text-align:center"><span class="ph" style="width:48px;height:48px;background:${r.col};margin:0 auto">${r.ini}</span><h3 style="margin:10px 0 0;font-size:19px">Hola ${r.who.split(' ')[0]}, ingresa tu PIN</h3><div class="dots">${[0,1,2,3].map(i=>`<i class="${i<pin.length?'f':''}"></i>`).join('')}</div><div class="pad">${[1,2,3,4,5,6,7,8,9,'',0,'←'].map(k=>k===''?'<span></span>':`<button data-k="${k}">${k}</button>`).join('')}</div><p style="margin:14px 0 0"><button class="btn gh" data-a="lock">Volver</button></p></div>`)}
 
+
+// ── Cada página tiene su propia dirección (y funciona el botón Atrás) ──
+const slug=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w\s-]/g,'').trim().toLowerCase().replace(/\s+/g,'-');
+const PATHS={};ALL.forEach(g=>{if(g.sec)return;const gs=slug(g.label);if(!g.items){PATHS[g.id]='/'+gs;return}if(g.main)PATHS[g.main]='/'+gs;if(g.id==='pos')PATHS.pos='/'+gs;g.items.forEach(i=>{if(!PATHS[i.id])PATHS[i.id]='/'+gs+'/'+slug(i.label)})});
+function urlOf(){const p=S.page;let u=p.startsWith('up-')?'/activar/'+slug(UP[p.slice(3)].n):(PATHS[p]||'/'+p);const q=[];
+ if(p==='clientestodos'&&S.cli!=null)u+='/'+S.cli;
+ if(p==='pos'&&S.tab&&S.tab!=='todos')q.push('vista='+S.tab);
+ if(p==='rep-del'&&S.delw==='ant')q.push('semana=pasada');
+ return u+(q.length?'?'+q.join('&'):'')}
+function applyUrl(h){if(!h)return false;const [path,qs]=h.split('?');const q=new URLSearchParams(qs||'');let m;
+ if((m=path.match(/^\/activar\/(.+)$/))){const g=Object.keys(UP).find(k=>slug(UP[k].n)===m[1]);if(g){S.page='up-'+g;return true}}
+ if((m=path.match(/^\/clientes\/(\d+)$/))){S.page='clientestodos';S.cli=+m[1];return true}
+ const id=Object.keys(PATHS).find(k=>PATHS[k]===path);if(!id)return false;
+ S.page=id;S.cli=null;S.tab=id==='pos'?(q.get('vista')||'todos'):S.tab;S.delw=q.get('semana')==='pasada'?'ant':'sem';return true}
+let routing=false;
+function syncUrl(){const u='#'+urlOf();if(location.hash===u)return;try{routing?history.replaceState(null,'',u):history.pushState(null,'',u)}catch(e){}}
+addEventListener('popstate',()=>{if(applyUrl(decodeURIComponent(location.hash.slice(1)))){routing=true;closeFly();closeOv();render();routing=false}});
 addEventListener('resize',()=>{closeFly();renderNotes()});
 window.QC={get S(){return S},go,openExt,openLogin,showLoading,render,closeOv,openWelcome};
-render();
+routing=true;applyUrl(decodeURIComponent(location.hash.slice(1)));render();routing=false;
 }
 </script>

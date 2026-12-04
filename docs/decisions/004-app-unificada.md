@@ -86,15 +86,16 @@ Estado: **diseño aprobado** (3 dic 2026). Prototipo de referencia: `docs/diseno
       - Delivery: «El tiempo de entrega que ven tus clientes cuando piden delivery.» (`waitTimeDelivery`)
       - Retiro: «El tiempo que ven tus clientes para pasar a retirar su pedido.» (`waitTimePickup`)
       - Motoristas: «Lo que se demora el motorista en llegar al local desde que se inicia el pedido.» (`waitTimeDriver`)
-    - **Celular y tablet (≤1200 px): franja minimal de una sola línea arriba de todo** (antes de las pestañas
-      Todos/Pedidos/Mesas), 34 px de alto, fondo `#FAF9F7`, centrada, sin íconos: «Delivery **45 min** ⌄  Retiro
-      **20 min** ⌄  Motoristas **15 min** ⌄» (nombre en gris, minutos en negrita, flechita chica).
-      Al tocar cualquiera se abre **un cuadro chico con el nombre, la sucursal, la explicación y los minutos como
-      botones** (5 a 90, de 5 en 5, en grilla de 4; el actual marcado en ámbar). Un toque elige y cierra. Sin botón
-      «Cambiar». Descartados: franja alta en 3 columnas con íconos; select nativo sin explicación.
-    - Computador (>1200 px): chip a la izquierda de la barra del POS (reloj · «Tiempos» · íconos con «45 min»…) que
-      abre un cuadro con los tres, cada uno con su ícono, su explicación y un select (5 a 90 min).
-    - **Se guarda al tiro** al elegir (aviso «Delivery: 55 min · guardado»), solo para esa sucursal.
+    - **Franja de una sola línea arriba de todo, igual en celular, tablet y computador** (antes de las pestañas
+      Todos/Pedidos/Mesas): 42 px de alto, fondo `#FAF9F7`, centrada, sin íconos: «Delivery **45 min** ⌄ · Retiro
+      **20 min** ⌄ · Motoristas **15 min** ⌄» (texto 13,5 px, nombre en gris, minutos en negrita, flechita chica;
+      en computador separados por puntitos). Cada uno es un botón; el abierto queda marcado en ámbar suave.
+      (Reemplaza el chip de computador: una sola forma para todos los tamaños.)
+    - **Al tocar uno** se abre un cuadro chico: nombre · sucursal, la explicación, y al medio **el tiempo en grande
+      con un botón − y un botón +** (de 5 en 5). **Tocando el número se puede escribir** (0 a 180 min; Enter cierra).
+      Debajo, atajos −10 · +10 · +15. Se guarda al tiro y muestra «✓ Guardado · Delivery 50 min».
+      Descartados: grilla con todos los minutos (marea), select nativo sin explicación, franja alta en 3 columnas.
+    - Se guarda solo para esa sucursal.
     - No aparece en «Todas las sucursales» ni para garzones; respeta el permiso por usuario de hoy.
     - El ítem «Tiempos de entrega» del submenú del POS abre el mismo cuadro (en celular cierra el menú y avisa que
       se cambian en la franja de arriba).
@@ -491,6 +492,24 @@ no notan nada (carta QR y tiendas siguen iguales); cambia solo lo que ven los re
   QuieroComer» (lo hicimos con mucho cariño, tus clientes siguen viendo todo igual, y 4 novedades) con el botón
   **«Ver el nuevo inicio»**, que lo lleva a Inicio.
 
+## ⚠️ CADA PÁGINA TIENE SU PROPIA DIRECCIÓN (regla del dueño, obligatoria en TODAS)
+**Todo lo que se ve en pantalla tiene que estar en la dirección de arriba del navegador**, para que el botón
+**Atrás** vuelva exactamente a lo que estaba viendo, y se pueda recargar, guardar o compartir el link:
+- Cada sección y subsección: `/reportes`, `/reportes/delivery-y-repartidores`, `/mi-carta/ofertas`,
+  `/clientes/123` (ficha), `/configuracion/horarios`, `/activar/tienda-online` (vitrinas)…
+- **Pestañas** dentro de una página: también en la dirección (p. ej. `/punto-de-venta?vista=mesas`).
+- **Filtros, fechas, búsquedas, orden y página de una tabla**: en la dirección como parámetros
+  (p. ej. `/reportes/ventas?desde=2026-12-01&hasta=2026-12-07&sucursal=providencia&canal=tienda`,
+  `/clientes?buscar=andrea&orden=gasto`). Al cambiar un filtro cambia la dirección; Atrás vuelve al filtro anterior.
+- **Modales y paneles que son «una pantalla»** (ficha de cliente, detalle de pedido, editar producto) también
+  tienen dirección (`/punto-de-venta/pedido/5555`, `/mi-carta/producto/88`). Los avisos chicos y menús no.
+- Abrir un link directo lleva a esa misma vista (si la persona tiene permiso; si no, a Inicio con un aviso).
+- Nada de pantallas que cambian «por dentro» sin cambiar la dirección. Se revisa en **cada** pantalla al construirla.
+- En Next.js: rutas reales por sección (`app/(app)/reportes/delivery/page.tsx`…) y `useSearchParams` / `router.push`
+  para filtros y pestañas (leer la guía de `node_modules/next/dist/docs/` antes, esta versión de Next cambia cosas).
+- El prototipo ya lo hace (con `#/…`): la dirección actual se ve arriba del panel «Ver propuesta», y Atrás/Adelante
+  del navegador funcionan.
+
 ## Los diseños aprobados se construyen TAL CUAL (regla del dueño)
 - El prototipo (`docs/diseno/app-unificada-prototipo.html`) y las capturas (`docs/diseno/capturas/`) son la
   **referencia visual exacta**. La app real debe verse **igual**: mismos textos, colores, tipografías, tamaños,
@@ -587,3 +606,4 @@ Login `/entrar`, PIN y elección de sucursal · avisos, buscador Ctrl K, toasts 
 13. Revisar cada pantalla en escritorio y celular: nada oscuro, nada de CSS viejo, nada que se salga de su caja.
 14. Migrar **todas** las secciones con el protocolo de «Migración sección por sección», incluida Mi suscripción;
     ninguna queda con el diseño viejo.
+15. **Cada página, pestaña y filtro con su propia dirección** (ver la regla ⚠️); probar Atrás en cada pantalla.
