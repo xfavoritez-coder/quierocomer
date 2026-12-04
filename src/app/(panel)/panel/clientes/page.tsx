@@ -8,6 +8,8 @@ import { maxVisibleClients, canAccess } from "@/lib/plans";
 import SkeletonLoading from "@/components/admin/SkeletonLoading";
 import { Users, Download, Gift, Mail, Pencil, Trash2, X, Lock } from "lucide-react";
 import { usePanelLang } from "@/lib/i18n/panel";
+import { pickUi } from "@/components/v2/pick";
+import ClientesV2 from "@/components/v2/clientes/Clientes";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -62,7 +64,7 @@ const DEMO_CLIENTS: Client[] = [
   { id: "c11", name: "Diego Fernández", email: "diego@email.com", birthDate: "1992-02-14", dietType: "omnivore", registeredAt: new Date(Date.now() - 11 * 86400000).toISOString(), source: "birthday_banner" },
 ];
 
-export default function ClientesPage() {
+function ClientesPage() {
   const { t } = usePanelLang();
   const { selectedRestaurantId, restaurants } = useAdminSession();
   const { activePlan } = usePanelSession();
@@ -428,3 +430,5 @@ function DeleteClientModal({ client, onClose, onConfirm, loading }: { client: Cl
     </div>
   );
 }
+
+export default pickUi(ClientesPage, ClientesV2);

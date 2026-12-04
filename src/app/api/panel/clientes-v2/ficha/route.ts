@@ -1,0 +1,205 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { isSuperAdmin } from "@/lib/adminAuth";
+import { assertOwnership } from "@/lib/ecommerce/panelAuth";
+import { buscarGrupo, cargarBase, estadoDe, itemNames, type Origen } from "../datos";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const MOTIVO: Record<string, string> = {
+  price: "Los precios le parecen altos", quality: "La calidad no fue la esperada", delivery_slow: "El delivery demora mucho",
+  delivery_expensive: "El delivery es muy caro", bad_service: "Mala atención", competitor: "Encontró otro local", other: "Otro motivo",
+};
+const AUTOMATION: Record<string, string> = {
+  first_buyer: "Correo de segunda compra", at_risk: "Correo «te echamos de menos»",
+  abandonment_survey: "Encuesta «¿por qué no volviste?»", recovery_incentive: "Cupón para que vuelva",
+};
+const REC_ESTADO: Record<string, string> = {
+  pending: "En cola", sent: "Enviado", delivered: "Entregado", opened: "Lo abrió", clicked: "Hizo clic",
+  converted: "Recuperado", failed: "No se pudo enviar", skipped: "Omitido",
+};
+
+type Ev = { t: string; tipo: "pedido" | "visita" | "loyalty" | "encuesta" | "recuperacion" | "registro"; origen: Origen; titulo: string; detalle: string };
+
+const clp = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
+const resumenItems = (items: unknown, max = 3) => {
+  const it = itemNames(items);
+  const s = it.slice(0, max).map((x) => `${x.qty} ${x.name}`).join(", ");
+  return it.length > max ? `${s} y ${it.length - max} más` : s;
+};
+const promedio = (ratings: unknown) => {
+  const vals = Object.values((ratings || {}) as Record<string, { v?: number }>).map((r) => Number(r?.v)).filter((v) => v >= 1 && v <= 5);
+  return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+};
+const estrellas = (v: number) => "★".repeat(Math.round(v)) + "☆".repeat(5 - Math.round(v));
+
+/** GET /api/panel/clientes-v2/ficha?restaurantId=X&id=<id del cliente>
+ *  SOLO LECTURA. Ficha del cliente: datos, KPIs, línea de tiempo de todos los canales y cajas de detalle. */
+export async function GET(req: NextRequest) {
+  const restaurantId = req.nextUrl.searchParams.get("restaurantId") || "";
+  const id = req.nextUrl.searchParams.get("id") || "";
+  if (!restaurantId || !id) return NextResponse.json({ error: "Faltan parámetros" }, { status: 400 });
+  if (!isSuperAdmin(req) && !(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+
+  try {
+    // ── Visitante anónimo (solo menú digital) ──
+    if (id.startsWith("g_")) {
+      const guestId = id.slice(2);
+      const ses = await prisma.session.findMany({
+        where: { restaurantId, guestId, isBot: false }, orderBy: { startedAt: "desc" }, take: 40,
+        select: { startedAt: true, dishesViewed: true, durationMs: true, tableId: true },
+      });
+      const total = await prisma.session.count({ where: { restaurantId, guestId, isBot: false } });
+      return NextResponse.json({
+        anonimo: true, visitas: total,
+        eventos: ses.map((s) => visita(s)),
+      });
+    }
+
+    const base = await cargarBase(restaurantId);
+    const g = buscarGrupo(base, id);
+    if (!g) return NextResponse.json({ error: "No encontramos a este cliente" }, { status: 404 });
+
+    const posIds = g.pedidos.filter((p) => p.k === "pos").map((p) => p.id);
+    const onIds = g.pedidos.filter((p) => p.k === "on").map((p) => p.id);
+    const multi = base.allIds.length > 1;
+
+    const [pos, on, onGuests, surveys, qrUsers, linked, members, recs, branches] = await Promise.all([
+      prisma.posOrder.findMany({
+        where: { id: { in: posIds.slice(0, 80) } },
+        select: { id: true, restaurantId: true, provider: true, saleType: true, tableLabel: true, totalAmount: true, tipAmount: true, deliveryFee: true, discountAmount: true, items: true, createdAt: true, addressLine: true, isDelivery: true, orderReference: true },
+      }),
+      prisma.onlineOrder.findMany({
+        where: { id: { in: onIds.slice(0, 80) } },
+        select: { id: true, restaurantId: true, source: true, orderNumber: true, total: true, deliveryFee: true, discount: true, couponCode: true, deliveryAddress: true, items: true, createdAt: true },
+      }),
+      onIds.length ? prisma.onlineOrder.findMany({ where: { id: { in: onIds }, guestId: { not: null } }, select: { guestId: true }, distinct: ["guestId"] }) : Promise.resolve([]),
+      prisma.ecommerceSurveyResponse.findMany({ where: { orderId: { in: [...posIds, ...onIds] } }, select: { orderId: true, ratings: true, comment: true, createdAt: true } }).catch(() => []),
+      g.qrUserIds.length ? prisma.qRUser.findMany({ where: { id: { in: g.qrUserIds } }, select: { id: true, email: true, name: true, birthDate: true, dietType: true, unsubscribedAt: true, createdAt: true } }) : Promise.resolve([]),
+      g.qrUserIds.length ? prisma.guestProfile.findMany({ where: { linkedQrUserId: { in: g.qrUserIds } }, select: { id: true } }) : Promise.resolve([]),
+      g.memberIds.length ? prisma.loyaltyMember.findMany({
+        where: { id: { in: g.memberIds } },
+        select: { id: true, stamps: true, completedCards: true, enrolledAt: true, transactions: { orderBy: { createdAt: "desc" }, take: 30, select: { type: true, amount: true, createdAt: true } } },
+      }) : Promise.resolve([]),
+      g.emails.length ? prisma.recoveryEnrollment.findMany({
+        where: { restaurantId: { in: base.allIds }, OR: g.emails.map((e) => ({ customerEmail: { equals: e, mode: "insensitive" as const } })) },
+        orderBy: { createdAt: "desc" }, take: 20,
+        select: { id: true, automation: true, status: true, couponCode: true, sentAt: true, openedAt: true, clickedAt: true, convertedAt: true, convertedOrderId: true, surveyReason: true, surveyDetail: true, surveyComment: true, surveyAnsweredAt: true, createdAt: true, contextJson: true },
+      }) : Promise.resolve([]),
+      multi ? prisma.restaurant.findMany({ where: { id: { in: base.allIds } }, select: { id: true, name: true } }) : Promise.resolve([]),
+    ]);
+
+    const suc = new Map(branches.map((b) => [b.id, b.name]));
+    const enSuc = (rid: string) => (multi && suc.get(rid) ? ` · ${suc.get(rid)}` : "");
+    const guestIds = [...new Set([...linked.map((l) => l.id), ...onGuests.map((o) => o.guestId as string)])];
+    const sesWhere = { restaurantId, isBot: false, OR: [...(g.qrUserIds.length ? [{ qrUserId: { in: g.qrUserIds } }] : []), ...(guestIds.length ? [{ guestId: { in: guestIds } }] : [])] };
+    const [ses, nSes] = sesWhere.OR.length
+      ? await Promise.all([
+        prisma.session.findMany({ where: sesWhere, orderBy: { startedAt: "desc" }, take: 30, select: { startedAt: true, dishesViewed: true, durationMs: true, tableId: true } }),
+        prisma.session.count({ where: sesWhere }),
+      ])
+      : [[], 0] as const;
+
+    const ev: Ev[] = [];
+    const canal: Record<string, number> = {};
+    const dirs: Record<string, number> = {};
+    const cupones: { codigo: string; t: string; pedido: string; descuento: number }[] = [];
+    for (const o of pos) {
+      const st = o.saleType;
+      const app = o.provider === "ubereats" ? "Uber Eats" : o.provider === "pya" || o.provider === "pedidosya" ? "PedidosYa" : null;
+      const c = app || (st === "dine-in" ? "Mesa" : st === "delivery" || o.isDelivery ? "Delivery" : st === "pickup" ? "Retiro" : st === "quick" ? "Venta rápida" : "Local");
+      canal[c] = (canal[c] || 0) + 1;
+      if ((st === "delivery" || o.isDelivery) && o.addressLine) dirs[o.addressLine.split(",")[0].trim()] = (dirs[o.addressLine.split(",")[0].trim()] || 0) + 1;
+      const titulo = app ? `Pedido por ${app}` : st === "dine-in" ? `Pagó ${o.tableLabel || "su mesa"} en el POS` : st === "delivery" || o.isDelivery ? "Pedido delivery en el POS" : st === "pickup" ? "Pedido para retiro en el POS" : st === "quick" ? "Venta rápida en el POS" : "Compra en el POS";
+      const total = Math.max(0, (o.totalAmount || 0) - (o.tipAmount || 0));
+      ev.push({ t: o.createdAt.toISOString(), tipo: "pedido", origen: "pos", titulo: titulo + enSuc(o.restaurantId), detalle: [resumenItems(o.items), clp(total), o.discountAmount ? `descuento ${clp(o.discountAmount)}` : ""].filter(Boolean).join(" · ") });
+    }
+    for (const o of on) {
+      const ws = o.source === "pedir-online";
+      const c = ws ? "WhatsApp" : "Tienda online";
+      canal[c] = (canal[c] || 0) + 1;
+      if (o.deliveryAddress) dirs[o.deliveryAddress.split(",")[0].trim()] = (dirs[o.deliveryAddress.split(",")[0].trim()] || 0) + 1;
+      const num = o.orderNumber ? `#${o.orderNumber} ` : "";
+      if (o.couponCode) cupones.push({ codigo: o.couponCode, t: o.createdAt.toISOString(), pedido: o.orderNumber ? `#${o.orderNumber}` : c, descuento: o.discount || 0 });
+      ev.push({
+        t: o.createdAt.toISOString(), tipo: "pedido", origen: ws ? "ws" : "tienda",
+        titulo: `Pedido ${num}${ws ? "por WhatsApp" : "por la tienda online"}` + enSuc(o.restaurantId),
+        detalle: [o.deliveryAddress ? `Delivery a ${o.deliveryAddress.split(",")[0]}` : "Retiro", resumenItems(o.items), clp(o.total || 0), o.couponCode ? `usó cupón ${o.couponCode}` : ""].filter(Boolean).join(" · "),
+      });
+    }
+    const notas: number[] = [];
+    for (const s of surveys) {
+      const p = promedio(s.ratings);
+      if (p) notas.push(p);
+      ev.push({ t: s.createdAt.toISOString(), tipo: "encuesta", origen: "enc", titulo: "Respondió la encuesta de satisfacción", detalle: [p ? `${estrellas(p)} ${p.toFixed(1).replace(".", ",")}` : "", s.comment ? `«${s.comment}»` : ""].filter(Boolean).join(" · ") || "Sin comentario" });
+    }
+    for (const s of ses) ev.push(visita(s));
+    for (const m of members) {
+      ev.push({ t: m.enrolledAt.toISOString(), tipo: "loyalty", origen: "loy", titulo: "Se unió a la tarjeta de fidelidad", detalle: base.stampGoal ? `Meta: ${base.stampGoal} sellos` : "Tarjeta de sellos" });
+      for (const tx of m.transactions) {
+        const titulo = tx.type === "STAMP_ADD" ? (tx.amount > 1 ? `Sumó ${tx.amount} sellos` : "Sumó un sello") : tx.type === "STAMP_REMOVE" ? "Se le quitó un sello" : tx.type === "REWARD_EARN" ? "Completó su tarjeta" : "Canjeó un premio";
+        ev.push({ t: tx.createdAt.toISOString(), tipo: "loyalty", origen: "loy", titulo, detalle: "Tarjeta de fidelidad" });
+      }
+    }
+    if (g.registeredAt) {
+      const cumple = g.regSource === "birthday_banner";
+      ev.push({ t: new Date(g.registeredAt).toISOString(), tipo: "registro", origen: cumple ? "cumple" : "menu", titulo: cumple ? "Registró su cumpleaños en el menú digital" : "Dejó su correo en el menú digital", detalle: cumple ? "Recibe saludos y beneficios de cumpleaños" : "Quedó como cliente del menú digital" });
+    }
+    const recup = recs.map((r) => {
+      const conv = r.convertedOrderId ? g.pedidos.find((p) => p.id === r.convertedOrderId || ("oo-" + p.id) === r.convertedOrderId) : null;
+      const ctx = (r.contextJson || {}) as { daysSince?: number; avgFreq?: number };
+      if (r.sentAt) ev.push({ t: r.sentAt.toISOString(), tipo: "recuperacion", origen: "enc", titulo: `Le enviamos: ${AUTOMATION[r.automation] || r.automation}`, detalle: [REC_ESTADO[r.status] || r.status, r.couponCode ? `cupón ${r.couponCode}` : ""].filter(Boolean).join(" · ") });
+      if (r.surveyAnsweredAt) ev.push({ t: r.surveyAnsweredAt.toISOString(), tipo: "recuperacion", origen: "enc", titulo: "Contestó por qué no volvió", detalle: [MOTIVO[r.surveyReason || ""] || r.surveyReason || "", r.surveyComment ? `«${r.surveyComment}»` : ""].filter(Boolean).join(" · ") });
+      if (r.convertedAt) ev.push({ t: r.convertedAt.toISOString(), tipo: "recuperacion", origen: conv?.origen || "tienda", titulo: "Volvió a comprar (recuperado)", detalle: conv ? `${clp(conv.net)} · ${resumenItems(conv.items)}` : "Compró después del correo" });
+      if (r.couponCode && r.convertedAt) cupones.push({ codigo: r.couponCode, t: r.convertedAt.toISOString(), pedido: "Recuperación", descuento: 0 });
+      return {
+        id: r.id, tipo: AUTOMATION[r.automation] || r.automation, estado: REC_ESTADO[r.status] || r.status, convertido: !!r.convertedAt,
+        enviado: r.sentAt?.toISOString() || null, abierto: r.openedAt?.toISOString() || null, clic: r.clickedAt?.toISOString() || null,
+        volvio: r.convertedAt?.toISOString() || null, cupon: r.couponCode, motivo: r.surveyReason ? MOTIVO[r.surveyReason] || r.surveyReason : null,
+        detalleMotivo: r.surveyDetail, comentario: r.surveyComment, diasSinVenir: ctx.daysSince ?? null, frecuencia: ctx.avgFreq ?? null,
+        pedidoAlVolver: conv ? { monto: conv.net, items: resumenItems(conv.items, 4), t: new Date(conv.t).toISOString() } : null,
+      };
+    });
+    ev.sort((a, b) => b.t.localeCompare(a.t));
+
+    // ── KPIs y gustos ──
+    const gastado = g.pedidos.reduce((s, p) => s + p.net, 0);
+    const u = Math.max(g.pedidos[0]?.t || 0, g.lastSessionAt || 0, g.stampAt || 0, g.registeredAt || 0, g.enrolledAt || 0);
+    const { estado, freq } = estadoDe(g, u);
+    const platos: Record<string, number> = {};
+    for (const p of g.pedidos) for (const it of itemNames(p.items)) platos[it.name] = (platos[it.name] || 0) + it.qty;
+    const top = (m: Record<string, number>, n: number) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) => k);
+    const qr = qrUsers[0];
+
+    return NextResponse.json({
+      anonimo: false,
+      id: g.id, nombre: g.name, email: g.email || null, telefono: g.phone || null, emails: g.emails, telefonos: g.phones,
+      origenes: [...g.origenes], estado, cumple: g.birthDate, dieta: g.dietType,
+      qrUserId: qr?.id || null, qrEmail: qr?.email || null, qrNombre: qr?.name || null,
+      pedidos: g.pedidos.length, gastado, ticket: g.pedidos.length ? Math.round(gastado / g.pedidos.length) : 0,
+      frecuenciaDias: freq ? Math.round(freq) : null, visitas: nSes,
+      proyeccion: freq && g.pedidos.length ? Math.round((gastado / g.pedidos.length) * (30 / freq)) : null,
+      favoritos: top(platos, 2), canal: top(canal, 2), direccion: top(dirs, 1)[0] || null,
+      loyalty: g.memberIds.length ? { sellos: members.reduce((s, m) => s + m.stamps, 0), meta: base.stampGoal, tarjetas: members.reduce((s, m) => s + m.completedCards, 0) } : null,
+      satisfaccion: notas.length ? { promedio: notas.reduce((a, b) => a + b, 0) / notas.length, n: notas.length } : null,
+      recuperacion: recup, cupones: cupones.sort((a, b) => b.t.localeCompare(a.t)),
+      dispositivos: guestIds.length, registrado: g.registeredAt ? new Date(g.registeredAt).toISOString() : null,
+      recibeCorreos: qr ? !qr.unsubscribedAt : null,
+      eventos: ev.slice(0, 120),
+    });
+  } catch (e) {
+    console.error("[clientes-v2/ficha]", e);
+    return NextResponse.json({ error: "No se pudo cargar la ficha" }, { status: 500 });
+  }
+}
+
+function visita(s: { startedAt: Date; dishesViewed: unknown; durationMs: number | null; tableId: string | null }): Ev {
+  const n = Array.isArray(s.dishesViewed) ? s.dishesViewed.length : 0;
+  const min = s.durationMs ? Math.max(1, Math.round(s.durationMs / 60000)) : null;
+  return {
+    t: s.startedAt.toISOString(), tipo: "visita", origen: "menu",
+    titulo: s.tableId ? "Escaneó el menú digital en una mesa" : "Visitó el menú digital",
+    detalle: [n ? `Miró ${n} ${n === 1 ? "plato" : "platos"}` : "No abrió platos", min ? `${min} min` : ""].filter(Boolean).join(" · "),
+  };
+}
