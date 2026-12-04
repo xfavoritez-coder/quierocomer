@@ -3,7 +3,9 @@
 // Dos modos: cuenta recién creada (primeros pasos + ejemplo) y local con ventas.
 // Ventas: reporte existente /api/panel/ecommerce/pos-orders/report (hoy hasta esta hora
 // vs el mismo día de la semana pasada hasta la misma hora). Avisos: /api/panel/inicio.
-import { useEffect, useMemo, useState } from "react";
+// Período: ?periodo=ayer|semana (hoy no se escribe). Ayer se compara con el mismo día de la semana anterior;
+// esta semana (lunes a hoy) con los mismos días de la semana pasada.
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, Check, MessageCircle, Play, ChevronRight } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
@@ -15,6 +17,10 @@ const TZ = "America/Santiago";
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 const hourCl = () => { const h = parseInt(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date()), 10); return h === 24 ? 0 : h; };
 const CANAL: Record<string, string> = { Mesa: "Mesas", "Venta rapida": "Venta rápida", Web: "Tienda online", App: "App", Delivery: "Delivery", Retiro: "Retiro" };
+const diaDe = (ymdStr: string) => new Date(ymdStr + "T12:00:00Z").toLocaleDateString("es-CL", { timeZone: "UTC", weekday: "long" });
+const masD = (ymdStr: string, n: number) => { const d = new Date(ymdStr + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+type Periodo = "hoy" | "ayer" | "semana";
+const PERIODOS: [Periodo, string][] = [["hoy", "Hoy"], ["ayer", "Ayer"], ["semana", "Esta semana"]];
 const pct = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
 
 function Delta({ v, unit = "%", vs }: { v: number | null; unit?: string; vs?: string }) {
@@ -44,7 +50,7 @@ function HourChart({ today, last, dia, nowH }: { today: number[]; last: number[]
       <div className="q-bcols" style={{ gridTemplateColumns: `repeat(${hours.length},1fr)` }}>
         {hours.map((h) => (
           <div key={h} className="q-bcol" tabIndex={today[h] || last[h] ? 0 : -1}>
-            {(today[h] > 0 || last[h] > 0) && <div className="q-btip"><b>{h}:00 · {fmt(today[h])}</b><br />{dia} pasado {fmt(last[h])}</div>}
+            {(today[h] > 0 || last[h] > 0) && <div className="q-btip"><b>{h}:00 · {fmt(today[h])}</b><br />{dia} {fmt(last[h])}</div>}
             {today[h] > 0 ? <i style={{ height: `${(today[h] / top) * 100}%` }} /> : <span className="q-bnd">·</span>}
             <em>{h}{h === nowH && <><br /><b>ahora</b></>}</em>
           </div>
@@ -99,6 +105,20 @@ export default function InicioV2() {
   const [nowH, setNowH] = useState<number | null>(null);
   const [fecha, setFecha] = useState({ larga: "", dia: "" });
   const [verPasos, setVerPasos] = useState(false);
+  const [periodo, setPeriodoSt] = useState<Periodo>("hoy");
+  const [cargando, setCargando] = useState(false);
+  const ridPrevio = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const leer = () => { const p = new URLSearchParams(window.location.search).get("periodo"); setPeriodoSt(p === "ayer" || p === "semana" ? p : "hoy"); };
+    leer(); window.addEventListener("popstate", leer);
+    return () => window.removeEventListener("popstate", leer);
+  }, []);
+  const setPeriodo = (p: Periodo) => {
+    setPeriodoSt(p);
+    const u = new URL(window.location.href);
+    if (p === "hoy") u.searchParams.delete("periodo"); else u.searchParams.set("periodo", p);
+    window.history.pushState(null, "", u);
+  };
 
   useEffect(() => {
     const now = new Date();
@@ -110,13 +130,30 @@ export default function InicioV2() {
   useEffect(() => {
     if (!rid) return;
     const j = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    const h = hourCl(), t = ymd(new Date()), lw = ymd(new Date(Date.now() - 7 * 864e5));
-    setHoy(null); setAnt(null); setIni(null);
+    setIni(null);
     j(`/api/panel/inicio?restaurantId=${rid}`).then((d) => setIni(d && !d.error ? d : { atencion: { porAceptar: 0, garzon: 0, mesasLargas: 0, stockBajo: 0 }, pasos: { datos: false, productos: false, horarios: false, pedidoPrueba: false }, conVentas: true, slug: null }));
-    j(`/api/panel/ecommerce/pos-orders/report?restaurantId=${rid}&from=${t}&to=${t}`).then((d) => setHoy(d && !d.error ? d : { productSales: 0, ordersCount: 0, hourly: [], channels: [], products: [] }));
-    j(`/api/panel/ecommerce/pos-orders/report?restaurantId=${rid}&from=${lw}&to=${lw}&untilHour=${h}`).then((d) => setAnt(d && !d.error ? d : null));
     if (rest?.posEnabled) j(`/api/pos/cash-status?restaurantId=${rid}`).then((d) => setCaja(typeof d?.open === "boolean" ? d.open : null));
   }, [rid, rest?.posEnabled]);
+
+  // Ventas del período elegido y su comparación. Al cambiar de período se mantiene lo anterior (atenuado) mientras carga.
+  useEffect(() => {
+    if (!rid) return;
+    let vivo = true;
+    const j = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const h = hourCl(), t = ymd(new Date());
+    const lun = masD(t, -((new Date(t + "T12:00:00Z").getUTCDay() + 6) % 7));
+    const [from, to, cf, ct, hasta] = periodo === "ayer" ? [masD(t, -1), masD(t, -1), masD(t, -8), masD(t, -8), null]
+      : periodo === "semana" ? [lun, t, masD(lun, -7), masD(t, -7), null]
+      : [t, t, masD(t, -7), masD(t, -7), h];
+    if (ridPrevio.current !== rid) { setHoy(null); setAnt(null); ridPrevio.current = rid; }
+    setCargando(true);
+    const vacio: Rep = { productSales: 0, ordersCount: 0, hourly: [], channels: [], products: [] };
+    Promise.all([
+      j(`/api/panel/ecommerce/pos-orders/report?restaurantId=${rid}&from=${from}&to=${to}`),
+      j(`/api/panel/ecommerce/pos-orders/report?restaurantId=${rid}&from=${cf}&to=${ct}${hasta != null ? `&untilHour=${hasta}` : ""}`),
+    ]).then(([d, c]) => { if (!vivo) return; setHoy(d && !d.error ? d : vacio); setAnt(c && !c.error ? c : null); setCargando(false); });
+    return () => { vivo = false; };
+  }, [rid, periodo]);
 
   const h = new Date().getHours();
   const saludo = h < 12 ? "Buenos días" : h < 20 ? "Buenas tardes" : "Buenas noches";
@@ -180,7 +217,16 @@ export default function InicioV2() {
   const last = Array.from({ length: 24 }, (_, i) => ant?.hourly?.find((x) => x.hour === i)?.sales || 0);
   const tk = hoy.ordersCount ? Math.round(hoy.productSales / hoy.ordersCount) : 0;
   const tkA = ant?.ordersCount ? Math.round(ant.productSales / ant.ordersCount) : 0;
-  const dia = fecha.dia ? fecha.dia[0].toUpperCase() + fecha.dia.slice(1) : "Mismo día";
+  const tHoy = ymd(new Date());
+  const diaAyer = diaDe(masD(tHoy, -1));
+  const cap = (x: string) => (x ? x[0].toUpperCase() + x.slice(1) : x);
+  const P = periodo === "ayer"
+    ? { ventas: "Ventas de ayer", corto: "ayer", vs: `vs el ${diaAyer} anterior`, cmp: `${cap(diaAyer)} anterior`, sub: "Ayer", rep: "ayer" }
+    : periodo === "semana"
+    ? { ventas: "Ventas de la semana", corto: "esta semana", vs: "vs los mismos días de la semana pasada", cmp: "Semana pasada", sub: "Esta semana (lunes a hoy), sumando cada hora", rep: null }
+    : { ventas: "Ventas de hoy", corto: "hoy", vs: `vs el ${fecha.dia} pasado`, cmp: `${cap(fecha.dia) || "Mismo día"} pasado`, sub: "Hoy", rep: "hoy" };
+  const dia = P.cmp;
+  const sinVentasHoy = periodo === "hoy" && !hoy.ordersCount;
   const a = ini.atencion;
   const att: [string, string, string, string][] = [
     ...(a.porAceptar ? [["#DE7C00", `${a.porAceptar} ${a.porAceptar === 1 ? "pedido online por aceptar" : "pedidos online por aceptar"}`, "/pos", "Ir al POS"] as [string, string, string, string]] : []),
@@ -205,24 +251,33 @@ export default function InicioV2() {
       <p className="q-lead">{fecha.larga}{rest?.name ? ` · ${rest.name}` : ""}</p>
       {faltan > 0 && <button type="button" className="q-fal" onClick={() => setVerPasos(!verPasos)}>Te {faltan === 1 ? "falta 1 paso" : `faltan ${faltan} pasos`} para terminar de configurar tu local <ChevronRight style={{ transform: verPasos ? "rotate(90deg)" : undefined }} /></button>}
       {verPasos && <div style={{ marginTop: 12 }}><Pasos ini={ini} /></div>}
+      <div className="q-per">
+        <div className="q-segp" role="tablist" aria-label="Período">
+          {PERIODOS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={periodo === k} className={periodo === k ? "on" : ""} onClick={() => setPeriodo(k)}>{l}</button>)}
+        </div>
+        {sinVentasHoy && !cargando && <span className="q-per-n">Aún no hay ventas hoy · <button type="button" onClick={() => setPeriodo("ayer")}>Ver ayer</button></span>}
+        <a className="q-per-r" href={`/panel/analytics${P.rep ? `?periodo=${P.rep}` : ""}`}>Ver estadísticas completas <ChevronRight /></a>
+      </div>
+      <div className={cargando ? "q-dim" : undefined}>
       <Kpis items={[
-        { label: "Ventas de hoy", value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={`vs el ${fecha.dia} pasado`} />, c: "#16a34a" },
+        { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} />, c: "#16a34a" },
         { label: "Pedidos", value: hoy.ordersCount, d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} /> : <Delta v={null} />, c: "#DE7C00" },
         { label: "Ticket promedio", value: fmt(tk), d: <Delta v={ant ? pct(tk, tkA) : null} />, c: "#3b82f6" },
-        { label: "Mesas atendidas", value: hoy.dineInStats?.totalOrders ?? 0, d: <em className="q-kd">hoy</em>, c: "#8b5cf6" },
+        { label: "Mesas atendidas", value: hoy.dineInStats?.totalOrders ?? 0, d: <em className="q-kd">{P.corto}</em>, c: "#8b5cf6" },
       ]} />
+      </div>
       <div className="q-mo">{attBox}</div>
       <div className="q-i2 q-i2w">
         <Box>
-          <div className="q-chh"><div><b>Ventas por hora</b><small>Hoy, en miles de pesos<span className="q-dsk"> · pasa el mouse para comparar con el {fecha.dia} pasado</span></small></div>
-            <Btn onClick={() => (window.location.href = "/panel/ecommerce/reportes")}>Ver reporte</Btn></div>
-          <HourChart today={today} last={last} dia={dia} nowH={nowH} />
+          <div className="q-chh"><div><b>Ventas por hora</b><small>{P.sub}, en miles de pesos<span className="q-dsk"> · pasa el mouse para comparar con {periodo === "semana" ? "la semana pasada" : `el ${P.cmp.toLowerCase()}`}</span></small></div>
+            <Btn onClick={() => (window.location.href = `/panel/analytics${P.rep ? `?periodo=${P.rep}` : ""}`)}>Ver reporte</Btn></div>
+          <div className={cargando ? "q-dim" : undefined}><HourChart today={today} last={last} dia={dia} nowH={periodo === "hoy" ? nowH : null} /></div>
         </Box>
         <div className="q-dk">{attBox}</div>
       </div>
-      <div className="q-i2">
-        <Box title="Ventas por canal">{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Aún no hay ventas hoy.</p>}</Box>
-        <Box title="Lo más vendido hoy">{top.length ? <Top rows={top} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Aún no hay ventas hoy.</p>}</Box>
+      <div className={`q-i2${cargando ? " q-dim" : ""}`}>
+        <Box title="Ventas por canal">{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
+        <Box title={`Lo más vendido ${P.corto}`}>{top.length ? <Top rows={top} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
       </div>
       {links.length > 0 && <><div className="q-eb2">Tus links</div>
         <div className="q-lnk q-lnkr">{links.map(([n, u]) => <a key={n} href={`https://${u}`} target="_blank" rel="noopener noreferrer"><span><b>{n}</b><small>{u}</small></span><ExternalLink /></a>)}</div></>}
@@ -265,6 +320,15 @@ function Styles() {
     .q-lnk{display:grid;gap:8px;padding:0 18px 16px}.q-lnkr{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));padding:0}
     .q-lnk a{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);text-decoration:none}
     .q-lnk a span{flex:1;min-width:0}.q-lnk b{display:block;font-size:13.5px}.q-lnk small{display:block;font-size:12px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q-lnk svg{width:16px;height:16px;color:var(--ink3);flex:none}
+    .q-per{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:18px 0 -4px}
+    .q-segp{display:inline-flex;padding:3px;border-radius:11px;background:#F3F1EC;gap:2px}
+    .q-segp button{border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink3);padding:6px 14px;border-radius:8px;cursor:pointer;white-space:nowrap}
+    .q-segp button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(23,22,15,.08),0 0 0 1px var(--line)}
+    .q-segp button:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
+    .q-per-n{font-size:13px;color:var(--ink3)}.q-per-n button{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--amber-press,#B86500);cursor:pointer}
+    .q .q-per-r{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--amber-press,#B86500);text-decoration:none;white-space:nowrap}.q-per-r svg{width:15px;height:15px}
+    .q-dim{opacity:.5;transition:opacity .15s}
+    @media(max-width:700px){.q-per{gap:8px}.q-segp{width:100%}.q-segp button{flex:1}.q .q-per-r{margin-left:0}}
     .q .q-fal{border:0;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:4px;margin-top:10px;padding:7px 12px;border-radius:999px;background:var(--amber-tint);color:#9A5200;font-size:13px;font-weight:600;text-decoration:none}.q .q-fal svg{width:15px;height:15px;transition:transform .15s}
     .q-mo{display:none}.q-dk{display:block}.q-dk .q-box{height:100%}
     .q-wel{display:flex;align-items:center;gap:18px;margin-bottom:14px}.q-wel h1{font-size:26px;font-weight:700;margin:6px 0 2px;letter-spacing:-.02em}
