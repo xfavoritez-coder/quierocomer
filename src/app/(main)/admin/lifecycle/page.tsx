@@ -22,6 +22,7 @@ interface Entry {
   name: string;
   slug: string;
   logoUrl: string | null;
+  commune: string | null;
   owner: { name: string; email: string; whatsapp: string | null } | null;
   stage: Stage;
   engagement: number;
@@ -325,44 +326,25 @@ export default function LifecyclePage() {
           }}>
             {/* Card top */}
             <div className="lc-card-top" onClick={() => handleExpand(entry.id)} style={{
-              display: "flex", alignItems: "center", gap: 12, padding: "16px 20px", cursor: "pointer",
+              display: "flex", alignItems: "center", gap: 12, padding: "14px 18px", cursor: "pointer",
             }}>
               {entry.logoUrl ? (
                 <img src={entry.logoUrl} alt="" style={{ width: 40, height: 40, borderRadius: 12, objectFit: "cover", flexShrink: 0 }} />
               ) : (
-                <div style={{ width: 40, height: 40, borderRadius: 12, background: "rgba(244,166,35,0.12)", color: "#d97706", fontSize: 14, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <div style={{ width: 40, height: 40, borderRadius: 12, background: "#f4f5f7", color: "#555", fontSize: 14, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                   {getInitials(entry.name)}
                 </div>
               )}
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ fontFamily: F, fontSize: 15, fontWeight: 800, color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.name}</span>
-                  {entry.billingExempt && <span style={{ fontSize: 10, fontWeight: 700, background: "rgba(168,85,247,0.12)", color: "#a855f7", padding: "2px 8px", borderRadius: 6 }}>Bonificado</span>}
-                </div>
-                <div className="lc-card-meta" style={{ fontSize: "0.72rem", color: "var(--adm-text3)", marginTop: 3, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-                  {ownerEmail && <span>{ownerEmail}</span>}
-                  {entry.totalSessions > 0 && <span>{entry.totalSessions} pedidos</span>}
-                  {entry.lastPaymentAt ? <span>Pagó {new Date(entry.lastPaymentAt).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</span>
-                    : entry.createdAt && <span>Creado {new Date(entry.createdAt).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</span>}
+                <div style={{ fontFamily: F, fontSize: 14, fontWeight: 700, color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.name}</div>
+                <div style={{ fontSize: "0.7rem", color: "var(--adm-text3)", marginTop: 3, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                  {entry.commune && <span>{entry.commune.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase())}</span>}
+                  {entry.billingExempt && <span style={{ fontSize: 10, fontWeight: 700, background: "#f0fdf4", color: "#16a34a", padding: "1px 6px", borderRadius: 4 }}>Bonificado</span>}
+                  {(entry.billingSubscriptions || []).length > 0 && <span style={{ fontSize: 10, fontWeight: 600, color: "var(--adm-text3)" }}>{(entry.billingSubscriptions || []).length} módulos</span>}
+                  {entry.subscriptionStatus === "ACTIVE" && <span style={{ fontSize: 10, fontWeight: 600, color: "#16a34a" }}>Activo</span>}
+                  {entry.subscriptionStatus === "TRIALING" && <span style={{ fontSize: 10, fontWeight: 600, color: "#d97706" }}>Trial{entry.trialDaysLeft != null ? ` ${entry.trialDaysLeft}d` : ""}</span>}
                 </div>
               </div>
-              {/* Module count badge */}
-              {(entry.billingSubscriptions || []).length > 0 && (
-                <span style={{
-                  fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text3)",
-                  padding: "3px 8px", borderRadius: 8, background: "var(--adm-hover,#f4f5f7)",
-                  flexShrink: 0,
-                }}>
-                  {(entry.billingSubscriptions || []).length} módulos
-                </span>
-              )}
-              {/* Status */}
-              <span style={{
-                padding: "3px 10px", borderRadius: 20, fontSize: 10, fontWeight: 700, flexShrink: 0,
-                background: meta.bg, color: meta.color,
-              }}>
-                {meta.label}{entry.trialDaysLeft != null ? ` · ${entry.trialDaysLeft}d` : ""}
-              </span>
               {/* Chevron */}
               <svg style={{ transition: "transform 0.2s", color: "var(--adm-text3)", flexShrink: 0, transform: isOpen ? "rotate(180deg)" : "none" }} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6" /></svg>
             </div>

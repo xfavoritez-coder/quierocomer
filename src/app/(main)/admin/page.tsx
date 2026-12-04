@@ -288,10 +288,9 @@ export default function AdminDashboard() {
 
   if (loading || sessionLoading) {
     return (
-      <div style={{ padding: 60, textAlign: "center" }}>
-        <div style={{ width: 32, height: 32, border: `3px solid ${GOLD}`, borderTopColor: "transparent", borderRadius: "50%", animation: "spin 0.8s linear infinite", margin: "0 auto 14px" }} />
-        <p style={{ fontFamily: F, fontSize: "0.82rem", color: "var(--adm-text3)" }}>Cargando...</p>
-        <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
+      <div style={{ padding: 80, display: "flex", justifyContent: "center" }}>
+        <div style={{ width: 32, height: 32, border: "3px solid #F4A623", borderTopColor: "transparent", borderRadius: "50%", animation: "qcSpin 0.8s linear infinite" }} />
+        <style>{`@keyframes qcSpin { to { transform: rotate(360deg) } }`}</style>
       </div>
     );
   }
