@@ -432,7 +432,8 @@ Capturas: `docs/diseno/capturas/reportes-{ventas,platos}-{escritorio,celular}.pn
   Clientes, Mesas, Menú digital, Tienda online, Loyalty, Finanzas) usan la misma cabecera, pastillas y filtros, y
   al construirlas siguen el patrón de Ventas: 4 tarjetas → gráfico → cuadros → tabla deslizable.
 
-## Recorrido por la app (aprobar con el dueño)
+## Recorrido por la app (aprobado por el dueño)
+Capturas: `recorrido-paso-{0,1,4,5,9}-{escritorio,celular}.png` (0 = pantalla inicial).
 Es una guía **sobre la app real**: oscurece la pantalla, ilumina una parte con borde ámbar y al lado muestra una
 tarjeta que la explica. No es un video.
 - **Dónde se abre:**
@@ -469,6 +470,7 @@ tarjeta que la explica. No es un video.
   solo para medir. Nunca bloquea nada.
 
 ## Punto de venta: ajustes de la franja de tiempos
+Capturas: `pos-pedidos-{escritorio,celular}.png` y `pos-tiempos-de-entrega-{escritorio,celular}.png`.
 - La franja de arriba (Delivery 45 min · Retiro 20 min · Motoristas 15 min) se ve **más sutil** para no competir
   con Todos / Pedidos / Mesas:
   - Nombres en gris claro y minutos en gris (no en negro), un poco más chicos y más bajos (38 px).
