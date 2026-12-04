@@ -1,0 +1,105 @@
+// 004 · Inventario › Preparaciones (v54/v55). Lógica de servidor (dentro de una transacción).
+// Una preparación guarda su stock en un Insumo normal (familia «Preparaciones»); su costo
+// por unidad se guarda en ese insumo (ultimoPrecio / precioConRendimiento, sin IVA) para que
+// Stock, Conteo y Mermas la valoricen igual que a cualquier insumo.
+import { ErrorRecetas, UNIDADES_OK, leerLineas, type LineaIn } from "@/lib/bodega/recetasApi";
+import { crearCalculadora, type PrepCalc } from "@/lib/bodega/recetas";
+
+type Tx = any;
+export const FAMILIA_PREPARACIONES = "Preparaciones";
+
+const INSUMO_CALC = { id: true, nombre: true, unidadBase: true, ultimoPrecio: true, rendimiento: true, precioConRendimiento: true } as const;
+
+async function cargar(tx: Tx, bodegaId: string) {
+  const [insumos, preps] = await Promise.all([
+    tx.insumo.findMany({ where: { bodegaId }, select: INSUMO_CALC }),
+    tx.preparacion.findMany({ where: { bodegaId }, select: { id: true, insumoId: true, rinde: true, lineas: { select: { insumoId: true, cantidad: true, unidad: true, tipo: true } } } }),
+  ]);
+  return { insumos, preps: preps as PrepCalc[] };
+}
+
+/** Recalcula y guarda el costo por unidad de todas las preparaciones de la bodega (en cadena). */
+export async function recalcularCostos(tx: Tx, bodegaId: string) {
+  const { insumos, preps } = await cargar(tx, bodegaId);
+  const calc = crearCalculadora(insumos, preps);
+  for (const p of preps) {
+    const c = calc.costoUnit(p.insumoId);
+    const v = c.valor > 0 ? c.valor : null;
+    await tx.insumo.update({ where: { id: p.insumoId }, data: { ultimoPrecio: v, precioConRendimiento: v, rendimiento: 100 } });
+  }
+}
+
+/** Crea (id = null) o actualiza una preparación. Devuelve su id. */
+export async function guardarPreparacion(
+  tx: Tx,
+  bodegaId: string,
+  id: string | null,
+  d: { nombre: string; rinde: number; unidad: string; lineas: LineaIn[] }
+): Promise<string> {
+  const lineas = d.lineas.filter((l) => l.tipo !== "envase");
+  const ids = Array.from(new Set(lineas.map((l) => l.insumoId)));
+  if (ids.length) {
+    const n = await tx.insumo.count({ where: { id: { in: ids }, bodegaId } });
+    if (n !== ids.length) throw new ErrorRecetas("Un ingrediente no es de tu bodega");
+  }
+
+  let prepId = id, insumoId: string;
+  if (id) {
+    const p = await tx.preparacion.findUnique({ where: { id }, select: { bodegaId: true, insumoId: true, insumo: { select: { unidadBase: true, stockActual: true } } } });
+    if (!p || p.bodegaId !== bodegaId) throw new ErrorRecetas("Preparación no encontrada", 404);
+    insumoId = p.insumoId;
+    if (p.insumo.unidadBase !== d.unidad && Math.abs(p.insumo.stockActual) > 1e-9) {
+      throw new ErrorRecetas("No puedes cambiar la unidad mientras haya stock de la preparación. Ajústalo a 0 en Stock primero.");
+    }
+  } else {
+    insumoId = "";
+  }
+
+  // Control de ciclos: ningún ingrediente puede ser (ni usar) esta misma preparación.
+  if (id) {
+    const { insumos, preps } = await cargar(tx, bodegaId);
+    const otras = preps.map((p) => (p.id === id ? { ...p, lineas } : p));
+    const calc = crearCalculadora(insumos, otras);
+    for (const l of lineas) {
+      if (l.insumoId === insumoId || calc.usa(l.insumoId, insumoId)) {
+        throw new ErrorRecetas("Una preparación no puede llevarse a sí misma (ni a otra que ya la usa).");
+      }
+    }
+  }
+
+  try {
+    if (id) {
+      await tx.insumo.update({ where: { id: insumoId }, data: { nombre: d.nombre, unidadBase: d.unidad, activo: true } });
+      await tx.preparacion.update({ where: { id }, data: { rinde: d.rinde } });
+      await tx.recetaLinea.deleteMany({ where: { preparacionId: id } });
+    } else {
+      const ins = await tx.insumo.create({
+        data: { bodegaId, nombre: d.nombre, categoria: "OTRO", unidadBase: d.unidad, familia: FAMILIA_PREPARACIONES, rendimiento: 100, stockActual: 0 },
+        select: { id: true },
+      });
+      insumoId = ins.id;
+      const p = await tx.preparacion.create({ data: { bodegaId, insumoId, rinde: d.rinde }, select: { id: true } });
+      prepId = p.id;
+    }
+  } catch (e: any) {
+    if (e?.code === "P2002") throw new ErrorRecetas("Ya hay un insumo o preparación con ese nombre en tu bodega", 409);
+    throw e;
+  }
+  if (lineas.length) {
+    await tx.recetaLinea.createMany({ data: lineas.map((l, i) => ({ preparacionId: prepId, insumoId: l.insumoId, cantidad: l.cantidad, unidad: l.unidad, tipo: "ingrediente", posicion: i })) });
+  }
+  await recalcularCostos(tx, bodegaId);
+  return prepId as string;
+}
+
+/** Lee y valida el cuerpo común de crear y editar una preparación. */
+export function leerPreparacion(body: any): { nombre: string; rinde: number; unidad: string; lineas: LineaIn[] } | { error: string } {
+  const nombre = (body?.nombre || "").toString().trim().slice(0, 80);
+  const rinde = Number(body?.rinde);
+  const unidad = UNIDADES_OK.includes(body?.unidad) ? (body.unidad as string) : "";
+  if (!nombre) return { error: "Ponle un nombre" };
+  if (!Number.isFinite(rinde) || rinde <= 0) return { error: "Escribe cuánto rinde una tanda" };
+  if (!unidad) return { error: "Elige la unidad" };
+  return { nombre, rinde, unidad, lineas: leerLineas(body?.lineas) };
+}
+

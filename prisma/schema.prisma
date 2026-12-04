@@ -1064,6 +1064,7 @@ model Dish {
   feedSaved             FeedSaved[]
   reviews               Review[]
   modifierTemplates     ModifierTemplate[]     @relation("DishToModifierTemplate")
+  receta                Receta?
 
   @@index([restaurantId, toteatProductId])
   @@index([restaurantId])
@@ -1150,6 +1151,7 @@ model ModifierTemplateOption {
   toteatMappedBy  String?
   translations    ModifierOptionTranslation[]
   group           ModifierTemplateGroup       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  recetaModificadores RecetaModificador[]
 
   @@index([groupId])
   @@index([toteatProductId])
@@ -2373,6 +2375,7 @@ model Bodega {
   insumos              Insumo[]
   proveedores          Proveedor[]
   restaurants          Restaurant[]
+  preparaciones        Preparacion[]
 
   @@index([ownerId])
 }
@@ -2449,6 +2452,10 @@ model Insumo {
   lotes                InsumoLote[]
   mermaLineas          MermaLinea[]
   movimientos          MovimientoInsumo[]
+  preparacion          Preparacion?        @relation("InsumoPreparacion")
+  recetaLineas         RecetaLinea[]       @relation("RecetaLineaInsumo")
+  recetasTalCual       Receta[]            @relation("RecetaTalCual")
+  recetaModificadores  RecetaModificador[] @relation("RecetaModificadorInsumo")
 
   @@unique([bodegaId, nombre])
   @@index([bodegaId])
@@ -3996,4 +4003,92 @@ model ProductoCanal {
 
   @@unique([dishId, canal])
   @@index([dishId])
+}
+
+// ═══════════════════════════════════════════════════════════
+//  004 · Inventario › Recetas y Preparaciones (prototipo v54/v55).
+//  Migración: prisma/migrations/app_unificada_07_recetas.sql.
+//  Nada de lo que ya existe lee estas tablas: sin la migración, solo
+//  Recetas muestra el aviso «falta-migracion».
+// ═══════════════════════════════════════════════════════════
+
+/// Cómo descuenta un plato de la carta. modo: "receta" (sus líneas) | "tal_cual"
+/// (1 del insumo `insumoId` por venta) | "no_descontar" (costo a mano para ver el margen).
+/// Sin fila = «Sin receta · no descuenta».
+model Receta {
+  id            String              @id @default(cuid())
+  dishId        String              @unique
+  modo          String              @default("receta")
+  /// Insumo que se vende tal cual (modo "tal_cual").
+  insumoId      String?
+  /// Costo estimado a mano (modo "no_descontar").
+  costoEstimado Float?
+  nota          String?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  dish          Dish                @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  insumo        Insumo?             @relation("RecetaTalCual", fields: [insumoId], references: [id], onDelete: SetNull)
+  lineas        RecetaLinea[]
+  modificadores RecetaModificador[]
+
+  @@index([insumoId])
+}
+
+/// Preparación (sub-receta): se produce por tanda y queda en stock. Su stock, lotes y
+/// movimientos viven en un `Insumo` normal (`insumoId`, familia «Preparaciones»), así
+/// Stock, Conteo, Mermas y los movimientos FIFO la tratan igual que a cualquier insumo.
+/// Que exista esta fila es la marca de «es preparación».
+model Preparacion {
+  id        String        @id @default(cuid())
+  bodegaId  String
+  insumoId  String        @unique
+  /// Cuánto rinde una tanda, en la unidad del insumo (Insumo.unidadBase).
+  rinde     Float
+  nota      String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  bodega    Bodega        @relation(fields: [bodegaId], references: [id], onDelete: Cascade)
+  insumo    Insumo        @relation("InsumoPreparacion", fields: [insumoId], references: [id], onDelete: Cascade)
+  lineas    RecetaLinea[]
+
+  @@index([bodegaId])
+}
+
+/// Línea de la receta de un plato (`recetaId`) o de una preparación (`preparacionId`).
+/// `insumoId` es un insumo o una preparación (su insumo). tipo: "ingrediente" | "envase"
+/// (los envases solo se descuentan para llevar, Tienda online y delivery).
+model RecetaLinea {
+  id            String       @id @default(cuid())
+  recetaId      String?
+  preparacionId String?
+  tipo          String       @default("ingrediente")
+  insumoId      String
+  cantidad      Float
+  unidad        UnidadMedida
+  posicion      Int          @default(0)
+  receta        Receta?      @relation(fields: [recetaId], references: [id], onDelete: Cascade)
+  preparacion   Preparacion? @relation(fields: [preparacionId], references: [id], onDelete: Cascade)
+  insumo        Insumo       @relation("RecetaLineaInsumo", fields: [insumoId], references: [id], onDelete: Cascade)
+
+  @@index([recetaId])
+  @@index([preparacionId])
+  @@index([insumoId])
+}
+
+/// Opción de modificador que cambia la receta: «Tamaño › Grande: +60 g Quinoa».
+/// `cantidad` puede ser negativa («Sin pan: −1 un Pan brioche»).
+model RecetaModificador {
+  id       String                 @id @default(cuid())
+  recetaId String
+  optionId String
+  insumoId String
+  cantidad Float
+  unidad   UnidadMedida
+  receta   Receta                 @relation(fields: [recetaId], references: [id], onDelete: Cascade)
+  option   ModifierTemplateOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  insumo   Insumo                 @relation("RecetaModificadorInsumo", fields: [insumoId], references: [id], onDelete: Cascade)
+
+  @@unique([recetaId, optionId, insumoId])
+  @@index([optionId])
+  @@index([insumoId])
 }
