@@ -13,6 +13,7 @@ import AddressPicker from "@/components/admin/AddressPicker";
 import CentroPedidosConfig from "@/components/ecommerce/CentroPedidosConfig";
 import { Btn, Toast, V2Styles, initials } from "@/components/v2/ui";
 
+import CargaQC from "@/components/v2/CargaQC";
 const COLORES: { value: string | null; label: string; color: string }[] = [
   { value: null, label: "Ámbar", color: "#F4A623" }, { value: "#ef4444", label: "Rojo", color: "#ef4444" },
   { value: "#22c55e", label: "Verde", color: "#22c55e" }, { value: "#3b82f6", label: "Azul", color: "#3b82f6" },
@@ -86,7 +87,7 @@ export default function MiRestaurante() {
       <V2Styles /><Estilos />
       <h1 className="mr-h1">Mi restaurante</h1>
       <p className="q-lead mr-lead">Los datos de tu local. Se usan en la carta, la tienda, los pedidos por WhatsApp y Google.</p>
-      {!cargado && !error && <div className="q-box mr-b"><p className="mr-mut">Cargando…</p></div>}
+      {!cargado && !error && <CargaQC enPagina />}
       {error && <p className="q-err">{error}</p>}
 
       {cargado && <div className="mr-g">

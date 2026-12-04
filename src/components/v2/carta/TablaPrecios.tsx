@@ -20,6 +20,7 @@ import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { Btn, Empty, Panel, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import { EstilosComun, useUrl } from "./comun";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Canal = "menu" | "tienda" | "app" | "whatsapp" | "pos" | "uber" | "pedidosya";
 type Prod = { id: string; name: string; price: number; categoryId: string; estado: string; canales: Record<Canal, boolean>; precios: Partial<Record<Canal, number | null>> };
 type Cat = { id: string; name: string };
@@ -118,7 +119,7 @@ export default function TablaPrecios() {
         {!!prods.length && <div className="mc-hd-a"><Btn onClick={() => set({ ajustar: "base" }, true)}><SlidersHorizontal /><span className="tp-dsk">Subir o bajar precios</span><span className="tp-mob">Subir o bajar</span></Btn></div>}</div>
 
       {err ? <div className="q-box"><Empty title="No pudimos cargar tus precios" text="Puede ser tu conexión. Tus datos están a salvo." action={<Btn kind="pri" onClick={cargar}>Reintentar</Btn>} /></div>
-        : !data ? <div className="q-box mc-mut">Cargando…</div>
+        : !data ? <CargaQC enPagina />
         : !prods.length ? <div className="q-box"><Empty title="Todavía no tienes productos" text="Cuando agregues productos en Mi carta, aquí ves y cambias sus precios." /></div>
         : <>
           <div className="tp-leg"><span><i />Usa el precio base</span>{canales.some((c) => EDITABLE.includes(c)) && <span><i className="lo" />Precio propio del canal</span>}<span><i className="ln" />Oculto en ese canal (se cambia en Mi carta)</span></div>

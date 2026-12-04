@@ -9,6 +9,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { usePanelLang } from "@/lib/i18n/panel";
 import { Btn, Toast, V2Styles, initials } from "@/components/v2/ui";
 
+import CargaQC from "@/components/v2/CargaQC";
 const passOk = (s: string) => s.length >= 8 && /\d/.test(s);
 
 export default function MiPerfil() {
@@ -84,7 +85,7 @@ export default function MiPerfil() {
       <div className="mp-g">
         <div className="q-box mp-b">
           <div className="q-eb">Tus datos</div>
-          {!cargado ? <p className="mp-mut">Cargando…</p> : propio ? <>
+          {!cargado ? <CargaQC enPagina /> : propio ? <>
             <div className="q-f"><label>Nombre</label><input value={nombre} onChange={(e) => setNombre(e.target.value)} /></div>
             <div className="q-f"><label>Correo</label><input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} /><small className="q-hint">Con este correo entras a QuieroComer.</small></div>
             <div className="q-f"><label>WhatsApp</label><input value={whatsapp} placeholder="+56 9 1234 5678" onChange={(e) => setWhatsapp(e.target.value)} /></div>

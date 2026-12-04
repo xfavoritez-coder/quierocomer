@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Field, Panel, Toast, V2Styles } from "@/components/v2/ui";
 
+import CargaQC from "@/components/v2/CargaQC";
 type PM = { key: string; label: string; emitsFiscal: boolean };
 type Fila = { id: string; nombre: string; ayuda: string; pos: string[]; tienda?: string; wa?: string; propio?: boolean };
 type Borrador = { id: string; nombre: string; pos: boolean; tienda: boolean; wa: boolean; boleta: boolean };
@@ -178,7 +179,7 @@ export default function MetodosPago() {
       <h1 style={{ margin: "0 0 4px" }}>Métodos de pago</h1>
       <p className="q-lead" style={{ margin: "0 0 16px", maxWidth: 640 }}>Una sola lista para todos los canales. Eliges en qué canal aparece cada uno.</p>
 
-      {!cargado ? <p className="q-lead">Cargando…</p> : (
+      {!cargado ? <CargaQC enPagina /> : (
         <>
           <div className="q-box mp2-b">
             <div className="q-eb">Métodos</div>

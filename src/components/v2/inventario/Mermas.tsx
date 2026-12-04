@@ -9,6 +9,7 @@ import { Box, Btn, Empty, Field, PageHead, Panel, Pill, Stats, Toast, V2Styles, 
 import { MERMA_MOTIVOS, mermaLabel } from "@/lib/bodega/mermas";
 import { UNIDAD_LABEL } from "@/lib/bodega/labels";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Merma = { id: string; fecha: string; cantidad: number; costoTotal: number | null; nota: string | null; mermaMotivo: string | null; registradoPor: string | null; insumo: { id: string; nombre: string; unidadBase: string } };
 type Insumo = { id: string; nombre: string; unidadBase: string; precioConIva: number | null; ultimoPrecio: number | null };
 const u = (x: string) => UNIDAD_LABEL[x] || x.toLowerCase();
@@ -86,7 +87,7 @@ export default function MermasV2() {
       <V2Styles />
       <PageHead title="Mermas" lead="Lo que se pierde: vencido, se cayó, mal preparado. Saber cuánto y por qué ayuda a perder menos."
         actions={<Btn kind="pri" onClick={() => setPanel(true)}><Plus />Registrar merma</Btn>} />
-      {data === null ? <p className="q-note">Cargando…</p> : !ms.length ? (
+      {data === null ? <CargaQC enPagina /> : !ms.length ? (
         <Box><Empty title={`Sin mermas en ${mes}`} text="Cuando algo se pierda, regístralo aquí o desde Stock con «Retiro o merma»." action={<Btn kind="pri" onClick={() => setPanel(true)}><Plus />Registrar merma</Btn>} /></Box>
       ) : (<>
         <Stats items={[

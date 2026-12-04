@@ -14,6 +14,7 @@ import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { Btn, Empty, Panel, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import { Arrastrable, DIAS, EstilosComun, useUrl } from "./comun";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Cat = { id: string; name: string; position: number; isActive: boolean; dishType?: string; hideFromEcommerce?: boolean; menuGroupId?: string | null; scheduleDays?: number[]; scheduleStart?: string | null; scheduleEnd?: string | null };
 type Prod = { id: string; name: string; price: number; discountPrice: number | null; categoryId: string; position: number; estado: string };
 type Grupo = { id: string; name: string; categories: { id: string }[] };
@@ -113,7 +114,7 @@ export default function Categorias() {
         <button type="button" className="q-btn q-ghost ca-mob" onClick={() => { setSelMode(!selMode); if (selMode) setSel(new Set()); }}>{selMode ? "Listo" : "Seleccionar"}</button>
       </div>}
 
-      {!cats && <div className="q-box mc-mut">Cargando…</div>}
+      {!cats && <CargaQC enPagina />}
       {cats && !cats.length && <Empty title="Todavía no tienes categorías" text="Por ejemplo, «Bowls», «Bebidas» y «Postres». Cada producto va en una." action={<Btn kind="pri" onClick={() => set({ categoria: "nueva" }, true)}><Plus />Crear la primera</Btn>} />}
       {cats && !!cats.length && !filtradas.length && <div className="q-box mc-mut">No hay categorías {ver === "ocultas" ? "ocultas" : "visibles"}.</div>}
 

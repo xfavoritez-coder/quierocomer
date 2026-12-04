@@ -12,6 +12,7 @@ import { Av, Box, Btn, Empty, Field, PageHead, Panel, Pill, Row, Seg, Toast, V2S
 import { entregaTxt } from "@/components/v2/inventario/Proveedores";
 import { UNIDAD_LABEL } from "@/lib/bodega/labels";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Cfg = { stockMinimo: number; cantidadSolicitar: number; proveedorId: string | null; proveedorNombre: string | null };
 type Familia = { familia: string; sumStock: number; insumos: number; unidad: string; config: Cfg | null };
 type Prov = { id: string; nombre: string; telefono: string | null; correo: string | null; diasEntrega?: number[] | null; horaLimite?: string | null };
@@ -141,7 +142,7 @@ export default function PorComprarV2() {
         </a>
       )}
 
-      {fams === null ? <p className="q-note">Cargando…</p> : pestana === "familias" ? (<>
+      {fams === null ? <CargaQC enPagina /> : pestana === "familias" ? (<>
         <p className="q-cpfh">Agrupa insumos que se compran juntos o se reemplazan entre sí (por ejemplo, dos marcas de tofu). El mínimo es de la familia completa. Las familias se crean al asignarla en cada insumo, en <a className="q-link" href="/panel/bodega">Stock</a>.</p>
         {!all.length ? <Box><Empty title="Aún no hay familias" text="Asigna una familia a tus insumos (en Stock) para configurar cuándo pedirlos." /></Box> : (
           <Box className="q-cpfam">{all.map((f) => {

@@ -8,6 +8,7 @@ import { Plus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Av, Btn, Empty, Field, Panel, PageHead, Pill, Row, Stats, Toast, V2Styles, fmt, initials, slugify } from "@/components/v2/ui";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Proveedor = {
   id: string; nombre: string; rut: string | null; razonSocial: string | null; telefono: string | null;
   correo: string | null; direccion: string | null; web: string | null;
@@ -122,7 +123,7 @@ export default function ProveedoresV2() {
       <PageHead title="Proveedores" lead="Quiénes te venden. Sus datos se usan para enviarles pedidos y pagarles."
         actions={<Btn kind="pri" onClick={() => setSel("nuevo")}><Plus />Nuevo proveedor</Btn>} />
 
-      {list === null ? <p className="q-note">Cargando…</p> : !list.length ? (
+      {list === null ? <CargaQC enPagina /> : !list.length ? (
         <div className="q-box"><Empty title="Aún no tienes proveedores" text="Agrégalos para enviarles pedidos y saber cuánto les debes." action={<Btn kind="pri" onClick={() => setSel("nuevo")}><Plus />Nuevo proveedor</Btn>} /></div>
       ) : (
         <div className="q-box">

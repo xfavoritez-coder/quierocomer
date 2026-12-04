@@ -12,6 +12,7 @@ import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { Btn, Empty, Panel, Toast, V2Styles, initials } from "@/components/v2/ui";
 import { Arrastrable, Confirmar, EstilosComun, subirImagen, useUrl } from "./comun";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Grupo = { id: string; name: string; slug: string; description: string | null; imageUrl: string | null; position: number; isActive: boolean; categories: { id: string; name: string }[] };
 type Cat = { id: string; name: string; _count?: { dishes: number } };
 type Local = { name: string; logoUrl: string | null; multiMenuEnabled: boolean };
@@ -79,7 +80,7 @@ export default function MultiCarta() {
         <div className="mu-izq">
           {local && <div className={`mu-on${on ? "" : " apag"}`}><span><b>{on ? "Encendida" : "Apagada"}</b><small>{on ? "Al escanear el QR, el cliente elige qué carta ver." : "Al escanear se ve toda la carta junta. Enciéndela para que elijan."}</small></span>
             <button type="button" role="switch" aria-checked={on} aria-label="Multi-carta" className={`q-swb${on ? " on" : ""}`} onClick={() => encender(!on)} /></div>}
-          {!grupos && <div className="q-box mc-mut">Cargando…</div>}
+          {!grupos && <CargaQC enPagina />}
           {grupos && !grupos.length && <Empty title="Todavía no tienes cartas" text="Por ejemplo, «Almuerzo» con el menú del día y «Carta» con todo lo demás." action={<Btn kind="pri" onClick={() => set({ carta: "nueva" }, true)}><Plus />Crear la primera</Btn>} />}
           {!!grupos?.length && <div className="mu-lista">
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDrag}>

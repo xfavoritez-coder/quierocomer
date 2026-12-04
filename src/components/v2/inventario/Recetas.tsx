@@ -10,6 +10,7 @@ import { ChevronRight, Minus, Plus, Search, X } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Empty, PageHead, Panel, Toast, V2Styles, fmt, qty } from "@/components/v2/ui";
 import { UNIDAD_LABEL } from "@/lib/bodega/labels";
+import CargaQC from "@/components/v2/CargaQC";
 import {
   DIAS_PRECIO_VIEJO, IVA, META_MARGEN, convertir, crearCalculadora, lineaPorDefecto, margen, porcionesPosibles, tonoMargen,
   type LineaCalc, type PrepCalc,
@@ -172,7 +173,7 @@ export default function RecetasV2() {
       <PageHead title="Recetas" lead="Lo que lleva cada plato. Al enviarlo a cocina, se descuenta solo de tu bodega."
         actions={pestana === "preparaciones" && estado === "ok" ? <Btn kind="pri" className="rc2-sm" onClick={() => go({ preparacion: "nueva", plato: null, producir: null })}><Plus />Nueva preparación</Btn> : undefined} />
 
-      {estado === "cargando" ? <p className="q-note">Cargando…</p>
+      {estado === "cargando" ? <CargaQC enPagina />
         : estado === "falta-migracion" ? <Box><Empty title="Recetas viene en camino" text={FALTA_MIG} action={<Btn onClick={() => (window.location.href = "/panel/bodega")}>Ir a Stock</Btn>} /></Box>
         : estado === "error" || !data ? <Box><Empty title="No pudimos cargar las recetas" text="Revisa tu conexión e inténtalo de nuevo." action={<Btn onClick={load}>Reintentar</Btn>} /></Box>
         : (<>

@@ -8,6 +8,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Empty, PageHead, Panel, Row, Seg, Stats, Toast, V2Styles, fmt, qty } from "@/components/v2/ui";
 import { CATEGORIA_LABEL, CATEGORIA_ORDER, UNIDAD_LABEL } from "@/lib/bodega/labels";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Insumo = { id: string; nombre: string; categoria: string; familia: string | null; unidadBase: string; stockActual: number; precioConIva: number | null; ultimoPrecio: number | null };
 type ConteoLite = { id: string; fecha: string; tipo: string; contadoPor: string | null; diferencia: number | null; _count: { lineas: number }; conDiferencia: number };
 type ConteoDet = { id: string; fecha: string; tipo: string; contadoPor: string | null; diferencia: number | null; fotoUrl: string | null; lineas: { cantidad: number; stockSistema: number | null; valorizado: number | null; unidad: string; insumo: { id: string; nombre: string } }[] };
@@ -98,7 +99,7 @@ export default function ConteoV2() {
           <div className="q-ctpr"><b>{contados} de {total} contados</b><span className="q-ctpb"><i style={{ width: `${total ? (contados / total) * 100 : 0}%` }} /></span></div>
         </div>
         <PageHead title="Conteo de hoy" lead={ciego ? "Anota lo que ves en la bodega. No te mostramos cuánto debería haber, para que el conteo sea honesto." : "Anota lo que ves en la bodega. Al lado ves lo que dice el sistema."} />
-        {insumos === null ? <p className="q-note">Cargando…</p> : !total ? <Box><Empty title="No hay insumos para contar" text="Agrégalos en Stock." /></Box> : grupos.map(([cat, list]) => (
+        {insumos === null ? <CargaQC enPagina /> : !total ? <Box><Empty title="No hay insumos para contar" text="Agrégalos en Stock." /></Box> : grupos.map(([cat, list]) => (
           <div key={cat}>
             <div className="q-rgh">{CATEGORIA_LABEL[cat] || cat}</div>
             <Box>{list.map((i) => {
@@ -154,7 +155,7 @@ export default function ConteoV2() {
       <V2Styles /><Styles />
       <PageHead title="Conteo físico" lead="Cuenta lo que hay de verdad en bodega. Se corrige el stock y ves dónde se pierde."
         actions={<Btn kind="pri" onClick={() => setPaso("contar")}><Package />{contados ? "Seguir contando" : "Empezar conteo"}</Btn>} />
-      {hist === null ? <p className="q-note">Cargando…</p> : !ult ? (
+      {hist === null ? <CargaQC enPagina /> : !ult ? (
         <Box><Empty title="Aún no has hecho un conteo" text="Contar una vez a la semana te muestra dónde se pierde stock." action={<Btn kind="pri" onClick={() => setPaso("contar")}>Empezar conteo</Btn>} /></Box>
       ) : (<>
         <div className="q-box q-ctlast">

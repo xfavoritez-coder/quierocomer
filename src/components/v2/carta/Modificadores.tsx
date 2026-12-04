@@ -12,6 +12,7 @@ import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { Btn, Empty, Panel, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import { Arrastrable, Buscador, Confirmar, EstilosComun, norm, useCarta, useUrl, type CartaCat, type CartaProd } from "./comun";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Opt = { id: string; name: string; priceAdjustment: number; isHidden?: boolean; position: number; toteatProductId?: string | null };
 type Grp = { id: string; name: string; required: boolean; minSelect: number; maxSelect: number; position: number; showOptionFinalPrice?: boolean; options: Opt[] };
 type Tpl = { id: string; name: string; groups: Grp[]; dishes: { id: string; name: string }[] };
@@ -67,7 +68,7 @@ export default function Modificadores() {
       <div className="mo-bus"><Search /><input value={buscar} placeholder="Buscar modificador u opción…" onChange={(e) => set({ buscar: e.target.value || null })} />
         {buscar && <button type="button" aria-label="Borrar búsqueda" onClick={() => set({ buscar: null })}><X /></button>}</div>
 
-      {!lista && <div className="q-box mc-mut">Cargando…</div>}
+      {!lista && <CargaQC enPagina />}
       {lista && !lista.length && <Empty title="Todavía no tienes modificadores" text="Por ejemplo, «Tamaño» con Normal y Grande (+$2.000), o «Salsas» para elegir hasta 3." action={<Btn kind="pri" onClick={() => set({ modificador: "nuevo" }, true)}><Plus />Crear el primero</Btn>} />}
       {lista && !!lista.length && !filtrados.length && <div className="q-box mc-mut">Ningún modificador u opción coincide con «{buscar}».</div>}
 

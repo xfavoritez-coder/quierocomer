@@ -8,6 +8,7 @@ import { Plus, Clock, Store, Search, X } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Empty, Panel, Toast, V2Styles, fmt } from "@/components/v2/ui";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Tipo = "PERCENTAGE" | "FIXED_AMOUNT" | "FIXED_PRICE";
 type HH = { id: string; name: string; days: number[]; startTime: string; endTime: string; discountType: Tipo; discountValue: number; categoryIds: string[]; dishIds: string[]; channels: string[]; bannerText: string | null; isActive: boolean };
 type Cat = { id: string; name: string };
@@ -90,7 +91,7 @@ export default function HorariosEspeciales() {
         <p className="q-lead">Precios distintos en ciertos días y horas: happy hour, almuerzo, noches temáticas.</p></div>
         <Btn kind="pri" onClick={() => abrir("nuevo")}><Plus />Nuevo horario</Btn></div>
 
-      {!lista && <div className="q-box he-mut">Cargando…</div>}
+      {!lista && <CargaQC enPagina />}
       {lista && !lista.length && <Empty title="Todavía no tienes horarios especiales" text="Por ejemplo, un happy hour de 17 a 20 h con 20% menos en bebidas." action={<Btn kind="pri" onClick={() => abrir("nuevo")}><Plus />Crear el primero</Btn>} />}
       <div className="he-list">{(lista || []).map((h) => { const ya = corriendo(h); return (
         <div key={h.id} className={`he-card${h.isActive ? "" : " off"}`} role="button" tabIndex={0} onClick={() => abrir(h.id)} onKeyDown={(e) => { if (e.key === "Enter") abrir(h.id); }}>

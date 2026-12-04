@@ -9,6 +9,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Empty, Field, Panel, Switch, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import ImportarCarta, { useImportar } from "@/components/v2/carta/ImportarCarta";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Canal = "menu" | "tienda" | "app" | "whatsapp" | "pos" | "uber" | "pedidosya";
 type Estado = "disponible" | "hoy" | "agotado" | "oculto";
 type Prod = { id: string; name: string; foto: string | null; price: number; discountPrice: number | null; categoryId: string; codigo: string | null; updatedAt: string; position: number; tags: string[]; isSpicy: boolean; isGlutenFree: boolean; dishDiet: string; nuevo: boolean; estado: Estado; canales: Record<Canal, boolean>; soloApp?: boolean; canalesSinSoloApp?: Record<Canal, boolean>; precios: { uber: number | null; pedidosya: number | null; app?: number | null } };
@@ -192,7 +193,7 @@ export default function MiCartaV2() {
       </div>
 
       <ImportarCarta open={imp.open} onClose={imp.cerrar} restaurantId={rid || null} productos={prods.length} onDone={(m) => { flash(m); load(); }} />
-      {err ? <Box><Empty title="No pudimos cargar tu carta" text="Puede ser tu conexión. Tus datos están a salvo." action={<Btn kind="pri" onClick={load}>Reintentar</Btn>} /></Box> : !data ? <p className="q-note">Cargando…</p> : (<>
+      {err ? <Box><Empty title="No pudimos cargar tu carta" text="Puede ser tu conexión. Tus datos están a salvo." action={<Btn kind="pri" onClick={load}>Reintentar</Btn>} /></Box> : !data ? <CargaQC enPagina /> : (<>
         <div className="q-fb">
           <label className="q-srch"><Search /><input value={q} placeholder={mob ? "Buscar producto" : "Buscar producto o código"} onChange={(e) => { setQ(e.target.value); setParams({ buscar: e.target.value || null }); }} /></label>
           <label className="q-fsel q-dsk"><span>Estado:</span><select value={estado} onChange={(e) => { setEstado(e.target.value); setF("estado", e.target.value, "todos"); }}><option value="todos">Todos</option><option value="agotados">Agotados</option><option value="ocultos">Ocultos en todos los canales</option></select><ChevronDown /></label>

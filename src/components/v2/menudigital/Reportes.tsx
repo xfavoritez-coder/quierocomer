@@ -18,6 +18,7 @@ import {
 import { Cargando, Exportar, RpStyles, exportarCsv, useParams } from "@/components/v2/reportes/Reportes";
 import { Embudo, RpOtrosStyles } from "@/components/v2/reportes/Pestanas";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Ctx = {
   rid: string; r: Rango; cmp: { from: string; to: string } | null; cmpNombre: string | null; hoy: string; toteat: boolean;
   sp: URLSearchParams; setSp: (p: Record<string, string | null>) => void; ir: (p: string) => void;
@@ -160,7 +161,7 @@ export default function MenuDigitalReportes() {
       )}
       {movil && conComparar && <div className="q-rp-cmpm">{cmpNombre ? `Comparando con ${cmpNombre.toLowerCase()}` : "Sin comparar"}</div>}
 
-      {!ctx ? <p className="q-note">Cargando…</p>
+      {!ctx ? <CargaQC enPagina />
         : pestana === "platos" ? <PlatosTab c={ctx} />
         : pestana === "visitas" ? <VisitasTab c={ctx} />
         : pestana === "visitantes" ? <VisitantesTab c={ctx} />

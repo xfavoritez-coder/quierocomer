@@ -15,6 +15,7 @@ import {
 } from "./comun";
 import { ClientesTab, DeliveryTab, FinanzasTab, LoyaltyTab, MenuTab, MesasTab, ResumenTab, SugerenciasTab, TiendaTab, RpOtrosStyles } from "./Pestanas";
 
+import CargaQC from "@/components/v2/CargaQC";
 export type Ctx = {
   rid: string; r: Rango; cmp: { from: string; to: string } | null; cmpNombre: string | null; canal: Canal | null; canalNombre: string;
   sp: URLSearchParams; setSp: (p: Record<string, string | null>) => void; hoy: string; ir: (p: string) => void; mods: Mods;
@@ -134,7 +135,7 @@ export default function ReportesV2() {
         {movil && (cmpNombre || canal) && <div className="q-rp-cmpm">{cmpNombre ? `Comparando con ${cmpNombre.toLowerCase()}` : "Sin comparar"}{canal ? ` · ${canalNombre}` : ""}</div>}
       </>)}
 
-      {!ctx ? <p className="q-note">Cargando…</p>
+      {!ctx ? <CargaQC enPagina />
         : pestana === "ventas" ? <VentasTab c={ctx} />
         : pestana === "platos" ? <PlatosTab c={ctx} />
         : pestana === "clientes" ? <ClientesTab c={ctx} />

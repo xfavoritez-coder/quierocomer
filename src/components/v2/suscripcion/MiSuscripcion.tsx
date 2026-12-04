@@ -8,6 +8,7 @@ import { Check, Lock, X, FileText } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Field, Panel, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
 
+import CargaQC from "@/components/v2/CargaQC";
 type PlanItem = { id: string; name: string; price: number; features: string[]; categoryId?: string; recommended?: boolean; highlightedFeatures?: string[]; subtitle?: string };
 type SubItem = { itemId: string; itemType: string; categoryId: string | null; status: string; name: string; price: number };
 type SubData = {
@@ -207,7 +208,7 @@ export default function MiSuscripcionV2() {
         <span>{aviso === "ok" ? <><b>¡Pago recibido! Tu plan quedó activo.</b> La boleta te llega al correo.</> : aviso === "pendiente" ? <><b>Tu pago está en revisión.</b> Te avisamos apenas se confirme. No pagues de nuevo.</> : <><b>El pago no se completó.</b> No te cobramos nada. <button type="button" className="q-lnkb" onClick={guardar}>Intentar de nuevo</button></>}</span>
         <button type="button" aria-label="Cerrar aviso" onClick={() => setAviso(null)}><X /></button>
       </div>}
-      {err ? <Box><p className="q-note" style={{ margin: 18 }}>No pudimos cargar tu suscripción. <button type="button" className="q-lnkb" onClick={load}>Reintentar</button></p></Box> : !data ? <p className="q-note">Cargando…</p> : (<>
+      {err ? <Box><p className="q-note" style={{ margin: 18 }}>No pudimos cargar tu suscripción. <button type="button" className="q-lnkb" onClick={load}>Reintentar</button></p></Box> : !data ? <CargaQC enPagina /> : (<>
         {statusCard()}
         <nav className="q-tabs">
           {([["plan", "Tu plan"], ["pagos", "Pagos y boletas"], ["facturacion", "Datos de facturación"]] as [Pestana, string][]).map(([k, l]) => <button type="button" key={k} className={pest === k ? "on" : ""} onClick={() => setPest(k)}>{l}</button>)}

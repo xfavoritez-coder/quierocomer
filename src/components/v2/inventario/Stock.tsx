@@ -12,6 +12,7 @@ import { Box, Btn, Empty, Field, PageHead, Panel, Pill, Seg, Stats, Switch, Toas
 import { CATEGORIA_LABEL, CATEGORIA_ORDER, UNIDADES, UNIDAD_LABEL, UNIDAD_NOMBRE } from "@/lib/bodega/labels";
 import { MERMA_MOTIVOS } from "@/lib/bodega/mermas";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Lote = { id: string; fecha: string; precioUnitario: number; cantidadInicial: number; cantidadRestante: number };
 type Insumo = {
   id: string; nombre: string; categoria: string; unidadBase: string; ultimoPrecio: number | null; rendimiento: number | null;
@@ -124,7 +125,7 @@ export default function StockV2() {
           <Btn kind="pri" onClick={() => (window.location.href = "/panel/bodega/compras/nueva")}><Plus />Registrar compra</Btn>
         </>} />
 
-      {insumos === null ? <p className="q-note">Cargando…</p> : !activos.length && ver !== "inactivos" ? (
+      {insumos === null ? <CargaQC enPagina /> : !activos.length && ver !== "inactivos" ? (
         <Box><Empty title="Aún no hay insumos" text="Agrega tu primer insumo o registra una compra: el stock sube solo."
           action={<Btn kind="pri" onClick={() => setSp({ insumo: "nuevo" })}><Plus />Nuevo insumo</Btn>} /></Box>
       ) : (<>

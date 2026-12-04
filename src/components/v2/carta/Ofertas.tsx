@@ -11,6 +11,7 @@ import { toChileDateStr } from "@/lib/promoDates";
 import { Btn, Empty, Panel, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import { Buscador, Confirmar, DIAS, EstilosComun, diasTxt, subirImagen, useCarta, useUrl, type CartaProd } from "./comun";
 
+import CargaQC from "@/components/v2/CargaQC";
 type PDish = { id: string; name: string; price: number; photos?: string[] };
 type Promo = {
   id: string; restaurantId: string; name: string; description: string | null; status: string; promoType?: string;
@@ -87,7 +88,7 @@ export default function Ofertas() {
       <div className="of-fil">{([["todas", "Todas"], ["activas", "Activas"], ["pausadas", "Pausadas"]] as const).map(([kk, l]) =>
         <button key={kk} type="button" className={ver === kk ? "is-on" : ""} onClick={() => set({ ver: kk === "todas" ? null : kk })}>{l}<small>{cuenta[kk]}</small></button>)}</div>
 
-      {!lista && <div className="q-box mc-mut">Cargando…</div>}
+      {!lista && <CargaQC enPagina />}
       {lista && !lista.length && <Empty title="Todavía no tienes ofertas" text="Por ejemplo, un plato a precio especial los martes, o tu propio flyer de verano." action={<Btn kind="pri" onClick={() => set({ oferta: "nueva" }, true)}><Plus />Crear la primera</Btn>} />}
       {lista && !!lista.length && !filtradas.length && <div className="q-box mc-mut">No hay ofertas {ver === "activas" ? "activas" : "en pausa"}.</div>}
 

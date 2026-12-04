@@ -19,6 +19,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Panel, Toast, V2Styles } from "@/components/v2/ui";
 import { IG_CSS } from "./Integraciones";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Claves = { xir: string | null; xil: string | null; xiu: string | null; tokenFin: string | null; completo: boolean };
 type Info = {
   conectado: boolean; tieneTokenWebhook: boolean; envio: Claves | null; ventas: Claves | null;
@@ -192,7 +193,7 @@ export default function Toteat() {
         </div>
       </div>
       {cargaErr && <p className="q-err">No pudimos cargar el estado de Toteat. Vuelve a intentarlo en un rato.</p>}
-      {!info ? (!cargaErr && <p className="q-lead">Cargando…</p>) : !info.conectado ? (
+      {!info ? (!cargaErr && <CargaQC enPagina />) : !info.conectado ? (
         <Conectar rid={rid!} nombreLocal={nombreLocal} avisar={avisar} listo={async () => { await cargarInfo(); irTab("conexion"); }} />
       ) : (
         <>

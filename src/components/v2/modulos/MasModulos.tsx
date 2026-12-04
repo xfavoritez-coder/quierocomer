@@ -13,6 +13,7 @@ import { useModulos, puedeVerModulos, puedeActivar } from "./useModulos";
 import { Vitrina, VITRINA_CSS } from "./Vitrina";
 import type { Prod } from "./useModulos";
 
+import CargaQC from "@/components/v2/CargaQC";
 const IVA = 0.19;
 const BASE = "/panel/mas-modulos";
 // Tienda online: su tienda real en vista previa (aunque no esté activada), con pedidos de prueba.
@@ -66,7 +67,7 @@ export default function MasModulosV2() {
   const sinPermiso = <div className="q"><V2Styles /><Empty title="Más módulos lo ve el dueño del local" text="Si necesitas algo nuevo, pídeselo al dueño o a un administrador." /></div>;
   if (!ver && !MODS.find((m) => m.slug === slug)?.vitrina) return sinPermiso;
   if (err) return <div className="q"><V2Styles /><Empty title="No pudimos cargar los módulos" action={<Btn onClick={reload}>Reintentar</Btn>} /></div>;
-  if (!sub || !loy) return <div className="q"><V2Styles /><Styles /><p className="q-note">Cargando…</p></div>;
+  if (!sub || !loy) return <div className="q"><V2Styles /><Styles /><CargaQC enPagina /></div>;
 
   const actual = slug ? items.find((it) => it.m.slug === slug) : null;
   if (actual?.m.vitrina && !actual.uso) {

@@ -7,6 +7,7 @@ import { Plus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Av, Box, Btn, Empty, PageHead, Pill, Row, Seg, Stats, V2Styles, fmt, initials } from "@/components/v2/ui";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Compra = { id: string; fecha: string; proveedorId: string | null; proveedorNombre: string | null; documentoTipo: string | null; documentoFolio: string | null; totalDeclarado: number | null; estadoPago: string | null; _count: { lineas: number } };
 type Ver = "todas" | "por-pagar" | "pagadas";
 const DOC: Record<string, string> = { factura: "Factura", boleta: "Boleta", nota_entrega: "Nota de entrega" };
@@ -48,7 +49,7 @@ export default function ComprasV2() {
       <V2Styles />
       <PageHead title="Compras" lead="Lo que le compras a tus proveedores. Al registrarla, el stock sube solo."
         actions={<Btn kind="pri" onClick={() => (window.location.href = "/panel/bodega/compras/nueva")}><Plus />Registrar compra</Btn>} />
-      {list === null ? <p className="q-note">Cargando…</p> : !all.length ? (
+      {list === null ? <CargaQC enPagina /> : !all.length ? (
         <Box><Empty title="Aún no hay compras" text="Registra tu primera compra con la factura o boleta: el stock sube solo." action={<Btn kind="pri" onClick={() => (window.location.href = "/panel/bodega/compras/nueva")}><Plus />Registrar compra</Btn>} /></Box>
       ) : (<>
         <Stats items={[

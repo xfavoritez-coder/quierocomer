@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Field, Panel, Toast, V2Styles } from "@/components/v2/ui";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Dia = { open: boolean; from: string; to: string };
 type Dias = Record<string, Dia>;
 type Canal = "tienda" | "whatsapp";
@@ -269,7 +270,7 @@ export default function Horarios() {
       <h1 style={{ margin: "0 0 4px" }}>Horarios</h1>
       <p className="q-lead" style={{ margin: "0 0 16px", maxWidth: 640 }}>Un solo horario del local para todos los canales. Cada canal puede tener su propio horario si lo necesita.</p>
 
-      {!cargado || !local || !canalDias ? <p className="q-lead">Cargando…</p> : (
+      {!cargado || !local || !canalDias ? <CargaQC enPagina /> : (
         <>
           <div className="q-box hr-b">
             <div className="q-eb">Horario del local</div>

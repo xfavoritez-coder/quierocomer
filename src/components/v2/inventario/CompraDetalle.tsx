@@ -13,6 +13,7 @@ import ComprasV2 from "@/components/v2/inventario/Compras";
 import { CompraStyles, DatosForm, FotoBox, METODO, cuerpoCompra, docLabel, metodoLabel, useProveedores, type DatosCompra } from "@/components/v2/inventario/CompraNueva";
 import { CATEGORIA_LABEL, CATEGORIA_ORDER, UNIDADES, UNIDAD_LABEL, UNIDAD_NOMBRE } from "@/lib/bodega/labels";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Compra = {
   id: string; fecha: string; fechaSolicitud: string | null; proveedorId: string | null; proveedorNombre: string | null;
   documentoTipo: string | null; documentoFolio: string | null; totalDeclarado: number | null; metodoPago: string | null;
@@ -119,7 +120,7 @@ export default function CompraDetalleV2({ params }: { params: Promise<{ id: stri
 
   const lineaActual = lineaSel && lineaSel !== "nueva" ? (lineas || []).find((l) => l.id === lineaSel) || null : null;
 
-  const body = c === undefined ? <p className="q-note" style={{ marginTop: 16 }}>Cargando…</p> : c === null ? <p className="q-note" style={{ marginTop: 16 }}>No se encontró la compra.</p> : editar && d ? (
+  const body = c === undefined ? <CargaQC enPagina /> : c === null ? <p className="q-note" style={{ marginTop: 16 }}>No se encontró la compra.</p> : editar && d ? (
     <>
       {err && <div className="q-err" style={{ marginTop: 16 }}>{err}</div>}
       <div className="q-sec"><FotoBox url={d.fotoUrl} onUrl={(x) => setD({ ...d, fotoUrl: x })} titulo="Foto de la factura" texto="Boleta, factura o nota de entrega." onErr={say} /></div>

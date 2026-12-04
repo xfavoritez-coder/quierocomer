@@ -2,6 +2,7 @@
 import { ListChecks } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 
+import CargaQC from "@/components/v2/CargaQC";
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
 
@@ -17,9 +18,7 @@ export default function CentroPedidosLayout({ children }: { children: React.Reac
 
   if (!session || session.loading) {
     return (
-      <div style={{ padding: 40, textAlign: "center", fontFamily: FB, color: "var(--adm-text3)" }}>
-        Cargando…
-      </div>
+      <CargaQC enPagina />
     );
   }
 

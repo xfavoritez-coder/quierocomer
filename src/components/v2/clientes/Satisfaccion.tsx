@@ -12,6 +12,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Panel, Toast, V2Styles } from "@/components/v2/ui";
 import { CrmStyles, Franja, Interruptor, Kpis, SNum, Seg, Stars, cuando, n1, useUrl } from "./crm";
 
+import CargaQC from "@/components/v2/CargaQC";
 type Resp = {
   id: string; nombre: string; nota: number | null; promedio: number | null; comentario: string | null; fecha: string; sucursal: string;
   notas: { id: string; texto: string; v: number | null }[]; pedido: { numero: number | null; items: string; tipo: string } | null;
@@ -65,7 +66,7 @@ export default function SatisfaccionV2() {
         <p>Qué opinan tus clientes de sus pedidos y de tu local.</p>
       </div>
       {err && <div className="cr-err">{err} <button className="cr-lnk" onClick={load}>Reintentar</button></div>}
-      {!datos ? (!err && <div className="cr-box cr-mu">Cargando…</div>) : (<>
+      {!datos ? (!err && <CargaQC enPagina />) : (<>
         <div className="cr-tabs" role="tablist">
           <button role="tab" aria-selected={pestana === "encuesta"} className={pestana === "encuesta" ? "is-on" : ""} onClick={() => setSp({ pestana: null })}>
             Encuesta de pedidos <span className="cn">{datos.kpis.total.toLocaleString("es-CL")}</span>
