@@ -42,6 +42,12 @@ function orderColor(stage: string, ageM: number): string {
   return GREEN;
 }
 
+// Etapa operativa del pedido → bucket del filtro. Lo que no está listo ni en reparto
+// (preparing, new, recién entrado…) cae en "en preparación".
+function stageKey(s: string): "preparing" | "ready" | "out_for_delivery" {
+  return s === "out_for_delivery" ? "out_for_delivery" : s === "ready" ? "ready" : "preparing";
+}
+
 const clp = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
 
 function agoLabel(iso: string | null): { text: string; stale: boolean; none: boolean } {
@@ -125,7 +131,7 @@ export default function SeguimientoPage() {
   const [local, setLocal] = useState<Local | null>(null);
   const [loading, setLoading] = useState(true);
   const [live, setLive] = useState(false);
-  const [filtro, setFiltro] = useState<"todos" | "preparing" | "ready" | "out_for_delivery">("out_for_delivery");
+  const [filtro, setFiltro] = useState<"todos" | "preparing" | "ready" | "out_for_delivery">("todos");
   const [, force] = useState(0); // re-render para refrescar los "hace Xs"
 
   const mapRef = useRef<any>(null);
@@ -220,7 +226,8 @@ export default function SeguimientoPage() {
       } else { localMarkerRef.current.setLatLng([local.lat, local.lng]); }
     }
 
-    // Numeración por antigüedad: el pedido más antiguo es el #1.
+    // Numeración por antigüedad: el pedido más antiguo es el #1 (sobre TODOS, para que
+    // el número de cada pedido no cambie al filtrar).
     const numById = new Map<string, number>();
     orders
       .filter((o) => o.isDelivery && o.destLat != null && o.destLng != null)
@@ -228,7 +235,10 @@ export default function SeguimientoPage() {
       .sort((a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime())
       .forEach((o, i) => numById.set(o.id, i + 1));
 
-    for (const o of orders) {
+    // El filtro de la lista también filtra el mapa: solo se pintan los pedidos de la etapa.
+    const vis = filtro === "todos" ? orders : orders.filter((o) => stageKey(o.opsStage) === filtro);
+
+    for (const o of vis) {
       seen.add(o.id);
       const m = markersRef.current[o.id] || (markersRef.current[o.id] = {});
       const brand = courierBrand(o.courierName);
@@ -268,10 +278,10 @@ export default function SeguimientoPage() {
     for (const id of Object.keys(markersRef.current)) {
       if (!seen.has(id)) { const m = markersRef.current[id]; if (m.driver) map.removeLayer(m.driver); if (m.dest) map.removeLayer(m.dest); delete markersRef.current[id]; }
     }
-    // Ajusta el encuadre solo cuando cambia el conjunto de pedidos (no en cada ping).
-    const ids = (local ? "L," : "") + orders.map((o) => o.id).sort().join(",");
+    // Ajusta el encuadre cuando cambia el conjunto visible (incluye el filtro), no en cada ping.
+    const ids = (local ? "L," : "") + filtro + ":" + vis.map((o) => o.id).sort().join(",");
     if (ids !== prevIdsRef.current && pts.length) { map.fitBounds(pts, { padding: [50, 50], maxZoom: 15 }); prevIdsRef.current = ids; }
-  }, [orders, local, leafletReady]);
+  }, [orders, local, leafletReady, filtro]);
 
   const focusOrder = (o: Delivery) => {
     const map = mapRef.current;
@@ -282,27 +292,24 @@ export default function SeguimientoPage() {
     const map = mapRef.current;
     const pts: [number, number][] = [];
     if (local) pts.push([local.lat, local.lng]);
-    for (const o of orders) { if (o.driverLat != null && o.driverLng != null) pts.push([o.driverLat, o.driverLng]); if (o.isDelivery && o.destLat != null && o.destLng != null) pts.push([o.destLat, o.destLng]); }
+    const vis = filtro === "todos" ? orders : orders.filter((o) => stageKey(o.opsStage) === filtro);
+    for (const o of vis) { if (o.driverLat != null && o.driverLng != null) pts.push([o.driverLat, o.driverLng]); if (o.isDelivery && o.destLat != null && o.destLng != null) pts.push([o.destLat, o.destLng]); }
     if (map && pts.length) map.fitBounds(pts, { padding: [50, 50], maxZoom: 15 });
   };
 
-  // Etapa operativa del pedido → bucket del filtro. Lo que no está listo ni en reparto
-  // (preparing, new, recién entrado…) cae en "en preparación".
-  const stageKey = (s: string): "preparing" | "ready" | "out_for_delivery" =>
-    s === "out_for_delivery" ? "out_for_delivery" : s === "ready" ? "ready" : "preparing";
-  const STAGE_META: Record<"preparing" | "ready" | "out_for_delivery", { label: string; short: string; emoji: string; color: string }> = {
-    preparing: { label: "En preparación", short: "En preparación", emoji: "👨‍🍳", color: YELLOW },
-    ready: { label: "Listo para entregar", short: "Listo", emoji: "📦", color: BLUE },
-    out_for_delivery: { label: "En reparto", short: "En reparto", emoji: "🛵", color: GREEN },
+  const STAGE_META: Record<"preparing" | "ready" | "out_for_delivery", { short: string; color: string }> = {
+    preparing: { short: "En preparación", color: YELLOW },
+    ready: { short: "Listo", color: BLUE },
+    out_for_delivery: { short: "En reparto", color: GREEN },
   };
   const counts = { todos: orders.length, preparing: 0, ready: 0, out_for_delivery: 0 };
   for (const o of orders) counts[stageKey(o.opsStage)]++;
   const lista = filtro === "todos" ? orders : orders.filter((o) => stageKey(o.opsStage) === filtro);
   const FILTROS: { key: typeof filtro; label: string; n: number }[] = [
-    { key: "out_for_delivery", label: "🛵 En reparto", n: counts.out_for_delivery },
-    { key: "preparing", label: "👨‍🍳 En preparación", n: counts.preparing },
-    { key: "ready", label: "📦 Listo", n: counts.ready },
     { key: "todos", label: "Todos", n: counts.todos },
+    { key: "out_for_delivery", label: "En reparto", n: counts.out_for_delivery },
+    { key: "ready", label: "Listo", n: counts.ready },
+    { key: "preparing", label: "Preparación", n: counts.preparing },
   ];
 
   return (
@@ -338,17 +345,16 @@ export default function SeguimientoPage() {
       <div style={{ display: "flex", gap: 16, alignItems: "flex-start", flexWrap: "wrap" }}>
         {/* Lista de repartos */}
         <div style={{ width: 340, flexShrink: 0, minWidth: 280, flex: "1 1 300px", maxWidth: 380, display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "0 2px", flexWrap: "wrap" }}>
+          <div role="tablist" aria-label="Filtrar pedidos por etapa" style={{ display: "flex", gap: 3, padding: 4, borderRadius: 12, background: "var(--adm-hover)", border: "1px solid var(--adm-card-border)" }}>
             {FILTROS.map((f) => {
               const on = filtro === f.key;
               return (
-                <button key={f.key} onClick={() => setFiltro(f.key)} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 11px", borderRadius: 999, border: `1px solid ${on ? "var(--adm-text)" : "var(--adm-card-border)"}`, background: on ? "var(--adm-text)" : "transparent", color: on ? "var(--adm-card)" : "var(--adm-text2)", fontFamily: F, fontSize: "0.76rem", fontWeight: 700, cursor: "pointer" }}>
+                <button key={f.key} role="tab" aria-selected={on} onClick={() => setFiltro(f.key)} style={{ flex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, padding: "7px 6px", borderRadius: 9, border: "none", background: on ? "var(--adm-card)" : "transparent", color: on ? "var(--adm-text)" : "var(--adm-text3)", boxShadow: on ? "0 1px 3px rgba(0,0,0,.14)" : "none", fontFamily: F, fontSize: "0.76rem", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap", transition: "background .15s, color .15s" }}>
                   {f.label}
-                  <span style={{ fontFamily: FB, fontSize: "0.68rem", fontWeight: 800, color: on ? "inherit" : "var(--adm-text3)", background: on ? "rgba(128,128,128,.25)" : "var(--adm-hover)", borderRadius: 999, padding: "1px 7px", minWidth: 18, textAlign: "center" }}>{f.n}</span>
+                  <span style={{ fontFamily: FB, fontSize: "0.68rem", fontWeight: 800, color: on ? "var(--adm-text2)" : "var(--adm-text3)", background: on ? "var(--adm-hover)" : "transparent", borderRadius: 999, padding: on ? "1px 6px" : "1px 2px", minWidth: 16, textAlign: "center" }}>{f.n}</span>
                 </button>
               );
             })}
-            <button onClick={fitAll} title="Ver todo en el mapa" style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 5, padding: "6px 9px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}><Crosshair size={13} /> Ver todo</button>
           </div>
 
           {loading ? (
@@ -380,8 +386,8 @@ export default function SeguimientoPage() {
                         <Bike size={12} /> {brand ? `${o.courierName}${o.driverName ? ` · ${o.driverName}` : ""}` : (o.driverName || o.courierName)}
                       </span>
                     ) : (
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontFamily: F, fontSize: "0.8rem", fontWeight: 800, color: sm.color, background: `${sm.color}1a`, borderRadius: 7, padding: "3px 8px" }}>
-                        {sm.emoji} {sm.short}
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: F, fontSize: "0.8rem", fontWeight: 800, color: sm.color, background: `${sm.color}1a`, borderRadius: 7, padding: "3px 9px" }}>
+                        <span style={{ width: 7, height: 7, borderRadius: "50%", background: sm.color, flexShrink: 0 }} /> {sm.short}
                       </span>
                     )}
                     {enRuta ? (
@@ -409,7 +415,10 @@ export default function SeguimientoPage() {
 
         {/* Mapa */}
         <div style={{ flex: "2 1 420px", minWidth: 300, position: "sticky", top: 8 }}>
-          <div id="track-map" style={{ height: "72vh", minHeight: 380, borderRadius: 16, overflow: "hidden", border: "1px solid var(--adm-card-border)", background: "var(--adm-hover)" }} />
+          <div style={{ position: "relative" }}>
+            <div id="track-map" style={{ height: "72vh", minHeight: 380, borderRadius: 16, overflow: "hidden", border: "1px solid var(--adm-card-border)", background: "var(--adm-hover)" }} />
+            <button onClick={fitAll} title="Centrar todo en el mapa" style={{ position: "absolute", top: 10, right: 10, zIndex: 500, display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 11px", borderRadius: 9, border: "1px solid var(--adm-card-border)", background: "var(--adm-card)", color: "var(--adm-text2)", fontFamily: F, fontSize: "0.74rem", fontWeight: 700, cursor: "pointer", boxShadow: "0 1px 4px rgba(0,0,0,.12)" }}><Crosshair size={13} /> Ver todo</button>
+          </div>
         </div>
       </div>
     </div>
