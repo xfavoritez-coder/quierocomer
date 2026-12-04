@@ -192,7 +192,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
     ]) },
     { sec: "Gestión", groups: clean([
       // Mermas es nueva (004 · v61): solo existe en el menú nuevo, después de Conteo físico.
-      g("inventario", "Inventario", Package, items(by["bodega"]).flatMap((i) => i.href === `${base}/bodega` ? [i, { label: "Recetas", href: `${base}/bodega/recetas` }] : i.href === `${base}/bodega/conteo` ? [i, { label: "Mermas", href: `${base}/bodega/mermas` }] : [i])),
+      // «Bodega» (dueño, dic 2026): el clic abre la bodega (stock) y debajo van sus partes.
+      g("inventario", "Bodega", Package, items(by["bodega"]).flatMap((i) => i.href === `${base}/bodega` ? [i, { label: "Recetas", href: `${base}/bodega/recetas` }] : i.href === `${base}/bodega/conteo` ? [i, { label: "Mermas", href: `${base}/bodega/mermas` }] : [i]), undefined, true),
       g("finanzas", "Finanzas", TrendingUp, items(by["administracion"])),
       g("masmod", "Más módulos", Plus, masModulos ? [{ label: "Más módulos", href: `${base}/mas-modulos` }] : []),
     ]) },
@@ -486,8 +487,18 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     const Icon = gr.icon;
     const single = gr.items.length === 1;
     const isOn = activeGroup?.id === gr.id;
+    // Estilo Notion (dueño, dic 2026): a la izquierda va el ícono; al pasar el mouse se cambia por una flecha
+    // (en celular la flecha está siempre, antes del ícono). La flecha solo abre o cierra las subsecciones;
+    // el nombre abre la pantalla principal del grupo (main) o, si no tiene, abre o cierra igual que la flecha.
+    const isOpen = open.has(gr.id);
+    const lead = (
+      <span className="v2-lead" role="button" tabIndex={-1} aria-label={`${isOpen ? "Cerrar" : "Abrir"} ${gr.label}`} title={`${isOpen ? "Cerrar" : "Abrir"} ${gr.label}`}
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggle(gr.id); }}>
+        <Icon className="i v2-li" /><ChevronRight className="v2-tw" />
+      </span>
+    );
     if (gr.main) {
-      // Punto de venta: el grupo lleva al tablero; su submenú se ve mientras se está dentro.
+      // Punto de venta, Mi carta, Clientes, Bodega, Configuración: el nombre lleva a su pantalla y abre sus subsecciones.
       const [it, ...subs] = gr.items;
       const badge = gr.id === "pos" && posBadge > 0 ? String(posBadge) : gr.badge;
       // Minutos de Delivery y Retiro en una segunda línea bajo «Tiempos de entrega» (antes «50 · 35 min» al lado,
@@ -497,10 +508,11 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
         : "";
       return (
         <>
-          <Link data-tour={gr.id} className={`v2-it${activeHref === it.href ? " on" : isOn ? " grp-on" : ""}`} href={it.href}>
-            <Icon className="i" /><span>{gr.label}</span>{badge && <span className="v2-bd">{badge}</span>}
+          <Link data-tour={gr.id} className={`v2-it v2-nt${subs.length ? " v2-has" : ""}${activeHref === it.href ? " on" : isOn ? " grp-on" : ""}${isOpen && subs.length ? " open" : ""}`} href={it.href}
+            onClick={() => { if (subs.length) setOpen((o) => new Set(o).add(gr.id)); }}>
+            {subs.length ? lead : <Icon className="i" />}<span>{gr.label}</span>{badge && <span className="v2-bd">{badge}</span>}
           </Link>
-          {isOn && subs.length > 0 && (
+          {isOpen && subs.length > 0 && (
             <div className="v2-sub">
               {subs.map((s) => (
                 <Link key={s.href} className={`v2-it${s.href === activeHref ? " on" : ""}`} href={s.href}>
@@ -522,11 +534,10 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
         ? <a data-tour={gr.id} className={cls} href={it.href} target="_blank" rel="noopener noreferrer"><Icon className="i" /><span>{gr.label}</span><ExternalLink className="lk" /></a>
         : <Link data-tour={gr.id} className={cls} href={it.href}><Icon className="i" /><span>{gr.label}</span></Link>;
     }
-    const isOpen = open.has(gr.id);
     return (
       <>
-        <button data-tour={gr.id} className={`v2-it${isOn ? " grp-on" : ""}${isOpen ? " open" : ""}`} onClick={() => toggle(gr.id)} aria-expanded={isOpen}>
-          <Icon className="i" /><span>{gr.label}</span><ChevronRight className="chev" />
+        <button data-tour={gr.id} className={`v2-it v2-nt v2-has${isOn ? " grp-on" : ""}${isOpen ? " open" : ""}`} onClick={() => toggle(gr.id)} aria-expanded={isOpen}>
+          {lead}<span>{gr.label}</span>
         </button>
         {isOpen && (
           <div className="v2-sub">
@@ -793,13 +804,19 @@ const CSS = `
 .v2-bottom{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);margin-bottom:0}
 .v2-it{display:flex;align-items:center;gap:10px;width:100%;padding:7px 9px;border-radius:8px;color:var(--ink2)!important;font-weight:500;text-align:left;position:relative;white-space:nowrap;font-size:14px}
 .v2-it:hover{background:var(--hover);color:var(--ink)!important}
-.v2-it.on{background:#FFF4DE;color:var(--ink)!important;font-weight:600}
-.v2-it.on .i{color:#B9740A}
+.v2-it.on{background:var(--amber-tint);color:var(--ink)!important;font-weight:600}
+.v2-it.on .i{color:var(--amber-ink)}
 .v2-it.grp-on{color:var(--ink)!important;font-weight:600}
+.v2-lead{position:relative;flex:none;width:25px;height:25px;margin:-4px;border-radius:6px;display:grid;place-items:center;cursor:pointer}
+.v2-lead>svg{position:absolute;inset:0;margin:auto;transition:opacity .1s,transform .15s}
+.v2-lead .v2-tw{width:15px!important;height:15px!important;color:var(--ink3);opacity:0}
+.v2-it.open .v2-lead .v2-tw{transform:rotate(90deg)}
+.v2-lead:hover{background:rgba(0,0,0,.06)}
+.v2-nt.v2-has:hover .v2-lead .v2-li{opacity:0}.v2-nt.v2-has:hover .v2-lead .v2-tw{opacity:1}
 .v2-it .chev{margin-left:auto;width:14px;height:14px;transition:transform .15s;color:var(--mute)}
 .v2-it.open .chev{transform:rotate(90deg)}
 .v2-it .lk{margin-left:auto;width:14px;height:14px;color:var(--mute)}
-.v2-itw{position:relative}.v2-itw>.v2-it>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;padding-right:30px}
+.v2-itw{position:relative}.v2-itw>.v2-it>span:not(.v2-lead){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;padding-right:30px}
 .v2-ext{position:absolute;right:28px;top:4px;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--mute)!important}
 .v2-itw.sg .v2-ext{right:4px}
 .v2-ext:hover{background:#ECEAE5;color:var(--ink)!important}.v2-ext svg{width:14px;height:14px}
@@ -847,6 +864,13 @@ const CSS = `
 .v2-cmd-r.on{background:#FFF4DE;color:var(--ink)!important}
 .v2-cmd-e{padding:14px 12px;color:var(--mute);margin:0}
 @media(max-width:900px){
+ .v2-nt.v2-has{padding-left:4px}
+ .v2-lead{width:auto;height:auto;margin:-4px 0;display:flex;align-items:center;gap:7px;padding:4px 2px 4px 5px}
+ .v2-lead>svg{position:static;margin:0}
+ .v2-lead .v2-tw{opacity:1;order:-1}
+ .v2-nt.v2-has:hover .v2-lead .v2-li{opacity:1}
+ .v2-blk>.v2-it:not(.v2-has):not(.v2-sec),.v2-blk>.v2-itw>.v2-it:not(.v2-has){padding-left:31px}
+ .v2-sub{margin-left:35px}
  .v2-side{position:fixed;left:0;top:0;bottom:0;height:auto;width:272px;transform:translateX(-102%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.2)}
  .v2-side.mob{transform:none}
  .v2-x{display:block}

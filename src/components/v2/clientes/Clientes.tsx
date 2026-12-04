@@ -165,7 +165,7 @@ export default function ClientesV2() {
     if (!rid) return;
     setErr(null);
     fetch(`/api/panel/clientes-v2?restaurantId=${rid}${fresh ? "&fresh=1" : ""}`)
-      .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || "Error"); setDatos(d); })
+      .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || "Error"); setDatos({ modulos: [], clientes: [], anonimos: [], totalAnonimos: 0, ...d }); })
       .catch((e) => { setErr(e.message || "No se pudieron cargar los clientes"); setDatos({ modulos: [], clientes: [], anonimos: [], totalAnonimos: 0 }); });
   }, [rid, isDemo]);
   useEffect(() => { load(); }, [load]);

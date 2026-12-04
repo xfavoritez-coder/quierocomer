@@ -29,7 +29,7 @@ export default function ConfiguracionV2() {
   return (
     <div className="q">
       <V2Styles />
-      <PageHead title="Configuración de Inventario" lead="Cómo se muestran los precios, cómo entra el stock y cuándo contar." />
+      <PageHead title="Configuración de Bodega" lead="Cómo se muestran los precios, cómo entra el stock y cuándo contar." />
       {!cfg ? <p className="q-note">Cargando…</p> : (<>
         <Box title="Precios"><Switch on={cfg.mostrarPreciosConIva} onChange={(v) => save({ mostrarPreciosConIva: v })} label="Mostrar precios con IVA" hint="En Stock, Recetas y Compras. Los márgenes siempre se calculan sin IVA." /></Box>
         <Box title="Stock"><Switch on={cfg.ingresoManualEnabled} onChange={(v) => save({ ingresoManualEnabled: v })} label="Permitir ingreso manual" hint="Si lo apagas, el botón «+ Ingreso» del insumo se oculta y el stock solo entra con Compras. Los retiros y mermas siguen disponibles." /></Box>

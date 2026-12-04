@@ -402,12 +402,12 @@ export function FinanzasTab({ c }: { c: Ctx }) {
       { label: "Te queda", value: "—", sub: "falta costos y gastos" },
     ]} /></div>
     <Caja t="De lo que vendiste, ¿cuánto te queda?">
-      <SinDatos t="Todavía no podemos calcularlo" txt="Para restar ingredientes, gastos del local y comisiones necesitamos las recetas con costo (Inventario), los gastos (Finanzas) y las comisiones de apps y tarjetas. No mostramos números inventados." accion={<div className="q-rp-acts"><Link className="q-btn q-ghost" href="/panel/bodega">Ir a Inventario</Link></div>} />
+      <SinDatos t="Todavía no podemos calcularlo" txt="Para restar ingredientes, gastos del local y comisiones necesitamos las recetas con costo (Bodega), los gastos (Finanzas) y las comisiones de apps y tarjetas. No mostramos números inventados." accion={<div className="q-rp-acts"><Link className="q-btn q-ghost" href="/panel/bodega">Ir a Inventario</Link></div>} />
     </Caja>
     <div className="q-rp-g2">
       <Caja t="Tarjetas: lo vendido vs lo depositado"><SinDatos t="Sin conciliación" txt="Aparece cuando Finanzas tenga los depósitos de Transbank conectados." /></Caja>
       <Caja t="Compras vs ventas">
-        {compras == null ? <SinDatos t="Sin compras registradas" txt={bodega ? "Cargando compras…" : "Activa Inventario para registrar compras a proveedores."} /> : (
+        {compras == null ? <SinDatos t="Sin compras registradas" txt={bodega ? "Cargando compras…" : "Activa Bodega para registrar compras a proveedores."} /> : (
           <div className="q-rp-kv">
             <div><span><b>Compraste a proveedores</b><small>{c.r.fechas}</small></span><strong>{fmt(compras)}</strong></div>
             <div><span><b>Vendiste</b><small>{c.r.fechas}</small></span><strong>{fmt(data.actual.ventas)}</strong></div>

@@ -60,7 +60,7 @@ export const SECTORES: Sector[] = [
     ["rep.saldo", "Saldo para delivery", "Lo que se le debe a cada uno", "ve", ["Pagar"]], ["rep.rpt", "Reportes motoristas", "", "v"]], especiales: [] },
   { id: "rpt", nombre: "Reportes", filas: [["rpt.rpt", "Reportes", "Ventas, platos, clientes, delivery, mesas…", "v"], ["rpt.sug", "Sugerencias", "", "v"]],
     especiales: [["rpt.montos", "Ver montos de venta", "Si no, ve solo cantidades", true], ["rpt.export", "Exportar reportes", "", false]] },
-  { id: "inv", nombre: "Inventario", filas: [["inv.stock", "Stock", "", "ve", ["Ajustar"]], ["inv.rec", "Recetas y costos", "", "ved"], ["inv.comp", "Compras", "Boletas y facturas de proveedores", "ved"]], especiales: [] },
+  { id: "inv", nombre: "Bodega", filas: [["inv.stock", "Stock", "", "ve", ["Ajustar"]], ["inv.rec", "Recetas y costos", "", "ved"], ["inv.comp", "Compras", "Boletas y facturas de proveedores", "ved"]], especiales: [] },
   { id: "fin", nombre: "Finanzas", filas: [["fin.fin", "Finanzas", "Flujo de caja, gastos y conciliación", "ved"]], especiales: [] },
   { id: "cfg", nombre: "Configuración", filas: [
     ["cfg.datos", "Datos del restaurante", "Nombre, dirección, logo", "ve"], ["cfg.hor", "Horarios", "", "ve"], ["cfg.suc", "Sucursales y marcas", "", "ved"],

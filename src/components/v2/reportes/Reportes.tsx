@@ -328,7 +328,7 @@ function PlatosTab({ c }: { c: Ctx }) {
         </table></div>
       </>)}
     </Caja>
-    <p className="q-rp-nota">El margen aparece cuando cada plato tenga su receta con costo en <b>Inventario</b>. «Se piden» = de cada 100 que lo abren en el menú digital, cuántos se venden.{filas.length > 100 ? ` Se muestran los 100 primeros de ${filas.length}.` : ""}</p>
+    <p className="q-rp-nota">El margen aparece cuando cada plato tenga su receta con costo en <b>Bodega</b>. «Se piden» = de cada 100 que lo abren en el menú digital, cuántos se venden.{filas.length > 100 ? ` Se muestran los 100 primeros de ${filas.length}.` : ""}</p>
   </>);
 }
 

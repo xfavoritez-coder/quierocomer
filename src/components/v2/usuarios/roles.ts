@@ -17,7 +17,7 @@ export const ROL: Record<RolId, { nombre: string; plural: string; color: string;
 export const MENU_SECCIONES: [string, string][] = [
   ["dashboard", "Inicio"], ["mi-carta", "Mi carta"], ["pos", "Punto de venta"], ["centro-pedidos", "Centro de pedidos"],
   ["loyalty", "Loyalty"], ["ecommerce", "Tienda online"], ["carta", "Menú digital"], ["ordering", "Pedidos WhatsApp"],
-  ["app", "App"], ["motoristas", "Repartidores"], ["valoraciones", "Satisfacción y reseñas"], ["bodega", "Inventario"],
+  ["app", "App"], ["motoristas", "Repartidores"], ["valoraciones", "Satisfacción y reseñas"], ["bodega", "Bodega"],
   ["config", "Configuración"], ["subscription", "Mi suscripción"], ["support", "Soporte"],
 ];
 export const POS_SECCIONES: [string, string][] = [
@@ -39,7 +39,7 @@ export const PRESET: Record<Exclude<RolId, "duena">, Permisos> = {
 // Lo que se muestra como resumen «Qué puede ver».
 export const RESUMEN: Record<RolId, string[]> = {
   duena: ["Todo"],
-  admin: ["Inicio", "Mi carta", "Reportes", "Punto de venta", "Clientes", "Canales de venta", "Inventario", "Finanzas", "Configuración"],
+  admin: ["Inicio", "Mi carta", "Reportes", "Punto de venta", "Clientes", "Canales de venta", "Bodega", "Finanzas", "Configuración"],
   cajero: ["Inicio", "Punto de venta", "Caja y turnos", "Clientes", "Loyalty", "Pedidos online"],
   garzon: ["Punto de venta › Mesas"],
   cocina: ["Cocina (KDS)"],
