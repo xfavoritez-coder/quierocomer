@@ -13,7 +13,9 @@ import { clp } from "@/lib/ecommerce/format";
 import { isValidPhoneCL, PHONE_CL_ERROR } from "@/lib/ecommerce/phoneCL";
 import StoreLink from "./StoreLink";
 import { trackCouponAttempt } from "@/lib/ecommerce/storeAnalytics";
-import { getGuestId } from "@/lib/guestId";
+import { getGuestId, getOtrosGuestIds } from "@/lib/guestId";
+import { consentimientoDe } from "@/lib/consentimiento";
+import AvisoConsentimiento from "@/components/consentimiento/AvisoConsentimiento";
 import { trackCheckoutStart, trackCheckoutAbandon, trackOrderPlaced } from "@/lib/ecommerce/storeAnalytics";
 
 // Cupón aplicado: guardamos sus parámetros para recalcular el descuento en vivo
@@ -79,6 +81,7 @@ export default function CheckoutForm({ tenant, basePath }: { tenant: StoreTenant
   const [otpMsg, setOtpMsg] = useState<string | null>(null);
   const [payment, setPayment] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [marketing, setMarketing] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
   const [paymentFailed, setPaymentFailed] = useState(false);
   const searchParams = useSearchParams();
@@ -429,6 +432,8 @@ export default function CheckoutForm({ tenant, basePath }: { tenant: StoreTenant
           scheduledFor: scheduleMode === "scheduled" && scheduledIso ? scheduledIso : null,
           fromApp: isInApp(),
           guestId: getGuestId(),
+          guestIdsOtros: getOtrosGuestIds(),
+          consentimiento: consentimientoDe(marketing),
           confirmDuplicate: confirmDuplicate || undefined,
         }),
       });
@@ -831,6 +836,9 @@ export default function CheckoutForm({ tenant, basePath }: { tenant: StoreTenant
           {belowMin && (
             <p className="text-center text-xs font-semibold text-red-500">Monto mínimo para pedir: {clp(minReq!)}</p>
           )}
+
+          <AvisoConsentimiento local={tenant.name} canal="tienda" marketing={marketing} onMarketing={setMarketing} accent={primaryColor}
+            style={{ color: "#57534E", padding: "0 4px" }} />
 
           <button
             onClick={() => placeOrder()}

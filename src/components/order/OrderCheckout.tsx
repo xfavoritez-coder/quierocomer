@@ -2,6 +2,9 @@
 import { useState } from "react";
 import { X, ChevronLeft, MessageCircle, MapPin, Clock, AlertTriangle, Package, Truck, Banknote, CreditCard, ArrowLeftRight, CheckCircle2 } from "lucide-react";
 import { useCart } from "./OrderCartContext";
+import { getGuestId, getOtrosGuestIds } from "@/lib/guestId";
+import { consentimientoDe } from "@/lib/consentimiento";
+import AvisoConsentimiento from "@/components/consentimiento/AvisoConsentimiento";
 
 const F = "var(--font-display, 'Inter', sans-serif)";
 const FB = "var(--font-body, 'Inter', sans-serif)";
@@ -174,6 +177,7 @@ export default function OrderCheckout({ restaurantName, restaurantSlug, ordering
   );
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [marketing, setMarketing] = useState(false);
   const belowMin = orderType === "DELIVERY" && minAmount != null && total < minAmount;
   const phoneDigits = clientPhone.replace(/\D/g, "");
 
@@ -243,6 +247,7 @@ export default function OrderCheckout({ restaurantName, restaurantSlug, ordering
             items,
             total,
             notes: orderNotes.trim() || null,
+            guestId: getGuestId(), guestIdsOtros: getOtrosGuestIds(), consentimiento: consentimientoDe(marketing),
           }),
         });
         if (res.ok) {
@@ -275,6 +280,7 @@ export default function OrderCheckout({ restaurantName, restaurantSlug, ordering
         items,
         total,
         notes: orderNotes.trim() || null,
+        guestId: getGuestId(), guestIdsOtros: getOtrosGuestIds(), consentimiento: consentimientoDe(marketing),
       }),
     }).catch(() => {});
 
@@ -549,6 +555,9 @@ export default function OrderCheckout({ restaurantName, restaurantSlug, ordering
               <p style={{ fontFamily: FB, fontSize: "0.78rem", color: "var(--carta-text2, #666)", margin: 0, lineHeight: 1.5 }}>{note}</p>
             </div>
           )}
+
+          <AvisoConsentimiento local={restaurantName} canal="whatsapp" marketing={marketing} onMarketing={setMarketing} accent="#25D366"
+            style={{ fontFamily: FB, color: "var(--carta-text2, #666)", marginBottom: 18 }} />
         </div>
 
         {/* Send button */}

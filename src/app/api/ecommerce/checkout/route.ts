@@ -1,3 +1,4 @@
+import { guardarConsentimiento, registrarDispositivo } from "@/lib/clienteUnico";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { webpayInit, webpaySettingsFor } from "@/lib/payments/webpay";
@@ -374,6 +375,17 @@ export async function POST(req: NextRequest) {
         fromApp: fromApp === true,
       },
     });
+
+    // Cliente único (004): otros ids del dispositivo (?gid= desde otro dominio) y consentimiento.
+    // Nunca bloquea el pedido; si falta la migración 09 no guarda nada.
+    try {
+      const otros: unknown[] = Array.isArray((body as { guestIdsOtros?: unknown }).guestIdsOtros) ? ((body as { guestIdsOtros: unknown[] }).guestIdsOtros).slice(0, 5) : [];
+      for (const g of otros) await registrarDispositivo({ restaurantId: restaurant.id, guestId: g, canal: "tienda", refId: order.id, email: customerEmail, telefono: customerPhone });
+      await guardarConsentimiento({
+        restaurantId: restaurant.id, canal: "tienda", consentimiento: (body as { consentimiento?: unknown }).consentimiento, local: restaurant.name,
+        refId: order.id, guestId, email: customerEmail, telefono: customerPhone, ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null,
+      });
+    } catch { /* best-effort */ }
 
     // Registrar el uso del cupón (para los límites de uso) SOLO si el pago es
     // offline (el pedido ya queda ACCEPTED). En pagos online el uso se registra al

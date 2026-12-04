@@ -9,6 +9,7 @@ import {
   googleObjectId,
 } from "@/lib/wallet/google";
 import { isAppleWalletConfigured } from "@/lib/wallet/apple";
+import { guardarConsentimiento, registrarDispositivo } from "@/lib/clienteUnico";
 
 export const runtime = "nodejs";
 
@@ -61,7 +62,14 @@ export async function POST(req: NextRequest) {
         })
       : null;
 
+    // Cliente único (004): este dispositivo y su consentimiento. No bloquea ni falla si falta la migración 09.
+    const unir = async (memberId: string) => {
+      await registrarDispositivo({ restaurantId: restaurant.id, guestId: body.guestId, canal: "loyalty", refId: memberId, email, telefono: phone });
+      await guardarConsentimiento({ restaurantId: restaurant.id, canal: "loyalty", consentimiento: body.consentimiento, local: restaurant.name, refId: memberId, guestId: body.guestId, email, telefono: phone, ip });
+    };
+
     if (member) {
+      await unir(member.id);
       // Ya existe — devolvemos el pase existente sin crear uno nuevo
       return NextResponse.json({
         memberId: member.id,
@@ -83,6 +91,8 @@ export async function POST(req: NextRequest) {
         birthDate: birthDate || null,
       },
     });
+
+    await unir(member.id);
 
     // Google Wallet: crear objeto y link (si está configurado)
     let googleSaveUrl: string | null = null;

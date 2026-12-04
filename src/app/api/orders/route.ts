@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { guardarConsentimiento, guestIdValido, registrarDispositivo } from "@/lib/clienteUnico";
 
 export async function POST(req: NextRequest) {
   try {
@@ -61,8 +62,23 @@ export async function POST(req: NextRequest) {
         notes: notes?.trim() || null,
         status: "PENDING",
         statusHistory: [{ status: "PENDING", ts: new Date().toISOString() }],
+        // Cliente único (004): cookie del dispositivo (misma columna que usa la tienda online).
+        guestId: guestIdValido(body.guestId) ? body.guestId : null,
       },
     });
+
+    // Cliente único: otros ids de este dispositivo (llegaron por ?gid= desde otro dominio) y consentimiento.
+    // No bloquea el pedido: si falta la migración 09 no se guarda nada.
+    try {
+      const otros: unknown[] = Array.isArray(body.guestIdsOtros) ? body.guestIdsOtros.slice(0, 5) : [];
+      for (const g of [body.guestId, ...otros]) {
+        await registrarDispositivo({ restaurantId: resId, guestId: g, canal: "whatsapp", refId: order.id, email: customerEmail, telefono: customerPhone });
+      }
+      if (body.consentimiento) {
+        const r = await prisma.restaurant.findUnique({ where: { id: resId }, select: { name: true } });
+        await guardarConsentimiento({ restaurantId: resId, canal: "whatsapp", consentimiento: body.consentimiento, local: r?.name, refId: order.id, guestId: body.guestId, email: customerEmail, telefono: customerPhone, ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null });
+      }
+    } catch { /* nunca bloquea el pedido */ }
 
     // Send push notifications to subscribed panel devices (non-blocking)
     prisma.orderPushSubscription.findMany({ where: { restaurantId: resId, isActive: true } })

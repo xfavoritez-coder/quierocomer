@@ -3,6 +3,8 @@
 import { useState, useRef } from "react";
 import { X, Calendar } from "lucide-react";
 import { getGuestId, getSessionId } from "@/lib/guestId";
+import { consentimientoDe, type Idioma } from "@/lib/consentimiento";
+import AvisoConsentimiento from "@/components/consentimiento/AvisoConsentimiento";
 import { getDbSessionId } from "@/lib/sessionTracker";
 import EmailTypoHint from "./EmailTypoHint";
 import { useLang } from "@/contexts/LangContext";
@@ -107,6 +109,8 @@ export default function BirthdayModal({ restaurantId, restaurantName, birthdayPe
   };
   const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
   const [phase, setPhase] = useState<Phase>("form");
+  const [marketing, setMarketing] = useState(false);
+  const idioma: Idioma = lang === "en" || lang === "pt" ? lang : "es";
 
   // Detect promo-style variant (no birthday icon, different vibe)
   const isPromoVariant = abVariant?.titleText?.includes("descuentos");
@@ -181,6 +185,7 @@ export default function BirthdayModal({ restaurantId, restaurantName, birthdayPe
           sessionId: getSessionId(),
           dbSessionId: getDbSessionId(),
           bannerVariantId: bannerVariantId || null,
+          consentimiento: consentimientoDe(marketing, idioma),
         }),
       });
 
@@ -406,6 +411,10 @@ export default function BirthdayModal({ restaurantId, restaurantName, birthdayPe
                   />
                 </div>
               </div>
+              {!existingUser && (
+                <AvisoConsentimiento local={restaurantName} canal="menu" lang={idioma} marketing={marketing} onMarketing={setMarketing}
+                  style={{ color: "var(--carta-text-muted, #666)", fontSize: 11.5 }} />
+              )}
               <button
                 onClick={handleSubmit}
                 className="active:scale-[0.98] transition-transform"

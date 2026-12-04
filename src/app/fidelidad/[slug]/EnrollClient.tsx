@@ -1,6 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { getGuestId } from "@/lib/guestId";
+import { consentimientoDe } from "@/lib/consentimiento";
+import AvisoConsentimiento from "@/components/consentimiento/AvisoConsentimiento";
 
 // ── Phone selector ────────────────────────────────────────────────────────────
 const PHONE_COUNTRIES = [
@@ -115,6 +118,7 @@ export default function EnrollClient({ slug, restaurantName, restaurantLogo, col
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ appleUrl: string | null; googleSaveUrl: string | null } | null>(null);
   const [device, setDevice] = useState<"ios" | "android" | "other">("other");
+  const [marketing, setMarketing] = useState(false);
 
   const accent = program.accentColor || program.cardColorHex;
   const onAccentText = isLight(accent) ? "#111" : "#fff";
@@ -137,7 +141,7 @@ export default function EnrollClient({ slug, restaurantName, restaurantLogo, col
       const res = await fetch("/api/loyalty/enroll", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug, name, email, phone: phone ? buildPhone(phone, dialCountry) : "", birthDate: birthDate || undefined }),
+        body: JSON.stringify({ slug, name, email, phone: phone ? buildPhone(phone, dialCountry) : "", birthDate: birthDate || undefined, guestId: getGuestId(), consentimiento: consentimientoDe(marketing) }),
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "Error");
@@ -332,6 +336,9 @@ export default function EnrollClient({ slug, restaurantName, restaurantLogo, col
                 />
               </div>
             </label>
+
+            <AvisoConsentimiento local={restaurantName} canal="loyalty" marketing={marketing} onMarketing={setMarketing} accent={accent}
+              style={{ color: isLightMode ? "#111" : "#fff", margin: "0 0 16px" }} />
 
             {error && <p style={{ color: "#ff6b6b", fontSize: "0.85rem", margin: "0 0 12px" }}>{error}</p>}
 

@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { trackUserRegistration } from "@/lib/qr/userRegistration";
 import { adminEmailTemplate } from "@/lib/email/sendAdminEmail";
+import { guardarConsentimiento } from "@/lib/clienteUnico";
 
 export async function POST(request: Request) {
   try {
-    const { email, name, birthDate, dietType, restrictions, dislikes, restaurantId, source, bannerVariantId, guestId, sessionId, dbSessionId } = await request.json();
+    const { email, name, birthDate, dietType, restrictions, dislikes, restaurantId, source, bannerVariantId, guestId, sessionId, dbSessionId, consentimiento } = await request.json();
 
     // El nombre ya no es requerido aca — el flow del modal de cumple lo pide
     // en un step posterior ('Una cosita mas') y lo guarda con PATCH /api/qr/user/update.
@@ -68,6 +69,12 @@ export async function POST(request: Request) {
         where: { guestId, qrUserId: null },
         data: { qrUserId: user.id },
       });
+    }
+
+    // Cliente único (004): aviso de privacidad y marketing (solo si la pantalla lo mandó; hoy, el cumpleaños).
+    if (consentimiento) {
+      const rest = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { name: true } }).catch(() => null);
+      await guardarConsentimiento({ restaurantId, canal: "menu", consentimiento, local: rest?.name, refId: user.id, guestId, email, ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null });
     }
 
     // Generate magic token
