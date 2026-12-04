@@ -46,6 +46,9 @@ const LABELS: Record<string, string> = {
   "/menus": "Mi carta",
   "/analytics": "Reportes",
   "/clientes": "Clientes",
+  "/clientes/recuperacion": "Recuperación",
+  "/clientes/satisfaccion-y-resenas": "Satisfacción y reseñas",
+  "/mas-modulos/mensajes-de-cumpleanos": "Mensajes de cumpleaños",
   "/menus?tab=multimenu": "Multi-carta",
   "/anuncios": "Anuncios",
   "/control": "Control",
@@ -151,7 +154,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       g("app", "App", Smartphone, items(by["app"])),
     ]) },
     { sec: "Clientes", groups: clean([
-      g("clientes", "Clientes", Users, has(carta, "/clientes") ? [{ label: "Clientes", href: `${base}/clientes` }] : []),
+      g("clientes", "Clientes", Users, has(carta, "/clientes") ? [{ label: "Clientes", href: `${base}/clientes` }, { label: "Recuperación", href: `${base}/clientes/recuperacion` }, { label: "Satisfacción y reseñas", href: `${base}/clientes/satisfaccion-y-resenas` }] : []),
       g("loyalty", "Loyalty", Gift, items(by["loyalty"])),
     ]) },
     { sec: "Gestión", groups: clean([

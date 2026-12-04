@@ -1,0 +1,350 @@
+"use client";
+// Clientes › Satisfacción y reseñas (diseño nuevo, 004 «Clientes v56» · capturas clientes-satisfaccion-* y clientes-resenas-carta-*).
+// Encuesta de pedidos: como hoy, solo pedidos de la Tienda online con correo (estrellas de 1 a 5 por pregunta + comentario).
+// Reseñas de la carta: el sistema de valoraciones del menú digital (no mostrar · ir a Google · que quede aquí).
+// APIs: /api/panel/satisfaccion-v2 (lectura) · /api/panel/ecommerce/settings (guardar encuesta) ·
+//       /api/panel/valoraciones (opción de reseñas) · /api/panel/resenas (marcar leída). Las tres ya existían.
+// Direcciones: ?pestana=resenas · ?estrellas=1..5 · ?respuesta=pedido-5397 (panel) · ?configurar=1 (panel).
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronRight, Mail, Plus } from "lucide-react";
+import { useSessionContext } from "@/lib/admin/SessionContext";
+import { Btn, Panel, Toast, V2Styles } from "@/components/v2/ui";
+import { CrmStyles, Franja, Interruptor, Kpis, SNum, Seg, Stars, cuando, n1, useUrl } from "./crm";
+
+type Resp = {
+  id: string; nombre: string; nota: number | null; promedio: number | null; comentario: string | null; fecha: string; sucursal: string;
+  notas: { id: string; texto: string; v: number | null }[]; pedido: { numero: number | null; items: string; tipo: string } | null;
+  email: string | null; clienteId: string | null;
+};
+type Resena = { id: string; nota: number; comentario: string; autor: string; nueva: boolean; fecha: string };
+type Datos = {
+  local: string; tienda: boolean;
+  encuesta: { activa: boolean; horas: number; asunto: string; intro: string; preguntas: { id: string; texto: string }[] };
+  kpis: { promedio: number | null; respuestasMes: number; pedidosMes: number; bajas: number; total: number };
+  respuestas: Resp[]; preguntas: { id: string; texto: string; promedio: number | null; n: number }[];
+  semanas: { desde: string; promedio: number | null; n: number }[];
+  resenas: { modo: "off" | "google" | "private"; google: string; regalo: string; lista: Resena[]; promedio: number | null; delMes: number; sinLeer: number };
+};
+
+const HORAS: [number, string][] = [[1, "1 hora"], [3, "3 horas"], [6, "6 horas"], [24, "Al otro día"]];
+const horasTxt = (h: number) => (h >= 24 ? "al otro día de entregar" : h === 1 ? "1 hora después de entregar" : `${h} horas después de entregar`);
+const slugResp = (r: Resp) => (r.pedido?.numero ? `pedido-${r.pedido.numero}` : `r-${r.id.slice(-8)}`);
+
+export default function SatisfaccionV2() {
+  const session = useSessionContext();
+  const rid = session?.selectedRestaurantId || null;
+  const router = useRouter();
+  const [sp, setSp] = useUrl();
+  const pestana = sp.get("pestana") === "resenas" ? "resenas" : "encuesta";
+  const estrellas = Math.min(5, Math.max(0, Number(sp.get("estrellas")) || 0));
+  const respSlug = sp.get("respuesta");
+  const configurar = sp.get("configurar") === "1";
+
+  const [datos, setDatos] = useState<Datos | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
+
+  const load = useCallback(() => {
+    if (!rid) return;
+    setErr(null);
+    fetch(`/api/panel/satisfaccion-v2?restaurantId=${rid}`)
+      .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || "Error"); setDatos(d); })
+      .catch((e) => setErr(e.message || "No se pudo cargar"));
+  }, [rid]);
+  useEffect(() => { load(); }, [load]);
+
+  const abierta = useMemo(() => (respSlug && datos ? datos.respuestas.find((r) => slugResp(r) === respSlug) || null : null), [respSlug, datos]);
+
+  return (
+    <div className="q cr">
+      <V2Styles /><CrmStyles /><SaStyles />
+      <div className="cr-hd">
+        <h1>Satisfacción y reseñas</h1>
+        <p>Qué opinan tus clientes de sus pedidos y de tu local.</p>
+      </div>
+      {err && <div className="cr-err">{err} <button className="cr-lnk" onClick={load}>Reintentar</button></div>}
+      {!datos ? (!err && <div className="cr-box cr-mu">Cargando…</div>) : (<>
+        <div className="cr-tabs" role="tablist">
+          <button role="tab" aria-selected={pestana === "encuesta"} className={pestana === "encuesta" ? "is-on" : ""} onClick={() => setSp({ pestana: null })}>
+            Encuesta de pedidos <span className="cn">{datos.kpis.total.toLocaleString("es-CL")}</span>
+          </button>
+          <button role="tab" aria-selected={pestana === "resenas"} className={pestana === "resenas" ? "is-on" : ""} onClick={() => setSp({ pestana: "resenas", estrellas: null, respuesta: null, configurar: null })}>
+            Reseñas de la carta {datos.resenas.sinLeer > 0 ? <span className="cn al">{datos.resenas.sinLeer} {datos.resenas.sinLeer === 1 ? "nueva" : "nuevas"}</span> : <span className="cn">{datos.resenas.lista.length}</span>}
+          </button>
+        </div>
+        {pestana === "encuesta"
+          ? <Encuesta d={datos} estrellas={estrellas} setSp={setSp} />
+          : <Resenas d={datos} rid={rid!} say={say} onChange={(r) => setDatos({ ...datos, resenas: r })} />}
+      </>)}
+
+      {datos && pestana === "encuesta" && (
+        <Respuesta r={abierta} onClose={() => setSp({ respuesta: null })} onFicha={(id) => router.push(`/panel/clientes?cliente=${encodeURIComponent(id)}`)} local={datos.local} />
+      )}
+      {datos && pestana === "encuesta" && configurar && rid && (
+        <ConfigEncuesta rid={rid} d={datos} onClose={() => setSp({ configurar: null })} onSaved={() => { say("Encuesta guardada"); load(); }} onErr={say} />
+      )}
+      <Toast text={toast} />
+    </div>
+  );
+}
+
+function Encuesta({ d, estrellas, setSp }: { d: Datos; estrellas: number; setSp: (p: Record<string, string | null>) => void }) {
+  const e = d.encuesta, k = d.kpis;
+  const lista = d.respuestas.filter((r) => !estrellas || r.nota === estrellas);
+  const cuenta = (s: number) => d.respuestas.filter((r) => r.nota === s).length;
+  const conPreg = d.preguntas.filter((p) => p.promedio != null || e.preguntas.some((q) => q.id === p.id));
+  return (<>
+    <Franja on={e.activa} accion={e.activa ? "Configurar" : "Activar"} onAccion={() => setSp({ configurar: "1", respuesta: null })}>
+      {e.activa ? <><b>Encuesta activada.</b> <span className="cr-only-d">Llega por correo {horasTxt(e.horas)} un pedido online.</span></>
+        : <><b>Encuesta apagada.</b> No se envía.</>}
+    </Franja>
+    <Kpis items={[
+      { c: "#F59E0B", label: "Nota promedio", value: k.promedio != null ? `★ ${n1(k.promedio)}` : "—", sub: `${k.respuestasMes.toLocaleString("es-CL")} ${k.respuestasMes === 1 ? "respuesta" : "respuestas"} este mes` },
+      { c: "#2563eb", label: "Respondieron", value: k.pedidosMes ? `${Math.round((k.respuestasMes / k.pedidosMes) * 100)}%` : "—", sub: `de ${k.pedidosMes.toLocaleString("es-CL")} pedidos online` },
+      { c: "#dc2626", label: "Notas bajas", value: k.bajas.toLocaleString("es-CL"), sub: "1 o 2 estrellas" },
+    ]} />
+    <div className="cr-grid">
+      <div>
+        <div className="cr-cats" role="tablist">
+          {[0, 5, 4, 3, 2, 1].map((s) => (
+            <button key={s} role="tab" aria-selected={estrellas === s} className={estrellas === s ? "is-on" : ""} onClick={() => setSp({ estrellas: s ? String(s) : null })}>
+              {s ? `${s} ★` : "Todas"} <span>{(s ? cuenta(s) : d.respuestas.length).toLocaleString("es-CL")}</span>
+            </button>
+          ))}
+        </div>
+        <div className="cr-list">
+          {lista.length ? lista.slice(0, 200).map((r) => (
+            <button key={r.id} className="cr-row" onClick={() => setSp({ respuesta: slugResp(r), configurar: null })}>
+              <SNum n={r.nota} />
+              <span className="cr-nm"><b>{r.nombre}</b><small>{r.comentario || <em className="mu">Sin comentario</em>}</small></span>
+              <span className="cr-cst cr-only-d"><small>{r.sucursal}</small><b>{cuando(r.fecha)}</b></span>
+              <ChevronRight className="cr-chev" />
+            </button>
+          )) : (
+            <div className="cr-empty">
+              <b>{d.respuestas.length ? "No hay respuestas con esa nota" : "Todavía no hay respuestas"}</b>
+              {d.respuestas.length ? "Prueba con otra nota." : d.tienda ? (e.activa ? "Cuando tus clientes respondan la encuesta, aparecen aquí." : "Activa la encuesta y les llega por correo después de cada pedido online.") : "La encuesta llega a los pedidos de la Tienda online con correo."}
+            </div>
+          )}
+        </div>
+        <p className="cr-hint">Solo pedidos de la Tienda online con correo. Los pedidos del punto de venta y de las mesas no reciben encuesta.</p>
+      </div>
+      <div className="cr-box cr-mot">
+        <div className="cr-eb">Por pregunta</div>
+        <small>Promedio de 1 a 5</small>
+        {conPreg.length ? conPreg.map((p) => (
+          <div key={p.id} className="cr-mb" title={`${p.texto}: ${p.promedio != null ? n1(p.promedio) : "sin respuestas"} (${p.n} respuestas)`}>
+            <span>{p.texto}</span><b>{p.promedio != null ? n1(p.promedio) : "—"}</b><i><u className="st" style={{ width: `${((p.promedio || 0) / 5) * 100}%` }} /></i>
+          </div>
+        )) : <p className="cr-mu" style={{ margin: "6px 0 0" }}>Sin preguntas todavía.</p>}
+        <div className="cr-eb">Últimas 8 semanas</div>
+        <div className="cr-swk">
+          {d.semanas.map((w, j) => (
+            <span key={j} title={w.promedio != null ? `Semana del ${new Date(w.desde).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}: ${n1(w.promedio)} (${w.n})` : "Sin respuestas"}>
+              <i className={w.promedio == null ? "na" : ""} style={{ height: `${w.promedio != null ? Math.max(2, ((w.promedio - 3) / 2) * 100) : 2}%` }} />
+              <small>{w.promedio != null ? n1(w.promedio) : "–"}</small>
+            </span>
+          ))}
+        </div>
+        <small className="cr-mu" style={{ display: "block", marginTop: 4 }}>La barra empieza en 3 estrellas.</small>
+      </div>
+    </div>
+  </>);
+}
+
+function Respuesta({ r, onClose, onFicha }: { r: Resp | null; onClose: () => void; onFicha: (id: string) => void; local: string }) {
+  if (!r) return null;
+  return (
+    <Panel open onClose={onClose} lead={<SNum n={r.nota} />} title={r.nombre}
+      footer={<>
+        {r.email && <a className="q-btn q-ghost" href={`mailto:${r.email}?subject=${encodeURIComponent("Sobre tu pedido" + (r.pedido?.numero ? ` #${r.pedido.numero}` : ""))}`}><Mail />Escribirle por correo</a>}
+        {r.clienteId ? <Btn kind="pri" onClick={() => onFicha(r.clienteId!)}>Ver ficha del cliente</Btn> : <Btn kind="pri" onClick={onClose}>Listo</Btn>}
+      </>}>
+      {r.comentario && <div className="cr-pes"><div className="cr-quote">«{r.comentario}»</div></div>}
+      <div className="cr-pes">
+        <h4>Sus respuestas</h4>
+        {r.notas.length ? r.notas.map((n) => <div key={n.id} className="cr-p2"><span>{n.texto}</span>{n.v ? <Stars v={n.v} /> : <small>—</small>}</div>) : <p className="cr-mu" style={{ margin: 0 }}>Sin notas.</p>}
+      </div>
+      {r.pedido && (
+        <div className="cr-pes">
+          <h4>El pedido</h4>
+          <div className="cr-p2"><span><b>{r.pedido.numero ? `Pedido #${r.pedido.numero}` : "Pedido"}</b> <small>· Tienda online · {r.pedido.tipo}</small></span><small>{cuando(r.fecha)}</small></div>
+          <div className="cr-p2"><span>{r.pedido.items || "—"}</span><small>{r.sucursal}</small></div>
+        </div>
+      )}
+      {r.nota != null && r.nota <= 2 && (
+        <div className="cr-pes"><div className="cr-warn">Nota baja. Escríbele para saber qué pasó: un cliente bien atendido después de un mal pedido suele volver.</div></div>
+      )}
+    </Panel>
+  );
+}
+
+function ConfigEncuesta({ rid, d, onClose, onSaved, onErr }: { rid: string; d: Datos; onClose: () => void; onSaved: () => void; onErr: (t: string) => void }) {
+  const e = d.encuesta;
+  const [on, setOn] = useState(e.activa);
+  const [horas, setHoras] = useState(HORAS.some((h) => h[0] === e.horas) ? e.horas : 3);
+  const [asunto, setAsunto] = useState(e.asunto);
+  const [intro, setIntro] = useState(e.intro);
+  const [preg, setPreg] = useState(e.preguntas.map((q) => ({ ...q })));
+  const [busy, setBusy] = useState(false);
+  const ultimo = useRef<HTMLInputElement>(null);
+  const [foco, setFoco] = useState(false);
+  useEffect(() => { if (foco) { ultimo.current?.focus(); setFoco(false); } }, [foco]);
+
+  const rep = (s: string) => s.replace(/\{nombre\}/g, "Martina").replace(/\{local\}/g, d.local);
+  const guardar = async () => {
+    const qs = preg.map((q) => ({ ...q, texto: q.texto.trim() })).filter((q) => q.texto);
+    if (!qs.length) { onErr("Deja al menos una pregunta"); return; }
+    setBusy(true);
+    try {
+      const g = await fetch(`/api/panel/ecommerce/settings?restaurantId=${rid}`);
+      const gd = await g.json();
+      if (!g.ok || !gd?.config) throw new Error(gd?.error || "No se pudo leer la configuración");
+      const cfg = gd.config;
+      const viejas: { id: string; text: string; active: boolean }[] = cfg.survey?.questions || [];
+      // Las preguntas apagadas en la pantalla anterior se conservan (al final), sin mostrarse.
+      const apagadas = viejas.filter((q) => q.active === false && !qs.some((x) => x.id === q.id));
+      cfg.survey = {
+        ...cfg.survey, enabled: on, hoursAfter: horas, subject: asunto.trim() || cfg.survey?.subject, intro: intro.trim() || cfg.survey?.intro,
+        questions: [...qs.map((q) => ({ id: q.id, text: q.texto.slice(0, 160), active: true })), ...apagadas],
+      };
+      const p = await fetch("/api/panel/ecommerce/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, config: cfg }) });
+      const pd = await p.json().catch(() => ({}));
+      if (!p.ok) throw new Error(pd.error || "No se pudo guardar");
+      onClose(); onSaved();
+    } catch (x) { onErr((x as Error).message || "No se pudo guardar"); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <Panel open onClose={onClose} title="Configurar encuesta"
+      footer={<><Btn onClick={onClose}>Cancelar</Btn><Btn kind="pri" onClick={guardar} disabled={busy}>{busy ? "Guardando…" : "Guardar"}</Btn></>}>
+      <div className="cr-pes">
+        <Interruptor on={on} onChange={setOn} label="Enviar encuesta después de cada pedido online" hint="Por correo, a los clientes que dejaron su email." />
+      </div>
+      <div className="cr-pes">
+        <h4>¿Cuándo llega?</h4>
+        <Seg value={horas} options={HORAS} onChange={setHoras} />
+        <small className="cr-hint">Después de marcar el pedido como entregado.</small>
+      </div>
+      <div className="cr-pes">
+        <h4>El correo</h4>
+        <label className="lb" htmlFor="sa-asunto">Asunto</label>
+        <input id="sa-asunto" value={asunto} maxLength={160} onChange={(x) => setAsunto(x.target.value)} />
+        <label className="lb" htmlFor="sa-intro">Texto de arriba</label>
+        <textarea id="sa-intro" rows={2} value={intro} maxLength={400} onChange={(x) => setIntro(x.target.value)} />
+        <small className="cr-hint">{"{nombre}"} y {"{local}"} se cambian solos por los datos reales.</small>
+      </div>
+      <div className="cr-pes">
+        <h4>Preguntas <small>de 1 a 5 estrellas · hasta 12</small></h4>
+        {preg.map((q, i) => (
+          <div key={q.id} className="cr-sqr">
+            <input ref={i === preg.length - 1 ? ultimo : undefined} value={q.texto} maxLength={160} aria-label={`Pregunta ${i + 1}`}
+              onChange={(x) => setPreg(preg.map((p, j) => (j === i ? { ...p, texto: x.target.value } : p)))} />
+            <button type="button" className="cr-x" aria-label={`Quitar ${q.texto}`} onClick={() => setPreg(preg.filter((_, j) => j !== i))}>✕</button>
+          </div>
+        ))}
+        {preg.length < 12 && (
+          <Btn className="cr-sm" style={{ marginTop: 6 }} onClick={() => { setPreg([...preg, { id: `s_${Math.random().toString(36).slice(2, 10)}`, texto: "" }]); setFoco(true); }}>
+            <Plus />Agregar pregunta
+          </Btn>
+        )}
+        <small className="cr-hint">Al final siempre va un espacio para comentarios.</small>
+      </div>
+      <div className="cr-pes">
+        <h4>Así le llega</h4>
+        <div className="cr-prev">
+          <b>{rep(asunto)}</b>
+          <p>{rep(intro)}</p>
+          {preg.filter((q) => q.texto.trim()).map((q) => <div key={q.id} className="cr-prq"><span>{q.texto}</span><Stars v={0} /></div>)}
+          <small>Toca las estrellas para responder.</small>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+function Resenas({ d, rid, say, onChange }: { d: Datos; rid: string; say: (t: string) => void; onChange: (r: Datos["resenas"]) => void }) {
+  const r = d.resenas;
+  const [modo, setModo] = useState<Datos["resenas"]["modo"]>(r.modo);
+  const [google, setGoogle] = useState(r.google);
+  const [regalo, setRegalo] = useState(r.regalo);
+  const guardado = useRef({ modo: r.modo, google: r.google, regalo: r.regalo });
+
+  const guardar = async (m = modo, gl = google, rg = regalo) => {
+    const prev = guardado.current;
+    if (m === prev.modo && gl.trim() === prev.google && rg.trim() === prev.regalo) return;
+    if (m === "google" && !gl.trim()) { say("Pega el link de tu página de Google para guardar"); return; }
+    try {
+      const res = await fetch("/api/panel/valoraciones", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId: rid, reviewMode: m, googleReviewUrl: gl.trim() || null, reviewReward: rg.trim() || null }),
+      });
+      if (!res.ok) throw new Error();
+      guardado.current = { modo: m, google: gl.trim(), regalo: rg.trim() };
+      onChange({ ...r, modo: m, google: gl.trim(), regalo: rg.trim() });
+      say(m === "off" ? "Listo: la carta no muestra el botón de reseña" : m === "google" ? "Listo: el botón lleva a Google" : "Listo: las reseñas quedan aquí");
+    } catch { say("No se pudo guardar"); }
+  };
+  const marcar = async (id: string) => {
+    onChange({ ...r, lista: r.lista.map((x) => (x.id === id ? { ...x, nueva: false } : x)), sinLeer: Math.max(0, r.sinLeer - 1) });
+    try { await fetch("/api/panel/resenas", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }); }
+    catch { say("No se pudo marcar"); }
+  };
+
+  return (<>
+    <div className="cr-box sa-rvm">
+      <div className="cr-eb" style={{ marginTop: 0 }}>Cuando alguien quiere dejar una reseña desde la carta</div>
+      <Seg value={modo} options={[["off", "No mostrar"], ["google", "Ir a Google"], ["private", "Que quede aquí"]]} onChange={(m) => { setModo(m); if (m !== "google" || google.trim()) guardar(m); }} />
+      <small className="cr-hint">
+        {modo === "off" ? "La carta no muestra el botón de reseña." : modo === "google" ? "El botón de la carta lleva directo a tu página de Google." : "Las reseñas llegan solo a ti. Te avisamos por correo cada vez que llega una."}
+      </small>
+      {modo === "google" && (<>
+        <label className="lb" htmlFor="sa-google">Link de tu página de Google</label>
+        <input id="sa-google" className="cr-in" value={google} placeholder="https://g.page/r/…/review" onChange={(x) => setGoogle(x.target.value)} onBlur={() => guardar()} />
+      </>)}
+      {modo !== "off" && (<>
+        <label className="lb" htmlFor="sa-regalo">Regalo por dejar una reseña <small>opcional</small></label>
+        <input id="sa-regalo" className="cr-in" value={regalo} placeholder="Ej.: un café gratis en tu próxima visita" maxLength={120} onChange={(x) => setRegalo(x.target.value)} onBlur={() => guardar()} />
+      </>)}
+    </div>
+    {modo === "private" && (<>
+      <Kpis items={[
+        { c: "#F59E0B", label: "Nota promedio", value: r.promedio != null ? `★ ${n1(r.promedio)}` : "—", sub: `${r.delMes.toLocaleString("es-CL")} ${r.delMes === 1 ? "reseña" : "reseñas"} este mes` },
+        { c: "#DE7C00", label: "Sin leer", value: r.sinLeer.toLocaleString("es-CL"), sub: "llegaron por la carta" },
+      ]} />
+      <div className="cr-list">
+        {r.lista.length ? r.lista.map((x) => (
+          <div key={x.id} className={`cr-row sa-rv${x.nueva ? " nu" : ""}`}>
+            <SNum n={x.nota} />
+            <span className="cr-nm"><b>{x.autor}{x.nueva && <em className="cr-nud">Nueva</em>}</b><small>{x.comentario || <em className="mu">Sin comentario</em>}</small></span>
+            <span className="sa-f">{cuando(x.fecha).replace(/^hoy \d.*/, "hoy")}</span>
+            {x.nueva && <Btn className="cr-sm" onClick={() => marcar(x.id)}>Marcar leída</Btn>}
+          </div>
+        )) : <div className="cr-empty"><b>Todavía no hay reseñas</b>Cuando alguien deje una desde la carta, aparece aquí.</div>}
+      </div>
+    </>)}
+    {modo === "google" && <p className="cr-hint">Las reseñas de Google se ven y se responden en Google. Aquí no aparecen.</p>}
+  </>);
+}
+
+function SaStyles() {
+  return <style>{`
+.sa-rvm{padding:14px 16px}
+.sa-rvm .cr-seg{margin-top:4px}
+.sa-rvm label.lb{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}
+.sa-rvm label.lb small{font-weight:500;color:var(--mute)}
+.sa-rv.nu{background:#FFFCF6}
+.sa-f{flex:none;font-size:12px;color:var(--ink3);white-space:nowrap}
+.cr .cr-kc+.cr-list{margin-top:0}
+.sa-rvm+.cr-kc{margin-top:12px}
+@media(max-width:700px){
+ .sa-rv{flex-wrap:wrap;row-gap:6px}
+ .sa-rv .cr-nm{flex:1 1 calc(100% - 56px)}
+ .sa-rv .sa-f{margin-left:52px;flex:1}
+ .cr .q-pan-f>a.q-btn{flex:1;justify-content:center}
+}
+`}</style>;
+}
