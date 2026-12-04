@@ -502,7 +502,7 @@ actual del panel y POS):
 **PIN: fuera por ahora, de TODAS partes** (decisión del dueño). El PIN no existe hoy como funcionalidad, así que no
 aparece en ningún lado: ni en el login, ni en el menú del usuario («Cambiar de usuario» y «Cambiar mi PIN» se
 quitaron), ni en Usuarios (ni «PIN activo» ni «PIN de 4 dígitos» al invitar), ni en Mi perfil, ni en Primeros
-pasos («Invita a tu equipo: cajeros y garzones, cada uno con su usuario»). **A futuro** quizás se agregue, pensado
+pasos («Invita a tu equipo: agrega a tus cajeros y garzones para que cada uno entre con su propio correo y contraseña»). **A futuro** quizás se agregue, pensado
 para el POS: que garzones y cajeros puedan configurar su PIN para cambiar de usuario rápido en la caja o entrar a
 las mesas. Cuando se haga, se diseña aparte; no se construye nada de PIN en esta migración.
 - **Sin título «Hola de nuevo»**: arriba solo el logo QuieroComer y debajo «Entra a tu restaurante.» (chico, gris).

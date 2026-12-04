@@ -1088,7 +1088,7 @@ const STEPS=[
  ['Define tus horarios','Cuándo atiendes y cuándo recibes pedidos','horarios','2 min'],
  ['Elige cómo te pagan','Efectivo, tarjeta, transferencia o pago online','pagos','3 min'],
  ['Marca tu zona de delivery','Hasta dónde llegas y cuánto cobras el despacho','zonas','3 min'],
- ['Invita a tu equipo','Cajeros y garzones, cada uno con su usuario','usuarios','2 min'],
+ ['Invita a tu equipo','Agrega a tus cajeros y garzones para que cada uno entre con su propio correo y contraseña','usuarios','2 min'],
  ['Haz un pedido de prueba','Pide en tu tienda online y míralo llegar al punto de venta','pos','1 min']];
 const mockTienda=()=>`<div class="phm"><div class="phm-top"><span class="phm-logo" style="background:#14532d">R</span><b>Raíz Cocina Vegana</b></div><div class="phm-ban">● Abierto · 35–45 min</div>${[['Bowl Raíz',8900],['Hamburguesa de lentejas',7900],['Brownie vegano',3500],['Limonada de menta',2900]].map(([n,p])=>`<div class="phm-row"><i></i><div><b>${n}</b><small>${fmt(p)}</small></div><span>+</span></div>`).join('')}<div class="phm-cta">Ver carrito · 2 productos</div></div>`;
 const mockMenu=()=>`<div class="phm"><div class="phm-top"><span class="phm-logo" style="background:#14532d">R</span><b>Carta · Mesa 4</b></div><div class="phm-pills"><span class="a">Fondos</span><span>Postres</span><span>Bebidas</span></div><div class="phm-grid">${[['Bowl Raíz',8900],['Hamburguesa',7900],['Tacos de jamaica',8500],['Brownie',3500]].map(([n,p])=>`<div><i></i><b>${n}</b><small>${fmt(p)}</small></div>`).join('')}</div><div class="phm-cta" style="background:#fff;color:var(--ink);border:1px solid #E7E4DD">🔔 Llamar al garzón</div></div>`;
