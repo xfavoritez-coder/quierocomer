@@ -106,7 +106,12 @@ export async function GET(req: NextRequest) {
           const items = Array.isArray(fo.items) ? (fo.items as Record<string, unknown>[]) : [];
           const mine = items.filter((it) => itemOwner(it) === restaurantId);
           if (!mine.length) continue;
-          orders.push({ ...fo, externalId: "", totalAmount: mine.reduce((s, it) => s + itemRev(it), 0), paidAmount: mine.reduce((s, it) => s + itemRev(it), 0), deliveryFee: 0, tipAmount: 0, discountAmount: 0, items: mine as unknown as typeof fo.items });
+          // Propina: si el pedido es 100% de ESTA marca (el local feeder lo descartó de
+          // su propio reporte), la propina completa le corresponde a esta marca. En un
+          // pedido MIXTO la propina se queda en el local feeder (que sí conserva el
+          // pedido con su porción), así no se cuenta dos veces.
+          const fullyMine = mine.length === items.length;
+          orders.push({ ...fo, externalId: "", totalAmount: mine.reduce((s, it) => s + itemRev(it), 0), paidAmount: mine.reduce((s, it) => s + itemRev(it), 0), deliveryFee: 0, tipAmount: fullyMine ? (fo.tipAmount || 0) : 0, discountAmount: 0, items: mine as unknown as typeof fo.items });
         }
       }
     }
