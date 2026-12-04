@@ -5,6 +5,8 @@ import { Warehouse, Plus, Package, X, ImagePlus, Loader2, Trash2, Pencil, ArrowD
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { CATEGORIA_LABEL, CATEGORIA_ORDER, UNIDAD_LABEL, UNIDADES, UNIDAD_NOMBRE, clp, fmtStock } from "@/lib/bodega/labels";
+import { pickUi } from "@/components/v2/pick";
+import StockV2 from "@/components/v2/inventario/Stock";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -34,7 +36,7 @@ const inputStyle: React.CSSProperties = {
   color: "var(--adm-text)", fontFamily: FB, fontSize: "0.9rem", outline: "none", boxSizing: "border-box",
 };
 
-export default function BodegaHome() {
+function BodegaHome() {
   const session = useSessionContext();
   const restaurantId = session?.selectedRestaurantId;
 
@@ -582,3 +584,5 @@ function DataCell({ label, value }: { label: string; value: string }) {
 }
 
 const labelSpan: React.CSSProperties = { display: "block", fontFamily: F, fontSize: "0.76rem", fontWeight: 700, color: "var(--adm-text)", marginBottom: 5 };
+
+export default pickUi(BodegaHome, StockV2);

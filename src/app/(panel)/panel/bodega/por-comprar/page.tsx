@@ -5,6 +5,8 @@ import { ClipboardList, Truck, Settings, X, AlertTriangle, CheckCircle2, HelpCir
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { fmtStock, UNIDAD_LABEL } from "@/lib/bodega/labels";
+import { pickUi } from "@/components/v2/pick";
+import PorComprarV2 from "@/components/v2/inventario/PorComprar";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -22,7 +24,7 @@ const inputStyle: React.CSSProperties = {
 };
 const labelSpan: React.CSSProperties = { display: "block", fontFamily: F, fontSize: "0.74rem", fontWeight: 700, color: "var(--adm-text)", marginBottom: 5 };
 
-export default function PorComprarPage() {
+function PorComprarPage() {
   const session = useSessionContext();
   const restaurantId = session?.selectedRestaurantId;
   const router = useRouter();
@@ -208,3 +210,5 @@ function FamiliaModal({ restaurantId, familia, proveedores, onClose, onSaved }: 
     </div>
   );
 }
+
+export default pickUi(PorComprarPage, PorComprarV2);
