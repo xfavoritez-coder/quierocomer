@@ -52,7 +52,9 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan }: { m: ModDef; l
         <h1 className="vt-h">{v.h}</h1>
         <p className="vt-sub">{v.sub}</p>
         {enPlan && <p className="vt-enplan">Ya lo tienes en tu plan. Si aún no lo ves en tu menú, <a href="/panel/ayuda">escríbenos</a> y lo dejamos listo.</p>}
-        {!enPlan && <div className="vt-cta">{cta()}<a className="q-btn q-ghost vt-xl" href="/panel/ayuda">Hablar con nosotros</a></div>}
+        {!enPlan && <div className="vt-cta">{cta()}{m.slug === "tienda-online" && local?.slug
+          ? <a className="q-btn q-ghost vt-xl" href={`/api/panel/vista-tienda?slug=${encodeURIComponent(local.slug)}`} target="_blank" rel="noopener">Prueba tu tienda ↗</a>
+          : <a className="q-btn q-ghost vt-xl" href="/panel/ayuda">Hablar con nosotros</a>}</div>}
         {!enPlan && <p className="vt-fine">{m.cobro ? <>Se suma a tu plan{precioTxt ? ` · ${precioTxt}` : ""} · condiciones en Mi suscripción</> : "Lo dejamos activo contigo · sin instalar nada"}</p>}
       </section>
 

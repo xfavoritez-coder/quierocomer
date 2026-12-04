@@ -1,7 +1,10 @@
 import { notFound, redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
 import { requestIsFromApp } from "@/lib/ecommerce/appRequest";
 import type { Metadata } from "next";
-import { getEcommerceStorefront, getEcommerceStorefrontBaseCached, loadEcommerceBrandByDomain, loadEcommerceBrand, loadBrandSlugForSlug } from "@/lib/ecommerce/storefront-data";
+import { getEcommerceStorefront, getEcommerceStorefrontBaseCached, loadEcommerceBrandByDomain, loadEcommerceBrand, loadBrandSlugForSlug, loadEcommerceStorefront } from "@/lib/ecommerce/storefront-data";
+import { enVistaPreviaSlug, conPagoDePrueba } from "@/lib/ecommerce/vistaPrevia";
+import BarraVistaPrevia from "@/components/ecommerce/BarraVistaPrevia";
 import type { BrandBranch } from "@/lib/ecommerce/storefront-data";
 import StoreFront from "@/components/ecommerce/StoreFront";
 import BrandStore from "@/components/ecommerce/BrandStore";
@@ -61,7 +64,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
   // Metadata: basta el catálogo cacheado (no necesita la capa en vivo).
   const data = await getEcommerceStorefrontBaseCached(slug);
-  if (!data) return {};
+  if (!data) {
+    // Vista previa del dueño de una tienda aún no activada: sin indexar.
+    if (!slug.includes(".") && (await enVistaPreviaSlug(slug))) return { title: "Vista previa de tu tienda", robots: { index: false, follow: false } };
+    return {};
+  }
   const { tenant } = data;
   const iconUrl = tenant.faviconUrl || tenant.logoUrl;
   // Fotos de productos primero (Google toma la 1ra para preview en resultados de búsqueda),
@@ -140,14 +147,18 @@ export default async function EcommerceStorePage({ params, searchParams }: { par
     }
   }
 
+  // Vista previa del dueño o su equipo (lib/ecommerce/vistaPrevia): su tienda tal cual, aunque no esté
+  // activada, sin cache, sin métricas ni píxeles, y con pedidos de prueba que no se guardan.
+  const previa = !slug.includes(".") && (await enVistaPreviaSlug(slug));
   // Catálogo cacheado + disponibilidad/horario en vivo mezclados.
-  const data = await getEcommerceStorefront(slug, { fromApp });
-  if (!data) return notFound();
+  const cargado = previa ? await loadEcommerceStorefront(slug, { fromApp, previa: true }) : await getEcommerceStorefront(slug, { fromApp });
+  if (!cargado) return notFound();
+  const data = previa ? { ...cargado, tenant: conPagoDePrueba(cargado.tenant) } : cargado;
 
   // Si la sucursal pertenece a una marca con dominio propio, redirigir allá
   // (preservando query params como ?coupon=VUELVE-XXX). Esto cubre links de
   // emails de recuperación que apuntaban a quierocomer.com en vez del dominio.
-  if (!slug.includes(".") && data.tenant.brandSlug) {
+  if (!previa && !slug.includes(".") && data.tenant.brandSlug) {
     const brand = await loadEcommerceBrand(data.tenant.brandSlug);
     if (brand?.brandDomain) {
       const qs = Object.entries(sp).map(([k, v]) => `${k}=${encodeURIComponent(Array.isArray(v) ? v[0] ?? "" : v ?? "")}`).join("&");
@@ -181,6 +192,14 @@ export default async function EcommerceStorePage({ params, searchParams }: { par
   // Link con ?coupon= (email de recuperación): guarda el cupón y avisa que ya está listo (todos los temas).
   const couponWelcome = <CouponWelcome restaurantSlug={data.tenant.slug} color={data.tenant.primaryColor} />;
   const effectiveTheme = themeOverride || data.tenant.theme;
+  if (previa) {
+    const activa = await prisma.restaurant.findUnique({ where: { id: data.tenant.id }, select: { ecommerceEnabled: true } }).then((r) => !!r?.ecommerceEnabled);
+    const props = { tenant: data.tenant, categories: data.categories, products: data.products, basePath, siblings, pages: data.pages };
+    const barra = <><meta name="robots" content="noindex,nofollow" /><BarraVistaPrevia activa={activa} /></>;
+    if (effectiveTheme === "modern") return <>{barra}<ModernStoreFront {...props} /></>;
+    if (effectiveTheme === "impact") return <>{barra}<ImpactStoreFront {...props} /></>;
+    return <>{barra}<StoreFront {...props} /></>;
+  }
   if (effectiveTheme === "modern") {
     return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}{couponWelcome}<ModernStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} pages={data.pages} /></>;
   }

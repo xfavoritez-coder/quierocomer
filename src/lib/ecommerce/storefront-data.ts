@@ -194,7 +194,7 @@ export async function loadBrandSlugForSlug(key: string): Promise<string | null> 
 }
 
 /** Solo el tenant (para el checkout), sin cargar el catálogo. */
-export async function loadEcommerceTenant(slug: string): Promise<StoreTenant | null> {
+export async function loadEcommerceTenant(slug: string, opts?: { previa?: boolean }): Promise<StoreTenant | null> {
   const r = await prisma.restaurant.findFirst({
     where: restaurantByKey(slug),
     select: {
@@ -205,7 +205,8 @@ export async function loadEcommerceTenant(slug: string): Promise<StoreTenant | n
       orderingPaymentMethods: true, ecommerceEnabled: true, ecommerceDeliveryZones: true, ecommerceDeliveryConfig: true, ecommerceConfig: true, ecommerceStoreConfig: true, ecommerceAccompaniments: true, ecommerceHours: true,
     },
   });
-  if (!r || !r.ecommerceEnabled) return null;
+  // previa: vista previa del dueño (lib/ecommerce/vistaPrevia), aunque la tienda no esté activada.
+  if (!r || (!r.ecommerceEnabled && !opts?.previa)) return null;
   const store = parseStoreConfig(r.ecommerceStoreConfig, { accent: r.cartaAccentColor, paymentMethods: (r.orderingPaymentMethods || "").split(",").map((s) => s.trim()).filter(Boolean), minOrder: r.orderingMinAmount ?? null, waitTime: r.orderingWaitTime });
   const hours = parseHours(r.ecommerceHours);
   const avail = resolveAvailability(hours, { deliveryEnabled: store.deliveryEnabled, pickupEnabled: store.pickupEnabled });
@@ -237,7 +238,7 @@ export async function loadEcommerceTenant(slug: string): Promise<StoreTenant | n
  * Carga los datos del storefront para un restaurante con Ecommerce activado.
  * Devuelve null si el local no existe o no tiene el pilar habilitado.
  */
-export async function loadEcommerceStorefront(slug: string, opts?: { includeHidden?: boolean; fromApp?: boolean; forPos?: boolean; canal?: "uber" }): Promise<StorefrontData | null> {
+export async function loadEcommerceStorefront(slug: string, opts?: { includeHidden?: boolean; fromApp?: boolean; forPos?: boolean; canal?: "uber"; previa?: boolean }): Promise<StorefrontData | null> {
   // includeHidden: incluye categorías/productos/modificadores inactivos u ocultos
   // (para la gestión de carta en el panel: p. ej. asignar códigos Toteat a
   // productos que aún no están activos o son ofertas de otro día). El storefront
@@ -265,7 +266,8 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
     },
   });
 
-  if (!restaurant || !restaurant.ecommerceEnabled) return null;
+  // previa: vista previa del dueño (sin cache, ver lib/ecommerce/vistaPrevia), aunque la tienda no esté activada.
+  if (!restaurant || (!restaurant.ecommerceEnabled && !opts?.previa)) return null;
 
   // 004 · Mi carta «Se ve en»: productos apagados en este canal (POS, tienda o Uber).
   // Si la tabla aún no existe devuelve vacío y no oculta nada.

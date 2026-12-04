@@ -56,7 +56,7 @@ function cartContents(items: { product_id?: string; quantity?: number }[]) {
   };
 }
 
-export default function CheckoutForm({ tenant, basePath }: { tenant: StoreTenant; basePath?: string }) {
+export default function CheckoutForm({ tenant, basePath, previa = false }: { tenant: StoreTenant; basePath?: string; previa?: boolean }) {
   const storeHref = (basePath ?? `/ecommerce/${tenant.slug}`) || "/";
   const primaryColor = tenant.primaryColor;
   const impact = tenant.theme === "impact";
@@ -107,6 +107,7 @@ export default function CheckoutForm({ tenant, basePath }: { tenant: StoreTenant
   const orderPlacedRef = useRef(false);
   useEffect(() => {
     setMounted(true);
+    if (previa) return; // vista previa del dueño: sin métricas ni píxeles
     if (items.length > 0) fbTrack("InitiateCheckout", { value: subtotal, currency: "CLP", ...cartContents(items) });
     trackCheckoutStart(tenant.id, items.length, subtotal);
     return () => {
@@ -452,6 +453,23 @@ export default function CheckoutForm({ tenant, basePath }: { tenant: StoreTenant
         if (data.couponInvalid) { setCoupon(null); setCouponCode(""); } // quitar cupón que el servidor rechazó
         toast.error(data.error || "No se pudo crear el pedido");
         setSending(false); return;
+      }
+
+      // Vista previa del dueño: el pedido de prueba no se guardó; mostramos cómo le llegaría.
+      if (data.previa) {
+        orderPlacedRef.current = true;
+        setRedirecting(true);
+        try {
+          sessionStorage.setItem("qc-pedido-prueba", JSON.stringify({
+            nombre: name.trim(), tipo: isDelivery ? "DELIVERY" : "PICKUP", pago: payment, total: data.total ?? finalTotal,
+            direccion: isDelivery ? deliveryAddress?.address ?? null : null,
+            programado: scheduleMode === "scheduled" ? scheduledIso : null,
+            items: items.map((i) => ({ nombre: i.name, cantidad: i.quantity, precio: i.unit_price })),
+          }));
+        } catch {}
+        clearCart();
+        window.location.href = `${storeHref === "/" ? "" : storeHref}/pedido-prueba`;
+        return;
       }
 
       // Pedido creado — marcar para no disparar abandon al desmontar.

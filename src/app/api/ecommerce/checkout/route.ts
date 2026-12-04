@@ -9,6 +9,7 @@ import { tuuInit, tuuSettingsFor } from "@/lib/payments/tuu";
 import { dispatchOrderToPos } from "@/lib/ecommerce/pos";
 import { mirrorOnlineOrderToCentro } from "@/lib/ecommerce/centroMirror";
 import { notifyNewEcommerceOrder } from "@/lib/ecommerce/notifyOrder";
+import { COOKIE_PREVIA, enVistaPrevia, conPagoDePrueba } from "@/lib/ecommerce/vistaPrevia";
 import { parseDeliveryZones, parseDeliveryConfig, computeDistanceFee } from "@/lib/ecommerce/delivery";
 import { uberSettingsFor, uberConfigured, uberCreateQuote, uberQuoteErrorEs } from "@/lib/ecommerce/uberDirect";
 import { getSurchargeTiers, computeSurcharge } from "@/lib/ecommerce/deliverySurcharge";
@@ -85,14 +86,20 @@ export async function POST(req: NextRequest) {
     const restaurant = await (restaurantId
       ? prisma.restaurant.findUnique({ where: { id: restaurantId }, select: sel })
       : prisma.restaurant.findUnique({ where: { slug: restaurantSlug! }, select: sel }));
-    if (!restaurant || !restaurant.ecommerceEnabled) return NextResponse.json({ error: "Tienda no disponible" }, { status: 404 });
+    // Vista previa del dueño (lib/ecommerce/vistaPrevia): pedido de prueba que se valida igual que uno real,
+    // pero NO se guarda ni sale a ninguna parte (POS, Toteat, avisos, Meta, cupones).
+    const previa = !!restaurant && req.cookies.has(COOKIE_PREVIA) && (await enVistaPrevia(restaurant.id));
+    if (!restaurant || (!restaurant.ecommerceEnabled && !previa)) return NextResponse.json({ error: "Tienda no disponible" }, { status: 404 });
 
     // Check order limit
-    const { canPlaceOrder } = await import("@/lib/billing/order-limits");
-    const orderCheck = await canPlaceOrder(restaurant.id);
-    if (!orderCheck.allowed) return NextResponse.json({ error: orderCheck.reason }, { status: 429 });
+    if (!previa) {
+      const { canPlaceOrder } = await import("@/lib/billing/order-limits");
+      const orderCheck = await canPlaceOrder(restaurant.id);
+      if (!orderCheck.allowed) return NextResponse.json({ error: orderCheck.reason }, { status: 429 });
+    }
 
-    const store = parseStoreConfig(restaurant.ecommerceStoreConfig, { accent: restaurant.cartaAccentColor, paymentMethods: (restaurant.orderingPaymentMethods || "").split(",").map((s) => s.trim()).filter(Boolean), minOrder: restaurant.orderingMinAmount ?? null });
+    const store0 = parseStoreConfig(restaurant.ecommerceStoreConfig, { accent: restaurant.cartaAccentColor, paymentMethods: (restaurant.orderingPaymentMethods || "").split(",").map((s) => s.trim()).filter(Boolean), minOrder: restaurant.orderingMinAmount ?? null });
+    const store = previa ? conPagoDePrueba(store0) : store0;
     if (!store.paymentMethods.includes(paymentMethod)) return NextResponse.json({ error: "Método de pago no disponible" }, { status: 400 });
     // Local demo: nunca un cobro real (Webpay/Flow/MercadoPago/Tuu).
     if (ONLINE_METHODS.includes(paymentMethod) && (await esLocalDemo(restaurant.id))) {
@@ -289,6 +296,8 @@ export async function POST(req: NextRequest) {
 
     const total = Math.max(0, subtotal + deliveryFee - discount);
     const finalNotes = [notes?.trim(), couponNote].filter(Boolean).join(" · ") || null;
+
+    if (previa) return NextResponse.json({ ok: true, previa: true, orderId: null, total });
 
     // Correlativo por restaurante (atómico; ver nextOrderNumber).
     const orderNumber = await nextOrderNumber(restaurant.id);

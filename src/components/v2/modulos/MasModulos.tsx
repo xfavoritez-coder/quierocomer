@@ -15,6 +15,8 @@ import type { Prod } from "./useModulos";
 
 const IVA = 0.19;
 const BASE = "/panel/mas-modulos";
+// Tienda online: su tienda real en vista previa (aunque no esté activada), con pedidos de prueba.
+const tiendaPrevia = (slug: string) => `/api/panel/vista-tienda?slug=${encodeURIComponent(slug)}`;
 
 type Item = { m: ModDef; on: boolean; sub: boolean; uso: boolean | null; p: { neto: number; desde: boolean } | null };
 
@@ -85,7 +87,9 @@ export default function MasModulosV2() {
           const Icon = it.m.icon;
           return (
             <div role="button" tabIndex={0} key={it.m.slug} className="mm-card" onClick={() => abrir(it)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(it); } }}>
-              <span className="mm-ct"><span className="mm-ic"><Icon /></span>{it.m.vitrina && <a className="mm-tag" href={`${BASE}/${it.m.slug}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); ir(it.m.slug); }}>Míralo con tu carta →</a>}</span>
+              <span className="mm-ct"><span className="mm-ic"><Icon /></span>{it.m.vitrina && (it.m.slug === "tienda-online" && local?.slug
+                ? <a className="mm-tag" href={tiendaPrevia(local.slug)} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()}>Mira tu tienda ↗</a>
+                : <a className="mm-tag" href={`${BASE}/${it.m.slug}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); ir(it.m.slug); }}>Míralo con tu carta →</a>)}</span>
               <b>{it.m.nombre}</b>
               <small>{it.m.pitch}</small>
               <span className="mm-cb"><span className="mm-cp">{it.p ? <>{it.p.desde && <em>Desde </em>}<b>{fmt(it.p.neto)}</b><small>/mes</small></> : <small>Lo vemos contigo</small>}</span><span className="mm-more">Ver más →</span></span>
@@ -137,7 +141,9 @@ function ModalModulo({ it, sub, prods, local, canAct, onClose, onVitrina }: { it
           <small className="mm-n">{m.nombre}</small>
           <h2>{m.promesa}</h2>
           <div className="mm-v"><Ilus slug={m.slug} local={local} prods={prods} /></div>
-          {onVitrina && <button type="button" className="mm-vit" onClick={onVitrina}>Míralo con tu carta →</button>}
+          {onVitrina && (it.m.slug === "tienda-online" && local?.slug
+            ? <a className="mm-vit" href={tiendaPrevia(local.slug)} target="_blank" rel="noopener">Mira tu tienda y haz un pedido de prueba ↗</a>
+            : <button type="button" className="mm-vit" onClick={onVitrina}>Míralo con tu carta →</button>)}
         </div>
         <div className="mm-r">
           <button type="button" className="q-btn q-ghost q-ico mm-x" onClick={onClose} aria-label="Cerrar"><X /></button>
@@ -207,7 +213,7 @@ const CSS = `
 .q .mm-tag{font:600 10.5px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--amber-ink);border:1px solid #F3DDB0;border-radius:99px;padding:3px 9px;text-decoration:none;background:#fff;transition:background .15s}
 .q .mm-tag:hover{background:var(--amber-tint2)}
 .q .mm-card{cursor:pointer}
-.q .mm-vit{margin:12px 0 22px;align-self:center;background:#fff;border:1px solid #F3DDB0;border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:700;color:var(--amber-ink);cursor:pointer}.q .mm-vit:hover{background:var(--amber-tint2)}
+.q a.mm-vit{text-decoration:none;text-align:center}.q .mm-vit{margin:12px 0 22px;align-self:center;background:#fff;border:1px solid #F3DDB0;border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:700;color:var(--amber-ink);cursor:pointer}.q .mm-vit:hover{background:var(--amber-tint2)}
 .q .mv-st{margin-left:auto;font-style:normal;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:#FEF3C7;color:#92400E;white-space:nowrap}.q .mv-stok{background:#ECFDF3;color:#166534}
 .q .mv-cols{height:80px;display:flex;align-items:flex-end;gap:6px;margin:6px 0}.q .mv-cols i{flex:1;border-radius:5px 5px 2px 2px;background:#FFE2A6}.q .mv-cols i:last-child{background:#FEAC01}
 .q .mm-card>b{font-size:15.5px}.q .mm-card>small{color:var(--ink2);font-size:13.5px;line-height:1.45;flex:1}

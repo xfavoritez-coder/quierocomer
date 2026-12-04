@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import type { Metadata } from "next";
 import { loadEcommerceTenant, loadEcommerceBrandByDomain } from "@/lib/ecommerce/storefront-data";
 import CheckoutForm from "@/components/ecommerce/CheckoutForm";
+import BarraVistaPrevia from "@/components/ecommerce/BarraVistaPrevia";
+import { enVistaPreviaSlug, conPagoDePrueba } from "@/lib/ecommerce/vistaPrevia";
 import GtmScript from "@/components/ecommerce/GtmScript";
 import MetaPixelScript from "@/components/ecommerce/MetaPixelScript";
 
@@ -35,7 +37,7 @@ async function resolveTenant(slug: string) {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const tenant = await resolveTenant(slug);
+  const tenant = (await resolveTenant(slug)) ?? (!slug.includes(".") && (await enVistaPreviaSlug(slug)) ? await loadEcommerceTenant(slug, { previa: true }) : null);
   if (!tenant) return {};
   const iconUrl = tenant.faviconUrl || tenant.logoUrl;
   return {
@@ -46,8 +48,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function EcommerceCheckoutPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const tenant = await resolveTenant(slug);
-  if (!tenant) return notFound();
+  // Vista previa del dueño (lib/ecommerce/vistaPrevia): checkout de prueba, aunque la tienda no esté activada.
+  const previa = !slug.includes(".") && (await enVistaPreviaSlug(slug));
+  const encontrado = previa ? await loadEcommerceTenant(slug, { previa: true }) : await resolveTenant(slug);
+  if (!encontrado) return notFound();
+  const tenant = previa ? conPagoDePrueba(encontrado) : encontrado;
   const basePath = slug.includes(".") ? "" : (tenant.customDomain && slug === tenant.customDomain ? "" : `/ecommerce/${tenant.slug}`);
+  if (previa) return <><meta name="robots" content="noindex,nofollow" /><BarraVistaPrevia activa={false} /><CheckoutForm tenant={tenant} basePath={basePath} previa /></>;
   return <><GtmScript id={tenant.gtmId} /><MetaPixelScript id={tenant.metaPixelId} /><CheckoutForm tenant={tenant} basePath={basePath} /></>;
 }
