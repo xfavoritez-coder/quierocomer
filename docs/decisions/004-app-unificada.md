@@ -718,6 +718,50 @@ para lo delicado (dinero, anulaciones, datos de clientes).
 - **Los permisos se revisan también en las APIs**, no solo escondiendo botones. Las acciones delicadas quedan
   registradas: quién, cuándo y sobre qué pedido o caja.
 
+## Mi suscripción (prototipo v46)
+
+Dirección: `/mi-suscripcion`, con pestañas `?pestana=pagos|facturacion` y regreso del pago `?pago=ok|pendiente|error`. Solo la dueña la ve (permiso `sus.*`).
+Capturas: `docs/diseno/capturas/mi-suscripcion-*`.
+
+**Se basa en el catálogo por módulos** (`src/lib/pricing.ts`). Precios netos más IVA 19%:
+- Punto de venta: Sin POS $0 · Inicial $19.900 · Evolución $39.900 (recomendado) · Expande $49.900.
+- Tienda online: Sin tienda $0 · Pequeño $19.900 (100 pedidos) · Para crecer $49.900 (500, recomendado) · Alto volumen $89.900 (ilimitado).
+- Módulos: Menú digital (carta QR) $25.900 · Pedidos WhatsApp $3.100 · Loyalty $15.900 · Apps de delivery $6.900 · Repartidores $9.900 · Mesas $3.900 · Recuperación de clientes $9.900 · Boletas electrónicas $5.990.
+
+**Estructura de la pantalla:**
+1. **Aviso de regreso del pago**, arriba y cerrable:
+   - ok: verde, «¡Pago recibido! Tu plan quedó activo» y a qué correo llegó la boleta.
+   - pendiente: ámbar, «Tu pago está en revisión… No pagues de nuevo».
+   - error: rojo, «No te cobramos nada», con «Intentar de nuevo».
+2. **Tarjeta de estado.** Pastilla, frase clara, método de pago y, a la derecha, «Pagas al mes» con IVA incluido. Cinco estados:
+   - Activa: próximo cobro y «Pago automático con Visa •••• 4242». Botón «Cambiar tarjeta».
+   - En prueba · quedan N días: cuándo termina y cuánto se cobrará después. Botón «Agregar tarjeta».
+   - Pago pendiente: borde ámbar, días que quedan antes de pausar los canales (gracia de 7 días, `GRACE_DAYS`). Botones «Pagar ahora» y «Usar otra tarjeta».
+   - Vencida: borde rojo, qué canales están fuera de línea y «tus datos están guardados». Botón «Renovar ahora».
+   - Cancelada: hasta cuándo sigue el acceso. Botón «Reactivar suscripción».
+3. **Pestañas:**
+   - **Tu plan.**
+     - Barra de uso «Pedidos de la tienda este mes: 312 de 500».
+     - Opciones de POS y de tienda como tarjetas de selección (dos columnas; una en celular).
+     - Módulos con interruptor, precio y «Ver detalle».
+     - «¿Necesitas algo distinto? Escríbenos».
+     - «Cancelar suscripción» discreta, al final.
+   - **Pagos y boletas.** Tabla en escritorio (fecha, detalle, método, monto, estado, PDF). En celular, una lista con el monto, la pastilla y el botón de descarga. Abajo: «Las boletas también llegan a tu correo».
+   - **Datos de facturación.** RUT, razón social, giro, dirección, ciudad y correo para boletas. «Sin RUT emitimos boleta; con RUT y razón social, factura».
+4. **Resumen fijo a la derecha** (en celular, arriba). Muestra cada línea, el subtotal neto, el IVA y el total al mes. Si se cambia algo, se resalta en ámbar:
+   - Si sube: «Hoy pagas $X: la diferencia por los N días que quedan de este mes». Botón «Pagar $X y activar» (Flow, prorrateo en base 30 días; si es menos de $350, se aplica sin cobrar).
+   - Si baja: «El cambio se aplica desde tu próximo cobro. Hoy no pagas nada». Botón «Guardar cambios».
+   - Siempre: «Descartar».
+5. **Cancelar** abre un modal real. Dice hasta cuándo sigue el acceso, qué se pausa y que los datos quedan guardados. Pide un motivo opcional en pastillas y tiene los botones «Volver» y «Sí, cancelar».
+
+**Hallazgos en el código actual (arreglar al migrar):**
+- Hay **dos sistemas de cobro** conviviendo: el catálogo por módulos (`pricing.ts`) y los planes legacy FREE/GOLD/PREMIUM (`plans-central.ts`). La pantalla nueva usa solo el catálogo. Los locales con plan legacy deben migrarse o mostrarse como «Plan anterior» con su equivalencia.
+- **Loyalty tiene dos precios:** $29.900 en el sistema legacy y $15.900 en el catálogo. Hay que decidir uno.
+- **Botones falsos hoy:** activar pago automático, cambiar método de pago y cancelar no hacen nada. En la app nueva tienen que funcionar o no mostrarse.
+- **Retornos ignorados:** `?upgraded=ok` y `?status=` no muestran nada. `/exito?plan=` es legacy y no muestra el monto. Todo se reemplaza por `?pago=ok|pendiente|error` en `/mi-suscripcion`.
+- **Redirecciones obligatorias:** `/panel/suscripcion` (con `?status=` y `?upgraded=ok`, traducidos a `?pago=`) y `/exito` deben llevar a `/mi-suscripcion`. Las URL de retorno de Flow (`urlReturn`/`urlConfirmation` en `/api/*`) **no se tocan**.
+- Los avisos de prueba y vencimiento viven hoy en `layout.tsx`. `GRACE_DAYS` = 7 existe pero no se muestra: la tarjeta de estado nueva lo muestra («Tienes N días para pagar»).
+
 ## Inventario (base: módulo Bodega actual, mejorado)
 - Se usa como base lo que ya funciona (/panel/bodega: insumos, lotes, movimientos, compras con factura,
   proveedores, por comprar, conteo físico, configuración; modelos InsumoMaestro, Bodega, Proveedor, Insumo,
