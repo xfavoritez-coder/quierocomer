@@ -1059,6 +1059,7 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
           isDemo={isDemo}
           hasLoyalty={hasLoyalty}
           role={role}
+          seenFeatures={seenFeatures}
           aviso={!isDemo && <ExpiryBanner restaurantId={selectedRestaurantId || null} v2 />}
         >
           <div className="theme-light v2-legacy">

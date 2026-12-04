@@ -9,7 +9,7 @@ import Link from "next/link";
 import {
   Home, UtensilsCrossed, BarChart3, Receipt, Bike, MessageCircle, Store, QrCode, Smartphone,
   Users, Gift, Package, TrendingUp, Settings, CreditCard, HelpCircle, ChevronRight, ChevronDown,
-  Search, X, LogOut, User, ExternalLink, Check, Shield, Undo2, Plus, PanelLeft, Play, ChevronsUpDown,
+  Search, X, LogOut, User, ExternalLink, Check, Shield, Undo2, Plus, PanelLeft, Play, ChevronsUpDown, GripVertical,
 } from "lucide-react";
 import { MODS, usable, type LoyaltyInfo } from "@/components/v2/modulos/catalogo";
 import { buildNav, type NavSection } from "./AdminLayoutOwner";
@@ -38,6 +38,8 @@ interface Props {
   role?: string;
   /** Cinta de aviso (plan vencido o por vencer) a todo el ancho, arriba de la página. */
   aviso?: React.ReactNode;
+  /** De la cuenta (/api/panel/me): aquí viene el orden del menú que la persona dejó («menu-orden:{...}»). */
+  seenFeatures?: string[];
   children: React.ReactNode;
 }
 
@@ -218,13 +220,32 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
 
 const pathOf = (href: string) => href.split("?")[0];
 
+type Orden = { secs: string[]; grupos: string[] };
+const PREFIJO_ORDEN = "menu-orden:";
+function leerOrden(sf?: string[]): Orden | null {
+  const e = (sf || []).find((f) => f.startsWith(PREFIJO_ORDEN));
+  if (!e) return null;
+  try { const o = JSON.parse(e.slice(PREFIJO_ORDEN.length)); return Array.isArray(o?.secs) && Array.isArray(o?.grupos) ? o : null; } catch { return null; }
+}
+/** Ordena de forma estable: lo que está en `ref` según su posición; lo demás, al final y en su orden de siempre. */
+function segun<T>(xs: T[], key: (x: T) => string, ref: string[]): T[] {
+  const pos = (k: string) => { const i = ref.indexOf(k); return i < 0 ? 1e4 : i; };
+  return xs.map((x, i) => ({ x, i })).sort((a, b) => pos(key(a.x)) - pos(key(b.x)) || a.i - b.i).map((o) => o.x);
+}
+function ordenar(blocks: V2Block[], o: Orden | null): V2Block[] {
+  if (!o) return blocks;
+  // El primer bloque (Inicio, Mi carta, Reportes) no tiene título y queda siempre arriba.
+  const sinTit = blocks.filter((b) => !b.sec), conTit = segun(blocks.filter((b) => b.sec), (b) => b.sec!, o.secs);
+  return [...sinTit, ...conTit].map((b) => ({ ...b, groups: segun(b.groups, (g) => g.id, o.grupos) }));
+}
+
 // Con «Todas las sucursales» o «Todas · {marca}» elegido arriba, casi todas las secciones muestran el aviso
 // «Esta sección se ve por sucursal». Estas se ven normal: el Punto de venta (tablero e historial ya saben
 // mostrar varias sucursales) y las secciones de la cuenta o que ya juntan sucursales (rutas relativas a /panel).
 const VEN_TODAS_EXACTO = ["/punto-de-venta", "/punto-de-venta/historial"];
 const VEN_TODAS = ["/configuracion/sucursales", "/perfil", "/usuarios", "/roles", "/suscripcion", "/ayuda"];
 
-export default function AdminLayoutV2({ name, email, restaurants, selectedRestaurantId, setSelectedRestaurant, logout, basePath = "/panel", activePlan, isDemo, hasLoyalty, role, aviso, children }: Props) {
+export default function AdminLayoutV2({ name, email, restaurants, selectedRestaurantId, setSelectedRestaurant, logout, basePath = "/panel", activePlan, isDemo, hasLoyalty, role, aviso, seenFeatures, children }: Props) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const tabActual = searchParams?.get("tab") || "";
@@ -283,7 +304,15 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   // Permisos del POS de la persona (los mismos que usa el POS): el dueño y superadmin ven todo.
   const posSecs = role === "OWNER" || role === "SUPERADMIN" || !Array.isArray(selected?.posSections) ? null : (selected.posSections as string[]);
   const posSecsKey = JSON.stringify(posSecs);
-  const { blocks, bottom } = useMemo(() => regroup(sections, basePath, locked, verModulos, posSecs, ver), [sections, basePath, lockedKey, verModulos, posSecsKey, ver.reportes, ver.clientes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { blocks: blocksBase, bottom } = useMemo(() => regroup(sections, basePath, locked, verModulos, posSecs, ver), [sections, basePath, lockedKey, verModulos, posSecsKey, ver.reportes, ver.clientes]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Orden propio del menú (dueño, dic 2026: «que se puedan arrastrar, tipo Notion»): cada persona ordena las
+  // secciones (Operación, Canales de venta…) y los grupos dentro de cada una. Se guarda en su cuenta
+  // (/api/panel/menu-orden), así se mantiene en cualquier local y dispositivo. Lo que no está en su orden
+  // (un módulo nuevo) queda al final de su sección.
+  const [orden, setOrden] = useState<Orden | null>(() => leerOrden(seenFeatures));
+  const ordenCargado = useRef(!!orden);
+  useEffect(() => { if (!ordenCargado.current) { const o = leerOrden(seenFeatures); if (o) { ordenCargado.current = true; setOrden(o); } } }, [seenFeatures]);
+  const blocks = useMemo(() => ordenar(blocksBase, orden), [blocksBase, orden]);
   const allGroups = useMemo(() => [...blocks.flatMap((b) => b.groups), ...bottom], [blocks, bottom]);
 
   // Ítem activo = el href más largo que calza con la dirección actual.
@@ -482,6 +511,81 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   } : {};
   // Logo del local en la pastilla del menú (celular); con «Todas» va el ícono de tienda.
   const logoMenu = vista.tipo === "todas" ? <span className="v2-logo v2-logo-t"><Store /></span> : <Logo r={selected} size={24} />;
+  // ── Arrastrar para ordenar (tipo Notion) ────────────────────────────────────────────────────────────────
+  // Computador: el agarre ⋮⋮ aparece a la izquierda al pasar el mouse. Celular: se mantiene apretado (~0,4 s).
+  // Mientras se arrastra, el menú se reordena en vivo; al soltar se guarda en la cuenta.
+  const navRef = useRef<HTMLElement>(null);
+  const blocksRef = useRef(blocks); blocksRef.current = blocks;
+  const ordenRef = useRef(orden); ordenRef.current = orden;
+  const arrRef = useRef<{ tipo: "g" | "s"; id: string; movio: boolean } | null>(null);
+  const pressRef = useRef<{ t: number; x: number; y: number } | null>(null);
+  const [arr, setArr] = useState<{ tipo: "g" | "s"; id: string } | null>(null);
+  const puedeOrdenar = !(col && !mob);
+  useEffect(() => {
+    // Con el dedo: mientras se arrastra, que la página no haga scroll (si no, el navegador corta el arrastre).
+    const tm = (e: TouchEvent) => { if (arrRef.current) e.preventDefault(); };
+    window.addEventListener("touchmove", tm, { passive: false });
+    return () => window.removeEventListener("touchmove", tm);
+  }, []);
+  const ids = (b: V2Block) => b.groups.map((g) => g.id);
+  const mover = (y: number) => {
+    const a = arrRef.current, nav = navRef.current;
+    if (!a || !nav) return;
+    const nr = nav.getBoundingClientRect();
+    if (y < nr.top + 36) nav.scrollTop -= 10; else if (y > nr.bottom - 36) nav.scrollTop += 10;
+    const bl = blocksRef.current;
+    const lugar = (els: HTMLElement[], alto: (r: DOMRect) => number) => { const i = els.findIndex((e) => { const r = e.getBoundingClientRect(); return y < r.top + alto(r); }); return i < 0 ? els.length : i; };
+    if (a.tipo === "s") {
+      const otros = [...nav.querySelectorAll<HTMLElement>("[data-ds]")].filter((e) => e.dataset.ds !== a.id);
+      const secs = otros.map((e) => e.dataset.ds!);
+      secs.splice(lugar(otros, (r) => Math.min(r.height / 2, 24)), 0, a.id);
+      if (secs.join("|") !== bl.filter((b) => b.sec).map((b) => b.sec).join("|")) { a.movio = true; setOrden({ secs, grupos: bl.flatMap(ids) }); }
+    } else {
+      const yo = nav.querySelector<HTMLElement>(`[data-dg="${a.id}"]`);
+      const blk = bl.find((b) => b.groups.some((g) => g.id === a.id));
+      if (!yo?.parentElement || !blk) return;
+      const otros = [...yo.parentElement.querySelectorAll<HTMLElement>(":scope > [data-dg]")].filter((e) => e !== yo);
+      const nuevos = otros.map((e) => e.dataset.dg!);
+      nuevos.splice(lugar(otros, (r) => Math.min(r.height / 2, 18)), 0, a.id);
+      if (nuevos.join("|") !== ids(blk).join("|")) { a.movio = true; setOrden({ secs: bl.filter((b) => b.sec).map((b) => b.sec!), grupos: bl.flatMap((b) => (b === blk ? nuevos : ids(b))) }); }
+    }
+  };
+  const empezar = (tipo: "g" | "s", id: string) => {
+    arrRef.current = { tipo, id, movio: false };
+    setArr({ tipo, id });
+    document.documentElement.classList.add("v2-arrastrando");
+    const mv = (e: PointerEvent) => mover(e.clientY);
+    const fin = () => {
+      window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", fin); window.removeEventListener("pointercancel", fin);
+      document.documentElement.classList.remove("v2-arrastrando");
+      const a = arrRef.current; arrRef.current = null; setArr(null);
+      // El clic que sigue al soltar no debe abrir la sección ni el grupo.
+      const tapa = (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); };
+      window.addEventListener("click", tapa, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener("click", tapa, { capture: true }), 60);
+      const o = ordenRef.current;
+      if (a?.movio && o && !isDemo) fetch("/api/panel/menu-orden", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(o) }).catch(() => {});
+    };
+    window.addEventListener("pointermove", mv); window.addEventListener("pointerup", fin); window.addEventListener("pointercancel", fin);
+  };
+  const soltarPresion = () => { const p = pressRef.current; if (p) { clearTimeout(p.t); pressRef.current = null; } };
+  const arrastre = (tipo: "g" | "s", id: string) => !puedeOrdenar ? {} : {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === "mouse") return; // con mouse se usa el agarre
+      soltarPresion();
+      pressRef.current = { x: e.clientX, y: e.clientY, t: window.setTimeout(() => { pressRef.current = null; try { navigator.vibrate?.(12); } catch {} empezar(tipo, id); }, 380) };
+    },
+    onPointerMove: (e: React.PointerEvent) => { const p = pressRef.current; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) soltarPresion(); },
+    onPointerUp: soltarPresion,
+    onPointerCancel: soltarPresion,
+    onContextMenu: (e: React.MouseEvent) => { if (pressRef.current || arrRef.current) e.preventDefault(); },
+  };
+  const agarre = (tipo: "g" | "s", id: string) => puedeOrdenar ? (
+    <span className="v2-grip" title="Arrastra para ordenar" aria-hidden="true"
+      onPointerDown={(e) => { if (e.pointerType !== "mouse" || e.button !== 0) return; e.preventDefault(); e.stopPropagation(); empezar(tipo, id); }}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}><GripVertical /></span>
+  ) : null;
+
   // Se llaman como funciones (no <GroupRow />): como se definen dentro del render, como componentes se
   // re-montarían en cada clic y el ícono/flecha parpadeaba al abrir un grupo.
   const GroupRow = ({ gr }: { gr: V2Group }) => {
@@ -638,15 +742,19 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
         )}
       </div>
       <button className="v2-srch" onClick={() => setQ("")} title="Buscar una sección"><Search className="i" /><span>Buscar o ir a…</span></button>
-      <nav className="v2-nav">
+      <nav className="v2-nav" ref={navRef}>
         {blocks.map((b, bi) => (
-          <div key={bi} className="v2-blk">
+          <div key={b.sec || `b${bi}`} data-ds={b.sec || undefined} className={`v2-blk${arr?.tipo === "s" && arr.id === b.sec ? " v2-drag" : ""}`}>
             {b.sec && !(col && !mob) && (
-              <button data-sec={b.sec} className={`v2-sec${gcol.includes(b.sec) ? " shut" : ""}`} onClick={() => toggleSec(b.sec!)} aria-expanded={!gcol.includes(b.sec)} title={`${gcol.includes(b.sec) ? "Mostrar" : "Ocultar"} ${b.sec}`}>
-                <span>{b.sec}</span><em>{b.groups.length}</em><ChevronDown className="i" />
+              <button data-sec={b.sec} className={`v2-sec${gcol.includes(b.sec) ? " shut" : ""}`} onClick={() => toggleSec(b.sec!)} aria-expanded={!gcol.includes(b.sec)} title={`${gcol.includes(b.sec) ? "Mostrar" : "Ocultar"} ${b.sec}`} {...arrastre("s", b.sec)}>
+                {agarre("s", b.sec)}<span>{b.sec}</span><em>{b.groups.length}</em><ChevronDown className="i" />
               </button>
             )}
-            {b.groups.filter(() => col && !mob ? true : !b.sec || !gcol.includes(b.sec)).map((gr) => <Fragment key={gr.id}>{GroupRow({ gr })}</Fragment>)}
+            {b.groups.filter(() => col && !mob ? true : !b.sec || !gcol.includes(b.sec)).map((gr) => (
+              <div key={gr.id} data-dg={gr.id} className={`v2-dw${arr?.tipo === "g" && arr.id === gr.id ? " v2-drag" : ""}`} {...arrastre("g", gr.id)}>
+                {agarre("g", gr.id)}{GroupRow({ gr })}
+              </div>
+            ))}
           </div>
         ))}
         <div className="v2-blk v2-bottom">{bottom.map((gr) => <Fragment key={gr.id}>{GroupRow({ gr })}</Fragment>)}</div>
@@ -833,7 +941,16 @@ const CSS = `
 .v2-srch .i{width:15px;height:15px}
 .v2-srch kbd,.v2-cmd kbd{margin-left:auto;font:600 11px Inter,system-ui;border:1px solid var(--line);background:#fff;border-radius:5px;padding:1px 5px;color:var(--mute)}
 .v2-nav{flex:1;overflow-y:auto;padding:0 10px 10px;display:flex;flex-direction:column}
-.v2-blk{display:flex;flex-direction:column;gap:1px;margin-bottom:8px}
+.v2-blk{display:flex;flex-direction:column;gap:1px;margin-bottom:8px;border-radius:10px}
+.v2-dw{position:relative;display:flex;flex-direction:column;gap:1px;border-radius:8px;-webkit-touch-callout:none}
+.v2-nav{-webkit-user-select:none;user-select:none}
+.v2-grip{position:absolute;left:-10px;top:8px;width:12px;height:20px;display:grid;place-items:center;color:#B5B0A6;opacity:0;cursor:grab;border-radius:4px;z-index:2;transition:opacity .12s}
+.v2-grip svg{width:13px;height:13px}.v2-grip:hover{color:var(--ink2);background:var(--hover)}
+.v2-dw:hover>.v2-grip,.v2-sec:hover>.v2-grip{opacity:1}
+.v2-sec{position:relative}.v2-sec>.v2-grip{top:5px}
+.v2-drag{background:#fff;box-shadow:0 8px 24px rgba(23,22,15,.16),0 0 0 1px var(--line);position:relative;z-index:5}
+html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
+@media(hover:none){.v2-grip{display:none}}
 .v2-bottom{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);margin-bottom:0}
 .v2-it{display:flex;align-items:center;gap:10px;width:100%;padding:7px 9px;border-radius:8px;color:var(--ink2)!important;font-weight:500;text-align:left;position:relative;white-space:nowrap;font-size:14px}
 .v2-it:hover{background:var(--hover);color:var(--ink)!important}
@@ -908,7 +1025,7 @@ const CSS = `
  .v2-lead>svg{position:static;margin:0}
  .v2-lead .v2-tw{opacity:1;order:-1}
  .v2-nt.v2-has:hover .v2-lead .v2-li{opacity:1}
- .v2-blk>.v2-it:not(.v2-has):not(.v2-sec),.v2-blk>.v2-itw>.v2-it:not(.v2-has){padding-left:31px}
+ .v2-blk>.v2-it:not(.v2-has):not(.v2-sec),.v2-blk>.v2-itw>.v2-it:not(.v2-has),.v2-dw>.v2-it:not(.v2-has),.v2-dw>.v2-itw>.v2-it:not(.v2-has){padding-left:31px}
  .v2-sub{margin-left:35px}
  .v2-side{position:fixed;left:0;top:0;bottom:0;height:auto;width:272px;transform:translateX(-102%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.2)}
  .v2-side.mob{transform:none}

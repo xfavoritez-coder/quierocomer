@@ -29,21 +29,17 @@ const MOVIL_TARJETA = 760; // bajo este ancho la tarjeta va de lado a lado (prot
 
 type Paso = { sel: string; menu?: boolean; pos?: boolean; t: string; d: React.ReactNode };
 
-// Mismos 9 pasos, títulos y textos que el prototipo (TOUR). Los que no están en pantalla
-// (permisos o módulos que el local no tiene) se saltan solos.
+// Pasos cortos con lo más importante (dueño, dic 2026). Solo se muestran los que el local tiene activos:
+// un grupo con «Activar» (.v2-lock) no cuenta, y los que no están en pantalla (permisos) se saltan solos.
+const ACTIVO = ":not(.v2-lock)";
 const PASOS: Paso[] = [
   { sel: ".v2-side .v2-ws", menu: true, t: "Tu sucursal", d: <>Aquí eliges la sucursal. Cambia <b>toda la app</b>: pedidos, carta, clientes y reportes de esa sucursal, o de todas juntas.</> },
-  { sel: ".v2-side .v2-srch", menu: true, t: "Buscar o ir a…", d: <>Escribe el nombre de una pantalla y llegas al tiro.</> },
-  { sel: '.v2-side [data-tour="carta"]', menu: true, t: "Mi carta", d: <>Tu carta manda en <b>todos tus canales</b>: cambias un precio o agotas un plato una vez y se ve en el local, la tienda, el menú digital y las apps.</> },
-  // Pasos 4 y 5 del prototipo: viven dentro del punto de venta (/panel/punto-de-venta). El recorrido
-  // abre el POS, espera a que se vean las pestañas o la franja de tiempos y las ilumina; si no
-  // aparecen (sin Mesas, sin permiso de tiempos) el paso se salta.
-  { sel: '[data-tour="pos-pestanas"]', pos: true, t: "Punto de venta", d: <>Todos tus pedidos en un solo tablero: mesas, retiro, delivery, tienda online, WhatsApp y apps. <b>Todos</b>, <b>Pedidos</b> o <b>Mesas</b>, como prefieras.</> },
-  { sel: '[data-tour="pos-tiempos"]', pos: true, t: "Tiempos de entrega", d: <>Tócalos para cambiarlos en un segundo. Tus clientes ven el tiempo nuevo al tiro en la tienda y el menú.</> },
-  { sel: '.v2-side [data-tour="clientes"]', menu: true, t: "Clientes", d: <>Una ficha por cliente con todo lo que hace en tu local, tienda, WhatsApp y menú digital. Ves quién vuelve y a quién recuperar.</> },
-  { sel: '.v2-side [data-tour="reportes"]', menu: true, t: "Reportes", d: <>Cuánto vendes, qué platos dejan más y cómo van tus canales. En <b>✨ Sugerencias</b> te decimos qué hacer para vender más.</> },
-  { sel: '.v2-side [data-sec="Canales de venta"]', menu: true, t: "Canales de venta", d: <>Tu tienda online, menú digital, WhatsApp y app. Con <b>↗</b> los abres tal como los ve tu cliente.</> },
-  { sel: ".v2-side .v2-me", menu: true, t: "Tu usuario", d: <>Tu perfil y cerrar sesión. Si tienes dudas, <b>Soporte</b> está justo arriba. Aquí mismo, en <b>Recorrido por la app</b>, puedes repetir este recorrido cuando quieras.</> },
+  { sel: `.v2-side [data-tour="carta"]${ACTIVO}`, menu: true, t: "Mi carta", d: <>Tu carta manda en <b>todos tus canales</b>: cambias un precio o agotas un plato una vez y se ve en todas partes.</> },
+  { sel: `.v2-side [data-tour="reportes"]${ACTIVO}`, menu: true, t: "Reportes", d: <>Cuánto vendes, qué platos dejan más y cómo van tus canales. En <b>✨ Sugerencias</b> te decimos qué hacer para vender más.</> },
+  { sel: `.v2-side [data-tour="clientes"]${ACTIVO}`, menu: true, t: "Clientes", d: <>Una ficha por cliente con todo lo que hace en tu local y tus canales. Ves quién vuelve y a quién recuperar.</> },
+  // Dentro del punto de venta (/panel/punto-de-venta): solo si el local lo tiene activo.
+  { sel: '[data-tour="pos-pestanas"]', pos: true, t: "Punto de venta", d: <>Todos tus pedidos en un solo tablero: retiro, delivery, tienda online, WhatsApp y apps.</> },
+  { sel: `.v2-side [data-tour="masmod"]${ACTIVO}`, menu: true, t: "Más módulos", d: <>¿Quieres sumar algo nuevo, como Tienda online, Loyalty o Inventario? Lo activas aquí cuando quieras, y también desde los que dicen <b>Activar</b> en el menú.</> },
 ];
 
 const visible = (el: Element | null): el is HTMLElement => !!el && (el as HTMLElement).getClientRects().length > 0;
@@ -73,7 +69,7 @@ export default function Recorrido({ basePath = "/panel" }: { basePath?: string }
     setAncho(window.innerWidth);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      const hayPos = !!document.querySelector('.v2-side [data-tour="pos"]');
+      const hayPos = !!document.querySelector('.v2-side [data-tour="pos"]:not(.v2-lock)');
       const l = PASOS.filter((p) => (p.pos ? hayPos : !!document.querySelector(p.sel)));
       dirRef.current = 1;
       setLista(l);
@@ -225,8 +221,8 @@ export default function Recorrido({ basePath = "/panel" }: { basePath?: string }
           <>
             {cerrarX}
             <div className="qt-e">🧭</div>
-            <h3>Conoce tu nueva app en 2 minutos</h3>
-            <p>Te mostramos dónde está cada cosa, paso a paso, sobre tu propia app. Son {N} pasos y puedes salir cuando quieras.</p>
+            <h3>Conoce tu nueva app</h3>
+            <p>Te mostramos lo más importante en {N} pasos. Puedes salir cuando quieras.</p>
             <div className="qt-b"><Btn kind="ghost" onClick={() => terminar(false)}>Ahora no</Btn><Btn kind="pri" data-sig onClick={siguiente}>Empezar</Btn></div>
           </>
         ) : paso >= N ? (
@@ -234,7 +230,7 @@ export default function Recorrido({ basePath = "/panel" }: { basePath?: string }
             {cerrarX}
             <div className="qt-e">🎉</div>
             <h3>¡Listo! Ya conoces lo principal</h3>
-            <p>Puedes repetirlo cuando quieras desde <b>tu usuario › Recorrido por la app</b>. Si algo no lo encuentras, escríbenos por WhatsApp.</p>
+            <p>Puedes repetirlo desde <b>tu usuario › Recorrido por la app</b>. Si algo no lo encuentras, escríbenos por WhatsApp.</p>
             <div className="qt-b"><Btn kind="ghost" onClick={atras}>Atrás</Btn><Btn kind="pri" data-sig onClick={() => terminar(true)}>Terminar</Btn></div>
           </>
         ) : (
