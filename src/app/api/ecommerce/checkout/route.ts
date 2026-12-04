@@ -1,4 +1,5 @@
 import { guardarConsentimiento, registrarDispositivo } from "@/lib/clienteUnico";
+import { esLocalDemo, MSG_DEMO } from "@/lib/cuentaDemo";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { webpayInit, webpaySettingsFor } from "@/lib/payments/webpay";
@@ -93,6 +94,10 @@ export async function POST(req: NextRequest) {
 
     const store = parseStoreConfig(restaurant.ecommerceStoreConfig, { accent: restaurant.cartaAccentColor, paymentMethods: (restaurant.orderingPaymentMethods || "").split(",").map((s) => s.trim()).filter(Boolean), minOrder: restaurant.orderingMinAmount ?? null });
     if (!store.paymentMethods.includes(paymentMethod)) return NextResponse.json({ error: "Método de pago no disponible" }, { status: 400 });
+    // Local demo: nunca un cobro real (Webpay/Flow/MercadoPago/Tuu).
+    if (ONLINE_METHODS.includes(paymentMethod) && (await esLocalDemo(restaurant.id))) {
+      return NextResponse.json({ error: `${MSG_DEMO} Elige efectivo o transferencia.`, demo: true }, { status: 403 });
+    }
 
     const ecHours = parseHours(restaurant.ecommerceHours);
     const estimatedMinutes = parseWaitMinutes(orderType === "DELIVERY" ? store.waitTimeDelivery : store.waitTimePickup);

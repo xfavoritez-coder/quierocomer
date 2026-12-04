@@ -3,6 +3,7 @@
 //  Lo usan el cron (envío automático) y el "enviar prueba" del panel.
 // ═══════════════════════════════════════════════════════════
 import type { SurveyConfig } from "./store-config";
+import { esLocalDemo } from "@/lib/cuentaDemo";
 
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
@@ -31,10 +32,12 @@ interface SendSurveyArgs {
   customerName?: string | null;
   survey: Pick<SurveyConfig, "subject" | "intro">;
   trackOpenUrl?: string | null; // pixel de tracking de apertura (opcional)
+  restaurantId?: string | null; // para no enviar nada desde el local demo
 }
 
 /** Construye y envía el correo de encuesta vía Resend. Devuelve true si se envió. */
 export async function sendSurveyEmail(args: SendSurveyArgs): Promise<boolean> {
+  if (await esLocalDemo(args.restaurantId)) return false; // local demo: sin correos reales
   const firstName = (args.customerName || "").trim().split(/\s+/)[0] || "";
   const vars = { nombre: firstName, local: args.storeName };
   const subjectTpl = fillVars(args.survey.subject, vars);

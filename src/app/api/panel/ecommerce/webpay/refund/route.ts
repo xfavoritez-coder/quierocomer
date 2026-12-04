@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { webpayRefund, webpaySettingsFor, webpayAllowsPartialRefund } from "@/lib/payments/webpay";
@@ -22,6 +23,8 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
  * con amount < total → reembolso parcial. Útil para la certificación de Transbank.
  */
 export async function POST(req: NextRequest) {
+  const bloqDemo = await bloquearDemoReq(req); // local demo: sin cobros, envíos ni integraciones reales
+  if (bloqDemo) return bloqDemo;
   const body = await req.json().catch(() => null);
   const restaurantId = (body?.restaurantId || "").toString();
   const orderId = (body?.orderId || "").toString();

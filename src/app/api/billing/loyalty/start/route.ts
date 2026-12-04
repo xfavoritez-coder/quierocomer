@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { flowPost } from "@/lib/billing/flow";
 import { grossOf } from "@/lib/billing/plans-config";
@@ -9,6 +10,8 @@ import { LOYALTY_PLAN_NET } from "@/lib/billing/plans-central";
  * Inicia un pago Flow para activar/renovar el módulo Loyalty.
  */
 export async function POST(req: NextRequest) {
+  const bloqDemo = await bloquearDemoReq(req); // local demo: sin cobros, envíos ni integraciones reales
+  if (bloqDemo) return bloqDemo;
   const panelId = req.cookies.get("panel_id")?.value;
   if (!panelId) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 

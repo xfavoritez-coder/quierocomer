@@ -3,6 +3,7 @@
  * Respects: unsubscribe, frequency cap (1 email per 7 days per user), max batch.
  */
 import { prisma } from "@/lib/prisma";
+import { esLocalDemo, MSG_DEMO } from "@/lib/cuentaDemo";
 import { evaluateSegment } from "@/lib/segments/evaluator";
 import { FROM_QC } from "@/lib/email/from";
 
@@ -25,6 +26,9 @@ export async function sendCampaign(campaignId: string): Promise<SendResult> {
   if (!campaign || !campaign.segmentId || !campaign.subject || !campaign.bodyHtml) {
     throw new Error("Campaign incomplete");
   }
+
+  // Local demo: no se envían campañas reales.
+  if (await esLocalDemo(campaign.restaurantId)) throw new Error(MSG_DEMO);
 
   // Update status to SENDING
   await prisma.campaign.update({ where: { id: campaignId }, data: { status: "SENDING" } });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { esEmailDemo, MSG_DEMO } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -29,6 +30,9 @@ export async function POST(req: NextRequest) {
       success: true,
       message: "Si el email existe, recibirás un link de recuperación.",
     };
+
+    // Cuenta demo: su clave no se recupera ni se cambia por correo.
+    if (esEmailDemo(email)) return NextResponse.json({ error: MSG_DEMO, demo: true }, { status: 403 });
 
     const owner = await prisma.restaurantOwner.findUnique({
       where: { email: email.toLowerCase().trim() },

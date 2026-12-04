@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { syncStoreMenu } from "@/lib/ubereats/menu";
@@ -18,6 +19,8 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
 /** POST /api/panel/ecommerce/ubereats/sync-menu  { restaurantId }
  *  Arma el menú del local y lo sube a su tienda de Uber Eats. */
 export async function POST(req: NextRequest) {
+  const bloqDemo = await bloquearDemoReq(req); // local demo: sin cobros, envíos ni integraciones reales
+  if (bloqDemo) return bloqDemo;
   const body = await req.json().catch(() => null);
   const restaurantId = (body?.restaurantId || "").toString();
   if (!restaurantId) return NextResponse.json({ error: "Falta restaurantId" }, { status: 400 });
