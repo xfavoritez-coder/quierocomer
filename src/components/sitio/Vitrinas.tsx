@@ -68,7 +68,7 @@ export function VolverVitrina() {
               </div>
             ))}
           </div>
-          <div className="vv-act"><span>138 clientes · cupón de 15% por 7 días</span><span className="btn sm">Enviar campaña</span></div>
+          <div className="vv-act"><span>Recuperación automática · encuesta y cupón de 15%</span><span className="btn sm">Activada</span></div>
         </div>
       </div>
       <div className="wal" aria-label="Tarjeta de sellos en Wallet">

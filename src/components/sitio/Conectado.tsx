@@ -9,7 +9,7 @@ const PASOS: { t: string; d: string }[] = [
   { t: "La cocina recibe la comanda.", d: "En la pantalla de cocina o impresa, con su tiempo. Cuando está listo, avisa." },
   { t: "Se descuenta de tu bodega.", d: "Cada plato descuenta sus insumos según la receta. Sabes qué te queda sin contar." },
   { t: "Camila suma un sello y queda en su perfil.", d: "Sus pedidos, su frecuencia y su tarjeta de sellos, en un mismo lugar." },
-  { t: "Y tú decides cómo hacer que vuelva.", d: "Si no pide en el tiempo de siempre, le llega un cupón de regreso. Automático." },
+  { t: "Y si deja de venir, la ayudamos a volver.", d: "Si una clienta frecuente deja de pedir, le preguntamos por qué y le enviamos un cupón para que vuelva. Automático." },
 ];
 
 function Tarjeta({ i }: { i: number }) {
@@ -57,8 +57,8 @@ function Tarjeta({ i }: { i: number }) {
     );
     default: return (
       <div className="cx">
-        <div className="cx-h"><b>Cupón de regreso</b><span className="cx-sw" aria-label="Activado"><i /></span></div>
-        <div className="cx-sub">Si un cliente no pide en 20 días, le enviamos:</div>
+        <div className="cx-h"><b>Recuperación de clientes</b><span className="cx-sw" aria-label="Activado"><i /></span></div>
+        <div className="cx-sub">Cuando una clienta frecuente deja de pedir:</div>
         <div className="cx-mail"><b>Te extrañamos, Camila</b><span>15% en tu próximo pedido · código VUELVE15</span></div>
       </div>
     );

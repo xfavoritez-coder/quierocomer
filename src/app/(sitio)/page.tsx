@@ -23,14 +23,14 @@ export const metadata: Metadata = {
 const LOGOS = ["Hand Roll", "Horus Vegan", "Juana la Brava", "Alleria Pizza", "El Menú de la Esquina", "Guffsushi Nikkei", "La Oveja Negra", "Entre Pisco y Pebre", "Cuartel 50"];
 
 const PILARES: [id: string, t: string, d: string][] = [
-  ["pos", "Gestiona tu restaurante", "Punto de venta, mesas, cocina, bodega y reportes."],
+  ["pos", "Gestiona tu restaurante", "Punto de venta, mesas, cocina, inventario y reportes."],
   ["tienda", "Vende sin intermediarios", "Tu tienda online y pedidos por WhatsApp, sin comisión."],
   ["carta", "Transforma tu carta", "Una carta QR con fotos, idiomas y sugerencias que venden."],
   ["vuelvan", "Haz que tus clientes vuelvan", "Tarjeta de sellos, segmentos y cupones automáticos."],
 ];
 
 const MAS: [t: string, d: string][] = [
-  ["Inventario y bodega", "Stock por insumo, recetas con su costo, compras y mermas. Cada venta descuenta sola."],
+  ["Inventario y bodega", "Stock por insumo, recetas con su costo y margen, compras, proveedores y mermas."],
   ["Finanzas y conciliación bancaria", "Flujo de caja, gastos por categoría y el cruce de tus ventas con lo que llega al banco."],
   ["App propia", "Tu app con tu marca en App Store y Google Play, con notificaciones para tus clientes."],
   ["Pedidos por WhatsApp", "Tu carta lista para que te pidan por chat, sin anotar a mano."],
@@ -156,11 +156,11 @@ export default function Inicio() {
           <div className="rt" data-rv>
             <div className="k">Fidelización y marketing</div>
             <h2 id="vuelvan-t" className="h2" style={{ marginTop: 10 }}>No solo registra ventas. Te ayuda a generar las próximas.</h2>
-            <p className="lead">Camila pedía cada 9 días y lleva 45 sin pedir. QuieroComer la detecta y le manda un cupón para que vuelva, sin que tengas que revisar una planilla.</p>
+            <p className="lead">Camila pedía cada 9 días y lleva 45 sin pedir. QuieroComer la detecta, le pregunta por qué dejó de venir y le manda un cupón para que vuelva, sin que tengas que revisar una planilla.</p>
             <ul>
-              <li>Clientes que dejaron de venir, que compraron una vez y los frecuentes</li>
-              <li>Cupón de regreso automático por correo</li>
-              <li>Campañas a un segmento con un clic</li>
+              <li>Ficha de cada cliente con sus pedidos de todos los canales</li>
+              <li>Recuperación automática por correo: encuesta y cupón de regreso</li>
+              <li>Avisos a la tarjeta de sellos: a frecuentes, inactivos o de cumpleaños</li>
               <li>Tarjeta de sellos en Apple Wallet y Google Wallet</li>
               <li>Encuestas después de cada pedido</li>
             </ul>

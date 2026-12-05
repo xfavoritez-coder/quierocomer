@@ -8,15 +8,15 @@ export const WHATSAPP_VISIBLE = "+56 9 9994 6208";
 export type IconoId = "carta" | "tienda" | "pos" | "loyalty" | "marketing" | "gestion" | "bodega" | "finanzas" | "app";
 
 export const PRODUCTOS: { id: IconoId; nombre: string; desc: string; href: string }[] = [
-  { id: "carta", nombre: "Carta digital", desc: "Carta QR con fotos, idiomas y llamado al garzón", href: "/#carta" },
-  { id: "tienda", nombre: "Tienda online", desc: "Delivery y retiro propios, sin comisión", href: "/#tienda" },
-  { id: "pos", nombre: "Punto de venta", desc: "Caja, mesas, comandas y cocina", href: "/#pos" },
-  { id: "loyalty", nombre: "Fidelización", desc: "Tarjeta de sellos en Apple y Google Wallet", href: "/#vuelvan" },
-  { id: "marketing", nombre: "Marketing y recuperación", desc: "Segmentos, cupones y clientes que vuelven", href: "/#vuelvan" },
-  { id: "gestion", nombre: "Gestión y reportes", desc: "Ventas, equipo y todas tus sucursales", href: "/#sucursales" },
-  { id: "bodega", nombre: "Inventario y bodega", desc: "Stock, recetas con costo, compras y mermas", href: "/#modulos" },
-  { id: "finanzas", nombre: "Finanzas", desc: "Flujo de caja y conciliación bancaria", href: "/#modulos" },
-  { id: "app", nombre: "App propia", desc: "Tu app con tu marca en App Store y Google Play", href: "/#modulos" },
+  { id: "carta", nombre: "Carta digital QR", desc: "Carta QR con fotos, idiomas y llamado al garzón", href: "/carta-digital" },
+  { id: "tienda", nombre: "Tienda online", desc: "Delivery y retiro propios, sin comisión", href: "/tienda-online" },
+  { id: "pos", nombre: "Punto de venta", desc: "Caja, mesas, comandas y cocina", href: "/punto-de-venta" },
+  { id: "loyalty", nombre: "Fidelización", desc: "Tarjeta de sellos en Apple y Google Wallet", href: "/fidelizacion" },
+  { id: "marketing", nombre: "Marketing y recuperación", desc: "Clientes, encuestas y cupones para que vuelvan", href: "/marketing" },
+  { id: "gestion", nombre: "Gestión y reportes", desc: "Ventas, equipo y todas tus sucursales", href: "/gestion" },
+  { id: "bodega", nombre: "Inventario y bodega", desc: "Stock, recetas con costo, compras y mermas", href: "/inventario" },
+  { id: "finanzas", nombre: "Finanzas", desc: "Flujo de caja y conciliación bancaria", href: "/finanzas" },
+  { id: "app", nombre: "App propia", desc: "Tu app con tu marca en App Store y Google Play", href: "/app-propia" },
 ];
 
 export type Plan = { n: string; p: number; d: string; f: string[]; r?: boolean };
