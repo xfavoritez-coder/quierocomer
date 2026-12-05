@@ -657,7 +657,7 @@ export default function PosHomePage() {
   // Compute order counts based on selected branch
   const orderCounts = useMemo(() => {
     if (effectiveBranchMode === 'todas') {
-      // Solo las sucursales de la vista (p. ej. «Todas · Coyo» no suma las de otra marca).
+      // Solo las sucursales de la vista (p. ej. «Todas · Kojo» no suma las de otra marca).
       let del = 0, ret = 0
       for (const b of brandSiblings) { const v = branchOrderCounts[b.id]; if (v) { del += v.delivery; ret += v.retiro } }
       return { delivery: del, retiro: ret }
