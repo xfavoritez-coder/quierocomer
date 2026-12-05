@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 // Orden del menú lateral (diseño nuevo) que cada persona arrastra a su gusto. Se guarda en su cuenta (dueño o
 // miembro del equipo), no en el local, dentro de seenFeatures como una entrada «menu-orden:{...}»: así no hace
@@ -12,7 +13,7 @@ export async function POST(req: NextRequest) {
   const bloq = await bloquearDemoReq(req);
   if (bloq) return bloq;
   const token = req.cookies.get("panel_token")?.value;
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!token || !panelId) return NextResponse.json({ ok: false }, { status: 401 });
   const body = await req.json().catch(() => null);
   const secs = body?.secs, grupos = body?.grupos;

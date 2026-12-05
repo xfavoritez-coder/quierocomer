@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
 import { encryptSecret } from "@/lib/crypto/secret";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ export const dynamic = "force-dynamic";
  * (los demás secretos ya están cifrados en reposo; no se re-cifran).
  */
 async function verifyAccess(req: NextRequest, restaurantId: string): Promise<boolean> {
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!panelId) return false;
   if (panelId.startsWith("tm_")) return teamMemberCanAccess(panelId.slice(3), restaurantId);
   const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ownerId: true } });

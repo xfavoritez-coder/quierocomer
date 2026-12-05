@@ -1,9 +1,10 @@
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 /** Nombre de quien hace la acción en el panel (dueño o miembro del equipo). */
 export async function quienEs(req: NextRequest): Promise<string | null> {
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!panelId || panelId === "demo") return panelId === "demo" ? "Demo" : null;
   try {
     if (panelId.startsWith("tm_")) {

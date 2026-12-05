@@ -3,13 +3,14 @@ import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { resend } from "@/lib/resend";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 export async function POST(req: Request) {
   const bloqDemo = await bloquearDemoReq(req); // local demo: sin cobros, envíos ni integraciones reales
   if (bloqDemo) return bloqDemo;
   const cookieStore = await cookies();
   const token = cookieStore.get("panel_token")?.value;
-  const panelId = cookieStore.get("panel_id")?.value;
+  const panelId = sesionPanel({ cookies: cookieStore })?.id;
   if (!token || !panelId) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
   const owner = await prisma.restaurantOwner.findUnique({

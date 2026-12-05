@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sesionAdmin } from "@/lib/sesionServidor";
 
 /**
  * POST /api/admin/broadcast/submit-template
@@ -11,9 +12,8 @@ import { NextRequest, NextResponse } from "next/server";
 export async function POST(req: NextRequest) {
   const seedSecret = process.env.SEED_SECRET;
   const queryKey = req.nextUrl.searchParams.get("key");
-  const adminToken = req.cookies.get("admin_token")?.value;
-  const adminId = req.cookies.get("admin_id")?.value;
-  const hasAdminAuth = !!(adminToken && adminId);
+  // Solo superadmin con sesión firmada (src/lib/sesionServidor.ts), o el SEED_SECRET.
+  const hasAdminAuth = sesionAdmin(req)?.role === "SUPERADMIN";
   const hasSeedAuth = !!(seedSecret && queryKey === seedSecret);
   if (!hasAdminAuth && !hasSeedAuth) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });

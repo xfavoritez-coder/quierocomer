@@ -6,6 +6,7 @@
 // Para cualquier otra cuenta todo esto devuelve false y nada cambia.
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 export const EMAIL_DEMO = "demo";
 export const MSG_DEMO = "Esto está bloqueado en el local demo.";
@@ -55,7 +56,7 @@ export async function algunLocalDemo(restaurantIds: (string | null | undefined)[
 
 function cookiePanelId(req: Request): string | undefined {
   const nr = req as NextRequest;
-  if (nr.cookies && typeof nr.cookies.get === "function") return nr.cookies.get("panel_id")?.value;
+  if (nr.cookies && typeof nr.cookies.get === "function") return sesionPanel(nr)?.id;
   const m = /(?:^|;\s*)panel_id=([^;]*)/.exec(req.headers.get("cookie") || "");
   return m ? decodeURIComponent(m[1]) : undefined;
 }

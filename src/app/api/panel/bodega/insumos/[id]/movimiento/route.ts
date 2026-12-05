@@ -4,12 +4,13 @@ import { prisma, runInTx } from "@/lib/prisma";
 import { aplicarEfecto } from "@/lib/bodega/movimientos";
 import { quienEs } from "@/lib/bodega/quien";
 import { MERMA_KEYS } from "@/lib/bodega/mermas";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 async function assertOwnership(req: NextRequest, restaurantId: string): Promise<boolean> {
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!panelId) return false;
   if (panelId === "demo") return demoPuede(req, restaurantId);
   if (panelId.startsWith("tm_")) {

@@ -3,13 +3,14 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { Toaster } from "sonner";
 import FranSidebar from "@/components/fran/FranSidebar";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 export const metadata = { title: "Franquicias · QuieroComer" };
 
 export default async function FranquiciaLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();
   const panelToken = cookieStore.get("panel_token")?.value;
-  const panelId = cookieStore.get("panel_id")?.value;
+  const panelId = sesionPanel({ cookies: cookieStore })?.id;
   if (!panelToken || !panelId) redirect("/panel/login");
 
   const marcas = await prisma.franMarca.findMany({

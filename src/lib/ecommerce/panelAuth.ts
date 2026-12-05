@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { sesionAdmin, sesionPanel } from "@/lib/sesionServidor";
 
 /**
  * ¿El miembro de equipo `memberId` puede acceder al restaurante `restaurantId`?
@@ -30,9 +31,9 @@ export async function teamMemberCanAccess(memberId: string, restaurantId: string
   return !!sibling;
 }
 
-/** Verifica que el panel_id (cookie) sea dueño o miembro (multi-sucursal) del restaurante. */
+/** Verifica que el panel_id de la sesión FIRMADA sea dueño o miembro (multi-sucursal) del restaurante. */
 export async function assertOwnership(req: NextRequest, restaurantId: string): Promise<boolean> {
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!panelId) return false;
   if (panelId === "demo") return demoPuede(req, restaurantId);
   if (panelId.startsWith("tm_")) {
@@ -48,7 +49,8 @@ export async function assertOwnership(req: NextRequest, restaurantId: string): P
  * Antes «demo» podía leer y cambiar todos los locales.
  */
 export async function demoPuede(req: NextRequest, restaurantId: string): Promise<boolean> {
-  const slug = req.cookies.get("panel_demo_slug")?.value;
+  const ses = sesionPanel(req);
+  const slug = ses?.id === "demo" ? ses.demoSlug : "";
   if (!slug || !restaurantId) return false;
   const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true, isDemo: true, ownerId: true } });
   return !!r && r.slug === slug && r.isDemo && !r.ownerId;
@@ -56,11 +58,11 @@ export async function demoPuede(req: NextRequest, restaurantId: string): Promise
 
 /**
  * Dueño o equipo del local (assertOwnership) o superadmin. Para APIs que también abre el superadmin
- * (p. ej. /admin/locales) además del panel y el POS. Las cookies ya vienen verificadas por src/proxy.ts.
+ * (p. ej. /admin/locales) además del panel y el POS. Rol y id salen de la sesión firmada.
  */
 export async function puedeVerLocal(req: NextRequest, restaurantId: string): Promise<boolean> {
   if (!restaurantId) return false;
-  const rol = req.cookies.get("admin_role")?.value || req.cookies.get("panel_role")?.value;
+  const rol = sesionAdmin(req)?.role || sesionPanel(req)?.role;
   if (rol === "SUPERADMIN") return true;
   return assertOwnership(req, restaurantId);
 }

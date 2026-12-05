@@ -7,6 +7,7 @@ import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { pickAutomation, surveyMinDays, indexEnrollments } from "@/lib/ecommerce/recovery-eligibility";
 import { readImportedClients, buildImportedChurnedClients } from "@/lib/ecommerce/recoveryImport";
 import { chileDayStart, toChileDateStr } from "@/lib/promoDates";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,7 +27,7 @@ function parseOrderItems(items: unknown): { name: string; qty: number; price: nu
 
 async function assertOwnership(req: NextRequest, restaurantId: string): Promise<boolean> {
   if (isSuperAdmin(req)) return true;
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!panelId) return false;
   if (panelId === "demo") return demoPuede(req, restaurantId);
   if (panelId.startsWith("tm_")) return teamMemberCanAccess(panelId.slice(3), restaurantId);

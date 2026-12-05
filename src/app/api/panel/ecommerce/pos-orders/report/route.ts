@@ -4,6 +4,7 @@ import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { isSuperAdmin } from "@/lib/adminAuth";
 import { chileTodayYmd, chileDayRangeUtc } from "@/lib/driver/serialize";
 import { parseCentroPedidosConfig } from "@/lib/ecommerce/config";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ const ONLINE_PAY_METHODS = ["webpay", "flow", "mercadopago"];
 
 async function assertOwnership(req: NextRequest, restaurantId: string): Promise<boolean> {
   if (isSuperAdmin(req)) return true;
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!panelId) return false;
   if (panelId === "demo") return demoPuede(req, restaurantId);
   if (panelId.startsWith("tm_")) {

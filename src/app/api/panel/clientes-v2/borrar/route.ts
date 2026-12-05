@@ -5,6 +5,7 @@ import { isSuperAdmin } from "@/lib/adminAuth";
 import { assertOwnership } from "@/lib/ecommerce/panelAuth";
 import { tablaExiste } from "@/lib/clienteUnico";
 import { buscarGrupo, cargarBase } from "../datos";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
       });
     }
     if (tabla) {
-      const por = isSuperAdmin(req) ? "superadmin" : req.cookies.get("panel_id")?.value || null;
+      const por = isSuperAdmin(req) ? "superadmin" : sesionPanel(req)?.id || null;
       for (const clave of g.claves) {
         await prisma.$executeRaw`INSERT INTO "ClienteBorrado" ("id", "restaurantId", "clave", "borradoPor") VALUES (${randomUUID()}, ${restaurantId}, ${clave}, ${por})
           ON CONFLICT ("restaurantId", "clave") DO UPDATE SET "createdAt" = NOW(), "borradoPor" = EXCLUDED."borradoPor"`;

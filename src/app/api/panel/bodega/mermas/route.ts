@@ -5,6 +5,7 @@ import { ensureOwnBodega } from "@/lib/bodega/provision";
 import { aplicarEfecto } from "@/lib/bodega/movimientos";
 import { quienEs } from "@/lib/bodega/quien";
 import { MERMA_KEYS } from "@/lib/bodega/mermas";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
 // registran desde Stock con «Retiro o merma».
 
 async function assertOwnership(req: NextRequest, restaurantId: string): Promise<boolean> {
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!panelId) return false;
   if (panelId === "demo") return demoPuede(req, restaurantId);
   if (panelId.startsWith("tm_")) return teamMemberCanAccess(panelId.slice(3), restaurantId);

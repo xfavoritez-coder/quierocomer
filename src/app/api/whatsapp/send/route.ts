@@ -10,12 +10,13 @@ import { parseEcommerceConfig } from "@/lib/ecommerce/config";
 import { decryptEcommerceSecrets } from "@/lib/ecommerce/configSecrets";
 import { sendText } from "@/lib/whatsapp/client";
 import { recordOutbound } from "@/lib/whatsapp/store";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 async function assertOwnership(req: NextRequest, restaurantId: string): Promise<{ ok: boolean; memberId?: string }> {
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!panelId) return { ok: false };
   if (panelId === "demo") return { ok: false }; // las demos nunca mandan WhatsApp real
   if (panelId.startsWith("tm_")) {

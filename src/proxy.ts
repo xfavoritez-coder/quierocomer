@@ -125,6 +125,8 @@ function dominios(req: NextRequest) {
 }
 
 export const config = {
-  // Excluye assets de Next, favicon y archivos con extensión. /api pasa solo por la revisión de sesiones.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)"],
+  // Páginas: excluye assets de Next, favicon y archivos con extensión.
+  // /api: SIEMPRE pasa (solo por la revisión de sesiones), aunque la ruta tenga un punto
+  // (p. ej. /api/admin/locales/x.y/…): antes esas rutas se saltaban el proxy con cookies inventadas.
+  matcher: ["/api/:path*", "/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)"],
 };

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { TRIAL_DAYS } from "@/lib/billing/plans-central";
 import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
 import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 /**
  * Activates a 7-day Premium trial directly — no payment required.
@@ -12,7 +13,7 @@ import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
 export async function POST(req: NextRequest) {
   const bloqDemo = await bloquearDemoReq(req); // local demo: sin cobros, envíos ni integraciones reales
   if (bloqDemo) return bloqDemo;
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!panelId) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
   let body: { restaurantId?: string };

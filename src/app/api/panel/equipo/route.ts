@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { guardRestaurant } from "@/lib/team/guard";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
   if (!base) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
 
   // Un admin del equipo solo ve la sucursal donde trabaja; el dueño ve todas.
-  const panelId = req.cookies.get("panel_id")?.value || "";
+  const panelId = sesionPanel(req)?.id || "";
   const soloEsta = panelId.startsWith("tm_");
   const sucursales = await prisma.restaurant.findMany({
     where: soloEsta ? { id: restaurantId } : { ownerId: base.ownerId },

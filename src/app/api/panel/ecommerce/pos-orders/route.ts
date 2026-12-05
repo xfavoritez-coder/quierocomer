@@ -14,6 +14,7 @@ import { mirrorOnlineOrderToCentro } from "@/lib/ecommerce/centroMirror";
 import { programarDescuentoVenta } from "@/lib/bodega/descontarVenta";
 import { markUberOrderReady, denyUberOrder, cancelUberOrder, acceptUberOrder, UBER_DENY_REASONS, type UberDenyReason } from "@/lib/ubereats/client";
 import { uberPrepMinutes } from "@/lib/ubereats/ingest";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 // Auto-reparación del espejo: espeja al Centro cualquier OnlineOrder activo
 // reciente que no tenga su PosOrder (p. ej. si el espejo falló transitoriamente
@@ -46,7 +47,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 async function assertOwnership(req: NextRequest, restaurantId: string): Promise<boolean> {
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!panelId) return false;
   if (panelId === "demo") return demoPuede(req, restaurantId);
   if (panelId.startsWith("tm_")) {
@@ -322,7 +323,7 @@ export async function PATCH(req: NextRequest) {
       ? (order.rawPayload as Record<string, unknown>) : {};
     // Auditoría del cobro: método(s), montos, instante, quién lo registró (panel_id) y
     // el origen de la confirmación. Se guarda en rawPayload (sin tocar el schema).
-    const by = req.cookies.get("panel_id")?.value || "caja";
+    const by = sesionPanel(req)?.id || "caja";
     // Factura: si el cajero pidió factura, se guardan los datos de receptor para que
     // emit-sale emita factura (33) en vez de boleta (39). RUT consumidor final no sirve.
     let posFactura: Record<string, string> | undefined;
@@ -376,7 +377,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ order: current, unchanged: true });
     }
     const paid = Math.max(0, Math.round(Number(order.paidAmount) || 0));
-    const by = req.cookies.get("panel_id")?.value || "caja";
+    const by = sesionPanel(req)?.id || "caja";
     const newPp = {
       ...pp,
       method,
@@ -456,7 +457,7 @@ export async function PATCH(req: NextRequest) {
       : [];
     const removedNote = String((removed.note ?? removed.comment ?? "") as string).trim() || undefined;
 
-    const by = req.cookies.get("panel_id")?.value || "pos";
+    const by = sesionPanel(req)?.id || "pos";
     const prevRaw = (order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload)) ? (order.rawPayload as Record<string, unknown>) : {};
     const prevRemovals = Array.isArray(prevRaw.removals) ? (prevRaw.removals as unknown[]) : [];
     const rawPayload = { ...prevRaw, removals: [...prevRemovals, { at: new Date().toISOString(), by, name: removedName, quantity: removedQty }] };
@@ -532,7 +533,7 @@ export async function PATCH(req: NextRequest) {
 
     const prevRaw = (order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload)) ? (order.rawPayload as Record<string, unknown>) : {};
     const prevRounds = Array.isArray(prevRaw.rounds) ? (prevRaw.rounds as unknown[]) : [];
-    const by = req.cookies.get("panel_id")?.value || "pos";
+    const by = sesionPanel(req)?.id || "pos";
     const rawPayload = { ...prevRaw, rounds: [...prevRounds, { at: new Date().toISOString(), by, items: roundItems }] };
 
     const updated = await prisma.posOrder.update({

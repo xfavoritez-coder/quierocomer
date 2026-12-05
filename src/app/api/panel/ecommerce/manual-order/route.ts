@@ -7,11 +7,12 @@ import { normalizePhoneCL } from "@/lib/ecommerce/phoneCL";
 import { nextOrderNumber } from "@/lib/ecommerce/orderNumber";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { parseWaitMinutes } from "@/lib/ecommerce/scheduling";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 export const runtime = "nodejs";
 
 async function verifyAccess(req: NextRequest, restaurantId: string): Promise<boolean> {
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!panelId) return false;
   if (panelId.startsWith("tm_")) {
     return teamMemberCanAccess(panelId.slice(3), restaurantId);

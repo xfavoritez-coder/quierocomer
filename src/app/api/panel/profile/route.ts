@@ -3,10 +3,11 @@ import { esOwnerDemo, respuestaDemo } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { normalizePhone } from "@/lib/normalizePhone";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 function getAuth(req: NextRequest) {
   const token = req.cookies.get("panel_token")?.value;
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!token || !panelId) return null;
   return panelId;
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ponerSesionPanel, ponerSesionAdmin } from "@/lib/sesion";
 import { prisma } from "@/lib/prisma";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 40; // 40 días
 const IS_PROD = process.env.NODE_ENV === "production";
@@ -13,7 +14,7 @@ const IS_PROD = process.env.NODE_ENV === "production";
  * sigue funcionando sin cambios. Para dueños no hace nada (ya acceden a todos).
  */
 export async function POST(req: NextRequest) {
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!panelId) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));

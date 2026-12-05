@@ -1,32 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { sesionAdmin, sesionPanel } from "@/lib/sesionServidor";
 
 /**
- * Checks admin auth via cookie-based auth.
- * Accepts both admin_* cookies (superadmin) and panel_* cookies (owner panel).
+ * Sesión verificada: admin_* (superadmin) o panel_* (dueño/equipo), solo si el token firmado calza con
+ * el id y el rol (src/lib/sesionServidor.ts). Ya no basta con que las cookies existan.
  * Returns null if authenticated, or a 401 response.
  */
 export function checkAdminAuth(req: NextRequest): NextResponse | null {
-  const adminToken = req.cookies.get("admin_token")?.value;
-  const adminId = req.cookies.get("admin_id")?.value;
-  if (adminToken && adminId) return null;
-
-  // Also accept panel cookies for shared API routes
-  const panelToken = req.cookies.get("panel_token")?.value;
-  const panelId = req.cookies.get("panel_id")?.value;
-  if (panelToken && panelId) return null;
-
+  if (sesionAdmin(req) || sesionPanel(req)) return null;
   return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 }
 
-/** Get admin role from cookies (checks admin_* first, then panel_*) */
+/** Rol de la sesión verificada (admin_* primero, luego panel_*). */
 export function getAdminRole(req: NextRequest): string | null {
-  return req.cookies.get("admin_role")?.value || req.cookies.get("panel_role")?.value || null;
+  return sesionAdmin(req)?.role || sesionPanel(req)?.role || null;
 }
 
-/** Get admin ID from cookies (checks admin_* first, then panel_*) */
+/** Id de la sesión verificada (admin_* primero, luego panel_*). */
 export function getAdminId(req: NextRequest): string | null {
-  return req.cookies.get("admin_id")?.value || req.cookies.get("panel_id")?.value || null;
+  return sesionAdmin(req)?.id || sesionPanel(req)?.id || null;
 }
 
 /** Returns true if the current user is SUPERADMIN */
@@ -115,7 +108,7 @@ export function authErrorResponse(err: any): NextResponse {
 }
 
 /**
- * Solo el superadmin (cookies verificadas por src/proxy.ts). Devuelve la respuesta de error o null.
+ * Solo el superadmin (rol tomado de la sesión firmada). Devuelve la respuesta de error o null.
  * Para rutas /api/admin que solo usa el panel de superadmin.
  */
 export function soloSuperadmin(req: NextRequest): NextResponse | null {

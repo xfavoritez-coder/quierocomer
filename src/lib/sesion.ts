@@ -11,12 +11,18 @@
 import type { NextResponse } from "next/server";
 
 const enc = new TextEncoder();
+
+/** Texto base de la clave (también lo usa src/lib/sesionServidor.ts: debe ser el mismo). */
+export function baseClave(): string {
+  return process.env.SESSION_SECRET || (process.env.DATABASE_URL ? `qc-sesion|${process.env.DATABASE_URL}` : "");
+}
+
 let claveP: Promise<CryptoKey | null> | null = null;
 
 async function clave(): Promise<CryptoKey | null> {
   if (!claveP) {
     claveP = (async () => {
-      const base = process.env.SESSION_SECRET || (process.env.DATABASE_URL ? `qc-sesion|${process.env.DATABASE_URL}` : "");
+      const base = baseClave();
       if (!base) return null;
       const raw = await crypto.subtle.digest("SHA-256", enc.encode(base));
       return crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -47,7 +53,7 @@ function iguales(a: string, b: string): boolean {
 }
 
 export type Tipo = "panel" | "admin";
-const texto = (tipo: Tipo, id: string, role: string, extra: string, exp: number) => `${tipo}|${id}|${role}|${extra}|${exp}`;
+export const texto = (tipo: Tipo, id: string, role: string, extra: string, exp: number) => `${tipo}|${id}|${role}|${extra}|${exp}`;
 
 /** Token firmado: s1.<vence en segundos epoch>.<firma>. `extra` = panel_demo_slug (solo sesiones demo). */
 export async function firmar(tipo: Tipo, id: string, role: string, maxAgeSeg: number, extra = ""): Promise<string> {

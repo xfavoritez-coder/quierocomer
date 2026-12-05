@@ -4,6 +4,7 @@ import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { parseStoreConfig, ALL_PAYMENT_METHODS } from "@/lib/ecommerce/store-config";
 import { parseWaitMinutes } from "@/lib/ecommerce/scheduling";
 import { chileDayStart, toChileDateStr } from "@/lib/promoDates";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 /** Minutos a Int para el historial (null si no hay valor). */
 const minsOrNull = (s: string): number | null => { const v = parseWaitMinutes(s, -1); return v > 0 ? v : null; };
@@ -11,7 +12,7 @@ import { parseEcommerceConfig } from "@/lib/ecommerce/config";
 import { revalidateEcommerceCache } from "@/lib/ecommerce/revalidate";
 
 async function assertOwnership(req: NextRequest, restaurantId: string): Promise<boolean> {
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!panelId) return false;
   if (panelId === "demo") return demoPuede(req, restaurantId);
   if (panelId.startsWith("tm_")) {
@@ -81,7 +82,7 @@ export async function PUT(req: NextRequest) {
     // plana. Los cambios siguientes del mismo día no re-siembran base.
     const now = Date.now();
     const startToday = chileDayStart(toChileDateStr(new Date(now)))?.getTime() ?? now;
-    const by = req.cookies.get("panel_id")?.value ?? null;
+    const by = sesionPanel(req)?.id ?? null;
     const last = await prisma.waitTimeChange.findFirst({ where: { restaurantId }, orderBy: { changedAt: "desc" }, select: { changedAt: true } }).catch(() => null);
     const rows: { restaurantId: string; changedAt?: Date; deliveryMin: number | null; pickupMin: number | null; driverMin: number | null; changedBy: string | null }[] = [];
     if (!last || last.changedAt.getTime() < startToday) {

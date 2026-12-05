@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 const VALID = new Set(["loyalty", "valoraciones", "ordering", "administracion"]);
 
 export async function POST(req: NextRequest) {
   const token = req.cookies.get("panel_token")?.value;
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!token || !panelId) return NextResponse.json({ ok: false }, { status: 401 });
 
   try {

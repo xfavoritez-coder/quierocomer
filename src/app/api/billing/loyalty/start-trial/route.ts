@@ -6,6 +6,7 @@ import { sendWhatsApp, buildLoyaltyTrialMessage } from "@/lib/whatsapp";
 import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
 import { activationWelcomeEmailHtml } from "@/app/api/preview-email/activation/route";
 import bcrypt from "bcryptjs";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";
 
@@ -17,7 +18,7 @@ const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";
 export async function POST(req: NextRequest) {
   const bloqDemo = await bloquearDemoReq(req); // local demo: sin cobros, envíos ni integraciones reales
   if (bloqDemo) return bloqDemo;
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!panelId) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
   let body: { restaurantId?: string };

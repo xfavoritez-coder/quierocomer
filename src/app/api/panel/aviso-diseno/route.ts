@@ -6,14 +6,15 @@
 // guarda el respaldo. Ver src/lib/admin/avisoDiseno.ts.
 import { NextRequest, NextResponse } from "next/server";
 import { esClienteActual, leerVisto, marcarVisto, personaDeSesion } from "@/lib/admin/avisoDiseno";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 export const dynamic = "force-dynamic";
 
 const sesion = (req: NextRequest) =>
-  personaDeSesion(req.cookies.get("panel_token")?.value, req.cookies.get("panel_id")?.value);
+  personaDeSesion(req.cookies.get("panel_token")?.value, sesionPanel(req)?.id);
 
 export async function GET(req: NextRequest) {
-  if (!req.cookies.get("panel_token")?.value || !req.cookies.get("panel_id")?.value) {
+  if (!req.cookies.get("panel_token")?.value || !sesionPanel(req)?.id) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
   try {
@@ -31,7 +32,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  if (!req.cookies.get("panel_token")?.value || !req.cookies.get("panel_id")?.value) {
+  if (!req.cookies.get("panel_token")?.value || !sesionPanel(req)?.id) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
   try {

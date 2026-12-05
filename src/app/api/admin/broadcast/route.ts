@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendWhatsApp } from "@/lib/whatsapp";
+import { sesionAdmin } from "@/lib/sesionServidor";
 
 export const maxDuration = 300;
 
@@ -53,9 +54,8 @@ export async function POST(req: NextRequest) {
   // Auth
   const seedSecret = process.env.SEED_SECRET;
   const queryKey = req.nextUrl.searchParams.get("key");
-  const adminToken = req.cookies.get("admin_token")?.value;
-  const adminId = req.cookies.get("admin_id")?.value;
-  const hasAdminAuth = !!(adminToken && adminId);
+  // Solo superadmin con sesión firmada (src/lib/sesionServidor.ts), o el SEED_SECRET.
+  const hasAdminAuth = sesionAdmin(req)?.role === "SUPERADMIN";
   const hasSeedAuth = !!(seedSecret && queryKey === seedSecret);
   if (!hasAdminAuth && !hasSeedAuth) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });

@@ -5,10 +5,11 @@ import { parseDeliveryZones, parseDeliveryConfig } from "@/lib/ecommerce/deliver
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
 import { uberSettingsFor, uberConfigured } from "@/lib/ecommerce/uberDirect";
 import { revalidateEcommerceCache } from "@/lib/ecommerce/revalidate";
+import { sesionPanel } from "@/lib/sesionServidor";
 
 /** Verifica que el panel logueado sea dueño (o miembro) del restaurante. */
 async function assertOwnership(req: NextRequest, restaurantId: string): Promise<boolean> {
-  const panelId = req.cookies.get("panel_id")?.value;
+  const panelId = sesionPanel(req)?.id;
   if (!panelId) return false;
   if (panelId === "demo") return demoPuede(req, restaurantId);
   if (panelId.startsWith("tm_")) {
