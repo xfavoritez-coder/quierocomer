@@ -42,6 +42,8 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
   const driverMk = useRef<any>(null);
   const trailMk = useRef<any>(null);
   const destMks = useRef<Record<string, any>>({});
+  const listRef = useRef<HTMLDivElement>(null);
+  const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const [ready, setReady] = useState(false);
   const [leaflet, setLeaflet] = useState(() => typeof window !== "undefined" && !!(window as any).L);
 
@@ -177,6 +179,16 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
   const ultima = hechas[hechas.length - 1];
   const minReal = (o: Ord) => (o.deliveredAt ? Math.round((o.deliveredAt - o.createdAt) / 60000) : null);
 
+  // El panel lateral sigue la última entrega: al cambiar el entregado más reciente, lo centra.
+  const lastDeliveredId = ultima?.id ?? null;
+  useEffect(() => {
+    const cont = listRef.current, el = lastDeliveredId ? rowRefs.current[lastDeliveredId] : null;
+    if (!cont || !el) return;
+    const cr = cont.getBoundingClientRect(), er = el.getBoundingClientRect();
+    const top = cont.scrollTop + (er.top - cr.top) - cont.clientHeight / 2 + er.height / 2;
+    cont.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  }, [lastDeliveredId]);
+
   return (
     <div onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
       style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(23,22,15,.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
@@ -202,14 +214,14 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
                 <div id="replay-map" style={{ height: "min(56vh, 520px)", minHeight: 320, background: "var(--adm-hover)" }} />
               </div>
               {/* Lista de entregas */}
-              <div style={{ flex: "1 1 260px", minWidth: 240, borderLeft: "1px solid var(--adm-card-border)", overflowY: "auto", maxHeight: "min(56vh, 520px)", padding: "8px 0" }}>
+              <div ref={listRef} style={{ flex: "1 1 260px", minWidth: 240, borderLeft: "1px solid var(--adm-card-border)", overflowY: "auto", maxHeight: "min(56vh, 520px)", padding: "8px 0" }}>
                 {entregas.length === 0 && <p style={{ fontFamily: FB, fontSize: ".82rem", color: "var(--adm-text3)", padding: 16, margin: 0 }}>Este repartidor no tiene entregas registradas este día.</p>}
                 {entregas.map((o, i) => {
                   const done = (o.deliveredAt || 0) <= cursor;
                   const real = minReal(o);
                   const late = real != null && o.promisedMinutes != null && real > o.promisedMinutes;
                   return (
-                    <div key={o.id} style={{ display: "flex", gap: 10, padding: "8px 14px", opacity: done ? 1 : 0.4, borderLeft: `3px solid ${done ? (late ? COL_LATE : COL_OK) : "transparent"}` }}>
+                    <div key={o.id} ref={(el) => { rowRefs.current[o.id] = el; }} style={{ display: "flex", gap: 10, padding: "8px 14px", opacity: done ? 1 : 0.4, borderLeft: `3px solid ${done ? (late ? COL_LATE : COL_OK) : "transparent"}` }}>
                       <span style={{ flex: "none", width: 22, height: 22, borderRadius: "50%", background: done ? (late ? COL_LATE : COL_OK) : "var(--adm-card-border)", color: "#fff", fontFamily: F, fontWeight: 800, fontSize: 12, display: "grid", placeItems: "center" }}>{i + 1}</span>
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontFamily: F, fontWeight: 700, fontSize: ".82rem", color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.customerName}</div>
