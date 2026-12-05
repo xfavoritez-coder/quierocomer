@@ -25,10 +25,11 @@ export async function GET(req: NextRequest) {
 
   const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { toteatWebhookSecret: true } });
 
-  // Diagnóstico: últimos intentos entrantes de este local + intentos con token
-  // no reconocido (para ver si Toteat llega pero con el token equivocado).
+  // Diagnóstico: últimos intentos entrantes de ESTE local. Los intentos con token
+  // no reconocido (restaurantId = null) NO se incluyen: pueden ser de otros locales
+  // y traen IP y bodyPreview ajenos. Esos se revisan solo desde la BD/superadmin.
   const logs = await prisma.posWebhookLog.findMany({
-    where: { OR: [{ restaurantId }, { restaurantId: null }] },
+    where: { restaurantId },
     orderBy: { createdAt: "desc" },
     take: 15,
     select: { id: true, ok: true, reason: true, processed: true, tokenPreview: true, tokenVia: true, headerKeys: true, ip: true, bodyPreview: true, createdAt: true, restaurantId: true },

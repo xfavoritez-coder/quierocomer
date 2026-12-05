@@ -6,7 +6,7 @@ import { checkAdminAuth, assertOwnsRestaurant, authErrorResponse, isSuperAdmin }
 import { ensureOwnBodega, makeOwnBodega, shareBodegaWith } from "@/lib/bodega/provision";
 import crypto from "crypto";
 import { extractCommune } from "@/lib/communeUtils";
-import { encryptEcommerceSecrets, decryptEcommerceSecrets } from "@/lib/ecommerce/configSecrets";
+import { encryptEcommerceSecrets, decryptEcommerceSecrets, maskEcommerceSecrets, maskSecret, isMaskedSecret, restoreMaskedEcommerceSecrets } from "@/lib/ecommerce/configSecrets";
 import { revalidateEcommerceCache } from "@/lib/ecommerce/revalidate";
 import type { EcommerceConfig } from "@/lib/ecommerce/config";
 
@@ -42,6 +42,20 @@ const OWNER_EDITABLE_FIELDS = [
   "filterBarEnabled",
 ];
 
+/**
+ * Quien no es superadmin (dueño / equipo) no recibe credenciales en claro: solo
+ * enmascaradas (string no vacío, para que las pantallas sigan sabiendo que hay una
+ * cargada). El token del webhook de Toteat se mantiene: el dueño lo necesita para
+ * configurarlo en Toteat y ya lo entrega /api/panel/ecommerce/pos-orders/config.
+ */
+function redactForOwner<R extends { toteatApiToken?: string | null; ecommerceConfig?: unknown }>(r: R): R {
+  return {
+    ...r,
+    toteatApiToken: maskSecret(r.toteatApiToken ?? null),
+    ecommerceConfig: maskEcommerceSecrets(decryptEcommerceSecrets(r.ecommerceConfig as EcommerceConfig | null)),
+  };
+}
+
 function pickFields(body: Record<string, any>, allowed: string[]): Record<string, any> {
   const result: Record<string, any> = {};
   for (const key of allowed) {
@@ -70,8 +84,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     },
   });
   if (!restaurant) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
-  // Secretos (ej. clave de Delifast) viajan en claro al admin para edición, pero
-  // se guardan cifrados en la BD.
+  // Secretos (ej. clave de Delifast, token Toteat) viajan en claro SOLO al superadmin
+  // para edición; se guardan cifrados en la BD. Al dueño/equipo van enmascarados.
+  if (!isSuperAdmin(req)) return NextResponse.json(redactForOwner(restaurant));
   return NextResponse.json({ ...restaurant, ecommerceConfig: decryptEcommerceSecrets(restaurant.ecommerceConfig as EcommerceConfig | null) });
 }
 
@@ -83,6 +98,20 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   try {
     await assertOwnsRestaurant(req, id);
     const body = await req.json();
+
+    // Un secreto enmascarado (tal como lo entrega el GET a quien no es superadmin)
+    // nunca se guarda: se ignora para no pisar el valor real.
+    if (body && isMaskedSecret(body.toteatApiToken)) delete body.toteatApiToken;
+    if (body?.ecommerceConfig && typeof body.ecommerceConfig === "object") {
+      const hasMasked = JSON.stringify(body.ecommerceConfig).includes("••••");
+      if (hasMasked) {
+        const cur = await prisma.restaurant.findUnique({ where: { id }, select: { ecommerceConfig: true } });
+        body.ecommerceConfig = restoreMaskedEcommerceSecrets(
+          body.ecommerceConfig as EcommerceConfig,
+          decryptEcommerceSecrets(cur?.ecommerceConfig as EcommerceConfig | null),
+        );
+      }
+    }
 
     // Filter fields based on role
     let data: Record<string, any>;
@@ -265,6 +294,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       }
     }
 
+    // Al dueño/equipo la respuesta también va sin secretos en claro (toteatApiToken
+    // enmascarado pero no vacío: Toteat.tsx / ToteatMappingPanel lo usan para
+    // confirmar que la credencial quedó guardada).
+    if (!isSuperAdmin(req)) return NextResponse.json({ ...redactForOwner(restaurant), bodegaId });
     return NextResponse.json({ ...restaurant, bodegaId });
   } catch (e: any) {
     if (e.status === 403) return authErrorResponse(e);
