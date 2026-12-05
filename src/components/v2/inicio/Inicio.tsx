@@ -337,7 +337,6 @@ export default function InicioV2() {
     ...(a.resenasMalas ? [["#DC2626", `${a.resenasMalas} ${a.resenasMalas === 1 ? "reseña mala sin ver" : "reseñas malas sin ver"}`, "/panel/clientes/satisfaccion-y-resenas", "Ver"] as [string, string, string, string]] : []),
     ...(a.stockBajo && rest?.bodegaEnabled ? [["#DC2626", `${a.stockBajo} ${a.stockBajo === 1 ? "insumo llegó" : "insumos llegaron"} al mínimo`, "/panel/bodega/por-comprar", "Ver"] as [string, string, string, string]] : []),
   ];
-  const usaPropinas = (hoy.tipsTotal || 0) > 0 || (ant?.tipsTotal || 0) > 0 || (hoy.dineInStats?.totalOrders || 0) > 0 || (ant?.dineInStats?.totalOrders || 0) > 0;
   const faltan = Object.values(ini.pasos).filter((v) => !v).length;
   const canales = [...(hoy.channels || []).filter((c) => c.sales > 0).reduce((m, c) => { const k = CANAL[c.name] || c.name; m.set(k, (m.get(k) || 0) + c.sales); return m; }, new Map<string, number>())]
     .sort((x, y) => y[1] - x[1]);
@@ -368,10 +367,8 @@ export default function InicioV2() {
         { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} cmp={ant ? fmt(ant.productSales) : undefined} />, c: "#16a34a" },
         { label: "Pedidos", value: hoy.ordersCount, d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} vs={P.vs} cmp={`${ant.ordersCount} ${ant.ordersCount === 1 ? "pedido" : "pedidos"}`} /> : <Delta v={null} />, c: "#FEAC01" },
         { label: "Ticket promedio", value: fmt(tk), d: <Delta v={ant ? pct(tk, tkA) : null} vs={P.vs} cmp={ant ? fmt(tkA) : undefined} />, c: "#3b82f6" },
-        // Propinas solo si el local las recibe (tiene mesas o hubo propinas); si no, Descuentos dados (más = rojo).
-        usaPropinas
-          ? { label: "Propinas", value: fmt(hoy.tipsTotal || 0), d: <Delta v={ant && ant.tipsTotal ? pct(hoy.tipsTotal || 0, ant.tipsTotal) : null} vs={P.vs} cmp={ant ? fmt(ant.tipsTotal || 0) : undefined} />, c: "#8b5cf6" }
-          : { label: "Descuentos dados", value: fmt(hoy.discountTotal || 0), d: <Delta inverso v={ant && ant.discountTotal ? pct(hoy.discountTotal || 0, ant.discountTotal) : null} vs={P.vs} cmp={ant ? fmt(ant.discountTotal || 0) : undefined} />, c: "#8b5cf6" },
+        // Descuentos dados (cupones y promos). Las propinas van en Reportes › Mesas. Más descuento = ▲ en rojo.
+        { label: "Descuentos dados", value: fmt(hoy.discountTotal || 0), d: <Delta inverso v={ant && ant.discountTotal ? pct(hoy.discountTotal || 0, ant.discountTotal) : null} vs={P.vs} cmp={ant ? fmt(ant.discountTotal || 0) : undefined} />, c: "#8b5cf6" },
       ]} />
       </div>
       <div className="q-mo">{attBox}</div>

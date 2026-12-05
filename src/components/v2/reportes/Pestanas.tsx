@@ -262,9 +262,10 @@ export function MesasTab({ c }: { c: Ctx }) {
   const horas = data.actual.horas.filter((h) => h.hora >= 12 && h.hora <= 23);
   const top = [...horas].sort((x, y) => y.mesas - x.mesas).filter((h) => h.mesas > 0).slice(0, 2).sort((x, y) => x.hora - y.hora);
   return (<>
-    <div className="q-rp-k4"><Stats items={[
+    <div className="q-rp-k5"><Stats items={[
       { label: "Venta en mesa", value: fmt(m.ventas), sub: <Delta a={m.ventas} b={b?.ventas} /> },
       { label: "Mesas atendidas", value: num(m.mesas), sub: <Delta a={m.mesas} b={b?.mesas} /> },
+      { label: "Propinas", value: fmt(data.actual.propinaMesa), sub: <Delta a={data.actual.propinaMesa} b={data.comparar?.propinaMesa} /> },
       { label: "Gasto por persona", value: m.porPersona ? fmt(m.porPersona) : "—", sub: m.comensales ? `${num(m.comensales)} comensales` : "sin comensales registrados" },
       { label: "Duración promedio", value: minTxt(m.duracion), sub: "de abrir a cobrar" },
     ]} /></div>
