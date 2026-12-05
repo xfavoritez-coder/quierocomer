@@ -113,7 +113,7 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
       if (o.lat == null || o.lng == null) continue;
       pts.push([o.lat, o.lng]);
       const seq = seqById[o.id];
-      const mk = L.marker([o.lat, o.lng], { icon: destIcon(L, seq ?? null, false) }).addTo(map).bindTooltip(`${o.customerName}${o.addressLine ? ` · ${o.addressLine.split(",")[0]}` : ""}`, { direction: "top" });
+      const mk = L.marker([o.lat, o.lng], { icon: destIcon(L, seq ?? null, false, false) }).addTo(map).bindTooltip(`${o.customerName}${o.addressLine ? ` · ${o.addressLine.split(",")[0]}` : ""}`, { direction: "top" });
       destMks.current[o.id] = mk;
     }
     // Recorrido (polilínea gris completa + una activa que crece). Usa el trayecto combinado.
@@ -153,7 +153,9 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
       const mk = destMks.current[o.id];
       if (!mk) continue;
       const delivered = o.deliveredAt != null && o.deliveredAt <= cursor;
-      mk.setIcon(destIcon(L, seqById[o.id] ?? null, delivered));
+      const r = o.deliveredAt ? Math.round((o.deliveredAt - o.createdAt) / 60000) : null;
+      const late = r != null && o.promisedMinutes != null && r > o.promisedMinutes;
+      mk.setIcon(destIcon(L, seqById[o.id] ?? null, delivered, late));
     }
   }, [cursor, ready, data, entregas, path]);
 
@@ -207,13 +209,13 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
                   const real = minReal(o);
                   const late = real != null && o.promisedMinutes != null && real > o.promisedMinutes;
                   return (
-                    <div key={o.id} style={{ display: "flex", gap: 10, padding: "8px 14px", opacity: done ? 1 : 0.4, borderLeft: `3px solid ${done ? (late ? "#ef4444" : "#22c55e") : "transparent"}` }}>
-                      <span style={{ flex: "none", width: 22, height: 22, borderRadius: "50%", background: done ? (late ? "#ef4444" : "#22c55e") : "var(--adm-card-border)", color: "#fff", fontFamily: F, fontWeight: 800, fontSize: 12, display: "grid", placeItems: "center" }}>{i + 1}</span>
+                    <div key={o.id} style={{ display: "flex", gap: 10, padding: "8px 14px", opacity: done ? 1 : 0.4, borderLeft: `3px solid ${done ? (late ? COL_LATE : COL_OK) : "transparent"}` }}>
+                      <span style={{ flex: "none", width: 22, height: 22, borderRadius: "50%", background: done ? (late ? COL_LATE : COL_OK) : "var(--adm-card-border)", color: "#fff", fontFamily: F, fontWeight: 800, fontSize: 12, display: "grid", placeItems: "center" }}>{i + 1}</span>
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontFamily: F, fontWeight: 700, fontSize: ".82rem", color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.customerName}</div>
                         <div style={{ fontFamily: FB, fontSize: ".72rem", color: "var(--adm-text3)" }}>
                           {o.deliveredAt ? `Entregó ${hhmm(o.deliveredAt)}` : "—"}
-                          {real != null && <> · <b style={{ color: late ? "#dc2626" : "#15803d" }}>{real} min</b>{o.promisedMinutes != null ? ` / ${o.promisedMinutes} prom.` : ""}</>}
+                          {real != null && <> · <b style={{ color: late ? COL_LATE_TX : "#15803d" }}>{real} min</b>{o.promisedMinutes != null ? ` / ${o.promisedMinutes} prom.` : ""}</>}
                         </div>
                         <div style={{ fontFamily: FB, fontSize: ".68rem", color: "var(--adm-text3)" }}>{clp(o.total)} · {o.paid ? "Pagado" : "Por pagar"}</div>
                       </div>
@@ -253,8 +255,10 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
 
 const ctrlBtn: React.CSSProperties = { width: 38, height: 38, borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", cursor: "pointer", display: "grid", placeItems: "center", flex: "none" };
 
-function destIcon(L: any, seq: number | null, delivered: boolean) {
-  const bg = delivered ? "#22c55e" : "#94a3b8";
+const COL_OK = "#22c55e", COL_LATE = "#f59e0b", COL_LATE_TX = "#d97706", COL_PEND = "#94a3b8";
+
+function destIcon(L: any, seq: number | null, delivered: boolean, late: boolean) {
+  const bg = delivered ? (late ? COL_LATE : COL_OK) : COL_PEND;
   const inner = delivered
     ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><polyline points="20 6 9 17 4 12"/></svg>`
     : `<span style="color:#fff;font-weight:800;font-size:12px;font-family:sans-serif">${seq ?? "·"}</span>`;
