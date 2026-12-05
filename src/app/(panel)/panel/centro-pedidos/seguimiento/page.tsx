@@ -437,10 +437,11 @@ export default function SeguimientoPage() {
           )}
         </div>
 
-        {/* Mapa */}
-        <div style={{ flex: "2 1 420px", minWidth: 300, position: "sticky", top: 8 }}>
+        {/* Mapa: pegajoso justo debajo de la barra superior sticky (~53px) y con alto = ventana,
+            para que al bajar el scroll el mapa quede fijo y no se corra ni se esconda. */}
+        <div style={{ flex: "2 1 420px", minWidth: 300, position: "sticky", top: 61, alignSelf: "flex-start" }}>
           <div style={{ position: "relative" }}>
-            <div id="track-map" style={{ height: "72vh", minHeight: 380, borderRadius: 16, overflow: "hidden", border: "1px solid var(--adm-card-border)", background: "var(--adm-hover)" }} />
+            <div id="track-map" style={{ height: "calc(100dvh - 77px)", minHeight: 380, maxHeight: 900, borderRadius: 16, overflow: "hidden", border: "1px solid var(--adm-card-border)", background: "var(--adm-hover)" }} />
             <button onClick={fitAll} title="Centrar todo en el mapa" style={{ position: "absolute", top: 10, right: 10, zIndex: 500, display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 11px", borderRadius: 9, border: "1px solid var(--adm-card-border)", background: "var(--adm-card)", color: "var(--adm-text2)", fontFamily: F, fontSize: "0.74rem", fontWeight: 700, cursor: "pointer", boxShadow: "0 1px 4px rgba(0,0,0,.12)" }}><Crosshair size={13} /> Ver todo</button>
           </div>
         </div>
