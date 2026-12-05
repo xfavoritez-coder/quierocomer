@@ -20,6 +20,7 @@ import PosHeader from './components/PosHeader'
 import PosMenuDrawer from './components/PosMenuDrawer'
 import { usePosNav } from './lib/usePosNav'
 import { usePosRestaurant, switchPosBranch } from './lib/usePosRestaurant'
+import { supabase } from '@/lib/supabase'
 import { canSeePosSection } from './lib/usePosGuard'
 import { usePosFeatures } from './lib/usePosFeatures'
 import type { PosRestaurant } from './lib/usePosRestaurant'
@@ -365,11 +366,23 @@ export default function PosHomePage() {
   const [mesaCuenta, setMesaCuenta] = useState<{ order: any; key: string } | null>(null)
   // Mantener el detalle de mesa abierto en sync con los datos frescos (p.ej. tras marcar
   // una cortesía): al refrescar mesaOrders, re-apunta mesaCuenta.order al mismo id.
-  useEffect(() => {
-    setMesaCuenta(prev => prev ? { ...prev, order: mesaOrders.find((o: any) => o.id === prev.order?.id) ?? prev.order } : null)
-  }, [mesaOrders])
   // Multi-branch mesa orders (for "todas las sucursales" mode)
   const [allBranchMesas, setAllBranchMesas] = useState<{ branchId: string; branchName: string; orders: any[] }[]>([])
+  // (En «todas» la mesa abierta puede ser de otra sucursal: se busca también en allBranchMesas
+  // y conserva su _branchId.)
+  useEffect(() => {
+    setMesaCuenta(prev => {
+      if (!prev) return null
+      const id = prev.order?.id
+      const bid = prev.order?._branchId
+      if (bid) {
+        const b = allBranchMesas.find(x => x.branchId === bid)
+        const o = b?.orders.find((x: any) => x.id === id)
+        return o ? { ...prev, order: { ...o, _branchId: bid } } : prev
+      }
+      return { ...prev, order: mesaOrders.find((o: any) => o.id === id) ?? prev.order }
+    })
+  }, [mesaOrders, allBranchMesas])
   const fetchMesaOrders = useCallback(async () => {
     if (!restaurantId) return
     try {
@@ -418,14 +431,19 @@ export default function PosHomePage() {
   // del board → mismo detalle en Mesas y en Todos).
   const [mesaCobro, setMesaCobro] = useState<any>(null)
   const [mesaStageBusy, setMesaStageBusy] = useState<string | null>(null)
+  const refrescarMesas = useCallback(() => {
+    fetchMesaOrders()
+    if (effectiveBranchMode === 'todas') fetchAllBranchMesas()
+  }, [fetchMesaOrders, fetchAllBranchMesas, effectiveBranchMode])
   const changeMesaStage = useCallback(async (o: any, stage: string) => {
     setMesaStageBusy(o?.id ?? null)
     try {
-      await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, id: o.id, opsStage: stage }) })
+      await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId: o?._branchId || restaurantId, id: o.id, opsStage: stage }) })
     } catch { /* noop */ }
     setMesaStageBusy(null)
     fetchMesaOrders()
-  }, [restaurantId, fetchMesaOrders])
+    if (o?._branchId) fetchAllBranchMesas()
+  }, [restaurantId, fetchMesaOrders, fetchAllBranchMesas])
 
   // La caja es server-authoritative (usePosCash): cashSession===null = cerrada
   // confirmada por el servidor; no hace falta el fallback a cash-status.
@@ -557,13 +575,14 @@ export default function PosHomePage() {
   // Desde dónde se abrió un tiempo de la franja, para volver ahí al cerrarlo.
   const tiemposVolverRef = useRef<string | null>(null)
 
-  // Tab counts for badges — mesas ocupadas = PosOrder dine-in abiertos (en «todas», de todas las sucursales de la vista).
-  const ocupadas = effectiveBranchMode === 'todas' && allBranchMesas.length
-    ? allBranchMesas.reduce((s, b) => s + b.orders.length, 0)
-    : mesaOrders.length
-
   const [branchCounts, setBranchCounts] = useState<Record<string, number>>({})
-  const [branchOrderCounts, setBranchOrderCounts] = useState<Record<string, { delivery: number; retiro: number }>>({})
+  const [branchOrderCounts, setBranchOrderCounts] = useState<Record<string, { delivery: number; retiro: number; mesas: number }>>({})
+
+  // Tab counts for badges — mesas ocupadas = PosOrder dine-in abiertos. En «todas» salen del
+  // mismo conteo por sucursal que delivery/retiro (una sola consulta → los números cuadran).
+  const ocupadas = effectiveBranchMode === 'todas'
+    ? brandSiblings.reduce((s, b) => s + (branchOrderCounts[b.id]?.mesas || 0), 0)
+    : mesaOrders.length
 
   // Fetch per-branch counts + tab counts independently (always all branches)
   useEffect(() => {
@@ -578,17 +597,19 @@ export default function PosHomePage() {
         )
       ).then(results => {
         const bc: Record<string, number> = {}
-        const boc: Record<string, { delivery: number; retiro: number }> = {}
+        const boc: Record<string, { delivery: number; retiro: number; mesas: number }> = {}
         for (const r of results) {
           bc[r.id] = r.orders.length
-          let del = 0, ret = 0
+          let del = 0, ret = 0, mes = 0
           for (const o of r.orders) {
             const isD = o.isDelivery || o.saleType === 'delivery'
             const isDi = !isD && (o.saleType === 'dine-in' || o.saleType === 'dinein')
             if (isD) del++
             else if (!isDi) ret++
+            // Mesa ocupada: igual que fetchMesaOrders (no cancelada y con saldo por pagar).
+            else if (o.posStatus !== 'canceled' && (o.paidAmount || 0) < (o.totalAmount || 0)) mes++
           }
-          boc[r.id] = { delivery: del, retiro: ret }
+          boc[r.id] = { delivery: del, retiro: ret, mesas: mes }
         }
         setBranchCounts(bc)
         setBranchOrderCounts(boc)
@@ -596,8 +617,19 @@ export default function PosHomePage() {
     }
     fetchCounts()
     const iv = setInterval(fetchCounts, 15_000)
-    return () => clearInterval(iv)
-  }, [restaurants, restaurantId])
+    // En «todas»: al entrar o cambiar un pedido de cualquier sucursal de la vista, el contador
+    // se actualiza al tiro (antes esperaba hasta 15 s y parecía no cuadrar).
+    let t: ReturnType<typeof setTimeout> | null = null
+    const pronto = () => { if (t) clearTimeout(t); t = setTimeout(fetchCounts, 600) }
+    const sb = supabase
+    const chs = sb && embedTodas ? embedTodas.map(id => sb
+      .channel(`pos-counts-${id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'PosOrder', filter: `restaurantId=eq.${id}` }, pronto)
+      .subscribe()) : []
+    const onVis = () => { if (document.visibilityState === 'visible') fetchCounts() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => { clearInterval(iv); if (t) clearTimeout(t); chs.forEach(ch => sb?.removeChannel(ch)); document.removeEventListener('visibilitychange', onVis) }
+  }, [restaurants, restaurantId, embedTodas])
   // Pedidos activos + umbral de la alerta de preparación — para el watcher global.
   const [activeOrders, setActiveOrders] = useState<any[]>([])
   const [prepAlertMin, setPrepAlertMin] = useState<number | null>(null)
@@ -1149,7 +1181,7 @@ export default function PosHomePage() {
                         const status = paid ? 'Pagado' : !mReady ? 'Ordenando' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
                         const statusColor = paid ? '#22c55e' : !mReady ? '#f59e0b' : mins > 60 ? '#ef4444' : '#8b5cf6'
                         return (
-                          <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderTop: i > 0 ? '1px solid var(--line)' : 'none' }}>
+                          <button type="button" key={o.id} className="pos-mrow" onClick={() => setMesaCuenta({ order: { ...o, _branchId: branch.branchId }, key: `${branch.branchId}|${o.tableLabel || o.id}` })} aria-label={`Ver ${o.tableLabel || 'mesa'} de ${branch.branchName}`} style={{ display: 'flex', width: '100%', textAlign: 'left', alignItems: 'center', gap: 12, padding: '10px 16px', border: 0, borderTop: i > 0 ? '1px solid var(--line)' : 'none', background: mesaCuenta?.order?.id === o.id ? 'var(--amber-tint-2, #FFF8E8)' : 'transparent', cursor: 'pointer', font: 'inherit', color: 'inherit' }}>
                             {/* Mesa icon */}
                             <div style={{ width: 36, height: 36, borderRadius: 10, background: `${statusColor}14`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={statusColor} strokeWidth="2"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10"/><path d="M19 8v10"/><path d="M3 18h18"/></svg>
@@ -1168,7 +1200,8 @@ export default function PosHomePage() {
                             <span style={{ fontFamily: 'var(--mono)', fontSize: '0.88rem', fontWeight: 800, color: 'var(--ink)', flexShrink: 0 }}>
                               ${(o.totalAmount || 0).toLocaleString('es-CL')}
                             </span>
-                          </div>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round" style={{ flexShrink: 0 }}><path d="m9 6 6 6-6 6"/></svg>
+                          </button>
                         )
                       })}
                     </div>
@@ -1178,6 +1211,31 @@ export default function PosHomePage() {
             )}
           </div>
         </div>
+      )}
+
+      {/* Cuenta de una mesa abierta desde la vista «todas» (desktop): mismo detalle que en el plano. */}
+      {tab === 'mesas' && effectiveBranchMode === 'todas' && isDesktop && mesaCuenta && (
+        <DesktopDetailModal onClose={() => setMesaCuenta(null)}>
+          <OrderDetailPanel
+            order={mesaCuenta.order}
+            restaurantId={mesaCuenta.order?._branchId || restaurantId}
+            cajaOpen={!posFeat.cash || !!cashSession}
+            chargesEnabled={posFeat.charges}
+            stageBusy={mesaStageBusy}
+            delifastEnabled={false}
+            mesaReadyButton={mesaReadyButton}
+            blocked={false}
+            onStageChange={changeMesaStage}
+            onCobro={(o) => setMesaCobro({ ...o, _branchId: mesaCuenta.order?._branchId })}
+            onBlock={() => {}}
+            onDismissBlock={() => {}}
+            onClose={() => setMesaCuenta(null)}
+            onPaid={() => { setMesaCuenta(null); refrescarMesas() }}
+            onRefresh={refrescarMesas}
+            navigate={navigate}
+            inlineHistory
+          />
+        </DesktopDetailModal>
       )}
 
       {/* ── Split layout: izquierda (mesas) + derecha (panel) ── */}
@@ -1317,7 +1375,7 @@ export default function PosHomePage() {
         <DesktopDetailModal onClose={() => setMesaCuenta(null)}>
           <OrderDetailPanel
             order={mesaCuenta.order}
-            restaurantId={restaurantId}
+            restaurantId={mesaCuenta.order?._branchId || restaurantId}
             cajaOpen={!posFeat.cash || !!cashSession}
             chargesEnabled={posFeat.charges}
             stageBusy={mesaStageBusy}
@@ -1329,8 +1387,8 @@ export default function PosHomePage() {
             onBlock={() => {}}
             onDismissBlock={() => {}}
             onClose={() => setMesaCuenta(null)}
-            onPaid={() => { setMesaCuenta(null); fetchMesaOrders() }}
-            onRefresh={() => fetchMesaOrders()}
+            onPaid={() => { setMesaCuenta(null); refrescarMesas() }}
+            onRefresh={refrescarMesas}
             navigate={navigate}
             inlineHistory
           />
@@ -1349,7 +1407,7 @@ export default function PosHomePage() {
         <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'var(--surface)', display: 'flex', flexDirection: 'column' }}>
           <OrderDetailPanel
             order={mesaCuenta.order}
-            restaurantId={restaurantId}
+            restaurantId={mesaCuenta.order?._branchId || restaurantId}
             cajaOpen={!posFeat.cash || !!cashSession}
             chargesEnabled={posFeat.charges}
             stageBusy={mesaStageBusy}
@@ -1357,12 +1415,12 @@ export default function PosHomePage() {
             mesaReadyButton={mesaReadyButton}
             blocked={false}
             onStageChange={changeMesaStage}
-            onCobro={(o) => setMesaCobro(o)}
+            onCobro={(o) => setMesaCobro({ ...o, _branchId: mesaCuenta.order?._branchId })}
             onBlock={() => {}}
             onDismissBlock={() => {}}
             onClose={() => setMesaCuenta(null)}
-            onPaid={() => { setMesaCuenta(null); fetchMesaOrders() }}
-            onRefresh={() => fetchMesaOrders()}
+            onPaid={() => { setMesaCuenta(null); refrescarMesas() }}
+            onRefresh={refrescarMesas}
             navigate={navigate}
           />
         </div>
@@ -1373,13 +1431,13 @@ export default function PosHomePage() {
         <div style={{ position: 'fixed', inset: 0, zIndex: 70 }}>
           <CobroModal
             order={mesaCobro}
-            restaurantId={restaurantId}
+            restaurantId={mesaCobro._branchId || restaurantId}
             type="todos"
             delifastEnabled={false}
             onClose={() => setMesaCobro(null)}
             onPaid={async () => {
-              try { await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, id: mesaCobro.id, opsStage: 'delivered' }) }) } catch { /* la mesa igual se libera al refrescar (pagada) */ }
-              setMesaCobro(null); setMesaCuenta(null); fetchMesaOrders()
+              try { await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId: mesaCobro._branchId || restaurantId, id: mesaCobro.id, opsStage: 'delivered' }) }) } catch { /* la mesa igual se libera al refrescar (pagada) */ }
+              setMesaCobro(null); setMesaCuenta(null); refrescarMesas()
             }}
           />
         </div>

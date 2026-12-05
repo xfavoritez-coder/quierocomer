@@ -8,6 +8,7 @@ import { usePosCash } from '@/lib/pos/cashApi'
 import type { PaymentMethod } from '@/lib/pos'
 import { getBridgeStatus, printKitchenComanda, printBoletaForOrder, printPrecuenta, buildPrecuentaEscpos } from '@/lib/pos/bridge'
 import { usePosNav } from '../lib/usePosNav'
+import { usePosRestaurant } from '../lib/usePosRestaurant'
 import { useIsDesktop } from '../lib/useIsDesktop'
 import { LiveClock, FrozenClock } from './OrderClock'
 import DelifastTracking, { DelifastStatusPill } from './DelifastTracking'
@@ -1014,6 +1015,10 @@ export function OrderDetailPanel({
   const paid = isPaid(order) || !chargesEnabled
   const isDelivery = order.isDelivery || order.saleType === 'delivery'
   const isDineIn = !isDelivery && (order.saleType === 'dine-in' || order.saleType === 'dinein')
+  // «Todas las sucursales»: una mesa de OTRA sucursal se ve y se cobra, pero no se le agregan
+  // productos desde aquí (el tomador usa la carta de la sucursal del POS).
+  const { restaurantId: posRid } = usePosRestaurant()
+  const otraSucursal = !!posRid && restaurantId !== posRid
   // Badge de pago: solo si hay fuente de verdad (cobros ON o envío a Toteat ON);
   // si ambos OFF no se muestra. Cuando se muestra, refleja el estado REAL (isPaid).
   const showPayment = chargesEnabled || paymentFromToteat
@@ -1501,7 +1506,7 @@ export function OrderDetailPanel({
             Abre el tomador de pedidos NUEVO (PosQuickOrder, modo mesa) vía evento que
             escucha page.tsx → openNewOrder({label, orderId}). Antes navegaba a la página
             /pos/mesa/[label] (el tomador antiguo). */}
-        {isDineIn && !paid && (
+        {isDineIn && !paid && !otraSucursal && (
           <button
             onClick={() => {
               if (typeof window !== 'undefined') {
