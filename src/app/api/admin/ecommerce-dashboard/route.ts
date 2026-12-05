@@ -14,10 +14,17 @@ export async function GET(req: NextRequest) {
   const since = sinceParam ? new Date(sinceParam) : new Date(Date.now() - days * 86400000);
 
   try {
+    // "Pedidos tienda" = SOLO pedidos de la tienda online (el cliente ordena en el
+    // storefront). Excluimos lo que también vive como OnlineOrder pero NO es tienda:
+    //  - channel "manual": tomados por el staff en el POS (tomador/mesa).
+    //  - source "toteat-import": pedidos del POS/Toteat importados como OnlineOrder.
+    // Quedan los storefront reales (ecommerce/online, ecommerce/web, pedir-online).
     const orderWhere: any = {
       status: { not: "CANCELLED" },
       paymentStatus: { in: ["paid", "unpaid"] },
       createdAt: { gte: since },
+      channel: { not: "manual" },
+      source: { not: "toteat-import" },
       ...(restaurantId ? { restaurantId } : {}),
     };
 
