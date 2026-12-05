@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { Stats, fmt } from "@/components/v2/ui";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { Barras, BarrasH, Caja, Delta, SinDatos, diaSem, hoyCL, num, pct, rango, rangoComparar, useJson, ordenTabla, type LoyRep, type TiendaRep } from "./comun";
-import { Cargando, totales, useMenuRep, useReporte, type Ctx } from "./Reportes";
+import { Cargando, PorSucursal, qSuc, totales, useMenuRep, useReporte, type Ctx } from "./Reportes";
 
 const pc = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
 const VerLink = ({ onClick, children = "Ver →" }: { onClick: () => void; children?: React.ReactNode }) => <button className="q-rp-ver" onClick={onClick}>{children}</button>;
@@ -16,8 +16,8 @@ const minTxt = (n: number | null) => (n == null ? "—" : `${n} min`);
 export function ResumenTab({ c }: { c: Ctx }) {
   const { data, error } = useReporte(c, true);
   const menu = useMenuRep(c);
-  const tienda = useJson<TiendaRep>(c.mods.tienda ? `/api/panel/reportes-v2/modulos?restaurantId=${c.rid}&que=tienda&from=${c.r.from}&to=${c.r.to}` : null);
-  const loy = useJson<LoyRep>(c.mods.loyalty ? `/api/panel/reportes-v2/modulos?restaurantId=${c.rid}&que=loyalty&from=${c.r.from}&to=${c.r.to}` : null);
+  const tienda = useJson<TiendaRep>(c.mods.tienda ? `/api/panel/reportes-v2/modulos?${qSuc(c)}&que=tienda&from=${c.r.from}&to=${c.r.to}` : null);
+  const loy = useJson<LoyRep>(c.mods.loyalty && !c.ids ? `/api/panel/reportes-v2/modulos?restaurantId=${c.rid}&que=loyalty&from=${c.r.from}&to=${c.r.to}` : null);
   if (!data) return <Cargando error={error} />;
   const a = data.actual, b = data.comparar, tb = totales(b);
   const faltan = a.dias.filter((d) => d.ymd > c.hoy).length;
@@ -32,7 +32,7 @@ export function ResumenTab({ c }: { c: Ctx }) {
     { k: "menu", t: "Menú digital", v: m ? `${num(m.visitas)} escaneos` : "…", s: m && m.visitas ? `${pc(m.miraron, m.visitas)}% abre un plato` : "sin visitas", show: true },
     { k: "tienda", t: "Tienda online", v: t ? `${t.embudo[0].n ? Math.round((t.embudo[4].n / t.embudo[0].n) * 1000) / 10 : 0}% compra`.replace(".", ",") : "…", s: "de cada 100 visitas", show: c.mods.tienda },
     { k: "loyalty", t: "Loyalty", v: l ? `${num(l.miembros || 0)} miembros` : "…", s: l?.miembro && l.noMiembro && l.noMiembro.gasto ? `gastan ${Math.abs(pct(l.miembro.gasto, l.noMiembro.gasto) || 0)}% ${l.miembro.gasto >= l.noMiembro.gasto ? "más" : "menos"}` : "sin compras de miembros", tone: l?.miembro && l.noMiembro && l.miembro.gasto > l.noMiembro.gasto ? "up" : undefined, show: c.mods.loyalty },
-    { k: "finanzas", t: "Finanzas", v: "Sin costos", s: "falta cargar recetas y gastos", show: true },
+    { k: "finanzas", t: "Finanzas", v: "Sin costos", s: "falta cargar recetas y gastos", show: !c.ids },
   ];
   return (<>
     <div className="q-box q-rp-hero">
@@ -54,6 +54,7 @@ export function ResumenTab({ c }: { c: Ctx }) {
         </button>
       ))}
     </div>
+    <PorSucursal c={c} data={data} />
   </>);
 }
 
@@ -61,7 +62,8 @@ export function ResumenTab({ c }: { c: Ctx }) {
 type CliV2 = { clientes: { estado: "activo" | "nuevo" | "riesgo" | "perdido" }[] };
 export function ClientesTab({ c }: { c: Ctx }) {
   const { data, error } = useReporte(c, true);
-  const est = useJson<CliV2>(`/api/panel/clientes-v2?restaurantId=${c.rid}`);
+  // Estado de cada cliente (activo, en riesgo…) y nuevos vs recurrentes: por sucursal; con varias no se muestran.
+  const est = useJson<CliV2>(c.ids ? null : `/api/panel/clientes-v2?restaurantId=${c.rid}`);
   if (!data || !data.clientes) return <Cargando error={error} />;
   const cl = data.clientes;
   const cuenta = (e: string) => (est.data ? est.data.clientes.filter((x) => x.estado === e).length : null);
@@ -74,18 +76,19 @@ export function ClientesTab({ c }: { c: Ctx }) {
       { label: "Compraron", value: num(cl.compradores), sub: cl.sinIdentificar ? `+ ${num(cl.sinIdentificar)} ventas sin datos` : "clientes identificados" },
       { label: "Nuevos", value: num(cl.nuevos), sub: cl.compradores ? `${pc(cl.nuevos, cl.compradores)}% del total` : "—" },
       { label: "Vuelven", value: cl.compradores ? `${pc(cl.vuelven, cl.compradores)}%` : "—", sub: "ya habían comprado o repitieron" },
-      { label: "En riesgo", value: cuenta("riesgo") == null ? "…" : num(cuenta("riesgo") as number), tone: cuenta("riesgo") ? "warn" : undefined, sub: "no vuelven hace rato" },
+      c.ids ? { label: "Sin identificar", value: num(cl.sinIdentificar), sub: "ventas sin correo ni teléfono" }
+        : { label: "En riesgo", value: cuenta("riesgo") == null ? "…" : num(cuenta("riesgo") as number), tone: cuenta("riesgo") ? "warn" : undefined, sub: "no vuelven hace rato" },
     ]} /></div>
-    <NuevosRecurrentes c={c} />
-    <div className="q-rp-g2">
+    {!c.ids && <NuevosRecurrentes c={c} />}
+    <div className={c.ids ? undefined : "q-rp-g2"}>
       <Caja t="De dónde llegan los nuevos"><BarrasH fmtV={(n) => num(n)} rows={cl.nuevosPorCanal.map((x) => ({ k: x.key, label: x.label, v: x.n }))} vacio="No hubo clientes nuevos identificados" /></Caja>
-      <Caja t="Cómo están tus clientes" extra={<Link className="q-rp-ver" href="/panel/clientes">Ver la lista →</Link>}>
+      {!c.ids && <Caja t="Cómo están tus clientes" extra={<Link className="q-rp-ver" href="/panel/clientes">Ver la lista →</Link>}>
         <div className="q-rp-kv">
           {([["activo", "Activos", "Vuelven a su ritmo de siempre"], ["riesgo", "En riesgo", "Se están demorando más de lo normal"], ["perdido", "Perdidos", "No vuelven hace más de 3 meses"]] as const).map(([k, l, d]) => (
             <Link key={k} href={`/panel/clientes?estado=${k}`}><span><b>{l}</b><small>{d}</small></span><strong className={k === "riesgo" ? "q-warn" : k === "perdido" ? "q-dn" : ""}>{cuenta(k) == null ? "…" : num(cuenta(k) as number)}</strong></Link>
           ))}
         </div>
-      </Caja>
+      </Caja>}
     </div>
     <Caja t="Los que más compran" className="q-rp-tw" extra={<span className="q-rp-sw">Desliza →</span>}>
       {!cl.top.length ? <SinDatos t="Sin compradores identificados" txt="Aparecen cuando el pedido tiene correo o teléfono." /> : (
@@ -161,8 +164,8 @@ export function DeliveryTab({ c }: { c: Ctx }) {
         }))} />
       )}
     </Caja>
-    <PedidosDelivery c={c} />
-    <MapaDelivery c={c} />
+    {/* Pedido por pedido y el mapa: de una sucursal. */}
+    {!c.ids && <><PedidosDelivery c={c} /><MapaDelivery c={c} /></>}
     <Caja t="Más detalle de delivery">
       <div className="q-rp-kv">
         <Link href="/panel/centro-pedidos/reportes-motoristas"><span><b>Reportes de repartidores</b><small>Entregas por día, resumen por repartidor y reenvíos</small></span><strong>→</strong></Link>
@@ -329,7 +332,7 @@ export function MenuTab({ c }: { c: Ctx }) {
 
 // ── Tienda online ───────────────────────────────────────────────────────
 export function TiendaTab({ c }: { c: Ctx }) {
-  const { data, error } = useJson<TiendaRep>(`/api/panel/reportes-v2/modulos?restaurantId=${c.rid}&que=tienda&from=${c.r.from}&to=${c.r.to}`);
+  const { data, error } = useJson<TiendaRep>(`/api/panel/reportes-v2/modulos?${qSuc(c)}&que=tienda&from=${c.r.from}&to=${c.r.to}`);
   if (!data) return <Cargando error={error} />;
   const e = data.embudo.map((x) => x.n);
   const nombres = ["Entraron", "Miraron un plato", "Agregaron al carrito", "Llegaron a pagar", "Compraron"];

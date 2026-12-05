@@ -1,3 +1,4 @@
+import { ORIGEN_LANDING, activarPruebaLanding } from "@/lib/registro/pruebaLanding";
 import { NextRequest, NextResponse } from "next/server";
 import { ponerSesionPanel, ponerSesionAdmin } from "@/lib/sesion";
 import { prisma } from "@/lib/prisma";
@@ -74,8 +75,20 @@ export async function GET(req: NextRequest) {
   // ── First-time confirmation: activate trial + show welcome screen ───────────
   // Skip if there's an explicit redirect (e.g. payment link from expiry email)
   let welcomeCookie: string | null = null;
+  let esLanding = false;
 
-  if (isFirstConfirmation) {
+  // Registro desde la landing (formulario «Prueba 7 días gratis»): el correo ya trajo usuario y contraseña, así que
+  // aquí solo se activa la prueba (7 días, todo encendido) y se entra directo al panel con el diseño nuevo.
+  {
+    const lead = await prisma.lead.findFirst({ where: { convertedToOwnerId: oid }, select: { captureSource: true }, orderBy: { createdAt: "desc" } });
+    esLanding = lead?.captureSource === ORIGEN_LANDING && !hasExplicitRedirect;
+    if (esLanding && isFirstConfirmation) {
+      await activarPruebaLanding(oid);
+      await prisma.lead.updateMany({ where: { convertedToOwnerId: oid, activated: false }, data: { activated: true, activatedAt: new Date(), emailClickedAt: new Date() } });
+    }
+  }
+
+  if (isFirstConfirmation && !esLanding) {
     // Get owner's first restaurant (any status — handles both old and new flow)
     const restaurant = await prisma.restaurant.findFirst({
       where: { ownerId: oid },
@@ -178,7 +191,8 @@ export async function GET(req: NextRequest) {
     ? redirect
     : welcomeCookie ? "/bienvenida" : "/panel";
 
-  const response = NextResponse.redirect(new URL(destination, req.url));
+  const response = NextResponse.redirect(new URL(esLanding ? "/panel" : destination!, req.url));
+  if (esLanding) response.cookies.set("qc_ui", "v2", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", secure: IS_PROD });
   void token;
   await ponerSesionPanel(response, { id: oid, role: owner.role, maxAge: COOKIE_MAX_AGE, secure: IS_PROD });
   response.cookies.set("panel_ev", "1", { ...base, httpOnly: true });

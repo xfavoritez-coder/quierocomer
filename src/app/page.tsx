@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import LandingPage from "@/components/landing/LandingPage";
-import { getExperimentVariantsWithStats } from "@/lib/ab/getExperimentStats";
-import { pickByThompsonSampling } from "@/lib/ab/sampling";
+import LandingV3 from "@/components/landing/v3/LandingV3";
+import { CSS } from "@/components/landing/v3/contenido";
 
 export const metadata: Metadata = {
-  title: "QuieroComer — Carta digital QR y fidelización para restaurantes",
+  title: "QuieroComer — Software para restaurantes: menú digital, punto de venta y tienda online",
   description:
-    "Crea tu carta digital con fotos, programa de sellos y pedidos online. Sin app, sin contratos. Úsalo desde el primer día. Prueba gratis 7 días.",
+    "Menú digital, punto de venta y tienda online que funcionan juntos. Lo configuras tú mismo en minutos. Prueba 7 días gratis, con todo activado.",
   keywords: [
     "carta digital restaurante",
     "carta QR restaurante Chile",
@@ -17,9 +16,9 @@ export const metadata: Metadata = {
     "QuieroComer",
   ],
   openGraph: {
-    title: "QuieroComer — Carta digital QR y fidelización para restaurantes",
+    title: "QuieroComer — Software para restaurantes: menú digital, punto de venta y tienda online",
     description:
-      "Carta digital con fotos, programa de sellos y pedidos online para tu restaurante. Sin app, sin contratos. Prueba gratis 7 días.",
+      "Menú digital, punto de venta y tienda online que funcionan juntos. Prueba 7 días gratis.",
     url: "https://quierocomer.com",
     siteName: "QuieroComer",
     locale: "es_CL",
@@ -27,43 +26,22 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "QuieroComer — Carta digital QR y fidelización para restaurantes",
+    title: "QuieroComer — Software para restaurantes: menú digital, punto de venta y tienda online",
     description:
-      "Carta digital con fotos, programa de sellos y pedidos online. Sin app, sin contratos.",
+      "Menú digital, punto de venta y tienda online que funcionan juntos.",
   },
   alternates: {
     canonical: "https://quierocomer.com",
   },
 };
 
-const DEFAULT_TITLE = "Tu restaurante puede vender más.";
-
-async function getHeroVariant(): Promise<{ titleText: string; titleId: string | null }> {
-  try {
-    const { experiment, variants } = await getExperimentVariantsWithStats(
-      "landing-hero",
-      "LANDING_VIEWED",
-      "LANDING_CTA_CLICK",
-    );
-    if (!experiment?.isActive) return { titleText: DEFAULT_TITLE, titleId: null };
-
-    const titleVariants = variants.filter((v) => v.isActive && v.slot === "title");
-    if (titleVariants.length === 0) return { titleText: DEFAULT_TITLE, titleId: null };
-
-    const stats = new Map(
-      titleVariants.map((v) => [v.id, { impressions: v.impressions, conversions: v.conversions }]),
-    );
-    const picked = pickByThompsonSampling(
-      titleVariants.map((v) => ({ id: v.id, data: v })),
-      stats,
-    );
-    return { titleText: picked.data.text, titleId: picked.data.id };
-  } catch {
-    return { titleText: DEFAULT_TITLE, titleId: null };
-  }
-}
-
-export default async function HomePage() {
-  const { titleText, titleId } = await getHeroVariant();
-  return <LandingPage initialTitleText={titleText} initialTitleId={titleId} />;
+export default function HomePage() {
+  return (
+    <>
+      {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" precedence="default" />
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <LandingV3 />
+    </>
+  );
 }

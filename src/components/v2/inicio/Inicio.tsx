@@ -11,6 +11,7 @@ import { ExternalLink, Check, MessageCircle, Play, ChevronRight } from "lucide-r
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
 import TiemposPorHora from "@/components/v2/reportes/TiemposPorHora";
+import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 
 type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; sales: number; orders: number }[]; channels: { name: string; sales: number; orders: number }[]; products: { name: string; qty: number }[]; dineInStats?: { totalOrders: number } };
 // Se marca la primera vez que Inicio termina de cargar en esta pestaña.
@@ -27,6 +28,27 @@ const masD = (ymdStr: string, n: number) => { const d = new Date(ymdStr + "T12:0
 type Periodo = "hoy" | "ayer" | "semana";
 const PERIODOS: [Periodo, string][] = [["hoy", "Hoy"], ["ayer", "Ayer"], ["semana", "Esta semana"]];
 const pct = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
+const VACIO: Rep = { productSales: 0, ordersCount: 0, hourly: [], channels: [], products: [] };
+const INI_VACIO: Ini = { atencion: { porAceptar: 0, garzon: 0, mesasLargas: 0, stockBajo: 0 }, pasos: { datos: false, productos: false, horarios: false, pedidoPrueba: false }, conVentas: true, slug: null };
+
+/** Suma los reportes de varias sucursales (vista «Todas»), como el POS en «todas». */
+function sumar(reps: Rep[]): Rep {
+  const horas = new Map<number, { hour: number; sales: number; orders: number }>();
+  const canales = new Map<string, { name: string; sales: number; orders: number }>();
+  const platos = new Map<string, { name: string; qty: number }>();
+  let mesas = 0;
+  for (const r of reps) {
+    for (const h of r.hourly || []) { const x = horas.get(h.hour) || { hour: h.hour, sales: 0, orders: 0 }; x.sales += h.sales || 0; x.orders += h.orders || 0; horas.set(h.hour, x); }
+    for (const c of r.channels || []) { const x = canales.get(c.name) || { name: c.name, sales: 0, orders: 0 }; x.sales += c.sales || 0; x.orders += c.orders || 0; canales.set(c.name, x); }
+    for (const p of r.products || []) { const x = platos.get(p.name) || { name: p.name, qty: 0 }; x.qty += p.qty || 0; platos.set(p.name, x); }
+    mesas += r.dineInStats?.totalOrders || 0;
+  }
+  return {
+    productSales: reps.reduce((n, r) => n + (r.productSales || 0), 0), ordersCount: reps.reduce((n, r) => n + (r.ordersCount || 0), 0),
+    hourly: [...horas.values()], channels: [...canales.values()], products: [...platos.values()].sort((a, b) => b.qty - a.qty), dineInStats: { totalOrders: mesas },
+  };
+}
+type Suc = { id: string; ventas: number; pedidos: number; antes: number | null };
 
 // cmp = valor absoluto con el que se compara (monto/cantidad del período pasado), en pequeño junto al %.
 function Delta({ v, unit = "%", vs, cmp }: { v: number | null; unit?: string; vs?: string; cmp?: string }) {
@@ -104,6 +126,12 @@ export default function InicioV2() {
   const session = useSessionContext();
   const rid = session?.selectedRestaurantId;
   const rest = session?.restaurants?.find((r) => r.id === rid);
+  // «Todas las sucursales» o «Todas · {marca}» (arriba en el menú): Inicio suma esas sucursales y muestra cada una abajo.
+  const vista = useVistaSucursal();
+  const ids = vista.tipo !== "una" && vista.ids.length > 1 ? vista.ids : null;
+  const idsKey = ids?.join(",") || "";
+  const clave = idsKey || rid || undefined;
+  const [porSuc, setPorSuc] = useState<Suc[] | null>(null);
   const [hoy, setHoy] = useState<Rep | null>(null);
   const [ant, setAnt] = useState<Rep | null>(null);
   const [ini, setIni] = useState<Ini | null>(null);
@@ -114,6 +142,13 @@ export default function InicioV2() {
   const [periodo, setPeriodoSt] = useState<Periodo>("hoy");
   const [cargando, setCargando] = useState(false);
   const ridPrevio = useRef<string | undefined>(undefined);
+  const nombres = useMemo(() => {
+    type R = { id: string; name: string; branchName?: string | null; commune?: string | null };
+    const sel = ((session?.restaurants || []) as unknown as R[]).filter((x) => ids?.includes(x.id));
+    const variasMarcas = new Set(sel.map((x) => x.name.trim().toLowerCase())).size > 1;
+    const lugar = (x: R) => (x.branchName || x.commune || "").toString();
+    return Object.fromEntries(sel.map((x) => [x.id, variasMarcas || !lugar(x) ? [x.name, lugar(x)].filter(Boolean).join(" · ") : lugar(x)])) as Record<string, string>;
+  }, [idsKey, session?.restaurants?.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const leer = () => { const p = new URLSearchParams(window.location.search).get("periodo"); setPeriodoSt(p === "ayer" || p === "semana" ? p : "hoy"); };
     leer(); window.addEventListener("popstate", leer);
@@ -137,9 +172,20 @@ export default function InicioV2() {
     if (!rid) return;
     const j = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     setIni(null);
-    j(`/api/panel/inicio?restaurantId=${rid}`).then((d) => setIni(d && !d.error ? d : { atencion: { porAceptar: 0, garzon: 0, mesasLargas: 0, stockBajo: 0 }, pasos: { datos: false, productos: false, horarios: false, pedidoPrueba: false }, conVentas: true, slug: null }));
+    if (ids) {
+      // Avisos de todas: se suman. Los primeros pasos y los links son de cada sucursal (no se muestran).
+      setCaja(null);
+      Promise.all(ids.map((id) => j(`/api/panel/inicio?restaurantId=${id}`))).then((ds) => {
+        const ok = ds.filter((d): d is Ini => !!d && !d.error);
+        const s = (k: keyof Ini["atencion"]) => ok.reduce((n, d) => n + (d.atencion?.[k] || 0), 0);
+        setIni({ atencion: { porAceptar: s("porAceptar"), garzon: s("garzon"), mesasLargas: s("mesasLargas"), stockBajo: s("stockBajo") },
+          pasos: { datos: true, productos: true, horarios: true, pedidoPrueba: true }, conVentas: true, slug: null });
+      });
+      return;
+    }
+    j(`/api/panel/inicio?restaurantId=${rid}`).then((d) => setIni(d && !d.error ? d : INI_VACIO));
     if (rest?.posEnabled) j(`/api/pos/cash-status?restaurantId=${rid}`).then((d) => setCaja(typeof d?.open === "boolean" ? d.open : null));
-  }, [rid, rest?.posEnabled]);
+  }, [clave, rest?.posEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ventas del período elegido y su comparación. Al cambiar de período se mantiene lo anterior (atenuado) mientras carga.
   useEffect(() => {
@@ -151,15 +197,22 @@ export default function InicioV2() {
     const [from, to, cf, ct, hasta] = periodo === "ayer" ? [masD(t, -1), masD(t, -1), masD(t, -8), masD(t, -8), null]
       : periodo === "semana" ? [lun, t, masD(lun, -7), masD(t, -7), null]
       : [t, t, masD(t, -7), masD(t, -7), h];
-    if (ridPrevio.current !== rid) { setHoy(null); setAnt(null); ridPrevio.current = rid; }
+    if (ridPrevio.current !== clave) { setHoy(null); setAnt(null); setPorSuc(null); ridPrevio.current = clave; }
     setCargando(true);
-    const vacio: Rep = { productSales: 0, ordersCount: 0, hourly: [], channels: [], products: [] };
-    Promise.all([
-      j(`/api/panel/ecommerce/pos-orders/report?restaurantId=${rid}&from=${from}&to=${to}`),
-      j(`/api/panel/ecommerce/pos-orders/report?restaurantId=${rid}&from=${cf}&to=${ct}${hasta != null ? `&untilHour=${hasta}` : ""}`),
-    ]).then(([d, c]) => { if (!vivo) return; setHoy(d && !d.error ? d : vacio); setAnt(c && !c.error ? c : null); setCargando(false); });
+    const uno = (id: string) => Promise.all([
+      j(`/api/panel/ecommerce/pos-orders/report?restaurantId=${id}&from=${from}&to=${to}`),
+      j(`/api/panel/ecommerce/pos-orders/report?restaurantId=${id}&from=${cf}&to=${ct}${hasta != null ? `&untilHour=${hasta}` : ""}`),
+    ]).then(([d, c]) => [d && !d.error ? (d as Rep) : VACIO, c && !c.error ? (c as Rep) : null] as const);
+    Promise.all((ids || [rid]).map(uno)).then((rs) => {
+      if (!vivo) return;
+      const antes = rs.map((x) => x[1]).filter((x): x is Rep => !!x);
+      setHoy(ids ? sumar(rs.map((x) => x[0])) : rs[0][0]);
+      setAnt(ids ? (antes.length ? sumar(antes) : null) : rs[0][1]);
+      setPorSuc(ids ? ids.map((id, i) => ({ id, ventas: rs[i][0].productSales || 0, pedidos: rs[i][0].ordersCount || 0, antes: rs[i][1] ? rs[i][1]!.productSales || 0 : null })) : null);
+      setCargando(false);
+    });
     return () => { vivo = false; };
-  }, [rid, periodo]);
+  }, [clave, periodo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const listo = !!(ini && hoy);
   useEffect(() => { if (listo) inicioYaCargo = true; }, [listo]);
@@ -169,7 +222,7 @@ export default function InicioV2() {
   const tiemposDay = periodo === "ayer" ? masD(ymd(new Date()), -1) : ymd(new Date());
   const saludo = h < 12 ? "Buenos días" : h < 20 ? "Buenas tardes" : "Buenas noches";
   const nombre = (session?.name || "").split(" ")[0];
-  const slug = ini?.slug || rest?.slug;
+  const slug = ids ? null : ini?.slug || rest?.slug;
   const links: [string, string][] = slug ? [
     ["Tu página", `quierocomer.com/${slug}`],
     ...(rest?.ecommerceEnabled ? [["Tienda online", ini?.dominio || `quierocomer.com/ecommerce/${slug}`] as [string, string]] : []),
@@ -262,7 +315,7 @@ export default function InicioV2() {
   return (
     <div className="q"><V2Styles /><Styles />
       <h1 className="q-h1">{saludo}{nombre ? `, ${nombre}` : ""}</h1>
-      <p className="q-lead">{fecha.larga}{rest?.name ? ` · ${rest.name}` : ""}</p>
+      <p className="q-lead">{fecha.larga}{ids ? ` · ${vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"} (${ids.length})` : rest?.name ? ` · ${rest.name}` : ""}</p>
       {faltan > 0 && <button type="button" className="q-fal" onClick={() => setVerPasos(!verPasos)}>Te {faltan === 1 ? "falta 1 paso" : `faltan ${faltan} pasos`} para terminar de configurar tu local <ChevronRight style={{ transform: verPasos ? "rotate(90deg)" : undefined }} /></button>}
       {verPasos && <div style={{ marginTop: 12 }}><Pasos ini={ini} /></div>}
       <div className="q-per">
@@ -293,7 +346,8 @@ export default function InicioV2() {
         <Box title="Ventas por canal">{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
         <Box title={`Lo más vendido ${P.corto}`}>{top.length ? <Top rows={top} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
       </div>
-      {rid && rest?.ecommerceEnabled && (
+      {porSuc && <PorSucursal filas={porSuc} nombres={nombres} corto={P.corto} vs={P.cmp} cargando={cargando} />}
+      {rid && !ids && rest?.ecommerceEnabled && (
         <Box title={`Tiempos de entrega por hora${periodo === "ayer" ? " · ayer" : periodo === "semana" ? " · hoy" : ""}`}>
           <div style={{ padding: "0 18px 16px" }}>
             <TiemposPorHora rid={rid} day={tiemposDay} nowHour={periodo === "ayer" ? null : nowH} alto={230} />
@@ -303,6 +357,29 @@ export default function InicioV2() {
       {links.length > 0 && <><div className="q-eb2">Tus links</div>
         <div className="q-lnk q-lnkr">{links.map(([n, u]) => <a key={n} href={`https://${u}`} target="_blank" rel="noopener noreferrer"><span><b>{n}</b><small>{u}</small></span><ExternalLink /></a>)}</div></>}
     </div>
+  );
+}
+
+/** Vista «Todas»: cuánto vendió cada sucursal en el período, con su comparación. */
+function PorSucursal({ filas, nombres, corto, vs, cargando }: { filas: Suc[]; nombres: Record<string, string>; corto: string; vs: string; cargando: boolean }) {
+  const fs = [...filas].sort((a, b) => b.ventas - a.ventas);
+  const total = fs.reduce((n, x) => n + x.ventas, 0);
+  const m = Math.max(1, ...fs.map((x) => x.ventas));
+  return (
+    <Box title={`Ventas por sucursal · ${corto}`} className={cargando ? "q-dim" : undefined}>
+      <div className="q-suc">
+        {fs.map((x) => {
+          const d = x.antes != null ? pct(x.ventas, x.antes) : null;
+          return (
+            <div key={x.id}>
+              <span className="q-suc-n"><b>{nombres[x.id] || "Sucursal"}</b><small>{x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}{total ? ` · ${Math.round((x.ventas / total) * 100)}% del total` : ""}</small></span>
+              <span className="q-tr"><i style={{ width: `${(x.ventas / m) * 100}%` }} /></span>
+              <span className="q-suc-v"><b>{fmt(x.ventas)}</b>{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : <small>—</small>}</span>
+            </div>
+          );
+        })}
+      </div>
+    </Box>
   );
 }
 
@@ -337,6 +414,9 @@ function Styles() {
     .q-tp{display:flex;align-items:center;gap:10px;padding:8px 18px;border-top:1px solid #F3F1EC;font-size:13.5px}.q-eb+.q-tp{border-top:0}
     .q-n{width:22px;height:22px;border-radius:50%;background:var(--amber-tint);color:#8A5A00;font-size:12px;font-weight:700;display:grid;place-items:center;flex:none}
     .q-tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q-tp b{font-variant-numeric:tabular-nums}
+    .q-suc{padding:0 18px 12px}.q-suc>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 120px;align-items:center;gap:14px;padding:10px 0;border-top:1px solid #F3F1EC}.q-suc>div:first-child{border-top:0}
+    .q-suc-n b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q-suc-n small{display:block;font-size:12px;color:var(--ink3)}
+    .q-suc-v{text-align:right}.q-suc-v b{display:block;font-size:14px;font-variant-numeric:tabular-nums}.q-suc-v small{font-size:12px;font-weight:600;color:var(--ink3)}.q-suc-v .q-up{color:#16a34a}.q-suc-v .q-dn{color:#DC2626}
     .q-eb2{font-size:13px;font-weight:700;color:var(--ink2);margin:18px 2px 8px}
     .q-lnk{display:grid;gap:8px;padding:0 18px 16px}.q-lnkr{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));padding:0}
     .q-lnk a{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);text-decoration:none}
@@ -371,6 +451,7 @@ function Styles() {
       .q-i2,.q-i2w{grid-template-columns:minmax(0,1fr)}.q-mo{display:block;margin-bottom:14px}.q-dk{display:none}.q-dsk{display:none}
       .q-bch{height:180px;margin-left:40px;margin-right:12px}.q-bcol em{font-size:10px}.q-bcols{gap:2px}
       .q-chb>div{grid-template-columns:96px 1fr 80px;font-size:12.5px}
+      .q-suc>div{grid-template-columns:minmax(0,1fr) 96px}.q-suc .q-tr{display:none}
       .q-wel{gap:14px}.q-ring{width:68px;height:68px}.q-ring span{width:54px;height:54px;font-size:15px}.q-wel h1{font-size:22px}}
   `}</style>;
 }

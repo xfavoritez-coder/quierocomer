@@ -21,7 +21,9 @@ export type ClientesRep = {
   nuevosPorCanal: { key: Canal; label: string; n: number }[];
   top: { nombre: string; pedidos: number; gastado: number; ultima: string; canal: string }[];
 };
-export type Reporte = { desde: string; hasta: string; canalesConVenta: Canal[]; actual: Agg; comparar: Agg | null; clientes: ClientesRep | null };
+export type Reporte = { desde: string; hasta: string; canalesConVenta: Canal[]; actual: Agg; comparar: Agg | null; clientes: ClientesRep | null;
+  /** Solo con varias sucursales (?ids=): lo de cada una en el período y en la comparación. */
+  sucursales?: { id: string; ventas: number; pedidos: number; comparar: { ventas: number; pedidos: number } | null }[] | null };
 export type MenuRep = { visitas: number; miraron: number; conCuenta: number; llamadas: number; vistas: { name: string; vistas: number }[]; sinResultado: { query: string; n: number }[] };
 export type TiendaRep = { embudo: { paso: string; n: number }[]; abandonos: number; montoAbandonado: number; cuponesFallidos: { codigo: string; n: number }[]; satisfaccion: { promedio: number; n: number } | null };
 export type LoyRep = { activo: boolean; meta?: number; miembros?: number; nuevos?: number; sellos?: number; canjes?: number; miembro?: { clientes: number; gasto: number; visitas: number } | null; noMiembro?: { clientes: number; gasto: number; visitas: number } | null };

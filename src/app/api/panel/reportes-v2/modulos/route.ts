@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { isSuperAdmin } from "@/lib/adminAuth";
-import { assertOwnership } from "@/lib/ecommerce/panelAuth";
 import { phoneKey } from "@/lib/ecommerce/phoneCL";
 import { chileDayRangeUtc } from "@/lib/driver/serialize";
 import { cargarVentas } from "../ventas";
+import { idsDe, puedeTodas } from "../sucursales";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +12,8 @@ const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Menú digital: escaneos, cuántos abrieron un plato, cuántos terminaron en una cuenta cobrada (boleta ligada a la
  *  visita), llamadas al garzón, platos más abiertos y búsquedas sin resultado. */
-async function menu(restaurantId: string, start: Date, end: Date) {
+async function menu(ids: string[], start: Date, end: Date) {
+  const restaurantId = ids.length === 1 ? ids[0] : { in: ids };
   const where = { restaurantId, isBot: false, startedAt: { gte: start, lte: end } };
   const [visitas, sesiones, conCuenta, llamadas, busquedas] = await Promise.all([
     prisma.session.count({ where }),
@@ -30,8 +30,8 @@ async function menu(restaurantId: string, start: Date, end: Date) {
     if (abiertos.size) miraron++;
     for (const id of abiertos) porPlato.set(id, (porPlato.get(id) || 0) + 1);
   }
-  const ids = [...porPlato.keys()];
-  const dishes = ids.length ? await prisma.dish.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
+  const platoIds = [...porPlato.keys()];
+  const dishes = platoIds.length ? await prisma.dish.findMany({ where: { id: { in: platoIds } }, select: { id: true, name: true } }) : [];
   const nombre = new Map(dishes.map((d) => [d.id, d.name]));
   const vistas = [...porPlato.entries()].filter(([id]) => nombre.has(id)).map(([id, n]) => ({ name: nombre.get(id) as string, vistas: n })).sort((a, b) => b.vistas - a.vistas);
   const q = new Map<string, number>();
@@ -46,7 +46,8 @@ async function menu(restaurantId: string, start: Date, end: Date) {
 }
 
 /** Tienda online: embudo por visitante (sessionId de StatEvent), carritos abandonados, cupones que fallaron y encuestas. */
-async function tienda(restaurantId: string, start: Date, end: Date) {
+async function tienda(ids: string[], start: Date, end: Date) {
+  const restaurantId = ids.length === 1 ? ids[0] : { in: ids };
   const pasos = ["STORE_VIEW", "STORE_DISH_VIEW", "STORE_CART_ADD", "STORE_CHECKOUT_START", "STORE_ORDER_PLACED"] as const;
   const range = { restaurantId, createdAt: { gte: start, lte: end } };
   const [embudo, abandonos, cupones, encuestas] = await Promise.all([
@@ -102,22 +103,25 @@ async function loyalty(restaurantId: string, start: Date, end: Date, from: strin
   return { activo: program.active, meta: program.stampGoal, miembros, nuevos, sellos: sellos._sum.amount || 0, canjes, miembro: prom(grupo.m), noMiembro: prom(grupo.no) };
 }
 
-/** GET /api/panel/reportes-v2/modulos?restaurantId=X&que=menu|tienda|loyalty&from=YYYY-MM-DD&to=YYYY-MM-DD — SOLO LECTURA. */
+/** GET /api/panel/reportes-v2/modulos?restaurantId=X&que=menu|tienda|loyalty&from=YYYY-MM-DD&to=YYYY-MM-DD — SOLO LECTURA.
+ *  Menú digital y tienda online también con ?ids=a,b,c (suma de varias sucursales); estado y loyalty, de una sucursal. */
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  const restaurantId = sp.get("restaurantId") || "";
+  const ids = idsDe(sp);
+  const restaurantId = ids[0] || "";
   const que = sp.get("que") || "";
   const from = sp.get("from") || "", to = sp.get("to") || "";
   if (!restaurantId || !YMD.test(from) || !YMD.test(to) || from > to) return NextResponse.json({ error: "Parámetros inválidos" }, { status: 400 });
-  if (!isSuperAdmin(req) && !(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  if (ids.length > 1 && que !== "menu" && que !== "tienda") return NextResponse.json({ error: "Este reporte es de una sucursal" }, { status: 400 });
+  if (!(await puedeTodas(req, ids))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   const start = chileDayRangeUtc(from).start, end = chileDayRangeUtc(to).end;
   try {
     if (que === "estado") {
       const p = await prisma.loyaltyProgram.findUnique({ where: { restaurantId }, select: { id: true } });
       return NextResponse.json({ loyalty: !!p });
     }
-    if (que === "menu") return NextResponse.json(await menu(restaurantId, start, end));
-    if (que === "tienda") return NextResponse.json(await tienda(restaurantId, start, end));
+    if (que === "menu") return NextResponse.json(await menu(ids, start, end));
+    if (que === "tienda") return NextResponse.json(await tienda(ids, start, end));
     if (que === "loyalty") return NextResponse.json(await loyalty(restaurantId, start, end, from, to));
     return NextResponse.json({ error: "Falta «que»" }, { status: 400 });
   } catch (e) {

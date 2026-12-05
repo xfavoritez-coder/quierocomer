@@ -244,8 +244,9 @@ function ordenar(blocks: V2Block[], o: Orden | null): V2Block[] {
 
 // Con «Todas las sucursales» o «Todas · {marca}» elegido arriba, casi todas las secciones muestran el aviso
 // «Esta sección se ve por sucursal». Estas se ven normal: el Punto de venta (tablero e historial ya saben
-// mostrar varias sucursales) y las secciones de la cuenta o que ya juntan sucursales (rutas relativas a /panel).
-const VEN_TODAS_EXACTO = ["/punto-de-venta", "/punto-de-venta/historial"];
+// mostrar varias sucursales), Inicio y Reportes (suman las sucursales y muestran cada una) y las secciones de la
+// cuenta o que ya juntan sucursales (rutas relativas a /panel).
+const VEN_TODAS_EXACTO = ["/", "/analytics", "/punto-de-venta", "/punto-de-venta/historial"];
 const VEN_TODAS = ["/configuracion/sucursales", "/perfil", "/usuarios", "/roles", "/suscripcion", "/ayuda"];
 
 export default function AdminLayoutV2({ name, email, restaurants, selectedRestaurantId, setSelectedRestaurant, logout, basePath = "/panel", activePlan, isDemo, hasLoyalty, role, aviso, seenFeatures, children }: Props) {

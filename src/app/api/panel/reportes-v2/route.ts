@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { isSuperAdmin } from "@/lib/adminAuth";
-import { assertOwnership } from "@/lib/ecommerce/panelAuth";
 import { phoneKey } from "@/lib/ecommerce/phoneCL";
 import { chileDayRangeUtc } from "@/lib/driver/serialize";
 import { CANALES, cargarVentas, type Canal, type Venta } from "./ventas";
+import { idsDe, puedeTodas } from "./sucursales";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -75,7 +74,8 @@ function agregar(vs: Venta[], from: string, to: string) {
 }
 
 /** Clientes del período: quién compró, quién es nuevo (no tenía compras antes) y los que más compran. */
-async function clientes(restaurantId: string, vs: Venta[], from: string) {
+async function clientes(ids: string[], vs: Venta[], from: string) {
+  const restaurantId = ids.length === 1 ? ids[0] : { in: ids };
   const por = new Map<string, { nombre: string; pedidos: number; gastado: number; ultima: number; canales: Map<string, number> }>();
   for (const v of vs) {
     const k = clave(v); if (!k) continue;
@@ -110,29 +110,36 @@ async function clientes(restaurantId: string, vs: Venta[], from: string) {
   };
 }
 
-/** GET /api/panel/reportes-v2?restaurantId=X&from=YYYY-MM-DD&to=YYYY-MM-DD[&cfrom=&cto=][&canal=mesa|tienda|…][&clientes=1]
- *  SOLO LECTURA. Ventas, platos, mesas, delivery y (opcional) clientes del período y del período de comparación. */
+/** GET /api/panel/reportes-v2?restaurantId=X (o ids=a,b,c)&from=YYYY-MM-DD&to=YYYY-MM-DD[&cfrom=&cto=][&canal=mesa|tienda|…][&clientes=1]
+ *  SOLO LECTURA. Ventas, platos, mesas, delivery y (opcional) clientes del período y del período de comparación.
+ *  Con varias sucursales se suman las ventas de todas (cada una con su atribución de carta compartida, igual que
+ *  el reporte del POS en «todas») y se agrega `sucursales`: cuánto vendió cada una en el período y en la comparación. */
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  const restaurantId = sp.get("restaurantId") || "";
+  const ids = idsDe(sp);
   const from = sp.get("from") || "", to = sp.get("to") || "";
-  if (!restaurantId || !YMD.test(from) || !YMD.test(to) || from > to) return NextResponse.json({ error: "Parámetros inválidos" }, { status: 400 });
-  if (!isSuperAdmin(req) && !(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  if (!ids.length || !YMD.test(from) || !YMD.test(to) || from > to) return NextResponse.json({ error: "Parámetros inválidos" }, { status: 400 });
+  if (!(await puedeTodas(req, ids))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   const cfrom = sp.get("cfrom") || "", cto = sp.get("cto") || "";
   const canal = sp.get("canal") as Canal | null;
   const filtra = (vs: Venta[]) => (canal && CANALES.some((c) => c[0] === canal) ? vs.filter((v) => v.canal === canal) : vs);
+  const conCmp = YMD.test(cfrom) && YMD.test(cto) && cfrom <= cto;
   try {
-    const [act, cmp] = await Promise.all([
-      cargarVentas(restaurantId, from, to),
-      YMD.test(cfrom) && YMD.test(cto) && cfrom <= cto ? cargarVentas(restaurantId, cfrom, cto) : Promise.resolve(null),
-    ]);
+    const porSuc = await Promise.all(ids.map((id) => Promise.all([
+      cargarVentas(id, from, to),
+      conCmp ? cargarVentas(id, cfrom, cto) : Promise.resolve(null),
+    ])));
+    const act = porSuc.flatMap(([x]) => x);
+    const cmp = conCmp ? porSuc.flatMap(([, y]) => y || []) : null;
     const a = filtra(act);
+    const suma = (vs: Venta[]) => { const f = filtra(vs); return { ventas: f.reduce((n, v) => n + v.neto, 0), pedidos: f.length }; };
     return NextResponse.json({
       desde: from, hasta: to,
       canalesConVenta: CANALES.filter(([k]) => act.some((v) => v.canal === k)).map(([k]) => k),
       actual: agregar(a, from, to),
       comparar: cmp ? agregar(filtra(cmp), cfrom, cto) : null,
-      clientes: sp.get("clientes") === "1" ? await clientes(restaurantId, a, from) : null,
+      clientes: sp.get("clientes") === "1" ? await clientes(ids, a, from) : null,
+      sucursales: ids.length > 1 ? ids.map((id, i) => ({ id, ...suma(porSuc[i][0]), comparar: porSuc[i][1] ? suma(porSuc[i][1]!) : null })) : null,
     });
   } catch (e) {
     console.error("[reportes-v2]", e);

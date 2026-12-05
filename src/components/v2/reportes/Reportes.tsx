@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Clock, Download, FileSpreadsheet, Printer, SlidersHorizontal, X } from "lucide-react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
+import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { Btn, Stats, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import {
   Barras, BarrasH, CANALES, COMPARAR, Caja, Delta, PERIODOS, SinDatos, compararDefecto, diaCorto, diaSem, hoyCL, miles, num, pct, rango, rangoComparar, rangoTxt, useJson, ordenTabla,
@@ -18,7 +19,9 @@ import { ClientesTab, DeliveryTab, FinanzasTab, LoyaltyTab, MenuTab, MesasTab, R
 import CargaQC from "@/components/v2/CargaQC";
 import TiemposPorHora from "./TiemposPorHora";
 export type Ctx = {
-  rid: string; r: Rango; cmp: { from: string; to: string } | null; cmpNombre: string | null; canal: Canal | null; canalNombre: string;
+  rid: string; r: Rango;
+  /** Vista «Todas las sucursales» o «Todas · {marca}»: las sucursales que se suman (null = una sucursal). */
+  ids: string[] | null; nombres: Record<string, string>; cmp: { from: string; to: string } | null; cmpNombre: string | null; canal: Canal | null; canalNombre: string;
   sp: URLSearchParams; setSp: (p: Record<string, string | null>) => void; hoy: string; ir: (p: string) => void; mods: Mods;
 };
 type Mods = { tienda: boolean; pos: boolean; loyalty: boolean; delivery: boolean };
@@ -56,7 +59,23 @@ export function useParams() {
 
 export default function ReportesV2() {
   const { selectedRestaurantId: rid, restaurants } = useAdminSession();
-  const rest = restaurants?.find((x) => x.id === rid) as { ecommerceEnabled?: boolean; posEnabled?: boolean; hasToteat?: boolean; centroPedidosEnabled?: boolean } | undefined;
+  type R = { id: string; name: string; branchName?: string | null; commune?: string | null; ecommerceEnabled?: boolean; posEnabled?: boolean; hasToteat?: boolean; centroPedidosEnabled?: boolean };
+  // Con «Todas las sucursales» o «Todas · {marca}» arriba en el menú, el reporte suma esas sucursales.
+  const vista = useVistaSucursal();
+  const rs = (restaurants || []) as unknown as R[];
+  const ids = vista.tipo !== "una" && vista.ids.length > 1 ? vista.ids : null;
+  const idsKey = ids?.join(",") || "";
+  const nombres = useMemo(() => {
+    const sel = rs.filter((x) => ids?.includes(x.id));
+    const variasMarcas = new Set(sel.map((x) => x.name.trim().toLowerCase())).size > 1;
+    const lugar = (x: R) => (x.branchName || x.commune || "").toString();
+    return Object.fromEntries(sel.map((x) => [x.id, variasMarcas || !lugar(x) ? [x.name, lugar(x)].filter(Boolean).join(" · ") : lugar(x)]));
+  }, [idsKey, rs.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const delGrupo = ids ? rs.filter((x) => ids.includes(x.id)) : [];
+  const rest = (ids ? {
+    ecommerceEnabled: delGrupo.some((x) => x.ecommerceEnabled), posEnabled: delGrupo.some((x) => x.posEnabled),
+    hasToteat: delGrupo.some((x) => x.hasToteat), centroPedidosEnabled: delGrupo.some((x) => x.centroPedidosEnabled),
+  } : rs.find((x) => x.id === rid)) as Partial<R> | undefined;
   const [sp, setSp] = useParams();
   const [movil, setMovil] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -73,12 +92,13 @@ export default function ReportesV2() {
   const canalNombre = (CANALES.find((c) => c[0] === (canal || "todos")) as [string, string])[1];
   const cmpNombre = cmpKey === "nada" ? null : (COMPARAR.find((c) => c[0] === cmpKey) as [string, string])[1];
 
-  const est = useJson<{ loyalty: boolean }>(rid ? `/api/panel/reportes-v2/modulos?restaurantId=${rid}&que=estado&from=${r.from}&to=${r.to}` : null);
+  const est = useJson<{ loyalty: boolean }>(rid && !ids ? `/api/panel/reportes-v2/modulos?restaurantId=${rid}&que=estado&from=${r.from}&to=${r.to}` : null);
   const mods: Mods = {
     tienda: !!rest?.ecommerceEnabled, pos: !!rest?.posEnabled || !!rest?.hasToteat,
     loyalty: !!est.data?.loyalty, delivery: !!rest?.ecommerceEnabled || !!rest?.centroPedidosEnabled || !!rest?.posEnabled || !!rest?.hasToteat,
   };
-  const tabs = TABS.filter(([k]) => (k === "tienda" ? mods.tienda : k === "mesas" ? mods.pos : k === "loyalty" ? mods.loyalty : (k === "delivery" || k === "tiempos") ? mods.delivery : true));
+  // Con varias sucursales: las pestañas que se pueden sumar (Tiempos, Loyalty, Finanzas y Sugerencias son de una sucursal).
+  const tabs = TABS.filter(([k]) => (ids && ["tiempos", "loyalty", "finanzas", "sugerencias"].includes(k) ? false : k === "tienda" ? mods.tienda : k === "mesas" ? mods.pos : k === "loyalty" ? mods.loyalty : (k === "delivery" || k === "tiempos") ? mods.delivery : true));
   const pestana = tabs.some((t) => t[0] === sp.get("pestana")) ? (sp.get("pestana") as string) : "resumen";
   const tab = TABS.find((t) => t[0] === pestana) as [string, string, string];
 
@@ -86,16 +106,15 @@ export default function ReportesV2() {
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => { tabsRef.current?.querySelector<HTMLElement>(".on")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [pestana]);
 
-  const ctx: Ctx | null = rid ? { rid, r, cmp, cmpNombre, canal, canalNombre, sp, setSp, hoy: hoyCL(), ir: (p) => setSp({ pestana: p === "resumen" ? null : p, orden: null, dir: null, pag: null }), mods } : null;
+  const ctx: Ctx | null = rid ? { rid, ids, nombres, r, cmp, cmpNombre, canal, canalNombre, sp, setSp, hoy: hoyCL(), ir: (p) => setSp({ pestana: p === "resumen" ? null : p, orden: null, dir: null, pag: null }), mods } : null;
   const filtrosActivos = (sp.get("comparar") && sp.get("comparar") !== compararDefecto(periodo)) || !!canal;
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
 
   return (
     <div className="q q-rp">
       <V2Styles /><RpStyles /><RpOtrosStyles />
-      <div className="q-rp-eb">Reportes</div>
-      <h1>{pestana === "sugerencias" ? "Sugerencias" : tab[1]}</h1>
-      <p className="q-lead">{tab[2]}</p>
+      <h1>Reportes</h1>
+      <p className="q-lead">{tab[2]}{ids ? <> · <b>{vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"}</b> ({ids.length})</> : null}</p>
       <div className="q-rp-tabs" ref={tabsRef}>
         {tabs.map(([k, l]) => <button key={k} className={k === pestana ? "on" : ""} onClick={() => ctx?.ir(k)}>{l}</button>)}
       </div>
@@ -201,14 +220,18 @@ export function exportarCsv(pestana: string, r: Rango, say: (t: string) => void)
   const a = document.createElement("a"); a.href = url; a.download = `reporte-${pestana}-${r.from}-a-${r.to}.csv`; a.click(); URL.revokeObjectURL(url);
 }
 
+/** Sucursal(es) del reporte para la dirección de la API: ids=a,b,c (varias) o restaurantId=X. */
+export const qSuc = (c: Ctx) => (c.ids ? `ids=${c.ids.join(",")}` : `restaurantId=${c.rid}`);
+
 export function useReporte(c: Ctx, conClientes = false) {
-  const q = new URLSearchParams({ restaurantId: c.rid, from: c.r.from, to: c.r.to });
+  const q = new URLSearchParams({ from: c.r.from, to: c.r.to });
+  if (c.ids) q.set("ids", c.ids.join(",")); else q.set("restaurantId", c.rid);
   if (c.cmp) { q.set("cfrom", c.cmp.from); q.set("cto", c.cmp.to); }
   if (c.canal) q.set("canal", c.canal);
   if (conClientes) q.set("clientes", "1");
   return useJson<Reporte>(`/api/panel/reportes-v2?${q}`);
 }
-export function useMenuRep(c: Ctx) { return useJson<MenuRep>(`/api/panel/reportes-v2/modulos?restaurantId=${c.rid}&que=menu&from=${c.r.from}&to=${c.r.to}`); }
+export function useMenuRep(c: Ctx) { return useJson<MenuRep>(`/api/panel/reportes-v2/modulos?${qSuc(c)}&que=menu&from=${c.r.from}&to=${c.r.to}`); }
 
 export const Cargando = ({ error }: { error?: string | null }) => (error ? <div className="q-err">{error}</div> : <div className="q-rp-load"><i /><i /><i /><i /></div>);
 
@@ -316,7 +339,36 @@ function VentasTab({ c }: { c: Ctx }) {
       </div>
       {!unDia && <DetalleDias c={c} a={a} b={b} />}
     </>)}
+    <PorSucursal c={c} data={data} />
   </>);
+}
+
+/** Vista «Todas»: cuánto vendió cada sucursal (como el reporte del POS en «todas»). */
+export function PorSucursal({ c, data }: { c: Ctx; data: Reporte }) {
+  if (!c.ids || !data.sucursales) return null;
+  const filas = [...data.sucursales].sort((x, y) => y.ventas - x.ventas);
+  const total = filas.reduce((n, x) => n + x.ventas, 0), pedidos = filas.reduce((n, x) => n + x.pedidos, 0);
+  const max = Math.max(1, ...filas.map((x) => x.ventas));
+  const cn = c.cmpNombre?.toLowerCase();
+  return (
+    <Caja t="Por sucursal" className="q-rp-tw" extra={<span className="q-rp-sw">Desliza →</span>}>
+      <p className="q-rp-sub">{c.r.fechas}{c.canal ? ` · ${c.canalNombre}` : ""}{cn ? ` · comparado con ${cn}` : ""}</p>
+      <div className="q-rp-sc"><table className="q-rp-t q-rp-suc">
+        <thead><tr><th className="fx">Sucursal</th><th>Ventas</th><th>Del total</th><th>Pedidos</th><th>Ticket</th>{cn && <th>vs {cn}</th>}</tr></thead>
+        <tbody>{filas.map((x) => (
+          <tr key={x.id}>
+            <td className="fx"><b>{c.nombres[x.id] || "Sucursal"}</b><span className="q-rp-sbar"><i style={{ width: `${(x.ventas / max) * 100}%` }} /></span></td>
+            <td><b>{fmt(x.ventas)}</b></td>
+            <td>{total ? `${Math.round((x.ventas / total) * 100)}%` : "—"}</td>
+            <td>{num(x.pedidos)}</td>
+            <td>{x.pedidos ? fmt(x.ventas / x.pedidos) : "—"}</td>
+            {cn && <td>{x.comparar && x.comparar.ventas > 0 ? <Delta a={x.ventas} b={x.comparar.ventas} /> : "—"}</td>}
+          </tr>
+        ))}</tbody>
+        <tfoot><tr className="tot"><td className="fx">Total · {filas.length} sucursales</td><td>{fmt(total)}</td><td>100%</td><td>{num(pedidos)}</td><td>{pedidos ? fmt(total / pedidos) : "—"}</td>{cn && <td><Delta a={total} b={filas.reduce((n, x) => n + (x.comparar?.ventas || 0), 0)} /></td>}</tr></tfoot>
+      </table></div>
+    </Caja>
+  );
 }
 
 function horasConVenta(a: Agg, b: Agg | null) {
@@ -428,6 +480,7 @@ export function RpStyles() {
     .q-rp-cus input{font:inherit;padding:8px 10px;border:1px solid var(--pline);border-radius:10px;background:#fff;color:var(--ink)}
     .q-rp-cmpm{font-size:12.5px;color:var(--ink3);margin:-4px 2px 12px}
     .q-rp-k4 .q-stats{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+    .q-rp-suc td.fx b{display:block}.q-rp-sbar{display:block;height:5px;border-radius:9px;background:#F3F1EC;margin-top:7px;max-width:220px;overflow:hidden}.q-rp-sbar i{display:block;height:100%;border-radius:9px;background:#FEAC01}
     .q-rp-k3 .q-stats{grid-template-columns:repeat(3,minmax(0,1fr))!important}
     .q-rp-kt{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .q-rp-dl{font-weight:600}.q-rp-dl.up{color:#15803D}.q-rp-dl.dn{color:#B91C1C}

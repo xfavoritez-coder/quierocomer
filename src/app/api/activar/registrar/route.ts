@@ -4,6 +4,8 @@ import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { buildAutoLoginUrl } from "@/lib/email/autoLoginUrl";
+import { rateLimit, getClientIp } from "@/lib/rateLimit";
+import { ORIGEN_LANDING, claveAlAzar, crearCartaEjemplo, correoCredencialesHtml } from "@/lib/registro/pruebaLanding";
 
 /**
  * POST /api/activar/registrar
@@ -11,6 +13,9 @@ import { buildAutoLoginUrl } from "@/lib/email/autoLoginUrl";
  *
  * Crea un restaurant (sin platos de ejemplo) + owner + Lead para activación desde la landing.
  * Retorna auto-login URL para redirigir a /bienvenida.
+ * Con `origen: "landing"` (formulario de quierocomer.com): contraseña al azar, carta de ejemplo y un solo correo con
+ * usuario, contraseña y el botón de entrar (ver src/lib/registro/pruebaLanding.ts).
+ * Si el correo ya tiene cuenta NO se toca su contraseña (antes se sobrescribía: cualquiera podía tomar una cuenta ajena).
  */
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.cl";
@@ -106,6 +111,9 @@ export async function POST(req: NextRequest) {
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Body inválido" }, { status: 400 }); }
 
   const { localName: rawLocalName, ownerName: rawOwnerName, email, whatsapp, tier } = body as any;
+  const esLanding = (body as { origen?: string }).origen === ORIGEN_LANDING;
+  const rl = rateLimit(`registrar:${getClientIp(req)}`, { limit: 8, windowMs: 60 * 60 * 1000 });
+  if (!rl.success) return NextResponse.json({ error: "Demasiados intentos. Prueba de nuevo en un rato." }, { status: 429 });
   if (!rawLocalName?.trim() || !email?.trim() || !email.includes("@")) {
     return NextResponse.json({ error: "Completa nombre del local y email" }, { status: 400 });
   }
@@ -144,27 +152,23 @@ export async function POST(req: NextRequest) {
     const cleanForPassword = localName.toLowerCase()
       .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-z0-9]/g, "");
-    const generatedPassword = `${cleanForPassword}2026`;
+    const generatedPassword = esLanding ? claveAlAzar() : `${cleanForPassword}2026`;
     const passwordHash = await bcrypt.hash(generatedPassword, 10);
 
     // Crear o encontrar owner
-    let owner = await prisma.restaurantOwner.findFirst({ where: { email: email.trim().toLowerCase() } });
-    if (!owner) {
-      owner = await prisma.restaurantOwner.create({
-        data: {
-          name: ownerName.trim(),
-          email: email.trim().toLowerCase(),
-          passwordHash,
-          role: "OWNER",
-          whatsapp: whatsapp?.trim() || undefined,
-        },
-      });
-    } else {
-      owner = await prisma.restaurantOwner.update({
-        where: { id: owner.id },
-        data: { passwordHash },
-      });
+    const yaExiste = await prisma.restaurantOwner.findFirst({ where: { email: { equals: email.trim(), mode: "insensitive" } }, select: { id: true } });
+    if (yaExiste) {
+      return NextResponse.json({ error: "Ese correo ya tiene una cuenta en QuieroComer. Entra a tu panel o recupera tu contraseña.", existe: true }, { status: 409 });
     }
+    const owner = await prisma.restaurantOwner.create({
+      data: {
+        name: ownerName.trim(),
+        email: email.trim().toLowerCase(),
+        passwordHash,
+        role: "OWNER",
+        whatsapp: whatsapp?.trim() || undefined,
+      },
+    });
 
     // Crear restaurant en estado NONE — el trial se activa cuando confirme el email
     const restaurant = await prisma.restaurant.create({
@@ -187,6 +191,7 @@ export async function POST(req: NextRequest) {
         allPhotosReferential: false,
       },
     });
+    if (esLanding) await crearCartaEjemplo(restaurant.id).catch((e) => console.error("[registrar] carta de ejemplo:", e));
 
     // Crear Lead (sin activar hasta confirmar email)
     await prisma.lead.create({
@@ -202,6 +207,7 @@ export async function POST(req: NextRequest) {
         completedAt: new Date(),
         generatedSlug: restaurant.slug,
         convertedToOwnerId: owner.id,
+        captureSource: esLanding ? ORIGEN_LANDING : undefined,
         ip: ip || undefined,
         city: city || undefined,
       },
@@ -209,6 +215,17 @@ export async function POST(req: NextRequest) {
 
     // Generar URL de confirmación (auto-login)
     const confirmUrl = buildAutoLoginUrl(BASE_URL, owner.id);
+
+    if (esLanding) {
+      const base = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";
+      const enviado = await sendAdminEmail({
+        to: email.trim().toLowerCase(),
+        subject: `Tu panel de ${localName} está listo — QuieroComer`,
+        html: correoCredencialesHtml({ ownerName, localName, email: email.trim().toLowerCase(), clave: generatedPassword, entrarUrl: buildAutoLoginUrl(base, owner.id), base }),
+        purpose: "email_confirmation",
+      }).then(() => true).catch((err: unknown) => { console.error("[registrar] correo de la landing:", err); return false; });
+      return NextResponse.json({ ok: true, slug: restaurant.slug, email: email.trim().toLowerCase(), ownerName, localName, enviado });
+    }
 
     // Enviar email de confirmación (sin credenciales — las credenciales van después de confirmar)
     sendAdminEmail({
