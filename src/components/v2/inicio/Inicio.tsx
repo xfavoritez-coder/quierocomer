@@ -17,7 +17,7 @@ type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; 
 // Se marca la primera vez que Inicio termina de cargar en esta pestaña.
 let inicioYaCargo = false;
 
-type Ini = { atencion: { porAceptar: number; garzon: number; mesasLargas: number; stockBajo: number }; pasos: { datos: boolean; productos: boolean; horarios: boolean; pedidoPrueba: boolean }; conVentas: boolean; slug: string | null; dominio?: string | null };
+type Ini = { atencion: { stockBajo: number; resenasMalas: number; pruebaDias: number | null; pagoPendiente: boolean }; pasos: { datos: boolean; productos: boolean; horarios: boolean; pedidoPrueba: boolean }; conVentas: boolean; slug: string | null; dominio?: string | null };
 
 const TZ = "America/Santiago";
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
@@ -31,7 +31,7 @@ type Periodo = "hoy" | "ayer" | "semana";
 const PERIODOS: [Periodo, string][] = [["hoy", "Hoy"], ["ayer", "Ayer"], ["semana", "Esta semana"]];
 const pct = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
 const VACIO: Rep = { productSales: 0, ordersCount: 0, hourly: [], channels: [], products: [] };
-const INI_VACIO: Ini = { atencion: { porAceptar: 0, garzon: 0, mesasLargas: 0, stockBajo: 0 }, pasos: { datos: false, productos: false, horarios: false, pedidoPrueba: false }, conVentas: true, slug: null };
+const INI_VACIO: Ini = { atencion: { stockBajo: 0, resenasMalas: 0, pruebaDias: null, pagoPendiente: false }, pasos: { datos: false, productos: false, horarios: false, pedidoPrueba: false }, conVentas: true, slug: null };
 
 /** Suma los reportes de varias sucursales (vista «Todas»), como el POS en «todas». */
 function sumar(reps: Rep[]): Rep {
@@ -157,7 +157,6 @@ export default function InicioV2() {
   // Período comparado COMPLETO (cómo cerró), solo cuando el actual está en curso (hoy / esta semana).
   const [antTotal, setAntTotal] = useState<{ ventas: number; pedidos: number; corte: number } | null>(null);
   const [ini, setIni] = useState<Ini | null>(null);
-  const [caja, setCaja] = useState<boolean | null>(null);
   const [nowH, setNowH] = useState<number | null>(null);
   const [fecha, setFecha] = useState({ larga: "", dia: "" });
   const [verPasos, setVerPasos] = useState(false);
@@ -196,17 +195,17 @@ export default function InicioV2() {
     setIni(null);
     if (ids) {
       // Avisos de todas: se suman. Los primeros pasos y los links son de cada sucursal (no se muestran).
-      setCaja(null);
       Promise.all(ids.map((id) => j(`/api/panel/inicio?restaurantId=${id}`))).then((ds) => {
         const ok = ds.filter((d): d is Ini => !!d && !d.error);
-        const s = (k: keyof Ini["atencion"]) => ok.reduce((n, d) => n + (d.atencion?.[k] || 0), 0);
-        setIni({ atencion: { porAceptar: s("porAceptar"), garzon: s("garzon"), mesasLargas: s("mesasLargas"), stockBajo: s("stockBajo") },
+        const s = (k: "stockBajo" | "resenasMalas") => ok.reduce((n, d) => n + (d.atencion?.[k] || 0), 0);
+        // El plan es de la cuenta: basta con el primero que lo informe.
+        const pd = ok.map((d) => d.atencion?.pruebaDias).filter((x): x is number => typeof x === "number");
+        setIni({ atencion: { stockBajo: s("stockBajo"), resenasMalas: s("resenasMalas"), pruebaDias: pd.length ? Math.min(...pd) : null, pagoPendiente: ok.some((d) => d.atencion?.pagoPendiente) },
           pasos: { datos: true, productos: true, horarios: true, pedidoPrueba: true }, conVentas: true, slug: null });
       });
       return;
     }
     j(`/api/panel/inicio?restaurantId=${rid}`).then((d) => setIni(d && !d.error ? d : INI_VACIO));
-    if (rest?.posEnabled) j(`/api/pos/cash-status?restaurantId=${rid}`).then((d) => setCaja(typeof d?.open === "boolean" ? d.open : null));
   }, [clave, rest?.posEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ventas del período elegido y su comparación. Al cambiar de período se mantiene lo anterior (atenuado) mientras carga.
@@ -329,12 +328,12 @@ export default function InicioV2() {
   const dia = P.cmp;
   const sinVentasHoy = periodo === "hoy" && !hoy.ordersCount;
   const a = ini.atencion;
+  // «Requiere tu atención»: solo insumos al mínimo, reseñas malas sin ver y el plan (lo del POS se ve en el POS).
   const att: [string, string, string, string][] = [
-    ...(a.porAceptar ? [["#FEAC01", `${a.porAceptar} ${a.porAceptar === 1 ? "pedido online por aceptar" : "pedidos online por aceptar"}`, "/panel/punto-de-venta?vista=pedidos", "Ir al POS"] as [string, string, string, string]] : []),
-    ...(a.garzon ? [["#DC2626", `${a.garzon} ${a.garzon === 1 ? "mesa llamó al garzón" : "mesas llamaron al garzón"}`, "/panel/garzon", "Ver"] as [string, string, string, string]] : []),
-    ...(caja === false ? [["#DC2626", "La caja de hoy no está abierta", "/panel/caja-y-turnos", "Abrir caja"] as [string, string, string, string]] : []),
+    ...(a.pagoPendiente ? [["#DC2626", "Hay un pago pendiente de tu plan", "/panel/suscripcion", "Pagar"] as [string, string, string, string]] : []),
+    ...(a.pruebaDias != null ? [["#FEAC01", a.pruebaDias <= 0 ? "Tu prueba gratis termina hoy" : `Tu prueba gratis termina en ${a.pruebaDias} ${a.pruebaDias === 1 ? "día" : "días"}`, "/panel/suscripcion", "Ver planes"] as [string, string, string, string]] : []),
+    ...(a.resenasMalas ? [["#DC2626", `${a.resenasMalas} ${a.resenasMalas === 1 ? "reseña mala sin ver" : "reseñas malas sin ver"}`, "/panel/clientes/satisfaccion-y-resenas", "Ver"] as [string, string, string, string]] : []),
     ...(a.stockBajo && rest?.bodegaEnabled ? [["#DC2626", `${a.stockBajo} ${a.stockBajo === 1 ? "insumo llegó" : "insumos llegaron"} al mínimo`, "/panel/bodega/por-comprar", "Ver"] as [string, string, string, string]] : []),
-    ...(a.mesasLargas ? [["#9A968D", `${a.mesasLargas} ${a.mesasLargas === 1 ? "mesa abierta" : "mesas abiertas"} hace más de 6 h`, "/panel/punto-de-venta?vista=mesas", "Revisar"] as [string, string, string, string]] : []),
   ];
   const faltan = Object.values(ini.pasos).filter((v) => !v).length;
   const canales = (hoy.channels || []).filter((c) => c.sales > 0).map((c) => [CANAL[c.name] || c.name, c.sales] as [string, number]).sort((x, y) => y[1] - x[1]);

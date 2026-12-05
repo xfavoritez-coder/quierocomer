@@ -28,19 +28,24 @@ export async function GET(req: NextRequest) {
   if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   const now = Date.now();
-  const hace24h = new Date(now - 24 * 3600e3);
-  const hace2h = new Date(now - 2 * 3600e3);
-  const hace6h = new Date(now - 6 * 3600e3);
 
   const rest = await safe(prisma.restaurant.findUnique({
     where: { id: restaurantId },
-    select: { bodegaId: true, slug: true, ecommerceStoreConfig: true, address: true, phone: true, scheduleJson: true, ecommerceHours: true, orderingBusinessHours: true, _count: { select: { dishes: true } } },
+    select: { bodegaId: true, slug: true, subscriptionStatus: true, trialEndsAt: true, ecommerceStoreConfig: true, address: true, phone: true, scheduleJson: true, ecommerceHours: true, orderingBusinessHours: true, _count: { select: { dishes: true } } },
   }), null);
 
-  const [porAceptar, garzon, mesasLargas, stockBajo, pedidosTotales] = await Promise.all([
-    safe(prisma.onlineOrder.count({ where: { restaurantId, status: "PENDING", createdAt: { gte: hace24h } } }), 0),
-    safe(prisma.waiterCall.count({ where: { restaurantId, answeredAt: null, calledAt: { gte: hace2h } } }), 0),
-    safe(prisma.posOrder.count({ where: { restaurantId, posStatus: { notIn: ["canceled", "delivered"] }, completedAt: null, tableLabel: { not: null }, createdAt: { lt: hace6h, gte: new Date(now - 72 * 3600e3) } } }), 0),
+  // Lo del POS (pedidos por aceptar, garzón, mesas abiertas) ya se ve en el POS: acá solo lo que el dueño
+  // no ve en el día a día (dueño, dic 2026): insumos al mínimo, reseñas malas y el plan.
+  const hace7d = new Date(now - 7 * 864e5);
+  const [resenasMalas, stockBajo, pedidosTotales] = await Promise.all([
+    safe(Promise.all([
+      prisma.privateReview.count({ where: { restaurantId, isRead: false, rating: { lte: 2 }, createdAt: { gte: new Date(now - 30 * 864e5) } } }),
+      prisma.ecommerceSurveyResponse.findMany({ where: { restaurantId, createdAt: { gte: hace7d } }, select: { ratings: true }, take: 300 })
+        .then((rs) => rs.filter((r) => {
+          const vs = Object.values((r.ratings && typeof r.ratings === "object" ? r.ratings : {}) as Record<string, { v?: number }>).map((x) => Number(x?.v)).filter((v) => v >= 1 && v <= 5);
+          return vs.length > 0 && vs.reduce((a, b) => a + b, 0) / vs.length <= 2;
+        }).length),
+    ]).then(([a, b]) => a + b), 0),
     (async () => {
       if (!rest?.bodegaId) return 0;
       const [ins, cfg] = await Promise.all([
@@ -59,7 +64,13 @@ export async function GET(req: NextRequest) {
   const horarios = !!(rest?.scheduleJson || rest?.ecommerceHours || rest?.orderingBusinessHours);
 
   return NextResponse.json({
-    atencion: { porAceptar, garzon, mesasLargas, stockBajo },
+    atencion: {
+      stockBajo, resenasMalas,
+      // Prueba que termina en 5 días o menos, o pago del plan pendiente.
+      pruebaDias: rest?.subscriptionStatus === "TRIALING" && rest.trialEndsAt && rest.trialEndsAt.getTime() - now <= 5 * 864e5
+        ? Math.max(0, Math.ceil((rest.trialEndsAt.getTime() - now) / 864e5)) : null,
+      pagoPendiente: rest?.subscriptionStatus === "PAST_DUE" || rest?.subscriptionStatus === "UNPAID",
+    },
     // Primeros pasos (004: solo 4). Se marcan solos con lo que ya hay en la base.
     pasos: {
       datos: !!(rest?.address && rest?.phone),
