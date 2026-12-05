@@ -14,7 +14,7 @@ async function cleanupOrphanBodega(bodegaId: string | null | undefined): Promise
     prisma.insumo.count({ where: { bodegaId } }),
   ]);
   if (locales === 0 && insumos === 0) {
-    await prisma.bodega.delete({ where: { id: bodegaId } }).catch(() => {});
+    await prisma.bodega.delete({ where: { id: bodegaId }, select: { id: true } }).catch(() => {});
   }
 }
 
@@ -26,7 +26,7 @@ export async function ensureOwnBodega(restaurantId: string): Promise<string> {
   });
   if (!r) throw new Error("Local no encontrado");
   if (r.bodegaId) return r.bodegaId;
-  const bodega = await prisma.bodega.create({ data: { nombre: `Bodega ${r.name}`, ownerId: r.ownerId ?? null } });
+  const bodega = await prisma.bodega.create({ data: { nombre: `Bodega ${r.name}`, ownerId: r.ownerId ?? null }, select: { id: true } });
   await prisma.restaurant.update({ where: { id: restaurantId }, data: { bodegaId: bodega.id } });
   return bodega.id;
 }
@@ -39,7 +39,7 @@ export async function makeOwnBodega(restaurantId: string): Promise<string> {
   });
   if (!r) throw new Error("Local no encontrado");
   const prev = r.bodegaId;
-  const bodega = await prisma.bodega.create({ data: { nombre: `Bodega ${r.name}`, ownerId: r.ownerId ?? null } });
+  const bodega = await prisma.bodega.create({ data: { nombre: `Bodega ${r.name}`, ownerId: r.ownerId ?? null }, select: { id: true } });
   await prisma.restaurant.update({ where: { id: restaurantId }, data: { bodegaId: bodega.id } });
   await cleanupOrphanBodega(prev);
   return bodega.id;

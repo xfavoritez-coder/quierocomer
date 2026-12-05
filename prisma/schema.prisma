@@ -2399,6 +2399,10 @@ model Bodega {
   recordatorioConteo   String?         @default("lunes")
   /// Aviso diario cuando un insumo llega al mínimo.
   avisoMinimo          Boolean         @default(true)
+  /// Descontar automáticamente de la bodega con cada venta (según Recetas). Por defecto apagado.
+  /// Migración: prisma/migrations/app_unificada_09_descuento_venta.sql. Se lee/escribe con SQL
+  /// crudo (src/lib/bodega/descuentoConfig.ts) para que sin la migración todo siga funcionando.
+  descuentoVentaAuto   Boolean         @default(false)
   compras              Compra[]
   familiaConfigs       FamiliaConfig[]
   insumos              Insumo[]

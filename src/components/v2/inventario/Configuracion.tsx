@@ -5,7 +5,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, PageHead, Switch, Toast, V2Styles } from "@/components/v2/ui";
 
 import CargaQC from "@/components/v2/CargaQC";
-type Cfg = { ingresoManualEnabled: boolean; mostrarPreciosConIva: boolean; conteoCiego: boolean; recordatorioConteo: string | null; avisoMinimo: boolean; locales: string[] };
+type Cfg = { ingresoManualEnabled: boolean; mostrarPreciosConIva: boolean; conteoCiego: boolean; recordatorioConteo: string | null; avisoMinimo: boolean; locales: string[]; descuentoVentaAuto: boolean; descuentoDisponible?: boolean };
 const REC: [string, string][] = [["lunes", "Cada lunes"], ["diario", "Cada día"], ["quincena", "Cada 15 días"], ["fin_mes", "A fin de mes"], ["", "Nunca"]];
 
 export default function ConfiguracionV2() {
@@ -18,6 +18,13 @@ export default function ConfiguracionV2() {
     if (!restaurantId) return;
     fetch(`/api/panel/bodega/config?restaurantId=${restaurantId}`).then((r) => r.json()).then(setCfg).catch(() => setCfg(null));
   }, [restaurantId]);
+
+  // Desde Recetas › «Configurar» (#descuento-venta): lleva directo al interruptor.
+  useEffect(() => {
+    if (cfg && typeof window !== "undefined" && window.location.hash === "#descuento-venta") {
+      document.getElementById("descuento-venta")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [cfg]);
 
   const save = async (patch: Partial<Cfg>) => {
     const prev = cfg;
@@ -32,6 +39,7 @@ export default function ConfiguracionV2() {
       <V2Styles />
       <PageHead title="Configuración de Bodega" lead="Cómo se muestran los precios, cómo entra el stock y cuándo contar." />
       {!cfg ? <CargaQC enPagina /> : (<>
+        <div id="descuento-venta"><Box title="Ventas"><Switch on={!!cfg.descuentoVentaAuto} onChange={(v) => save({ descuentoVentaAuto: v })} label="Descontar automáticamente de la bodega con cada venta" hint={cfg.descuentoDisponible === false ? "Disponible pronto: falta activarlo en el sistema." : "Cada venta (POS, tienda online, Toteat y Uber Eats) descuenta los insumos de su receta al enviarse a cocina. Si se anula, vuelven a la bodega."} /></Box></div>
         <Box title="Precios"><Switch on={cfg.mostrarPreciosConIva} onChange={(v) => save({ mostrarPreciosConIva: v })} label="Mostrar precios con IVA" hint="En Stock, Recetas y Compras. Los márgenes siempre se calculan sin IVA." /></Box>
         <Box title="Stock"><Switch on={cfg.ingresoManualEnabled} onChange={(v) => save({ ingresoManualEnabled: v })} label="Permitir ingreso manual" hint="Si lo apagas, el botón «+ Ingreso» del insumo se oculta y el stock solo entra con Compras. Los retiros y mermas siguen disponibles." /></Box>
         <Box title="Conteo físico">

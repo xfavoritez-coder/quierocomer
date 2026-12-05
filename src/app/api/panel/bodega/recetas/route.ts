@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { bodegaDelLocal, errorRecetas } from "@/lib/bodega/recetasApi";
+import { leerDescuentoAuto } from "@/lib/bodega/descuentoConfig";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -83,10 +84,10 @@ export async function GET(req: NextRequest) {
       recetas,
       preparaciones,
       insumos: insumos.map((i) => ({ ...i, fechaPrecio: fechaDe.get(i.id) ?? null })),
-      // Descuento por venta conectado (src/lib/bodega/descontarVenta.ts): POS, tienda online,
-      // Toteat y Uber Eats descuentan solos al entrar a cocina. Llegar aquí ya exige la bodega
-      // habilitada (bodegaDelLocal), que es la misma condición que usa el descuento.
-      descuentoActivo: true,
+      // Descuento por venta (src/lib/bodega/descontarVenta.ts): POS, tienda online, Toteat y
+      // Uber Eats descuentan solos al entrar a cocina, si la bodega tiene encendido el
+      // interruptor de Configuración (Bodega.descuentoVentaAuto, apagado por defecto).
+      descuentoActivo: (await leerDescuentoAuto(bodegaId)).activo,
     });
   } catch (e) {
     return errorRecetas(e, "panel/bodega/recetas GET", "No se pudieron cargar las recetas");

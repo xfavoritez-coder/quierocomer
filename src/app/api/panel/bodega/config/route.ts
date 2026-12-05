@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { ensureOwnBodega } from "@/lib/bodega/provision";
+import { leerDescuentoAuto, guardarDescuentoAuto, faltaColumnaDescuento } from "@/lib/bodega/descuentoConfig";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,7 +40,9 @@ export async function GET(req: NextRequest) {
 
   const bodegaId = await ensureOwnBodega(restaurantId);
   const bodega = await prisma.bodega.findUnique({ where: { id: bodegaId }, select: { ingresoManualEnabled: true, mostrarPreciosConIva: true, conteoCiego: true, recordatorioConteo: true, avisoMinimo: true, restaurants: { select: { name: true, ecommerceStoreConfig: true } } } });
-  return NextResponse.json(out(bodega));
+  // Descuento automático por venta (por bodega; apagado por defecto). Ver descuentoConfig.ts.
+  const desc = await leerDescuentoAuto(bodegaId);
+  return NextResponse.json({ ...out(bodega), descuentoVentaAuto: desc.activo, descuentoDisponible: desc.disponible });
 }
 
 /** PUT /api/panel/bodega/config → actualiza la configuración de la bodega. */
@@ -54,6 +57,17 @@ export async function PUT(req: NextRequest) {
   if (typeof body?.ingresoManualEnabled === "boolean") data.ingresoManualEnabled = body.ingresoManualEnabled;
   if (typeof body?.mostrarPreciosConIva === "boolean") data.mostrarPreciosConIva = body.mostrarPreciosConIva;
 
+  if (typeof body?.descuentoVentaAuto === "boolean") {
+    try {
+      await guardarDescuentoAuto(bodegaId, body.descuentoVentaAuto);
+    } catch (e) {
+      if (faltaColumnaDescuento(e)) return NextResponse.json({ error: "falta-migracion" }, { status: 409 });
+      console.error("[panel/bodega/config PUT] descuentoVentaAuto", e);
+      return NextResponse.json({ error: "No se pudo guardar" }, { status: 500 });
+    }
+  }
+
   const bodega = await prisma.bodega.update({ where: { id: bodegaId }, data, select: { ingresoManualEnabled: true, mostrarPreciosConIva: true } });
-  return NextResponse.json({ ingresoManualEnabled: bodega.ingresoManualEnabled, mostrarPreciosConIva: bodega.mostrarPreciosConIva });
+  const desc = await leerDescuentoAuto(bodegaId);
+  return NextResponse.json({ ingresoManualEnabled: bodega.ingresoManualEnabled, mostrarPreciosConIva: bodega.mostrarPreciosConIva, descuentoVentaAuto: desc.activo });
 }

@@ -21,6 +21,10 @@
 //  (ingreso, motivo "venta_anulada"). Un candado (pg_advisory_xact_lock) serializa las
 //  llamadas concurrentes del mismo pedido.
 //
+//  Interruptor por bodega (Bodega.descuentoVentaAuto, por defecto APAGADO; ver
+//  descuentoConfig.ts): apagado no descuenta nada nuevo, pero si un pedido YA descontó y
+//  luego se anula, igual devuelve lo descontado (para no dejar el stock descuadrado).
+//
 //  NUNCA rompe la venta: todo va en try/catch, se loguea y sigue. Sin receta, sin bodega
 //  habilitada (Restaurant.bodegaEnabled) o sin insumos: no hace nada.
 // ═══════════════════════════════════════════════════════════
@@ -29,6 +33,7 @@ import { after } from "next/server";
 import { prisma, runInTx } from "@/lib/prisma";
 import { aplicarEfecto } from "@/lib/bodega/movimientos";
 import { convertir } from "@/lib/bodega/recetas";
+import { bodegasConDescuento } from "@/lib/bodega/descuentoConfig";
 
 type Tx = any;
 
@@ -201,7 +206,7 @@ async function calcularConsumo(
 // ── Conciliación ────────────────────────────────────────────────────────────────
 
 export type ResultadoDescuento =
-  | { ok: true; accion: "sin-bodega" | "sin-cambios" | "aplicado" | "no-encontrado"; movimientos?: number }
+  | { ok: true; accion: "sin-bodega" | "apagado" | "sin-cambios" | "aplicado" | "no-encontrado"; movimientos?: number }
   | { ok: false; error: string };
 
 /**
@@ -250,15 +255,19 @@ export async function sincronizarDescuentoVenta(posOrderId: string): Promise<Res
           orderBy: [{ fecha: "asc" }, { id: "asc" }],
           select: { insumoId: true, bodegaId: true, tipo: true, cantidad: true, costoTotal: true, detalle: true },
         });
+      // Interruptor «Descontar automáticamente» (por bodega, por defecto apagado).
+      const encendidas = await bodegasConDescuento([...bodegas]);
+      if (!previos.length && !encendidas.size) return { ok: true, accion: "apagado" } as const;
+      if (activo && !encendidas.size) return { ok: true, accion: "apagado" } as const; // nada nuevo que hacer
       if (previos.length && previos[previos.length - 1].detalle?.huella === huella) {
         return { ok: true, accion: "sin-cambios" } as const;
       }
 
-      const { consumo } = activo
-        ? await calcularConsumo(tx, items, habilitados.map((r) => r.id), conEnvases)
+      const { consumo } = activo && encendidas.size
+        ? await calcularConsumo(tx, items, habilitados.filter((r) => encendidas.has(r.bodegaId as string)).map((r) => r.id), conEnvases)
         : { consumo: new Map() as Consumo };
-      // Solo insumos de bodegas habilitadas.
-      for (const [k, v] of consumo) if (!bodegas.has(v.insumo.bodegaId)) consumo.delete(k);
+      // Solo insumos de bodegas con el descuento encendido.
+      for (const [k, v] of consumo) if (!encendidas.has(v.insumo.bodegaId)) consumo.delete(k);
 
       // Neto registrado por insumo: lo pedido (para conciliar) y lo que de verdad salió de los lotes.
       const neto = new Map<string, { pedido: number; aplicado: number; costo: number; bodegaId: string }>();
@@ -281,9 +290,12 @@ export async function sincronizarDescuentoVenta(posOrderId: string): Promise<Res
       for (const insumoId of ids) {
         const deseado = consumo.get(insumoId)?.cantidad ?? 0;
         const n = neto.get(insumoId) || { pedido: 0, aplicado: 0, costo: 0, bodegaId: consumo.get(insumoId)!.insumo.bodegaId };
+        const bodegaId = consumo.get(insumoId)?.insumo.bodegaId ?? n.bodegaId;
+        // Bodega apagada y pedido vigente: se deja como está (ni descuenta ni devuelve).
+        // Si el pedido se anuló, devuelve aunque esté apagada.
+        if (activo && !encendidas.has(bodegaId)) continue;
         const delta = deseado - n.pedido;
         if (Math.abs(delta) <= EPS) continue;
-        const bodegaId = consumo.get(insumoId)?.insumo.bodegaId ?? n.bodegaId;
 
         if (delta > 0) {
           // Sale de la bodega (FIFO). Si no alcanza, sale lo que hay (como en Producir).

@@ -180,8 +180,8 @@ export default function RecetasV2() {
           <div className={`rc2-stat${data.descuentoActivo ? "" : " is-off"}`}><i />
             {data.descuentoActivo
               ? <span><b>Descuento automático activado.</b> <span className="rc2-d">Se descuenta al enviar a cocina; los pedidos online, al aceptarlos.</span></span>
-              : <span><b>Descuento automático apagado.</b> Las ventas no bajan el stock.</span>}
-            <a className="rc2-lnk" href="/panel/bodega/configuracion">Configurar</a>
+              : <span><b>Descuento automático apagado.</b> Las ventas no bajan el stock. Actívalo en Configurar.</span>}
+            <a className="rc2-lnk" href="/panel/bodega/configuracion#descuento-venta">Configurar</a>
           </div>
 
           <div className="rc2-tabs" role="tablist">
