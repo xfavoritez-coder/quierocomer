@@ -25,7 +25,7 @@ const itemRevRaw = (it: Record<string, unknown>): number =>
 export type Canal = "mesa" | "tienda" | "app" | "rapida" | "retiro" | "ws" | "apps";
 export const CANALES: [Canal, string][] = [
   ["mesa", "Mesa"], ["tienda", "Tienda online"], ["app", "App"], ["rapida", "Venta rápida"], ["retiro", "Retiro"],
-  ["ws", "WhatsApp"], ["apps", "Uber Eats y PedidosYa"],
+  ["apps", "Uber Eats y PedidosYa"],
 ];
 
 export type Item = { name: string; qty: number; rev: number };
@@ -35,6 +35,28 @@ export type Venta = {
   mesa: { label: string; covers: number | null; garzon: string | null; minutos: number | null } | null;
   delivery: { prep: number | null; transit: number | null; total: number | null } | null;
 };
+
+/** Canal = por dónde ENTRÓ la venta (no cómo se entrega). Ojo: lo tomado en el POS (mesas, retiros, ventas
+ *  rápidas) también se guarda como OnlineOrder con channel "manual" espejado al POS («oo-<id>»), así que primero
+ *  manda lo que dice el pedido (apps, mesa) y solo lo que de verdad entró por la web/app es «tienda»/«app». */
+export function canalDeVenta(
+  o: { provider?: string | null; externalId?: string | null; isDelivery: boolean; tableLabel?: string | null; saleType?: string | null; vendorName?: string | null },
+  online?: { channel?: string | null; fromApp?: boolean | null } | null,
+): Canal {
+  const prov = (o.provider || "").toLowerCase();
+  if (prov === "ubereats" || prov === "pya" || prov === "pedidosya") return "apps";
+  if (!o.isDelivery && ((o.tableLabel && o.tableLabel.trim()) || o.saleType === "dine-in")) return "mesa";
+  const espejado = (o.externalId || "").startsWith("oo-") || prov === "ecommerce";
+  const enLinea = online ? online.channel !== "manual" : /-web$/i.test((o.vendorName || "").trim());
+  if (espejado && enLinea) return online?.fromApp ? "app" : "tienda";
+  if (o.isDelivery || o.saleType === "quick" || o.saleType === "QUICK") return "rapida";
+  return "retiro";
+}
+/** Pedido online que NO pasó por el POS. */
+export function canalOnlineSolo(o: { channel?: string | null; fromApp?: boolean | null; orderType?: string | null }): Canal {
+  if (o.channel === "manual") return /DINE/i.test(o.orderType || "") ? "mesa" : /DELIVERY/i.test(o.orderType || "") ? "rapida" : "retiro";
+  return o.fromApp ? "app" : "tienda";
+}
 
 const ONLINE_PAY = ["webpay", "flow", "mercadopago", "kushki", "tuu"];
 const PAGO: Record<string, string> = {
@@ -100,10 +122,9 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
   // Pedidos online espejados al POS: el canal sale del pedido original (tienda o tomador de pedidos).
   const espejo = new Set(pos.filter((o) => o.externalId?.startsWith("oo-")).map((o) => o.externalId.slice(3)));
   const faltan = [...espejo].filter((id) => !online.some((o) => o.id === id));
-  const canalOnline = new Map<string, string>(online.map((o) => [o.id, o.channel]));
-  const desdeApp = new Set(online.filter((o) => o.fromApp).map((o) => o.id));
+  const canalOnline = new Map<string, { channel: string; fromApp: boolean }>(online.map((o) => [o.id, { channel: o.channel, fromApp: !!o.fromApp }]));
   if (faltan.length) {
-    for (const o of await prisma.onlineOrder.findMany({ where: { id: { in: faltan } }, select: { id: true, channel: true, fromApp: true } })) { canalOnline.set(o.id, o.channel); if (o.fromApp) desdeApp.add(o.id); }
+    for (const o of await prisma.onlineOrder.findMany({ where: { id: { in: faltan } }, select: { id: true, channel: true, fromApp: true } })) canalOnline.set(o.id, { channel: o.channel, fromApp: !!o.fromApp });
   }
 
   // Config de carta compartida de ESTE local (para la atribución por ítem).
@@ -136,9 +157,7 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
 
     const ooId = o.externalId?.startsWith("oo-") ? o.externalId.slice(3) : null;
     const mesa = !o.isDelivery && ((o.tableLabel && o.tableLabel.trim()) || o.saleType === "dine-in");
-    const canal: Canal = o.provider === "ubereats" || o.provider === "pya" || o.provider === "pedidosya" ? "apps"
-      : ooId || o.provider === "ecommerce" ? (canalOnline.get(ooId || "") === "manual" ? "ws" : desdeApp.has(ooId || "") ? "app" : "tienda")
-      : mesa ? "mesa" : o.isDelivery || o.saleType === "quick" || o.saleType === "QUICK" || !(o.vendorName || "").trim() ? "rapida" : "retiro";
+    const canal: Canal = canalDeVenta(o, ooId ? canalOnline.get(ooId) : null);
     const created = o.createdAt.getTime();
     const cerrada = rp.posPayment?.at ? new Date(rp.posPayment.at).getTime() : NaN;
     const covers = Number(rp.mesa?.covers);
@@ -161,7 +180,7 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
   for (const o of online) {
     if (espejo.has(o.id)) continue;
     out.push({
-      id: o.id, t: o.createdAt.getTime(), ymd: chileYmd(o.createdAt), hora: chileHour(o.createdAt), canal: o.channel === "manual" ? "ws" : o.fromApp ? "app" : "tienda",
+      id: o.id, t: o.createdAt.getTime(), ymd: chileYmd(o.createdAt), hora: chileHour(o.createdAt), canal: canalOnlineSolo(o),
       neto: Math.max(0, (o.total || 0) - (o.deliveryFee || 0)), propina: 0, descuento: o.discount || 0, pago: pagoDe(o.paymentMethod || ""),
       items: lineas(o.items), email: (o.customerEmail || "").trim().toLowerCase(), phone: o.customerPhone || "", nombre: (o.customerName || "").trim(), mesa: null,
       delivery: null,
@@ -196,9 +215,7 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
         const mineTip = allRev > 0 ? Math.round((tip * mineRev) / allRev) : 0; // solo su parte de la propina
         const created = fo.createdAt.getTime();
         const mesa = !fo.isDelivery && ((fo.tableLabel && fo.tableLabel.trim()) || fo.saleType === "dine-in");
-        const canal: Canal = fo.provider === "ubereats" || fo.provider === "pya" || fo.provider === "pedidosya" ? "apps"
-          : fo.provider === "ecommerce" ? "tienda"
-          : mesa ? "mesa" : fo.isDelivery || fo.saleType === "quick" || fo.saleType === "QUICK" || !(fo.vendorName || "").trim() ? "rapida" : "retiro";
+        const canal: Canal = canalDeVenta(fo);
         const cerrada = rp.posPayment?.at ? new Date(rp.posPayment.at).getTime() : NaN;
         const covers = Number(rp.mesa?.covers);
         out.push({

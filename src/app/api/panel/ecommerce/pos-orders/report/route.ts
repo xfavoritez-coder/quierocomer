@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { canalDeVenta, canalOnlineSolo, type Canal } from "@/app/api/panel/reportes-v2/ventas";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { isSuperAdmin } from "@/lib/adminAuth";
@@ -25,6 +26,9 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
 }
 
 /** Hora local (0–23) de Chile para una fecha. */
+// Nombres de canal que espera el Inicio (y los reportes antiguos).
+const NOMBRE_CANAL: Record<Canal, string> = { mesa: "Mesa", tienda: "Web", app: "App", rapida: "Venta rapida", retiro: "Retiro", ws: "WhatsApp", apps: "Apps de delivery" };
+
 function chileMinute(d: Date): number {
   const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d);
   const h = parseInt(p.find((x) => x.type === "hour")?.value || "0", 10) % 24, m = parseInt(p.find((x) => x.type === "minute")?.value || "0", 10);
@@ -153,11 +157,11 @@ export async function GET(req: NextRequest) {
       status: { not: "CANCELLED" },
       OR: [{ paymentStatus: "paid" }, { paymentMethod: { notIn: ONLINE_PAY_METHODS } }],
     },
-    select: { id: true, total: true, deliveryFee: true, discount: true, createdAt: true, items: true, orderType: true, fromApp: true, statusHistory: true, customerName: true, customerPhone: true, deliveryAddress: true, orderNumber: true, courier: true, paymentMethod: true },
+    select: { id: true, total: true, deliveryFee: true, discount: true, createdAt: true, items: true, orderType: true, fromApp: true, channel: true, statusHistory: true, customerName: true, customerPhone: true, deliveryAddress: true, orderNumber: true, courier: true, paymentMethod: true },
   });
   const unmirroredOnline = onlineOrders.filter((o) => !mirroredOnlineIds.has(o.id));
   // Pedidos online que vinieron desde la app propia del local (ej. Hand Roll): canal «App», también si están espejados en el POS.
-  const onlineDesdeApp = new Set(onlineOrders.filter((o) => o.fromApp).map((o) => o.id));
+  const onlineInfo = new Map(onlineOrders.map((o) => [o.id, { channel: o.channel, fromApp: o.fromApp }]));
   // Mapa de items de OnlineOrder para recuperar precios en PosOrders espejados
   // que fueron creados antes de que centroMirror propagara el unit_price.
   const onlineItemsFallback = new Map<string, unknown[]>();
@@ -250,15 +254,8 @@ export async function GET(req: NextRequest) {
     // Venta por CANAL = por dónde entró la venta (no cómo se entrega): mesa, tienda online, apps de delivery,
     // venta rápida y retiro. Delivery es una forma de entrega: un delivery de la tienda online cuenta como
     // tienda online; uno de Uber Eats/PedidosYa como apps; uno tomado en el POS como venta rápida.
-    const rawVendor = (o.vendorName || "").trim();
-    const prov = (o.provider || "").toLowerCase();
-    const mesaCh = !o.isDelivery && ((o.tableLabel && o.tableLabel.trim()) || o.saleType === "dine-in");
-    let name: string;
-    if (prov === "ubereats" || prov === "pya" || prov === "pedidosya") name = "Apps de delivery";
-    else if ((o.externalId || "").startsWith("oo-") || prov === "ecommerce") name = onlineDesdeApp.has((o.externalId || "").slice(3)) ? "App" : "Web";
-    else if (mesaCh) name = "Mesa";
-    else if (o.isDelivery || o.saleType === "quick" || o.saleType === "QUICK" || !rawVendor) name = "Venta rapida";
-    else name = "Retiro";
+    const ooCh = (o.externalId || "").startsWith("oo-") ? (o.externalId || "").slice(3) : null;
+    const name = NOMBRE_CANAL[canalDeVenta(o, ooCh ? onlineInfo.get(ooCh) : null)];
     const ch = channelMap.get(name) || { name, sales: 0, orders: 0 };
     ch.sales += net;
     ch.orders += 1;
@@ -348,8 +345,8 @@ export async function GET(req: NextRequest) {
       pm.count += 1; pm.amount += net; pmMap.set(onlMethod, pm);
     }
 
-    // Canal: App (desde la app) o Web.
-    const chName = o.fromApp ? "App" : "Web";
+    // Canal: los «manual» se tomaron en el local (retiro/venta rápida/mesa); el resto, App o Web.
+    const chName = NOMBRE_CANAL[canalOnlineSolo(o)];
     const ch = channelMap.get(chName) || { name: chName, sales: 0, orders: 0 };
     ch.sales += net;
     ch.orders += 1;
