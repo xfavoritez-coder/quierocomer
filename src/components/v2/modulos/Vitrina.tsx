@@ -50,15 +50,14 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan }: { m: ModDef; l
   return (
     <div className="vt">
       <section className="vt-hero">
-        <div className="vt-ic"><Icon /></div>
-        <div className="vt-eb">{m.nombre}</div>
+        <div className="vt-badge"><Icon />{m.nombre}</div>
         <h1 className="vt-h">{v.h}</h1>
         <p className="vt-sub">{v.sub}</p>
         {enPlan && <p className="vt-enplan">Ya lo tienes en tu plan. Si aún no lo ves en tu menú, <a href="/panel/ayuda">escríbenos</a> y lo dejamos listo.</p>}
         {!enPlan && <div className="vt-cta">{cta()}{m.slug === "tienda-online" && local?.slug
           ? <a className="q-btn q-ghost vt-xl" href={`/api/panel/vista-tienda?slug=${encodeURIComponent(local.slug)}`} target="_blank" rel="noopener">Prueba tu tienda ↗</a>
-          : <a className="q-btn q-ghost vt-xl" href="/panel/ayuda">Hablar con nosotros</a>}</div>}
-        {!enPlan && <p className="vt-fine">{soon ? <>Estamos terminando este módulo{precioTxt ? ` · ${precioTxt}` : ""} · te avisamos apenas puedas activarlo</> : m.cobro ? <>Se suma a tu plan{precioTxt ? ` · ${precioTxt}` : ""} · condiciones en Mi suscripción</> : "Lo dejamos activo contigo · sin instalar nada"}</p>}
+          : <a className="vt-link" href="/panel/ayuda">Hablar con nosotros <span aria-hidden="true">→</span></a>}</div>}
+        {!enPlan && <p className="vt-fine">{soon ? <>Estamos terminando este módulo{precioTxt ? <> · <b>{precioTxt}</b></> : ""} · te avisamos apenas puedas activarlo</> : m.cobro ? <>{precioTxt ? <><b>{precioTxt}</b> · </> : ""}<span className="vt-nw">se suma a tu plan · sin permanencia</span></> : "Lo dejamos activo contigo · sin instalar nada"}</p>}
       </section>
 
       <section className="vt-stage">
@@ -83,7 +82,7 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan }: { m: ModDef; l
       <ol className="vt-steps">{v.steps.map(([a, b], i) => <li key={a} className={i === v.steps.length - 1 ? "vt-last" : ""}><b className="vt-n">{i === v.steps.length - 1 ? <Check /> : i + 1}</b><div><h3>{a}</h3><p>{b}</p></div></li>)}</ol>
 
       {!enPlan && <section className="vt-end">
-        <div className="vt-ic vt-ic-s"><Icon /></div>
+        <div className="vt-badge"><Icon />{m.nombre}</div>
         <h2>{soon ? `${m.nombre}, muy pronto.` : m.slug === "app" ? `Tu ${m.nombre}, con tu marca.` : `Activa ${m.nombre} hoy.`}</h2>
         <p>{soon ? "Estamos afinando los últimos detalles. Te avisamos apenas puedas activarlo." : m.cobro ? "Lo usas con tu carta de siempre y lo quitas cuando quieras desde Mi suscripción." : m.slug === "app" ? "La preparamos contigo, con tu logo y tus colores." : "Lo activas y empiezas a usarlo con tu carta de siempre."}</p>
         <div className="vt-cta">{cta()}</div>
@@ -197,13 +196,16 @@ export const VITRINA_CSS = `
 .q .vt-ic svg{width:32px;height:32px;stroke-width:1.8}
 .q .vt-ic-s{width:52px;height:52px;border-radius:15px}.q .vt-ic-s svg{width:26px;height:26px}
 .q .vt-ic-m{width:48px;height:48px;border-radius:14px;margin:0}.q .vt-ic-m svg{width:24px;height:24px}
-.q .vt-eb{font:600 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--amber-ink)}
-.q h1.vt-h{font-size:clamp(32px,5vw,56px);font-weight:800;letter-spacing:-.045em;line-height:1.03;margin:10px auto 14px;max-width:780px;color:var(--ink)}
+.q .vt-badge{display:inline-flex;align-items:center;gap:7px;padding:6px 13px 6px 10px;border:1px solid var(--pline);border-radius:999px;background:#fff;font-size:13px;font-weight:600;color:var(--ink2);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.q .vt-badge svg{width:15px;height:15px;stroke-width:2;color:var(--amber-ink)}
+.q h1.vt-h{font-size:clamp(30px,4.2vw,46px);font-weight:750;letter-spacing:-.035em;line-height:1.1;margin:16px auto 14px;max-width:720px;color:var(--ink);text-wrap:balance}
+.q .vt-link{display:inline-flex;align-items:center;gap:6px;padding:13px 14px;font-size:15px;font-weight:600;color:var(--ink2);text-decoration:none}
+.q .vt-link:hover{color:var(--ink)}.q .vt-link span{transition:transform .15s}.q .vt-link:hover span{transform:translateX(3px)}
 .q .vt-sub{font-size:clamp(15px,1.7vw,19px);line-height:1.5;color:var(--ink2);max-width:640px;margin:0 auto 24px}
 .q .vt-cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .q .vt-cta a,.q .vt-act-b a{text-decoration:none}
 .q .vt-xl{padding:13px 22px;font-size:15px;border-radius:12px}
-.q .vt-fine{color:var(--mute);font-size:12.5px;margin:12px 0 0}
+.q .vt-fine{color:var(--mute);font-size:13px;margin:14px 0 0}.q .vt-fine b{color:var(--ink);font-weight:700}.q .vt-nw{white-space:nowrap}
 .q .vt-ask{margin:0;padding:12px 16px;border-radius:12px;background:var(--amber-tint2);color:#6B4600;font-weight:600}
 .q span.vt-soon-btn{display:inline-flex;align-items:center;gap:8px;background:#EFE9DD;color:#6B4600;border:1px solid var(--amber);cursor:default;box-shadow:none}.q .vt-soon-btn svg{width:17px;height:17px;stroke-width:2.4}
 .q .vt-enplan{max-width:560px;margin:0 auto;padding:12px 16px;border-radius:12px;background:#ECFDF3;color:#166534;font-weight:500;line-height:1.5}.q .vt-enplan a{color:#166534;font-weight:700}
@@ -286,7 +288,7 @@ export const VITRINA_CSS = `
 .q .vt-n{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--amber-tint);color:var(--amber-ink);font:700 17px var(--mono);flex:none;position:relative;z-index:1}
 .q .vt-last .vt-n{background:#ECFDF3;color:#15803D}.q .vt-n svg{width:20px;height:20px;stroke-width:2.6}
 .q .vt-steps p{max-width:250px;margin:0 auto}
-.q .vt-end{margin:60px 0 28px;text-align:center;background:#fff;border:1px solid var(--pline);border-radius:28px;padding:44px 20px}
+.q .vt-end{margin:60px 0 28px;text-align:center;background:#fff;border:1px solid var(--pline);border-radius:28px;padding:44px 20px}.q .vt-end .vt-badge{margin-bottom:16px}
 .q .vt-end h2{font-size:clamp(24px,3.4vw,38px);font-weight:800;letter-spacing:-.035em;margin:0 0 8px;color:var(--ink)}.q .vt-end p{color:var(--ink2);margin:0 0 20px}
 .q .vt-ov{position:fixed;inset:0;background:rgba(23,22,15,.38);z-index:130;display:grid;place-items:center;padding:16px}
 .q .vt-act{width:min(480px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:20px;padding:24px;box-shadow:0 30px 80px rgba(41,37,36,.3);animation:vtup .2s ease-out}
