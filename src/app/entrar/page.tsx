@@ -8,6 +8,11 @@ import { setUiVersion } from "@/lib/admin/uiVersion";
 
 type View = "in" | "forgot" | "sent";
 
+const IcoMail = () => <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m4 7 8 6 8-6" /></svg>;
+const IcoLock = () => <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></svg>;
+const IcoEye = ({ off }: { off?: boolean }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3" />{off && <path d="m4 4 16 16" />}</svg>;
+const IcoArrow = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
+
 export default function EntrarPage() {
   const [view, setView] = useState<View>("in");
   const [email, setEmail] = useState("");
@@ -83,25 +88,25 @@ export default function EntrarPage() {
       <div className="lgw">
         <div className="lgf">
           <div className="lgin">
-            <div className="lgbrand"><img className="logo" src="/logo.png" alt="" /><b>QuieroComer</b></div>
+            <div className="lgbrand"><span className="lghalo"><img className="logo" src="/logo.png" alt="" /></span><b>QuieroComer</b></div>
 
             {view === "in" && (
               <>
                 <p className="lgsub">Entra a tu restaurante.</p>
                 <form onSubmit={submitLogin} noValidate>
                   <label htmlFor="lgE">Correo</label>
-                  <input id="lgE" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+                  <div className="lgfld"><IcoMail /><input id="lgE" type="email" autoComplete="email" placeholder="tu@restaurante.cl" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus /></div>
                   <div className="lgrow">
                     <label htmlFor="lgP">Contraseña</label>
                     <a href="/entrar?vista=recuperar" onClick={(e) => { e.preventDefault(); go("forgot"); }}>¿Olvidaste tu contraseña?</a>
                   </div>
-                  <div className="lgpw">
-                    <input id="lgP" ref={passRef} type={show ? "text" : "password"} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-                    <button type="button" onClick={() => setShow((s) => !s)}>{show ? "Ocultar" : "Mostrar"}</button>
+                  <div className="lgfld lgpw"><IcoLock />
+                    <input id="lgP" ref={passRef} type={show ? "text" : "password"} autoComplete="current-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} />
+                    <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Ocultar contraseña" : "Mostrar contraseña"} title={show ? "Ocultar" : "Mostrar"}><IcoEye off={show} /></button>
                   </div>
-                  <label className="lgrem"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Mantener la sesión iniciada</label>
+                  <label className="lgrem"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /><i aria-hidden="true" /> Mantener la sesión iniciada</label>
                   {error && <p className="lgerr" role="alert">{error}</p>}
-                  <button className="lgmain" type="submit" disabled={loading}>{loading ? "Entrando…" : "Entrar"}</button>
+                  <button className="lgmain" type="submit" disabled={loading}>{loading ? <><span className="lgspin" aria-hidden="true" />Entrando…</> : <>Entrar<IcoArrow /></>}</button>
                 </form>
                 <p className="lgalt">¿Aún no tienes cuenta? <a href="/agregarlocal">Crea tu restaurante gratis</a></p>
               </>
@@ -113,7 +118,7 @@ export default function EntrarPage() {
                 <p className="lgsub">Te enviamos un link a tu correo para crear una nueva.</p>
                 <form onSubmit={submitForgot} noValidate>
                   <label htmlFor="lgE">Correo</label>
-                  <input id="lgE" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+                  <div className="lgfld"><IcoMail /><input id="lgE" type="email" autoComplete="email" placeholder="tu@restaurante.cl" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus /></div>
                   {error && <p className="lgerr" role="alert">{error}</p>}
                   <button className="lgmain" type="submit" disabled={loading}>{loading ? "Enviando…" : "Enviarme el link"}</button>
                 </form>
@@ -131,7 +136,7 @@ export default function EntrarPage() {
             )}
           </div>
           {/* Términos y Privacidad se agregan cuando existan esas páginas (hoy no hay). */}
-          <div className="lgfoot">© {new Date().getFullYear()} QuieroComer · Todos los derechos reservados</div>
+          <div className="lgfoot"><span className="lgsec"><IcoLock />Conexión segura</span><span>© {new Date().getFullYear()} QuieroComer</span></div>
         </div>
 
         <div className="lgs" aria-hidden="true">
@@ -246,4 +251,58 @@ const CSS = `
  .lgbrand .logo{width:50px;height:50px;border-radius:14px;font-size:24px}.lgbrand b{font-size:22px}
  .lgin h1,.lgsub{text-align:center}.lgok{margin-left:auto;margin-right:auto}
 }
+
+/* ── Versión premium (prototipo): fondo cálido, campos con ícono, botón con brillo ── */
+.lgf{position:relative;overflow:hidden;background:#fff}
+.lgf::before{content:'';position:absolute;left:50%;top:-260px;width:760px;height:560px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(254,172,1,.16),rgba(254,172,1,.05) 55%,transparent);pointer-events:none}
+.lgf::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 1px 1px,rgba(23,22,15,.05) 1px,transparent 0) 0 0/20px 20px;-webkit-mask:radial-gradient(ellipse 70% 45% at 50% 0,#000,transparent);mask:radial-gradient(ellipse 70% 45% at 50% 0,#000,transparent);pointer-events:none}
+.lgin,.lgfoot{position:relative;z-index:1}
+.lgin{animation:lgin .55s cubic-bezier(.2,.8,.2,1) both}
+@keyframes lgin{from{opacity:0;transform:translateY(10px)}}
+.lghalo{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:#fff;box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 0 0 1px rgba(23,22,15,.06),0 10px 24px -12px rgba(168,110,0,.45)}
+.lghalo .logo{width:30px!important;height:30px!important}
+.lgbrand b{font-size:21px;letter-spacing:-.03em}
+.lgbrand+.lgsub{margin:14px 0 28px!important;font-size:15px}
+.lgin label{font-size:12.5px;color:var(--ink2);margin:16px 0 7px}
+.lgfld{position:relative}
+.lgfld>svg{position:absolute;left:14px;top:50%;width:18px;height:18px;transform:translateY(-50%);fill:none;stroke:#A8A29E;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;transition:stroke .15s}
+.lgfld:focus-within>svg{stroke:var(--amber-ink)}
+.lgin .lgfld input{height:52px;padding:0 14px 0 44px!important;font-size:15.5px!important;border:1px solid #ECE9E3!important;background:#FAF9F7!important;border-radius:14px!important;transition:background .15s,border-color .15s,box-shadow .15s}
+.lgin .lgfld input::placeholder{color:#BDB8AE}
+.lgin .lgfld input:hover{border-color:#DDD9D1!important}
+.lgin .lgfld input:focus{background:#fff!important;border-color:var(--amber)!important;box-shadow:0 0 0 4px rgba(254,172,1,.14)!important}
+.lgin .lgpw input{padding-right:52px!important}
+.lgpw button{right:6px;top:6px;bottom:6px;width:40px;padding:0;display:grid;place-items:center;border-radius:10px}
+.lgpw button svg{width:19px;height:19px;fill:none;stroke:var(--ink3);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.lgpw button:hover{background:#F1EFEA}
+.lgrow a{font-size:12.5px}
+.lgrem{position:relative;margin-top:16px!important;font-size:13.5px!important;cursor:pointer;user-select:none}
+.lgrem input{position:absolute;opacity:0;pointer-events:none}
+.lgrem i{width:18px;height:18px;border-radius:6px;border:1.5px solid #D6D1C7;background:#fff;display:grid;place-items:center;flex:none;transition:background .15s,border-color .15s}
+.lgrem input:checked+i{background:var(--amber);border-color:var(--amber)}
+.lgrem input:checked+i::after{content:'';width:8px;height:4.5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.lgrem input:focus-visible+i{box-shadow:0 0 0 4px rgba(254,172,1,.2)}
+.lgmain{position:relative;overflow:hidden;align-items:center;gap:8px;height:54px;margin-top:22px!important;padding:0!important;border-radius:14px!important;background:linear-gradient(180deg,#FFB91F,#FEAC01 55%,#F5A200)!important;box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 0 0 1px rgba(214,140,0,.35),0 12px 26px -12px rgba(214,140,0,.75);letter-spacing:-.01em;transition:transform .12s,box-shadow .15s,filter .15s}
+.lgmain::after{content:'';position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);transition:left .6s}
+.lgmain:hover{filter:brightness(1.03);box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 0 0 1px rgba(214,140,0,.4),0 16px 30px -12px rgba(214,140,0,.85)}
+.lgmain:hover::after{left:120%}
+.lgmain:active{transform:translateY(1px) scale(.995)}
+.lgmain svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.lgmain:hover svg{transform:translateX(3px)}
+.lgspin{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;animation:lgsp .7s linear infinite}
+@keyframes lgsp{to{transform:rotate(360deg)}}
+.lgalt{margin-top:26px!important;font-size:13.5px!important}
+.lgalt a{font-size:13.5px!important}
+.lgfoot{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:11px}
+.lgsec{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#F7F6F3;color:var(--ink3);font:500 11.5px Inter,system-ui,sans-serif}
+.lgsec svg{width:13px;height:13px;fill:none;stroke:#16A34A;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lgerr{border:1px solid #FDE2E2}
+@media(max-width:900px){
+ .lgbrand{flex-direction:column;gap:12px}
+ .lghalo{width:64px;height:64px;border-radius:20px}
+ .lghalo .logo{width:44px!important;height:44px!important}
+ .lgbrand b{font-size:22px;color:var(--ink);font-weight:800}
+ .lgin{padding:18px 0}
+}
+@media(prefers-reduced-motion:reduce){.lgin,.lgmain::after{animation:none;transition:none}}
 `;
