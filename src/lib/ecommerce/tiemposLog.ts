@@ -71,9 +71,10 @@ export function deriveHourly(logRaw: unknown, day: string, current: { d: string;
 
   // Última hora a mostrar: hoy hasta la hora actual, otros días hasta las 23.
   let endHour = isToday ? Math.min(23, horaChile(now)) : 23;
-  // Hora de inicio: 10 por defecto; baja si hubo un cambio más temprano ese día.
+  // Hora de inicio: 10 por defecto; baja si hubo un cambio REAL más temprano ese día. Se
+  // excluye la línea base (anclada EXACTAMENTE al inicio del día) para no arrancar a las 0:00.
   let startHour = 10;
-  for (const e of log) if (e.t >= dayStart && e.t <= dayEnd) startHour = Math.min(startHour, horaChile(e.t));
+  for (const e of log) if (e.t > dayStart && e.t <= dayEnd) startHour = Math.min(startHour, horaChile(e.t));
   if (startHour > endHour) startHour = Math.max(0, endHour - 1);
 
   // Último snapshot vigente en un instante dado.
