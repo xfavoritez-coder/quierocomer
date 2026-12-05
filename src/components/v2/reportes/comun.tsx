@@ -22,6 +22,8 @@ export type ClientesRep = {
   top: { nombre: string; pedidos: number; gastado: number; ultima: string; canal: string }[];
 };
 export type Reporte = { desde: string; hasta: string; canalesConVenta: Canal[]; actual: Agg; comparar: Agg | null; clientes: ClientesRep | null;
+  /** Período en curso: lo del período comparado hasta el mismo momento (corte = instante equivalente a «ahora»). */
+  compararAhora?: { ventas: number; pedidos: number; corte: string } | null;
   /** Solo con varias sucursales (?ids=): lo de cada una en el período y en la comparación. */
   sucursales?: { id: string; ventas: number; pedidos: number; comparar: { ventas: number; pedidos: number } | null }[] | null };
 export type MenuRep = { visitas: number; miraron: number; conCuenta: number; llamadas: number; vistas: { name: string; vistas: number }[]; sinResultado: { query: string; n: number }[] };

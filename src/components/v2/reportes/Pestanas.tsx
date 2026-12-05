@@ -19,7 +19,7 @@ export function ResumenTab({ c }: { c: Ctx }) {
   const tienda = useJson<TiendaRep>(c.mods.tienda ? `/api/panel/reportes-v2/modulos?${qSuc(c)}&que=tienda&from=${c.r.from}&to=${c.r.to}` : null);
   const loy = useJson<LoyRep>(c.mods.loyalty && !c.ids ? `/api/panel/reportes-v2/modulos?restaurantId=${c.rid}&que=loyalty&from=${c.r.from}&to=${c.r.to}` : null);
   if (!data) return <Cargando error={error} />;
-  const a = data.actual, b = data.comparar, tb = totales(b);
+  const a = data.actual, b = data.comparar, tb = totales(b), ca = data.compararAhora || null;
   const faltan = a.dias.filter((d) => d.ymd > c.hoy).length;
   const top = [...a.platos].sort((x, y) => y.qty - x.qty)[0];
   const cl = data.clientes;
@@ -41,10 +41,14 @@ export function ResumenTab({ c }: { c: Ctx }) {
         <small>{c.r.to >= c.hoy ? `Ventas ${c.r.nombre.toLowerCase()} · hasta ahora` : `Vendiste ${c.r.nombre.toLowerCase()}`}{c.canal ? ` · ${c.canalNombre}` : ""}</small>
         <b>{fmt(a.ventas)}</b>
         <div className="q-rp-hs">
-          <Delta a={a.ventas} b={tb?.ventas} sufijo={c.cmpNombre ? ` vs ${c.cmpNombre.toLowerCase()}` : ""} />
+          {/* En curso: se compara contra lo que llevaba el período pasado a esta misma hora. */}
+          <Delta a={a.ventas} b={ca ? ca.ventas : tb?.ventas} sufijo={c.cmpNombre ? ` vs ${c.cmpNombre.toLowerCase()}${ca ? " a esta hora" : ""}` : ""} />
           <span>{num(a.pedidos)} pedidos</span><span>Ticket {a.pedidos ? fmt(a.ventas / a.pedidos) : "—"}</span>
           {faltan > 0 && <span>Faltan {faltan} {faltan === 1 ? "día" : "días"}</span>}
         </div>
+        {ca && c.cmpNombre && (
+          <p className="q-rp-ahora">{c.cmpNombre}, a las {horaCL(ca.corte)}: <b>{fmt(ca.ventas)}</b> · {num(ca.pedidos)} {ca.pedidos === 1 ? "pedido" : "pedidos"}{tb && tb.ventas > ca.ventas ? <> · cerró en {fmt(tb.ventas)}</> : null}</p>
+        )}
       </div>
       <VerLink onClick={() => c.ir("ventas")}>Ver ventas →</VerLink>
     </div>
@@ -500,6 +504,7 @@ export function RpOtrosStyles() {
     .q-rp-hero small{display:block;font-size:13px;font-weight:600;color:var(--ink3)}
     .q-rp-hero>div>b{display:block;font-size:34px;font-weight:800;letter-spacing:-.03em;margin:2px 0 6px;font-variant-numeric:tabular-nums}
     .q-rp-hs{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;color:var(--ink3)}
+    .q-rp-ahora{margin:10px 0 0;font-size:13px;color:var(--ink3);line-height:1.45}.q-rp-ahora b{color:var(--ink2);font-weight:700}
     .q-rp-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
     .q-rp-card{display:flex;flex-direction:column;gap:3px;text-align:left;background:#fff!important;border:1px solid var(--line)!important;border-radius:14px;padding:14px 16px;min-width:0}
     .q-rp-card:hover{background:#FCFBF9!important}

@@ -133,13 +133,20 @@ export async function GET(req: NextRequest) {
     const cmp = conCmp ? porSuc.flatMap(([, y]) => y || []) : null;
     const a = filtra(act);
     const suma = (vs: Venta[]) => { const f = filtra(vs); return { ventas: f.reduce((n, v) => n + v.neto, 0), pedidos: f.length }; };
+    // Período en curso (incluye hoy): el período comparado se corta en el mismo punto, para comparar
+    // «hasta esta hora» y no contra el día/semana completo (que siempre daba rojo a media jornada).
+    const ahora = Date.now();
+    const iniAct = chileDayRangeUtc(from).start.getTime(), finAct = chileDayRangeUtc(to).end.getTime();
+    const corte = conCmp && ahora >= iniAct && ahora < finAct ? chileDayRangeUtc(cfrom).start.getTime() + (ahora - iniAct) : null;
+    const hasta = (vs: Venta[]) => (corte == null ? vs : vs.filter((v) => v.t <= corte));
     return NextResponse.json({
       desde: from, hasta: to,
       canalesConVenta: CANALES.filter(([k]) => act.some((v) => v.canal === k)).map(([k]) => k),
       actual: agregar(a, from, to),
       comparar: cmp ? agregar(filtra(cmp), cfrom, cto) : null,
       clientes: sp.get("clientes") === "1" ? await clientes(ids, a, from) : null,
-      sucursales: ids.length > 1 ? ids.map((id, i) => ({ id, ...suma(porSuc[i][0]), comparar: porSuc[i][1] ? suma(porSuc[i][1]!) : null })) : null,
+      compararAhora: cmp && corte != null ? { ...suma(hasta(cmp)), corte: new Date(corte).toISOString() } : null,
+      sucursales: ids.length > 1 ? ids.map((id, i) => ({ id, ...suma(porSuc[i][0]), comparar: porSuc[i][1] ? suma(hasta(porSuc[i][1]!)) : null })) : null,
     });
   } catch (e) {
     console.error("[reportes-v2]", e);
