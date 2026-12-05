@@ -226,7 +226,7 @@ function CumplBloque({ d }: { d: CumplTipo }) {
   const pct = d.pctATiempo ?? 0;
   const color = pct >= 85 ? "#15803d" : pct >= 65 ? "#B45309" : "#DC2626";
   return (
-    <div style={{ padding: "4px 2px 2px" }}>
+    <div style={{ padding: "2px 18px 6px" }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 10 }}>
         <b style={{ fontSize: 26, fontWeight: 800, color }}>{d.pctATiempo != null ? `${d.pctATiempo}%` : "—"}</b>
         <span style={{ fontSize: 13, color: "var(--ink2,#57534e)", fontWeight: 600 }}>a tiempo · {d.aTiempo} de {d.medidos}</span>
@@ -244,8 +244,9 @@ function CumplBloque({ d }: { d: CumplTipo }) {
 }
 
 function TiemposTab({ c }: { c: Ctx }) {
-  // Vista por hora de UN día: el último del período elegido (para "Hoy"/"Ayer" es ese día).
-  const day = c.r.to || c.hoy;
+  // Vista por hora de UN día: el último del período, pero nunca FUTURO (p.ej. "esta semana"
+  // termina el domingo) → se limita a hoy, que es el último día con datos.
+  const day = c.r.to && c.r.to <= c.hoy ? c.r.to : c.hoy;
   const esHoy = day === c.hoy;
   const nowHour = esHoy ? (parseInt(new Intl.DateTimeFormat("en-US", { timeZone: "America/Santiago", hour: "numeric", hour12: false }).format(new Date()), 10) || 0) % 24 : null;
   const fecha = (() => { const [y, m, dd] = day.split("-"); return `${dd}/${m}/${y}`; })();

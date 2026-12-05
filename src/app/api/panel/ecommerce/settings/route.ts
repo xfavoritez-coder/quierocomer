@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { parseStoreConfig, ALL_PAYMENT_METHODS } from "@/lib/ecommerce/store-config";
 import { parseWaitMinutes } from "@/lib/ecommerce/scheduling";
+import { chileDayStart, toChileDateStr } from "@/lib/promoDates";
 
 /** Minutos a Int para el historial (null si no hay valor). */
 const minsOrNull = (s: string): number | null => { const v = parseWaitMinutes(s, -1); return v > 0 ? v : null; };
@@ -75,15 +76,19 @@ export async function PUT(req: NextRequest) {
     || old.waitTimeDriver !== config.waitTimeDriver;
   await prisma.restaurant.update({ where: { id: restaurantId }, data: { ecommerceStoreConfig: merged as object } });
   if (changedTimes) {
-    await prisma.waitTimeChange.create({
-      data: {
-        restaurantId,
-        deliveryMin: minsOrNull(config.waitTimeDelivery),
-        pickupMin: minsOrNull(config.waitTimePickup),
-        driverMin: minsOrNull(config.waitTimeDriver),
-        changedBy: req.cookies.get("panel_id")?.value ?? null,
-      },
-    }).catch(() => { /* el historial no debe romper el guardado */ });
+    // Línea base: en el PRIMER cambio del día, se guarda también el valor VIEJO anclado al
+    // inicio del día, para que el gráfico muestre el escalón (viejo → nuevo) y no una línea
+    // plana. Los cambios siguientes del mismo día no re-siembran base.
+    const now = Date.now();
+    const startToday = chileDayStart(toChileDateStr(new Date(now)))?.getTime() ?? now;
+    const by = req.cookies.get("panel_id")?.value ?? null;
+    const last = await prisma.waitTimeChange.findFirst({ where: { restaurantId }, orderBy: { changedAt: "desc" }, select: { changedAt: true } }).catch(() => null);
+    const rows: { restaurantId: string; changedAt?: Date; deliveryMin: number | null; pickupMin: number | null; driverMin: number | null; changedBy: string | null }[] = [];
+    if (!last || last.changedAt.getTime() < startToday) {
+      rows.push({ restaurantId, changedAt: new Date(startToday), deliveryMin: minsOrNull(old.waitTimeDelivery), pickupMin: minsOrNull(old.waitTimePickup), driverMin: minsOrNull(old.waitTimeDriver), changedBy: "baseline" });
+    }
+    rows.push({ restaurantId, deliveryMin: minsOrNull(config.waitTimeDelivery), pickupMin: minsOrNull(config.waitTimePickup), driverMin: minsOrNull(config.waitTimeDriver), changedBy: by });
+    await prisma.waitTimeChange.createMany({ data: rows }).catch(() => { /* el historial no debe romper el guardado */ });
   }
   revalidateEcommerceCache({ id: restaurantId });
   return NextResponse.json({ ok: true, config });
