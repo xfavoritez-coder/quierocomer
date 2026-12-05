@@ -1177,9 +1177,11 @@ export default function PosHomePage() {
                         const timeStr = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)}h ${mins % 60}m`
                         const paid = (o.paidAmount || 0) >= (o.totalAmount || 0) && (o.totalAmount || 0) > 0
                         // Antes de marcar "Listo" = "Ordenando"; después = "Comiendo" / "Esperando cuenta".
+                        // Si el garzón marcó «pidió la cuenta» (rawPayload.mesa.billRequestedAt), manda eso, igual que el azul del plano.
                         const mReady = o.opsStage === 'ready' || o.posStatus === 'ready'
-                        const status = paid ? 'Pagado' : !mReady ? 'Ordenando' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
-                        const statusColor = paid ? '#22c55e' : !mReady ? '#f59e0b' : mins > 60 ? '#ef4444' : '#8b5cf6'
+                        const pidioCuenta = !!(o.rawPayload && typeof o.rawPayload === 'object' && !Array.isArray(o.rawPayload) && o.rawPayload.mesa?.billRequestedAt)
+                        const status = paid ? 'Pagado' : pidioCuenta ? 'Pidió la cuenta' : !mReady ? 'Ordenando' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
+                        const statusColor = paid ? '#22c55e' : pidioCuenta ? '#3b6fe0' : !mReady ? '#f59e0b' : mins > 60 ? '#ef4444' : '#8b5cf6'
                         // Personas y garzón (rawPayload.mesa), como en las tarjetas del tablero. Título «Mesa 6»
                         // aunque la etiqueta sea solo «6»; el nombre del cliente solo si no repite la mesa.
                         const mm = (o.rawPayload && typeof o.rawPayload === 'object' && !Array.isArray(o.rawPayload) ? o.rawPayload.mesa : null) as { covers?: number; garzon?: string } | null

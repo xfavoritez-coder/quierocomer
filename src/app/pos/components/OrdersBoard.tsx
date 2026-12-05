@@ -648,8 +648,10 @@ function OrderCard({
         // mucho rato = "Esperando cuenta". Lo determina si se marcó Listo (mesaMarkedReady),
         // no posStatus (que en Toteat puede venir distinto).
         const mesaMarkedReady = order.opsStage === 'ready' || order.posStatus === 'ready'
-        const mesaStatus = !mesaMarkedReady ? 'Ordenando' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
-        const statusColor = !mesaMarkedReady ? '#f59e0b' : mins > 60 ? '#ef4444' : '#8b5cf6'
+        // «Pidió la cuenta» (marcado por el garzón) manda sobre lo demás, igual que el azul del plano.
+        const pidioCuenta = !!(mesaMeta as { billRequestedAt?: string | null } | null)?.billRequestedAt
+        const mesaStatus = pidioCuenta ? 'Pidió la cuenta' : !mesaMarkedReady ? 'Ordenando' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
+        const statusColor = pidioCuenta ? '#3b6fe0' : !mesaMarkedReady ? '#f59e0b' : mins > 60 ? '#ef4444' : '#8b5cf6'
         return (
           <div
             style={{
