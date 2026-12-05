@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import PortadaEnVivo from "@/components/sitio/PortadaEnVivo";
 import { CartaInteractiva, PosPestanas, Revelar } from "@/components/sitio/Interactivos";
-import Conectado from "@/components/sitio/Conectado";
+import Ecosistema from "@/components/sitio/Ecosistema";
 import { TiendaVitrina, VolverVitrina } from "@/components/sitio/Vitrinas";
 import { Cierre } from "@/components/sitio/Pie";
 import { FAQ, WHATSAPP_URL } from "@/components/sitio/datos";
@@ -119,13 +119,14 @@ export default function Inicio() {
       </section>
 
       {/* Una venta. Todo conectado. */}
-      <section className="sec cnx-sec" id="conectado" aria-labelledby="cnx-t">
+      <section className="sec dkz eco-sec" id="conectado" aria-labelledby="cnx-t">
         <div className="w">
-          <div className="cnx-head" data-rv>
-            <h2 id="cnx-t" className="h2">Una venta. Todo conectado.</h2>
-            <p className="lead">No son herramientas sueltas. Un solo pedido mueve tu caja, tu cocina, tu bodega y tus clientes, sin que nadie tenga que pasar datos de un lado a otro.</p>
+          <div className="eco-head c" data-rv>
+            <div className="k">Un solo ecosistema</div>
+            <h2 id="cnx-t" className="h2 mx" style={{ marginTop: 10 }}>Una venta. Todo conectado.</h2>
+            <p className="lead mx">No son herramientas sueltas. Cada pedido mueve tu caja, tu cocina, tu bodega y tus clientes, sin que nadie pase datos de un lado a otro.</p>
           </div>
-          <Conectado />
+          <Ecosistema />
         </div>
       </section>
 
