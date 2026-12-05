@@ -12,6 +12,7 @@ import { isSuperAdmin } from "@/lib/adminAuth";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { emitNotaCredito, type B2BReceptor } from "@/lib/sharkpos/client";
 import { buildLines, restaurantSharkposCred, readFacturaReceptor } from "@/lib/sharkpos/emit-sale";
+import { programarDescuentoVenta } from "@/lib/bodega/descontarVenta";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -114,6 +115,8 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    // Bodega: venta anulada con nota de crédito → devuelve los insumos (movimiento inverso).
+    programarDescuentoVenta(order.id);
     return NextResponse.json({ ok: true, folio: r.folio, dteId: r.dteId, pdfBase64: r.pdfBase64 || null, docType });
   } catch (e) {
     console.error("[sharkpos] nota-credito", order.id, String(e));

@@ -13,10 +13,11 @@ import { parseEcommerceConfig, parseCentroPedidosConfig, effectivePosMode } from
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { notifyNewPosOrder } from "@/lib/ecommerce/notifyPosOrder";
 import { emitBoletaForPosOrder } from "@/lib/sharkpos/emit-sale";
+import { programarDescuentoVenta } from "@/lib/bodega/descontarVenta";
 
-interface StoredItemOpt { value?: string; optionName?: string }
+interface StoredItemOpt { value?: string; optionName?: string; value_id?: string }
 interface StoredItem {
-  name?: string; dishName?: string; quantity?: number;
+  name?: string; dishName?: string; quantity?: number; product_id?: string | null;
   unit_price?: number; unitTotal?: number; price?: number;
   options?: StoredItemOpt[]; selectedOptions?: StoredItemOpt[];
   comment?: string; note?: string;
@@ -102,6 +103,9 @@ export async function mirrorOnlineOrderToCentro(orderId: string, channel: "web" 
         // Conservar las opciones/modificadores elegidos (antes se descartaban, por
         // eso no salían en el Centro de pedidos ni en la comanda).
         options: (it.options ?? it.selectedOptions ?? []).map((o) => o?.value || o?.optionName).filter(Boolean),
+        // Plato y opciones elegidas (ids): los usa el descuento automático de bodega (recetas).
+        product_id: it.product_id ?? null,
+        optionIds: (it.options ?? []).map((o) => o?.value_id).filter(Boolean),
         note: it.comment || it.note || undefined,
         // Carta compartida: conservar la marca dueña del ítem (pill multimarca en la tarjeta).
         menuRestaurantId: it.menuRestaurantId ?? null,
@@ -157,6 +161,8 @@ export async function mirrorOnlineOrderToCentro(orderId: string, channel: "web" 
       select: { id: true },
     });
     void notifyNewPosOrder({ restaurantId, id: created.id, customerName: order.customerName || "", total: order.total || 0, isDelivery }).catch(() => {});
+    // Bodega: descuenta los insumos de la receta (en segundo plano; nunca bloquea el pedido).
+    programarDescuentoVenta(created.id);
     // Boleta SII (SharkPOS): si el pedido llega YA PAGADO desde la web (Webpay/Flow/
     // MercadoPago), no pasa por el "cobrar" del POS (que es donde se emite normalmente),
     // así que la emitimos aquí. El gate (local habilitado + sin Toteat + sin boleta) va

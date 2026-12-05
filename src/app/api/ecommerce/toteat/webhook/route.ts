@@ -7,6 +7,7 @@ import { parseEcommerceConfig, parseCentroPedidosConfig } from "@/lib/ecommerce/
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { parseWaitMinutes } from "@/lib/ecommerce/scheduling";
 import { mirrorOnlineOrderToCentro } from "@/lib/ecommerce/centroMirror";
+import { programarDescuentoVenta, programarDescuentoVentaPorExternalId } from "@/lib/bodega/descontarVenta";
 import { sendWhatsappTemplate, localNameFromVendor } from "@/lib/ecommerce/twilio";
 
 export const runtime = "nodejs";
@@ -155,6 +156,8 @@ export async function POST(req: NextRequest) {
         data: { paidAmount: m.paidAmount ?? 0, tipAmount: m.tipAmount ?? 0, changeAmount: m.changeAmount ?? 0, rawPayload: ord as any, ...(canceled ? { posStatus: "canceled" } : {}), ...(closeMesa ? { opsStage: "delivered", opsDeliveredAt: new Date() } : {}) },
       }).catch(() => {});
       await prisma.onlineOrder.updateMany({ where: { id: origin.id }, data: { paymentStatus: nextPaymentStatus, ...(canceled ? { status: "CANCELLED" } : closeMesa ? { status: "DONE" } : {}) } }).catch(() => {});
+      // Bodega: si Toteat lo anuló, devuelve los insumos (idempotente; nunca bloquea).
+      if (canceled) programarDescuentoVentaPorExternalId(`oo-${origin.id}`, restaurantId);
       processed++;
       continue; // ni duplicar ni notificar como nuevo
     }
@@ -185,6 +188,8 @@ export async function POST(req: NextRequest) {
       update: data,
       select: { id: true, trackingToken: true },
     });
+    // Bodega: concilia el descuento por receta (nuevo, ítems cambiados o anulado). Idempotente.
+    programarDescuentoVenta(upserted.id);
     // Si el trackingToken del resultado coincide con el que generamos, fue una creación.
     if (upserted.trackingToken === trackingToken) {
       nuevos.push({ id: upserted.id, externalId: m.externalId, customerName: m.customerName, customerPhone: m.customerPhone, orderReference: m.orderReference || m.externalId, vendorName: m.vendorName || "", trackingToken, total: m.totalAmount, isDelivery: m.isDelivery });

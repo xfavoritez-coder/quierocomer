@@ -14,6 +14,7 @@
 //  y guarda contra no-ops comparando el estado actual.
 // ═══════════════════════════════════════════════════════════
 import { prisma } from "@/lib/prisma";
+import { programarDescuentoVenta } from "@/lib/bodega/descontarVenta";
 
 const STATUS_TO_STAGE: Record<string, string> = {
   PENDING: "preparing",
@@ -47,6 +48,7 @@ export async function syncPosOrderFromOnline(onlineOrderId: string, status: stri
     if (status === "CANCELLED") {
       if (posOrder.posStatus === "canceled") return; // sin cambios
       await prisma.posOrder.update({ where: { id: posOrder.id }, data: { posStatus: "canceled" } });
+      programarDescuentoVenta(posOrder.id); // bodega: devuelve los insumos
       return;
     }
 
@@ -71,5 +73,7 @@ export async function syncPosOrderFromOnline(onlineOrderId: string, status: stri
     }
 
     await prisma.posOrder.update({ where: { id: posOrder.id }, data });
+    // Bodega: si venía anulado y se reactivó, vuelve a descontar.
+    if (posOrder.posStatus === "canceled") programarDescuentoVenta(posOrder.id);
   } catch { /* best-effort */ }
 }

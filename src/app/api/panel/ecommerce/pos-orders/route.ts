@@ -11,6 +11,7 @@ import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { parseEcommerceConfig, integrationStatus, parseCentroPedidosConfig, effectivePaymentMethods, posFeatures } from "@/lib/ecommerce/config";
 import { getPlatformSetting } from "@/lib/platformSettings";
 import { mirrorOnlineOrderToCentro } from "@/lib/ecommerce/centroMirror";
+import { programarDescuentoVenta } from "@/lib/bodega/descontarVenta";
 import { markUberOrderReady, denyUberOrder, cancelUberOrder, acceptUberOrder, UBER_DENY_REASONS, type UberDenyReason } from "@/lib/ubereats/client";
 import { uberPrepMinutes } from "@/lib/ubereats/ingest";
 
@@ -348,6 +349,9 @@ export async function PATCH(req: NextRequest) {
     // Boleta SII (SharkPOS): venta recién cobrada → emite en segundo plano (no
     // bloquea el cobro). El gate (local habilitado + sin Toteat) va dentro.
     after(() => emitBoletaForPosOrder(id).catch((e) => console.error("[sharkpos] emit venta", id, e)));
+    // Bodega: red de seguridad al cobrar (normalmente ya se descontó al enviar a cocina;
+    // es idempotente, así que no descuenta dos veces). Nunca bloquea el cobro.
+    programarDescuentoVenta(id);
     return NextResponse.json({ order: updated });
   }
 
@@ -486,6 +490,7 @@ export async function PATCH(req: NextRequest) {
       }
     }
     void syncOnlineOrderFromPos(updated).catch(() => {});
+    programarDescuentoVenta(id); // bodega: devuelve los insumos del ítem quitado
     return NextResponse.json({ order: updated, removed: { name: removedName, quantity: removedQty } });
   }
 
@@ -501,7 +506,7 @@ export async function PATCH(req: NextRequest) {
     const totAmt = order.totalAmount || 0;
     if (totAmt > 0 && (order.paidAmount || 0) >= totAmt) return NextResponse.json({ error: "El pedido ya está cobrado" }, { status: 400 });
 
-    interface InItem { name?: string; unit_price?: number; quantity?: number; comment?: string; courtesy?: boolean; options?: { value?: string }[]; menu_restaurant_id?: string | null; menu_brand_name?: string | null; menu_brand_logo?: string | null }
+    interface InItem { product_id?: string | null; name?: string; unit_price?: number; quantity?: number; comment?: string; courtesy?: boolean; options?: { value?: string; value_id?: string }[]; menu_restaurant_id?: string | null; menu_brand_name?: string | null; menu_brand_logo?: string | null }
     const incoming = Array.isArray(body?.items) ? (body.items as InItem[]) : [];
     const roundItems = incoming.map((it) => ({
       productName: String(it.name || "Ítem").trim() || "Ítem",
@@ -510,6 +515,9 @@ export async function PATCH(req: NextRequest) {
       options: (it.options ?? []).map((o) => o?.value).filter((v): v is string => !!v),
       note: it.comment?.trim() || undefined,
       courtesy: !!it.courtesy,
+      // Plato y opciones (ids) para el descuento automático de bodega (recetas).
+      product_id: typeof it.product_id === "string" && it.product_id ? it.product_id : null,
+      optionIds: (it.options ?? []).map((o) => o?.value_id).filter((v): v is string => typeof v === "string" && !!v),
       // Carta compartida: conservar la marca dueña del ítem (pill multimarca en mesas + atribución).
       menuRestaurantId: it.menu_restaurant_id ?? null,
       menuBrandName: it.menu_brand_name ?? null,
@@ -558,6 +566,7 @@ export async function PATCH(req: NextRequest) {
       }).catch(() => { /* la ronda igual se guardó; el reprint manual queda disponible */ });
     }
     void syncOnlineOrderFromPos(updated).catch(() => {});
+    programarDescuentoVenta(id); // bodega: descuenta solo lo de esta ronda (idempotente)
     return NextResponse.json({ order: updated, addedRound: { items: roundItems, subtotal: addedSubtotal } });
   }
 
@@ -583,6 +592,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: `No se pudo anular: ${msg.slice(0, 300)}` }, { status: 500 });
     }
     void syncOnlineOrderFromPos(updated).catch(() => {});
+    programarDescuentoVenta(id); // bodega: anulado → devuelve los insumos (movimiento inverso)
     // Pedido de Uber Eats: avisar a Uber. Código de rechazo enumerado desde la UI
     // (body.denyReason) con fallback "OTHER". Se intenta DENY (si aún no aceptado);
     // si ya estaba aceptado, Uber lo rechaza y recurrimos a CANCEL.

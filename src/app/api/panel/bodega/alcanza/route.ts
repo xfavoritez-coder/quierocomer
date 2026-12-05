@@ -8,8 +8,9 @@ export const dynamic = "force-dynamic";
 
 // 004 · Inventario v55 · «Alcanza N días» de cada insumo y preparación de la bodega.
 // Solo lee MovimientoInsumo (no depende de las tablas de Recetas): funciona sin la migración 07.
-// Día abierto = día con al menos una salida por venta. Mientras el descuento por venta no
-// esté conectado, se usan los días con cualquier consumo (producción o merma).
+// Día abierto = día con al menos una salida por venta (descuento automático, ver
+// src/lib/bodega/descontarVenta.ts). Si aún no hay ventas descontadas, se usan los días
+// con cualquier consumo (producción o merma).
 
 /** GET /api/panel/bodega/alcanza?restaurantId=X[&insumoId=Y] → { alcance: { [insumoId]: Alcanza } } */
 export async function GET(req: NextRequest) {

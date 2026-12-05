@@ -28,7 +28,7 @@ type Accion = "ingreso" | "retiro" | "ajustar";
 const u = (x: string) => UNIDAD_LABEL[x] || x.toLowerCase();
 const COLS = ["#F6E7CF", "#E3EFDF", "#F3E1DA", "#E4E9F2", "#EFE6F2", "#E8EEE0", "#F4EBD8"];
 const col = (s: string) => COLS[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % COLS.length];
-const MOTIVO: Record<string, string> = { consumo: "Consumo", merma: "Merma", ajuste: "Ajuste", otro: "Otro" };
+const MOTIVO: Record<string, string> = { consumo: "Consumo", merma: "Merma", ajuste: "Ajuste", otro: "Otro", venta: "Venta", produccion: "Producción" };
 const fechaCorta = (s: string) => new Date(s).toLocaleDateString("es-CL", { day: "numeric", month: "short" });
 
 function useParams() {

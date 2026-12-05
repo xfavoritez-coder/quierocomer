@@ -83,8 +83,10 @@ export async function GET(req: NextRequest) {
       recetas,
       preparaciones,
       insumos: insumos.map((i) => ({ ...i, fechaPrecio: fechaDe.get(i.id) ?? null })),
-      // El descuento por venta todavía no está conectado (POS, tienda, Toteat).
-      descuentoActivo: false,
+      // Descuento por venta conectado (src/lib/bodega/descontarVenta.ts): POS, tienda online,
+      // Toteat y Uber Eats descuentan solos al entrar a cocina. Llegar aquí ya exige la bodega
+      // habilitada (bodegaDelLocal), que es la misma condición que usa el descuento.
+      descuentoActivo: true,
     });
   } catch (e) {
     return errorRecetas(e, "panel/bodega/recetas GET", "No se pudieron cargar las recetas");

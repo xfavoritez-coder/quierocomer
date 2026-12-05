@@ -13,6 +13,7 @@ import { STAGE_ORDER } from "@/lib/delifast/status";
 import { syncOnlineOrderFromPos } from "@/lib/ecommerce/syncOnlineFromPos";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { parseWaitMinutes } from "@/lib/ecommerce/scheduling";
+import { programarDescuentoVenta } from "@/lib/bodega/descontarVenta";
 
 /** Minutos de preparación para informar a Uber en el accept (`pickup_time`). Usa el
  *  tiempo "Repartidor" configurado en el POS (ecommerceStoreConfig.waitTimeDriver, ej.
@@ -119,6 +120,8 @@ export async function createPosOrderFromUberOrder(restaurantId: string, order: J
     select: { id: true },
   });
   void notifyNewPosOrder({ restaurantId, id: created.id, customerName, total, isDelivery }).catch(() => {});
+  // Bodega: descuenta los insumos de la receta (por nombre del plato; nunca bloquea el pedido).
+  programarDescuentoVenta(created.id);
   return { posOrderId: created.id, isNew: true };
 }
 

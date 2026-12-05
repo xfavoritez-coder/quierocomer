@@ -19,6 +19,7 @@ import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { parseEcommerceConfig, parseCentroPedidosConfig } from "@/lib/ecommerce/config";
 import { getUberOrder, acceptUberOrder, uberAppConfigured } from "@/lib/ubereats/client";
+import { programarDescuentoVentaPorExternalId } from "@/lib/bodega/descontarVenta";
 import { createPosOrderFromUberOrder, applyUberDeliveryState, uberPrepMinutes } from "@/lib/ubereats/ingest";
 import { syncStoreMenu } from "@/lib/ubereats/menu";
 import { getPlatformSetting, setPlatformSetting } from "@/lib/platformSettings";
@@ -109,6 +110,7 @@ export async function POST(req: NextRequest) {
     if (/cancel|failure/i.test(eventType)) {
       // Cancelación → anular el PosOrder si existe (en cualquier local).
       await prisma.posOrder.updateMany({ where: { externalId: `ue-${orderId}` }, data: { posStatus: "canceled" } });
+      programarDescuentoVentaPorExternalId(`ue-${orderId}`); // bodega: devuelve los insumos
       return NextResponse.json({ ok: true, canceled: true, orderId }, { status: 200 });
     }
 
