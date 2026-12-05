@@ -9,7 +9,7 @@ const LIVE: [img: string, nombre: string, aviso: [ic: string, fondo: string, t: 
   ["s-pedidos", "Pedidos", ["🛵", "#FFF3DA", "Nuevo pedido · Tienda online", "Delivery · 2 productos · $18.900"]],
   ["s-mesas", "Mesas", ["🔔", "#FDECEC", "Mesa 7 llamó al garzón", "Desde la carta digital"]],
   ["s-cocina", "Cocina", ["🍳", "#EAF1FD", "Pedido #1042 listo", "Avisamos al garzón"]],
-  ["s-reportes", "Reportes", ["💡", "#F1ECFB", "Jueves fue tu mejor día", "Gyozas: el plato más pedido"]],
+  ["s-reportes", "Reportes", ["💡", "#F1ECFB", "Jueves fue tu mejor día", "Diavola: el plato más pedido"]],
   ["s-pos", "Todo junto", ["✅", "#E7F6EC", "Caja cuadrada", "Efectivo y tarjeta al día"]],
 ];
 const RD = 2600;

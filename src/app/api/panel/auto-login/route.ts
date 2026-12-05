@@ -1,5 +1,6 @@
 import { ORIGEN_LANDING, activarPruebaLanding } from "@/lib/registro/pruebaLanding";
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { ponerSesionPanel, ponerSesionAdmin } from "@/lib/sesion";
 import { prisma } from "@/lib/prisma";
 import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
@@ -85,6 +86,14 @@ export async function GET(req: NextRequest) {
     if (esLanding && isFirstConfirmation) {
       await activarPruebaLanding(oid);
       await prisma.lead.updateMany({ where: { convertedToOwnerId: oid, activated: false }, data: { activated: true, activatedAt: new Date(), emailClickedAt: new Date() } });
+    }
+    if (esLanding) {
+      // Entra directo al panel: cuenta como ingreso. lastLoginAt va DESPUÉS de activatedAt (el funnel de /admin
+      // solo cuenta ingresos posteriores a la activación) y se marca la visita al panel del lead.
+      await prisma.restaurantOwner.update({ where: { id: oid }, data: { lastLoginAt: new Date() } });
+      await prisma.lead.updateMany({ where: { convertedToOwnerId: oid, panelVisitedAt: null }, data: { panelVisitedAt: new Date() } });
+      // La página pública ya puede mostrarse activada (sin la barra de demo): se invalida su caché.
+      try { const rs = await prisma.restaurant.findMany({ where: { ownerId: oid }, select: { slug: true } }); rs.forEach((x) => { if (x.slug) { revalidatePath(`/${x.slug}`); revalidatePath(`/qr/${x.slug}`); } }); } catch {}
     }
   }
 

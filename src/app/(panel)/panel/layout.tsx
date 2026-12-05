@@ -990,9 +990,7 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
         .qcld-bar{width:120px;height:3px;border-radius:3px;background:#ECEAE5;overflow:hidden}
         .qcld-bar i{display:block;width:40%;height:100%;border-radius:3px;background:#FEAC01;animation:qcldB 1.2s ease-in-out infinite}
         .qcld-v2 p{margin:0;font-size:13.5px;font-weight:500;color:#6B675F}
-        /* Mismo punto que la carga de cada sección (CargaQC enPagina): centrada en el área de contenido,
-           así al aparecer el menú la «Q» no salta de lugar. */
-        html.qc-v2 .qcld-v2{padding-top:53px}@media(min-width:901px){html.qc-v2 .qcld-v2{padding-left:252px}}
+        /* Pantalla completa sin menú visible: centrada en la ventana (dueño, dic 2026). */
         @keyframes qcldP{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
         @keyframes qcldB{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
         @media (prefers-reduced-motion:reduce){.qcld-q,.qcld-bar i{animation:none}}

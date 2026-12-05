@@ -6,12 +6,12 @@ import { TelTienda } from "./Telefono";
 import { TarjetaSellos } from "./producto/Piezas";
 
 const P: [string, string, string, string][] = [
-  ["Burger Raíz", "Hamburguesa de lentejas, cebolla caramelizada y alioli.", "$9.900", "burger"],
-  ["Bowl Teriyaki", "Arroz, tofu glaseado y palta.", "$9.490", "bowl"],
-  ["Nachos veganos", "Totopos, guacamole y pico de gallo.", "$7.900", "tacos"],
-  ["Poke vegano", "Arroz de sushi, mango y sésamo.", "$9.990", "poke"],
-  ["Gyozas de verduras", "Seis unidades con salsa ponzu.", "$6.900", "gyozas"],
-  ["Bowl Mexicano", "Porotos negros, choclo y quinoa.", "$8.990", "bowl2"],
+  ["Margherita Búfala D.O.C", "Pomodoro San Marzano, mozzarella di búfala y albahaca.", "$15.400", "al-bufala"],
+  ["Diavola", "Salchicha picante calabresa, olive taggiasche y Grana Padano.", "$16.300", "al-diavola"],
+  ["Don Lucariello", "Champiñones, tomate deshidratado y coppa crocante.", "$21.290", "al-lucariello"],
+  ["Sofía", "Pesto genovese, mortadella con pistacho y ricotta.", "$20.620", "al-sofia"],
+  ["Gnocchi alla Sorrentina", "Ragú, Fior di Latte y mozzarella di búfala.", "$17.800", "al-gnocchi"],
+  ["Cannoli di Pistacho", "Crema de pistacho, receta siciliana. 2 unidades.", "$9.900", "al-cannoli"],
 ];
 
 export function TiendaVitrina() {
@@ -21,14 +21,14 @@ export function TiendaVitrina() {
         <div className="scr">
           <Ajuste ancho={1200}>
             <div className="st">
-              <div className="st-top"><div className="lg">R</div><b>Raíz Cocina Vegana</b><div className="md"><span className="on">Delivery · 35 min</span><span>Retiro · 15 min</span></div><span className="cart">Carrito · 3</span></div>
-              <div className="st-ban"><img src="/lp/bowl.jpg" alt="" loading="lazy" /><div><small>Esta semana</small><strong>Bowl Teriyaki con 20% menos</strong></div></div>
+              <div className="st-top"><img className="lg" src="/lp/al-logo.png" alt="" /><b>Alleria</b><div className="md"><span className="on">Delivery · 35 min</span><span>Retiro · 15 min</span></div><span className="cart">Carrito · 3</span></div>
+              <div className="st-ban"><img src="/lp/al-sofia.jpg" alt="" loading="lazy" /><div><small>Nueva</small><strong>Pizza Sofía, mortadella con pistacho</strong></div></div>
               <div className="st-body">
                 <div>
-                  <div className="st-cats"><span className="on">Destacados</span><span>Bowls</span><span>Burgers</span><span>Para compartir</span><span>Postres</span><span>Bebidas</span></div>
+                  <div className="st-cats"><span className="on">Destacados</span><span>Pizzas Tradizionali</span><span>Pizzas Speciali</span><span>Pastas</span><span>Postres</span><span>Cafetería</span></div>
                   <div className="st-g">{P.map((p) => <div className="st-c" key={p[0]}><img src={`/lp/${p[3]}.jpg`} alt="" loading="lazy" /><b>{p[0]}</b><span>{p[1]}</span><em>{p[2]}</em></div>)}</div>
                 </div>
-                <div className="st-side"><b>Tu pedido</b><div className="li"><span>2 × Burger Raíz</span><span>$19.800</span></div><div className="li"><span>1 × Papas rústicas</span><span>$4.900</span></div><div className="li"><span>Envío</span><span>$1.990</span></div><div className="tot"><span>Total</span><span>$26.690</span></div><div className="pay">Ir a pagar</div></div>
+                <div className="st-side"><b>Tu pedido</b><div className="li"><span>2 × Diavola</span><span>$32.600</span></div><div className="li"><span>1 × Cannoli di Pistacho</span><span>$9.900</span></div><div className="li"><span>Envío</span><span>$1.990</span></div><div className="tot"><span>Total</span><span>$44.490</span></div><div className="pay">Ir a pagar</div></div>
               </div>
             </div>
           </Ajuste>

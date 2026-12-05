@@ -1,5 +1,5 @@
 // Escenas (interfaces armadas) de cada página de producto. Todo inventado con datos de ejemplo de un local ficticio
-// («Raíz Cocina Vegana»); las pantallas reales están en /public/lp.
+// («Alleria», cliente real de QuieroComer); las pantallas reales están en /public/lp.
 /* eslint-disable @next/next/no-img-element */
 import { TelReal, TelTienda } from "../Telefono";
 import { Ajuste } from "../Interactivos";
@@ -26,7 +26,7 @@ export function EstadisticasCarta() {
       <div className="barras">{h.map((v, i) => <i key={i} style={{ height: `${v}%` }} className={i === 7 ? "" : "b"} />)}</div>
       <div className="ejes">{["12", "13", "14", "15", "16", "19", "20", "21", "22", "23"].map((x) => <span key={x}>{x}</span>)}</div>
       <div className="mk-h" style={{ marginTop: 16 }}><b>Platos más abiertos</b></div>
-      <Dato k="Bowl Teriyaki" v="1.204" /><Dato k="Burger Raíz" v="986" /><Dato k="Gyozas de verduras" v="742" />
+      <Dato k="Margherita Búfala D.O.C" v="1.204" /><Dato k="Diavola" v="986" /><Dato k="Don Lucariello" v="742" />
     </Ventana>
   );
 }
@@ -39,9 +39,9 @@ export function TelCheckout() {
   return (
     <Tel>
       <div className="ckh"><b>Tu pedido</b></div>
-      <div className="ckl"><div><span>2 × Burger Raíz</span><b>$19.800</b></div><div><span>1 × Papas rústicas</span><b>$4.900</b></div><div><span>Envío · Providencia</span><b>$1.990</b></div><div><span><b>Total</b></span><b>$26.690</b></div></div>
+      <div className="ckl"><div><span>2 × Diavola</span><b>$32.600</b></div><div><span>1 × Cannoli di Pistacho</span><b>$9.900</b></div><div><span>Envío · Providencia</span><b>$1.990</b></div><div><span><b>Total</b></span><b>$44.490</b></div></div>
       <div className="ckpay"><span className="on">Webpay <small>Débito o crédito</small></span><span>Mercado Pago</span><span>Efectivo al recibir</span></div>
-      <div className="ckb">Pagar $26.690</div>
+      <div className="ckb">Pagar $44.490</div>
     </Tel>
   );
 }
@@ -102,7 +102,7 @@ export function TelBloqueo({ avisos }: { avisos: React.ReactNode }) {
 export function EscenaFidelizacion() {
   return (
     <div className="esc">
-      <TelBloqueo avisos={<><Aviso app="Raíz Cocina Vegana" t="¡Te falta 1 sello!" d="Tu próximo postre va por la casa." ic="R" fondo="#2F5D3A" /><Aviso app="Raíz Cocina Vegana" t="Estás cerca de Raíz 👋" d="Pasa por tu sello de hoy." ic="R" fondo="#2F5D3A" cuando="hace 2 h" /></>} />
+      <TelBloqueo avisos={<><Aviso app="Alleria" t="¡Te falta 1 sello!" d="Tu próxima pizza va por la casa." ic="A" fondo="#E23B2E" /><Aviso app="Alleria" t="Estás cerca de Alleria 👋" d="Pasa por tu sello de hoy." ic="A" fondo="#E23B2E" cuando="hace 2 h" /></>} />
       <TelWallet />
       <div className="flot" style={{ right: "5%", bottom: 90 }}><MiembrosMini /></div>
     </div>
@@ -132,11 +132,11 @@ export function EscenaMarketing() {
 export function CorreoRegreso() {
   return (
     <div className="mail mk">
-      <div className="mail-h"><span className="mail-av">R</span><span><b>Raíz Cocina Vegana</b><small>para Camila</small></span></div>
+      <div className="mail-h"><span className="mail-av">A</span><span><b>Alleria</b><small>para Camila</small></span></div>
       <div className="mail-b">
-        <img src="/lp/bowl.jpg" alt="" loading="lazy" />
+        <img src="/lp/al-scarpariello.jpg" alt="" loading="lazy" />
         <b className="mail-t">Te extrañamos, Camila</b>
-        <span>Hace tiempo que no pides tu Bowl Teriyaki. Tienes 15% de descuento en tu próximo pedido.</span>
+        <span>Hace tiempo que no pides tu Spaguetti Scarpariello. Tienes 15% de descuento en tu próximo pedido.</span>
         <div className="mail-cup"><small>Tu código</small><b>VUELVE15</b></div>
         <div className="mail-btn">Pedir ahora</div>
       </div>
@@ -158,7 +158,7 @@ export function AvisoSellos() {
     <Ventana titulo="Loyalty · Notificaciones">
       <div className="mk-h"><b>¿A quién le avisamos?</b></div>
       {S.map(([t, n], i) => <Dato key={t} k={<><span className={`rd${i === 2 ? " on" : ""}`} />{t}</>} v={n.toLocaleString("es-CL")} />)}
-      <div className="mail-cup" style={{ marginTop: 12 }}><small>Mensaje</small><b style={{ fontSize: 14, letterSpacing: 0 }}>Te extrañamos 🌱 Esta semana tu sello vale doble.</b></div>
+      <div className="mail-cup" style={{ marginTop: 12 }}><small>Mensaje</small><b style={{ fontSize: 14, letterSpacing: 0 }}>Te extrañamos 🍕 Esta semana tu sello vale doble.</b></div>
       <div className="mk-pie"><span>Llega a la tarjeta en su Wallet</span><span className="btn sm">Enviar a 138</span></div>
     </Ventana>
   );
@@ -193,7 +193,7 @@ export function Turno() {
 
 /* ---------------- inventario ---------------- */
 export function Stock() {
-  const S: [string, string, string, "ok" | "am" | "mal"][] = [["Pan brioche", "46 un", "Mín. 30", "ok"], ["Hamburguesa de lenteja", "12 un", "Mín. 20", "mal"], ["Palta", "3,2 kg", "Mín. 4 kg", "am"], ["Tofu", "8,5 kg", "Mín. 3 kg", "ok"], ["Papas", "12,1 kg", "Mín. 10 kg", "am"]];
+  const S: [string, string, string, "ok" | "am" | "mal"][] = [["Harina tipo 00", "46 kg", "Mín. 30 kg", "ok"], ["Mozzarella Fior di Latte", "12 kg", "Mín. 20 kg", "mal"], ["Tomate San Marzano", "3,2 kg", "Mín. 4 kg", "am"], ["Grana Padano", "8,5 kg", "Mín. 3 kg", "ok"], ["Albahaca", "1,1 kg", "Mín. 1 kg", "am"]];
   return (
     <Ventana titulo="Bodega · Insumos">
       <div className="mk-h"><b>Stock de hoy</b><small>Se descuenta con cada venta</small></div>
@@ -204,18 +204,18 @@ export function Stock() {
 }
 export function Receta() {
   return (
-    <Ventana titulo="Recetas · Burger Raíz">
-      <div className="kpis"><div className="kpi"><small>Precio de venta</small><b>$9.900</b></div><div className="kpi"><small>Costo</small><b>$2.870</b></div><div className="kpi"><small>Margen</small><b>71%</b><em>Sano</em></div></div>
-      <Dato k="Pan brioche" v="1 un" n="$420" /><Dato k="Hamburguesa de lenteja" v="1 un" n="$1.380" /><Dato k="Cebolla caramelizada" v="40 g" n="$190" /><Dato k="Alioli" v="30 g" n="$260" /><Dato k="Papas" v="200 g" n="$620" />
+    <Ventana titulo="Recetas · Diavola">
+      <div className="kpis"><div className="kpi"><small>Precio de venta</small><b>$16.300</b></div><div className="kpi"><small>Costo</small><b>$4.240</b></div><div className="kpi"><small>Margen</small><b>74%</b><em>Sano</em></div></div>
+      <Dato k="Bollo de masa" v="1 un" n="$620" /><Dato k="Tomate San Marzano" v="90 g" n="$540" /><Dato k="Mozzarella Fior di Latte" v="120 g" n="$1.560" /><Dato k="Salame picante" v="50 g" n="$1.150" /><Dato k="Grana Padano" v="10 g" n="$370" />
     </Ventana>
   );
 }
 export function Compra() {
   return (
     <Ventana titulo="Compras · Nueva">
-      <div className="mk-h"><b>Distribuidora Andes</b><Pill>Por recibir</Pill></div>
-      <Dato k="Hamburguesa de lenteja" v="40 un" n="$55.200" /><Dato k="Palta Hass" v="6 kg" n="$29.400" /><Dato k="Papas" v="20 kg" n="$24.000" />
-      <Dato k={<b style={{ color: "var(--ink)" }}>Total</b>} v="$108.600" />
+      <div className="mk-h"><b>Distribuidora Italia</b><Pill>Por recibir</Pill></div>
+      <Dato k="Mozzarella Fior di Latte" v="10 kg" n="$129.000" /><Dato k="Tomate San Marzano" v="12 kg" n="$57.600" /><Dato k="Harina tipo 00" v="25 kg" n="$31.250" />
+      <Dato k={<b style={{ color: "var(--ink)" }}>Total</b>} v="$217.850" />
     </Ventana>
   );
 }
@@ -236,7 +236,7 @@ export function Conciliacion() {
     <Ventana titulo="Finanzas · Conciliación bancaria">
       <div className="mk-h"><b>Cartola de noviembre</b><small>184 movimientos importados</small></div>
       <Dato k="Abono Transbank · 28 nov" v="$612.900" n={<Pill tono="ok">Conciliado</Pill>} />
-      <Dato k="Transferencia · Distribuidora Andes" v="−$108.600" n={<Pill tono="ok">Conciliado</Pill>} />
+      <Dato k="Transferencia · Distribuidora Italia" v="−$217.850" n={<Pill tono="ok">Conciliado</Pill>} />
       <Dato k="Pago arriendo · 30 nov" v="−$1.450.000" n={<Pill>Sugerido: Arriendo</Pill>} />
       <Dato k="Comisión mantención cuenta" v="−$8.900" n={<Pill tono="gr">Ignorado</Pill>} />
       <div className="mk-pie"><span>12 movimientos por revisar</span><span className="btn sm gh">Revisar</span></div>
@@ -256,10 +256,10 @@ export function Gastos() {
 export function TelApp() {
   return (
     <Tel className="tel-app">
-      <div className="ap-h"><span className="ap-lg">R</span><b>Raíz</b><span className="ap-pts">8 sellos</span></div>
-      <div className="ap-ban"><img src="/lp/poke.jpg" alt="" loading="lazy" /><div><small>Solo en la app</small><b>Poke del mes 2x1</b></div></div>
-      <div className="ap-cats"><span className="on">Para ti</span><span>Bowls</span><span>Burgers</span></div>
-      <div className="tv-g">{[["Bowl Teriyaki", "$9.490", "bowl"], ["Burger Raíz", "$9.900", "burger"]].map(([n, p, f]) => <div className="tv-c" key={n}><img src={`/lp/${f}.jpg`} alt="" loading="lazy" /><b>{n}</b><em>{p}</em></div>)}</div>
+      <div className="ap-h"><span className="ap-lg">A</span><b>Alleria</b><span className="ap-pts">8 sellos</span></div>
+      <div className="ap-ban"><img src="/lp/al-sofia.jpg" alt="" loading="lazy" /><div><small>Solo en la app</small><b>Pizza Sofía 2x1</b></div></div>
+      <div className="ap-cats"><span className="on">Para ti</span><span>Pizzas</span><span>Pastas</span></div>
+      <div className="tv-g">{[["Margherita Búfala", "$15.400", "al-bufala"], ["Diavola", "$16.300", "al-diavola"]].map(([n, p, f]) => <div className="tv-c" key={n}><img src={`/lp/${f}.jpg`} alt="" loading="lazy" /><b>{n}</b><em>{p}</em></div>)}</div>
       <div className="ap-tab"><span className="on">Inicio</span><span>Pedidos</span><span>Sellos</span><span>Perfil</span></div>
     </Tel>
   );
@@ -267,7 +267,7 @@ export function TelApp() {
 export function EscenaApp() {
   return (
     <div className="esc">
-      <TelBloqueo avisos={<><Aviso app="Raíz" t="Poke del mes 2x1 🥢" d="Solo hoy y solo en la app." ic="R" fondo="#2F5D3A" /><Aviso app="Raíz" t="Tu pedido va en camino" d="Llega en 12 minutos." ic="R" fondo="#2F5D3A" cuando="ayer" /></>} />
+      <TelBloqueo avisos={<><Aviso app="Alleria" t="Pizza Sofía 2x1 🍕" d="Solo hoy y solo en la app." ic="A" fondo="#E23B2E" /><Aviso app="Alleria" t="Tu pedido va en camino" d="Llega en 12 minutos." ic="A" fondo="#E23B2E" cuando="ayer" /></>} />
       <TelApp />
       <div className="flot" style={{ right: "5%", bottom: 80 }}><AppStats /></div>
     </div>

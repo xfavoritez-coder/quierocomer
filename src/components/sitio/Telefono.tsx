@@ -16,7 +16,7 @@ export function TelReal({ vistas, activa = 0, alt = "Carta digital real de un lo
   );
 }
 
-const TV: [string, string, string][] = [["Burger Raíz", "$9.900", "burger"], ["Nachos veganos", "$7.900", "tacos"], ["Gyozas de verduras", "$6.900", "gyozas"], ["Papas rústicas", "$4.900", "papas"]];
+const TV: [string, string, string][] = [["Margherita Búfala", "$15.400", "al-bufala"], ["Diavola", "$16.300", "al-diavola"], ["Gnocchi Sorrentina", "$17.800", "al-gnocchi"], ["Cannoli di Pistacho", "$9.900", "al-cannoli"]];
 
 export function TelTienda() {
   return (
@@ -24,14 +24,14 @@ export function TelTienda() {
       <div className="di" />
       <div className="sc">
         <div className="sb">9:41</div>
-        <div className="tv-hd"><b>Raíz Cocina Vegana</b><span>● Abierto</span></div>
+        <div className="tv-hd"><b>Alleria</b><span>● Abierto</span></div>
         <div className="tv-mode"><span className="on">Delivery · 35 min</span><span>Retiro · 15 min</span></div>
         <div className="tv-g">
           {TV.map(([n, p, f]) => (
             <div className="tv-c" key={n}><img src={`/lp/${f}.jpg`} alt="" loading="lazy" /><b>{n}</b><em>{p}</em></div>
           ))}
         </div>
-        <div className="tv-cart"><span>Ver pedido · 3</span><span>$24.700</span></div>
+        <div className="tv-cart"><span>Ver pedido · 3</span><span>$41.600</span></div>
       </div>
     </div>
   );

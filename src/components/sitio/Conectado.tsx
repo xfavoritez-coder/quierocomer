@@ -18,10 +18,10 @@ function Tarjeta({ i }: { i: number }) {
       <div className="cx cx-ped">
         <div className="cx-h"><b>Nuevo pedido</b><span className="cx-pill verde">Pagado</span></div>
         <div className="cx-sub">#1042 · Delivery · Camila R.</div>
-        <div className="cx-li"><span>2 × Burger Raíz</span><span>$19.800</span></div>
-        <div className="cx-li"><span>1 × Papas rústicas</span><span>$4.900</span></div>
+        <div className="cx-li"><span>2 × Diavola</span><span>$32.600</span></div>
+        <div className="cx-li"><span>1 × Cannoli di Pistacho</span><span>$9.900</span></div>
         <div className="cx-li"><span>Envío</span><span>$1.990</span></div>
-        <div className="cx-li tot"><span>Total · Webpay</span><span>$26.690</span></div>
+        <div className="cx-li tot"><span>Total · Webpay</span><span>$44.490</span></div>
       </div>
     );
     case 1: return (
@@ -35,17 +35,17 @@ function Tarjeta({ i }: { i: number }) {
     case 2: return (
       <div className="cx cx-kds">
         <div className="cx-h"><b>Cocina · #1042</b><span className="cx-t">00:02</span></div>
-        <div className="cx-k"><b>2</b> Burger Raíz</div>
-        <div className="cx-k"><b>1</b> Papas rústicas <small>Mayo casera</small></div>
+        <div className="cx-k"><b>2</b> Diavola</div>
+        <div className="cx-k"><b>1</b> Cannoli di Pistacho <small>Para llevar</small></div>
         <div className="cx-btn">Marcar listo</div>
       </div>
     );
     case 3: return (
       <div className="cx">
         <div className="cx-h"><b>Bodega</b><span className="cx-sub">Descontado por receta</span></div>
-        <div className="cx-row"><span>Pan brioche</span><span className="cx-st"><s>48</s> 46 un</span></div>
-        <div className="cx-row"><span>Hamburguesa de lenteja</span><span className="cx-st"><s>32</s> 30 un</span></div>
-        <div className="cx-row"><span>Papas</span><span className="cx-st"><s>12,4</s> 12,1 kg</span></div>
+        <div className="cx-row"><span>Bollo de masa</span><span className="cx-st"><s>48</s> 46 un</span></div>
+        <div className="cx-row"><span>Mozzarella Fior di Latte</span><span className="cx-st"><s>12,4</s> 12,2 kg</span></div>
+        <div className="cx-row"><span>Salame picante</span><span className="cx-st"><s>3,1</s> 3,0 kg</span></div>
       </div>
     );
     case 4: return (

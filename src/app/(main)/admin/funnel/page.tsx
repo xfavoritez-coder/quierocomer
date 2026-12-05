@@ -109,6 +109,12 @@ function diffStr(from: string | null, to: string | null) {
   return `${h}h${m > 0 ? ` ${m}m` : ""}`;
 }
 
+/** Celular chileno guardado con 9 dígitos (912345678) → con código país (56912345678). */
+function telIntl(t: string) {
+  const d = t.replace(/\D/g, "");
+  return d.length === 9 && d.startsWith("9") ? "56" + d : d;
+}
+
 export default function FunnelPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [visits, setVisits] = useState<Visit[]>([]);
@@ -400,12 +406,12 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
             )}
             {lead.whatsapp && (
               <a
-                href={`https://wa.me/${lead.whatsapp}?text=${encodeURIComponent(`Hola ${(lead.ownerName || "").split(" ")[0] || ""}! Te habla Jaime de QuieroComer. Vi que creaste tu página de ${lead.localName || "tu restaurante"} con nosotros. ¿Qué te pareció? ¿Tienes alguna duda?`)}`}
+                href={`https://wa.me/${telIntl(lead.whatsapp)}?text=${encodeURIComponent(`Hola ${(lead.ownerName || "").split(" ")[0] || ""}! Te habla Jaime de QuieroComer. Vi que creaste tu página de ${lead.localName || "tu restaurante"} con nosotros. ¿Qué te pareció? ¿Tienes alguna duda?`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{ fontSize: 12, color: "#22c55e", marginTop: 2, display: "block", textDecoration: "none" }}
               >
-                +{lead.whatsapp} ↗
+                +{telIntl(lead.whatsapp)} ↗
               </a>
             )}
           </div>

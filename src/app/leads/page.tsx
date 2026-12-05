@@ -284,7 +284,7 @@ function LeadPanel({ lead, onClose, onUpdate }: {
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
               <span style={{ fontSize: 15, color: "#C9BBA0" }}>📱 {lead.whatsapp}</span>
               <a href={`tel:${lead.whatsapp}`} style={actionBtnStyle("#60a5fa")}>Llamar</a>
-              <a href={`https://wa.me/${lead.whatsapp.replace(/\D/g, "")}?text=${waMsg}`} target="_blank" rel="noreferrer" style={actionBtnStyle("#25d366")}>WhatsApp</a>
+              <a href={`https://wa.me/${((d) => d.length === 9 && d.startsWith("9") ? "56" + d : d)(lead.whatsapp.replace(/\D/g, ""))}?text=${waMsg}`} target="_blank" rel="noreferrer" style={actionBtnStyle("#25d366")}>WhatsApp</a>
             </div>
           )}
           <div style={{ fontSize: 14, color: "#C9BBA0", marginBottom: 4 }}>

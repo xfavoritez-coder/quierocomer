@@ -1,5 +1,5 @@
 // Contenido de cada página de producto. Solo funciones que existen hoy en el panel; los datos de las
-// interfaces son de un local de ejemplo («Raíz Cocina Vegana»).
+// interfaces son de un local de ejemplo («Alleria», cliente real de QuieroComer).
 import { PLANES_POS, PLANES_TIENDA } from "../datos";
 import { PosPestanas } from "../Interactivos";
 import type { Producto } from "./Plantilla";
@@ -211,7 +211,7 @@ export const FIDELIZACION: Producto = {
   destacados: [
     { t: "Vive en su Wallet.", d: "Sin app que descargar. La tarjeta queda junto a sus tarjetas del banco.", media: <TelWallet /> },
     { t: "Un escaneo, un sello.", d: "Tu equipo escanea el QR de la tarjeta y suma el sello.", media: <Escanear /> },
-    { t: "Les avisa cuando están cerca.", d: "Un aviso en la pantalla de bloqueo cuando pasan por tu local.", media: <Tel className="tel-lock"><div className="lk-t"><small>sábado 5 de diciembre</small><b>13:02</b></div><div className="lk-av"><Aviso app="Raíz Cocina Vegana" t="Estás cerca de Raíz 👋" d="Pasa por tu sello de hoy." ic="R" fondo="#2F5D3A" /></div></Tel> },
+    { t: "Les avisa cuando están cerca.", d: "Un aviso en la pantalla de bloqueo cuando pasan por tu local.", media: <Tel className="tel-lock"><div className="lk-t"><small>sábado 5 de diciembre</small><b>13:02</b></div><div className="lk-av"><Aviso app="Alleria" t="Estás cerca de Alleria 👋" d="Pasa por tu sello de hoy." ic="A" fondo="#E23B2E" /></div></Tel> },
     { t: "El café de siempre.", d: "Los clientes frecuentes son los que sostienen tu local.", media: <Foto src="cafe" alt="Café servido" />, tipo: "foto" },
     { t: "Sabes quiénes son.", d: "Miembros, sellos y premios canjeados.", media: <MiembrosMini />, tipo: "mock" },
   ],
@@ -512,7 +512,7 @@ export const APP: Producto = {
   destacadosTitulo: "Tu propia app. Tus propios clientes.",
   destacados: [
     { t: "Con tu nombre en la tienda.", d: "App Store y Google Play, con tu marca.", media: <TelApp /> },
-    { t: "Avisos al celular.", d: "Notificaciones a quienes tienen tu app.", media: <Tel className="tel-lock"><div className="lk-t"><small>sábado 5 de diciembre</small><b>13:02</b></div><div className="lk-av"><Aviso app="Raíz" t="Poke del mes 2x1 🥢" d="Solo hoy y solo en la app." ic="R" fondo="#2F5D3A" /></div></Tel> },
+    { t: "Avisos al celular.", d: "Notificaciones a quienes tienen tu app.", media: <Tel className="tel-lock"><div className="lk-t"><small>sábado 5 de diciembre</small><b>13:02</b></div><div className="lk-av"><Aviso app="Alleria" t="Pizza Sofía 2x1 🍕" d="Solo hoy y solo en la app." ic="A" fondo="#E23B2E" /></div></Tel> },
     { t: "Sabes cómo le va.", d: "Descargas, pedidos por la app y avisos.", media: <AppStats />, tipo: "mock" },
     { t: "Clientes que piden directo.", d: "Sin pasar por una app de delivery.", media: <Foto src="comen" alt="Personas comiendo" />, tipo: "foto" },
   ],

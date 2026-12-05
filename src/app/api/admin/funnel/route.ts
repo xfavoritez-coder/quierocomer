@@ -124,7 +124,7 @@ export async function GET(req: NextRequest) {
         : null;
       // Only show if after activation (i.e. the owner has logged in post-activation)
       const ownerLoginAfterActivation =
-        ownerLastLoginAt && l.activatedAt && ownerLastLoginAt > new Date(l.activatedAt)
+        ownerLastLoginAt && l.activatedAt && ownerLastLoginAt >= new Date(l.activatedAt)
           ? ownerLastLoginAt
           : null;
       const emailVerificado = l.convertedToOwnerId

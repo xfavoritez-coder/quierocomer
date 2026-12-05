@@ -91,9 +91,9 @@ export default function ModalPrueba() {
             <div className="mtop"><img src="/lp/logo.png" alt="" width={34} height={34} /><span className="badge">7 días gratis</span></div>
             <h2 id="m-t">Prueba QuieroComer con tu local</h2>
             <p className="sub">Déjanos tus datos y te abrimos tu panel con todo activado.</p>
-            <label className="fld"><span>Nombre del local</span><input ref={primero} name="local" autoComplete="organization" placeholder="Ej: Raíz Cocina Vegana" /></label>
+            <label className="fld"><span>Nombre del local</span><input ref={primero} name="local" autoComplete="organization" placeholder="Ej: Alleria" /></label>
             <label className="fld"><span>Tu nombre</span><input name="nombre" autoComplete="name" placeholder="Nombre y apellido" /></label>
-            <label className="fld"><span>Celular</span><div className="tel"><em>🇨🇱 +56</em><input name="tel" inputMode="tel" autoComplete="tel-national" placeholder="9 1234 5678" /></div></label>
+            <label className="fld"><span>Celular</span><div className="tel"><em><svg className="flag" viewBox="0 0 30 20" aria-label="Chile" role="img"><rect width="30" height="20" fill="#fff" /><rect y="10" width="30" height="10" fill="#D52B1E" /><rect width="10" height="10" fill="#0039A6" /><path d="M5 2.2l.9 2.8h2.9L6.5 6.7l.9 2.8L5 7.8 2.6 9.5l.9-2.8L1.2 5h2.9z" fill="#fff" /></svg>+56</em><input name="tel" inputMode="tel" autoComplete="tel-national" placeholder="9 1234 5678" /></div></label>
             <label className="fld"><span>Correo</span><input name="email" type="email" autoComplete="email" placeholder="tu@correo.cl" /></label>
             {error && <div className="err" role="alert">{error}</div>}
             <button className="btn full" disabled={enviando}>{enviando ? "Creando tu panel…" : "Empezar mi prueba gratis"}</button>

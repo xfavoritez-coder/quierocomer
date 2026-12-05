@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
 import crypto from "crypto";
@@ -212,6 +213,9 @@ export async function POST(req: NextRequest) {
         city: city || undefined,
       },
     });
+    // La página del local (/<slug> y /qr/<slug>) se cachea 1 hora: si alguien entró a esa URL antes de que existiera,
+    // quedaba guardado el 404. Se invalida al crear el local.
+    try { revalidatePath(`/${restaurant.slug}`); revalidatePath(`/qr/${restaurant.slug}`); } catch {}
 
     // Generar URL de confirmación (auto-login)
     const confirmUrl = buildAutoLoginUrl(BASE_URL, owner.id);

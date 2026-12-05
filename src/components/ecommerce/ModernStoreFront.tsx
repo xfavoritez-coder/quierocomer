@@ -604,7 +604,11 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
             {tenant.logoUrl ? (
               <img src={tenant.logoUrl} alt={tenant.name} className="w-auto object-contain" style={{ height: 48 }} />
             ) : (
-              <span className={`font-black text-xl ${headerDark ? "text-white" : "text-gray-900"}`}>{tenant.name}</span>
+              <span className="flex items-center gap-2.5 min-w-0">
+                {/* Sin logo: inicial del local en un círculo con el color de la tienda. */}
+                <span className="grid place-items-center rounded-full text-white font-black shrink-0" style={{ width: 36, height: 36, fontSize: 16, background: primaryColor || "#E23B2E", boxShadow: headerDark ? "0 0 0 2px rgba(255,255,255,.25)" : "0 1px 3px rgba(0,0,0,.12)" }}>{(tenant.name || "?").trim().charAt(0).toUpperCase()}</span>
+                <span className={`font-black text-xl truncate ${headerDark ? "text-white" : "text-gray-900"}`}>{tenant.name}</span>
+              </span>
             )}
           </a>
           <div className="flex items-center gap-1">
@@ -627,7 +631,11 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
             {tenant.logoUrl ? (
               <img src={tenant.logoUrl} alt={tenant.name} className="w-auto object-contain" style={{ height: 44 }} />
             ) : (
-              <span className={`font-black text-lg ${headerDark ? "text-white" : "text-gray-900"}`}>{tenant.name}</span>
+              <span className="flex items-center gap-2.5 min-w-0">
+                {/* Sin logo: inicial del local en un círculo con el color de la tienda. */}
+                <span className="grid place-items-center rounded-full text-white font-black shrink-0" style={{ width: 34, height: 34, fontSize: 15, background: primaryColor || "#E23B2E", boxShadow: headerDark ? "0 0 0 2px rgba(255,255,255,.25)" : "0 1px 3px rgba(0,0,0,.12)" }}>{(tenant.name || "?").trim().charAt(0).toUpperCase()}</span>
+                <span className={`font-black text-lg truncate ${headerDark ? "text-white" : "text-gray-900"}`}>{tenant.name}</span>
+              </span>
             )}
           </a>
 
@@ -1688,7 +1696,8 @@ function LocalesMap({ googleMapsKey, siblings, tenant, primaryColor }: {
   }, [allPolygons.length]);
 
   useEffect(() => {
-    if (!mapReady || !containerRef.current || !hasAnything) return;
+    // Sin ubicación ni zonas configuradas igual se muestra el mapa, centrado en Santiago (defaultCenter).
+    if (!mapReady || !containerRef.current) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const G = (window as any).google?.maps;
     if (!G) return;
@@ -1788,9 +1797,9 @@ function LocalesMap({ googleMapsKey, siblings, tenant, primaryColor }: {
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
 
-  if (!hasAnything) return null;
-
   const wrapperRef = useRef<HTMLDivElement>(null);
+  if (!hasAnything && !googleMapsKey) return null;
+
   return (
     <div ref={wrapperRef} className="relative mb-5">
       <div ref={containerRef} className={`overflow-hidden shadow-sm bg-gray-200 ${isFullscreen ? "h-full w-full" : "rounded-xl h-[300px] sm:h-[400px]"}`}>

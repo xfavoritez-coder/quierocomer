@@ -693,3 +693,7 @@ html[data-lnav] .qs .nav:not(.open):not(.mega-on){transform:translateY(-101%)}
  .qs .mm{grid-template-columns:minmax(0,1fr);border-radius:24px}.qs .mm-f{min-height:190px}.qs .mm-c{padding:24px 22px 24px}.qs .mm-c h2{font-size:24px}
 }
 .qs .wal{margin:-18px 0 0 auto}
+/* marca Alleria en las interfaces de ejemplo */
+.qs .st-top img.lg{object-fit:cover;background:#fff;padding:0}
+.qs .mail-av,.qs .ap-lg{background:#E23B2E}
+.qs .tel em{display:inline-flex;align-items:center;gap:7px}.qs .flag{width:21px;height:14px;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.08);flex:none}
