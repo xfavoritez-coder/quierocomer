@@ -2,6 +2,8 @@
 // Vive en Bodega.descuentoVentaAuto (por bodega: si la comparten varios locales, vale para
 // todos). Por defecto APAGADO. Se lee y escribe con SQL crudo para que, mientras no corra
 // la migración app_unificada_09_descuento_venta.sql, nada se rompa: se lee como apagado.
+// La columna NO está en schema.prisma a propósito (si estuviera, cualquier consulta de Bodega
+// fallaría antes de migrar). Al encenderlo por primera vez se crea sola.
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
@@ -31,11 +33,19 @@ export async function leerDescuentoAuto(bodegaId: string): Promise<{ activo: boo
     return { activo: rows[0]?.v === true, disponible: true };
   } catch (e) {
     if (!faltaColumnaDescuento(e)) console.error("[bodega/descuentoConfig] lectura", String(e).slice(0, 300));
-    return { activo: false, disponible: !faltaColumnaDescuento(e) };
+    // Si falta la columna, se crea sola al encenderlo (guardarDescuentoAuto).
+    return { activo: false, disponible: true };
   }
 }
 
 /** Guarda el interruptor. Lanza si falla (p. ej. falta la migración). */
 export async function guardarDescuentoAuto(bodegaId: string, activo: boolean): Promise<void> {
-  await prisma.$executeRaw`UPDATE "Bodega" SET "descuentoVentaAuto" = ${activo} WHERE "id" = ${bodegaId}`;
+  try {
+    await prisma.$executeRaw`UPDATE "Bodega" SET "descuentoVentaAuto" = ${activo} WHERE "id" = ${bodegaId}`;
+  } catch (e) {
+    if (!faltaColumnaDescuento(e)) throw e;
+    // Primera vez: aplica la migración app_unificada_09 (aditiva, idempotente) y reintenta.
+    await prisma.$executeRawUnsafe(`ALTER TABLE "Bodega" ADD COLUMN IF NOT EXISTS "descuentoVentaAuto" BOOLEAN NOT NULL DEFAULT false`);
+    await prisma.$executeRaw`UPDATE "Bodega" SET "descuentoVentaAuto" = ${activo} WHERE "id" = ${bodegaId}`;
+  }
 }
