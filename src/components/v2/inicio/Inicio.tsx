@@ -324,7 +324,9 @@ export default function InicioV2() {
   const faltan = Object.values(ini.pasos).filter((v) => !v).length;
   const canales = (hoy.channels || []).filter((c) => c.sales > 0).map((c) => [CANAL[c.name] || c.name, c.sales] as [string, number]).sort((x, y) => y[1] - x[1]);
   const top = (hoy.products || []).slice(0, 5).map((p) => [p.name, p.qty] as [string, number]);
-  const attBox = (
+  // Con varias sucursales (vista «Todas»), al lado del gráfico van las ventas por sucursal;
+  // con una sola, lo que requiere atención.
+  const attBox = porSuc ? <PorSucursal filas={porSuc} nombres={nombres} corto={P.corto} vs={P.cmp} cargando={cargando} compacto /> : (
     <Box title="Requiere tu atención" className="q-att">
       {att.length ? att.map(([c, t, href, b]) => <div key={t} className="q-ar"><i style={{ background: c }} /><span>{t}</span><a className="q-btn q-ghost q-sm" href={href}>{b}</a></div>)
         : <div className="q-ar"><i style={{ background: "#16a34a" }} /><span>Todo en orden por ahora</span></div>}
@@ -342,7 +344,6 @@ export default function InicioV2() {
           {PERIODOS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={periodo === k} className={periodo === k ? "on" : ""} onClick={() => setPeriodo(k)}>{l}</button>)}
         </div>
         {sinVentasHoy && !cargando && <span className="q-per-n">Aún no hay ventas hoy · <button type="button" onClick={() => setPeriodo("ayer")}>Ver ayer</button></span>}
-        <a className="q-per-r" href={`/panel/analytics${P.rep ? `?periodo=${P.rep}` : ""}`}>Ver estadísticas completas <ChevronRight /></a>
       </div>
       <div className={cargando ? "q-dim" : undefined}>
       <Kpis items={[
@@ -365,7 +366,6 @@ export default function InicioV2() {
         <Box title="Ventas por canal">{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
         <Box title={`Lo más vendido ${P.corto}`}>{top.length ? <Top rows={top} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
       </div>
-      {porSuc && <PorSucursal filas={porSuc} nombres={nombres} corto={P.corto} vs={P.cmp} cargando={cargando} />}
       {rid && !ids && rest?.ecommerceEnabled && (
         <Box title={`Tiempos de entrega por hora${periodo === "ayer" ? " · ayer" : periodo === "semana" ? " · hoy" : ""}`}>
           <div style={{ padding: "0 18px 16px" }}>
@@ -380,13 +380,13 @@ export default function InicioV2() {
 }
 
 /** Vista «Todas»: cuánto vendió cada sucursal en el período, con su comparación. */
-function PorSucursal({ filas, nombres, corto, vs, cargando }: { filas: Suc[]; nombres: Record<string, string>; corto: string; vs: string; cargando: boolean }) {
+function PorSucursal({ filas, nombres, corto, vs, cargando, compacto }: { filas: Suc[]; nombres: Record<string, string>; corto: string; vs: string; cargando: boolean; compacto?: boolean }) {
   const fs = [...filas].sort((a, b) => b.ventas - a.ventas);
   const total = fs.reduce((n, x) => n + x.ventas, 0);
   const m = Math.max(1, ...fs.map((x) => x.ventas));
   return (
-    <Box title={`Ventas por sucursal · ${corto}`} className={cargando ? "q-dim" : undefined}>
-      <div className="q-suc">
+    <Box title={`Ventas por sucursal ${corto}`} className={cargando ? "q-dim" : undefined}>
+      <div className={`q-suc${compacto ? " q-succ" : ""}`}>
         {fs.map((x) => {
           const d = x.antes != null ? pct(x.ventas, x.antes) : null;
           return (
@@ -435,6 +435,7 @@ export function Styles() {
     .q-tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q-tp b{font-variant-numeric:tabular-nums}
     .q-suc{padding:0 18px 12px}.q-suc>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 120px;align-items:center;gap:14px;padding:10px 0;border-top:1px solid #F3F1EC}.q-suc>div:first-child{border-top:0}
     .q-suc-n b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q-suc-n small{display:block;font-size:12px;color:var(--ink3)}
+    .q-succ>div{grid-template-columns:minmax(0,1fr) auto;row-gap:7px;column-gap:12px}.q-succ .q-tr{grid-column:1/-1;grid-row:2;display:block!important}.q-succ .q-suc-v{grid-column:2;grid-row:1}
     .q-suc-v{text-align:right}.q-suc-v b{display:block;font-size:14px;font-variant-numeric:tabular-nums}.q-suc-v small{font-size:12px;font-weight:600;color:var(--ink3)}.q-suc-v .q-up{color:#16a34a}.q-suc-v .q-dn{color:#DC2626}
     .q-eb2{font-size:13px;font-weight:700;color:var(--ink2);margin:18px 2px 8px}
     .q-lnk{display:grid;gap:8px;padding:0 18px 16px}.q-lnkr{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));padding:0}
