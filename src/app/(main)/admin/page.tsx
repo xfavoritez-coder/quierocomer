@@ -26,9 +26,10 @@ interface EcomData {
     pickupCount: number; deliveryCount: number;
   };
   byRestaurant: { id: string; name: string; orders: number; revenue: number }[];
-  ventaTotalPorLocal: { id: string; name: string; orders: number; revenue: number }[];
   topDishes: { name: string; qty: number; revenue: number; local?: string }[];
 }
+
+type VentaLocal = { id: string; name: string; orders: number; revenue: number };
 
 interface BillingRow {
   id: string; name: string; plan: string; subscriptionStatus: string;
@@ -84,13 +85,14 @@ function BarList({ items }: { items: { label: string; value: number; sub?: strin
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {items.map((item, i) => (
         <div key={i}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 5 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: item.sub ? 1 : 5 }}>
             <span style={{ fontFamily: F, fontSize: "0.82rem", color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{item.label}</span>
             <span style={{ display: "flex", alignItems: "baseline", gap: 8, flexShrink: 0 }}>
               <span style={{ fontFamily: F, fontSize: "0.82rem", color: GOLD, fontWeight: 700 }}>{item.value}</span>
               {item.value2 && <span style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", fontWeight: 600 }}>{item.value2}</span>}
             </span>
           </div>
+          {item.sub && <div style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", marginBottom: 5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.sub}</div>}
           <div style={{ height: 5, borderRadius: 3, background: "var(--adm-card-border)", overflow: "hidden" }}>
             <div style={{ width: `${Math.min((item.value / max) * 100, 100)}%`, height: "100%", borderRadius: 3, background: i === 0 ? GOLD : `rgba(244,166,35,${Math.max(0.2, 0.7 - i * 0.06)})` }} />
           </div>
@@ -232,6 +234,7 @@ export default function AdminDashboard() {
   const [data, setData] = useState<DashData | null>(null);
   const [billing, setBilling] = useState<BillingData | null>(null);
   const [ecom, setEcom] = useState<EcomData | null>(null);
+  const [ventaLocal, setVentaLocal] = useState<VentaLocal[] | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Calcula fecha inicio del período en hora Chile (igual que el dashboard API)
@@ -274,6 +277,13 @@ export default function AdminDashboard() {
         .then(r => r.json())
         .then(d => { if (!d.error) setEcom(d); })
         .catch(() => {});
+
+      // Venta total por local: aparte (es lo más pesado) → no bloquea el dashboard.
+      setVentaLocal(null);
+      fetch(`/api/admin/ventas-por-local?${ecomParams}`)
+        .then(r => r.json())
+        .then(d => { if (!d.error && Array.isArray(d.ventaTotalPorLocal)) setVentaLocal(d.ventaTotalPorLocal); else setVentaLocal([]); })
+        .catch(() => setVentaLocal([]));
     }
   }, [sessionLoading, isSuper, filterRestaurant, selectedRestaurantId, period, customFrom, customTo]);
 
@@ -388,21 +398,28 @@ export default function AdminDashboard() {
             }))} />
           </div>
         )}
-        {ecom && ecom.ventaTotalPorLocal && ecom.ventaTotalPorLocal.length > 0 && (
+        {isSuper && (
           <div style={card}>
             <h3 style={sectionTitle}>💰 Venta total por local</h3>
-            <BarList items={ecom.ventaTotalPorLocal.slice(0, 12).map((r, i) => ({
-              label: `${i + 1}. ${r.name}`,
-              value: r.orders,
-              value2: fmtMoney(r.revenue),
-            }))} />
+            {ventaLocal === null ? (
+              <p style={{ fontFamily: F, fontSize: "0.8rem", color: "var(--adm-text3)", textAlign: "center", padding: "20px 0" }}>Calculando ventas por local…</p>
+            ) : ventaLocal.length === 0 ? (
+              <p style={{ fontFamily: F, fontSize: "0.8rem", color: "var(--adm-text3)", textAlign: "center", padding: "20px 0" }}>Sin ventas en el período.</p>
+            ) : (
+              <BarList items={ventaLocal.slice(0, 12).map((r, i) => ({
+                label: `${i + 1}. ${r.name}`,
+                value: r.orders,
+                value2: fmtMoney(r.revenue),
+              }))} />
+            )}
           </div>
         )}
         {ecom && ecom.topDishes.length > 0 && (
           <div style={card}>
             <h3 style={sectionTitle}>🍽️ Top platos vendidos</h3>
             <BarList items={ecom.topDishes.slice(0, 8).map(d => ({
-              label: d.local ? `${d.name} (${d.local})` : d.name,
+              label: d.name,
+              sub: d.local ? `(${d.local})` : undefined,
               value: d.qty,
               value2: fmtMoney(d.revenue),
             }))} />
