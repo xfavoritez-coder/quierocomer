@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { Ajuste } from "./Interactivos";
 import { TelTienda } from "./Telefono";
+import { TarjetaSellos } from "./producto/Piezas";
 
 const P: [string, string, string, string][] = [
   ["Burger Raíz", "Hamburguesa de lentejas, cebolla caramelizada y alioli.", "$9.900", "burger"],
@@ -71,11 +72,7 @@ export function VolverVitrina() {
           <div className="vv-act"><span>Recuperación automática · encuesta y cupón de 15%</span><span className="btn sm">Activada</span></div>
         </div>
       </div>
-      <div className="wal" aria-label="Tarjeta de sellos en Wallet">
-        <div className="wal-h"><span className="wal-lg">R</span><b>Raíz Cocina Vegana</b></div>
-        <div className="wal-s">{Array.from({ length: 10 }, (_, k) => <i key={k} className={k < 8 ? "on" : ""} />)}</div>
-        <div className="wal-f"><span><small>Sellos</small><b>8 de 10</b></span><span><small>Premio</small><b>Postre de regalo</b></span></div>
-      </div>
+      <div className="wal"><TarjetaSellos sellos={8} qr={false} /></div>
     </div>
   );
 }

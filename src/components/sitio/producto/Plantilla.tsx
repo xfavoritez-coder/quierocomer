@@ -8,6 +8,7 @@ import { Cierre } from "../Pie";
 import { Revelar } from "../Interactivos";
 import { clp, WHATSAPP_URL, type IconoId, type Plan } from "../datos";
 import Carrusel from "./Carrusel";
+import BarraProducto from "./BarraProducto";
 import { PRODUCTOS_PAGINA } from "./indice";
 
 export type Destacado = { t: string; d: string; media: React.ReactNode; tipo?: "foto" | "mock" | "captura" };
@@ -105,13 +106,7 @@ export default function Plantilla({ p }: { p: Producto }) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <Revelar />
 
-      <div className={`lnav${p.oscuro ? " dk" : ""}`}>
-        <div className="w lnav-in">
-          <b>{p.nombre}</b>
-          <nav aria-label={`Secciones de ${p.nombre}`}><a href="#destacado">Destacado</a><a href="#funciones">Funciones</a><a href="#precio">Precio</a><a href="#preguntas">Preguntas</a></nav>
-          <a className="btn sm" href="#prueba-gratis" data-trial>Prueba gratis</a>
-        </div>
-      </div>
+      <BarraProducto nombre={p.nombre} oscuro={p.oscuro} />
 
       <section className={`pp-hero${p.oscuro ? " dkz" : ""}`} aria-labelledby="pp-t">
         <div className="w c">

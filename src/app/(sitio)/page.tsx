@@ -1,3 +1,4 @@
+import Modulos from "@/components/sitio/Modulos";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
@@ -22,21 +23,7 @@ export const metadata: Metadata = {
 
 const LOGOS = ["Hand Roll", "Horus Vegan", "Juana la Brava", "Alleria Pizza", "El Menú de la Esquina", "Guffsushi Nikkei", "La Oveja Negra", "Entre Pisco y Pebre", "Cuartel 50"];
 
-const PILARES: [id: string, t: string, d: string][] = [
-  ["pos", "Gestiona tu restaurante", "Punto de venta, mesas, cocina, inventario y reportes."],
-  ["tienda", "Vende sin intermediarios", "Tu tienda online y pedidos por WhatsApp, sin comisión."],
-  ["carta", "Transforma tu carta", "Una carta QR con fotos, idiomas y sugerencias que venden."],
-  ["vuelvan", "Haz que tus clientes vuelvan", "Tarjeta de sellos, segmentos y cupones automáticos."],
-];
 
-const MAS: [t: string, d: string][] = [
-  ["Inventario y bodega", "Stock por insumo, recetas con su costo y margen, compras, proveedores y mermas."],
-  ["Finanzas y conciliación bancaria", "Flujo de caja, gastos por categoría y el cruce de tus ventas con lo que llega al banco."],
-  ["App propia", "Tu app con tu marca en App Store y Google Play, con notificaciones para tus clientes."],
-  ["Pedidos por WhatsApp", "Tu carta lista para que te pidan por chat, sin anotar a mano."],
-  ["Apps de delivery", "Los pedidos de Uber Eats, PedidosYa y Rappi entran directo a tu punto de venta."],
-  ["Boletas electrónicas", "Boletas y facturas válidas ante el SII desde la misma venta."],
-];
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -74,24 +61,13 @@ export default function Inicio() {
         <div className="w"><p>Locales que ya venden con QuieroComer</p></div>
         <div className="mq">
           <div className="mq-t">
-            {[...LOGOS, ...LOGOS].map((n, i) => (
+            {/* 4 vueltas de logos y se desplaza la mitad: el carrusel nunca deja espacio en blanco, ni en pantallas anchas. */}
+            {[...LOGOS, ...LOGOS, ...LOGOS, ...LOGOS].map((n, i) => (
               <div className="lgc" key={i} aria-hidden={i >= LOGOS.length || undefined}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/lp/lg${(i % LOGOS.length) + 1}.png`} alt={i < LOGOS.length ? n : ""} width={44} height={44} loading="lazy" />
                 <span>{n}</span>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Ecosistema: los cuatro pilares */}
-      <section className="sec eco" aria-labelledby="eco-t">
-        <div className="w">
-          <h2 id="eco-t" className="h2 eco-h" data-rv>Todo lo que necesitas para hacer crecer tu restaurante.</h2>
-          <div className="pil" data-rv>
-            {PILARES.map(([id, t, d], i) => (
-              <a key={id} href={`#${id}`} className="pil-i"><span className="pil-n">0{i + 1}</span><b>{t}</b><span>{d}</span></a>
             ))}
           </div>
         </div>
@@ -193,9 +169,7 @@ export default function Inicio() {
         <div className="w">
           <h2 id="mod-t" className="h2" data-rv>Y suma lo que necesites.</h2>
           <p className="lead" style={{ maxWidth: 620, marginTop: 16 }} data-rv>Todo vive en el mismo panel. Activas un módulo y se conecta con lo que ya tienes.</p>
-          <div className="mas" data-rv>
-            {MAS.map(([t, d]) => <div key={t}><b>{t}</b><span>{d}</span></div>)}
-          </div>
+          <div data-rv><Modulos /></div>
         </div>
       </section>
 

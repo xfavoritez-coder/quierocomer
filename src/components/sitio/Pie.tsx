@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PRODUCTOS, WHATSAPP_URL, WHATSAPP_VISIBLE } from "./datos";
+import { PRODUCTOS, WHATSAPP_URL } from "./datos";
 
 /** Cierre comercial (antes del footer) y footer del sitio. */
 export function Cierre() {
@@ -25,7 +25,6 @@ export default function Pie() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <Link className="brand" href="/"><img src="/lp/logo.png" alt="" width={22} height={22} />QuieroComer</Link>
           <p>Software para restaurantes, hecho en Chile por gente que tiene restaurantes.</p>
-          <a className="pie-wa" href={WHATSAPP_URL} target="_blank" rel="noopener">WhatsApp {WHATSAPP_VISIBLE}</a>
         </div>
         <div><b>Productos</b>{PRODUCTOS.slice(0, 6).map((p) => <Link key={p.id} href={p.href}>{p.nombre}</Link>)}</div>
         <div><b>Más módulos</b>{PRODUCTOS.slice(6).map((p) => <Link key={p.id} href={p.href}>{p.nombre}</Link>)}<Link href="/#sucursales">Multisucursal</Link></div>

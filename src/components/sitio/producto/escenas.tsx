@@ -4,7 +4,7 @@
 import { TelReal, TelTienda } from "../Telefono";
 import { Ajuste } from "../Interactivos";
 import { TiendaVitrina, VolverVitrina, SucursalesVitrina } from "../Vitrinas";
-import { Aviso, Captura, Dato, Pill, Tel, Ventana } from "./Piezas";
+import { Aviso, Captura, Dato, Pill, TarjetaSellos, Tel, Ventana } from "./Piezas";
 
 /* ---------------- carta digital ---------------- */
 export function EscenaCarta() {
@@ -78,14 +78,7 @@ export function EscenaPos({ children }: { children: React.ReactNode }) {
 
 /* ---------------- fidelización ---------------- */
 export function Pase({ sellos = 8, className = "" }: { sellos?: number; className?: string }) {
-  return (
-    <div className={`pase ${className}`}>
-      <div className="pase-h"><span className="pase-lg">R</span><b>Raíz Cocina Vegana</b><small>SELLOS<br /><b>{sellos}/10</b></small></div>
-      <div className="pase-s">{Array.from({ length: 10 }, (_, k) => <i key={k} className={k < sellos ? "on" : ""} />)}</div>
-      <div className="pase-f"><span><small>MIEMBRO</small><b>Camila Rojas</b></span><span><small>PREMIO</small><b>Postre de regalo</b></span></div>
-      <div className="pase-qr" aria-hidden="true">{Array.from({ length: 49 }, (_, k) => <i key={k} className={(k * 7 + (k % 5)) % 3 ? "" : "on"} />)}</div>
-    </div>
-  );
+  return <TarjetaSellos sellos={sellos} className={className} />;
 }
 export function TelWallet() {
   return (
