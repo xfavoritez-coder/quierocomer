@@ -173,6 +173,14 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const [couponLabel, setCouponLabel] = useState<string | null>(null)
   const [couponErr, setCouponErr] = useState<string | null>(null)
   const [couponBusy, setCouponBusy] = useState(false)
+  // Pedido programado: el cliente dice a qué hora lo quiere. Se guarda y el cron lo libera
+  // (POS + cocina) en "hora objetivo − tiempo del local", igual que el ecommerce.
+  type SlotDay = { ymd: string; label: string; slots: { iso: string; label: string }[] }
+  const [scheduleOn, setScheduleOn] = useState(false)
+  const [slotDays, setSlotDays] = useState<SlotDay[]>([])
+  const [slotsLoading, setSlotsLoading] = useState(false)
+  const [scheduleDay, setScheduleDay] = useState('')   // ymd elegido
+  const [scheduleIso, setScheduleIso] = useState('')   // slot iso elegido
   const [modProduct, setModProduct] = useState<StoreProduct | null>(null)
   const [editComment, setEditComment] = useState<string | null>(null)
   const [accomNote, setAccomNote] = useState('')
@@ -286,6 +294,8 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
 
   // Puede verse el campo de cupón: delivery/retiro (no mesa, no venta rápida anónima).
   const canUseCoupon = !isMesa && saleType !== 'QUICK'
+  // Se puede programar: delivery/retiro (no mesa ni venta rápida).
+  const canSchedule = !isMesa && saleType !== 'QUICK'
   // Dueño del cupón para la carta compartida: si este local vende la carta de otra marca
   // con atribución al dueño, el cupón (p. ej. un VUELVE-* de esa marca) se valida contra
   // ese dueño además de contra este local.
@@ -334,6 +344,30 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const removeCoupon = () => { setCouponCode(''); setCouponMeta(null); setCouponLabel(null); setCouponErr(null) }
   // Si el tipo pasa a uno sin cupón (venta rápida / mesa), se descarta el cupón.
   useEffect(() => { if (!canUseCoupon && (couponCode || couponMeta)) removeCoupon() }, [canUseCoupon]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Si el tipo deja de permitir programar, se apaga la programación.
+  useEffect(() => { if (!canSchedule && scheduleOn) { setScheduleOn(false); setScheduleIso(''); setScheduleDay('') } }, [canSchedule]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Carga las franjas disponibles (modo staff) cuando se activa programar; el tipo de
+  // entrega cambia el tiempo estimado, así que se recarga al cambiarlo.
+  useEffect(() => {
+    if (!scheduleOn || !canSchedule) return
+    setSlotsLoading(true)
+    const type = saleType === 'DELIVERY' ? 'DELIVERY' : 'PICKUP'
+    fetch(`/api/ecommerce/schedule-slots?restaurantId=${restaurantId}&type=${type}&staff=1`, { cache: 'no-store' })
+      .then(r => r.json())
+      .then((d) => {
+        const days: SlotDay[] = Array.isArray(d?.days) ? d.days : []
+        setSlotDays(days)
+        // Mantener la selección si sigue válida; si no, elegir el primer día con slots.
+        setScheduleDay(prev => (prev && days.some(x => x.ymd === prev)) ? prev : (days[0]?.ymd || ''))
+        setScheduleIso(prev => {
+          const dayList = days.find(x => x.ymd === (days.some(y => y.ymd === scheduleDay) ? scheduleDay : days[0]?.ymd))
+          return (prev && dayList?.slots.some(s => s.iso === prev)) ? prev : ''
+        })
+      })
+      .catch(() => setSlotDays([]))
+      .finally(() => setSlotsLoading(false))
+  }, [scheduleOn, saleType, canSchedule, restaurantId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Product quantity map for badges
   const qtyMap = useMemo(() => {
@@ -419,6 +453,8 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
           // (límites + conversión de recuperación), y recalcula el descuento.
           // couponRestaurantId = dueño de la carta compartida, para aceptar cupones de esa marca.
           ...(canUseCoupon && couponCode ? { couponCode, ...(couponSharedOwner ? { couponRestaurantId: couponSharedOwner } : {}) } : {}),
+          // Pedido programado: el servidor lo guarda en espera y el cron lo libera a su hora.
+          ...(canSchedule && scheduleOn && scheduleIso ? { scheduledFor: scheduleIso } : {}),
           deliveryFee: fee,
           notes: accomNote || null,
           posNative: true,
@@ -465,6 +501,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
     // Antes se tomaba con $0 silencioso cuando la dirección salía imprecisa.
     : (saleType === 'DELIVERY' && deliveryLoading) ? 'Calculando envío…'
     : (saleType === 'DELIVERY' && !deliveryOk && manualFee.trim() === '') ? 'Ingresa el cobro de envío'
+    : (canSchedule && scheduleOn && !scheduleIso) ? 'Elige la hora programada'
     : null
   const canSubmit = !validationMsg && !sending
 
@@ -670,6 +707,60 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
         />
       )}
 
+      {/* Programar pedido (delivery/retiro): el cliente dice a qué hora lo quiere y el
+          pedido entra a cocina/POS solo a su hora (hora objetivo − tiempo del local). */}
+      {canSchedule && cart.length > 0 && (
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <label style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: 'var(--ink-3)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              Programar para después
+            </label>
+            <button onClick={() => { const next = !scheduleOn; setScheduleOn(next); if (!next) { setScheduleIso(''); setScheduleDay('') } }} role="switch" aria-checked={scheduleOn} aria-label="Programar pedido"
+              style={{ flexShrink: 0, width: 46, height: 26, borderRadius: 999, border: 'none', cursor: 'pointer', background: scheduleOn ? AMBER : 'var(--line-strong, var(--line))', position: 'relative', transition: 'background .2s' }}>
+              <span style={{ position: 'absolute', top: 3, left: scheduleOn ? 23 : 3, width: 20, height: 20, borderRadius: '50%', background: '#fff', transition: 'left .2s', boxShadow: '0 1px 3px rgba(0,0,0,.3)' }} />
+            </button>
+          </div>
+          {scheduleOn && (
+            <div style={{ marginTop: 10 }}>
+              {slotsLoading ? (
+                <div style={{ fontFamily: F, fontSize: 13, color: 'var(--ink-3)' }}>Cargando horarios…</div>
+              ) : slotDays.length === 0 ? (
+                <div style={{ fontFamily: F, fontSize: 12.5, color: '#ef4444' }}>No hay horarios disponibles para programar (revisa el horario del local).</div>
+              ) : (
+                <>
+                  {/* Día */}
+                  <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4 }}>
+                    {slotDays.map(d => {
+                      const active = scheduleDay === d.ymd
+                      return (
+                        <button key={d.ymd} onClick={() => { setScheduleDay(d.ymd); setScheduleIso('') }}
+                          style={{ flexShrink: 0, padding: '7px 12px', borderRadius: 999, border: `1.5px solid ${active ? AMBER : 'var(--line)'}`, background: active ? `${AMBER}12` : 'var(--surface)', color: active ? AMBER : 'var(--ink-2)', fontFamily: F, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                          {d.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {/* Hora */}
+                  <select value={scheduleIso} onChange={e => setScheduleIso(e.target.value)}
+                    style={{ width: '100%', marginTop: 8, padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${scheduleIso ? AMBER : 'var(--line)'}`, background: 'var(--surface)', color: 'var(--ink)', fontFamily: F, fontSize: 14, outline: 'none', boxSizing: 'border-box', cursor: 'pointer' }}>
+                    <option value="">Elige la hora…</option>
+                    {(slotDays.find(d => d.ymd === scheduleDay)?.slots || []).map(s => (
+                      <option key={s.iso} value={s.iso}>{s.label}</option>
+                    ))}
+                  </select>
+                  {scheduleIso && (
+                    <div style={{ fontFamily: F, fontSize: 11.5, color: 'var(--ink-3)', marginTop: 6 }}>
+                      Entra a cocina y al POS automáticamente antes de esa hora (según el tiempo de {saleType === 'DELIVERY' ? 'delivery' : 'retiro'}).
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Descuento (todos los tipos) */}
       {!isMesa && cart.length > 0 && (
         <div>
@@ -849,7 +940,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
             }}
           >
             {isMesa && !sending && <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>}
-            {sending ? 'Enviando...' : isMesa ? 'Enviar a cocina' : 'Tomar pedido'}
+            {sending ? 'Enviando...' : isMesa ? 'Enviar a cocina' : (canSchedule && scheduleOn && scheduleIso) ? 'Programar pedido' : 'Tomar pedido'}
           </button>
           {validationMsg && !sending && (
             <p style={{ fontFamily: F, fontSize: 12, color: '#ef4444', textAlign: 'center', marginTop: 6, marginBottom: 0 }}>{validationMsg}</p>

@@ -13,6 +13,10 @@ export async function GET(req: NextRequest) {
   const restaurantId = req.nextUrl.searchParams.get("restaurantId") || "";
   const slug = req.nextUrl.searchParams.get("slug") || "";
   const type = req.nextUrl.searchParams.get("type") === "DELIVERY" ? "DELIVERY" : "PICKUP";
+  // Modo staff: el tomador del POS puede programar aunque el local NO tenga habilitada la
+  // programación para clientes, y con una ventana mínima de 7 días. Solo son franjas de
+  // horario (nada sensible), así que no requiere más que indicar staff=1.
+  const staff = req.nextUrl.searchParams.get("staff") === "1";
   if (!restaurantId && !slug) return NextResponse.json({ error: "restaurante requerido" }, { status: 400 });
 
   const sel = { ecommerceStoreConfig: true, ecommerceHours: true, cartaAccentColor: true } as const;
@@ -22,12 +26,13 @@ export async function GET(req: NextRequest) {
   if (!r) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
 
   const store = parseStoreConfig(r.ecommerceStoreConfig, { accent: r.cartaAccentColor });
-  if (!store.scheduledOrdersEnabled) {
+  if (!store.scheduledOrdersEnabled && !staff) {
     return NextResponse.json({ enabled: false, days: [] });
   }
   const hours = parseHours(r.ecommerceHours);
   const estimatedMinutes = parseWaitMinutes(type === "DELIVERY" ? store.waitTimeDelivery : store.waitTimePickup);
-  const days = generateSlots({ hours, maxDaysAhead: store.scheduleMaxDaysAhead, estimatedMinutes });
+  const maxDaysAhead = staff ? Math.max(store.scheduleMaxDaysAhead, 7) : store.scheduleMaxDaysAhead;
+  const days = generateSlots({ hours, maxDaysAhead, estimatedMinutes });
 
-  return NextResponse.json({ enabled: true, maxDaysAhead: store.scheduleMaxDaysAhead, estimatedMinutes, days });
+  return NextResponse.json({ enabled: true, maxDaysAhead, estimatedMinutes, days });
 }

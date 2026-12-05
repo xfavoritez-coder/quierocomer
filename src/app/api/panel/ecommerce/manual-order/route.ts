@@ -6,7 +6,8 @@ import { mirrorOnlineOrderToCentro } from "@/lib/ecommerce/centroMirror";
 import { normalizePhoneCL } from "@/lib/ecommerce/phoneCL";
 import { nextOrderNumber } from "@/lib/ecommerce/orderNumber";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
-import { parseWaitMinutes } from "@/lib/ecommerce/scheduling";
+import { parseWaitMinutes, validateScheduledFor } from "@/lib/ecommerce/scheduling";
+import { parseHours } from "@/lib/ecommerce/hours";
 import { parseCoupons, validateCoupon, computeDiscount } from "@/lib/ecommerce/coupons";
 import { isRecoveryCouponCode, validateRecoveryCoupon } from "@/lib/ecommerce/recoveryCoupon";
 import { registerCouponUse } from "@/lib/ecommerce/couponUse";
@@ -52,12 +53,12 @@ export async function POST(req: NextRequest) {
     const {
       restaurantId, customerName, customerPhone, orderType, deliveryAddress, deliveryAddressParts,
       deliveryLat, deliveryLng, items, notes, paymentMethod, discount, deliveryFee, sendToPos, posNative, tableLabel, covers, garzon,
-      cashPaysWith, cashExact, couponCode, couponRestaurantId,
+      cashPaysWith, cashExact, couponCode, couponRestaurantId, scheduledFor,
     } = body as {
       restaurantId?: string; customerName?: string; customerPhone?: string; orderType?: string;
       deliveryAddress?: string; deliveryAddressParts?: Record<string, string> | null; deliveryLat?: number; deliveryLng?: number; items?: ManualItem[];
       notes?: string; paymentMethod?: string; discount?: number; deliveryFee?: number; sendToPos?: boolean; posNative?: boolean; tableLabel?: string; covers?: number; garzon?: string;
-      cashPaysWith?: number | null; cashExact?: boolean; couponCode?: string; couponRestaurantId?: string;
+      cashPaysWith?: number | null; cashExact?: boolean; couponCode?: string; couponRestaurantId?: string; scheduledFor?: string;
     };
 
     // Venta rápida: no requiere nombre del cliente; el nombre es un correlativo
@@ -87,7 +88,7 @@ export async function POST(req: NextRequest) {
     //  - Flujo clásico: el cliente pide `sendToPos` y el local NO es POS nativo.
     //  - Modo híbrido Toteat (flag por local): el POS nativo (tomador) TAMBIÉN manda a
     //    Toteat los pedidos NO dine-in (los dine-in se cierran aparte, al pagar).
-    const restCfg = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { centroPedidosConfig: true, ecommerceStoreConfig: true, ecommerceCoupons: true } });
+    const restCfg = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { centroPedidosConfig: true, ecommerceStoreConfig: true, ecommerceCoupons: true, ecommerceHours: true } });
     const centroCfg = (restCfg?.centroPedidosConfig && typeof restCfg.centroPedidosConfig === "object" && !Array.isArray(restCfg.centroPedidosConfig)) ? (restCfg.centroPedidosConfig as Record<string, unknown>) : {};
     const posSendToToteat = centroCfg.posSendToToteat === true;
     const dispatchToToteat = (!!sendToPos && !posNative) || (!!posNative && posSendToToteat && !isDineIn);
@@ -107,9 +108,22 @@ export async function POST(req: NextRequest) {
     // Tiempo prometido al cliente (solo delivery/retiro; venta rápida y mesa no aplican):
     // el waitTime vigente en la config del local al momento de tomar el pedido.
     const storeCfgMO = parseStoreConfig(restCfg?.ecommerceStoreConfig);
-    const promisedMinutes = (!isDineIn && !isQuick)
-      ? parseWaitMinutes(isDelivery ? storeCfgMO.waitTimeDelivery : storeCfgMO.waitTimePickup)
-      : null;
+    const estimatedMinutesMO = parseWaitMinutes(isDelivery ? storeCfgMO.waitTimeDelivery : storeCfgMO.waitTimePickup);
+    const promisedMinutes = (!isDineIn && !isQuick) ? estimatedMinutesMO : null;
+
+    // Pedido programado tomado por el cajero: el cliente dijo a qué hora lo quiere. Se
+    // guarda scheduledFor y el pedido NO entra a cocina/POS ahora: el cron lo libera en
+    // "hora objetivo − tiempo del local" (igual que los del ecommerce). Solo delivery/
+    // retiro; mesa y venta rápida no se programan. Modo staff: se permite aunque el local
+    // no tenga habilitada la programación para clientes, y hasta 7 días como mínimo.
+    let scheduledDate: Date | null = null;
+    const wantsSchedule = !isDineIn && !isQuick && typeof scheduledFor === "string" && scheduledFor.trim().length > 0;
+    if (wantsSchedule) {
+      const maxDays = Math.max(storeCfgMO.scheduleMaxDaysAhead, 7);
+      const v = validateScheduledFor({ iso: scheduledFor!.trim(), hours: parseHours(restCfg?.ecommerceHours), maxDaysAhead: maxDays, estimatedMinutes: estimatedMinutesMO });
+      if (!v.ok) return NextResponse.json({ error: v.error || "Hora programada inválida" }, { status: 400 });
+      scheduledDate = v.date!;
+    }
 
     // Venta rápida: si el cajero escribió un nombre (opción "Pedir nombre en venta
     // rápida"), se respeta; si no, nombre = correlativo diario "Venta rápida #N"
@@ -268,22 +282,30 @@ export async function POST(req: NextRequest) {
         status: "ACCEPTED",
         statusHistory: [{ status: "ACCEPTED", ts: new Date().toISOString() }],
         promisedMinutes,
+        // Programado: queda en espera; el cron lo libera a su hora. scheduledReleasedAt
+        // nulo = aún no entró a cocina/POS.
+        ...(scheduledDate ? { scheduledFor: scheduledDate } : {}),
       },
     });
 
-    // Despacho a Toteat: flujo clásico (no nativo) o modo híbrido (nativo + flag).
+    // Despacho a Toteat + espejo al Centro: SOLO si NO es programado. Un pedido
+    // programado se queda en espera (sin PosOrder, sin comanda) hasta que el cron lo
+    // libere a su hora — ahí recién se despacha, se espeja y se imprime.
     let pos: { ok: boolean; message: string; skipped?: boolean } | null = null;
-    if (dispatchToToteat) pos = await dispatchOrderToPos(order.id, { channel: "manual" }).catch((e) => ({ ok: false, message: String(e) }));
-    // Espeja el pedido al Centro de pedidos (PosOrder). Normalmente solo cuando el
-    // local NO gestiona por POS; con posNative se fuerza (el POS nativo no envía a
-    // Toteat, así que el PosOrder debe crearse acá para verse en el board y chips).
-    // Se AWAITea (antes era void fire-and-forget): en serverless, al enviar la
-    // respuesta la función se congela y la promesa pendiente se mataba a mitad →
-    // a veces no se creaba el PosOrder y la mesa salía vacía aunque la comanda
-    // se imprimiera. Awaiteando garantiza que el PosOrder exista antes de responder.
-    await mirrorOnlineOrderToCentro(order.id, "manual", { force: !!posNative }).catch((e) => {
-      console.error("[ecommerce/manual-order] mirror falló", order.id, e);
-    });
+    if (!scheduledDate) {
+      // Despacho a Toteat: flujo clásico (no nativo) o modo híbrido (nativo + flag).
+      if (dispatchToToteat) pos = await dispatchOrderToPos(order.id, { channel: "manual" }).catch((e) => ({ ok: false, message: String(e) }));
+      // Espeja el pedido al Centro de pedidos (PosOrder). Normalmente solo cuando el
+      // local NO gestiona por POS; con posNative se fuerza (el POS nativo no envía a
+      // Toteat, así que el PosOrder debe crearse acá para verse en el board y chips).
+      // Se AWAITea (antes era void fire-and-forget): en serverless, al enviar la
+      // respuesta la función se congela y la promesa pendiente se mataba a mitad →
+      // a veces no se creaba el PosOrder y la mesa salía vacía aunque la comanda
+      // se imprimiera. Awaiteando garantiza que el PosOrder exista antes de responder.
+      await mirrorOnlineOrderToCentro(order.id, "manual", { force: !!posNative }).catch((e) => {
+        console.error("[ecommerce/manual-order] mirror falló", order.id, e);
+      });
+    }
 
     // Canje del cupón: el pedido del tomador es offline (por pagar), así que el uso se
     // registra al crearlo — igual que el checkout offline. Esto marca EcommerceCouponUse
@@ -305,7 +327,7 @@ export async function POST(req: NextRequest) {
     // motorista sepa el vuelto (se muestra en su app vía payment_method_label). Solo
     // aplica a pedidos en efectivo con dato (paga con N o justo).
     const paysWith = Number(cashPaysWith);
-    if (paymentMethod === "efectivo" && (cashExact === true || (Number.isFinite(paysWith) && paysWith > 0))) {
+    if (!scheduledDate && paymentMethod === "efectivo" && (cashExact === true || (Number.isFinite(paysWith) && paysWith > 0))) {
       const change = Number.isFinite(paysWith) && paysWith > total ? Math.round(paysWith - total) : 0;
       const cashPayment = { paysWith: Number.isFinite(paysWith) && paysWith > 0 ? Math.round(paysWith) : null, exact: cashExact === true, change };
       try {
@@ -320,7 +342,7 @@ export async function POST(req: NextRequest) {
       } catch (e) { console.error("[manual-order] cashPayment", order.id, e); }
     }
 
-    return NextResponse.json({ ok: true, orderId: order.id, orderNumber, displayName: effectiveName, isQuick, pos });
+    return NextResponse.json({ ok: true, orderId: order.id, orderNumber, displayName: effectiveName, isQuick, pos, scheduled: !!scheduledDate, scheduledFor: scheduledDate ? scheduledDate.toISOString() : null });
   } catch (e) {
     // Log con el código Prisma/Postgres explícito para poder diagnosticar el 500
     // intermitente (deadlock P2034, timeout, etc.) desde los logs de Vercel.

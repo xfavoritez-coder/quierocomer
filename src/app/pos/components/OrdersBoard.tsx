@@ -1883,6 +1883,12 @@ export function DesktopDetailModal({ children, onClose }: { children: React.Reac
 export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersUpdate, refreshRef, onNewOrder, chargesEnabled = true, cashEnabled = true, paymentFromToteat = false, restaurantName, restaurantLogo, multiBrandPos = false, brandDirectory, barraNueva = false }: { barraNueva?: boolean; restaurantId: string; type: OrderType; allBranches?: BranchInfo[]; onOrdersUpdate?: (orders: PosOrderLite[]) => void; refreshRef?: React.MutableRefObject<() => void>; onNewOrder?: () => void; chargesEnabled?: boolean; cashEnabled?: boolean; paymentFromToteat?: boolean; restaurantName?: string; restaurantLogo?: string | null; multiBrandPos?: boolean; brandDirectory?: { id: string; name: string; branchName?: string | null; logoUrl?: string | null; faviconUrl?: string | null }[] }) {
   const isDesktop = useIsDesktop()
   const [orders, setOrders] = useState<PosOrderLite[]>([])
+  // Pedidos programados pendientes (aún no liberados a cocina/POS). Se muestran en una
+  // franja compacta arriba del board; el cron los suelta a su hora y pasan a las columnas.
+  type ScheduledLite = { id: string; customerName: string; customerPhone?: string | null; orderType: string; deliveryAddress?: string | null; total: number; scheduledFor: string; channel?: string | null; itemCount: number; _branchId?: string }
+  const [scheduledOrders, setScheduledOrders] = useState<ScheduledLite[]>([])
+  const [schedExpanded, setSchedExpanded] = useState(false)
+  const [releasingId, setReleasingId] = useState<string | null>(null)
   const [delifastEnabled, setDelifastEnabled] = useState(false)
   const [delifastAuthError, setDelifastAuthError] = useState(false)
   const [authAlertDismissed, setAuthAlertDismissed] = useState(false)
@@ -2181,16 +2187,46 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
     setLoading(false)
   }, [restaurantId, allBranches])
 
+  // Programados pendientes: se consultan aparte (viven como OnlineOrder, aún sin PosOrder).
+  const fetchScheduled = useCallback(async () => {
+    const branches = (allBranches && allBranches.length > 1) ? allBranches.map(b => b.id) : (restaurantId ? [restaurantId] : [])
+    if (!branches.length) return
+    try {
+      const results = await Promise.all(branches.map(bid =>
+        fetch(`/api/panel/ecommerce/scheduled?restaurantId=${bid}`, { cache: 'no-store' })
+          .then(r => r.ok ? r.json() : null)
+          .then(d => Array.isArray(d?.orders) ? (d.orders as ScheduledLite[]).map(o => ({ ...o, _branchId: bid })) : [])
+          .catch(() => [] as ScheduledLite[])
+      ))
+      setScheduledOrders(results.flat().sort((a, b) => new Date(a.scheduledFor).getTime() - new Date(b.scheduledFor).getTime()))
+    } catch { /* noop */ }
+  }, [restaurantId, allBranches])
+
+  // Soltar un programado AHORA (deja de esperar y entra a cocina/POS). Reusa el endpoint
+  // existente; luego refresca ambas listas.
+  const releaseScheduledNow = useCallback(async (o: ScheduledLite) => {
+    if (releasingId) return
+    setReleasingId(o.id)
+    try {
+      await fetch('/api/panel/ecommerce/release-scheduled', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restaurantId: o._branchId || restaurantId, id: o.id }),
+      })
+      await Promise.all([fetchScheduled(), fetchOrders()])
+    } catch { /* noop */ } finally { setReleasingId(null) }
+  }, [releasingId, restaurantId, fetchScheduled, fetchOrders])
+
   // Exponer fetchOrders al padre para que PrepAlertWatcher/DelifastCancelWatcher
   // puedan forzar un re-fetch inmediato.
   useEffect(() => {
-    if (refreshRef) refreshRef.current = fetchOrders
-  }, [refreshRef, fetchOrders])
+    if (refreshRef) refreshRef.current = () => { fetchOrders(); fetchScheduled() }
+  }, [refreshRef, fetchOrders, fetchScheduled])
 
   useEffect(() => {
     setLoading(true)
     fetchOrders()
-    timerRef.current = setInterval(fetchOrders, 15_000)
+    fetchScheduled()
+    timerRef.current = setInterval(() => { fetchOrders(); fetchScheduled() }, 15_000)
 
     // Realtime: re-fetch inmediato cuando cambia cualquier PosOrder del restaurante.
     const ids = allBranches && allBranches.length > 1 ? allBranches.map(b => b.id) : (restaurantId ? [restaurantId] : [])
@@ -2211,7 +2247,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       channels.forEach(ch => supabase.removeChannel(ch))
       document.removeEventListener('visibilitychange', onVis)
     }
-  }, [fetchOrders, restaurantId, allBranches])
+  }, [fetchOrders, fetchScheduled, restaurantId, allBranches])
 
   const list = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -2528,6 +2564,54 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
             </button>
           </div>
         )}
+
+        {/* Programados pendientes: franja compacta. Ya están tomados/comandados pero
+            entran a cocina/POS a su hora (el cron los suelta). Clic para ver/soltar. */}
+        {scheduledOrders.length > 0 && (() => {
+          const PURPLE = '#a855f7'
+          const fmtWhen = (iso: string) => {
+            const d = new Date(iso)
+            const hhmm = d.toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit' })
+            const dYmd = d.toLocaleDateString('en-CA', { timeZone: 'America/Santiago' })
+            const todayYmd = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' })
+            if (dYmd === todayYmd) return hhmm
+            const dia = d.toLocaleDateString('es-CL', { timeZone: 'America/Santiago', weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '')
+            return `${dia} ${hhmm}`
+          }
+          const next = scheduledOrders[0]
+          return (
+            <div style={{ maxWidth: isDesktop ? 560 : undefined, margin: isDesktop ? '0 auto 14px' : '0 0 14px', border: `1.5px solid ${PURPLE}55`, borderRadius: 12, background: `${PURPLE}0d`, overflow: 'hidden' }}>
+              <button onClick={() => setSchedExpanded(v => !v)}
+                style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'var(--sans)', textAlign: 'left' }}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={PURPLE} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <span style={{ fontSize: 13, fontWeight: 700, color: PURPLE }}>Programados · {scheduledOrders.length}</span>
+                {!schedExpanded && <span style={{ fontSize: 12, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>· próximo {fmtWhen(next.scheduledFor)}</span>}
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2.5" style={{ marginLeft: 'auto', flexShrink: 0, transform: schedExpanded ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              {schedExpanded && (
+                <div style={{ padding: '0 8px 8px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {scheduledOrders.map(o => {
+                    const deliv = o.orderType === 'DELIVERY'
+                    return (
+                      <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 9, background: 'var(--surface)', border: '1px solid var(--line)' }}>
+                        <span style={{ fontFamily: 'var(--mono)', fontSize: 12.5, fontWeight: 800, color: PURPLE, flexShrink: 0, minWidth: 54 }}>{fmtWhen(o.scheduledFor)}</span>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayName(o.customerName || 'Cliente')}</div>
+                          <div style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>{deliv ? '🛵 Delivery' : '🏠 Retiro'} · {o.itemCount} ítem{o.itemCount !== 1 ? 's' : ''} · ${Math.round(o.total).toLocaleString('es-CL')}</div>
+                        </div>
+                        <button onClick={() => releaseScheduledNow(o)} disabled={releasingId === o.id}
+                          title="Enviar a cocina ahora"
+                          style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '6px 10px', borderRadius: 8, border: `1.5px solid ${PURPLE}`, background: 'transparent', color: PURPLE, fontFamily: 'var(--sans)', fontSize: 12, fontWeight: 700, cursor: releasingId === o.id ? 'wait' : 'pointer', opacity: releasingId === o.id ? 0.6 : 1 }}>
+                          {releasingId === o.id ? '…' : 'Soltar ahora'}
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )
+        })()}
 
         {/* List */}
         {loading && orders.length === 0 ? (
