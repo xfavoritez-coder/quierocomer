@@ -28,7 +28,7 @@ function botonImportar(): HTMLElement | null {
 
 const DEMO: [string, string][] = [["Pizza Diavola", "$12.900"], ["Margarita", "$10.900"], ["Lasaña de la casa", "$11.500"], ["Tiramisú", "$5.900"]];
 
-export default function BienvenidaCarta({ rid, onDone }: { rid: string; onDone: (msg: string) => void }) {
+export default function BienvenidaCarta({ rid, ejemplo = false, onDone }: { rid: string; ejemplo?: boolean; onDone: (msg: string) => void }) {
   const [open, setOpen] = useState(true);
   const [sale, setSale] = useState(false);
   const [elegido, setElegido] = useState<"fotos" | "link" | null>(null);
@@ -102,7 +102,7 @@ export default function BienvenidaCarta({ rid, onDone }: { rid: string; onDone: 
             <>
               <div className="bc-k">Bienvenido a tu carta</div>
               <h2 id="bc-t">Trae tu carta en un par de minutos</h2>
-              <p className="bc-p">Sube fotos, un PDF o el link de tu carta. Leemos tus productos, precios y categorías por ti, sin tipear nada.</p>
+              <p className="bc-p">Sube fotos, un PDF o el link de tu carta. Leemos tus productos, precios y categorías por ti, sin tipear nada.{ejemplo && " Reemplaza la carta de ejemplo que te dejamos."}</p>
 
               <input ref={ref} type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => { setFiles(Array.from(e.target.files || []).slice(0, 15)); setModo("fotos"); setElegido("fotos"); }} />
 

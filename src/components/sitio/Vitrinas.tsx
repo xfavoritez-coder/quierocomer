@@ -48,7 +48,8 @@ const CLIENTES: [ini: string, nombre: string, patron: string, dias: number, colo
 ];
 
 /** «Clientes que necesitan volver»: segmentos, clientes en riesgo y la campaña. */
-export function VolverVitrina() {
+/** `tarjeta`: la tarjeta de sellos encima de la ventana (el home no la muestra). */
+export function VolverVitrina({ tarjeta = true }: { tarjeta?: boolean }) {
   return (
     <div className="vv">
       <div className="win">
@@ -72,7 +73,7 @@ export function VolverVitrina() {
           <div className="vv-act"><span>Recuperación automática · encuesta y cupón de 15%</span><span className="btn sm">Activada</span></div>
         </div>
       </div>
-      <div className="wal"><TarjetaSellos sellos={8} qr={false} /></div>
+      {tarjeta && <div className="wal"><TarjetaSellos sellos={8} qr={false} /></div>}
     </div>
   );
 }

@@ -41,6 +41,7 @@ const EJEMPLO: { categoria: string; productos: { nombre: string; precio: number;
   ] },
 ];
 
+// Si cambias los nombres de esta carta, actualiza src/lib/registro/cartaEjemploNombres.ts (la bienvenida de Mi carta los usa).
 /** Local de ejemplo para que el panel no parta vacío y se entienda cómo funciona: 5 productos en 3 categorías,
  *  con modificadores, un salón con 6 mesas y el equipo (Garzón 1, Garzón 2 y Cajero 1). Todo se puede editar o borrar. */
 export async function crearCartaEjemplo(restaurantId: string) {

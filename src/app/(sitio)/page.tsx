@@ -74,13 +74,13 @@ export default function Inicio() {
         </div>
       </section>
 
-      {/* Ecosistema: todo conectado en un solo punto */}
+      {/* Ecosistema: entra un pedido y todo se mueve solo */}
       <section className="sec dkz eco-sec" id="conectado" aria-labelledby="cnx-t">
         <div className="w">
           <div className="eco-head c" data-rv>
             <div className="k">Ecosistema</div>
-            <h2 id="cnx-t" className="h2 mx" style={{ marginTop: 10, maxWidth: 960 }}>Todo conectado en un solo punto.</h2>
-            <p className="lead mx">Caja, cocina, bodega, carta y clientes hablan entre sí. Un pedido entra y todo se mueve solo.</p>
+            <h2 id="cnx-t" className="h2 mx" style={{ marginTop: 10, maxWidth: 960 }}>Entra un pedido. Todo se mueve solo.</h2>
+            <p className="lead mx">Caja, cocina, bodega, carta y clientes hablan entre sí, sin que nadie pase datos de un lado a otro.</p>
           </div>
           <Ecosistema />
         </div>
@@ -145,7 +145,7 @@ export default function Inicio() {
             </div>
             <EnVivo cual="loyalty" className="izq" />
           </div>
-          <div data-rv><VolverVitrina /></div>
+          <div data-rv><VolverVitrina tarjeta={false} /></div>
         </div>
       </section>
 

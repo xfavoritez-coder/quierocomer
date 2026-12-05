@@ -440,6 +440,11 @@
  .qs .mas{grid-template-columns:minmax(0,1fr);margin-top:32px}
  .qs .ori-f{aspect-ratio:4/3}
  .qs .pq{grid-template-columns:minmax(0,1fr);gap:56px}
+ .qs .pq-l{margin-top:26px;border:0;border-radius:18px;background:#fff;box-shadow:0 0 0 1px var(--line),0 14px 34px -22px rgba(42,39,36,.35);overflow:hidden}
+ .qs .pq-l a{align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line);font-size:16px}.qs .pq-l a:last-child{border-bottom:0}
+ .qs .pq-l a b{margin-left:auto;font-weight:650;color:var(--aink);white-space:nowrap}
+ .qs .pq-l a:after{content:"";flex:none;width:7px;height:7px;border:solid #C9C3B8;border-width:1.8px 1.8px 0 0;transform:rotate(45deg)}
+ .qs .pq-a{flex-direction:column;align-items:stretch;gap:14px;margin-top:22px;text-align:center}.qs .pq-a .btn{justify-content:center}
  .qs .cta{padding:96px 0}.qs .upbtn{font-size:16px;padding:16px 22px 16px 26px}
  .qs .pie .cols{grid-template-columns:1fr 1fr;gap:28px 20px}.qs .pie-m{grid-column:1/-1}
  .qs .prices{grid-template-columns:minmax(0,1fr);gap:22px}

@@ -9,6 +9,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Empty, Field, Panel, Switch, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import ImportarCarta, { useImportar } from "@/components/v2/carta/ImportarCarta";
 import BienvenidaCarta, { bienvenidaEnUrl, bienvenidaVista } from "@/components/v2/carta/BienvenidaCarta";
+import { esSoloCartaEjemplo } from "@/lib/registro/cartaEjemploNombres";
 
 import CargaQC from "@/components/v2/CargaQC";
 type Canal = "menu" | "tienda" | "app" | "whatsapp" | "pos" | "uber" | "pedidosya";
@@ -180,12 +181,13 @@ export default function MiCartaV2() {
   const filtroActivo = estado !== "todos";
   const nuevo = () => abrir("nuevo");
   const imp = useImportar();
-  // Bienvenida: la primera vez que un local con la carta vacía entra acá (o con ?bienvenida=1). No se cruza
+  // Bienvenida: la primera vez que un local con la carta vacía (o solo con la de ejemplo del registro) entra acá (o con ?bienvenida=1). No se cruza
   // con el recorrido ni con el panel de importar.
   const [bienv, setBienv] = useState(false);
   useEffect(() => {
     if (!data || !rid || imp.open) return;
-    if (bienvenidaEnUrl() || (!data.productos.length && !bienvenidaVista(rid) && !document.querySelector(".qt"))) setBienv(true);
+    const sinCartaPropia = !data.productos.length || esSoloCartaEjemplo(data.productos.map((p) => p.name));
+    if (bienvenidaEnUrl() || (sinCartaPropia && !bienvenidaVista(rid) && !document.querySelector(".qt"))) setBienv(true);
   }, [data, rid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -200,7 +202,7 @@ export default function MiCartaV2() {
         <div className="q-hd-a"><Btn onClick={imp.abrir} className="q-dsk" data-imp-carta>Importar carta</Btn><Btn kind="pri" onClick={nuevo}><Plus /><span className="q-dsk">Nuevo producto</span><span className="q-mob">Nuevo</span></Btn></div>
       </div>
 
-      {bienv && rid && <BienvenidaCarta rid={rid} onDone={(m) => { flash(m); load(); }} />}
+      {bienv && rid && <BienvenidaCarta rid={rid} ejemplo={!!data && data.productos.length > 0} onDone={(m) => { flash(m); load(); }} />}
       <ImportarCarta open={imp.open} onClose={imp.cerrar} restaurantId={rid || null} productos={prods.length} onDone={(m) => { flash(m); load(); }} />
       {err ? <Box><Empty title="No pudimos cargar tu carta" text="Puede ser tu conexión. Tus datos están a salvo." action={<Btn kind="pri" onClick={load}>Reintentar</Btn>} /></Box> : !data ? <CargaQC enPagina /> : (<>
         <div className="q-fb">
