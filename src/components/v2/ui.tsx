@@ -94,6 +94,11 @@ export function Empty({ title, text, action }: { title: string; text?: string; a
   return <div className="q-empty"><b>{title}</b>{text && <p>{text}</p>}{action}</div>;
 }
 
+/** Carga dentro de una sección: circulito ámbar girando y un texto corto. `chico`: en línea, para paneles y listas. */
+export function Girando({ texto = "Cargando…", chico = false }: { texto?: string; chico?: boolean }) {
+  return <div className={`q-gir${chico ? " chico" : ""}`} role="status" aria-busy="true"><i aria-hidden="true" /><span>{texto}</span></div>;
+}
+
 export function Toast({ text }: { text: string | null }) {
   return text ? <div className="q-toast" role="status">{text}</div> : null;
 }
@@ -102,6 +107,12 @@ export function Toast({ text }: { text: string | null }) {
 export function V2Styles() { return <style>{CSS}</style>; }
 
 const CSS = `
+.q-gir{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:220px;padding:24px;color:var(--ink3);font-size:13.5px;font-weight:500}
+.q-gir i{width:30px;height:30px;border-radius:50%;border:3px solid #F1E6CF;border-top-color:#FEAC01;animation:qgir .75s linear infinite}
+.q-gir.chico{flex-direction:row;min-height:0;padding:14px 0;justify-content:flex-start;gap:10px}.q-gir.chico i{width:18px;height:18px;border-width:2.5px}
+@keyframes qgir{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.q-gir i{animation-duration:2s}}
+
 .q{--amber:#FEAC01;--amber-press:#EE9C00;--amber-ink:#A86E00;--amber-tint:#FFF1D1;--amber-tint2:#FFF8E8;--line:#ECEAE5;--pline:#E2DFD8;--hover:#F4F3F0;--ink:#17160F;--ink2:#4C4A44;--ink3:#6B675F;--mute:#9a968d;--dark:#57534E;--mono:'JetBrains Mono',ui-monospace,monospace;
  font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:14px}
 .q *{box-sizing:border-box}

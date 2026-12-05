@@ -14,7 +14,7 @@ import { useRouter } from "next/navigation";
 import { usePosSync, useOpenAccounts, useSessionSummary, flushAndVerify } from "@/lib/pos";
 import { usePosCash, toLegacyCashSession, type ServerCaja } from "@/lib/pos/cashApi";
 import { printCashClose, getBridgeUrl } from "@/lib/pos/bridge";
-import { Btn, V2Styles, fmt } from "@/components/v2/ui";
+import { Btn, V2Styles, fmt, Girando } from "@/components/v2/ui";
 import { Estilos, Modal, PillDif, conPuntos, diaSiNoHoy, hora, dia, metodo, quien, reciboGuardado, soloDigitos, useAviso, useDireccion, type CajaH, type Mov } from "./comun";
 import Historial from "./Historial";
 
@@ -243,7 +243,7 @@ function Hoy({ rid, sp, ir }: { rid: string; sp: URLSearchParams; ir: (p: Record
     avisar(r.ok ? "Enviado a la impresora de caja" : `No se pudo imprimir: ${r.error || "revisa el agente de impresión"}`);
   }
 
-  if (loading || !info) return <div className="cj-b2 cj-load">Cargando la caja…</div>;
+  if (loading || !info) return <Girando texto="Cargando la caja…" />;
 
   const cur = (step - 1) as 0 | 1 | 2 | 3;
   const pasos = (

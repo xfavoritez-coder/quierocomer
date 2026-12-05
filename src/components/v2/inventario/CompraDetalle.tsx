@@ -8,7 +8,7 @@
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Plus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
-import { Av, Btn, Field, Panel, Pill, Stats, Toast, fmt, initials, qty } from "@/components/v2/ui";
+import { Av, Btn, Field, Panel, Pill, Stats, Toast, fmt, initials, qty, Girando } from "@/components/v2/ui";
 import ComprasV2 from "@/components/v2/inventario/Compras";
 import { CompraStyles, DatosForm, FotoBox, METODO, cuerpoCompra, docLabel, metodoLabel, useProveedores, type DatosCompra } from "@/components/v2/inventario/CompraNueva";
 import { CATEGORIA_LABEL, CATEGORIA_ORDER, UNIDADES, UNIDAD_LABEL, UNIDAD_NOMBRE } from "@/lib/bodega/labels";
@@ -131,7 +131,7 @@ export default function CompraDetalleV2({ params }: { params: Promise<{ id: stri
       <div className="q-sec q-csum"><Stats items={[{ label: "Documento", value: doc }, { label: "Llegó", value: dia(c.fecha) }, { label: "Total", value: fmt(c.totalDeclarado) }]} /></div>
 
       <div className="q-sec"><h4>Lo que llegó <small className="q-sm">{lineas?.length || 0} {lineas?.length === 1 ? "insumo" : "insumos"}</small></h4>
-        {lineas === null ? <p className="q-note" style={{ margin: 0 }}>Cargando…</p> : !lineas.length && lineaSel !== "nueva" ? <p className="q-note" style={{ marginTop: 0 }}>Aún no agregas lo que llegó. Cada insumo suma su stock.</p> : null}
+        {lineas === null ? <Girando chico /> : !lineas.length && lineaSel !== "nueva" ? <p className="q-note" style={{ marginTop: 0 }}>Aún no agregas lo que llegó. Cada insumo suma su stock.</p> : null}
         {(lineas || []).map((l) => lineaSel === l.id ? (
           <LineaForm key={l.id} restaurantId={restaurantId!} compraId={id} linea={l} insumos={insumos} setInsumos={setInsumos}
             onDone={(msg, nl) => { setLineas((L) => (L || []).map((x) => (x.id === l.id ? nl! : x))); setSp({ linea: null }); say(msg); }}

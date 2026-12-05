@@ -1,21 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isSuperAdmin } from "@/lib/adminAuth";
-import { assertOwnership } from "@/lib/ecommerce/panelAuth";
+import { idsDe, puedeTodas } from "../reportes-v2/sucursales";
 import { cargarBase, estadoDe } from "./datos";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET /api/panel/clientes-v2?restaurantId=X[&fresh=1]
+/** GET /api/panel/clientes-v2?restaurantId=X (o ids=a,b,c: vista «Todas las sucursales»)[&fresh=1]
  *  SOLO LECTURA. Lista unificada de clientes (todos los canales) para Clientes del diseño nuevo.
  *  Devuelve { modulos, clientes, anonimos, totalAnonimos, stampGoal }. Filtros, orden y búsqueda se hacen en el panel. */
 export async function GET(req: NextRequest) {
-  const restaurantId = req.nextUrl.searchParams.get("restaurantId") || "";
-  if (!restaurantId) return NextResponse.json({ error: "Falta restaurantId" }, { status: 400 });
-  if (!isSuperAdmin(req) && !(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  const ids = idsDe(req.nextUrl.searchParams);
+  if (!ids.length) return NextResponse.json({ error: "Falta restaurantId" }, { status: 400 });
+  if (!(await puedeTodas(req, ids))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   try {
-    const base = await cargarBase(restaurantId, req.nextUrl.searchParams.get("fresh") === "1");
+    const base = await cargarBase(ids, req.nextUrl.searchParams.get("fresh") === "1");
     const now = Date.now();
     const clientes = base.grupos.map((x) => {
       const u = Math.max(x.pedidos[0]?.t || 0, x.lastSessionAt || 0, x.stampAt || 0, x.registeredAt || 0, x.enrolledAt || 0);

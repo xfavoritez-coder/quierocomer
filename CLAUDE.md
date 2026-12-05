@@ -18,3 +18,8 @@ Responde siempre en español (chile), incluido el razonamiento visible y los res
 
 Los commits se hacen con el autor del dueño del proyecto, igual que sus commits anteriores:
 `git config user.name "Jaime"` y `git config user.email "tuemail@gmail.com"` (configurar al inicio de cada sesión, antes del primer commit).
+
+# Publicar cambios
+
+Sube a main automáticamente cada cambio terminado (commit + push), sin esperar a que el dueño diga «sube».
+Excepciones: cuando el dueño diga «no subas», o cuando primero haya que mostrarle un prototipo visual para que lo apruebe.

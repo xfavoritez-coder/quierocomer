@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Clock, ChevronDown, FileText, Check } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { printCashClose } from "@/lib/pos/bridge";
-import { Btn, Panel, fmt } from "@/components/v2/ui";
+import { Btn, Panel, fmt, Girando } from "@/components/v2/ui";
 import { hoyCL, addD, addM, rangoTxt } from "@/components/v2/reportes/comun";
 import { Modal, PillDif, dia, hora, metodo, quien, reciboGuardado, useAviso, type CajaH } from "./comun";
 
@@ -101,7 +101,7 @@ export default function Historial({ rid, sp, ir }: { rid: string; sp: URLSearchP
         <div className="cj-k" style={{ "--c": "#dc2626" } as React.CSSProperties}><small>Diferencia total</small><b>{fmt(falto + sobro)}</b>{(falto || sobro) ? <em>{[falto ? `faltó ${(-falto).toLocaleString("es-CL")}` : "", sobro ? `sobró ${sobro.toLocaleString("es-CL")}` : ""].filter(Boolean).join(" · ")}</em> : null}</div>
       </div>
 
-      {!turnos ? <div className="cj-b2 cj-load">Cargando cierres…</div> : err ? <div className="cj-b2">No pudimos cargar el historial. <button className="cj-lnk" onClick={cargar}>Reintentar</button></div> : (
+      {!turnos ? <Girando texto="Cargando cierres…" /> : err ? <div className="cj-b2">No pudimos cargar el historial. <button className="cj-lnk" onClick={cargar}>Reintentar</button></div> : (
         <div className="cj-hl">
           {lista.map((t) => {
             const total = t.cajas.reduce((s, c) => s + (c.totalSales || 0), 0), op = abierto === t.id;

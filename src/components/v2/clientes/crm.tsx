@@ -78,8 +78,8 @@ export function Kpis({ items }: { items: { c: string; label: string; value: Reac
   );
 }
 
-export function Franja({ on, children, accion, onAccion }: { on: boolean; children: React.ReactNode; accion: string; onAccion: () => void }) {
-  return <div className={`cr-stat${on ? "" : " off"}`}><i /><span>{children}</span><button className="cr-lnk" onClick={onAccion}>{accion}</button></div>;
+export function Franja({ on, children, accion, onAccion }: { on: boolean; children: React.ReactNode; accion?: string; onAccion?: () => void }) {
+  return <div className={`cr-stat${on ? "" : " off"}`}><i /><span>{children}</span>{accion && onAccion && <button className="cr-lnk" onClick={onAccion}>{accion}</button>}</div>;
 }
 
 export function Seg<T extends string | number>({ value, options, onChange, cols }: { value: T; options: [T, string][]; onChange: (v: T) => void; cols?: number }) {

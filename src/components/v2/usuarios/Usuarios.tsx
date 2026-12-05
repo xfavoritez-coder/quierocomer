@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus, Search, ChevronRight, ChevronDown, Mail, Copy } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
-import { Box, Btn, Empty, Panel, Toast, V2Styles, initials } from "@/components/v2/ui";
+import { Box, Btn, Empty, Panel, Toast, V2Styles, initials, Girando } from "@/components/v2/ui";
 import { MENU_SECCIONES, POS_SECCIONES, PRESET, RESUMEN, ROL, rolDe, type Permisos, type RolId } from "./roles";
 
 type Persona = {
@@ -138,7 +138,7 @@ export default function Usuarios() {
       </div>
 
       {err && <Box className="pad"><p className="q-err" style={{ margin: 0 }}>{err}</p></Box>}
-      {!d && !err && <Box className="pad"><p style={{ margin: 0, color: "var(--ink3)" }}>Cargando tu equipo…</p></Box>}
+      {!d && !err && <Girando texto="Cargando tu equipo…" />}
       {d && !lista.length && <Empty title="No hay nadie con ese filtro" text="Prueba con otro rol o sucursal." />}
 
       {d && !!lista.length && <>

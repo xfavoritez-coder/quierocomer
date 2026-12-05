@@ -9,7 +9,7 @@ import { Plus, Search, Utensils, GripVertical, X, Download } from "lucide-react"
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
-import { Btn, Empty, Panel, Toast, V2Styles, fmt } from "@/components/v2/ui";
+import { Btn, Empty, Panel, Toast, V2Styles, fmt, Girando } from "@/components/v2/ui";
 import { Arrastrable, Buscador, Confirmar, EstilosComun, norm, useCarta, useUrl, type CartaCat, type CartaProd } from "./comun";
 
 import CargaQC from "@/components/v2/CargaQC";
@@ -339,7 +339,7 @@ function Traer({ rid, lista, onClose, onListo }: { rid: string; lista: Tpl[]; on
         {destino === "nuevo" && <div className="q-f" style={{ marginBottom: 0 }}><label>Nombre del modificador nuevo</label><input value={nuevo} placeholder="Ej: Salsas" onChange={(e) => setNuevo(e.target.value)} /></div>}
       </div>
       <div className="q-sec"><h4>Opciones de Toteat</h4>
-        {!items && <p className="mc-mut">Cargando tu catálogo de Toteat…</p>}
+        {!items && <Girando chico texto="Cargando tu catálogo de Toteat…" />}
         {items && !items.length && <p className="mc-mut">{motivo === "no-credentials" ? "Tu local no tiene Toteat conectado." : motivo === "toteat-error" ? "Toteat no respondió. Intenta de nuevo en un rato." : "No quedan modificadores por traer: todos los de tu Toteat ya están en algún modificador."}</p>}
         {!!items?.length && <>
           <div className="mc-srch mo-tsr"><Search /><input value={q} placeholder="Buscar en Toteat…" onChange={(e) => setQ(e.target.value)} /></div>

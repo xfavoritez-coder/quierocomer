@@ -9,10 +9,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, Download, Lock, Mail, MessageCircle, MoreHorizontal, Merge, Pencil, Phone, Search, SlidersHorizontal, Trash2, Undo2, X } from "lucide-react";
+import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { canAccess, maxVisibleClients } from "@/lib/plans";
-import { Box, Btn, Empty, Field, PageHead, Panel, Stats, Toast, V2Styles, fmt, initials } from "@/components/v2/ui";
+import { Box, Btn, Empty, Field, PageHead, Panel, Stats, Toast, V2Styles, fmt, initials, Girando } from "@/components/v2/ui";
 
 type Origen = "menu" | "cumple" | "tienda" | "ws" | "pos" | "loy" | "enc";
 type Estado = "activo" | "nuevo" | "riesgo" | "perdido";
@@ -137,6 +138,10 @@ export default function ClientesV2() {
   const { selectedRestaurantId: rid, restaurants } = useAdminSession();
   const { activePlan } = usePanelSession();
   const isDemo = !!(restaurants?.find((r) => r.id === rid) as { isDemo?: boolean } | undefined)?.isDemo;
+  // Vista «Todas las sucursales» o «Todas · {marca}»: los clientes de todas, unidos (ids=a,b,c).
+  const vista = useVistaSucursal();
+  const ids = vista.tipo !== "una" && vista.ids.length > 1 ? vista.ids : null;
+  const suc = ids ? `ids=${ids.join(",")}` : `restaurantId=${rid}`;
   const [sp, setSp] = useParams();
   const q = sp.get("q") || "";
   const estado = sp.get("estado") || "todos";
@@ -164,10 +169,11 @@ export default function ClientesV2() {
     if (isDemo) { setDatos(DEMO); return; }
     if (!rid) return;
     setErr(null);
-    fetch(`/api/panel/clientes-v2?restaurantId=${rid}${fresh ? "&fresh=1" : ""}`)
+    if (!fresh) setDatos(null);
+    fetch(`/api/panel/clientes-v2?${suc}${fresh ? "&fresh=1" : ""}`)
       .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || "Error"); setDatos({ modulos: [], clientes: [], anonimos: [], totalAnonimos: 0, ...d }); })
       .catch((e) => { setErr(e.message || "No se pudieron cargar los clientes"); setDatos({ modulos: [], clientes: [], anonimos: [], totalAnonimos: 0 }); });
-  }, [rid, isDemo]);
+  }, [rid, isDemo, suc]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setPag(1); }, [q, estado, origen, orden, dir]);
 
@@ -237,11 +243,11 @@ export default function ClientesV2() {
       <V2Styles /><ClStyles />
       <PageHead
         title="Clientes"
-        lead="Todos tus clientes de todos los canales, en un solo lugar."
+        lead={ids ? <>Los clientes de <b>{vista.tipo === "marca" ? `Todas · ${vista.marca}` : "todas tus sucursales"}</b> ({ids.length}), de todos los canales.</> : "Todos tus clientes de todos los canales, en un solo lugar."}
         actions={<Btn onClick={exportar} title={canExport ? "Descargar en CSV" : "Disponible en un plan superior"} className={canExport ? "" : "q-cl-off"}>{canExport ? <Download /> : <Lock />}Exportar</Btn>}
       />
       {err && <div className="q-err">{err}</div>}
-      {!datos ? <Box className="pad"><span className="q-note">Cargando clientes…</span></Box> : (<>
+      {!datos ? <Girando texto="Cargando clientes…" /> : (<>
         <div className="q-cl-k">
           <Stats items={[
             { label: "Identificados", value: kpi.ident.toLocaleString("es-CL"), sub: `+ ${(datos.totalAnonimos || 0).toLocaleString("es-CL")} anónimos` },
@@ -345,7 +351,7 @@ export default function ClientesV2() {
 
       {cliente && (
         <FichaPanel
-          key={cliente} id={cliente} rid={rid} isDemo={isDemo} sp={sp} setSp={setSp} lista={datos?.clientes || []} anonimos={datos?.anonimos || []}
+          key={cliente} id={cliente} rid={rid} suc={suc} isDemo={isDemo} sp={sp} setSp={setSp} lista={datos?.clientes || []} anonimos={datos?.anonimos || []}
           onClose={() => setSp({ cliente: null, ...CERRAR })}
           onChanged={(msg, cerrar, nuevoId) => { say(msg); load(true); if (cerrar) setSp({ cliente: null, ...CERRAR }); else if (nuevoId) setSp({ cliente: nuevoId, ...CERRAR }); }}
         />
@@ -410,8 +416,8 @@ function FiltrosHoja({ open, onClose, origen, orden, origenes, onOrigen, onOrden
 }
 
 // ── Ficha ────────────────────────────────────────────────────────────────
-function FichaPanel({ id, rid, isDemo, sp, setSp, lista, anonimos, onClose, onChanged }: {
-  id: string; rid: string | null; isDemo: boolean; sp: URLSearchParams; setSp: (p: Record<string, string | null>) => void; lista: Cli[]; anonimos: Anon[];
+function FichaPanel({ id, rid, suc, isDemo, sp, setSp, lista, anonimos, onClose, onChanged }: {
+  id: string; rid: string | null; suc: string; isDemo: boolean; sp: URLSearchParams; setSp: (p: Record<string, string | null>) => void; lista: Cli[]; anonimos: Anon[];
   onClose: () => void; onChanged: (msg: string, cerrar?: boolean, nuevoId?: string) => void;
 }) {
   const [f, setF] = useState<Ficha | null>(null);
@@ -426,10 +432,10 @@ function FichaPanel({ id, rid, isDemo, sp, setSp, lista, anonimos, onClose, onCh
   const load = useCallback(() => {
     if (isDemo) { setF(demoFicha(id)); return; }
     if (!rid) return;
-    fetch(`/api/panel/clientes-v2/ficha?restaurantId=${rid}&id=${encodeURIComponent(id)}`)
+    fetch(`/api/panel/clientes-v2/ficha?${suc}&id=${encodeURIComponent(id)}`)
       .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || "Error"); setF(d); })
       .catch((e) => setErr(e.message || "No se pudo cargar la ficha"));
-  }, [id, rid, isDemo]);
+  }, [id, rid, suc, isDemo]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     if (!menu) return;
@@ -447,7 +453,7 @@ function FichaPanel({ id, rid, isDemo, sp, setSp, lista, anonimos, onClose, onCh
   return (<>
     <div className="q-cl-fp">
       <Panel open onClose={onClose} title="Clientes" lead={<button className="q-cl-bk" onClick={onClose} aria-label="Volver a Clientes">‹</button>}>
-        {err ? <div className="q-err" style={{ marginTop: 16 }}>{err}</div> : !f ? <p className="q-note" style={{ marginTop: 16 }}>Cargando ficha…</p> : (<>
+        {err ? <div className="q-err" style={{ marginTop: 16 }}>{err}</div> : !f ? <Girando texto="Cargando ficha…" /> : (<>
           <div className="q-cl-hero">
             <CAv nombre={nombre} anon={anon} size={56} />
             <div className="q-cl-hi">

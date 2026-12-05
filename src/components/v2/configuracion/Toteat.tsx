@@ -16,7 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, Clock, Plus, X } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
-import { Btn, Panel, Toast, V2Styles } from "@/components/v2/ui";
+import { Btn, Panel, Toast, V2Styles, Girando } from "@/components/v2/ui";
 import { IG_CSS } from "./Integraciones";
 
 import CargaQC from "@/components/v2/CargaQC";
@@ -369,7 +369,7 @@ function Conexion({ rid, info, avisar, recargar }: { rid: string; info: Info; av
       <div className="tt-box tt-card">
         <h3>Recibir pedidos de Toteat</h3>
         <p>En Toteat, en la configuración del <b>Post Hook de pedidos</b>, pega esta dirección y agrega el encabezado con tu token.</p>
-        {token === undefined ? <p className="q-lead">Cargando…</p> : !token ? (
+        {token === undefined ? <Girando chico /> : !token ? (
           <Btn kind="pri" onClick={() => generar(false)}>Generar el token de tu local</Btn>
         ) : (
           <>
@@ -534,7 +534,7 @@ function Productos({ rid, info, avisar, recargar }: { rid: string; info: Info; a
           <Link href="/panel/menus" className="q-btn q-ghost tt-sm">Ver en Mi carta</Link>
         </div>
       </div>
-      {!st ? (!err && <p className="q-lead">Cargando productos…</p>) : lista.length ? (
+      {!st ? (!err && <Girando texto="Cargando productos…" />) : lista.length ? (
         <>
           <div className="ig-eb" style={{ marginTop: 20 }}>Sin código Toteat ({lista.length})</div>
           <div className="tt-box" style={{ padding: "4px 16px" }}>
@@ -621,7 +621,7 @@ function Mesas({ rid, map, setMap, avisar }: { rid: string; map: Record<string, 
     <div className="tt-box tt-card" style={{ maxWidth: 560 }}>
       <h3>Nombres de las mesas</h3>
       <p>Toteat manda cada mesa con un número. Aquí le pones el nombre que usas en tu local.</p>
-      {!map ? <p className="q-lead">Cargando…</p> : (
+      {!map ? <Girando /> : (
         <>
           <div className="tt-mh"><span>Número en Toteat</span><span>Nombre en tu tablero</span><span /></div>
           {filas.map(([a, b], i) => (
@@ -659,7 +659,7 @@ function Registro({ rid, soloErr, periodo, cambiar }: { rid: string; soloErr: bo
         <button type="button" className={`tt-fp${soloErr ? " tt-a" : ""}`} aria-pressed={soloErr} onClick={() => cambiar({ solo: soloErr ? null : "errores" })}>{soloErr ? "✓ " : ""}Solo errores</button>
       </div>
       <div className="tt-box" style={{ padding: "4px 16px" }}>
-        {!L ? <p className="q-lead" style={{ padding: "12px 0" }}>Cargando…</p> : !L.length ? <p className="q-lead" style={{ padding: "12px 0" }}>{soloErr ? "Sin errores en este período ✓" : "No hubo movimientos en este período."}</p> : L.map((r, i) => (
+        {!L ? <Girando chico /> : !L.length ? <p className="q-lead" style={{ padding: "12px 0" }}>{soloErr ? "Sin errores en este período ✓" : "No hubo movimientos en este período."}</p> : L.map((r, i) => (
           <div key={i} className="tt-lg">
             <span className="tt-lh">{dias && !esHoy(r.at) ? `${dia(r.at)} ${hora(r.at)}` : hora(r.at)}</span>
             <span className={`tt-ld ${r.dir}`}>{r.dir === "in" ? "↓ Recibido" : "↑ Enviado"}</span>

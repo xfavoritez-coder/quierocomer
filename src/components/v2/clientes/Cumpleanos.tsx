@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Banknote, Bell, ChevronRight, Gift, Plus, Sparkles, X } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
-import { Btn, V2Styles, fmt } from "@/components/v2/ui";
+import { Btn, V2Styles, fmt, Girando } from "@/components/v2/ui";
 import { Avi, CrmStyles, Franja, Kpis, MESES, MESES_L, useUrl } from "./crm";
 
 type Prox = { id: string; nombre: string; dia: number; mes: number; faltan: number; origen: "menu" | "loy" | "ambos" };
@@ -55,7 +55,7 @@ export default function CumpleanosV2() {
         <Btn kind="pri" onClick={() => setSp({ detalle: "1" })}><Gift />Ver precio y cómo funciona</Btn>
       </div>
       {err && <div className="cr-err">{err} <button className="cr-lnk" onClick={load}>Reintentar</button></div>}
-      {!datos ? (!err && <div className="cr-box cr-mu">Cargando cumpleaños…</div>) : (<>
+      {!datos ? (!err && <Girando texto="Cargando cumpleaños…" />) : (<>
         <Franja on={false} accion="Ver detalle" onAccion={() => setSp({ detalle: "1" })}>
           <b>Módulo sin activar.</b> <span className="cr-only-d">Pruébalo 7 días gratis. Mientras tanto, aquí ves quiénes cumplen años.</span>
         </Franja>

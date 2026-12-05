@@ -5,11 +5,12 @@
 // APIs: /api/panel/recuperacion-v2 (lectura) · /api/panel/ecommerce/settings (guardar config, ya existía) ·
 //       /api/panel/ecommerce/recovery/import (clientes de antes, ya existía).
 // Direcciones: ?ver=recuperados|en-espera|no-volvieron|proximos · ?cliente=<nombre> (panel) · ?configurar=1 (panel).
+import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Plus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
-import { Btn, Panel, Toast, V2Styles, fmt, slugify } from "@/components/v2/ui";
+import { Btn, Panel, Toast, V2Styles, fmt, slugify, Girando } from "@/components/v2/ui";
 import { Avi, CrmStyles, Franja, Interruptor, Kpis, Seg, fechaCorta, sale, useUrl } from "./crm";
 
 type Estado = "recuperada" | "en-espera" | "no-volvio" | "proximo";
@@ -59,13 +60,18 @@ export default function RecuperacionV2() {
   const [toast, setToast] = useState<string | null>(null);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
 
+  // Vista «Todas las sucursales» o «Todas · {marca}»: la recuperación de todas juntas (ids=a,b,c).
+  const vista = useVistaSucursal();
+  const ids = vista.tipo !== "una" && vista.ids.length > 1 ? vista.ids : null;
+  const suc = ids ? `ids=${ids.join(",")}` : `restaurantId=${rid}`;
   const load = useCallback(() => {
     if (!rid) return;
     setErr(null);
-    fetch(`/api/panel/recuperacion-v2?restaurantId=${rid}`)
+    fetch(`/api/panel/recuperacion-v2?${suc}`)
       .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || "Error"); setDatos(d); })
       .catch((e) => setErr(e.message || "No se pudo cargar la recuperación"));
-  }, [rid]);
+  }, [rid, suc]);
+  useEffect(() => { setDatos(null); }, [suc]);
   useEffect(() => { load(); }, [load]);
 
   // Nombre en la dirección (/…?cliente=paula-herrera); si se repite, con un número.
@@ -99,11 +105,11 @@ export default function RecuperacionV2() {
       <V2Styles /><CrmStyles />
       <div className="cr-hd">
         <h1>Recuperación</h1>
-        <p>Les escribimos solos a los clientes que dejaron de venir: primero una encuesta y después un cupón.</p>
+        <p>Les escribimos solos a los clientes que dejaron de venir: primero una encuesta y después un cupón.{ids ? <> · <b>{vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"}</b> ({ids.length}). La configuración se cambia en cada sucursal.</> : null}</p>
       </div>
       {err && <div className="cr-err">{err} <button className="cr-lnk" onClick={load}>Reintentar</button></div>}
-      {!datos ? (!err && <div className="cr-box cr-mu">Cargando recuperación…</div>) : (<>
-        <Franja on={on} accion={on ? "Configurar" : "Activar"} onAccion={() => setSp({ configurar: "1", cliente: null })}>
+      {!datos ? (!err && <Girando texto="Cargando recuperación…" />) : (<>
+        <Franja on={on} accion={ids ? undefined : on ? "Configurar" : "Activar"} onAccion={() => setSp({ configurar: "1", cliente: null })}>
           {on ? <><b>Recuperación automática activada.</b> <span className="cr-only-d">Cada mañana revisa quién dejó de venir y le escribe por correo.</span></>
             : <><b>Recuperación automática apagada.</b> No se envía nada.</>}
         </Franja>
@@ -161,7 +167,7 @@ export default function RecuperacionV2() {
 
       {datos && <Detalle r={abierto} pct={pct} onClose={() => setSp({ cliente: null })}
         onFicha={(id) => router.push(`/panel/clientes?cliente=${encodeURIComponent(id)}`)} />}
-      {datos && configurar && rid && <Configurar rid={rid} datos={datos} onClose={() => setSp({ configurar: null })} onSaved={(t) => { say(t); load(); }} onErr={say} />}
+      {datos && configurar && rid && !ids && <Configurar rid={rid} datos={datos} onClose={() => setSp({ configurar: null })} onSaved={(t) => { say(t); load(); }} onErr={say} />}
       <Toast text={toast} />
     </div>
   );

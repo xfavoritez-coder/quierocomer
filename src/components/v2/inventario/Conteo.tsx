@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Package } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
-import { Box, Btn, Empty, PageHead, Panel, Row, Seg, Stats, Toast, V2Styles, fmt, qty } from "@/components/v2/ui";
+import { Box, Btn, Empty, PageHead, Panel, Row, Seg, Stats, Toast, V2Styles, fmt, qty, Girando } from "@/components/v2/ui";
 import { CATEGORIA_LABEL, CATEGORIA_ORDER, UNIDAD_LABEL } from "@/lib/bodega/labels";
 
 import CargaQC from "@/components/v2/CargaQC";
@@ -172,7 +172,7 @@ export default function ConteoV2() {
       </>)}
       <Panel open={!!detId} onClose={() => setDetId(null)} title={det ? `Conteo del ${fecha(det.fecha).toLowerCase()}` : "Conteo"}
         footer={<Btn onClick={() => setDetId(null)}>Cerrar</Btn>}>
-        {!det ? <p className="q-note">Cargando…</p> : (<>
+        {!det ? <Girando /> : (<>
           <div className="q-sec"><Stats items={[{ label: "Tipo", value: TIPO[det.tipo] }, { label: "Contó", value: det.contadoPor || "—" }, { label: "Diferencia", value: signo(det.diferencia || 0), tone: (det.diferencia || 0) < 0 ? "dn" : undefined }]} /></div>
           <div className="q-sec"><h4>Con diferencia</h4>
             {det.lineas.filter((l) => (l.valorizado || 0) !== 0).sort((a, b) => (a.valorizado || 0) - (b.valorizado || 0)).map((l) => (

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { isSuperAdmin } from "@/lib/adminAuth";
-import { assertOwnership } from "@/lib/ecommerce/panelAuth";
+import { idsDe, puedeTodas } from "../../reportes-v2/sucursales";
 import { buscarGrupo, cargarBase, estadoDe, itemNames, type Origen } from "../datos";
 import { consentimientosDe } from "@/lib/clienteUnico";
 
@@ -35,16 +34,17 @@ const promedio = (ratings: unknown) => {
 };
 const estrellas = (v: number) => "★".repeat(Math.round(v)) + "☆".repeat(5 - Math.round(v));
 
-/** GET /api/panel/clientes-v2/ficha?restaurantId=X&id=<id del cliente>
+/** GET /api/panel/clientes-v2/ficha?restaurantId=X (o ids=a,b,c)&id=<id del cliente>
  *  SOLO LECTURA. Ficha del cliente: datos, KPIs, línea de tiempo de todos los canales y cajas de detalle. */
 export async function GET(req: NextRequest) {
-  const restaurantId = req.nextUrl.searchParams.get("restaurantId") || "";
+  const ids = idsDe(req.nextUrl.searchParams);
+  const restaurantId = ids.length > 1 ? { in: ids } : ids[0] || "";
   const id = req.nextUrl.searchParams.get("id") || "";
-  if (!restaurantId || !id) return NextResponse.json({ error: "Faltan parámetros" }, { status: 400 });
-  if (!isSuperAdmin(req) && !(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  if (!ids.length || !id) return NextResponse.json({ error: "Faltan parámetros" }, { status: 400 });
+  if (!(await puedeTodas(req, ids))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   try {
-    const base = await cargarBase(restaurantId);
+    const base = await cargarBase(ids);
     const g = buscarGrupo(base, id);
 
     // ── Visitante anónimo (solo menú digital), si su dispositivo no quedó unido a un cliente ──

@@ -9,7 +9,7 @@ import Link from "next/link";
 import { ChevronDown, Clock, Download, FileSpreadsheet, Printer, SlidersHorizontal, X } from "lucide-react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
-import { Btn, Stats, Toast, V2Styles, fmt } from "@/components/v2/ui";
+import { Btn, Stats, Toast, V2Styles, fmt, Girando } from "@/components/v2/ui";
 import {
   Barras, BarrasH, CANALES, COMPARAR, Caja, Delta, PERIODOS, SinDatos, compararDefecto, diaCorto, diaSem, hoyCL, miles, num, pct, rango, rangoComparar, rangoTxt, useJson, ordenTabla,
   type Agg, type Canal, type MenuRep, type Rango, type Reporte,
@@ -233,7 +233,7 @@ export function useReporte(c: Ctx, conClientes = false) {
 }
 export function useMenuRep(c: Ctx) { return useJson<MenuRep>(`/api/panel/reportes-v2/modulos?${qSuc(c)}&que=menu&from=${c.r.from}&to=${c.r.to}`); }
 
-export const Cargando = ({ error }: { error?: string | null }) => (error ? <div className="q-err">{error}</div> : <div className="q-rp-load"><i /><i /><i /><i /></div>);
+export const Cargando = ({ error }: { error?: string | null }) => (error ? <div className="q-err">{error}</div> : <Girando texto="Cargando reporte…" />);
 
 /** Totales del período de comparación (ya viene recortado a los días que pasaron). */
 export const totales = (a: Agg | null | undefined) => (a ? { ventas: a.ventas, pedidos: a.pedidos, ticket: a.pedidos ? a.ventas / a.pedidos : 0 } : null);
@@ -277,7 +277,7 @@ function TiemposTab({ c }: { c: Ctx }) {
   const k = cmp.data;
   return (<>
     {/* ── Cumplimiento de la promesa (prometido vs real), delivery + retiro ── */}
-    {!k ? <Caja t="Cumplimiento de la promesa"><SinDatos t="Cargando…" txt="" /></Caja>
+    {!k ? <Caja t="Cumplimiento de la promesa"><Girando chico /></Caja>
       : k.medidos === 0 ? (
         <Caja t="Cumplimiento de la promesa">
           <SinDatos t="Aún no hay pedidos medidos" txt="En cuanto entren pedidos con un tiempo prometido y se marquen entregados (delivery) o listos (retiro), verás acá cuánto cumpliste vs lo que prometiste." />

@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Search, ImagePlus, Loader2 } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
-import { Box, Btn, Empty, Field, PageHead, Panel, Pill, Seg, Stats, Switch, Toast, V2Styles, fmt, initials, qty } from "@/components/v2/ui";
+import { Box, Btn, Empty, Field, PageHead, Panel, Pill, Seg, Stats, Switch, Toast, V2Styles, fmt, initials, qty, Girando } from "@/components/v2/ui";
 import { CATEGORIA_LABEL, CATEGORIA_ORDER, UNIDADES, UNIDAD_LABEL, UNIDAD_NOMBRE } from "@/lib/bodega/labels";
 import { MERMA_MOTIVOS } from "@/lib/bodega/mermas";
 
@@ -141,7 +141,7 @@ export default function StockV2() {
         <div className="q-sfil"><Seg value={ver} onChange={(v) => setSp({ ver: v === "todo" ? null : v })}
           options={[["todo", `Todo · ${activos.length}`], ["bajo-el-minimo", `Bajo el mínimo · ${nBajo}`], ["inactivos", "Inactivos"]]} /></div>
 
-        {ver === "inactivos" && inactivos === null ? <p className="q-note">Cargando…</p> : !grupos.length ? (
+        {ver === "inactivos" && inactivos === null ? <Girando chico /> : !grupos.length ? (
           <Box><Empty title={buscar ? `Sin resultados para «${buscar}»` : ver === "inactivos" ? "No hay insumos inactivos" : "Nada bajo el mínimo"}
             text={buscar ? undefined : ver === "inactivos" ? "Todos tus insumos están activos." : "Todo lo que tiene mínimo está sobre él."} /></Box>
         ) : grupos.map((g) => (
@@ -401,7 +401,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
       </div>
       {movForm}
       <div className="q-sec"><h4>Últimos movimientos</h4>
-        {movs === null ? <p className="q-note" style={{ margin: 0 }}>Cargando…</p> : !movs.length ? <p className="q-note" style={{ margin: 0 }}>Aún no hay movimientos.</p> : movs.map((m) => {
+        {movs === null ? <Girando chico /> : !movs.length ? <p className="q-note" style={{ margin: 0 }}>Aún no hay movimientos.</p> : movs.map((m) => {
           const ent = m.tipo === "ingreso";
           return (
             <div key={m.id} className="q-imv">

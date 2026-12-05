@@ -1,4 +1,5 @@
 "use client";
+import { Girando } from "@/components/v2/ui";
 // Punto de venta › Agotar productos (diseño nuevo, dic 2026). Una sola función: ver toda la carta del
 // punto de venta del local y agotar o reponer productos con un toque. Reemplaza a «Tiempos de entrega»
 // en el menú (los tiempos ya están en la franja del POS).
@@ -244,7 +245,7 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
         {err ? (
           <div className="ag-empty"><b>No pudimos cargar la carta</b><button type="button" className="ag-retry" onClick={cargar}>Reintentar</button></div>
         ) : !data ? (
-          <div className="ag-grid">{Array.from({ length: 8 }, (_, i) => <div key={i} className="ag-sk" />)}</div>
+          <Girando texto="Cargando tu carta…" />
         ) : modoEf === "modificadores" ? (
           !modVisibles.length ? (
             <div className="ag-empty">

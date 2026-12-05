@@ -99,19 +99,27 @@ export function estadoDe(g: Pick<Grupo, "pedidos">, ultimaActividad: number, now
   return { estado: d <= 90 ? "nuevo" : "perdido", freq: null };
 }
 
-export async function cargarBase(restaurantId: string, fresh = false): Promise<Base> {
-  const hit = cache.get(restaurantId);
+/** Base de clientes de una sucursal o de varias (vista «Todas las sucursales» o «Todas · {marca}»): con varias, son los
+ *  clientes que pidieron, se registraron o tienen tarjeta en cualquiera de ellas, unidos como si fueran un solo local. */
+export async function cargarBase(sucursal: string | string[], fresh = false): Promise<Base> {
+  const foco = [...new Set(Array.isArray(sucursal) ? sucursal : [sucursal])].sort();
+  const restaurantId = foco[0];
+  const clave = foco.join(",");
+  const hit = cache.get(clave);
   if (!fresh && hit && Date.now() - hit.ts < TTL) return hit;
 
-  const r = await prisma.restaurant.findUnique({
-    where: { id: restaurantId },
-    select: { brandSlug: true, ecommerceEnabled: true, orderingEnabled: true, posEnabled: true },
+  const rs = await prisma.restaurant.findMany({
+    where: { id: { in: foco } },
+    select: { id: true, brandSlug: true, ecommerceEnabled: true, orderingEnabled: true, posEnabled: true },
   });
-  let allIds = [restaurantId];
-  if (r?.brandSlug) {
-    const sib = await prisma.restaurant.findMany({ where: { brandSlug: r.brandSlug }, select: { id: true } });
-    if (sib.length > 1) allIds = sib.map((s) => s.id);
-  }
+  const r = rs.length ? {
+    ecommerceEnabled: rs.some((x) => x.ecommerceEnabled), orderingEnabled: rs.some((x) => x.orderingEnabled), posEnabled: rs.some((x) => x.posEnabled),
+  } : null;
+  // Pedidos de toda la marca (como siempre): así se une al cliente aunque haya pedido en otra sucursal.
+  const marcas = [...new Set(rs.map((x) => x.brandSlug).filter((b): b is string => !!b))];
+  const sib = marcas.length ? await prisma.restaurant.findMany({ where: { brandSlug: { in: marcas } }, select: { id: true } }) : [];
+  const allIds = [...new Set([...foco, ...sib.map((x) => x.id)])];
+  const enFoco = foco.length > 1 ? { in: foco } : restaurantId;
   const desde90 = new Date(Date.now() - 90 * DIA);
 
   const [posOrders, onlineOrders, regs, members, program, surveys, ses, anon, cu] = await Promise.all([
@@ -127,19 +135,19 @@ export async function cargarBase(restaurantId: string, fresh = false): Promise<B
       select: { id: true, restaurantId: true, source: true, customerEmail: true, customerName: true, customerPhone: true, total: true, deliveryFee: true, createdAt: true, items: true, guestId: true, channel: true },
     }),
     prisma.restaurantClient.findMany({
-      where: { restaurantId, isActive: true },
+      where: { restaurantId: enFoco, isActive: true },
       select: { source: true, registeredAt: true, qrUser: { select: { id: true, name: true, email: true, birthDate: true, dietType: true } } },
     }),
     prisma.loyaltyMember.findMany({
-      where: { restaurantId, revoked: false },
+      where: { restaurantId: enFoco, revoked: false },
       select: { id: true, name: true, email: true, phone: true, stamps: true, enrolledAt: true, lastStampAt: true, birthDate: true },
     }),
-    prisma.loyaltyProgram.findUnique({ where: { restaurantId }, select: { active: true, stampGoal: true } }),
+    prisma.loyaltyProgram.findFirst({ where: { restaurantId: enFoco }, select: { active: true, stampGoal: true } }),
     prisma.ecommerceSurveyResponse.findMany({ where: { restaurantId: { in: allIds }, orderId: { not: null } }, select: { orderId: true } }).catch(() => [] as { orderId: string | null }[]),
-    prisma.session.groupBy({ by: ["qrUserId"], where: { restaurantId, isBot: false, qrUserId: { not: null } }, _count: { _all: true }, _max: { startedAt: true } }),
+    prisma.session.groupBy({ by: ["qrUserId"], where: { restaurantId: enFoco, isBot: false, qrUserId: { not: null } }, _count: { _all: true }, _max: { startedAt: true } }),
     prisma.session.groupBy({
       by: ["guestId"],
-      where: { restaurantId, isBot: false, qrUserId: null, startedAt: { gte: desde90 }, guest: { linkedQrUserId: null } },
+      where: { restaurantId: enFoco, isBot: false, qrUserId: null, startedAt: { gte: desde90 }, guest: { linkedQrUserId: null } },
       _count: { _all: true }, _max: { startedAt: true },
     }),
     leerClienteUnico(allIds),
@@ -225,7 +233,7 @@ export async function cargarBase(restaurantId: string, fresh = false): Promise<B
     x.pedidos.push({ k: p.k, id: p.id, t: p.t, net: p.net, origen: p.origen, rid: p.rid, items: p.items });
     x.origenes.add(p.origen);
     if (p.enc) x.origenes.add("enc");
-    if (p.rid === restaurantId) activos.add(x);
+    if (foco.includes(p.rid)) activos.add(x);
   }
   const sesMap = new Map(ses.map((s) => [s.qrUserId as string, s]));
   for (const { x: r0, nodo } of regNodos) {
@@ -318,7 +326,7 @@ export async function cargarBase(restaurantId: string, fresh = false): Promise<B
     migracion: cu.migracion,
     ts: Date.now(),
   };
-  cache.set(restaurantId, base);
+  cache.set(clave, base);
   return base;
 }
 
