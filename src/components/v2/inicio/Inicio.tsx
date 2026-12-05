@@ -402,7 +402,7 @@ function PorSucursal({ filas, nombres, corto, vs, cargando, compacto }: { filas:
             <div key={x.id}>
               <span className="q-suc-n"><b>{nombres[x.id] || "Sucursal"}</b><small>{x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}{total ? ` · ${Math.round((x.ventas / total) * 100)}% del total` : ""}</small></span>
               <span className="q-tr"><i style={{ width: `${(x.ventas / m) * 100}%` }} /></span>
-              <span className="q-suc-v"><b>{fmt(x.ventas)}</b>{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : <small>—</small>}</span>
+              <span className="q-suc-v"><b>{fmt(x.ventas)}</b>{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : <small title={`Sin ventas registradas ${vs.toLowerCase()} para comparar`}>Sin datos</small>}</span>
             </div>
           );
         })}
