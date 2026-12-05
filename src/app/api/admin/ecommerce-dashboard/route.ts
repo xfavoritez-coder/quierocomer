@@ -48,21 +48,42 @@ export async function GET(req: NextRequest) {
       return Array.from(counts.values()).filter(c => c > 1).length;
     })();
 
-    // Top dishes
-    const dishCounts = new Map<string, { name: string; qty: number; revenue: number }>();
+    // Top dishes (por local: la clave incluye el restaurante → "Plato (Local · Sucursal)").
+    const dishCounts = new Map<string, { name: string; local: string; qty: number; revenue: number }>();
     for (const o of orders) {
       const items = Array.isArray(o.items) ? o.items : [];
+      const local = branchFullName(o.restaurant);
       for (const item of items as any[]) {
         const name: string = item.dishName || item.name || "?";
         const qty = Number(item.quantity) || 1;
         const unit = Number(item.unitTotal || item.unit_price) || 0;
-        if (!dishCounts.has(name)) dishCounts.set(name, { name, qty: 0, revenue: 0 });
-        const d = dishCounts.get(name)!;
+        const key = `${o.restaurant.id}::${name}`;
+        if (!dishCounts.has(key)) dishCounts.set(key, { name, local, qty: 0, revenue: 0 });
+        const d = dishCounts.get(key)!;
         d.qty += qty;
         d.revenue += unit * qty;
       }
     }
     const topDishes = Array.from(dishCounts.values()).sort((a, b) => b.qty - a.qty).slice(0, 10);
+
+    // Venta TOTAL por local (todas las ventas del POS: nativo + ecommerce espejado + Toteat +
+    // Uber). Agregado en BD (groupBy) por restaurante; excluye anulados e importados (legacy).
+    const ventaTotalPorLocal = await (async () => {
+      if (restaurantId) return [];
+      const grouped = await prisma.posOrder.groupBy({
+        by: ["restaurantId"],
+        where: { createdAt: { gte: since }, posStatus: { not: "canceled" }, provider: { not: "legacy" } },
+        _sum: { totalAmount: true },
+        _count: { _all: true },
+      });
+      const ids = grouped.map((g) => g.restaurantId);
+      const rests = ids.length ? await prisma.restaurant.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, ecommerceStoreConfig: true } }) : [];
+      const nameOf = Object.fromEntries(rests.map((r) => [r.id, branchFullName(r)]));
+      return grouped
+        .map((g) => ({ id: g.restaurantId, name: nameOf[g.restaurantId] || g.restaurantId, orders: g._count._all, revenue: g._sum.totalAmount || 0 }))
+        .sort((a, b) => b.revenue - a.revenue)
+        .slice(0, 15);
+    })();
 
     // Orders by day (for chart)
     const byDay = new Map<string, { orders: number; revenue: number }>();
@@ -177,6 +198,7 @@ export async function GET(req: NextRequest) {
       peakHours,
       byPaymentMethod,
       byRestaurant,
+      ventaTotalPorLocal,
       abandonedCarts: abandonedCarts.slice(0, 20),
       abandonedValue,
       topSearches,

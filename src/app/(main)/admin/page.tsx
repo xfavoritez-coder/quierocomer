@@ -26,7 +26,8 @@ interface EcomData {
     pickupCount: number; deliveryCount: number;
   };
   byRestaurant: { id: string; name: string; orders: number; revenue: number }[];
-  topDishes: { name: string; qty: number; revenue: number }[];
+  ventaTotalPorLocal: { id: string; name: string; orders: number; revenue: number }[];
+  topDishes: { name: string; qty: number; revenue: number; local?: string }[];
 }
 
 interface BillingRow {
@@ -387,11 +388,21 @@ export default function AdminDashboard() {
             }))} />
           </div>
         )}
+        {ecom && ecom.ventaTotalPorLocal && ecom.ventaTotalPorLocal.length > 0 && (
+          <div style={card}>
+            <h3 style={sectionTitle}>💰 Venta total por local</h3>
+            <BarList items={ecom.ventaTotalPorLocal.slice(0, 12).map((r, i) => ({
+              label: `${i + 1}. ${r.name}`,
+              value: r.orders,
+              value2: fmtMoney(r.revenue),
+            }))} />
+          </div>
+        )}
         {ecom && ecom.topDishes.length > 0 && (
           <div style={card}>
             <h3 style={sectionTitle}>🍽️ Top platos vendidos</h3>
             <BarList items={ecom.topDishes.slice(0, 8).map(d => ({
-              label: d.name,
+              label: d.local ? `${d.name} (${d.local})` : d.name,
               value: d.qty,
               value2: fmtMoney(d.revenue),
             }))} />
