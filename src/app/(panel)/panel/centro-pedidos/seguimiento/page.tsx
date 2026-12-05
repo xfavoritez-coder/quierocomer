@@ -147,7 +147,7 @@ export default function SeguimientoPage() {
   const [, force] = useState(0); // re-render para refrescar los "hace Xs"
 
   const mapRef = useRef<any>(null);
-  const markersRef = useRef<Record<string, { driver?: any; dest?: any }>>({});
+  const markersRef = useRef<Record<string, { driver?: any; dest?: any; destDir?: "left" | "right" }>>({});
   const localMarkerRef = useRef<any>(null);
   const [leafletReady, setLeafletReady] = useState(false);
   const prevIdsRef = useRef<string>("");
@@ -280,10 +280,19 @@ export default function SeguimientoPage() {
         const shortAddr = (o.addressLine || "").split(",")[0].trim();
         const tip = homePillHtml(num, color2, o.customerName || "Cliente", shortAddr, ageLabel(ageM), o.paid);
         const homeIcon = L.divIcon({ html: homeIconHtml(color2, emoji), className: "", iconSize: [28, 28], iconAnchor: [14, 14] });
+        // La info abre hacia AFUERA del local: casas a la izquierda del local → pill a la
+        // izquierda; a la derecha → a la derecha. Así no se amontona todo en el centro.
+        const dir: "left" | "right" = local && o.destLng < local.lng ? "left" : "right";
+        const tipOpts = { direction: dir, offset: (dir === "left" ? [-14, 0] : [14, 0]) as [number, number], permanent: true, opacity: 1, className: "qc-pill-tip" };
         if (!m.dest) {
-          m.dest = L.marker([o.destLat, o.destLng], { icon: homeIcon }).addTo(map)
-            .bindTooltip(tip, { direction: "right", offset: [14, 0], permanent: true, opacity: 1, className: "qc-pill-tip" });
-        } else { m.dest.setLatLng([o.destLat, o.destLng]); m.dest.setIcon(homeIcon); m.dest.setTooltipContent(tip); }
+          m.dest = L.marker([o.destLat, o.destLng], { icon: homeIcon }).addTo(map).bindTooltip(tip, tipOpts);
+          m.destDir = dir;
+        } else {
+          m.dest.setLatLng([o.destLat, o.destLng]); m.dest.setIcon(homeIcon);
+          // Si cambió el lado (ej. el local se reubicó o recién cargó), re-vincula con la nueva dirección.
+          if (m.destDir !== dir) { m.dest.unbindTooltip(); m.dest.bindTooltip(tip, tipOpts); m.destDir = dir; }
+          else { m.dest.setTooltipContent(tip); }
+        }
       }
     }
     // Limpia marcadores de pedidos que ya no están.
