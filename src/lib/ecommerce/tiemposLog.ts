@@ -61,19 +61,30 @@ export type HourlySeries = {
 
 const toNum = (s: string): number | null => { const n = parseInt(s, 10); return Number.isFinite(n) ? n : null; };
 
+/** Rango horario de atención del local ese día (enteros 0..24). Se usa para que el
+ *  eje del gráfico cubra el horario de operación en vez de un 10:00 fijo. */
+export type OpenRange = { openHour: number; closeHour: number };
+
 /** Serie "por hora" (escalón) de los tres tiempos para un día (YYYY-MM-DD, calendario Chile). */
-export function deriveHourly(logRaw: unknown, day: string, current: { d: string; r: string; m: string }, now = Date.now()): HourlySeries {
+export function deriveHourly(logRaw: unknown, day: string, current: { d: string; r: string; m: string }, openRange?: OpenRange | null, now = Date.now()): HourlySeries {
   const log = parseWaitLog(logRaw);
   const dayStart = chileDayStart(day)?.getTime() ?? 0;
   const dayEnd = chileDayEnd(day)?.getTime() ?? dayStart + 864e5;
   const isToday = toChileDateStr(new Date(now)) === day;
   const curNum = { d: toNum(current.d), r: toNum(current.r), m: toNum(current.m) };
 
-  // Última hora a mostrar: hoy hasta la hora actual, otros días hasta las 23.
-  let endHour = isToday ? Math.min(23, horaChile(now)) : 23;
-  // Hora de inicio: 10 por defecto; baja si hubo un cambio REAL más temprano ese día. Se
-  // excluye la línea base (anclada EXACTAMENTE al inicio del día) para no arrancar a las 0:00.
+  // Ventana del eje: por defecto 10 → 23 (hoy, hasta la hora actual). Si el local
+  // tiene horario de atención configurado para ese día, el eje cubre ESE horario
+  // (apertura → cierre) en lugar del 10:00 fijo.
   let startHour = 10;
+  let endHour = isToday ? Math.min(23, horaChile(now)) : 23;
+  if (openRange && openRange.closeHour > openRange.openHour) {
+    startHour = Math.max(0, Math.min(23, openRange.openHour));
+    const close = Math.max(0, Math.min(23, openRange.closeHour));
+    endHour = isToday ? Math.min(close, Math.max(startHour, horaChile(now))) : close;
+  }
+  // Baja el inicio si hubo un cambio REAL más temprano ese día (p.ej. abrieron antes).
+  // Se excluye la línea base (anclada EXACTAMENTE al inicio del día) para no arrancar a las 0:00.
   for (const e of log) if (e.t > dayStart && e.t <= dayEnd) startHour = Math.min(startHour, horaChile(e.t));
   if (startHour > endHour) startHour = Math.max(0, endHour - 1);
 
