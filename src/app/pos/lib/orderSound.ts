@@ -8,6 +8,7 @@
 const KEY_ON = 'pos_order_sound'
 const KEY_TYPE = 'pos_order_sound_type'
 const KEY_TYPES_OFF = 'pos_order_sound_types_off' // tipos de pedido SILENCIADOS (lista); vacío = todos suenan
+const KEY_VOL = 'pos_order_sound_vol' // volumen 0..1 (default 1 = máximo, comportamiento histórico)
 
 export type SoundType = 'beeps' | 'telefono' | 'campana' | 'alarma'
 export const SOUND_OPTIONS: { id: SoundType; label: string }[] = [
@@ -102,6 +103,22 @@ export function setOrderSoundType(t: SoundType): void {
   try { window.dispatchEvent(new Event('pos-order-sound-change')) } catch { /* noop */ }
 }
 
+/** Volumen del aviso, 0..1. Default 1 (máximo) = comportamiento histórico. */
+export function getOrderSoundVolume(): number {
+  if (typeof window === 'undefined') return 1
+  try {
+    const v = parseFloat(localStorage.getItem(KEY_VOL) || '')
+    if (Number.isFinite(v)) return Math.min(1, Math.max(0, v))
+  } catch { /* noop */ }
+  return 1
+}
+export function setOrderSoundVolume(v: number): void {
+  if (typeof window === 'undefined') return
+  const clamped = Math.min(1, Math.max(0, Number.isFinite(v) ? v : 1))
+  try { localStorage.setItem(KEY_VOL, String(clamped)) } catch { /* noop */ }
+  try { window.dispatchEvent(new Event('pos-order-sound-change')) } catch { /* noop */ }
+}
+
 function ctx(): AudioContext | null {
   if (typeof window === 'undefined') return null
   try {
@@ -183,7 +200,7 @@ export function playDelifastWarning(): void {
   const c = ctx()
   if (!c) return
   const master = c.createGain()
-  master.gain.value = 1.0
+  master.gain.value = getOrderSoundVolume()
   master.connect(c.destination)
   const t0 = c.currentTime + 0.02
   // Dos tonos graves y cortos — claramente distinto al beep agudo de nuevo pedido.
@@ -196,7 +213,7 @@ export function playOrderAlert(type?: SoundType): void {
   const c = ctx()
   if (!c) return
   const master = c.createGain()
-  master.gain.value = 1.0
+  master.gain.value = getOrderSoundVolume()
   master.connect(c.destination)
   const t0 = c.currentTime + 0.02
   const t = type ?? getOrderSoundType()

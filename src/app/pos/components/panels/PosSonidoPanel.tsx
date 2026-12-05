@@ -6,12 +6,14 @@ import {
   isOrderSoundEnabled, setOrderSoundEnabled, primeOrderSound, playOrderAlert,
   getOrderSoundType, setOrderSoundType, SOUND_OPTIONS, type SoundType,
   ORDER_TYPES, getDisabledOrderTypes, setOrderTypeSoundEnabled, type OrderTypeKey,
+  getOrderSoundVolume, setOrderSoundVolume,
 } from '../../lib/orderSound'
 
 export default function PosSonidoPanel({ restaurantId, title, onBack }: { restaurantId: string; title?: string; onBack?: () => void; onDone?: () => void }) {
   const [soundOn, setSoundOn] = useState(isOrderSoundEnabled())
   const [soundType, setSoundTypeState] = useState<SoundType>(getOrderSoundType())
   const [disabledTypes, setDisabledTypes] = useState<OrderTypeKey[]>(getDisabledOrderTypes())
+  const [volume, setVolume] = useState(() => Math.round(getOrderSoundVolume() * 100))
 
   const toggleSound = () => {
     const next = !soundOn
@@ -19,6 +21,11 @@ export default function PosSonidoPanel({ restaurantId, title, onBack }: { restau
     setOrderSoundEnabled(next)
     if (next) { primeOrderSound(); playOrderAlert() }
   }
+  const onVolumeInput = (pct: number) => {
+    setVolume(pct)
+    setOrderSoundVolume(pct / 100) // se guarda al instante para que lo tome el siguiente aviso
+  }
+  const previewVolume = () => { if (volume > 0) { primeOrderSound(); playOrderAlert() } }
   const pickSound = (t: SoundType) => {
     setSoundTypeState(t)
     setOrderSoundType(t)
@@ -57,6 +64,24 @@ export default function PosSonidoPanel({ restaurantId, title, onBack }: { restau
 
         {soundOn && (
           <>
+            <div style={{ padding: '14px 16px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--surface)', marginBottom: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--ink)' }}>Volumen</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>{volume === 0 ? 'Silenciado' : `Nivel del aviso · ${volume}%`}</div>
+                </div>
+                <span style={{ fontSize: 15, fontWeight: 800, color: volume === 0 ? 'var(--ink-3)' : 'var(--amber-press)', fontVariantNumeric: 'tabular-nums', minWidth: 46, textAlign: 'right' }}>{volume}%</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M11 5 6 9H2v6h4l5 4V5z"/></svg>
+                <input type="range" min={0} max={100} step={5} value={volume} aria-label="Volumen del aviso"
+                  onChange={(e) => onVolumeInput(Number(e.target.value))}
+                  onMouseUp={previewVolume} onTouchEnd={previewVolume} onKeyUp={previewVolume}
+                  style={{ flex: 1, accentColor: 'var(--amber)', height: 26, cursor: 'pointer' }} />
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              </div>
+            </div>
+
             <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-2)', marginBottom: 8 }}>Tipo de sonido</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {SOUND_OPTIONS.map(s => (
