@@ -696,7 +696,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
           <button className="v2-x" onClick={() => setMob(false)} aria-label="Cerrar menú"><X /></button>
         </div>
         {/* «QuieroComer» chico arriba de todo, sobre el selector del local (dueño, dic 2026). */}
-        <Link className="v2-pie" href={basePath} title="Ir al inicio"><img src="/logo.png" alt="" />QuieroComer</Link>
+        <Link className="v2-pie" href={basePath} aria-label="QuieroComer, ir al inicio"><img src="/logo.png" alt="" />QuieroComer</Link>
         <div className="v2-wsrow">
           <button className="v2-ws" onClick={() => abreSelector && setLocOpen((o) => !o)} title={col && !mob ? `${tituloVista} · ${subVista || ""}` : abreSelector ? "Cambiar sucursal" : undefined} style={abreSelector ? undefined : { cursor: "default" }} aria-expanded={abreSelector ? locOpen : undefined}>
             {vista.tipo === "todas" ? <span className="v2-logo v2-logo-t" style={{ width: 34, height: 34 }}><Store /></span> : <Logo r={selected} size={34} />}
@@ -1048,11 +1048,11 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2{--v2-th:0px}
 .v2-top{display:none}
 .v2-side:not(.col) .v2-app{display:none}
-.v2-hdr{padding-top:14px}
+.v2-hdr{padding-top:12px}
 .v2-side.col .v2-hdr{padding-top:12px}
 .v2-foot{display:flex;align-items:center;gap:2px}.v2-foot>.v2-me{flex:1;min-width:0}
 .v2-tg-f{opacity:.75}.v2-tg-f:hover{opacity:1}.v2-side.col .v2-tg-f{display:none}
-.v2-pie{display:flex;align-items:center;gap:6px;padding:2px 8px 8px;font-size:12px;font-weight:600;color:#A39E94!important;text-decoration:none}
+.v2-pie{display:flex;align-items:center;gap:6px;padding:0 8px 6px;font-size:13px;font-weight:600;color:#A39E94!important;text-decoration:none}
 .v2-pie img{width:14px;height:14px;opacity:.85}.v2-pie:hover{color:#57534E!important}.v2-side.col .v2-pie{display:none}
 .v2-side.col .v2-pie{justify-content:center;padding:0 0 12px;font-size:0;gap:0}.v2-side.col .v2-pie img{width:18px;height:18px}
 @media(max-width:900px){
