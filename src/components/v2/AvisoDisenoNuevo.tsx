@@ -1,7 +1,7 @@
 "use client";
 // Aviso de lanzamiento «✨ Nuevo diseño · Renovamos QuieroComer» (decisión 004 · Lanzamiento).
 // Tal cual el prototipo (openWelcome) y la captura docs/diseno/capturas/aviso-diseno-nuevo-*.png:
-// cabecera ámbar suave, 4 novedades y dos botones: «Hacer el recorrido (2 min)» (marca visto,
+// cabecera ámbar suave, 4 novedades y dos botones: «Hacer el recorrido» (marca visto,
 // va a Inicio y abre el recorrido, ver Recorrido.tsx) y «Ahora no, ir al inicio» (marca visto
 // y va a Inicio). Sin ✕ (la captura no la tiene); Esc lo cierra igual. Sale una sola vez por
 // persona, justo después de entrar (vive en AdminLayoutV2, que se pinta después del cargando).
@@ -84,14 +84,14 @@ export default function AvisoDisenoNuevo({ basePath = "/panel" }: { basePath?: s
         <div className="qa-top">
           <span className="qa-pill">✨ Nuevo diseño</span>
           <h3 id="qa-titulo">Renovamos QuieroComer</h3>
-          <p>Lo hicimos con mucho cariño para que trabajes más fácil. Tus clientes siguen viendo tu tienda y tu carta igual que siempre.</p>
+          <p>Para que trabajes más fácil. Tus clientes siguen viendo tu tienda y tu carta igual que siempre.</p>
         </div>
         <ul>
           {NOVEDADES.map(([ico, t, d]) => (
             <li key={t}><span aria-hidden="true">{ico}</span><div><b>{t}</b><small>{d}</small></div></li>
           ))}
         </ul>
-        <Btn kind="pri" className="qa-btn" onClick={() => cerrar(true, true)}>Hacer el recorrido (2 min)</Btn>
+        <Btn kind="pri" className="qa-btn" onClick={() => cerrar(true, true)}>Hacer el recorrido</Btn>
         <Btn kind="ghost" className="qa-btn qa-gh" onClick={() => cerrar(true)}>Ahora no, ir al inicio</Btn>
       </div>
       <style>{CSS}</style>
