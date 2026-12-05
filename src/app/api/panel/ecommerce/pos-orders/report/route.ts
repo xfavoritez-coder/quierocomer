@@ -156,6 +156,8 @@ export async function GET(req: NextRequest) {
     select: { id: true, total: true, deliveryFee: true, discount: true, createdAt: true, items: true, orderType: true, fromApp: true, statusHistory: true, customerName: true, customerPhone: true, deliveryAddress: true, orderNumber: true, courier: true, paymentMethod: true },
   });
   const unmirroredOnline = onlineOrders.filter((o) => !mirroredOnlineIds.has(o.id));
+  // Pedidos online que vinieron desde la app propia del local (ej. Hand Roll): canal «App», también si están espejados en el POS.
+  const onlineDesdeApp = new Set(onlineOrders.filter((o) => o.fromApp).map((o) => o.id));
   // Mapa de items de OnlineOrder para recuperar precios en PosOrders espejados
   // que fueron creados antes de que centroMirror propagara el unit_price.
   const onlineItemsFallback = new Map<string, unknown[]>();
@@ -253,7 +255,7 @@ export async function GET(req: NextRequest) {
     const mesaCh = !o.isDelivery && ((o.tableLabel && o.tableLabel.trim()) || o.saleType === "dine-in");
     let name: string;
     if (prov === "ubereats" || prov === "pya" || prov === "pedidosya") name = "Apps de delivery";
-    else if ((o.externalId || "").startsWith("oo-") || prov === "ecommerce") name = "Web";
+    else if ((o.externalId || "").startsWith("oo-") || prov === "ecommerce") name = onlineDesdeApp.has((o.externalId || "").slice(3)) ? "App" : "Web";
     else if (mesaCh) name = "Mesa";
     else if (o.isDelivery || o.saleType === "quick" || o.saleType === "QUICK" || !rawVendor) name = "Venta rapida";
     else name = "Retiro";

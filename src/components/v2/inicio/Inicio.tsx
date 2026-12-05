@@ -24,8 +24,8 @@ const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: 
 /** Minutos desde medianoche en hora Chile (para comparar «hasta las 16:04»). */
 const minCl = () => { const p = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date()); return (parseInt(p.find((x) => x.type === "hour")?.value || "0", 10) % 24) * 60 + parseInt(p.find((x) => x.type === "minute")?.value || "0", 10); };
 const hourCl = () => { const h = parseInt(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date()), 10); return h === 24 ? 0 : h; };
-// La app propia también es tienda online (se juntan en una sola barra al sumar por etiqueta).
-const CANAL: Record<string, string> = { Mesa: "Mesas", "Venta rapida": "Venta rápida", Web: "Tienda online", App: "Tienda online", "Apps de delivery": "Apps de delivery", Retiro: "Retiro" };
+// «App» = pedidos desde la app propia del local (ej. Hand Roll), aparte de la tienda web.
+const CANAL: Record<string, string> = { Mesa: "Mesas", "Venta rapida": "Venta rápida", Web: "Tienda online", App: "App", "Apps de delivery": "Apps de delivery", Retiro: "Retiro" };
 const diaDe = (ymdStr: string) => new Date(ymdStr + "T12:00:00Z").toLocaleDateString("es-CL", { timeZone: "UTC", weekday: "long" });
 const masD = (ymdStr: string, n: number) => { const d = new Date(ymdStr + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 type Periodo = "hoy" | "ayer" | "semana";
