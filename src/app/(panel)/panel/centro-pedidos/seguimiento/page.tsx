@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Radio, RefreshCw, Bike, Phone, MapPin, ExternalLink, Crosshair, Navigation, Timer } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { supabase } from "@/lib/supabase";
+import ReplayRecorrido from "./ReplayRecorrido";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -144,6 +145,7 @@ export default function SeguimientoPage() {
   const [loading, setLoading] = useState(true);
   const [live, setLive] = useState(false);
   const [filtro, setFiltro] = useState<"todos" | "preparing" | "ready" | "out_for_delivery">("todos");
+  const [replay, setReplay] = useState<{ id: string } | null>(null);
   const [, force] = useState(0); // re-render para refrescar los "hace Xs"
 
   const mapRef = useRef<any>(null);
@@ -425,6 +427,8 @@ export default function SeguimientoPage() {
                 {d.photo ? <img className="rt-ava" src={d.photo} alt="" referrerPolicy="no-referrer" /> : <span className="rt-ava">{d.name.trim().charAt(0).toUpperCase()}</span>}
                 <span className="rt-nm">{d.name}</span>
                 <span className="rt-badge"><i />{d.orders.length} {d.orders.length === 1 ? "pedido" : "pedidos"} · en ruta</span>
+                <button type="button" onClick={() => setReplay({ id: d.id })} title="Ver cómo entregó (replay del día)"
+                  style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "transparent", color: "#2563eb", fontFamily: F, fontSize: "0.74rem", fontWeight: 700, cursor: "pointer" }}>▶ Ver recorrido</button>
               </div>
               <div className="rt-strip">
                 {d.orders.map((o, i) => {
@@ -540,6 +544,15 @@ export default function SeguimientoPage() {
           </div>
         </div>
       </div>
+
+      {replay && restaurantId && (
+        <ReplayRecorrido
+          restaurantId={restaurantId}
+          driverId={replay.id}
+          day={new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())}
+          onClose={() => setReplay(null)}
+        />
+      )}
     </div>
   );
 }
