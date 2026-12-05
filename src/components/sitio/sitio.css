@@ -38,10 +38,11 @@
 .qs .mega-side{border-left:1px solid var(--line);padding:12px 0 12px 32px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .qs .mega-side b{font-size:17px;letter-spacing:-.02em;line-height:1.25}.qs .mega-side>span{font-size:14px;color:var(--ink2)}
 .qs .mega-side .btn{margin-top:10px}.qs .mega-side .lnk{font-size:14px;margin-top:4px}
-.qs .burg{display:none;border:0;background:transparent;width:40px;height:40px;margin-left:-9px;border-radius:11px;cursor:pointer;place-items:center;flex:none}
-.qs .burg i,.qs .burg i:before,.qs .burg i:after{display:block;width:18px;height:1.8px;border-radius:2px;background:#57534E;transition:transform .25s,opacity .2s}
-.qs .burg i{position:relative}.qs .burg i:before,.qs .burg i:after{content:"";position:absolute;left:0}.qs .burg i:before{top:-6px}.qs .burg i:after{top:6px}
-.qs .nav.open .burg i{background:transparent}.qs .nav.open .burg i:before{transform:translateY(6px) rotate(45deg)}.qs .nav.open .burg i:after{transform:translateY(-6px) rotate(-45deg)}
+/* botón de menú igual al del panel: cuadrado gris con dos rayas (la de abajo más corta) */
+.qs .burg{display:none;border:0;background:#F2F1EE;width:40px;height:40px;margin-left:-4px;border-radius:12px;cursor:pointer;place-items:center;flex:none;transition:background .15s}.qs .burg:active{background:#E8E6E1}
+.qs .burg i{display:block;position:relative;width:20px;height:10.4px}
+.qs .burg i:before,.qs .burg i:after{content:"";position:absolute;left:0;height:2.2px;border-radius:2px;background:#4C4A44;transition:transform .25s,width .25s,top .25s}.qs .burg i:before{top:0;width:20px}.qs .burg i:after{top:8.2px;width:13px}
+.qs .nav.open .burg i:before{top:4.1px;transform:rotate(45deg)}.qs .nav.open .burg i:after{top:4.1px;width:20px;transform:rotate(-45deg)}
 .qs .sheet{position:fixed;left:0;right:0;top:56px;bottom:0;background:#fff;overflow:auto;overscroll-behavior:contain;animation:qs-dd .2s ease-out}
 .qs .sheet .w{padding-top:6px;padding-bottom:40px}
 .qs .sheet .grp{font-size:12px;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em;margin:20px 0 4px}

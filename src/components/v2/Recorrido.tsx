@@ -23,6 +23,7 @@ export const abrirRecorrido = () => window.dispatchEvent(new CustomEvent(EVENTO)
 const menu = (detail: { abrir?: boolean; expandir?: boolean; restaurar?: boolean }) =>
   window.dispatchEvent(new CustomEvent("qc:menu", { detail }));
 
+let recorridoPorUrlUsado = false; // ver «Dirección propia» más abajo
 const CLAVE_LOCAL = "qc_recorrido_visto"; // respaldo si la migración 08 no está corrida
 const MOVIL_MENU = 900; // bajo este ancho el menú es un cajón (CSS de AdminLayoutV2)
 const MOVIL_TARJETA = 760; // bajo este ancho la tarjeta va de lado a lado (prototipo tourMob)
@@ -125,14 +126,18 @@ export default function Recorrido({ basePath = "/panel" }: { basePath?: string }
     return () => window.removeEventListener(EVENTO, h);
   }, [iniciar]);
 
-  // Dirección propia: /panel?recorrido=1
+  // Dirección propia: /panel?recorrido=1. Se usa una sola vez por carga de página: el menú (y con él este
+  // componente) se vuelve a montar al navegar, y si el router aún tenía el ?recorrido=1 el recorrido
+  // partía de nuevo al apretar «Terminar» (loop). Además se quita de la dirección con el router.
   useEffect(() => {
     if (searchParams?.get("recorrido") !== "1") return;
     const u = new URL(window.location.href);
     u.searchParams.delete("recorrido");
-    window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+    router.replace(u.pathname + u.search + u.hash, { scroll: false });
+    if (recorridoPorUrlUsado) return;
+    recorridoPorUrlUsado = true;
     iniciar();
-  }, [searchParams, iniciar]);
+  }, [searchParams, iniciar, router]);
 
   // Teclado: Esc cierra; flechas avanzan y retroceden. Mientras corre no se toca la app ([ y Ctrl K tampoco).
   useEffect(() => {

@@ -21,7 +21,11 @@ export function useQuery(key: string): [string | null, (v: string | null) => voi
   const set = (nv: string | null) => {
     const u = new URL(window.location.href);
     if (nv == null) u.searchParams.delete(key); else u.searchParams.set(key, nv);
-    window.history.replaceState(null, "", u.pathname + u.search); setV(nv);
+    // Se conserva el estado del router (sin él Next lo trata como otra página y la primera vez sube al
+    // inicio) y, por si acaso, la posición del scroll.
+    const y = window.scrollY;
+    window.history.replaceState(window.history.state, "", u.pathname + u.search); setV(nv);
+    requestAnimationFrame(() => { if (Math.abs(window.scrollY - y) > 2) window.scrollTo({ top: y }); });
   };
   return [v, set];
 }

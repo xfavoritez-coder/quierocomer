@@ -688,8 +688,9 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       {/* Cabecera: una tarjeta con el logo del local, su nombre y la sucursal (o «Todas…»). Clic en la tarjeta abre
           «Cambiar sucursal». El botón para esconder el menú solo aparece al pasar el mouse. */}
       <div className="v2-hdr" ref={locRef}>
-        {/* Opción A (dueño, dic 2026): «QuieroComer» chico y gris arriba, para que no compita con el nombre del local. */}
-        <div className="v2-app"><Link className="v2-home" href={basePath} title="Ir al inicio"><img className="v2-q" src="/logo.png" alt="" /><b>QuieroComer</b></Link>
+        {/* Opción B (dueño, dic 2026): arriba manda el local; «QuieroComer» va chico al pie del menú. Esta fila
+            solo se ve con el menú a íconos (botón para mostrarlo). */}
+        <div className="v2-app">
           <button className="v2-tg" onClick={toggleCol} title={col ? "Mostrar menú ([)" : "Esconder menú ([)"} aria-label={col ? "Mostrar menú" : "Esconder menú"}><PanelLeft /></button>
           <button className="v2-x" onClick={() => setMob(false)} aria-label="Cerrar menú"><X /></button>
         </div>
@@ -774,6 +775,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
           <span className="v2-me-t"><b>{name}</b><small>{roleLabel}</small></span>
           <ChevronDown className="i" />
         </button>
+        <button className="v2-tg v2-tg-f" onClick={toggleCol} title="Esconder menú ([)" aria-label="Esconder menú"><PanelLeft /></button>
         {meOpen && (
           // Prototipo `openMe`: arriba quién es (nombre, correo, rol · sucursal), Mi perfil, Recorrido y, abajo,
           // Cerrar sesión en rojo. «Ver mi página» y «Volver al diseño anterior» se quedan entre medio.
@@ -794,6 +796,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
           </div>
         )}
       </div>
+      <Link className="v2-pie" href={basePath} title="Ir al inicio"><img src="/logo.png" alt="" />QuieroComer</Link>
     </aside>
   );
 
@@ -959,11 +962,15 @@ const CSS = `
 .v2-blk{display:flex;flex-direction:column;gap:1px;margin-bottom:8px;border-radius:10px}
 .v2-dw{position:relative;display:flex;flex-direction:column;gap:1px;border-radius:8px;-webkit-touch-callout:none}
 .v2-nav{-webkit-user-select:none;user-select:none}
-.v2-grip{position:absolute;left:-10px;top:8px;width:12px;height:20px;display:grid;place-items:center;color:#B5B0A6;opacity:0;cursor:grab;border-radius:4px;z-index:2;transition:opacity .12s}
-.v2-grip svg{width:13px;height:13px}.v2-grip:hover{color:var(--ink2);background:var(--hover)}
-.v2-dw:hover>.v2-grip,.v2-sec:hover>.v2-grip{opacity:1}
-.v2-sec{position:relative}.v2-sec>.v2-grip{top:5px}
-.v2-drag{background:#fff;box-shadow:0 8px 24px rgba(23,22,15,.16),0 0 0 1px var(--line);position:relative;z-index:5}
+/* Ordenar el menú: el agarre aparece al pasar el mouse y se marca en ámbar; lo que arrastras se «levanta». */
+.v2-grip{position:absolute;left:-11px;top:6px;width:16px;height:24px;display:grid;place-items:center;color:#A39E94;opacity:0;cursor:grab;border-radius:6px;z-index:2;transition:opacity .12s,color .12s,background .12s}
+.v2-grip svg{width:15px;height:15px;stroke-width:2.2}.v2-grip:hover{color:var(--amber-ink);background:var(--amber-tint)}
+.v2-dw:hover>.v2-grip,.v2-sec:hover>.v2-grip{opacity:.9}
+.v2-sec{position:relative}.v2-sec>.v2-grip{top:4px}
+.v2-drag{background:var(--amber-tint2,#FFF8E8)!important;box-shadow:0 0 0 1.5px #F5C55B,0 14px 30px -10px rgba(120,80,0,.35);position:relative;z-index:5;transform:scale(1.02) rotate(-.6deg);transition:transform .12s,box-shadow .12s}
+.v2-drag>.v2-grip{opacity:1;color:var(--amber-ink);background:var(--amber-tint)}
+.v2-drag .v2-it:hover,.v2-drag .v2-it{background:transparent}
+html.v2-arrastrando .v2-nav .v2-dw:not(.v2-drag),html.v2-arrastrando .v2-nav .v2-blk:not(.v2-drag)>.v2-sec{opacity:.6;transition:opacity .15s}
 html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 @media(hover:none){.v2-grip{display:none}}
 .v2-bottom{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);margin-bottom:0}
@@ -1034,6 +1041,18 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-cmd-r span{flex:1}.v2-cmd-r .i{width:14px;height:14px;color:var(--mute)}
 .v2-cmd-r.on{background:#FFF4DE;color:var(--ink)!important}
 .v2-cmd-e{padding:14px 12px;color:var(--mute);margin:0}
+/* Opción B (dueño, dic 2026): en computador no hay barra de migas ni fila de marca arriba; el menú parte con el
+   local y «QuieroComer» va chico al pie. El botón para esconder el menú queda al lado del usuario. */
+.v2{--v2-th:0px}
+.v2-top{display:none}
+.v2-side:not(.col) .v2-app{display:none}
+.v2-hdr{padding-top:14px}
+.v2-side.col .v2-hdr{padding-top:12px}
+.v2-foot{display:flex;align-items:center;gap:2px}.v2-foot>.v2-me{flex:1;min-width:0}
+.v2-tg-f{opacity:.75}.v2-tg-f:hover{opacity:1}.v2-side.col .v2-tg-f{display:none}
+.v2-pie{display:flex;align-items:center;gap:6px;padding:0 18px 12px;font-size:12px;font-weight:600;color:#A39E94!important;text-decoration:none}
+.v2-pie img{width:14px;height:14px;opacity:.85}.v2-pie:hover{color:#57534E!important}
+.v2-side.col .v2-pie{justify-content:center;padding:0 0 12px;font-size:0;gap:0}.v2-side.col .v2-pie img{width:18px;height:18px}
 @media(max-width:900px){
  .v2{--v2-sw:0px!important}
  .v2-nt.v2-has{padding-left:4px}
@@ -1050,6 +1069,7 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
  .v2-burger{display:flex}
  .v2-side.mob .v2-app{display:none}
  .v2-crumb{display:none}
+ .v2{--v2-th:53px}.v2-top{display:flex}.v2-pie,.v2-tg-f{display:none!important}.v2-hdr{padding-top:10px}
  .v2-brand{display:flex;align-items:center;gap:7px;min-width:0;text-decoration:none;color:inherit}
  .v2-brand img{width:23px;height:23px;object-fit:contain;flex:none}
  .v2-brand b{font-size:16.5px;font-weight:800;letter-spacing:-.03em;color:var(--ink);white-space:nowrap}

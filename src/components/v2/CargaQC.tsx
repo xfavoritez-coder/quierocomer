@@ -12,7 +12,7 @@ export default function CargaQC({ texto, enPagina = false }: { texto?: string; e
       <p>{texto ?? "Cargando…"}</p>
       <style>{`
         .qcld2{display:flex;position:fixed;inset:0;z-index:200;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#F5F4F1;font-family:Inter,system-ui,sans-serif}
-        .qcld2.qcld2-pg{z-index:25;padding:53px 0 0 var(--v2-sw,0px)}
+        .qcld2.qcld2-pg{z-index:25;padding:var(--v2-th,53px) 0 0 var(--v2-sw,0px)}
         .qcld2-q{width:56px;height:56px;object-fit:contain;animation:qcld2P 1.6s ease-in-out infinite}
         .qcld2-bar{width:120px;height:3px;border-radius:3px;background:#ECEAE5;overflow:hidden}
         .qcld2-bar i{display:block;width:40%;height:100%;border-radius:3px;background:#FEAC01;animation:qcld2B 1.2s ease-in-out infinite}
