@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { usePosRestaurant } from '../lib/usePosRestaurant'
+import { usePosEmbed } from '../lib/posEmbed'
 import { supabase } from '@/lib/supabase'
 import { isOrderSoundEnabled, playOrderAlert, classifyOrderType, getDisabledOrderTypes, type OrderTypeKey } from '../lib/orderSound'
 
@@ -10,6 +11,9 @@ import { isOrderSoundEnabled, playOrderAlert, classifyOrderType, getDisabledOrde
 // del POS → activo en todas las pantallas.
 export default function PosOrderSound() {
   const { restaurantId } = usePosRestaurant()
+  // En el panel con «Todas las sucursales» / «Todas · {marca}» suena con los pedidos de cada sucursal de la vista.
+  const todas = usePosEmbed()?.todas
+  const idsKey = (todas && todas.length > 1 ? todas : [restaurantId].filter(Boolean)).join(',')
   const enabledRef = useRef(isOrderSoundEnabled())
   const disabledRef = useRef<OrderTypeKey[]>(getDisabledOrderTypes())
 
@@ -24,18 +28,19 @@ export default function PosOrderSound() {
   }, [])
 
   useEffect(() => {
-    if (!restaurantId || !supabase) return
-    const ch = supabase
-      .channel(`pos-order-sound-${restaurantId}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'PosOrder', filter: `restaurantId=eq.${restaurantId}` }, (payload: { new?: Record<string, unknown> }) => {
+    if (!idsKey || !supabase) return
+    const sb = supabase
+    const chs = idsKey.split(',').map(id => sb
+      .channel(`pos-order-sound-${id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'PosOrder', filter: `restaurantId=eq.${id}` }, (payload: { new?: Record<string, unknown> }) => {
         if (!enabledRef.current) return
         // Suena solo si el tipo de pedido está marcado en Config → Sonidos.
         const key = classifyOrderType(payload?.new as Parameters<typeof classifyOrderType>[0])
         if (!disabledRef.current.includes(key)) playOrderAlert()
       })
-      .subscribe()
-    return () => { supabase.removeChannel(ch) }
-  }, [restaurantId])
+      .subscribe())
+    return () => { chs.forEach(ch => sb.removeChannel(ch)) }
+  }, [idsKey])
 
   return null
 }

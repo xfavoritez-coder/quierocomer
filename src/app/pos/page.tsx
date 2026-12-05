@@ -387,14 +387,13 @@ export default function PosHomePage() {
       ))
     } catch { /* noop */ }
   }, [restaurantId])
-  // Fetch mesas from all branches
+  // Mesas de todas las sucursales de la vista (modo «todas»), en paralelo.
   const fetchAllBranchMesas = useCallback(async () => {
-    if (!restaurants || restaurants.length < 2) return
-    const results: { branchId: string; branchName: string; orders: any[] }[] = []
-    for (const branch of restaurants) {
+    if (brandSiblings.length < 2) return
+    const results = await Promise.all(brandSiblings.map(async branch => {
       try {
         const r = await fetch(`/api/panel/ecommerce/pos-orders?restaurantId=${branch.id}&scope=activos`, { cache: 'no-store' })
-        if (!r.ok) continue
+        if (!r.ok) return null
         const d = await r.json()
         const list = Array.isArray(d.orders) ? d.orders : []
         const dineIn = list.filter((o: any) =>
@@ -402,11 +401,11 @@ export default function PosHomePage() {
           o.posStatus !== 'canceled' &&
           (o.paidAmount || 0) < (o.totalAmount || 0),
         )
-        results.push({ branchId: branch.id, branchName: (branch as any).branchName || branch.name, orders: dineIn })
-      } catch { /* noop */ }
-    }
-    setAllBranchMesas(results)
-  }, [restaurants])
+        return { branchId: branch.id, branchName: (branch as any).branchName || branch.name, orders: dineIn }
+      } catch { return null }
+    }))
+    setAllBranchMesas(results.filter((x): x is { branchId: string; branchName: string; orders: any[] } => !!x))
+  }, [brandSiblings])
   const mesaOrderByLabel = useMemo(() => {
     const m = new Map<string, any>()
     for (const o of mesaOrders) {
@@ -558,8 +557,10 @@ export default function PosHomePage() {
   // Desde dónde se abrió un tiempo de la franja, para volver ahí al cerrarlo.
   const tiemposVolverRef = useRef<string | null>(null)
 
-  // Tab counts for badges — mesas ocupadas = PosOrder dine-in abiertos.
-  const ocupadas = mesaOrders.length
+  // Tab counts for badges — mesas ocupadas = PosOrder dine-in abiertos (en «todas», de todas las sucursales de la vista).
+  const ocupadas = effectiveBranchMode === 'todas' && allBranchMesas.length
+    ? allBranchMesas.reduce((s, b) => s + b.orders.length, 0)
+    : mesaOrders.length
 
   const [branchCounts, setBranchCounts] = useState<Record<string, number>>({})
   const [branchOrderCounts, setBranchOrderCounts] = useState<Record<string, { delivery: number; retiro: number }>>({})
@@ -656,12 +657,13 @@ export default function PosHomePage() {
   // Compute order counts based on selected branch
   const orderCounts = useMemo(() => {
     if (effectiveBranchMode === 'todas') {
+      // Solo las sucursales de la vista (p. ej. «Todas · Coyo» no suma las de otra marca).
       let del = 0, ret = 0
-      for (const v of Object.values(branchOrderCounts)) { del += v.delivery; ret += v.retiro }
+      for (const b of brandSiblings) { const v = branchOrderCounts[b.id]; if (v) { del += v.delivery; ret += v.retiro } }
       return { delivery: del, retiro: ret }
     }
     return branchOrderCounts[effectiveBranchMode] || { delivery: 0, retiro: 0 }
-  }, [branchOrderCounts, effectiveBranchMode])
+  }, [branchOrderCounts, effectiveBranchMode, brandSiblings])
 
   const totalAll = orderCounts.retiro + orderCounts.delivery + ocupadas
   const totalOnline = orderCounts.retiro + orderCounts.delivery
