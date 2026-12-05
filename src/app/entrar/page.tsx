@@ -92,23 +92,23 @@ export default function EntrarPage() {
 
             {view === "in" && (
               <>
-                <p className="lgsub">Entra a tu restaurante.</p>
-                <form onSubmit={submitLogin} noValidate>
+                <p className="lgeye"><span>Panel para restaurantes</span></p>
+                <form className="lgcard" onSubmit={submitLogin} noValidate>
                   <label htmlFor="lgE">Correo</label>
                   <div className="lgfld"><IcoMail /><input id="lgE" type="email" autoComplete="email" placeholder="tu@restaurante.cl" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus /></div>
-                  <div className="lgrow">
-                    <label htmlFor="lgP">Contraseña</label>
-                    <a href="/entrar?vista=recuperar" onClick={(e) => { e.preventDefault(); go("forgot"); }}>¿Olvidaste tu contraseña?</a>
-                  </div>
+                  <label htmlFor="lgP">Contraseña</label>
                   <div className="lgfld lgpw"><IcoLock />
                     <input id="lgP" ref={passRef} type={show ? "text" : "password"} autoComplete="current-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} />
                     <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Ocultar contraseña" : "Mostrar contraseña"} title={show ? "Ocultar" : "Mostrar"}><IcoEye off={show} /></button>
                   </div>
-                  <label className="lgrem"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /><i aria-hidden="true" /> Mantener la sesión iniciada</label>
+                  <div className="lgrow lgopts">
+                    <label className="lgrem"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /><i aria-hidden="true" /> Recordarme</label>
+                    <a href="/entrar?vista=recuperar" onClick={(e) => { e.preventDefault(); go("forgot"); }}>¿Olvidaste tu contraseña?</a>
+                  </div>
                   {error && <p className="lgerr" role="alert">{error}</p>}
                   <button className="lgmain" type="submit" disabled={loading}>{loading ? <><span className="lgspin" aria-hidden="true" />Entrando…</> : <>Entrar<IcoArrow /></>}</button>
                 </form>
-                <p className="lgalt">¿Aún no tienes cuenta? <a href="/agregarlocal">Crea tu restaurante gratis</a></p>
+                <p className="lgalt">¿Aún no tienes cuenta? <a href="/agregarlocal">Crea tu restaurante gratis<IcoArrow /></a></p>
               </>
             )}
 
@@ -116,7 +116,7 @@ export default function EntrarPage() {
               <>
                 <h1>Recupera tu contraseña</h1>
                 <p className="lgsub">Te enviamos un link a tu correo para crear una nueva.</p>
-                <form onSubmit={submitForgot} noValidate>
+                <form className="lgcard" onSubmit={submitForgot} noValidate>
                   <label htmlFor="lgE">Correo</label>
                   <div className="lgfld"><IcoMail /><input id="lgE" type="email" autoComplete="email" placeholder="tu@restaurante.cl" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus /></div>
                   {error && <p className="lgerr" role="alert">{error}</p>}
@@ -252,57 +252,64 @@ const CSS = `
  .lgin h1,.lgsub{text-align:center}.lgok{margin-left:auto;margin-right:auto}
 }
 
-/* ── Versión premium (prototipo): fondo cálido, campos con ícono, botón con brillo ── */
-.lgf{position:relative;overflow:hidden;background:#fff}
-.lgf::before{content:'';position:absolute;left:50%;top:-260px;width:760px;height:560px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(254,172,1,.16),rgba(254,172,1,.05) 55%,transparent);pointer-events:none}
-.lgf::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 1px 1px,rgba(23,22,15,.05) 1px,transparent 0) 0 0/20px 20px;-webkit-mask:radial-gradient(ellipse 70% 45% at 50% 0,#000,transparent);mask:radial-gradient(ellipse 70% 45% at 50% 0,#000,transparent);pointer-events:none}
+/* ── Entrar premium: fondo cálido con aura, logo tipo app, formulario en tarjeta ── */
+.lgf{position:relative;overflow:hidden;background:linear-gradient(180deg,#FFF7E8 0,#FBF9F5 340px,#FAF9F7)}
+.lgf::before{content:'';position:absolute;left:50%;top:-220px;width:620px;height:520px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(254,172,1,.22),rgba(254,172,1,.07) 55%,transparent);filter:blur(8px);pointer-events:none}
+.lgf::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 1px 1px,rgba(120,80,0,.07) 1px,transparent 0) 0 0/18px 18px;-webkit-mask:radial-gradient(ellipse 60% 38% at 50% 0,#000,transparent);mask:radial-gradient(ellipse 60% 38% at 50% 0,#000,transparent);pointer-events:none}
 .lgin,.lgfoot{position:relative;z-index:1}
-.lgin{animation:lgin .55s cubic-bezier(.2,.8,.2,1) both}
-@keyframes lgin{from{opacity:0;transform:translateY(10px)}}
-.lghalo{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:#fff;box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 0 0 1px rgba(23,22,15,.06),0 10px 24px -12px rgba(168,110,0,.45)}
-.lghalo .logo{width:30px!important;height:30px!important}
-.lgbrand b{font-size:21px;letter-spacing:-.03em}
-.lgbrand+.lgsub{margin:14px 0 28px!important;font-size:15px}
-.lgin label{font-size:12.5px;color:var(--ink2);margin:16px 0 7px}
+.lgin{width:min(400px,100%);animation:lgin .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes lgin{from{opacity:0;transform:translateY(12px)}}
+.lgin .lgbrand{flex-direction:row;align-items:center;justify-content:center;gap:11px;margin:0 auto}
+.lghalo{display:grid;place-items:center;width:42px;height:42px}
+.lghalo .logo{width:42px!important;height:42px!important;border-radius:0!important;filter:drop-shadow(0 8px 14px rgba(214,140,0,.35))}
+.lgin .lgbrand b{font-size:27px;font-weight:800;letter-spacing:-.045em;line-height:1}
+.lgeye{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0 26px;font:600 10.5px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--amber-ink)}
+.lgeye::before,.lgeye::after{content:'';width:22px;height:1px;background:linear-gradient(90deg,transparent,rgba(168,110,0,.45))}
+.lgeye::after{transform:scaleX(-1)}
+.lgin h1,.lgin h1+.lgsub{text-align:center}
+.lgcard{background:#fff;border-radius:22px;padding:8px 22px 24px;box-shadow:0 0 0 1px rgba(23,22,15,.05),0 1px 2px rgba(23,22,15,.04),0 24px 48px -28px rgba(90,60,0,.28)}
+.lgin label{font-size:12.5px;font-weight:600;color:var(--ink2);margin:16px 0 7px}
 .lgfld{position:relative}
-.lgfld>svg{position:absolute;left:14px;top:50%;width:18px;height:18px;transform:translateY(-50%);fill:none;stroke:#A8A29E;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;transition:stroke .15s}
+.lgfld>svg{position:absolute;left:14px;top:50%;width:18px;height:18px;transform:translateY(-50%);fill:none;stroke:#ADA79C;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;transition:stroke .15s}
 .lgfld:focus-within>svg{stroke:var(--amber-ink)}
-.lgin .lgfld input{height:52px;padding:0 14px 0 44px!important;font-size:15.5px!important;border:1px solid #ECE9E3!important;background:#FAF9F7!important;border-radius:14px!important;transition:background .15s,border-color .15s,box-shadow .15s}
-.lgin .lgfld input::placeholder{color:#BDB8AE}
-.lgin .lgfld input:hover{border-color:#DDD9D1!important}
+.lgin .lgfld input{height:50px;padding:0 14px 0 43px!important;font-size:15.5px!important;border:1px solid #EAE6DF!important;background:#FAF9F6!important;border-radius:13px!important;transition:background .15s,border-color .15s,box-shadow .15s}
+.lgin .lgfld input::placeholder{color:#BEB9AF}
+.lgin .lgfld input:hover{border-color:#DCD7CE!important}
 .lgin .lgfld input:focus{background:#fff!important;border-color:var(--amber)!important;box-shadow:0 0 0 4px rgba(254,172,1,.14)!important}
 .lgin .lgpw input{padding-right:52px!important}
-.lgpw button{right:6px;top:6px;bottom:6px;width:40px;padding:0;display:grid;place-items:center;border-radius:10px}
+.lgpw button{right:5px;top:5px;bottom:5px;width:40px;padding:0;display:grid;place-items:center;border-radius:10px}
 .lgpw button svg{width:19px;height:19px;fill:none;stroke:var(--ink3);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .lgpw button:hover{background:#F1EFEA}
-.lgrow a{font-size:12.5px}
-.lgrem{position:relative;margin-top:16px!important;font-size:13.5px!important;cursor:pointer;user-select:none}
+.lgopts{align-items:center;margin-top:14px}
+.lgopts a{font-size:13px}
+.lgrem{position:relative;margin:0!important;font-size:13.5px!important;font-weight:500!important;color:var(--ink2);cursor:pointer;user-select:none}
 .lgrem input{position:absolute;opacity:0;pointer-events:none}
 .lgrem i{width:18px;height:18px;border-radius:6px;border:1.5px solid #D6D1C7;background:#fff;display:grid;place-items:center;flex:none;transition:background .15s,border-color .15s}
 .lgrem input:checked+i{background:var(--amber);border-color:var(--amber)}
 .lgrem input:checked+i::after{content:'';width:8px;height:4.5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
 .lgrem input:focus-visible+i{box-shadow:0 0 0 4px rgba(254,172,1,.2)}
-.lgmain{position:relative;overflow:hidden;align-items:center;gap:8px;height:54px;margin-top:22px!important;padding:0!important;border-radius:14px!important;background:linear-gradient(180deg,#FFB91F,#FEAC01 55%,#F5A200)!important;box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 0 0 1px rgba(214,140,0,.35),0 12px 26px -12px rgba(214,140,0,.75);letter-spacing:-.01em;transition:transform .12s,box-shadow .15s,filter .15s}
+.lgmain{position:relative;overflow:hidden;align-items:center;gap:8px;height:52px;margin-top:20px!important;padding:0!important;border-radius:13px!important;background:linear-gradient(180deg,#FFBA22,#FEAC01 55%,#F6A300)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 1px rgba(214,140,0,.35),0 10px 22px -10px rgba(214,140,0,.7);letter-spacing:-.01em;transition:transform .12s,box-shadow .15s,filter .15s}
 .lgmain::after{content:'';position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);transition:left .6s}
-.lgmain:hover{filter:brightness(1.03);box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 0 0 1px rgba(214,140,0,.4),0 16px 30px -12px rgba(214,140,0,.85)}
+.lgmain:hover{filter:brightness(1.03)}
 .lgmain:hover::after{left:120%}
 .lgmain:active{transform:translateY(1px) scale(.995)}
 .lgmain svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
 .lgmain:hover svg{transform:translateX(3px)}
 .lgspin{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;animation:lgsp .7s linear infinite}
 @keyframes lgsp{to{transform:rotate(360deg)}}
-.lgalt{margin-top:26px!important;font-size:13.5px!important}
-.lgalt a{font-size:13.5px!important}
+.lgalt{margin-top:22px!important;font-size:13.5px!important}
+.lgalt a{display:inline-flex;align-items:center;gap:4px;font-size:13.5px!important}
+.lgalt a svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.lgalt a:hover svg{transform:translateX(2px)}
 .lgfoot{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:11px}
-.lgsec{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#F7F6F3;color:var(--ink3);font:500 11.5px Inter,system-ui,sans-serif}
+.lgsec{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#fff;box-shadow:0 0 0 1px rgba(23,22,15,.06);color:var(--ink3);font:500 11.5px Inter,system-ui,sans-serif}
 .lgsec svg{width:13px;height:13px;fill:none;stroke:#16A34A;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .lgerr{border:1px solid #FDE2E2}
+.lgok{margin-left:auto;margin-right:auto}
 @media(max-width:900px){
- .lgbrand{flex-direction:column;gap:12px}
- .lghalo{width:64px;height:64px;border-radius:20px}
- .lghalo .logo{width:44px!important;height:44px!important}
- .lgbrand b{font-size:22px;color:var(--ink);font-weight:800}
- .lgin{padding:18px 0}
+ .lgbrand .logo{border-radius:0}
+ .lgin{padding:10px 0}
+ .lgcard{padding:6px 18px 20px;border-radius:20px}
 }
 @media(prefers-reduced-motion:reduce){.lgin,.lgmain::after{animation:none;transition:none}}
 `;
