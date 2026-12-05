@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth } from "@/lib/adminAuth";
 import { extractCommune } from "@/lib/communeUtils";
@@ -51,6 +52,8 @@ export async function POST(req: NextRequest) {
       },
       select: { id: true, name: true, slug: true, createdAt: true },
     });
+    // Limpiar ISR cache para que la página del nuevo local esté disponible de inmediato
+    revalidatePath(`/${slug}`);
     return NextResponse.json(restaurant);
   } catch (error) {
     console.error("[Admin locales POST]", error);

@@ -606,9 +606,8 @@ export default async function CommuneOrNotFoundPage({ params }: Props) {
     const activeFeatures = [hasOrdering, hasLoyalty, hasReview].filter(Boolean).length
 
     if (activeFeatures === 0) {
-      // Renderizar la carta QR directamente (sin redirect, sin salto extra)
-      const CartaPage = (await import('@/app/qr/[slug]/page')).default
-      return <CartaPage params={Promise.resolve({ slug: restaurantSlug })} searchParams={Promise.resolve({})} />
+      // Sin features activas: servir la carta QR directamente
+      redirect(`/qr/${restaurantSlug}`)
     }
     const leadData = await prisma.lead.findFirst({
       where: { generatedSlug: restaurantSlug },

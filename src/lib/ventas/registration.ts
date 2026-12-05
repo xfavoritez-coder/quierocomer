@@ -2,6 +2,7 @@
 // Solo servidor.
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
 import { createPanelMagicToken } from "@/lib/magicLink";
@@ -192,6 +193,8 @@ export async function promoteRegistration(regId: string, f: RegistrationForm): P
         { leadId: lead.id, type: "onboarding_task", actor: "system", payload: { tasks: ["Configurar plan y cobro", f.currentSystem && f.currentSystem !== "ninguno" ? `Importar datos de ${f.currentSystem}` : null, "Imprimir QR", "Capacitación"].filter(Boolean) } as object },
       ],
     });
+    // Limpiar ISR cache para que la página del nuevo local esté disponible de inmediato
+    revalidatePath(`/${slug}`);
     return { ownerId: owner.id, restaurantId, slug, createdOwner };
   });
 }

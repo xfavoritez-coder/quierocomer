@@ -88,6 +88,7 @@ export async function POST(req: NextRequest) {
   // Invalidar cache del feed y la página para que aparezca de inmediato
   revalidateTag("feed-dishes", { expire: 0 });
   revalidatePath('/');
+  revalidatePath(`/${slug}`);
 
   // Vincular con MapaProspecto: marcar como importado para que el pin quede naranja.
   // Si no existe, crear uno nuevo para que aparezca en /localesfeed y /mapalocales.

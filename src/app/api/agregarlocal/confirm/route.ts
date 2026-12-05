@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 export const maxDuration = 300;
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { supabase } from "@/lib/supabase";
 import sharp from "sharp";
@@ -228,6 +229,9 @@ export async function POST(request: Request) {
     import('@/lib/meilisearch').then(({ syncRestaurantToMeilisearch }) => {
       syncRestaurantToMeilisearch(restaurant.id).catch(() => {})
     }).catch(() => {})
+
+    // Limpiar ISR cache para que la página del nuevo local esté disponible de inmediato
+    revalidatePath(`/${slug}`);
 
     return NextResponse.json({
       ok: true,

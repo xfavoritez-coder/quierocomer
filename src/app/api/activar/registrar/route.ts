@@ -194,6 +194,9 @@ export async function POST(req: NextRequest) {
     });
     if (esLanding) await crearCartaEjemplo(restaurant.id).catch((e) => console.error("[registrar] carta de ejemplo:", e));
 
+    // Limpiar ISR cache para que la página del nuevo local esté disponible de inmediato
+    revalidatePath(`/${slug}`);
+
     // Crear Lead (sin activar hasta confirmar email)
     await prisma.lead.create({
       data: {
