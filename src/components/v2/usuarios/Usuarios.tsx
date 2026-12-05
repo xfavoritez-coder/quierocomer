@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus, Search, ChevronRight, ChevronDown, Mail, Copy } from "lucide-react";
+import { Plus, Search, ChevronRight, ChevronDown, Mail, Copy, KeyRound } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Empty, Panel, Toast, V2Styles, initials, Girando } from "@/components/v2/ui";
 import { MENU_SECCIONES, POS_SECCIONES, PRESET, RESUMEN, ROL, rolDe, type Permisos, type RolId } from "./roles";
@@ -351,12 +351,10 @@ function PanelPersona({ fila, datos, rid, onClose, onListo, onReenviar }: {
               {link && <Btn onClick={() => { navigator.clipboard?.writeText(link); onListo("Link copiado"); }}><Copy />Copiar link de invitación</Btn>}</div>
           </> : <>
             <div className="u-pr"><span>Último ingreso</span><small>{tiempo(fila!.ultimo)}</small></div>
-            {!duena && <div className="u-row"><Btn onClick={() => setConfirmar("correo")}><Mail />Enviarle correo para cambiar contraseña</Btn><Btn onClick={() => setNuevaClave(nuevaClave === null ? "" : null)}>Ponerle una nueva</Btn></div>}
-            {nuevaClave !== null && <div className="u-npw"><input type="text" value={nuevaClave} placeholder="Al menos 8 caracteres y un número" onChange={(e) => setNuevaClave(e.target.value)} /><Btn kind="pri" disabled={!passOk(nuevaClave)} onClick={ponerClave}>Cambiar</Btn></div>}
+            {!duena && <div className="u-row"><Btn onClick={() => setConfirmar("correo")}><Mail />Enviarle correo para cambiar contraseña</Btn><Btn onClick={() => setNuevaClave(nuevaClave === null ? "" : null)}><KeyRound />Establecer nueva contraseña</Btn></div>}
+            {nuevaClave !== null && <div className="u-npw"><input type="text" value={nuevaClave} placeholder="Nueva contraseña: 8 caracteres y un número" onChange={(e) => setNuevaClave(e.target.value)} /><Btn kind="pri" disabled={!passOk(nuevaClave)} onClick={ponerClave}>Guardar contraseña</Btn></div>}
           </>}
-          {!duena && p!.role === "ADMIN" && rol === "admin" && (
-            <label className="u-pr" style={{ cursor: "pointer" }}><span>Resumen semanal por correo<small style={{ display: "block" }}>Cada lunes, cómo le fue al local</small></span>
-              <button type="button" role="switch" aria-checked={semanal} className={`q-swb${semanal ? " on" : ""}`} onClick={() => setSemanal(!semanal)} /></label>)}
+          {/* Resumen semanal por correo: ya no se envía, se quitó el interruptor. */}
         </div>
       )}
 

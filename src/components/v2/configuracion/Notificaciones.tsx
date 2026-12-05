@@ -86,7 +86,6 @@ export default function Notificaciones() {
           <div className="nt-in"><input type="email" value={correo} placeholder="pedidos@tulocal.cl" disabled={!cfg} onChange={(e) => setCorreo(e.target.value)} /><Btn kind="pri" disabled={!cfg || correo.trim() === ((cfg?.orderNotifyEmail as string) || "")} onClick={guardarCorreo}>Guardar</Btn></div></div></div>}
         <div className="nt-r"><div><b>Notificaciones en este dispositivo</b><small>{push === "no" ? "Este navegador no permite notificaciones." : push === "bloqueado" ? "Las bloqueaste en el navegador. Permítelas en los ajustes del sitio y vuelve a intentar." : "Un aviso en este computador o celular cuando entra un pedido online, aunque no tengas la pestaña abierta."}</small></div>
           {sw(push === "activo", togglePush, "Notificaciones en este dispositivo", push === "no" || push === "bloqueado" || push === "cargando")}</div>
-        {semanal !== null && <div className="nt-r"><div><b>Resumen semanal por correo</b><small>Cada lunes, cómo le fue a tu local la semana anterior.</small></div>{sw(semanal, toggleSemanal, "Resumen semanal")}</div>}
       </div>
       {error && <p className="q-err">{error}</p>}
       <Toast text={toast} />

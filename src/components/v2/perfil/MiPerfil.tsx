@@ -106,11 +106,6 @@ export default function MiPerfil() {
               <div className="mp-a"><Btn onClick={() => setPwAbierto(true)}>Cambiar contraseña</Btn></div>
             </>}
           </>}
-          {esDueno && semanal !== null && <>
-            <div className="q-eb">Correos que recibes</div>
-            <div className="mp-r mp-sw"><div><b>Resumen semanal</b><small>Cada lunes, cómo le fue a tu local la semana anterior</small></div>
-              <button type="button" role="switch" aria-checked={semanal} aria-label="Resumen semanal" className={`q-swb${semanal ? " on" : ""}`} onClick={toggleSemanal} /></div>
-          </>}
           <div className="q-eb">Preferencias</div>
           <div className="mp-r" style={{ borderBottom: 0 }}><b>Idioma</b>
             <select className="mp-sel" value={lang} onChange={(e) => setLang(e.target.value as "es" | "en")}><option value="es">Español</option><option value="en">English</option></select></div>
