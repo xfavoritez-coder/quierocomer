@@ -766,7 +766,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
                     {slotMaxDays > 0 && (
                       <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 150 }}>
                         <span style={{ fontFamily: F, fontSize: 12.5, fontWeight: 600, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>Otra fecha:</span>
-                        <input type="date" value={isToday ? '' : scheduleDay} min={addDaysYmd(today, 1)} max={maxYmd}
+                        <input type="date" value={scheduleDay || today} min={today} max={maxYmd}
                           onChange={e => { if (e.target.value) { setScheduleDay(e.target.value); setScheduleIso('') } }}
                           style={{ flex: 1, minWidth: 0, padding: '8px 10px', borderRadius: 10, border: `1.5px solid ${!isToday && scheduleDay ? AMBER : 'var(--line)'}`, background: 'var(--surface)', color: 'var(--ink)', fontFamily: F, fontSize: 13.5, outline: 'none', cursor: 'pointer' }} />
                       </label>
