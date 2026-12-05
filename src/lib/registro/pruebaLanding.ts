@@ -4,7 +4,6 @@
 // Solo servidor.
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
-import { fictionalDemo } from "@/components/ventas/demo/fictional";
 
 /** Marca del Lead para reconocer el registro de la landing (sellerId queda null: es un lead web). */
 export const ORIGEN_LANDING = "landing";
@@ -19,20 +18,65 @@ export function claveAlAzar(): string {
   return `${s.slice(0, 5)}-${s.slice(5)}`;
 }
 
-/** Carta de ejemplo (la del local ficticio de Ventas) para que el panel no parta vacío. */
+type Opc = [nombre: string, ajuste: number];
+type Grupo = { nombre: string; requerido?: boolean; max?: number; opciones: Opc[] };
+const EJEMPLO: { categoria: string; productos: { nombre: string; precio: number; desc: string; foto?: string; grupos?: Grupo[] }[] }[] = [
+  { categoria: "Para compartir", productos: [
+    { nombre: "Papas rústicas", precio: 4900, desc: "Papas con cáscara, romero y sal de mar.", foto: "papas",
+      grupos: [{ nombre: "Salsa", requerido: true, opciones: [["Mayo casera", 0], ["Ketchup", 0], ["Alioli", 500]] }] },
+  ] },
+  { categoria: "Principales", productos: [
+    { nombre: "Hamburguesa de la casa", precio: 9900, desc: "Carne de 180 g, queso, lechuga y tomate en pan brioche.", foto: "burger",
+      grupos: [
+        { nombre: "Punto de la carne", requerido: true, opciones: [["A punto", 0], ["Tres cuartos", 0], ["Bien cocida", 0]] },
+        { nombre: "Agregados", max: 3, opciones: [["Queso cheddar", 1000], ["Tocino", 1500], ["Palta", 1200]] },
+      ] },
+    { nombre: "Pizza margarita", precio: 10900, desc: "Salsa de tomate, mozzarella y albahaca fresca.", foto: "pizza",
+      grupos: [{ nombre: "Tamaño", requerido: true, opciones: [["Individual", 0], ["Mediana", 3000], ["Familiar", 6000]] }] },
+    { nombre: "Bowl teriyaki", precio: 9490, desc: "Arroz, pollo glaseado, palta y verduras salteadas.", foto: "bowl" },
+  ] },
+  { categoria: "Bebidas", productos: [
+    { nombre: "Limonada menta jengibre", precio: 3500, desc: "Recién hecha.",
+      grupos: [{ nombre: "Endulzante", opciones: [["Azúcar", 0], ["Sin azúcar", 0], ["Stevia", 0]] }] },
+  ] },
+];
+
+/** Local de ejemplo para que el panel no parta vacío y se entienda cómo funciona: 5 productos en 3 categorías,
+ *  con modificadores, un salón con 6 mesas y el equipo (Garzón 1, Garzón 2 y Cajero 1). Todo se puede editar o borrar. */
 export async function crearCartaEjemplo(restaurantId: string) {
   if (await prisma.category.count({ where: { restaurantId } })) return;
-  const f = fictionalDemo();
-  for (let ci = 0; ci < f.categories.length; ci++) {
-    const c = f.categories[ci];
-    const cat = await prisma.category.create({ data: { restaurantId, name: c.name, position: ci, scheduleDays: [] }, select: { id: true } });
-    await prisma.dish.createMany({
-      data: c.dishes.map((d, di) => ({
-        restaurantId, categoryId: cat.id, name: d.name, price: d.price, description: d.description ?? null,
-        photos: d.photo ? [d.photo] : [], position: di, flavorTags: [], tags: [], txDishType: [], txCuisine: [], txMealSlot: [], txIngredient: [], txEstilo: [],
-      })),
-    });
+  const base = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";
+  for (let ci = 0; ci < EJEMPLO.length; ci++) {
+    const c = EJEMPLO[ci];
+    const cat = await prisma.category.create({ data: { restaurantId, name: c.categoria, position: ci, scheduleDays: [] }, select: { id: true } });
+    for (let di = 0; di < c.productos.length; di++) {
+      const d = c.productos[di];
+      const plantillas = [];
+      for (const g of d.grupos || []) {
+        const t = await prisma.modifierTemplate.create({
+          data: {
+            restaurantId, name: `${d.nombre} · ${g.nombre}`,
+            groups: { create: [{ name: g.nombre, required: !!g.requerido, minSelect: g.requerido ? 1 : 0, maxSelect: g.max || 1, position: 0,
+              options: { create: g.opciones.map(([name, priceAdjustment], i) => ({ name, priceAdjustment, position: i, isDefault: !!g.requerido && i === 0 })) } }] },
+          },
+          select: { id: true },
+        });
+        plantillas.push({ id: t.id });
+      }
+      await prisma.dish.create({
+        data: {
+          restaurantId, categoryId: cat.id, name: d.nombre, price: d.precio, description: d.desc, photos: d.foto ? [`${base}/lp/${d.foto}.jpg`] : [], position: di,
+          flavorTags: [], tags: [], txDishType: [], txCuisine: [], txMealSlot: [], txIngredient: [], txEstilo: [],
+          ...(plantillas.length ? { modifierTemplates: { connect: plantillas } } : {}),
+        },
+      });
+    }
   }
+  const k = restaurantId.slice(-8);
+  const salon = `ej_${k}_salon`;
+  await prisma.posSector.create({ data: { id: salon, restaurantId, name: "Salón", position: 0 } });
+  await prisma.posTable.createMany({ data: Array.from({ length: 6 }, (_, i) => ({ id: `ej_${k}_m${i + 1}`, restaurantId, number: i + 1, label: `Mesa ${i + 1}`, sectorId: salon, x: 40 + (i % 3) * 170, y: 40 + Math.floor(i / 3) * 150 })) });
+  await prisma.posStaff.createMany({ data: [["Garzón 1", "garzon"], ["Garzón 2", "garzon"], ["Cajero 1", "cajero"]].map(([name, role]) => ({ id: crypto.randomUUID(), restaurantId, name, role, pinHash: "", active: true })) });
 }
 
 /** Primera vez que entra desde el correo: 7 días con todo activado (plan Premium, loyalty y los módulos del panel). */
