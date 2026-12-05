@@ -275,6 +275,28 @@ function cleanAddr(addr: string): string {
   return addr.replace(/,?\s*chile\b/gi, '').replace(/\s{2,}/g, ' ').replace(/,\s*$/g, '').trim()
 }
 
+// Normaliza para búsqueda: minúsculas y sin acentos.
+function normTxt(s: string | null | undefined): string {
+  return (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+}
+// ¿El pedido coincide con la búsqueda? Busca por nombre, dirección, teléfono
+// (y de paso email y número de pedido). Cada palabra debe aparecer (AND), así
+// "juan providencia" encuentra a Juan en Providencia. El teléfono matchea por
+// dígitos (ignora +, espacios y guiones).
+function orderMatchesQuery(o: HistorialOrder, q: string): boolean {
+  const nq = normTxt(q).trim()
+  if (!nq) return true
+  const digits = nq.replace(/\D/g, '')
+  if (digits.length >= 3) {
+    const phoneDigits = (o.customerPhone || '').replace(/\D/g, '')
+    if (phoneDigits.includes(digits)) return true
+  }
+  const hay = [o.customerName, o.customerPhone, o.addressLine, o.customerEmail,
+    o.orderReference, o.dailyNumber != null ? String(o.dailyNumber) : '']
+    .map(normTxt).join('  •  ')
+  return nq.split(/\s+/).every(w => hay.includes(w))
+}
+
 function chip(color: string): React.CSSProperties {
   return {
     fontFamily: 'var(--mono)', fontSize: 9, fontWeight: 700, letterSpacing: '.04em',
@@ -467,6 +489,7 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
   const [selected, setSelected] = useState<HistorialOrder | null>(null)
   const [typeFilter, setTypeFilter] = useState('all')
   const [payFilter, setPayFilter] = useState('all')
+  const [query, setQuery] = useState('')
 
   // Opciones de método de pago presentes en el rango actual (+ "Sin cobro" si aplica).
   const payOptions = useMemo(() => {
@@ -488,6 +511,7 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
   }, [payOptions, payFilter])
 
   const filteredOrders = useMemo(() => orders.filter(o => {
+    if (!orderMatchesQuery(o, query)) return false
     if (typeFilter !== 'all' && orderTypeKey(o) !== typeFilter) return false
     if (payFilter !== 'all') {
       const paid = orderPaid(o)
@@ -496,10 +520,10 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
       else if (!(paid && methods.includes(payFilter))) return false
     }
     return true
-  }), [orders, typeFilter, payFilter])
+  }), [orders, typeFilter, payFilter, query])
 
-  const filtersActive = typeFilter !== 'all' || payFilter !== 'all'
-  const clearFilters = () => { setTypeFilter('all'); setPayFilter('all'); setSelected(null) }
+  const filtersActive = typeFilter !== 'all' || payFilter !== 'all' || query.trim() !== ''
+  const clearFilters = () => { setTypeFilter('all'); setPayFilter('all'); setQuery(''); setSelected(null) }
 
   // Branches to fetch: all branches when multi-mode, otherwise just the single restaurantId
   const branches: BranchInfo[] = allBranches && allBranches.length > 1
@@ -540,6 +564,32 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
             <p className="pos-inner-title" style={{ margin: 0 }}>{title}</p>
           </div>
         )}
+
+        {/* Búsqueda por cliente: nombre, dirección o teléfono (dentro del rango). */}
+        <div style={{ position: 'relative', marginBottom: 10 }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round"
+            style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}>
+            <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input
+            value={query}
+            onChange={e => { setQuery(e.target.value); setSelected(null) }}
+            placeholder="Buscar cliente por nombre, dirección o teléfono"
+            inputMode="search"
+            style={{
+              width: '100%', boxSizing: 'border-box', fontFamily: F, fontSize: '0.9rem',
+              color: 'var(--ink)', background: 'var(--surface)', border: '1px solid var(--line)',
+              borderRadius: 12, padding: '11px 38px 11px 40px', outline: 'none',
+            }}
+          />
+          {query && (
+            <button onClick={() => { setQuery(''); setSelected(null) }} aria-label="Limpiar búsqueda"
+              style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', display: 'flex',
+                padding: 5, border: 'none', background: 'var(--sunk)', borderRadius: 8, cursor: 'pointer', color: 'var(--ink-3)' }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          )}
+        </div>
 
         <DateRangePicker
           fromDate={from} toDate={to} today={today}
@@ -587,7 +637,7 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
           </div>
         ) : filteredOrders.length === 0 ? (
           <div className="pos-empty" style={{ minHeight: 200, gap: 10 }}>
-            <p>Ningún pedido coincide con los filtros.</p>
+            <p>{query.trim() ? `Ningún pedido coincide con “${query.trim()}”.` : 'Ningún pedido coincide con los filtros.'}</p>
             <button onClick={clearFilters} style={{
               fontFamily: F, fontSize: '0.82rem', fontWeight: 600, color: 'var(--amber-ink,var(--amber))',
               background: 'rgba(222,124,0,.10)', border: '1px solid rgba(222,124,0,.38)',
