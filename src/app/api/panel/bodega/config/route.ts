@@ -56,6 +56,15 @@ export async function PUT(req: NextRequest) {
   const data: Record<string, any> = {};
   if (typeof body?.ingresoManualEnabled === "boolean") data.ingresoManualEnabled = body.ingresoManualEnabled;
   if (typeof body?.mostrarPreciosConIva === "boolean") data.mostrarPreciosConIva = body.mostrarPreciosConIva;
+  if (typeof body?.conteoCiego === "boolean") data.conteoCiego = body.conteoCiego;
+  if (typeof body?.avisoMinimo === "boolean") data.avisoMinimo = body.avisoMinimo;
+  if (body && "recordatorioConteo" in body) {
+    // null (o "") = «Nunca»; si no, uno de RECORDATORIOS.
+    const rec = body.recordatorioConteo;
+    if (rec === null || rec === "") data.recordatorioConteo = null;
+    else if (typeof rec === "string" && RECORDATORIOS.includes(rec)) data.recordatorioConteo = rec;
+    else return NextResponse.json({ error: "recordatorioConteo inválido" }, { status: 400 });
+  }
 
   if (typeof body?.descuentoVentaAuto === "boolean") {
     try {
@@ -67,7 +76,14 @@ export async function PUT(req: NextRequest) {
     }
   }
 
-  const bodega = await prisma.bodega.update({ where: { id: bodegaId }, data, select: { ingresoManualEnabled: true, mostrarPreciosConIva: true } });
+  const bodega = await prisma.bodega.update({ where: { id: bodegaId }, data, select: { ingresoManualEnabled: true, mostrarPreciosConIva: true, conteoCiego: true, recordatorioConteo: true, avisoMinimo: true } });
   const desc = await leerDescuentoAuto(bodegaId);
-  return NextResponse.json({ ingresoManualEnabled: bodega.ingresoManualEnabled, mostrarPreciosConIva: bodega.mostrarPreciosConIva, descuentoVentaAuto: desc.activo });
+  return NextResponse.json({
+    ingresoManualEnabled: bodega.ingresoManualEnabled,
+    mostrarPreciosConIva: bodega.mostrarPreciosConIva,
+    conteoCiego: bodega.conteoCiego,
+    recordatorioConteo: bodega.recordatorioConteo,
+    avisoMinimo: bodega.avisoMinimo,
+    descuentoVentaAuto: desc.activo,
+  });
 }
