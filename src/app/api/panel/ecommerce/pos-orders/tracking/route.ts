@@ -96,6 +96,7 @@ export async function GET(req: NextRequest) {
       paid: o.totalAmount > 0 && o.paidAmount >= o.totalAmount,
       destLat: o.customerLat ?? geo.get(o.id)?.lat ?? null,
       destLng: o.customerLng ?? geo.get(o.id)?.lng ?? null,
+      driverId: o.assignedDriverId ?? null,
       driverName: o.assignedDriver?.displayName || courier?.courierName || courier?.name || o.assignedTo || null,
       driverPhoto: o.assignedDriver?.photoUrl || null,
       driverLat: o.lastLat ?? courierLat,

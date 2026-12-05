@@ -23,7 +23,7 @@ interface Delivery {
   id: string; orderReference: string | null; customerName: string; customerPhone: string; addressLine: string;
   totalAmount: number; opsStage: string; isDelivery: boolean; promisedMinutes: number | null; createdAt: string | null; paid: boolean;
   destLat: number | null; destLng: number | null;
-  driverName: string | null; driverPhoto: string | null; driverLat: number | null; driverLng: number | null;
+  driverId: string | null; driverName: string | null; driverPhoto: string | null; driverLat: number | null; driverLng: number | null;
   lastPingAt: string | null; dispatchedAt: string | null; trackingUrl: string | null;
   courierName: string | null; courierStatus: string | null; courierTrackingUrl: string | null;
 }
@@ -347,6 +347,23 @@ export default function SeguimientoPage() {
     { key: "preparing", label: "Preparación", n: counts.preparing },
   ];
 
+  // Línea de tiempo por repartidor PROPIO: cada motorista con sus pedidos activos, ordenados por
+  // URGENCIA (menos minutos restantes primero = el que debería entregar antes). Deja ver si el
+  // repartidor va en el orden correcto.
+  const remMin = (o: Delivery) => (o.promisedMinutes != null && o.createdAt ? o.promisedMinutes - (Date.now() - new Date(o.createdAt).getTime()) / 60000 : Infinity);
+  const urgColor = (o: Delivery) => { const r = remMin(o); if (r === Infinity) return "#9ca3af"; if (r < 0) return "#ef4444"; if (r <= 10) return "#f59e0b"; return "#22c55e"; };
+  const rutas = (() => {
+    const map = new Map<string, { id: string; name: string; photo: string | null; orders: Delivery[] }>();
+    for (const o of orders) {
+      if (!o.driverId || courierBrand(o.courierName)) continue; // solo repartidor propio
+      if (o.opsStage !== "out_for_delivery" && o.opsStage !== "ready") continue; // lo que lleva o está por salir
+      const e = map.get(o.driverId) || { id: o.driverId, name: o.driverName || "Repartidor", photo: o.driverPhoto, orders: [] };
+      e.orders.push(o);
+      map.set(o.driverId, e);
+    }
+    return [...map.values()].map((d) => ({ ...d, orders: d.orders.slice().sort((a, b) => remMin(a) - remMin(b)) })).filter((d) => d.orders.length);
+  })();
+
   return (
     <div style={{ maxWidth: 1240, margin: "0 auto", padding: "8px 4px 60px" }}>
       <style>{`
@@ -360,6 +377,26 @@ export default function SeguimientoPage() {
         .qc-pill-name { font-weight: 800; font-size: 12px; color: #111827; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .qc-pill-addr { font-size: 11px; color: #4b5563; line-height: 1.25; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px; }
         .qc-pill-pay { font-size: 10.5px; font-weight: 700; color: #374151; line-height: 1.25; margin-top: 1px; }
+        /* ── Línea de tiempo por repartidor ── */
+        .rt-wrap { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+        .rt-card { background: var(--adm-card); border: 1px solid var(--adm-card-border); border-radius: 14px; padding: 12px 14px; }
+        .rt-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+        .rt-ava { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; background: #1d4ed8; color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 14px; font-family: ${F}; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+        .rt-nm { font-family: ${F}; font-weight: 800; font-size: .92rem; color: var(--adm-text); }
+        .rt-badge { display: inline-flex; align-items: center; gap: 5px; font-family: ${FB}; font-size: .68rem; font-weight: 800; color: #1d4ed8; background: rgba(59,130,246,.12); border-radius: 999px; padding: 2px 8px; }
+        .rt-badge i { width: 6px; height: 6px; border-radius: 50%; background: #3b82f6; animation: rtpulse 1.4s ease-in-out infinite; }
+        @keyframes rtpulse { 0%,100% { opacity: 1; transform: scale(1);} 50% { opacity: .35; transform: scale(.7);} }
+        .rt-strip { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: thin; }
+        .rt-strip::-webkit-scrollbar { height: 6px; } .rt-strip::-webkit-scrollbar-thumb { background: var(--adm-card-border); border-radius: 99px; }
+        .rt-conn { flex: 1 0 26px; min-width: 26px; align-self: flex-start; height: 3px; margin-top: 12px; border-radius: 3px; background-image: linear-gradient(90deg, var(--adm-card-border) 0 50%, transparent 0); background-size: 10px 3px; animation: rtflow 0.9s linear infinite; }
+        @keyframes rtflow { to { background-position: 10px 0; } }
+        .rt-stop { flex: none; display: flex; flex-direction: column; align-items: center; gap: 5px; width: 118px; background: none; border: 0; cursor: pointer; padding: 0 2px; }
+        .rt-dot { width: 27px; height: 27px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-family: ${F}; font-weight: 800; font-size: 13px; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.22); flex: none; }
+        .rt-stop:first-child .rt-dot { box-shadow: 0 0 0 3px rgba(239,68,68,.18), 0 1px 4px rgba(0,0,0,.22); }
+        .rt-lab { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; width: 100%; }
+        .rt-lab b { font-family: ${F}; font-size: .74rem; font-weight: 800; color: var(--adm-text); max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .rt-rem { font-family: ${FB}; font-size: .7rem; font-weight: 800; }
+        .rt-addr { font-family: ${FB}; font-size: .64rem; color: var(--adm-text3); max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       `}</style>
       <Link href="/panel/centro-pedidos" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text3)", textDecoration: "none", marginBottom: 16 }}>
         <ArrowLeft size={15} /> Centro de pedidos
@@ -376,6 +413,44 @@ export default function SeguimientoPage() {
         </span>
         <button onClick={() => fetchOrders()} title="Refrescar" style={{ width: 38, height: 38, display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", cursor: "pointer" }}><RefreshCw size={16} /></button>
       </div>
+
+      {/* ── Línea de tiempo por repartidor propio: los pedidos que lleva, ordenados por urgencia
+             (el que debería entregar primero, arriba a la izquierda). Toca un pedido para verlo en el mapa. ── */}
+      {rutas.length > 0 && (
+        <div className="rt-wrap">
+          <span style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 800, color: "var(--adm-text2)" }}>🛵 En ruta por repartidor <span style={{ fontFamily: FB, fontWeight: 600, color: "var(--adm-text3)" }}>· ordenado por urgencia (lo más apremiante primero)</span></span>
+          {rutas.map((d) => (
+            <div key={d.id} className="rt-card">
+              <div className="rt-head">
+                {d.photo ? <img className="rt-ava" src={d.photo} alt="" referrerPolicy="no-referrer" /> : <span className="rt-ava">{d.name.trim().charAt(0).toUpperCase()}</span>}
+                <span className="rt-nm">{d.name}</span>
+                <span className="rt-badge"><i />{d.orders.length} {d.orders.length === 1 ? "pedido" : "pedidos"} · en ruta</span>
+              </div>
+              <div className="rt-strip">
+                {d.orders.map((o, i) => {
+                  const r = remMin(o);
+                  const col = urgColor(o);
+                  const remLabel = r === Infinity ? "sin tiempo" : r < 0 ? `${Math.ceil(-r)}m tarde` : `${Math.ceil(r)}m rest.`;
+                  const addr = (o.addressLine || "").split(",")[0].trim();
+                  return (
+                    <span key={o.id} style={{ display: "contents" }}>
+                      {i > 0 && <span className="rt-conn" />}
+                      <button type="button" className="rt-stop" onClick={() => focusOrder(o)} title={`${o.customerName || "Cliente"}${o.addressLine ? ` · ${o.addressLine}` : ""}${o.paid ? " · Pagado" : " · Por pagar"}`}>
+                        <span className="rt-dot" style={{ background: col }}>{i + 1}</span>
+                        <span className="rt-lab">
+                          <b>{o.customerName || "Cliente"}</b>
+                          <span className="rt-rem" style={{ color: col }}>{remLabel}</span>
+                          <span className="rt-addr">{addr || (o.paid ? "Pagado" : "Por pagar")}</span>
+                        </span>
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div style={{ display: "flex", gap: 16, alignItems: "flex-start", flexWrap: "wrap" }}>
         {/* Lista de repartos */}
