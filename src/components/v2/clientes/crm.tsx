@@ -78,6 +78,29 @@ export function Kpis({ items }: { items: { c: string; label: string; value: Reac
   );
 }
 
+/** Paginador numerado: «‹ 1 2 3 … 9 ›» y «21–40 de 120». `pagina` empieza en 1. */
+export function Paginador({ pagina, total, porPagina, onPagina }: { pagina: number; total: number; porPagina: number; onPagina: (p: number) => void }) {
+  const paginas = Math.ceil(total / porPagina);
+  if (paginas <= 1) return null;
+  const p = Math.min(Math.max(1, pagina), paginas);
+  const nums: (number | "…")[] = [];
+  for (let i = 1; i <= paginas; i++) {
+    if (i === 1 || i === paginas || Math.abs(i - p) <= 1) nums.push(i);
+    else if (nums[nums.length - 1] !== "…") nums.push("…");
+  }
+  return (
+    <nav className="cr-pag" aria-label="Páginas">
+      <small>{((p - 1) * porPagina + 1).toLocaleString("es-CL")}–{Math.min(p * porPagina, total).toLocaleString("es-CL")} de {total.toLocaleString("es-CL")}</small>
+      <span>
+        <button type="button" disabled={p === 1} onClick={() => onPagina(p - 1)} aria-label="Página anterior">‹</button>
+        {nums.map((n, i) => n === "…" ? <i key={`e${i}`}>…</i>
+          : <button type="button" key={n} className={n === p ? "on" : ""} aria-current={n === p ? "page" : undefined} onClick={() => onPagina(n)}>{n}</button>)}
+        <button type="button" disabled={p === paginas} onClick={() => onPagina(p + 1)} aria-label="Página siguiente">›</button>
+      </span>
+    </nav>
+  );
+}
+
 export function Franja({ on, children, accion, onAccion }: { on: boolean; children: React.ReactNode; accion?: string; onAccion?: () => void }) {
   return <div className={`cr-stat${on ? "" : " off"}`}><i /><span>{children}</span>{accion && onAccion && <button className="cr-lnk" onClick={onAccion}>{accion}</button>}</div>;
 }
@@ -123,6 +146,14 @@ const CSS = `
 .cr-flow>i{font-style:normal;color:#C9C4B8;align-self:center;font-size:16px}
 .cr-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
 .cr-grid>*{min-width:0}
+.cr-pag{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 2px 0}
+.cr-pag small{font-size:12.5px;color:var(--ink3)}
+.cr-pag span{display:flex;align-items:center;gap:4px}
+.cr .cr-pag button{min-width:34px;height:34px;padding:0 8px;border-radius:9px;border:1px solid var(--line);background:#fff;font:600 13px var(--sans,inherit);color:var(--ink2);cursor:pointer}
+.cr .cr-pag button:hover:not(:disabled){border-color:#E9A548;color:var(--amber-ink)}
+.cr .cr-pag button.on{background:var(--amber);border-color:var(--amber);color:#fff}
+.cr .cr-pag button:disabled{opacity:.4;cursor:default}
+.cr-pag i{font-style:normal;color:var(--mute);padding:0 2px}
 .cr-cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 12px;padding:2px 2px 2px 2px}.cr-cats::-webkit-scrollbar{display:none}
 .cr .cr-cats button{flex:none;display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;font-weight:600;font-size:13px;color:var(--ink2);border:1px solid transparent}
 .cr .cr-cats button span{font:600 11px var(--mono);color:var(--mute)}

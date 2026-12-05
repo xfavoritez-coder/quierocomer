@@ -4,14 +4,16 @@
 // Reseñas de la carta: el sistema de valoraciones del menú digital (no mostrar · ir a Google · que quede aquí).
 // APIs: /api/panel/satisfaccion-v2 (lectura) · /api/panel/ecommerce/settings (guardar encuesta) ·
 //       /api/panel/valoraciones (opción de reseñas) · /api/panel/resenas (marcar leída). Las tres ya existían.
-// Direcciones: ?pestana=resenas · ?estrellas=1..5 · ?respuesta=pedido-5397 (panel) · ?configurar=1 (panel).
+// Direcciones: ?pestana=resenas · ?estrellas=1..5 · ?pagina=2 (20 por página) · ?respuesta=pedido-5397 (panel) · ?configurar=1 (panel).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Mail, Plus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { Btn, Panel, Toast, V2Styles } from "@/components/v2/ui";
-import { CrmStyles, Franja, Interruptor, Kpis, SNum, Seg, Stars, cuando, n1, useUrl } from "./crm";
+import { CrmStyles, Franja, Interruptor, Kpis, Paginador, SNum, Seg, Stars, cuando, n1, useUrl } from "./crm";
+
+const POR_PAGINA = 20;
 
 import CargaQC from "@/components/v2/CargaQC";
 type Resp = {
@@ -48,6 +50,7 @@ export default function SatisfaccionV2() {
   const estrellas = Math.min(5, Math.max(0, Number(sp.get("estrellas")) || 0));
   const respSlug = sp.get("respuesta");
   const configurar = sp.get("configurar") === "1";
+  const pagina = Math.max(1, Number(sp.get("pagina")) || 1);
 
   const [datos, setDatos] = useState<Datos | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -75,16 +78,16 @@ export default function SatisfaccionV2() {
       {err && <div className="cr-err">{err} <button className="cr-lnk" onClick={load}>Reintentar</button></div>}
       {!datos ? (!err && <CargaQC enPagina />) : (<>
         <div className="cr-tabs" role="tablist">
-          <button role="tab" aria-selected={pestana === "encuesta"} className={pestana === "encuesta" ? "is-on" : ""} onClick={() => setSp({ pestana: null })}>
+          <button role="tab" aria-selected={pestana === "encuesta"} className={pestana === "encuesta" ? "is-on" : ""} onClick={() => setSp({ pestana: null, pagina: null })}>
             Encuesta de pedidos <span className="cn">{datos.kpis.total.toLocaleString("es-CL")}</span>
           </button>
-          <button role="tab" aria-selected={pestana === "resenas"} className={pestana === "resenas" ? "is-on" : ""} onClick={() => setSp({ pestana: "resenas", estrellas: null, respuesta: null, configurar: null })}>
+          <button role="tab" aria-selected={pestana === "resenas"} className={pestana === "resenas" ? "is-on" : ""} onClick={() => setSp({ pestana: "resenas", estrellas: null, respuesta: null, configurar: null, pagina: null })}>
             Reseñas de la carta {datos.resenas.sinLeer > 0 ? <span className="cn al">{datos.resenas.sinLeer} {datos.resenas.sinLeer === 1 ? "nueva" : "nuevas"}</span> : <span className="cn">{datos.resenas.lista.length}</span>}
           </button>
         </div>
         {pestana === "encuesta"
-          ? <Encuesta d={datos} estrellas={estrellas} setSp={setSp} />
-          : <Resenas d={datos} rid={rid!} say={say} onChange={(r) => setDatos({ ...datos, resenas: r })} />}
+          ? <Encuesta d={datos} estrellas={estrellas} setSp={setSp} pagina={pagina} />
+          : <Resenas d={datos} rid={rid!} say={say} onChange={(r) => setDatos({ ...datos, resenas: r })} pagina={pagina} setSp={setSp} />}
       </>)}
 
       {datos && pestana === "encuesta" && (
@@ -98,7 +101,13 @@ export default function SatisfaccionV2() {
   );
 }
 
-function Encuesta({ d, estrellas, setSp }: { d: Datos; estrellas: number; setSp: (p: Record<string, string | null>) => void }) {
+// Ir a otra página: la escribe en la URL (la 1 no se escribe) y sube al inicio de la lista.
+const irPagina = (setSp: (p: Record<string, string | null>) => void, n: number) => {
+  setSp({ pagina: n > 1 ? String(n) : null });
+  document.querySelector(".cr-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+
+function Encuesta({ d, estrellas, setSp, pagina }: { d: Datos; estrellas: number; setSp: (p: Record<string, string | null>) => void; pagina: number }) {
   const e = d.encuesta, k = d.kpis;
   const lista = d.respuestas.filter((r) => !estrellas || r.nota === estrellas);
   const cuenta = (s: number) => d.respuestas.filter((r) => r.nota === s).length;
@@ -126,13 +135,13 @@ function Encuesta({ d, estrellas, setSp }: { d: Datos; estrellas: number; setSp:
       <div>
         <div className="cr-cats" role="tablist">
           {[0, 5, 4, 3, 2, 1].map((s) => (
-            <button key={s} role="tab" aria-selected={estrellas === s} className={estrellas === s ? "is-on" : ""} onClick={() => setSp({ estrellas: s ? String(s) : null })}>
+            <button key={s} role="tab" aria-selected={estrellas === s} className={estrellas === s ? "is-on" : ""} onClick={() => setSp({ estrellas: s ? String(s) : null, pagina: null })}>
               {s ? `${s} ★` : "Todas"} <span>{(s ? cuenta(s) : d.respuestas.length).toLocaleString("es-CL")}</span>
             </button>
           ))}
         </div>
         <div className="cr-list">
-          {lista.length ? lista.slice(0, 200).map((r) => (
+          {lista.length ? lista.slice((Math.min(pagina, Math.max(1, Math.ceil(lista.length / POR_PAGINA))) - 1) * POR_PAGINA).slice(0, POR_PAGINA).map((r) => (
             <button key={r.id} className="cr-row" onClick={() => setSp({ respuesta: slugResp(r), configurar: null })}>
               <SNum n={r.nota} />
               <span className="cr-nm"><b>{r.nombre}</b><small>{r.comentario || <em className="mu">Sin comentario</em>}</small></span>
@@ -146,6 +155,7 @@ function Encuesta({ d, estrellas, setSp }: { d: Datos; estrellas: number; setSp:
             </div>
           )}
         </div>
+        <Paginador pagina={pagina} total={lista.length} porPagina={POR_PAGINA} onPagina={(n) => irPagina(setSp, n)} />
         <p className="cr-hint">Solo pedidos de la Tienda online con correo. Los pedidos del punto de venta y de las mesas no reciben encuesta.</p>
       </div>
       <div className="cr-box cr-mot">
@@ -283,7 +293,7 @@ function ConfigEncuesta({ rid, d, onClose, onSaved, onErr }: { rid: string; d: D
   );
 }
 
-function Resenas({ d, rid, say, onChange }: { d: Datos; rid: string; say: (t: string) => void; onChange: (r: Datos["resenas"]) => void }) {
+function Resenas({ d, rid, say, onChange, pagina, setSp }: { d: Datos; rid: string; say: (t: string) => void; onChange: (r: Datos["resenas"]) => void; pagina: number; setSp: (p: Record<string, string | null>) => void }) {
   const r = d.resenas;
   const [modo, setModo] = useState<Datos["resenas"]["modo"]>(r.modo);
   const [google, setGoogle] = useState(r.google);
@@ -323,7 +333,7 @@ function Resenas({ d, rid, say, onChange }: { d: Datos; rid: string; say: (t: st
         { c: "#F59E0B", label: "Nota promedio", value: r.promedio != null ? `★ ${n1(r.promedio)}` : "—", sub: `${r.delMes.toLocaleString("es-CL")} ${r.delMes === 1 ? "reseña" : "reseñas"} este mes` },
         { c: "#FEAC01", label: "Sin leer", value: r.sinLeer.toLocaleString("es-CL"), sub: "llegaron por la carta" },
       ]} />
-      <ListaResenas lista={r.lista} marcar={marcar} />
+      <ListaResenas lista={r.lista} marcar={marcar} pagina={pagina} onPagina={(n) => irPagina(setSp, n)} />
     </>);
   }
 
@@ -348,16 +358,17 @@ function Resenas({ d, rid, say, onChange }: { d: Datos; rid: string; say: (t: st
         { c: "#F59E0B", label: "Nota promedio", value: r.promedio != null ? `★ ${n1(r.promedio)}` : "—", sub: `${r.delMes.toLocaleString("es-CL")} ${r.delMes === 1 ? "reseña" : "reseñas"} este mes` },
         { c: "#FEAC01", label: "Sin leer", value: r.sinLeer.toLocaleString("es-CL"), sub: "llegaron por la carta" },
       ]} />
-      <ListaResenas lista={r.lista} marcar={marcar} />
+      <ListaResenas lista={r.lista} marcar={marcar} pagina={pagina} onPagina={(n) => irPagina(setSp, n)} />
     </>)}
     {modo === "google" && <p className="cr-hint">Las reseñas de Google se ven y se responden en Google. Aquí no aparecen.</p>}
   </>);
 }
 
-function ListaResenas({ lista, marcar }: { lista: Resena[]; marcar: (id: string) => void }) {
-  return (
+function ListaResenas({ lista, marcar, pagina, onPagina }: { lista: Resena[]; marcar: (id: string) => void; pagina: number; onPagina: (n: number) => void }) {
+  const p = Math.min(pagina, Math.max(1, Math.ceil(lista.length / POR_PAGINA)));
+  return (<>
     <div className="cr-list">
-      {lista.length ? lista.map((x) => (
+      {lista.length ? lista.slice((p - 1) * POR_PAGINA, p * POR_PAGINA).map((x) => (
         <div key={x.id} className={`cr-row sa-rv${x.nueva ? " nu" : ""}`}>
           <SNum n={x.nota} />
           <span className="cr-nm"><b>{x.autor}{x.nueva && <em className="cr-nud">Nueva</em>}</b><small>{x.comentario || <em className="mu">Sin comentario</em>}</small></span>
@@ -366,7 +377,8 @@ function ListaResenas({ lista, marcar }: { lista: Resena[]; marcar: (id: string)
         </div>
       )) : <div className="cr-empty"><b>Todavía no hay reseñas</b>Cuando alguien deje una desde la carta, aparece aquí.</div>}
     </div>
-  );
+    <Paginador pagina={p} total={lista.length} porPagina={POR_PAGINA} onPagina={onPagina} />
+  </>);
 }
 
 function SaStyles() {
