@@ -795,3 +795,13 @@ html[data-lnav] .qs .nav:not(.open):not(.mega-on){transform:translateY(-101%)}
 .qs .vu-g b{font-size:15.5px;font-weight:650;color:var(--ink);letter-spacing:-.01em}
 .qs .vu-g span{font-size:13.5px;line-height:1.4;color:var(--ink3)}
 @media (max-width:520px){.qs .vu-g>div{padding:16px 14px}.qs .vu-g b{font-size:14.5px}.qs .vu-g span{font-size:12.5px}}
+
+/* Punto de venta en el home: arena cálida, para separarse del ecosistema oscuro (arriba) y de la tienda blanca (abajo). */
+.qs .sec.arena{background:linear-gradient(180deg,#F7EFE1 0%,#F2E7D5 100%)}
+.qs .arena .segs{background:#fff;box-shadow:0 0 0 1px #E8DCC7,0 10px 24px -18px rgba(120,80,0,.35)}
+.qs .arena .segs button{color:var(--ink2)}.qs .arena .segs button em{background:#EFE6D6;color:var(--ink2)}
+.qs .arena .segs button.on{background:#FFF1CC;color:#8A5A00}.qs .arena .segs button.on em{background:var(--amber);color:#fff}
+.qs .arena .trio>div{background:rgba(255,255,255,.75);border-color:#EADBC2;box-shadow:0 14px 30px -24px rgba(120,80,0,.45)}
+.qs .arena .trio>div:hover{border-color:#F5C55B;background:#fff}
+.qs .arena .trio i{background:#FFF1CC;box-shadow:none}.qs .arena .trio svg{stroke:var(--aink)}
+.qs .arena .trio b{color:var(--ink)}.qs .arena .trio span{color:var(--ink3)}

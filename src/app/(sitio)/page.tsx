@@ -87,7 +87,7 @@ export default function Inicio() {
       </section>
 
       {/* 01 Gestiona: punto de venta */}
-      <section className="sec dkz" id="pos" aria-labelledby="pos-t">
+      <section className="sec arena" id="pos" aria-labelledby="pos-t">
         <div className="w">
           <div className="c" data-rv>
             <div className="k">Punto de venta y gestión</div>
