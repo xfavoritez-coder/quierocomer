@@ -63,11 +63,20 @@ export function toteatPaymentLabel(raw: unknown): string {
 
 /** Propina/vuelto con la misma fórmula que la app de repartidores. Trabaja sobre el
  *  sobrepago (amountPaid - amount) sin restar delivery (amount ya lo incluye). */
+/** Cobro NETO de una línea de pago: amount + Σcommission. Toteat trae en `commission`
+ *  ajustes al cobro (p. ej. deliveryCharge negativo = descuento/condonación): el monto
+ *  realmente adeudado es amount + esos ajustes (normalmente negativos). */
+function paymentNet(p: AnyObj): number {
+  const base = Number(p?.amount ?? 0);
+  const comms = Array.isArray(p?.commission) ? p.commission.reduce((s: number, c: AnyObj) => s + (Number(c?.value) || 0), 0) : 0;
+  return base + comms;
+}
+
 function tipChange(payments: AnyObj[], saleType: string | null): { tip: number; change: number } {
   let tip = 0, change = 0;
   for (const p of payments || []) {
     if (!p || typeof p !== "object") continue;
-    const amount = Number(p.amount ?? 0);
+    const amount = paymentNet(p);
     const amountPaid = Number(p.amountPaid ?? 0);
     if (amount <= 0 || amountPaid <= 0) continue;
     const diff = amountPaid - amount;
@@ -226,7 +235,10 @@ export function mapToteatOrder(ord: AnyObj, opts?: { tableMap?: Record<string, s
   const payments = Array.isArray(doc.payments) ? doc.payments : [];
   for (const p of payments) {
     if (!p || typeof p !== "object") continue;
-    const pBase = Number(p.amount ?? 0);
+    // NETO (amount + Σcommission): si Toteat condonó/descontó (commission negativa), el
+    // total a cobrar baja → así "pagado ≥ total" cierra la mesa aunque amountPaid (con
+    // propina) sea menor al `amount` bruto. Antes el bruto dejaba la mesa colgada.
+    const pBase = paymentNet(p);
     const pPaid = Number(p.amountPaid ?? 0);
     sumBase += pBase;
     if (isCash(p) && pPaid > pBase) { sumPaid += pBase; sumCashOver += pPaid - pBase; }
