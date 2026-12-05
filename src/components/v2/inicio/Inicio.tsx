@@ -413,7 +413,8 @@ function PorSucursal({ filas, nombres, corto, vs, cargando, compacto }: { filas:
 
 export function Styles() {
   return <style>{`
-    .q-h1{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:0 0 4px;color:var(--ink)}
+    /* Saludo más discreto que el título de una sección: lo importante en Inicio son los números. */
+    .q .q-h1{font-size:22px;font-weight:700;letter-spacing:-.02em;margin:0 0 3px;color:var(--ink)}
     .q-skel{background:#F3F1EC;border-radius:14px;margin-bottom:14px;animation:qsk 1.2s ease-in-out infinite}@keyframes qsk{50%{opacity:.55}}
     .q-kc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0 14px}
     .q-k{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;position:relative;overflow:hidden;min-width:0}
