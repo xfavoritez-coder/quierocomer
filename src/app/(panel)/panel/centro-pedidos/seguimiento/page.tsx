@@ -316,7 +316,11 @@ export default function SeguimientoPage() {
   };
   const counts = { todos: orders.length, preparing: 0, ready: 0, out_for_delivery: 0 };
   for (const o of orders) counts[stageKey(o.opsStage)]++;
-  const lista = filtro === "todos" ? orders : orders.filter((o) => stageKey(o.opsStage) === filtro);
+  // Orden: el más antiguo primero (lleva más tiempo esperando = más urgente). Coincide con
+  // la numeración de los pines del mapa (#1 = el más antiguo).
+  const lista = (filtro === "todos" ? orders : orders.filter((o) => stageKey(o.opsStage) === filtro))
+    .slice()
+    .sort((a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
   const FILTROS: { key: typeof filtro; label: string; n: number }[] = [
     { key: "todos", label: "Todos", n: counts.todos },
     { key: "out_for_delivery", label: "En reparto", n: counts.out_for_delivery },
