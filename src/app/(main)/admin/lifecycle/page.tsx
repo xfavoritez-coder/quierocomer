@@ -332,6 +332,7 @@ function Panel({ entry, pestana, onPestana, onClose, onUpdate }: { entry: Entry 
               {(c?.email || c?.wa) && <button type="button" className="lc-btn" onClick={() => setMsg(true)}>Enviar mensaje</button>}
               {!esLead && <a className="lc-btn" href={`/qr/${entry.slug}`} target="_blank" rel="noreferrer">Carta ↗</a>}
               {!esLead && entry.ownerId && <a className="lc-btn" href={`/${entry.slug}`} target="_blank" rel="noreferrer">Tienda ↗</a>}
+              {!esLead && entry.ownerId && <a className="lc-btn" href={`/admin/locales?id=${entry.id}`}>⚙️ Configuración</a>}
             </div>
             <nav className="lc-tabs" role="tablist">
               {PESTANAS.filter(([k]) => !(esLead && k === "plan")).map(([k, l]) => <button type="button" role="tab" aria-selected={tab === k} key={k} className={tab === k ? "on" : ""} onClick={() => onPestana(k)}>{l}</button>)}
