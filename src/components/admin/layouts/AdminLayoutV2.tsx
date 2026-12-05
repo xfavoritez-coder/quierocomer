@@ -149,12 +149,13 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
   // sus partes. Cada una se muestra según los permisos del POS de la persona (posSections; null = todas).
   const posVe = (sec: string) => !posSecs || posSecs.includes(sec);
   const posItems: V2Item[] = by["pos"]?.items.length ? [
-    { label: "Abrir punto de venta", href: `${base}/punto-de-venta` },
+    { label: "Ver punto de venta", href: `${base}/punto-de-venta` },
+    // «Agotar productos» segundo, antes de caja (dueño, dic 2026): se usa a cada rato durante el servicio.
+    ...(posVe("carta") ? [{ label: "Agotar productos", href: `${base}/punto-de-venta/agotar` }] : []),
     ...(posVe("caja") ? [{ label: "Caja y turnos", href: `${base}/caja-y-turnos` }] : []),
     ...(posVe("historial") ? [{ label: "Historial de pedidos", href: `${base}/punto-de-venta/historial` }] : []),
     ...(posVe("kds") ? [{ label: "Cocina (KDS)", href: `${base}/punto-de-venta/cocina` }] : []),
     // «Tiempos de entrega» salió del menú (ya están en la franja del POS); su dirección sigue funcionando.
-    ...(posVe("carta") ? [{ label: "Agotar productos", href: `${base}/punto-de-venta/agotar` }] : []),
     ...(posVe("config") ? [{ label: "Configuración", href: `${base}/punto-de-venta/configuracion` }] : []),
   ] : [];
   const carta = by["carta"];
@@ -688,12 +689,14 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       {/* Cabecera: una tarjeta con el logo del local, su nombre y la sucursal (o «Todas…»). Clic en la tarjeta abre
           «Cambiar sucursal». El botón para esconder el menú solo aparece al pasar el mouse. */}
       <div className="v2-hdr" ref={locRef}>
-        {/* Opción B (dueño, dic 2026): arriba manda el local; «QuieroComer» va chico al pie del menú. Esta fila
+        {/* Opción B (dueño, dic 2026): arriba manda el local; «QuieroComer» va chico arriba del selector. Esta fila
             solo se ve con el menú a íconos (botón para mostrarlo). */}
         <div className="v2-app">
           <button className="v2-tg" onClick={toggleCol} title={col ? "Mostrar menú ([)" : "Esconder menú ([)"} aria-label={col ? "Mostrar menú" : "Esconder menú"}><PanelLeft /></button>
           <button className="v2-x" onClick={() => setMob(false)} aria-label="Cerrar menú"><X /></button>
         </div>
+        {/* «QuieroComer» chico arriba de todo, sobre el selector del local (dueño, dic 2026). */}
+        <Link className="v2-pie" href={basePath} title="Ir al inicio"><img src="/logo.png" alt="" />QuieroComer</Link>
         <div className="v2-wsrow">
           <button className="v2-ws" onClick={() => abreSelector && setLocOpen((o) => !o)} title={col && !mob ? `${tituloVista} · ${subVista || ""}` : abreSelector ? "Cambiar sucursal" : undefined} style={abreSelector ? undefined : { cursor: "default" }} aria-expanded={abreSelector ? locOpen : undefined}>
             {vista.tipo === "todas" ? <span className="v2-logo v2-logo-t" style={{ width: 34, height: 34 }}><Store /></span> : <Logo r={selected} size={34} />}
@@ -796,7 +799,6 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
           </div>
         )}
       </div>
-      <Link className="v2-pie" href={basePath} title="Ir al inicio"><img src="/logo.png" alt="" />QuieroComer</Link>
     </aside>
   );
 
@@ -1050,8 +1052,8 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-side.col .v2-hdr{padding-top:12px}
 .v2-foot{display:flex;align-items:center;gap:2px}.v2-foot>.v2-me{flex:1;min-width:0}
 .v2-tg-f{opacity:.75}.v2-tg-f:hover{opacity:1}.v2-side.col .v2-tg-f{display:none}
-.v2-pie{display:flex;align-items:center;gap:6px;padding:0 18px 12px;font-size:12px;font-weight:600;color:#A39E94!important;text-decoration:none}
-.v2-pie img{width:14px;height:14px;opacity:.85}.v2-pie:hover{color:#57534E!important}
+.v2-pie{display:flex;align-items:center;gap:6px;padding:2px 8px 8px;font-size:12px;font-weight:600;color:#A39E94!important;text-decoration:none}
+.v2-pie img{width:14px;height:14px;opacity:.85}.v2-pie:hover{color:#57534E!important}.v2-side.col .v2-pie{display:none}
 .v2-side.col .v2-pie{justify-content:center;padding:0 0 12px;font-size:0;gap:0}.v2-side.col .v2-pie img{width:18px;height:18px}
 @media(max-width:900px){
  .v2{--v2-sw:0px!important}
