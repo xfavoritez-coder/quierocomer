@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
+import { useBillingStatus } from "@/lib/admin/useBillingStatus";
 import { SessionContext } from "@/lib/admin/SessionContext";
 import AdminLayoutOwner from "@/components/admin/layouts/AdminLayoutOwner";
 import AdminLayoutV2 from "@/components/admin/layouts/AdminLayoutV2";
@@ -193,16 +194,9 @@ function FreeTrialBanner({ restaurantId }: { restaurantId: string | null }) {
   );
 }
 
-export function TrialBanner({ restaurantId, plan: propPlan, trialEndsAt: propTrialEnds, subscriptionStatus: propStatus }: { restaurantId: string | null; plan?: string; trialEndsAt?: string | null; subscriptionStatus?: string }) {
-  const [status, setStatus] = useState<BillingStatus | null>(null);
-
-  useEffect(() => {
-    if (!restaurantId) return;
-    fetch(`/api/billing/status?restaurantId=${restaurantId}`)
-      .then((r) => r.ok ? r.json() : null)
-      .then((d) => d && setStatus(d))
-      .catch(() => {});
-  }, [restaurantId]);
+export function TrialBanner({ restaurantId, plan: propPlan, trialEndsAt: propTrialEnds, subscriptionStatus: propStatus, billing }: { restaurantId: string | null; plan?: string; trialEndsAt?: string | null; subscriptionStatus?: string; billing?: BillingStatus | null }) {
+  // Use shared billing context, props as fallback
+  const status = billing ?? null;
 
   // Use props if available (instant), fall back to fetched status
   const effectivePlan = status?.plan || propPlan;
@@ -276,17 +270,9 @@ export function TrialBanner({ restaurantId, plan: propPlan, trialEndsAt: propTri
   );
 }
 
-function ExpiryBanner({ restaurantId, v2 = false }: { restaurantId: string | null; v2?: boolean }) {
-  const [status, setStatus] = useState<BillingStatus | null>(null);
+function ExpiryBanner({ restaurantId, v2 = false, billing }: { restaurantId: string | null; v2?: boolean; billing?: BillingStatus | null }) {
+  const status = billing ?? null;
   const { t } = usePanelLang();
-
-  useEffect(() => {
-    if (!restaurantId) return;
-    fetch(`/api/billing/status?restaurantId=${restaurantId}`)
-      .then((r) => r.ok ? r.json() : null)
-      .then((d) => d && setStatus(d))
-      .catch(() => {});
-  }, [restaurantId]);
 
   if (!status || status.billingExempt) return null;
 
@@ -423,19 +409,15 @@ function ExpiryBanner({ restaurantId, v2 = false }: { restaurantId: string | nul
   );
 }
 
-function UpgradeBanner({ restaurantId }: { restaurantId: string | null }) {
-  const [status, setStatus] = useState<BillingStatus | null>(null);
+function UpgradeBanner({ restaurantId, billing }: { restaurantId: string | null; billing?: BillingStatus | null }) {
+  const status = billing ?? null;
   const [dismissed, setDismissed] = useState(false);
   const { t } = usePanelLang();
 
   useEffect(() => {
     if (!restaurantId) return;
     const stored = sessionStorage.getItem("upgrade-banner-dismissed");
-    if (stored === restaurantId) { setDismissed(true); return; }
-    fetch(`/api/billing/status?restaurantId=${restaurantId}`)
-      .then((r) => r.ok ? r.json() : null)
-      .then((d) => d && setStatus(d))
-      .catch(() => {});
+    if (stored === restaurantId) setDismissed(true);
   }, [restaurantId]);
 
   if (dismissed || !status) return null;
@@ -841,7 +823,7 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
     setIsStandaloneApp(standalone);
   }, []);
 
-  // Auto-tag gold buttons for dark mode softening
+  // Auto-tag gold buttons for dark mode softening (run once, not on every mutation)
   useEffect(() => {
     const tag = () => {
       document.querySelectorAll("button").forEach(btn => {
@@ -853,20 +835,18 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
         }
       });
     };
+    // Correr una vez al montar y luego cada 3s (en vez de en cada mutación del DOM)
     tag();
-    const observer = new MutationObserver(tag);
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    const id = setInterval(tag, 3000);
+    return () => clearInterval(id);
   }, []);
 
-  // Fetch loyalty status for sidebar visibility
+  // Billing status compartido: un solo fetch para banners + loyalty + plan modal
+  const billingStatus = useBillingStatus(selectedRestaurantId);
+
   useEffect(() => {
-    if (!selectedRestaurantId) return;
-    fetch(`/api/billing/status?restaurantId=${selectedRestaurantId}`)
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d) setHasLoyalty(!!d.hasLoyalty); })
-      .catch(() => {});
-  }, [selectedRestaurantId]);
+    if (billingStatus) setHasLoyalty(!!billingStatus.hasLoyalty);
+  }, [billingStatus]);
 
   // Demo banner scroll effect — must be before any early returns
   const selectedRestEarly = restaurants.find((r: any) => r.id === selectedRestaurantId);
@@ -1061,7 +1041,7 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
           hasLoyalty={hasLoyalty}
           role={role}
           seenFeatures={seenFeatures}
-          aviso={!isDemo && <ExpiryBanner restaurantId={selectedRestaurantId || null} v2 />}
+          aviso={!isDemo && <ExpiryBanner restaurantId={selectedRestaurantId || null} v2 billing={billingStatus} />}
         >
           <div className="theme-light v2-legacy">
             {children}
@@ -1092,7 +1072,7 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
         role={role}
       >
         {!isDemo && (
-          <ExpiryBanner restaurantId={selectedRestaurantId || null} />
+          <ExpiryBanner restaurantId={selectedRestaurantId || null} billing={billingStatus} />
         )}
         {children}
       </AdminLayoutOwner>

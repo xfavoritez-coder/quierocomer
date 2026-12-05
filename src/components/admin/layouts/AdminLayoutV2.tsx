@@ -279,16 +279,8 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   };
   // «Más módulos» (la lista): solo dueño y administrador (004).
   const verModulos = role === "OWNER" || role === "ADMIN" || role === "SUPERADMIN";
-  const [loy, setLoy] = useState<LoyaltyInfo>(null);
-  useEffect(() => {
-    setLoy(null);
-    if (!selected?.id) return;
-    let vivo = true;
-    fetch(`/api/billing/status?restaurantId=${selected.id}`).then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (vivo && d) setLoy({ hasLoyalty: !!d.hasLoyalty, billingExempt: !!d.billingExempt }); })
-      .catch(() => {});
-    return () => { vivo = false; };
-  }, [selected?.id]);
+  // Loyalty info viene del prop hasLoyalty (el padre ya tiene billingStatus compartido)
+  const loy: LoyaltyInfo = hasLoyalty != null ? { hasLoyalty: !!hasLoyalty, billingExempt: false } : null;
   // Dueño (dic 2026): todos ven todos los módulos. Si el local no lo tiene, el grupo lleva a su vitrina para
   // activarlo; solo se esconde si el rol de la persona no tiene ese permiso. Quien no puede activar (cajero,
   // garzón) ve la vitrina con «Pídele al dueño del local que lo active».
