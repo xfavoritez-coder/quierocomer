@@ -90,6 +90,7 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
     if (mapRef.current) { setReady(false); try { mapRef.current.remove(); } catch { /* noop */ } mapRef.current = null; driverMk.current = null; trailMk.current = null; destMks.current = {}; }
     const map = L.map("replay-map", { zoomControl: true, attributionControl: false });
     mapRef.current = map;
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 16 }).addTo(map);
     const pts: [number, number][] = [];
     if (data.local) { pts.push([data.local.lat, data.local.lng]); L.marker([data.local.lat, data.local.lng], { icon: L.divIcon({ html: `<div style="width:30px;height:30px;border-radius:9px;background:#111;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);font-size:15px">🏪</div>`, className: "", iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(map).bindTooltip(data.local.name, { direction: "top" }); }
     // Destinos numerados por orden de entrega.
