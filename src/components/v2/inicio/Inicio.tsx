@@ -13,7 +13,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 
-type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; sales: number; orders: number }[]; channels: { name: string; sales: number; orders: number }[]; products: { name: string; qty: number }[]; dineInStats?: { totalOrders: number }; tipsTotal?: number };
+type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; sales: number; orders: number }[]; channels: { name: string; sales: number; orders: number }[]; products: { name: string; qty: number }[]; dineInStats?: { totalOrders: number }; tipsTotal?: number; discountTotal?: number };
 // Se marca la primera vez que Inicio termina de cargar en esta pestaña.
 let inicioYaCargo = false;
 
@@ -47,17 +47,18 @@ function sumar(reps: Rep[]): Rep {
     mesas += r.dineInStats?.totalOrders || 0;
   }
   return {
-    productSales: reps.reduce((n, r) => n + (r.productSales || 0), 0), tipsTotal: reps.reduce((n, r) => n + (r.tipsTotal || 0), 0), ordersCount: reps.reduce((n, r) => n + (r.ordersCount || 0), 0),
+    productSales: reps.reduce((n, r) => n + (r.productSales || 0), 0), tipsTotal: reps.reduce((n, r) => n + (r.tipsTotal || 0), 0), discountTotal: reps.reduce((n, r) => n + (r.discountTotal || 0), 0), ordersCount: reps.reduce((n, r) => n + (r.ordersCount || 0), 0),
     hourly: [...horas.values()], channels: [...canales.values()], products: [...platos.values()].sort((a, b) => b.qty - a.qty), dineInStats: { totalOrders: mesas },
   };
 }
 type Suc = { id: string; ventas: number; pedidos: number; antes: number | null };
 
 // cmp = valor absoluto con el que se compara (monto/cantidad del período pasado), en pequeño junto al %.
-function Delta({ v, unit = "%", vs, cmp }: { v: number | null; unit?: string; vs?: string; cmp?: string }) {
+// inverso: subir es malo (ej. descuentos dados) → el ▲ va en rojo.
+function Delta({ v, unit = "%", vs, cmp, inverso }: { v: number | null; unit?: string; vs?: string; cmp?: string; inverso?: boolean }) {
   if (v === null) return <em className="q-kd">Sin datos de la semana pasada</em>;
   const up = v >= 0;
-  return <em className={`q-kd ${up ? "q-up" : "q-dn"}`}>{up ? "▲" : "▼"} {Math.abs(v)}{unit}{cmp && <span className="q-kdc"> · {cmp}</span>}{vs && <span className="q-kdv"> {vs}</span>}</em>;
+  return <em className={`q-kd ${up !== !!inverso ? "q-up" : "q-dn"}`}>{up ? "▲" : "▼"} {Math.abs(v)}{unit}{cmp && <span className="q-kdc"> · {cmp}</span>}{vs && <span className="q-kdv"> {vs}</span>}</em>;
 }
 
 function Kpis({ items }: { items: { label: string; value: React.ReactNode; d: React.ReactNode; c: string }[] }) {
@@ -336,6 +337,7 @@ export default function InicioV2() {
     ...(a.resenasMalas ? [["#DC2626", `${a.resenasMalas} ${a.resenasMalas === 1 ? "reseña mala sin ver" : "reseñas malas sin ver"}`, "/panel/clientes/satisfaccion-y-resenas", "Ver"] as [string, string, string, string]] : []),
     ...(a.stockBajo && rest?.bodegaEnabled ? [["#DC2626", `${a.stockBajo} ${a.stockBajo === 1 ? "insumo llegó" : "insumos llegaron"} al mínimo`, "/panel/bodega/por-comprar", "Ver"] as [string, string, string, string]] : []),
   ];
+  const usaPropinas = (hoy.tipsTotal || 0) > 0 || (ant?.tipsTotal || 0) > 0 || (hoy.dineInStats?.totalOrders || 0) > 0 || (ant?.dineInStats?.totalOrders || 0) > 0;
   const faltan = Object.values(ini.pasos).filter((v) => !v).length;
   const canales = [...(hoy.channels || []).filter((c) => c.sales > 0).reduce((m, c) => { const k = CANAL[c.name] || c.name; m.set(k, (m.get(k) || 0) + c.sales); return m; }, new Map<string, number>())]
     .sort((x, y) => y[1] - x[1]);
@@ -366,7 +368,10 @@ export default function InicioV2() {
         { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} cmp={ant ? fmt(ant.productSales) : undefined} />, c: "#16a34a" },
         { label: "Pedidos", value: hoy.ordersCount, d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} vs={P.vs} cmp={`${ant.ordersCount} ${ant.ordersCount === 1 ? "pedido" : "pedidos"}`} /> : <Delta v={null} />, c: "#FEAC01" },
         { label: "Ticket promedio", value: fmt(tk), d: <Delta v={ant ? pct(tk, tkA) : null} vs={P.vs} cmp={ant ? fmt(tkA) : undefined} />, c: "#3b82f6" },
-        { label: "Propinas", value: fmt(hoy.tipsTotal || 0), d: <Delta v={ant && ant.tipsTotal ? pct(hoy.tipsTotal || 0, ant.tipsTotal) : null} vs={P.vs} cmp={ant ? fmt(ant.tipsTotal || 0) : undefined} />, c: "#8b5cf6" },
+        // Propinas solo si el local las recibe (tiene mesas o hubo propinas); si no, Descuentos dados (más = rojo).
+        usaPropinas
+          ? { label: "Propinas", value: fmt(hoy.tipsTotal || 0), d: <Delta v={ant && ant.tipsTotal ? pct(hoy.tipsTotal || 0, ant.tipsTotal) : null} vs={P.vs} cmp={ant ? fmt(ant.tipsTotal || 0) : undefined} />, c: "#8b5cf6" }
+          : { label: "Descuentos dados", value: fmt(hoy.discountTotal || 0), d: <Delta inverso v={ant && ant.discountTotal ? pct(hoy.discountTotal || 0, ant.discountTotal) : null} vs={P.vs} cmp={ant ? fmt(ant.discountTotal || 0) : undefined} />, c: "#8b5cf6" },
       ]} />
       </div>
       <div className="q-mo">{attBox}</div>
