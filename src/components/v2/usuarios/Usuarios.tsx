@@ -241,7 +241,10 @@ function PanelPersona({ fila, datos, rid, onClose, onListo, onReenviar }: {
         const regs = p!.registros;
         const quitar = regs.filter((r) => !sucs.includes(r.restaurantId));
         const agregar = sucs.filter((s) => !regs.some((r) => r.restaurantId === s));
-        if (quitar.length === regs.length) throw new Error("Debe quedar en al menos una sucursal");
+        // Solo es inválido si se quitan TODAS las actuales y no se agrega ninguna (quedaría en
+        // cero). Si se mueve de sucursal (quita todas pero agrega otra) es válido: el alta de la
+        // nueva ocurre ANTES de borrar las viejas, así nunca queda sin registros.
+        if (quitar.length === regs.length && agregar.length === 0) throw new Error("Debe quedar en al menos una sucursal");
         for (const r of regs.filter((r) => sucs.includes(r.restaurantId))) {
           const x = await put(r.id, { name: nombre.trim(), ...perm, weeklyEmailEnabled: semanal });
           if (!x.ok) throw new Error((await x.json().catch(() => ({}))).error || "No se pudo guardar");
