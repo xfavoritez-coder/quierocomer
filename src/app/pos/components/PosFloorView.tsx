@@ -240,18 +240,18 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
               {/* Dividir / unir (solo mesa libre): círculo chico en la esquina de la mesa, sin tapar a las vecinas */}
               {!occupied && (canSplit || canMerge) && (() => {
                 const d = 26
-                // SIEMPRE arriba a la derecha, un poco hacia adentro de la mesa (así no se corta en el borde del
+                // SIEMPRE abajo a la derecha, un poco hacia adentro de la mesa (así no se corta en el borde del
                 // plano ni queda entre dos mesas). En la cuadrada se toma la esquina que, ya girada la mesa, queda
-                // más arriba a la derecha; en la redonda, el punto del borde a 45°.
+                // más abajo a la derecha; en la redonda, el punto del borde a 45°.
                 const ccx = X + W / 2, ccy = Y + H / 2
                 let cx: number, cy: number
                 if (style.shape === 'round') {
                   const r = Math.min(W, H) / 2
-                  cx = ccx + r * 0.62; cy = ccy - r * 0.62
+                  cx = ccx + r * 0.62; cy = ccy + r * 0.62
                 } else {
                   const a = ((style.rotation || 0) * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a)
                   const esq = [[-W / 2, -H / 2], [W / 2, -H / 2], [W / 2, H / 2], [-W / 2, H / 2]].map(([dx, dy]) => [ccx + dx * cos - dy * sin, ccy + dx * sin + dy * cos])
-                  const [ex, ey] = esq.reduce((m, p) => (p[0] - p[1] > m[0] - m[1] ? p : m))
+                  const [ex, ey] = esq.reduce((m, p) => (p[0] + p[1] > m[0] + m[1] ? p : m))
                   const kk = Math.min(0.45, (d * 0.75) / Math.max(1, Math.hypot(ex - ccx, ey - ccy)))
                   cx = ex + (ccx - ex) * kk; cy = ey + (ccy - ey) * kk
                 }
