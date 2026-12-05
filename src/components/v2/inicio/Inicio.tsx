@@ -6,8 +6,9 @@
 // Período: ?periodo=ayer|semana (hoy no se escribe). Ayer se compara con el mismo día de la semana anterior;
 // esta semana (lunes a hoy) con los mismos días de la semana pasada.
 import CargaQC from "@/components/v2/CargaQC";
+import { abrirRecorrido } from "@/components/v2/Recorrido";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Check, MessageCircle, Play, ChevronRight } from "lucide-react";
+import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
 import TiemposPorHora from "@/components/v2/reportes/TiemposPorHora";
@@ -103,22 +104,40 @@ const PASOS = [
   { k: "pedidoPrueba", t: "Haz un pedido de prueba", s: "Para ver cómo le llega a tu cocina.", min: "3 min", href: "/panel/punto-de-venta" },
 ] as const;
 function avance(ini: Ini) { const done = PASOS.filter((p) => ini.pasos[p.k]).length; return { done, total: PASOS.length, pc: Math.round((done / PASOS.length) * 100) }; }
-function Pasos({ ini }: { ini: Ini }) {
+const ICONO_PASO = { datos: Store, productos: UtensilsCrossed, horarios: Clock, pedidoPrueba: ShoppingBag } as const;
+export function Pasos({ ini }: { ini: Ini }) {
   const { done, total } = avance(ini);
   const nx = PASOS.findIndex((p) => !ini.pasos[p.k]);
+  const sig = nx >= 0 ? PASOS[nx] : null;
+  const SigIc = sig ? ICONO_PASO[sig.k] : Check;
   return (
-    <Box title={`Primeros pasos · ${done} de ${total}`}>
-      {PASOS.map((p, i) => {
-        const ok = ini.pasos[p.k];
-        return (
-          <div key={p.k} className={`q-st${ok ? " ok" : ""}`}>
-            <span className="q-sc">{ok ? <Check /> : i + 1}</span>
-            <span className="q-row-t"><b>{p.t}</b><small>{p.s} · {p.min}</small></span>
-            {!ok && <a href={p.href} className={`q-btn ${i === nx ? "q-pri" : "q-ghost"}`}>{i === nx ? "Empezar" : "Ir"}</a>}
-          </div>
-        );
-      })}
-    </Box>
+    <div className="q-pa">
+      <div className="q-pa-h">
+        <div><b>Primeros pasos</b><small>{done === total ? "¡Todo listo para vender!" : `${done} de ${total} listos · te quedan unos ${PASOS.filter((p) => !ini.pasos[p.k]).reduce((a, p) => a + parseInt(p.min), 0)} min`}</small></div>
+        <div className="q-pa-bar" aria-hidden="true">{PASOS.map((p) => <i key={p.k} className={ini.pasos[p.k] ? "on" : ""} />)}</div>
+      </div>
+      {sig && (
+        <a className="q-pa-sig" href={sig.href}>
+          <span className="q-pa-sig-ic"><SigIc /></span>
+          <span className="q-pa-sig-t"><em>Paso {nx + 1} · siguiente</em><b>{sig.t}</b><small>{sig.s}</small></span>
+          <span className="q-pa-sig-b">Empezar<ArrowRight /></span>
+        </a>
+      )}
+      <div className="q-pa-l">
+        {PASOS.map((p, i) => {
+          if (i === nx) return null;
+          const ok = ini.pasos[p.k];
+          const Ic = ICONO_PASO[p.k];
+          return (
+            <a key={p.k} href={p.href} className={`q-pa-r${ok ? " ok" : ""}`}>
+              <span className="q-pa-ic">{ok ? <Check /> : <Ic />}</span>
+              <span className="q-pa-t"><b>{p.t}</b><small>{ok ? "Listo · puedes editarlo cuando quieras" : `${p.s} · ${p.min}`}</small></span>
+              {ok ? <span className="q-pa-ok">Listo</span> : <ChevronRight className="q-pa-ch" />}
+            </a>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -248,7 +267,7 @@ export default function InicioV2() {
             <p className="q-lead">Te faltan {total - done} pasos para empezar a vender con {rest?.name || "tu restaurante"}.</p>
           </div>
         </div>
-        <a className="q-tour" href="/panel?recorrido=1"><span className="q-tpl"><Play /></span><span><b>¿Primera vez? Haz el recorrido</b><small>2 minutos, paso a paso, sobre tu propia app</small></span><ChevronRight className="q-tch" /></a>
+        <a className="q-tour" href="/panel?recorrido=1" onClick={(e) => { e.preventDefault(); abrirRecorrido(); }}><span className="q-tpl"><Play /></span><span><b>¿Primera vez? Haz el recorrido</b><small>2 minutos, paso a paso, sobre tu propia app</small></span><ChevronRight className="q-tch" /></a>
         <Pasos ini={ini} />
         <div className="q-i2">
           <Box title="Así te ven tus clientes">
@@ -383,7 +402,7 @@ function PorSucursal({ filas, nombres, corto, vs, cargando }: { filas: Suc[]; no
   );
 }
 
-function Styles() {
+export function Styles() {
   return <style>{`
     .q-h1{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:0 0 4px;color:var(--ink)}
     .q-skel{background:#F3F1EC;border-radius:14px;margin-bottom:14px;animation:qsk 1.2s ease-in-out infinite}@keyframes qsk{50%{opacity:.55}}
@@ -443,6 +462,29 @@ function Styles() {
     .q-sc{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--pline);display:grid;place-items:center;font-size:12.5px;font-weight:700;color:var(--ink3);flex:none}
     .q-st.ok .q-sc{background:#16a34a;box-shadow:none;color:#fff}.q-st.ok .q-sc svg{width:14px;height:14px}.q-st.ok b{color:var(--ink3);text-decoration:line-through}
     .q-st .q-btn{flex:none;text-decoration:none}
+    a.q-st{color:inherit;text-decoration:none;cursor:pointer;transition:background .12s}a.q-st:hover{background:#FAF9F6}a.q-st:last-child{border-radius:0 0 14px 14px}a.q-st:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+    .q-pa{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-bottom:12px;box-shadow:0 1px 2px rgba(23,22,15,.03)}
+    .q-pa-h{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px 14px;flex-wrap:wrap}
+    .q-pa-h b{display:block;font-size:16px;font-weight:700;letter-spacing:-.01em;color:var(--ink)}.q-pa-h small{display:block;font-size:13px;color:var(--ink3);margin-top:2px}
+    .q-pa-bar{display:flex;gap:5px}.q-pa-bar i{width:34px;height:6px;border-radius:9px;background:#F1EEE8}.q-pa-bar i.on{background:linear-gradient(90deg,#FFC23D,#FEAC01)}
+    .q-pa-sig{position:relative;display:flex;align-items:center;gap:16px;margin:0 14px 12px;padding:18px;border-radius:16px;background:linear-gradient(120deg,#FFF6E2 0%,#FFEFCB 100%);box-shadow:inset 0 0 0 1px #FBDD9C;color:var(--ink);text-decoration:none;overflow:hidden;transition:transform .18s,box-shadow .18s}
+    .q-pa-sig:before{content:"";position:absolute;right:-40px;top:-60px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(254,172,1,.22),transparent 70%);pointer-events:none}
+    .q-pa-sig:hover{transform:translateY(-1px);box-shadow:inset 0 0 0 1px #F5C55B,0 12px 26px -16px rgba(168,110,0,.55)}
+    .q-pa-sig-ic{position:relative;width:50px;height:50px;border-radius:15px;background:#fff;display:grid;place-items:center;flex:none;box-shadow:0 6px 16px -8px rgba(168,110,0,.5)}.q-pa-sig-ic svg{width:24px;height:24px;color:var(--amber-ink);stroke-width:1.9}
+    .q-pa-sig-ic:after{content:"";position:absolute;inset:-5px;border-radius:19px;border:2px solid rgba(254,172,1,.45);animation:qpa 2.2s ease-out infinite}
+    @keyframes qpa{0%{opacity:1;transform:scale(.92)}100%{opacity:0;transform:scale(1.12)}}
+    .q-pa-sig-t{flex:1;min-width:0}.q-pa-sig-t em{display:block;font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--amber-ink);font-style:normal}
+    .q-pa-sig-t b{display:block;font-size:17px;font-weight:700;letter-spacing:-.015em;margin:3px 0 2px}.q-pa-sig-t small{display:block;font-size:13.5px;color:var(--ink2)}
+    .q-pa-sig-b{display:inline-flex;align-items:center;gap:6px;flex:none;padding:10px 16px;border-radius:11px;background:var(--amber);color:#fff;font-size:14px;font-weight:700;box-shadow:0 6px 14px -8px rgba(238,156,0,.9)}.q-pa-sig-b svg{width:16px;height:16px;transition:transform .18s}.q-pa-sig:hover .q-pa-sig-b svg{transform:translateX(3px)}
+    .q-pa-l{padding:0 6px 6px}
+    .q-pa-r{display:flex;align-items:center;gap:13px;padding:11px 14px;border-radius:12px;color:var(--ink);text-decoration:none;transition:background .12s}.q-pa-r:hover{background:#FAF8F4}
+    .q-pa-ic{width:36px;height:36px;border-radius:11px;background:#F6F4EF;display:grid;place-items:center;flex:none}.q-pa-ic svg{width:18px;height:18px;color:var(--ink3);stroke-width:1.9}
+    .q-pa-t{flex:1;min-width:0}.q-pa-t b{display:block;font-size:14.5px;font-weight:600}.q-pa-t small{display:block;font-size:12.5px;color:var(--ink3);margin-top:1px}
+    .q-pa-ch{width:18px;height:18px;color:#C9C4BA;flex:none;transition:transform .15s,color .15s}.q-pa-r:hover .q-pa-ch{transform:translateX(3px);color:var(--amber-ink)}
+    .q-pa-r.ok .q-pa-ic{background:#DCFCE7}.q-pa-r.ok .q-pa-ic svg{color:#16a34a;stroke-width:2.6}.q-pa-r.ok b{color:var(--ink3)}
+    .q-pa-ok{flex:none;padding:3px 10px;border-radius:999px;background:#F0FDF4;color:#15803d;font-size:12px;font-weight:700}
+    @media(max-width:700px){.q-pa-sig{flex-wrap:wrap;padding:16px}.q-pa-sig-b{width:100%;justify-content:center}.q-pa-bar i{width:24px}}
+    @media(prefers-reduced-motion:reduce){.q-pa-sig-ic:after{animation:none}}
     .q-ej{border:1.5px dashed #D6D3CD;border-radius:16px;padding:16px;margin-top:18px}
     .q-ejh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.q-ejh small{color:var(--ink3);font-size:12.5px}
     .q-ejt{padding:3px 9px;border-radius:999px;background:#F3F1EC;color:var(--ink2);font-size:11.5px;font-weight:700}
