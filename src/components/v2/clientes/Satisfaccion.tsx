@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Mail, Plus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
+import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { Btn, Panel, Toast, V2Styles } from "@/components/v2/ui";
 import { CrmStyles, Franja, Interruptor, Kpis, SNum, Seg, Stars, cuando, n1, useUrl } from "./crm";
 
@@ -18,7 +19,7 @@ type Resp = {
   notas: { id: string; texto: string; v: number | null }[]; pedido: { numero: number | null; items: string; tipo: string } | null;
   email: string | null; clienteId: string | null;
 };
-type Resena = { id: string; nota: number; comentario: string; autor: string; nueva: boolean; fecha: string };
+type Resena = { id: string; nota: number; comentario: string; autor: string; nueva: boolean; fecha: string; sucursal?: string };
 type Datos = {
   local: string; tienda: boolean;
   encuesta: { activa: boolean; horas: number; asunto: string; intro: string; preguntas: { id: string; texto: string }[] };
@@ -26,6 +27,8 @@ type Datos = {
   respuestas: Resp[]; preguntas: { id: string; texto: string; promedio: number | null; n: number }[];
   semanas: { desde: string; promedio: number | null; n: number }[];
   resenas: { modo: "off" | "google" | "private"; google: string; regalo: string; lista: Resena[]; promedio: number | null; delMes: number; sinLeer: number };
+  /** Solo en «Todas las sucursales» / «Todas · {marca}»: la configuración de cada una. */
+  sucursales?: { id: string; nombre: string; encuesta: boolean; resenas: "off" | "google" | "private" }[];
 };
 
 const HORAS: [number, string][] = [[1, "1 hora"], [3, "3 horas"], [6, "6 horas"], [24, "Al otro día"]];
@@ -35,6 +38,10 @@ const slugResp = (r: Resp) => (r.pedido?.numero ? `pedido-${r.pedido.numero}` : 
 export default function SatisfaccionV2() {
   const session = useSessionContext();
   const rid = session?.selectedRestaurantId || null;
+  // «Todas las sucursales» / «Todas · {marca}»: se juntan; la configuración queda en cada sucursal.
+  const vista = useVistaSucursal();
+  const ids = vista.tipo === "una" ? null : vista.ids;
+  const suc = ids ? `ids=${ids.join(",")}` : rid ? `restaurantId=${rid}` : "";
   const router = useRouter();
   const [sp, setSp] = useUrl();
   const pestana = sp.get("pestana") === "resenas" ? "resenas" : "encuesta";
@@ -48,12 +55,12 @@ export default function SatisfaccionV2() {
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
 
   const load = useCallback(() => {
-    if (!rid) return;
-    setErr(null);
-    fetch(`/api/panel/satisfaccion-v2?restaurantId=${rid}`)
+    if (!suc) return;
+    setErr(null); setDatos(null);
+    fetch(`/api/panel/satisfaccion-v2?${suc}`)
       .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || "Error"); setDatos(d); })
       .catch((e) => setErr(e.message || "No se pudo cargar"));
-  }, [rid]);
+  }, [suc]);
   useEffect(() => { load(); }, [load]);
 
   const abierta = useMemo(() => (respSlug && datos ? datos.respuestas.find((r) => slugResp(r) === respSlug) || null : null), [respSlug, datos]);
@@ -63,7 +70,7 @@ export default function SatisfaccionV2() {
       <V2Styles /><CrmStyles /><SaStyles />
       <div className="cr-hd">
         <h1>Satisfacción y reseñas</h1>
-        <p>Qué opinan tus clientes de sus pedidos y de tu local.</p>
+        <p>Qué opinan tus clientes de sus pedidos y de tu local.{ids ? <> · <b>{vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"}</b> ({ids.length})</> : null}</p>
       </div>
       {err && <div className="cr-err">{err} <button className="cr-lnk" onClick={load}>Reintentar</button></div>}
       {!datos ? (!err && <CargaQC enPagina />) : (<>
@@ -83,7 +90,7 @@ export default function SatisfaccionV2() {
       {datos && pestana === "encuesta" && (
         <Respuesta r={abierta} onClose={() => setSp({ respuesta: null })} onFicha={(id) => router.push(`/panel/clientes?cliente=${encodeURIComponent(id)}`)} local={datos.local} />
       )}
-      {datos && pestana === "encuesta" && configurar && rid && (
+      {datos && pestana === "encuesta" && configurar && rid && !datos.sucursales && (
         <ConfigEncuesta rid={rid} d={datos} onClose={() => setSp({ configurar: null })} onSaved={() => { say("Encuesta guardada"); load(); }} onErr={say} />
       )}
       <Toast text={toast} />
@@ -97,10 +104,19 @@ function Encuesta({ d, estrellas, setSp }: { d: Datos; estrellas: number; setSp:
   const cuenta = (s: number) => d.respuestas.filter((r) => r.nota === s).length;
   const conPreg = d.preguntas.filter((p) => p.promedio != null || e.preguntas.some((q) => q.id === p.id));
   return (<>
+    {d.sucursales ? (() => {
+      const on = d.sucursales.filter((x) => x.encuesta);
+      return (
+        <Franja on={on.length > 0}>
+          <b>Encuesta activada en {on.length} de {d.sucursales.length} sucursales.</b>{" "}
+          <span className="cr-only-d">{on.length < d.sucursales.length && on.length > 0 ? `Apagada en ${d.sucursales.filter((x) => !x.encuesta).map((x) => x.nombre).join(", ")}. ` : ""}Se configura en cada sucursal.</span>
+        </Franja>
+      );
+    })() : (
     <Franja on={e.activa} accion={e.activa ? "Configurar" : "Activar"} onAccion={() => setSp({ configurar: "1", respuesta: null })}>
       {e.activa ? <><b>Encuesta activada.</b> <span className="cr-only-d">Llega por correo {horasTxt(e.horas)} un pedido online.</span></>
         : <><b>Encuesta apagada.</b> No se envía.</>}
-    </Franja>
+    </Franja>)}
     <Kpis items={[
       { c: "#F59E0B", label: "Nota promedio", value: k.promedio != null ? `★ ${n1(k.promedio)}` : "—", sub: `${k.respuestasMes.toLocaleString("es-CL")} ${k.respuestasMes === 1 ? "respuesta" : "respuestas"} este mes` },
       { c: "#2563eb", label: "Respondieron", value: k.pedidosMes ? `${Math.round((k.respuestasMes / k.pedidosMes) * 100)}%` : "—", sub: `de ${k.pedidosMes.toLocaleString("es-CL")} pedidos online` },
@@ -295,6 +311,22 @@ function Resenas({ d, rid, say, onChange }: { d: Datos; rid: string; say: (t: st
     catch { say("No se pudo marcar"); }
   };
 
+  if (d.sucursales) {
+    const MODO = { off: "No muestra el botón", google: "Lleva a Google", private: "Quedan aquí" } as const;
+    return (<>
+      <div className="cr-box sa-rvm">
+        <div className="cr-eb" style={{ marginTop: 0 }}>Reseñas desde la carta en cada sucursal</div>
+        <div className="sa-sl">{d.sucursales.map((x) => <span key={x.id}><b>{x.nombre}</b><small>{MODO[x.resenas]}</small></span>)}</div>
+        <small className="cr-hint">Se configura en cada sucursal. Las reseñas de Google se ven en Google.</small>
+      </div>
+      <Kpis items={[
+        { c: "#F59E0B", label: "Nota promedio", value: r.promedio != null ? `★ ${n1(r.promedio)}` : "—", sub: `${r.delMes.toLocaleString("es-CL")} ${r.delMes === 1 ? "reseña" : "reseñas"} este mes` },
+        { c: "#FEAC01", label: "Sin leer", value: r.sinLeer.toLocaleString("es-CL"), sub: "llegaron por la carta" },
+      ]} />
+      <ListaResenas lista={r.lista} marcar={marcar} />
+    </>);
+  }
+
   return (<>
     <div className="cr-box sa-rvm">
       <div className="cr-eb" style={{ marginTop: 0 }}>Cuando alguien quiere dejar una reseña desde la carta</div>
@@ -316,19 +348,25 @@ function Resenas({ d, rid, say, onChange }: { d: Datos; rid: string; say: (t: st
         { c: "#F59E0B", label: "Nota promedio", value: r.promedio != null ? `★ ${n1(r.promedio)}` : "—", sub: `${r.delMes.toLocaleString("es-CL")} ${r.delMes === 1 ? "reseña" : "reseñas"} este mes` },
         { c: "#FEAC01", label: "Sin leer", value: r.sinLeer.toLocaleString("es-CL"), sub: "llegaron por la carta" },
       ]} />
-      <div className="cr-list">
-        {r.lista.length ? r.lista.map((x) => (
-          <div key={x.id} className={`cr-row sa-rv${x.nueva ? " nu" : ""}`}>
-            <SNum n={x.nota} />
-            <span className="cr-nm"><b>{x.autor}{x.nueva && <em className="cr-nud">Nueva</em>}</b><small>{x.comentario || <em className="mu">Sin comentario</em>}</small></span>
-            <span className="sa-f">{cuando(x.fecha).replace(/^hoy \d.*/, "hoy")}</span>
-            {x.nueva && <Btn className="cr-sm" onClick={() => marcar(x.id)}>Marcar leída</Btn>}
-          </div>
-        )) : <div className="cr-empty"><b>Todavía no hay reseñas</b>Cuando alguien deje una desde la carta, aparece aquí.</div>}
-      </div>
+      <ListaResenas lista={r.lista} marcar={marcar} />
     </>)}
     {modo === "google" && <p className="cr-hint">Las reseñas de Google se ven y se responden en Google. Aquí no aparecen.</p>}
   </>);
+}
+
+function ListaResenas({ lista, marcar }: { lista: Resena[]; marcar: (id: string) => void }) {
+  return (
+    <div className="cr-list">
+      {lista.length ? lista.map((x) => (
+        <div key={x.id} className={`cr-row sa-rv${x.nueva ? " nu" : ""}`}>
+          <SNum n={x.nota} />
+          <span className="cr-nm"><b>{x.autor}{x.nueva && <em className="cr-nud">Nueva</em>}</b><small>{x.comentario || <em className="mu">Sin comentario</em>}</small></span>
+          <span className="sa-f">{x.sucursal && <small className="sa-fs">{x.sucursal}</small>}{cuando(x.fecha).replace(/^hoy \d.*/, "hoy")}</span>
+          {x.nueva && <Btn className="cr-sm" onClick={() => marcar(x.id)}>Marcar leída</Btn>}
+        </div>
+      )) : <div className="cr-empty"><b>Todavía no hay reseñas</b>Cuando alguien deje una desde la carta, aparece aquí.</div>}
+    </div>
+  );
 }
 
 function SaStyles() {
@@ -338,7 +376,11 @@ function SaStyles() {
 .sa-rvm label.lb{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}
 .sa-rvm label.lb small{font-weight:500;color:var(--mute)}
 .sa-rv.nu{background:#FFFCF6}
-.sa-f{flex:none;font-size:12px;color:var(--ink3);white-space:nowrap}
+.sa-f{flex:none;font-size:12px;color:var(--ink3);white-space:nowrap;text-align:right}
+.sa-fs{display:block;font-size:11.5px;color:var(--ink3)}
+.sa-sl{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:6px}
+.sa-sl>span{display:flex;flex-direction:column;padding:9px 12px;border:1px solid var(--line);border-radius:10px}
+.sa-sl b{font-size:13.5px}.sa-sl small{font-size:12px;color:var(--ink3)}
 .cr .cr-kc+.cr-list{margin-top:0}
 .sa-rvm+.cr-kc{margin-top:12px}
 @media(max-width:700px){
