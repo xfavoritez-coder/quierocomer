@@ -304,10 +304,20 @@ export default function SeguimientoPage() {
     if (ids !== prevIdsRef.current && pts.length) { map.fitBounds(pts, { padding: [50, 50], maxZoom: 15 }); prevIdsRef.current = ids; }
   }, [orders, local, leafletReady, filtro]);
 
+  // Al tocar una tarjeta: encuadra el pedido con su repartidor (si está asignado y con
+  // ubicación); si no hay repartidor, encuadra el pedido con el local.
   const focusOrder = (o: Delivery) => {
     const map = mapRef.current;
-    const lat = o.driverLat ?? o.destLat, lng = o.driverLng ?? o.destLng;
-    if (map && lat != null && lng != null) map.setView([lat, lng], 16, { animate: true });
+    if (!map) return;
+    const hasDriver = o.driverLat != null && o.driverLng != null;
+    const hasDest = o.destLat != null && o.destLng != null;
+    const pts: [number, number][] = [];
+    if (hasDest) pts.push([o.destLat!, o.destLng!]);
+    if (hasDriver) pts.push([o.driverLat!, o.driverLng!]);
+    else if (local) pts.push([local.lat, local.lng]);
+    if (pts.length >= 2) map.fitBounds(pts, { padding: [80, 80], maxZoom: 16, animate: true });
+    else if (pts.length === 1) map.setView(pts[0], 16, { animate: true });
+    else if (local) map.setView([local.lat, local.lng], 14, { animate: true });
   };
   const fitAll = () => {
     const map = mapRef.current;
