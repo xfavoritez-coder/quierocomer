@@ -22,6 +22,8 @@ type Ini = { atencion: { porAceptar: number; garzon: number; mesasLargas: number
 
 const TZ = "America/Santiago";
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+/** Minutos desde medianoche en hora Chile (para comparar «hasta las 16:04»). */
+const minCl = () => { const p = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date()); return (parseInt(p.find((x) => x.type === "hour")?.value || "0", 10) % 24) * 60 + parseInt(p.find((x) => x.type === "minute")?.value || "0", 10); };
 const hourCl = () => { const h = parseInt(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date()), 10); return h === 24 ? 0 : h; };
 const CANAL: Record<string, string> = { Mesa: "Mesas", "Venta rapida": "Venta rápida", Web: "Tienda online", App: "App", Delivery: "Delivery", Retiro: "Retiro" };
 const diaDe = (ymdStr: string) => new Date(ymdStr + "T12:00:00Z").toLocaleDateString("es-CL", { timeZone: "UTC", weekday: "long" });
@@ -153,6 +155,8 @@ export default function InicioV2() {
   const [porSuc, setPorSuc] = useState<Suc[] | null>(null);
   const [hoy, setHoy] = useState<Rep | null>(null);
   const [ant, setAnt] = useState<Rep | null>(null);
+  // Período comparado COMPLETO (cómo cerró), solo cuando el actual está en curso (hoy / esta semana).
+  const [antTotal, setAntTotal] = useState<{ ventas: number; pedidos: number; corte: number } | null>(null);
   const [ini, setIni] = useState<Ini | null>(null);
   const [caja, setCaja] = useState<boolean | null>(null);
   const [nowH, setNowH] = useState<number | null>(null);
@@ -211,22 +215,36 @@ export default function InicioV2() {
     if (!rid) return;
     let vivo = true;
     const j = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    const h = hourCl(), t = ymd(new Date());
+    const mn = minCl(), t = ymd(new Date());
     const lun = masD(t, -((new Date(t + "T12:00:00Z").getUTCDay() + 6) % 7));
-    const [from, to, cf, ct, hasta] = periodo === "ayer" ? [masD(t, -1), masD(t, -1), masD(t, -8), masD(t, -8), null]
-      : periodo === "semana" ? [lun, t, masD(lun, -7), masD(t, -7), null]
-      : [t, t, masD(t, -7), masD(t, -7), h];
-    if (ridPrevio.current !== clave) { setHoy(null); setAnt(null); setPorSuc(null); ridPrevio.current = clave; }
+    const [from, to, cf, ct] = periodo === "ayer" ? [masD(t, -1), masD(t, -1), masD(t, -8), masD(t, -8)]
+      : periodo === "semana" ? [lun, t, masD(lun, -7), masD(t, -7)]
+      : [t, t, masD(t, -7), masD(t, -7)];
+    const enCurso = periodo !== "ayer";
+    if (ridPrevio.current !== clave) { setHoy(null); setAnt(null); setAntTotal(null); setPorSuc(null); ridPrevio.current = clave; }
     setCargando(true);
-    const uno = (id: string) => Promise.all([
-      j(`/api/panel/ecommerce/pos-orders/report?restaurantId=${id}&from=${from}&to=${to}`),
-      j(`/api/panel/ecommerce/pos-orders/report?restaurantId=${id}&from=${cf}&to=${ct}${hasta != null ? `&untilHour=${hasta}` : ""}`),
-    ]).then(([d, c]) => [d && !d.error ? (d as Rep) : VACIO, c && !c.error ? (c as Rep) : null] as const);
+    const R = (id: string, f: string, tt: string, extra = "") => j(`/api/panel/ecommerce/pos-orders/report?restaurantId=${id}&from=${f}&to=${tt}${extra}`).then((d) => (d && !d.error ? (d as Rep) : null));
+    // En curso, el período pasado se corta en el mismo momento: los días anteriores completos y el último día
+    // hasta esta misma hora y minuto (así no sale rojo a media jornada). Además se trae completo para «cerró en».
+    const uno = async (id: string) => {
+      const actual = R(id, from, to);
+      let cmp: Promise<Rep | null>, total: Promise<Rep | null> = Promise.resolve(null);
+      if (!enCurso) cmp = R(id, cf, ct);
+      else {
+        const ultimo = R(id, ct, ct, `&untilMinute=${mn}`);
+        cmp = cf < ct ? Promise.all([R(id, cf, masD(ct, -1)), ultimo]).then(([x, y]) => (x && y ? sumar([x, y]) : y || x)) : ultimo;
+        total = R(id, cf, ct);
+      }
+      const [d, c, tot] = await Promise.all([actual, cmp, total]);
+      return [d || VACIO, c, tot] as const;
+    };
     Promise.all((ids || [rid]).map(uno)).then((rs) => {
       if (!vivo) return;
       const antes = rs.map((x) => x[1]).filter((x): x is Rep => !!x);
+      const tots = rs.map((x) => x[2]).filter((x): x is Rep => !!x);
       setHoy(ids ? sumar(rs.map((x) => x[0])) : rs[0][0]);
       setAnt(ids ? (antes.length ? sumar(antes) : null) : rs[0][1]);
+      setAntTotal(enCurso && tots.length ? { ventas: tots.reduce((n, x) => n + (x.productSales || 0), 0), pedidos: tots.reduce((n, x) => n + (x.ordersCount || 0), 0), corte: mn } : null);
       setPorSuc(ids ? ids.map((id, i) => ({ id, ventas: rs[i][0].productSales || 0, pedidos: rs[i][0].ordersCount || 0, antes: rs[i][1] ? rs[i][1]!.productSales || 0 : null })) : null);
       setCargando(false);
     });
@@ -309,8 +327,9 @@ export default function InicioV2() {
   const P = periodo === "ayer"
     ? { ventas: "Ventas de ayer", corto: "ayer", vs: `el ${diaAyer} anterior`, cmp: `${cap(diaAyer)} anterior`, sub: "Ayer", rep: "ayer" }
     : periodo === "semana"
-    ? { ventas: "Ventas de la semana", corto: "esta semana", vs: "los mismos días de la semana pasada", cmp: "Semana pasada", sub: "Esta semana (lunes a hoy), sumando cada hora", rep: null }
-    : { ventas: "Ventas de hoy", corto: "hoy", vs: `el ${fecha.dia} pasado`, cmp: `${cap(fecha.dia) || "Mismo día"} pasado`, sub: "Hoy", rep: "hoy" };
+    ? { ventas: "Ventas de la semana", corto: "esta semana", vs: "la semana pasada a esta altura", cmp: "Semana pasada", sub: "Esta semana (lunes a hoy), sumando cada hora", rep: null }
+    : { ventas: "Ventas de hoy", corto: "hoy", vs: `el ${fecha.dia} pasado a esta hora`, cmp: `${cap(fecha.dia) || "Mismo día"} pasado`, sub: "Hoy", rep: "hoy" };
+  const hhmm = antTotal ? `${String(Math.floor(antTotal.corte / 60)).padStart(2, "0")}:${String(antTotal.corte % 60).padStart(2, "0")}` : "";
   const dia = P.cmp;
   const sinVentasHoy = periodo === "hoy" && !hoy.ordersCount;
   const a = ini.atencion;
@@ -352,6 +371,9 @@ export default function InicioV2() {
         { label: "Ticket promedio", value: fmt(tk), d: <Delta v={ant ? pct(tk, tkA) : null} vs={P.vs} cmp={ant ? fmt(tkA) : undefined} />, c: "#3b82f6" },
         { label: "Mesas atendidas", value: hoy.dineInStats?.totalOrders ?? 0, d: <em className="q-kd">{P.corto}</em>, c: "#8b5cf6" },
       ]} />
+      {ant && antTotal && (
+        <p className="q-ahora">{periodo === "semana" ? `La semana pasada, a esta altura (${fecha.dia} ${hhmm})` : `El ${fecha.dia} pasado, a las ${hhmm}`}: <b>{fmt(ant.productSales)}</b> · {ant.ordersCount} {ant.ordersCount === 1 ? "pedido" : "pedidos"}{antTotal.ventas > ant.productSales ? <> · cerró en {fmt(antTotal.ventas)}</> : null}</p>
+      )}
       </div>
       <div className="q-mo">{attBox}</div>
       <div className="q-i2 q-i2w">
@@ -486,6 +508,7 @@ export function Styles() {
     .q-ejh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.q-ejh small{color:var(--ink3);font-size:12.5px}
     .q-ejt{padding:3px 9px;border-radius:999px;background:#F3F1EC;color:var(--ink2);font-size:11.5px;font-weight:700}
     a.q-btn{text-decoration:none}
+    .q-ahora{margin:10px 2px 0;font-size:13px;color:var(--ink3);line-height:1.45}.q-ahora b{color:var(--ink2);font-weight:700}
     .q-mas{display:flex;justify-content:center;margin:18px 0 4px}.q-mas .q-btn{font-size:13.5px}.q-mas svg{width:15px;height:15px}
     @media(max-width:900px){.q-kc{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.q-k b{font-size:20px}.q-kdv{display:none}
       .q-i2,.q-i2w{grid-template-columns:minmax(0,1fr)}.q-mo{display:block;margin-bottom:14px}.q-dk{display:none}.q-dsk{display:none}

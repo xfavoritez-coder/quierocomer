@@ -25,6 +25,11 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
 }
 
 /** Hora local (0–23) de Chile para una fecha. */
+function chileMinute(d: Date): number {
+  const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d);
+  const h = parseInt(p.find((x) => x.type === "hour")?.value || "0", 10) % 24, m = parseInt(p.find((x) => x.type === "minute")?.value || "0", 10);
+  return h * 60 + m;
+}
 function chileHour(d: Date): number {
   const h = new Intl.DateTimeFormat("en-US", { timeZone: "America/Santiago", hour: "2-digit", hour12: false }).format(d);
   const n = parseInt(h, 10);
@@ -53,7 +58,10 @@ export async function GET(req: NextRequest) {
   // Usado para comparación justa: "hoy hasta las 14h vs semana pasada hasta las 14h".
   const _untilHourRaw = req.nextUrl.searchParams.get("untilHour");
   const untilHour: number | null = _untilHourRaw !== null ? parseInt(_untilHourRaw, 10) : null;
-  const passHour = (d: Date) => untilHour === null || chileHour(d) <= untilHour;
+  // untilMinute (minutos desde medianoche, hora Chile): corte exacto «hasta las 16:04»; tiene prioridad sobre untilHour.
+  const _untilMinRaw = req.nextUrl.searchParams.get("untilMinute");
+  const untilMinute: number | null = _untilMinRaw !== null && /^\d{1,4}$/.test(_untilMinRaw) ? parseInt(_untilMinRaw, 10) : null;
+  const passHour = (d: Date) => untilMinute !== null ? chileMinute(d) <= untilMinute : untilHour === null || chileHour(d) <= untilHour;
 
   const ordersRaw = await prisma.posOrder.findMany({
     where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: start, lte: end } },
@@ -823,7 +831,7 @@ export async function GET(req: NextRequest) {
     from: fromYmd,
     to: toYmd,
     today,
-    ordersCount: untilHour !== null ? filteredCount : orders.length + unmirroredOnline.length,
+    ordersCount: untilHour !== null || untilMinute !== null ? filteredCount : orders.length + unmirroredOnline.length,
     productSales,
     deliveryTotal,
     tipsTotal,
