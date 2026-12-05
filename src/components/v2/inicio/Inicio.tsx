@@ -373,6 +373,7 @@ export default function InicioV2() {
           </div>
         </Box>
       )}
+      <div className="q-mas"><a className="q-btn q-ghost" href={`/panel/analytics${P.rep ? `?periodo=${P.rep}` : ""}`}>Ver todos los reportes<ArrowRight /></a></div>
       {links.length > 0 && <><div className="q-eb2">Tus links</div>
         <div className="q-lnk q-lnkr">{links.map(([n, u]) => <a key={n} href={`https://${u}`} target="_blank" rel="noopener noreferrer"><span><b>{n}</b><small>{u}</small></span><ExternalLink /></a>)}</div></>}
     </div>
@@ -485,6 +486,7 @@ export function Styles() {
     .q-ejh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.q-ejh small{color:var(--ink3);font-size:12.5px}
     .q-ejt{padding:3px 9px;border-radius:999px;background:#F3F1EC;color:var(--ink2);font-size:11.5px;font-weight:700}
     a.q-btn{text-decoration:none}
+    .q-mas{display:flex;justify-content:center;margin:18px 0 4px}.q-mas .q-btn{font-size:13.5px}.q-mas svg{width:15px;height:15px}
     @media(max-width:900px){.q-kc{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.q-k b{font-size:20px}.q-kdv{display:none}
       .q-i2,.q-i2w{grid-template-columns:minmax(0,1fr)}.q-mo{display:block;margin-bottom:14px}.q-dk{display:none}.q-dsk{display:none}
       .q-bch{height:180px;margin-left:40px;margin-right:12px}.q-bcol em{font-size:10px}.q-bcols{gap:2px}
