@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { fmt } from "@/components/v2/ui";
 
 // ── Tipos de las APIs de solo lectura /api/panel/reportes-v2 ──
-export type Canal = "mesa" | "tienda" | "retiro" | "delivery" | "ws" | "apps";
+export type Canal = "mesa" | "tienda" | "app" | "rapida" | "retiro" | "ws" | "apps";
 export type Dia = { ymd: string; ventas: number; pedidos: number; propinas: number };
 export type Agg = {
   ventas: number; pedidos: number; propinas: number; descuentos: number; ventaMesa: number; propinaMesa: number;
@@ -51,7 +51,7 @@ export const rangoTxt = (a: string, b: string) => {
 
 export const PERIODOS: [string, string][] = [["hoy", "Hoy"], ["ayer", "Ayer"], ["esta-semana", "Esta semana"], ["semana-pasada", "Semana pasada"], ["este-mes", "Este mes"], ["mes-pasado", "Mes pasado"], ["personalizado", "Personalizado"]];
 export const COMPARAR: [string, string][] = [["semana-pasada", "Semana pasada"], ["mismo-dia", "Mismo día semana pasada"], ["mes-pasado", "Mes pasado"], ["ano-pasado", "Mismo período año pasado"], ["nada", "No comparar"]];
-export const CANALES: [Canal | "todos", string][] = [["todos", "Todos los canales"], ["mesa", "Mesa (POS)"], ["tienda", "Tienda online"], ["retiro", "Retiro"], ["delivery", "Delivery propio"], ["ws", "WhatsApp"], ["apps", "Uber Eats y PedidosYa"]];
+export const CANALES: [Canal | "todos", string][] = [["todos", "Todos los canales"], ["mesa", "Mesa"], ["tienda", "Tienda online"], ["app", "App"], ["rapida", "Venta rápida"], ["retiro", "Retiro"], ["ws", "WhatsApp"], ["apps", "Uber Eats y PedidosYa"]];
 
 export type Rango = { from: string; to: string; nombre: string; fechas: string };
 export function rango(periodo: string, desde: string | null, hasta: string | null): Rango {

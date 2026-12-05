@@ -3,7 +3,8 @@
 //  - PosOrder no cancelado, distinto de «legacy», sin los ruteados desde otra marca (rawPayload.brandOrigin).
 //  - OnlineOrder de la tienda (ecommerce / toteat-import) no espejado al POS, no cancelado, pagado o con pago offline.
 //  - Venta neta = total − delivery − propina.
-// A cada venta se le asigna un canal: Mesa, Tienda online, Retiro (incluye venta rápida), Delivery propio,
+// A cada venta se le asigna un canal (por dónde ENTRÓ, no cómo se entrega): Mesa, Tienda online, App, Venta rápida
+// (incluye deliveries tomados en el POS), Retiro,
 // WhatsApp (pedidos tomados a mano por el tomador de pedidos) o Apps (Uber Eats / PedidosYa).
 import { prisma } from "@/lib/prisma";
 import { chileDayRangeUtc } from "@/lib/driver/serialize";
@@ -21,9 +22,9 @@ const itemOwner = (it: Record<string, unknown>): string | null =>
 const itemRevRaw = (it: Record<string, unknown>): number =>
   it?.courtesy ? 0 : (Number(it?.unit_price ?? it?.unitTotal ?? 0) || 0) * (Number(it?.quantity) || 1);
 
-export type Canal = "mesa" | "tienda" | "retiro" | "delivery" | "ws" | "apps";
+export type Canal = "mesa" | "tienda" | "app" | "rapida" | "retiro" | "ws" | "apps";
 export const CANALES: [Canal, string][] = [
-  ["mesa", "Mesa (POS)"], ["tienda", "Tienda online"], ["retiro", "Retiro"], ["delivery", "Delivery propio"],
+  ["mesa", "Mesa"], ["tienda", "Tienda online"], ["app", "App"], ["rapida", "Venta rápida"], ["retiro", "Retiro"],
   ["ws", "WhatsApp"], ["apps", "Uber Eats y PedidosYa"],
 ];
 
@@ -92,7 +93,7 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
         restaurantId, source: { in: ["ecommerce", "toteat-import"] }, createdAt: { gte: start, lte: end }, status: { not: "CANCELLED" },
         OR: [{ paymentStatus: "paid" }, { paymentMethod: { notIn: ["webpay", "flow", "mercadopago"] } }],
       },
-      select: { id: true, total: true, deliveryFee: true, discount: true, createdAt: true, items: true, paymentMethod: true, orderType: true, channel: true, customerEmail: true, customerPhone: true, customerName: true },
+      select: { id: true, total: true, deliveryFee: true, discount: true, createdAt: true, items: true, paymentMethod: true, orderType: true, channel: true, fromApp: true, customerEmail: true, customerPhone: true, customerName: true },
     }),
   ]);
 
@@ -100,8 +101,9 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
   const espejo = new Set(pos.filter((o) => o.externalId?.startsWith("oo-")).map((o) => o.externalId.slice(3)));
   const faltan = [...espejo].filter((id) => !online.some((o) => o.id === id));
   const canalOnline = new Map<string, string>(online.map((o) => [o.id, o.channel]));
+  const desdeApp = new Set(online.filter((o) => o.fromApp).map((o) => o.id));
   if (faltan.length) {
-    for (const o of await prisma.onlineOrder.findMany({ where: { id: { in: faltan } }, select: { id: true, channel: true } })) canalOnline.set(o.id, o.channel);
+    for (const o of await prisma.onlineOrder.findMany({ where: { id: { in: faltan } }, select: { id: true, channel: true, fromApp: true } })) { canalOnline.set(o.id, o.channel); if (o.fromApp) desdeApp.add(o.id); }
   }
 
   // Config de carta compartida de ESTE local (para la atribución por ítem).
@@ -135,8 +137,8 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
     const ooId = o.externalId?.startsWith("oo-") ? o.externalId.slice(3) : null;
     const mesa = !o.isDelivery && ((o.tableLabel && o.tableLabel.trim()) || o.saleType === "dine-in");
     const canal: Canal = o.provider === "ubereats" || o.provider === "pya" || o.provider === "pedidosya" ? "apps"
-      : ooId || o.provider === "ecommerce" ? (canalOnline.get(ooId || "") === "manual" ? "ws" : "tienda")
-      : mesa ? "mesa" : o.isDelivery ? "delivery" : "retiro";
+      : ooId || o.provider === "ecommerce" ? (canalOnline.get(ooId || "") === "manual" ? "ws" : desdeApp.has(ooId || "") ? "app" : "tienda")
+      : mesa ? "mesa" : o.isDelivery || o.saleType === "quick" || o.saleType === "QUICK" || !(o.vendorName || "").trim() ? "rapida" : "retiro";
     const created = o.createdAt.getTime();
     const cerrada = rp.posPayment?.at ? new Date(rp.posPayment.at).getTime() : NaN;
     const covers = Number(rp.mesa?.covers);
@@ -159,7 +161,7 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
   for (const o of online) {
     if (espejo.has(o.id)) continue;
     out.push({
-      id: o.id, t: o.createdAt.getTime(), ymd: chileYmd(o.createdAt), hora: chileHour(o.createdAt), canal: o.channel === "manual" ? "ws" : "tienda",
+      id: o.id, t: o.createdAt.getTime(), ymd: chileYmd(o.createdAt), hora: chileHour(o.createdAt), canal: o.channel === "manual" ? "ws" : o.fromApp ? "app" : "tienda",
       neto: Math.max(0, (o.total || 0) - (o.deliveryFee || 0)), propina: 0, descuento: o.discount || 0, pago: pagoDe(o.paymentMethod || ""),
       items: lineas(o.items), email: (o.customerEmail || "").trim().toLowerCase(), phone: o.customerPhone || "", nombre: (o.customerName || "").trim(), mesa: null,
       delivery: null,
@@ -179,7 +181,7 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
         where: { restaurantId: { in: feederIds }, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: start, lte: end } },
         select: {
           id: true, createdAt: true, totalAmount: true, deliveryFee: true, tipAmount: true, items: true, isDelivery: true, saleType: true,
-          tableLabel: true, provider: true, customerEmail: true, customerPhone: true, customerName: true, opsDispatchedAt: true, opsDeliveredAt: true, rawPayload: true,
+          tableLabel: true, provider: true, vendorName: true, customerEmail: true, customerPhone: true, customerName: true, opsDispatchedAt: true, opsDeliveredAt: true, rawPayload: true,
         },
       });
       for (const fo of feeders) {
@@ -196,7 +198,7 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
         const mesa = !fo.isDelivery && ((fo.tableLabel && fo.tableLabel.trim()) || fo.saleType === "dine-in");
         const canal: Canal = fo.provider === "ubereats" || fo.provider === "pya" || fo.provider === "pedidosya" ? "apps"
           : fo.provider === "ecommerce" ? "tienda"
-          : mesa ? "mesa" : fo.isDelivery ? "delivery" : "retiro";
+          : mesa ? "mesa" : fo.isDelivery || fo.saleType === "quick" || fo.saleType === "QUICK" || !(fo.vendorName || "").trim() ? "rapida" : "retiro";
         const cerrada = rp.posPayment?.at ? new Date(rp.posPayment.at).getTime() : NaN;
         const covers = Number(rp.mesa?.covers);
         out.push({
