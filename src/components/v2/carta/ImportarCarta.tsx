@@ -31,7 +31,9 @@ export function useImportar() {
   return { open, abrir: () => ir(true), cerrar: () => ir(false) };
 }
 
-export default function ImportarCarta({ open, onClose, restaurantId, productos, onDone }: { open: boolean; onClose: () => void; restaurantId: string | null; productos: number; onDone: (msg: string) => void }) {
+/** La lectura de la carta (subir fotos o PDF, o pasar un link, y llamar a import-menu). La usan este panel y
+ *  la bienvenida de Mi carta. */
+export function useLectorCarta(restaurantId: string | null, onDone: (msg: string) => void, onClose: () => void, open = true) {
   const [modo, setModo] = useState<"fotos" | "link">("fotos");
   const [link, setLink] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -42,11 +44,10 @@ export default function ImportarCarta({ open, onClose, restaurantId, productos, 
 
   useEffect(() => { if (!open) { setFiles([]); setLink(""); setAcepto(false); setError(null); setPaso(null); } }, [open]);
 
-  const reemplaza = productos > 0;
-  const listo = (modo === "link" ? /^https?:\/\/\S+\.\S+/.test(link.trim()) : files.length > 0) && (!reemplaza || acepto);
+  const hayFuente = modo === "link" ? /^https?:\/\/\S+\.\S+/.test(link.trim()) : files.length > 0;
 
   async function importar() {
-    if (!restaurantId || !listo) return;
+    if (!restaurantId || !hayFuente) return;
     setError(null);
     try {
       let res: Response;
@@ -78,6 +79,14 @@ export default function ImportarCarta({ open, onClose, restaurantId, productos, 
       setError(e instanceof Error ? e.message : "No pudimos leer tu carta");
     }
   }
+
+  return { modo, setModo, link, setLink, files, setFiles, acepto, setAcepto, paso, error, setError, ref, hayFuente, importar };
+}
+
+export default function ImportarCarta({ open, onClose, restaurantId, productos, onDone }: { open: boolean; onClose: () => void; restaurantId: string | null; productos: number; onDone: (msg: string) => void }) {
+  const { modo, setModo, link, setLink, files, setFiles, acepto, setAcepto, paso, error, setError, ref, hayFuente, importar } = useLectorCarta(restaurantId, onDone, onClose, open);
+  const reemplaza = productos > 0;
+  const listo = hayFuente && (!reemplaza || acepto);
 
   return (
     <Panel open={open} onClose={() => { if (!paso) onClose(); }} title="Importar carta"

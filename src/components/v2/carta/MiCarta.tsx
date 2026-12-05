@@ -8,6 +8,7 @@ import { Plus, Search, Pencil, MoreHorizontal, ChevronDown, ChevronRight, X, Che
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Empty, Field, Panel, Switch, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import ImportarCarta, { useImportar } from "@/components/v2/carta/ImportarCarta";
+import BienvenidaCarta, { bienvenidaEnUrl, bienvenidaVista } from "@/components/v2/carta/BienvenidaCarta";
 
 import CargaQC from "@/components/v2/CargaQC";
 type Canal = "menu" | "tienda" | "app" | "whatsapp" | "pos" | "uber" | "pedidosya";
@@ -179,6 +180,13 @@ export default function MiCartaV2() {
   const filtroActivo = estado !== "todos";
   const nuevo = () => abrir("nuevo");
   const imp = useImportar();
+  // Bienvenida: la primera vez que un local con la carta vacía entra acá (o con ?bienvenida=1). No se cruza
+  // con el recorrido ni con el panel de importar.
+  const [bienv, setBienv] = useState(false);
+  useEffect(() => {
+    if (!data || !rid || imp.open) return;
+    if (bienvenidaEnUrl() || (!data.productos.length && !bienvenidaVista(rid) && !document.querySelector(".qt"))) setBienv(true);
+  }, [data, rid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="q" onClick={() => { setMenuEst(null); setMenuMas(null); }}>
@@ -189,9 +197,10 @@ export default function MiCartaV2() {
             // Mostrando agotados: el mismo lugar sirve para volver a ver todos de un clic.
             ? <> · <span className="q-agon">{agotados} {agotados === 1 ? "agotado" : "agotados"}<button type="button" onClick={() => { setEstado("todos"); setF("estado", "todos", "todos"); }} title="Volver a ver todos">Ver todos ✕</button></span></>
             : <> · <button type="button" className="q-lnkb" onClick={() => { setF("estado", "agotados", "todos"); setEstado("agotados"); }}>{agotados} {agotados === 1 ? "agotado" : "agotados"}</button></>)}</p></div>
-        <div className="q-hd-a"><Btn onClick={imp.abrir} className="q-dsk">Importar carta</Btn><Btn kind="pri" onClick={nuevo}><Plus /><span className="q-dsk">Nuevo producto</span><span className="q-mob">Nuevo</span></Btn></div>
+        <div className="q-hd-a"><Btn onClick={imp.abrir} className="q-dsk" data-imp-carta>Importar carta</Btn><Btn kind="pri" onClick={nuevo}><Plus /><span className="q-dsk">Nuevo producto</span><span className="q-mob">Nuevo</span></Btn></div>
       </div>
 
+      {bienv && rid && <BienvenidaCarta rid={rid} onDone={(m) => { flash(m); load(); }} />}
       <ImportarCarta open={imp.open} onClose={imp.cerrar} restaurantId={rid || null} productos={prods.length} onDone={(m) => { flash(m); load(); }} />
       {err ? <Box><Empty title="No pudimos cargar tu carta" text="Puede ser tu conexión. Tus datos están a salvo." action={<Btn kind="pri" onClick={load}>Reintentar</Btn>} /></Box> : !data ? <CargaQC enPagina /> : (<>
         <div className="q-fb">
@@ -207,7 +216,7 @@ export default function MiCartaV2() {
         </div>
         {filtroActivo && <div className="q-fil">Mostrando: {estado === "agotados" ? "Agotados" : "Ocultos en todos los canales"} · <button type="button" className="q-lnkb" onClick={() => { setEstado("todos"); setF("estado", "todos", "todos"); }}>Quitar filtro ✕</button></div>}
 
-        {!prods.length ? <Box><Empty title="Tu carta está vacía" text="Agrega tu primer producto o importa tu carta desde fotos, un PDF o un link." action={<div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}><Btn onClick={imp.abrir}>Importar carta</Btn><Btn kind="pri" onClick={nuevo}><Plus />Nuevo producto</Btn></div>} /></Box>
+        {!prods.length ? <Box><Empty title="Tu carta está vacía" text="Agrega tu primer producto o importa tu carta desde fotos, un PDF o un link." action={<div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}><Btn onClick={imp.abrir} data-imp-carta>Importar carta</Btn><Btn kind="pri" onClick={nuevo}><Plus />Nuevo producto</Btn></div>} /></Box>
           : !filtrados.length ? <Box><Empty title="No hay productos con este filtro" /></Box> : (<>
           {/* Escritorio: tabla agrupada por categoría */}
           <div className="q-box q-tbl q-dsk-b">

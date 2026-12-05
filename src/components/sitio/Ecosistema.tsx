@@ -29,15 +29,16 @@ const CRUCES: [string, string][] = [
 ];
 
 // El recorrido de un pedido.
-const HISTORIA: [id: string, texto: string][] = [
-  ["tienda", "Camila pide una Diavola en tu tienda online"],
-  ["pos", "El pedido entra solo a tu punto de venta"],
-  ["cocina", "La comanda aparece en la pantalla de cocina"],
-  ["bodega", "Se descuentan la harina y la mozzarella de tu bodega"],
-  ["clientes", "Camila suma un sello en su tarjeta"],
-  ["marketing", "Si deja de venir, le llega una encuesta y un cupón"],
-  ["reportes", "Y tú lo ves todo en tus reportes, al instante"],
+const HISTORIA: [id: string, corto: string, texto: string][] = [
+  ["tienda", "Tienda", "Camila pide una Diavola en tu tienda online"],
+  ["pos", "Caja", "El pedido entra solo a tu punto de venta"],
+  ["cocina", "Cocina", "La comanda aparece en la pantalla de cocina"],
+  ["bodega", "Bodega", "Se descuentan la harina y la mozzarella"],
+  ["clientes", "Sellos", "Camila suma un sello en su tarjeta"],
+  ["marketing", "Marketing", "Si deja de venir, le llega un cupón para volver"],
+  ["reportes", "Reportes", "Y tú lo ves todo en tus reportes, al instante"],
 ];
+const PASO_MS = 2800;
 
 type Lay = { W: number; H: number; cx: number; cy: number; rx: number; ry: number };
 const ANCHO: Lay = { W: 1000, H: 640, cx: 500, cy: 320, rx: 410, ry: 245 };
@@ -100,7 +101,7 @@ export default function Ecosistema() {
   }, []);
   useEffect(() => {
     if (!visible || foco || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = setInterval(() => setPaso((s) => (s + 1) % HISTORIA.length), 2600);
+    const t = setInterval(() => setPaso((s) => (s + 1) % HISTORIA.length), PASO_MS);
     return () => clearInterval(t);
   }, [visible, foco]);
 
@@ -136,10 +137,25 @@ export default function Ecosistema() {
           </button>
         ))}
       </div>
-      <div className="eco-cap" aria-live="polite">
-        {foco
-          ? <><b>{nodo.t}</b><span>{nodo.d}</span></>
-          : <><em>{paso + 1}/{HISTORIA.length}</em><span key={paso}>{HISTORIA[paso][1]}</span></>}
+      {/* La historia del pedido: cada módulo va pasando, con su barra que se llena como una historia. */}
+      <div className={`eco-hist${foco ? " pausa" : ""}`}>
+        <p className="eco-frase" aria-live="polite" key={foco || paso}>
+          {foco ? <><b>{nodo.t}.</b> {nodo.d}</> : HISTORIA[paso][2]}
+        </p>
+        <ol className="eco-pasos" style={{ ["--ms" as string]: `${PASO_MS}ms` }}>
+          {HISTORIA.map(([id, corto], i) => {
+            const n = NODOS.find((x) => x.id === id)!;
+            return (
+              <li key={id} className={i < paso ? "eco-hecho" : i === paso ? "eco-ahora" : ""}>
+                <button type="button" onClick={() => setPaso(i)} aria-label={`Paso ${i + 1}: ${corto}`}>
+                  <i className="eco-bar"><b key={i === paso ? paso : "x"} /></i>
+                  <span className="eco-pi">{n.ic}</span>
+                  <span className="eco-pt">{corto}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
       </div>
     </div>
   );

@@ -74,6 +74,18 @@ export default function Inicio() {
         </div>
       </section>
 
+      {/* Ecosistema: todo conectado en un solo punto */}
+      <section className="sec dkz eco-sec" id="conectado" aria-labelledby="cnx-t">
+        <div className="w">
+          <div className="eco-head c" data-rv>
+            <div className="k">Ecosistema</div>
+            <h2 id="cnx-t" className="h2 mx" style={{ marginTop: 10, maxWidth: 960 }}>Todo conectado en un solo punto.</h2>
+            <p className="lead mx">Caja, cocina, bodega, carta y clientes hablan entre sí. Un pedido entra y todo se mueve solo.</p>
+          </div>
+          <Ecosistema />
+        </div>
+      </section>
+
       {/* 01 Gestiona: punto de venta */}
       <section className="sec dkz" id="pos" aria-labelledby="pos-t">
         <div className="w">
@@ -118,32 +130,19 @@ export default function Inicio() {
         </div>
       </section>
 
-      {/* Una venta. Todo conectado. */}
-      <section className="sec dkz eco-sec" id="conectado" aria-labelledby="cnx-t">
-        <div className="w">
-          <div className="eco-head c" data-rv>
-            <div className="k">Un solo ecosistema</div>
-            <h2 id="cnx-t" className="h2 mx" style={{ marginTop: 10 }}>Una venta. Todo conectado.</h2>
-            <p className="lead mx">No son herramientas sueltas. Cada pedido mueve tu caja, tu cocina, tu bodega y tus clientes, sin que nadie pase datos de un lado a otro.</p>
-          </div>
-          <Ecosistema />
-        </div>
-      </section>
-
       {/* 04 Haz que vuelvan: marketing y fidelización */}
-      <section className="sec g" id="vuelvan" aria-labelledby="vuelvan-t">
+      <section className="sec crema" id="vuelvan" aria-labelledby="vuelvan-t">
         <div className="w row">
           <div className="rt" data-rv>
             <div className="k">Fidelización y marketing</div>
             <h2 id="vuelvan-t" className="h2" style={{ marginTop: 10 }}>No solo registra ventas. Te ayuda a generar las próximas.</h2>
-            <p className="lead">Camila pedía cada 9 días y lleva 45 sin pedir. QuieroComer la detecta, le pregunta por qué dejó de venir y le manda un cupón para que vuelva, sin que tengas que revisar una planilla.</p>
-            <ul>
-              <li>Ficha de cada cliente con sus pedidos de todos los canales</li>
-              <li>Recuperación automática por correo: encuesta y cupón de regreso</li>
-              <li>Avisos a la tarjeta de sellos: a frecuentes, inactivos o de cumpleaños</li>
-              <li>Tarjeta de sellos en Apple Wallet y Google Wallet</li>
-              <li>Encuestas después de cada pedido</li>
-            </ul>
+            <p className="lead">Camila lleva 45 días sin venir. QuieroComer lo nota y le manda un cupón para que vuelva. Tú no haces nada.</p>
+            <div className="vu-g">
+              <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg></i><b>Ficha de cada cliente</b><span>Pedidos de todos tus canales</span></div>
+              <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 8v4l3 2" /></svg></i><b>Recuperación automática</b><span>Encuesta y cupón de regreso</span></div>
+              <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3 10h18" /><circle cx="8" cy="15" r="1.2" /><circle cx="12" cy="15" r="1.2" /></svg></i><b>Sellos en el Wallet</b><span>Apple Wallet y Google Wallet</span></div>
+              <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg></i><b>Avisos y encuestas</b><span>A frecuentes, inactivos y cumpleaños</span></div>
+            </div>
             <EnVivo cual="loyalty" className="izq" />
           </div>
           <div data-rv><VolverVitrina /></div>
