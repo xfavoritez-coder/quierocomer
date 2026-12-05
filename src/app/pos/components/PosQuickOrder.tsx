@@ -286,34 +286,48 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
 
   // Puede verse el campo de cupón: delivery/retiro (no mesa, no venta rápida anónima).
   const canUseCoupon = !isMesa && saleType !== 'QUICK'
+  // Dueño del cupón para la carta compartida: si este local vende la carta de otra marca
+  // con atribución al dueño, el cupón (p. ej. un VUELVE-* de esa marca) se valida contra
+  // ese dueño además de contra este local.
+  const couponSharedOwner = (crossAttributeToOwner && sharedMenuRestId && sharedMenuRestId !== restaurantId) ? sharedMenuRestId : null
   const applyCoupon = async () => {
     const code = couponInput.trim().toUpperCase()
     if (!code || couponBusy) return
     setCouponBusy(true); setCouponErr(null)
+    // Candidatos: primero este local; luego el dueño de la carta compartida (si aplica).
+    const candidates = [restaurantId, ...(couponSharedOwner ? [couponSharedOwner] : [])]
+    let lastErr: string | null = null
     try {
-      const res = await fetch('/api/ecommerce/coupons/validate', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          restaurantId, code, subtotal, deliveryFee: fee,
-          orderType: saleType === 'DELIVERY' ? 'DELIVERY' : 'PICKUP',
-          phone: customerPhone.trim() || undefined,
-        }),
-      })
-      const d = await res.json()
-      if (!d?.valid) { setCouponErr(d?.error || 'Cupón no válido'); setCouponBusy(false); return }
-      const c = d.coupon || {}
-      if (c.type === 'product') { setCouponErr('Este cupón entrega un producto gratis; agrégalo como cortesía.'); setCouponBusy(false); return }
-      setCouponCode(code)
-      setCouponMeta({
-        type: c.type === 'product' ? 'product' : 'discount',
-        discountType: c.discountType === 'fixed' ? 'fixed' : 'percent',
-        discountValue: Number(c.discountValue) || 0,
-        maxDiscountAmount: c.maxDiscountAmount != null ? Number(c.maxDiscountAmount) : null,
-        discountIncludesDelivery: !!c.discountIncludesDelivery,
-      })
-      setCouponLabel(c.label || null)
-      setDiscountInput('') // el cupón reemplaza el descuento manual
-      setCouponInput('')
+      for (const rid of candidates) {
+        const res = await fetch('/api/ecommerce/coupons/validate', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            restaurantId: rid, code, subtotal, deliveryFee: fee,
+            orderType: saleType === 'DELIVERY' ? 'DELIVERY' : 'PICKUP',
+            phone: customerPhone.trim() || undefined,
+          }),
+        })
+        const d = await res.json()
+        if (d?.valid) {
+          const c = d.coupon || {}
+          if (c.type === 'product') { setCouponErr('Este cupón entrega un producto gratis; agrégalo como cortesía.'); setCouponBusy(false); return }
+          setCouponCode(code)
+          setCouponMeta({
+            type: c.type === 'product' ? 'product' : 'discount',
+            discountType: c.discountType === 'fixed' ? 'fixed' : 'percent',
+            discountValue: Number(c.discountValue) || 0,
+            maxDiscountAmount: c.maxDiscountAmount != null ? Number(c.maxDiscountAmount) : null,
+            discountIncludesDelivery: !!c.discountIncludesDelivery,
+          })
+          setCouponLabel(c.label || null)
+          setDiscountInput('') // el cupón reemplaza el descuento manual
+          setCouponInput('')
+          setCouponBusy(false)
+          return
+        }
+        lastErr = d?.error || 'Cupón no válido'
+      }
+      setCouponErr(lastErr || 'Cupón no válido')
     } catch { setCouponErr('Error al validar el cupón') }
     setCouponBusy(false)
   }
@@ -403,7 +417,8 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
           discount,
           // Cupón canjeado desde el tomador: el servidor lo re-valida y registra su uso
           // (límites + conversión de recuperación), y recalcula el descuento.
-          ...(canUseCoupon && couponCode ? { couponCode } : {}),
+          // couponRestaurantId = dueño de la carta compartida, para aceptar cupones de esa marca.
+          ...(canUseCoupon && couponCode ? { couponCode, ...(couponSharedOwner ? { couponRestaurantId: couponSharedOwner } : {}) } : {}),
           deliveryFee: fee,
           notes: accomNote || null,
           posNative: true,

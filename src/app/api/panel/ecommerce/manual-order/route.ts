@@ -52,12 +52,12 @@ export async function POST(req: NextRequest) {
     const {
       restaurantId, customerName, customerPhone, orderType, deliveryAddress, deliveryAddressParts,
       deliveryLat, deliveryLng, items, notes, paymentMethod, discount, deliveryFee, sendToPos, posNative, tableLabel, covers, garzon,
-      cashPaysWith, cashExact, couponCode,
+      cashPaysWith, cashExact, couponCode, couponRestaurantId,
     } = body as {
       restaurantId?: string; customerName?: string; customerPhone?: string; orderType?: string;
       deliveryAddress?: string; deliveryAddressParts?: Record<string, string> | null; deliveryLat?: number; deliveryLng?: number; items?: ManualItem[];
       notes?: string; paymentMethod?: string; discount?: number; deliveryFee?: number; sendToPos?: boolean; posNative?: boolean; tableLabel?: string; covers?: number; garzon?: string;
-      cashPaysWith?: number | null; cashExact?: boolean; couponCode?: string;
+      cashPaysWith?: number | null; cashExact?: boolean; couponCode?: string; couponRestaurantId?: string;
     };
 
     // Venta rápida: no requiere nombre del cliente; el nombre es un correlativo
@@ -142,37 +142,55 @@ export async function POST(req: NextRequest) {
     // su descuento REEMPLAZA al descuento manual.
     let disc = Math.min(Math.max(0, Math.round(Number(discount) || 0)), subtotal);
     let appliedCouponCode: string | null = null;
+    let couponOwnerId = restaurantId; // local contra el que se canjea (puede ser el dueño de la carta compartida)
     let couponNote: string | null = null;
     const rawCoupon = String(couponCode ?? "").toUpperCase().trim();
     if (rawCoupon && !isDineIn && !isQuick) {
-      const found = parseCoupons(restCfg?.ecommerceCoupons).find((c) => c.code === rawCoupon);
-      let applied: { code: string; type: string } | null = null;
-      let cErr: string | null = null;
-      if (!found && isRecoveryCouponCode(rawCoupon)) {
-        const r = await validateRecoveryCoupon(rawCoupon, restaurantId);
-        if (r.ok) { applied = r.coupon; disc = computeDiscount(r.coupon, subtotal, fee); }
-        else cErr = r.error;
-      } else if (!found) {
-        cErr = "El cupón ya no existe";
-      } else {
-        const v = validateCoupon(found, { subtotal, orderType: isDelivery ? "DELIVERY" : "PICKUP", fromApp: false });
-        if (!v.valid) cErr = v.error || "El cupón no es válido";
-        else {
-          let okUses = true;
-          if (found.maxUses) okUses = (await prisma.ecommerceCouponUse.count({ where: { restaurantId, couponCode: found.code } })) < found.maxUses;
-          if (okUses && found.maxUsesPerUser && customerPhone) {
-            okUses = (await prisma.ecommerceCouponUse.count({ where: { restaurantId, couponCode: found.code, customerPhone: String(customerPhone).trim() } })) < found.maxUsesPerUser;
-          }
-          if (!okUses) cErr = "Este cupón ya alcanzó su límite de usos";
-          else {
-            applied = found;
-            disc = computeDiscount(found, subtotal, fee);
-            if (found.type === "product") couponNote = `🎁 Cupón ${found.code}: producto gratis${found.label ? ` (${found.label})` : ""}`;
-          }
+      // Intenta resolver el cupón contra un local dueño (ownerId). Devuelve el descuento
+      // y la nota si es válido; si no, si el código EXISTE en ese local (para preferir su
+      // error específico sobre un simple "no encontrado" de otra marca).
+      const resolveFor = async (ownerId: string): Promise<{ ok: true; discount: number; note: string | null; code: string } | { ok: false; exists: boolean; error: string }> => {
+        const owner = await prisma.restaurant.findUnique({ where: { id: ownerId }, select: { ecommerceCoupons: true } });
+        const found = parseCoupons(owner?.ecommerceCoupons).find((c) => c.code === rawCoupon);
+        if (!found && isRecoveryCouponCode(rawCoupon)) {
+          const r = await validateRecoveryCoupon(rawCoupon, ownerId);
+          if (r.ok) return { ok: true, discount: computeDiscount(r.coupon, subtotal, fee), note: null, code: r.coupon.code };
+          return { ok: false, exists: r.error !== "Cupón no encontrado", error: r.error };
         }
+        if (!found) return { ok: false, exists: false, error: "El cupón ya no existe" };
+        const v = validateCoupon(found, { subtotal, orderType: isDelivery ? "DELIVERY" : "PICKUP", fromApp: false });
+        if (!v.valid) return { ok: false, exists: true, error: v.error || "El cupón no es válido" };
+        if (found.maxUses && (await prisma.ecommerceCouponUse.count({ where: { restaurantId: ownerId, couponCode: found.code } })) >= found.maxUses) {
+          return { ok: false, exists: true, error: "Este cupón ya alcanzó su límite de usos" };
+        }
+        if (found.maxUsesPerUser && customerPhone && (await prisma.ecommerceCouponUse.count({ where: { restaurantId: ownerId, couponCode: found.code, customerPhone: String(customerPhone).trim() } })) >= found.maxUsesPerUser) {
+          return { ok: false, exists: true, error: "Este cupón ya alcanzó su límite de usos" };
+        }
+        const note = found.type === "product" ? `🎁 Cupón ${found.code}: producto gratis${found.label ? ` (${found.label})` : ""}` : null;
+        return { ok: true, discount: computeDiscount(found, subtotal, fee), note, code: found.code };
+      };
+
+      // Candidatos: primero el local que toma el pedido; luego, si vende la carta de otra
+      // marca (carta compartida con atribución al dueño), ese dueño. Así un VUELVE-* de la
+      // marca de la carta se acepta aunque lo tome físicamente otro local, y un cupón del
+      // propio local también. Se canjea contra el dueño donde resultó válido.
+      const candidates = [restaurantId];
+      const sharedOwner = String(couponRestaurantId ?? "").trim();
+      if (sharedOwner && sharedOwner !== restaurantId) candidates.push(sharedOwner);
+
+      let resolved: { discount: number; note: string | null; code: string; ownerId: string } | null = null;
+      let bestErr: string | null = null;
+      let bestErrFromExisting = false;
+      for (const ownerId of candidates) {
+        const r = await resolveFor(ownerId);
+        if (r.ok) { resolved = { discount: r.discount, note: r.note, code: r.code, ownerId }; break; }
+        if (!bestErr || (r.exists && !bestErrFromExisting)) { bestErr = r.error; bestErrFromExisting = r.exists; }
       }
-      if (!applied) return NextResponse.json({ error: `No se pudo aplicar el cupón: ${(cErr || "no es válido").replace(/\.\s*$/, "")}.`, couponInvalid: true }, { status: 400 });
-      appliedCouponCode = applied.code;
+      if (!resolved) return NextResponse.json({ error: `No se pudo aplicar el cupón: ${(bestErr || "no es válido").replace(/\.\s*$/, "")}.`, couponInvalid: true }, { status: 400 });
+      disc = resolved.discount;
+      couponNote = resolved.note;
+      appliedCouponCode = resolved.code;
+      couponOwnerId = resolved.ownerId;
     }
 
     const total = Math.max(0, subtotal + fee - disc);
@@ -272,9 +290,12 @@ export async function POST(req: NextRequest) {
     // (límites de uso) y, si es un VUELVE-*, convierte el RecoveryEnrollment (cliente
     // recuperado), sin esperar al cron. Best-effort: nunca debe tumbar la toma del pedido.
     if (appliedCouponCode) {
+      // Se canjea contra el dueño del cupón (couponOwnerId): para la carta compartida es
+      // la marca de la carta, no el local físico. El EcommerceCouponUse queda con ese
+      // restaurantId para que los límites de uso se cuenten donde vive el cupón.
       await registerCouponUse({
         id: order.id,
-        restaurantId,
+        restaurantId: couponOwnerId,
         couponCode: appliedCouponCode,
         customerPhone: normalizePhoneCL(customerPhone) || customerPhone?.trim() || "",
       }).catch((e) => console.error("[ecommerce/manual-order] registerCouponUse", order.id, e));
