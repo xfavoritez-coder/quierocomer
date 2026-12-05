@@ -111,6 +111,8 @@ const CSS = `
 .q-gir i{width:30px;height:30px;border-radius:50%;border:3px solid #F1E6CF;border-top-color:#FEAC01;animation:qgir .75s linear infinite}
 .q-gir.chico{flex-direction:row;min-height:0;padding:14px 0;justify-content:flex-start;gap:10px}.q-gir.chico i{width:18px;height:18px;border-width:2.5px}
 @keyframes qgir{to{transform:rotate(360deg)}}
+/* iPhone hace zoom al tocar un campo con letra menor a 16px: en pantallas táctiles todos los campos van a 16px */
+@media (hover:none) and (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px!important}}
 @media (prefers-reduced-motion:reduce){.q-gir i{animation-duration:2s}}
 
 .q{--amber:#FEAC01;--amber-press:#EE9C00;--amber-ink:#A86E00;--amber-tint:#FFF1D1;--amber-tint2:#FFF8E8;--line:#ECEAE5;--pline:#E2DFD8;--hover:#F4F3F0;--ink:#17160F;--ink2:#4C4A44;--ink3:#6B675F;--mute:#9a968d;--dark:#57534E;--mono:'JetBrains Mono',ui-monospace,monospace;

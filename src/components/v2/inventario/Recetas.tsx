@@ -325,12 +325,17 @@ function Buscador({ placeholder, opciones, insById, prepByIns, calc, onPick }: {
     const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setQ(""); };
     document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h);
   }, []);
+  // En celular, al escribir sube el buscador al borde superior para que las sugerencias no queden bajo el teclado ni el pie del modal.
+  const subir = () => {
+    if (!window.matchMedia("(pointer: coarse)").matches) return;
+    setTimeout(() => ref.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 280);
+  };
   const t = q.trim().toLowerCase();
   const res = t ? opciones.filter((i) => i.nombre.toLowerCase().includes(t)).slice(0, 6) : [];
   void insById;
   return (
     <div className="rc2-pkr" ref={ref}>
-      <label className="rc2-srch"><Search /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} autoComplete="off" aria-label={placeholder} /></label>
+      <label className="rc2-srch"><Search /><input value={q} onChange={(e) => { if (!q && e.target.value) subir(); setQ(e.target.value); }} onFocus={subir} placeholder={placeholder} autoComplete="off" aria-label={placeholder} /></label>
       {t && (
         <div className="rc2-pl">
           {res.length ? res.map((i) => {
@@ -730,7 +735,7 @@ function RecetasStyles() {
 .rc2-x:hover{background:var(--hover)!important}
 .rc2-tot{display:flex;justify-content:space-between;align-items:center;padding:10px 32px 2px 36px;font-size:13.5px;font-weight:700}
 .rc2-tot b{font-family:var(--mono)}
-.rc2-pkr{position:relative;margin-top:12px}
+.rc2-pkr{scroll-margin-top:12px;position:relative;margin-top:12px}
 .rc2-srch{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;border:1px solid var(--pline);border-radius:10px;background:#fff;color:var(--mute)}
 .rc2-srch svg{width:17px;height:17px;flex:none}
 .rc2-srch input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:14.5px;color:var(--ink)}
