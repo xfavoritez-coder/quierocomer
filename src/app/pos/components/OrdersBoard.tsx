@@ -2281,6 +2281,19 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
   //    distinto en los ítems (null = carta de este local); se resuelve el favicon+nombre
   //    de cada local en brandDirectory.
   const selfBrand = { id: '__self__', name: restaurantName || 'Este local', logoUrl: restaurantLogo ?? null }
+  // Marca "propia" de un pedido: la de SU sucursal (o._branchId), no la del local con el
+  // que se abrió el board. En un board multi-sucursal, un pedido de carta propia de Kojo
+  // La Florida debe mostrar "Kojo · La Florida", no la marca del board (p. ej. Horus).
+  const selfBrandFor = (o: PosOrderLite): { id: string; name: string; logoUrl?: string | null } => {
+    const bid = o._branchId
+    if (bid) {
+      const r = brandDirectory?.find(x => x.id === bid)
+      if (r) return { id: bid, name: r.branchName ? `${r.name} · ${r.branchName}` : r.name, logoUrl: r.faviconUrl || r.logoUrl || null }
+      const b = allBranches?.find(x => x.id === bid)
+      if (b) return { id: bid, name: b.branchName ? `${b.name ? `${b.name} · ` : ''}${b.branchName}` : (b.name || selfBrand.name), logoUrl: selfBrand.id === '__self__' && bid === restaurantId ? selfBrand.logoUrl : null }
+    }
+    return selfBrand
+  }
   const brandsOf = (o: PosOrderLite): { id: string; name: string; logoUrl?: string | null }[] => {
     const bo = (o.rawPayload && typeof o.rawPayload === 'object' && !Array.isArray(o.rawPayload))
       ? (o.rawPayload as { brandOrigin?: { id?: string; name?: string; logoUrl?: string | null } }).brandOrigin : null
@@ -2305,20 +2318,25 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       } else hasOwn = true
     }
     const out: { id: string; name: string; logoUrl?: string | null }[] = []
-    // «Este local» es la sucursal del pedido (en vista de todas puede ser otra, ej. un pedido propio de Kojo La Florida).
-    const propia = o._branchId && o._branchId !== restaurantId ? brandDirectory?.find(x => x.id === o._branchId) : null
-    if (hasOwn || others.size === 0) out.push(propia ? { id: propia.id, name: propia.branchName ? `${propia.name} · ${propia.branchName}` : propia.name, logoUrl: propia.faviconUrl || propia.logoUrl || null } : selfBrand)
+    if (hasOwn || others.size === 0) out.push(selfBrandFor(o))
     for (const [id, b] of others) out.push({ id, name: b.name, logoUrl: b.logoUrl })
     return out
   }
-  // Multimarca: el POS es destino de otra marca (multiBrandPos), o conviven 2+ marcas en
-  // los pedidos (incluyendo pedidos con cartas mezcladas). Si sí, cada tarjeta lleva su(s) pill(s).
+  // Multimarca REAL: el POS es destino de otra marca (multiBrandPos), o hay pedidos de otra
+  // marca (ruteados por brandOrigin, o con ítems de otra carta). NO basta con que el board
+  // agregue varias sucursales de la misma marca — en ese caso la sucursal ya se ve en su
+  // chip y no hace falta un pill de marca. Cuando sí hay multimarca, cada tarjeta lleva
+  // su(s) pill(s), y la marca "propia" se resuelve por la sucursal del pedido (selfBrandFor).
   const multiBrand = useMemo(() => {
     if (multiBrandPos) return true
-    const ids = new Set<string>()
-    for (const o of orders) for (const b of brandsOf(o)) ids.add(b.id)
-    return ids.size > 1
-  }, [orders, restaurantName, restaurantLogo, multiBrandPos, brandDirectory]) // eslint-disable-line react-hooks/exhaustive-deps
+    for (const o of orders) {
+      const rp = (o.rawPayload && typeof o.rawPayload === 'object' && !Array.isArray(o.rawPayload)) ? (o.rawPayload as { brandOrigin?: { name?: string } }) : null
+      if (rp?.brandOrigin?.name) return true
+      const items = Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : []
+      if (items.some(it => it && typeof it === 'object' && typeof it.menuRestaurantId === 'string' && it.menuRestaurantId)) return true
+    }
+    return false
+  }, [orders, multiBrandPos])
 
   // Tarjeta de pedido, reutilizada por la vista en lista y la agrupada.
   const renderCard = (o: PosOrderLite, cardCols: 1 | 2 | 3 | 4 = cols) => (
