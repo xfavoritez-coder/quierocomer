@@ -118,9 +118,11 @@ export default function Ecosistema() {
         <Red l={ALTO} activo={activo} foco={foco} clase="eco-m" />
         <div className="eco-hub" aria-hidden="true">
           <i /><i />
+          {/* Al centro está el restaurante; QuieroComer es lo que conecta todo (solo su logo, chico, abajo). */}
+          <svg className="eco-hub-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16l1 5H3z" /><path d="M8 4 7.5 9M12 4v5M16 4l.5 5" /><path d="M4.5 9v11h15V9" /><rect x="7" y="12.5" width="5" height="4" rx=".6" /><path d="M14.5 20v-7.5h2.5V20" /></svg>
+          <b>Tu restaurante</b>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/lp/logo.png" alt="" width={44} height={44} />
-          <b>QuieroComer</b>
+          <img className="eco-hub-q" src="/lp/logo.png" alt="QuieroComer" width={16} height={16} />
         </div>
         {NODOS.map((n) => (
           <button

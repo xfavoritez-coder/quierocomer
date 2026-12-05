@@ -745,7 +745,7 @@ html[data-lnav] .qs .nav:not(.open):not(.mega-on){transform:translateY(-101%)}
 .qs .eco-p{fill:#FFD27A;filter:drop-shadow(0 0 4px #FEAC01)}
 @keyframes eco-flujo{to{stroke-dashoffset:-28}}
 .qs .eco-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:132px;height:132px;border-radius:50%;display:grid;place-items:center;align-content:center;gap:6px;background:radial-gradient(circle at 50% 35%,#2E2A25,#1E1C19);box-shadow:0 0 0 1px rgba(254,172,1,.45),0 0 60px rgba(254,172,1,.35),inset 0 0 30px rgba(254,172,1,.12);z-index:2}
-.qs .eco-hub img{width:44px;height:44px}.qs .eco-hub b{font-size:13px;font-weight:700;color:#fff;letter-spacing:-.01em}
+.qs .eco-hub-ic{width:34px;height:34px;color:#FEAC01}.qs .eco-hub b{font-size:13.5px;font-weight:700;color:#fff;letter-spacing:-.01em;margin-top:-1px}.qs .eco-hub .eco-hub-q{width:16px;height:16px;opacity:.9;margin-top:1px}
 .qs .eco-hub i{position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(254,172,1,.5);animation:eco-onda 3s ease-out infinite}.qs .eco-hub i+i{animation-delay:1.5s}
 @keyframes eco-onda{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.9);opacity:0}}
 .qs .eco-n{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);z-index:3;display:flex;flex-direction:column;align-items:center;gap:8px;border:0;background:none;padding:0;cursor:pointer;color:#E9E5DE;font:inherit}
@@ -783,7 +783,7 @@ html[data-lnav] .qs .nav:not(.open):not(.mega-on){transform:translateY(-101%)}
  .qs .eco-ic{width:44px;height:44px;border-radius:14px}.qs .eco-ic svg{width:21px;height:21px}
  .qs .eco-t{font-size:11.5px;white-space:normal;text-align:center;max-width:86px;line-height:1.2}
  .qs .eco-pasos{gap:5px}.qs .eco-pt{display:none}.qs .eco-pi{width:30px;height:30px;border-radius:10px}.qs .eco-pi svg{width:15px;height:15px}.qs .eco-frase{font-size:19px;margin-bottom:18px}
- .qs .eco-hub{width:104px;height:104px}.qs .eco-hub img{width:34px;height:34px}.qs .eco-hub b{font-size:11.5px}
+ .qs .eco-hub{width:112px;height:112px;gap:5px}.qs .eco-hub-ic{width:27px;height:27px}.qs .eco-hub b{font-size:12px}.qs .eco-hub .eco-hub-q{width:14px;height:14px}
 }
 @media (prefers-reduced-motion:reduce){.qs .eco-l.on,.qs .eco-x.on,.qs .eco-hub i{animation:none}.qs .eco-p{display:none}}
 
