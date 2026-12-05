@@ -59,6 +59,20 @@ const MONO = "var(--mono, 'JetBrains Mono', monospace)"
 let _uid = 0
 function uid() { return `qi_${Date.now()}_${++_uid}` }
 function clp(n: number) { return '$' + Math.round(n).toLocaleString('es-CL') }
+// Fecha de hoy en Chile como "YYYY-MM-DD" (para el selector de fecha programada).
+function ymdChile(d: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+}
+function addDaysYmd(ymd: string, n: number): string {
+  const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10)
+}
+// "YYYY-MM-DD" → "lun 7 dic" (etiqueta corta en Chile).
+function ymdLabel(ymd: string): string {
+  const d = new Date(`${ymd}T12:00:00Z`)
+  const dow = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getUTCDay()]
+  const mon = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][d.getUTCMonth()]
+  return `${dow} ${d.getUTCDate()} ${mon}`
+}
 // Una dirección guardada viene como "<calle> · Dpto/casa: <ref>". Se separa para
 // que el campo Dirección tenga SOLO la calle (geocodable) y el Depto su referencia;
 // si no, el " · Dpto/casa: …" hace que Google la marque como imprecisa.
@@ -186,6 +200,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const [scheduleDay, setScheduleDay] = useState('')   // ymd elegido
   const [scheduleIso, setScheduleIso] = useState('')   // slot iso elegido
   const [slotEstimate, setSlotEstimate] = useState(0)  // minutos de preparación aplicados a las franjas
+  const [slotMaxDays, setSlotMaxDays] = useState(0)    // días hacia adelante permitidos (0 = solo hoy)
   const [modProduct, setModProduct] = useState<StoreProduct | null>(null)
   const [editComment, setEditComment] = useState<string | null>(null)
   const [accomNote, setAccomNote] = useState('')
@@ -364,6 +379,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
         const days: SlotDay[] = Array.isArray(d?.days) ? d.days : []
         setSlotDays(days)
         setSlotEstimate(typeof d?.estimatedMinutes === 'number' ? d.estimatedMinutes : 0)
+        setSlotMaxDays(typeof d?.maxDaysAhead === 'number' ? d.maxDaysAhead : 0)
         // Mantener la selección si sigue válida; si no, elegir el primer día con slots.
         setScheduleDay(prev => (prev && days.some(x => x.ymd === prev)) ? prev : (days[0]?.ymd || ''))
         setScheduleIso(prev => {
@@ -733,28 +749,44 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
                 <div style={{ fontFamily: F, fontSize: 13, color: 'var(--ink-3)' }}>Cargando horarios…</div>
               ) : slotDays.length === 0 ? (
                 <div style={{ fontFamily: F, fontSize: 12.5, color: '#ef4444' }}>No hay horarios disponibles para programar (revisa el horario del local).</div>
-              ) : (
+              ) : (() => {
+                const today = ymdChile()
+                const todayHasSlots = slotDays.some(d => d.ymd === today)
+                const curSlots = slotDays.find(d => d.ymd === scheduleDay)?.slots || []
+                const isToday = scheduleDay === today
+                const maxYmd = addDaysYmd(today, Math.max(0, slotMaxDays))
+                return (
                 <>
-                  {/* Día */}
-                  <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4 }}>
-                    {slotDays.map(d => {
-                      const active = scheduleDay === d.ymd
-                      return (
-                        <button key={d.ymd} onClick={() => { setScheduleDay(d.ymd); setScheduleIso('') }}
-                          style={{ flexShrink: 0, padding: '7px 12px', borderRadius: 999, border: `1.5px solid ${active ? AMBER : 'var(--line)'}`, background: active ? `${AMBER}12` : 'var(--surface)', color: active ? AMBER : 'var(--ink-2)', fontFamily: F, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                          {d.label}
-                        </button>
-                      )
-                    })}
+                  {/* Día: Hoy o un calendario para otra fecha */}
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <button onClick={() => { setScheduleDay(today); setScheduleIso('') }} disabled={!todayHasSlots}
+                      style={{ flexShrink: 0, padding: '8px 16px', borderRadius: 999, border: `1.5px solid ${isToday ? AMBER : 'var(--line)'}`, background: isToday ? `${AMBER}12` : 'var(--surface)', color: !todayHasSlots ? 'var(--ink-3)' : isToday ? AMBER : 'var(--ink-2)', fontFamily: F, fontSize: 13, fontWeight: 700, cursor: todayHasSlots ? 'pointer' : 'not-allowed', opacity: todayHasSlots ? 1 : 0.5 }}>
+                      Hoy
+                    </button>
+                    {slotMaxDays > 0 && (
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 150 }}>
+                        <span style={{ fontFamily: F, fontSize: 12.5, fontWeight: 600, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>Otra fecha:</span>
+                        <input type="date" value={isToday ? '' : scheduleDay} min={addDaysYmd(today, 1)} max={maxYmd}
+                          onChange={e => { if (e.target.value) { setScheduleDay(e.target.value); setScheduleIso('') } }}
+                          style={{ flex: 1, minWidth: 0, padding: '8px 10px', borderRadius: 10, border: `1.5px solid ${!isToday && scheduleDay ? AMBER : 'var(--line)'}`, background: 'var(--surface)', color: 'var(--ink)', fontFamily: F, fontSize: 13.5, outline: 'none', cursor: 'pointer' }} />
+                      </label>
+                    )}
                   </div>
+                  {!isToday && scheduleDay && (
+                    <div style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: 'var(--ink-2)', marginTop: 6, textTransform: 'capitalize' }}>{ymdLabel(scheduleDay)}</div>
+                  )}
                   {/* Hora */}
-                  <select value={scheduleIso} onChange={e => setScheduleIso(e.target.value)}
-                    style={{ width: '100%', marginTop: 8, padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${scheduleIso ? AMBER : 'var(--line)'}`, background: 'var(--surface)', color: 'var(--ink)', fontFamily: F, fontSize: 14, outline: 'none', boxSizing: 'border-box', cursor: 'pointer' }}>
-                    <option value="">Elige la hora…</option>
-                    {(slotDays.find(d => d.ymd === scheduleDay)?.slots || []).map(s => (
-                      <option key={s.iso} value={s.iso}>{s.label}</option>
-                    ))}
-                  </select>
+                  {scheduleDay && curSlots.length === 0 ? (
+                    <div style={{ fontFamily: F, fontSize: 12.5, color: '#ef4444', marginTop: 8 }}>No hay horarios disponibles para esa fecha (revisa el horario del local).</div>
+                  ) : (
+                    <select value={scheduleIso} onChange={e => setScheduleIso(e.target.value)} disabled={!scheduleDay}
+                      style={{ width: '100%', marginTop: 8, padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${scheduleIso ? AMBER : 'var(--line)'}`, background: 'var(--surface)', color: scheduleDay ? 'var(--ink)' : 'var(--ink-3)', fontFamily: F, fontSize: 14, outline: 'none', boxSizing: 'border-box', cursor: scheduleDay ? 'pointer' : 'not-allowed' }}>
+                      <option value="">{scheduleDay ? 'Elige la hora…' : 'Elige primero la fecha'}</option>
+                      {curSlots.map(s => (
+                        <option key={s.iso} value={s.iso}>{s.label}</option>
+                      ))}
+                    </select>
+                  )}
                   {slotEstimate > 0 && (
                     <div style={{ fontFamily: F, fontSize: 11.5, color: 'var(--ink-3)', marginTop: 6 }}>
                       Solo se ofrecen horarios con al menos {slotEstimate} min de anticipación (tiempo de {saleType === 'DELIVERY' ? 'delivery' : 'retiro'}).
@@ -766,7 +798,8 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
                     </div>
                   )}
                 </>
-              )}
+                )
+              })()}
             </div>
           )}
         </div>
