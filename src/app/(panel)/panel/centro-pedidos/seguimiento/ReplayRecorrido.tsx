@@ -81,6 +81,19 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
 
   useEffect(() => { setCursor(tMin); }, [tMin]);
 
+  // Trayecto a interpolar = pings GPS + (cuando el GPS se corta) el destino de cada pedido
+  // entregado DESPUÉS del último ping, en su hora de entrega. Así el repartidor no queda
+  // congelado si la app dejó de mandar ubicación.
+  const path = useMemo<Ping[]>(() => {
+    if (!data || data === "err") return [];
+    const pings = data.pings;
+    const lastT = pings.length ? pings[pings.length - 1].t : -Infinity;
+    const extra: Ping[] = data.orders
+      .filter((o) => o.deliveredAt != null && o.lat != null && o.lng != null && o.deliveredAt > lastT)
+      .map((o) => ({ lat: o.lat!, lng: o.lng!, t: o.deliveredAt! }));
+    return [...pings, ...extra].sort((a, b) => a.t - b.t);
+  }, [data]);
+
   // Mapa: init cuando hay datos y Leaflet.
   useEffect(() => {
     if (!data || data === "err" || !leaflet) return;
@@ -103,12 +116,12 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
       const mk = L.marker([o.lat, o.lng], { icon: destIcon(L, seq ?? null, false) }).addTo(map).bindTooltip(`${o.customerName}${o.addressLine ? ` · ${o.addressLine.split(",")[0]}` : ""}`, { direction: "top" });
       destMks.current[o.id] = mk;
     }
-    // Recorrido GPS (polilínea gris completa + una activa que crece).
-    if (data.pings.length > 1) {
-      const all = data.pings.map((p) => [p.lat, p.lng]) as [number, number][];
+    // Recorrido (polilínea gris completa + una activa que crece). Usa el trayecto combinado.
+    if (path.length > 1) {
+      const all = path.map((p) => [p.lat, p.lng]) as [number, number][];
       L.polyline(all, { color: "#cbd5e1", weight: 3, opacity: 0.7 }).addTo(map);
       trailMk.current = L.polyline([], { color: "#2563eb", weight: 4, opacity: 0.95 }).addTo(map);
-      for (const p of data.pings) pts.push([p.lat, p.lng]);
+      for (const p of path) pts.push([p.lat, p.lng]);
     }
     if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 });
     else map.setView([-33.45, -70.66], 12);
@@ -124,13 +137,13 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
     const L = (window as any).L;
     const map = mapRef.current;
     if (!L || !map || !data || data === "err" || !ready) return;
-    const pos = posAt(data.pings, cursor);
+    const pos = posAt(path, cursor);
     if (pos) {
       if (!driverMk.current) driverMk.current = L.marker(pos, { icon: driverIcon(L, data.driver.photo, data.driver.name), zIndexOffset: 1000 }).addTo(map);
       else driverMk.current.setLatLng(pos);
     }
-    if (trailMk.current && data.pings.length) {
-      const seg = data.pings.filter((p) => p.t <= cursor).map((p) => [p.lat, p.lng]) as [number, number][];
+    if (trailMk.current && path.length) {
+      const seg = path.filter((p) => p.t <= cursor).map((p) => [p.lat, p.lng]) as [number, number][];
       if (pos && (seg.length === 0 || seg[seg.length - 1][0] !== pos[0])) seg.push(pos);
       trailMk.current.setLatLngs(seg);
     }
@@ -142,7 +155,7 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
       const delivered = o.deliveredAt != null && o.deliveredAt <= cursor;
       mk.setIcon(destIcon(L, seqById[o.id] ?? null, delivered));
     }
-  }, [cursor, ready, data, entregas]);
+  }, [cursor, ready, data, entregas, path]);
 
   // Reproducción: la ventana completa se recorre en ~25s a ×1.
   useEffect(() => {
