@@ -7,6 +7,9 @@ import { normalizePhoneCL } from "@/lib/ecommerce/phoneCL";
 import { nextOrderNumber } from "@/lib/ecommerce/orderNumber";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { parseWaitMinutes } from "@/lib/ecommerce/scheduling";
+import { parseCoupons, validateCoupon, computeDiscount } from "@/lib/ecommerce/coupons";
+import { isRecoveryCouponCode, validateRecoveryCoupon } from "@/lib/ecommerce/recoveryCoupon";
+import { registerCouponUse } from "@/lib/ecommerce/couponUse";
 
 export const runtime = "nodejs";
 
@@ -49,12 +52,12 @@ export async function POST(req: NextRequest) {
     const {
       restaurantId, customerName, customerPhone, orderType, deliveryAddress, deliveryAddressParts,
       deliveryLat, deliveryLng, items, notes, paymentMethod, discount, deliveryFee, sendToPos, posNative, tableLabel, covers, garzon,
-      cashPaysWith, cashExact,
+      cashPaysWith, cashExact, couponCode,
     } = body as {
       restaurantId?: string; customerName?: string; customerPhone?: string; orderType?: string;
       deliveryAddress?: string; deliveryAddressParts?: Record<string, string> | null; deliveryLat?: number; deliveryLng?: number; items?: ManualItem[];
       notes?: string; paymentMethod?: string; discount?: number; deliveryFee?: number; sendToPos?: boolean; posNative?: boolean; tableLabel?: string; covers?: number; garzon?: string;
-      cashPaysWith?: number | null; cashExact?: boolean;
+      cashPaysWith?: number | null; cashExact?: boolean; couponCode?: string;
     };
 
     // Venta rápida: no requiere nombre del cliente; el nombre es un correlativo
@@ -84,7 +87,7 @@ export async function POST(req: NextRequest) {
     //  - Flujo clásico: el cliente pide `sendToPos` y el local NO es POS nativo.
     //  - Modo híbrido Toteat (flag por local): el POS nativo (tomador) TAMBIÉN manda a
     //    Toteat los pedidos NO dine-in (los dine-in se cierran aparte, al pagar).
-    const restCfg = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { centroPedidosConfig: true, ecommerceStoreConfig: true } });
+    const restCfg = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { centroPedidosConfig: true, ecommerceStoreConfig: true, ecommerceCoupons: true } });
     const centroCfg = (restCfg?.centroPedidosConfig && typeof restCfg.centroPedidosConfig === "object" && !Array.isArray(restCfg.centroPedidosConfig)) ? (restCfg.centroPedidosConfig as Record<string, unknown>) : {};
     const posSendToToteat = centroCfg.posSendToToteat === true;
     const dispatchToToteat = (!!sendToPos && !posNative) || (!!posNative && posSendToToteat && !isDineIn);
@@ -129,10 +132,49 @@ export async function POST(req: NextRequest) {
     // Subtotal server-side (nunca confiar en el total del cliente). El staff sí
     // define descuento y envío manualmente (endpoint autenticado por panel).
     const subtotal = Math.round(items.reduce((s, it) => s + Number(it.unit_price) * Number(it.quantity), 0));
-    // El descuento nunca puede superar el subtotal (defensa contra un valor mal tipeado
-    // que dejaría el total en $0, como pasó con un pedido real).
-    const disc = Math.min(Math.max(0, Math.round(Number(discount) || 0)), subtotal);
     const fee = isDelivery ? Math.max(0, Math.round(Number(deliveryFee) || 0)) : 0;
+
+    // Cupón escrito por el cajero en el tomador: se valida y canjea server-side con
+    // EXACTAMENTE la misma lógica que el checkout del ecommerce (cupones manuales del
+    // local + cupones de recuperación VUELVE-*), para que pase por toda la trazabilidad
+    // (EcommerceCouponUse + conversión de RecoveryEnrollment). Solo aplica a delivery/
+    // retiro con cliente; no en mesa ni venta rápida anónima. Si el cupón se aplica,
+    // su descuento REEMPLAZA al descuento manual.
+    let disc = Math.min(Math.max(0, Math.round(Number(discount) || 0)), subtotal);
+    let appliedCouponCode: string | null = null;
+    let couponNote: string | null = null;
+    const rawCoupon = String(couponCode ?? "").toUpperCase().trim();
+    if (rawCoupon && !isDineIn && !isQuick) {
+      const found = parseCoupons(restCfg?.ecommerceCoupons).find((c) => c.code === rawCoupon);
+      let applied: { code: string; type: string } | null = null;
+      let cErr: string | null = null;
+      if (!found && isRecoveryCouponCode(rawCoupon)) {
+        const r = await validateRecoveryCoupon(rawCoupon, restaurantId);
+        if (r.ok) { applied = r.coupon; disc = computeDiscount(r.coupon, subtotal, fee); }
+        else cErr = r.error;
+      } else if (!found) {
+        cErr = "El cupón ya no existe";
+      } else {
+        const v = validateCoupon(found, { subtotal, orderType: isDelivery ? "DELIVERY" : "PICKUP", fromApp: false });
+        if (!v.valid) cErr = v.error || "El cupón no es válido";
+        else {
+          let okUses = true;
+          if (found.maxUses) okUses = (await prisma.ecommerceCouponUse.count({ where: { restaurantId, couponCode: found.code } })) < found.maxUses;
+          if (okUses && found.maxUsesPerUser && customerPhone) {
+            okUses = (await prisma.ecommerceCouponUse.count({ where: { restaurantId, couponCode: found.code, customerPhone: String(customerPhone).trim() } })) < found.maxUsesPerUser;
+          }
+          if (!okUses) cErr = "Este cupón ya alcanzó su límite de usos";
+          else {
+            applied = found;
+            disc = computeDiscount(found, subtotal, fee);
+            if (found.type === "product") couponNote = `🎁 Cupón ${found.code}: producto gratis${found.label ? ` (${found.label})` : ""}`;
+          }
+        }
+      }
+      if (!applied) return NextResponse.json({ error: `No se pudo aplicar el cupón: ${(cErr || "no es válido").replace(/\.\s*$/, "")}.`, couponInvalid: true }, { status: 400 });
+      appliedCouponCode = applied.code;
+    }
+
     const total = Math.max(0, subtotal + fee - disc);
 
     // Correlativo por restaurante (atómico; ver nextOrderNumber).
@@ -145,7 +187,7 @@ export async function POST(req: NextRequest) {
     for (const it of items) {
       if (it.courtesy) extraNotes.push(`🎁 Cortesía: ${it.name}${it.courtesyReason ? ` (${it.courtesyReason})` : ""}`);
     }
-    const finalNotes = [notes?.trim(), ...extraNotes].filter(Boolean).join(" · ") || null;
+    const finalNotes = [notes?.trim(), ...extraNotes, couponNote].filter(Boolean).join(" · ") || null;
 
     // Items en formato superset (visor/panel + POS), igual que el checkout.
     const storedItems = items.map((it) => ({
@@ -202,6 +244,7 @@ export async function POST(req: NextRequest) {
         total,
         deliveryFee: fee,
         discount: disc,
+        couponCode: appliedCouponCode,
         notes: finalNotes,
         orderNumber,
         status: "ACCEPTED",
@@ -223,6 +266,19 @@ export async function POST(req: NextRequest) {
     await mirrorOnlineOrderToCentro(order.id, "manual", { force: !!posNative }).catch((e) => {
       console.error("[ecommerce/manual-order] mirror falló", order.id, e);
     });
+
+    // Canje del cupón: el pedido del tomador es offline (por pagar), así que el uso se
+    // registra al crearlo — igual que el checkout offline. Esto marca EcommerceCouponUse
+    // (límites de uso) y, si es un VUELVE-*, convierte el RecoveryEnrollment (cliente
+    // recuperado), sin esperar al cron. Best-effort: nunca debe tumbar la toma del pedido.
+    if (appliedCouponCode) {
+      await registerCouponUse({
+        id: order.id,
+        restaurantId,
+        couponCode: appliedCouponCode,
+        customerPhone: normalizePhoneCL(customerPhone) || customerPhone?.trim() || "",
+      }).catch((e) => console.error("[ecommerce/manual-order] registerCouponUse", order.id, e));
+    }
 
     // Efectivo: guardar "con cuánto paga" / "monto justo" en el PosOrder para que el
     // motorista sepa el vuelto (se muestra en su app vía payment_method_label). Solo

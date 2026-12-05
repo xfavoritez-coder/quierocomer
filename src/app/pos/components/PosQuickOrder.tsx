@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { StorefrontData, StoreProduct, StoreCategory } from '@/lib/ecommerce/storefront-data'
 import type { AccompConfig } from '@/lib/ecommerce/accompaniments'
 import { cleanAddr } from '@/lib/ecommerce/addressClean'
+import { computeDiscount, type Coupon } from '@/lib/ecommerce/coupons'
 import AccompanimentsSection from '@/components/ecommerce/AccompanimentsSection'
 
 // Cache de la config del POS (carta compartida + venta rápida) para que el modal la
@@ -161,6 +162,17 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const [activeCat, setActiveCat] = useState<string | null>(null)
   const [discountType, setDiscountType] = useState<'%' | '$'>('%')
   const [discountInput, setDiscountInput] = useState('')
+  // Cupón (manuales del ecommerce o de recuperación VUELVE-*). Al aplicarlo, su
+  // descuento reemplaza al manual y el código viaja al servidor para canjearse.
+  // Guardamos los parámetros del cupón (couponMeta) para recalcular el descuento
+  // en vivo si cambia el carrito; el servidor igual lo recalcula al tomar el pedido.
+  type CouponMeta = Pick<Coupon, 'type' | 'discountType' | 'discountValue' | 'maxDiscountAmount' | 'discountIncludesDelivery'>
+  const [couponInput, setCouponInput] = useState('')
+  const [couponCode, setCouponCode] = useState('')
+  const [couponMeta, setCouponMeta] = useState<CouponMeta | null>(null)
+  const [couponLabel, setCouponLabel] = useState<string | null>(null)
+  const [couponErr, setCouponErr] = useState<string | null>(null)
+  const [couponBusy, setCouponBusy] = useState(false)
   const [modProduct, setModProduct] = useState<StoreProduct | null>(null)
   const [editComment, setEditComment] = useState<string | null>(null)
   const [accomNote, setAccomNote] = useState('')
@@ -262,11 +274,52 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
 
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0)
   const subtotal = cart.reduce((s, i) => s + (i.courtesy ? 0 : i.unit_price * i.quantity), 0)
-  const discount = discountInput ? (discountType === '%' ? Math.round(subtotal * Math.min(100, Number(discountInput) || 0) / 100) : Math.min(subtotal, Number(discountInput) || 0)) : 0
+  const manualDiscount = discountInput ? (discountType === '%' ? Math.round(subtotal * Math.min(100, Number(discountInput) || 0) / 100) : Math.min(subtotal, Number(discountInput) || 0)) : 0
   // Envío: el cotizado automáticamente si hay cobertura; si no, el que ingresa el cajero.
   const manualFeeNum = Math.max(0, parseInt(manualFee.replace(/\D/g, ''), 10) || 0)
   const fee = saleType === 'DELIVERY' ? (deliveryOk ? deliveryFee : manualFeeNum) : 0
+  // El descuento del cupón se recalcula en vivo contra el subtotal/envío actuales.
+  const couponDiscount = couponMeta ? computeDiscount(couponMeta, subtotal, fee) : 0
+  // Si hay un cupón aplicado, su descuento reemplaza al manual.
+  const discount = couponCode ? couponDiscount : manualDiscount
   const total = Math.max(0, subtotal + fee - discount)
+
+  // Puede verse el campo de cupón: delivery/retiro (no mesa, no venta rápida anónima).
+  const canUseCoupon = !isMesa && saleType !== 'QUICK'
+  const applyCoupon = async () => {
+    const code = couponInput.trim().toUpperCase()
+    if (!code || couponBusy) return
+    setCouponBusy(true); setCouponErr(null)
+    try {
+      const res = await fetch('/api/ecommerce/coupons/validate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          restaurantId, code, subtotal, deliveryFee: fee,
+          orderType: saleType === 'DELIVERY' ? 'DELIVERY' : 'PICKUP',
+          phone: customerPhone.trim() || undefined,
+        }),
+      })
+      const d = await res.json()
+      if (!d?.valid) { setCouponErr(d?.error || 'Cupón no válido'); setCouponBusy(false); return }
+      const c = d.coupon || {}
+      if (c.type === 'product') { setCouponErr('Este cupón entrega un producto gratis; agrégalo como cortesía.'); setCouponBusy(false); return }
+      setCouponCode(code)
+      setCouponMeta({
+        type: c.type === 'product' ? 'product' : 'discount',
+        discountType: c.discountType === 'fixed' ? 'fixed' : 'percent',
+        discountValue: Number(c.discountValue) || 0,
+        maxDiscountAmount: c.maxDiscountAmount != null ? Number(c.maxDiscountAmount) : null,
+        discountIncludesDelivery: !!c.discountIncludesDelivery,
+      })
+      setCouponLabel(c.label || null)
+      setDiscountInput('') // el cupón reemplaza el descuento manual
+      setCouponInput('')
+    } catch { setCouponErr('Error al validar el cupón') }
+    setCouponBusy(false)
+  }
+  const removeCoupon = () => { setCouponCode(''); setCouponMeta(null); setCouponLabel(null); setCouponErr(null) }
+  // Si el tipo pasa a uno sin cupón (venta rápida / mesa), se descarta el cupón.
+  useEffect(() => { if (!canUseCoupon && (couponCode || couponMeta)) removeCoupon() }, [canUseCoupon]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Product quantity map for badges
   const qtyMap = useMemo(() => {
@@ -348,6 +401,9 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
           // Efectivo (no QUICK): con cuánto paga el cliente / monto justo → para el vuelto del motorista.
           ...(saleType !== 'QUICK' && payMethod === 'efectivo' ? { cashPaysWith: !cashExact && Number(cashPaysWith) > 0 ? Number(cashPaysWith) : null, cashExact } : {}),
           discount,
+          // Cupón canjeado desde el tomador: el servidor lo re-valida y registra su uso
+          // (límites + conversión de recuperación), y recalcula el descuento.
+          ...(canUseCoupon && couponCode ? { couponCode } : {}),
           deliveryFee: fee,
           notes: accomNote || null,
           posNative: true,
@@ -603,15 +659,53 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
       {!isMesa && cart.length > 0 && (
         <div>
           <label style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: 'var(--ink-3)', display: 'block', marginBottom: 6 }}>Descuento</label>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <div style={{ display: 'flex', borderRadius: 8, border: '1.5px solid var(--line)', overflow: 'hidden', flexShrink: 0 }}>
-              <button onClick={() => setDiscountType('%')} style={{ padding: '7px 10px', border: 'none', fontFamily: F, fontSize: 13, fontWeight: 700, cursor: 'pointer', background: discountType === '%' ? `${AMBER}18` : 'var(--surface)', color: discountType === '%' ? AMBER : 'var(--ink-3)' }}>%</button>
-              <button onClick={() => setDiscountType('$')} style={{ padding: '7px 10px', border: 'none', borderLeft: '1px solid var(--line)', fontFamily: F, fontSize: 13, fontWeight: 700, cursor: 'pointer', background: discountType === '$' ? `${AMBER}18` : 'var(--surface)', color: discountType === '$' ? AMBER : 'var(--ink-3)' }}>$</button>
+          {/* Descuento manual: oculto cuando hay un cupón aplicado (el cupón manda). */}
+          {!couponCode && (
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <div style={{ display: 'flex', borderRadius: 8, border: '1.5px solid var(--line)', overflow: 'hidden', flexShrink: 0 }}>
+                <button onClick={() => setDiscountType('%')} style={{ padding: '7px 10px', border: 'none', fontFamily: F, fontSize: 13, fontWeight: 700, cursor: 'pointer', background: discountType === '%' ? `${AMBER}18` : 'var(--surface)', color: discountType === '%' ? AMBER : 'var(--ink-3)' }}>%</button>
+                <button onClick={() => setDiscountType('$')} style={{ padding: '7px 10px', border: 'none', borderLeft: '1px solid var(--line)', fontFamily: F, fontSize: 13, fontWeight: 700, cursor: 'pointer', background: discountType === '$' ? `${AMBER}18` : 'var(--surface)', color: discountType === '$' ? AMBER : 'var(--ink-3)' }}>$</button>
+              </div>
+              <input value={discountInput} onChange={e => setDiscountInput(e.target.value.replace(/[^0-9]/g, ''))} placeholder={discountType === '%' ? '0%' : '$0'}
+                style={{ flex: 1, padding: '8px 12px', borderRadius: 8, border: '1.5px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', fontFamily: MONO, fontSize: 14, outline: 'none', boxSizing: 'border-box' }} />
+              {discount > 0 && <span style={{ fontFamily: MONO, fontSize: 13, fontWeight: 700, color: '#ef4444', flexShrink: 0 }}>-{clp(discount)}</span>}
             </div>
-            <input value={discountInput} onChange={e => setDiscountInput(e.target.value.replace(/[^0-9]/g, ''))} placeholder={discountType === '%' ? '0%' : '$0'}
-              style={{ flex: 1, padding: '8px 12px', borderRadius: 8, border: '1.5px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', fontFamily: MONO, fontSize: 14, outline: 'none', boxSizing: 'border-box' }} />
-            {discount > 0 && <span style={{ fontFamily: MONO, fontSize: 13, fontWeight: 700, color: '#ef4444', flexShrink: 0 }}>-{clp(discount)}</span>}
-          </div>
+          )}
+
+          {/* Cupón: solo delivery/retiro con cliente. Pasa por toda la lógica de canje. */}
+          {canUseCoupon && (
+            <div style={{ marginTop: couponCode ? 0 : 8 }}>
+              {couponCode ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', borderRadius: 10, border: '1.5px solid var(--jade)', background: 'rgba(16,163,74,.08)' }}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--jade)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontFamily: MONO, fontSize: 13, fontWeight: 800, color: 'var(--jade)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{couponCode}</div>
+                    <div style={{ fontFamily: F, fontSize: 11.5, color: 'var(--ink-3)' }}>{couponLabel || 'Cupón aplicado'}{couponCode.startsWith('VUELVE-') ? ' · recuperación' : ''}</div>
+                  </div>
+                  <span style={{ fontFamily: MONO, fontSize: 13, fontWeight: 700, color: '#ef4444', flexShrink: 0 }}>-{clp(discount)}</span>
+                  <button onClick={removeCoupon} aria-label="Quitar cupón" style={{ display: 'flex', padding: 4, border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--ink-3)', flexShrink: 0 }}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <input
+                      value={couponInput}
+                      onChange={e => { setCouponInput(e.target.value.toUpperCase().replace(/\s/g, '')); if (couponErr) setCouponErr(null) }}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); applyCoupon() } }}
+                      placeholder="Código de cupón (ej. VUELVE-XXXX)"
+                      style={{ flex: 1, padding: '8px 12px', borderRadius: 8, border: `1.5px solid ${couponErr ? '#ef4444' : 'var(--line)'}`, background: 'var(--surface)', color: 'var(--ink)', fontFamily: MONO, fontSize: 13, outline: 'none', boxSizing: 'border-box', textTransform: 'uppercase' }} />
+                    <button onClick={applyCoupon} disabled={!couponInput.trim() || couponBusy}
+                      style={{ padding: '8px 14px', borderRadius: 8, border: 'none', fontFamily: F, fontSize: 13, fontWeight: 700, cursor: couponInput.trim() && !couponBusy ? 'pointer' : 'default', background: couponInput.trim() && !couponBusy ? AMBER : 'var(--line)', color: couponInput.trim() && !couponBusy ? '#fff' : 'var(--ink-3)', flexShrink: 0, whiteSpace: 'nowrap' }}>
+                      {couponBusy ? '…' : 'Aplicar'}
+                    </button>
+                  </div>
+                  {couponErr && <div style={{ fontFamily: F, fontSize: 11.5, color: '#ef4444', marginTop: 5 }}>{couponErr}</div>}
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
 
