@@ -71,6 +71,11 @@ const TABS: { id: Tab; label: string }[] = [
 // ── Modals ────────────────────────────────────────────────────────
 
 // ── Branch Dropdown (custom, no native select) ──
+// Sucursal para mostrar junto a la marca: el nombre configurado o, si no hay (marca de un solo local, ej. Horus), la comuna.
+function sucDe(r: { branchName?: string | null; commune?: string | null } | null | undefined): string | null {
+  return (r?.branchName || r?.commune || '').trim() || null
+}
+
 function BranchDropdown({ restaurants, value, onChange, counts = {}, isDesktop = false }: { restaurants: { id: string; name: string; branchName?: string | null; brandSlug?: string | null }[]; value: string; onChange: (id: string) => void; counts?: Record<string, number>; isDesktop?: boolean }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -1113,7 +1118,7 @@ export default function PosHomePage() {
 
       {/* ── Retiro / Delivery / Todos ── */}
       {(tab === 'delivery' || tab === 'todos') && (
-        <OrdersBoard barraNueva={embedded} restaurantId={restaurantId} type={tab} allBranches={allBranches} onOrdersUpdate={handleOrdersUpdate} refreshRef={refreshOrdersRef} onNewOrder={() => openNewOrder()} chargesEnabled={posFeat.charges} cashEnabled={posFeat.cash} paymentFromToteat={posFeat.sendToToteat} restaurantName={restaurant ? (restaurant.branchName ? `${restaurant.name} · ${restaurant.branchName}` : restaurant.name) : undefined} restaurantLogo={restaurant?.faviconUrl ?? null} multiBrandPos={restaurants.some(r => r.id !== restaurantId && (r as { fulfillmentRestaurantId?: string | null }).fulfillmentRestaurantId === restaurantId)} brandDirectory={restaurants.map(r => ({ id: r.id, name: r.name, branchName: r.branchName, logoUrl: r.logoUrl, faviconUrl: (r as { faviconUrl?: string | null }).faviconUrl }))} />
+        <OrdersBoard barraNueva={embedded} restaurantId={restaurantId} type={tab} allBranches={allBranches} onOrdersUpdate={handleOrdersUpdate} refreshRef={refreshOrdersRef} onNewOrder={() => openNewOrder()} chargesEnabled={posFeat.charges} cashEnabled={posFeat.cash} paymentFromToteat={posFeat.sendToToteat} restaurantName={restaurant ? (sucDe(restaurant) ? `${restaurant.name} · ${sucDe(restaurant)}` : restaurant.name) : undefined} restaurantLogo={restaurant?.faviconUrl ?? null} multiBrandPos={restaurants.some(r => r.id !== restaurantId && (r as { fulfillmentRestaurantId?: string | null }).fulfillmentRestaurantId === restaurantId)} brandDirectory={restaurants.map(r => ({ id: r.id, name: r.name, branchName: sucDe(r), logoUrl: r.logoUrl, faviconUrl: (r as { faviconUrl?: string | null }).faviconUrl }))} />
       )}
 
       {/* ── Mesas en modo Todas: vista multi-sucursal ── */}

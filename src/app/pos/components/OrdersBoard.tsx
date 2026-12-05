@@ -2305,7 +2305,9 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       } else hasOwn = true
     }
     const out: { id: string; name: string; logoUrl?: string | null }[] = []
-    if (hasOwn || others.size === 0) out.push(selfBrand)
+    // «Este local» es la sucursal del pedido (en vista de todas puede ser otra, ej. un pedido propio de Kojo La Florida).
+    const propia = o._branchId && o._branchId !== restaurantId ? brandDirectory?.find(x => x.id === o._branchId) : null
+    if (hasOwn || others.size === 0) out.push(propia ? { id: propia.id, name: propia.branchName ? `${propia.name} · ${propia.branchName}` : propia.name, logoUrl: propia.faviconUrl || propia.logoUrl || null } : selfBrand)
     for (const [id, b] of others) out.push({ id, name: b.name, logoUrl: b.logoUrl })
     return out
   }
@@ -2331,7 +2333,8 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       blocked={blockedId === o.id}
       waitTimeDriver={waitTimeDriver}
       brandPills={multiBrand ? brandsOf(o) : null}
-      branchLabel={allBranches && allBranches.length > 1 && o._branchId
+      // Con la pill de marca arriba (que ya dice marca · sucursal) el chip de sucursal sobra.
+      branchLabel={!multiBrand && allBranches && allBranches.length > 1 && o._branchId
         ? (allBranches.find(b => b.id === o._branchId)?.branchName || allBranches.find(b => b.id === o._branchId)?.name)
         : undefined}
       onSelect={() => {
