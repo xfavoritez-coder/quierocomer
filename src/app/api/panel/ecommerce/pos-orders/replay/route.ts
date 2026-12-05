@@ -48,9 +48,15 @@ export async function GET(req: NextRequest) {
       where: { driverId, createdAt: { gte: desde, lte: hasta } },
       select: { lat: true, lng: true, createdAt: true },
       orderBy: { createdAt: "asc" },
-      take: 4000,
+      take: 20000,
     }),
   ]);
+
+  // Submuestreo uniforme (~2000 puntos) para no truncar el final ni cargar de más: conserva
+  // todo el lapso del día. (Antes un take bajo truncaba y el repartidor quedaba congelado.)
+  const MAX_PINGS = 2000;
+  const step = Math.max(1, Math.ceil(pings.length / MAX_PINGS));
+  const sampled = pings.filter((_, i) => i % step === 0 || i === pings.length - 1);
 
   const dcfg = parseDeliveryConfig(restaurant?.ecommerceDeliveryConfig);
   const localLat = dcfg.origin?.lat ?? restaurant?.lat ?? null;
@@ -74,6 +80,6 @@ export async function GET(req: NextRequest) {
       dispatchedAt: o.opsDispatchedAt ? o.opsDispatchedAt.getTime() : null,
       deliveredAt: o.opsDeliveredAt ? o.opsDeliveredAt.getTime() : null,
     })),
-    pings: pings.map((p) => ({ lat: p.lat, lng: p.lng, t: p.createdAt.getTime() })),
+    pings: sampled.map((p) => ({ lat: p.lat, lng: p.lng, t: p.createdAt.getTime() })),
   });
 }
