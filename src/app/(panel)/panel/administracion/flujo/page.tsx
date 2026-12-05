@@ -1,6 +1,8 @@
 "use client";
 import { useState, useEffect, useMemo } from "react";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
+import { useVistaSucursal } from "@/components/v2/vistaSucursal";
+import FinanzasTodas from "@/components/v2/finanzas/FinanzasTodas";
 import { ChevronLeft, ChevronRight, Plus, X, Download, TrendingUp, Landmark, ChevronDown } from "lucide-react";
 
 const F = "var(--font-display, system-ui)";
@@ -532,7 +534,14 @@ function ExplainerCard() {
 // ─────────────────────────────────────────────────────────────────────────────
 // Main Page
 // ─────────────────────────────────────────────────────────────────────────────
+// Panel nuevo en «Todas las sucursales» / «Todas · {marca}»: flujo de caja sumado (solo lectura).
 export default function FlujoFinancieroPage() {
+  const vista = useVistaSucursal();
+  if (vista.tipo !== "una") return <FinanzasTodas ids={vista.ids} titulo={vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"} />;
+  return <FlujoUnaSucursal />;
+}
+
+function FlujoUnaSucursal() {
   const { selectedRestaurantId } = usePanelSession();
   const now = new Date();
   const [tab, setTab] = useState<"mensual" | "anual">("mensual");

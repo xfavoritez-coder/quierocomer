@@ -37,7 +37,8 @@ export function ResumenTab({ c }: { c: Ctx }) {
   return (<>
     <div className="q-box q-rp-hero">
       <div>
-        <small>Vendiste {c.r.nombre.toLowerCase()}{c.canal ? ` · ${c.canalNombre}` : ""}</small>
+        {/* Si el período incluye hoy, el día no ha terminado: «Ventas hoy · hasta ahora», no «Vendiste». */}
+        <small>{c.r.to >= c.hoy ? `Ventas ${c.r.nombre.toLowerCase()} · hasta ahora` : `Vendiste ${c.r.nombre.toLowerCase()}`}{c.canal ? ` · ${c.canalNombre}` : ""}</small>
         <b>{fmt(a.ventas)}</b>
         <div className="q-rp-hs">
           <Delta a={a.ventas} b={tb?.ventas} sufijo={c.cmpNombre ? ` vs ${c.cmpNombre.toLowerCase()}` : ""} />
@@ -47,6 +48,8 @@ export function ResumenTab({ c }: { c: Ctx }) {
       </div>
       <VerLink onClick={() => c.ir("ventas")}>Ver ventas →</VerLink>
     </div>
+    {/* Con varias sucursales, cada una justo debajo de las ventas. */}
+    <PorSucursal c={c} data={data} />
     <div className="q-rp-cards">
       {tarjetas.filter((x) => x.show).map((x) => (
         <button key={x.k} className="q-rp-card" onClick={() => c.ir(x.k)}>
@@ -54,7 +57,6 @@ export function ResumenTab({ c }: { c: Ctx }) {
         </button>
       ))}
     </div>
-    <PorSucursal c={c} data={data} />
   </>);
 }
 

@@ -114,7 +114,6 @@ export default function ReportesV2() {
     <div className="q q-rp">
       <V2Styles /><RpStyles /><RpOtrosStyles />
       <h1>Reportes</h1>
-      <p className="q-lead">{tab[2]}{ids ? <> · <b>{vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"}</b> ({ids.length})</> : null}</p>
       <div className="q-rp-tabs" ref={tabsRef}>
         {tabs.map(([k, l]) => <button key={k} className={k === pestana ? "on" : ""} onClick={() => ctx?.ir(k)}>{l}</button>)}
       </div>
@@ -153,7 +152,6 @@ export default function ReportesV2() {
             <label>Hasta<input type="date" value={r.to} min={r.from} onChange={(e) => e.target.value && setSp({ hasta: e.target.value })} /></label>
           </div>
         )}
-        {movil && (cmpNombre || canal) && <div className="q-rp-cmpm">{cmpNombre ? `Comparando con ${cmpNombre.toLowerCase()}` : "Sin comparar"}{canal ? ` · ${canalNombre}` : ""}</div>}
       </>)}
 
       {!ctx ? <CargaQC enPagina />
@@ -351,7 +349,7 @@ export function PorSucursal({ c, data }: { c: Ctx; data: Reporte }) {
   const max = Math.max(1, ...filas.map((x) => x.ventas));
   const cn = c.cmpNombre?.toLowerCase();
   return (
-    <Caja t="Por sucursal" className="q-rp-tw" extra={<span className="q-rp-sw">Desliza →</span>}>
+    <Caja t="Ventas por sucursal" className="q-rp-tw" extra={<span className="q-rp-sw">Desliza →</span>}>
       <p className="q-rp-sub">{c.r.fechas}{c.canal ? ` · ${c.canalNombre}` : ""}{cn ? ` · comparado con ${cn}` : ""}</p>
       <div className="q-rp-sc"><table className="q-rp-t q-rp-suc">
         <thead><tr><th className="fx">Sucursal</th><th>Ventas</th><th>Del total</th><th>Pedidos</th><th>Ticket</th>{cn && <th>vs {cn}</th>}</tr></thead>

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { checkAdminAuth } from "@/lib/adminAuth";
+import { checkAdminAuth, assertOwnsRestaurant, authErrorResponse } from "@/lib/adminAuth";
 
 /**
  * GET /api/admin/financial/annual?restaurantId=X&year=2026
@@ -14,6 +14,8 @@ export async function GET(req: NextRequest) {
   const restaurantId = req.nextUrl.searchParams.get("restaurantId");
   const year = parseInt(req.nextUrl.searchParams.get("year") || String(new Date().getFullYear()));
   if (!restaurantId) return NextResponse.json({ error: "restaurantId requerido" }, { status: 400 });
+  // Solo el dueño (o su equipo) ve el resumen anual de su local.
+  try { await assertOwnsRestaurant(req, restaurantId); } catch (e: any) { return authErrorResponse(e); }
 
   const yearStart = new Date(`${year}-01-01T00:00:00.000Z`);
   const yearEnd = new Date(`${year + 1}-01-01T00:00:00.000Z`);

@@ -1180,6 +1180,15 @@ export default function PosHomePage() {
                         const mReady = o.opsStage === 'ready' || o.posStatus === 'ready'
                         const status = paid ? 'Pagado' : !mReady ? 'Ordenando' : mins > 60 ? 'Esperando cuenta' : 'Comiendo'
                         const statusColor = paid ? '#22c55e' : !mReady ? '#f59e0b' : mins > 60 ? '#ef4444' : '#8b5cf6'
+                        // Personas y garzón (rawPayload.mesa), como en las tarjetas del tablero. Título «Mesa 6»
+                        // aunque la etiqueta sea solo «6»; el nombre del cliente solo si no repite la mesa.
+                        const mm = (o.rawPayload && typeof o.rawPayload === 'object' && !Array.isArray(o.rawPayload) ? o.rawPayload.mesa : null) as { covers?: number; garzon?: string } | null
+                        const covers = Number(mm?.covers) || 0
+                        const garzon = typeof mm?.garzon === 'string' ? mm.garzon : ''
+                        const lab = String(o.tableLabel || '').trim()
+                        const titulo = !lab ? 'Mesa' : /^\d+$/.test(lab) ? `Mesa ${lab}` : lab
+                        const cn = String(o.customerName || '').trim()
+                        const cliente = cn && cn.toLowerCase() !== titulo.toLowerCase() && cn.toLowerCase() !== `mesa ${lab}`.toLowerCase() ? cn : ''
                         return (
                           <button type="button" key={o.id} className="pos-mrow" onClick={() => setMesaCuenta({ order: { ...o, _branchId: branch.branchId }, key: `${branch.branchId}|${o.tableLabel || o.id}` })} aria-label={`Ver ${o.tableLabel || 'mesa'} de ${branch.branchName}`} style={{ display: 'flex', width: '100%', textAlign: 'left', alignItems: 'center', gap: 12, padding: '10px 16px', border: 0, borderTop: i > 0 ? '1px solid var(--line)' : 'none', background: mesaCuenta?.order?.id === o.id ? 'var(--amber-tint-2, #FFF8E8)' : 'transparent', cursor: 'pointer', font: 'inherit', color: 'inherit' }}>
                             {/* Mesa icon */}
@@ -1189,11 +1198,17 @@ export default function PosHomePage() {
                             {/* Info */}
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                <span style={{ fontFamily: 'var(--sans)', fontSize: '0.84rem', fontWeight: 800, color: 'var(--ink)' }}>{o.tableLabel || 'Mesa'}</span>
+                                <span style={{ fontFamily: 'var(--sans)', fontSize: '0.84rem', fontWeight: 800, color: 'var(--ink)' }}>{titulo}</span>
+                                {covers > 0 && (
+                                  <span title={`${covers} ${covers === 1 ? 'persona' : 'personas'}`} aria-label={`${covers} ${covers === 1 ? 'persona' : 'personas'}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontFamily: 'var(--sans)', fontSize: '0.7rem', fontWeight: 700, color: 'var(--ink-3)' }}>
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                    {covers}
+                                  </span>
+                                )}
                                 <span style={{ fontFamily: 'var(--mono)', fontSize: '0.65rem', fontWeight: 700, padding: '1px 6px', borderRadius: 999, background: `${statusColor}18`, color: statusColor }}>{status}</span>
                               </div>
                               <div style={{ fontFamily: 'var(--sans)', fontSize: '0.72rem', color: 'var(--ink-3)', marginTop: 1 }}>
-                                {o.customerName || 'Sin nombre'} · {timeStr}
+                                {[cliente, garzon, timeStr].filter(Boolean).join(' · ')}
                               </div>
                             </div>
                             {/* Amount */}
