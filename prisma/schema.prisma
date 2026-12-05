@@ -591,6 +591,9 @@ model PosOrder {
   // Etapa operativa gestionada por el local: preparing | ready | out_for_delivery | delivered
   opsStage       String    @default("preparing")
   opsDeliveredAt DateTime?
+  // Mesa cerrada SIN cobrar (venta a crédito / fiado): sale del board aunque quede
+  // impaga. El webhook de Toteat NO escribe este campo, así que un reenvío no la revive.
+  closedUnpaidAt DateTime?
 
   saleType   String  @default("") // dine-in | delivery | pickup | ...
   isDelivery Boolean @default(false)

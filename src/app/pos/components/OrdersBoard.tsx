@@ -1203,6 +1203,20 @@ export function OrderDetailPanel({
     setFinalizing(false)
   }
 
+  const [closingUnpaid, setClosingUnpaid] = useState(false)
+  const handleCloseUnpaid = async () => {
+    if (typeof window !== 'undefined' && !window.confirm('¿Cerrar esta mesa SIN cobrar? Saldrá del tablero y quedará registrada como venta a crédito (impaga). Úsalo solo para cortesías o fiados.')) return
+    setClosingUnpaid(true)
+    try {
+      const r = await fetch('/api/panel/ecommerce/pos-orders', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restaurantId, id: order.id, action: 'closeUnpaid' }),
+      })
+      if (r.ok) onPaid()
+    } catch { }
+    setClosingUnpaid(false)
+  }
+
   const handleSaveCustomer = async () => {
     if (!editName.trim() && !editPhone.trim() && !editEmail.trim()) return
     setSavingCustomer(true)
@@ -1619,6 +1633,23 @@ export function OrderDetailPanel({
 
           {/* Anular pedido */}
           <AnularPedido confirm={confirmCancel} setConfirm={setConfirmCancel} reason={cancelReason} setReason={setCancelReason} canceling={canceling} onConfirm={handleCancel} noBorder />
+
+          {/* Mesa: cerrar sin cobrar (crédito/cortesía). Enlace pequeño y discreto. */}
+          {isDineIn && !paid && !otraSucursal && (
+            <button
+              onClick={handleCloseUnpaid}
+              disabled={closingUnpaid}
+              title="Sacar la mesa del tablero sin registrar pago (venta a crédito / cortesía)"
+              style={{
+                alignSelf: 'center', marginTop: 2, padding: '4px 8px', border: 'none', background: 'none',
+                color: 'var(--ink-3)', cursor: closingUnpaid ? 'wait' : 'pointer',
+                fontFamily: 'var(--sans)', fontSize: 11, fontWeight: 500, opacity: closingUnpaid ? 0.6 : 0.7,
+                textDecoration: 'underline', textUnderlineOffset: 2,
+              }}
+            >
+              {closingUnpaid ? 'Cerrando…' : 'Cerrar sin cobrar'}
+            </button>
+          )}
         </div>
       </div>
     </div>

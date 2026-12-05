@@ -132,7 +132,7 @@ export async function GET(req: NextRequest) {
           // desaparece por ser viejo). Se filtra el impago en la BD con paidAmount=0
           // (los pagos parciales aún no existen; cuando se implementen, revisar aquí)
           // para que el set quede acotado y no dependa de la ventana de 400.
-          { opsStage: "delivered", totalAmount: { gt: 0 }, paidAmount: { lte: 0 } },
+          { opsStage: "delivered", totalAmount: { gt: 0 }, paidAmount: { lte: 0 }, closedUnpaidAt: null },
         ]
       : // Cobros off: el entregado NO espera cobro → fuera de activos.
         [{ opsStage: { not: "delivered" } }];
@@ -184,7 +184,7 @@ export async function GET(req: NextRequest) {
   // Solo con cobros ON se conservan los entregados IMPAGOS (cobro pendiente). Con
   // cobros OFF, cualquier entregado es final y pasa al historial.
   const visible = scope === "activos"
-    ? orders.filter((o) => o.opsStage !== "delivered" || (chargesEnabled && (o.paidAmount || 0) < (o.totalAmount || 0)))
+    ? orders.filter((o) => o.opsStage !== "delivered" || (chargesEnabled && (o.paidAmount || 0) < (o.totalAmount || 0) && !o.closedUnpaidAt))
     : orders;
   // Enriquecer desde el OnlineOrder de origen: customerEmail (pedidos sin email,
   // anteriores al fix) y el código del cupón usado (el PosOrder solo guarda el monto).
@@ -250,6 +250,28 @@ export async function PATCH(req: NextRequest) {
       where: { id },
       data: { rawPayload: { ...raw, mesa: { ...mesa, billRequestedAt: requested ? new Date().toISOString() : null } } as Prisma.InputJsonValue },
     });
+    return NextResponse.json({ order: updated });
+  }
+
+  // ── Cerrar mesa SIN cobrar (venta a crédito / fiado) ────────────────
+  // Saca la mesa del board sin registrar pago: queda entregada e IMPAGA, marcada
+  // con closedUnpaidAt (columna durable que el webhook de Toteat no sobrescribe, así
+  // un reenvío no la revive). No cuenta como cobrada (paidAmount queda como está).
+  if (body?.action === "closeUnpaid") {
+    const order = await prisma.posOrder.findUnique({ where: { id }, select: { restaurantId: true, saleType: true, totalAmount: true, paidAmount: true, rawPayload: true } });
+    if (!order || order.restaurantId !== restaurantId) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+    const isDineIn = order.saleType === "dine-in" || order.saleType === "dinein";
+    if (!isDineIn) return NextResponse.json({ error: "Solo mesas" }, { status: 400 });
+    if ((order.totalAmount || 0) > 0 && (order.paidAmount || 0) >= (order.totalAmount || 0)) {
+      return NextResponse.json({ error: "La mesa ya está cobrada" }, { status: 400 });
+    }
+    const raw = (order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload) ? order.rawPayload : {}) as Record<string, unknown>;
+    const now = new Date();
+    const updated = await prisma.posOrder.update({
+      where: { id },
+      data: { opsStage: "delivered", opsDeliveredAt: now, closedUnpaidAt: now, rawPayload: { ...raw, closedUnpaid: { at: now.toISOString() } } as Prisma.InputJsonValue },
+    });
+    void syncOnlineOrderFromPos(updated).catch(() => {});
     return NextResponse.json({ order: updated });
   }
 
