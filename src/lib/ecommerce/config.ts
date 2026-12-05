@@ -217,6 +217,14 @@ export interface CentroPedidosConfig {
    *  lista (default); 'grouped' = agrupados por estado (aceptado / preparación /
    *  listo / reparto) con las mesas activas arriba. */
   boardView?: 'list' | 'grouped';
+  /** El TOMADOR del POS ("Nuevo pedido") puede PROGRAMAR pedidos de delivery/retiro
+   *  para más tarde (independiente de la programación del ecommerce para clientes).
+   *  Default: true (se puede programar). */
+  scheduledOrdersEnabled?: boolean;
+  /** Hasta cuántos días hacia adelante puede programar el tomador del POS: 0 = solo
+   *  hoy, 1 = hasta mañana, N = N días. Sin definir = hereda el del ecommerce
+   *  (ecommerceStoreConfig.scheduleMaxDaysAhead). */
+  scheduleMaxDaysAhead?: number;
   /** Métodos de pago de la caja. Si no está definido, se usan los 5 por defecto.
    *  `emitsFiscal` = al cobrar con este método se emite boleta (requiere además que
    *  el local tenga SharkPOS habilitado). */
@@ -357,6 +365,21 @@ export function paymentSummaryFromRaw(rawPayload: unknown): string | null {
 export function parseCentroPedidosConfig(raw: unknown): CentroPedidosConfig {
   if (raw && typeof raw === "object" && !Array.isArray(raw)) return raw as CentroPedidosConfig;
   return {};
+}
+
+/** Días de anticipación por defecto para programar en el POS cuando el local no
+ *  definió uno propio (conserva el comportamiento previo del tomador: ~1 semana). */
+export const POS_SCHEDULE_DEFAULT_DAYS = 7;
+
+/** Config efectiva de programación del TOMADOR del POS. `enabled` default true;
+ *  `maxDaysAhead` usa el valor propio del POS, o POS_SCHEDULE_DEFAULT_DAYS si no hay. */
+export function posScheduleSettings(centro: CentroPedidosConfig): { enabled: boolean; maxDaysAhead: number } {
+  const enabled = centro.scheduledOrdersEnabled !== false;
+  const raw = typeof centro.scheduleMaxDaysAhead === "number" && Number.isFinite(centro.scheduleMaxDaysAhead)
+    ? centro.scheduleMaxDaysAhead
+    : POS_SCHEDULE_DEFAULT_DAYS;
+  const maxDaysAhead = Math.min(60, Math.max(0, Math.round(raw)));
+  return { enabled, maxDaysAhead };
 }
 
 /** Modo POS efectivo: explícito si está definido; si no, depende de si hay POS Toteat. */

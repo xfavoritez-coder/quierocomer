@@ -9,7 +9,7 @@ import AccompanimentsSection from '@/components/ecommerce/AccompanimentsSection'
 
 // Cache de la config del POS (carta compartida + venta rápida) para que el modal la
 // precargue y el selector de carta esté presente desde el primer render (sin salto).
-type PosOrderCfg = { sellsMenuFromRestaurantId: string | null; crossMenuAttributeToOwner: boolean; quickSaleAskName: boolean }
+type PosOrderCfg = { sellsMenuFromRestaurantId: string | null; crossMenuAttributeToOwner: boolean; quickSaleAskName: boolean; scheduledOrdersEnabled: boolean }
 const posOrderCfgCache = new Map<string, PosOrderCfg>()
 export function prefetchPosOrderConfig(restaurantId: string) {
   if (!restaurantId || posOrderCfgCache.has(restaurantId)) return
@@ -21,6 +21,7 @@ export function prefetchPosOrderConfig(restaurantId: string) {
         sellsMenuFromRestaurantId: typeof d.config.sellsMenuFromRestaurantId === 'string' ? d.config.sellsMenuFromRestaurantId : null,
         crossMenuAttributeToOwner: !!d.config.crossMenuAttributeToOwner,
         quickSaleAskName: !!d.config.quickSaleAskName,
+        scheduledOrdersEnabled: d.config.scheduledOrdersEnabled !== false,
       })
     })
     .catch(() => {})
@@ -94,6 +95,8 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const [sharedMenuRestId, setSharedMenuRestId] = useState<string | null>(cfg0?.sellsMenuFromRestaurantId ?? null)
   const [sharedMenuName, setSharedMenuName] = useState<string>('')
   const [crossAttributeToOwner, setCrossAttributeToOwner] = useState(cfg0?.crossMenuAttributeToOwner ?? false)
+  // ¿El local permite programar pedidos tomados en el POS? (default true).
+  const [scheduleAllowed, setScheduleAllowed] = useState(cfg0?.scheduledOrdersEnabled ?? true)
   const [sharedData, setSharedData] = useState<StorefrontData | null>(null)
   const [menuSource, setMenuSource] = useState<'self' | 'shared'>('self')
   // Agotar/reponer en la carta del POS muta el menú cacheado en sitio; este contador
@@ -112,6 +115,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
         if (!alive || !d?.config) return
         setQuickAskName(!!d.config.quickSaleAskName)
         setCrossAttributeToOwner(!!d.config.crossMenuAttributeToOwner)
+        setScheduleAllowed(d.config.scheduledOrdersEnabled !== false)
         const other = typeof d.config.sellsMenuFromRestaurantId === 'string' ? d.config.sellsMenuFromRestaurantId : null
         setSharedMenuRestId(other)
       })
@@ -181,6 +185,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const [slotsLoading, setSlotsLoading] = useState(false)
   const [scheduleDay, setScheduleDay] = useState('')   // ymd elegido
   const [scheduleIso, setScheduleIso] = useState('')   // slot iso elegido
+  const [slotEstimate, setSlotEstimate] = useState(0)  // minutos de preparación aplicados a las franjas
   const [modProduct, setModProduct] = useState<StoreProduct | null>(null)
   const [editComment, setEditComment] = useState<string | null>(null)
   const [accomNote, setAccomNote] = useState('')
@@ -294,8 +299,8 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
 
   // Puede verse el campo de cupón: delivery/retiro (no mesa, no venta rápida anónima).
   const canUseCoupon = !isMesa && saleType !== 'QUICK'
-  // Se puede programar: delivery/retiro (no mesa ni venta rápida).
-  const canSchedule = !isMesa && saleType !== 'QUICK'
+  // Se puede programar: delivery/retiro (no mesa ni venta rápida) y el local lo permite.
+  const canSchedule = !isMesa && saleType !== 'QUICK' && scheduleAllowed
   // Dueño del cupón para la carta compartida: si este local vende la carta de otra marca
   // con atribución al dueño, el cupón (p. ej. un VUELVE-* de esa marca) se valida contra
   // ese dueño además de contra este local.
@@ -358,6 +363,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
       .then((d) => {
         const days: SlotDay[] = Array.isArray(d?.days) ? d.days : []
         setSlotDays(days)
+        setSlotEstimate(typeof d?.estimatedMinutes === 'number' ? d.estimatedMinutes : 0)
         // Mantener la selección si sigue válida; si no, elegir el primer día con slots.
         setScheduleDay(prev => (prev && days.some(x => x.ymd === prev)) ? prev : (days[0]?.ymd || ''))
         setScheduleIso(prev => {
@@ -749,9 +755,14 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
                       <option key={s.iso} value={s.iso}>{s.label}</option>
                     ))}
                   </select>
-                  {scheduleIso && (
+                  {slotEstimate > 0 && (
                     <div style={{ fontFamily: F, fontSize: 11.5, color: 'var(--ink-3)', marginTop: 6 }}>
-                      Entra a cocina y al POS automáticamente antes de esa hora (según el tiempo de {saleType === 'DELIVERY' ? 'delivery' : 'retiro'}).
+                      Solo se ofrecen horarios con al menos {slotEstimate} min de anticipación (tiempo de {saleType === 'DELIVERY' ? 'delivery' : 'retiro'}).
+                    </div>
+                  )}
+                  {scheduleIso && (
+                    <div style={{ fontFamily: F, fontSize: 11.5, color: 'var(--ink-3)', marginTop: 4 }}>
+                      Entra a cocina y al POS automáticamente antes de esa hora.
                     </div>
                   )}
                 </>

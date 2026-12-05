@@ -16,6 +16,8 @@ interface PedidosCfg {
   uberEatsAutoAccept?: boolean
   prepAlertMinutes?: number
   boardView?: 'list' | 'grouped'
+  scheduledOrdersEnabled?: boolean
+  scheduleMaxDaysAhead?: number
 }
 
 function PosToggle({ checked, disabled, onChange }: { checked: boolean; disabled?: boolean; onChange: () => void }) {
@@ -69,6 +71,8 @@ export default function PosConfigPedidosPanel({ restaurantId, title, onBack }: {
   const [savingPed, setSavingPed] = useState(false)
   const [prepMin,   setPrepMin]   = useState('60')
   const [readyMin,  setReadyMin]  = useState('30')
+  const [daysAhead, setDaysAhead] = useState('')     // días de anticipación para programar (vacío = default)
+  const [defDays,   setDefDays]   = useState(7)      // valor por defecto si no se definió uno propio
   const [methods, setMethods] = useState<PaymentMethodConfig[]>([])
   const [sharkposEnabled, setSharkposEnabled] = useState(false)
   const [uberEatsEnabled, setUberEatsEnabled] = useState(false)
@@ -92,6 +96,10 @@ export default function PosConfigPedidosPanel({ restaurantId, title, onBack }: {
         setPedidos(d.config)
         setPrepMin(String(typeof d.config.prepAlertMinutes === 'number' ? d.config.prepAlertMinutes : 60))
         setReadyMin(String(typeof d.config.readyAlertMinutes === 'number' ? d.config.readyAlertMinutes : 30))
+        const dflt = typeof d.posScheduleDefaultDays === 'number' ? d.posScheduleDefaultDays : 7
+        setDefDays(dflt)
+        // El input muestra el valor efectivo: el propio del POS si está definido, si no el default.
+        setDaysAhead(String(typeof d.config.scheduleMaxDaysAhead === 'number' ? d.config.scheduleMaxDaysAhead : dflt))
         if (typeof d.posModeEffective === 'boolean') setPosMode(d.posModeEffective)
         if (typeof d.posShowDescriptions === 'boolean') setShowDesc(d.posShowDescriptions)
       }
@@ -128,6 +136,21 @@ export default function PosConfigPedidosPanel({ restaurantId, title, onBack }: {
       await fetch('/api/panel/ecommerce/pos-orders/settings', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ restaurantId, config: { [field]: n } }),
+      })
+    } catch { /* noop */ }
+    setSavingPed(false)
+  }
+
+  const saveDaysAhead = async () => {
+    if (!restaurantId) return
+    const n = Math.min(60, Math.max(0, parseInt(daysAhead, 10) || 0))
+    setDaysAhead(String(n))
+    setPedidos(p => ({ ...p, scheduleMaxDaysAhead: n }))
+    setSavingPed(true)
+    try {
+      await fetch('/api/panel/ecommerce/pos-orders/settings', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restaurantId, config: { scheduleMaxDaysAhead: n } }),
       })
     } catch { /* noop */ }
     setSavingPed(false)
@@ -198,6 +221,46 @@ export default function PosConfigPedidosPanel({ restaurantId, title, onBack }: {
                     )
                   })}
                 </div>
+              </div>
+            )
+          })()}
+
+          {/* Programar pedidos tomados (Nuevo pedido) */}
+          {(() => {
+            const schedOn = pedidos.scheduledOrdersEnabled !== false
+            const usesOwn = typeof pedidos.scheduleMaxDaysAhead === 'number'
+            const daysN = parseInt(daysAhead, 10) || 0
+            const daysTxt = daysN === 0 ? 'solo hoy' : daysN === 1 ? 'hoy y mañana' : `hasta ${daysN} días`
+            return (
+              <div style={{ background: 'var(--sunk)', border: `1px solid ${schedOn ? 'var(--amber)' : 'var(--line)'}`, borderRadius: 14, padding: '14px 16px' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--ink)' }}>Programar pedidos</div>
+                    <div style={{ fontSize: '0.76rem', color: 'var(--ink-2)', lineHeight: 1.5, marginTop: 3 }}>En «Nuevo pedido» (delivery/retiro) aparece «Programar para después»: el cliente dice a qué hora lo quiere y el pedido entra a cocina y al POS solo a esa hora, descontando el tiempo de preparación.</div>
+                  </div>
+                  <PosToggle checked={schedOn} disabled={savingPed} onChange={() => updatePedidos({ scheduledOrdersEnabled: !schedOn })} />
+                </div>
+                {schedOn && (
+                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--ink)' }}>Días de anticipación</div>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--ink-2)', lineHeight: 1.5, marginTop: 2 }}>Hasta cuántos días hacia adelante se puede programar. 0 = solo hoy, 1 = hoy y mañana, etc. Ahora: <b>{daysTxt}</b>.{!usesOwn ? ` (por defecto: ${defDays})` : ''}</div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                        <input
+                          type="number" inputMode="numeric" min={0} max={60}
+                          value={daysAhead} disabled={savingPed}
+                          onChange={(e) => setDaysAhead(e.target.value.replace(/\D/g, ''))}
+                          onBlur={saveDaysAhead}
+                          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+                          style={{ width: 60, textAlign: 'right', padding: '8px 10px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)', fontSize: 15, fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--ink)', outline: 'none' }}
+                        />
+                        <span style={{ fontSize: '0.8rem', color: 'var(--ink-2)', fontWeight: 600 }}>días</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )
           })()}

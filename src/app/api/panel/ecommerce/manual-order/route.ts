@@ -11,6 +11,7 @@ import { parseHours } from "@/lib/ecommerce/hours";
 import { parseCoupons, validateCoupon, computeDiscount } from "@/lib/ecommerce/coupons";
 import { isRecoveryCouponCode, validateRecoveryCoupon } from "@/lib/ecommerce/recoveryCoupon";
 import { registerCouponUse } from "@/lib/ecommerce/couponUse";
+import { parseCentroPedidosConfig, posScheduleSettings } from "@/lib/ecommerce/config";
 
 export const runtime = "nodejs";
 
@@ -114,13 +115,14 @@ export async function POST(req: NextRequest) {
     // Pedido programado tomado por el cajero: el cliente dijo a qué hora lo quiere. Se
     // guarda scheduledFor y el pedido NO entra a cocina/POS ahora: el cron lo libera en
     // "hora objetivo − tiempo del local" (igual que los del ecommerce). Solo delivery/
-    // retiro; mesa y venta rápida no se programan. Modo staff: se permite aunque el local
-    // no tenga habilitada la programación para clientes, y hasta 7 días como mínimo.
+    // retiro; mesa y venta rápida no se programan. Usa la config de programación del POS
+    // (habilitado + días de anticipación), que hereda la del ecommerce si no se definió.
     let scheduledDate: Date | null = null;
     const wantsSchedule = !isDineIn && !isQuick && typeof scheduledFor === "string" && scheduledFor.trim().length > 0;
     if (wantsSchedule) {
-      const maxDays = Math.max(storeCfgMO.scheduleMaxDaysAhead, 7);
-      const v = validateScheduledFor({ iso: scheduledFor!.trim(), hours: parseHours(restCfg?.ecommerceHours), maxDaysAhead: maxDays, estimatedMinutes: estimatedMinutesMO });
+      const posSched = posScheduleSettings(parseCentroPedidosConfig(centroCfg));
+      if (!posSched.enabled) return NextResponse.json({ error: "La programación de pedidos está desactivada en el POS." }, { status: 400 });
+      const v = validateScheduledFor({ iso: scheduledFor!.trim(), hours: parseHours(restCfg?.ecommerceHours), maxDaysAhead: posSched.maxDaysAhead, estimatedMinutes: estimatedMinutesMO });
       if (!v.ok) return NextResponse.json({ error: v.error || "Hora programada inválida" }, { status: 400 });
       scheduledDate = v.date!;
     }

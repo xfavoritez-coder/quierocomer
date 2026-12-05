@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { parseHours } from "@/lib/ecommerce/hours";
+import { parseCentroPedidosConfig, posScheduleSettings } from "@/lib/ecommerce/config";
 import { generateSlots, parseWaitMinutes } from "@/lib/ecommerce/scheduling";
 
 export const runtime = "nodejs";
@@ -19,19 +20,22 @@ export async function GET(req: NextRequest) {
   const staff = req.nextUrl.searchParams.get("staff") === "1";
   if (!restaurantId && !slug) return NextResponse.json({ error: "restaurante requerido" }, { status: 400 });
 
-  const sel = { ecommerceStoreConfig: true, ecommerceHours: true, cartaAccentColor: true } as const;
+  const sel = { ecommerceStoreConfig: true, ecommerceHours: true, cartaAccentColor: true, centroPedidosConfig: true } as const;
   const r = await (restaurantId
     ? prisma.restaurant.findUnique({ where: { id: restaurantId }, select: sel })
     : prisma.restaurant.findUnique({ where: { slug }, select: sel }));
   if (!r) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
 
   const store = parseStoreConfig(r.ecommerceStoreConfig, { accent: r.cartaAccentColor });
-  if (!store.scheduledOrdersEnabled && !staff) {
+  // Modo staff (tomador del POS): usa su propia config de programación
+  // (habilitado + días de anticipación), heredando del ecommerce si no la definió.
+  const posSched = posScheduleSettings(parseCentroPedidosConfig(r.centroPedidosConfig));
+  if (staff ? !posSched.enabled : !store.scheduledOrdersEnabled) {
     return NextResponse.json({ enabled: false, days: [] });
   }
   const hours = parseHours(r.ecommerceHours);
   const estimatedMinutes = parseWaitMinutes(type === "DELIVERY" ? store.waitTimeDelivery : store.waitTimePickup);
-  const maxDaysAhead = staff ? Math.max(store.scheduleMaxDaysAhead, 7) : store.scheduleMaxDaysAhead;
+  const maxDaysAhead = staff ? posSched.maxDaysAhead : store.scheduleMaxDaysAhead;
   const days = generateSlots({ hours, maxDaysAhead, estimatedMinutes });
 
   return NextResponse.json({ enabled: true, maxDaysAhead, estimatedMinutes, days });

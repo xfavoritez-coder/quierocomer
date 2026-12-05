@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
-import { parseCentroPedidosConfig, parseEcommerceConfig, effectivePosMode, mergeConfiguredPaymentMethods, normalizePaymentKey, type CentroPedidosConfig, type PaymentMethodConfig, type SharkposEmisor } from "@/lib/ecommerce/config";
+import { parseCentroPedidosConfig, parseEcommerceConfig, effectivePosMode, mergeConfiguredPaymentMethods, normalizePaymentKey, POS_SCHEDULE_DEFAULT_DAYS, type CentroPedidosConfig, type PaymentMethodConfig, type SharkposEmisor } from "@/lib/ecommerce/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,6 +33,8 @@ export async function GET(req: NextRequest) {
     hasPos,
     posModeEffective: effectivePosMode(config, ecom),
     posShowDescriptions: store.posShowDescriptions === true,
+    // Días por defecto para programar en el POS si el local no definió uno propio.
+    posScheduleDefaultDays: POS_SCHEDULE_DEFAULT_DAYS,
     // Incluye los medios que el local ofrece en la web (webpay/flow/mercadopago/…)
     // como filas propias, además de los de caja → cada medio real con su toggle fiscal.
     paymentMethods: mergeConfiguredPaymentMethods(config, r?.orderingPaymentMethods),
@@ -74,6 +76,10 @@ export async function PUT(req: NextRequest) {
   if (typeof incoming.mesaReadyButton === "boolean") merged.mesaReadyButton = incoming.mesaReadyButton;
   if (typeof incoming.uberEatsAutoAccept === "boolean") merged.uberEatsAutoAccept = incoming.uberEatsAutoAccept;
   if (incoming.boardView === "list" || incoming.boardView === "grouped") merged.boardView = incoming.boardView;
+  if (typeof incoming.scheduledOrdersEnabled === "boolean") merged.scheduledOrdersEnabled = incoming.scheduledOrdersEnabled;
+  if (typeof incoming.scheduleMaxDaysAhead === "number" && Number.isFinite(incoming.scheduleMaxDaysAhead)) {
+    merged.scheduleMaxDaysAhead = Math.min(60, Math.max(0, Math.round(incoming.scheduleMaxDaysAhead)));
+  }
   if (typeof incoming.prepAlertMinutes === "number" && Number.isFinite(incoming.prepAlertMinutes)) {
     merged.prepAlertMinutes = Math.min(600, Math.max(0, Math.round(incoming.prepAlertMinutes)));
   }
