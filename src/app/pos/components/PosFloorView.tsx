@@ -177,16 +177,17 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
             const isRound = style.shape === 'round'
             // Espacio útil dentro de la mesa YA dibujada (W×H), un poco menos en la redonda
             const drawn = Math.min(W, H)
-            const innerW = (isRound ? drawn * 0.78 : W) - 8
-            const innerH = (isRound ? drawn * 0.8 : H) - 8
+            // Margen interior generoso: el contenido respira (≈14% por lado en la cuadrada, más en la redonda)
+            const innerW = isRound ? drawn * 0.66 : W * 0.72
+            const innerH = isRound ? drawn * 0.66 : H * 0.72
             const lines = occupied && meta?.covers ? 2 : 1
             // Tamaños deseados EN PANTALLA (legibles), pasados a unidades del plano (÷ scale)
-            let fN = Math.min(Math.max(26 / scale, drawn * 0.3), drawn * 0.42, innerW / (Math.max(1, shown.length) * 0.62))
-            let fM = Math.min(Math.max(12 / scale, drawn * 0.13), drawn * 0.17, innerW / (7 * 0.6))
+            let fN = Math.min(Math.max(26 / scale, drawn * 0.28), drawn * 0.36, innerW / (Math.max(1, shown.length) * 0.62))
+            let fM = Math.min(Math.max(12 / scale, drawn * 0.12), drawn * 0.145, innerW / (7 * 0.6))
             // Ocupada: personas y tiempo SIEMPRE visibles. Si no caben, se achica todo el contenido
             // en la misma proporción (antes se escondían en mesas chicas, ej. salón Anubis de Kojo).
             if (occupied) {
-              const need = fN + 5 + lines * (fM * 1.35 + 2)
+              const need = fN + 6 + lines * (fM * 1.45 + 3)
               const k = Math.min(1, innerH / need)
               fN *= k; fM *= k
             }

@@ -1071,10 +1071,11 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
  .v2-crumb{display:none}
  .v2{--v2-th:53px}.v2-top{display:flex}.v2-pie,.v2-tg-f{display:none!important}.v2-hdr{padding-top:10px}
  .v2-brand{display:flex;align-items:center;gap:7px;min-width:0;text-decoration:none;color:inherit}
- .v2-brand img{width:23px;height:23px;object-fit:contain;flex:none}
- .v2-brand b{font-size:16.5px;font-weight:800;letter-spacing:-.03em;color:var(--ink);white-space:nowrap}
+ .v2-brand img{width:19px;height:19px;object-fit:contain;flex:none}
+ /* Marca discreta: no debe competir con el título de cada sección. */
+ .v2-brand b{font-size:14px;font-weight:700;letter-spacing:-.02em;color:#57534E;white-space:nowrap}
  /* Nombre del local al lado de la marca, sutil (gris, más chico, separado por una rayita). */
- .v2-brand-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;font-weight:500;color:#9a968d;padding-left:8px;margin-left:1px;border-left:1.5px solid #E2DFD9;line-height:18px}
+ .v2-brand-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;color:#9a968d;padding-left:8px;margin-left:1px;border-left:1.5px solid #E2DFD9;line-height:16px}
  .v2-top{padding:0 16px;gap:10px}
  .v2-content{padding:18px 16px 40px}
 }
