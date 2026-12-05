@@ -371,9 +371,6 @@ export default function InicioV2() {
         { label: "Ticket promedio", value: fmt(tk), d: <Delta v={ant ? pct(tk, tkA) : null} vs={P.vs} cmp={ant ? fmt(tkA) : undefined} />, c: "#3b82f6" },
         { label: "Mesas atendidas", value: hoy.dineInStats?.totalOrders ?? 0, d: <em className="q-kd">{P.corto}</em>, c: "#8b5cf6" },
       ]} />
-      {ant && antTotal && (
-        <p className="q-ahora">{periodo === "semana" ? `La semana pasada, a esta altura (${fecha.dia} ${hhmm})` : `El ${fecha.dia} pasado, a las ${hhmm}`}: <b>{fmt(ant.productSales)}</b> · {ant.ordersCount} {ant.ordersCount === 1 ? "pedido" : "pedidos"}{antTotal.ventas > ant.productSales ? <> · cerró en {fmt(antTotal.ventas)}</> : null}</p>
-      )}
       </div>
       <div className="q-mo">{attBox}</div>
       <div className="q-i2 q-i2w">
