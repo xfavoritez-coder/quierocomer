@@ -15,7 +15,8 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      { source: '/carta-qr', destination: '/carta-digital', permanent: true },
+      { source: '/carta-qr', destination: '/carta-digital-qr', permanent: true },
+      { source: '/carta-digital', destination: '/carta-digital-qr', permanent: true },
       { source: '/localesfeed/mapa', destination: '/localesfeed?tab=mapa', permanent: false },
       // WhatsApp truncó la URL y la mostró como "...quina" — redirige al local correcto
       { source: '/...quina', destination: 'https://quierocomer.com/pedir/el-menu-de-la-esquina', permanent: false },

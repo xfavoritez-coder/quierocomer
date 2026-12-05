@@ -91,7 +91,7 @@ const buildMainSitemap = unstable_cache(async (): Promise<MetadataRoute.Sitemap>
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${BASE}`, changeFrequency: 'daily', priority: 1.0, lastModified: now },
     { url: `${BASE}/qr`, changeFrequency: 'monthly', priority: 0.8, lastModified: now },
-    { url: `${BASE}/carta-digital`, changeFrequency: 'monthly', priority: 0.8, lastModified: now },
+    { url: `${BASE}/carta-digital-qr`, changeFrequency: 'monthly', priority: 0.8, lastModified: now },
     { url: `${BASE}/tienda-online`, changeFrequency: 'monthly', priority: 0.8, lastModified: now },
     { url: `${BASE}/punto-de-venta`, changeFrequency: 'monthly', priority: 0.8, lastModified: now },
     { url: `${BASE}/fidelizacion`, changeFrequency: 'monthly', priority: 0.8, lastModified: now },

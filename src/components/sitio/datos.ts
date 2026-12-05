@@ -8,7 +8,7 @@ export const WHATSAPP_VISIBLE = "+56 9 9994 6208";
 export type IconoId = "carta" | "tienda" | "pos" | "loyalty" | "marketing" | "gestion" | "bodega" | "finanzas" | "app";
 
 export const PRODUCTOS: { id: IconoId; nombre: string; desc: string; href: string }[] = [
-  { id: "carta", nombre: "Carta digital QR", desc: "Carta QR con fotos, idiomas y llamado al garzón", href: "/carta-digital" },
+  { id: "carta", nombre: "Carta digital QR", desc: "Carta QR con fotos, idiomas y llamado al garzón", href: "/carta-digital-qr" },
   { id: "tienda", nombre: "Tienda online", desc: "Delivery y retiro propios, sin comisión", href: "/tienda-online" },
   { id: "pos", nombre: "Punto de venta", desc: "Caja, mesas, comandas y cocina", href: "/punto-de-venta" },
   { id: "loyalty", nombre: "Fidelización", desc: "Tarjeta de sellos en Apple y Google Wallet", href: "/fidelizacion" },

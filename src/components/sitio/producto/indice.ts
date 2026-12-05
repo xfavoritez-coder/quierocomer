@@ -1,6 +1,6 @@
 // Índice de las páginas de producto: ruta, nombre, frase corta y foto para las tarjetas «Funciona mejor junto».
 export const PRODUCTOS_PAGINA: { slug: string; nombre: string; frase: string; foto: string }[] = [
-  { slug: "carta-digital", nombre: "Carta digital QR", frase: "La carta QR que vende sola.", foto: "cena" },
+  { slug: "carta-digital-qr", nombre: "Carta digital QR", frase: "La carta QR que vende sola.", foto: "cena" },
   { slug: "tienda-online", nombre: "Tienda online", frase: "Delivery y retiro sin comisión.", foto: "pizza" },
   { slug: "punto-de-venta", nombre: "Punto de venta", frase: "Caja, mesas y cocina en una pantalla.", foto: "cocinero" },
   { slug: "fidelizacion", nombre: "Fidelización", frase: "Tarjeta de sellos en el Wallet.", foto: "cafe" },

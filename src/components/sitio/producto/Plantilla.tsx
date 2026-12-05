@@ -1,7 +1,8 @@
-// Plantilla de las páginas de producto (/carta-digital, /tienda-online, …). Server component: el contenido de cada
+// Plantilla de las páginas de producto (/carta-digital-qr, /tienda-online, …). Server component: el contenido de cada
 // producto vive en contenido.tsx y aquí solo se arma la página con su ritmo (portada, destacados, cifras, filas,
 // grilla, para quién, precio, preguntas, «funciona mejor junto» y cierre).
 /* eslint-disable @next/next/no-img-element */
+import EnVivo from "../EnVivo";
 import Link from "next/link";
 import Icono from "../Iconos";
 import { Cierre } from "../Pie";
@@ -32,6 +33,7 @@ export type Producto = {
   planes?: { titulo: string; bajada: string; planes: Plan[]; nota?: string };
   modulo?: { nombre: string; precio: number; incluye: string[]; nota?: string };
   consulta?: { titulo: string; texto: string; incluye: string[] };
+  enVivo?: "carta" | "tienda" | "loyalty";
   faq: [q: string, a: string][];
   junto: string[];
 };
@@ -115,6 +117,7 @@ export default function Plantilla({ p }: { p: Producto }) {
           <p className="lead mx">{p.bajada}</p>
           <div className="ctas"><a className="btn lg" href="#prueba-gratis" data-trial>Prueba 7 días gratis</a><a className={`btn lg ${p.oscuro ? "ol" : "gh"}`} href="#precio">Ver precio</a></div>
           <div className="price">{p.precio}</div>
+          {p.enVivo && <EnVivo cual={p.enVivo} />}
         </div>
         <div className="pp-esc">{p.escena}</div>
       </section>

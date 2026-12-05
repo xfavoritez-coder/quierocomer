@@ -14,7 +14,8 @@ import {
 const NOTA_SIN_PERMANENCIA = "Sin costo de instalación y sin permanencia. Pruébalo 7 días con tu local antes de pagar.";
 
 export const CARTA: Producto = {
-  slug: "carta-digital",
+  enVivo: "carta",
+  slug: "carta-digital-qr",
   icono: "carta",
   nombre: "Carta digital QR",
   titulo: "¿Cómo se vería tu carta si vendiera sola?",
@@ -26,10 +27,8 @@ export const CARTA: Producto = {
     { t: "Fotos que venden.", d: "Cada plato con su foto, descripción y precio. Lo que se ve bien, se pide más.", media: <TelReal vistas={["c-base"]} alt="Carta digital con fotos" /> },
     { t: "En inglés y portugués, sin traducir tú.", d: "La carta se traduce sola y cada cliente la ve en su idioma.", media: <TelReal vistas={["c-lang"]} alt="Selector de idioma de la carta" /> },
     { t: "Llama al garzón desde la mesa.", d: "Un toque y el aviso le llega al celular del garzón con el número de mesa.", media: <TelReal vistas={["c-garzon"]} alt="Llamado al garzón" /> },
-    { t: "Ambiente de mesa llena.", d: "Una carta clara hace que la mesa pida sin esperar.", media: <Foto src="cena" alt="Mesa cenando" />, tipo: "foto" },
     { t: "Sabes qué miran.", d: "Escaneos, platos más abiertos, búsquedas y llamadas al garzón.", media: <EstadisticasCarta />, tipo: "mock" },
   ],
-  cifras: [["3", "idiomas: español, inglés y portugués"], ["1 toque", "para llamar al garzón"], ["0", "apps que descargar para tus clientes"]],
   filas: [
     {
       k: "La carta", t: "Una carta que da ganas de pedir.",
@@ -76,6 +75,7 @@ export const CARTA: Producto = {
 };
 
 export const TIENDA: Producto = {
+  enVivo: "tienda",
   slug: "tienda-online",
   icono: "tienda",
   nombre: "Tienda online",
@@ -200,6 +200,7 @@ export const POS: Producto = {
 };
 
 export const FIDELIZACION: Producto = {
+  enVivo: "loyalty",
   slug: "fidelizacion",
   icono: "loyalty",
   nombre: "Fidelización",

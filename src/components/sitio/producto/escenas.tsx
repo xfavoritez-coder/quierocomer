@@ -9,10 +9,10 @@ import { Aviso, Captura, Dato, Pill, TarjetaSellos, Tel, Ventana } from "./Pieza
 /* ---------------- carta digital ---------------- */
 export function EscenaCarta() {
   return (
-    <div className="esc">
-      <TelReal vistas={["c-en"]} alt="Carta digital en inglés" />
+    <div className="esc carr">
+      <TelReal vistas={["c-en"]} alt="Carta digital en inglés" lado />
       <TelReal vistas={["c-base"]} alt="Carta digital con fotos" />
-      <TelReal vistas={["c-garzon"]} alt="Llamado al garzón desde la carta" />
+      <TelReal vistas={["c-garzon"]} alt="Llamado al garzón desde la carta" lado />
       <div className="flot" style={{ right: "4%", top: 170 }}><Aviso app="Punto de venta" t="Mesa 7 llamó al garzón" d="Desde la carta digital" ic="🔔" fondo="#B42318" /></div>
     </div>
   );

@@ -1,11 +1,12 @@
 // Teléfonos de la vitrina: capturas reales de la carta (c-*.jpg) o la tienda armada en HTML.
 /* eslint-disable @next/next/no-img-element */
 
-export function TelReal({ vistas, activa = 0, alt = "Carta digital real de un local con QuieroComer" }: { vistas: string[]; activa?: number; alt?: string }) {
+export function TelReal({ vistas, activa = 0, alt = "Carta digital real de un local con QuieroComer", lado }: { vistas: string[]; activa?: number; alt?: string; lado?: boolean }) {
   return (
-    <div className="ph">
+    <div className={lado ? "ph lado" : "ph"}>
       <div className="di" />
       <div className="sc real">
+        <div className="sb" aria-hidden="true"><span>9:41</span><span className="sb-r"><i /><i /><i /><b /></span></div>
         {vistas.map((v, i) => (
           <div key={v} className={`rv2${i === activa ? " on" : ""}`}>
             <img src={`/lp/${v}.jpg`} alt={i === 0 ? alt : ""} loading="lazy" decoding="async" width={540} height={1169} />

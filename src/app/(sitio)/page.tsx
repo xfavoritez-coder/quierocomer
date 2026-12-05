@@ -1,11 +1,12 @@
 import Modulos from "@/components/sitio/Modulos";
+import EnVivo from "@/components/sitio/EnVivo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import PortadaEnVivo from "@/components/sitio/PortadaEnVivo";
 import { CartaInteractiva, PosPestanas, Revelar } from "@/components/sitio/Interactivos";
 import Conectado from "@/components/sitio/Conectado";
-import { TiendaVitrina, VolverVitrina, SucursalesVitrina } from "@/components/sitio/Vitrinas";
+import { TiendaVitrina, VolverVitrina } from "@/components/sitio/Vitrinas";
 import { Cierre } from "@/components/sitio/Pie";
 import { FAQ, WHATSAPP_URL } from "@/components/sitio/datos";
 
@@ -83,9 +84,9 @@ export default function Inicio() {
           </div>
           <PosPestanas />
           <div className="trio">
-            <div><b>Funciona en lo que ya tienes</b><span>Computador, tablet o celular. Abres el navegador y listo.</span></div>
-            <div><b>Cocina sin papel</b><span>La comanda llega a la pantalla de cocina con su tiempo.</span></div>
-            <div><b>Cierra la caja en segundos</b><span>Turnos, efectivo, tarjeta y propinas cuadrados al final del día.</span></div>
+            <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="13" height="10" rx="1.8" /><path d="M6 18h6M9 14v4" /><rect x="16" y="8" width="5.5" height="12" rx="1.4" /></svg></i><b>Funciona en lo que ya tienes</b><span>Computador, tablet o celular. Abres el navegador y listo, sin instalar nada.</span></div>
+            <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6l12.8 12.8" /></svg></i><b>Se agota y se quita solo</b><span>Marcas un plato agotado y desaparece al instante de la carta, la tienda y las apps de delivery.</span></div>
+            <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.2" /><path d="M3 10.5h18M7 15h3" /><path d="M8.5 3.5h7" /></svg></i><b>Cierra la caja en segundos</b><span>Turnos, efectivo, tarjeta y propinas cuadrados al final del día.</span></div>
           </div>
         </div>
       </section>
@@ -97,9 +98,10 @@ export default function Inicio() {
             <div className="k">Tienda online</div>
             <h2 id="tienda-t" className="h2 mx" style={{ maxWidth: 820, marginTop: 10 }}>Convierte tu restaurante en su propio canal de ventas.</h2>
             <p className="lead mx" style={{ maxWidth: 620, marginTop: 18 }}>Tus clientes piden en tu página, pagan online y el pedido llega a tu punto de venta. Cada peso es tuyo.</p>
+            <EnVivo cual="tienda" />
           </div>
           <TiendaVitrina />
-          <div className="perks2"><span><i>✓</i><b>0%</b> de comisión por pedido</span><span><i>✓</i>Pagos con <b>Webpay</b> y Mercado Pago</span><span><i>✓</i>Los datos de tus clientes son <b>tuyos</b></span></div>
+          <div className="perks2"><span><i>✓</i><em><b>0%</b> de comisión por pedido</em></span><span><i>✓</i><em>Pagos con <b>Webpay</b> y Mercado Pago</em></span><span><i>✓</i><em>Los datos de tus clientes son <b>tuyos</b></em></span></div>
         </div>
       </section>
 
@@ -110,6 +112,7 @@ export default function Inicio() {
             <div className="k">Carta digital</div>
             <h2 id="carta-t" className="h2 mx" style={{ maxWidth: 760, marginTop: 10 }}>Mucho más que una carta QR. Una carta que vende.</h2>
             <p className="lead mx" style={{ maxWidth: 600, marginTop: 18 }}>Escanean el QR de la mesa y ven cada plato con su foto. Tú la cambias desde el celular cuando quieras.</p>
+            <EnVivo cual="carta" />
           </div>
           <CartaInteractiva />
         </div>
@@ -140,32 +143,14 @@ export default function Inicio() {
               <li>Tarjeta de sellos en Apple Wallet y Google Wallet</li>
               <li>Encuestas después de cada pedido</li>
             </ul>
+            <EnVivo cual="loyalty" className="izq" />
           </div>
           <div data-rv><VolverVitrina /></div>
         </div>
       </section>
 
-      {/* Multisucursal */}
-      <section className="sec" id="sucursales" aria-labelledby="suc-t">
-        <div className="w row rev">
-          <div className="rt" data-rv>
-            <div className="k">Para cadenas y franquicias</div>
-            <h2 id="suc-t" className="h2" style={{ marginTop: 10 }}>Un local o cien. Todo bajo control.</h2>
-            <p className="lead">Mira todas tus sucursales juntas o una por una, compara cómo le va a cada una y decide quién entra a qué.</p>
-            <ul>
-              <li>Reportes de todas las sucursales juntas</li>
-              <li>Comparación de ventas por sucursal</li>
-              <li>Usuarios y permisos por local</li>
-              <li>Cambias de sucursal en un toque</li>
-              <li>20% de descuento por cada sucursal adicional</li>
-            </ul>
-          </div>
-          <div data-rv><SucursalesVitrina /></div>
-        </div>
-      </section>
-
       {/* Más módulos */}
-      <section className="sec g" id="modulos" aria-labelledby="mod-t">
+      <section className="sec" id="modulos" aria-labelledby="mod-t">
         <div className="w">
           <h2 id="mod-t" className="h2" data-rv>Y suma lo que necesites.</h2>
           <p className="lead" style={{ maxWidth: 620, marginTop: 16 }} data-rv>Todo vive en el mismo panel. Activas un módulo y se conecta con lo que ya tienes.</p>
@@ -174,7 +159,7 @@ export default function Inicio() {
       </section>
 
       {/* Origen */}
-      <section className="sec origen" aria-labelledby="ori-t">
+      <section className="sec g origen" aria-labelledby="ori-t">
         <div className="w row">
           <div className="ori-f" data-rv>
             <Image src="/lp/cocinero.jpg" alt="Cocinero preparando un plato en la cocina de un restaurante" fill sizes="(max-width: 860px) 100vw, 50vw" />
@@ -188,7 +173,7 @@ export default function Inicio() {
       </section>
 
       {/* Precios y preguntas */}
-      <section className="sec g" aria-labelledby="pre-t">
+      <section className="sec" aria-labelledby="pre-t">
         <div className="w pq">
           <div data-rv>
             <h2 id="pre-t" className="h2">Paga solo por lo que usas.</h2>
