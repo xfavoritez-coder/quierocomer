@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth, isSuperAdmin } from "@/lib/adminAuth";
 import { branchFullName } from "@/lib/ecommerce/store-config";
+import { cargarVentas } from "@/app/api/panel/reportes-v2/ventas";
+import { parseCentroPedidosConfig } from "@/lib/ecommerce/config";
+import { toChileDateStr } from "@/lib/promoDates";
 
 export async function GET(req: NextRequest) {
   const authErr = checkAdminAuth(req);
@@ -66,23 +69,32 @@ export async function GET(req: NextRequest) {
     }
     const topDishes = Array.from(dishCounts.values()).sort((a, b) => b.qty - a.qty).slice(0, 10);
 
-    // Venta TOTAL por local (todas las ventas del POS: nativo + ecommerce espejado + Toteat +
-    // Uber). Agregado en BD (groupBy) por restaurante; excluye anulados e importados (legacy).
+    // Venta TOTAL por local: usa la MISMA lógica que el reporte del panel (cargarVentas) →
+    // venta NETA (total − delivery − propina) y atribución cruzada por marca (ej. lo que Kojo
+    // Recoleta vende de la carta de Horus se cuenta en Horus, no en Kojo). Así cuadra con lo
+    // que ve cada local en su panel. Se corre por cada local con ventas + los dueños de carta.
     const ventaTotalPorLocal = await (async () => {
       if (restaurantId) return [];
-      const grouped = await prisma.posOrder.groupBy({
-        by: ["restaurantId"],
-        where: { createdAt: { gte: since }, posStatus: { not: "canceled" }, provider: { not: "legacy" } },
-        _sum: { totalAmount: true },
-        _count: { _all: true },
-      });
-      const ids = grouped.map((g) => g.restaurantId);
-      const rests = ids.length ? await prisma.restaurant.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, ecommerceStoreConfig: true } }) : [];
-      const nameOf = Object.fromEntries(rests.map((r) => [r.id, branchFullName(r)]));
-      return grouped
-        .map((g) => ({ id: g.restaurantId, name: nameOf[g.restaurantId] || g.restaurantId, orders: g._count._all, revenue: g._sum.totalAmount || 0 }))
-        .sort((a, b) => b.revenue - a.revenue)
-        .slice(0, 15);
+      const fromYmd = toChileDateStr(since);
+      const toYmd = toChileDateStr(new Date());
+      const [posSellers, onlineSellers, allRests] = await Promise.all([
+        prisma.posOrder.groupBy({ by: ["restaurantId"], where: { createdAt: { gte: since }, posStatus: { not: "canceled" }, provider: { not: "legacy" } }, _count: { _all: true } }),
+        prisma.onlineOrder.groupBy({ by: ["restaurantId"], where: { createdAt: { gte: since }, status: { not: "CANCELLED" } }, _count: { _all: true } }),
+        prisma.restaurant.findMany({ select: { id: true, name: true, ecommerceStoreConfig: true, centroPedidosConfig: true } }),
+      ]);
+      const nameOf = new Map(allRests.map((r) => [r.id, branchFullName(r)]));
+      const owners = new Set<string>();
+      for (const r of allRests) { const c = parseCentroPedidosConfig(r.centroPedidosConfig); if (c.crossMenuAttributeToOwner && c.sellsMenuFromRestaurantId) owners.add(c.sellsMenuFromRestaurantId); }
+      const ids = [...new Set<string>([...posSellers.map((s) => s.restaurantId), ...onlineSellers.map((s) => s.restaurantId), ...owners])];
+      const list: { id: string; name: string; orders: number; revenue: number }[] = [];
+      for (let i = 0; i < ids.length; i += 8) {
+        const res = await Promise.all(ids.slice(i, i + 8).map(async (id) => {
+          const vs = await cargarVentas(id, fromYmd, toYmd);
+          return { id, name: nameOf.get(id) || id, orders: vs.length, revenue: vs.reduce((s, v) => s + (v.neto || 0), 0) };
+        }));
+        list.push(...res);
+      }
+      return list.filter((x) => x.orders > 0).sort((a, b) => b.revenue - a.revenue).slice(0, 20);
     })();
 
     // Orders by day (for chart)
