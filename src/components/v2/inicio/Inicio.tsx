@@ -24,7 +24,8 @@ const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: 
 /** Minutos desde medianoche en hora Chile (para comparar «hasta las 16:04»). */
 const minCl = () => { const p = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date()); return (parseInt(p.find((x) => x.type === "hour")?.value || "0", 10) % 24) * 60 + parseInt(p.find((x) => x.type === "minute")?.value || "0", 10); };
 const hourCl = () => { const h = parseInt(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date()), 10); return h === 24 ? 0 : h; };
-const CANAL: Record<string, string> = { Mesa: "Mesas", "Venta rapida": "Venta rápida", Web: "Tienda online", App: "App", Delivery: "Delivery", Retiro: "Retiro" };
+// La app propia también es tienda online (se juntan en una sola barra al sumar por etiqueta).
+const CANAL: Record<string, string> = { Mesa: "Mesas", "Venta rapida": "Venta rápida", Web: "Tienda online", App: "Tienda online", "Apps de delivery": "Apps de delivery", Retiro: "Retiro" };
 const diaDe = (ymdStr: string) => new Date(ymdStr + "T12:00:00Z").toLocaleDateString("es-CL", { timeZone: "UTC", weekday: "long" });
 const masD = (ymdStr: string, n: number) => { const d = new Date(ymdStr + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 type Periodo = "hoy" | "ayer" | "semana";
@@ -336,7 +337,8 @@ export default function InicioV2() {
     ...(a.stockBajo && rest?.bodegaEnabled ? [["#DC2626", `${a.stockBajo} ${a.stockBajo === 1 ? "insumo llegó" : "insumos llegaron"} al mínimo`, "/panel/bodega/por-comprar", "Ver"] as [string, string, string, string]] : []),
   ];
   const faltan = Object.values(ini.pasos).filter((v) => !v).length;
-  const canales = (hoy.channels || []).filter((c) => c.sales > 0).map((c) => [CANAL[c.name] || c.name, c.sales] as [string, number]).sort((x, y) => y[1] - x[1]);
+  const canales = [...(hoy.channels || []).filter((c) => c.sales > 0).reduce((m, c) => { const k = CANAL[c.name] || c.name; m.set(k, (m.get(k) || 0) + c.sales); return m; }, new Map<string, number>())]
+    .sort((x, y) => y[1] - x[1]);
   const top = (hoy.products || []).slice(0, 5).map((p) => [p.name, p.qty] as [string, number]);
   // Con varias sucursales (vista «Todas»), al lado del gráfico van las ventas por sucursal;
   // con una sola, lo que requiere atención.

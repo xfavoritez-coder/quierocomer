@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
 
   const ordersRaw = await prisma.posOrder.findMany({
     where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: start, lte: end } },
-    select: { id: true, externalId: true, totalAmount: true, paidAmount: true, deliveryFee: true, tipAmount: true, discountAmount: true, createdAt: true, vendorName: true, items: true, isDelivery: true, saleType: true, tableLabel: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true, opsDeliveredAt: true, orderReference: true, customerName: true, customerPhone: true, addressLine: true, delifastVentaId: true, rawPayload: true },
+    select: { id: true, externalId: true, provider: true, totalAmount: true, paidAmount: true, deliveryFee: true, tipAmount: true, discountAmount: true, createdAt: true, vendorName: true, items: true, isDelivery: true, saleType: true, tableLabel: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true, opsDeliveredAt: true, orderReference: true, customerName: true, customerPhone: true, addressLine: true, delifastVentaId: true, rawPayload: true },
   });
   // POS multimarca: los pedidos RUTEADOS desde otra marca (rawPayload.brandOrigin) se
   // preparan acá pero la VENTA es del local de origen (su reporte ya la cuenta vía
@@ -124,7 +124,7 @@ export async function GET(req: NextRequest) {
       if (feederIds.length) {
         const feeders = await prisma.posOrder.findMany({
           where: { restaurantId: { in: feederIds }, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: start, lte: end } },
-          select: { id: true, externalId: true, totalAmount: true, paidAmount: true, deliveryFee: true, tipAmount: true, discountAmount: true, createdAt: true, vendorName: true, items: true, isDelivery: true, saleType: true, tableLabel: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true, opsDeliveredAt: true, orderReference: true, customerName: true, customerPhone: true, addressLine: true, delifastVentaId: true, rawPayload: true },
+          select: { id: true, externalId: true, provider: true, totalAmount: true, paidAmount: true, deliveryFee: true, tipAmount: true, discountAmount: true, createdAt: true, vendorName: true, items: true, isDelivery: true, saleType: true, tableLabel: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true, opsDeliveredAt: true, orderReference: true, customerName: true, customerPhone: true, addressLine: true, delifastVentaId: true, rawPayload: true },
         });
         for (const fo of feeders) {
           const items = Array.isArray(fo.items) ? (fo.items as Record<string, unknown>[]) : [];
@@ -245,21 +245,18 @@ export async function GET(req: NextRequest) {
       addPm((pp?.method || rp?.webPayment?.method || "") as string, net);
     }
 
-    // Venta por canal — clasificar por tipo: venta rapida, delivery, retiro, mesa.
+    // Venta por CANAL = por dónde entró la venta (no cómo se entrega): mesa, tienda online, apps de delivery,
+    // venta rápida y retiro. Delivery es una forma de entrega: un delivery de la tienda online cuenta como
+    // tienda online; uno de Uber Eats/PedidosYa como apps; uno tomado en el POS como venta rápida.
     const rawVendor = (o.vendorName || "").trim();
-    const chType: "delivery" | "pickup" | "dine-in" = o.isDelivery
-      ? "delivery"
-      : ((o.tableLabel && o.tableLabel.trim()) || o.saleType === "dine-in") ? "dine-in" : "pickup";
+    const prov = (o.provider || "").toLowerCase();
+    const mesaCh = !o.isDelivery && ((o.tableLabel && o.tableLabel.trim()) || o.saleType === "dine-in");
     let name: string;
-    if (chType === "dine-in") {
-      name = "Mesa";
-    } else if (chType === "delivery") {
-      name = "Delivery";
-    } else if (o.saleType === "quick" || o.saleType === "QUICK" || !rawVendor) {
-      name = "Venta rapida";
-    } else {
-      name = "Retiro";
-    }
+    if (prov === "ubereats" || prov === "pya" || prov === "pedidosya") name = "Apps de delivery";
+    else if ((o.externalId || "").startsWith("oo-") || prov === "ecommerce") name = "Web";
+    else if (mesaCh) name = "Mesa";
+    else if (o.isDelivery || o.saleType === "quick" || o.saleType === "QUICK" || !rawVendor) name = "Venta rapida";
+    else name = "Retiro";
     const ch = channelMap.get(name) || { name, sales: 0, orders: 0 };
     ch.sales += net;
     ch.orders += 1;
