@@ -86,6 +86,44 @@ const SUC: [nombre: string, venta: number, var_: number][] = [
 ];
 
 /** Reportes de todas las sucursales (como en Reportes › Todas las sucursales del panel). */
+// Recuperación de clientes (home): salud de la base y cuánta plata vuelve con los que se recuperan.
+const BARRAS = [38, 46, 41, 55, 50, 62, 58, 71, 66, 79, 84, 96];
+export function RecuperacionVitrina() {
+  return (
+    <div className="rc" role="img" aria-label="Recuperación de clientes: 1.146 activos, 138 en riesgo y 86 perdidos. Este mes volvieron 41 clientes y recuperaste $1.284.000.">
+      <div className="rc-h"><b>Recuperación de clientes</b><span className="rc-on"><i />Automática</span></div>
+      <div className="rc-hero">
+        <div>
+          <small>Recuperado este mes</small>
+          <strong>$1.284.000</strong>
+          <span className="rc-up">▲ 18% <em>vs. mes anterior</em></span>
+        </div>
+        <div className="rc-sp" aria-hidden="true">{BARRAS.map((h, i) => <i key={i} style={{ height: `${h}%` }} />)}</div>
+      </div>
+      <div className="rc-salud">
+        <div className="rc-bar" aria-hidden="true"><i className="a" style={{ flex: 1146 }} /><i className="r" style={{ flex: 138 }} /><i className="p" style={{ flex: 86 }} /></div>
+        <div className="rc-ley">
+          <span><i className="a" /><b>1.146</b>Activos</span>
+          <span><i className="r" /><b>138</b>En riesgo</span>
+          <span><i className="p" /><b>86</b>Perdidos</span>
+        </div>
+      </div>
+      <div className="rc-flujo">
+        <div><em>138</em><span>En riesgo</span></div>
+        <i aria-hidden="true" />
+        <div><em>138</em><span>Cupón enviado</span></div>
+        <i aria-hidden="true" />
+        <div className="rc-vol"><em>41</em><span>Volvieron</span></div>
+      </div>
+      <div className="rc-ult">
+        <span className="rc-av">CR</span>
+        <span className="rc-n"><b>Camila Rojas volvió</b><small>Llevaba 45 días sin pedir · usó su cupón de 15%</small></span>
+        <span className="rc-m">+$18.900</span>
+      </div>
+    </div>
+  );
+}
+
 export function SucursalesVitrina() {
   const max = Math.max(...SUC.map((s) => s[1]));
   const total = SUC.reduce((a, s) => a + s[1], 0);

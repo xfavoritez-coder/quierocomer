@@ -6,7 +6,7 @@ import Image from "next/image";
 import PortadaEnVivo from "@/components/sitio/PortadaEnVivo";
 import { CartaInteractiva, PosPestanas, Revelar } from "@/components/sitio/Interactivos";
 import Ecosistema from "@/components/sitio/Ecosistema";
-import { TiendaVitrina, VolverVitrina } from "@/components/sitio/Vitrinas";
+import { TiendaVitrina, RecuperacionVitrina } from "@/components/sitio/Vitrinas";
 import { Cierre } from "@/components/sitio/Pie";
 import { FAQ, WHATSAPP_URL } from "@/components/sitio/datos";
 
@@ -135,17 +135,16 @@ export default function Inicio() {
         <div className="w row">
           <div className="rt" data-rv>
             <div className="k">Fidelización y marketing</div>
-            <h2 id="vuelvan-t" className="h2" style={{ marginTop: 10 }}>No solo registra ventas. Te ayuda a generar las próximas.</h2>
-            <p className="lead">Camila lleva 45 días sin venir. QuieroComer lo nota y le manda un cupón para que vuelva. Tú no haces nada.</p>
-            <div className="vu-g">
-              <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg></i><b>Ficha de cada cliente</b><span>Pedidos de todos tus canales</span></div>
-              <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 8v4l3 2" /></svg></i><b>Recuperación automática</b><span>Encuesta y cupón de regreso</span></div>
-              <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3 10h18" /><circle cx="8" cy="15" r="1.2" /><circle cx="12" cy="15" r="1.2" /></svg></i><b>Sellos en el Wallet</b><span>Apple Wallet y Google Wallet</span></div>
-              <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg></i><b>Avisos y encuestas</b><span>A frecuentes, inactivos y cumpleaños</span></div>
-            </div>
-            <EnVivo cual="loyalty" className="izq" />
+            <h2 id="vuelvan-t" className="h2 vu-h" style={{ marginTop: 10 }}>Haz que <em>vuelvan</em>.</h2>
+            <p className="lead">Ve quién está activo y quién está en riesgo. A los que dejan de venir les llega un cupón solo, y tú ves cuánta plata vuelve.</p>
+            <ul className="vu-c">
+              <li><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg></i>Ficha de clientes</li>
+              <li><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 8v4l3 2" /></svg></i>Cupón de regreso</li>
+              <li><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3 10h18" /><circle cx="8" cy="15" r="1.2" /><circle cx="12" cy="15" r="1.2" /></svg></i>Sellos en Wallet</li>
+              <li><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg></i>Encuestas y avisos</li>
+            </ul>
           </div>
-          <div data-rv><VolverVitrina tarjeta={false} /></div>
+          <div data-rv><RecuperacionVitrina /></div>
         </div>
       </section>
 
