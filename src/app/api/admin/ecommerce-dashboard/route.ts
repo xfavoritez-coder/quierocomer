@@ -48,23 +48,30 @@ export async function GET(req: NextRequest) {
       return Array.from(counts.values()).filter(c => c > 1).length;
     })();
 
-    // Top dishes (por local: la clave incluye el restaurante → "Plato (Local · Sucursal)").
-    const dishCounts = new Map<string, { name: string; local: string; qty: number; revenue: number }>();
+    // Top dishes atribuidos al DUEÑO de la carta (item.menuRestaurantId), no al local que tomó
+    // el pedido: así un plato de Horus vendido en Kojo Recoleta cuenta como Horus, igual que la
+    // venta total. Clave = dueño + plato.
+    const dishCounts = new Map<string, { name: string; ownerId: string; qty: number; revenue: number }>();
     for (const o of orders) {
       const items = Array.isArray(o.items) ? o.items : [];
-      const local = branchFullName(o.restaurant);
       for (const item of items as any[]) {
         const name: string = item.dishName || item.name || "?";
         const qty = Number(item.quantity) || 1;
         const unit = Number(item.unitTotal || item.unit_price) || 0;
-        const key = `${o.restaurant.id}::${name}`;
-        if (!dishCounts.has(key)) dishCounts.set(key, { name, local, qty: 0, revenue: 0 });
+        const ownerId = (typeof item.menuRestaurantId === "string" && item.menuRestaurantId) ? item.menuRestaurantId : o.restaurant.id;
+        const key = `${ownerId}::${name}`;
+        if (!dishCounts.has(key)) dishCounts.set(key, { name, ownerId, qty: 0, revenue: 0 });
         const d = dishCounts.get(key)!;
         d.qty += qty;
         d.revenue += unit * qty;
       }
     }
-    const topDishes = Array.from(dishCounts.values()).sort((a, b) => b.qty - a.qty).slice(0, 10);
+    const topRaw = Array.from(dishCounts.values()).sort((a, b) => b.qty - a.qty).slice(0, 10);
+    // Nombre del local dueño (puede ser distinto del que tomó el pedido → se consulta).
+    const ownerIds = [...new Set(topRaw.map((d) => d.ownerId))];
+    const ownerRests = ownerIds.length ? await prisma.restaurant.findMany({ where: { id: { in: ownerIds } }, select: { id: true, name: true, ecommerceStoreConfig: true } }) : [];
+    const localName = Object.fromEntries(ownerRests.map((r) => [r.id, branchFullName(r)]));
+    const topDishes = topRaw.map((d) => ({ name: d.name, local: localName[d.ownerId] || "", qty: d.qty, revenue: d.revenue }));
 
     // Orders by day (for chart)
     const byDay = new Map<string, { orders: number; revenue: number }>();
