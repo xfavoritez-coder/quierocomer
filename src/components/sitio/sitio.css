@@ -414,7 +414,7 @@
  .qs .hero{padding-top:52px}.qs .hero:before{background:linear-gradient(180deg,rgba(31,29,27,.55) 0%,rgba(31,29,27,.35) 35%,rgba(31,29,27,.9) 70%,#fff 70.1%)}
  .qs .ctas{flex-direction:column;gap:12px}.qs .ctas .btn{width:100%;max-width:340px;justify-content:center}
  .qs .comp{margin-top:40px}.qs .comp>.ph{display:none}
- .qs .toasts{right:-8px;top:-26px;bottom:auto;width:min(258px,74%)}.qs .toasts .toast{animation-name:qs-tin-d}.qs .toast{padding:9px 11px;border-radius:13px}.qs .toast .ic{width:30px;height:30px;font-size:15px}.qs .toast b{font-size:12.5px}.qs .toast small{font-size:11px}.qs .toast:nth-child(n+2){display:none}
+ .qs .toasts{right:-6px;top:30%;bottom:auto;width:min(258px,74%)}.qs .toasts .toast{animation-name:qs-tin-d}.qs .toast{padding:9px 11px;border-radius:13px}.qs .toast .ic{width:30px;height:30px;font-size:15px}.qs .toast b{font-size:12.5px}.qs .toast small{font-size:11px}.qs .toast:nth-child(n+2){display:none}
  .qs .rail{margin-top:34px;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none;margin-left:calc(-1 * max(5vw,20px));margin-right:calc(-1 * max(5vw,20px));padding:0 max(5vw,20px)}.qs .rail::-webkit-scrollbar{display:none}.qs .rail button{flex:none}
  .qs .lap .scr{padding:6px 6px 8px;border-radius:12px 12px 3px 3px}.qs .lap .base{height:10px}
  .qs .clients{padding:52px 0 60px}.qs .lgc{width:92px;padding:12px 6px}.qs .lgc img{width:40px;height:40px}
