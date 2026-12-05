@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Bike, Plus, Pencil, X, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
+import ReplayRecorrido from "../seguimiento/ReplayRecorrido";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -27,6 +28,7 @@ export default function RepartidoresPage() {
   const [resps, setResps] = useState<Responsible[]>([]);
   const [loading, setLoading] = useState(true);
   const [driverModal, setDriverModal] = useState<Driver | "new" | null>(null);
+  const [replayId, setReplayId] = useState<string | null>(null);
   const [respModal, setRespModal] = useState<Responsible | "new" | null>(null);
 
   const load = () => {
@@ -75,6 +77,7 @@ export default function RepartidoresPage() {
                       </p>
                     ) : null}
                   </div>
+                  <button onClick={() => setReplayId(d.id)} title="Ver recorrido (replay de un día)" style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "7px 11px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "transparent", color: "#2563eb", fontFamily: F, fontSize: "0.74rem", fontWeight: 700, cursor: "pointer" }}>▶ Recorrido</button>
                   <button onClick={() => setDriverModal(d)} title="Editar" style={{ width: 34, height: 34, display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", cursor: "pointer" }}><Pencil size={14} /></button>
                 </div>
               ))}
@@ -98,6 +101,14 @@ export default function RepartidoresPage() {
         </div>
       )}
 
+      {replayId && restaurantId && (
+        <ReplayRecorrido
+          restaurantId={restaurantId}
+          driverId={replayId}
+          day={new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())}
+          onClose={() => setReplayId(null)}
+        />
+      )}
       {driverModal && restaurantId && <DriverModal restaurantId={restaurantId} driver={driverModal === "new" ? null : driverModal} onClose={() => setDriverModal(null)} onSaved={() => { setDriverModal(null); load(); }} />}
       {respModal && restaurantId && <RespModal restaurantId={restaurantId} resp={respModal === "new" ? null : respModal} onClose={() => setRespModal(null)} onSaved={() => { setRespModal(null); load(); }} />}
     </div>

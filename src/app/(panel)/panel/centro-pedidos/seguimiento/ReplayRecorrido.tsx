@@ -32,25 +32,40 @@ function posAt(pings: Ping[], t: number): [number, number] | null {
 export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }: {
   restaurantId: string; driverId: string; day: string; onClose: () => void;
 }) {
+  const [dia, setDia] = useState(day);
   const [data, setData] = useState<Data | null | "err">(null);
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
+  const hoyYmd = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const mapRef = useRef<any>(null);
   const driverMk = useRef<any>(null);
   const trailMk = useRef<any>(null);
   const destMks = useRef<Record<string, any>>({});
   const [ready, setReady] = useState(false);
+  const [leaflet, setLeaflet] = useState(() => typeof window !== "undefined" && !!(window as any).L);
 
-  // Datos
+  // Carga Leaflet (CDN) si la página no lo trae (p.ej. desde Repartidores).
+  useEffect(() => {
+    if ((window as any).L) { setLeaflet(true); return; }
+    if (!document.getElementById("leaflet-css")) {
+      const css = document.createElement("link"); css.id = "leaflet-css"; css.rel = "stylesheet"; css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"; document.head.appendChild(css);
+    }
+    const prev = document.getElementById("leaflet-js") as HTMLScriptElement | null;
+    if (prev) { if ((window as any).L) setLeaflet(true); else prev.addEventListener("load", () => setLeaflet(true)); return; }
+    const js = document.createElement("script"); js.id = "leaflet-js"; js.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"; js.onload = () => setLeaflet(true); document.body.appendChild(js);
+  }, []);
+
+  // Datos (se re-piden al cambiar de día).
   useEffect(() => {
     let vivo = true;
-    fetch(`/api/panel/ecommerce/pos-orders/replay?restaurantId=${restaurantId}&driverId=${driverId}&day=${day}`, { cache: "no-store" })
+    setData(null); setPlaying(false);
+    fetch(`/api/panel/ecommerce/pos-orders/replay?restaurantId=${restaurantId}&driverId=${driverId}&day=${dia}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d: Data) => { if (vivo) setData(d); })
       .catch(() => vivo && setData("err"));
     return () => { vivo = false; };
-  }, [restaurantId, driverId, day]);
+  }, [restaurantId, driverId, dia]);
 
   // Ventana de tiempo [tMin, tMax] y pedidos entregados ordenados por entrega.
   const { tMin, tMax, entregas } = useMemo(() => {
@@ -68,10 +83,11 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
 
   // Mapa: init cuando hay datos y Leaflet.
   useEffect(() => {
-    if (!data || data === "err") return;
+    if (!data || data === "err" || !leaflet) return;
     const L = (window as any).L;
     if (!L) return;
-    if (mapRef.current) return;
+    // Reconstruye el mapa si ya había uno (cambio de día).
+    if (mapRef.current) { setReady(false); try { mapRef.current.remove(); } catch { /* noop */ } mapRef.current = null; driverMk.current = null; trailMk.current = null; destMks.current = {}; }
     const map = L.map("replay-map", { zoomControl: true, attributionControl: false });
     mapRef.current = map;
     const pts: [number, number][] = [];
@@ -100,7 +116,7 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
     setReady(true);
     return () => { try { map.remove(); } catch { /* noop */ } mapRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data]);
+  }, [data, leaflet]);
 
   // Al mover el cursor: repartidor, recorrido activo y estado de cada entrega.
   useEffect(() => {
@@ -152,7 +168,9 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", borderBottom: "1px solid var(--adm-card-border)" }}>
           <span style={{ fontFamily: F, fontSize: "1rem", fontWeight: 800, color: "var(--adm-text)" }}>▶ Recorrido del repartidor</span>
-          {data && data !== "err" && <span style={{ fontFamily: FB, fontSize: ".82rem", color: "var(--adm-text3)" }}>· {data.driver.name} · {day.split("-").reverse().join("/")}</span>}
+          {data && data !== "err" && <span style={{ fontFamily: FB, fontSize: ".82rem", color: "var(--adm-text3)" }}>· {data.driver.name}</span>}
+          <input type="date" value={dia} max={hoyYmd} onChange={(e) => e.target.value && setDia(e.target.value)} title="Elegir día"
+            style={{ marginLeft: 8, border: "1px solid var(--adm-card-border)", borderRadius: 8, padding: "5px 8px", background: "transparent", color: "var(--adm-text)", fontFamily: F, fontSize: ".78rem", fontWeight: 700 }} />
           <button onClick={onClose} style={{ marginLeft: "auto", width: 34, height: 34, borderRadius: 9, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", cursor: "pointer", display: "grid", placeItems: "center" }}><X size={17} /></button>
         </div>
 
