@@ -888,11 +888,11 @@ const CSS = `
 .v2-hdr{position:relative;display:flex;flex-direction:column;gap:4px;padding:10px 10px 6px}
 .v2-wsrow{display:flex;align-items:center;gap:4px}.v2-wsrow>.v2-ws{flex:1;min-width:0}
 .v2-side.col .v2-wsrow{flex-direction:column-reverse;gap:6px}
-/* Marca igual que en celular (dueño, dic 2026): logo 23px y «QuieroComer» en negrita oscura. */
-.v2-app{display:flex;align-items:center;gap:7px;min-height:36px;padding:2px 0 4px 6px}
-.v2-app b{font-size:16.5px;font-weight:800;letter-spacing:-.03em;color:var(--ink);white-space:nowrap}
-.v2-home{display:flex;align-items:center;gap:7px;flex:1;min-width:0;text-decoration:none}.v2-home:hover b{color:#3F3C37}
-.v2-app .v2-q{width:23px;height:23px;opacity:1}
+/* Marca sutil en escritorio (el dueño la prefiere así: no compite con el nombre del local). */
+.v2-app{display:flex;align-items:center;gap:6px;min-height:30px;padding:0 0 0 6px}
+.v2-app b{font-size:13px;font-weight:600;letter-spacing:0;color:#A39E94}
+.v2-home{display:flex;align-items:center;gap:6px;flex:1;min-width:0;text-decoration:none}.v2-home:hover b{color:#57534E}
+.v2-app .v2-q{width:16px;height:16px;opacity:.85}
 .v2-q{width:32px;height:32px;object-fit:contain;flex:none}
 .v2-bdot{width:8px;height:8px;border-radius:9px;flex:none;display:inline-block}
 .v2-tg{flex:none;color:var(--mute)!important;padding:7px;border-radius:8px;display:grid;place-items:center;opacity:0;transition:opacity .12s}
