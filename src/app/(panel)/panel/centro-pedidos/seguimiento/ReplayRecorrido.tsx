@@ -241,7 +241,7 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
                 <label style={{ display: "inline-flex", alignItems: "center", gap: 5, fontFamily: F, fontSize: ".78rem", fontWeight: 700, color: "var(--adm-text2)" }}>
                   <Gauge size={14} />
                   <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} style={{ border: "1px solid var(--adm-card-border)", borderRadius: 8, padding: "4px 6px", background: "transparent", color: "var(--adm-text)", fontFamily: F, fontWeight: 700 }}>
-                    {[1, 2, 4, 8].map((s) => <option key={s} value={s}>×{s}</option>)}
+                    {[0.5, 1, 2, 4, 8].map((s) => <option key={s} value={s}>×{s}</option>)}
                   </select>
                 </label>
               </div>
