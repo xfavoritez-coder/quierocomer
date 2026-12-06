@@ -83,11 +83,15 @@ export async function GET(req: NextRequest) {
     const amount = o.totalAmount || 0;
     if (amount <= 0 || (o.paidAmount || 0) < amount) continue; // solo pagados
     const rp = (o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload)) ? o.rawPayload as Record<string, any> : {};
-    // POS multimarca: pedido ruteado de OTRA marca → su venta/cobro es del local de
-    // origen, no de la caja de este local. Se excluye del arqueo.
-    if (rp?.brandOrigin) continue;
-    // Fecha de cobro: posPayment.at (cobrado en caja) o updatedAt (fallback).
-    const paidAtIso = rp?.posPayment?.at as string | undefined;
+    // POS multimarca: un pedido ruteado de OTRA marca (brandOrigin) se prepara y se
+    // COBRA en este punto de venta, así que su dinero está físicamente en ESTA caja
+    // → SÍ entra al arqueo. El cajero necesita cuadrar todo lo que llegó y se cobró
+    // acá (sea efectivo, tarjeta o pagado online). La atribución de la VENTA a la
+    // marca de origen vive en los REPORTES (pos-orders/report, reportes-v2), no en el
+    // arqueo. No hay doble conteo: el PosOrder ruteado solo existe en este board.
+    // Fecha de cobro: posPayment.at (cobrado en caja) o, para pedidos pagados online
+    // (web/ruteados), webPayment.at ≈ instante del pago; updatedAt como último fallback.
+    const paidAtIso = (rp?.posPayment?.at || rp?.webPayment?.at) as string | undefined;
     const paidDate = paidAtIso ? new Date(paidAtIso) : o.updatedAt;
     if (paidDate < start || paidDate > end) continue;
     const platform = platformLabel(o.vendorName);
