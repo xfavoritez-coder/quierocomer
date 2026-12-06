@@ -5,9 +5,10 @@
 // igual que Mi restaurante) y /api/billing/unsubscribe (desactivar). Pago de varias sucursales: /api/billing/group-pay.
 // Las URL de retorno de Flow NO se tocan: vuelven a /panel/suscripcion?upgraded=ok, que aquí se muestra como aviso.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Lock, RefreshCw, X, FileText, Receipt, Building2, MapPin, QrCode, MessageCircle, Gift, Bike, Route, UtensilsCrossed, Package, TrendingUp, Sparkles, Monitor, ShoppingBag, Users } from "lucide-react";
+import { Check, Lock, RefreshCw, X, FileText, Receipt, Building2, MapPin, Monitor, ShoppingBag } from "lucide-react";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import SuscripcionTodas from "./SuscripcionTodas";
+import { iconoMod } from "./iconos";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Field, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
 
@@ -28,10 +29,6 @@ const IVA = 0.19;
 const GRACE_DAYS = 7;
 const fecha = (s: string | null) => (s ? new Date(s).toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "—");
 const dias = (s: string | null) => (s ? Math.max(0, Math.ceil((+new Date(s) - Date.now()) / 864e5)) : 0);
-// Íconos de línea, en gris (ámbar si está activo): sin emojis de colores.
-const ICONO_NOMBRE: [RegExp, React.ComponentType<{ className?: string }>][] = [[/carta\s*qr|men[uú]\s*digital/i, QrCode], [/whats\s*app/i, MessageCircle], [/loyalty/i, Gift], [/apps?\s*(de\s*)?delivery/i, Bike], [/repartidor/i, Route], [/mesas/i, UtensilsCrossed], [/recuperaci/i, Users], [/boleta/i, FileText], [/inventario|bodega/i, Package], [/finanzas/i, TrendingUp]];
-const MOD_ID: Record<string, React.ComponentType<{ className?: string }>> = { "carta-qr": QrCode, "pedidos-wa": MessageCircle, loyalty: Gift, "apps-delivery": Bike, repartidores: Route, mesas: UtensilsCrossed, recuperacion: Users, boletas: FileText, inventario: Package, finanzas: TrendingUp };
-const iconoMod = (a: { id: string; name: string }) => { const I = MOD_ID[a.id] || ICONO_NOMBRE.find(([re]) => re.test(a.name))?.[1] || Sparkles; return <I />; };
 const CANCEL_MOTIVOS = ["Es muy caro", "No lo estoy usando", "Me cambio a otro sistema", "Cierro el local", "Otro"];
 
 /** Con «Todas las sucursales» (o una marca) se pagan varias juntas; con una, su plan y su pago. */

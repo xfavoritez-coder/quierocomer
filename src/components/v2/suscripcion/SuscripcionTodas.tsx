@@ -1,16 +1,20 @@
 "use client";
 // Mi suscripción con «Todas las sucursales» (o «Todas · marca»): pagar la mensualidad de varias sucursales
-// en un solo pago. Cada sucursal mantiene su plan y su período; el plan se cambia entrando a cada una.
+// en un solo pago. Cada sucursal mantiene su plan y su período. El plan y los módulos de cada una se pueden
+// cambiar aquí mismo (modal «Editar plan»): el cambio va al carrito y se aplica al confirmarse el pago.
 // La casilla de cada sucursal también recuerda si esta persona la paga (p. ej. una sucursal de un socio):
 // queda guardada y la próxima vez aparece igual. Servidor: /api/billing/group-pay.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Lock, X } from "lucide-react";
+import { Check, Lock, X, ShoppingCart } from "lucide-react";
+import { iconoMod } from "./iconos";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { guardarVista } from "@/components/v2/vistaSucursal";
 import { Box, Btn, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import CargaQC from "@/components/v2/CargaQC";
 
-type Fila = { id: string; nombre: string; estado: string; vence: string | null; mensual: number; plan: string[]; automatico: boolean; laPago: boolean };
+type Fila = { id: string; nombre: string; estado: string; vence: string | null; mensual: number; plan: string[]; itemIds: string[]; automatico: boolean; laPago: boolean };
+/** Cambio de plan de una sucursal que está en el carrito (aún no aplicado). */
+type Cambio = { itemIds: string[]; mensual: number; nombres: string[]; mas: string[]; menos: string[] };
 const fecha = (s: string | null) => (s ? new Date(s).toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "—");
 
 export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titulo: string }) {
@@ -22,25 +26,43 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
   const [pagando, setPagando] = useState(false);
   const [toast, setToastS] = useState<string | null>(null);
   const [aviso, setAviso] = useState<"ok" | null>(null);
+  const [cambios, setCambiosS] = useState<Record<string, Cambio>>({});
+  const [editar, setEditarS] = useState<string | null>(null);
   const flash = (t: string) => { setToastS(t); setTimeout(() => setToastS(null), 3000); };
   const idsKey = ids.join(",");
+  const CLAVE = `qc_carrito_grupo:${idsKey}`;
+  // El carrito se guarda en la pestaña (si recargas no se pierde). Se borra al pagar.
+  const setCambios = (c: Record<string, Cambio>) => { setCambiosS(c); try { if (Object.keys(c).length) sessionStorage.setItem(CLAVE, JSON.stringify(c)); else sessionStorage.removeItem(CLAVE); } catch {} };
+  // El modal de cada sucursal tiene su URL: ?sucursal=<id>
+  const setEditar = (id: string | null) => {
+    const u = new URL(window.location.href);
+    if (id) u.searchParams.set("sucursal", id); else u.searchParams.delete("sucursal");
+    window.history.replaceState(null, "", u.pathname + u.search); setEditarS(id);
+  };
 
   const cargar = useCallback(() => {
     setErr(false);
     fetch(`/api/billing/group-pay?ids=${encodeURIComponent(idsKey)}`).then((r) => r.json()).then((d) => {
       if (!Array.isArray(d.sucursales)) return setErr(true);
-      setFilas(d.sucursales);
-      setSel(Object.fromEntries((d.sucursales as Fila[]).map((f) => [f.id, pagable(f) && f.laPago])));
+      let guardado: Record<string, Cambio> = {};
+      try { guardado = JSON.parse(sessionStorage.getItem(CLAVE) || "{}"); } catch {}
+      const fs = d.sucursales as Fila[];
+      guardado = Object.fromEntries(Object.entries(guardado).filter(([id]) => fs.some((f) => f.id === id)));
+      setFilas(fs); setCambiosS(guardado);
+      setSel(Object.fromEntries(fs.map((f) => [f.id, pagable(f, guardado[f.id]) && (f.laPago || !!guardado[f.id])])));
     }).catch(() => setErr(true));
-  }, [idsKey]);
+  }, [idsKey, CLAVE]);
   useEffect(() => { cargar(); }, [cargar]);
   useEffect(() => {
     const s = new URLSearchParams(window.location.search);
-    if (s.get("pago") === "ok" || s.get("upgraded") === "ok") setAviso("ok");
+    if (s.get("pago") === "ok" || s.get("upgraded") === "ok") { setAviso("ok"); try { Object.keys(sessionStorage).filter((k) => k.startsWith("qc_carrito_grupo:")).forEach((k) => sessionStorage.removeItem(k)); } catch {} }
+    const su = s.get("sucursal"); if (su) setEditarS(su);
   }, []);
 
   const elegidas = useMemo(() => (filas || []).filter((f) => sel[f.id]), [filas, sel]);
-  const total = elegidas.reduce((s, f) => s + f.mensual, 0);
+  const monto = (f: Fila) => cambios[f.id]?.mensual ?? f.mensual;
+  const total = elegidas.reduce((s, f) => s + monto(f), 0);
+  const conCambios = Object.keys(cambios).length;
   const pendientes = elegidas.filter((f) => ["PAST_DUE", "UNPAID"].includes(f.estado)).length;
 
   // La casilla es también la preferencia «yo pago esta sucursal»: se recuerda.
@@ -57,7 +79,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
   const conAuto = (filas || []).filter((f) => f.automatico).length;
   const pagar = async () => {
     setPagando(true);
-    const res = await fetch("/api/billing/group-pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantIds: elegidas.map((f) => f.id) }) });
+    const res = await fetch("/api/billing/group-pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantIds: elegidas.map((f) => f.id), cambios: Object.fromEntries(elegidas.filter((f) => cambios[f.id]).map((f) => [f.id, cambios[f.id].itemIds])) }) });
     const d = await res.json().catch(() => ({}));
     if (res.ok && d.url) { window.location.href = d.url; return; }
     setPagando(false); setConfirmar(false); flash(d.error || "No pudimos crear el pago");
@@ -71,8 +93,8 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
         <div className="q-box st-hero">
           <div className="st-hl">
             {pendientes ? <Pill tone="warn">{pendientes} con pago pendiente</Pill> : <Pill tone="ok">Todo en orden</Pill>}
-            <h3>{elegidas.length ? `Pagas ${elegidas.length} de ${filas.length} sucursales juntas` : filas.some(pagable) ? "Elige qué sucursales pagas" : "No hay pagos por hacer aquí"}</h3>
-            <p>{filas.some(pagable) ? "Un solo pago y cada sucursal queda al día 30 días más. Marca abajo las que pagas tú: lo recordamos para la próxima vez." : "Estas sucursales no tienen plan con cobro, o se pagan solas con pago automático."}</p>
+            <h3>{elegidas.length ? `Pagas ${elegidas.length} de ${filas.length} sucursales juntas` : filas.some((f) => pagable(f, cambios[f.id])) ? "Elige qué sucursales pagas" : "No hay pagos por hacer aquí"}</h3>
+            <p>Un solo pago y cada sucursal queda al día 30 días más. Marca abajo las que pagas tú y toca «Editar plan y módulos» para sumar o quitar módulos: los cambios se van al carrito.</p>
           </div>
           {elegidas.length > 0 && <div className="st-hr">
             <b>{fmt(total)}</b>
@@ -88,30 +110,41 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
 
         <Box>
           {filas.map((f) => {
-            const ok = pagable(f);
-            const on = !!sel[f.id];
+            const c = cambios[f.id];
+            const ok = pagable(f, c);
+            const on = !!sel[f.id] && ok;
             return (
               <div key={f.id} className={`st-row${on ? "" : " off"}`}>
                 <button type="button" className={`st-ck${on ? " on" : ""}`} disabled={!ok} onClick={() => marcar(f)} aria-label={`${on ? "No pagar" : "Pagar"} ${f.nombre}`} aria-pressed={on}>{on && <Check />}</button>
-                <span className="st-nm"><b>{f.nombre}</b><small>{f.plan.length ? f.plan.slice(0, 3).join(" · ") + (f.plan.length > 3 ? ` · +${f.plan.length - 3}` : "") : "Sin plan"}</small></span>
+                <span className="st-nm"><b>{f.nombre}</b><small>{resumenPlan(c ? c.nombres : f.plan)}</small></span>
                 <span className="st-est">{estado(f)}</span>
-                <span className="st-mo">{f.estado === "EXEMPT" ? "Sin costo" : f.mensual > 0 ? <>{fmt(f.mensual)}<small>/mes con IVA</small></> : "—"}</span>
+                <span className="st-mo">{f.estado === "EXEMPT" ? "Sin costo" : c ? <>{fmt(c.mensual)}{c.mensual !== f.mensual && f.mensual > 0 && <s>{fmt(f.mensual)}</s>}<small>/mes con IVA</small></> : f.mensual > 0 ? <>{fmt(f.mensual)}<small>/mes con IVA</small></> : "—"}</span>
+                {c && <span className="st-cb"><ShoppingCart />{[...c.mas.map((x) => `+ ${x}`), ...c.menos.map((x) => `− ${x}`)].join(" · ") || "Plan cambiado"}<button type="button" className="st-lnk" onClick={() => { const n = { ...cambios }; delete n[f.id]; setCambios(n); setSel({ ...sel, [f.id]: pagable(f) && f.laPago }); }}>Quitar del carrito</button></span>}
                 <span className="st-ft">
-                  {f.automatico ? "✓ Pago automático activado. " : !ok ? "" : !on ? "No la incluyes en tu pago (por ejemplo, si la paga un socio). " : ""}
-                  <button type="button" className="st-lnk" onClick={() => verPlan(f.id)}>{f.mensual > 0 ? "Ver o cambiar su plan" : "Elegir su plan"}</button>
+                  {f.automatico && !c ? "✓ Pago automático activado. " : !ok ? "" : !on ? "No la incluyes en tu pago (por ejemplo, si la paga un socio). " : ""}
+                  {f.estado !== "EXEMPT" && <button type="button" className="st-ed" onClick={() => setEditar(f.id)}>{f.itemIds.length || c ? "Editar plan y módulos" : "Elegir su plan"}</button>}
+                  <button type="button" className="st-lnk st-ir" onClick={() => verPlan(f.id)}>Ir a la sucursal</button>
                 </span>
               </div>
             );
           })}
         </Box>
-        <p className="q-note">Para cambiar el plan o los módulos de una sucursal, entra a ella: ahí se suman los cambios a su carrito.</p>
+        <p className="q-note">Los cambios de plan se aplican cuando se confirma el pago: cada sucursal paga su mes con el plan nuevo y queda al día 30 días más.</p>
+        {conCambios > 0 && elegidas.length > 0 && <div className="st-cart">
+          <span className="st-ci"><ShoppingCart /></span>
+          <span className="st-ct"><b>{conCambios === 1 ? "1 sucursal con cambios" : `${conCambios} sucursales con cambios`}</b><small>Pagas {elegidas.length === 1 ? "1 sucursal" : `${elegidas.length} sucursales`} · {fmt(total)} con IVA</small></span>
+          <Btn kind="pri" className="st-btn" onClick={() => setConfirmar(true)}>Revisar y pagar</Btn>
+        </div>}
       </>)}
+      {editar && filas && (() => { const f = filas.find((x) => x.id === editar); return f ? <EditarSucursal f={f} cambio={cambios[f.id]} onClose={() => setEditar(null)}
+        onGuardado={() => { const n = { ...cambios }; delete n[f.id]; setCambios(n); setEditar(null); flash("Cambios guardados. Se aplican desde su próximo cobro"); cargar(); }}
+        onListo={(c) => { const n = { ...cambios }; if (c) n[f.id] = c; else delete n[f.id]; setCambios(n); if (c) setSel({ ...sel, [f.id]: true }); setEditar(null); if (c) flash("Agregado al carrito"); }} /> : null; })()}
 
       {confirmar && <div className="st-ov" onMouseDown={(e) => { if (e.target === e.currentTarget && !pagando) setConfirmar(false); }}>
         <div className="st-sh" role="dialog" aria-modal="true" aria-label="Confirmar pago">
           <h3>Pagar {elegidas.length === 1 ? "1 sucursal" : `${elegidas.length} sucursales`}</h3>
-          <p className="st-sub">Un solo pago. Cada sucursal suma 30 días a su plan.</p>
-          <div className="st-ls">{elegidas.map((f) => <div key={f.id}><span>{f.nombre}<small>{f.estado === "ACTIVE" && f.vence ? `Al día hasta el ${fecha(f.vence)}` : etiqueta(f.estado)}</small></span><b>{fmt(f.mensual)}</b></div>)}</div>
+          <p className="st-sub">Un solo pago. Cada sucursal suma 30 días a su plan{conCambios ? " y los cambios de plan se activan apenas se confirme" : ""}.</p>
+          <div className="st-ls">{elegidas.map((f) => <div key={f.id}><span>{f.nombre}<small>{cambios[f.id] ? `Plan nuevo: ${resumenPlan(cambios[f.id].nombres)}` : f.estado === "ACTIVE" && f.vence ? `Al día hasta el ${fecha(f.vence)}` : etiqueta(f.estado)}</small></span><b>{fmt(monto(f))}</b></div>)}</div>
           <div className="st-tt"><span>Total</span><b>{fmt(total)}</b></div>
           <Btn kind="pri" disabled={pagando} onClick={pagar} className="st-btn st-full">{pagando ? "Procesando…" : "Ir a pagar con Webpay"}</Btn>
           <Btn disabled={pagando} onClick={() => setConfirmar(false)} className="st-full">Volver</Btn>
@@ -123,8 +156,12 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
   );
 }
 
-/** Se puede pagar en grupo si tiene monto, no está exenta y no se cobra sola (evita cobrar dos veces). */
-function pagable(f: Fila) { return f.estado !== "EXEMPT" && f.mensual > 0 && !f.automatico; }
+/**
+ * Se puede pagar en grupo si tiene monto, no está exenta y no se cobra sola (evita cobrar dos veces).
+ * Con un cambio de plan en el carrito sí se puede (se paga el mes con el plan nuevo).
+ */
+function pagable(f: Fila, c?: Cambio) { return f.estado !== "EXEMPT" && (c ? c.mensual > 0 : f.mensual > 0 && !f.automatico); }
+const resumenPlan = (p: string[]) => (p.length ? p.slice(0, 3).join(" · ") + (p.length > 3 ? ` · +${p.length - 3}` : "") : "Sin plan");
 
 function etiqueta(e: string) {
   return ({ ACTIVE: "Al día", TRIALING: "En prueba", PAST_DUE: "Pago pendiente", UNPAID: "Vencida", CANCELED: "Cancelada" } as Record<string, string>)[e] || "Sin plan";
@@ -137,6 +174,107 @@ function estado(f: Fila) {
   if (f.estado === "ACTIVE") return <Pill tone="ok">Al día</Pill>;
   if (f.estado === "CANCELED") return <Pill>Cancelada</Pill>;
   return <Pill>Sin plan</Pill>;
+}
+
+type Item = { id: string; name: string; price: number; categoryId?: string; comingSoon?: boolean; features?: string[] };
+
+/**
+ * Modal de una sucursal: su punto de venta, su tienda online y sus módulos. No guarda nada solo:
+ * «Agregar al carrito» deja el cambio en el carrito del pago conjunto (se aplica al confirmarse el pago).
+ * Si el cambio baja el monto, también se puede «Guardar sin pagar» (el mismo guardado de siempre de su Mi suscripción).
+ */
+function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; cambio?: Cambio; onClose: () => void; onListo: (c: Cambio | null) => void; onGuardado: () => void }) {
+  const [cat, setCat] = useState<{ plans: Item[]; addons: Item[] } | null>(null);
+  const [err, setErr] = useState(false);
+  const [sel, setSel] = useState<string[]>(cambio?.itemIds ?? f.itemIds);
+  const [cotizado, setCotizado] = useState<{ key: string; valor: number } | null>(cambio ? { key: [...cambio.itemIds].sort().join(","), valor: cambio.mensual } : null);
+  const [guardando, setGuardando] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch(`/api/billing/subscription-data?restaurantId=${f.id}`).then((r) => r.json()).then((d) => { if (d?.catalog) setCat(d.catalog); else setErr(true); }).catch(() => setErr(true));
+  }, [f.id]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !guardando) onClose(); };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }, [onClose, guardando]);
+
+  const iguales = sel.length === f.itemIds.length && sel.every((x) => f.itemIds.includes(x));
+  // Precio con IVA según el servidor (respeta descuentos y precios especiales de la sucursal).
+  const selKey = [...sel].sort().join(",");
+  const mensual = iguales ? f.mensual : cotizado?.key === selKey ? cotizado.valor : null;
+  useEffect(() => {
+    if (iguales) return;
+    let vivo = true;
+    fetch("/api/billing/group-pay/cotizar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: f.id, itemIds: selKey ? selKey.split(",") : [] }) })
+      .then((r) => r.json()).then((d) => { if (vivo && typeof d.mensual === "number") setCotizado({ key: selKey, valor: d.mensual }); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [selKey, iguales, f.id]);
+
+  const pos = cat?.plans.filter((p) => !p.categoryId || p.categoryId === "__plans") || [];
+  const tienda = cat?.plans.filter((p) => p.categoryId === "tienda-online") || [];
+  const mods = cat?.addons || [];
+  const todos = [...pos, ...tienda, ...mods];
+  const nombre = (id: string) => todos.find((x) => x.id === id)?.name || id;
+  const elegirPlan = (grupo: Item[], id: string | null) => setSel((s) => [...s.filter((x) => !grupo.some((g) => g.id === x)), ...(id ? [id] : [])]);
+  const toggle = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+
+  const listo = () => {
+    if (iguales) return onListo(null);
+    if (mensual == null) return;
+    const orden = [...pos, ...tienda, ...mods].filter((x) => sel.includes(x.id));
+    onListo({ itemIds: sel, mensual, nombres: orden.map((x) => x.name), mas: sel.filter((x) => !f.itemIds.includes(x)).map(nombre), menos: f.itemIds.filter((x) => !sel.includes(x)).map(nombre) });
+  };
+  // Bajar el plan no necesita pago: se guarda igual que en Mi suscripción de la sucursal.
+  const puedeGuardar = !iguales && mensual != null && f.mensual > 0 && mensual <= f.mensual && f.estado === "ACTIVE";
+  const guardarSinPagar = async () => {
+    setGuardando(true); setMsg(null);
+    const items = sel.map((id) => { const p = cat!.plans.find((x) => x.id === id); return p ? { itemId: id, itemType: "plan", categoryId: p.categoryId === "tienda-online" ? "tienda-online" : "__plans" } : { itemId: id, itemType: "addon", categoryId: null }; });
+    const res = await fetch("/api/billing/subscription-pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: f.id, items }) });
+    const d = await res.json().catch(() => ({}));
+    if (res.ok && d.action === "pay" && d.url) { window.location.href = d.url; return; }
+    if (res.ok) return onGuardado();
+    setGuardando(false); setMsg(d.error || "No se pudo guardar");
+  };
+
+  const tarjetaPlan = (grupo: Item[], vacio: string) => {
+    const actual = grupo.find((g) => sel.includes(g.id))?.id ?? null;
+    return <div className="se-pl">
+      <button type="button" className={actual === null ? "on" : ""} onClick={() => elegirPlan(grupo, null)}><b>{vacio}</b><span>$0</span></button>
+      {grupo.map((g) => { const soon = g.comingSoon && !f.itemIds.includes(g.id); return (
+        <button type="button" key={g.id} disabled={soon} className={actual === g.id ? "on" : ""} onClick={() => elegirPlan(grupo, g.id)}>
+          <b>{g.name}{f.itemIds.includes(g.id) && <em>Actual</em>}</b><span>{soon ? "Próximamente" : <>{fmt(g.price)}<small> /mes + IVA</small></>}</span>
+        </button>); })}
+    </div>;
+  };
+
+  return (
+    <div className="st-ov" onMouseDown={(e) => { if (e.target === e.currentTarget && !guardando) onClose(); }}>
+      <div className="st-sh se" role="dialog" aria-modal="true" aria-label={`Plan de ${f.nombre}`}>
+        <div className="se-h"><div><small>Plan de la sucursal</small><h3>{f.nombre}</h3></div><button type="button" className="se-x" aria-label="Cerrar" onClick={onClose}><X /></button></div>
+        <div className="se-b">
+          {err ? <p className="q-note">No pudimos cargar los planes. Cierra e intenta de nuevo.</p> : !cat ? <CargaQC /> : <>
+            <h4>Punto de venta</h4>{tarjetaPlan(pos, "Sin POS")}
+            {tienda.length > 0 && <><h4>Tienda online</h4>{tarjetaPlan(tienda, "Sin tienda")}</>}
+            {mods.length > 0 && <><h4>Módulos</h4><div className="se-md">
+              {mods.map((m) => { const on = sel.includes(m.id); const soon = m.comingSoon && !f.itemIds.includes(m.id); return (
+                <button type="button" key={m.id} disabled={soon} className={on ? "on" : ""} onClick={() => toggle(m.id)} aria-pressed={on}>
+                  <span className="se-ic">{iconoMod(m)}</span>
+                  <span className="se-mn"><b>{m.name}</b><small>{soon ? "Próximamente" : `${fmt(m.price)} /mes + IVA`}</small></span>
+                  <span className={`st-ck${on ? " on" : ""}`}>{on && <Check />}</span>
+                </button>); })}
+            </div></>}
+          </>}
+        </div>
+        <div className="se-f">
+          <span className="se-tot">{iguales ? <><small>Sin cambios</small><b>{fmt(f.mensual)}<span> /mes</span></b></> : <><small>Nuevo mensual{f.mensual > 0 ? <> · antes <s>{fmt(f.mensual)}</s></> : null}</small><b>{mensual == null ? "…" : fmt(mensual)}<span> /mes con IVA</span></b></>}</span>
+          {msg && <span className="se-err">{msg}</span>}
+          {puedeGuardar && <Btn disabled={guardando} onClick={guardarSinPagar}>{guardando ? "Guardando…" : "Guardar sin pagar"}</Btn>}
+          <Btn kind="pri" disabled={guardando || (!iguales && mensual == null)} onClick={listo}>{iguales ? (cambio ? "Quitar del carrito" : "Listo") : cambio ? "Actualizar carrito" : "Agregar al carrito"}</Btn>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function Estilos() {
@@ -157,6 +295,33 @@ function Estilos() {
     .st-mo{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:96px}.st-mo small{display:block;font-weight:500;color:var(--ink3);font-size:12px}
     .st-row.off .st-nm,.st-row.off .st-mo{opacity:.55}
     .st-ft{grid-column:2/-1;font-size:12.5px;color:var(--ink3)}
+    .st-mo s{display:block;font-weight:500;color:var(--ink3);font-size:12px}
+    .st-cb{grid-column:2/-1;display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font-size:12.5px;color:#92400E;background:#FFF8E6;border-radius:9px;padding:6px 10px}.st-cb svg{width:14px;height:14px}
+    .st-ft{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+    .q .st-ed{border:1px solid #E7E5E0;background:#fff;border-radius:9px;padding:6px 11px;font:inherit;font-size:12.5px;font-weight:700;color:#44403C;cursor:pointer}.q .st-ed:hover{border-color:#FEAC01}
+    .st-ir{color:var(--ink3)!important;font-weight:500!important}
+    .st-cart{position:sticky;bottom:12px;z-index:20;margin-top:14px;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#fff;box-shadow:0 10px 30px rgba(41,37,36,.16),0 0 0 1px #EDEBE6}
+    .st-ci{width:36px;height:36px;border-radius:10px;background:#FFF4D6;color:#B45309;display:grid;place-items:center;flex:none}.st-ci svg{width:18px;height:18px}
+    .st-ct{flex:1;min-width:0}.st-ct b{display:block;font-size:14px}.st-ct small{color:var(--ink3);font-size:12.5px}
+    .st-sh.se{width:min(760px,100%);padding:0;display:flex;flex-direction:column;overflow:hidden}
+    .se-h{display:flex;justify-content:space-between;gap:12px;padding:18px 20px 10px}.se-h small{color:var(--ink3);font-size:12px}.se-h h3{margin:2px 0 0}
+    .q .se-x{background:none;border:0;cursor:pointer;color:var(--ink3);padding:4px}.se-x svg{width:20px;height:20px}
+    .se-b{padding:0 20px 16px;overflow-y:auto;flex:1}.se-b h4{margin:16px 0 8px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:600}
+    .se-pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+    .q .se-pl button,.q .se-md button{border:1.5px solid #E7E5E0;background:#fff;border-radius:12px;padding:10px 12px;text-align:left;font:inherit;cursor:pointer;color:inherit}
+    .se-pl button b{display:flex;align-items:center;gap:6px;font-size:13.5px}.se-pl button em{font-style:normal;font-size:10.5px;font-weight:700;color:#15803D;background:#ECFDF3;border-radius:6px;padding:1px 6px}
+    .se-pl button span{display:block;margin-top:3px;font-size:13px;font-weight:700}.se-pl button small{font-weight:500;color:var(--ink3);font-size:11.5px}
+    .q .se-pl button.on,.q .se-md button.on{border-color:#FEAC01;background:#FFFBF0}
+    .q .se-pl button:disabled,.q .se-md button:disabled{opacity:.5;cursor:default}
+    .se-md{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+    .q .se-md button{display:flex;align-items:center;gap:10px}
+    .se-ic{width:32px;height:32px;border-radius:9px;background:#F5F4F1;color:#78716C;display:grid;place-items:center;flex:none}.se-ic svg{width:16px;height:16px}
+    .se-md button.on .se-ic{background:#FFF4D6;color:#B45309}
+    .se-mn{flex:1;min-width:0}.se-mn b{display:block;font-size:13.5px}.se-mn small{color:var(--ink3);font-size:12px}
+    .se-md .st-ck{flex:none;cursor:pointer}
+    .se-f{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:14px 20px;border-top:1px solid #EDEBE6;background:#FAF9F7}
+    .se-tot{margin-right:auto}.se-tot small{display:block;color:var(--ink3);font-size:12px}.se-tot b{font-size:20px;font-variant-numeric:tabular-nums}.se-tot b span{font-size:12.5px;font-weight:500;color:var(--ink3)}
+    .se-err{width:100%;color:#B91C1C;font-size:12.5px;font-weight:600}
     .st-ov{position:fixed;inset:0;z-index:1300;background:rgba(41,37,36,.42);display:grid;place-items:center;padding:16px}
     .st-sh{width:min(460px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:20px;padding:22px;box-shadow:0 30px 80px rgba(41,37,36,.28)}
     .st-sh h3{margin:0 0 2px;font-size:19px;letter-spacing:-.015em}.st-sub{margin:0 0 12px;color:var(--ink3);font-size:13.5px}
@@ -165,6 +330,8 @@ function Estilos() {
     .st-full{width:100%;justify-content:center;margin-top:8px}
     @media(max-width:640px){.st-hero{flex-direction:column;align-items:stretch;padding:18px}.st-hr{align-items:stretch;text-align:left}.st-hr>b{font-size:26px}
       .st-row{grid-template-columns:auto minmax(0,1fr) auto;padding:13px 14px}.st-est{grid-column:2;grid-row:2}.st-mo{grid-column:3;grid-row:1/3}.st-ft{grid-column:2/-1}
-      .st-ov{align-items:end;padding:0}.st-sh{border-radius:20px 20px 0 0}}
+      .st-ov{align-items:end;padding:0}.st-sh{border-radius:20px 20px 0 0}
+      .st-sh.se{max-height:94vh}.se-md{grid-template-columns:1fr}.se-pl{grid-template-columns:1fr 1fr}.se-f .q-btn,.se-f button{flex:1;justify-content:center}.se-tot{flex-basis:100%}
+      .st-cart{bottom:8px}.st-ct small{display:none}}
   `}</style>;
 }

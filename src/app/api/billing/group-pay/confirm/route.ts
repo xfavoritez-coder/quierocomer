@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { flowPost } from "@/lib/billing/flow";
+import { type ItemSel, aplicarItems } from "@/lib/billing/grupo-items";
 
 const DIA = 24 * 60 * 60 * 1000;
 
@@ -31,9 +32,11 @@ export async function POST(req: NextRequest) {
 
     const now = new Date();
     for (const p of pendientes) {
-      const d = p.details as { amountNet?: number; amountGross?: number; sucursales?: number; commerceOrder?: string };
+      const d = p.details as { amountNet?: number; amountGross?: number; sucursales?: number; commerceOrder?: string; items?: ItemSel[] };
       const r = await prisma.restaurant.findUnique({ where: { id: p.restaurantId }, select: { subscriptionStatus: true, currentPeriodEnd: true } });
       if (!r) continue;
+      // Si en el pago se cambió el plan de esta sucursal, se aplica ahora que está pagado.
+      if (Array.isArray(d.items)) await aplicarItems(p.restaurantId, d.items);
       const fin = r.currentPeriodEnd ? new Date(r.currentPeriodEnd) : null;
       const base = r.subscriptionStatus === "ACTIVE" && fin && fin > now ? fin : now;
       const periodEnd = new Date(base.getTime() + 30 * DIA);
