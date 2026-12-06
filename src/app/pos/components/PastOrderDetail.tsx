@@ -292,6 +292,9 @@ export default function PastOrderDetail({
   const [refundAmount, setRefundAmount] = useState('')
   const [refundBusy, setRefundBusy] = useState(false)
   const [refundMsg, setRefundMsg] = useState<string | null>(null)
+  // Confirmación de seguridad del reembolso: hay que escribir REEMBOLSO antes de ejecutar.
+  const [confirmRefund, setConfirmRefund] = useState<null | { amount?: number }>(null)
+  const [confirmWord, setConfirmWord] = useState('')
   useEffect(() => {
     if (!paid) { setRefundInfo(null); return }
     let alive = true
@@ -878,13 +881,13 @@ export default function PastOrderDetail({
                   <span style={{ fontSize: 12, color: 'var(--ink-3)', lineHeight: 1.4 }}>
                     Pedido anulado. Se pagó con Webpay ({clp(refundInfo.total)}). ¿Reembolsar el dinero al cliente por Transbank?
                   </span>
-                  <button onClick={() => doRefund()} disabled={refundBusy} style={{ width: '100%', padding: '11px 14px', borderRadius: 10, border: 'none', background: '#8b5cf6', color: 'white', cursor: refundBusy ? 'default' : 'pointer', fontFamily: 'var(--sans)', fontSize: 14, fontWeight: 800, opacity: refundBusy ? 0.6 : 1 }}>
+                  <button onClick={() => { setConfirmWord(''); setConfirmRefund({}) }} disabled={refundBusy} style={{ width: '100%', padding: '11px 14px', borderRadius: 10, border: 'none', background: '#8b5cf6', color: 'white', cursor: refundBusy ? 'default' : 'pointer', fontFamily: 'var(--sans)', fontSize: 14, fontWeight: 800, opacity: refundBusy ? 0.6 : 1 }}>
                     {refundBusy ? 'Reembolsando…' : `Reembolso total (${clp(refundInfo.total)})`}
                   </button>
                   {refundInfo.allowsPartial ? (
                     <div style={{ display: 'flex', gap: 6 }}>
                       <input value={refundAmount} onChange={e => setRefundAmount(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder="Monto parcial" style={{ ...ncInp, flex: 1 }} />
-                      <button onClick={() => doRefund(Math.round(Number(refundAmount) || 0))} disabled={refundBusy || !refundAmount} style={{ flexShrink: 0, padding: '8px 14px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', cursor: (refundBusy || !refundAmount) ? 'default' : 'pointer', fontWeight: 700, fontSize: 13, opacity: (refundBusy || !refundAmount) ? 0.5 : 1 }}>Parcial</button>
+                      <button onClick={() => { const a = Math.round(Number(refundAmount) || 0); if (!(a > 0) || a > refundInfo.total) { setRefundMsg('⚠️ Monto inválido'); return } setConfirmWord(''); setConfirmRefund({ amount: a }) }} disabled={refundBusy || !refundAmount} style={{ flexShrink: 0, padding: '8px 14px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', cursor: (refundBusy || !refundAmount) ? 'default' : 'pointer', fontWeight: 700, fontSize: 13, opacity: (refundBusy || !refundAmount) ? 0.5 : 1 }}>Parcial</button>
                     </div>
                   ) : (
                     <span style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4 }}>Pago con débito/prepago: Transbank solo permite devolución total.</span>
@@ -894,6 +897,28 @@ export default function PastOrderDetail({
               {refundMsg && (
                 <span style={{ fontSize: 12, fontWeight: 600, textAlign: 'center', color: refundMsg.startsWith('✓') ? 'var(--jade)' : '#ef4444' }}>{refundMsg}</span>
               )}
+              {confirmRefund && (() => {
+                const amt = confirmRefund.amount ?? refundInfo.total
+                const ok = confirmWord.trim().toUpperCase() === 'REEMBOLSO'
+                return (
+                  <div onClick={() => { if (!refundBusy) setConfirmRefund(null) }} style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+                    <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 400, background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 16, padding: 22, boxShadow: '0 24px 60px rgba(0,0,0,0.28)' }}>
+                      <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink)', margin: '0 0 8px' }}>Confirmar devolución {confirmRefund.amount != null && confirmRefund.amount < refundInfo.total ? 'parcial' : 'total'}</h3>
+                      <p style={{ fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.5, margin: '0 0 14px' }}>
+                        Se devolverán <b style={{ color: 'var(--ink)' }}>{clp(amt)}</b> al cliente por Transbank (Webpay). Esta acción es <b>inmediata e irreversible</b>.
+                      </p>
+                      <label style={{ display: 'block', fontSize: 12, color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>Para confirmar, escribe <b style={{ color: 'var(--ink)' }}>REEMBOLSO</b>:</label>
+                      <input autoFocus value={confirmWord} onChange={e => setConfirmWord(e.target.value)} placeholder="REEMBOLSO" style={{ ...ncInp, width: '100%', marginBottom: 14, textTransform: 'uppercase' }} />
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button onClick={() => setConfirmRefund(null)} disabled={refundBusy} style={{ flex: 1, padding: '10px', borderRadius: 10, border: '1px solid var(--line)', background: 'transparent', color: 'var(--ink-2)', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>Cancelar</button>
+                        <button onClick={() => { const a = confirmRefund.amount; setConfirmRefund(null); doRefund(a) }} disabled={!ok || refundBusy} style={{ flex: 2, padding: '10px', borderRadius: 10, border: 'none', background: ok ? '#8b5cf6' : 'var(--line)', color: ok ? 'white' : 'var(--ink-3)', cursor: ok && !refundBusy ? 'pointer' : 'not-allowed', fontWeight: 800, fontSize: 13 }}>
+                          {refundBusy ? 'Reembolsando…' : `Reembolsar ${clp(amt)}`}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })()}
             </div>
           )
         })()}
