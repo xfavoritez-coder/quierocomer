@@ -413,7 +413,7 @@ function PorSucursal({ filas, nombres, iconos, corto, vs, cargando, compacto }: 
           const d = x.antes != null ? pct(x.ventas, x.antes) : null;
           return (
             <div key={x.id}>
-              <span className="q-suc-n"><b>{iconos[x.id] && <IconoMarca {...iconos[x.id]} />}{nombres[x.id] || "Sucursal"}</b><small>{x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}{x.pedidos > 0 ? ` · ticket promedio ${fmt(Math.round(x.ventas / x.pedidos))}` : ""}</small></span>
+              <span className="q-suc-n"><b>{iconos[x.id] && <IconoMarca {...iconos[x.id]} />}{nombres[x.id] || "Sucursal"}</b><small>{x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}{x.pedidos > 0 ? ` · ${fmt(Math.round(x.ventas / x.pedidos))} ticket promedio` : ""}</small></span>
               <span className="q-tr"><i style={{ width: `${(x.ventas / m) * 100}%` }} /></span>
               <span className="q-suc-v"><b>{fmt(x.ventas)}</b>{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : null}</span>
             </div>
