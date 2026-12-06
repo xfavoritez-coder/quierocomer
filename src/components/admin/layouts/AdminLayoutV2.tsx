@@ -343,7 +343,10 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const [mob, setMob] = useState(false);
-  useEffect(() => { setMob(false); }, [pathname]);
+  // El shell tiene altura fija y el scroll vive en .v2-content (no en el <body>), así que
+  // al navegar hay que volver arriba a mano (el reset automático del navegador no aplica).
+  const contentRef = useRef<HTMLElement>(null);
+  useEffect(() => { setMob(false); contentRef.current?.scrollTo({ top: 0 }); }, [pathname]);
 
   // Punto de venta dentro de la app: ocupa todo el alto, sin la barra de arriba (el POS trae la suya).
   // «Pantalla completa» del POS esconde el menú. El POS avisa sus pedidos activos (contador ámbar del
@@ -826,7 +829,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
           </div>
         </header>
         <LogoLocalCtx.Provider value={logoMenu}>
-        <main className="v2-content">
+        <main className="v2-content" ref={contentRef}>
           <VistaSucursalProvider value={vista}>
             {porSucursal ? (
               // Vista «Todas»: esta sección es de una sucursal. Se elige aquí (o arriba en el menú).
@@ -886,7 +889,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
 
 const CSS = `
 .v2{--amber:#FEAC01;--amber-press:#EE9C00;--amber-ink:#A86E00;--amber-tint:#FFF1D1;--amber-tint2:#FFF8E8;--bg:#F5F4F1;--side:#fff;--line:#ECEAE5;--hover:#F4F3F0;--ink:#17160F;--ink2:#4C4A44;--ink3:#6B675F;--mute:#9a968d;--dark:#57534E;
- display:flex;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink);font-family:Inter,var(--font-body),system-ui,sans-serif;font-size:14px}
+ display:flex;height:100vh;height:100dvh;overflow:hidden;background:var(--bg);color:var(--ink);font-family:Inter,var(--font-body),system-ui,sans-serif;font-size:14px}
 .v2 button:where(:not(.pos-embed *)){font:inherit;background:none;border:0;cursor:pointer;color:inherit}
 .v2 a:where(:not(.pos-embed *)){color:inherit;text-decoration:none}
 .v2 .i{width:17px;height:17px;flex:none}
@@ -1021,8 +1024,8 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-popi span.v2-logo{flex:none}.v2-popi span>small{margin-top:1px}
 .v2-popi .ck{width:15px;height:15px;color:#B9740A}.v2-popi .i{width:16px;height:16px;color:var(--ink3)}
 .v2-red{color:#B91C1C!important}.v2-red .i{color:#B91C1C!important}
-.v2-main{flex:1;min-width:0;display:flex;flex-direction:column}
-.v2-top{position:sticky;top:0;z-index:30;height:53px;display:flex;align-items:center;gap:10px;padding:0 20px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.v2-main{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.v2-top{position:sticky;top:0;z-index:30;height:53px;flex:none;display:flex;align-items:center;gap:10px;padding:0 20px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .v2-burger{display:none}.v2-brand{display:none}
 .qc-mbtn{align-items:center;justify-content:center;width:40px;height:40px;padding:0!important;margin-left:-4px;border-radius:12px!important;background:#F2F1EE!important;border:0!important;cursor:pointer;transition:background .15s;flex:none}
 .qc-mbtn:active{background:#E8E6E1!important}
@@ -1032,7 +1035,7 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .qc-mn::before,.qc-mn::after{content:"";width:20px;height:2.2px;border-radius:2px;background:#4C4A44}.qc-mn::after{width:13px}
 .v2-crumb{display:flex;align-items:center;gap:4px;font-size:14.5px;color:var(--ink2);min-width:0;white-space:nowrap;overflow:hidden}
 .v2-crumb b{font-weight:700;color:var(--ink)}.v2-crumb span{font-weight:700;color:var(--ink)}.v2-crumb .i{width:14px;height:14px;color:var(--mute)}
-.v2-content{flex:1;padding:24px 28px 48px;max-width:1240px;width:100%}
+.v2-content{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:24px 28px 48px;max-width:1240px;width:100%}
 .v2-scrim{position:fixed;inset:0;background:rgba(23,22,15,.35);z-index:39}
 .v2-ov{position:fixed;inset:0;background:rgba(23,22,15,.32);z-index:100;display:flex;justify-content:center;padding-top:12vh}
 .v2-cmd{width:min(560px,92vw);background:#fff;border-radius:14px;box-shadow:0 24px 60px rgba(23,22,15,.25);overflow:hidden;align-self:flex-start}
@@ -1073,10 +1076,6 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
  .v2-side.mob .v2-app{display:none}
  .v2-crumb{display:none}
  .v2{--v2-th:53px}.v2-top{display:flex}.v2-pie,.v2-tg-f{display:none!important}.v2-hdr{padding-top:10px}
- /* Shell de altura fija en celular/tablet: el <body> NO scrollea; solo scrollea .v2-content. Evita que el tope quede escondido tras la barra del navegador en iOS Chrome al volver arriba. */
- .v2{height:100dvh;overflow:hidden}
- .v2-main{height:100dvh;min-height:0;overflow:hidden}
- .v2-top{flex:none}
  .v2-brand{display:flex;align-items:center;gap:7px;min-width:0;text-decoration:none;color:inherit}
  .v2-brand img{width:19px;height:19px;object-fit:contain;flex:none}
  /* Marca discreta: no debe competir con el título de cada sección. */
@@ -1084,6 +1083,6 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
  /* Nombre del local al lado de la marca, sutil (gris, más chico, separado por una rayita). */
  .v2-brand-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;color:#9a968d;padding-left:8px;margin-left:1px;border-left:1.5px solid #E2DFD9;line-height:16px}
  .v2-top{padding:0 16px;gap:10px}
- .v2-content{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:18px 16px 40px}
+ .v2-content{padding:18px 16px 40px}
 }
 `;
