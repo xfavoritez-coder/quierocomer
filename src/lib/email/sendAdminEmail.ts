@@ -243,6 +243,39 @@ export function orderAcceptedEmailHtml(opts: {
   `, opts);
 }
 
+// ─── Order cancelled + refunded (after-hours) email ──────────────────
+// Pedido anulado automáticamente porque el pago se confirmó con la tienda ya
+// cerrada; el dinero se reembolsó íntegro a la tarjeta del cliente.
+export function orderCancelledRefundEmailHtml(opts: {
+  customerName: string;
+  restaurantName: string;
+  total: number;
+  orderNumber: string;
+  logoUrl?: string | null;
+  primaryColor?: string | null;
+}): string {
+  const firstName = (opts.customerName || "").trim().split(" ")[0] || "";
+  const hola = firstName ? `Hola ${firstName}, ` : "";
+  return wrapBranded(`
+  <tr><td style="padding-bottom:20px;text-align:center;">
+    <div style="font-size:44px;line-height:1;margin-bottom:10px;">💳</div>
+    <h1 style="font-size:22px;font-weight:800;color:#111;margin:0 0 6px;">Pedido anulado y reembolsado</h1>
+    <p style="font-size:14px;color:#777;margin:0;">Pedido #${opts.orderNumber}</p>
+  </td></tr>
+  <tr><td style="padding-bottom:16px;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f9f9f9;border-radius:10px;">
+      <tr><td style="padding:16px 18px;">
+        <div style="font-size:15px;color:#333;line-height:1.6;">${hola}lamentamos informarte que tu pedido en <strong>${opts.restaurantName}</strong> no pudo tomarse porque se recibió una vez cerrado el local, así que lo anulamos automáticamente.</div>
+        <div style="font-size:15px;color:#333;line-height:1.6;margin-top:10px;">Ya reembolsamos el total de <strong>$${opts.total.toLocaleString("es-CL")}</strong> a la misma tarjeta con la que pagaste. El dinero puede tardar unos días hábiles en reflejarse, según tu banco.</div>
+      </td></tr>
+    </table>
+  </td></tr>
+  <tr><td style="font-size:13px;color:#aaa;text-align:center;padding-bottom:4px;">
+    Te esperamos dentro del horario de atención. ¡Gracias por tu comprensión!
+  </td></tr>
+  `, opts);
+}
+
 // ─── Email templates ──────────────────────────────────────────────────
 
 export function resetPasswordEmailHtml(name: string, resetLink: string, restaurantName?: string): string {

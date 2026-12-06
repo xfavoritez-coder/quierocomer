@@ -6,6 +6,7 @@ import { dispatchOrderToPos } from "@/lib/ecommerce/pos";
 import { mirrorOnlineOrderToCentro } from "@/lib/ecommerce/centroMirror";
 import { registerCouponUse } from "@/lib/ecommerce/couponUse";
 import { sendOrderStatusEmail } from "@/lib/ecommerce/orderEmails";
+import { autoCancelIfAfterHours } from "@/lib/ecommerce/autoCancelAfterHours";
 import { notifyNewEcommerceOrder } from "@/lib/ecommerce/notifyOrder";
 import { parseStoreConfig, storeBasePath } from "@/lib/ecommerce/store-config";
 import { fireMetaPurchase } from "@/lib/meta/capi";
@@ -110,6 +111,10 @@ async function handle(req: NextRequest) {
     });
     const dispatchNow = !order.scheduledFor || order.scheduledReleasedAt;
     after(async () => {
+      // Anulación automática fuera de horario: si el local la activó y la tienda está
+      // cerrada, se reembolsa + anula + avisa al cliente aquí y se SALTA todo lo demás
+      // (sin cupón consumido, sin Purchase a Meta, sin correo de confirmación ni despacho).
+      if (dispatchNow && await autoCancelIfAfterHours(order.id)) return;
       try { await registerCouponUse(order); } catch (e) { console.error("[webpay-return/after] cupon:", e); }
       fireMetaPurchase(order.id, req).catch(() => {}); // venta pagada → Purchase a Meta (CAPI)
       sendOrderStatusEmail(order.id, "ACCEPTED").catch(() => {});

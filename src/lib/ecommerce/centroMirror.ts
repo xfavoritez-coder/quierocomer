@@ -26,8 +26,17 @@ interface StoredItem {
 }
 
 /** Espeja un OnlineOrder (ecommerce/manual) al Centro de pedidos como PosOrder,
- *  solo si el local NO está en modo POS. Idempotente por externalId "oo-<id>". */
-export async function mirrorOnlineOrderToCentro(orderId: string, channel: "web" | "manual", opts?: { force?: boolean }): Promise<void> {
+ *  solo si el local NO está en modo POS. Idempotente por externalId "oo-<id>".
+ *  `canceled`: crea el PosOrder YA anulado (posStatus "canceled" + rawPayload.posCancel),
+ *  para que el pedido solo aparezca en el HISTORIAL (nunca en el board activo). Lo usa la
+ *  anulación automática por pedido fuera de horario; implica force (se espeja aunque el
+ *  local use Toteat, porque el pedido NO se envía a Toteat: solo queda el registro). */
+export async function mirrorOnlineOrderToCentro(
+  orderId: string,
+  channel: "web" | "manual",
+  opts?: { force?: boolean; canceled?: { reason: string; byName?: string } },
+): Promise<void> {
+  const canceled = opts?.canceled ?? null;
   const order = await prisma.onlineOrder.findUnique({
     where: { id: orderId },
     include: { restaurant: { select: { name: true, logoUrl: true, ownerId: true, centroPedidosConfig: true, ecommerceConfig: true, ecommerceStoreConfig: true } } },
@@ -36,7 +45,7 @@ export async function mirrorOnlineOrderToCentro(orderId: string, channel: "web" 
 
   // force=true: espejar SIEMPRE (pedido tomado en el POS nativo, que reemplaza a
   // Toteat; no se envía a Toteat, así que el PosOrder debe crearse acá).
-  if (!opts?.force) {
+  if (!opts?.force && !canceled) {
     const posMode = effectivePosMode(
       parseCentroPedidosConfig(order.restaurant.centroPedidosConfig),
       parseEcommerceConfig(order.restaurant.ecommerceConfig),
@@ -126,7 +135,7 @@ export async function mirrorOnlineOrderToCentro(orderId: string, channel: "web" 
         restaurantId,
         externalId,
         provider: "ecommerce",
-        posStatus: "new",
+        posStatus: canceled ? "canceled" : "new",
         opsStage: "preparing",
         saleType: isDineIn ? "dine-in" : isDelivery ? "delivery" : "pickup",
         isDelivery,
@@ -145,6 +154,9 @@ export async function mirrorOnlineOrderToCentro(orderId: string, channel: "web" 
           ...(isDineIn && (covers || garzon) ? { mesa: { ...(covers ? { covers } : {}), ...(garzon ? { garzon } : {}) } } : {}),
           // Marca de origen (si el pedido se preparó en el POS de otro local): pill en el board.
           ...(brandOrigin ? { brandOrigin } : {}),
+          // Anulación automática (pedido fuera de horario): queda registrado como anulado
+          // para que el detalle del POS muestre "Anulado por ..." y el motivo.
+          ...(canceled ? { posCancel: { reason: canceled.reason, at: new Date().toISOString(), auto: true, ...(canceled.byName ? { byName: canceled.byName } : {}) } } : {}),
         } as object),
         deliveryFee: order.deliveryFee || 0,
         discountAmount: order.discount || 0,
@@ -160,6 +172,9 @@ export async function mirrorOnlineOrderToCentro(orderId: string, channel: "web" 
       },
       select: { id: true },
     });
+    // Pedido anulado automáticamente (fuera de horario): solo queda el registro en el
+    // historial. No se avisa al board, no se descuenta bodega ni se emite boleta.
+    if (canceled) return;
     void notifyNewPosOrder({ restaurantId, id: created.id, customerName: order.customerName || "", total: order.total || 0, isDelivery }).catch(() => {});
     // Bodega: descuenta los insumos de la receta (en segundo plano; nunca bloquea el pedido).
     programarDescuentoVenta(created.id);

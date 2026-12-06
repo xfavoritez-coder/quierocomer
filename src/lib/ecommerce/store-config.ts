@@ -26,6 +26,7 @@ export interface EcommerceStoreConfig {
   waitTimeDriver: string; // tiempo estimado para el repartidor (ej: "15-20"); se incluye en el JSON de pedidos
   scheduledOrdersEnabled: boolean; // permitir que el cliente programe pedidos para más tarde
   scheduleMaxDaysAhead: number; // hasta cuántos días hacia adelante se puede programar (0 = solo hoy, 1 = hasta mañana, N = N días)
+  autoCancelAfterHours: boolean; // anular + reembolsar automáticamente (solo Webpay) un pedido cuyo pago se confirma con la tienda ya CERRADA (según el horario semanal). El cliente recibe un correo de anulación y reembolso; el pedido solo aparece en el historial del POS.
   showTableMenu: boolean; // mostrar "Carta mesa" en el menú del storefront (link a /qr/<slug>)
   posRetryEnabled: boolean; // reintentar automáticamente el envío al POS (Toteat) si falla (p. ej. caja cerrada)
   duplicateGuardMinutes: number; // candado anti-doble-pedido: bloquea un pedido idéntico del mismo cliente dentro de N min (0 = desactivado)
@@ -217,6 +218,7 @@ export function parseStoreConfig(raw: unknown, fb: Fallback = {}): EcommerceStor
     waitTimeDriver: typeof o.waitTimeDriver === "string" ? o.waitTimeDriver : "",
     scheduledOrdersEnabled: o.scheduledOrdersEnabled === true,
     scheduleMaxDaysAhead: nonNegInt(o.scheduleMaxDaysAhead, 0),
+    autoCancelAfterHours: o.autoCancelAfterHours === true, // OFF por defecto (mueve dinero real)
     showTableMenu: o.showTableMenu === true,
     posRetryEnabled: o.posRetryEnabled === true,
     duplicateGuardMinutes: nonNegInt(o.duplicateGuardMinutes, 0), // OFF por defecto (0); el local lo activa (ej. 10 min) desde Config → Pedidos

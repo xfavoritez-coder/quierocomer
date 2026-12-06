@@ -765,6 +765,19 @@ export default function EcommerceConfiguracionPage() {
 
           {tab === "pedidos" && (
           <section style={card}>
+            <SectionTitle icon={Clock} title="Anular pedidos fuera de horario" sub="Si un pago con Webpay se confirma cuando el local ya está cerrado (según tu horario), el pedido se anula automáticamente y se le reembolsa el total al cliente a su tarjeta. El cliente recibe un correo avisando, y el pedido solo aparece en el historial del POS marcado como anulado y reembolsado." />
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
+              <div style={{ maxWidth: 380 }}>
+                <p style={{ fontFamily: F, fontSize: "0.85rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>Anular y reembolsar automáticamente</p>
+                <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "1px 0 0" }}>Solo aplica a pagos con Webpay y requiere tener configurado tu horario de atención. Si el reembolso no se puede hacer, el pedido sigue el flujo normal para que lo resuelvas a mano.</p>
+              </div>
+              <Toggle on={cfg.autoCancelAfterHours} onClick={() => patch({ autoCancelAfterHours: !cfg.autoCancelAfterHours })} />
+            </div>
+          </section>
+          )}
+
+          {tab === "pedidos" && (
+          <section style={card}>
             <SectionTitle icon={StickyNote} title="Notas del cliente" sub="Campo opcional en el checkout para instrucciones (ej: sin cebolla)." />
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
               <span style={{ fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text2)" }}>Recibir notas del cliente</span>
