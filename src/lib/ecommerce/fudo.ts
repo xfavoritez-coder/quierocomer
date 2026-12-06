@@ -18,8 +18,10 @@
 //  Dish→product.id en la carta (análogo al toteat_code). Ver TODOs.
 // ═══════════════════════════════════════════════════════════
 import crypto from "crypto";
+import { prisma } from "@/lib/prisma";
 import { FUDO_DEFAULT_API_URL, type FudoPosCreds } from "@/lib/ecommerce/config";
 import type { PosOrder } from "@/lib/ecommerce/toteat";
+import { syncOnlineOrderFromPos, STAGE_TO_STATUS } from "@/lib/ecommerce/syncOnlineFromPos";
 
 // ── Tipos de ítem (propios de Fudo) ──────────────────────────────────────────
 
@@ -131,7 +133,7 @@ export async function sendOrderToFudo(order: PosOrder, items: FudoOrderItem[], c
 
   const orderBody: Record<string, unknown> = {
     customer,
-    externalId: order.orderNumber, // correlación/idempotencia del lado de Fudo
+    externalId: order.externalRef || order.orderNumber, // id único global → correlación en el webhook
     items: fudoItems,
     type: isDelivery ? "delivery" : "pickup",
     typeOptions: isDelivery
@@ -236,4 +238,57 @@ export function verifyFudoSignature(rawBody: string, signature: string | null | 
   const a = Buffer.from(expected, "utf8");
   const b = Buffer.from(signature, "utf8");
   return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+// ── Aplicar el estado del webhook al pedido ──────────────────────────────────
+
+/** Evento de Fudo → etapa operativa (opsStage) del pedido. ORDER-REJECTED se trata
+ *  aparte (cancela). ORDER-CONFIRMED = aceptado/en preparación. */
+const FUDO_EVENT_TO_STAGE: Record<string, string> = {
+  "ORDER-CONFIRMED": "preparing",
+  "ORDER-READY-TO-DELIVER": "ready",
+  "ORDER-DELIVERY-SENT": "out_for_delivery",
+  "ORDER-CLOSED": "delivered",
+};
+// Rango de las etapas para avanzar solo hacia adelante (webhooks fuera de orden no retroceden).
+const STAGE_RANK: Record<string, number> = { preparing: 0, ready: 1, out_for_delivery: 2, delivered: 3 };
+// Rango equivalente del status del OnlineOrder (STAGE_TO_STATUS invertido).
+const STATUS_RANK: Record<string, number> = { PREPARING: 0, READY: 1, IN_DELIVERY: 2, DONE: 3 };
+
+/** Aplica un evento de webhook de Fudo al pedido (OnlineOrder): avanza el estado que
+ *  ve el cliente + push, o lo cancela (ORDER-REJECTED). Reusa syncOnlineOrderFromPos
+ *  (mapea etapa→status, actualiza historial y manda el push). Best-effort, monotónico.
+ *
+ *  NO reembolsa: si Fudo rechaza un pedido ya pagado online, se marca CANCELLED y el
+ *  local resuelve el reembolso a mano (igual criterio que el resto del flujo de rechazo). */
+export async function applyFudoWebhookEvent(
+  onlineOrderId: string,
+  restaurantId: string,
+  event: string,
+): Promise<{ changed: boolean; status?: string }> {
+  const cur = await prisma.onlineOrder.findUnique({ where: { id: onlineOrderId }, select: { status: true } });
+  if (!cur) return { changed: false };
+  // Estado terminal: no tocar.
+  if (cur.status === "CANCELLED" || cur.status === "DONE") return { changed: false };
+
+  if (event === "ORDER-REJECTED") {
+    await syncOnlineOrderFromPos({
+      restaurantId,
+      externalId: `oo-${onlineOrderId}`,
+      opsStage: "",
+      posStatus: "canceled",
+      rawPayload: { posCancel: { reason: "Rechazado en el POS (Fudo)" } },
+    });
+    return { changed: true, status: "CANCELLED" };
+  }
+
+  const stage = FUDO_EVENT_TO_STAGE[event];
+  if (!stage) return { changed: false };
+
+  // Monotónico: solo avanzar (no retroceder por un webhook fuera de orden).
+  const curRank = STATUS_RANK[cur.status] ?? -1;
+  if ((STAGE_RANK[stage] ?? -1) <= curRank) return { changed: false };
+
+  await syncOnlineOrderFromPos({ restaurantId, externalId: `oo-${onlineOrderId}`, opsStage: stage, posStatus: null });
+  return { changed: true, status: STAGE_TO_STATUS[stage] };
 }

@@ -98,6 +98,7 @@ export async function dispatchOrderToPos(
 
   const posOrder: PosOrder = {
     orderNumber: String(order.orderNumber ?? order.id.slice(-6)),
+    externalRef: order.id, // id único global → externalId en Fudo (para el webhook)
     customerName: order.customerName,
     customerPhone: order.customerPhone,
     orderType: order.orderType === "DELIVERY" ? "DELIVERY" : "PICKUP",

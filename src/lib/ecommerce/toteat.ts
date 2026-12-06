@@ -25,6 +25,9 @@ export interface PosOrderItem {
 
 export interface PosOrder {
   orderNumber: string;
+  // Referencia única y global del pedido (OnlineOrder.id). Fudo la usa como
+  // `externalId` para correlacionar el webhook de estado. Toteat la ignora.
+  externalRef?: string;
   customerName: string;
   customerPhone: string | null;
   orderType: "PICKUP" | "DELIVERY";
