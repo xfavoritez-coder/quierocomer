@@ -215,6 +215,8 @@ export default function PastOrderDetail({
     ? (order.rawPayload as any)?.posPayment?.method : null
   const cancelReason = canceled && order.rawPayload && typeof order.rawPayload === 'object'
     ? (order.rawPayload as any)?.posCancel?.reason : null
+  const cancelBy = canceled && order.rawPayload && typeof order.rawPayload === 'object'
+    ? (order.rawPayload as any)?.posCancel?.byName : null
 
   const [customerCount, setCustomerCount] = useState<number | null>(null)
   const [showCustomerHistory, setShowCustomerHistory] = useState(false)
@@ -684,6 +686,9 @@ export default function PastOrderDetail({
                   </span>
                 ) : null}
               </div>
+              {canceled && cancelBy && (
+                <div style={{ marginTop: 4, fontSize: 11.5, color: 'var(--ink-3)' }}>Anulado por <b style={{ fontWeight: 700, color: 'var(--ink-2)' }}>{cancelBy}</b></div>
+              )}
               {/* Corregir la forma de pago de un pedido ya cobrado (ej. se marcó débito y fue efectivo). */}
               {paid && payMethod && !canceled && (
                 <div style={{ marginTop: 8 }}>

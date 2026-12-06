@@ -56,6 +56,21 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
   return r?.ownerId === panelId;
 }
 
+/** Identifica quién ejecuta una acción (cookie panel_id) y resuelve un nombre legible
+ *  para la auditoría: miembro del equipo (tm_<id>), dueño (panel_id === ownerId) o demo. */
+async function resolveActor(req: NextRequest, restaurantId: string): Promise<{ by: string | null; byName: string | null }> {
+  const by = req.cookies.get("panel_id")?.value || null;
+  if (!by) return { by: null, byName: null };
+  if (by === "demo") return { by, byName: "Demo" };
+  if (by.startsWith("tm_")) {
+    const tm = await prisma.teamMember.findUnique({ where: { id: by.slice(3) }, select: { name: true } }).catch(() => null);
+    return { by, byName: tm?.name?.trim() || "Equipo" };
+  }
+  const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { owner: { select: { name: true } } } }).catch(() => null);
+  const ownerName = r?.owner?.name?.trim();
+  return { by, byName: ownerName ? `${ownerName} (dueño)` : "Dueño" };
+}
+
 const STAGES = ["preparing", "ready", "out_for_delivery", "delivered"];
 
 /** GET /api/panel/ecommerce/pos-orders?restaurantId=X[&scope=activos|historial]
@@ -601,7 +616,10 @@ export async function PATCH(req: NextRequest) {
     const reason = String(body?.reason || "").trim().slice(0, 200);
     const prevRaw = (order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload))
       ? (order.rawPayload as Record<string, unknown>) : {};
-    const rawPayload = { ...prevRaw, posCancel: { reason: reason || "Anulado en el POS", at: new Date().toISOString() } };
+    // Auditoría: quién anula (dueño o miembro del equipo). byName = nombre legible al momento
+    // de anular (queda histórico aunque luego se borre el miembro).
+    const actor = await resolveActor(req, restaurantId);
+    const rawPayload = { ...prevRaw, posCancel: { reason: reason || "Anulado en el POS", at: new Date().toISOString(), ...(actor.by ? { by: actor.by } : {}), ...(actor.byName ? { byName: actor.byName } : {}) } };
     let updated;
     try {
       updated = await prisma.posOrder.update({
