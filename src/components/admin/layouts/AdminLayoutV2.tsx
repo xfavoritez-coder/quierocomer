@@ -1073,6 +1073,10 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
  .v2-side.mob .v2-app{display:none}
  .v2-crumb{display:none}
  .v2{--v2-th:53px}.v2-top{display:flex}.v2-pie,.v2-tg-f{display:none!important}.v2-hdr{padding-top:10px}
+ /* Shell de altura fija en celular/tablet: el <body> NO scrollea; solo scrollea .v2-content. Evita que el tope quede escondido tras la barra del navegador en iOS Chrome al volver arriba. */
+ .v2{height:100dvh;overflow:hidden}
+ .v2-main{height:100dvh;min-height:0;overflow:hidden}
+ .v2-top{flex:none}
  .v2-brand{display:flex;align-items:center;gap:7px;min-width:0;text-decoration:none;color:inherit}
  .v2-brand img{width:19px;height:19px;object-fit:contain;flex:none}
  /* Marca discreta: no debe competir con el título de cada sección. */
@@ -1080,6 +1084,6 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
  /* Nombre del local al lado de la marca, sutil (gris, más chico, separado por una rayita). */
  .v2-brand-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;color:#9a968d;padding-left:8px;margin-left:1px;border-left:1.5px solid #E2DFD9;line-height:16px}
  .v2-top{padding:0 16px;gap:10px}
- .v2-content{padding:18px 16px 40px}
+ .v2-content{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:18px 16px 40px}
 }
 `;
