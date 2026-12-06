@@ -343,7 +343,7 @@ export default function InicioV2() {
   const top = (hoy.products || []).slice(0, 5).map((p) => [p.name, p.qty] as [string, number]);
   // Con varias sucursales (vista «Todas»), al lado del gráfico van las ventas por sucursal;
   // con una sola, lo que requiere atención.
-  const attBox = porSuc ? <PorSucursal filas={porSuc} nombres={nombres} corto={P.corto} vs={P.cmp} cargando={cargando} compacto /> : (
+  const attBox = porSuc ? <PorSucursal filas={porSuc} nombres={nombres} corto={P.corto} vs={P.cmp} vsLargo={P.vs} cargando={cargando} compacto /> : (
     <Box title="Requiere tu atención" className="q-att">
       {att.length ? att.map(([c, t, href, b]) => <div key={t} className="q-ar"><i style={{ background: c }} /><span>{t}</span><a className="q-btn q-ghost q-sm" href={href}>{b}</a></div>)
         : <div className="q-ar"><i style={{ background: "#16a34a" }} /><span>Todo en orden por ahora</span></div>}
@@ -391,7 +391,7 @@ export default function InicioV2() {
 }
 
 /** Vista «Todas»: cuánto vendió cada sucursal en el período, con su comparación. */
-function PorSucursal({ filas, nombres, corto, vs, cargando, compacto }: { filas: Suc[]; nombres: Record<string, string>; corto: string; vs: string; cargando: boolean; compacto?: boolean }) {
+function PorSucursal({ filas, nombres, corto, vs, vsLargo, cargando, compacto }: { filas: Suc[]; nombres: Record<string, string>; corto: string; vs: string; vsLargo: string; cargando: boolean; compacto?: boolean }) {
   const fs = [...filas].sort((a, b) => b.ventas - a.ventas);
   const total = fs.reduce((n, x) => n + x.ventas, 0);
   const m = Math.max(1, ...fs.map((x) => x.ventas));
@@ -404,7 +404,7 @@ function PorSucursal({ filas, nombres, corto, vs, cargando, compacto }: { filas:
             <div key={x.id}>
               <span className="q-suc-n"><b>{nombres[x.id] || "Sucursal"}</b><small>{x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}{total ? ` · ${Math.round((x.ventas / total) * 100)}% del total` : ""}</small></span>
               <span className="q-tr"><i style={{ width: `${(x.ventas / m) * 100}%` }} /></span>
-              <span className="q-suc-v"><b>{fmt(x.ventas)}</b>{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : <small title={`Sin ventas registradas ${vs.toLowerCase()} para comparar`}>Sin datos</small>}</span>
+              <span className="q-suc-v"><b>{fmt(x.ventas)}</b>{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : <small title={`No hubo ventas ${vsLargo} para comparar`}>{x.antes === 0 ? `Sin ventas ${vsLargo.replace(/ a esta (hora|altura)$/, "")}` : "Sin datos"}</small>}</span>
             </div>
           );
         })}
@@ -448,7 +448,7 @@ export function Styles() {
     .q-suc{padding:0 18px 12px}.q-suc>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 120px;align-items:center;gap:14px;padding:10px 0;border-top:1px solid #F3F1EC}.q-suc>div:first-child{border-top:0}
     .q-suc-n b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q-suc-n small{display:block;font-size:12px;color:var(--ink3)}
     .q-succ>div{grid-template-columns:minmax(0,1fr) auto;row-gap:7px;column-gap:12px}.q-succ .q-tr{grid-column:1/-1;grid-row:2;display:block!important}.q-succ .q-suc-v{grid-column:2;grid-row:1}
-    .q-suc-v{text-align:right}.q-suc-v b{display:block;font-size:14px;font-variant-numeric:tabular-nums}.q-suc-v small{font-size:12px;font-weight:600;color:var(--ink3)}.q-suc-v .q-up{color:#16a34a}.q-suc-v .q-dn{color:#DC2626}
+    .q-suc-v{text-align:right}.q-suc-v b{display:block;font-size:14px;font-variant-numeric:tabular-nums}.q-suc-v small{display:inline-block;max-width:140px;line-height:1.3;font-size:12px;font-weight:600;color:var(--ink3)}.q-suc-v .q-up{color:#16a34a}.q-suc-v .q-dn{color:#DC2626}
     .q-eb2{font-size:13px;font-weight:700;color:var(--ink2);margin:18px 2px 8px}
     .q-lnk{display:grid;gap:8px;padding:0 18px 16px}.q-lnkr{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));padding:0}
     .q-lnk a{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);text-decoration:none}
