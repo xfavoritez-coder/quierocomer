@@ -886,11 +886,11 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
 
 const CSS = `
 .v2{--amber:#FEAC01;--amber-press:#EE9C00;--amber-ink:#A86E00;--amber-tint:#FFF1D1;--amber-tint2:#FFF8E8;--bg:#F5F4F1;--side:#fff;--line:#ECEAE5;--hover:#F4F3F0;--ink:#17160F;--ink2:#4C4A44;--ink3:#6B675F;--mute:#9a968d;--dark:#57534E;
- display:flex;min-height:100vh;background:var(--bg);color:var(--ink);font-family:Inter,var(--font-body),system-ui,sans-serif;font-size:14px}
+ display:flex;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink);font-family:Inter,var(--font-body),system-ui,sans-serif;font-size:14px}
 .v2 button:where(:not(.pos-embed *)){font:inherit;background:none;border:0;cursor:pointer;color:inherit}
 .v2 a:where(:not(.pos-embed *)){color:inherit;text-decoration:none}
 .v2 .i{width:17px;height:17px;flex:none}
-.v2-side{width:252px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:40}
+.v2-side{width:252px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;height:100dvh;z-index:40}
 .v2-hdr{position:relative;display:flex;flex-direction:column;gap:4px;padding:10px 10px 6px}
 .v2-wsrow{display:flex;align-items:center;gap:4px}.v2-wsrow>.v2-ws{flex:1;min-width:0}
 .v2-side.col .v2-wsrow{flex-direction:column-reverse;gap:6px}
