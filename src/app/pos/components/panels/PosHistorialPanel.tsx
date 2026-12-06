@@ -386,9 +386,16 @@ function todayYmd(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+// Marca/sucursal real del pedido. En un POS multimarca (cocina compartida) los pedidos de otra
+// marca se guardan en ESTE local con rawPayload.brandOrigin (p. ej. Kojo Recoleta en la caja de
+// Horus Vegan): esa manda. Si no, la sucursal desde la que se cargó el pedido.
+function marcaOrigen(o: HistorialOrder): string | null {
+  const raw = o.rawPayload && typeof o.rawPayload === 'object' && !Array.isArray(o.rawPayload) ? o.rawPayload as { brandOrigin?: { name?: string } } : null
+  return raw?.brandOrigin?.name || null
+}
+
 // ── Order card ────────────────────────────────────────────────────────
 function HistorialCard({ order, isSelected, onSelect, showBranch }: { order: HistorialOrder; isSelected: boolean; onSelect: () => void; showBranch?: boolean }) {
-  const isDesktop = useIsDesktop()
   const canceled = order.posStatus === 'canceled'
   const paid = order.paidAmount >= order.totalAmount && order.totalAmount > 0
   const payMethod = paymentSummaryFromRaw(order.rawPayload)
@@ -398,6 +405,8 @@ function HistorialCard({ order, isSelected, onSelect, showBranch }: { order: His
   const isDineIn = !isDelivery && (order.saleType === 'dine-in' || order.saleType === 'dinein')
   const typeLabel = isDelivery ? 'Delivery' : isDineIn ? 'Salón' : 'Retiro'
   const typeColor = isDelivery ? '#f59e0b' : isDineIn ? '#8b5cf6' : '#64748b'
+  // Marca del pedido: con varias sucursales, o si el pedido viene de otra marca (cocina compartida).
+  const marca = marcaOrigen(order) || (showBranch ? order._branchName || null : null)
   const statusLabel = canceled ? 'Anulado' : 'Entregado'
   const frozenMs = frozenElapsedMs(order)
 
@@ -414,43 +423,32 @@ function HistorialCard({ order, isSelected, onSelect, showBranch }: { order: His
       }}
       onClick={onSelect}
     >
-      {/* Body */}
-      <div style={{ padding: '16px 18px 14px', background: 'var(--surface)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-          <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ fontWeight: 700, fontSize: 16, color: 'var(--ink)', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {(order.orderReference || order.dailyNumber != null) && <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, color: 'var(--ink-3)', marginRight: 7 }}>#{order.orderReference ?? order.dailyNumber}</span>}
-              {displayName(order.customerName || 'Cliente')}
-              {qty > 0 && <span style={{ fontWeight: 400, fontSize: 13, color: 'var(--ink-3)', marginLeft: 7 }}>{qty} ítem{qty !== 1 ? 's' : ''}</span>}
-            </div>
-            <div style={{ fontSize: 14.5, color: 'var(--ink-3)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <span>{new Date(order.createdAt).toLocaleString('es-CL', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
-              {(isDelivery && order.addressLine) ? (
-                <>
-                  {isDesktop && <span style={{ color: 'var(--ink-4)' }}>·</span>}
-                  <span>
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style={{ display: 'inline', verticalAlign: 'middle', marginRight: 3, color: 'var(--ink-3)', position: 'relative', top: -1 }}><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>{cleanAddr(order.addressLine)}
-                  </span>
-                </>
-              ) : isDineIn ? (
-                <span>Salón</span>
-              ) : (
-                <span>Retiro en local</span>
-              )}
-            </div>
+      {/* Body: nombre y monto arriba; marca, hora y lugar; etiquetas abajo a lo ancho */}
+      <div style={{ padding: '14px 16px 13px', background: 'var(--surface)', display: 'flex', flexDirection: 'column', gap: 5 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
+          <div style={{ minWidth: 0, flex: 1, fontWeight: 700, fontSize: 16, color: 'var(--ink)', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {(order.orderReference || order.dailyNumber != null) && <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, color: 'var(--ink-3)', marginRight: 7 }}>#{order.orderReference ?? order.dailyNumber}</span>}
+            {displayName(order.customerName || 'Cliente')}
+            {qty > 0 && <span style={{ fontWeight: 400, fontSize: 13, color: 'var(--ink-3)', marginLeft: 7 }}>{qty} ítem{qty !== 1 ? 's' : ''}</span>}
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5, flexShrink: 0 }}>
-            <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, fontSize: 18, color: canceled ? 'var(--ink-3)' : 'var(--ink)', textDecoration: canceled ? 'line-through' : 'none' }}>
-              {clp(order.totalAmount)}
+          <span style={{ flexShrink: 0, fontFamily: 'var(--mono)', fontWeight: 800, fontSize: 18, color: canceled ? 'var(--ink-3)' : 'var(--ink)', textDecoration: canceled ? 'line-through' : 'none' }}>
+            {clp(order.totalAmount)}
+          </span>
+        </div>
+        {marca && <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ink-2, #4C4A44)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{marca}</div>}
+        <div style={{ fontSize: 14, color: 'var(--ink-3)', display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+          <span style={{ flexShrink: 0 }}>{new Date(order.createdAt).toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', ' ·')}</span>
+          <span style={{ color: 'var(--ink-4)' }}>·</span>
+          {(isDelivery && order.addressLine) ? (
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style={{ display: 'inline', verticalAlign: 'middle', marginRight: 3, color: 'var(--ink-3)', position: 'relative', top: -1 }}><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>{cleanAddr(order.addressLine)}
             </span>
-            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              {showBranch && order._branchName && <span style={chip('#6366f1')}>{order._branchName}</span>}
-              {(() => { const s = sourceTag(order); return <span style={chip(s.color)}>{s.label}</span> })()}
-              <span style={chip(typeColor)}>{typeLabel}</span>
-              <span style={chip(paid ? '#16a34a' : '#f59e0b')}>{paid ? 'Pagado' : 'Sin cobro'}</span>
-              {paid && payMethod && <span style={chip('#0ea5e9')}>{payMethod}</span>}
-            </div>
-          </div>
+          ) : <span>{isDineIn ? 'Salón' : 'Retiro en local'}</span>}
+        </div>
+        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 3 }}>
+          {(() => { const s = sourceTag(order); return <span style={chip(s.color)}>{s.label}</span> })()}
+          <span style={chip(typeColor)}>{typeLabel}</span>
+          <span style={chip(paid ? '#16a34a' : '#f59e0b')}>{paid ? (payMethod ? `Pagado · ${payMethod}` : 'Pagado') : 'Sin cobro'}</span>
         </div>
       </div>
 
@@ -543,7 +541,7 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
         bs.map(b =>
           fetch(`/api/panel/ecommerce/pos-orders?restaurantId=${b.id}&scope=historial&from=${from}&to=${to}`, { cache: 'no-store' })
             .then(r => r.ok ? r.json() : { orders: [] })
-            .then(d => (Array.isArray(d.orders) ? d.orders : []).map((o: HistorialOrder) => ({ ...o, _branchName: b.branchName || b.name })))
+            .then(d => (Array.isArray(d.orders) ? d.orders : []).map((o: HistorialOrder) => ({ ...o, _branchName: b.branchName ? (b.name ? `${b.name} · ${b.branchName}` : b.branchName) : b.name })))
             .catch(() => [] as HistorialOrder[])
         )
       )
