@@ -393,7 +393,6 @@ export default function InicioV2() {
 /** Vista «Todas»: cuánto vendió cada sucursal en el período, con su comparación. */
 function PorSucursal({ filas, nombres, corto, vs, vsLargo, cargando, compacto }: { filas: Suc[]; nombres: Record<string, string>; corto: string; vs: string; vsLargo: string; cargando: boolean; compacto?: boolean }) {
   const fs = [...filas].sort((a, b) => b.ventas - a.ventas);
-  const total = fs.reduce((n, x) => n + x.ventas, 0);
   const m = Math.max(1, ...fs.map((x) => x.ventas));
   return (
     <Box title={`Ventas por sucursal ${corto}`} className={cargando ? "q-dim" : undefined}>
@@ -402,7 +401,7 @@ function PorSucursal({ filas, nombres, corto, vs, vsLargo, cargando, compacto }:
           const d = x.antes != null ? pct(x.ventas, x.antes) : null;
           return (
             <div key={x.id}>
-              <span className="q-suc-n"><b>{nombres[x.id] || "Sucursal"}</b><small>{x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}{total ? ` · ${Math.round((x.ventas / total) * 100)}% del total` : ""}</small></span>
+              <span className="q-suc-n"><b>{nombres[x.id] || "Sucursal"}</b><small>{x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}{x.pedidos > 0 ? ` · ticket promedio ${fmt(Math.round(x.ventas / x.pedidos))}` : ""}</small></span>
               <span className="q-tr"><i style={{ width: `${(x.ventas / m) * 100}%` }} /></span>
               <span className="q-suc-v"><b>{fmt(x.ventas)}</b>{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : <small title={`No hubo ventas ${vsLargo} para comparar`}>{x.antes === 0 ? `Sin ventas ${vsLargo.replace(/ a esta (hora|altura)$/, "")}` : "Sin datos"}</small>}</span>
             </div>
