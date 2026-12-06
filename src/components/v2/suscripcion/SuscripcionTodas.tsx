@@ -5,6 +5,7 @@
 // La casilla de cada sucursal también recuerda si esta persona la paga (p. ej. una sucursal de un socio):
 // queda guardada y la próxima vez aparece igual. Servidor: /api/billing/group-pay.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, Lock, X, ShoppingCart } from "lucide-react";
 import { iconoMod } from "./iconos";
 import { useSessionContext } from "@/lib/admin/SessionContext";
@@ -140,7 +141,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
         onGuardado={() => { const n = { ...cambios }; delete n[f.id]; setCambios(n); setEditar(null); flash("Cambios guardados. Se aplican desde su próximo cobro"); cargar(); }}
         onListo={(c) => { const n = { ...cambios }; if (c) n[f.id] = c; else delete n[f.id]; setCambios(n); if (c) setSel({ ...sel, [f.id]: true }); setEditar(null); if (c) flash("Agregado al carrito"); }} /> : null; })()}
 
-      {confirmar && <div className="st-ov" onMouseDown={(e) => { if (e.target === e.currentTarget && !pagando) setConfirmar(false); }}>
+      {confirmar && <Capa onFuera={() => { if (!pagando) setConfirmar(false); }}>
         <div className="st-sh" role="dialog" aria-modal="true" aria-label="Confirmar pago">
           <h3>Pagar {elegidas.length === 1 ? "1 sucursal" : `${elegidas.length} sucursales`}</h3>
           <p className="st-sub">Un solo pago. Cada sucursal suma 30 días a su plan{conCambios ? " y los cambios de plan se activan apenas se confirme" : ""}.</p>
@@ -150,7 +151,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
           <Btn disabled={pagando} onClick={() => setConfirmar(false)} className="st-full">Volver</Btn>
           <p className="st-seg st-c"><Lock />Tus datos de tarjeta nunca pasan por QuieroComer</p>
         </div>
-      </div>}
+      </Capa>}
       <Toast text={toast} />
     </div>
   );
@@ -249,7 +250,7 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
   };
 
   return (
-    <div className="st-ov" onMouseDown={(e) => { if (e.target === e.currentTarget && !guardando) onClose(); }}>
+    <Capa onFuera={() => { if (!guardando) onClose(); }}>
       <div className="st-sh se" role="dialog" aria-modal="true" aria-label={`Plan de ${f.nombre}`}>
         <div className="se-h"><div><small>Plan de la sucursal</small><h3>{f.nombre}</h3></div><button type="button" className="se-x" aria-label="Cerrar" onClick={onClose}><X /></button></div>
         <div className="se-b">
@@ -273,7 +274,23 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
           <Btn kind="pri" disabled={guardando || (!iguales && mensual == null)} onClick={listo}>{iguales ? (cambio ? "Quitar del carrito" : "Listo") : cambio ? "Actualizar carrito" : "Agregar al carrito"}</Btn>
         </div>
       </div>
-    </div>
+    </Capa>
+  );
+}
+
+/**
+ * Fondo oscuro + hoja, montado en <body> (fuera del contenedor con scroll del panel): así en el iPhone
+ * la cabecera no lo tapa y su contenido se puede deslizar. Mientras está abierto, la página de atrás no se mueve.
+ */
+function Capa({ onFuera, children }: { onFuera: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+  return createPortal(
+    <div className="q st-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onFuera(); }}><Estilos />{children}</div>,
+    document.body,
   );
 }
 
@@ -303,10 +320,10 @@ function Estilos() {
     .st-cart{position:sticky;bottom:12px;z-index:20;margin-top:14px;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#fff;box-shadow:0 10px 30px rgba(41,37,36,.16),0 0 0 1px #EDEBE6}
     .st-ci{width:36px;height:36px;border-radius:10px;background:#FFF4D6;color:#B45309;display:grid;place-items:center;flex:none}.st-ci svg{width:18px;height:18px}
     .st-ct{flex:1;min-width:0}.st-ct b{display:block;font-size:14px}.st-ct small{color:var(--ink3);font-size:12.5px}
-    .st-sh.se{width:min(760px,100%);padding:0;display:flex;flex-direction:column;overflow:hidden}
+    .st-sh.se{width:min(760px,100%);max-height:min(92vh,92dvh);padding:0;display:flex;flex-direction:column;overflow:hidden}
     .se-h{display:flex;justify-content:space-between;gap:12px;padding:18px 20px 10px}.se-h small{color:var(--ink3);font-size:12px}.se-h h3{margin:2px 0 0}
     .q .se-x{background:none;border:0;cursor:pointer;color:var(--ink3);padding:4px}.se-x svg{width:20px;height:20px}
-    .se-b{padding:0 20px 16px;overflow-y:auto;flex:1}.se-b h4{margin:16px 0 8px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:600}
+    .se-b{padding:0 20px 16px;overflow-y:auto;flex:1;min-height:0;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}.se-b h4{margin:16px 0 8px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:600}
     .se-pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
     .q .se-pl button,.q .se-md button{border:1.5px solid #E7E5E0;background:#fff;border-radius:12px;padding:10px 12px;text-align:left;font:inherit;cursor:pointer;color:inherit}
     .se-pl button b{display:flex;align-items:center;gap:6px;font-size:13.5px}.se-pl button em{font-style:normal;font-size:10.5px;font-weight:700;color:#15803D;background:#ECFDF3;border-radius:6px;padding:1px 6px}
@@ -322,7 +339,7 @@ function Estilos() {
     .se-f{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:14px 20px;border-top:1px solid #EDEBE6;background:#FAF9F7}
     .se-tot{margin-right:auto}.se-tot small{display:block;color:var(--ink3);font-size:12px}.se-tot b{font-size:20px;font-variant-numeric:tabular-nums}.se-tot b span{font-size:12.5px;font-weight:500;color:var(--ink3)}
     .se-err{width:100%;color:#B91C1C;font-size:12.5px;font-weight:600}
-    .st-ov{position:fixed;inset:0;z-index:1300;background:rgba(41,37,36,.42);display:grid;place-items:center;padding:16px}
+    .q.st-ov{position:fixed;inset:0;z-index:2000;overscroll-behavior:contain;background:rgba(41,37,36,.42);display:grid;place-items:center;padding:16px}
     .st-sh{width:min(460px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:20px;padding:22px;box-shadow:0 30px 80px rgba(41,37,36,.28)}
     .st-sh h3{margin:0 0 2px;font-size:19px;letter-spacing:-.015em}.st-sub{margin:0 0 12px;color:var(--ink3);font-size:13.5px}
     .st-ls{border-top:1px dashed var(--line);padding:8px 0}.st-ls>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:14px}.st-ls small{display:block;color:var(--ink3);font-size:12px}.st-ls b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
@@ -330,8 +347,8 @@ function Estilos() {
     .st-full{width:100%;justify-content:center;margin-top:8px}
     @media(max-width:640px){.st-hero{flex-direction:column;align-items:stretch;padding:18px}.st-hr{align-items:stretch;text-align:left}.st-hr>b{font-size:26px}
       .st-row{grid-template-columns:auto minmax(0,1fr) auto;padding:13px 14px}.st-est{grid-column:2;grid-row:2}.st-mo{grid-column:3;grid-row:1/3}.st-ft{grid-column:2/-1}
-      .st-ov{align-items:end;padding:0}.st-sh{border-radius:20px 20px 0 0}
-      .st-sh.se{max-height:94vh}.se-md{grid-template-columns:1fr}.se-pl{grid-template-columns:1fr 1fr}.se-f .q-btn,.se-f button{flex:1;justify-content:center}.se-tot{flex-basis:100%}
+      .q.st-ov{align-items:end;padding:0}.st-sh{border-radius:20px 20px 0 0}
+      .st-sh{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);padding-bottom:max(22px,env(safe-area-inset-bottom))}.st-sh.se{padding-bottom:0}.se-f{padding-bottom:max(14px,env(safe-area-inset-bottom))}.se-md{grid-template-columns:1fr}.se-pl{grid-template-columns:1fr 1fr}.se-f .q-btn,.se-f button{flex:1;justify-content:center}.se-tot{flex-basis:100%}
       .st-cart{bottom:8px}.st-ct small{display:none}}
   `}</style>;
 }
