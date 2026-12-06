@@ -53,6 +53,9 @@ function UnaSucursal() {
   const [det, setDet] = useState<{ tipo: "pos" | "tienda" | "mod"; id: string } | null>(null);
   const [cancelar, setCancelar] = useState(false);
   const [desactivar, setDesactivar] = useState(false);
+  // Pago automático por módulos (sistema nuevo, /api/billing/autopago). "antiguo" = lo maneja el sistema anterior.
+  const [ap, setAp] = useState<{ estado: "antiguo" | "activo" | "inactivo"; tarjeta: string | null; puede: boolean } | null>(null);
+  const [apAviso, setApAviso] = useState<"ok" | "error" | null>(null);
   const [saving, setSaving] = useState(false);
   const [checkout, setCheckout] = useState(false);
   const [toast, setToastS] = useState<string | null>(null);
@@ -94,6 +97,7 @@ function UnaSucursal() {
   const load = useCallback(() => {
     if (!rid) return;
     fetch(`/api/billing/subscription-data?restaurantId=${rid}`).then((r) => r.json()).then((d) => { if (d.error) return setErr(true); setData(d); init(d); aplicarAgregar(d); }).catch(() => setErr(true));
+    fetch(`/api/billing/autopago?restaurantId=${rid}`).then((r) => r.json()).then((d) => setAp(d.estado ? d : null)).catch(() => setAp(null));
   }, [rid, init, aplicarAgregar]);
   useEffect(() => { load(); }, [load]);
 
@@ -103,6 +107,7 @@ function UnaSucursal() {
     // Regresos de Flow: ?upgraded=ok (pago de cambios) y ?status= (legacy) → ?pago=
     const pago = s.get("pago") || (s.get("upgraded") === "ok" ? "ok" : s.get("status") === "error" ? "error" : s.get("status") ? "pendiente" : null);
     if (pago === "ok" || pago === "pendiente" || pago === "error") setAviso(pago);
+    const apv = s.get("autopago"); if (apv === "ok" || apv === "error") setApAviso(apv);
     const m = s.get("detalle"); if (m) { const [tipo, id] = m.split(":"); if (tipo && id) setDet({ tipo: tipo as "pos" | "tienda" | "mod", id }); }
   }, []);
   const setPest = (p: Pestana) => {
@@ -172,17 +177,31 @@ function UnaSucursal() {
     setSaving(false);
   };
 
+  // Pago automático por módulos: registra la tarjeta en Flow; el cobro se hace antes de cada vencimiento.
+  const activarAutoModulos = async () => {
+    if (!rid || saving) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/billing/autopago", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid }) });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok && d.url) { window.location.href = d.url; return; }
+      flash(d.error || "No se pudo iniciar el registro de tarjeta");
+    } catch { flash("Error de conexión"); }
+    setSaving(false);
+  };
+
   const statusCard = () => {
     if (!r) return null;
     const st = r.billingExempt ? "EXEMPT" : r.subscriptionStatus;
     const total = data!.billing.totalGross;
-    const auto = r.hasAutoRenewal;
+    const apNuevo = !r.hasAutoRenewal && ap?.estado === "activo";
+    const auto = r.hasAutoRenewal || apNuevo;
     const legacy = !data!.subscriptions.length && ["GOLD", "PREMIUM"].includes(r.plan);
     const graciaFin = r.currentPeriodEnd ? new Date(+new Date(r.currentPeriodEnd) + GRACE_DAYS * 864e5).toISOString() : null;
     const cfg: Record<string, { pill: React.ReactNode; title: string; sub: string; tone?: string; btn?: string; act?: () => void; nota?: string }> = {
       EXEMPT: { pill: <Pill tone="ok">Sin costo</Pill>, title: "Tu cuenta no paga suscripción", sub: "Acuerdo especial con QuieroComer." },
       ACTIVE: { pill: <Pill tone="ok">Al día</Pill>, title: `Próximo cobro el ${fecha(r.currentPeriodEnd)}`, sub: legacy ? `Tienes un plan anterior (${r.plan === "PREMIUM" ? "Premium" : "Gold"}). Puedes pasarte al plan por módulos cuando quieras.` : auto ? "Se cobra solo con tu tarjeta cada mes." : "Te avisamos antes de cada cobro.", ...(!auto && total > 0 ? { btn: "Pagar por adelantado", act: pagarAhora, nota: "Suma 30 días a tu plan" } : {}) },
-      TRIALING: { pill: <Pill tone="warn">Prueba gratis · {dias(r.trialEndsAt || r.currentPeriodEnd) === 1 ? "queda 1 día" : `quedan ${dias(r.trialEndsAt || r.currentPeriodEnd)} días`}</Pill>, title: "Estás en tu prueba gratis", sub: auto ? `Termina el ${fecha(r.trialEndsAt || r.currentPeriodEnd)}. Ese día se cobra solo con tu tarjeta.` : `Termina el ${fecha(r.trialEndsAt || r.currentPeriodEnd)}. Paga ahora o activa el pago automático para seguir sin cortes.`, btn: "Pagar ahora", act: pagarAhora, nota: "Tu primer mes parte hoy" },
+      TRIALING: { pill: <Pill tone="warn">Prueba gratis · {dias(r.trialEndsAt || r.currentPeriodEnd) === 1 ? "queda 1 día" : `quedan ${dias(r.trialEndsAt || r.currentPeriodEnd)} días`}</Pill>, title: "Estás en tu prueba gratis", sub: auto ? `Termina el ${fecha(r.trialEndsAt || r.currentPeriodEnd)}. Ese día se cobra solo con tu tarjeta.` : `Termina el ${fecha(r.trialEndsAt || r.currentPeriodEnd)}. Paga ahora para seguir sin cortes. Después puedes activar el pago automático.`, btn: "Pagar ahora", act: pagarAhora, nota: "Tu primer mes parte hoy" },
       PAST_DUE: { tone: "warn", pill: <Pill tone="warn">Pago pendiente</Pill>, title: auto ? "El cobro automático no pasó" : "Tu pago está pendiente", sub: `Tienes ${dias(graciaFin)} días para pagar antes de que se pausen tus canales.`, btn: "Pagar ahora", act: pagarAhora, nota: "Webpay, débito o crédito" },
       UNPAID: { tone: "dn", pill: <Pill tone="dn">Vencida</Pill>, title: "Tus canales están fuera de línea", sub: "Tu tienda, tu carta y tus pedidos están pausados. Tus datos están guardados.", btn: "Pagar y reactivar", act: pagarAhora, nota: "Se reactivan apenas se confirme el pago" },
       CANCELED: { pill: <Pill>Cancelada</Pill>, title: `Tienes acceso hasta el ${fecha(r.currentPeriodEnd)}`, sub: "Después se pausan tus canales. Tus datos quedan guardados.", btn: "Reactivar suscripción", act: pagarAhora },
@@ -196,8 +215,9 @@ function UnaSucursal() {
           {c.pill}
           <h3>{c.title}</h3><p>{c.sub}</p>
           {st !== "EXEMPT" && st !== "NONE" && total > 0 && <div className="q-fp">
-            {auto ? <><span className="q-pill q-pill-ok">✓ Pago automático activado</span><small>Se cobra solo cada mes con tu tarjeta · <button type="button" className="q-lnkb" onClick={() => setDesactivar(true)}>Desactivar</button></small></>
-              : puedeAuto ? <><Btn onClick={activarAuto} disabled={saving} className="q-auto"><RefreshCw />Activar pago automático</Btn><small>Registra tu tarjeta y se cobra solo cada mes.</small></>
+            {auto ? <><span className="q-pill q-pill-ok">✓ Pago automático activado</span><small>{apNuevo ? (ap?.tarjeta ? `${ap.tarjeta} · ` : "") : "Se cobra solo cada mes con tu tarjeta · "}<button type="button" className="q-lnkb" onClick={() => setDesactivar(true)}>Desactivar</button></small></>
+              : st === "ACTIVE" && ap?.estado === "inactivo" && ap.puede && !legacy ? <><Btn onClick={activarAutoModulos} disabled={saving} className="q-auto"><RefreshCw />Activar pago automático</Btn><small>Registra tu tarjeta y se cobra solo cada mes, por el total de tu plan.</small></>
+              : puedeAuto && ap?.estado !== "antiguo" ? <><Btn onClick={activarAuto} disabled={saving} className="q-auto"><RefreshCw />Activar pago automático</Btn><small>Registra tu tarjeta y se cobra solo cada mes.</small></>
               : <span className="q-pill q-pill-mute">Pago manual</span>}
           </div>}
         </div>
@@ -276,6 +296,10 @@ function UnaSucursal() {
   return (
     <div className="q"><V2Styles /><Styles />
       <div className="q-hd"><div><h1>Mi suscripción</h1><p className="q-lead">Tu plan, tus pagos y tus datos de facturación.</p></div></div>
+      {apAviso && <div className={`q-avs a-${apAviso}`}>
+        <span>{apAviso === "ok" ? <><b>¡Pago automático activado!</b> Tu tarjeta quedó registrada. Desde ahora el mes se cobra solo, uno o dos días antes de cada vencimiento.</> : <><b>No se pudo registrar la tarjeta.</b> No te cobramos nada. <button type="button" className="q-lnkb" onClick={activarAutoModulos}>Intentar de nuevo</button></>}</span>
+        <button type="button" aria-label="Cerrar aviso" onClick={() => { setApAviso(null); const u = new URL(window.location.href); u.searchParams.delete("autopago"); window.history.replaceState(null, "", u.pathname + u.search); }}><X /></button>
+      </div>}
       {aviso && <div className={`q-avs a-${aviso}`}>
         <span>{aviso === "ok" ? <><b>¡Pago recibido! Tu plan quedó activo.</b> La boleta te llega al correo.</> : aviso === "pendiente" ? <><b>Tu pago está en revisión.</b> Te avisamos apenas se confirme. No pagues de nuevo.</> : <><b>El pago no se completó.</b> No te cobramos nada. <button type="button" className="q-lnkb" onClick={pagarAhora}>Intentar de nuevo</button></>}</span>
         <button type="button" aria-label="Cerrar aviso" onClick={() => setAviso(null)}><X /></button>
@@ -338,7 +362,7 @@ function UnaSucursal() {
         setCancelar(false); if (res.ok) { flash("Suscripción cancelada"); load(); } else flash("No se pudo cancelar");
       }} />}
       {desactivar && <Modal title="¿Desactivar el pago automático?" onClose={() => setDesactivar(false)}
-        footer={<><Btn onClick={() => setDesactivar(false)}>Volver</Btn><Btn kind="pri" onClick={async () => { const res = await fetch("/api/billing/unsubscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid }) }); setDesactivar(false); if (res.ok) { flash("Pago automático desactivado"); load(); } else flash("No se pudo desactivar"); }}>Sí, desactivar</Btn></>}>
+        footer={<><Btn onClick={() => setDesactivar(false)}>Volver</Btn><Btn kind="pri" onClick={async () => { const nuevo = !r?.hasAutoRenewal && ap?.estado === "activo"; const res = nuevo ? await fetch("/api/billing/autopago", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid }) }) : await fetch("/api/billing/unsubscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid }) }); setDesactivar(false); if (res.ok) { flash("Pago automático desactivado"); load(); } else flash("No se pudo desactivar"); }}>Sí, desactivar</Btn></>}>
         <p>Desde el próximo mes te enviaremos el link de pago online. Si no pagas a tiempo, tus canales se pausan después de {GRACE_DAYS} días.</p>
       </Modal>}
       <Toast text={toast} />

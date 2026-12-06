@@ -3,6 +3,7 @@ import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { flowPost } from "@/lib/billing/flow";
 import { calculateMonthlyTotal, getRestaurantSubscriptions } from "@/lib/billing/subscription-helpers";
+import { inscripciones } from "@/lib/billing/autopago";
 
 /**
  * Pago de varias sucursales juntas (Mi suscripción con «Todas las sucursales»).
@@ -54,6 +55,7 @@ export async function GET(req: NextRequest) {
     where: { restaurantId: { in: rs.map((r) => r.id) }, action: { in: PREF }, details: { path: ["ownerId"], equals: owner.id } },
     select: { restaurantId: true, action: true }, orderBy: { createdAt: "desc" },
   });
+  const ap = await inscripciones(rs.map((r) => r.id)); // pago automático por módulos
   const pref = new Map<string, string>();
   for (const p of prefs) if (!pref.has(p.restaurantId)) pref.set(p.restaurantId, p.action);
   const filas = await Promise.all(rs.map(async (r) => {
@@ -63,7 +65,7 @@ export async function GET(req: NextRequest) {
       vence: (r.trialEndsAt && r.subscriptionStatus === "TRIALING" ? r.trialEndsAt : r.currentPeriodEnd)?.toISOString() || null,
       mensualNeto: tot.totalNet, mensual: tot.totalGross,
       plan: items.map((i) => i.name).filter(Boolean),
-      automatico: !!r.flowSubscriptionId,
+      automatico: !!r.flowSubscriptionId || ap.has(r.id),
       laPago: pref.get(r.id) !== "grupo_pago_excluir",
     };
   }));
