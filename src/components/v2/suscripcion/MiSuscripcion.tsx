@@ -5,7 +5,7 @@
 // igual que Mi restaurante) y /api/billing/unsubscribe (desactivar). Pago de varias sucursales: /api/billing/group-pay.
 // Las URL de retorno de Flow NO se tocan: vuelven a /panel/suscripcion?upgraded=ok, que aquí se muestra como aviso.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Lock, RefreshCw, X, FileText, Receipt, Building2, MapPin, Monitor, ShoppingBag } from "lucide-react";
+import { Check, Lock, RefreshCw, X, FileText, Receipt, Building2, MapPin, Monitor, ShoppingBag, ShoppingCart } from "lucide-react";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import SuscripcionTodas from "./SuscripcionTodas";
 import { iconoMod } from "./iconos";
@@ -262,8 +262,9 @@ function UnaSucursal() {
   const difBruto = Math.round((net - actualNet) * (1 + IVA));
   const carrito = dirty && cambios.length > 0 && (
     <div className="q-cart" role="region" aria-label="Cambios en tu plan">
+      <span className="q-cico" aria-hidden><ShoppingCart /><i>{cambios.length}</i></span>
+      <div className="q-ctot"><b>{fmt(net + iva)}<span> /mes</span></b><button type="button" className="q-lnkb" onClick={() => setCheckout(true)}>Ver {cambios.length} {cambios.length === 1 ? "cambio" : "cambios"}</button></div>
       <div className="q-chips">{cambios.map((x) => <span key={x.tipo + x.name} className={`q-chip ${x.tipo}`}>{x.tipo === "add" ? "+" : "−"} {x.name}</span>)}</div>
-      <div className="q-ctot"><b>{fmt(net + iva)} /mes</b><small>{actualNet > 0 ? `${difBruto >= 0 ? "+" : "−"}${fmt(Math.abs(difBruto))} vs. hoy · ` : ""}{cambios.length} {cambios.length === 1 ? "cambio" : "cambios"}</small></div>
       <Btn onClick={descartar} className="q-cdesc">Descartar</Btn>
       <Btn kind="pri" onClick={() => setCheckout(true)}>Revisar y pagar</Btn>
     </div>
@@ -523,15 +524,18 @@ function Styles() {
     .q-stb{padding:11px 20px!important;font-size:14.5px!important}
     .q-auto{padding:7px 12px!important;font-size:13px!important}.q-auto svg{width:14px;height:14px}
     .q-segw{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink3)}.q-segw svg{width:13px;height:13px}
-    .q-cart{position:sticky;bottom:12px;z-index:20;margin-top:14px;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#fff;box-shadow:0 0 0 1px #FBD786,0 14px 34px -14px rgba(120,80,0,.35);animation:qdu .2s cubic-bezier(.2,.9,.3,1)}
-    .q-chips{flex:1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+    .q-cart{position:sticky;bottom:-48px;z-index:20;margin:14px -28px -48px;display:flex;align-items:center;gap:14px;padding:12px 28px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #FBD786;box-shadow:0 -12px 30px -16px rgba(120,80,0,.3);animation:qdu .2s cubic-bezier(.2,.9,.3,1)}
+    .q-cico{position:relative;flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#FFF4D6;color:#B45309}.q-cico svg{width:21px;height:21px}
+    .q-cico i{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#FEAC01;color:#fff;font-size:11.5px;font-weight:700;line-height:20px;font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff}
+    .q-chips{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
     .q-chip{flex:none;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:999px;white-space:nowrap}.q-chip.add{background:#ECFDF3;color:#15803D}.q-chip.rem{background:#FFF1D1;color:#92400E}
-    .q-ctot{text-align:right;white-space:nowrap}.q-ctot b{display:block;font-size:16px;font-variant-numeric:tabular-nums}.q-ctot small{color:var(--ink3);font-size:12px}
+    .q-ctot{white-space:nowrap;line-height:1.25}.q-ctot b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.q-ctot b span{font-size:12.5px;font-weight:500;color:var(--ink3)}.q-ctot .q-lnkb{font-size:12.5px;font-weight:600;color:#B45309}
     .q-co{border-top:1px dashed var(--line);padding:10px 0}.q-co>div{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:3px 0}.q-co b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
     .q-co .add span::before{content:"+ ";color:#15803D;font-weight:700}.q-co .rem{color:var(--ink3)}.q-co .rem span{text-decoration:line-through}.q-co .t{font-weight:700}.q-co .t b{font-weight:700}
     .q-hoy{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;border-top:1px solid var(--line);padding:12px 0 14px;font-weight:700;font-size:17px}.q-hoy b{font-size:22px;font-variant-numeric:tabular-nums}.q-hoy small{flex-basis:100%;font-weight:500;font-size:12.5px;color:var(--ink3)}
     .qd-ico svg{width:22px;height:22px;color:#A86E00;stroke-width:1.8}
-    @media(max-width:700px){.q-mg{grid-template-columns:minmax(0,1fr)}.q-cart{flex-wrap:wrap;bottom:8px}.q-chips{order:3;flex-basis:100%}.q-ctot{flex:1;text-align:left}.q-cdesc{display:none}}
+    @media(max-width:900px){.q-cart{bottom:-40px;margin:14px -16px -40px;padding-left:16px;padding-right:16px}}
+    @media(max-width:700px){.q-mg{grid-template-columns:minmax(0,1fr)}.q-cart{padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));gap:12px}.q-chips{display:none}.q-ctot{flex:1}.q-cdesc{display:none}}
     .q-soon-tag{flex:none;font-size:11px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:#6B4600;background:var(--amber-tint2);border:1px solid var(--amber);border-radius:50px;padding:4px 11px;white-space:nowrap}
     .q-use{margin-top:12px;padding:12px 14px;border-radius:12px;background:#FAF9F7;display:grid;grid-template-columns:1fr auto;gap:8px;font-size:13px;color:var(--ink2)}.q-use .q-ub{grid-column:1/-1}.q-ub{height:8px;border-radius:9px;background:#F3F1EC;overflow:hidden}.q-ub i{display:block;height:100%;background:#FEAC01}
     .q-res{padding-bottom:14px}.q-res.dirty{border-color:#FBD786}
