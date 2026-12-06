@@ -344,6 +344,7 @@ model Restaurant {
   googleRatingCount          Int?
   primaryCategory            String?
   isShowcase                 Boolean                   @default(false)
+  isInternal                 Boolean                   @default(false) // local interno/de muestra operado por QuieroComer (no es cliente real): se excluye de reportes admin, facturación y leads
   websiteIsOrderUrl          Boolean                   @default(false)
   cartaProvider              String?
   commune                    String?

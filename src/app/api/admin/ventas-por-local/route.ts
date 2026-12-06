@@ -30,12 +30,14 @@ export async function GET(req: NextRequest) {
     const [posSellers, onlineSellers, allRests] = await Promise.all([
       prisma.posOrder.groupBy({ by: ["restaurantId"], where: { createdAt: { gte: since }, posStatus: { not: "canceled" }, provider: { not: "legacy" } }, _count: { _all: true } }),
       prisma.onlineOrder.groupBy({ by: ["restaurantId"], where: { createdAt: { gte: since }, status: { not: "CANCELLED" } }, _count: { _all: true } }),
-      prisma.restaurant.findMany({ select: { id: true, name: true, ecommerceStoreConfig: true, centroPedidosConfig: true } }),
+      prisma.restaurant.findMany({ select: { id: true, name: true, ecommerceStoreConfig: true, centroPedidosConfig: true, isInternal: true } }),
     ]);
     const nameOf = new Map(allRests.map((r) => [r.id, branchFullName(r)]));
+    // Locales internos/de muestra (isInternal) no entran al ranking de venta total.
+    const internalIds = new Set(allRests.filter((r) => r.isInternal).map((r) => r.id));
     const owners = new Set<string>();
     for (const r of allRests) { const c = parseCentroPedidosConfig(r.centroPedidosConfig); if (c.crossMenuAttributeToOwner && c.sellsMenuFromRestaurantId) owners.add(c.sellsMenuFromRestaurantId); }
-    const ids = [...new Set<string>([...posSellers.map((s) => s.restaurantId), ...onlineSellers.map((s) => s.restaurantId), ...owners])];
+    const ids = [...new Set<string>([...posSellers.map((s) => s.restaurantId), ...onlineSellers.map((s) => s.restaurantId), ...owners])].filter((id) => !internalIds.has(id));
     const list: { id: string; name: string; orders: number; revenue: number }[] = [];
     for (let i = 0; i < ids.length; i += 8) {
       const res = await Promise.all(ids.slice(i, i + 8).map(async (id) => {

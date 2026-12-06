@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const restaurants = await prisma.restaurant.findMany({
-      where: { isDemo: false, isActive: true },
+      where: { isDemo: false, isActive: true, isInternal: false },
       orderBy: { updatedAt: "desc" },
       select: {
         id: true, name: true, slug: true, plan: true, subscriptionStatus: true,

@@ -164,6 +164,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         ...(body.googleRatingCount !== undefined && { googleRatingCount: body.googleRatingCount === null ? null : Number(body.googleRatingCount) }),
         ...(body.primaryCategory !== undefined && { primaryCategory: body.primaryCategory || null }),
         ...(body.isShowcase !== undefined && { isShowcase: body.isShowcase }),
+        ...(body.isInternal !== undefined && { isInternal: body.isInternal }),
         ...(body.lat !== undefined && { lat: body.lat === null ? null : Number(body.lat) }),
         ...(body.lng !== undefined && { lng: body.lng === null ? null : Number(body.lng) }),
         ...(body.cartaProvider !== undefined && { cartaProvider: body.cartaProvider || null }),

@@ -42,6 +42,7 @@ interface Restaurant {
   toteatApiToken: string | null;
   toteatLastSyncAt: string | null;
   isDemo: boolean;
+  isInternal?: boolean;
   ecommerceEnabled?: boolean;
   bodegaEnabled?: boolean;
   centroPedidosEnabled?: boolean;
@@ -553,6 +554,14 @@ export default function AdminLocales() {
     setRestaurants(prev => prev.map(x => x.id === r.id ? { ...x, isActive: !x.isActive } : x));
   };
 
+  // Local interno/de muestra: se excluye de los reportes del admin, facturación y leads.
+  const toggleInternal = async (r: Restaurant) => {
+    const val = !r.isInternal;
+    await fetch(`/api/admin/locales/${r.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isInternal: val }) });
+    setRestaurants(prev => prev.map(x => x.id === r.id ? { ...x, isInternal: val } : x));
+    setSelected(prev => prev && prev.id === r.id ? { ...prev, isInternal: val } : prev);
+  };
+
   if (loading) return <p style={{ color: "#F4A623", fontFamily: F, padding: 40 }}>Cargando locales...</p>;
 
   if (selected) return (
@@ -581,6 +590,13 @@ export default function AdminLocales() {
             <span style={{ fontSize: "0.7rem", padding: "3px 10px", borderRadius: 20, background: selected.isActive ? "rgba(74,222,128,0.1)" : "rgba(255,100,100,0.1)", color: selected.isActive ? "#4ade80" : "#ff6b6b", border: `1px solid ${selected.isActive ? "rgba(74,222,128,0.2)" : "rgba(255,100,100,0.2)"}` }}>
               {selected.isActive ? "Activo" : "Inactivo"}
             </span>
+            <button onClick={() => toggleInternal(selected)} title="Local interno/de muestra: no cuenta en reportes del admin, facturación ni leads"
+              style={{ fontSize: "0.7rem", padding: "3px 10px", borderRadius: 20, cursor: "pointer",
+                background: selected.isInternal ? "rgba(244,166,35,0.12)" : "transparent",
+                color: selected.isInternal ? "#F4A623" : "var(--adm-text3)",
+                border: `1px solid ${selected.isInternal ? "rgba(244,166,35,0.3)" : "var(--adm-card-border)"}` }}>
+              {selected.isInternal ? "★ Interno" : "Marcar interno"}
+            </button>
           </div>
         </div>
 

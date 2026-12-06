@@ -11,6 +11,7 @@ export async function GET(req: NextRequest) {
     where: {
       ownerId: { not: null },
       isDemo: false,
+      isInternal: false, // locales internos/de muestra no entran en facturación
       OR: [
         { plan: { not: "FREE" } },
         { subscriptionStatus: { not: "NONE" } },

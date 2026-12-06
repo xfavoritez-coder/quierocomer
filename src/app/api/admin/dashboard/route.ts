@@ -73,8 +73,9 @@ export async function GET(req: NextRequest) {
       restaurantFilter = { restaurantId: { in: ownerIds } };
     } else {
       // Superadmin sin filtro: todos los restaurantes con owner (excluye Google Maps/importados sin dueño)
+      // y los internos/de muestra (isInternal), que no deben ensuciar las estadísticas.
       const realRestaurants = await prisma.restaurant.findMany({
-        where: { ownerId: { not: null } },
+        where: { ownerId: { not: null }, isInternal: false },
         select: { id: true },
       });
       const realIds = realRestaurants.map((r) => r.id);

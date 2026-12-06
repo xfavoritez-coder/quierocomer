@@ -25,7 +25,9 @@ export async function GET(req: NextRequest) {
       createdAt: { gte: since },
       channel: { not: "manual" },
       source: { not: "toteat-import" },
-      ...(restaurantId ? { restaurantId } : {}),
+      // Locales internos/de muestra (isInternal) no cuentan en los agregados. Si se
+      // filtra por un restaurantId puntual, se respeta aunque sea interno.
+      ...(restaurantId ? { restaurantId } : { restaurant: { isInternal: false } }),
     };
 
     // Orders in period
@@ -131,7 +133,7 @@ export async function GET(req: NextRequest) {
     const eventWhere: any = {
       createdAt: { gte: since },
       eventType: { in: ["STORE_VIEW", "STORE_DISH_VIEW", "STORE_CART_ADD", "STORE_CHECKOUT_START", "STORE_CHECKOUT_ABANDON", "STORE_ORDER_PLACED", "STORE_SEARCH"] as any[] },
-      ...(restaurantId ? { restaurantId } : {}),
+      ...(restaurantId ? { restaurantId } : { restaurant: { isInternal: false } }),
     };
     const eventCounts = await prisma.statEvent.groupBy({
       by: ["eventType"],
