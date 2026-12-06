@@ -172,10 +172,10 @@ export default function InicioV2() {
     const lugar = (x: R) => (x.branchName || x.commune || "").toString();
     return Object.fromEntries(sel.map((x) => [x.id, variasMarcas || !lugar(x) ? [x.name, lugar(x)].filter(Boolean).join(" · ") : lugar(x)])) as Record<string, string>;
   }, [idsKey, session?.restaurants?.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Favicon de cada sucursal (o su logo si no tiene favicon), para «Ventas por sucursal».
+  // Favicon de la marca de cada sucursal, para «Ventas por sucursal». Sin favicon → la inicial de la marca.
   const iconos = useMemo(() => {
-    type R = { id: string; faviconUrl?: string | null; logoUrl?: string | null };
-    return Object.fromEntries(((session?.restaurants || []) as unknown as R[]).filter((x) => ids?.includes(x.id)).map((x) => [x.id, x.faviconUrl || x.logoUrl || null])) as Record<string, string | null>;
+    type R = { id: string; name: string; faviconUrl?: string | null };
+    return Object.fromEntries(((session?.restaurants || []) as unknown as R[]).filter((x) => ids?.includes(x.id)).map((x) => [x.id, { url: x.faviconUrl || null, inicial: (x.name.trim()[0] || "?").toUpperCase() }])) as Record<string, { url: string | null; inicial: string }>;
   }, [idsKey, session?.restaurants?.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const leer = () => { const p = new URLSearchParams(window.location.search).get("periodo"); setPeriodoSt(p === "ayer" || p === "semana" ? p : "hoy"); };
@@ -395,8 +395,15 @@ export default function InicioV2() {
   );
 }
 
+/** Favicon de la marca; si no tiene o no carga, un circulito con la inicial de su nombre. */
+function IconoMarca({ url, inicial }: { url: string | null; inicial: string }) {
+  const [falla, setFalla] = useState(false);
+  if (!url || falla) return <span className="q-suc-ic q-suc-in" aria-hidden>{inicial}</span>;
+  return <img src={url} alt="" className="q-suc-ic" onError={() => setFalla(true)} />;
+}
+
 /** Vista «Todas»: cuánto vendió cada sucursal en el período, con su comparación. */
-function PorSucursal({ filas, nombres, iconos, corto, vs, cargando, compacto }: { filas: Suc[]; nombres: Record<string, string>; iconos: Record<string, string | null>; corto: string; vs: string; cargando: boolean; compacto?: boolean }) {
+function PorSucursal({ filas, nombres, iconos, corto, vs, cargando, compacto }: { filas: Suc[]; nombres: Record<string, string>; iconos: Record<string, { url: string | null; inicial: string }>; corto: string; vs: string; cargando: boolean; compacto?: boolean }) {
   const fs = [...filas].sort((a, b) => b.ventas - a.ventas);
   const m = Math.max(1, ...fs.map((x) => x.ventas));
   return (
@@ -406,7 +413,7 @@ function PorSucursal({ filas, nombres, iconos, corto, vs, cargando, compacto }: 
           const d = x.antes != null ? pct(x.ventas, x.antes) : null;
           return (
             <div key={x.id}>
-              <span className="q-suc-n"><b>{iconos[x.id] && <img src={iconos[x.id]!} alt="" className="q-suc-ic" />}{nombres[x.id] || "Sucursal"}</b><small>{x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}{x.pedidos > 0 ? ` · ticket promedio ${fmt(Math.round(x.ventas / x.pedidos))}` : ""}</small></span>
+              <span className="q-suc-n"><b>{iconos[x.id] && <IconoMarca {...iconos[x.id]} />}{nombres[x.id] || "Sucursal"}</b><small>{x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}{x.pedidos > 0 ? ` · ticket promedio ${fmt(Math.round(x.ventas / x.pedidos))}` : ""}</small></span>
               <span className="q-tr"><i style={{ width: `${(x.ventas / m) * 100}%` }} /></span>
               <span className="q-suc-v"><b>{fmt(x.ventas)}</b>{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : null}</span>
             </div>
@@ -450,7 +457,7 @@ export function Styles() {
     .q-n{width:22px;height:22px;border-radius:50%;background:var(--amber-tint);color:#8A5A00;font-size:12px;font-weight:700;display:grid;place-items:center;flex:none}
     .q-tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q-tp b{font-variant-numeric:tabular-nums}
     .q-suc{padding:0 18px 12px}.q-suc>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 120px;align-items:center;gap:14px;padding:10px 0;border-top:1px solid #F3F1EC}.q-suc>div:first-child{border-top:0}
-    .q-suc-ic{display:inline-block!important;width:16px;height:16px;border-radius:4px;object-fit:contain;vertical-align:-3px;margin-right:7px}.q-suc-n b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q-suc-n small{display:block;font-size:12px;color:var(--ink3)}
+    .q-suc-ic{display:inline-block!important;width:16px;height:16px;border-radius:4px;object-fit:contain;vertical-align:-3px;margin-right:7px}.q-suc-in{display:inline-grid!important;vertical-align:middle;position:relative;top:-2px;place-items:center;border-radius:50%;background:#FFF1D1;color:#A86E00;font-size:9.5px;font-weight:800;line-height:1}.q-suc-n b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q-suc-n small{display:block;font-size:12px;color:var(--ink3)}
     .q-succ>div{grid-template-columns:minmax(0,1fr) auto;row-gap:7px;column-gap:12px}.q-succ .q-tr{grid-column:1/-1;grid-row:2;display:block!important}.q-succ .q-suc-v{grid-column:2;grid-row:1}
     .q-suc-v{text-align:right}.q-suc-v b{display:block;font-size:14px;font-variant-numeric:tabular-nums}.q-suc-v small{display:inline-block;max-width:140px;line-height:1.3;font-size:12px;font-weight:600;color:var(--ink3)}.q-suc-v .q-up{color:#16a34a}.q-suc-v .q-dn{color:#DC2626}
     .q-eb2{font-size:13px;font-weight:700;color:var(--ink2);margin:18px 2px 8px}
