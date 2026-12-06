@@ -343,7 +343,7 @@ export default function InicioV2() {
   const top = (hoy.products || []).slice(0, 5).map((p) => [p.name, p.qty] as [string, number]);
   // Con varias sucursales (vista «Todas»), al lado del gráfico van las ventas por sucursal;
   // con una sola, lo que requiere atención.
-  const attBox = porSuc ? <PorSucursal filas={porSuc} nombres={nombres} corto={P.corto} vs={P.cmp} vsLargo={P.vs} cargando={cargando} compacto /> : (
+  const attBox = porSuc ? <PorSucursal filas={porSuc} nombres={nombres} corto={P.corto} vs={P.cmp} cargando={cargando} compacto /> : (
     <Box title="Requiere tu atención" className="q-att">
       {att.length ? att.map(([c, t, href, b]) => <div key={t} className="q-ar"><i style={{ background: c }} /><span>{t}</span><a className="q-btn q-ghost q-sm" href={href}>{b}</a></div>)
         : <div className="q-ar"><i style={{ background: "#16a34a" }} /><span>Todo en orden por ahora</span></div>}
@@ -353,7 +353,7 @@ export default function InicioV2() {
   return (
     <div className="q"><V2Styles /><Styles />
       <h1 className="q-h1">{saludo}{nombre ? `, ${nombre}` : ""}</h1>
-      <p className="q-lead">{fecha.larga}{ids ? ` · ${vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"} (${ids.length})` : rest?.name ? ` · ${rest.name}` : ""}</p>
+      <p className="q-lead">{fecha.larga}</p>
       {faltan > 0 && <button type="button" className="q-fal" onClick={() => setVerPasos(!verPasos)}>Te {faltan === 1 ? "falta 1 paso" : `faltan ${faltan} pasos`} para terminar de configurar tu local <ChevronRight style={{ transform: verPasos ? "rotate(90deg)" : undefined }} /></button>}
       {verPasos && <div style={{ marginTop: 12 }}><Pasos ini={ini} /></div>}
       <div className="q-per">
@@ -391,7 +391,7 @@ export default function InicioV2() {
 }
 
 /** Vista «Todas»: cuánto vendió cada sucursal en el período, con su comparación. */
-function PorSucursal({ filas, nombres, corto, vs, vsLargo, cargando, compacto }: { filas: Suc[]; nombres: Record<string, string>; corto: string; vs: string; vsLargo: string; cargando: boolean; compacto?: boolean }) {
+function PorSucursal({ filas, nombres, corto, vs, cargando, compacto }: { filas: Suc[]; nombres: Record<string, string>; corto: string; vs: string; cargando: boolean; compacto?: boolean }) {
   const fs = [...filas].sort((a, b) => b.ventas - a.ventas);
   const m = Math.max(1, ...fs.map((x) => x.ventas));
   return (
@@ -403,7 +403,7 @@ function PorSucursal({ filas, nombres, corto, vs, vsLargo, cargando, compacto }:
             <div key={x.id}>
               <span className="q-suc-n"><b>{nombres[x.id] || "Sucursal"}</b><small>{x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}{x.pedidos > 0 ? ` · ticket promedio ${fmt(Math.round(x.ventas / x.pedidos))}` : ""}</small></span>
               <span className="q-tr"><i style={{ width: `${(x.ventas / m) * 100}%` }} /></span>
-              <span className="q-suc-v"><b>{fmt(x.ventas)}</b>{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : <small title={`No hubo ventas ${vsLargo} para comparar`}>{x.antes === 0 ? `Sin ventas ${vsLargo.replace(/ a esta (hora|altura)$/, "")}` : "Sin datos"}</small>}</span>
+              <span className="q-suc-v"><b>{fmt(x.ventas)}</b>{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : null}</span>
             </div>
           );
         })}

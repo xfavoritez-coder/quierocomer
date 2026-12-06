@@ -820,7 +820,11 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
           {/* Celular (dueño, dic 2026, opción 3): botón gris con dos rayas a la izquierda y la marca al lado.
               El nombre de la sección ya va como título de cada página. */}
           <button className="v2-burger qc-mbtn" onClick={() => setMob(true)} aria-label="Abrir menú"><span className="qc-mn" /></button>
-          <Link className="v2-brand" href={basePath} onClick={irInicioGirando} aria-label="Ir al inicio del panel"><img src="/logo.png" alt="" /><b>QuieroComer</b>{tituloVista && <span className="v2-brand-l">{tituloVista}</span>}</Link>
+          <div className="v2-brand">
+            <Link className="v2-brand-a" href={basePath} onClick={irInicioGirando} aria-label="Ir al inicio del panel"><img src="/logo.png" alt="" /><b>QuieroComer</b></Link>
+            {/* El nombre de la vista abre el menú con el selector de sucursales desplegado. */}
+            {tituloVista && <button type="button" className="v2-brand-l" onClick={() => { setMob(true); if (abreSelector) setLocOpen(true); }} aria-label={abreSelector ? "Cambiar sucursal" : "Abrir menú"}>{tituloVista}{vista.tipo !== "una" ? ` (${vista.ids.length})` : ""}</button>}
+          </div>
           <div className="v2-crumb">
             {/* Pantalla principal de un grupo «main» (Mi carta, Clientes…): solo el nombre del grupo, sin «› Productos». */}
             {activeGroup && activeGroup.items.length > 1 && activeItem && !(activeGroup.main && activeItem.href === activeGroup.items[0].href)
@@ -1076,12 +1080,13 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
  .v2-side.mob .v2-app{display:none}
  .v2-crumb{display:none}
  .v2{--v2-th:53px}.v2-top{display:flex}.v2-pie,.v2-tg-f{display:none!important}.v2-hdr{padding-top:10px}
- .v2-brand{display:flex;align-items:center;gap:7px;min-width:0;text-decoration:none;color:inherit}
+ .v2-brand{display:flex;align-items:center;gap:8px;min-width:0}
+ .v2-brand-a{display:flex;align-items:center;gap:7px;flex:none;text-decoration:none;color:inherit}
  .v2-brand img{width:19px;height:19px;object-fit:contain;flex:none}
  /* Marca discreta: no debe competir con el título de cada sección. */
  .v2-brand b{font-size:14px;font-weight:700;letter-spacing:-.02em;color:#57534E;white-space:nowrap}
  /* Nombre del local al lado de la marca, sutil (gris, más chico, separado por una rayita). */
- .v2-brand-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;color:#9a968d;padding-left:8px;margin-left:1px;border-left:1.5px solid #E2DFD9;line-height:16px}
+ .v2-brand-l{background:none;border-top:0;border-right:0;border-bottom:0;border-radius:0;font-family:inherit;cursor:pointer;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;color:#9a968d;padding:0 0 0 8px;margin-left:1px;border-left:1.5px solid #E2DFD9;line-height:16px}
  .v2-top{padding:0 16px;gap:10px}
  .v2-content{padding:18px 16px 40px}
 }
