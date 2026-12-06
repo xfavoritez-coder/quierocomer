@@ -39,9 +39,13 @@ async function resolveWebpayOnlineOrder(posOrderId: string, restaurantId: string
   if (!ooId) return { notWeb: true as const };
   const oo = await prisma.onlineOrder.findUnique({
     where: { id: ooId },
-    select: { id: true, restaurantId: true, total: true, webpayToken: true, webpayPaymentType: true, paymentGateway: true, paymentStatus: true, statusHistory: true, restaurant: { select: { ecommerceConfig: true } } },
+    select: { id: true, restaurantId: true, fulfilledByRestaurantId: true, total: true, webpayToken: true, webpayPaymentType: true, paymentGateway: true, paymentStatus: true, statusHistory: true, restaurant: { select: { ecommerceConfig: true } } },
   });
-  if (!oo || oo.restaurantId !== restaurantId) return { notWeb: true as const };
+  // El OnlineOrder puede ser de ESTE local, o de otra MARCA del mismo dueño cuyos pedidos
+  // este local prepara (multimarca/fulfillment): el PosOrder vive en este board pero el
+  // OnlineOrder (y el token Webpay) viven bajo la marca de origen. En ese caso el pago se
+  // reembolsa con las credenciales Webpay de la marca de origen (oo.restaurant), correcto.
+  if (!oo || (oo.restaurantId !== restaurantId && oo.fulfilledByRestaurantId !== restaurantId)) return { notWeb: true as const };
   return { oo };
 }
 
