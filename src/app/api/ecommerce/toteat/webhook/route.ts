@@ -24,6 +24,14 @@ function mask(t: string): string {
   return t.slice(0, 4) + "…" + t.slice(-4) + ` (${t.length})`;
 }
 
+/** Marca de origen a partir del vendorName que QuieroComer pone en Toteat:
+ *  "QC-<nombre del local>" (+ sufijo "-Web"/"-App"). Ej: "QC-Haruna-Web" → "Haruna". */
+function brandFromVendor(v: string | null | undefined): string | null {
+  if (!v || !v.startsWith("QC-")) return null;
+  const s = v.slice(3).replace(/-(Web|App)$/i, "").trim();
+  return s || null;
+}
+
 /** Registra el intento (best-effort, nunca rompe la respuesta). */
 async function log(row: {
   restaurantId: string | null; ok: boolean; reason: string; processed?: number;
@@ -75,7 +83,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing token" }, { status: 401 });
   }
 
-  const restaurant = await prisma.restaurant.findFirst({ where: { toteatWebhookSecret: { in: candidates.map((c) => c.val) } }, select: { id: true, centroPedidosConfig: true, ecommerceStoreConfig: true } });
+  const restaurant = await prisma.restaurant.findFirst({ where: { toteatWebhookSecret: { in: candidates.map((c) => c.val) } }, select: { id: true, name: true, ownerId: true, centroPedidosConfig: true, ecommerceStoreConfig: true } });
   if (!restaurant) {
     await log({ restaurantId: null, ok: false, reason: "token_no_reconocido", ...base });
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -100,6 +108,22 @@ export async function POST(req: NextRequest) {
   let processed = 0;
   const nuevos: { id: string; externalId: string; customerName: string; customerPhone: string; orderReference: string; vendorName: string; trackingToken: string; total: number; isDelivery: boolean }[] = [];
 
+  // Marcas HERMANAS (mismo dueño) cuyos pedidos ESTE local prepara (fulfillmentRestaurantId
+  // === este local). Sirve para la CUENTA TOTEAT COMPARTIDA: p.ej. Haruna comparte el Toteat
+  // de Hand Roll; sus pedidos QC-Haruna llegan por este webhook (token de Hand Roll) pero el
+  // OnlineOrder vive bajo Haruna. Se carga perezosamente (solo si hace falta) y una sola vez.
+  let siblingsCache: { id: string; name: string }[] | null = null;
+  const getSiblings = async () => {
+    if (siblingsCache) return siblingsCache;
+    const rows = restaurant.ownerId
+      ? await prisma.restaurant.findMany({ where: { ownerId: restaurant.ownerId, id: { not: restaurantId } }, select: { id: true, name: true, ecommerceStoreConfig: true } })
+      : [];
+    siblingsCache = rows
+      .filter((s) => parseStoreConfig(s.ecommerceStoreConfig).fulfillmentRestaurantId === restaurantId)
+      .map((s) => ({ id: s.id, name: (s.name || "").trim() }));
+    return siblingsCache;
+  };
+
   for (const ord of orders) {
     const m = mapToteatOrder(ord, { tableMap });
     if (!m) continue;
@@ -116,7 +140,18 @@ export async function POST(req: NextRequest) {
       origin = await prisma.onlineOrder.findFirst({ where: { restaurantId, toteatOrderId: m.externalId }, select: originSelect });
     }
     if (!origin && isQcOrigin && m.orderReference && /^\d+$/.test(m.orderReference)) {
-      origin = await prisma.onlineOrder.findFirst({ where: { restaurantId, orderNumber: Number(m.orderReference) }, select: originSelect });
+      const orderNum = Number(m.orderReference);
+      // Por defecto el pedido es de ESTE local. Pero si la marca del vendorName
+      // ("QC-<marca>") NO es este local sino una marca hermana que este local prepara
+      // (cuenta Toteat compartida), buscamos el OnlineOrder bajo ESA hermana. Esto además
+      // evita confundir, p.ej., el #82 de Haruna con un #82 propio de Hand Roll.
+      const brand = brandFromVendor(m.vendorName);
+      let lookupRestId = restaurantId;
+      if (brand && brand !== (restaurant.name || "").trim()) {
+        const sib = (await getSiblings()).find((s) => s.name === brand);
+        if (sib) lookupRestId = sib.id;
+      }
+      origin = await prisma.onlineOrder.findFirst({ where: { restaurantId: lookupRestId, orderNumber: orderNum }, select: originSelect });
     }
     if (origin) {
       // Backfill del id de Toteat para emparejar directo en los próximos webhooks.
