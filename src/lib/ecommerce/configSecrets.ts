@@ -21,6 +21,12 @@ export function encryptEcommerceSecrets(cfg: EcommerceConfig): EcommerceConfig {
   if (out?.tuu?.secretKey) {
     out = { ...out, tuu: { ...out.tuu, secretKey: encryptSecret(out.tuu.secretKey) } };
   }
+  if (out?.pos?.fudo?.clientSecret) {
+    out = { ...out, pos: { ...out.pos, fudo: { ...out.pos.fudo, clientSecret: encryptSecret(out.pos.fudo.clientSecret) } } };
+  }
+  if (out?.pos?.fudo?.integratorToken) {
+    out = { ...out, pos: { ...out.pos, fudo: { ...out.pos.fudo, integratorToken: encryptSecret(out.pos.fudo.integratorToken) } } };
+  }
   return out;
 }
 
@@ -42,6 +48,12 @@ export function decryptEcommerceSecrets<T extends EcommerceConfig | null | undef
   }
   if (out.tuu?.secretKey) {
     out = { ...out, tuu: { ...out.tuu, secretKey: decryptSecret(out.tuu.secretKey) } };
+  }
+  if (out.pos?.fudo?.clientSecret) {
+    out = { ...out, pos: { ...out.pos, fudo: { ...out.pos.fudo, clientSecret: decryptSecret(out.pos.fudo.clientSecret) } } };
+  }
+  if (out.pos?.fudo?.integratorToken) {
+    out = { ...out, pos: { ...out.pos, fudo: { ...out.pos.fudo, integratorToken: decryptSecret(out.pos.fudo.integratorToken) } } };
   }
   return out as T;
 }

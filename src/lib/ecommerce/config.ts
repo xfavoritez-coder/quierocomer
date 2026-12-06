@@ -73,12 +73,30 @@ export interface ToteatPosCreds {
   discountCode?: string; // código de producto Toteat para la línea de descuento (default "DESCUENTO")
 }
 
-export type PosProvider = "none" | "toteat";
+/** Credenciales del POS Fudo (https://dev.fu.do/integrations-api) para inyectar
+ *  pedidos. A diferencia de Toteat (creds por request), Fudo usa OAuth: con
+ *  `clientId`+`clientSecret` (de la "Aplicación externa" dada de alta en Fudo:
+ *  Administración → Aplicaciones externas) se obtiene un token Bearer que dura
+ *  24 h (se cachea y renueva). Además, cada request lleva un `integratorToken`
+ *  de partner (header `Fudo-Integrator-Token`), normalmente el mismo para toda
+ *  la plataforma → si falta aquí se usa el env `FUDO_INTEGRATOR_TOKEN`. */
+export interface FudoPosCreds {
+  apiUrl?: string;          // default https://integrations.fu.do/fudo
+  clientId?: string;        // de la app externa en Fudo (público)
+  clientSecret?: string;    // de la app externa (CIFRADO en reposo)
+  integratorToken?: string; // token de partner; si falta usa env FUDO_INTEGRATOR_TOKEN
+  // Id del medio de pago en Fudo (de su catálogo de medios) que se reporta en el
+  // pedido. Si falta, el pedido se manda sin medio de pago (Fudo lo deja abierto).
+  paymentMethodId?: number;
+}
 
-/** A qué POS se envían los pedidos del ecommerce (por ahora: ninguno o Toteat). */
+export type PosProvider = "none" | "toteat" | "fudo";
+
+/** A qué POS se envían los pedidos del ecommerce (ninguno, Toteat o Fudo). */
 export interface PosConfig {
   provider?: PosProvider;
   toteat?: ToteatPosCreds;
+  fudo?: FudoPosCreds;
 }
 
 /** Sincronización de estado + ubicación del repartidor desde deliveryhandroll.cl.
@@ -382,13 +400,15 @@ export function posScheduleSettings(centro: CentroPedidosConfig): { enabled: boo
   return { enabled, maxDaysAhead };
 }
 
-/** Modo POS efectivo: explícito si está definido; si no, depende de si hay POS Toteat. */
+/** Modo POS efectivo: explícito si está definido; si no, depende de si hay POS
+ *  externo configurado (Toteat o Fudo). */
 export function effectivePosMode(centro: CentroPedidosConfig, ecommerce: EcommerceConfig): boolean {
   if (typeof centro.posMode === "boolean") return centro.posMode;
-  return ecommerce.pos?.provider === "toteat";
+  return ecommerce.pos?.provider === "toteat" || ecommerce.pos?.provider === "fudo";
 }
 
 export const TOTEAT_DEFAULT_API_URL = "https://api.toteat.com/mw/or/1.0";
+export const FUDO_DEFAULT_API_URL = "https://integrations.fu.do/fudo";
 
 /** Normaliza el JSON crudo de la DB a un EcommerceConfig seguro. */
 export function parseEcommerceConfig(raw: unknown): EcommerceConfig {
@@ -415,7 +435,12 @@ export function integrationStatus(cfg: EcommerceConfig) {
     // Twilio WhatsApp: activo con creds + remitente + plantilla.
     twilio: !!(cfg.twilio?.enabled && cfg.twilio?.accountSid && cfg.twilio?.authToken && (cfg.twilio?.from || cfg.twilio?.messagingServiceSid) && cfg.twilio?.contentSid),
     // POS: configurado si hay un proveedor seleccionado con sus credenciales mínimas.
-    pos: cfg.pos?.provider === "toteat" ? !!(cfg.pos.toteat?.xir && cfg.pos.toteat?.xil && cfg.pos.toteat?.token) : false,
+    pos:
+      cfg.pos?.provider === "toteat"
+        ? !!(cfg.pos.toteat?.xir && cfg.pos.toteat?.xil && cfg.pos.toteat?.token)
+        : cfg.pos?.provider === "fudo"
+          ? !!(cfg.pos.fudo?.clientId && cfg.pos.fudo?.clientSecret)
+          : false,
     // Delifast: seguimiento enriquecido del reparto (requiere login del panel).
     delifast: !!(cfg.delifast?.enabled && cfg.delifast?.email && cfg.delifast?.password && cfg.delifast?.plataforma),
     // WhatsApp CRM: API oficial activa con número + token.

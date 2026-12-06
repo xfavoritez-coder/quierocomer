@@ -1,19 +1,29 @@
 // ═══════════════════════════════════════════════════════════
 //  Despacho de pedidos del Ecommerce al POS del restaurante.
-//  Por ahora: Toteat. Lee el proveedor y credenciales de
+//  Proveedores: Toteat o Fudo. Lee el proveedor y credenciales de
 //  Restaurant.ecommerceConfig.pos. Idempotente (no reenvía).
 // ═══════════════════════════════════════════════════════════
 import { prisma } from "@/lib/prisma";
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
+import { decryptEcommerceSecrets } from "@/lib/ecommerce/configSecrets";
 import { sendOrderToToteat, type PosOrder, type PosOrderItem } from "@/lib/ecommerce/toteat";
+import { sendOrderToFudo, type FudoOrderItem } from "@/lib/ecommerce/fudo";
 
 interface StoredCartItem {
   name: string;
   quantity: number;
   unit_price: number;
   toteat_code?: string | null;
+  // Fudo: id numérico del producto en Fudo + subitems (modificadores) por
+  // productId/productGroupId. Se poblarán en la carta igual que el toteat_code. TODO.
+  fudo_id?: number | null;
   comment?: string | null;
-  options?: { value: string; price_delta: number; toteat_modifier_code?: string | null }[];
+  options?: {
+    value: string;
+    price_delta: number;
+    toteat_modifier_code?: string | null;
+    fudo_subitem?: { productId: number; productGroupId: number } | null;
+  }[];
 }
 
 /** Canal de origen del pedido, para distinguir el vendorName en Toteat:
@@ -33,24 +43,50 @@ export async function dispatchOrderToPos(
   if (order.toteatOrderId) return { ok: true, message: "ya enviada al POS", skipped: true };
 
   const cfg = parseEcommerceConfig(order.restaurant.ecommerceConfig);
-  if (cfg.pos?.provider !== "toteat") return { ok: false, message: "POS no configurado", skipped: true };
+  const provider = cfg.pos?.provider;
+  if (provider !== "toteat" && provider !== "fudo") return { ok: false, message: "POS no configurado", skipped: true };
 
-  const items: PosOrderItem[] = ((order.items as unknown as StoredCartItem[]) ?? []).map((it) => ({
-    product_name: it.name,
-    quantity: it.quantity,
-    unit_price: it.unit_price,
-    toteat_code: it.toteat_code ?? null,
-    comment: it.comment ?? null,
-    options: (it.options ?? []).map((o) => ({ value: o.value, price_delta: o.price_delta, toteat_modifier_code: o.toteat_modifier_code ?? null })),
-  }));
+  const storedItems = (order.items as unknown as StoredCartItem[]) ?? [];
 
-  // Toteat exige código de producto en cada línea: si algún plato no lo tiene,
-  // NO se comanda (hay que mapear el código en la carta). Falla con detalle.
-  const missing = Array.from(new Set(items.filter((it) => !it.toteat_code || !String(it.toteat_code).trim()).map((it) => it.product_name)));
-  if (missing.length) {
-    const msg = `Sin código Toteat: ${missing.join(", ")}`;
-    await prisma.onlineOrder.update({ where: { id: order.id }, data: { posError: msg.slice(0, 300) } });
-    return { ok: false, message: msg };
+  // ── Mapeo de ítems + validación de códigos según el proveedor ──
+  // Ambos POS exigen que cada plato tenga su referencia (toteat_code / fudo_id);
+  // si falta, NO se comanda (hay que mapearlo en la carta). Falla con detalle.
+  let toteatItems: PosOrderItem[] = [];
+  let fudoItems: FudoOrderItem[] = [];
+  let missing: string[] = [];
+
+  if (provider === "toteat") {
+    toteatItems = storedItems.map((it) => ({
+      product_name: it.name,
+      quantity: it.quantity,
+      unit_price: it.unit_price,
+      toteat_code: it.toteat_code ?? null,
+      comment: it.comment ?? null,
+      options: (it.options ?? []).map((o) => ({ value: o.value, price_delta: o.price_delta, toteat_modifier_code: o.toteat_modifier_code ?? null })),
+    }));
+    missing = Array.from(new Set(toteatItems.filter((it) => !it.toteat_code || !String(it.toteat_code).trim()).map((it) => it.product_name)));
+    if (missing.length) {
+      const msg = `Sin código Toteat: ${missing.join(", ")}`;
+      await prisma.onlineOrder.update({ where: { id: order.id }, data: { posError: msg.slice(0, 300) } });
+      return { ok: false, message: msg };
+    }
+  } else {
+    fudoItems = storedItems.map((it) => ({
+      product_name: it.name,
+      fudo_id: typeof it.fudo_id === "number" ? it.fudo_id : null,
+      quantity: it.quantity,
+      unit_price: it.unit_price,
+      comment: it.comment ?? null,
+      subitems: (it.options ?? [])
+        .filter((o) => o.fudo_subitem && Number.isFinite(o.fudo_subitem.productId) && Number.isFinite(o.fudo_subitem.productGroupId))
+        .map((o) => ({ productId: o.fudo_subitem!.productId, productGroupId: o.fudo_subitem!.productGroupId, quantity: 1, price: o.price_delta ?? 0 })),
+    }));
+    missing = Array.from(new Set(fudoItems.filter((it) => typeof it.fudo_id !== "number").map((it) => it.product_name)));
+    if (missing.length) {
+      const msg = `Sin id de producto Fudo: ${missing.join(", ")}`;
+      await prisma.onlineOrder.update({ where: { id: order.id }, data: { posError: msg.slice(0, 300) } });
+      return { ok: false, message: msg };
+    }
   }
 
   const posOrder: PosOrder = {
@@ -91,10 +127,21 @@ export async function dispatchOrderToPos(
   });
   if (claim.count === 0) return { ok: true, message: "ya enviada o en proceso (anti-duplicado)", skipped: true };
 
-  const res = await sendOrderToToteat(posOrder, items, cfg.pos.toteat ?? {});
+  // Envío al proveedor. `toteatOrderId` se reutiliza como marcador genérico de
+  // "ya despachado al POS" (guarda el id devuelto, sea de Toteat o de Fudo).
+  let res: { ok: boolean; message: string; externalId: string | null };
+  if (provider === "toteat") {
+    const r = await sendOrderToToteat(posOrder, toteatItems, cfg.pos!.toteat ?? {});
+    res = { ok: r.ok, message: r.message, externalId: r.toteat_id };
+  } else {
+    // Fudo cifra clientSecret/integratorToken en reposo → descifrar antes de usar.
+    const fudoCreds = decryptEcommerceSecrets(cfg).pos?.fudo ?? {};
+    const r = await sendOrderToFudo(posOrder, fudoItems, fudoCreds);
+    res = { ok: r.ok, message: r.message, externalId: r.fudo_id };
+  }
 
   if (res.ok) {
-    await prisma.onlineOrder.update({ where: { id: order.id }, data: { toteatOrderId: res.toteat_id, posError: null } });
+    await prisma.onlineOrder.update({ where: { id: order.id }, data: { toteatOrderId: res.externalId, posError: null } });
   } else {
     // Falló el envío: liberar el lock para permitir reintento (retryPos/resend).
     await prisma.onlineOrder.update({ where: { id: order.id }, data: { posError: res.message.slice(0, 300), posDispatchAt: null } });
