@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   const results: { name: string; subscriptionId: string; status: string; detail?: string }[] = [];
 
   for (const r of restaurants) {
-    if (!r.flowSubscriptionId) continue;
+    if (!r.flowSubscriptionId || r.flowSubscriptionId.startsWith("card:")) continue;
     try {
       // Flow API: modificar plan de la suscripción
       const res = await flowPost<any>("/subscription/modify", {

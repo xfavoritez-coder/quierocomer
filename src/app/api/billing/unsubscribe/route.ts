@@ -37,8 +37,9 @@ export async function POST(req: NextRequest) {
   const { flowSubscriptionId } = restaurant;
   if (!flowSubscriptionId) return NextResponse.json({ error: "No hay suscripción activa" }, { status: 400 });
 
-  // Cancelar en Flow
-  try {
+  // Cancelar en Flow (el pago automático por tarjeta de los planes por módulos no es una
+  // suscripción de Flow: basta con quitar la marca y el cron deja de cobrar).
+  if (!flowSubscriptionId.startsWith("card:")) try {
     await flowPost("/subscription/cancel", { subscriptionId: flowSubscriptionId });
     console.log(`[unsubscribe] ✅ Suscripción cancelada en Flow: ${flowSubscriptionId} para ${restaurant.name}`);
   } catch (err: any) {

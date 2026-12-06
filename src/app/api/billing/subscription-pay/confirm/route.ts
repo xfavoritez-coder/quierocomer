@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     });
     if (!pending) return NextResponse.json({ error: "No pending subscription found" }, { status: 404 });
 
-    const { items, chargeGross } = pending.details as any;
+    const { items, chargeGross, prorrateado } = pending.details as any;
     const restaurantId = pending.restaurantId;
 
     // Apply the subscription items
@@ -58,8 +58,11 @@ export async function POST(req: NextRequest) {
 
     await sincronizarModulos(restaurantId, [...currentIds], [...newItemIds]);
 
-    // Update restaurant billing state
-    const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    // Update restaurant billing state. Si fue un cambio a mitad de mes (se cobró solo la diferencia
+    // de los días que quedaban), el período NO se corre: el próximo cobro sigue en la misma fecha.
+    const actual = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { currentPeriodEnd: true } });
+    const finActual = actual?.currentPeriodEnd ? new Date(actual.currentPeriodEnd) : null;
+    const periodEnd = prorrateado && finActual && finActual > now ? finActual : new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
     await prisma.restaurant.update({
       where: { id: restaurantId },
       data: {

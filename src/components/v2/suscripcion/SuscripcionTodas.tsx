@@ -4,7 +4,7 @@
 // La casilla de cada sucursal también recuerda si esta persona la paga (p. ej. una sucursal de un socio):
 // queda guardada y la próxima vez aparece igual. Servidor: /api/billing/group-pay.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Lock, X } from "lucide-react";
+import { Check, Lock, RefreshCw, X } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { guardarVista } from "@/components/v2/vistaSucursal";
 import { Box, Btn, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
@@ -21,7 +21,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
   const [confirmar, setConfirmar] = useState(false);
   const [pagando, setPagando] = useState(false);
   const [toast, setToastS] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<"ok" | null>(null);
+  const [aviso, setAviso] = useState<"ok" | "auto-ok" | "auto-error" | null>(null);
   const flash = (t: string) => { setToastS(t); setTimeout(() => setToastS(null), 3000); };
   const idsKey = ids.join(",");
 
@@ -37,6 +37,8 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
   useEffect(() => {
     const s = new URLSearchParams(window.location.search);
     if (s.get("pago") === "ok" || s.get("upgraded") === "ok") setAviso("ok");
+    else if (s.get("autopago") === "ok") setAviso("auto-ok");
+    else if (s.get("autopago") === "error") setAviso("auto-error");
   }, []);
 
   const elegidas = useMemo(() => (filas || []).filter((f) => sel[f.id]), [filas, sel]);
@@ -54,6 +56,15 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
     session?.setSelectedRestaurant(id);
     window.location.href = "/panel/suscripcion";
   };
+  // Una sola tarjeta para todas las elegidas: cada mes se cobra a cada sucursal su monto, en su fecha.
+  const activarAuto = async () => {
+    setPagando(true);
+    const res = await fetch("/api/billing/autopago", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantIds: elegidas.map((f) => f.id) }) });
+    const d = await res.json().catch(() => ({}));
+    if (res.ok && d.url) { window.location.href = d.url; return; }
+    setPagando(false); flash(d.error || "No pudimos activar el pago automático");
+  };
+  const conAuto = (filas || []).filter((f) => f.automatico).length;
   const pagar = async () => {
     setPagando(true);
     const res = await fetch("/api/billing/group-pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantIds: elegidas.map((f) => f.id) }) });
@@ -65,7 +76,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
   return (
     <div className="q"><V2Styles /><Estilos />
       <div className="q-hd"><div><h1>Mi suscripción</h1><p className="q-lead">{titulo} ({ids.length})</p></div></div>
-      {aviso && <div className="st-avs"><span><b>¡Pago recibido!</b> Tus sucursales quedaron al día. El comprobante te llega al correo.</span><button type="button" aria-label="Cerrar aviso" onClick={() => setAviso(null)}><X /></button></div>}
+      {aviso && <div className={`st-avs${aviso === "auto-error" ? " err" : ""}`}><span>{aviso === "ok" ? <><b>¡Pago recibido!</b> Tus sucursales quedaron al día. El comprobante te llega al correo.</> : aviso === "auto-ok" ? <><b>Pago automático activado.</b> Cada mes se cobra solo a cada sucursal con tu tarjeta.</> : <><b>No se pudo registrar tu tarjeta.</b> No te cobramos nada. Puedes intentarlo de nuevo.</>}</span><button type="button" aria-label="Cerrar aviso" onClick={() => setAviso(null)}><X /></button></div>}
       {err ? <Box><p className="q-note" style={{ margin: 18 }}>No pudimos cargar tus sucursales. <button type="button" className="st-lnk" onClick={cargar}>Reintentar</button></p></Box> : !filas ? <CargaQC enPagina /> : (<>
         <div className="q-box st-hero">
           <div className="st-hl">
@@ -79,6 +90,10 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
             <small>IVA incluido</small>
             <span className="st-seg"><Lock />Pago seguro con Webpay</span>
           </div>}
+          <div className="st-auto">
+            {conAuto > 0 && <span className="q-pill q-pill-ok">✓ Pago automático activado en {conAuto === 1 ? "1 sucursal" : `${conAuto} sucursales`}</span>}
+            {elegidas.length > 0 && <><Btn onClick={activarAuto} disabled={pagando} className="st-autob"><RefreshCw />Activar pago automático{elegidas.length > 1 ? ` en ${elegidas.length}` : ""}</Btn><small>Registras tu tarjeta una vez y cada mes se cobra solo.</small></>}
+          </div>
         </div>
 
         <Box>
@@ -92,7 +107,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
                 <span className="st-est">{estado(f)}</span>
                 <span className="st-mo">{f.estado === "EXEMPT" ? "Sin costo" : f.mensual > 0 ? <>{fmt(f.mensual)}<small>/mes con IVA</small></> : "—"}</span>
                 <span className="st-ft">
-                  {f.automatico ? "Se paga sola con pago automático. " : !ok ? "" : !on ? "No la incluyes en tu pago (por ejemplo, si la paga un socio). " : ""}
+                  {f.automatico ? "✓ Pago automático activado. " : !ok ? "" : !on ? "No la incluyes en tu pago (por ejemplo, si la paga un socio). " : ""}
                   <button type="button" className="st-lnk" onClick={() => verPlan(f.id)}>{f.mensual > 0 ? "Ver o cambiar su plan" : "Elegir su plan"}</button>
                 </span>
               </div>
@@ -138,7 +153,10 @@ function Estilos() {
   return <style>{`
     .st-lnk{background:none;border:0;padding:0;color:#B45309;font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
     .st-avs{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:12px;margin-bottom:14px;font-size:13.5px;background:#ECFDF3;color:#15803D}.st-avs>span{flex:1}.st-avs button{background:none;border:0;cursor:pointer;color:inherit}.st-avs svg{width:16px;height:16px}
-    .st-hero{display:flex;gap:24px;padding:20px;align-items:center;margin-bottom:16px}
+    .st-hero{display:flex;flex-wrap:wrap;gap:14px 24px;padding:20px;align-items:center;margin-bottom:16px}
+    .st-avs.err{background:#FEF2F2;color:#B91C1C}
+    .st-auto{flex-basis:100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding-top:14px;border-top:1px solid #F3F1EC}.st-auto small{color:var(--ink3);font-size:12.5px}
+    .st-autob{padding:7px 12px!important;font-size:13px!important}.st-autob svg{width:14px;height:14px}
     .st-hl{flex:1;min-width:0}.st-hl h3{margin:8px 0 4px;font-size:18px;letter-spacing:-.015em}.st-hl p{margin:0;color:var(--ink2);font-size:13.5px;max-width:520px}
     .st-hr{display:flex;flex-direction:column;align-items:flex-end;gap:8px;text-align:right;flex:none}.st-hr>b{font-size:28px;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}.st-hr small{color:var(--ink3);font-size:12.5px}
     .st-btn{padding:11px 20px!important;font-size:14.5px!important}

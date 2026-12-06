@@ -60,26 +60,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, action: "saved", newNet, newGross });
   }
 
-  // NEW subscription (was $0): check if eligible for trial
-  if (currentNet === 0) {
-    const usedTrial = !!restaurant.trialReminderSentAt; // marker: trial was used before
-    if (!usedTrial) {
-      // Offer 7-day trial
-      await applyItems(restaurantId, items);
-      const trialEnd = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-      await prisma.restaurant.update({
-        where: { id: restaurantId },
-        data: {
-          subscriptionStatus: "TRIALING",
-          trialEndsAt: trialEnd,
-          currentPeriodEnd: trialEnd,
-          trialReminderSentAt: new Date(), // mark trial as used
-        },
-      });
-      return NextResponse.json({ ok: true, action: "trial", trialEnd: trialEnd.toISOString(), newNet, newGross });
-    }
-    // Already used trial — charge full month
-  }
+  // Sin plan pagado (antes $0): desde el panel ya no se ofrece prueba gratis (la prueba de 7 días
+  // es solo de la activación). Se cobra el primer mes completo más abajo.
 
   // UPGRADE: charge the prorated difference
   const now = new Date();
@@ -95,8 +77,9 @@ export async function POST(req: NextRequest) {
     chargeNet = Math.round(diffNet * ratio);
   }
 
-  // If no active period (first payment after trial), charge full month
-  if (!periodEnd || periodEnd <= now) {
+  // If no active period (first payment after trial) or nothing paid before, charge full month
+  const prorrateado = !!periodEnd && periodEnd > now && currentNet > 0;
+  if (!prorrateado) {
     chargeNet = newNet; // full month
   }
 
@@ -135,7 +118,7 @@ export async function POST(req: NextRequest) {
       data: {
         restaurantId,
         action: "subscription_payment_pending",
-        details: { items, chargeNet, chargeGross, commerceOrder, token: payment.token },
+        details: { items, chargeNet, chargeGross, commerceOrder, token: payment.token, prorrateado },
       },
     });
 
