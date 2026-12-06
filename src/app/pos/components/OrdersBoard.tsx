@@ -1205,7 +1205,12 @@ export function OrderDetailPanel({
 
   const [closingUnpaid, setClosingUnpaid] = useState(false)
   const handleCloseUnpaid = async () => {
-    if (typeof window !== 'undefined' && !window.confirm('¿Cerrar esta mesa SIN cobrar? Saldrá del tablero y quedará registrada como venta a crédito (impaga). Úsalo solo para cortesías o fiados.')) return
+    // Con cobro obligatorio apagado, cerrar sin pago es el flujo normal de la mesa;
+    // con cobro activo es la excepción (crédito/cortesía) y se advierte más fuerte.
+    const msg = chargesEnabled
+      ? '¿Cerrar esta mesa SIN cobrar? Saldrá del tablero y quedará registrada como venta a crédito (impaga). Úsalo solo para cortesías o fiados.'
+      : '¿Cerrar esta mesa? Saldrá del tablero y quedará registrada como entregada.'
+    if (typeof window !== 'undefined' && !window.confirm(msg)) return
     setClosingUnpaid(true)
     try {
       const r = await fetch('/api/panel/ecommerce/pos-orders', {
@@ -1522,7 +1527,7 @@ export function OrderDetailPanel({
             Abre el tomador de pedidos NUEVO (PosQuickOrder, modo mesa) vía evento que
             escucha page.tsx → openNewOrder({label, orderId}). Antes navegaba a la página
             /pos/mesa/[label] (el tomador antiguo). */}
-        {isDineIn && !paid && !otraSucursal && (
+        {isDineIn && !paidReal && !otraSucursal && (
           <button
             onClick={() => {
               if (typeof window !== 'undefined') {
@@ -1557,6 +1562,25 @@ export function OrderDetailPanel({
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
               Cobrar {clp(Math.max(0, (order.totalAmount || 0) - (order.paidAmount || 0)) || order.totalAmount)}
+            </button>
+          )}
+          {/* Cerrar mesa — cuando el cobro obligatorio está apagado no hay flujo de
+              cobro, así que cerrar la mesa (marcarla entregada sin pago) es la acción
+              normal. Con cobro activo esto NO se muestra: ahí se cierra al Cobrar y la
+              excepción de crédito es el enlace discreto "Cerrar sin cobrar" de abajo. */}
+          {isDineIn && !paidReal && !otraSucursal && !chargesEnabled && (
+            <button
+              onClick={handleCloseUnpaid}
+              disabled={closingUnpaid}
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%',
+                padding: '10px 14px', borderRadius: 10, border: '1px solid var(--jade)',
+                background: 'none', color: 'var(--jade)', cursor: closingUnpaid ? 'wait' : 'pointer',
+                fontFamily: 'var(--sans)', fontSize: 13, fontWeight: 700, opacity: closingUnpaid ? 0.6 : 1,
+              }}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M20 6L9 17l-5-5"/></svg>
+              {closingUnpaid ? 'Cerrando…' : 'Cerrar mesa'}
             </button>
           )}
           {/* Marcar entregado — solo delivery/retiro (mesa se cierra al cobrar) */}
@@ -1634,8 +1658,9 @@ export function OrderDetailPanel({
           {/* Anular pedido */}
           <AnularPedido confirm={confirmCancel} setConfirm={setConfirmCancel} reason={cancelReason} setReason={setCancelReason} canceling={canceling} onConfirm={handleCancel} noBorder />
 
-          {/* Mesa: cerrar sin cobrar (crédito/cortesía). Enlace pequeño y discreto. */}
-          {isDineIn && !paid && !otraSucursal && (
+          {/* Mesa: cerrar sin cobrar (crédito/cortesía). Enlace pequeño y discreto.
+              Solo con cobro activo; sin cobro se usa el botón "Cerrar mesa" de arriba. */}
+          {isDineIn && !paidReal && !otraSucursal && chargesEnabled && (
             <button
               onClick={handleCloseUnpaid}
               disabled={closingUnpaid}
