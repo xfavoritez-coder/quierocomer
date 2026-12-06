@@ -863,45 +863,48 @@ function DetailModal({ order, onClose, onStatusChange, onForceStatus, onResendPo
                   </div>
                 )}
                 {copied && <p style={{ fontFamily: FB, fontSize: "0.68rem", color: GREEN, margin: "2px 0 0", textAlign: "right" }}>¡Copiado!</p>}
-                {order.paymentStatus === "paid" && order.paymentGateway === "webpay" && (
-                  <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px dashed var(--adm-card-border)" }}>
-                    <p style={{ fontFamily: FB, fontSize: "0.64rem", fontWeight: 800, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: 0.5, margin: "0 0 6px" }}>Devolución de dinero (Webpay)</p>
-                    <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-                      <input value={refundAmount} onChange={(e) => setRefundAmount(e.target.value.replace(/\D/g, ""))} inputMode="numeric" disabled={refundDebitOnly} placeholder={refundDebitOnly ? "Solo total (débito)" : `Monto (máx ${order.total})`} style={{ ...inp, flex: "1 1 120px", minWidth: 100, opacity: refundDebitOnly ? 0.5 : 1 }} />
-                      <button onClick={() => { setConfirmWord(""); setConfirmRefund({ amount: Number(refundAmount) }); }} disabled={refundDebitOnly || refundBusy || !refundAmount || Number(refundAmount) <= 0 || Number(refundAmount) >= order.total} title={refundDebitOnly ? "Débito/prepago: Transbank solo permite devolución total" : undefined} style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "var(--adm-bg)", color: "var(--adm-text)", fontFamily: F, fontSize: "0.76rem", fontWeight: 700, cursor: refundDebitOnly ? "not-allowed" : refundBusy ? "wait" : "pointer", opacity: refundDebitOnly ? 0.5 : 1 }}>Parcial</button>
-                      <button onClick={() => { setConfirmWord(""); setConfirmRefund({}); }} disabled={refundBusy} style={{ padding: "8px 12px", borderRadius: 8, border: "none", background: RED, color: "#fff", fontFamily: F, fontSize: "0.76rem", fontWeight: 700, cursor: refundBusy ? "wait" : "pointer" }}>Total</button>
+              </div>
+            )}
+            {/* Devolución de dinero (Webpay): disponible para CUALQUIER pedido Webpay
+                pagado (no depende de la opción "mostrar token" del admin). Requiere el
+                token de la transacción para poder reembolsar vía Transbank. */}
+            {order.paymentStatus === "paid" && order.paymentGateway === "webpay" && order.webpayToken && (
+              <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--adm-card-border)" }}>
+                <p style={{ fontFamily: FB, fontSize: "0.64rem", fontWeight: 800, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: 0.5, margin: "0 0 6px" }}>Devolución de dinero (Webpay)</p>
+                <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                  <input value={refundAmount} onChange={(e) => setRefundAmount(e.target.value.replace(/\D/g, ""))} inputMode="numeric" disabled={refundDebitOnly} placeholder={refundDebitOnly ? "Solo total (débito)" : `Monto (máx ${order.total})`} style={{ ...inp, flex: "1 1 120px", minWidth: 100, opacity: refundDebitOnly ? 0.5 : 1 }} />
+                  <button onClick={() => { setConfirmWord(""); setConfirmRefund({ amount: Number(refundAmount) }); }} disabled={refundDebitOnly || refundBusy || !refundAmount || Number(refundAmount) <= 0 || Number(refundAmount) >= order.total} title={refundDebitOnly ? "Débito/prepago: Transbank solo permite devolución total" : undefined} style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "var(--adm-bg)", color: "var(--adm-text)", fontFamily: F, fontSize: "0.76rem", fontWeight: 700, cursor: refundDebitOnly ? "not-allowed" : refundBusy ? "wait" : "pointer", opacity: refundDebitOnly ? 0.5 : 1 }}>Parcial</button>
+                  <button onClick={() => { setConfirmWord(""); setConfirmRefund({}); }} disabled={refundBusy} style={{ padding: "8px 12px", borderRadius: 8, border: "none", background: RED, color: "#fff", fontFamily: F, fontSize: "0.76rem", fontWeight: 700, cursor: refundBusy ? "wait" : "pointer" }}>Total</button>
+                </div>
+                {refundDebitOnly && <p style={{ fontFamily: FB, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "4px 0 0" }}>Pago con débito/prepago: Transbank solo permite <b>devolución total</b>.</p>}
+                {refundMsg && <p style={{ fontFamily: FB, fontSize: "0.72rem", margin: "6px 0 0", color: refundMsg.startsWith("✓") ? GREEN : RED }}>{refundMsg}</p>}
+                {confirmRefund && (() => {
+                  const isTotal = confirmRefund.amount === undefined;
+                  const rawAmount = confirmRefund.amount;
+                  const amt = isTotal ? order.total : (rawAmount ?? 0);
+                  return (
+                    <div onClick={(e) => { e.stopPropagation(); if (!refundBusy) setConfirmRefund(null); }} style={{ position: "fixed", inset: 0, zIndex: 1100, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+                      <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 400, background: "var(--adm-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 18, padding: 22, fontFamily: FB, boxShadow: "0 24px 60px rgba(0,0,0,0.28)" }}>
+                        <h3 style={{ fontFamily: F, fontSize: "1.02rem", fontWeight: 800, color: "var(--adm-text)", margin: "0 0 10px" }}>Confirmar devolución {isTotal ? "total" : "parcial"}</h3>
+                        <p style={{ fontFamily: FB, fontSize: "0.86rem", color: "var(--adm-text2)", margin: "0 0 4px", lineHeight: 1.5 }}>
+                          Se devolverán <b style={{ color: "var(--adm-text)" }}>{fmt(amt)}</b> al cliente por Webpay{isTotal ? " (monto total del pedido)" : ""}.
+                        </p>
+                        <p style={{ fontFamily: FB, fontSize: "0.78rem", color: RED, margin: "0 0 14px" }}>Esta acción es inmediata y no se puede deshacer.</p>
+                        <label style={{ display: "block", fontFamily: FB, fontSize: "0.76rem", color: "var(--adm-text3)", fontWeight: 700, marginBottom: 6 }}>Para confirmar, escribe <b style={{ color: "var(--adm-text)" }}>REEMBOLSO</b>:</label>
+                        <input autoFocus value={confirmWord} onChange={(e) => setConfirmWord(e.target.value)} placeholder="REEMBOLSO" style={{ ...inp, width: "100%", marginBottom: 16, textTransform: "uppercase" }} />
+                        {(() => {
+                          const ok = confirmWord.trim().toUpperCase() === "REEMBOLSO";
+                          return (
+                            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                              <button onClick={() => setConfirmRefund(null)} disabled={refundBusy} style={{ padding: "9px 14px", borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "var(--adm-bg)", color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: refundBusy ? "default" : "pointer", opacity: refundBusy ? 0.5 : 1 }}>Cancelar</button>
+                              <button onClick={async () => { await doRefund(rawAmount); setConfirmRefund(null); }} disabled={!ok || refundBusy} style={{ padding: "9px 16px", borderRadius: 10, border: "none", background: ok ? RED : "var(--adm-card-border)", color: ok ? "#fff" : "var(--adm-text3)", fontFamily: F, fontSize: "0.82rem", fontWeight: 800, cursor: ok && !refundBusy ? "pointer" : "not-allowed", opacity: refundBusy ? 0.7 : 1 }}>{refundBusy ? "Devolviendo…" : `Sí, devolver ${fmt(amt)}`}</button>
+                            </div>
+                          );
+                        })()}
+                      </div>
                     </div>
-                    {refundDebitOnly && <p style={{ fontFamily: FB, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "4px 0 0" }}>Pago con débito/prepago: Transbank solo permite <b>devolución total</b>.</p>}
-                    {refundMsg && <p style={{ fontFamily: FB, fontSize: "0.72rem", margin: "6px 0 0", color: refundMsg.startsWith("✓") ? GREEN : RED }}>{refundMsg}</p>}
-                    {confirmRefund && (() => {
-                      const isTotal = confirmRefund.amount === undefined;
-                      const rawAmount = confirmRefund.amount;
-                      const amt = isTotal ? order.total : (rawAmount ?? 0);
-                      return (
-                        <div onClick={(e) => { e.stopPropagation(); if (!refundBusy) setConfirmRefund(null); }} style={{ position: "fixed", inset: 0, zIndex: 1100, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-                          <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 400, background: "var(--adm-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 18, padding: 22, fontFamily: FB, boxShadow: "0 24px 60px rgba(0,0,0,0.28)" }}>
-                            <h3 style={{ fontFamily: F, fontSize: "1.02rem", fontWeight: 800, color: "var(--adm-text)", margin: "0 0 10px" }}>Confirmar devolución {isTotal ? "total" : "parcial"}</h3>
-                            <p style={{ fontFamily: FB, fontSize: "0.86rem", color: "var(--adm-text2)", margin: "0 0 4px", lineHeight: 1.5 }}>
-                              Se devolverán <b style={{ color: "var(--adm-text)" }}>{fmt(amt)}</b> al cliente por Webpay{isTotal ? " (monto total del pedido)" : ""}.
-                            </p>
-                            <p style={{ fontFamily: FB, fontSize: "0.78rem", color: RED, margin: "0 0 14px" }}>Esta acción es inmediata y no se puede deshacer.</p>
-                            <label style={{ display: "block", fontFamily: FB, fontSize: "0.76rem", color: "var(--adm-text3)", fontWeight: 700, marginBottom: 6 }}>Para confirmar, escribe <b style={{ color: "var(--adm-text)" }}>REEMBOLSO</b>:</label>
-                            <input autoFocus value={confirmWord} onChange={(e) => setConfirmWord(e.target.value)} placeholder="REEMBOLSO" style={{ ...inp, width: "100%", marginBottom: 16, textTransform: "uppercase" }} />
-                            {(() => {
-                              const ok = confirmWord.trim().toUpperCase() === "REEMBOLSO";
-                              return (
-                                <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                                  <button onClick={() => setConfirmRefund(null)} disabled={refundBusy} style={{ padding: "9px 14px", borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "var(--adm-bg)", color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: refundBusy ? "default" : "pointer", opacity: refundBusy ? 0.5 : 1 }}>Cancelar</button>
-                                  <button onClick={async () => { await doRefund(rawAmount); setConfirmRefund(null); }} disabled={!ok || refundBusy} style={{ padding: "9px 16px", borderRadius: 10, border: "none", background: ok ? RED : "var(--adm-card-border)", color: ok ? "#fff" : "var(--adm-text3)", fontFamily: F, fontSize: "0.82rem", fontWeight: 800, cursor: ok && !refundBusy ? "pointer" : "not-allowed", opacity: refundBusy ? 0.7 : 1 }}>{refundBusy ? "Devolviendo…" : `Sí, devolver ${fmt(amt)}`}</button>
-                                </div>
-                              );
-                            })()}
-                          </div>
-                        </div>
-                      );
-                    })()}
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             )}
           </div>
