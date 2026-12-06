@@ -256,18 +256,18 @@ export const MODS: ModDef[] = [
   {
     slug: "finanzas", nombre: "Finanzas", icon: TrendingUp, cobro: { tipo: "addon", id: "finanzas" }, grupo: "finanzas",
     pitch: "Flujo de caja y conciliación bancaria de tu local, en un solo lugar.", donde: "Finanzas", abrir: "/panel/administracion/flujo",
-    promesa: "Sabes cuánta plata entra y sale",
-    ben: [["📈", "Flujo de caja", "Lo que entra y lo que sale, mes a mes."], ["🏦", "Conciliación", "Cruza tus ventas con lo que llega al banco."], ["🧮", "Por categoría", "Arriendo, sueldos, insumos: dónde se va la plata."]],
+    promesa: "Todo lo que pasa en tu local, en orden",
+    ben: [["📈", "Flujo de caja", "Lo que entra y lo que sale, mes a mes."], ["🏦", "Conciliación", "Cruza tus ventas con lo que llega al banco."], ["🧮", "Por categoría", "Arriendo, sueldos, insumos: a dónde va cada gasto."]],
     vitrina: {
-      h: "Sabes cuánta plata entra y sale.",
-      sub: "Tu flujo de caja y la conciliación con el banco en un solo lugar. Ves dónde se va la plata y cuánto te queda cada mes.",
+      h: "Tu negocio, claro y en orden.",
+      sub: "Cada ingreso, cada gasto y cada movimiento del banco en un solo lugar. Sabes a dónde va tu dinero y cuánto te queda cada mes.",
       t: "Flujo de caja y conciliación bancaria",
       tabs: ["Flujo", "Conciliación", "Gastos"],
       fc: [["Movimiento conciliado", "Depósito del banco · cuadra"], ["Gasto clasificado", "Insumos · proveedor"]],
       feats: [
         ["📈", "Flujo de caja", "Ingresos y egresos mes a mes, con lo que te queda."],
         ["🏦", "Conciliación bancaria", "Cruza lo que vendiste con lo que llegó al banco."],
-        ["🧮", "Gastos por categoría", "Arriendo, sueldos, insumos: ves dónde se va la plata."],
+        ["🧮", "Gastos por categoría", "Arriendo, sueldos, insumos: ves a dónde va cada gasto."],
         ["📊", "Mes a mes", "Comparas cada mes y ves cómo va tu negocio."],
         ["🔍", "Movimientos sugeridos", "Te sugerimos la categoría de cada movimiento del banco."],
         ["⚙️", "A tu medida", "Defines tus categorías y tus cuentas."],
