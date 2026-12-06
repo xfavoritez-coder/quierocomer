@@ -23,23 +23,16 @@ import type { PosOrder } from "@/lib/ecommerce/toteat";
 
 // ── Tipos de ítem (propios de Fudo) ──────────────────────────────────────────
 
-/** Modificador de un ítem: referencia a un producto dentro de un grupo de la
- *  carta de Fudo (productGroupId + productId), con cantidad y precio. */
-export interface FudoOrderItemSubitem {
-  productId: number;
-  productGroupId: number;
-  quantity: number;
-  price: number;
-}
-
-/** Línea de pedido para Fudo. `fudo_id` = id numérico del producto en Fudo. */
+/** Línea de pedido para Fudo. `fudo_id` = id numérico del producto en Fudo
+ *  (el "código producto POS externo" interpretado como número). Los modificadores
+ *  viajan dentro de `comment` (Fudo los soporta como subitems productId+productGroupId,
+ *  que aún no mapeamos). */
 export interface FudoOrderItem {
   product_name: string; // informativo (Fudo usa el id); útil para errores/logs
   fudo_id?: number | null;
   quantity: number;
   unit_price: number;
   comment?: string | null;
-  subitems?: FudoOrderItemSubitem[];
 }
 
 export interface FudoResult {
@@ -121,20 +114,14 @@ export async function sendOrderToFudo(order: PosOrder, items: FudoOrderItem[], c
 
   const isDelivery = order.orderType === "DELIVERY";
 
-  // Ítems → formato Fudo. El precio de cada subitem se descuenta del unit_price del
-  // padre (los subitems con precio>0 se cobran aparte en Fudo), igual criterio que
-  // en Toteat para no doble-contar el total.
-  const fudoItems = items.map((it) => {
-    const subitems = (it.subitems ?? []).filter((s) => s && Number.isFinite(s.productId) && Number.isFinite(s.productGroupId));
-    const subTotal = subitems.reduce((s, m) => s + (m.price || 0), 0);
-    return {
-      quantity: Math.max(1, it.quantity),
-      price: Math.max(0, it.unit_price - subTotal),
-      product: { id: it.fudo_id as number },
-      ...(it.comment?.trim() ? { comment: it.comment.trim().slice(0, 254) } : {}),
-      ...(subitems.length ? { subitems: subitems.map((s) => ({ productId: s.productId, productGroupId: s.productGroupId, quantity: Math.max(1, s.quantity), price: s.price })) } : {}),
-    };
-  });
+  // Ítems → formato Fudo. unit_price ya incluye el valor de los modificadores
+  // (se eligen junto al producto); el precio de la línea es ese unit_price.
+  const fudoItems = items.map((it) => ({
+    quantity: Math.max(1, it.quantity),
+    price: Math.max(0, it.unit_price),
+    product: { id: it.fudo_id as number },
+    ...(it.comment?.trim() ? { comment: it.comment.trim().slice(0, 254) } : {}),
+  }));
 
   // Cliente (name es obligatorio en Fudo; 1..90 chars).
   const customer: Record<string, unknown> = {

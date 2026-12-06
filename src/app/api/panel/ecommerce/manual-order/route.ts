@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
 
     if (blockOnMissingCode) {
       const missing = Array.from(new Set(items.filter((it) => !it.toteat_code || !String(it.toteat_code).trim()).map((it) => it.name)));
-      if (missing.length) return NextResponse.json({ error: `No se puede comandar a Toteat: sin código de producto: ${missing.join(", ")}. Asigna el código en la carta.` }, { status: 400 });
+      if (missing.length) return NextResponse.json({ error: `No se puede comandar al POS: falta el código producto POS externo en: ${missing.join(", ")}. Asígnalo en la carta.` }, { status: 400 });
     }
 
     const isDelivery = orderType === "DELIVERY";

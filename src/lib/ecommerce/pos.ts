@@ -13,16 +13,15 @@ interface StoredCartItem {
   name: string;
   quantity: number;
   unit_price: number;
+  // Código de producto del POS externo (Dish.toteatProductId). El nombre del campo
+  // es histórico (Toteat), pero es COMPARTIDO: Toteat lo usa como código de texto y
+  // Fudo como id numérico de producto. Un solo campo "código producto POS externo".
   toteat_code?: string | null;
-  // Fudo: id numérico del producto en Fudo + subitems (modificadores) por
-  // productId/productGroupId. Se poblarán en la carta igual que el toteat_code. TODO.
-  fudo_id?: number | null;
   comment?: string | null;
   options?: {
     value: string;
     price_delta: number;
     toteat_modifier_code?: string | null;
-    fudo_subitem?: { productId: number; productGroupId: number } | null;
   }[];
 }
 
@@ -66,24 +65,32 @@ export async function dispatchOrderToPos(
     }));
     missing = Array.from(new Set(toteatItems.filter((it) => !it.toteat_code || !String(it.toteat_code).trim()).map((it) => it.product_name)));
     if (missing.length) {
-      const msg = `Sin código Toteat: ${missing.join(", ")}`;
+      const msg = `Sin código producto POS externo: ${missing.join(", ")}`;
       await prisma.onlineOrder.update({ where: { id: order.id }, data: { posError: msg.slice(0, 300) } });
       return { ok: false, message: msg };
     }
   } else {
-    fudoItems = storedItems.map((it) => ({
-      product_name: it.name,
-      fudo_id: typeof it.fudo_id === "number" ? it.fudo_id : null,
-      quantity: it.quantity,
-      unit_price: it.unit_price,
-      comment: it.comment ?? null,
-      subitems: (it.options ?? [])
-        .filter((o) => o.fudo_subitem && Number.isFinite(o.fudo_subitem.productId) && Number.isFinite(o.fudo_subitem.productGroupId))
-        .map((o) => ({ productId: o.fudo_subitem!.productId, productGroupId: o.fudo_subitem!.productGroupId, quantity: 1, price: o.price_delta ?? 0 })),
-    }));
+    // Fudo usa el MISMO código de producto POS externo (toteat_code), pero como id
+    // NUMÉRICO (product.id). Los modificadores no van como subitems (Fudo los pide con
+    // productId+productGroupId, que no mapeamos): se adjuntan como comentario de la línea.
+    fudoItems = storedItems.map((it) => {
+      const codeStr = String(it.toteat_code ?? "").trim();
+      const codeNum = /^\d+$/.test(codeStr) ? Number(codeStr) : null;
+      const mods = (it.options ?? []).map((o) => o.value).filter(Boolean);
+      const parts: string[] = [];
+      if (mods.length) parts.push(mods.join(", "));
+      if (it.comment?.trim()) parts.push(it.comment.trim());
+      return {
+        product_name: it.name,
+        fudo_id: codeNum,
+        quantity: it.quantity,
+        unit_price: it.unit_price,
+        comment: parts.join(" · ") || null,
+      };
+    });
     missing = Array.from(new Set(fudoItems.filter((it) => typeof it.fudo_id !== "number").map((it) => it.product_name)));
     if (missing.length) {
-      const msg = `Sin id de producto Fudo: ${missing.join(", ")}`;
+      const msg = `Sin código producto POS externo (id numérico de Fudo): ${missing.join(", ")}`;
       await prisma.onlineOrder.update({ where: { id: order.id }, data: { posError: msg.slice(0, 300) } });
       return { ok: false, message: msg };
     }

@@ -164,7 +164,7 @@ export default function EcommerceCatalogoPage() {
         <div style={{ width: 42, height: 42, borderRadius: 12, background: `${ACCENT}1a`, display: "flex", alignItems: "center", justifyContent: "center" }}><ShoppingBag size={20} color={ACCENT} /></div>
         <div style={{ flex: 1 }}>
           <h1 style={{ fontFamily: F, fontSize: "1.3rem", fontWeight: 800, color: "var(--adm-text)", margin: 0 }}>Catálogo</h1>
-          <p style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text2)", margin: "2px 0 0" }}>Asigna el código POS a cada producto y modificador para enviar los pedidos a tu punto de venta.</p>
+          <p style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text2)", margin: "2px 0 0" }}>Asigna el código producto POS externo a cada producto y modificador para enviar los pedidos a tu punto de venta (Toteat o Fudo).</p>
         </div>
         {brandSlug && (
           <button onClick={copyToBranches} disabled={copyBusy} title="Reemplaza la carta de las demás sucursales de tu marca con esta" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 14px", borderRadius: 10, border: `1px solid ${ACCENT}`, background: `${ACCENT}14`, color: ACCENT, fontFamily: F, fontSize: "0.8rem", fontWeight: 800, cursor: copyBusy ? "wait" : "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
@@ -325,15 +325,15 @@ function Row({ name, initial, endpoint, star, toteatMap, qcPrice, soldOut, onTog
           <span style={{ color: "var(--adm-text2)" }}>QuieroComer: <strong style={{ color: "var(--adm-text)" }}>{clp(qcPrice)}</strong></span>
         )}
         {showToteat && tInfo != null && (
-          <span style={{ color: priceMismatch ? "#f97316" : "var(--adm-text2)" }}>POS (Toteat): <strong style={{ color: priceMismatch ? "#f97316" : "var(--adm-text)" }}>{clp(tInfo.price)}</strong>{priceMismatch ? " ⚠ distinto" : ""}</span>
+          <span style={{ color: priceMismatch ? "#f97316" : "var(--adm-text2)" }}>POS externo: <strong style={{ color: priceMismatch ? "#f97316" : "var(--adm-text)" }}>{clp(tInfo.price)}</strong>{priceMismatch ? " ⚠ distinto" : ""}</span>
         )}
       </div>
 
       {showToteat && (
         <div style={{ paddingLeft: star ? 40 : 0, fontFamily: FB, fontSize: "0.72rem", lineHeight: 1.3 }}>
           {tInfo != null
-            ? <span style={{ color: GREEN }}>Toteat: <strong style={{ color: "var(--adm-text)" }}>{tInfo.name || "(sin nombre)"}</strong></span>
-            : <span style={{ color: "#f97316" }}>⚠ Ese código no existe en el catálogo de Toteat</span>}
+            ? <span style={{ color: GREEN }}>POS externo: <strong style={{ color: "var(--adm-text)" }}>{tInfo.name || "(sin nombre)"}</strong></span>
+            : <span style={{ color: "#f97316" }}>⚠ Ese código no existe en el catálogo del POS externo</span>}
         </div>
       )}
     </div>
@@ -367,7 +367,7 @@ function CodeInput({ initial, endpoint, onValue }: { initial: string | null; end
         onChange={(e) => { setValue(e.target.value); onValue?.(e.target.value); }}
         onBlur={save}
         onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-        placeholder="Código POS"
+        placeholder="Código POS externo"
         style={{ width: "100%", boxSizing: "border-box", padding: "8px 26px 8px 10px", borderRadius: 8, border: `1px solid ${dirty ? ACCENT : saved ? GREEN + "66" : "var(--adm-card-border)"}`, background: "var(--adm-input, var(--adm-card))", color: "var(--adm-text)", fontFamily: "monospace", fontSize: "0.82rem", outline: "none" }}
       />
       <span style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", display: "flex", alignItems: "center" }}>
