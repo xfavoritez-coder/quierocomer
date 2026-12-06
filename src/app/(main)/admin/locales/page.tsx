@@ -5,7 +5,7 @@ import QRGeneratorModal from "@/components/admin/QRGeneratorModal";
 import { QRCodeCanvas } from "qrcode.react";
 import { norm } from "@/lib/normalize";
 import SubirFoto from "@/components/SubirFoto";
-import { integrationStatus, TOTEAT_DEFAULT_API_URL, type EcommerceConfig } from "@/lib/ecommerce/config";
+import { integrationStatus, TOTEAT_DEFAULT_API_URL, FUDO_DEFAULT_API_URL, type EcommerceConfig } from "@/lib/ecommerce/config";
 
 interface Restaurant {
   id: string;
@@ -1980,6 +1980,12 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
   const [posXil, setPosXil] = useState("");
   const [posXiu, setPosXiu] = useState("");
   const [posToken, setPosToken] = useState("");
+  // Fudo (Integrations API): clientId/clientSecret de la app externa + token de partner
+  const [posFudoApiUrl, setPosFudoApiUrl] = useState("");
+  const [posFudoClientId, setPosFudoClientId] = useState("");
+  const [posFudoSecret, setPosFudoSecret] = useState("");
+  const [posFudoIntegrator, setPosFudoIntegrator] = useState("");
+  const [posFudoPayMethodId, setPosFudoPayMethodId] = useState("");
   // deliveryhandroll (sincronización de estado + ubicación del repartidor)
   const [dhEnabled, setDhEnabled] = useState(false);
   const [dhVendor, setDhVendor] = useState("");
@@ -2044,6 +2050,7 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
     setTwEnabled(c.twilio?.enabled === true); setTwSid(c.twilio?.accountSid || ""); setTwToken(c.twilio?.authToken || ""); setTwFrom(c.twilio?.from || ""); setTwMsgSid(c.twilio?.messagingServiceSid || ""); setTwContentSid(c.twilio?.contentSid || "");
     setPosProvider(c.pos?.provider || "none");
     setPosApiUrl(c.pos?.toteat?.apiUrl || ""); setPosXir(c.pos?.toteat?.xir || ""); setPosXil(c.pos?.toteat?.xil || ""); setPosXiu(c.pos?.toteat?.xiu || ""); setPosToken(c.pos?.toteat?.token || "");
+    setPosFudoApiUrl(c.pos?.fudo?.apiUrl || ""); setPosFudoClientId(c.pos?.fudo?.clientId || ""); setPosFudoSecret(c.pos?.fudo?.clientSecret || ""); setPosFudoIntegrator(c.pos?.fudo?.integratorToken || ""); setPosFudoPayMethodId(c.pos?.fudo?.paymentMethodId != null ? String(c.pos.fudo.paymentMethodId) : "");
     setDhEnabled(c.deliveryHandroll?.enabled === true); setDhVendor(c.deliveryHandroll?.vendorName || "");
     setDfEnabled(c.delifast?.enabled === true); setDfEmail(c.delifast?.email || ""); setDfPass(c.delifast?.password || ""); setDfPlataforma(c.delifast?.plataforma || ""); setDfLocalId(c.delifast?.localId || "");
     setWaEnabled(c.whatsapp?.enabled === true); setWaPhoneNumberId(c.whatsapp?.phoneNumberId || ""); setWaWabaId(c.whatsapp?.wabaId || ""); setWaToken(c.whatsapp?.accessToken || ""); setWaDisplayPhone(c.whatsapp?.displayPhone || "");
@@ -2071,7 +2078,9 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
       twilio: { enabled: twEnabled, accountSid: twSid.trim() || undefined, authToken: twToken.trim() || undefined, from: twFrom.trim() || undefined, messagingServiceSid: twMsgSid.trim() || undefined, contentSid: twContentSid.trim() || undefined },
       pos: posProvider === "toteat"
         ? { provider: "toteat", toteat: { apiUrl: posApiUrl.trim() || undefined, xir: posXir.trim() || undefined, xil: posXil.trim() || undefined, xiu: posXiu.trim() || undefined, token: posToken.trim() || undefined } }
-        : { provider: "none" },
+        : posProvider === "fudo"
+          ? { provider: "fudo", fudo: { apiUrl: posFudoApiUrl.trim() || undefined, clientId: posFudoClientId.trim() || undefined, clientSecret: posFudoSecret.trim() || undefined, integratorToken: posFudoIntegrator.trim() || undefined, paymentMethodId: posFudoPayMethodId.trim() ? Number(posFudoPayMethodId.trim()) : undefined } }
+          : { provider: "none" },
       deliveryHandroll: { enabled: dhEnabled, vendorName: dhVendor.trim() || undefined },
       delifast: { enabled: dfEnabled, email: dfEmail.trim() || undefined, password: dfPass.trim() || undefined, plataforma: dfPlataforma.trim() || undefined, localId: dfLocalId.trim() || undefined },
       whatsapp: { enabled: waEnabled, phoneNumberId: waPhoneNumberId.trim() || undefined, wabaId: waWabaId.trim() || undefined, accessToken: waToken.trim() || undefined, displayPhone: waDisplayPhone.trim() || undefined },
@@ -2197,7 +2206,7 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
           </div>
 
           <IntegrationGroup title="POS destino" sub="A qué punto de venta se envían los pedidos" ok={st.pos}>
-            <EnvSelect label="Proveedor POS" value={posProvider} onChange={setPosProvider} options={[{ value: "none", label: "Ninguno (no enviar a POS)" }, { value: "toteat", label: "Toteat" }]} />
+            <EnvSelect label="Proveedor POS" value={posProvider} onChange={setPosProvider} options={[{ value: "none", label: "Ninguno (no enviar a POS)" }, { value: "toteat", label: "Toteat" }, { value: "fudo", label: "Fudo" }]} />
             {posProvider === "toteat" && (
               <>
                 <Input label="URL API Toteat" value={posApiUrl} onChange={setPosApiUrl} placeholder={TOTEAT_DEFAULT_API_URL} />
@@ -2205,6 +2214,16 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
                 <Input label="XIL (Local ID)" value={posXil} onChange={setPosXil} placeholder="1" />
                 <Input label="XIU (User ID)" value={posXiu} onChange={setPosXiu} placeholder="por defecto = XIL" />
                 <Input label="Token (xapitoken)" value={posToken} onChange={setPosToken} placeholder="CoN2rv5sTcYAdks..." type="password" />
+              </>
+            )}
+            {posProvider === "fudo" && (
+              <>
+                <Input label="URL API Fudo" value={posFudoApiUrl} onChange={setPosFudoApiUrl} placeholder={FUDO_DEFAULT_API_URL} />
+                <Input label="Client ID" value={posFudoClientId} onChange={setPosFudoClientId} placeholder="ABcdEf (app externa de Fudo)" />
+                <Input label="Client Secret" value={posFudoSecret} onChange={setPosFudoSecret} placeholder="1234ASDF... (se cifra)" type="password" />
+                <Input label="Token de integrador" value={posFudoIntegrator} onChange={setPosFudoIntegrator} placeholder="por defecto = env FUDO_INTEGRATOR_TOKEN" type="password" />
+                <Input label="ID medio de pago (opcional)" value={posFudoPayMethodId} onChange={setPosFudoPayMethodId} placeholder="id numérico del medio en Fudo" />
+                <p style={{ fontFamily: F, fontSize: "0.62rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>Credenciales de la Aplicación externa en Fudo (Administración → Aplicaciones externas). El token de 24 h se obtiene solo. Falta mapear cada plato a su id de producto Fudo para poder comandar.</p>
               </>
             )}
           </IntegrationGroup>
