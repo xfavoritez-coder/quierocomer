@@ -1,0 +1,125 @@
+import { NextRequest, NextResponse } from "next/server";
+import { bloquearDemoReq } from "@/lib/cuentaDemo";
+import { prisma } from "@/lib/prisma";
+import { flowPost } from "@/lib/billing/flow";
+import { calculateMonthlyTotal, getRestaurantSubscriptions } from "@/lib/billing/subscription-helpers";
+
+/**
+ * Pago de varias sucursales juntas (Mi suscripción con «Todas las sucursales»).
+ * Cada sucursal mantiene su propio plan y su propio período; aquí solo se junta el cobro
+ * de la mensualidad en UN pago de Flow. Al confirmarse (./confirm), cada sucursal queda
+ * al día por 30 días más y su pago aparece en su historial.
+ *
+ * GET  ?ids=a,b,c        → estado y monto mensual de cada sucursal + si el dueño la paga.
+ * POST { restaurantIds } → crea el pago en Flow y devuelve la URL.
+ * PATCH { restaurantId, incluir } → recuerda si esta persona paga o no esa sucursal
+ *        (p. ej. una sucursal que paga otro socio). Se guarda como actividad del panel.
+ *
+ * También se usa con UNA sucursal para «Pagar ahora» (pago pendiente, vencida, en prueba).
+ */
+
+const PREF = ["grupo_pago_incluir", "grupo_pago_excluir"];
+
+async function dueno(req: NextRequest, ids: string[]) {
+  const panelId = req.cookies.get("panel_id")?.value;
+  if (!panelId) return null;
+  const owner = await prisma.restaurantOwner.findUnique({
+    where: { id: panelId },
+    select: {
+      id: true, email: true,
+      restaurants: {
+        where: { id: { in: ids } },
+        select: { id: true, name: true, commune: true, ecommerceStoreConfig: true, subscriptionStatus: true, currentPeriodEnd: true, trialEndsAt: true, billingExempt: true, flowSubscriptionId: true },
+      },
+    },
+  });
+  return owner;
+}
+
+const sucursal = (r: { name: string; commune: string | null; ecommerceStoreConfig: unknown }) => {
+  const cfg = r.ecommerceStoreConfig && typeof r.ecommerceStoreConfig === "object" ? (r.ecommerceStoreConfig as Record<string, unknown>) : {};
+  const lugar = (typeof cfg.branchName === "string" && cfg.branchName.trim()) || r.commune || "";
+  return lugar ? `${r.name} · ${lugar}` : r.name;
+};
+
+const idsDe = (s: string | null | undefined) => (s || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 50);
+
+export async function GET(req: NextRequest) {
+  const ids = idsDe(req.nextUrl.searchParams.get("ids"));
+  if (!ids.length) return NextResponse.json({ error: "Faltan sucursales" }, { status: 400 });
+  const owner = await dueno(req, ids);
+  if (!owner) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  const rs = owner.restaurants;
+  const prefs = await prisma.panelActivity.findMany({
+    where: { restaurantId: { in: rs.map((r) => r.id) }, action: { in: PREF }, details: { path: ["ownerId"], equals: owner.id } },
+    select: { restaurantId: true, action: true }, orderBy: { createdAt: "desc" },
+  });
+  const pref = new Map<string, string>();
+  for (const p of prefs) if (!pref.has(p.restaurantId)) pref.set(p.restaurantId, p.action);
+  const filas = await Promise.all(rs.map(async (r) => {
+    const [tot, items] = await Promise.all([calculateMonthlyTotal(r.id), getRestaurantSubscriptions(r.id)]);
+    return {
+      id: r.id, nombre: sucursal(r), estado: r.billingExempt ? "EXEMPT" : r.subscriptionStatus,
+      vence: (r.trialEndsAt && r.subscriptionStatus === "TRIALING" ? r.trialEndsAt : r.currentPeriodEnd)?.toISOString() || null,
+      mensualNeto: tot.totalNet, mensual: tot.totalGross,
+      plan: items.map((i) => i.name).filter(Boolean),
+      automatico: !!r.flowSubscriptionId,
+      laPago: pref.get(r.id) !== "grupo_pago_excluir",
+    };
+  }));
+  // Mismo orden en que llegaron los ids (el del menú).
+  filas.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  return NextResponse.json({ sucursales: filas });
+}
+
+export async function PATCH(req: NextRequest) {
+  const bloqDemo = await bloquearDemoReq(req);
+  if (bloqDemo) return bloqDemo;
+  const body = await req.json().catch(() => null) as { restaurantId?: string; incluir?: boolean } | null;
+  if (!body?.restaurantId || typeof body.incluir !== "boolean") return NextResponse.json({ error: "Faltan parámetros" }, { status: 400 });
+  const owner = await dueno(req, [body.restaurantId]);
+  if (!owner?.restaurants[0]) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  await prisma.panelActivity.create({ data: { restaurantId: body.restaurantId, action: body.incluir ? PREF[0] : PREF[1], details: { ownerId: owner.id } } });
+  return NextResponse.json({ ok: true });
+}
+
+export async function POST(req: NextRequest) {
+  const bloqDemo = await bloquearDemoReq(req); // demo local: sin cobros reales
+  if (bloqDemo) return bloqDemo;
+  const body = await req.json().catch(() => null) as { restaurantIds?: string[] } | null;
+  const ids = Array.isArray(body?.restaurantIds) ? [...new Set(body!.restaurantIds.filter((x) => typeof x === "string"))].slice(0, 50) : [];
+  if (!ids.length) return NextResponse.json({ error: "Elige al menos una sucursal" }, { status: 400 });
+  const owner = await dueno(req, ids);
+  if (!owner) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (owner.restaurants.length !== ids.length) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+
+  const lineas = (await Promise.all(owner.restaurants.map(async (r) => ({ r, tot: await calculateMonthlyTotal(r.id) }))))
+    .filter((x) => !x.r.billingExempt && x.tot.totalGross > 0)
+    .map((x) => ({ id: x.r.id, nombre: sucursal(x.r), neto: x.tot.totalNet, bruto: x.tot.totalGross }));
+  if (!lineas.length) return NextResponse.json({ error: "Estas sucursales no tienen nada que pagar. Elige un plan primero." }, { status: 400 });
+  const total = lineas.reduce((s, l) => s + l.bruto, 0);
+  if (total < 350) return NextResponse.json({ error: "El monto es muy bajo para pagar online" }, { status: 400 });
+
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";
+  const commerceOrder = `grp_${owner.id.slice(-6)}_${Date.now().toString(36)}`;
+  try {
+    const payment = await flowPost<{ url: string; token: string; flowOrder: number }>("/payment/create", {
+      commerceOrder,
+      subject: lineas.length === 1 ? `${lineas[0].nombre} — Mensualidad QuieroComer` : `QuieroComer — Mensualidad de ${lineas.length} sucursales`,
+      amount: total,
+      email: owner.email,
+      urlConfirmation: `${baseUrl}/api/billing/group-pay/confirm`,
+      urlReturn: `${baseUrl}/api/billing/group-pay/return`,
+    });
+    await prisma.panelActivity.createMany({
+      data: lineas.map((l) => ({
+        restaurantId: l.id, action: "group_payment_pending",
+        details: { token: payment.token, commerceOrder, amountNet: l.neto, amountGross: l.bruto, total, sucursales: lineas.length, ownerId: owner.id },
+      })),
+    });
+    return NextResponse.json({ ok: true, url: `${payment.url}?token=${payment.token}`, total });
+  } catch (err: unknown) {
+    console.error("[group-pay] Flow error:", err instanceof Error ? err.message : err);
+    return NextResponse.json({ error: "No pudimos crear el pago. Intenta de nuevo." }, { status: 500 });
+  }
+}

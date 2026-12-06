@@ -4,7 +4,9 @@
 // y prueba de 7 días los hace el servidor). Cancelar: /api/billing/cancel. Pago automático: /api/billing/unsubscribe.
 // Las URL de retorno de Flow NO se tocan: vuelven a /panel/suscripcion?upgraded=ok, que aquí se muestra como aviso.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Lock, X, FileText, ShieldCheck, Receipt, Building2, MapPin } from "lucide-react";
+import { Check, Lock, X, FileText, Receipt, Building2, MapPin, QrCode, MessageCircle, Gift, Bike, Route, UtensilsCrossed, Package, TrendingUp, Sparkles, Monitor, ShoppingBag, Users } from "lucide-react";
+import { useVistaSucursal } from "@/components/v2/vistaSucursal";
+import SuscripcionTodas from "./SuscripcionTodas";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Field, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
 
@@ -25,13 +27,19 @@ const IVA = 0.19;
 const GRACE_DAYS = 7;
 const fecha = (s: string | null) => (s ? new Date(s).toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "—");
 const dias = (s: string | null) => (s ? Math.max(0, Math.ceil((+new Date(s) - Date.now()) / 864e5)) : 0);
-const MOD_ICON: Record<string, string> = { "carta-qr": "📱", "pedidos-wa": "💬", loyalty: "🎁", "apps-delivery": "🛵", repartidores: "🚴", mesas: "🍽️", recuperacion: "💌", boletas: "🧾", inventario: "📦", finanzas: "📈" };
-// En producción los add-ons tienen ids generados: el ícono se elige también por el nombre.
-const ICONO_NOMBRE: [RegExp, string][] = [[/carta\s*qr|men[uú]\s*digital/i, "📱"], [/whats\s*app/i, "💬"], [/loyalty/i, "🎁"], [/apps?\s*(de\s*)?delivery/i, "🛵"], [/repartidor/i, "🚴"], [/mesas/i, "🍽️"], [/recuperaci/i, "💌"], [/boleta/i, "🧾"], [/inventario|bodega/i, "📦"], [/finanzas/i, "📈"]];
-const iconoMod = (a: { id: string; name: string }) => MOD_ICON[a.id] || ICONO_NOMBRE.find(([re]) => re.test(a.name))?.[1] || "✨";
+// Íconos de línea, en gris (ámbar si está activo): sin emojis de colores.
+const ICONO_NOMBRE: [RegExp, React.ComponentType<{ className?: string }>][] = [[/carta\s*qr|men[uú]\s*digital/i, QrCode], [/whats\s*app/i, MessageCircle], [/loyalty/i, Gift], [/apps?\s*(de\s*)?delivery/i, Bike], [/repartidor/i, Route], [/mesas/i, UtensilsCrossed], [/recuperaci/i, Users], [/boleta/i, FileText], [/inventario|bodega/i, Package], [/finanzas/i, TrendingUp]];
+const MOD_ID: Record<string, React.ComponentType<{ className?: string }>> = { "carta-qr": QrCode, "pedidos-wa": MessageCircle, loyalty: Gift, "apps-delivery": Bike, repartidores: Route, mesas: UtensilsCrossed, recuperacion: Users, boletas: FileText, inventario: Package, finanzas: TrendingUp };
+const iconoMod = (a: { id: string; name: string }) => { const I = MOD_ID[a.id] || ICONO_NOMBRE.find(([re]) => re.test(a.name))?.[1] || Sparkles; return <I />; };
 const CANCEL_MOTIVOS = ["Es muy caro", "No lo estoy usando", "Me cambio a otro sistema", "Cierro el local", "Otro"];
 
+/** Con «Todas las sucursales» (o una marca) se pagan varias juntas; con una, su plan y su pago. */
 export default function MiSuscripcionV2() {
+  const vista = useVistaSucursal();
+  return vista.tipo === "una" ? <UnaSucursal /> : <SuscripcionTodas ids={vista.ids} titulo={vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"} />;
+}
+
+function UnaSucursal() {
   const session = useSessionContext();
   const rid = session?.selectedRestaurantId;
   const [data, setData] = useState<SubData | null>(null);
@@ -45,6 +53,7 @@ export default function MiSuscripcionV2() {
   const [cancelar, setCancelar] = useState(false);
   const [desactivar, setDesactivar] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [checkout, setCheckout] = useState(false);
   const [toast, setToastS] = useState<string | null>(null);
   const flash = (t: string) => { setToastS(t); setTimeout(() => setToastS(null), 2800); };
 
@@ -53,6 +62,14 @@ export default function MiSuscripcionV2() {
     setPos(d.catalog.plans.find((p) => (!p.categoryId || p.categoryId === "__plans") && act.has(p.id))?.id || null);
     setStore(d.catalog.plans.find((p) => p.categoryId === "tienda-online" && act.has(p.id))?.id || null);
     setMods(Object.fromEntries(d.catalog.addons.map((a) => [a.id, act.has(a.id)])));
+    // Sin plan: dejamos marcado lo recomendado para que pueda activar en un toque (y cambiarlo abajo).
+    const sinPlan = !d.subscriptions.length && !d.restaurant.billingExempt && !["GOLD", "PREMIUM"].includes(d.restaurant.plan) && !["ACTIVE", "TRIALING", "PAST_DUE"].includes(d.restaurant.subscriptionStatus);
+    if (sinPlan) {
+      const rp = d.catalog.plans.filter((p) => (!p.categoryId || p.categoryId === "__plans") && p.price > 0);
+      const rt = d.catalog.plans.filter((p) => p.categoryId === "tienda-online" && p.price > 0);
+      setPos((rp.find((p) => p.recommended) || rp[0])?.id || null);
+      setStore((rt.find((p) => p.recommended) || rt[0])?.id || null);
+    }
   }, []);
   // ?agregar=mod:<id> | tienda:<planId> | pos:<planId>: llega desde Más módulos o una vitrina con el módulo
   // ya marcado. Solo se marca en el resumen: se confirma y se paga con el botón de siempre.
@@ -137,6 +154,17 @@ export default function MiSuscripcionV2() {
     load();
   };
 
+  // «Pagar ahora» (pendiente, vencida, en prueba o por adelantado): paga la mensualidad de esta sucursal.
+  const pagarAhora = async () => {
+    if (!rid || saving) return;
+    if (dirty) { setCheckout(true); return; } // con cambios sin guardar, primero se revisan
+    setSaving(true);
+    const res = await fetch("/api/billing/group-pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantIds: [rid] }) });
+    const d = await res.json().catch(() => ({}));
+    if (res.ok && d.url) { window.location.href = d.url; return; }
+    setSaving(false); flash(d.error || "No pudimos crear el pago");
+  };
+
   const statusCard = () => {
     if (!r) return null;
     const st = r.billingExempt ? "EXEMPT" : r.subscriptionStatus;
@@ -144,27 +172,34 @@ export default function MiSuscripcionV2() {
     const auto = r.hasAutoRenewal;
     const legacy = !data!.subscriptions.length && ["GOLD", "PREMIUM"].includes(r.plan);
     const graciaFin = r.currentPeriodEnd ? new Date(+new Date(r.currentPeriodEnd) + GRACE_DAYS * 864e5).toISOString() : null;
-    const cfg: Record<string, { pill: React.ReactNode; title: string; sub: string; tone?: string; btn?: React.ReactNode }> = {
+    const usoPrueba = !!r.trialEndsAt;
+    const cfg: Record<string, { pill: React.ReactNode; title: string; sub: string; tone?: string; btn?: string; act?: () => void; nota?: string }> = {
       EXEMPT: { pill: <Pill tone="ok">Sin costo</Pill>, title: "Tu cuenta no paga suscripción", sub: "Acuerdo especial con QuieroComer." },
-      ACTIVE: { pill: <Pill tone="ok">Activa</Pill>, title: `Próximo cobro el ${fecha(r.currentPeriodEnd)}`, sub: legacy ? `Tienes un plan anterior (${r.plan === "PREMIUM" ? "Premium" : "Gold"}). Puedes pasarte al plan por módulos cuando quieras.` : "Todo al día." },
-      TRIALING: { pill: <Pill tone="warn">En prueba · quedan {dias(r.trialEndsAt || r.currentPeriodEnd)} días</Pill>, title: `Tu prueba termina el ${fecha(r.trialEndsAt || r.currentPeriodEnd)}`, sub: `Después se cobran ${fmt(total)} al mes.`, btn: <Btn kind="pri" onClick={guardar}>Pagar ahora</Btn> },
-      PAST_DUE: { tone: "warn", pill: <Pill tone="warn">Pago pendiente</Pill>, title: auto ? "El cobro automático no pasó" : "Tu pago está pendiente", sub: `Tienes ${dias(graciaFin)} días para pagar antes de que se pausen tus canales.`, btn: <Btn kind="pri" onClick={guardar}>Pagar ahora</Btn> },
-      UNPAID: { tone: "dn", pill: <Pill tone="dn">Vencida</Pill>, title: "Tus canales están fuera de línea", sub: "Tu tienda, tu carta y tus pedidos están pausados. Tus datos están guardados.", btn: <Btn kind="pri" onClick={guardar}>Renovar ahora</Btn> },
-      CANCELED: { pill: <Pill>Cancelada</Pill>, title: `Tienes acceso hasta el ${fecha(r.currentPeriodEnd)}`, sub: "Después se pausan tus canales. Tus datos quedan guardados.", btn: <Btn kind="pri" onClick={guardar}>Reactivar suscripción</Btn> },
-      NONE: { pill: <Pill>Sin plan</Pill>, title: "Elige tu plan", sub: "Los primeros 7 días son gratis." },
+      ACTIVE: { pill: <Pill tone="ok">Al día</Pill>, title: `Próximo cobro el ${fecha(r.currentPeriodEnd)}`, sub: legacy ? `Tienes un plan anterior (${r.plan === "PREMIUM" ? "Premium" : "Gold"}). Puedes pasarte al plan por módulos cuando quieras.` : auto ? "Se cobra solo con tu tarjeta cada mes." : "Te avisamos antes de cada cobro.", ...(!auto && total > 0 ? { btn: "Pagar por adelantado", act: pagarAhora, nota: "Suma 30 días a tu plan" } : {}) },
+      TRIALING: { pill: <Pill tone="warn">En prueba · quedan {dias(r.trialEndsAt || r.currentPeriodEnd)} días</Pill>, title: `Tu prueba termina el ${fecha(r.trialEndsAt || r.currentPeriodEnd)}`, sub: "Paga ahora y sigues sin cortes cuando termine.", btn: "Pagar ahora", act: pagarAhora, nota: "Tu primer mes parte hoy" },
+      PAST_DUE: { tone: "warn", pill: <Pill tone="warn">Pago pendiente</Pill>, title: auto ? "El cobro automático no pasó" : "Tu pago está pendiente", sub: `Tienes ${dias(graciaFin)} días para pagar antes de que se pausen tus canales.`, btn: "Pagar ahora", act: pagarAhora, nota: "Webpay, débito o crédito" },
+      UNPAID: { tone: "dn", pill: <Pill tone="dn">Vencida</Pill>, title: "Tus canales están fuera de línea", sub: "Tu tienda, tu carta y tus pedidos están pausados. Tus datos están guardados.", btn: "Pagar y reactivar", act: pagarAhora, nota: "Se reactivan apenas se confirme el pago" },
+      CANCELED: { pill: <Pill>Cancelada</Pill>, title: `Tienes acceso hasta el ${fecha(r.currentPeriodEnd)}`, sub: "Después se pausan tus canales. Tus datos quedan guardados.", btn: "Reactivar suscripción", act: pagarAhora },
+      NONE: { pill: <Pill>Sin plan</Pill>, title: usoPrueba ? "Activa tu plan" : "Activa tu plan y prueba 7 días gratis", sub: lineas.length ? `Te dejamos marcado lo más usado: ${lineas.map((l) => l.name).join(" · ")}. Puedes cambiarlo abajo.` : "Elige abajo tu punto de venta, tu tienda online o tus módulos.", ...(lineas.length ? { btn: usoPrueba ? "Activar y pagar" : "Empezar 7 días gratis", act: () => setCheckout(true), nota: usoPrueba ? "Se cobra el primer mes" : `Después ${fmt(net + iva)} al mes con IVA` } : {}) },
     };
     const c = cfg[st] || cfg.NONE;
+    const monto = st === "NONE" ? net + iva : total;
     return (
       <div className={`q-box q-stc${c.tone ? " t-" + c.tone : ""}`}>
         <div className="q-stl">
           {c.pill}
           <h3>{c.title}</h3><p>{c.sub}</p>
-          {st !== "EXEMPT" && <div className="q-fp">
-            {auto ? <><span className="q-pill q-pill-ok">✓ Pago automático activado</span><small>Se cobra solo cada mes · <button type="button" className="q-lnkb" onClick={() => setDesactivar(true)}>Desactivar</button></small></>
+          {st !== "EXEMPT" && st !== "NONE" && <div className="q-fp">
+            {auto ? <><span className="q-pill q-pill-ok">✓ Pago automático activado</span><small><button type="button" className="q-lnkb" onClick={() => setDesactivar(true)}>Desactivar</button></small></>
               : <span className="q-pill q-pill-mute">Pago manual</span>}
           </div>}
-          {c.btn && <div style={{ marginTop: 12 }}>{c.btn}</div>}
         </div>
+        {st !== "EXEMPT" && monto > 0 && <div className="q-str">
+          <b>{fmt(monto)}<span> /mes</span></b>
+          {c.btn && c.act && <Btn kind="pri" disabled={saving} onClick={c.act} className="q-stb">{saving ? "Procesando…" : c.btn}</Btn>}
+          {c.nota && <small>{c.nota}</small>}
+          <span className="q-segw"><Lock />Pago seguro con Webpay</span>
+        </div>}
       </div>
     );
   };
@@ -184,19 +219,48 @@ export default function MiSuscripcionV2() {
     </>
   );
 
-  const resumen = (
-    <div className={`q-box q-res${dirty ? " dirty" : ""}`}>
-      <div className="q-eb">Tu plan al mes</div>
-      <div className="q-rl">{lineas.length ? lineas.map((l) => <div key={l.name}><span>{l.name}</span><b>{fmt(l.price)}</b></div>) : <p className="q-note" style={{ margin: 0 }}>Aún no eliges nada.</p>}</div>
-      <div className="q-rt"><div><span>Subtotal neto</span><b>{fmt(net)}</b></div><div><span>IVA 19%</span><b>{fmt(iva)}</b></div><div className="q-rtt"><span>Total al mes</span><b>{fmt(net + iva)}</b></div></div>
-      {dirty && <div className="q-rch">
-        {sube ? <p>{actualNet === 0 ? <>Hoy pagas <b>{fmt(hoyPagas)}</b> (o empiezas tu prueba gratis si aún no la usas).</> : <>Hoy pagas aprox. <b>{fmt(hoyPagas)}</b>: la diferencia por los {Math.min(30, quedan)} días que quedan de este mes.</>}</p>
-          : <p>El cambio se aplica desde tu próximo cobro. Hoy no pagas nada.</p>}
-        <Btn kind="pri" disabled={saving} onClick={guardar} style={{ width: "100%", justifyContent: "center" }}>{saving ? "Procesando…" : sube ? (actualNet === 0 ? "Activar" : `Pagar ${fmt(hoyPagas)} y activar`) : "Guardar cambios"}</Btn>
-        <Btn onClick={() => { agregarRef.current = null; if (data) init(data); }} style={{ width: "100%", justifyContent: "center", marginTop: 6 }}>Descartar</Btn>
-      </div>}
-      <div className="q-sello"><span className="q-sello-i"><Lock /></span><span><b>Pago online 100% seguro</b><small>Con Webpay · tus datos de tarjeta nunca pasan por QuieroComer.</small></span></div>
+  // Carrito: lo que se agrega (+) y lo que se quita (−) respecto del plan que tiene hoy.
+  const cambios = (() => {
+    if (!data) return [] as { tipo: "add" | "rem"; name: string; price: number }[];
+    const nom = (id: string) => {
+      const p = data.catalog.plans.find((x) => x.id === id);
+      if (p) return `${p.categoryId === "tienda-online" ? "Tienda online" : "Punto de venta"} · ${p.name}`;
+      return data.catalog.addons.find((x) => x.id === id)?.name || id;
+    };
+    const pr = (id: string) => [...data.catalog.plans, ...data.catalog.addons].find((x) => x.id === id)?.price || 0;
+    const out: { tipo: "add" | "rem"; name: string; price: number }[] = [];
+    selIds.forEach((id) => { if (!actIds.has(id) && pr(id) > 0) out.push({ tipo: "add", name: nom(id), price: pr(id) }); });
+    actIds.forEach((id) => { if (!selIds.has(id) && pr(id) > 0) out.push({ tipo: "rem", name: nom(id), price: pr(id) }); });
+    return out;
+  })();
+  const descartar = () => { agregarRef.current = null; if (data) init(data); };
+  const confirmar = async () => { await guardar(); setCheckout(false); };
+  const difBruto = Math.round((net - actualNet) * (1 + IVA));
+  const carrito = dirty && cambios.length > 0 && (
+    <div className="q-cart" role="region" aria-label="Cambios en tu plan">
+      <div className="q-chips">{cambios.map((x) => <span key={x.tipo + x.name} className={`q-chip ${x.tipo}`}>{x.tipo === "add" ? "+" : "−"} {x.name}</span>)}</div>
+      <div className="q-ctot"><b>{fmt(net + iva)} /mes</b><small>{actualNet > 0 ? `${difBruto >= 0 ? "+" : "−"}${fmt(Math.abs(difBruto))} vs. hoy · ` : ""}{cambios.length} {cambios.length === 1 ? "cambio" : "cambios"}</small></div>
+      <Btn onClick={descartar} className="q-cdesc">Descartar</Btn>
+      <Btn kind="pri" onClick={() => setCheckout(true)}>Revisar y pagar</Btn>
     </div>
+  );
+  const resumenCheckout = checkout && data && (
+    <DetModal onClose={() => setCheckout(false)} ico={<Lock />} eb={r?.name || "Tu plan"} title={actualNet === 0 ? "Activa tu plan" : "Revisa tus cambios"}
+      footer={<><Btn onClick={() => setCheckout(false)}>Seguir eligiendo</Btn><Btn kind="pri" disabled={saving || !lineas.length} onClick={confirmar}>{saving ? "Procesando…" : sube ? (actualNet === 0 ? (r?.trialEndsAt ? `Pagar ${fmt(Math.round(net * (1 + IVA)))}` : "Empezar 7 días gratis") : `Pagar ${fmt(hoyPagas)}`) : "Guardar cambios"}</Btn></>}>
+      {cambios.length > 0 && <div className="q-co">{cambios.map((x) => <div key={x.tipo + x.name} className={x.tipo}><span>{x.name}</span><b>{x.tipo === "rem" ? "−" : ""}{fmt(x.price)}</b></div>)}</div>}
+      <div className="q-co">
+        <div><span>Total neto al mes</span><b>{fmt(net)}</b></div>
+        <div><span>IVA 19%</span><b>{fmt(iva)}</b></div>
+        <div className="t"><span>Total al mes</span><b>{fmt(net + iva)}</b></div>
+      </div>
+      <div className="q-hoy">
+        {sube ? (actualNet === 0
+          ? (r?.trialEndsAt ? <><span>Hoy pagas</span><b>{fmt(Math.round(net * (1 + IVA)))}</b></> : <><span>Hoy pagas</span><b>$0</b><small>7 días gratis. Después se cobra {fmt(net + iva)} al mes.</small></>)
+          : <><span>Hoy pagas</span><b>{fmt(hoyPagas)}</b><small>La diferencia por los {Math.min(30, quedan)} días que quedan de este mes.</small></>)
+          : <><span>Hoy pagas</span><b>$0</b><small>El cambio se aplica desde tu próximo cobro.</small></>}
+      </div>
+      <p className="qd-nota" style={{ display: "flex", alignItems: "center", gap: 6 }}><Lock style={{ width: 13, height: 13 }} />Pago con Webpay: tus datos de tarjeta nunca pasan por QuieroComer.</p>
+    </DetModal>
   );
 
   const usados = r?.ordersThisMonth || 0;
@@ -206,7 +270,7 @@ export default function MiSuscripcionV2() {
     <div className="q"><V2Styles /><Styles />
       <div className="q-hd"><div><h1>Mi suscripción</h1><p className="q-lead">Tu plan, tus pagos y tus datos de facturación.</p></div></div>
       {aviso && <div className={`q-avs a-${aviso}`}>
-        <span>{aviso === "ok" ? <><b>¡Pago recibido! Tu plan quedó activo.</b> La boleta te llega al correo.</> : aviso === "pendiente" ? <><b>Tu pago está en revisión.</b> Te avisamos apenas se confirme. No pagues de nuevo.</> : <><b>El pago no se completó.</b> No te cobramos nada. <button type="button" className="q-lnkb" onClick={guardar}>Intentar de nuevo</button></>}</span>
+        <span>{aviso === "ok" ? <><b>¡Pago recibido! Tu plan quedó activo.</b> La boleta te llega al correo.</> : aviso === "pendiente" ? <><b>Tu pago está en revisión.</b> Te avisamos apenas se confirme. No pagues de nuevo.</> : <><b>El pago no se completó.</b> No te cobramos nada. <button type="button" className="q-lnkb" onClick={pagarAhora}>Intentar de nuevo</button></>}</span>
         <button type="button" aria-label="Cerrar aviso" onClick={() => setAviso(null)}><X /></button>
       </div>}
       {err ? <Box><p className="q-note" style={{ margin: 18 }}>No pudimos cargar tu suscripción. <button type="button" className="q-lnkb" onClick={load}>Reintentar</button></p></Box> : !data ? <CargaQC enPagina /> : (<>
@@ -214,17 +278,16 @@ export default function MiSuscripcionV2() {
         <nav className="q-tabs">
           {([["plan", "Tu plan"], ["pagos", "Pagos y boletas"], ["facturacion", "Datos de facturación"]] as [Pestana, string][]).map(([k, l]) => <button type="button" key={k} className={pest === k ? "on" : ""} onClick={() => setPest(k)}>{l}</button>)}
         </nav>
-        {pest === "plan" && <div className="q-sg">
-          <div className="q-mob-only">{resumen}</div>
+        {pest === "plan" && <div>
           <div style={{ minWidth: 0 }}>
             <Box title="Punto de venta"><div className="q-in"><p className="q-bs">Las ventas y la operación de tu local.</p>{planCards(posPlans, pos, setPos, "pos", "Sin POS")}</div></Box>
             <Box title="Tienda online"><div className="q-in"><p className="q-bs">Pedidos de delivery y retiro desde tu propia tienda.</p>{planCards(storePlans, store, setStore, "tienda", "Sin tienda")}
               {limite && <div className="q-use"><span>Pedidos este mes</span><b>{usados} de {limite}</b><span className="q-ub"><i style={{ width: `${Math.min(100, (usados / limite) * 100)}%` }} /></span></div>}</div></Box>
-            <Box title="Módulos"><p className="q-bs q-bsm">Súmalos a tu plan o quítalos cuando quieras.</p>
+            <Box title="Módulos"><p className="q-bs q-bsm">Súmalos a tu plan o quítalos cuando quieras.</p><div className="q-mg">
               {addons.map((a) => {
                 const soon = a.comingSoon === true && !actIds.has(a.id); // "Próximamente" salvo que ya lo tenga activo
                 return (
-                <div key={a.id} className="q-mr">
+                <div key={a.id} className={`q-mr${mods[a.id] ? " on" : ""}`}>
                   <span className="q-mi">{iconoMod(a)}</span>
                   <span className="q-row-t"><b>{a.name}</b>{(a.subtitle || a.features?.length > 0) && <small className="q-mdd">{a.subtitle || a.features.slice(0, 2).join(" · ")}</small>}<small>{fmt(a.price)} /mes + IVA · <button type="button" className="q-lnkb" onClick={() => abrirDet({ tipo: "mod", id: a.id })}>Ver detalle</button></small></span>
                   {soon
@@ -233,11 +296,11 @@ export default function MiSuscripcionV2() {
                 </div>
                 );
               })}
-            </Box>
+            </div></Box>
             <p className="q-note">¿Necesitas algo distinto? <a className="q-lnkb" href="/panel/ayuda">Escríbenos</a>.</p>
             {r?.subscriptionStatus !== "CANCELED" && actualNet > 0 && <p className="q-note"><button type="button" className="q-lnkb q-mute" onClick={() => setCancelar(true)}>Cancelar suscripción</button></p>}
           </div>
-          <div className="q-dsk-only q-stk">{resumen}</div>
+          {carrito}
         </div>}
         {pest === "pagos" && <>
           <Box>
@@ -262,6 +325,7 @@ export default function MiSuscripcionV2() {
 
       {det && data && <Detalle det={det} data={data} activos={actIds} sel={{ pos, store, mods }} onClose={() => abrirDet(null)}
         onElegir={(tipo, id) => { if (tipo === "pos") setPos(id); else if (tipo === "tienda") setStore(id); else setMods({ ...mods, [id]: !mods[id] }); abrirDet(null); flash("Listo. Revisa el resumen y confirma"); }} />}
+      {resumenCheckout}
       {cancelar && r && <Cancelar fin={r.currentPeriodEnd} onClose={() => setCancelar(false)} onOk={async (motivo) => {
         const res = await fetch("/api/billing/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, motivo }) });
         setCancelar(false); if (res.ok) { flash("Suscripción cancelada"); load(); } else flash("No se pudo cancelar");
@@ -308,7 +372,7 @@ function Detalle({ det, data, activos, sel, onClose, onElegir }: { det: { tipo: 
     if (!a) return null;
     const on = !!sel.mods[a.id];
     return (
-      <DetModal onClose={onClose} ico={<span className="qd-emo">{iconoMod(a)}</span>} eb="Módulo" title={a.name}
+      <DetModal onClose={onClose} ico={iconoMod(a)} eb="Módulo" title={a.name}
         tag={activos.has(a.id) ? <em className="qd-tag ok">En tu plan</em> : undefined}
         footer={<><Btn onClick={onClose}>Cerrar</Btn><Btn kind={on ? "ghost" : "pri"} onClick={() => onElegir("mod", a.id)}>{on ? "Quitar de mi plan" : "Agregar a mi plan"}</Btn></>}>
         <div className="qd-hero">
@@ -326,7 +390,7 @@ function Detalle({ det, data, activos, sel, onClose, onElegir }: { det: { tipo: 
   const actual = (det.tipo === "pos" ? sel.pos : sel.store) === p.id;
   const todas = [...new Set(lista.flatMap((x) => x.features || []))].filter((f) => !/todo lo del plan/i.test(f));
   return (
-    <DetModal onClose={onClose} ico={<span className="qd-emo">{det.tipo === "pos" ? "🧾" : "🛍️"}</span>} eb={det.tipo === "pos" ? "Plan del punto de venta" : "Plan de la tienda online"} title={p.name}
+    <DetModal onClose={onClose} ico={det.tipo === "pos" ? <Monitor /> : <ShoppingBag />} eb={det.tipo === "pos" ? "Plan del punto de venta" : "Plan de la tienda online"} title={p.name}
       tag={activos.has(p.id) ? <em className="qd-tag ok">Tu plan</em> : p.recommended ? <em className="qd-tag">Recomendado</em> : undefined}
       footer={<><Btn onClick={onClose}>Cerrar</Btn><Btn kind="pri" disabled={actual} onClick={() => onElegir(det.tipo, p.id)}>{actual ? "Es tu plan elegido" : `Elegir ${p.name}`}</Btn></>}>
       {lista.length > 1 && <div className="qd-tabs" role="tablist">{lista.map((x) => <button type="button" role="tab" aria-selected={x.id === p.id} key={x.id} className={x.id === p.id ? "on" : ""} onClick={() => setVer(x.id)}>{x.name}<small>{fmt(x.price)}</small></button>)}</div>}
@@ -424,8 +488,21 @@ function Styles() {
     .q .q-vd{margin-top:auto;padding:8px 0 0;background:none;border:0;font:inherit;font-size:12.5px;font-weight:700;color:var(--amber-ink);cursor:pointer}
     .q-bs{margin:-2px 0 12px;font-size:13px;color:var(--ink3)}.q-bsm{padding:0 18px;margin-bottom:4px}
     .q-mdd{color:var(--ink2)!important}
-    .q-mr{display:flex;align-items:center;gap:12px;padding:10px 18px;border-top:1px solid #F3F1EC}.q-eb+.q-mr{border-top:0}
-    .q-mi{width:34px;height:34px;border-radius:10px;background:#FAF9F7;display:grid;place-items:center;font-size:17px;flex:none}
+    .q-mg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 18px 18px}
+    .q-mr{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .15s}.q-mr.on{box-shadow:inset 0 0 0 1.5px #FEAC01}
+    .q-mi{width:38px;height:38px;border-radius:10px;background:#F5F4F1;color:#78716C;display:grid;place-items:center;flex:none}.q-mi svg{width:19px;height:19px;stroke-width:1.8}.q-mr.on .q-mi{background:var(--amber-tint);color:#A86E00}
+    .q-str{display:flex;flex-direction:column;align-items:flex-end;gap:8px;text-align:right;flex:none}.q-str>b{font-size:28px;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}.q-str>b span{font-size:14px;font-weight:500;color:var(--ink3)}.q-str small{color:var(--ink3);font-size:12.5px}
+    .q-stb{padding:11px 20px!important;font-size:14.5px!important}
+    .q-segw{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink3)}.q-segw svg{width:13px;height:13px}
+    .q-cart{position:sticky;bottom:12px;z-index:20;margin-top:14px;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#fff;box-shadow:0 0 0 1px #FBD786,0 14px 34px -14px rgba(120,80,0,.35);animation:qdu .2s cubic-bezier(.2,.9,.3,1)}
+    .q-chips{flex:1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+    .q-chip{flex:none;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:999px;white-space:nowrap}.q-chip.add{background:#ECFDF3;color:#15803D}.q-chip.rem{background:#FFF1D1;color:#92400E}
+    .q-ctot{text-align:right;white-space:nowrap}.q-ctot b{display:block;font-size:16px;font-variant-numeric:tabular-nums}.q-ctot small{color:var(--ink3);font-size:12px}
+    .q-co{border-top:1px dashed var(--line);padding:10px 0}.q-co>div{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:3px 0}.q-co b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+    .q-co .add span::before{content:"+ ";color:#15803D;font-weight:700}.q-co .rem{color:var(--ink3)}.q-co .rem span{text-decoration:line-through}.q-co .t{font-weight:700}.q-co .t b{font-weight:700}
+    .q-hoy{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;border-top:1px solid var(--line);padding:12px 0 14px;font-weight:700;font-size:17px}.q-hoy b{font-size:22px;font-variant-numeric:tabular-nums}.q-hoy small{flex-basis:100%;font-weight:500;font-size:12.5px;color:var(--ink3)}
+    .qd-ico svg{width:22px;height:22px;color:#A86E00;stroke-width:1.8}
+    @media(max-width:700px){.q-mg{grid-template-columns:minmax(0,1fr)}.q-cart{flex-wrap:wrap;bottom:8px}.q-chips{order:3;flex-basis:100%}.q-ctot{flex:1;text-align:left}.q-cdesc{display:none}}
     .q-soon-tag{flex:none;font-size:11px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:#6B4600;background:var(--amber-tint2);border:1px solid var(--amber);border-radius:50px;padding:4px 11px;white-space:nowrap}
     .q-use{margin-top:12px;padding:12px 14px;border-radius:12px;background:#FAF9F7;display:grid;grid-template-columns:1fr auto;gap:8px;font-size:13px;color:var(--ink2)}.q-use .q-ub{grid-column:1/-1}.q-ub{height:8px;border-radius:9px;background:#F3F1EC;overflow:hidden}.q-ub i{display:block;height:100%;background:#FEAC01}
     .q-res{padding-bottom:14px}.q-res.dirty{border-color:#FBD786}
@@ -484,6 +561,6 @@ function Styles() {
     .q-mdl h3{margin:0 0 8px;font-size:18px}.q-mdb p{font-size:14px;color:var(--ink2)}.q-mdf{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     .q-tgs{display:flex;flex-wrap:wrap;gap:6px}.q-tgs button{padding:7px 12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);font-weight:600;font-size:13px;color:var(--ink2);background:#fff;border:0;font-family:inherit;cursor:pointer}
     .q-tgs button.on{background:var(--amber-tint);box-shadow:inset 0 0 0 1px #FBD786;color:#8A5A00}
-    @media(max-width:900px){.q-sg{grid-template-columns:minmax(0,1fr)}.q-dsk-only{display:none}.q-mob-only{display:block}.q-pcs{grid-template-columns:minmax(0,1fr)}.q-stc{flex-direction:column}.q-str{text-align:left}}
+    @media(max-width:900px){.q-sg{grid-template-columns:minmax(0,1fr)}.q-dsk-only{display:none}.q-mob-only{display:block}.q-pcs{grid-template-columns:minmax(0,1fr)}.q-stc{flex-direction:column;align-items:stretch}.q-str{text-align:left;align-items:stretch}.q-str>b{font-size:26px}}
   `}</style>;
 }
