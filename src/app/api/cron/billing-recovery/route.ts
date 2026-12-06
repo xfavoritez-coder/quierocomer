@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
     });
 
     for (const r of candidates) {
-      if (!r.flowSubscriptionId || r.flowSubscriptionId.startsWith("card:")) continue; // pago automático por tarjeta: lo cobra /api/cron/autopago
+      if (!r.flowSubscriptionId) continue;
 
       try {
         const sub = await flowGet<any>("/subscription/get", {

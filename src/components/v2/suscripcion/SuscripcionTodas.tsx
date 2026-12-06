@@ -4,7 +4,7 @@
 // La casilla de cada sucursal también recuerda si esta persona la paga (p. ej. una sucursal de un socio):
 // queda guardada y la próxima vez aparece igual. Servidor: /api/billing/group-pay.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Lock, RefreshCw, X } from "lucide-react";
+import { Check, Lock, X } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { guardarVista } from "@/components/v2/vistaSucursal";
 import { Box, Btn, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
@@ -21,7 +21,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
   const [confirmar, setConfirmar] = useState(false);
   const [pagando, setPagando] = useState(false);
   const [toast, setToastS] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<"ok" | "auto-ok" | "auto-error" | null>(null);
+  const [aviso, setAviso] = useState<"ok" | null>(null);
   const flash = (t: string) => { setToastS(t); setTimeout(() => setToastS(null), 3000); };
   const idsKey = ids.join(",");
 
@@ -37,8 +37,6 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
   useEffect(() => {
     const s = new URLSearchParams(window.location.search);
     if (s.get("pago") === "ok" || s.get("upgraded") === "ok") setAviso("ok");
-    else if (s.get("autopago") === "ok") setAviso("auto-ok");
-    else if (s.get("autopago") === "error") setAviso("auto-error");
   }, []);
 
   const elegidas = useMemo(() => (filas || []).filter((f) => sel[f.id]), [filas, sel]);
@@ -56,14 +54,6 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
     session?.setSelectedRestaurant(id);
     window.location.href = "/panel/suscripcion";
   };
-  // Una sola tarjeta para todas las elegidas: cada mes se cobra a cada sucursal su monto, en su fecha.
-  const activarAuto = async () => {
-    setPagando(true);
-    const res = await fetch("/api/billing/autopago", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantIds: elegidas.map((f) => f.id) }) });
-    const d = await res.json().catch(() => ({}));
-    if (res.ok && d.url) { window.location.href = d.url; return; }
-    setPagando(false); flash(d.error || "No pudimos activar el pago automático");
-  };
   const conAuto = (filas || []).filter((f) => f.automatico).length;
   const pagar = async () => {
     setPagando(true);
@@ -76,7 +66,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
   return (
     <div className="q"><V2Styles /><Estilos />
       <div className="q-hd"><div><h1>Mi suscripción</h1><p className="q-lead">{titulo} ({ids.length})</p></div></div>
-      {aviso && <div className={`st-avs${aviso === "auto-error" ? " err" : ""}`}><span>{aviso === "ok" ? <><b>¡Pago recibido!</b> Tus sucursales quedaron al día. El comprobante te llega al correo.</> : aviso === "auto-ok" ? <><b>Pago automático activado.</b> Cada mes se cobra solo a cada sucursal con tu tarjeta.</> : <><b>No se pudo registrar tu tarjeta.</b> No te cobramos nada. Puedes intentarlo de nuevo.</>}</span><button type="button" aria-label="Cerrar aviso" onClick={() => setAviso(null)}><X /></button></div>}
+      {aviso && <div className="st-avs"><span><b>¡Pago recibido!</b> Tus sucursales quedaron al día. El comprobante te llega al correo.</span><button type="button" aria-label="Cerrar aviso" onClick={() => setAviso(null)}><X /></button></div>}
       {err ? <Box><p className="q-note" style={{ margin: 18 }}>No pudimos cargar tus sucursales. <button type="button" className="st-lnk" onClick={cargar}>Reintentar</button></p></Box> : !filas ? <CargaQC enPagina /> : (<>
         <div className="q-box st-hero">
           <div className="st-hl">
@@ -92,7 +82,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
           </div>}
           <div className="st-auto">
             {conAuto > 0 && <span className="q-pill q-pill-ok">✓ Pago automático activado en {conAuto === 1 ? "1 sucursal" : `${conAuto} sucursales`}</span>}
-            {elegidas.length > 0 && <><Btn onClick={activarAuto} disabled={pagando} className="st-autob"><RefreshCw />Activar pago automático{elegidas.length > 1 ? ` en ${elegidas.length}` : ""}</Btn><small>Registras tu tarjeta una vez y cada mes se cobra solo.</small></>}
+            <small>{conAuto > 0 ? "Esas se cobran solas cada mes." : "El pago automático se activa en cada sucursal, desde su Mi suscripción."}</small>
           </div>
         </div>
 

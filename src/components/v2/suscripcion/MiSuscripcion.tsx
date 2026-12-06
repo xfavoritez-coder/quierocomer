@@ -1,8 +1,8 @@
 "use client";
 // Mi suscripción (diseño nuevo, 004 «Mi suscripción (prototipo v47)»).
 // Datos: /api/billing/subscription-data. Cambios y pago: /api/billing/subscription-pay (Flow, prorrateo
-// los hace el servidor; desde el panel no se ofrece prueba gratis). Cancelar: /api/billing/cancel.
-// Pago automático: /api/billing/autopago (activar) y /api/billing/unsubscribe (desactivar).
+// los hace el servidor). Cancelar: /api/billing/cancel. Pago automático: /api/billing/subscribe (activar,
+// igual que Mi restaurante) y /api/billing/unsubscribe (desactivar). Pago de varias sucursales: /api/billing/group-pay.
 // Las URL de retorno de Flow NO se tocan: vuelven a /panel/suscripcion?upgraded=ok, que aquí se muestra como aviso.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Lock, RefreshCw, X, FileText, Receipt, Building2, MapPin, QrCode, MessageCircle, Gift, Bike, Route, UtensilsCrossed, Package, TrendingUp, Sparkles, Monitor, ShoppingBag, Users } from "lucide-react";
@@ -55,7 +55,6 @@ function UnaSucursal() {
   const [desactivar, setDesactivar] = useState(false);
   const [saving, setSaving] = useState(false);
   const [checkout, setCheckout] = useState(false);
-  const [autoAviso, setAutoAviso] = useState<"ok" | "error" | null>(null);
   const [toast, setToastS] = useState<string | null>(null);
   const flash = (t: string) => { setToastS(t); setTimeout(() => setToastS(null), 2800); };
 
@@ -104,7 +103,6 @@ function UnaSucursal() {
     // Regresos de Flow: ?upgraded=ok (pago de cambios) y ?status= (legacy) → ?pago=
     const pago = s.get("pago") || (s.get("upgraded") === "ok" ? "ok" : s.get("status") === "error" ? "error" : s.get("status") ? "pendiente" : null);
     if (pago === "ok" || pago === "pendiente" || pago === "error") setAviso(pago);
-    const ap = s.get("autopago"); if (ap === "ok" || ap === "error") setAutoAviso(ap);
     const m = s.get("detalle"); if (m) { const [tipo, id] = m.split(":"); if (tipo && id) setDet({ tipo: tipo as "pos" | "tienda" | "mod", id }); }
   }, []);
   const setPest = (p: Pestana) => {
@@ -138,10 +136,7 @@ function UnaSucursal() {
   const sube = dirty && net > actualNet;
   const r = data?.restaurant;
   const quedan = r?.currentPeriodEnd ? Math.max(1, dias(r.currentPeriodEnd)) : 30;
-  // Igual que el servidor: a mitad de un período pagado se cobra solo la diferencia por los días que
-  // quedan; si no hay período vigente (o no pagaba nada) se cobra el mes completo.
-  const vigente = actualNet > 0 && !!r?.currentPeriodEnd && new Date(r.currentPeriodEnd).getTime() > Date.now();
-  const hoyPagas = sube ? (!vigente ? Math.round(net * (1 + IVA)) : Math.round(((net - actualNet) * (1 + IVA) * Math.min(30, quedan)) / 30)) : 0;
+  const hoyPagas = sube ? (actualNet === 0 ? Math.round(net * (1 + IVA)) : Math.round(((net - actualNet) * (1 + IVA) * Math.min(30, quedan)) / 30)) : 0;
 
   const guardar = async () => {
     if (!rid) return;
@@ -156,29 +151,25 @@ function UnaSucursal() {
     if (!res.ok) { setSaving(false); return flash(d.error || "No se pudo guardar"); }
     if (d.action === "pay" && d.url) { window.location.href = d.url; return; }
     setSaving(false);
-    flash("Cambios guardados. Se aplican desde tu próximo cobro");
+    flash(d.action === "trial" ? "¡Listo! Tu plan quedó activo" : "Cambios guardados. Se aplican desde tu próximo cobro");
     load();
   };
 
-  // «Pagar ahora» (pendiente, vencida, en prueba o por adelantado): paga la mensualidad de esta sucursal.
-  const pagarAhora = async () => {
-    if (!rid || saving) return;
-    if (dirty) { setCheckout(true); return; } // con cambios sin guardar, primero se revisan
-    setSaving(true);
-    const res = await fetch("/api/billing/group-pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantIds: [rid] }) });
-    const d = await res.json().catch(() => ({}));
-    if (res.ok && d.url) { window.location.href = d.url; return; }
-    setSaving(false); flash(d.error || "No pudimos crear el pago");
-  };
+  // «Pagar ahora»: el mismo pago de siempre (/api/billing/subscription-pay).
+  const pagarAhora = () => { if (dirty) setCheckout(true); else guardar(); };
 
-  // Pago automático: se registra la tarjeta en Flow y el cobro mensual lo hace el servidor.
+  // Pago automático: el mismo registro de tarjeta en Flow que usa Mi restaurante (/api/billing/subscribe).
+  const puedeAuto = !!r && ["GOLD", "PREMIUM", "SILVER"].includes(r.plan) && ["ACTIVE", "CANCELED"].includes(r.subscriptionStatus);
   const activarAuto = async () => {
-    if (!rid || saving) return;
+    if (!rid || saving || !r) return;
     setSaving(true);
-    const res = await fetch("/api/billing/autopago", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantIds: [rid] }) });
-    const d = await res.json().catch(() => ({}));
-    if (res.ok && d.url) { window.location.href = d.url; return; }
-    setSaving(false); flash(d.error || "No pudimos activar el pago automático");
+    try {
+      const res = await fetch("/api/billing/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, plan: r.plan }) });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok && d.url) { window.location.href = d.url; return; }
+      flash(d.error || "No se pudo iniciar el registro de tarjeta");
+    } catch { flash("Error de conexión"); }
+    setSaving(false);
   };
 
   const statusCard = () => {
@@ -206,7 +197,8 @@ function UnaSucursal() {
           <h3>{c.title}</h3><p>{c.sub}</p>
           {st !== "EXEMPT" && st !== "NONE" && total > 0 && <div className="q-fp">
             {auto ? <><span className="q-pill q-pill-ok">✓ Pago automático activado</span><small>Se cobra solo cada mes con tu tarjeta · <button type="button" className="q-lnkb" onClick={() => setDesactivar(true)}>Desactivar</button></small></>
-              : <><Btn onClick={activarAuto} disabled={saving} className="q-auto"><RefreshCw />Activar pago automático</Btn><small>Registra tu tarjeta y se cobra solo cada mes.</small></>}
+              : puedeAuto ? <><Btn onClick={activarAuto} disabled={saving} className="q-auto"><RefreshCw />Activar pago automático</Btn><small>Registra tu tarjeta y se cobra solo cada mes.</small></>
+              : <span className="q-pill q-pill-mute">Pago manual</span>}
           </div>}
         </div>
         {st !== "EXEMPT" && monto > 0 && <div className="q-str">
@@ -271,8 +263,7 @@ function UnaSucursal() {
       <div className="q-hoy">
         {sube ? (actualNet === 0
           ? <><span>Hoy pagas</span><b>{fmt(hoyPagas)}</b><small>Tu primer mes. El próximo cobro es en 30 días.</small></>
-          : vigente ? <><span>Hoy pagas</span><b>{fmt(hoyPagas)}</b><small>La diferencia por los {Math.min(30, quedan)} días que quedan de este mes. Tu fecha de cobro no cambia.</small></>
-          : <><span>Hoy pagas</span><b>{fmt(hoyPagas)}</b><small>Un mes completo con tu nuevo plan.</small></>)
+          : <><span>Hoy pagas</span><b>{fmt(hoyPagas)}</b><small>La diferencia por los {Math.min(30, quedan)} días que quedan de este mes.</small></>)
           : <><span>Hoy pagas</span><b>$0</b><small>El cambio se aplica desde tu próximo cobro.</small></>}
       </div>
       <p className="qd-nota" style={{ display: "flex", alignItems: "center", gap: 6 }}><Lock style={{ width: 13, height: 13 }} />Pago con Webpay: tus datos de tarjeta nunca pasan por QuieroComer.</p>
@@ -288,10 +279,6 @@ function UnaSucursal() {
       {aviso && <div className={`q-avs a-${aviso}`}>
         <span>{aviso === "ok" ? <><b>¡Pago recibido! Tu plan quedó activo.</b> La boleta te llega al correo.</> : aviso === "pendiente" ? <><b>Tu pago está en revisión.</b> Te avisamos apenas se confirme. No pagues de nuevo.</> : <><b>El pago no se completó.</b> No te cobramos nada. <button type="button" className="q-lnkb" onClick={pagarAhora}>Intentar de nuevo</button></>}</span>
         <button type="button" aria-label="Cerrar aviso" onClick={() => setAviso(null)}><X /></button>
-      </div>}
-      {autoAviso && <div className={`q-avs a-${autoAviso}`}>
-        <span>{autoAviso === "ok" ? <><b>Pago automático activado.</b> Cada mes se cobra solo con tu tarjeta y te llega el comprobante al correo.</> : <><b>No se pudo registrar tu tarjeta.</b> No te cobramos nada. Puedes intentarlo de nuevo.</>}</span>
-        <button type="button" aria-label="Cerrar aviso" onClick={() => setAutoAviso(null)}><X /></button>
       </div>}
       {err ? <Box><p className="q-note" style={{ margin: 18 }}>No pudimos cargar tu suscripción. <button type="button" className="q-lnkb" onClick={load}>Reintentar</button></p></Box> : !data ? <CargaQC enPagina /> : (<>
         {statusCard()}

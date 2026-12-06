@@ -67,10 +67,6 @@
     {
       "path": "/api/cron/ventas-muestra",
       "schedule": "40 9 * * *"
-    },
-    {
-      "path": "/api/cron/autopago",
-      "schedule": "17 13 * * *"
     }
   ]
 }
