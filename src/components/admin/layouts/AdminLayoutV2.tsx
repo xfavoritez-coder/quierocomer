@@ -248,7 +248,7 @@ function ordenar(blocks: V2Block[], o: Orden | null): V2Block[] {
 // mostrar varias sucursales), Inicio y Reportes (suman las sucursales y muestran cada una) y las secciones de la
 // cuenta o que ya juntan sucursales (rutas relativas a /panel).
 const VEN_TODAS_EXACTO = ["/", "/analytics", "/punto-de-venta", "/punto-de-venta/historial", "/clientes", "/clientes/recuperacion", "/clientes/satisfaccion-y-resenas", "/administracion/flujo"];
-const VEN_TODAS = ["/configuracion/sucursales", "/perfil", "/usuarios", "/roles", "/suscripcion", "/ayuda"];
+const VEN_TODAS = ["/configuracion/sucursales", "/perfil", "/usuarios", "/roles", "/suscripcion", "/ayuda", "/mas-modulos"];
 
 // Clic en el logo QuieroComer: gira el ícono y recarga el panel completo en Inicio.
 function irInicioGirando(e: React.MouseEvent<HTMLAnchorElement>) {
