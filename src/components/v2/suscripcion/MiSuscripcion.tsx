@@ -528,10 +528,10 @@ function Styles() {
     .q-cico{position:relative;flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#FFF4D6;color:#B45309}.q-cico svg{width:21px;height:21px}
     .q-cico i{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#FEAC01;color:#fff;font-size:11.5px;font-weight:700;line-height:20px;font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff}
     .q-chips{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
-    .q-chip{flex:none;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:999px;white-space:nowrap}.q-chip.add{background:#ECFDF3;color:#15803D}.q-chip.rem{background:#FFF1D1;color:#92400E}
+    .q-chip{flex:none;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:999px;white-space:nowrap}.q-chip.add{background:#FFF4D6;color:#92400E}.q-chip.rem{background:#F5F4F1;color:#78716C;text-decoration:line-through}
     .q-ctot{white-space:nowrap;line-height:1.25}.q-ctot b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.q-ctot b span{font-size:12.5px;font-weight:500;color:var(--ink3)}.q .q-ctot .q-lnkb{font-size:12.5px;font-weight:600;color:#B45309}
     .q-co{border-top:1px dashed var(--line);padding:10px 0}.q-co>div{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:3px 0}.q-co b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
-    .q-co .add span::before{content:"+ ";color:#15803D;font-weight:700}.q-co .rem{color:var(--ink3)}.q-co .rem span{text-decoration:line-through}.q-co .t{font-weight:700}.q-co .t b{font-weight:700}
+    .q-co .add span::before{content:"+ ";color:#B45309;font-weight:700}.q-co .rem{color:var(--ink3)}.q-co .rem span{text-decoration:line-through}.q-co .t{font-weight:700}.q-co .t b{font-weight:700}
     .q-hoy{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;border-top:1px solid var(--line);padding:12px 0 14px;font-weight:700;font-size:17px}.q-hoy b{font-size:22px;font-variant-numeric:tabular-nums}.q-hoy small{flex-basis:100%;font-weight:500;font-size:12.5px;color:var(--ink3)}
     .qd-ico svg{width:22px;height:22px;color:#A86E00;stroke-width:1.8}
     @media(max-width:900px){.q-cart{bottom:-28px;margin:14px 0 -28px}}

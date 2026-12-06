@@ -132,8 +132,8 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
         </Box>
         <p className="q-note">Los cambios de plan se aplican cuando se confirma el pago: cada sucursal paga su mes con el plan nuevo y queda al día 30 días más.</p>
         {conCambios > 0 && elegidas.length > 0 && <div className="st-cart">
-          <span className="st-ci"><ShoppingCart /></span>
-          <span className="st-ct"><b>{conCambios === 1 ? "1 sucursal con cambios" : `${conCambios} sucursales con cambios`}</b><small>Pagas {elegidas.length === 1 ? "1 sucursal" : `${elegidas.length} sucursales`} · {fmt(total)} con IVA</small></span>
+          <span className="st-ci" aria-hidden><ShoppingCart /><i>{conCambios}</i></span>
+          <span className="st-ct"><b>{fmt(total)}<span> con IVA</span></b><button type="button" className="q-lnkb" onClick={() => setConfirmar(true)}>{conCambios === 1 ? "Ver 1 sucursal" : `Ver ${conCambios} sucursales`}</button></span>
           <Btn kind="pri" className="st-btn" onClick={() => setConfirmar(true)}>Revisar y pagar</Btn>
         </div>}
       </>)}
@@ -317,9 +317,10 @@ function Estilos() {
     .st-ft{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
     .q .st-ed{border:1px solid #E7E5E0;background:#fff;border-radius:9px;padding:6px 11px;font:inherit;font-size:12.5px;font-weight:700;color:#44403C;cursor:pointer}.q .st-ed:hover{border-color:#FEAC01}
     .st-ir{color:var(--ink3)!important;font-weight:500!important}
-    .st-cart{position:sticky;bottom:12px;z-index:20;margin-top:14px;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#fff;box-shadow:0 10px 30px rgba(41,37,36,.16),0 0 0 1px #EDEBE6}
-    .st-ci{width:36px;height:36px;border-radius:10px;background:#FFF4D6;color:#B45309;display:grid;place-items:center;flex:none}.st-ci svg{width:18px;height:18px}
-    .st-ct{flex:1;min-width:0}.st-ct b{display:block;font-size:14px}.st-ct small{color:var(--ink3);font-size:12.5px}
+    .st-cart{position:sticky;bottom:-32px;z-index:20;margin:16px 0 -32px;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 14px;border-radius:18px;background:#fff;box-shadow:0 0 0 1px #FBD786,0 14px 34px -14px rgba(120,80,0,.4)}
+    .st-ci{position:relative;width:44px;height:44px;border-radius:12px;background:#FFF4D6;color:#B45309;display:grid;place-items:center;flex:none}.st-ci svg{width:21px;height:21px}
+    .st-ci i{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#FEAC01;color:#fff;font-size:11.5px;font-weight:700;line-height:20px;font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff}
+    .st-ct{flex:1;min-width:0;line-height:1.25}.st-ct b{display:block;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}.st-ct b span{font-size:12.5px;font-weight:500;color:var(--ink3)}.q .st-ct .q-lnkb{font-size:12.5px;font-weight:600;color:#B45309;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block}
     .st-sh.se{width:min(760px,100%);max-height:min(92vh,92dvh);padding:0;display:flex;flex-direction:column;overflow:hidden}
     .se-h{display:flex;justify-content:space-between;gap:12px;padding:18px 20px 10px}.se-h small{color:var(--ink3);font-size:12px}.se-h h3{margin:2px 0 0}
     .q .se-x{background:none;border:0;cursor:pointer;color:var(--ink3);padding:4px}.se-x svg{width:20px;height:20px}
@@ -345,10 +346,11 @@ function Estilos() {
     .st-ls{border-top:1px dashed var(--line);padding:8px 0}.st-ls>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:14px}.st-ls small{display:block;color:var(--ink3);font-size:12px}.st-ls b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
     .st-tt{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:12px;font-size:17px;font-weight:700}.st-tt b{font-size:22px;font-variant-numeric:tabular-nums}
     .st-full{width:100%;justify-content:center;margin-top:8px}
+    @media(max-width:900px){.st-cart{bottom:-28px;margin:14px 0 -28px}}
     @media(max-width:640px){.st-hero{flex-direction:column;align-items:stretch;padding:18px}.st-hr{align-items:stretch;text-align:left}.st-hr>b{font-size:26px}
       .st-row{grid-template-columns:auto minmax(0,1fr) auto;padding:13px 14px}.st-est{grid-column:2;grid-row:2}.st-mo{grid-column:3;grid-row:1/3}.st-ft{grid-column:2/-1}
       .q.st-ov{align-items:end;padding:0}.st-sh{border-radius:20px 20px 0 0}
       .st-sh{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);padding-bottom:max(22px,env(safe-area-inset-bottom))}.st-sh.se{padding-bottom:0}.se-f{padding-bottom:max(14px,env(safe-area-inset-bottom))}.se-md{grid-template-columns:1fr}.se-pl{grid-template-columns:1fr 1fr}.se-f .q-btn,.se-f button{flex:1;justify-content:center}.se-tot{flex-basis:100%}
-      .st-cart{bottom:8px}.st-ct small{display:none}}
+      .st-cart{gap:12px;padding:9px 9px 9px 12px;border-radius:16px}}
   `}</style>;
 }
