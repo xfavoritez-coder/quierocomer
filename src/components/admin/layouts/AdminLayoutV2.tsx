@@ -1086,7 +1086,7 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
  /* Marca discreta: no debe competir con el título de cada sección. */
  .v2-brand b{font-size:14px;font-weight:700;letter-spacing:-.02em;color:#57534E;white-space:nowrap}
  /* Nombre del local al lado de la marca, sutil (gris, más chico, separado por una rayita). */
- .v2-brand-l{background:none;border-top:0;border-right:0;border-bottom:0;border-radius:0;font-family:inherit;cursor:pointer;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;color:#9a968d;padding:0 0 0 8px;margin-left:1px;border-left:1.5px solid #E2DFD9;line-height:16px}
+ .v2-brand-l{background:none;border-top:0;border-right:0;border-bottom:0;border-radius:0;font-family:inherit;cursor:pointer;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px!important;font-weight:500!important;color:#9a968d!important;-webkit-tap-highlight-color:transparent;padding:0 0 0 8px;margin-left:1px;border-left:1.5px solid #E2DFD9;line-height:16px}
  .v2-top{padding:0 16px;gap:10px}
  .v2-content{padding:18px 16px 40px}
 }
