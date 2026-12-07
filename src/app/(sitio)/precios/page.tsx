@@ -4,7 +4,7 @@ import { FAQ, WHATSAPP_URL } from "@/components/sitio/datos";
 import { Cierre } from "@/components/sitio/Pie";
 import Tabla from "./Tabla";
 
-const DESC = "Precios de QuieroComer: punto de venta desde $19.900, tienda online sin comisión desde $19.900, carta QR gratis, loyalty $19.900 y módulos desde $4.900 al mes más IVA. Hasta 20% de descuento juntando productos y 20% pagando el año. 7 días gratis, sin permanencia.";
+const DESC = "Precios de QuieroComer: punto de venta desde $19.900, tienda online sin comisión desde $19.900, carta QR gratis, loyalty $19.900 y módulos desde $5.900 al mes más IVA. Hasta 20% de descuento juntando productos y 20% pagando el año. 7 días gratis, sin permanencia.";
 
 export const metadata: Metadata = {
   title: "Precios · QuieroComer",

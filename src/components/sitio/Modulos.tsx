@@ -42,7 +42,7 @@ export const MODULOS_MAS: Modulo[] = [
     titulo: "Que te pidan por WhatsApp, sin anotar a mano.",
     bajada: "Tus clientes eligen desde tu carta y el pedido te llega ordenado por chat.",
     items: ["Tu carta con fotos y precios", "El pedido llega armado, sin errores de anotación", "Funciona con el número de tu local"],
-    precio: "$4.900 al mes + IVA",
+    precio: "$9.900 al mes + IVA",
   },
   {
     id: "apps-delivery", t: "Apps de delivery", d: "Los pedidos de Uber Eats, PedidosYa y Rappi entran directo a tu punto de venta.",

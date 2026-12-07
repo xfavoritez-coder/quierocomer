@@ -20,7 +20,7 @@ export const MODULOS_CAT: Modulo[] = [
   { id: "repartidores", n: "App repartidores propios", p: 14900, w: "Seguimiento en vivo y propinas" },
   { id: "recuperacion", n: "Recuperación de clientes", p: 12900, w: "Cupones a quienes dejaron de pedir" },
   { id: "app", n: "App propia con tu marca (iPhone y Android)", p: 14900, w: "En App Store y Google Play. Implementación única $49.900" },
-  { id: "whatsapp", n: "Pedidos por WhatsApp", p: 4900, w: "Pedidos desde tu carta digital" },
+  { id: "whatsapp", n: "Pedidos por WhatsApp", p: 9900, w: "Pedidos desde tu carta digital" },
   { id: "dominio", n: "Dominio .cl propio", p: 19900, anual: true, w: "Tu tienda en turestaurante.cl, con registro y renovación incluidos" },
 ];
 export const modulo = (id: string) => MODULOS_CAT.find((m) => m.id === id);
