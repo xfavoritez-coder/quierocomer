@@ -249,8 +249,15 @@ export interface CentroPedidosConfig {
   paymentMethods?: PaymentMethodConfig[];
   /** Datos del emisor para la boleta impresa (el RUT sale del timbre, no de aquí). */
   sharkposEmisor?: SharkposEmisor;
-  /** Features del POS que el local puede NO usar aunque tenga el POS encendido.
-   *  Sin definir = activado (comportamiento histórico). Las apaga el superadmin. */
+  /** Flag UNIFICADO del "POS operativo completo" (mesas + arqueo de caja + cobros).
+   *  Reemplaza a los tres flags individuales de abajo:
+   *   - true / sin definir → POS completo (mesas, caja y cobros activos).
+   *   - false → "solo tablero": SIN mesas, SIN arqueo y SIN cobros. Es el modo de
+   *     Hand Roll, que delega caja/cobro/fiscal a su POS externo (Toteat).
+   *  Si está definido, manda sobre los tres flags legacy. Ver posFeatures(). */
+  posRegisterEnabled?: boolean;
+  /** @deprecated Flags individuales previos al unificado posRegisterEnabled. Se leen
+   *  solo como compatibilidad cuando posRegisterEnabled no está definido. */
   posTablesEnabled?: boolean;    // Mesas (tablero de mesas / dine-in)
   posCashEnabled?: boolean;      // Arqueo de caja (apertura/cierre de turno y caja)
   posChargesEnabled?: boolean;   // Cobros de pedidos (cobrar/pagar en el POS)
@@ -265,11 +272,24 @@ export interface CentroPedidosConfig {
 export interface PosFeatures { tables: boolean; cash: boolean; charges: boolean }
 export function posFeatures(centro: CentroPedidosConfig | null | undefined): PosFeatures {
   const c = centro || {};
+  // Flag unificado: si está definido, gobierna mesas+caja+cobros en bloque.
+  if (typeof c.posRegisterEnabled === "boolean") {
+    const full = c.posRegisterEnabled;
+    return { tables: full, cash: full, charges: full };
+  }
+  // Compat (data previa al flag unificado): flags individuales, default activado.
   return {
     tables: c.posTablesEnabled !== false,
     cash: c.posCashEnabled !== false,
     charges: c.posChargesEnabled !== false,
   };
+}
+
+/** ¿El local tiene el "POS operativo completo" (mesas+caja+cobros)? Equivale a que
+ *  los tres features estén activos. false = modo "solo tablero" (como Hand Roll). */
+export function posRegisterOn(centro: CentroPedidosConfig | null | undefined): boolean {
+  const f = posFeatures(centro);
+  return f.tables && f.cash && f.charges;
 }
 
 export interface SharkposEmisor {

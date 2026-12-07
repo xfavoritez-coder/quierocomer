@@ -220,7 +220,14 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       const cur = await prisma.restaurant.findUnique({ where: { id }, select: { centroPedidosConfig: true } });
       const base = (cur?.centroPedidosConfig && typeof cur.centroPedidosConfig === "object" && !Array.isArray(cur.centroPedidosConfig))
         ? { ...(cur.centroPedidosConfig as Record<string, unknown>) } : {};
-      const pf = body.posFeatures as { tables?: boolean; cash?: boolean; charges?: boolean; sendToToteat?: boolean };
+      const pf = body.posFeatures as { register?: boolean; tables?: boolean; cash?: boolean; charges?: boolean; sendToToteat?: boolean };
+      // Flag UNIFICADO (mesas+caja+cobros). Al setearlo, limpiamos los 3 legacy para
+      // dejar una sola fuente de verdad.
+      if (typeof pf.register === "boolean") {
+        base.posRegisterEnabled = pf.register;
+        delete base.posTablesEnabled; delete base.posCashEnabled; delete base.posChargesEnabled;
+      }
+      // Compat: si llegara alguno de los 3 flags viejos, se respeta (p.ej. llamadas antiguas).
       if (typeof pf.tables === "boolean") base.posTablesEnabled = pf.tables;
       if (typeof pf.cash === "boolean") base.posCashEnabled = pf.cash;
       if (typeof pf.charges === "boolean") base.posChargesEnabled = pf.charges;

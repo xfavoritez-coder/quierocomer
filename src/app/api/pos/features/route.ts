@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { puedeVerLocal } from "@/lib/ecommerce/panelAuth";
-import { parseCentroPedidosConfig, posFeatures } from "@/lib/ecommerce/config";
+import { parseCentroPedidosConfig, posFeatures, posRegisterOn } from "@/lib/ecommerce/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,5 +15,5 @@ export async function GET(req: NextRequest) {
   if (!(await puedeVerLocal(req, id))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   const r = await prisma.restaurant.findUnique({ where: { id }, select: { centroPedidosConfig: true } });
   const centro = parseCentroPedidosConfig(r?.centroPedidosConfig);
-  return NextResponse.json({ ...posFeatures(centro), sendToToteat: centro?.posSendToToteat === true });
+  return NextResponse.json({ ...posFeatures(centro), register: posRegisterOn(centro), sendToToteat: centro?.posSendToToteat === true });
 }
