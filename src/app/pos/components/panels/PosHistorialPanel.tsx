@@ -703,29 +703,6 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
           </div>
         )}
 
-        {/* Ventas en mesa por sector del rango (solo si el plano tiene sectores). */}
-        {!loading && haySectores && (
-          <div style={{ border: '1px solid var(--line)', borderRadius: 14, background: 'var(--surface)', padding: '12px 14px', marginBottom: 14 }}>
-            <div style={{ fontFamily: F, fontSize: '0.78rem', fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 8 }}>Ventas en mesa por sector</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {porSector.map(x => {
-                const max = porSector[0]?.venta || 1
-                const act = sectorFilter === x.id
-                return (
-                  <button key={x.id} onClick={() => { setSectorFilter(act ? 'all' : x.id); setSelected(null) }} style={{
-                    display: 'grid', gridTemplateColumns: 'minmax(90px,30%) 1fr auto', alignItems: 'center', gap: 10, textAlign: 'left',
-                    background: act ? 'var(--sunk)' : 'transparent', border: 'none', borderRadius: 8, padding: '4px 6px', cursor: 'pointer', fontFamily: F,
-                  }}>
-                    <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.nombre}<span style={{ display: 'block', fontSize: '0.74rem', fontWeight: 400, color: 'var(--ink-3)' }}>{x.cuentas} {x.cuentas === 1 ? 'cuenta' : 'cuentas'}</span></span>
-                    <span style={{ height: 6, borderRadius: 6, background: 'var(--sunk)', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${Math.max(2, (x.venta / max) * 100)}%`, background: 'var(--amber)', borderRadius: 6 }} /></span>
-                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, fontSize: '0.88rem', color: 'var(--ink)' }}>{clp(x.venta)}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
         {loading ? (
           <div className="pos-empty" style={{ minHeight: 200 }}>
             <div className="w-8 h-8 rounded-full animate-spin" style={{ border: '3px solid var(--line)', borderTopColor: 'var(--amber)' }} />
