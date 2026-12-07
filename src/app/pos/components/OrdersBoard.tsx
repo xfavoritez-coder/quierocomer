@@ -2960,7 +2960,6 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
   const [factura, setFactura] = useState({ on: false, rut: '', name: '', giro: '', direccion: '', comuna: '', email: '' })
   const facturaReady = factura.on && factura.rut.trim() && factura.name.trim() && factura.giro.trim() && factura.direccion.trim() && factura.comuna.trim()
   const [curAmount, setCurAmount] = useState<string>('')   // monto de ESTE método (vacío = lo que resta)
-  const [curReceived, setCurReceived] = useState<string>('') // efectivo: con cuánto paga (para el vuelto)
   const [tip, setTip] = useState<string>('')
   const [discount, setDiscount] = useState<string>('')          // valor del descuento (según modo)
   const [discMode, setDiscMode] = useState<'clp' | 'pct'>('clp') // $ fijo o % del total
@@ -3032,8 +3031,10 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
   // Entrada "en curso" del formulario (lo que todavía no se agrega como parte).
   const curAmountNum = parseInt(curAmount, 10) || 0
   const pendingApplied = remaining > 0 ? (curAmountNum > 0 ? Math.min(curAmountNum, remaining) : remaining) : 0
-  const curReceivedNum = parseInt(curReceived, 10) || 0
-  const pendingReceived = curMethod === 'efectivo' ? (curReceivedNum > 0 ? curReceivedNum : pendingApplied) : pendingApplied
+  // Efectivo: el campo "Monto" ES lo que entrega el cliente. Lo aplicado a la cuenta se
+  // topa en lo que resta (pendingApplied) y el excedente es el vuelto → se calcula solo si
+  // el monto supera el total. Ya no hay un campo aparte "con cuánto paga".
+  const pendingReceived = curMethod === 'efectivo' ? (curAmountNum > 0 ? curAmountNum : pendingApplied) : pendingApplied
   const pendingChange = curMethod === 'efectivo' ? Math.max(0, pendingReceived - pendingApplied) : 0
   const totalChange = committedChange + pendingChange
   // Se puede cobrar si las partes ya agregadas + la pendiente cubren el total.
@@ -3046,7 +3047,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
   const addPart = () => {
     if (pendingApplied <= 0) return
     setParts(prev => [...prev, { method: curMethod, amount: pendingApplied, received: curMethod === 'efectivo' ? pendingReceived : pendingApplied }])
-    setCurAmount(''); setCurReceived('')
+    setCurAmount('')
   }
   const removePart = (i: number) => setParts(prev => prev.filter((_, idx) => idx !== i))
 
@@ -3271,17 +3272,9 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
             {/* Descuento — resta al total a cobrar (opcional) */}
             {descuentoBlock}
 
-            <div style={{ display: 'flex', gap: 8, marginBottom: curMethod === 'efectivo' ? 8 : 10 }}>
-              <div style={{ flex: 1 }}>
-                <label className="pos-modal-label" style={{ marginTop: 0 }}>Monto</label>
-                <input autoFocus type="number" inputMode="numeric" value={curAmount} onChange={(e) => setCurAmount(e.target.value)} onDoubleClick={() => setCurAmount(String(remaining))} placeholder={clp(remaining)} title="Doble clic: rellenar con lo que resta" style={fieldStyle} />
-              </div>
-              {curMethod === 'efectivo' && (
-                <div style={{ flex: 1 }}>
-                  <label className="pos-modal-label" style={{ marginTop: 0 }}>Con cuánto paga</label>
-                  <input type="number" inputMode="numeric" value={curReceived} onChange={(e) => setCurReceived(e.target.value)} onDoubleClick={() => setCurReceived(String(pendingApplied))} placeholder={clp(pendingApplied)} title="Doble clic: paga el monto exacto" style={fieldStyle} />
-                </div>
-              )}
+            <div style={{ marginBottom: curMethod === 'efectivo' ? 8 : 10 }}>
+              <label className="pos-modal-label" style={{ marginTop: 0 }}>{curMethod === 'efectivo' ? 'Monto recibido' : 'Monto'}</label>
+              <input autoFocus type="number" inputMode="numeric" value={curAmount} onChange={(e) => setCurAmount(e.target.value)} onDoubleClick={() => setCurAmount(String(remaining))} placeholder={clp(remaining)} title={curMethod === 'efectivo' ? 'Si recibes más que el total, el vuelto se calcula solo' : 'Doble clic: rellenar con lo que resta'} style={fieldStyle} />
             </div>
 
             {canSplit && (
