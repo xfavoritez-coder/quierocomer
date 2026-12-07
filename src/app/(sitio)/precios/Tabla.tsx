@@ -3,7 +3,7 @@
 // Solo muestra los precios (no es carrito). Datos: src/lib/precios/catalogo.ts, el mismo catálogo de Mi suscripción.
 import { useRouter, useSearchParams } from "next/navigation";
 import { clp } from "@/components/sitio/datos";
-import { COMBOS, MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, modulo, producto, type Producto } from "@/lib/precios/catalogo";
+import { MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, modulo, producto, type Producto } from "@/lib/precios/catalogo";
 
 const TABS = [
   ["punto-de-venta", "Punto de venta"],
@@ -37,24 +37,6 @@ function Planes({ pr, titulo }: { pr: Producto; titulo?: boolean }) {
             </div>
           );
         })}
-      </div>
-    </div>
-  );
-}
-
-/** Ahorros: combos por juntar productos, pago anual y dominio gratis. */
-function Ahorros() {
-  return (
-    <div className="pr-ah">
-      <div className="pr-ah-c">
-        <b>Junta productos y ahorra</b>
-        <span>Punto de venta, tienda online, carta inteligente y loyalty.</span>
-        <div className="pr-cb">{COMBOS.map(([n, p]) => <div key={n}><strong>−{p}%</strong><small>{n === 4 ? "los 4" : `${n} productos`}</small></div>)}</div>
-      </div>
-      <div className="pr-ah-c">
-        <b>Paga el año y ahorra 20%</b>
-        <span>Un solo pago al año con 20% de descuento sobre tu total, y tu <strong>dominio .cl gratis</strong>.</span>
-        <div className="pr-cb"><div><strong>−20%</strong><small>pago anual</small></div><div><strong>Gratis</strong><small>dominio .cl</small></div></div>
       </div>
     </div>
   );
@@ -100,7 +82,6 @@ export default function Tabla() {
         {tab === "carta-y-loyalty" && <><Planes pr={producto("carta")} titulo /><Planes pr={producto("loyalty")} titulo /></>}
         {tab === "modulos" && <Modulos />}
       </div>
-      <Ahorros />
     </>
   );
 }
