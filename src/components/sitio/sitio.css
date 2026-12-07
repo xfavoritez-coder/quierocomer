@@ -965,7 +965,7 @@ html[data-lnav] .qs .nav:not(.open):not(.mega-on){transform:translateY(-101%)}
  .qs .cd-hero-in{grid-template-columns:minmax(0,1fr);gap:56px}
  .qs .cd-flot.a{left:-6px;bottom:-30px}.qs .cd-flot.b{right:-6px;top:-30px}
  .qs .cd-pr{grid-template-columns:minmax(0,1fr);gap:44px}
- .qs .cd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .qs .cd-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media (max-width:640px){
  .qs .cd-dato{gap:12px}.qs .cd-dato b{font-size:25px}.qs .cd-dato span{font-size:12px}

@@ -20,10 +20,7 @@ const FLECHA = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 
 const PREGUNTAS: [string, string][] = [
   ["¿Desde cuántos locales conviene?", "Desde la segunda sucursal. Cada local adicional tiene 20% de descuento sobre su plan y todo queda en un mismo panel y un mismo pago."],
-  ["¿Cada sucursal puede tener su propio plan?", "Sí. Una sucursal puede tener punto de venta y tienda online y otra solo la carta digital. Ves y cambias el plan de todas desde una sola pantalla."],
   ["¿Puedo manejar varias marcas?", "Sí. Agrupas tus sucursales por marca y ves los reportes y clientes de una marca completa, de todas juntas o de un solo local."],
-  ["¿Mis encargados ven todas las sucursales?", "Solo las que tú les asignes. Cada persona tiene su rol y sus sucursales, y una misma persona puede trabajar en más de un local con un solo usuario."],
-  ["¿Cuánto demora la puesta en marcha?", "Lo configuras tú mismo en una tarde por sucursal. Para cadenas te acompañamos en la carga de la carta, el equipo y las impresoras."],
   ["¿Hay permanencia o contrato?", "No. Pagas mes a mes y puedes sumar o quitar sucursales cuando quieras."],
 ];
 
@@ -39,7 +36,7 @@ export default function Cadenas() {
           <div className="cd-hero-t">
             <span className="cd-pill"><i aria-hidden="true" />Para cadenas y franquicias</span>
             <h1 id="cd-t" className="cd-h1">Todas tus sucursales.<br /><em>Un solo panel.</em></h1>
-            <p className="cd-lead">Ventas, equipo, clientes y planes de cada local en el mismo lugar. Compara sucursales en segundos y decide con los números de toda tu cadena.</p>
+            <p className="cd-lead">Ventas, equipo y clientes de toda tu cadena, en vivo y en un mismo lugar.</p>
             <div className="cd-ctas">
               <a className="btn lg" href={WA} target="_blank" rel="noopener">Cotiza para tu cadena{FLECHA}</a>
               <a className="cd-gh" href="#prueba-gratis" data-trial>Prueba 7 días gratis</a>
@@ -58,48 +55,13 @@ export default function Cadenas() {
         </div>
       </section>
 
-      {/* Qué resuelve */}
-      <section className="sec cd-pro" aria-labelledby="cd-pro-t">
-        <div className="w">
-          <div className="c" data-rv>
-            <div className="k">Lo que cambia</div>
-            <h2 id="cd-pro-t" className="h2 mx" style={{ maxWidth: 820, marginTop: 10 }}>Deja de juntar planillas de cada local a fin de mes.</h2>
-          </div>
-          <div className="cd-vs" data-rv>
-            <div className="cd-vs-a">
-              <b>Sin QuieroComer</b>
-              <ul>
-                <li>Un sistema distinto en cada local</li>
-                <li>Reportes que llegan por WhatsApp y Excel</li>
-                <li>Clientes repetidos en cada sucursal</li>
-                <li>Una cuenta y una factura por local</li>
-              </ul>
-            </div>
-            <div className="cd-vs-b">
-              <b>Con QuieroComer</b>
-              <ul>
-                <li>El mismo punto de venta en todas tus sucursales</li>
-                <li>Las ventas de la cadena al día, en vivo</li>
-                <li>Una sola base de clientes para toda la cadena</li>
-                <li>Un login para ti y un solo pago mensual</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* 01 Vista por sucursal o marca */}
       <section className="sec g" aria-labelledby="cd-1">
         <div className="w row">
           <div className="rt" data-rv>
             <div className="k">Vista de la cadena</div>
             <h2 id="cd-1" className="h2" style={{ marginTop: 10 }}>Cambia de local en un clic. O míralos todos juntos.</h2>
-            <p className="lead">Elige una sucursal, una marca completa o toda la cadena. Ventas, reportes y clientes se ajustan al instante a lo que elegiste.</p>
-            <ul>
-              <li>Todas las sucursales juntas o una por una</li>
-              <li>Agrupa tus locales por marca</li>
-              <li>Compara ventas y ticket promedio entre locales</li>
-            </ul>
+            <p className="lead">Una sucursal, una marca o toda la cadena. Todo se ajusta al instante.</p>
           </div>
           <div data-rv>
             <div className="win cd-sel">
@@ -125,12 +87,7 @@ export default function Cadenas() {
           <div className="rt" data-rv>
             <div className="k">Equipo y permisos</div>
             <h2 id="cd-2" className="h2" style={{ marginTop: 10 }}>Cada encargado ve solo lo suyo.</h2>
-            <p className="lead">Das acceso por rol y por sucursal. Un garzón que hace turnos en dos locales entra con el mismo usuario, y tú lo ves todo.</p>
-            <ul>
-              <li>Roles listos: dueño, administrador, cajero, garzón y cocina</li>
-              <li>Cada persona con sus sucursales asignadas</li>
-              <li>Un solo usuario aunque trabaje en varios locales</li>
-            </ul>
+            <p className="lead">Acceso por rol y por sucursal. Tú lo ves todo.</p>
           </div>
           <div data-rv>
             <div className="win cd-eq">
@@ -160,12 +117,7 @@ export default function Cadenas() {
           <div className="rt" data-rv>
             <div className="k">Clientes de la cadena</div>
             <h2 id="cd-3" className="h2" style={{ marginTop: 10 }}>Un cliente, aunque visite tres locales.</h2>
-            <p className="lead">Las compras de cada persona se juntan en una sola ficha, sin importar en qué sucursal o canal pidió. Así sabes quiénes son tus mejores clientes de verdad.</p>
-            <ul>
-              <li>Ficha única con todas sus compras</li>
-              <li>Recuperación de clientes para toda la cadena</li>
-              <li>Sellos y beneficios que valen en cualquier local</li>
-            </ul>
+            <p className="lead">Todas sus compras en una sola ficha, en cualquier local o canal.</p>
           </div>
           <div data-rv>
             <div className="cd-cli">
@@ -190,15 +142,12 @@ export default function Cadenas() {
         <div className="w">
           <div className="c" data-rv>
             <div className="k">Operación de cadena</div>
-            <h2 id="cd-4" className="h2 mx" style={{ maxWidth: 760, marginTop: 10 }}>Lo que haces una vez, sirve para todos tus locales.</h2>
+            <h2 id="cd-4" className="h2 mx" style={{ maxWidth: 760, marginTop: 10 }}>Lo haces una vez. Sirve en todos tus locales.</h2>
           </div>
           <div className="cd-grid" data-rv>
-            <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg></i><b>Copia ofertas a otras sucursales</b><span>Armas una promoción en un local y la llevas a los demás con un clic.</span></div>
-            <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6l12.8 12.8" /></svg></i><b>Agotados por local</b><span>Cada sucursal marca lo que se le acabó sin afectar la carta de las otras.</span></div>
-            <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z" /><path d="M3 12l9 4 9-4" /><path d="M3 17l9 4 9-4" /></svg></i><b>Bodega en cada sucursal</b><span>El stock, las compras y las mermas de cada local por separado.</span></div>
-            <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3 10h18M7 15h4" /></svg></i><b>Un solo pago mensual</b><span>Ves el plan de todas tus sucursales en una pantalla y pagas todo junto.</span></div>
-            <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 5-6" /></svg></i><b>Reportes comparados</b><span>Ventas por hora, productos y medios de pago de cada local, lado a lado.</span></div>
-            <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 14.4 7.2 17l.9-5.4L4.2 7.7l5.4-.8z" /></svg></i><b>Acompañamiento al partir</b><span>Te ayudamos a cargar la carta, el equipo y las impresoras de cada local.</span></div>
+            <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg></i><b>Copia ofertas</b><span>Una promoción, en todos tus locales con un clic.</span></div>
+            <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3 10h18M7 15h4" /></svg></i><b>Un solo pago mensual</b><span>Todas tus sucursales, una sola cuenta.</span></div>
+            <div><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 5-6" /></svg></i><b>Compara sucursales</b><span>Cada local lado a lado.</span></div>
           </div>
         </div>
       </section>
@@ -208,8 +157,8 @@ export default function Cadenas() {
         <div className="w cd-pr">
           <div data-rv>
             <div className="k">Precio para cadenas</div>
-            <h2 id="cd-pr" className="h2" style={{ marginTop: 10 }}>Mientras más crece tu cadena, menos pagas por local.</h2>
-            <p className="lead" style={{ marginTop: 18 }}>La primera sucursal paga su plan normal. Desde la segunda, cada una tiene 20% de descuento, sin importar el plan que elijas.</p>
+            <h2 id="cd-pr" className="h2" style={{ marginTop: 10 }}>Más locales, menos pagas por cada uno.</h2>
+            <p className="lead" style={{ marginTop: 18 }}>Desde la segunda sucursal, 20% de descuento en cada una.</p>
             <div className="cd-pr-a">
               <a className="btn lg" href={WA} target="_blank" rel="noopener">Cotiza para tu cadena{FLECHA}</a>
               <a className="lnk" href="/precios">Ver precios</a>
