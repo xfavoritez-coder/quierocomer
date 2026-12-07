@@ -110,7 +110,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   // Cuentas por cliente (mesa): comensales (editable: pueden llegar más invitados),
   // cliente activo al que se comanda (0 = Compartido) y nombres opcionales por cliente.
   const [coversLocal, setCoversLocal] = useState<number>(Math.max(0, Math.round(Number(initCovers) || 0)))
-  const [activeSeat, setActiveSeat] = useState<number>(1)
+  const [activeSeat, setActiveSeat] = useState<number>(0) // 0 = Compartido (preseleccionado al abrir)
   const [guestNames, setGuestNames] = useState<Record<string, string>>({})
   const [renameSeat, setRenameSeat] = useState<number | null>(null)
   // Mesa existente: sembrar comensales + nombres por cliente (para los chips correctos).

@@ -122,7 +122,7 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
   const [mesaModalOpen, setMesaModalOpen] = useState<boolean>(isMesa && !existingOrderId);
   // Cuentas por cliente (mesa): cliente activo al que se comandan los productos
   // (0 = "Compartido"/mesa), y nombres opcionales por comensal ({ "1": "Ana", ... }).
-  const [activeSeat, setActiveSeat] = useState<number>(1);
+  const [activeSeat, setActiveSeat] = useState<number>(0); // 0 = Compartido (preseleccionado al abrir)
   const [guestNames, setGuestNames] = useState<Record<string, string>>({});
   const [renameSeat, setRenameSeat] = useState<number | null>(null); // modal de renombrar cliente
   const coversNum = Math.max(0, Math.round(Number(covers) || 0));
