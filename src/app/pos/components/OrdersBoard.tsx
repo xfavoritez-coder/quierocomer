@@ -1045,6 +1045,9 @@ export function OrderDetailPanel({
   // Cuentas separadas por productos (selección manual): modal + ítems marcados (por idx).
   const [splitOpen, setSplitOpen] = useState(false)
   const [splitSel, setSplitSel] = useState<Set<number>>(new Set())
+  // Precuenta por cliente: modal para elegir qué comensales imprimir (seat; 0 = Compartido).
+  const [clientOpen, setClientOpen] = useState(false)
+  const [clientSel, setClientSel] = useState<Set<number>>(new Set())
   const [customerCount, setCustomerCount] = useState<number | null>(null)
   const [showCustomerHistory, setShowCustomerHistory] = useState(false)
   const [editCustomer, setEditCustomer] = useState(false)
@@ -1086,7 +1089,7 @@ export function OrderDetailPanel({
   // Cada grupo lleva un sufijo (nombre del cliente o "Cuenta") que va al encabezado
   // "Consumo (<mesa> · <sufijo>)". Todas salen en UN job (tickets con corte entre sí).
   const sendPrecuentas = async (groups: { lines: ItemLine[]; suffix: string }[], jobId: string) => {
-    setPrintOpen(false); setSplitOpen(false); setPrinting('precuenta'); setPrintMsg(null)
+    setPrintOpen(false); setSplitOpen(false); setClientOpen(false); setPrinting('precuenta'); setPrintMsg(null)
     const rid = order._branchId || restaurantId
     if (isDineIn && !billOn) void setBillRequested(true)
     try {
@@ -1127,14 +1130,23 @@ export function OrderDetailPanel({
     setTimeout(() => setPrintMsg(null), 3000)
   }
 
-  // Precuenta por cliente: una por comensal (agrupa por seat; "Compartido" al final).
-  const handlePrintPorCliente = async () => {
+  // Comensales de la mesa: un grupo por seat (0 = Compartido, al final), con su etiqueta.
+  const seatGroups = (): { seat: number; suffix: string; lines: ItemLine[] }[] => {
     const lines = itemLines(order.items).filter(l => !l.courtesy)
     const bySeat = new Map<number, ItemLine[]>()
     for (const l of lines) { const k = l.seat ?? 0; if (!bySeat.has(k)) bySeat.set(k, []); bySeat.get(k)!.push(l) }
     const seats = [...bySeat.keys()].sort((a, b) => (a === 0 ? 1e9 : a) - (b === 0 ? 1e9 : b))
     const gn = (order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? ((order.rawPayload as Record<string, any>).mesa?.guestNames) : null) as Record<string, string> | null
-    const groups = seats.map(s => ({ lines: bySeat.get(s)!, suffix: s === 0 ? 'Compartido' : (gn?.[String(s)]?.trim() || `Cliente ${s}`) }))
+    return seats.map(s => ({ seat: s, suffix: s === 0 ? 'Compartido' : (gn?.[String(s)]?.trim() || `Cliente ${s}`), lines: bySeat.get(s)! }))
+  }
+
+  // Precuenta por cliente: una por comensal. Sin `only` imprime todos; con `only`
+  // solo los seats marcados en el modal de selección.
+  const handlePrintPorCliente = async (only?: Set<number>) => {
+    const groups = seatGroups()
+      .filter(g => !only || only.has(g.seat))
+      .map(g => ({ lines: g.lines, suffix: g.suffix }))
+    if (!groups.length) return
     await sendPrecuentas(groups, order.id + '-precuenta-cli')
   }
 
@@ -1685,9 +1697,9 @@ export function OrderDetailPanel({
                   </button>
                   {/* Mesa: precuentas separadas (cuentas por cliente / por productos). */}
                   {isDineIn && perClient && (<>
-                    <button onClick={handlePrintPorCliente} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '12px 14px', border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 14, color: 'var(--ink)', fontFamily: 'var(--sans)', fontWeight: 500, textAlign: 'left' }}>
+                    <button onClick={() => { setPrintOpen(false); setClientSel(new Set(seatGroups().map(g => g.seat))); setClientOpen(true) }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '12px 14px', border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 14, color: 'var(--ink)', fontFamily: 'var(--sans)', fontWeight: 500, textAlign: 'left' }}>
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                      Precuenta por cliente
+                      Precuenta por cliente…
                     </button>
                     <button onClick={() => { setPrintOpen(false); setSplitSel(new Set()); setSplitOpen(true) }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '12px 14px', border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 14, color: 'var(--ink)', fontFamily: 'var(--sans)', fontWeight: 500, textAlign: 'left' }}>
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
@@ -1731,6 +1743,64 @@ export function OrderDetailPanel({
           )}
         </div>
       </div>
+
+      {/* Precuenta por cliente: elige qué comensales imprimir (todos o por separado).
+          Cada seleccionado sale como una precuenta aparte, en un solo job. */}
+      {clientOpen && (() => {
+        const groups = seatGroups()
+        const allSeats = groups.map(g => g.seat)
+        const allOn = allSeats.length > 0 && allSeats.every(s => clientSel.has(s))
+        const toggle = (s: number) => setClientSel(prev => { const n = new Set(prev); if (n.has(s)) n.delete(s); else n.add(s); return n })
+        const toggleAll = () => setClientSel(allOn ? new Set() : new Set(allSeats))
+        const selGroups = groups.filter(g => clientSel.has(g.seat))
+        const selTotal = selGroups.reduce((s, g) => s + g.lines.reduce((t, l) => t + (l.price || 0) * l.qty, 0), 0)
+        return (
+          <div onClick={() => setClientOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 120, background: 'rgba(27,26,23,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+            <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 440, maxHeight: '86vh', display: 'flex', flexDirection: 'column', background: 'var(--surface)', borderRadius: 16, border: '1px solid var(--line)', overflow: 'hidden' }}>
+              <div style={{ padding: '16px 18px', borderBottom: '1px solid var(--line)' }}>
+                <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--ink)' }}>Precuenta por cliente</div>
+                <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>Elige qué comensales imprimir. Cada uno sale en una precuenta aparte.</div>
+              </div>
+              {groups.length === 0 ? (
+                <div style={{ padding: 24, textAlign: 'center', color: 'var(--ink-3)', fontSize: 14 }}>Sin productos</div>
+              ) : (<>
+                <button onClick={toggleAll} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', padding: '11px 18px', border: 'none', borderBottom: '1px solid var(--line)', background: 'transparent', cursor: 'pointer', textAlign: 'left' }}>
+                  <span style={{ width: 20, height: 20, borderRadius: 6, flexShrink: 0, border: `2px solid ${allOn ? 'var(--amber)' : 'var(--ink-3)'}`, background: allOn ? 'var(--amber)' : 'transparent', display: 'grid', placeItems: 'center' }}>
+                    {allOn && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5"><polyline points="20 6 9 17 4 12"/></svg>}
+                  </span>
+                  <span style={{ flex: 1, fontSize: 14, fontWeight: 700, color: 'var(--ink)' }}>Seleccionar todos</span>
+                </button>
+                <div style={{ flex: 1, overflowY: 'auto', padding: '6px 0' }}>
+                  {groups.map(g => {
+                    const on = clientSel.has(g.seat)
+                    const subtotal = g.lines.reduce((t, l) => t + (l.price || 0) * l.qty, 0)
+                    const nItems = g.lines.reduce((t, l) => t + l.qty, 0)
+                    return (
+                      <button key={g.seat} onClick={() => toggle(g.seat)} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', padding: '11px 18px', border: 'none', borderBottom: '1px solid var(--line)', background: on ? 'var(--amber-tint)' : 'transparent', cursor: 'pointer', textAlign: 'left' }}>
+                        <span style={{ width: 20, height: 20, borderRadius: 6, flexShrink: 0, border: `2px solid ${on ? 'var(--amber)' : 'var(--ink-3)'}`, background: on ? 'var(--amber)' : 'transparent', display: 'grid', placeItems: 'center' }}>
+                          {on && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5"><polyline points="20 6 9 17 4 12"/></svg>}
+                        </span>
+                        <span style={{ flex: 1, minWidth: 0 }}>
+                          <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: 'var(--ink)' }}>{g.suffix}</span>
+                          <span style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>{nItems} {nItems === 1 ? 'producto' : 'productos'}</span>
+                        </span>
+                        <span style={{ fontFamily: 'var(--mono)', fontSize: 13, color: 'var(--ink-2)', fontVariantNumeric: 'tabular-nums' }}>{clp(subtotal)}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </>)}
+              <div style={{ padding: '12px 18px', borderTop: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 10 }}>
+                <button onClick={() => setClientOpen(false)} style={{ padding: '11px 16px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink-2)', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'var(--sans)' }}>Cancelar</button>
+                <button onClick={() => void handlePrintPorCliente(new Set(clientSel))} disabled={clientSel.size === 0 || printing === 'precuenta'} style={{ flex: 1, padding: '11px 16px', borderRadius: 10, border: 'none', background: clientSel.size === 0 ? 'var(--line)' : 'var(--amber)', color: clientSel.size === 0 ? 'var(--ink-3)' : '#fff', fontWeight: 700, fontSize: 14, cursor: clientSel.size === 0 ? 'not-allowed' : 'pointer', fontFamily: 'var(--sans)' }}>
+                  {printing === 'precuenta' ? 'Imprimiendo…' : `Imprimir ${clientSel.size} ${clientSel.size === 1 ? 'precuenta' : 'precuentas'} · ${clp(selTotal)}`}
+                </button>
+              </div>
+              {printMsg && <div style={{ padding: '0 18px 12px', fontSize: 12.5, fontWeight: 600, color: printMsg.startsWith('✓') ? 'var(--jade)' : '#e05252' }}>{printMsg}</div>}
+            </div>
+          </div>
+        )
+      })()}
 
       {/* Cuentas por productos (selección manual): marca qué ítems van en esta
           precuenta e imprímela; repite para armar las demás cuentas. */}
