@@ -3210,7 +3210,7 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
   const inner = (
     <>
         {/* Placeholders del cobro mucho más tenues, para que no parezcan valores ya escritos */}
-        <style>{`.pos-charge-cobro input::placeholder,.pos-modal input::placeholder{color:#D7D3CB !important;opacity:1 !important}`}</style>
+        <style>{`.pos-charge-cobro input::placeholder,.pos-modal input::placeholder{color:#EAE7E1 !important;opacity:1 !important}`}</style>
         {!embedded && (
         <button onClick={onClose} aria-label="Cerrar" style={closeXStyle}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
