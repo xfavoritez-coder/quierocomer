@@ -165,6 +165,11 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
             const canMerge = !!table.split_from
             const meta = (order?.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? order.rawPayload.mesa : null) as { covers?: number; billRequestedAt?: string | null } | null
             const bg = !occupied ? '#fff' : meta?.billRequestedAt ? BILL : OCC
+            const edge = !occupied
+              ? { b: '#E3DED5', i: '#EEEAE3', c: '#DDD7CC', s: '0 6px 12px -10px rgba(60,40,10,.3)' }
+              : meta?.billRequestedAt
+                ? { b: '#3477E6', i: '#3479EC', c: '#2C6AD6', s: '0 8px 14px -10px rgba(47,111,216,.55)' }
+                : { b: '#E38F05', i: '#EA9406', c: '#D08404', s: '0 8px 14px -10px rgba(217,138,6,.55)' }
             // Tamaños proporcionales a la mesa (en el plano cada mesa tiene su tamaño). El plano se
             // achica en el celular (scale), así que cada texto se ajusta al ANCHO de la mesa y solo
             // se muestra si queda legible en pantalla; si no cabe, la mesa muestra solo el número.
@@ -208,9 +213,10 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
                   borderRadius: style.shape === 'round' ? '50%' : 10,
                   background: bg,
                   color: occupied ? '#fff' : 'var(--ink)',
-                  border: 'none',
+                  // Relieve sutil: borde del mismo tono y un canto inferior más oscuro (como una ficha).
+                  border: `1px solid ${edge.b}`,
                   boxShadow: [
-                    occupied ? `0 8px 16px -10px ${bg}` : '0 0 0 1px var(--line), 0 4px 10px -8px rgba(0,0,0,.3)',
+                    `inset 0 -2px 0 ${edge.i}`, `0 1.5px 0 ${edge.c}`, edge.s,
                     isSelected ? '0 0 0 3px #fff, 0 0 0 5.5px var(--ink, #111)' : null,
                   ].filter(Boolean).join(', '),
                   display: 'flex', flexDirection: 'column',
