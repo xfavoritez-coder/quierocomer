@@ -383,9 +383,11 @@ export async function PATCH(req: NextRequest) {
       data: { paidAmount: netTotal, tipAmount: tip, changeAmount: change, rawPayload, cashSessionId: openCaja?.id ?? null, ...(discount > 0 ? { totalAmount: netTotal, discountAmount: (order.discountAmount || 0) + discount } : {}), ...(deliverNow ? { opsStage: "delivered", opsDeliveredAt: new Date() } : {}) },
     });
     void syncOnlineOrderFromPos(updated).catch(() => {});
-    // Boleta SII (SharkPOS): venta recién cobrada → emite en segundo plano (no
-    // bloquea el cobro). El gate (local habilitado + sin Toteat) va dentro.
-    after(() => emitBoletaForPosOrder(id).catch((e) => console.error("[sharkpos] emit venta", id, e)));
+    // Boleta SII (SharkPOS): se emite al CERRAR el pedido (opsStage=delivered), no al
+    // cobrar, para que "Eliminar pago" (unpay) antes de cerrar no deje una boleta
+    // huérfana. EXCEPCIÓN: en mesa (dine-in) cobrar = cerrar la mesa en el mismo
+    // update, así que ahí sí se emite ya. El gate (local + sin Toteat) va dentro.
+    if (deliverNow) after(() => emitBoletaForPosOrder(id).catch((e) => console.error("[sharkpos] emit venta", id, e)));
     // Bodega: red de seguridad al cobrar (normalmente ya se descontó al enviar a cocina;
     // es idempotente, así que no descuenta dos veces). Nunca bloquea el cobro.
     programarDescuentoVenta(id);
@@ -719,7 +721,7 @@ export async function PATCH(req: NextRequest) {
   const opsStage = (body?.opsStage || "").toString();
   if (!STAGES.includes(opsStage)) return NextResponse.json({ error: "Etapa inválida" }, { status: 400 });
 
-  const order = await prisma.posOrder.findUnique({ where: { id }, select: { restaurantId: true, isDelivery: true, deliveryFee: true, provider: true, externalId: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true, restaurant: { select: { centroPedidosConfig: true } } } });
+  const order = await prisma.posOrder.findUnique({ where: { id }, select: { restaurantId: true, isDelivery: true, deliveryFee: true, provider: true, externalId: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true, paidAmount: true, totalAmount: true, restaurant: { select: { centroPedidosConfig: true } } } });
   if (!order || order.restaurantId !== restaurantId) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
 
   // Un pedido con dirección pero sin monto de delivery se toma como retiro.
@@ -749,6 +751,13 @@ export async function PATCH(req: NextRequest) {
 
   const updated = await prisma.posOrder.update({ where: { id }, data });
   void syncOnlineOrderFromPos(updated).catch(() => {});
+
+  // Boleta SII (SharkPOS): se emite al CERRAR el pedido (entregado) y SOLO si está
+  // pagado. "Cerrar sin cobrar"/cortesía (impago) no emite. Idempotente (venta-<id>),
+  // así que un pedido ya emitido en caja (mesa) no se re-emite. after() = no bloquea.
+  if (stage === "delivered" && (order.totalAmount || 0) > 0 && (order.paidAmount || 0) >= (order.totalAmount || 0)) {
+    after(() => emitBoletaForPosOrder(id).catch((e) => console.error("[sharkpos] emit venta", id, e)));
+  }
 
   // Push a los repartidores en turno: el pedido de delivery propio quedó listo.
   // (Uber Eats se despacha por Uber, no por repartidores propios.)
