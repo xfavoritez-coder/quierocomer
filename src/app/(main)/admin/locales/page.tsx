@@ -775,10 +775,6 @@ export default function AdminLocales() {
               onToggle={async () => { const val = !selected.orderingNavHidden; const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderingNavHidden: val }) }); if (!res.ok) { alert("Error al actualizar"); return; } const u = { ...selected, orderingNavHidden: val }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x)); }} />
           </div>
 
-          {selected.posEnabled && <PosFeaturesSection restaurantId={selected.id} />}
-
-          <SharkposCard selected={selected} onUpdate={(patch) => { const u = { ...selected, ...patch }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x)); }} />
-
           <PillarToggle icon="📦" title="Bodega" beta on={!!selected.bodegaEnabled}
             desc={selected.bodegaEnabled ? "Pilar activo · el menú Bodega aparece en el panel" : "Gestión de inventario e insumos"}
             onToggle={async () => { const val = !selected.bodegaEnabled; const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bodegaEnabled: val }) }); const data = await res.json().catch(() => ({})); if (!res.ok) { alert("Error al actualizar"); return; } const u = { ...selected, bodegaEnabled: val, bodegaId: data?.bodegaId ?? selected.bodegaId ?? null }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x)); }}>
@@ -824,8 +820,10 @@ export default function AdminLocales() {
 
         {/* ═══ TAB: CREDENCIALES ═══ */}
         {isSuper && detailTab === "credenciales" && (<>
-          <p className="q-note" style={{ margin: "0 0 10px" }}>Toda la integración de un proveedor vive junta. <strong>Toteat</strong>: la ingesta (webhook) y el destino de despacho (POS destino) están aquí; el envío híbrido “Enviar pedidos a Toteat” es una opción del POS y vive en <strong>Pilares → Configuración del POS</strong>.</p>
+          <p className="q-note" style={{ margin: "0 0 10px" }}>Toda la integración de un proveedor vive junta. <strong>Toteat</strong>: la ingesta (webhook), el destino de despacho (POS destino) y el envío híbrido “Enviar pedidos a Toteat” (dentro de <strong>Configuración del POS</strong>) están todos aquí.</p>
           <ToteatSection restaurant={selected} onUpdate={(patch) => { const u = { ...selected, ...patch }; setSelected(u); setRestaurants((prev) => prev.map((x) => x.id === selected.id ? u : x)); }} />
+          {selected.posEnabled && <PosFeaturesSection restaurantId={selected.id} />}
+          <SharkposCard selected={selected} onUpdate={(patch) => { const u = { ...selected, ...patch }; setSelected(u); setRestaurants((prev) => prev.map((x) => x.id === selected.id ? u : x)); }} />
           {selected.ecommerceEnabled
             ? <EcommerceSection restaurant={selected} onUpdate={(patch) => { const u = { ...selected, ...patch }; setSelected(u); setRestaurants((prev) => prev.map((x) => x.id === selected.id ? u : x)); }} />
             : <p className="q-note">El resto de credenciales (pasarelas de pago, couriers, POS destino) aparece al activar el pilar <strong>Ecommerce</strong>.</p>}
