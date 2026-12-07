@@ -773,9 +773,7 @@ export default function AdminLocales() {
             <PillarToggle icon="🛒" title="Pedidos por WhatsApp (menú)" on={!selected.orderingNavHidden}
               desc={!selected.orderingNavHidden ? "Visible en el sidebar (módulo legacy pedir-online)" : "Oculto del sidebar del local"}
               onToggle={async () => { const val = !selected.orderingNavHidden; const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderingNavHidden: val }) }); if (!res.ok) { alert("Error al actualizar"); return; } const u = { ...selected, orderingNavHidden: val }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x)); }} />
-          </div>
-
-          <PillarToggle icon="📦" title="Bodega" beta on={!!selected.bodegaEnabled}
+            <PillarToggle icon="📦" title="Bodega" beta on={!!selected.bodegaEnabled}
             desc={selected.bodegaEnabled ? "Pilar activo · el menú Bodega aparece en el panel" : "Gestión de inventario e insumos"}
             onToggle={async () => { const val = !selected.bodegaEnabled; const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bodegaEnabled: val }) }); const data = await res.json().catch(() => ({})); if (!res.ok) { alert("Error al actualizar"); return; } const u = { ...selected, bodegaEnabled: val, bodegaId: data?.bodegaId ?? selected.bodegaId ?? null }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x)); }}>
             {selected.bodegaEnabled && (() => {
@@ -816,6 +814,7 @@ export default function AdminLocales() {
               );
             })()}
           </PillarToggle>
+          </div>
         </>)}
 
         {/* ═══ TAB: CREDENCIALES ═══ */}
