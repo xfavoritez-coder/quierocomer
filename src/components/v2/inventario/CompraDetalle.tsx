@@ -57,9 +57,20 @@ export default function CompraDetalleV2({ params }: { params: Promise<{ id: stri
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
   const [metodo, setMetodo] = useState("transferencia");
+  const [borrando, setBorrando] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
   const salir = () => { window.location.href = "/panel/bodega/compras"; };
+
+  const eliminarFactura = async () => {
+    if (!c || !restaurantId) return;
+    if (!confirm(`¿Eliminar esta factura${c.proveedorNombre ? ` de ${c.proveedorNombre}` : ""}?${lineas?.length ? " Se revertirá el stock de sus insumos (lo ya consumido no vuelve)." : ""} No se puede deshacer.`)) return;
+    setBorrando(true);
+    const r = await fetch(`/api/panel/bodega/compras/${id}?restaurantId=${restaurantId}`, { method: "DELETE" });
+    const x = await r.json().catch(() => ({}));
+    if (!r.ok) { setBorrando(false); say(x.error || "No se pudo eliminar"); return; }
+    window.location.href = "/panel/bodega/compras";
+  };
 
   const load = useCallback(() => {
     if (!restaurantId) return;
@@ -191,7 +202,7 @@ export default function CompraDetalleV2({ params }: { params: Promise<{ id: stri
       <div className="q">
         <Panel open onClose={salir} title={editar ? "Editar compra" : nombre} lead={c ? <Av text={initials(nombre)} /> : undefined}
           footer={editar ? <><Btn onClick={() => setSp({ editar: null })}>Cancelar</Btn><Btn kind="pri" disabled={saving} onClick={guardarDatos}>{saving ? "Guardando…" : "Guardar"}</Btn></>
-            : <>{c && <Btn onClick={() => setSp({ editar: "1", linea: null })}>Editar datos</Btn>}<Btn onClick={salir}>Cerrar</Btn></>}>
+            : <>{c && <Btn kind="danger" style={{ marginRight: "auto" }} disabled={borrando} onClick={eliminarFactura}>{borrando ? "Eliminando…" : "Eliminar factura"}</Btn>}{c && <Btn onClick={() => setSp({ editar: "1", linea: null })}>Editar datos</Btn>}<Btn onClick={salir}>Cerrar</Btn></>}>
           {body}
         </Panel>
         <Toast text={toast} />

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma, runInTx } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
+import { recomputeStock } from "@/lib/bodega/movimientos";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -92,4 +93,29 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const updated = await prisma.compra.update({ where: { id }, data, select: SELECT });
   return NextResponse.json({ compra: updated });
+}
+
+/** DELETE /api/panel/bodega/compras/[id]?restaurantId=X — elimina la factura completa.
+ *  Revierte el stock de todas sus líneas (borra sus lotes y recalcula stock = Σ lotes;
+ *  lo ya consumido no vuelve), luego borra líneas y la compra. */
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const restaurantId = req.nextUrl.searchParams.get("restaurantId") || "";
+  if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+
+  const rest = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { bodegaId: true } });
+  const compra = await prisma.compra.findUnique({ where: { id }, select: { bodegaId: true } });
+  if (!compra || !rest?.bodegaId || compra.bodegaId !== rest.bodegaId) return NextResponse.json({ error: "Compra no encontrada" }, { status: 404 });
+
+  const lineas = await prisma.compraLinea.findMany({ where: { compraId: id }, select: { id: true, insumoId: true } });
+  const insumoIds = Array.from(new Set(lineas.map((l) => l.insumoId).filter((x): x is string => !!x)));
+
+  await runInTx(async (tx) => {
+    await tx.insumoLote.deleteMany({ where: { compraLineaId: { in: lineas.map((l) => l.id) } } });
+    await tx.compraLinea.deleteMany({ where: { compraId: id } });
+    await tx.compra.delete({ where: { id } });
+    for (const insumoId of insumoIds) await recomputeStock(tx, insumoId);
+  });
+
+  return NextResponse.json({ ok: true });
 }
