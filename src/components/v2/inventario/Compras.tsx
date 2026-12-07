@@ -2,10 +2,11 @@
 // Inventario › Compras (diseño nuevo, 004 «Inventario v60»): lista con indicadores y filtros.
 // Filtro con su propia dirección (?ver=por-pagar|pagadas). El detalle y «Registrar compra»
 // usan por ahora las pantallas existentes (/panel/bodega/compras/[id] y /nueva).
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Av, Box, Btn, Empty, PageHead, Pill, Row, Seg, Stats, V2Styles, fmt, initials } from "@/components/v2/ui";
+import CompraDetallePanel from "@/components/v2/inventario/CompraDetallePanel";
 
 import CargaQC from "@/components/v2/CargaQC";
 type Compra = { id: string; fecha: string; proveedorId: string | null; proveedorNombre: string | null; documentoTipo: string | null; documentoFolio: string | null; totalDeclarado: number | null; estadoPago: string | null; _count: { lineas: number } };
@@ -17,16 +18,32 @@ export default function ComprasV2() {
   const restaurantId = session?.selectedRestaurantId;
   const [list, setList] = useState<Compra[] | null>(null);
   const [ver, setVerS] = useState<Ver>("todas");
-  useEffect(() => { const v = new URLSearchParams(window.location.search).get("ver"); if (v === "por-pagar" || v === "pagadas") setVerS(v); }, []);
+  // Factura abierta = ?factura=<id>. Abrir/cerrar es solo un cambio de query en la MISMA página
+  // (sin navegar ni recargar la lista), para que el panel aparezca al instante.
+  const [factura, setFactura] = useState<string | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const q = new URLSearchParams(window.location.search);
+      const v = q.get("ver"); if (v === "por-pagar" || v === "pagadas") setVerS(v); else setVerS("todas");
+      setFactura(q.get("factura"));
+    };
+    read(); window.addEventListener("popstate", read); return () => window.removeEventListener("popstate", read);
+  }, []);
   const setVer = (v: Ver) => {
     const url = new URL(window.location.href);
     if (v === "todas") url.searchParams.delete("ver"); else url.searchParams.set("ver", v);
     window.history.replaceState(null, "", url.pathname + url.search); setVerS(v);
   };
-  useEffect(() => {
+  const abrirFactura = (id: string | null) => {
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("factura", id); else { url.searchParams.delete("factura"); url.searchParams.delete("editar"); url.searchParams.delete("linea"); }
+    window.history.replaceState(null, "", url.pathname + url.search); setFactura(id);
+  };
+  const load = useCallback(() => {
     if (!restaurantId) return;
     fetch(`/api/panel/bodega/compras?restaurantId=${restaurantId}`).then((r) => r.json()).then((d) => setList(d.compras || [])).catch(() => setList([]));
   }, [restaurantId]);
+  useEffect(() => { load(); }, [load]);
 
   const now = new Date();
   const mes = now.toLocaleDateString("es-CL", { month: "long" });
@@ -62,7 +79,7 @@ export default function ComprasV2() {
           <div key={k}>
             <div className="q-rgh">{k}</div>
             <Box>{cs.map((c) => (
-              <Row key={c.id} onClick={() => (window.location.href = `/panel/bodega/compras/${c.id}`)} lead={<Av text={initials(c.proveedorNombre)} />}
+              <Row key={c.id} onClick={() => abrirFactura(c.id)} lead={<Av text={initials(c.proveedorNombre)} />}
                 title={c.proveedorNombre || "Sin proveedor"}
                 sub={[DOC[c.documentoTipo || ""] ? `${DOC[c.documentoTipo || ""]}${c.documentoFolio ? " " + c.documentoFolio : ""}` : "", new Date(c.fecha).toLocaleDateString("es-CL", { weekday: "short", day: "numeric", month: "short" }), `${c._count.lineas} ${c._count.lineas === 1 ? "insumo" : "insumos"}`].filter(Boolean).join(" · ")}
                 right={<><b>{fmt(c.totalDeclarado || 0)}</b><Pill tone={c.estadoPago === "pagada" ? "ok" : "warn"}>{c.estadoPago === "pagada" ? "Pagada" : "Por pagar"}</Pill></>} />
@@ -71,6 +88,7 @@ export default function ComprasV2() {
         ))}
       </>)}
       <style>{`.q-rgh{font-size:13px;font-weight:700;color:var(--ink2);margin:16px 2px 8px}.q-row-r .q-pill{margin-top:4px}`}</style>
+      {factura && <CompraDetallePanel key={factura} id={factura} onClose={() => { abrirFactura(null); load(); }} onChanged={load} />}
     </div>
   );
 }
