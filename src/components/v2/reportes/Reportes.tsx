@@ -470,7 +470,7 @@ function PlatosTab({ c }: { c: Ctx }) {
         </Caja>
       );
     })()}
-    <p className="q-rp-nota">El mismo nombre puede aparecer en varios grupos (ej. «Salmón» en «Envolturas Special» y en «Envolturas Sin Arroz»): se cuentan por separado. Cada opción suma la cantidad de la línea (2 unidades de un plato = 2). Incluye punto de venta y tienda online.</p>
+    <p className="q-rp-nota">El <b>grupo</b> sale de tu carta (ej. «Salmón» es una opción del grupo «Envolturas Special»). Si el mismo nombre está en varios grupos se muestran juntos (ej. «Envolturas Special · Envolturas Sin Arroz»), porque el pedido guarda la opción pero no desde qué grupo se eligió. Cada opción suma la cantidad de la línea (2 unidades de un plato = 2). Incluye punto de venta y tienda online.</p>
   </>);
 }
 

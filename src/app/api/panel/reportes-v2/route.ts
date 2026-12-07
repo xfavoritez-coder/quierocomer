@@ -20,7 +20,38 @@ function dias(from: string, to: string): string[] {
 }
 const clave = (v: { email: string; phone: string }) => (v.email ? "e:" + v.email : phoneKey(v.phone).length >= 8 ? "t:" + phoneKey(v.phone) : "");
 
-function agregar(vs: Venta[], from: string, to: string) {
+const normMod = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+
+/** Mapa valor-de-opción → grupo(s) del modificador, tomado de la carta (ModifierTemplate).
+ *  Sirve para etiquetar los modificadores de pedidos que NO guardaron el grupo (ej. ingesta
+ *  de Toteat, que solo guarda el nombre). Un mismo nombre puede estar en varios grupos. */
+async function gruposModificadores(ids: string[]): Promise<Map<string, string[]>> {
+  const groups = await prisma.modifierTemplateGroup.findMany({
+    where: { template: { restaurantId: ids.length === 1 ? ids[0] : { in: ids } } },
+    select: { name: true, options: { select: { name: true } } },
+  });
+  const m = new Map<string, Set<string>>();
+  for (const g of groups) {
+    const gn = (g.name || "").trim(); if (!gn) continue;
+    for (const o of g.options) {
+      const k = normMod(o.name || ""); if (!k) continue;
+      let set = m.get(k); if (!set) { set = new Set(); m.set(k, set); }
+      set.add(gn);
+    }
+  }
+  const out = new Map<string, string[]>();
+  for (const [k, s] of m) out.set(k, [...s]);
+  return out;
+}
+/** Etiqueta para el grupo de un modificador sin grupo guardado: 1 grupo → su nombre; varios → los primeros + "+N". */
+function etiquetaGrupo(gs: string[]): string {
+  if (!gs.length) return "";
+  if (gs.length === 1) return gs[0];
+  const base = gs.slice(0, 2).join(" · ");
+  return gs.length > 2 ? `${base} +${gs.length - 2}` : base;
+}
+
+function agregar(vs: Venta[], from: string, to: string, catalogoGrupos?: Map<string, string[]>) {
   const porDia = new Map(dias(from, to).map((d) => [d, { ymd: d, ventas: 0, pedidos: 0, propinas: 0 }]));
   const pagos = new Map<string, { label: string; monto: number; pedidos: number }>();
   const canales = new Map<Canal, { key: Canal; label: string; ventas: number; pedidos: number }>();
@@ -65,7 +96,11 @@ function agregar(vs: Venta[], from: string, to: string) {
     pagos: [...pagos.values()].sort((a, b) => b.monto - a.monto),
     canales: [...canales.values()].sort((a, b) => b.ventas - a.ventas),
     platos: [...platos.values()].sort((a, b) => b.venta - a.venta).slice(0, 300),
-    modificadores: [...modificadores.values()].sort((a, b) => b.qty - a.qty).slice(0, 300),
+    modificadores: [...modificadores.values()].map((m) => {
+      if (m.grupo || !catalogoGrupos) return m;
+      const gs = catalogoGrupos.get(normMod(m.name));
+      return gs && gs.length ? { ...m, grupo: etiquetaGrupo(gs) } : m;
+    }).sort((a, b) => b.qty - a.qty).slice(0, 300),
     horas,
     mesa: {
       mesas, ventas: ventaMesa, comensales, porPersona: comensales ? Math.round(ventaConComensales / comensales) : null, duracion: avg(durSum, durN),
@@ -130,10 +165,13 @@ export async function GET(req: NextRequest) {
   const filtra = (vs: Venta[]) => (canal && CANALES.some((c) => c[0] === canal) ? vs.filter((v) => v.canal === canal) : vs);
   const conCmp = YMD.test(cfrom) && YMD.test(cto) && cfrom <= cto;
   try {
-    const porSuc = await Promise.all(ids.map((id) => Promise.all([
-      cargarVentas(id, from, to),
-      conCmp ? cargarVentas(id, cfrom, cto) : Promise.resolve(null),
-    ])));
+    const [porSuc, catalogoGrupos] = await Promise.all([
+      Promise.all(ids.map((id) => Promise.all([
+        cargarVentas(id, from, to),
+        conCmp ? cargarVentas(id, cfrom, cto) : Promise.resolve(null),
+      ]))),
+      gruposModificadores(ids),
+    ]);
     const act = porSuc.flatMap(([x]) => x);
     const cmp = conCmp ? porSuc.flatMap(([, y]) => y || []) : null;
     const a = filtra(act);
@@ -147,8 +185,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       desde: from, hasta: to,
       canalesConVenta: CANALES.filter(([k]) => act.some((v) => v.canal === k)).map(([k]) => k),
-      actual: agregar(a, from, to),
-      comparar: cmp ? agregar(filtra(cmp), cfrom, cto) : null,
+      actual: agregar(a, from, to, catalogoGrupos),
+      comparar: cmp ? agregar(filtra(cmp), cfrom, cto, catalogoGrupos) : null,
       clientes: sp.get("clientes") === "1" ? await clientes(ids, a, from) : null,
       compararAhora: cmp && corte != null ? { ...suma(hasta(cmp)), corte: new Date(corte).toISOString() } : null,
       sucursales: ids.length > 1 ? ids.map((id, i) => ({ id, ...suma(porSuc[i][0]), comparar: porSuc[i][1] ? suma(hasta(porSuc[i][1]!)) : null })) : null,
