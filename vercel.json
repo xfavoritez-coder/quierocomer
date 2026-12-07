@@ -71,6 +71,10 @@
     {
       "path": "/api/cron/autopago",
       "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/cron/demo-al-dia",
+      "schedule": "15 4 * * *"
     }
   ]
 }
