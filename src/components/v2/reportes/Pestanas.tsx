@@ -26,7 +26,7 @@ export function ResumenTab({ c }: { c: Ctx }) {
   const cl = data.clientes;
   const m = menu.data, t = tienda.data, l = loy.data;
   const tarjetas: { k: string; t: string; v: string; s: string; tone?: "up" | "dn"; show: boolean }[] = [
-    { k: "platos", t: "Platos", v: top?.name || "Sin ventas", s: top ? `el más vendido · ${num(Math.round(top.qty))}` : "en este período", show: true },
+    { k: "platos", t: "Productos", v: top?.name || "Sin ventas", s: top ? `el más vendido · ${num(Math.round(top.qty))}` : "en este período", show: true },
     { k: "clientes", t: "Clientes", v: cl ? `${num(cl.nuevos)} nuevos` : "…", s: cl && cl.compradores ? `${pc(cl.vuelven, cl.compradores)}% vuelve` : "sin compradores identificados", show: true },
     { k: "delivery", t: "Delivery", v: minTxt(a.delivery.prom), s: a.delivery.prom == null ? "sin entregas registradas" : b?.delivery.prom != null ? `promedio · ${Math.abs(a.delivery.prom - b.delivery.prom)} min más ${a.delivery.prom > b.delivery.prom ? "lento" : "rápido"}` : "promedio", tone: a.delivery.prom != null && b?.delivery.prom != null && a.delivery.prom > b.delivery.prom ? "dn" : undefined, show: c.mods.delivery },
     { k: "mesas", t: "Mesas", v: `${num(a.mesa.mesas)} mesas`, s: a.mesa.porPersona ? `${fmt(a.mesa.porPersona)} por persona` : "sin comensales registrados", show: c.mods.pos },

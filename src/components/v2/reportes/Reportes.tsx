@@ -30,7 +30,7 @@ const TABS: [string, string, string][] = [
   ["sugerencias", "✨ Sugerencias", "Tu local, interpretado: qué hacer hoy, según tus datos."],
   ["resumen", "Resumen", "Lo más importante del período, en una mirada."],
   ["ventas", "Ventas", "Cuánto vendiste, cuándo y cómo te pagaron."],
-  ["platos", "Platos", "Qué platos se venden, cuánto dejan y cuáles mirar."],
+  ["platos", "Productos", "Qué productos se venden, cuánto dejan y cuáles mirar."],
   ["clientes", "Clientes", "Quiénes te compran y cuántos vuelven."],
   ["delivery", "Delivery y repartidores", "Cuánto se demoran tus deliveries y dónde se atrasan."],
   ["tiempos", "Tiempos de entrega", "Cómo cambiaron durante el día los tiempos que ven tus clientes (Delivery, Retiro) y el de solicitar motoristas."],
