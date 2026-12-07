@@ -206,7 +206,7 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
     setGuardando(true);
     try {
       if (m) { await guardarCambios(m); onListo("Cambios guardados"); onClose(); }
-      else { const t = await crear(nombre.trim(), true); onListo("Modificador creado"); onAbrir(t.id); }
+      else { await crear(nombre.trim(), true); onListo("Modificador creado"); onClose(); }
     } catch (x) { setError((x as Error).message); onListo("Algo no se guardó; revisa y vuelve a intentar"); }
     setGuardando(false);
   }
@@ -225,6 +225,9 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
   };
   const sinCodigo = grupos.flatMap((x) => x.opts).filter((o) => o.name.trim() && sinToteat({ priceAdjustment: precioN(o.precio), toteatProductId: o.toteat }));
   const visibles = g.opts.filter((o) => o.name.trim());
+  // Con «Mostrar el precio final», la vista previa usa de ejemplo el primer plato que tiene este modificador.
+  const ejemplo = platos.map((p) => prods.find((x) => x.id === p.id)).find(Boolean) || prods[0];
+  const precioPrev = (n: number) => (g.showFinal && ejemplo ? fmt(ejemplo.price + n) : n ? mas(n) : "");
 
   return (
     <Panel open onClose={onClose} title={m ? m.name : "Nuevo modificador"}
@@ -266,9 +269,10 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
       <div className="q-sec"><h4>Así lo ve el cliente</h4>
         <div className="mo-prev">
           <div className="mo-prev-h"><b>{g.name.trim() || nombre.trim() || "Tu pregunta"}</b><small>{g.required ? `Obligatorio · ${g.min === g.max ? `elige ${g.max}` : `elige ${g.min} a ${g.max}`}` : `Opcional · hasta ${g.max}`}</small></div>
-          {visibles.map((o) => <div key={o.key} className={`mo-prev-r${o.hay ? "" : " off"}`}><i className={g.max <= 1 ? "rad" : "chk"} /><span>{o.name}</span><em>{o.hay ? (precioN(o.precio) ? mas(precioN(o.precio)) : "") : "Agotado"}</em></div>)}
+          {visibles.map((o) => <div key={o.key} className={`mo-prev-r${o.hay ? "" : " off"}`}><i className={g.max <= 1 ? "rad" : "chk"} /><span>{o.name}</span><em>{o.hay ? precioPrev(precioN(o.precio)) : "Agotado"}</em></div>)}
           {!visibles.length && <p className="mc-mut">Agrega opciones para ver cómo queda.</p>}
         </div>
+        {g.showFinal && ejemplo && visibles.length > 0 && <small className="q-hint" style={{ display: "block", marginTop: 6 }}>Precio final de ejemplo con «{ejemplo.name}» ({fmt(ejemplo.price)}). En cada plato se suma a su propio precio.</small>}
         <div className="mc-swr" style={{ borderBottom: 0, marginTop: 6 }}><span>Mostrar el precio final en el menú digital<small className="mo-sh">En vez de «+$1.500», muestra el precio del plato más la opción.</small></span>
           <button type="button" role="switch" aria-checked={g.showFinal} aria-label="Mostrar el precio final" className={`q-swb${g.showFinal ? " on" : ""}`} onClick={() => setG({ showFinal: !g.showFinal })} /></div>
         <div className="mc-row" style={{ marginTop: 4 }}>
