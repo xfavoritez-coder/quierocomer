@@ -1216,8 +1216,9 @@ function ToteatSection({ restaurant, onUpdate }: { restaurant: Restaurant; onUpd
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }} onClick={() => setOpen(!open)}>
         <div>
           <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>
-            🔌 Integración Toteat {isConfigured ? <span style={{ color: "#15803D", fontSize: "0.7rem", marginLeft: 6 }}>● Conectado (API)</span> : <span style={{ color: "var(--adm-text3)", fontSize: "0.7rem", marginLeft: 6 }}>○ Sin credenciales API</span>}{hasWebhook && <span style={{ color: "#15803D", fontSize: "0.7rem", marginLeft: 6 }}>● Ingesta por webhook activa</span>}
+            🔌 Integración Toteat {isConfigured ? <span style={{ color: "#15803D", fontSize: "0.7rem", marginLeft: 6 }}>● Sync conectado</span> : <span style={{ color: "var(--adm-text3)", fontSize: "0.7rem", marginLeft: 6 }}>○ Sync no configurado</span>}{hasWebhook && <span style={{ color: "#15803D", fontSize: "0.7rem", marginLeft: 6 }}>● Ingesta por webhook activa</span>}
           </p>
+          <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>Credenciales de API para el <strong>sync</strong> (cruce de vistas vs ventas, pull desde Toteat). El <strong>despacho</strong> del ecommerce a Toteat va aparte, en <strong>POS destino</strong> (más abajo).</p>
           {isConfigured && (
             <p style={{ fontFamily: F, fontSize: "0.7rem", color: "var(--adm-text3)", margin: "2px 0 0" }}>
               {restaurant.toteatLastSyncAt ? `Última sincronización: ${new Date(restaurant.toteatLastSyncAt).toLocaleString("es-CL", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}` : "Sin sincronizar aún"}
@@ -1268,8 +1269,8 @@ function ToteatSection({ restaurant, onUpdate }: { restaurant: Restaurant; onUpd
             </div>
           ) : !editing && !isConfigured ? (
             <p style={{ fontFamily: F, fontSize: "0.78rem", color: "var(--adm-text3)", margin: 0 }}>{hasWebhook
-              ? "Este local recibe los pedidos de Toteat por el webhook de ingesta (activo, arriba). No usa las credenciales de API de Toteat (xir/xil/xiu/token); esas son opcionales y solo sirven para el cruce de vistas vs ventas y el dashboard live."
-              : "Este local todavía no tiene integración con Toteat. Configura las credenciales para activar el cruce de vistas vs ventas, dashboard live y badges en tiempo real."}</p>
+              ? "Recibe los pedidos de Toteat por el webhook de ingesta (activo, arriba). Estas credenciales (xir/xil/xiu/token) son para el sync/cruce de vistas vs ventas y van APARTE de las de «POS destino» (más abajo), que son las que despachan el ecommerce a Toteat. Este local tiene POS destino configurado pero no el sync; es opcional."
+              : "Este local todavía no tiene integración con Toteat. Configura las credenciales para activar el cruce de vistas vs ventas, dashboard live y badges en tiempo real. (El despacho del ecommerce a Toteat es aparte, en «POS destino», más abajo.)"}</p>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <Input label="Restaurant ID (xir)" value={xir} onChange={setXir} placeholder="1028812002756304" />
