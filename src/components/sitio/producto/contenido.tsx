@@ -20,7 +20,7 @@ export const CARTA: Producto = {
   nombre: "Carta digital QR",
   titulo: "¿Cómo se vería tu carta si vendiera sola?",
   bajada: "Una carta QR con fotos que dan hambre, en tres idiomas y con el garzón a un toque. Tus clientes eligen más rápido y tú sabes qué miran.",
-  precio: "Desde $25.900 al mes + IVA · 7 días gratis",
+  precio: "Carta QR gratis · carta inteligente $25.900 al mes + IVA",
   escena: <EscenaCarta />,
   destacadosTitulo: "Lo que hace distinta a tu carta.",
   destacados: [
@@ -179,9 +179,9 @@ export const POS: Producto = {
     ["Sin internet, igual vende", "Sigue funcionando y sincroniza después."],
     ["Boletas electrónicas", "Con el módulo de boletas."],
     ["Apps de delivery", "Uber Eats, PedidosYa y Rappi."],
-    ["Inventario", "Stock y recetas, desde el plan Evolución."],
+    ["Inventario", "Stock y recetas, desde el plan Avanzado."],
     ["Reportes", "Ventas por canal, hora y plato."],
-    ["Multi-sucursal", "Todas tus sucursales en el plan Expande."],
+    ["Multi-sucursal", "Todas tus sucursales en el plan Profesional."],
   ],
   usos: [
     ["Restaurantes", "Salón, mesas, cocina y delivery."],
@@ -206,7 +206,7 @@ export const FIDELIZACION: Producto = {
   nombre: "Fidelización",
   titulo: "Una tarjeta de sellos que no se pierde.",
   bajada: "Tus clientes guardan su tarjeta en Apple Wallet o Google Wallet. Suman sellos, canjean premios y les llegan tus avisos al celular.",
-  precio: "$15.900 al mes + IVA · 7 días gratis",
+  precio: "$19.900 al mes + IVA · 7 días gratis",
   escena: <EscenaFidelizacion />,
   destacadosTitulo: "Que vuelvan por su próximo sello.",
   destacados: [
@@ -268,7 +268,7 @@ export const MARKETING: Producto = {
   nombre: "Marketing y recuperación",
   titulo: "Haz que vuelvan los que se fueron.",
   bajada: "Todos tus clientes en una lista, con sus pedidos de cada canal. Y cuando uno frecuente deja de pedir, le preguntamos por qué y le enviamos un cupón para que vuelva.",
-  precio: "$15.900 al mes + IVA · 7 días gratis",
+  precio: "$12.900 al mes + IVA · 7 días gratis",
   escena: <EscenaMarketing />,
   destacadosTitulo: "Recupera ventas que ya dabas por perdidas.",
   destacados: [
@@ -328,7 +328,7 @@ export const GESTION: Producto = {
   nombre: "Gestión y reportes",
   titulo: "Todas tus sucursales, bajo control.",
   bajada: "Ventas, equipo y cajas de todos tus locales en un mismo panel. Compara períodos, revisa cada sucursal y descarga lo que necesites.",
-  precio: "Incluido en el punto de venta · Multi-sucursal en el plan Expande",
+  precio: "Incluido en el punto de venta · Multisucursal en el plan Profesional",
   escena: <EscenaGestion />,
   destacadosTitulo: "Decide con números, no con intuición.",
   destacados: [
@@ -372,9 +372,9 @@ export const GESTION: Producto = {
     ["Administradores", "Cajas y turnos ordenados."],
     ["Franquicias", "Cada local con su equipo."],
   ],
-  planes: { titulo: "Viene con tu punto de venta.", bajada: "Los reportes vienen en todos los planes; los avanzados desde Evolución y la vista de varias sucursales en Expande.", planes: PLANES_POS },
+  planes: { titulo: "Viene con tu punto de venta.", bajada: "Los reportes vienen en todos los planes; incluidos los avanzados, y la vista de varias sucursales en el plan Profesional.", planes: PLANES_POS },
   faq: [
-    ["¿Puedo ver todas mis sucursales juntas?", "Sí, en el plan Expande ves los reportes de todas juntas o de cada una."],
+    ["¿Puedo ver todas mis sucursales juntas?", "Sí, en el plan Profesional ves los reportes de todas juntas o de cada una."],
     ["¿Puedo descargar los reportes?", "Sí, en CSV, Excel o PDF."],
     ["¿Cómo invito a mi equipo?", "Por correo, eligiendo el rol de cada persona."],
     ["¿Cuánto cuesta una sucursal más?", "Cada sucursal adicional tiene 20% de descuento."],
@@ -388,7 +388,7 @@ export const INVENTARIO: Producto = {
   nombre: "Inventario y bodega",
   titulo: "Sabes qué te queda. Sin contar.",
   bajada: "Cada plato tiene su receta y cada venta descuenta sus insumos de la bodega. Sabes cuánto te cuesta cada plato y qué tienes que comprar.",
-  precio: "$6.900 al mes + IVA · Incluido desde el plan Evolución",
+  precio: "$9.900 al mes + IVA · Incluido desde el plan Avanzado",
   escena: <div className="esc plano" style={{ gap: 28 }}><Stock /><div style={{ marginTop: 60 }}><Receta /></div></div>,
   destacadosTitulo: "Controla el costo de cada plato.",
   destacados: [
@@ -432,7 +432,7 @@ export const INVENTARIO: Producto = {
     ["Cocinas de producción", "Preparaciones y sub-recetas."],
     ["Cadenas", "Bodega por sucursal."],
   ],
-  modulo: { nombre: "Inventario", precio: 6900, incluye: ["Insumos y stock con mínimos", "Recetas con costo y margen", "Descuento automático por venta", "Compras y proveedores", "Conteo ciego y mermas"], nota: "También viene incluido en los planes Evolución y Expande del punto de venta. Pruébalo 7 días gratis." },
+  modulo: { nombre: "Inventario", precio: 9900, incluye: ["Insumos y stock con mínimos", "Recetas con costo y margen", "Descuento automático por venta", "Compras y proveedores", "Conteo ciego y mermas"], nota: "También viene incluido en los planes Avanzado y Profesional del punto de venta. Pruébalo 7 días gratis." },
   faq: [
     ["¿Se descuenta solo cuando vendo?", "Sí. Cada plato con receta descuenta sus insumos de la bodega cuando se vende."],
     ["¿Qué pasa con los platos sin receta?", "No descuentan nada hasta que les armes la receta."],
@@ -448,7 +448,7 @@ export const FINANZAS: Producto = {
   nombre: "Finanzas",
   titulo: "La caja y el banco, cuadrados.",
   bajada: "Tus ingresos y gastos por categoría y por mes, y la cartola del banco conciliada con tus ventas. Sabes cuánto ganas de verdad.",
-  precio: "$4.900 al mes + IVA · Conciliación en el plan Expande",
+  precio: "$14.900 al mes + IVA · Incluido en el plan Profesional",
   escena: <div className="esc plano" style={{ gap: 28 }}><Flujo /><div style={{ marginTop: 60 }}><Conciliacion /></div></div>,
   destacadosTitulo: "Ordena la plata del local.",
   destacados: [
@@ -492,7 +492,7 @@ export const FINANZAS: Producto = {
     ["Contadores", "Movimientos ordenados y clasificados."],
     ["Cadenas", "El resultado de cada local."],
   ],
-  modulo: { nombre: "Finanzas", precio: 4900, incluye: ["Flujo de caja por categoría", "Gastos y reglas de clasificación", "Resultado mes a mes"], nota: "La conciliación bancaria viene en el plan Expande del punto de venta. Pruébalo 7 días gratis." },
+  modulo: { nombre: "Finanzas", precio: 14900, incluye: ["Flujo de caja por categoría", "Gastos y reglas de clasificación", "Resultado mes a mes"], nota: "Viene incluido en el plan Profesional del punto de venta. Pruébalo 7 días gratis." },
   faq: [
     ["¿Con qué bancos funciona la conciliación?", "Hoy con las cartolas del BCI, en Excel o PDF."],
     ["¿Tengo que clasificar cada movimiento?", "No. Creas reglas y los movimientos se clasifican solos."],

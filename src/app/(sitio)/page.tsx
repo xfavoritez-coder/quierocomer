@@ -180,8 +180,8 @@ export default function Inicio() {
             <div className="pq-l">
               <Link href="/precios?ver=punto-de-venta"><span>Punto de venta</span><b>desde $19.900</b></Link>
               <Link href="/precios?ver=tienda-online"><span>Tienda online</span><b>desde $19.900</b></Link>
-              <Link href="/precios?ver=modulos"><span>Menú digital</span><b>$25.900</b></Link>
-              <Link href="/precios?ver=modulos"><span>Loyalty</span><b>$15.900</b></Link>
+              <Link href="/precios?ver=carta-y-loyalty"><span>Carta QR</span><b>gratis</b></Link>
+              <Link href="/precios?ver=carta-y-loyalty"><span>Loyalty</span><b>$19.900</b></Link>
             </div>
             <div className="pq-a"><Link className="btn" href="/precios">Ver todos los precios</Link><a className="lnk" href={WHATSAPP_URL} target="_blank" rel="noopener">Escríbenos por WhatsApp</a></div>
           </div>

@@ -18,7 +18,7 @@ export const MODULOS_MAS: Modulo[] = [
     titulo: "Sabes qué te queda y cuánto te cuesta cada plato.",
     bajada: "Cada plato con su receta. Cada venta descuenta sus insumos de la bodega, si lo activas.",
     items: ["Recetas con costo, margen e IVA", "Descuento automático por venta", "Stock mínimo y lista de compras por proveedor", "Conteo ciego y mermas"],
-    precio: "$6.900 al mes + IVA · incluido desde el plan Evolución", pagina: "/inventario",
+    precio: "$9.900 al mes + IVA · incluido desde el plan Avanzado", pagina: "/inventario",
   },
   {
     id: "finanzas", t: "Finanzas y conciliación bancaria", d: "Flujo de caja, gastos por categoría y el cruce de tus ventas con lo que llega al banco.",
@@ -26,7 +26,7 @@ export const MODULOS_MAS: Modulo[] = [
     titulo: "La caja y el banco, cuadrados.",
     bajada: "Ingresos y gastos por categoría y por mes, y la cartola del banco conciliada con tus ventas.",
     items: ["Flujo de caja mes a mes", "Gastos por categoría con reglas automáticas", "Conciliación de cartola en Excel o PDF (BCI)", "Resultado real de tu local"],
-    precio: "$4.900 al mes + IVA · conciliación en el plan Expande", pagina: "/finanzas",
+    precio: "$14.900 al mes + IVA · incluido en el plan Profesional", pagina: "/finanzas",
   },
   {
     id: "app-propia", t: "App propia", d: "Tu app con tu marca en App Store y Google Play, con notificaciones para tus clientes.",
@@ -34,7 +34,7 @@ export const MODULOS_MAS: Modulo[] = [
     titulo: "Tu marca en el celular de tus clientes.",
     bajada: "Una app con tu nombre para que te pidan directo, con avisos y productos exclusivos.",
     items: ["Publicada en App Store y Google Play", "Notificaciones push", "Productos solo para la app", "Descargas y pedidos por la app"],
-    precio: "Proyecto a medida · escríbenos", pagina: "/app-propia",
+    precio: "$14.900 al mes + IVA · implementación única $49.900", pagina: "/app-propia",
   },
   {
     id: "whatsapp", t: "Pedidos por WhatsApp", d: "Tu carta lista para que te pidan por chat, sin anotar a mano.",
@@ -42,7 +42,7 @@ export const MODULOS_MAS: Modulo[] = [
     titulo: "Que te pidan por WhatsApp, sin anotar a mano.",
     bajada: "Tus clientes eligen desde tu carta y el pedido te llega ordenado por chat.",
     items: ["Tu carta con fotos y precios", "El pedido llega armado, sin errores de anotación", "Funciona con el número de tu local"],
-    precio: "$3.100 al mes + IVA",
+    precio: "$4.900 al mes + IVA",
   },
   {
     id: "apps-delivery", t: "Apps de delivery", d: "Los pedidos de Uber Eats, PedidosYa y Rappi entran directo a tu punto de venta.",
@@ -50,7 +50,7 @@ export const MODULOS_MAS: Modulo[] = [
     titulo: "Todas las apps, en una sola pantalla.",
     bajada: "Los pedidos de las apps de delivery llegan a tu punto de venta y a tu cocina, sin tablets extra.",
     items: ["Pedidos directo al punto de venta", "Comanda a cocina como cualquier pedido", "Agotas un plato y se quita en todos los canales", "Lo dejamos conectado por ti"],
-    precio: "$6.900 al mes + IVA", pagina: "/punto-de-venta",
+    precio: "$9.900 al mes + IVA · incluido en el plan Profesional", pagina: "/punto-de-venta",
   },
   {
     id: "boletas", t: "Boletas electrónicas", d: "Boletas y facturas válidas ante el SII desde la misma venta.",
@@ -58,7 +58,7 @@ export const MODULOS_MAS: Modulo[] = [
     titulo: "La boleta sale con la venta.",
     bajada: "Emite boletas y facturas electrónicas válidas ante el SII desde tu punto de venta.",
     items: ["Boleta al cobrar, sin otro sistema", "Facturas para empresas", "Lo dejamos configurado por ti"],
-    precio: "$5.990 al mes + IVA", pagina: "/punto-de-venta",
+    precio: "$8.900 al mes + IVA · incluido desde el plan Avanzado", pagina: "/punto-de-venta",
   },
 ];
 

@@ -1,6 +1,8 @@
 // Datos del sitio comercial (quierocomer.com): productos del megamenú, WhatsApp, planes y precios.
 // Los precios son los vigentes del sitio (mensuales + IVA). Si cambian, se cambian aquí y en ningún otro lado.
 
+import { MODULOS_CAT, modulo, producto, type ProductoId } from "@/lib/precios/catalogo";
+
 export const WHATSAPP = "56999946208";
 export const WHATSAPP_URL = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent("Hola, quiero saber más de QuieroComer para mi local.")}`;
 export const WHATSAPP_VISIBLE = "+56 9 9994 6208";
@@ -21,30 +23,13 @@ export const PRODUCTOS: { id: IconoId; nombre: string; desc: string; href: strin
 
 export type Plan = { n: string; p: number; d: string; f: string[]; r?: boolean };
 
-export const PLANES_POS: Plan[] = [
-  { n: "Inicial", p: 19900, d: "Para empezar a vender ordenado.", f: ["Venta rápida, retiro y delivery", "Impresión de comandas", "Carta QR básica", "Arqueo de caja", "Repartidores Uber y PedidosYa", "Reportes básicos"] },
-  { n: "Evolución", p: 39900, r: true, d: "Para controlar costos y clientes.", f: ["Todo lo del plan Inicial", "Inventario y bodega", "Recetas con su costo", "Registro de gastos", "Multicaja", "Reportes avanzados"] },
-  { n: "Expande", p: 49900, d: "Para cocinas grandes y cadenas.", f: ["Todo lo de Inicial y Evolución", "Pantalla de cocina (KDS)", "Arqueo de caja ciego", "Conciliación bancaria", "Multi-sucursal"] },
-];
-
-export const PLANES_TIENDA: Plan[] = [
-  { n: "Pequeño", p: 19900, d: "Hasta 100 pedidos al mes.", f: ["0% de comisión", "Webpay, Mercado Pago y Flow", "Cupones", "Recuperación de clientes", "Integración con Toteat"] },
-  { n: "Para crecer", p: 49900, r: true, d: "Hasta 500 pedidos al mes.", f: ["Todo lo del plan Pequeño", "Sugerencias inteligentes", "Encuestas a clientes"] },
-  { n: "Alto volumen", p: 89900, d: "Pedidos ilimitados.", f: ["Todo lo del plan Para crecer", "Ideal para varias sucursales"] },
-];
-
-export const MODULOS: [nombre: string, precio: number, desc: string][] = [
-  ["Menú digital", 25900, "Carta QR con fotos, idiomas y estadísticas"],
-  ["Loyalty", 15900, "Tarjeta de sellos en Apple y Google Wallet"],
-  ["Recuperación de clientes", 15900, "Cupón automático para quien no ha vuelto"],
-  ["Pedidos por WhatsApp", 3100, "Carta para pedir por WhatsApp"],
-  ["Apps de delivery", 6900, "Uber Eats, PedidosYa y Rappi"],
-  ["Repartidores propios", 9900, "App para tu flota con seguimiento"],
-  ["Venta en mesas", 3900, "Mesas, cuentas y comanda a cocina"],
-  ["Boletas electrónicas", 5990, "Boletas y facturas válidas ante el SII"],
-  ["Inventario", 6900, "Stock, recetas, compras y mermas"],
-  ["Finanzas", 4900, "Flujo de caja y gastos por categoría"],
-];
+// Planes y módulos salen del catálogo único (src/lib/precios/catalogo.ts), el mismo que usa Mi suscripción.
+// Cada plan muestra sus funciones y los módulos que suma respecto del plan anterior.
+const aPlan = (k: ProductoId): Plan[] =>
+  producto(k).planes.filter((x) => x.p > 0).map((x, ix, l) => ({ n: x.n, p: x.p, d: x.para, r: x.tag === "Recomendado", f: [...x.f, ...x.inc.filter((i) => !(l[ix - 1]?.inc || []).includes(i)).map((i) => modulo(i)!.n)] }));
+export const PLANES_POS: Plan[] = aPlan("pos");
+export const PLANES_TIENDA: Plan[] = aPlan("tienda");
+export const MODULOS: [nombre: string, precio: number, desc: string][] = MODULOS_CAT.map((m) => [m.n, m.p, m.w]);
 
 export const clp = (n: number) => "$" + n.toLocaleString("es-CL");
 
@@ -53,7 +38,8 @@ export const FAQ: [pregunta: string, respuesta: string][] = [
   ["¿Tengo que instalar algo?", "No. Funciona en el navegador del computador, la tablet o el celular. Solo conectas tu impresora de comandas si usas una."],
   ["¿Puedo contratar solo una parte?", "Sí. Puedes contratar solo el menú digital, solo la tienda online o solo el punto de venta, y sumar módulos cuando los necesites. Todo queda conectado en el mismo panel."],
   ["¿Sirve si tengo varios locales?", "Sí. Manejas todas tus sucursales desde un mismo panel, con reportes de todas juntas o de cada una, y cada sucursal adicional tiene 20% de descuento."],
-  ["¿Se conecta con Uber Eats, PedidosYa y Rappi?", "Sí, con el módulo de apps de delivery los pedidos llegan directo a tu punto de venta."],
+  ["¿Se conecta con Uber Eats, PedidosYa y Rappi?", "Sí, con el módulo de integración de apps de delivery (incluido en el plan Profesional) los pedidos llegan directo a tu punto de venta."],
   ["¿Los precios incluyen IVA?", "No. Todos los precios son mensuales y se les suma IVA."],
-  ["¿Tiene permanencia?", "No. Pagas mes a mes y cancelas cuando quieras desde tu panel."],
+  ["¿Hay descuento si contrato más de un producto?", "Sí. Juntando 2 productos (punto de venta, tienda online, carta inteligente o loyalty) tienes 10% de descuento, con 3 un 15% y con los 4 un 20%. Y si pagas el año completo, 20% de descuento adicional y el dominio .cl gratis."],
+  ["¿Tiene permanencia?", "No. Pagas mes a mes (o el año, con descuento) y cancelas cuando quieras desde tu panel."],
 ];
