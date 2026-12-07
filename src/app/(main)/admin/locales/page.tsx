@@ -6,6 +6,45 @@ import { QRCodeCanvas } from "qrcode.react";
 import { norm } from "@/lib/normalize";
 import SubirFoto from "@/components/SubirFoto";
 import { integrationStatus, TOTEAT_DEFAULT_API_URL, FUDO_DEFAULT_API_URL, type EcommerceConfig } from "@/lib/ecommerce/config";
+import { V2Styles, Btn, Box, Pill, Seg, Stats, Field } from "@/components/v2/ui";
+
+// El detalle del local usa el kit v2 de Jaime (tema claro fijo). Para que los
+// sub-componentes que colorean con las variables --adm-* del admin (pensadas para
+// el tema oscuro) se vean claros aquí, redefinimos esas variables a valores claros
+// SOLO en el contenedor del detalle. Así heredan el look v2 sin reescribir cada uno.
+const ADM_LIGHT: React.CSSProperties = {
+  ["--adm-card" as any]: "#ffffff",
+  ["--adm-card-border" as any]: "#ECEAE5",
+  ["--adm-card-shadow" as any]: "0 1px 2px rgba(23,22,15,.05)",
+  ["--adm-text" as any]: "#17160F",
+  ["--adm-text2" as any]: "#4C4A44",
+  ["--adm-text3" as any]: "#6B675F",
+  ["--adm-select-bg" as any]: "#FAF9F7",
+};
+
+// Tarjeta de pilar/módulo con interruptor estilo v2 (track verde al encender).
+// `right` va junto al switch (ej. link "Abrir tienda"); `children` cuelga debajo.
+function PillarToggle({ icon, title, beta, desc, on, onToggle, right, children, disabled }: {
+  icon: string; title: string; beta?: boolean; desc: React.ReactNode; on: boolean;
+  onToggle: () => void; right?: React.ReactNode; children?: React.ReactNode; disabled?: boolean;
+}) {
+  return (
+    <div className="q-box">
+      <div className="q-sw" style={{ borderTop: "none", cursor: "default" }}>
+        <span>
+          <b>{icon} {title}{beta && <em className="q-pill q-pill-amber" style={{ fontStyle: "normal", marginLeft: 6 }}>BETA</em>}</b>
+          <small>{desc}</small>
+        </span>
+        <span style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+          {right}
+          <button type="button" role="switch" aria-checked={on} aria-label={title} disabled={disabled}
+            className={`q-swb${on ? " on" : ""}`} onClick={onToggle} style={disabled ? { opacity: 0.6 } : undefined} />
+        </span>
+      </div>
+      {children}
+    </div>
+  );
+}
 
 interface Restaurant {
   id: string;
@@ -283,7 +322,7 @@ function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: 
           <button
             onClick={toggleEnabled}
             title={enabled ? "Emitiendo boletas" : "Emisión pausada"}
-            style={{ width: 48, height: 28, borderRadius: 14, border: "none", cursor: "pointer", position: "relative", background: enabled ? SK : "rgba(255,255,255,0.15)", transition: "background 0.2s", flexShrink: 0 }}
+            style={{ width: 48, height: 28, borderRadius: 14, border: "none", cursor: "pointer", position: "relative", background: enabled ? SK : "#D6D3CD", transition: "background 0.2s", flexShrink: 0 }}
           >
             <div style={{ width: 22, height: 22, borderRadius: "50%", background: "white", position: "absolute", top: 3, left: enabled ? 23 : 3, transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.3)" }} />
           </button>
@@ -565,867 +604,263 @@ export default function AdminLocales() {
   if (loading) return <p style={{ color: "#F4A623", fontFamily: F, padding: 40 }}>Cargando locales...</p>;
 
   if (selected) return (
-    <div style={{ maxWidth: 600 }}>
-      <button onClick={() => setSelected(null)} style={{ background: "none", border: "none", color: "#F4A623", fontFamily: F, fontSize: "0.85rem", cursor: "pointer", marginBottom: 20 }}>&larr; Volver a locales</button>
-      <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: 24, boxShadow: "var(--adm-card-shadow)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 20 }}>
-          {selected.logoUrl ? (
-            <img src={selected.logoUrl} alt="" style={{ width: 48, height: 48, borderRadius: "50%", objectFit: "cover" }} />
-          ) : (
-            <div style={{ width: 48, height: 48, borderRadius: "50%", background: "#F4A623", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 700, color: "#0a0a0a" }}>{selected.name.charAt(0)}</div>
-          )}
-          <div>
-            <h2 style={{ fontFamily: F, fontSize: "1.3rem", color: "var(--adm-text)", margin: 0 }}>{selected.name}</h2>
-            <p style={{ fontFamily: F, fontSize: "0.8rem", color: "var(--adm-text3)", margin: 0 }}>/{selected.slug}</p>
-            {selected.owner && <p style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text2)", margin: "2px 0 0" }}>{selected.owner.name} · {selected.owner.email}</p>}
-          </div>
-          <div style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
-            <span style={{ fontSize: "0.7rem", padding: "3px 10px", borderRadius: 20,
-              background: selected.plan === "PREMIUM" ? "rgba(124,58,237,0.1)" : selected.plan === "GOLD" ? "rgba(244,166,35,0.1)" : "rgba(255,255,255,0.06)",
-              color: selected.plan === "PREMIUM" ? "#c084fc" : selected.plan === "GOLD" ? "#F4A623" : "var(--adm-text3)",
-              border: `1px solid ${selected.plan === "PREMIUM" ? "rgba(124,58,237,0.2)" : selected.plan === "GOLD" ? "rgba(244,166,35,0.2)" : "rgba(255,255,255,0.1)"}`,
-            }}>
-              {selected.plan === "PREMIUM" ? "Premium" : selected.plan === "GOLD" ? "Gold" : "Free"}
-            </span>
-            <span style={{ fontSize: "0.7rem", padding: "3px 10px", borderRadius: 20, background: selected.isActive ? "rgba(74,222,128,0.1)" : "rgba(255,100,100,0.1)", color: selected.isActive ? "#4ade80" : "#ff6b6b", border: `1px solid ${selected.isActive ? "rgba(74,222,128,0.2)" : "rgba(255,100,100,0.2)"}` }}>
-              {selected.isActive ? "Activo" : "Inactivo"}
-            </span>
-            <button onClick={() => toggleInternal(selected)} title="Local interno/de muestra: no cuenta en reportes del admin, facturación ni leads"
-              style={{ fontSize: "0.7rem", padding: "3px 10px", borderRadius: 20, cursor: "pointer",
-                background: selected.isInternal ? "rgba(244,166,35,0.12)" : "transparent",
-                color: selected.isInternal ? "#F4A623" : "var(--adm-text3)",
-                border: `1px solid ${selected.isInternal ? "rgba(244,166,35,0.3)" : "var(--adm-card-border)"}` }}>
-              {selected.isInternal ? "★ Interno" : "Marcar interno"}
-            </button>
+    <div className="q" style={{ ...ADM_LIGHT, maxWidth: 1200, margin: "0 auto" }}>
+      <V2Styles />
+      <Btn kind="link" onClick={() => setSelected(null)} style={{ marginBottom: 12, paddingLeft: 0 }}>← Volver a locales</Btn>
+
+      <div className="q-hd" style={{ alignItems: "center" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
+          {selected.logoUrl
+            ? <img src={selected.logoUrl} alt="" style={{ width: 52, height: 52, borderRadius: 14, objectFit: "cover", flexShrink: 0 }} />
+            : <span className="q-av" style={{ width: 52, height: 52 }}>{selected.name.charAt(0).toUpperCase()}</span>}
+          <div style={{ minWidth: 0 }}>
+            <h1 style={{ fontSize: 22 }}>{selected.name}</h1>
+            <p className="q-lead" style={{ fontSize: 13 }}>/{selected.slug}{selected.owner && <> · {selected.owner.name} · {selected.owner.email}</>}</p>
           </div>
         </div>
-
-        <div className="adm-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 20 }}>
-          {[
-            { label: "Platos", value: selected._count.dishes },
-            { label: "Categorias", value: selected._count.categories },
-            { label: "Sesiones", value: selected._count.sessions },
-            { label: "Eventos", value: selected._count.statEvents },
-          ].map(s => (
-            <div key={s.label} style={{ background: "var(--adm-select-bg)", borderRadius: 10, padding: "12px 14px" }}>
-              <p style={{ fontFamily: F, fontSize: "1.4rem", color: "#F4A623", margin: 0, fontWeight: 700 }}>{s.value}</p>
-              <p style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", margin: 0 }}>{s.label}</p>
-            </div>
-          ))}
+        <div className="q-hd-a" style={{ flexWrap: "wrap", alignItems: "center" }}>
+          <Pill tone={selected.plan === "PREMIUM" ? "amber" : selected.plan === "GOLD" ? "warn" : "mute"}>{selected.plan === "PREMIUM" ? "Premium" : selected.plan === "GOLD" ? "Gold" : "Free"}</Pill>
+          <Pill tone={selected.isActive ? "ok" : "dn"}>{selected.isActive ? "Activo" : "Inactivo"}</Pill>
+          <Btn kind="ghost" onClick={() => toggleInternal(selected)} title="Local interno/de muestra: no cuenta en reportes del admin, facturación ni leads" style={selected.isInternal ? { boxShadow: "inset 0 0 0 1px var(--amber)", color: "var(--amber-ink)" } : undefined}>{selected.isInternal ? "★ Interno" : "Marcar interno"}</Btn>
         </div>
+      </div>
 
-        {isSuper && selected.owner && (
-          <OwnerEditor
-            restaurantId={selected.id}
-            owner={selected.owner}
-            onSaved={(o) => {
-              setSelected((s) => (s ? { ...s, owner: o } : s));
-              setRestaurants((prev) => prev.map((x) => (x.id === selected.id ? { ...x, owner: o } : x)));
-            }}
-          />
-        )}
+      {selected.ecommerceStoreConfig?.branchName && (
+        <Box className="pad" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span>🏷️</span>
+          <span style={{ fontSize: 13, color: "var(--ink2)" }}>Estás en la sucursal <strong>{selected.ecommerceStoreConfig.branchName}</strong>{selected.ecommerceStoreConfig.brandSlug && <span style={{ color: "var(--ink3)" }}> · marca {selected.ecommerceStoreConfig.brandSlug}</span>}</span>
+        </Box>
+      )}
 
-        {isSuper && <WalletSection restaurantId={selected.id} />}
+      <Stats items={[
+        { label: "Platos", value: selected._count.dishes },
+        { label: "Categorías", value: selected._count.categories },
+        { label: "Sesiones", value: selected._count.sessions },
+        { label: "Eventos", value: selected._count.statEvents },
+      ]} />
 
-        {/* Sucursal / marca a la que pertenece este local */}
-        {selected.ecommerceStoreConfig?.branchName && (
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 12px", marginBottom: 14, background: "rgba(74,222,128,0.06)", border: "1px solid rgba(74,222,128,0.25)", borderRadius: 10 }}>
-            <span style={{ fontSize: "0.95rem" }}>🏷️</span>
-            <span style={{ fontFamily: F, fontSize: "0.8rem", color: "var(--adm-text2)" }}>
-              Estás en la sucursal <strong style={{ color: "#4ade80" }}>{selected.ecommerceStoreConfig.branchName}</strong>
-              {selected.ecommerceStoreConfig.brandSlug && <span style={{ color: "var(--adm-text3)" }}> · marca {selected.ecommerceStoreConfig.brandSlug}</span>}
-            </span>
-          </div>
-        )}
-
-        {/* Tabs del detalle */}
-        {(() => {
-          const tabs: { id: DetailTab; label: string; sup?: boolean }[] = [
-            { id: "general", label: "General" },
-            { id: "pilares", label: "Pilares", sup: true },
-            { id: "credenciales", label: "Credenciales", sup: true },
-            { id: "marca", label: "Marca y sucursales", sup: true },
-            { id: "avanzado", label: "Avanzado" },
-          ];
-          return (
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 18, borderBottom: "1px solid var(--adm-card-border)", paddingBottom: 12 }}>
-              {tabs.filter(t => !t.sup || isSuper).map(t => (
-                <button key={t.id} onClick={() => setDetailTab(t.id)} style={{
-                  padding: "7px 14px", borderRadius: 8, border: "none", cursor: "pointer",
-                  fontFamily: F, fontSize: "0.78rem", fontWeight: 700,
-                  background: detailTab === t.id ? "#F4A623" : "rgba(255,255,255,0.05)",
-                  color: detailTab === t.id ? "#0a0a0a" : "var(--adm-text3)",
-                }}>{t.label}</button>
-              ))}
-            </div>
-          );
-        })()}
+      {(() => {
+        const tabs: [DetailTab, string][] = [
+          ["general", "General"],
+          ...(isSuper ? ([["pilares", "Pilares"], ["credenciales", "Credenciales"], ["marca", "Marca y sucursales"]] as [DetailTab, string][]) : []),
+          ["avanzado", "Avanzado"],
+        ];
+        return <div style={{ marginBottom: 18, overflowX: "auto" }}><Seg value={detailTab} options={tabs} onChange={(v) => setDetailTab(v)} /></div>;
+      })()}
 
         {/* ═══ TAB: GENERAL ═══ */}
-        {detailTab === "general" && (<>
-        {/* Editable fields */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
-          <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Nombre</label>
-            <input value={editName} onChange={e => setEditName(e.target.value)} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.88rem", outline: "none", boxSizing: "border-box" }} />
-          </div>
-          <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Descripción</label>
-            <textarea value={editDesc} onChange={e => setEditDesc(e.target.value)} rows={2} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box", resize: "vertical" }} />
-          </div>
-          <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 6 }}>Logo</label>
-            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-              {selected.logoUrl ? (
-                <img src={selected.logoUrl} alt="Logo" style={{ width: 56, height: 56, borderRadius: "50%", objectFit: "cover" }} />
-              ) : (
-                <div style={{ width: 56, height: 56, borderRadius: "50%", background: "#F4A623", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, fontWeight: 700, color: "#0a0a0a" }}>{selected.name.charAt(0)}</div>
-              )}
-              <SubirFoto folder="logos" label="Cambiar logo" circular height="56px" preview={selected.logoUrl} onUpload={async (url: string) => {
-                await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ logoUrl: url }) });
-                const u = { ...selected, logoUrl: url }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x));
+        {detailTab === "general" && (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(340px,1fr))", gap: 14, alignItems: "start" }}>
+          <Box className="pad" title="Identidad">
+            <Field label="Nombre"><input value={editName} onChange={e => setEditName(e.target.value)} /></Field>
+            <Field label="Descripción"><textarea rows={2} value={editDesc} onChange={e => setEditDesc(e.target.value)} /></Field>
+            <Field label="Logo">
+              <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                {selected.logoUrl
+                  ? <img src={selected.logoUrl} alt="Logo" style={{ width: 52, height: 52, borderRadius: 14, objectFit: "cover" }} />
+                  : <span className="q-av" style={{ width: 52, height: 52 }}>{selected.name.charAt(0).toUpperCase()}</span>}
+                <SubirFoto folder="logos" label="Cambiar logo" circular height="52px" preview={selected.logoUrl} onUpload={async (url: string) => {
+                  await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ logoUrl: url }) });
+                  const u = { ...selected, logoUrl: url }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x));
+                }} />
+              </div>
+            </Field>
+            <div className="q-g2">
+              <Field label="Teléfono"><input value={editPhone} onChange={e => setEditPhone(e.target.value)} placeholder="+56 2 1234 5678" /></Field>
+              <Field label="WhatsApp"><input value={editWhatsapp} onChange={e => setEditWhatsapp(e.target.value)} placeholder="+56 9 1234 5678" /></Field>
+            </div>
+            <Field label="Instagram"><input value={editInstagram} onChange={e => setEditInstagram(e.target.value.replace(/^@/, ""))} placeholder="tu_usuario" /></Field>
+            <Field label="Sitio web"><input value={editWebsite} onChange={e => setEditWebsite(e.target.value)} placeholder="https://tu-sitio.cl" /></Field>
+            <Field label="Dirección"><input value={editAddress} onChange={e => setEditAddress(e.target.value)} placeholder="Av. Providencia 1234, Santiago" /></Field>
+            <Field label="Tipo de local">
+              <Seg value={editDietType} options={[["OMNIVORE", "🍖 Carnívoro"], ["VEGETARIAN", "🌱 Vegetariano"], ["VEGAN", "🌿 Vegano"]]} onChange={setEditDietType} />
+            </Field>
+            <Field label="Idiomas de la carta" hint="Español siempre activo. Los demás se pueden activar o desactivar.">
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {[{ code: "es", label: "🇪🇸 Español" }, { code: "en", label: "🇺🇸 Inglés" }, { code: "pt", label: "🇧🇷 Portugués" }, { code: "it", label: "🇮🇹 Italiano" }].map(lang => {
+                  const isOn = editLangs.includes(lang.code); const isEs = lang.code === "es";
+                  return <Btn key={lang.code} kind={isOn ? "pri" : "ghost"} disabled={isEs} onClick={() => { if (isEs) return; setEditLangs(prev => isOn ? prev.filter(l => l !== lang.code) : [...prev, lang.code]); }} style={{ fontSize: 13 }}>{lang.label}</Btn>;
+                })}
+              </div>
+            </Field>
+            <Btn kind="pri" onClick={saveChanges} disabled={saving} style={{ width: "100%", justifyContent: "center", marginTop: 4 }}>{saving ? "Guardando…" : saved ? "✓ Guardado" : "Guardar cambios"}</Btn>
+          </Box>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <Box className="pad" title="Carta">
+              <Field label="Modo de color"><Seg value={(selected.cartaColorMode || "LIGHT")} options={[["LIGHT", "☀️ Light"], ["DARK", "🌙 Dark"]]} onChange={async (m) => {
+                await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cartaColorMode: m }) });
+                const u = { ...selected, cartaColorMode: m }; setSelected(u); setRestaurants((prev: any[]) => prev.map((x: any) => x.id === selected.id ? u : x));
+              }} /></Field>
+              <Field label="Color de acento"><Seg value={(selected.cartaAccentColor || "amber")} options={[["amber", "Amber"], ["#C50E2C", "Rojo"]]} onChange={async (c) => {
+                const val = c === "amber" ? null : c;
+                await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cartaAccentColor: val }) });
+                const u = { ...selected, cartaAccentColor: val }; setSelected(u); setRestaurants((prev: any[]) => prev.map((x: any) => x.id === selected.id ? u : x));
+              }} /></Field>
+              <Field label="Vista por defecto"><Seg value={(selected.defaultView || "premium")} options={[["lista", "Lista"], ["premium", "Galería"], ["impact", "Impact"]]} onChange={async (v) => {
+                await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ defaultView: v }) });
+                const u = { ...selected, defaultView: v }; setSelected(u); setRestaurants((prev) => prev.map((x) => x.id === selected.id ? u : x));
+              }} /></Field>
+              <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "12px", background: "#FAF9F7", border: "1px solid var(--line)", borderRadius: 12, marginTop: 4 }}>
+                <div style={{ background: "#fff", borderRadius: 10, padding: 8, flexShrink: 0 }}><QRCodeCanvas value={`https://quierocomer.com/qr/${selected.slug}`} size={76} level="H" /></div>
+                <div style={{ minWidth: 0 }}>
+                  <p className="q-note" style={{ margin: 0 }}>QR de la carta</p>
+                  <p style={{ fontSize: 13, color: "var(--amber-ink)", margin: "2px 0 0", wordBreak: "break-all" }}>quierocomer.com/qr/{selected.slug}</p>
+                </div>
+              </div>
+            </Box>
+
+            <Box className="pad" title="Plan y acceso">
+              <Field label="Plan"><Seg value={(selected.plan || "PREMIUM")} options={[["FREE", "Gratis"], ["GOLD", "Gold"], ["PREMIUM", "Premium"]]} onChange={async (p) => {
+                await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan: p }) });
+                const u = { ...selected, plan: p }; setSelected(u); setRestaurants((prev) => prev.map((x) => x.id === selected.id ? u : x));
+              }} /></Field>
+              <p className="q-note" style={{ margin: "0 0 8px" }}>Creado: {new Date(selected.createdAt).toLocaleDateString("es-CL")}</p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <a className="q-btn q-ghost" href={`/qr/${selected.slug}`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>Ver carta ↗</a>
+                {selected.ownerId && <Btn kind="ghost" onClick={async () => {
+                  const res = await fetch("/api/admin/impersonate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ownerId: selected.ownerId }) });
+                  const data = await res.json(); if (res.ok) window.open("/panel", "_blank"); else alert(data.error || "Error");
+                }}>🔑 Entrar como owner</Btn>}
+                <Btn kind="ghost" onClick={() => { navigator.clipboard.writeText(`https://quierocomer.com/qr/generar/${selected.slug}`); setQrModalOpen(true); }}>📱 Generar QR</Btn>
+                <a className="q-btn q-ghost" href={`/qr/${selected.slug}?mesa=demo&demo=true`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>🔔 Demo Garzón</a>
+                <a className="q-btn q-ghost" href={`/qr/admin/garzon/${selected.slug}`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>📱 Panel Garzón</a>
+                <Btn kind="ghost" onClick={() => { toggleActive(selected); setSelected({ ...selected, isActive: !selected.isActive }); }} style={{ color: selected.isActive ? "#B91C1C" : "#15803D" }}>{selected.isActive ? "Desactivar" : "Activar"}</Btn>
+              </div>
+            </Box>
+
+            {isSuper && selected.owner && (
+              <OwnerEditor restaurantId={selected.id} owner={selected.owner} onSaved={(o) => {
+                setSelected((s) => (s ? { ...s, owner: o } : s));
+                setRestaurants((prev) => prev.map((x) => (x.id === selected.id ? { ...x, owner: o } : x)));
               }} />
-            </div>
-          </div>
-          <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Teléfono</label>
-            <input value={editPhone} onChange={e => setEditPhone(e.target.value)} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} placeholder="+56 2 1234 5678" />
-          </div>
-          <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>WhatsApp</label>
-            <input value={editWhatsapp} onChange={e => setEditWhatsapp(e.target.value)} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} placeholder="+56 9 1234 5678" />
-          </div>
-          <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Instagram</label>
-            <div style={{ display: "flex", alignItems: "center" }}>
-              <span style={{ padding: "8px 10px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRight: "none", borderRadius: "8px 0 0 8px", color: "var(--adm-text3)", fontFamily: F, fontSize: "0.82rem" }}>@</span>
-              <input value={editInstagram} onChange={e => setEditInstagram(e.target.value.replace(/^@/, ""))} style={{ flex: 1, padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: "0 8px 8px 0", color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} placeholder="tu_usuario" />
-            </div>
-          </div>
-          <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Sitio web</label>
-            <input value={editWebsite} onChange={e => setEditWebsite(e.target.value)} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} placeholder="https://tu-sitio.cl" />
-          </div>
-          <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 3 }}>Dirección</label>
-            <input value={editAddress} onChange={e => setEditAddress(e.target.value)} style={{ width: "100%", padding: "8px 12px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", outline: "none", boxSizing: "border-box" }} placeholder="Av. Providencia 1234, Santiago" />
-          </div>
-          <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 6 }}>Tipo de local</label>
-            <div style={{ display: "flex", gap: 6 }}>
-              {[
-                { value: "OMNIVORE", label: "Carnívoro", icon: "🍖" },
-                { value: "VEGETARIAN", label: "Vegetariano", icon: "🌱" },
-                { value: "VEGAN", label: "Vegano", icon: "🌿" },
-              ].map(opt => (
-                <button key={opt.value} onClick={() => setEditDietType(opt.value)} style={{
-                  flex: 1, padding: "8px 6px", borderRadius: 8, border: "none", cursor: "pointer",
-                  fontFamily: F, fontSize: "0.75rem", fontWeight: 600,
-                  background: editDietType === opt.value ? (opt.value === "OMNIVORE" ? "rgba(139,90,43,0.2)" : "rgba(74,222,128,0.15)") : "rgba(255,255,255,0.04)",
-                  color: editDietType === opt.value ? (opt.value === "OMNIVORE" ? "#c9935a" : "#4ade80") : "var(--adm-text3)",
-                }}>
-                  {opt.icon} {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <label style={{ fontFamily: F, fontSize: "0.65rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 6 }}>Idiomas de la carta</label>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {[
-                { code: "es", label: "Español", flag: "🇪🇸" },
-                { code: "en", label: "Inglés", flag: "🇺🇸" },
-                { code: "pt", label: "Portugués", flag: "🇧🇷" },
-                { code: "it", label: "Italiano", flag: "🇮🇹" },
-              ].map(lang => {
-                const isOn = editLangs.includes(lang.code);
-                const isEs = lang.code === "es";
-                return (
-                  <button key={lang.code} disabled={isEs} onClick={() => {
-                    if (isEs) return;
-                    setEditLangs(prev => isOn ? prev.filter(l => l !== lang.code) : [...prev, lang.code]);
-                  }} style={{
-                    padding: "8px 12px", borderRadius: 8, border: "none", cursor: isEs ? "default" : "pointer",
-                    fontFamily: F, fontSize: "0.75rem", fontWeight: 600,
-                    background: isOn ? "rgba(127,191,220,0.15)" : "rgba(255,255,255,0.04)",
-                    color: isOn ? "#7fbfdc" : "var(--adm-text3)",
-                    opacity: isEs ? 0.7 : 1,
-                  }}>
-                    {lang.flag} {lang.label}
-                  </button>
-                );
-              })}
-            </div>
-            <p style={{ fontFamily: F, fontSize: "0.62rem", color: "var(--adm-text3)", margin: "6px 0 0" }}>Español siempre activo. Los demás se pueden activar o desactivar.</p>
-          </div>
-          <button onClick={saveChanges} disabled={saving} style={{ padding: "12px", background: saved ? "rgba(74,222,128,0.15)" : "#F4A623", color: saved ? "#4ade80" : "#0a0a0a", border: "none", borderRadius: 10, fontFamily: F, fontSize: "0.88rem", fontWeight: 700, cursor: "pointer", marginTop: 6 }}>
-            {saving ? "Guardando..." : saved ? "✓ Guardado" : "Guardar cambios"}
-          </button>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: "0.85rem", fontFamily: F, color: "var(--adm-text2)" }}>
-          <p style={{ margin: 0 }}>Tema: {selected.cartaTheme}</p>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, margin: 0 }}>
-            <span>Modo:</span>
-            <div style={{ position: "relative", display: "flex", background: "rgba(255,255,255,0.06)", borderRadius: 8, padding: 2, width: 120 }}>
-              <div style={{
-                position: "absolute", top: 2, left: (selected.cartaColorMode || "LIGHT") === "LIGHT" ? 2 : "50%",
-                width: "calc(50% - 2px)", height: "calc(100% - 4px)", borderRadius: 6,
-                background: "#F4A623", transition: "left 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
-              }} />
-              {(["LIGHT", "DARK"] as const).map((m) => (
-                <button
-                  key={m}
-                  onClick={async () => {
-                    await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cartaColorMode: m }) });
-                    const updated = { ...selected, cartaColorMode: m };
-                    setSelected(updated);
-                    setRestaurants((prev: any[]) => prev.map((x: any) => x.id === selected.id ? updated : x));
-                  }}
-                  style={{
-                    flex: 1, padding: "4px 0", borderRadius: 6, border: "none", cursor: "pointer",
-                    fontFamily: F, fontSize: "0.72rem", fontWeight: 600, position: "relative", zIndex: 1,
-                    background: "transparent",
-                    color: (selected.cartaColorMode || "LIGHT") === m ? "#0a0a0a" : "var(--adm-text3)",
-                    transition: "color 0.2s",
-                  }}
-                >
-                  {m === "LIGHT" ? "☀️ Light" : "🌙 Dark"}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, margin: 0 }}>
-            <span>Color:</span>
-            <div style={{ display: "flex", gap: 4 }}>
-              {[
-                { value: null, label: "Amber", color: "#F4A623" },
-                { value: "#C50E2C", label: "Rojo", color: "#C50E2C" },
-              ].map((c) => (
-                <button
-                  key={c.label}
-                  onClick={async () => {
-                    await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cartaAccentColor: c.value }) });
-                    const updated = { ...selected, cartaAccentColor: c.value };
-                    setSelected(updated);
-                    setRestaurants((prev: any[]) => prev.map((x: any) => x.id === selected.id ? updated : x));
-                  }}
-                  style={{
-                    padding: "4px 10px", borderRadius: 6, border: "none", cursor: "pointer",
-                    fontFamily: F, fontSize: "0.72rem", fontWeight: 600,
-                    background: (selected.cartaAccentColor || null) === c.value ? c.color : "rgba(255,255,255,0.06)",
-                    color: (selected.cartaAccentColor || null) === c.value ? "#fff" : "var(--adm-text3)",
-                  }}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, margin: 0 }}>
-            <span>Vista por defecto:</span>
-            <div style={{ display: "flex", gap: 4 }}>
-              {[
-                { value: "lista", label: "Lista" },
-                { value: "premium", label: "Galería" },
-                { value: "impact", label: "Impact" },
-              ].map((v) => (
-                <button
-                  key={v.value}
-                  onClick={async () => {
-                    await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ defaultView: v.value }) });
-                    const updated = { ...selected, defaultView: v.value };
-                    setSelected(updated);
-                    setRestaurants((prev) => prev.map((x) => x.id === selected.id ? updated : x));
-                  }}
-                  style={{
-                    padding: "4px 10px", borderRadius: 6, border: "none", cursor: "pointer",
-                    fontFamily: F, fontSize: "0.72rem", fontWeight: 600,
-                    background: (selected.defaultView || "premium") === v.value ? "#F4A623" : "rgba(255,255,255,0.06)",
-                    color: (selected.defaultView || "premium") === v.value ? "#0a0a0a" : "var(--adm-text3)",
-                  }}
-                >
-                  {v.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, margin: 0 }}>
-            <span>Plan:</span>
-            <div style={{ display: "flex", gap: 4 }}>
-              {[
-                { value: "FREE", label: "Gratis", color: "#9ca3af", bg: "rgba(156,163,175,0.18)" },
-                { value: "GOLD", label: "Gold", color: "#F4A623", bg: "rgba(244,166,35,0.15)" },
-                { value: "PREMIUM", label: "Premium", color: "#c084fc", bg: "rgba(192,132,252,0.15)" },
-              ].map((p) => (
-                <button
-                  key={p.value}
-                  onClick={async () => {
-                    await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan: p.value }) });
-                    const updated = { ...selected, plan: p.value };
-                    setSelected(updated);
-                    setRestaurants((prev) => prev.map((x) => x.id === selected.id ? updated : x));
-                  }}
-                  style={{
-                    padding: "4px 10px", borderRadius: 6, border: "none", cursor: "pointer",
-                    fontFamily: F, fontSize: "0.72rem", fontWeight: 600,
-                    background: (selected.plan || "PREMIUM") === p.value ? p.bg : "rgba(255,255,255,0.06)",
-                    color: (selected.plan || "PREMIUM") === p.value ? p.color : "var(--adm-text3)",
-                    transition: "all 0.15s ease",
-                  }}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <p style={{ margin: 0 }}>Owner: {selected.owner ? `${selected.owner.name} (${selected.owner.email})` : <span style={{ color: "var(--adm-text3)" }}>Sin asignar</span>}</p>
-          <p style={{ margin: 0 }}>Creado: {new Date(selected.createdAt).toLocaleDateString("es-CL")}</p>
-        </div>
-
-        <div className="adm-btn-row" style={{ display: "flex", gap: 10, marginTop: 20, flexWrap: "wrap" }}>
-          <a href={`/qr/${selected.slug}`} target="_blank" style={{ flex: 1, minWidth: "45%", padding: "10px", background: "rgba(244,166,35,0.1)", border: "1px solid rgba(244,166,35,0.2)", borderRadius: 10, color: "#F4A623", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, textAlign: "center", textDecoration: "none" }}>Ver carta</a>
-          {selected.ownerId && (
-            <button onClick={async () => {
-              const res = await fetch("/api/admin/impersonate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ownerId: selected.ownerId }) });
-              const data = await res.json();
-              if (res.ok) window.open("/panel", "_blank");
-              else alert(data.error || "Error");
-            }} style={{ flex: 1, minWidth: "45%", padding: "10px", background: "rgba(192,132,252,0.1)", border: "1px solid rgba(192,132,252,0.2)", borderRadius: 10, color: "#c084fc", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
-              🔑 Entrar como owner
-            </button>
-          )}
-          <button onClick={() => { navigator.clipboard.writeText(`https://quierocomer.com/qr/generar/${selected.slug}`); setQrModalOpen(true); }} style={{ flex: 1, minWidth: "45%", padding: "10px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 10, color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>📱 Generar QR</button>
-          <a href={`/qr/${selected.slug}?mesa=demo&demo=true`} target="_blank" style={{ flex: 1, minWidth: "45%", padding: "10px", background: "rgba(127,191,220,0.1)", border: "1px solid rgba(127,191,220,0.2)", borderRadius: 10, color: "#7fbfdc", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, textAlign: "center", textDecoration: "none" }}>🔔 Demo Garzón</a>
-          <a href={`/qr/admin/garzon/${selected.slug}`} target="_blank" style={{ flex: 1, minWidth: "45%", padding: "10px", background: "rgba(74,222,128,0.1)", border: "1px solid rgba(74,222,128,0.2)", borderRadius: 10, color: "#4ade80", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, textAlign: "center", textDecoration: "none" }}>📱 Panel Garzón</a>
-          <button onClick={() => { toggleActive(selected); setSelected({ ...selected, isActive: !selected.isActive }); }} style={{ flex: 1, padding: "10px", background: selected.isActive ? "rgba(255,100,100,0.1)" : "rgba(74,222,128,0.1)", border: `1px solid ${selected.isActive ? "rgba(255,100,100,0.2)" : "rgba(74,222,128,0.2)"}`, borderRadius: 10, color: selected.isActive ? "#ff6b6b" : "#4ade80", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
-            {selected.isActive ? "Desactivar" : "Activar"}
-          </button>
-        </div>
-
-        {/* Inline QR */}
-        <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "16px", background: "rgba(255,255,255,0.02)", border: "1px solid var(--adm-card-border)", borderRadius: 12, marginTop: 16 }}>
-          <div style={{ background: "white", borderRadius: 10, padding: 8, flexShrink: 0 }}>
-            <QRCodeCanvas value={`https://quierocomer.com/qr/${selected.slug}`} size={80} level="H" />
-          </div>
-          <div>
-            <p style={{ fontFamily: F, fontSize: "0.75rem", color: "var(--adm-text3)", margin: "0 0 4px" }}>QR de la carta</p>
-            <p style={{ fontFamily: F, fontSize: "0.78rem", color: "#F4A623", margin: 0, wordBreak: "break-all" }}>quierocomer.com/qr/{selected.slug}</p>
+            )}
           </div>
         </div>
-        </>)}
-
-        {/* ═══ TAB: CREDENCIALES ═══ */}
-        {/* Toteat integration — super-admin only */}
-        {isSuper && detailTab === "credenciales" && (
-          <ToteatSection
-            restaurant={selected}
-            onUpdate={(patch) => { const updated = { ...selected, ...patch }; setSelected(updated); setRestaurants((prev) => prev.map((x) => x.id === selected.id ? updated : x)); }}
-          />
         )}
 
         {/* ═══ TAB: PILARES ═══ */}
-        {detailTab === "pilares" && (<>
-        {/* Toggle garzón */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: "rgba(255,255,255,0.02)", border: "1px solid var(--adm-card-border)", borderRadius: 12, marginTop: 12 }}>
-          <div>
-            <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: "var(--adm-text)", margin: 0 }}>🔔 Campanita garzón</p>
-            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0" }}>{selected.waiterPanelActive ? "Visible en la carta" : "Desactivada"}</p>
+        {isSuper && detailTab === "pilares" && (<>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(360px,1fr))", gap: 12, alignItems: "start", marginBottom: 12 }}>
+            <PillarToggle icon="🔔" title="Campanita garzón" on={selected.waiterPanelActive}
+              desc={selected.waiterPanelActive ? "Visible en la carta" : "Desactivada"}
+              onToggle={async () => { const val = !selected.waiterPanelActive; await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ waiterPanelActive: val }) }); const u = { ...selected, waiterPanelActive: val }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x)); }} />
+            <PillarToggle icon="🎁" title="Plan bonificado" on={!!selected.billingExempt}
+              desc={selected.billingExempt ? "Sin cobro · usa funciones del plan sin pagar" : "Pago normal — el dueño paga su plan vía Flow"}
+              onToggle={async () => { const val = !selected.billingExempt; if (val && !confirm(`¿Marcar ${selected.name} como plan bonificado? No se le cobrará nada.`)) return; if (!val && !confirm(`¿Quitar el plan bonificado de ${selected.name}? Volverá al flujo normal de cobro.`)) return; const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ billingExempt: val }) }); if (!res.ok) { const err = await res.json().catch(() => ({})); alert(err.error || "Error al actualizar"); return; } const u = { ...selected, billingExempt: val }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x)); }} />
+            <PillarToggle icon="🧪" title="Local demo" on={!!selected.isDemo}
+              desc={selected.isDemo ? "Se muestra como demo · onboarding activado" : "Local normal — sin modo demo"}
+              onToggle={async () => { const val = !selected.isDemo; const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isDemo: val }) }); if (!res.ok) { alert("Error al actualizar"); return; } const u = { ...selected, isDemo: val }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x)); }} />
+            <PillarToggle icon="🚀" title="Ecommerce" beta on={!!selected.ecommerceEnabled}
+              desc={selected.ecommerceEnabled ? "Pilar activo · el menú Ecommerce aparece en el panel" : "Tienda online con pago real y delivery"}
+              right={selected.ecommerceEnabled ? <a className="q-btn q-ghost" href={`/ecommerce/${selected.slug}`} target="_blank" rel="noopener noreferrer" style={{ padding: "6px 10px", fontSize: 12.5, textDecoration: "none" }}>Abrir ↗</a> : undefined}
+              onToggle={async () => { const val = !selected.ecommerceEnabled; const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ecommerceEnabled: val }) }); if (!res.ok) { alert("Error al actualizar"); return; } const u = { ...selected, ecommerceEnabled: val }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x)); }} />
+            <PillarToggle icon="📋" title="Centro de pedidos" beta on={!!selected.centroPedidosEnabled}
+              desc={selected.centroPedidosEnabled ? "Pilar activo · el menú Centro de pedidos aparece en el panel" : "Ingesta y gestión de pedidos del POS (Toteat) por etapa"}
+              onToggle={async () => { const val = !selected.centroPedidosEnabled; const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ centroPedidosEnabled: val }) }); if (!res.ok) { alert("Error al actualizar"); return; } const u = { ...selected, centroPedidosEnabled: val }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x)); }} />
+            <PillarToggle icon="🧾" title="Punto de venta (POS)" beta on={!!selected.posEnabled}
+              desc={selected.posEnabled ? "Pilar activo · el acceso al POS aparece en el panel" : "Caja en mostrador: mesas, retiros, delivery y cobro"}
+              onToggle={async () => { const val = !selected.posEnabled; const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ posEnabled: val }) }); if (!res.ok) { alert("Error al actualizar"); return; } const u = { ...selected, posEnabled: val }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x)); }} />
+            <PillarToggle icon="📱" title="APP" beta on={!!selected.appEnabled}
+              desc={selected.appEnabled ? "Módulo activo · menú APP (KPIs + Notificaciones) en el panel" : "Solo locales con app móvil: KPIs y notificaciones push"}
+              onToggle={async () => { const val = !selected.appEnabled; const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ appEnabled: val }) }); if (!res.ok) { alert("Error al actualizar"); return; } const u = { ...selected, appEnabled: val }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x)); }} />
+            <PillarToggle icon="🛒" title="Pedidos por WhatsApp (menú)" on={!selected.orderingNavHidden}
+              desc={!selected.orderingNavHidden ? "Visible en el sidebar (módulo legacy pedir-online)" : "Oculto del sidebar del local"}
+              onToggle={async () => { const val = !selected.orderingNavHidden; const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderingNavHidden: val }) }); if (!res.ok) { alert("Error al actualizar"); return; } const u = { ...selected, orderingNavHidden: val }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x)); }} />
           </div>
-          <button
-            onClick={async () => {
-              const val = !selected.waiterPanelActive;
-              await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ waiterPanelActive: val }) });
-              const u = { ...selected, waiterPanelActive: val };
-              setSelected(u);
-              setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x));
-            }}
-            style={{
-              width: 48, height: 28, borderRadius: 14, border: "none", cursor: "pointer", position: "relative",
-              background: selected.waiterPanelActive ? "#4ade80" : "rgba(255,255,255,0.15)",
-              transition: "background 0.2s", flexShrink: 0,
-            }}
-          >
-            <div style={{
-              width: 22, height: 22, borderRadius: "50%", background: "white", position: "absolute", top: 3,
-              left: selected.waiterPanelActive ? 23 : 3, transition: "left 0.2s",
-              boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
-            }} />
-          </button>
-        </div>
 
-        {/* Toggle bonificado */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: selected.billingExempt ? "rgba(255,214,0,0.05)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.billingExempt ? "rgba(255,214,0,0.3)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
-          <div style={{ flex: 1 }}>
-            <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.billingExempt ? "#FFD600" : "var(--adm-text)", margin: 0 }}>🎁 Plan bonificado</p>
-            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
-              {selected.billingExempt
-                ? "Sin cobro · Disfruta funciones del plan sin pagar"
-                : "Pago normal — el dueño paga su plan via Flow"}
-            </p>
-          </div>
-          <button
-            onClick={async () => {
-              const val = !selected.billingExempt;
-              if (val && !confirm(`¿Marcar ${selected.name} como plan bonificado? No se le cobrará nada.`)) return;
-              if (!val && !confirm(`¿Quitar el plan bonificado de ${selected.name}? Volverá al flujo normal de cobro.`)) return;
-              const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ billingExempt: val }) });
-              if (!res.ok) {
-                const err = await res.json().catch(() => ({}));
-                alert(err.error || "Error al actualizar");
-                return;
-              }
-              const u = { ...selected, billingExempt: val };
-              setSelected(u);
-              setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x));
-            }}
-            style={{
-              width: 48, height: 28, borderRadius: 14, border: "none", cursor: "pointer", position: "relative",
-              background: selected.billingExempt ? "#FFD600" : "rgba(255,255,255,0.15)",
-              transition: "background 0.2s", flexShrink: 0,
-            }}
-          >
-            <div style={{
-              width: 22, height: 22, borderRadius: "50%", background: "white", position: "absolute", top: 3,
-              left: selected.billingExempt ? 23 : 3, transition: "left 0.2s",
-              boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
-            }} />
-          </button>
-        </div>
+          {selected.posEnabled && <PosFeaturesSection restaurantId={selected.id} />}
 
-        {/* Toggle demo */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: selected.isDemo ? "rgba(127,191,220,0.05)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.isDemo ? "rgba(127,191,220,0.3)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
-          <div style={{ flex: 1 }}>
-            <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.isDemo ? "#7fbfdc" : "var(--adm-text)", margin: 0 }}>🧪 Local demo</p>
-            <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
-              {selected.isDemo
-                ? "Este local se muestra como demo · Onboarding activado"
-                : "Local normal — sin modo demo"}
-            </p>
-          </div>
-          <button
-            onClick={async () => {
-              const val = !selected.isDemo;
-              const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isDemo: val }) });
-              if (!res.ok) { alert("Error al actualizar"); return; }
-              const u = { ...selected, isDemo: val };
-              setSelected(u);
-              setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x));
-            }}
-            style={{
-              width: 48, height: 28, borderRadius: 14, border: "none", cursor: "pointer", position: "relative",
-              background: selected.isDemo ? "#7fbfdc" : "rgba(255,255,255,0.15)",
-              transition: "background 0.2s", flexShrink: 0,
-            }}
-          >
-            <div style={{
-              width: 22, height: 22, borderRadius: "50%", background: "white", position: "absolute", top: 3,
-              left: selected.isDemo ? 23 : 3, transition: "left 0.2s",
-              boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
-            }} />
-          </button>
-        </div>
+          <SharkposCard selected={selected} onUpdate={(patch) => { const u = { ...selected, ...patch }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x)); }} />
 
-        </>)}
-
-        {/* Toggle Ecommerce (pilar nuevo) — super-admin only */}
-        {isSuper && detailTab === "pilares" && (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: selected.ecommerceEnabled ? "rgba(167,139,250,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.ecommerceEnabled ? "rgba(167,139,250,0.35)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
-            <div style={{ flex: 1 }}>
-              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.ecommerceEnabled ? "#a78bfa" : "var(--adm-text)", margin: 0 }}>🚀 Ecommerce <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#a78bfa", background: "rgba(167,139,250,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>BETA</span></p>
-              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
-                {selected.ecommerceEnabled
-                  ? "Pilar activo · el menú Ecommerce aparece en el panel del local"
-                  : "Tienda online tipo Servio con pago real y delivery — solo locales de prueba"}
-              </p>
-            </div>
-            {selected.ecommerceEnabled && (
-              <a
-                href={`/ecommerce/${selected.slug}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "7px 12px", marginRight: 10, background: "rgba(167,139,250,0.12)", border: "1px solid rgba(167,139,250,0.35)", borderRadius: 9, color: "#a78bfa", fontFamily: F, fontSize: "0.74rem", fontWeight: 700, textDecoration: "none", whiteSpace: "nowrap", flexShrink: 0 }}
-              >
-                Abrir tienda ↗
-              </a>
-            )}
-            <button
-              onClick={async () => {
-                const val = !selected.ecommerceEnabled;
-                const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ecommerceEnabled: val }) });
-                if (!res.ok) { alert("Error al actualizar"); return; }
-                const u = { ...selected, ecommerceEnabled: val };
-                setSelected(u);
-                setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x));
-              }}
-              style={{
-                width: 48, height: 28, borderRadius: 14, border: "none", cursor: "pointer", position: "relative",
-                background: selected.ecommerceEnabled ? "#a78bfa" : "rgba(255,255,255,0.15)",
-                transition: "background 0.2s", flexShrink: 0,
-              }}
-            >
-              <div style={{
-                width: 22, height: 22, borderRadius: "50%", background: "white", position: "absolute", top: 3,
-                left: selected.ecommerceEnabled ? 23 : 3, transition: "left 0.2s",
-                boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
-              }} />
-            </button>
-          </div>
-        )}
-
-        {/* ═══ TAB: AVANZADO ═══ */}
-        {/* Acciones de propiedad / riesgo */}
-        {detailTab === "avanzado" && (
-          <div className="adm-btn-row" style={{ display: "flex", gap: 10, marginTop: 4, flexWrap: "wrap" }}>
-            {!selected.ownerId && !selected.billingExempt && (
-              <button
-                onClick={() => {
-                  setHandoffEmail(selected.owner?.email || "");
-                  setHandoffName(selected.owner?.name || "");
-                  setHandoffWhatsapp("");
-                  const currentPlan = (selected.plan === "GOLD" || selected.plan === "PREMIUM" || selected.plan === "FREE") ? selected.plan : "PREMIUM";
-                  setHandoffPlan(currentPlan as "FREE" | "GOLD" | "PREMIUM");
-                  setHandoffError(null);
-                  setHandoffResult(null);
-                  setHandoffOpen(true);
-                }}
-                style={{ flex: 1, minWidth: "45%", padding: "10px", background: "rgba(74,222,128,0.12)", border: "1px solid rgba(74,222,128,0.3)", borderRadius: 10, color: "#4ade80", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: "pointer" }}
-              >
-                🤝 Entregar al dueño
-              </button>
-            )}
-            {selected.plan === "PREMIUM" && !(selected as any).billingExempt && (
-              <button
-                onClick={async () => {
-                  if (!confirm(`¿Pasar "${selected.name}" a plan FREE?\n\nEl dueño verá el plan Gratis al entrar al panel y podrá activar el trial Gold/Premium cuando quiera.`)) return;
-                  const res = await fetch(`/api/admin/locales/${selected.id}`, {
-                    method: "PUT", headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ plan: "FREE" }),
-                  });
-                  if (res.ok) {
-                    const updated = { ...selected, plan: "FREE" };
-                    setSelected(updated);
-                    setRestaurants((prev) => prev.map((x) => x.id === selected.id ? updated : x));
-                  } else {
-                    const d = await res.json().catch(() => ({}));
-                    alert(d.error || "Error");
-                  }
-                }}
-                style={{ flex: 1, minWidth: "45%", padding: "10px", background: "rgba(74,222,128,0.1)", border: "1px solid rgba(74,222,128,0.3)", borderRadius: 10, color: "#4ade80", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}
-              >
-                ✅ Entregar al dueño (FREE)
-              </button>
-            )}
-            <button onClick={() => deleteRestaurant(selected)} style={{ flex: 1, minWidth: "45%", padding: "10px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: 10, color: "#ef4444", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
-              🗑 Eliminar local
-            </button>
-          </div>
-        )}
-
-        {/* Eliminar todos los pedidos del ecommerce — super-admin only */}
-        {isSuper && detailTab === "avanzado" && (
-          <button
-            onClick={async () => {
-              if (!confirm(`¿Eliminar TODOS los pedidos del ecommerce de "${selected.name}"?\n\nSe borrarán de forma permanente. Esta acción no se puede deshacer.`)) return;
-              const res = await fetch(`/api/admin/locales/${selected.id}/ecommerce-orders`, { method: "DELETE" });
-              const d = await res.json().catch(() => ({}));
-              if (!res.ok) { alert(d.error || "Error al eliminar los pedidos"); return; }
-              alert(`Se eliminaron ${d.deleted ?? 0} pedido(s) del ecommerce de "${selected.name}".`);
-            }}
-            style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 8, padding: "9px 14px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.4)", borderRadius: 10, color: "#ef4444", fontFamily: F, fontSize: "0.76rem", fontWeight: 700, cursor: "pointer" }}
-          >
-            🗑 Eliminar pedidos del ecommerce
-          </button>
-        )}
-
-        {/* ═══ TAB: MARCA Y SUCURSALES ═══ */}
-        {isSuper && detailTab === "marca" && (
-          <>
-            <BrandBranchesBox
-              restaurant={selected}
-              onOpenBranch={(bid) => { const r = restaurants.find(x => x.id === bid); if (r) setSelected(r); }}
-            />
-            {/* Agregar sucursal (feature de pago) — super-admin only */}
-            <AddBranchBox restaurant={selected} />
-          </>
-        )}
-
-        {/* Toggle Centro de pedidos (pilar de despacho/operación) — super-admin only */}
-        {isSuper && detailTab === "pilares" && (
-          <div style={{ padding: "14px 16px", background: selected.centroPedidosEnabled ? "rgba(251,146,60,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.centroPedidosEnabled ? "rgba(251,146,60,0.35)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ flex: 1 }}>
-              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.centroPedidosEnabled ? "#fb923c" : "var(--adm-text)", margin: 0 }}>📋 Centro de pedidos <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#fb923c", background: "rgba(251,146,60,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>BETA</span></p>
-              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
-                {selected.centroPedidosEnabled
-                  ? "Pilar activo · el menú Centro de pedidos aparece en el panel del local"
-                  : "Ingesta y gestión de pedidos del POS (Toteat) por etapa"}
-              </p>
-            </div>
-            <button
-              onClick={async () => {
-                const val = !selected.centroPedidosEnabled;
-                const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ centroPedidosEnabled: val }) });
-                if (!res.ok) { alert("Error al actualizar"); return; }
-                const u = { ...selected, centroPedidosEnabled: val };
-                setSelected(u);
-                setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x));
-              }}
-              style={{
-                width: 48, height: 28, borderRadius: 14, border: "none", cursor: "pointer", position: "relative",
-                background: selected.centroPedidosEnabled ? "#fb923c" : "rgba(255,255,255,0.15)",
-                transition: "background 0.2s", flexShrink: 0,
-              }}
-            >
-              <div style={{
-                width: 22, height: 22, borderRadius: "50%", background: "white", position: "absolute", top: 3,
-                left: selected.centroPedidosEnabled ? 23 : 3, transition: "left 0.2s",
-                boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
-              }} />
-            </button>
-          </div>
-          </div>
-        )}
-
-        {/* Toggle POS / Punto de venta (pilar de caja) — super-admin only */}
-        {isSuper && detailTab === "pilares" && (
-          <div style={{ padding: "14px 16px", background: selected.posEnabled ? "rgba(59,130,246,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.posEnabled ? "rgba(59,130,246,0.35)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ flex: 1 }}>
-              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.posEnabled ? "#3b82f6" : "var(--adm-text)", margin: 0 }}>🧾 Punto de venta (POS) <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#3b82f6", background: "rgba(59,130,246,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>BETA</span></p>
-              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
-                {selected.posEnabled
-                  ? "Pilar activo · el acceso al POS aparece en el panel del local"
-                  : "Caja en mostrador: mesas, retiros, delivery y cobro"}
-              </p>
-            </div>
-            <button
-              onClick={async () => {
-                const val = !selected.posEnabled;
-                const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ posEnabled: val }) });
-                if (!res.ok) { alert("Error al actualizar"); return; }
-                const u = { ...selected, posEnabled: val };
-                setSelected(u);
-                setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x));
-              }}
-              style={{
-                width: 48, height: 28, borderRadius: 14, border: "none", cursor: "pointer", position: "relative",
-                background: selected.posEnabled ? "#3b82f6" : "rgba(255,255,255,0.15)",
-                transition: "background 0.2s", flexShrink: 0,
-              }}
-            >
-              <div style={{
-                width: 22, height: 22, borderRadius: "50%", background: "white", position: "absolute", top: 3,
-                left: selected.posEnabled ? 23 : 3, transition: "left 0.2s",
-                boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
-              }} />
-            </button>
-          </div>
-          </div>
-        )}
-
-        {/* Configuración del POS: features que el local puede NO usar aunque tenga
-            el POS encendido (Mesas, Arqueo de caja, Cobros). Solo si el POS está activo. */}
-        {isSuper && detailTab === "pilares" && selected.posEnabled && (
-          <PosFeaturesSection restaurantId={selected.id} />
-        )}
-
-        {/* Toggle Módulo APP (panel: Resumen + Notificaciones) — super-admin only. Solo locales con app móvil. */}
-        {isSuper && detailTab === "pilares" && (
-          <div style={{ padding: "14px 16px", background: selected.appEnabled ? "rgba(99,102,241,0.08)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.appEnabled ? "rgba(99,102,241,0.4)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ flex: 1 }}>
-              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.appEnabled ? "#818cf8" : "var(--adm-text)", margin: 0 }}>📱 APP <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#818cf8", background: "rgba(99,102,241,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>BETA</span></p>
-              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
-                {selected.appEnabled
-                  ? "Módulo activo · menú APP (Resumen de KPIs + Notificaciones) en el panel del local"
-                  : "Solo para locales con app móvil: KPIs de la app y envío de notificaciones push"}
-              </p>
-            </div>
-            <button
-              onClick={async () => {
-                const val = !selected.appEnabled;
-                const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ appEnabled: val }) });
-                if (!res.ok) { alert("Error al actualizar"); return; }
-                const u = { ...selected, appEnabled: val };
-                setSelected(u);
-                setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x));
-              }}
-              style={{
-                width: 48, height: 28, borderRadius: 14, border: "none", cursor: "pointer", position: "relative",
-                background: selected.appEnabled ? "#6366f1" : "rgba(255,255,255,0.15)",
-                transition: "background 0.2s", flexShrink: 0,
-              }}
-            >
-              <div style={{
-                width: 22, height: 22, borderRadius: "50%", background: "white", position: "absolute", top: 3,
-                left: selected.appEnabled ? 23 : 3, transition: "left 0.2s",
-                boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
-              }} />
-            </button>
-          </div>
-          </div>
-        )}
-
-        {/* Boletas SII vía SharkPOS (modo plataforma) — super-admin only */}
-        {isSuper && detailTab === "pilares" && (
-          <SharkposCard
-            selected={selected}
-            onUpdate={(patch) => {
-              const u = { ...selected, ...patch };
-              setSelected(u);
-              setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x));
-            }}
-          />
-        )}
-
-        {/* Toggle "Pedidos Online" en el sidebar (legacy) — super-admin only. Default: visible. */}
-        {isSuper && detailTab === "pilares" && (() => {
-          const visible = !selected.orderingNavHidden;
-          return (
-          <div style={{ padding: "14px 16px", background: visible ? "rgba(99,102,241,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${visible ? "rgba(99,102,241,0.35)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ flex: 1 }}>
-              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: visible ? "#818cf8" : "var(--adm-text)", margin: 0 }}>🛒 Pedidos por WhatsApp (menú)</p>
-              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
-                {visible
-                  ? "Visible en el sidebar del local (módulo legacy pedir-online)"
-                  : "Oculto del sidebar del local"}
-              </p>
-            </div>
-            <button
-              onClick={async () => {
-                const val = !selected.orderingNavHidden; // true = ocultar
-                const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderingNavHidden: val }) });
-                if (!res.ok) { alert("Error al actualizar"); return; }
-                const u = { ...selected, orderingNavHidden: val };
-                setSelected(u);
-                setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x));
-              }}
-              style={{
-                width: 48, height: 28, borderRadius: 14, border: "none", cursor: "pointer", position: "relative",
-                background: visible ? "#6366f1" : "rgba(255,255,255,0.15)",
-                transition: "background 0.2s", flexShrink: 0,
-              }}
-            >
-              <div style={{
-                width: 22, height: 22, borderRadius: "50%", background: "white", position: "absolute", top: 3,
-                left: visible ? 23 : 3, transition: "left 0.2s",
-                boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
-              }} />
-            </button>
-          </div>
-          </div>
-          );
-        })()}
-
-        {/* Toggle Bodega (pilar de inventario) — super-admin only */}
-        {isSuper && detailTab === "pilares" && (
-          <div style={{ padding: "14px 16px", background: selected.bodegaEnabled ? "rgba(45,212,191,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${selected.bodegaEnabled ? "rgba(45,212,191,0.35)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ flex: 1 }}>
-              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: selected.bodegaEnabled ? "#2dd4bf" : "var(--adm-text)", margin: 0 }}>📦 Bodega <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "#2dd4bf", background: "rgba(45,212,191,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 4 }}>BETA</span></p>
-              <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
-                {selected.bodegaEnabled
-                  ? "Pilar activo · el menú Bodega aparece en el panel del local"
-                  : "Gestión de inventario e insumos — solo locales de prueba"}
-              </p>
-            </div>
-            <button
-              onClick={async () => {
-                const val = !selected.bodegaEnabled;
-                const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bodegaEnabled: val }) });
-                const data = await res.json().catch(() => ({}));
-                if (!res.ok) { alert("Error al actualizar"); return; }
-                const u = { ...selected, bodegaEnabled: val, bodegaId: data?.bodegaId ?? selected.bodegaId ?? null };
-                setSelected(u);
-                setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x));
-              }}
-              style={{
-                width: 48, height: 28, borderRadius: 14, border: "none", cursor: "pointer", position: "relative",
-                background: selected.bodegaEnabled ? "#2dd4bf" : "rgba(255,255,255,0.15)",
-                transition: "background 0.2s", flexShrink: 0,
-              }}
-            >
-              <div style={{
-                width: 22, height: 22, borderRadius: "50%", background: "white", position: "absolute", top: 3,
-                left: selected.bodegaEnabled ? 23 : 3, transition: "left 0.2s",
-                boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
-              }} />
-            </button>
-          </div>
-          {selected.bodegaEnabled && (() => {
-            const others = restaurants.filter(r => r.id !== selected.id);
-            const sharedWith = selected.bodegaId ? others.find(s => s.bodegaId === selected.bodegaId) : undefined;
-            const q = bodegaSearch.trim().toLowerCase();
-            const matches = q
-              ? others.filter(r => r.name.toLowerCase().includes(q) || r.slug.toLowerCase().includes(q) || (r.ecommerceStoreConfig?.branchName || "").toLowerCase().includes(q) || (r.owner?.email || "").toLowerCase().includes(q)).slice(0, 8)
-              : [];
-            const share = async (targetId: string | null) => {
-              const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bodegaShareWith: targetId }) });
-              const data = await res.json();
-              if (!res.ok) { alert(data?.error || "Error al asignar la bodega"); return; }
-              const newBodegaId = data.bodegaId ?? null;
-              const u = { ...selected, bodegaId: newBodegaId };
-              setSelected(u);
-              setBodegaSearch("");
-              setRestaurants(prev => prev.map(x => {
-                if (x.id === selected.id) return u;
-                if (targetId && x.id === targetId) return { ...x, bodegaId: newBodegaId };
-                return x;
-              }));
-            };
-            return (
-              <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid rgba(45,212,191,0.2)" }}>
-                <p style={{ fontFamily: F, fontSize: "0.7rem", fontWeight: 600, color: "var(--adm-text2)", margin: "0 0 6px" }}>Inventario / bodega compartida</p>
-                {sharedWith ? (
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, background: "rgba(45,212,191,0.08)", border: "1px solid rgba(45,212,191,0.3)", borderRadius: 8, padding: "8px 10px" }}>
-                    <span style={{ fontFamily: F, fontSize: "0.78rem", color: "#2dd4bf" }}>
-                      Comparte bodega con <strong>{sharedWith.name}</strong> — stock único (compras/conteos/mermas afectan el mismo inventario).
-                    </span>
-                    <button onClick={() => share(null)} style={{ flexShrink: 0, padding: "5px 10px", borderRadius: 7, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}>Separar</button>
-                  </div>
-                ) : (
-                  <>
-                    <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "0 0 6px", lineHeight: 1.4 }}>
-                      Bodega propia. Para compartir stock con otro local, búscalo por nombre o correo del dueño (puede ser de otro dueño):
-                    </p>
-                    <input
-                      value={bodegaSearch}
-                      onChange={(e) => setBodegaSearch(e.target.value)}
-                      placeholder="Buscar local para compartir bodega…"
-                      style={{ width: "100%", padding: "8px 10px", background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.8rem", outline: "none", boxSizing: "border-box" }}
-                    />
+          <PillarToggle icon="📦" title="Bodega" beta on={!!selected.bodegaEnabled}
+            desc={selected.bodegaEnabled ? "Pilar activo · el menú Bodega aparece en el panel" : "Gestión de inventario e insumos"}
+            onToggle={async () => { const val = !selected.bodegaEnabled; const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bodegaEnabled: val }) }); const data = await res.json().catch(() => ({})); if (!res.ok) { alert("Error al actualizar"); return; } const u = { ...selected, bodegaEnabled: val, bodegaId: data?.bodegaId ?? selected.bodegaId ?? null }; setSelected(u); setRestaurants(prev => prev.map(x => x.id === selected.id ? u : x)); }}>
+            {selected.bodegaEnabled && (() => {
+              const others = restaurants.filter(r => r.id !== selected.id);
+              const sharedWith = selected.bodegaId ? others.find(s => s.bodegaId === selected.bodegaId) : undefined;
+              const q = bodegaSearch.trim().toLowerCase();
+              const matches = q ? others.filter(r => r.name.toLowerCase().includes(q) || r.slug.toLowerCase().includes(q) || (r.ecommerceStoreConfig?.branchName || "").toLowerCase().includes(q) || (r.owner?.email || "").toLowerCase().includes(q)).slice(0, 8) : [];
+              const share = async (targetId: string | null) => {
+                const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bodegaShareWith: targetId }) });
+                const data = await res.json();
+                if (!res.ok) { alert(data?.error || "Error al asignar la bodega"); return; }
+                const newBodegaId = data.bodegaId ?? null; const u = { ...selected, bodegaId: newBodegaId }; setSelected(u); setBodegaSearch("");
+                setRestaurants(prev => prev.map(x => { if (x.id === selected.id) return u; if (targetId && x.id === targetId) return { ...x, bodegaId: newBodegaId }; return x; }));
+              };
+              return (
+                <div style={{ padding: "0 18px 16px" }}>
+                  <p className="q-eb" style={{ padding: "0 0 6px" }}>Bodega compartida</p>
+                  {sharedWith ? (
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, background: "#F0FBF6", border: "1px solid #BBE9D1", borderRadius: 10, padding: "10px 12px" }}>
+                      <span style={{ fontSize: 13, color: "#15803D" }}>Comparte bodega con <strong>{sharedWith.name}</strong> — stock único (compras/conteos/mermas afectan el mismo inventario).</span>
+                      <Btn kind="ghost" onClick={() => share(null)}>Separar</Btn>
+                    </div>
+                  ) : (<>
+                    <p className="q-hint" style={{ marginTop: 0 }}>Bodega propia. Para compartir stock con otro local, búscalo por nombre o correo del dueño (puede ser de otro dueño):</p>
+                    <div className="q-f"><input value={bodegaSearch} onChange={(e) => setBodegaSearch(e.target.value)} placeholder="Buscar local para compartir bodega…" /></div>
                     {q && matches.length > 0 && (
-                      <div style={{ marginTop: 6, border: "1px solid var(--adm-card-border)", borderRadius: 8, overflow: "hidden" }}>
+                      <div className="q-box" style={{ marginBottom: 0 }}>
                         {matches.map(s => (
-                          <button key={s.id} onClick={() => share(s.id)} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", width: "100%", textAlign: "left", padding: "7px 10px", background: "transparent", border: "none", borderBottom: "1px solid var(--adm-card-border)", color: "var(--adm-text)", fontFamily: F, fontSize: "0.78rem", cursor: "pointer" }}>
-                            <span style={{ fontWeight: 600 }}>{s.name}{s.ecommerceStoreConfig?.branchName ? ` — ${s.ecommerceStoreConfig.branchName}` : ""}{s.bodegaId ? " · tiene bodega" : ""}</span>
-                            <span style={{ fontSize: "0.66rem", color: "var(--adm-text3)" }}>/{s.slug} · {s.owner?.email || "sin dueño"}</span>
+                          <button key={s.id} className="q-row q-click" onClick={() => share(s.id)}>
+                            <span className="q-row-t"><b>{s.name}{s.ecommerceStoreConfig?.branchName ? ` — ${s.ecommerceStoreConfig.branchName}` : ""}{s.bodegaId ? " · tiene bodega" : ""}</b><small>/{s.slug} · {s.owner?.email || "sin dueño"}</small></span>
                           </button>
                         ))}
                       </div>
                     )}
-                    {q && matches.length === 0 && (
-                      <p style={{ fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", margin: "6px 0 0" }}>Sin resultados para “{bodegaSearch}”.</p>
-                    )}
-                  </>
-                )}
-              </div>
-            );
-          })()}
-        </div>
-        )}
+                    {q && matches.length === 0 && <p className="q-hint">Sin resultados para “{bodegaSearch}”.</p>}
+                  </>)}
+                </div>
+              );
+            })()}
+          </PillarToggle>
+        </>)}
 
-        {/* Credenciales Ecommerce (pasarelas + couriers) — super-admin only, cuando el pilar está activo */}
-        {isSuper && selected.ecommerceEnabled && detailTab === "credenciales" && (
-          <EcommerceSection
-            restaurant={selected}
-            onUpdate={(patch) => { const updated = { ...selected, ...patch }; setSelected(updated); setRestaurants((prev) => prev.map((x) => x.id === selected.id ? updated : x)); }}
-          />
-        )}
+        {/* ═══ TAB: CREDENCIALES ═══ */}
+        {isSuper && detailTab === "credenciales" && (<>
+          <p className="q-note" style={{ margin: "0 0 10px" }}>Toda la integración de un proveedor vive junta. <strong>Toteat</strong>: la ingesta (webhook) y el destino de despacho (POS destino) están aquí; el envío híbrido “Enviar pedidos a Toteat” es una opción del POS y vive en <strong>Pilares → Configuración del POS</strong>.</p>
+          <ToteatSection restaurant={selected} onUpdate={(patch) => { const u = { ...selected, ...patch }; setSelected(u); setRestaurants((prev) => prev.map((x) => x.id === selected.id ? u : x)); }} />
+          {selected.ecommerceEnabled
+            ? <EcommerceSection restaurant={selected} onUpdate={(patch) => { const u = { ...selected, ...patch }; setSelected(u); setRestaurants((prev) => prev.map((x) => x.id === selected.id ? u : x)); }} />
+            : <p className="q-note">El resto de credenciales (pasarelas de pago, couriers, POS destino) aparece al activar el pilar <strong>Ecommerce</strong>.</p>}
+        </>)}
 
-      </div>
+        {/* ═══ TAB: MARCA Y SUCURSALES ═══ */}
+        {isSuper && detailTab === "marca" && (<>
+          <BrandBranchesBox restaurant={selected} onOpenBranch={(bid) => { const r = restaurants.find(x => x.id === bid); if (r) setSelected(r); }} />
+          <AddBranchBox restaurant={selected} />
+        </>)}
+
+        {/* ═══ TAB: AVANZADO ═══ */}
+        {detailTab === "avanzado" && (<>
+          {isSuper && <WalletSection restaurantId={selected.id} />}
+          <Box className="pad" title="Acciones">
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              {!selected.ownerId && !selected.billingExempt && (
+                <Btn kind="ghost" onClick={() => {
+                  setHandoffEmail(selected.owner?.email || ""); setHandoffName(selected.owner?.name || ""); setHandoffWhatsapp("");
+                  const currentPlan = (selected.plan === "GOLD" || selected.plan === "PREMIUM" || selected.plan === "FREE") ? selected.plan : "PREMIUM";
+                  setHandoffPlan(currentPlan as "FREE" | "GOLD" | "PREMIUM"); setHandoffError(null); setHandoffResult(null); setHandoffOpen(true);
+                }} style={{ color: "#15803D" }}>🤝 Entregar al dueño</Btn>
+              )}
+              {selected.plan === "PREMIUM" && !(selected as any).billingExempt && (
+                <Btn kind="ghost" onClick={async () => {
+                  if (!confirm(`¿Pasar "${selected.name}" a plan FREE?\n\nEl dueño verá el plan Gratis al entrar al panel y podrá activar el trial Gold/Premium cuando quiera.`)) return;
+                  const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan: "FREE" }) });
+                  if (res.ok) { const u = { ...selected, plan: "FREE" }; setSelected(u); setRestaurants((prev) => prev.map((x) => x.id === selected.id ? u : x)); } else { const d = await res.json().catch(() => ({})); alert(d.error || "Error"); }
+                }} style={{ color: "#15803D" }}>✅ Entregar al dueño (FREE)</Btn>
+              )}
+              <Btn kind="danger" onClick={() => deleteRestaurant(selected)}>🗑 Eliminar local</Btn>
+              {isSuper && <Btn kind="danger" onClick={async () => {
+                if (!confirm(`¿Eliminar TODOS los pedidos del ecommerce de "${selected.name}"?\n\nSe borrarán de forma permanente. Esta acción no se puede deshacer.`)) return;
+                const res = await fetch(`/api/admin/locales/${selected.id}/ecommerce-orders`, { method: "DELETE" });
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok) { alert(d.error || "Error al eliminar los pedidos"); return; }
+                alert(`Se eliminaron ${d.deleted ?? 0} pedido(s) del ecommerce de "${selected.name}".`);
+              }}>🗑 Eliminar pedidos del ecommerce</Btn>}
+            </div>
+          </Box>
+        </>)}
       {qrModalOpen && <QRGeneratorModal restaurant={selected} onClose={() => setQrModalOpen(false)} />}
 
       {handoffOpen && selected && (
@@ -2127,6 +1562,29 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
 
       {open && (
         <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid rgba(167,139,250,0.2)", display: "flex", flexDirection: "column", gap: 12 }}>
+          <IntegrationGroup title="POS destino (Toteat / Fudo)" sub="A qué punto de venta se despachan los pedidos del ecommerce" ok={st.pos}>
+            <EnvSelect label="Proveedor POS" value={posProvider} onChange={setPosProvider} options={[{ value: "none", label: "Ninguno (no enviar a POS)" }, { value: "toteat", label: "Toteat" }, { value: "fudo", label: "Fudo" }]} />
+            {posProvider === "toteat" && (
+              <>
+                <Input label="URL API Toteat" value={posApiUrl} onChange={setPosApiUrl} placeholder={TOTEAT_DEFAULT_API_URL} />
+                <Input label="XIR (Restaurant ID)" value={posXir} onChange={setPosXir} placeholder="1028812002756304" />
+                <Input label="XIL (Local ID)" value={posXil} onChange={setPosXil} placeholder="1" />
+                <Input label="XIU (User ID)" value={posXiu} onChange={setPosXiu} placeholder="por defecto = XIL" />
+                <Input label="Token (xapitoken)" value={posToken} onChange={setPosToken} placeholder="CoN2rv5sTcYAdks..." type="password" />
+              </>
+            )}
+            {posProvider === "fudo" && (
+              <>
+                <Input label="URL API Fudo" value={posFudoApiUrl} onChange={setPosFudoApiUrl} placeholder={FUDO_DEFAULT_API_URL} />
+                <Input label="Client ID" value={posFudoClientId} onChange={setPosFudoClientId} placeholder="ABcdEf (app externa de Fudo)" />
+                <Input label="Client Secret" value={posFudoSecret} onChange={setPosFudoSecret} placeholder="1234ASDF... (se cifra)" type="password" />
+                <Input label="Token de integrador" value={posFudoIntegrator} onChange={setPosFudoIntegrator} placeholder="por defecto = env FUDO_INTEGRATOR_TOKEN" type="password" />
+                <Input label="ID medio de pago (opcional)" value={posFudoPayMethodId} onChange={setPosFudoPayMethodId} placeholder="id numérico del medio en Fudo" />
+                <p style={{ fontFamily: F, fontSize: "0.62rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>Credenciales de la Aplicación externa en Fudo (Administración → Aplicaciones externas). El token de 24 h se obtiene solo. Falta mapear cada plato a su id de producto Fudo para poder comandar.</p>
+              </>
+            )}
+          </IntegrationGroup>
+
           <IntegrationGroup title="Webpay (Transbank)" sub="Pago online con tarjeta" ok={st.webpay}>
             <EnvSelect label="Ambiente" value={wpEnv} onChange={setWpEnv} options={[{ value: "integration", label: "Integración (pruebas)" }, { value: "production", label: "Producción" }]} />
             {wpEnv === "production" && (
@@ -2204,29 +1662,6 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
               style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text2)", fontFamily: "monospace", fontSize: "0.72rem", lineHeight: 1.4, outline: "none", resize: "vertical" }} />
             <p style={{ fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", margin: "6px 0 0" }}>Para importar en otro local: pega aquí el JSON y presiona “Guardar cambios”.</p>
           </div>
-
-          <IntegrationGroup title="POS destino" sub="A qué punto de venta se envían los pedidos" ok={st.pos}>
-            <EnvSelect label="Proveedor POS" value={posProvider} onChange={setPosProvider} options={[{ value: "none", label: "Ninguno (no enviar a POS)" }, { value: "toteat", label: "Toteat" }, { value: "fudo", label: "Fudo" }]} />
-            {posProvider === "toteat" && (
-              <>
-                <Input label="URL API Toteat" value={posApiUrl} onChange={setPosApiUrl} placeholder={TOTEAT_DEFAULT_API_URL} />
-                <Input label="XIR (Restaurant ID)" value={posXir} onChange={setPosXir} placeholder="1028812002756304" />
-                <Input label="XIL (Local ID)" value={posXil} onChange={setPosXil} placeholder="1" />
-                <Input label="XIU (User ID)" value={posXiu} onChange={setPosXiu} placeholder="por defecto = XIL" />
-                <Input label="Token (xapitoken)" value={posToken} onChange={setPosToken} placeholder="CoN2rv5sTcYAdks..." type="password" />
-              </>
-            )}
-            {posProvider === "fudo" && (
-              <>
-                <Input label="URL API Fudo" value={posFudoApiUrl} onChange={setPosFudoApiUrl} placeholder={FUDO_DEFAULT_API_URL} />
-                <Input label="Client ID" value={posFudoClientId} onChange={setPosFudoClientId} placeholder="ABcdEf (app externa de Fudo)" />
-                <Input label="Client Secret" value={posFudoSecret} onChange={setPosFudoSecret} placeholder="1234ASDF... (se cifra)" type="password" />
-                <Input label="Token de integrador" value={posFudoIntegrator} onChange={setPosFudoIntegrator} placeholder="por defecto = env FUDO_INTEGRATOR_TOKEN" type="password" />
-                <Input label="ID medio de pago (opcional)" value={posFudoPayMethodId} onChange={setPosFudoPayMethodId} placeholder="id numérico del medio en Fudo" />
-                <p style={{ fontFamily: F, fontSize: "0.62rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>Credenciales de la Aplicación externa en Fudo (Administración → Aplicaciones externas). El token de 24 h se obtiene solo. Falta mapear cada plato a su id de producto Fudo para poder comandar.</p>
-              </>
-            )}
-          </IntegrationGroup>
 
           <IntegrationGroup title="deliveryhandroll" sub="Sincroniza estado + ubicación del repartidor en vivo desde deliveryhandroll.cl" ok={dhEnabled && !!dhVendor.trim()}>
             <EnvSelect label="Sincronización de estado" value={dhEnabled ? "on" : "off"} onChange={(v) => setDhEnabled(v === "on")} options={[{ value: "off", label: "Desactivada" }, { value: "on", label: "Activada" }]} />
@@ -2516,7 +1951,7 @@ function PosFeaturesSection({ restaurantId }: { restaurantId: string }) {
                 <button
                   onClick={() => toggle(key)}
                   disabled={saving === key}
-                  style={{ width: 44, height: 26, borderRadius: 13, border: "none", cursor: saving === key ? "wait" : "pointer", position: "relative", background: on ? "#3b82f6" : "rgba(255,255,255,0.15)", transition: "background 0.2s", flexShrink: 0, opacity: saving === key ? 0.6 : 1 }}
+                  style={{ width: 44, height: 26, borderRadius: 13, border: "none", cursor: saving === key ? "wait" : "pointer", position: "relative", background: on ? "#3b82f6" : "#D6D3CD", transition: "background 0.2s", flexShrink: 0, opacity: saving === key ? 0.6 : 1 }}
                 >
                   <div style={{ width: 20, height: 20, borderRadius: "50%", background: "white", position: "absolute", top: 3, left: on ? 21 : 3, transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.3)" }} />
                 </button>
