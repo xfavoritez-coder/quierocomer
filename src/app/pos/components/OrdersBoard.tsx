@@ -961,7 +961,7 @@ function CobroStrip({
 // Exportado para reutilizarlo en el panel derecho de Mesas (mismo componente que
 // el detalle de Todos/Retiro/Delivery → los cajeros ven lo mismo en todas partes).
 export function OrderDetailPanel({
-  order, restaurantId, cajaOpen, stageBusy, delifastEnabled, blocked, onStageChange, onCobro, onBlock, onDismissBlock, onClose, onPaid, onRefresh, navigate, inlineHistory, chargesEnabled = true, paymentFromToteat = false, mesaReadyButton = false,
+  order, restaurantId, cajaOpen, stageBusy, delifastEnabled, blocked, onStageChange, onCobro, onBlock, onDismissBlock, onClose, onPaid, onRefresh, navigate, inlineHistory, chargesEnabled = true, paymentFromToteat = false, mesaReadyButton = false, hideHeader = false, hideCharge = false,
 }: {
   order: PosOrderLite
   restaurantId: string
@@ -981,6 +981,8 @@ export function OrderDetailPanel({
   inlineHistory?: boolean
   chargesEnabled?: boolean
   paymentFromToteat?: boolean
+  hideHeader?: boolean   // en la pantalla unificada el top-bar propio lleva título/cerrar
+  hideCharge?: boolean   // en la pantalla unificada el cobro va en el panel derecho
 }) {
   // Cortesía de un ítem de mesa: marca/desmarca "invita la casa" con motivo; el monto
   // sale del total (el backend recalcula). Refresca sin cerrar el detalle.
@@ -1296,7 +1298,9 @@ export function OrderDetailPanel({
             )}
           </span>
           <span style={{ flex: 1 }} />
-          {/* Cerrar el detalle (útil sobre todo en móvil, donde ocupa la pantalla) */}
+          {/* Cerrar el detalle (útil sobre todo en móvil, donde ocupa la pantalla).
+              En la pantalla unificada el top-bar propio lleva "← Pedidos", así que se oculta. */}
+          {!hideHeader && (
           <button
             onClick={onClose}
             aria-label="Cerrar"
@@ -1305,6 +1309,7 @@ export function OrderDetailPanel({
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
+          )}
         </div>
 
         {/* Fila inferior: nombre cliente + pill historial */}
@@ -1513,8 +1518,9 @@ export function OrderDetailPanel({
         </div>
 
 
-        {/* Cobro — solo si está bloqueado (intentó avanzar sin cobrar) */}
-        {!paid && blocked && (
+        {/* Cobro — solo si está bloqueado (intentó avanzar sin cobrar).
+            En la pantalla unificada el cobro vive en el panel derecho, así que se oculta. */}
+        {!paid && blocked && !hideCharge && (
           <div style={{ borderRadius: 12, overflow: 'hidden', border: `1.5px solid ${RED}` }}>
             <CobroStrip
               order={order} next={next} blocked={blocked} busy={busy}
@@ -1550,7 +1556,8 @@ export function OrderDetailPanel({
 
         {/* Acciones: Cobrar + Imprimir + Anular */}
         <div style={{ borderTop: '1px solid var(--line)', paddingTop: 12, marginTop: 4, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {!paid && (
+          {/* Cobrar — oculto en la pantalla unificada (el cobro está en el panel derecho). */}
+          {!paid && !hideCharge && (
             <button
               onClick={() => onCobro(order)}
               style={{
@@ -1908,6 +1915,83 @@ function MobileDetailSheet({ children, onClose }: { children: React.ReactNode; o
   )
 }
 
+// ── Pantalla completa unificada (detalle + cobro) ────────────────────
+// Para locales con POS operativo completo (register/cobros ON). Reemplaza al
+// modal de detalle + modal de cobro: izquierda = detalle (OrderDetailPanel),
+// derecha = cobro (CobroModal embebido). Overlay fixed sobre el tablero.
+function PosChargeScreen(props: {
+  order: PosOrderLite; restaurantId: string; type: OrderType; cajaOpen: boolean; stageBusy: string | null;
+  delifastEnabled: boolean; mesaReadyButton: boolean; blocked: boolean; chargesEnabled: boolean; paymentFromToteat: boolean;
+  onStageChange: (o: PosOrderLite, stage: string) => void; onBlock: (o: PosOrderLite) => void; onDismissBlock: () => void;
+  onClose: () => void; onPaid: () => void; onRefresh: () => void; navigate: (path: string) => void;
+}) {
+  const { order, restaurantId, type, onClose, onPaid } = props
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', handler)
+    return () => document.removeEventListener('keydown', handler)
+  }, [onClose])
+
+  const isDineIn = order.saleType === 'dine-in' || order.saleType === 'dinein' || !!order.tableLabel
+  const title = isDineIn
+    ? (order.tableLabel ? (/^\d+$/.test(order.tableLabel) ? `Mesa ${order.tableLabel}` : order.tableLabel) : 'Mesa')
+    : (displayName(order.customerName || 'Cliente'))
+  const sub = `Pedido #${order.orderReference ?? order.id.slice(-6)}`
+  const paid = isPaid(order)
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'var(--bg,#f6f5f2)', display: 'flex', flexDirection: 'column' }}>
+      {/* Top-bar */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 18px', borderBottom: '1px solid var(--line)', background: 'var(--surface)', flexShrink: 0 }}>
+        <button onClick={onClose} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 13px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--sunk)', color: 'var(--ink-2)', cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 13, fontWeight: 700 }}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          Pedidos
+        </button>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontFamily: 'var(--sans)', fontWeight: 800, fontSize: 17, color: 'var(--ink)', lineHeight: 1.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
+          <div style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--ink-3)', letterSpacing: '.03em' }}>{sub}</div>
+        </div>
+        <span style={{ flex: 1 }} />
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 12px', borderRadius: 20, fontFamily: 'var(--sans)', fontSize: 12.5, fontWeight: 700, border: `1px solid ${paid ? '#86efac' : 'var(--amber)'}`, background: paid ? '#f0fdf4' : 'var(--amber-tint)', color: paid ? '#15803d' : 'var(--amber-press)' }}>
+          {paid
+            ? <><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"><path d="M20 6L9 17l-5-5"/></svg>Pagado</>
+            : 'Por pagar'}
+        </span>
+      </div>
+      {/* Dos paneles */}
+      <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+        <div style={{ flex: '1 1 0', minWidth: 0, overflow: 'auto', borderRight: '1px solid var(--line)', background: 'var(--surface)' }}>
+          <OrderDetailPanel
+            order={order}
+            restaurantId={restaurantId}
+            cajaOpen={props.cajaOpen}
+            stageBusy={props.stageBusy}
+            delifastEnabled={props.delifastEnabled}
+            mesaReadyButton={props.mesaReadyButton}
+            blocked={props.blocked}
+            onStageChange={props.onStageChange}
+            onCobro={() => {}}
+            onBlock={props.onBlock}
+            chargesEnabled={props.chargesEnabled}
+            paymentFromToteat={props.paymentFromToteat}
+            onDismissBlock={props.onDismissBlock}
+            onClose={onClose}
+            onPaid={onPaid}
+            onRefresh={props.onRefresh}
+            navigate={props.navigate}
+            inlineHistory
+            hideHeader
+            hideCharge
+          />
+        </div>
+        <div style={{ flex: '1 1 0', minWidth: 0, overflow: 'auto', background: 'var(--surface)' }}>
+          <CobroModal order={order} restaurantId={restaurantId} type={type} delifastEnabled={props.delifastEnabled} embedded onClose={onClose} onPaid={onPaid} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ── Desktop detail modal ─────────────────────────────────────────────
 export function DesktopDetailModal({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   useEffect(() => {
@@ -2044,8 +2128,11 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
     if (!chargesEnabled) return
     setBlockedId(null)
     if (!cajaOpen) { navigate('/pos/caja'); return }
+    // Desktop con register ON: el cobro vive en la pantalla unificada full-screen
+    // (detalle + cobro). Abrirla = seleccionar el pedido. En móvil: modal de cobro.
+    if (isDesktop) { setSelected(o); return }
     setCobro(o)
-    if (!isDesktop) setSelected(null)
+    setSelected(null)
   }, [cajaOpen, isDesktop, navigate, chargesEnabled])
 
   // Intento de avanzar un pedido impago → se intercepta y la tarjeta se pone roja.
@@ -2754,7 +2841,30 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
     return (
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         {listSection}
-        {selected && (
+        {/* Register ON (POS operativo completo): pantalla completa unificada
+            (detalle + cobro). Register OFF (ej. Hand Roll): modal de detalle actual. */}
+        {selected && chargesEnabled && (
+          <PosChargeScreen
+            order={selected}
+            restaurantId={selected._branchId || restaurantId}
+            type={type}
+            cajaOpen={cajaOpen}
+            stageBusy={stageBusy}
+            delifastEnabled={delifastEnabled}
+            mesaReadyButton={mesaReadyButton}
+            blocked={blockedId === selected.id}
+            chargesEnabled={chargesEnabled}
+            paymentFromToteat={paymentFromToteat}
+            onStageChange={changeStage}
+            onBlock={blockAdvance}
+            onDismissBlock={dismissBlock}
+            onClose={() => setSelected(null)}
+            onPaid={() => { setSelected(null); setBlockedId(null); fetchOrders() }}
+            onRefresh={() => fetchOrders()}
+            navigate={navigate}
+          />
+        )}
+        {selected && !chargesEnabled && (
           <DesktopDetailModal onClose={() => setSelected(null)}>
             <OrderDetailPanel
               order={selected}
@@ -2822,7 +2932,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
 
 // ── Modal de cobro ─────────────────────────────────────────────────
 // Exportado para reutilizarlo desde la cuenta de mesa (mismo cobro + boleta).
-export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose, onPaid }: { order: PosOrderLite; restaurantId: string; type: OrderType; delifastEnabled: boolean; onClose: () => void; onPaid: () => void }) {
+export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose, onPaid, embedded = false }: { order: PosOrderLite; restaurantId: string; type: OrderType; delifastEnabled: boolean; onClose: () => void; onPaid: () => void; embedded?: boolean }) {
   const total = order.totalAmount || 0
   const paid = isPaid(order)
   // Pagos combinados: lista de partes { método, monto aplicado, recibido }. El
@@ -2965,13 +3075,14 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
     const payLabel = ppParts.length > 1
       ? ppParts.map(p => `${payMethods.find(x => x.key === p.method)?.label ?? p.method} ${clp(Number(p.amount) || 0)}`).join(' + ')
       : (pp?.method || wp?.method || '')
-    return (
-      <div className="pos-modal-overlay" onClick={onClose}>
-        <div className="pos-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 400, width: '100%', position: 'relative' }}>
+    const paidInner = (
+      <>
+          {!embedded && (
           <button onClick={onClose} aria-label="Cerrar" style={closeXStyle}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
-          <div className="pos-modal-title" style={{ marginBottom: 14, paddingRight: 32 }}>{displayName(order.customerName || 'Cliente')}</div>
+          )}
+          <div className="pos-modal-title" style={{ marginBottom: 14, paddingRight: embedded ? 0 : 32 }}>{embedded ? 'Cobro' : displayName(order.customerName || 'Cliente')}</div>
           <div style={{ ...row, borderBottom: '1px dashed var(--line-strong)', paddingBottom: 10, marginBottom: 10 }}>
             <span style={{ color: 'var(--ink-2)', fontSize: 14 }}>Total</span>
             <span style={{ ...num, fontWeight: 800, fontSize: 22, color: 'var(--ink)' }}>{clp(total)}</span>
@@ -2989,6 +3100,13 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
             </button>
           </div>
           <AnularPedido confirm={confirmCancel} setConfirm={setConfirmCancel} reason={cancelReason} setReason={setCancelReason} canceling={canceling} onConfirm={handleCancel} />
+      </>
+    )
+    if (embedded) return <div className="pos-charge-cobro" style={{ height: '100%', overflow: 'auto', padding: '20px 22px' }}>{paidInner}</div>
+    return (
+      <div className="pos-modal-overlay" onClick={onClose}>
+        <div className="pos-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 400, width: '100%', position: 'relative' }}>
+          {paidInner}
         </div>
       </div>
     )
@@ -3060,13 +3178,14 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
     </div>
   )
 
-  return (
-    <div className="pos-modal-overlay" onClick={onClose}>
-      <div className="pos-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 400, width: '100%', padding: 20, position: 'relative' }}>
+  const inner = (
+    <>
+        {!embedded && (
         <button onClick={onClose} aria-label="Cerrar" style={closeXStyle}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
-        <div className="pos-modal-title" style={{ marginBottom: 10, paddingRight: 32 }}>Cobrar · {displayName(order.customerName || 'Cliente')}</div>
+        )}
+        <div className="pos-modal-title" style={{ marginBottom: 10, paddingRight: embedded ? 0 : 32, fontSize: embedded ? 22 : undefined }}>{embedded ? 'Cobrar pedido' : `Cobrar · ${displayName(order.customerName || 'Cliente')}`}</div>
 
         <div style={{ borderBottom: '1px dashed var(--line-strong)', paddingBottom: 8, marginBottom: 8 }}>
           <div style={row}>
@@ -3176,11 +3295,18 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
         )}
 
         <div className="pos-modal-actions" style={{ marginTop: 0 }}>
-          <button className="pos-modal-cancel" onClick={onClose}>Cancelar</button>
-          <button className="pos-modal-ok" disabled={!canPay || sending || (factura.on && !facturaReady)} onClick={handlePay} style={{ opacity: !canPay || sending || (factura.on && !facturaReady) ? 0.6 : 1 }}>
-            {sending ? 'Cobrando…' : factura.on ? `Cobrar y facturar ${clp(grandTotal)}` : `Cobrar ${clp(grandTotal)}`}
+          {!embedded && <button className="pos-modal-cancel" onClick={onClose}>Cancelar</button>}
+          <button className="pos-modal-ok" disabled={!canPay || sending || (factura.on && !facturaReady)} onClick={handlePay} style={{ opacity: !canPay || sending || (factura.on && !facturaReady) ? 0.6 : 1, width: embedded ? '100%' : undefined }}>
+            {sending ? 'Cobrando…' : embedded ? `Confirmar cobro · ${clp(grandTotal)}` : factura.on ? `Cobrar y facturar ${clp(grandTotal)}` : `Cobrar ${clp(grandTotal)}`}
           </button>
         </div>
+    </>
+  )
+  if (embedded) return <div className="pos-charge-cobro" style={{ height: '100%', overflow: 'auto', padding: '20px 22px' }}>{inner}</div>
+  return (
+    <div className="pos-modal-overlay" onClick={onClose}>
+      <div className="pos-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 400, width: '100%', padding: 20, position: 'relative' }}>
+        {inner}
       </div>
     </div>
   )
