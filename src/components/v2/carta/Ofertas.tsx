@@ -169,7 +169,7 @@ function Editor({ p, rid, restaurants, cats, prods, tipoUrl, onTipo, onClose, on
     setGuardando(true);
     try {
       if (p) { await reqJson("PUT", { id: p.id, ...payload() }); onListo("Cambios guardados"); onClose(); }
-      else { const n = await crear(nombre.trim()); onListo("Oferta creada"); onAbrir(n.id); }
+      else { await crear(nombre.trim()); onListo("Oferta creada"); onClose(); }
     } catch (x) { setError((x as Error).message); }
     setGuardando(false);
   }

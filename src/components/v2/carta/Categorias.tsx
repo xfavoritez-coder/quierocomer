@@ -232,7 +232,7 @@ function Editor({ c, rid, cats, prods, tienda, grupos, onClose, onListo, onAbrir
         if (conHorario) Object.assign(extra, horario);
         if (Object.keys(extra).length) await reqJson(API, "PUT", { id: nueva.id, ...extra });
         if (grupo) await asignarCarta(nueva.id, grupo);
-        onListo("Categoría creada"); onAbrir(nueva.id);
+        onListo("Categoría creada"); onClose();
       } else {
         const ch: Record<string, unknown> = {};
         if (nombre.trim() !== c.name) ch.name = nombre.trim();

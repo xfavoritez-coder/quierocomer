@@ -121,8 +121,9 @@ export function Barras({ data, fmtEje = (n) => num(n), promedio, alto = 200, ari
         {promedio != null && <div className="q-rp-avg" style={{ bottom: `${(promedio / max) * 100}%` }} />}
       </div>
       <div className={`q-rp-cols${data.length > 16 ? " many" : ""}`}>
-        {data.map((d) => (
-          <div key={d.k} className={`q-rp-col${d.v == null ? " nod" : ""}`} tabIndex={d.v == null ? undefined : 0}>
+        {data.map((d, i) => (
+          // ini/fin: el tooltip de las primeras y últimas barras se ancla al borde para no salirse del gráfico.
+          <div key={d.k} className={`q-rp-col${d.v == null ? " nod" : ""}${i < 2 ? " ini" : i >= data.length - 2 ? " fin" : ""}`} tabIndex={d.v == null ? undefined : 0}>
             {d.v == null ? <span className="q-rp-nd">—</span> : (<>
               {d.tip && <div className="q-rp-tip">{d.tip}</div>}
               <div className="q-rp-pair">

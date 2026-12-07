@@ -530,8 +530,9 @@ export function RpStyles() {
     .q-rp-cols.many .q-rp-pair i{width:45%;border-radius:3px 3px 0 0}.q-rp-cols.many{gap:2px}
     .q-rp-val{font-style:normal;position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;color:var(--ink2);white-space:nowrap}
     .q-rp-nd{color:var(--mute);margin-bottom:4px}
-    .q-rp-tip{display:none;position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);background:var(--dark);color:#fff;padding:8px 10px;border-radius:9px;font-size:12px;line-height:1.45;white-space:nowrap;z-index:5;pointer-events:none}
+    .q-rp-tip{display:none;position:absolute;top:0;left:50%;transform:translateX(-50%);box-shadow:0 6px 18px rgba(87,83,78,.22);background:var(--dark);color:#fff;padding:8px 10px;border-radius:9px;font-size:12px;line-height:1.45;white-space:nowrap;z-index:5;pointer-events:none}
     .q-rp-col:hover .q-rp-tip,.q-rp-col:focus .q-rp-tip{display:block}
+    .q-rp-col.ini .q-rp-tip{left:0;transform:none}.q-rp-col.fin .q-rp-tip{left:auto;right:0;transform:none}
     .q-rp-col:hover .q-rp-pair i:not(.b),.q-rp-col:focus .q-rp-pair i:not(.b){background:var(--amber-press)}
     .q-rp-box .q-rp-ch{margin-bottom:34px}
     .q-rp-g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
