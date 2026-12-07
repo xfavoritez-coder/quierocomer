@@ -27,6 +27,9 @@ async function backfillMirror(restaurantId: string): Promise<void> {
     where: {
       restaurantId, source: "ecommerce", createdAt: { gte: since },
       status: { in: ["ACCEPTED", "PREPARING", "READY", "IN_DELIVERY"] },
+      // Los programados que aún no se liberan NO se espejan: se quedan en la franja morada
+      // «Programados» hasta que el cron los suelte a su hora (antes entraban al tiro como pedido).
+      OR: [{ scheduledFor: null }, { scheduledReleasedAt: { not: null } }],
     },
     select: { id: true },
     take: 60,

@@ -73,6 +73,10 @@
       "schedule": "0 13 * * *"
     },
     {
+      "path": "/api/cron/demo-vivo",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/cron/demo-al-dia",
       "schedule": "15 4 * * *"
     }
