@@ -802,9 +802,9 @@ function OrderCard({
                 para que el local vea que el repartidor cerró la entrega (aunque falte cobrar). */}
             {conPillRepartidor && (() => {
               const delivered = order.opsStage === 'delivered'
-              // La pastilla dice solo el estado («En reparto» / «Entregado»), sin el nombre del repartidor
-              // (pedido del dueño, dic 2026). El nombre queda en el tooltip.
-              const estado = delivered ? 'Entregado' : 'En reparto'
+              // Nombre (de pila) del repartidor propio delante del estado: "Mark en reparto".
+              const firstName = (order.assignedTo || '').trim().split(/\s+/)[0] || 'Repartidor'
+              const estado = delivered ? 'entregado' : 'en reparto'
               const pill = (
                 <span title={`${order.assignedTo || 'Repartidor'} · ${delivered ? 'Entregado' : 'En reparto'}`} style={{
                   display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700,
@@ -815,7 +815,8 @@ function OrderCard({
                   border: `1px solid ${delivered ? '#cbd5e1' : '#93c5fd'}`,
                 }}>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 18h8M4 6h4l2.5 8M15 10h3l2 4"/></svg>
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{estado}</span>
+                  {/* Nombre del repartidor + estado (ej. "Mark en reparto"). */}
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{firstName} {estado}</span>
                 </span>
               )
               // "Ver en vivo" del repartidor propio → la MISMA página que ve el cliente

@@ -770,7 +770,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
 
       {/* Acompañamientos */}
       {!isMesa && cart.length > 0 && data.tenant.accompaniments && ((data.tenant.accompaniments as AccompConfig).perAmountEnabled || (data.tenant.accompaniments as AccompConfig).perProductEnabled) && (
-        <AccompanimentsSection
+        <AccompanimentsSection sutil
           config={data.tenant.accompaniments as AccompConfig}
           items={cart.map(i => ({ product_id: i.product_id, name: i.name, quantity: i.quantity, unit_price: i.unit_price }))}
           subtotal={subtotal}

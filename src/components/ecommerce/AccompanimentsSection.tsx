@@ -10,9 +10,11 @@ interface Props {
   primaryColor: string;
   onResolve: (r: { pending: string[]; notesPart: string }) => void;
   persistKey?: string; // si se pasa, recuerda la selección (por composición del carrito)
+  /** POS / tomador de pedidos: botones − / + incoloros (borde gris, sin el color del local). */
+  sutil?: boolean;
 }
 
-export default function AccompanimentsSection({ config, items, subtotal, primaryColor, onResolve, persistKey }: Props) {
+export default function AccompanimentsSection({ config, items, subtotal, primaryColor, onResolve, persistKey, sutil }: Props) {
   const unifiedList = useMemo(() => buildUnifiedList(config, items, subtotal), [config, items, subtotal]);
   const pools = useMemo(() => groupPools(config, items), [config, items]);
   const [qty, setQty] = useState<Record<string, number>>({});
@@ -91,11 +93,11 @@ export default function AccompanimentsSection({ config, items, subtotal, primary
                 {isDeclined ? "Elegir" : "No quiero"}
               </button>
               <div className="flex items-center gap-1 shrink-0">
-                <button onClick={() => dec(entry.name)} disabled={q === 0 || isDeclined} className="w-6 h-6 rounded-md bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition disabled:opacity-30">
+                <button onClick={() => dec(entry.name)} disabled={q === 0 || isDeclined} className={`w-6 h-6 rounded-md flex items-center justify-center transition disabled:opacity-30 ${sutil ? "bg-white border border-gray-200 text-stone-600 hover:bg-gray-50" : "bg-gray-100 hover:bg-gray-200"}`}>
                   <Minus className="w-3 h-3" />
                 </button>
                 <span className={`w-4 text-center text-sm font-black ${isDeclined ? "text-gray-300" : "text-gray-800"}`}>{q}</span>
-                <button onClick={() => inc(entry.name, max)} disabled={atMax || isDeclined} className="w-6 h-6 rounded-md flex items-center justify-center transition text-white disabled:opacity-30" style={{ background: isDeclined ? "#d1d5db" : primaryColor }}>
+                <button onClick={() => inc(entry.name, max)} disabled={atMax || isDeclined} className={`w-6 h-6 rounded-md flex items-center justify-center transition disabled:opacity-30 ${sutil ? "bg-white border border-gray-200 text-stone-600 hover:bg-gray-50" : "text-white"}`} style={sutil ? undefined : { background: isDeclined ? "#d1d5db" : primaryColor }}>
                   <Plus className="w-3 h-3" />
                 </button>
               </div>
