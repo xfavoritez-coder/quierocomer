@@ -384,6 +384,14 @@
 .qs .pr-once{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px;margin:28px auto 0;max-width:920px;font-size:14px;color:var(--ink2)}
 .qs .pr-once>span:first-child{color:var(--ink3);width:100%;text-align:center;font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
 .qs .pr-once b{color:var(--ink);font-weight:600}
+.qs .pr-per{display:flex;gap:4px;margin:16px auto 0;padding:4px;border-radius:999px;background:#F0EEEA;width:max-content}
+.qs .pr-per button{border:0;background:none;padding:8px 18px;border-radius:999px;font-size:14px;font-weight:600;color:var(--ink2);cursor:pointer;display:flex;align-items:center;gap:7px}
+.qs .pr-per button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.qs .pr-per em{font-style:normal;font-size:11.5px;font-weight:700;color:#fff;background:#E8590C;padding:2px 7px;border-radius:999px}
+.qs .pr-pn{text-align:center;font-size:14px;color:#15803D;font-weight:600;margin-top:12px}
+.qs .pc .d s{color:var(--ink3)}
+.qs .ad em s{display:block;font-weight:500;font-size:12.5px;color:var(--ink3)}
+.qs .ad em.pr-gr{color:#15803D}
 .qs .pr-notas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 32px;margin-top:72px}
 .qs .pr-notas>div{border-top:1px solid #DDD9D2;padding-top:18px}
 .qs .pr-notas b{display:block;font-size:15px}.qs .pr-notas span{display:block;font-size:14px;color:var(--ink2);margin-top:4px;line-height:1.5}
@@ -469,7 +477,8 @@
  .qs .addons{grid-template-columns:minmax(0,1fr)}
  .qs .prices.n2{grid-template-columns:minmax(0,1fr)}
  .qs .pr-notas{grid-template-columns:minmax(0,1fr);gap:20px;margin-top:52px}
- .qs .ptabs{justify-content:flex-start}
+ .qs .ptabs{display:grid;grid-template-columns:1fr 1fr;width:100%;border-radius:18px;overflow:visible}
+ .qs .ptabs button{border-radius:14px;padding:10px 8px;font-size:13.5px;white-space:normal}
  .qs .mdl{padding:16px}.qs .mbox{border-radius:24px;max-height:calc(100% - 32px);padding:24px 20px 22px}.qs .mbox h2{font-size:23px;margin-top:14px}
 }
 @media (prefers-reduced-motion:reduce){
