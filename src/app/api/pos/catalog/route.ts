@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { conRepetibles } from '@/lib/modificadores/repetibles'
 import { prisma } from '@/lib/prisma'
 import { preciosEnCanal } from '@/lib/carta/canales'
 import { puedeVerLocal } from "@/lib/ecommerce/panelAuth";
@@ -66,6 +67,8 @@ export async function GET(req: NextRequest) {
   // Precio propio del POS (Mi carta › Tabla de precios, ProductoCanal canal «pos»). Sin filas → Map vacío → igual que siempre.
   // Con precio de canal, la oferta (discountPrice, precio fijo) solo vale si es menor: el cliente cobra discount_price ?? price.
   const preciosPos = await preciosEnCanal(restaurantId, 'pos')
+  // Preguntas donde se puede repetir la misma opción (columna que se crea sola; si no existe, ninguna).
+  await conRepetibles(dishes.flatMap(d => d.modifierTemplates.flatMap(t => t.groups)))
   const filteredDishes = dishes
     .filter(d => activeCatIds.has(d.categoryId))
     .map(d => {

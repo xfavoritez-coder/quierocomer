@@ -69,13 +69,27 @@ export default function ProductModal({ product, primaryColor, onClose, scrollIma
     });
   }
 
+  // Preguntas «repetibles» (allow_repeat): la misma opción puede ir varias veces ("a,a,a,b").
+  const idsDe = (groupId: string) => (selectedOptions[groupId] ?? "").split(",").filter(Boolean);
+  const cantidad = (groupId: string, valueId: string) => idsDe(groupId).filter((x) => x === valueId).length;
+  function cambiarCantidad(groupId: string, valueId: string, delta: number, maxSelect: number) {
+    setErrorGroupId((cur) => (cur === groupId ? null : cur));
+    setSelectedOptions((prev) => {
+      const ids = (prev[groupId] ?? "").split(",").filter(Boolean);
+      if (delta > 0) { if (ids.length >= maxSelect) return prev; ids.push(valueId); }
+      else { const i = ids.lastIndexOf(valueId); if (i < 0) return prev; ids.splice(i, 1); }
+      return { ...prev, [groupId]: ids.join(",") };
+    });
+  }
+
   function isSelected(groupId: string, valueId: string): boolean {
     return (selectedOptions[groupId] ?? "").split(",").includes(valueId);
   }
 
   const optionsDelta = groups.reduce((sum, g) => {
+    // Cada vez que aparece la opción suma su precio (las repetibles pueden venir varias veces).
     const selected = (selectedOptions[g.id] ?? "").split(",").filter(Boolean);
-    return sum + g.values.filter((v) => selected.includes(v.id)).reduce((s, v) => s + v.price_delta, 0);
+    return sum + selected.reduce((s, id) => s + (g.values.find((v) => v.id === id)?.price_delta ?? 0), 0);
   }, 0);
   const unitPrice = product.price + optionsDelta;
 
@@ -178,13 +192,36 @@ export default function ProductModal({ product, primaryColor, onClose, scrollIma
               <span className="text-[10px] font-black bg-red-50 text-red-600 border border-red-200 rounded-full px-2 py-0.5">Obligatorio</span>
             )}
             {group.max_select > 1 && (
-              <span className="text-[10px] font-semibold text-gray-400">Hasta {group.max_select}</span>
+              group.allow_repeat
+                ? <span className="ml-auto text-[11px] font-semibold" style={{ color: idsDe(group.id).length >= group.max_select ? primaryColor : "#9CA3AF" }}>{idsDe(group.id).length >= group.max_select ? "Completo" : `${idsDe(group.id).length} de ${group.max_select}`}</span>
+                : <span className="text-[10px] font-semibold text-gray-400">Hasta {group.max_select}</span>
             )}
           </div>
           <div className="flex flex-col gap-1.5">
             {group.values.map((v) => {
               const sel = isSelected(group.id, v.id);
               const soldOut = v.is_sold_out === true;
+              if (group.allow_repeat) {
+                const n = cantidad(group.id, v.id);
+                const lleno = idsDe(group.id).length >= group.max_select;
+                return (
+                  <div key={v.id} className={`flex items-center justify-between rounded-xl border px-3 py-2 transition ${soldOut ? "border-gray-200 opacity-50" : n ? "border-2" : "border-gray-200"}`} style={n && !soldOut ? { borderColor: primaryColor, background: `${primaryColor}10` } : {}}>
+                    <span className="min-w-0">
+                      <span className={`block text-sm font-medium ${soldOut ? "text-gray-400 line-through" : "text-gray-700"}`}>{v.name}</span>
+                      {!soldOut && v.price_delta !== 0 && <span className="text-xs text-gray-500">{v.price_delta > 0 ? "+" : ""}{clp(v.price_delta)}</span>}
+                    </span>
+                    {soldOut ? (
+                      <span className="text-[10px] font-black bg-gray-100 text-gray-500 border border-gray-200 rounded-full px-2 py-0.5">Agotado</span>
+                    ) : (
+                      <span className="flex items-center gap-2.5 shrink-0">
+                        <button type="button" aria-label={`Quitar ${v.name}`} disabled={!n} onClick={() => cambiarCantidad(group.id, v.id, -1, group.max_select)} className="grid h-8 w-8 place-items-center rounded-full border-[1.5px] text-lg leading-none disabled:opacity-30" style={{ borderColor: n ? primaryColor : "#D1D5DB", color: n ? primaryColor : "#9CA3AF" }}>−</button>
+                        <span className="w-4 text-center text-sm font-bold text-gray-800 tabular-nums">{n}</span>
+                        <button type="button" aria-label={`Agregar ${v.name}`} disabled={lleno} onClick={() => cambiarCantidad(group.id, v.id, 1, group.max_select)} className="grid h-8 w-8 place-items-center rounded-full border-[1.5px] text-lg leading-none disabled:opacity-30" style={{ borderColor: primaryColor, color: primaryColor }}>+</button>
+                      </span>
+                    )}
+                  </div>
+                );
+              }
               return (
                 <label key={v.id} className={`flex items-center justify-between rounded-xl border px-3 py-2.5 transition ${soldOut ? "border-gray-200 opacity-50 cursor-not-allowed" : `cursor-pointer ${sel ? "border-2" : "border-gray-200 hover:border-gray-300"}`}`} style={sel && !soldOut ? { borderColor: primaryColor, background: `${primaryColor}10` } : {}}>
                   <span className={`text-sm font-medium ${soldOut ? "text-gray-400 line-through" : "text-gray-700"}`}>{v.name}</span>

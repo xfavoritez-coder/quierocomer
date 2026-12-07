@@ -31,6 +31,7 @@ import StoreStyles from "./StoreStyles";
 import ImpactSkin from "./ImpactSkin";
 import AccompanimentsSection from "./AccompanimentsSection";
 import { useFavicon } from "@/lib/ecommerce/useFavicon";
+import { juntarOpciones } from "@/lib/modificadores/texto";
 
 const PAY_META: Record<string, { label: string; hint: string; Icon: any; online?: boolean }> = {
   webpay: { label: "Webpay", hint: "Paga online con tarjeta", Icon: CreditCard, online: true },
@@ -778,7 +779,7 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
                     <div className="min-w-0 flex-1">
                       <span className="text-gray-700 font-medium leading-snug">{it.name}</span>
                       {it.options.length > 0 && (
-                        <span className="block text-xs text-gray-400 truncate">{it.options.map((o) => o.value).join(", ")}</span>
+                        <span className="block text-xs text-gray-400 truncate">{juntarOpciones(it.options.map((o) => o.value))}</span>
                       )}
                       <div className="flex items-center gap-2 mt-1.5">
                         <div className="flex items-center gap-1 bg-gray-100 rounded-lg">

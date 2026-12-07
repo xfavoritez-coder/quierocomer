@@ -1,6 +1,7 @@
 'use client'
 
 import type { RoundItem } from '@/lib/pos/types'
+import { juntarOpciones } from '@/lib/modificadores/texto'
 
 interface OrderPanelProps {
   items: RoundItem[]
@@ -60,7 +61,7 @@ export default function OrderPanel({ items, onUpdateQuantity, onRemove, onSend, 
               <div className="n">
                 {item.dish_name}
                 {item.modifiers.length > 0 && (
-                  <span className="mod">{item.modifiers.map(m => m.option_name).join(', ')}</span>
+                  <span className="mod">{juntarOpciones(item.modifiers.map(m => m.option_name))}</span>
                 )}
                 {item.note && <span className="note">{item.note}</span>}
               </div>

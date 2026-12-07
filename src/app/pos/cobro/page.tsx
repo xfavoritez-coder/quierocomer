@@ -7,6 +7,7 @@ import { v4 as uuidv4 } from 'uuid'
 import PosHeader from '../components/PosHeader'
 import { usePosNav } from '../lib/usePosNav'
 import { usePosRestaurant } from '../lib/usePosRestaurant'
+import { juntarOpciones } from '@/lib/modificadores/texto'
 
 const TEST_USER_ID = 'pos-garzon'
 
@@ -275,7 +276,7 @@ function CobroPageInner() {
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 14, fontWeight: 500, color: isPaid ? 'var(--ink-3)' : 'var(--ink)', textDecoration: isPaid ? 'line-through' : undefined }}>{item.dish_name}</div>
                       {item.modifiers?.length > 0 && (
-                        <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 2 }}>{item.modifiers.map(m => m.option_name).join(' · ')}</div>
+                        <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 2 }}>{juntarOpciones(item.modifiers.map(m => m.option_name), ' · ')}</div>
                       )}
                     </div>
                     <span style={{ ...mono, fontSize: 13, color: 'var(--ink-2)', flexShrink: 0 }}>${(item.quantity * item.unit_price).toLocaleString('es-CL')}</span>

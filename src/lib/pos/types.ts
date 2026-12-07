@@ -329,6 +329,8 @@ export interface CachedModifierGroup {
   required: boolean
   min_select: number
   max_select: number
+  /** Se puede elegir la misma opción varias veces (− / +). */
+  allow_repeat?: boolean
   options: CachedModifierOption[]
 }
 

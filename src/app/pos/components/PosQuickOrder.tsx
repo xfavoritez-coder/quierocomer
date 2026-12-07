@@ -7,6 +7,7 @@ import { cleanAddr } from '@/lib/ecommerce/addressClean'
 import { computeDiscount, type Coupon } from '@/lib/ecommerce/coupons'
 import AccompanimentsSection from '@/components/ecommerce/AccompanimentsSection'
 import { usePosFeatures } from '../lib/usePosFeatures'
+import { juntarOpciones } from '@/lib/modificadores/texto'
 
 // Cache de la config del POS (carta compartida + venta rápida) para que el modal la
 // precargue y el selector de carta esté presente desde el primer render (sin salto).
@@ -975,7 +976,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontFamily: F, fontSize: 15, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.3 }}>{item.name}</div>
                         {item.options.length > 0 && (
-                          <div style={{ fontFamily: F, fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>{item.options.map(o => o.value).join(' · ')}</div>
+                          <div style={{ fontFamily: F, fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>{juntarOpciones(item.options.map(o => o.value), ' · ')}</div>
                         )}
                       </div>
                       <div style={{ textAlign: 'right', flexShrink: 0 }}>
@@ -1345,6 +1346,15 @@ function ModifiersOverlay({ product, groups, onAdd, onClose }: {
       return prev
     })
   }
+  // Preguntas repetibles (allow_repeat): la misma opción puede ir varias veces (− / +).
+  const cambiar = (gId: string, maxSelect: number, valueId: string, delta: number) => {
+    setSelected(prev => {
+      const cur = [...(prev[gId] ?? [])]
+      if (delta > 0) { if (cur.length >= maxSelect) return prev; cur.push(valueId) }
+      else { const i = cur.lastIndexOf(valueId); if (i < 0) return prev; cur.splice(i, 1) }
+      return { ...prev, [gId]: cur }
+    })
+  }
 
   const optionsFlat: CartOption[] = groups.flatMap(g => (selected[g.id] ?? []).map(vid => {
     const val = (g.values ?? []).find(v => v.id === vid)!
@@ -1374,10 +1384,28 @@ function ModifiersOverlay({ product, groups, onAdd, onClose }: {
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                 <span style={{ fontFamily: F, fontSize: 14, fontWeight: 700, color: '#111' }}>{g.name}</span>
                 {g.is_required && <span style={{ fontSize: 10, fontWeight: 700, color: '#ef4444', background: '#fef2f2', padding: '1px 6px', borderRadius: 4 }}>Requerido</span>}
-                {g.max_select > 1 && <span style={{ fontSize: 11, color: '#4b5563' }}>Max {g.max_select}</span>}
+                {g.max_select > 1 && <span style={{ fontSize: 11, color: '#4b5563' }}>{g.allow_repeat ? `${(selected[g.id] ?? []).length} de ${g.max_select}` : `Max ${g.max_select}`}</span>}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {(g.values ?? []).map(v => {
+                {g.allow_repeat && (g.values ?? []).map(v => {
+                  const n = (selected[g.id] ?? []).filter(x => x === v.id).length
+                  const lleno = (selected[g.id] ?? []).length >= g.max_select
+                  const soldOut = v.is_sold_out === true
+                  const b = (on: boolean): React.CSSProperties => ({ width: 30, height: 30, borderRadius: '50%', border: `1.5px solid ${AMBER}`, background: '#fff', color: AMBER, fontSize: 17, lineHeight: 1, cursor: on ? 'pointer' : 'default', opacity: on ? 1 : 0.3, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 })
+                  return (
+                    <div key={v.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px 6px 10px', borderRadius: 8, border: n ? `2px solid ${AMBER}` : '1.5px solid #d1d5db', background: n ? `${AMBER}08` : '#fff', opacity: soldOut ? 0.6 : 1 }}>
+                      <span style={{ flex: 1, fontFamily: F, fontSize: 13, color: '#111', textDecoration: soldOut ? 'line-through' : 'none' }}>{v.name}{v.price_delta !== 0 && <span style={{ fontFamily: MONO, fontSize: 12, color: '#4b5563' }}> {v.price_delta > 0 ? '+' : ''}{clp(v.price_delta)}</span>}</span>
+                      {soldOut ? <span style={{ fontFamily: F, fontSize: 10.5, fontWeight: 800, color: '#ef4444', background: 'rgba(239,68,68,0.12)', borderRadius: 5, padding: '1px 6px' }}>Agotado</span> : (
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <button type="button" aria-label={`Quitar ${v.name}`} disabled={!n} onClick={() => cambiar(g.id, g.max_select, v.id, -1)} style={b(n > 0)}>−</button>
+                          <span style={{ minWidth: 14, textAlign: 'center', fontFamily: F, fontWeight: 800, fontSize: 14 }}>{n}</span>
+                          <button type="button" aria-label={`Agregar ${v.name}`} disabled={lleno} onClick={() => cambiar(g.id, g.max_select, v.id, 1)} style={b(!lleno)}>+</button>
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
+                {!g.allow_repeat && (g.values ?? []).map(v => {
                   const checked = (selected[g.id] ?? []).includes(v.id)
                   const soldOut = v.is_sold_out === true
                   return (

@@ -8,6 +8,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { supabase } from "@/lib/supabase";
 import { isOrderSoundEnabled } from "@/app/pos/lib/orderSound";
 import ComandaPrinter from "@/components/ecommerce/ComandaPrinter";
+import { juntarOpciones } from "@/lib/modificadores/texto";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -822,7 +823,7 @@ function DetailModal({ order, onClose, onStatusChange, onForceStatus, onResendPo
                 <div key={i} style={{ padding: "10px 12px", borderBottom: i < items.length - 1 ? "1px solid var(--adm-card-border)" : "none", display: "flex", justifyContent: "space-between", gap: 10 }}>
                   <div style={{ minWidth: 0 }}>
                     <p style={{ fontFamily: FB, fontSize: "0.84rem", color: "var(--adm-text)", margin: 0 }}><b>{it.quantity}×</b> {it.dishName || it.name}</p>
-                    {it.selectedOptions?.length ? <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "2px 0 0" }}>{it.selectedOptions.map((o) => o.optionName).join(", ")}</p> : null}
+                    {it.selectedOptions?.length ? <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "2px 0 0" }}>{juntarOpciones(it.selectedOptions.map((o) => o.optionName))}</p> : null}
                   </div>
                   <span style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text2)", flexShrink: 0 }}>{fmt((it.unitTotal ?? it.unit_price ?? 0) * it.quantity)}</span>
                 </div>

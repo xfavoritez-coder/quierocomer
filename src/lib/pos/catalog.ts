@@ -34,6 +34,7 @@ export async function refreshCatalog(restaurantId: string): Promise<CachedProduc
             required: boolean
             minSelect: number
             maxSelect: number
+            allowRepeat?: boolean
             options: Array<{
               id: string
               name: string
@@ -64,6 +65,7 @@ export async function refreshCatalog(restaurantId: string): Promise<CachedProduc
           required: g.required,
           min_select: g.minSelect,
           max_select: g.maxSelect,
+          allow_repeat: g.allowRepeat === true,
           options: g.options.map((o): CachedModifierOption => ({
             id: o.id,
             name: o.name,

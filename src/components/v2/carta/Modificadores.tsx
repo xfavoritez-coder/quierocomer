@@ -14,7 +14,7 @@ import { Arrastrable, Buscador, Confirmar, EstilosComun, norm, useCarta, useUrl,
 
 import CargaQC from "@/components/v2/CargaQC";
 type Opt = { id: string; name: string; priceAdjustment: number; isHidden?: boolean; position: number; toteatProductId?: string | null };
-type Grp = { id: string; name: string; required: boolean; minSelect: number; maxSelect: number; position: number; showOptionFinalPrice?: boolean; options: Opt[] };
+type Grp = { id: string; name: string; required: boolean; minSelect: number; maxSelect: number; position: number; showOptionFinalPrice?: boolean; allowRepeat?: boolean; options: Opt[] };
 type Tpl = { id: string; name: string; groups: Grp[]; dishes: { id: string; name: string }[] };
 
 const API = "/api/admin/modifier-templates";
@@ -96,12 +96,12 @@ export default function Modificadores() {
 
 // ── Editor ──
 type EO = { key: string; id?: string; name: string; precio: string; hay: boolean; toteat: string | null };
-type EG = { key: string; id?: string; name: string; required: boolean; min: number; max: number; showFinal: boolean; opts: EO[] };
+type EG = { key: string; id?: string; name: string; required: boolean; min: number; max: number; showFinal: boolean; repetir: boolean; opts: EO[] };
 let seq = 0;
 const k = () => `n${++seq}`;
-const desdeGrupo = (g: Grp): EG => ({ key: g.id, id: g.id, name: g.name, required: g.required, min: g.minSelect, max: g.maxSelect, showFinal: !!g.showOptionFinalPrice,
+const desdeGrupo = (g: Grp): EG => ({ key: g.id, id: g.id, name: g.name, required: g.required, min: g.minSelect, max: g.maxSelect, showFinal: !!g.showOptionFinalPrice, repetir: !!g.allowRepeat,
   opts: g.options.map((o) => ({ key: o.id, id: o.id, name: o.name, precio: o.priceAdjustment ? String(o.priceAdjustment) : "", hay: !o.isHidden, toteat: o.toteatProductId || null })) });
-const grupoNuevo = (): EG => ({ key: k(), name: "", required: false, min: 0, max: 1, showFinal: false, opts: [{ key: k(), name: "", precio: "", hay: true, toteat: null }] });
+const grupoNuevo = (): EG => ({ key: k(), name: "", required: false, min: 0, max: 1, showFinal: false, repetir: false, opts: [{ key: k(), name: "", precio: "", hay: true, toteat: null }] });
 const precioN = (s: string) => Number(String(s).replace(/[^\d-]/g, "")) || 0;
 function frase(g: EG) {
   if (g.required) return g.min === g.max ? `Tiene que elegir ${g.max}.` : `Tiene que elegir entre ${g.min} y ${g.max}.`;
@@ -149,6 +149,7 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
     gs.forEach((x, i) => {
       const cg = t.groups[i]; if (!cg) return;
       if (x.showFinal) extra.push(reqJson("PUT", { groupId: cg.id, showOptionFinalPrice: true }));
+      if (x.repetir) extra.push(reqJson("PUT", { groupId: cg.id, allowRepeat: true }));
       x.opts.forEach((o, j) => { const co = cg.options[j]; if (co && !o.hay) extra.push(reqJson("PUT", { optionId: co.id, isHidden: true })); });
     });
     if (conPlatos) platos.forEach((p) => extra.push(reqJson("PUT", { templateId: t.id, assignDishId: p.id })));
@@ -169,9 +170,11 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
         const ng: Grp = await reqJson("PUT", { addGroupToTemplate: orig.id, name: x.name, required: x.required, minSelect: x.min, maxSelect: x.max });
         gid = ng.id;
         if (x.showFinal) await reqJson("PUT", { groupId: gid, showOptionFinalPrice: true });
+        if (x.repetir) await reqJson("PUT", { groupId: gid, allowRepeat: true });
       } else if (og && (og.name !== x.name || og.required !== x.required || og.minSelect !== x.min || og.maxSelect !== x.max || !!og.showOptionFinalPrice !== x.showFinal)) {
         await reqJson("PUT", { groupId: gid, name: x.name, required: x.required, minSelect: x.min, maxSelect: x.max, showOptionFinalPrice: x.showFinal });
       }
+      if (og && !!og.allowRepeat !== x.repetir) await reqJson("PUT", { groupId: gid, allowRepeat: x.repetir });
       idsGrupos.push(gid!);
       const oVivas = new Set(x.opts.map((o) => o.id).filter(Boolean));
       for (const oo of og?.options || []) if (!oVivas.has(oo.id)) await reqJson("DELETE", { optionId: oo.id });
@@ -246,6 +249,8 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
           <div className="q-f" style={{ marginBottom: 0 }}><label>Máximo</label><input inputMode="numeric" value={g.max} onChange={(e) => setG({ max: Number(e.target.value.replace(/\D/g, "")) || 0 })} /></div>
         </div>
         <small className="q-hint">{frase(g)}</small>
+        <div className="mc-swr" style={{ borderBottom: 0, marginTop: 10 }}><span>Puede repetir la misma opción<small className="mo-sh">Ej: doble aceituna, o «4 Bavarian y 2 Boston» en una caja de 6. El cliente usa − y + en cada opción.</small></span>
+          <button type="button" role="switch" aria-checked={g.repetir} aria-label="Puede repetir la misma opción" className={`q-swb${g.repetir ? " on" : ""}`} onClick={() => setG({ repetir: !g.repetir, ...(!g.repetir && g.max <= 1 ? { max: Math.max(2, g.min) } : {}) })} /></div>
       </div>
 
       <div className="q-sec"><h4>Opciones</h4>
@@ -269,7 +274,7 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
       <div className="q-sec"><h4>Así lo ve el cliente</h4>
         <div className="mo-prev">
           <div className="mo-prev-h"><b>{g.name.trim() || nombre.trim() || "Tu pregunta"}</b><small>{g.required ? `Obligatorio · ${g.min === g.max ? `elige ${g.max}` : `elige ${g.min} a ${g.max}`}` : `Opcional · hasta ${g.max}`}</small></div>
-          {visibles.map((o) => <div key={o.key} className={`mo-prev-r${o.hay ? "" : " off"}`}><i className={g.max <= 1 ? "rad" : "chk"} /><span>{o.name}</span><em>{o.hay ? precioPrev(precioN(o.precio)) : "Agotado"}</em></div>)}
+          {visibles.map((o, i) => <div key={o.key} className={`mo-prev-r${o.hay ? "" : " off"}`}>{!g.repetir && <i className={g.max <= 1 ? "rad" : "chk"} />}<span>{o.name}</span><em>{o.hay ? precioPrev(precioN(o.precio)) : "Agotado"}</em>{g.repetir && o.hay && <span className="mo-stp" aria-hidden><b>−</b>{i === 0 ? Math.min(2, g.max) : 0}<b>+</b></span>}</div>)}
           {!visibles.length && <p className="mc-mut">Agrega opciones para ver cómo queda.</p>}
         </div>
         {g.showFinal && ejemplo && visibles.length > 0 && <small className="q-hint" style={{ display: "block", marginTop: 6 }}>Precio final de ejemplo con «{ejemplo.name}» ({fmt(ejemplo.price)}). En cada plato se suma a su propio precio.</small>}
@@ -380,6 +385,8 @@ function Estilos() {
     .mo-pie{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid #F1EFEA;margin-top:8px;padding-top:10px;font-size:13px;color:var(--ink3)}
     .mo-pie span{display:inline-flex;align-items:center;gap:6px}.mo-pie svg{width:14px;height:14px}
     .mo-pie em{font-style:normal;font-weight:600;color:#B45309}
+    .mo-stp{display:inline-flex;align-items:center;gap:10px;margin-left:10px;font-size:13px;font-weight:700;color:var(--ink)}
+    .mo-stp b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #D6D3D1;font-weight:600;color:var(--ink2)}
     .mo-mm{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
     .mo-qs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
     .q .mo-qs button{padding:6px 12px;border-radius:999px;border:1px solid var(--pline);font-size:13px;font-weight:600;color:var(--ink2);background:#fff}

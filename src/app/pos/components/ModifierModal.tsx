@@ -51,6 +51,25 @@ export default function ModifierModal({ product, onConfirm, onClose }: ModifierM
     })
   }, [])
 
+  // Preguntas repetibles (allow_repeat): la misma opción puede ir varias veces (− / +).
+  const cambiar = (group: CachedModifierGroup, option: { id: string; name: string; price_adjustment: number }, delta: number) => {
+    setSelected(prev => {
+      const next = new Map(prev)
+      const current = [...(next.get(group.id) || [])]
+      if (delta > 0) {
+        if (current.length >= group.max_select) return prev
+        current.push({ modifier_id: option.id, group_name: group.name, option_name: option.name, price_adjustment: option.price_adjustment })
+      } else {
+        let i = -1
+        current.forEach((m, k) => { if (m.modifier_id === option.id) i = k })
+        if (i < 0) return prev
+        current.splice(i, 1)
+      }
+      if (current.length) next.set(group.id, current); else next.delete(group.id)
+      return next
+    })
+  }
+
   const allModifiers = Array.from(selected.values()).flat()
   const modifierExtra = allModifiers.reduce((sum, m) => sum + m.price_adjustment, 0)
   const unitPrice = (product.discount_price ?? product.price) + modifierExtra
@@ -99,10 +118,25 @@ export default function ModifierModal({ product, onConfirm, onClose }: ModifierM
                     <span className="pos-mod-req">Obligatorio</span>
                   )}
                   {group.max_select > 1 && (
-                    <span className="pos-mod-max">Máx. {group.max_select}</span>
+                    <span className="pos-mod-max">{group.allow_repeat ? `${(selected.get(group.id) || []).length} de ${group.max_select}` : `Máx. ${group.max_select}`}</span>
                   )}
                 </div>
-                <div className="pos-mod-opts">
+                {group.allow_repeat && <div className="pos-mod-opts" style={{ gridTemplateColumns: '1fr' }}>
+                  {group.options.map(option => {
+                    const n = (selected.get(group.id) || []).filter(m => m.modifier_id === option.id).length
+                    const lleno = (selected.get(group.id) || []).length >= group.max_select
+                    const b = (on: boolean): React.CSSProperties => ({ width: 32, height: 32, borderRadius: '50%', border: '1.5px solid #FEAC01', background: '#fff', color: '#B77900', fontSize: 18, lineHeight: 1, opacity: on ? 1 : 0.3, cursor: on ? 'pointer' : 'default', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 })
+                    return (
+                      <div key={option.id} className={`pos-mod-opt${n ? ' on' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'default' }}>
+                        <span style={{ flex: 1, textAlign: 'left' }}>{option.name}{option.price_adjustment > 0 && <span className="pos-mod-opt-price"> +${option.price_adjustment.toLocaleString('es-CL')}</span>}</span>
+                        <button type="button" aria-label={`Quitar ${option.name}`} disabled={!n} onClick={() => cambiar(group, option, -1)} style={b(n > 0)}>−</button>
+                        <b style={{ minWidth: 16, textAlign: 'center' }}>{n}</b>
+                        <button type="button" aria-label={`Agregar ${option.name}`} disabled={lleno} onClick={() => cambiar(group, option, 1)} style={b(!lleno)}>+</button>
+                      </div>
+                    )
+                  })}
+                </div>}
+                {!group.allow_repeat && <div className="pos-mod-opts">
                   {group.options.map(option => {
                     const isSelected = (selected.get(group.id) || []).some(m => m.modifier_id === option.id)
                     return (
@@ -120,7 +154,7 @@ export default function ModifierModal({ product, onConfirm, onClose }: ModifierM
                       </button>
                     )
                   })}
-                </div>
+                </div>}
               </div>
             ))
           )}

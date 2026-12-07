@@ -3,6 +3,7 @@
 //  restaurante (Restaurant / Category / Dish) al shape que
 //  usa el diseño clásico 1.0 (portado de Servio).
 // ═══════════════════════════════════════════════════════════
+import { gruposRepetibles } from "@/lib/modificadores/repetibles";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { filasApp, ocultosEnCanal, preciosEnCanal, visibleEnApp } from "@/lib/carta/canales";
@@ -98,6 +99,8 @@ export interface StoreOptionGroup {
   is_required: boolean;
   min_select: number;
   max_select: number;
+  /** Se puede elegir la misma opción varias veces (− / +). Ver lib/modificadores/repetibles. */
+  allow_repeat?: boolean;
   values: StoreOptionValue[];
 }
 
@@ -420,6 +423,12 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
         promo_id: activePromo?.id ?? null,
       });
     }
+  }
+
+  // Preguntas donde se puede repetir la misma opción (columna que se crea sola; si no existe, ninguna).
+  {
+    const rep = await gruposRepetibles([...new Set(products.flatMap((p) => p.option_groups.map((g) => g.id)))]);
+    if (rep.size) for (const p of products) for (const g of p.option_groups) if (rep.has(g.id)) g.allow_repeat = true;
   }
 
   // App: categoría "Exclusivo de la APP" primera (solo-app + precio exclusivo app).

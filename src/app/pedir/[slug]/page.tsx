@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getRestaurantBySlug } from "@/lib/qr/queries/getRestaurant";
+import { conRepetibles } from "@/lib/modificadores/repetibles";
 import { ocultosEnCanal, conPrecioCanal } from "@/lib/carta/canales";
 import { prisma } from "@/lib/prisma";
 import { getCachedTopDishIds } from "@/lib/qr/utils/getTopDishIds";
@@ -139,6 +140,8 @@ export default async function PedirPage({ params }: { params: Promise<{ slug: st
       (restaurant as any)._preciosCanal?.whatsapp,
     ),
   };
+  // Preguntas donde se puede repetir la misma opción (− / +). Sin caché: el toggle se ve al instante.
+  await conRepetibles(scheduledRestaurant.dishes.flatMap((d: any) => (d.modifierTemplates || []).flatMap((t: any) => t.groups || [])));
 
   // Empty carta: demo restaurant with no dishes yet
   if (config.isDemo && scheduledRestaurant.dishes.length === 0 && !isPaused) {

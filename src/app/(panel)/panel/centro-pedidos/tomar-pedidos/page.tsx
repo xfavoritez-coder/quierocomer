@@ -14,6 +14,7 @@ import { formatPlaceAddress, placeAddressParts } from "@/lib/ecommerce/address";
 import type { StorefrontData, StoreProduct, StoreOptionGroup } from "@/lib/ecommerce/storefront-data";
 import type { AccompConfig } from "@/lib/ecommerce/accompaniments";
 import { usePosFeatures } from "@/app/pos/lib/usePosFeatures";
+import { juntarOpciones } from "@/lib/modificadores/texto";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -571,7 +572,7 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
                     <div style={{ display: "flex", alignItems: "flex-start", gap: 8, padding: 10 }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <p style={{ fontFamily: FB, fontSize: "0.84rem", fontWeight: 600, color: C.text, margin: 0, lineHeight: 1.3 }}>{item.name}</p>
-                        {item.options.length > 0 && <p style={{ fontFamily: FB, fontSize: "0.72rem", color: C.text3, margin: "2px 0 0" }}>{item.options.map((o) => o.value).join(", ")}</p>}
+                        {item.options.length > 0 && <p style={{ fontFamily: FB, fontSize: "0.72rem", color: C.text3, margin: "2px 0 0" }}>{juntarOpciones(item.options.map((o) => o.value))}</p>}
                         <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3 }}>
                           {item.courtesy
                             ? <><span style={{ fontFamily: FB, fontSize: "0.72rem", fontWeight: 700, color: C.amber }}>Cortesía</span><span style={{ fontFamily: FB, fontSize: "0.72rem", color: C.text3, textDecoration: "line-through" }}>{fmt(item.unit_price * item.quantity)}</span></>
@@ -1022,7 +1023,7 @@ function ConfirmModal({ cart, customerName, customerPhone, deliveryType, address
                 <span style={{ color: C.text3, flexShrink: 0 }}>{it.quantity}×</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ fontWeight: 600, color: C.text }}>{it.name}</span>
-                  {it.options.length > 0 && <span style={{ color: C.text3, fontSize: "0.74rem" }}> ({it.options.map((o) => o.value).join(", ")})</span>}
+                  {it.options.length > 0 && <span style={{ color: C.text3, fontSize: "0.74rem" }}> ({juntarOpciones(it.options.map((o) => o.value))})</span>}
                   {it.courtesy && <span style={{ color: C.amber, fontWeight: 700, fontSize: "0.74rem" }}> · Cortesía</span>}
                 </div>
                 <span style={{ flexShrink: 0, fontSize: "0.78rem", fontWeight: 600, color: it.courtesy ? C.text3 : C.text2, textDecoration: it.courtesy ? "line-through" : "none" }}>{fmt(it.courtesy ? 0 : it.unit_price * it.quantity)}</span>

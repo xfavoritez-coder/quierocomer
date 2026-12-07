@@ -4,6 +4,7 @@ import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { supabase } from "@/lib/supabase";
 import { isOrderSoundEnabled } from "@/app/pos/lib/orderSound";
 import { ClipboardList, ChevronDown, ChevronUp } from "lucide-react";
+import { juntarOpciones } from "@/lib/modificadores/texto";
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = "=".repeat((4 - base64String.length % 4) % 4);
@@ -344,7 +345,7 @@ function OrderCard({
                       </p>
                       {item.selectedOptions && item.selectedOptions.length > 0 && (
                         <p style={{ fontFamily: FB, fontSize: "0.73rem", color: "var(--adm-text3)", margin: "2px 0 0" }}>
-                          {item.selectedOptions.map(o => o.optionName).join(", ")}
+                          {juntarOpciones(item.selectedOptions.map((o) => o.optionName))}
                         </p>
                       )}
                       {item.notes && (

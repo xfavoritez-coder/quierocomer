@@ -11,6 +11,7 @@ import PosHeader from './PosHeader'
 import ProductPickerSheet from './ProductPickerSheet'
 import { usePosRestaurant } from '../lib/usePosRestaurant'
 import { usePosNav } from '../lib/usePosNav'
+import { juntarOpciones } from '@/lib/modificadores/texto'
 
 const TEST_USER_ID = 'pos-garzon'
 
@@ -241,7 +242,7 @@ export default function CuentaPanel({
                             <span style={{ fontWeight: 500, fontSize: 14, color: 'var(--ink)', textDecoration: isVoided ? 'line-through' : undefined }}>{item.dish_name}</span>
                           </div>
                           {item.modifiers?.length > 0 && (
-                            <div style={{ marginLeft: 30, marginTop: 3, fontSize: 12, color: 'var(--ink-3)' }}>{item.modifiers.map(m => m.option_name).join(' · ')}</div>
+                            <div style={{ marginLeft: 30, marginTop: 3, fontSize: 12, color: 'var(--ink-3)' }}>{juntarOpciones(item.modifiers.map(m => m.option_name), ' · ')}</div>
                           )}
                           {item.note && (
                             <div style={{ marginLeft: 30, marginTop: 3, fontSize: 12, color: 'var(--amber-ink,var(--amber-press))', fontWeight: 500 }}>!! {item.note}</div>

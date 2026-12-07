@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { DEFAULT_TRACKING_TEXTS, trackingStatusText, type TrackingTexts } from "@/lib/ecommerce/trackingTexts";
 import { useFavicon } from "@/lib/ecommerce/useFavicon";
 import { useCartStore } from "@/lib/ecommerce/cart-store";
+import { juntarOpciones } from "@/lib/modificadores/texto";
 
 const OrderTrackingMap = dynamic(() => import("@/components/ecommerce/OrderTrackingMap"), { ssr: false });
 
@@ -736,7 +737,7 @@ export default function PedidoPage({ params }: { params: Promise<{ orderId: stri
                 </span>
                 {item.selectedOptions && item.selectedOptions.length > 0 && (
                   <p style={{ fontSize: 12, color: theme.text2, margin: "2px 0 0" }}>
-                    {item.selectedOptions.map(o => o.optionName).join(", ")}
+                    {juntarOpciones(item.selectedOptions.map((o) => o.optionName))}
                   </p>
                 )}
                 {item.notes && (

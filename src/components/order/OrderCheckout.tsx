@@ -5,6 +5,7 @@ import { useCart } from "./OrderCartContext";
 import { getGuestId, getOtrosGuestIds } from "@/lib/guestId";
 import { consentimientoDe } from "@/lib/consentimiento";
 import AvisoConsentimiento from "@/components/consentimiento/AvisoConsentimiento";
+import { juntarOpciones } from "@/lib/modificadores/texto";
 
 const F = "var(--font-display, 'Inter', sans-serif)";
 const FB = "var(--font-body, 'Inter', sans-serif)";
@@ -534,7 +535,7 @@ export default function OrderCheckout({ restaurantName, restaurantSlug, ordering
                   {item.quantity}× {item.dishName}
                   {item.selectedOptions.length > 0 && (
                     <span style={{ display: "block", fontSize: "0.7rem", color: "var(--carta-text2, #999)" }}>
-                      {item.selectedOptions.map(o => o.optionName).join(", ")}
+                      {juntarOpciones(item.selectedOptions.map((o) => o.optionName))}
                     </span>
                   )}
                 </span>

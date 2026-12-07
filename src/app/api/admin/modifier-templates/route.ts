@@ -4,6 +4,7 @@ import { checkAdminAuth, requireRestaurantForOwner, authErrorResponse } from "@/
 import { logActivity } from "@/lib/admin/logActivity";
 import { revalidateEcommerceCache } from "@/lib/ecommerce/revalidate";
 import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
+import { setRepetible, conRepetibles } from "@/lib/modificadores/repetibles";
 
 const INCLUDE_FULL = {
   groups: {
@@ -33,6 +34,8 @@ export async function GET(req: NextRequest) {
     orderBy: { createdAt: "desc" },
     include: INCLUDE_FULL,
   });
+  // «Se puede repetir la misma opción» (columna que se crea sola; ver lib/modificadores/repetibles).
+  await conRepetibles(templates.flatMap((t) => t.groups));
 
   return NextResponse.json(templates);
 }
@@ -178,6 +181,7 @@ export async function PUT(req: NextRequest) {
       if (body.maxSelect !== undefined) data.maxSelect = body.maxSelect;
       if (body.showOptionFinalPrice !== undefined) data.showOptionFinalPrice = !!body.showOptionFinalPrice;
 
+      if (body.allowRepeat !== undefined) await setRepetible(body.groupId, !!body.allowRepeat);
       const updated = await prisma.modifierTemplateGroup.update({ where: { id: body.groupId }, data, include: { options: { orderBy: { position: "asc" } } } });
       if (body.name !== undefined) {
         import("@/lib/ai/translateContent").then(m => m.translateModifierGroup(body.groupId)).catch(() => {});

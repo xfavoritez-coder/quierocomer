@@ -1,6 +1,7 @@
 ﻿"use client";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
+import { juntarOpciones } from "@/lib/modificadores/texto";
 
 const ACCENT = "#F4A623";
 const F = "var(--font-display, system-ui)";
@@ -396,7 +397,7 @@ export default function PedidosOnlinePage() {
                     <div>
                       <span style={{ fontSize: 14, color: "#fff" }}>{item.quantity}× {item.dishName}</span>
                       {item.selectedOptions?.length > 0 && (
-                        <span style={{ display: "block", fontSize: 11, color: "#999" }}>{item.selectedOptions.map(o => o.optionName).join(", ")}</span>
+                        <span style={{ display: "block", fontSize: 11, color: "#999" }}>{juntarOpciones(item.selectedOptions.map((o) => o.optionName))}</span>
                       )}
                       {item.notes && <span style={{ display: "block", fontSize: 11, color: "#999", fontStyle: "italic" }}>"{item.notes}"</span>}
                     </div>

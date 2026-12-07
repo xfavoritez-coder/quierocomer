@@ -20,6 +20,8 @@ interface ModifierGroup {
   required: boolean;
   minSelect: number;
   maxSelect: number;
+  /** Se puede elegir la misma opción varias veces (− / +). */
+  allowRepeat?: boolean;
   options: ModifierOption[];
 }
 
@@ -60,6 +62,16 @@ export default function OrderItemModal({ dish, onClose, onAdd, isClosed = false 
       init[g.id] = new Set(defaults.length > 0 ? defaults : []);
     }
     return init;
+  });
+  // Preguntas repetibles: cuántas veces va cada opción (grupo → opción → cantidad).
+  const [veces, setVeces] = useState<Record<string, Record<string, number>>>({});
+  const totalGrupo = (g: ModifierGroup) => g.allowRepeat ? Object.values(veces[g.id] || {}).reduce((a, b) => a + b, 0) : (selections[g.id]?.size ?? 0);
+  const cambiarVeces = (g: ModifierGroup, optionId: string, delta: number) => setVeces((prev) => {
+    const cur = { ...(prev[g.id] || {}) };
+    const n = (cur[optionId] || 0) + delta;
+    if (n < 0 || (delta > 0 && Object.values(cur).reduce((a, b) => a + b, 0) >= g.maxSelect)) return prev;
+    cur[optionId] = n;
+    return { ...prev, [g.id]: cur };
   });
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState("");
@@ -111,10 +123,11 @@ export default function OrderItemModal({ dish, onClose, onAdd, isClosed = false 
 
   const isValid = groups.every(g => {
     if (!g.required && g.minSelect === 0) return true;
-    return (selections[g.id]?.size ?? 0) >= Math.max(g.minSelect, g.required ? 1 : 0);
+    return totalGrupo(g) >= Math.max(g.minSelect, g.required ? 1 : 0);
   });
 
   const priceAdjustment = groups.reduce((sum, g) => {
+    if (g.allowRepeat) return sum + g.options.reduce((s, o) => s + (veces[g.id]?.[o.id] || 0) * o.priceAdjustment, 0);
     const sel = selections[g.id] ?? new Set();
     return sum + g.options.filter(o => sel.has(o.id)).reduce((s, o) => s + o.priceAdjustment, 0);
   }, 0);
@@ -127,6 +140,11 @@ export default function OrderItemModal({ dish, onClose, onAdd, isClosed = false 
     if (!isValid) return;
     const selectedOptions: SelectedOption[] = [];
     for (const g of groups) {
+      // Repetibles: la opción va tantas veces como se eligió («4× Bavarian» = 4 veces), igual que en la tienda.
+      if (g.allowRepeat) {
+        for (const o of g.options) for (let i = 0; i < (veces[g.id]?.[o.id] || 0); i++) selectedOptions.push({ groupId: g.id, groupName: g.name, optionId: o.id, optionName: o.name, priceAdjustment: o.priceAdjustment });
+        continue;
+      }
       const sel = selections[g.id] ?? new Set();
       for (const o of g.options) {
         if (sel.has(o.id)) {
@@ -244,9 +262,36 @@ export default function OrderItemModal({ dish, onClose, onAdd, isClosed = false 
                       Opcional{group.maxSelect > 1 ? ` (máx. ${group.maxSelect})` : ""}
                     </span>
                   )}
+                  {group.allowRepeat && (
+                    <span style={{ marginLeft: "auto", fontFamily: FB, fontSize: 12.5, fontWeight: 600, color: totalGrupo(group) >= group.maxSelect ? "var(--carta-accent, #F4A623)" : "var(--carta-text2, #777)" }}>
+                      {totalGrupo(group) >= group.maxSelect ? "Completo" : `${totalGrupo(group)} de ${group.maxSelect}`}
+                    </span>
+                  )}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {group.options.map(opt => {
+                  {group.allowRepeat && group.options.map(opt => {
+                    const n = veces[group.id]?.[opt.id] || 0;
+                    const lleno = totalGrupo(group) >= group.maxSelect;
+                    const btn = (on: boolean): React.CSSProperties => ({ width: 32, height: 32, borderRadius: "50%", display: "grid", placeItems: "center", fontSize: 18, lineHeight: 1, cursor: on ? "pointer" : "default", opacity: on ? 1 : 0.3, background: "transparent", border: "1.5px solid var(--carta-accent, #F4A623)", color: "var(--carta-accent, #F4A623)", padding: 0 });
+                    return (
+                      <div key={opt.id} style={{
+                        display: "flex", alignItems: "center", gap: 14, padding: "10px 12px 10px 16px", borderRadius: 12,
+                        border: n ? "1.5px solid var(--carta-accent, #F4A623)" : "1.5px solid var(--carta-border, #e5e5e5)",
+                        background: n ? "color-mix(in srgb, var(--carta-accent, #F4A623) 8%, var(--carta-surface, #fafafa))" : "var(--carta-surface, #fafafa)",
+                      }}>
+                        <span style={{ flex: 1, fontFamily: FB, fontSize: 15, color: "var(--carta-text, #111)" }}>
+                          {opt.name}
+                          {opt.priceAdjustment !== 0 && <span style={{ display: "block", fontSize: 13, color: "var(--carta-text2, #777)", marginTop: 2 }}>{opt.priceAdjustment > 0 ? "+" : ""}{formatCLP(opt.priceAdjustment)}</span>}
+                        </span>
+                        <span style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
+                          <button type="button" aria-label={`Quitar ${opt.name}`} disabled={!n} onClick={() => cambiarVeces(group, opt.id, -1)} style={btn(n > 0)}>−</button>
+                          <span style={{ minWidth: 14, textAlign: "center", fontFamily: F, fontSize: 15, fontWeight: 700, color: "var(--carta-text, #111)" }}>{n}</span>
+                          <button type="button" aria-label={`Agregar ${opt.name}`} disabled={lleno} onClick={() => cambiarVeces(group, opt.id, 1)} style={btn(!lleno)}>+</button>
+                        </span>
+                      </div>
+                    );
+                  })}
+                  {!group.allowRepeat && group.options.map(opt => {
                     const active = sel.has(opt.id);
                     return (
                       <button
