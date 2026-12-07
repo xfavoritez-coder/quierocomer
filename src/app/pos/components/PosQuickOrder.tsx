@@ -40,6 +40,8 @@ interface CartItem {
   comment: string
   courtesy: boolean
   addedAt: string
+  // Cuentas por cliente (mesa): nº de comensal al que se comanda (1..N; null = compartido).
+  seat?: number | null
   // Carta de origen del ítem: id del local dueño de la carta (null = carta de este local).
   menuRestaurantId?: string | null
   // Nombre + favicon de la marca de origen (para el pill, sin depender de permisos).
@@ -58,6 +60,12 @@ const MONO = "var(--mono, 'JetBrains Mono', monospace)"
 
 let _uid = 0
 function uid() { return `qi_${Date.now()}_${++_uid}` }
+
+// Cuentas por cliente (mesa): etiqueta legible de un comensal (nombre custom o "Cliente N").
+function guestLabel(seat: number | null | undefined, names: Record<string, string>): string {
+  if (!seat || seat <= 0) return 'Compartido'
+  return names?.[String(seat)]?.trim() || `Cliente ${seat}`
+}
 function clp(n: number) { return '$' + Math.round(n).toLocaleString('es-CL') }
 // Fecha de hoy en Chile como "YYYY-MM-DD" (para el selector de fecha programada).
 function ymdChile(d: Date = new Date()): string {
@@ -99,6 +107,22 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   const [view, setView] = useState<View>(existingOrderId ? 'products' : 'order')
   const [saleType, setSaleType] = useState<SaleType>('QUICK')
   const [cart, setCart] = useState<CartItem[]>([])
+  // Cuentas por cliente (mesa): comensales (editable: pueden llegar más invitados),
+  // cliente activo al que se comanda (0 = Compartido) y nombres opcionales por cliente.
+  const [coversLocal, setCoversLocal] = useState<number>(Math.max(0, Math.round(Number(initCovers) || 0)))
+  const [activeSeat, setActiveSeat] = useState<number>(1)
+  const [guestNames, setGuestNames] = useState<Record<string, string>>({})
+  const [renameSeat, setRenameSeat] = useState<number | null>(null)
+  // Mesa existente: sembrar comensales + nombres por cliente (para los chips correctos).
+  useEffect(() => {
+    if (!isMesa || !existingOrderId || !restaurantId) return
+    let alive = true
+    fetch(`/api/panel/ecommerce/pos-orders?restaurantId=${restaurantId}&id=${existingOrderId}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (!alive || !d) return; if (d.covers) setCoversLocal(Number(d.covers) || 0); if (d.guestNames && typeof d.guestNames === 'object') setGuestNames(d.guestNames as Record<string, string>) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [isMesa, existingOrderId, restaurantId])
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   // Venta rápida: pedir (opcional) el nombre del cliente si el local lo activó en
@@ -401,7 +425,10 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
   // ── Cart actions ──────────────────────────────────────────
   const addToCart = useCallback((p: StoreProduct, qty = 1, options: CartOption[] = []) => {
     const optDelta = options.reduce((s, o) => s + o.price_delta, 0)
-    const existing = cart.find(i => i.product_id === p.id && i.options.length === 0 && options.length === 0 && (i.menuRestaurantId ?? null) === (itemMenuRestId ?? null))
+    // Cuentas por cliente: el ítem se comanda al cliente activo (en mesa). Se fusiona
+    // solo con una línea del MISMO cliente.
+    const mySeat = isMesa && activeSeat > 0 ? activeSeat : null
+    const existing = cart.find(i => i.product_id === p.id && i.options.length === 0 && options.length === 0 && (i.menuRestaurantId ?? null) === (itemMenuRestId ?? null) && (i.seat ?? null) === mySeat)
     if (existing) {
       setCart(prev => prev.map(i => i.key === existing.key ? { ...i, quantity: i.quantity + qty } : i))
     } else {
@@ -410,16 +437,24 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
         base_price: p.price, unit_price: p.price + optDelta,
         quantity: qty, toteat_code: p.toteat_code,
         options, comment: '', courtesy: false, addedAt: new Date().toISOString(),
+        seat: mySeat,
         menuRestaurantId: itemMenuRestId,
         menuBrandName: itemMenuRestId ? sharedBrandLabel : null,
         menuBrandLogo: itemMenuRestId ? sharedBrandLogo : null,
       }])
     }
-  }, [cart, itemMenuRestId, sharedBrandLabel, sharedBrandLogo])
+  }, [cart, itemMenuRestId, sharedBrandLabel, sharedBrandLogo, isMesa, activeSeat])
 
   const removeFromCart = useCallback((key: string) => {
     setCart(prev => prev.filter(i => i.key !== key))
   }, [])
+
+  // Cuentas por cliente: reasignar una línea, agregar cliente (sube comensales) y renombrar.
+  const moveItemSeat = useCallback((key: string, seat: number | null) => {
+    setCart(prev => prev.map(i => i.key === key ? { ...i, seat: seat && seat > 0 ? seat : null } : i))
+  }, [])
+  const addGuest = useCallback(() => { setCoversLocal(c => { const next = Math.max(c, activeSeat, 0) + 1; setActiveSeat(next); return next }) }, [activeSeat])
+  const setGuestName = useCallback((seat: number, name: string) => setGuestNames(prev => { const n = { ...prev }; const t = name.trim(); if (t) n[String(seat)] = t; else delete n[String(seat)]; return n }), [])
 
   const updateQty = useCallback((key: string, delta: number) => {
     setCart(prev => prev.map(i => {
@@ -437,22 +472,34 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
         const items = cart.map(i => ({
           product_id: i.product_id, name: i.name, unit_price: i.unit_price,
           quantity: i.quantity, comment: i.comment, courtesy: i.courtesy, options: i.options,
+          seat: i.seat ?? null,
           addedAt: i.addedAt, menu_restaurant_id: i.menuRestaurantId ?? null,
           menu_brand_name: i.menuBrandName ?? null, menu_brand_logo: i.menuBrandLogo ?? null,
         }))
-        const res = existingOrderId
-          ? await fetch('/api/panel/ecommerce/pos-orders', {
-              method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ restaurantId, id: existingOrderId, action: 'addItems', items }),
-            })
-          : await fetch('/api/panel/ecommerce/manual-order', {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                restaurantId, orderType: 'DINEIN', tableLabel, posNative: true,
-                covers: initCovers || null, garzon: initGarzon || null,
-                items,
-              }),
-            })
+        const gnBody = Object.keys(guestNames).length ? guestNames : null
+        let res: Response
+        if (existingOrderId) {
+          // Mesa existente: persiste comensales/nombres (pudo ampliarse/renombrarse) y
+          // luego agrega los ítems de esta ronda.
+          await fetch('/api/panel/ecommerce/pos-orders', {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ restaurantId, id: existingOrderId, action: 'updateMesaMeta', covers: coversLocal || null, guestNames: gnBody }),
+          }).catch(() => {})
+          res = await fetch('/api/panel/ecommerce/pos-orders', {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ restaurantId, id: existingOrderId, action: 'addItems', items }),
+          })
+        } else {
+          res = await fetch('/api/panel/ecommerce/manual-order', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              restaurantId, orderType: 'DINEIN', tableLabel, posNative: true,
+              covers: coversLocal || initCovers || null, garzon: initGarzon || null,
+              guestNames: gnBody,
+              items,
+            }),
+          })
+        }
         const d = await res.json()
         if (!res.ok || (!d.ok && !d.order)) throw new Error(d.error || 'Error')
         onDone()
@@ -859,6 +906,39 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
         </div>
       )}
 
+      {/* Cuentas por cliente (mesa): a quién se comandan los productos que se agreguen.
+          "Compartido" = ítems de la mesa; + agrega un invitado; lápiz renombra. */}
+      {isMesa && (() => {
+        const seatCount = Math.max(coversLocal, activeSeat, 1)
+        const chip = (n: number, label: string) => {
+          const on = activeSeat === n
+          return (
+            <button key={n} onClick={() => setActiveSeat(n)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 11px', borderRadius: 999, cursor: 'pointer', fontFamily: F, fontSize: 13, fontWeight: 700, border: on ? `2px solid ${AMBER}` : '1px solid var(--line)', background: on ? '#fef3e2' : 'var(--surface)', color: on ? '#9a5a00' : 'var(--ink-2)' }}>
+              {label}
+              {on && n > 0 && (
+                <span role="button" tabIndex={0} aria-label="Renombrar cliente" onClick={e => { e.stopPropagation(); setRenameSeat(n) }} style={{ display: 'inline-flex', color: '#b8792e' }}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+                </span>
+              )}
+            </button>
+          )
+        }
+        return (
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ fontFamily: F, fontSize: 11.5, fontWeight: 700, color: 'var(--ink-4)', textTransform: 'uppercase', letterSpacing: '.07em', margin: '0 2px 8px' }}>Comandar a</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {chip(0, 'Compartido')}
+              {Array.from({ length: seatCount }, (_, i) => i + 1).map(n => chip(n, guestLabel(n, guestNames)))}
+              <button onClick={addGuest} title="Agregar cliente"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '6px 11px', borderRadius: 999, cursor: 'pointer', fontFamily: F, fontSize: 13, fontWeight: 700, border: '1px dashed var(--line)', background: 'var(--surface)', color: 'var(--ink-2)' }}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg> Cliente
+              </button>
+            </div>
+          </div>
+        )
+      })()}
+
       {/* Cart items */}
       <div>
         {cart.length === 0 ? (
@@ -901,6 +981,19 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
                         {item.quantity > 1 && <div style={{ fontFamily: F, fontSize: 11.5, color: 'var(--ink-4)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{item.quantity} × {clp(item.unit_price)}</div>}
                       </div>
                     </div>
+                    {/* Cuentas por cliente: a quién pertenece la línea (reasignable). */}
+                    {isMesa && (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 8 }}>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                        <select value={item.seat ?? 0} onChange={e => moveItemSeat(item.key, Number(e.target.value))}
+                          style={{ fontFamily: F, fontSize: 12.5, fontWeight: 700, color: (item.seat ?? 0) > 0 ? '#9a5a00' : 'var(--ink-3)', background: 'transparent', border: 'none', outline: 'none', cursor: 'pointer', appearance: 'auto', padding: 0 }}>
+                          <option value={0}>Compartido</option>
+                          {Array.from({ length: Math.max(coversLocal, item.seat ?? 0, activeSeat, 1) }, (_, i) => i + 1).map(n => (
+                            <option key={n} value={n}>{guestLabel(n, guestNames)}</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                     {/* Nota visible (para que cocina no se la pierda) */}
                     {item.comment && !editing && (
                       <div onClick={toggleNote} style={{ marginTop: 10, padding: '8px 11px', borderRadius: 10, background: '#fdf6ec', color: '#9a5a00', fontFamily: F, fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'flex', gap: 6, alignItems: 'flex-start' }}>
@@ -1156,6 +1249,25 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
     )
   })()
 
+  // Cuentas por cliente: modal para renombrar un comensal (ej. "Cliente 2" → "Ana").
+  const renameModal = renameSeat != null && (() => {
+    const current = guestNames[String(renameSeat)] ?? ''
+    return (
+      <div onClick={() => setRenameSeat(null)} style={{ position: 'fixed', inset: 0, zIndex: 95, background: 'rgba(27,26,23,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+        <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 340, background: 'var(--surface)', borderRadius: 16, border: '1px solid var(--line)', boxShadow: '0 16px 48px rgba(0,0,0,0.28)', padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ fontFamily: F, fontSize: 16, fontWeight: 800, color: 'var(--ink)' }}>Nombre del Cliente {renameSeat}</div>
+          <input autoFocus defaultValue={current} placeholder={`Cliente ${renameSeat}`} maxLength={30}
+            onKeyDown={e => { if (e.key === 'Enter') { setGuestName(renameSeat, (e.target as HTMLInputElement).value); setRenameSeat(null) } }}
+            id="pqo-rename-guest" style={{ width: '100%', padding: '11px 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--sunk,var(--surface))', color: 'var(--ink)', fontFamily: F, fontSize: 14, outline: 'none', boxSizing: 'border-box' }} />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button onClick={() => { setGuestName(renameSeat, ''); setRenameSeat(null) }} style={{ flex: 1, padding: '10px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink-2)', fontFamily: F, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>Quitar nombre</button>
+            <button onClick={() => { const el = document.getElementById('pqo-rename-guest') as HTMLInputElement | null; setGuestName(renameSeat, el?.value ?? ''); setRenameSeat(null) }} style={{ flex: 1, padding: '10px', borderRadius: 10, border: 'none', background: AMBER, color: '#fff', fontFamily: F, fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>Guardar</button>
+          </div>
+        </div>
+      </div>
+    )
+  })()
+
   if (!isMobile) {
     // Desktop split
     return (
@@ -1167,6 +1279,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
           {productsPanel}
         </div>
         {modifiersModal}
+        {renameModal}
       </div>
     )
   }
@@ -1206,6 +1319,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
         )}
       </div>
       {modifiersModal}
+      {renameModal}
     </div>
   )
 }
