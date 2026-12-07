@@ -1940,7 +1940,7 @@ function PosChargeScreen(props: {
   const paid = isPaid(order)
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'var(--bg,#f6f5f2)', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ position: 'absolute', inset: 0, zIndex: 30, background: 'var(--bg,#f6f5f2)', display: 'flex', flexDirection: 'column' }}>
       {/* Top-bar */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 18px', borderBottom: '1px solid var(--line)', background: 'var(--surface)', flexShrink: 0 }}>
         <button onClick={onClose} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 13px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--sunk)', color: 'var(--ink-2)', cursor: 'pointer', fontFamily: 'var(--sans)', fontSize: 13, fontWeight: 700 }}>
@@ -2839,10 +2839,11 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
   // Desktop: full-width list + detail modal
   if (isDesktop) {
     return (
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }}>
         {listSection}
-        {/* Register ON (POS operativo completo): pantalla completa unificada
-            (detalle + cobro). Register OFF (ej. Hand Roll): modal de detalle actual. */}
+        {/* Register ON (POS operativo completo): pantalla unificada que cubre SOLO
+            el área del tablero (absolute inset-0), dejando visibles el menú lateral
+            y la barra superior. Register OFF (ej. Hand Roll): modal de detalle actual. */}
         {selected && chargesEnabled && (
           <PosChargeScreen
             order={selected}
