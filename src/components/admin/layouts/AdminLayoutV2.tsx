@@ -97,6 +97,7 @@ const LABELS: Record<string, string> = {
   "/bodega/recetas": "Recetas",
   "/bodega/compras": "Compras",
   "/bodega/por-comprar": "Por comprar",
+  "/bodega/familias": "Familias",
   "/bodega/proveedores": "Proveedores",
   "/bodega/conteo": "Conteo físico",
   "/bodega/configuracion": "Configuración",
@@ -204,7 +205,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
     { sec: "Gestión", groups: clean([
       // Mermas es nueva (004 · v61): solo existe en el menú nuevo, después de Conteo físico.
       // «Inventario» (dueño, dic 2026): el clic solo abre o cierra; «Bodega» (el stock) es la primera subsección.
-      g("inventario", "Inventario", Package, [...items(by["bodega"]), ...(bodegaTieneControl ? items(carta, (r) => r === "/control") : [])].flatMap((i) => i.href === `${base}/bodega` ? [i, { label: "Recetas", href: `${base}/bodega/recetas` }] : i.href === `${base}/bodega/conteo` ? [i, { label: "Mermas", href: `${base}/bodega/mermas` }] : [i])),
+      g("inventario", "Inventario", Package, [...items(by["bodega"]), ...(bodegaTieneControl ? items(carta, (r) => r === "/control") : [])].flatMap((i) => i.href === `${base}/bodega` ? [i, { label: "Recetas", href: `${base}/bodega/recetas` }] : i.href === `${base}/bodega/por-comprar` ? [i, { label: "Familias", href: `${base}/bodega/familias` }] : i.href === `${base}/bodega/conteo` ? [i, { label: "Mermas", href: `${base}/bodega/mermas` }] : [i])),
       g("finanzas", "Finanzas", TrendingUp, items(by["administracion"])),
       g("masmod", "Más módulos", Plus, masModulos ? [{ label: "Más módulos", href: `${base}/mas-modulos` }] : []),
     ]) },

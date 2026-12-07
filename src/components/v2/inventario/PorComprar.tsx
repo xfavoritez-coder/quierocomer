@@ -143,7 +143,7 @@ export default function PorComprarV2() {
       )}
 
       {fams === null ? <CargaQC enPagina /> : pestana === "familias" ? (<>
-        <p className="q-cpfh">Agrupa insumos que se compran juntos o se reemplazan entre sí (por ejemplo, dos marcas de tofu). El mínimo es de la familia completa. Las familias se crean al asignarla en cada insumo, en <a className="q-link" href="/panel/bodega">Stock</a>.</p>
+        <p className="q-cpfh">Agrupa insumos que se compran juntos o se reemplazan entre sí (por ejemplo, dos marcas de tofu). El mínimo es de la familia completa. Para crear, renombrar o eliminar familias, ve a <a className="q-link" href="/panel/bodega/familias">Familias</a>.</p>
         {!all.length ? <Box><Empty title="Aún no hay familias" text="Asigna una familia a tus insumos (en Stock) para configurar cuándo pedirlos." /></Box> : (
           <Box className="q-cpfam">{all.map((f) => {
             const un = u(f.unidad);
