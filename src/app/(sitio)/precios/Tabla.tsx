@@ -56,9 +56,8 @@ function Modulos({ anual }: { anual: boolean }) {
             <div className="ad" key={m.id}>
               <b>{m.n}</b>
               <span>{m.w}</span>
-              {(pl.length > 0 || m.anual) && <div className="pr-tags">{pl.length > 0 && <i className="pr-inc">Incluido en {pl.length > 1 ? pl.slice(0, -1).join(", ") + " y " + pl[pl.length - 1] : pl[0]}</i>}{m.anual && <i className="pr-inc g">Gratis pagando anual</i>}</div>}
-              {m.anual && anual ? <em className="pr-gr"><s>{clp(m.p)}</s> Gratis <small>pagando el año</small></em>
-                : <em>{anual && !m.anual && <s>{clp(m.p)}</s>}{clp(anual && !m.anual ? anualDe(m.p) : m.p)} <small>{m.anual ? "al año + IVA" : "/mes + IVA"}</small></em>}
+              {pl.length > 0 && <div className="pr-tags"><i className="pr-inc">Incluido en {pl.length > 1 ? pl.slice(0, -1).join(", ") + " y " + pl[pl.length - 1] : pl[0]}</i></div>}
+              {<em>{anual && !m.anual && <s>{clp(m.p)}</s>}{clp(anual && !m.anual ? anualDe(m.p) : m.p)} <small>{m.anual ? "al año + IVA" : "/mes + IVA"}</small></em>}
             </div>
           );
         })}
@@ -82,11 +81,12 @@ export default function Tabla() {
           <button key={k} role="tab" aria-selected={k === tab} className={k === tab ? "on" : ""} onClick={() => ir(k, anual)}>{n}</button>
         ))}
       </div>
-      <div className="pr-per" role="group" aria-label="Forma de pago">
-        <button type="button" aria-pressed={!anual} className={anual ? "" : "on"} onClick={() => ir(tab, false)}>Mensual</button>
-        <button type="button" aria-pressed={anual} className={anual ? "on" : ""} onClick={() => ir(tab, true)}>Anual <em>−20%</em></button>
+      <div className="pr-per">
+        <button type="button" className={anual ? "" : "on"} onClick={() => ir(tab, false)}>Mensual</button>
+        <button type="button" role="switch" aria-checked={anual} aria-label="Pago anual" className="pr-sw" onClick={() => ir(tab, !anual)}><i /></button>
+        <button type="button" className={anual ? "on" : ""} onClick={() => ir(tab, true)}>Anual</button>
+        <em className={anual ? "on" : ""}>Ahorra 20%</em>
       </div>
-      {anual && <p className="pr-pn">Pagando el año completo: 20% de descuento y tu dominio .cl gratis.</p>}
       <div role="tabpanel">
         {tab === "punto-de-venta" && <Planes pr={producto("pos")} anual={anual} />}
         {tab === "tienda-online" && <><Planes pr={producto("tienda")} anual={anual} /><p className="pnote">Todos los planes con 0% de comisión por pedido; cambian los pedidos al mes y los módulos incluidos.</p></>}

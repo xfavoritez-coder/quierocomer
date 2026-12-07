@@ -384,11 +384,14 @@
 .qs .pr-once{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px;margin:28px auto 0;max-width:920px;font-size:14px;color:var(--ink2)}
 .qs .pr-once>span:first-child{color:var(--ink3);width:100%;text-align:center;font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
 .qs .pr-once b{color:var(--ink);font-weight:600}
-.qs .pr-per{display:flex;gap:4px;margin:16px auto 0;padding:4px;border-radius:999px;background:#F0EEEA;width:max-content}
-.qs .pr-per button{border:0;background:none;padding:8px 18px;border-radius:999px;font-size:14px;font-weight:600;color:var(--ink2);cursor:pointer;display:flex;align-items:center;gap:7px}
-.qs .pr-per button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
-.qs .pr-per em{font-style:normal;font-size:11.5px;font-weight:700;color:#fff;background:#E8590C;padding:2px 7px;border-radius:999px}
-.qs .pr-pn{text-align:center;font-size:14px;color:#15803D;font-weight:600;margin-top:12px}
+.qs .pr-per{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:22px}
+.qs .pr-per>button:not(.pr-sw){border:0;background:none;padding:0;font-size:15px;font-weight:600;color:var(--ink3);cursor:pointer;transition:color .15s}
+.qs .pr-per>button.on{color:var(--ink)}
+.qs .pr-sw{position:relative;width:50px;height:28px;border:0;border-radius:999px;background:#E2DED7;cursor:pointer;padding:0;transition:background .2s}
+.qs .pr-sw i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:transform .2s}
+.qs .pr-sw[aria-checked=true]{background:var(--amber)}.qs .pr-sw[aria-checked=true] i{transform:translateX(22px)}
+.qs .pr-per em{font-style:normal;font-size:12.5px;font-weight:700;color:#A86E00;background:#FFF3DA;padding:4px 10px;border-radius:999px;transition:background .2s,color .2s}
+.qs .pr-per em.on{background:#15803D;color:#fff}
 .qs .pc .d s{color:var(--ink3)}
 .qs .ad em s{display:block;font-weight:500;font-size:12.5px;color:var(--ink3)}
 .qs .ad em.pr-gr{color:#15803D}

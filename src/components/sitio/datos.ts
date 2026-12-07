@@ -40,6 +40,6 @@ export const FAQ: [pregunta: string, respuesta: string][] = [
   ["¿Sirve si tengo varios locales?", "Sí. Manejas todas tus sucursales desde un mismo panel, con reportes de todas juntas o de cada una, y cada sucursal adicional tiene 20% de descuento."],
   ["¿Se conecta con Uber Eats, PedidosYa y Rappi?", "Sí, con el módulo de integración de apps de delivery (incluido en el plan Profesional) los pedidos llegan directo a tu punto de venta."],
   ["¿Los precios incluyen IVA?", "No. Todos los precios son mensuales y se les suma IVA."],
-  ["¿Hay descuento si contrato más de un producto?", "Sí. Juntando 2 productos (punto de venta, tienda online, carta inteligente o loyalty) tienes 10% de descuento, con 3 un 15% y con los 4 un 20%. Y si pagas el año completo, 20% de descuento adicional y el dominio .cl gratis."],
+  ["¿Hay descuento si contrato más de un producto?", "Sí. Juntando 2 productos (punto de venta, tienda online, carta inteligente o loyalty) tienes 10% de descuento, con 3 un 15% y con los 4 un 20%. Y si pagas el año completo, 20% de descuento adicional."],
   ["¿Tiene permanencia?", "No. Pagas mes a mes (o el año, con descuento) y cancelas cuando quieras desde tu panel."],
 ];
