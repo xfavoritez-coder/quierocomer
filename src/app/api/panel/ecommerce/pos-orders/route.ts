@@ -80,6 +80,24 @@ export async function GET(req: NextRequest) {
   if (!restaurantId) return NextResponse.json({ error: "Falta restaurantId" }, { status: 400 });
   if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
+  // Lectura de un solo pedido (lo usa el tomador de mesa para sembrar comensales /
+  // nombres por cliente / seats de los ítems ya comandados al agregar una ronda).
+  const singleId = req.nextUrl.searchParams.get("id");
+  if (singleId) {
+    const po = await prisma.posOrder.findUnique({ where: { id: singleId }, select: { restaurantId: true, items: true, rawPayload: true, tableLabel: true } });
+    if (!po || po.restaurantId !== restaurantId) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+    const raw = (po.rawPayload && typeof po.rawPayload === "object" && !Array.isArray(po.rawPayload)) ? (po.rawPayload as Record<string, unknown>) : {};
+    const mesa = (raw.mesa && typeof raw.mesa === "object" && !Array.isArray(raw.mesa)) ? (raw.mesa as Record<string, unknown>) : {};
+    return NextResponse.json({
+      id: singleId,
+      tableLabel: po.tableLabel ?? null,
+      covers: Number(mesa.covers) > 0 ? Math.round(Number(mesa.covers)) : null,
+      garzon: String(mesa.garzon ?? "").trim() || null,
+      guestNames: (mesa.guestNames && typeof mesa.guestNames === "object") ? mesa.guestNames : {},
+      items: Array.isArray(po.items) ? po.items : [],
+    });
+  }
+
   const scope = req.nextUrl.searchParams.get("scope") || "activos";
 
   // FASE 1 (en paralelo): config del local + backfill del espejo + flag de pausa Delifast.
@@ -563,6 +581,31 @@ export async function PATCH(req: NextRequest) {
   // un PosOrder eran fijos; esta acción los ACUMULA y recalcula el total. Guarda
   // cada ronda en rawPayload.rounds (para imprimir la comanda de esa ronda en
   // Fase 2). La boleta lee PosOrder.items/totalAmount, así sale itemizada completa.
+  // ── Editar metadata de la mesa (comensales + nombres por cliente) ──────
+  // Cuentas por cliente: permite ampliar el nº de comensales (llegan más invitados)
+  // y renombrar clientes, sin agregar ítems. Escribe rawPayload.mesa.{covers,guestNames}
+  // y, best-effort, el OnlineOrder espejo (para que un re-espejo no lo pierda).
+  if (body?.action === "updateMesaMeta") {
+    const order = await prisma.posOrder.findUnique({ where: { id }, select: { restaurantId: true, rawPayload: true, externalId: true, tableLabel: true } });
+    if (!order || order.restaurantId !== restaurantId) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+    const prevRaw = (order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload)) ? (order.rawPayload as Record<string, unknown>) : {};
+    const prevMesa = (prevRaw.mesa && typeof prevRaw.mesa === "object" && !Array.isArray(prevRaw.mesa)) ? (prevRaw.mesa as Record<string, unknown>) : {};
+    const coversIn = Number(body?.covers);
+    const nextCovers = Number.isFinite(coversIn) && coversIn > 0 ? Math.min(99, Math.round(coversIn)) : (Number(prevMesa.covers) > 0 ? Math.round(Number(prevMesa.covers)) : null);
+    const gnIn = (body?.guestNames && typeof body.guestNames === "object" && !Array.isArray(body.guestNames)) ? (body.guestNames as Record<string, string>) : null;
+    // Normaliza: descarta nombres vacíos; mantiene solo slots con texto.
+    const nextGuestNames = gnIn ? Object.fromEntries(Object.entries(gnIn).map(([k, v]) => [k, String(v ?? "").trim()]).filter(([, v]) => !!v)) : ((prevMesa.guestNames && typeof prevMesa.guestNames === "object") ? prevMesa.guestNames as Record<string, string> : null);
+    const mesa = { ...prevMesa, ...(nextCovers ? { covers: nextCovers } : {}), ...(nextGuestNames && Object.keys(nextGuestNames).length ? { guestNames: nextGuestNames } : {}) };
+    const updated = await prisma.posOrder.update({ where: { id }, data: { rawPayload: { ...prevRaw, mesa } as object } });
+    const ooId = order.externalId?.startsWith("oo-") ? order.externalId.slice(3) : null;
+    if (ooId) {
+      const oo = await prisma.onlineOrder.findUnique({ where: { id: ooId }, select: { deliveryAddressParts: true } }).catch(() => null);
+      const prevParts = (oo?.deliveryAddressParts && typeof oo.deliveryAddressParts === "object" && !Array.isArray(oo.deliveryAddressParts)) ? (oo.deliveryAddressParts as Record<string, unknown>) : {};
+      await prisma.onlineOrder.update({ where: { id: ooId }, data: { deliveryAddressParts: { ...prevParts, ...(nextCovers ? { covers: nextCovers } : {}), ...(nextGuestNames && Object.keys(nextGuestNames).length ? { guestNames: nextGuestNames } : {}) } as object } }).catch(() => {});
+    }
+    return NextResponse.json({ order: updated });
+  }
+
   if (body?.action === "addItems") {
     const order = await prisma.posOrder.findUnique({ where: { id }, select: { restaurantId: true, items: true, totalAmount: true, paidAmount: true, posStatus: true, rawPayload: true, externalId: true, tableLabel: true } });
     if (!order || order.restaurantId !== restaurantId) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
@@ -570,7 +613,7 @@ export async function PATCH(req: NextRequest) {
     const totAmt = order.totalAmount || 0;
     if (totAmt > 0 && (order.paidAmount || 0) >= totAmt) return NextResponse.json({ error: "El pedido ya está cobrado" }, { status: 400 });
 
-    interface InItem { product_id?: string | null; name?: string; unit_price?: number; quantity?: number; comment?: string; courtesy?: boolean; options?: { value?: string; value_id?: string }[]; menu_restaurant_id?: string | null; menu_brand_name?: string | null; menu_brand_logo?: string | null }
+    interface InItem { product_id?: string | null; name?: string; unit_price?: number; quantity?: number; comment?: string; courtesy?: boolean; seat?: number | null; options?: { value?: string; value_id?: string }[]; menu_restaurant_id?: string | null; menu_brand_name?: string | null; menu_brand_logo?: string | null }
     const incoming = Array.isArray(body?.items) ? (body.items as InItem[]) : [];
     const roundItems = incoming.map((it) => ({
       productName: String(it.name || "Ítem").trim() || "Ítem",
@@ -579,6 +622,8 @@ export async function PATCH(req: NextRequest) {
       options: (it.options ?? []).map((o) => o?.value).filter((v): v is string => !!v),
       note: it.comment?.trim() || undefined,
       courtesy: !!it.courtesy,
+      // Cuentas por cliente (mesa): nº de comensal del ítem (1..N; null = compartido).
+      seat: typeof it.seat === "number" && it.seat > 0 ? Math.round(it.seat) : null,
       // Plato y opciones (ids) para el descuento automático de bodega (recetas).
       product_id: typeof it.product_id === "string" && it.product_id ? it.product_id : null,
       optionIds: (it.options ?? []).map((o) => o?.value_id).filter((v): v is string => typeof v === "string" && !!v),

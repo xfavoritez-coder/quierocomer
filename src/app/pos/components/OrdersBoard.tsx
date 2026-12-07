@@ -184,7 +184,7 @@ function itemOptions(o: Record<string, unknown>): string[] {
     .filter(Boolean)
 }
 
-type ItemLine = { name: string; qty: number; price: number; options: string[]; note: string; courtesy: boolean; courtesyReason: string; idx: number }
+type ItemLine = { name: string; qty: number; price: number; options: string[]; note: string; courtesy: boolean; courtesyReason: string; idx: number; seat: number | null }
 function itemLines(items: unknown): ItemLine[] {
   if (!Array.isArray(items)) return []
   return items.map((it, idx) => {
@@ -207,7 +207,9 @@ function itemLines(items: unknown): ItemLine[] {
     const note = String(o.note ?? o.comment ?? '').trim()
     const courtesy = o.courtesy === true
     const courtesyReason = String(o.courtesyReason ?? '').trim()
-    return { name, qty, price, options: itemOptions(o), note, courtesy, courtesyReason, idx }
+    // Cuentas por cliente (mesa): nº de comensal del ítem (null = compartido).
+    const seat = Number(o.seat) > 0 ? Math.round(Number(o.seat)) : null
+    return { name, qty, price, options: itemOptions(o), note, courtesy, courtesyReason, idx, seat }
   })
 }
 

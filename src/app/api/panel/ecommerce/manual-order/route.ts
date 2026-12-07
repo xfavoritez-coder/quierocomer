@@ -34,6 +34,8 @@ interface ManualItem {
   comment?: string;
   courtesy?: boolean;
   courtesyReason?: string;
+  // Cuentas por cliente (mesa): nº de comensal al que pertenece el ítem (1..N; null = compartido).
+  seat?: number | null;
   options?: { group_id: string; group_name: string; value_id: string; value: string; price_delta: number; toteat_modifier_code?: string | null }[];
   // Carta compartida: id del local DUEÑO de la carta de la que salió este ítem (null = carta de este local).
   menu_restaurant_id?: string | null;
@@ -53,12 +55,12 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const {
       restaurantId, customerName, customerPhone, orderType, deliveryAddress, deliveryAddressParts,
-      deliveryLat, deliveryLng, items, notes, paymentMethod, discount, deliveryFee, sendToPos, posNative, tableLabel, covers, garzon,
+      deliveryLat, deliveryLng, items, notes, paymentMethod, discount, deliveryFee, sendToPos, posNative, tableLabel, covers, garzon, guestNames,
       cashPaysWith, cashExact, couponCode, couponRestaurantId, scheduledFor,
     } = body as {
       restaurantId?: string; customerName?: string; customerPhone?: string; orderType?: string;
       deliveryAddress?: string; deliveryAddressParts?: Record<string, string> | null; deliveryLat?: number; deliveryLng?: number; items?: ManualItem[];
-      notes?: string; paymentMethod?: string; discount?: number; deliveryFee?: number; sendToPos?: boolean; posNative?: boolean; tableLabel?: string; covers?: number; garzon?: string;
+      notes?: string; paymentMethod?: string; discount?: number; deliveryFee?: number; sendToPos?: boolean; posNative?: boolean; tableLabel?: string; covers?: number; garzon?: string; guestNames?: Record<string, string> | null;
       cashPaysWith?: number | null; cashExact?: boolean; couponCode?: string; couponRestaurantId?: string; scheduledFor?: string;
     };
 
@@ -236,6 +238,8 @@ export async function POST(req: NextRequest) {
       product_id: it.product_id,
       unit_price: it.unit_price,
       toteat_code: it.toteat_code ?? null,
+      // Cuentas por cliente (mesa): nº de comensal del ítem.
+      seat: typeof it.seat === "number" && it.seat > 0 ? Math.round(it.seat) : null,
       options: it.options ?? [],
       // Carta compartida: marca dueña del ítem (para atribución de ventas por ítem + pill).
       menuRestaurantId: it.menu_restaurant_id ?? null,
@@ -263,6 +267,7 @@ export async function POST(req: NextRequest) {
               tableLabel: tableLbl,
               ...(covers != null && Number(covers) > 0 ? { covers: Math.max(1, Math.round(Number(covers))) } : {}),
               ...(String(garzon ?? "").trim() ? { garzon: String(garzon).trim() } : {}),
+              ...(guestNames && typeof guestNames === "object" && Object.keys(guestNames).length > 0 ? { guestNames } : {}),
               lastRound: items.map((it) => ({ name: it.name, quantity: it.quantity, options: (it.options ?? []).map((o) => o.value), note: it.comment || null })),
             } as object)
           : isDelivery && deliveryAddressParts && typeof deliveryAddressParts === "object" ? (deliveryAddressParts as object) : undefined,

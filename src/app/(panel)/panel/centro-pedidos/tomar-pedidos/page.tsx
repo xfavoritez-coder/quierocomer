@@ -31,6 +31,14 @@ function readableText(hex: string): string {
 }
 const uid = () => Math.random().toString(36).slice(2);
 
+// Cuentas por cliente (mesa): etiqueta legible de un comensal. Nombre custom si existe,
+// si no "Cliente N". seat 0/null = "Compartido" (ítems de la mesa, sin cliente asignado).
+function guestLabel(seat: number | null | undefined, names: Record<string, string>): string {
+  if (!seat || seat <= 0) return "Compartido";
+  const n = names?.[String(seat)]?.trim();
+  return n || `Cliente ${seat}`;
+}
+
 const PAY_METHODS = [
   { id: "efectivo", label: "Efectivo" },
   { id: "tarjeta", label: "Tarjeta" },
@@ -42,6 +50,8 @@ interface CartItem {
   key: string; product_id: string; name: string; base_price: number; unit_price: number;
   quantity: number; toteat_code: string | null; options: CartOption[];
   comment: string; courtesy: boolean; courtesyReason: string;
+  // Cuentas por cliente (mesa): nº de comensal al que se comanda el ítem (1..N; null/0 = compartido).
+  seat?: number | null;
 }
 
 // ── Palette (POS claro, estilo Servio) ──
@@ -110,6 +120,27 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
   const [covers, setCovers] = useState<string>(isMesa && !existingOrderId ? "2" : "");
   const [garzon, setGarzon] = useState<string>("");
   const [mesaModalOpen, setMesaModalOpen] = useState<boolean>(isMesa && !existingOrderId);
+  // Cuentas por cliente (mesa): cliente activo al que se comandan los productos
+  // (0 = "Compartido"/mesa), y nombres opcionales por comensal ({ "1": "Ana", ... }).
+  const [activeSeat, setActiveSeat] = useState<number>(1);
+  const [guestNames, setGuestNames] = useState<Record<string, string>>({});
+  const [renameSeat, setRenameSeat] = useState<number | null>(null); // modal de renombrar cliente
+  const coversNum = Math.max(0, Math.round(Number(covers) || 0));
+  // Mesa existente: sembrar comensales + nombres por cliente (para mostrar los chips
+  // correctos al agregar una ronda). No pisa lo que el garzón edite después.
+  useEffect(() => {
+    if (!isMesa || !existingOrderId || !restaurantId) return;
+    let alive = true;
+    fetch(`/api/panel/ecommerce/pos-orders?restaurantId=${restaurantId}&id=${existingOrderId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!alive || !d) return;
+        if (d.covers) setCovers(String(d.covers));
+        if (d.guestNames && typeof d.guestNames === "object") setGuestNames(d.guestNames as Record<string, string>);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [isMesa, existingOrderId, restaurantId]);
   const accent = tenant.primaryColor || "#F4A623";
   const deliveryMode = tenant.deliveryConfig?.mode ?? "zones";
   // Modos que resuelven la dirección con mapa/geocoding y cotizan por coordenadas
@@ -241,14 +272,17 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
       return;
     }
     const optKey = JSON.stringify(base.options.map((o) => o.value_id).sort());
+    // Cuentas por cliente: el ítem se comanda al cliente activo (en mesa). Se fusiona
+    // solo con una línea del MISMO cliente (así "2× al Cliente 1" no se mezcla con el 2).
+    const mySeat = isMesa && activeSeat > 0 ? activeSeat : null;
     setCart((prev) => {
-      const idx = prev.findIndex((c) => c.product_id === base.product_id && JSON.stringify(c.options.map((o) => o.value_id).sort()) === optKey && !c.courtesy);
+      const idx = prev.findIndex((c) => c.product_id === base.product_id && JSON.stringify(c.options.map((o) => o.value_id).sort()) === optKey && !c.courtesy && (c.seat ?? null) === mySeat);
       if (idx >= 0) return prev.map((c, i) => (i === idx ? { ...c, quantity: c.quantity + qty } : c));
-      return [...prev, { ...base, key: uid(), quantity: qty, comment: "", courtesy: false, courtesyReason: "" }];
+      return [...prev, { ...base, key: uid(), quantity: qty, comment: "", courtesy: false, courtesyReason: "", seat: mySeat }];
     });
     if (search) setSearch("");
-    showToast(`✓ ${base.name}`);
-  }, [search, posAvailable, sendToPos]);
+    showToast(`✓ ${base.name}${mySeat ? ` · ${guestLabel(mySeat, guestNames)}` : ""}`);
+  }, [search, posAvailable, sendToPos, isMesa, activeSeat, guestNames]);
 
   const onProductClick = (p: StoreProduct) => {
     if (p.is_sold_out) { showToast("Agotado"); return; }
@@ -261,6 +295,11 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
   const setComment = (key: string, comment: string) => setCart((prev) => prev.map((c) => (c.key === key ? { ...c, comment } : c)));
   const applyCourtesy = (key: string, reason: string) => { setCart((prev) => prev.map((c) => (c.key === key ? { ...c, courtesy: true, courtesyReason: reason } : c))); setCourtesyKey(null); };
   const removeCourtesy = (key: string) => setCart((prev) => prev.map((c) => (c.key === key ? { ...c, courtesy: false, courtesyReason: "" } : c)));
+  // Cuentas por cliente: reasignar una línea a otro cliente (o a "Compartido").
+  const moveItemSeat = (key: string, seat: number | null) => setCart((prev) => prev.map((c) => (c.key === key ? { ...c, seat: seat && seat > 0 ? seat : null } : c)));
+  // Agrega un cliente nuevo (llegan más invitados): sube comensales y lo deja activo.
+  const addGuest = () => { const next = coversNum + 1; setCovers(String(next)); setActiveSeat(next); };
+  const setGuestName = (seat: number, name: string) => setGuestNames((prev) => { const n = { ...prev }; const t = name.trim(); if (t) n[String(seat)] = t; else delete n[String(seat)]; return n; });
 
   const addressFull = address.trim() + (apt.trim() ? ` · Dpto/casa: ${apt.trim()}` : "");
 
@@ -288,22 +327,35 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
         const mesaItems = cart.map((i) => ({
           product_id: i.product_id, name: i.name, unit_price: i.courtesy ? 0 : i.unit_price,
           quantity: i.quantity, comment: i.comment, courtesy: i.courtesy, options: i.options,
+          // Cuentas por cliente: a qué comensal se comandó el ítem.
+          seat: i.seat ?? null,
           addedAt: new Date().toISOString(),
         }));
-        const res = existingOrderId
-          ? await fetch("/api/panel/ecommerce/pos-orders", {
-              method: "PATCH", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ restaurantId, id: existingOrderId, action: "addItems", items: mesaItems }),
-            })
-          : await fetch("/api/panel/ecommerce/manual-order", {
-              method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                restaurantId, orderType: "DINEIN", tableLabel, posNative: disableToteat,
-                covers: covers ? Math.max(1, Math.round(Number(covers))) : null,
-                garzon: garzon.trim() || (garzones.length === 0 ? "Garzón" : null),
-                notes: [accomNote, notes.trim()].filter(Boolean).join(" | ") || null, items: mesaItems,
-              }),
-            });
+        const gnBody = Object.keys(guestNames).length ? guestNames : null;
+        let res: Response;
+        if (existingOrderId) {
+          // Mesa existente: primero persiste comensales/nombres (pudo ampliarse o
+          // renombrarse al agregar la ronda), luego agrega los ítems de esta ronda.
+          await fetch("/api/panel/ecommerce/pos-orders", {
+            method: "PATCH", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ restaurantId, id: existingOrderId, action: "updateMesaMeta", covers: coversNum || null, guestNames: gnBody }),
+          }).catch(() => {});
+          res = await fetch("/api/panel/ecommerce/pos-orders", {
+            method: "PATCH", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ restaurantId, id: existingOrderId, action: "addItems", items: mesaItems }),
+          });
+        } else {
+          res = await fetch("/api/panel/ecommerce/manual-order", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              restaurantId, orderType: "DINEIN", tableLabel, posNative: disableToteat,
+              covers: covers ? Math.max(1, Math.round(Number(covers))) : null,
+              garzon: garzon.trim() || (garzones.length === 0 ? "Garzón" : null),
+              guestNames: gnBody,
+              notes: [accomNote, notes.trim()].filter(Boolean).join(" | ") || null, items: mesaItems,
+            }),
+          });
+        }
         const d = await res.json();
         if (!res.ok || (!d.ok && !d.order)) throw new Error(d.error || "No se pudo guardar");
         // La comanda de cocina la imprime el agente desde la cola (Path B, enrutada
@@ -470,6 +522,42 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
           </Section>
         )}
 
+        {/* Cuentas por cliente (mesa): a quién se le comanda lo que se agregue.
+            "Compartido" = ítems de la mesa (sin cliente). + agrega un invitado. */}
+        {isMesa && (() => {
+          const seatCount = Math.max(coversNum, activeSeat, 1);
+          const chip = (n: number, label: string) => {
+            const on = activeSeat === n;
+            return (
+              <button key={n} onClick={() => setActiveSeat(n)}
+                style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 999, cursor: "pointer", fontFamily: F, fontSize: "0.76rem", fontWeight: 700, border: on ? `2px solid ${accent}` : `1px solid ${C.border}`, background: on ? `${accent}18` : C.card, color: on ? C.text : C.text2 }}>
+                {label}
+                {on && n > 0 && (
+                  <span role="button" tabIndex={0} aria-label="Renombrar cliente" onClick={(e) => { e.stopPropagation(); setRenameSeat(n); }} style={{ display: "inline-flex", color: C.text3 }}>
+                    <PencilLine size={12} />
+                  </span>
+                )}
+              </button>
+            );
+          };
+          return (
+            <div style={{ padding: "12px 14px", borderBottom: `1px solid ${C.border2}` }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
+                <User size={13} color={C.text2} />
+                <span style={{ fontFamily: F, fontSize: "0.72rem", fontWeight: 800, color: C.text, textTransform: "uppercase", letterSpacing: ".04em" }}>Comandar a</span>
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {chip(0, "Compartido")}
+                {Array.from({ length: seatCount }, (_, i) => i + 1).map((n) => chip(n, guestLabel(n, guestNames)))}
+                <button onClick={addGuest} title="Agregar cliente"
+                  style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "6px 10px", borderRadius: 999, cursor: "pointer", fontFamily: F, fontSize: "0.76rem", fontWeight: 700, border: `1px dashed ${C.border}`, background: C.card, color: C.text2 }}>
+                  <Plus size={12} /> Cliente
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Pedido */}
         <Section icon={<ShoppingCart size={13} />} title="Pedido" badge={cartCount || undefined} accent={accent}>
           {cart.length === 0 ? <p style={{ fontFamily: FB, fontSize: "0.84rem", color: C.text3, textAlign: "center", padding: 12 }}>Agrega productos del menú</p> : (
@@ -488,6 +576,19 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
                             : <span style={{ fontFamily: FB, fontSize: "0.74rem", fontWeight: 700, color: C.text2 }}>{fmt(item.unit_price * item.quantity)}</span>}
                           {item.courtesyReason && <span style={{ fontFamily: FB, fontSize: "0.7rem", color: C.amber }}>· {item.courtesyReason}</span>}
                         </div>
+                        {/* Cuentas por cliente: a quién pertenece la línea (reasignable). */}
+                        {isMesa && (
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 4 }}>
+                            <User size={11} color={C.text3} />
+                            <select value={item.seat ?? 0} onChange={(e) => moveItemSeat(item.key, Number(e.target.value))}
+                              style={{ fontFamily: FB, fontSize: "0.7rem", fontWeight: 700, color: (item.seat ?? 0) > 0 ? accent : C.text3, background: "transparent", border: "none", outline: "none", cursor: "pointer", appearance: "auto", padding: 0 }}>
+                              <option value={0}>Compartido</option>
+                              {Array.from({ length: Math.max(coversNum, item.seat ?? 0, activeSeat, 1) }, (_, i) => i + 1).map((n) => (
+                                <option key={n} value={n}>{guestLabel(n, guestNames)}</option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
                         {item.comment && !noteOpen && <p style={{ fontFamily: FB, fontSize: "0.72rem", color: C.text3, fontStyle: "italic", margin: "3px 0 0" }}>&quot;{item.comment}&quot;</p>}
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
@@ -687,6 +788,24 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
 
       {modalProduct && <ModifiersModal product={modalProduct} accent={accent} onClose={() => setModalProduct(null)} onAdd={(base, qty) => { addToCart(base, qty); setModalProduct(null); if (!isWide) setMobileTab("cart"); }} />}
       {courtesyKey && <CourtesyModal onClose={() => setCourtesyKey(null)} onConfirm={(r) => applyCourtesy(courtesyKey, r)} />}
+      {renameSeat != null && (() => {
+        const PS = "var(--sans, 'Inter', system-ui, sans-serif)";
+        const current = guestNames[String(renameSeat)] ?? "";
+        return (
+          <div onClick={() => setRenameSeat(null)} style={{ position: "fixed", inset: 0, zIndex: 95, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, fontFamily: PS }}>
+            <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 340, background: C.card, borderRadius: 16, border: `1px solid ${C.border}`, boxShadow: "0 16px 48px rgba(0,0,0,0.28)", padding: 18, display: "flex", flexDirection: "column", gap: 14 }}>
+              <div style={{ fontFamily: PS, fontSize: "1rem", fontWeight: 800, color: C.text }}>Nombre del Cliente {renameSeat}</div>
+              <input autoFocus defaultValue={current} placeholder={`Cliente ${renameSeat}`} maxLength={30}
+                onKeyDown={(e) => { if (e.key === "Enter") { setGuestName(renameSeat, (e.target as HTMLInputElement).value); setRenameSeat(null); } }}
+                id="rename-guest-input" style={{ ...inp, fontSize: "0.9rem" }} />
+              <div style={{ display: "flex", gap: 8 }}>
+                <button onClick={() => { setGuestName(renameSeat, ""); setRenameSeat(null); }} style={{ flex: 1, padding: "10px", borderRadius: 10, border: `1px solid ${C.border}`, background: C.card, color: C.text2, fontFamily: F, fontWeight: 700, fontSize: "0.82rem", cursor: "pointer" }}>Quitar nombre</button>
+                <button onClick={() => { const el = document.getElementById("rename-guest-input") as HTMLInputElement | null; setGuestName(renameSeat, el?.value ?? ""); setRenameSeat(null); }} style={{ flex: 1, padding: "10px", borderRadius: 10, border: "none", background: accent, color: readableText(accent), fontFamily: F, fontWeight: 800, fontSize: "0.82rem", cursor: "pointer" }}>Guardar</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       {showConfirm && (
         <ConfirmModal
           cart={cart} customerName={customerName} customerPhone={customerPhone} deliveryType={deliveryType}

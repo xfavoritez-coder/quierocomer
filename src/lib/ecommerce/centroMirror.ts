@@ -21,6 +21,8 @@ interface StoredItem {
   unit_price?: number; unitTotal?: number; price?: number;
   options?: StoredItemOpt[]; selectedOptions?: StoredItemOpt[];
   comment?: string; note?: string;
+  // Cuentas por cliente (mesa): nº de comensal al que pertenece el ítem (1..N; null = compartido).
+  seat?: number | null;
   // Carta compartida: marca dueña del ítem (para el/los pill(s) multimarca de la tarjeta).
   menuRestaurantId?: string | null; menuBrandName?: string | null; menuBrandLogo?: string | null;
 }
@@ -99,6 +101,10 @@ export async function mirrorOnlineOrderToCentro(
   const tableLabel = isDineIn ? (String(dineParts?.tableLabel ?? "").trim() || null) : null;
   const covers = isDineIn && Number(dineParts?.covers) > 0 ? Math.round(Number(dineParts?.covers)) : null;
   const garzon = isDineIn ? (String(dineParts?.garzon ?? "").trim() || null) : null;
+  // Cuentas por cliente (mesa): nombres opcionales por comensal ({ "1": "Ana", ... }).
+  const guestNames = isDineIn && dineParts?.guestNames && typeof dineParts.guestNames === "object" && !Array.isArray(dineParts.guestNames)
+    ? (dineParts.guestNames as Record<string, string>) : null;
+  const hasGuestNames = guestNames && Object.keys(guestNames).length > 0;
   const isDelivery = !isDineIn && order.orderType === "DELIVERY";
   const base = `QC-${(order.restaurant.name || "").trim() || "QuieroComer"}`;
   // Origen del pedido en el nombre de canal: App (desde la app Capacitor) o Web.
@@ -116,6 +122,8 @@ export async function mirrorOnlineOrderToCentro(
         product_id: it.product_id ?? null,
         optionIds: (it.options ?? []).map((o) => o?.value_id).filter(Boolean),
         note: it.comment || it.note || undefined,
+        // Cuentas por cliente (mesa): conservar el nº de comensal del ítem.
+        seat: typeof it.seat === "number" && it.seat > 0 ? Math.round(it.seat) : null,
         // Carta compartida: conservar la marca dueña del ítem (pill multimarca en la tarjeta).
         menuRestaurantId: it.menuRestaurantId ?? null,
         menuBrandName: it.menuBrandName ?? null,
@@ -151,7 +159,7 @@ export async function mirrorOnlineOrderToCentro(
           ...(alreadyPaid ? { webPayment: { method: payMethod || "online", at: new Date().toISOString() } } : {}),
           ...(order.notes?.trim() ? { orderNotes: order.notes.trim() } : {}),
           ...(order.customerNote?.trim() ? { customerNote: order.customerNote.trim() } : {}),
-          ...(isDineIn && (covers || garzon) ? { mesa: { ...(covers ? { covers } : {}), ...(garzon ? { garzon } : {}) } } : {}),
+          ...(isDineIn && (covers || garzon || hasGuestNames) ? { mesa: { ...(covers ? { covers } : {}), ...(garzon ? { garzon } : {}), ...(hasGuestNames ? { guestNames } : {}) } } : {}),
           // Marca de origen (si el pedido se preparó en el POS de otro local): pill en el board.
           ...(brandOrigin ? { brandOrigin } : {}),
           // Anulación automática (pedido fuera de horario): queda registrado como anulado
