@@ -14,12 +14,14 @@ import { Av, Btn, Field, Panel, Pill, Stats, Toast, fmt, initials, qty, Girando 
 import { CompraStyles, DatosForm, FotoBox, METODO, cuerpoCompra, docLabel, metodoLabel, useProveedores, type DatosCompra } from "@/components/v2/inventario/CompraNueva";
 import { CATEGORIA_LABEL, CATEGORIA_ORDER, UNIDADES, UNIDAD_LABEL, UNIDAD_NOMBRE } from "@/lib/bodega/labels";
 
-import CargaQC from "@/components/v2/CargaQC";
 type Compra = {
   id: string; fecha: string; fechaSolicitud: string | null; proveedorId: string | null; proveedorNombre: string | null;
   documentoTipo: string | null; documentoFolio: string | null; totalDeclarado: number | null; metodoPago: string | null;
   estadoPago: string | null; comentarios: string | null; fotoUrl: string | null; fotoPagoUrl: string | null; _count: { lineas: number };
 };
+// Datos que la lista ya conoce de la fila: alcanzan para pintar la cabecera al instante
+// (sin loader) mientras se completa el resto en segundo plano.
+export type CompraSeed = Pick<Compra, "id" | "fecha" | "proveedorId" | "proveedorNombre" | "documentoTipo" | "documentoFolio" | "totalDeclarado" | "estadoPago" | "_count">;
 type Linea = { id: string; cantidad: number; unidad: string; precioNeto: number | null; iva: number | null; precioTotal: number; precioUnitario: number; insumo: { id: string; nombre: string } };
 type InsumoLite = { id: string; nombre: string; unidadBase: string; ultimoPrecio: number | null };
 
@@ -44,14 +46,17 @@ function useParams() {
 
 /** Panel de detalle. `id` = compra a mostrar. `onClose` = cerrar (limpiar ?factura o navegar).
  *  `onChanged` (opcional) = la compra cambió (pago/líneas/borrado) por si la lista quiere refrescar. */
-export default function CompraDetallePanel({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged?: () => void }) {
+export default function CompraDetallePanel({ id, initial, onClose, onChanged }: { id: string; initial?: CompraSeed; onClose: () => void; onChanged?: () => void }) {
   const session = useSessionContext();
   const restaurantId = session?.selectedRestaurantId;
   const [sp, setSp] = useParams();
   const editar = sp.get("editar") === "1";
   const lineaSel = sp.get("linea");
 
-  const [c, setC] = useState<Compra | null | undefined>(undefined);
+  // Sembramos con lo que la lista ya sabe para que la cabecera salga al instante (sin loader
+  // de pantalla completa). El fetch completa fechaSolicitud/método/comentarios/fotos enseguida.
+  const seed: Compra | undefined = initial ? { ...initial, fechaSolicitud: null, metodoPago: null, comentarios: null, fotoUrl: null, fotoPagoUrl: null } : undefined;
+  const [c, setC] = useState<Compra | null | undefined>(seed);
   const [lineas, setLineas] = useState<Linea[] | null>(null);
   const [insumos, setInsumos] = useState<InsumoLite[]>([]);
   const [provs, setProvs] = useProveedores(restaurantId);
@@ -134,7 +139,7 @@ export default function CompraDetallePanel({ id, onClose, onChanged }: { id: str
 
   const lineaActual = lineaSel && lineaSel !== "nueva" ? (lineas || []).find((l) => l.id === lineaSel) || null : null;
 
-  const body = c === undefined ? <CargaQC enPagina /> : c === null ? <p className="q-note" style={{ marginTop: 16 }}>No se encontró la compra.</p> : editar && d ? (
+  const body = c === undefined ? <div className="q-sec" style={{ borderTop: 0 }}><Girando chico /></div> : c === null ? <p className="q-note" style={{ marginTop: 16 }}>No se encontró la compra.</p> : editar && d ? (
     <>
       {err && <div className="q-err" style={{ marginTop: 16 }}>{err}</div>}
       <div className="q-sec"><FotoBox url={d.fotoUrl} onUrl={(x) => setD({ ...d, fotoUrl: x })} titulo="Foto de la factura" texto="Boleta, factura o nota de entrega." onErr={say} /></div>
@@ -144,7 +149,7 @@ export default function CompraDetallePanel({ id, onClose, onChanged }: { id: str
     <>
       <div className="q-sec q-csum"><Stats items={[{ label: "Documento", value: doc }, { label: "Llegó", value: dia(c.fecha) }, { label: "Total", value: fmt(c.totalDeclarado) }]} /></div>
 
-      <div className="q-sec"><h4>Lo que llegó <small className="q-sm">{lineas?.length || 0} {lineas?.length === 1 ? "insumo" : "insumos"}</small></h4>
+      <div className="q-sec"><h4>Lo que llegó <small className="q-sm">{(() => { const n = lineas ? lineas.length : (c._count?.lineas ?? 0); return `${n} ${n === 1 ? "insumo" : "insumos"}`; })()}</small></h4>
         {lineas === null ? <Girando chico /> : !lineas.length && lineaSel !== "nueva" ? <p className="q-note" style={{ marginTop: 0 }}>Aún no agregas lo que llegó. Cada insumo suma su stock.</p> : null}
         {(lineas || []).map((l) => lineaSel === l.id ? (
           <LineaForm key={l.id} restaurantId={restaurantId!} compraId={id} linea={l} insumos={insumos} setInsumos={setInsumos}

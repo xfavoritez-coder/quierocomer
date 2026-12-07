@@ -88,7 +88,7 @@ export default function ComprasV2() {
         ))}
       </>)}
       <style>{`.q-rgh{font-size:13px;font-weight:700;color:var(--ink2);margin:16px 2px 8px}.q-row-r .q-pill{margin-top:4px}`}</style>
-      {factura && <CompraDetallePanel key={factura} id={factura} onClose={() => { abrirFactura(null); load(); }} onChanged={load} />}
+      {factura && <CompraDetallePanel key={factura} id={factura} initial={all.find((c) => c.id === factura)} onClose={() => { abrirFactura(null); load(); }} onChanged={load} />}
     </div>
   );
 }
