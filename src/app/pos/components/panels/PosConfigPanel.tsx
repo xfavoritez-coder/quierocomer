@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import PosConfigImpresionPanel from './PosConfigImpresionPanel'
 import PosConfigPedidosPanel from './PosConfigPedidosPanel'
 import PosConfigToteatPanel from './PosConfigToteatPanel'
@@ -33,10 +33,18 @@ export default function PosConfigPanel({ restaurantId, title, onDone, onBack, se
   // Sin estas props, /pos funciona igual que siempre.
   secciones?: SectionId[]; seccion?: string | null; onSeccion?: (id: SectionId | null) => void
 }) {
-  const [localSection, setLocalSection] = useState<SectionId | null>(null)
   const controlled = !!onSeccion
-  const activeSection = controlled ? ((seccion as SectionId | null) ?? null) : localSection
-  const setActiveSection = (id: SectionId | null) => { if (controlled) onSeccion!(id); else setLocalSection(id) }
+  // La sección abierta se maneja SIEMPRE con estado local, para que un clic (abrir/volver)
+  // responda al instante aunque el cambio de URL no re-renderice. En modo controlado (app
+  // embebida) el estado se sincroniza desde la dirección (?seccion=) —deep links, back/forward
+  // del navegador— y cada cambio también actualiza la URL vía onSeccion.
+  // Antes el modo controlado leía la sección SOLO de la URL: si el router.push que limpia el
+  // query resultaba no-op (flaky en App Router al cambiar solo el query), el botón "volver" no
+  // cerraba el sub-panel. Con el estado local el panel se cierra igual.
+  const [localSection, setLocalSection] = useState<SectionId | null>(controlled ? ((seccion as SectionId | null) ?? null) : null)
+  useEffect(() => { if (controlled) setLocalSection((seccion as SectionId | null) ?? null) }, [controlled, seccion])
+  const activeSection = localSection
+  const setActiveSection = (id: SectionId | null) => { setLocalSection(id); if (controlled) onSeccion!(id) }
   const visibles = secciones ? SECTIONS.filter(s => secciones.includes(s.id)) : SECTIONS
 
   const active = activeSection ? visibles.find(s => s.id === activeSection) ?? null : null
