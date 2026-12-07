@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { localesConFinanzas } from "@/lib/billing/subscription-helpers";
+import { esSesionDemo } from "@/lib/cuentaDemo";
+import { ponerDemoAlDiaSiFalta } from "@/lib/demoAlDia";
+
+// La primera carga del día de la cuenta demo puede correr sus fechas (unos segundos).
+export const maxDuration = 60;
 
 export async function GET(req: NextRequest) {
   const token = req.cookies.get("panel_token")?.value;
@@ -10,6 +15,9 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    // Cuenta demo (demo/demo): si sus fechas quedaron atrasadas, ponerlas al día antes de mostrar el panel.
+    if (await esSesionDemo(req)) await ponerDemoAlDiaSiFalta();
+
     // Virtual demo session (no real owner)
     if (panelId === "demo") {
       const demoSlug = req.cookies.get("panel_demo_slug")?.value;

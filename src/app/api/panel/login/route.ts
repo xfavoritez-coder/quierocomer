@@ -6,6 +6,8 @@ import crypto from "crypto";
 import { rateLimit, RATE_LIMITS, getClientIp, formatRetryAfter } from "@/lib/rateLimit";
 import { logActivity } from "@/lib/admin/logActivity";
 import { revalidatePath } from "next/cache";
+import { esEmailDemo } from "@/lib/cuentaDemo";
+import { ponerDemoAlDiaSiFalta } from "@/lib/demoAlDia";
 
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 40; // 40 days
 const IS_PROD = process.env.NODE_ENV === "production";
@@ -25,6 +27,9 @@ async function setPanelCookies(
     response.cookies.set("panel_ev", "1", { ...base, httpOnly: true });
   }
 }
+
+// Al entrar con la cuenta demo se pueden correr sus fechas (unos segundos).
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   try {
@@ -106,6 +111,8 @@ export async function POST(req: NextRequest) {
         emailVerificado: owner.emailVerificado ?? true,
       });
       await setPanelCookies(response, token, owner.role, owner.id, true);
+      // Cuenta demo: que «hoy» y «ayer» tengan datos aunque el cron diario no haya corrido.
+      if (esEmailDemo(owner.email)) await ponerDemoAlDiaSiFalta();
       if (owner.restaurants[0]) logActivity(owner.restaurants[0].id, "panel_login", { email: owner.email, ip }, owner.id, req);
       return response;
     }
