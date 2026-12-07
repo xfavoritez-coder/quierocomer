@@ -73,3 +73,32 @@ Por eso el "tipo" es una etiqueta de referencia; la verdad operativa son los eje
 - Tipo 3 (ecommerce + POS externo, sin board): **0** (lo habilita Fudo)
 - No operativos (leads/fichas incompletas): ~465 + 10 showcase
 - **0 locales con Tienda online activa y sin ningún POS** → todo local operativo es tipo 1 o 2.
+
+---
+
+## Cómo configurar cada tipo (operativo, en `/admin/locales`)
+
+> ⚠️ **No confundir estos 3 settings de Toteat** (son distintos y viven en secciones distintas):
+> - **"POS destino → Toteat/Fudo"** (`pos.provider`): despacha los pedidos del **ecommerce** al POS externo. Está en el editor de integraciones del local; **no depende** de que el POS esté encendido.
+> - **"Enviar pedidos a Toteat"** (`posSendToToteat`): modo **híbrido**, manda a Toteat solo los pedidos tomados en el **POS nativo (tomador)**. Está en "Configuración del POS" y **solo aparece si el POS BETA está encendido**.
+> - **"Integración Toteat" / webhook, token 21-char** (`toteatWebhookSecret`): es el **ingest**, trae los pedidos DESDE Toteat al tablero. Esto es lo que convierte el board en el "pseudo-POS".
+
+| Setting (toggle en admin) | Flag | **Tipo 1 Full** | **Tipo 2 Hand Roll** | **Tipo 3 Solo ecommerce** |
+|---|---|---|---|---|
+| Punto de venta (POS) BETA | `posEnabled` | ✅ ON | ✅ ON | ❌ **OFF** |
+| POS operativo completo (mesas, caja y cobros) | `posRegisterEnabled` | ✅ ON | ❌ **OFF** (solo tablero) | — (oculto, no aplica) |
+| **POS destino** | `pos.provider` | Ninguno | **Toteat** | **Toteat o Fudo** |
+| Enviar pedidos a Toteat | `posSendToToteat` | ❌ OFF | ✅ ON | — (oculto, no aplica) |
+| Integración Toteat (webhook ingest) | `toteatWebhookSecret` | — | ✅ **configurada** | — |
+| Tienda online (ecommerce) | `ecommerceEnabled` | ✅ ON | ✅ ON | ✅ ON |
+
+**Resumen en una línea:**
+- **Tipo 1 Full** = POS ON + operativo completo ON + POS destino **Ninguno**.
+- **Tipo 2 Hand Roll** = POS ON + operativo completo **OFF** + POS destino **Toteat** + Enviar a Toteat **ON** + webhook ingest de Toteat configurado.
+- **Tipo 3 Solo ecommerce** = POS BETA **OFF** + POS destino **Toteat/Fudo**. Nada más (los toggles de "Configuración del POS" desaparecen al apagar el POS BETA, así que no se tocan).
+
+### Errores comunes al configurar
+- **Hand Roll sin "POS destino = Toteat":** "Enviar pedidos a Toteat" **solo** cubre los pedidos del tomador nativo; los del **ecommerce** NO se despachan sin `pos.provider=toteat`.
+- **Hand Roll sin el webhook ingest:** sin la "Integración Toteat" (token 21-char + Toteat posteando a nuestro webhook) los pedidos de Toteat **no llegan al tablero** → se pierde el "pseudo-POS".
+- **Tipo 3 tocando "Enviar pedidos a Toteat":** es irrelevante (es del tomador nativo, que no existe con el POS apagado). Lo único que importa en tipo 3 es **"POS destino"**.
+- **Tipo 3 con Fudo:** el estado del pedido (preparando→listo→en camino→entregado) vuelve por el **webhook de Fudo** (`/api/pos/fudo/webhook`) y actualiza el seguimiento del cliente; no hay tablero en QuieroComer.
