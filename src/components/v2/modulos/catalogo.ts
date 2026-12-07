@@ -92,8 +92,8 @@ export const MODS: ModDef[] = [
     },
   },
   {
-    slug: "pedidos-whatsapp", nombre: "Pedidos WSP", icon: MessageCircle, cobro: { tipo: "addon", id: "pedidos-wa" }, grupo: "whatsapp",
-    pitch: "Tus clientes piden por WhatsApp con una carta ordenada, sin escribir todo a mano.", donde: "Pedidos WSP", abrir: "/panel/pedir-online/pedidos",
+    slug: "pedidos-whatsapp", nombre: "Pedidos Wsp", icon: MessageCircle, cobro: { tipo: "addon", id: "pedidos-wa" }, grupo: "whatsapp",
+    pitch: "Tus clientes piden por WhatsApp con una carta ordenada, sin escribir todo a mano.", donde: "Pedidos Wsp", abrir: "/panel/pedir-online/pedidos",
     promesa: "Pedidos por WhatsApp, ordenados",
     ben: [["💬", "Tu carta en un link", "Tus clientes eligen y el pedido llega armado."], ["📦", "Llega completo", "Productos, dirección y forma de pago, todo junto."], ["👥", "Clientes guardados", "Cada número queda con lo que pide."]],
     vitrina: {

@@ -22,7 +22,7 @@ const NOMBRE: Record<string, string> = { "0": "Domingo", "1": "Lunes", "2": "Mar
 const CORTO: Record<string, string> = { "0": "Dom", "1": "Lun", "2": "Mar", "3": "Mié", "4": "Jue", "5": "Vie", "6": "Sáb" };
 const CANAL: Record<Canal, [string, string]> = {
   tienda: ["Tienda online", "Pedidos para delivery y retiro desde tu tienda"],
-  whatsapp: ["Pedidos WSP", "Pedidos que llegan por el link de WhatsApp"],
+  whatsapp: ["Pedidos Wsp", "Pedidos que llegan por el link de WhatsApp"],
 };
 
 const hhmm = (v: unknown, d: string) => (typeof v === "string" && /^\d{1,2}:\d{2}$/.test(v) ? v.padStart(5, "0") : d);

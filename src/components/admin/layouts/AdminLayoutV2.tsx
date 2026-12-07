@@ -195,7 +195,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r) && !(r === "/control" && bodegaTieneControl)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)
         // Reportes del menú digital (página propia, al final del submenú).
         .flatMap((i, k, xs) => k === xs.length - 1 ? [i, { label: "Reportes", href: `${base}/menu-digital/reportes` }] : [i])),
-      g("whatsapp", "Pedidos WSP", MessageCircle, items(by["ordering"])),
+      g("whatsapp", "Pedidos Wsp", MessageCircle, items(by["ordering"])),
       g("app", "App", Smartphone, items(by["app"])),
     ]) },
     { sec: "Clientes", groups: clean([

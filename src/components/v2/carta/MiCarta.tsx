@@ -21,7 +21,7 @@ type Det = { id: string; name: string; description: string | null; categoryId: s
 
 const CL: Record<Canal, string> = { menu: "Menú", tienda: "Tienda", app: "App", whatsapp: "WhatsApp", pos: "POS", uber: "Uber", pedidosya: "PedidosYa" };
 // App = la app móvil de tu tienda (solo si el local tiene el módulo App). Regla de visibilidad en lib/carta/canales (visibleEnApp).
-const CL_LARGO: Record<Canal, string> = { menu: "Menú digital", tienda: "Tienda online", app: "App", whatsapp: "Pedidos WSP", pos: "Punto de venta", uber: "Uber Eats", pedidosya: "PedidosYa" };
+const CL_LARGO: Record<Canal, string> = { menu: "Menú digital", tienda: "Tienda online", app: "App", whatsapp: "Pedidos Wsp", pos: "Punto de venta", uber: "Uber Eats", pedidosya: "PedidosYa" };
 // «Oculto» = el producto apagado en todos lados (Dish.isActive = false, el «ocultar» del panel antiguo).
 // Se puede elegir y quitar desde el mismo selector: los otros estados lo vuelven a prender.
 const EST: Record<Estado, [string, string, string]> = {

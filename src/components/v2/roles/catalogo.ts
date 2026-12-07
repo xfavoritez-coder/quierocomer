@@ -54,7 +54,7 @@ export const SECTORES: Sector[] = [
   { id: "canal", nombre: "Canales de venta", filas: [
     ["canal.tienda", "Tienda online", "Pedidos, páginas y configuración", "ve"], ["canal.cup", "Cupones", "", "ved"],
     ["canal.zonas", "Zonas de delivery", "", "ved"], ["canal.menu", "Menú digital", "Ajustes, QR, anuncios y fila virtual", "ve"],
-    ["canal.llam", "Llamados al garzón", "", "ve", ["Atender"]], ["canal.ws", "Pedidos WSP", "", "ve"], ["canal.app", "App", "", "ve"]], especiales: [] },
+    ["canal.llam", "Llamados al garzón", "", "ve", ["Atender"]], ["canal.ws", "Pedidos Wsp", "", "ve"], ["canal.app", "App", "", "ve"]], especiales: [] },
   { id: "rep", nombre: "Repartidores", filas: [
     ["rep.seg", "Seguimiento en vivo", "", "v"], ["rep.rep", "Repartidores", "", "ved"],
     ["rep.saldo", "Saldo para delivery", "Lo que se le debe a cada uno", "ve", ["Pagar"]], ["rep.rpt", "Reportes motoristas", "", "v"]], especiales: [] },

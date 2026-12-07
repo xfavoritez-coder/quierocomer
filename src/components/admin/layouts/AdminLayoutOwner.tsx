@@ -89,7 +89,7 @@ export function buildNav(base: string, opts: { hasToteat?: boolean; plan?: strin
     }] : []),
     ...(!isStore && !opts.orderingHidden ? [{
       key: "ordering",
-      label: "Pedidos WSP",
+      label: "Pedidos Wsp",
       icon: ShoppingCart,
       items: [
         { icon: ClipboardList, labelKey: "nav_orders", href: `${base}/pedir-online/pedidos` },
