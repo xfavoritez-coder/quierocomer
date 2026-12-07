@@ -7,6 +7,35 @@
 import { prisma } from "@/lib/prisma";
 import { fetchToteatSales, ToteatCredentials } from "./fetchSales";
 import { parseToteatDate, chileTodayYYYYMMDD, chileDateOf } from "./timezone";
+import { parseEcommerceConfig, TOTEAT_DEFAULT_API_URL } from "@/lib/ecommerce/config";
+
+const toteatSyncBase = () => process.env.TOTEAT_API_BASE || "https://api.toteat.com/mw/or/1.0";
+
+/**
+ * Resuelve las credenciales del sync de ventas de un local, en orden:
+ *  1) campos top-level `toteat*` del Restaurant (configurados en el admin), y
+ *  2) si no hay, las de "POS destino" (`ecommerceConfig.pos.toteat`) cuando el
+ *     provider es Toteat — es la MISMA cuenta Toteat (xir/xil/xiu/token), así el
+ *     local no tiene que tipearlas dos veces. El despacho y el sync comparten creds.
+ * Devuelve null si no hay ninguna fuente válida.
+ */
+export function resolveToteatSyncCredentials(r: {
+  toteatRestaurantId?: string | null;
+  toteatLocalId?: number | string | null;
+  toteatUserId?: number | string | null;
+  toteatApiToken?: string | null;
+  ecommerceConfig?: unknown;
+}): ToteatCredentials | null {
+  if (r.toteatRestaurantId && r.toteatLocalId != null && r.toteatUserId != null && r.toteatApiToken) {
+    return { base: toteatSyncBase(), xir: r.toteatRestaurantId, xil: r.toteatLocalId, xiu: r.toteatUserId, token: r.toteatApiToken };
+  }
+  const eco = parseEcommerceConfig(r.ecommerceConfig);
+  const t = eco.pos?.provider === "toteat" ? eco.pos.toteat : undefined;
+  if (t?.xir && t?.xil && t?.token) {
+    return { base: t.apiUrl || TOTEAT_DEFAULT_API_URL, xir: t.xir, xil: t.xil, xiu: t.xiu || t.xil, token: t.token };
+  }
+  return null;
+}
 
 interface SyncResult {
   restaurantId: string;
@@ -133,17 +162,10 @@ export async function syncRestaurantSales(opts: {
 export async function loadCredentialsFromRestaurant(restaurantId: string, fallbackToEnv = false): Promise<ToteatCredentials | null> {
   const r = await prisma.restaurant.findUnique({
     where: { id: restaurantId },
-    select: { toteatRestaurantId: true, toteatLocalId: true, toteatUserId: true, toteatApiToken: true },
+    select: { toteatRestaurantId: true, toteatLocalId: true, toteatUserId: true, toteatApiToken: true, ecommerceConfig: true },
   });
-  if (r?.toteatRestaurantId && r.toteatLocalId !== null && r.toteatUserId !== null && r.toteatApiToken) {
-    return {
-      base: process.env.TOTEAT_API_BASE || "https://api.toteat.com/mw/or/1.0",
-      xir: r.toteatRestaurantId,
-      xil: r.toteatLocalId!,
-      xiu: r.toteatUserId!,
-      token: r.toteatApiToken,
-    };
-  }
+  const resolved = r ? resolveToteatSyncCredentials(r) : null;
+  if (resolved) return resolved;
   if (fallbackToEnv) {
     const base = process.env.TOTEAT_API_BASE;
     const xir = process.env.TOTEAT_RESTAURANT_ID;

@@ -1128,7 +1128,11 @@ export default function AdminLocales() {
 }
 
 function ToteatSection({ restaurant, onUpdate }: { restaurant: Restaurant; onUpdate: (patch: Partial<Restaurant>) => void }) {
-  const isConfigured = !!(restaurant.toteatRestaurantId && restaurant.toteatLocalId !== null && restaurant.toteatUserId !== null && restaurant.toteatApiToken);
+  const hasApiCreds = !!(restaurant.toteatRestaurantId && restaurant.toteatLocalId !== null && restaurant.toteatUserId !== null && restaurant.toteatApiToken);
+  const posToteat = ((restaurant.ecommerceConfig || {}) as EcommerceConfig).pos;
+  const hasPosDestinoToteat = posToteat?.provider === "toteat" && !!(posToteat.toteat?.xir && posToteat.toteat?.xil && posToteat.toteat?.token);
+  // "Sync conectado" efectivo: el sync usa las creds top-level o, si faltan, las de POS destino (misma cuenta Toteat).
+  const isConfigured = hasApiCreds || hasPosDestinoToteat;
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1260,12 +1264,18 @@ function ToteatSection({ restaurant, onUpdate }: { restaurant: Restaurant; onUpd
               </div>
             );
           })()}
-          {!editing && isConfigured ? (
+          {!editing && hasApiCreds ? (
             <div style={{ fontFamily: F, fontSize: "0.78rem", color: "var(--adm-text2)" }}>
               <p style={{ margin: 0 }}><span style={{ color: "var(--adm-text3)" }}>Restaurant ID (xir):</span> {restaurant.toteatRestaurantId}</p>
               <p style={{ margin: "4px 0 0" }}><span style={{ color: "var(--adm-text3)" }}>Local ID (xil):</span> {restaurant.toteatLocalId}</p>
               <p style={{ margin: "4px 0 0" }}><span style={{ color: "var(--adm-text3)" }}>User ID (xiu):</span> {restaurant.toteatUserId}</p>
               <p style={{ margin: "4px 0 0" }}><span style={{ color: "var(--adm-text3)" }}>Token:</span> ••••••••{restaurant.toteatApiToken?.slice(-4)}</p>
+            </div>
+          ) : !editing && hasPosDestinoToteat ? (
+            <div style={{ fontFamily: F, fontSize: "0.78rem", color: "var(--adm-text2)", background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: 8, padding: "10px 12px" }}>
+              <p style={{ margin: 0, color: "#15803D", fontWeight: 600 }}>✅ Conectado vía «POS destino»</p>
+              <p style={{ margin: "4px 0 0", color: "var(--adm-text3)", lineHeight: 1.4 }}>El sync reutiliza las mismas credenciales de Toteat (xir <strong>{posToteat?.toteat?.xir}</strong>, xil <strong>{posToteat?.toteat?.xil}</strong>) que despachan el ecommerce. No necesitas cargar nada aquí; el cron ya trae las ventas para el cruce vistas vs ventas y el dashboard live.</p>
+              <p style={{ margin: "6px 0 0", color: "var(--adm-text3)", fontSize: "0.68rem", lineHeight: 1.4 }}>Solo configura credenciales propias abajo si este local usa una cuenta Toteat distinta para la reportería.</p>
             </div>
           ) : !editing && !isConfigured ? (
             <p style={{ fontFamily: F, fontSize: "0.78rem", color: "var(--adm-text3)", margin: 0 }}>{hasWebhook
@@ -1299,17 +1309,17 @@ function ToteatSection({ restaurant, onUpdate }: { restaurant: Restaurant; onUpd
             ) : (
               <>
                 <button onClick={() => setEditing(true)} disabled={busy} style={{ padding: "8px 14px", background: "rgba(244,166,35,0.1)", color: "#F4A623", border: "1px solid rgba(244,166,35,0.2)", borderRadius: 8, fontFamily: F, fontSize: "0.75rem", fontWeight: 600, cursor: "pointer" }}>
-                  {isConfigured ? "Editar credenciales" : "Configurar"}
+                  {hasApiCreds ? "Editar credenciales" : "Configurar credenciales propias"}
                 </button>
                 {isConfigured && (
-                  <>
-                    <button onClick={triggerSync} disabled={busy} style={{ padding: "8px 14px", background: "rgba(74,222,128,0.1)", color: "#4ade80", border: "1px solid rgba(74,222,128,0.2)", borderRadius: 8, fontFamily: F, fontSize: "0.75rem", fontWeight: 600, cursor: busy ? "wait" : "pointer", opacity: busy ? 0.6 : 1 }}>
-                      {busy ? "Sincronizando..." : "Sincronizar ahora"}
-                    </button>
-                    <button onClick={disconnect} disabled={busy} style={{ padding: "8px 14px", background: "transparent", color: "#ef4444", border: "1px solid rgba(239,68,68,0.3)", borderRadius: 8, fontFamily: F, fontSize: "0.75rem", fontWeight: 600, cursor: "pointer" }}>
-                      Desconectar
-                    </button>
-                  </>
+                  <button onClick={triggerSync} disabled={busy} style={{ padding: "8px 14px", background: "rgba(74,222,128,0.1)", color: "#4ade80", border: "1px solid rgba(74,222,128,0.2)", borderRadius: 8, fontFamily: F, fontSize: "0.75rem", fontWeight: 600, cursor: busy ? "wait" : "pointer", opacity: busy ? 0.6 : 1 }}>
+                    {busy ? "Sincronizando..." : "Sincronizar ahora"}
+                  </button>
+                )}
+                {hasApiCreds && (
+                  <button onClick={disconnect} disabled={busy} style={{ padding: "8px 14px", background: "transparent", color: "#ef4444", border: "1px solid rgba(239,68,68,0.3)", borderRadius: 8, fontFamily: F, fontSize: "0.75rem", fontWeight: 600, cursor: "pointer" }}>
+                    Desconectar
+                  </button>
                 )}
               </>
             )}

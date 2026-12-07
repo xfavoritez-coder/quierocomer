@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { syncRestaurantSales } from "@/lib/toteat/sync";
+import { syncRestaurantSales, resolveToteatSyncCredentials } from "@/lib/toteat/sync";
 
 /**
  * Periodic sync of Toteat sales for every restaurant configured with
@@ -17,11 +17,13 @@ export async function GET(req: Request) {
 
   const restaurants = await prisma.restaurant.findMany({
     where: {
-      toteatApiToken: { not: null },
-      toteatRestaurantId: { not: null },
-      toteatLocalId: { not: null },
-      toteatUserId: { not: null },
       isActive: true,
+      OR: [
+        // Credenciales de sync propias (top-level)
+        { toteatApiToken: { not: null }, toteatRestaurantId: { not: null }, toteatLocalId: { not: null }, toteatUserId: { not: null } },
+        // O "POS destino = Toteat": reutilizamos esas credenciales para el sync
+        { ecommerceConfig: { path: ["pos", "provider"], equals: "toteat" } },
+      ],
     },
     select: {
       id: true,
@@ -30,12 +32,16 @@ export async function GET(req: Request) {
       toteatLocalId: true,
       toteatUserId: true,
       toteatApiToken: true,
+      ecommerceConfig: true,
       toteatLastSyncAt: true,
     },
   });
 
   const results = [];
   for (const r of restaurants) {
+    const credentials = resolveToteatSyncCredentials(r);
+    if (!credentials) continue; // POS destino sin creds válidas (p. ej. provider toteat a medio configurar)
+
     const last = r.toteatLastSyncAt;
     let fromDate = last
       ? new Date(Math.max(last.getTime() - 5 * 60_000, Date.now() - 24 * 60 * 60 * 1000)) // 5min overlap, max 24h back
@@ -49,14 +55,6 @@ export async function GET(req: Request) {
       select: { startedAt: true },
     });
     if (firstSession && firstSession.startedAt > fromDate) fromDate = firstSession.startedAt;
-
-    const credentials = {
-      base: process.env.TOTEAT_API_BASE || "https://api.toteat.com/mw/or/1.0",
-      xir: r.toteatRestaurantId!,
-      xil: r.toteatLocalId!,
-      xiu: r.toteatUserId!,
-      token: r.toteatApiToken!,
-    };
 
     const result = await syncRestaurantSales({
       restaurantId: r.id,
