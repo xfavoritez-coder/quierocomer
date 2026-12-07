@@ -15,7 +15,7 @@ export type Agg = {
   modificadores: { name: string; grupo: string; qty: number }[];
   horas: { hora: number; ventas: number; pedidos: number; mesas: number; ventaMesa?: number }[];
   mesa: { mesas: number; ventas: number; comensales: number; porPersona: number | null; duracion: number | null; garzones: { nombre: string; mesas: number; venta: number; comensales: number; propinas: number }[];
-    porMesa?: MesaFila[]; grupos?: { k: string; n: number }[]; duraciones?: { k: string; n: number }[] };
+    porMesa?: MesaFila[]; porSector?: { nombre: string; cuentas: number; venta: number; comensales: number; propinas: number; mesas: number }[]; grupos?: { k: string; n: number }[]; duraciones?: { k: string; n: number }[] };
   delivery: { n: number; prom: number | null; prep: number | null; transito: number | null; dentro45: number | null; dias: { ymd: string; n: number; prom: number | null; prep: number | null; transito: number | null }[] };
 };
 export type ClientesRep = {

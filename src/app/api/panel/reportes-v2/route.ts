@@ -52,7 +52,27 @@ function etiquetaGrupo(gs: string[]): string {
   return gs.length > 2 ? `${base} +${gs.length - 2}` : base;
 }
 
-function agregar(vs: Venta[], from: string, to: string, catalogoGrupos?: Map<string, string[]>) {
+/** Clave de mesa para cruzar la etiqueta del pedido («Mesa 9», «9», «T1») con la mesa del plano. */
+const claveMesa = (s: string) => s.trim().toLowerCase().replace(/^mesa\s+/, "");
+
+/** Sector del plano (PosSector) de cada mesa, por clave de mesa. */
+async function sectoresDeMesas(ids: string[]): Promise<Map<string, string>> {
+  const [mesas, sectores] = await Promise.all([
+    prisma.posTable.findMany({ where: { restaurantId: { in: ids }, sectorId: { not: null } }, select: { label: true, number: true, sectorId: true } }),
+    prisma.posSector.findMany({ where: { restaurantId: { in: ids } }, select: { id: true, name: true } }),
+  ]);
+  const nombre = new Map(sectores.map((x) => [x.id, x.name]));
+  const out = new Map<string, string>();
+  for (const m of mesas) {
+    const n = m.sectorId ? nombre.get(m.sectorId) : null;
+    if (!n) continue;
+    const k = claveMesa(m.label || String(m.number));
+    if (!out.has(k)) out.set(k, n);
+  }
+  return out;
+}
+
+function agregar(vs: Venta[], from: string, to: string, catalogoGrupos?: Map<string, string[]>, sectorDe?: Map<string, string>) {
   const porDia = new Map(dias(from, to).map((d) => [d, { ymd: d, ventas: 0, pedidos: 0, propinas: 0 }]));
   const pagos = new Map<string, { label: string; monto: number; pedidos: number }>();
   const canales = new Map<Canal, { key: Canal; label: string; ventas: number; pedidos: number }>();
@@ -61,6 +81,7 @@ function agregar(vs: Venta[], from: string, to: string, catalogoGrupos?: Map<str
   const horas = Array.from({ length: 24 }, (_, h) => ({ hora: h, ventas: 0, pedidos: 0, mesas: 0, ventaMesa: 0 }));
   // Por mesa (etiqueta del POS: «Mesa 4», «Terraza 2»…), tamaño del grupo y duración.
   const porMesa = new Map<string, { label: string; cuentas: number; venta: number; comensales: number; propinas: number; durSum: number; durN: number }>();
+  const porSector = new Map<string, { nombre: string; cuentas: number; venta: number; comensales: number; propinas: number; mesas: Set<string> }>();
   const grupos = { "1": 0, "2": 0, "3-4": 0, "5-6": 0, "7+": 0 };
   const duraciones = { "<30": 0, "30-60": 0, "60-90": 0, "90+": 0 };
   const garz = new Map<string, { nombre: string; mesas: number; venta: number; comensales: number; propinas: number }>();
@@ -82,6 +103,12 @@ function agregar(vs: Venta[], from: string, to: string, catalogoGrupos?: Map<str
       pm.cuentas++; pm.venta += v.neto; pm.comensales += v.mesa.covers || 0; pm.propinas += v.propina;
       if (v.mesa.minutos != null && v.mesa.minutos < 600) { pm.durSum += v.mesa.minutos; pm.durN++; const mi = v.mesa.minutos; duraciones[mi < 30 ? "<30" : mi < 60 ? "30-60" : mi < 90 ? "60-90" : "90+"]++; }
       porMesa.set(v.mesa.label, pm);
+      if (sectorDe) {
+        const sn = sectorDe.get(claveMesa(v.mesa.label)) || "Sin sector";
+        const ps = porSector.get(sn) || { nombre: sn, cuentas: 0, venta: 0, comensales: 0, propinas: 0, mesas: new Set<string>() };
+        ps.cuentas++; ps.venta += v.neto; ps.comensales += v.mesa.covers || 0; ps.propinas += v.propina; ps.mesas.add(v.mesa.label);
+        porSector.set(sn, ps);
+      }
       if (v.mesa.covers) { const cv = v.mesa.covers; grupos[cv <= 1 ? "1" : cv === 2 ? "2" : cv <= 4 ? "3-4" : cv <= 6 ? "5-6" : "7+"]++; }
       if (v.mesa.covers) { comensales += v.mesa.covers; ventaConComensales += v.neto; }
       if (v.mesa.minutos != null && v.mesa.minutos < 600) { durSum += v.mesa.minutos; durN++; }
@@ -116,6 +143,7 @@ function agregar(vs: Venta[], from: string, to: string, catalogoGrupos?: Map<str
       mesas, ventas: ventaMesa, comensales, porPersona: comensales ? Math.round(ventaConComensales / comensales) : null, duracion: avg(durSum, durN),
       garzones: [...garz.values()].sort((a, b) => b.venta - a.venta),
       porMesa: [...porMesa.values()].map(({ durSum, durN, ...m }) => ({ ...m, duracion: avg(durSum, durN) })).sort((a, b) => b.venta - a.venta),
+      porSector: [...porSector.values()].map(({ mesas: ms, ...x }) => ({ ...x, mesas: ms.size })).sort((a, b) => b.venta - a.venta),
       grupos: Object.entries(grupos).map(([k, n]) => ({ k, n })),
       duraciones: Object.entries(duraciones).map(([k, n]) => ({ k, n })),
     },
@@ -178,12 +206,13 @@ export async function GET(req: NextRequest) {
   const filtra = (vs: Venta[]) => (canal && CANALES.some((c) => c[0] === canal) ? vs.filter((v) => v.canal === canal) : vs);
   const conCmp = YMD.test(cfrom) && YMD.test(cto) && cfrom <= cto;
   try {
-    const [porSuc, catalogoGrupos] = await Promise.all([
+    const [porSuc, catalogoGrupos, sectorDe] = await Promise.all([
       Promise.all(ids.map((id) => Promise.all([
         cargarVentas(id, from, to),
         conCmp ? cargarVentas(id, cfrom, cto) : Promise.resolve(null),
       ]))),
       gruposModificadores(ids),
+      sectoresDeMesas(ids).catch(() => new Map<string, string>()),
     ]);
     const act = porSuc.flatMap(([x]) => x);
     const cmp = conCmp ? porSuc.flatMap(([, y]) => y || []) : null;
@@ -198,8 +227,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       desde: from, hasta: to,
       canalesConVenta: CANALES.filter(([k]) => act.some((v) => v.canal === k)).map(([k]) => k),
-      actual: agregar(a, from, to, catalogoGrupos),
-      comparar: cmp ? agregar(filtra(cmp), cfrom, cto, catalogoGrupos) : null,
+      actual: agregar(a, from, to, catalogoGrupos, sectorDe),
+      comparar: cmp ? agregar(filtra(cmp), cfrom, cto, catalogoGrupos, sectorDe) : null,
       clientes: sp.get("clientes") === "1" ? await clientes(ids, a, from) : null,
       compararAhora: cmp && corte != null ? { ...suma(hasta(cmp)), corte: new Date(corte).toISOString() } : null,
       sucursales: ids.length > 1 ? ids.map((id, i) => ({ id, ...suma(porSuc[i][0]), comparar: porSuc[i][1] ? suma(hasta(porSuc[i][1]!)) : null })) : null,

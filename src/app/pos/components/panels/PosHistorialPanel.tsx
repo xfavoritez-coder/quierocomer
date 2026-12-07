@@ -219,7 +219,19 @@ interface HistorialOrder {
   completedAt?: string | null
   updatedAt?: string | null
   rawPayload?: unknown
+  tableLabel?: string | null
+  _branchId?: string
   _branchName?: string
+}
+
+// Sector del plano (Salón, Terraza…) de una mesa: se cruza la etiqueta del pedido («Mesa 9», «9», «T1»)
+// con las mesas del POS. Clave por sucursal para que «Mesa 1» de dos locales no se mezcle.
+const claveMesa = (s: string) => s.trim().toLowerCase().replace(/^mesa\s+/, '')
+const SIN_SECTOR = '__sin_sector__'
+function sectorDeOrden(o: HistorialOrder, mapa: Map<string, string>): string | null {
+  if (orderTypeKey(o) !== 'dinein') return null
+  if (!o.tableLabel || !o.tableLabel.trim()) return null
+  return mapa.get(`${o._branchId ?? ''}|${claveMesa(o.tableLabel)}`) ?? null
 }
 
 // Tipo de venta (cómo se despacha): delivery / salón / retiro. Mismo criterio que
@@ -395,7 +407,7 @@ function marcaOrigen(o: HistorialOrder): string | null {
 }
 
 // ── Order card ────────────────────────────────────────────────────────
-function HistorialCard({ order, isSelected, onSelect, showBranch }: { order: HistorialOrder; isSelected: boolean; onSelect: () => void; showBranch?: boolean }) {
+function HistorialCard({ order, isSelected, onSelect, showBranch, sector }: { order: HistorialOrder; isSelected: boolean; onSelect: () => void; showBranch?: boolean; sector?: string | null }) {
   const canceled = order.posStatus === 'canceled'
   const paid = order.paidAmount >= order.totalAmount && order.totalAmount > 0
   const payMethod = paymentSummaryFromRaw(order.rawPayload)
@@ -443,7 +455,7 @@ function HistorialCard({ order, isSelected, onSelect, showBranch }: { order: His
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style={{ display: 'inline', verticalAlign: 'middle', marginRight: 3, color: 'var(--ink-3)', position: 'relative', top: -1 }}><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>{cleanAddr(order.addressLine)}
             </span>
-          ) : <span>{isDineIn ? 'Salón' : 'Retiro en local'}</span>}
+          ) : <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{isDineIn ? [order.tableLabel?.trim() ? (/^mesa\s/i.test(order.tableLabel.trim()) ? order.tableLabel.trim() : `Mesa ${order.tableLabel.trim()}`) : 'Salón', sector].filter(Boolean).join(' · ') : 'Retiro en local'}</span>}
         </div>
         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 3 }}>
           {(() => { const s = sourceTag(order); return <span style={chip(s.color)}>{s.label}</span> })()}
@@ -488,6 +500,8 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
   const [typeFilter, setTypeFilter] = useState('all')
   const [payFilter, setPayFilter] = useState('all')
   const [query, setQuery] = useState('')
+  const [sectorFilter, setSectorFilter] = useState('all')
+  const [mapaSectores, setMapaSectores] = useState<Map<string, string>>(new Map())
 
   // Opciones de método de pago presentes en el rango actual (+ "Sin cobro" si aplica).
   const payOptions = useMemo(() => {
@@ -508,8 +522,31 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
     if (payFilter !== 'all' && !payOptions.some(o => o.id === payFilter)) setPayFilter('all')
   }, [payOptions, payFilter])
 
+  // Sectores presentes en las ventas en mesa del rango (para el filtro y el resumen).
+  const porSector = useMemo(() => {
+    const m = new Map<string, { nombre: string; venta: number; cuentas: number }>()
+    for (const o of orders) {
+      if (orderTypeKey(o) !== 'dinein' || o.posStatus === 'canceled') continue
+      const nombre = sectorDeOrden(o, mapaSectores)
+      const k = nombre ?? SIN_SECTOR
+      const x = m.get(k) || { nombre: nombre ?? 'Sin sector', venta: 0, cuentas: 0 }
+      x.venta += o.totalAmount; x.cuentas++
+      m.set(k, x)
+    }
+    return [...m.entries()].map(([id, x]) => ({ id, ...x })).sort((a, b) => b.venta - a.venta)
+  }, [orders, mapaSectores])
+  const haySectores = porSector.some(x => x.id !== SIN_SECTOR)
+  const sectorOptions = useMemo(() => porSector.map(x => ({ id: x.id, label: x.nombre })), [porSector])
+  useEffect(() => {
+    if (sectorFilter !== 'all' && !sectorOptions.some(o => o.id === sectorFilter)) setSectorFilter('all')
+  }, [sectorOptions, sectorFilter])
+
   const filteredOrders = useMemo(() => orders.filter(o => {
     if (!orderMatchesQuery(o, query)) return false
+    if (sectorFilter !== 'all') {
+      if (orderTypeKey(o) !== 'dinein') return false
+      if ((sectorDeOrden(o, mapaSectores) ?? SIN_SECTOR) !== sectorFilter) return false
+    }
     if (typeFilter !== 'all' && orderTypeKey(o) !== typeFilter) return false
     if (payFilter !== 'all') {
       const paid = orderPaid(o)
@@ -518,10 +555,10 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
       else if (!(paid && methods.includes(payFilter))) return false
     }
     return true
-  }), [orders, typeFilter, payFilter, query])
+  }), [orders, typeFilter, payFilter, query, sectorFilter, mapaSectores])
 
-  const filtersActive = typeFilter !== 'all' || payFilter !== 'all' || query.trim() !== ''
-  const clearFilters = () => { setTypeFilter('all'); setPayFilter('all'); setQuery(''); setSelected(null) }
+  const filtersActive = typeFilter !== 'all' || payFilter !== 'all' || sectorFilter !== 'all' || query.trim() !== ''
+  const clearFilters = () => { setTypeFilter('all'); setPayFilter('all'); setSectorFilter('all'); setQuery(''); setSelected(null) }
 
   // Branches to fetch: all branches when multi-mode, otherwise just the single restaurantId
   const branches: BranchInfo[] = allBranches && allBranches.length > 1
@@ -541,7 +578,7 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
         bs.map(b =>
           fetch(`/api/panel/ecommerce/pos-orders?restaurantId=${b.id}&scope=historial&from=${from}&to=${to}`, { cache: 'no-store' })
             .then(r => r.ok ? r.json() : { orders: [] })
-            .then(d => (Array.isArray(d.orders) ? d.orders : []).map((o: HistorialOrder) => ({ ...o, _branchName: b.branchName ? (b.name ? `${b.name} · ${b.branchName}` : b.branchName) : b.name })))
+            .then(d => (Array.isArray(d.orders) ? d.orders : []).map((o: HistorialOrder) => ({ ...o, _branchId: b.id, _branchName: b.branchName ? (b.name ? `${b.name} · ${b.branchName}` : b.branchName) : b.name })))
             .catch(() => [] as HistorialOrder[])
         )
       )
@@ -552,6 +589,27 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
   }, [restaurantId, from, to, allBranches])
 
   useEffect(() => { reload() }, [reload])
+
+  // Mesas y sectores del plano de cada sucursal (para saber en qué sector estaba cada mesa).
+  const branchIds = branches.map(b => b.id).join(',')
+  useEffect(() => {
+    let vivo = true
+    Promise.all(branchIds.split(',').filter(Boolean).map(id =>
+      fetch(`/api/pos/config?restaurantId=${id}`, { cache: 'no-store' })
+        .then(r => r.ok ? r.json() : null)
+        .then((d: { tables?: { number: number; label?: string; sector_id?: string }[]; sectors?: { id: string; name: string }[] } | null) => {
+          const out: [string, string][] = []
+          const nombre = new Map((d?.sectors ?? []).map(x => [x.id, x.name]))
+          for (const t of d?.tables ?? []) {
+            const n = t.sector_id ? nombre.get(t.sector_id) : null
+            if (n) out.push([`${id}|${claveMesa(t.label || String(t.number))}`, n])
+          }
+          return out
+        })
+        .catch(() => [] as [string, string][])
+    )).then(listas => { if (vivo) setMapaSectores(new Map(listas.flat())) })
+    return () => { vivo = false }
+  }, [branchIds])
 
   const listSection = (
     <div className="pos-scroll">
@@ -606,6 +664,13 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
             value={payFilter} options={payOptions}
             onChange={v => { setPayFilter(v); setSelected(null) }} allLabel="Todo pago"
           />
+          {haySectores && (
+            <FilterPill
+              icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>}
+              value={sectorFilter} options={sectorOptions}
+              onChange={v => { setSectorFilter(v); setSelected(null) }} allLabel="Todo sector"
+            />
+          )}
         </DateRangePicker>
 
         {/* Limpiar + contador: línea fina, solo cuando hay un filtro activo. */}
@@ -622,6 +687,29 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
             <span style={{ fontFamily: 'var(--mono)', fontSize: '0.78rem', color: 'var(--ink-3)', marginLeft: 'auto' }}>
               {filteredOrders.length} de {orders.length}
             </span>
+          </div>
+        )}
+
+        {/* Ventas en mesa por sector del rango (solo si el plano tiene sectores). */}
+        {!loading && haySectores && (
+          <div style={{ border: '1px solid var(--line)', borderRadius: 14, background: 'var(--surface)', padding: '12px 14px', marginBottom: 14 }}>
+            <div style={{ fontFamily: F, fontSize: '0.78rem', fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 8 }}>Ventas en mesa por sector</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {porSector.map(x => {
+                const max = porSector[0]?.venta || 1
+                const act = sectorFilter === x.id
+                return (
+                  <button key={x.id} onClick={() => { setSectorFilter(act ? 'all' : x.id); setSelected(null) }} style={{
+                    display: 'grid', gridTemplateColumns: 'minmax(90px,30%) 1fr auto', alignItems: 'center', gap: 10, textAlign: 'left',
+                    background: act ? 'var(--sunk)' : 'transparent', border: 'none', borderRadius: 8, padding: '4px 6px', cursor: 'pointer', fontFamily: F,
+                  }}>
+                    <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.nombre}<span style={{ display: 'block', fontSize: '0.74rem', fontWeight: 400, color: 'var(--ink-3)' }}>{x.cuentas} {x.cuentas === 1 ? 'cuenta' : 'cuentas'}</span></span>
+                    <span style={{ height: 6, borderRadius: 6, background: 'var(--sunk)', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${Math.max(2, (x.venta / max) * 100)}%`, background: 'var(--amber)', borderRadius: 6 }} /></span>
+                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, fontSize: '0.88rem', color: 'var(--ink)' }}>{clp(x.venta)}</span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
         )}
 
@@ -651,6 +739,7 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
                 isSelected={selected?.id === o.id}
                 onSelect={() => setSelected(prev => prev?.id === o.id && isDesktop ? null : o)}
                 showBranch={isMultiBranch}
+                sector={sectorDeOrden(o, mapaSectores)}
               />
             ))}
           </div>

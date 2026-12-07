@@ -5,7 +5,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Stats, fmt } from "@/components/v2/ui";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
-import { Barras, BarrasH, Caja, Delta, SinDatos, diaSem, hoyCL, miles, num, pct, rango, rangoComparar, useJson, ordenTabla, type LoyRep, type MesaFila, type TiendaRep } from "./comun";
+import { Barras, BarrasH, Caja, Delta, SinDatos, diaSem, hoyCL, miles, num, pct, rango, rangoComparar, useJson, ordenTabla, type LoyRep, type MesaFila, type Reporte, type TiendaRep } from "./comun";
 import { Cargando, PorSucursal, qSuc, totales, useMenuRep, useReporte, type Ctx } from "./Reportes";
 
 const pc = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
@@ -276,6 +276,7 @@ export function MesasTab({ c }: { c: Ctx }) {
       { label: "Propinas", value: fmt(data.actual.propinaMesa), sub: pctProp != null ? `${pctProp.toLocaleString("es-CL")}% de la venta en mesa` : <Delta a={data.actual.propinaMesa} b={data.comparar?.propinaMesa} /> },
     ]} /></div>
     {!m.mesas ? <Caja t="Mesas"><SinDatos t="Sin mesas en este período" txt="Las mesas salen del punto de venta: cada cuenta cobrada en una mesa suma acá." /></Caja> : (<>
+      <PorSector c={c} m={m} b={b} />
       <TablaMesas c={c} filas={m.porMesa || []} />
       <div className="q-rp-g2">
         <Caja t="Las mesas que más venden"><BarrasH rows={(m.porMesa || []).slice(0, 8).map((x) => ({ k: x.label, label: x.label, v: x.venta, sub: `${x.cuentas} ${x.cuentas === 1 ? "cuenta" : "cuentas"}` }))} vacio="Sin mesas" /></Caja>
@@ -297,6 +298,33 @@ export function MesasTab({ c }: { c: Ctx }) {
     </>)}
     <TablaGarzones c={c} g={m.garzones} />
   </>);
+}
+
+function PorSector({ c, m, b }: { c: Ctx; m: Reporte["actual"]["mesa"]; b?: Reporte["actual"]["mesa"] }) {
+  const filas = m.porSector || [];
+  const tieneSectores = filas.some((x) => x.nombre !== "Sin sector");
+  const total = filas.reduce((s, x) => s + x.venta, 0);
+  const antes = new Map((b?.porSector || []).map((x) => [x.nombre, x.venta]));
+  const o = ordenTabla(c, filas, {
+    sector: { v: (x) => x.nombre, txt: true }, cuentas: { v: (x) => x.cuentas }, venta: { v: (x) => x.venta }, ticket: { v: (x) => x.venta / x.cuentas },
+    persona: { v: (x) => (x.comensales ? x.venta / x.comensales : null) }, propina: { v: (x) => (x.venta ? x.propinas / x.venta : null) },
+  }, "venta");
+  return (
+    <Caja t="Cuánto vende cada sector" className="q-rp-tw" extra={tieneSectores ? <span className="q-rp-sw">Desliza →</span> : undefined}>
+      {!tieneSectores ? <SinDatos t="Tus mesas no tienen sector" txt="Asigna un sector a cada mesa (Salón, Terraza, Barra…) en la configuración de mesas del punto de venta y verás acá cuánto vende cada uno." /> : (<>
+        <div style={{ padding: "0 18px 6px" }}><BarrasH rows={filas.map((x) => ({ k: x.nombre, label: x.nombre, v: x.venta, sub: `${total ? Math.round((x.venta / total) * 100) : 0}% · ${x.mesas} ${x.mesas === 1 ? "mesa" : "mesas"}` }))} /></div>
+        <div className="q-rp-sc"><table className="q-rp-t">
+          <thead><tr>{o.th("sector", "Sector", "fx")}{o.th("cuentas", "Cuentas")}{o.th("venta", "Venta")}{o.th("ticket", "Ticket")}{o.th("persona", "Por persona")}{o.th("propina", "% propina")}</tr></thead>
+          <tbody>{o.filas.map((x) => <tr key={x.nombre}>
+            <td className="fx"><b>{x.nombre}</b></td><td>{num(x.cuentas)}</td>
+            <td>{fmt(x.venta)} <Delta a={x.venta} b={antes.get(x.nombre)} /></td><td>{fmt(x.venta / x.cuentas)}</td>
+            <td>{x.comensales ? fmt(x.venta / x.comensales) : "—"}</td>
+            <td>{x.venta ? `${(Math.round((x.propinas / x.venta) * 1000) / 10).toLocaleString("es-CL")}%` : "—"}</td>
+          </tr>)}</tbody>
+        </table></div>
+      </>)}
+    </Caja>
+  );
 }
 
 function TablaMesas({ c, filas }: { c: Ctx; filas: MesaFila[] }) {
