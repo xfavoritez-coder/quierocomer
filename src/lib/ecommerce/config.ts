@@ -265,6 +265,11 @@ export interface CentroPedidosConfig {
    *  envían a Toteat (además de aparecer en el board). Requiere pos.provider="toteat"
    *  y que los productos tengan su toteat_code. Default false. */
   posSendToToteat?: boolean;
+  /** Cuentas por cliente en mesas: permite comandar cada producto a un cliente
+   *  (nº o nombre) dentro de la mesa y, al imprimir precuenta de garzón, separar las
+   *  cuentas por cliente o por productos. Default false (apagado para todos los
+   *  locales); se activa manualmente por local en Config → POS. */
+  posPerClientEnabled?: boolean;
 }
 
 /** Features del POS por local (default TODAS activas). El superadmin puede apagar

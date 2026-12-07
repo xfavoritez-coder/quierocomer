@@ -6,6 +6,7 @@ import type { AccompConfig } from '@/lib/ecommerce/accompaniments'
 import { cleanAddr } from '@/lib/ecommerce/addressClean'
 import { computeDiscount, type Coupon } from '@/lib/ecommerce/coupons'
 import AccompanimentsSection from '@/components/ecommerce/AccompanimentsSection'
+import { usePosFeatures } from '../lib/usePosFeatures'
 
 // Cache de la config del POS (carta compartida + venta rápida) para que el modal la
 // precargue y el selector de carta esté presente desde el primer render (sin salto).
@@ -104,6 +105,7 @@ interface Props {
 
 // ── Main Component ──────────────────────────────────────────
 export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tableLabel, existingOrderId, covers: initCovers, garzon: initGarzon, onClientInfo }: Props) {
+  const perClient = usePosFeatures(restaurantId).perClient // Cuentas por cliente (default OFF, se activa por local)
   const [view, setView] = useState<View>(existingOrderId ? 'products' : 'order')
   const [saleType, setSaleType] = useState<SaleType>('QUICK')
   const [cart, setCart] = useState<CartItem[]>([])
@@ -908,7 +910,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
 
       {/* Cuentas por cliente (mesa): a quién se comandan los productos que se agreguen.
           "Compartido" = ítems de la mesa; + agrega un invitado; lápiz renombra. */}
-      {isMesa && (() => {
+      {isMesa && perClient && (() => {
         const seatCount = Math.max(coversLocal, activeSeat, 1)
         const chip = (n: number, label: string) => {
           const on = activeSeat === n
@@ -982,7 +984,7 @@ export default function PosQuickOrder({ restaurantId, data, onDone, isMesa, tabl
                       </div>
                     </div>
                     {/* Cuentas por cliente: a quién pertenece la línea (reasignable). */}
-                    {isMesa && (
+                    {isMesa && perClient && (
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 8 }}>
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
                         <select value={item.seat ?? 0} onChange={e => moveItemSeat(item.key, Number(e.target.value))}

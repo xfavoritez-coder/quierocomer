@@ -8,6 +8,7 @@ import { usePosCash } from '@/lib/pos/cashApi'
 import type { PaymentMethod } from '@/lib/pos'
 import { getBridgeStatus, printKitchenComanda, printBoletaForOrder, printPrecuenta, buildPrecuentaEscpos, printPrecuentaMulti, buildPrecuentaEscposMulti } from '@/lib/pos/bridge'
 import { usePosNav } from '../lib/usePosNav'
+import { usePosFeatures } from '../lib/usePosFeatures'
 import { usePosRestaurant } from '../lib/usePosRestaurant'
 import { useIsDesktop } from '../lib/useIsDesktop'
 import { LiveClock, FrozenClock } from './OrderClock'
@@ -986,6 +987,7 @@ export function OrderDetailPanel({
   hideHeader?: boolean   // en la pantalla unificada el top-bar propio lleva título/cerrar
   hideCharge?: boolean   // en la pantalla unificada el cobro va en el panel derecho
 }) {
+  const perClient = usePosFeatures(restaurantId).perClient // Cuentas por cliente (default OFF, se activa por local)
   // Cortesía de un ítem de mesa: marca/desmarca "invita la casa" con motivo; el monto
   // sale del total (el backend recalcula). Refresca sin cerrar el detalle.
   const [courtesyBusy, setCourtesyBusy] = useState<number | null>(null)
@@ -1682,7 +1684,7 @@ export function OrderDetailPanel({
                     Precuenta garzones
                   </button>
                   {/* Mesa: precuentas separadas (cuentas por cliente / por productos). */}
-                  {isDineIn && (<>
+                  {isDineIn && perClient && (<>
                     <button onClick={handlePrintPorCliente} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '12px 14px', border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 14, color: 'var(--ink)', fontFamily: 'var(--sans)', fontWeight: 500, textAlign: 'left' }}>
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                       Precuenta por cliente

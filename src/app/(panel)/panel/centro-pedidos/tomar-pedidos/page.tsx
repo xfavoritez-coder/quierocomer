@@ -13,6 +13,7 @@ import { useGoogleMaps } from "@/lib/ecommerce/useGoogleMaps";
 import { formatPlaceAddress, placeAddressParts } from "@/lib/ecommerce/address";
 import type { StorefrontData, StoreProduct, StoreOptionGroup } from "@/lib/ecommerce/storefront-data";
 import type { AccompConfig } from "@/lib/ecommerce/accompaniments";
+import { usePosFeatures } from "@/app/pos/lib/usePosFeatures";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -122,6 +123,7 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
   const [mesaModalOpen, setMesaModalOpen] = useState<boolean>(isMesa && !existingOrderId);
   // Cuentas por cliente (mesa): cliente activo al que se comandan los productos
   // (0 = "Compartido"/mesa), y nombres opcionales por comensal ({ "1": "Ana", ... }).
+  const perClient = usePosFeatures(restaurantId).perClient; // Cuentas por cliente (default OFF, se activa por local)
   const [activeSeat, setActiveSeat] = useState<number>(0); // 0 = Compartido (preseleccionado al abrir)
   const [guestNames, setGuestNames] = useState<Record<string, string>>({});
   const [renameSeat, setRenameSeat] = useState<number | null>(null); // modal de renombrar cliente
@@ -524,7 +526,7 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
 
         {/* Cuentas por cliente (mesa): a quién se le comanda lo que se agregue.
             "Compartido" = ítems de la mesa (sin cliente). + agrega un invitado. */}
-        {isMesa && (() => {
+        {isMesa && perClient && (() => {
           const seatCount = Math.max(coversNum, activeSeat, 1);
           const chip = (n: number, label: string) => {
             const on = activeSeat === n;
@@ -577,7 +579,7 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
                           {item.courtesyReason && <span style={{ fontFamily: FB, fontSize: "0.7rem", color: C.amber }}>· {item.courtesyReason}</span>}
                         </div>
                         {/* Cuentas por cliente: a quién pertenece la línea (reasignable). */}
-                        {isMesa && (
+                        {isMesa && perClient && (
                           <div style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 4 }}>
                             <User size={11} color={C.text3} />
                             <select value={item.seat ?? 0} onChange={(e) => moveItemSeat(item.key, Number(e.target.value))}
