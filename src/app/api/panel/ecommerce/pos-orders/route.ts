@@ -392,6 +392,31 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ order: updated });
   }
 
+  // ── Eliminar pago: resetea el cobro de un pedido (vuelve a "Por pagar") ──
+  // No anula el pedido ni toca los ítems; sólo revierte lo que escribió "pay":
+  // paidAmount/tip/change/cashSessionId y el bloque posPayment (+ posFactura),
+  // y restaura el total si al cobrar se aplicó un descuento de caja.
+  if (body?.action === "unpay") {
+    const order = await prisma.posOrder.findUnique({ where: { id }, select: { restaurantId: true, totalAmount: true, discountAmount: true, rawPayload: true } });
+    if (!order || order.restaurantId !== restaurantId) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+    const prevRaw = (order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload))
+      ? (order.rawPayload as Record<string, unknown>) : {};
+    const pp = prevRaw.posPayment as { discount?: number } | undefined;
+    const payDiscount = Math.max(0, Math.round(Number(pp?.discount) || 0));
+    const newRaw: Record<string, unknown> = { ...prevRaw };
+    delete newRaw.posPayment;
+    delete newRaw.posFactura;
+    const updated = await prisma.posOrder.update({
+      where: { id },
+      data: {
+        paidAmount: 0, tipAmount: 0, changeAmount: 0, cashSessionId: null, rawPayload: newRaw,
+        ...(payDiscount > 0 ? { totalAmount: (order.totalAmount || 0) + payDiscount, discountAmount: Math.max(0, (order.discountAmount || 0) - payDiscount) } : {}),
+      },
+    });
+    void syncOnlineOrderFromPos(updated).catch(() => {});
+    return NextResponse.json({ order: updated });
+  }
+
   // ── Cambiar la forma de pago de un pedido YA cobrado en caja ─────────
   // Corrige el método mal seleccionado (ej. "débito" → "efectivo") después de cerrar.
   // Reescribe posPayment.method + parts a un único método; se refleja en reportes y en

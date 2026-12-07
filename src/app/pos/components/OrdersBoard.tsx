@@ -2984,6 +2984,21 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
     setCanceling(false)
   }
 
+  // Eliminar pago: resetea el cobro (vuelve a "Por pagar"). No anula el pedido.
+  const [unpaying, setUnpaying] = useState(false)
+  const handleUnpay = async () => {
+    if (typeof window !== 'undefined' && !window.confirm('¿Eliminar el pago de este pedido? Volverá a quedar "Por pagar" y podrás cobrarlo de nuevo.')) return
+    setUnpaying(true)
+    try {
+      const r = await fetch('/api/panel/ecommerce/pos-orders', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restaurantId, id: order.id, action: 'unpay' }),
+      })
+      if (r.ok) onPaid()
+    } catch { }
+    setUnpaying(false)
+  }
+
   const [finalizing, setFinalizing] = useState(false)
   const handleFinalize = async () => {
     if (!(await confirmDeliveredIfNeeded(restaurantId, order, delifastEnabled))) return
@@ -3100,7 +3115,17 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
               {finalizing ? 'Cerrando…' : 'Cerrar pedido'}
             </button>
           </div>
-          <AnularPedido confirm={confirmCancel} setConfirm={setConfirmCancel} reason={cancelReason} setReason={setCancelReason} canceling={canceling} onConfirm={handleCancel} />
+          {embedded ? (
+            <button
+              onClick={handleUnpay}
+              disabled={unpaying}
+              style={{ width: '100%', marginTop: 10, padding: '12px', borderRadius: 10, border: '1px solid #C53030', background: 'none', color: '#C53030', fontWeight: 700, fontSize: 14, cursor: unpaying ? 'wait' : 'pointer', opacity: unpaying ? 0.6 : 1, fontFamily: 'var(--sans)' }}
+            >
+              {unpaying ? 'Eliminando pago…' : 'Eliminar pago'}
+            </button>
+          ) : (
+            <AnularPedido confirm={confirmCancel} setConfirm={setConfirmCancel} reason={cancelReason} setReason={setCancelReason} canceling={canceling} onConfirm={handleCancel} />
+          )}
       </>
     )
     if (embedded) return <div className="pos-charge-cobro" style={{ height: '100%', overflow: 'auto', padding: '20px 22px' }}>{paidInner}</div>
