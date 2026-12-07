@@ -22,21 +22,22 @@ const clave = (v: { email: string; phone: string }) => (v.email ? "e:" + v.email
 
 const normMod = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
-/** Mapa valor-de-opción → grupo(s) del modificador, tomado de la carta (ModifierTemplate).
- *  Sirve para etiquetar los modificadores de pedidos que NO guardaron el grupo (ej. ingesta
- *  de Toteat, que solo guarda el nombre). Un mismo nombre puede estar en varios grupos. */
+/** Mapa valor-de-opción → modificador(es) de la carta al que pertenece, por el NOMBRE del
+ *  ModifierTemplate (ej. "Envolturas Special"), no la etiqueta que ve el cliente (group.name).
+ *  Sirve para etiquetar modificadores de pedidos que NO guardaron el grupo (ej. ingesta de
+ *  Toteat, que solo guarda el nombre de la opción). Un mismo nombre puede estar en varios. */
 async function gruposModificadores(ids: string[]): Promise<Map<string, string[]>> {
-  const groups = await prisma.modifierTemplateGroup.findMany({
-    where: { template: { restaurantId: ids.length === 1 ? ids[0] : { in: ids } } },
-    select: { name: true, options: { select: { name: true } } },
+  const templates = await prisma.modifierTemplate.findMany({
+    where: { restaurantId: ids.length === 1 ? ids[0] : { in: ids } },
+    select: { name: true, groups: { select: { options: { select: { name: true } } } } },
   });
   const m = new Map<string, Set<string>>();
-  for (const g of groups) {
-    const gn = (g.name || "").trim(); if (!gn) continue;
-    for (const o of g.options) {
+  for (const t of templates) {
+    const tn = (t.name || "").trim(); if (!tn) continue;
+    for (const g of t.groups) for (const o of g.options) {
       const k = normMod(o.name || ""); if (!k) continue;
       let set = m.get(k); if (!set) { set = new Set(); m.set(k, set); }
-      set.add(gn);
+      set.add(tn);
     }
   }
   const out = new Map<string, string[]>();
