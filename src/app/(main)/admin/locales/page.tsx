@@ -164,6 +164,7 @@ function extractRutFromCert(cert: any, forge: any): string | null {
 }
 
 function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: (patch: Partial<Restaurant>) => void }) {
+  const [open, setOpen] = useState(false);
   const [platformReady, setPlatformReady] = useState<boolean | null>(null);
   const [platformEnv, setPlatformEnv] = useState<string>("sandbox");
   const [encReady, setEncReady] = useState<boolean>(true);
@@ -307,17 +308,20 @@ function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: 
   return (
     <div style={{ padding: "14px 16px", background: active ? "rgba(167,139,250,0.06)" : "rgba(255,255,255,0.02)", border: `1px solid ${active ? "rgba(167,139,250,0.35)" : "var(--adm-card-border)"}`, borderRadius: 12, marginTop: 8 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-        <div style={{ flex: 1 }}>
-          <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: active ? SK : "var(--adm-text)", margin: 0 }}>
-            🧾 Boletas SII (SharkPOS)
-            <span style={{ fontSize: "0.62rem", fontWeight: 700, color: SK, background: "rgba(167,139,250,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 6 }}>{isProd ? "PROD" : "SANDBOX"}</span>
-          </p>
-          <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
-            {registered
-              ? `RUT dado de alta${selected.sharkposTenantRut ? ` · ${selected.sharkposTenantRut}` : ""}${selected.sharkposTenantName ? ` · ${selected.sharkposTenantName}` : ""}`
-              : "Emite boletas electrónicas de las ventas del POS (solo locales sin Toteat)"}
-          </p>
-        </div>
+        <button onClick={() => setOpen((o) => !o)} style={{ flex: 1, display: "flex", alignItems: "center", gap: 10, background: "none", border: "none", cursor: "pointer", textAlign: "left", minWidth: 0, padding: 0 }}>
+          <span style={{ fontSize: "0.7rem", color: "var(--adm-text3)", transform: open ? "rotate(90deg)" : "none", transition: "transform 0.15s", flexShrink: 0 }}>▶</span>
+          <span style={{ minWidth: 0 }}>
+            <span style={{ display: "block", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: active ? SK : "var(--adm-text)" }}>
+              🧾 Boletas SII (SharkPOS)
+              <span style={{ fontSize: "0.62rem", fontWeight: 700, color: SK, background: "rgba(167,139,250,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 6 }}>{isProd ? "PROD" : "SANDBOX"}</span>
+            </span>
+            <span style={{ display: "block", fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
+              {registered
+                ? `RUT dado de alta${selected.sharkposTenantRut ? ` · ${selected.sharkposTenantRut}` : ""}${selected.sharkposTenantName ? ` · ${selected.sharkposTenantName}` : ""}`
+                : "Emite boletas electrónicas de las ventas del POS (solo locales sin Toteat)"}
+            </span>
+          </span>
+        </button>
         {(registered || enabled) && (
           <button
             onClick={toggleEnabled}
@@ -329,6 +333,7 @@ function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: 
         )}
       </div>
 
+      {open && (<>
       {usesToteat && (
         <div style={{ margin: "8px 0 0" }}>
           <p style={{ fontFamily: F, fontSize: "0.66rem", color: "#f59e0b", margin: 0 }}>⚠️ Este local usa Toteat; su fiscal va por ahí. No se emitirán boletas por SharkPOS aunque esté habilitado.</p>
@@ -437,6 +442,7 @@ function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: 
       )}
 
       {err && <p style={{ fontFamily: F, fontSize: "0.68rem", color: "#f87171", margin: "8px 0 0" }}>{err}</p>}
+      </>)}
     </div>
   );
 }
@@ -1907,6 +1913,7 @@ const WALLET_TXN_LABEL: Record<string, string> = { topup: "Recarga", charge: "De
 function PosFeaturesSection({ restaurantId }: { restaurantId: string }) {
   const [feat, setFeat] = useState<{ register: boolean; sendToToteat: boolean } | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     setFeat(null);
@@ -1933,13 +1940,18 @@ function PosFeaturesSection({ restaurantId }: { restaurantId: string }) {
   ];
 
   return (
-    <div style={{ padding: "14px 16px", background: "rgba(59,130,246,0.04)", border: "1px solid rgba(59,130,246,0.22)", borderRadius: 12, marginTop: 8 }}>
-      <p style={{ fontFamily: F, fontSize: "0.78rem", fontWeight: 700, color: "#93b4ff", margin: "0 0 2px" }}>Configuración del POS</p>
-      <p style={{ fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", margin: "0 0 10px" }}>Un local puede tener POS pero no usar todo. Apaga lo que no necesite.</p>
-      {feat == null ? (
-        <p style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", margin: 0 }}>Cargando…</p>
+    <div style={{ background: "rgba(59,130,246,0.04)", border: "1px solid rgba(59,130,246,0.22)", borderRadius: 12, marginTop: 8, overflow: "hidden" }}>
+      <button onClick={() => setOpen((o) => !o)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", background: "none", border: "none", cursor: "pointer", textAlign: "left" }}>
+        <span style={{ fontSize: "0.7rem", color: "var(--adm-text3)", transform: open ? "rotate(90deg)" : "none", transition: "transform 0.15s", flexShrink: 0 }}>▶</span>
+        <span style={{ minWidth: 0 }}>
+          <span style={{ display: "block", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, color: "var(--adm-text)" }}>Configuración del POS</span>
+          <span style={{ display: "block", fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", margin: "1px 0 0" }}>Un local puede tener POS pero no usar todo. Apaga lo que no necesite.</span>
+        </span>
+      </button>
+      {open && (feat == null ? (
+        <p style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", margin: 0, padding: "0 16px 14px" }}>Cargando…</p>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "0 16px 14px" }}>
           {rows.map(({ key, title, desc }) => {
             const on = feat[key];
             return (
@@ -1959,7 +1971,7 @@ function PosFeaturesSection({ restaurantId }: { restaurantId: string }) {
             );
           })}
         </div>
-      )}
+      ))}
     </div>
   );
 }
