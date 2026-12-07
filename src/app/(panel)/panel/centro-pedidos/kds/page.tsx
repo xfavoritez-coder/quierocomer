@@ -575,7 +575,6 @@ const KDS_CSS = `
   .kds-root .topbar .kds-back{ display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:10px; border:1px solid var(--line); background:var(--bg-soft); color:var(--text); text-decoration:none; flex-shrink:0; }
   .kds-root .topbar .kds-back:hover{ background:#e2e8f2; }
   .kds-root .topbar h1{ margin:0; font-size:17px; font-weight:700; letter-spacing:.02em; display:flex; align-items:center; gap:9px; }
-  .kds-root .topbar h1::before{ content:""; width:24px; height:24px; background:url('/logo.png') center/contain no-repeat; display:inline-block; flex-shrink:0; }
   .kds-root .topbar .kds-local-info{ display:flex; flex-direction:column; gap:1px; }
   .kds-root .topbar .kds-local-name{ font-size:16px; font-weight:700; line-height:1.2; }
   .kds-root .topbar .kds-commune{ font-size:11px; font-weight:500; color:var(--muted); line-height:1.2; letter-spacing:.01em; }

@@ -54,13 +54,16 @@ function DateRangePicker({ fromDate, toDate, today, onFromChange, onToChange, on
     return () => document.removeEventListener('mousedown', handleClick)
   }, [dropOpen])
 
+  // Sin el año cuando es el año en curso: así la fila de filtros cabe en una sola línea.
   const fmtDate = (ymd: string) =>
-    new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Santiago' })
+    new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', ...(ymd.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' as const }), timeZone: 'America/Santiago' })
       .format(new Date(ymd + 'T12:00:00Z')).replace('.', '')
 
   return (
-    <div style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 14, padding: '8px 10px', marginBottom: 18, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-      <div style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+    <div className="pos-hist-fil" style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 14, padding: '8px 10px', marginBottom: 18, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      {/* Computador: todo en una sola línea (fechas compactas, filtros con nombre corto). */}
+      <style>{`@media (min-width: 1024px){.pos-hist-fil{flex-wrap:nowrap!important;gap:6px!important}.pos-hist-fil>.pos-hist-fechas{flex:0 1 auto!important}.pos-hist-fil .pos-fil-ico,.pos-hist-fil .pos-date-box>svg{display:none}}`}</style>
+      <div className="pos-hist-fechas" style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
         <div className="pos-date-box" style={{ position: 'relative', flex: '1 1 0' }}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" strokeWidth="2" style={{ flexShrink: 0 }}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           <span style={{ fontFamily: F, fontSize: '0.82rem', color: 'var(--ink)', whiteSpace: 'nowrap' }}>{fmtDate(fromDate)}</span>
@@ -116,6 +119,10 @@ function DateRangePicker({ fromDate, toDate, today, onFromChange, onToChange, on
   )
 }
 
+// «Todo tipo» → «Tipo»: el botón sin filtro muestra solo el nombre del filtro (cabe en una línea);
+// dentro del menú la primera opción sigue diciendo «Todo tipo».
+const corto = (s: string) => { const x = s.replace(/^Tod[oa]s?\s+/i, ''); return x.charAt(0).toUpperCase() + x.slice(1) }
+
 // Dropdown-píldora reutilizable para los filtros (tipo de venta / método de pago).
 // Mismo lenguaje visual que el selector de rango: pastilla + menú flotante.
 function FilterPill({ icon, value, options, onChange, allLabel }: {
@@ -153,8 +160,8 @@ function FilterPill({ icon, value, options, onChange, allLabel }: {
           borderRadius: 20, padding: '6px 10px', cursor: 'pointer', whiteSpace: 'nowrap',
         }}
       >
-        {icon}
-        {active ? (current?.label ?? allLabel) : allLabel}
+        <span className="pos-fil-ico" style={{ lineHeight: 0 }}>{icon}</span>
+        {active ? (current?.label ?? allLabel) : corto(allLabel)}
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="6 9 12 15 18 9"/></svg>
       </button>
       {open && (
