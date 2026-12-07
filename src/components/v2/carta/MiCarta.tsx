@@ -323,6 +323,8 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
   const [vis, setVis] = useState<Record<Canal, boolean>>(TODOS);
   // «Solo en la app» (Dish.appOnly): no sale en ningún otro canal. Al quitarlo vuelve a salir donde salía (canalesSinSoloApp).
   const [soloApp, setSoloApp] = useState(false);
+  // Sugeridos elegidos en el panel; null = todavía sin tocar (se usan los que vienen del detalle).
+  const [sug, setSug] = useState<{ id: string; name: string }[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState("");
@@ -380,6 +382,14 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
     for (const c of data.canalesActivos) {
       if (dishId && vis[c] !== antes[c]) antes = (await enviar({ canal: c, visible: vis[c] })) || { ...antes, [c]: vis[c] };
     }
+    // Sugeridos («¿Lo acompañas con…?» del menú digital): se agregan y quitan solo los que cambiaron.
+    if (dishId && sug) {
+      const antesS = new Set((det?.sugeridos || []).map((x) => x.id));
+      const ahoraS = new Set(sug.map((x) => x.id));
+      const req = (method: string, suggestedDishId: string) => fetch("/api/admin/dish-suggestions", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dishId, suggestedDishId }) });
+      for (const x of antesS) if (!ahoraS.has(x)) await req("DELETE", x);
+      for (const x of ahoraS) if (!antesS.has(x)) await req("POST", x);
+    }
     setSaving(false);
     onSaved(nuevo ? "Producto creado" : "Cambios guardados");
     onClose();
@@ -395,6 +405,8 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
     if (v) setVis(Object.fromEntries(Object.keys(TODOS).map((c) => [c, c === "app"])) as Record<Canal, boolean>);
     else setVis({ ...(lista?.soloApp ? lista.canalesSinSoloApp || TODOS : lista?.canales || TODOS), app: vis.app });
   };
+  const sugeridos = sug ?? det?.sugeridos ?? [];
+  const opcionesSug = data.productos.filter((p) => p.id !== id && !sugeridos.some((x) => x.id === p.id));
   const precioTienda = (lista?.precios as { tienda?: number | null } | undefined)?.tienda ?? (Number(f.price) || 0);
 
   return (
@@ -425,35 +437,40 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
           <div className="q-g2">
             <Field label="Precio"><input inputMode="numeric" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} placeholder="$" /></Field>
             <Field label="Precio oferta" opt><input inputMode="numeric" value={f.discountPrice} onChange={(e) => setF({ ...f, discountPrice: e.target.value })} placeholder="$" /></Field>
+            {tieneApp && <Field label="Precio en la app" opt><input inputMode="numeric" value={f.appPrice} onChange={(e) => setF({ ...f, appPrice: e.target.value })} placeholder={precioTienda ? `Usa ${fmt(precioTienda)}` : "$"} /></Field>}
+            {tieneUber && <Field label="Precio en Uber Eats" opt><input inputMode="numeric" value={f.uberEatsPrice} onChange={(e) => setF({ ...f, uberEatsPrice: e.target.value })} placeholder={f.price ? `Usa ${fmt(Number(f.price) || 0)}` : "$"} /></Field>}
           </div>
-          {tieneApp && <div className="q-rec"><b>Precio en la app</b><Field label="App" opt><input inputMode="numeric" value={f.appPrice} onChange={(e) => setF({ ...f, appPrice: e.target.value })} placeholder={precioTienda ? `Usa ${fmt(precioTienda)}` : "$"} /></Field><small className="q-hint">Vacío = el de la tienda. Si lo pones, en la app manda sobre ofertas y happy hours y el producto sale en «Exclusivo de la APP».</small></div>}
-          {tieneUber && <div className="q-rec"><b>Precio distinto en apps de delivery</b><Field label="Uber Eats" opt><input inputMode="numeric" value={f.uberEatsPrice} onChange={(e) => setF({ ...f, uberEatsPrice: e.target.value })} placeholder={f.price ? `Usa ${fmt(Number(f.price) || 0)}` : "$"} /></Field></div>}
+          {tieneApp && <small className="q-hint">Precio en la app: si lo dejas vacío usa el de la tienda. Si lo pones, en la app manda sobre ofertas y happy hours y el producto sale en «Exclusivo de la APP».</small>}
         </div>
         <div className="q-sec"><h4>Dónde se ve</h4>
           <div className="q-g2">{data.canalesActivos.map((c) => <span key={c} className={soloApp && c !== "app" ? "q-swoff" : ""} title={soloApp && c !== "app" ? "Es «Solo en la app». Quítalo para mostrarlo aquí." : undefined}><Switch on={vis[c]} onChange={(v) => { if (!(soloApp && c !== "app")) setVis({ ...vis, [c]: v }); }} label={CL_LARGO[c]} /></span>)}</div>
-          {tieneApp && <div className="q-rec q-solo">
+          {tieneApp && <div className="q-solo">
             <Switch on={soloApp} onChange={cambiarSoloApp} label="Solo en la app" />
             <small className="q-hint">{soloApp ? (vis.app ? "Solo aparece y se puede pedir desde la app. No sale en el menú digital, la tienda web, WhatsApp, el POS ni Uber." : "Es «Solo en la app» pero está oculto en la app: hoy no sale en ningún lado.") : "Exclusivo de la app: no sale en ningún otro canal. Sirve para premiar a quien descarga tu app."}</small>
           </div>}
         </div>
         <div className="q-sec"><h4>Características</h4>
           <div className="q-tgs">
-            {([["rec", "Recomendado"], ["nuevo", "Nuevo"], ["isSpicy", "Picante"], ["isGlutenFree", "Sin gluten"], ["isLactoseFree", "Sin lactosa"]] as const).map(([k, l]) => <button key={k} type="button" className={f[k] ? "on" : ""} onClick={() => setF({ ...f, [k]: !f[k] })}>{f[k] ? "✓ " : ""}{l}</button>)}
-            {([["VEGAN", "Vegano"], ["VEGETARIAN", "Vegetariano"]] as const).map(([k, l]) => <button key={k} type="button" className={f.dishDiet === k ? "on" : ""} onClick={() => setF({ ...f, dishDiet: f.dishDiet === k ? "OMNIVORE" : k })}>{f.dishDiet === k ? "✓ " : ""}{l}</button>)}
+            {([["rec", "Recomendado", "⭐"], ["nuevo", "Nuevo", "✨"], ["isSpicy", "Picante", "🌶️"], ["isGlutenFree", "Sin gluten", "🌾"], ["isLactoseFree", "Sin lactosa", "🥛"]] as const).map(([k, l, ic]) => <button key={k} type="button" aria-pressed={!!f[k]} className={f[k] ? "on" : ""} onClick={() => setF({ ...f, [k]: !f[k] })}><i aria-hidden>{ic}</i>{l}</button>)}
+            {([["VEGAN", "Vegano", "🌿"], ["VEGETARIAN", "Vegetariano", "🥗"]] as const).map(([k, l, ic]) => <button key={k} type="button" aria-pressed={f.dishDiet === k} className={f.dishDiet === k ? "on" : ""} onClick={() => setF({ ...f, dishDiet: f.dishDiet === k ? "OMNIVORE" : k })}><i aria-hidden>{ic}</i>{l}</button>)}
           </div>
           <small className="q-hint">Se muestran como íconos en tu tienda y en el menú digital.</small>
         </div>
-        <div className="q-sec"><h4>Ingredientes y alérgenos</h4>
-          <Field label="Ingredientes" opt><textarea rows={2} value={f.ingredients} onChange={(e) => setF({ ...f, ingredients: e.target.value })} placeholder="Ej: quinoa, palta, garbanzos, tahini" /></Field>
-          {alerg.length > 0 && <div className="q-alg">{alerg.map(([a, ins]) => <span key={a}><b>{a}</b>: por {ins.join(", ")}</span>)}</div>}
+        {alerg.length > 0 && <div className="q-sec"><h4>Alérgenos</h4>
+          <div className="q-alg">{alerg.map(([a, ins]) => <span key={a}><b>{a}</b>: por {ins.join(", ")}</span>)}</div>
+        </div>}
+        <div className="q-sec"><h4>Sugerir con este plato</h4>
+          <p className="q-hint" style={{ margin: "0 0 10px" }}>Se ve en tu <b>menú digital</b>: al abrir este plato aparece «¿Lo acompañas con…?» con los que elijas. Hasta 5.</p>
+          {sugeridos.length > 0 && <div className="q-sug">{sugeridos.map((x) => { const pr = data.productos.find((p) => p.id === x.id); return <span key={x.id}>{pr?.foto ? <img src={pr.foto} alt="" /> : <i>{x.name.slice(0, 1)}</i>}{x.name}<button type="button" aria-label={`Quitar ${x.name}`} onClick={() => setSug(sugeridos.filter((y) => y.id !== x.id))}><X /></button></span>; })}</div>}
+          {sugeridos.length < 5 && opcionesSug.length > 0 && <select className="q-sugsel" value="" onChange={(e) => { const p = data.productos.find((q) => q.id === e.target.value); if (p) setSug([...sugeridos, { id: p.id, name: p.name }]); }}>
+            <option value="">+ Agregar plato para sugerir</option>
+            {data.categorias.map((c) => { const ps = opcionesSug.filter((p) => p.categoryId === c.id); return ps.length ? <optgroup key={c.id} label={c.name}>{ps.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup> : null; })}
+          </select>}
         </div>
         {!nuevo && det && <>
           <div className="q-sec"><h4>Modificadores</h4>
             {det.modifierTemplates.length ? det.modifierTemplates.map((m) => <div key={m.id} className="q-li">{m.name}<small>{m.groups.length} {m.groups.length === 1 ? "grupo" : "grupos"}</small></div>) : <p className="q-hint" style={{ margin: 0 }}>Sin modificadores.</p>}
             <a className="q-lnkb" href="/panel/menus?tab=modificadores">Agregar o cambiar en Modificadores →</a>
-          </div>
-          <div className="q-sec"><h4>Sugerir con este plato</h4>
-            {det.sugeridos.length ? <div className="q-tg">{det.sugeridos.map((s) => <em key={s.id}>{s.name}</em>)}</div> : <p className="q-hint" style={{ margin: 0 }}>«¿Lo acompañas con…?» al pedir online. Aún no tiene sugeridos.</p>}
           </div>
           <div className="q-sec"><h4>Traducciones</h4>
             {(["en", "pt"] as const).map((l) => { const t = det.translations.find((x) => x.lang === l); return <div key={l} className="q-li">{l === "en" ? "Inglés" : "Portugués"}<small>{t ? (t.isManual ? "Manual" : "Automática · al día") : "Se genera al guardar"}</small></div>; })}
@@ -532,10 +549,19 @@ function Styles() {
     .q-fot>div{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
     .q-chk{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}.q-chk input{accent-color:#FEAC01;width:16px;height:16px}
     .q-swoff{opacity:.45}.q-swoff .q-swb{cursor:not-allowed}.q-solo{margin-top:12px}.q-solo .q-hint{display:block;margin-top:6px}
-    .q-rec{margin-top:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#FAF9F7}.q-rec>b{display:block;font-size:13px;margin-bottom:8px}
+
+    .q-sug{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+    .q-sug span{display:inline-flex;align-items:center;gap:8px;padding:4px 4px 4px 4px;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1px var(--pline);font-size:13px;font-weight:600;color:var(--ink2)}
+    .q-sug img,.q-sug i{width:26px;height:26px;border-radius:50%;object-fit:cover;flex:none}
+    .q-sug i{display:grid;place-items:center;background:var(--amber-tint);color:#8A5A00;font-style:normal;font-size:12px}
+    .q-sug button{display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:50%;background:transparent;color:var(--ink3,#78716C);cursor:pointer}
+    .q-sug button:hover{background:#F5F5F4}.q-sug button svg{width:14px;height:14px}
+    .q-sugsel{width:100%;height:44px;padding:0 12px;border-radius:12px;border:1px dashed #D6D3D1;background:#fff;font:inherit;font-size:14px;color:var(--ink2);cursor:pointer}
     .q-tgs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
-    .q-tgs button{padding:7px 12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);font-weight:600;font-size:13px;color:var(--ink2);background:#fff;border:0;font-family:inherit;cursor:pointer}
-    .q-tgs button.on{background:var(--amber-tint);box-shadow:inset 0 0 0 1px #FBD786;color:#8A5A00}
+    .q-tgs button{display:inline-flex;align-items:center;gap:6px;padding:7px 12px 7px 9px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);font-weight:600;font-size:13px;color:var(--ink2);background:#fff;border:0;font-family:inherit;cursor:pointer}
+    .q-tgs button.on{background:var(--amber-tint);box-shadow:inset 0 0 0 1.5px #FEAC01;color:#8A5A00}
+    .q-tgs button i{font-style:normal;font-size:15px;line-height:1;filter:grayscale(1);opacity:.55;transition:filter .15s,opacity .15s}
+    .q-tgs button.on i,.q-tgs button:hover i{filter:none;opacity:1}
     .q-alg{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink2)}
     .q-li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #F3F1EC;font-size:13.5px}.q-li small{color:var(--ink3)}
     .q-sec .q-lnkb{display:inline-block;margin-top:10px;font-size:13px}

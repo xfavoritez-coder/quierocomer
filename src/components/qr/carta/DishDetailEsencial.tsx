@@ -90,7 +90,9 @@ export default function DishDetailEsencial({
   // Cross-sell suggestions (contextual by dish type)
   const crossSell = useMemo(() => {
     const diet = typeof window !== "undefined" ? localStorage.getItem("qr_diet") : null;
-    try { return getCrossSellDishes(dish, allDishes, categories, undefined, diet); } catch { return { title: "", items: [] }; }
+    // Primero los que el local eligió en el panel («Sugerir con este plato»), igual que en la carta Premium.
+    const manualIds: string[] = (((dish as { suggestedWith?: { suggestedDishId: string }[] }).suggestedWith) || []).map((s) => s.suggestedDishId);
+    try { return getCrossSellDishes(dish, allDishes, categories, manualIds.length ? manualIds : undefined, diet); } catch { return { title: "", items: [] }; }
   }, [dish, allDishes, categories]);
 
   // Mount animation
