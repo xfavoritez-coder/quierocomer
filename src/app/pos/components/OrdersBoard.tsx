@@ -2860,7 +2860,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
             onBlock={blockAdvance}
             onDismissBlock={dismissBlock}
             onClose={() => setSelected(null)}
-            onPaid={() => { setSelected(null); setBlockedId(null); fetchOrders() }}
+            onPaid={() => { setBlockedId(null); fetchOrders() }}
             onRefresh={() => fetchOrders()}
             navigate={navigate}
           />
@@ -3116,19 +3116,21 @@ export function CobroModal({ order, restaurantId, type, delifastEnabled, onClose
             </button>
           </div>
           {embedded ? (
-            <button
-              onClick={handleUnpay}
-              disabled={unpaying}
-              style={{ width: '100%', marginTop: 10, padding: '12px', borderRadius: 10, border: '1px solid #C53030', background: 'none', color: '#C53030', fontWeight: 700, fontSize: 14, cursor: unpaying ? 'wait' : 'pointer', opacity: unpaying ? 0.6 : 1, fontFamily: 'var(--sans)' }}
-            >
-              {unpaying ? 'Eliminando pago…' : 'Eliminar pago'}
-            </button>
+            <div style={{ marginTop: 'auto', paddingTop: 16 }}>
+              <button
+                onClick={handleUnpay}
+                disabled={unpaying}
+                style={{ width: '100%', padding: '12px', borderRadius: 10, border: '1px solid #C53030', background: 'none', color: '#C53030', fontWeight: 700, fontSize: 14, cursor: unpaying ? 'wait' : 'pointer', opacity: unpaying ? 0.6 : 1, fontFamily: 'var(--sans)' }}
+              >
+                {unpaying ? 'Eliminando pago…' : 'Eliminar pago'}
+              </button>
+            </div>
           ) : (
             <AnularPedido confirm={confirmCancel} setConfirm={setConfirmCancel} reason={cancelReason} setReason={setCancelReason} canceling={canceling} onConfirm={handleCancel} />
           )}
       </>
     )
-    if (embedded) return <div className="pos-charge-cobro" style={{ height: '100%', overflow: 'auto', padding: '20px 22px' }}>{paidInner}</div>
+    if (embedded) return <div className="pos-charge-cobro" style={{ height: '100%', overflow: 'auto', padding: '20px 22px', display: 'flex', flexDirection: 'column' }}>{paidInner}</div>
     return (
       <div className="pos-modal-overlay" onClick={onClose}>
         <div className="pos-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 400, width: '100%', position: 'relative' }}>
