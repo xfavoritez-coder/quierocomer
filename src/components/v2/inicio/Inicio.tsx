@@ -267,6 +267,9 @@ export default function InicioV2() {
     ["Tu página", `quierocomer.com/${slug}`],
     ...(rest?.ecommerceEnabled ? [["Tienda online", ini?.dominio || `quierocomer.com/ecommerce/${slug}`] as [string, string]] : []),
     ["Menú digital", `quierocomer.com/qr/${slug}`],
+    ["Pide online (WhatsApp)", `quierocomer.com/pedir/${slug}`],
+    ["Fidelidad", `quierocomer.com/fidelidad/${slug}`],
+    ["Reseñas", `quierocomer.com/resena/${slug}`],
   ] : [];
 
   if (session && !rid) return <div className="q"><V2Styles /><h1 className="q-h1">Inicio</h1><p className="q-lead">Elige un local en el selector de arriba para ver su resumen.</p></div>;
