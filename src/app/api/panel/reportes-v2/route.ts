@@ -58,7 +58,11 @@ function agregar(vs: Venta[], from: string, to: string, catalogoGrupos?: Map<str
   const canales = new Map<Canal, { key: Canal; label: string; ventas: number; pedidos: number }>();
   const platos = new Map<string, { name: string; qty: number; venta: number }>();
   const modificadores = new Map<string, { name: string; grupo: string; qty: number }>();
-  const horas = Array.from({ length: 24 }, (_, h) => ({ hora: h, ventas: 0, pedidos: 0, mesas: 0 }));
+  const horas = Array.from({ length: 24 }, (_, h) => ({ hora: h, ventas: 0, pedidos: 0, mesas: 0, ventaMesa: 0 }));
+  // Por mesa (etiqueta del POS: «Mesa 4», «Terraza 2»…), tamaño del grupo y duración.
+  const porMesa = new Map<string, { label: string; cuentas: number; venta: number; comensales: number; propinas: number; durSum: number; durN: number }>();
+  const grupos = { "1": 0, "2": 0, "3-4": 0, "5-6": 0, "7+": 0 };
+  const duraciones = { "<30": 0, "30-60": 0, "60-90": 0, "90+": 0 };
   const garz = new Map<string, { nombre: string; mesas: number; venta: number; comensales: number; propinas: number }>();
   let ventas = 0, propinas = 0, descuentos = 0, ventaMesa = 0, propinaMesa = 0, mesas = 0, comensales = 0, ventaConComensales = 0, durSum = 0, durN = 0;
   const dl = { n: 0, sum: 0, prep: 0, prepN: 0, tr: 0, trN: 0, ok45: 0, dias: new Map<string, { ymd: string; n: number; sum: number; prep: number; prepN: number; tr: number; trN: number }>() };
@@ -73,7 +77,12 @@ function agregar(vs: Venta[], from: string, to: string, catalogoGrupos?: Map<str
       for (const op of it.opciones) { const k = op.g + "\u0000" + op.v; const m = modificadores.get(k) || { name: op.v, grupo: op.g, qty: 0 }; m.qty += it.qty; modificadores.set(k, m); }
     }
     if (v.mesa) {
-      mesas++; ventaMesa += v.neto; propinaMesa += v.propina; horas[v.hora].mesas++;
+      mesas++; ventaMesa += v.neto; propinaMesa += v.propina; horas[v.hora].mesas++; horas[v.hora].ventaMesa += v.neto;
+      const pm = porMesa.get(v.mesa.label) || { label: v.mesa.label, cuentas: 0, venta: 0, comensales: 0, propinas: 0, durSum: 0, durN: 0 };
+      pm.cuentas++; pm.venta += v.neto; pm.comensales += v.mesa.covers || 0; pm.propinas += v.propina;
+      if (v.mesa.minutos != null && v.mesa.minutos < 600) { pm.durSum += v.mesa.minutos; pm.durN++; const mi = v.mesa.minutos; duraciones[mi < 30 ? "<30" : mi < 60 ? "30-60" : mi < 90 ? "60-90" : "90+"]++; }
+      porMesa.set(v.mesa.label, pm);
+      if (v.mesa.covers) { const cv = v.mesa.covers; grupos[cv <= 1 ? "1" : cv === 2 ? "2" : cv <= 4 ? "3-4" : cv <= 6 ? "5-6" : "7+"]++; }
       if (v.mesa.covers) { comensales += v.mesa.covers; ventaConComensales += v.neto; }
       if (v.mesa.minutos != null && v.mesa.minutos < 600) { durSum += v.mesa.minutos; durN++; }
       if (v.mesa.garzon) {
@@ -106,6 +115,9 @@ function agregar(vs: Venta[], from: string, to: string, catalogoGrupos?: Map<str
     mesa: {
       mesas, ventas: ventaMesa, comensales, porPersona: comensales ? Math.round(ventaConComensales / comensales) : null, duracion: avg(durSum, durN),
       garzones: [...garz.values()].sort((a, b) => b.venta - a.venta),
+      porMesa: [...porMesa.values()].map(({ durSum, durN, ...m }) => ({ ...m, duracion: avg(durSum, durN) })).sort((a, b) => b.venta - a.venta),
+      grupos: Object.entries(grupos).map(([k, n]) => ({ k, n })),
+      duraciones: Object.entries(duraciones).map(([k, n]) => ({ k, n })),
     },
     delivery: {
       n: dl.n, prom: avg(dl.sum, dl.n), prep: avg(dl.prep, dl.prepN), transito: avg(dl.tr, dl.trN), dentro45: dl.n ? Math.round((dl.ok45 / dl.n) * 100) : null,

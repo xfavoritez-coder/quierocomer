@@ -13,8 +13,9 @@ export type Agg = {
   canales: { key: Canal; label: string; ventas: number; pedidos: number }[];
   platos: { name: string; qty: number; venta: number }[];
   modificadores: { name: string; grupo: string; qty: number }[];
-  horas: { hora: number; ventas: number; pedidos: number; mesas: number }[];
-  mesa: { mesas: number; ventas: number; comensales: number; porPersona: number | null; duracion: number | null; garzones: { nombre: string; mesas: number; venta: number; comensales: number; propinas: number }[] };
+  horas: { hora: number; ventas: number; pedidos: number; mesas: number; ventaMesa?: number }[];
+  mesa: { mesas: number; ventas: number; comensales: number; porPersona: number | null; duracion: number | null; garzones: { nombre: string; mesas: number; venta: number; comensales: number; propinas: number }[];
+    porMesa?: MesaFila[]; grupos?: { k: string; n: number }[]; duraciones?: { k: string; n: number }[] };
   delivery: { n: number; prom: number | null; prep: number | null; transito: number | null; dentro45: number | null; dias: { ymd: string; n: number; prom: number | null; prep: number | null; transito: number | null }[] };
 };
 export type ClientesRep = {
@@ -28,7 +29,17 @@ export type Reporte = { desde: string; hasta: string; canalesConVenta: Canal[]; 
   /** Solo con varias sucursales (?ids=): lo de cada una en el período y en la comparación. */
   sucursales?: { id: string; ventas: number; pedidos: number; comparar: { ventas: number; pedidos: number } | null }[] | null };
 export type MenuRep = { visitas: number; miraron: number; conCuenta: number; llamadas: number; vistas: { name: string; vistas: number }[]; sinResultado: { query: string; n: number }[] };
-export type TiendaRep = { embudo: { paso: string; n: number }[]; abandonos: number; montoAbandonado: number; cuponesFallidos: { codigo: string; n: number }[]; satisfaccion: { promedio: number; n: number } | null };
+export type MesaFila = { label: string; cuentas: number; venta: number; comensales: number; propinas: number; duracion: number | null };
+export type TiendaRep = {
+  embudo: { paso: string; n: number }[]; abandonos: number; abandonosEnPago?: number; montoAbandonado: number;
+  recuperacion?: { enviados: number; abiertos: number; clics: number; volvieron: number; motivos: { motivo: string; n: number }[] };
+  cuponesFallidos: { codigo: string; n: number }[]; cuponesOk?: number; satisfaccion: { promedio: number; n: number } | null;
+  ventas?: {
+    total: number; pedidos: number; descuentos: number; conDescuento: number; app: { pedidos: number; ventas: number };
+    porDia: { ymd: string; ventas: number; pedidos: number }[]; porHora: { hora: number; ventas: number; pedidos: number }[];
+    top: { name: string; qty: number; venta: number }[]; pagos: { label: string; monto: number; pedidos: number }[]; clientes: number; recurrentes: number;
+  };
+};
 export type LoyRep = { activo: boolean; meta?: number; miembros?: number; nuevos?: number; sellos?: number; canjes?: number; miembro?: { clientes: number; gasto: number; visitas: number } | null; noMiembro?: { clientes: number; gasto: number; visitas: number } | null };
 
 // ── Fechas (siempre en hora de Chile, como YYYY-MM-DD) ──

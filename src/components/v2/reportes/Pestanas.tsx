@@ -5,7 +5,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Stats, fmt } from "@/components/v2/ui";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
-import { Barras, BarrasH, Caja, Delta, SinDatos, diaSem, hoyCL, num, pct, rango, rangoComparar, useJson, ordenTabla, type LoyRep, type TiendaRep } from "./comun";
+import { Barras, BarrasH, Caja, Delta, SinDatos, diaSem, hoyCL, miles, num, pct, rango, rangoComparar, useJson, ordenTabla, type LoyRep, type MesaFila, type TiendaRep } from "./comun";
 import { Cargando, PorSucursal, qSuc, totales, useMenuRep, useReporte, type Ctx } from "./Reportes";
 
 const pc = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
@@ -262,22 +262,61 @@ export function MesasTab({ c }: { c: Ctx }) {
   const m = data.actual.mesa, b = data.comparar?.mesa;
   const horas = data.actual.horas.filter((h) => h.hora >= 12 && h.hora <= 23);
   const top = [...horas].sort((x, y) => y.mesas - x.mesas).filter((h) => h.mesas > 0).slice(0, 2).sort((x, y) => x.hora - y.hora);
+  const ticket = m.mesas ? m.ventas / m.mesas : 0, ticketB = b && b.mesas ? b.ventas / b.mesas : null;
+  const pctProp = m.ventas ? Math.round((data.actual.propinaMesa / m.ventas) * 1000) / 10 : null;
+  const NG: Record<string, string> = { "1": "1 persona", "2": "2 personas", "3-4": "3 a 4", "5-6": "5 a 6", "7+": "7 o más" };
+  const ND: Record<string, string> = { "<30": "Menos de 30 min", "30-60": "30 a 60 min", "60-90": "1 h a 1 h 30", "90+": "Más de 1 h 30" };
+  const grupos = (m.grupos || []).filter((g) => g.n > 0), durs = (m.duraciones || []).filter((g) => g.n > 0);
   return (<>
     <div className="q-rp-k5"><Stats items={[
       { label: "Venta en mesa", value: fmt(m.ventas), sub: <Delta a={m.ventas} b={b?.ventas} /> },
       { label: "Mesas atendidas", value: num(m.mesas), sub: <Delta a={m.mesas} b={b?.mesas} /> },
-      { label: "Propinas", value: fmt(data.actual.propinaMesa), sub: <Delta a={data.actual.propinaMesa} b={data.comparar?.propinaMesa} /> },
+      { label: "Ticket por mesa", value: m.mesas ? fmt(ticket) : "—", sub: <Delta a={ticket} b={ticketB} /> },
       { label: "Gasto por persona", value: m.porPersona ? fmt(m.porPersona) : "—", sub: m.comensales ? `${num(m.comensales)} comensales` : "sin comensales registrados" },
-      { label: "Duración promedio", value: minTxt(m.duracion), sub: "de abrir a cobrar" },
+      { label: "Propinas", value: fmt(data.actual.propinaMesa), sub: pctProp != null ? `${pctProp.toLocaleString("es-CL")}% de la venta en mesa` : <Delta a={data.actual.propinaMesa} b={data.comparar?.propinaMesa} /> },
     ]} /></div>
-    <Caja t="Mesas abiertas por hora">
-      <p className="q-rp-sub">{top.length ? `Lo más lleno: ${top.map((h) => `${h.hora} a ${h.hora + 1} h`).join(" y ")}` : "De 12 a 23 h"}</p>
-      {!m.mesas ? <SinDatos t="Sin mesas en este período" txt="Las mesas salen del punto de venta." /> : (
-        <Barras aria="Mesas abiertas por hora" data={horas.map((h) => ({ k: String(h.hora), label: `${h.hora}h`, v: h.mesas, tip: <><b>{h.hora}:00 a {h.hora + 1}:00</b><br />{h.mesas} mesas abiertas</> }))} />
-      )}
-    </Caja>
+    {!m.mesas ? <Caja t="Mesas"><SinDatos t="Sin mesas en este período" txt="Las mesas salen del punto de venta: cada cuenta cobrada en una mesa suma acá." /></Caja> : (<>
+      <TablaMesas c={c} filas={m.porMesa || []} />
+      <div className="q-rp-g2">
+        <Caja t="Las mesas que más venden"><BarrasH rows={(m.porMesa || []).slice(0, 8).map((x) => ({ k: x.label, label: x.label, v: x.venta, sub: `${x.cuentas} ${x.cuentas === 1 ? "cuenta" : "cuentas"}` }))} vacio="Sin mesas" /></Caja>
+        <Caja t="Mesas abiertas por hora">
+          <p className="q-rp-sub">{top.length ? `Lo más lleno: ${top.map((h) => `${h.hora} a ${h.hora + 1} h`).join(" y ")}` : "De 12 a 23 h"}</p>
+          <Barras aria="Mesas abiertas por hora" data={horas.map((h) => ({ k: String(h.hora), label: `${h.hora}h`, v: h.mesas, tip: <><b>{h.hora}:00 a {h.hora + 1}:00</b><br />{h.mesas} mesas{h.ventaMesa ? ` · ${fmt(h.ventaMesa)}` : ""}</> }))} />
+        </Caja>
+      </div>
+      <div className="q-rp-g2">
+        <Caja t="Tamaño de los grupos">
+          <p className="q-rp-sub">Cuántas personas se sientan por mesa</p>
+          <BarrasH fmtV={(n) => `${num(n)} ${n === 1 ? "mesa" : "mesas"}`} rows={grupos.map((g) => ({ k: g.k, label: NG[g.k] || g.k, v: g.n }))} vacio="Registra los comensales al abrir la mesa en el punto de venta" />
+        </Caja>
+        <Caja t="Cuánto se quedan">
+          <p className="q-rp-sub">De abrir la mesa a cobrarla · promedio {minTxt(m.duracion)}</p>
+          <BarrasH fmtV={(n) => `${num(n)} ${n === 1 ? "mesa" : "mesas"}`} rows={durs.map((g) => ({ k: g.k, label: ND[g.k] || g.k, v: g.n }))} vacio="Sin duración registrada" />
+        </Caja>
+      </div>
+    </>)}
     <TablaGarzones c={c} g={m.garzones} />
   </>);
+}
+
+function TablaMesas({ c, filas }: { c: Ctx; filas: MesaFila[] }) {
+  const o = ordenTabla(c, filas, {
+    mesa: { v: (x) => x.label, txt: true }, cuentas: { v: (x) => x.cuentas }, venta: { v: (x) => x.venta }, ticket: { v: (x) => x.venta / x.cuentas },
+    persona: { v: (x) => (x.comensales ? x.venta / x.comensales : null) }, dur: { v: (x) => x.duracion }, propina: { v: (x) => (x.venta ? x.propinas / x.venta : null) },
+  }, "venta");
+  const total = filas.reduce((s, x) => s + x.venta, 0);
+  return (
+    <Caja t="Cuánto vende cada mesa" className="q-rp-tw" extra={<span className="q-rp-sw">Desliza →</span>}>
+      <div className="q-rp-sc"><table className="q-rp-t">
+        <thead><tr>{o.th("mesa", "Mesa", "fx")}{o.th("cuentas", "Cuentas")}{o.th("venta", "Venta")}{o.th("ticket", "Ticket")}{o.th("persona", "Por persona")}{o.th("dur", "Duración")}{o.th("propina", "% propina")}</tr></thead>
+        <tbody>{o.filas.map((x) => <tr key={x.label}>
+          <td className="fx"><b>{x.label}</b>{total ? <small style={{ display: "block", color: "var(--ink3)", fontWeight: 500 }}>{(Math.round((x.venta / total) * 1000) / 10).toLocaleString("es-CL")}% de la venta en mesa</small> : null}</td>
+          <td>{x.cuentas}</td><td>{fmt(x.venta)}</td><td>{fmt(x.venta / x.cuentas)}</td><td>{x.comensales ? fmt(x.venta / x.comensales) : "—"}</td><td>{minTxt(x.duracion)}</td>
+          <td>{x.venta ? `${(Math.round((x.propinas / x.venta) * 1000) / 10).toLocaleString("es-CL")}%` : "—"}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </Caja>
+  );
 }
 
 function TablaGarzones({ c, g: lista }: { c: Ctx; g: { nombre: string; mesas: number; venta: number; comensales: number; propinas: number }[] }) {
@@ -346,23 +385,75 @@ export function TiendaTab({ c }: { c: Ctx }) {
   const nombres = ["Entraron", "Miraron un plato", "Agregaron al carrito", "Llegaron a pagar", "Compraron"];
   let peor = -1, peorP = 101;
   for (let i = 1; i < e.length; i++) if (e[i - 1] > 0) { const p = pc(e[i], e[i - 1]); if (p < peorP) { peorP = p; peor = i; } }
+  const v = data.ventas;
+  const ticket = v && v.pedidos ? v.total / v.pedidos : 0;
+  const conv = e[0] ? `${(Math.round((e[4] / e[0]) * 1000) / 10).toLocaleString("es-CL")}%` : "—";
+  const rc = data.recuperacion;
+  const horas = v ? v.porHora.filter((h) => h.hora >= 10 && h.hora <= 23) : [];
+  const pico = [...horas].sort((a, b) => b.pedidos - a.pedidos).filter((h) => h.pedidos > 0).slice(0, 2).sort((a, b) => a.hora - b.hora);
+  const variosDias = c.r.from !== c.r.to;
   return (<>
-    <div className="q-rp-k3"><Stats items={[
-      { label: "Visitas", value: num(e[0]) },
-      { label: "Pedidos", value: num(e[4]), sub: e[0] ? `${(Math.round((e[4] / e[0]) * 1000) / 10).toLocaleString("es-CL")}% de las visitas` : "—" },
-      { label: "Carritos abandonados", value: num(data.abandonos), sub: data.montoAbandonado ? `${fmt(data.montoAbandonado)} sin comprar` : "—" },
+    <div className="q-rp-k4"><Stats items={[
+      { label: "Ventas tienda online", value: v ? fmt(v.total) : "—", sub: v ? `${num(v.pedidos)} ${v.pedidos === 1 ? "pedido" : "pedidos"}${v.app.pedidos ? ` · ${num(v.app.pedidos)} por la app` : ""}` : "" },
+      { label: "Ticket promedio", value: v && v.pedidos ? fmt(ticket) : "—", sub: v && v.descuentos ? `${fmt(v.descuentos)} en descuentos` : "sin descuentos" },
+      { label: "Conversión", value: conv, sub: `${num(e[0])} visitas → ${num(e[4])} compras` },
+      { label: "Carritos abandonados", value: num(data.abandonos), sub: data.montoAbandonado ? `${fmt(data.montoAbandonado)} quedaron sin comprar` : "agregaron al carrito y no compraron" },
     ]} /></div>
+
+    {v && v.pedidos > 0 && (
+      <div className="q-rp-g2">
+        {variosDias ? (
+          <Caja t="Ventas por día">
+            <p className="q-rp-sub">En miles de pesos · tienda online y app</p>
+            <Barras aria="Ventas de la tienda por día" fmtEje={miles} data={v.porDia.map((d) => ({ k: d.ymd, label: v.porDia.length > 7 ? String(Number(d.ymd.slice(8))) : diaSem(d.ymd), v: d.ventas, tip: <><b>{diaSem(d.ymd)} · {fmt(d.ventas)}</b><br />{d.pedidos} pedidos</> }))} />
+          </Caja>
+        ) : null}
+        <Caja t="A qué hora te compran">
+          <p className="q-rp-sub">{pico.length ? `Más pedidos: ${pico.map((h) => `${h.hora} a ${h.hora + 1} h`).join(" y ")}` : "De 10 a 23 h"}</p>
+          <Barras aria="Pedidos de la tienda por hora" data={horas.map((h) => ({ k: String(h.hora), label: `${h.hora}h`, v: h.pedidos, tip: <><b>{h.hora}:00 a {h.hora + 1}:00</b><br />{h.pedidos} pedidos · {fmt(h.ventas)}</> }))} />
+        </Caja>
+        {!variosDias && (
+          <Caja t="Clientes">
+            <div className="q-rp-kv">
+              <div><span><b>Compraron</b><small>con correo o teléfono</small></span><strong>{num(v.clientes)}</strong></div>
+              <div><span><b>Compraron más de una vez</b><small>en este período</small></span><strong>{num(v.recurrentes)}</strong></div>
+            </div>
+          </Caja>
+        )}
+      </div>
+    )}
+
     <Caja t="Cómo compran">
       {!e[0] ? <SinDatos t="Sin visitas en este período" txt="Las visitas se cuentan cuando alguien entra a tu tienda online." /> :
         <Embudo pasos={nombres.map((l, i) => ({ l, n: e[i] }))} nota={peor > 0 ? `Donde más se pierden: ${nombres[peor - 1].toLowerCase()} → ${nombres[peor].toLowerCase()}.` : undefined} />}
     </Caja>
+
+    {v && v.pedidos > 0 && (
+      <div className="q-rp-g2">
+        <Caja t="Lo más vendido en la tienda"><BarrasH rows={v.top.map((x) => ({ k: x.name, label: x.name, v: x.venta, sub: `${num(x.qty)} vendidos` }))} vacio="Sin productos vendidos" /></Caja>
+        <Caja t="Cómo te pagaron"><BarrasH rows={v.pagos.map((p) => ({ k: p.label, label: p.label, v: p.monto, sub: `${p.pedidos} ${p.pedidos === 1 ? "pedido" : "pedidos"}` }))} /></Caja>
+      </div>
+    )}
+
     <div className="q-rp-g2">
       <Caja t="Carritos abandonados" extra={<Link className="q-rp-ver" href="/panel/automatizaciones">Ver recuperación →</Link>}>
-        <SinDatos t={`${num(data.abandonos)} carritos sin comprar`} txt="Todavía no medimos cuántos volvieron a comprar después del correo de recuperación de carrito." />
+        <div className="q-rp-kv">
+          <div><span><b>Agregaron al carrito y no compraron</b><small>{data.montoAbandonado ? `${fmt(data.montoAbandonado)} en carritos que llegaron a pagar` : "visitas de este período"}</small></span><strong>{num(data.abandonos)}</strong></div>
+          <div><span><b>Llegaron a pagar y se fueron</b><small>abrieron el pago y no terminaron</small></span><strong>{num(data.abandonosEnPago ?? 0)}</strong></div>
+          {rc && rc.enviados > 0 ? (<>
+            <div><span><b>Correos de recuperación</b><small>{num(rc.abiertos)} abiertos · {num(rc.clics)} con clic</small></span><strong>{num(rc.enviados)}</strong></div>
+            <div><span><b>Volvieron a comprar</b><small>después del correo</small></span><strong>{num(rc.volvieron)}{rc.enviados ? <small> · {pc(rc.volvieron, rc.enviados)}%</small> : null}</strong></div>
+          </>) : (
+            <div><span><b>Correos de recuperación</b><small>no se enviaron en este período</small></span><strong>0</strong></div>
+          )}
+        </div>
+        {rc && rc.motivos.length > 0 && <div className="q-rp-pills" style={{ marginTop: 10 }}>{rc.motivos.map((m) => <span key={m.motivo}>{m.motivo} <b>{m.n}</b></span>)}</div>}
       </Caja>
       <Caja t="Para revisar">
         <div className="q-rp-kv">
-          <div><span><b>Cupones que fallaron</b><small>{data.cuponesFallidos.length ? data.cuponesFallidos.map((x) => `${x.codigo} (${x.n})`).join(" · ") : "Ninguno"}</small></span><strong>{num(data.cuponesFallidos.reduce((s, x) => s + x.n, 0))}</strong></div>
+          {v && variosDias && <div><span><b>Clientes que compraron</b><small>{num(v.recurrentes)} compraron más de una vez</small></span><strong>{num(v.clientes)}</strong></div>}
+          {v && <div><span><b>Pedidos con descuento</b><small>{v.descuentos ? `${fmt(v.descuentos)} descontados` : "Ninguno"}</small></span><strong>{num(v.conDescuento)}</strong></div>}
+          <div><span><b>Cupones que fallaron</b><small>{data.cuponesFallidos.length ? data.cuponesFallidos.map((x) => `${x.codigo} (${x.n})`).join(" · ") : "Ninguno"}{data.cuponesOk ? ` · ${num(data.cuponesOk)} funcionaron` : ""}</small></span><strong>{num(data.cuponesFallidos.reduce((s, x) => s + x.n, 0))}</strong></div>
           <div><span><b>Satisfacción</b><small>{data.satisfaccion ? `${data.satisfaccion.n} ${data.satisfaccion.n === 1 ? "encuesta" : "encuestas"}` : "Sin encuestas respondidas"}</small></span><strong>{data.satisfaccion ? `★ ${data.satisfaccion.promedio.toFixed(1).replace(".", ",")}` : "—"}</strong></div>
         </div>
       </Caja>
@@ -391,6 +482,7 @@ export function LoyaltyTab({ c }: { c: Ctx }) {
           })}
         </div>
         <p className="q-rp-sub" style={{ marginTop: 10 }}>Gasto por cliente en el período. Tus miembros gastan <b>{Math.abs(pct(m.gasto, n.gasto) || 0)}% {m.gasto >= n.gasto ? "más" : "menos"}</b> y compran {m.visitas.toFixed(1).replace(".", ",")} veces en el período.</p>
+        <p className="q-rp-nota" style={{ margin: "6px 0 0" }}>Cómo se calcula: tomamos todas las ventas del período que traen correo o teléfono del cliente (tienda online, Pedidos Wsp, app y mesas donde se pidió el dato) y las cruzamos con los miembros de tu loyalty por ese correo o teléfono. «Miembro» es quien está inscrito; «No miembro», el resto. Las ventas sin correo ni teléfono no cuentan.</p>
       </>)}
     </Caja>
     <p className="q-rp-nota">«Premios más canjeados» aparece cuando loyalty guarde qué premio se canjeó (hoy solo guarda que hubo un canje).</p>

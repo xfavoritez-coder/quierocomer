@@ -46,35 +46,93 @@ async function menu(ids: string[], start: Date, end: Date) {
 }
 
 /** Tienda online: embudo por visitante (sessionId de StatEvent), carritos abandonados, cupones que fallaron y encuestas. */
-async function tienda(ids: string[], start: Date, end: Date) {
+/** Tienda online: embudo de visitas, carritos abandonados (agregaron al carrito y no compraron en el período),
+ *  recuperación por correo, ventas de la tienda y la app (por día, hora, productos y medio de pago), cupones y encuestas. */
+async function tienda(ids: string[], start: Date, end: Date, from: string, to: string) {
   const restaurantId = ids.length === 1 ? ids[0] : { in: ids };
   const pasos = ["STORE_VIEW", "STORE_DISH_VIEW", "STORE_CART_ADD", "STORE_CHECKOUT_START", "STORE_ORDER_PLACED"] as const;
   const range = { restaurantId, createdAt: { gte: start, lte: end } };
-  const [embudo, abandonos, cupones, encuestas] = await Promise.all([
-    Promise.all(pasos.map((p) => prisma.statEvent.groupBy({ by: ["sessionId"], where: { ...range, eventType: p }, _count: true }).then((r) => r.length))),
-    prisma.statEvent.findMany({ where: { ...range, eventType: "STORE_CHECKOUT_ABANDON" }, select: { metadata: true }, take: 5000 }),
+  const [sesiones, abandonosCheckout, cupones, encuestas, recup, ventasPorLocal] = await Promise.all([
+    Promise.all(pasos.map((p) => prisma.statEvent.groupBy({ by: ["sessionId"], where: { ...range, eventType: p }, _count: true }).then((r) => r.map((x) => x.sessionId)))),
+    prisma.statEvent.findMany({ where: { ...range, eventType: "STORE_CHECKOUT_ABANDON" }, select: { sessionId: true, metadata: true }, take: 5000 }),
     prisma.statEvent.findMany({ where: { ...range, eventType: "STORE_COUPON_ATTEMPT" }, select: { metadata: true }, take: 5000 }),
     prisma.ecommerceSurveyResponse.findMany({ where: { restaurantId, createdAt: { gte: start, lte: end } }, select: { ratings: true } }).catch(() => [] as { ratings: unknown }[]),
+    prisma.recoveryEnrollment.findMany({
+      where: { restaurantId, automation: { in: ["abandonment_survey", "recovery_incentive"] }, createdAt: { gte: start, lte: end } },
+      select: { automation: true, status: true, sentAt: true, openedAt: true, clickedAt: true, convertedAt: true, surveyReason: true }, take: 5000,
+    }).catch(() => [] as { automation: string; status: string; sentAt: Date | null; openedAt: Date | null; clickedAt: Date | null; convertedAt: Date | null; surveyReason: string | null }[]),
+    Promise.all(ids.map((id) => cargarVentas(id, from, to).catch(() => []))),
   ]);
+  const embudo = sesiones.map((x) => x.length);
+
+  // Carrito abandonado = sesión que agregó algo al carrito y no compró (en el período).
+  const compraron = new Set(sesiones[4]);
+  const conCarrito = new Set([...sesiones[2], ...abandonosCheckout.map((a) => a.sessionId)]);
+  const abandonadas = [...conCarrito].filter((sid) => sid && !compraron.has(sid));
+  const llegaronAPagar = sesiones[3].filter((sid) => !compraron.has(sid)).length;
+  // Monto: lo que tenían en el carrito al salir del pago (la tienda guarda unit_price y quantity).
   let montoAbandonado = 0;
-  for (const a of abandonos) {
-    const items = ((a.metadata || {}) as { cartItems?: { price?: number; unitPrice?: number; quantity?: number; qty?: number }[] }).cartItems || [];
-    for (const it of items) montoAbandonado += (Number(it.price ?? it.unitPrice) || 0) * (Number(it.quantity ?? it.qty) || 1);
+  const vistos = new Set<string>();
+  for (const a of abandonosCheckout) {
+    if (compraron.has(a.sessionId) || vistos.has(a.sessionId)) continue;
+    vistos.add(a.sessionId);
+    const items = ((a.metadata || {}) as { cartItems?: { unit_price?: number; price?: number; unitPrice?: number; quantity?: number; qty?: number }[] }).cartItems || [];
+    for (const it of items) montoAbandonado += (Number(it.unit_price ?? it.price ?? it.unitPrice) || 0) * (Number(it.quantity ?? it.qty) || 1);
   }
+
   const fallidos = new Map<string, number>();
+  let cuponesOk = 0;
   for (const c of cupones) {
     const m = (c.metadata || {}) as { code?: string; success?: boolean };
+    if (m.success === true) cuponesOk++;
     if (m.success === false && m.code) fallidos.set(String(m.code).toUpperCase(), (fallidos.get(String(m.code).toUpperCase()) || 0) + 1);
   }
   const notas = encuestas.map((e) => {
     const v = Object.values((e.ratings || {}) as Record<string, { v?: number }>).map((r) => Number(r?.v)).filter((x) => x >= 1 && x <= 5);
     return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
   }).filter((x): x is number => x != null);
+
+  const motivos = new Map<string, number>();
+  for (const r of recup) if (r.surveyReason) motivos.set(r.surveyReason, (motivos.get(r.surveyReason) || 0) + 1);
+
+  // Ventas que entraron por la tienda online o la app.
+  const vs = ventasPorLocal.flat().filter((v) => v.canal === "tienda" || v.canal === "app");
+  const porHora = Array.from({ length: 24 }, (_, h) => ({ hora: h, ventas: 0, pedidos: 0 }));
+  const porDia = new Map<string, { ymd: string; ventas: number; pedidos: number }>();
+  const top = new Map<string, { name: string; qty: number; venta: number }>();
+  const pagos = new Map<string, { label: string; monto: number; pedidos: number }>();
+  const clientes = new Map<string, number>();
+  let total = 0, descuentos = 0, conDescuento = 0, appN = 0, appV = 0;
+  for (const v of vs) {
+    total += v.neto; descuentos += v.descuento; if (v.descuento > 0) conDescuento++;
+    if (v.canal === "app") { appN++; appV += v.neto; }
+    porHora[v.hora].ventas += v.neto; porHora[v.hora].pedidos++;
+    const d = porDia.get(v.ymd) || { ymd: v.ymd, ventas: 0, pedidos: 0 }; d.ventas += v.neto; d.pedidos++; porDia.set(v.ymd, d);
+    for (const it of v.items) { const x = top.get(it.name) || { name: it.name, qty: 0, venta: 0 }; x.qty += it.qty; x.venta += it.rev; top.set(it.name, x); }
+    const p = pagos.get(v.pago) || { label: v.pago, monto: 0, pedidos: 0 }; p.monto += v.neto; p.pedidos++; pagos.set(v.pago, p);
+    const k = v.email || (phoneKey(v.phone).length >= 8 ? "t:" + phoneKey(v.phone) : "");
+    if (k) clientes.set(k, (clientes.get(k) || 0) + 1);
+  }
+
   return {
     embudo: pasos.map((p, i) => ({ paso: p, n: embudo[i] })),
-    abandonos: abandonos.length, montoAbandonado: Math.round(montoAbandonado),
+    abandonos: abandonadas.length, abandonosEnPago: llegaronAPagar, montoAbandonado: Math.round(montoAbandonado),
+    recuperacion: {
+      enviados: recup.filter((r) => r.sentAt).length, abiertos: recup.filter((r) => r.openedAt).length,
+      clics: recup.filter((r) => r.clickedAt).length, volvieron: recup.filter((r) => r.convertedAt || r.status === "converted").length,
+      motivos: [...motivos.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([motivo, n]) => ({ motivo, n })),
+    },
     cuponesFallidos: [...fallidos.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([codigo, n]) => ({ codigo, n })),
+    cuponesOk,
     satisfaccion: notas.length ? { promedio: notas.reduce((a, b) => a + b, 0) / notas.length, n: notas.length } : null,
+    ventas: {
+      total, pedidos: vs.length, descuentos, conDescuento, app: { pedidos: appN, ventas: appV },
+      porDia: [...porDia.values()].sort((a, b) => a.ymd.localeCompare(b.ymd)),
+      porHora,
+      top: [...top.values()].sort((a, b) => b.venta - a.venta).slice(0, 8),
+      pagos: [...pagos.values()].sort((a, b) => b.monto - a.monto),
+      clientes: clientes.size, recurrentes: [...clientes.values()].filter((n) => n > 1).length,
+    },
   };
 }
 
@@ -121,7 +179,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ loyalty: !!p });
     }
     if (que === "menu") return NextResponse.json(await menu(ids, start, end));
-    if (que === "tienda") return NextResponse.json(await tienda(ids, start, end));
+    if (que === "tienda") return NextResponse.json(await tienda(ids, start, end, from, to));
     if (que === "loyalty") return NextResponse.json(await loyalty(restaurantId, start, end, from, to));
     return NextResponse.json({ error: "Falta «que»" }, { status: 400 });
   } catch (e) {
