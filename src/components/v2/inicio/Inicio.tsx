@@ -267,7 +267,7 @@ export default function InicioV2() {
     ["Tu página", `quierocomer.com/${slug}`],
     ...(rest?.ecommerceEnabled ? [["Tienda online", ini?.dominio || `quierocomer.com/ecommerce/${slug}`] as [string, string]] : []),
     ["Carta QR digital", `quierocomer.com/qr/${slug}?carta=1`],
-    ["Pide online (WhatsApp)", `quierocomer.com/pedir/${slug}`],
+    ["Pedidos Wsp", `quierocomer.com/pedir/${slug}`],
     ["Fidelidad", `quierocomer.com/fidelidad/${slug}`],
     ["Reseñas", `quierocomer.com/resena/${slug}`],
   ] : [];

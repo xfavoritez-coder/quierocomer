@@ -133,7 +133,7 @@ function FreeTrialBanner({ restaurantId }: { restaurantId: string | null }) {
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const MESSAGES = [
-    "Prueba gratis: agrega Pedidos por WhatsApp a tu carta",
+    "Prueba gratis: agrega Pedidos Wsp a tu carta",
     "Prueba gratis: exporta tu carta en PDF con diseño",
     "Prueba gratis: permite que tus mesas llamen al garzón",
     "Prueba gratis: recibe valoraciones de tus clientes",
@@ -438,7 +438,7 @@ function UpgradeBanner({ restaurantId, billing }: { restaurantId: string | null;
     }}>
       <span style={{ fontSize: 18 }}>⚡</span>
       <span style={{ flex: 1 }}>
-        <strong>Prueba Pro 7 días gratis</strong> — Pedidos por WhatsApp, valoraciones, multilenguaje y más. Sin tarjeta.
+        <strong>Prueba Pro 7 días gratis</strong> — Pedidos Wsp, valoraciones, multilenguaje y más. Sin tarjeta.
       </span>
       <button onClick={handleClick} style={{
         padding: "6px 14px", border: "none", borderRadius: 999,

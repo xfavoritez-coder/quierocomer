@@ -1227,7 +1227,7 @@ export default function AdminMenus() {
                 </button>
                 <button onClick={() => toggleDishOrdering(selectedDish)} style={{ marginTop: 8, padding: "16px", borderRadius: 12, border: "none", cursor: "pointer", fontFamily: F, fontSize: "0.92rem", fontWeight: 600, background: selectedDish.hideFromOrdering ? "rgba(74,222,128,0.1)" : "rgba(255,100,100,0.1)", color: selectedDish.hideFromOrdering ? "#4ade80" : "#ff6b6b", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%" }}>
                   <ShoppingCart size={17} />
-                  {selectedDish.hideFromOrdering ? "Mostrar en Pedidos por WhatsApp" : "Ocultar de Pedidos por WhatsApp"}
+                  {selectedDish.hideFromOrdering ? "Mostrar en Pedidos Wsp" : "Ocultar de Pedidos Wsp"}
                 </button>
                 {ecommerceEnabled && (
                   <button onClick={() => toggleDishEcommerceOnly(selectedDish)} style={{ marginTop: 8, padding: "16px", borderRadius: 12, border: "none", cursor: "pointer", fontFamily: F, fontSize: "0.92rem", fontWeight: 600, background: selectedDish.ecommerceOnly ? "rgba(244,166,35,0.14)" : "rgba(120,120,120,0.1)", color: selectedDish.ecommerceOnly ? "#F4A623" : "var(--adm-text2)", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%" }}>
@@ -1527,7 +1527,7 @@ export default function AdminMenus() {
                     {selectedDish.appOnly ? "✓ Solo en la app — toca para mostrarlo en todos lados" : "📲 Disponible solo en la app"}
                   </button>
                   <p style={{ margin: "8px 2px 0", fontSize: "0.76rem", color: "var(--adm-text3)", lineHeight: 1.45 }}>
-                    {selectedDish.appOnly ? "Este producto solo aparece y se puede pedir desde la app. Queda oculto en todos lados: web del Ecommerce, carta QR y Pedidos por WhatsApp." : "Si lo activas, el producto será exclusivo de la app: oculto en la web del Ecommerce, la carta QR y Pedidos por WhatsApp. Se guarda al instante."}
+                    {selectedDish.appOnly ? "Este producto solo aparece y se puede pedir desde la app. Queda oculto en todos lados: web del Ecommerce, carta QR y Pedidos Wsp." : "Si lo activas, el producto será exclusivo de la app: oculto en la web del Ecommerce, la carta QR y Pedidos Wsp. Se guarda al instante."}
                   </p>
                   {/* Precio exclusivo en la app — solo para productos que NO son solo-app */}
                   {!selectedDish.appOnly && (
@@ -2067,7 +2067,7 @@ export default function AdminMenus() {
                     {d.isActive ? <Eye size={16} color="#888" /> : <EyeOff size={16} color="#C5C0B5" />}
                   </button>
                   {/* Carrito — ocultar de Pedidos online */}
-                  <button onClick={() => toggleDishOrdering(d)} title={d.hideFromOrdering ? "Mostrar en Pedidos por WhatsApp" : "Ocultar de Pedidos por WhatsApp"} style={{ width: 32, height: 32, borderRadius: 8, border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <button onClick={() => toggleDishOrdering(d)} title={d.hideFromOrdering ? "Mostrar en Pedidos Wsp" : "Ocultar de Pedidos Wsp"} style={{ width: 32, height: 32, borderRadius: 8, border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
                     <OrderingCartIcon blocked={!!d.hideFromOrdering} />
                   </button>
                   {/* Globe — solo en Ecommerce (oculto en carta QR) */}

@@ -744,7 +744,7 @@ const VIEWER_SECTION_OPTIONS: { key: string; label: string }[] = [
   { key: "dashboard", label: "Dashboard" },
   { key: "mi-carta", label: "Mi Carta" },
   { key: "carta", label: "Carta QR" },
-  { key: "ordering", label: "Pedidos por WhatsApp" },
+  { key: "ordering", label: "Pedidos Wsp" },
   { key: "ecommerce", label: "Ecommerce" },
   { key: "centro-pedidos", label: "Centro de pedidos" },
   { key: "app", label: "App" },

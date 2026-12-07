@@ -180,7 +180,7 @@ export default function PedidosOnlinePage() {
     <div style={{ minHeight: "100vh", background: "#0e0e0e", color: "#f0f0f0", fontFamily: F, padding: "24px" }}>
       {/* Header */}
       <div style={{ marginBottom: 22 }}>
-        <h1 style={{ fontFamily: F, fontSize: 28, fontWeight: 800, margin: "0 0 6px", color: "#fff" }}>Pedidos por WhatsApp</h1>
+        <h1 style={{ fontFamily: F, fontSize: 28, fontWeight: 800, margin: "0 0 6px", color: "#fff" }}>Pedidos Wsp</h1>
         <p style={{ color: "#777", fontSize: 14, margin: 0 }}>{statsLoading ? "..." : (stats?.totalOrders ?? total)} pedidos · {statsLoading ? "..." : fmtCLP(stats?.totalRevenue || 0)} en ventas reales</p>
       </div>
 
