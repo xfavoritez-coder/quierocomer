@@ -199,6 +199,43 @@ export function buildPrecuentaEscpos(payload: PrecuentaPayload): string {
   return bytesToBase64(encodePrecuenta(payload));
 }
 
+/** Concatena los bytes ESC/POS de varias precuentas en UN solo buffer (cada
+ *  `encodePrecuenta` termina en corte, así salen como tickets separados en un
+ *  único job). Sirve para cuentas separadas (por cliente o por productos). */
+function concatPrecuentas(payloads: PrecuentaPayload[]): Uint8Array {
+  const parts = payloads.map((p) => encodePrecuenta(p));
+  const total = parts.reduce((s, b) => s + b.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const b of parts) { out.set(b, off); off += b.length; }
+  return out;
+}
+
+/** Varias precuentas → base64 de un solo job (para el reenvío por servidor). */
+export function buildPrecuentaEscposMulti(payloads: PrecuentaPayload[]): string {
+  return bytesToBase64(concatPrecuentas(payloads));
+}
+
+/** Imprime varias precuentas en un solo job en el agente local. */
+export async function printPrecuentaMulti(payloads: PrecuentaPayload[], jobId: string): Promise<{ ok: boolean; jobId?: string; error?: string }> {
+  if (!payloads.length) return { ok: false, error: "Nada para imprimir" }
+  const url = getBridgeUrl()
+  try {
+    const escpos = bytesToBase64(concatPrecuentas(payloads))
+    const res = await fetch(`${url}/print`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jobId, escpos }),
+      signal: AbortSignal.timeout(5000),
+    })
+    const data = await res.json()
+    if (!res.ok) return { ok: false, error: data.error || `HTTP ${res.status}` }
+    return { ok: true, jobId: data.jobId }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Error de conexión con el agente' }
+  }
+}
+
 export async function printPrecuenta(payload: PrecuentaPayload): Promise<{ ok: boolean; jobId?: string; error?: string }> {
   const url = getBridgeUrl()
   try {

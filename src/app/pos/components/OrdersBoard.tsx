@@ -6,7 +6,7 @@ import CouponDiscountRow from './CouponDiscountRow'
 import { setRestaurantId, setUserId } from '@/lib/pos'
 import { usePosCash } from '@/lib/pos/cashApi'
 import type { PaymentMethod } from '@/lib/pos'
-import { getBridgeStatus, printKitchenComanda, printBoletaForOrder, printPrecuenta, buildPrecuentaEscpos } from '@/lib/pos/bridge'
+import { getBridgeStatus, printKitchenComanda, printBoletaForOrder, printPrecuenta, buildPrecuentaEscpos, printPrecuentaMulti, buildPrecuentaEscposMulti } from '@/lib/pos/bridge'
 import { usePosNav } from '../lib/usePosNav'
 import { usePosRestaurant } from '../lib/usePosRestaurant'
 import { useIsDesktop } from '../lib/useIsDesktop'
@@ -1040,6 +1040,9 @@ export function OrderDetailPanel({
   const [printOpen, setPrintOpen] = useState(false)
   const [printing, setPrinting] = useState<'ticket' | 'kitchen' | 'precuenta' | null>(null)
   const [printMsg, setPrintMsg] = useState<string | null>(null)
+  // Cuentas separadas por productos (selección manual): modal + ítems marcados (por idx).
+  const [splitOpen, setSplitOpen] = useState(false)
+  const [splitSel, setSplitSel] = useState<Set<number>>(new Set())
   const [customerCount, setCustomerCount] = useState<number | null>(null)
   const [showCustomerHistory, setShowCustomerHistory] = useState(false)
   const [editCustomer, setEditCustomer] = useState(false)
@@ -1077,50 +1080,79 @@ export function OrderDetailPanel({
     } catch { setBillReq({ id: order.id, on: !on }) }
   }
 
+  // Cuentas por cliente / por selección: imprime una precuenta por GRUPO de ítems.
+  // Cada grupo lleva un sufijo (nombre del cliente o "Cuenta") que va al encabezado
+  // "Consumo (<mesa> · <sufijo>)". Todas salen en UN job (tickets con corte entre sí).
+  const sendPrecuentas = async (groups: { lines: ItemLine[]; suffix: string }[], jobId: string) => {
+    setPrintOpen(false); setSplitOpen(false); setPrinting('precuenta'); setPrintMsg(null)
+    const rid = order._branchId || restaurantId
+    if (isDineIn && !billOn) void setBillRequested(true)
+    try {
+      const info = await fetch(`/api/pos/restaurant?id=${rid}`, { cache: 'no-store' }).then(res => res.ok ? res.json() : null).catch(() => null)
+      const mesaMeta = (order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? (order.rawPayload as Record<string, any>).mesa : null) as { covers?: number; garzon?: string } | null
+      const localName = info?.name || undefined
+      const localAddress = [info?.address, info?.commune].filter(Boolean).join(', ') || undefined
+      const payloads = groups.filter(g => g.lines.length).map((g, gi) => ({
+        jobId: `${jobId}-${gi}`,
+        localName, localAddress,
+        tableLabel: [order.tableLabel, g.suffix].filter(Boolean).join(' · ') || undefined,
+        orderRef: orderLabel,
+        covers: mesaMeta?.covers,
+        garzon: mesaMeta?.garzon,
+        items: g.lines.map(l => ({ quantity: l.qty, name: l.name, total: (l.price || 0) * l.qty, modifiers: l.options.map(o => ({ name: o })) })),
+        subtotal: g.lines.reduce((s, l) => s + (l.price || 0) * l.qty, 0),
+        tipPct: 10,
+      }))
+      if (!payloads.length) { setPrintMsg('✗ Nada para imprimir'); setPrinting(null); setTimeout(() => setPrintMsg(null), 3000); return }
+      const multi = payloads.length > 1
+      const status = await getBridgeStatus()
+      if (status.ok) {
+        const r = multi ? await printPrecuentaMulti(payloads, jobId) : await printPrecuenta(payloads[0])
+        setPrintMsg(r.ok ? `✓ ${multi ? payloads.length + ' precuentas enviadas' : 'Precuenta enviada'}` : '✗ ' + (r.error || 'Error'))
+      } else {
+        const onlineId = order.externalId?.startsWith('oo-') ? order.externalId.slice(3) : null
+        if (!onlineId) { setPrintMsg('✗ Este pedido no se puede reenviar a la caja'); setPrinting(null); setTimeout(() => setPrintMsg(null), 3000); return }
+        const escpos = multi ? buildPrecuentaEscposMulti(payloads) : buildPrecuentaEscpos(payloads[0])
+        const res = await fetch('/api/panel/ecommerce/print-reenqueue', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ restaurantId: rid, id: onlineId, precuentaEscpos: escpos }),
+        })
+        const d = await res.json().catch(() => ({}))
+        setPrintMsg(res.ok ? `✓ ${multi ? 'Precuentas' : 'Precuenta'} a la impresora de caja` : '✗ ' + (d.error || `HTTP ${res.status}`))
+      }
+    } catch { setPrintMsg('✗ Error al imprimir la precuenta') }
+    setPrinting(null)
+    setTimeout(() => setPrintMsg(null), 3000)
+  }
+
+  // Precuenta por cliente: una por comensal (agrupa por seat; "Compartido" al final).
+  const handlePrintPorCliente = async () => {
+    const lines = itemLines(order.items).filter(l => !l.courtesy)
+    const bySeat = new Map<number, ItemLine[]>()
+    for (const l of lines) { const k = l.seat ?? 0; if (!bySeat.has(k)) bySeat.set(k, []); bySeat.get(k)!.push(l) }
+    const seats = [...bySeat.keys()].sort((a, b) => (a === 0 ? 1e9 : a) - (b === 0 ? 1e9 : b))
+    const gn = (order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? ((order.rawPayload as Record<string, any>).mesa?.guestNames) : null) as Record<string, string> | null
+    const groups = seats.map(s => ({ lines: bySeat.get(s)!, suffix: s === 0 ? 'Compartido' : (gn?.[String(s)]?.trim() || `Cliente ${s}`) }))
+    await sendPrecuentas(groups, order.id + '-precuenta-cli')
+  }
+
+  // Precuenta por productos (selección manual): imprime los ítems marcados como una cuenta.
+  const handlePrintSeleccion = async () => {
+    const lines = itemLines(order.items).filter(l => !l.courtesy && splitSel.has(l.idx))
+    if (!lines.length) return
+    await sendPrecuentas([{ lines, suffix: 'Cuenta' }], order.id + '-precuenta-sel-' + Date.now())
+    setSplitSel(new Set())
+  }
+
   const handlePrint = async (kind: 'ticket' | 'kitchen' | 'precuenta') => {
     setPrintOpen(false); setPrinting(kind); setPrintMsg(null)
     const rid = order._branchId || restaurantId
     let r: { ok: boolean; error?: string }
     if (kind === 'precuenta' && isDineIn && !billOn) void setBillRequested(true)
     if (kind === 'precuenta') {
-      // Precuenta para garzones (tipo "Consumo" de Toteat): subtotal + propina sugerida
-      // (10%) + total con propina. Si ESTE equipo tiene agente local, imprime directo;
-      // si no (ej. el Mac que solo toma pedidos), la REENVÍA por el servidor para que
-      // el agente de la caja la imprima — igual que "Comanda cocina".
-      try {
-        const info = await fetch(`/api/pos/restaurant?id=${rid}`, { cache: 'no-store' }).then(res => res.ok ? res.json() : null).catch(() => null)
-        const mesaMeta = (order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? (order.rawPayload as Record<string, any>).mesa : null) as { covers?: number; garzon?: string } | null
-        const items = itemLines(order.items).map(l => ({ quantity: l.qty, name: l.name, total: (l.price || 0) * l.qty, modifiers: l.options.map(o => ({ name: o })) }))
-        const payload = {
-          jobId: order.id + '-precuenta',
-          localName: info?.name || undefined,
-          localAddress: [info?.address, info?.commune].filter(Boolean).join(', ') || undefined,
-          tableLabel: order.tableLabel || undefined,
-          orderRef: orderLabel,
-          covers: mesaMeta?.covers,
-          garzon: mesaMeta?.garzon,
-          items,
-          subtotal: order.totalAmount || 0,
-          tipPct: 10,
-        }
-        const status = await getBridgeStatus()
-        if (status.ok) {
-          r = await printPrecuenta(payload)
-          setPrintMsg(r.ok ? '✓ Precuenta enviada' : '✗ ' + (r.error || 'Error'))
-        } else {
-          // Sin agente local → reenviar por el servidor a la impresora de la caja.
-          const onlineId = order.externalId?.startsWith('oo-') ? order.externalId.slice(3) : null
-          if (!onlineId) { setPrintMsg('✗ Este pedido no se puede reenviar a la caja'); setPrinting(null); setTimeout(() => setPrintMsg(null), 3000); return }
-          const res = await fetch('/api/panel/ecommerce/print-reenqueue', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ restaurantId: rid, id: onlineId, precuentaEscpos: buildPrecuentaEscpos(payload) }),
-          })
-          const d = await res.json().catch(() => ({}))
-          setPrintMsg(res.ok ? '✓ Precuenta enviada a la impresora de caja' : '✗ ' + (d.error || `HTTP ${res.status}`))
-        }
-      } catch { setPrintMsg('✗ Error al imprimir la precuenta') }
-      setPrinting(null)
-      setTimeout(() => setPrintMsg(null), 3000)
+      // Precuenta combinada (toda la mesa en un ticket). Las variantes separadas
+      // (por cliente / por selección de productos) usan sendPrecuentas con grupos.
+      await sendPrecuentas([{ lines: itemLines(order.items).filter(l => !l.courtesy), suffix: '' }], order.id + '-precuenta')
       return
     }
     if (kind === 'ticket') {
@@ -1649,6 +1681,17 @@ export function OrderDetailPanel({
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
                     Precuenta garzones
                   </button>
+                  {/* Mesa: precuentas separadas (cuentas por cliente / por productos). */}
+                  {isDineIn && (<>
+                    <button onClick={handlePrintPorCliente} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '12px 14px', border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 14, color: 'var(--ink)', fontFamily: 'var(--sans)', fontWeight: 500, textAlign: 'left' }}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                      Precuenta por cliente
+                    </button>
+                    <button onClick={() => { setPrintOpen(false); setSplitSel(new Set()); setSplitOpen(true) }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '12px 14px', border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 14, color: 'var(--ink)', fontFamily: 'var(--sans)', fontWeight: 500, textAlign: 'left' }}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                      Cuentas por productos…
+                    </button>
+                  </>)}
                   <div style={{ height: 1, background: 'var(--line)' }} />
                   <button onClick={() => handlePrint('kitchen')} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '12px 14px', border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 14, color: 'var(--ink)', fontFamily: 'var(--sans)', fontWeight: 500, textAlign: 'left' }}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
@@ -1686,6 +1729,52 @@ export function OrderDetailPanel({
           )}
         </div>
       </div>
+
+      {/* Cuentas por productos (selección manual): marca qué ítems van en esta
+          precuenta e imprímela; repite para armar las demás cuentas. */}
+      {splitOpen && (() => {
+        const lines = itemLines(order.items).filter(l => !l.courtesy)
+        const gn = (order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) ? ((order.rawPayload as Record<string, any>).mesa?.guestNames) : null) as Record<string, string> | null
+        const seatLbl = (s: number | null) => !s ? '' : (gn?.[String(s)]?.trim() || `Cliente ${s}`)
+        const selTotal = lines.filter(l => splitSel.has(l.idx)).reduce((s, l) => s + (l.price || 0) * l.qty, 0)
+        const toggle = (idx: number) => setSplitSel(prev => { const n = new Set(prev); if (n.has(idx)) n.delete(idx); else n.add(idx); return n })
+        return (
+          <div onClick={() => setSplitOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 120, background: 'rgba(27,26,23,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+            <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 440, maxHeight: '86vh', display: 'flex', flexDirection: 'column', background: 'var(--surface)', borderRadius: 16, border: '1px solid var(--line)', overflow: 'hidden' }}>
+              <div style={{ padding: '16px 18px', borderBottom: '1px solid var(--line)' }}>
+                <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--ink)' }}>Cuenta por productos</div>
+                <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>Marca los productos de esta cuenta e imprime. Repite para las demás.</div>
+              </div>
+              <div style={{ flex: 1, overflowY: 'auto', padding: '6px 0' }}>
+                {lines.length === 0 ? (
+                  <div style={{ padding: 24, textAlign: 'center', color: 'var(--ink-3)', fontSize: 14 }}>Sin productos</div>
+                ) : lines.map(l => {
+                  const on = splitSel.has(l.idx)
+                  return (
+                    <button key={l.idx} onClick={() => toggle(l.idx)} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', padding: '11px 18px', border: 'none', borderBottom: '1px solid var(--line)', background: on ? 'var(--amber-tint)' : 'transparent', cursor: 'pointer', textAlign: 'left' }}>
+                      <span style={{ width: 20, height: 20, borderRadius: 6, flexShrink: 0, border: `2px solid ${on ? 'var(--amber)' : 'var(--ink-3)'}`, background: on ? 'var(--amber)' : 'transparent', display: 'grid', placeItems: 'center' }}>
+                        {on && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5"><polyline points="20 6 9 17 4 12"/></svg>}
+                      </span>
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>{l.qty}× {l.name}</span>
+                        {l.seat ? <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: 'var(--amber-ink,var(--amber-press))' }}>{seatLbl(l.seat)}</span> : null}
+                      </span>
+                      <span style={{ fontFamily: 'var(--mono)', fontSize: 13, color: 'var(--ink-2)', fontVariantNumeric: 'tabular-nums' }}>{clp((l.price || 0) * l.qty)}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <div style={{ padding: '12px 18px', borderTop: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 10 }}>
+                <button onClick={() => setSplitOpen(false)} style={{ padding: '11px 16px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink-2)', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'var(--sans)' }}>Listo</button>
+                <button onClick={handlePrintSeleccion} disabled={splitSel.size === 0 || printing === 'precuenta'} style={{ flex: 1, padding: '11px 16px', borderRadius: 10, border: 'none', background: splitSel.size === 0 ? 'var(--line)' : 'var(--amber)', color: splitSel.size === 0 ? 'var(--ink-3)' : '#fff', fontWeight: 700, fontSize: 14, cursor: splitSel.size === 0 ? 'not-allowed' : 'pointer', fontFamily: 'var(--sans)' }}>
+                  {printing === 'precuenta' ? 'Imprimiendo…' : `Imprimir cuenta (${splitSel.size}) · ${clp(selTotal)}`}
+                </button>
+              </div>
+              {printMsg && <div style={{ padding: '0 18px 12px', fontSize: 12.5, fontWeight: 600, color: printMsg.startsWith('✓') ? 'var(--jade)' : '#e05252' }}>{printMsg}</div>}
+            </div>
+          </div>
+        )
+      })()}
     </div>
   )
 }
