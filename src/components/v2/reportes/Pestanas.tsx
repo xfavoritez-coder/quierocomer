@@ -78,6 +78,7 @@ export function ClientesTab({ c }: { c: Ctx }) {
     ultima: { v: (x) => x.ultima }, canal: { v: (x) => x.canal, txt: true },
   }, "gastado");
   return (<>
+    <p className="q-rp-nota" style={{ marginTop: 0 }}>Se arman con <b>todas tus ventas</b> del período: mesas, mostrador, tienda online, Pedidos Wsp y apps de delivery. Un cliente es quien dejó su correo o teléfono en la compra; las ventas sin esos datos se cuentan aparte como «sin datos».</p>
     <div className="q-rp-k4"><Stats items={[
       { label: "Compraron", value: num(cl.compradores), sub: cl.sinIdentificar ? `+ ${num(cl.sinIdentificar)} ventas sin datos` : "clientes identificados" },
       { label: "Nuevos", value: num(cl.nuevos), sub: cl.compradores ? `${pc(cl.nuevos, cl.compradores)}% del total` : "—" },
@@ -87,7 +88,7 @@ export function ClientesTab({ c }: { c: Ctx }) {
     ]} /></div>
     {!c.ids && <NuevosRecurrentes c={c} />}
     <div className={c.ids ? undefined : "q-rp-g2"}>
-      <Caja t="De dónde llegan los nuevos"><BarrasH fmtV={(n) => num(n)} rows={cl.nuevosPorCanal.map((x) => ({ k: x.key, label: x.label, v: x.n }))} vacio="No hubo clientes nuevos identificados" /></Caja>
+      <Caja t="Por dónde compraron los nuevos"><BarrasH fmtV={(n) => num(n)} rows={cl.nuevosPorCanal.map((x) => ({ k: x.key, label: x.label, v: x.n }))} vacio="No hubo clientes nuevos identificados" /></Caja>
       {!c.ids && <Caja t="Cómo están tus clientes" extra={<Link className="q-rp-ver" href="/panel/clientes">Ver la lista →</Link>}>
         <div className="q-rp-kv">
           {([["activo", "Activos", "Vuelven a su ritmo de siempre"], ["riesgo", "En riesgo", "Se están demorando más de lo normal"], ["perdido", "Perdidos", "No vuelven hace más de 3 meses"]] as const).map(([k, l, d]) => (
