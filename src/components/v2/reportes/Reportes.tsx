@@ -295,7 +295,7 @@ function TiemposTab({ c }: { c: Ctx }) {
 
     {/* ── Tiempos configurados por hora (lo que ve el cliente) ── */}
     <Caja t={`Tiempos mostrados por hora · ${esHoy ? "hoy" : fecha}`}>
-      <p className="q-rp-sub">Los minutos que ven tus clientes para Delivery y Retiro, y el tiempo con que se solicitan motoristas. Se registra solo cuando los cambias.</p>
+      <p className="q-rp-sub">Qué tiempo de espera vieron tus clientes en cada hora del día (Delivery y Retiro) y con cuánta anticipación se pidió motorista. Cada tramo es un valor; si lo cambiaste, aparece un tramo nuevo desde esa hora.</p>
       <TiemposPorHora rid={c.rid} day={esHoy ? undefined : day} nowHour={nowHour} alto={240} />
     </Caja>
   </>);
@@ -322,11 +322,11 @@ function VentasTab({ c }: { c: Ctx }) {
         {unDia ? <Barras aria="Ventas por hora" fmtEje={miles} data={horasConVenta(a, b).map((h) => ({
           k: String(h.hora), label: `${h.hora}h`, v: h.v, c: h.c,
           tip: <><b>{h.hora}:00 · {fmt(h.v)}</b><br />{h.n} pedidos{b ? ` · ${cn} ${fmt(h.c || 0)}` : ""}</>,
-        }))} /> : <Barras aria="Ventas por día" fmtEje={miles} data={a.dias.map((d, i) => {
-          const futuro = d.ymd > c.hoy; const cd = b?.dias[i];
+        }))} /> : <Barras aria="Ventas por día" fmtEje={miles} data={a.dias.map((d, i) => ({ d, i })).filter(({ d }) => d.ymd <= c.hoy).map(({ d, i }) => {
+          const cd = b?.dias[i];
           return {
             k: d.ymd, label: a.dias.length > 7 ? String(Number(d.ymd.slice(8))) : diaSem(d.ymd), sub: d.ymd === c.hoy ? "hoy" : undefined,
-            v: futuro ? null : d.ventas, c: cd ? cd.ventas : null,
+            v: d.ventas, c: cd ? cd.ventas : null,
             tip: <><b>{diaSem(d.ymd)} · {fmt(d.ventas)}</b><br />{d.pedidos} pedidos{cd ? ` · ${cn} ${fmt(cd.ventas)}` : ""}</>,
           };
         })} />}

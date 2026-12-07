@@ -1,8 +1,9 @@
 "use client";
 // Gráfico "por hora" de los tiempos que el local muestra a sus clientes: Delivery, Retiro y
 // el tiempo para solicitar Motoristas. Datos del endpoint /tiempos-historial (derivados del
-// log que se registra SOLO al cambiar el valor → sin polling). Línea escalón por serie, con
-// el valor en minutos rotulado sobre cada bloque. El eje X cubre el horario de atención del
+// log que se registra SOLO al cambiar el valor → sin polling). Línea de tiempo: una fila por
+// serie, con un tramo por cada valor (p.ej. «60 min» de 12:00 a 15:00), en HTML para que no se
+// agrande con el ancho de la caja. El eje X cubre el horario de atención del
 // local (o 10→ actual por defecto). Se usa en Inicio (/panel) y en Reportes.
 import { useEffect, useState } from "react";
 
@@ -58,135 +59,69 @@ export default function TiemposPorHora({ rid, day, nowHour = null, alto = 240 }:
     return () => { vivo = false; };
   }, [rid, day]);
 
-  if (d === null) return <div style={{ height: alto, borderRadius: 14, background: "linear-gradient(90deg,#F5F3EE,#EFEDE8,#F5F3EE)", backgroundSize: "200% 100%", animation: "tph 1.2s infinite" }}><style>{"@keyframes tph{to{background-position:-200% 0}}"}</style></div>;
+  if (d === null) return <div style={{ height: Math.min(alto, 170), borderRadius: 14, background: "linear-gradient(90deg,#F5F3EE,#EFEDE8,#F5F3EE)", backgroundSize: "200% 100%", animation: "tph 1.2s infinite" }}><style>{"@keyframes tph{to{background-position:-200% 0}}"}</style></div>;
   if (d === "err") return <p style={{ color: "var(--ink3,#8a857c)", fontSize: 13.5, textAlign: "center", padding: 28 }}>No pudimos cargar el historial de tiempos.</p>;
 
   const hours = d.hours;
-  const data = { delivery: fill(d.delivery), retiro: fill(d.retiro), motoristas: fill(d.motoristas) };
-  const allVals = [...data.delivery, ...data.retiro, ...data.motoristas].filter((x): x is number => x != null);
-  const rawMax = allVals.length ? Math.max(...allVals) : 60;
-  const maxV = Math.max(30, Math.ceil((rawMax * 1.2) / 10) * 10);
-
-  // Geometría del SVG (se escala con el contenedor vía viewBox).
-  const W = 720, H = alto, padL = 32, padR = 16, padT = 24, padB = 28;
-  const plotW = W - padL - padR, plotH = H - padT - padB;
   const n = hours.length;
-  const X = (i: number) => (n <= 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW);
-  const Y = (v: number) => padT + (1 - v / maxV) * plotH;
-  const baseY = Y(0);
-
-  const stepPath = (ys: (number | null)[]) => {
-    let p = ""; let started = false;
-    for (let i = 0; i < ys.length; i++) {
-      const v = ys[i]; if (v == null) continue;
-      const x = X(i), y = Y(v);
-      if (!started) { p = `M ${x.toFixed(1)} ${y.toFixed(1)}`; started = true; }
-      else p += ` H ${x.toFixed(1)} V ${y.toFixed(1)}`;
-    }
-    return p;
-  };
-
-  // Área (escalón) cerrada a la base, para el degradado sutil bajo cada línea.
-  const stepArea = (ys: (number | null)[]) => {
-    const idx = ys.map((v, i) => (v == null ? -1 : i)).filter((i) => i >= 0);
-    if (!idx.length) return "";
-    let p = `M ${X(idx[0]).toFixed(1)} ${baseY.toFixed(1)} L ${X(idx[0]).toFixed(1)} ${Y(ys[idx[0]]!).toFixed(1)}`;
-    for (let k = 1; k < idx.length; k++) {
-      const i = idx[k];
-      p += ` H ${X(i).toFixed(1)} V ${Y(ys[i]!).toFixed(1)}`;
-    }
-    p += ` L ${X(idx[idx.length - 1]).toFixed(1)} ${baseY.toFixed(1)} Z`;
-    return p;
-  };
-
-  const yTicks = [0, Math.round(maxV / 2), maxV];
-  const everyOther = n > 10;
+  const data = { delivery: fill(d.delivery), retiro: fill(d.retiro), motoristas: fill(d.motoristas) };
   const nowIdx = nowHour != null ? hours.indexOf(nowHour) : -1;
+  // Cada hora es una casilla: el tramo [s..e] ocupa (e - s + 1) casillas. Todo en HTML con %,
+  // así no se agranda ni se deforma con el ancho de la caja.
+  const pct = (k: number) => `${(k / Math.max(n, 1)) * 100}%`;
+  const cada = n > 12 ? 3 : n > 7 ? 2 : 1;
+  const finH = (e: number) => hLabel(e + 1 < n ? hours[e + 1] : (hours[e] + 1) % 24);
 
   return (
-    <div>
-      {/* Leyenda + valor actual */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center", padding: "0 2px 12px" }}>
-        {SERIES.map((s) => {
-          const cur = d.current[s.cur as "d" | "r" | "m"];
-          return (
-            <span key={s.k} style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12.5, fontWeight: 600, color: "var(--ink2,#57534e)" }}>
-              <span style={{ width: 12, height: 12, borderRadius: 4, background: s.color, flexShrink: 0, boxShadow: `0 0 0 3px ${s.color}22` }} />
-              {s.label}<b style={{ color: "var(--ink,#3f3b36)", fontWeight: 800 }}>{cur != null ? `${cur} min` : "—"}</b>
-            </span>
-          );
-        })}
+    <div className="tph">
+      <style>{`
+        .tph{padding:6px 18px 4px}
+        .tph-row{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center;margin-bottom:10px}
+        .tph-lb{display:flex;flex-direction:column;gap:1px;font-size:12.5px;font-weight:600;color:var(--ink2,#57534e)}
+        .tph-lb span{display:inline-flex;align-items:center;gap:7px}
+        .tph-lb i{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+        .tph-lb small{font-size:11.5px;font-weight:500;color:var(--ink3,#8a857c);padding-left:17px}
+        .tph-tr{position:relative;height:38px;border-radius:10px;background:#F5F3EE}
+        .tph-sg{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:13px;font-weight:700;color:#57534E;white-space:nowrap;overflow:hidden;box-shadow:inset 0 0 0 2px #fff}
+        .tph-sg b{font-weight:800}
+        .tph-now{position:absolute;top:-6px;bottom:-6px;width:0;border-left:2px dashed #A8A29E;pointer-events:none}
+        .tph-ax{position:relative;height:18px;margin-left:162px;font-size:11px;color:#A8A29E;font-variant-numeric:tabular-nums}
+        .tph-ax span{position:absolute;transform:translateX(-50%)}
+        .tph-ax span:first-child{transform:none}
+        .tph-ax em{position:absolute;transform:translateX(-50%);font-style:normal;font-weight:800;color:#57534E;letter-spacing:.3px;top:-2px;font-size:10px}
+        @media (max-width:640px){.tph-row{grid-template-columns:1fr;gap:6px}.tph-ax{margin-left:0}}
+      `}</style>
+      {SERIES.map((s) => {
+        const ys = data[s.k as "delivery" | "retiro" | "motoristas"];
+        const rs = runs(ys);
+        const cur = d.current[s.cur as "d" | "r" | "m"];
+        const cambios = Math.max(0, rs.length - 1);
+        return (
+          <div key={s.k} className="tph-row">
+            <div className="tph-lb">
+              <span><i style={{ background: s.color }} />{s.label}</span>
+              <small>{cur != null ? `ahora ${cur} min` : "sin dato"}{cambios ? ` · ${cambios} ${cambios === 1 ? "cambio" : "cambios"}` : ""}</small>
+            </div>
+            <div className="tph-tr">
+              {rs.map((r, idx) => (
+                <div key={r.s} className="tph-sg" title={`${s.label}: ${r.v} min de ${hLabel(hours[r.s])} a ${finH(r.e)}`}
+                  style={{ left: pct(r.s), width: pct(r.e - r.s + 1), background: `${s.color}${idx % 2 ? "33" : "24"}` }}>
+                  <span><b>{r.v}</b>{(r.e - r.s + 1) / Math.max(n, 1) > 0.12 ? " min" : ""}</span>
+                </div>
+              ))}
+              {nowIdx >= 0 && <div className="tph-now" style={{ left: pct(nowIdx + 0.5) }} />}
+            </div>
+          </div>
+        );
+      })}
+      <div className="tph-ax">
+        {hours.map((h, i) => (i % cada === 0 ? <span key={h} style={{ left: pct(i) }}>{hLabel(h)}</span> : null))}
+        {nowIdx >= 0 && <em style={{ left: pct(nowIdx + 0.5), top: 14 }}>AHORA</em>}
       </div>
-
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", overflow: "visible" }} role="img" aria-label="Tiempos por hora">
-        <defs>
-          {SERIES.map((s) => (
-            <linearGradient key={s.k} id={`tph-grad-${s.k}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={s.color} stopOpacity={0.16} />
-              <stop offset="100%" stopColor={s.color} stopOpacity={0} />
-            </linearGradient>
-          ))}
-          <filter id="tph-shadow" x="-10%" y="-20%" width="120%" height="140%">
-            <feDropShadow dx="0" dy="1.2" stdDeviation="1.4" floodColor="#000" floodOpacity="0.12" />
-          </filter>
-        </defs>
-
-        {/* Rejilla + eje Y */}
-        {yTicks.map((t) => (
-          <g key={t}>
-            <line x1={padL} y1={Y(t)} x2={W - padR} y2={Y(t)} stroke="#ECE9E2" strokeWidth={1} strokeDasharray={t === 0 ? undefined : "2 4"} />
-            <text x={padL - 7} y={Y(t) + 3.5} textAnchor="end" fontSize={10.5} fill="#A8A29E" fontFamily="var(--mono,monospace)">{t}</text>
-          </g>
-        ))}
-
-        {/* Guía "ahora" */}
-        {nowIdx >= 0 && (
-          <g>
-            <line x1={X(nowIdx)} y1={padT - 4} x2={X(nowIdx)} y2={baseY} stroke="#CFCBC4" strokeWidth={1} strokeDasharray="3 3" />
-            <text x={X(nowIdx)} y={padT - 10} textAnchor="middle" fontSize={9.5} fontWeight={800} fill="#A8A29E" letterSpacing={0.3}>AHORA</text>
-          </g>
-        )}
-
-        {/* Eje X (horas) */}
-        {hours.map((h, i) => (everyOther && i % 2 !== 0 && i !== n - 1 ? null : (
-          <text key={h} x={X(i)} y={H - 9} textAnchor="middle" fontSize={10.5} fill="#A8A29E" fontFamily="var(--mono,monospace)">{hLabel(h)}</text>
-        )))}
-
-        {/* Área degradada bajo cada serie */}
-        {SERIES.map((s) => (
-          <path key={`a-${s.k}`} d={stepArea(data[s.k as "delivery" | "retiro" | "motoristas"])} fill={`url(#tph-grad-${s.k})`} stroke="none" />
-        ))}
-
-        {/* Series (escalón) */}
-        {SERIES.map((s) => (
-          <path key={s.k} d={stepPath(data[s.k as "delivery" | "retiro" | "motoristas"])} fill="none" stroke={s.color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" filter="url(#tph-shadow)" />
-        ))}
-
-        {/* Puntos en los vértices (inicio de cada bloque) */}
-        {SERIES.map((s) => runs(data[s.k as "delivery" | "retiro" | "motoristas"]).map((r) => (
-          <circle key={`${s.k}-p-${r.s}`} cx={X(r.s)} cy={Y(r.v)} r={3} fill="#fff" stroke={s.color} strokeWidth={2} />
-        )))}
-
-        {/* Valor (min) rotulado sobre cada bloque. Motoristas (suele ir más abajo) se
-            rotula BAJO su línea cuando hay espacio, para no chocar con las otras series. */}
-        {SERIES.map((s) => runs(data[s.k as "delivery" | "retiro" | "motoristas"]).map((r) => {
-          const cx = (X(r.s) + X(r.e)) / 2;
-          const txt = `${r.v}`;
-          const w = txt.length * 7 + 12;
-          const below = s.k === "motoristas" && Y(r.v) + 16 < baseY - 2;
-          const cy = below ? Y(r.v) + 15 : Y(r.v) - 13;
-          return (
-            <g key={`${s.k}-lbl-${r.s}`}>
-              <rect x={cx - w / 2} y={cy - 9} width={w} height={16} rx={8} fill="#fff" stroke={s.color} strokeWidth={1} opacity={0.96} />
-              <text x={cx} y={cy + 3} textAnchor="middle" fontSize={10.5} fontWeight={800} fill={s.color}>{txt}</text>
-            </g>
-          );
-        }))}
-      </svg>
 
       {!d.hasLog && (
         <p style={{ color: "var(--ink3,#8a857c)", fontSize: 12, textAlign: "center", margin: "8px 0 0" }}>
-          Aún no hay cambios registrados: la línea muestra el valor actual. En cuanto ajustes un tiempo, verás cómo varió durante el día.
+          Aún no hay cambios registrados: cada fila muestra el valor actual. En cuanto ajustes un tiempo, verás cómo varió durante el día.
         </p>
       )}
     </div>

@@ -71,7 +71,10 @@ export function rango(periodo: string, desde: string | null, hasta: string | nul
     if (diasEntre(from, to) > 366) from = addD(to, -366);
   }
   const nombre = (PERIODOS.find((p) => p[0] === periodo) || PERIODOS[2])[1];
-  return { from, to, nombre, fechas: rangoTxt(from, to) };
+  // Período en curso (esta semana / este mes): se muestra hasta HOY, no hasta el domingo o fin de mes,
+  // para que se lea como «lunes a hoy» y no como 7 días corridos.
+  const fechas = to > hoy && from <= hoy ? (from === hoy ? `${diaSem(hoy)} (hoy)` : `${diaCorto(from)} – hoy`) : rangoTxt(from, to);
+  return { from, to, nombre, fechas };
 }
 /** Comparación por defecto según el período: día → mismo día semana pasada, mes → mes pasado, semana → semana pasada. */
 export const compararDefecto = (periodo: string) => (periodo === "hoy" || periodo === "ayer" ? "mismo-dia" : periodo === "este-mes" || periodo === "mes-pasado" ? "mes-pasado" : "semana-pasada");

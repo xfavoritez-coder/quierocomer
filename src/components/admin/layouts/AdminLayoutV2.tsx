@@ -701,7 +701,11 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
           <button className="v2-x" onClick={() => setMob(false)} aria-label="Cerrar menú"><X /></button>
         </div>
         {/* «QuieroComer» chico arriba de todo, sobre el selector del local (dueño, dic 2026). */}
-        <Link className="v2-pie" href={basePath} onClick={irInicioGirando} aria-label="QuieroComer, ir al inicio"><img src="/logo.png" alt="" />QuieroComer</Link>
+        {/* El botón para esconder el menú va arriba, a la derecha de «QuieroComer» (dueño, dic 2026). */}
+        <div className="v2-pierow">
+          <Link className="v2-pie" href={basePath} onClick={irInicioGirando} aria-label="QuieroComer, ir al inicio"><img src="/logo.png" alt="" />QuieroComer</Link>
+          <button className="v2-tg v2-tg-f" onClick={toggleCol} title="Esconder menú ([)" aria-label="Esconder menú"><PanelLeft /></button>
+        </div>
         <div className="v2-wsrow">
           <button className="v2-ws" onClick={() => abreSelector && setLocOpen((o) => !o)} title={col && !mob ? `${tituloVista} · ${subVista || ""}` : abreSelector ? "Cambiar sucursal" : undefined} style={abreSelector ? undefined : { cursor: "default" }} aria-expanded={abreSelector ? locOpen : undefined}>
             {vista.tipo === "todas" ? <span className="v2-logo v2-logo-t" style={{ width: 34, height: 34 }}><Store /></span> : <Logo r={selected} size={34} />}
@@ -783,7 +787,6 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
           <span className="v2-me-t"><b>{name}</b><small>{roleLabel}</small></span>
           <ChevronDown className="i" />
         </button>
-        <button className="v2-tg v2-tg-f" onClick={toggleCol} title="Esconder menú ([)" aria-label="Esconder menú"><PanelLeft /></button>
         {meOpen && (
           // Prototipo `openMe`: arriba quién es (nombre, correo, rol · sucursal), Mi perfil, Recorrido y, abajo,
           // Cerrar sesión en rojo. «Ver mi página» y «Volver al diseño anterior» se quedan entre medio.
@@ -1060,7 +1063,7 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-hdr{padding-top:12px}
 .v2-side.col .v2-hdr{padding-top:12px}
 .v2-foot{display:flex;align-items:center;gap:2px}.v2-foot>.v2-me{flex:1;min-width:0}
-.v2-tg-f{opacity:.75}.v2-tg-f:hover{opacity:1}.v2-side.col .v2-tg-f{display:none}
+.v2-pierow{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:-6px}.v2-pierow .v2-pie{padding-bottom:0}.v2-tg-f{opacity:.75;padding:5px}.v2-tg-f:hover{opacity:1}.v2-side.col .v2-pierow{display:none}.v2-side.col .v2-tg-f{display:none}
 .v2-pie{display:flex;align-items:center;gap:6px;padding:0 8px 6px;font-size:13px;font-weight:600;color:#A39E94!important;text-decoration:none}
 .v2-pie img{width:14px;height:14px;opacity:.85}.v2-gira img{animation:v2gira .6s cubic-bezier(.4,0,.2,1)}@keyframes v2gira{to{transform:rotate(360deg)}}.v2-pie:hover{color:#57534E!important}.v2-side.col .v2-pie{display:none}
 .v2-side.col .v2-pie{justify-content:center;padding:0 0 12px;font-size:0;gap:0}.v2-side.col .v2-pie img{width:18px;height:18px}
