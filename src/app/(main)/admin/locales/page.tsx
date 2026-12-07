@@ -1216,7 +1216,7 @@ function ToteatSection({ restaurant, onUpdate }: { restaurant: Restaurant; onUpd
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }} onClick={() => setOpen(!open)}>
         <div>
           <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>
-            🔌 Integración Toteat {isConfigured ? <span style={{ color: "#4ade80", fontSize: "0.7rem", marginLeft: 6 }}>● Conectado</span> : <span style={{ color: "var(--adm-text3)", fontSize: "0.7rem", marginLeft: 6 }}>○ Sin configurar</span>}{hasWebhook && <span style={{ color: "#60a5fa", fontSize: "0.7rem", marginLeft: 6 }}>● Webhook de ingesta</span>}
+            🔌 Integración Toteat {isConfigured ? <span style={{ color: "#15803D", fontSize: "0.7rem", marginLeft: 6 }}>● Conectado (API)</span> : <span style={{ color: "var(--adm-text3)", fontSize: "0.7rem", marginLeft: 6 }}>○ Sin credenciales API</span>}{hasWebhook && <span style={{ color: "#15803D", fontSize: "0.7rem", marginLeft: 6 }}>● Ingesta por webhook activa</span>}
           </p>
           {isConfigured && (
             <p style={{ fontFamily: F, fontSize: "0.7rem", color: "var(--adm-text3)", margin: "2px 0 0" }}>
@@ -1235,9 +1235,9 @@ function ToteatSection({ restaurant, onUpdate }: { restaurant: Restaurant; onUpd
             const secret = restaurant.toteatWebhookSecret || "";
             const maskedSecret = secret.length > 6 ? `${"•".repeat(Math.max(4, secret.length - 4))}${secret.slice(-4)}` : "••••";
             return (
-              <div style={{ padding: "10px 12px", background: "rgba(96,165,250,0.05)", border: "1px solid rgba(96,165,250,0.25)", borderRadius: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ padding: "10px 12px", background: "#EFF4FF", border: "1px solid #C7DBFB", borderRadius: 10, display: "flex", flexDirection: "column", gap: 8 }}>
                 <div>
-                  <p style={{ fontFamily: F, fontSize: "0.76rem", fontWeight: 700, color: "#cfe3ff", margin: 0 }}>🔑 Webhook de ingesta de pedidos</p>
+                  <p style={{ fontFamily: F, fontSize: "0.76rem", fontWeight: 700, color: "#1D4ED8", margin: 0 }}>🔑 Webhook de ingesta de pedidos</p>
                   <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>Toteat (o la fuente externa) postea los pedidos a esta URL y autentica con el token. Resuelve el local por el token (es único).</p>
                 </div>
                 <div>
@@ -1255,7 +1255,7 @@ function ToteatSection({ restaurant, onUpdate }: { restaurant: Restaurant; onUpd
                     <button onClick={() => copyTo(secret, "token")} style={btnStyle}>{copied === "token" ? "✓" : "Copiar"}</button>
                   </div>
                 </div>
-                <p style={{ fontFamily: F, fontSize: "0.62rem", color: "#f59e0b", margin: 0, lineHeight: 1.4 }}>⚠️ No cambies ni borres este token si una fuente externa ya inyecta pedidos con él (p. ej. Hand Roll): se cortaría la entrada de pedidos. El borrado está en Pilares → Boletas SII → "Cortar Toteat".</p>
+                <p style={{ fontFamily: F, fontSize: "0.62rem", color: "#B45309", margin: 0, lineHeight: 1.4 }}>⚠️ No cambies ni borres este token si una fuente externa ya inyecta pedidos con él (p. ej. Hand Roll): se cortaría la entrada de pedidos. El borrado está en Credenciales → Boletas SII → "Cortar Toteat".</p>
               </div>
             );
           })()}
@@ -1267,7 +1267,9 @@ function ToteatSection({ restaurant, onUpdate }: { restaurant: Restaurant; onUpd
               <p style={{ margin: "4px 0 0" }}><span style={{ color: "var(--adm-text3)" }}>Token:</span> ••••••••{restaurant.toteatApiToken?.slice(-4)}</p>
             </div>
           ) : !editing && !isConfigured ? (
-            <p style={{ fontFamily: F, fontSize: "0.78rem", color: "var(--adm-text3)", margin: 0 }}>Este local todavía no tiene integración con Toteat. Configura las credenciales para activar el cruce de vistas vs ventas, dashboard live y badges en tiempo real.</p>
+            <p style={{ fontFamily: F, fontSize: "0.78rem", color: "var(--adm-text3)", margin: 0 }}>{hasWebhook
+              ? "Este local recibe los pedidos de Toteat por el webhook de ingesta (activo, arriba). No usa las credenciales de API de Toteat (xir/xil/xiu/token); esas son opcionales y solo sirven para el cruce de vistas vs ventas y el dashboard live."
+              : "Este local todavía no tiene integración con Toteat. Configura las credenciales para activar el cruce de vistas vs ventas, dashboard live y badges en tiempo real."}</p>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <Input label="Restaurant ID (xir)" value={xir} onChange={setXir} placeholder="1028812002756304" />
