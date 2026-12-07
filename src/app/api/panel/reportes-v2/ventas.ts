@@ -28,7 +28,7 @@ export const CANALES: [Canal, string][] = [
   ["apps", "Uber Eats y PedidosYa"],
 ];
 
-export type Item = { name: string; qty: number; rev: number };
+export type Item = { name: string; qty: number; rev: number; opciones: string[] };
 export type Venta = {
   id: string; t: number; ymd: string; hora: number; canal: Canal; neto: number; propina: number; descuento: number;
   pago: string; items: Item[]; email: string; phone: string; nombre: string;
@@ -81,6 +81,25 @@ const isDeliveryLine = (name: string, code: string) => {
 };
 
 /** Líneas de un pedido (sin extras ni líneas de delivery), con el mismo cálculo de precio que el reporte del POS. */
+/** Opciones/modificadores elegidos en una línea, como nombres (ej. ["Salmón", "Palta"]).
+ *  Soporta tres formas: strings (PosOrder espejado), objetos {value,optionName,name}
+ *  (ecommerce/checkout) y {optionName} (selectedOptions). */
+function opcionesDe(ln: Record<string, unknown>): string[] {
+  const src = Array.isArray(ln.options) && ln.options.length ? ln.options
+    : Array.isArray(ln.selectedOptions) ? ln.selectedOptions
+    : Array.isArray(ln.modifiers) ? ln.modifiers : [];
+  const out: string[] = [];
+  for (const o of src) {
+    if (typeof o === "string") { const s = o.trim(); if (s) out.push(s); }
+    else if (o && typeof o === "object") {
+      const r = o as Record<string, unknown>;
+      const s = String(r.value ?? r.optionName ?? r.name ?? r.label ?? "").trim();
+      if (s) out.push(s);
+    }
+  }
+  return out;
+}
+
 export function lineas(items: unknown): Item[] {
   if (!Array.isArray(items)) return [];
   const out: Item[] = [];
@@ -93,7 +112,7 @@ export function lineas(items: unknown): Item[] {
     let qty = Number(ln.quantity ?? ln.qty ?? 1); if (!(qty > 0)) qty = 1;
     const n = (k: string) => Number(ln[k] ?? 0) || 0;
     const rev = n("amountAfterTax") || n("netPrice") || (n("unitPriceAfterTax") || n("unitTotal") || n("unit_price") || n("unitPrice") || n("price")) * qty || n("amount") || n("total");
-    out.push({ name, qty, rev: Number.isFinite(rev) ? rev : 0 });
+    out.push({ name, qty, rev: Number.isFinite(rev) ? rev : 0, opciones: opcionesDe(ln) });
   }
   return out;
 }

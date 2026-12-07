@@ -411,6 +411,7 @@ const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 function PlatosTab({ c }: { c: Ctx }) {
   const { data, error } = useReporte(c);
   const menu = useMenuRep(c);
+  const [fMod, setFMod] = useState("");
   if (!data) return <Cargando error={error} />;
   const a = data.actual, b = data.comparar;
   const vistas = new Map((menu.data?.vistas || []).map((v) => [norm(v.name), v.vistas]));
@@ -447,6 +448,29 @@ function PlatosTab({ c }: { c: Ctx }) {
       </>)}
     </Caja>
     <p className="q-rp-nota">El margen aparece cuando cada plato tenga su receta con costo en <b>Bodega</b>. «Se piden» = de cada 100 que lo abren en el menú digital, cuántos se venden.{filas.length > 100 ? ` Se muestran los 100 primeros de ${filas.length}.` : ""}</p>
+    {(() => {
+      const mods = a.modificadores || [];
+      const f = norm(fMod);
+      const vis = f ? mods.filter((m) => norm(m.name).includes(f)) : mods;
+      return (
+        <Caja t="Modificadores más pedidos" className="q-rp-tw"
+          extra={<input className="q-rp-mf" placeholder="Buscar… (ej: salmón)" value={fMod} onChange={(e) => setFMod(e.target.value)} />}>
+          {!mods.length ? (
+            <SinDatos t="Sin modificadores en este período" txt="Los modificadores son las opciones que el cliente elige en cada plato (ej: «plaqueta de salmón», «sin cebolla»). Se cuentan desde las líneas de cada pedido." />
+          ) : !vis.length ? (
+            <SinDatos t={`Ningún modificador coincide con «${fMod}»`} txt="Prueba con otra palabra o borra el filtro." />
+          ) : (
+            <div className="q-rp-sc"><table className="q-rp-t">
+              <thead><tr><th className="fx">Modificador</th><th>Veces pedido</th></tr></thead>
+              <tbody>{vis.slice(0, 200).map((m, i) => (
+                <tr key={m.name}><td className="fx"><span className="q-rp-rk">{i + 1}</span><b>{m.name}</b></td><td>{num(Math.round(m.qty * 10) / 10)}</td></tr>
+              ))}</tbody>
+            </table></div>
+          )}
+        </Caja>
+      );
+    })()}
+    <p className="q-rp-nota">Cada opción se cuenta por la cantidad de la línea: si un pedido lleva 2 unidades de un plato con «salmón», suma 2. Incluye punto de venta y tienda online.</p>
   </>);
 }
 
@@ -541,6 +565,8 @@ export function RpStyles() {
     .q-rp-mg{display:inline-block;padding:2px 9px;border-radius:999px;background:#F5F5F4;color:var(--mute);font-weight:600;font-size:12px}
     .q-rp-sw{display:none;font-size:12px;color:var(--mute)}
     .q-rp-nota{font-size:12.5px;color:var(--ink3);margin:2px 2px 14px;line-height:1.5}
+    .q-rp-mf{padding:7px 11px;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 1px var(--pline);font-size:13px;color:var(--ink);width:min(220px,46vw)}
+    .q-rp-mf:focus{outline:none;box-shadow:inset 0 0 0 1.5px var(--amber)}
     .q-rp-sd{padding:6px 18px 4px}.q-rp-sd b{display:block;font-size:14.5px;margin-bottom:4px}.q-rp-sd p{margin:0 0 10px;color:var(--ink3);font-size:13.5px;line-height:1.5}
     .q-rp-load{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.q-rp-load i{height:84px;border-radius:12px;background:linear-gradient(90deg,#F3F1EC,#FAF9F7,#F3F1EC);background-size:200% 100%;animation:qrpl 1.2s infinite}
     @keyframes qrpl{to{background-position:-200% 0}}

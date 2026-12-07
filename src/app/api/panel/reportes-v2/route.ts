@@ -25,6 +25,7 @@ function agregar(vs: Venta[], from: string, to: string) {
   const pagos = new Map<string, { label: string; monto: number; pedidos: number }>();
   const canales = new Map<Canal, { key: Canal; label: string; ventas: number; pedidos: number }>();
   const platos = new Map<string, { name: string; qty: number; venta: number }>();
+  const modificadores = new Map<string, { name: string; qty: number }>();
   const horas = Array.from({ length: 24 }, (_, h) => ({ hora: h, ventas: 0, pedidos: 0, mesas: 0 }));
   const garz = new Map<string, { nombre: string; mesas: number; venta: number; comensales: number; propinas: number }>();
   let ventas = 0, propinas = 0, descuentos = 0, ventaMesa = 0, propinaMesa = 0, mesas = 0, comensales = 0, ventaConComensales = 0, durSum = 0, durN = 0;
@@ -35,7 +36,10 @@ function agregar(vs: Venta[], from: string, to: string) {
     const p = pagos.get(v.pago) || { label: v.pago, monto: 0, pedidos: 0 }; p.monto += v.neto; p.pedidos++; pagos.set(v.pago, p);
     const c = canales.get(v.canal) || { key: v.canal, label: CANALES.find((x) => x[0] === v.canal)![1], ventas: 0, pedidos: 0 }; c.ventas += v.neto; c.pedidos++; canales.set(v.canal, c);
     horas[v.hora].ventas += v.neto; horas[v.hora].pedidos++;
-    for (const it of v.items) { const x = platos.get(it.name) || { name: it.name, qty: 0, venta: 0 }; x.qty += it.qty; x.venta += it.rev; platos.set(it.name, x); }
+    for (const it of v.items) {
+      const x = platos.get(it.name) || { name: it.name, qty: 0, venta: 0 }; x.qty += it.qty; x.venta += it.rev; platos.set(it.name, x);
+      for (const op of it.opciones) { const m = modificadores.get(op) || { name: op, qty: 0 }; m.qty += it.qty; modificadores.set(op, m); }
+    }
     if (v.mesa) {
       mesas++; ventaMesa += v.neto; propinaMesa += v.propina; horas[v.hora].mesas++;
       if (v.mesa.covers) { comensales += v.mesa.covers; ventaConComensales += v.neto; }
@@ -61,6 +65,7 @@ function agregar(vs: Venta[], from: string, to: string) {
     pagos: [...pagos.values()].sort((a, b) => b.monto - a.monto),
     canales: [...canales.values()].sort((a, b) => b.ventas - a.ventas),
     platos: [...platos.values()].sort((a, b) => b.venta - a.venta).slice(0, 300),
+    modificadores: [...modificadores.values()].sort((a, b) => b.qty - a.qty).slice(0, 300),
     horas,
     mesa: {
       mesas, ventas: ventaMesa, comensales, porPersona: comensales ? Math.round(ventaConComensales / comensales) : null, duracion: avg(durSum, durN),
