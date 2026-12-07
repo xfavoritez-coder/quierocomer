@@ -259,6 +259,7 @@ function orderPayMethods(o: HistorialOrder): string[] {
   return s.split('+').map(x => x.trim()).filter(Boolean)
 }
 const SIN_COBRO = '__sincobro__'
+const ESTADO_OPTIONS = [{ id: 'entregado', label: 'Entregados' }, { id: 'anulado', label: 'Anulados' }]
 
 // Tiempo total (congelado) que tomó el pedido. En retiro el tiempo se detiene
 // cuando queda "listo" (el cliente lo pasa a buscar cuando quiere); en el resto,
@@ -425,25 +426,30 @@ function HistorialCard({ order, isSelected, onSelect, showBranch, sector }: { or
   return (
     <div
       style={{
-        border: `1.5px solid var(--line)`,
+        border: canceled ? '1.5px dashed #FCA5A5' : `1.5px solid var(--line)`,
         borderRadius: 14, cursor: 'pointer', overflow: 'hidden',
         boxShadow: isSelected ? '0 6px 20px rgba(0,0,0,.13), 0 2px 6px rgba(0,0,0,.07)' : 'var(--sh-1)',
         transform: isSelected ? 'translateY(-2px)' : 'none',
         fontFamily: 'var(--sans)',
         transition: 'box-shadow .15s, transform .15s',
-        opacity: canceled ? 0.8 : 1,
       }}
       onClick={onSelect}
     >
       {/* Body: nombre y monto arriba; marca, hora y lugar; etiquetas abajo a lo ancho */}
-      <div style={{ padding: '14px 16px 13px', background: 'var(--surface)', display: 'flex', flexDirection: 'column', gap: 5 }}>
+      <div style={{ padding: '14px 16px 13px', background: canceled ? '#FEF2F2' : 'var(--surface)', display: 'flex', flexDirection: 'column', gap: 5 }}>
+        {canceled && (
+          <span style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: '#B91C1C', background: '#FEE2E2', border: '1px solid #FCA5A5', borderRadius: 20, padding: '3px 9px', marginBottom: 2 }}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>
+            Anulado
+          </span>
+        )}
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
-          <div style={{ minWidth: 0, flex: 1, fontWeight: 700, fontSize: 16, color: 'var(--ink)', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div style={{ minWidth: 0, flex: 1, fontWeight: 700, fontSize: 16, color: canceled ? '#991B1B' : 'var(--ink)', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: canceled ? 'line-through' : 'none', textDecorationColor: '#DC2626' }}>
             {(order.orderReference || order.dailyNumber != null) && <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, color: 'var(--ink-3)', marginRight: 7 }}>#{order.orderReference ?? order.dailyNumber}</span>}
             {displayName(order.customerName || 'Cliente')}
             {qty > 0 && <span style={{ fontWeight: 400, fontSize: 13, color: 'var(--ink-3)', marginLeft: 7 }}>{qty} ítem{qty !== 1 ? 's' : ''}</span>}
           </div>
-          <span style={{ flexShrink: 0, fontFamily: 'var(--mono)', fontWeight: 800, fontSize: 18, color: canceled ? 'var(--ink-3)' : 'var(--ink)', textDecoration: canceled ? 'line-through' : 'none' }}>
+          <span style={{ flexShrink: 0, fontFamily: 'var(--mono)', fontWeight: 800, fontSize: 18, color: canceled ? '#B91C1C' : 'var(--ink)', textDecoration: canceled ? 'line-through' : 'none', textDecorationThickness: canceled ? 2 : undefined }}>
             {clp(order.totalAmount)}
           </span>
         </div>
@@ -460,20 +466,20 @@ function HistorialCard({ order, isSelected, onSelect, showBranch, sector }: { or
         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 3 }}>
           {(() => { const s = sourceTag(order); return <span style={chip(s.color)}>{s.label}</span> })()}
           <span style={chip(typeColor)}>{typeLabel}</span>
-          <span style={chip(paid ? '#16a34a' : '#f59e0b')}>{paid ? (payMethod ? `Pagado · ${payMethod}` : 'Pagado') : 'Sin cobro'}</span>
+          {!canceled && <span style={chip(paid ? '#16a34a' : '#f59e0b')}>{paid ? (payMethod ? `Pagado · ${payMethod}` : 'Pagado') : 'Sin cobro'}</span>}
         </div>
       </div>
 
       {/* Footer neutral */}
       <div style={{
         padding: '11px 18px',
-        background: 'var(--sunk)',
-        borderTop: '1px solid var(--line)',
+        background: canceled ? '#FEE2E2' : 'var(--sunk)',
+        borderTop: canceled ? '1px solid #FCA5A5' : '1px solid var(--line)',
         display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
       }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--ink-3)', flexShrink: 0 }} />
-          <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--ink-3)' }}>{statusLabel}</span>
+          <span style={{ width: 7, height: 7, borderRadius: '50%', background: canceled ? '#DC2626' : 'var(--ink-3)', flexShrink: 0 }} />
+          <span style={{ fontWeight: canceled ? 800 : 600, fontSize: 13, color: canceled ? '#B91C1C' : 'var(--ink-3)' }}>{statusLabel}</span>
         </span>
         {frozenMs != null && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'var(--mono)', fontWeight: 700, fontSize: 12.5, color: 'var(--ink-3)' }} title="Tiempo total del pedido">
@@ -501,6 +507,7 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
   const [payFilter, setPayFilter] = useState('all')
   const [query, setQuery] = useState('')
   const [sectorFilter, setSectorFilter] = useState('all')
+  const [estadoFilter, setEstadoFilter] = useState('all')
   const [mapaSectores, setMapaSectores] = useState<Map<string, string>>(new Map())
 
   // Opciones de método de pago presentes en el rango actual (+ "Sin cobro" si aplica).
@@ -543,6 +550,7 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
 
   const filteredOrders = useMemo(() => orders.filter(o => {
     if (!orderMatchesQuery(o, query)) return false
+    if (estadoFilter !== 'all' && (o.posStatus === 'canceled' ? 'anulado' : 'entregado') !== estadoFilter) return false
     if (sectorFilter !== 'all') {
       if (orderTypeKey(o) !== 'dinein') return false
       if ((sectorDeOrden(o, mapaSectores) ?? SIN_SECTOR) !== sectorFilter) return false
@@ -555,10 +563,10 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
       else if (!(paid && methods.includes(payFilter))) return false
     }
     return true
-  }), [orders, typeFilter, payFilter, query, sectorFilter, mapaSectores])
+  }), [orders, typeFilter, payFilter, query, sectorFilter, estadoFilter, mapaSectores])
 
-  const filtersActive = typeFilter !== 'all' || payFilter !== 'all' || sectorFilter !== 'all' || query.trim() !== ''
-  const clearFilters = () => { setTypeFilter('all'); setPayFilter('all'); setSectorFilter('all'); setQuery(''); setSelected(null) }
+  const filtersActive = typeFilter !== 'all' || payFilter !== 'all' || sectorFilter !== 'all' || estadoFilter !== 'all' || query.trim() !== ''
+  const clearFilters = () => { setTypeFilter('all'); setPayFilter('all'); setSectorFilter('all'); setEstadoFilter('all'); setQuery(''); setSelected(null) }
 
   // Branches to fetch: all branches when multi-mode, otherwise just the single restaurantId
   const branches: BranchInfo[] = allBranches && allBranches.length > 1
@@ -663,6 +671,11 @@ export default function PosHistorialPanel({ restaurantId, title, allBranches, on
             icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>}
             value={payFilter} options={payOptions}
             onChange={v => { setPayFilter(v); setSelected(null) }} allLabel="Todo pago"
+          />
+          <FilterPill
+            icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>}
+            value={estadoFilter} options={ESTADO_OPTIONS}
+            onChange={v => { setEstadoFilter(v); setSelected(null) }} allLabel="Todo estado"
           />
           {haySectores && (
             <FilterPill
