@@ -111,6 +111,7 @@ type DetailTab = "general" | "pilares" | "credenciales" | "marca" | "avanzado";
 // Da de alta el RUT del local en SharkPOS (una llamada → su propia API key,
 // guardada cifrada en el servidor) y habilita la emisión de boletas al cobrar.
 const SK = "#a78bfa";
+const SK_TEXT = "#6D28D9"; // púrpura oscuro para TEXTO sobre fondo claro (SK es muy claro para leer)
 // Regiones de Chile con el nombre oficial (lo que espera SharkPOS en location_region;
 // su ejemplo es "Región Metropolitana de Santiago").
 const REGIONES_CHILE = [
@@ -311,9 +312,9 @@ function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: 
         <button onClick={() => setOpen((o) => !o)} style={{ flex: 1, display: "flex", alignItems: "center", gap: 10, background: "none", border: "none", cursor: "pointer", textAlign: "left", minWidth: 0, padding: 0 }}>
           <span style={{ fontSize: "0.7rem", color: "var(--adm-text3)", transform: open ? "rotate(90deg)" : "none", transition: "transform 0.15s", flexShrink: 0 }}>▶</span>
           <span style={{ minWidth: 0 }}>
-            <span style={{ display: "block", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: active ? SK : "var(--adm-text)" }}>
+            <span style={{ display: "block", fontFamily: F, fontSize: "0.82rem", fontWeight: 600, color: active ? SK_TEXT : "var(--adm-text)" }}>
               🧾 Boletas SII (SharkPOS)
-              <span style={{ fontSize: "0.62rem", fontWeight: 700, color: SK, background: "rgba(167,139,250,0.18)", padding: "1px 6px", borderRadius: 999, marginLeft: 6 }}>{isProd ? "PROD" : "SANDBOX"}</span>
+              <span style={{ fontSize: "0.62rem", fontWeight: 700, color: SK_TEXT, background: "rgba(167,139,250,0.14)", padding: "1px 6px", borderRadius: 999, marginLeft: 6 }}>{isProd ? "PROD" : "SANDBOX"}</span>
             </span>
             <span style={{ display: "block", fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>
               {registered
@@ -336,7 +337,7 @@ function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: 
       {open && (<>
       {usesToteat && (
         <div style={{ margin: "8px 0 0" }}>
-          <p style={{ fontFamily: F, fontSize: "0.66rem", color: "#f59e0b", margin: 0 }}>⚠️ Este local usa Toteat; su fiscal va por ahí. No se emitirán boletas por SharkPOS aunque esté habilitado.</p>
+          <p style={{ fontFamily: F, fontSize: "0.66rem", color: "#B45309", margin: 0 }}>⚠️ Este local usa Toteat; su fiscal va por ahí. No se emitirán boletas por SharkPOS aunque esté habilitado.</p>
           <button onClick={cortarToteat} disabled={busy} style={{ marginTop: 8, padding: "7px 12px", borderRadius: 8, border: "1px solid rgba(239,68,68,0.4)", background: "transparent", color: "#ef4444", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: busy ? "wait" : "pointer", opacity: busy ? 0.6 : 1 }}>
             {busy ? "Cortando…" : "Cortar Toteat (desvincular fiscal)"}
           </button>
@@ -353,7 +354,7 @@ function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: 
         if (platformReady === false) {
           return (
             <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "10px 0 0" }}>
-              Falta <code style={{ color: SK }}>SHARKPOS_PLATFORM_KEY</code> en el servidor para dar de alta RUT. {enabled ? "Este local emite con la llave global (piloto)." : ""}
+              Falta <code style={{ color: SK_TEXT }}>SHARKPOS_PLATFORM_KEY</code> en el servidor para dar de alta RUT. {enabled ? "Este local emite con la llave global (piloto)." : ""}
             </p>
           );
         }
@@ -375,7 +376,7 @@ function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: 
         // Producción: formulario SII completo + certificado.
         return (
           <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
-            <p style={{ fontFamily: F, fontSize: "0.64rem", color: "#f59e0b", margin: 0 }}>⚠️ Alta REAL ante el SII. El certificado .pfx y su clave viajan a SharkPOS; no se guardan en QuieroComer.</p>
+            <p style={{ fontFamily: F, fontSize: "0.64rem", color: "#B45309", margin: 0 }}>⚠️ Alta REAL ante el SII. El certificado .pfx y su clave viajan a SharkPOS; no se guardan en QuieroComer.</p>
             <input value={rut} onChange={(e) => setRut(e.target.value)} placeholder="RUT de la empresa (ej. 76.543.210-K)" disabled={disabled} style={inp} />
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
               <input value={pf.businessName || ""} onChange={(e) => setF("businessName", e.target.value)} placeholder="Razón social" disabled={disabled} style={inp} />
@@ -406,7 +407,7 @@ function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: 
             <p style={{ fontFamily: F, fontSize: "0.62rem", color: "var(--adm-text3)", margin: "-2px 0 0" }}>Es la contraseña del archivo del certificado digital, no la Clave Tributaria del SII (esa no se necesita).</p>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <button type="button" onClick={leerCertificado} disabled={disabled || !cert || !(pf.certificatePassword || "").trim() || certReading}
-                style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid rgba(96,165,250,0.4)", background: "rgba(96,165,250,0.08)", color: "#60a5fa", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: (disabled || !cert || certReading) ? "default" : "pointer", opacity: (!cert || !(pf.certificatePassword || "").trim()) ? 0.5 : 1 }}>
+                style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid rgba(37,99,235,0.4)", background: "rgba(37,99,235,0.08)", color: "#2563EB", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: (disabled || !cert || certReading) ? "default" : "pointer", opacity: (!cert || !(pf.certificatePassword || "").trim()) ? 0.5 : 1 }}>
                 {certReading ? "Leyendo…" : "🔎 Leer datos del certificado"}
               </button>
               <span style={{ fontFamily: F, fontSize: "0.62rem", color: "var(--adm-text3)" }}>Rellena firmante y RUT desde el .pfx (local, no se sube).</span>
@@ -612,6 +613,11 @@ export default function AdminLocales() {
   if (selected) return (
     <div className="q" style={{ ...ADM_LIGHT, maxWidth: 1200, margin: "0 auto" }}>
       <V2Styles />
+      <style>{`
+        .q input::placeholder, .q textarea::placeholder { color: #8A857C; opacity: 1; }
+        .q input:disabled, .q textarea:disabled, .q select:disabled { -webkit-text-fill-color: #52504A; color: #52504A; opacity: 1; background: #F3F1EC; }
+        .q input:disabled::placeholder, .q textarea:disabled::placeholder { -webkit-text-fill-color: #8A857C; }
+      `}</style>
       <Btn kind="link" onClick={() => setSelected(null)} style={{ marginBottom: 12, paddingLeft: 0 }}>← Volver a locales</Btn>
 
       <div className="q-hd" style={{ alignItems: "center" }}>
@@ -837,6 +843,7 @@ export default function AdminLocales() {
         {/* ═══ TAB: AVANZADO ═══ */}
         {detailTab === "avanzado" && (<>
           {isSuper && <WalletSection restaurantId={selected.id} />}
+          <DeliveryZonesSection restaurant={selected} onUpdate={(patch) => { const u = { ...selected, ...patch }; setSelected(u); setRestaurants((prev) => prev.map((x) => x.id === selected.id ? u : x)); }} />
           <Box className="pad" title="Acciones">
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               {!selected.ownerId && !selected.billingExempt && (
@@ -1421,9 +1428,6 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
   const [twFrom, setTwFrom] = useState("");
   const [twMsgSid, setTwMsgSid] = useState("");
   const [twContentSid, setTwContentSid] = useState("");
-  // Zonas de reparto (exportar/importar entre locales)
-  const [zonesText, setZonesText] = useState("");
-  const [zonesCopied, setZonesCopied] = useState(false);
   // POS destino (a qué POS se envían los pedidos)
   const [posProvider, setPosProvider] = useState("none");
   const [posApiUrl, setPosApiUrl] = useState("");
@@ -1507,8 +1511,6 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
     setWaEnabled(c.whatsapp?.enabled === true); setWaPhoneNumberId(c.whatsapp?.phoneNumberId || ""); setWaWabaId(c.whatsapp?.wabaId || ""); setWaToken(c.whatsapp?.accessToken || ""); setWaDisplayPhone(c.whatsapp?.displayPhone || "");
     setUeEnabled(c.ubereats?.enabled === true); setUeStoreId(c.ubereats?.storeId || ""); setUeAutoAccept(c.ubereats?.autoAccept !== false);
     setShowToken(c.showWebpayToken === true);
-    setZonesText(JSON.stringify({ deliveryZones: restaurant.ecommerceDeliveryZones ?? [], deliveryConfig: restaurant.ecommerceDeliveryConfig ?? null }, null, 2));
-    setZonesCopied(false);
     setMsg(null);
   }, [restaurant.id]);
 
@@ -1538,27 +1540,12 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
       ubereats: { enabled: ueEnabled, storeId: ueStoreId.trim() || undefined, autoAccept: ueAutoAccept },
       showWebpayToken: showToken,
     };
-    // Zonas de reparto: si el textarea trae JSON válido, se guardan junto con las credenciales.
     const bodyOut: Record<string, unknown> = { ecommerceConfig: next };
-    let zonesPatch: { ecommerceDeliveryZones?: unknown; ecommerceDeliveryConfig?: unknown } | null = null;
-    if (zonesText.trim()) {
-      try {
-        const parsed = JSON.parse(zonesText);
-        if (parsed && typeof parsed === "object" && ("deliveryZones" in parsed || "deliveryConfig" in parsed)) {
-          zonesPatch = { ecommerceDeliveryZones: parsed.deliveryZones ?? [], ecommerceDeliveryConfig: parsed.deliveryConfig ?? null };
-          Object.assign(bodyOut, zonesPatch);
-        } else {
-          setMsg({ type: "err", text: "El JSON de zonas no tiene el formato esperado (deliveryZones / deliveryConfig)." }); setBusy(false); return;
-        }
-      } catch {
-        setMsg({ type: "err", text: "El JSON de zonas de reparto no es válido." }); setBusy(false); return;
-      }
-    }
     try {
       const res = await fetch(`/api/admin/locales/${restaurant.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bodyOut) });
       const data = await res.json();
       if (!res.ok) { setMsg({ type: "err", text: data.error || "Error al guardar" }); setBusy(false); return; }
-      onUpdate({ ecommerceConfig: next, ...(zonesPatch || {}) });
+      onUpdate({ ecommerceConfig: next });
       setMsg({ type: "ok", text: "Credenciales y zonas guardadas" });
     } catch { setMsg({ type: "err", text: "Error de conexión" }); }
     setBusy(false);
@@ -1661,24 +1648,6 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
             </p>
           </IntegrationGroup>
 
-          {/* Zonas de reparto — exportar/importar entre locales */}
-          <div style={{ padding: "12px 14px", background: "rgba(255,255,255,0.02)", border: "1px solid var(--adm-card-border)", borderRadius: 10 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 8 }}>
-              <div>
-                <p style={{ fontFamily: F, fontSize: "0.8rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>Zonas de reparto</p>
-                <p style={{ fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", margin: "2px 0 0" }}>Incluye zonas por comuna + polígono de reparto y zonas excluidas. Copia y pega entre locales.</p>
-              </div>
-              <button type="button" onClick={() => { navigator.clipboard?.writeText(zonesText).then(() => { setZonesCopied(true); setTimeout(() => setZonesCopied(false), 1500); }).catch(() => {}); }}
-                style={{ flexShrink: 0, padding: "7px 12px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: zonesCopied ? "rgba(74,222,128,0.12)" : "var(--adm-card)", color: zonesCopied ? "#4ade80" : "var(--adm-text2)", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}>
-                {zonesCopied ? "✓ Copiado" : "Copiar"}
-              </button>
-            </div>
-            <textarea value={zonesText} onChange={(e) => setZonesText(e.target.value)} spellCheck={false} rows={6}
-              placeholder='{"deliveryZones":[...],"deliveryConfig":{...}}'
-              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text2)", fontFamily: "monospace", fontSize: "0.72rem", lineHeight: 1.4, outline: "none", resize: "vertical" }} />
-            <p style={{ fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", margin: "6px 0 0" }}>Para importar en otro local: pega aquí el JSON y presiona “Guardar cambios”.</p>
-          </div>
-
           <IntegrationGroup title="deliveryhandroll" sub="Sincroniza estado + ubicación del repartidor en vivo desde deliveryhandroll.cl" ok={dhEnabled && !!dhVendor.trim()}>
             <EnvSelect label="Sincronización de estado" value={dhEnabled ? "on" : "off"} onChange={(v) => setDhEnabled(v === "on")} options={[{ value: "off", label: "Desactivada" }, { value: "on", label: "Activada" }]} />
             {dhEnabled && <Input label="Vendor name" value={dhVendor} onChange={setDhVendor} placeholder="Haruna (se consulta como QC-Haruna)" />}
@@ -1717,7 +1686,7 @@ function EcommerceSection({ restaurant, onUpdate }: { restaurant: Restaurant; on
               {ueStoreId.trim() && (
                 <div style={{ display: "flex", gap: 8, marginTop: 2 }}>
                   <button onClick={() => setUberStoreStatus("ONLINE")} disabled={ueSyncing} style={{ padding: "8px 14px", background: "transparent", color: "#22c55e", border: "1px solid #22c55e", borderRadius: 8, fontFamily: F, fontSize: "0.76rem", fontWeight: 700, cursor: ueSyncing ? "wait" : "pointer", opacity: ueSyncing ? 0.6 : 1 }}>Tienda Online</button>
-                  <button onClick={() => setUberStoreStatus("PAUSED")} disabled={ueSyncing} style={{ padding: "8px 14px", background: "transparent", color: "#f59e0b", border: "1px solid #f59e0b", borderRadius: 8, fontFamily: F, fontSize: "0.76rem", fontWeight: 700, cursor: ueSyncing ? "wait" : "pointer", opacity: ueSyncing ? 0.6 : 1 }}>Pausar tienda</button>
+                  <button onClick={() => setUberStoreStatus("PAUSED")} disabled={ueSyncing} style={{ padding: "8px 14px", background: "transparent", color: "#B45309", border: "1px solid #f59e0b", borderRadius: 8, fontFamily: F, fontSize: "0.76rem", fontWeight: 700, cursor: ueSyncing ? "wait" : "pointer", opacity: ueSyncing ? 0.6 : 1 }}>Pausar tienda</button>
                 </div>
               )}
               <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "2px 0 0" }}>Sube la carta actual del local a Uber Eats (categorías, platos y precios). Pausar/reactivar requiere el scope de producción. Guarda primero el Store ID.</p>
@@ -1965,9 +1934,9 @@ function PosFeaturesSection({ restaurantId }: { restaurantId: string }) {
           {rows.map(({ key, title, desc }) => {
             const on = feat[key];
             return (
-              <div key={key} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "10px 12px", background: on ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)", border: `1px solid ${on ? "rgba(59,130,246,0.3)" : "var(--adm-card-border)"}`, borderRadius: 10 }}>
+              <div key={key} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "10px 12px", background: on ? "#EFF4FF" : "#ffffff", border: `1px solid ${on ? "#C7DBFB" : "var(--adm-card-border)"}`, borderRadius: 10 }}>
                 <div style={{ flex: 1 }}>
-                  <p style={{ fontFamily: F, fontSize: "0.8rem", fontWeight: 600, color: on ? "#cfe0ff" : "var(--adm-text3)", margin: 0 }}>{title}</p>
+                  <p style={{ fontFamily: F, fontSize: "0.8rem", fontWeight: 700, color: on ? "#1D4ED8" : "var(--adm-text2)", margin: 0 }}>{title}</p>
                   <p style={{ fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>{desc}</p>
                 </div>
                 <button
@@ -1987,6 +1956,55 @@ function PosFeaturesSection({ restaurantId }: { restaurantId: string }) {
 }
 
 // Saldo para delivery de un local (superadmin): ver saldo, recargar y ver movimientos.
+// Zonas de reparto (exportar/importar entre locales). Guarda ecommerceDeliveryZones/Config.
+function DeliveryZonesSection({ restaurant, onUpdate }: { restaurant: Restaurant; onUpdate: (patch: Partial<Restaurant>) => void }) {
+  const toText = () => JSON.stringify({ deliveryZones: restaurant.ecommerceDeliveryZones ?? [], deliveryConfig: restaurant.ecommerceDeliveryConfig ?? null }, null, 2);
+  const [text, setText] = useState(toText());
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  useEffect(() => { setText(toText()); setMsg(null); setCopied(false); /* eslint-disable-next-line */ }, [restaurant.id]);
+
+  const save = async () => {
+    let patch: { ecommerceDeliveryZones: unknown; ecommerceDeliveryConfig: unknown };
+    try {
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== "object" || !("deliveryZones" in parsed || "deliveryConfig" in parsed)) {
+        setMsg({ type: "err", text: "El JSON no tiene el formato esperado (deliveryZones / deliveryConfig)." }); return;
+      }
+      patch = { ecommerceDeliveryZones: parsed.deliveryZones ?? [], ecommerceDeliveryConfig: parsed.deliveryConfig ?? null };
+    } catch { setMsg({ type: "err", text: "El JSON de zonas de reparto no es válido." }); return; }
+    setBusy(true); setMsg(null);
+    try {
+      const res = await fetch(`/api/admin/locales/${restaurant.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setMsg({ type: "err", text: data.error || "Error al guardar" }); }
+      else { onUpdate(patch as Partial<Restaurant>); setMsg({ type: "ok", text: "Zonas guardadas" }); }
+    } catch { setMsg({ type: "err", text: "Error de red" }); }
+    setBusy(false);
+  };
+
+  return (
+    <Box className="pad" title="Zonas de reparto">
+      <p style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "0 0 10px", lineHeight: 1.4 }}>Incluye zonas por comuna + polígono de reparto y zonas excluidas. Copia y pega entre locales.</p>
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+        <button type="button" onClick={() => { navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }}
+          style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: copied ? "rgba(74,222,128,0.12)" : "var(--adm-card)", color: copied ? "#15803D" : "var(--adm-text2)", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, cursor: "pointer" }}>
+          {copied ? "✓ Copiado" : "Copiar"}
+        </button>
+      </div>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} rows={8}
+        placeholder='{"deliveryZones":[...],"deliveryConfig":{...}}'
+        style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text2)", fontFamily: "monospace", fontSize: "0.72rem", lineHeight: 1.4, outline: "none", resize: "vertical" }} />
+      <p style={{ fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", margin: "6px 0 0" }}>Para importar en otro local: pega aquí el JSON y presiona “Guardar zonas”.</p>
+      {msg && <p style={{ fontFamily: F, fontSize: "0.74rem", margin: "8px 0 0", color: msg.type === "ok" ? "#15803D" : "#ef4444" }}>{msg.type === "ok" ? "✓ " : "✗ "}{msg.text}</p>}
+      <div style={{ marginTop: 10 }}>
+        <Btn kind="pri" onClick={save} disabled={busy}>{busy ? "Guardando…" : "Guardar zonas"}</Btn>
+      </div>
+    </Box>
+  );
+}
+
 function WalletSection({ restaurantId }: { restaurantId: string }) {
   const [balance, setBalance] = useState<number | null>(null);
   const [txns, setTxns] = useState<{ id: string; amount: number; type: string; description: string | null; balanceAfter: number; createdAt: string }[]>([]);
