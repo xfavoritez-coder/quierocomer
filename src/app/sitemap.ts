@@ -99,6 +99,7 @@ const buildMainSitemap = unstable_cache(async (): Promise<MetadataRoute.Sitemap>
     { url: `${BASE}/gestion`, changeFrequency: 'monthly', priority: 0.8, lastModified: now },
     { url: `${BASE}/inventario`, changeFrequency: 'monthly', priority: 0.8, lastModified: now },
     { url: `${BASE}/finanzas`, changeFrequency: 'monthly', priority: 0.8, lastModified: now },
+    { url: `${BASE}/cadenas`, changeFrequency: 'monthly', priority: 0.8, lastModified: now },
     { url: `${BASE}/app-propia`, changeFrequency: 'monthly', priority: 0.8, lastModified: now },
     { url: `${BASE}/subircarta`, changeFrequency: 'monthly', priority: 0.7, lastModified: now },
     { url: `${BASE}/planes`, changeFrequency: 'monthly', priority: 0.7, lastModified: now },

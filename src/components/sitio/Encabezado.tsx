@@ -43,7 +43,7 @@ export default function Encabezado() {
           <button className={`nav-dd${mega ? " on" : ""}`} aria-expanded={mega} aria-controls="mega" onClick={() => (Date.now() - hover.current < 500 ? setMega(true) : setMega((v) => !v))} onMouseEnter={abrir} onMouseLeave={cerrarLuego}>
             Productos<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
-          <Link href="/#sucursales" onClick={cerrar}>Para cadenas</Link>
+          <Link href="/cadenas" onClick={cerrar}>Para cadenas</Link>
           <Link href="/precios" className={path === "/precios" ? "on" : ""} onClick={cerrar}>Precios</Link>
         </nav>
         <Link className="in" href="/entrar">Entrar</Link>
@@ -79,7 +79,7 @@ export default function Encabezado() {
             </Link>
           ))}
           <div className="grp">QuieroComer</div>
-          <Link className="lk" href="/#sucursales" onClick={cerrar}>Para cadenas y franquicias</Link>
+          <Link className="lk" href="/cadenas" onClick={cerrar}>Para cadenas y franquicias</Link>
           <Link className="lk" href="/precios" onClick={cerrar}>Precios</Link>
           <Link className="lk" href="/entrar">Entrar a mi panel</Link>
           <a className="lk" href={WHATSAPP_URL} target="_blank" rel="noopener">Escríbenos por WhatsApp</a>
