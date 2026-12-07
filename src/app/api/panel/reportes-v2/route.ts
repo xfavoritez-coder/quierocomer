@@ -25,7 +25,7 @@ function agregar(vs: Venta[], from: string, to: string) {
   const pagos = new Map<string, { label: string; monto: number; pedidos: number }>();
   const canales = new Map<Canal, { key: Canal; label: string; ventas: number; pedidos: number }>();
   const platos = new Map<string, { name: string; qty: number; venta: number }>();
-  const modificadores = new Map<string, { name: string; qty: number }>();
+  const modificadores = new Map<string, { name: string; grupo: string; qty: number }>();
   const horas = Array.from({ length: 24 }, (_, h) => ({ hora: h, ventas: 0, pedidos: 0, mesas: 0 }));
   const garz = new Map<string, { nombre: string; mesas: number; venta: number; comensales: number; propinas: number }>();
   let ventas = 0, propinas = 0, descuentos = 0, ventaMesa = 0, propinaMesa = 0, mesas = 0, comensales = 0, ventaConComensales = 0, durSum = 0, durN = 0;
@@ -38,7 +38,7 @@ function agregar(vs: Venta[], from: string, to: string) {
     horas[v.hora].ventas += v.neto; horas[v.hora].pedidos++;
     for (const it of v.items) {
       const x = platos.get(it.name) || { name: it.name, qty: 0, venta: 0 }; x.qty += it.qty; x.venta += it.rev; platos.set(it.name, x);
-      for (const op of it.opciones) { const m = modificadores.get(op) || { name: op, qty: 0 }; m.qty += it.qty; modificadores.set(op, m); }
+      for (const op of it.opciones) { const k = op.g + "\u0000" + op.v; const m = modificadores.get(k) || { name: op.v, grupo: op.g, qty: 0 }; m.qty += it.qty; modificadores.set(k, m); }
     }
     if (v.mesa) {
       mesas++; ventaMesa += v.neto; propinaMesa += v.propina; horas[v.hora].mesas++;

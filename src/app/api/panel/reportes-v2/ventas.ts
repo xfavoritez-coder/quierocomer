@@ -28,7 +28,10 @@ export const CANALES: [Canal, string][] = [
   ["apps", "Uber Eats y PedidosYa"],
 ];
 
-export type Item = { name: string; qty: number; rev: number; opciones: string[] };
+/** Opción elegida en una línea: `v` = valor (ej. "Salmón"), `g` = grupo del modificador
+ *  (ej. "Envolturas Special"). El mismo valor en grupos distintos NO es lo mismo. */
+export type Opcion = { v: string; g: string };
+export type Item = { name: string; qty: number; rev: number; opciones: Opcion[] };
 export type Venta = {
   id: string; t: number; ymd: string; hora: number; canal: Canal; neto: number; propina: number; descuento: number;
   pago: string; items: Item[]; email: string; phone: string; nombre: string;
@@ -81,20 +84,21 @@ const isDeliveryLine = (name: string, code: string) => {
 };
 
 /** Líneas de un pedido (sin extras ni líneas de delivery), con el mismo cálculo de precio que el reporte del POS. */
-/** Opciones/modificadores elegidos en una línea, como nombres (ej. ["Salmón", "Palta"]).
- *  Soporta tres formas: strings (PosOrder espejado), objetos {value,optionName,name}
- *  (ecommerce/checkout) y {optionName} (selectedOptions). */
-function opcionesDe(ln: Record<string, unknown>): string[] {
+/** Opciones/modificadores elegidos en una línea, con su grupo (ej. {v:"Salmón", g:"Envolturas Special"}).
+ *  Soporta tres formas: strings (sin grupo; PosOrder espejado/legacy), objetos
+ *  {value,group_name,...} (carta del POS y ecommerce/checkout) y {optionName} (selectedOptions). */
+function opcionesDe(ln: Record<string, unknown>): Opcion[] {
   const src = Array.isArray(ln.options) && ln.options.length ? ln.options
     : Array.isArray(ln.selectedOptions) ? ln.selectedOptions
     : Array.isArray(ln.modifiers) ? ln.modifiers : [];
-  const out: string[] = [];
+  const out: Opcion[] = [];
   for (const o of src) {
-    if (typeof o === "string") { const s = o.trim(); if (s) out.push(s); }
+    if (typeof o === "string") { const s = o.trim(); if (s) out.push({ v: s, g: "" }); }
     else if (o && typeof o === "object") {
       const r = o as Record<string, unknown>;
-      const s = String(r.value ?? r.optionName ?? r.name ?? r.label ?? "").trim();
-      if (s) out.push(s);
+      const v = String(r.value ?? r.optionName ?? r.name ?? r.label ?? "").trim();
+      const g = String(r.group_name ?? r.groupName ?? r.grupo ?? "").trim();
+      if (v) out.push({ v, g });
     }
   }
   return out;

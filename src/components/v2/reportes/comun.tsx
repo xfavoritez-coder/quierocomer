@@ -12,7 +12,7 @@ export type Agg = {
   dias: Dia[]; pagos: { label: string; monto: number; pedidos: number }[];
   canales: { key: Canal; label: string; ventas: number; pedidos: number }[];
   platos: { name: string; qty: number; venta: number }[];
-  modificadores: { name: string; qty: number }[];
+  modificadores: { name: string; grupo: string; qty: number }[];
   horas: { hora: number; ventas: number; pedidos: number; mesas: number }[];
   mesa: { mesas: number; ventas: number; comensales: number; porPersona: number | null; duracion: number | null; garzones: { nombre: string; mesas: number; venta: number; comensales: number; propinas: number }[] };
   delivery: { n: number; prom: number | null; prep: number | null; transito: number | null; dentro45: number | null; dias: { ymd: string; n: number; prom: number | null; prep: number | null; transito: number | null }[] };
