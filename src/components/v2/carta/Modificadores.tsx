@@ -249,7 +249,7 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
       </div>
 
       <div className="q-sec"><h4>Opciones</h4>
-        <div className="mo-oh"><span /><span>Nombre</span><span>Precio extra</span><span>Hay</span><span /></div>
+        <div className="mo-oh"><span /><span>Nombre</span><span>Precio extra</span><span>Estado</span><span /></div>
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDrag}>
           <SortableContext items={g.opts.map((o) => o.key)} strategy={verticalListSortingStrategy}>
             {g.opts.map((o) => <Arrastrable key={o.key} id={o.key}>{(asa) => (
@@ -257,13 +257,13 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
                 <span className="mc-asa" {...asa} aria-label="Arrastrar para ordenar"><GripVertical /></span>
                 <input className="mo-in" value={o.name} placeholder="Ej: Tofu" onChange={(e) => setO(o.key, { name: e.target.value })} />
                 <span className="mo-pr"><i>+$</i><input inputMode="numeric" value={o.precio ? Number(precioN(o.precio)).toLocaleString("es-CL") : ""} placeholder="0" onChange={(e) => setO(o.key, { precio: e.target.value.replace(/[^\d-]/g, "") })} /></span>
-                <button type="button" role="switch" aria-checked={o.hay} aria-label={`Hay ${o.name}`} className={`q-swb${o.hay ? " on" : ""}`} onClick={() => setO(o.key, { hay: !o.hay })} />
+                <button type="button" aria-pressed={!o.hay} title={o.hay ? "Toca para marcarla agotada" : "Toca para volver a ofrecerla"} className={`mo-est${o.hay ? "" : " ago"}`} onClick={() => setO(o.key, { hay: !o.hay })}><i />{o.hay ? "Disponible" : "Agotada"}</button>
                 <button type="button" className="mo-x" aria-label={`Quitar ${o.name}`} onClick={() => setG({ opts: g.opts.filter((y) => y.key !== o.key) })}><X /></button>
               </div>)}</Arrastrable>)}
           </SortableContext>
         </DndContext>
         <div className="mc-row" style={{ marginTop: 10 }}><Btn onClick={() => setG({ opts: [...g.opts, { key: k(), name: "", precio: "", hay: true, toteat: null }] })}><Plus />Agregar opción</Btn></div>
-        <small className="q-hint">Si se acaba una opción, apágala: no se borra y vuelves a prenderla cuando llegue.</small>
+        <small className="q-hint">Si se acaba una opción, toca «Disponible» para dejarla «Agotada»: no se borra y la vuelves a activar cuando llegue.</small>
       </div>
 
       <div className="q-sec"><h4>Así lo ve el cliente</h4>
@@ -384,7 +384,10 @@ function Estilos() {
     .mo-qs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
     .q .mo-qs button{padding:6px 12px;border-radius:999px;border:1px solid var(--pline);font-size:13px;font-weight:600;color:var(--ink2);background:#fff}
     .q .mo-qs button.is-on{background:#F1EFEA;border-color:#D6D3CD;color:var(--ink)}
-    .mo-oh,.mo-or{display:grid;grid-template-columns:18px 1fr 112px 40px 22px;gap:8px;align-items:center}
+    .mo-oh,.mo-or{display:grid;grid-template-columns:18px 1fr 112px 104px 22px;gap:8px;align-items:center}
+    .mo-est{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 10px;border-radius:999px;border:0;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;background:#ECFDF3;color:#15803D;box-shadow:inset 0 0 0 1px #BBF7D0;white-space:nowrap}
+    .mo-est i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+    .mo-est.ago{background:#FEF2F2;color:#B91C1C;box-shadow:inset 0 0 0 1px #FECACA}
     .mo-oh{font-size:12px;font-weight:600;color:var(--ink3);margin-bottom:6px}.mo-oh span:nth-child(3){text-align:right}
     .mo-or{margin-bottom:8px;background:#fff}
     .q .mo-in{width:100%;font:inherit;font-size:14.5px;padding:10px 12px;border:1px solid var(--pline);border-radius:10px;background:#fff;color:var(--ink);outline:none;min-width:0}
@@ -409,6 +412,6 @@ function Estilos() {
     .mo-ti input{width:17px;height:17px;accent-color:#FEAC01;flex:none}
     .mo-ti span{flex:1;min-width:0;display:flex;flex-direction:column}.mo-ti small{color:var(--ink3);font-size:12.5px}
     .mo-ti em{font-style:normal;font:600 12.5px var(--mono);color:var(--ink2)}
-    @media(max-width:760px){.mo-grid{grid-template-columns:1fr}.mo-oh,.mo-or{grid-template-columns:16px 1fr 96px 40px 20px;gap:6px}}
+    @media(max-width:760px){.mo-grid{grid-template-columns:1fr}.mo-oh,.mo-or{grid-template-columns:16px 1fr 84px 96px 20px;gap:6px}}
   `}</style>;
 }
