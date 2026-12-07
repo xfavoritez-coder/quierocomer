@@ -311,7 +311,7 @@ export default function InicioV2() {
             { label: "Mesas atendidas", value: 31, d: <em className="q-kd">hoy</em>, c: "#8b5cf6" },
           ]} />
           <div className="q-i2">
-            <Box title="Ventas por canal"><Bars rows={[["Mesas", 742000], ["Tienda online", 318500], ["Pedidos WhatsApp", 148000], ["Venta rápida", 76000]]} /></Box>
+            <Box title="Ventas por canal"><Bars rows={[["Mesas", 742000], ["Tienda online", 318500], ["Pedidos WSP", 148000], ["Venta rápida", 76000]]} /></Box>
             <Box title="Lo más vendido hoy"><Top rows={[["Tu plato estrella", 24], ["Hamburguesa de la casa", 19], ["Limonada de menta", 12], ["Brownie", 9]]} /></Box>
           </div>
         </div>

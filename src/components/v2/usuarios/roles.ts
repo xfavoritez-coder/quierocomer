@@ -16,7 +16,7 @@ export const ROL: Record<RolId, { nombre: string; plural: string; color: string;
 // Claves reales que lee /api/panel/me (menuSections) y el POS (posSections).
 export const MENU_SECCIONES: [string, string][] = [
   ["dashboard", "Inicio"], ["mi-carta", "Mi carta"], ["pos", "Punto de venta"], ["centro-pedidos", "Centro de pedidos"],
-  ["loyalty", "Loyalty"], ["ecommerce", "Tienda online"], ["carta", "Menú digital"], ["ordering", "Pedidos WhatsApp"],
+  ["loyalty", "Loyalty"], ["ecommerce", "Tienda online"], ["carta", "Menú digital"], ["ordering", "Pedidos WSP"],
   ["app", "App"], ["motoristas", "Repartidores"], ["valoraciones", "Satisfacción y reseñas"], ["bodega", "Bodega"],
   ["config", "Configuración"], ["subscription", "Mi suscripción"], ["support", "Soporte"],
 ];

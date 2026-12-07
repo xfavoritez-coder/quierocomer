@@ -137,7 +137,7 @@ export default function MetodosPago() {
     const t2 = f.tienda ? (bor.tienda && !borrar ? [...new Set([...tienda, f.tienda])] : tienda.filter((x) => x !== f.tienda)) : tienda;
     const w2 = f.wa ? (bor.wa && !borrar ? [...new Set([...wa, f.wa])] : wa.filter((x) => x !== f.wa)) : wa;
     if (tiendaActiva && tiendaCfg && !t2.length) return setError("La tienda online necesita al menos un método de pago.");
-    if (waActivo && !w2.length) return setError("Pedidos WhatsApp necesita al menos un método de pago.");
+    if (waActivo && !w2.length) return setError("Pedidos WSP necesita al menos un método de pago.");
 
     setGuardando(true);
     const cambiosPos = JSON.stringify(p2) !== JSON.stringify(pos);
@@ -206,7 +206,7 @@ export default function MetodosPago() {
             <div className="mp2-h">Dónde aparece</div>
             <div className="mp2-c"><div><b>Punto de venta</b><small>Como opción al cobrar en la caja.</small></div>{sw(bor.pos, () => setBor({ ...bor, pos: !bor.pos }), "Punto de venta")}</div>
             {fila && puedeTienda(fila) && <div className="mp2-c"><div><b>Tienda online</b><small>{fila.tienda === "efectivo" || fila.tienda === "tarjeta" || fila.tienda === "transferencia" ? "El cliente lo elige al pedir y paga al recibir." : "El cliente paga online al pedir."}</small></div>{sw(bor.tienda, () => setBor({ ...bor, tienda: !bor.tienda }), "Tienda online")}</div>}
-            {fila && puedeWa(fila) && <div className="mp2-c"><div><b>Pedidos WhatsApp</b><small>Aparece en el pedido que llega por WhatsApp.</small></div>{sw(bor.wa, () => setBor({ ...bor, wa: !bor.wa }), "Pedidos WhatsApp")}</div>}
+            {fila && puedeWa(fila) && <div className="mp2-c"><div><b>Pedidos WSP</b><small>Aparece en el pedido que llega por WhatsApp.</small></div>{sw(bor.wa, () => setBor({ ...bor, wa: !bor.wa }), "Pedidos WSP")}</div>}
             {boletas && (
               <>
                 <div className="mp2-h">Boleta</div>
