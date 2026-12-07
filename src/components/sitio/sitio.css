@@ -581,7 +581,7 @@
  .qs .pp-esc{margin-top:44px;padding:0 12px}
  .qs .esc{padding:36px 16px 0;border-radius:24px 24px 0 0;min-height:0;gap:0}
  .qs .esc.plano{padding:28px 16px 32px;border-radius:24px}
- .qs .esc .ph.lado{display:none}
+ .qs .esc .ph.lado,.qs .esc>.ph:has(~ .ph){display:none}
  .qs .esc .flot{display:none}
  .qs .hlw{padding:76px 0 84px}.qs .hlnav{display:none}.qs .hc{height:500px}
  .qs .hl{margin-top:28px;padding:0 20px 10px;scroll-padding:0 20px}

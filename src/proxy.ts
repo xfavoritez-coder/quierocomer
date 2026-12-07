@@ -84,6 +84,12 @@ export async function proxy(req: NextRequest) {
     return res;
   }
   if (req.nextUrl.pathname.startsWith("/api/")) return NextResponse.next();
+  // «Entrar» con la sesión ya iniciada (y verificada arriba): directo al panel, sin volver a pedir la clave.
+  // No aplica a la cuenta demo ni a la vista de recuperar contraseña.
+  if (req.nextUrl.pathname === "/entrar" && req.cookies.get("panel_token")?.value && !req.cookies.get("panel_demo")?.value && !req.cookies.get("panel_demo_slug")?.value && !req.nextUrl.searchParams.has("vista")) {
+    const u = req.nextUrl.clone(); u.pathname = "/panel"; u.search = "";
+    return NextResponse.redirect(u);
+  }
   return dominios(req);
 }
 
