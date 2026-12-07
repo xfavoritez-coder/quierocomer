@@ -18,6 +18,7 @@ interface PedidosCfg {
   boardView?: 'list' | 'grouped'
   scheduledOrdersEnabled?: boolean
   scheduleMaxDaysAhead?: number
+  posPerClientEnabled?: boolean
 }
 
 function PosToggle({ checked, disabled, onChange }: { checked: boolean; disabled?: boolean; onChange: () => void }) {
@@ -280,6 +281,7 @@ export default function PosConfigPedidosPanel({ restaurantId, title, onBack }: {
             return <ToggleRow key={key} title={title} desc={desc} checked={checked} disabled={savingPed} onChange={() => updatePedidos({ [key]: !checked })} />
           })}
           <ToggleRow title="Mostrar descripción de productos" desc="En «Tomar pedidos» muestra la descripción debajo del nombre de cada producto." checked={showDesc} disabled={savingPed} onChange={() => updateShowDesc(!showDesc)} />
+          <ToggleRow title="Cuentas por cliente en mesas" desc="Permite comandar cada producto a un cliente (nº o nombre) dentro de la mesa y, al imprimir precuenta de garzón, separar las cuentas por cliente o por productos." checked={!!pedidos.posPerClientEnabled} disabled={savingPed} onChange={() => updatePedidos({ posPerClientEnabled: !pedidos.posPerClientEnabled })} />
 
           {/* Vender también la carta de otro local del dueño */}
           {ownerRestaurants.length > 1 && (

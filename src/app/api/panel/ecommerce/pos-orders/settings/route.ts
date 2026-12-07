@@ -77,6 +77,7 @@ export async function PUT(req: NextRequest) {
   if (typeof incoming.uberEatsAutoAccept === "boolean") merged.uberEatsAutoAccept = incoming.uberEatsAutoAccept;
   if (incoming.boardView === "list" || incoming.boardView === "grouped") merged.boardView = incoming.boardView;
   if (typeof incoming.scheduledOrdersEnabled === "boolean") merged.scheduledOrdersEnabled = incoming.scheduledOrdersEnabled;
+  if (typeof incoming.posPerClientEnabled === "boolean") merged.posPerClientEnabled = incoming.posPerClientEnabled;
   if (typeof incoming.scheduleMaxDaysAhead === "number" && Number.isFinite(incoming.scheduleMaxDaysAhead)) {
     merged.scheduleMaxDaysAhead = Math.min(60, Math.max(0, Math.round(incoming.scheduleMaxDaysAhead)));
   }

@@ -220,7 +220,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       const cur = await prisma.restaurant.findUnique({ where: { id }, select: { centroPedidosConfig: true } });
       const base = (cur?.centroPedidosConfig && typeof cur.centroPedidosConfig === "object" && !Array.isArray(cur.centroPedidosConfig))
         ? { ...(cur.centroPedidosConfig as Record<string, unknown>) } : {};
-      const pf = body.posFeatures as { register?: boolean; tables?: boolean; cash?: boolean; charges?: boolean; sendToToteat?: boolean; perClient?: boolean };
+      const pf = body.posFeatures as { register?: boolean; tables?: boolean; cash?: boolean; charges?: boolean; sendToToteat?: boolean };
       // Flag UNIFICADO (mesas+caja+cobros). Al setearlo, limpiamos los 3 legacy para
       // dejar una sola fuente de verdad.
       if (typeof pf.register === "boolean") {
@@ -232,7 +232,6 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       if (typeof pf.cash === "boolean") base.posCashEnabled = pf.cash;
       if (typeof pf.charges === "boolean") base.posChargesEnabled = pf.charges;
       if (typeof pf.sendToToteat === "boolean") base.posSendToToteat = pf.sendToToteat;
-      if (typeof pf.perClient === "boolean") base.posPerClientEnabled = pf.perClient;
       data.centroPedidosConfig = base;
     }
 

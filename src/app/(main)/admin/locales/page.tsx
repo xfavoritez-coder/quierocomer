@@ -1890,7 +1890,7 @@ const WALLET_TXN_LABEL: Record<string, string> = { topup: "Recarga", charge: "De
 // Configuración del POS (superadmin): features que el local puede tener apagadas
 // aunque tenga el pilar POS encendido (Mesas, Arqueo de caja, Cobros).
 function PosFeaturesSection({ restaurantId }: { restaurantId: string }) {
-  const [feat, setFeat] = useState<{ register: boolean; sendToToteat: boolean; perClient: boolean } | null>(null);
+  const [feat, setFeat] = useState<{ register: boolean; sendToToteat: boolean } | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
 
@@ -1898,11 +1898,11 @@ function PosFeaturesSection({ restaurantId }: { restaurantId: string }) {
     setFeat(null);
     fetch(`/api/pos/features?restaurantId=${restaurantId}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d) setFeat({ register: d.register !== false, sendToToteat: d.sendToToteat === true, perClient: d.perClient === true }); })
+      .then((d) => { if (d) setFeat({ register: d.register !== false, sendToToteat: d.sendToToteat === true }); })
       .catch(() => {});
   }, [restaurantId]);
 
-  const toggle = async (key: "register" | "sendToToteat" | "perClient") => {
+  const toggle = async (key: "register" | "sendToToteat") => {
     if (!feat) return;
     const next = { ...feat, [key]: !feat[key] };
     setFeat(next); setSaving(key);
@@ -1913,10 +1913,9 @@ function PosFeaturesSection({ restaurantId }: { restaurantId: string }) {
     setSaving(null);
   };
 
-  const rows: { key: "register" | "sendToToteat" | "perClient"; title: string; desc: string }[] = [
+  const rows: { key: "register" | "sendToToteat"; title: string; desc: string }[] = [
     { key: "register", title: "🧾 POS operativo completo (mesas, caja y cobros)", desc: "Activado: el POS maneja mesas, arqueo de caja (abrir/cerrar turno) y cobros. Apágalo para locales que delegan caja/cobro/fiscal a su POS externo (ej. Hand Roll con Toteat): el POS queda como tablero, sin mesas, sin exigir abrir caja y sin paso de cobro." },
     { key: "sendToToteat", title: "📤 Enviar pedidos a Toteat", desc: "Modo híbrido: los pedidos creados en el POS (tomador) se comandan TAMBIÉN a Toteat, igual que los del ecommerce. Requiere Toteat configurado y código Toteat en cada producto. (Los pedidos de mesa se cierran aparte.)" },
-    { key: "perClient", title: "👥 Cuentas por cliente en mesas", desc: "Permite comandar cada producto a un cliente (nº o nombre) dentro de la mesa y, al imprimir precuenta de garzón, separar las cuentas por cliente o por productos. Apagado por defecto; actívalo solo para locales que lo necesiten." },
   ];
 
   return (
