@@ -7,6 +7,7 @@ import { norm } from "@/lib/normalize";
 import SubirFoto from "@/components/SubirFoto";
 import { integrationStatus, TOTEAT_DEFAULT_API_URL, FUDO_DEFAULT_API_URL, type EcommerceConfig } from "@/lib/ecommerce/config";
 import { V2Styles, Btn, Box, Pill, Seg, Stats, Field } from "@/components/v2/ui";
+import PlanModulos from "@/components/admin/PlanModulos";
 
 // El detalle del local usa el kit v2 de Jaime (tema claro fijo). Para que los
 // sub-componentes que colorean con las variables --adm-* del admin (pensadas para
@@ -631,7 +632,7 @@ export default function AdminLocales() {
           </div>
         </div>
         <div className="q-hd-a" style={{ flexWrap: "wrap", alignItems: "center" }}>
-          <Pill tone={selected.plan === "PREMIUM" ? "amber" : selected.plan === "GOLD" ? "warn" : "mute"}>{selected.plan === "PREMIUM" ? "Premium" : selected.plan === "GOLD" ? "Gold" : "Free"}</Pill>
+          <Pill tone={selected.plan === "FREE" ? "mute" : "amber"}>{selected.plan === "FREE" ? "Carta gratis" : "Carta inteligente"}</Pill>
           <Pill tone={selected.isActive ? "ok" : "dn"}>{selected.isActive ? "Activo" : "Inactivo"}</Pill>
           <Btn kind="ghost" onClick={() => toggleInternal(selected)} title="Local interno/de muestra: no cuenta en reportes del admin, facturación ni leads" style={selected.isInternal ? { boxShadow: "inset 0 0 0 1px var(--amber)", color: "var(--amber-ink)" } : undefined}>{selected.isInternal ? "★ Interno" : "Marcar interno"}</Btn>
         </div>
@@ -722,11 +723,7 @@ export default function AdminLocales() {
               </div>
             </Box>
 
-            <Box className="pad" title="Plan y acceso">
-              <Field label="Plan"><Seg value={(selected.plan || "PREMIUM")} options={[["FREE", "Gratis"], ["GOLD", "Gold"], ["PREMIUM", "Premium"]]} onChange={async (p) => {
-                await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan: p }) });
-                const u = { ...selected, plan: p }; setSelected(u); setRestaurants((prev) => prev.map((x) => x.id === selected.id ? u : x));
-              }} /></Field>
+            <Box className="pad" title="Acceso">
               <p className="q-note" style={{ margin: "0 0 8px" }}>Creado: {new Date(selected.createdAt).toLocaleDateString("es-CL")}</p>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <a className="q-btn q-ghost" href={`/qr/${selected.slug}`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>Ver carta ↗</a>
@@ -740,6 +737,8 @@ export default function AdminLocales() {
                 <Btn kind="ghost" onClick={() => { toggleActive(selected); setSelected({ ...selected, isActive: !selected.isActive }); }} style={{ color: selected.isActive ? "#B91C1C" : "#15803D" }}>{selected.isActive ? "Desactivar" : "Activar"}</Btn>
               </div>
             </Box>
+
+            {isSuper && <PlanModulos key={selected.id} restaurantId={selected.id} onCambio={(c) => { const u = { ...selected, ...c }; setSelected(u); setRestaurants((prev) => prev.map((x) => x.id === selected.id ? u : x)); }} />}
 
             {isSuper && selected.owner && (
               <OwnerEditor restaurantId={selected.id} owner={selected.owner} onSaved={(o) => {
@@ -849,16 +848,9 @@ export default function AdminLocales() {
               {!selected.ownerId && !selected.billingExempt && (
                 <Btn kind="ghost" onClick={() => {
                   setHandoffEmail(selected.owner?.email || ""); setHandoffName(selected.owner?.name || ""); setHandoffWhatsapp("");
-                  const currentPlan = (selected.plan === "GOLD" || selected.plan === "PREMIUM" || selected.plan === "FREE") ? selected.plan : "PREMIUM";
+                  const currentPlan = selected.plan === "FREE" ? "FREE" : "PREMIUM";
                   setHandoffPlan(currentPlan as "FREE" | "GOLD" | "PREMIUM"); setHandoffError(null); setHandoffResult(null); setHandoffOpen(true);
                 }} style={{ color: "#15803D" }}>🤝 Entregar al dueño</Btn>
-              )}
-              {selected.plan === "PREMIUM" && !(selected as any).billingExempt && (
-                <Btn kind="ghost" onClick={async () => {
-                  if (!confirm(`¿Pasar "${selected.name}" a plan FREE?\n\nEl dueño verá el plan Gratis al entrar al panel y podrá activar el trial Gold/Premium cuando quiera.`)) return;
-                  const res = await fetch(`/api/admin/locales/${selected.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan: "FREE" }) });
-                  if (res.ok) { const u = { ...selected, plan: "FREE" }; setSelected(u); setRestaurants((prev) => prev.map((x) => x.id === selected.id ? u : x)); } else { const d = await res.json().catch(() => ({})); alert(d.error || "Error"); }
-                }} style={{ color: "#15803D" }}>✅ Entregar al dueño (FREE)</Btn>
               )}
               <Btn kind="danger" onClick={() => deleteRestaurant(selected)}>🗑 Eliminar local</Btn>
               {isSuper && <Btn kind="danger" onClick={async () => {
@@ -892,13 +884,11 @@ export default function AdminLocales() {
                 <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 18 }}>
                   <div>
                     <label style={{ display: "block", fontFamily: F, fontSize: "0.7rem", color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Plan que escogió el dueño *</label>
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
-                      {(["FREE", "GOLD", "PREMIUM"] as const).map((p) => {
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                      {(["FREE", "PREMIUM"] as const).map((p) => {
                         const selected = handoffPlan === p;
                         const colors = p === "PREMIUM"
                           ? { bg: selected ? "rgba(124,58,237,0.18)" : "rgba(255,255,255,0.04)", border: selected ? "rgba(124,58,237,0.6)" : "var(--adm-card-border)", text: selected ? "#c4b5fd" : "var(--adm-text3)" }
-                          : p === "GOLD"
-                            ? { bg: selected ? "rgba(244,166,35,0.18)" : "rgba(255,255,255,0.04)", border: selected ? "rgba(244,166,35,0.6)" : "var(--adm-card-border)", text: selected ? "#F4A623" : "var(--adm-text3)" }
                             : { bg: selected ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.04)", border: selected ? "rgba(255,255,255,0.4)" : "var(--adm-card-border)", text: selected ? "var(--adm-text)" : "var(--adm-text3)" };
                         return (
                           <button
@@ -911,7 +901,7 @@ export default function AdminLocales() {
                               transition: "all 0.15s",
                             }}
                           >
-                            {p === "PREMIUM" ? "💎 Premium" : p === "GOLD" ? "⭐ Gold" : "Gratis"}
+                            {p === "PREMIUM" ? "Prueba 7 días · carta inteligente" : "Carta gratis"}
                           </button>
                         );
                       })}
@@ -979,7 +969,7 @@ export default function AdminLocales() {
                 <div style={{ background: "rgba(74,222,128,0.08)", border: "1px solid rgba(74,222,128,0.25)", borderRadius: 12, padding: 14, marginBottom: 14 }}>
                   <p style={{ fontFamily: F, fontSize: "0.82rem", color: "var(--adm-text)", margin: "0 0 6px" }}>
                     {handoffResult.isPaidPlan
-                      ? `Trial activo · ${handoffResult.plan === "PREMIUM" ? "Premium" : "Gold"}`
+                      ? "Prueba de 7 días activa"
                       : "Plan Gratis activado"}
                   </p>
                   {handoffResult.isPaidPlan && handoffResult.trialEndsAt && (
@@ -1116,10 +1106,10 @@ export default function AdminLocales() {
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
                 <span style={{ fontFamily: F, fontSize: "0.6rem", fontWeight: 600, padding: "2px 6px", borderRadius: 4,
-                  background: r.plan === "PREMIUM" ? "rgba(124,58,237,0.15)" : r.plan === "GOLD" ? "rgba(244,166,35,0.15)" : "rgba(255,255,255,0.06)",
-                  color: r.plan === "PREMIUM" ? "#c084fc" : r.plan === "GOLD" ? "#F4A623" : "var(--adm-text3)",
+                  background: r.plan === "FREE" ? "rgba(87,83,78,0.07)" : "rgba(254,172,1,0.14)",
+                  color: r.plan === "FREE" ? "var(--adm-text3)" : "#8A5A00",
                 }}>
-                  {r.plan === "PREMIUM" ? "Premium" : r.plan === "GOLD" ? "Gold" : "Free"}
+                  {r.plan === "FREE" ? "Carta gratis" : "Carta inteligente"}
                 </span>
                 <span style={{ width: 8, height: 8, borderRadius: "50%", background: r.isActive ? "#4ade80" : "#ff6b6b" }} />
               </div>

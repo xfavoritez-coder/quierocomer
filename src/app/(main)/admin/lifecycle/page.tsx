@@ -3,6 +3,7 @@
 // Lista de todos los locales y leads con su etapa (de la foto que arma /api/cron/lifecycle-snapshot) y,
 // al tocar uno, un panel lateral (pantalla completa en celular) con Resumen, Plan y cobro, y Actividad.
 // Cada vista tiene su dirección: ?etapa=&q=&orden= (lista), ?cliente=<id>&pestana=resumen|plan|actividad.
+import PlanModulos from "@/components/admin/PlanModulos";
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { ENGAGEMENT_CRITERIA, type LifecycleStage } from "@/lib/admin/lifecycle";
 
@@ -340,7 +341,7 @@ function Panel({ entry, pestana, onPestana, onClose, onUpdate }: { entry: Entry 
           </div>
           <div className="lc-pn-body">
             {tab === "resumen" && <Resumen e={entry} onCopiado={() => avisar("Correo copiado")} />}
-            {tab === "plan" && <PlanCobro e={entry} onUpdate={onUpdate} avisar={avisar} />}
+            {tab === "plan" && <PlanCobro e={entry} />}
             {tab === "actividad" && <Actividad e={entry} />}
           </div>
         </>)}
@@ -406,10 +407,9 @@ function Resumen({ e, onCopiado }: { e: Entry; onCopiado: () => void }) {
   </>);
 }
 
-function PlanCobro({ e, onUpdate, avisar }: { e: Entry; onUpdate: (id: string, c: Partial<Entry>) => void; avisar: (t: string) => void }) {
+function PlanCobro({ e }: { e: Entry }) {
   const [d, setD] = useState<SubInfo | null>(null);
   const [err, setErr] = useState(false);
-  const [guardando, setGuardando] = useState(false);
   const cargar = useCallback(() => {
     setErr(false);
     fetch(`/api/billing/subscription-data?restaurantId=${e.id}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject())).then(setD).catch(() => setErr(true));
@@ -418,29 +418,6 @@ function PlanCobro({ e, onUpdate, avisar }: { e: Entry; onUpdate: (id: string, c
   if (err) return <div className="lc-vacio"><b>No pudimos cargar su plan</b><button type="button" className="lc-btn" onClick={cargar}>Reintentar</button></div>;
   if (!d) return <div className="lc-sk" />;
 
-  const activos = d.subscriptions.filter((s) => s.status === "ACTIVE" || s.status === "TRIALING");
-  const ids = new Set(activos.map((s) => s.itemId));
-  const posPlans = d.catalog.plans.filter((p) => !p.categoryId || p.categoryId === "__plans");
-  const tiendaPlans = d.catalog.plans.filter((p) => p.categoryId === "tienda-online");
-  const pos = posPlans.find((p) => ids.has(p.id))?.id || "";
-  const tienda = tiendaPlans.find((p) => ids.has(p.id))?.id || "";
-  const mods = new Set(d.catalog.addons.filter((a) => ids.has(a.id)).map((a) => a.id));
-
-  const guardar = async (posId: string, tiendaId: string, modIds: Set<string>) => {
-    const items = [
-      ...(posId ? [{ itemId: posId, itemType: "plan", categoryId: "__plans" }] : []),
-      ...(tiendaId ? [{ itemId: tiendaId, itemType: "plan", categoryId: "tienda-online" }] : []),
-      ...[...modIds].map((id) => ({ itemId: id, itemType: "addon", categoryId: null })),
-    ];
-    setGuardando(true);
-    try {
-      const r = await fetch("/api/billing/update-subscription", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: e.id, items }) });
-      if (!r.ok) throw new Error();
-      onUpdate(e.id, { billingSubscriptions: items.map((i) => ({ ...i, status: "ACTIVE", priceOverride: null })) });
-      avisar("Cambios guardados"); cargar();
-    } catch { avisar("No se pudo guardar"); }
-    setGuardando(false);
-  };
   const r = d.restaurant;
   const estado = r.billingExempt ? ["Bonificado", "verde"] : r.subscriptionStatus === "ACTIVE" ? ["Al día", "verde"] : r.subscriptionStatus === "TRIALING" ? ["En prueba", "violeta"] : r.subscriptionStatus === "PAST_DUE" ? ["Pago atrasado", "rojo"] : ["Sin cobro", "gris"];
   const t = TONO[estado[1] as Tono];
@@ -464,32 +441,7 @@ function PlanCobro({ e, onUpdate, avisar }: { e: Entry; onUpdate: (id: string, c
       </div>
     </section>
 
-    <section className={`lc-card${guardando ? " lc-busy" : ""}`}>
-      <h3>Qué tiene contratado</h3>
-      <p className="lc-nota">Los cambios se guardan al tocarlos.</p>
-      <div className="lc-grp"><span>Punto de venta</span>
-        <div className="lc-seg">
-          {[{ id: "", name: "Sin POS", price: 0 }, ...posPlans].map((p) => <button type="button" key={p.id || "no"} className={pos === p.id ? "on" : ""} disabled={guardando} onClick={() => pos !== p.id && guardar(p.id, tienda, mods)}>{p.name}{p.price ? <small>{clp(p.price)}</small> : null}</button>)}
-        </div>
-      </div>
-      <div className="lc-grp"><span>Tienda online</span>
-        <div className="lc-seg">
-          {[{ id: "", name: "Sin tienda", price: 0 }, ...tiendaPlans].map((p) => <button type="button" key={p.id || "no"} className={tienda === p.id ? "on" : ""} disabled={guardando} onClick={() => tienda !== p.id && guardar(pos, p.id, mods)}>{p.name}{p.price ? <small>{clp(p.price)}</small> : null}</button>)}
-        </div>
-      </div>
-      <div className="lc-grp"><span>Módulos</span>
-        <div className="lc-mods">
-          {d.catalog.addons.map((a) => {
-            const on = mods.has(a.id);
-            return (
-              <button type="button" role="switch" aria-checked={on} key={a.id} className={`lc-mod${on ? " on" : ""}`} disabled={guardando} onClick={() => { const n = new Set(mods); if (on) n.delete(a.id); else n.add(a.id); guardar(pos, tienda, n); }}>
-                <span><b>{a.name}</b><small>{clp(a.price)}/mes</small></span><span className="lc-tg"><i /></span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </section>
+    <PlanModulos restaurantId={e.id} onCambio={() => cargar()} />
 
     <section className="lc-card">
       <h3>Pagos</h3>
