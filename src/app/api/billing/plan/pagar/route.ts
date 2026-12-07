@@ -1,0 +1,120 @@
+import { NextRequest, NextResponse } from "next/server";
+import { bloquearDemoReq } from "@/lib/cuentaDemo";
+import { prisma } from "@/lib/prisma";
+import { flowPost } from "@/lib/billing/flow";
+import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
+import { getPricing } from "@/lib/pricing";
+import { calcular, idConfig, modulo } from "@/lib/precios/catalogo";
+import { ACCION_PENDIENTE, IVA, aplicarItems, descuentoEsNuestro, guardarCombo, itemsDe, limpiarSeleccion } from "@/lib/billing/planNuevo";
+
+const DIA = 864e5;
+
+/**
+ * POST /api/billing/plan/pagar — vitrina nueva de Mi suscripción.
+ * Body: { restaurantId, seleccion: { planes, modulos, anual }, modo: "cambio" | "pagar" }
+ * - Anual: cobra el año (total mensual con combo − 20%) y el dominio va gratis. Suma 365 días.
+ * - Mensual con cambios: si sube, cobra la diferencia por los días que quedan (o el mes completo si no hay
+ *   período vigente); si baja, se guarda para el próximo cobro. Primera vez sin prueba usada: 7 días gratis.
+ * - modo "pagar" (sin cambios): cobra el mes completo y suma 30 días (pagar ahora, por adelantado o reactivar).
+ * El dominio .cl, pagando mensual, se cobra una vez ($19.900 + IVA) cuando se agrega.
+ * Confirmación de Flow: /api/billing/plan/confirmar. Regreso: /api/billing/subscription-pay/return (sin cambios).
+ */
+export async function POST(req: NextRequest) {
+  const bloqDemo = await bloquearDemoReq(req);
+  if (bloqDemo) return bloqDemo;
+  const panelId = req.cookies.get("panel_id")?.value;
+  if (!panelId) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+
+  let body: { restaurantId?: string; seleccion?: unknown; modo?: string };
+  try { body = await req.json(); } catch { return NextResponse.json({ error: "Body inválido" }, { status: 400 }); }
+  const restaurantId = body.restaurantId;
+  if (!restaurantId) return NextResponse.json({ error: "Faltan parámetros" }, { status: 400 });
+
+  const owner = await prisma.restaurantOwner.findUnique({
+    where: { id: panelId },
+    include: { restaurants: { where: { id: restaurantId }, take: 1, select: {
+      id: true, name: true, currentPeriodEnd: true, subscriptionStatus: true, trialReminderSentAt: true,
+      billingExempt: true, billingCustomPrice: true, billingDiscount: true, billingDiscountType: true,
+    } } },
+  });
+  const r = owner?.restaurants[0];
+  if (!owner || !r) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  if (r.billingExempt || r.billingCustomPrice != null || !(await descuentoEsNuestro(r))) {
+    return NextResponse.json({ error: "Tu cuenta tiene un precio acordado con QuieroComer. Escríbenos para cambiar tu plan." }, { status: 409 });
+  }
+
+  const sel = limpiarSeleccion(body.seleccion);
+  const [config, actuales] = await Promise.all([
+    getPricing(),
+    prisma.billingSubscription.findMany({ where: { restaurantId, status: { in: ["ACTIVE", "TRIALING"] } }, select: { itemId: true } }),
+  ]);
+  const activos = new Set(actuales.map((s) => s.itemId));
+  // Un módulo marcado «Próximamente» por el superadmin no se puede contratar (salvo que ya lo tenga).
+  const pronto = new Set(config.addons.filter((a) => a.comingSoon).map((a) => a.id));
+  sel.modulos = sel.modulos.filter((m) => !pronto.has(idConfig(m)) || activos.has(idConfig(m)));
+
+  const cuenta = calcular(sel);
+  const items = itemsDe(sel, cuenta);
+  if (!items.length) return NextResponse.json({ error: "Elige al menos un plan o un módulo" }, { status: 400 });
+
+  const actualNet = (await calculateMonthlyTotal(restaurantId)).totalNet;
+  const now = new Date();
+  const fin = r.currentPeriodEnd ? new Date(r.currentPeriodEnd) : null;
+  const vigente = !!fin && fin > now && ["ACTIVE", "TRIALING", "CANCELED"].includes(r.subscriptionStatus);
+  const dominio = modulo("dominio")!;
+  const dominioNuevo = sel.modulos.includes("dominio") && !activos.has(idConfig("dominio"));
+  const dominioCobro = !sel.anual && dominioNuevo ? dominio.p : 0;
+  const nuevoNet = cuenta.mes;
+
+  const guardar = async () => { await aplicarItems(restaurantId, items); await guardarCombo(restaurantId, cuenta.desc); };
+
+  let tipo: "anual" | "mes" | "prorrateo";
+  let chargeNet: number;
+  if (sel.anual) {
+    tipo = "anual"; chargeNet = cuenta.total * 12;
+  } else if (body.modo === "pagar") {
+    tipo = "mes"; chargeNet = nuevoNet + dominioCobro;
+  } else {
+    // Primera vez: 7 días gratis si nunca usó la prueba (igual que el flujo de siempre).
+    if (actualNet === 0 && !r.trialReminderSentAt && r.subscriptionStatus !== "ACTIVE") {
+      await guardar();
+      const trialEnd = new Date(now.getTime() + 7 * DIA);
+      await prisma.restaurant.update({ where: { id: restaurantId }, data: { subscriptionStatus: "TRIALING", trialEndsAt: trialEnd, currentPeriodEnd: trialEnd, trialReminderSentAt: now } });
+      return NextResponse.json({ ok: true, action: "trial", trialEnd: trialEnd.toISOString() });
+    }
+    const dif = nuevoNet - actualNet;
+    if (dif <= 0 && !dominioCobro) { await guardar(); return NextResponse.json({ ok: true, action: "saved" }); }
+    if (vigente && actualNet > 0 && r.subscriptionStatus !== "TRIALING") {
+      const quedan = Math.max(1, Math.ceil((fin!.getTime() - now.getTime()) / DIA));
+      tipo = "prorrateo"; chargeNet = Math.round((Math.max(0, dif) * Math.min(30, quedan)) / 30) + dominioCobro;
+    } else {
+      tipo = "mes"; chargeNet = nuevoNet + dominioCobro;
+    }
+  }
+
+  const chargeGross = Math.round(chargeNet * (1 + IVA));
+  if (chargeGross < 350) { await guardar(); return NextResponse.json({ ok: true, action: "saved" }); }
+
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";
+  const commerceOrder = `plan_${restaurantId.slice(-8)}_${Date.now().toString(36)}`;
+  try {
+    const payment = await flowPost<{ url: string; token: string; flowOrder: number }>("/payment/create", {
+      commerceOrder,
+      subject: `${r.name} — ${tipo === "anual" ? "Plan anual" : "Suscripción"} QuieroComer`,
+      amount: chargeGross,
+      email: owner.email,
+      urlConfirmation: `${baseUrl}/api/billing/plan/confirmar`,
+      urlReturn: `${baseUrl}/api/billing/subscription-pay/return`,
+    });
+    await prisma.panelActivity.create({
+      data: {
+        restaurantId, action: ACCION_PENDIENTE,
+        details: { token: payment.token, commerceOrder, tipo, anual: sel.anual, items, combo: cuenta.desc, chargeNet, chargeGross, mensualNet: nuevoNet, lineas: cuenta.lineas.map((l) => l.n) },
+      },
+    });
+    return NextResponse.json({ ok: true, action: "pay", url: `${payment.url}?token=${payment.token}`, chargeNet, chargeGross });
+  } catch (err) {
+    console.error("[plan/pagar] Flow error:", err instanceof Error ? err.message : err);
+    return NextResponse.json({ error: "No pudimos iniciar el pago. Intenta de nuevo." }, { status: 500 });
+  }
+}

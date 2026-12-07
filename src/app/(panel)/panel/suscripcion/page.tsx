@@ -63,6 +63,8 @@ function SuscripcionPage() {
       .then(r => r.json())
       .then(d => {
         if (d.error) return;
+        // El dominio .cl se cobra al año (o gratis con pago anual): solo se contrata en el diseño nuevo.
+        d.catalog.addons = d.catalog.addons.filter((a: PlanItem) => a.id !== "dominio");
         setData(d);
         // Init local state from active subscriptions
         const activeIds = new Set(d.subscriptions.map((s: SubItem) => s.itemId));

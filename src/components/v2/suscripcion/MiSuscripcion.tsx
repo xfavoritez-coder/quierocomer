@@ -1,20 +1,21 @@
 "use client";
 // Mi suscripción (diseño nuevo, 004 «Mi suscripción (prototipo v47)»).
-// Datos: /api/billing/subscription-data. Cambios y pago: /api/billing/subscription-pay (Flow, prorrateo
-// los hace el servidor). Cancelar: /api/billing/cancel. Pago automático: /api/billing/subscribe (activar,
+// Datos: /api/billing/subscription-data. Pestaña «Tu plan»: vitrina con planes por producto, módulos, combos y
+// pago anual (VitrinaPlan); cambios y pago: /api/billing/plan/pagar (Flow, el servidor calcula el monto). Cancelar: /api/billing/cancel. Pago automático: /api/billing/subscribe (activar,
 // igual que Mi restaurante) y /api/billing/unsubscribe (desactivar). Pago de varias sucursales: /api/billing/group-pay.
 // Las URL de retorno de Flow NO se tocan: vuelven a /panel/suscripcion?upgraded=ok, que aquí se muestra como aviso.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Lock, RefreshCw, X, FileText, Receipt, Building2, MapPin, Monitor, ShoppingBag, ShoppingCart } from "lucide-react";
+import { Lock, RefreshCw, X, FileText, Receipt, Building2, MapPin } from "lucide-react";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import SuscripcionTodas from "./SuscripcionTodas";
-import { iconoMod } from "./iconos";
+import VitrinaPlan, { calcularHoy } from "./VitrinaPlan";
+import { calcular, idCatalogo, mismaSeleccion, modulo, seleccionDe, type Seleccion } from "@/lib/precios/catalogo";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Field, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
 
 import CargaQC from "@/components/v2/CargaQC";
 type PlanItem = { id: string; name: string; price: number; features: string[]; categoryId?: string; recommended?: boolean; highlightedFeatures?: string[]; subtitle?: string; comingSoon?: boolean };
-type SubItem = { itemId: string; itemType: string; categoryId: string | null; status: string; name: string; price: number };
+type SubItem = { itemId: string; itemType: string; categoryId: string | null; status: string; name: string; price: number; priceOverride?: number | null };
 type SubData = {
   restaurant: { id: string; name: string; plan: string; subscriptionStatus: string; currentPeriodEnd: string | null; lastPaymentAt: string | null; trialEndsAt: string | null; billingExempt: boolean; billingCustomPrice: number | null; hasAutoRenewal: boolean; ordersThisMonth?: number };
   subscriptions: SubItem[];
@@ -25,7 +26,6 @@ type SubData = {
   billingInfo: Record<string, string | null>;
 };
 type Pestana = "plan" | "pagos" | "facturacion";
-const IVA = 0.19;
 const GRACE_DAYS = 7;
 const fecha = (s: string | null) => (s ? new Date(s).toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "—");
 const dias = (s: string | null) => (s ? Math.max(0, Math.ceil((+new Date(s) - Date.now()) / 864e5)) : 0);
@@ -43,11 +43,9 @@ function UnaSucursal() {
   const [data, setData] = useState<SubData | null>(null);
   const [err, setErr] = useState(false);
   const [pest, setPestS] = useState<Pestana>("plan");
-  const [pos, setPos] = useState<string | null>(null);
-  const [store, setStore] = useState<string | null>(null);
-  const [mods, setMods] = useState<Record<string, boolean>>({});
+  const [sel, setSel] = useState<Seleccion>({ planes: {}, modulos: [], anual: false });
+  const [actual, setActual] = useState<Seleccion>({ planes: {}, modulos: [], anual: false });
   const [aviso, setAviso] = useState<"ok" | "pendiente" | "error" | null>(null);
-  const [det, setDet] = useState<{ tipo: "pos" | "tienda" | "mod"; id: string } | null>(null);
   const [cancelar, setCancelar] = useState(false);
   const [desactivar, setDesactivar] = useState(false);
   // Pago automático por módulos (sistema nuevo, /api/billing/autopago). "antiguo" = lo maneja el sistema anterior.
@@ -59,18 +57,11 @@ function UnaSucursal() {
   const flash = (t: string) => { setToastS(t); setTimeout(() => setToastS(null), 2800); };
 
   const init = useCallback((d: SubData) => {
-    const act = new Set(d.subscriptions.map((s) => s.itemId));
-    setPos(d.catalog.plans.find((p) => (!p.categoryId || p.categoryId === "__plans") && act.has(p.id))?.id || null);
-    setStore(d.catalog.plans.find((p) => p.categoryId === "tienda-online" && act.has(p.id))?.id || null);
-    setMods(Object.fromEntries(d.catalog.addons.map((a) => [a.id, act.has(a.id)])));
-    // Sin plan: dejamos marcado lo recomendado para que pueda activar en un toque (y cambiarlo abajo).
+    const a = seleccionDe(d.subscriptions);
+    setActual(a);
+    // Sin plan: dejamos marcado el POS recomendado para que pueda activar en un toque (y cambiarlo abajo).
     const sinPlan = !d.subscriptions.length && !d.restaurant.billingExempt && !["GOLD", "PREMIUM"].includes(d.restaurant.plan) && !["ACTIVE", "TRIALING", "PAST_DUE"].includes(d.restaurant.subscriptionStatus);
-    if (sinPlan) {
-      const rp = d.catalog.plans.filter((p) => (!p.categoryId || p.categoryId === "__plans") && p.price > 0);
-      const rt = d.catalog.plans.filter((p) => p.categoryId === "tienda-online" && p.price > 0);
-      setPos((rp.find((p) => p.recommended) || rp[0])?.id || null);
-      setStore((rt.find((p) => p.recommended) || rt[0])?.id || null);
-    }
+    setSel(sinPlan ? { ...a, planes: { pos: "avanzado" } } : a);
   }, []);
   // ?agregar=mod:<id> | tienda:<planId> | pos:<planId>: llega desde Más módulos o una vitrina con el módulo
   // ya marcado. Solo se marca en el resumen: se confirma y se paga con el botón de siempre.
@@ -81,15 +72,20 @@ function UnaSucursal() {
     const a = agregarRef.current; if (!a) return;
     const [tipo, id] = a.split(":");
     let nombre: string | null = null;
+    const cat = idCatalogo(id || "");
     // No auto-marcar un módulo "Próximamente" (marcado por el superadmin): aún no se puede contratar.
-    if (tipo === "mod") { const x = d.catalog.addons.find((p) => p.id === id); if (x && !x.comingSoon) { setMods((m) => ({ ...m, [x.id]: true })); nombre = x.name; } }
-    else if (tipo === "tienda" || tipo === "pos") {
-      const lista = d.catalog.plans.filter((p) => (tipo === "pos" ? !p.categoryId || p.categoryId === "__plans" : p.categoryId === "tienda-online") && p.price > 0);
-      const x = lista.find((p) => p.id === id) || lista.find((p) => p.recommended) || lista[0];
-      if (x) { if (tipo === "pos") setPos(x.id); else setStore(x.id); nombre = `${tipo === "pos" ? "Punto de venta" : "Tienda online"} · ${x.name}`; }
+    if (tipo === "mod") {
+      const x = d.catalog.addons.find((p) => p.id === id);
+      if (cat === "loyalty" || cat === "carta-inteligente") { setSel((s) => ({ ...s, planes: { ...s.planes, [cat === "loyalty" ? "loyalty" : "carta"]: cat } })); nombre = cat === "loyalty" ? "Loyalty" : "Carta inteligente"; }
+      else if (modulo(cat) && !x?.comingSoon) { setSel((s) => (s.modulos.includes(cat) ? s : { ...s, modulos: [...s.modulos, cat] })); nombre = modulo(cat)!.n; }
+    } else if (tipo === "tienda" || tipo === "pos") {
+      const ok = tipo === "pos" ? ["basico", "avanzado", "premium"] : ["tienda-pequeno", "tienda-crecer", "tienda-alto"];
+      const pid = ok.includes(id) ? id : ok[1];
+      setSel((s) => ({ ...s, planes: { ...s.planes, [tipo]: pid } }));
+      nombre = tipo === "pos" ? "Punto de venta" : "Tienda online";
     }
     const u = new URL(window.location.href); u.searchParams.delete("agregar"); window.history.replaceState(null, "", u.pathname + u.search);
-    if (nombre && !avisadoRef.current) { avisadoRef.current = true; setToastS(`Marcamos ${nombre}. Revisa el resumen y confirma`); setTimeout(() => setToastS(null), 4000); }
+    if (nombre && !avisadoRef.current) { avisadoRef.current = true; setToastS(`Marcamos ${nombre}. Revisa tu cuenta y confirma`); setTimeout(() => setToastS(null), 4000); }
   }, []);
   const load = useCallback(() => {
     if (!rid) return;
@@ -105,60 +101,50 @@ function UnaSucursal() {
     const pago = s.get("pago") || (s.get("upgraded") === "ok" ? "ok" : s.get("status") === "error" ? "error" : s.get("status") ? "pendiente" : null);
     if (pago === "ok" || pago === "pendiente" || pago === "error") setAviso(pago);
     const apv = s.get("autopago"); if (apv === "ok" || apv === "error") setApAviso(apv);
-    const m = s.get("detalle"); if (m) { const [tipo, id] = m.split(":"); if (tipo && id) setDet({ tipo: tipo as "pos" | "tienda" | "mod", id }); }
+    if (s.get("revisar") === "1") setCheckout(true);
   }, []);
   const setPest = (p: Pestana) => {
     const u = new URL(window.location.href); u.searchParams.delete("upgraded"); u.searchParams.delete("status"); u.searchParams.delete("pago");
     if (p === "plan") u.searchParams.delete("pestana"); else u.searchParams.set("pestana", p);
     window.history.replaceState(null, "", u.pathname + u.search); setPestS(p);
   };
-  const abrirDet = (d: { tipo: "pos" | "tienda" | "mod"; id: string } | null) => {
+  const abrirCheckout = (on: boolean) => {
     const u = new URL(window.location.href);
-    if (d) u.searchParams.set("detalle", `${d.tipo}:${d.id}`); else u.searchParams.delete("detalle");
-    window.history.replaceState(null, "", u.pathname + u.search); setDet(d);
+    if (on) u.searchParams.set("revisar", "1"); else u.searchParams.delete("revisar");
+    window.history.replaceState(null, "", u.pathname + u.search); setCheckout(on);
   };
 
-  const posPlans = useMemo(() => data?.catalog.plans.filter((p) => !p.categoryId || p.categoryId === "__plans") || [], [data]);
-  const storePlans = useMemo(() => data?.catalog.plans.filter((p) => p.categoryId === "tienda-online") || [], [data]);
-  const addons = data?.catalog.addons || [];
-
-  const lineas = useMemo(() => {
-    const l: { name: string; price: number }[] = [];
-    const p = posPlans.find((x) => x.id === pos); if (p && p.price > 0) l.push({ name: `Punto de venta · ${p.name}`, price: p.price });
-    const t = storePlans.find((x) => x.id === store); if (t && t.price > 0) l.push({ name: `Tienda online · ${t.name}`, price: t.price });
-    addons.forEach((a) => { if (mods[a.id]) l.push({ name: a.name, price: a.price }); });
-    return l;
-  }, [posPlans, storePlans, addons, pos, store, mods]);
-  const net = lineas.reduce((s, x) => s + x.price, 0);
-  const iva = Math.round(net * IVA);
+  const [ahora] = useState(() => Date.now());
+  const cuentaSel = useMemo(() => calcular(sel), [sel]);
   const actualNet = data?.billing.totalNet ?? 0;
-  const actIds = useMemo(() => new Set(data?.subscriptions.map((s) => s.itemId) || []), [data]);
-  const selIds = new Set([pos, store, ...Object.entries(mods).filter(([, v]) => v).map(([k]) => k)].filter(Boolean) as string[]);
-  const dirty = !!data && (selIds.size !== actIds.size || [...selIds].some((x) => !actIds.has(x)));
-  const sube = dirty && net > actualNet;
   const r = data?.restaurant;
-  const quedan = r?.currentPeriodEnd ? Math.max(1, dias(r.currentPeriodEnd)) : 30;
-  const hoyPagas = sube ? (actualNet === 0 ? Math.round(net * (1 + IVA)) : Math.round(((net - actualNet) * (1 + IVA) * Math.min(30, quedan)) / 30)) : 0;
+  // Mismo plan, pero con los precios nuevos (combos, módulos incluidos) pagaría menos que hoy:
+  // se puede guardar para que el cobro siguiente salga con los precios nuevos. Si pagaría más, no se ofrece.
+  const ajuste = !!data && !!r && mismaSeleccion(sel, actual) && actualNet > 0 && !r.billingExempt && r.billingCustomPrice == null && cuentaSel.mes < actualNet - 1;
+  const dirty = !!data && (!mismaSeleccion(sel, actual) || ajuste);
+  const quedan = r?.currentPeriodEnd ? Math.max(1, dias(r.currentPeriodEnd)) : null;
+  const vigente = !!r && r.subscriptionStatus === "ACTIVE" && !!r.currentPeriodEnd && +new Date(r.currentPeriodEnd) > ahora;
+  const hoy = calcularHoy(sel, actual, { actualNet, quedan, activo: vigente, dirty });
+  // Módulos «Próximamente» (los marca el superadmin en pricing_config), en ids del catálogo.
+  const pronto = useMemo(() => new Set((data?.catalog.addons || []).filter((a) => a.comingSoon).map((a) => idCatalogo(a.id))), [data]);
 
-  const guardar = async () => {
+  const pagar = async (modo: "cambio" | "pagar", s: Seleccion = sel) => {
     if (!rid) return;
     agregarRef.current = null;
     setSaving(true);
-    const items: { itemId: string; itemType: string; categoryId: string | null }[] = [];
-    if (pos) items.push({ itemId: pos, itemType: "plan", categoryId: "__plans" });
-    if (store) items.push({ itemId: store, itemType: "plan", categoryId: "tienda-online" });
-    Object.entries(mods).forEach(([id, on]) => { if (on) items.push({ itemId: id, itemType: "addon", categoryId: null }); });
-    const res = await fetch("/api/billing/subscription-pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, items }) });
-    const d = await res.json().catch(() => ({}));
-    if (!res.ok) { setSaving(false); return flash(d.error || "No se pudo guardar"); }
-    if (d.action === "pay" && d.url) { window.location.href = d.url; return; }
-    setSaving(false);
-    flash(d.action === "trial" ? "¡Listo! Tu plan quedó activo" : "Cambios guardados. Se aplican desde tu próximo cobro");
-    load();
+    try {
+      const res = await fetch("/api/billing/plan/pagar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, seleccion: s, modo }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setSaving(false); return flash(d.error || "No se pudo guardar"); }
+      if (d.action === "pay" && d.url) { window.location.href = d.url; return; }
+      setSaving(false); abrirCheckout(false);
+      flash(d.action === "trial" ? "¡Listo! Tu plan quedó activo con 7 días gratis" : "Cambios guardados. Se aplican desde tu próximo cobro");
+      load();
+    } catch { setSaving(false); flash("Error de conexión"); }
   };
 
-  // «Pagar ahora»: el mismo pago de siempre (/api/billing/subscription-pay).
-  const pagarAhora = () => { if (dirty) setCheckout(true); else guardar(); };
+  // «Pagar ahora» de la tarjeta de estado: con cambios, se revisan antes; sin cambios, se paga el mes de lo que tiene.
+  const pagarAhora = () => { if (dirty) abrirCheckout(true); else pagar("pagar", { ...actual, anual: false }); };
 
   // Pago automático: el mismo registro de tarjeta en Flow que usa Mi restaurante (/api/billing/subscribe).
   const puedeAuto = !!r && ["GOLD", "PREMIUM", "SILVER"].includes(r.plan) && ["ACTIVE", "CANCELED"].includes(r.subscriptionStatus);
@@ -202,10 +188,10 @@ function UnaSucursal() {
       PAST_DUE: { tone: "warn", pill: <Pill tone="warn">Pago pendiente</Pill>, title: auto ? "El cobro automático no pasó" : "Tu pago está pendiente", sub: `Tienes ${dias(graciaFin)} días para pagar antes de que se pausen tus canales.`, btn: "Pagar ahora", act: pagarAhora, nota: "Webpay, débito o crédito" },
       UNPAID: { tone: "dn", pill: <Pill tone="dn">Vencida</Pill>, title: "Tus canales están fuera de línea", sub: "Tu tienda, tu carta y tus pedidos están pausados. Tus datos están guardados.", btn: "Pagar y reactivar", act: pagarAhora, nota: "Se reactivan apenas se confirme el pago" },
       CANCELED: { pill: <Pill>Cancelada</Pill>, title: `Tienes acceso hasta el ${fecha(r.currentPeriodEnd)}`, sub: "Después se pausan tus canales. Tus datos quedan guardados.", btn: "Reactivar suscripción", act: pagarAhora },
-      NONE: { pill: <Pill>Sin plan</Pill>, title: "Activa tu plan", sub: lineas.length ? `Te dejamos marcado lo más usado: ${lineas.map((l) => l.name).join(" · ")}. Puedes cambiarlo abajo.` : "Elige abajo tu punto de venta, tu tienda online o tus módulos.", ...(lineas.length ? { btn: "Activar y pagar", act: () => setCheckout(true), nota: "IVA incluido · se cobra el primer mes" } : {}) },
+      NONE: { pill: <Pill>Sin plan</Pill>, title: "Activa tu plan", sub: cuentaSel.lineas.length ? `Te dejamos marcado lo más usado: ${cuentaSel.lineas.map((l) => l.n).join(" · ")}. Puedes cambiarlo abajo.` : "Elige abajo tu punto de venta, tu tienda online o tus módulos.", ...(cuentaSel.lineas.length ? { btn: "Activar y pagar", act: () => abrirCheckout(true), nota: "IVA incluido · se cobra el primer mes" } : {}) },
     };
     const c = cfg[st] || cfg.NONE;
-    const monto = st === "NONE" ? net + iva : total;
+    const monto = st === "NONE" ? Math.round(cuentaSel.total * 1.19) : total;
     return (
       <div className={`q-box q-stc${c.tone ? " t-" + c.tone : ""}`}>
         <div className="q-stl">
@@ -228,67 +214,27 @@ function UnaSucursal() {
     );
   };
 
-  const planCards = (lista: PlanItem[], val: string | null, set: (v: string | null) => void, tipo: "pos" | "tienda", sinNombre: string) => (
-    <>
-      <div className="q-pcs">
-        <button type="button" className={`q-pc${!val ? " on" : ""}`} onClick={() => set(null)}><b>{sinNombre}</b><span>$0</span><small className="q-pd">{tipo === "pos" ? "Sin punto de venta" : "Sin tienda online"}</small></button>
-        {lista.filter((p) => p.price > 0).map((p) => (
-          <div role="button" tabIndex={0} key={p.id} className={`q-pc${val === p.id ? " on" : ""}`} onClick={() => set(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); set(p.id); } }}>
-            <b>{p.name}{actIds.has(p.id) ? <em className="q-tu">Tu plan</em> : p.recommended && <em>Recomendado</em>}</b><span>{fmt(p.price)} <small>/mes + IVA</small></span>
-            {(p.subtitle || p.highlightedFeatures?.[0] || p.features?.[0]) && <small className="q-pd">{p.subtitle || p.highlightedFeatures?.[0] || p.features?.[0]}</small>}
-            <button type="button" className="q-vd" onClick={(e) => { e.stopPropagation(); abrirDet({ tipo, id: p.id }); }}>Ver detalle →</button>
-          </div>
-        ))}
-      </div>
-    </>
-  );
-
-  // Carrito: lo que se agrega (+) y lo que se quita (−) respecto del plan que tiene hoy.
-  const cambios = (() => {
-    if (!data) return [] as { tipo: "add" | "rem"; name: string; price: number }[];
-    const nom = (id: string) => {
-      const p = data.catalog.plans.find((x) => x.id === id);
-      if (p) return `${p.categoryId === "tienda-online" ? "Tienda online" : "Punto de venta"} · ${p.name}`;
-      return data.catalog.addons.find((x) => x.id === id)?.name || id;
-    };
-    const pr = (id: string) => [...data.catalog.plans, ...data.catalog.addons].find((x) => x.id === id)?.price || 0;
-    const out: { tipo: "add" | "rem"; name: string; price: number }[] = [];
-    selIds.forEach((id) => { if (!actIds.has(id) && pr(id) > 0) out.push({ tipo: "add", name: nom(id), price: pr(id) }); });
-    actIds.forEach((id) => { if (!selIds.has(id) && pr(id) > 0) out.push({ tipo: "rem", name: nom(id), price: pr(id) }); });
-    return out;
-  })();
-  const descartar = () => { agregarRef.current = null; if (data) init(data); };
-  const confirmar = async () => { await guardar(); setCheckout(false); };
-  const difBruto = Math.round((net - actualNet) * (1 + IVA));
-  const carrito = dirty && cambios.length > 0 && (
-    <div className="q-cart" role="region" aria-label="Cambios en tu plan">
-      <span className="q-cico" aria-hidden><ShoppingCart /><i>{cambios.length}</i></span>
-      <div className="q-ctot"><b>{fmt(net + iva)}<span> /mes</span></b><button type="button" className="q-lnkb" onClick={() => setCheckout(true)}>Ver {cambios.length} {cambios.length === 1 ? "cambio" : "cambios"}</button></div>
-      <div className="q-chips">{cambios.map((x) => <span key={x.tipo + x.name} className={`q-chip ${x.tipo}`}>{x.tipo === "add" ? "+" : "−"} {x.name}</span>)}</div>
-      <Btn onClick={descartar} className="q-cdesc">Descartar</Btn>
-      <Btn kind="pri" className="q-cpay" onClick={() => setCheckout(true)}>Revisar y pagar</Btn>
-    </div>
-  );
   const resumenCheckout = checkout && data && (
-    <DetModal onClose={() => setCheckout(false)} ico={<Lock />} eb={r?.name || "Tu plan"} title={actualNet === 0 ? "Activa tu plan" : "Revisa tus cambios"}
-      footer={<><Btn onClick={() => setCheckout(false)}>Seguir eligiendo</Btn><Btn kind="pri" disabled={saving || !lineas.length} onClick={confirmar}>{saving ? "Procesando…" : sube ? `Pagar ${fmt(hoyPagas)}` : "Guardar cambios"}</Btn></>}>
-      {cambios.length > 0 && <div className="q-co">{cambios.map((x) => <div key={x.tipo + x.name} className={x.tipo}><span>{x.name}</span><b>{x.tipo === "rem" ? "−" : ""}{fmt(x.price)}</b></div>)}</div>}
+    <DetModal onClose={() => abrirCheckout(false)} ico={<Lock />} eb={r?.name || "Tu plan"} title={actualNet === 0 ? "Activa tu plan" : "Revisa y paga"}
+      footer={<><Btn onClick={() => abrirCheckout(false)}>Seguir eligiendo</Btn><Btn kind="pri" disabled={saving || !cuentaSel.lineas.length && !cuentaSel.mods.length && !cuentaSel.yrB} onClick={() => pagar("cambio")}>{saving ? "Procesando…" : hoy.monto > 0 ? `Pagar ${fmt(hoy.monto)}` : "Guardar cambios"}</Btn></>}>
       <div className="q-co">
-        <div><span>Total neto al mes</span><b>{fmt(net)}</b></div>
-        <div><span>IVA 19%</span><b>{fmt(iva)}</b></div>
-        <div className="t"><span>Total al mes</span><b>{fmt(net + iva)}</b></div>
+        {cuentaSel.lineas.map((l) => <div key={l.n}><span>{l.n}</span><b>{fmt(l.p)}</b></div>)}
+        {cuentaSel.mods.map((m) => <div key={m.id}><span>Módulo · {m.n}</span><b>{fmt(m.p)}</b></div>)}
+        {cuentaSel.yrB > 0 && <div><span>Dominio .cl propio{sel.anual ? " · gratis con pago anual" : " · una vez al año"}</span><b>{sel.anual ? "Gratis" : fmt(cuentaSel.yrB)}</b></div>}
+        {cuentaSel.pct > 0 && <div className="add"><span>Descuento por {cuentaSel.n} productos ({cuentaSel.pct}%)</span><b>−{fmt(cuentaSel.desc)}</b></div>}
+        {cuentaSel.anu > 0 && <div className="add"><span>Pago anual · 20% de descuento</span><b>−{fmt(cuentaSel.anu)}/mes</b></div>}
       </div>
-      <div className="q-hoy">
-        {sube ? (actualNet === 0
-          ? <><span>Hoy pagas</span><b>{fmt(hoyPagas)}</b><small>Tu primer mes. El próximo cobro es en 30 días.</small></>
-          : <><span>Hoy pagas</span><b>{fmt(hoyPagas)}</b><small>La diferencia por los {Math.min(30, quedan)} días que quedan de este mes.</small></>)
-          : <><span>Hoy pagas</span><b>$0</b><small>El cambio se aplica desde tu próximo cobro.</small></>}
+      <div className="q-co">
+        <div><span>{sel.anual ? "Equivale al mes (neto)" : "Total neto al mes"}</span><b>{fmt(cuentaSel.total)}</b></div>
+        <div className="t"><span>{sel.anual ? "Total del año con IVA" : "Total al mes con IVA"}</span><b>{fmt((sel.anual ? cuentaSel.total * 12 : cuentaSel.total) * 1.19)}</b></div>
       </div>
+      <div className="q-hoy"><span>Hoy pagas</span><b>{fmt(hoy.monto)}</b><small>{hoy.nota}</small></div>
       <p className="qd-nota" style={{ display: "flex", alignItems: "center", gap: 6 }}><Lock style={{ width: 13, height: 13 }} />Pago con Webpay: tus datos de tarjeta nunca pasan por QuieroComer.</p>
     </DetModal>
   );
 
   const usados = r?.ordersThisMonth || 0;
+  const store = sel.planes.tienda;
   const limite = store === "tienda-alto" ? null : store === "tienda-crecer" ? 500 : store === "tienda-pequeno" ? 100 : null;
 
   return (
@@ -308,28 +254,11 @@ function UnaSucursal() {
           {([["plan", "Tu plan"], ["pagos", "Pagos y boletas"], ["facturacion", "Datos de facturación"]] as [Pestana, string][]).map(([k, l]) => <button type="button" key={k} className={pest === k ? "on" : ""} onClick={() => setPest(k)}>{l}</button>)}
         </nav>
         {pest === "plan" && <div>
-          <div style={{ minWidth: 0 }}>
-            <Box title="Punto de venta"><div className="q-in"><p className="q-bs">Las ventas y la operación de tu local.</p>{planCards(posPlans, pos, setPos, "pos", "Sin POS")}</div></Box>
-            <Box title="Tienda online"><div className="q-in"><p className="q-bs">Pedidos de delivery y retiro desde tu propia tienda.</p>{planCards(storePlans, store, setStore, "tienda", "Sin tienda")}
-              {limite && <div className="q-use"><span>Pedidos este mes</span><b>{usados} de {limite}</b><span className="q-ub"><i style={{ width: `${Math.min(100, (usados / limite) * 100)}%` }} /></span></div>}</div></Box>
-            <Box title="Módulos"><p className="q-bs q-bsm">Súmalos a tu plan o quítalos cuando quieras.</p><div className="q-mg">
-              {addons.map((a) => {
-                const soon = a.comingSoon === true && !actIds.has(a.id); // "Próximamente" salvo que ya lo tenga activo
-                return (
-                <div key={a.id} className={`q-mr${mods[a.id] ? " on" : ""}`}>
-                  <span className="q-mi">{iconoMod(a)}</span>
-                  <span className="q-row-t"><b>{a.name}</b>{(a.subtitle || a.features?.length > 0) && <small className="q-mdd">{a.subtitle || a.features.slice(0, 2).join(" · ")}</small>}<small>{fmt(a.price)} /mes + IVA · <button type="button" className="q-lnkb" onClick={() => abrirDet({ tipo: "mod", id: a.id })}>Ver detalle</button></small></span>
-                  {soon
-                    ? <span className="q-soon-tag">Próximamente</span>
-                    : <button type="button" role="switch" aria-checked={!!mods[a.id]} aria-label={a.name} className={`q-swb${mods[a.id] ? " on" : ""}`} onClick={() => setMods({ ...mods, [a.id]: !mods[a.id] })} />}
-                </div>
-                );
-              })}
-            </div></Box>
-            <p className="q-note">¿Necesitas algo distinto? <a className="q-lnkb" href="/panel/ayuda">Escríbenos</a>.</p>
-            {r?.subscriptionStatus !== "CANCELED" && actualNet > 0 && <p className="q-note"><button type="button" className="q-lnkb q-mute" onClick={() => setCancelar(true)}>Cancelar suscripción</button></p>}
-          </div>
-          {carrito}
+          {limite && <div className="q-use" style={{ marginTop: 0, marginBottom: 16 }}><span>Pedidos de tu tienda este mes</span><b>{usados} de {limite}</b><span className="q-ub"><i style={{ width: `${Math.min(100, (usados / limite) * 100)}%` }} /></span></div>}
+          <VitrinaPlan sel={sel} setSel={setSel} actual={actual} pronto={pronto} dirty={dirty} ajuste={ajuste ? actualNet : null} hoy={hoy} saving={saving}
+            onPagar={() => (dirty ? abrirCheckout(true) : pagar("pagar"))} onDescartar={() => { agregarRef.current = null; setSel(actual); }} />
+          <p className="q-note">¿Necesitas algo distinto? <a className="q-lnkb" href="/panel/ayuda">Escríbenos</a>.</p>
+          {r?.subscriptionStatus !== "CANCELED" && actualNet > 0 && <p className="q-note"><button type="button" className="q-lnkb q-mute" onClick={() => setCancelar(true)}>Cancelar suscripción</button></p>}
         </div>}
         {pest === "pagos" && <>
           <Box>
@@ -352,8 +281,6 @@ function UnaSucursal() {
         {pest === "facturacion" && rid && <Facturacion rid={rid} initial={data.billingInfo} onOk={() => flash("Datos guardados")} />}
       </>)}
 
-      {det && data && <Detalle det={det} data={data} activos={actIds} sel={{ pos, store, mods }} onClose={() => abrirDet(null)}
-        onElegir={(tipo, id) => { if (tipo === "pos") setPos(id); else if (tipo === "tienda") setStore(id); else setMods({ ...mods, [id]: !mods[id] }); abrirDet(null); flash("Listo. Revisa el resumen y confirma"); }} />}
       {resumenCheckout}
       {cancelar && r && <Cancelar fin={r.currentPeriodEnd} onClose={() => setCancelar(false)} onOk={async (motivo) => {
         const res = await fetch("/api/billing/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, motivo }) });
@@ -387,53 +314,6 @@ function DetModal({ onClose, ico, eb, title, tag, children, footer }: { onClose:
         <div className="qd-f">{footer}</div>
       </div>
     </div>
-  );
-}
-
-const Precio = ({ price }: { price: number }) => (
-  <div className="qd-pr"><b>{fmt(price)}</b><span>/mes + IVA</span><small>{fmt(Math.round(price * (1 + IVA)))} con IVA incluido</small></div>
-);
-
-function Detalle({ det, data, activos, sel, onClose, onElegir }: { det: { tipo: "pos" | "tienda" | "mod"; id: string }; data: SubData; activos: Set<string>; sel: { pos: string | null; store: string | null; mods: Record<string, boolean> }; onClose: () => void; onElegir: (tipo: "pos" | "tienda" | "mod", id: string) => void }) {
-  const [ver, setVer] = useState(det.id);
-  if (det.tipo === "mod") {
-    const a = data.catalog.addons.find((x) => x.id === det.id);
-    if (!a) return null;
-    const on = !!sel.mods[a.id];
-    return (
-      <DetModal onClose={onClose} ico={iconoMod(a)} eb="Módulo" title={a.name}
-        tag={activos.has(a.id) ? <em className="qd-tag ok">En tu plan</em> : undefined}
-        footer={<><Btn onClick={onClose}>Cerrar</Btn><Btn kind={on ? "ghost" : "pri"} onClick={() => onElegir("mod", a.id)}>{on ? "Quitar de mi plan" : "Agregar a mi plan"}</Btn></>}>
-        <div className="qd-hero">
-          <Precio price={a.price} />
-          {a.subtitle && <p className="qd-sub">{a.subtitle}</p>}
-        </div>
-        {a.features?.length > 0 && <div className="qd-sec"><h4>Qué incluye</h4><ul className="qd-ck">{a.features.map((f) => <li key={f}><span><Check /></span>{f}</li>)}</ul></div>}
-        <p className="qd-nota">Puedes quitarlo cuando quieras: se deja de cobrar desde el próximo mes.</p>
-      </DetModal>
-    );
-  }
-  const lista = data.catalog.plans.filter((p) => (det.tipo === "pos" ? !p.categoryId || p.categoryId === "__plans" : p.categoryId === "tienda-online") && p.price > 0);
-  const p = lista.find((x) => x.id === ver) || lista[0];
-  if (!p) return null;
-  const actual = (det.tipo === "pos" ? sel.pos : sel.store) === p.id;
-  const todas = [...new Set(lista.flatMap((x) => x.features || []))].filter((f) => !/todo lo del plan/i.test(f));
-  return (
-    <DetModal onClose={onClose} ico={det.tipo === "pos" ? <Monitor /> : <ShoppingBag />} eb={det.tipo === "pos" ? "Plan del punto de venta" : "Plan de la tienda online"} title={p.name}
-      tag={activos.has(p.id) ? <em className="qd-tag ok">Tu plan</em> : p.recommended ? <em className="qd-tag">Recomendado</em> : undefined}
-      footer={<><Btn onClick={onClose}>Cerrar</Btn><Btn kind="pri" disabled={actual} onClick={() => onElegir(det.tipo, p.id)}>{actual ? "Es tu plan elegido" : `Elegir ${p.name}`}</Btn></>}>
-      {lista.length > 1 && <div className="qd-tabs" role="tablist">{lista.map((x) => <button type="button" role="tab" aria-selected={x.id === p.id} key={x.id} className={x.id === p.id ? "on" : ""} onClick={() => setVer(x.id)}>{x.name}<small>{fmt(x.price)}</small></button>)}</div>}
-      <div className="qd-hero">
-        <Precio price={p.price} />
-        {p.subtitle && <p className="qd-sub">{p.subtitle}</p>}
-      </div>
-      {(p.features || []).length > 0 && <div className="qd-sec"><h4>Qué incluye</h4><ul className="qd-ck">{(p.features || []).map((f) => <li key={f} className={/todo lo del plan/i.test(f) ? "a" : ""}><span><Check /></span>{f}</li>)}</ul></div>}
-      {todas.length > 0 && lista.length > 1 && <div className="qd-sec"><h4>Compara los planes</h4>
-        <div className="qd-cmp"><table><thead><tr><th />{lista.map((x) => <th key={x.id} className={x.id === p.id ? "on" : ""}>{x.name}</th>)}</tr></thead>
-          <tbody>{todas.map((f) => <tr key={f}><td>{f}</td>{lista.map((x, i) => { const tiene = /hasta \d+|ilimitad/i.test(f) ? (x.features || []).includes(f) : lista.slice(0, i + 1).some((y) => (y.features || []).includes(f)); return <td key={x.id} className={x.id === p.id ? "on" : ""}>{tiene ? <Check className="ok" /> : <span className="no">—</span>}</td>; })}</tr>)}</tbody></table></div>
-      </div>}
-      <p className="qd-nota">Si subes de plan, hoy pagas solo la diferencia de los días que quedan del mes.</p>
-    </DetModal>
   );
 }
 

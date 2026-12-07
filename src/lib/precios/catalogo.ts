@@ -81,7 +81,7 @@ export function calcular(sel: Seleccion): Cuenta {
     const pl = pr.planes.find((x) => x.id === id); if (!pl) return;
     pl.inc.forEach((i) => incluidos.add(i));
     sumP += pl.p; if (pl.p > 0) n++; refT += pl.ref || pl.p;
-    lineas.push({ k: pr.k, n: `${pr.n} · ${pl.n}`, s: pl.inc.length ? "Incluye " + pl.inc.map((i) => modulo(i)!.n).join(", ") : "", p: pl.p });
+    lineas.push({ k: pr.k, n: pr.n === pl.n ? pr.n : `${pr.n} · ${pl.n}`, s: pl.inc.length ? "Incluye " + pl.inc.map((i) => modulo(i)!.n).join(", ") : "", p: pl.p });
   });
   const pct = dctoCombo(n);
   const desc = Math.round((sumP * pct) / 100);
@@ -95,4 +95,42 @@ export function calcular(sel: Seleccion): Cuenta {
   const anu = sel.anual ? Math.round(mes * DCTO_ANUAL) : 0;
   const total = mes - anu;
   return { lineas, mods, sumP, sumE, n, pct, desc, mes, anu, total, yr, yrB, ahorro: refT - total, ref: refT, incluidos };
+}
+
+/** Id de cada plan o módulo del catálogo en pricing_config (lo que se guarda en BillingSubscription.itemId).
+ *  Los planes del POS y de la tienda usan el mismo id. Carta gratis no se contrata: es no tener carta inteligente. */
+export const CONFIG_ID: Record<string, string> = {
+  "carta-inteligente": "f1c00df6-bd21-4938-8a59-1df30d67206c",
+  loyalty: "loyalty",
+  boletas: "2531166d-b3be-4efc-bd32-3a25f373994c",
+  mesas: "660fc144-d13b-4b49-b1c8-2940bd30361d",
+  kds: "kds",
+  inventario: "inventario",
+  finanzas: "finanzas",
+  apps: "99922c88-9a57-4a3e-9787-0a965cf91213",
+  repartidores: "049ffb16-5b73-4515-8131-63fd4d39c98b",
+  recuperacion: "87bd789c-a022-431b-a6ff-6c663e113b0c",
+  app: "app-propia",
+  whatsapp: "d812571e-4a3e-416c-8162-2e9c1c66a16a",
+  dominio: "dominio",
+};
+export const idConfig = (id: string) => CONFIG_ID[id] || id;
+export const idCatalogo = (cfgId: string) => Object.keys(CONFIG_ID).find((k) => CONFIG_ID[k] === cfgId) || cfgId;
+export const categoriaDe = (k: ProductoId): string | null => (k === "pos" ? "__plans" : k === "tienda" ? "tienda-online" : null);
+
+/** Selección actual de un local a partir de sus suscripciones activas (itemId de pricing_config). */
+export function seleccionDe(subs: { itemId: string }[]): Seleccion {
+  const ids = new Set(subs.map((s) => idCatalogo(s.itemId)));
+  const planes: Seleccion["planes"] = {};
+  PRODUCTOS_CAT.forEach((pr) => { const pl = pr.planes.find((x) => x.p > 0 && ids.has(x.id)); if (pl) planes[pr.k] = pl.id; });
+  const inc = calcular({ planes, modulos: [], anual: false }).incluidos;
+  const modulos = [...ids].filter((m) => !!modulo(m) && !inc.has(m));
+  return { planes, modulos, anual: false };
+}
+
+/** ¿Son la misma selección? (planes, módulos y forma de pago) */
+export function mismaSeleccion(a: Seleccion, b: Seleccion) {
+  const pa = PRODUCTOS_CAT.every((pr) => (a.planes[pr.k] || null) === (b.planes[pr.k] || null));
+  const ma = [...a.modulos].sort().join(), mb = [...b.modulos].sort().join();
+  return pa && ma === mb && a.anual === b.anual;
 }
