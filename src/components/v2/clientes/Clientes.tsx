@@ -497,7 +497,7 @@ function FichaPanel({ id, rid, suc, isDemo, sp, setSp, lista, anonimos, onClose,
 
           <div className={`q-cl-split${ff ? "" : " solo"} v-${vista}`}>
             <div className="q-box q-cl-act">
-              <div className="q-eb">Actividad en todos los canales</div>
+              <div className="q-eb" style={{ marginBottom: 12 }}>Actividad en todos los canales</div>
               {ff && <div className="q-cl-cats sm">{ACT.map(([k, l]) => <button key={k} className={act === k ? "on" : ""} onClick={() => setSp({ act: k === "todo" ? null : k })}>{l}</button>)}</div>}
               {eventos.length ? (
                 <div className="q-cl-tl">{eventos.map((e, i) => (

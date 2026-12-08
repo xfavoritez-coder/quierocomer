@@ -126,6 +126,12 @@ export function CrmStyles() { return <style>{CSS}</style>; }
 
 const CSS = `
 .cr{--pline:#E2DFD8}
+.cr-skl{display:grid;gap:10px}.cr-skl i{display:block;height:14px;border-radius:6px;background:linear-gradient(90deg,#F3F1EC,#FAF9F6,#F3F1EC);background-size:200% 100%;animation:crSk 1.2s linear infinite}.cr-skl i:nth-child(2n){width:70%}
+@keyframes crSk{to{background-position:-200% 0}}
+.cr-its{list-style:none;margin:6px 0 0;padding:0}.cr-its li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px dashed #ECE9E2;font-size:13.5px}
+.cr-its .q{color:#A8A29E;font-weight:600;min-width:24px}.cr-its .n{flex:1;min-width:0;color:#44403C}.cr-its .n small{display:block;font-size:12px;color:#A8A29E;margin-top:2px}.cr-its b{color:#44403C;font-weight:600;white-space:nowrap}
+.cr-tot{border-top:1px solid #ECE9E2;margin-top:4px;padding-top:8px;display:grid;gap:4px;font-size:13px;color:#78716C}.cr-tot div{display:flex;justify-content:space-between}.cr-tot .t{font-size:15px;font-weight:700;color:#292524;margin-top:2px}
+.cr-kv{display:grid;gap:8px;margin-top:14px;background:#FAF9F6;border-radius:12px;padding:12px 14px}.cr-kv div{display:flex;justify-content:space-between;gap:14px;font-size:13px}.cr-kv span{color:#A8A29E;flex:none}.cr-kv b{color:#44403C;font-weight:500;text-align:right;min-width:0;overflow-wrap:anywhere}.cr-kv a{color:inherit}
 .cr-link{display:inline-flex;align-items:center;gap:4px;margin-top:10px;font-size:13px;font-weight:600;color:#B45309;text-decoration:none}
 .cr-link:hover{text-decoration:underline}
 .cr .cr-hd{margin-bottom:14px}

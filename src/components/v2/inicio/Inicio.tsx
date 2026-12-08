@@ -612,7 +612,7 @@ export default function InicioV2() {
       {!porSuc && <div className="q-i2">{cmtBox}<div /></div>}
       </>}
       {porSuc && cmtBox}
-      {valoracion && (valoracion.suc || rid) && <ValoracionPanel id={valoracion.id} restaurantId={valoracion.suc || rid!} onClose={() => setValoracion(null)} />}
+      {valoracion && <ValoracionPanel id={valoracion.id} inicial={cmts.find((x) => x.id === valoracion.id)} onClose={() => setValoracion(null)} />}
       {links.length > 0 && <><div className="q-eb2">Tus accesos directos</div>
         <div className="q-lnk q-lnkr">{links.map(([n, u]) => <a key={n} href={`https://${u}`} target="_blank" rel="noopener noreferrer"><span><b>{n}</b><small>{u}</small></span><ExternalLink /></a>)}</div></>}
     </div>

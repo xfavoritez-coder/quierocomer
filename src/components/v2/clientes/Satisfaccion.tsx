@@ -181,25 +181,40 @@ function Encuesta({ d, estrellas, setSp, pagina }: { d: Datos; estrellas: number
   </>);
 }
 
-/** La valoración (con su pedido) en un panel, para abrirla desde otras pantallas (Inicio › Últimas valoraciones). */
-export function ValoracionPanel({ id, restaurantId, onClose }: { id: string; restaurantId: string; onClose: () => void }) {
+type Detalle = {
+  items: { nombre: string; qty: number; total: number; opciones: string[]; nota: string | null }[];
+  total: number; envio: number; descuento: number; cupon: string | null; pago: string; pagado: boolean;
+  tipo: string; direccion: string | null; telefono: string | null; notas: string | null; estado: string; fecha: string;
+};
+type RespFull = Resp & { detalle?: Detalle | null };
+const peso = (n: number) => `$${Math.round(n).toLocaleString("es-CL")}`;
+const PAGO: Record<string, string> = { webpay: "Webpay", flow: "Flow", mercadopago: "Mercado Pago", efectivo: "Efectivo", cash: "Efectivo", transferencia: "Transferencia", tarjeta: "Tarjeta", pendiente: "Paga al recibir" };
+
+/** La valoración en un panel, para abrirla desde otras pantallas (Inicio › Últimas valoraciones). Se abre al tiro con lo
+ *  que ya se ve en la lista (nombre, nota y comentario) y completa el resto (respuestas y pedido) sin cambiar de página. */
+export function ValoracionPanel({ id, inicial, onClose }: { id: string; inicial?: { name: string | null; comment: string | null; avg: number | null; at: string }; onClose: () => void }) {
   const router = useRouter();
-  const [r, setR] = useState<Resp | null | undefined>(undefined);
-  useEffect(() => {
-    let vivo = true; setR(undefined);
-    fetch(`/api/panel/satisfaccion-v2?restaurantId=${encodeURIComponent(restaurantId)}`)
-      .then((x) => (x.ok ? x.json() : null))
-      .then((d: Datos | null) => { if (vivo) setR(d?.respuestas.find((x) => x.id === id) || null); })
-      .catch(() => { if (vivo) setR(null); });
-    return () => { vivo = false; };
-  }, [id, restaurantId]);
-  if (r === undefined) return <><CrmStyles /><Panel open onClose={onClose} title="Valoración"><div style={{ padding: 24 }}><CargaQC /></div></Panel></>;
-  if (!r) return <><CrmStyles /><Panel open onClose={onClose} title="Valoración" footer={<Btn kind="pri" onClick={onClose}>Listo</Btn>}><p className="cr-mu" style={{ padding: "8px 0" }}>No encontramos esta valoración.</p></Panel></>;
+  const r: Resp = {
+    id, nombre: inicial?.name || "Valoración", nota: inicial?.avg != null ? Math.round(inicial.avg) : null, promedio: inicial?.avg ?? null,
+    comentario: inicial?.comment || null, fecha: inicial?.at || new Date().toISOString(), sucursal: "", notas: [], pedido: null, email: null, clienteId: null,
+  };
   return <><CrmStyles /><Respuesta r={r} onClose={onClose} onFicha={(cid) => router.push(`/panel/clientes?cliente=${encodeURIComponent(cid)}`)} local="" /></>;
 }
 
-function Respuesta({ r, onClose, onFicha }: { r: Resp | null; onClose: () => void; onFicha: (id: string) => void; local: string }) {
-  if (!r) return null;
+function Respuesta({ r: r0, onClose, onFicha }: { r: Resp | null; onClose: () => void; onFicha: (id: string) => void; local: string }) {
+  // El detalle completo (respuestas y pedido con sus productos) se trae aparte: no depende de la sucursal elegida.
+  const [full, setFull] = useState<RespFull | null | undefined>(undefined);
+  const rid = r0?.id;
+  useEffect(() => {
+    if (!rid) return;
+    let vivo = true; setFull(undefined);
+    fetch(`/api/panel/satisfaccion-v2/una?id=${encodeURIComponent(rid)}`).then((x) => (x.ok ? x.json() : null)).then((d) => { if (vivo) setFull(d); }).catch(() => { if (vivo) setFull(null); });
+    return () => { vivo = false; };
+  }, [rid]);
+  if (!r0) return null;
+  const r: RespFull = full ? { ...full, clienteId: r0.clienteId ?? full.clienteId, nombre: full.nombre || r0.nombre } : r0;
+  const cargando = full === undefined;
+  const d = r.detalle;
   return (
     <Panel open onClose={onClose} lead={<SNum n={r.nota} />} title={r.nombre}
       footer={<>
@@ -209,14 +224,31 @@ function Respuesta({ r, onClose, onFicha }: { r: Resp | null; onClose: () => voi
       {r.comentario && <div className="cr-pes"><div className="cr-quote">«{r.comentario}»</div></div>}
       <div className="cr-pes">
         <h4>Sus respuestas</h4>
-        {r.notas.length ? r.notas.map((n) => <div key={n.id} className="cr-p2"><span>{n.texto}</span>{n.v ? <Stars v={n.v} /> : <small>—</small>}</div>) : <p className="cr-mu" style={{ margin: 0 }}>Sin notas.</p>}
+        {r.notas.length ? r.notas.map((n) => <div key={n.id} className="cr-p2"><span>{n.texto}</span>{n.v ? <Stars v={n.v} /> : <small>—</small>}</div>)
+          : cargando ? <div className="cr-skl"><i /><i /><i /></div> : <p className="cr-mu" style={{ margin: 0 }}>Sin notas.</p>}
       </div>
-      {r.pedido && (
+      {cargando && !r.pedido ? <div className="cr-pes"><h4>El pedido</h4><div className="cr-skl"><i /><i /><i /><i /></div></div> : r.pedido && (
         <div className="cr-pes">
           <h4>El pedido</h4>
-          <div className="cr-p2"><span><b>{r.pedido.numero ? `Pedido #${r.pedido.numero}` : "Pedido"}</b> <small>· Tienda online · {r.pedido.tipo}</small></span><small>{cuando(r.fecha)}</small></div>
-          <div className="cr-p2"><span>{r.pedido.items || "—"}</span><small>{r.sucursal}</small></div>
-          {r.pedido.id && <a className="cr-link" href={`/panel/ecommerce/pedidos?ver=historial&pedido=${encodeURIComponent(r.pedido.id)}`}>Ver pedido completo <ChevronRight size={14} /></a>}
+          <div className="cr-p2"><span><b>{r.pedido.numero ? `Pedido #${r.pedido.numero}` : "Pedido"}</b> <small>· Tienda online · {d?.tipo || r.pedido.tipo}</small></span><small>{cuando(d?.fecha || r.fecha)}</small></div>
+          {d ? (<>
+            <ul className="cr-its">{d.items.map((it, i) => (
+              <li key={i}><span className="q">{it.qty}×</span><span className="n">{it.nombre}{it.opciones.length > 0 && <small>{it.opciones.join(" · ")}</small>}{it.nota && <small>Nota: {it.nota}</small>}</span><b>{it.total ? peso(it.total) : ""}</b></li>
+            ))}</ul>
+            <div className="cr-tot">
+              {d.descuento > 0 && <div><span>Descuento{d.cupon ? ` (${d.cupon})` : ""}</span><span>−{peso(d.descuento)}</span></div>}
+              {d.envio > 0 && <div><span>Envío</span><span>{peso(d.envio)}</span></div>}
+              <div className="t"><span>Total</span><span>{peso(d.total)}</span></div>
+            </div>
+            <div className="cr-kv">
+              <div><span>Pago</span><b>{PAGO[d.pago] || d.pago}{d.pagado ? " · pagado" : ""}</b></div>
+              <div><span>Entrega</span><b>{d.tipo}{d.direccion ? ` · ${d.direccion}` : ""}</b></div>
+              {d.telefono && <div><span>Teléfono</span><b><a href={`tel:${d.telefono}`}>{d.telefono}</a></b></div>}
+              {r.email && <div><span>Correo</span><b>{r.email}</b></div>}
+              {d.notas && <div><span>Nota del pedido</span><b>{d.notas}</b></div>}
+              {r.sucursal && <div><span>Sucursal</span><b>{r.sucursal}</b></div>}
+            </div>
+          </>) : <div className="cr-p2"><span>{r.pedido.items || "—"}</span><small>{r.sucursal}</small></div>}
         </div>
       )}
       {r.nota != null && r.nota <= 2 && (
