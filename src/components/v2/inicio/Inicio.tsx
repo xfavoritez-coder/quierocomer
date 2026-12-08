@@ -274,8 +274,9 @@ export default function InicioV2() {
   ] : [];
 
   if (session && !rid) return <div className="q"><V2Styles /><h1 className="q-h1">Inicio</h1><p className="q-lead">Elige un local en el selector de arriba para ver su resumen.</p></div>;
-  // Mientras carga, mostrar skeleton con el menú lateral visible (no tapar toda la pantalla).
-  // CargaQC se usa solo si aún no hay sesión (antes de que el layout monte).
+  // Primera carga: pantalla de carga de QC (la Q ámbar con la barra).
+  // Cargas siguientes (cambio de local, volver a Inicio): skeleton inline.
+  if ((!ini || !hoy) && !yaCargo) return <CargaQC />;
   if (!ini || !hoy) return <div className="q"><V2Styles /><Styles /><div className="q-skel" style={{ height: 70, width: 320 }} /><div className="q-kc">{[0, 1, 2, 3].map((i) => <div key={i} className="q-skel" style={{ height: 96 }} />)}</div><div className="q-skel" style={{ height: 260 }} /></div>;
 
   // ── Cuenta recién creada ──
