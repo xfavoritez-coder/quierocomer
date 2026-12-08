@@ -1,4 +1,97 @@
 
+/** SQL para borrar todos los datos de un local (hijos y el local mismo).
+ *  Se ejecuta dentro de una transacción con `SET LOCAL session_replication_role = replica`. */
+function sqlBorrarLocal(rid: string): string[] {
+  const bodega = `(SELECT "bodegaId" FROM "Restaurant" WHERE id = '${rid}')`;
+  return [
+    // Platos y dependencias
+    `DELETE FROM "_DishToModifierTemplate" WHERE "A" IN (SELECT id FROM "Dish" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "_ModifierTemplateToPromotion" WHERE "A" IN (SELECT id FROM "ModifierTemplate" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "DishTranslation" WHERE "dishId" IN (SELECT id FROM "Dish" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "DishIngredient" WHERE "dishId" IN (SELECT id FROM "Dish" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "FeedInteraction" WHERE "dishId" IN (SELECT id FROM "Dish" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "FeedSaved" WHERE "dishId" IN (SELECT id FROM "Dish" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "FeedRating" WHERE "dishId" IN (SELECT id FROM "Dish" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "FeedComment" WHERE "dishId" IN (SELECT id FROM "Dish" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "FeedDishStats" WHERE "dishId" IN (SELECT id FROM "Dish" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "DishImpression" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "DishFavorite" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "DishSuggestion" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "Dish" WHERE "restaurantId" = '${rid}'`,
+    // Categorías
+    `DELETE FROM "CategoryTranslation" WHERE "categoryId" IN (SELECT id FROM "Category" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "Category" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "MenuGroup" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "ModifierTemplate" WHERE "restaurantId" = '${rid}'`,
+    // Pedidos y ventas
+    `DELETE FROM "EcommerceSurveyResponse" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "PosOrder" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "OnlineOrder" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "ToteatSale" WHERE "restaurantId" = '${rid}'`,
+    // Clientes, campañas, valoraciones
+    `DELETE FROM "Review" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "PrivateReview" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "BadgeSnapshot" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "CampaignRecipient" WHERE "campaignId" IN (SELECT id FROM "Campaign" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "Campaign" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "RestaurantClient" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "Customer" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "Segment" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "BirthdayCampaign" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "BirthdayEmailLog" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "AutomationRule" WHERE "restaurantId" = '${rid}'`,
+    // Loyalty
+    `DELETE FROM "LoyaltyStamp" WHERE "memberId" IN (SELECT id FROM "LoyaltyMember" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "LoyaltyRedemption" WHERE "memberId" IN (SELECT id FROM "LoyaltyMember" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "LoyaltyMember" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "LoyaltyBroadcast" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "LoyaltyProgram" WHERE "restaurantId" = '${rid}'`,
+    // Promociones y anuncios
+    `DELETE FROM "Promotion" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "RestaurantPromotion" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "HappyHour" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "Announcement" WHERE "restaurantId" = '${rid}'`,
+    // Mesas y garzón
+    `DELETE FROM "WaiterCall" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "WaiterPushSubscription" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "RestaurantTable" WHERE "restaurantId" = '${rid}'`,
+    // Horarios y experiencias
+    `DELETE FROM "RestaurantScheduleRule" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "ExperienceSubmission" WHERE "experienceId" IN (SELECT id FROM "Experience" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "Experience" WHERE "restaurantId" = '${rid}'`,
+    // Equipo
+    `DELETE FROM "TeamMember" WHERE "restaurantId" = '${rid}'`,
+    // Billing y actividad
+    `DELETE FROM "BillingSubscription" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "Invoice" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "PanelActivity" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "RestaurantTicket" WHERE "restaurantId" = '${rid}'`,
+    // Stats y sesiones
+    `DELETE FROM "StatEvent" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "QRUserInteraction" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "GenioInsight" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "Session" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "WhatsAppMessage" WHERE "restaurantId" = '${rid}'`,
+    // Inventario: Bodega y dependencias (usan bodegaId, no restaurantId)
+    `DELETE FROM "InsumoMovimiento" WHERE "bodegaId" IN (SELECT id FROM "Bodega" WHERE id = ${bodega})`,
+    `DELETE FROM "InsumoLote" WHERE "insumoId" IN (SELECT id FROM "Insumo" WHERE "bodegaId" IN (SELECT id FROM "Bodega" WHERE id = ${bodega}))`,
+    `DELETE FROM "CompraLinea" WHERE "compraId" IN (SELECT id FROM "Compra" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "ConteoLinea" WHERE "conteoId" IN (SELECT id FROM "Conteo" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "MermaLinea" WHERE "mermaId" IN (SELECT id FROM "Merma" WHERE "restaurantId" = '${rid}')`,
+    `DELETE FROM "Insumo" WHERE "bodegaId" IN (SELECT id FROM "Bodega" WHERE id = ${bodega})`,
+    `DELETE FROM "FamiliaConfig" WHERE "bodegaId" IN (SELECT id FROM "Bodega" WHERE id = ${bodega})`,
+    `DELETE FROM "Proveedor" WHERE "bodegaId" IN (SELECT id FROM "Bodega" WHERE id = ${bodega})`,
+    `DELETE FROM "Compra" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "Conteo" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "Merma" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "VentaDia" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "HojaImpresa" WHERE "restaurantId" = '${rid}'`,
+    `DELETE FROM "Bodega" WHERE id = ${bodega}`,
+    // El local
+    `DELETE FROM "Restaurant" WHERE "id" = '${rid}'`,
+  ];
+}
+
 /**
  * Borra por completo una cuenta: sus locales con todos sus datos y el dueño.
  * Se llama dentro de una transacción con `SET LOCAL session_replication_role = replica`
@@ -13,67 +106,13 @@ type Tx = {
 export async function borrarCuentaTx(tx: Tx, oid: string) {
   const restaurants = await tx.restaurant.findMany({ where: { ownerId: oid }, select: { id: true } });
   for (const r of restaurants) {
-    const rid = r.id;
-    const childTables = [
-      `DELETE FROM "_DishToModifierTemplate" WHERE "A" IN (SELECT id FROM "Dish" WHERE "restaurantId" = '${rid}')`,
-      `DELETE FROM "_ModifierTemplateToPromotion" WHERE "A" IN (SELECT id FROM "ModifierTemplate" WHERE "restaurantId" = '${rid}')`,
-      `DELETE FROM "Review" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "DishImpression" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "DishFavorite" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "DishTranslation" WHERE "dishId" IN (SELECT id FROM "Dish" WHERE "restaurantId" = '${rid}')`,
-      `DELETE FROM "DishIngredient" WHERE "dishId" IN (SELECT id FROM "Dish" WHERE "restaurantId" = '${rid}')`,
-      `DELETE FROM "FeedInteraction" WHERE "dishId" IN (SELECT id FROM "Dish" WHERE "restaurantId" = '${rid}')`,
-      `DELETE FROM "FeedSaved" WHERE "dishId" IN (SELECT id FROM "Dish" WHERE "restaurantId" = '${rid}')`,
-      `DELETE FROM "FeedRating" WHERE "dishId" IN (SELECT id FROM "Dish" WHERE "restaurantId" = '${rid}')`,
-      `DELETE FROM "FeedComment" WHERE "dishId" IN (SELECT id FROM "Dish" WHERE "restaurantId" = '${rid}')`,
-      `DELETE FROM "FeedDishStats" WHERE "dishId" IN (SELECT id FROM "Dish" WHERE "restaurantId" = '${rid}')`,
-      `DELETE FROM "BadgeSnapshot" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "DishSuggestion" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "Dish" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "CategoryTranslation" WHERE "categoryId" IN (SELECT id FROM "Category" WHERE "restaurantId" = '${rid}')`,
-      `DELETE FROM "Category" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "MenuGroup" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "StatEvent" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "QRUserInteraction" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "GenioInsight" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "LoyaltyBroadcast" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "BirthdayEmailLog" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "RestaurantClient" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "Customer" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "TeamMember" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "CampaignRecipient" WHERE "campaignId" IN (SELECT id FROM "Campaign" WHERE "restaurantId" = '${rid}')`,
-      `DELETE FROM "Campaign" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "Promotion" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "RestaurantPromotion" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "HappyHour" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "Segment" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "Announcement" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "BirthdayCampaign" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "AutomationRule" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "ModifierTemplate" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "OnlineOrder" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "WaiterCall" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "WaiterPushSubscription" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "RestaurantTable" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "RestaurantScheduleRule" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "ToteatSale" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "WhatsAppMessage" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "ExperienceSubmission" WHERE "experienceId" IN (SELECT id FROM "Experience" WHERE "restaurantId" = '${rid}')`,
-      `DELETE FROM "Experience" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "Invoice" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "PrivateReview" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "RestaurantTicket" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "Session" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "Compra" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "Conteo" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "Merma" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "VentaDia" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "HojaImpresa" WHERE "restaurantId" = '${rid}'`,
-      `DELETE FROM "Insumo" WHERE "restaurantId" = '${rid}'`,
-    ];
-    for (const sql of childTables) await tx.$executeRawUnsafe(sql);
-    await tx.$executeRawUnsafe(`DELETE FROM "Restaurant" WHERE "id" = '${rid}'`);
+    for (const sql of sqlBorrarLocal(r.id)) await tx.$executeRawUnsafe(sql);
   }
   await tx.$executeRawUnsafe(`DELETE FROM "PanelShortLink" WHERE "ownerId" = '${oid}'`);
   await tx.$executeRawUnsafe(`DELETE FROM "RestaurantOwner" WHERE "id" = '${oid}'`);
+}
+
+/** Borra un solo local (sin tocar la cuenta del dueño ni los demás locales). */
+export async function borrarLocalTx(tx: Prisma.TransactionClient, rid: string) {
+  for (const sql of sqlBorrarLocal(rid)) await tx.$executeRawUnsafe(sql);
 }
