@@ -158,9 +158,11 @@ function Pantalla({ slug, tab, local, items }: { slug: string; tab: number; loca
     return <><Top local={local} t={`${nombre} · Mesa 4`} /><div className="vt-grid">{items.slice(0, 4).map((p) => <div key={p.id}><Foto p={p} cls="vt-gi" /><b>{p.name}</b><small>{fmt(p.discountPrice || p.price)}</small></div>)}</div></>;
   }
   if (slug === "pedidos-whatsapp") {
-    if (tab === 1) return <><Top local={local} t="Pedir por WhatsApp" />{items.slice(0, 4).map((p) => <Fila key={p.id} p={p} mas />)}<div className="vt-pcta vt-auto vt-green">Enviar pedido por WhatsApp</div></>;
+    if (tab === 1) return <><div className="vt-wa-top"><span className="vt-wa-av">A</span><div><b>Andrea Rojas</b><small>en línea</small></div></div><div className="vt-wa">
+      <div className="vt-bub vt-in vt-msg"><b>Pedido - {nombre}</b><br /><br /><b>Nombre:</b> Andrea Rojas<br /><b>Tipo:</b> Delivery<br /><b>Dirección:</b> Irarrázaval 2930, Ñuñoa<br /><b>Pago:</b> Efectivo<br /><br /><b>Productos:</b><br />- 1x {a.name} - {fmt(a.price)}{b && <><br />- 1x {b.name} - {fmt(b.price)}</>}<br /><br /><b>Total: {fmt(dos)}</b><br /><i>Pedido enviado desde quierocomer.com</i></div>
+      <div className="vt-bub vt-out">¡Recibido, Andrea! Llega en 40 min 🛵</div></div></>;
     if (tab === 2) return <><div className="vt-x-h">Pedido nuevo</div><div className="vt-x-m">WhatsApp · Andrea Rojas · Delivery</div><Fila p={a} />{b && <Fila p={b} />}<div className="vt-opt">📍 Irarrázaval 2930, Ñuñoa</div><div className="vt-opt">💵 Paga en efectivo</div><div className="vt-pcta vt-auto">Aceptar pedido</div></>;
-    return <><Top local={local} /><div className="vt-bub vt-in">¡Hola! Quiero pedir para delivery 🙌</div><div className="vt-bub vt-out">¡Hola Andrea! Arma tu pedido aquí 👉 <b>tu link de pedidos</b></div><div className="vt-bub vt-in vt-card"><b>Pedido listo</b><br />1 × {a.name}{b && <><br />1 × {b.name}</>}<br /><b>{fmt(dos)}</b> · Delivery</div><div className="vt-bub vt-out">✅ Recibido. ¡Gracias!</div></>;
+    return <><Top local={local} t="Pedir por WhatsApp" />{items.slice(0, 4).map((p) => <Fila key={p.id} p={p} mas />)}<div className="vt-opt vt-auto">🛒 2 productos · {fmt(dos)} · Delivery</div><div className="vt-pcta vt-green">Enviar pedido por WhatsApp</div></>;
   }
   if (slug === "app") {
     if (tab === 1) return <div className="vt-home vt-home1"><div className="vt-push"><Logo local={local} /><div><b>{nombre}</b><div className="vt-x-m">🎉 Hoy 2×1 en {b?.name || a.name}. ¡Pide desde la app!</div></div></div></div>;
@@ -254,6 +256,10 @@ export const VITRINA_CSS = `
 .q .vt-emo{font-size:64px;line-height:1}
 .q .vt-bub{max-width:82%;padding:8px 11px;border-radius:14px;line-height:1.4}.q .vt-in{background:#F1EFEA;align-self:flex-start;border-bottom-left-radius:4px}.q .vt-out{background:#DCF8C6;align-self:flex-end;border-bottom-right-radius:4px}
 .q .vt-card{background:#fff;border:1px solid #E7E4DD}
+.q .vt-wa-top{display:flex;align-items:center;gap:9px;margin:-6px -14px 0;padding:6px 14px 10px;border-bottom:1px solid #EFECE6}.q .vt-wa-top b{display:block;font-size:14px}.q .vt-wa-top small{color:#16A34A;font-size:11.5px}
+.q .vt-wa-av{width:32px;height:32px;border-radius:50%;background:#DCEFE3;color:#166534;display:grid;place-items:center;font-weight:800;flex:none}
+.q .vt-wa{flex:1;display:flex;flex-direction:column;gap:8px;margin:0 -14px -26px;padding:12px 12px 26px;background:#EFEAE2}
+.q .vt-wa .vt-in{background:#fff}.q .vt-msg{font-size:11.5px;line-height:1.45;max-width:88%}.q .vt-msg i{color:#8A857C}
 .q .vt-home{flex:1;border-radius:18px;background:linear-gradient(160deg,#FFF1D1,#F5D9A8);padding:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-content:start}
 .q .vt-home>div{aspect-ratio:1;border-radius:14px;background:rgba(255,255,255,.55)}.q .vt-home .vt-mine{background:none;box-shadow:0 6px 14px rgba(120,70,10,.25);border-radius:14px}
 .q .vt-home1{grid-template-columns:1fr}
