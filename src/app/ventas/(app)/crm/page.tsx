@@ -1,0 +1,145 @@
+import Link from "next/link";
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { CRM_ESTADOS, CRM_GRUPOS, estadoCrm } from "@/lib/ventas/crm";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "CRM · QuieroComer Ventas" };
+
+const POR_PAGINA = 50;
+type SP = Record<string, string | string[] | undefined>;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+
+const msAhora = () => Date.now();
+
+/** Fin del día de hoy en Chile (para «Por seguir»). */
+function finDeHoy() {
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
+  return new Date(new Date(`${hoy}T23:59:59-03:00`).getTime() + 3600000); // holgura por horario de verano
+}
+
+// CRM de /ventas: todos los locales que alguna vez se registraron en QuieroComer (leads web de /subircarta
+// y los capturados en terreno). Filtros en la URL: ?ver=grupo&q=texto&origen=web|terreno&orden=…&p=2
+export default async function CrmPage({ searchParams }: { searchParams: Promise<SP> }) {
+  const sp = await searchParams;
+  const ver = one(sp.ver) || "todos";
+  const q = one(sp.q).trim().slice(0, 80);
+  const origen = one(sp.origen);
+  const estado = one(sp.estado);
+  const orden = one(sp.orden) === "registro" ? "registro" : "actividad";
+  const pagina = Math.max(1, parseInt(one(sp.p)) || 1);
+
+  const base: Prisma.LeadWhereInput = {
+    NOT: { captureSource: "example" },
+    ...(origen === "web" ? { sellerId: null } : origen === "terreno" ? { sellerId: { not: null } } : {}),
+    ...(q ? { OR: ["localName", "ownerName", "email", "whatsapp", "commune", "city", "generatedSlug"].map((f) => ({ [f]: { contains: q, mode: "insensitive" } })) } : {}),
+  };
+  const seguir: Prisma.LeadWhereInput = { crmFollowUpAt: { lte: finDeHoy() } };
+  const grupo = CRM_GRUPOS.find((g) => g.id === ver);
+  const where: Prisma.LeadWhereInput = {
+    AND: [
+      base,
+      ver === "por-seguir" ? seguir : grupo?.estados ? { crmStatus: { in: [...grupo.estados] } } : {},
+      estado ? { crmStatus: estado } : {},
+    ],
+  };
+
+  const [porEstado, nSeguir, total, leads] = await Promise.all([
+    prisma.lead.groupBy({ by: ["crmStatus"], where: base, _count: { _all: true } }),
+    prisma.lead.count({ where: { AND: [base, seguir] } }),
+    prisma.lead.count({ where }),
+    prisma.lead.findMany({
+      where,
+      orderBy: orden === "registro" ? { createdAt: "desc" } : { updatedAt: "desc" },
+      skip: (pagina - 1) * POR_PAGINA,
+      take: POR_PAGINA,
+      select: { id: true, localName: true, ownerName: true, whatsapp: true, email: true, city: true, commune: true, crmStatus: true, crmFollowUpAt: true, createdAt: true, updatedAt: true, convertedToOwnerId: true, activatedAt: true, sellerId: true, seller: { select: { name: true } } },
+    }),
+  ]);
+
+  const cuenta = (estados: readonly string[] | null) => porEstado.filter((r) => !estados || estados.includes(r.crmStatus)).reduce((a, r) => a + r._count._all, 0);
+  const href = (cambios: Record<string, string | number | null>) => {
+    const u = new URLSearchParams();
+    const actual: Record<string, string> = { ver, q, origen, estado, orden: orden === "registro" ? "registro" : "", p: pagina > 1 ? String(pagina) : "" };
+    for (const [k, v] of Object.entries({ ...actual, ...cambios })) if (v && !(k === "ver" && v === "todos")) u.set(k, String(v));
+    const s = u.toString();
+    return `/ventas/crm${s ? `?${s}` : ""}`;
+  };
+  const fmt = (d: Date) => d.toLocaleDateString("es-CL", { day: "2-digit", month: "short", timeZone: "America/Santiago" });
+  const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+  const ahora = msAhora();
+
+  return (
+    <div className="vx">
+      <div className="crm-hd">
+        <div>
+          <h1>CRM</h1>
+          <p>Todos los locales que se han registrado en QuieroComer: web y terreno. <span className="ventas-mono">{cuenta(null)}</span> en total.</p>
+        </div>
+        <Link href="/ventas/nuevo" className="ventas-btn" style={{ background: "#FEAC01", color: "#3B2400" }}>+ Nuevo local</Link>
+      </div>
+
+      <nav className="crm-tabs" aria-label="Estados">
+        {CRM_GRUPOS.map((g) => (
+          <Link key={g.id} href={href({ ver: g.id, estado: null, p: null })} className={ver === g.id ? "on" : undefined}>{g.label} <i>{cuenta(g.estados)}</i></Link>
+        ))}
+        <Link href={href({ ver: "por-seguir", estado: null, p: null })} className={ver === "por-seguir" ? "on" : undefined}>Por seguir hoy <i>{nSeguir}</i></Link>
+      </nav>
+
+      <form className="crm-filters" action="/ventas/crm" method="get">
+        {ver !== "todos" && <input type="hidden" name="ver" value={ver} />}
+        <input className="ventas-input" type="search" name="q" defaultValue={q} placeholder="Buscar por local, contacto, correo, teléfono o comuna" aria-label="Buscar" />
+        <select className="ventas-input" name="estado" defaultValue={estado} aria-label="Estado">
+          <option value="">Cualquier estado</option>
+          {CRM_ESTADOS.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+        </select>
+        <select className="ventas-input" name="origen" defaultValue={origen} aria-label="Origen">
+          <option value="">Web y terreno</option>
+          <option value="web">Solo web</option>
+          <option value="terreno">Solo terreno</option>
+        </select>
+        <select className="ventas-input" name="orden" defaultValue={orden === "registro" ? "registro" : ""} aria-label="Orden">
+          <option value="">Última actividad</option>
+          <option value="registro">Fecha de registro</option>
+        </select>
+        <button className="ventas-btn" style={{ background: "#FEAC01", color: "#3B2400" }}>Buscar</button>
+        {(q || origen || estado || orden === "registro") && <Link href={href({ q: null, origen: null, estado: null, orden: null, p: null })} className="ventas-btn ghost">Limpiar</Link>}
+      </form>
+
+      {leads.length === 0 ? (
+        <div className="crm-list crm-empty">No hay locales con estos filtros.</div>
+      ) : (
+        <div className="crm-list">
+          {leads.map((l) => {
+            const st = estadoCrm(l.crmStatus);
+            const vencido = l.crmFollowUpAt && l.crmFollowUpAt.getTime() < ahora;
+            return (
+              <Link key={l.id} href={`/ventas/crm/${l.id}`} className="crm-row">
+                <div style={{ minWidth: 0 }}>
+                  <div className="n">
+                    {l.localName || "Local sin nombre"}
+                    {l.activatedAt ? <span className="crm-badge g">Activado</span> : l.convertedToOwnerId ? <span className="crm-badge">Con cuenta</span> : null}
+                  </div>
+                  <div className="s">{[l.ownerName, l.commune || l.city, l.sellerId ? `Terreno${l.seller ? ` · ${l.seller.name}` : ""}` : "Web", l.whatsapp || l.email].filter(Boolean).join(" · ")}</div>
+                </div>
+                <span className="crm-pill" style={{ color: st.color, background: `${st.color}1A` }}>{st.label}</span>
+                <div className="w">
+                  {l.crmFollowUpAt && <b style={vencido ? { color: "#C2410C" } : undefined}>Seguir {fmt(l.crmFollowUpAt)}</b>}
+                  <span className="ventas-mono">reg. {fmt(l.createdAt)}</span>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+
+      {paginas > 1 && (
+        <div className="crm-pag">
+          {pagina > 1 ? <Link href={href({ p: pagina - 1 })} className="ventas-btn ghost">← Anteriores</Link> : <span />}
+          <span className="ventas-mono">{pagina} / {paginas} · {total} locales</span>
+          {pagina < paginas ? <Link href={href({ p: pagina + 1 })} className="ventas-btn ghost">Siguientes →</Link> : <span />}
+        </div>
+      )}
+    </div>
+  );
+}

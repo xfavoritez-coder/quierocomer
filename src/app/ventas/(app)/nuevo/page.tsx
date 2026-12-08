@@ -1,7 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { resumenCotizacion, seleccionDesdeParams } from "@/lib/ventas/cotizacion";
 
 type Source = "photo" | "link" | "none";
 
@@ -26,6 +28,14 @@ export default function VentasNuevoPage() {
   const [error, setError] = useState<string | null>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
+  // Si viene de la Calculadora (?pos=…&m=…), la cotización queda guardada como nota del local.
+  const [cotizacion, setCotizacion] = useState<{ qs: string; resumen: string } | null>(null);
+  useEffect(() => {
+    const qs = window.location.search.slice(1);
+    const sel = qs ? seleccionDesdeParams(new URLSearchParams(qs)) : null;
+    const resumen = sel ? resumenCotizacion(sel) : "";
+    if (resumen) setCotizacion({ qs, resumen });
+  }, []);
 
   const addFiles = (files: FileList | null) => {
     if (!files) return;
@@ -53,7 +63,7 @@ export default function VentasNuevoPage() {
       setBusy("Creando el local…");
       const r = await fetch("/api/ventas/leads", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ source, localName, contactName, whatsapp: contactPhone, email: contactEmail, address, cartaUrl, photoUrls }),
+        body: JSON.stringify({ source, localName, contactName, whatsapp: contactPhone, email: contactEmail, address, cartaUrl, photoUrls, cotizacion: cotizacion?.qs }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "No se pudo crear el local");
@@ -69,6 +79,15 @@ export default function VentasNuevoPage() {
   return (
     <form onSubmit={submit} style={{ maxWidth: 640, margin: "0 auto", display: "grid", gap: 20 }}>
       <h1 style={{ fontSize: 26, fontWeight: 800, margin: 0, letterSpacing: "-.02em" }}>Nuevo local</h1>
+      {cotizacion && (
+        <div className="ventas-card" style={{ padding: "12px 14px", background: "#FFFAEB", borderColor: "#F5E6C4", color: "#57534E", fontSize: 14, display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
+          <span style={{ flex: "1 1 240px" }}><b>Desde la calculadora.</b> Se guardará como nota del local: {cotizacion.resumen.replace(/^Cotización: /, "")}</span>
+          <span style={{ display: "flex", gap: 12 }}>
+            <Link href={`/ventas/calculadora?${cotizacion.qs}`} style={{ color: "#9A4A06", fontWeight: 700 }}>Editar</Link>
+            <button type="button" onClick={() => setCotizacion(null)} style={{ border: 0, background: "none", padding: 0, font: "inherit", color: "#78716C", textDecoration: "underline", cursor: "pointer" }}>Quitar</button>
+          </span>
+        </div>
+      )}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10 }}>
         {SOURCES.map((s) => (

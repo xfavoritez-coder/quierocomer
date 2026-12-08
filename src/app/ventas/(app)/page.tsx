@@ -34,6 +34,15 @@ export default async function VentasHomePage() {
         </div>
       </div>
 
+      <Link href="/ventas/calculadora" className="ventas-card" style={{ display: "flex", alignItems: "center", gap: 16, padding: "18px 20px", marginBottom: 18, textDecoration: "none", color: "#57534E", background: "#FFFAEB", borderColor: "#F5E6C4", flexWrap: "wrap" }}>
+        <span aria-hidden="true" style={{ flex: "none", width: 48, height: 48, borderRadius: 14, background: "#FEAC01", color: "#3B2400", display: "grid", placeItems: "center", fontSize: 24, fontWeight: 800 }}>$</span>
+        <span style={{ flex: "1 1 220px" }}>
+          <b style={{ display: "block", fontSize: 18, fontWeight: 800 }}>Calculadora de planes</b>
+          <span style={{ fontSize: 14, color: "#78716C" }}>Muéstrale al cliente cuánto pagará: planes, módulos, combo y pago anual, con IVA.</span>
+        </span>
+        <span className="ventas-btn" style={{ background: "#FEAC01", color: "#3B2400" }}>Abrir calculadora →</span>
+      </Link>
+
       {leads.length === 0 ? (
         <div className="ventas-card" style={{ padding: "48px 24px", textAlign: "center" }}>
           <div style={{ fontSize: 17, fontWeight: 700 }}>Aún no hay locales</div>

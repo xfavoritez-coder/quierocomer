@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSellerFromRequest } from "@/lib/ventas/session";
 import { detectProvider } from "@/lib/extractors/detectProvider";
 import { addLeadEvent } from "@/lib/ventas/leads";
+import { resumenCotizacion, seleccionDesdeParams } from "@/lib/ventas/cotizacion";
 
 export const runtime = "nodejs";
 
@@ -33,9 +34,13 @@ export async function POST(req: NextRequest) {
   if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) return NextResponse.json({ error: "Revisa el correo del contacto" }, { status: 400 });
   const address = clean(b.address, 200);
   const ts = new Date().toISOString();
+  // Cotización armada en la Calculadora (query string de la selección): se guarda su resumen como nota.
+  const sel = typeof b.cotizacion === "string" && b.cotizacion ? seleccionDesdeParams(new URLSearchParams(b.cotizacion.slice(0, 500))) : null;
+  const cotizacion = sel ? resumenCotizacion(sel) : "";
   const contactNotes = [
     ...(address ? [{ kind: "address", value: address, text: `Dirección: ${address}`, ts }] : []),
     ...(contactEmail ? [{ kind: "email", value: contactEmail, text: `Correo de contacto: ${contactEmail}`, ts }] : []),
+    ...(cotizacion ? [{ kind: "cotizacion", text: cotizacion, ts, by: seller.name }] : []),
   ];
 
   let detectedProviderId: string | null = null;

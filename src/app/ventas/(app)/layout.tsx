@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentSeller } from "@/lib/ventas/session";
+import NavLinks from "./NavLinks";
 
 export const dynamic = "force-dynamic";
 
@@ -13,10 +14,7 @@ export default async function VentasAppLayout({ children }: { children: React.Re
     <>
       <header className="ventas-bar">
         <Link href="/ventas" className="ventas-brand"><span className="mk">Q</span><span className="t">Ventas</span></Link>
-        <nav className="ventas-nav">
-          <Link href="/ventas/nuevo">Nuevo local</Link>
-          {seller.role === "ADMIN" && <Link href="/ventas/equipo">Mi equipo</Link>}
-        </nav>
+        <NavLinks isAdmin={seller.role === "ADMIN"} />
         <span className="me" style={{ fontSize: 13, color: "var(--ink-3)", whiteSpace: "nowrap" }}>{seller.name}</span>
         <form action="/api/ventas/logout" method="post">
           <button className="ventas-btn ghost" style={{ padding: "7px 12px", fontSize: 13 }}>Salir</button>
