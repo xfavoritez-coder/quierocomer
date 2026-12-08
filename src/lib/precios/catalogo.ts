@@ -33,7 +33,7 @@ const BASE: { k: ProductoId; n: string; d: string; planes: PlanBase[] }[] = [
     { id: "premium", n: "Profesional", p: 49900, tag: "Todo incluido", suave: true, para: "Para locales con delivery o sucursales.", f: ["Todo lo de Avanzado", "Multisucursal"], inc: ["boletas", "mesas", "kds", "inventario", "finanzas", "apps", "repartidores"] },
   ] },
   { k: "tienda", n: "Tienda online", d: "Tu tienda propia, 0% comisión. El plan va por pedidos al mes.", planes: [
-    { id: "tienda-pequeno", n: "Tienda 100", p: 19900, para: "Hasta 100 pedidos al mes.", f: ["Tienda con tu marca, 0% comisión", "Webpay, MercadoPago y Flow", "Panel de pedidos y comandas", "Cupones y encuestas", "Integración con Toteat"], inc: [] },
+    { id: "tienda-pequeno", n: "Tienda 100", p: 19900, para: "Hasta 100 pedidos al mes.", f: ["POS Básico incluido para recibir los pedidos", "Tienda con tu marca, 0% comisión", "Webpay, MercadoPago y Flow", "Panel de pedidos y comandas", "Cupones y encuestas", "Integración con Toteat"], inc: [] },
     { id: "tienda-crecer", n: "Tienda 500", p: 49900, tag: "Recomendado", para: "Hasta 500 pedidos al mes.", f: ["Todo lo de Tienda 100"], inc: ["repartidores"] },
     { id: "tienda-alto", n: "Tienda ilimitada", p: 89900, tag: "Todo incluido", suave: true, para: "Sin límite de pedidos.", f: ["Todo lo de Tienda 500", "Implementación de la app gratis ($49.900)"], inc: ["repartidores", "recuperacion", "app"] },
   ] },
@@ -69,19 +69,39 @@ export type Cuenta = {
   lineas: { k: ProductoId; n: string; s: string; p: number }[];
   mods: Modulo[]; sumP: number; sumE: number; n: number; pct: number; desc: number;
   mes: number; anu: number; total: number; yr: number; yrB: number; ahorro: number; ref: number; incluidos: Set<string>;
+  /** Con un plan de tienda el POS Básico va incluido: lo que se descuenta del plan de POS (0 si no hay tienda). */
+  posIncluido: number;
 };
+
+/** Cualquier plan de tienda online incluye el POS Básico (sirve para recibir los pedidos). */
+export const POS_INCLUIDO_TIENDA = "basico";
+/** Lo que se le descuenta al plan de POS cuando hay tienda: el precio del POS Básico. */
+export function creditoPosTienda(sel: Pick<Seleccion, "planes">): number {
+  const t = sel.planes.tienda && PRODUCTOS_CAT.find((p) => p.k === "tienda")?.planes.find((x) => x.id === sel.planes.tienda);
+  if (!t || t.p <= 0) return 0;
+  return PRODUCTOS_CAT.find((p) => p.k === "pos")?.planes.find((x) => x.id === POS_INCLUIDO_TIENDA)?.p || 0;
+}
 
 /** La cuenta de la vitrina, con los mismos números del sitio: combos, pago anual −20% y dominio gratis pagando anual. */
 export function calcular(sel: Seleccion): Cuenta {
   const incluidos = new Set<string>();
   const lineas: Cuenta["lineas"] = [];
   let sumP = 0, refT = 0, n = 0;
+  const credito = creditoPosTienda(sel);
   PRODUCTOS_CAT.forEach((pr) => {
-    const id = sel.planes[pr.k]; if (!id) return;
+    const id = sel.planes[pr.k];
+    if (!id) {
+      // Con tienda y sin POS elegido, igual se muestra el POS Básico que viene incluido.
+      if (pr.k === "pos" && credito) { const b = pr.planes.find((x) => x.id === POS_INCLUIDO_TIENDA)!; lineas.push({ k: "pos", n: `${pr.n} · ${b.n}`, s: "Incluido con tu tienda online", p: 0 }); }
+      return;
+    }
     const pl = pr.planes.find((x) => x.id === id); if (!pl) return;
     pl.inc.forEach((i) => incluidos.add(i));
-    sumP += pl.p; if (pl.p > 0) n++; refT += pl.ref || pl.p;
-    lineas.push({ k: pr.k, n: pr.n === pl.n ? pr.n : `${pr.n} · ${pl.n}`, s: pl.inc.length ? "Incluye " + pl.inc.map((i) => modulo(i)!.n).join(", ") : "", p: pl.p });
+    const p = pr.k === "pos" ? Math.max(0, pl.p - credito) : pl.p;
+    sumP += p; if (p > 0) n++; refT += pl.ref || pl.p;
+    const inc = pl.inc.length ? "Incluye " + pl.inc.map((i) => modulo(i)!.n).join(", ") : "";
+    const s = pr.k === "pos" && credito ? (p === 0 ? "Incluido con tu tienda online" : ["Con el POS Básico de tu tienda ya descontado", inc].filter(Boolean).join(" · ")) : inc;
+    lineas.push({ k: pr.k, n: pr.n === pl.n ? pr.n : `${pr.n} · ${pl.n}`, s, p });
   });
   const pct = dctoCombo(n);
   const desc = Math.round((sumP * pct) / 100);
@@ -94,7 +114,7 @@ export function calcular(sel: Seleccion): Cuenta {
   refT += sumE;
   const anu = sel.anual ? Math.round(mes * DCTO_ANUAL) : 0;
   const total = mes - anu;
-  return { lineas, mods, sumP, sumE, n, pct, desc, mes, anu, total, yr, yrB, ahorro: refT - total, ref: refT, incluidos };
+  return { lineas, mods, sumP, sumE, n, pct, desc, mes, anu, total, yr, yrB, ahorro: refT - total, ref: refT, incluidos, posIncluido: credito };
 }
 
 /** Id de cada plan o módulo del catálogo en pricing_config (lo que se guarda en BillingSubscription.itemId).
