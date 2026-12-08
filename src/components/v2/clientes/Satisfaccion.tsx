@@ -7,7 +7,7 @@
 // Direcciones: ?pestana=resenas · ?estrellas=1..5 · ?pagina=2 (20 por página) · ?respuesta=pedido-5397 (panel) · ?configurar=1 (panel).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Mail, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Mail, Phone, Plus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { Btn, Panel, Toast, V2Styles } from "@/components/v2/ui";
@@ -19,7 +19,7 @@ import CargaQC from "@/components/v2/CargaQC";
 type Resp = {
   id: string; nombre: string; nota: number | null; promedio: number | null; comentario: string | null; fecha: string; sucursal: string;
   notas: { id: string; texto: string; v: number | null }[]; pedido: { id?: string; numero: number | null; items: string; tipo: string } | null;
-  email: string | null; clienteId: string | null;
+  email: string | null; clienteId: string | null; restaurantId?: string;
 };
 type Resena = { id: string; nota: number; comentario: string; autor: string; nueva: boolean; fecha: string; sucursal?: string };
 type Datos = {
@@ -215,40 +215,47 @@ function Respuesta({ r: r0, onClose, onFicha }: { r: Resp | null; onClose: () =>
   const r: RespFull = full ? { ...full, clienteId: r0.clienteId ?? full.clienteId, nombre: full.nombre || r0.nombre } : r0;
   const cargando = full === undefined;
   const d = r.detalle;
+  // Navegación dentro del mismo panel (dueño, dic 2026): «Ver pedido» y «Ver ficha del cliente» se abren aquí mismo,
+  // con flecha para volver. Cada vista con su dirección: ?ver=pedido | ?ver=cliente.
+  const [ver, irVer] = useVer();
+  const mail = r.email && <a className="q-btn q-ghost" href={`mailto:${r.email}?subject=${encodeURIComponent("Sobre tu pedido" + (r.pedido?.numero ? ` #${r.pedido.numero}` : ""))}`}><Mail />Escribirle por correo</a>;
+  const volver = <button type="button" className="cr-back" onClick={() => irVer(null)} aria-label="Volver a la valoración"><ChevronLeft /></button>;
+  if (ver === "cliente" && r.clienteId) return (
+    <Panel open onClose={onClose} lead={volver} title={r.nombre}
+      footer={<>{mail}<Btn kind="pri" onClick={() => onFicha(r.clienteId!)}>Abrir ficha completa</Btn></>}>
+      <MiniFicha id={r.clienteId} rid={full?.restaurantId || null} />
+    </Panel>
+  );
+  if (ver === "pedido" && r.pedido) return (
+    <Panel open onClose={onClose} lead={volver} title={r.pedido.numero ? `Pedido #${r.pedido.numero}` : "Pedido"}
+      footer={<>{mail}<Btn kind="pri" onClick={() => irVer(null)}>Volver</Btn></>}>
+      <div className="cr-pes"><Pedido r={r} d={d} /></div>
+    </Panel>
+  );
   return (
     <Panel open onClose={onClose} lead={<SNum n={r.nota} />} title={r.nombre}
-      footer={<>
-        {r.email && <a className="q-btn q-ghost" href={`mailto:${r.email}?subject=${encodeURIComponent("Sobre tu pedido" + (r.pedido?.numero ? ` #${r.pedido.numero}` : ""))}`}><Mail />Escribirle por correo</a>}
-        {r.clienteId ? <Btn kind="pri" onClick={() => onFicha(r.clienteId!)}>Ver ficha del cliente</Btn> : <Btn kind="pri" onClick={onClose}>Listo</Btn>}
-      </>}>
+      footer={<>{mail}<Btn kind="pri" onClick={onClose}>Listo</Btn></>}>
       {r.comentario && <div className="cr-pes"><div className="cr-quote">«{r.comentario}»</div></div>}
       <div className="cr-pes">
         <h4>Sus respuestas</h4>
         {r.notas.length ? r.notas.map((n) => <div key={n.id} className="cr-p2"><span>{n.texto}</span>{n.v ? <Stars v={n.v} /> : <small>—</small>}</div>)
           : cargando ? <div className="cr-skl"><i /><i /><i /></div> : <p className="cr-mu" style={{ margin: 0 }}>Sin notas.</p>}
       </div>
-      {cargando && !r.pedido ? <div className="cr-pes"><h4>El pedido</h4><div className="cr-skl"><i /><i /><i /><i /></div></div> : r.pedido && (
+      {cargando && !r.pedido ? <div className="cr-pes"><h4>El pedido</h4><div className="cr-skl"><i /><i /></div></div> : (r.pedido || r.clienteId) && (
         <div className="cr-pes">
-          <h4>El pedido</h4>
-          <div className="cr-p2"><span><b>{r.pedido.numero ? `Pedido #${r.pedido.numero}` : "Pedido"}</b> <small>· Tienda online · {d?.tipo || r.pedido.tipo}</small></span><small>{cuando(d?.fecha || r.fecha)}</small></div>
-          {d ? (<>
-            <ul className="cr-its">{d.items.map((it, i) => (
-              <li key={i}><span className="q">{it.qty}×</span><span className="n">{it.nombre}{it.opciones.length > 0 && <small>{it.opciones.join(" · ")}</small>}{it.nota && <small>Nota: {it.nota}</small>}</span><b>{it.total ? peso(it.total) : ""}</b></li>
-            ))}</ul>
-            <div className="cr-tot">
-              {d.descuento > 0 && <div><span>Descuento{d.cupon ? ` (${d.cupon})` : ""}</span><span>−{peso(d.descuento)}</span></div>}
-              {d.envio > 0 && <div><span>Envío</span><span>{peso(d.envio)}</span></div>}
-              <div className="t"><span>Total</span><span>{peso(d.total)}</span></div>
-            </div>
-            <div className="cr-kv">
-              <div><span>Pago</span><b>{PAGO[d.pago] || d.pago}{d.pagado ? " · pagado" : ""}</b></div>
-              <div><span>Entrega</span><b>{d.tipo}{d.direccion ? ` · ${d.direccion}` : ""}</b></div>
-              {d.telefono && <div><span>Teléfono</span><b><a href={`tel:${d.telefono}`}>{d.telefono}</a></b></div>}
-              {r.email && <div><span>Correo</span><b>{r.email}</b></div>}
-              {d.notas && <div><span>Nota del pedido</span><b>{d.notas}</b></div>}
-              {r.sucursal && <div><span>Sucursal</span><b>{r.sucursal}</b></div>}
-            </div>
-          </>) : <div className="cr-p2"><span>{r.pedido.items || "—"}</span><small>{r.sucursal}</small></div>}
+          <h4>Más detalle</h4>
+          <div className="cr-nav">
+            {r.pedido && <button type="button" onClick={() => irVer("pedido")}>
+              <span className="cr-nav-i">🧾</span>
+              <span className="cr-nav-t"><b>Ver pedido{r.pedido.numero ? ` #${r.pedido.numero}` : ""}</b><small>{[d?.tipo || r.pedido.tipo, d ? peso(d.total) : null, cuando(d?.fecha || r.fecha)].filter(Boolean).join(" · ")}</small></span>
+              <ChevronRight />
+            </button>}
+            {r.clienteId && <button type="button" onClick={() => irVer("cliente")}>
+              <span className="cr-nav-i">👤</span>
+              <span className="cr-nav-t"><b>Ver ficha del cliente</b><small>{r.email || r.nombre}</small></span>
+              <ChevronRight />
+            </button>}
+          </div>
         </div>
       )}
       {r.nota != null && r.nota <= 2 && (
@@ -452,4 +459,85 @@ function SaStyles() {
  .cr .q-pan-f>a.q-btn{flex:1;justify-content:center}
 }
 `}</style>;
+}
+
+/** El pedido de una valoración, completo (productos, totales, pago y entrega). */
+function Pedido({ r, d }: { r: RespFull; d: RespFull["detalle"] }) {
+  if (!r.pedido) return null;
+  return (<>
+          <div className="cr-p2"><span><b>{r.pedido.numero ? `Pedido #${r.pedido.numero}` : "Pedido"}</b> <small>· Tienda online · {d?.tipo || r.pedido.tipo}</small></span><small>{cuando(d?.fecha || r.fecha)}</small></div>
+          {d ? (<>
+            <ul className="cr-its">{d.items.map((it, i) => (
+              <li key={i}><span className="q">{it.qty}×</span><span className="n">{it.nombre}{it.opciones.length > 0 && <small>{it.opciones.join(" · ")}</small>}{it.nota && <small>Nota: {it.nota}</small>}</span><b>{it.total ? peso(it.total) : ""}</b></li>
+            ))}</ul>
+            <div className="cr-tot">
+              {d.descuento > 0 && <div><span>Descuento{d.cupon ? ` (${d.cupon})` : ""}</span><span>−{peso(d.descuento)}</span></div>}
+              {d.envio > 0 && <div><span>Envío</span><span>{peso(d.envio)}</span></div>}
+              <div className="t"><span>Total</span><span>{peso(d.total)}</span></div>
+            </div>
+            <div className="cr-kv">
+              <div><span>Pago</span><b>{PAGO[d.pago] || d.pago}{d.pagado ? " · pagado" : ""}</b></div>
+              <div><span>Entrega</span><b>{d.tipo}{d.direccion ? ` · ${d.direccion}` : ""}</b></div>
+              {d.telefono && <div><span>Teléfono</span><b><a href={`tel:${d.telefono}`}>{d.telefono}</a></b></div>}
+              {r.email && <div><span>Correo</span><b>{r.email}</b></div>}
+              {d.notas && <div><span>Nota del pedido</span><b>{d.notas}</b></div>}
+              {r.sucursal && <div><span>Sucursal</span><b>{r.sucursal}</b></div>}
+            </div>
+          </>) : <div className="cr-p2"><span>{r.pedido.items || "—"}</span><small>{r.sucursal}</small></div>}
+          </>);
+}
+
+/** ?ver=pedido|cliente dentro del panel de la valoración (con atrás del navegador). */
+function useVer(): ["pedido" | "cliente" | null, (v: "pedido" | "cliente" | null) => void] {
+  const leer = () => { if (typeof window === "undefined") return null; const v = new URLSearchParams(window.location.search).get("ver"); return v === "pedido" || v === "cliente" ? v : null; };
+  const [ver, setVer] = useState<"pedido" | "cliente" | null>(leer);
+  useEffect(() => { const h = () => setVer(leer()); window.addEventListener("popstate", h); return () => window.removeEventListener("popstate", h); }, []);
+  useEffect(() => () => { const u = new URL(window.location.href); if (u.searchParams.has("ver")) { u.searchParams.delete("ver"); window.history.replaceState(window.history.state, "", u.pathname + u.search); } }, []);
+  const ir = (v: "pedido" | "cliente" | null) => {
+    const u = new URL(window.location.href);
+    if (v) { u.searchParams.set("ver", v); window.history.pushState(window.history.state, "", u.pathname + u.search); }
+    else { u.searchParams.delete("ver"); window.history.replaceState(window.history.state, "", u.pathname + u.search); }
+    setVer(v);
+  };
+  return [ver, ir];
+}
+
+type MF = {
+  anonimo?: boolean; nombre: string; email: string | null; telefono: string | null; estado: string; pedidos: number; gastado: number; ticket: number;
+  frecuenciaDias: number | null; favoritos: string[]; canal: string[]; satisfaccion: { promedio: number; n: number } | null; cumple: string | null;
+  eventos: { t: string; tipo: string; titulo: string; detalle: string }[];
+};
+const ESTADO_TXT: Record<string, [string, string]> = { activo: ["Activo", "ok"], nuevo: ["Nuevo", "pay"], riesgo: ["En riesgo", "pay"], perdido: ["Perdido", "anon"] };
+
+/** Resumen de la ficha del cliente dentro del panel (misma API que Clientes: /api/panel/clientes-v2/ficha). */
+function MiniFicha({ id, rid }: { id: string; rid: string | null }) {
+  const [f, setF] = useState<MF | null | undefined>(undefined);
+  useEffect(() => {
+    if (!rid) return;
+    let vivo = true; setF(undefined);
+    fetch(`/api/panel/clientes-v2/ficha?restaurantId=${rid}&id=${encodeURIComponent(id)}`).then((x) => (x.ok ? x.json() : null)).then((j) => { if (vivo) setF(j && !j.anonimo ? j : null); }).catch(() => { if (vivo) setF(null); });
+    return () => { vivo = false; };
+  }, [id, rid]);
+  if (f === undefined) return <div className="cr-pes"><div className="cr-skl"><i /><i /><i /><i /><i /></div></div>;
+  if (!f) return <div className="cr-pes"><p className="cr-mu" style={{ margin: 0 }}>No encontramos la ficha de este cliente.</p></div>;
+  const est = ESTADO_TXT[f.estado] || [f.estado, "anon"];
+  return (<>
+    <div className="cr-pes">
+      <div className="cr-mf-h"><span className={`cr-pp ${est[1]}`}>{est[0]}</span>{f.satisfaccion && <span className="cr-mf-s">★ {n1(f.satisfaccion.promedio)} <small>({f.satisfaccion.n})</small></span>}</div>
+      <div className="cr-mf-c">
+        {f.email && <span><Mail />{f.email}</span>}
+        {f.telefono && <span><Phone /><a href={`tel:${f.telefono}`}>{f.telefono}</a></span>}
+      </div>
+      <div className="cr-mf-k">
+        <div><small>Pedidos</small><b>{f.pedidos.toLocaleString("es-CL")}</b></div>
+        <div><small>Gastado</small><b>{peso(f.gastado)}</b></div>
+        <div><small>Ticket</small><b>{peso(f.ticket)}</b></div>
+        <div><small>Vuelve cada</small><b>{f.frecuenciaDias ? `${f.frecuenciaDias} días` : "—"}</b></div>
+      </div>
+    </div>
+    {f.favoritos.length > 0 && <div className="cr-pes"><h4>Lo que más pide</h4><div className="cr-mf-t">{f.favoritos.slice(0, 6).map((x) => <span key={x}>{x}</span>)}</div></div>}
+    {f.eventos.length > 0 && <div className="cr-pes"><h4>Últimos movimientos</h4>
+      <ul className="cr-mf-e">{f.eventos.slice(0, 6).map((e, i) => <li key={i}><span><b>{e.titulo}</b>{e.detalle && <small>{e.detalle}</small>}</span><small>{cuando(e.t)}</small></li>)}</ul>
+    </div>}
+  </>);
 }

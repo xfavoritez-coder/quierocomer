@@ -50,7 +50,8 @@ export async function GET(req: NextRequest) {
     id: s.id, nombre: s.customerName || o?.customerName || (email ? email.split("@")[0] : "Cliente"), nota: prom ? Math.round(prom) : null, promedio: prom,
     comentario: s.comment || null, fecha: s.createdAt.toISOString(), sucursal, notas,
     pedido: o ? { id: o.id, numero: o.orderNumber, items: items.slice(0, 4).map((i) => `${i.qty} ${i.nombre}`).join(", "), tipo: o.deliveryAddress ? "Delivery" : "Retiro" } : null,
-    email: o?.customerEmail || null, clienteId: null,
+    // Ficha del cliente: por su correo (la ficha la busca con «e_<correo>»), en la sucursal de la valoración.
+    email: o?.customerEmail || null, clienteId: email ? `e_${email}` : null, restaurantId: s.restaurantId,
     detalle: o ? {
       items, total: o.total, envio: o.deliveryFee, descuento: o.discount, cupon: o.couponCode, pago: o.paymentMethod, pagado: o.paymentStatus === "paid",
       tipo: o.deliveryAddress ? "Delivery" : /dine/i.test(o.orderType) ? "En el local" : "Retiro", direccion: o.deliveryAddress, telefono: o.customerPhone,
