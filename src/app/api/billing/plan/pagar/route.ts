@@ -116,6 +116,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, action: "pay", url: `${payment.url}?token=${payment.token}`, chargeNet, chargeGross });
   } catch (err) {
     console.error("[plan/pagar] Flow error:", err instanceof Error ? err.message : err);
+    // Queda el motivo en el historial del local para poder revisarlo (sin datos de tarjeta: solo la respuesta de Flow).
+    const e = err as { message?: string; code?: unknown; status?: unknown; data?: unknown };
+    await prisma.panelActivity.create({
+      data: { restaurantId, action: "plan_pago_error", details: JSON.parse(JSON.stringify({ mensaje: e?.message ?? String(err), code: e?.code ?? null, status: e?.status ?? null, flow: e?.data ?? null, commerceOrder, chargeGross, tipo })) },
+    }).catch(() => {});
     return NextResponse.json({ error: "No pudimos iniciar el pago. Intenta de nuevo." }, { status: 500 });
   }
 }
