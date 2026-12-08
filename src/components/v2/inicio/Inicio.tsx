@@ -152,10 +152,10 @@ function unidadDesc(nombre: string, n: number) {
   return n === 1 ? u[0] : u[1];
 }
 
-function Delta({ v, unit = "%", vs, cmp, inverso, sd }: { v: number | null; unit?: string; vs?: string; cmp?: string; inverso?: boolean; sd?: string }) {
+function Delta({ v, unit = "%", vs, vsc, cmp, inverso, sd }: { v: number | null; unit?: string; vs?: string; vsc?: string; cmp?: string; inverso?: boolean; sd?: string }) {
   if (v === null) return <em className="q-kd">Sin datos {sd || "de la semana pasada"}</em>;
   const up = v >= 0;
-  return <em className={`q-kd ${up !== !!inverso ? "q-up" : "q-dn"}`}>{up ? "▲" : "▼"} {Math.abs(v)}{unit}{cmp && <span className="q-kdc"> · {cmp}</span>}{vs && <span className="q-kdv"> {vs}</span>}</em>;
+  return <em className={`q-kd ${up !== !!inverso ? "q-up" : "q-dn"}`}>{up ? "▲" : "▼"} {Math.abs(v)}{unit}{cmp && <span className="q-kdc"> · {cmp}</span>}{vs && <span className="q-kdv"> {vs}</span>}{(vsc || vs) && <span className="q-kdvc"> vs {vsc || vs}</span>}</em>;
 }
 
 function Kpis({ items }: { items: { label: string; value: React.ReactNode; d: React.ReactNode; c: string; x?: React.ReactNode }[] }) {
@@ -522,12 +522,14 @@ export default function InicioV2() {
   const [carta, setCarta] = useState<Carta | null>(null);
   const [loy, setLoy] = useState<{ a: Loy; c: Loy | null } | null>(null);
   // Tiempo de entrega (dic 2026): una o varias sucursales, solo con repartidores propios o Delifast (lo decide la API).
-  const [tiempo, setTiempo] = useState<{ mostrar: boolean; pedidos?: number; promedio?: number | null; prometido?: number | null; pctATiempo?: number | null } | null>(null);
+  const [tiempo, setTiempo] = useState<{ mostrar: boolean; pedidos?: number; promedio?: number | null; prometido?: number | null; pctATiempo?: number | null; antes?: number | null } | null>(null);
   useEffect(() => {
     if (!rid && !ids) { setTiempo(null); return; }
     let vivo = true;
-    const { from, to } = rangoDe(periodo);
-    fetch(`/api/panel/inicio/tiempo?${ids ? `ids=${idsKey}` : `restaurantId=${rid}`}&from=${from}&to=${to}`).then((x) => (x.ok ? x.json() : null)).catch(() => null)
+    const { from, to, cf, ct } = rangoDe(periodo);
+    // Hoy se compara con el mismo día de la semana pasada.
+    const c0 = cf || masD(from, -7), c1 = ct || masD(to, -7);
+    fetch(`/api/panel/inicio/tiempo?${ids ? `ids=${idsKey}` : `restaurantId=${rid}`}&from=${from}&to=${to}&cfrom=${c0}&cto=${c1}`).then((x) => (x.ok ? x.json() : null)).catch(() => null)
       .then((d) => { if (vivo) setTiempo(d && !d.error ? d : null); });
     return () => { vivo = false; };
   }, [clave, periodo]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -645,12 +647,12 @@ export default function InicioV2() {
   const diaAyer = diaDe(masD(tHoy, -1));
   const cap = (x: string) => (x ? x[0].toUpperCase() + x.slice(1) : x);
   const P = periodo === "ayer"
-    ? { ventas: "Ventas de ayer", corto: "ayer", vs: `el ${diaAyer} anterior`, cmp: `${cap(diaAyer)} anterior`, sub: "Ayer", rep: "ayer", pas: "del día anterior" }
+    ? { ventas: "Ventas de ayer", corto: "ayer", vs: `el ${diaAyer} anterior`, vsc: `${diaAyer.slice(0, 3)} anterior`, cmp: `${cap(diaAyer)} anterior`, sub: "Ayer", rep: "ayer", pas: "del día anterior" }
     : periodo === "semana"
-    ? { ventas: "Ventas de la semana", corto: "esta semana", vs: "la semana pasada a esta altura", cmp: "Semana pasada", sub: "Esta semana (lunes a hoy), sumando cada hora", rep: null, pas: "de la semana pasada" }
+    ? { ventas: "Ventas de la semana", corto: "esta semana", vs: "la semana pasada a esta altura", vsc: "semana pasada", cmp: "Semana pasada", sub: "Esta semana (lunes a hoy), sumando cada hora", rep: null, pas: "de la semana pasada" }
     : periodo === "mes"
-    ? { ventas: "Ventas del mes", corto: "este mes", vs: "el mes pasado a esta altura", cmp: "Mes pasado", sub: "Este mes (día 1 a hoy), sumando cada hora", rep: "este-mes", pas: "del mes pasado" }
-    : { ventas: "Ventas de hoy", corto: "hoy", vs: `el ${fecha.dia} pasado a esta hora`, cmp: `${cap(fecha.dia) || "Mismo día"} pasado`, sub: "Hoy", rep: "hoy", pas: "del día pasado" };
+    ? { ventas: "Ventas del mes", corto: "este mes", vs: "el mes pasado a esta altura", vsc: "mes pasado", cmp: "Mes pasado", sub: "Este mes (día 1 a hoy), sumando cada hora", rep: "este-mes", pas: "del mes pasado" }
+    : { ventas: "Ventas de hoy", corto: "hoy", vs: `el ${fecha.dia} pasado a esta hora`, vsc: `${fecha.dia.slice(0, 3)} pasado`, cmp: `${cap(fecha.dia) || "Mismo día"} pasado`, sub: "Hoy", rep: "hoy", pas: "del día pasado" };
   const dia = P.cmp;
   const sinVentasHoy = periodo === "hoy" && !hoy.ordersCount;
   const canales = [...(hoy.channels || []).filter((c) => c.sales > 0).reduce((m, c) => { const k = CANAL[c.name] || c.name; m.set(k, (m.get(k) || 0) + c.sales); return m; }, new Map<string, number>())]
@@ -738,9 +740,9 @@ export default function InicioV2() {
       {conVentas ? <>
       <div className={cargando ? "q-dim" : undefined}>
       <Kpis items={[
-        { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} cmp={ant ? fmt(ant.productSales) : undefined} sd={P.pas} />, c: "#16a34a" },
-        { label: "Pedidos", value: hoy.ordersCount, d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} vs={P.vs} cmp={`${ant.ordersCount} ${ant.ordersCount === 1 ? "pedido" : "pedidos"}`} /> : <Delta v={null} sd={P.pas} />, c: "#FEAC01" },
-        { label: "Ticket promedio", value: fmt(tk), d: <Delta v={ant ? pct(tk, tkA) : null} vs={P.vs} cmp={ant ? fmt(tkA) : undefined} sd={P.pas} />, c: "#3b82f6" },
+        { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} vsc={P.vsc} cmp={ant ? fmt(ant.productSales) : undefined} sd={P.pas} />, c: "#16a34a" },
+        { label: "Pedidos", value: hoy.ordersCount, d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} vs={P.vs} vsc={P.vsc} cmp={`${ant.ordersCount} ${ant.ordersCount === 1 ? "pedido" : "pedidos"}`} /> : <Delta v={null} sd={P.pas} />, c: "#FEAC01" },
+        { label: "Ticket promedio", value: fmt(tk), d: <Delta v={ant ? pct(tk, tkA) : null} vs={P.vs} vsc={P.vsc} cmp={ant ? fmt(tkA) : undefined} sd={P.pas} />, c: "#3b82f6" },
         // Total descuentos (cupones y promos). Las propinas van en Reportes › Mesas. Sin comparación (dueño, dic 2026:
         // no es un valor para comparar). Debajo, dónde se dieron y a cuántos: personas, mesas o pedidos.
         { label: "Total descuentos", value: fmt(hoy.discountTotal || 0), c: "#8b5cf6",
@@ -748,8 +750,11 @@ export default function InicioV2() {
             <span key={d.name} className="q-kxl"><span>{d.name} · {d.n.toLocaleString("es-CL")} {unidadDesc(d.name, d.n)}</span><b>{fmt(d.monto)}</b></span>
           ))}</span> : <span className="q-kx">Sin descuentos en este período</span> },
         // Tiempo total de entrega: desde que entra el pedido hasta que se marca entregado (solo delivery).
-        ...(tiempo?.mostrar ? [{ label: "Tiempo de entrega", value: tiempo.promedio ? `${tiempo.promedio} min` : "—", c: "#0E9384",
-          d: <span className="q-kx">{tiempo.pedidos ? <>Desde que entra hasta que se entrega · {tiempo.pedidos} {tiempo.pedidos === 1 ? "reparto" : "repartos"}</> : "Sin repartos entregados en este período"}</span> }] : []),
+        ...(tiempo?.mostrar ? [{ label: "Tiempo de entrega", c: "#0E9384",
+          // Rojo si va muy por sobre lo prometido (20% o más: prometes 50 y tarda 60 o más). Verde si cumple.
+          value: <span style={{ color: tiempo.promedio && tiempo.prometido ? (tiempo.promedio >= tiempo.prometido * 1.2 ? "#DC2626" : tiempo.promedio <= tiempo.prometido ? "#0E9384" : undefined) : undefined }}>{tiempo.promedio ? `${tiempo.promedio} min` : "—"}</span>,
+          d: <>{tiempo.promedio && tiempo.antes ? <Delta v={tiempo.promedio - tiempo.antes} unit=" min" inverso vs={P.vs} vsc={P.vsc} cmp={`${tiempo.antes} min`} /> : null}
+            <span className="q-kx">{tiempo.pedidos ? <>Desde que entra hasta que se entrega · {tiempo.pedidos} {tiempo.pedidos === 1 ? "reparto" : "repartos"}</> : "Sin repartos entregados en este período"}</span></> }] : []),
       ]} />
       </div>
       {porSuc && <div className="q-mo">{attBox}</div>}
@@ -849,7 +854,7 @@ export function Styles() {
     .q-k{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;position:relative;overflow:hidden;min-width:0}
     .q-k:before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--c)}
     .q-k small{display:block;color:var(--ink3);font-size:12.5px;font-weight:600}.q-k b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;margin:4px 0 2px;font-variant-numeric:tabular-nums;color:var(--ink)}
-    .q-kd{font-style:normal;font-size:12.5px;font-weight:600;color:var(--ink3)}.q-kd.q-up{color:#15803d}.q-kd.q-dn{color:#DC2626}.q-kdv,.q-kdc{color:var(--ink3);font-weight:500}
+    .q-kd{font-style:normal;font-size:12.5px;font-weight:600;color:var(--ink3)}.q-kd.q-up{color:#15803d}.q-kd.q-dn{color:#DC2626}.q-kdv,.q-kdc,.q-kdvc{color:var(--ink3);font-weight:500}.q-kdvc{display:none}
     .q-kx{display:block;margin-top:6px;font-size:11.5px;color:var(--ink3);line-height:1.4}
     .q-kxl{display:flex;justify-content:space-between;gap:8px}.q-kxl>span{min-width:0}.q-kx .q-kxl b{font:600 11.5px/1.5 Inter,system-ui,sans-serif;letter-spacing:0;color:var(--ink2);flex:none;margin:0}.q-kxl+.q-kxl{margin-top:2px}
     .q-i2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}.q-i2 .q-box{margin:0}
@@ -957,7 +962,7 @@ export function Styles() {
     .q-ejt{padding:3px 9px;border-radius:999px;background:#F3F1EC;color:var(--ink2);font-size:11.5px;font-weight:700}
     a.q-btn{text-decoration:none}
     .q-ahora{margin:10px 2px 0;font-size:13px;color:var(--ink3);line-height:1.45}.q-ahora b{color:var(--ink2);font-weight:700}
-    @media(max-width:900px){.q-kc{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.q-kc5>.q-k:first-child{grid-column:1/-1}.q-k b{font-size:20px}.q-kdv{display:none}
+    @media(max-width:900px){.q-kc{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.q-kc5>.q-k:first-child{grid-column:1/-1}.q-k b{font-size:20px}.q-kdv{display:none}.q-kdvc{display:inline}
       .q-i2,.q-i2w{grid-template-columns:minmax(0,1fr)}.q-mo{display:block;margin-bottom:14px}.q-dk{display:none}.q-dsk{display:none}
       .q-bch{height:180px;margin-left:40px;margin-right:12px}.q-bcol em{font-size:10px}.q-bcols{gap:2px}
       .q-chb>div{grid-template-columns:96px 1fr 80px;font-size:12.5px}

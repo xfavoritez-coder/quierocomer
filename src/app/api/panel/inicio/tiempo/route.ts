@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 // que entró el pedido hasta que se marcó entregado. Con lo prometido al cliente y cuántos llegaron a tiempo.
 // Solo para locales con repartidores propios (Centro de pedidos) o con Delifast; a los demás no se les muestra.
 // Misma medición que Reportes › Tiempos de entrega (tiempos-cumplimiento). SOLO LECTURA.
-// GET ?restaurantId=X (o ?ids=a,b,c)&from=YYYY-MM-DD&to=YYYY-MM-DD
+// GET ?restaurantId=X (o ?ids=a,b,c)&from=YYYY-MM-DD&to=YYYY-MM-DD[&cfrom=&cto=]
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 /** Pedidos cerrados muchas horas después (olvidos) distorsionan el promedio. */
@@ -33,9 +33,17 @@ export async function GET(req: NextRequest) {
   }).map((r) => r.id);
   if (!conReparto.length) return NextResponse.json({ mostrar: false });
 
+  // Comparación (dueño, dic 2026): mismo día de la semana pasada (o el período anterior), con flecha roja o verde.
+  const cfrom = YMD.test(sp.get("cfrom") || "") ? sp.get("cfrom")! : null;
+  const cto = YMD.test(sp.get("cto") || "") ? sp.get("cto")! : cfrom;
+  const [act, antes] = await Promise.all([medir(conReparto, from, to), cfrom && cto ? medir(conReparto, cfrom, cto) : Promise.resolve(null)]);
+  return NextResponse.json({ mostrar: true, ...act, antes: antes && antes.pedidos ? antes.promedio : null });
+}
+
+async function medir(ids: string[], from: string, to: string) {
   const os = await prisma.posOrder.findMany({
     where: {
-      restaurantId: { in: conReparto }, isDelivery: true, posStatus: { not: "canceled" }, provider: { not: "legacy" },
+      restaurantId: { in: ids }, isDelivery: true, posStatus: { not: "canceled" }, provider: { not: "legacy" },
       createdAt: { gte: chileDayStart(from) ?? new Date(), lte: chileDayEnd(to) ?? new Date() },
       OR: [{ opsDeliveredAt: { not: null } }, { completedAt: { not: null } }],
     },
@@ -51,11 +59,10 @@ export async function GET(req: NextRequest) {
     n++; suma += min;
     if (o.promisedMinutes && o.promisedMinutes > 0) { conProm++; sumProm += o.promisedMinutes; if (min <= o.promisedMinutes) aTiempo++; }
   }
-  return NextResponse.json({
-    mostrar: true,
+  return {
     pedidos: n,
     promedio: n ? Math.round(suma / n) : null,
     prometido: conProm ? Math.round(sumProm / conProm) : null,
     pctATiempo: conProm ? Math.round((aTiempo / conProm) * 100) : null,
-  });
+  };
 }
