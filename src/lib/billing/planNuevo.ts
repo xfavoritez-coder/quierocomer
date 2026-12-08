@@ -9,7 +9,7 @@
 // Solo servidor.
 import { prisma } from "@/lib/prisma";
 import { sincronizarModulos } from "@/lib/billing/subscription-helpers";
-import { CONFIG_ID, PRODUCTOS_CAT, categoriaDe, creditoPosTienda, idConfig, modulo, type Cuenta, type ProductoId, type Seleccion } from "@/lib/precios/catalogo";
+import { CONFIG_ID, PRODUCTOS_CAT, categoriaDe, idConfig, modulo, type Cuenta, type ProductoId, type Seleccion } from "@/lib/precios/catalogo";
 
 export const IVA = 0.19;
 export const ACCION_PENDIENTE = "plan_pago_pendiente";
@@ -36,9 +36,7 @@ export function itemsDe(sel: Seleccion, cuenta: Cuenta): ItemPlan[] {
     if (!id) return;
     const pl = PRODUCTOS_CAT.find((p) => p.k === k)?.planes.find((x) => x.id === id);
     if (!pl || pl.p <= 0) return; // Carta gratis: no se contrata nada
-    // Con tienda, el POS Básico va incluido: el plan de POS se guarda con su precio menos el del Básico.
-    const credito = k === "pos" ? creditoPosTienda(sel) : 0;
-    out.push({ itemId: idConfig(id), itemType: k === "pos" || k === "tienda" ? "plan" : "addon", categoryId: categoriaDe(k), priceOverride: credito ? Math.max(0, pl.p - credito) : null });
+    out.push({ itemId: idConfig(id), itemType: k === "pos" || k === "tienda" ? "plan" : "addon", categoryId: categoriaDe(k), priceOverride: null });
   });
   cuenta.incluidos.forEach((m) => out.push({ itemId: idConfig(m), itemType: "addon", categoryId: null, priceOverride: 0 }));
   sel.modulos.filter((m) => !cuenta.incluidos.has(m)).forEach((m) => {
@@ -61,8 +59,7 @@ export async function aplicarItems(restaurantId: string, items: ItemPlan[]) {
   for (const it of items) {
     const ya = actuales.find((s) => s.itemId === it.itemId);
     // Un precio especial puesto por el superadmin (distinto de 0) se respeta si el módulo se paga aparte.
-    // Un precio que viene en el ítem (incluido = 0, o POS con el Básico de la tienda descontado) manda.
-    const override = it.priceOverride != null ? it.priceOverride : ya && ya.priceOverride != null && ya.priceOverride !== 0 ? ya.priceOverride : null;
+    const override = it.priceOverride === 0 ? 0 : ya && ya.priceOverride != null && ya.priceOverride !== 0 ? ya.priceOverride : null;
     if (ya) {
       if (ya.priceOverride !== override) await prisma.billingSubscription.update({ where: { id: ya.id }, data: { priceOverride: override } });
       continue;
