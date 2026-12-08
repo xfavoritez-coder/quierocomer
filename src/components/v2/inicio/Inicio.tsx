@@ -178,7 +178,7 @@ function Top({ rows }: { rows: [string, number][] }) {
 
 /** Lo más vendido: unidades y monto por producto, ordenable por cualquiera de las dos (dueño, dic 2026). */
 /** Lo más vendido, con una pestaña por canal cuando vende por más de uno (Todo · Mesas · Tienda online · Retiro…). */
-function TopVentas({ rows, porCanal }: { rows: { name: string; qty: number; revenue?: number }[]; porCanal?: Record<string, { name: string; qty: number; revenue?: number }[]> }) {
+function TopVentas({ titulo, rows, porCanal }: { titulo: string; rows: { name: string; qty: number; revenue?: number }[]; porCanal?: Record<string, { name: string; qty: number; revenue?: number }[]> }) {
   const [por, setPor] = useState<"qty" | "monto">("qty");
   const [canal, setCanal] = useState("");
   const canales = Object.entries(porCanal || {}).filter(([, ps]) => ps.length)
@@ -192,12 +192,17 @@ function TopVentas({ rows, porCanal }: { rows: { name: string; qty: number; reve
     <button type="button" className={por === k ? "on" : ""} aria-pressed={por === k} onClick={() => setPor(k)} title={`Ordenar por ${l.toLowerCase()}`}>{l}{por === k ? <ArrowDown /> : <ArrowUpDown />}</button>
   );
   return (
-    <div className="q-tv">
+    <>
+    {/* Título a la izquierda y los canales arriba a la derecha (dueño, dic 2026). */}
+    <div className="q-tv-top">
+      <div className="q-eb">{titulo}</div>
       {canales.length > 1 && (
         <div className="q-tv-tabs" role="tablist" aria-label="Canal">
           {[{ k: "", l: "Todo" }, ...canales].map((c) => <button key={c.k || "todo"} type="button" role="tab" aria-selected={activo === c.k} className={activo === c.k ? "on" : ""} onClick={() => setCanal(c.k)}>{c.l}</button>)}
         </div>
       )}
+    </div>
+    <div className="q-tv">
       <div className="q-tv-h"><span /><Col k="qty" l="Unidades" /><Col k="monto" l="Monto" /></div>
       {fs.map((x) => (
         <div key={x.name} className="q-tv-r">
@@ -207,6 +212,7 @@ function TopVentas({ rows, porCanal }: { rows: { name: string; qty: number; reve
         </div>
       ))}
     </div>
+    </>
   );
 }
 
@@ -671,7 +677,7 @@ export default function InicioV2() {
       </div>
       <div className={`q-i2${cargando ? " q-dim" : ""}`}>
         <Box title="Ventas por canal" mas={{ href: repUrl("ventas") }}>{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
-        <Box title={`Lo más vendido ${P.corto}`} mas={{ href: repUrl("platos") }}>{top.length ? <TopVentas rows={top} porCanal={hoy.productsBy} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
+        <Box title={top.length ? undefined : `Lo más vendido ${P.corto}`} mas={{ href: repUrl("platos") }}>{top.length ? <TopVentas titulo={`Lo más vendido ${P.corto}`} rows={top} porCanal={hoy.productsBy} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
       </div>
       {wspBox}
       {cartaBox}
@@ -792,6 +798,9 @@ export function Styles() {
     .q-cmt-d{font-size:12px;color:var(--ink3);margin-left:auto}
     .q-cmt-t{margin:0;font-size:13.5px;color:var(--ink2);line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
     .q-tv{padding:0 18px}
+    .q-tv-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px 10px 18px}
+    .q-tv-top .q-eb{flex:none;padding:0}
+    .q-tv-top .q-tv-tabs{margin:0;padding:0;justify-content:flex-end;min-width:0}
     .q-tv-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:4px 0 12px;padding-bottom:2px}.q-tv-tabs::-webkit-scrollbar{display:none}
     .q-tv-tabs button{flex:none;border:1px solid var(--line)!important;background:#fff!important;border-radius:999px!important;padding:4px 11px!important;min-height:0!important;height:auto!important;font-family:inherit;font-size:12.5px!important;font-weight:500;line-height:1.4!important;color:var(--ink2);cursor:pointer;white-space:nowrap;box-shadow:none!important}
     .q-tv-tabs button:hover{border-color:#D6D3CE}.q-tv-tabs button.on{background:#FFF4D6!important;border-color:#FEAC01!important;color:#57534E;font-weight:600}
