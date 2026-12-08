@@ -273,16 +273,15 @@ export default function ClientesPage() {
       </nav>
 
       <div className="lc-list">
-        <div className="lc-th"><span>Local</span><span>Etapa</span><span>Uso</span><span>Última actividad</span><span /></div>
+        <div className="lc-th"><span>Local</span><span>Etapa</span><span>Uso</span><span>Última actividad</span></div>
         {lista.map((e) => {
           const c = contacto(e);
           return (
             <div key={e.id} role="button" tabIndex={0} className={`lc-row${u.cliente === e.id ? " on" : ""}`} onClick={() => ir({ cliente: e.id, pestana: "resumen" }, true)} onKeyDown={(ev) => { if (ev.key === "Enter") ir({ cliente: e.id, pestana: "resumen" }, true); }}>
-              <span className="lc-who"><Logo e={e} /><span><b>{e.name}{promos[e.id] && <i className="lc-ptag" title={"Descuento especial: " + (promos[e.id].pct ? "−" + promos[e.id].pct + "%" : "−" + clp(promos[e.id].monto) + " al mes")}>{promos[e.id].nombre}</i>}</b><small>{[c.nombre, comuna(e.commune)].filter(Boolean).join(" · ") || e.slug}</small></span></span>
+              <span className="lc-who"><Logo e={e} /><span><span className="lc-nmr"><b>{e.name}{promos[e.id] && <i className="lc-ptag" title={"Descuento especial: " + (promos[e.id].pct ? "−" + promos[e.id].pct + "%" : "−" + clp(promos[e.id].monto) + " al mes")}>{promos[e.id].nombre}</i>}</b><Entrar e={e} chico /></span><small>{[c.nombre, comuna(e.commune)].filter(Boolean).join(" · ") || e.slug}</small></span></span>
               <span className="lc-st"><Badge stage={e.stage} />{e.subscriptionStatus === "TRIALING" && e.trialDaysLeft != null && <small>{e.trialDaysLeft > 0 ? `quedan ${e.trialDaysLeft} días` : "vence hoy"}</small>}</span>
               <span className="lc-c-uso"><Uso v={e.engagement} /></span>
               <span className="lc-ult">{hace(e.lastActivity)}</span>
-              <span className="lc-ent"><Entrar e={e} chico /></span>
             </div>
           );
         })}
@@ -741,7 +740,7 @@ const CSS = `
 .lc-chips button span{font:600 12px ui-monospace,monospace;color:var(--mu)}
 .lc-chips button.on{background:#57534E;border-color:#57534E;color:#fff}.lc-chips button.on span{color:#E7E5E4}
 .lc-list{background:#fff;border:1px solid var(--ln);border-radius:16px;overflow:hidden}
-.lc-th,.lc-row{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1.5fr) 120px 130px 86px;gap:14px;align-items:center;padding:0 18px}
+.lc-th,.lc-row{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1.5fr) 120px 130px;gap:14px;align-items:center;padding:0 18px}
 .lc-th{height:40px;background:var(--bg2);border-bottom:1px solid var(--ln);font-size:12px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.04em}
 .lc-row{min-height:68px;border-bottom:1px solid var(--ln);cursor:pointer;transition:background .12s}
 .lc-row:last-child{border-bottom:0}.lc-row:hover{background:#FBFAF8}.lc-row.on{background:var(--am-t)}
@@ -761,7 +760,11 @@ const CSS = `
 .lc-ult{font-size:13px;color:var(--mu)}
 .lc-ent{display:flex;justify-content:flex-end}
 .lc-mini{height:30px;padding:0 11px;border-radius:8px;border:1px solid #F3DDB0;background:#fff;color:var(--am-ink);font:700 12.5px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
-.lc-mini:hover{background:var(--am-t)}.lc-mini:disabled{opacity:.6;cursor:wait}
+.lc-mini:hover{background:var(--am-t)}
+/* «Entrar ↗» chiquito al lado del nombre (dueño, dic 2026; antes era una columna al final). */
+.lc-nmr{display:flex;align-items:center;gap:8px;min-width:0}.lc-nmr b{min-width:0}
+.lc-nmr .lc-mini{flex:none;height:22px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:700;background:#FFF8E6;border-color:#FBE3A6;opacity:.85;transition:opacity .15s,background .15s}
+.lc-row:hover .lc-nmr .lc-mini{opacity:1}.lc-nmr .lc-mini:hover{background:#FEAC01;border-color:#FEAC01;color:#3B2A00}.lc-mini:disabled{opacity:.6;cursor:wait}
 .lc-vacio{display:flex;flex-direction:column;align-items:center;gap:6px;padding:48px 16px;text-align:center;color:var(--mu);font-size:14px}
 .lc-vacio b{color:var(--tx);font-size:15.5px}
 .lc-mas{display:flex;justify-content:center;padding:16px 0 0}
@@ -868,15 +871,15 @@ html.lc-sin-scroll{overflow:hidden}
 .lc-tpls button:hover{border-color:var(--am);background:#FFFBF2}.lc-tpls button:disabled{opacity:.6;cursor:default}
 .lc-tpls b{font-size:14px;color:var(--tx)}.lc-tpls small{font-size:12.5px;color:var(--mu)}
 .lc-err{color:#B42318;font-size:13px;margin:10px 0 0}
-@media(max-width:1000px){.lc-kpis{grid-template-columns:repeat(3,1fr)}.lc-th,.lc-row{grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) 110px 86px}.lc-th span:nth-child(4),.lc-ult{display:none}}
+@media(max-width:1000px){.lc-kpis{grid-template-columns:repeat(3,1fr)}.lc-th,.lc-row{grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) 110px}.lc-th span:nth-child(4),.lc-ult{display:none}}
 @media(max-width:640px){
   .lc-head{flex-direction:column;gap:10px}.lc-head h1{font-size:22px}
   .lc-kpis{grid-template-columns:repeat(2,1fr)}.lc-kpi b{font-size:22px}
   .lc-kpi:last-child{grid-column:1/-1}
   .lc-bar{flex-direction:column}.lc-q{flex:none}.lc-sel{width:100%}
   .lc-th{display:none}
-  .lc-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who ent" "st uso";row-gap:8px;padding:12px 14px}
-  .lc-who{grid-area:who}.lc-st{grid-area:st}.lc-c-uso{grid-area:uso;width:96px}.lc-ent{grid-area:ent}
+  .lc-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who who" "st uso";row-gap:8px;padding:12px 14px}
+  .lc-who{grid-area:who}.lc-st{grid-area:st}.lc-c-uso{grid-area:uso;width:96px}
   .lc-pn{width:100%}.lc-pn-top{padding:16px 16px 0}
   .lc-nums{grid-template-columns:repeat(2,1fr)}
   .lc-checks,.lc-mods{grid-template-columns:1fr}
