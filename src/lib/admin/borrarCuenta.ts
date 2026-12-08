@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 
 /** SQL para borrar todos los datos de un local (hijos y el local mismo).
  *  Se ejecuta dentro de una transacción con `SET LOCAL session_replication_role = replica`. */
