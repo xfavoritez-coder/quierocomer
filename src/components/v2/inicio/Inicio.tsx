@@ -705,7 +705,6 @@ export default function InicioV2() {
           {PERIODOS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={periodo === k} className={periodo === k ? "on" : ""} onClick={() => setPeriodo(k)}>{l}</button>)}
         </div>
         {conVentas && sinVentasHoy && !cargando && <span className="q-per-n">Aún no hay ventas hoy · <button type="button" onClick={() => setPeriodo("ayer")}>Ver ayer</button></span>}
-        {conVentas && <a className="q-per-r q-per-rd" href={repUrl("resumen")}>Ver reporte completo <ArrowRight /></a>}
       </div>
       {conVentas ? <>
       <div className={cargando ? "q-dim" : undefined}>
@@ -726,9 +725,8 @@ export default function InicioV2() {
       </div>
       {porSuc && <div className="q-mo">{attBox}</div>}
       <div className="q-i2 q-i2w">
-        <Box>
-          <div className="q-chh"><div><b>Ventas por hora</b><small>{P.sub}, en miles de pesos<span className="q-dsk"> · pasa el mouse para comparar con {periodo === "semana" ? "la semana pasada" : `el ${P.cmp.toLowerCase()}`}</span></small></div>
-            <Btn onClick={() => (window.location.href = repUrl("ventas"))}>Ver reporte</Btn></div>
+        <Box mas={{ href: repUrl("ventas") }}>
+          <div className="q-chh"><div><b>Ventas por hora</b><small>{P.sub}, en miles de pesos<span className="q-dsk"> · pasa el mouse para comparar con {periodo === "semana" ? "la semana pasada" : `el ${P.cmp.toLowerCase()}`}</span></small></div></div>
           <div className={cargando ? "q-dim" : undefined}><HourChart today={today} last={last} dia={dia} nowH={periodo === "hoy" ? nowH : null} /></div>
         </Box>
         <div className="q-dk">{attBox}</div>
@@ -893,7 +891,7 @@ export function Styles() {
     .q-per-n{font-size:13px;color:var(--ink3)}.q-per-n button{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--amber-ink);cursor:pointer}
     .q .q-per-r{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--amber-ink);text-decoration:none;white-space:nowrap}.q-per-r svg{width:15px;height:15px}
     .q-dim{opacity:.5;transition:opacity .15s}
-    @media(max-width:700px){.q-per{gap:8px}.q-segp{width:100%}.q-segp button{flex:1}.q-per-rd{display:none!important}}
+    @media(max-width:700px){.q-per{gap:8px}.q-segp{width:100%}.q-segp button{flex:1}}
     .q .q-fal{border:0;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:4px;margin-top:10px;padding:7px 12px;border-radius:999px;background:var(--amber-tint);color:#8A5A00;font-size:13px;font-weight:600;text-decoration:none}.q .q-fal svg{width:15px;height:15px;transition:transform .15s}
     .q-mo{display:none}.q-dk{display:block}.q-dk .q-box{height:100%}
     .q-wel{display:flex;align-items:center;gap:18px;margin-bottom:14px}.q-wel h1{font-size:26px;font-weight:700;margin:6px 0 2px;letter-spacing:-.02em}
