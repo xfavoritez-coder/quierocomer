@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { isSuperAdmin } from "@/lib/adminAuth";
+import { chileDayRangeUtc } from "@/lib/driver/serialize";
 
 /** Busca sucursales hermanas por brandSlug. Devuelve [viewIds, allBrandIds]. */
 async function resolveBrandIds(restaurantId: string, extraIds: string[]): Promise<[string[], string[]]> {
@@ -70,8 +71,7 @@ function bucketExprForCol(col: string, gran: Granularity): string {
   return `date_trunc('month', ${localTs})::date`;
 }
 
-function generateExpectedBuckets(range: RangeParam, gran: Granularity): string[] {
-  const { from, to } = getRangeDates(range);
+function generateExpectedBuckets(from: Date, to: Date, gran: Granularity): string[] {
   const buckets: string[] = [];
 
   if (gran === "day") {
@@ -137,6 +137,8 @@ function formatLabel(dateStr: string, gran: Granularity, prevDateStr: string | n
  *  Params: restaurantId (required)
  *          branchIds    (optional, comma-separated)
  *          range        (today|7d|30d|90d|365d, default 30d)
+ *          from, to     (opcional, YYYY-MM-DD en hora de Chile; reemplazan a range. Lo usa Reportes › Clientes
+ *                        para seguir el selector de fechas principal; la barra es por día, semana o mes según el largo)
  */
 export async function GET(req: NextRequest) {
   const restaurantId = req.nextUrl.searchParams.get("restaurantId") || "";
@@ -148,8 +150,19 @@ export async function GET(req: NextRequest) {
   const extraIds = rawBranchIds ? rawBranchIds.split(",").map(s => s.trim()).filter(Boolean) : [];
   const [viewIds, allBrandIds] = await resolveBrandIds(restaurantId, extraIds);
 
-  const gran = getGranularity(range);
-  const { from, to } = getRangeDates(range);
+  const ymd = /^\d{4}-\d{2}-\d{2}$/;
+  const qFrom = req.nextUrl.searchParams.get("from") || "", qTo = req.nextUrl.searchParams.get("to") || "";
+  const custom = ymd.test(qFrom) && ymd.test(qTo) && qFrom <= qTo;
+  let gran: Granularity, from: Date, to: Date;
+  if (custom) {
+    from = chileDayRangeUtc(qFrom).start;
+    to = chileDayRangeUtc(qTo).end;
+    const dias = Math.round((to.getTime() - from.getTime()) / 864e5);
+    gran = dias <= 35 ? "day" : dias <= 120 ? "week" : "month";
+  } else {
+    gran = getGranularity(range);
+    ({ from, to } = getRangeDates(range));
+  }
 
   // viewIdsLiteral: sucursales que se están viendo (filtro del gráfico)
   // brandIdsLiteral: todas las sucursales de la marca (para saber primer pedido global)
@@ -237,7 +250,7 @@ export async function GET(req: NextRequest) {
 
   // Fill in missing buckets
   const rowMap = new Map(rows.map(r => [r.bucket, r]));
-  const expectedBuckets = generateExpectedBuckets(range, gran);
+  const expectedBuckets = generateExpectedBuckets(from, to, gran);
 
   const buckets = expectedBuckets.map((dateStr, idx) => {
     const existing = rowMap.get(dateStr);

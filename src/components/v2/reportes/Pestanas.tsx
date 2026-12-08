@@ -108,22 +108,21 @@ export function ClientesTab({ c }: { c: Ctx }) {
   </>);
 }
 
-// Nuevos vs recurrentes (venía de POS › Reportes › Clientes). API existente /api/panel/ecommerce/pos-orders/clients/chart,
-// que trabaja con rangos hacia atrás desde hoy; por eso tiene su propio selector (?serie=7d|30d|90d|365d, 30d no se escribe).
+// Nuevos vs recurrentes (venía de POS › Reportes › Clientes). API /api/panel/ecommerce/pos-orders/clients/chart con
+// from/to: sigue el selector de fechas principal de Reportes (dueño, dic 2026; antes tenía su propio 7/30/90 días/1 año).
 type Bucket = { date: string; label: string; newClients: number; recurringClients: number };
-const SERIES: [string, string][] = [["7d", "7 días"], ["30d", "30 días"], ["90d", "90 días"], ["365d", "1 año"]];
 function NuevosRecurrentes({ c }: { c: Ctx }) {
-  const serie = SERIES.some((x) => x[0] === c.sp.get("serie")) ? (c.sp.get("serie") as string) : "30d";
   // Respetar la sucursal seleccionada: sin branchIds la API auto-expande a toda la marca (brandSlug).
   // Con «Todas» se pasan los ids explícitos; con una sola sucursal se pasa solo esa.
   const branchParam = c.ids ? `&branchIds=${c.ids.join(",")}` : "";
-  const { data, error } = useJson<{ buckets: Bucket[]; gran: string }>(`/api/panel/ecommerce/pos-orders/clients/chart?restaurantId=${c.rid}&range=${serie}${branchParam}`);
+  const { data, error } = useJson<{ buckets: Bucket[]; gran: string }>(`/api/panel/ecommerce/pos-orders/clients/chart?restaurantId=${c.rid}&from=${c.r.from}&to=${c.r.to}${branchParam}`);
   const bs = data?.buckets || [];
   const nuevos = bs.reduce((s, b) => s + b.newClients, 0), rec = bs.reduce((s, b) => s + b.recurringClients, 0);
   const max = Math.max(1, ...bs.map((b) => b.newClients + b.recurringClients));
   const cada = bs.length <= 12 ? 1 : bs.length <= 31 ? 5 : 4;
   return (
-    <Caja t="Nuevos vs recurrentes" extra={<div className="q-rp-ser">{SERIES.map(([k, l]) => <button key={k} className={serie === k ? "on" : ""} onClick={() => c.setSp({ serie: k === "30d" ? null : k })}>{l}</button>)}</div>}>
+    <Caja t="Nuevos vs recurrentes">
+      <p className="q-rp-sub">{c.r.fechas}{data?.gran === "week" ? " · por semana" : data?.gran === "month" ? " · por mes" : ""}</p>
       <div className="q-rp-nrl">
         <span><i className="n" />Nuevos <b>{data ? num(nuevos) : "…"}</b></span>
         <span><i className="r" />Recurrentes <b>{data ? num(rec) : "…"}</b></span>
