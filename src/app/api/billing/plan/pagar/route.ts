@@ -98,13 +98,14 @@ export async function POST(req: NextRequest) {
 
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";
   const commerceOrder = `plan_${restaurantId.slice(-8)}_${Date.now().toString(36)}`;
+  const correo = safeFlowEmail((r.billingEmail || "").trim() || owner.email);
   try {
     const payment = await flowPost<{ url: string; token: string; flowOrder: number }>("/payment/create", {
       commerceOrder,
       subject: `${r.name} — ${tipo === "anual" ? "Plan anual" : "Suscripción"} QuieroComer`,
       amount: chargeGross,
       // Correo de facturación del local (ahí llega el comprobante); si no tiene, el de la cuenta.
-      email: safeFlowEmail((r.billingEmail || "").trim() || owner.email),
+      email: correo,
       urlConfirmation: `${baseUrl}/api/billing/plan/confirmar`,
       urlReturn: `${baseUrl}/api/billing/subscription-pay/return`,
     });
@@ -122,6 +123,11 @@ export async function POST(req: NextRequest) {
     await prisma.panelActivity.create({
       data: { restaurantId, action: "plan_pago_error", details: JSON.parse(JSON.stringify({ mensaje: e?.message ?? String(err), code: e?.code ?? null, status: e?.status ?? null, flow: e?.data ?? null, commerceOrder, chargeGross, tipo })) },
     }).catch(() => {});
+    // 1620: Flow no acepta el correo (normalmente porque su dominio no existe). Se dice cuál, para que lo cambien.
+    if (e?.code === 1620) {
+      const dominio = correo.split("@")[1] || correo;
+      return NextResponse.json({ error: `No pudimos iniciar el pago: el correo ${correo} no es válido porque el dominio «${dominio}» no existe. Cámbialo en Datos de facturación y vuelve a intentar.` }, { status: 400 });
+    }
     return NextResponse.json({ error: "No pudimos iniciar el pago. Intenta de nuevo." }, { status: 500 });
   }
 }
