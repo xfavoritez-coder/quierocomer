@@ -186,9 +186,11 @@ function Confirmar({ m, sub, onClose }: { m: ModDef; sub: SubData | null; onClos
         <div className="vt-ic vt-ic-m"><Icon /></div>
         <h3>Activar {m.nombre}</h3>
         <p className="vt-act-t">{m.vitrina?.t}.</p>
-        {planes.length > 0 && <div className="vt-pls">{planes.map((x) => (
-          <button type="button" key={x.id} className={`vt-pl${plan === x.id ? " vt-sel" : ""}`} onClick={() => setPlan(x.id)}>
-            <span className="vt-or" /><span className="vt-pln"><b>{x.name}{x.recommended && <em>Recomendado</em>}</b><small>{x.features[0]}</small></span><b>{fmt(x.price)}</b>
+        {planes.length > 0 && <div className="vt-ops">{planes.map((x) => (
+          <button type="button" key={x.id} className={`vt-op${plan === x.id ? " on" : ""}`} aria-pressed={plan === x.id} onClick={() => setPlan(x.id)}>
+            {x.recommended && <em className="vt-op-tag">Recomendado</em>}
+            <span className="vt-op-h"><i className="vt-or" /><b>{x.name}</b><span>{fmt(x.price)} <small>/mes</small></span></span>
+            {x.features[0] && <span className="vt-op-d">{x.features[0]}</span>}
           </button>))}</div>}
         {sug ? <div className="vt-ops">
           <button type="button" className={`vt-op${!subir ? " on" : ""}`} aria-pressed={!subir} onClick={() => setSubir(false)}>
@@ -202,14 +204,18 @@ function Confirmar({ m, sub, onClose }: { m: ModDef; sub: SubData | null; onClos
             <span className="vt-op-c">{sug.extras.map((x) => <i key={x}>+ {x}</i>)}</span>
           </button>
         </div>
-        : neto > 0 && <div className="vt-pr"><b>{fmt(neto)}</b><span>/mes + IVA · {fmt(Math.round(neto * (1 + IVA)))} con IVA</span></div>}
-        {sug ? <p className="vt-op-f">Neto + IVA · si lo sumas a mitad de mes pagas solo los días que quedan · sin permanencia</p> : <ul>
-          {!["inventario", "finanzas", "repartidores"].includes(m.slug) && <li><Check /><span>Usa tu carta de Mi carta: eliges qué productos mostrar.</span></li>}
-          <li><Check /><span>Se suma a tu suscripción y se cobra por Flow junto a tu mensualidad. Si lo sumas a mitad de mes, pagas solo los días que quedan.</span></li>
-          <li><Check /><span>Sin permanencia: lo quitas cuando quieras.</span></li>
-        </ul>}
-        <p className="vt-act-n">Te llevamos a Mi suscripción para confirmar el monto y activarlo.</p>
-        <div className="vt-act-b"><button type="button" className="q-btn q-ghost" onClick={onClose}>Cancelar</button><a className="q-btn q-pri" href={sug && subir ? `/panel/suscripcion?agregar=${sug.k}:${sug.plan.id}` : hrefAgregar(m, plan, sub)}>{sug ? `Continuar · +${fmt(sug && subir ? sug.delta : neto)}` : "Activar ahora"}</a></div>
+        : !planes.length && neto > 0 && <div className="vt-ops">
+          <div className="vt-op on vt-op-1">
+            <span className="vt-op-h"><Check className="vt-op-ok" /><b>{cortoMod}</b><span>+{fmt(neto)} <small>/mes</small></span></span>
+            <span className="vt-op-d">Se suma a tu suscripción y se cobra por Flow junto a tu mensualidad.</span>
+            <span className="vt-op-c">
+              {!["inventario", "finanzas", "repartidores", "loyalty"].includes(m.slug) && <i>✓ Usa tu carta de Mi carta</i>}
+              <i>✓ Sin permanencia</i><i>✓ Lo quitas cuando quieras</i>
+            </span>
+          </div>
+        </div>}
+        <p className="vt-op-f">Neto + IVA{neto > 0 && !sug ? ` (${fmt(Math.round(neto * (1 + IVA)))} con IVA)` : ""} · si lo sumas a mitad de mes pagas solo los días que quedan · confirmas el monto en Mi suscripción</p>
+        <div className="vt-act-b"><button type="button" className="q-btn q-ghost" onClick={onClose}>Cancelar</button><a className="q-btn q-pri" href={sug && subir ? `/panel/suscripcion?agregar=${sug.k}:${sug.plan.id}` : hrefAgregar(m, plan, sub)}>{neto > 0 || sug ? `Continuar · +${fmt(sug && subir ? sug.delta : neto)}` : "Continuar"}</a></div>
       </div>
     </div>
   );
@@ -414,6 +420,7 @@ export const VITRINA_CSS = `
 .q .vt-op-h{display:flex;align-items:center;gap:10px}.q .vt-op-h b{flex:1;font-size:15px;color:var(--ink)}.q .vt-op-h>span{font-weight:800;font-size:15px;color:var(--ink);white-space:nowrap}.q .vt-op-h small{font-weight:500;font-size:11.5px;color:var(--ink3)}
 .q .vt-op-d{display:block;font-size:13px;color:var(--ink2);margin:6px 0 0 26px;line-height:1.45}
 .q .vt-op-c{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 0 26px}.q .vt-op-c i{font-style:normal;font-size:12px;font-weight:600;color:#15803D;background:#ECFDF3;border-radius:7px;padding:3px 8px}
+.q div.vt-op-1{cursor:default}.q .vt-op-ok{width:16px;height:16px;flex:none;color:#fff;background:var(--amber);border-radius:50%;padding:3px;stroke-width:3.5}
 .q .vt-op-tag{position:absolute;top:-10px;right:14px;font-style:normal;background:#15803D;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px}
 .q .vt-op-f{font-size:12px;color:var(--ink3);margin:12px 0 16px;line-height:1.45}
 .q .vt-pl{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--pline);border-radius:12px;padding:10px 12px}
