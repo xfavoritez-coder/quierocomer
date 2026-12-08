@@ -3,15 +3,15 @@ import { prisma } from "@/lib/prisma";
 
 export const maxDuration = 30;
 
-const GRACE_DAYS = 3;
+const GRACE_DAYS = 5; // mismo plazo que muestra Mi suscripción
 
 /**
  * GET /api/cron/grace-period
  * Runs daily. Handles the grace period after plan expiry:
  *
  * - Day 0 (expiry day): handled by expiry-notify cron (email + WA)
- * - Day 1-3 (grace): subscription stays ACTIVE, everything works
- * - Day 3+: sets subscriptionStatus = PAST_DUE, orderingEnabled = false
+ * - Day 1-5 (grace): subscription stays ACTIVE, everything works
+ * - Day 5+: sets subscriptionStatus = PAST_DUE, orderingEnabled = false
  *   (pauses online orders, carta QR stays visible, POS closes open tables but no new ones)
  *
  * When payment is received (webhook), status returns to ACTIVE and

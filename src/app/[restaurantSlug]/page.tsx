@@ -587,8 +587,8 @@ export default async function CommuneOrNotFoundPage({ params }: Props) {
     const _chileDate = (d: Date) => { const c = new Date(d.toLocaleString('en-US', { timeZone: 'America/Santiago' })); c.setHours(0, 0, 0, 0); return c; }
     const _periodEnd = rest.currentPeriodEnd ? new Date(rest.currentPeriodEnd as unknown as string) : null
     const _trialEnd = rest.trialEndsAt ? new Date(rest.trialEndsAt as unknown as string) : null
-    const _hasAutoRenewal = !!(rest as any).flowSubscriptionId
-    const _GRACE_MS = _hasAutoRenewal ? 5 * 24 * 60 * 60 * 1000 : 0
+    // 5 días de plazo después del vencimiento para todos (igual que Mi suscripción): no se corta nada.
+    const _GRACE_MS = 5 * 24 * 60 * 60 * 1000
     const _gracedEnd = _periodEnd ? new Date(_periodEnd.getTime() + _GRACE_MS) : null
     const isMenuLive =
       (rest as any).billingExempt ||

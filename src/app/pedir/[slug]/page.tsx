@@ -84,10 +84,9 @@ export default async function PedirPage({ params }: { params: Promise<{ slug: st
   const todayChile = chileDate(new Date());
   const periodEnd = config.currentPeriodEnd ? new Date(config.currentPeriodEnd) : null;
   const trialEnd = config.trialEndsAt ? new Date(config.trialEndsAt) : null;
-  // Para suscriptores con autocobro Flow activo: 5 días de gracia post-vencimiento
-  // para cubrir retrasos de webhook. Pagos manuales: sin gracia, se corta en fecha.
-  const hasAutoRenewal = !!(config as any).flowSubscriptionId;
-  const GRACE_MS = hasAutoRenewal ? 5 * 24 * 60 * 60 * 1000 : 0;
+  // Días de plazo después del vencimiento (los mismos 5 que promete Mi suscripción): no se corta nada,
+  // pague con autocobro o a mano. Después del plazo recién se pausa.
+  const GRACE_MS = 5 * 24 * 60 * 60 * 1000;
   const gracedEnd = periodEnd ? new Date(periodEnd.getTime() + GRACE_MS) : null;
   const isMenuLive =
     config.billingExempt ||

@@ -910,6 +910,12 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail;
+      // Panel nuevo: el modal antiguo de planes cobra con los precios viejos. Todo lleva a Mi suscripción
+      // (renovar abre directo la ventana de pago con los planes y módulos nuevos).
+      if (uiVersion === "v2") {
+        window.location.href = detail?.renew ? "/panel/suscripcion?revisar=1" : "/panel/suscripcion";
+        return;
+      }
       const tab = detail?.initialTab;
       if (tab === "FREE" || tab === "GOLD" || tab === "PREMIUM") {
         setPlanModalInitialTab(tab);
@@ -926,7 +932,7 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("show-plan-modal", handler);
     return () => window.removeEventListener("show-plan-modal", handler);
-  }, [selectedRestEarly?.id]);
+  }, [selectedRestEarly?.id, uiVersion]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
