@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { idsDe, puedeTodas } from "@/app/api/panel/reportes-v2/sucursales";
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
+import { parseStoreConfig } from "@/lib/ecommerce/store-config";
+import { parseWaitMinutes } from "@/lib/ecommerce/scheduling";
 import { chileDayEnd, chileDayStart, toChileDateStr } from "@/lib/promoDates";
 
 export const runtime = "nodejs";
@@ -11,7 +13,7 @@ export const dynamic = "force-dynamic";
 // que entró el pedido hasta que se marcó entregado. Con lo prometido al cliente y cuántos llegaron a tiempo.
 // Solo para locales con repartidores propios (Centro de pedidos) o con Delifast; a los demás no se les muestra.
 // Misma medición que Reportes › Tiempos de entrega (tiempos-cumplimiento). SOLO LECTURA.
-// GET ?restaurantId=X (o ?ids=a,b,c)&from=YYYY-MM-DD&to=YYYY-MM-DD[&cfrom=&cto=]
+// GET ?restaurantId=X (o ?ids=a,b,c)&from=YYYY-MM-DD&to=YYYY-MM-DD
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 /** Pedidos cerrados muchas horas después (olvidos) distorsionan el promedio. */
@@ -26,30 +28,26 @@ export async function GET(req: NextRequest) {
   const ids = idsDe(sp);
   if (!ids.length || !(await puedeTodas(req, ids))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
-  const rs = await prisma.restaurant.findMany({ where: { id: { in: ids } }, select: { id: true, centroPedidosEnabled: true, ecommerceConfig: true } });
+  const rs = await prisma.restaurant.findMany({ where: { id: { in: ids } }, select: { id: true, centroPedidosEnabled: true, ecommerceConfig: true, ecommerceStoreConfig: true } });
   const conReparto = rs.filter((r) => {
     const df = parseEcommerceConfig(r.ecommerceConfig).delifast;
     return r.centroPedidosEnabled || !!(df?.enabled && df?.email && df?.password && df?.plataforma);
-  }).map((r) => r.id);
+  });
   if (!conReparto.length) return NextResponse.json({ mostrar: false });
 
-  // Comparación (dueño, dic 2026): mismo día de la semana pasada (o el período anterior), con flecha roja o verde.
-  const cfrom = YMD.test(sp.get("cfrom") || "") ? sp.get("cfrom")! : null;
-  const cto = YMD.test(sp.get("cto") || "") ? sp.get("cto")! : cfrom;
-  const [act, antes] = await Promise.all([medir(conReparto, from, to), cfrom && cto ? medir(conReparto, cfrom, cto) : Promise.resolve(null)]);
-  return NextResponse.json({ mostrar: true, ...act, antes: antes && antes.pedidos ? antes.promedio : null });
-}
-
-async function medir(ids: string[], from: string, to: string) {
+  // Tiempo prometido (dueño, dic 2026): el que el local tiene configurado en el punto de venta para delivery
+  // (el mismo que ve el cliente al pedir). Sin comparar con la semana pasada.
+  const prom = new Map(conReparto.map((r) => [r.id, parseWaitMinutes(parseStoreConfig(r.ecommerceStoreConfig).waitTimeDelivery, 0) || null]));
   const os = await prisma.posOrder.findMany({
     where: {
-      restaurantId: { in: ids }, isDelivery: true, posStatus: { not: "canceled" }, provider: { not: "legacy" },
+      restaurantId: { in: conReparto.map((r) => r.id) }, isDelivery: true, posStatus: { not: "canceled" }, provider: { not: "legacy" },
       createdAt: { gte: chileDayStart(from) ?? new Date(), lte: chileDayEnd(to) ?? new Date() },
       OR: [{ opsDeliveredAt: { not: null } }, { completedAt: { not: null } }],
     },
-    select: { createdAt: true, opsDeliveredAt: true, completedAt: true, promisedMinutes: true },
+    select: { restaurantId: true, createdAt: true, opsDeliveredAt: true, completedAt: true },
     take: 20000,
   });
+  const por = new Map<string, { n: number; suma: number; ok: number }>();
   let n = 0, suma = 0, conProm = 0, sumProm = 0, aTiempo = 0;
   for (const o of os) {
     const fin = o.opsDeliveredAt ?? o.completedAt;
@@ -57,12 +55,20 @@ async function medir(ids: string[], from: string, to: string) {
     const min = Math.round((fin.getTime() - o.createdAt.getTime()) / 60000);
     if (min <= 0 || min > MAX_MIN) continue;
     n++; suma += min;
-    if (o.promisedMinutes && o.promisedMinutes > 0) { conProm++; sumProm += o.promisedMinutes; if (min <= o.promisedMinutes) aTiempo++; }
+    const x = por.get(o.restaurantId) || { n: 0, suma: 0, ok: 0 }; x.n++; x.suma += min;
+    const p = prom.get(o.restaurantId);
+    if (p) { conProm++; sumProm += p; if (min <= p) { aTiempo++; x.ok++; } }
+    por.set(o.restaurantId, x);
   }
-  return {
+  const unaProm = conReparto.length === 1 ? prom.get(conReparto[0].id) ?? null : null;
+  return NextResponse.json({
+    mostrar: true,
     pedidos: n,
     promedio: n ? Math.round(suma / n) : null,
-    prometido: conProm ? Math.round(sumProm / conProm) : null,
+    // Con varias sucursales: el prometido promedio de los repartos (cada uno con el de su local).
+    prometido: unaProm ?? (conProm ? Math.round(sumProm / conProm) : null),
     pctATiempo: conProm ? Math.round((aTiempo / conProm) * 100) : null,
-  };
+    // Por sucursal (solo las que tienen reparto propio o Delifast), para «Ventas por sucursal».
+    sucursales: Object.fromEntries(conReparto.map((r) => { const x = por.get(r.id); return [r.id, { pedidos: x?.n || 0, promedio: x?.n ? Math.round(x.suma / x.n) : null, prometido: prom.get(r.id) ?? null }]; })),
+  });
 }

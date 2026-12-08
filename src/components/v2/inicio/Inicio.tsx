@@ -531,14 +531,12 @@ export default function InicioV2() {
       .then((d) => { if (vivo) setRecords(d && !d.error ? d : null); });
     return () => { vivo = false; };
   }, [clave]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [tiempo, setTiempo] = useState<{ mostrar: boolean; pedidos?: number; promedio?: number | null; prometido?: number | null; pctATiempo?: number | null; antes?: number | null } | null>(null);
+  const [tiempo, setTiempo] = useState<{ mostrar: boolean; pedidos?: number; promedio?: number | null; prometido?: number | null; pctATiempo?: number | null; sucursales?: Record<string, { pedidos: number; promedio: number | null; prometido: number | null }> } | null>(null);
   useEffect(() => {
     if (!rid && !ids) { setTiempo(null); return; }
     let vivo = true;
-    const { from, to, cf, ct } = rangoDe(periodo);
-    // Hoy se compara con el mismo día de la semana pasada.
-    const c0 = cf || masD(from, -7), c1 = ct || masD(to, -7);
-    fetch(`/api/panel/inicio/tiempo?${ids ? `ids=${idsKey}` : `restaurantId=${rid}`}&from=${from}&to=${to}&cfrom=${c0}&cto=${c1}`).then((x) => (x.ok ? x.json() : null)).catch(() => null)
+    const { from, to } = rangoDe(periodo);
+    fetch(`/api/panel/inicio/tiempo?${ids ? `ids=${idsKey}` : `restaurantId=${rid}`}&from=${from}&to=${to}`).then((x) => (x.ok ? x.json() : null)).catch(() => null)
       .then((d) => { if (vivo) setTiempo(d && !d.error ? d : null); });
     return () => { vivo = false; };
   }, [clave, periodo]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -733,7 +731,7 @@ export default function InicioV2() {
       ]} />
     </section>
   );
-  const attBox = porSuc ? <PorSucursal filas={porSuc} nombres={nombres} iconos={iconos} corto={P.corto} vs={P.cmp} cargando={cargando} compacto /> : cmtBox;
+  const attBox = porSuc ? <PorSucursal filas={porSuc} nombres={nombres} iconos={iconos} corto={P.corto} vs={P.cmp} cargando={cargando} compacto entrega={tiempo?.mostrar ? tiempo.sucursales : undefined} /> : cmtBox;
 
   return (
     <div className="q"><V2Styles /><Styles />
@@ -770,11 +768,15 @@ export default function InicioV2() {
             <span key={d.name} className="q-kxl"><span>{d.name} · {d.n.toLocaleString("es-CL")} {unidadDesc(d.name, d.n)}</span><b>{fmt(d.monto)}</b></span>
           ))}</span> : <span className="q-kx">Sin descuentos en este período</span> },
         // Tiempo total de entrega: desde que entra el pedido hasta que se marca entregado (solo delivery).
-        ...(tiempo?.mostrar ? [{ label: "Tiempo de entrega", c: "#0E9384",
-          // Rojo si va muy por sobre lo prometido (20% o más: prometes 50 y tarda 60 o más). Verde si cumple.
-          value: <span style={{ color: tiempo.promedio && tiempo.prometido ? (tiempo.promedio >= tiempo.prometido * 1.2 ? "#DC2626" : tiempo.promedio <= tiempo.prometido ? "#0E9384" : undefined) : undefined }}>{tiempo.promedio ? `${tiempo.promedio} min` : "—"}</span>,
-          d: <>{tiempo.promedio && tiempo.antes ? <Delta v={tiempo.promedio - tiempo.antes} unit=" min" inverso vs={P.vs} vsc={P.vsc} cmp={`${tiempo.antes} min`} /> : null}
-            <span className="q-kx">{tiempo.pedidos ? <>Desde que entra hasta que se entrega · {tiempo.pedidos} {tiempo.pedidos === 1 ? "reparto" : "repartos"}</> : "Sin repartos entregados en este período"}</span></> }] : []),
+        ...(tiempo?.mostrar ? [(() => {
+          // Prometido = el tiempo de delivery configurado en el punto de venta. Si el promedio lo pasa, va en rojo con
+          // cuántos minutos se pasó; si cumple, color normal (dueño, dic 2026).
+          const pasado = tiempo.promedio && tiempo.prometido ? tiempo.promedio - tiempo.prometido : 0;
+          return { label: "Tiempo de entrega", c: "#0E9384",
+            value: <span style={pasado > 0 ? { color: "#DC2626" } : undefined}>{tiempo.promedio ? `${tiempo.promedio} min` : "—"}</span>,
+            d: <>{pasado > 0 && <em className="q-kd q-dn">▲ {pasado} min sobre lo prometido</em>}
+              <span className="q-kx">{tiempo.pedidos ? <>{tiempo.prometido ? <>Prometido {tiempo.prometido} min · </> : null}desde que entra hasta que se entrega · {tiempo.pedidos} {tiempo.pedidos === 1 ? "reparto" : "repartos"}</> : <>Sin repartos entregados en este período{tiempo.prometido ? ` · prometido ${tiempo.prometido} min` : ""}</>}</span></> };
+        })()] : []),
       ]} />
       </div>
       {porSuc && <div className="q-mo">{attBox}</div>}
@@ -816,7 +818,7 @@ function IconoMarca({ url, inicial }: { url: string | null; inicial: string }) {
 }
 
 /** Vista «Todas»: cuánto vendió cada sucursal en el período, con su comparación. */
-function PorSucursal({ filas, nombres, iconos, corto, vs, cargando, compacto }: { filas: Suc[]; nombres: Record<string, string>; iconos: Record<string, { url: string | null; inicial: string }>; corto: string; vs: string; cargando: boolean; compacto?: boolean }) {
+function PorSucursal({ filas, nombres, iconos, corto, vs, cargando, compacto, entrega }: { filas: Suc[]; nombres: Record<string, string>; iconos: Record<string, { url: string | null; inicial: string }>; corto: string; vs: string; cargando: boolean; compacto?: boolean; entrega?: Record<string, { pedidos: number; promedio: number | null; prometido: number | null }> }) {
   const fs = [...filas].sort((a, b) => b.ventas - a.ventas);
   const m = Math.max(1, ...fs.map((x) => x.ventas));
   return (
@@ -826,7 +828,10 @@ function PorSucursal({ filas, nombres, iconos, corto, vs, cargando, compacto }: 
           const d = x.antes != null ? pct(x.ventas, x.antes) : null;
           return (
             <div key={x.id}>
-              <span className="q-suc-n"><b>{iconos[x.id] && <IconoMarca {...iconos[x.id]} />}{nombres[x.id] || "Sucursal"}</b><small>{x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}{x.pedidos > 0 ? ` · ${fmt(Math.round(x.ventas / x.pedidos))} ticket promedio` : ""}</small></span>
+              <span className="q-suc-n"><b>{iconos[x.id] && <IconoMarca {...iconos[x.id]} />}{nombres[x.id] || "Sucursal"}</b><small>{x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}{x.pedidos > 0 ? ` · ${fmt(Math.round(x.ventas / x.pedidos))} ticket promedio` : ""}</small>
+                {/* Tiempo de entrega de cada sucursal: solo las que tienen repartidores propios o Delifast. */}
+                {(() => { const t = entrega?.[x.id]; if (!t || !t.pedidos || !t.promedio) return null; const mal = !!t.prometido && t.promedio > t.prometido;
+                  return <small className="q-suc-t">🛵 Entrega <b style={mal ? { color: "#DC2626" } : undefined}>{t.promedio} min</b>{t.prometido ? ` · prometido ${t.prometido} min` : ""}{mal ? <b style={{ color: "#DC2626" }}> (+{t.promedio - t.prometido!})</b> : null}</small>; })()}</span>
               <span className="q-tr"><i style={{ width: `${(x.ventas / m) * 100}%` }} /></span>
               <span className="q-suc-v"><b>{fmt(x.ventas)}</b>{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : null}</span>
             </div>
@@ -878,6 +883,7 @@ export function Styles() {
     .q-rec-i{width:44px;height:44px;border-radius:50%;background:#FEAC01;display:grid;place-items:center;font-size:22px;flex:none;box-shadow:0 4px 14px rgba(254,172,1,.35)}
     .q-rec b{display:block;font-size:15.5px;color:#57534E;font-weight:800}.q-rec span{display:block;font-size:13px;color:#78716C;margin-top:2px;line-height:1.4}.q-rec .q-rec-i{display:grid;margin:0;color:#fff}
     @keyframes qrec{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+    .q-suc .q-suc-n small.q-suc-t{display:block;margin-top:3px;white-space:normal}.q-suc .q-suc-n .q-suc-t b{display:inline;font-size:inherit;font-weight:700;color:#57534E;margin:0}
     .q-kdv,.q-kdc,.q-kdvc{color:var(--ink3);font-weight:500}.q-kdvc{display:none}
     .q-kx{display:block;margin-top:6px;font-size:11.5px;color:var(--ink3);line-height:1.4}
     .q-kxl{display:flex;justify-content:space-between;gap:8px}.q-kxl>span{min-width:0}.q-kx .q-kxl b{font:600 11.5px/1.5 Inter,system-ui,sans-serif;letter-spacing:0;color:var(--ink2);flex:none;margin:0}.q-kxl+.q-kxl{margin-top:2px}
