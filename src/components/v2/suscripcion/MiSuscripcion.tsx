@@ -5,7 +5,7 @@
 // igual que Mi restaurante) y /api/billing/unsubscribe (desactivar). Pago de varias sucursales: /api/billing/group-pay.
 // Las URL de retorno de Flow NO se tocan: vuelven a /panel/suscripcion?upgraded=ok, que aquí se muestra como aviso.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CreditCard, Lock, RefreshCw, X, FileText, Receipt, Building2, MapPin } from "lucide-react";
+import { CreditCard, Lock, RefreshCw, Tag, X, FileText, Receipt, Building2, MapPin } from "lucide-react";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import SuscripcionTodas from "./SuscripcionTodas";
 import VitrinaPlan, { calcularHoy } from "./VitrinaPlan";
@@ -271,20 +271,42 @@ function UnaSucursal() {
           {hoy.monto > 0 && <span className="q-cof-w"><Lock />Pago con Webpay · tus datos de tarjeta nunca pasan por QuieroComer</span>}
         </div>
       </div>}>
-      <div className="q-co">
-        {cuentaSel.lineas.map((l) => <div key={l.n}><span>{l.n}</span><b>{fmt(l.p)}</b></div>)}
-        {cuentaSel.mods.map((m) => <div key={m.id}><span>Módulo · {m.n}</span><b>{fmt(m.p)}</b></div>)}
-        {cuentaSel.yrB > 0 && <div><span>Dominio .cl propio{sel.anual ? " · gratis con pago anual" : " · una vez al año"}</span><b>{sel.anual ? "Gratis" : fmt(cuentaSel.yrB)}</b></div>}
-        {cuentaSel.pct > 0 && <div className="add"><span>Descuento por {cuentaSel.n} productos ({cuentaSel.pct}%)</span><b>−{fmt(cuentaSel.desc)}</b></div>}
-        {cuentaSel.anu > 0 && <div className="add"><span>Pago anual · 20% de descuento</span><b>−{fmt(cuentaSel.anu)}/mes</b></div>}
-      </div>
-      <div className="q-co">
-        <div><span>{sel.anual ? "Equivale al mes (neto)" : "Total neto al mes"}</span><b>{fmt(cuentaSel.total)}</b></div>
-        <div className="t"><span>{sel.anual ? "Total del año con IVA" : "Total al mes con IVA"}</span><b>{fmt((sel.anual ? cuentaSel.total * 12 : cuentaSel.total) * 1.19)}</b></div>
-      </div>
-      {/* «Hoy pagas» solo si hoy se paga algo distinto del total; si es $0 se explica en una línea. */}
-      {hoy.monto === 0 && <p className="qd-nota">{hoy.nota}</p>}
-      {hoy.monto > 0 && Math.abs(hoy.monto - Math.round((sel.anual ? cuentaSel.total * 12 : cuentaSel.total) * 1.19)) > 1 && <div className="q-hoy"><span>Hoy pagas</span><b>{fmt(hoy.monto)}</b><small>{hoy.nota}</small></div>}
+      {(() => {
+        // Resumen tipo checkout: lo que contratas (neto al mes), descuentos en verde y abajo lo que se paga hoy con IVA.
+        const lista = cuentaSel.sumP + cuentaSel.sumE;
+        const neto = Math.round(hoy.monto / 1.19), iva = hoy.monto - neto;
+        const finMs = r?.currentPeriodEnd ? +new Date(r.currentPeriodEnd) : null;
+        const base = finMs && finMs > ahora ? finMs : ahora;
+        const mesCompleto = Math.round(cuentaSel.total * 1.19);
+        const prorrateo = !sel.anual && dirty && vigente && actualNet > 0 && hoy.monto > 0 && Math.abs(hoy.monto - mesCompleto) > 1;
+        const f = (ms: number) => fecha(new Date(ms).toISOString());
+        const cubre = sel.anual ? `Cubre 12 meses, hasta el ${f(base + 365 * 864e5)}.`
+          : prorrateo && finMs ? `Desde el ${f(finMs)} pagas ${fmt(cuentaSel.total)} + IVA al mes.`
+          : actualNet === 0 ? hoy.nota
+          : `Cubre hasta el ${f(base + 30 * 864e5)}. Después, ${fmt(cuentaSel.total)} + IVA al mes.`;
+        return <div className="q-ck">
+          <div className="q-ck-it">
+            {cuentaSel.lineas.map((l) => <div key={l.n}><span>{l.n}</span><b>{fmt(l.p)}</b></div>)}
+            {cuentaSel.mods.map((m) => <div key={m.id}><span>{m.n}</span><b>{fmt(m.p)}</b></div>)}
+            {cuentaSel.yrB > 0 && <div><span>Dominio .cl propio<small>{sel.anual ? "Gratis con pago anual" : "Una vez al año"}</small></span><b>{sel.anual ? "Gratis" : fmt(cuentaSel.yrB)}</b></div>}
+          </div>
+          <div className="q-ck-s">
+            {(cuentaSel.pct > 0 || cuentaSel.anu > 0) && <div><span>Subtotal</span><b>{fmt(lista)}</b></div>}
+            {cuentaSel.pct > 0 && <div className="dc"><span><Tag />Combo {cuentaSel.n} productos · −{cuentaSel.pct}%</span><b>−{fmt(cuentaSel.desc)}</b></div>}
+            {cuentaSel.anu > 0 && <div className="dc"><span><Tag />Pago anual · −20%</span><b>−{fmt(cuentaSel.anu)}</b></div>}
+            <div className="tm"><span>Total al mes</span><b>{fmt(cuentaSel.total)} <small>+ IVA</small></b></div>
+            {lista > cuentaSel.total && <p className="q-ck-ah">Ahorras {fmt(lista - cuentaSel.total)} al mes{sel.anual ? ` · ${fmt((lista - cuentaSel.total) * 12)} al año` : ""}</p>}
+          </div>
+          {hoy.monto > 0 ? <div className="q-ck-p">
+            {sel.anual && <div><span>12 meses × {fmt(cuentaSel.total)}</span><b>{fmt(cuentaSel.total * 12)}</b></div>}
+            {prorrateo && <div><span>{hoy.nota}</span><b>{fmt(neto)}</b></div>}
+            <div><span>Neto</span><b>{fmt(neto)}</b></div>
+            <div><span>IVA (19%)</span><b>{fmt(iva)}</b></div>
+            <div className="tot"><span>Total a pagar hoy</span><b>{fmt(hoy.monto)}</b></div>
+            <p>{cubre}</p>
+          </div> : <p className="q-ck-0">{hoy.nota}</p>}
+        </div>;
+      })()}
     </DetModal>
   );
 
@@ -456,6 +478,17 @@ function Styles() {
     .q-mi{width:38px;height:38px;border-radius:10px;background:#F5F4F1;color:#78716C;display:grid;place-items:center;flex:none}.q-mi svg{width:19px;height:19px;stroke-width:1.8}.q-mr.on .q-mi{background:var(--amber-tint);color:#A86E00}
     .q-str{display:flex;flex-direction:column;align-items:flex-end;gap:8px;text-align:right;flex:none}.q-str>b{font-size:28px;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}.q-str>b span{font-size:14px;font-weight:500;color:var(--ink3)}.q-str small{color:var(--ink3);font-size:12.5px}
     .qd-f:has(.q-cof){display:block}
+    .q-ck{display:flex;flex-direction:column;gap:14px}
+    .q-ck-it>div,.q-ck-s>div,.q-ck-p>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px;padding:4px 0}
+    .q-ck b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;color:var(--ink)}
+    .q-ck-it>div>span{color:var(--ink)}.q-ck-it small{display:block;font-size:12px;color:var(--ink3)}
+    .q-ck-s{border-top:1px solid var(--line);padding-top:10px}.q-ck-s>div>span{color:var(--ink2)}
+    .q-ck-s .dc span,.q-ck-s .dc b{color:#15803D;font-weight:600}.q-ck-s .dc span{display:inline-flex;align-items:center;gap:6px}.q-ck-s .dc svg{width:14px;height:14px}
+    .q-ck-s .tm{margin-top:4px;padding-top:9px;border-top:1px dashed var(--line)}.q-ck-s .tm span{font-weight:700;color:var(--ink)}.q-ck-s .tm b{font-weight:700}.q-ck-s .tm small{font-size:12px;font-weight:500;color:var(--ink3)}
+    .q-ck-ah{margin:6px 0 0;display:inline-block;font-size:12.5px;font-weight:700;color:#15803D;background:#ECFDF3;border-radius:8px;padding:4px 10px}
+    .q-ck-p{background:#FAFAF8;border:1px solid var(--line);border-radius:14px;padding:12px 14px}.q-ck-p>div>span{color:var(--ink2)}
+    .q-ck-p .tot{margin-top:6px;padding-top:10px;border-top:1px solid var(--line)}.q-ck-p .tot span{font-weight:700;color:var(--ink);font-size:15px}.q-ck-p .tot b{font-size:22px;font-weight:800;letter-spacing:-.02em}
+    .q-ck-p p,.q-ck-0{margin:6px 0 0;font-size:12.5px;color:var(--ink3);line-height:1.45}
     .q-cof{display:flex;flex-direction:column;gap:12px;width:100%}
     .qd .q-cof .q-cof-pay{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:52px;border:0;border-radius:14px;background:#FEAC01;color:#fff;font:700 16px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 0 #D18E00,0 6px 16px rgba(254,172,1,.3);transition:transform .08s,box-shadow .08s,filter .12s}
     .qd .q-cof-pay b{font-weight:800;font-variant-numeric:tabular-nums}.q-cof-pay svg{width:19px;height:19px;flex:none}

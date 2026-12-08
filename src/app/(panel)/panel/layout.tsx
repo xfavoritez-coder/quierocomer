@@ -315,13 +315,15 @@ function ExpiryBanner({ restaurantId, v2 = false, billing }: { restaurantId: str
     const vencio = status.subscriptionStatus === "ACTIVE" && !!periodEnd && periodEnd.getTime() <= now.getTime();
     const plazo = periodEnd ? new Date(periodEnd.getTime() + 5 * 86400000) : null;
     const enPlazo = vencio && !!plazo && plazo.getTime() > now.getTime();
-    const [tit, txt, cta] = isFreeNeverTried
-      ? ["Prueba todo gratis por 7 días", "Elige tu plan y empieza hoy.", "Empezar prueba"]
-      : enPlazo ? [`Tu plan venció el ${fechaCl(periodEnd!)}`, `Tienes hasta el ${fechaCl(plazo!)} para pagar. Después se pausan tu tienda, tu carta y tus pedidos.`, "Pagar ahora"]
-      : isExpired || isFreeTrialExpired ? ["Tu menú digital está fuera de línea", "Renueva tu plan para que tus clientes vuelvan a verlo.", "Renovar ahora"]
-      : isToday ? ["Tu plan vence hoy", "Paga hoy y sigues sin cortes.", "Pagar ahora"]
-      : isTomorrow ? ["Tu plan vence mañana", "Renueva para que tu menú digital siga activo.", "Renovar ahora"]
-      : ["Tu plan vence en 2 días", "Renueva ahora para no perder el acceso a tus funciones.", "Renovar ahora"];
+    // Cuando toca pagar, el botón abre directo la ventana de pago (?revisar=1); si no, lleva a elegir plan.
+    const PAGAR = "/panel/suscripcion?revisar=1", PLANES = "/panel/suscripcion";
+    const [tit, txt, cta, href] = isFreeNeverTried
+      ? ["Prueba todo gratis por 7 días", "Elige tu plan y empieza hoy.", "Empezar prueba", PLANES]
+      : enPlazo ? [`Tu plan venció el ${fechaCl(periodEnd!)}`, `Paga antes del ${fechaCl(plazo!)} para que tu tienda, tu carta y tus pedidos sigan funcionando.`, "Pagar ahora", PAGAR]
+      : isExpired || isFreeTrialExpired ? ["Tu menú digital está fuera de línea", "Elige tu plan para que tus clientes vuelvan a verlo.", "Ver planes", PLANES]
+      : isToday ? ["Tu plan vence hoy", "Paga hoy y sigues sin cortes.", "Pagar ahora", PAGAR]
+      : isTomorrow ? ["Tu plan vence mañana", "Paga ahora y sigues sin cortes.", "Pagar ahora", PAGAR]
+      : ["Tu plan vence en 2 días", "Paga ahora y sigues sin cortes.", "Pagar ahora", PAGAR];
     return (
       <div className={`qc-cinta${peligro ? " qc-cinta-dn" : ""}`} role="status">
         <style>{`.qc-cinta{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center}
@@ -330,7 +332,7 @@ function ExpiryBanner({ restaurantId, v2 = false, billing }: { restaurantId: str
 .qc-cinta svg{width:15px;height:15px;flex:none}
 @media(max-width:700px){.qc-cinta span{display:none}}`}</style>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></svg>
-        <b>{tit}</b><span>{txt}</span><a href="/panel/suscripcion">{cta} →</a>
+        <b>{tit}</b><span>{txt}</span><a href={href}>{cta} →</a>
       </div>
     );
   }
