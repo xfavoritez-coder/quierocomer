@@ -90,6 +90,7 @@ export async function GET(req: NextRequest) {
       addons: config.addons,
       categories: config.categories || [],
       headings: config.headings || {},
+      ...(config.multisucursal ? { multisucursal: config.multisucursal } : {}),
     },
     payments: payments.map(p => {
       const d = p.details as any;

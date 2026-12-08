@@ -81,8 +81,20 @@ export const dctoCombo = (n: number) => (n >= 4 ? 20 : n === 3 ? 15 : n === 2 ? 
 export const COMBOS: [n: number, pct: number][] = [[2, 10], [3, 15], [4, 20]];
 /** Descuento multisucursal (dueño, dic 2026): se gana pagando JUNTAS varias sucursales en un mismo pago
  *  (Mi suscripción › Todas). Cubre todo lo del local. 2 → 10% · 3-4 → 15% · 5 o más → 20%. */
-export const dctoMulti = (n: number) => (n >= 5 ? 20 : n >= 3 ? 15 : n === 2 ? 10 : 0);
 export const TRAMOS_MULTI: [desde: number, hasta: number | null, pct: number][] = [[2, 2, 10], [3, 4, 15], [5, null, 20]];
+export const dctoMulti = (n: number) => TRAMOS_MULTI.find(([d, h]) => n >= d && (h == null || n <= h))?.[2] ?? 0;
+export type TramoMulti = { desde: number; pct: number };
+/** Tramos editados en /admin/planes: se reemplazan en el lugar (el «hasta» de cada uno es el «desde» del siguiente − 1). */
+export function aplicarMulti(t: TramoMulti[] | null | undefined) {
+  if (!Array.isArray(t)) return;
+  const ok = t.map((x) => ({ desde: Math.round(Number(x?.desde)), pct: Math.round(Number(x?.pct)) }))
+    .filter((x) => x.desde >= 2 && x.pct >= 0 && x.pct <= 90).sort((a, b) => a.desde - b.desde)
+    .filter((x, i, a) => i === 0 || x.desde !== a[i - 1].desde);
+  const nuevo = ok.map((x, i): [number, number | null, number] => [x.desde, ok[i + 1] ? ok[i + 1].desde - 1 : null, x.pct]);
+  if (JSON.stringify(nuevo) === JSON.stringify(TRAMOS_MULTI)) return;
+  TRAMOS_MULTI.splice(0, TRAMOS_MULTI.length, ...nuevo);
+  versionPrecios++;
+}
 
 /** Pagos únicos o por uso (informativos). */
 export const PAGOS_UNICOS: [n: string, v: string][] = [
@@ -178,8 +190,9 @@ export function mismaSeleccion(a: Seleccion, b: Seleccion) {
 type PrecioCfg = { id: string; price: number; modulos?: string[]; name?: string; features?: string[] };
 let versionPrecios = 0;
 export const versionDePrecios = () => versionPrecios;
-export function aplicarPrecios(cfg: { plans?: PrecioCfg[]; addons?: PrecioCfg[] } | null | undefined) {
+export function aplicarPrecios(cfg: { plans?: PrecioCfg[]; addons?: PrecioCfg[]; multisucursal?: TramoMulti[] } | null | undefined) {
   if (!cfg) return;
+  aplicarMulti(cfg.multisucursal);
   const precioDe = (lista: PrecioCfg[] | undefined, id: string) => {
     const x = lista?.find((i) => i.id === id);
     return x && typeof x.price === "number" && Number.isFinite(x.price) && x.price >= 0 ? Math.round(x.price) : null;

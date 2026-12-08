@@ -5,7 +5,8 @@ import { flowPost, safeFlowEmail } from "@/lib/billing/flow";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
 import { inscripciones } from "@/lib/billing/autopago";
 import { type ItemSel, totalConItems, validarItems } from "@/lib/billing/grupo-items";
-import { dctoMulti } from "@/lib/precios/catalogo";
+import { dctoMulti, TRAMOS_MULTI } from "@/lib/precios/catalogo";
+import { getPricing } from "@/lib/pricing";
 
 /**
  * Pago de varias sucursales juntas (Mi suscripción con «Todas las sucursales»).
@@ -77,7 +78,8 @@ export async function GET(req: NextRequest) {
   }));
   // Mismo orden en que llegaron los ids (el del menú).
   filas.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-  return NextResponse.json({ sucursales: filas });
+  await getPricing().catch(() => null); // aplica los tramos de /admin/planes
+  return NextResponse.json({ sucursales: filas, tramos: TRAMOS_MULTI });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -118,6 +120,7 @@ export async function POST(req: NextRequest) {
     .map((x) => ({ id: x.r.id, nombre: sucursal(x.r), neto: x.tot.totalNet, bruto: x.tot.totalGross, items: x.items, especial: x.r.billingCustomPrice != null }));
   if (!lineas.length) return NextResponse.json({ error: "Estas sucursales no tienen nada que pagar. Elige un plan primero." }, { status: 400 });
   // Descuento multisucursal: según cuántas sucursales van en ESTE pago. Misma cuenta que muestra la pantalla.
+  await getPricing().catch(() => null); // tramos de /admin/planes
   const pct = dctoMulti(lineas.length);
   const listaBruto = lineas.reduce((s, l) => s + l.bruto, 0);
   if (pct > 0) for (const l of lineas) if (!l.especial) { l.neto = Math.round(l.neto * (1 - pct / 100)); l.bruto = Math.round(l.bruto * (1 - pct / 100)); }

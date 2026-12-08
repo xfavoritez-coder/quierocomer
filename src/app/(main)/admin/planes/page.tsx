@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { toast } from "sonner";
 import type { PricingConfig, PricePlan, PriceLine, PricingHeadings } from "@/lib/pricing";
-import { INC_CODIGO, MODULOS_CAT } from "@/lib/precios/catalogo";
+import { INC_CODIGO, MODULOS_CAT, TRAMOS_MULTI } from "@/lib/precios/catalogo";
 
 const F = "var(--font-display)";
 const GOLD = "#F4A623";
 
-type Tab = "planes" | "modulos" | "extras";
+type Tab = "planes" | "modulos" | "extras" | "multi";
 
 const clone = <T,>(x: T): T => (typeof structuredClone === "function" ? structuredClone(x) : JSON.parse(JSON.stringify(x)));
 const fmt = (n: number) => `$${(Number(n) || 0).toLocaleString("es-CL")}`;
@@ -431,6 +431,54 @@ export default function PlanesPage() {
     </div>
   );
 
+  // Descuento multisucursal: se gana pagando varias sucursales juntas desde Mi suscripción › Todas.
+  const tramos = cfg.multisucursal ?? TRAMOS_MULTI.map(([desde, , pct]) => ({ desde, pct }));
+  const setTramos = (fn: (t: { desde: number; pct: number }[]) => void) => mutate(c => { const t = (c.multisucursal ?? tramos).map(x => ({ ...x })); fn(t); c.multisucursal = t; });
+  const rango = (i: number) => { const d = tramos[i].desde, sig = tramos[i + 1]?.desde; return sig == null ? `${d} o más sucursales` : sig - 1 === d ? `${d} sucursales` : `${d} a ${sig - 1} sucursales`; };
+  const renderMultiTab = () => (
+    <div>
+      <div style={sectionHead}>
+        <div>
+          <h2 style={{ fontFamily: F, fontSize: "1.1rem", fontWeight: 800, color: "var(--adm-text)", margin: 0 }}>Descuento multisucursal</h2>
+          <p style={{ fontFamily: F, fontSize: "0.78rem", color: "var(--adm-text3)", margin: "4px 0 0" }}>Se aplica a todo lo del local cuando el dueño paga varias sucursales juntas. No aplica a locales con precio especial.</p>
+        </div>
+        <button style={btnNew} onClick={() => setTramos(t => { const u = t[t.length - 1]; t.push({ desde: (u?.desde ?? 1) + 1, pct: Math.min(90, (u?.pct ?? 0) + 5) }); })}>+ Nuevo tramo</button>
+      </div>
+      <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, overflow: "hidden", boxShadow: "var(--adm-card-shadow)", maxWidth: 560 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: F }}>
+          <thead>
+            <tr style={{ fontSize: "0.68rem", fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", background: "var(--adm-select-bg)" }}>
+              <th style={{ textAlign: "left", padding: "10px 14px" }}>Desde</th>
+              <th style={{ textAlign: "left", padding: "10px 14px" }}>Aplica a</th>
+              <th style={{ textAlign: "left", padding: "10px 14px" }}>Descuento</th>
+              <th style={{ width: 60 }}></th>
+            </tr>
+          </thead>
+          <tbody>
+            {tramos.map((t, i) => (
+              <tr key={i} style={{ borderTop: i > 0 ? "1px solid var(--adm-card-border)" : undefined }}>
+                <td style={{ padding: "10px 14px" }}>
+                  <input style={{ ...inp, padding: "5px 8px", width: 70, fontWeight: 700 }} type="number" min={2} value={t.desde}
+                    onChange={e => setTramos(x => { x[i].desde = Math.max(2, Math.round(Number(e.target.value) || 2)); })}
+                    onBlur={() => setTramos(x => { x.sort((a, b) => a.desde - b.desde); })} />
+                </td>
+                <td style={{ padding: "10px 14px", fontSize: "0.82rem", color: "var(--adm-text2)" }}>{rango(i)}</td>
+                <td style={{ padding: "10px 14px" }}>
+                  <input style={{ ...inp, padding: "5px 8px", width: 70, fontWeight: 700 }} type="number" min={0} max={90} value={t.pct}
+                    onChange={e => setTramos(x => { x[i].pct = Math.min(90, Math.max(0, Math.round(Number(e.target.value) || 0))); })} /> <span style={{ fontSize: "0.82rem", color: "var(--adm-text3)" }}>%</span>
+                </td>
+                <td style={{ padding: "10px 14px", textAlign: "right" }}>
+                  <button onClick={() => setTramos(x => { x.splice(i, 1); })} style={{ border: "none", background: "none", cursor: "pointer", color: "var(--adm-text3)", fontSize: "0.8rem" }}>Quitar</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {tramos.length === 0 && <p style={{ fontFamily: F, fontSize: "0.85rem", color: "var(--adm-text3)", padding: "16px 0" }}>Sin tramos: no hay descuento por pagar varias sucursales.</p>}
+    </div>
+  );
+
   const renderExtrasTab = () => (
     <div>
       <div style={sectionHead}>
@@ -512,6 +560,7 @@ export default function PlanesPage() {
         {tabBtn("planes", "Planes")}
         {tabBtn("modulos", "Módulos")}
         {tabBtn("extras", "Extras")}
+        {tabBtn("multi", "Multisucursal")}
       </div>
 
       {/* Content */}
@@ -519,6 +568,7 @@ export default function PlanesPage() {
         {tab === "planes" && renderPlanesTab()}
         {tab === "modulos" && renderModulosTab()}
         {tab === "extras" && renderExtrasTab()}
+        {tab === "multi" && renderMultiTab()}
       </div>
 
       {/* Floating save bar */}

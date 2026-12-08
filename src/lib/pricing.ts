@@ -60,6 +60,7 @@ export interface PricingConfig {
   extras: PriceLine[];         // Otros cobros variables
   headings?: PricingHeadings;  // Títulos/subtítulos de las secciones por defecto
   categories?: PricingCategory[]; // Secciones/categorías custom (además de las 2 por defecto)
+  multisucursal?: { desde: number; pct: number }[]; // Descuento por pagar varias sucursales juntas
 }
 
 const KEY = "pricing_config";
@@ -235,6 +236,10 @@ function normalize(p: unknown): PricingConfig {
     extras: cleanLines(o.extras),
     ...(headings ? { headings } : {}),
     ...(categories.length ? { categories } : {}),
+    ...(Array.isArray(o.multisucursal) ? { multisucursal: (o.multisucursal as { desde?: unknown; pct?: unknown }[])
+      .map((x) => ({ desde: Math.round(Number(x?.desde)), pct: Math.round(Number(x?.pct)) }))
+      .filter((x) => Number.isFinite(x.desde) && x.desde >= 2 && Number.isFinite(x.pct) && x.pct >= 0 && x.pct <= 90)
+      .sort((a, b) => a.desde - b.desde) } : {}),
   };
 }
 

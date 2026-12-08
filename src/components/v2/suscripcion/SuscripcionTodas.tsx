@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Lock, X, ShoppingCart } from "lucide-react";
 import { iconoMod } from "./iconos";
-import { dctoMulti, TRAMOS_MULTI } from "@/lib/precios/catalogo";
+import { aplicarMulti, dctoMulti, TRAMOS_MULTI } from "@/lib/precios/catalogo";
 import type { PedidosCiclo } from "./VitrinaPlan";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { guardarVista } from "@/components/v2/vistaSucursal";
@@ -47,6 +47,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
     setErr(false);
     fetch(`/api/billing/group-pay?ids=${encodeURIComponent(idsKey)}`).then((r) => r.json()).then((d) => {
       if (!Array.isArray(d.sucursales)) return setErr(true);
+      if (Array.isArray(d.tramos)) aplicarMulti((d.tramos as [number, number | null, number][]).map(([desde, , pct]) => ({ desde, pct })));
       let guardado: Record<string, Cambio> = {};
       try { guardado = JSON.parse(sessionStorage.getItem(CLAVE) || "{}"); } catch {}
       const fs = d.sucursales as Fila[];
