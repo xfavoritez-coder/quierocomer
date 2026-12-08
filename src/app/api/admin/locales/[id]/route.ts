@@ -236,6 +236,17 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       data.centroPedidosConfig = base;
     }
 
+    // «Cliente normal» (dueño, dic 2026): al quitar el plan bonificado se quita todo beneficio: sin precio especial
+    // y sin el vencimiento lejano de los bonificados (2099). Queda en el día 1 de los 5 de holgura (venció hace 1 día):
+    // sigue funcionando y Mi suscripción le pide pagar; si no paga, el cron grace-period pausa los pedidos.
+    if (body.clienteNormal === true) {
+      const actual = await prisma.restaurant.findUnique({ where: { id }, select: { currentPeriodEnd: true } });
+      data.billingExempt = false;
+      data.billingCustomPrice = null;
+      const lejos = actual?.currentPeriodEnd && actual.currentPeriodEnd.getTime() > Date.now() + 365 * 864e5;
+      if (lejos) { data.currentPeriodEnd = new Date(Date.now() - 864e5); data.subscriptionStatus = "ACTIVE"; }
+    }
+
     const restaurant = await prisma.restaurant.update({ where: { id }, data });
     // Invalidar cache del feed si cambiaron campos visibles al usuario
     const feedFields = ['name','phone','website','websiteIsOrderUrl','cartaProvider','instagram','googleMapsUrl','address','logoUrl','isActive'];
