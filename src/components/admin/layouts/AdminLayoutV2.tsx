@@ -517,6 +517,27 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     ? <img src={r.logoUrl} alt="" className="v2-logo" style={{ width: size, height: size }} />
     : <span className="v2-logo v2-logo-i" style={{ width: size, height: size, fontSize: size * .4 }}>{ini(r?.name)}</span>;
 
+  // «Todas las sucursales» / «Todas · marca» (dueño, dic 2026): los logos de las marcas apilados como cartas, con el
+  // número de locales en una burbuja. Con una sola marca se apila su mismo logo (una carta por sucursal, hasta 3).
+  const Pila = ({ rs, card = 24, paso = 6, badge = true }: { rs: any[]; card?: number; paso?: number; badge?: boolean }) => {
+    const porMarca = new Map<string, any>();
+    for (const r of rs) { const k = r.brandSlug ? `b:${r.brandSlug}` : `n:${(r.name || "").trim().toLowerCase()}`; if (!porMarca.has(k)) porMarca.set(k, r); }
+    let caras = [...porMarca.values()].slice(0, 3);
+    if (caras.length < 3) caras = Array.from({ length: Math.min(3, rs.length) }, (_, i) => caras[i] || caras[0]);
+    const n = caras.length, w = card + paso * (n - 1);
+    return (
+      <span className="v2-pila" style={{ width: w, height: w }} aria-hidden>
+        {caras.map((r, i) => (
+          <span key={i} className="v2-pila-c" style={{ left: paso * i, top: paso * (n - 1 - i), zIndex: n - i, opacity: 1 - i * 0.12 }}>
+            <Logo r={r} size={card} />
+          </span>
+        ))}
+        {badge && rs.length > 1 && <span className="v2-pila-n">{rs.length}</span>}
+      </span>
+    );
+  };
+  const rsVista = vista.tipo === "una" ? [] : restaurants.filter((r: any) => vista.ids.includes(r.id));
+
   // ↗ «Ver como cliente» (004): al lado de Tienda online, Menú digital y Loyalty abre su link real en otra pestaña.
   const slugSel = selected?.slug;
   const EXT: Record<string, [string, string]> = slugSel ? {
@@ -526,7 +547,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     loyalty: [`/fidelidad/${slugSel}`, "Ver tu tarjeta de Loyalty como la ve tu cliente (se abre en otra pestaña)"],
   } : {};
   // Logo del local en la pastilla del menú (celular); con «Todas» va el ícono de tienda.
-  const logoMenu = vista.tipo === "todas" ? <span className="v2-logo v2-logo-t"><Store /></span> : <Logo r={selected} size={24} />;
+  const logoMenu = vista.tipo !== "una" ? <Pila rs={rsVista} card={18} paso={4} badge={false} /> : <Logo r={selected} size={24} />;
   // ── Arrastrar para ordenar (tipo Notion) ────────────────────────────────────────────────────────────────
   // Computador: el agarre ⋮⋮ aparece a la izquierda al pasar el mouse. Celular: se mantiene apretado (~0,4 s).
   // Mientras se arrastra, el menú se reordena en vivo; al soltar se guarda en la cuenta.
@@ -714,7 +735,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
         </div>
         <div className="v2-wsrow">
           <button className="v2-ws" onClick={() => abreSelector && setLocOpen((o) => !o)} title={col && !mob ? `${tituloVista} · ${subVista || ""}` : abreSelector ? "Cambiar sucursal" : undefined} style={abreSelector ? undefined : { cursor: "default" }} aria-expanded={abreSelector ? locOpen : undefined}>
-            {vista.tipo === "todas" ? <span className="v2-logo v2-logo-t" style={{ width: 34, height: 34 }}><Store /></span> : <Logo r={selected} size={34} />}
+            {vista.tipo !== "una" ? <Pila rs={rsVista} card={26} paso={5} /> : <Logo r={selected} size={34} />}
             <span className="v2-ws-t"><b>{tituloVista}</b>{subVista && <small>{subVista}</small>}</span>
             {abreSelector && <ChevronsUpDown className="ud" />}
           </button>
@@ -730,7 +751,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
             )}
             {multi && !locQ && (
               <button className={`v2-popi${vista.tipo === "todas" ? " on" : ""}`} onClick={elegirTodas}>
-                <span className="v2-pico"><Store /></span><span>Todas las sucursales<small>{restaurants.length} locales{marcas.length > 1 ? ` · ${marcas.length} marcas` : ""}</small></span><Num n={activos ? suma(restaurants) : undefined} rs={restaurants} />
+                <Pila rs={restaurants} card={20} paso={4} badge={false} /><span>Todas las sucursales<small>{restaurants.length} locales{marcas.length > 1 ? ` · ${marcas.length} marcas` : ""}</small></span><Num n={activos ? suma(restaurants) : undefined} rs={restaurants} />
                 {vista.tipo === "todas" && !activos && <Check className="ck" />}
               </button>
             )}
@@ -979,7 +1000,12 @@ const CSS = `
 .v2-ws{min-width:0;display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:11px;text-align:left;background:#fff;border:1px solid var(--line);box-shadow:0 1px 2px rgba(41,37,36,.05);transition:border-color .12s,box-shadow .12s}
 .v2-ws:hover{border-color:#DDD8D0;box-shadow:0 2px 6px rgba(41,37,36,.07)}.v2-ws[aria-expanded="true"]{border-color:#E8C98F;box-shadow:0 0 0 3px #FFF1D9}
 .v2-ws .ud{width:16px;height:16px;color:var(--mute);flex:none;margin-left:auto}
-.v2-logo-t{display:grid;place-items:center;background:#F3F1ED;color:var(--ink3)}.v2-logo-t svg{width:17px;height:17px}
+.v2-logo-t{display:grid;place-items:center;background:#F3F1ED;color:var(--ink3)}
+.v2-pila{position:relative;display:inline-block;flex:none}
+.v2-pila-c{position:absolute;display:block;line-height:0;border-radius:9px;box-shadow:0 0 0 2px #fff,0 2px 6px rgba(41,37,36,.18);transition:transform .2s}
+.v2-pila-c .v2-logo{display:block;border-radius:8px}
+.v2-ws:hover .v2-pila-c:nth-child(2){transform:translate(2px,-2px)}.v2-ws:hover .v2-pila-c:nth-child(3){transform:translate(4px,-4px)}
+.v2-pila-n{position:absolute;right:-6px;bottom:-5px;z-index:5;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#FEAC01;color:#57534E;font-size:10px;font-weight:800;display:grid;place-items:center;box-shadow:0 0 0 2px #fff}.v2-logo-t svg{width:17px;height:17px}
 .v2-logo{border-radius:9px;object-fit:cover;flex:none}
 .v2-logo-i{display:grid;place-items:center;background:var(--amber);color:#fff;font-weight:800}
 .v2-ws-t{min-width:0;display:flex;flex-direction:column}
@@ -1051,7 +1077,7 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-locs{top:calc(100% - 2px)}.v2-mepop{bottom:calc(100% - 4px)}
 .v2-popi{display:flex;align-items:center;gap:9px;width:100%;padding:8px 9px;border-radius:8px;text-align:left;font-size:13.5px;font-weight:500;color:var(--ink2)!important}
 .v2-popi:hover{background:var(--hover)}.v2-popi small{display:block;font-size:11px;color:var(--mute)}.v2-popi span{flex:1;min-width:0}
-.v2-popi span.v2-logo{flex:none}.v2-popi span>small{margin-top:1px}
+.v2-popi span.v2-logo,.v2-popi span.v2-pila,.v2-popi .v2-pila span{flex:none}.v2-popi span>small{margin-top:1px}
 .v2-popi .ck{width:15px;height:15px;color:#B9740A}.v2-popi .i{width:16px;height:16px;color:var(--ink3)}
 .v2-red{color:#B91C1C!important}.v2-red .i{color:#B91C1C!important}
 .v2-main{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;overflow:hidden}
