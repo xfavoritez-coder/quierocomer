@@ -29,12 +29,12 @@ type PlanBase = Omit<PlanCat, "ref">;
 const BASE: { k: ProductoId; n: string; d: string; planes: PlanBase[] }[] = [
   { k: "pos", n: "Punto de venta", d: "Vende en tu local: caja, comandas y cocina.", planes: [
     { id: "basico", n: "Básico", p: 19900, para: "Para empezar a vender en tu local.", f: ["Venta rápida, retiro y delivery", "Impresión de comandas", "Caja y arqueo", "Reportes y estadísticas avanzadas", "Usuarios ilimitados", "Carta QR digital gratis"], inc: [] },
-    { id: "avanzado", n: "Avanzado", p: 34900, tag: "Recomendado", para: "Para locales con mesas y cocina.", f: ["Todo lo de Básico"], inc: ["boletas", "mesas", "kds", "inventario"] },
+    { id: "avanzado", n: "Avanzado", p: 34900, para: "Para locales con mesas y cocina.", f: ["Todo lo de Básico"], inc: ["boletas", "mesas", "kds", "inventario"] },
     { id: "premium", n: "Profesional", p: 49900, tag: "Todo incluido", suave: true, para: "Para locales con delivery o sucursales.", f: ["Todo lo de Avanzado", "Multisucursal"], inc: ["boletas", "mesas", "kds", "inventario", "finanzas", "apps", "repartidores"] },
   ] },
   { k: "tienda", n: "Tienda online", d: "Tu tienda propia, 0% comisión. El plan va por pedidos al mes.", planes: [
     { id: "tienda-pequeno", n: "Tienda 100", p: 19900, para: "Hasta 100 pedidos al mes.", f: ["Tienda con tu marca, 0% comisión", "Webpay, MercadoPago y Flow", "Panel de pedidos y comandas", "Cupones y encuestas", "Integración con Toteat"], inc: [] },
-    { id: "tienda-crecer", n: "Tienda 500", p: 49900, tag: "Recomendado", para: "Hasta 500 pedidos al mes.", f: ["Todo lo de Tienda 100"], inc: ["repartidores"] },
+    { id: "tienda-crecer", n: "Tienda 500", p: 49900, para: "Hasta 500 pedidos al mes.", f: ["Todo lo de Tienda 100"], inc: ["repartidores"] },
     { id: "tienda-alto", n: "Tienda ilimitada", p: 89900, tag: "Todo incluido", suave: true, para: "Sin límite de pedidos.", f: ["Todo lo de Tienda 500", "Implementación de la app gratis ($49.900)"], inc: ["repartidores", "recuperacion", "app"] },
   ] },
   { k: "carta", n: "Carta digital", d: "La página de tu local en el celular de cada cliente.", planes: [
