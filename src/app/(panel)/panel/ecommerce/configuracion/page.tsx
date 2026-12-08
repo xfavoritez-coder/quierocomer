@@ -5,6 +5,7 @@ import { ArrowLeft, Settings, Save, Palette, CreditCard, StickyNote, ConciergeBe
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { parseStoreConfig, type EcommerceStoreConfig } from "@/lib/ecommerce/store-config";
+import MetaCapiToken from "@/components/ecommerce/MetaCapiToken";
 import HorarioEditor from "@/components/ecommerce/HorarioEditor";
 import CierresEditor from "@/components/ecommerce/CierresEditor";
 import EncuestaSatisfaccion from "@/components/ecommerce/EncuestaSatisfaccion";
@@ -373,6 +374,7 @@ export default function EcommerceConfiguracionPage() {
                   Solo el número del Pixel, sin texto extra. Lo encuentras en Meta Business Suite → Administrador de eventos → tu Pixel. Activa el seguimiento de visitas, agregar al carrito, checkout y compras. Déjalo vacío para desactivarlo.
                 </p>
               </div>
+              {restaurantId && <MetaCapiToken restaurantId={restaurantId} />}
             </div>
           </section>
           )}
