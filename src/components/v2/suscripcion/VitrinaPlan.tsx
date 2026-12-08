@@ -146,7 +146,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
               const lista = c.sumP + c.sumE;
               return <div className="vp-sav">
                 <div className="vp-sav-r"><span className="a"><small>Antes</small><s>{$(lista)}</s></span><ArrowRight /><span className="n"><small>Ahora</small><b>{$(c.total)}</b></span><span className="m">al mes</span></div>
-                <div className="vp-sav-c">{c.pct > 0 && <i>−{c.pct}% por {c.n} productos</i>}{c.promo && <i className="pr">−{$(c.promo.monto)} · {c.promo.nombre}</i>}{c.anu > 0 && <i>−20% por pago anual</i>}</div>
+                <div className="vp-sav-c">{c.pct > 0 && <i>−{c.pct}% por {c.n} productos</i>}{c.promo && <i className="pr">{c.promo.pct ? `−${c.promo.pct}%` : `−${$(c.promo.monto)}`} · {c.promo.nombre}</i>}{c.anu > 0 && <i>−20% por pago anual</i>}</div>
                 <div className="vp-sav-t">Ahorras <b>{$(lista - c.total)}</b> al mes{sel.anual ? <> · <b>{$((lista - c.total) * 12)}</b> al año</> : null}</div>
               </div>;
             })()}

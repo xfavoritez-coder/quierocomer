@@ -29,7 +29,7 @@ interface SubInfo {
   billing: { totalNet: number; totalGross: number };
   catalog: { plans: Item[]; addons: Item[] };
   payments: { id: string; date: string; method: string; amount: number; plan: string | null }[];
-  promo?: { nombre: string; monto: number } | null;
+  promo?: { nombre: string; monto: number; pct?: number } | null;
 }
 
 // ── Etapas ──────────────────────────────────────────────────────────
@@ -141,7 +141,7 @@ function Uso({ v }: { v: number }) {
 export default function ClientesPage() {
   const [entries, setEntries] = useState<Entry[]>([]);
   // Descuentos especiales con nombre, para marcarlos en la lista.
-  const [promos, setPromos] = useState<Record<string, { nombre: string; monto: number }>>({});
+  const [promos, setPromos] = useState<Record<string, { nombre: string; monto: number; pct?: number }>>({});
   useEffect(() => { fetch("/api/admin/promos").then((r) => (r.ok ? r.json() : null)).then((d) => d?.promos && setPromos(d.promos)).catch(() => {}); }, []);
   const [stats, setStats] = useState<Stats | null>(null);
   const [total, setTotal] = useState(0);
@@ -277,7 +277,7 @@ export default function ClientesPage() {
           const c = contacto(e);
           return (
             <div key={e.id} role="button" tabIndex={0} className={`lc-row${u.cliente === e.id ? " on" : ""}`} onClick={() => ir({ cliente: e.id, pestana: "resumen" }, true)} onKeyDown={(ev) => { if (ev.key === "Enter") ir({ cliente: e.id, pestana: "resumen" }, true); }}>
-              <span className="lc-who"><Logo e={e} /><span><b>{e.name}{promos[e.id] && <i className="lc-ptag" title={"Descuento especial: −" + clp(promos[e.id].monto) + " al mes"}>{promos[e.id].nombre}</i>}</b><small>{[c.nombre, comuna(e.commune)].filter(Boolean).join(" · ") || e.slug}</small></span></span>
+              <span className="lc-who"><Logo e={e} /><span><b>{e.name}{promos[e.id] && <i className="lc-ptag" title={"Descuento especial: " + (promos[e.id].pct ? "−" + promos[e.id].pct + "%" : "−" + clp(promos[e.id].monto) + " al mes")}>{promos[e.id].nombre}</i>}</b><small>{[c.nombre, comuna(e.commune)].filter(Boolean).join(" · ") || e.slug}</small></span></span>
               <span className="lc-st"><Badge stage={e.stage} />{e.subscriptionStatus === "TRIALING" && e.trialDaysLeft != null && <small>{e.trialDaysLeft > 0 ? `quedan ${e.trialDaysLeft} días` : "vence hoy"}</small>}</span>
               <span className="lc-c-uso"><Uso v={e.engagement} /></span>
               <span className="lc-ult">{hace(e.lastActivity)}</span>
@@ -422,12 +422,17 @@ function Descuento({ id, d, onCambio }: { id: string; d: SubInfo; onCambio: () =
   const p = d.promo || null;
   const [ed, setEd] = useState(false);
   const [nombre, setNombre] = useState(p?.nombre || "Cliente inicial");
-  const [monto, setMonto] = useState(p ? String(p.monto) : "");
+  const [tipo, setTipo] = useState<"pct" | "monto">(p && !p.pct ? "monto" : "pct");
+  const [monto, setMonto] = useState(p ? String(p.pct || p.monto) : "10");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const custom = d.restaurant.billingCustomPrice;
-  const sinPromo = d.billing.totalNet + (p?.monto || 0); // lo que pagaría sin el descuento
-  const m = Math.round(Number(monto) || 0);
+  // Lo que pagaría sin el descuento especial: el total de hoy más lo que se le descuenta hoy por él.
+  const hoyPromo = p ? (p.pct ? Math.round((d.billing.totalNet * p.pct) / (100 - p.pct)) : p.monto) : 0;
+  const sinPromo = d.billing.totalNet + hoyPromo;
+  const m = tipo === "pct" ? Math.min(90, Number(monto) || 0) : Math.round(Number(monto) || 0);
+  const queda = tipo === "pct" ? Math.round(sinPromo * (1 - m / 100)) : Math.max(0, sinPromo - m);
+  const etiqueta = (x: { monto: number; pct?: number }) => (x.pct ? `−${x.pct}%` : `−${clp(x.monto)}`);
   const pedir = async (method: "PUT" | "DELETE", body?: object) => {
     setBusy(true); setErr(null);
     const r = await fetch(`/api/admin/locales/${id}/promo`, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
@@ -443,19 +448,20 @@ function Descuento({ id, d, onCambio }: { id: string; d: SubInfo; onCambio: () =
   };
   return (
     <section className="lc-card lc-dsc">
-      <div className="lc-card-h"><h3>Descuento especial</h3>{p && !ed && <span className="lc-dsc-tag">−{clp(p.monto)} · {p.nombre}</span>}</div>
+      <div className="lc-card-h"><h3>Descuento especial</h3>{p && !ed && <span className="lc-dsc-tag">{etiqueta(p)} · {p.nombre}</span>}</div>
       {custom != null && <p className="lc-nota">Tiene un <b>precio especial de {clp(custom)} + IVA</b> que manda sobre todo. Quítalo para que pague según su plan (con este descuento). <button type="button" className="lc-lnk" disabled={busy} onClick={quitarCustom}>Quitar precio especial</button></p>}
       {!ed ? (<>
-        <p className="lc-nota">{p ? <>Paga <b>{clp(d.billing.totalNet)} + IVA</b> en vez de {clp(sinPromo)}. Lo ve en Mi suscripción como «{p.nombre}».</> : "Un descuento fijo al mes, con nombre, que el cliente ve en Mi suscripción."}</p>
+        <p className="lc-nota">{p ? <>Paga <b>{clp(d.billing.totalNet)} + IVA</b> en vez de {clp(sinPromo)}. Lo ve en Mi suscripción como «{p.nombre}».</> : "Un descuento con nombre (en % sobre lo que elija o un monto fijo al mes) que el cliente ve en Mi suscripción."}</p>
         <div className="lc-dsc-b"><button type="button" className="lc-btn" onClick={() => setEd(true)}>{p ? "Cambiar" : "Agregar descuento"}</button>{p && <button type="button" className="lc-btn" disabled={busy} onClick={() => pedir("DELETE")}>Quitar</button>}</div>
       </>) : (<>
         <div className="lc-dsc-f">
           <label><span>Nombre (lo ve el cliente)</span><input value={nombre} onChange={(ev) => setNombre(ev.target.value)} maxLength={60} placeholder="Cliente inicial" /></label>
-          <label><span>Monto neto al mes</span><input value={monto} onChange={(ev) => setMonto(ev.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="6220" /></label>
+          <label><span>{tipo === "pct" ? "Porcentaje" : "Monto neto al mes"}</span><input value={monto} onChange={(ev) => setMonto(ev.target.value.replace(tipo === "pct" ? /[^\d.]/g : /\D/g, ""))} inputMode="decimal" placeholder={tipo === "pct" ? "10" : "6220"} /></label>
         </div>
-        {m > 0 && custom == null && <p className="lc-nota">Con su plan de hoy quedaría en <b>{clp(Math.max(0, sinPromo - m))} + IVA</b> al mes ({clp(Math.round(Math.max(0, sinPromo - m) * 1.19))} con IVA).</p>}
+        <div className="lc-dsc-t">{([["pct", "Porcentaje (%)"], ["monto", "Monto fijo ($)"]] as const).map(([k, l]) => <button key={k} type="button" className={tipo === k ? "on" : ""} onClick={() => { setTipo(k); setMonto(""); }}>{l}</button>)}</div>
+        {m > 0 && custom == null && <p className="lc-nota">{tipo === "pct" ? <>Se descuenta el {m}% de lo que elija (después del combo). </> : null}Con su plan de hoy quedaría en <b>{clp(queda)} + IVA</b> al mes ({clp(Math.round(queda * 1.19))} con IVA).</p>}
         {err && <p className="lc-nota" style={{ color: "#B42318" }}>{err}</p>}
-        <div className="lc-dsc-b"><button type="button" className="lc-btn" onClick={() => { setEd(false); setErr(null); }}>Cancelar</button><button type="button" className="lc-pri" disabled={busy || !nombre.trim() || m <= 0} onClick={() => pedir("PUT", { nombre, monto: m })}>Guardar descuento</button></div>
+        <div className="lc-dsc-b"><button type="button" className="lc-btn" onClick={() => { setEd(false); setErr(null); }}>Cancelar</button><button type="button" className="lc-pri" disabled={busy || !nombre.trim() || m <= 0} onClick={() => pedir("PUT", tipo === "pct" ? { nombre, pct: m } : { nombre, monto: m })}>Guardar descuento</button></div>
       </>)}
     </section>
   );
@@ -761,6 +767,9 @@ html.lc-sin-scroll{overflow:hidden}
 .lc-dsc .lc-card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.lc-dsc h3{margin:0}
 .lc-dsc-tag{font-size:12px;font-weight:700;color:#8A5300;background:#FFF1D1;border-radius:99px;padding:4px 10px;white-space:nowrap}
 .lc-dsc-b{display:flex;gap:8px;justify-content:flex-end}
+.lc-dsc-t{display:flex;gap:4px;padding:3px;border-radius:10px;background:rgba(87,83,78,.07);margin:-2px 0 10px}
+.lc-dsc-t button{flex:1;border:0;background:none;border-radius:8px;padding:6px 8px;font:600 12.5px Inter,system-ui,sans-serif;color:#57534E;cursor:pointer}
+.lc-dsc-t button.on{background:#fff;box-shadow:0 1px 3px rgba(87,83,78,.16),inset 0 -2px 0 #FEAC01}
 .lc-dsc-f{display:grid;grid-template-columns:1.4fr 1fr;gap:8px;margin:4px 0 10px}
 .lc-dsc-f label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--mu)}
 .lc-dsc-f input{height:40px;border:1px solid var(--ln2);border-radius:10px;padding:0 12px;font:500 14px Inter,system-ui,sans-serif;color:var(--tx);min-width:0}

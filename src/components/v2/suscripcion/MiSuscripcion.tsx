@@ -296,7 +296,7 @@ function UnaSucursal() {
           <div className="q-ck-s">
             {(cuentaSel.pct > 0 || cuentaSel.anu > 0 || !!cuentaSel.promo) && <div><span>Subtotal</span><b>{fmt(lista)}</b></div>}
             {cuentaSel.pct > 0 && <div className="dc"><span><Tag />Combo {cuentaSel.n} productos · −{cuentaSel.pct}%</span><b>−{fmt(cuentaSel.desc)}</b></div>}
-            {cuentaSel.promo && <div className="dc"><span><Tag />{cuentaSel.promo.nombre}</span><b>−{fmt(cuentaSel.promo.monto)}</b></div>}
+            {cuentaSel.promo && <div className="dc"><span><Tag />{cuentaSel.promo.nombre}{cuentaSel.promo.pct ? ` · −${cuentaSel.promo.pct}%` : ""}</span><b>−{fmt(cuentaSel.promo.monto)}</b></div>}
             {cuentaSel.anu > 0 && <div className="dc"><span><Tag />Pago anual · −20%</span><b>−{fmt(cuentaSel.anu)}</b></div>}
             <div className="tm"><span>Total al mes</span><b>{fmt(cuentaSel.total)} <small>+ IVA</small></b></div>
             {lista > cuentaSel.total && <p className="q-ck-ah">Ahorras {fmt(lista - cuentaSel.total)} al mes{sel.anual ? ` · ${fmt((lista - cuentaSel.total) * 12)} al año` : ""}</p>}

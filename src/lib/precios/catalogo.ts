@@ -90,7 +90,8 @@ export type Cuenta = {
 
 /** La cuenta de la vitrina, con los mismos números del sitio: combos, pago anual −20% y dominio gratis pagando anual. */
 /** Descuento especial con nombre (p. ej. «Cliente inicial»): monto fijo neto al mes. */
-export type Promo = { nombre: string; monto: number };
+/** `pct` > 0: porcentaje sobre lo que elija (después del combo); si no, `monto` fijo neto al mes. */
+export type Promo = { nombre: string; monto: number; pct?: number };
 
 export function calcular(sel: Seleccion, promo?: Promo | null): Cuenta {
   const incluidos = new Set<string>();
@@ -111,12 +112,14 @@ export function calcular(sel: Seleccion, promo?: Promo | null): Cuenta {
   const mods = extra.filter((m) => !m.anual);
   const sumE = mods.reduce((a, m) => a + m.p, 0);
   const bruto = sumP - desc + sumE;
-  const pm = promo && promo.monto > 0 && bruto > 0 ? Math.min(promo.monto, bruto) : 0;
+  const pm = !promo || bruto <= 0 ? 0
+    : promo.pct && promo.pct > 0 ? Math.round((bruto * Math.min(100, promo.pct)) / 100)
+    : promo.monto > 0 ? Math.min(promo.monto, bruto) : 0;
   const mes = bruto - pm;
   refT += sumE;
   const anu = sel.anual ? Math.round(mes * DCTO_ANUAL) : 0;
   const total = mes - anu;
-  return { lineas, mods, sumP, sumE, n, pct, desc, mes, anu, total, yr, yrB, ahorro: refT - total, ref: refT, incluidos, promo: pm ? { nombre: promo!.nombre, monto: pm } : null };
+  return { lineas, mods, sumP, sumE, n, pct, desc, mes, anu, total, yr, yrB, ahorro: refT - total, ref: refT, incluidos, promo: pm ? { nombre: promo!.nombre, monto: pm, ...(promo!.pct ? { pct: promo!.pct } : {}) } : null };
 }
 
 /** Id de cada plan o módulo del catálogo en pricing_config (lo que se guarda en BillingSubscription.itemId).
