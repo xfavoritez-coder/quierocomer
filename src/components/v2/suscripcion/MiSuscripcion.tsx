@@ -204,7 +204,7 @@ function UnaSucursal() {
     const actualMes = data!.billing.totalNet;
     const nuevoMes = cuentaSel.total;
     const cambio = dirty && cuentaSel.total > 0;
-    const monto = est === "NONE" || cambio ? nuevoMes : actualMes;
+    const monto = est === "NONE" || (cambio && actualMes <= 0) ? nuevoMes : actualMes; // con cambios, el nuevo total se ve en «Tu cuenta»
     const diasA = (t: number | null) => (t ? Math.max(1, Math.ceil((t - ahora) / DIA)) : 0);
     const haceDias = fin ? Math.max(1, Math.floor((ahora - fin) / DIA)) : 0;
     const finTxt = fecha(r.currentPeriodEnd);
@@ -237,7 +237,6 @@ function UnaSucursal() {
             <b>{fmt(monto)}<span> /mes + IVA</span></b>
             {/* Descuento especial (lo pone QuieroComer): siempre a la vista, con su nombre. */}
             {promo && <span className="q-st-promo"><Gift />{promo.nombre} · {promo.pct ? `−${promo.pct}%` : `−${fmt(promo.monto)} al mes`} incluido</span>}
-            {cambio && est !== "NONE" && actualMes > 0 && <div className="q-st-nuevo">Con los cambios que elegiste abajo pasas de <s>{fmt(actualMes)}</s> a <strong>{fmt(nuevoMes)}</strong>.</div>}
             {c.btn && c.act && <Btn kind="pri" disabled={saving} onClick={c.act} className="q-stb"><CreditCard />{saving ? "Procesando…" : c.btn}</Btn>}
             {c.link && c.act && <button type="button" className="q-st-lnk" disabled={saving} onClick={c.act}>{c.link}</button>}
           </div>}
