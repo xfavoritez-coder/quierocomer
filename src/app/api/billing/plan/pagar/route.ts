@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     where: { id: panelId },
     include: { restaurants: { where: { id: restaurantId }, take: 1, select: {
       id: true, name: true, currentPeriodEnd: true, subscriptionStatus: true, trialReminderSentAt: true,
-      billingExempt: true, billingCustomPrice: true, billingDiscount: true, billingDiscountType: true,
+      billingExempt: true, billingCustomPrice: true, billingDiscount: true, billingDiscountType: true, billingEmail: true,
     } } },
   });
   const r = owner?.restaurants[0];
@@ -103,7 +103,8 @@ export async function POST(req: NextRequest) {
       commerceOrder,
       subject: `${r.name} — ${tipo === "anual" ? "Plan anual" : "Suscripción"} QuieroComer`,
       amount: chargeGross,
-      email: safeFlowEmail(owner.email),
+      // Correo de facturación del local (ahí llega el comprobante); si no tiene, el de la cuenta.
+      email: safeFlowEmail((r.billingEmail || "").trim() || owner.email),
       urlConfirmation: `${baseUrl}/api/billing/plan/confirmar`,
       urlReturn: `${baseUrl}/api/billing/subscription-pay/return`,
     });
