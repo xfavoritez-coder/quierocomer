@@ -36,6 +36,7 @@ interface BillingRow {
   currentPeriodEnd: string | null; lastPaymentAt: string | null; trialEndsAt: string | null;
   billingExempt: boolean; daysLeft: number | null; netAmount: number; grossAmount: number; method: string;
   billingRut: string | null;
+  items?: string[] | null; lastPayment?: { monto: number | null; tipo: string | null; at: string } | null;
 }
 
 interface BillingData {
@@ -184,7 +185,9 @@ function BillingSection({ data }: { data: BillingData }) {
                   <tr key={r.id} style={{ borderTop: i > 0 ? "1px solid var(--adm-card-border)" : undefined }}>
                     <td style={{ padding: "10px 8px 10px 0", color: "var(--adm-text)", fontWeight: 600, maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</td>
                     <td style={{ padding: "10px 8px" }}>
-                      <span style={{ color: PLAN_COLOR[r.plan] || "#888", fontWeight: 700, fontSize: "0.75rem" }}>{r.plan}</span>
+                      {r.items?.length
+                        ? <span title={r.items.join(" + ")} style={{ display: "block", maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--adm-text2)", fontWeight: 600, fontSize: "0.75rem" }}>{r.items.join(" + ")}</span>
+                        : <span style={{ color: PLAN_COLOR[r.plan] || "#888", fontWeight: 700, fontSize: "0.75rem" }}>{r.plan}</span>}
                     </td>
                     <td style={{ padding: "10px 8px" }}>
                       {r.billingExempt
@@ -193,7 +196,8 @@ function BillingSection({ data }: { data: BillingData }) {
                       }
                     </td>
                     <td style={{ padding: "10px 8px", textAlign: "right", color: r.subscriptionStatus === "ACTIVE" && !r.billingExempt ? "#4ade80" : "var(--adm-text2)", fontWeight: 700 }}>
-                      {r.billingExempt ? "—" : fmtMoney(r.netAmount)}
+                      {r.billingExempt ? "—" : <>{fmtMoney(r.netAmount)}<span style={{ display: "block", fontSize: "0.66rem", fontWeight: 500, color: "var(--adm-text3)" }}>neto al mes</span></>}
+                      {r.lastPayment?.monto != null && <span title={r.lastPayment.tipo || undefined} style={{ display: "block", fontSize: "0.68rem", fontWeight: 600, color: "var(--adm-text2)", marginTop: 2, whiteSpace: "nowrap" }}>Pagó {fmtMoney(r.lastPayment.monto)} · {fmtDate(r.lastPayment.at)}</span>}
                     </td>
                     <td style={{ padding: "10px 8px", textAlign: "center" }}>
                       {r.daysLeft === null ? <span style={{ color: "var(--adm-text3)" }}>—</span>

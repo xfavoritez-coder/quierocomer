@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { checkAdminAuth } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { planNetAmount } from "@/lib/billing/plans-config";
+import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
 
 export async function GET(req: NextRequest) {
   const authErr = checkAdminAuth(req);
@@ -45,10 +46,33 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  // Último pago real de cada local (pagos online del plan y pagos manuales registrados).
+  const pagos = await prisma.panelActivity.findMany({
+    where: { restaurantId: { in: restaurantIds }, action: { in: ["payment_received", "manual_payment"] } },
+    select: { restaurantId: true, details: true, createdAt: true },
+    orderBy: { createdAt: "desc" },
+  });
+  const ultimoPago = new Map<string, { monto: number | null; tipo: string | null; at: string }>();
+  for (const p of pagos) {
+    if (ultimoPago.has(p.restaurantId)) continue;
+    const d = (p.details || {}) as any;
+    const monto = Number(d.amountGross ?? d.amount ?? d.monto ?? NaN);
+    ultimoPago.set(p.restaurantId, { monto: Number.isFinite(monto) ? monto : null, tipo: d.plan || d.methodLabel || null, at: p.createdAt.toISOString() });
+  }
+  // Lo que paga hoy al mes según su suscripción (módulos, combo y descuentos); el plan antiguo solo si no tiene ítems.
+  const totales = new Map<string, { net: number; items: string[] }>();
+  await Promise.all(restaurants.map(async (r) => {
+    try {
+      const t = await calculateMonthlyTotal(r.id);
+      if (t.items.length) totales.set(r.id, { net: t.totalNet, items: t.items.map((i) => i.name) });
+    } catch { /* se usa el plan antiguo */ }
+  }));
+
   const now = Date.now();
 
   const rows = restaurants.map(r => {
-    const net = r.customPlanPriceNet ?? planNetAmount(r.plan as any);
+    const tot = totales.get(r.id);
+    const net = tot ? tot.net : (r.customPlanPriceNet ?? planNetAmount(r.plan as any));
     const iva = Math.round(net * 0.19);
     const gross = net + iva;
     const daysLeft = r.currentPeriodEnd
@@ -85,6 +109,8 @@ export async function GET(req: NextRequest) {
       grossAmount: gross,
       method,
       billingRut: r.billingRut ?? null,
+      items: tot?.items ?? null,
+      lastPayment: ultimoPago.get(r.id) ?? null,
     };
   });
 
