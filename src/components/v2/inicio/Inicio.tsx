@@ -144,7 +144,8 @@ function Delta({ v, unit = "%", vs, cmp, inverso, sd }: { v: number | null; unit
 }
 
 function Kpis({ items }: { items: { label: string; value: React.ReactNode; d: React.ReactNode; c: string; x?: React.ReactNode }[] }) {
-  return <div className="q-kc">{items.map((k) => <div key={k.label} className="q-k" style={{ ["--c" as string]: k.c }}><small>{k.label}</small><b>{k.value}</b>{k.d}{k.x}</div>)}</div>;
+  // Con 5 tarjetas el primero (ventas) va más ancho, para que ninguna quede sola en una fila.
+  return <div className={`q-kc${items.length === 5 ? " q-kc5" : ""}`}>{items.map((k) => <div key={k.label} className="q-k" style={{ ["--c" as string]: k.c }}><small>{k.label}</small><b>{k.value}</b>{k.d}{k.x}</div>)}</div>;
 }
 
 function HourChart({ today, last, dia, nowH }: { today: number[]; last: number[]; dia: string; nowH: number | null }) {
@@ -491,6 +492,16 @@ export default function InicioV2() {
   const [wsp, setWsp] = useState<Wsp | null>(null);
   const [carta, setCarta] = useState<Carta | null>(null);
   const [loy, setLoy] = useState<{ a: Loy; c: Loy | null } | null>(null);
+  // Tiempo de entrega (dic 2026): solo una sucursal y solo con repartidores propios o Delifast (lo decide la API).
+  const [tiempo, setTiempo] = useState<{ mostrar: boolean; pedidos?: number; promedio?: number | null; prometido?: number | null; pctATiempo?: number | null } | null>(null);
+  useEffect(() => {
+    if (!rid || ids) { setTiempo(null); return; }
+    let vivo = true;
+    const { from, to } = rangoDe(periodo);
+    fetch(`/api/panel/inicio/tiempo?restaurantId=${rid}&from=${from}&to=${to}`).then((x) => (x.ok ? x.json() : null)).catch(() => null)
+      .then((d) => { if (vivo) setTiempo(d && !d.error ? d : null); });
+    return () => { vivo = false; };
+  }, [clave, periodo]); // eslint-disable-line react-hooks/exhaustive-deps
   const bWsp = !!ini?.bloques?.whatsapp, bCarta = !!ini?.bloques?.carta;
   useEffect(() => {
     if (!rid || (!bWsp && !bCarta)) { setWsp(null); setCarta(null); return; }
@@ -708,6 +719,9 @@ export default function InicioV2() {
           d: (hoy.discountsBy || []).length > 0 ? <span className="q-kx">{(hoy.discountsBy || []).slice(0, 4).map((d) => (
             <span key={d.name} className="q-kxl"><span>{d.name} · {d.n.toLocaleString("es-CL")} {unidadDesc(d.name, d.n)}</span><b>{fmt(d.monto)}</b></span>
           ))}</span> : <span className="q-kx">Sin descuentos en este período</span> },
+        // Tiempo total de entrega: desde que entra el pedido hasta que se marca entregado (solo delivery).
+        ...(tiempo?.mostrar ? [{ label: "Tiempo de entrega", value: tiempo.promedio ? `${tiempo.promedio} min` : "—", c: "#0E9384",
+          d: <span className="q-kx">{tiempo.pedidos ? <>De que entra a que se entrega · {tiempo.pedidos} {tiempo.pedidos === 1 ? "delivery" : "deliveries"}{tiempo.prometido ? <> · prometido {tiempo.prometido} min{tiempo.pctATiempo != null ? <> · <b className="q-kxb">{tiempo.pctATiempo}% a tiempo</b></> : null}</> : null}</> : "Sin deliveries entregados en este período"}</span> }] : []),
       ]} />
       </div>
       {porSuc && <div className="q-mo">{attBox}</div>}
@@ -803,6 +817,8 @@ export function Styles() {
     .q .q-h1{font-size:22px;font-weight:700;letter-spacing:-.02em;margin:0 0 3px;color:var(--ink)}
     .q-skel{background:#F3F1EC;border-radius:14px;margin-bottom:14px;animation:qsk 1.2s ease-in-out infinite}@keyframes qsk{50%{opacity:.55}}
     .q-kc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0 14px}
+    .q-kc5{grid-template-columns:repeat(6,minmax(0,1fr))}.q-kc5>.q-k:first-child{grid-column:span 2}
+    .q-kc .q-kx .q-kxb{display:inline;font:600 11.5px/1.4 Inter,system-ui,sans-serif;color:#0E9384;letter-spacing:0;margin:0}
     .q-k{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;position:relative;overflow:hidden;min-width:0}
     .q-k:before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--c)}
     .q-k small{display:block;color:var(--ink3);font-size:12.5px;font-weight:600}.q-k b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;margin:4px 0 2px;font-variant-numeric:tabular-nums;color:var(--ink)}
@@ -914,7 +930,7 @@ export function Styles() {
     .q-ejt{padding:3px 9px;border-radius:999px;background:#F3F1EC;color:var(--ink2);font-size:11.5px;font-weight:700}
     a.q-btn{text-decoration:none}
     .q-ahora{margin:10px 2px 0;font-size:13px;color:var(--ink3);line-height:1.45}.q-ahora b{color:var(--ink2);font-weight:700}
-    @media(max-width:900px){.q-kc{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.q-k b{font-size:20px}.q-kdv{display:none}
+    @media(max-width:900px){.q-kc{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.q-kc5>.q-k:first-child{grid-column:1/-1}.q-k b{font-size:20px}.q-kdv{display:none}
       .q-i2,.q-i2w{grid-template-columns:minmax(0,1fr)}.q-mo{display:block;margin-bottom:14px}.q-dk{display:none}.q-dsk{display:none}
       .q-bch{height:180px;margin-left:40px;margin-right:12px}.q-bcol em{font-size:10px}.q-bcols{gap:2px}
       .q-chb>div{grid-template-columns:96px 1fr 80px;font-size:12.5px}
