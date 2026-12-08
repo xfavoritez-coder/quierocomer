@@ -9,7 +9,7 @@ import CargaQC from "@/components/v2/CargaQC";
 import { abrirRecorrido } from "@/components/v2/Recorrido";
 import AddressPicker from "@/components/admin/AddressPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight, ArrowDown, QrCode, DollarSign } from "lucide-react";
+import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight, ArrowDown, QrCode } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
@@ -516,7 +516,7 @@ export default function InicioV2() {
   const dlt = (a: number, b: number | undefined | null) => (periodo === "hoy" || b == null ? <em className="q-kd">{periodo === "hoy" ? "En lo que va del día" : "Sin datos para comparar"}</em> : <Delta v={pct(a, b)} vs={vsTxt} />);
   const wspBox = bWsp && (
     <section className="q-blq">
-      <div className="q-blh"><span className="q-bli"><MessageCircle /></span><h2>Pedidos por WhatsApp</h2><small>{pCorto} · desde tu carta</small><a href="/panel/pedir-online">Ver pedidos <ArrowRight /></a></div>
+      <div className="q-blh"><span className="q-bli"><MessageCircle /></span><h2>Pedidos por WhatsApp</h2><small>{pCorto} · desde tu carta</small></div>
       {wsp ? <>
         <Kpis items={[
           { label: "Pedidos recibidos", value: wsp.actual.pedidos, d: dlt(wsp.actual.pedidos, wsp.comparar?.pedidos), c: "#16a34a" },
@@ -533,7 +533,7 @@ export default function InicioV2() {
   );
   const cartaBox = bCarta && (
     <section className="q-blq">
-      <div className="q-blh"><span className="q-bli"><QrCode /></span><h2>Tu carta digital</h2><small>{pCorto}</small><a href="/panel/menu-digital/reportes">Ver reporte <ArrowRight /></a></div>
+      <div className="q-blh"><span className="q-bli"><QrCode /></span><h2>Tu carta digital</h2><small>{pCorto}</small></div>
       {carta ? <>
         <Kpis items={[
           { label: "Visitas a tu carta", value: carta.actual.visitas.toLocaleString("es-CL"), d: dlt(carta.actual.visitas, carta.comparar?.visitas), c: "#FEAC01" },
@@ -562,7 +562,6 @@ export default function InicioV2() {
         {conVentas && sinVentasHoy && !cargando && <span className="q-per-n">Aún no hay ventas hoy · <button type="button" onClick={() => setPeriodo("ayer")}>Ver ayer</button></span>}
       </div>
       {conVentas ? <>
-      <div className="q-blh q-blh0"><span className="q-bli"><DollarSign /></span><h2>Tus ventas</h2><small>{pCorto} · punto de venta y tienda online</small><a href={repUrl("resumen")}>Ver reporte <ArrowRight /></a></div>
       <div className={cargando ? "q-dim" : undefined}>
       <Kpis items={[
         { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} cmp={ant ? fmt(ant.productSales) : undefined} sd={P.pas} />, c: "#16a34a" },
