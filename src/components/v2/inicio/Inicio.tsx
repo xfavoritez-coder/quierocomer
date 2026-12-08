@@ -18,7 +18,7 @@ type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; 
 let inicioYaCargo = false;
 
 type Comentario = { id: string; name: string | null; comment: string | null; avg: number | null; at: string; suc?: string };
-type Ini = { atencion: { stockBajo: number; resenasMalas: number; pruebaDias: number | null; pagoPendiente: boolean }; pasos: { datos: boolean; productos: boolean; horarios: boolean; pedidoPrueba: boolean }; conVentas: boolean; bloques?: { ventas: boolean; whatsapp: boolean; carta: boolean }; slug: string | null; dominio?: string | null; comentarios?: Comentario[] };
+type Ini = { atencion: { stockBajo: number; resenasMalas: number; pruebaDias: number | null; pagoPendiente: boolean }; pasos: { datos: boolean; productos: boolean; horarios: boolean; pedidoPrueba: boolean }; datosLocal?: { address: string; phone: string; instagram: string }; conVentas: boolean; bloques?: { ventas: boolean; whatsapp: boolean; carta: boolean }; slug: string | null; dominio?: string | null; comentarios?: Comentario[] };
 
 const TZ = "America/Santiago";
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
@@ -134,14 +134,15 @@ function Top({ rows }: { rows: [string, number][] }) {
 }
 
 const PASOS = [
-  { k: "datos", t: "Datos de tu restaurante", s: "Nombre, dirección, teléfono e Instagram.", min: "2 min", href: "/panel/configuracion/general" },
+  { k: "datos", t: "Datos de tu restaurante", s: "Dirección, teléfono e Instagram.", min: "2 min", href: "/panel/configuracion/general" },
   { k: "productos", t: "Cambia los productos de ejemplo por los tuyos", s: "Sube tu carta o edítala aquí mismo.", min: "10 min", href: "/panel/menus" },
   { k: "horarios", t: "Define tus horarios", s: "Cuándo abres y cuándo recibes pedidos.", min: "2 min", href: "/panel/configuracion/horarios" },
-  { k: "pedidoPrueba", t: "Haz un pedido de prueba", s: "Para ver cómo le llega a tu cocina.", min: "3 min", href: "/panel/punto-de-venta" },
 ] as const;
+// «Haz un pedido de prueba» salió (dueño, dic 2026). Datos del local: se completan en un modal (?datos=1).
 function avance(ini: Ini) { const done = PASOS.filter((p) => ini.pasos[p.k]).length; return { done, total: PASOS.length, pc: Math.round((done / PASOS.length) * 100) }; }
-const ICONO_PASO = { datos: Store, productos: UtensilsCrossed, horarios: Clock, pedidoPrueba: ShoppingBag } as const;
-export function Pasos({ ini }: { ini: Ini }) {
+const ICONO_PASO = { datos: Store, productos: UtensilsCrossed, horarios: Clock } as const;
+const BOTON_PASO = { datos: "Completar datos", productos: "Subir mi carta", horarios: "Definir horarios" } as const;
+export function Pasos({ ini, onDatos }: { ini: Ini; onDatos?: () => void }) {
   const { done, total } = avance(ini);
   const nx = PASOS.findIndex((p) => !ini.pasos[p.k]);
   const sig = nx >= 0 ? PASOS[nx] : null;
@@ -153,10 +154,10 @@ export function Pasos({ ini }: { ini: Ini }) {
         <div className="q-pa-bar" aria-hidden="true">{PASOS.map((p) => <i key={p.k} className={ini.pasos[p.k] ? "on" : ""} />)}</div>
       </div>
       {sig && (
-        <a className="q-pa-sig" href={sig.href}>
+        <a className="q-pa-sig" href={sig.href} onClick={(e) => { if (sig.k === "datos" && onDatos) { e.preventDefault(); onDatos(); } }}>
           <span className="q-pa-sig-ic"><SigIc /></span>
           <span className="q-pa-sig-t"><em>Paso {nx + 1} · siguiente</em><b>{sig.t}</b><small>{sig.s}</small></span>
-          <span className="q-pa-sig-b">Empezar<ArrowRight /></span>
+          <span className="q-pa-sig-b">{BOTON_PASO[sig.k]}<ArrowRight /></span>
         </a>
       )}
       <div className="q-pa-l">
@@ -165,13 +166,56 @@ export function Pasos({ ini }: { ini: Ini }) {
           const ok = ini.pasos[p.k];
           const Ic = ICONO_PASO[p.k];
           return (
-            <a key={p.k} href={p.href} className={`q-pa-r${ok ? " ok" : ""}`}>
+            <a key={p.k} href={p.href} className={`q-pa-r${ok ? " ok" : ""}`} onClick={(e) => { if (p.k === "datos" && onDatos) { e.preventDefault(); onDatos(); } }}>
               <span className="q-pa-ic">{ok ? <Check /> : <Ic />}</span>
               <span className="q-pa-t"><b>{p.t}</b><small>{p.s} · {p.min}</small></span>
               <ChevronRight className="q-pa-ch" />
             </a>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+// Modal rápido: pide solo lo que falta (dirección, teléfono, Instagram) y lo guarda sin salir del Inicio.
+function DatosLocal({ rid, inicial, onClose, onSaved }: { rid: string; inicial?: { address: string; phone: string; instagram: string }; onClose: () => void; onSaved: (d: { address: string; phone: string; instagram: string }) => void }) {
+  const [d, setD] = useState({ address: inicial?.address || "", phone: inicial?.phone || "", instagram: inicial?.instagram || "" });
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [onClose]);
+  const campos: [keyof typeof d, string, string, string][] = [
+    ["address", "Dirección", "Ej: Av. Italia 1234, Providencia", "Para que tus clientes sepan dónde estás."],
+    ["phone", "Teléfono", "Ej: 9 1234 5678", "Para que te llamen o escriban."],
+    ["instagram", "Instagram", "@tulocal", "Opcional. Aparece en tu carta y página de links."],
+  ];
+  const guardar = async () => {
+    if (!d.address.trim() || !d.phone.trim()) { setError("Completa la dirección y el teléfono."); return; }
+    setGuardando(true); setError(null);
+    const r = await fetch(`/api/admin/locales/${rid}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address: d.address.trim(), phone: d.phone.trim(), instagram: d.instagram.trim().replace(/^@/, "") || null }) }).catch(() => null);
+    setGuardando(false);
+    if (!r?.ok) { setError("No se pudo guardar. Intenta de nuevo."); return; }
+    onSaved({ address: d.address.trim(), phone: d.phone.trim(), instagram: d.instagram.trim() });
+  };
+  const faltan = campos.filter(([k]) => k !== "instagram" && !(inicial?.[k] || "").trim()).map(([, l]) => l.toLowerCase());
+  return (
+    <div className="q-dm-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="q-dm" role="dialog" aria-modal="true" aria-labelledby="q-dm-t">
+        <span className="q-dm-ic"><Store /></span>
+        <h3 id="q-dm-t">Datos de tu restaurante</h3>
+        <p>{faltan.length ? `Te falta ${faltan.join(" y ")}. Complétalo aquí y listo.` : "Revisa que todo esté bien."}</p>
+        {campos.map(([k, l, ph, hint]) => {
+          const falta = k !== "instagram" && !(inicial?.[k] || "").trim();
+          return (
+            <label key={k} className={`q-dm-f${falta ? " falta" : ""}`}>
+              <span>{l}{falta && <em>Falta</em>}</span>
+              <input value={d[k]} placeholder={ph} onChange={(e) => { setD({ ...d, [k]: e.target.value }); setError(null); }} autoFocus={falta && k === campos.find(([x]) => x !== "instagram" && !(inicial?.[x] || "").trim())?.[0]} />
+              <small>{hint}</small>
+            </label>
+          );
+        })}
+        {error && <p className="q-dm-err">{error}</p>}
+        <div className="q-dm-a"><Btn onClick={onClose}>Cancelar</Btn><Btn kind="pri" disabled={guardando} onClick={guardar}>{guardando ? "Guardando…" : "Guardar"}</Btn></div>
       </div>
     </div>
   );
@@ -194,7 +238,13 @@ export default function InicioV2() {
   const [ini, setIni] = useState<Ini | null>(null);
   const [nowH, setNowH] = useState<number | null>(null);
   const [fecha, setFecha] = useState({ larga: "", dia: "" });
-  const [verPasos, setVerPasos] = useState(false);
+  // Modal «Completar datos» con su propia dirección (?datos=1).
+  const [datosAbierto, setDatosAbiertoSt] = useState(false);
+  useEffect(() => { const r = () => setDatosAbiertoSt(new URLSearchParams(window.location.search).get("datos") === "1"); r(); window.addEventListener("popstate", r); return () => window.removeEventListener("popstate", r); }, []);
+  const setDatosAbierto = (v: boolean) => {
+    const u = new URL(window.location.href); if (v) u.searchParams.set("datos", "1"); else u.searchParams.delete("datos");
+    window.history.pushState(null, "", u.pathname + u.search); setDatosAbiertoSt(v);
+  };
   const [periodo, setPeriodoSt] = useState<Periodo>("hoy");
   const [cargando, setCargando] = useState(false);
   const ridPrevio = useRef<string | undefined>(undefined);
@@ -349,11 +399,13 @@ export default function InicioV2() {
           <div style={{ minWidth: 0 }}>
             <span className="q-okp">✓ Cuenta activada</span>
             <h1>¡Bienvenido{nombre ? `, ${nombre}` : ""}!</h1>
-            <p className="q-lead">Te faltan {total - done} pasos para empezar a vender con {rest?.name || "tu restaurante"}.</p>
+            <p className="q-lead">{total - done === 1 ? "Te falta 1 paso" : `Te faltan ${total - done} pasos`} para empezar a vender con {rest?.name || "tu restaurante"}.</p>
           </div>
         </div>
         <a className="q-tour" href="/panel?recorrido=1" onClick={(e) => { e.preventDefault(); abrirRecorrido(); }}><span className="q-tpl"><Play /></span><span><b>¿Primera vez? Haz el recorrido</b><small>2 minutos, paso a paso, sobre tu propia app</small></span><ChevronRight className="q-tch" /></a>
-        <Pasos ini={ini} />
+        <Pasos ini={ini} onDatos={() => setDatosAbierto(true)} />
+        {datosAbierto && rid && <DatosLocal rid={rid} inicial={ini.datosLocal} onClose={() => setDatosAbierto(false)}
+          onSaved={(d) => { setIni({ ...ini, datosLocal: d, pasos: { ...ini.pasos, datos: !!(d.address && d.phone) } }); setDatosAbierto(false); }} />}
         <div className="q-i2">
           <Box title="Así te ven tus clientes">
             <div className="q-lnk">{links.map(([n, u]) => <a key={n} href={`https://${u}`} target="_blank" rel="noopener noreferrer"><span><b>{n}</b><small>{u}</small></span><ExternalLink /></a>)}</div>
@@ -400,7 +452,6 @@ export default function InicioV2() {
     : { ventas: "Ventas de hoy", corto: "hoy", vs: `el ${fecha.dia} pasado a esta hora`, cmp: `${cap(fecha.dia) || "Mismo día"} pasado`, sub: "Hoy", rep: "hoy", pas: "del día pasado" };
   const dia = P.cmp;
   const sinVentasHoy = periodo === "hoy" && !hoy.ordersCount;
-  const faltan = Object.values(ini.pasos).filter((v) => !v).length;
   const canales = [...(hoy.channels || []).filter((c) => c.sales > 0).reduce((m, c) => { const k = CANAL[c.name] || c.name; m.set(k, (m.get(k) || 0) + c.sales); return m; }, new Map<string, number>())]
     .sort((x, y) => y[1] - x[1]);
   const top = (hoy.products || []).slice(0, 5).map((p) => [p.name, p.qty] as [string, number]);
@@ -471,8 +522,7 @@ export default function InicioV2() {
     <div className="q"><V2Styles /><Styles />
       <h1 className="q-h1">{saludo}{nombre ? `, ${nombre}` : ""}</h1>
       <p className="q-lead">{fecha.larga}</p>
-      {faltan > 0 && <button type="button" className="q-fal" onClick={() => setVerPasos(!verPasos)}>Te {faltan === 1 ? "falta 1 paso" : `faltan ${faltan} pasos`} para terminar de configurar tu local <ChevronRight style={{ transform: verPasos ? "rotate(90deg)" : undefined }} /></button>}
-      {verPasos && <div style={{ marginTop: 12 }}><Pasos ini={ini} /></div>}
+      {/* Los primeros pasos son solo para cuentas nuevas (dueño, dic 2026): a los locales que ya trabajan no se les muestran. */}
       <div className="q-per">
         <div className="q-segp" role="tablist" aria-label="Período">
           {PERIODOS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={periodo === k} className={periodo === k ? "on" : ""} onClick={() => setPeriodo(k)}>{l}</button>)}
@@ -548,6 +598,20 @@ function PorSucursal({ filas, nombres, iconos, corto, vs, cargando, compacto }: 
 
 export function Styles() {
   return <style>{`
+    .q-dm-ov{position:fixed;inset:0;z-index:80;background:rgba(87,83,78,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+    .q-dm{background:#fff;border-radius:20px;padding:26px 24px 20px;width:100%;max-width:440px;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 24px 60px -20px rgba(87,83,78,.5)}
+    .q-dm-ic{width:44px;height:44px;border-radius:13px;background:var(--amber-tint);color:var(--amber-ink);display:flex;align-items:center;justify-content:center;margin-bottom:12px}.q-dm-ic svg{width:21px;height:21px}
+    .q-dm h3{margin:0;font-size:19px;font-weight:800;letter-spacing:-.02em}
+    .q-dm>p{margin:4px 0 16px;color:var(--ink3);font-size:13.5px}
+    .q-dm-f{display:block;margin-bottom:12px}
+    .q-dm-f span{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13.5px;margin-bottom:5px}
+    .q-dm-f em{font-style:normal;font-size:11px;font-weight:700;color:var(--amber-ink);background:var(--amber-tint);border-radius:99px;padding:1px 8px}
+    .q-dm-f input{width:100%;padding:10px 12px;border-radius:10px;border:0;box-shadow:inset 0 0 0 1px var(--pline);font:inherit;color:var(--ink);outline:none}
+    .q-dm-f.falta input{box-shadow:inset 0 0 0 1.5px #F5C451;background:#FFFCF4}
+    .q-dm-f input:focus{box-shadow:inset 0 0 0 2px var(--amber)}
+    .q-dm-f small{display:block;font-size:12px;color:var(--ink3);margin-top:4px}
+    .q-dm-err{color:#B91C1C;font-size:13px;margin:0 0 8px}
+    .q-dm-a{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
     /* Bloques por canal (dic 2026): Tus ventas, Pedidos por WhatsApp, Tu carta digital. */
     .q-blq{margin-top:30px}
     .q-blh{display:flex;align-items:center;gap:10px;margin:0 0 2px}.q-blh0{margin-top:22px}
