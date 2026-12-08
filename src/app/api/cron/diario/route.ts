@@ -249,14 +249,15 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // 4.8 Downgrade planes ACTIVE cuyo período ya venció (sin gracia — se corta al día siguiente)
+    // 4.8 Downgrade planes ACTIVE cuyo período ya venció hace más de 5 días (plazo de pago; Mi suscripción
+    //     muestra «Tienes hasta el X para pagar» con el mismo plazo: PLAZO_DIAS en MiSuscripcion).
     // Excluir locales con flowCustomerId: el auto-charge del cron les da 1 día extra para que
     // llegue el webhook de confirmación antes de bajarlos.
     let activeExpiredDowngraded = 0;
     const expiredActive = await prisma.restaurant.findMany({
       where: {
         subscriptionStatus: "ACTIVE",
-        currentPeriodEnd: { lt: startOfToday },
+        currentPeriodEnd: { lt: new Date(startOfToday.getTime() - 5 * 864e5) },
         billingExempt: false,
         mpSubscriptionId: null,
         flowCustomerId: null,    // locales con tarjeta registrada se manejan por 4.7c
