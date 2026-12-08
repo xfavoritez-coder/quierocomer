@@ -467,6 +467,31 @@ function Descuento({ id, d, onCambio }: { id: string; d: SubInfo; onCambio: () =
   );
 }
 
+/** Plan bonificado: sin cobro. Al quitarlo queda como cliente normal (sin precio especial, día 1 de 5 de holgura). */
+function Bonificado({ id, nombre, on, onCambio }: { id: string; nombre: string; on: boolean; onCambio: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const cambiar = async () => {
+    const val = !on;
+    if (val && !confirm(`¿Marcar ${nombre} como plan bonificado? No se le cobrará nada.`)) return;
+    if (!val && !confirm(`¿Dejar ${nombre} como cliente normal? Se quita el plan bonificado y cualquier precio especial, y queda en el día 1 de los 5 de holgura para pagar.`)) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/admin/locales/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(val ? { billingExempt: true } : { clienteNormal: true }) });
+      if (!res.ok) { const j = await res.json().catch(() => ({})); alert(j.error || "No se pudo actualizar"); return; }
+      onCambio();
+    } finally { setBusy(false); }
+  };
+  return (
+    <section className="lc-card lc-bon">
+      <div className="lc-bon-t">
+        <h3>Plan bonificado</h3>
+        <p className="lc-nota">{on ? "No se le cobra: usa las funciones de su plan sin pagar." : "Cliente normal: paga su plan en línea."}</p>
+      </div>
+      <button type="button" role="switch" aria-checked={on} aria-label="Plan bonificado" disabled={busy} className={`lc-sw${on ? " on" : ""}`} onClick={cambiar}><i /></button>
+    </section>
+  );
+}
+
 function PlanCobro({ e }: { e: Entry }) {
   const [d, setD] = useState<SubInfo | null>(null);
   const [err, setErr] = useState(false);
@@ -500,6 +525,8 @@ function PlanCobro({ e }: { e: Entry }) {
         <div><span>Pedidos este mes</span><b>{r.ordersThisMonth.toLocaleString("es-CL")}</b></div>
       </div>
     </section>
+
+    <Bonificado id={e.id} nombre={e.name} on={r.billingExempt} onCambio={cargar} />
 
     <Descuento id={e.id} d={d} onCambio={cargar} />
 
@@ -771,6 +798,10 @@ html.lc-sin-scroll{overflow:hidden}
 .lc-card-h{display:flex;justify-content:space-between;align-items:baseline}
 .lc-busy{opacity:.6;pointer-events:none}
 .lc-nota{margin:0 0 10px;font-size:13px;color:var(--mu)}
+.lc-bon{display:flex;align-items:center;justify-content:space-between;gap:14px}.lc-bon h3{margin:0 0 3px}.lc-bon .lc-nota{margin:0}
+.lc-sw{position:relative;width:44px;height:26px;border-radius:999px;border:0;background:#D6D3CE;cursor:pointer;flex:none;transition:background .15s;padding:0}
+.lc-sw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(41,37,36,.25);transition:left .15s}
+.lc-sw.on{background:#FEAC01}.lc-sw.on i{left:21px}.lc-sw:disabled{opacity:.6;cursor:wait}
 .lc-kv{display:flex;flex-direction:column}
 .lc-kv>div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #F3F1ED;font-size:14px}
 .lc-kv>div:last-child{border-bottom:0}
