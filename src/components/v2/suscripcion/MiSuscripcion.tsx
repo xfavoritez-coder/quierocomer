@@ -5,7 +5,7 @@
 // igual que Mi restaurante) y /api/billing/unsubscribe (desactivar). Pago de varias sucursales: /api/billing/group-pay.
 // Las URL de retorno de Flow NO se tocan: vuelven a /panel/suscripcion?upgraded=ok, que aquí se muestra como aviso.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Lock, RefreshCw, X, FileText, Receipt, Building2, MapPin } from "lucide-react";
+import { CreditCard, Lock, RefreshCw, X, FileText, Receipt, Building2, MapPin } from "lucide-react";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import SuscripcionTodas from "./SuscripcionTodas";
 import VitrinaPlan, { calcularHoy } from "./VitrinaPlan";
@@ -235,7 +235,7 @@ function UnaSucursal() {
             <b>{fmt(monto)}<span> /mes</span></b>
             <small className="q-st-iva">IVA incluido</small>
             {cambio && est !== "NONE" && actualGross > 0 && <div className="q-st-nuevo">Con los cambios que elegiste abajo pasas de <s>{fmt(actualGross)}</s> a <strong>{fmt(nuevoGross)}</strong>.</div>}
-            {c.btn && c.act && <Btn kind="pri" disabled={saving} onClick={c.act} className="q-stb">{saving ? "Procesando…" : c.btn}</Btn>}
+            {c.btn && c.act && <Btn kind="pri" disabled={saving} onClick={c.act} className="q-stb"><CreditCard />{saving ? "Procesando…" : c.btn}</Btn>}
             {c.link && c.act && <button type="button" className="q-st-lnk" disabled={saving} onClick={c.act}>{c.link}</button>}
             {c.btn && <span className="q-segw"><Lock />Pago seguro con Webpay</span>}
           </div>}
@@ -444,7 +444,7 @@ function Styles() {
     .q-mr{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .15s}.q-mr.on{box-shadow:inset 0 0 0 1.5px #FEAC01}
     .q-mi{width:38px;height:38px;border-radius:10px;background:#F5F4F1;color:#78716C;display:grid;place-items:center;flex:none}.q-mi svg{width:19px;height:19px;stroke-width:1.8}.q-mr.on .q-mi{background:var(--amber-tint);color:#A86E00}
     .q-str{display:flex;flex-direction:column;align-items:flex-end;gap:8px;text-align:right;flex:none}.q-str>b{font-size:28px;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}.q-str>b span{font-size:14px;font-weight:500;color:var(--ink3)}.q-str small{color:var(--ink3);font-size:12.5px}
-    .q-stb{padding:11px 20px!important;font-size:14.5px!important}
+    .q-stb{display:inline-flex!important;align-items:center;justify-content:center;gap:8px;padding:12px 22px!important;font-size:15px!important;border-radius:12px!important;box-shadow:0 2px 0 #D18E00,0 4px 12px rgba(254,172,1,.28);transition:transform .08s,box-shadow .08s}.q-stb svg{width:17px;height:17px;flex:none}.q-stb:hover:not(:disabled){filter:brightness(1.03)}.q-stb:active:not(:disabled){transform:translateY(2px);box-shadow:0 0 0 #D18E00,0 2px 6px rgba(254,172,1,.22)}
     .q-stc2{padding:0;overflow:hidden}.q-stc2.t-warn{border-color:#FBD786}.q-stc2.t-dn{border-color:#FCA5A5}
     .q-st-top{display:flex;gap:24px;padding:20px 22px;align-items:flex-start}
     .q-stc2 .q-stl h3{margin:10px 0 3px;font-size:19px;font-weight:700;letter-spacing:-.01em}.q-stc2 .q-stl p{font-size:14px;line-height:1.5}

@@ -156,7 +156,7 @@ function VitrinaStyles() {
     .vp .vp-plan[aria-pressed=true]{box-shadow:0 0 0 2.5px #FEAC01,0 14px 30px -18px rgba(160,100,0,.5);background:var(--vt2)}
     .vp-plan:focus-visible,.vp-ex:focus-visible{outline:3px solid #FEAC01;outline-offset:3px}
     .vp-pt{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding-right:28px}.vp-pt b{font-size:16.5px;font-weight:800}
-    .vp-tag{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#FEAC01;color:#fff}.vp-tag.s{background:#E59A00;color:#fff}.vp-tag.ok{background:#ECFDF3;color:#15803D}
+    .vp-tag{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#FFF4D6;color:#A86E00;border:1px solid #FDE3A0}.vp-tag.s{background:#F5F5F4;color:#57534E;border-color:#E7E5E4}.vp-tag.ok{background:#ECFDF3;color:#15803D}
     .vp-for{font-size:13px;color:var(--ink2)}
     .vp-pr{margin-top:10px;font-size:27px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}.vp-pr small{font-size:12.5px;font-weight:500;color:var(--ink3);letter-spacing:0}
     .vp-ref{font-size:12.5px;color:var(--ink3);min-height:19px;white-space:nowrap}.vp-ref s{margin-right:6px}.vp-ref em{font-style:normal;color:var(--vb);font-weight:700}
@@ -238,7 +238,7 @@ function VitrinaStyles() {
       .vp-mi i{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#FEAC01;color:var(--von);font-size:11px;font-weight:800;line-height:19px;font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff}
       .vp-mt{flex:1;min-width:0}.vp-mt b{display:block;font-size:18px;font-weight:800;white-space:nowrap}.vp-mt b small{font-size:12px;font-weight:500;color:var(--ink2)}
       .vp-mt span{font-size:12.5px;color:var(--vb);font-weight:700}.vp-mt s{font-weight:500}
-      .vp-go{flex:none;border-radius:11px;background:#FEAC01;color:var(--von);font-weight:800;padding:10px 14px;font-size:14px}
+      .vp-go{flex:none;border-radius:11px;background:#FEAC01;color:#fff;font-weight:800;padding:10px 14px;font-size:14px}
     }
   `}</style>;
 }
