@@ -1,3 +1,4 @@
+import { esRuteado } from "@/lib/ventas/ruteados";
 // Notificaciones del panel (dueño, dic 2026). Se CALCULAN al momento desde los datos que ya existen (encuestas,
 // pedidos, caja, suscripción, recuperación, ventas): no hay tabla nueva. Cada aviso tiene un id estable; lo único
 // que se guarda es qué ids ya vio alguien del local (PanelActivity «notif_visto»). Si cualquiera del local abre la
@@ -35,12 +36,12 @@ const safe = async <T,>(p: Promise<T>, def: T): Promise<T> => { try { return awa
 async function ventasPorDia(restaurantId: string, desde: string, hasta: string): Promise<Map<string, number>> {
   const start = chileDayRangeUtc(desde).start, end = chileDayRangeUtc(hasta).end;
   const [pos, online] = await Promise.all([
-    prisma.posOrder.findMany({ where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: start, lte: end } }, select: { totalAmount: true, tipAmount: true, deliveryFee: true, createdAt: true, externalId: true } }),
+    prisma.posOrder.findMany({ where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: start, lte: end } }, select: { totalAmount: true, tipAmount: true, deliveryFee: true, createdAt: true, externalId: true, rawPayload: true } }),
     prisma.onlineOrder.findMany({ where: { restaurantId, status: { not: "CANCELLED" }, source: { in: ["ecommerce", "toteat-import"] }, createdAt: { gte: start, lte: end }, OR: [{ paymentStatus: "paid" }, { paymentMethod: { notIn: ["webpay", "flow", "mercadopago"] } }] }, select: { id: true, total: true, deliveryFee: true, createdAt: true } }),
   ]);
   const espejo = new Set(pos.filter((o) => o.externalId?.startsWith("oo-")).map((o) => o.externalId!.slice(3)));
   const m = new Map<string, number>();
-  for (const o of pos) { const k = ymdChile(o.createdAt); m.set(k, (m.get(k) || 0) + Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0))); }
+  for (const o of pos) { if (esRuteado(o.rawPayload)) continue; const k = ymdChile(o.createdAt); m.set(k, (m.get(k) || 0) + Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0))); }
   for (const o of online) { if (espejo.has(o.id)) continue; const k = ymdChile(o.createdAt); m.set(k, (m.get(k) || 0) + Math.max(0, (o.total || 0) - (o.deliveryFee ?? 0))); }
   return m;
 }

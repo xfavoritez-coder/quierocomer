@@ -1,3 +1,4 @@
+import { sinRuteados } from "@/lib/ventas/ruteados";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
@@ -111,7 +112,7 @@ export async function GET(req: NextRequest) {
     orders = cached.data as NormOrder[];
   } else {
     // ── Cargar pedidos (en paralelo) ──────────────────────────────────────
-    const [posOrders, onlineOrders] = await Promise.all([
+    const [posTodos, onlineOrders] = await Promise.all([
       prisma.posOrder.findMany({
         where: {
           restaurantId: { in: allIds },
@@ -138,6 +139,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     const mirroredOnlineIds = new Set<string>();
+    const posOrders = await sinRuteados(posTodos, allIds); // sin pedidos ruteados desde otra marca
     for (const o of posOrders) {
       if (o.externalId?.startsWith("oo-")) mirroredOnlineIds.add(o.externalId.slice(3));
     }

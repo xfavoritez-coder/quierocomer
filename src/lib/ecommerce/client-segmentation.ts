@@ -1,3 +1,4 @@
+import { sinRuteados } from "@/lib/ventas/ruteados";
 // ═══════════════════════════════════════════════════════════
 //  Segmentación de clientes — módulo compartido.
 //  Reutiliza la lógica de Union-Find, cálculo de frecuencia,
@@ -83,7 +84,7 @@ export async function getClientSegmentation(restaurantId: string, filterBranchId
   const viewIds = filterBranchIds ? new Set(filterBranchIds) : null;
 
   // Cargar pedidos
-  const [posOrders, onlineOrders] = await Promise.all([
+  const [posTodos, onlineOrders] = await Promise.all([
     prisma.posOrder.findMany({
       where: {
         restaurantId: { in: allIds },
@@ -109,6 +110,8 @@ export async function getClientSegmentation(restaurantId: string, filterBranchId
   ]);
 
   const mirroredOnlineIds = new Set<string>();
+  // Sin los pedidos de otra marca que solo se preparan en este POS (son clientes del local de origen).
+  const posOrders = await sinRuteados(posTodos, allIds);
   for (const o of posOrders) {
     if (o.externalId?.startsWith("oo-")) mirroredOnlineIds.add(o.externalId.slice(3));
   }

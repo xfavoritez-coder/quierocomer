@@ -189,6 +189,7 @@ export async function GET(req: NextRequest) {
       WHERE "restaurantId" IN (${brandIdsLiteral})
         AND "posStatus" != 'canceled'
         AND "saleType" NOT IN ('dine-in', 'dinein', 'quick', 'QUICK')
+        AND ("rawPayload"->'brandOrigin') IS NULL
         AND ${clientKeyExpr} IS NOT NULL
       UNION ALL
       SELECT ${clientKeyExpr} AS client_key, "createdAt"
@@ -209,6 +210,7 @@ export async function GET(req: NextRequest) {
       WHERE "restaurantId" IN (${viewIdsLiteral})
         AND "posStatus" != 'canceled'
         AND "saleType" NOT IN ('dine-in', 'dinein', 'quick', 'QUICK')
+        AND ("rawPayload"->'brandOrigin') IS NULL
         AND ${clientKeyExpr} IS NOT NULL
       UNION ALL
       SELECT ${clientKeyExpr} AS client_key, "createdAt"

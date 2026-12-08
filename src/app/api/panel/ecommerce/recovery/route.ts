@@ -1,3 +1,4 @@
+import { sinRuteados } from "@/lib/ventas/ruteados";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
@@ -290,7 +291,7 @@ export async function GET(req: NextRequest) {
   // al POS (externalId "oo-<id>") no se cuentan dos veces.
   if (surveyResponses.length) {
     const emails = surveyResponses.map(r => r.customerEmail.toLowerCase());
-    const [posOrders, onlineOrders] = await Promise.all([
+    const [posTodos, onlineOrders] = await Promise.all([
       prisma.posOrder.findMany({
         where: { restaurantId: { in: allIds }, posStatus: { not: "canceled" }, customerEmail: { in: emails, mode: "insensitive" } },
         select: { externalId: true, customerEmail: true, totalAmount: true, deliveryFee: true, tipAmount: true },
@@ -307,6 +308,7 @@ export async function GET(req: NextRequest) {
     const spent = new Map<string, number>();
     const add = (em: string | null, n: number) => { if (em) spent.set(em.toLowerCase(), (spent.get(em.toLowerCase()) ?? 0) + Math.max(0, n)); };
     const mirrored = new Set<string>();
+    const posOrders = await sinRuteados(posTodos, allIds); // sin pedidos ruteados desde otra marca
     for (const o of posOrders) {
       if (o.externalId?.startsWith("oo-")) mirrored.add(o.externalId.slice(3));
       add(o.customerEmail, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0));
