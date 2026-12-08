@@ -60,7 +60,6 @@ export const COMBOS: [n: number, pct: number][] = [[2, 10], [3, 15], [4, 20]];
 /** Pagos únicos o por uso (informativos). */
 export const PAGOS_UNICOS: [n: string, v: string][] = [
   ["Implementación de la app propia", "$49.900 una vez"],
-  ["Delivery con courier", "por envío"],
   ["Instalación de redes", "$1.000 el metro"],
 ];
 
