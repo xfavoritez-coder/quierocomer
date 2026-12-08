@@ -146,7 +146,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
               const lista = c.sumP + c.sumE;
               return <div className="vp-sav">
                 <div className="vp-sav-r"><span className="a"><small>Antes</small><s>{$(lista)}</s></span><ArrowRight /><span className="n"><small>Ahora</small><b>{$(c.total)}</b></span><span className="m">al mes</span></div>
-                <div className="vp-sav-c">{c.pct > 0 && <i>−{c.pct}% por {c.n} productos</i>}{c.promo && <i className="pr">{c.promo.pct ? `−${c.promo.pct}%` : `−${$(c.promo.monto)}`} · {c.promo.nombre}</i>}{c.anu > 0 && <i>−20% por pago anual</i>}</div>
+                <div className="vp-sav-c">{c.pct > 0 && <i>−{c.pct}% por {c.n} productos</i>}{c.promo && <i className="pr"><Gift />{c.promo.pct ? `−${c.promo.pct}%` : `−${$(c.promo.monto)}`} · {c.promo.nombre}</i>}{c.anu > 0 && <i>−20% por pago anual</i>}</div>
                 <div className="vp-sav-t">Ahorras <b>{$(lista - c.total)}</b> al mes{sel.anual ? <> · <b>{$((lista - c.total) * 12)}</b> al año</> : null}</div>
               </div>;
             })()}
@@ -187,7 +187,7 @@ function VitrinaStyles() {
     .vp-sav-r .a s{font-size:17px;font-weight:600;color:#A8A29E;text-decoration-thickness:1.5px;font-variant-numeric:tabular-nums}
     .vp-sav-r .n b{font-size:22px;font-weight:800;color:#15803D;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
     .vp-sav-r .m{font-size:12px;color:#78716C;margin-bottom:4px}
-    .vp-sav-c{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.vp-sav-c i{font-style:normal;font-size:12px;font-weight:700;color:#15803D;background:#DCFCE7;padding:3px 9px;border-radius:999px}.vp-sav-c i.pr{color:#8A5300;background:#FFF1D1}
+    .vp-sav-c{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.vp-sav-c i{font-style:normal;font-size:12px;font-weight:700;color:#15803D;background:#DCFCE7;padding:3px 9px;border-radius:999px}.vp-sav-c i.pr{color:#8A5300;background:#FFF1D1;display:inline-flex;align-items:center;gap:5px}.vp-sav-c i.pr svg{width:13px;height:13px}
     .vp-sav-t{margin-top:9px;font-size:13px;color:#57534E}.vp-sav-t b{color:#15803D;font-weight:800}
     .vp-plans{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px}
     .vp .vp-plan{position:relative;text-align:left;border:0;background:#fff;border-radius:16px;padding:16px;box-shadow:0 0 0 1px var(--line);display:flex;flex-direction:column;gap:2px;transition:box-shadow .15s}

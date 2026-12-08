@@ -5,7 +5,7 @@
 // igual que Mi restaurante) y /api/billing/unsubscribe (desactivar). Pago de varias sucursales: /api/billing/group-pay.
 // Las URL de retorno de Flow NO se tocan: vuelven a /panel/suscripcion?upgraded=ok, que aquí se muestra como aviso.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CreditCard, Lock, RefreshCw, Tag, X, FileText, Receipt, Building2, MapPin } from "lucide-react";
+import { CreditCard, Gift, Lock, RefreshCw, Tag, X, FileText, Receipt, Building2, MapPin } from "lucide-react";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import SuscripcionTodas from "./SuscripcionTodas";
 import VitrinaPlan, { calcularHoy } from "./VitrinaPlan";
@@ -240,7 +240,7 @@ function UnaSucursal() {
           {est !== "EXEMPT" && monto > 0 && <div className="q-str">
             <b>{fmt(monto)}<span> /mes + IVA</span></b>
             {/* Descuento especial (lo pone QuieroComer): siempre a la vista, con su nombre. */}
-            {promo && <span className="q-st-promo"><Tag />{promo.nombre} · {promo.pct ? `−${promo.pct}%` : `−${fmt(promo.monto)} al mes`} incluido</span>}
+            {promo && <span className="q-st-promo"><Gift />{promo.nombre} · {promo.pct ? `−${promo.pct}%` : `−${fmt(promo.monto)} al mes`} incluido</span>}
             {cambio && est !== "NONE" && actualMes > 0 && <div className="q-st-nuevo">Con los cambios que elegiste abajo pasas de <s>{fmt(actualMes)}</s> a <strong>{fmt(nuevoMes)}</strong>.</div>}
             {c.btn && c.act && <Btn kind="pri" disabled={saving} onClick={c.act} className="q-stb"><CreditCard />{saving ? "Procesando…" : c.btn}</Btn>}
             {c.link && c.act && <button type="button" className="q-st-lnk" disabled={saving} onClick={c.act}>{c.link}</button>}
@@ -298,7 +298,7 @@ function UnaSucursal() {
           <div className="q-ck-s">
             {(cuentaSel.pct > 0 || cuentaSel.anu > 0 || !!cuentaSel.promo) && <div><span>Subtotal</span><b>{fmt(lista)}</b></div>}
             {cuentaSel.pct > 0 && <div className="dc"><span><Tag />Combo {cuentaSel.n} productos · −{cuentaSel.pct}%</span><b>−{fmt(cuentaSel.desc)}</b></div>}
-            {cuentaSel.promo && <div className="dc"><span><Tag />{cuentaSel.promo.nombre}{cuentaSel.promo.pct ? ` · −${cuentaSel.promo.pct}%` : ""}</span><b>−{fmt(cuentaSel.promo.monto)}</b></div>}
+            {cuentaSel.promo && <div className="dc"><span><Gift />{cuentaSel.promo.nombre}{cuentaSel.promo.pct ? ` · −${cuentaSel.promo.pct}%` : ""}</span><b>−{fmt(cuentaSel.promo.monto)}</b></div>}
             {cuentaSel.anu > 0 && <div className="dc"><span><Tag />Pago anual · −20%</span><b>−{fmt(cuentaSel.anu)}</b></div>}
             <div className="tm"><span>Total al mes</span><b>{fmt(cuentaSel.total)} <small>+ IVA</small></b></div>
             {lista > cuentaSel.total && <p className="q-ck-ah">Ahorras {fmt(lista - cuentaSel.total)} al mes{sel.anual ? ` · ${fmt((lista - cuentaSel.total) * 12)} al año` : ""}</p>}
