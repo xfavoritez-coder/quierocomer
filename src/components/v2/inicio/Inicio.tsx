@@ -145,7 +145,7 @@ function TopVentas({ rows }: { rows: { name: string; qty: number; revenue?: numb
   );
   return (
     <div className="q-tv">
-      <div className="q-tv-h"><span>Producto</span><Col k="qty" l="Unidades" /><Col k="monto" l="Monto" /></div>
+      <div className="q-tv-h"><span /><Col k="qty" l="Unidades" /><Col k="monto" l="Monto" /></div>
       {fs.map((x) => (
         <div key={x.name} className="q-tv-r">
           <span className="q-tv-n"><span>{x.name}</span><i><b style={{ width: `${(v(x) / max) * 100}%` }} /></i></span>

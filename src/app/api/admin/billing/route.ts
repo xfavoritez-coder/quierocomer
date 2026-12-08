@@ -1,3 +1,4 @@
+import { nombreItem } from "@/lib/precios/catalogo";
 import { NextRequest, NextResponse } from "next/server";
 import { checkAdminAuth } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
@@ -60,11 +61,11 @@ export async function GET(req: NextRequest) {
     ultimoPago.set(p.restaurantId, { monto: Number.isFinite(monto) ? monto : null, tipo: d.plan || d.methodLabel || null, at: p.createdAt.toISOString() });
   }
   // Lo que paga hoy al mes según su suscripción (módulos, combo y descuentos); el plan antiguo solo si no tiene ítems.
-  const totales = new Map<string, { net: number; items: string[] }>();
+  const totales = new Map<string, { net: number; gross: number; items: string[] }>();
   await Promise.all(restaurants.map(async (r) => {
     try {
       const t = await calculateMonthlyTotal(r.id);
-      if (t.items.length) totales.set(r.id, { net: t.totalNet, items: t.items.map((i) => i.name) });
+      if (t.items.length) totales.set(r.id, { net: t.totalNet, gross: t.totalGross, items: t.items.map((i) => nombreItem(i.itemId, i.name)) });
     } catch { /* se usa el plan antiguo */ }
   }));
 
@@ -74,7 +75,7 @@ export async function GET(req: NextRequest) {
     const tot = totales.get(r.id);
     const net = tot ? tot.net : (r.customPlanPriceNet ?? planNetAmount(r.plan as any));
     const iva = Math.round(net * 0.19);
-    const gross = net + iva;
+    const gross = tot ? tot.gross : net + iva;
     const daysLeft = r.currentPeriodEnd
       ? Math.ceil((new Date(r.currentPeriodEnd).getTime() - now) / 86400000)
       : null;
