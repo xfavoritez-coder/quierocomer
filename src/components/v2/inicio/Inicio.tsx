@@ -325,7 +325,7 @@ export default function InicioV2() {
   const nombre = (session?.name || "").split(" ")[0];
   const slug = ids ? null : ini?.slug || rest?.slug;
   const links: [string, string][] = slug ? [
-    ["Tu página", `quierocomer.com/${slug}`],
+    ["Tu página de links", `quierocomer.com/${slug}`],
     ...(rest?.ecommerceEnabled ? [["Tienda online", ini?.dominio || `quierocomer.com/ecommerce/${slug}`] as [string, string]] : []),
     ["Carta QR digital", `quierocomer.com/qr/${slug}?carta=1`],
     ["Pedidos Wsp", `quierocomer.com/pedir/${slug}`],
@@ -518,7 +518,7 @@ export default function InicioV2() {
       {!porSuc && <div className="q-i2">{cmtBox}<div /></div>}
       </>}
       {porSuc && cmtBox}
-      {links.length > 0 && <><div className="q-eb2">Tus links</div>
+      {links.length > 0 && <><div className="q-eb2">Tus accesos directos</div>
         <div className="q-lnk q-lnkr">{links.map(([n, u]) => <a key={n} href={`https://${u}`} target="_blank" rel="noopener noreferrer"><span><b>{n}</b><small>{u}</small></span><ExternalLink /></a>)}</div></>}
     </div>
   );
