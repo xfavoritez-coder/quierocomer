@@ -39,7 +39,7 @@ export async function DELETE(
       if (lead.convertedToOwnerId) {
         const oid = lead.convertedToOwnerId;
 
-        await borrarCuentaTx(tx, oid);
+        await borrarCuentaTx(tx as unknown as Parameters<typeof borrarCuentaTx>[0], oid);
       }
 
       await tx.$executeRawUnsafe(`DELETE FROM "WhatsAppMessage" WHERE "leadId" = '${id}'`);
