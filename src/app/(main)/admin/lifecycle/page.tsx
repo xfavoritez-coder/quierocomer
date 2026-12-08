@@ -33,10 +33,11 @@ interface SubInfo {
 }
 
 // ── Etapas ──────────────────────────────────────────────────────────
-type Tono = "azul" | "violeta" | "verde" | "rojo" | "gris" | "ambar";
+type Tono = "azul" | "violeta" | "morado" | "verde" | "rojo" | "gris" | "ambar";
 const TONO: Record<Tono, { fg: string; bg: string; dot: string }> = {
   azul: { fg: "#1D5FA8", bg: "#EAF2FC", dot: "#3B82F6" },
   violeta: { fg: "#6B3FB8", bg: "#F2ECFC", dot: "#8B5CF6" },
+  morado: { fg: "#86198F", bg: "#FAEBFC", dot: "#C026D3" },
   verde: { fg: "#16794C", bg: "#E8F5EE", dot: "#22A06B" },
   rojo: { fg: "#B42318", bg: "#FEF0EE", dot: "#E5484D" },
   gris: { fg: "#6B665E", bg: "#F1EFEB", dot: "#A8A29E" },
@@ -53,7 +54,7 @@ const ETAPA: Record<Stage, { label: string; tono: Tono; que: string }> = {
   TRIAL_DORMIDO: { label: "Prueba · dormido", tono: "rojo", que: "En prueba, pero sin entrar hace más de 7 días." },
   TRIAL_VENCIDO: { label: "Prueba vencida", tono: "gris", que: "Terminó su prueba sin pagar." },
   ACTIVO: { label: "Pagando", tono: "verde", que: "Cliente al día." },
-  BONIFICADO: { label: "Bonificado", tono: "verde", que: "No se le cobra." },
+  BONIFICADO: { label: "Bonificado", tono: "morado", que: "No se le cobra." },
   DORMIDO: { label: "Dormido", tono: "rojo", que: "Sin entrar al panel hace más de 7 días." },
   DEMO: { label: "Demo", tono: "gris", que: "Local de demostración." },
 };
@@ -504,7 +505,7 @@ function PlanCobro({ e }: { e: Entry }) {
   if (!d) return <div className="lc-sk" />;
 
   const r = d.restaurant;
-  const estado = r.billingExempt ? ["Bonificado", "verde"] : r.subscriptionStatus === "ACTIVE" ? ["Al día", "verde"] : r.subscriptionStatus === "TRIALING" ? ["En prueba", "violeta"] : r.subscriptionStatus === "PAST_DUE" ? ["Pago atrasado", "rojo"] : ["Sin cobro", "gris"];
+  const estado = r.billingExempt ? ["Bonificado", "morado"] : r.subscriptionStatus === "ACTIVE" ? ["Al día", "verde"] : r.subscriptionStatus === "TRIALING" ? ["En prueba", "violeta"] : r.subscriptionStatus === "PAST_DUE" ? ["Pago atrasado", "rojo"] : ["Sin cobro", "gris"];
   const t = TONO[estado[1] as Tono];
 
   return (<>
