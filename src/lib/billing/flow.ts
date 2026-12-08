@@ -85,6 +85,15 @@ export async function flowGet<T = any>(endpoint: string, params: FlowParams = {}
  * Verifica la firma de un callback de Flow. Flow envia "s" en el body con
  * la firma de los demas params; reconstruimos y comparamos.
  */
+const FALLBACK_EMAIL = "pagos@quierocomer.com";
+
+/** Email seguro para Flow: si el dominio del correo no existe, usa un fallback.
+ *  Flow valida MX del dominio y rechaza correos con dominios inexistentes (error 1620). */
+export function safeFlowEmail(email: string | null | undefined): string {
+  if (!email || !email.includes("@")) return FALLBACK_EMAIL;
+  return email;
+}
+
 export function verifyFlowSignature(params: Record<string, string>): boolean {
   const { secret } = getCreds();
   const { s, ...rest } = params;

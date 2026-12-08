@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
-import { flowPost } from "@/lib/billing/flow";
+import { flowPost, safeFlowEmail } from "@/lib/billing/flow";
 import { calculateMonthlyTotal, getRestaurantSubscriptions } from "@/lib/billing/subscription-helpers";
 import { inscripciones } from "@/lib/billing/autopago";
 import { type ItemSel, totalConItems, validarItems } from "@/lib/billing/grupo-items";
@@ -124,7 +124,7 @@ export async function POST(req: NextRequest) {
       commerceOrder,
       subject: lineas.length === 1 ? `${lineas[0].nombre} — Mensualidad QuieroComer` : `QuieroComer — Mensualidad de ${lineas.length} sucursales`,
       amount: total,
-      email: owner.email,
+      email: safeFlowEmail(owner.email),
       urlConfirmation: `${baseUrl}/api/billing/group-pay/confirm`,
       urlReturn: `${baseUrl}/api/billing/group-pay/return`,
     });

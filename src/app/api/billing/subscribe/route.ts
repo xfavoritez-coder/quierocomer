@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
-import { flowPost } from "@/lib/billing/flow";
+import { flowPost, safeFlowEmail } from "@/lib/billing/flow";
 import { FLOW_PLANS } from "@/lib/billing/plans-config";
 
 /**
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
       const created = await flowPost<{ customerId: string }>("/customer/create", {
         externalId: restaurantId,
         name: owner.name || owner.email.split("@")[0],
-        email: owner.email,
+        email: safeFlowEmail(owner.email),
       });
       flowCustomerId = created.customerId;
       await prisma.restaurant.update({ where: { id: restaurantId }, data: { flowCustomerId } });
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
           const created2 = await flowPost<{ customerId: string }>("/customer/create", {
             externalId: altExternalId,
             name: owner.name || owner.email.split("@")[0],
-            email: owner.email,
+            email: safeFlowEmail(owner.email),
           });
           flowCustomerId = created2.customerId;
           await prisma.restaurant.update({ where: { id: restaurantId }, data: { flowCustomerId } });

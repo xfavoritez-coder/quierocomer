@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
-import { flowPost } from "@/lib/billing/flow";
+import { flowPost, safeFlowEmail } from "@/lib/billing/flow";
 import { grossOf } from "@/lib/billing/plans-config";
 import { LOYALTY_PLAN_NET } from "@/lib/billing/plans-central";
 
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
       commerceOrder,
       subject: `${restaurant.name} — Loyalty Fidelización (1 mes)`,
       amount: amountGross,
-      email: owner.email,
+      email: safeFlowEmail(owner.email),
       urlConfirmation: `${baseUrl}/api/billing/webhook`,
       urlReturn: `${baseUrl}/api/billing/loyalty/return`,
     });

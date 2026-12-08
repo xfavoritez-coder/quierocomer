@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
-import { flowPost } from "@/lib/billing/flow";
+import { flowPost, safeFlowEmail } from "@/lib/billing/flow";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
 import { getPricing } from "@/lib/pricing";
 import { calcular, idConfig, modulo } from "@/lib/precios/catalogo";
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
       commerceOrder,
       subject: `${r.name} — ${tipo === "anual" ? "Plan anual" : "Suscripción"} QuieroComer`,
       amount: chargeGross,
-      email: owner.email,
+      email: safeFlowEmail(owner.email),
       urlConfirmation: `${baseUrl}/api/billing/plan/confirmar`,
       urlReturn: `${baseUrl}/api/billing/subscription-pay/return`,
     });

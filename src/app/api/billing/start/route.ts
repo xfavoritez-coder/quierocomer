@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
-import { flowPost } from "@/lib/billing/flow";
+import { flowPost, safeFlowEmail } from "@/lib/billing/flow";
 import { FLOW_PLANS, grossOf, PLAN_LABELS } from "@/lib/billing/plans-config";
 
 /**
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
       commerceOrder,
       subject: `${restaurant.name} — Plan ${planLabel} (1 mes)`,
       amount: amountGross,
-      email: owner.email,
+      email: safeFlowEmail(owner.email),
       urlConfirmation: `${baseUrl}/api/billing/webhook`,
       urlReturn: `${baseUrl}/api/billing/return`,
     });

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
-import { flowPost } from "@/lib/billing/flow";
+import { flowPost, safeFlowEmail } from "@/lib/billing/flow";
 import { getRestaurantSubscriptions } from "@/lib/billing/subscription-helpers";
 import { AP_OFF, inscripciones, tieneSuscripcionFlow } from "@/lib/billing/autopago";
 
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
     const nombre = owner.name || owner.email.split("@")[0];
     for (const externalId of [`${r.id}_ap`, `${r.id}_ap_${Date.now().toString(36)}`]) {
       try {
-        customerId = (await flowPost<{ customerId: string }>("/customer/create", { externalId, name: nombre, email: owner.email })).customerId;
+        customerId = (await flowPost<{ customerId: string }>("/customer/create", { externalId, name: nombre, email: safeFlowEmail(owner.email) })).customerId;
         break;
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e);
