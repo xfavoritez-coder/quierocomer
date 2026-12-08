@@ -121,7 +121,7 @@ const contacto = (e: Entry) => ({ nombre: e.owner?.name || e.leadOwner || null, 
 
 function leerUrl() {
   const sp = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
-  return { etapa: sp.get("etapa") || "todos", q: sp.get("q") || "", orden: sp.get("orden") || "actividad", cliente: sp.get("cliente"), pestana: sp.get("pestana") || "resumen" };
+  return { etapa: sp.get("etapa") || "todos", q: sp.get("q") || "", orden: sp.get("orden") || "actividad", cliente: sp.get("cliente"), pestana: sp.get("pestana") || "resumen", accion: sp.get("accion") };
 }
 
 function Badge({ stage }: { stage: Stage }) {
@@ -157,7 +157,7 @@ export default function ClientesPage() {
       if (n.etapa !== "todos") sp.set("etapa", n.etapa);
       if (n.q.trim()) sp.set("q", n.q);
       if (n.orden !== "actividad") sp.set("orden", n.orden);
-      if (n.cliente) { sp.set("cliente", n.cliente); if (n.pestana !== "resumen") sp.set("pestana", n.pestana); }
+      if (n.cliente) { sp.set("cliente", n.cliente); if (n.pestana !== "resumen") sp.set("pestana", n.pestana); if (n.accion) sp.set("accion", n.accion); }
       const url = window.location.pathname + (sp.toString() ? `?${sp}` : "");
       if (push) window.history.pushState(null, "", url); else window.history.replaceState(null, "", url);
       return n;
@@ -288,21 +288,23 @@ export default function ClientesPage() {
       )}
 
       {u.cliente && (
-        <Panel key={u.cliente} entry={abierto} pestana={u.pestana} onPestana={(p) => ir({ pestana: p })} onClose={() => ir({ cliente: null, pestana: "resumen" })} onUpdate={actualizarEntry} />
+        <Panel key={u.cliente} entry={abierto} pestana={u.pestana} onPestana={(p) => ir({ pestana: p })} onClose={() => ir({ cliente: null, pestana: "resumen", accion: null })} onUpdate={actualizarEntry}
+          accion={u.accion} onAccion={(a) => ir({ accion: a }, !!a)} onBorrado={(id) => { setEntries((p) => p.filter((e) => e.id !== id)); ir({ cliente: null, pestana: "resumen", accion: null }); }} />
       )}
     </div>
   );
 }
 
 // ── Panel de un cliente ─────────────────────────────────────────────
-function Panel({ entry, pestana, onPestana, onClose, onUpdate }: { entry: Entry | null; pestana: string; onPestana: (p: string) => void; onClose: () => void; onUpdate: (id: string, c: Partial<Entry>) => void }) {
+function Panel({ entry, pestana, onPestana, onClose, onUpdate, accion, onAccion, onBorrado }: { entry: Entry | null; pestana: string; onPestana: (p: string) => void; onClose: () => void; onUpdate: (id: string, c: Partial<Entry>) => void;
+  accion: string | null; onAccion: (a: string | null) => void; onBorrado: (id: string) => void }) {
   const [msg, setMsg] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !msg) onClose(); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !msg && !accion) onClose(); };
     window.addEventListener("keydown", k); document.documentElement.classList.add("lc-sin-scroll");
     return () => { window.removeEventListener("keydown", k); document.documentElement.classList.remove("lc-sin-scroll"); };
-  }, [onClose, msg]);
+  }, [onClose, msg, accion]);
   const avisar = (t: string) => { setAviso(t); setTimeout(() => setAviso(null), 2600); };
 
   const esLead = !!entry && entry.id.startsWith("lead-");
@@ -334,6 +336,8 @@ function Panel({ entry, pestana, onPestana, onClose, onUpdate }: { entry: Entry 
               {!esLead && <a className="lc-btn" href={`/qr/${entry.slug}`} target="_blank" rel="noreferrer">Carta ↗</a>}
               {!esLead && entry.ownerId && <a className="lc-btn" href={`/${entry.slug}`} target="_blank" rel="noreferrer">Tienda ↗</a>}
               {!esLead && entry.ownerId && <a className="lc-btn" href={`/admin/locales?id=${entry.id}`}>⚙️ Configuración</a>}
+              {!esLead && entry.ownerId && <button type="button" className="lc-btn" onClick={() => onAccion("clave")}>Cambiar contraseña</button>}
+              {(entry.ownerId || esLead) && <button type="button" className="lc-btn lc-btn-dn" onClick={() => onAccion("borrar")}>Borrar cliente</button>}
             </div>
             <nav className="lc-tabs" role="tablist">
               {PESTANAS.filter(([k]) => !(esLead && k === "plan")).map(([k, l]) => <button type="button" role="tab" aria-selected={tab === k} key={k} className={tab === k ? "on" : ""} onClick={() => onPestana(k)}>{l}</button>)}
@@ -347,7 +351,9 @@ function Panel({ entry, pestana, onPestana, onClose, onUpdate }: { entry: Entry 
         </>)}
         {aviso && <div className="lc-toast" role="status">{aviso}</div>}
       </aside>
-      {msg && entry && c && <Mensaje restaurantId={entry.id} nombre={c.nombre || entry.name} email={c.email} wa={c.wa} onClose={() => setMsg(false)} onEnviado={() => { setMsg(false); avisar("Mensaje enviado"); }} />}
+      {accion === "clave" && entry?.ownerId && <ClaveModal ownerId={entry.ownerId} nombre={entry.name} onClose={() => onAccion(null)} onListo={() => { onAccion(null); avisar("Contraseña cambiada"); }} />}
+        {accion === "borrar" && entry && (entry.ownerId || esLead) && <BorrarModal e={entry} esLead={esLead} onClose={() => onAccion(null)} onBorrado={() => onBorrado(entry.id)} />}
+        {msg && entry && c && <Mensaje restaurantId={entry.id} nombre={c.nombre || entry.name} email={c.email} wa={c.wa} onClose={() => setMsg(false)} onEnviado={() => { setMsg(false); avisar("Mensaje enviado"); }} />}
     </div>
   );
 }
@@ -555,6 +561,78 @@ function Mensaje({ restaurantId, nombre, email, wa, onClose, onEnviado }: { rest
   );
 }
 
+// ── Cambiar contraseña (superadmin): /api/admin/owners/[id]/set-password ──
+function ClaveModal({ ownerId, nombre, onClose, onListo }: { ownerId: string; nombre: string; onClose: () => void; onListo: () => void }) {
+  const [clave, setClave] = useState("");
+  const [ver, setVer] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const guardar = async () => {
+    if (clave.length < 8) { setError("Mínimo 8 caracteres"); return; }
+    setGuardando(true); setError(null);
+    try {
+      const r = await fetch(`/api/admin/owners/${ownerId}/set-password`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ newPassword: clave }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) onListo(); else setError(d.error || "No se pudo cambiar");
+    } catch { setError("Error de conexión"); }
+    setGuardando(false);
+  };
+  return (
+    <div className="lc-mov" onClick={(e) => { e.stopPropagation(); if (!guardando) onClose(); }}>
+      <div className="lc-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Cambiar contraseña">
+        <div className="lc-modal-h"><h3>Cambiar contraseña</h3><button type="button" className="lc-x" onClick={onClose} aria-label="Cerrar">×</button></div>
+        <p className="lc-nota">Nueva contraseña para entrar al panel de <b>{nombre}</b>. Su contraseña anterior deja de funcionar.</p>
+        <div className="lc-in"><input type={ver ? "text" : "password"} value={clave} onChange={(e) => setClave(e.target.value)} placeholder="Mínimo 8 caracteres" autoFocus autoComplete="new-password" onKeyDown={(e) => { if (e.key === "Enter") guardar(); }} />
+          <button type="button" onClick={() => setVer(!ver)}>{ver ? "Ocultar" : "Ver"}</button></div>
+        {error && <p className="lc-err">{error}</p>}
+        <div className="lc-modal-f"><button type="button" className="lc-btn" onClick={onClose}>Cancelar</button><button type="button" className="lc-pri" onClick={guardar} disabled={guardando || !clave}>{guardando ? "Guardando…" : "Guardar contraseña"}</button></div>
+      </div>
+    </div>
+  );
+}
+
+// ── Borrar cliente (superadmin): cuenta completa con sus locales, o el lead si aún no tiene cuenta ──
+function BorrarModal({ e, esLead, onClose, onBorrado }: { e: Entry; esLead: boolean; onClose: () => void; onBorrado: () => void }) {
+  const [info, setInfo] = useState<{ nombre: string | null; email: string; locales: string[] } | null>(() => (e.ownerId ? null : { nombre: e.name, email: e.leadEmail || e.owner?.email || "", locales: [] }));
+  const [conf, setConf] = useState("");
+  const [borrando, setBorrando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const leadId = esLead ? e.id.replace(/^lead-/, "") : null;
+  useEffect(() => {
+    if (!e.ownerId) return;
+    fetch(`/api/admin/owners/${e.ownerId}/borrar-cuenta`).then((r) => r.json()).then((d) => { if (d.error) setError(d.error); else setInfo(d); }).catch(() => setError("Error de conexión"));
+  }, [e]);
+  const clave = (info?.email || e.name || "").trim();
+  const ok = !!clave && conf.trim().toLowerCase() === clave.toLowerCase();
+  const borrar = async () => {
+    if (!ok) return;
+    setBorrando(true); setError(null);
+    try {
+      const r = e.ownerId
+        ? await fetch(`/api/admin/owners/${e.ownerId}/borrar-cuenta`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmar: conf }) })
+        : await fetch(`/api/admin/lead/${leadId}/nuke`, { method: "DELETE" });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) onBorrado(); else setError(d.error || "No se pudo borrar");
+    } catch { setError("Error de conexión"); }
+    setBorrando(false);
+  };
+  return (
+    <div className="lc-mov" onClick={(ev) => { ev.stopPropagation(); if (!borrando) onClose(); }}>
+      <div className="lc-modal" onClick={(ev) => ev.stopPropagation()} role="dialog" aria-modal="true" aria-label="Borrar cliente">
+        <div className="lc-modal-h"><h3>Borrar cliente</h3><button type="button" className="lc-x" onClick={onClose} aria-label="Cerrar">×</button></div>
+        {!info && !error ? <div className="lc-pn-load"><div className="qc-loading" /></div> : info && <>
+          <p className="lc-nota">Se borra <b>para siempre</b> {e.ownerId ? <>la cuenta de <b>{info.nombre || info.email}</b>{info.locales.length ? <> con {info.locales.length === 1 ? "su local" : `sus ${info.locales.length} locales`}: <b>{info.locales.join(", ")}</b></> : null}, con su carta, pedidos, clientes y todo lo demás.</> : <>el lead <b>{e.name}</b>.</>} No se puede deshacer.</p>
+          {info.locales.length > 1 && <p className="lc-err" style={{ marginTop: 0 }}>Ojo: esta cuenta tiene varios locales y se borran todos.</p>}
+          <p className="lc-nota" style={{ marginBottom: 6 }}>Para confirmar escribe <b>{clave}</b></p>
+          <div className="lc-in"><input value={conf} onChange={(ev) => setConf(ev.target.value)} placeholder={clave} autoFocus /></div>
+        </>}
+        {error && <p className="lc-err">{error}</p>}
+        <div className="lc-modal-f"><button type="button" className="lc-btn" onClick={onClose}>Cancelar</button><button type="button" className="lc-btn lc-btn-dnf" onClick={borrar} disabled={!ok || borrando}>{borrando ? "Borrando…" : "Borrar para siempre"}</button></div>
+      </div>
+    </div>
+  );
+}
+
 const CSS = `
 .lc{--tx:#3F3B36;--tx2:#57534E;--mu:#78716C;--ln:#ECEAE5;--ln2:#E2DFD8;--bg2:#F7F6F3;--am:#FEAC01;--am-ink:#9A5B00;--am-t:#FFF4DC;
   color:var(--tx2);font-family:Inter,system-ui,-apple-system,sans-serif;padding:4px 0 48px;max-width:1180px}
@@ -687,6 +765,11 @@ html.lc-sin-scroll{overflow:hidden}
 .lc-modal{position:relative;width:min(440px,100%);max-height:88vh;overflow-y:auto;background:#fff;border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(87,83,78,.25)}
 .lc-modal-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .lc-modal-h h3{margin:0;font-size:18px;font-weight:800;color:var(--tx)}.lc-modal .lc-x{position:static}
+.lc-btn-dn{color:#B42318;border-color:#F3D3CF}.lc-btn-dn:hover{background:#FEF3F2}
+.lc-btn-dnf{background:#B42318;border-color:#B42318;color:#fff}.lc-btn-dnf:disabled{opacity:.45;cursor:not-allowed}
+.lc-in{display:flex;gap:6px;margin:10px 0 4px}.lc-in input{flex:1;height:40px;border:1px solid var(--ln2);border-radius:10px;padding:0 12px;font:500 14px Inter,system-ui,sans-serif;color:var(--tx)}
+.lc-in input:focus{outline:2px solid var(--am);outline-offset:-1px}.lc-in button{border:1px solid var(--ln2);background:#fff;border-radius:10px;padding:0 12px;font:600 13px Inter,system-ui,sans-serif;color:var(--tx2);cursor:pointer}
+.lc-modal-f{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 .lc-tpls{display:flex;flex-direction:column;gap:8px}
 .lc-tpls button{display:flex;flex-direction:column;gap:2px;text-align:left;padding:12px 14px;border-radius:12px;border:1px solid var(--ln2);background:#fff;cursor:pointer;font-family:inherit}
 .lc-tpls button:hover{border-color:var(--am);background:#FFFBF2}.lc-tpls button:disabled{opacity:.6;cursor:default}
