@@ -106,7 +106,7 @@ interface Restaurant {
 
 const F = "var(--font-display)";
 
-type DetailTab = "general" | "pilares" | "credenciales" | "marca" | "avanzado";
+type DetailTab = "general" | "historial" | "pilares" | "credenciales" | "marca" | "avanzado";
 
 // ── Boletas SII (SharkPOS, modo plataforma) ───────────────────────────────
 // Da de alta el RUT del local en SharkPOS (una llamada → su propia API key,
@@ -449,6 +449,55 @@ function SharkposCard({ selected, onUpdate }: { selected: Restaurant; onUpdate: 
   );
 }
 
+type Hito = { at: string; tipo: "registro" | "prueba" | "pago" | "plan" | "alerta"; titulo: string; detalle?: string; monto?: number };
+const HITO_TONO: Record<Hito["tipo"], [string, string, string]> = {
+  pago: ["#ECFDF5", "#047857", "$"], prueba: ["#FFF7E0", "#B45309", "7"], registro: ["#EFF6FF", "#1D4ED8", "✦"], plan: ["#F5F3FF", "#6D28D9", "▣"], alerta: ["#FEF2F2", "#B91C1C", "!"],
+};
+/** Historial del cliente: registro, pruebas gratis, pagos y módulos (lo mismo que llega por correo al dueño de QuieroComer). */
+function HistorialLocal({ rid }: { rid: string }) {
+  const [h, setH] = useState<Hito[] | null>(null);
+  const [err, setErr] = useState(false);
+  useEffect(() => { fetch(`/api/admin/locales/${rid}/historial`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => setH(d.hitos || [])).catch(() => setErr(true)); }, [rid]);
+  const pagado = (h || []).filter((x) => x.tipo === "pago").reduce((a, x) => a + (x.monto || 0), 0);
+  const nPagos = (h || []).filter((x) => x.tipo === "pago").length;
+  const nPruebas = (h || []).filter((x) => x.tipo === "prueba").length;
+  return (
+    <div style={{ display: "grid", gap: 14 }}>
+      <style>{`
+        .hl-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+        .hl-k div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+        .hl-k small{display:block;font-size:12px;color:var(--ink3)}.hl-k b{font-size:20px;color:#57534E}
+        .hl-l{list-style:none;margin:0;padding:0}
+        .hl-l li{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+        .hl-l li:first-child{border-top:0}
+        .hl-i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;flex-shrink:0}
+        .hl-t{flex:1;min-width:0}.hl-t b{display:block;font-size:14px;color:#57534E;font-weight:600}
+        .hl-t span{display:block;font-size:12.5px;color:var(--ink3);margin-top:2px}
+        .hl-m{font-weight:700;color:#047857;font-size:14px;white-space:nowrap}
+        .hl-d{font-size:12px;color:var(--ink3);white-space:nowrap}
+        @media(max-width:600px){.hl-k b{font-size:16px}.hl-l li{flex-wrap:wrap}.hl-d{width:100%;padding-left:42px}}
+      `}</style>
+      <div className="hl-k">
+        <div><small>Total pagado</small><b>${pagado.toLocaleString("es-CL")}</b></div>
+        <div><small>Pagos</small><b>{nPagos}</b></div>
+        <div><small>Pruebas gratis</small><b>{nPruebas}</b></div>
+      </div>
+      <Box className="pad" title="Historial del cliente">
+        {err ? <p style={{ color: "var(--ink3)", margin: 0 }}>No se pudo cargar el historial.</p>
+          : !h ? <p style={{ color: "var(--ink3)", margin: 0 }}>Cargando…</p>
+          : !h.length ? <p style={{ color: "var(--ink3)", margin: 0 }}>Todavía no hay movimientos.</p>
+          : <ul className="hl-l">{h.map((x, i) => { const [bg, fg, ic] = HITO_TONO[x.tipo]; return (
+            <li key={i}>
+              <span className="hl-i" style={{ background: bg, color: fg }}>{ic}</span>
+              <div className="hl-t"><b>{x.titulo}</b>{x.detalle && <span>{x.detalle}</span>}</div>
+              {x.monto != null && x.monto > 0 && <span className="hl-m">${x.monto.toLocaleString("es-CL")}</span>}
+              <span className="hl-d">{new Date(x.at).toLocaleString("es-CL", { timeZone: "America/Santiago", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+            </li>); })}</ul>}
+      </Box>
+    </div>
+  );
+}
+
 export default function AdminLocales() {
   const { isSuper } = useAdminSession();
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -655,7 +704,7 @@ export default function AdminLocales() {
       {(() => {
         const tabs: [DetailTab, string][] = [
           ["general", "General"],
-          ...(isSuper ? ([["pilares", "Pilares"], ["credenciales", "Credenciales"], ["marca", "Marca y sucursales"]] as [DetailTab, string][]) : []),
+          ...(isSuper ? ([["historial", "Historial"], ["pilares", "Pilares"], ["credenciales", "Credenciales"], ["marca", "Marca y sucursales"]] as [DetailTab, string][]) : []),
           ["avanzado", "Avanzado"],
         ];
         return <div style={{ marginBottom: 18, overflowX: "auto" }}><Seg value={detailTab} options={tabs} onChange={(v) => setDetailTab(v)} /></div>;
@@ -838,6 +887,9 @@ export default function AdminLocales() {
           <BrandBranchesBox restaurant={selected} onOpenBranch={(bid) => { const r = restaurants.find(x => x.id === bid); if (r) setSelected(r); }} />
           <AddBranchBox restaurant={selected} />
         </>)}
+
+        {/* ═══ TAB: HISTORIAL (lo que ha hecho el dueño) ═══ */}
+        {detailTab === "historial" && isSuper && <HistorialLocal key={selected.id} rid={selected.id} />}
 
         {/* ═══ TAB: AVANZADO ═══ */}
         {detailTab === "avanzado" && (<>
