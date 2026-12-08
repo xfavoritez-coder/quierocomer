@@ -341,7 +341,7 @@ function Panel({ entry, pestana, onPestana, onClose, onUpdate, accion, onAccion,
               {!esLead && entry.ownerId && <a className="lc-btn" href={`/${entry.slug}`} target="_blank" rel="noreferrer">Tienda ↗</a>}
               {!esLead && entry.ownerId && <a className="lc-btn" href={`/admin/locales?id=${entry.id}`}>⚙️ Configuración</a>}
               {!esLead && entry.ownerId && <button type="button" className="lc-btn" onClick={() => onAccion("clave")}>Cambiar contraseña</button>}
-              {(entry.ownerId || esLead) && <button type="button" className="lc-btn lc-btn-dn" onClick={() => onAccion("borrar")}>Borrar cliente</button>}
+              <button type="button" className="lc-btn lc-btn-dn" onClick={() => onAccion("borrar")}>Borrar local</button>
             </div>
             <nav className="lc-tabs" role="tablist">
               {PESTANAS.filter(([k]) => !(esLead && k === "plan")).map(([k, l]) => <button type="button" role="tab" aria-selected={tab === k} key={k} className={tab === k ? "on" : ""} onClick={() => onPestana(k)}>{l}</button>)}
@@ -356,7 +356,7 @@ function Panel({ entry, pestana, onPestana, onClose, onUpdate, accion, onAccion,
         {aviso && <div className="lc-toast" role="status">{aviso}</div>}
       </aside>
       {accion === "clave" && entry?.ownerId && <ClaveModal ownerId={entry.ownerId} nombre={entry.name} onClose={() => onAccion(null)} onListo={() => { onAccion(null); avisar("Contraseña cambiada"); }} />}
-        {accion === "borrar" && entry && (entry.ownerId || esLead) && <BorrarModal e={entry} esLead={esLead} onClose={() => onAccion(null)} onBorrado={() => onBorrado(entry.id)} />}
+        {accion === "borrar" && entry && <BorrarModal e={entry} esLead={esLead} onClose={() => onAccion(null)} onBorrado={() => onBorrado(entry.id)} />}
         {msg && entry && c && <Mensaje restaurantId={entry.id} nombre={c.nombre || entry.name} email={c.email} wa={c.wa} onClose={() => setMsg(false)} onEnviado={() => { setMsg(false); avisar("Mensaje enviado"); }} />}
     </div>
   );
@@ -647,26 +647,21 @@ function ClaveModal({ ownerId, nombre, onClose, onListo }: { ownerId: string; no
   );
 }
 
-// ── Borrar cliente (superadmin): cuenta completa con sus locales, o el lead si aún no tiene cuenta ──
+// ── Borrar local (superadmin): borra solo el local seleccionado, no la cuenta completa ──
 function BorrarModal({ e, esLead, onClose, onBorrado }: { e: Entry; esLead: boolean; onClose: () => void; onBorrado: () => void }) {
-  const [info, setInfo] = useState<{ nombre: string | null; email: string; locales: string[] } | null>(() => (e.ownerId ? null : { nombre: e.name, email: e.leadEmail || e.owner?.email || "", locales: [] }));
   const [conf, setConf] = useState("");
   const [borrando, setBorrando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const leadId = esLead ? e.id.replace(/^lead-/, "") : null;
-  useEffect(() => {
-    if (!e.ownerId) return;
-    fetch(`/api/admin/owners/${e.ownerId}/borrar-cuenta`).then((r) => r.json()).then((d) => { if (d.error) setError(d.error); else setInfo(d); }).catch(() => setError("Error de conexión"));
-  }, [e]);
-  const clave = (info?.email || e.name || "").trim();
+  const clave = (e.slug || e.name || "").trim();
   const ok = !!clave && conf.trim().toLowerCase() === clave.toLowerCase();
   const borrar = async () => {
     if (!ok) return;
     setBorrando(true); setError(null);
     try {
-      const r = e.ownerId
-        ? await fetch(`/api/admin/owners/${e.ownerId}/borrar-cuenta`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmar: conf }) })
-        : await fetch(`/api/admin/lead/${leadId}/nuke`, { method: "DELETE" });
+      const r = esLead
+        ? await fetch(`/api/admin/lead/${leadId}/nuke`, { method: "DELETE" })
+        : await fetch(`/api/admin/locales/${e.id}/borrar`, { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
       if (r.ok) onBorrado(); else setError(d.error || "No se pudo borrar");
     } catch { setError("Error de conexión"); }
@@ -674,14 +669,11 @@ function BorrarModal({ e, esLead, onClose, onBorrado }: { e: Entry; esLead: bool
   };
   return (
     <div className="lc-mov" onClick={(ev) => { ev.stopPropagation(); if (!borrando) onClose(); }}>
-      <div className="lc-modal" onClick={(ev) => ev.stopPropagation()} role="dialog" aria-modal="true" aria-label="Borrar cliente">
-        <div className="lc-modal-h"><h3>Borrar cliente</h3><button type="button" className="lc-x" onClick={onClose} aria-label="Cerrar">×</button></div>
-        {!info && !error ? <div className="lc-pn-load"><div className="qc-loading" /></div> : info && <>
-          <p className="lc-nota">Se borra <b>para siempre</b> {e.ownerId ? <>la cuenta de <b>{info.nombre || info.email}</b>{info.locales.length ? <> con {info.locales.length === 1 ? "su local" : `sus ${info.locales.length} locales`}: <b>{info.locales.join(", ")}</b></> : null}, con su carta, pedidos, clientes y todo lo demás.</> : <>el lead <b>{e.name}</b>.</>} No se puede deshacer.</p>
-          {info.locales.length > 1 && <p className="lc-err" style={{ marginTop: 0 }}>Ojo: esta cuenta tiene varios locales y se borran todos.</p>}
-          <p className="lc-nota" style={{ marginBottom: 6 }}>Para confirmar escribe <b>{clave}</b></p>
-          <div className="lc-in"><input value={conf} onChange={(ev) => setConf(ev.target.value)} placeholder={clave} autoFocus /></div>
-        </>}
+      <div className="lc-modal" onClick={(ev) => ev.stopPropagation()} role="dialog" aria-modal="true" aria-label="Borrar local">
+        <div className="lc-modal-h"><h3>Borrar local</h3><button type="button" className="lc-x" onClick={onClose} aria-label="Cerrar">×</button></div>
+        <p className="lc-nota">Se borra <b>para siempre</b> el local <b>{e.name}</b> con su carta, pedidos, clientes y todo lo demás. {e.ownerId ? "La cuenta del dueño y sus otros locales no se tocan." : ""} No se puede deshacer.</p>
+        <p className="lc-nota" style={{ marginBottom: 6 }}>Para confirmar escribe <b>{clave}</b></p>
+        <div className="lc-in"><input value={conf} onChange={(ev) => setConf(ev.target.value)} placeholder={clave} autoFocus /></div>
         {error && <p className="lc-err">{error}</p>}
         <div className="lc-modal-f"><button type="button" className="lc-btn" onClick={onClose}>Cancelar</button><button type="button" className="lc-btn lc-btn-dnf" onClick={borrar} disabled={!ok || borrando}>{borrando ? "Borrando…" : "Borrar para siempre"}</button></div>
       </div>
