@@ -14,7 +14,8 @@ import {
   Barras, BarrasH, CANALES, COMPARAR, Caja, Delta, PERIODOS, SinDatos, compararDefecto, diaCorto, diaSem, hoyCL, miles, num, pct, rango, rangoComparar, rangoTxt, useJson, ordenTabla,
   type Agg, type Canal, type MenuRep, type Rango, type Reporte,
 } from "./comun";
-import { ClientesTab, DeliveryTab, FinanzasTab, LoyaltyTab, MenuTab, MesasTab, ResumenTab, SugerenciasTab, TiendaTab, RpOtrosStyles } from "./Pestanas";
+import { ClientesTab, DeliveryTab, FinanzasTab, LoyaltyTab, MenuTab, MesasTab, SugerenciasTab, TiendaTab, RpOtrosStyles } from "./Pestanas";
+import { ResumenTab } from "./Resumen";
 
 import CargaQC from "@/components/v2/CargaQC";
 import TiemposPorHora from "./TiemposPorHora";
