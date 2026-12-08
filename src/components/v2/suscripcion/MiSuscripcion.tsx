@@ -125,7 +125,7 @@ function UnaSucursal() {
   const dirty = !!data && (!mismaSeleccion(sel, actual) || ajuste);
   const quedan = r?.currentPeriodEnd ? Math.max(1, dias(r.currentPeriodEnd)) : null;
   const vigente = !!r && r.subscriptionStatus === "ACTIVE" && !!r.currentPeriodEnd && +new Date(r.currentPeriodEnd) > ahora;
-  const hoy = calcularHoy(sel, actual, { actualNet, quedan, activo: vigente, dirty });
+  const hoy = calcularHoy(sel, actual, { actualNet, quedan, activo: vigente, dirty, desde: vigente ? fecha(r!.currentPeriodEnd) : null });
   // Módulos «Próximamente» (los marca el superadmin en pricing_config), en ids del catálogo.
   const pronto = useMemo(() => new Set((data?.catalog.addons || []).filter((a) => a.comingSoon).map((a) => idCatalogo(a.id))), [data]);
 
@@ -258,7 +258,7 @@ function UnaSucursal() {
   };
 
   const resumenCheckout = checkout && data && (
-    <DetModal onClose={() => abrirCheckout(false)} ico={<Lock />} eb={r?.name || "Tu plan"} title={actualNet === 0 ? "Activa tu plan" : "Revisa y paga"}
+    <DetModal onClose={() => abrirCheckout(false)} ico={<Lock />} eb={r?.name || "Tu plan"} title={actualNet === 0 ? "Activa tu plan" : hoy.monto === 0 ? "Revisa tu cambio" : "Revisa y paga"}
       footer={<><Btn onClick={() => abrirCheckout(false)}>Seguir eligiendo</Btn><Btn kind="pri" disabled={saving || !cuentaSel.lineas.length && !cuentaSel.mods.length && !cuentaSel.yrB} onClick={() => pagar("cambio")}>{saving ? "Procesando…" : hoy.monto > 0 ? `Pagar ${fmt(hoy.monto)}` : "Guardar cambios"}</Btn></>}>
       <div className="q-co">
         {cuentaSel.lineas.map((l) => <div key={l.n}><span>{l.n}</span><b>{fmt(l.p)}</b></div>)}
@@ -271,9 +271,10 @@ function UnaSucursal() {
         <div><span>{sel.anual ? "Equivale al mes (neto)" : "Total neto al mes"}</span><b>{fmt(cuentaSel.total)}</b></div>
         <div className="t"><span>{sel.anual ? "Total del año con IVA" : "Total al mes con IVA"}</span><b>{fmt((sel.anual ? cuentaSel.total * 12 : cuentaSel.total) * 1.19)}</b></div>
       </div>
-      {/* Solo si hoy se paga algo distinto del total; $0 o el mismo monto es ruido. */}
+      {/* «Hoy pagas» solo si hoy se paga algo distinto del total; si es $0 se explica en una línea. */}
+      {hoy.monto === 0 && <p className="qd-nota">{hoy.nota}</p>}
       {hoy.monto > 0 && Math.abs(hoy.monto - Math.round((sel.anual ? cuentaSel.total * 12 : cuentaSel.total) * 1.19)) > 1 && <div className="q-hoy"><span>Hoy pagas</span><b>{fmt(hoy.monto)}</b><small>{hoy.nota}</small></div>}
-      <p className="qd-nota" style={{ display: "flex", alignItems: "center", gap: 6 }}><Lock style={{ width: 13, height: 13 }} />Pago con Webpay: tus datos de tarjeta nunca pasan por QuieroComer.</p>
+      {hoy.monto > 0 && <p className="qd-nota" style={{ display: "flex", alignItems: "center", gap: 6 }}><Lock style={{ width: 13, height: 13 }} />Pago con Webpay: tus datos de tarjeta nunca pasan por QuieroComer.</p>}
     </DetModal>
   );
 

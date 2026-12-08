@@ -13,7 +13,7 @@ const ICO: Record<ProductoId, React.ReactNode> = { pos: <Monitor />, tienda: <Sh
 export type Hoy = { monto: number; nota: string; boton: string };
 
 /** Cuánto se paga hoy con la selección (misma regla que /api/billing/plan/pagar; el servidor manda). */
-export function calcularHoy(sel: Seleccion, actual: Seleccion, o: { actualNet: number; quedan: number | null; activo: boolean; dirty: boolean }): Hoy {
+export function calcularHoy(sel: Seleccion, actual: Seleccion, o: { actualNet: number; quedan: number | null; activo: boolean; dirty: boolean; desde?: string | null }): Hoy {
   const c = calcular(sel);
   const domNuevo = sel.modulos.includes("dominio") && !actual.modulos.includes("dominio");
   const dom = !sel.anual && domNuevo ? modulo("dominio")!.p : 0;
@@ -21,7 +21,7 @@ export function calcularHoy(sel: Seleccion, actual: Seleccion, o: { actualNet: n
   if (!o.dirty) return { monto: Math.round((c.mes + dom) * (1 + IVA)), nota: "Suma 30 días a tu plan.", boton: "Pagar el mes" };
   const dif = c.mes - o.actualNet;
   if (o.actualNet === 0) return { monto: Math.round((c.mes + dom) * (1 + IVA)), nota: "Tu primer mes. Si nunca usaste la prueba, parte con 7 días gratis.", boton: "Contratar y pagar" };
-  if (dif <= 0 && !dom) return { monto: 0, nota: "El cambio se aplica desde tu próximo cobro.", boton: "Guardar cambios" };
+  if (dif <= 0 && !dom) return { monto: 0, nota: `Hoy no pagas nada. Tu nuevo total se cobra desde tu próximo pago${o.desde ? `, el ${o.desde}` : ""}.`, boton: "Guardar cambios" };
   if (o.activo && o.quedan) return { monto: Math.round(((Math.max(0, dif) * Math.min(30, o.quedan)) / 30 + dom) * (1 + IVA)), nota: `La diferencia por los ${Math.min(30, o.quedan)} días que quedan de este mes${dom ? " y el dominio del año" : ""}.`, boton: "Contratar y pagar" };
   return { monto: Math.round((c.mes + dom) * (1 + IVA)), nota: "Tu mes completo desde hoy.", boton: "Contratar y pagar" };
 }
@@ -123,6 +123,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
             <div className="cv"><span className="cl"><b>{sel.anual ? "Total con IVA · pago anual" : "Total con IVA · al mes"}</b><small>{sel.anual ? `Incluye ${$((c.total * 12 + c.yr) * IVA)} de IVA` : `Incluye ${$(c.total * IVA)} de IVA (19%)`}</small></span>
               <span className="cm">{$((sel.anual ? c.total * 12 + c.yr : c.total) * (1 + IVA))}</span></div>
             {c.yr > 0 && !sel.anual && <div className="yr"><span>Dominio .cl · una vez al año, con IVA</span><b>{$(c.yr * (1 + IVA))}</b></div>}
+            {dirty && !sel.anual && hoy.monto === 0 && <div className="vp-hoyn">{hoy.nota}</div>}
             {(dirty || sel.anual) && hoy.monto > 0 && (Math.abs(hoy.monto - Math.round((sel.anual ? c.total * 12 + c.yr : c.total) * (1 + IVA))) <= 1
               // Si hoy se paga lo mismo que el total, no se repite el monto: solo se aclara qué cubre.
               ? <div className="vp-hoyn">Hoy pagas este total · {hoy.nota}</div>
