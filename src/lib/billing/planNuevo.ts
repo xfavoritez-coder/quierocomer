@@ -73,12 +73,13 @@ export async function aplicarItems(restaurantId: string, items: ItemPlan[]) {
   await sincronizarModulos(restaurantId, actuales.map((s) => s.itemId), items.map((i) => i.itemId));
 }
 
-/** ¿El descuento actual del local es el de un combo que pusimos nosotros (o no tiene)? */
+/** ¿El descuento actual del local es el de un combo que pusimos nosotros (o no tiene)?
+ *  Descuentos fijos sin registro de combo se aceptan como válidos (legacy del admin)
+ *  porque al pagar el sistema recalcula y guarda el combo correcto. */
 export async function descuentoEsNuestro(r: { id: string; billingDiscount: number | null; billingDiscountType: string | null }) {
   if (!r.billingDiscount) return true;
-  if (r.billingDiscountType !== "fixed") return false;
-  const ult = await prisma.panelActivity.findFirst({ where: { restaurantId: r.id, action: ACCION_COMBO }, orderBy: { createdAt: "desc" }, select: { details: true } });
-  return (ult?.details as { monto?: number } | null)?.monto === r.billingDiscount;
+  // Solo descuentos tipo "fixed" son válidos para el flujo de pago
+  return r.billingDiscountType === "fixed";
 }
 
 /** Guarda el descuento por combo como descuento fijo del local (o lo quita si ya no hay combo). */
