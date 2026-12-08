@@ -11,8 +11,14 @@ import { prisma } from "@/lib/prisma";
 import { flowGet } from "@/lib/billing/flow";
 import { ACCION_PENDIENTE, aplicarItems, guardarCombo, type ItemPlan } from "@/lib/billing/planNuevo";
 import { marcarPromoAplicada } from "@/lib/billing/promo";
+import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
 
 const DIA = 864e5;
+/** A quién le llegan las alertas de pagos que no se pudieron activar solos (pedido del dueño, dic 2026). */
+const ALERTA_PAGOS = "xfavoritez@gmail.com";
+/** Minutos sin activarse antes de avisar (el cron corre cada 10: si pasó de 15, algo falla). */
+const MIN_ALERTA = 15;
+export const ACCION_RETORNO = "plan_pago_retorno";
 
 export type ResultadoPlan =
   | { ok: true; estado: "confirmado" | "repetido" | "duplicado"; restaurantId?: string }
@@ -53,6 +59,7 @@ export async function confirmarPagoPlan(token: string): Promise<ResultadoPlan> {
   });
   if (reciente) {
     await prisma.panelActivity.create({ data: { restaurantId, action: "payment_duplicado", details: { ...detalle, nota: "Segundo pago del plan en menos de 6 horas: revisar y devolver en Flow si corresponde." } } });
+    await alertar(token, restaurantId, "Pago duplicado", `El local pagó dos veces su plan en menos de 6 horas. El segundo pago (${detalle.commerceOrder}, $${Number(d.chargeGross || 0).toLocaleString("es-CL")}) NO extendió su período: revísalo y devuélvelo en Flow si corresponde.`).catch(() => {});
     return { ok: true, estado: "duplicado", restaurantId };
   }
 
@@ -73,25 +80,90 @@ export async function confirmarPagoPlan(token: string): Promise<ResultadoPlan> {
   return { ok: true, estado: "confirmado", restaurantId };
 }
 
-/** Revisa los pagos de plan iniciados en los últimos 3 días que no quedaron confirmados. */
+/** Correo de alerta al dueño de QuieroComer (una sola vez por token y motivo). */
+async function alertar(token: string, restaurantId: string, motivo: string, texto: string) {
+  try { await prisma.platformSetting.create({ data: { key: `alertapago:${motivo}:${token}`, value: JSON.stringify({ at: new Date().toISOString() }) } }); }
+  catch { return; } // ya se avisó
+  const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { name: true, slug: true } }).catch(() => null);
+  const nombre = r?.name || restaurantId;
+  const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
+  await sendAdminEmail({
+    to: ALERTA_PAGOS, purpose: "alerta_pago",
+    subject: `⚠️ ${motivo}: ${nombre}`,
+    html: `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#57534E;line-height:1.5">
+      <h2 style="margin:0 0 8px">${esc(motivo)} · ${esc(nombre)}</h2>
+      <p>${esc(texto)}</p>
+      <p style="font-size:13px;color:#78716C">Token de Flow: ${esc(token)}<br>Local: ${esc(r?.slug || "")} (${esc(restaurantId)})</p>
+      <p><a href="https://quierocomer.com/admin" style="color:#B45309;font-weight:bold">Abrir el superadmin</a></p>
+    </body></html>`,
+  });
+}
+
+/** Al volver el cliente desde Flow: confirma y deja anotado qué respondió Flow (para avisarle y para alertar). */
+export async function registrarRetorno(token: string): Promise<"ok" | "pendiente" | "error" | "ajeno"> {
+  let resultado: ResultadoPlan | null = null;
+  let fallo: string | null = null;
+  try { resultado = await confirmarPagoPlan(token); } catch (e) { fallo = e instanceof Error ? e.message : String(e); }
+  if (resultado && !resultado.ok && resultado.estado === "sin_pendiente") return "ajeno"; // no es un pago de plan
+  const pending = await prisma.panelActivity.findFirst({ where: { action: ACCION_PENDIENTE, details: { path: ["token"], equals: token } }, select: { restaurantId: true } }).catch(() => null);
+  if (pending) {
+    await prisma.panelActivity.create({
+      data: { restaurantId: pending.restaurantId, action: ACCION_RETORNO, details: { token, estado: resultado?.estado ?? "error", flowStatus: resultado && !resultado.ok ? resultado.flowStatus ?? null : null, ...(fallo ? { fallo: fallo.slice(0, 300) } : {}) } },
+    }).catch(() => {});
+  }
+  if (resultado?.ok) return "ok";
+  if (resultado && resultado.estado === "no_pagado" && resultado.flowStatus !== 1) return "error"; // rechazado o anulado
+  return "pendiente"; // Flow aún no lo confirma, o nuestra confirmación falló: se reintenta sola
+}
+
+/** ¿El local tiene un pago que volvió de Flow y aún no se activa? Lo reintenta de paso (para el aviso en vivo). */
+export async function pagoEnProceso(restaurantId: string): Promise<{ estado: "confirmado" | "procesando" | "rechazado"; desde?: string } | null> {
+  const ret = await prisma.panelActivity.findFirst({
+    where: { restaurantId, action: ACCION_RETORNO, createdAt: { gte: new Date(Date.now() - 2 * 3600e3) } },
+    orderBy: { createdAt: "desc" }, select: { details: true, createdAt: true },
+  });
+  const d = ret?.details as { token?: string; estado?: string } | null;
+  if (!ret || !d?.token || d.estado === "confirmado" || d.estado === "repetido" || d.estado === "duplicado") return null;
+  const listo = await prisma.platformSetting.findUnique({ where: { key: `pagoplan:${d.token}` }, select: { key: true } });
+  if (listo) return { estado: "confirmado" };
+  try {
+    const r = await confirmarPagoPlan(d.token);
+    if (r.ok) return { estado: "confirmado" };
+    if (r.estado === "no_pagado" && r.flowStatus !== 1) return { estado: "rechazado" };
+  } catch { /* se reintenta en la próxima consulta y en el cron */ }
+  return { estado: "procesando", desde: ret.createdAt.toISOString() };
+}
+
+/** Revisa los pagos de plan iniciados en los últimos 3 días que no quedaron confirmados (cron cada 10 min).
+ *  Si uno lleva más de 15 minutos sin activarse estando pagado (o con el cliente de vuelta esperando), avisa por correo. */
 export async function revisarPagosPendientes() {
   const desde = new Date(Date.now() - 3 * DIA);
   const pendientes = await prisma.panelActivity.findMany({
     where: { action: ACCION_PENDIENTE, createdAt: { gte: desde, lte: new Date(Date.now() - 2 * 60e3) } },
-    select: { details: true }, orderBy: { createdAt: "asc" }, take: 200,
+    select: { details: true, restaurantId: true, createdAt: true }, orderBy: { createdAt: "asc" }, take: 200,
   });
-  const res = { revisados: 0, confirmados: 0, duplicados: 0, errores: 0 };
+  const res = { revisados: 0, confirmados: 0, duplicados: 0, errores: 0, alertas: 0 };
   for (const p of pendientes) {
     const token = (p.details as { token?: string } | null)?.token;
     if (!token) continue;
     const listo = await prisma.platformSetting.findUnique({ where: { key: `pagoplan:${token}` }, select: { key: true } });
     if (listo) continue;
     res.revisados++;
+    let motivo = ""; // si queda con texto: pagado (o el cliente volvió) pero sin activarse hace más de 15 min
     try {
       const r = await confirmarPagoPlan(token);
       if (r.ok && r.estado === "confirmado") res.confirmados++;
       if (r.ok && r.estado === "duplicado") res.duplicados++;
-    } catch (e) { res.errores++; console.error("[pagos-pendientes]", token, e); }
+      if (!r.ok && r.estado === "no_pagado" && r.flowStatus === 1) {
+        const volvio = await prisma.panelActivity.findFirst({ where: { action: ACCION_RETORNO, details: { path: ["token"], equals: token } }, select: { createdAt: true } });
+        if (volvio && Date.now() - +volvio.createdAt >= MIN_ALERTA * 60e3) motivo = "El cliente volvió desde Flow hace más de 15 minutos y Flow todavía muestra el pago como pendiente.";
+      }
+    } catch (e) {
+      res.errores++;
+      console.error("[pagos-pendientes]", token, e);
+      if (Date.now() - +p.createdAt >= MIN_ALERTA * 60e3) motivo = `No pudimos confirmar el pago: ${e instanceof Error ? e.message : String(e)}`.slice(0, 400);
+    }
+    if (motivo) await alertar(token, p.restaurantId, "Pago sin activar", `${motivo} Revisa la orden en Flow y, si está pagada, el plan del local.`).then(() => { res.alertas++; }).catch(() => {});
   }
   return res;
 }

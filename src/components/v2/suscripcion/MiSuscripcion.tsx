@@ -96,6 +96,28 @@ function UnaSucursal() {
   }, [rid, init, aplicarAgregar]);
   useEffect(() => { load(); }, [load]);
 
+  // Pago que volvió de Flow y aún no se activa (dic 2026): aviso «lo estamos procesando» que se actualiza solo
+  // cada 30 s (el servidor lo reintenta con Flow en cada consulta). Solo lo ve el local con un pago en ese estado.
+  const [enProceso, setEnProceso] = useState<string | null>(null); // ISO de cuándo volvió de Flow
+  useEffect(() => {
+    if (!rid) return;
+    let vivo = true;
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const revisar = async () => {
+      const j = await fetch(`/api/panel/pago-en-proceso?restaurantId=${rid}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (!vivo) return;
+      const p = j?.pago as { estado: string; desde?: string } | null;
+      if (p?.estado === "procesando") { setEnProceso(p.desde || new Date().toISOString()); setAviso("pendiente"); t = setTimeout(revisar, 30000); return; }
+      setEnProceso((antes) => {
+        if (antes && p?.estado === "confirmado") { setAviso("ok"); load(); }
+        if (antes && p?.estado === "rechazado") setAviso("error");
+        return null;
+      });
+    };
+    revisar();
+    return () => { vivo = false; if (t) clearTimeout(t); };
+  }, [rid, load]);
+
   useEffect(() => {
     const s = new URLSearchParams(window.location.search);
     const p = s.get("pestana"); if (p === "pagos" || p === "facturacion") setPestS(p);
@@ -136,6 +158,10 @@ function UnaSucursal() {
 
   const pagar = async (modo: "cambio" | "pagar", s: Seleccion = sel) => {
     if (!rid) return;
+    if (enProceso) {
+      const min = Math.max(1, Math.round((Date.now() - +new Date(enProceso)) / 60000));
+      if (!window.confirm(`Tienes un pago de hace ${min} min que todavía se está procesando. Si ya pagaste, NO vuelvas a pagar: tu plan se activa solo en unos minutos.\n\n¿Quieres pagar de todas formas?`)) return;
+    }
     agregarRef.current = null;
     setSaving(true);
     try {
@@ -322,7 +348,7 @@ function UnaSucursal() {
         <button type="button" aria-label="Cerrar aviso" onClick={() => { setApAviso(null); const u = new URL(window.location.href); u.searchParams.delete("autopago"); window.history.replaceState(null, "", u.pathname + u.search); }}><X /></button>
       </div>}
       {aviso && <div className={`q-avs a-${aviso}`}>
-        <span>{aviso === "ok" ? <><b>¡Pago recibido! Tu plan quedó activo.</b> La boleta te llega al correo.</> : aviso === "pendiente" ? <><b>Tu pago está en revisión.</b> Te avisamos apenas se confirme. No pagues de nuevo.</> : <><b>El pago no se completó.</b> No te cobramos nada. <button type="button" className="q-lnkb" onClick={pagarAhora}>Intentar de nuevo</button></>}</span>
+        <span>{aviso === "ok" ? <><b>¡Pago recibido! Tu plan quedó activo.</b> La boleta te llega al correo.</> : aviso === "pendiente" ? <><b>Recibimos tu pago y lo estamos procesando.</b> Tu plan se activa solo en unos minutos (normalmente menos de 10){enProceso ? " y esta página se actualiza sola" : ""}. <b>No vuelvas a pagar.</b> Si en 30 minutos no se activa, <a href="/panel/ayuda">escríbenos</a>.</> : <><b>El pago no se completó.</b> No te cobramos nada. <button type="button" className="q-lnkb" onClick={pagarAhora}>Intentar de nuevo</button></>}</span>
         <button type="button" aria-label="Cerrar aviso" onClick={() => setAviso(null)}><X /></button>
       </div>}
       {err ? <Box><p className="q-note" style={{ margin: 18 }}>No pudimos cargar tu suscripción. <button type="button" className="q-lnkb" onClick={load}>Reintentar</button></p></Box> : !data ? <CargaQC enPagina /> : (<>
