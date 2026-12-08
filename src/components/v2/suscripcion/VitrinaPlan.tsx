@@ -129,7 +129,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
               ? <div className="vp-hoyn">Hoy pagas este total · {hoy.nota}</div>
               : <div className="hoy"><span>Hoy pagas<small>{hoy.nota}</small></span><b>{$(hoy.monto)}</b></div>)}
             <button type="button" className="pay" disabled={saving || !cuenta || (!dirty && !sel.anual && !pendiente)} onClick={onPagar}>
-              {saving ? "Procesando…" : !dirty && !sel.anual && pendiente ? <>Pagar {$(hoy.monto)}<ArrowRight /></> : !dirty && !sel.anual ? <><Check />Este es tu plan</> : <>{hoy.boton}<ArrowRight /></>}
+              {saving ? "Procesando…" : !dirty && !sel.anual && pendiente ? <>Pagar ahora<ArrowRight /></> : !dirty && !sel.anual ? <><Check />Este es tu plan</> : <>{hoy.boton}<ArrowRight /></>}
             </button>
             {dirty && ajuste == null && <button type="button" className="vp-desc" onClick={onDescartar}>Descartar cambios</button>}
             <p className="seg"><Lock />Pago seguro con Webpay · {sel.anual ? "Un solo cobro al año" : "Sin permanencia"}</p>

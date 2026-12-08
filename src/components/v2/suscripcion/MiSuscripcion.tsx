@@ -207,7 +207,7 @@ function UnaSucursal() {
     const finTxt = fecha(r.currentPeriodEnd);
     const plazoTxt = plazoFin ? fecha(new Date(plazoFin).toISOString()) : "—";
     const prueba = r.trialEndsAt || r.currentPeriodEnd;
-    const pagarTxt = monto > 0 ? `Pagar ${fmt(monto)}` : "Pagar";
+    const pagarTxt = "Pagar ahora"; // el monto ya está arriba
 
     const cfg: Record<Est, { pill: React.ReactNode; title: string; sub: React.ReactNode; tone?: string; btn?: string; link?: string; act?: () => void; barra?: number }> = {
       EXEMPT: { pill: <Pill tone="ok">Sin costo</Pill>, title: "Tu cuenta no paga suscripción", sub: "Acuerdo especial con QuieroComer." },
@@ -448,7 +448,7 @@ function Styles() {
     .q-mr{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .15s}.q-mr.on{box-shadow:inset 0 0 0 1.5px #FEAC01}
     .q-mi{width:38px;height:38px;border-radius:10px;background:#F5F4F1;color:#78716C;display:grid;place-items:center;flex:none}.q-mi svg{width:19px;height:19px;stroke-width:1.8}.q-mr.on .q-mi{background:var(--amber-tint);color:#A86E00}
     .q-str{display:flex;flex-direction:column;align-items:flex-end;gap:8px;text-align:right;flex:none}.q-str>b{font-size:28px;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}.q-str>b span{font-size:14px;font-weight:500;color:var(--ink3)}.q-str small{color:var(--ink3);font-size:12.5px}
-    .q-stb{display:inline-flex!important;align-items:center;justify-content:center;gap:8px;padding:12px 22px!important;font-size:15px!important;border-radius:12px!important;box-shadow:0 2px 0 #D18E00,0 4px 12px rgba(254,172,1,.28);transition:transform .08s,box-shadow .08s}.q-stb svg{width:17px;height:17px;flex:none}.q-stb:hover:not(:disabled){filter:brightness(1.03)}.q-stb:active:not(:disabled){transform:translateY(2px);box-shadow:0 0 0 #D18E00,0 2px 6px rgba(254,172,1,.22)}
+    .q-stb{align-self:stretch;display:inline-flex!important;align-items:center;justify-content:center;gap:8px;padding:12px 22px!important;font-size:15px!important;border-radius:12px!important;box-shadow:0 2px 0 #D18E00,0 4px 12px rgba(254,172,1,.28);transition:transform .08s,box-shadow .08s}.q-stb svg{width:17px;height:17px;flex:none}.q-stb:hover:not(:disabled){filter:brightness(1.03)}.q-stb:active:not(:disabled){transform:translateY(2px);box-shadow:0 0 0 #D18E00,0 2px 6px rgba(254,172,1,.22)}
     .q-stc2{padding:0;overflow:hidden}.q-stc2.t-warn{border-color:#FBD786}.q-stc2.t-dn{border-color:#FCA5A5}
     .q-st-top{display:flex;gap:24px;padding:20px 22px;align-items:flex-start}
     .q-stc2 .q-stl h3{margin:10px 0 3px;font-size:19px;font-weight:700;letter-spacing:-.01em}.q-stc2 .q-stl p{font-size:14px;line-height:1.5}
