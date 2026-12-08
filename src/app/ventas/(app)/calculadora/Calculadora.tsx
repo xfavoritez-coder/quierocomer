@@ -14,12 +14,6 @@ const IC: Record<ProductoId | "cart", React.ReactNode> = {
   cart: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" /><path d="M2.5 3.5h3l2.4 11.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 1.9-1.5L21 8H6.3" /></svg>,
 };
 
-const PRESETS: [string, Seleccion["planes"]][] = [
-  ["Local + online", { pos: "basico", tienda: "tienda-pequeno" }],
-  ["POS Avanzado + Tienda 500", { pos: "avanzado", tienda: "tienda-crecer" }],
-  ["Los cuatro", { pos: "basico", tienda: "tienda-pequeno", carta: "carta-inteligente", loyalty: "loyalty" }],
-  ["Todo de todo", { pos: "premium", tienda: "tienda-alto", carta: "carta-inteligente", loyalty: "loyalty" }],
-];
 
 export default function Calculadora({ inicial }: { inicial: Seleccion }) {
   const [sel, setSel] = useState<Seleccion>(inicial);
@@ -39,7 +33,6 @@ export default function Calculadora({ inicial }: { inicial: Seleccion }) {
   });
   const toggleMod = (id: string) => setSel((s) => ({ ...s, modulos: s.modulos.includes(id) ? s.modulos.filter((x) => x !== id) : [...s.modulos, id] }));
   const setAnual = (anual: boolean) => setSel((s) => ({ ...s, anual }));
-  const preset = (planes: Seleccion["planes"]) => setSel((s) => ({ ...s, planes: { ...planes }, modulos: [] }));
   const limpiar = () => setSel({ planes: {}, modulos: [], anual: sel.anual });
 
   const count = c.lineas.length + c.mods.length + (c.yrB ? 1 : 0);
@@ -50,16 +43,9 @@ export default function Calculadora({ inicial }: { inicial: Seleccion }) {
 
   return (
     <div className="vx vc">
-      <header className="vc-hd">
-        <div>
-          <h1>Calculadora</h1>
-          <p>Arma con el cliente su plan: elige producto y nivel, suma módulos y mira el total al tiro. Juntando productos: 2 → −10%, 3 → −15%, los 4 → −20%. Pagando el año, −20% más.</p>
-        </div>
-        <div className="vc-presets">
-          <span>Ejemplos:</span>
-          {PRESETS.map(([n, p]) => <button key={n} type="button" className="vc-chip" onClick={() => preset(p)}>{n}</button>)}
-          {count > 0 && <button type="button" className="vc-chip ghost" onClick={limpiar}>Limpiar</button>}
-        </div>
+      <header className="vc-hd" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+        <h1>Calculadora</h1>
+        {count > 0 && <button type="button" className="vc-chip ghost" onClick={limpiar}>Limpiar</button>}
       </header>
 
       <div className="vc-layout">
