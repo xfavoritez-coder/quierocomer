@@ -17,7 +17,7 @@ type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; 
 // Se marca la primera vez que Inicio termina de cargar en esta pestaña.
 let inicioYaCargo = false;
 
-type Comentario = { id: string; name: string | null; comment: string; avg: number | null; at: string; suc?: string };
+type Comentario = { id: string; name: string | null; comment: string | null; avg: number | null; at: string; suc?: string };
 type Ini = { atencion: { stockBajo: number; resenasMalas: number; pruebaDias: number | null; pagoPendiente: boolean }; pasos: { datos: boolean; productos: boolean; horarios: boolean; pedidoPrueba: boolean }; conVentas: boolean; slug: string | null; dominio?: string | null; comentarios?: Comentario[] };
 
 const TZ = "America/Santiago";
@@ -361,7 +361,7 @@ export default function InicioV2() {
   // Con una sucursal va al lado del gráfico; en «Todas» ahí van las ventas por sucursal y los comentarios abajo.
   const cmts = ini.comentarios || [];
   const cmtBox = (
-    <Box title="Últimos comentarios" className="q-cmtb">
+    <Box title="Últimas valoraciones" className="q-cmtb">
       {cmts.length ? <div className="q-cmts">
         {cmts.map((c) => (
           <div key={c.id} className="q-cmt">
@@ -370,10 +370,10 @@ export default function InicioV2() {
               {c.avg != null && <span className="q-cmt-s">{"★".repeat(Math.round(c.avg))}{"☆".repeat(5 - Math.round(c.avg))}</span>}
               <span className="q-cmt-d">{c.suc && nombres[c.suc] ? `${nombres[c.suc]} · ` : ""}{new Date(c.at).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</span>
             </div>
-            <p className="q-cmt-t">{c.comment}</p>
+            {c.comment && <p className="q-cmt-t">{c.comment}</p>}
           </div>
         ))}
-      </div> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Aún no hay comentarios de tus clientes. Llegan cuando responden la encuesta después de su pedido.</p>}
+      </div> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Aún no hay valoraciones. Llegan cuando tus clientes responden la encuesta después de su pedido.</p>}
       <a className="q-cmt-all" href="/panel/clientes/satisfaccion-y-resenas">Ver todas las valoraciones <ArrowRight /></a>
     </Box>
   );

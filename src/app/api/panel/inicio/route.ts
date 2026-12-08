@@ -63,10 +63,10 @@ export async function GET(req: NextRequest) {
   ]);
   const horarios = !!(rest?.scheduleJson || rest?.ecommerceHours || rest?.orderingBusinessHours);
 
-  // Últimos comentarios de encuestas de satisfacción (solo los que tienen comentario, máx 5)
+  // Últimas valoraciones de encuestas de satisfacción (con o sin comentario, máx 5)
   const ultimosComentarios = await safe(
     prisma.ecommerceSurveyResponse.findMany({
-      where: { restaurantId, comment: { not: null } },
+      where: { restaurantId },
       orderBy: { createdAt: "desc" },
       take: 5,
       select: { id: true, customerName: true, comment: true, ratings: true, createdAt: true },
@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
       const ratings = (r.ratings && typeof r.ratings === "object" ? r.ratings : {}) as Record<string, { v?: number }>;
       const vs = Object.values(ratings).map((x) => Number(x?.v)).filter((v) => v >= 1 && v <= 5);
       const avg = vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null;
-      return { id: r.id, name: r.customerName, comment: r.comment!, avg: avg ? Math.round(avg * 10) / 10 : null, at: r.createdAt };
+      return { id: r.id, name: r.customerName, comment: r.comment || null, avg: avg ? Math.round(avg * 10) / 10 : null, at: r.createdAt };
     })),
     [],
   );
