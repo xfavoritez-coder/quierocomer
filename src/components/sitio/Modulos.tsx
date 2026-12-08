@@ -34,7 +34,7 @@ export const MODULOS_MAS: Modulo[] = [
     titulo: "Tu marca en el celular de tus clientes.",
     bajada: "Una app con tu nombre para que te pidan directo, con avisos y productos exclusivos.",
     items: ["Publicada en App Store y Google Play", "Notificaciones push", "Productos solo para la app", "Descargas y pedidos por la app"],
-    precio: "$14.900 al mes + IVA · implementación única $49.900", pagina: "/app-propia",
+    precio: "$14.900 al mes + IVA · implementación única $29.900", pagina: "/app-propia",
   },
   {
     id: "whatsapp", t: "Pedidos por WhatsApp", d: "Tu carta lista para que te pidan por chat, sin anotar a mano.",
