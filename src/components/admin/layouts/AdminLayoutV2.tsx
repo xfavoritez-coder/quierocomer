@@ -481,10 +481,10 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   // con una consulta que solo cuenta; dentro del POS manda el número del propio POS), y en Clientes el total de
   // clientes y los recuperados, en gris. Todo se pide después de pintar la página, sin bloquearla.
   const tienePos = allGroups.some((g) => g.id === "pos" && !g.locked);
-  const tieneCli = allGroups.some((g) => g.id === "clientes");
+  const tieneCli = allGroups.some((g) => g.id === "clientes" || (g.id === "loyalty" && !g.locked));
   const keyIds = idsAvisos.slice(0, 30).join(",");
   const [posVivo, setPosVivo] = useState<number | null>(null);
-  const [cliN, setCliN] = useState<{ clientes: number | null; recuperados: number } | null>(null);
+  const [cliN, setCliN] = useState<{ clientes: number | null; recuperados: number; miembros?: number } | null>(null);
   useEffect(() => {
     setPosVivo(null);
     if (!tienePos || !keyIds) return;
@@ -505,13 +505,13 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   useEffect(() => {
     setCliN(null);
     if (!tieneCli || !keyIds) return;
-    const k = `qc_cnt_cli:${keyIds}`;
+    const k = `qc_cnt_cli2:${keyIds}`;
     try { const c = JSON.parse(sessionStorage.getItem(k) || "null"); if (c && Date.now() - c.t < 600_000) { setCliN(c.d); return; } } catch {}
     let vivo = true;
     const t = setTimeout(() => fetch(`/api/panel/contadores?que=clientes&ids=${encodeURIComponent(keyIds)}`)
       .then((r) => (r.ok ? r.json() : null)).then((d) => {
         if (!vivo || !d || d.error) return;
-        const v = { clientes: d.clientes ?? null, recuperados: d.recuperados || 0 };
+        const v = { clientes: d.clientes ?? null, recuperados: d.recuperados || 0, miembros: d.miembros || 0 };
         setCliN(v); try { sessionStorage.setItem(k, JSON.stringify({ t: Date.now(), d: v })); } catch {}
       }).catch(() => {}), 1500);
     return () => { vivo = false; clearTimeout(t); };
@@ -703,8 +703,10 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     const nPos = enPosRuta ? posBadge : posVivo ?? 0;
     const badge = gr.id === "pos" && nPos > 0 ? String(nPos) : gr.badge;
     // Clientes: el total en gris (no es una alerta) y en Recuperación los recuperados.
-    const gris = gr.id === "clientes" && cliN?.clientes ? fmtN(cliN.clientes) : null;
-    const subN = (href: string) => gr.id !== "clientes" || !cliN ? null
+    // Loyalty: los miembros (dueño, dic 2026).
+    const gris = gr.id === "clientes" && cliN?.clientes ? fmtN(cliN.clientes) : gr.id === "loyalty" && !gr.locked && cliN?.miembros ? fmtN(cliN.miembros) : null;
+    const subN = (href: string) => gr.id === "loyalty" && cliN?.miembros && href.endsWith("/loyalty/miembros") ? <span className="v2-bd gris" title="Miembros">{fmtN(cliN.miembros)}</span>
+      : gr.id !== "clientes" || !cliN ? null
       : href.endsWith("/clientes/recuperacion") ? (cliN.recuperados ? <span className="v2-bd gris" title="Clientes recuperados">{fmtN(cliN.recuperados)}</span> : null)
       : href.endsWith("/clientes") && cliN.clientes ? <span className="v2-bd gris" title="Clientes">{fmtN(cliN.clientes)}</span> : null;
     // Minutos de Delivery y Retiro en una segunda línea bajo «Tiempos de entrega» (antes «50 · 35 min» al lado,
@@ -1095,7 +1097,7 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-it .chev{margin-left:auto;width:14px;height:14px;transition:transform .15s;color:var(--mute)}
 .v2-it.open .chev{transform:rotate(90deg)}
 .v2-it .lk{margin-left:auto;width:14px;height:14px;color:var(--mute)}
-.v2-itw{position:relative}.v2-itw>.v2-it>span:not(.v2-lead){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;padding-right:30px}
+.v2-itw{position:relative}.v2-itw .v2-bd{margin-right:28px}.v2-itw>.v2-it:has(.v2-bd)>span:not(.v2-lead):not(.v2-bd){padding-right:4px!important}.v2-itw>.v2-it>span:not(.v2-lead):not(.v2-bd){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;padding-right:30px}
 .v2-ext{position:absolute;right:6px;top:4px;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--mute)!important}
 .v2-itw.sg .v2-ext{right:6px}
 .v2-ext:hover{background:#ECEAE5;color:var(--ink)!important}.v2-ext svg{width:14px;height:14px}
