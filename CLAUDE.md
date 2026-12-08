@@ -23,3 +23,7 @@ Los commits se hacen con el autor del dueño del proyecto, igual que sus commits
 
 Sube a main automáticamente cada cambio terminado (commit + push), sin esperar a que el dueño diga «sube».
 Excepciones: cuando el dueño diga «no subas», o cuando primero haya que mostrarle un prototipo visual para que lo apruebe.
+
+# Regla de diseño: botones ámbar
+
+Todo botón con fondo ámbar (#FEAC01 o tonos parecidos) lleva la letra blanca (#fff), nunca negra ni café oscuro.

@@ -58,9 +58,24 @@ type Datos = {
   config: { activa: boolean; cupon: number; maxCorreos: number; diasEncuesta: number };
   kpis: { contactados: number; volvieron: number; venta: number; cuponesEnviados: number; cuponesUsados: number };
   motivos: [string, number][]; respuestas: number; filas: Fila[]; totalProximos: number; importados: number;
+  /** Sucursales con la recuperación encendida (vista «Todas»: para el interruptor). */
+  activas?: string[];
 };
 
-async function calcular(restaurantId: string): Promise<Datos | null> {
+/** Lo mismo para todas las sucursales de una marca (pedidos, envíos, segmentación): se calcula una vez por
+ *  marca y se reutiliza 60 s, así «Todas las sucursales» no lo repite por cada sucursal hermana. */
+const memo = new Map<string, { t: number; p: Promise<unknown> }>();
+function memoizar<T>(k: string, fn: () => Promise<T>, ttl = 60_000): Promise<T> {
+  const h = memo.get(k);
+  if (h && Date.now() - h.t < ttl) return h.p as Promise<T>;
+  const p = fn();
+  memo.set(k, { t: Date.now(), p });
+  p.catch(() => memo.delete(k));
+  if (memo.size > 200) for (const [key, v] of memo) if (Date.now() - v.t > ttl) memo.delete(key);
+  return p;
+}
+
+async function calcular(restaurantId: string, baseCompartida?: Promise<Awaited<ReturnType<typeof cargarBase>> | null>): Promise<Datos | null> {
   const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { brandSlug: true, ecommerceStoreConfig: true } });
   if (!r) return null;
   const allIds = r.brandSlug
@@ -70,23 +85,26 @@ async function calcular(restaurantId: string): Promise<Datos | null> {
   const rc = parseStoreConfig(r.ecommerceStoreConfig).recovery;
   const now = Date.now();
 
+  const marca = [...allIds].sort().join(",");
   const [enrollments, base, segmentacion] = await Promise.all([
-    prisma.recoveryEnrollment.findMany({
+    memoizar(`enr:${marca}`, () => prisma.recoveryEnrollment.findMany({
       where: { restaurantId: { in: allIds }, automation: { in: ["abandonment_survey", "recovery_incentive"] } },
       select: { id: true, automation: true, status: true, sentAt: true, openedAt: true, clickedAt: true, emailLogId: true, convertedAt: true, convertedOrderId: true, couponCode: true, surveyReason: true, surveyDetail: true, surveyComment: true, surveyAnsweredAt: true, createdAt: true, customerName: true, customerEmail: true },
       orderBy: { createdAt: "desc" },
       take: 5000,
-    }),
-    cargarBase(restaurantId).catch(() => null),
-    getClientSegmentation(restaurantId).catch(() => [] as ClientRow[]),
+    })),
+    baseCompartida || cargarBase(restaurantId).catch(() => null),
+    // Sin filtro de sucursal, la segmentación solo depende de la marca.
+    memoizar(`seg:${marca}`, () => getClientSegmentation(restaurantId).catch(() => [] as ClientRow[])),
   ]);
 
   // Uso de cupones y aperturas reales (EmailLog), igual que la pantalla de hoy.
   const codigos = enrollments.filter((e) => e.automation === "recovery_incentive" && e.couponCode).map((e) => e.couponCode!);
-  const usos = codigos.length ? await prisma.ecommerceCouponUse.findMany({ where: { couponCode: { in: codigos } }, select: { couponCode: true, orderId: true } }) : [];
+  const [usos, logs] = await memoizar(`uso:${marca}`, () => Promise.all([
+    codigos.length ? prisma.ecommerceCouponUse.findMany({ where: { couponCode: { in: codigos } }, select: { couponCode: true, orderId: true } }) : Promise.resolve([] as { couponCode: string; orderId: string | null }[]),
+    (() => { const logIds = enrollments.map((e) => e.emailLogId).filter((x): x is string => !!x); return logIds.length ? prisma.emailLog.findMany({ where: { id: { in: logIds } }, select: { id: true, openedAt: true, clickedAt: true } }) : Promise.resolve([] as { id: string; openedAt: Date | null; clickedAt: Date | null }[]); })(),
+  ]));
   const usoPor = new Map(usos.map((u) => [u.couponCode, u]));
-  const logIds = enrollments.map((e) => e.emailLogId).filter((x): x is string => !!x);
-  const logs = logIds.length ? await prisma.emailLog.findMany({ where: { id: { in: logIds } }, select: { id: true, openedAt: true, clickedAt: true } }) : [];
   const logPor = new Map(logs.map((l) => [l.id, l]));
   const abrio = (e: (typeof enrollments)[number]) => !!(e.openedAt || e.clickedAt || (e.emailLogId && (logPor.get(e.emailLogId)?.openedAt || logPor.get(e.emailLogId)?.clickedAt)));
   const usado = (e: (typeof enrollments)[number]) => !!e.couponCode && usoPor.has(e.couponCode);
@@ -112,10 +130,10 @@ async function calcular(restaurantId: string): Promise<Datos | null> {
     for (const e of [x.enc, x.cup]) if (e?.convertedOrderId) convIds.add(e.convertedOrderId.replace(/^oo-/, ""));
   }
   const ids = [...convIds];
-  const [onl, pos] = ids.length ? await Promise.all([
+  const [onl, pos] = ids.length ? await memoizar(`ped:${marca}`, () => Promise.all([
     prisma.onlineOrder.findMany({ where: { id: { in: ids } }, select: { id: true, orderNumber: true, total: true, deliveryFee: true, discount: true, createdAt: true, items: true, deliveryAddress: true, source: true } }),
     prisma.posOrder.findMany({ where: { id: { in: ids } }, select: { id: true, totalAmount: true, deliveryFee: true, tipAmount: true, discountAmount: true, createdAt: true, items: true, saleType: true, isDelivery: true, tableLabel: true } }),
-  ]) : [[], []];
+  ])) : [[], []];
   const resumen = (items: unknown) => { const it = itemNames(items); const s = it.slice(0, 3).map((i) => `${i.qty} ${i.name}`).join(", "); return it.length > 3 ? `${s} y ${it.length - 3} más` : s; };
   const pedido = new Map<string, { t: number; canal: string; detalle: string; monto: number; descuento: number }>();
   for (const o of onl) pedido.set(o.id, {
@@ -288,9 +306,14 @@ export async function GET(req: NextRequest) {
   if (!ids.length) return NextResponse.json({ error: "Falta restaurantId" }, { status: 400 });
   if (!(await puedeTodas(req, ids))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   try {
-    const partes = (await Promise.all(ids.map(calcular))).filter((d): d is Datos => !!d);
+    // Varias sucursales: la base de clientes se carga una sola vez para todas.
+    const base = ids.length > 1 ? cargarBase(ids).catch(() => null) : undefined;
+    const res = await Promise.all(ids.map((id) => calcular(id, base).then((d) => (d ? { id, d } : null))));
+    const partes = res.filter((x): x is { id: string; d: Datos } => !!x);
     if (!partes.length) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
-    return NextResponse.json(partes.length === 1 ? partes[0] : juntar(partes));
+    const out = partes.length === 1 ? partes[0].d : juntar(partes.map((x) => x.d));
+    out.activas = partes.filter((x) => x.d.config.activa).map((x) => x.id);
+    return NextResponse.json(out);
   } catch (e) {
     console.error("[recuperacion-v2]", e);
     return NextResponse.json({ error: "No se pudo cargar la recuperación" }, { status: 500 });

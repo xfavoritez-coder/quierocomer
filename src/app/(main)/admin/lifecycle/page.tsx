@@ -764,7 +764,7 @@ const CSS = `
 /* «Entrar ↗» chiquito al lado del nombre (dueño, dic 2026; antes era una columna al final). */
 .lc-nmr{display:flex;align-items:center;gap:8px;min-width:0}.lc-nmr b{min-width:0}
 .lc-nmr .lc-mini{flex:none;height:22px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:700;background:#FFF8E6;border-color:#FBE3A6;opacity:.85;transition:opacity .15s,background .15s}
-.lc-row:hover .lc-nmr .lc-mini{opacity:1}.lc-nmr .lc-mini:hover{background:#FEAC01;border-color:#FEAC01;color:#3B2A00}.lc-mini:disabled{opacity:.6;cursor:wait}
+.lc-row:hover .lc-nmr .lc-mini{opacity:1}.lc-nmr .lc-mini:hover{background:#FEAC01;border-color:#FEAC01;color:#fff}.lc-mini:disabled{opacity:.6;cursor:wait}
 .lc-vacio{display:flex;flex-direction:column;align-items:center;gap:6px;padding:48px 16px;text-align:center;color:var(--mu);font-size:14px}
 .lc-vacio b{color:var(--tx);font-size:15.5px}
 .lc-mas{display:flex;justify-content:center;padding:16px 0 0}

@@ -101,8 +101,8 @@ export function Paginador({ pagina, total, porPagina, onPagina }: { pagina: numb
   );
 }
 
-export function Franja({ on, children, accion, onAccion }: { on: boolean; children: React.ReactNode; accion?: string; onAccion?: () => void }) {
-  return <div className={`cr-stat${on ? "" : " off"}`}><i /><span>{children}</span>{accion && onAccion && <button className="cr-lnk" onClick={onAccion}>{accion}</button>}</div>;
+export function Franja({ on, children, accion, onAccion, extra }: { on: boolean; children: React.ReactNode; accion?: string; onAccion?: () => void; extra?: React.ReactNode }) {
+  return <div className={`cr-stat${on ? "" : " off"}`}><i /><span>{children}</span>{accion && onAccion && <button className="cr-lnk" onClick={onAccion}>{accion}</button>}{extra}</div>;
 }
 
 export function Seg<T extends string | number>({ value, options, onChange, cols }: { value: T; options: [T, string][]; onChange: (v: T) => void; cols?: number }) {
@@ -175,6 +175,12 @@ const CSS = `
 .cr .cr-hd{margin-bottom:14px}
 .cr .cr-hd h1{font-size:26px;margin:0 0 4px}
 .cr .cr-hd p{color:var(--ink2);margin:0;max-width:720px;line-height:1.5}
+.cr-stat .cr-sw{flex:none;margin-left:4px}
+.cr-cfm-ov{position:fixed;inset:0;z-index:140;background:rgba(15,15,16,.4);display:grid;place-items:center;padding:16px;font-family:Inter,system-ui,sans-serif}
+.cr-cfm{width:min(420px,100%);background:#fff;border-radius:18px;padding:22px;box-shadow:0 30px 80px rgba(41,37,36,.3)}
+.cr-cfm>b{display:block;font-size:17px;color:#57534E}.cr-cfm p{margin:8px 0 18px;color:#78716C;font-size:14px;line-height:1.5}
+.cr-cfm>div{display:flex;justify-content:flex-end;gap:8px}
+.cr-ttl{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-bottom:4px}.cr .cr-hd .cr-ttl h1{margin:0}.cr-ttl .cr-como{margin-left:0}
 .cr-stat{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid #EFEDE8;border-radius:12px;background:#fff;font-size:13.5px;color:var(--ink2);margin-bottom:8px}
 .cr-stat>span{flex:1;min-width:0}.cr-stat b{color:var(--ink)}
 .cr-stat>i{width:8px;height:8px;border-radius:50%;background:#22C55E;box-shadow:0 0 0 3px #DCFCE7;flex:none}
@@ -240,6 +246,16 @@ const CSS = `
 .cr-cf-n{margin:0;font-size:12.5px;color:var(--ink3);line-height:1.5}
 .cr-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
 .cr-grid>*{min-width:0}
+.cr-grid.cr-g1{grid-template-columns:minmax(0,1fr)}
+.cr-why{margin:0 0 16px;padding:18px 20px}
+.cr-why-h{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:6px}
+.cr-why-h h2{margin:0;font-size:17px;font-weight:700;color:var(--ink);letter-spacing:-.01em}
+.cr-why-h small{display:block;font-size:12.5px;color:var(--ink3);margin-top:2px}
+.cr-why-top{font-size:13px;color:#8A5A00;background:#FFF6DD;border:1px solid #FDDD8C;border-radius:999px;padding:4px 12px}
+.cr-why-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 28px}
+.cr-why .cr-mb{font-size:13.5px;margin-top:10px}.cr-why .cr-mb i{height:8px}.cr-why .cr-mb u{background:#FEAC01}
+.cr-why .cr-mb em{font:500 12px Inter,system-ui,sans-serif;font-style:normal;color:var(--ink3)}
+@media(max-width:700px){.cr-why-g{grid-template-columns:1fr}.cr-why{padding:16px}}
 .cr-pag{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 2px 0}
 .cr-pag small{font-size:12.5px;color:var(--ink3)}
 .cr-pag span{display:flex;align-items:center;gap:4px}

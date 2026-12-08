@@ -29,7 +29,21 @@ type Datos = {
   config: { activa: boolean; cupon: number; maxCorreos: number; diasEncuesta: number };
   kpis: { contactados: number; volvieron: number; venta: number; cuponesEnviados: number; cuponesUsados: number };
   motivos: [string, number][]; respuestas: number; filas: Fila[]; totalProximos: number; importados: number;
+  activas?: string[];
 };
+
+// Lo último que se cargó, para mostrarlo al instante al volver (y se actualiza por detrás).
+const CACHE = new Map<string, Datos>();
+const SS = (k: string) => `qc_recup:${k}`;
+function leerCache(k: string): Datos | null {
+  const m = CACHE.get(k); if (m) return m;
+  try { const v = sessionStorage.getItem(SS(k)); if (v) { const d = JSON.parse(v) as Datos; CACHE.set(k, d); return d; } } catch { /* sin caché */ }
+  return null;
+}
+function guardarCache(k: string, d: Datos) {
+  CACHE.set(k, d);
+  try { const v = JSON.stringify(d); if (v.length < 1_500_000) sessionStorage.setItem(SS(k), v); } catch { /* sin caché */ }
+}
 
 const VER: [string, string, Estado | null][] = [
   ["todos", "Todos", null], ["recuperados", "Recuperados", "recuperada"], ["en-espera", "En espera", "en-espera"],
@@ -75,10 +89,10 @@ export default function RecuperacionV2() {
     if (!rid) return;
     setErr(null);
     fetch(`/api/panel/recuperacion-v2?${suc}`)
-      .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || "Error"); setDatos(d); })
+      .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || "Error"); setDatos(d); guardarCache(suc, d); })
       .catch((e) => setErr(e.message || "No se pudo cargar la recuperación"));
   }, [rid, suc]);
-  useEffect(() => { setDatos(null); }, [suc]);
+  useEffect(() => { setDatos(leerCache(suc)); }, [suc]);
   useEffect(() => { load(); }, [load]);
 
   // Nombre en la dirección (/…?cliente=paula-herrera); si se repite, con un número.
@@ -117,19 +131,42 @@ export default function RecuperacionV2() {
   const k = datos?.kpis;
   const pct = datos?.config.cupon || 15;
   const on = !!datos?.config.activa;
+  // Encender o apagar desde la franja (una sucursal, o todas las de la vista).
+  const objetivo = ids || (rid ? [rid] : []);
+  const nAct = ids ? (datos?.activas || []).filter((x) => ids.includes(x)).length : on ? 1 : 0;
+  const [cambiando, setCambiando] = useState(false);
+  const [apagar, setApagar] = useState(false);
+  const cambiar = async (v: boolean) => {
+    setCambiando(true); setApagar(false);
+    try {
+      for (const id of objetivo) {
+        const g = await fetch(`/api/panel/ecommerce/settings?restaurantId=${id}`);
+        const d = await g.json();
+        if (!g.ok || !d?.config) throw new Error(d?.error || "No se pudo leer la configuración");
+        if (!!d.config.recovery?.enabled === v) continue;
+        d.config.recovery = { ...d.config.recovery, enabled: v };
+        const p = await fetch("/api/panel/ecommerce/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: id, config: d.config }) });
+        if (!p.ok) throw new Error((await p.json().catch(() => ({}))).error || "No se pudo guardar");
+      }
+      say(v ? "Recuperación automática activada" : "Recuperación automática apagada");
+      load();
+    } catch (e) { say((e as Error).message || "No se pudo guardar"); }
+    finally { setCambiando(false); }
+  };
 
   return (
     <div className="q cr">
       <V2Styles /><CrmStyles />
       <div className="cr-hd">
-        <h1>Recuperación</h1>
-        <p>Encuesta y cupón automáticos para los que dejaron de venir.{ids ? <> · <b>{vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"}</b> ({ids.length})</> : null}
-          {" "}<button className="cr-como" onClick={() => setSp({ como: "1", cliente: null, configurar: null })}><CircleHelp />¿Cómo funciona?</button></p>
+        <div className="cr-ttl"><h1>Recuperación</h1><button className="cr-como" onClick={() => setSp({ como: "1", cliente: null, configurar: null })}><CircleHelp />¿Cómo funciona?</button></div>
+        <p>Encuesta y cupón automáticos para los que dejaron de venir.{ids ? <> · <b>{vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"}</b> ({ids.length})</> : null}</p>
       </div>
       {err && <div className="cr-err">{err} <button className="cr-lnk" onClick={load}>Reintentar</button></div>}
       {!datos ? (!err && <Girando texto="Cargando recuperación…" />) : (<>
-        <Franja on={on} accion={ids ? undefined : on ? "Configurar" : "Activar"} onAccion={() => setSp({ configurar: "1", cliente: null })}>
-          {on ? <><b>Recuperación automática activada.</b> <span className="cr-only-d">Cada mañana revisa quién dejó de venir y le escribe por correo.</span></>
+        <Franja on={on} accion={ids ? undefined : "Configurar"} onAccion={() => setSp({ configurar: "1", cliente: null })}
+          extra={<button type="button" role="switch" aria-checked={on} aria-label={on ? "Apagar la recuperación automática" : "Activar la recuperación automática"} title={on ? "Apagar" : "Activar"}
+            disabled={cambiando} className={`cr-sw${on ? " is-on" : ""}`} onClick={() => (on ? setApagar(true) : cambiar(true))} />}>
+          {on ? <><b>Recuperación automática activada{ids && nAct < ids.length ? ` en ${nAct} de ${ids.length} sucursales` : ""}.</b> <span className="cr-only-d">Cada mañana revisa quién dejó de venir y le escribe por correo.</span></>
             : <><b>Recuperación automática apagada.</b> No se envía nada.</>}
         </Franja>
         <Kpis items={[
@@ -137,7 +174,18 @@ export default function RecuperacionV2() {
           { c: "#7c3aed", label: "Venta recuperada", value: fmt(k!.venta), sub: "en su primer pedido al volver" },
           { c: "#FEAC01", label: "Cupones usados", value: <>{k!.cuponesUsados.toLocaleString("es-CL")} <span className="kof">de {k!.cuponesEnviados.toLocaleString("es-CL")}</span></>, sub: `cupón de ${pct}%` },
         ]} />
-        <div className="cr-grid">
+        <div className="cr-box cr-why">
+          <div className="cr-why-h">
+            <div><h2>¿Por qué se van?</h2><small>{datos.respuestas.toLocaleString("es-CL")} {datos.respuestas === 1 ? "respuesta" : "respuestas"} a la encuesta</small></div>
+            {datos.motivos[0] && datos.respuestas > 0 && <span className="cr-why-top">Motivo principal: <b>{datos.motivos[0][0]}</b> · {Math.round((datos.motivos[0][1] / datos.respuestas) * 100)}%</span>}
+          </div>
+          {datos.motivos.length ? <div className="cr-why-g">{datos.motivos.map(([m, n]) => (
+            <div key={m} className="cr-mb" title={`${m}: ${n} ${n === 1 ? "respuesta" : "respuestas"}`}>
+              <span>{m}</span><b>{n} <em>· {Math.round((n / Math.max(1, datos.respuestas)) * 100)}%</em></b><i><u style={{ width: `${(n / datos.motivos[0][1]) * 100}%` }} /></i>
+            </div>
+          ))}</div> : <p className="cr-mu" style={{ margin: "6px 0 0" }}>Cuando respondan la encuesta, aquí ves los motivos.</p>}
+        </div>
+        <div className="cr-grid cr-g1">
           <div>
             <div className="cr-cats" role="tablist">
               {VER.map(([key, l]) => (
@@ -176,15 +224,6 @@ export default function RecuperacionV2() {
             {datos.totalProximos > 60 && ver === "proximos" && <p className="cr-hint">Se muestran los 60 envíos más cercanos de {datos.totalProximos.toLocaleString("es-CL")}.</p>}
             <p className="cr-hint">Solo se escribe a clientes perdidos que ya habían pedido 2 veces o más. Un mismo cliente recibe la encuesta y el cupón una sola vez.</p>
           </div>
-          <div className="cr-box cr-mot">
-            <div className="cr-eb">¿Por qué se van?</div>
-            <small>{datos.respuestas.toLocaleString("es-CL")} {datos.respuestas === 1 ? "respuesta" : "respuestas"} a la encuesta</small>
-            {datos.motivos.length ? datos.motivos.map(([m, n]) => (
-              <div key={m} className="cr-mb" title={`${m}: ${n} ${n === 1 ? "respuesta" : "respuestas"}`}>
-                <span>{m}</span><b>{n}</b><i><u style={{ width: `${(n / datos.motivos[0][1]) * 100}%` }} /></i>
-              </div>
-            )) : <p className="cr-mu" style={{ margin: "6px 0 0" }}>Cuando respondan la encuesta, aquí ves los motivos.</p>}
-          </div>
         </div>
       </>)}
 
@@ -192,6 +231,14 @@ export default function RecuperacionV2() {
         onFicha={(id) => router.push(`/panel/clientes?cliente=${encodeURIComponent(id)}`)} />}
       {datos && <ComoFunciona open={como} datos={datos} onClose={() => setSp({ como: null })} />}
       {datos && configurar && rid && !ids && <Configurar rid={rid} datos={datos} onClose={() => setSp({ configurar: null })} onSaved={(t) => { say(t); load(); }} onErr={say} />}
+      {apagar && createPortal(
+        <div className="cr-cfm-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) setApagar(false); }}>
+          <div className="cr-cfm" role="dialog" aria-modal="true" aria-label="Apagar la recuperación">
+            <b>¿Apagar la recuperación automática?</b>
+            <p>{ids ? `En las ${objetivo.length} sucursales de esta vista. ` : ""}Se dejan de enviar encuestas y cupones a los clientes que dejaron de venir. Lo que ya se envió sigue igual y puedes volver a activarla cuando quieras.</p>
+            <div><button type="button" className="q-btn q-ghost" onClick={() => setApagar(false)}>Cancelar</button><button type="button" className="q-btn q-pri" onClick={() => cambiar(false)}>Apagar</button></div>
+          </div>
+        </div>, document.body)}
       <Toast text={toast} />
     </div>
   );
@@ -321,8 +368,8 @@ function ComoFunciona({ open, datos, onClose }: { open: boolean; datos: Datos; o
       d: <>Pasan <b>{c.diasEncuesta} días</b> sin pedir, o 2,5 veces lo que solía tardar en volver (máximo 90). Solo clientes que ya pidieron <b>2 veces o más</b>.</> },
     { n: "2", t: "Le llega una encuesta", tono: "#2E90FA", ico: <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>,
       d: <>Un correo con tu logo: <b>«¿por qué no volviste?»</b>. Responde con un clic y tú ves el motivo.</> },
-    { n: "3", t: `Recibe un cupón de ${c.cupon}%`, tono: "#F5A300", ico: <svg viewBox="0 0 24 24"><path d="M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6Z" /><path d="M10 9h.01M14 15h.01M14 9l-4 6" /></svg>,
-      d: <><b>3 días después</b>, un código único para su próximo pedido, en la tienda online o en el local.</> },
+    { n: "3", t: "Recibe un cupón de descuento", tono: "#F5A300", ico: <svg viewBox="0 0 24 24"><path d="M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6Z" /><path d="M10 9h.01M14 15h.01M14 9l-4 6" /></svg>,
+      d: <><b>Tú eliges el descuento</b> (hoy {c.cupon}%). Le llega <b>3 días después</b>, con un código único para su próximo pedido, en la tienda online o en el local.</> },
     { n: "4", t: "Vuelve y lo ves aquí", tono: "#0E9384", ico: <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>,
       d: <>Cuando usa el cupón o vuelve a pedir, queda como <b>recuperado</b>: cuándo volvió, qué pidió y cuánto gastó.</> },
   ];
@@ -405,7 +452,7 @@ const CF_CSS = `
 .cf-res-v b{color:#0E9384}
 .cf-pie{display:flex;align-items:center;gap:18px;padding:18px 26px 24px}
 .cf-pie p{flex:1;margin:0;font-size:12.5px;color:#78716C;line-height:1.5}
-.cf-ok{flex:none;border:0!important;background:#FEAC01!important;color:#3B2A00!important;font:inherit;font-weight:700;font-size:14.5px;padding:11px 22px!important;border-radius:12px!important;cursor:pointer;box-shadow:0 6px 16px rgba(254,172,1,.35)!important}
+.cf-ok{flex:none;border:0!important;background:#FEAC01!important;color:#fff!important;font:inherit;font-weight:700;font-size:14.5px;padding:11px 22px!important;border-radius:12px!important;cursor:pointer;box-shadow:0 6px 16px rgba(254,172,1,.35)!important}
 .cf-ok:hover{background:#F5A300!important}
 @media(max-width:720px){
   .cf-hero{padding:26px 20px 22px}.cf-hero h2{font-size:22px;padding-right:30px}
