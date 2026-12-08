@@ -299,9 +299,10 @@ export default function PlanesPage() {
                 style={{ flex: 1, border: 0, borderRadius: 8, padding: "6px 8px", cursor: "pointer", fontFamily: F, fontSize: "0.74rem", fontWeight: 700, color: "#57534E", background: (p.cobro || "") === v ? "#fff" : "transparent", boxShadow: (p.cobro || "") === v ? "0 1px 3px rgba(87,83,78,.16), inset 0 -2px 0 #FEAC01" : "none" }}>{l}</button>
             ))}
           </div>
-          <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 10 }}>
-            <span style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text2)", fontWeight: 600, whiteSpace: "nowrap" }}>Pago único al contratar $</span>
-            <input style={{ ...inp, fontFamily: F, fontWeight: 700, padding: "5px 8px" }} type="number" min={0} step={100} placeholder="0"
+          {/* Etiqueta arriba y campo a lo ancho: en fila, la etiqueta dejaba el campo sin espacio. */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 10 }}>
+            <span style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text2)", fontWeight: 600 }}>Pago único al contratar (opcional, $)</span>
+            <input style={{ ...inp, width: "100%", minWidth: 0, boxSizing: "border-box", fontFamily: F, fontWeight: 700, padding: "7px 10px" }} type="number" min={0} step={100} placeholder="0"
               value={p.unico || ""} onChange={e => setPlan("addons", idx, "unico", Math.max(0, Math.round(Number(e.target.value) || 0)))} />
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
