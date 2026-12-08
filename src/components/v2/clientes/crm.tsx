@@ -183,8 +183,8 @@ const CSS = `
 .cm-ok{display:flex;gap:12px;align-items:flex-start}.cm-ok>span{flex:none;width:34px;height:34px;border-radius:50%;background:#ECFDF3;color:#15803D;display:grid;place-items:center;font-weight:800}
 .cm-ok b{font-size:15px}.cm-ok p{margin:6px 0 0;font-size:13.5px;color:var(--ink2);line-height:1.5}
 @media(max-width:560px){.cm-ops{grid-template-columns:1fr}}
-.cr-como{display:inline-flex!important;align-items:center;gap:4px;border:0!important;background:none!important;padding:0!important;min-height:0!important;font:inherit;font-weight:600;color:#A86E00;cursor:pointer;white-space:nowrap;box-shadow:none!important}
-.cr-como:hover{text-decoration:underline}.cr-como svg{width:15px;height:15px}
+.cr-como{display:inline-flex!important;align-items:center;gap:5px;border:1px solid #FDDD8C!important;background:#FFF6DD!important;padding:3px 11px 3px 8px!important;min-height:0!important;border-radius:999px!important;font:inherit;font-size:13px!important;font-weight:600;color:#8A5A00!important;cursor:pointer;white-space:nowrap;box-shadow:none!important;margin-left:4px;vertical-align:1px;transition:background .15s}
+.cr-como:hover{background:#FFECB3!important;border-color:#FEAC01!important}.cr-como svg{width:15px;height:15px;color:#E09A00}
 .cr-nm small .cr-cod,.cr-cod{display:inline!important;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;font-weight:600;background:#FFF4D6;color:#7A5200;border-radius:4px;padding:1px 5px;letter-spacing:.02em}
 .cr-ord{display:flex;align-items:center;gap:6px;padding:10px 16px;flex-wrap:wrap;font-size:12px;color:var(--ink3)}
 .cr-ord button{display:inline-flex!important;align-items:center;gap:3px;border:1px solid var(--line)!important;background:#fff!important;border-radius:999px!important;padding:3px 10px!important;min-height:0!important;font-family:inherit;font-size:12px!important;font-weight:500;color:var(--ink2);cursor:pointer;box-shadow:none!important}

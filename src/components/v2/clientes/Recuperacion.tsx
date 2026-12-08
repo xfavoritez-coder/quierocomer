@@ -8,6 +8,7 @@
 //   ?como=1 (modal «¿Cómo funciona?») · ?orden=recuperado|contacto|sin-venir|monto&dir=asc (lista; por defecto lo más nuevo arriba).
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, ChevronRight, CircleHelp, Plus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
@@ -325,23 +326,95 @@ function ComoFunciona({ open, datos, onClose }: { open: boolean; datos: Datos; o
     { n: "4", t: "Vuelve y lo ves aquí", tono: "#0E9384", ico: <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>,
       d: <>Cuando usa el cupón o vuelve a pedir, queda como <b>recuperado</b>: cuándo volvió, qué pidió y cuánto gastó.</> },
   ];
-  return (
-    <Panel open={open} onClose={onClose} title="¿Cómo funciona la recuperación?">
-      <p className="cr-cf-l">Todo pasa solo, cada mañana. Tú no tienes que hacer nada.</p>
-      <ol className="cr-cf">
-        {pasos.map((p) => (
-          <li key={p.n} style={{ ["--t" as string]: p.tono }}>
-            <span className="cr-cf-i">{p.ico}</span>
-            <div><small>Paso {p.n}</small><b>{p.t}</b><p>{p.d}</p></div>
-          </li>
-        ))}
-      </ol>
-      <div className="cr-cf-r">
-        <div><b>{k.contactados.toLocaleString("es-CL")}</b><small>contactados</small></div>
-        <div><b>{k.volvieron.toLocaleString("es-CL")}</b><small>volvieron</small></div>
-        <div><b>{fmt(k.venta)}</b><small>venta recuperada</small></div>
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", h);
+    const o = document.body.style.overflow; document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", h); document.body.style.overflow = o; };
+  }, [open, onClose]);
+  if (!open || typeof document === "undefined") return null;
+  // Modal centrado (dueño, dic 2026): cabecera ámbar, los 4 pasos como recorrido gráfico y los resultados.
+  return createPortal(
+    <div className="cf-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="cf-m" role="dialog" aria-modal="true" aria-labelledby="cf-t">
+        <button type="button" className="cf-x" onClick={onClose} aria-label="Cerrar">×</button>
+        <div className="cf-hero">
+          <span className="cf-tag">Automático · cada mañana</span>
+          <h2 id="cf-t">Así recuperamos a tus clientes</h2>
+          <p>Le escribimos solos a los que dejaron de venir. Tú no tienes que hacer nada.</p>
+          <div className="cf-deco" aria-hidden><i /><i /><i /></div>
+        </div>
+        <ol className="cf-pasos">
+          {pasos.map((p) => (
+            <li key={p.n} style={{ ["--t" as string]: p.tono }}>
+              <span className="cf-ic">{p.ico}<em>{p.n}</em></span>
+              <b>{p.t}</b>
+              <p>{p.d}</p>
+            </li>
+          ))}
+        </ol>
+        <div className="cf-res">
+          <div className="cf-res-t">Lo que ya lograste</div>
+          <div className="cf-res-g">
+            <div><b>{k.contactados.toLocaleString("es-CL")}</b><small>clientes contactados</small></div>
+            <div><b>{k.volvieron.toLocaleString("es-CL")}</b><small>volvieron a comprar</small></div>
+            <div className="cf-res-v"><b>{fmt(k.venta)}</b><small>venta recuperada</small></div>
+          </div>
+        </div>
+        <div className="cf-pie">
+          <p>Cada cliente recibe la encuesta y el cupón una sola vez. Nunca le escribimos a quien se dio de baja de los correos{c.maxCorreos ? `, y se envían como máximo ${c.maxCorreos.toLocaleString("es-CL")} correos al mes` : ""}.</p>
+          <button type="button" className="cf-ok" onClick={onClose}>Entendido</button>
+        </div>
       </div>
-      <p className="cr-cf-n">Cada cliente recibe la encuesta y el cupón una sola vez. Nunca se escribe a quien se dio de baja de los correos{c.maxCorreos ? `, y se envían como máximo ${c.maxCorreos.toLocaleString("es-CL")} correos al mes` : ""}.</p>
-    </Panel>
+      <style>{CF_CSS}</style>
+    </div>,
+    document.body,
   );
 }
+
+const CF_CSS = `
+.cf-ov{position:fixed;inset:0;z-index:1000;background:rgba(41,37,36,.45);backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px;animation:cfF .18s ease}
+.cf-m{position:relative;width:min(820px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#fff;border-radius:24px;box-shadow:0 30px 80px rgba(41,37,36,.28);animation:cfU .26s cubic-bezier(.2,.9,.3,1.2);font-family:Inter,system-ui,sans-serif;color:#292524}
+.cf-m *{font-family:inherit}
+@keyframes cfF{from{opacity:0}}@keyframes cfU{from{opacity:0;transform:translateY(14px) scale(.98)}}
+.cf-x{position:absolute;top:14px;right:14px;z-index:2;width:34px;height:34px;border-radius:50%!important;border:0!important;background:rgba(255,255,255,.75)!important;color:#57534E;font-size:22px;line-height:1;cursor:pointer;box-shadow:none!important;padding:0!important;min-height:0!important}
+.cf-x:hover{background:#fff!important}
+.cf-hero{position:relative;overflow:hidden;padding:30px 32px 26px;background:linear-gradient(135deg,#FFE6A8 0%,#FEC94A 55%,#FEAC01 100%);color:#3B2A00}
+.cf-tag{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:rgba(255,255,255,.6);padding:4px 10px;border-radius:99px}
+.cf-hero h2{margin:12px 0 6px;font-size:26px;line-height:1.15;font-weight:800;letter-spacing:-.02em;max-width:520px}
+.cf-hero p{margin:0;font-size:15px;max-width:480px;color:#5C4300}
+.cf-deco i{position:absolute;border-radius:50%;background:rgba(255,255,255,.28)}
+.cf-deco i:nth-child(1){width:180px;height:180px;right:-40px;top:-60px}
+.cf-deco i:nth-child(2){width:110px;height:110px;right:110px;bottom:-60px;background:rgba(255,255,255,.18)}
+.cf-deco i:nth-child(3){width:46px;height:46px;right:70px;top:40px;background:rgba(255,255,255,.4)}
+.cf-pasos{list-style:none;margin:0;padding:28px 26px 8px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;position:relative}
+.cf-pasos::before{content:"";position:absolute;top:56px;left:calc(26px + 12.5% - 8px);right:calc(26px + 12.5% - 8px);border-top:2px dashed #EAD9B0}
+.cf-pasos li{position:relative;text-align:center}
+.cf-ic{position:relative;display:grid;place-items:center;width:58px;height:58px;margin:0 auto 12px;border-radius:18px;background:color-mix(in srgb,var(--t) 14%,#fff);color:var(--t);box-shadow:0 0 0 5px #fff}
+.cf-ic svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cf-ic em{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;background:var(--t);color:#fff;font-style:normal;font-size:12px;font-weight:800;display:grid;place-items:center;box-shadow:0 0 0 3px #fff}
+.cf-pasos b{display:block;font-size:15px;margin-bottom:5px}
+.cf-pasos p{margin:0;font-size:13px;line-height:1.5;color:#57534E}.cf-pasos p b{display:inline;font-size:inherit;margin:0}
+.cf-res{margin:18px 26px 0;border-radius:18px;background:#FFF8E6;border:1px solid #FDE7A8;padding:16px 18px}
+.cf-res-t{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#A86E00;margin-bottom:10px}
+.cf-res-g{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.cf-res-g div{background:#fff;border-radius:14px;padding:12px 14px}
+.cf-res-g b{display:block;font-size:24px;font-weight:800;letter-spacing:-.02em}
+.cf-res-g small{font-size:12.5px;color:#78716C}
+.cf-res-v b{color:#0E9384}
+.cf-pie{display:flex;align-items:center;gap:18px;padding:18px 26px 24px}
+.cf-pie p{flex:1;margin:0;font-size:12.5px;color:#78716C;line-height:1.5}
+.cf-ok{flex:none;border:0!important;background:#FEAC01!important;color:#3B2A00!important;font:inherit;font-weight:700;font-size:14.5px;padding:11px 22px!important;border-radius:12px!important;cursor:pointer;box-shadow:0 6px 16px rgba(254,172,1,.35)!important}
+.cf-ok:hover{background:#F5A300!important}
+@media(max-width:720px){
+  .cf-hero{padding:26px 20px 22px}.cf-hero h2{font-size:22px;padding-right:30px}
+  .cf-pasos{grid-template-columns:1fr;gap:0;padding:20px 20px 4px}
+  .cf-pasos::before{display:none}
+  .cf-pasos li{text-align:left;display:grid;grid-template-columns:58px 1fr;column-gap:14px;padding-bottom:16px}
+  .cf-pasos li:not(:last-child)::after{content:"";position:absolute;left:28px;top:64px;bottom:4px;border-left:2px dashed #EAD9B0}
+  .cf-ic{grid-row:span 2;margin:0}
+  .cf-res{margin:10px 20px 0}.cf-res-g{grid-template-columns:1fr 1fr}.cf-res-v{grid-column:span 2}
+  .cf-pie{flex-direction:column;align-items:stretch;padding:16px 20px 20px}
+}
+`;
