@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
+import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
 import { flowPost, safeFlowEmail } from "@/lib/billing/flow";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
 import { getPricing } from "@/lib/pricing";
@@ -32,15 +33,24 @@ export async function POST(req: NextRequest) {
   const restaurantId = body.restaurantId;
   if (!restaurantId) return NextResponse.json({ error: "Faltan parámetros" }, { status: 400 });
 
-  const owner = await prisma.restaurantOwner.findUnique({
-    where: { id: panelId },
-    include: { restaurants: { where: { id: restaurantId }, take: 1, select: {
-      id: true, name: true, currentPeriodEnd: true, subscriptionStatus: true, trialReminderSentAt: true,
-      billingExempt: true, billingCustomPrice: true, billingDiscount: true, billingDiscountType: true, billingEmail: true,
-    } } },
-  });
-  const r = owner?.restaurants[0];
-  if (!owner || !r) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  // Puede pagar cualquier cuenta con acceso al local (dueño o equipo), no solo la dueña (dueño, dic 2026:
+  // Horus entra con su correo, que es del equipo del local y no la cuenta dueña, y el pago no avanzaba).
+  const esEquipo = panelId.startsWith("tm_");
+  const quien = esEquipo
+    ? await prisma.teamMember.findUnique({ where: { id: panelId.slice(3) }, select: { email: true, status: true } })
+    : await prisma.restaurantOwner.findUnique({ where: { id: panelId }, select: { email: true } });
+  const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: {
+    id: true, name: true, ownerId: true, currentPeriodEnd: true, subscriptionStatus: true, trialReminderSentAt: true,
+    billingExempt: true, billingCustomPrice: true, billingDiscount: true, billingDiscountType: true, billingEmail: true,
+  } });
+  const acceso = !!quien && !!r && (
+    (!esEquipo && r.ownerId === panelId)
+    || (esEquipo ? await teamMemberCanAccess(panelId.slice(3), restaurantId) : false)
+    // Cuenta dueña de otros locales cuyo correo está en el equipo de este local.
+    || !!(await prisma.teamMember.findFirst({ where: { restaurantId, status: "ACTIVE", email: { equals: quien.email, mode: "insensitive" } }, select: { id: true } }))
+  );
+  if (!quien || !r || !acceso) return NextResponse.json({ error: "Tu cuenta no tiene acceso a este local. Entra con la cuenta del local o escríbenos." }, { status: 403 });
+  const owner = { email: quien.email };
   if (r.billingExempt || r.billingCustomPrice != null || !(await descuentoEsNuestro(r))) {
     return NextResponse.json({ error: "Tu cuenta tiene un precio acordado con QuieroComer. Escríbenos para cambiar tu plan." }, { status: 409 });
   }
