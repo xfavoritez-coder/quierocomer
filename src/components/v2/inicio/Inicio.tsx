@@ -847,7 +847,8 @@ export function Styles() {
     .q-tv{padding:0 18px}
     .q-tv-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px 10px 18px}
     .q-tv-top .q-eb{flex:none;padding:0}
-    .q-tv-top .q-tv-tabs{margin:0;padding:0;justify-content:flex-end;min-width:0}
+    .q-tv-top .q-tv-tabs{margin:0;padding:0;justify-content:flex-start;min-width:0}.q-tv-top .q-tv-tabs>:first-child{margin-left:auto}
+    @media(max-width:700px){.q-tv-top{flex-wrap:wrap;gap:8px}.q-tv-top .q-tv-tabs{flex:1 1 100%}.q-tv-top .q-tv-tabs>:first-child{margin-left:0}}
     .q-tv-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:4px 0 12px;padding-bottom:2px}.q-tv-tabs::-webkit-scrollbar{display:none}
     .q-tv-tabs button{flex:none;border:1px solid var(--line)!important;background:#fff!important;border-radius:999px!important;padding:4px 11px!important;min-height:0!important;height:auto!important;font-family:inherit;font-size:12.5px!important;font-weight:500;line-height:1.4!important;color:var(--ink2);cursor:pointer;white-space:nowrap;box-shadow:none!important}
     .q-tv-tabs button:hover{border-color:#D6D3CE}.q-tv-tabs button.on{background:#FFF4D6!important;border-color:#FEAC01!important;color:#57534E;font-weight:600}
