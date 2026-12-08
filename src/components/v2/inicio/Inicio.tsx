@@ -9,7 +9,7 @@ import CargaQC from "@/components/v2/CargaQC";
 import { abrirRecorrido } from "@/components/v2/Recorrido";
 import AddressPicker from "@/components/admin/AddressPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight, ArrowDown, QrCode } from "lucide-react";
+import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight, ArrowDown, ArrowUpDown, QrCode } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
@@ -141,14 +141,13 @@ function TopVentas({ rows }: { rows: { name: string; qty: number; revenue?: numb
   const fs = [...rows].sort((a, b) => v(b) - v(a) || b.qty - a.qty).slice(0, 5);
   const max = Math.max(1, ...fs.map(v));
   const Col = ({ k, l }: { k: "qty" | "monto"; l: string }) => (
-    <button type="button" className={por === k ? "on" : ""} aria-pressed={por === k} onClick={() => setPor(k)} title={`Ordenar por ${l.toLowerCase()}`}>{l}<ArrowDown /></button>
+    <button type="button" className={por === k ? "on" : ""} aria-pressed={por === k} onClick={() => setPor(k)} title={`Ordenar por ${l.toLowerCase()}`}>{l}{por === k ? <ArrowDown /> : <ArrowUpDown />}</button>
   );
   return (
     <div className="q-tv">
       <div className="q-tv-h"><span>Producto</span><Col k="qty" l="Unidades" /><Col k="monto" l="Monto" /></div>
-      {fs.map((x, i) => (
+      {fs.map((x) => (
         <div key={x.name} className="q-tv-r">
-          <span className="q-n">{i + 1}</span>
           <span className="q-tv-n"><span>{x.name}</span><i><b style={{ width: `${(v(x) / max) * 100}%` }} /></i></span>
           <span className={`q-tv-c${por === "qty" ? " on" : ""}`}>{x.qty.toLocaleString("es-CL")}</span>
           <span className={`q-tv-c${por === "monto" ? " on" : ""}`}>{fmt(x.revenue || 0)}</span>
@@ -553,6 +552,7 @@ export default function InicioV2() {
           {PERIODOS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={periodo === k} className={periodo === k ? "on" : ""} onClick={() => setPeriodo(k)}>{l}</button>)}
         </div>
         {conVentas && sinVentasHoy && !cargando && <span className="q-per-n">Aún no hay ventas hoy · <button type="button" onClick={() => setPeriodo("ayer")}>Ver ayer</button></span>}
+        {conVentas && <a className="q-per-r" href={repUrl("resumen")}>Ver reporte completo <ArrowRight /></a>}
       </div>
       {conVentas ? <>
       <div className={cargando ? "q-dim" : undefined}>
@@ -692,10 +692,10 @@ export function Styles() {
     .q-cmt-t{margin:0;font-size:13.5px;color:var(--ink2);line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
     .q-tv{padding:0 18px}
     .q-tv-h,.q-tv-r{display:grid;grid-template-columns:minmax(0,1fr) 76px 96px;align-items:center;gap:10px}
-    .q-tv-r{grid-template-columns:24px minmax(0,1fr) 76px 96px;padding:9px 0;border-top:1px solid var(--pline)}
-    .q-tv-h{padding:0 0 8px;font-size:11.5px;font-weight:600;color:var(--ink3)}.q-tv-h>span{padding-left:34px}
+    .q-tv-r{padding:11px 0;border-top:1px solid var(--pline)}
+    .q-tv-h{padding:0 0 8px;font-size:11.5px;font-weight:600;color:var(--ink3)}
     .q-tv-h button{border:0;background:none;padding:2px 0;font:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;justify-self:end}
-    .q-tv-h button svg{width:12px;height:12px;opacity:0}.q-tv-h button:hover{color:#57534E}
+    .q-tv-h button svg{width:12px;height:12px;opacity:.45}.q-tv-h button:hover{color:#57534E}
     .q-tv-h button.on{color:#57534E;font-weight:700}.q-tv-h button.on svg{opacity:1;color:#A86E00}
     .q-tv-n{min-width:0;display:flex;flex-direction:column;gap:5px}.q-tv-n>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
     .q-tv-n i{display:block;height:3px;border-radius:3px;background:#F3F1EC;overflow:hidden}.q-tv-n i b{display:block;height:100%;border-radius:3px;background:#FEAC01;transition:width .25s}
