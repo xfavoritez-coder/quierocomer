@@ -40,10 +40,10 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
   const end = chileDayRangeUtc(toYmd).end;
   const passMinute = (d: Date) => untilMinute === null || chileMinute(d) <= untilMinute;
 
-  const [posOrders, onlineOrders] = await Promise.all([
+  const [posTodos, onlineOrders] = await Promise.all([
     prisma.posOrder.findMany({
       where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: start, lte: end } },
-      select: { totalAmount: true, tipAmount: true, discountAmount: true, deliveryFee: true, createdAt: true, saleType: true, items: true, externalId: true },
+      select: { totalAmount: true, tipAmount: true, discountAmount: true, deliveryFee: true, createdAt: true, saleType: true, items: true, externalId: true, rawPayload: true },
     }),
     prisma.onlineOrder.findMany({
       where: { restaurantId, status: { not: "CANCELLED" }, source: { in: ["ecommerce", "toteat-import"] }, createdAt: { gte: start, lte: end }, OR: [{ paymentStatus: "paid" }, { paymentMethod: { notIn: ONLINE_PAY } }] },
@@ -51,6 +51,13 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
     }),
   ]);
 
+  // POS multimarca (dueño, dic 2026): un pedido RUTEADO desde otra marca (rawPayload.brandOrigin; ej. la tienda de Kojo
+  // Recoleta que se prepara en el POS de Horus) es venta del local de origen, que ya lo cuenta por su OnlineOrder.
+  // Igual que el reporte del POS y Reportes: aquí no se cuenta, para no sumarlo dos veces.
+  const posOrders = posTodos.filter((o) => {
+    const rp = o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload) ? (o.rawPayload as Record<string, unknown>) : null;
+    return !rp?.brandOrigin;
+  });
   const mirroredIds = new Set(posOrders.filter((o) => o.externalId?.startsWith("oo-")).map((o) => o.externalId!.slice(3)));
   // Pedidos de la tienda online copiados al POS (externalId «oo-<id>»): cuentan como «Tienda online», no como retiro/delivery
   // del POS. Los de la carta QR en la mesa (orderType DINE_IN) siguen siendo «Mesa».

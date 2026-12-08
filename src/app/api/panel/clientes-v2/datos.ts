@@ -161,6 +161,14 @@ export async function cargarBase(sucursal: string | string[], fresh = false): Pr
   for (const gp of linkedGuests) (guestsDe.get(gp.linkedQrUserId as string) || guestsDe.set(gp.linkedQrUserId as string, []).get(gp.linkedQrUserId as string)!).push(gp.id);
 
   const onlineIds = new Set(onlineOrders.map((o) => o.id));
+  // Espejos en el POS de pedidos online de OTRA marca (POS multimarca: la tienda de Kojo Recoleta se prepara en el POS de
+  // Horus): esos clientes son del local de origen, no de este. Se buscan los pedidos online que no están cargados.
+  const ajenos = new Set<string>();
+  const sueltos = posOrders.filter((o) => o.externalId?.startsWith("oo-") && !onlineIds.has(o.externalId.slice(3))).map((o) => o.externalId!.slice(3));
+  for (let i = 0; i < sueltos.length; i += 1000) {
+    const rs = await prisma.onlineOrder.findMany({ where: { id: { in: sueltos.slice(i, i + 1000) } }, select: { id: true, restaurantId: true } });
+    for (const x of rs) if (!allIds.includes(x.restaurantId)) ajenos.add(x.id);
+  }
   const conEncuesta = new Set(surveys.map((s) => s.orderId as string));
 
   // ── Nodos: cada pedido, cada registro del menú y cada miembro de loyalty ──
@@ -173,7 +181,7 @@ export async function cargarBase(sucursal: string | string[], fresh = false): Pr
 
   const pedidos: (PedidoRef & { nodo: number; enc: boolean })[] = [];
   for (const o of posOrders) {
-    if (o.externalId?.startsWith("oo-") && onlineIds.has(o.externalId.slice(3))) continue; // espejo de un pedido online
+    if (o.externalId?.startsWith("oo-") && (onlineIds.has(o.externalId.slice(3)) || ajenos.has(o.externalId.slice(3)))) continue; // espejo de un pedido online (propio o de otra marca)
     const nodo = add({ email: normEmail(o.customerEmail), phone: phoneKey(o.customerPhone), name: (o.customerName || "").trim() });
     pedidos.push({ nodo, k: "pos", id: o.id, t: o.createdAt.getTime(), net: Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0)), origen: "pos", rid: o.restaurantId, items: o.items, enc: conEncuesta.has(o.id) });
   }
