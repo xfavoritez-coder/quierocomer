@@ -54,7 +54,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
                 return (
                   <button type="button" key={pl.id} className="vp-plan" aria-pressed={on} onClick={() => elegirPlan(pr.k, pl.id)}>
                     <span className="vp-sel" aria-hidden />
-                    <span className="vp-pt"><b>{pl.n}</b>{tuyo ? <span className="vp-tag ok">Tu plan</span> : pl.tag && <span className={`vp-tag${pl.suave ? " s" : ""}`}>{pl.tag}</span>}</span>
+                    <span className="vp-pt"><b>{pl.n}</b>{tuyo ? <span className="vp-tag ok">Tu plan</span> : pl.tag && pl.tag !== "Recomendado" && <span className={`vp-tag${pl.tag === "Todo incluido" ? "" : " s"}`}>{pl.tag}</span>}</span>
                     <span className="vp-for">{pl.para}</span>
                     <span className="vp-pr">{pl.p ? $(pl.p) : "$0"}{pl.p > 0 && <small> /mes + IVA</small>}</span>
                     <span className="vp-ref">{ah > 0 && <><s>{$(pl.ref)}</s><em>ahorras {$(ah)}</em></>}</span>
