@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
-import { flowPost } from "@/lib/billing/flow";
+import { flowGet } from "@/lib/billing/flow";
 import { ACCION_PENDIENTE, aplicarItems, guardarCombo, type ItemPlan } from "@/lib/billing/planNuevo";
 import { marcarPromoAplicada } from "@/lib/billing/promo";
 
@@ -23,7 +23,8 @@ export async function POST(req: NextRequest) {
     const ya = await prisma.panelActivity.count({ where: { action: "payment_received", details: { path: ["token"], equals: token } } });
     if (ya) return NextResponse.json({ ok: true, repetido: true });
 
-    const payment = await flowPost<{ status: number; commerceOrder: string; amount: number }>("/payment/getStatus", { token });
+    // Flow solo acepta GET en /payment/getStatus (con POST respondía error y el pago nunca se confirmaba: Horus, 8 dic 2026).
+    const payment = await flowGet<{ status: number; commerceOrder: string; amount: number }>("/payment/getStatus", { token });
     if (payment.status !== 2) return NextResponse.json({ error: "Payment not confirmed" }, { status: 400 });
 
     const pending = await prisma.panelActivity.findFirst({
