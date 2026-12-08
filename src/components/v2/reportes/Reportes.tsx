@@ -412,7 +412,9 @@ function VentasPorDia({ c, a, b }: { c: Ctx; a: Agg; b: Agg | null }) {
   return (<>
     {n > 31 && <div className="q-rp-agr">
       <span className="q-rp-seg">{([["dia", "Día"], ["semana", "Semana"], ["mes", "Mes"]] as const).map(([k, l]) => <button key={k} className={agr === k ? "on" : ""} onClick={() => c.setSp({ agrupar: k })}>{l}</button>)}</span>
-      {mejor && mejor.d.ventas > 0 && <span className="q-rp-mejor">🏆 Mejor día: <b>{diaSem(mejor.d.ymd)} {MESES[Number(mejor.d.ymd.slice(5, 7)) - 1].slice(0, 3)}{variosAnos ? ` ${mejor.d.ymd.slice(0, 4)}` : ""}</b> · {fmt(mejor.d.ventas)} · {mejor.d.pedidos} pedidos</span>}
+      {mejor && mejor.d.ventas > 0 && <div className="q-rp-mejor"><span className="q-rp-mjt">🏆</span>
+        <span><small>Tu mejor día del período</small><b>{diaLargo(mejor.d.ymd, variosAnos)}</b></span>
+        <span className="q-rp-mjm"><b>{fmt(mejor.d.ventas)}</b><small>{num(mejor.d.pedidos)} pedidos</small></span></div>}
     </div>}
     {muchas ? <><style>{CURVA_CSS}</style><div className="q-rp-cvw"><Curva aria="Ventas por día" etiquetas puntos={grupos.map((g, i) => ({
       k: g.k, label: etiqueta(g, i), v: g.ventas, c: g.c,
@@ -424,6 +426,11 @@ function VentasPorDia({ c, a, b }: { c: Ctx; a: Agg; b: Agg | null }) {
     }))} />}
   </>);
 }
+
+const DIAS_L = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const MESES_L = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+/** «Viernes 8 de mayo» (con el año si el rango cruza años). */
+const diaLargo = (ymd: string, ano: boolean) => { const d = new Date(ymd + "T12:00:00Z"); return `${DIAS_L[d.getUTCDay()]} ${d.getUTCDate()} de ${MESES_L[d.getUTCMonth()]}${ano ? ` ${d.getUTCFullYear()}` : ""}`; };
 
 function Leyenda({ c }: { c: Ctx }) {
   return <span className="q-rp-lg"><span><i />{c.r.nombre}</span>{c.cmpNombre && <span><i className="b" />{c.cmpNombre}</span>}</span>;
@@ -585,7 +592,12 @@ export function RpStyles() {
     .q-rp-pair i.b{background:#EADFC8}
     .q-rp-agr{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:0 18px 4px}
     .q-rp-seg{display:inline-flex;background:#F5F3EF;border-radius:9px;padding:3px}.q-rp-seg button{border:0;background:none;font:600 12.5px Inter,sans-serif;color:var(--ink3);padding:5px 12px;border-radius:7px;cursor:pointer}.q-rp-seg button.on{background:#fff;color:#57534E;box-shadow:0 1px 2px rgba(0,0,0,.08)}
-    .q-rp-mejor{font-size:12.5px;color:var(--ink3)}.q-rp-mejor b{color:#57534E}
+    .q-rp-agr{justify-content:space-between}
+    .q-rp-mejor{display:flex;align-items:center;gap:12px;background:#FFF8E6;border:1px solid #FDE7B0;border-radius:14px;padding:10px 14px;min-width:0}
+    .q-rp-mjt{width:36px;height:36px;border-radius:50%;background:#FEAC01;display:grid;place-items:center;font-size:18px;flex:none}
+    .q-rp-mejor small{display:block;font-size:11.5px;color:#8A5A00;font-weight:600}.q-rp-mejor b{display:block;color:#57534E;font-size:14.5px;font-weight:700}
+    .q-rp-mjm{margin-left:auto;text-align:right}.q-rp-mjm b{font-size:16px}.q-rp-mjm small{color:var(--ink3);font-weight:500}
+    @media(max-width:700px){.q-rp-mejor{width:100%}}
     .q-rp-cvw{margin:6px 18px 0}.q-rp-cvw .rs-cv-ax em{white-space:nowrap}
     .q-rp-reint{margin-left:8px;border:1px solid #E7E5E4;background:#fff;border-radius:8px;padding:4px 10px;font:600 12.5px Inter,sans-serif;color:#57534E;cursor:pointer}
     .q-rp-cols.many .q-rp-pair i{width:45%;border-radius:3px 3px 0 0}.q-rp-cols.many{gap:2px}
