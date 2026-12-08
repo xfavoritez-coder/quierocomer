@@ -214,7 +214,7 @@ function UnaSucursal() {
 
     const cfg: Record<Est, { pill: React.ReactNode; title: string; sub: React.ReactNode; tone?: string; btn?: string; link?: string; act?: () => void; barra?: number }> = {
       EXEMPT: { pill: <Pill tone="ok">Sin costo</Pill>, title: "Tu cuenta no paga suscripción", sub: "Acuerdo especial con QuieroComer." },
-      ALDIA: { pill: <span className="q-est ok"><i />Al día</span>, title: `Próximo pago el ${finTxt}`, sub: auto ? "Se cobra solo con tu tarjeta ese día. Te avisamos antes." : "Te avisamos antes. Puedes pagar con Webpay, débito o crédito.", link: "Pagar el próximo mes ahora", act: pagarAhora },
+      ALDIA: { tone: "ok", pill: <span className="q-est ok"><i />Al día</span>, title: `Próximo pago el ${finTxt}`, sub: auto ? "Se cobra solo con tu tarjeta ese día. Te avisamos antes." : "Te avisamos antes. Puedes pagar con Webpay, débito o crédito.", link: "Pagar el próximo mes ahora", act: pagarAhora },
       VENCE: { tone: "warn", pill: <span className="q-est wa"><i />{diasA(fin) === 1 ? "Vence mañana" : `Vence en ${diasA(fin)} días`}</span>, title: `Tu próximo pago es el ${finTxt}`, sub: auto ? "Ese día se cobra solo con tu tarjeta." : "Paga ahora y sigues sin cortes.", btn: pagarTxt, act: pagarAhora },
       VENCIDO: { tone: "dn", pill: <span className="q-est dn"><i />{haceDias === 1 ? "Vencido hace 1 día" : `Vencido hace ${haceDias} días`}</span>, title: `Tienes hasta el ${plazoTxt} para pagar`, sub: "Después se pausan tu tienda, tu carta y tus pedidos. Tus datos quedan guardados.", btn: pagarTxt, act: pagarAhora, barra: plazoFin && fin ? Math.min(100, Math.max(6, ((ahora - fin) / (plazoFin - fin)) * 100)) : 0 },
       PAUSADO: { tone: "dn", pill: <span className="q-est pa"><i />Pausado</span>, title: "Tus canales están pausados", sub: <>Tu tienda, tu carta y tus pedidos no reciben clientes. Paga y se reactivan al tiro; <b>no perdiste nada</b>.</>, btn: "Pagar y reactivar", act: pagarAhora },
@@ -223,9 +223,6 @@ function UnaSucursal() {
       NONE: { pill: <span className="q-est pa"><i />Sin plan</span>, title: "Activa tu plan", sub: cuentaSel.lineas.length ? "Te dejamos marcado lo más usado. Puedes cambiarlo abajo." : "Elige abajo tu punto de venta, tu tienda online o tus módulos.", ...(cuentaSel.lineas.length ? { btn: "Activar y pagar", act: () => abrirCheckout(true) } : {}) },
     };
     const c = cfg[est];
-    const cuentaAct = calcular(actual, promo);
-    const chips = legacy ? [`Plan ${r.plan === "PREMIUM" ? "Premium" : "Gold"} (anterior)`]
-      : [...cuentaAct.lineas.filter((l) => l.p > 0).map((l) => l.k === "pos" ? `POS ${l.n.split(" · ").pop()}` : l.k === "loyalty" ? "Loyalty" : l.n.split(" · ").pop() || l.n), ...cuentaAct.mods.map((m) => m.n.split(" y ")[0])];
     const conAuto = est !== "EXEMPT" && est !== "NONE";
 
     return (
@@ -234,8 +231,7 @@ function UnaSucursal() {
           <div className="q-stl">
             {c.pill}
             <h3>{c.title}</h3><p>{c.sub}</p>
-            {c.barra ? <div className="q-st-bar"><i style={{ width: `${c.barra}%` }} /></div> : null}
-            {chips.length > 0 && est !== "EXEMPT" && <div className="q-st-chips">{chips.map((x) => <span key={x}>{x}</span>)}</div>}
+            {c.barra ? <div className="q-st-barw"><div className="q-st-bar"><i style={{ width: `${c.barra}%` }} /></div><span>{diasA(plazoFin) === 1 ? "Queda 1 día" : `Quedan ${diasA(plazoFin)} días`}</span></div> : null}
           </div>
           {est !== "EXEMPT" && monto > 0 && <div className="q-str">
             <b>{fmt(monto)}<span> /mes + IVA</span></b>
@@ -244,7 +240,6 @@ function UnaSucursal() {
             {cambio && est !== "NONE" && actualMes > 0 && <div className="q-st-nuevo">Con los cambios que elegiste abajo pasas de <s>{fmt(actualMes)}</s> a <strong>{fmt(nuevoMes)}</strong>.</div>}
             {c.btn && c.act && <Btn kind="pri" disabled={saving} onClick={c.act} className="q-stb"><CreditCard />{saving ? "Procesando…" : c.btn}</Btn>}
             {c.link && c.act && <button type="button" className="q-st-lnk" disabled={saving} onClick={c.act}>{c.link}</button>}
-            {c.btn && <span className="q-segw"><Lock />Pago seguro con Webpay</span>}
           </div>}
         </div>
         {conAuto && <div className="q-st-ap">
@@ -506,16 +501,28 @@ function Styles() {
     .q-cof-w{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink3)}.q-cof-w svg{width:13px;height:13px;flex:none}
     @media(max-width:520px){.q-cof-r{flex-direction:column-reverse;align-items:center}}
     .q-stb{align-self:stretch;display:inline-flex!important;align-items:center;justify-content:center;gap:8px;padding:12px 22px!important;font-size:15px!important;border-radius:12px!important;box-shadow:0 2px 0 #D18E00,0 4px 12px rgba(254,172,1,.28);transition:transform .08s,box-shadow .08s}.q-stb svg{width:17px;height:17px;flex:none}.q-stb:hover:not(:disabled){filter:brightness(1.03)}.q-stb:active:not(:disabled){transform:translateY(2px);box-shadow:0 0 0 #D18E00,0 2px 6px rgba(254,172,1,.22)}
-    .q-stc2{padding:0;overflow:hidden}.q-stc2.t-warn{border-color:#FBD786}.q-stc2.t-dn{border-color:#FCA5A5}
-    .q-st-top{display:flex;gap:24px;padding:20px 22px;align-items:flex-start}
-    .q-stc2 .q-stl h3{margin:10px 0 3px;font-size:19px;font-weight:700;letter-spacing:-.01em}.q-stc2 .q-stl p{font-size:14px;line-height:1.5}
+    .q-stc2{padding:0;overflow:hidden;border-radius:20px}
+    .q-stc2 .q-st-top{background:#FCFBF9}
+    .q-stc2.t-ok{border-color:#BBF7D0}.q-stc2.t-ok .q-st-top{background:linear-gradient(120deg,#F0FDF4,#FFFBEB)}
+    .q-stc2.t-warn{border-color:#FBD786}.q-stc2.t-warn .q-st-top{background:linear-gradient(120deg,#FFF8E6,#FFFBF2)}
+    .q-stc2.t-dn{border-color:#FCA5A5}.q-stc2.t-dn .q-st-top{background:linear-gradient(120deg,#FEF2F2,#FFF7ED)}
+    .q-stc2.t-dn .q-stl p{color:#7F1D1D}
+    .q-stc2 .q-est{background:#fff!important;box-shadow:0 0 0 1px currentColor;padding:5px 12px}
+    .q-stc2 .q-est i{box-shadow:0 0 0 3px color-mix(in srgb,currentColor 18%,transparent)}
+    .q-stc2 .q-st-ap{background:#fff}
+    .q-stc2.t-dn .q-st-ap{border-top-color:#FDE2E2}.q-stc2.t-ok .q-st-ap{border-top-color:#DCFCE7}.q-stc2.t-warn .q-st-ap{border-top-color:#FBE8B8}
+    .q-st-barw{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:12.5px;font-weight:600;color:#991B1B}
+    .q-st-barw .q-st-bar{flex:0 1 260px;margin:0;height:8px;background:#fff;box-shadow:inset 0 0 0 1px #FECACA}
+    .q-st-top{display:flex;gap:24px;padding:24px 26px;align-items:center}
+    .q-stc2 .q-stl h3{margin:12px 0 4px;font-size:22px;font-weight:700;letter-spacing:-.015em}.q-stc2 .q-stl p{font-size:14px;line-height:1.5}
     .q-est{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:999px;font-size:12.5px;font-weight:700}.q-est i{width:7px;height:7px;border-radius:50%;background:currentColor}
     .q-est.ok{background:#ECFDF3;color:#15803D}.q-est.wa{background:#FFF4D6;color:#A86E00}.q-est.dn{background:#FEF2F2;color:#DC2626}.q-est.pa{background:#F1EFEA;color:#57534E}
     .q-st-bar{height:6px;border-radius:999px;background:#F1EFEA;margin-top:12px;max-width:420px;overflow:hidden}.q-st-bar i{display:block;height:100%;background:#DC2626;border-radius:999px}
     .q-st-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.q-st-chips span{font-size:12.5px;font-weight:600;color:var(--ink2);background:#FAF9F6;border:1px solid var(--line);border-radius:8px;padding:4px 9px}
-    .q-stc2 .q-str>b span{font-size:13px;font-weight:500;color:var(--ink3)}
+    .q-stc2 .q-str>b{font-size:34px;letter-spacing:-.03em}.q-stc2 .q-str>b span{font-size:13px;font-weight:500;color:var(--ink3);letter-spacing:0}
+    .q-stc2 .q-stb{min-width:260px}
     .q-st-iva{margin-top:-4px}
-    .q-st-promo{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#15803D;background:#ECFDF3;border:1px solid #BBF7D0;border-radius:999px;padding:4px 11px}.q-st-promo svg{width:14px;height:14px}
+    .q-st-promo{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#A86E00;background:#FFF4D6;border-radius:999px;padding:5px 11px}.q-st-promo svg{width:14px;height:14px}
     .q-st-nuevo{font-size:12.5px;color:#A86E00;background:#FFFAEB;border:1px solid #FBE3A6;border-radius:9px;padding:6px 10px;text-align:left;max-width:260px;line-height:1.4}
     .q-st-lnk{font-size:13.5px;font-weight:600;color:var(--amber-ink)!important;text-decoration:underline!important;text-underline-offset:3px}
     .q-st-ap{display:flex;align-items:center;gap:14px;padding:13px 22px;border-top:1px solid var(--line);background:#FCFBF9}
