@@ -315,7 +315,7 @@ function ExpiryBanner({ restaurantId, v2 = false, billing }: { restaurantId: str
         ? [`Tu tienda online dejó de recibir pedidos`, `Llegaste a los ${td.limite} pedidos de tu plan en este ciclo. Pásate a ${sig} y vuelve a recibir al tiro.`, `Pasarme a ${sig}`]
         : td.usados >= td.limite * 0.8
         ? [`Llevas ${td.usados} de ${td.limite} pedidos este ciclo`, `Al llegar a ${td.limite} tu tienda deja de recibir pedidos hasta el ${fin}.`, `Pasarme a ${sig}`]
-        : [`A este ritmo pasarás los ${td.limite} pedidos de tu plan`, `Llevas ${td.usados} y cerrarías el ciclo con ~${td.proyeccion}. Al llegar a ${td.limite} tu tienda deja de recibir pedidos.`, `Ver ${sig}`];
+        : [`Tu tienda podría superar los ${td.limite} pedidos de tu plan`, `Llevas ${td.usados} pedidos y la proyección al cierre del ciclo es de ${td.proyeccion}. Al llegar a ${td.limite}, la tienda deja de recibir pedidos.`, `Ver ${sig}`];
       return (
         <div className={`qc-cinta${lleno ? " qc-cinta-dn" : ""}`} role="status">
           <style>{`.qc-cinta{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center}

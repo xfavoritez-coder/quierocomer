@@ -78,7 +78,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
               return <div className={`vp-use${corto ? " warn" : ""}`}>
                 <div className="vp-use-h"><span>Pedidos de tu tienda este ciclo</span><b>{pedidos.usados.toLocaleString("es-CL")}{lim != null ? <small> de {lim}</small> : null}</b></div>
                 {lim != null && <span className="vp-ub"><i style={{ width: `${Math.min(100, (pedidos.usados / lim) * 100)}%` }} /></span>}
-                <p>Del {diaMes(pedidos.inicio)} al {diaMes(pedidos.fin)} · se reinicia el {diaMes(pedidos.fin)}{pedidos.usados > 0 ? ` · a este ritmo cerrarías el ciclo con ~${pedidos.proyeccion.toLocaleString("es-CL")}` : ""}.
+                <p>Del {diaMes(pedidos.inicio)} al {diaMes(pedidos.fin)} · se reinicia el {diaMes(pedidos.fin)}{pedidos.usados > 0 ? ` · proyección al cierre: ${pedidos.proyeccion.toLocaleString("es-CL")} pedidos` : ""}.
                   {corto && <b> {pedidos.usados >= lim! ? "Ya llegaste al límite de este plan." : "Este plan te quedaría corto."}</b>}</p>
               </div>;
             })()}

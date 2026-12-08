@@ -304,7 +304,7 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
                 const corto = lim != null && Math.max(ped.usados, ped.proyeccion) > lim;
                 return <div className={`se-use${corto ? " warn" : ""}`}><span>Pedidos de la tienda este ciclo <small>· se reinicia el {diaCorto(ped.fin)}</small></span><b>{ped.usados.toLocaleString("es-CL")}{lim != null && <small> de {lim}</small>}</b>
                   {lim != null && <i className="se-ub"><i style={{ width: `${Math.min(100, (ped.usados / lim) * 100)}%` }} /></i>}
-                  {corto && <em>{ped.usados >= lim! ? "Llegó al límite de este plan." : `A este ritmo cerraría con ~${ped.proyeccion}: este plan le quedaría corto.`}</em>}</div>;
+                  {corto && <em>{ped.usados >= lim! ? "Esta sucursal alcanzó el límite de pedidos de su plan." : `Según el ritmo actual, se proyectan unos ${ped.proyeccion.toLocaleString("es-CL")} pedidos en el ciclo, lo que supera el límite de este plan.`}</em>}</div>;
               })()}
               {tarjetaPlan(tienda, "Sin tienda")}</>}
             {mods.length > 0 && <><h4>Módulos</h4><div className="se-md">
