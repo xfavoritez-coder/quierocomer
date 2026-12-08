@@ -198,10 +198,11 @@ function UnaSucursal() {
     else if (r.subscriptionStatus === "CANCELED") est = "CANCELED";
     else est = "NONE";
 
-    const actualGross = data!.billing.totalGross;
-    const nuevoGross = Math.round(cuentaSel.total * 1.19);
+    // Montos netos (+ IVA), igual que la vitrina; el IVA se suma en la ventana de pago.
+    const actualMes = data!.billing.totalNet;
+    const nuevoMes = cuentaSel.total;
     const cambio = dirty && cuentaSel.total > 0;
-    const monto = est === "NONE" || cambio ? nuevoGross : actualGross;
+    const monto = est === "NONE" || cambio ? nuevoMes : actualMes;
     const diasA = (t: number | null) => (t ? Math.max(1, Math.ceil((t - ahora) / DIA)) : 0);
     const haceDias = fin ? Math.max(1, Math.floor((ahora - fin) / DIA)) : 0;
     const finTxt = fecha(r.currentPeriodEnd);
@@ -235,8 +236,8 @@ function UnaSucursal() {
             {chips.length > 0 && est !== "EXEMPT" && <div className="q-st-chips">{chips.map((x) => <span key={x}>{x}</span>)}</div>}
           </div>
           {est !== "EXEMPT" && monto > 0 && <div className="q-str">
-            <b>{fmt(monto)}<span> /mes · IVA incluido</span></b>
-            {cambio && est !== "NONE" && actualGross > 0 && <div className="q-st-nuevo">Con los cambios que elegiste abajo pasas de <s>{fmt(actualGross)}</s> a <strong>{fmt(nuevoGross)}</strong>.</div>}
+            <b>{fmt(monto)}<span> /mes + IVA</span></b>
+            {cambio && est !== "NONE" && actualMes > 0 && <div className="q-st-nuevo">Con los cambios que elegiste abajo pasas de <s>{fmt(actualMes)}</s> a <strong>{fmt(nuevoMes)}</strong>.</div>}
             {c.btn && c.act && <Btn kind="pri" disabled={saving} onClick={c.act} className="q-stb"><CreditCard />{saving ? "Procesando…" : c.btn}</Btn>}
             {c.link && c.act && <button type="button" className="q-st-lnk" disabled={saving} onClick={c.act}>{c.link}</button>}
             {c.btn && <span className="q-segw"><Lock />Pago seguro con Webpay</span>}
