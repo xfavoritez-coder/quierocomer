@@ -21,9 +21,9 @@ const guardarLocal = (persona: string) => { try { localStorage.setItem(`${CLAVE_
 const NOVEDADES: [LucideIcon, string, string, boolean][] = [
   [Monitor, "Punto de venta", "Caja, mesas, comandas y cocina", true],
   [ShoppingBag, "Tu tienda online", "Con tu marca y 0% comisión", true],
-  [LineChart, "Finanzas", "Flujo de caja y conciliación bancaria", false],
-  [Package, "Bodega e inventario", "Stock, recetas, compras y mermas", false],
-  [Smartphone, "App propia", "Tu marca en App Store y Google Play", false],
+  [LineChart, "Finanzas", "Flujo de caja y conciliación bancaria", true],
+  [Package, "Bodega e inventario", "Stock, recetas, compras y mermas", true],
+  [Smartphone, "App propia", "Tu marca en App Store y Google Play", true],
   [Gift, "Loyalty", "Premios para que tus clientes vuelvan", false],
 ];
 
