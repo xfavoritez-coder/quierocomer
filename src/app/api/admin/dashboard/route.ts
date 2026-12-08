@@ -9,20 +9,34 @@ import {
 } from "@/lib/adminAuth";
 import { branchFullName } from "@/lib/ecommerce/store-config";
 
+/** Medianoche en Chile (America/Santiago, con horario de verano) del día y/m/d. */
+function medianocheChile(y: number, m: number, d: number) {
+  const guess = Date.UTC(y, m - 1, d, 0, 0, 0);
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Santiago", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" })
+    .formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
+  const comoUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+  return new Date(guess - (comoUtc - guess));
+}
+
+/** «Esta semana» = desde el lunes; «Este mes» = desde el día 1 (calendario de Chile, no 7 o 30 días hacia atrás). */
 function getDateRange(period: string | null, from: string | null, to: string | null) {
-  const chileNow = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Santiago" }));
-  const ymd = `${chileNow.getFullYear()}-${String(chileNow.getMonth() + 1).padStart(2, "0")}-${String(chileNow.getDate()).padStart(2, "0")}`;
-  const todayStart = new Date(ymd + "T00:00:00.000-04:00");
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Santiago", year: "numeric", month: "numeric", day: "numeric", weekday: "short" })
+    .formatToParts(new Date()).map((x) => [x.type, x.value]));
+  const y = +p.year, m = +p.month, d = +p.day;
+  const todayStart = medianocheChile(y, m, d);
+  const dow = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(p.weekday); // 0 = lunes
 
   switch (period) {
     case "yesterday": {
-      const ys = new Date(todayStart.getTime() - 86400000);
-      return { from: ys, to: todayStart };
+      const ay = new Date(Date.UTC(y, m - 1, d - 1));
+      return { from: medianocheChile(ay.getUTCFullYear(), ay.getUTCMonth() + 1, ay.getUTCDate()), to: todayStart };
     }
-    case "week":
-      return { from: new Date(todayStart.getTime() - 7 * 86400000), to: new Date() };
+    case "week": {
+      const lu = new Date(Date.UTC(y, m - 1, d - Math.max(0, dow)));
+      return { from: medianocheChile(lu.getUTCFullYear(), lu.getUTCMonth() + 1, lu.getUTCDate()), to: new Date() };
+    }
     case "month":
-      return { from: new Date(todayStart.getTime() - 30 * 86400000), to: new Date() };
+      return { from: medianocheChile(y, m, 1), to: new Date() };
     case "custom":
       if (from && to) return { from: new Date(from), to: new Date(to) };
       return { from: new Date(todayStart.getTime() - 7 * 86400000), to: new Date() };

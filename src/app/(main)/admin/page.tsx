@@ -7,8 +7,8 @@ const GOLD = "#F4A623";
 const PERIODS = [
   { key: "today", label: "Hoy" },
   { key: "yesterday", label: "Ayer" },
-  { key: "week", label: "Semana" },
-  { key: "month", label: "Mes" },
+  { key: "week", label: "Esta semana" },
+  { key: "month", label: "Este mes" },
   { key: "custom", label: "Rango" },
 ] as const;
 
