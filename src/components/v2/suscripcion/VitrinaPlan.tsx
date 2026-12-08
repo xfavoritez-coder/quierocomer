@@ -123,7 +123,10 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
             <div className="cv"><span className="cl"><b>{sel.anual ? "Total con IVA · pago anual" : "Total con IVA · al mes"}</b><small>{sel.anual ? `Incluye ${$((c.total * 12 + c.yr) * IVA)} de IVA` : `Incluye ${$(c.total * IVA)} de IVA (19%)`}</small></span>
               <span className="cm">{$((sel.anual ? c.total * 12 + c.yr : c.total) * (1 + IVA))}</span></div>
             {c.yr > 0 && !sel.anual && <div className="yr"><span>Dominio .cl · una vez al año, con IVA</span><b>{$(c.yr * (1 + IVA))}</b></div>}
-            {(dirty || sel.anual) && <div className="hoy"><span>Hoy pagas<small>{hoy.nota}</small></span><b>{$(hoy.monto)}</b></div>}
+            {(dirty || sel.anual) && (Math.abs(hoy.monto - Math.round((sel.anual ? c.total * 12 + c.yr : c.total) * (1 + IVA))) <= 1
+              // Si hoy se paga lo mismo que el total, no se repite el monto: solo se aclara qué cubre.
+              ? <div className="vp-hoyn">Hoy pagas este total · {hoy.nota}</div>
+              : <div className="hoy"><span>Hoy pagas<small>{hoy.nota}</small></span><b>{$(hoy.monto)}</b></div>)}
             <button type="button" className="pay" disabled={saving || !cuenta || (!dirty && !sel.anual)} onClick={onPagar}>
               {saving ? "Procesando…" : !dirty && !sel.anual ? <><Check />Este es tu plan</> : <>{hoy.boton}<ArrowRight /></>}
             </button>
@@ -146,6 +149,7 @@ function VitrinaStyles() {
     .vp-pi{flex:none;width:44px;height:44px;border-radius:12px;background:var(--vt);color:var(--vb);display:grid;place-items:center}.vp-pi svg{width:22px;height:22px;stroke-width:1.9}
     .vp-ph h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.2}.vp-ph p{margin:0;font-size:13.5px;color:var(--ink2)}
     .vp .vp-none{margin-left:auto;border:0;background:none;font-size:12.5px;color:var(--ink3);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+    .vp-hoyn{font-size:12.5px;color:var(--ink3);margin:-2px 0 10px;line-height:1.4}
     .vp-plans{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px}
     .vp .vp-plan{position:relative;text-align:left;border:0;background:#fff;border-radius:16px;padding:16px;box-shadow:0 0 0 1px var(--line);display:flex;flex-direction:column;gap:2px;transition:box-shadow .15s}
     .vp .vp-plan:hover{box-shadow:0 0 0 1.5px #FED680}

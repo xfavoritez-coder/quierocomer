@@ -26,7 +26,8 @@ type SubData = {
   billingInfo: Record<string, string | null>;
 };
 type Pestana = "plan" | "pagos" | "facturacion";
-const GRACE_DAYS = 7;
+/** Días de plazo para pagar después del vencimiento, antes de pausar los canales. */
+const PLAZO_DIAS = 5;
 const fecha = (s: string | null) => (s ? new Date(s).toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "—");
 const dias = (s: string | null) => (s ? Math.max(0, Math.ceil((+new Date(s) - Date.now()) / 864e5)) : 0);
 const CANCEL_MOTIVOS = ["Es muy caro", "No lo estoy usando", "Me cambio a otro sistema", "Cierro el local", "Otro"];
@@ -173,42 +174,84 @@ function UnaSucursal() {
     setSaving(false);
   };
 
+  // Bloque de arriba (dic 2026): el estado sale de la fecha real (al día / vence pronto / vencido con 5 días de plazo /
+  // pausado), muestra qué plan tiene, el monto de lo elegido y siempre la fila del pago automático.
   const statusCard = () => {
     if (!r) return null;
-    const st = r.billingExempt ? "EXEMPT" : r.subscriptionStatus;
-    const total = data!.billing.totalGross;
     const apNuevo = !r.hasAutoRenewal && ap?.estado === "activo";
     const auto = r.hasAutoRenewal || apNuevo;
     const legacy = !data!.subscriptions.length && ["GOLD", "PREMIUM"].includes(r.plan);
-    const graciaFin = r.currentPeriodEnd ? new Date(+new Date(r.currentPeriodEnd) + GRACE_DAYS * 864e5).toISOString() : null;
-    const cfg: Record<string, { pill: React.ReactNode; title: string; sub: string; tone?: string; btn?: string; act?: () => void; nota?: string }> = {
+    const fin = r.currentPeriodEnd ? +new Date(r.currentPeriodEnd) : null;
+    const DIA = 864e5;
+    const plazoFin = fin ? fin + PLAZO_DIAS * DIA : null;
+    type Est = "EXEMPT" | "ALDIA" | "VENCE" | "VENCIDO" | "PAUSADO" | "TRIALING" | "CANCELED" | "NONE";
+    let est: Est;
+    if (r.billingExempt) est = "EXEMPT";
+    else if (r.subscriptionStatus === "ACTIVE" || r.subscriptionStatus === "PAST_DUE") {
+      if (fin && fin > ahora && r.subscriptionStatus === "ACTIVE") est = fin - ahora <= PLAZO_DIAS * DIA ? "VENCE" : "ALDIA";
+      else est = plazoFin && plazoFin > ahora ? "VENCIDO" : "PAUSADO";
+    } else if (r.subscriptionStatus === "UNPAID") est = "PAUSADO";
+    else if (r.subscriptionStatus === "TRIALING") est = "TRIALING";
+    else if (r.subscriptionStatus === "CANCELED") est = "CANCELED";
+    else est = "NONE";
+
+    const actualGross = data!.billing.totalGross;
+    const nuevoGross = Math.round(cuentaSel.total * 1.19);
+    const cambio = dirty && cuentaSel.total > 0;
+    const monto = est === "NONE" || cambio ? nuevoGross : actualGross;
+    const diasA = (t: number | null) => (t ? Math.max(1, Math.ceil((t - ahora) / DIA)) : 0);
+    const haceDias = fin ? Math.max(1, Math.floor((ahora - fin) / DIA)) : 0;
+    const finTxt = fecha(r.currentPeriodEnd);
+    const plazoTxt = plazoFin ? fecha(new Date(plazoFin).toISOString()) : "—";
+    const prueba = r.trialEndsAt || r.currentPeriodEnd;
+    const pagarTxt = monto > 0 ? `Pagar ${fmt(monto)}` : "Pagar";
+
+    const cfg: Record<Est, { pill: React.ReactNode; title: string; sub: React.ReactNode; tone?: string; btn?: string; link?: string; act?: () => void; barra?: number }> = {
       EXEMPT: { pill: <Pill tone="ok">Sin costo</Pill>, title: "Tu cuenta no paga suscripción", sub: "Acuerdo especial con QuieroComer." },
-      ACTIVE: { pill: <Pill tone="ok">Al día</Pill>, title: `Próximo cobro el ${fecha(r.currentPeriodEnd)}`, sub: legacy ? `Tienes un plan anterior (${r.plan === "PREMIUM" ? "Premium" : "Gold"}). Puedes pasarte al plan por módulos cuando quieras.` : auto ? "Se cobra solo con tu tarjeta cada mes." : "Te avisamos antes de cada cobro.", ...(!auto && total > 0 ? { btn: "Pagar por adelantado", act: pagarAhora, nota: "Suma 30 días a tu plan" } : {}) },
-      TRIALING: { pill: <Pill tone="warn">Prueba gratis · {dias(r.trialEndsAt || r.currentPeriodEnd) === 1 ? "queda 1 día" : `quedan ${dias(r.trialEndsAt || r.currentPeriodEnd)} días`}</Pill>, title: "Estás en tu prueba gratis", sub: auto ? `Termina el ${fecha(r.trialEndsAt || r.currentPeriodEnd)}. Ese día se cobra solo con tu tarjeta.` : `Termina el ${fecha(r.trialEndsAt || r.currentPeriodEnd)}. Paga ahora para seguir sin cortes. Después puedes activar el pago automático.`, btn: "Pagar ahora", act: pagarAhora, nota: "Tu primer mes parte hoy" },
-      PAST_DUE: { tone: "warn", pill: <Pill tone="warn">Pago pendiente</Pill>, title: auto ? "El cobro automático no pasó" : "Tu pago está pendiente", sub: `Tienes ${dias(graciaFin)} días para pagar antes de que se pausen tus canales.`, btn: "Pagar ahora", act: pagarAhora, nota: "Webpay, débito o crédito" },
-      UNPAID: { tone: "dn", pill: <Pill tone="dn">Vencida</Pill>, title: "Tus canales están fuera de línea", sub: "Tu tienda, tu carta y tus pedidos están pausados. Tus datos están guardados.", btn: "Pagar y reactivar", act: pagarAhora, nota: "Se reactivan apenas se confirme el pago" },
-      CANCELED: { pill: <Pill>Cancelada</Pill>, title: `Tienes acceso hasta el ${fecha(r.currentPeriodEnd)}`, sub: "Después se pausan tus canales. Tus datos quedan guardados.", btn: "Reactivar suscripción", act: pagarAhora },
-      NONE: { pill: <Pill>Sin plan</Pill>, title: "Activa tu plan", sub: cuentaSel.lineas.length ? `Te dejamos marcado lo más usado: ${cuentaSel.lineas.map((l) => l.n).join(" · ")}. Puedes cambiarlo abajo.` : "Elige abajo tu punto de venta, tu tienda online o tus módulos.", ...(cuentaSel.lineas.length ? { btn: "Activar y pagar", act: () => abrirCheckout(true), nota: "IVA incluido · se cobra el primer mes" } : {}) },
+      ALDIA: { pill: <span className="q-est ok"><i />Al día</span>, title: `Próximo pago el ${finTxt}`, sub: auto ? "Se cobra solo con tu tarjeta ese día. Te avisamos antes." : "Te avisamos antes. Puedes pagar con Webpay, débito o crédito.", link: "Pagar el próximo mes ahora", act: pagarAhora },
+      VENCE: { tone: "warn", pill: <span className="q-est wa"><i />{diasA(fin) === 1 ? "Vence mañana" : `Vence en ${diasA(fin)} días`}</span>, title: `Tu próximo pago es el ${finTxt}`, sub: auto ? "Ese día se cobra solo con tu tarjeta." : "Paga ahora y sigues sin cortes.", btn: pagarTxt, act: pagarAhora },
+      VENCIDO: { tone: "dn", pill: <span className="q-est dn"><i />{haceDias === 1 ? "Vencido hace 1 día" : `Vencido hace ${haceDias} días`}</span>, title: `Tienes hasta el ${plazoTxt} para pagar`, sub: "Después se pausan tu tienda, tu carta y tus pedidos. Tus datos quedan guardados.", btn: pagarTxt, act: pagarAhora, barra: plazoFin && fin ? Math.min(100, Math.max(6, ((ahora - fin) / (plazoFin - fin)) * 100)) : 0 },
+      PAUSADO: { tone: "dn", pill: <span className="q-est pa"><i />Pausado</span>, title: "Tus canales están pausados", sub: <>Tu tienda, tu carta y tus pedidos no reciben clientes. Paga y se reactivan al tiro; <b>no perdiste nada</b>.</>, btn: "Pagar y reactivar", act: pagarAhora },
+      TRIALING: { tone: "warn", pill: <span className="q-est wa"><i />Prueba gratis · {diasA(prueba ? +new Date(prueba) : null) === 1 ? "queda 1 día" : `quedan ${diasA(prueba ? +new Date(prueba) : null)} días`}</span>, title: "Estás en tu prueba gratis", sub: `Termina el ${fecha(prueba)}. ${auto ? "Ese día se cobra solo con tu tarjeta." : "Paga ahora para seguir sin cortes."}`, btn: pagarTxt, act: pagarAhora },
+      CANCELED: { pill: <span className="q-est pa"><i />Cancelada</span>, title: `Tienes acceso hasta el ${finTxt}`, sub: "Después se pausan tus canales. Tus datos quedan guardados.", btn: "Reactivar suscripción", act: pagarAhora },
+      NONE: { pill: <span className="q-est pa"><i />Sin plan</span>, title: "Activa tu plan", sub: cuentaSel.lineas.length ? "Te dejamos marcado lo más usado. Puedes cambiarlo abajo." : "Elige abajo tu punto de venta, tu tienda online o tus módulos.", ...(cuentaSel.lineas.length ? { btn: "Activar y pagar", act: () => abrirCheckout(true) } : {}) },
     };
-    const c = cfg[st] || cfg.NONE;
-    const monto = st === "NONE" ? Math.round(cuentaSel.total * 1.19) : total;
+    const c = cfg[est];
+    const cuentaAct = calcular(actual);
+    const chips = legacy ? [`Plan ${r.plan === "PREMIUM" ? "Premium" : "Gold"} (anterior)`]
+      : [...cuentaAct.lineas.filter((l) => l.p > 0).map((l) => l.k === "pos" ? `POS ${l.n.split(" · ").pop()}` : l.k === "loyalty" ? "Loyalty" : l.n.split(" · ").pop() || l.n), ...cuentaAct.mods.map((m) => m.n.split(" y ")[0])];
+    const conAuto = est !== "EXEMPT" && est !== "NONE";
+
     return (
-      <div className={`q-box q-stc${c.tone ? " t-" + c.tone : ""}`}>
-        <div className="q-stl">
-          {c.pill}
-          <h3>{c.title}</h3><p>{c.sub}</p>
-          {st !== "EXEMPT" && st !== "NONE" && total > 0 && <div className="q-fp">
-            {auto ? <><span className="q-pill q-pill-ok">✓ Pago automático activado</span><small>{apNuevo ? (ap?.tarjeta ? `${ap.tarjeta} · ` : "") : "Se cobra solo cada mes con tu tarjeta · "}<button type="button" className="q-lnkb" onClick={() => setDesactivar(true)}>Desactivar</button></small></>
-              : st === "ACTIVE" && ap?.estado === "inactivo" && ap.puede && !legacy ? <><Btn onClick={activarAutoModulos} disabled={saving} className="q-auto"><RefreshCw />Activar pago automático</Btn><small>Registra tu tarjeta y se cobra solo cada mes, por el total de tu plan.</small></>
-              : puedeAuto && ap?.estado !== "antiguo" ? <><Btn onClick={activarAuto} disabled={saving} className="q-auto"><RefreshCw />Activar pago automático</Btn><small>Registra tu tarjeta y se cobra solo cada mes.</small></>
-              : <span className="q-pill q-pill-mute">Pago manual</span>}
+      <div className={`q-box q-stc2${c.tone ? " t-" + c.tone : ""}`}>
+        <div className="q-st-top">
+          <div className="q-stl">
+            {c.pill}
+            <h3>{c.title}</h3><p>{c.sub}</p>
+            {c.barra ? <div className="q-st-bar"><i style={{ width: `${c.barra}%` }} /></div> : null}
+            {chips.length > 0 && est !== "EXEMPT" && <div className="q-st-chips">{chips.map((x) => <span key={x}>{x}</span>)}</div>}
+          </div>
+          {est !== "EXEMPT" && monto > 0 && <div className="q-str">
+            <b>{fmt(monto)}<span> /mes</span></b>
+            <small className="q-st-iva">IVA incluido</small>
+            {cambio && est !== "NONE" && actualGross > 0 && <div className="q-st-nuevo">Con los cambios que elegiste abajo pasas de <s>{fmt(actualGross)}</s> a <strong>{fmt(nuevoGross)}</strong>.</div>}
+            {c.btn && c.act && <Btn kind="pri" disabled={saving} onClick={c.act} className="q-stb">{saving ? "Procesando…" : c.btn}</Btn>}
+            {c.link && c.act && <button type="button" className="q-st-lnk" disabled={saving} onClick={c.act}>{c.link}</button>}
+            {c.btn && <span className="q-segw"><Lock />Pago seguro con Webpay</span>}
           </div>}
         </div>
-        {st !== "EXEMPT" && monto > 0 && <div className="q-str">
-          <b>{fmt(monto)}<span> /mes</span></b>
-          {c.btn && c.act && <Btn kind="pri" disabled={saving} onClick={c.act} className="q-stb">{saving ? "Procesando…" : c.btn}</Btn>}
-          {c.nota && <small>{c.nota}</small>}
-          <span className="q-segw"><Lock />Pago seguro con Webpay</span>
+        {conAuto && <div className="q-st-ap">
+          <span className={`q-st-apic${auto ? " on" : ""}`}><RefreshCw /></span>
+          <div className="q-st-apt"><b>Pago automático</b>
+            <small>{auto ? (apNuevo && ap?.tarjeta ? `Activado con ${ap.tarjeta}` : "Activado · se cobra solo cada mes con tu tarjeta")
+              : ap?.estado === "antiguo" ? "Desactivado · para activarlo escríbenos y lo dejamos listo."
+              : "Desactivado · se cobra solo con tu tarjeta cada mes, por el total de tu plan."}</small></div>
+          <div className="q-st-apx">
+            {auto ? <button type="button" className="q-st-sw on" role="switch" aria-checked="true" aria-label="Desactivar pago automático" onClick={() => setDesactivar(true)} />
+              : est !== "CANCELED" && ap?.estado === "inactivo" && ap.puede && !legacy ? <Btn onClick={activarAutoModulos} disabled={saving}>Activar</Btn>
+              : est !== "CANCELED" && puedeAuto && ap?.estado !== "antiguo" ? <Btn onClick={activarAuto} disabled={saving}>Activar</Btn>
+              : ap?.estado === "antiguo" ? <Btn onClick={() => (window.location.href = "/panel/ayuda")}>Escríbenos</Btn> : null}
+          </div>
         </div>}
       </div>
     );
@@ -288,7 +331,7 @@ function UnaSucursal() {
       }} />}
       {desactivar && <Modal title="¿Desactivar el pago automático?" onClose={() => setDesactivar(false)}
         footer={<><Btn onClick={() => setDesactivar(false)}>Volver</Btn><Btn kind="pri" onClick={async () => { const nuevo = !r?.hasAutoRenewal && ap?.estado === "activo"; const res = nuevo ? await fetch("/api/billing/autopago", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid }) }) : await fetch("/api/billing/unsubscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid }) }); setDesactivar(false); if (res.ok) { flash("Pago automático desactivado"); load(); } else flash("No se pudo desactivar"); }}>Sí, desactivar</Btn></>}>
-        <p>Desde el próximo mes te enviaremos el link de pago online. Si no pagas a tiempo, tus canales se pausan después de {GRACE_DAYS} días.</p>
+        <p>Desde el próximo mes te enviaremos el link de pago online. Si no pagas a tiempo, tus canales se pausan después de {PLAZO_DIAS} días.</p>
       </Modal>}
       <Toast text={toast} />
     </div>
@@ -402,6 +445,24 @@ function Styles() {
     .q-mi{width:38px;height:38px;border-radius:10px;background:#F5F4F1;color:#78716C;display:grid;place-items:center;flex:none}.q-mi svg{width:19px;height:19px;stroke-width:1.8}.q-mr.on .q-mi{background:var(--amber-tint);color:#A86E00}
     .q-str{display:flex;flex-direction:column;align-items:flex-end;gap:8px;text-align:right;flex:none}.q-str>b{font-size:28px;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}.q-str>b span{font-size:14px;font-weight:500;color:var(--ink3)}.q-str small{color:var(--ink3);font-size:12.5px}
     .q-stb{padding:11px 20px!important;font-size:14.5px!important}
+    .q-stc2{padding:0;overflow:hidden}.q-stc2.t-warn{border-color:#FBD786}.q-stc2.t-dn{border-color:#FCA5A5}
+    .q-st-top{display:flex;gap:24px;padding:20px 22px;align-items:flex-start}
+    .q-stc2 .q-stl h3{margin:10px 0 3px;font-size:19px;font-weight:700;letter-spacing:-.01em}.q-stc2 .q-stl p{font-size:14px;line-height:1.5}
+    .q-est{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:999px;font-size:12.5px;font-weight:700}.q-est i{width:7px;height:7px;border-radius:50%;background:currentColor}
+    .q-est.ok{background:#ECFDF3;color:#15803D}.q-est.wa{background:#FFF4D6;color:#A86E00}.q-est.dn{background:#FEF2F2;color:#DC2626}.q-est.pa{background:#F1EFEA;color:#57534E}
+    .q-st-bar{height:6px;border-radius:999px;background:#F1EFEA;margin-top:12px;max-width:420px;overflow:hidden}.q-st-bar i{display:block;height:100%;background:#DC2626;border-radius:999px}
+    .q-st-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.q-st-chips span{font-size:12.5px;font-weight:600;color:var(--ink2);background:#FAF9F6;border:1px solid var(--line);border-radius:8px;padding:4px 9px}
+    .q-stc2 .q-str>b span{font-size:13px;font-weight:500;color:var(--ink3)}
+    .q-st-iva{margin-top:-4px}
+    .q-st-nuevo{font-size:12.5px;color:#A86E00;background:#FFFAEB;border:1px solid #FBE3A6;border-radius:9px;padding:6px 10px;text-align:left;max-width:260px;line-height:1.4}
+    .q-st-lnk{font-size:13.5px;font-weight:600;color:var(--amber-ink)!important;text-decoration:underline!important;text-underline-offset:3px}
+    .q-st-ap{display:flex;align-items:center;gap:14px;padding:13px 22px;border-top:1px solid var(--line);background:#FCFBF9}
+    .q-st-apic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#F1EFEA;color:#57534E;flex:none}.q-st-apic svg{width:16px;height:16px}.q-st-apic.on{background:#ECFDF3;color:#15803D}
+    .q-st-apt{min-width:0}.q-st-apt b{display:block;font-size:14px}.q-st-apt small{color:var(--ink3);font-size:12.5px}
+    .q-st-apx{margin-left:auto;flex:none}
+    .q-st-sw{width:42px;height:24px;border-radius:999px!important;background:#D6D3D1!important;position:relative}.q-st-sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}
+    .q-st-sw.on{background:#16A34A!important}.q-st-sw.on::after{left:21px}
+    @media(max-width:720px){.q-st-top{flex-direction:column;align-items:stretch;gap:14px}.q-stc2 .q-str{align-items:flex-start;text-align:left}.q-stc2 .q-stb{width:100%}.q-st-ap{flex-wrap:wrap}.q-st-apx{margin-left:48px}}
     .q-auto{padding:7px 12px!important;font-size:13px!important}.q-auto svg{width:14px;height:14px}
     .q-segw{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink3)}.q-segw svg{width:13px;height:13px}
     .q-cart{position:sticky;bottom:-32px;z-index:20;margin:16px 0 -32px;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 14px;border-radius:18px;background:#fff;box-shadow:0 0 0 1px #FBD786,0 14px 34px -14px rgba(120,80,0,.4);animation:qdu .2s cubic-bezier(.2,.9,.3,1)}
