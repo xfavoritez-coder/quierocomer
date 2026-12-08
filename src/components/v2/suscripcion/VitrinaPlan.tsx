@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Lock, Monitor, ShoppingBag, QrCode, Gift, ShoppingCart, ArrowRight, Check, Sparkles } from "lucide-react";
 import { useQuery, type Elegir } from "@/components/v2/modulos/Vitrina";
 import Conoce, { precioModulo, tieneConoce } from "./Conoce";
-import { MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, calcular, modulo, type ProductoId, type Seleccion } from "@/lib/precios/catalogo";
+import { MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, calcular, modulo, type ProductoId, type Promo, type Seleccion } from "@/lib/precios/catalogo";
 
 const $ = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
 const IVA = 0.19;
@@ -15,8 +15,8 @@ const ICO: Record<ProductoId, React.ReactNode> = { pos: <Monitor />, tienda: <Sh
 export type Hoy = { monto: number; nota: string; boton: string };
 
 /** Cuánto se paga hoy con la selección (misma regla que /api/billing/plan/pagar; el servidor manda). */
-export function calcularHoy(sel: Seleccion, actual: Seleccion, o: { actualNet: number; quedan: number | null; activo: boolean; dirty: boolean; desde?: string | null }): Hoy {
-  const c = calcular(sel);
+export function calcularHoy(sel: Seleccion, actual: Seleccion, o: { actualNet: number; quedan: number | null; activo: boolean; dirty: boolean; desde?: string | null; promo?: Promo | null }): Hoy {
+  const c = calcular(sel, o.promo);
   const domNuevo = sel.modulos.includes("dominio") && !actual.modulos.includes("dominio");
   const dom = !sel.anual && domNuevo ? modulo("dominio")!.p : 0;
   if (sel.anual) return { monto: Math.round(c.total * 12 * (1 + IVA)), nota: "Un solo pago por los próximos 12 meses.", boton: "Pagar el año" };
@@ -30,12 +30,12 @@ export function calcularHoy(sel: Seleccion, actual: Seleccion, o: { actualNet: n
 
 const SIN: Record<string, string> = { pos: "Sin punto de venta", tienda: "Sin tienda online", loyalty: "Sin loyalty" };
 
-export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste, hoy, saving, onPagar, onDescartar, pendiente }: {
+export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste, hoy, saving, onPagar, onDescartar, pendiente, promo }: {
   sel: Seleccion; setSel: (s: Seleccion) => void; actual: Seleccion; pronto: Set<string>; dirty: boolean; ajuste: number | null; hoy: Hoy; saving: boolean;
-  onPagar: () => void; onDescartar: () => void; pendiente?: boolean;
+  onPagar: () => void; onDescartar: () => void; pendiente?: boolean; promo?: Promo | null;
 }) {
   const [abierta, setAbierta] = useState(false);
-  const c = calcular(sel);
+  const c = calcular(sel, promo);
   const nombre = (id: string) => modulo(id)?.n || id;
   const elegirPlan = (k: ProductoId, id: string) => setSel({ ...sel, planes: { ...sel.planes, [k]: sel.planes[k] === id ? null : id } });
   const togMod = (id: string) => setSel({ ...sel, modulos: sel.modulos.includes(id) ? sel.modulos.filter((x) => x !== id) : [...sel.modulos, id] });
@@ -65,6 +65,10 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
         {PRODUCTOS_CAT.map((pr) => (
           <section className="vp-prod" key={pr.k} id={`vp-${pr.k}`}>
             <div className="vp-ph"><span className="vp-pi">{ICO[pr.k]}</span><div className="vp-pht"><h2>{pr.n}</h2><p>{pr.d}</p></div>{verMas(pr.k)}</div>
+            {/* «Sin …»: opción discreta arriba de los planes para marcar que no lo contrata (la carta ya tiene «Carta gratis»). */}
+            {pr.k !== "carta" && <button type="button" className="vp-sin" aria-pressed={!sel.planes[pr.k]} onClick={() => setSel({ ...sel, planes: { ...sel.planes, [pr.k]: null } })}>
+              <span className="vp-sr" aria-hidden />{SIN[pr.k]}
+            </button>}
             <div className="vp-plans" style={{ "--n": pr.planes.length } as React.CSSProperties}>
               {pr.planes.map((pl, ix) => {
                 const nuevos = pl.inc.filter((i) => !(pr.planes[ix - 1]?.inc || []).includes(i));
@@ -83,10 +87,6 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
                 );
               })}
             </div>
-            {/* «Sin …»: se puede marcar explícitamente no contratar el producto (la carta ya tiene «Carta gratis»). */}
-            {pr.k !== "carta" && <button type="button" className="vp-sin" aria-pressed={!sel.planes[pr.k]} onClick={() => setSel({ ...sel, planes: { ...sel.planes, [pr.k]: null } })}>
-              <span className="vp-sel" aria-hidden /><b>{SIN[pr.k]}</b><small>No pagas nada por esto</small>
-            </button>}
           </section>
         ))}
         <section className="vp-extras">
@@ -140,12 +140,12 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
             {c.yrB > 0 && (sel.anual
               ? <div className="vp-ln"><span>Módulo · Dominio .cl propio<small>Gratis por pagar el año</small></span><span className="gr"><s>{$(c.yrB)}</s> Gratis</span></div>
               : <div className="vp-ln"><span>Módulo · Dominio .cl propio<small>Se cobra una vez al año · <em className="hint">gratis si pagas anual</em></small></span><span>{$(c.yr)}<small>al año</small></span></div>)}
-            {(c.pct > 0 || c.anu > 0) && (() => {
+            {(c.pct > 0 || c.anu > 0 || !!c.promo) && (() => {
               // Antes (precio de lista) y cómo queda, con las razones del descuento. Montos netos al mes.
               const lista = c.sumP + c.sumE;
               return <div className="vp-sav">
                 <div className="vp-sav-r"><span className="a"><small>Antes</small><s>{$(lista)}</s></span><ArrowRight /><span className="n"><small>Ahora</small><b>{$(c.total)}</b></span><span className="m">al mes</span></div>
-                <div className="vp-sav-c">{c.pct > 0 && <i>−{c.pct}% por {c.n} productos</i>}{c.anu > 0 && <i>−20% por pago anual</i>}</div>
+                <div className="vp-sav-c">{c.pct > 0 && <i>−{c.pct}% por {c.n} productos</i>}{c.promo && <i className="pr">−{$(c.promo.monto)} · {c.promo.nombre}</i>}{c.anu > 0 && <i>−20% por pago anual</i>}</div>
                 <div className="vp-sav-t">Ahorras <b>{$(lista - c.total)}</b> al mes{sel.anual ? <> · <b>{$((lista - c.total) * 12)}</b> al año</> : null}</div>
               </div>;
             })()}
@@ -186,7 +186,7 @@ function VitrinaStyles() {
     .vp-sav-r .a s{font-size:17px;font-weight:600;color:#A8A29E;text-decoration-thickness:1.5px;font-variant-numeric:tabular-nums}
     .vp-sav-r .n b{font-size:22px;font-weight:800;color:#15803D;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
     .vp-sav-r .m{font-size:12px;color:#78716C;margin-bottom:4px}
-    .vp-sav-c{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.vp-sav-c i{font-style:normal;font-size:12px;font-weight:700;color:#15803D;background:#DCFCE7;padding:3px 9px;border-radius:999px}
+    .vp-sav-c{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.vp-sav-c i{font-style:normal;font-size:12px;font-weight:700;color:#15803D;background:#DCFCE7;padding:3px 9px;border-radius:999px}.vp-sav-c i.pr{color:#8A5300;background:#FFF1D1}
     .vp-sav-t{margin-top:9px;font-size:13px;color:#57534E}.vp-sav-t b{color:#15803D;font-weight:800}
     .vp-plans{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px}
     .vp .vp-plan{position:relative;text-align:left;border:0;background:#fff;border-radius:16px;padding:16px;box-shadow:0 0 0 1px var(--line);display:flex;flex-direction:column;gap:2px;transition:box-shadow .15s}
@@ -204,13 +204,14 @@ function VitrinaStyles() {
     .vp-feat li.x{font-weight:700;color:var(--ink)}
     .vp-feat li.x::before{background:#FEAC01 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 4.5v7M4.5 8h7' stroke='%233B2400' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center/14px no-repeat}
     .vp-sel{position:absolute;top:13px;right:13px;width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line);display:grid;place-items:center}
-    .vp-plan[aria-pressed=true] .vp-sel,.vp-sin[aria-pressed=true] .vp-sel{background:#FEAC01;box-shadow:none}
-    .vp .vp-sin{position:relative;display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;padding:12px 16px 12px 48px;border:0;border-radius:14px;background:#fff;box-shadow:0 0 0 1px var(--line);text-align:left;cursor:pointer;transition:box-shadow .15s}
-    .vp .vp-sin:hover{box-shadow:0 0 0 1px #E7D9B8}.vp .vp-sin[aria-pressed=true]{box-shadow:0 0 0 2px #FEAC01;background:#FFFBF0}
-    .vp-sin .vp-sel{left:16px;right:auto;top:50%;transform:translateY(-50%)}
-    .vp-sin b{font-size:14.5px;font-weight:700;color:var(--ink)}.vp-sin small{font-size:12.5px;color:var(--ink3)}
-    .vp-plan[aria-pressed=true] .vp-sel::after,.vp-sin[aria-pressed=true] .vp-sel::after{content:"";width:9px;height:5px;border:2.5px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+    .vp-plan[aria-pressed=true] .vp-sel{background:#FEAC01;box-shadow:none}
+    .vp-plan[aria-pressed=true] .vp-sel::after{content:"";width:9px;height:5px;border:2.5px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
     .vp-pht{flex:1;min-width:0}
+    .vp .vp-sin{display:inline-flex;align-items:center;gap:7px;margin:-4px 0 10px;padding:4px 10px 4px 6px;border:0;border-radius:999px;background:none;font-size:12.5px;font-weight:500;color:#A8A29E;cursor:pointer;transition:color .15s,background .15s}
+    .vp .vp-sin:hover{color:#78716C;background:#F5F5F4}
+    .vp .vp-sin[aria-pressed=true]{color:#57534E;background:#F5F5F4}
+    .vp-sr{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #D6D3D1;flex:none}
+    .vp-sin[aria-pressed=true] .vp-sr{box-shadow:inset 0 0 0 4px #A8A29E}
     .vp .vp-vm{flex:none;display:inline-flex;align-items:center;gap:6px;border:0;background:#FFF4D6;color:#8A5300;font-size:13px;font-weight:700;padding:8px 13px;border-radius:999px;cursor:pointer;transition:background .15s,transform .15s;white-space:nowrap}
     .vp .vp-vm:hover{background:#FFE9AD;transform:translateY(-1px)}.vp-vm svg{width:15px;height:15px}
     .vp-exw{position:relative;display:grid}

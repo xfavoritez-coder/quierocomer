@@ -3,6 +3,7 @@ import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { flowPost } from "@/lib/billing/flow";
 import { ACCION_PENDIENTE, aplicarItems, guardarCombo, type ItemPlan } from "@/lib/billing/planNuevo";
+import { marcarPromoAplicada } from "@/lib/billing/promo";
 
 const DIA = 864e5;
 
@@ -30,13 +31,14 @@ export async function POST(req: NextRequest) {
       orderBy: { createdAt: "desc" },
     });
     if (!pending) return NextResponse.json({ error: "No pending plan payment" }, { status: 404 });
-    const d = pending.details as { items: ItemPlan[]; combo: number; tipo: "anual" | "mes" | "prorrateo"; chargeNet: number; chargeGross: number; commerceOrder: string };
+    const d = pending.details as { items: ItemPlan[]; combo: number; promo?: number; tipo: "anual" | "mes" | "prorrateo"; chargeNet: number; chargeGross: number; commerceOrder: string };
     const restaurantId = pending.restaurantId;
     const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { currentPeriodEnd: true, subscriptionStatus: true } });
     if (!r) return NextResponse.json({ error: "Restaurante no encontrado" }, { status: 404 });
 
     await aplicarItems(restaurantId, d.items);
     await guardarCombo(restaurantId, d.combo || 0);
+    await marcarPromoAplicada(restaurantId, d.promo || 0);
     await prisma.billingSubscription.updateMany({ where: { restaurantId, status: "TRIALING" }, data: { status: "ACTIVE" } });
 
     const now = new Date();

@@ -1,3 +1,4 @@
+import { getPromo } from "@/lib/billing/promo";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth } from "@/lib/adminAuth";
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
   const restaurantId = req.nextUrl.searchParams.get("restaurantId");
   if (!restaurantId) return NextResponse.json({ error: "restaurantId requerido" }, { status: 400 });
 
-  const [restaurant, config, subscriptions, billing, payments] = await Promise.all([
+  const [restaurant, config, subscriptions, billing, payments, promo] = await Promise.all([
     prisma.restaurant.findUnique({
       where: { id: restaurantId },
       select: {
@@ -46,6 +47,7 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: "desc" },
       take: 20,
     }),
+    getPromo(restaurantId),
   ]);
 
   if (!restaurant) return NextResponse.json({ error: "Restaurante no encontrado" }, { status: 404 });
@@ -85,6 +87,8 @@ export async function GET(req: NextRequest) {
     },
     subscriptions,
     billing,
+    // Descuento especial con nombre (lo pone el superadmin): se muestra en Mi suscripción.
+    promo,
     catalog: {
       plans: config.plans,
       addons: config.addons,

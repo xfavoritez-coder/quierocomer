@@ -119,7 +119,7 @@ export default function PlanModulos({ restaurantId, onCambio }: { restaurantId: 
         <div className="pm-mods">{modulos.map((a) => {
           const on = mods.has(a.id);
           return <button type="button" role="switch" aria-checked={on} key={a.id} className={`pm-mod${on ? " on" : ""}`} onClick={() => toggleMod(a.id)}>
-            <span><b>{a.name}</b><small>{a.price ? `${clp(a.price)}/mes` : "Incluido"}</small></span><span className="pm-tg"><i /></span>
+            <span><b>{a.name}</b><small>{a.id === "dominio" ? "$19.900/año · gratis pagando anual" : a.price ? `${clp(a.price)}/mes` : "Incluido"}</small></span><span className="pm-tg"><i /></span>
           </button>;
         })}</div>
       </Grupo>

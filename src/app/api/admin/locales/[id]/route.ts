@@ -120,6 +120,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         ...(body.enabledLangs !== undefined && { enabledLangs: body.enabledLangs }),
         ...(body.plan !== undefined && { plan: body.plan }),
         ...(body.billingExempt !== undefined && { billingExempt: body.billingExempt }),
+        ...(body.billingCustomPrice !== undefined && { billingCustomPrice: body.billingCustomPrice == null || body.billingCustomPrice === "" ? null : Math.round(Number(body.billingCustomPrice)) || null }),
         ...(body.subscriptionStatus !== undefined && { subscriptionStatus: body.subscriptionStatus }),
         ...(body.currentPeriodEnd !== undefined && { currentPeriodEnd: body.currentPeriodEnd ? new Date(body.currentPeriodEnd) : null }),
         ...(body.loyaltyStatus !== undefined && { loyaltyStatus: body.loyaltyStatus }),

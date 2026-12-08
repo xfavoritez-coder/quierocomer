@@ -131,7 +131,6 @@ export const DEFAULT_PRICING: PricingConfig = {
   extras: [
     { id: "redes", label: "Instalación de redes e impresoras", price: 1000, note: "Por metro de cable de red" },
     { id: "wpp-msg", label: "WhatsApp enviado al cliente", price: 30, note: "Por mensaje enviado" },
-    { id: "dominio", label: "Dominio propio .cl", price: 19900, note: "Al contratar 1 año, gratis el primer año. Después $19.900/año." },
     { id: "stickers", label: "Impresión de Stickers QR", price: 5000, note: "5x5 cm, 24 unidades" },
   ],
   headings: {

@@ -5,6 +5,7 @@ import { flowPost, safeFlowEmail } from "@/lib/billing/flow";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
 import { getPricing } from "@/lib/pricing";
 import { calcular, idConfig, modulo } from "@/lib/precios/catalogo";
+import { getPromo, marcarPromoAplicada } from "@/lib/billing/promo";
 import { ACCION_PENDIENTE, IVA, aplicarItems, descuentoEsNuestro, guardarCombo, itemsDe, limpiarSeleccion } from "@/lib/billing/planNuevo";
 
 const DIA = 864e5;
@@ -44,16 +45,19 @@ export async function POST(req: NextRequest) {
   }
 
   const sel = limpiarSeleccion(body.seleccion);
-  const [config, actuales] = await Promise.all([
+  const [config, actuales, promo] = await Promise.all([
     getPricing(),
     prisma.billingSubscription.findMany({ where: { restaurantId, status: { in: ["ACTIVE", "TRIALING"] } }, select: { itemId: true } }),
+    getPromo(restaurantId),
   ]);
   const activos = new Set(actuales.map((s) => s.itemId));
   // Un módulo marcado «Próximamente» por el superadmin no se puede contratar (salvo que ya lo tenga).
   const pronto = new Set(config.addons.filter((a) => a.comingSoon).map((a) => a.id));
   sel.modulos = sel.modulos.filter((m) => !pronto.has(idConfig(m)) || activos.has(idConfig(m)));
 
-  const cuenta = calcular(sel);
+  // Con el descuento especial del local (si tiene): va dentro de cuenta.mes y se guarda junto al combo.
+  const cuenta = calcular(sel, promo);
+  const promoMonto = cuenta.promo?.monto || 0;
   const items = itemsDe(sel, cuenta);
   if (!items.length) return NextResponse.json({ error: "Elige al menos un plan o un módulo" }, { status: 400 });
 
@@ -66,7 +70,7 @@ export async function POST(req: NextRequest) {
   const dominioCobro = !sel.anual && dominioNuevo ? dominio.p : 0;
   const nuevoNet = cuenta.mes;
 
-  const guardar = async () => { await aplicarItems(restaurantId, items); await guardarCombo(restaurantId, cuenta.desc); };
+  const guardar = async () => { await aplicarItems(restaurantId, items); await guardarCombo(restaurantId, cuenta.desc + promoMonto); await marcarPromoAplicada(restaurantId, promoMonto); };
 
   let tipo: "anual" | "mes" | "prorrateo";
   let chargeNet: number;
@@ -112,7 +116,7 @@ export async function POST(req: NextRequest) {
     await prisma.panelActivity.create({
       data: {
         restaurantId, action: ACCION_PENDIENTE,
-        details: { token: payment.token, commerceOrder, tipo, anual: sel.anual, items, combo: cuenta.desc, chargeNet, chargeGross, mensualNet: nuevoNet, lineas: cuenta.lineas.map((l) => l.n) },
+        details: { token: payment.token, commerceOrder, tipo, anual: sel.anual, items, combo: cuenta.desc + promoMonto, promo: promoMonto, chargeNet, chargeGross, mensualNet: nuevoNet, lineas: cuenta.lineas.map((l) => l.n) },
       },
     });
     return NextResponse.json({ ok: true, action: "pay", url: `${payment.url}?token=${payment.token}`, chargeNet, chargeGross });

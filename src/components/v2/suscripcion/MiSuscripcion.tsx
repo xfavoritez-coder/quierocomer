@@ -9,7 +9,7 @@ import { CreditCard, Lock, RefreshCw, Tag, X, FileText, Receipt, Building2, MapP
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import SuscripcionTodas from "./SuscripcionTodas";
 import VitrinaPlan, { calcularHoy } from "./VitrinaPlan";
-import { calcular, idCatalogo, mismaSeleccion, modulo, seleccionDe, type Seleccion } from "@/lib/precios/catalogo";
+import { calcular, idCatalogo, mismaSeleccion, modulo, seleccionDe, type Promo, type Seleccion } from "@/lib/precios/catalogo";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Field, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
 
@@ -21,6 +21,7 @@ type SubData = {
   subscriptions: SubItem[];
   billing: { totalNet: number; totalGross: number; customPrice: number | null; discount: number };
   catalog: { plans: PlanItem[]; addons: PlanItem[] };
+  promo?: Promo | null;
   payments: { id: string; date: string; method: string; amount: number; plan: string | null }[];
   invoices: { id: string; periodo: string | null; pdfUrl: string | null; date: string; amount: number }[];
   billingInfo: Record<string, string | null>;
@@ -116,7 +117,8 @@ function UnaSucursal() {
   };
 
   const [ahora] = useState(() => Date.now());
-  const cuentaSel = useMemo(() => calcular(sel), [sel]);
+  const promo = data?.promo || null;
+  const cuentaSel = useMemo(() => calcular(sel, promo), [sel, promo]);
   const actualNet = data?.billing.totalNet ?? 0;
   const r = data?.restaurant;
   // Mismo plan, pero con los precios nuevos (combos, módulos incluidos) pagaría menos que hoy:
@@ -128,7 +130,7 @@ function UnaSucursal() {
   // ¿Le toca pagar? Vence en 5 días o menos, ya venció o está pausado, y no tiene pago automático.
   const pendiente = !!r && !r.billingExempt && r.billingCustomPrice == null && !r.hasAutoRenewal && ap?.estado !== "activo" && actualNet > 0
     && ["ACTIVE", "PAST_DUE", "UNPAID", "CANCELED"].includes(r.subscriptionStatus) && (!r.currentPeriodEnd || +new Date(r.currentPeriodEnd) - ahora <= PLAZO_DIAS * 864e5);
-  const hoy = calcularHoy(sel, actual, { actualNet, quedan, activo: vigente, dirty, desde: vigente ? fecha(r!.currentPeriodEnd) : null });
+  const hoy = calcularHoy(sel, actual, { actualNet, quedan, activo: vigente, dirty, desde: vigente ? fecha(r!.currentPeriodEnd) : null, promo });
   // Módulos «Próximamente» (los marca el superadmin en pricing_config), en ids del catálogo.
   const pronto = useMemo(() => new Set((data?.catalog.addons || []).filter((a) => a.comingSoon).map((a) => idCatalogo(a.id))), [data]);
 
@@ -221,7 +223,7 @@ function UnaSucursal() {
       NONE: { pill: <span className="q-est pa"><i />Sin plan</span>, title: "Activa tu plan", sub: cuentaSel.lineas.length ? "Te dejamos marcado lo más usado. Puedes cambiarlo abajo." : "Elige abajo tu punto de venta, tu tienda online o tus módulos.", ...(cuentaSel.lineas.length ? { btn: "Activar y pagar", act: () => abrirCheckout(true) } : {}) },
     };
     const c = cfg[est];
-    const cuentaAct = calcular(actual);
+    const cuentaAct = calcular(actual, promo);
     const chips = legacy ? [`Plan ${r.plan === "PREMIUM" ? "Premium" : "Gold"} (anterior)`]
       : [...cuentaAct.lineas.filter((l) => l.p > 0).map((l) => l.k === "pos" ? `POS ${l.n.split(" · ").pop()}` : l.k === "loyalty" ? "Loyalty" : l.n.split(" · ").pop() || l.n), ...cuentaAct.mods.map((m) => m.n.split(" y ")[0])];
     const conAuto = est !== "EXEMPT" && est !== "NONE";
@@ -291,8 +293,9 @@ function UnaSucursal() {
             {cuentaSel.yrB > 0 && <div><span>Dominio .cl propio<small>{sel.anual ? "Gratis con pago anual" : "Una vez al año"}</small></span><b>{sel.anual ? "Gratis" : fmt(cuentaSel.yrB)}</b></div>}
           </div>
           <div className="q-ck-s">
-            {(cuentaSel.pct > 0 || cuentaSel.anu > 0) && <div><span>Subtotal</span><b>{fmt(lista)}</b></div>}
+            {(cuentaSel.pct > 0 || cuentaSel.anu > 0 || !!cuentaSel.promo) && <div><span>Subtotal</span><b>{fmt(lista)}</b></div>}
             {cuentaSel.pct > 0 && <div className="dc"><span><Tag />Combo {cuentaSel.n} productos · −{cuentaSel.pct}%</span><b>−{fmt(cuentaSel.desc)}</b></div>}
+            {cuentaSel.promo && <div className="dc"><span><Tag />{cuentaSel.promo.nombre}</span><b>−{fmt(cuentaSel.promo.monto)}</b></div>}
             {cuentaSel.anu > 0 && <div className="dc"><span><Tag />Pago anual · −20%</span><b>−{fmt(cuentaSel.anu)}</b></div>}
             <div className="tm"><span>Total al mes</span><b>{fmt(cuentaSel.total)} <small>+ IVA</small></b></div>
             {lista > cuentaSel.total && <p className="q-ck-ah">Ahorras {fmt(lista - cuentaSel.total)} al mes{sel.anual ? ` · ${fmt((lista - cuentaSel.total) * 12)} al año` : ""}</p>}
@@ -333,7 +336,7 @@ function UnaSucursal() {
         {pest === "plan" && <div>
           {limite && <div className="q-use" style={{ marginTop: 0, marginBottom: 16 }}><span>Pedidos de tu tienda este mes</span><b>{usados} de {limite}</b><span className="q-ub"><i style={{ width: `${Math.min(100, (usados / limite) * 100)}%` }} /></span></div>}
           <VitrinaPlan sel={sel} setSel={setSel} actual={actual} pronto={pronto} dirty={dirty} ajuste={ajuste ? actualNet : null} hoy={hoy} saving={saving}
-            onPagar={() => abrirCheckout(true)} pendiente={pendiente} onDescartar={() => { agregarRef.current = null; setSel(actual); }} />
+            onPagar={() => abrirCheckout(true)} pendiente={pendiente} promo={promo} onDescartar={() => { agregarRef.current = null; setSel(actual); }} />
           {r?.subscriptionStatus !== "CANCELED" && actualNet > 0 && <p className="q-note"><button type="button" className="q-lnkb q-mute" onClick={() => setCancelar(true)}>Cancelar suscripción</button></p>}
         </div>}
         {pest === "pagos" && <>

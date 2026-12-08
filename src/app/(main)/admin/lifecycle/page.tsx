@@ -29,6 +29,7 @@ interface SubInfo {
   billing: { totalNet: number; totalGross: number };
   catalog: { plans: Item[]; addons: Item[] };
   payments: { id: string; date: string; method: string; amount: number; plan: string | null }[];
+  promo?: { nombre: string; monto: number } | null;
 }
 
 // ── Etapas ──────────────────────────────────────────────────────────
@@ -139,6 +140,9 @@ function Uso({ v }: { v: number }) {
 // ── Página ──────────────────────────────────────────────────────────
 export default function ClientesPage() {
   const [entries, setEntries] = useState<Entry[]>([]);
+  // Descuentos especiales con nombre, para marcarlos en la lista.
+  const [promos, setPromos] = useState<Record<string, { nombre: string; monto: number }>>({});
+  useEffect(() => { fetch("/api/admin/promos").then((r) => (r.ok ? r.json() : null)).then((d) => d?.promos && setPromos(d.promos)).catch(() => {}); }, []);
   const [stats, setStats] = useState<Stats | null>(null);
   const [total, setTotal] = useState(0);
   const [computedAt, setComputedAt] = useState<string | null>(null);
@@ -273,7 +277,7 @@ export default function ClientesPage() {
           const c = contacto(e);
           return (
             <div key={e.id} role="button" tabIndex={0} className={`lc-row${u.cliente === e.id ? " on" : ""}`} onClick={() => ir({ cliente: e.id, pestana: "resumen" }, true)} onKeyDown={(ev) => { if (ev.key === "Enter") ir({ cliente: e.id, pestana: "resumen" }, true); }}>
-              <span className="lc-who"><Logo e={e} /><span><b>{e.name}</b><small>{[c.nombre, comuna(e.commune)].filter(Boolean).join(" · ") || e.slug}</small></span></span>
+              <span className="lc-who"><Logo e={e} /><span><b>{e.name}{promos[e.id] && <i className="lc-ptag" title={"Descuento especial: −" + clp(promos[e.id].monto) + " al mes"}>{promos[e.id].nombre}</i>}</b><small>{[c.nombre, comuna(e.commune)].filter(Boolean).join(" · ") || e.slug}</small></span></span>
               <span className="lc-st"><Badge stage={e.stage} />{e.subscriptionStatus === "TRIALING" && e.trialDaysLeft != null && <small>{e.trialDaysLeft > 0 ? `quedan ${e.trialDaysLeft} días` : "vence hoy"}</small>}</span>
               <span className="lc-c-uso"><Uso v={e.engagement} /></span>
               <span className="lc-ult">{hace(e.lastActivity)}</span>
@@ -413,6 +417,50 @@ function Resumen({ e, onCopiado }: { e: Entry; onCopiado: () => void }) {
   </>);
 }
 
+/** Descuento especial con nombre (p. ej. «Cliente inicial»): monto fijo neto al mes. El cliente lo ve en Mi suscripción. */
+function Descuento({ id, d, onCambio }: { id: string; d: SubInfo; onCambio: () => void }) {
+  const p = d.promo || null;
+  const [ed, setEd] = useState(false);
+  const [nombre, setNombre] = useState(p?.nombre || "Cliente inicial");
+  const [monto, setMonto] = useState(p ? String(p.monto) : "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const custom = d.restaurant.billingCustomPrice;
+  const sinPromo = d.billing.totalNet + (p?.monto || 0); // lo que pagaría sin el descuento
+  const m = Math.round(Number(monto) || 0);
+  const pedir = async (method: "PUT" | "DELETE", body?: object) => {
+    setBusy(true); setErr(null);
+    const r = await fetch(`/api/admin/locales/${id}/promo`, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return setErr(j.error || "No se pudo guardar");
+    setEd(false); onCambio();
+  };
+  const quitarCustom = async () => {
+    setBusy(true);
+    const r = await fetch(`/api/admin/locales/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ billingCustomPrice: null }) });
+    setBusy(false); if (r.ok) onCambio(); else setErr("No se pudo quitar el precio especial");
+  };
+  return (
+    <section className="lc-card lc-dsc">
+      <div className="lc-card-h"><h3>Descuento especial</h3>{p && !ed && <span className="lc-dsc-tag">−{clp(p.monto)} · {p.nombre}</span>}</div>
+      {custom != null && <p className="lc-nota">Tiene un <b>precio especial de {clp(custom)} + IVA</b> que manda sobre todo. Quítalo para que pague según su plan (con este descuento). <button type="button" className="lc-lnk" disabled={busy} onClick={quitarCustom}>Quitar precio especial</button></p>}
+      {!ed ? (<>
+        <p className="lc-nota">{p ? <>Paga <b>{clp(d.billing.totalNet)} + IVA</b> en vez de {clp(sinPromo)}. Lo ve en Mi suscripción como «{p.nombre}».</> : "Un descuento fijo al mes, con nombre, que el cliente ve en Mi suscripción."}</p>
+        <div className="lc-dsc-b"><button type="button" className="lc-btn" onClick={() => setEd(true)}>{p ? "Cambiar" : "Agregar descuento"}</button>{p && <button type="button" className="lc-btn" disabled={busy} onClick={() => pedir("DELETE")}>Quitar</button>}</div>
+      </>) : (<>
+        <div className="lc-dsc-f">
+          <label><span>Nombre (lo ve el cliente)</span><input value={nombre} onChange={(ev) => setNombre(ev.target.value)} maxLength={60} placeholder="Cliente inicial" /></label>
+          <label><span>Monto neto al mes</span><input value={monto} onChange={(ev) => setMonto(ev.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="6220" /></label>
+        </div>
+        {m > 0 && custom == null && <p className="lc-nota">Con su plan de hoy quedaría en <b>{clp(Math.max(0, sinPromo - m))} + IVA</b> al mes ({clp(Math.round(Math.max(0, sinPromo - m) * 1.19))} con IVA).</p>}
+        {err && <p className="lc-nota" style={{ color: "#B42318" }}>{err}</p>}
+        <div className="lc-dsc-b"><button type="button" className="lc-btn" onClick={() => { setEd(false); setErr(null); }}>Cancelar</button><button type="button" className="lc-pri" disabled={busy || !nombre.trim() || m <= 0} onClick={() => pedir("PUT", { nombre, monto: m })}>Guardar descuento</button></div>
+      </>)}
+    </section>
+  );
+}
+
 function PlanCobro({ e }: { e: Entry }) {
   const [d, setD] = useState<SubInfo | null>(null);
   const [err, setErr] = useState(false);
@@ -446,6 +494,8 @@ function PlanCobro({ e }: { e: Entry }) {
         <div><span>Pedidos este mes</span><b>{r.ordersThisMonth.toLocaleString("es-CL")}</b></div>
       </div>
     </section>
+
+    <Descuento id={e.id} d={d} onCambio={cargar} />
 
     <PlanModulos restaurantId={e.id} onCambio={() => cargar()} />
 
@@ -708,6 +758,14 @@ html.lc-sin-scroll{overflow:hidden}
 .lc-tabs button.on{color:var(--tx);border-bottom-color:var(--am)}
 .lc-pn-body{flex:1;overflow-y:auto;padding:16px 16px 40px;display:flex;flex-direction:column;gap:12px}
 .lc-card{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:16px}
+.lc-dsc .lc-card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.lc-dsc h3{margin:0}
+.lc-dsc-tag{font-size:12px;font-weight:700;color:#8A5300;background:#FFF1D1;border-radius:99px;padding:4px 10px;white-space:nowrap}
+.lc-dsc-b{display:flex;gap:8px;justify-content:flex-end}
+.lc-dsc-f{display:grid;grid-template-columns:1.4fr 1fr;gap:8px;margin:4px 0 10px}
+.lc-dsc-f label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--mu)}
+.lc-dsc-f input{height:40px;border:1px solid var(--ln2);border-radius:10px;padding:0 12px;font:500 14px Inter,system-ui,sans-serif;color:var(--tx);min-width:0}
+.lc-ptag{font-style:normal;margin-left:7px;font-size:11px;font-weight:700;color:#8A5300;background:#FFF1D1;border-radius:99px;padding:2px 8px;vertical-align:1px;white-space:nowrap}
+.lc-lnk{border:0;background:none;padding:0;font:inherit;font-weight:700;color:#A86E00;text-decoration:underline;cursor:pointer}
 .lc-card h3{margin:0 0 10px;font-size:14px;font-weight:700;color:var(--tx)}
 .lc-card-h{display:flex;justify-content:space-between;align-items:baseline}
 .lc-busy{opacity:.6;pointer-events:none}
