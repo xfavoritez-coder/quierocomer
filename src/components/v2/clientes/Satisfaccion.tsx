@@ -218,7 +218,7 @@ function Respuesta({ r: r0, onClose, onFicha }: { r: Resp | null; onClose: () =>
   // Navegación dentro del mismo panel (dueño, dic 2026): «Ver pedido» y «Ver ficha del cliente» se abren aquí mismo,
   // con flecha para volver. Cada vista con su dirección: ?ver=pedido | ?ver=cliente.
   const [ver, irVer] = useVer();
-  const mail = r.email && <a className="q-btn q-ghost" href={`mailto:${r.email}?subject=${encodeURIComponent("Sobre tu pedido" + (r.pedido?.numero ? ` #${r.pedido.numero}` : ""))}`}><Mail />Escribirle por correo</a>;
+  const mail = r.email && full && <Btn onClick={() => irVer("correo")}><Mail />Escribirle por correo</Btn>;
   const volver = <button type="button" className="cr-back" onClick={() => irVer(null)} aria-label="Volver a la valoración"><ChevronLeft /></button>;
   if (ver === "cliente" && r.clienteId) return (
     <Panel open onClose={onClose} lead={volver} title={r.nombre}
@@ -226,6 +226,7 @@ function Respuesta({ r: r0, onClose, onFicha }: { r: Resp | null; onClose: () =>
       <MiniFicha id={r.clienteId} rid={full?.restaurantId || null} />
     </Panel>
   );
+  if (ver === "correo" && r.email && full) return <Correo r={r} volver={volver} onClose={onClose} onListo={() => irVer(null)} />;
   if (ver === "pedido" && r.pedido) return (
     <Panel open onClose={onClose} lead={volver} title={r.pedido.numero ? `Pedido #${r.pedido.numero}` : "Pedido"}
       footer={<>{mail}<Btn kind="pri" onClick={() => irVer(null)}>Volver</Btn></>}>
@@ -488,12 +489,12 @@ function Pedido({ r, d }: { r: RespFull; d: RespFull["detalle"] }) {
 }
 
 /** ?ver=pedido|cliente dentro del panel de la valoración (con atrás del navegador). */
-function useVer(): ["pedido" | "cliente" | null, (v: "pedido" | "cliente" | null) => void] {
-  const leer = () => { if (typeof window === "undefined") return null; const v = new URLSearchParams(window.location.search).get("ver"); return v === "pedido" || v === "cliente" ? v : null; };
-  const [ver, setVer] = useState<"pedido" | "cliente" | null>(leer);
+function useVer(): ["pedido" | "cliente" | "correo" | null, (v: "pedido" | "cliente" | "correo" | null) => void] {
+  const leer = () => { if (typeof window === "undefined") return null; const v = new URLSearchParams(window.location.search).get("ver"); return v === "pedido" || v === "cliente" || v === "correo" ? v : null; };
+  const [ver, setVer] = useState<"pedido" | "cliente" | "correo" | null>(leer);
   useEffect(() => { const h = () => setVer(leer()); window.addEventListener("popstate", h); return () => window.removeEventListener("popstate", h); }, []);
   useEffect(() => () => { const u = new URL(window.location.href); if (u.searchParams.has("ver")) { u.searchParams.delete("ver"); window.history.replaceState(window.history.state, "", u.pathname + u.search); } }, []);
-  const ir = (v: "pedido" | "cliente" | null) => {
+  const ir = (v: "pedido" | "cliente" | "correo" | null) => {
     const u = new URL(window.location.href);
     if (v) { u.searchParams.set("ver", v); window.history.pushState(window.history.state, "", u.pathname + u.search); }
     else { u.searchParams.delete("ver"); window.history.replaceState(window.history.state, "", u.pathname + u.search); }
@@ -540,4 +541,94 @@ function MiniFicha({ id, rid }: { id: string; rid: string | null }) {
       <ul className="cr-mf-e">{f.eventos.slice(0, 6).map((e, i) => <li key={i}><span><b>{e.titulo}</b>{e.detalle && <small>{e.detalle}</small>}</span><small>{cuando(e.t)}</small></li>)}</ul>
     </div>}
   </>);
+}
+
+// ── Escribirle por correo (dueño, dic 2026): descuento, agradecimiento, disculpa o un correo propio ──────────────
+// Las plantillas las escribimos nosotros (cambian según el descuento y la nota); el local puede sumar un mensaje suyo.
+// Con descuento se crea un cupón de un solo uso para la tienda online (30 días). API: /api/panel/satisfaccion-v2/correo.
+type TipoC = "descuento" | "gracias" | "disculpa" | "libre";
+const OPC: { k: TipoC; ico: string; t: string; d: string }[] = [
+  { k: "descuento", ico: "🎁", t: "Enviarle un descuento", d: "Un cupón para su próximo pedido, con un mensaje que se adapta a su nota." },
+  { k: "gracias", ico: "💛", t: "Agradecer su comentario", d: "Para las buenas valoraciones. Puedes sumarle un descuento." },
+  { k: "disculpa", ico: "🙏", t: "Pedir disculpas", d: "Una disculpa bien escrita, sin descuento." },
+  { k: "libre", ico: "✍️", t: "Escribirlo yo", d: "Tu propio asunto y mensaje, con tu logo y colores." },
+];
+const PCTS = [10, 15, 20, 25, 30];
+
+function Correo({ r, volver, onClose, onListo }: { r: RespFull; volver: React.ReactNode; onClose: () => void; onListo: () => void }) {
+  const [tipo, setTipo] = useState<TipoC>(r.nota != null && r.nota >= 4 ? "gracias" : "descuento");
+  const [pct, setPct] = useState<number>(r.nota != null && r.nota >= 4 ? 0 : 15);
+  const [mensaje, setMensaje] = useState("");
+  const [asunto, setAsunto] = useState("");
+  const [cuerpo, setCuerpo] = useState("");
+  const [vista, setVista] = useState<{ subject: string; html: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [hecho, setHecho] = useState<{ to: string; codigo: string | null; vence: string | null } | null>(null);
+  const [previos, setPrevios] = useState<{ tipo: string; at: string; codigo?: string | null }[]>([]);
+  const pctEf = tipo === "disculpa" ? 0 : tipo === "descuento" ? pct || 15 : pct;
+  useEffect(() => { fetch(`/api/panel/satisfaccion-v2/correo?id=${encodeURIComponent(r.id)}`).then((x) => (x.ok ? x.json() : null)).then((j) => setPrevios(j?.enviados || [])).catch(() => {}); }, [r.id]);
+  // Vista previa del correo real (la arma el servidor), con una pausa mientras se escribe.
+  useEffect(() => {
+    let vivo = true;
+    const t = setTimeout(() => {
+      fetch("/api/panel/satisfaccion-v2/correo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, tipo, pct: pctEf, mensaje, asunto: asunto || "Asunto", cuerpo: cuerpo || "Escribe aquí tu mensaje…", vista: true }) })
+        .then((x) => (x.ok ? x.json() : null)).then((j) => { if (vivo && j?.html) setVista({ subject: j.subject, html: j.html }); }).catch(() => {});
+    }, 350);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [r.id, tipo, pctEf, mensaje, asunto, cuerpo]);
+  const enviar = async () => {
+    setBusy(true); setErr(null);
+    const res = await fetch("/api/panel/satisfaccion-v2/correo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, tipo, pct: pctEf, mensaje, asunto, cuerpo }) }).catch(() => null);
+    const d = res ? await res.json().catch(() => ({})) : {};
+    setBusy(false);
+    if (!res?.ok) { setErr(d.error || "No se pudo enviar. Intenta de nuevo."); return; }
+    setHecho({ to: d.to, codigo: d.codigo, vence: d.vence });
+  };
+  if (hecho) return (
+    <Panel open onClose={onClose} lead={volver} title="Correo enviado" footer={<Btn kind="pri" onClick={onListo}>Listo</Btn>}>
+      <div className="cr-pes"><div className="cm-ok"><span>✓</span><div><b>Le enviamos el correo a {hecho.to}</b>
+        {hecho.codigo ? <p>Con el cupón <b className="cr-cod">{hecho.codigo}</b> de {pctEf}% para la tienda online, de un solo uso{hecho.vence ? `, válido hasta el ${hecho.vence}` : ""}. Lo ves en tus cupones.</p> : <p>Si responde, la respuesta llega al correo de QuieroComer del local.</p>}
+      </div></div></div>
+    </Panel>
+  );
+  const libre = tipo === "libre";
+  const puede = libre ? !!asunto.trim() && !!cuerpo.trim() : true;
+  return (
+    <Panel open onClose={onClose} lead={volver} title={`Escribirle a ${r.nombre.split(" ")[0]}`}
+      footer={<><Btn onClick={onListo}>Cancelar</Btn><Btn kind="pri" onClick={enviar} disabled={busy || !puede}><Mail />{busy ? "Enviando…" : "Enviar correo"}</Btn></>}>
+      <div className="cr-pes">
+        {previos.length > 0 && <p className="cm-prev">Ya le escribiste {previos.length === 1 ? "una vez" : `${previos.length} veces`} desde esta valoración (la última, {cuando(previos[0].at)}).</p>}
+        <h4>¿Qué le quieres enviar?</h4>
+        <div className="cm-ops">{OPC.map((o) => (
+          <button key={o.k} type="button" className={tipo === o.k ? "on" : ""} aria-pressed={tipo === o.k} onClick={() => { setTipo(o.k); if (o.k === "descuento" && !pct) setPct(15); }}>
+            <span className="cm-i">{o.ico}</span><span><b>{o.t}</b><small>{o.d}</small></span>
+          </button>
+        ))}</div>
+      </div>
+      {tipo !== "disculpa" && <div className="cr-pes">
+        <h4>Descuento{tipo !== "descuento" && <small className="cm-op"> · opcional</small>}</h4>
+        <div className="cm-pcts">
+          {tipo !== "descuento" && <button type="button" className={!pct ? "on" : ""} onClick={() => setPct(0)}>Sin descuento</button>}
+          {PCTS.map((x) => <button key={x} type="button" className={pctEf === x ? "on" : ""} onClick={() => setPct(x)}>{x}%</button>)}
+        </div>
+        {pctEf > 0 && <p className="cm-n">Creamos un cupón de un solo uso para la tienda online, válido 30 días.</p>}
+      </div>}
+      <div className="cr-pes">
+        {libre ? (<>
+          <h4>Tu correo</h4>
+          <input className="cr-in" placeholder="Asunto" value={asunto} maxLength={140} onChange={(e) => setAsunto(e.target.value)} />
+          <textarea className="cr-in cm-ta" placeholder="Escribe tu mensaje…" value={cuerpo} maxLength={4000} rows={6} onChange={(e) => setCuerpo(e.target.value)} />
+        </>) : (<>
+          <h4>Tu mensaje <small className="cm-op">· opcional</small></h4>
+          <textarea className="cr-in cm-ta" placeholder="Algo que quieras decirle con tus palabras. Va al final, firmado por tu local." value={mensaje} maxLength={1200} rows={3} onChange={(e) => setMensaje(e.target.value)} />
+        </>)}
+        {err && <p className="cm-err">{err}</p>}
+      </div>
+      <div className="cr-pes">
+        <h4>Así le llega</h4>
+        {vista ? (<div className="cm-pv"><div className="cm-pvh"><small>Para: {r.email}</small><b>{vista.subject}</b></div><iframe title="Vista previa del correo" srcDoc={vista.html} sandbox="" /></div>) : <div className="cr-skl"><i /><i /><i /></div>}
+      </div>
+    </Panel>
+  );
 }
