@@ -135,7 +135,6 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
           <div className="st-tr-h">
             <span className="st-tr-i" aria-hidden><Tag /></span>
             <div className="st-tr-t"><b>Descuento multisucursal</b><span>Mientras más sucursales pagas juntas, menos pagas por cada una.</span></div>
-            <em className={pct ? "st-tr-st" : "st-tr-st n"}>{pct ? `−${pct}% en este pago` : "Sin descuento aún"}</em>
           </div>
           <div className="st-tr-l" style={{ ["--n" as string]: TRAMOS_MULTI.length + 1 }}>
             {([[1, 1, 0], ...TRAMOS_MULTI] as [number, number | null, number][]).map(([d, h, p]) => {
@@ -143,7 +142,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
               const on = pagan.length >= d && (h == null || pagan.length <= h) || (d === 1 && pagan.length < 1);
               const paso = !on && pagan.length > (h ?? Infinity);
               return <div key={d} className={`st-tr-c${on ? " on" : ""}${paso ? " ok" : ""}${p === 0 ? " z" : ""}`}>
-                <div className="st-tr-b" style={{ height: 34 + Math.round((p / maxP) * 52) }}><b>{p ? `−${p}%` : "0%"}</b>{on && <small>Tu pago</small>}</div>
+                <div className="st-tr-b" style={{ height: 34 + Math.round((p / maxP) * 52) }}>{on && <i className="st-tr-pin">Estás aquí</i>}<b>{p ? `−${p}%` : "0%"}</b></div>
                 <span>{h == null ? `${d} o más` : d === h ? (d === 1 ? "1 sucursal" : `${d} sucursales`) : `${d} a ${h}`}</span>
               </div>;
             })}
@@ -416,7 +415,7 @@ function Estilos() {
     .st-tr-i{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#FFF4D6;color:#A86E00}.st-tr-i svg{width:19px;height:19px}
     .st-tr-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.st-tr-t b{font-size:15px;color:#57534E}.st-tr-t span{font-size:13px;color:var(--ink3);line-height:1.35}
     .st-tr-st{flex:none;font-style:normal;font-size:12.5px;font-weight:700;padding:6px 11px;border-radius:999px;background:#ECFDF3;color:#15803D;box-shadow:0 0 0 1px #BBF7D0}.st-tr-st.n{background:#F5F3EF;color:var(--ink3);box-shadow:none}
-    .st-tr-l{display:grid;grid-template-columns:repeat(var(--n,4),1fr);gap:10px;align-items:end}
+    .st-tr-l{padding-top:34px;display:grid;grid-template-columns:repeat(var(--n,4),1fr);gap:10px;align-items:end}
     .st-tr-c{display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0}
     .st-tr-c>span{font-size:12.5px;color:var(--ink3);text-align:center;font-weight:600}
     .st-tr-b{border-radius:12px 12px 6px 6px;background:#F5F3EF;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;transition:height .3s,background .2s}
@@ -425,6 +424,11 @@ function Estilos() {
     .st-tr-c.ok .st-tr-b{background:#FFF1C7}.st-tr-c.ok .st-tr-b b{color:#A86E00}
     .st-tr-c.on .st-tr-b{background:linear-gradient(180deg,#FEBE2E,#FEAC01);box-shadow:0 8px 18px -8px rgba(254,172,1,.7)}.st-tr-c.on .st-tr-b b{color:#fff;font-size:19px}
     .st-tr-c.on>span{color:#57534E;font-weight:700}
+    .st-tr-b{position:relative}
+    .st-tr-pin{position:absolute;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);font-style:normal;white-space:nowrap;font-size:11.5px;font-weight:700;color:#fff;background:#57534E;padding:4px 10px;border-radius:999px;box-shadow:0 4px 10px -4px rgba(87,83,78,.5);animation:st-pin 1.8s ease-in-out infinite}
+    .st-tr-pin::after{content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:5px solid transparent;border-top-color:#57534E}
+    @keyframes st-pin{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-3px)}}
+    @media(prefers-reduced-motion:reduce){.st-tr-pin{animation:none}}
     .st-tr-c.z.on .st-tr-b{background:#E7E5E4;box-shadow:none}.st-tr-c.z.on .st-tr-b b{color:#57534E}.st-tr-c.z.on .st-tr-b small{color:#78716C}
     .st-tr-x{margin:12px 0 0;padding:10px 13px;border-radius:12px;background:#FFFAEB;box-shadow:0 0 0 1px #F5E6C4;font-size:13px;line-height:1.45;color:var(--ink2)}.st-tr-x b{color:#A86E00}
     .st-st,.st-dc{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:4px 0}.st-st{border-top:1px dashed var(--line);padding-top:10px;font-weight:600}.st-dc{color:#15803D;font-weight:600}.st-st b,.st-dc b{font-variant-numeric:tabular-nums;white-space:nowrap}
