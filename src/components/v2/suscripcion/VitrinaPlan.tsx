@@ -135,7 +135,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
             </div>
           </div>
           <div className="vp-lines">
-            {c.lineas.length ? c.lineas.map((l) => <div className="vp-ln" key={l.n}><span>{l.n}{l.s && <small>{l.s}</small>}</span><span>{l.p ? $(l.p) : "$0"}</span></div>) : <p className="vp-empty">Aún no eliges ningún plan.</p>}
+            {c.lineas.length ? c.lineas.map((l) => <div className="vp-ln" key={l.n}><span>{l.n}{l.inc.length > 0 && <span className="vp-inc">{l.inc.map((x) => <i key={x}><Check />{x}</i>)}</span>}</span><span>{l.p ? $(l.p) : "$0"}</span></div>) : <p className="vp-empty">Aún no eliges ningún plan.</p>}
             {c.mods.map((m) => <div className="vp-ln" key={m.id}><span>Módulo · {m.n}</span><span>{$(m.p)}</span></div>)}
             {cobrosAlContratar(sel, c.incluidos, (id) => actual.modulos.includes(id)).items.filter((u) => u.tipo === "unico").map((u) => <div className="vp-ln" key={"u" + u.id}><span>Implementación · {u.n}<small>Pago único, solo al contratarlo</small></span><span>{$(u.monto)}<small>una vez</small></span></div>)}
             {c.yrB > 0 && (sel.anual
@@ -149,14 +149,12 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
                 {c.pct > 0 && <div className="vp-ln dsc"><span><Tag />Combo {c.n} productos · −{c.pct}%</span><span>−{$(c.desc)}</span></div>}
                 {c.promo && <div className="vp-ln dsc pr"><span><Gift />{c.promo.nombre}{c.promo.pct ? ` · −${c.promo.pct}%` : ""}</span><span>−{$(c.promo.monto)}</span></div>}
                 {c.anu > 0 && <div className="vp-ln dsc"><span><Tag />Pago anual · −20%</span><span>−{$(c.anu)}</span></div>}
-                <div className="vp-ah">Ahorras <b>{$(lista - c.total)}</b> al mes{sel.anual ? <> · <b>{$((lista - c.total) * 12)}</b> al año</> : null}</div>
               </div>;
             })()}
             {!c.pct && c.n === 1 && <p className="vp-empty">Suma otro producto y obtén 10% de descuento.</p>}
           </div>
           <div className="vp-tot">
-            <div className="t1"><span className="lb">{sel.anual ? "Equivale al mes" : "Pagas al mes"}</span></div>
-            <div className="t2"><span className="big">{$(c.total)}</span><span className="neto">neto<br />+ IVA</span></div>
+            <div className="t2"><span className="lb">{sel.anual ? "Total al mes" : "Total"}</span><span className="tv"><span className="big">{$(c.total)}</span><span className="neto">neto<br />+ IVA</span></span></div>
             {sel.anual && <div className="vp-hoyn">Un solo pago de {$(c.total * 12 + c.yr)} + IVA por los próximos 12 meses.</div>}
             {c.yr > 0 && !sel.anual && <div className="vp-hoyn">Más {$(c.yr)} + IVA una vez al año por el dominio .cl.</div>}
             {dirty && !sel.anual && hoy.monto === 0 && <div className="vp-hoyn">{hoy.nota}</div>}
@@ -187,7 +185,6 @@ function VitrinaStyles() {
     .vp-ln.dsc{color:#15803D;font-weight:600}.vp-ln.dsc>span:first-child{display:inline-flex;align-items:center;gap:7px}
     .vp-ln.dsc svg{width:15px;height:15px;flex:none}.vp-ln.dsc>span:last-child{font-variant-numeric:tabular-nums}
     .vp-ln.dsc.pr{color:#A86E00}
-    .vp-ah{margin:8px 0 2px;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:#15803D;background:#ECFDF3;border-radius:999px;padding:5px 11px}.vp-ah b{font-weight:800}
     .vp-hoyn{font-size:12.5px;color:var(--ink3);margin:8px 0 0;line-height:1.4}
     .vp-plans{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:14px}
     .vp .vp-plan{position:relative;text-align:left;border:0;background:#fff;border-radius:16px;padding:20px;box-shadow:0 0 0 1px var(--line);display:flex;flex-direction:column;gap:2px;transition:box-shadow .15s}
@@ -251,6 +248,7 @@ function VitrinaStyles() {
     .vp-ln{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:13.5px}
     .vp-ln>span:first-child{flex:1;min-width:0}.vp-ln>span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums;flex:none;text-align:right}
     .vp-ln small{display:block;font-size:12px;color:var(--ink3)}
+    .vp-inc{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.vp-inc i{font-style:normal;display:inline-flex;align-items:center;gap:3px;font-size:11px;line-height:1;color:#57534E;background:#F5F3EF;border-radius:6px;padding:4px 7px 4px 5px}.vp-inc svg{width:11px;height:11px;stroke-width:2.6;color:#A86E00}
     .vp-ln.sub{border-top:1px dashed var(--line);margin-top:4px;padding-top:9px;font-weight:600}
     .vp-ln.dc{color:var(--vb);font-weight:700}.vp-ln.dc small{font-weight:500}
     .vp-ln .gr{color:#15803D;font-weight:700}.vp-ln .gr s{color:#B5AEA4;font-weight:500;margin-right:4px}.vp-ln em.hint{font-style:normal;color:#A86E00;font-weight:600}
@@ -260,8 +258,8 @@ function VitrinaStyles() {
     .vp-tot .lb{font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#8A6A2E}
     .vp-tot .was{display:flex;align-items:center;gap:7px;font-size:13px;color:#9A8F80;font-weight:600}.vp-tot .was s{text-decoration-thickness:1.5px;text-decoration-color:#C2410C}
     .vp-tot .was b{font-size:11.5px;font-weight:700;color:#C2410C;background:#FFE8D9;padding:2px 8px;border-radius:999px}
-    .vp-tot .t2{display:flex;align-items:flex-end;gap:9px;margin-top:4px}
-    .vp-tot .big{font-size:38px;font-weight:800;letter-spacing:-.035em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .vp-tot .t2{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}.vp-tot .t2 .lb{padding-bottom:6px}.vp-tot .tv{display:flex;align-items:flex-end;gap:8px}
+    .vp-tot .big{font-size:33px;font-weight:800;letter-spacing:-.035em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
     .vp-tot .neto{font-size:11.5px;line-height:1.2;color:#8A7B63;font-weight:600;padding-bottom:4px}
     .vp-tot .cv{display:flex;align-items:center;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid #F0E2C2}
     .vp-tot .cl{flex:1;min-width:0}.vp-tot .cl b{display:block;font-size:13.5px;font-weight:700}.vp-tot .cl small{display:block;font-size:11.5px;color:var(--ink2);margin-top:1px}

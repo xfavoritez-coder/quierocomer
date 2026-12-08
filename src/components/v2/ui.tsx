@@ -4,7 +4,7 @@
 // Reglas: nada negro (#57534E), fondo ámbar = texto blanco, poca info por pantalla,
 // panel lateral solo para detalle/edición.
 import { useEffect } from "react";
-import { X, ChevronRight } from "lucide-react";
+import { X, ChevronRight, ArrowRight } from "lucide-react";
 
 export const fmt = (n: number | null | undefined) =>
   n == null || isNaN(n as number) ? "—" : (n < 0 ? "−" : "") + "$" + Math.round(Math.abs(n)).toLocaleString("es-CL");
@@ -35,8 +35,9 @@ export function Stats({ items }: { items: { label: string; value: React.ReactNod
   );
 }
 
-export function Box({ children, className, title, style }: { children: React.ReactNode; className?: string; title?: string; style?: React.CSSProperties }) {
-  return <div className={`q-box${className ? " " + className : ""}`} style={style}>{title && <div className="q-eb">{title}</div>}{children}</div>;
+/** `mas`: pie con link al reporte completo («Ver reporte completo →»), pegado abajo de la caja. */
+export function Box({ children, className, title, style, mas }: { children: React.ReactNode; className?: string; title?: string; style?: React.CSSProperties; mas?: { href: string; label?: string } }) {
+  return <div className={`q-box${mas ? " q-bxm" : ""}${className ? " " + className : ""}`} style={style}>{title && <div className="q-eb">{title}</div>}{children}{mas && <a className="q-bxf" href={mas.href}>{mas.label || "Ver reporte completo"} <ArrowRight /></a>}</div>;
 }
 
 export function Row({ onClick, lead, title, sub, right, chev = true }: { onClick?: () => void; lead?: React.ReactNode; title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; chev?: boolean }) {

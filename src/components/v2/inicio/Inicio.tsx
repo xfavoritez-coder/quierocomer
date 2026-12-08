@@ -9,12 +9,12 @@ import CargaQC from "@/components/v2/CargaQC";
 import { abrirRecorrido } from "@/components/v2/Recorrido";
 import AddressPicker from "@/components/admin/AddressPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight, QrCode, DollarSign } from "lucide-react";
+import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight, ArrowDown, QrCode, DollarSign } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 
-type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; sales: number; orders: number }[]; channels: { name: string; sales: number; orders: number }[]; products: { name: string; qty: number }[]; dineInStats?: { totalOrders: number }; tipsTotal?: number; discountTotal?: number };
+type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; sales: number; orders: number }[]; channels: { name: string; sales: number; orders: number }[]; products: { name: string; qty: number; revenue?: number }[]; dineInStats?: { totalOrders: number }; tipsTotal?: number; discountTotal?: number };
 // Se marca la primera vez que Inicio termina de cargar en esta pestaña.
 let inicioYaCargo = false;
 
@@ -40,12 +40,12 @@ const INI_VACIO: Ini = { atencion: { stockBajo: 0, resenasMalas: 0, pruebaDias: 
 function sumar(reps: Rep[]): Rep {
   const horas = new Map<number, { hour: number; sales: number; orders: number }>();
   const canales = new Map<string, { name: string; sales: number; orders: number }>();
-  const platos = new Map<string, { name: string; qty: number }>();
+  const platos = new Map<string, { name: string; qty: number; revenue: number }>();
   let mesas = 0;
   for (const r of reps) {
     for (const h of r.hourly || []) { const x = horas.get(h.hour) || { hour: h.hour, sales: 0, orders: 0 }; x.sales += h.sales || 0; x.orders += h.orders || 0; horas.set(h.hour, x); }
     for (const c of r.channels || []) { const x = canales.get(c.name) || { name: c.name, sales: 0, orders: 0 }; x.sales += c.sales || 0; x.orders += c.orders || 0; canales.set(c.name, x); }
-    for (const p of r.products || []) { const x = platos.get(p.name) || { name: p.name, qty: 0 }; x.qty += p.qty || 0; platos.set(p.name, x); }
+    for (const p of r.products || []) { const x = platos.get(p.name) || { name: p.name, qty: 0, revenue: 0 }; x.qty += p.qty || 0; x.revenue += p.revenue || 0; platos.set(p.name, x); }
     mesas += r.dineInStats?.totalOrders || 0;
   }
   return {
@@ -132,6 +132,30 @@ function Bars({ rows }: { rows: [string, number][] }) {
 }
 function Top({ rows }: { rows: [string, number][] }) {
   return <>{rows.map(([n, q], i) => <div key={n} className="q-tp"><span className="q-n">{i + 1}</span><span className="q-tn">{n}</span><b>{q}</b></div>)}</>;
+}
+
+/** Lo más vendido: unidades y monto por producto, ordenable por cualquiera de las dos (dueño, dic 2026). */
+function TopVentas({ rows }: { rows: { name: string; qty: number; revenue?: number }[] }) {
+  const [por, setPor] = useState<"qty" | "monto">("qty");
+  const v = (x: { qty: number; revenue?: number }) => (por === "qty" ? x.qty : x.revenue || 0);
+  const fs = [...rows].sort((a, b) => v(b) - v(a) || b.qty - a.qty).slice(0, 5);
+  const max = Math.max(1, ...fs.map(v));
+  const Col = ({ k, l }: { k: "qty" | "monto"; l: string }) => (
+    <button type="button" className={por === k ? "on" : ""} aria-pressed={por === k} onClick={() => setPor(k)} title={`Ordenar por ${l.toLowerCase()}`}>{l}<ArrowDown /></button>
+  );
+  return (
+    <div className="q-tv">
+      <div className="q-tv-h"><span>Producto</span><Col k="qty" l="Unidades" /><Col k="monto" l="Monto" /></div>
+      {fs.map((x, i) => (
+        <div key={x.name} className="q-tv-r">
+          <span className="q-n">{i + 1}</span>
+          <span className="q-tv-n"><span>{x.name}</span><i><b style={{ width: `${(v(x) / max) * 100}%` }} /></i></span>
+          <span className={`q-tv-c${por === "qty" ? " on" : ""}`}>{x.qty.toLocaleString("es-CL")}</span>
+          <span className={`q-tv-c${por === "monto" ? " on" : ""}`}>{fmt(x.revenue || 0)}</span>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 const PASOS = [
@@ -462,14 +486,15 @@ export default function InicioV2() {
   const sinVentasHoy = periodo === "hoy" && !hoy.ordersCount;
   const canales = [...(hoy.channels || []).filter((c) => c.sales > 0).reduce((m, c) => { const k = CANAL[c.name] || c.name; m.set(k, (m.get(k) || 0) + c.sales); return m; }, new Map<string, number>())]
     .sort((x, y) => y[1] - x[1]);
-  const top = (hoy.products || []).slice(0, 5).map((p) => [p.name, p.qty] as [string, number]);
+  const top = hoy.products || [];
   // Con varias sucursales (vista «Todas»), al lado del gráfico van las ventas por sucursal;
   // con una sola, lo que requiere atención.
   // Últimos comentarios de las encuestas (dueño, dic 2026: reemplaza a «Requiere tu atención»).
   // Con una sucursal va al lado del gráfico; en «Todas» ahí van las ventas por sucursal y los comentarios abajo.
   const cmts = ini.comentarios || [];
+  const repUrl = (pestana: string) => `/panel/analytics?${new URLSearchParams({ pestana, ...(P.rep ? { periodo: P.rep } : {}) })}`;
   const cmtBox = (
-    <Box title="Últimas valoraciones" className="q-cmtb">
+    <Box title="Últimas valoraciones" className="q-cmtb" mas={{ href: "/panel/clientes/satisfaccion-y-resenas", label: "Ver todas las valoraciones" }}>
       {cmts.length ? <div className="q-cmts">
         {cmts.map((c) => (
           <div key={c.id} className="q-cmt">
@@ -482,7 +507,6 @@ export default function InicioV2() {
           </div>
         ))}
       </div> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Aún no hay valoraciones. Llegan cuando tus clientes responden la encuesta después de su pedido.</p>}
-      <a className="q-cmt-all" href="/panel/clientes/satisfaccion-y-resenas">Ver todas las valoraciones <ArrowRight /></a>
     </Box>
   );
   const B = ini.bloques;
@@ -502,7 +526,7 @@ export default function InicioV2() {
         ]} />
         <div className="q-i2 q-i2w">
           <Box><div className="q-chh"><div><b>{periodo === "hoy" || periodo === "ayer" ? "Pedidos por hora" : "Pedidos por día"}</b><small>Pedidos que te mandaron por WhatsApp</small></div></div><Serie pts={wsp.serie.map((x) => ({ k: x.k, v: x.n }))} /></Box>
-          <Box title="Lo más pedido">{wsp.top.length ? <Top rows={wsp.top.map((x) => [x.name, x.qty] as [string, number])} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Sin pedidos {P.corto}.</p>}</Box>
+          <Box title="Lo más pedido" mas={{ href: "/panel/pedir-online", label: "Ver todos los pedidos" }}>{wsp.top.length ? <Top rows={wsp.top.map((x) => [x.name, x.qty] as [string, number])} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Sin pedidos {P.corto}.</p>}</Box>
         </div>
       </> : <div className="q-kc">{[0, 1, 2, 3].map((i) => <div key={i} className="q-skel" style={{ height: 96 }} />)}</div>}
     </section>
@@ -519,7 +543,7 @@ export default function InicioV2() {
         ]} />
         <div className="q-i2 q-i2w">
           <Box><div className="q-chh"><div><b>{periodo === "hoy" || periodo === "ayer" ? "Visitas por hora" : "Visitas por día"}</b><small>Veces que abrieron tu carta{carta.actual.llamadas ? ` · ${carta.actual.llamadas} llamadas al garzón` : ""}</small></div></div><Serie pts={carta.serie.map((x) => ({ k: x.k, v: x.visitas }))} /></Box>
-          <Box title="Los platos más vistos">{carta.top.length ? <Top rows={carta.top.slice(0, 5).map((x) => [x.name, x.visitas] as [string, number])} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Sin visitas {P.corto}.</p>}</Box>
+          <Box title="Los platos más vistos" mas={{ href: "/panel/menu-digital/reportes" }}>{carta.top.length ? <Top rows={carta.top.slice(0, 5).map((x) => [x.name, x.visitas] as [string, number])} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Sin visitas {P.corto}.</p>}</Box>
         </div>
       </> : <div className="q-kc">{[0, 1, 2, 3].map((i) => <div key={i} className="q-skel" style={{ height: 96 }} />)}</div>}
     </section>
@@ -552,14 +576,14 @@ export default function InicioV2() {
       <div className="q-i2 q-i2w">
         <Box>
           <div className="q-chh"><div><b>Ventas por hora</b><small>{P.sub}, en miles de pesos<span className="q-dsk"> · pasa el mouse para comparar con {periodo === "semana" ? "la semana pasada" : `el ${P.cmp.toLowerCase()}`}</span></small></div>
-            <Btn onClick={() => (window.location.href = `/panel/analytics${P.rep ? `?periodo=${P.rep}` : ""}`)}>Ver reporte</Btn></div>
+            <Btn onClick={() => (window.location.href = repUrl("ventas"))}>Ver reporte</Btn></div>
           <div className={cargando ? "q-dim" : undefined}><HourChart today={today} last={last} dia={dia} nowH={periodo === "hoy" ? nowH : null} /></div>
         </Box>
         <div className="q-dk">{attBox}</div>
       </div>
       <div className={`q-i2${cargando ? " q-dim" : ""}`}>
-        <Box title="Ventas por canal">{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
-        <Box title={`Lo más vendido ${P.corto}`}>{top.length ? <Top rows={top} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
+        <Box title="Ventas por canal" mas={{ href: repUrl("ventas") }}>{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
+        <Box title={`Lo más vendido ${P.corto}`} mas={{ href: repUrl("platos") }}>{top.length ? <TopVentas rows={top} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
       </div>
       {wspBox}
       {cartaBox}
@@ -587,7 +611,7 @@ function PorSucursal({ filas, nombres, iconos, corto, vs, cargando, compacto }: 
   const fs = [...filas].sort((a, b) => b.ventas - a.ventas);
   const m = Math.max(1, ...fs.map((x) => x.ventas));
   return (
-    <Box title={`Ventas por sucursal ${corto}`} className={cargando ? "q-dim" : undefined}>
+    <Box title={`Ventas por sucursal ${corto}`} className={cargando ? "q-dim" : undefined} mas={{ href: "/panel/analytics?pestana=ventas" }}>
       <div className={`q-suc${compacto ? " q-succ" : ""}`}>
         {fs.map((x) => {
           const d = x.antes != null ? pct(x.ventas, x.antes) : null;
@@ -667,17 +691,28 @@ export function Styles() {
     .q-succ>div{grid-template-columns:minmax(0,1fr) auto;row-gap:7px;column-gap:12px}.q-succ .q-tr{grid-column:1/-1;grid-row:2;display:block!important}.q-succ .q-suc-v{grid-column:2;grid-row:1}
     .q-suc-v{text-align:right}.q-suc-v b{display:block;font-size:14px;font-variant-numeric:tabular-nums}.q-suc-v small{display:inline-block;max-width:140px;line-height:1.3;font-size:12px;font-weight:600;color:var(--ink3)}.q-suc-v .q-up{color:#16a34a}.q-suc-v .q-dn{color:#DC2626}
     .q-eb2{font-size:13px;font-weight:700;color:var(--ink2);margin:18px 2px 8px}
-    .q-cmts{padding:0 18px;display:flex;flex-direction:column;gap:10px}
+    .q-cmts{padding:8px 18px 0;display:flex;flex-direction:column;gap:10px}
     .q-cmt{padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:#FAFAF8}
     .q-cmt-h{display:flex;align-items:center;gap:8px;margin-bottom:4px}
     .q-cmt-n{font-weight:600;font-size:13px;color:var(--ink)}
     .q-cmt-s{font-size:13px;color:#FEAC01;letter-spacing:1px}
     .q-cmt-d{font-size:12px;color:var(--ink3);margin-left:auto}
     .q-cmt-t{margin:0;font-size:13.5px;color:var(--ink2);line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-    .q-dk .q-cmtb{display:flex;flex-direction:column}.q-dk .q-cmtb .q-cmt-all{margin-top:auto}
-    .q-cmt-all{display:flex;align-items:center;justify-content:center;gap:6px;margin:6px 0 0;padding:13px 18px;border-top:1px solid var(--pline);font-size:14px;font-weight:700;color:var(--amber-ink);text-decoration:none;border-radius:0 0 14px 14px;transition:background .15s}
-    .q-cmt-all:hover{background:var(--amber-tint2)}
-    .q-cmt-all svg{width:16px;height:16px;transition:transform .15s}.q-cmt-all:hover svg{transform:translateX(3px)}
+    .q-tv{padding:0 18px}
+    .q-tv-h,.q-tv-r{display:grid;grid-template-columns:minmax(0,1fr) 76px 96px;align-items:center;gap:10px}
+    .q-tv-r{grid-template-columns:24px minmax(0,1fr) 76px 96px;padding:9px 0;border-top:1px solid var(--pline)}
+    .q-tv-h{padding:0 0 8px;font-size:11.5px;font-weight:600;color:var(--ink3)}.q-tv-h>span{padding-left:34px}
+    .q-tv-h button{border:0;background:none;padding:2px 0;font:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;justify-self:end}
+    .q-tv-h button svg{width:12px;height:12px;opacity:0}.q-tv-h button:hover{color:#57534E}
+    .q-tv-h button.on{color:#57534E;font-weight:700}.q-tv-h button.on svg{opacity:1;color:#A86E00}
+    .q-tv-n{min-width:0;display:flex;flex-direction:column;gap:5px}.q-tv-n>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+    .q-tv-n i{display:block;height:3px;border-radius:3px;background:#F3F1EC;overflow:hidden}.q-tv-n i b{display:block;height:100%;border-radius:3px;background:#FEAC01;transition:width .25s}
+    .q-tv-c{text-align:right;font-size:13.5px;color:var(--ink3);font-variant-numeric:tabular-nums;white-space:nowrap}.q-tv-c.on{color:#57534E;font-weight:700}
+    .q-bxm{display:flex;flex-direction:column}.q-bxm>.q-bxf{margin-top:auto}
+    .q-bxm>:nth-last-child(2){margin-bottom:16px}
+    .q-bxf{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;padding:13px 18px;border-top:1px solid var(--pline);font-size:14px;font-weight:700;color:var(--amber-ink);text-decoration:none;border-radius:0 0 14px 14px;transition:background .15s}
+    .q-bxf:hover{background:var(--amber-tint2)}
+    .q-bxf svg{width:16px;height:16px;transition:transform .15s}.q-bxf:hover svg{transform:translateX(3px)}
     .q-lnk{display:grid;gap:8px;padding:0 18px 16px}.q-lnkr{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));padding:0}
     .q-lnk a{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);text-decoration:none}
     .q-lnk a span{flex:1;min-width:0}.q-lnk b{display:block;font-size:13.5px}.q-lnk small{display:block;font-size:12px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q-lnk svg{width:16px;height:16px;color:var(--ink3);flex:none}

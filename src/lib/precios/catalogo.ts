@@ -88,7 +88,7 @@ export const PAGOS_UNICOS: [n: string, v: string][] = [
 
 export type Seleccion = { planes: Partial<Record<ProductoId, string | null>>; modulos: string[]; anual: boolean };
 export type Cuenta = {
-  lineas: { k: ProductoId; n: string; s: string; p: number }[];
+  lineas: { k: ProductoId; n: string; s: string; inc: string[]; p: number }[];
   mods: Modulo[]; sumP: number; sumE: number; n: number; pct: number; desc: number;
   mes: number; anu: number; total: number; yr: number; yrB: number; ahorro: number; ref: number; incluidos: Set<string>;
   /** Descuento especial del local (lo pone el superadmin con nombre), ya aplicado en `mes`. */
@@ -109,7 +109,7 @@ export function calcular(sel: Seleccion, promo?: Promo | null): Cuenta {
     const pl = pr.planes.find((x) => x.id === id); if (!pl) return;
     pl.inc.forEach((i) => incluidos.add(i));
     sumP += pl.p; if (pl.p > 0) n++; refT += pl.ref || pl.p;
-    lineas.push({ k: pr.k, n: pr.n === pl.n ? pr.n : `${pr.n} · ${pl.n}`, s: pl.inc.length ? "Incluye " + pl.inc.map((i) => modulo(i)!.n).join(", ") : "", p: pl.p });
+    lineas.push({ k: pr.k, n: pr.n === pl.n ? pr.n : `${pr.n} · ${pl.n}`, s: pl.inc.length ? "Incluye " + pl.inc.map((i) => modulo(i)!.n).join(", ") : "", inc: pl.inc.map((i) => modulo(i)!.n), p: pl.p });
   });
   const pct = dctoCombo(n);
   const desc = Math.round((sumP * pct) / 100);
