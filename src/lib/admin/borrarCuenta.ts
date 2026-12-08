@@ -1,11 +1,16 @@
-import type { Prisma } from "@prisma/client";
 
 /**
  * Borra por completo una cuenta: sus locales con todos sus datos y el dueño.
  * Se llama dentro de una transacción con `SET LOCAL session_replication_role = replica`
  * (sin revisar FK), igual que siempre lo hizo /api/admin/lead/[id]/nuke.
  */
-export async function borrarCuentaTx(tx: Prisma.TransactionClient, oid: string) {
+/** Lo mínimo que se usa de la transacción (el cliente de Prisma del proyecto tiene extensiones). */
+type Tx = {
+  restaurant: { findMany: (a: { where: { ownerId: string }; select: { id: true } }) => Promise<{ id: string }[]> };
+  $executeRawUnsafe: (sql: string) => Promise<number>;
+};
+
+export async function borrarCuentaTx(tx: Tx, oid: string) {
   const restaurants = await tx.restaurant.findMany({ where: { ownerId: oid }, select: { id: true } });
   for (const r of restaurants) {
     const rid = r.id;
