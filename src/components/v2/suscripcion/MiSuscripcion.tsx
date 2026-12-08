@@ -271,7 +271,8 @@ function UnaSucursal() {
         <div><span>{sel.anual ? "Equivale al mes (neto)" : "Total neto al mes"}</span><b>{fmt(cuentaSel.total)}</b></div>
         <div className="t"><span>{sel.anual ? "Total del año con IVA" : "Total al mes con IVA"}</span><b>{fmt((sel.anual ? cuentaSel.total * 12 : cuentaSel.total) * 1.19)}</b></div>
       </div>
-      <div className="q-hoy"><span>Hoy pagas</span><b>{fmt(hoy.monto)}</b><small>{hoy.nota}</small></div>
+      {/* Solo si hoy se paga algo distinto del total; $0 o el mismo monto es ruido. */}
+      {hoy.monto > 0 && Math.abs(hoy.monto - Math.round((sel.anual ? cuentaSel.total * 12 : cuentaSel.total) * 1.19)) > 1 && <div className="q-hoy"><span>Hoy pagas</span><b>{fmt(hoy.monto)}</b><small>{hoy.nota}</small></div>}
       <p className="qd-nota" style={{ display: "flex", alignItems: "center", gap: 6 }}><Lock style={{ width: 13, height: 13 }} />Pago con Webpay: tus datos de tarjeta nunca pasan por QuieroComer.</p>
     </DetModal>
   );

@@ -123,7 +123,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
             <div className="cv"><span className="cl"><b>{sel.anual ? "Total con IVA · pago anual" : "Total con IVA · al mes"}</b><small>{sel.anual ? `Incluye ${$((c.total * 12 + c.yr) * IVA)} de IVA` : `Incluye ${$(c.total * IVA)} de IVA (19%)`}</small></span>
               <span className="cm">{$((sel.anual ? c.total * 12 + c.yr : c.total) * (1 + IVA))}</span></div>
             {c.yr > 0 && !sel.anual && <div className="yr"><span>Dominio .cl · una vez al año, con IVA</span><b>{$(c.yr * (1 + IVA))}</b></div>}
-            {(dirty || sel.anual) && (Math.abs(hoy.monto - Math.round((sel.anual ? c.total * 12 + c.yr : c.total) * (1 + IVA))) <= 1
+            {(dirty || sel.anual) && hoy.monto > 0 && (Math.abs(hoy.monto - Math.round((sel.anual ? c.total * 12 + c.yr : c.total) * (1 + IVA))) <= 1
               // Si hoy se paga lo mismo que el total, no se repite el monto: solo se aclara qué cubre.
               ? <div className="vp-hoyn">Hoy pagas este total · {hoy.nota}</div>
               : <div className="hoy"><span>Hoy pagas<small>{hoy.nota}</small></span><b>{$(hoy.monto)}</b></div>)}
