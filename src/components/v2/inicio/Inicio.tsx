@@ -17,7 +17,7 @@ type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; 
 // Se marca la primera vez que Inicio termina de cargar en esta pestaña.
 let inicioYaCargo = false;
 
-type Comentario = { id: string; name: string | null; comment: string; avg: number | null; at: string };
+type Comentario = { id: string; name: string | null; comment: string; avg: number | null; at: string; suc?: string };
 type Ini = { atencion: { stockBajo: number; resenasMalas: number; pruebaDias: number | null; pagoPendiente: boolean }; pasos: { datos: boolean; productos: boolean; horarios: boolean; pedidoPrueba: boolean }; conVentas: boolean; slug: string | null; dominio?: string | null; comentarios?: Comentario[] };
 
 const TZ = "America/Santiago";
@@ -208,8 +208,11 @@ export default function InicioV2() {
         const s = (k: "stockBajo" | "resenasMalas") => ok.reduce((n, d) => n + (d.atencion?.[k] || 0), 0);
         // El plan es de la cuenta: basta con el primero que lo informe.
         const pd = ok.map((d) => d.atencion?.pruebaDias).filter((x): x is number => typeof x === "number");
+        // Últimos comentarios de todas las sucursales juntos, del más nuevo al más viejo, con el nombre de la sucursal.
+        const comentarios = ds.flatMap((d, i) => (d && !d.error && Array.isArray(d.comentarios) ? (d.comentarios as Comentario[]).map((c) => ({ ...c, suc: ids[i] })) : []))
+          .sort((x, y) => +new Date(y.at) - +new Date(x.at)).slice(0, 5);
         setIni({ atencion: { stockBajo: s("stockBajo"), resenasMalas: s("resenasMalas"), pruebaDias: pd.length ? Math.min(...pd) : null, pagoPendiente: ok.some((d) => d.atencion?.pagoPendiente) },
-          pasos: { datos: true, productos: true, horarios: true, pedidoPrueba: true }, conVentas: true, slug: null });
+          pasos: { datos: true, productos: true, horarios: true, pedidoPrueba: true }, conVentas: true, slug: null, comentarios });
       });
       return;
     }
@@ -348,26 +351,33 @@ export default function InicioV2() {
     : { ventas: "Ventas de hoy", corto: "hoy", vs: `el ${fecha.dia} pasado a esta hora`, cmp: `${cap(fecha.dia) || "Mismo día"} pasado`, sub: "Hoy", rep: "hoy", pas: "del día pasado" };
   const dia = P.cmp;
   const sinVentasHoy = periodo === "hoy" && !hoy.ordersCount;
-  const a = ini.atencion;
-  // «Requiere tu atención»: solo insumos al mínimo, reseñas malas sin ver y el plan (lo del POS se ve en el POS).
-  const att: [string, string, string, string][] = [
-    ...(a.pagoPendiente ? [["#DC2626", "Hay un pago pendiente de tu plan", "/panel/suscripcion", "Pagar"] as [string, string, string, string]] : []),
-    ...(a.pruebaDias != null ? [["#FEAC01", a.pruebaDias <= 0 ? "Tu prueba gratis termina hoy" : `Tu prueba gratis termina en ${a.pruebaDias} ${a.pruebaDias === 1 ? "día" : "días"}`, "/panel/suscripcion", "Ver planes"] as [string, string, string, string]] : []),
-    ...(a.resenasMalas ? [["#DC2626", `${a.resenasMalas} ${a.resenasMalas === 1 ? "reseña mala sin ver" : "reseñas malas sin ver"}`, "/panel/clientes/satisfaccion-y-resenas", "Ver"] as [string, string, string, string]] : []),
-    ...(a.stockBajo && rest?.bodegaEnabled ? [["#DC2626", `${a.stockBajo} ${a.stockBajo === 1 ? "insumo llegó" : "insumos llegaron"} al mínimo`, "/panel/bodega/por-comprar", "Ver"] as [string, string, string, string]] : []),
-  ];
   const faltan = Object.values(ini.pasos).filter((v) => !v).length;
   const canales = [...(hoy.channels || []).filter((c) => c.sales > 0).reduce((m, c) => { const k = CANAL[c.name] || c.name; m.set(k, (m.get(k) || 0) + c.sales); return m; }, new Map<string, number>())]
     .sort((x, y) => y[1] - x[1]);
   const top = (hoy.products || []).slice(0, 5).map((p) => [p.name, p.qty] as [string, number]);
   // Con varias sucursales (vista «Todas»), al lado del gráfico van las ventas por sucursal;
   // con una sola, lo que requiere atención.
-  const attBox = porSuc ? <PorSucursal filas={porSuc} nombres={nombres} iconos={iconos} corto={P.corto} vs={P.cmp} cargando={cargando} compacto /> : (
-    <Box title="Requiere tu atención" className="q-att">
-      {att.length ? att.map(([c, t, href, b]) => <div key={t} className="q-ar"><i style={{ background: c }} /><span>{t}</span><a className="q-btn q-ghost q-sm" href={href}>{b}</a></div>)
-        : <div className="q-ar"><i style={{ background: "#16a34a" }} /><span>Todo en orden por ahora</span></div>}
+  // Últimos comentarios de las encuestas (dueño, dic 2026: reemplaza a «Requiere tu atención»).
+  // Con una sucursal va al lado del gráfico; en «Todas» ahí van las ventas por sucursal y los comentarios abajo.
+  const cmts = ini.comentarios || [];
+  const cmtBox = (
+    <Box title="Últimos comentarios" className="q-cmtb">
+      {cmts.length ? <div className="q-cmts">
+        {cmts.map((c) => (
+          <div key={c.id} className="q-cmt">
+            <div className="q-cmt-h">
+              <span className="q-cmt-n">{c.name || "Anónimo"}</span>
+              {c.avg != null && <span className="q-cmt-s">{"★".repeat(Math.round(c.avg))}{"☆".repeat(5 - Math.round(c.avg))}</span>}
+              <span className="q-cmt-d">{c.suc && nombres[c.suc] ? `${nombres[c.suc]} · ` : ""}{new Date(c.at).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</span>
+            </div>
+            <p className="q-cmt-t">{c.comment}</p>
+          </div>
+        ))}
+      </div> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Aún no hay comentarios de tus clientes. Llegan cuando responden la encuesta después de su pedido.</p>}
+      <a className="q-cmt-all" href="/panel/clientes/satisfaccion-y-resenas">Ver todas las valoraciones <ArrowRight /></a>
     </Box>
   );
+  const attBox = porSuc ? <PorSucursal filas={porSuc} nombres={nombres} iconos={iconos} corto={P.corto} vs={P.cmp} cargando={cargando} compacto /> : cmtBox;
 
   return (
     <div className="q"><V2Styles /><Styles />
@@ -403,23 +413,7 @@ export default function InicioV2() {
         <Box title="Ventas por canal">{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
         <Box title={`Lo más vendido ${P.corto}`}>{top.length ? <Top rows={top} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
       </div>
-      {ini.comentarios && ini.comentarios.length > 0 && (
-        <Box title="Últimos comentarios">
-          <div className="q-cmts">
-            {ini.comentarios.map((c) => (
-              <div key={c.id} className="q-cmt">
-                <div className="q-cmt-h">
-                  <span className="q-cmt-n">{c.name || "Anónimo"}</span>
-                  {c.avg != null && <span className="q-cmt-s">{"★".repeat(Math.round(c.avg))}{"☆".repeat(5 - Math.round(c.avg))}</span>}
-                  <span className="q-cmt-d">{new Date(c.at).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</span>
-                </div>
-                <p className="q-cmt-t">{c.comment}</p>
-              </div>
-            ))}
-          </div>
-          <a className="q-cmt-all" href="/panel/clientes/satisfaccion-y-resenas">Ver todas las valoraciones <ArrowRight /></a>
-        </Box>
-      )}
+      {porSuc && cmtBox}
       {links.length > 0 && <><div className="q-eb2">Tus links</div>
         <div className="q-lnk q-lnkr">{links.map(([n, u]) => <a key={n} href={`https://${u}`} target="_blank" rel="noopener noreferrer"><span><b>{n}</b><small>{u}</small></span><ExternalLink /></a>)}</div></>}
     </div>
@@ -498,7 +492,8 @@ export function Styles() {
     .q-cmt-n{font-weight:600;font-size:13px;color:var(--ink)}
     .q-cmt-s{font-size:13px;color:#FEAC01;letter-spacing:1px}
     .q-cmt-d{font-size:12px;color:var(--ink3);margin-left:auto}
-    .q-cmt-t{margin:0;font-size:13.5px;color:var(--ink2);line-height:1.45}
+    .q-cmt-t{margin:0;font-size:13.5px;color:var(--ink2);line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+    .q-dk .q-cmtb{display:flex;flex-direction:column}.q-dk .q-cmtb .q-cmt-all{margin-top:auto}
     .q-cmt-all{display:flex;align-items:center;justify-content:center;gap:6px;margin:6px 0 0;padding:13px 18px;border-top:1px solid var(--pline);font-size:14px;font-weight:700;color:var(--amber-ink);text-decoration:none;border-radius:0 0 14px 14px;transition:background .15s}
     .q-cmt-all:hover{background:var(--amber-tint2)}
     .q-cmt-all svg{width:16px;height:16px;transition:transform .15s}.q-cmt-all:hover svg{transform:translateX(3px)}
