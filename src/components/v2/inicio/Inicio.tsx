@@ -11,7 +11,7 @@ import { ValoracionFila, VfStyles } from "@/components/v2/clientes/crm";
 import { abrirRecorrido } from "@/components/v2/Recorrido";
 import AddressPicker from "@/components/admin/AddressPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight, ArrowDown, ArrowUpDown, QrCode } from "lucide-react";
+import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight, ArrowDown, ArrowUpDown, QrCode, Gift } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
@@ -37,6 +37,36 @@ const PERIODOS: [Periodo, string][] = [["hoy", "Hoy"], ["ayer", "Ayer"], ["seman
 const pct = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
 const VACIO: Rep = { productSales: 0, ordersCount: 0, hourly: [], channels: [], products: [] };
 const INI_VACIO: Ini = { atencion: { stockBajo: 0, resenasMalas: 0, pruebaDias: null, pagoPendiente: false }, pasos: { datos: false, productos: false, horarios: false, pedidoPrueba: false }, conVentas: true, slug: null };
+
+/** WhatsApp y carta de varias sucursales («Todas»): se suman los números, las series por hora o día y los tops. */
+function sumarTop<T extends { name: string }>(ls: T[][], k: keyof T): T[] {
+  const m = new Map<string, T>();
+  for (const l of ls) for (const x of l) { const y = m.get(x.name); if (y) (y[k] as unknown as number) += Number(x[k]) || 0; else m.set(x.name, { ...x }); }
+  return [...m.values()].sort((a, b) => Number(b[k]) - Number(a[k]));
+}
+function sumarSerie<T extends { k: string }>(ls: T[][], v: keyof T): T[] {
+  const m = new Map<string, T>();
+  for (const l of ls) for (const x of l) { const y = m.get(x.k); if (y) (y[v] as unknown as number) += Number(x[v]) || 0; else m.set(x.k, { ...x }); }
+  return [...m.values()].sort((a, b) => a.k.localeCompare(b.k, "es", { numeric: true }));
+}
+function sumarWsp(ws: Wsp[]): Wsp | null {
+  if (!ws.length) return null;
+  if (ws.length === 1) return ws[0];
+  const s = (f: (w: Wsp) => { pedidos: number; monto: number } | null) => { const xs = ws.map(f).filter(Boolean) as { pedidos: number; monto: number }[]; if (!xs.length) return null; const pedidos = xs.reduce((n, x) => n + x.pedidos, 0), monto = xs.reduce((n, x) => n + x.monto, 0); return { pedidos, monto, ticket: pedidos ? Math.round(monto / pedidos) : 0 }; };
+  return { actual: s((w) => w.actual)!, comparar: s((w) => w.comparar), serie: sumarSerie(ws.map((w) => w.serie), "n"), top: sumarTop(ws.map((w) => w.top), "qty") };
+}
+function sumarCarta(cs: Carta[]): Carta | null {
+  if (!cs.length) return null;
+  if (cs.length === 1) return cs[0];
+  const s = (xs: CartaK[]): CartaK => {
+    const visitas = xs.reduce((n, x) => n + x.visitas, 0);
+    return { visitas, visitantes: xs.reduce((n, x) => n + x.visitantes, 0), volvieron: xs.reduce((n, x) => n + x.volvieron, 0),
+      platosPorVisita: visitas ? xs.reduce((n, x) => n + (x.platosPorVisita || 0) * x.visitas, 0) / visitas : 0 };
+  };
+  const comp = cs.map((c) => c.comparar).filter(Boolean) as CartaK[];
+  return { actual: { ...s(cs.map((c) => c.actual)), llamadas: cs.reduce((n, c) => n + (c.actual.llamadas || 0), 0) }, comparar: comp.length ? s(comp) : null,
+    serie: sumarSerie(cs.map((c) => c.serie), "visitas"), top: sumarTop(cs.map((c) => c.top), "visitas") };
+}
 
 /** Suma los reportes de varias sucursales (vista «Todas»), como el POS en «todas». */
 function sumar(reps: Rep[]): Rep {
@@ -67,6 +97,7 @@ function sumar(reps: Rep[]): Rep {
 type Suc = { id: string; ventas: number; pedidos: number; antes: number | null };
 // Bloques por canal (dic 2026): pedidos por WhatsApp (/api/panel/inicio/whatsapp) y carta digital
 // (/api/panel/menu-digital/reportes?que=resumen). Solo lectura.
+type Loy = { activo: boolean; miembros: number; nuevos: number; sellos: number; canjes: number; locales: number };
 type Wsp = { actual: { pedidos: number; monto: number; ticket: number }; comparar: { pedidos: number; monto: number; ticket: number } | null; serie: { k: string; n: number }[]; top: { name: string; qty: number }[] };
 type CartaK = { visitantes: number; visitas: number; platosPorVisita: number; volvieron: number };
 type Carta = { actual: CartaK & { llamadas: number }; comparar: CartaK | null; serie: { k: string; visitas: number }[]; top: { name: string; visitas: number }[] };
@@ -356,7 +387,9 @@ export default function InicioV2() {
         const comentarios = ds.flatMap((d, i) => (d && !d.error && Array.isArray(d.comentarios) ? (d.comentarios as Comentario[]).map((c) => ({ ...c, suc: ids[i] })) : []))
           .sort((x, y) => +new Date(y.at) - +new Date(x.at)).slice(0, 5);
         setIni({ atencion: { stockBajo: s("stockBajo"), resenasMalas: s("resenasMalas"), pruebaDias: pd.length ? Math.min(...pd) : null, pagoPendiente: ok.some((d) => d.atencion?.pagoPendiente) },
-          pasos: { datos: true, productos: true, horarios: true, pedidoPrueba: true }, conVentas: true, slug: null, comentarios });
+          pasos: { datos: true, productos: true, horarios: true, pedidoPrueba: true }, conVentas: true, slug: null, comentarios,
+          // Bloques de canal en «Todas»: se muestran si alguna sucursal los usa (carta QR, WhatsApp).
+          bloques: { ventas: true, whatsapp: ok.some((d) => d.bloques?.whatsapp), carta: ok.some((d) => d.bloques?.carta) } });
       });
       return;
     }
@@ -405,22 +438,47 @@ export default function InicioV2() {
     return () => { vivo = false; };
   }, [clave, periodo]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Bloques de WhatsApp y carta (solo con un local elegido; en «Todas» se queda el resumen de ventas).
+  // Bloques de WhatsApp, carta y loyalty. En «Todas» se suman las sucursales (dueño, dic 2026: Hand Roll en «Todas»
+  // no veía su carta QR ni su loyalty).
   const [wsp, setWsp] = useState<Wsp | null>(null);
   const [carta, setCarta] = useState<Carta | null>(null);
-  const bWsp = !ids && !!ini?.bloques?.whatsapp, bCarta = !ids && !!ini?.bloques?.carta;
+  const [loy, setLoy] = useState<{ a: Loy; c: Loy | null } | null>(null);
+  const bWsp = !!ini?.bloques?.whatsapp, bCarta = !!ini?.bloques?.carta;
   useEffect(() => {
     if (!rid || (!bWsp && !bCarta)) { setWsp(null); setCarta(null); return; }
     let vivo = true;
     const { from, to, cf, ct } = rangoDe(periodo);
-    const q = `restaurantId=${rid}&from=${from}&to=${to}${cf && ct ? `&cfrom=${cf}&cto=${ct}` : ""}`;
-    const j = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    Promise.all([bWsp ? j(`/api/panel/inicio/whatsapp?${q}`) : null, bCarta ? j(`/api/panel/menu-digital/reportes?que=resumen&${q}`) : null]).then(([w, c]) => {
+    const lista = ids || [rid];
+    const q = (id: string) => `restaurantId=${id}&from=${from}&to=${to}${cf && ct ? `&cfrom=${cf}&cto=${ct}` : ""}`;
+    const j = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null)).then((d) => (d && !d.error ? d : null)).catch(() => null);
+    Promise.all([
+      bWsp ? Promise.all(lista.map((id) => j(`/api/panel/inicio/whatsapp?${q(id)}`))) : null,
+      bCarta ? Promise.all(lista.map((id) => j(`/api/panel/menu-digital/reportes?que=resumen&${q(id)}`))) : null,
+    ]).then(([ws, cs]) => {
       if (!vivo) return;
-      setWsp(w && !w.error ? w : null); setCarta(c && !c.error ? c : null);
+      setWsp(ws ? sumarWsp(ws.filter(Boolean) as Wsp[]) : null); setCarta(cs ? sumarCarta(cs.filter(Boolean) as Carta[]) : null);
     });
     return () => { vivo = false; };
   }, [clave, periodo, bWsp, bCarta]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!rid) { setLoy(null); return; }
+    let vivo = true;
+    const { from, to, cf, ct } = rangoDe(periodo);
+    const lista = ids || [rid];
+    const j = (id: string, f: string, t: string) => fetch(`/api/panel/reportes-v2/modulos?que=loyalty&ligero=1&restaurantId=${id}&from=${f}&to=${t}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const sumaL = (ds: (Record<string, number | boolean> | null)[]): Loy | null => {
+      const on = ds.filter((d) => d && d.activo) as Record<string, number>[];
+      if (!on.length) return null;
+      const s = (k: string) => on.reduce((n, d) => n + (Number(d[k]) || 0), 0);
+      return { activo: true, miembros: s("miembros"), nuevos: s("nuevos"), sellos: s("sellos"), canjes: s("canjes"), locales: on.length };
+    };
+    Promise.all([Promise.all(lista.map((id) => j(id, from, to))), cf && ct ? Promise.all(lista.map((id) => j(id, cf, ct))) : null]).then(([a, c]) => {
+      if (!vivo) return;
+      const la = sumaL(a);
+      setLoy(la ? { a: la, c: c ? sumaL(c) : null } : null);
+    });
+    return () => { vivo = false; };
+  }, [clave, periodo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const listo = !!(ini && hoy);
   useEffect(() => { if (listo) inicioYaCargo = true; }, [listo]);
@@ -565,6 +623,17 @@ export default function InicioV2() {
       </> : <div className="q-kc">{[0, 1, 2, 3].map((i) => <div key={i} className="q-skel" style={{ height: 96 }} />)}</div>}
     </section>
   );
+  const loyBox = loy && (
+    <section className="q-blq">
+      <div className="q-blh"><span className="q-bli"><Gift /></span><h2>Tu programa de fidelidad</h2><small>{pCorto}{ids && loy.a.locales > 1 ? ` · ${loy.a.locales} sucursales` : ""}</small></div>
+      <Kpis items={[
+        { label: "Miembros", value: loy.a.miembros.toLocaleString("es-CL"), d: <em className="q-kd">en total, inscritos en tu tarjeta</em>, c: "#0D9488" },
+        { label: "Nuevos miembros", value: loy.a.nuevos.toLocaleString("es-CL"), d: dlt(loy.a.nuevos, loy.c?.nuevos), c: "#FEAC01" },
+        { label: "Sellos dados", value: loy.a.sellos.toLocaleString("es-CL"), d: dlt(loy.a.sellos, loy.c?.sellos), c: "#3b82f6" },
+        { label: "Premios canjeados", value: loy.a.canjes.toLocaleString("es-CL"), d: dlt(loy.a.canjes, loy.c?.canjes), c: "#8b5cf6" },
+      ]} />
+    </section>
+  );
   const attBox = porSuc ? <PorSucursal filas={porSuc} nombres={nombres} iconos={iconos} corto={P.corto} vs={P.cmp} cargando={cargando} compacto /> : cmtBox;
 
   return (
@@ -606,9 +675,11 @@ export default function InicioV2() {
       </div>
       {wspBox}
       {cartaBox}
+      {loyBox}
       </> : <>
       {wspBox}
       {cartaBox}
+      {loyBox}
       {!porSuc && <div className="q-i2">{cmtBox}<div /></div>}
       </>}
       {porSuc && cmtBox}

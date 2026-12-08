@@ -137,9 +137,19 @@ async function tienda(ids: string[], start: Date, end: Date, from: string, to: s
 }
 
 /** Loyalty: miembros, sellos y canjes del período, y cuánto gasta un miembro vs un cliente que no es miembro. */
-async function loyalty(restaurantId: string, start: Date, end: Date, from: string, to: string) {
+async function loyalty(restaurantId: string, start: Date, end: Date, from: string, to: string, ligero = false) {
   const program = await prisma.loyaltyProgram.findUnique({ where: { restaurantId }, select: { active: true, stampGoal: true } });
   if (!program) return { activo: false };
+  if (ligero) {
+    // Inicio (dueño, dic 2026): solo los números, sin cruzar ventas de miembros y no miembros.
+    const [miembros, nuevos, sellos, canjes] = await Promise.all([
+      prisma.loyaltyMember.count({ where: { restaurantId, revoked: false } }),
+      prisma.loyaltyMember.count({ where: { restaurantId, revoked: false, enrolledAt: { gte: start, lte: end } } }),
+      prisma.loyaltyTransaction.aggregate({ where: { member: { restaurantId }, type: "STAMP_ADD", createdAt: { gte: start, lte: end } }, _sum: { amount: true } }),
+      prisma.loyaltyTransaction.count({ where: { member: { restaurantId }, type: "REWARD_REDEEM", createdAt: { gte: start, lte: end } } }),
+    ]);
+    return { activo: program.active, meta: program.stampGoal, miembros, nuevos, sellos: sellos._sum.amount || 0, canjes };
+  }
   const [miembros, nuevos, sellos, canjes, members, ventas] = await Promise.all([
     prisma.loyaltyMember.count({ where: { restaurantId, revoked: false } }),
     prisma.loyaltyMember.count({ where: { restaurantId, revoked: false, enrolledAt: { gte: start, lte: end } } }),
@@ -180,7 +190,7 @@ export async function GET(req: NextRequest) {
     }
     if (que === "menu") return NextResponse.json(await menu(ids, start, end));
     if (que === "tienda") return NextResponse.json(await tienda(ids, start, end, from, to));
-    if (que === "loyalty") return NextResponse.json(await loyalty(restaurantId, start, end, from, to));
+    if (que === "loyalty") return NextResponse.json(await loyalty(restaurantId, start, end, from, to, sp.get("ligero") === "1"));
     return NextResponse.json({ error: "Falta «que»" }, { status: 400 });
   } catch (e) {
     console.error("[reportes-v2/modulos]", e);
