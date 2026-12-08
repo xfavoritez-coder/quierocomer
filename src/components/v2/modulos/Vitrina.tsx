@@ -151,7 +151,7 @@ function sugerirPlan(m: ModDef, sub: SubData | null): Sugerencia | null {
     const cur = pr.planes.find((x) => x.id === sel.planes[pr.k]); if (!cur || cur.inc.includes(mid)) continue;
     const up = pr.planes.filter((x) => x.p > cur.p && x.inc.includes(mid)).sort((a, b) => a.p - b.p)[0]; if (!up) continue;
     const delta = up.p - cur.p;
-    if (delta > mod.p * 2) continue;
+    if (delta > mod.p * 2.5) continue; // sugerir solo si subir de plan no cuesta mucho más que el módulo solo
     const extras = [
       ...up.inc.filter((i) => i !== mid && !cur.inc.includes(i) && !sel.modulos.includes(i)).map((i) => modulo(i)?.n || ""),
       ...up.f.filter((f) => !/^todo lo de/i.test(f)),
