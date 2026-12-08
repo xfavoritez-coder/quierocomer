@@ -492,13 +492,13 @@ export default function InicioV2() {
   const [wsp, setWsp] = useState<Wsp | null>(null);
   const [carta, setCarta] = useState<Carta | null>(null);
   const [loy, setLoy] = useState<{ a: Loy; c: Loy | null } | null>(null);
-  // Tiempo de entrega (dic 2026): solo una sucursal y solo con repartidores propios o Delifast (lo decide la API).
+  // Tiempo de entrega (dic 2026): una o varias sucursales, solo con repartidores propios o Delifast (lo decide la API).
   const [tiempo, setTiempo] = useState<{ mostrar: boolean; pedidos?: number; promedio?: number | null; prometido?: number | null; pctATiempo?: number | null } | null>(null);
   useEffect(() => {
-    if (!rid || ids) { setTiempo(null); return; }
+    if (!rid && !ids) { setTiempo(null); return; }
     let vivo = true;
     const { from, to } = rangoDe(periodo);
-    fetch(`/api/panel/inicio/tiempo?restaurantId=${rid}&from=${from}&to=${to}`).then((x) => (x.ok ? x.json() : null)).catch(() => null)
+    fetch(`/api/panel/inicio/tiempo?${ids ? `ids=${idsKey}` : `restaurantId=${rid}`}&from=${from}&to=${to}`).then((x) => (x.ok ? x.json() : null)).catch(() => null)
       .then((d) => { if (vivo) setTiempo(d && !d.error ? d : null); });
     return () => { vivo = false; };
   }, [clave, periodo]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -698,7 +698,7 @@ export default function InicioV2() {
   return (
     <div className="q"><V2Styles /><Styles />
       <h1 className="q-h1">{saludo}{nombre ? `, ${nombre}` : ""}</h1>
-      <div className="q-leadr"><p className="q-lead">{fecha.larga}</p>{conVentas && <a className="q-per-r q-per-rm" href={repUrl("resumen")}>Ver reporte completo <ArrowRight /></a>}</div>
+      <p className="q-lead">{fecha.larga}</p>
       {/* Los primeros pasos son solo para cuentas nuevas (dueño, dic 2026): a los locales que ya trabajan no se les muestran. */}
       <div className="q-per">
         <div className="q-segp" role="tablist" aria-label="Período">
@@ -713,15 +713,15 @@ export default function InicioV2() {
         { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} cmp={ant ? fmt(ant.productSales) : undefined} sd={P.pas} />, c: "#16a34a" },
         { label: "Pedidos", value: hoy.ordersCount, d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} vs={P.vs} cmp={`${ant.ordersCount} ${ant.ordersCount === 1 ? "pedido" : "pedidos"}`} /> : <Delta v={null} sd={P.pas} />, c: "#FEAC01" },
         { label: "Ticket promedio", value: fmt(tk), d: <Delta v={ant ? pct(tk, tkA) : null} vs={P.vs} cmp={ant ? fmt(tkA) : undefined} sd={P.pas} />, c: "#3b82f6" },
-        // Descuentos dados (cupones y promos). Las propinas van en Reportes › Mesas. Sin comparación (dueño, dic 2026:
+        // Total descuentos (cupones y promos). Las propinas van en Reportes › Mesas. Sin comparación (dueño, dic 2026:
         // no es un valor para comparar). Debajo, dónde se dieron y a cuántos: personas, mesas o pedidos.
-        { label: "Descuentos dados", value: fmt(hoy.discountTotal || 0), c: "#8b5cf6",
+        { label: "Total descuentos", value: fmt(hoy.discountTotal || 0), c: "#8b5cf6",
           d: (hoy.discountsBy || []).length > 0 ? <span className="q-kx">{(hoy.discountsBy || []).slice(0, 4).map((d) => (
             <span key={d.name} className="q-kxl"><span>{d.name} · {d.n.toLocaleString("es-CL")} {unidadDesc(d.name, d.n)}</span><b>{fmt(d.monto)}</b></span>
           ))}</span> : <span className="q-kx">Sin descuentos en este período</span> },
         // Tiempo total de entrega: desde que entra el pedido hasta que se marca entregado (solo delivery).
         ...(tiempo?.mostrar ? [{ label: "Tiempo de entrega", value: tiempo.promedio ? `${tiempo.promedio} min` : "—", c: "#0E9384",
-          d: <span className="q-kx">{tiempo.pedidos ? <>De que entra a que se entrega · {tiempo.pedidos} {tiempo.pedidos === 1 ? "delivery" : "deliveries"}{tiempo.prometido ? <> · prometido {tiempo.prometido} min{tiempo.pctATiempo != null ? <> · <b className="q-kxb">{tiempo.pctATiempo}% a tiempo</b></> : null}</> : null}</> : "Sin deliveries entregados en este período"}</span> }] : []),
+          d: <span className="q-kx">{tiempo.pedidos ? <>Desde que entra hasta que se entrega · {tiempo.pedidos} {tiempo.pedidos === 1 ? "reparto" : "repartos"}</> : "Sin repartos entregados en este período"}</span> }] : []),
       ]} />
       </div>
       {porSuc && <div className="q-mo">{attBox}</div>}
@@ -893,8 +893,7 @@ export function Styles() {
     .q-per-n{font-size:13px;color:var(--ink3)}.q-per-n button{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--amber-ink);cursor:pointer}
     .q .q-per-r{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--amber-ink);text-decoration:none;white-space:nowrap}.q-per-r svg{width:15px;height:15px}
     .q-dim{opacity:.5;transition:opacity .15s}
-    @media(max-width:700px){.q-per{gap:8px}.q-segp{width:100%}.q-segp button{flex:1}.q-per-rd{display:none!important}.q .q-leadr .q-per-rm{display:inline-flex}}
-    .q-leadr{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.q-leadr .q-lead{margin-bottom:0}.q .q-per-rm{display:none;margin-left:auto}
+    @media(max-width:700px){.q-per{gap:8px}.q-segp{width:100%}.q-segp button{flex:1}.q-per-rd{display:none!important}}
     .q .q-fal{border:0;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:4px;margin-top:10px;padding:7px 12px;border-radius:999px;background:var(--amber-tint);color:#8A5A00;font-size:13px;font-weight:600;text-decoration:none}.q .q-fal svg{width:15px;height:15px;transition:transform .15s}
     .q-mo{display:none}.q-dk{display:block}.q-dk .q-box{height:100%}
     .q-wel{display:flex;align-items:center;gap:18px;margin-bottom:14px}.q-wel h1{font-size:26px;font-weight:700;margin:6px 0 2px;letter-spacing:-.02em}

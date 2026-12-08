@@ -143,7 +143,7 @@ function TiempoEntrega({ t, ir }: { t: Tiempo; ir: () => void }) {
   return (
     <div className="q-box rs-b rs-te">
       <div className="rs-bt"><b><Bike />Tiempo de entrega</b><button className="rs-ver" onClick={ir}>Tiempos <ArrowRight /></button></div>
-      {!t.pedidos ? <p className="rs-vac">Sin deliveries entregados en este período. Se mide desde que entra el pedido hasta que se marca entregado.</p> : (
+      {!t.pedidos ? <p className="rs-vac">Sin repartos entregados en este período. Se mide desde que entra el pedido hasta que se marca entregado.</p> : (
         <div className="rs-te-g">
           <div className="rs-te-big"><small>Promedio, de que entra a que se entrega</small><b>{t.promedio} <span>min</span></b>
             {dif != null && <em style={{ color: dif > 0 ? "#DC2626" : "#0E9384" }}>{dif > 0 ? `${dif} min sobre lo prometido` : dif < 0 ? `${-dif} min bajo lo prometido` : "justo lo prometido"}</em>}</div>
@@ -161,8 +161,8 @@ export function ResumenTab({ c }: { c: Ctx }) {
   const { data, error } = useReporte(c, true);
   const menu = useMenuRep(c);
   const tienda = useJson<TiendaRep>(c.mods.tienda ? `/api/panel/reportes-v2/modulos?${qSuc(c)}&que=tienda&from=${c.r.from}&to=${c.r.to}` : null);
-  // Tiempo de entrega (dic 2026): solo una sucursal; la API dice si se muestra (repartidores propios o Delifast).
-  const tiempo = useJson<Tiempo>(!c.ids ? `/api/panel/inicio/tiempo?restaurantId=${c.rid}&from=${c.r.from}&to=${c.r.to}` : null);
+  // Tiempo de entrega (dic 2026): una o varias sucursales; la API dice si se muestra (repartidores propios o Delifast).
+  const tiempo = useJson<Tiempo>(`/api/panel/inicio/tiempo?${c.ids ? `ids=${c.ids.join(",")}` : `restaurantId=${c.rid}`}&from=${c.r.from}&to=${c.r.to}`);
   const loy = useJson<LoyRep>(c.mods.loyalty && !c.ids ? `/api/panel/reportes-v2/modulos?restaurantId=${c.rid}&que=loyalty&from=${c.r.from}&to=${c.r.to}` : null);
   const lista = useMemo(() => (data ? ideas(c, data) : []), [data]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!data) return <Cargando error={error} />;
