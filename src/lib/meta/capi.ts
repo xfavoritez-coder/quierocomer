@@ -103,7 +103,7 @@ export async function fireMetaPurchase(orderId: string, req?: NextRequest | null
       select: {
         id: true, total: true, items: true, customerEmail: true, customerPhone: true,
         statusHistory: true, paymentStatus: true, paymentGateway: true,
-        restaurant: { select: { ecommerceConfig: true, ecommerceStoreConfig: true, slug: true } },
+        restaurant: { select: { id: true, brandSlug: true, ecommerceConfig: true, ecommerceStoreConfig: true, slug: true } },
       },
     });
     if (!order) return;
@@ -111,9 +111,19 @@ export async function fireMetaPurchase(orderId: string, req?: NextRequest | null
     const ONLINE = ["webpay", "flow", "mercadopago"];
     if (ONLINE.includes(order.paymentGateway || "") && order.paymentStatus !== "paid") return;
 
-    const pixelId = parseStoreConfig(order.restaurant?.ecommerceStoreConfig).metaPixelId;
-    const token = decryptEcommerceSecrets(parseEcommerceConfig(order.restaurant?.ecommerceConfig)).meta?.capiToken;
-    if (!pixelId || !token) return; // local sin CAPI configurada → no-op
+    let pixelId = parseStoreConfig(order.restaurant?.ecommerceStoreConfig).metaPixelId;
+    let token = decryptEcommerceSecrets(parseEcommerceConfig(order.restaurant?.ecommerceConfig)).meta?.capiToken;
+    // Multisucursal (dic 2026): una web, varias sucursales. Si esta sucursal no tiene Pixel + token, usa los de
+    // otra sucursal de la misma marca, para que toda compra de la marca llegue a Meta.
+    if ((!pixelId || !token) && order.restaurant?.brandSlug) {
+      const hs = await prisma.restaurant.findMany({ where: { brandSlug: order.restaurant.brandSlug, id: { not: order.restaurant.id } }, select: { ecommerceConfig: true, ecommerceStoreConfig: true }, orderBy: { createdAt: "asc" } });
+      for (const h of hs) {
+        const p = parseStoreConfig(h.ecommerceStoreConfig).metaPixelId;
+        const t = decryptEcommerceSecrets(parseEcommerceConfig(h.ecommerceConfig)).meta?.capiToken;
+        if (p && t && (!pixelId || p === pixelId)) { pixelId = p; token = t; break; }
+      }
+    }
+    if (!pixelId || !token) return; // marca sin CAPI configurada → no-op
 
     // Idempotencia: no re-disparar.
     const hist = Array.isArray(order.statusHistory) ? (order.statusHistory as Record<string, unknown>[]) : [];
