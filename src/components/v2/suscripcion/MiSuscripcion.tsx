@@ -125,6 +125,9 @@ function UnaSucursal() {
   const dirty = !!data && (!mismaSeleccion(sel, actual) || ajuste);
   const quedan = r?.currentPeriodEnd ? Math.max(1, dias(r.currentPeriodEnd)) : null;
   const vigente = !!r && r.subscriptionStatus === "ACTIVE" && !!r.currentPeriodEnd && +new Date(r.currentPeriodEnd) > ahora;
+  // ¿Le toca pagar? Vence en 5 días o menos, ya venció o está pausado, y no tiene pago automático.
+  const pendiente = !!r && !r.billingExempt && r.billingCustomPrice == null && !r.hasAutoRenewal && ap?.estado !== "activo" && actualNet > 0
+    && ["ACTIVE", "PAST_DUE", "UNPAID", "CANCELED"].includes(r.subscriptionStatus) && (!r.currentPeriodEnd || +new Date(r.currentPeriodEnd) - ahora <= PLAZO_DIAS * 864e5);
   const hoy = calcularHoy(sel, actual, { actualNet, quedan, activo: vigente, dirty, desde: vigente ? fecha(r!.currentPeriodEnd) : null });
   // Módulos «Próximamente» (los marca el superadmin en pricing_config), en ids del catálogo.
   const pronto = useMemo(() => new Set((data?.catalog.addons || []).filter((a) => a.comingSoon).map((a) => idCatalogo(a.id))), [data]);
@@ -232,8 +235,7 @@ function UnaSucursal() {
             {chips.length > 0 && est !== "EXEMPT" && <div className="q-st-chips">{chips.map((x) => <span key={x}>{x}</span>)}</div>}
           </div>
           {est !== "EXEMPT" && monto > 0 && <div className="q-str">
-            <b>{fmt(monto)}<span> /mes</span></b>
-            <small className="q-st-iva">IVA incluido</small>
+            <b>{fmt(monto)}<span> /mes · IVA incluido</span></b>
             {cambio && est !== "NONE" && actualGross > 0 && <div className="q-st-nuevo">Con los cambios que elegiste abajo pasas de <s>{fmt(actualGross)}</s> a <strong>{fmt(nuevoGross)}</strong>.</div>}
             {c.btn && c.act && <Btn kind="pri" disabled={saving} onClick={c.act} className="q-stb"><CreditCard />{saving ? "Procesando…" : c.btn}</Btn>}
             {c.link && c.act && <button type="button" className="q-st-lnk" disabled={saving} onClick={c.act}>{c.link}</button>}
@@ -301,7 +303,7 @@ function UnaSucursal() {
         {pest === "plan" && <div>
           {limite && <div className="q-use" style={{ marginTop: 0, marginBottom: 16 }}><span>Pedidos de tu tienda este mes</span><b>{usados} de {limite}</b><span className="q-ub"><i style={{ width: `${Math.min(100, (usados / limite) * 100)}%` }} /></span></div>}
           <VitrinaPlan sel={sel} setSel={setSel} actual={actual} pronto={pronto} dirty={dirty} ajuste={ajuste ? actualNet : null} hoy={hoy} saving={saving}
-            onPagar={() => (dirty ? abrirCheckout(true) : pagar("pagar"))} onDescartar={() => { agregarRef.current = null; setSel(actual); }} />
+            onPagar={() => (dirty ? abrirCheckout(true) : pagar("pagar"))} pendiente={pendiente} onDescartar={() => { agregarRef.current = null; setSel(actual); }} />
           <p className="q-note">¿Necesitas algo distinto? <a className="q-lnkb" href="/panel/ayuda">Escríbenos</a>.</p>
           {r?.subscriptionStatus !== "CANCELED" && actualNet > 0 && <p className="q-note"><button type="button" className="q-lnkb q-mute" onClick={() => setCancelar(true)}>Cancelar suscripción</button></p>}
         </div>}

@@ -291,6 +291,8 @@ function ExpiryBanner({ restaurantId, v2 = false, billing }: { restaurantId: str
   // Activo y a punto de vencer (hoy, mañana o pasado mañana)
   // Si tiene pago automático activo (Flow), el cobro se hace solo — no mostrar aviso
   const isExpiringSoon = status.subscriptionStatus === "ACTIVE" && (isToday || isTomorrow || in2Days) && !status.hasAutoRenewal;
+  // Ya pasó la hora de vencimiento (aunque sea el mismo día en Chile): se muestra el plazo de pago.
+  const pasoHora = status.subscriptionStatus === "ACTIVE" && !!periodEnd && periodEnd.getTime() <= now.getTime() && !status.hasAutoRenewal;
   // Activo pero el período ya pasó en un día anterior (pendiente de corte, cron aún no corrió)
   // Comparamos por fecha calendario, no por hora — hoy aún está vigente hasta las 23:59
   const isExpiredActive = status.subscriptionStatus === "ACTIVE" && periodEndChile !== null && periodEndChile < todayChile;
@@ -300,7 +302,7 @@ function ExpiryBanner({ restaurantId, v2 = false, billing }: { restaurantId: str
   const isFreeTrialExpired = status.plan === "FREE" && status.subscriptionStatus === "NONE" && !status.lastPaymentAt && !!status.trialUsed;
   const isFreePlan = isFreeNeverTried || isFreeTrialExpired;
 
-  if (!isExpiringSoon && !isExpiredActive && !wasDowngraded && !isFreePlan) return null;
+  if (!isExpiringSoon && !isExpiredActive && !pasoHora && !wasDowngraded && !isFreePlan) return null;
 
   const isExpired = isExpiredActive || wasDowngraded;
 
@@ -308,10 +310,16 @@ function ExpiryBanner({ restaurantId, v2 = false, billing }: { restaurantId: str
   if (v2) {
     // Rojo cuando ya está fuera de línea o vence hoy/mañana; amarillo para «vence en 2 días» y la prueba gratis.
     const peligro = isExpired || isFreeTrialExpired || isToday || isTomorrow;
+    // Plazo de pago: 5 días después del vencimiento (el cron diario corta después; igual que Mi suscripción).
+    const fechaCl = (d: Date) => d.toLocaleDateString("es-CL", { day: "numeric", month: "long", timeZone: "America/Santiago" });
+    const vencio = status.subscriptionStatus === "ACTIVE" && !!periodEnd && periodEnd.getTime() <= now.getTime();
+    const plazo = periodEnd ? new Date(periodEnd.getTime() + 5 * 86400000) : null;
+    const enPlazo = vencio && !!plazo && plazo.getTime() > now.getTime();
     const [tit, txt, cta] = isFreeNeverTried
       ? ["Prueba todo gratis por 7 días", "Elige tu plan y empieza hoy.", "Empezar prueba"]
+      : enPlazo ? [`Tu plan venció el ${fechaCl(periodEnd!)}`, `Tienes hasta el ${fechaCl(plazo!)} para pagar. Después se pausan tu tienda, tu carta y tus pedidos.`, "Pagar ahora"]
       : isExpired || isFreeTrialExpired ? ["Tu menú digital está fuera de línea", "Renueva tu plan para que tus clientes vuelvan a verlo.", "Renovar ahora"]
-      : isToday ? ["Tu plan vence hoy", "Si no renuevas, tu menú digital deja de verse mañana.", "Renovar ahora"]
+      : isToday ? ["Tu plan vence hoy", "Paga hoy y sigues sin cortes.", "Pagar ahora"]
       : isTomorrow ? ["Tu plan vence mañana", "Renueva para que tu menú digital siga activo.", "Renovar ahora"]
       : ["Tu plan vence en 2 días", "Renueva ahora para no perder el acceso a tus funciones.", "Renovar ahora"];
     return (

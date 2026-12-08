@@ -21,14 +21,14 @@ export function calcularHoy(sel: Seleccion, actual: Seleccion, o: { actualNet: n
   if (!o.dirty) return { monto: Math.round((c.mes + dom) * (1 + IVA)), nota: "Suma 30 días a tu plan.", boton: "Pagar el mes" };
   const dif = c.mes - o.actualNet;
   if (o.actualNet === 0) return { monto: Math.round((c.mes + dom) * (1 + IVA)), nota: "Tu primer mes. Si nunca usaste la prueba, parte con 7 días gratis.", boton: "Contratar y pagar" };
-  if (dif <= 0 && !dom) return { monto: 0, nota: `Hoy no pagas nada. Tu nuevo total se cobra desde tu próximo pago${o.desde ? `, el ${o.desde}` : ""}.`, boton: "Guardar cambios" };
+  if (dif <= 0 && !dom && o.activo) return { monto: 0, nota: `Hoy no pagas nada. Tu nuevo total se cobra desde tu próximo pago${o.desde ? `, el ${o.desde}` : ""}.`, boton: "Guardar cambios" };
   if (o.activo && o.quedan) return { monto: Math.round(((Math.max(0, dif) * Math.min(30, o.quedan)) / 30 + dom) * (1 + IVA)), nota: `La diferencia por los ${Math.min(30, o.quedan)} días que quedan de este mes${dom ? " y el dominio del año" : ""}.`, boton: "Contratar y pagar" };
   return { monto: Math.round((c.mes + dom) * (1 + IVA)), nota: "Tu mes completo desde hoy.", boton: "Contratar y pagar" };
 }
 
-export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste, hoy, saving, onPagar, onDescartar }: {
+export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste, hoy, saving, onPagar, onDescartar, pendiente }: {
   sel: Seleccion; setSel: (s: Seleccion) => void; actual: Seleccion; pronto: Set<string>; dirty: boolean; ajuste: number | null; hoy: Hoy; saving: boolean;
-  onPagar: () => void; onDescartar: () => void;
+  onPagar: () => void; onDescartar: () => void; pendiente?: boolean;
 }) {
   const [abierta, setAbierta] = useState(false);
   const c = calcular(sel);
@@ -128,8 +128,8 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
               // Si hoy se paga lo mismo que el total, no se repite el monto: solo se aclara qué cubre.
               ? <div className="vp-hoyn">Hoy pagas este total · {hoy.nota}</div>
               : <div className="hoy"><span>Hoy pagas<small>{hoy.nota}</small></span><b>{$(hoy.monto)}</b></div>)}
-            <button type="button" className="pay" disabled={saving || !cuenta || (!dirty && !sel.anual)} onClick={onPagar}>
-              {saving ? "Procesando…" : !dirty && !sel.anual ? <><Check />Este es tu plan</> : <>{hoy.boton}<ArrowRight /></>}
+            <button type="button" className="pay" disabled={saving || !cuenta || (!dirty && !sel.anual && !pendiente)} onClick={onPagar}>
+              {saving ? "Procesando…" : !dirty && !sel.anual && pendiente ? <>Pagar {$(hoy.monto)}<ArrowRight /></> : !dirty && !sel.anual ? <><Check />Este es tu plan</> : <>{hoy.boton}<ArrowRight /></>}
             </button>
             {dirty && ajuste == null && <button type="button" className="vp-desc" onClick={onDescartar}>Descartar cambios</button>}
             <p className="seg"><Lock />Pago seguro con Webpay · {sel.anual ? "Un solo cobro al año" : "Sin permanencia"}</p>

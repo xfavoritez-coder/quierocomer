@@ -83,7 +83,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, action: "trial", trialEnd: trialEnd.toISOString() });
     }
     const dif = nuevoNet - actualNet;
-    if (dif <= 0 && !dominioCobro) { await guardar(); return NextResponse.json({ ok: true, action: "saved" }); }
+    // Bajar de plan sin pagar solo si el período sigue vigente; vencido, se paga el mes del plan nuevo.
+    if (dif <= 0 && !dominioCobro && vigente) { await guardar(); return NextResponse.json({ ok: true, action: "saved" }); }
     if (vigente && actualNet > 0 && r.subscriptionStatus !== "TRIALING") {
       const quedan = Math.max(1, Math.ceil((fin!.getTime() - now.getTime()) / DIA));
       tipo = "prorrateo"; chargeNet = Math.round((Math.max(0, dif) * Math.min(30, quedan)) / 30) + dominioCobro;
