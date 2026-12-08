@@ -1,4 +1,4 @@
-// Prueba gratis de 7 días (dueño, dic 2026): Tienda online, Punto de venta, Inventario y Finanzas.
+// Prueba gratis de 7 días (dueño, dic 2026): Tienda online, Punto de venta, Inventario, Finanzas y Pedidos Wsp.
 // La activa el propio local desde la vitrina del módulo, una sola vez por módulo y local, sin tarjeta.
 //
 // NO usa billing_subscription (un ítem TRIALING se suma al cobro mensual): se guarda aparte en
@@ -19,7 +19,7 @@
 import { prisma } from "@/lib/prisma";
 import { guardarPromo, leerPromo } from "@/lib/billing/promo";
 
-export const MODULOS_PRUEBA = ["tienda-online", "punto-de-venta", "inventario", "finanzas"] as const;
+export const MODULOS_PRUEBA = ["tienda-online", "punto-de-venta", "inventario", "finanzas", "pedidos-whatsapp"] as const;
 export type ModuloPrueba = (typeof MODULOS_PRUEBA)[number];
 export const DIAS_PRUEBA = 7;
 export const PCT_DESCUENTO = 20;
@@ -33,6 +33,14 @@ const CLAVE = (rid: string) => `prueba:${rid}`;
 const MARCA: Partial<Record<ModuloPrueba, "ecommerceEnabled" | "posEnabled" | "bodegaEnabled">> = {
   "tienda-online": "ecommerceEnabled", "punto-de-venta": "posEnabled", inventario: "bodegaEnabled",
 };
+// Pedidos Wsp usa la marca al revés: orderingNavHidden = true lo esconde.
+const WSP = "pedidos-whatsapp";
+const ITEMS_WSP = ["d812571e-4a3e-416c-8162-2e9c1c66a16a", "pedidos-wa", "whatsapp"];
+async function encender(rid: string, m: ModuloPrueba, on: boolean) {
+  if (m === WSP) { await prisma.restaurant.update({ where: { id: rid }, data: { orderingNavHidden: !on } }); return; }
+  const marca = MARCA[m];
+  if (marca) await prisma.restaurant.update({ where: { id: rid }, data: { [marca]: on } });
+}
 export const esModuloPrueba = (m: string): m is ModuloPrueba => (MODULOS_PRUEBA as readonly string[]).includes(m);
 
 function leer(v: string | null | undefined): Guardado {
@@ -64,8 +72,9 @@ export function finDePrueba(inicio: Date): Date {
 
 /** ¿El local ya puede usar el módulo sin prueba? (si es así, no se ofrece). */
 async function yaLoTiene(rid: string, m: ModuloPrueba): Promise<boolean> {
-  const r = await prisma.restaurant.findUnique({ where: { id: rid }, select: { ecommerceEnabled: true, posEnabled: true, bodegaEnabled: true, slug: true } });
+  const r = await prisma.restaurant.findUnique({ where: { id: rid }, select: { ecommerceEnabled: true, posEnabled: true, bodegaEnabled: true, orderingNavHidden: true, slug: true } });
   if (!r) return true;
+  if (m === WSP) return !r.orderingNavHidden;
   const marca = MARCA[m];
   if (marca) return !!r[marca];
   const { localesConFinanzas } = await import("@/lib/billing/subscription-helpers");
@@ -81,8 +90,7 @@ export async function iniciarPrueba(rid: string, m: ModuloPrueba, autor?: string
   const prueba: Prueba = { inicio: inicio.toISOString(), fin: finDePrueba(inicio).toISOString(), estado: "activa" };
   g[m] = prueba;
   await guardar(rid, g);
-  const marca = MARCA[m];
-  if (marca) await prisma.restaurant.update({ where: { id: rid }, data: { [marca]: true } });
+  await encender(rid, m, true);
   await prisma.panelActivity.create({ data: { restaurantId: rid, action: "prueba_iniciada", details: { modulo: m, fin: prueba.fin, autor: autor || null } } }).catch(() => {});
   return { ok: true, prueba };
 }
@@ -110,7 +118,7 @@ export async function aplicarDescuentoPrueba(rid: string): Promise<boolean> {
 /** ¿Contrató algo después de empezar la prueba? (cualquier ítem activado desde entonces). */
 async function contratoDesde(rid: string, m: ModuloPrueba, desde: Date): Promise<boolean> {
   const where = { restaurantId: rid, status: "ACTIVE", activatedAt: { gte: desde } } as const;
-  const filtro = m === "tienda-online" ? { categoryId: "tienda-online" } : m === "punto-de-venta" ? { categoryId: "__plans" } : {};
+  const filtro = m === "tienda-online" ? { categoryId: "tienda-online" } : m === "punto-de-venta" ? { categoryId: "__plans" } : m === WSP ? { itemId: { in: ITEMS_WSP } } : {};
   return (await prisma.billingSubscription.count({ where: { ...where, ...filtro } })) > 0;
 }
 
@@ -128,8 +136,7 @@ export async function cerrarPruebasVencidas(): Promise<{ cerradas: number; contr
       if (!p || p.estado !== "activa" || new Date(p.fin).getTime() > ahora) continue;
       if (await contratoDesde(rid, m, new Date(p.inicio))) { p.estado = "contratada"; contratadas++; }
       else {
-        const marca = MARCA[m];
-        if (marca) await prisma.restaurant.update({ where: { id: rid }, data: { [marca]: false } }).catch(() => {});
+        await encender(rid, m, false).catch(() => {});
         p.estado = "terminada"; cerradas++;
       }
       await prisma.panelActivity.create({ data: { restaurantId: rid, action: "prueba_terminada", details: { modulo: m, estado: p.estado } } }).catch(() => {});
