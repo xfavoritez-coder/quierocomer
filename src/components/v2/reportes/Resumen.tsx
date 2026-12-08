@@ -133,10 +133,36 @@ function ideas(c: Ctx, data: Reporte): Idea[] {
 }
 
 // ── Resumen ──────────────────────────────────────────────────────────────────────────────────────────
+type Tiempo = { mostrar: boolean; pedidos?: number; promedio?: number | null; prometido?: number | null; pctATiempo?: number | null };
+
+/** Tiempo total de entrega: desde que entra el pedido de delivery hasta que se marca entregado. */
+function TiempoEntrega({ t, ir }: { t: Tiempo; ir: () => void }) {
+  const p = t.pctATiempo;
+  const color = p == null ? "#A8A29E" : p >= 80 ? "#0E9384" : p >= 60 ? "#D97706" : "#DC2626";
+  const dif = t.promedio != null && t.prometido != null ? t.promedio - t.prometido : null;
+  return (
+    <div className="q-box rs-b rs-te">
+      <div className="rs-bt"><b><Bike />Tiempo de entrega</b><button className="rs-ver" onClick={ir}>Tiempos <ArrowRight /></button></div>
+      {!t.pedidos ? <p className="rs-vac">Sin deliveries entregados en este período. Se mide desde que entra el pedido hasta que se marca entregado.</p> : (
+        <div className="rs-te-g">
+          <div className="rs-te-big"><small>Promedio, de que entra a que se entrega</small><b>{t.promedio} <span>min</span></b>
+            {dif != null && <em style={{ color: dif > 0 ? "#DC2626" : "#0E9384" }}>{dif > 0 ? `${dif} min sobre lo prometido` : dif < 0 ? `${-dif} min bajo lo prometido` : "justo lo prometido"}</em>}</div>
+          <div><small>Prometido al cliente</small><b>{t.prometido != null ? `${t.prometido} min` : "—"}</b></div>
+          <div><small>Deliveries medidos</small><b>{num(t.pedidos)}</b></div>
+          <div className="rs-te-pct"><small>Llegaron a tiempo</small><b style={{ color }}>{p != null ? `${p}%` : "—"}</b>
+            <span className="rs-te-bar"><i style={{ width: `${p ?? 0}%`, background: color }} /></span></div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ResumenTab({ c }: { c: Ctx }) {
   const { data, error } = useReporte(c, true);
   const menu = useMenuRep(c);
   const tienda = useJson<TiendaRep>(c.mods.tienda ? `/api/panel/reportes-v2/modulos?${qSuc(c)}&que=tienda&from=${c.r.from}&to=${c.r.to}` : null);
+  // Tiempo de entrega (dic 2026): solo una sucursal; la API dice si se muestra (repartidores propios o Delifast).
+  const tiempo = useJson<Tiempo>(!c.ids ? `/api/panel/inicio/tiempo?restaurantId=${c.rid}&from=${c.r.from}&to=${c.r.to}` : null);
   const loy = useJson<LoyRep>(c.mods.loyalty && !c.ids ? `/api/panel/reportes-v2/modulos?restaurantId=${c.rid}&que=loyalty&from=${c.r.from}&to=${c.r.to}` : null);
   const lista = useMemo(() => (data ? ideas(c, data) : []), [data]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!data) return <Cargando error={error} />;
@@ -198,6 +224,8 @@ export function ResumenTab({ c }: { c: Ctx }) {
       {puntos.length > 1 ? <Curva puntos={puntos} aria={unDia ? "Ventas por hora" : "Ventas por día"} /> : <div className="rs-sp" />}
       <div className="rs-k4">{kpis.map((k) => <div key={k.l}><small>{k.l}</small><b>{k.v}</b>{k.d || <span className="rs-mu">&nbsp;</span>}</div>)}</div>
     </div>
+
+    {tiempo.data?.mostrar && <TiempoEntrega t={tiempo.data} ir={() => c.ir("tiempos")} />}
 
     {lista.length > 0 && (
       <div className="q-box rs-ideas">
@@ -331,6 +359,12 @@ function RsStyles() {
     .rs-cv-tip b{display:block;color:#292524}.rs-cv-tip span{color:var(--ink3)}
     .rs-cv-ax{position:absolute;left:0;right:0;bottom:-22px;height:16px}.rs-cv-ax em{position:absolute;transform:translateX(-50%);font:500 11px var(--mono,inherit);color:var(--mute);font-style:normal;white-space:nowrap}
     .rs-sp{height:14px}
+    .rs-te{margin-bottom:16px}.rs-te .rs-bt b{display:inline-flex;align-items:center;gap:7px}.rs-te .rs-bt b svg{width:17px;height:17px;color:#0E9384}
+    .rs-te-g{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.2fr;gap:0;margin-top:6px}
+    .rs-te-g>div{padding:4px 18px;border-left:1px solid var(--line);min-width:0}.rs-te-g>div:first-child{border-left:0;padding-left:0}
+    .rs-te-g small{display:block;font-size:12px;color:var(--ink3)}.rs-te-g b{display:block;font-size:22px;font-weight:700;color:#292524;margin:3px 0 2px}
+    .rs-te-big b{font-size:30px;letter-spacing:-.02em}.rs-te-big b span{font-size:16px;font-weight:600;color:var(--ink3)}.rs-te-big em{font-style:normal;font-size:12.5px;font-weight:600}
+    .rs-te-bar{display:block;height:7px;border-radius:99px;background:#F1EFEA;overflow:hidden;margin-top:6px}.rs-te-bar i{display:block;height:100%;border-radius:99px}
     .rs-k4{display:grid;grid-template-columns:repeat(4,1fr);margin:0 -22px;border-top:1px solid var(--line)}
     .rs-k4>div{padding:14px 22px;border-left:1px solid var(--line)}.rs-k4>div:first-child{border-left:0}
     .rs-k4 small{display:block;font-size:12px;color:var(--ink3)}.rs-k4 b{display:block;font-size:20px;font-weight:700;color:#292524;margin:2px 0}
@@ -384,6 +418,7 @@ function RsStyles() {
     .rs-ma{width:16px;height:16px;color:#D6D3CE;flex:none}.rs-mod:hover .rs-ma{color:#B45309}
     @media(max-width:760px){
       .rs-hero{padding:18px 16px 0}.rs-hh>div>b{font-size:32px}
+      .rs-te-g{grid-template-columns:1fr 1fr;gap:12px 0}.rs-te-g>div{padding:4px 14px}.rs-te-g>div:nth-child(odd){border-left:0;padding-left:0}.rs-te-big{grid-column:1/-1;border-left:0!important;padding-left:0!important}.rs-te-g>div:nth-child(2){border-left:0;padding-left:0}.rs-te-g>div:nth-child(3){border-left:1px solid var(--line);padding-left:14px}.rs-te-pct{grid-column:1/-1;border-left:0!important;padding-left:0!important}
       .rs-k4{grid-template-columns:1fr 1fr;margin:0 -16px}.rs-k4>div{padding:12px 16px}.rs-k4>div:nth-child(3){border-left:0}.rs-k4>div:nth-child(n+3){border-top:1px solid var(--line)}
       .rs-ideas ul{grid-template-columns:1fr}
       .rs-g2{grid-template-columns:1fr}
