@@ -465,12 +465,6 @@ export default function InicioV2() {
       </> : <div className="q-kc">{[0, 1, 2, 3].map((i) => <div key={i} className="q-skel" style={{ height: 96 }} />)}</div>}
     </section>
   );
-  // Sugerencia suave con un dato real del local, para lo que le falta (sin tienda online).
-  const sugerencia = !conVentas && !rest?.ecommerceEnabled && (wsp?.actual.pedidos || carta?.actual.visitantes) ? (
-    <div className="q-sug"><div><b>{wsp?.actual.pedidos ? `${wsp.actual.pedidos} ${wsp.actual.pedidos === 1 ? "pedido" : "pedidos"} por WhatsApp ${P.corto}` : `${carta!.actual.visitantes.toLocaleString("es-CL")} personas vieron tu carta ${P.corto}`}</b>
-      <p>{wsp?.actual.pedidos ? "Con tu tienda online te pagan al pedir y los pedidos llegan ordenados, sin escribirlos uno por uno." : "Con pedidos por WhatsApp o tu tienda online, pueden pedirte directo desde tu carta, sin comisión."}</p></div>
-      <a href="/panel/suscripcion">Ver planes y módulos <ArrowRight /></a></div>
-  ) : null;
   const attBox = porSuc ? <PorSucursal filas={porSuc} nombres={nombres} iconos={iconos} corto={P.corto} vs={P.cmp} cargando={cargando} compacto /> : cmtBox;
 
   return (
@@ -514,7 +508,6 @@ export default function InicioV2() {
       </> : <>
       {wspBox}
       {cartaBox}
-      {sugerencia}
       {!porSuc && <div className="q-i2">{cmtBox}<div /></div>}
       </>}
       {porSuc && cmtBox}
@@ -565,10 +558,7 @@ export function Styles() {
     .q-sr{padding:6px 18px 14px}.q-srb{display:flex;align-items:flex-end;gap:4px;height:150px}
     .q-srb>div{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center}.q-srb i{display:block;width:78%;max-width:34px;border-radius:5px 5px 0 0;background:#FDD97A}.q-srb i.mx{background:#FEAC01}
     .q-srx{display:flex;gap:4px;margin-top:6px}.q-srx span{flex:1;text-align:center;font-size:11px;color:var(--ink3);white-space:nowrap}
-    .q-sug{display:flex;gap:16px;align-items:center;margin:26px 0 14px;border-radius:16px;padding:16px 20px;background:linear-gradient(120deg,#FFF6E0,#FFFBF2);box-shadow:inset 0 0 0 1px #FBE3A6}
-    .q-sug b{display:block;font-size:15px;color:var(--ink)}.q-sug p{margin:3px 0 0;font-size:13px;color:var(--ink2)}
-    .q-sug a{margin-left:auto;display:inline-flex;align-items:center;gap:6px;border-radius:11px;background:#FEAC01;color:#3F3A36;font-weight:600;font-size:13.5px;padding:10px 15px;text-decoration:none;white-space:nowrap}.q-sug a svg{width:15px;height:15px}
-    @media(max-width:700px){.q-blh small{display:none}.q-sug{flex-direction:column;align-items:flex-start}.q-sug a{margin-left:0}}
+    @media(max-width:700px){.q-blh small{display:none}}
     /* Saludo más discreto que el título de una sección: lo importante en Inicio son los números. */
     .q .q-h1{font-size:22px;font-weight:700;letter-spacing:-.02em;margin:0 0 3px;color:var(--ink)}
     .q-skel{background:#F3F1EC;border-radius:14px;margin-bottom:14px;animation:qsk 1.2s ease-in-out infinite}@keyframes qsk{50%{opacity:.55}}
