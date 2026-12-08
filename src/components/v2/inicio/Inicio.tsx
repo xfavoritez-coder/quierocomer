@@ -679,16 +679,17 @@ export default function InicioV2() {
         <Box title="Ventas por canal" mas={{ href: repUrl("ventas") }}>{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
         <Box title={top.length ? undefined : `Lo más vendido ${P.corto}`} mas={{ href: repUrl("platos") }}>{top.length ? <TopVentas titulo={`Lo más vendido ${P.corto}`} rows={top} porCanal={hoy.productsBy} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
       </div>
+      {/* Últimas valoraciones en «Todas»: al final de la sección de ventas, antes de WhatsApp, carta y loyalty (dueño, dic 2026). */}
+      {porSuc && cmtBox}
       {wspBox}
       {cartaBox}
       {loyBox}
       </> : <>
+      {porSuc ? cmtBox : <div className="q-i2">{cmtBox}<div /></div>}
       {wspBox}
       {cartaBox}
       {loyBox}
-      {!porSuc && <div className="q-i2">{cmtBox}<div /></div>}
       </>}
-      {porSuc && cmtBox}
       {valoracion && <ValoracionPanel id={valoracion.id} inicial={cmts.find((x) => x.id === valoracion.id)} onClose={() => setValoracion(null)} />}
       {links.length > 0 && <><div className="q-eb2">Tus accesos directos</div>
         <div className="q-lnk q-lnkr">{links.map(([n, u]) => <a key={n} href={`https://${u}`} target="_blank" rel="noopener noreferrer"><span><b>{n}</b><small>{u}</small></span><ExternalLink /></a>)}</div></>}
