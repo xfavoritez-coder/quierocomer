@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { resumenCotizacion, seleccionDesdeParams } from "@/lib/ventas/cotizacion";
+import { aplicarPrecios } from "@/lib/precios/catalogo";
 
 type Source = "photo" | "link" | "none";
 
@@ -33,8 +34,12 @@ export default function VentasNuevoPage() {
   useEffect(() => {
     const qs = window.location.search.slice(1);
     const sel = qs ? seleccionDesdeParams(new URLSearchParams(qs)) : null;
-    const resumen = sel ? resumenCotizacion(sel) : "";
-    if (resumen) setCotizacion({ qs, resumen });
+    if (!sel) return;
+    // Con los precios de /admin/planes (los mismos de la calculadora).
+    fetch("/api/precios").then((r) => (r.ok ? r.json() : null)).then(aplicarPrecios).catch(() => {}).finally(() => {
+      const resumen = resumenCotizacion(sel);
+      if (resumen) setCotizacion({ qs, resumen });
+    });
   }, []);
 
   const addFiles = (files: FileList | null) => {

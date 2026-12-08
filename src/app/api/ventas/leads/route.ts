@@ -4,6 +4,7 @@ import { getSellerFromRequest } from "@/lib/ventas/session";
 import { detectProvider } from "@/lib/extractors/detectProvider";
 import { addLeadEvent } from "@/lib/ventas/leads";
 import { resumenCotizacion, seleccionDesdeParams } from "@/lib/ventas/cotizacion";
+import { getPricing } from "@/lib/pricing";
 
 export const runtime = "nodejs";
 
@@ -36,6 +37,7 @@ export async function POST(req: NextRequest) {
   const ts = new Date().toISOString();
   // Cotización armada en la Calculadora (query string de la selección): se guarda su resumen como nota.
   const sel = typeof b.cotizacion === "string" && b.cotizacion ? seleccionDesdeParams(new URLSearchParams(b.cotizacion.slice(0, 500))) : null;
+  if (sel) await getPricing(); // aplica los precios de /admin/planes al catálogo antes de armar el resumen
   const cotizacion = sel ? resumenCotizacion(sel) : "";
   const contactNotes = [
     ...(address ? [{ kind: "address", value: address, text: `Dirección: ${address}`, ts }] : []),

@@ -5,7 +5,7 @@ import { getPricing } from "@/lib/pricing";
 export async function GET() {
   const c = await getPricing();
   return NextResponse.json(
-    { plans: c.plans.map((p) => ({ id: p.id, price: p.price })), addons: c.addons.map((a) => ({ id: a.id, price: a.price })) },
+    { plans: c.plans.map((p) => ({ id: p.id, price: p.price })), addons: c.addons.map((a) => ({ id: a.id, price: a.price, ...(a.cobro ? { cobro: a.cobro } : {}), ...(a.unico ? { unico: a.unico } : {}) })) },
     { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } },
   );
 }
