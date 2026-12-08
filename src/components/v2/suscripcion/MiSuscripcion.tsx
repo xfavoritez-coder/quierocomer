@@ -36,8 +36,6 @@ const dias = (s: string | null) => (s ? Math.max(0, Math.ceil((+new Date(s) - Da
 const CANCEL_MOTIVOS = ["Es muy caro", "No lo estoy usando", "Me cambio a otro sistema", "Cierro el local", "Otro"];
 
 /** Con «Todas las sucursales» (o una marca) se pagan varias juntas; con una, su plan y su pago. */
-const LUEGO_AUTO = "qc_luego_autopago";
-
 export default function MiSuscripcionV2() {
   const vista = useVistaSucursal();
   return vista.tipo === "una" ? <UnaSucursal /> : <SuscripcionTodas ids={vista.ids} titulo={vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"} />;
@@ -142,11 +140,6 @@ function UnaSucursal() {
       if (app?.at && Date.now() - app.at < 2 * 3600e3) { window.location.replace(`/panel/mas-modulos/app?pago=${pago}`); return; }
     }
     if (pago === "ok" || pago === "pendiente" || pago === "error") setAviso(pago);
-    // «Pagar y activar»: pagó el mes vencido; ahora se registra la tarjeta para los próximos cobros (segundo paso en Flow).
-    try {
-      const f = JSON.parse(localStorage.getItem(LUEGO_AUTO) || "null") as { rid?: string; at?: number } | null;
-      if (f && pago) { localStorage.removeItem(LUEGO_AUTO); if (pago === "ok" && f.at && Date.now() - f.at < 2 * 3600e3) setSeguirAuto(f.rid || null); }
-    } catch { /* sin storage */ }
     const apv = s.get("autopago"); if (apv === "ok" || apv === "error") setApAviso(apv);
     if (s.get("revisar") === "1") setCheckout(true);
   }, []);
@@ -215,21 +208,9 @@ function UnaSucursal() {
     setSaving(false);
   };
 
-  // Plan vencido (dueño, dic 2026): activar el pago automático solo registra la tarjeta y el cobro automático no cubre
-  // un mes ya vencido, así que primero se paga y al volver de Flow se sigue con el registro de la tarjeta.
-  const [seguirAuto, setSeguirAuto] = useState<string | null>(null);
+  // Plan vencido (dueño, dic 2026): el pago automático no cubre un mes ya vencido, así que mientras esté vencido
+  // no se muestra; primero paga y después aparece la fila para activarlo.
   const vencidoYa = !!r?.currentPeriodEnd && +new Date(r.currentPeriodEnd) < ahora;
-  const pagarYActivar = () => {
-    try { localStorage.setItem(LUEGO_AUTO, JSON.stringify({ rid, at: Date.now() })); } catch { /* sin storage: solo paga */ }
-    pagarAhora();
-  };
-  useEffect(() => {
-    if (!seguirAuto || seguirAuto !== rid || ap?.estado !== "inactivo" || !ap.puede) return;
-    setSeguirAuto(null);
-    flash("¡Pago recibido! Ahora registra tu tarjeta para los próximos meses");
-    setTimeout(() => { void activarAutoModulos(); }, 1200);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seguirAuto, rid, ap]);
   // Pago automático por módulos: registra la tarjeta en Flow; el cobro se hace antes de cada vencimiento.
   const activarAutoModulos = async () => {
     if (!rid || saving) return;
@@ -305,18 +286,15 @@ function UnaSucursal() {
             {c.link && c.act && <button type="button" className="q-st-lnk" disabled={saving} onClick={c.act}>{c.link}</button>}
           </div>}
         </div>
-        {conAuto && <div className="q-st-ap">
+        {conAuto && !(vencidoYa && !auto) && <div className="q-st-ap">
           <span className={`q-st-apic${auto ? " on" : ""}`}><RefreshCw /></span>
           <div className="q-st-apt"><b>Pago automático</b>
             <small>{auto ? (apNuevo && ap?.tarjeta ? `Activado con ${ap.tarjeta}` : "Activado · se cobra solo cada mes con tu tarjeta")
               : ap?.estado === "antiguo" ? "Lo maneja el sistema anterior · para cambiarlo escríbenos."
-              : pendiente && vencidoYa && ap?.estado === "inactivo" && ap.puede && !legacy ? "Tu plan venció: primero pagas este mes y luego registras tu tarjeta para que los próximos se cobren solos."
               : "Desactivado · se cobra solo con tu tarjeta cada mes, por el total de tu plan."}</small></div>
           <div className="q-st-apx">
             {auto ? <button type="button" className="q-st-sw on" role="switch" aria-checked="true" aria-label="Desactivar pago automático" onClick={() => setDesactivar(true)} />
-              : est !== "CANCELED" && ap?.estado === "inactivo" && ap.puede && !legacy ? (pendiente && vencidoYa
-                ? <Btn onClick={pagarYActivar} disabled={saving}>Pagar y activar</Btn>
-                : <Btn onClick={activarAutoModulos} disabled={saving}>Activar</Btn>)
+              : est !== "CANCELED" && ap?.estado === "inactivo" && ap.puede && !legacy ? <Btn onClick={activarAutoModulos} disabled={saving}>Activar</Btn>
               : est !== "CANCELED" && puedeAuto && ap?.estado !== "antiguo" ? <Btn onClick={activarAuto} disabled={saving}>Activar</Btn>
               : ap?.estado === "antiguo" ? <Btn onClick={() => (window.location.href = "/panel/ayuda")}>Escríbenos</Btn> : null}
           </div>
