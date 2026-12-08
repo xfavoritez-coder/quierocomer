@@ -6,6 +6,7 @@
 // Período: ?periodo=ayer|semana|mes (hoy no se escribe). Ayer se compara con el mismo día de la semana anterior;
 // esta semana (lunes a hoy) con los mismos días de la semana pasada; este mes (día 1 a hoy) con el mes pasado a la misma altura.
 import CargaQC from "@/components/v2/CargaQC";
+import { ValoracionPanel } from "@/components/v2/clientes/Satisfaccion";
 import { abrirRecorrido } from "@/components/v2/Recorrido";
 import AddressPicker from "@/components/admin/AddressPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -276,6 +277,15 @@ export default function InicioV2() {
     const u = new URL(window.location.href); if (v) u.searchParams.set("datos", "1"); else u.searchParams.delete("datos");
     window.history.pushState(null, "", u.pathname + u.search); setDatosAbiertoSt(v);
   };
+  // Panel de una valoración de «Últimas valoraciones» con su propia dirección (?valoracion=<id>&suc=<local>).
+  const [valoracion, setValoracionSt] = useState<{ id: string; suc: string } | null>(null);
+  useEffect(() => { const r = () => { const q = new URLSearchParams(window.location.search); const v = q.get("valoracion"); setValoracionSt(v ? { id: v, suc: q.get("suc") || "" } : null); }; r(); window.addEventListener("popstate", r); return () => window.removeEventListener("popstate", r); }, []);
+  const setValoracion = (v: { id: string; suc: string } | null) => {
+    const u = new URL(window.location.href);
+    if (v) { u.searchParams.set("valoracion", v.id); if (v.suc && v.suc !== rid) u.searchParams.set("suc", v.suc); else u.searchParams.delete("suc"); }
+    else { u.searchParams.delete("valoracion"); u.searchParams.delete("suc"); }
+    window.history.pushState(null, "", u.pathname + u.search); setValoracionSt(v);
+  };
   const [periodo, setPeriodoSt] = useState<Periodo>("hoy");
   const [cargando, setCargando] = useState(false);
   const ridPrevio = useRef<string | undefined>(undefined);
@@ -489,14 +499,14 @@ export default function InicioV2() {
     <Box title="Últimas valoraciones" className="q-cmtb" mas={{ href: "/panel/clientes/satisfaccion-y-resenas", label: "Ver todas las valoraciones" }}>
       {cmts.length ? <div className="q-cmts">
         {cmts.map((c) => (
-          <div key={c.id} className="q-cmt">
+          <button type="button" key={c.id} className="q-cmt" onClick={() => setValoracion({ id: c.id, suc: c.suc || rid || "" })}>
             <div className="q-cmt-h">
               <span className="q-cmt-n">{c.name || "Anónimo"}</span>
               {c.avg != null && <span className="q-cmt-s">{"★".repeat(Math.round(c.avg))}{"☆".repeat(5 - Math.round(c.avg))}</span>}
               <span className="q-cmt-d">{c.suc && nombres[c.suc] ? `${nombres[c.suc]} · ` : ""}{new Date(c.at).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</span>
             </div>
             {c.comment && <p className="q-cmt-t">{c.comment}</p>}
-          </div>
+          </button>
         ))}
       </div> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Aún no hay valoraciones. Llegan cuando tus clientes responden la encuesta después de su pedido.</p>}
     </Box>
@@ -585,6 +595,7 @@ export default function InicioV2() {
       {!porSuc && <div className="q-i2">{cmtBox}<div /></div>}
       </>}
       {porSuc && cmtBox}
+      {valoracion && (valoracion.suc || rid) && <ValoracionPanel id={valoracion.id} restaurantId={valoracion.suc || rid!} onClose={() => setValoracion(null)} />}
       {links.length > 0 && <><div className="q-eb2">Tus accesos directos</div>
         <div className="q-lnk q-lnkr">{links.map(([n, u]) => <a key={n} href={`https://${u}`} target="_blank" rel="noopener noreferrer"><span><b>{n}</b><small>{u}</small></span><ExternalLink /></a>)}</div></>}
     </div>
@@ -684,7 +695,8 @@ export function Styles() {
     .q-suc-v{text-align:right}.q-suc-v b{display:block;font-size:14px;font-variant-numeric:tabular-nums}.q-suc-v small{display:inline-block;max-width:140px;line-height:1.3;font-size:12px;font-weight:600;color:var(--ink3)}.q-suc-v .q-up{color:#16a34a}.q-suc-v .q-dn{color:#DC2626}
     .q-eb2{font-size:13px;font-weight:700;color:var(--ink2);margin:18px 2px 8px}
     .q-cmts{padding:8px 18px 0;display:flex;flex-direction:column;gap:10px}
-    .q-cmt{padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:#FAFAF8}
+    .q-cmt{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:#FAFAF8;transition:border-color .15s,background .15s}
+    .q-cmt:hover{border-color:#FEAC01;background:#FFFBEB}
     .q-cmt-h{display:flex;align-items:center;gap:8px;margin-bottom:4px}
     .q-cmt-n{font-weight:600;font-size:13px;color:var(--ink)}
     .q-cmt-s{font-size:13px;color:#FEAC01;letter-spacing:1px}

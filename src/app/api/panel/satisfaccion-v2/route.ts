@@ -71,7 +71,7 @@ async function calcular(restaurantId: string) {
       return {
         id: row.id, nombre: row.customerName || (email ? email.split("@")[0] : "Cliente"), nota: p ? Math.round(p) : null, promedio: p,
         comentario: row.comment || null, fecha: row.createdAt.toISOString(), sucursal, notas,
-        pedido: o ? { numero: o.orderNumber, items: it.slice(0, 4).map((i) => `${i.qty} ${i.name}`).join(", ") + (it.length > 4 ? ` y ${it.length - 4} más` : ""), tipo: o.deliveryAddress ? "Delivery" : "Retiro" } : null,
+        pedido: o ? { id: o.id, numero: o.orderNumber, items: it.slice(0, 4).map((i) => `${i.qty} ${i.name}`).join(", ") + (it.length > 4 ? ` y ${it.length - 4} más` : ""), tipo: o.deliveryAddress ? "Delivery" : "Retiro" } : null,
         email: o?.customerEmail || null, clienteId: email ? grupoPor.get(email) || null : null,
       };
     });

@@ -18,7 +18,7 @@ const POR_PAGINA = 20;
 import CargaQC from "@/components/v2/CargaQC";
 type Resp = {
   id: string; nombre: string; nota: number | null; promedio: number | null; comentario: string | null; fecha: string; sucursal: string;
-  notas: { id: string; texto: string; v: number | null }[]; pedido: { numero: number | null; items: string; tipo: string } | null;
+  notas: { id: string; texto: string; v: number | null }[]; pedido: { id?: string; numero: number | null; items: string; tipo: string } | null;
   email: string | null; clienteId: string | null;
 };
 type Resena = { id: string; nota: number; comentario: string; autor: string; nueva: boolean; fecha: string; sucursal?: string };
@@ -181,6 +181,23 @@ function Encuesta({ d, estrellas, setSp, pagina }: { d: Datos; estrellas: number
   </>);
 }
 
+/** La valoración (con su pedido) en un panel, para abrirla desde otras pantallas (Inicio › Últimas valoraciones). */
+export function ValoracionPanel({ id, restaurantId, onClose }: { id: string; restaurantId: string; onClose: () => void }) {
+  const router = useRouter();
+  const [r, setR] = useState<Resp | null | undefined>(undefined);
+  useEffect(() => {
+    let vivo = true; setR(undefined);
+    fetch(`/api/panel/satisfaccion-v2?restaurantId=${encodeURIComponent(restaurantId)}`)
+      .then((x) => (x.ok ? x.json() : null))
+      .then((d: Datos | null) => { if (vivo) setR(d?.respuestas.find((x) => x.id === id) || null); })
+      .catch(() => { if (vivo) setR(null); });
+    return () => { vivo = false; };
+  }, [id, restaurantId]);
+  if (r === undefined) return <><CrmStyles /><Panel open onClose={onClose} title="Valoración"><div style={{ padding: 24 }}><CargaQC /></div></Panel></>;
+  if (!r) return <><CrmStyles /><Panel open onClose={onClose} title="Valoración" footer={<Btn kind="pri" onClick={onClose}>Listo</Btn>}><p className="cr-mu" style={{ padding: "8px 0" }}>No encontramos esta valoración.</p></Panel></>;
+  return <><CrmStyles /><Respuesta r={r} onClose={onClose} onFicha={(cid) => router.push(`/panel/clientes?cliente=${encodeURIComponent(cid)}`)} local="" /></>;
+}
+
 function Respuesta({ r, onClose, onFicha }: { r: Resp | null; onClose: () => void; onFicha: (id: string) => void; local: string }) {
   if (!r) return null;
   return (
@@ -199,6 +216,7 @@ function Respuesta({ r, onClose, onFicha }: { r: Resp | null; onClose: () => voi
           <h4>El pedido</h4>
           <div className="cr-p2"><span><b>{r.pedido.numero ? `Pedido #${r.pedido.numero}` : "Pedido"}</b> <small>· Tienda online · {r.pedido.tipo}</small></span><small>{cuando(r.fecha)}</small></div>
           <div className="cr-p2"><span>{r.pedido.items || "—"}</span><small>{r.sucursal}</small></div>
+          {r.pedido.id && <a className="cr-link" href={`/panel/ecommerce/pedidos?ver=historial&pedido=${encodeURIComponent(r.pedido.id)}`}>Ver pedido completo <ChevronRight size={14} /></a>}
         </div>
       )}
       {r.nota != null && r.nota <= 2 && (

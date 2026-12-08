@@ -126,6 +126,8 @@ export function CrmStyles() { return <style>{CSS}</style>; }
 
 const CSS = `
 .cr{--pline:#E2DFD8}
+.cr-link{display:inline-flex;align-items:center;gap:4px;margin-top:10px;font-size:13px;font-weight:600;color:#B45309;text-decoration:none}
+.cr-link:hover{text-decoration:underline}
 .cr .cr-hd{margin-bottom:14px}
 .cr .cr-hd h1{font-size:26px;margin:0 0 4px}
 .cr .cr-hd p{color:var(--ink2);margin:0;max-width:720px;line-height:1.5}
