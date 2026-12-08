@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePrecios } from "@/lib/precios/usePrecios";
-import { IVA, MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, calcular, modulo, type ProductoId, type Seleccion } from "@/lib/precios/catalogo";
+import { detalleModulo, IVA, MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, calcular, modulo, type ProductoId, type Seleccion } from "@/lib/precios/catalogo";
 import { clp, paramsDeSeleccion } from "@/lib/ventas/cotizacion";
 
 const IC: Record<ProductoId | "cart", React.ReactNode> = {
@@ -98,7 +98,7 @@ export default function Calculadora({ inicial }: { inicial: Seleccion }) {
                         : <>{clp(m.p)}<small> /mes</small></>}
                     </span>
                     <span className="vc-t">
-                      <b>{m.n}</b><span>{m.w}</span>
+                      <b>{m.n}</b><span>{detalleModulo(m)}</span>
                       {m.anual && !inc && <em className={`vc-fr${sel.anual ? " on" : ""}`}>{sel.anual ? "✓ Gratis con el pago anual" : "Gratis pagando el año"}</em>}
                     </span>
                   </button>

@@ -21,6 +21,8 @@ export interface PricePlan {
   categoryId?: string;   // Sección donde se muestra ("__plans", "__addons", o id de una categoría custom). Vacío = sección por defecto de su pool.
   highlightedFeatures?: string[]; // Textos de características resaltadas (se muestran con ★ y en negrita).
   comingSoon?: boolean;  // Marca el módulo/extra como "Próximamente" (badge; aún no disponible para contratar).
+  cobro?: "anual";       // Módulos: "anual" = `price` se cobra una vez al año (nunca suma al cobro mensual). Vacío = mensual.
+  unico?: number;        // Módulos: pago único al contratarlo (p. ej. implementación de la app), además de su precio.
 }
 
 export interface PricingCategory {
@@ -177,6 +179,8 @@ function cleanPlans(a: unknown): PricePlan[] {
       ...(categoryId ? { categoryId } : {}),
       ...(highlightedFeatures.length ? { highlightedFeatures } : {}),
       ...(o.comingSoon === true ? { comingSoon: true } : {}),
+      ...(o.cobro === "anual" ? { cobro: "anual" as const } : {}),
+      ...(Math.round(Number(o.unico) || 0) > 0 ? { unico: Math.round(Number(o.unico)) } : {}),
     };
   });
 }

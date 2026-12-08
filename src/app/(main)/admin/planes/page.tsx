@@ -290,7 +290,19 @@ export default function PlanesPage() {
             <span style={{ fontFamily: F, fontWeight: 900, color: GOLD }}>$</span>
             <input style={{ ...inp, fontFamily: F, fontWeight: 800, color: GOLD }} type="number" min={0} step={100}
               value={p.price} onChange={e => setPlan("addons", idx, "price", Math.max(0, Math.round(Number(e.target.value) || 0)))} />
-            <span style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)" }}>/mes</span>
+            <span style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)" }}>{p.cobro === "anual" ? "/año" : "/mes"}</span>
+          </div>
+          {/* Cómo se cobra: mensual (suma al cobro de cada mes) o anual (una vez al año, nunca en el mes). */}
+          <div style={{ display: "flex", gap: 4, padding: 3, borderRadius: 10, background: "rgba(87,83,78,.07)", marginBottom: 8 }}>
+            {([["", "Mensual"], ["anual", "Anual"]] as const).map(([v, l]) => (
+              <button key={l} type="button" onClick={() => setPlan("addons", idx, "cobro", v)}
+                style={{ flex: 1, border: 0, borderRadius: 8, padding: "6px 8px", cursor: "pointer", fontFamily: F, fontSize: "0.74rem", fontWeight: 700, color: "#57534E", background: (p.cobro || "") === v ? "#fff" : "transparent", boxShadow: (p.cobro || "") === v ? "0 1px 3px rgba(87,83,78,.16), inset 0 -2px 0 #FEAC01" : "none" }}>{l}</button>
+            ))}
+          </div>
+          <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 10 }}>
+            <span style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text2)", fontWeight: 600, whiteSpace: "nowrap" }}>Pago único al contratar $</span>
+            <input style={{ ...inp, fontFamily: F, fontWeight: 700, padding: "5px 8px" }} type="number" min={0} step={100} placeholder="0"
+              value={p.unico || ""} onChange={e => setPlan("addons", idx, "unico", Math.max(0, Math.round(Number(e.target.value) || 0)))} />
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
             {p.features.map((f, fi) => (
@@ -321,7 +333,7 @@ export default function PlanesPage() {
         {soon && <span style={soonBadge}>Próximamente</span>}
         <div style={moduleIcon}>{icon}</div>
         <div style={{ fontFamily: F, fontSize: "0.88rem", fontWeight: 800, color: "var(--adm-text)", marginBottom: 3 }}>{p.name}</div>
-        <div style={{ fontFamily: F, fontSize: "0.75rem", color: "var(--adm-text3)", fontWeight: 600, marginBottom: 8 }}>{fmt(p.price)} /mes</div>
+        <div style={{ fontFamily: F, fontSize: "0.75rem", color: "var(--adm-text3)", fontWeight: 600, marginBottom: 8 }}>{fmt(p.price)} {p.cobro === "anual" ? "/año" : "/mes"}{p.unico ? ` + ${fmt(p.unico)} único` : ""}</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
           {p.features.map((f, fi) => (
             <span key={fi} style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text2)", display: "flex", gap: 5 }}>

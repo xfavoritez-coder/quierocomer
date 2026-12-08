@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Lock, Monitor, ShoppingBag, QrCode, Gift, ShoppingCart, ArrowRight, Check, Sparkles } from "lucide-react";
 import { useQuery, type Elegir } from "@/components/v2/modulos/Vitrina";
 import Conoce, { precioModulo, tieneConoce } from "./Conoce";
-import { MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, calcular, modulo, type ProductoId, type Promo, type Seleccion } from "@/lib/precios/catalogo";
+import { cobrosAlContratar, detalleModulo, MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, calcular, modulo, type ProductoId, type Promo, type Seleccion } from "@/lib/precios/catalogo";
 
 const $ = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
 const IVA = 0.19;
@@ -17,14 +17,14 @@ export type Hoy = { monto: number; nota: string; boton: string };
 /** Cuánto se paga hoy con la selección (misma regla que /api/billing/plan/pagar; el servidor manda). */
 export function calcularHoy(sel: Seleccion, actual: Seleccion, o: { actualNet: number; quedan: number | null; activo: boolean; dirty: boolean; desde?: string | null; promo?: Promo | null }): Hoy {
   const c = calcular(sel, o.promo);
-  const domNuevo = sel.modulos.includes("dominio") && !actual.modulos.includes("dominio");
-  const dom = !sel.anual && domNuevo ? modulo("dominio")!.p : 0;
-  if (sel.anual) return { monto: Math.round(c.total * 12 * (1 + IVA)), nota: "Un solo pago por los próximos 12 meses.", boton: "Pagar el año" };
+  // Cobros de una vez por módulos nuevos (anual del dominio, implementación de la app…): misma regla que el servidor.
+  const dom = cobrosAlContratar(sel, c.incluidos, (id) => actual.modulos.includes(id)).total;
+  if (sel.anual) return { monto: Math.round((c.total * 12 + dom) * (1 + IVA)), nota: "Un solo pago por los próximos 12 meses.", boton: "Pagar el año" };
   if (!o.dirty) return { monto: Math.round((c.mes + dom) * (1 + IVA)), nota: "Suma 30 días a tu plan.", boton: "Pagar el mes" };
   const dif = c.mes - o.actualNet;
   if (o.actualNet === 0) return { monto: Math.round((c.mes + dom) * (1 + IVA)), nota: "Tu primer mes. Si nunca usaste la prueba, parte con 7 días gratis.", boton: "Contratar y pagar" };
   if (dif <= 0 && !dom && o.activo) return { monto: 0, nota: `Hoy no pagas nada. Tu nuevo total se cobra desde tu próximo pago${o.desde ? `, el ${o.desde}` : ""}.`, boton: "Guardar cambios" };
-  if (o.activo && o.quedan) return { monto: Math.round(((Math.max(0, dif) * Math.min(30, o.quedan)) / 30 + dom) * (1 + IVA)), nota: `La diferencia por los ${Math.min(30, o.quedan)} días que quedan de este mes${dom ? " y el dominio del año" : ""}.`, boton: "Contratar y pagar" };
+  if (o.activo && o.quedan) return { monto: Math.round(((Math.max(0, dif) * Math.min(30, o.quedan)) / 30 + dom) * (1 + IVA)), nota: `La diferencia por los ${Math.min(30, o.quedan)} días que quedan de este mes${dom ? " y los pagos de una vez" : ""}.`, boton: "Contratar y pagar" };
   return { monto: Math.round((c.mes + dom) * (1 + IVA)), nota: "Tu mes completo desde hoy.", boton: "Contratar y pagar" };
 }
 
@@ -108,7 +108,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
                         : <span className="vp-pa"><span>{$(m.p)}<small> /año</small></span><small>Gratis pagando anual</small></span>)
                         : $(m.p)}
                   </span>
-                  <span className="vp-t"><b>{m.n}</b><span>{m.w}</span></span>
+                  <span className="vp-t"><b>{m.n}</b><span>{detalleModulo(m)}</span></span>
                 </button>
                 {verMas(m.id, "Ver más")}
                 </div>
@@ -137,6 +137,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
           <div className="vp-lines">
             {c.lineas.length ? c.lineas.map((l) => <div className="vp-ln" key={l.n}><span>{l.n}{l.s && <small>{l.s}</small>}</span><span>{l.p ? $(l.p) : "$0"}</span></div>) : <p className="vp-empty">Aún no eliges ningún plan.</p>}
             {c.mods.map((m) => <div className="vp-ln" key={m.id}><span>Módulo · {m.n}</span><span>{$(m.p)}</span></div>)}
+            {cobrosAlContratar(sel, c.incluidos, (id) => actual.modulos.includes(id)).items.filter((u) => u.tipo === "unico").map((u) => <div className="vp-ln" key={"u" + u.id}><span>Implementación · {u.n}<small>Pago único, solo al contratarlo</small></span><span>{$(u.monto)}<small>una vez</small></span></div>)}
             {c.yrB > 0 && (sel.anual
               ? <div className="vp-ln"><span>Módulo · Dominio .cl propio<small>Gratis por pagar el año</small></span><span className="gr"><s>{$(c.yrB)}</s> Gratis</span></div>
               : <div className="vp-ln"><span>Módulo · Dominio .cl propio<small>Se cobra una vez al año · <em className="hint">gratis si pagas anual</em></small></span><span>{$(c.yr)}<small>al año</small></span></div>)}

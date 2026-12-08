@@ -1,7 +1,7 @@
 // Datos del sitio comercial (quierocomer.com): productos del megamenú, WhatsApp, planes y precios.
 // Los precios son los vigentes del sitio (mensuales + IVA). Si cambian, se cambian aquí y en ningún otro lado.
 
-import { MODULOS_CAT, modulo, producto, type ProductoId } from "@/lib/precios/catalogo";
+import { detalleModulo, MODULOS_CAT, modulo, producto, type ProductoId } from "@/lib/precios/catalogo";
 
 export const WHATSAPP = "56999946208";
 export const WHATSAPP_URL = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent("Hola, quiero saber más de QuieroComer para mi local.")}`;
@@ -29,7 +29,7 @@ const aPlan = (k: ProductoId): Plan[] =>
   producto(k).planes.filter((x) => x.p > 0).map((x, ix, l) => ({ n: x.n, p: x.p, d: x.para, r: x.tag === "Recomendado", f: [...x.f, ...x.inc.filter((i) => !(l[ix - 1]?.inc || []).includes(i)).map((i) => modulo(i)!.n)] }));
 export const PLANES_POS: Plan[] = aPlan("pos");
 export const PLANES_TIENDA: Plan[] = aPlan("tienda");
-export const MODULOS: [nombre: string, precio: number, desc: string][] = MODULOS_CAT.map((m) => [m.n, m.p, m.w]);
+export const MODULOS: [nombre: string, precio: number, desc: string][] = MODULOS_CAT.map((m) => [m.n, m.p, detalleModulo(m)]);
 
 export const clp = (n: number) => "$" + n.toLocaleString("es-CL");
 

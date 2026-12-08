@@ -9,7 +9,7 @@ import { CreditCard, Lock, RefreshCw, Tag, X, FileText, Receipt, Building2, MapP
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import SuscripcionTodas from "./SuscripcionTodas";
 import VitrinaPlan, { calcularHoy } from "./VitrinaPlan";
-import { aplicarPrecios, calcular, idCatalogo, mismaSeleccion, modulo, seleccionDe, type Promo, type Seleccion } from "@/lib/precios/catalogo";
+import { aplicarPrecios, calcular, cobrosAlContratar, idCatalogo, mismaSeleccion, modulo, seleccionDe, type Promo, type Seleccion } from "@/lib/precios/catalogo";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Field, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
 
@@ -291,6 +291,7 @@ function UnaSucursal() {
             {cuentaSel.lineas.map((l) => <div key={l.n}><span>{l.n}</span><b>{fmt(l.p)}</b></div>)}
             {cuentaSel.mods.map((m) => <div key={m.id}><span>{m.n}</span><b>{fmt(m.p)}</b></div>)}
             {cuentaSel.yrB > 0 && <div><span>Dominio .cl propio<small>{sel.anual ? "Gratis con pago anual" : "Una vez al año"}</small></span><b>{sel.anual ? "Gratis" : fmt(cuentaSel.yrB)}</b></div>}
+            {cobrosAlContratar(sel, cuentaSel.incluidos, (id) => actual.modulos.includes(id)).items.filter((u) => u.tipo === "unico").map((u) => <div key={"u" + u.id}><span>Implementación · {u.n}<small>Pago único</small></span><b>{fmt(u.monto)}</b></div>)}
           </div>
           <div className="q-ck-s">
             {(cuentaSel.pct > 0 || cuentaSel.anu > 0 || !!cuentaSel.promo) && <div><span>Subtotal</span><b>{fmt(lista)}</b></div>}

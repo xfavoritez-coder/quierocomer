@@ -2,7 +2,8 @@
 // (quierocomer.com/precios) y para la vitrina de Mi suscripción. Precios netos mensuales (+ IVA).
 
 export type ModuloId = "boletas" | "mesas" | "kds" | "inventario" | "finanzas" | "apps" | "repartidores" | "recuperacion" | "app" | "whatsapp" | "dominio";
-export type Modulo = { id: ModuloId; n: string; p: number; w: string; anual?: boolean };
+/** `anual`: `p` se cobra una vez al año (no suma al mes). `unico`: pago único al contratarlo, además de `p`. */
+export type Modulo = { id: ModuloId; n: string; p: number; w: string; anual?: boolean; unico?: number };
 export type ProductoId = "pos" | "tienda" | "carta" | "loyalty";
 export type PlanCat = { id: string; n: string; p: number; tag?: string; suave?: boolean; para: string; f: string[]; inc: ModuloId[]; ref: number };
 export type Producto = { k: ProductoId; n: string; d: string; planes: PlanCat[] };
@@ -19,11 +20,26 @@ export const MODULOS_CAT: Modulo[] = [
   { id: "apps", n: "Integración apps de delivery", p: 9900, w: "Uber Eats y PedidosYa en tu POS" },
   { id: "repartidores", n: "App repartidores propios", p: 14900, w: "Seguimiento en vivo y propinas" },
   { id: "recuperacion", n: "Recuperación de clientes", p: 12900, w: "Cupones a quienes dejaron de pedir" },
-  { id: "app", n: "App propia con tu marca (iPhone y Android)", p: 14900, w: "En App Store y Google Play. Implementación única $29.900" },
+  { id: "app", n: "App propia con tu marca (iPhone y Android)", p: 14900, unico: 29900, w: "En App Store y Google Play" },
   { id: "whatsapp", n: "Pedidos por WhatsApp", p: 9900, w: "Pedidos desde tu carta digital" },
-  { id: "dominio", n: "Dominio .cl propio", p: 19900, anual: true, w: "Tu tienda en turestaurante.cl, con registro y renovación incluidos" },
+  { id: "dominio", n: "Dominio .cl propio", p: 10900, anual: true, w: "Tu tienda en turestaurante.cl, con registro y renovación incluidos" },
 ];
 export const modulo = (id: string) => MODULOS_CAT.find((m) => m.id === id);
+/** Descripción del módulo con su pago único, si tiene (p. ej. «… · Implementación única $29.900»). */
+export const detalleModulo = (m: Modulo) => m.unico ? m.w + ". Implementación única $" + m.unico.toLocaleString("es-CL") : m.w;
+
+/** Lo que se cobra una sola vez al contratar módulos nuevos: los anuales (gratis pagando el plan anual) y los
+ *  pagos únicos (p. ej. implementación de la app). Los módulos que vienen incluidos en un plan no pagan nada.
+ *  `yaTiene`: módulos que el local ya tenía (esos no se vuelven a cobrar). Misma regla en el panel y en el cobro. */
+export function cobrosAlContratar(sel: Seleccion, incluidos: Set<string>, yaTiene: (id: string) => boolean) {
+  const items: { id: string; n: string; monto: number; tipo: "anual" | "unico"; gratis?: boolean }[] = [];
+  sel.modulos.filter((id) => !incluidos.has(id) && !yaTiene(id)).forEach((id) => {
+    const m = modulo(id); if (!m) return;
+    if (m.anual) items.push({ id, n: m.n, monto: sel.anual ? 0 : m.p, tipo: "anual", gratis: sel.anual });
+    if (m.unico) items.push({ id, n: m.n, monto: m.unico, tipo: "unico" });
+  });
+  return { items, total: items.reduce((a, i) => a + i.monto, 0) };
+}
 
 type PlanBase = Omit<PlanCat, "ref">;
 const BASE: { k: ProductoId; n: string; d: string; planes: PlanBase[] }[] = [
@@ -144,7 +160,7 @@ export function mismaSeleccion(a: Seleccion, b: Seleccion) {
 // ── Precios vivos ────────────────────────────────────────────────────────────────────────────────────────
 // Los precios que se editan en /admin/planes (pricing_config) mandan: se aplican sobre este catálogo en el
 // servidor (getPricing) y en el navegador (usePrecios / Mi suscripción). Los textos y lo que incluye cada plan
-// siguen aquí. El dominio no se toca: en pricing_config va en $0 para que nunca sume al cobro mensual.
+// siguen aquí. «Anual» y «Pago único» también vienen de /admin/planes.
 type PrecioCfg = { id: string; price: number };
 let versionPrecios = 0;
 export const versionDePrecios = () => versionPrecios;
@@ -156,9 +172,16 @@ export function aplicarPrecios(cfg: { plans?: PrecioCfg[]; addons?: PrecioCfg[] 
   };
   let cambio = false;
   MODULOS_CAT.forEach((m) => {
-    if (m.anual) return;
+    const c = (cfg.addons as (PrecioCfg & { cobro?: string; unico?: number })[] | undefined)?.find((i) => i.id === idConfig(m.id));
+    if (!c) return;
+    // Un anual sin «Anual» marcado en /admin/planes es la config antigua (dominio en $0): se respeta el de aquí.
+    if (m.anual && c.cobro !== "anual") return;
+    const anual = c.cobro === "anual";
     const p = precioDe(cfg.addons, idConfig(m.id));
     if (p != null && p !== m.p) { m.p = p; cambio = true; }
+    if (anual !== !!m.anual) { m.anual = anual; cambio = true; }
+    const u = Math.round(Number(c.unico) || 0);
+    if (u > 0 && u !== m.unico) { m.unico = u; cambio = true; }
   });
   PRODUCTOS_CAT.forEach((pr) => pr.planes.forEach((pl) => {
     if (pl.p === 0) return; // Carta gratis

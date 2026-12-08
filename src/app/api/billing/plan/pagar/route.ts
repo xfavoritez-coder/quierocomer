@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { flowPost, safeFlowEmail } from "@/lib/billing/flow";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
 import { getPricing } from "@/lib/pricing";
-import { calcular, idConfig, modulo } from "@/lib/precios/catalogo";
+import { calcular, cobrosAlContratar, idConfig } from "@/lib/precios/catalogo";
 import { getPromo, marcarPromoAplicada } from "@/lib/billing/promo";
 import { ACCION_PENDIENTE, IVA, aplicarItems, descuentoEsNuestro, guardarCombo, itemsDe, limpiarSeleccion } from "@/lib/billing/planNuevo";
 
@@ -17,7 +17,8 @@ const DIA = 864e5;
  * - Mensual con cambios: si sube, cobra la diferencia por los días que quedan (o el mes completo si no hay
  *   período vigente); si baja, se guarda para el próximo cobro. Primera vez sin prueba usada: 7 días gratis.
  * - modo "pagar" (sin cambios): cobra el mes completo y suma 30 días (pagar ahora, por adelantado o reactivar).
- * El dominio .cl, pagando mensual, se cobra una vez ($19.900 + IVA) cuando se agrega.
+ * Módulos de cobro anual (dominio) y pagos únicos (implementación de la app): se cobran una vez al agregarlos
+ * (el anual va gratis pagando el plan anual). Todo se configura en /admin/planes.
  * Confirmación de Flow: /api/billing/plan/confirmar. Regreso: /api/billing/subscription-pay/return (sin cambios).
  */
 export async function POST(req: NextRequest) {
@@ -65,9 +66,9 @@ export async function POST(req: NextRequest) {
   const now = new Date();
   const fin = r.currentPeriodEnd ? new Date(r.currentPeriodEnd) : null;
   const vigente = !!fin && fin > now && ["ACTIVE", "TRIALING", "CANCELED"].includes(r.subscriptionStatus);
-  const dominio = modulo("dominio")!;
-  const dominioNuevo = sel.modulos.includes("dominio") && !activos.has(idConfig("dominio"));
-  const dominioCobro = !sel.anual && dominioNuevo ? dominio.p : 0;
+  // Cobros de una vez por módulos nuevos: anuales (dominio; gratis pagando el año) y pagos únicos (implementación).
+  const unicos = cobrosAlContratar(sel, cuenta.incluidos, (id) => activos.has(idConfig(id)));
+  const dominioCobro = unicos.total;
   const nuevoNet = cuenta.mes;
 
   const guardar = async () => { await aplicarItems(restaurantId, items); await guardarCombo(restaurantId, cuenta.desc + promoMonto); await marcarPromoAplicada(restaurantId, promoMonto); };
@@ -75,7 +76,7 @@ export async function POST(req: NextRequest) {
   let tipo: "anual" | "mes" | "prorrateo";
   let chargeNet: number;
   if (sel.anual) {
-    tipo = "anual"; chargeNet = cuenta.total * 12;
+    tipo = "anual"; chargeNet = cuenta.total * 12 + dominioCobro; // pagos únicos (el dominio va gratis)
   } else if (body.modo === "pagar") {
     tipo = "mes"; chargeNet = nuevoNet + dominioCobro;
   } else {
@@ -116,7 +117,7 @@ export async function POST(req: NextRequest) {
     await prisma.panelActivity.create({
       data: {
         restaurantId, action: ACCION_PENDIENTE,
-        details: { token: payment.token, commerceOrder, tipo, anual: sel.anual, items, combo: cuenta.desc + promoMonto, promo: promoMonto, chargeNet, chargeGross, mensualNet: nuevoNet, lineas: cuenta.lineas.map((l) => l.n) },
+        details: { token: payment.token, commerceOrder, tipo, anual: sel.anual, items, combo: cuenta.desc + promoMonto, promo: promoMonto, chargeNet, chargeGross, mensualNet: nuevoNet, lineas: cuenta.lineas.map((l) => l.n), unicos: unicos.items },
       },
     });
     return NextResponse.json({ ok: true, action: "pay", url: `${payment.url}?token=${payment.token}`, chargeNet, chargeGross });

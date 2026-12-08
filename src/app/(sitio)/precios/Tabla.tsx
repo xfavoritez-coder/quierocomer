@@ -5,7 +5,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { clp } from "@/components/sitio/datos";
 import { usePrecios } from "@/lib/precios/usePrecios";
-import { DCTO_ANUAL, MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, modulo, producto, type Producto } from "@/lib/precios/catalogo";
+import { detalleModulo, DCTO_ANUAL, MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, modulo, producto, type Producto } from "@/lib/precios/catalogo";
 
 const TABS = [
   ["punto-de-venta", "Punto de venta"],
@@ -56,7 +56,7 @@ function Modulos({ anual }: { anual: boolean }) {
           return (
             <div className="ad" key={m.id}>
               <b>{m.n}</b>
-              <span>{m.w}</span>
+              <span>{detalleModulo(m)}</span>
               {pl.length > 0 && <div className="pr-tags"><i className="pr-inc">Incluido en {pl.length > 1 ? pl.slice(0, -1).join(", ") + " y " + pl[pl.length - 1] : pl[0]}</i></div>}
               {<em>{anual && !m.anual && <s>{clp(m.p)}</s>}{clp(anual && !m.anual ? anualDe(m.p) : m.p)} <small>{m.anual ? "al año + IVA" : "/mes + IVA"}</small></em>}
             </div>

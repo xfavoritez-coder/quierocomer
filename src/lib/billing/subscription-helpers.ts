@@ -45,7 +45,8 @@ export async function getRestaurantSubscriptions(restaurantId: string): Promise<
   return subs.map(sub => {
     const catalog = itemMap.get(sub.itemId);
     const catalogPrice = catalog?.price ?? 0;
-    const price = sub.priceOverride ?? catalogPrice;
+    // Un módulo de cobro anual (p. ej. el dominio) se cobra al contratarlo, nunca en el total del mes.
+    const price = catalog?.cobro === "anual" ? 0 : sub.priceOverride ?? catalogPrice;
     return {
       itemId: sub.itemId,
       itemType: sub.itemType,

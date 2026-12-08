@@ -8,7 +8,7 @@
 // Los ítems antiguos que no están en el catálogo nuevo se conservan tal cual (no se cancelan).
 import { useCallback, useEffect, useState } from "react";
 
-type Item = { id: string; name: string; price: number; categoryId?: string | null };
+type Item = { id: string; name: string; price: number; categoryId?: string | null; cobro?: string; unico?: number };
 type Sub = { itemId: string; itemType: string; categoryId: string | null; status: string };
 type Flags = { plan: string; posEnabled: boolean; ecommerceEnabled: boolean; appEnabled: boolean; orderingNavHidden: boolean; isDemo: boolean; billingExempt: boolean; billingCustomPrice: number | null };
 
@@ -119,7 +119,7 @@ export default function PlanModulos({ restaurantId, onCambio }: { restaurantId: 
         <div className="pm-mods">{modulos.map((a) => {
           const on = mods.has(a.id);
           return <button type="button" role="switch" aria-checked={on} key={a.id} className={`pm-mod${on ? " on" : ""}`} onClick={() => toggleMod(a.id)}>
-            <span><b>{a.name}</b><small>{a.id === "dominio" ? "$19.900/año · gratis pagando anual" : a.price ? `${clp(a.price)}/mes` : "Incluido"}</small></span><span className="pm-tg"><i /></span>
+            <span><b>{a.name}</b><small>{a.cobro === "anual" ? clp(a.price) + "/año · gratis pagando anual" : a.id === "dominio" ? "Cobro anual · ver /admin/planes" : a.price ? clp(a.price) + "/mes" + (a.unico ? " + " + clp(a.unico) + " único" : "") : "Incluido"}</small></span><span className="pm-tg"><i /></span>
           </button>;
         })}</div>
       </Grupo>
