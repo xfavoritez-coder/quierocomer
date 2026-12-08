@@ -1,0 +1,250 @@
+// Notificaciones del panel (dueño, dic 2026). Se CALCULAN al momento desde los datos que ya existen (encuestas,
+// pedidos, caja, suscripción, recuperación, ventas): no hay tabla nueva. Cada aviso tiene un id estable; lo único
+// que se guarda es qué ids ya vio alguien del local (PanelActivity «notif_visto»). Si cualquiera del local abre la
+// campana o la página, todo lo que se mostró queda leído para todos, haya hecho clic o no.
+// Solo en el panel: nada se manda por correo.
+import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
+import { chileDayRangeUtc } from "@/lib/driver/serialize";
+import { usoTienda } from "@/lib/billing/order-limits";
+
+export type Nivel = "urgente" | "aviso" | "info";
+export type Aviso = {
+  id: string; nivel: Nivel; icono: string; titulo: string; cuerpo: string;
+  href?: string; cta?: string; at: string; soloDueno?: boolean;
+};
+
+const VENTANA_DIAS = 14;
+const H = 3600e3, D = 24 * H;
+const ymdChile = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(d);
+const a9 = (ymd: string) => new Date(chileDayRangeUtc(ymd).start.getTime() + 9 * H); // 9:00 de ese día en Chile
+const sumaDias = (ymd: string, n: number) => ymdChile(new Date(chileDayRangeUtc(ymd).start.getTime() + 12 * H + n * D));
+const fmt = (n: number) => `$${Math.round(n).toLocaleString("es-CL")}`;
+const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const diaSemana = (ymd: string) => DIAS[new Date(`${ymd}T12:00:00Z`).getUTCDay()];
+const fechaCorta = (d: Date) => d.toLocaleDateString("es-CL", { day: "numeric", month: "long", timeZone: "America/Santiago" });
+const promedio = (ratings: unknown) => {
+  const r = (ratings && typeof ratings === "object" ? ratings : {}) as Record<string, { v?: number }>;
+  const vs = Object.values(r).map((x) => Number(x?.v)).filter((v) => v >= 1 && v <= 5);
+  return vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null;
+};
+const uno = (n: number, s: string, p: string) => `${n} ${n === 1 ? s : p}`;
+const safe = async <T,>(p: Promise<T>, def: T): Promise<T> => { try { return await p; } catch { return def; } };
+
+/** Ventas por día (Chile) en un rango: mismo criterio que el Inicio (POS + online sin espejo, sin propinas ni despacho). */
+async function ventasPorDia(restaurantId: string, desde: string, hasta: string): Promise<Map<string, number>> {
+  const start = chileDayRangeUtc(desde).start, end = chileDayRangeUtc(hasta).end;
+  const [pos, online] = await Promise.all([
+    prisma.posOrder.findMany({ where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: start, lte: end } }, select: { totalAmount: true, tipAmount: true, deliveryFee: true, createdAt: true, externalId: true } }),
+    prisma.onlineOrder.findMany({ where: { restaurantId, status: { not: "CANCELLED" }, source: { in: ["ecommerce", "toteat-import"] }, createdAt: { gte: start, lte: end }, OR: [{ paymentStatus: "paid" }, { paymentMethod: { notIn: ["webpay", "flow", "mercadopago"] } }] }, select: { id: true, total: true, deliveryFee: true, createdAt: true } }),
+  ]);
+  const espejo = new Set(pos.filter((o) => o.externalId?.startsWith("oo-")).map((o) => o.externalId!.slice(3)));
+  const m = new Map<string, number>();
+  for (const o of pos) { const k = ymdChile(o.createdAt); m.set(k, (m.get(k) || 0) + Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0))); }
+  for (const o of online) { if (espejo.has(o.id)) continue; const k = ymdChile(o.createdAt); m.set(k, (m.get(k) || 0) + Math.max(0, (o.total || 0) - (o.deliveryFee ?? 0))); }
+  return m;
+}
+
+const ABIERTO: Prisma.PosOrderWhereInput = { posStatus: { notIn: ["canceled", "delivered"] }, opsStage: { not: "delivered" }, completedAt: null, closedUnpaidAt: null };
+
+/** Todos los avisos de un local, del más nuevo al más viejo. */
+export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
+  const ahora = new Date();
+  const hoy = ymdChile(ahora), ayer = sumaDias(hoy, -1);
+  const desde = new Date(ahora.getTime() - VENTANA_DIAS * D);
+  const out: Aviso[] = [];
+  const add = (a: Omit<Aviso, "at"> & { at: Date }) => { if (a.at.getTime() <= ahora.getTime()) out.push({ ...a, at: a.at.toISOString() }); };
+
+  const r = await prisma.restaurant.findUnique({
+    where: { id: restaurantId },
+    select: { billingExempt: true, subscriptionStatus: true, currentPeriodEnd: true, trialEndsAt: true, flowSubscriptionId: true, plan: true },
+  });
+  if (!r) return [];
+
+  await Promise.all([
+    // ── Valoraciones: las de 1-2★ al tiro (urgente); el resto, un resumen por día a las 9:00 del día siguiente.
+    safe(prisma.ecommerceSurveyResponse.findMany({ where: { restaurantId, createdAt: { gte: desde } }, select: { id: true, customerName: true, comment: true, ratings: true, createdAt: true }, orderBy: { createdAt: "desc" }, take: 300 }), []).then((rs) => {
+      const porDia = new Map<string, { n: number; suma: number; frase: string | null }>();
+      for (const v of rs) {
+        const p = promedio(v.ratings); if (p == null) continue;
+        if (p <= 2) {
+          add({ id: `val-${v.id}`, nivel: "urgente", icono: "⭐", at: v.createdAt,
+            titulo: `Nueva valoración de ${Math.round(p)}★`,
+            cuerpo: `${v.comment ? `«${v.comment.slice(0, 140)}»` : "Sin comentario"}${v.customerName ? ` · ${v.customerName}` : ""}`,
+            href: "/panel/clientes/satisfaccion-y-resenas", cta: "Ver valoración" });
+          continue;
+        }
+        const k = ymdChile(v.createdAt); if (k === hoy) continue;
+        const d = porDia.get(k) || { n: 0, suma: 0, frase: null };
+        d.n++; d.suma += p; if (!d.frase && v.comment && p >= 4) d.frase = v.comment.slice(0, 90);
+        porDia.set(k, d);
+      }
+      for (const [k, d] of porDia) {
+        const cuando = k === ayer ? "ayer" : `el ${diaSemana(k)}`;
+        add({ id: `valdia-${k}`, nivel: "info", icono: "💬", at: a9(sumaDias(k, 1)),
+          titulo: `${uno(d.n, "valoración nueva", "valoraciones nuevas")} ${cuando} · promedio ${(d.suma / d.n).toFixed(1).replace(".", ",")}`,
+          cuerpo: d.frase ? `«${d.frase}»${d.n > 1 ? ` y ${uno(d.n - 1, "más", "más")}` : ""}` : "Revisa lo que dicen tus clientes.",
+          href: "/panel/clientes/satisfaccion-y-resenas", cta: "Verlas" });
+      }
+    }),
+
+    // ── Pedidos que siguen abiertos hace más de 10 horas (probablemente quedaron sin cerrar).
+    safe(prisma.posOrder.findMany({ where: { restaurantId, ...ABIERTO, createdAt: { gte: new Date(ahora.getTime() - 7 * D), lte: new Date(ahora.getTime() - 10 * H) } }, select: { id: true, tableLabel: true, saleType: true, totalAmount: true, createdAt: true }, orderBy: { createdAt: "asc" }, take: 50 }), []).then((ps) => {
+      if (!ps.length) return;
+      const ult = ps[ps.length - 1];
+      const nombres = ps.slice(0, 3).map((p) => p.tableLabel || (p.saleType === "delivery" ? "un delivery" : p.saleType === "pickup" ? "un retiro" : "una venta"));
+      const total = ps.reduce((a, p) => a + (p.totalAmount || 0), 0);
+      add({ id: `abiertos-${ps.map((p) => p.id.slice(-6)).join("")}`.slice(0, 120), nivel: "aviso", icono: "🧾", at: new Date(ult.createdAt.getTime() + 10 * H),
+        titulo: `${uno(ps.length, "pedido sigue abierto", "pedidos siguen abiertos")} hace más de 10 horas`,
+        cuerpo: `${nombres.join(", ")}${ps.length > 3 ? ` y ${ps.length - 3} más` : ""} · ${fmt(total)}. Probablemente quedaron sin cerrar.`,
+        href: "/panel/punto-de-venta", cta: "Ver pedidos" });
+    }),
+
+    // ── Cajas cerradas con pedidos todavía abiertos.
+    safe(prisma.posCashSession.findMany({ where: { restaurantId, closedAt: { gte: new Date(ahora.getTime() - 7 * D) } }, select: { id: true, openedAt: true, closedAt: true, closedBy: true }, orderBy: { closedAt: "desc" }, take: 20 }), []).then(async (cs) => {
+      for (const c of cs) {
+        if (!c.closedAt) continue;
+        const ps = await safe(prisma.posOrder.findMany({ where: { restaurantId, ...ABIERTO, createdAt: { gte: c.openedAt, lte: c.closedAt } }, select: { totalAmount: true } }), []);
+        if (!ps.length) continue;
+        add({ id: `caja-${c.id}`, nivel: "aviso", icono: "🔒", at: c.closedAt,
+          titulo: `Se cerró la caja con ${uno(ps.length, "pedido sin cerrar", "pedidos sin cerrar")}`,
+          cuerpo: `${c.closedBy ? `La cerró ${c.closedBy} · ` : ""}${fmt(ps.reduce((a, p) => a + (p.totalAmount || 0), 0))} en pedidos abiertos.`,
+          href: "/panel/punto-de-venta", cta: "Revisar" });
+      }
+    }),
+
+    // ── Clientes recuperados (volvieron con el cupón de recuperación).
+    safe(prisma.recoveryEnrollment.findMany({ where: { restaurantId, convertedAt: { gte: new Date(ahora.getTime() - 35 * D) } }, select: { id: true, customerName: true, convertedAt: true, convertedOrderId: true, couponCode: true, contextJson: true }, orderBy: { convertedAt: "desc" }, take: 60 }), []).then(async (rs) => {
+      if (!rs.length) return;
+      const ids = rs.map((x) => x.convertedOrderId).filter((x): x is string => !!x);
+      const ords = ids.length ? await safe(prisma.onlineOrder.findMany({ where: { id: { in: ids } }, select: { id: true, total: true } }), []) : [];
+      const monto = new Map(ords.map((o) => [o.id, o.total || 0]));
+      const mes = ymdChile(ahora).slice(0, 7);
+      const delMes = rs.filter((x) => x.convertedAt && ymdChile(x.convertedAt).slice(0, 7) === mes);
+      const totalMes = delMes.reduce((a, x) => a + (monto.get(x.convertedOrderId || "") || 0), 0);
+      for (const x of rs) {
+        if (!x.convertedAt || x.convertedAt < desde) continue;
+        const dias = Number((x.contextJson as { daysSince?: number } | null)?.daysSince) || null;
+        const pago = monto.get(x.convertedOrderId || "");
+        add({ id: `rec-${x.id}`, nivel: "info", icono: "💚", at: x.convertedAt,
+          titulo: `Recuperaste a ${x.customerName?.split(" ").slice(0, 2).join(" ") || "un cliente"}`,
+          cuerpo: `Volvió${dias ? ` después de ${dias} días` : ""}${x.couponCode ? " con su cupón" : ""}${pago ? ` y pagó ${fmt(pago)}` : ""}. Este mes llevas ${uno(delMes.length, "cliente recuperado", "clientes recuperados")}${totalMes ? ` · ${fmt(totalMes)}` : ""}.`,
+          href: "/panel/clientes/recuperacion", cta: "Ver clientes" });
+      }
+    }),
+
+    // ── Tope de pedidos de la tienda online (por ciclo).
+    safe(usoTienda(restaurantId), null).then((u) => {
+      if (!u || u.limite == null || u.pct < 80) return;
+      const lleno = u.usados >= u.limite;
+      add({ id: `tope${lleno ? 100 : 80}-${u.inicio.slice(0, 10)}`, nivel: lleno ? "urgente" : "aviso", icono: "🛍️", at: new Date(Math.max(new Date(u.inicio).getTime(), ahora.getTime() - 6 * H)),
+        titulo: lleno ? "Tu tienda online dejó de recibir pedidos" : `Llevas ${u.usados} de ${u.limite} pedidos de tu plan`,
+        cuerpo: lleno ? `Llegaste a los ${u.limite} pedidos del ciclo. Vuelve a recibir pedidos el ${fechaCorta(new Date(u.fin))}${u.siguiente ? ` o al pasar a ${u.siguiente.n}` : ""}.` : `Al llegar a ${u.limite}, la tienda deja de recibir pedidos hasta el ${fechaCorta(new Date(u.fin))}.`,
+        href: u.siguiente ? `/panel/suscripcion?agregar=tienda:${u.siguiente.id}&revisar=1` : "/panel/suscripcion", cta: u.siguiente ? `Ver ${u.siguiente.n}` : "Ver mi plan", soloDueno: true });
+    }),
+
+    // ── Sugerencias y logros según sus ventas (ayer vs. el mismo día de las semanas anteriores).
+    safe(ventasPorDia(restaurantId, sumaDias(hoy, -57), ayer), new Map<string, number>()).then((v) => {
+      const va = v.get(ayer) || 0;
+      const prev = [7, 14, 21, 28, 35, 42, 49, 56].map((n) => v.get(sumaDias(ayer, -n)) || 0);
+      const semanaPasada = prev[0];
+      const dia = diaSemana(ayer);
+      const conDatos = prev.filter((x) => x > 0).length;
+      if (va > 0 && conDatos >= 4 && va > Math.max(...prev)) {
+        add({ id: `record-${ayer}`, nivel: "info", icono: "🎉", at: a9(hoy),
+          titulo: `¡Récord! Tu mejor ${dia}`,
+          cuerpo: `${fmt(va)} en ventas, ${Math.round(((va - Math.max(...prev)) / Math.max(...prev)) * 100)}% más que tu ${dia} más alto de las últimas 8 semanas.`,
+          href: "/panel/analytics?pestana=ventas&periodo=ayer", cta: "Ver reporte" });
+      } else if (semanaPasada >= 50000 && va < semanaPasada * 0.85) {
+        add({ id: `baja-${ayer}`, nivel: "info", icono: "📉", at: a9(hoy),
+          titulo: `Ayer vendiste ${Math.round((1 - va / semanaPasada) * 100)}% menos que el ${dia} pasado`,
+          cuerpo: `${fmt(va)} contra ${fmt(semanaPasada)}. Revisa en el reporte en qué horario y canal se notó la baja.`,
+          href: "/panel/analytics?pestana=ventas&periodo=ayer", cta: "Ver reporte" });
+      }
+    }),
+  ]);
+
+  // ── Platos muy vendidos sin foto (una sugerencia por semana).
+  if (!out.some((a) => a.id.startsWith("foto-"))) {
+    const lunes = sumaDias(hoy, -((new Date(`${hoy}T12:00:00Z`).getUTCDay() + 6) % 7));
+    const top = await safe((async () => {
+      const desde30 = new Date(ahora.getTime() - 30 * D);
+      const ps = await prisma.posOrder.findMany({ where: { restaurantId, posStatus: { not: "canceled" }, createdAt: { gte: desde30 } }, select: { items: true }, take: 3000 });
+      const cnt = new Map<string, number>();
+      for (const o of ps) for (const it of (Array.isArray(o.items) ? o.items : []) as Record<string, unknown>[]) { const n = String(it.name || "").trim(); if (n) cnt.set(n, (cnt.get(n) || 0) + (Number(it.quantity ?? it.qty) || 1)); }
+      return [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+    })(), [] as [string, number][]);
+    if (top.length) {
+      const dishes = await safe(prisma.dish.findMany({ where: { restaurantId, deletedAt: null, isActive: true, name: { in: top.map((t) => t[0]) } }, select: { id: true, name: true, photos: true } }), []);
+      const pos = top.findIndex(([n]) => dishes.some((d) => d.name === n && !d.photos?.length));
+      if (pos >= 0) {
+        const d = dishes.find((x) => x.name === top[pos][0])!;
+        add({ id: `foto-${d.id}-${lunes}`, nivel: "info", icono: "💡", at: a9(lunes),
+          titulo: `${d.name} no tiene foto`,
+          cuerpo: `Es tu ${pos + 1}.º plato más vendido del último mes (${top[pos][1]} unidades). Con una buena foto se ve mucho más en tu carta y en la tienda.`,
+          href: "/panel/menus", cta: "Subir foto" });
+      }
+    }
+  }
+
+  // ── Plan: vencimiento, holgura y pago pendiente (solo el dueño).
+  if (!r.billingExempt) {
+    const fin = r.currentPeriodEnd;
+    if (r.subscriptionStatus === "PAST_DUE" && fin) {
+      add({ id: `plan-pausa-${fin.toISOString().slice(0, 10)}`, nivel: "urgente", icono: "⛔", at: new Date(fin.getTime() + 5 * D),
+        titulo: "Tus pedidos online están en pausa", cuerpo: "No hemos recibido el pago de tu plan. Paga y se reactivan al tiro.",
+        href: "/panel/suscripcion", cta: "Pagar ahora", soloDueno: true });
+    } else if (fin && fin < ahora && ["ACTIVE", "TRIALING"].includes(r.subscriptionStatus)) {
+      add({ id: `plan-vencido-${fin.toISOString().slice(0, 10)}`, nivel: "urgente", icono: "📅", at: fin,
+        titulo: "Tu plan venció", cuerpo: `Tienes hasta el ${fechaCorta(new Date(fin.getTime() + 5 * D))} para pagar antes de que se pausen tus pedidos online.`,
+        href: "/panel/suscripcion", cta: "Ir a Mi suscripción", soloDueno: true });
+    } else if (fin && !r.flowSubscriptionId && fin.getTime() - ahora.getTime() < 3 * D) {
+      const dias = Math.max(1, Math.ceil((fin.getTime() - ahora.getTime()) / D));
+      add({ id: `plan-vence-${fin.toISOString().slice(0, 10)}`, nivel: "aviso", icono: "📅", at: new Date(fin.getTime() - 3 * D),
+        titulo: `Tu plan vence en ${uno(dias, "día", "días")}`, cuerpo: `Se renueva el ${fechaCorta(fin)}. Paga antes para que todo siga funcionando.`,
+        href: "/panel/suscripcion", cta: "Ir a Mi suscripción", soloDueno: true });
+    }
+    if (r.subscriptionStatus === "TRIALING" && r.trialEndsAt && r.trialEndsAt > ahora && r.trialEndsAt.getTime() - ahora.getTime() < 2 * D) {
+      add({ id: `prueba-${r.trialEndsAt.toISOString().slice(0, 10)}`, nivel: "aviso", icono: "⏳", at: new Date(r.trialEndsAt.getTime() - 2 * D),
+        titulo: "Tu prueba gratis termina pronto", cuerpo: `Termina el ${fechaCorta(r.trialEndsAt)}. Elige tu plan para no perder nada.`,
+        href: "/panel/suscripcion", cta: "Elegir plan", soloDueno: true });
+    }
+  }
+
+  return out.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+// Caché corta: el selector y la campana preguntan seguido, y calcular todo cuesta varias consultas.
+const cache = new Map<string, { t: number; v: Aviso[] }>();
+export async function avisosCache(restaurantId: string): Promise<Aviso[]> {
+  const c = cache.get(restaurantId);
+  if (c && Date.now() - c.t < 90_000) return c.v;
+  const v = await avisosDe(restaurantId).catch(() => [] as Aviso[]);
+  cache.set(restaurantId, { t: Date.now(), v });
+  return v;
+}
+
+/** Ids que alguien del local ya vio (últimos 30 días). */
+export async function vistos(restaurantIds: string[]): Promise<Map<string, Set<string>>> {
+  const rows = await safe(prisma.panelActivity.findMany({
+    where: { restaurantId: { in: restaurantIds }, action: "notif_visto", createdAt: { gte: new Date(Date.now() - 30 * D) } },
+    select: { restaurantId: true, details: true }, orderBy: { createdAt: "desc" }, take: 500,
+  }), []);
+  const m = new Map<string, Set<string>>(restaurantIds.map((id) => [id, new Set<string>()]));
+  for (const r of rows) {
+    const ids = (r.details as { ids?: unknown } | null)?.ids;
+    if (Array.isArray(ids)) for (const id of ids) if (typeof id === "string") m.get(r.restaurantId)?.add(id);
+  }
+  return m;
+}
+
+/** Marca como vistos los ids que se mostraron (por local). Solo guarda los que no estaban ya vistos. */
+export async function marcarVistos(porLocal: Record<string, string[]>, ownerId?: string | null) {
+  const ya = await vistos(Object.keys(porLocal));
+  const data = Object.entries(porLocal)
+    .map(([rid, ids]) => ({ rid, ids: [...new Set(ids)].filter((id) => typeof id === "string" && id.length < 200 && !ya.get(rid)?.has(id)).slice(0, 100) }))
+    .filter((x) => x.ids.length);
+  if (!data.length) return 0;
+  await prisma.panelActivity.createMany({ data: data.map((x) => ({ restaurantId: x.rid, ownerId: ownerId || null, action: "notif_visto", details: { ids: x.ids } })) });
+  return data.reduce((a, x) => a + x.ids.length, 0);
+}
