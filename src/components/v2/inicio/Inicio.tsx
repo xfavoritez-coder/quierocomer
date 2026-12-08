@@ -3,8 +3,8 @@
 // Dos modos: cuenta recién creada (primeros pasos + ejemplo) y local con ventas.
 // Ventas: reporte existente /api/panel/ecommerce/pos-orders/report (hoy hasta esta hora
 // vs el mismo día de la semana pasada hasta la misma hora). Avisos: /api/panel/inicio.
-// Período: ?periodo=ayer|semana (hoy no se escribe). Ayer se compara con el mismo día de la semana anterior;
-// esta semana (lunes a hoy) con los mismos días de la semana pasada.
+// Período: ?periodo=ayer|semana|mes (hoy no se escribe). Ayer se compara con el mismo día de la semana anterior;
+// esta semana (lunes a hoy) con los mismos días de la semana pasada; este mes (día 1 a hoy) con el mes pasado a la misma altura.
 import CargaQC from "@/components/v2/CargaQC";
 import { abrirRecorrido } from "@/components/v2/Recorrido";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -29,8 +29,8 @@ const hourCl = () => { const h = parseInt(new Intl.DateTimeFormat("en-US", { tim
 const CANAL: Record<string, string> = { Mesa: "Mesas", "Venta rapida": "Venta rápida", Web: "Tienda online", App: "App", "Apps de delivery": "Apps de delivery", Retiro: "Retiro" };
 const diaDe = (ymdStr: string) => new Date(ymdStr + "T12:00:00Z").toLocaleDateString("es-CL", { timeZone: "UTC", weekday: "long" });
 const masD = (ymdStr: string, n: number) => { const d = new Date(ymdStr + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-type Periodo = "hoy" | "ayer" | "semana";
-const PERIODOS: [Periodo, string][] = [["hoy", "Hoy"], ["ayer", "Ayer"], ["semana", "Esta semana"]];
+type Periodo = "hoy" | "ayer" | "semana" | "mes";
+const PERIODOS: [Periodo, string][] = [["hoy", "Hoy"], ["ayer", "Ayer"], ["semana", "Esta semana"], ["mes", "Este mes"]];
 const pct = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
 const VACIO: Rep = { productSales: 0, ordersCount: 0, hourly: [], channels: [], products: [] };
 const INI_VACIO: Ini = { atencion: { stockBajo: 0, resenasMalas: 0, pruebaDias: null, pagoPendiente: false }, pasos: { datos: false, productos: false, horarios: false, pedidoPrueba: false }, conVentas: true, slug: null };
@@ -56,8 +56,8 @@ type Suc = { id: string; ventas: number; pedidos: number; antes: number | null }
 
 // cmp = valor absoluto con el que se compara (monto/cantidad del período pasado), en pequeño junto al %.
 // inverso: subir es malo (ej. descuentos dados) → el ▲ va en rojo.
-function Delta({ v, unit = "%", vs, cmp, inverso }: { v: number | null; unit?: string; vs?: string; cmp?: string; inverso?: boolean }) {
-  if (v === null) return <em className="q-kd">Sin datos de la semana pasada</em>;
+function Delta({ v, unit = "%", vs, cmp, inverso, sd }: { v: number | null; unit?: string; vs?: string; cmp?: string; inverso?: boolean; sd?: string }) {
+  if (v === null) return <em className="q-kd">Sin datos {sd || "de la semana pasada"}</em>;
   const up = v >= 0;
   return <em className={`q-kd ${up !== !!inverso ? "q-up" : "q-dn"}`}>{up ? "▲" : "▼"} {Math.abs(v)}{unit}{cmp && <span className="q-kdc"> · {cmp}</span>}{vs && <span className="q-kdv"> {vs}</span>}</em>;
 }
@@ -179,7 +179,7 @@ export default function InicioV2() {
     return Object.fromEntries(((session?.restaurants || []) as unknown as R[]).filter((x) => ids?.includes(x.id)).map((x) => [x.id, { url: x.faviconUrl || null, inicial: (x.name.trim()[0] || "?").toUpperCase() }])) as Record<string, { url: string | null; inicial: string }>;
   }, [idsKey, session?.restaurants?.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const leer = () => { const p = new URLSearchParams(window.location.search).get("periodo"); setPeriodoSt(p === "ayer" || p === "semana" ? p : "hoy"); };
+    const leer = () => { const p = new URLSearchParams(window.location.search).get("periodo"); setPeriodoSt(p === "ayer" || p === "semana" || p === "mes" ? p : "hoy"); };
     leer(); window.addEventListener("popstate", leer);
     return () => window.removeEventListener("popstate", leer);
   }, []);
@@ -223,8 +223,16 @@ export default function InicioV2() {
     const j = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const mn = minCl(), t = ymd(new Date());
     const lun = masD(t, -((new Date(t + "T12:00:00Z").getUTCDay() + 6) % 7));
+    // Mes en curso (día 1 a hoy) vs mes pasado a la misma altura: mismo día del mes (acotado al último
+    // día del mes pasado si hoy no existe allí, p.ej. 31) y cortado a esta misma hora/minuto.
+    const [yA, mA, dA] = t.split("-").map(Number);
+    const mesIni = `${t.slice(0, 7)}-01`;
+    const pM = mA === 1 ? 12 : mA - 1, pY = mA === 1 ? yA - 1 : yA, pMes = `${pY}-${String(pM).padStart(2, "0")}`;
+    const ultDiaPrev = new Date(Date.UTC(pY, pM, 0)).getUTCDate();
+    const pMesIni = `${pMes}-01`, pMesHasta = `${pMes}-${String(Math.min(dA, ultDiaPrev)).padStart(2, "0")}`;
     const [from, to, cf, ct] = periodo === "ayer" ? [masD(t, -1), masD(t, -1), masD(t, -8), masD(t, -8)]
       : periodo === "semana" ? [lun, t, masD(lun, -7), masD(t, -7)]
+      : periodo === "mes" ? [mesIni, t, pMesIni, pMesHasta]
       : [t, t, masD(t, -7), masD(t, -7)];
     const enCurso = periodo !== "ayer";
     if (ridPrevio.current !== clave) { setHoy(null); setAnt(null); setAntTotal(null); setPorSuc(null); ridPrevio.current = clave; }
@@ -332,10 +340,12 @@ export default function InicioV2() {
   const diaAyer = diaDe(masD(tHoy, -1));
   const cap = (x: string) => (x ? x[0].toUpperCase() + x.slice(1) : x);
   const P = periodo === "ayer"
-    ? { ventas: "Ventas de ayer", corto: "ayer", vs: `el ${diaAyer} anterior`, cmp: `${cap(diaAyer)} anterior`, sub: "Ayer", rep: "ayer" }
+    ? { ventas: "Ventas de ayer", corto: "ayer", vs: `el ${diaAyer} anterior`, cmp: `${cap(diaAyer)} anterior`, sub: "Ayer", rep: "ayer", pas: "del día anterior" }
     : periodo === "semana"
-    ? { ventas: "Ventas de la semana", corto: "esta semana", vs: "la semana pasada a esta altura", cmp: "Semana pasada", sub: "Esta semana (lunes a hoy), sumando cada hora", rep: null }
-    : { ventas: "Ventas de hoy", corto: "hoy", vs: `el ${fecha.dia} pasado a esta hora`, cmp: `${cap(fecha.dia) || "Mismo día"} pasado`, sub: "Hoy", rep: "hoy" };
+    ? { ventas: "Ventas de la semana", corto: "esta semana", vs: "la semana pasada a esta altura", cmp: "Semana pasada", sub: "Esta semana (lunes a hoy), sumando cada hora", rep: null, pas: "de la semana pasada" }
+    : periodo === "mes"
+    ? { ventas: "Ventas del mes", corto: "este mes", vs: "el mes pasado a esta altura", cmp: "Mes pasado", sub: "Este mes (día 1 a hoy), sumando cada hora", rep: "este-mes", pas: "del mes pasado" }
+    : { ventas: "Ventas de hoy", corto: "hoy", vs: `el ${fecha.dia} pasado a esta hora`, cmp: `${cap(fecha.dia) || "Mismo día"} pasado`, sub: "Hoy", rep: "hoy", pas: "del día pasado" };
   const dia = P.cmp;
   const sinVentasHoy = periodo === "hoy" && !hoy.ordersCount;
   const a = ini.atencion;
@@ -373,11 +383,11 @@ export default function InicioV2() {
       </div>
       <div className={cargando ? "q-dim" : undefined}>
       <Kpis items={[
-        { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} cmp={ant ? fmt(ant.productSales) : undefined} />, c: "#16a34a" },
-        { label: "Pedidos", value: hoy.ordersCount, d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} vs={P.vs} cmp={`${ant.ordersCount} ${ant.ordersCount === 1 ? "pedido" : "pedidos"}`} /> : <Delta v={null} />, c: "#FEAC01" },
-        { label: "Ticket promedio", value: fmt(tk), d: <Delta v={ant ? pct(tk, tkA) : null} vs={P.vs} cmp={ant ? fmt(tkA) : undefined} />, c: "#3b82f6" },
+        { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} cmp={ant ? fmt(ant.productSales) : undefined} sd={P.pas} />, c: "#16a34a" },
+        { label: "Pedidos", value: hoy.ordersCount, d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} vs={P.vs} cmp={`${ant.ordersCount} ${ant.ordersCount === 1 ? "pedido" : "pedidos"}`} /> : <Delta v={null} sd={P.pas} />, c: "#FEAC01" },
+        { label: "Ticket promedio", value: fmt(tk), d: <Delta v={ant ? pct(tk, tkA) : null} vs={P.vs} cmp={ant ? fmt(tkA) : undefined} sd={P.pas} />, c: "#3b82f6" },
         // Descuentos dados (cupones y promos). Las propinas van en Reportes › Mesas. Más descuento = ▲ en rojo.
-        { label: "Descuentos dados", value: fmt(hoy.discountTotal || 0), d: <Delta inverso v={ant && ant.discountTotal ? pct(hoy.discountTotal || 0, ant.discountTotal) : null} vs={P.vs} cmp={ant ? fmt(ant.discountTotal || 0) : undefined} />, c: "#8b5cf6" },
+        { label: "Descuentos dados", value: fmt(hoy.discountTotal || 0), d: <Delta inverso v={ant && ant.discountTotal ? pct(hoy.discountTotal || 0, ant.discountTotal) : null} vs={P.vs} cmp={ant ? fmt(ant.discountTotal || 0) : undefined} sd={P.pas} />, c: "#8b5cf6" },
       ]} />
       </div>
       <div className="q-mo">{attBox}</div>
