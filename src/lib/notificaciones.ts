@@ -46,6 +46,44 @@ async function ventasPorDia(restaurantId: string, desde: string, hasta: string):
   return m;
 }
 
+// ── Récord histórico (dueño, dic 2026): el día que más vendió cada local en toda su historia. Se calcula una vez
+// (por tramos de 60 días) y se guarda en PlatformSetting «record:<id>»; después solo se suman los días nuevos.
+// Llega hasta AYER: hoy se compara en vivo contra este número.
+export type RecordVentas = { ymd: string; monto: number; previo: number; desde: string; hasta: string };
+export async function mejorDiaHistorico(restaurantId: string): Promise<RecordVentas | null> {
+  const hoy = ymdChile(new Date()), ayer = sumaDias(hoy, -1);
+  const key = `record:${restaurantId}`;
+  const s = await safe(prisma.platformSetting.findUnique({ where: { key } }), null);
+  let r: RecordVentas | null = null;
+  try { r = s?.value ? (JSON.parse(s.value) as RecordVentas) : null; } catch { r = null; }
+  if (r && r.hasta >= ayer) return r;
+  let ini: string;
+  if (r) ini = sumaDias(r.hasta, 1);
+  else {
+    const [p, o] = await Promise.all([
+      safe(prisma.posOrder.findFirst({ where: { restaurantId, provider: { not: "legacy" } }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }), null),
+      safe(prisma.onlineOrder.findFirst({ where: { restaurantId }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }), null),
+    ]);
+    const f = [p?.createdAt, o?.createdAt].filter((x): x is Date => !!x).sort((x, y) => x.getTime() - y.getTime())[0];
+    if (!f) return null;
+    ini = ymdChile(f);
+  }
+  if (ini > ayer) return r;
+  let best = r ? { ymd: r.ymd, monto: r.monto, previo: r.previo } : { ymd: "", monto: 0, previo: 0 };
+  for (let a = ini; a <= ayer;) {
+    let b = sumaDias(a, 59); if (b > ayer) b = ayer;
+    const m = await ventasPorDia(restaurantId, a, b);
+    for (const [k, v] of [...m.entries()].sort((x, y) => x[0].localeCompare(y[0]))) if (v > best.monto) best = { ymd: k, monto: v, previo: best.monto };
+    a = sumaDias(b, 1);
+  }
+  const nuevo: RecordVentas = { ...best, desde: r?.desde || ini, hasta: ayer };
+  const value = JSON.stringify(nuevo);
+  await safe(prisma.platformSetting.upsert({ where: { key }, update: { value }, create: { key, value } }), null);
+  return nuevo;
+}
+/** Días de historia (para no celebrar un «récord» en la primera semana). */
+const diasDesde = (ymd: string) => Math.round((Date.now() - chileDayRangeUtc(ymd).start.getTime()) / D);
+
 const ABIERTO: Prisma.PosOrderWhereInput = { posStatus: { notIn: ["canceled", "delivered"] }, opsStage: { not: "delivered" }, completedAt: null, closedUnpaidAt: null };
 
 /** Todos los avisos de un local, del más nuevo al más viejo. */
@@ -146,6 +184,24 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
         cuerpo: lleno ? `Llegaste a los ${u.limite} pedidos del ciclo. Vuelve a recibir pedidos el ${fechaCorta(new Date(u.fin))}${u.siguiente ? ` o al pasar a ${u.siguiente.n}` : ""}.` : `Al llegar a ${u.limite}, la tienda deja de recibir pedidos hasta el ${fechaCorta(new Date(u.fin))}.`,
         href: u.siguiente ? `/panel/suscripcion?agregar=tienda:${u.siguiente.id}&revisar=1` : "/panel/suscripcion", cta: u.siguiente ? `Ver ${u.siguiente.n}` : "Ver mi plan", soloDueno: true });
     }),
+
+    // ── Récord histórico: hoy (en vivo) o ayer vendió más que cualquier otro día de su historia.
+    safe((async () => {
+      const r = await mejorDiaHistorico(restaurantId);
+      if (!r || diasDesde(r.desde) < 30) return;
+      const vh = (await ventasPorDia(restaurantId, hoy, hoy)).get(hoy) || 0;
+      if (r.monto > 0 && vh > r.monto) {
+        add({ id: `maximo-${hoy}`, nivel: "info", icono: "🏆", at: ahora,
+          titulo: "¡Hoy rompiste tu récord de ventas!",
+          cuerpo: `Llevas ${fmt(vh)}: más que cualquier otro día de tu historia (tu mejor día era el ${diaSemana(r.ymd)} ${fechaCorta(new Date(`${r.ymd}T15:00:00Z`))}, con ${fmt(r.monto)}).`,
+          href: "/panel", cta: "Ver Inicio" });
+      } else if (r.ymd === ayer && r.previo > 0) {
+        add({ id: `maximo-${ayer}`, nivel: "info", icono: "🏆", at: a9(hoy),
+          titulo: "¡Ayer rompiste tu récord de ventas!",
+          cuerpo: `${fmt(r.monto)}: el día que más has vendido en tu historia (el récord anterior era ${fmt(r.previo)}).`,
+          href: "/panel/analytics?pestana=ventas&periodo=ayer", cta: "Ver reporte" });
+      }
+    })(), undefined),
 
     // ── Sugerencias y logros según sus ventas (ayer vs. el mismo día de las semanas anteriores).
     safe(ventasPorDia(restaurantId, sumaDias(hoy, -57), ayer), new Map<string, number>()).then((v) => {

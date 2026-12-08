@@ -522,6 +522,15 @@ export default function InicioV2() {
   const [carta, setCarta] = useState<Carta | null>(null);
   const [loy, setLoy] = useState<{ a: Loy; c: Loy | null } | null>(null);
   // Tiempo de entrega (dic 2026): una o varias sucursales, solo con repartidores propios o Delifast (lo decide la API).
+  // Récord histórico (dueño, dic 2026): el mejor día de cada sucursal hasta ayer. Hoy se compara en vivo.
+  const [records, setRecords] = useState<Record<string, { ymd: string; monto: number } | null> | null>(null);
+  useEffect(() => {
+    if (!rid && !ids) return;
+    let vivo = true;
+    fetch(`/api/panel/inicio/record?${ids ? `ids=${idsKey}` : `restaurantId=${rid}`}`).then((x) => (x.ok ? x.json() : null)).catch(() => null)
+      .then((d) => { if (vivo) setRecords(d && !d.error ? d : null); });
+    return () => { vivo = false; };
+  }, [clave]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tiempo, setTiempo] = useState<{ mostrar: boolean; pedidos?: number; promedio?: number | null; prometido?: number | null; pctATiempo?: number | null; antes?: number | null } | null>(null);
   useEffect(() => {
     if (!rid && !ids) { setTiempo(null); return; }
@@ -738,6 +747,17 @@ export default function InicioV2() {
         {conVentas && sinVentasHoy && !cargando && <span className="q-per-n">Aún no hay ventas hoy · <button type="button" onClick={() => setPeriodo("ayer")}>Ver ayer</button></span>}
       </div>
       {conVentas ? <>
+      {periodo === "hoy" && !cargando && records && (() => {
+        // Sucursales que hoy superaron su mejor día de la historia.
+        const rotas = (porSuc || (rid ? [{ id: rid, ventas: hoy.productSales }] : [])).filter((x) => { const r = records[x.id]; return r && x.ventas > r.monto; });
+        if (!rotas.length) return null;
+        const r0 = records[rotas[0].id]!;
+        const fechaR = new Date(`${r0.ymd}T12:00:00Z`).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+        return <div className="q-rec" role="status"><span className="q-rec-i">🏆</span><div>
+          <b>{porSuc ? `¡${rotas.length === 1 ? (nombres[rotas[0].id] || "Una sucursal") + " rompió su" : `${rotas.length} sucursales rompieron su`} récord de ventas hoy!` : "¡Felicitaciones! Hoy rompiste tu récord de ventas"}</b>
+          <span>{porSuc ? `Vendieron más que cualquier otro día de su historia${rotas.length === 1 ? ` (su mejor día era el ${fechaR}, con ${fmt(r0.monto)})` : `: ${rotas.map((x) => nombres[x.id] || "Sucursal").join(", ")}`}.` : `Llevas ${fmt(hoy.productSales)}, más que cualquier otro día de tu historia. Tu mejor día era el ${fechaR}, con ${fmt(r0.monto)}.`}</span>
+        </div></div>;
+      })()}
       <div className={cargando ? "q-dim" : undefined}>
       <Kpis items={[
         { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} vsc={P.vsc} cmp={ant ? fmt(ant.productSales) : undefined} sd={P.pas} />, c: "#16a34a" },
@@ -854,7 +874,11 @@ export function Styles() {
     .q-k{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;position:relative;overflow:hidden;min-width:0}
     .q-k:before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--c)}
     .q-k small{display:block;color:var(--ink3);font-size:12.5px;font-weight:600}.q-k b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;margin:4px 0 2px;font-variant-numeric:tabular-nums;color:var(--ink)}
-    .q-kd{font-style:normal;font-size:12.5px;font-weight:600;color:var(--ink3)}.q-kd.q-up{color:#15803d}.q-kd.q-dn{color:#DC2626}.q-kdv,.q-kdc,.q-kdvc{color:var(--ink3);font-weight:500}.q-kdvc{display:none}
+    .q-kd{font-style:normal;font-size:12.5px;font-weight:600;color:var(--ink3)}.q-kd.q-up{color:#15803d}.q-kd.q-dn{color:#DC2626}.q-rec{display:flex;gap:14px;align-items:center;background:linear-gradient(120deg,#FFF4D6,#FFFBEF);border:1px solid #FCD98A;border-radius:16px;padding:14px 18px;margin:8px 0 14px;animation:qrec .5s ease-out}
+    .q-rec-i{width:44px;height:44px;border-radius:50%;background:#FEAC01;display:grid;place-items:center;font-size:22px;flex:none;box-shadow:0 4px 14px rgba(254,172,1,.35)}
+    .q-rec b{display:block;font-size:15.5px;color:#57534E;font-weight:800}.q-rec span{display:block;font-size:13px;color:#78716C;margin-top:2px;line-height:1.4}.q-rec .q-rec-i{display:grid;margin:0;color:#fff}
+    @keyframes qrec{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+    .q-kdv,.q-kdc,.q-kdvc{color:var(--ink3);font-weight:500}.q-kdvc{display:none}
     .q-kx{display:block;margin-top:6px;font-size:11.5px;color:var(--ink3);line-height:1.4}
     .q-kxl{display:flex;justify-content:space-between;gap:8px}.q-kxl>span{min-width:0}.q-kx .q-kxl b{font:600 11.5px/1.5 Inter,system-ui,sans-serif;letter-spacing:0;color:var(--ink2);flex:none;margin:0}.q-kxl+.q-kxl{margin-top:2px}
     .q-i2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}.q-i2 .q-box{margin:0}
