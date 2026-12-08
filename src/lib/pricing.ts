@@ -255,6 +255,7 @@ export async function getPricing(): Promise<PricingConfig> {
         await setPlatformSetting(KEY, JSON.stringify(normalize(cfg)));
       }
     }
+    aplicarPrecios(cfg); // los precios de /admin/planes mandan también en el catálogo de Mi suscripción
     return cfg;
   } catch {
     return DEFAULT_PRICING;
@@ -264,3 +265,4 @@ export async function getPricing(): Promise<PricingConfig> {
 export async function setPricing(cfg: PricingConfig): Promise<void> {
   await setPlatformSetting(KEY, JSON.stringify(normalize(cfg)));
 }
+import { aplicarPrecios } from "@/lib/precios/catalogo";

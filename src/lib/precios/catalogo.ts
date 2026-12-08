@@ -140,3 +140,34 @@ export function mismaSeleccion(a: Seleccion, b: Seleccion) {
   const ma = [...a.modulos].sort().join(), mb = [...b.modulos].sort().join();
   return pa && ma === mb && a.anual === b.anual;
 }
+
+// ── Precios vivos ────────────────────────────────────────────────────────────────────────────────────────
+// Los precios que se editan en /admin/planes (pricing_config) mandan: se aplican sobre este catálogo en el
+// servidor (getPricing) y en el navegador (usePrecios / Mi suscripción). Los textos y lo que incluye cada plan
+// siguen aquí. El dominio no se toca: en pricing_config va en $0 para que nunca sume al cobro mensual.
+type PrecioCfg = { id: string; price: number };
+let versionPrecios = 0;
+export const versionDePrecios = () => versionPrecios;
+export function aplicarPrecios(cfg: { plans?: PrecioCfg[]; addons?: PrecioCfg[] } | null | undefined) {
+  if (!cfg) return;
+  const precioDe = (lista: PrecioCfg[] | undefined, id: string) => {
+    const x = lista?.find((i) => i.id === id);
+    return x && typeof x.price === "number" && Number.isFinite(x.price) && x.price >= 0 ? Math.round(x.price) : null;
+  };
+  let cambio = false;
+  MODULOS_CAT.forEach((m) => {
+    if (m.anual) return;
+    const p = precioDe(cfg.addons, idConfig(m.id));
+    if (p != null && p !== m.p) { m.p = p; cambio = true; }
+  });
+  PRODUCTOS_CAT.forEach((pr) => pr.planes.forEach((pl) => {
+    if (pl.p === 0) return; // Carta gratis
+    const p = pr.k === "pos" || pr.k === "tienda" ? precioDe(cfg.plans, pl.id) : precioDe(cfg.addons, idConfig(pl.id));
+    if (p != null && p !== pl.p) { pl.p = p; cambio = true; }
+  }));
+  if (!cambio) return;
+  PRODUCTOS_CAT.forEach((pr) => pr.planes.forEach((pl) => {
+    pl.ref = pl.inc.length ? (pr.k === "pos" ? pr.planes[0].p : pl.p) + pl.inc.reduce((a, i) => a + (modulo(i)?.p || 0), 0) : 0;
+  }));
+  versionPrecios++;
+}

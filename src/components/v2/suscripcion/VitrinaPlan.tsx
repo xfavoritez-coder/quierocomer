@@ -207,11 +207,12 @@ function VitrinaStyles() {
     .vp-plan[aria-pressed=true] .vp-sel{background:#FEAC01;box-shadow:none}
     .vp-plan[aria-pressed=true] .vp-sel::after{content:"";width:9px;height:5px;border:2.5px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
     .vp-pht{flex:1;min-width:0}
-    .vp .vp-sin{display:inline-flex;align-items:center;gap:7px;margin:-4px 0 10px;padding:4px 10px 4px 6px;border:0;border-radius:999px;background:none;font-size:12.5px;font-weight:500;color:#A8A29E;cursor:pointer;transition:color .15s,background .15s}
-    .vp .vp-sin:hover{color:#78716C;background:#F5F5F4}
-    .vp .vp-sin[aria-pressed=true]{color:#57534E;background:#F5F5F4}
-    .vp-sr{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #D6D3D1;flex:none}
-    .vp-sin[aria-pressed=true] .vp-sr{box-shadow:inset 0 0 0 4px #A8A29E}
+    .vp .vp-sin{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 10px;padding:11px 16px;border:0;border-radius:14px;background:#fff;box-shadow:0 0 0 1px var(--line);font-size:14px;font-weight:600;color:#78716C;text-align:left;cursor:pointer;transition:box-shadow .15s,background .15s,color .15s}
+    .vp .vp-sin:hover{box-shadow:0 0 0 1px #D6D3D1;color:#57534E}
+    .vp .vp-sin[aria-pressed=true]{box-shadow:0 0 0 1.5px #A8A29E;background:#FAFAF9;color:#57534E}
+    .vp-sr{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #D6D3D1;flex:none;display:grid;place-items:center}
+    .vp-sin[aria-pressed=true] .vp-sr{background:#A8A29E;box-shadow:none}
+    .vp-sin[aria-pressed=true] .vp-sr::after{content:"";width:8px;height:4.5px;border:2.2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
     .vp .vp-vm{flex:none;display:inline-flex;align-items:center;gap:6px;border:0;background:#FFF4D6;color:#8A5300;font-size:13px;font-weight:700;padding:8px 13px;border-radius:999px;cursor:pointer;transition:background .15s,transform .15s;white-space:nowrap}
     .vp .vp-vm:hover{background:#FFE9AD;transform:translateY(-1px)}.vp-vm svg{width:15px;height:15px}
     .vp-exw{position:relative;display:grid}

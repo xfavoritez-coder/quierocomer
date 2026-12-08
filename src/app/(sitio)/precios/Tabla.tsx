@@ -4,6 +4,7 @@
 // Solo muestra los precios (no es carrito). Datos: src/lib/precios/catalogo.ts, el mismo catálogo de Mi suscripción.
 import { useRouter, useSearchParams } from "next/navigation";
 import { clp } from "@/components/sitio/datos";
+import { usePrecios } from "@/lib/precios/usePrecios";
 import { DCTO_ANUAL, MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, modulo, producto, type Producto } from "@/lib/precios/catalogo";
 
 const TABS = [
@@ -68,6 +69,7 @@ function Modulos({ anual }: { anual: boolean }) {
 }
 
 export default function Tabla() {
+  usePrecios();
   const sp = useSearchParams();
   const router = useRouter();
   const v = sp.get("ver");

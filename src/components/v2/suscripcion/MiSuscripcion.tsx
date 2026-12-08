@@ -9,7 +9,7 @@ import { CreditCard, Lock, RefreshCw, Tag, X, FileText, Receipt, Building2, MapP
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import SuscripcionTodas from "./SuscripcionTodas";
 import VitrinaPlan, { calcularHoy } from "./VitrinaPlan";
-import { calcular, idCatalogo, mismaSeleccion, modulo, seleccionDe, type Promo, type Seleccion } from "@/lib/precios/catalogo";
+import { aplicarPrecios, calcular, idCatalogo, mismaSeleccion, modulo, seleccionDe, type Promo, type Seleccion } from "@/lib/precios/catalogo";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Field, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
 
@@ -91,7 +91,7 @@ function UnaSucursal() {
   }, []);
   const load = useCallback(() => {
     if (!rid) return;
-    fetch(`/api/billing/subscription-data?restaurantId=${rid}`).then((r) => r.json()).then((d) => { if (d.error) return setErr(true); setData(d); init(d); aplicarAgregar(d); }).catch(() => setErr(true));
+    fetch(`/api/billing/subscription-data?restaurantId=${rid}`).then((r) => r.json()).then((d) => { if (d.error) return setErr(true); aplicarPrecios(d.catalog); setData(d); init(d); aplicarAgregar(d); }).catch(() => setErr(true));
     fetch(`/api/billing/autopago?restaurantId=${rid}`).then((r) => r.json()).then((d) => setAp(d.estado ? d : null)).catch(() => setAp(null));
   }, [rid, init, aplicarAgregar]);
   useEffect(() => { load(); }, [load]);

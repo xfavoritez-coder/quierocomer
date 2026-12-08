@@ -3,6 +3,7 @@
 // y ve el total final neto y con IVA. Mismo catálogo y misma cuenta que quierocomer.com/precios y Mi suscripción.
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { usePrecios } from "@/lib/precios/usePrecios";
 import { IVA, MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, calcular, modulo, type ProductoId, type Seleccion } from "@/lib/precios/catalogo";
 import { clp, paramsDeSeleccion } from "@/lib/ventas/cotizacion";
 
@@ -17,7 +18,8 @@ const IC: Record<ProductoId | "cart", React.ReactNode> = {
 
 export default function Calculadora({ inicial }: { inicial: Seleccion }) {
   const [sel, setSel] = useState<Seleccion>(inicial);
-  const c = useMemo(() => calcular(sel), [sel]);
+  const vp = usePrecios(); // precios de /admin/planes
+  const c = useMemo(() => { void vp; return calcular(sel); }, [sel, vp]);
   const qs = paramsDeSeleccion(sel);
 
   // Cada combinación con su URL (sin recargar ni ensuciar el historial).
