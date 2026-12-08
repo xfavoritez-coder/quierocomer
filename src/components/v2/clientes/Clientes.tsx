@@ -45,7 +45,7 @@ const CANAL_TXT: Record<string, string> = { menu: "menú digital", tienda: "tien
 
 export const ORIG: Record<Origen, [string, string]> = {
   menu: ["Menú digital", "#7C3AED"], cumple: ["Cumpleaños", "#DB2777"], tienda: ["Tienda online", "#2563EB"], ws: ["WhatsApp", "#16A34A"],
-  pos: ["POS", "#FEAC01"], loy: ["Loyalty", "#0D9488"], enc: ["Encuesta", "#64748B"],
+  pos: ["Punto de venta", "#FEAC01"], loy: ["Loyalty", "#0D9488"], enc: ["Encuesta", "#64748B"],
 };
 const EST: Record<Estado | "anonimo", [string, string]> = {
   activo: ["Activo", "ok"], nuevo: ["Nuevo", "ok"], riesgo: ["En riesgo", "warn"], perdido: ["Perdido", "dn"], anonimo: ["Anónimo", "mute"],
