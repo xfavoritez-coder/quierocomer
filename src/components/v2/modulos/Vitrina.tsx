@@ -44,6 +44,12 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan, elegir }: { m: M
   const precioTxt = p ? `${p.desde ? "Desde " : ""}${fmt(p.neto)}/mes + IVA` : null;
   const soon = esProximamente(m, sub);
   const abrirAct = () => setAct("1");
+  // App (dic 2026): se paga en Mi suscripción; una vez pagada mostramos que la estamos creando.
+  const [solApp, setSolApp] = useState<{ at: string; telefono: string | null } | null>(null);
+  useEffect(() => {
+    if (m.slug !== "app" || !local?.id) return;
+    fetch(`/api/panel/app/solicitud?restaurantId=${local.id}`).then((x) => (x.ok ? x.json() : null)).then((j) => setSolApp(j?.solicitud || null)).catch(() => {});
+  }, [m.slug, local?.id]);
   // Prueba gratis de 7 días (dic 2026): Tienda online, Punto de venta, Inventario y Finanzas.
   const prueba = local?.pruebas?.[m.slug];
   const ofrecePrueba = !!local && CON_PRUEBA.includes(m.slug) && canAct && !soon && !elegir && !enPlan && !prueba;
@@ -70,7 +76,7 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan, elegir }: { m: M
           <button type="button" className={`q-btn q-ghost${grande ? " vt-xl" : ""}`} onClick={abrirAct}>Activar {m.nombre}</button></>
     : m.cobro
       ? <button type="button" className={`q-btn q-pri${grande ? " vt-xl" : ""}`} onClick={abrirAct}>Activar {m.nombre}</button>
-      : <a className={`q-btn q-pri${grande ? " vt-xl" : ""}`} href="/panel/ayuda">{m.slug === "app" ? `Quiero mi ${m.nombre}` : `Activar ${m.nombre}`}</a>;
+      : <a className={`q-btn q-pri${grande ? " vt-xl" : ""}`} href={m.slug === "app" ? "/panel/suscripcion?agregar=mod:app&revisar=1" : "/panel/ayuda"}>{m.slug === "app" ? "Quiero mi app" : `Activar ${m.nombre}`}</a>;
 
   return (
     <div className="vt">
@@ -78,14 +84,17 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan, elegir }: { m: M
         <div className="vt-badge"><Icon />{m.nombre}</div>
         <h1 className="vt-h">{v.h}</h1>
         <p className="vt-sub">{v.sub}</p>
-        {enPlan && !elegir && <p className="vt-enplan">Ya lo tienes en tu plan. Si aún no lo ves en tu menú, <a href="/panel/ayuda">escríbenos</a> y lo dejamos listo.</p>}
-        {!enPlan && <div className="vt-cta">{cta()}{m.slug === "tienda-online" && local?.slug
+        {solApp && <div className="vt-proc"><span className="vt-proc-i"><Clock /></span><div><b>Estamos creando tu app</b>
+          <p>Recibimos tu pago. Armar tu app con tu logo y publicarla en App Store y Google Play toma unos días; te avisamos apenas esté lista.</p>
+          <p>Si necesitamos algo, te contactamos al <b>{solApp.telefono || "teléfono de tu local"}</b>. Si quieres cambiarlo, hazlo en <a href="/panel/configuracion/general">Configuración › Mi restaurante</a>.</p></div></div>}
+        {!solApp && enPlan && !elegir && <p className="vt-enplan">Ya lo tienes en tu plan. Si aún no lo ves en tu menú, <a href="/panel/ayuda">escríbenos</a> y lo dejamos listo.</p>}
+        {!enPlan && !solApp && <div className="vt-cta">{cta()}{m.slug === "tienda-online" && local?.slug
           ? <a className="q-btn q-ghost vt-xl" href={`/api/panel/vista-tienda?slug=${encodeURIComponent(local.slug)}`} target="_blank" rel="noopener">Prueba tu tienda ↗</a>
           : elegir ? null : <a className="vt-link" href="/panel/ayuda">Hablar con nosotros <span aria-hidden="true">→</span></a>}</div>}
         {prueba?.estado === "terminada" && !enPlan && <p className="vt-enplan">Tu prueba gratis terminó. Todo lo que configuraste quedó guardado: actívalo y sigue donde quedaste.</p>}
         {errPrueba && <p className="vt-enplan" style={{ color: "#B91C1C" }}>{errPrueba}</p>}
         {ofrecePrueba && <p className="vt-fine"><b>7 días gratis</b> · sin tarjeta · si lo activas durante la prueba, <b>20% de descuento el primer mes</b></p>}
-        {!enPlan && !elegir && !ofrecePrueba && <p className="vt-fine">{soon ? <>Estamos terminando este módulo{precioTxt ? <> · <b>{precioTxt}</b></> : ""} · te avisamos apenas puedas activarlo</> : m.cobro ? <>{precioTxt ? <><b>{precioTxt}</b> · </> : ""}<span className="vt-nw">se suma a tu plan · sin permanencia</span></> : "Lo dejamos activo contigo · sin instalar nada"}</p>}
+        {!enPlan && !solApp && !elegir && !ofrecePrueba && <p className="vt-fine">{soon ? <>Estamos terminando este módulo{precioTxt ? <> · <b>{precioTxt}</b></> : ""} · te avisamos apenas puedas activarlo</> : m.cobro ? <>{precioTxt ? <><b>{precioTxt}</b> · </> : ""}<span className="vt-nw">se suma a tu plan · sin permanencia</span></> : "Lo dejamos activo contigo · sin instalar nada"}</p>}
       </section>
 
       <section className="vt-stage">
@@ -189,7 +198,7 @@ function Pantalla({ slug, tab, local, items }: { slug: string; tab: number; loca
     return <><Top local={local} t="Pedir por WhatsApp" />{items.slice(0, 4).map((p) => <Fila key={p.id} p={p} mas />)}<div className="vt-opt vt-auto">🛒 2 productos · {fmt(dos)} · Delivery</div><div className="vt-pcta vt-green">Enviar pedido por WhatsApp</div></>;
   }
   if (slug === "app") {
-    if (tab === 1) return <div className="vt-home vt-home1"><div className="vt-push"><Logo local={local} /><div><b>{nombre}</b><div className="vt-x-m">🎉 Hoy 2×1 en {b?.name || a.name}. ¡Pide desde la app!</div></div></div></div>;
+    if (tab === 1) return <div className="vt-home vt-home1"><div className="vt-lock"><b>20:41</b><span>martes 8 de diciembre</span></div><div className="vt-push"><Logo local={local} /><div><b>{nombre}</b><div className="vt-x-m">🎉 Hoy 2×1 en {b?.name || a.name}. ¡Pide desde la app!</div></div></div></div>;
     if (tab === 2) return <><Top local={local} /><div className="vt-x-h">Hola, Martina 👋</div><div className="vt-opt vt-star">⭐ Solo en la app<br /><small className="vt-x-m">{a.name} · {fmt(a.price)}</small></div>{items.slice(1, 4).map((p) => <Fila key={p.id} p={p} mas />)}</>;
     return <div className="vt-home">{Array.from({ length: 16 }, (_, i) => i === 5 ? <div key={i} className="vt-mine"><Logo local={local} big /></div> : <div key={i} />)}</div>;
   }
@@ -286,8 +295,12 @@ export const VITRINA_CSS = `
 .q .vt-wa .vt-in{background:#fff}.q .vt-msg{font-size:11.5px;line-height:1.45;max-width:88%}.q .vt-msg i{color:#8A857C}
 .q .vt-home{flex:1;border-radius:18px;background:linear-gradient(160deg,#FFF1D1,#F5D9A8);padding:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-content:start}
 .q .vt-home>div{aspect-ratio:1;border-radius:14px;background:rgba(255,255,255,.55)}.q .vt-home .vt-mine{background:none;box-shadow:0 6px 14px rgba(120,70,10,.25);border-radius:14px}
-.q .vt-home1{grid-template-columns:1fr}
-.q .vt-push{background:rgba(255,255,255,.95);border-radius:16px;padding:10px 12px;box-shadow:0 10px 24px rgba(0,0,0,.12);display:flex;gap:10px;align-items:flex-start}.q .vt-push .vt-lg{width:30px;height:30px}
+.q .vt-proc{display:flex;gap:14px;align-items:flex-start;text-align:left;max-width:560px;margin:22px auto 0;padding:16px 18px;border-radius:16px;background:#FFF8E8;box-shadow:0 0 0 1px #F5E6C4}
+.q .vt-proc-i{flex:none;width:38px;height:38px;border-radius:11px;background:#FFE9B8;color:#A86E00;display:grid;place-items:center}.q .vt-proc-i svg{width:19px;height:19px}
+.q .vt-proc b{color:#57534E}.q .vt-proc>div>b{font-size:15.5px}.q .vt-proc p{margin:5px 0 0;font-size:13.5px;line-height:1.5;color:var(--ink2)}.q .vt-proc a{color:#A86E00;font-weight:600}
+.q .vt-home1{grid-template-columns:1fr;gap:10px}.q .vt-home1>div{aspect-ratio:auto}
+.q .vt-home1>.vt-lock{background:none;text-align:center;padding:14px 0 8px;color:#7A4A06}.q .vt-lock b{display:block;font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1}.q .vt-lock span{display:block;font-size:12px;margin-top:4px;opacity:.8}
+.q .vt-push{background:rgba(255,255,255,.95);border-radius:16px;padding:10px 12px;font-size:12.5px;box-shadow:0 10px 24px rgba(0,0,0,.12);display:flex;gap:10px;align-items:flex-start}.q .vt-push .vt-lg{width:30px;height:30px}
 .q .vt-lc{border-radius:14px;padding:16px;color:#fff;background:linear-gradient(135deg,#57534E,#78716C);display:flex;flex-direction:column;gap:10px}
 .q .vt-lc small{opacity:.85}.q .vt-lc b{font-size:17px}
 .q .vt-stp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.q .vt-stp i{aspect-ratio:1;border-radius:50%;border:1.5px dashed rgba(255,255,255,.6)}.q .vt-stp i.vt-f1{background:#F4A623;border:0}

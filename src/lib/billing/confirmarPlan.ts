@@ -12,6 +12,7 @@ import { flowGet } from "@/lib/billing/flow";
 import { ACCION_PENDIENTE, aplicarItems, guardarCombo, type ItemPlan } from "@/lib/billing/planNuevo";
 import { marcarPromoAplicada } from "@/lib/billing/promo";
 import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
+import { registrarSolicitudApp } from "@/lib/billing/solicitudApp";
 
 const DIA = 864e5;
 /** A quién le llegan las alertas de pagos que no se pudieron activar solos (pedido del dueño, dic 2026). */
@@ -77,6 +78,7 @@ export async function confirmarPagoPlan(token: string): Promise<ResultadoPlan> {
     data: { subscriptionStatus: "ACTIVE", isActive: true, orderingEnabled: true, currentPeriodEnd: periodEnd, lastPaymentAt: now },
   });
   await prisma.panelActivity.create({ data: { restaurantId, action: "payment_received", details: { ...detalle, periodEnd: periodEnd.toISOString() } } });
+  await registrarSolicitudApp(restaurantId, d.items); // si pagó la app: nos avisa por correo (nunca falla)
   return { ok: true, estado: "confirmado", restaurantId };
 }
 

@@ -199,7 +199,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       // Página de links (dic 2026): incluida para todos los locales; va después de Menú digital.
       g("paginalinks", "Página de links", Link2, (carta?.items.length || by["ecommerce"]?.items.length) ? [{ label: "Página de links", href: `${base}/pagina-links` }] : [], undefined, true),
       g("whatsapp", "Pedidos Wsp", MessageCircle, items(by["ordering"])),
-      g("app", "App", Smartphone, items(by["app"])),
+      g("app", "Mi App", Smartphone, items(by["app"])),
     ]) },
     { sec: "Clientes", groups: clean([
       g("clientes", "Clientes", Users, ver.clientes ? [{ label: "Todos los clientes", href: `${base}/clientes` }, { label: "Recuperación", href: `${base}/clientes/recuperacion` }, { label: "Satisfacción y reseñas", href: `${base}/clientes/satisfaccion-y-resenas` }] : []),
