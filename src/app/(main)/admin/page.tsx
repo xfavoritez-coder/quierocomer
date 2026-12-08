@@ -32,7 +32,7 @@ interface EcomData {
 type VentaLocal = { id: string; name: string; orders: number; revenue: number };
 
 interface BillingRow {
-  id: string; name: string; plan: string; subscriptionStatus: string;
+  id: string; name: string; plan: string; subscriptionStatus: string; logo?: string | null; sucursal?: string | null;
   currentPeriodEnd: string | null; lastPaymentAt: string | null; trialEndsAt: string | null;
   billingExempt: boolean; daysLeft: number | null; netAmount: number; grossAmount: number; method: string;
   billingRut: string | null;
@@ -122,14 +122,23 @@ const ESTADO: Record<string, [string, string]> = {
 const fechaCorta = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short" }).replace(".", "") : "—");
 
 // Facturación (dueño, dic 2026): lo que paga cada local, con IVA incluido. Nada de neto.
+/** Logo del local en la tabla de facturación; si no tiene o no carga, la inicial. */
+function LogoFx({ src, nombre }: { src?: string | null; nombre: string }) {
+  const [mal, setMal] = useState(false);
+  if (src && !mal) return <span className="fx-av fx-avi"><img src={src} alt="" onError={() => setMal(true)} /></span>;
+  return <span className="fx-av">{nombre.trim()[0]?.toUpperCase()}</span>;
+}
+
 function BillingSection({ data }: { data: BillingData }) {
-  const [tab, setTab] = useState<"activos" | "trial" | "vencidos" | "todos">("activos");
+  const [tab, setTab] = useState<"activos" | "trial" | "holgura" | "vencidos" | "todos">("activos");
   const esActivo = (r: BillingRow) => r.subscriptionStatus === "ACTIVE" && !r.billingExempt;
   const esVencido = (r: BillingRow) => ["CANCELED", "PAST_DUE", "UNPAID"].includes(r.subscriptionStatus) || (esActivo(r) && r.daysLeft !== null && r.daysLeft <= 0);
   const grupos = {
     activos: data.restaurants.filter(esActivo),
     trial: data.restaurants.filter((r) => r.subscriptionStatus === "TRIALING"),
-    vencidos: data.restaurants.filter(esVencido),
+    // En holgura: plan activo con el período vencido (aún no se corta). Vencidos: los demás atrasados o cancelados.
+    holgura: data.restaurants.filter((r) => esVencido(r) && esActivo(r)),
+    vencidos: data.restaurants.filter((r) => esVencido(r) && !esActivo(r)),
     todos: data.restaurants,
   };
   const rows = [...grupos[tab]].sort((a, b) => (b.billingExempt ? -1 : b.grossAmount) - (a.billingExempt ? -1 : a.grossAmount));
@@ -156,21 +165,24 @@ function BillingSection({ data }: { data: BillingData }) {
         .fx-tabs button.on{background:var(--adm-card);color:var(--adm-text);box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 1px var(--adm-card-border)}
         .fx-tabs i{font-style:normal;opacity:.6;margin-left:4px}
         .fx-l{padding:6px 12px 12px}
-        .fx-r{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;gap:16px;align-items:center;padding:14px 12px;border-radius:14px}
-        .fx-r+.fx-r{border-top:1px solid var(--adm-card-border)}.fx-r:hover{background:var(--adm-select-bg,#FAF8F5)}
+        .fx-r{display:grid;grid-template-columns:minmax(0,1fr) 220px 210px;gap:20px;align-items:center;padding:14px 14px;border-radius:0}
+        .fx-r+.fx-r{border-top:1px solid var(--adm-card-border)}.fx-r:hover{background:var(--adm-select-bg,#FAF8F5);border-radius:12px}.fx-r:hover+.fx-r{border-top-color:transparent}
+        .fx-avi{background:#fff!important;border:1px solid var(--adm-card-border);overflow:hidden}.fx-avi img{width:100%;height:100%;object-fit:cover}
+        .fx-n b small{font-weight:500;color:var(--adm-text3);font-size:.82rem}
+        .fx-n .fx-mods{margin-top:4px;font-size:.74rem;color:var(--adm-text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fx-n .fx-mods b{display:inline;font-size:inherit;font-weight:700;color:var(--adm-text2)}
         .fx-n{display:flex;gap:12px;align-items:center;min-width:0}
-        .fx-av{flex:none;width:38px;height:38px;border-radius:12px;background:#FFF4D6;color:#A86E00;display:grid;place-items:center;font-weight:800;font-size:.95rem}
+        .fx-av{flex:none;width:42px;height:42px;border-radius:12px;background:#FFF4D6;color:#A86E00;display:grid;place-items:center;font-weight:800;font-size:.95rem}
         .fx-n>div{min-width:0}.fx-n b{display:block;font-size:.92rem;color:var(--adm-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .fx-ch{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}.fx-ch span{font-size:.68rem;font-weight:600;color:var(--adm-text2);background:var(--adm-select-bg,#F5F3EF);border-radius:6px;padding:3px 7px;white-space:nowrap}
+        .fx-ch{display:flex;gap:4px;flex-wrap:nowrap;overflow:hidden;margin-top:6px}.fx-ch span{font-size:.68rem;font-weight:600;color:var(--adm-text2);background:var(--adm-select-bg,#F5F3EF);border-radius:6px;padding:3px 7px;white-space:nowrap}
         .fx-st{display:flex;flex-direction:column;gap:6px;min-width:0}
         .fx-p{display:inline-flex;width:max-content;font-size:.7rem;font-weight:700;padding:3px 9px;border-radius:999px}
         .fx-p.ok{background:#ECFDF3;color:#15803D}.fx-p.pr{background:#EFF6FF;color:#1D4ED8}.fx-p.mal{background:#FEF2F2;color:#B91C1C}.fx-p.off{background:#F5F5F4;color:#78716C}.fx-p.bo{background:#FAEBFC;color:#86198F}
         .fx-v{font-size:.74rem;color:var(--adm-text3)}.fx-v.u{color:#C2410C;font-weight:700}
-        .fx-bar{height:4px;border-radius:9px;background:var(--adm-select-bg,#F3F1EC);overflow:hidden;max-width:160px}.fx-bar i{display:block;height:100%;background:#FEAC01;border-radius:9px}.fx-bar i.u{background:#F97316}
+        .fx-bar{height:4px;border-radius:9px;background:var(--adm-select-bg,#F3F1EC);overflow:hidden;max-width:160px}.fx-bar i{display:block;height:100%;background:#FEAC01;border-radius:9px}.fx-bar i.u{background:#F97316}.fx-bar i.x{background:#FCA5A5}.fx-st{align-items:flex-start}@media(min-width:761px){.fx-st .fx-bar{width:100%;max-width:200px}}
         .fx-m{text-align:right}.fx-m b{display:block;font-size:1.12rem;font-weight:800;color:var(--adm-text);font-variant-numeric:tabular-nums;letter-spacing:-.3px}.fx-m b small{font-size:.7rem;font-weight:600;color:var(--adm-text3);margin-left:2px}
         .fx-m span{display:block;font-size:.7rem;color:var(--adm-text3);margin-top:3px;white-space:nowrap}.fx-m em{font-style:normal;font-weight:700;color:#A86E00}
         .fx-e{padding:26px;text-align:center;color:var(--adm-text3);font-size:.85rem}
-        @media(max-width:760px){.fx-top{padding:18px 16px 14px}.fx-kp{width:100%}.fx-k{flex:1;min-width:0}.fx-tabs{margin:0 16px 6px;max-width:calc(100% - 32px)}.fx-l{padding:4px 6px 10px}
+        @media(max-width:760px){.fx-top{padding:18px 16px 14px}.fx-kp{width:100%;display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.fx-k{flex:1;min-width:0}.fx-tabs{margin:0 16px 6px;max-width:calc(100% - 32px)}.fx-l{padding:4px 6px 10px}
           .fx-r{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n m" "s s";gap:10px 12px;padding:14px 10px}.fx-n{grid-area:n}.fx-m{grid-area:m}.fx-st{grid-area:s;flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}.fx-bar{flex:1;min-width:80px}}
       `}</style>
       <div className="fx-top">
@@ -183,7 +195,7 @@ function BillingSection({ data }: { data: BillingData }) {
         </div>
       </div>
       <div className="fx-tabs" role="tablist">
-        {([["activos", "Pagando"], ["trial", "En prueba"], ["vencidos", "Vencidos"], ["todos", "Todos"]] as [typeof tab, string][]).map(([k, l]) => (
+        {([["activos", "Pagando"], ["trial", "En prueba"], ["holgura", "En holgura"], ["vencidos", "Vencidos"], ["todos", "Todos"]] as [typeof tab, string][]).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}<i>{grupos[k].length}</i></button>
         ))}
       </div>
@@ -198,16 +210,16 @@ function BillingSection({ data }: { data: BillingData }) {
             return (
               <div key={r.id} className="fx-r">
                 <div className="fx-n">
-                  <span className="fx-av">{r.name.trim()[0]?.toUpperCase()}</span>
-                  <div><b title={r.name}>{r.name}</b>
-                    <div className="fx-ch">{items.slice(0, 3).map((x) => <span key={x}>{x}</span>)}{items.length > 3 && <span title={items.slice(3).join(", ")}>+{items.length - 3}</span>}</div>
+                  <LogoFx src={r.logo} nombre={r.name} />
+                  <div><b title={r.name}>{r.name}{r.sucursal && <small> · {r.sucursal}</small>}</b>
+                    <div className="fx-mods" title={items.join(", ")}><b>{items.length} {items.length === 1 ? "módulo" : "módulos"}</b> · {items.join(", ")}</div>
                   </div>
                 </div>
                 <div className="fx-st">
                   <span className={`fx-p ${cls}`}>{lbl}</span>
                   {!r.billingExempt && fin && <>
                     <span className={`fx-v${urg ? " u" : ""}`}>{dl !== null && dl <= 0 ? `Venció el ${fechaCorta(fin)}` : `Vence el ${fechaCorta(fin)}${dl !== null ? ` · ${dl} ${dl === 1 ? "día" : "días"}` : ""}`}</span>
-                    {dl !== null && dl > 0 && <div className="fx-bar"><i className={urg ? "u" : ""} style={{ width: `${Math.min(100, (dl / 30) * 100)}%` }} /></div>}
+                    {dl !== null && <div className="fx-bar"><i className={dl <= 0 ? "x" : urg ? "u" : ""} style={{ width: dl <= 0 ? "100%" : `${Math.min(100, (dl / 30) * 100)}%` }} /></div>}
                   </>}
                 </div>
                 <div className="fx-m">

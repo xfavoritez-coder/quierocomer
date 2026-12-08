@@ -25,6 +25,7 @@ export async function GET(req: NextRequest) {
       currentPeriodEnd: true, lastPaymentAt: true, trialEndsAt: true,
       billingExempt: true, mpPayerEmail: true, customPlanPriceNet: true,
       flowPlanId: true, flowSubscriptionId: true, billingRut: true,
+      logoUrl: true, commune: true, ecommerceStoreConfig: true,
     },
     orderBy: { currentPeriodEnd: "desc" },
   });
@@ -96,9 +97,13 @@ export async function GET(req: NextRequest) {
       method = "—";
     }
 
+    // Logo de la tabla de facturación: el ícono de la tienda (favicon) o el logo del local.
+    const sc = (r.ecommerceStoreConfig || {}) as { faviconUrl?: string | null; branchName?: string | null };
     return {
       id: r.id,
       name: r.name,
+      logo: sc.faviconUrl || r.logoUrl || null,
+      sucursal: sc.branchName || r.commune || null,
       plan: r.plan,
       subscriptionStatus: r.subscriptionStatus,
       currentPeriodEnd: r.currentPeriodEnd?.toISOString() ?? null,
