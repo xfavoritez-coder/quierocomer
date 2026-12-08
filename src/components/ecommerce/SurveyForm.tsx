@@ -34,7 +34,8 @@ export default function SurveyForm(props: Props) {
   const [error, setError] = useState<string | null>(null);
   const autoSaved = useRef(false);
 
-  // Auto-guardar la valoración de estrellas al abrir (si viene de un click en el email)
+  // Auto-guardar la valoración de estrellas al abrir (si viene de un click en el email).
+  // No marca como "ya respondida" para que el usuario pueda ajustar y agregar comentario.
   useEffect(() => {
     if (!props.preselectedStars || autoSaved.current || props.preview || !props.orderId || props.alreadyAnswered) return;
     autoSaved.current = true;

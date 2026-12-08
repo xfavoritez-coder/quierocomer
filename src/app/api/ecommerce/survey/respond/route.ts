@@ -23,9 +23,6 @@ export async function POST(req: Request) {
     });
     if (!order) return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 });
 
-    const existing = await prisma.ecommerceSurveyResponse.findUnique({ where: { orderId }, select: { id: true } });
-    if (existing) return NextResponse.json({ error: "Esta encuesta ya fue respondida", already: true }, { status: 409 });
-
     const cfg = parseStoreConfig(order.restaurant.ecommerceStoreConfig, { accent: order.restaurant.cartaAccentColor });
     const active = cfg.survey.questions.filter((q) => q.active);
     if (active.length === 0) return NextResponse.json({ error: "La encuesta no tiene preguntas activas" }, { status: 400 });
@@ -38,8 +35,12 @@ export async function POST(req: Request) {
       ratings[q.id] = { t: q.text, v };
     }
 
-    await prisma.ecommerceSurveyResponse.create({
-      data: { restaurantId: order.restaurantId, orderId: order.id, customerName: order.customerName, ratings, comment: comment || null },
+    // Upsert: el auto-save desde el email crea el registro con estrellas sin comentario;
+    // cuando el usuario luego ajusta y escribe un comentario, se actualiza en vez de rechazar.
+    await prisma.ecommerceSurveyResponse.upsert({
+      where: { orderId },
+      create: { restaurantId: order.restaurantId, orderId: order.id, customerName: order.customerName, ratings, comment: comment || null },
+      update: { ratings, ...(comment ? { comment } : {}) },
     });
     return NextResponse.json({ ok: true });
   } catch (e) {
