@@ -117,8 +117,11 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
     safe(prisma.recoveryEnrollment.findMany({ where: { restaurantId, convertedAt: { gte: new Date(ahora.getTime() - 35 * D) } }, select: { id: true, customerName: true, convertedAt: true, convertedOrderId: true, couponCode: true, contextJson: true }, orderBy: { convertedAt: "desc" }, take: 60 }), []).then(async (rs) => {
       if (!rs.length) return;
       const ids = rs.map((x) => x.convertedOrderId).filter((x): x is string => !!x);
-      const ords = ids.length ? await safe(prisma.onlineOrder.findMany({ where: { id: { in: ids } }, select: { id: true, total: true } }), []) : [];
-      const monto = new Map(ords.map((o) => [o.id, o.total || 0]));
+      const [ords, pos] = ids.length ? await Promise.all([
+        safe(prisma.onlineOrder.findMany({ where: { id: { in: ids } }, select: { id: true, total: true } }), []),
+        safe(prisma.posOrder.findMany({ where: { id: { in: ids } }, select: { id: true, totalAmount: true, tipAmount: true } }), []),
+      ]) : [[], []];
+      const monto = new Map([...ords.map((o) => [o.id, o.total || 0] as const), ...pos.map((o) => [o.id, Math.max(0, (o.totalAmount || 0) - (o.tipAmount || 0))] as const)]);
       const mes = ymdChile(ahora).slice(0, 7);
       const delMes = rs.filter((x) => x.convertedAt && ymdChile(x.convertedAt).slice(0, 7) === mes);
       const totalMes = delMes.reduce((a, x) => a + (monto.get(x.convertedOrderId || "") || 0), 0);
@@ -128,7 +131,7 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
         const pago = monto.get(x.convertedOrderId || "");
         add({ id: `rec-${x.id}`, nivel: "info", icono: "💚", at: x.convertedAt,
           titulo: `Recuperaste a ${x.customerName?.split(" ").slice(0, 2).join(" ") || "un cliente"}`,
-          cuerpo: `Volvió${dias ? ` después de ${dias} días` : ""}${x.couponCode ? " con su cupón" : ""}${pago ? ` y pagó ${fmt(pago)}` : ""}. Este mes llevas ${uno(delMes.length, "cliente recuperado", "clientes recuperados")}${totalMes ? ` · ${fmt(totalMes)}` : ""}.`,
+          cuerpo: `Volvió${dias ? ` después de ${dias} días` : ""}${x.couponCode ? ` con el cupón ${x.couponCode}` : ""}${pago ? ` y pagó ${fmt(pago)}` : ""}. Este mes llevas ${uno(delMes.length, "cliente recuperado", "clientes recuperados")}${totalMes ? ` · ${fmt(totalMes)}` : ""}.`,
           href: "/panel/clientes/recuperacion", cta: "Ver clientes" });
       }
     }),
@@ -235,7 +238,7 @@ export async function avisosCache(restaurantId: string): Promise<Aviso[]> {
 export async function vistos(restaurantIds: string[]): Promise<Map<string, Set<string>>> {
   const rows = await safe(prisma.panelActivity.findMany({
     where: { restaurantId: { in: restaurantIds }, action: "notif_visto", createdAt: { gte: new Date(Date.now() - 30 * D) } },
-    select: { restaurantId: true, details: true }, orderBy: { createdAt: "desc" }, take: 500,
+    select: { restaurantId: true, details: true }, orderBy: { createdAt: "desc" }, take: 3000,
   }), []);
   const m = new Map<string, Set<string>>(restaurantIds.map((id) => [id, new Set<string>()]));
   for (const r of rows) {
@@ -249,8 +252,12 @@ export async function vistos(restaurantIds: string[]): Promise<Map<string, Set<s
 export async function marcarVistos(porLocal: Record<string, string[]>, ownerId?: string | null) {
   const ya = await vistos(Object.keys(porLocal));
   const data = Object.entries(porLocal)
-    .map(([rid, ids]) => ({ rid, ids: [...new Set(ids)].filter((id) => typeof id === "string" && id.length < 200 && !ya.get(rid)?.has(id)).slice(0, 100) }))
-    .filter((x) => x.ids.length);
+    .flatMap(([rid, ids]) => {
+      const nuevos = [...new Set(ids)].filter((id) => typeof id === "string" && id.length < 200 && !ya.get(rid)?.has(id));
+      const partes: { rid: string; ids: string[] }[] = [];
+      for (let i = 0; i < nuevos.length; i += 100) partes.push({ rid, ids: nuevos.slice(i, i + 100) });
+      return partes;
+    });
   if (!data.length) return 0;
   await prisma.panelActivity.createMany({ data: data.map((x) => ({ restaurantId: x.rid, ownerId: ownerId || null, action: "notif_visto", details: { ids: x.ids } })) });
   return data.reduce((a, x) => a + x.ids.length, 0);

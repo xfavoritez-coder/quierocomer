@@ -4,7 +4,7 @@
 // (haya hecho clic o no). Al abrir se ve resaltado lo nuevo; al cerrar y volver a abrir ya aparece como leído.
 // Sin filtros ni etiquetas: los avisos simplemente llegan (dueño, dic 2026).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Bell, Settings } from "lucide-react";
+import { ArrowRight, Bell, CheckCheck, Settings } from "lucide-react";
 
 export type AvisoUI = { id: string; nivel: "urgente" | "aviso" | "info"; icono: string; titulo: string; cuerpo: string; href?: string; cta?: string; at: string; restaurantId: string; leido: boolean };
 export type Conteo = Record<string, { n: number; urgente: boolean }>;
@@ -40,11 +40,23 @@ export function useConteo(ids: string[], activo = true) {
     if (!activo) return;
     cargar();
     const iv = setInterval(cargar, 120_000);
-    const re = () => cargar();
+    // Al marcar leídas: el número baja al tiro (sin esperar al servidor) y después se confirma con el conteo real.
+    const re = (e: Event) => {
+      const leidos = (e as CustomEvent<{ ids?: string[] }>).detail?.ids;
+      if (leidos?.length) setConteo((c) => (c ? Object.fromEntries(Object.entries(c).map(([k, v]) => [k, leidos.includes(k) ? { n: 0, urgente: false } : v])) : c));
+      cargar();
+    };
     window.addEventListener("qc:avisos-leidos", re);
     return () => { clearInterval(iv); window.removeEventListener("qc:avisos-leidos", re); };
   }, [cargar, activo]);
   return conteo;
+}
+
+/** Marca como leídas todas las notificaciones de esas sucursales y avisa a la campana y al selector. */
+export function marcarTodas(ids: string[]): Promise<boolean> {
+  return fetch("/api/panel/notificaciones", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ todos: true, ids }) })
+    .then((r) => { if (r.ok) window.dispatchEvent(new CustomEvent("qc:avisos-leidos", { detail: { ids } })); return r.ok; })
+    .catch(() => false);
 }
 
 /** Carga la lista y marca como leído todo lo que se mostró. Devuelve la lista tal como estaba al abrir (con lo nuevo resaltado). */
@@ -58,15 +70,12 @@ export function useLista(ids: string[], abierto: boolean) {
     setErr(false);
     // Lo marcado como leído se manda una sola vez por apertura.
     let marcado = false;
+    // Al abrir: TODO lo de estas sucursales queda leído (se haya mostrado o no, con clic o sin clic).
     const mostrar = (its: AvisoUI[]) => {
       setItems(its);
       if (marcado) return;
-      const porLocal: Record<string, string[]> = {};
-      for (const a of its) if (!a.leido) (porLocal[a.restaurantId] ||= []).push(a.id);
-      if (!Object.keys(porLocal).length) return;
       marcado = true;
-      fetch("/api/panel/notificaciones", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ porLocal }) })
-        .then(() => window.dispatchEvent(new Event("qc:avisos-leidos"))).catch(() => {});
+      marcarTodas(ids.slice(0, 30));
     };
     const previa = ultima.get(key);
     if (previa) mostrar(previa); else setItems(null);
@@ -111,6 +120,16 @@ export function ListaAvisos({ items, err, nombres, max }: { items: AvisoUI[] | n
 }
 
 /** Campana: en escritorio abre un panel al lado del menú; en celular lleva a /panel/avisos. */
+/** «Marcar todas como leídas». */
+export function BotonLeidas({ ids, onListo }: { ids: string[]; onListo?: () => void }) {
+  const [st, setSt] = useState<"" | "busy" | "ok">("");
+  return (
+    <button type="button" className="qa-mt" disabled={st === "busy"} onClick={async () => { setSt("busy"); const ok = await marcarTodas(ids.slice(0, 30)); setSt(ok ? "ok" : ""); if (ok) onListo?.(); }}>
+      <CheckCheck />{st === "ok" ? "Todas leídas" : "Marcar todas como leídas"}
+    </button>
+  );
+}
+
 export function Campana({ ids, nombres, base, modo }: { ids: string[]; nombres?: Record<string, string>; base: string; modo: "escritorio" | "celular" }) {
   const conteo = useConteo(ids);
   const n = conteo ? ids.reduce((s, id) => s + (conteo[id]?.n || 0), 0) : 0;
@@ -133,7 +152,8 @@ export function Campana({ ids, nombres, base, modo }: { ids: string[]; nombres?:
       <button type="button" className={`qa-bell${abierto ? " on" : ""}`} onClick={() => setAbierto((o) => !o)} aria-label={etiqueta} aria-expanded={abierto} title="Notificaciones"><Bell />{badge}</button>
       {abierto && (
         <div className="qa-pop" role="dialog" aria-label="Notificaciones">
-          <div className="qa-ph"><b>Notificaciones</b><a href={`${base}/notificaciones`} title="Configurar avisos por correo y en este dispositivo" aria-label="Configurar"><Settings /></a></div>
+          <div className="qa-ph"><b>Notificaciones</b><span className="qa-ph-a"><BotonLeidas ids={ids} />
+            <a href={`${base}/notificaciones`} title="Configurar avisos por correo y en este dispositivo" aria-label="Configurar"><Settings /></a></span></div>
           <div className="qa-sc"><ListaAvisos items={items} err={err} nombres={ids.length > 1 ? nombres : undefined} max={12} /></div>
           <a className="qa-all" href={`${base}/avisos`}>Ver todas las notificaciones <ArrowRight /></a>
         </div>
@@ -151,6 +171,8 @@ export const AVISOS_CSS = `
 .qa-pop{position:fixed;z-index:80;top:12px;left:calc(var(--v2-sw,264px) + 10px);width:400px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);display:flex;flex-direction:column;background:#fff;border-radius:18px;box-shadow:0 0 0 1px #ECE8E1,0 24px 60px -18px rgba(41,37,36,.35);overflow:hidden;animation:qaIn .16s ease-out}
 @keyframes qaIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .qa-ph{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 12px;border-bottom:1px solid #F0ECE6}.qa-ph b{font-size:15.5px;color:#292524}
+.qa-ph-a{display:flex;align-items:center;gap:4px}
+.qa-mt{display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:6px 8px;border-radius:9px;font:600 12.5px inherit;color:#B45309;cursor:pointer;white-space:nowrap}.qa-mt:hover{background:#FFF7E0}.qa-mt:disabled{opacity:.6;cursor:wait}.qa-mt svg{width:15px;height:15px}
 .qa-ph a{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#78716C}.qa-ph a:hover{background:#F3F1EC;color:#57534E}.qa-ph svg{width:16px;height:16px}
 .qa-sc{overflow-y:auto;flex:1}
 .qa-all{display:flex;align-items:center;justify-content:center;gap:6px;padding:13px;border-top:1px solid #F0ECE6;font-size:13.5px;font-weight:700;color:#57534E;text-decoration:none}.qa-all:hover{background:#FAF8F5}.qa-all svg{width:15px;height:15px}

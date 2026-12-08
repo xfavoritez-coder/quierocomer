@@ -42,11 +42,23 @@ export async function GET(req: NextRequest) {
 /** POST { porLocal: { [restaurantId]: string[] } } → marca como leídos los avisos que se mostraron. */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
-  const pl = body?.porLocal && typeof body.porLocal === "object" ? (body.porLocal as Record<string, unknown>) : {};
-  const ids = await permitidos(req, Object.keys(pl).slice(0, 30));
   const limpio: Record<string, string[]> = {};
-  for (const id of ids) if (Array.isArray(pl[id])) limpio[id] = (pl[id] as unknown[]).filter((x): x is string => typeof x === "string");
+  if (body?.todos === true && Array.isArray(body.ids)) {
+    // «Marcar todas como leídas» (y al abrir la campana): todo lo que hoy hay en esas sucursales, se muestre o no.
+    const ids = await permitidos(req, (body.ids as unknown[]).filter((x): x is string => typeof x === "string").slice(0, 30));
+    const todos = await Promise.all(ids.map((id) => avisosCache(id)));
+    ids.forEach((id, i) => { limpio[id] = todos[i].map((a) => a.id); });
+  } else {
+    const pl = body?.porLocal && typeof body.porLocal === "object" ? (body.porLocal as Record<string, unknown>) : {};
+    const ids = await permitidos(req, Object.keys(pl).slice(0, 30));
+    for (const id of ids) if (Array.isArray(pl[id])) limpio[id] = (pl[id] as unknown[]).filter((x): x is string => typeof x === "string");
+  }
   const panelId = req.cookies.get("panel_id")?.value || null;
-  const n = await marcarVistos(limpio, panelId && !panelId.startsWith("tm_") && panelId !== "demo" ? panelId : null).catch(() => 0);
-  return NextResponse.json({ ok: true, marcados: n });
+  try {
+    const n = await marcarVistos(limpio, panelId && !panelId.startsWith("tm_") && panelId !== "demo" ? panelId : null);
+    return NextResponse.json({ ok: true, marcados: n });
+  } catch (e) {
+    console.error("[notificaciones POST]", e);
+    return NextResponse.json({ error: "No se pudieron marcar" }, { status: 500 });
+  }
 }

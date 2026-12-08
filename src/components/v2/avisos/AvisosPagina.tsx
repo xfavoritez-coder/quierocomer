@@ -4,7 +4,7 @@ import { Settings } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { V2Styles } from "@/components/v2/ui";
-import { ListaAvisos, useLista } from "./Avisos";
+import { BotonLeidas, ListaAvisos, useLista, AVISOS_CSS } from "./Avisos";
 
 export default function AvisosPagina() {
   const session = useSessionContext();
@@ -26,7 +26,8 @@ export default function AvisosPagina() {
       <div className="qa-pg">
         <div className="qa-pg-h">
           <div><h1 className="q-h1">Notificaciones</h1><p className="q-lead">Lo importante de {ids.length > 1 ? "tus sucursales" : "tu local"} en los últimos 14 días.</p></div>
-          <a href="/panel/notificaciones" title="Avisos por correo y en este dispositivo"><Settings /><span>Configurar</span></a>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}><style>{AVISOS_CSS}</style><BotonLeidas ids={ids} />
+          <a href="/panel/notificaciones" title="Avisos por correo y en este dispositivo"><Settings /><span>Configurar</span></a></div>
         </div>
         <div className="qa-card"><ListaAvisos items={items} err={err} nombres={ids.length > 1 ? nombres : undefined} /></div>
       </div>
