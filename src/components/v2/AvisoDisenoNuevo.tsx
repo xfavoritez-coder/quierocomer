@@ -1,7 +1,8 @@
 "use client";
 // Aviso de lanzamiento «✨ Nuevo diseño · Renovamos QuieroComer» (decisión 004 · Lanzamiento).
 // Tal cual el prototipo (openWelcome) y la captura docs/diseno/capturas/aviso-diseno-nuevo-*.png:
-// Rediseño: cabecera ámbar con texto blanco, 6 módulos nuevos y «Ver planes y módulos» (va a Mi
+// Rediseño: «Bienvenido a tu nuevo panel», cabecera ámbar con texto blanco, la caja nunca se corta
+// (alto máximo de la pantalla y la lista hace scroll), 6 módulos nuevos y «Ver planes y módulos» (va a Mi
 // suscripción), «Hacer el recorrido» (marca visto,
 // va a Inicio y abre el recorrido, ver Recorrido.tsx) y «Ahora no, ir al inicio» (marca visto
 // y va a Inicio). Sin ✕ (la captura no la tiene); Esc lo cierra igual. Sale una sola vez por
@@ -86,9 +87,9 @@ export default function AvisoDisenoNuevo({ basePath = "/panel" }: { basePath?: s
       {/* El foco parte en la caja (no en un botón) para que no aparezca un anillo de foco que la captura no tiene. */}
       <div className="qa-box" role="dialog" aria-modal="true" aria-labelledby="qa-titulo" tabIndex={-1} ref={(el) => el?.focus({ preventScroll: true })}>
         <div className="qa-top">
-          <span className="qa-pill">✨ Nuevo QuieroComer</span>
-          <h3 id="qa-titulo">Todo tu restaurante,<br />en un solo lugar</h3>
-          <p>Estrenamos diseño, nuevos planes y módulos para que vendas más y controles todo tu negocio sin cambiar de sistema.</p>
+          <span className="qa-pill">✨ Renovamos QuieroComer</span>
+          <h3 id="qa-titulo">Bienvenido a tu<br />nuevo panel</h3>
+          <p>Lo rediseñamos para que trabajes más fácil. Y ahora suma nuevos planes y módulos para manejar todo tu restaurante en un solo lugar.</p>
         </div>
         <div className="qa-body">
           <p className="qa-lbl">Lo nuevo que puedes sumar</p>
@@ -98,6 +99,8 @@ export default function AvisoDisenoNuevo({ basePath = "/panel" }: { basePath?: s
             ))}
           </ul>
           <p className="qa-tb"><Check aria-hidden="true" />Tu carta y tu tienda siguen funcionando igual para tus clientes. Lo que ya tienes contratado no cambia.</p>
+        </div>
+        <div className="qa-foot">
           <Btn kind="pri" className="qa-btn" onClick={() => cerrar(`${basePath}/suscripcion`)}>Ver planes y módulos <ArrowRight aria-hidden="true" /></Btn>
           <Btn kind="ghost" className="qa-btn qa-gh" onClick={() => cerrar(true, true)}>Hacer el recorrido del nuevo panel</Btn>
           <button type="button" className="qa-no" onClick={() => cerrar(true)}>Ahora no</button>
@@ -109,17 +112,17 @@ export default function AvisoDisenoNuevo({ basePath = "/panel" }: { basePath?: s
 }
 
 const CSS = `
-.qa-ov{position:fixed;inset:0;z-index:130;background:rgba(68,64,60,.45);display:grid;place-items:start center;padding:7vh 16px 16px;overflow-y:auto;animation:qaf .18s ease-out}
-.qa-box{position:relative;width:min(580px,100%);background:#fff;border-radius:22px;box-shadow:0 30px 80px rgba(68,64,60,.3);overflow:hidden;text-align:left;animation:qau .22s ease-out;outline:none}
+.qa-ov{position:fixed;inset:0;z-index:130;background:rgba(68,64,60,.45);display:grid;place-items:center;padding:16px;overflow:hidden;animation:qaf .18s ease-out}
+.qa-box{position:relative;width:min(580px,100%);background:#fff;border-radius:22px;box-shadow:0 30px 80px rgba(68,64,60,.3);overflow:hidden;max-height:calc(100dvh - 32px);display:flex;flex-direction:column;text-align:left;animation:qau .22s ease-out;outline:none}
 @keyframes qaf{from{opacity:0}}
 @keyframes qau{from{transform:translateY(10px);opacity:.4}}
-.qa-top{position:relative;padding:26px 26px 24px;background:radial-gradient(120% 140% at 100% 0%,#FFC23D 0%,#F59E0B 45%,#D97706 100%);color:#fff;overflow:hidden}
+.qa-top{flex:none;position:relative;padding:26px 26px 24px;background:radial-gradient(120% 140% at 100% 0%,#FFC23D 0%,#F59E0B 45%,#D97706 100%);color:#fff;overflow:hidden}
 .qa-top:before,.qa-top:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.16);pointer-events:none}
 .qa-top:before{width:220px;height:220px;right:-70px;top:-90px}.qa-top:after{width:120px;height:120px;right:90px;bottom:-70px;background:rgba(255,255,255,.1)}
 .qa-pill{position:relative;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.95);color:#A86E00;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:5px 11px}
 .qa-top h3{position:relative;font-size:27px;line-height:1.15;font-weight:800;letter-spacing:-.025em;margin:14px 0 8px;color:#fff;text-shadow:0 1px 2px rgba(120,60,0,.25)}
 .qa-top p{position:relative;margin:0;font-size:14.5px;line-height:1.5;color:#FFF8EB;max-width:430px;text-shadow:0 1px 2px rgba(120,60,0,.2)}
-.qa-body{padding:20px 22px 18px}
+.qa-body{padding:20px 22px 18px;overflow-y:auto;min-height:0;overscroll-behavior:contain}
 .qa-lbl{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#A8A29E;margin:0 0 10px}
 .qa-box ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .qa-box li{display:flex;gap:11px;align-items:flex-start;border:1px solid #EFEDEA;border-radius:14px;padding:12px;background:#FFFDF8}
@@ -128,7 +131,8 @@ const CSS = `
 .qa-box li b{display:block;font-size:13.5px;font-weight:650;color:#44403C;margin-top:1px}
 .qa-box li em{font-style:normal;font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:#FEAC01;border-radius:999px;padding:2px 6px;margin-left:6px;vertical-align:2px}
 .qa-box li small{display:block;font-size:12px;color:#78716C;line-height:1.35;margin-top:2px}
-.qa-tb{margin:14px 0 18px;display:flex;gap:10px;align-items:center;background:#FAFAF9;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#78716C;line-height:1.4}
+.qa-foot{flex:none;padding:12px 22px 14px;border-top:1px solid #F1EFEA;background:#fff}
+.qa-tb{margin:14px 0 2px;display:flex;gap:10px;align-items:center;background:#FAFAF9;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#78716C;line-height:1.4}
 .qa-tb svg{flex:none;color:#A8A29E;width:18px;height:18px}
 .qa-btn{width:100%;justify-content:center;gap:8px;padding:13px!important;font-size:14px;line-height:1.4;border-radius:12px!important}
 .qa-btn svg{width:17px;height:17px}
@@ -136,12 +140,18 @@ const CSS = `
 .qa-no{display:block;margin:10px auto 0;border:0;background:none;font:inherit;font-size:13px;color:#A8A29E!important;cursor:pointer;padding:6px 10px}
 .qa-no:hover{color:#78716C!important}
 .qa-btn:focus{outline:none}.qa-btn:focus-visible,.qa-no:focus-visible{outline:2px solid #F5C9A0;outline-offset:2px}
+@media(max-height:860px){
+ .qa-top{padding:20px 24px 18px}.qa-top h3{font-size:24px;margin:10px 0 6px}.qa-top p{font-size:13.5px}
+ .qa-body{padding:16px 20px 12px}.qa-box li{padding:9px 11px}.qa-box li>span{width:32px;height:32px}
+ .qa-tb{margin:10px 0 0;padding:8px 12px}.qa-foot{padding:10px 20px 10px}.qa-btn{padding:11px!important}.qa-no{margin-top:4px}
+}
 @media(max-width:560px){
- .qa-ov{padding:4vh 12px 12px}
+ .qa-ov{padding:12px}.qa-box{max-height:calc(100dvh - 24px)}
  .qa-top{padding:22px 18px 20px}
  .qa-top h3{font-size:23px}
- .qa-body{padding:16px}
- .qa-box ul{grid-template-columns:1fr}
+ .qa-body{padding:14px 16px}.qa-foot{padding:10px 16px}
+ .qa-box ul{grid-template-columns:1fr;gap:8px}.qa-box li{padding:9px 11px}.qa-box li>span{width:32px;height:32px}
+ .qa-top p{font-size:13.5px}
 }
 @media(prefers-reduced-motion:reduce){.qa-ov,.qa-box{animation:none}}
 `;
