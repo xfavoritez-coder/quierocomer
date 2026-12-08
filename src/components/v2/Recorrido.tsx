@@ -13,7 +13,7 @@
 // Al terminar o cerrar se registra `tourSeenAt` (POST /api/panel/recorrido, solo para medir; nunca bloquea nada).
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { X } from "lucide-react";
+import { BarChart3, Bike, BookOpen, Check, ChefHat, Heart, Megaphone, MessageCircle, Monitor, Package, QrCode, Store, X } from "lucide-react";
 import { Btn, V2Styles } from "@/components/v2/ui";
 
 const EVENTO = "qc:recorrido";
@@ -34,7 +34,7 @@ type Paso = { sel: string; menu?: boolean; pos?: boolean; t: string; d: React.Re
 // un grupo con «Activar» (.v2-lock) no cuenta, y los que no están en pantalla (permisos) se saltan solos.
 const ACTIVO = ":not(.v2-lock)";
 const PASOS: Paso[] = [
-  { sel: ".v2-side .v2-ws", menu: true, t: "Tu sucursal", d: <>Aquí eliges la sucursal. Cambia <b>toda la app</b>: pedidos, carta, clientes y reportes de esa sucursal, o de todas juntas.</> },
+  { sel: ".v2-side .v2-ws", menu: true, t: "Tu local y tus sucursales", d: <>Aquí eliges el local y cambia <b>toda la app</b>. Si tienes más de uno, es <b>multisucursal</b>: pasas de una sucursal a otra o ves <b>todas juntas</b>, con ventas, pedidos y reportes sumados. Cada local con su carta, su caja y su equipo, en una sola cuenta.</> },
   { sel: `.v2-side [data-tour="carta"]${ACTIVO}`, menu: true, t: "Mi carta", d: <>Tu carta manda en <b>todos tus canales</b>: cambias un precio o agotas un plato una vez y se ve en todas partes.</> },
   { sel: `.v2-side [data-tour="reportes"]${ACTIVO}`, menu: true, t: "Reportes", d: <>Cuánto vendes, qué platos dejan más y cómo van tus canales. En <b>✨ Sugerencias</b> te decimos qué hacer para vender más.</> },
   { sel: `.v2-side [data-tour="clientes"]${ACTIVO}`, menu: true, t: "Clientes", d: <>Una ficha por cliente con todo lo que hace en tu local y tus canales. Ves quién vuelve y a quién recuperar.</> },
@@ -221,22 +221,25 @@ export default function Recorrido({ basePath = "/panel" }: { basePath?: string }
       {/* Mientras corre el recorrido no se puede tocar la app. */}
       <div className="qt-blk" />
       <div ref={spotRef} className={`qt-spot${centrada ? " full" : ""}`} />
-      <div ref={cardRef} className={`qt-card${centrada ? " cen" : ""}${hoja ? " hoja" : ""}`} role="dialog" aria-live="polite" aria-label="Recorrido por la app">
+      <div ref={cardRef} className={`qt-card${centrada ? " cen" : ""}${hoja ? " hoja" : ""}${paso != null && (paso < 0 || paso >= N) ? " big" : ""}`} role="dialog" aria-live="polite" aria-label="Recorrido por la app">
         {paso === -1 ? (
           <>
             {cerrarX}
-            <div className="qt-e">🧭</div>
-            <h3>Conoce tu nueva app</h3>
-            <p>Te mostramos lo más importante en {N} pasos. Puedes salir cuando quieras.</p>
-            <div className="qt-b"><Btn kind="ghost" onClick={() => terminar(false)}>Ahora no</Btn><Btn kind="pri" data-sig onClick={siguiente}>Empezar</Btn></div>
+            <Ecosistema />
+            <span className="qt-pill">✨ Renovamos QuieroComer</span>
+            <h3>Ahora todo tu restaurante está conectado</h3>
+            <p>Punto de venta, carta, tienda online, WhatsApp, cocina, bodega y reportes trabajando juntos, más <b>módulos nuevos</b>. Te mostramos lo principal en {N} pasos.</p>
+            <div className="qt-b"><Btn kind="ghost" onClick={() => terminar(false)}>Ahora no</Btn><Btn kind="pri" data-sig onClick={siguiente}>Empezar recorrido</Btn></div>
           </>
         ) : paso >= N ? (
           <>
             {cerrarX}
-            <div className="qt-e">🎉</div>
-            <h3>¡Listo! Ya conoces lo principal</h3>
-            <p>Puedes repetirlo desde <b>tu usuario › Recorrido por la app</b>. Si algo no lo encuentras, escríbenos por WhatsApp.</p>
-            <div className="qt-b"><Btn kind="ghost" onClick={atras}>Atrás</Btn><Btn kind="pri" data-sig onClick={() => terminar(true)}>Terminar</Btn></div>
+            <Conectado />
+            <span className="qt-pill">Todo conectado</span>
+            <h3>Desde ahora, tu restaurante está todo conectado</h3>
+            <p>Bienvenido a tu nuevo <b>ecosistema gastronómico</b>: cada venta, plato y cliente, en un solo lugar.</p>
+            <div className="qt-b"><Btn kind="ghost" onClick={atras}>Atrás</Btn><Btn kind="pri" data-sig onClick={() => terminar(true)}>¡Vamos!</Btn></div>
+            <small className="qt-rep">Puedes repetirlo desde tu usuario › Recorrido por la app.</small>
           </>
         ) : (
           <>
@@ -254,6 +257,60 @@ export default function Recorrido({ basePath = "/panel" }: { basePath?: string }
         )}
       </div>
       <style>{CSS}</style>
+    </div>
+  );
+}
+
+// ── Intro: el ecosistema (como la portada de quierocomer.com). Tu restaurante al centro, los módulos
+// alrededor, líneas que se dibujan y puntitos que viajan entre ellos.
+const W = 520, H = 300, CX = 260, CY = 150;
+const MODS: [React.ComponentType<{ className?: string }>, string][] = [
+  [Monitor, "Punto de venta"], [ChefHat, "Cocina"], [Package, "Bodega"], [BarChart3, "Reportes"], [Megaphone, "Marketing"],
+  [Heart, "Fidelización"], [MessageCircle, "WhatsApp"], [Bike, "Delivery"], [Store, "Tienda online"], [QrCode, "Carta QR"],
+];
+const pos = (i: number, n: number, rx: number, ry: number) => { const a = -Math.PI / 2 + (i / n) * Math.PI * 2; return [CX + Math.cos(a) * rx, CY + Math.sin(a) * ry]; };
+function Ecosistema() {
+  const ns = MODS.map((m, i) => { const [x, y] = pos(i, MODS.length, 205, 112); return { m, x, y, i }; });
+  return (
+    <div className="qt-eco" aria-hidden="true">
+      <svg viewBox={`0 0 ${W} ${H}`}>
+        <defs><radialGradient id="qtg"><stop offset="0" stopColor="#FEAC01" stopOpacity=".55" /><stop offset="1" stopColor="#FEAC01" stopOpacity="0" /></radialGradient></defs>
+        <circle cx={CX} cy={CY} r="120" fill="url(#qtg)" className="qt-glow" />
+        {ns.map(({ x, y, i }) => {
+          const j = ns[(i + 3) % ns.length];
+          return <g key={i}>
+            <path d={`M${CX} ${CY} L${x} ${y}`} className="qt-ln" style={{ animationDelay: `${.25 + i * .07}s` }} />
+            <path d={`M${x} ${y} Q${CX} ${CY} ${j.x} ${j.y}`} className="qt-ln2" style={{ animationDelay: `${.9 + i * .05}s` }} />
+            <circle r="2.6" className="qt-dot"><animateMotion dur={`${2.4 + (i % 4) * .5}s`} begin={`${1 + i * .2}s`} repeatCount="indefinite" path={i % 2 ? `M${x} ${y} L${CX} ${CY}` : `M${CX} ${CY} L${x} ${y}`} /></circle>
+          </g>;
+        })}
+      </svg>
+      {ns.map(({ m: [I, l], x, y, i }) => (
+        <span key={l} className={`qt-nd${i === 0 ? " pri" : ""}`} style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, animationDelay: `${.15 + i * .07}s` }}><i><I /></i><b>{l}</b></span>
+      ))}
+      <span className="qt-ctr" style={{ left: "50%", top: "50%" }}><i><Store /></i><b>Tu restaurante</b></span>
+    </div>
+  );
+}
+// ── Final: los módulos giran en órbitas alrededor del restaurante y se «encienden» con una onda y chispas.
+function Conectado() {
+  const orbitas: [number, React.ComponentType<{ className?: string }>[]][] = [
+    [62, [Monitor, QrCode, MessageCircle]],
+    [100, [ChefHat, Store, Heart, BarChart3]],
+    [138, [Package, Bike, Megaphone, BookOpen, Store]],
+  ];
+  return (
+    <div className="qt-fin" aria-hidden="true">
+      {[0, 1, 2].map((k) => <span key={k} className="qt-wave" style={{ animationDelay: `${.6 + k * .9}s` }} />)}
+      {orbitas.map(([r, ics], k) => (
+        <div key={k} className={`qt-orb o${k}`} style={{ width: r * 2, height: r * 2 }}>
+          {ics.map((I, i) => { const a = (i / ics.length) * 360 + k * 25; return (
+            <span key={i} className="qt-sat" style={{ transform: `rotate(${a}deg) translate(${r}px) rotate(${-a}deg)`, animationDelay: `${.2 + k * .15 + i * .06}s` }}><i className={`qt-cr o${k}`}><I /></i></span>
+          ); })}
+        </div>
+      ))}
+      {Array.from({ length: 14 }).map((_, i) => <span key={i} className="qt-spk" style={{ ["--a" as string]: `${i * (360 / 14)}deg`, animationDelay: `${.45 + (i % 3) * .05}s` }} />)}
+      <span className="qt-core"><Check /></span>
     </div>
   );
 }
@@ -282,5 +339,58 @@ const CSS = `
 /* Nada negro: sin anillo de foco del navegador; con teclado, anillo gris #57534E. */
 .qt button:focus{outline:none}.qt button:focus-visible{outline:2px solid #F5C9A0;outline-offset:2px}
 @media(max-width:${MOVIL_TARJETA}px){.qt-card p{font-size:15px}.qt-card h3{font-size:18px}}
-@media(prefers-reduced-motion:reduce){.qt-spot,.qt-card{transition:opacity .15s}}
+/* Intro y final: tarjeta grande, cálida y oscura (sin negro: tonos #57534E). */
+.qt-card.big{width:min(580px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:0 26px 22px;background:radial-gradient(120% 70% at 50% 18%,#6B5A3A 0%,#4A443E 48%,#3F3A36 100%);color:#fff}
+.qt-card.big h3{color:#fff;font-size:24px;font-weight:800;letter-spacing:-.025em;line-height:1.2;margin:4px auto 8px;max-width:440px}
+.qt-card.big p{color:#E7E1D8;max-width:440px;margin:0 auto 18px}.qt-card.big p b{color:#FFD27A}
+.qt-card.big .qt-fx{color:#D6CFC4;z-index:2}.qt-card.big .qt-fx:hover{background:rgba(255,255,255,.1);color:#fff}
+.qt-card.big .q-ghost{background:rgba(255,255,255,.08)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);color:#F5F0E8!important}
+.qt-card.big .q-ghost:hover{background:rgba(255,255,255,.14)!important}
+.qt-card.big .qt-b .q-btn{padding:11px 16px;font-size:14.5px}
+.qt-pill{display:inline-block;font-size:12px;font-weight:700;color:#FFD27A;background:rgba(254,172,1,.14);box-shadow:inset 0 0 0 1px rgba(254,172,1,.35);border-radius:99px;padding:4px 11px}
+.qt-rep{display:block;margin-top:12px;font-size:12px;color:#BDB4A7}
+.qt-eco{position:relative;width:100%;aspect-ratio:520/300;margin:14px 0 8px}
+.qt-eco>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.qt-glow{transform-origin:260px 150px;animation:qtGlow 3.2s ease-in-out infinite}
+.qt-ln{stroke:#FEAC01;stroke-width:1.2;stroke-dasharray:4 5;fill:none;opacity:0;animation:qtLn .7s ease forwards,qtFlow 1.4s linear infinite}
+.qt-ln2{stroke:#FEAC01;stroke-width:.8;fill:none;opacity:0;stroke-dasharray:420;stroke-dashoffset:420;animation:qtDraw 1.6s ease forwards}
+.qt-dot{fill:#FFD27A;filter:drop-shadow(0 0 3px #FEAC01)}
+.qt-nd,.qt-ctr{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:5px}
+.qt-nd{opacity:0;animation:qtPop .5s cubic-bezier(.3,1.5,.5,1) forwards}
+.qt-nd i{width:38px;height:38px;border-radius:11px;background:rgba(87,83,78,.85);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 6px 14px -6px rgba(0,0,0,.4);display:grid;place-items:center;color:#EDE7DD}
+.qt-nd.pri i{background:#FEAC01;color:#fff;box-shadow:0 0 0 5px rgba(254,172,1,.2),0 0 22px rgba(254,172,1,.6)}
+.qt-nd i svg{width:18px;height:18px}
+.qt-nd b{font-size:10.5px;font-weight:600;color:#D9D1C5;white-space:nowrap}
+.qt-ctr{z-index:1;animation:qtCtr .8s cubic-bezier(.3,1.4,.5,1) both}
+.qt-ctr i{width:78px;height:78px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#6E655C,#4A443E);box-shadow:0 0 0 2px #FEAC01,0 0 0 9px rgba(254,172,1,.16),0 0 40px rgba(254,172,1,.55);display:grid;place-items:center;color:#FEAC01}
+.qt-ctr i svg{width:28px;height:28px}
+.qt-ctr b{font-size:12px;font-weight:700;color:#fff;margin-top:2px}
+.qt-fin{position:relative;height:300px;margin:12px 0 6px;display:grid;place-items:center;overflow:hidden}
+.qt-orb{position:absolute;left:50%;top:50%;margin:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(254,172,1,.22);transform:translate(-50%,-50%);animation:qtSpin 18s linear infinite}
+.qt-orb.o1{animation-duration:26s;animation-direction:reverse;box-shadow:inset 0 0 0 1px rgba(254,172,1,.16)}
+.qt-orb.o2{animation-duration:36s;box-shadow:inset 0 0 0 1px rgba(254,172,1,.1)}
+.qt-sat{position:absolute;left:50%;top:50%;width:0;height:0}
+.qt-cr{position:absolute;left:-16px;top:-16px;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:rgba(87,83,78,.9);color:#F5E6C8;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);animation:qtSpinC 18s linear infinite}
+.qt-cr.o1{animation-duration:26s;animation-direction:reverse}.qt-cr.o2{animation-duration:36s}
+.qt-cr svg{width:15px;height:15px}
+.qt-sat{animation:qtFade .5s ease both}
+.qt-wave{position:absolute;left:50%;top:50%;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;box-shadow:0 0 0 2px rgba(254,172,1,.7);opacity:0;animation:qtWave 2.7s ease-out infinite}
+.qt-spk{position:absolute;left:50%;top:50%;width:3px;height:16px;margin:-8px 0 0 -1.5px;border-radius:3px;background:linear-gradient(#FFD27A,#FEAC01);opacity:0;animation:qtSpk 1s ease-out both}
+.qt-core{position:relative;z-index:2;width:86px;height:86px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFC94A,#FEAC01 55%,#E39200);display:grid;place-items:center;color:#fff;box-shadow:0 0 0 8px rgba(254,172,1,.18),0 0 50px rgba(254,172,1,.7);animation:qtCore .9s cubic-bezier(.3,1.6,.5,1) both}
+.qt-core svg{width:40px;height:40px;stroke-width:3;stroke-dasharray:30;stroke-dashoffset:30;animation:qtDrawCk .5s .55s ease forwards}
+@keyframes qtGlow{50%{transform:scale(1.12);opacity:.8}}
+@keyframes qtLn{to{opacity:.75}}
+@keyframes qtFlow{to{stroke-dashoffset:-18}}
+@keyframes qtDraw{to{stroke-dashoffset:0;opacity:.35}}
+@keyframes qtDrawCk{to{stroke-dashoffset:0}}
+@keyframes qtPop{from{opacity:0;transform:translate(-50%,-50%) scale(.4)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes qtCtr{from{opacity:0;transform:translate(-50%,-50%) scale(.3)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes qtSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes qtSpinC{to{transform:rotate(-360deg)}}
+@keyframes qtFade{from{opacity:0}to{opacity:1}}
+@keyframes qtWave{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(3.4)}}
+@keyframes qtSpk{0%{opacity:0;transform:rotate(var(--a)) translateY(-46px)}25%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(-150px)}}
+@keyframes qtCore{from{transform:scale(0)}to{transform:scale(1)}}
+@media(max-width:560px){.qt-nd b{display:none}.qt-nd i{width:30px;height:30px;border-radius:9px}.qt-nd i svg{width:15px;height:15px}.qt-ctr i{width:58px;height:58px}.qt-card.big h3{font-size:20px}.qt-fin{height:250px}.qt-orb{scale:.8}}
+@media(prefers-reduced-motion:reduce){.qt-spot,.qt-card{transition:opacity .15s}.qt-card.big *{animation-duration:.01s!important;animation-iteration-count:1!important}}
 `;
