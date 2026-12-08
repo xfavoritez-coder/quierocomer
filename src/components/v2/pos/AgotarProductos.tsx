@@ -3,8 +3,9 @@ import { Girando } from "@/components/v2/ui";
 // Punto de venta › Agotar productos (diseño nuevo, dic 2026). Una sola función: ver toda la carta del
 // punto de venta del local y agotar o reponer productos con un toque. Reemplaza a «Tiempos de entrega»
 // en el menú (los tiempos ya están en la franja del POS).
-// Usa lo mismo que el POS de siempre: la carta de /api/panel/ecommerce/menu?forPos=1 (o la carta compartida
-// si el local vende la de otra sucursal) y PUT /api/admin/dishes/<id> { soldOut }. El cambio se avisa al
+// Usa lo mismo que el POS de siempre: la carta de /api/panel/ecommerce/menu?forPos=1 y PUT
+// /api/admin/dishes/<id> { soldOut }. Si el local vende además la carta de otra sucursal (carta
+// compartida), un selector arriba permite agotar tanto la carta propia como la compartida. El cambio se avisa al
 // tomador de pedidos al instante (POS_SOLDOUT_EVENT) y se ve en la tienda y la carta.
 // Dirección: /panel/punto-de-venta/agotar[?q=…&ver=agotados&cat=<id>].
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -61,26 +62,45 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
   const avisoT = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => { escribirUrl({ q, soloAgotados, cat }); }, [q, soloAgotados, cat]);
 
-  // Carta del POS: si el local vende la carta de otra sucursal (carta compartida), esa es la que se agota.
-  const [fuente, setFuente] = useState<{ rid: string; via?: string } | null>(null);
+  // Carta compartida: si el local ADEMÁS vende la carta de otra sucursal del dueño
+  // (sellsMenuFromRestaurantId), se puede agotar/reponer tanto la carta PROPIA como la
+  // compartida, eligiéndolas con el selector de arriba (igual que el panel de carta del POS).
+  const [sharedId, setSharedId] = useState<string | null>(null);
+  const [sharedName, setSharedName] = useState("");
+  const [selfName, setSelfName] = useState("");
+  const [fuenteCarta, setFuenteCarta] = useState<"self" | "shared">("self");
+  const effectiveRid = fuenteCarta === "shared" && sharedId ? sharedId : restaurantId;
+  const isShared = fuenteCarta === "shared" && !!sharedId;
+
   useEffect(() => {
     if (!restaurantId) return;
     let vivo = true;
     fetch(`/api/panel/ecommerce/pos-orders/settings?restaurantId=${restaurantId}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (!vivo) return; const sid = d?.config?.sellsMenuFromRestaurantId; setFuente(typeof sid === "string" && sid && sid !== restaurantId ? { rid: sid, via: restaurantId } : { rid: restaurantId }); })
-      .catch(() => vivo && setFuente({ rid: restaurantId }));
+      .then((d) => { if (!vivo) return; const sid = d?.config?.sellsMenuFromRestaurantId; if (typeof sid === "string" && sid && sid !== restaurantId) setSharedId(sid); })
+      .catch(() => {});
     return () => { vivo = false; };
   }, [restaurantId]);
 
+  // Nombre de la marca compartida (para la etiqueta del selector), de una vez.
+  useEffect(() => {
+    if (!sharedId || !restaurantId) return;
+    let vivo = true;
+    fetch(`/api/panel/ecommerce/menu?restaurantId=${sharedId}&forRestaurantId=${restaurantId}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (vivo) { const n = (d?.tenant as { name?: string } | undefined)?.name; if (n) setSharedName(n); } })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [sharedId, restaurantId]);
+
   const cargar = useCallback(() => {
-    if (!fuente) return;
+    if (!effectiveRid) return;
     setErr(false);
-    fetch(`/api/panel/ecommerce/menu?restaurantId=${fuente.rid}&forPos=1${fuente.via ? `&forRestaurantId=${fuente.via}` : ""}`, { cache: "no-store" })
+    fetch(`/api/panel/ecommerce/menu?restaurantId=${effectiveRid}&forPos=1${isShared ? `&forRestaurantId=${restaurantId}` : ""}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d: StorefrontData) => setData({ categories: d.categories, products: d.products }))
+      .then((d: StorefrontData) => { setData({ categories: d.categories, products: d.products }); const n = d.tenant?.name; if (!isShared && n) setSelfName(n); })
       .catch(() => setErr(true));
-  }, [fuente]);
+  }, [effectiveRid, isShared, restaurantId]);
   useEffect(() => { cargar(); }, [cargar]);
 
   // Si otro equipo (o el POS) agota algo, se refleja aquí también.
@@ -213,6 +233,13 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
           )}
         </header>
 
+        {sharedId && (
+          <div className="ag-src" role="tablist" aria-label="Qué carta agotar">
+            <button type="button" role="tab" aria-selected={fuenteCarta === "self"} className={fuenteCarta === "self" ? "on" : ""} onClick={() => { if (fuenteCarta !== "self") { setData(null); setFuenteCarta("self"); setCat(null); } }}>{selfName || "Mi carta"}</button>
+            <button type="button" role="tab" aria-selected={fuenteCarta === "shared"} className={fuenteCarta === "shared" ? "on" : ""} onClick={() => { if (fuenteCarta !== "shared") { setData(null); setFuenteCarta("shared"); setCat(null); } }}>{sharedName || "Carta compartida"}</button>
+          </div>
+        )}
+
         {hayMods && (
           <div className="ag-modos" role="tablist" aria-label="Qué agotar">
             <button type="button" role="tab" aria-selected={modoEf === "productos"} className={modoEf === "productos" ? "on" : ""} onClick={() => setModo("productos")}>Productos</button>
@@ -318,6 +345,9 @@ const CSS = `
 .ag-head p{margin:0;color:var(--ink-3);font-size:14px;line-height:1.45;max-width:560px}
 .ag-all{flex:none;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);color:#57534E;border-radius:999px;padding:9px 14px;font:700 13.5px var(--sans);cursor:pointer}
 .ag-all:hover{background:var(--sunk)}.ag-all:disabled{opacity:.6;cursor:default}
+.ag-src{display:inline-flex;gap:4px;padding:4px;margin:0 0 12px;border-radius:12px;background:rgba(87,83,78,.07);max-width:100%}
+.ag-src button{display:inline-flex;align-items:center;border:0;background:none;border-radius:9px;padding:8px 16px;font:700 14px var(--sans);color:var(--ink-3);cursor:pointer;max-width:48vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag-src button.on{background:var(--surface);color:#3F3B36;box-shadow:0 1px 3px rgba(87,83,78,.14)}
 .ag-modos{display:inline-flex;gap:4px;padding:4px;margin:0 0 12px;border-radius:12px;background:rgba(87,83,78,.07)}
 .ag-modos button{display:inline-flex;align-items:center;gap:7px;border:0;background:none;border-radius:9px;padding:8px 16px;font:700 14px var(--sans);color:var(--ink-3);cursor:pointer}
 .ag-modos button.on{background:var(--surface);color:#3F3B36;box-shadow:0 1px 3px rgba(87,83,78,.14)}
