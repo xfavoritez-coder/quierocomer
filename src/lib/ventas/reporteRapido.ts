@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { chileDayRangeUtc } from "@/lib/driver/serialize";
+import { canalDeVenta, canalOnlineSolo, type Canal as CanalK } from "@/app/api/panel/reportes-v2/ventas";
 
 // Reporte ligero de ventas (Inicio y notificaciones). Movido desde /api/panel/inicio/ventas.
 
@@ -28,7 +29,6 @@ function chileMinute(d: Date): number {
   return (parseInt(p.find((x) => x.type === "hour")?.value || "0", 10) % 24) * 60 + parseInt(p.find((x) => x.type === "minute")?.value || "0", 10);
 }
 
-const CANAL: Record<string, string> = { "dine-in": "Mesa", dinein: "Mesa", pickup: "Retiro", delivery: "Delivery", quick: "Venta rápida", QUICK: "Venta rápida" };
 const TIENDA = "Tienda online";
 /** Nombre del producto en una línea (el POS lo guarda en productName; la tienda en name/dishName). */
 const nombreLinea = (it: Record<string, unknown>) => String(it.name || it.productName || it.dishName || "").trim();
@@ -43,11 +43,11 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
   const [posTodos, onlineOrders] = await Promise.all([
     prisma.posOrder.findMany({
       where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: start, lte: end } },
-      select: { totalAmount: true, tipAmount: true, discountAmount: true, deliveryFee: true, createdAt: true, saleType: true, items: true, externalId: true, rawPayload: true },
+      select: { totalAmount: true, tipAmount: true, discountAmount: true, deliveryFee: true, createdAt: true, saleType: true, items: true, externalId: true, rawPayload: true, provider: true, isDelivery: true, tableLabel: true, vendorName: true },
     }),
     prisma.onlineOrder.findMany({
       where: { restaurantId, status: { not: "CANCELLED" }, source: { in: ["ecommerce", "toteat-import"] }, createdAt: { gte: start, lte: end }, OR: [{ paymentStatus: "paid" }, { paymentMethod: { notIn: ONLINE_PAY } }] },
-      select: { id: true, total: true, discount: true, couponCode: true, deliveryFee: true, createdAt: true, source: true, orderType: true, items: true },
+      select: { id: true, total: true, discount: true, couponCode: true, deliveryFee: true, createdAt: true, source: true, orderType: true, items: true, channel: true, fromApp: true },
     }),
   ]);
 
@@ -59,11 +59,15 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
     return !rp?.brandOrigin;
   });
   const mirroredIds = new Set(posOrders.filter((o) => o.externalId?.startsWith("oo-")).map((o) => o.externalId!.slice(3)));
-  // Pedidos de la tienda online copiados al POS (externalId «oo-<id>»): cuentan como «Tienda online», no como retiro/delivery
-  // del POS. Los de la carta QR en la mesa (orderType DINE_IN) siguen siendo «Mesa».
-  const onlinePor = new Map(onlineOrders.map((o) => [o.id, o]));
-  const canalOnline = (o: { orderType: string | null; source: string }) =>
-    /dine/i.test(o.orderType || "") ? "Mesa" : o.source === "toteat-import" ? "Apps de delivery" : TIENDA;
+  // Canal de cada venta con la MISMA regla que Reportes (dueño, dic 2026: en Horus todo salía «Tienda online», porque los
+  // pedidos tomados en el POS —mesa, retiro, delivery, venta rápida— también quedan como pedido online espejado «oo-»).
+  // Lo que distingue un pedido del POS de uno de la tienda es el canal del pedido original («manual» = hecho en el POS).
+  const onlinePor = new Map<string, { channel: string | null; fromApp: boolean | null; couponCode: string | null }>(onlineOrders.map((o) => [o.id, o]));
+  const faltan = [...mirroredIds].filter((id) => !onlinePor.has(id));
+  if (faltan.length) for (const o of await prisma.onlineOrder.findMany({ where: { id: { in: faltan } }, select: { id: true, channel: true, fromApp: true, couponCode: true } })) onlinePor.set(o.id, o);
+  const nombre = (k: CanalK, delivery: boolean, quick: boolean): string =>
+    k === "mesa" ? "Mesa" : k === "tienda" ? TIENDA : k === "app" ? "App" : k === "apps" ? "Apps de delivery"
+      : delivery ? "Delivery" : quick ? "Venta rápida" : "Retiro";
   const unmirroredOnline = onlineOrders.filter((o) => !mirroredIds.has(o.id));
 
   let productSales = 0, ordersCount = 0, tipsTotal = 0, discountTotal = 0, dineIn = 0;
@@ -99,7 +103,7 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
     const hv = hourly.get(h) || { sales: 0, orders: 0 };
     hv.sales += sale; hv.orders++; hourly.set(h, hv);
     const orig = o.externalId?.startsWith("oo-") ? onlinePor.get(o.externalId.slice(3)) : undefined;
-    const cn = orig ? canalOnline(orig) : o.externalId?.startsWith("oo-") ? TIENDA : CANAL[o.saleType || ""] || "Mesa";
+    const cn = nombre(canalDeVenta(o, orig || null), o.isDelivery || o.saleType === "delivery", o.saleType === "quick" || o.saleType === "QUICK");
     const cv = channels.get(cn) || { sales: 0, orders: 0 };
     cv.sales += sale; cv.orders++; channels.set(cn, cv);
     if (cn === "Mesa") dineIn++;
@@ -116,7 +120,7 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
     const h = chileHour(o.createdAt);
     const hv = hourly.get(h) || { sales: 0, orders: 0 };
     hv.sales += sale; hv.orders++; hourly.set(h, hv);
-    const cn = canalOnline(o);
+    const cn = o.source === "toteat-import" ? "Apps de delivery" : nombre(canalOnlineSolo(o), /DELIVERY/i.test(o.orderType || ""), false);
     const cv = channels.get(cn) || { sales: 0, orders: 0 };
     cv.sales += sale; cv.orders++; channels.set(cn, cv);
     desc(cn, o.discount || 0, o.couponCode);

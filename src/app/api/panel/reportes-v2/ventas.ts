@@ -163,7 +163,9 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
     let items = o.items;
     let totalAmount = o.totalAmount || 0;
     let tip = o.tipAmount || 0;
-    if (selfToOwner) {
+    // Mesa (dueño, dic 2026): la mesa queda COMPLETA en el local donde está, aunque haya pedido de las dos cartas.
+    const enMesa = !o.isDelivery && ((o.tableLabel && o.tableLabel.trim()) || o.saleType === "dine-in");
+    if (selfToOwner && !enMesa) {
       const raw = Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : [];
       const foreign = raw.filter((it) => { const ow = itemOwner(it); return ow && ow !== restaurantId; });
       if (foreign.length) {
@@ -229,6 +231,7 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
       for (const fo of feeders) {
         const rp = fo.rawPayload && typeof fo.rawPayload === "object" && !Array.isArray(fo.rawPayload) ? (fo.rawPayload as Record<string, any>) : {};
         if (rp.brandOrigin) continue; // un pedido ruteado no es venta de carta compartida
+        if (!fo.isDelivery && ((fo.tableLabel && fo.tableLabel.trim()) || fo.saleType === "dine-in")) continue; // la mesa queda entera en su local
         const raw = Array.isArray(fo.items) ? (fo.items as Record<string, unknown>[]) : [];
         const mine = raw.filter((it) => itemOwner(it) === restaurantId);
         if (!mine.length) continue;

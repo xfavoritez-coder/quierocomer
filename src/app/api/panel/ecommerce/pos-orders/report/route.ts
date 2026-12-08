@@ -99,9 +99,13 @@ export async function GET(req: NextRequest) {
     const itemOwner = (it: Record<string, unknown>) => (typeof it?.menuRestaurantId === "string" && (it.menuRestaurantId as string)) ? (it.menuRestaurantId as string) : null;
     const restRow = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ownerId: true, centroPedidosConfig: true } });
     const selfToOwner = parseCentroPedidosConfig(restRow?.centroPedidosConfig).crossMenuAttributeToOwner === true;
+    // Mesa (dueño, dic 2026): la mesa queda COMPLETA en el local donde está, aunque pida de las dos cartas. El reparto por
+    // carta se aplica solo a los pedidos que no son de mesa.
+    const enMesa = (o: { isDelivery: boolean; tableLabel: string | null; saleType: string | null }) => !o.isDelivery && (!!(o.tableLabel && o.tableLabel.trim()) || o.saleType === "dine-in");
     // (a) quitar de este reporte los ítems de otra carta.
     if (selfToOwner) {
       orders = orders.flatMap((o) => {
+        if (enMesa(o)) return [o];
         const items = Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : [];
         const foreign = items.filter((it) => { const ow = itemOwner(it); return ow && ow !== restaurantId; });
         if (!foreign.length) return [o];
@@ -131,6 +135,7 @@ export async function GET(req: NextRequest) {
           select: { id: true, externalId: true, provider: true, totalAmount: true, paidAmount: true, deliveryFee: true, tipAmount: true, discountAmount: true, createdAt: true, vendorName: true, items: true, isDelivery: true, saleType: true, tableLabel: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true, opsDeliveredAt: true, orderReference: true, customerName: true, customerPhone: true, addressLine: true, delifastVentaId: true, rawPayload: true },
         });
         for (const fo of feeders) {
+          if (enMesa(fo)) continue;
           const items = Array.isArray(fo.items) ? (fo.items as Record<string, unknown>[]) : [];
           const mine = items.filter((it) => itemOwner(it) === restaurantId);
           if (!mine.length) continue;
