@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth } from "@/lib/adminAuth";
 import { getPricing } from "@/lib/pricing";
-import { getRestaurantSubscriptions, calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
+import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
 
 /**
  * GET /api/billing/subscription-data?restaurantId=X
@@ -22,7 +22,12 @@ export async function GET(req: NextRequest) {
   const restaurantId = req.nextUrl.searchParams.get("restaurantId");
   if (!restaurantId) return NextResponse.json({ error: "restaurantId requerido" }, { status: 400 });
 
-  const [restaurant, config, subscriptions, billing, payments, promo] = await Promise.all([
+  // Todas las queries en un solo Promise.all — antes ordersThisMonth e invoices iban secuenciales.
+  // calculateMonthlyTotal ya llama a getRestaurantSubscriptions, así que billing.items = subscriptions.
+  const chileNow = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Santiago" }));
+  const monthStart = new Date(chileNow.getFullYear(), chileNow.getMonth(), 1);
+
+  const [restaurant, config, billing, payments, promo, ordersThisMonth, invoices] = await Promise.all([
     prisma.restaurant.findUnique({
       where: { id: restaurantId },
       select: {
@@ -38,9 +43,7 @@ export async function GET(req: NextRequest) {
       },
     }),
     getPricing(),
-    getRestaurantSubscriptions(restaurantId),
     calculateMonthlyTotal(restaurantId),
-    // Payment history from PanelActivity
     prisma.panelActivity.findMany({
       where: { restaurantId, action: { in: ["payment_received", "manual_payment"] } },
       select: { id: true, action: true, details: true, createdAt: true },
@@ -48,24 +51,19 @@ export async function GET(req: NextRequest) {
       take: 20,
     }),
     getPromo(restaurantId),
+    prisma.onlineOrder.count({
+      where: { restaurantId, status: { not: "CANCELLED" }, createdAt: { gte: monthStart } },
+    }),
+    prisma.invoice.findMany({
+      where: { restaurantId },
+      select: { id: true, periodo: true, pdfUrl: true, emittedAt: true, emailSentAt: true, total: true },
+      orderBy: { emittedAt: "desc" },
+      take: 20,
+    }),
   ]);
+  const subscriptions = billing.items;
 
   if (!restaurant) return NextResponse.json({ error: "Restaurante no encontrado" }, { status: 404 });
-
-  // Order count this month
-  const chileNow = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Santiago" }));
-  const monthStart = new Date(chileNow.getFullYear(), chileNow.getMonth(), 1);
-  const ordersThisMonth = await prisma.onlineOrder.count({
-    where: { restaurantId, status: { not: "CANCELLED" }, createdAt: { gte: monthStart } },
-  });
-
-  // Get invoices for payment history
-  const invoices = await prisma.invoice.findMany({
-    where: { restaurantId },
-    select: { id: true, periodo: true, pdfUrl: true, emittedAt: true, emailSentAt: true, total: true },
-    orderBy: { emittedAt: "desc" },
-    take: 20,
-  });
 
   const hasAutoRenewal = !!restaurant.flowSubscriptionId;
 
