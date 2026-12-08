@@ -19,6 +19,21 @@ import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; sales: number; orders: number }[]; channels: { name: string; sales: number; orders: number }[]; products: { name: string; qty: number; revenue?: number }[]; productsBy?: Record<string, { name: string; qty: number; revenue?: number }[]>; dineInStats?: { totalOrders: number }; tipsTotal?: number; discountTotal?: number; discountsBy?: { name: string; monto: number; n: number }[] };
 // Se marca la primera vez que Inicio termina de cargar en esta pestaña.
 let inicioYaCargo = false;
+// Inicio al instante (dueño, dic 2026: con 4 sucursales se quedaba en «Cargando…»). Se guarda lo último que se vio en
+// este dispositivo y se muestra de inmediato (atenuado) mientras llegan los números nuevos. Las ventas se guardan
+// con la fecha del día en la clave: un «Hoy» de ayer nunca se muestra como si fuera de hoy.
+const CACHE_MS = 6 * 3600e3;
+function leerCache<T>(k: string): T | null {
+  try { const o = JSON.parse(localStorage.getItem(k) || "null"); return o && Date.now() - o.t < CACHE_MS ? (o.v as T) : null; } catch { return null; }
+}
+function guardarCache(k: string, v: unknown) {
+  try {
+    const pre = k.split(":")[0] + ":";
+    for (let i = localStorage.length - 1; i >= 0; i--) { const x = localStorage.key(i); if (x && x.startsWith(pre) && x !== k) { const o = JSON.parse(localStorage.getItem(x) || "null"); if (!o || Date.now() - o.t > CACHE_MS) localStorage.removeItem(x); } }
+    localStorage.setItem(k, JSON.stringify({ t: Date.now(), v }));
+  } catch { /* sin espacio o modo privado: se carga normal */ }
+}
+type CacheVentas = { hoy: Rep; ant: Rep | null; antTotal: { ventas: number; pedidos: number; corte: number } | null; porSuc: Suc[] | null };
 
 type Comentario = { id: string; name: string | null; comment: string | null; avg: number | null; at: string; suc?: string };
 type Ini = { atencion: { stockBajo: number; resenasMalas: number; pruebaDias: number | null; pagoPendiente: boolean }; pasos: { datos: boolean; productos: boolean; horarios: boolean; pedidoPrueba: boolean }; datosLocal?: { address: string; phone: string; instagram: string; lat?: number | null; lng?: number | null }; conVentas: boolean; bloques?: { ventas: boolean; whatsapp: boolean; carta: boolean }; slug: string | null; dominio?: string | null; comentarios?: Comentario[] };
@@ -424,7 +439,11 @@ export default function InicioV2() {
   useEffect(() => {
     if (!rid) return;
     const j = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    setIni(null);
+    const ck = `qcini:${clave}`;
+    const guardado = leerCache<Ini>(ck);
+    // Varias sucursales: los avisos no frenan la pantalla. Se muestra lo guardado (o nada) y se completan al llegar.
+    setIni(guardado ?? (ids ? { ...INI_VACIO, pasos: { datos: true, productos: true, horarios: true, pedidoPrueba: true }, conVentas: true, slug: null, comentarios: [], bloques: { ventas: true, whatsapp: false, carta: false } } as Ini : null));
+    let vivo = true;
     if (ids) {
       // Avisos de todas: se suman. Los primeros pasos y los links son de cada sucursal (no se muestran).
       Promise.all(ids.map((id) => j(`/api/panel/inicio?restaurantId=${id}`))).then((ds) => {
@@ -435,14 +454,17 @@ export default function InicioV2() {
         // Últimos comentarios de todas las sucursales juntos, del más nuevo al más viejo, con el nombre de la sucursal.
         const comentarios = ds.flatMap((d, i) => (d && !d.error && Array.isArray(d.comentarios) ? (d.comentarios as Comentario[]).map((c) => ({ ...c, suc: ids[i] })) : []))
           .sort((x, y) => +new Date(y.at) - +new Date(x.at)).slice(0, 5);
-        setIni({ atencion: { stockBajo: s("stockBajo"), resenasMalas: s("resenasMalas"), pruebaDias: pd.length ? Math.min(...pd) : null, pagoPendiente: ok.some((d) => d.atencion?.pagoPendiente) },
+        const nuevo: Ini = { atencion: { stockBajo: s("stockBajo"), resenasMalas: s("resenasMalas"), pruebaDias: pd.length ? Math.min(...pd) : null, pagoPendiente: ok.some((d) => d.atencion?.pagoPendiente) },
           pasos: { datos: true, productos: true, horarios: true, pedidoPrueba: true }, conVentas: true, slug: null, comentarios,
           // Bloques de canal en «Todas»: se muestran si alguna sucursal los usa (carta QR, WhatsApp).
-          bloques: { ventas: true, whatsapp: ok.some((d) => d.bloques?.whatsapp), carta: ok.some((d) => d.bloques?.carta) } });
+          bloques: { ventas: true, whatsapp: ok.some((d) => d.bloques?.whatsapp), carta: ok.some((d) => d.bloques?.carta) } };
+        if (!vivo) return;
+        setIni(nuevo); if (ok.length) guardarCache(ck, nuevo);
       });
-      return;
+      return () => { vivo = false; };
     }
-    j(`/api/panel/inicio?restaurantId=${rid}`).then((d) => setIni(d && !d.error ? d : INI_VACIO));
+    j(`/api/panel/inicio?restaurantId=${rid}`).then((d) => { if (!vivo) return; const ok = d && !d.error; setIni(ok ? d : INI_VACIO); if (ok) guardarCache(ck, d); });
+    return () => { vivo = false; };
   }, [clave, rest?.posEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ventas del período elegido y su comparación. Al cambiar de período se mantiene lo anterior (atenuado) mientras carga.
@@ -464,7 +486,10 @@ export default function InicioV2() {
       : periodo === "mes" ? [mesIni, t, pMesIni, pMesHasta]
       : [t, t, masD(t, -7), masD(t, -7)];
     const enCurso = periodo !== "ayer";
-    if (ridPrevio.current !== clave) { setHoy(null); setAnt(null); setAntTotal(null); setPorSuc(null); ridPrevio.current = clave; }
+    const ck = `qcven:${clave}:${periodo}:${t}`;
+    const guardado = leerCache<CacheVentas>(ck);
+    if (guardado) { setHoy(guardado.hoy); setAnt(guardado.ant); setAntTotal(guardado.antTotal); setPorSuc(guardado.porSuc); ridPrevio.current = clave; }
+    else if (ridPrevio.current !== clave) { setHoy(null); setAnt(null); setAntTotal(null); setPorSuc(null); ridPrevio.current = clave; }
     setCargando(true);
     // Un solo request por sucursal: /api/panel/inicio/ventas devuelve { actual, comparar, total }.
     const uno = async (id: string) => {
@@ -478,11 +503,15 @@ export default function InicioV2() {
       if (!vivo) return;
       const antes = rs.map((x) => x[1]).filter((x): x is Rep => !!x);
       const tots = rs.map((x) => x[2]).filter((x): x is Rep => !!x);
-      setHoy(ids ? sumar(rs.map((x) => x[0])) : rs[0][0]);
-      setAnt(ids ? (antes.length ? sumar(antes) : null) : rs[0][1]);
-      setAntTotal(enCurso && tots.length ? { ventas: tots.reduce((n, x) => n + (x.productSales || 0), 0), pedidos: tots.reduce((n, x) => n + (x.ordersCount || 0), 0), corte: mn } : null);
-      setPorSuc(ids ? ids.map((id, i) => ({ id, ventas: rs[i][0].productSales || 0, pedidos: rs[i][0].ordersCount || 0, antes: rs[i][1] ? rs[i][1]!.productSales || 0 : null })) : null);
+      const v: CacheVentas = {
+        hoy: ids ? sumar(rs.map((x) => x[0])) : rs[0][0],
+        ant: ids ? (antes.length ? sumar(antes) : null) : rs[0][1],
+        antTotal: enCurso && tots.length ? { ventas: tots.reduce((n, x) => n + (x.productSales || 0), 0), pedidos: tots.reduce((n, x) => n + (x.ordersCount || 0), 0), corte: mn } : null,
+        porSuc: ids ? ids.map((id, i) => ({ id, ventas: rs[i][0].productSales || 0, pedidos: rs[i][0].ordersCount || 0, antes: rs[i][1] ? rs[i][1]!.productSales || 0 : null })) : null,
+      };
+      setHoy(v.hoy); setAnt(v.ant); setAntTotal(v.antTotal); setPorSuc(v.porSuc);
       setCargando(false);
+      guardarCache(ck, v);
     });
     return () => { vivo = false; };
   }, [clave, periodo]); // eslint-disable-line react-hooks/exhaustive-deps

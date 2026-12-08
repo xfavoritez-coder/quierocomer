@@ -56,10 +56,11 @@ export async function GET(req: NextRequest) {
       ins.forEach((i) => { const f = (i.familia || "").trim(); if (f) sum.set(f, (sum.get(f) || 0) + i.stockActual); });
       return cfg.filter((c) => (sum.get(c.familia) || 0) <= c.stockMinimo).length;
     })().catch(() => 0),
+    // Solo importa si hay al menos un pedido: findFirst en vez de contar toda la historia (más rápido).
     safe(Promise.all([
-      prisma.posOrder.count({ where: { restaurantId } }),
-      prisma.onlineOrder.count({ where: { restaurantId } }),
-    ]).then(([a, b]) => a + b), 0),
+      prisma.posOrder.findFirst({ where: { restaurantId }, select: { id: true } }),
+      prisma.onlineOrder.findFirst({ where: { restaurantId }, select: { id: true } }),
+    ]).then(([a, b]) => (a || b ? 1 : 0)), 0),
   ]);
   // Bloques del Inicio según lo que usa el local (dic 2026): ventas (punto de venta / tienda), pedidos por
   // WhatsApp y la carta digital (siempre). Un local que ya existía (pagó, tiene visitas o lleva más de
@@ -73,7 +74,7 @@ export async function GET(req: NextRequest) {
       prisma.onlineOrder.count({ where: { restaurantId, source: { in: ["ecommerce", "toteat-import"] }, createdAt: { gte: hace30 } } }),
     ]).then(([a, b]) => a + b), 0),
     safe(prisma.onlineOrder.count({ where: { restaurantId, source: "pedir-online", status: { not: "CANCELLED" }, createdAt: { gte: hace30 } } }), 0),
-    safe(prisma.session.count({ where: { restaurantId } }), 0),
+    safe(prisma.session.findFirst({ where: { restaurantId }, select: { id: true } }).then((x) => (x ? 1 : 0)), 0),
     safe(prisma.session.count({ where: { restaurantId, startedAt: { gte: hace30 } } }), 0),
   ]);
   const antiguo = !!rest?.lastPaymentAt || visitasCount > 0 || (!!rest?.createdAt && now - rest.createdAt.getTime() > 14 * 864e5);
