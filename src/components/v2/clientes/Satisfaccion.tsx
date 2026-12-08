@@ -11,7 +11,7 @@ import { ChevronLeft, ChevronRight, Mail, Phone, Plus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { Btn, Panel, Toast, V2Styles } from "@/components/v2/ui";
-import { CrmStyles, Franja, Interruptor, Kpis, Paginador, SNum, Seg, Stars, cuando, n1, useUrl } from "./crm";
+import { CrmStyles, Franja, Interruptor, Kpis, Paginador, SNum, Seg, Stars, ValoracionFila, VfStyles, cuando, n1, useUrl } from "./crm";
 
 const POR_PAGINA = 20;
 
@@ -140,14 +140,11 @@ function Encuesta({ d, estrellas, setSp, pagina }: { d: Datos; estrellas: number
             </button>
           ))}
         </div>
-        <div className="cr-list">
+        <VfStyles />
+        <div className={lista.length ? "vf-list" : "cr-list"}>
           {lista.length ? lista.slice((Math.min(pagina, Math.max(1, Math.ceil(lista.length / POR_PAGINA))) - 1) * POR_PAGINA).slice(0, POR_PAGINA).map((r) => (
-            <button key={r.id} className="cr-row" onClick={() => setSp({ respuesta: slugResp(r), configurar: null })}>
-              <SNum n={r.nota} />
-              <span className="cr-nm"><b>{r.nombre}</b><small>{r.comentario || <em className="mu">Sin comentario</em>}</small></span>
-              <span className="cr-cst cr-only-d"><small>{r.sucursal}</small><b>{cuando(r.fecha)}</b></span>
-              <ChevronRight className="cr-chev" />
-            </button>
+            <ValoracionFila key={r.id} nombre={r.nombre} nota={r.promedio ?? r.nota} comentario={r.comentario} lugar={r.sucursal} fecha={r.fecha}
+              onClick={() => setSp({ respuesta: slugResp(r), configurar: null })} />
           )) : (
             <div className="cr-empty">
               <b>{d.respuestas.length ? "No hay respuestas con esa nota" : "Todavía no hay respuestas"}</b>
@@ -426,14 +423,11 @@ function Resenas({ d, rid, say, onChange, pagina, setSp }: { d: Datos; rid: stri
 function ListaResenas({ lista, marcar, pagina, onPagina }: { lista: Resena[]; marcar: (id: string) => void; pagina: number; onPagina: (n: number) => void }) {
   const p = Math.min(pagina, Math.max(1, Math.ceil(lista.length / POR_PAGINA)));
   return (<>
-    <div className="cr-list">
+    <VfStyles />
+    <div className={lista.length ? "vf-list" : "cr-list"}>
       {lista.length ? lista.slice((p - 1) * POR_PAGINA, p * POR_PAGINA).map((x) => (
-        <div key={x.id} className={`cr-row sa-rv${x.nueva ? " nu" : ""}`}>
-          <SNum n={x.nota} />
-          <span className="cr-nm"><b>{x.autor}{x.nueva && <em className="cr-nud">Nueva</em>}</b><small>{x.comentario || <em className="mu">Sin comentario</em>}</small></span>
-          <span className="sa-f">{x.sucursal && <small className="sa-fs">{x.sucursal}</small>}{cuando(x.fecha).replace(/^hoy \d.*/, "hoy")}</span>
-          {x.nueva && <Btn className="cr-sm" onClick={() => marcar(x.id)}>Marcar leída</Btn>}
-        </div>
+        <ValoracionFila key={x.id} nombre={x.autor} nota={x.nota} comentario={x.comentario} lugar={x.sucursal} fecha={x.fecha}
+          extra={x.nueva && <span className="vf-nu"><em className="cr-nud">Nueva</em><Btn className="cr-sm" onClick={() => marcar(x.id)}>Marcar leída</Btn></span>} />
       )) : <div className="cr-empty"><b>Todavía no hay reseñas</b>Cuando alguien deje una desde la carta, aparece aquí.</div>}
     </div>
     <Paginador pagina={p} total={lista.length} porPagina={POR_PAGINA} onPagina={onPagina} />

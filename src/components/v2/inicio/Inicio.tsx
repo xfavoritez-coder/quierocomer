@@ -7,6 +7,7 @@
 // esta semana (lunes a hoy) con los mismos días de la semana pasada; este mes (día 1 a hoy) con el mes pasado a la misma altura.
 import CargaQC from "@/components/v2/CargaQC";
 import { ValoracionPanel } from "@/components/v2/clientes/Satisfaccion";
+import { ValoracionFila, VfStyles } from "@/components/v2/clientes/crm";
 import { abrirRecorrido } from "@/components/v2/Recorrido";
 import AddressPicker from "@/components/admin/AddressPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -517,16 +518,10 @@ export default function InicioV2() {
   const repUrl = (pestana: string) => `/panel/analytics?${new URLSearchParams({ pestana, ...(P.rep ? { periodo: P.rep } : {}) })}`;
   const cmtBox = (
     <Box title="Últimas valoraciones" className="q-cmtb" mas={{ href: "/panel/clientes/satisfaccion-y-resenas", label: "Ver todas las valoraciones" }}>
-      {cmts.length ? <div className="q-cmts">
+      {cmts.length ? <div className="q-cmts vf-list"><VfStyles />
         {cmts.map((c) => (
-          <button type="button" key={c.id} className="q-cmt" onClick={() => setValoracion({ id: c.id, suc: c.suc || rid || "" })}>
-            <div className="q-cmt-h">
-              <span className="q-cmt-n">{c.name || "Anónimo"}</span>
-              {c.avg != null && <span className="q-cmt-s">{"★".repeat(Math.round(c.avg))}{"☆".repeat(5 - Math.round(c.avg))}</span>}
-              <span className="q-cmt-d">{c.suc && nombres[c.suc] ? `${nombres[c.suc]} · ` : ""}{new Date(c.at).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</span>
-            </div>
-            {c.comment && <p className="q-cmt-t">{c.comment}</p>}
-          </button>
+          <ValoracionFila key={c.id} nombre={c.name || "Anónimo"} nota={c.avg} comentario={c.comment} lugar={c.suc ? nombres[c.suc] : null} fecha={c.at}
+            onClick={() => setValoracion({ id: c.id, suc: c.suc || rid || "" })} />
         ))}
       </div> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Aún no hay valoraciones. Llegan cuando tus clientes responden la encuesta después de su pedido.</p>}
     </Box>

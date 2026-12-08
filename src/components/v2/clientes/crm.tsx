@@ -124,6 +124,44 @@ export function Interruptor({ on, onChange, label, hint }: { on: boolean; onChan
 
 export function CrmStyles() { return <style>{CSS}</style>; }
 
+/** Fila de una valoración (dueño, dic 2026): la MISMA en Inicio › Últimas valoraciones y en Clientes › Satisfacción.
+ *  Estrellas amarillas, nombre, sucursal y fecha, y el comentario. Trae su propio estilo (no depende de CrmStyles). */
+export function ValoracionFila({ nombre, nota, comentario, lugar, fecha, onClick, extra }: {
+  nombre: string; nota: number | null; comentario: string | null; lugar?: string | null; fecha: string; onClick?: () => void; extra?: React.ReactNode;
+}) {
+  const n = nota == null ? null : Math.max(0, Math.min(5, Math.round(nota)));
+  const cuerpo = (<>
+    <span className="vf-h">
+      <b className="vf-n">{nombre || "Anónimo"}</b>
+      {n != null && <span className="vf-s" aria-label={`${n} de 5 estrellas`}>{"★".repeat(n)}<i>{"★".repeat(5 - n)}</i></span>}
+      <span className="vf-d">{lugar ? `${lugar} · ` : ""}{cuando(fecha)}</span>
+    </span>
+    {comentario ? <span className="vf-t">«{comentario}»</span> : <span className="vf-t vf-mu">Sin comentario</span>}
+    {extra}
+  </>);
+  return onClick
+    ? <button type="button" className={`vf${n != null && n <= 2 ? " vf-lo" : ""}`} onClick={onClick}>{cuerpo}<svg className="vf-ch" viewBox="0 0 24 24" aria-hidden><path d="m9 18 6-6-6-6" /></svg></button>
+    : <div className={`vf vf-st${n != null && n <= 2 ? " vf-lo" : ""}`}>{cuerpo}</div>;
+}
+export const VF_CSS = `
+.vf-list{display:flex;flex-direction:column;gap:8px}
+.vf{position:relative;display:block;width:100%;text-align:left;font:inherit;color:inherit;padding:12px 40px 12px 14px!important;border:1px solid #ECE9E2!important;border-radius:12px!important;background:#fff!important;box-shadow:none!important;min-height:0!important;transition:border-color .15s,background .15s,box-shadow .15s,transform .15s}
+button.vf{cursor:pointer}
+button.vf:hover{border-color:#FEAC01!important;background:#FFFCF2!important;box-shadow:0 4px 14px rgba(254,172,1,.12)!important;transform:translateY(-1px)}
+.vf-st{padding-right:14px!important}
+.vf-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.vf-n{font-weight:600;font-size:14px;color:#292524}
+.vf-s{font-size:14px;color:#FEAC01;letter-spacing:1px;line-height:1}.vf-s i{font-style:normal;color:#E7E5E4}
+.vf-d{margin-left:auto;font-size:12px;color:#78716C;white-space:nowrap}
+.vf-t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px;font-size:13.5px;color:#57534E;line-height:1.45}
+.vf-mu{color:#A8A29E;font-style:italic}
+.vf-nu{display:flex;align-items:center;gap:8px;margin-top:8px}
+.vf-ch{position:absolute;right:14px;top:50%;width:16px;height:16px;margin-top:-8px;fill:none;stroke:#C9C4B8;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:stroke .15s,transform .15s}
+button.vf:hover .vf-ch{stroke:#E09A00;transform:translateX(2px)}
+@media(max-width:560px){.vf-d{margin-left:0;width:100%}}
+`;
+export function VfStyles() { return <style>{VF_CSS}</style>; }
+
 const CSS = `
 .cr{--pline:#E2DFD8}
 .cr-skl{display:grid;gap:10px}.cr-skl i{display:block;height:14px;border-radius:6px;background:linear-gradient(90deg,#F3F1EC,#FAF9F6,#F3F1EC);background-size:200% 100%;animation:crSk 1.2s linear infinite}.cr-skl i:nth-child(2n){width:70%}
