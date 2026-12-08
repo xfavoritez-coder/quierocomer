@@ -39,7 +39,7 @@ const BASE: { k: ProductoId; n: string; d: string; planes: PlanBase[] }[] = [
   ] },
   { k: "carta", n: "Carta digital", d: "La página de tu local en el celular de cada cliente.", planes: [
     { id: "carta-gratis", n: "Carta gratis", p: 0, para: "Tu carta QR, hoy mismo.", f: ["Carta QR digital", "1 diseño de carta", "Edita platos y precios"], inc: [] },
-    { id: "carta-inteligente", n: "Carta inteligente", p: 25900, tag: "Todo incluido", suave: true, para: "Una carta que vende más.", f: ["Todos los diseños", "Destacados, ofertas y anuncios", "Multilenguaje", "Llamar al garzón", "Valoraciones y estadísticas"], inc: ["whatsapp"] },
+    { id: "carta-inteligente", n: "Carta inteligente", p: 25900, para: "Una carta que vende más.", f: ["Todos los diseños", "Destacados, ofertas y anuncios", "Multilenguaje", "Llamar al garzón", "Valoraciones y estadísticas"], inc: [] },
   ] },
   { k: "loyalty", n: "Loyalty", d: "Que tus clientes vuelvan por su próximo premio.", planes: [
     { id: "loyalty", n: "Loyalty", p: 19900, tag: "Un solo plan", suave: true, para: "Tarjeta de fidelización en el celular.", f: ["Apple Wallet y Google Wallet", "Sellos, puntos y niveles", "Saludo de cumpleaños automático", "Aviso al pasar cerca del local", "Mails personalizados"], inc: [] },
