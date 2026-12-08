@@ -42,7 +42,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     await prisma.$transaction(async (tx) => {
       await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = replica`);
       const leads = await tx.lead.findMany({ where: { convertedToOwnerId: id }, select: { id: true } });
-      await borrarCuentaTx(tx, id);
+      await borrarCuentaTx(tx as unknown as Parameters<typeof borrarCuentaTx>[0], id);
       for (const l of leads) {
         await tx.$executeRaw`DELETE FROM "WhatsAppMessage" WHERE "leadId" = ${l.id}`;
         await tx.$executeRaw`DELETE FROM "Lead" WHERE "id" = ${l.id}`;
