@@ -17,7 +17,8 @@ function IcoRed({ k }: { k: string }) {
   if (k === "tiktok") return <svg {...p}><path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5" /><path d="M14 3c.4 2.6 2.2 4.4 5 4.6" /></svg>;
   if (k === "facebook") return <svg {...p}><path d="M15 8h-2a2 2 0 0 0-2 2v11" /><path d="M8 13h6" /></svg>;
   if (k === "whatsapp") return <svg {...p}><path d="M4 20l1.3-3.8A8 8 0 1 1 8 19z" /><path d="M9.5 9.5c.3 1.8 2.2 3.8 4 4.2l1.2-1.1 1.8.9c-.3 1-1.2 1.6-2.2 1.5-3-.4-5.5-2.9-5.9-5.9-.1-1 .5-1.9 1.5-2.2l.9 1.8z" /></svg>;
-  return <MapPin />;
+  // Mismo tamaño y grosor que los demás íconos de redes.
+  return <svg {...p}><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.4" /></svg>;
 }
 
 /** Texto legible sobre el color de acento: oscuro sobre colores claros (ámbar), blanco sobre oscuros (verde, azul). */
@@ -70,12 +71,12 @@ export default function PaginaLinksVista({ nombre, logoUrl, frase, portada, boto
           </div>
         )}
         <div className="pl-bts">
-          {botones.map((b, i) => {
+          {botones.map((b) => {
             const I = ICONO[b.icono] || Link2;
+            // Dueño (dic 2026): todos iguales, sin destacado ni subtexto; ícono junto al título, centrados.
             return (
-              <a key={b.id} className={`pl-bt${i === 0 ? " pr" : ""}`} href={b.url} {...(b.externo ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={() => onClic?.(b.id)}>
-                <span className="pl-bi"><I /></span>
-                <span className="pl-bx"><b>{b.titulo}</b>{b.sub && <small>{b.sub}</small>}</span>
+              <a key={b.id} className="pl-bt" href={b.url} {...(b.externo ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={() => onClic?.(b.id)}>
+                <span className="pl-bx"><span className="pl-bi"><I /></span><b>{b.titulo}</b></span>
                 <ChevronRight className="pl-ar" />
               </a>
             );
@@ -114,13 +115,13 @@ const CSS = `
 .pl-redes{display:flex;gap:10px;margin-top:16px}
 .pl-redes a{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--tx);background:var(--bt);box-shadow:inset 0 0 0 1px var(--btl);transition:transform .15s}.pl-redes a:hover{transform:translateY(-2px)}
 .pl-bts{width:100%;display:flex;flex-direction:column;gap:10px;margin-top:24px}
-.pl-bt{display:flex;align-items:center;gap:13px;text-align:left;text-decoration:none;color:var(--tx);background:var(--bt);box-shadow:inset 0 0 0 1px var(--btl);border-radius:18px;padding:14px 16px;min-height:64px;transition:transform .15s}
+.pl-bt{position:relative;display:flex;align-items:center;justify-content:center;gap:13px;text-align:left;text-decoration:none;color:var(--tx);background:var(--bt);box-shadow:inset 0 0 0 1px var(--btl);border-radius:18px;padding:14px 16px;min-height:64px;transition:transform .15s}
 .pl-bt:hover{transform:translateY(-1px)}
 .pl-bt.pr{background:var(--ac);color:var(--act,#2B2118);box-shadow:0 10px 24px -12px color-mix(in srgb,var(--ac) 80%,transparent)}
-.pl-bi{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--ac)}
+.pl-bi{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--ac)}
 .pl-bt.pr .pl-bi{background:rgba(255,255,255,.28);color:var(--act,#2B2118)}.pl-bt.pr small{color:var(--act,#2B2118);opacity:.8}
-.pl-bi svg{width:19px;height:19px}
-.pl-bx{flex:1;min-width:0}.pl-bx b{display:block;font-size:15.5px;font-weight:700;line-height:1.25}.pl-bx small{display:block;font-size:12.5px;opacity:.75;margin-top:2px}
-.pl-ar{width:18px;height:18px;opacity:.45;flex:none}
+.pl-bi svg{width:17px;height:17px}
+.pl-bx{min-width:0;display:flex;align-items:center;justify-content:center;gap:11px;padding:0 34px}.pl-bx b{display:block;font-size:15.5px;font-weight:700;line-height:1.25}.pl-bx small{display:block;font-size:12.5px;opacity:.75;margin-top:2px}
+.pl-ar{position:absolute;right:16px;top:50%;margin-top:-9px;width:18px;height:18px;opacity:.45}
 .pl-pw{margin-top:34px;font-size:11.5px;color:var(--tx2);text-decoration:none;opacity:.8}.pl-pw b{font-weight:700}
 `;

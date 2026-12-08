@@ -7,19 +7,34 @@ import { normalizar, type ConfigLinks, type Disponibles, type Horas, type Redes 
 export const claveLinks = (restaurantId: string) => `paginalinks:${restaurantId}`;
 
 type RestLinks = {
-  id: string; slug: string; instagram?: string | null; phone?: string | null; googleMapsUrl?: string | null; address?: string | null; commune?: string | null;
+  id: string; slug: string; instagram?: string | null; phone?: string | null; googleMapsUrl?: string | null; address?: string | null; commune?: string | null; lat?: number | null; lng?: number | null;
   ecommerceEnabled?: boolean | null; ecommerceStoreConfig?: unknown; orderingEnabled?: boolean | null; reviewMode?: string | null; googleReviewUrl?: string | null; reviewReward?: string | null;
   orderingBusinessHours?: unknown; ecommerceHours?: unknown;
 };
 export const SELECT_LINKS = {
-  id: true, slug: true, instagram: true, phone: true, googleMapsUrl: true, address: true, commune: true,
+  id: true, slug: true, instagram: true, phone: true, googleMapsUrl: true, address: true, commune: true, lat: true, lng: true,
   ecommerceEnabled: true, ecommerceStoreConfig: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true, reviewReward: true,
   orderingBusinessHours: true, ecommerceHours: true,
 } as const;
 
 export function redesPorDefecto(r: RestLinks): Redes {
   const dir = [r.address, r.commune].filter(Boolean).join(", ");
-  return { instagram: r.instagram || "", whatsapp: r.phone || "", maps: r.googleMapsUrl || dir || "" };
+  return { instagram: r.instagram || "", whatsapp: r.phone || "", maps: dir ? "on" : "" };
+}
+
+/**
+ * «Cómo llegar» (dueño, dic 2026): sale siempre de la dirección del local (Configuración › Mi restaurante,
+ * elegida con Google). En la configuración `redes.maps` solo dice si se muestra (cualquier texto = sí).
+ * El link usa las coordenadas si las hay; si no, la dirección escrita.
+ */
+export function urlComoLlegar(r: RestLinks): string {
+  if (r.lat != null && r.lng != null) return `https://www.google.com/maps/search/?api=1&query=${r.lat},${r.lng}`;
+  const dir = [r.address, r.commune].filter(Boolean).join(", ");
+  return dir ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dir)}` : "";
+}
+/** Redes listas para mostrar: «Cómo llegar» con la dirección actual del local. */
+export function redesParaMostrar(c: ConfigLinks, r: RestLinks): ConfigLinks["redes"] {
+  return { ...c.redes, maps: c.redes.maps ? urlComoLlegar(r) : "" };
 }
 
 export async function leerConfigLinks(r: RestLinks): Promise<ConfigLinks> {

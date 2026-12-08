@@ -218,9 +218,14 @@ const FINANZAS_INCLUIDO = ["horusvegan"];
  * Ids de los locales que pueden usar Finanzas: los incluidos y los que tienen el add-on activo.
  * Restaurant.financialEnabled NO se usa: quedó encendido en casi todos los locales y no dice si lo pagan.
  */
-export async function localesConFinanzas(locales: { id: string; slug: string }[]): Promise<Set<string>> {
+export async function localesConFinanzas(locales: { id: string; slug: string }[], opts?: { sinPruebas?: boolean }): Promise<Set<string>> {
   const out = new Set(locales.filter((l) => FINANZAS_INCLUIDO.includes(l.slug)).map((l) => l.id));
   if (!locales.length) return out;
+  // Prueba gratis de 7 días (src/lib/pruebas.ts): mientras dura, Finanzas se puede usar.
+  if (!opts?.sinPruebas) {
+    const { conPruebaFinanzas } = await import("@/lib/pruebas");
+    (await conPruebaFinanzas(locales.map((l) => l.id))).forEach((id) => out.add(id));
+  }
   const subs = await prisma.billingSubscription.findMany({
     where: { restaurantId: { in: locales.map((l) => l.id) }, itemId: ADDON_FINANZAS, status: { in: ["ACTIVE", "TRIALING"] } },
     select: { restaurantId: true },

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { localesConFinanzas } from "@/lib/billing/subscription-helpers";
+import { pruebasDe } from "@/lib/pruebas";
 import { esSesionDemo } from "@/lib/cuentaDemo";
 import { ponerDemoAlDiaSiFalta } from "@/lib/demoAlDia";
 
@@ -68,6 +69,7 @@ export async function GET(req: NextRequest) {
 
       const seen = new Set<string>();
       const finMiembro = await localesConFinanzas(siblings.flatMap((s) => (s.restaurant ? [{ id: s.restaurant.id, slug: s.restaurant.slug }] : [])));
+      const pruMiembro = await pruebasDe(siblings.flatMap((s) => (s.restaurant ? [s.restaurant.id] : [])));
       const restaurants = siblings
         .filter((s) => {
           if (!s.restaurant || seen.has(s.restaurant.id)) return false;
@@ -86,7 +88,7 @@ export async function GET(req: NextRequest) {
             : null;
           // Secciones del POS visibles para este usuario (null = todas).
           const memberPos = Array.isArray(s.posSections) ? (s.posSections as string[]) : null;
-          return { ...rest, menuSections: memberSections, posSections: memberPos, isGarzon: !!s.isGarzon, branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null, fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null, faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null, hasToteat: !!toteatApiToken, isDemo: !!isDemo, hasControl: !!controlEnabled, hasFinancial: true, finanzasOn: finMiembro.has(rest.id) };
+          return { ...rest, menuSections: memberSections, posSections: memberPos, isGarzon: !!s.isGarzon, branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null, fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null, faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null, hasToteat: !!toteatApiToken, isDemo: !!isDemo, hasControl: !!controlEnabled, hasFinancial: true, finanzasOn: finMiembro.has(rest.id), pruebas: pruMiembro[rest.id] || {} };
         });
 
       return NextResponse.json({
@@ -117,7 +119,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Don't leak the API token to the client; just expose a boolean
-    const finDueno = await localesConFinanzas(owner.restaurants);
+    const [finDueno, pruDueno] = await Promise.all([localesConFinanzas(owner.restaurants), pruebasDe(owner.restaurants.map((x) => x.id))]);
     const restaurants = owner.restaurants.map(({ toteatApiToken, isDemo, controlEnabled, financialEnabled: _fin, ecommerceStoreConfig, ...rest }) => ({
       ...rest,
       branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null,
@@ -128,6 +130,8 @@ export async function GET(req: NextRequest) {
       hasControl: !!controlEnabled,
       hasFinancial: true,
       finanzasOn: finDueno.has(rest.id),
+      // Prueba gratis de 7 días por módulo (src/lib/pruebas.ts).
+      pruebas: pruDueno[rest.id] || {},
     }));
 
     return NextResponse.json({

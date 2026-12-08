@@ -11,6 +11,7 @@ import { Btn, Field, Girando, Panel, Pill, Switch, Toast, V2Styles } from "@/com
 import { useParams } from "@/components/v2/reportes/Reportes";
 import PaginaLinksVista from "@/components/paginaLinks/PaginaLinksVista";
 import SubirFoto from "@/components/SubirFoto";
+import AddressPicker from "@/components/admin/AddressPicker";
 import { ICONOS_PROPIOS, NOMBRE_BASE, botonesDe, limpiarUrl, type ConfigLinks, type Disponibles, type Horas, type IconoPropio, type LinkItem, type TipoBase } from "@/lib/paginaLinks/tipos";
 
 const BASE = "https://quierocomer.com";
@@ -24,7 +25,7 @@ const DONDE_ACTIVAR: Record<TipoBase, string> = {
 
 type Datos = {
   config: ConfigLinks; disponibles: Disponibles; guardada: boolean; qrHoy: "links" | "carta";
-  local: { nombre: string; slug: string; logoUrl: string | null; oscuro: boolean; acento: string; horas: Horas | null };
+  local: { nombre: string; slug: string; address: string; lat: number | null; lng: number | null; logoUrl: string | null; oscuro: boolean; acento: string; horas: Horas | null };
 };
 
 export default function PaginaLinksPanel() {
@@ -33,6 +34,9 @@ export default function PaginaLinksPanel() {
   const [d, setD] = useState<Datos | null>(null);
   const [cfg, setCfg] = useState<ConfigLinks | null>(null);
   const [orig, setOrig] = useState("");
+  // Dirección del local (la misma de Configuración › Mi restaurante): si se cambia aquí, se cambia en todas partes.
+  const [dir, setDir] = useState<{ address: string; lat: number | null; lng: number | null }>({ address: "", lat: null, lng: null });
+  const [dirOrig, setDirOrig] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -44,18 +48,27 @@ export default function PaginaLinksPanel() {
     fetch(`/api/panel/pagina-links?restaurantId=${rid}`).then((r) => r.json()).then((j) => {
       if (j.error) { setErr(j.error); return; }
       setD(j); setCfg(j.config); setOrig(JSON.stringify(j.config));
+      const di = { address: j.local.address || "", lat: j.local.lat ?? null, lng: j.local.lng ?? null };
+      setDir(di); setDirOrig(JSON.stringify(di));
     }).catch(() => setErr("No pudimos cargar tu página de links."));
   }, [rid]);
 
-  const cambios = !!cfg && JSON.stringify(cfg) !== orig;
+  const dirCambio = JSON.stringify(dir) !== dirOrig;
+  const cambios = (!!cfg && JSON.stringify(cfg) !== orig) || dirCambio;
   const pestana = sp.get("pestana") === "qr" ? "qr" : "links";
   const editarId = sp.get("editar");
   const abiertoLink = sp.get("agregar") === "1" || !!editarId;
 
   const guardar = async () => {
     if (!cfg || !rid) return;
+    if (dirCambio && dir.address.trim() && (dir.lat == null || dir.lng == null)) { say("Elige la dirección de la lista para ubicarla en el mapa."); return; }
     setGuardando(true);
     try {
+      if (dirCambio) {
+        const rd = await fetch(`/api/admin/locales/${rid}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address: dir.address.trim() || null, lat: dir.lat, lng: dir.lng }) });
+        if (!rd.ok) throw new Error("No se pudo guardar la dirección");
+        setDirOrig(JSON.stringify(dir));
+      }
       const r = await fetch("/api/panel/pagina-links", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, config: cfg }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "No se pudo guardar");
@@ -113,9 +126,14 @@ export default function PaginaLinksPanel() {
               <h2>Redes sociales</h2>
               <p className="q-pl-sub">Aparecen como íconos arriba de los botones. Deja vacío lo que no uses.</p>
               <div className="q-pl-redes">
-                {([["instagram", "Instagram", "@tulocal"], ["tiktok", "TikTok", "@tulocal"], ["facebook", "Facebook", "facebook.com/tulocal"], ["whatsapp", "WhatsApp", "9 1234 5678"], ["maps", "Cómo llegar", "Dirección o link de Google Maps"]] as const).map(([k, l, ph]) => (
+                {([["instagram", "Instagram", "@tulocal"], ["tiktok", "TikTok", "@tulocal"], ["facebook", "Facebook", "facebook.com/tulocal"], ["whatsapp", "WhatsApp", "9 1234 5678"]] as const).map(([k, l, ph]) => (
                   <Field key={k} label={l}><input className="q-in" value={cfg.redes[k] || ""} placeholder={ph} onChange={(e) => set({ redes: { ...cfg.redes, [k]: e.target.value } })} /></Field>
                 ))}
+              </div>
+              <div className="q-pl-mapa">
+                <Switch on={!!cfg.redes.maps} onChange={(v) => set({ redes: { ...cfg.redes, maps: v ? "on" : "" } })} label="Mostrar «Cómo llegar»"
+                  hint="Abre Google Maps con la dirección de tu local. Si la cambias aquí, se cambia en todas partes (carta, tienda y configuración)." />
+                {!!cfg.redes.maps && <div className="q-pl-dir"><AddressPicker mapa={false} address={dir.address} lat={dir.lat} lng={dir.lng} onChange={(a, la, ln) => setDir({ address: a, lat: la, lng: ln })} /></div>}
               </div>
             </section>
 
@@ -131,7 +149,7 @@ export default function PaginaLinksPanel() {
           <aside className="q-pl-prev">
             <div className="q-pl-prevh">Así se ve</div>
             <div className="q-pl-phone">
-              <PaginaLinksVista previa nombre={d.local.nombre} logoUrl={d.local.logoUrl} frase={cfg.frase} portada={cfg.portada} botones={botonesDe(cfg, d.disponibles)} redes={cfg.redes}
+              <PaginaLinksVista previa nombre={d.local.nombre} logoUrl={d.local.logoUrl} frase={cfg.frase} portada={cfg.portada} botones={botonesDe(cfg, d.disponibles)} redes={{ ...cfg.redes, maps: cfg.redes.maps && dir.address ? (dir.lat != null ? `https://www.google.com/maps/search/?api=1&query=${dir.lat},${dir.lng}` : dir.address) : "" }}
                 horas={d.local.horas} mostrarHorario={cfg.horario} oscuro={d.local.oscuro} acento={d.local.acento} />
             </div>
           </aside>
@@ -143,7 +161,7 @@ export default function PaginaLinksPanel() {
       {cambios && (
         <div className="q-pl-save">
           <span>Tienes cambios sin guardar</span>
-          <Btn onClick={() => setCfg(JSON.parse(orig))}>Descartar</Btn>
+          <Btn onClick={() => { setCfg(JSON.parse(orig)); setDir(JSON.parse(dirOrig)); }}>Descartar</Btn>
           <Btn kind="pri" disabled={guardando} onClick={guardar}>{guardando ? "Guardando…" : "Guardar cambios"}</Btn>
         </div>
       )}
@@ -169,7 +187,7 @@ function Botones({ cfg, d, set, abrir }: { cfg: ConfigLinks; d: Disponibles; set
   const cambiar = (id: string, p: Partial<LinkItem>) => set({ links: cfg.links.map((l) => (l.id === id ? { ...l, ...p } : l)) });
   return (
     <section className="q-pl-card">
-      <div className="q-pl-cardh"><div><h2>Botones</h2><p className="q-pl-sub">Arrastra para ordenarlos. El primero se destaca.</p></div>
+      <div className="q-pl-cardh"><div><h2>Botones</h2><p className="q-pl-sub">Arrastra para ordenarlos.</p></div>
         <Btn kind="pri" onClick={() => abrir()}><Plus />Agregar link</Btn></div>
       <ul className="q-pl-list">
         {cfg.links.map((l, i) => {
@@ -308,6 +326,9 @@ function PlStyles() {
     .q-pl-up span{color:var(--amber-ink)!important;font-weight:600;font-size:13px!important}
     .q-pl-up.sm>div>div>div>div:first-child{display:none}
     .q-pl-up img{display:none!important}
+    .q-pl-mapa{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+    .q-pl-dir{margin-top:10px}
+    .q-pl-dir input{background:#fff!important;border:0!important;box-shadow:inset 0 0 0 1px var(--pline);border-radius:10px!important;font-size:14px!important;color:var(--ink)!important}
     .q-pl-redes{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
     .q-pl-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
     .q-pl-it{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);background:#fff}

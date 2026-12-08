@@ -5,6 +5,7 @@
 // Funciona aunque la migración 08 no esté corrida: entonces enBase = false (el navegador guarda
 // su respaldo en localStorage). Ver src/lib/admin/avisoDiseno.ts.
 import { NextRequest, NextResponse } from "next/server";
+import { isSuperAdmin } from "@/lib/adminAuth";
 import { marcarRecorrido, personaDeSesion } from "@/lib/admin/avisoDiseno";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,8 @@ export async function POST(req: NextRequest) {
   try {
     const p = await personaDeSesion(token, panelId);
     if (!p) return NextResponse.json({ ok: false }, { status: 401 });
+    // El superadmin mirando la cuenta de un cliente no cuenta como que el cliente hizo el recorrido.
+    if (isSuperAdmin(req)) return NextResponse.json({ ok: true, enBase: false, superadmin: true });
     const enBase = await marcarRecorrido(p);
     return NextResponse.json({ ok: true, enBase });
   } catch (error) {

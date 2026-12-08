@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { Check, Clock } from "lucide-react";
 import { fmt } from "@/components/v2/ui";
-import { type ModDef, type SubData, type Local, precio, planesDe, hrefAgregar, esProximamente } from "./catalogo";
+import { type ModDef, type SubData, type Local, precio, planesDe, hrefAgregar, esProximamente, CON_PRUEBA } from "./catalogo";
 import type { Prod } from "./useModulos";
 
 const IVA = 0.19;
@@ -44,6 +44,20 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan, elegir }: { m: M
   const precioTxt = p ? `${p.desde ? "Desde " : ""}${fmt(p.neto)}/mes + IVA` : null;
   const soon = esProximamente(m, sub);
   const abrirAct = () => setAct("1");
+  // Prueba gratis de 7 días (dic 2026): Tienda online, Punto de venta, Inventario y Finanzas.
+  const prueba = local?.pruebas?.[m.slug];
+  const ofrecePrueba = !!local && CON_PRUEBA.includes(m.slug) && canAct && !soon && !elegir && !enPlan && !prueba;
+  const [probando, setProbando] = useState(false);
+  const [errPrueba, setErrPrueba] = useState<string | null>(null);
+  const probar = async () => {
+    if (!local || probando) return;
+    setProbando(true); setErrPrueba(null);
+    const r = await fetch("/api/panel/pruebas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: local.id, modulo: m.slug }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (!r?.ok) { setProbando(false); setErrPrueba(j.error || "No se pudo empezar la prueba. Intenta de nuevo."); return; }
+    // Recarga completa: el menú y los permisos se leen de nuevo con el módulo encendido.
+    window.location.href = m.abrir || "/panel";
+  };
 
   const cta = (grande = true) => elegir
     ? <button type="button" className={`q-btn ${elegir.listo ? "q-ghost" : "q-pri"}${grande ? " vt-xl" : ""}`} onClick={elegir.on}>{elegir.listo && <Check />}{elegir.label}</button>
@@ -51,6 +65,9 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan, elegir }: { m: M
     ? <span className={`q-btn vt-soon-btn${grande ? " vt-xl" : ""}`} aria-disabled="true"><Clock />Próximamente</span>
     : !canAct
     ? <p className="vt-ask">Pídele al dueño del local que lo active desde Mi suscripción.</p>
+    : ofrecePrueba
+      ? <><button type="button" className={`q-btn q-pri${grande ? " vt-xl" : ""}`} disabled={probando} onClick={probar}>{probando ? "Activando prueba…" : "Probar 7 días gratis"}</button>
+          <button type="button" className={`q-btn q-ghost${grande ? " vt-xl" : ""}`} onClick={abrirAct}>Activar {m.nombre}</button></>
     : m.cobro
       ? <button type="button" className={`q-btn q-pri${grande ? " vt-xl" : ""}`} onClick={abrirAct}>Activar {m.nombre}</button>
       : <a className={`q-btn q-pri${grande ? " vt-xl" : ""}`} href="/panel/ayuda">{m.slug === "app" ? `Quiero mi ${m.nombre}` : `Activar ${m.nombre}`}</a>;
@@ -65,7 +82,10 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan, elegir }: { m: M
         {!enPlan && <div className="vt-cta">{cta()}{m.slug === "tienda-online" && local?.slug
           ? <a className="q-btn q-ghost vt-xl" href={`/api/panel/vista-tienda?slug=${encodeURIComponent(local.slug)}`} target="_blank" rel="noopener">Prueba tu tienda ↗</a>
           : elegir ? null : <a className="vt-link" href="/panel/ayuda">Hablar con nosotros <span aria-hidden="true">→</span></a>}</div>}
-        {!enPlan && !elegir && <p className="vt-fine">{soon ? <>Estamos terminando este módulo{precioTxt ? <> · <b>{precioTxt}</b></> : ""} · te avisamos apenas puedas activarlo</> : m.cobro ? <>{precioTxt ? <><b>{precioTxt}</b> · </> : ""}<span className="vt-nw">se suma a tu plan · sin permanencia</span></> : "Lo dejamos activo contigo · sin instalar nada"}</p>}
+        {prueba?.estado === "terminada" && !enPlan && <p className="vt-enplan">Tu prueba gratis terminó. Todo lo que configuraste quedó guardado: actívalo y sigue donde quedaste.</p>}
+        {errPrueba && <p className="vt-enplan" style={{ color: "#B91C1C" }}>{errPrueba}</p>}
+        {ofrecePrueba && <p className="vt-fine"><b>7 días gratis</b> · sin tarjeta · si lo activas durante la prueba, <b>20% de descuento el primer mes</b></p>}
+        {!enPlan && !elegir && !ofrecePrueba && <p className="vt-fine">{soon ? <>Estamos terminando este módulo{precioTxt ? <> · <b>{precioTxt}</b></> : ""} · te avisamos apenas puedas activarlo</> : m.cobro ? <>{precioTxt ? <><b>{precioTxt}</b> · </> : ""}<span className="vt-nw">se suma a tu plan · sin permanencia</span></> : "Lo dejamos activo contigo · sin instalar nada"}</p>}
       </section>
 
       <section className="vt-stage">

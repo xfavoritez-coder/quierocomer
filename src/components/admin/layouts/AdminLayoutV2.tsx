@@ -11,7 +11,7 @@ import {
   Users, Gift, Package, TrendingUp, Settings, CreditCard, HelpCircle, ChevronRight, ChevronDown,
   Search, X, LogOut, User, ExternalLink, Check, Shield, Undo2, Plus, PanelLeft, Play, ChevronsUpDown, GripVertical, Link2,
 } from "lucide-react";
-import { MODS, usable, type LoyaltyInfo } from "@/components/v2/modulos/catalogo";
+import { MODS, usable, diasPrueba, type LoyaltyInfo } from "@/components/v2/modulos/catalogo";
 import { buildNav, type NavSection } from "./AdminLayoutOwner";
 import { usePanelLang } from "@/lib/i18n/panel";
 import { setUiVersion } from "@/lib/admin/uiVersion";
@@ -311,6 +311,10 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     return out;
   }, [selected, loy, basePath, msKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const lockedKey = JSON.stringify(locked);
+  // Prueba gratis activa del módulo que se está mirando (o la primera, en Inicio).
+  const PRUEBA_GRUPO: Record<string, [string, string]> = { "tienda-online": ["tienda", "Tienda online"], "punto-de-venta": ["pos", "Punto de venta"], inventario: ["inventario", "Inventario"], finanzas: ["finanzas", "Finanzas"] };
+  const pruebasSel = Object.entries((selected?.pruebas || {}) as Record<string, { fin: string; estado: string }>)
+    .flatMap(([slug, p]) => { const d = diasPrueba(p); return d && PRUEBA_GRUPO[slug] ? [{ grupo: PRUEBA_GRUPO[slug][0], nombre: PRUEBA_GRUPO[slug][1], dias: d }] : []; });
   // Permisos del POS de la persona (los mismos que usa el POS): el dueño y superadmin ven todo.
   const posSecs = role === "OWNER" || role === "SUPERADMIN" || !Array.isArray(selected?.posSections) ? null : (selected.posSections as string[]);
   const posSecsKey = JSON.stringify(posSecs);
@@ -340,6 +344,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     return best;
   }, [allGroups, pathname, basePath, tabActual]);
   const activeGroup = allGroups.find((gr) => gr.items.some((i) => i.href === activeHref));
+  const pruebaAqui = pruebasSel.find((p) => p.grupo === activeGroup?.id) || (pathname === basePath ? pruebasSel[0] : undefined);
   const activeItem = activeGroup?.items.find((i) => i.href === activeHref);
 
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -519,6 +524,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   // ↗ «Ver como cliente» (004): al lado de Tienda online, Menú digital y Loyalty abre su link real en otra pestaña.
   const slugSel = selected?.slug;
   const EXT: Record<string, [string, string]> = slugSel ? {
+    paginalinks: [`/${slugSel}`, "Ver tu página de links como la ve tu cliente (se abre en otra pestaña)"],
     tienda: [`/ecommerce/${slugSel}`, "Ver tu tienda como la ve tu cliente (se abre en otra pestaña)"],
     menudig: [`/qr/${slugSel}`, "Ver tu menú digital como lo ve tu cliente (se abre en otra pestaña)"],
     loyalty: [`/fidelidad/${slugSel}`, "Ver tu tarjeta de Loyalty como la ve tu cliente (se abre en otra pestaña)"],
@@ -841,6 +847,16 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
         </header>
         <LogoLocalCtx.Provider value={logoMenu}>
         <main className="v2-content" ref={contentRef}>
+          {pruebaAqui && (
+            // Prueba gratis de 7 días (src/lib/pruebas.ts): franja en el módulo que se está probando y en Inicio.
+            <div className="v2-prueba">
+              <span>🎁 Estás probando <b>{pruebaAqui.nombre}</b> gratis · {pruebaAqui.dias === 1 ? "te queda 1 día" : `te quedan ${pruebaAqui.dias} días`}</span>
+              {verModulos && <button type="button" onClick={async () => {
+                await fetch("/api/panel/pruebas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: selected?.id, accion: "descuento" }) }).catch(() => null);
+                window.location.href = `${basePath}/suscripcion`;
+              }}>Actívalo con 20% el primer mes <ChevronRight /></button>}
+            </div>
+          )}
           <VistaSucursalProvider value={vista}>
             {porSucursal ? (
               // Vista «Todas»: esta sección es de una sucursal. Se elige aquí (o arriba en el menú).
@@ -1010,6 +1026,9 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-itw.sg .v2-ext{right:6px}
 .v2-ext:hover{background:#ECEAE5;color:var(--ink)!important}.v2-ext svg{width:14px;height:14px}
 /* Módulos sin activar: mismo color que el resto (dueño, dic 2026); los distingue la etiqueta «Activar». */
+.v2-prueba{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px;padding:10px 12px 10px 16px;border-radius:12px;background:linear-gradient(120deg,#FFF6E0,#FFFBF2);box-shadow:inset 0 0 0 1px #FBE3A6;font-size:13.5px;color:#57534E}
+.v2-prueba b{color:#3F3A36}
+.v2-prueba button{margin-left:auto;display:inline-flex;align-items:center;gap:4px;border-radius:10px;background:#FEAC01;color:#fff;font-weight:600;font-size:13px;padding:8px 12px;border:0;cursor:pointer}.v2-prueba button svg{width:15px;height:15px}
 .v2-bd{margin-left:auto;font:700 11px 'IBM Plex Mono',ui-monospace,monospace;background:var(--amber);color:#fff;border-radius:99px;padding:1px 7px;flex:none}
 .v2-two{display:flex;flex-direction:column;line-height:1.25;min-width:0}.v2-mini{font-size:11.5px;color:var(--mute);font-weight:500;font-variant-numeric:tabular-nums;margin-top:1px}
 /* Punto de venta dentro de la app: alto completo, sin barra de arriba ni márgenes. */

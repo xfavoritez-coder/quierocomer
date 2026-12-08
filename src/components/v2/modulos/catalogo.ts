@@ -296,7 +296,17 @@ export type Local = {
   id: string; name: string; slug: string; logoUrl?: string | null; profileType?: string;
   ecommerceEnabled?: boolean; centroPedidosEnabled?: boolean; appEnabled?: boolean; posEnabled?: boolean; orderingNavHidden?: boolean;
   bodegaEnabled?: boolean; finanzasOn?: boolean;
+  /** Prueba gratis de 7 días por módulo (slug → inicio, fin, estado). Ver src/lib/pruebas.ts. */
+  pruebas?: Record<string, { inicio: string; fin: string; estado: "activa" | "terminada" | "contratada" }>;
 };
+/** Módulos con prueba gratis de 7 días. */
+export const CON_PRUEBA = ["tienda-online", "punto-de-venta", "inventario", "finanzas"];
+/** Días que quedan de una prueba activa (redondeado hacia arriba), o null. */
+export function diasPrueba(p?: { fin: string; estado: string } | null): number | null {
+  if (!p || p.estado !== "activa") return null;
+  const ms = new Date(p.fin).getTime() - Date.now();
+  return ms > 0 ? Math.max(1, Math.floor(ms / 864e5)) : null;
+}
 export type LoyaltyInfo = { hasLoyalty: boolean; billingExempt: boolean } | null;
 
 /**

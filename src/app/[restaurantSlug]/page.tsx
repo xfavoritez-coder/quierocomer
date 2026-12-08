@@ -7,7 +7,7 @@ import PageHitTracker from '@/components/PageHitTracker'
 import OwnerPanelBar from '@/components/qr/carta/OwnerPanelBar'
 import MenuPausedPage from '@/components/qr/MenuPausedPage'
 import PaginaLinksVista from '@/components/paginaLinks/PaginaLinksVista'
-import { claveLinks, disponiblesDe, horasDe, leerConfigLinks } from '@/lib/paginaLinks/server'
+import { claveLinks, disponiblesDe, horasDe, leerConfigLinks, redesParaMostrar } from '@/lib/paginaLinks/server'
 import { botonesDe } from '@/lib/paginaLinks/tipos'
 const BASE = 'https://quierocomer.com'
 
@@ -176,7 +176,7 @@ async function RestaurantLanding({ r }: { r: NonNullable<Awaited<ReturnType<type
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }} />
     <PageHitTracker restaurantId={r.id} page="landing" />
-    <PaginaLinksVista nombre={r.name} logoUrl={r.logoUrl} frase={cfgLinks.frase} portada={cfgLinks.portada} botones={botonesDe(cfgLinks, dispLinks)} redes={cfgLinks.redes}
+    <PaginaLinksVista nombre={r.name} logoUrl={r.logoUrl} frase={cfgLinks.frase} portada={cfgLinks.portada} botones={botonesDe(cfgLinks, dispLinks)} redes={redesParaMostrar(cfgLinks, r as any)}
       horas={horasLinks} mostrarHorario={cfgLinks.horario} oscuro={!isLight} acento={accent} />
     </>
   )

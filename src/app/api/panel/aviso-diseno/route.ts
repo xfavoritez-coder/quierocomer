@@ -6,6 +6,7 @@
 // guarda el respaldo. Ver src/lib/admin/avisoDiseno.ts.
 import { NextRequest, NextResponse } from "next/server";
 import { esClienteActual, leerVisto, marcarVisto, personaDeSesion } from "@/lib/admin/avisoDiseno";
+import { isSuperAdmin } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,9 @@ export async function POST(req: NextRequest) {
   try {
     const p = await sesion(req);
     if (!p) return NextResponse.json({ ok: false }, { status: 401 });
+    // Dueño (dic 2026): si el superadmin entra a la cuenta de un cliente para mirar, NO se marca como visto:
+    // el aviso le tiene que salir igual al cliente cuando entre él.
+    if (isSuperAdmin(req)) return NextResponse.json({ ok: true, enBase: false, superadmin: true });
     const enBase = await marcarVisto(p);
     return NextResponse.json({ ok: true, enBase });
   } catch (error) {

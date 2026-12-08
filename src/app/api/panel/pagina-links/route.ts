@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
   const qrHoy: "links" | "carta" = disponibles.whatsapp || disponibles.fidelidad || disponibles.resena ? "links" : "carta";
   return NextResponse.json({
     config, disponibles, guardada: !!guardada, qrHoy,
-    local: { nombre: r.name, slug: r.slug, logoUrl: r.logoUrl, oscuro: r.cartaColorMode === "DARK", acento: r.cartaAccentColor || "#F4A623", horas: horasDe(r) },
+    local: { nombre: r.name, slug: r.slug, address: r.address || "", lat: r.lat ?? null, lng: r.lng ?? null, logoUrl: r.logoUrl, oscuro: r.cartaColorMode === "DARK", acento: r.cartaAccentColor || "#F4A623", horas: horasDe(r) },
   });
 }
 
