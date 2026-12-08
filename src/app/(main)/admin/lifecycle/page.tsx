@@ -469,10 +469,10 @@ function Descuento({ id, d, onCambio }: { id: string; d: SubInfo; onCambio: () =
 }
 
 /** Plan bonificado: sin cobro. Al quitarlo queda como cliente normal (sin precio especial, día 1 de 5 de holgura). */
-function Bonificado({ id, nombre, on, onCambio }: { id: string; nombre: string; on: boolean; onCambio: () => void }) {
+function Bonificado({ id, nombre, on, sinCobro, onCambio }: { id: string; nombre: string; on: boolean; sinCobro: boolean; onCambio: () => void }) {
   const [busy, setBusy] = useState(false);
-  const cambiar = async () => {
-    const val = !on;
+  const cambiar = async (forzar?: false) => {
+    const val = forzar ?? !on;
     if (val && !confirm(`¿Marcar ${nombre} como plan bonificado? No se le cobrará nada.`)) return;
     if (!val && !confirm(`¿Dejar ${nombre} como cliente normal? Se quita el plan bonificado y cualquier precio especial, y queda en el día 1 de los 5 de holgura para pagar.`)) return;
     setBusy(true);
@@ -486,9 +486,10 @@ function Bonificado({ id, nombre, on, onCambio }: { id: string; nombre: string; 
     <section className="lc-card lc-bon">
       <div className="lc-bon-t">
         <h3>Plan bonificado</h3>
-        <p className="lc-nota">{on ? "No se le cobra: usa las funciones de su plan sin pagar." : "Cliente normal: paga su plan en línea."}</p>
+        <p className="lc-nota">{on ? "No se le cobra: usa las funciones de su plan sin pagar." : sinCobro ? "Sin plan ni bonificado: hoy no se le cobra nada." : "Cliente normal: paga su plan en línea."}</p>
+        {sinCobro && !on && <button type="button" className="lc-bon-n" disabled={busy} onClick={() => cambiar(false)}>Dejar como cliente normal</button>}
       </div>
-      <button type="button" role="switch" aria-checked={on} aria-label="Plan bonificado" disabled={busy} className={`lc-sw${on ? " on" : ""}`} onClick={cambiar}><i /></button>
+      <button type="button" role="switch" aria-checked={on} aria-label="Plan bonificado" disabled={busy} className={`lc-sw${on ? " on" : ""}`} onClick={() => cambiar()}><i /></button>
     </section>
   );
 }
@@ -527,7 +528,7 @@ function PlanCobro({ e }: { e: Entry }) {
       </div>
     </section>
 
-    <Bonificado id={e.id} nombre={e.name} on={r.billingExempt} onCambio={cargar} />
+    <Bonificado id={e.id} nombre={e.name} on={r.billingExempt} sinCobro={!r.currentPeriodEnd || !["ACTIVE", "PAST_DUE", "TRIALING"].includes(r.subscriptionStatus)} onCambio={cargar} />
 
     <Descuento id={e.id} d={d} onCambio={cargar} />
 
@@ -800,6 +801,7 @@ html.lc-sin-scroll{overflow:hidden}
 .lc-busy{opacity:.6;pointer-events:none}
 .lc-nota{margin:0 0 10px;font-size:13px;color:var(--mu)}
 .lc-bon{display:flex;align-items:center;justify-content:space-between;gap:14px}.lc-bon h3{margin:0 0 3px}.lc-bon .lc-nota{margin:0}
+.lc-bon-n{margin-top:8px;border:1px solid #FEAC01!important;background:#FFF4D6!important;color:#7A5200;font:inherit;font-size:13px;font-weight:700;padding:6px 12px!important;border-radius:999px!important;cursor:pointer;box-shadow:none!important}.lc-bon-n:hover{background:#FFE9A8!important}.lc-bon-n:disabled{opacity:.6;cursor:wait}
 .lc-sw{position:relative;width:44px;height:26px;border-radius:999px;border:0;background:#D6D3CE;cursor:pointer;flex:none;transition:background .15s;padding:0}
 .lc-sw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(41,37,36,.25);transition:left .15s}
 .lc-sw.on{background:#FEAC01}.lc-sw.on i{left:21px}.lc-sw:disabled{opacity:.6;cursor:wait}

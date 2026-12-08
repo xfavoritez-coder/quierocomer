@@ -240,11 +240,14 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     // y sin el vencimiento lejano de los bonificados (2099). Queda en el día 1 de los 5 de holgura (venció hace 1 día):
     // sigue funcionando y Mi suscripción le pide pagar; si no paga, el cron grace-period pausa los pedidos.
     if (body.clienteNormal === true) {
-      const actual = await prisma.restaurant.findUnique({ where: { id }, select: { currentPeriodEnd: true } });
+      const actual = await prisma.restaurant.findUnique({ where: { id }, select: { currentPeriodEnd: true, subscriptionStatus: true } });
       data.billingExempt = false;
       data.billingCustomPrice = null;
+      data.isDemo = false; // un local demo no se cobra: el cliente normal deja de serlo
       const lejos = actual?.currentPeriodEnd && actual.currentPeriodEnd.getTime() > Date.now() + 365 * 864e5;
-      if (lejos) { data.currentPeriodEnd = new Date(Date.now() - 864e5); data.subscriptionStatus = "ACTIVE"; }
+      // Sin suscripción (NONE/CANCELED o sin fecha): igual que el resto, queda en el día 1 de los 5 de holgura para pagar.
+      const sinCobro = !actual?.currentPeriodEnd || !["ACTIVE", "PAST_DUE", "TRIALING"].includes(String(actual?.subscriptionStatus));
+      if (lejos || sinCobro) { data.currentPeriodEnd = new Date(Date.now() - 864e5); data.subscriptionStatus = "ACTIVE"; }
     }
 
     const restaurant = await prisma.restaurant.update({ where: { id }, data });
