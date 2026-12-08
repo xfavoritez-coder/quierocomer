@@ -133,6 +133,12 @@ function UnaSucursal() {
     const p = s.get("pestana"); if (p === "pagos" || p === "facturacion") setPestS(p);
     // Regresos de Flow: ?upgraded=ok (pago de cambios) y ?status= (legacy) → ?pago=
     const pago = s.get("pago") || (s.get("upgraded") === "ok" ? "ok" : s.get("status") === "error" ? "error" : s.get("status") ? "pendiente" : null);
+    // Pago iniciado desde Mi App (modal «Quiero mi app», marca de menos de 2 horas): volvemos a Mi App con el resultado.
+    if (pago === "ok" || pago === "pendiente" || pago === "error") {
+      let app: { at?: number } | null = null;
+      try { app = JSON.parse(localStorage.getItem("qc_pago_app") || "null"); localStorage.removeItem("qc_pago_app"); } catch { /* sin storage */ }
+      if (app?.at && Date.now() - app.at < 2 * 3600e3) { window.location.replace(`/panel/mas-modulos/app?pago=${pago}`); return; }
+    }
     if (pago === "ok" || pago === "pendiente" || pago === "error") setAviso(pago);
     const apv = s.get("autopago"); if (apv === "ok" || apv === "error") setApAviso(apv);
     if (s.get("revisar") === "1") setCheckout(true);

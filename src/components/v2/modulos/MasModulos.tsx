@@ -71,7 +71,7 @@ export default function MasModulosV2() {
 
   const actual = slug ? items.find((it) => it.m.slug === slug) : null;
   if (actual?.m.vitrina && !actual.uso) {
-    return <div className="q"><V2Styles /><Styles /><Vitrina m={actual.m} local={local} sub={sub} prods={prods} canAct={canAct} enPlan={actual.sub} /></div>;
+    return <div className="q"><V2Styles /><Styles /><Vitrina m={actual.m} local={local} sub={sub} prods={prods} canAct={canAct} enPlan={actual.sub && actual.m.slug !== "app"} /></div>;
   }
   if (!ver) return sinPermiso;
   const off = items.filter((it) => !it.on);
@@ -159,7 +159,7 @@ function ModalModulo({ it, sub, prods, local, canAct, onClose, onVitrina }: { it
           <div className="mm-g">{m.ben.map(([e, b, s]) => <div key={b}><span>{e}</span><p><b>{b}</b>{s && <small>{s}</small>}</p></div>)}</div>
           <div className="mm-cta">
             {on ? <>
-              <div className="mm-on"><span className="mm-ok2"><Check /></span><span><b>{it.sub ? "Activo en tu plan" : "Ya lo tienes activo"}</b>{it.sub && it.uso === false ? <small>Si aún no lo ves en tu menú, <a href="/panel/ayuda">escríbenos</a> y lo dejamos listo.</small> : !it.sub ? <small>Viene con tu cuenta.</small> : null}</span></div>
+              <div className="mm-on"><span className="mm-ok2"><Check /></span><span><b>{it.sub ? "Activo en tu plan" : "Ya lo tienes activo"}</b>{it.sub && it.uso === false ? <small>{m.slug === "app" ? <>Viene en tu plan. <a href="/panel/mas-modulos/app">Pide tu app aquí</a>.</> : <>Si aún no lo ves en tu menú, <a href="/panel/ayuda">escríbenos</a> y lo dejamos listo.</>}</small> : !it.sub ? <small>Viene con tu cuenta.</small> : null}</span></div>
               <div className="mm-br">
                 {m.abrir && it.uso !== false && <a className="q-btn q-pri mm-go" href={m.abrir}>Abrir {m.donde?.split("›").pop()?.trim() || m.nombre}<ChevronRight /></a>}
                 {it.sub && addonId && canAct && <a className="mm-q" href={`/panel/suscripcion?detalle=mod:${addonId}`}>Quitar de mi plan</a>}
@@ -167,7 +167,7 @@ function ModalModulo({ it, sub, prods, local, canAct, onClose, onVitrina }: { it
             </> : soon ? <div className="mm-br"><span className="q-btn mm-go mm-soon-btn" aria-disabled="true"><Clock />Próximamente</span><small>Estamos terminando este módulo.<br />Te avisamos apenas puedas activarlo.</small></div>
               : !canAct ? <p className="mm-ask">Pídele al dueño del local que lo active desde Mi suscripción.</p>
               : m.cobro ? <div className="mm-br"><a className="q-btn q-pri mm-go" href={hrefAgregar(m, plan, sub)}><Plus />Añadir al plan</a><small>Sin permanencia.<br />Lo confirmas en Mi suscripción.</small></div>
-                : <div className="mm-br"><a className="q-btn q-pri mm-go" href="/panel/ayuda">Hablar con nosotros</a></div>}
+                : <div className="mm-br"><a className="q-btn q-pri mm-go" href={`/panel/mas-modulos/${m.slug}`}>{m.slug === "app" ? "Quiero mi app" : "Ver cómo funciona"}</a></div>}
           </div>
           {m.donde && <small className="mm-wh">Lo encuentras en el menú en <b>{m.donde}</b>.</small>}
         </div>

@@ -3,12 +3,13 @@
 // Portada → escenario con el celular mostrando SU local y SUS productos de Mi carta → Todo lo que trae →
 // Se conecta con todo → Listo en 3 pasos → Cierre. «Activar» abre la confirmación y lleva a Mi suscripción
 // con el módulo marcado: ahí se ve el precio final y se paga (o se empieza la prueba) con el flujo de siempre.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Clock } from "lucide-react";
 import { fmt } from "@/components/v2/ui";
 import { type ModDef, type SubData, type Local, precio, planesDe, hrefAgregar, esProximamente, CON_PRUEBA, addonDe } from "./catalogo";
 import { PRODUCTOS_CAT, aplicarPrecios, idCatalogo, modulo, seleccionDe, type ModuloId } from "@/lib/precios/catalogo";
 import type { Prod } from "./useModulos";
+import PagarApp from "./PagarApp";
 
 const IVA = 0.19;
 const PANT = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-");
@@ -50,10 +51,24 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan, elegir }: { m: M
   const abrirAct = () => setAct("1");
   // App (dic 2026): se paga en Mi suscripción; una vez pagada mostramos que la estamos creando.
   const [solApp, setSolApp] = useState<{ at: string; telefono: string | null } | null>(null);
-  useEffect(() => {
+  const [pagoApp, setPagoApp] = useState<"ok" | "pendiente" | "error" | null>(null);
+  const cargarSol = useCallback(() => {
     if (m.slug !== "app" || !local?.id) return;
     fetch(`/api/panel/app/solicitud?restaurantId=${local.id}`).then((x) => (x.ok ? x.json() : null)).then((j) => setSolApp(j?.solicitud || null)).catch(() => {});
   }, [m.slug, local?.id]);
+  useEffect(() => { cargarSol(); }, [cargarSol]);
+  // Vuelta de Flow (Mi suscripción nos trae con ?pago=): si la app venía en su plan, se pide aquí (el servidor revisa
+  // que esté pagada y al día); si era el módulo, el cobro ya la deja pedida. Se vuelve a consultar unos segundos.
+  useEffect(() => {
+    if (m.slug !== "app" || !local?.id) return;
+    const u = new URL(window.location.href); const pg = u.searchParams.get("pago");
+    if (pg !== "ok" && pg !== "pendiente" && pg !== "error") return;
+    setPagoApp(pg); u.searchParams.delete("pago"); window.history.replaceState(window.history.state, "", u.pathname + u.search);
+    if (pg === "error") return;
+    const pedir = () => fetch("/api/panel/app/solicitud", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: local.id }) }).catch(() => null).then(() => cargarSol());
+    pedir(); const t = [setTimeout(pedir, 5000), setTimeout(pedir, 15000)];
+    return () => t.forEach(clearTimeout);
+  }, [m.slug, local?.id, cargarSol]);
   // Prueba gratis de 7 días (dic 2026): Tienda online, Punto de venta, Inventario y Finanzas.
   const prueba = local?.pruebas?.[m.slug];
   const ofrecePrueba = !!local && CON_PRUEBA.includes(m.slug) && canAct && !soon && !elegir && !enPlan && !prueba;
@@ -80,7 +95,9 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan, elegir }: { m: M
           <button type="button" className={`q-btn q-ghost${grande ? " vt-xl" : ""}`} onClick={abrirAct}>Activar {m.nombre}</button></>
     : m.cobro
       ? <button type="button" className={`q-btn q-pri${grande ? " vt-xl" : ""}`} onClick={abrirAct}>Activar {m.nombre}</button>
-      : <a className={`q-btn q-pri${grande ? " vt-xl" : ""}`} href={m.slug === "app" ? "/panel/suscripcion?agregar=mod:app&revisar=1" : "/panel/ayuda"}>{m.slug === "app" ? "Quiero mi app" : `Activar ${m.nombre}`}</a>;
+      : m.slug === "app"
+      ? <button type="button" className={`q-btn q-pri${grande ? " vt-xl" : ""}`} onClick={abrirAct}>Quiero mi app</button>
+      : <a className={`q-btn q-pri${grande ? " vt-xl" : ""}`} href="/panel/ayuda">Activar {m.nombre}</a>;
 
   return (
     <div className="vt">
@@ -94,7 +111,8 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan, elegir }: { m: M
         {!solApp && enPlan && !elegir && <p className="vt-enplan">Ya lo tienes en tu plan. Si aún no lo ves en tu menú, <a href="/panel/ayuda">escríbenos</a> y lo dejamos listo.</p>}
         {!enPlan && !solApp && <div className="vt-cta">{cta()}{m.slug === "tienda-online" && local?.slug
           ? <a className="q-btn q-ghost vt-xl" href={`/api/panel/vista-tienda?slug=${encodeURIComponent(local.slug)}`} target="_blank" rel="noopener">Prueba tu tienda ↗</a>
-          : elegir ? null : <a className="vt-link" href="/panel/ayuda">Hablar con nosotros <span aria-hidden="true">→</span></a>}</div>}
+          : null}</div>}
+        {pagoApp && !solApp && <p className="vt-enplan" style={pagoApp === "error" ? { color: "#B91C1C" } : undefined}>{pagoApp === "error" ? "El pago no se completó. No se cobró nada: puedes intentarlo de nuevo." : "¡Recibimos tu pago! Lo estamos confirmando; en unos segundos ves aquí que empezamos tu app."}</p>}
         {prueba?.estado === "terminada" && !enPlan && <p className="vt-enplan">Tu prueba gratis terminó. Todo lo que configuraste quedó guardado: actívalo y sigue donde quedaste.</p>}
         {errPrueba && <p className="vt-enplan" style={{ color: "#B91C1C" }}>{errPrueba}</p>}
         {ofrecePrueba && <p className="vt-fine"><b>7 días gratis</b> · sin tarjeta · si lo activas durante la prueba, <b>20% de descuento el primer mes</b></p>}
@@ -130,6 +148,7 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan, elegir }: { m: M
       </section>}
 
       {act && canAct && m.cobro && !soon && <Confirmar m={m} sub={sub} onClose={() => setAct(null)} />}
+      {act && canAct && m.slug === "app" && !solApp && !enPlan && local && sub && <PagarApp rid={local.id} sub={sub} onClose={() => setAct(null)} onPedida={() => { setAct(null); setPagoApp(null); cargarSol(); }} />}
     </div>
   );
 }

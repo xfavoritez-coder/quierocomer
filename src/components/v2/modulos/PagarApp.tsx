@@ -1,0 +1,159 @@
+"use client";
+// Mi App › «Quiero mi app» (dueño, dic 2026: «muestra un modal en la misma página, impactante, con el resumen, el
+// precio, la implementación y pagar de inmediato; después vuelve a Mi App con "estamos trabajando en tu app"»).
+// · Si la app no está en su plan: se suma el módulo App a lo que ya tiene y se paga con el cobro de siempre
+//   (POST /api/billing/plan/pagar, modo «cambio»; mismos números que Mi suscripción con calcularHoy). Flow vuelve a
+//   Mi suscripción; esa página ve la marca `qc_pago_app` y nos trae de vuelta a Mi App (?pago=ok|pendiente|error).
+// · Si ya viene en su plan (p. ej. Tienda ilimitada) y está al día: «Pedir mi app» sin cobro (POST /api/panel/app/solicitud).
+// · Si viene en su plan pero el plan venció: se paga el mes del plan (modo «pagar») y al volver se pide la app.
+import { useEffect, useMemo, useState } from "react";
+import { Check, Lock, Smartphone, X } from "lucide-react";
+import { fmt } from "@/components/v2/ui";
+import { calcular, cobrosAlContratar, modulo, seleccionDe, type Promo, type Seleccion } from "@/lib/precios/catalogo";
+import { calcularHoy } from "@/components/v2/suscripcion/VitrinaPlan";
+import type { SubData } from "./catalogo";
+
+const IVA = 0.19;
+const ANTIGUO: Record<string, string> = { "pos-inicial": "basico", "pos-evolucion": "avanzado", "pos-expande": "premium", "apps-delivery": "apps" };
+export const MARCA_PAGO_APP = "qc_pago_app";
+
+export default function PagarApp({ rid, sub, onClose, onPedida }: { rid: string; sub: SubData; onClose: () => void; onPedida: () => void }) {
+  const promo = ((sub as unknown as { promo?: Promo | null }).promo) || null;
+  const r = sub.restaurant as SubData["restaurant"] & { billingCustomPrice?: number | null };
+  const actual: Seleccion = useMemo(() => seleccionDe(sub.subscriptions.filter((x) => !["CANCELED", "canceled"].includes(x.status)).map((x) => ({ itemId: ANTIGUO[x.itemId] || x.itemId }))), [sub]);
+  const incluida = actual.modulos.includes("app") || calcular(actual, promo).incluidos.has("app");
+  const sel: Seleccion = incluida ? actual : { ...actual, modulos: [...actual.modulos, "app"] };
+  const c = calcular(sel, promo);
+  const app = modulo("app");
+  const impl = cobrosAlContratar(sel, c.incluidos, (id) => actual.modulos.includes(id)).items.find((i) => i.id === "app")?.monto || 0;
+  const fin = r.currentPeriodEnd ? new Date(r.currentPeriodEnd) : null;
+  const vigente = r.subscriptionStatus === "ACTIVE" && !!fin && fin.getTime() > Date.now();
+  const alDia = r.billingExempt || vigente;
+  const quedan = fin ? Math.max(1, Math.ceil((fin.getTime() - Date.now()) / 864e5)) : null;
+  const hoy = calcularHoy(sel, actual, { actualNet: sub.billing.totalNet, quedan, activo: vigente, dirty: !incluida, promo });
+  const gratis = incluida && alDia; // ya la tiene en su plan y está al día: no paga nada
+  const especial = r.billingExempt || r.billingCustomPrice != null;
+  const neto = Math.round(hoy.monto / (1 + IVA));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) onClose(); };
+    window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
+  }, [onClose, busy]);
+
+  const pedir = async () => {
+    setBusy(true); setErr(null);
+    const res = await fetch("/api/panel/app/solicitud", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid }) }).catch(() => null);
+    const d = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok) { setBusy(false); setErr(d.error || "No se pudo enviar. Intenta de nuevo."); return; }
+    onPedida();
+  };
+  const pagar = async () => {
+    setBusy(true); setErr(null);
+    try {
+      const res = await fetch("/api/billing/plan/pagar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, seleccion: sel, modo: incluida ? "pagar" : "cambio" }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setBusy(false); setErr(d.error || "No se pudo iniciar el pago."); return; }
+      try { localStorage.setItem(MARCA_PAGO_APP, JSON.stringify({ rid, at: Date.now() })); } catch { /* sin storage: vuelve a Mi suscripción */ }
+      if (d.action === "pay" && d.url) { window.location.href = d.url; return; }
+      // Sin cobro (prueba o guardado): igual queda pedida si ya está en su plan.
+      try { localStorage.removeItem(MARCA_PAGO_APP); } catch { /* nada */ }
+      window.location.href = "/panel/mas-modulos/app?pago=ok";
+    } catch { setBusy(false); setErr("Error de conexión. Intenta de nuevo."); }
+  };
+
+  const lineas: [string, React.ReactNode, string?][] = [];
+  if (!incluida) {
+    lineas.push(["App propia con tu marca", <>{fmt(app?.p || 0)} <small>/mes</small></>, "iPhone y Android, en App Store y Google Play"]);
+    if (impl) lineas.push(["Implementación", <>{fmt(impl)} <small>una vez</small></>, "La armamos contigo, con tu logo y tus colores"]);
+  } else {
+    lineas.push(["App propia con tu marca", <span className="pa-inc">Incluida en tu plan</span>, "iPhone y Android, en App Store y Google Play"]);
+    if (app?.unico) lineas.push(["Implementación", <><s>{fmt(app.unico)}</s> <span className="pa-inc">Gratis</span></>, "Viene con tu plan"]);
+  }
+
+  return (
+    <div className="pa-ov" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+      <div className="pa" role="dialog" aria-modal="true" aria-label="Quiero mi app">
+        <button type="button" className="pa-x" onClick={onClose} aria-label="Cerrar" disabled={busy}><X /></button>
+        <div className="pa-hero">
+          <div className="pa-ph"><div className="pa-ph-n" /><Smartphone /></div>
+          <div>
+            <span className="pa-eb">{r.name}</span>
+            <h3>Tu app, con tu marca</h3>
+            <p>Tus clientes te descargan desde App Store y Google Play, piden directo y vuelven más.</p>
+          </div>
+        </div>
+
+        <div className="pa-b">
+          <div className="pa-ls">{lineas.map(([a, b, s]) => (
+            <div key={a} className="pa-l"><span><b>{a}</b>{s && <small>{s}</small>}</span><span className="pa-v">{b}</span></div>
+          ))}</div>
+
+          {especial && !gratis ? <p className="pa-n">Tu cuenta tiene un precio acordado con QuieroComer. Escríbenos y la dejamos lista.</p> : gratis ? (
+            <div className="pa-tot pa-free"><span><b>Hoy no pagas nada</b><small>Tu plan ya trae la app. Solo confírmanos y empezamos.</small></span><strong>$0</strong></div>
+          ) : (
+            <div className="pa-tot">
+              <div className="pa-tl"><span>Neto</span><span>{fmt(neto)}</span></div>
+              <div className="pa-tl"><span>IVA (19%)</span><span>{fmt(hoy.monto - neto)}</span></div>
+              <div className="pa-tt"><span>Total a pagar hoy</span><strong>{fmt(hoy.monto)}</strong></div>
+              <small>{incluida ? "Tu plan venció: pagas el mes de tu plan (la app viene incluida). " : `${hoy.nota} `}Después, {fmt(c.mes)} + IVA al mes en total. Sin permanencia.</small>
+            </div>
+          )}
+
+          <ol className="pa-steps">
+            <li><i>1</i><span><b>{gratis ? "Confirmas" : "Pagas"}</b><small>{gratis ? "En un clic" : "Con Webpay, ahora"}</small></span></li>
+            <li><i>2</i><span><b>La armamos</b><small>Con tu logo y colores</small></span></li>
+            <li><i><Check /></i><span><b>Publicada</b><small>App Store y Google Play</small></span></li>
+          </ol>
+
+          {err && <p className="pa-err">{err}</p>}
+          {!(especial && !gratis) && (
+            <button type="button" className="pa-go" disabled={busy} onClick={gratis ? pedir : pagar}>
+              {gratis ? (busy ? "Enviando…" : "Quiero mi app") : busy ? "Te llevamos a pagar…" : <><Lock />Pagar {fmt(hoy.monto)}</>}
+            </button>
+          )}
+          {!gratis && !especial && <p className="pa-f"><Lock />Pago con Webpay · tus datos de tarjeta nunca pasan por QuieroComer</p>}
+        </div>
+      </div>
+      <style>{CSS}</style>
+    </div>
+  );
+}
+
+const CSS = `
+.pa-ov{position:fixed;inset:0;z-index:80;background:rgba(41,37,36,.45);backdrop-filter:blur(6px);display:grid;place-items:center;padding:20px;animation:pafade .18s ease-out}
+.pa{position:relative;width:min(500px,100%);max-height:94vh;overflow:auto;background:#fff;border-radius:24px;box-shadow:0 40px 100px -20px rgba(41,37,36,.45);animation:paup .25s cubic-bezier(.2,.8,.2,1)}
+@keyframes pafade{from{opacity:0}}@keyframes paup{from{opacity:0;transform:translateY(16px) scale(.98)}}
+.pa-x{position:absolute;top:14px;right:14px;z-index:2;width:34px;height:34px;border-radius:50%!important;border:0!important;background:rgba(255,255,255,.7)!important;display:grid;place-items:center;cursor:pointer;color:#57534E;padding:0!important;box-shadow:none!important}
+.pa-x svg{width:18px;height:18px}
+.pa-hero{display:flex;gap:18px;align-items:center;padding:26px 24px 22px;background:radial-gradient(120% 140% at 0% 0%,#FFF1C2 0%,#FFF8E6 45%,#fff 100%);border-bottom:1px solid #F3EEE2}
+.pa-ph{position:relative;flex:none;width:62px;height:104px;border-radius:16px;background:linear-gradient(160deg,#FEC02E,#FEAC01);box-shadow:0 14px 28px -10px rgba(254,172,1,.75),inset 0 0 0 3px rgba(255,255,255,.35);display:grid;place-items:center;color:#fff;transform:rotate(-6deg)}
+.pa-ph svg{width:26px;height:26px}.pa-ph-n{position:absolute;top:7px;left:50%;transform:translateX(-50%);width:18px;height:4px;border-radius:4px;background:rgba(255,255,255,.55)}
+.pa-eb{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#A86E00}
+.pa-hero h3{margin:3px 0 6px;font-size:23px;font-weight:800;letter-spacing:-.02em;color:#292524}
+.pa-hero p{margin:0;font-size:13.5px;color:#78716C;line-height:1.45}
+.pa-b{padding:18px 24px 22px}
+.pa-ls{display:grid}
+.pa-l{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid #F3F1EC}.pa-l:first-child{border-top:0;padding-top:2px}
+.pa-l b{display:block;font-size:14.5px;color:#292524}.pa-l small{display:block;font-size:12.5px;color:#A8A29E;margin-top:1px}
+.pa-v{white-space:nowrap;font-weight:700;font-size:14.5px;color:#292524}.pa-v small{display:inline!important;margin:0!important;font-weight:500;font-size:12px;color:#A8A29E}.pa-v s{color:#A8A29E;font-weight:500;margin-right:4px}
+.pa-inc{display:inline-block;font-size:12px;font-weight:700;color:#15803D;background:#ECFDF3;border-radius:999px;padding:3px 9px}
+.pa-tot{margin:12px 0 0;padding:14px 16px;border-radius:16px;background:#FAF8F4;box-shadow:inset 0 0 0 1px #F0ECE3}
+.pa-tl{display:flex;justify-content:space-between;font-size:13.5px;color:#78716C;padding:2px 0}
+.pa-tt{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;padding-top:10px;border-top:1px solid #ECE7DD}
+.pa-tt span{font-weight:700;color:#292524}.pa-tt strong{font-size:28px;font-weight:800;letter-spacing:-.02em;color:#292524}
+.pa-tot>small{display:block;margin-top:6px;font-size:12.5px;color:#A8A29E;line-height:1.45}
+.pa-free{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#ECFDF3;box-shadow:inset 0 0 0 1px #BBF7D0}
+.pa-free b{display:block;color:#15803D}.pa-free small{display:block;font-size:12.5px;color:#57534E;margin-top:2px}.pa-free strong{font-size:26px;font-weight:800;color:#15803D}
+.pa-steps{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pa-steps li{display:flex;gap:8px;align-items:flex-start}
+.pa-steps i{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;color:#A86E00;background:#FFF4D6}.pa-steps i svg{width:13px;height:13px;stroke-width:3}
+.pa-steps b{display:block;font-size:13px;color:#292524}.pa-steps small{display:block;font-size:11.5px;color:#A8A29E;line-height:1.3}
+.pa-err{margin:12px 0 0;font-size:13px;color:#B91C1C}
+.pa-n{margin:12px 0 0;font-size:13.5px;color:#57534E}
+.pa-go{margin-top:18px;width:100%;display:flex!important;align-items:center;justify-content:center;gap:8px;border:0!important;border-radius:14px!important;padding:15px!important;font:inherit;font-size:16px!important;font-weight:800;color:#fff!important;background:linear-gradient(180deg,#FEBE2E,#FEAC01)!important;box-shadow:0 12px 24px -10px rgba(254,172,1,.8)!important;cursor:pointer;transition:transform .12s}
+.pa-go:hover{transform:translateY(-1px)}.pa-go:disabled{opacity:.7;cursor:wait;transform:none}.pa-go svg{width:17px;height:17px}
+.pa-f{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0 0;font-size:12px;color:#A8A29E}.pa-f svg{width:13px;height:13px}
+@media(max-width:560px){.pa-ov{place-items:end center;padding:0}.pa{border-radius:24px 24px 0 0;max-height:96vh}.pa-hero{padding:22px 18px 18px;gap:14px}.pa-ph{width:52px;height:88px}.pa-hero h3{font-size:20px}.pa-b{padding:16px 18px 20px}.pa-steps{grid-template-columns:1fr;gap:8px}}
+`;
