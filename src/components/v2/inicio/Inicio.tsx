@@ -17,7 +17,8 @@ type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; 
 // Se marca la primera vez que Inicio termina de cargar en esta pestaña.
 let inicioYaCargo = false;
 
-type Ini = { atencion: { stockBajo: number; resenasMalas: number; pruebaDias: number | null; pagoPendiente: boolean }; pasos: { datos: boolean; productos: boolean; horarios: boolean; pedidoPrueba: boolean }; conVentas: boolean; slug: string | null; dominio?: string | null };
+type Comentario = { id: string; name: string | null; comment: string; avg: number | null; at: string };
+type Ini = { atencion: { stockBajo: number; resenasMalas: number; pruebaDias: number | null; pagoPendiente: boolean }; pasos: { datos: boolean; productos: boolean; horarios: boolean; pedidoPrueba: boolean }; conVentas: boolean; slug: string | null; dominio?: string | null; comentarios?: Comentario[] };
 
 const TZ = "America/Santiago";
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
@@ -273,9 +274,8 @@ export default function InicioV2() {
   ] : [];
 
   if (session && !rid) return <div className="q"><V2Styles /><h1 className="q-h1">Inicio</h1><p className="q-lead">Elige un local en el selector de arriba para ver su resumen.</p></div>;
-  // Primera carga después de entrar: sigue la pantalla de carga de QuieroComer (sin skeleton entremedio).
-  // Si después se vuelve a Inicio o se cambia de local, ahí sí el skeleton (no tapa el menú).
-  if ((!ini || !hoy) && !yaCargo) return <CargaQC />;
+  // Mientras carga, mostrar skeleton con el menú lateral visible (no tapar toda la pantalla).
+  // CargaQC se usa solo si aún no hay sesión (antes de que el layout monte).
   if (!ini || !hoy) return <div className="q"><V2Styles /><Styles /><div className="q-skel" style={{ height: 70, width: 320 }} /><div className="q-kc">{[0, 1, 2, 3].map((i) => <div key={i} className="q-skel" style={{ height: 96 }} />)}</div><div className="q-skel" style={{ height: 260 }} /></div>;
 
   // ── Cuenta recién creada ──
@@ -392,6 +392,23 @@ export default function InicioV2() {
         <Box title="Ventas por canal">{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
         <Box title={`Lo más vendido ${P.corto}`}>{top.length ? <Top rows={top} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
       </div>
+      {ini.comentarios && ini.comentarios.length > 0 && (
+        <Box title="Últimos comentarios">
+          <div className="q-cmts">
+            {ini.comentarios.map((c) => (
+              <div key={c.id} className="q-cmt">
+                <div className="q-cmt-h">
+                  <span className="q-cmt-n">{c.name || "Anónimo"}</span>
+                  {c.avg != null && <span className="q-cmt-s">{"★".repeat(Math.round(c.avg))}{"☆".repeat(5 - Math.round(c.avg))}</span>}
+                  <span className="q-cmt-d">{new Date(c.at).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</span>
+                </div>
+                <p className="q-cmt-t">{c.comment}</p>
+              </div>
+            ))}
+          </div>
+          <a className="q-btn q-ghost q-sm" href="/panel/clientes/satisfaccion-y-resenas" style={{ margin: "8px 18px 16px" }}>Ver todas las valoraciones <ArrowRight /></a>
+        </Box>
+      )}
       {links.length > 0 && <><div className="q-eb2">Tus links</div>
         <div className="q-lnk q-lnkr">{links.map(([n, u]) => <a key={n} href={`https://${u}`} target="_blank" rel="noopener noreferrer"><span><b>{n}</b><small>{u}</small></span><ExternalLink /></a>)}</div></>}
     </div>
@@ -464,6 +481,13 @@ export function Styles() {
     .q-succ>div{grid-template-columns:minmax(0,1fr) auto;row-gap:7px;column-gap:12px}.q-succ .q-tr{grid-column:1/-1;grid-row:2;display:block!important}.q-succ .q-suc-v{grid-column:2;grid-row:1}
     .q-suc-v{text-align:right}.q-suc-v b{display:block;font-size:14px;font-variant-numeric:tabular-nums}.q-suc-v small{display:inline-block;max-width:140px;line-height:1.3;font-size:12px;font-weight:600;color:var(--ink3)}.q-suc-v .q-up{color:#16a34a}.q-suc-v .q-dn{color:#DC2626}
     .q-eb2{font-size:13px;font-weight:700;color:var(--ink2);margin:18px 2px 8px}
+    .q-cmts{padding:0 18px;display:flex;flex-direction:column;gap:10px}
+    .q-cmt{padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:#FAFAF8}
+    .q-cmt-h{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+    .q-cmt-n{font-weight:600;font-size:13px;color:var(--ink)}
+    .q-cmt-s{font-size:13px;color:#FEAC01;letter-spacing:1px}
+    .q-cmt-d{font-size:12px;color:var(--ink3);margin-left:auto}
+    .q-cmt-t{margin:0;font-size:13.5px;color:var(--ink2);line-height:1.45}
     .q-lnk{display:grid;gap:8px;padding:0 18px 16px}.q-lnkr{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));padding:0}
     .q-lnk a{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);text-decoration:none}
     .q-lnk a span{flex:1;min-width:0}.q-lnk b{display:block;font-size:13.5px}.q-lnk small{display:block;font-size:12px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q-lnk svg{width:16px;height:16px;color:var(--ink3);flex:none}
