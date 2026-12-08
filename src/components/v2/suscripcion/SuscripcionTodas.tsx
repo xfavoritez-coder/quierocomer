@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Lock, X, ShoppingCart } from "lucide-react";
 import { iconoMod } from "./iconos";
+import type { PedidosCiclo } from "./VitrinaPlan";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { guardarVista } from "@/components/v2/vistaSucursal";
 import { Box, Btn, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
@@ -54,6 +55,14 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
     }).catch(() => setErr(true));
   }, [idsKey, CLAVE]);
   useEffect(() => { cargar(); }, [cargar]);
+  // Deja listo el catálogo y los pedidos de cada sucursal, para que su modal abra sin espera.
+  useEffect(() => {
+    if (!filas) return;
+    filas.forEach((f, i) => setTimeout(() => {
+      if (f.id in pedCache) return;
+      fetch(`/api/billing/subscription-data?restaurantId=${f.id}`).then((r) => r.json()).then((d) => { if (d?.catalog && !catCache) catCache = d.catalog; pedCache[f.id] = d?.restaurant?.pedidosCiclo ?? null; }).catch(() => {});
+    }, 300 + i * 250));
+  }, [filas]);
   useEffect(() => {
     const s = new URLSearchParams(window.location.search);
     if (s.get("pago") === "ok" || s.get("upgraded") === "ok") { setAviso("ok"); try { Object.keys(sessionStorage).filter((k) => k.startsWith("qc_carrito_grupo:")).forEach((k) => sessionStorage.removeItem(k)); } catch {} }
@@ -184,8 +193,15 @@ type Item = { id: string; name: string; price: number; categoryId?: string; comi
  * «Agregar al carrito» deja el cambio en el carrito del pago conjunto (se aplica al confirmarse el pago).
  * Si el cambio baja el monto, también se puede «Guardar sin pagar» (el mismo guardado de siempre de su Mi suscripción).
  */
+let catCache: { plans: Item[]; addons: Item[] } | null = null;
+const pedCache: Record<string, PedidosCiclo | null> = {};
+const LIM_TIENDA: Record<string, number | null> = { "tienda-pequeno": 100, "tienda-crecer": 500, "tienda-alto": null };
+const diaCorto = (iso: string) => new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short", timeZone: "America/Santiago" }).replace(".", "");
+
 function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; cambio?: Cambio; onClose: () => void; onListo: (c: Cambio | null) => void; onGuardado: () => void }) {
-  const [cat, setCat] = useState<{ plans: Item[]; addons: Item[] } | null>(null);
+  // El catálogo es el mismo para todas las sucursales: se guarda y el modal abre al tiro (sin pantalla de carga).
+  const [cat, setCat] = useState<{ plans: Item[]; addons: Item[] } | null>(catCache);
+  const [ped, setPed] = useState<PedidosCiclo | null>(pedCache[f.id] ?? null);
   const [err, setErr] = useState(false);
   const [sel, setSel] = useState<string[]>(cambio?.itemIds ?? f.itemIds);
   const [cotizado, setCotizado] = useState<{ key: string; valor: number } | null>(cambio ? { key: [...cambio.itemIds].sort().join(","), valor: cambio.mensual } : null);
@@ -193,7 +209,10 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
   const [msg, setMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`/api/billing/subscription-data?restaurantId=${f.id}`).then((r) => r.json()).then((d) => { if (d?.catalog) setCat(d.catalog); else setErr(true); }).catch(() => setErr(true));
+    fetch(`/api/billing/subscription-data?restaurantId=${f.id}`).then((r) => r.json()).then((d) => {
+      if (d?.catalog) { catCache = d.catalog; setCat(d.catalog); } else if (!catCache) setErr(true);
+      const pc = d?.restaurant?.pedidosCiclo ?? null; pedCache[f.id] = pc; setPed(pc);
+    }).catch(() => { if (!catCache) setErr(true); });
   }, [f.id]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !guardando) onClose(); };
@@ -254,9 +273,17 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
       <div className="st-sh se" role="dialog" aria-modal="true" aria-label={`Plan de ${f.nombre}`}>
         <div className="se-h"><div><small>Plan de la sucursal</small><h3>{f.nombre}</h3></div><button type="button" className="se-x" aria-label="Cerrar" onClick={onClose}><X /></button></div>
         <div className="se-b">
-          {err ? <p className="q-note">No pudimos cargar los planes. Cierra e intenta de nuevo.</p> : !cat ? <CargaQC /> : <>
+          {err ? <p className="q-note">No pudimos cargar los planes. Cierra e intenta de nuevo.</p> : !cat ? <div className="se-sk">{[0, 1, 2].map((i) => <div key={i} />)}</div> : <>
             <h4>Punto de venta</h4>{tarjetaPlan(pos, "Sin POS")}
-            {tienda.length > 0 && <><h4>Tienda online</h4>{tarjetaPlan(tienda, "Sin tienda")}</>}
+            {tienda.length > 0 && <><h4>Tienda online</h4>
+              {ped && (ped.plan || ped.usados > 0) && (() => {
+                const pl = tienda.find((g) => sel.includes(g.id))?.id; const lim = pl ? LIM_TIENDA[pl] ?? null : null;
+                const corto = lim != null && Math.max(ped.usados, ped.proyeccion) > lim;
+                return <div className={`se-use${corto ? " warn" : ""}`}><span>Pedidos de la tienda este ciclo <small>· se reinicia el {diaCorto(ped.fin)}</small></span><b>{ped.usados.toLocaleString("es-CL")}{lim != null && <small> de {lim}</small>}</b>
+                  {lim != null && <i className="se-ub"><i style={{ width: `${Math.min(100, (ped.usados / lim) * 100)}%` }} /></i>}
+                  {corto && <em>{ped.usados >= lim! ? "Llegó al límite de este plan." : `A este ritmo cerraría con ~${ped.proyeccion}: este plan le quedaría corto.`}</em>}</div>;
+              })()}
+              {tarjetaPlan(tienda, "Sin tienda")}</>}
             {mods.length > 0 && <><h4>Módulos</h4><div className="se-md">
               {mods.map((m) => { const on = sel.includes(m.id); const soon = m.comingSoon && !f.itemIds.includes(m.id); return (
                 <button type="button" key={m.id} disabled={soon} className={on ? "on" : ""} onClick={() => toggle(m.id)} aria-pressed={on}>
@@ -324,6 +351,11 @@ function Estilos() {
     .st-sh.se{width:min(760px,100%);max-height:min(92vh,92dvh);padding:0;display:flex;flex-direction:column;overflow:hidden}
     .se-h{display:flex;justify-content:space-between;gap:12px;padding:18px 20px 10px}.se-h small{color:var(--ink3);font-size:12px}.se-h h3{margin:2px 0 0}
     .q .se-x{background:none;border:0;cursor:pointer;color:var(--ink3);padding:4px}.se-x svg{width:20px;height:20px}
+    .se-sk{display:grid;gap:10px;padding-top:16px}.se-sk div{height:74px;border-radius:14px;background:linear-gradient(90deg,#F5F3EF 25%,#FAF9F7 50%,#F5F3EF 75%);background-size:200% 100%;animation:sesk 1.2s linear infinite}@keyframes sesk{to{background-position:-200% 0}}
+    .se-use{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:6px 10px;margin:0 0 10px;padding:11px 14px;border-radius:12px;background:#FAF9F7;font-size:13px;color:var(--ink2)}
+    .se-use small{color:var(--ink3);font-size:12px}.se-use>b{font-size:17px;font-weight:800;color:#57534E;font-variant-numeric:tabular-nums}.se-use>b small{font-size:12.5px;font-weight:600}
+    .se-ub{grid-column:1/-1;display:block;height:6px;border-radius:6px;background:#EEEBE5;overflow:hidden}.se-ub i{display:block;height:100%;background:#FEAC01;border-radius:6px}
+    .se-use em{grid-column:1/-1;font-style:normal;font-size:12.5px;font-weight:600;color:#C2410C}.se-use.warn{background:#FFF7F0}.se-use.warn .se-ub i{background:#EA580C}
     .se-b{padding:0 20px 16px;overflow-y:auto;flex:1;min-height:0;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}.se-b h4{margin:16px 0 8px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:600}
     .se-pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
     .q .se-pl button,.q .se-md button{border:1.5px solid #E7E5E0;background:#fff;border-radius:12px;padding:10px 12px;text-align:left;font:inherit;cursor:pointer;color:inherit}

@@ -1,78 +1,106 @@
 import { prisma } from "@/lib/prisma";
 
 /**
- * Plan limits: maps tienda plan itemId to max monthly orders.
- * null = unlimited
+ * Límite de pedidos de la tienda online (dueño, dic 2026).
+ * - Se cuenta por CICLO DE PAGO (no por mes calendario): el ciclo de 30 días que termina en currentPeriodEnd.
+ *   Sin currentPeriodEnd se usa el mes calendario de Chile.
+ * - Cuentan solo los pedidos de la tienda online (source "ecommerce", canal online) que no se cancelaron y cuyo
+ *   pago online no falló ni quedó pendiente. Los de WhatsApp, manuales, POS y apps de delivery no cuentan.
+ * - Al llegar al límite se cierra la tienda online hasta que suba de plan (el cambio libera el cupo al instante).
  */
 const PLAN_LIMITS: Record<string, number | null> = {
   "tienda-pequeno": 100,
   "tienda-crecer": 500,
-  "tienda-alto": null, // unlimited
+  "tienda-alto": null, // ilimitada
+};
+const DIA = 864e5;
+
+/** Plan siguiente cuando se queda corto. */
+export const PLAN_SIGUIENTE: Record<string, { id: string; n: string }> = {
+  "tienda-pequeno": { id: "tienda-crecer", n: "Tienda 500" },
+  "tienda-crecer": { id: "tienda-alto", n: "Tienda ilimitada" },
 };
 
-/**
- * Get the monthly order limit for a restaurant.
- * Returns { limit, used, remaining, pct } or null if no tienda plan / unlimited.
- */
-export async function getOrderLimit(restaurantId: string): Promise<{
-  limit: number;
-  used: number;
-  remaining: number;
-  pct: number;
-} | null> {
-  // Check for manual override first
-  const restaurant = await prisma.restaurant.findUnique({
-    where: { id: restaurantId },
-    select: { billingMaxOrders: true, billingExempt: true },
-  });
-
-  if (!restaurant) return null;
-  if (restaurant.billingExempt) return null; // exempt = no limits
-
-  let limit: number | null = restaurant.billingMaxOrders;
-
-  // If no manual override, derive from tienda plan
-  if (limit == null) {
-    const tiendaSub = await prisma.billingSubscription.findFirst({
-      where: { restaurantId, categoryId: "tienda-online", status: { in: ["ACTIVE", "TRIALING"] } },
-    });
-    if (!tiendaSub) return null; // no tienda plan
-    limit = PLAN_LIMITS[tiendaSub.itemId] ?? null;
-    if (limit == null) return null; // unlimited
+/** Inicio y fin del ciclo actual. */
+export function cicloDe(currentPeriodEnd: Date | null, ahora = new Date()): { inicio: Date; fin: Date } {
+  if (currentPeriodEnd) {
+    const end = new Date(currentPeriodEnd);
+    // k ciclos de 30 días hacia atrás (o adelante si ya venció) hasta que el ciclo contenga «ahora».
+    const k = Math.floor((ahora.getTime() - end.getTime()) / (30 * DIA));
+    const fin = new Date(end.getTime() + (k + 1) * 30 * DIA);
+    return { inicio: new Date(fin.getTime() - 30 * DIA), fin };
   }
+  const cl = new Date(ahora.toLocaleString("en-US", { timeZone: "America/Santiago" }));
+  const off = ahora.getTime() - cl.getTime();
+  return { inicio: new Date(new Date(cl.getFullYear(), cl.getMonth(), 1).getTime() + off), fin: new Date(new Date(cl.getFullYear(), cl.getMonth() + 1, 1).getTime() + off) };
+}
 
-  // Count orders this month (Chile timezone)
-  const chileNow = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Santiago" }));
-  const monthStart = new Date(chileNow.getFullYear(), chileNow.getMonth(), 1);
-
-  const used = await prisma.onlineOrder.count({
+/** Pedidos de la tienda online que cuentan para el límite, desde `desde`. */
+export function contarPedidosTienda(restaurantId: string, desde: Date): Promise<number> {
+  return prisma.onlineOrder.count({
     where: {
       restaurantId,
+      source: "ecommerce",
+      channel: "online",
       status: { not: "CANCELLED" },
-      createdAt: { gte: monthStart },
+      createdAt: { gte: desde },
+      NOT: { paymentStatus: { in: ["failed", "pending"] } },
     },
   });
+}
 
-  const remaining = Math.max(0, limit - used);
-  const pct = limit > 0 ? Math.round((used / limit) * 100) : 0;
+export type UsoTienda = {
+  usados: number;
+  limite: number | null; // null = ilimitado
+  plan: string | null; // itemId del plan de tienda
+  siguiente: { id: string; n: string } | null;
+  inicio: string; fin: string;
+  proyeccion: number; // pedidos al cierre del ciclo al ritmo actual
+  pct: number;
+};
 
-  return { limit, used, remaining, pct };
+/** Uso de la tienda en el ciclo actual (también para planes ilimitados, que igual ven su contador). */
+export async function usoTienda(restaurantId: string): Promise<UsoTienda | null> {
+  const r = await prisma.restaurant.findUnique({
+    where: { id: restaurantId },
+    select: { billingMaxOrders: true, billingExempt: true, currentPeriodEnd: true },
+  });
+  if (!r) return null;
+  const sub = await prisma.billingSubscription.findFirst({
+    where: { restaurantId, categoryId: "tienda-online", status: { in: ["ACTIVE", "TRIALING"] } },
+    select: { itemId: true },
+  });
+  const plan = sub?.itemId ?? null;
+  let limite: number | null = r.billingMaxOrders ?? (plan ? PLAN_LIMITS[plan] ?? null : null);
+  if (r.billingExempt) limite = null;
+  const { inicio, fin } = cicloDe(r.currentPeriodEnd);
+  const usados = await contarPedidosTienda(restaurantId, inicio);
+  const ahora = Date.now();
+  const pasado = Math.max(DIA, ahora - inicio.getTime());
+  const total = fin.getTime() - inicio.getTime();
+  const proyeccion = Math.round((usados * total) / pasado);
+  return {
+    usados, limite, plan, siguiente: plan ? PLAN_SIGUIENTE[plan] ?? null : null,
+    inicio: inicio.toISOString(), fin: fin.toISOString(), proyeccion,
+    pct: limite ? Math.round((usados / limite) * 100) : 0,
+  };
 }
 
 /**
- * Check if a restaurant can place a new order.
- * Returns { allowed: true } or { allowed: false, reason: string }
+ * Límite del ciclo para el checkout y el cron. null = sin límite (sin plan de tienda, ilimitado o exento).
  */
+export async function getOrderLimit(restaurantId: string): Promise<{ limit: number; used: number; remaining: number; pct: number } | null> {
+  const u = await usoTienda(restaurantId);
+  if (!u || u.limite == null) return null;
+  return { limit: u.limite, used: u.usados, remaining: Math.max(0, u.limite - u.usados), pct: u.pct };
+}
+
+/** ¿Puede entrar un pedido nuevo de la tienda online? */
 export async function canPlaceOrder(restaurantId: string): Promise<{ allowed: boolean; reason?: string }> {
   const limits = await getOrderLimit(restaurantId);
-  if (!limits) return { allowed: true }; // no limit or unlimited
-
+  if (!limits) return { allowed: true };
   if (limits.remaining <= 0) {
-    return {
-      allowed: false,
-      reason: `Has alcanzado el límite de ${limits.limit} pedidos mensuales de tu plan. Sube de plan para seguir recibiendo pedidos.`,
-    };
+    return { allowed: false, reason: "Este local no está recibiendo pedidos online en este momento. Puedes llamarlo o escribirle directamente." };
   }
-
   return { allowed: true };
 }

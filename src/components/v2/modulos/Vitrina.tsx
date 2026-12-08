@@ -3,10 +3,11 @@
 // Portada → escenario con el celular mostrando SU local y SUS productos de Mi carta → Todo lo que trae →
 // Se conecta con todo → Listo en 3 pasos → Cierre. «Activar» abre la confirmación y lleva a Mi suscripción
 // con el módulo marcado: ahí se ve el precio final y se paga (o se empieza la prueba) con el flujo de siempre.
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, Clock } from "lucide-react";
 import { fmt } from "@/components/v2/ui";
-import { type ModDef, type SubData, type Local, precio, planesDe, hrefAgregar, esProximamente, CON_PRUEBA } from "./catalogo";
+import { type ModDef, type SubData, type Local, precio, planesDe, hrefAgregar, esProximamente, CON_PRUEBA, addonDe } from "./catalogo";
+import { PRODUCTOS_CAT, aplicarPrecios, idCatalogo, modulo, seleccionDe, type ModuloId } from "@/lib/precios/catalogo";
 import type { Prod } from "./useModulos";
 
 const IVA = 0.19;
@@ -130,12 +131,48 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan, elegir }: { m: M
   );
 }
 
+/**
+ * Activar un módulo que también viene en un plan más completo del mismo producto (dueño, dic 2026, opción A):
+ * se ofrece «Solo el módulo» o «Pasar a <plan>» (marcado como Recomendado). Solo si el plan trae algo más y
+ * subir cuesta hasta 2 veces el módulo solo; si no, se muestra solo el módulo. Sin hablar de «ahorro».
+ */
+type Sugerencia = { k: "pos" | "tienda"; actual: string; plan: { id: string; n: string }; delta: number; extras: string[] };
+function sugerirPlan(m: ModDef, sub: SubData | null): Sugerencia | null {
+  if (!sub || m.cobro?.tipo !== "addon") return null;
+  try { aplicarPrecios(sub.catalog as never); } catch { /* precios base */ }
+  const mid = idCatalogo(addonDe(m, sub)?.id ?? m.cobro.id) as ModuloId;
+  const mod = modulo(mid); if (!mod || mod.anual || mod.unico) return null;
+  // Lo que tiene hoy, con los planes e ids antiguos traducidos a los del catálogo actual (en producción quedan
+  // locales con pos-inicial / pos-evolucion / pos-expande y el add-on «apps-delivery»).
+  const sel = seleccionDe(sub.subscriptions.filter((x) => !["CANCELED", "canceled"].includes(x.status)).map((x) => ({ itemId: ANTIGUO[x.itemId] || x.itemId })));
+  let mejor: Sugerencia | null = null;
+  for (const pr of PRODUCTOS_CAT) {
+    if (pr.k !== "pos" && pr.k !== "tienda") continue;
+    const cur = pr.planes.find((x) => x.id === sel.planes[pr.k]); if (!cur || cur.inc.includes(mid)) continue;
+    const up = pr.planes.filter((x) => x.p > cur.p && x.inc.includes(mid)).sort((a, b) => a.p - b.p)[0]; if (!up) continue;
+    const delta = up.p - cur.p;
+    if (delta > mod.p * 2) continue;
+    const extras = [
+      ...up.inc.filter((i) => i !== mid && !cur.inc.includes(i) && !sel.modulos.includes(i)).map((i) => modulo(i)?.n || ""),
+      ...up.f.filter((f) => !/^todo lo de/i.test(f)),
+    ].filter(Boolean);
+    if (!extras.length) continue;
+    // Si el módulo viene en un plan de más de un producto (p. ej. Repartidores), se sugiere el que cuesta menos subir.
+    if (!mejor || delta < mejor.delta) mejor = { k: pr.k, actual: cur.n, plan: { id: up.id, n: up.n }, delta, extras };
+  }
+  return mejor;
+}
+const ANTIGUO: Record<string, string> = { "pos-inicial": "basico", "pos-evolucion": "avanzado", "pos-expande": "premium", "apps-delivery": "apps" };
+
 function Confirmar({ m, sub, onClose }: { m: ModDef; sub: SubData | null; onClose: () => void }) {
   const Icon = m.icon;
   const planes = sub && m.cobro?.tipo === "plan" ? planesDe(m.cobro.cat, sub) : [];
   const [plan, setPlan] = useState<string | null>(planes.find((p) => p.recommended)?.id || planes[0]?.id || null);
   const p = precio(m, sub);
   const neto = planes.length ? planes.find((x) => x.id === plan)?.price ?? 0 : p?.neto ?? 0;
+  const sug = useMemo(() => (planes.length ? null : sugerirPlan(m, sub)), [m, sub, planes.length]);
+  const [subir, setSubir] = useState(true);
+  const cortoMod = m.nombre;
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
@@ -150,14 +187,26 @@ function Confirmar({ m, sub, onClose }: { m: ModDef; sub: SubData | null; onClos
           <button type="button" key={x.id} className={`vt-pl${plan === x.id ? " vt-sel" : ""}`} onClick={() => setPlan(x.id)}>
             <span className="vt-or" /><span className="vt-pln"><b>{x.name}{x.recommended && <em>Recomendado</em>}</b><small>{x.features[0]}</small></span><b>{fmt(x.price)}</b>
           </button>))}</div>}
-        {neto > 0 && <div className="vt-pr"><b>{fmt(neto)}</b><span>/mes + IVA · {fmt(Math.round(neto * (1 + IVA)))} con IVA</span></div>}
-        <ul>
+        {sug ? <div className="vt-ops">
+          <button type="button" className={`vt-op${!subir ? " on" : ""}`} aria-pressed={!subir} onClick={() => setSubir(false)}>
+            <span className="vt-op-h"><i className="vt-or" /><b>Solo {cortoMod}</b><span>+{fmt(neto)} <small>/mes</small></span></span>
+            <span className="vt-op-d">Se suma a tu plan {sug.actual}.</span>
+          </button>
+          <button type="button" className={`vt-op${subir ? " on" : ""}`} aria-pressed={subir} onClick={() => setSubir(true)}>
+            <em className="vt-op-tag">Recomendado</em>
+            <span className="vt-op-h"><i className="vt-or" /><b>Pasar a {sug.plan.n}</b><span>+{fmt(sug.delta)} <small>/mes</small></span></span>
+            <span className="vt-op-d">Trae {cortoMod} incluido, y además:</span>
+            <span className="vt-op-c">{sug.extras.map((x) => <i key={x}>+ {x}</i>)}</span>
+          </button>
+        </div>
+        : neto > 0 && <div className="vt-pr"><b>{fmt(neto)}</b><span>/mes + IVA · {fmt(Math.round(neto * (1 + IVA)))} con IVA</span></div>}
+        {sug ? <p className="vt-op-f">Neto + IVA · si lo sumas a mitad de mes pagas solo los días que quedan · sin permanencia</p> : <ul>
           {!["inventario", "finanzas", "repartidores"].includes(m.slug) && <li><Check /><span>Usa tu carta de Mi carta: eliges qué productos mostrar.</span></li>}
           <li><Check /><span>Se suma a tu suscripción y se cobra por Flow junto a tu mensualidad. Si lo sumas a mitad de mes, pagas solo los días que quedan.</span></li>
           <li><Check /><span>Sin permanencia: lo quitas cuando quieras.</span></li>
-        </ul>
+        </ul>}
         <p className="vt-act-n">Te llevamos a Mi suscripción para confirmar el monto y activarlo.</p>
-        <div className="vt-act-b"><button type="button" className="q-btn q-ghost" onClick={onClose}>Cancelar</button><a className="q-btn q-pri" href={hrefAgregar(m, plan, sub)}>Activar ahora</a></div>
+        <div className="vt-act-b"><button type="button" className="q-btn q-ghost" onClick={onClose}>Cancelar</button><a className="q-btn q-pri" href={sug && subir ? `/panel/suscripcion?agregar=${sug.k}:${sug.plan.id}` : hrefAgregar(m, plan, sub)}>{sug ? `Continuar · +${fmt(sug && subir ? sug.delta : neto)}` : "Activar ahora"}</a></div>
       </div>
     </div>
   );
@@ -348,6 +397,15 @@ export const VITRINA_CSS = `
 .q .vt-act-b{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .q .vt-pr{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}.q .vt-pr b{font-size:28px;letter-spacing:-.03em;color:var(--dark)}.q .vt-pr span{color:var(--ink3);font-size:13px}
 .q .vt-pls{display:grid;gap:8px;margin-bottom:12px}
+.q .vt-ops{display:grid;gap:12px;margin:16px 0 4px}
+.q .vt-op{position:relative;display:block;width:100%;text-align:left;border:0;background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 0 0 1px var(--pline);transition:box-shadow .15s,background .15s}
+.q .vt-op:hover{box-shadow:0 0 0 1.5px #FED680}.q .vt-op.on{box-shadow:0 0 0 2px var(--amber);background:var(--amber-tint2)}
+.q .vt-op.on .vt-or{border:5px solid var(--amber)}
+.q .vt-op-h{display:flex;align-items:center;gap:10px}.q .vt-op-h b{flex:1;font-size:15px;color:var(--ink)}.q .vt-op-h>span{font-weight:800;font-size:15px;color:var(--ink);white-space:nowrap}.q .vt-op-h small{font-weight:500;font-size:11.5px;color:var(--ink3)}
+.q .vt-op-d{display:block;font-size:13px;color:var(--ink2);margin:6px 0 0 26px;line-height:1.45}
+.q .vt-op-c{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 0 26px}.q .vt-op-c i{font-style:normal;font-size:12px;font-weight:600;color:#15803D;background:#ECFDF3;border-radius:7px;padding:3px 8px}
+.q .vt-op-tag{position:absolute;top:-10px;right:14px;font-style:normal;background:#15803D;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px}
+.q .vt-op-f{font-size:12px;color:var(--ink3);margin:12px 0 16px;line-height:1.45}
 .q .vt-pl{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--pline);border-radius:12px;padding:10px 12px}
 .q .vt-pl.vt-sel{border-color:var(--amber);background:var(--amber-tint2)}
 .q .vt-or{width:16px;height:16px;border-radius:50%;border:2px solid #CFCAC0;flex:none}.q .vt-pl.vt-sel .vt-or{border:5px solid var(--amber)}

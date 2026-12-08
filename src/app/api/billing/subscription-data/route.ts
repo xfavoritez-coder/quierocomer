@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { checkAdminAuth } from "@/lib/adminAuth";
 import { getPricing } from "@/lib/pricing";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
+import { usoTienda } from "@/lib/billing/order-limits";
 
 /**
  * GET /api/billing/subscription-data?restaurantId=X
@@ -24,10 +25,8 @@ export async function GET(req: NextRequest) {
 
   // Todas las queries en un solo Promise.all — antes ordersThisMonth e invoices iban secuenciales.
   // calculateMonthlyTotal ya llama a getRestaurantSubscriptions, así que billing.items = subscriptions.
-  const chileNow = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Santiago" }));
-  const monthStart = new Date(chileNow.getFullYear(), chileNow.getMonth(), 1);
 
-  const [restaurant, config, billing, payments, promo, ordersThisMonth, invoices] = await Promise.all([
+  const [restaurant, config, billing, payments, promo, uso, invoices] = await Promise.all([
     prisma.restaurant.findUnique({
       where: { id: restaurantId },
       select: {
@@ -51,9 +50,7 @@ export async function GET(req: NextRequest) {
       take: 20,
     }),
     getPromo(restaurantId),
-    prisma.onlineOrder.count({
-      where: { restaurantId, status: { not: "CANCELLED" }, createdAt: { gte: monthStart } },
-    }),
+    usoTienda(restaurantId).catch(() => null),
     prisma.invoice.findMany({
       where: { restaurantId },
       select: { id: true, periodo: true, pdfUrl: true, emittedAt: true, emailSentAt: true, total: true },
@@ -81,7 +78,8 @@ export async function GET(req: NextRequest) {
       billingDiscount: restaurant.billingDiscount,
       billingDiscountType: restaurant.billingDiscountType,
       hasAutoRenewal,
-      ordersThisMonth,
+      ordersThisMonth: uso?.usados ?? 0,
+      pedidosCiclo: uso,
     },
     subscriptions,
     billing,

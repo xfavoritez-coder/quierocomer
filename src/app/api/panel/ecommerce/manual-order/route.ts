@@ -80,12 +80,7 @@ export async function POST(req: NextRequest) {
     if (!Array.isArray(items) || !items.length) return NextResponse.json({ error: "El pedido no tiene productos" }, { status: 400 });
     if (!isDineIn && !paymentMethod) return NextResponse.json({ error: "Falta el medio de pago" }, { status: 400 });
 
-    // Check order limit (only for online orders, not POS dine-in/quick)
-    if (!isDineIn && !isQuick) {
-      const { canPlaceOrder } = await import("@/lib/billing/order-limits");
-      const orderCheck = await canPlaceOrder(restaurantId);
-      if (!orderCheck.allowed) return NextResponse.json({ error: orderCheck.reason }, { status: 429 });
-    }
+    // Los pedidos manuales (del local) no cuentan para el límite de la tienda online ni se bloquean (dueño, dic 2026).
 
     // ¿Este pedido del POS debe enviarse a Toteat?
     //  - Flujo clásico: el cliente pide `sendToPos` y el local NO es POS nativo.

@@ -30,9 +30,14 @@ export function calcularHoy(sel: Seleccion, actual: Seleccion, o: { actualNet: n
 
 const SIN: Record<string, string> = { pos: "Sin punto de venta", tienda: "Sin tienda online", loyalty: "Sin loyalty" };
 
-export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste, hoy, saving, onPagar, onDescartar, pendiente, promo }: {
+/** Pedidos de la tienda online en el ciclo de pago actual (src/lib/billing/order-limits.ts · usoTienda). */
+export type PedidosCiclo = { usados: number; limite: number | null; plan: string | null; inicio: string; fin: string; proyeccion: number };
+const LIMITE_TIENDA: Record<string, number | null> = { "tienda-pequeno": 100, "tienda-crecer": 500, "tienda-alto": null };
+const diaMes = (iso: string) => new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short", timeZone: "America/Santiago" }).replace(".", "");
+
+export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste, hoy, saving, onPagar, onDescartar, pendiente, promo, pedidos }: {
   sel: Seleccion; setSel: (s: Seleccion) => void; actual: Seleccion; pronto: Set<string>; dirty: boolean; ajuste: number | null; hoy: Hoy; saving: boolean;
-  onPagar: () => void; onDescartar: () => void; pendiente?: boolean; promo?: Promo | null;
+  onPagar: () => void; onDescartar: () => void; pendiente?: boolean; promo?: Promo | null; pedidos?: PedidosCiclo | null;
 }) {
   const [abierta, setAbierta] = useState(false);
   const c = calcular(sel, promo);
@@ -65,6 +70,17 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
         {PRODUCTOS_CAT.map((pr) => (
           <section className="vp-prod" key={pr.k} id={`vp-${pr.k}`}>
             <div className="vp-ph"><span className="vp-pi">{ICO[pr.k]}</span><div className="vp-pht"><h2>{pr.n}</h2><p>{pr.d}</p></div>{verMas(pr.k)}</div>
+            {pr.k === "tienda" && pedidos && (pedidos.plan || pedidos.usados > 0) && (() => {
+              // Contador del ciclo (dueño, dic 2026): contra el plan que tiene marcado ahora, para ver si le alcanza.
+              const pl = sel.planes.tienda; const lim = pl ? LIMITE_TIENDA[pl] ?? null : null;
+              const corto = lim != null && Math.max(pedidos.usados, pedidos.proyeccion) > lim;
+              return <div className={`vp-use${corto ? " warn" : ""}`}>
+                <div className="vp-use-h"><span>Pedidos de tu tienda este ciclo</span><b>{pedidos.usados.toLocaleString("es-CL")}{lim != null ? <small> de {lim}</small> : null}</b></div>
+                {lim != null && <span className="vp-ub"><i style={{ width: `${Math.min(100, (pedidos.usados / lim) * 100)}%` }} /></span>}
+                <p>Del {diaMes(pedidos.inicio)} al {diaMes(pedidos.fin)} · se reinicia el {diaMes(pedidos.fin)}{pedidos.usados > 0 ? ` · a este ritmo cerrarías el ciclo con ~${pedidos.proyeccion.toLocaleString("es-CL")}` : ""}.
+                  {corto && <b> {pedidos.usados >= lim! ? "Ya llegaste al límite de este plan." : "Este plan te quedaría corto."}</b>}</p>
+              </div>;
+            })()}
             {/* «Sin …»: opción discreta arriba de los planes para marcar que no lo contrata (la carta ya tiene «Carta gratis»). */}
             {pr.k !== "carta" && <button type="button" className="vp-sin" aria-pressed={!sel.planes[pr.k]} onClick={() => setSel({ ...sel, planes: { ...sel.planes, [pr.k]: null } })}>
               <span className="vp-sr" aria-hidden />{SIN[pr.k]}
@@ -181,6 +197,11 @@ function VitrinaStyles() {
     .vp-ph h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.2}.vp-ph p{margin:0;font-size:13.5px;color:var(--ink2)}
     .vp .vp-none{margin-left:auto;border:0;background:none;font-size:12.5px;color:var(--ink3);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
     .vp-dc{margin-top:4px}
+    .vp-use{margin:-4px 0 16px;padding:12px 16px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px var(--line)}
+    .vp-use-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13.5px;color:var(--ink2)}.vp-use-h b{font-size:20px;font-weight:800;color:#57534E;font-variant-numeric:tabular-nums}.vp-use-h small{font-size:13px;font-weight:600;color:var(--ink3)}
+    .vp-ub{display:block;height:6px;border-radius:6px;background:#F3F1EC;overflow:hidden;margin-top:8px}.vp-ub i{display:block;height:100%;background:#FEAC01;border-radius:6px}
+    .vp-use p{margin:7px 0 0;font-size:12.5px;color:var(--ink3);line-height:1.45}
+    .vp-use.warn{box-shadow:0 0 0 1px #FBD5B5;background:#FFF7F0}.vp-use.warn .vp-ub i{background:#EA580C}.vp-use.warn p b{color:#C2410C}
     .vp-ln.st{border-top:1px dashed #E7E3DC;margin-top:4px;padding-top:12px;font-weight:600}
     .vp-ln.dsc{color:#15803D;font-weight:600}.vp-ln.dsc>span:first-child{display:inline-flex;align-items:center;gap:7px}
     .vp-ln.dsc svg{width:15px;height:15px;flex:none}.vp-ln.dsc>span:last-child{font-variant-numeric:tabular-nums}

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CreditCard, Gift, Lock, RefreshCw, Tag, X, FileText, Receipt, Building2, MapPin } from "lucide-react";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import SuscripcionTodas from "./SuscripcionTodas";
-import VitrinaPlan, { calcularHoy } from "./VitrinaPlan";
+import VitrinaPlan, { calcularHoy, type PedidosCiclo } from "./VitrinaPlan";
 import { aplicarPrecios, calcular, cobrosAlContratar, idCatalogo, mismaSeleccion, modulo, seleccionDe, type Promo, type Seleccion } from "@/lib/precios/catalogo";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Field, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
@@ -17,7 +17,7 @@ import CargaQC from "@/components/v2/CargaQC";
 type PlanItem = { id: string; name: string; price: number; features: string[]; categoryId?: string; recommended?: boolean; highlightedFeatures?: string[]; subtitle?: string; comingSoon?: boolean };
 type SubItem = { itemId: string; itemType: string; categoryId: string | null; status: string; name: string; price: number; priceOverride?: number | null };
 type SubData = {
-  restaurant: { id: string; name: string; plan: string; subscriptionStatus: string; currentPeriodEnd: string | null; lastPaymentAt: string | null; trialEndsAt: string | null; billingExempt: boolean; billingCustomPrice: number | null; hasAutoRenewal: boolean; ordersThisMonth?: number };
+  restaurant: { id: string; name: string; plan: string; subscriptionStatus: string; currentPeriodEnd: string | null; lastPaymentAt: string | null; trialEndsAt: string | null; billingExempt: boolean; billingCustomPrice: number | null; hasAutoRenewal: boolean; ordersThisMonth?: number; pedidosCiclo?: PedidosCiclo | null };
   subscriptions: SubItem[];
   billing: { totalNet: number; totalGross: number; customPrice: number | null; discount: number };
   catalog: { plans: PlanItem[]; addons: PlanItem[] };
@@ -89,12 +89,20 @@ function UnaSucursal() {
     const u = new URL(window.location.href); u.searchParams.delete("agregar"); window.history.replaceState(null, "", u.pathname + u.search);
     if (nombre && !avisadoRef.current) { avisadoRef.current = true; setToastS(`Marcamos ${nombre}. Revisa tu cuenta y confirma`); setTimeout(() => setToastS(null), 4000); }
   }, []);
+  // Al cambiar de sucursal se limpia al tiro (se ve la carga) y se ignoran respuestas de la sucursal anterior.
+  const ridActual = useRef(rid);
+  ridActual.current = rid;
   const load = useCallback(() => {
     if (!rid) return;
-    fetch(`/api/billing/subscription-data?restaurantId=${rid}`).then((r) => r.json()).then((d) => { if (d.error) return setErr(true); aplicarPrecios(d.catalog); setData(d); init(d); aplicarAgregar(d); }).catch(() => setErr(true));
-    fetch(`/api/billing/autopago?restaurantId=${rid}`).then((r) => r.json()).then((d) => setAp(d.estado ? d : null)).catch(() => setAp(null));
+    const de = rid;
+    fetch(`/api/billing/subscription-data?restaurantId=${rid}`).then((r) => r.json()).then((d) => { if (ridActual.current !== de) return; if (d.error) return setErr(true); aplicarPrecios(d.catalog); setData(d); init(d); aplicarAgregar(d); }).catch(() => { if (ridActual.current === de) setErr(true); });
+    fetch(`/api/billing/autopago?restaurantId=${rid}`).then((r) => r.json()).then((d) => { if (ridActual.current === de) setAp(d.estado ? d : null); }).catch(() => setAp(null));
   }, [rid, init, aplicarAgregar]);
-  useEffect(() => { load(); }, [load]);
+  const ridVisto = useRef(rid);
+  useEffect(() => {
+    if (ridVisto.current !== rid) { ridVisto.current = rid; setData(null); setErr(false); setAp(null); }
+    load();
+  }, [load, rid]);
 
   // Pago que volvió de Flow y aún no se activa (dic 2026): aviso «lo estamos procesando» que se actualiza solo
   // cada 30 s (el servidor lo reintenta con Flow en cada consulta). Solo lo ve el local con un pago en ese estado.
@@ -336,9 +344,6 @@ function UnaSucursal() {
     </DetModal>
   );
 
-  const usados = r?.ordersThisMonth || 0;
-  const store = sel.planes.tienda;
-  const limite = store === "tienda-alto" ? null : store === "tienda-crecer" ? 500 : store === "tienda-pequeno" ? 100 : null;
 
   return (
     <div className="q"><V2Styles /><Styles />
@@ -357,8 +362,7 @@ function UnaSucursal() {
           {([["plan", "Tu plan"], ["pagos", "Pagos y boletas"], ["facturacion", "Datos de facturación"]] as [Pestana, string][]).map(([k, l]) => <button type="button" key={k} className={pest === k ? "on" : ""} onClick={() => setPest(k)}>{l}</button>)}
         </nav>
         {pest === "plan" && <div>
-          {limite && <div className="q-use" style={{ marginTop: 0, marginBottom: 26 }}><span>Pedidos de tu tienda este mes</span><b>{usados} de {limite}</b><span className="q-ub"><i style={{ width: `${Math.min(100, (usados / limite) * 100)}%` }} /></span></div>}
-          <VitrinaPlan sel={sel} setSel={setSel} actual={actual} pronto={pronto} dirty={dirty} ajuste={ajuste ? actualNet : null} hoy={hoy} saving={saving}
+          <VitrinaPlan pedidos={r?.pedidosCiclo || null} sel={sel} setSel={setSel} actual={actual} pronto={pronto} dirty={dirty} ajuste={ajuste ? actualNet : null} hoy={hoy} saving={saving}
             onPagar={() => abrirCheckout(true)} pendiente={pendiente} promo={promo} onDescartar={() => { agregarRef.current = null; setSel(actual); }} />
           {r?.subscriptionStatus !== "CANCELED" && actualNet > 0 && <p className="q-note"><button type="button" className="q-lnkb q-mute" onClick={() => setCancelar(true)}>Cancelar suscripción</button></p>}
         </div>}
