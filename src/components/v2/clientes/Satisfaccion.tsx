@@ -211,13 +211,14 @@ function Respuesta({ r: r0, onClose, onFicha }: { r: Resp | null; onClose: () =>
     fetch(`/api/panel/satisfaccion-v2/una?id=${encodeURIComponent(rid)}`).then((x) => (x.ok ? x.json() : null)).then((d) => { if (vivo) setFull(d); }).catch(() => { if (vivo) setFull(null); });
     return () => { vivo = false; };
   }, [rid]);
+  // Antes del «return null»: si no, al abrir una valoración en Satisfacción cambia el número de hooks y el panel se cae.
+  const [ver, irVer] = useVer();
   if (!r0) return null;
   const r: RespFull = full ? { ...full, clienteId: r0.clienteId ?? full.clienteId, nombre: full.nombre || r0.nombre } : r0;
   const cargando = full === undefined;
   const d = r.detalle;
   // Navegación dentro del mismo panel (dueño, dic 2026): «Ver pedido» y «Ver ficha del cliente» se abren aquí mismo,
   // con flecha para volver. Cada vista con su dirección: ?ver=pedido | ?ver=cliente.
-  const [ver, irVer] = useVer();
   const mail = r.email && full && <Btn onClick={() => irVer("correo")}><Mail />Escribirle por correo</Btn>;
   const volver = <button type="button" className="cr-back" onClick={() => irVer(null)} aria-label="Volver a la valoración"><ChevronLeft /></button>;
   if (ver === "cliente" && r.clienteId) return (
