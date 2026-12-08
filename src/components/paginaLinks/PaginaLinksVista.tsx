@@ -116,7 +116,7 @@ main.pl h1{color:var(--tx);margin:12px 0 0;font-size:25px;font-weight:800;letter
 .pl-horas div.hoy span,.pl-horas div.hoy b{color:var(--ac);font-weight:700}
 .pl-redes{display:flex;gap:10px;margin-top:16px}
 .pl-redes a{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--tx);background:var(--bt);box-shadow:inset 0 0 0 1px var(--btl);transition:transform .15s}.pl-redes a:hover{transform:translateY(-2px)}
-.pl-bts{width:100%;display:flex;flex-direction:column;gap:14px;margin-top:20px}
+.pl-bts{width:100%;display:flex;flex-direction:column;gap:10px;margin-top:34px}
 @supports (grid-template-columns:subgrid){
 .pl-bts{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
 .pl-bts .pl-bt{grid-column:1/-1;display:grid;grid-template-columns:subgrid;column-gap:0}
