@@ -21,8 +21,8 @@ const pc1 = (a: number, b: number) => (b > 0 ? (Math.round((a / b) * 1000) / 10)
 const HORA = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
 // ── Curva de ventas (área) con la comparación punteada y tooltip ─────────────────────────────────────
-type Punto = { k: string; label: string; v: number; c: number | null; tip: React.ReactNode };
-function Curva({ puntos, aria }: { puntos: Punto[]; aria: string }) {
+export type Punto = { k: string; label: string; v: number; c: number | null; tip: React.ReactNode };
+export function Curva({ puntos, aria, etiquetas }: { puntos: Punto[]; aria: string; etiquetas?: boolean }) {
   const [sel, setSel] = useState<number | null>(null);
   const W = 600, H = 170;
   const max = Math.max(1, ...puntos.map((p) => Math.max(p.v, p.c || 0))) * 1.12;
@@ -49,8 +49,10 @@ function Curva({ puntos, aria }: { puntos: Punto[]; aria: string }) {
         <i className="rs-cv-p" style={{ left: `${(x(sel) / W) * 100}%`, top: `${(y(puntos[sel].v) / H) * 100}%` }} />
         <div className={`rs-cv-tip${sel > n * 0.66 ? " fin" : sel < n * 0.33 ? " ini" : ""}`} style={{ left: `${(x(sel) / W) * 100}%`, top: `${(y(puntos[sel].v) / H) * 100}%` }}>{puntos[sel].tip}</div>
       </>}
-      <div className="rs-cv-hit">{puntos.map((p, i) => <span key={p.k} onMouseEnter={() => setSel(i)} onClick={() => setSel(i)} />)}</div>
-      <div className="rs-cv-ax">{puntos.map((p, i) => <em key={p.k} style={{ left: `${(x(i) / W) * 100}%` }}>{i % paso === 0 || i === n - 1 ? p.label : ""}</em>)}</div>
+      {/* Un solo área para el mouse o el dedo (con un año son 365 puntos: se elige el más cercano). */}
+      <div className="rs-cv-hit" onPointerMove={(e) => { const b = e.currentTarget.getBoundingClientRect(); setSel(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - b.left) / b.width) * (n - 1))))); }}
+        onPointerDown={(e) => { const b = e.currentTarget.getBoundingClientRect(); setSel(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - b.left) / b.width) * (n - 1))))); }} />
+      <div className="rs-cv-ax">{puntos.map((p, i) => <em key={p.k} style={{ left: `${(x(i) / W) * 100}%` }}>{etiquetas ? p.label : i % paso === 0 || i === n - 1 ? p.label : ""}</em>)}</div>
     </div>
   );
 }
@@ -339,8 +341,21 @@ function Modulos({ c, data, menu, tienda, loy }: { c: Ctx; data: Reporte; menu: 
   </>);
 }
 
+/** CSS de la curva (también la usa Reportes › Ventas con rangos largos). */
+export const CURVA_CSS = `
+    .rs-cv{position:relative;height:170px;margin:16px 0 26px}
+    .rs-cv svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+    .rs-cv-hit{position:absolute;inset:0;cursor:crosshair;touch-action:pan-y}
+    .rs-cv-x{position:absolute;top:0;bottom:0;width:1px;background:#D6D3CE;pointer-events:none}
+    .rs-cv-p{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#F5A300;box-shadow:0 0 0 3px #fff,0 1px 4px rgba(41,37,36,.3);pointer-events:none}
+    .rs-cv-tip{position:absolute;transform:translate(-50%,14px);background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12px;white-space:nowrap;box-shadow:0 8px 24px rgba(41,37,36,.14);pointer-events:none;z-index:3}
+    .rs-cv-tip.ini{transform:translate(-12px,14px)}.rs-cv-tip.fin{transform:translate(calc(-100% + 12px),14px)}
+    .rs-cv-tip b{display:block;color:#292524}.rs-cv-tip span{color:var(--ink3)}
+    .rs-cv-ax{position:absolute;left:0;right:0;bottom:-22px;height:16px}.rs-cv-ax em{position:absolute;transform:translateX(-50%);font:500 11px var(--mono,inherit);color:var(--mute);font-style:normal;white-space:nowrap}
+    @media(max-width:700px){.rs-cv{height:140px}}
+`;
 function RsStyles() {
-  return <style>{`
+  return <style>{CURVA_CSS + `
     .rs-mu{color:var(--ink3);font-weight:500}
     .rs-hero{padding:22px 22px 0;margin-bottom:12px;overflow:hidden}
     .rs-hh{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
@@ -349,15 +364,6 @@ function RsStyles() {
     .rs-hh p{margin:0;font-size:13.5px}
     .rs-lgh{display:flex;gap:14px;font-size:12px;color:var(--ink3);padding-top:4px}.rs-lgh span{display:inline-flex;align-items:center;gap:6px}
     .rs-lgh i{display:inline-block;width:16px;height:0;border-top:2.5px solid #F5A300}.rs-lgh i.b{border-top:2px dashed #A8A29E}
-    .rs-cv{position:relative;height:170px;margin:16px 0 26px}
-    .rs-cv svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-    .rs-cv-hit{position:absolute;inset:0;display:flex}.rs-cv-hit span{flex:1;cursor:crosshair}
-    .rs-cv-x{position:absolute;top:0;bottom:0;width:1px;background:#D6D3CE;pointer-events:none}
-    .rs-cv-p{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#F5A300;box-shadow:0 0 0 3px #fff,0 1px 4px rgba(41,37,36,.3);pointer-events:none}
-    .rs-cv-tip{position:absolute;transform:translate(-50%,14px);background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12px;white-space:nowrap;box-shadow:0 8px 24px rgba(41,37,36,.14);pointer-events:none;z-index:3}
-    .rs-cv-tip.ini{transform:translate(-12px,14px)}.rs-cv-tip.fin{transform:translate(calc(-100% + 12px),14px)}
-    .rs-cv-tip b{display:block;color:#292524}.rs-cv-tip span{color:var(--ink3)}
-    .rs-cv-ax{position:absolute;left:0;right:0;bottom:-22px;height:16px}.rs-cv-ax em{position:absolute;transform:translateX(-50%);font:500 11px var(--mono,inherit);color:var(--mute);font-style:normal;white-space:nowrap}
     .rs-sp{height:14px}
     .rs-te{margin-bottom:16px}.rs-te .rs-bt b{display:inline-flex;align-items:center;gap:7px}.rs-te .rs-bt b svg{width:17px;height:17px;color:#0E9384}
     .rs-te-g{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.2fr;gap:0;margin-top:6px}

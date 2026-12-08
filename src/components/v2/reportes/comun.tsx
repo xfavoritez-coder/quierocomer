@@ -62,7 +62,7 @@ export const rangoTxt = (a: string, b: string) => {
 };
 
 export const PERIODOS: [string, string][] = [["hoy", "Hoy"], ["ayer", "Ayer"], ["esta-semana", "Esta semana"], ["semana-pasada", "Semana pasada"], ["este-mes", "Este mes"], ["mes-pasado", "Mes pasado"], ["personalizado", "Personalizado"]];
-export const COMPARAR: [string, string][] = [["semana-pasada", "Semana pasada"], ["mismo-dia", "Mismo día semana pasada"], ["mes-pasado", "Mes pasado"], ["ano-pasado", "Mismo período año pasado"], ["nada", "No comparar"]];
+export const COMPARAR: [string, string][] = [["periodo-anterior", "Período anterior"], ["semana-pasada", "Semana pasada"], ["mismo-dia", "Mismo día semana pasada"], ["mes-pasado", "Mes pasado"], ["ano-pasado", "Mismo período año pasado"], ["nada", "No comparar"]];
 export const CANALES: [Canal | "todos", string][] = [["todos", "Todos los canales"], ["mesa", "Mesa"], ["tienda", "Tienda online"], ["app", "App"], ["rapida", "Venta rápida"], ["retiro", "Retiro"], ["apps", "Uber Eats y PedidosYa"]];
 
 export type Rango = { from: string; to: string; nombre: string; fechas: string };
@@ -88,13 +88,16 @@ export function rango(periodo: string, desde: string | null, hasta: string | nul
   return { from, to, nombre, fechas };
 }
 /** Comparación por defecto según el período: día → mismo día semana pasada, mes → mes pasado, semana → semana pasada. */
-export const compararDefecto = (periodo: string) => (periodo === "hoy" || periodo === "ayer" ? "mismo-dia" : periodo === "este-mes" || periodo === "mes-pasado" ? "mes-pasado" : "semana-pasada");
+// Personalizado (dueño, dic 2026): un rango largo contra «semana pasada» no tenía sentido; se compara con los
+// mismos días justo antes (1 nov – 8 dic → 24 sept – 31 oct).
+export const compararDefecto = (periodo: string) => (periodo === "hoy" || periodo === "ayer" ? "mismo-dia" : periodo === "este-mes" || periodo === "mes-pasado" ? "mes-pasado" : periodo === "personalizado" ? "periodo-anterior" : "semana-pasada");
 /** Rango de comparación, recortado a los días que ya pasaron del período actual (comparación justa). */
 export function rangoComparar(r: Rango, cmp: string): { from: string; to: string } | null {
   if (cmp === "nada") return null;
   const hoy = hoyCL();
   const hastaReal = r.to > hoy ? (r.from > hoy ? r.from : hoy) : r.to;
-  const mover = (x: string) => (cmp === "mes-pasado" ? addM(x, -1) : cmp === "ano-pasado" ? addM(x, -12) : addD(x, -7));
+  const largo = diasEntre(r.from, r.to) + 1;
+  const mover = (x: string) => (cmp === "mes-pasado" ? addM(x, -1) : cmp === "ano-pasado" ? addM(x, -12) : cmp === "periodo-anterior" ? addD(x, -largo) : addD(x, -7));
   return { from: mover(r.from), to: mover(hastaReal) };
 }
 
@@ -115,9 +118,13 @@ export function useJson<T>(url: string | null): { data: T | null; error: string 
   useEffect(() => {
     if (!url) return;
     let vivo = true;
-    fetch(url).then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || "Error"); if (vivo) setSt({ url, data: d, error: null }); })
-      .catch((e) => { if (vivo) setSt({ url, data: null, error: e.message || "No se pudo cargar" }); });
-    return () => { vivo = false; };
+    // Nunca queda pegado en «Cargando…» (dueño, dic 2026): a los 60 s se corta y se ofrece reintentar.
+    const ctl = new AbortController();
+    const tope = setTimeout(() => ctl.abort(), 60000);
+    fetch(url, { signal: ctl.signal }).then(async (r) => { const d = await r.json().catch(() => ({ error: "El servidor no respondió bien" })); if (!r.ok) throw new Error(d.error || "Error"); if (vivo) setSt({ url, data: d, error: null }); })
+      .catch((e) => { if (vivo) setSt({ url, data: null, error: e?.name === "AbortError" ? "Se demoró demasiado en cargar." : e.message || "No se pudo cargar" }); })
+      .finally(() => clearTimeout(tope));
+    return () => { vivo = false; clearTimeout(tope); ctl.abort(); };
   }, [url]);
   return { data: st.url === url ? st.data : null, error: st.url === url ? st.error : null, loading: !!url && st.url !== url };
 }

@@ -11,11 +11,11 @@ import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { Btn, Stats, Toast, V2Styles, fmt, Girando } from "@/components/v2/ui";
 import {
-  Barras, BarrasH, CANALES, COMPARAR, Caja, Delta, PERIODOS, SinDatos, compararDefecto, diaCorto, diaSem, hoyCL, miles, num, pct, rango, rangoComparar, rangoTxt, useJson, ordenTabla,
+  addD, Barras, BarrasH, CANALES, COMPARAR, Caja, Delta, PERIODOS, SinDatos, compararDefecto, diaCorto, diaSem, hoyCL, miles, num, pct, rango, rangoComparar, rangoTxt, useJson, ordenTabla,
   type Agg, type Canal, type MenuRep, type Rango, type Reporte,
 } from "./comun";
 import { ClientesTab, DeliveryTab, FinanzasTab, LoyaltyTab, MenuTab, MesasTab, SugerenciasTab, TiendaTab, RpOtrosStyles } from "./Pestanas";
-import { ResumenTab } from "./Resumen";
+import { ResumenTab, Curva, CURVA_CSS } from "./Resumen";
 import { RecuperacionTab } from "./Recuperacion";
 
 import CargaQC from "@/components/v2/CargaQC";
@@ -235,7 +235,9 @@ export function useReporte(c: Ctx, conClientes = false) {
 }
 export function useMenuRep(c: Ctx) { return useJson<MenuRep>(`/api/panel/reportes-v2/modulos?${qSuc(c)}&que=menu&from=${c.r.from}&to=${c.r.to}`); }
 
-export const Cargando = ({ error }: { error?: string | null }) => (error ? <div className="q-err">{error}</div> : <Girando texto="Cargando reporte…" />);
+export const Cargando = ({ error }: { error?: string | null }) => (error
+  ? <div className="q-err">{error} <button className="q-rp-reint" onClick={() => window.location.reload()}>Reintentar</button></div>
+  : <Girando texto="Cargando reporte…" />);
 
 /** Totales del período de comparación (ya viene recortado a los días que pasaron). */
 export const totales = (a: Agg | null | undefined) => (a ? { ventas: a.ventas, pedidos: a.pedidos, ticket: a.pedidos ? a.ventas / a.pedidos : 0 } : null);
@@ -322,18 +324,11 @@ function VentasTab({ c }: { c: Ctx }) {
     ]} /></div>
     {vacio ? <Caja t="Sin ventas"><SinDatos t="No hay ventas en este período" txt={`Revisa otro período${c.canal ? " o quita el filtro de canal" : ""}. Las ventas salen del punto de venta y de la tienda online.`} /></Caja> : (<>
       <Caja t={unDia ? "Ventas por hora" : "Ventas por día"} extra={<Leyenda c={c} />}>
-        <p className="q-rp-sub">En miles de pesos · <span className="q-rp-hd">pasa el mouse para comparar</span><span className="q-rp-hm">toca una barra para comparar</span></p>
+        <p className="q-rp-sub">{unDia ? "En miles de pesos" : "En miles de pesos (M = millones)"} · <span className="q-rp-hd">pasa el mouse para comparar</span><span className="q-rp-hm">toca el gráfico para comparar</span></p>
         {unDia ? <Barras aria="Ventas por hora" fmtEje={miles} data={horasConVenta(a, b).map((h) => ({
           k: String(h.hora), label: `${h.hora}h`, v: h.v, c: h.c,
           tip: <><b>{h.hora}:00 · {fmt(h.v)}</b><br />{h.n} pedidos{b ? ` · ${cn} ${fmt(h.c || 0)}` : ""}</>,
-        }))} /> : <Barras aria="Ventas por día" fmtEje={miles} data={a.dias.map((d, i) => ({ d, i })).filter(({ d }) => d.ymd <= c.hoy).map(({ d, i }) => {
-          const cd = b?.dias[i];
-          return {
-            k: d.ymd, label: a.dias.length > 7 ? String(Number(d.ymd.slice(8))) : diaSem(d.ymd), sub: d.ymd === c.hoy ? "hoy" : undefined,
-            v: d.ventas, c: cd ? cd.ventas : null,
-            tip: <><b>{diaSem(d.ymd)} · {fmt(d.ventas)}</b><br />{d.pedidos} pedidos{cd ? ` · ${cn} ${fmt(cd.ventas)}` : ""}</>,
-          };
-        })} />}
+        }))} /> : <VentasPorDia c={c} a={a} b={b} />}
       </Caja>
       <div className="q-rp-g2">
         <Caja t="Cómo te pagaron"><BarrasH rows={a.pagos.map((p) => ({ k: p.label, label: p.label, v: p.monto, sub: `${p.pedidos} ${p.pedidos === 1 ? "pedido" : "pedidos"}` }))} /></Caja>
@@ -379,6 +374,55 @@ function horasConVenta(a: Agg, b: Agg | null) {
   if (!con.length) return hs.slice(12, 24);
   const min = Math.min(...con.map((h) => h.hora)), max = Math.max(...con.map((h) => h.hora));
   return hs.slice(min, max + 1);
+}
+
+/** Ventas por día. Con rangos largos (dueño, dic 2026: «quiero ver todo el año y qué día vendí más», como Google
+ *  Analytics): se puede agrupar por día, semana o mes (?agrupar=), las fechas de abajo van espaciadas y arriba
+ *  queda el mejor día del período. Con muchas barras la comparación va solo en el detalle al tocar la barra. */
+function VentasPorDia({ c, a, b }: { c: Ctx; a: Agg; b: Agg | null }) {
+  const cn = c.cmpNombre?.toLowerCase();
+  const filas = a.dias.map((d, i) => ({ d, cd: b?.dias[i] || null })).filter(({ d }) => d.ymd <= c.hoy);
+  const n = filas.length;
+  const pedido = c.sp.get("agrupar");
+  const agr: "dia" | "semana" | "mes" = n <= 31 ? "dia" : pedido === "dia" || pedido === "semana" || pedido === "mes" ? pedido : n > 180 ? "mes" : n > 62 ? "semana" : "dia";
+  const variosAnos = filas.length > 0 && filas[0].d.ymd.slice(0, 4) !== filas[n - 1].d.ymd.slice(0, 4);
+  const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const mesTxt = (ymd: string, corto: boolean) => { const m = MESES[Number(ymd.slice(5, 7)) - 1]; return (corto ? m.slice(0, 3) : m[0].toUpperCase() + m.slice(1)) + (variosAnos || !corto ? ` ${corto ? ymd.slice(2, 4) : ymd.slice(0, 4)}` : ""); };
+  type G = { k: string; ini: string; fin: string; ventas: number; pedidos: number; c: number | null };
+  const grupos: G[] = [];
+  for (const { d, cd } of filas) {
+    const k = agr === "mes" ? d.ymd.slice(0, 7) : agr === "semana" ? addD(d.ymd, -((new Date(d.ymd + "T12:00:00Z").getUTCDay() + 6) % 7)) : d.ymd;
+    let g = grupos[grupos.length - 1];
+    if (!g || g.k !== k) { g = { k, ini: d.ymd, fin: d.ymd, ventas: 0, pedidos: 0, c: cd ? 0 : null }; grupos.push(g); }
+    g.fin = d.ymd; g.ventas += d.ventas; g.pedidos += d.pedidos; if (cd) g.c = (g.c || 0) + cd.ventas;
+  }
+  const muchas = grupos.length > 62;
+  // Eje y valores: con meses de varios millones, «8,9 M» en vez de «8.932» (que además se cortaba en el celular).
+  const corto = (v: number) => (v >= 1e6 ? `${(Math.round(v / 1e5) / 10).toLocaleString("es-CL")} M` : miles(v));
+  // Etiquetas: todas si caben; si no, el 1 de cada mes (o cada 7 días hasta 2 meses).
+  const etiqueta = (g: G, i: number) => {
+    if (agr === "mes") return mesTxt(g.ini, true);
+    if (agr === "semana") return grupos.length <= 16 || i % Math.ceil(grupos.length / 8) === 0 ? diaCorto(g.ini) : "";
+    if (n <= 16) return diaSem(g.ini);
+    if (n <= 31) return String(Number(g.ini.slice(8)));
+    if (n <= 62) return i % 7 === 0 ? diaCorto(g.ini) : "";
+    return g.ini.slice(8) === "01" ? mesTxt(g.ini, true) : "";
+  };
+  const mejor = filas.reduce<typeof filas[number] | null>((m, x) => (x.d.ventas > (m?.d.ventas || 0) ? x : m), null);
+  return (<>
+    {n > 31 && <div className="q-rp-agr">
+      <span className="q-rp-seg">{([["dia", "Día"], ["semana", "Semana"], ["mes", "Mes"]] as const).map(([k, l]) => <button key={k} className={agr === k ? "on" : ""} onClick={() => c.setSp({ agrupar: k })}>{l}</button>)}</span>
+      {mejor && mejor.d.ventas > 0 && <span className="q-rp-mejor">🏆 Mejor día: <b>{diaSem(mejor.d.ymd)} {MESES[Number(mejor.d.ymd.slice(5, 7)) - 1].slice(0, 3)}{variosAnos ? ` ${mejor.d.ymd.slice(0, 4)}` : ""}</b> · {fmt(mejor.d.ventas)} · {mejor.d.pedidos} pedidos</span>}
+    </div>}
+    {muchas ? <><style>{CURVA_CSS}</style><div className="q-rp-cvw"><Curva aria="Ventas por día" etiquetas puntos={grupos.map((g, i) => ({
+      k: g.k, label: etiqueta(g, i), v: g.ventas, c: g.c,
+      tip: <><b>{`${diaSem(g.ini)} ${MESES[Number(g.ini.slice(5, 7)) - 1].slice(0, 3)}`} · {fmt(g.ventas)}</b><span>{num(g.pedidos)} pedidos{g.c != null && cn ? ` · ${cn} ${fmt(g.c)}` : ""}</span></>,
+    }))} /></div></> : <Barras aria="Ventas por día" fmtEje={corto} data={grupos.map((g, i) => ({
+      k: g.k, label: etiqueta(g, i), sub: agr === "dia" && g.ini === c.hoy && n <= 31 ? "hoy" : undefined,
+      v: g.ventas, c: g.c,
+      tip: <><b>{agr === "mes" ? mesTxt(g.ini, false) : agr === "semana" ? `Semana del ${diaCorto(g.ini)}` : `${diaSem(g.ini)} ${MESES[Number(g.ini.slice(5, 7)) - 1].slice(0, 3)}`} · {fmt(g.ventas)}</b><br />{num(g.pedidos)} pedidos{g.c != null && cn ? ` · ${cn} ${fmt(g.c)}` : ""}</>,
+    }))} />}
+  </>);
 }
 
 function Leyenda({ c }: { c: Ctx }) {
@@ -539,6 +583,11 @@ export function RpStyles() {
     .q-rp-pair{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:100%;width:100%}
     .q-rp-pair i{position:relative;display:block;width:min(26px,42%);background:var(--amber);border-radius:5px 5px 0 0;min-height:1px}
     .q-rp-pair i.b{background:#EADFC8}
+    .q-rp-agr{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:0 18px 4px}
+    .q-rp-seg{display:inline-flex;background:#F5F3EF;border-radius:9px;padding:3px}.q-rp-seg button{border:0;background:none;font:600 12.5px Inter,sans-serif;color:var(--ink3);padding:5px 12px;border-radius:7px;cursor:pointer}.q-rp-seg button.on{background:#fff;color:#57534E;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+    .q-rp-mejor{font-size:12.5px;color:var(--ink3)}.q-rp-mejor b{color:#57534E}
+    .q-rp-cvw{margin:6px 18px 0}.q-rp-cvw .rs-cv-ax em{white-space:nowrap}
+    .q-rp-reint{margin-left:8px;border:1px solid #E7E5E4;background:#fff;border-radius:8px;padding:4px 10px;font:600 12.5px Inter,sans-serif;color:#57534E;cursor:pointer}
     .q-rp-cols.many .q-rp-pair i{width:45%;border-radius:3px 3px 0 0}.q-rp-cols.many{gap:2px}
     .q-rp-val{font-style:normal;position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;color:var(--ink2);white-space:nowrap}
     .q-rp-nd{color:var(--mute);margin-bottom:4px}
