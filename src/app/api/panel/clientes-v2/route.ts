@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { idsDe, puedeTodas } from "../reportes-v2/sucursales";
-import { cargarBase, estadoDe } from "./datos";
+import { cargarBase, estadoDe, type Grupo, type Origen } from "./datos";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,6 +8,16 @@ export const dynamic = "force-dynamic";
 /** GET /api/panel/clientes-v2?restaurantId=X (o ids=a,b,c: vista «Todas las sucursales»)[&fresh=1]
  *  SOLO LECTURA. Lista unificada de clientes (todos los canales) para Clientes del diseño nuevo.
  *  Devuelve { modulos, clientes, anonimos, totalAnonimos, stampGoal }. Filtros, orden y búsqueda se hacen en el panel. */
+/** Primera actividad del cliente en cada canal: su primer pedido ahí, su registro en el menú o su inscripción en loyalty. */
+function primeraVez(x: Grupo, o: Origen): number {
+  if (o === "menu" || o === "cumple") return x.registeredAt ?? x.lastSessionAt ?? Infinity;
+  if (o === "loy") return x.enrolledAt ?? Infinity;
+  if (o === "enc") return Infinity; // la encuesta nunca es cómo llegó
+  let t = Infinity;
+  for (const p of x.pedidos) if (p.origen === o && p.t < t) t = p.t;
+  return t;
+}
+
 export async function GET(req: NextRequest) {
   const ids = idsDe(req.nextUrl.searchParams);
   if (!ids.length) return NextResponse.json({ error: "Falta restaurantId" }, { status: 400 });
@@ -25,7 +35,8 @@ export async function GET(req: NextRequest) {
         nombre: x.name,
         email: x.email || null,
         telefono: x.phone || null,
-        origenes: [...x.origenes],
+        // Primero el canal por el que llegó (su actividad más antigua); después los demás por donde también compra.
+        origenes: [...x.origenes].sort((a, b) => primeraVez(x, a) - primeraVez(x, b)),
         pedidos: x.pedidos.length,
         gastado: x.pedidos.reduce((s, p) => s + p.net, 0),
         ultima: u ? new Date(u).toISOString() : null,

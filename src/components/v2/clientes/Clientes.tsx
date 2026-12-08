@@ -61,7 +61,7 @@ const ASC: Record<string, (a: Cli, b: Cli) => number> = {
   ultima: (a, b) => (a.ultima || "").localeCompare(b.ultima || ""), gastado: (a, b) => a.gastado - b.gastado,
   pedidos: (a, b) => a.pedidos - b.pedidos, nombre: (a, b) => a.nombre.localeCompare(b.nombre, "es"),
   antiguo: (a, b) => a.primera.localeCompare(b.primera), estado: (a, b) => EST_RANK[a.estado] - EST_RANK[b.estado],
-  origen: (a, b) => a.origenes.length - b.origenes.length || (ORIG[a.origenes[0]]?.[0] || "").localeCompare(ORIG[b.origenes[0]]?.[0] || "", "es"),
+  origen: (a, b) => (ORIG[a.origenes[0]]?.[0] || "").localeCompare(ORIG[b.origenes[0]]?.[0] || "", "es") || a.origenes.length - b.origenes.length,
 };
 function Th({ k, label, n, orden, dir, onSort }: { k: string; label: string; n?: boolean; orden: string; dir: Dir; onSort: (k: string) => void }) {
   const on = orden === k;
@@ -129,6 +129,16 @@ const OTag = ({ o }: { o: Origen }) => <span className="q-otag" style={{ ["--oc"
 const OTags = ({ o, max }: { o: Origen[]; max?: number }) => (
   <span className="q-otags">{(max ? o.slice(0, max) : o).map((k) => <OTag key={k} o={k} />)}{max && o.length > max && <span className="q-otag more">+{o.length - max}</span>}</span>
 );
+// «Lo conocimos por» (dueño, dic 2026): solo el canal por el que llegó (el primero); por dónde más compra va aparte en gris.
+const OLlego = ({ o }: { o: Origen[] }) => {
+  if (!o.length) return null;
+  const resto = o.slice(1).filter((k) => k !== "enc");
+  return (
+    <span className="q-otags"><OTag o={o[0]} />
+      {resto.length > 0 && <span className="q-otam" title={`También: ${resto.map((k) => ORIG[k][0]).join(", ")}`}>también {resto.map((k) => ORIG[k][0]).join(", ")}</span>}
+    </span>
+  );
+};
 const EPill = ({ e }: { e: Estado | "anonimo" }) => <span className={`q-pill q-pill-${EST[e][1]}${e === "perdido" ? " q-lost" : ""}`}>{EST[e][0]}</span>;
 const CAv = ({ nombre, anon, size = 36 }: { nombre: string; anon?: boolean; size?: number }) => (
   <span className={`q-cav${anon ? " anon" : ""}`} style={{ width: size, height: size, fontSize: Math.round(size / 3) }}>{anon ? "?" : initials(nombre)}</span>
@@ -308,7 +318,7 @@ export default function ClientesV2() {
                 {lista.slice(0, pag * POR_PAGINA).map((c) => (
                   <tr key={c.id} onClick={() => abrir(c.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") abrir(c.id); }}>
                     <td><div className="q-cl-who"><CAv nombre={c.nombre} /><span><b>{c.nombre}</b><small>{c.email || telTxt(c.telefono) || "Sin datos de contacto"}</small></span></div></td>
-                    <td><OTags o={c.origenes} max={3} /></td>
+                    <td><OLlego o={c.origenes} /></td>
                     <td className="n">{c.pedidos}</td>
                     <td className="n">{c.pedidos ? fmt(c.gastado) : "—"}</td>
                     <td className="v">{haceTxt(c.ultima)}</td>
@@ -326,7 +336,7 @@ export default function ClientesV2() {
                 <span className="q-cl-cb">
                   <span className="q-cl-ct"><b>{c.nombre}</b><EPill e={c.estado} /></span>
                   <span className="q-cl-cm">{c.pedidos} {c.pedidos === 1 ? "pedido" : "pedidos"}{c.pedidos ? " · " + fmt(c.gastado) : ""} · {haceTxt(c.ultima)}</span>
-                  <OTags o={c.origenes} max={3} />
+                  <OLlego o={c.origenes} />
                 </span>
                 <ChevronRight className="q-chev" />
               </button>
@@ -712,6 +722,7 @@ function ClStyles() {
     .q-cl-fo{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink3);margin:-2px 2px 12px}.q-cl-fo b{color:var(--ink)}
     .q .q-cl-fo button{margin-left:6px;color:var(--amber-ink);font-weight:600;font-size:13px}
     .q-otags{display:flex;flex-wrap:wrap;gap:4px}
+    .q-otam{font-size:12px;color:var(--ink3,#78716C);align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
     .q-otag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:2px 8px 2px 7px;border-radius:999px;background:color-mix(in srgb,var(--oc) 10%,#fff);color:color-mix(in srgb,var(--oc) 75%,#292524);white-space:nowrap}
     .q-otag::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--oc)}
     .q-otag.more{background:#F5F5F4;color:var(--ink3)}.q-otag.more::before{display:none}
