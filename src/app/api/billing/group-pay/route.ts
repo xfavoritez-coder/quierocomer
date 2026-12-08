@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { flowPost, safeFlowEmail } from "@/lib/billing/flow";
-import { calculateMonthlyTotal, getRestaurantSubscriptions } from "@/lib/billing/subscription-helpers";
+import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
 import { inscripciones } from "@/lib/billing/autopago";
 import { type ItemSel, totalConItems, validarItems } from "@/lib/billing/grupo-items";
 
@@ -60,14 +60,15 @@ export async function GET(req: NextRequest) {
   const ap = await inscripciones(rs.map((r) => r.id)); // pago automático por módulos
   const pref = new Map<string, string>();
   for (const p of prefs) if (!pref.has(p.restaurantId)) pref.set(p.restaurantId, p.action);
+  // Un solo Promise.all para todas las sucursales (en vez de secuencial)
   const filas = await Promise.all(rs.map(async (r) => {
-    const [tot, items] = await Promise.all([calculateMonthlyTotal(r.id), getRestaurantSubscriptions(r.id)]);
+    const tot = await calculateMonthlyTotal(r.id);
     return {
       id: r.id, nombre: sucursal(r), estado: r.billingExempt ? "EXEMPT" : r.subscriptionStatus,
       vence: (r.trialEndsAt && r.subscriptionStatus === "TRIALING" ? r.trialEndsAt : r.currentPeriodEnd)?.toISOString() || null,
       mensualNeto: tot.totalNet, mensual: tot.totalGross,
-      plan: items.map((i) => i.name).filter(Boolean),
-      itemIds: items.map((i) => i.itemId),
+      plan: tot.items.map((i) => i.name).filter(Boolean),
+      itemIds: tot.items.map((i) => i.itemId),
       automatico: !!r.flowSubscriptionId || ap.has(r.id),
       laPago: pref.get(r.id) !== "grupo_pago_excluir",
     };

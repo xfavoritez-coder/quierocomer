@@ -236,7 +236,13 @@ function normalize(p: unknown): PricingConfig {
   };
 }
 
+// Caché en memoria: getPricing se llama muchas veces por request (una por sucursal).
+// 30s de TTL evita queries repetidas a platformSetting.
+let _pricingCache: { data: PricingConfig; ts: number } | null = null;
+const PRICING_TTL = 30_000;
+
 export async function getPricing(): Promise<PricingConfig> {
+  if (_pricingCache && Date.now() - _pricingCache.ts < PRICING_TTL) return _pricingCache.data;
   const raw = await getPlatformSetting(KEY);
   if (!raw) return DEFAULT_PRICING;
   try {
@@ -260,13 +266,16 @@ export async function getPricing(): Promise<PricingConfig> {
       }
     }
     aplicarPrecios(cfg); // los precios de /admin/planes mandan también en el catálogo de Mi suscripción
+    _pricingCache = { data: cfg, ts: Date.now() };
     return cfg;
   } catch {
+    _pricingCache = { data: DEFAULT_PRICING, ts: Date.now() };
     return DEFAULT_PRICING;
   }
 }
 
 export async function setPricing(cfg: PricingConfig): Promise<void> {
+  _pricingCache = null;
   await setPlatformSetting(KEY, JSON.stringify(normalize(cfg)));
 }
 import { aplicarPrecios } from "@/lib/precios/catalogo";
