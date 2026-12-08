@@ -1184,7 +1184,7 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
  .v2-burger{display:flex}
  .v2-side.mob .v2-app{display:none}
  .v2-crumb{display:none}
- .v2{--v2-th:53px}.v2-top{display:flex}.v2-pie,.v2-tg-f{display:none!important}.v2-hdr{padding-top:10px}
+ .v2{--v2-th:53px}.v2-top{display:flex}.v2-pie,.v2-tg-f,.v2-pierow{display:none!important}.v2-hdr{padding-top:10px}
  .v2-brand{display:flex;align-items:center;gap:8px;min-width:0}
  .v2-brand-a{display:flex;align-items:center;gap:7px;flex:none;text-decoration:none;color:inherit}
  .v2-brand img{width:21px;height:21px;object-fit:contain;flex:none}
