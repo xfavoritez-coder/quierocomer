@@ -21,6 +21,9 @@ const hace = (iso: string) => {
   return new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short", timeZone: "America/Santiago" }).replace(".", "");
 };
 
+/** Última lista que trajo el conteo, por vista: la campana la muestra al instante mientras trae la fresca. */
+const ultima = new Map<string, AvisoUI[]>();
+
 /** Conteo de avisos sin leer por sucursal (selector y campana). Se refresca cada 2 min y al marcar leídos. */
 export function useConteo(ids: string[], activo = true) {
   const key = ids.slice(0, 30).join(",");
@@ -28,7 +31,10 @@ export function useConteo(ids: string[], activo = true) {
   const cargar = useCallback(() => {
     if (!key) return;
     fetch(`/api/panel/notificaciones?ids=${encodeURIComponent(key)}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null)).then((d) => { if (d?.porLocal) setConteo(d.porLocal); }).catch(() => {});
+      .then((r) => (r.ok ? r.json() : null)).then((d) => {
+        if (d?.porLocal) setConteo(d.porLocal);
+        if (Array.isArray(d?.items)) ultima.set(key, d.items as AvisoUI[]);
+      }).catch(() => {});
   }, [key]);
   useEffect(() => {
     if (!activo) return;
@@ -50,19 +56,33 @@ export function useLista(ids: string[], abierto: boolean) {
     if (!abierto || !key) return;
     let vivo = true;
     setErr(false);
-    fetch(`/api/panel/notificaciones?ids=${encodeURIComponent(key)}&lista=1`, { cache: "no-store" })
+    // Lo marcado como leído se manda una sola vez por apertura.
+    let marcado = false;
+    const mostrar = (its: AvisoUI[]) => {
+      setItems(its);
+      if (marcado) return;
+      const porLocal: Record<string, string[]> = {};
+      for (const a of its) if (!a.leido) (porLocal[a.restaurantId] ||= []).push(a.id);
+      if (!Object.keys(porLocal).length) return;
+      marcado = true;
+      fetch("/api/panel/notificaciones", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ porLocal }) })
+        .then(() => window.dispatchEvent(new Event("qc:avisos-leidos"))).catch(() => {});
+    };
+    const previa = ultima.get(key);
+    if (previa) mostrar(previa); else setItems(null);
+    const ctl = new AbortController();
+    const corte = setTimeout(() => ctl.abort(), 25_000);
+    fetch(`/api/panel/notificaciones?ids=${encodeURIComponent(key)}&lista=1`, { cache: "no-store", signal: ctl.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => {
         if (!vivo) return;
         const its = (d.items || []) as AvisoUI[];
-        setItems(its);
-        const porLocal: Record<string, string[]> = {};
-        for (const a of its) if (!a.leido) (porLocal[a.restaurantId] ||= []).push(a.id);
-        if (Object.keys(porLocal).length) {
-          fetch("/api/panel/notificaciones", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ porLocal }) })
-            .then(() => window.dispatchEvent(new Event("qc:avisos-leidos"))).catch(() => {});
-        }
-      }).catch(() => { if (vivo) setErr(true); });
-    return () => { vivo = false; };
+        ultima.set(key, its);
+        // Con la lista previa ya en pantalla, lo nuevo se suma sin perder el resaltado de lo que estaba sin leer.
+        if (previa) { const nuevos = new Set(previa.filter((a) => !a.leido).map((a) => a.id)); mostrar(its.map((a) => (nuevos.has(a.id) ? { ...a, leido: false } : a))); }
+        else mostrar(its);
+      }).catch(() => { if (vivo && !previa) setErr(true); })
+      .finally(() => clearTimeout(corte));
+    return () => { vivo = false; clearTimeout(corte); ctl.abort(); };
   }, [abierto, key]);
   return { items, err };
 }
@@ -126,7 +146,7 @@ export const AVISOS_CSS = `
 .qa-w{position:relative}
 .qa-bell{position:relative;width:34px;height:34px;border-radius:10px;border:0;background:transparent;color:#57534E;display:inline-grid;place-items:center;cursor:pointer;text-decoration:none;flex:none}
 .qa-bell:hover,.qa-bell.on{background:#F3F1EC}.qa-bell svg{width:19px;height:19px}
-.qa-bd{position:absolute;top:-3px;right:-4px;font-style:normal;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#FEAC01;color:#fff;font-size:10.5px;font-weight:800;display:grid;place-items:center;border:2px solid #fff;line-height:1}
+.qa-bd{position:absolute;top:-3px;right:-4px;font-style:normal;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#DC2626;color:#fff;font-size:10.5px;font-weight:800;display:grid;place-items:center;border:2px solid #fff;line-height:1}
 .qa-bd.r{background:#DC2626}
 .qa-pop{position:fixed;z-index:80;top:12px;left:calc(var(--v2-sw,264px) + 10px);width:400px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);display:flex;flex-direction:column;background:#fff;border-radius:18px;box-shadow:0 0 0 1px #ECE8E1,0 24px 60px -18px rgba(41,37,36,.35);overflow:hidden;animation:qaIn .16s ease-out}
 @keyframes qaIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}

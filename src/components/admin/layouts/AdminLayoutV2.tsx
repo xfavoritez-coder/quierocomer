@@ -735,7 +735,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
         </div>
         <div className="v2-wsrow">
           <button className="v2-ws" onClick={() => abreSelector && setLocOpen((o) => !o)} title={col && !mob ? `${tituloVista} · ${subVista || ""}` : abreSelector ? "Cambiar sucursal" : undefined} style={abreSelector ? undefined : { cursor: "default" }} aria-expanded={abreSelector ? locOpen : undefined}>
-            {vista.tipo !== "una" ? <Pila rs={rsVista} card={26} paso={5} /> : <Logo r={selected} size={34} />}
+            {vista.tipo !== "una" ? <Pila rs={rsVista} card={26} paso={5} badge={false} /> : <Logo r={selected} size={34} />}
             <span className="v2-ws-t"><b>{tituloVista}</b>{subVista && <small>{subVista}</small>}</span>
             {abreSelector && <ChevronsUpDown className="ud" />}
           </button>
@@ -1112,8 +1112,8 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-side.col .v2-hdr{padding-top:12px}
 .v2-foot{display:flex;align-items:center;gap:2px}.v2-foot>.v2-me{flex:1;min-width:0}
 .v2-pierow{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:-6px}.v2-pierow .v2-pie{padding-bottom:0}.v2-tg-f{opacity:.75;padding:5px}.v2-tg-f:hover{opacity:1}.v2-side.col .v2-pierow{display:none}.v2-side.col .v2-tg-f{display:none}
-.v2-pie{display:flex;align-items:center;gap:6px;padding:0 8px 6px;font-size:13px;font-weight:600;color:#A39E94!important;text-decoration:none}
-.v2-pie img{width:14px;height:14px;opacity:.85}.v2-gira img{animation:v2gira .6s cubic-bezier(.4,0,.2,1)}@keyframes v2gira{to{transform:rotate(360deg)}}.v2-pie:hover{color:#57534E!important}.v2-side.col .v2-pie{display:none}
+.v2-pie{display:flex;align-items:center;gap:7px;padding:0 8px 6px;font-size:15px;font-weight:600;color:#A39E94!important;text-decoration:none}
+.v2-pie img{width:18px;height:18px;opacity:.9}.v2-gira img{animation:v2gira .6s cubic-bezier(.4,0,.2,1)}@keyframes v2gira{to{transform:rotate(360deg)}}.v2-pie:hover{color:#57534E!important}.v2-side.col .v2-pie{display:none}
 .v2-side.col .v2-pie{justify-content:center;padding:0 0 12px;font-size:0;gap:0}.v2-side.col .v2-pie img{width:18px;height:18px}
 @media(max-width:900px){
  .v2{--v2-sw:0px!important}

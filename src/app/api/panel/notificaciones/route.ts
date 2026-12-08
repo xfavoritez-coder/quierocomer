@@ -4,6 +4,7 @@ import { avisosCache, marcarVistos, vistos, type Aviso } from "@/lib/notificacio
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const idsDe = (s: string | null) => (s || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 30);
 const esEquipo = (req: NextRequest) => (req.cookies.get("panel_id")?.value || "").startsWith("tm_");
@@ -33,8 +34,8 @@ export async function GET(req: NextRequest) {
     porLocal[id] = { n: nuevos.length, urgente: nuevos.some((a) => a.nivel === "urgente") };
     for (const a of av) items.push({ ...a, restaurantId: id, leido: v.has(a.id) });
   });
-  if (req.nextUrl.searchParams.get("lista") !== "1") return NextResponse.json({ porLocal });
-  items.sort((a, b) => b.at.localeCompare(a.at));
+  // La lista va siempre (es liviana): así la campana se abre al instante con lo que trajo el conteo.
+  items.sort((a, b) => String(b.at).localeCompare(String(a.at)));
   return NextResponse.json({ porLocal, items: items.slice(0, 60) });
 }
 

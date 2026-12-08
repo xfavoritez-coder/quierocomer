@@ -214,14 +214,21 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
   return out.sort((a, b) => b.at.localeCompare(a.at));
 }
 
-// Caché corta: el selector y la campana preguntan seguido, y calcular todo cuesta varias consultas.
+// Caché: el selector y la campana preguntan seguido, y calcular todo cuesta varias consultas (en locales con mucho
+// historial, varios segundos). Se guarda 5 min; las consultas simultáneas comparten el mismo cálculo, y si un cálculo
+// pasa de 12 s se responde con lo último que había (o vacío) mientras termina en segundo plano.
 const cache = new Map<string, { t: number; v: Aviso[] }>();
+const enCurso = new Map<string, Promise<Aviso[]>>();
 export async function avisosCache(restaurantId: string): Promise<Aviso[]> {
   const c = cache.get(restaurantId);
-  if (c && Date.now() - c.t < 90_000) return c.v;
-  const v = await avisosDe(restaurantId).catch(() => [] as Aviso[]);
-  cache.set(restaurantId, { t: Date.now(), v });
-  return v;
+  if (c && Date.now() - c.t < 300_000) return c.v;
+  let p = enCurso.get(restaurantId);
+  if (!p) {
+    p = avisosDe(restaurantId).catch(() => [] as Aviso[]).then((v) => { cache.set(restaurantId, { t: Date.now(), v }); return v; })
+      .finally(() => enCurso.delete(restaurantId));
+    enCurso.set(restaurantId, p);
+  }
+  return Promise.race([p, new Promise<Aviso[]>((ok) => setTimeout(() => ok(c?.v || []), 12_000))]);
 }
 
 /** Ids que alguien del local ya vio (últimos 30 días). */
