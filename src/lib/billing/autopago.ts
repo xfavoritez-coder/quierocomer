@@ -51,6 +51,16 @@ export async function inscripciones(restaurantIds?: string[]): Promise<Map<strin
 export const esAntiguo = (r: { flowSubscriptionId: string | null; flowCustomerId: string | null }) => !!(r.flowSubscriptionId || r.flowCustomerId);
 
 /**
+ * ¿Puede inscribirse en este pago automático? Solo se excluye a quien tiene la suscripción automática de Flow
+ * (flowSubscriptionId: Flow le cobra solo). Quien tiene solo una tarjeta antigua (flowCustomerId sin suscripción)
+ * sí puede: al registrar su tarjeta aquí, la antigua se desliga (ver autopago/return) para que el cobro antiguo
+ * del cron diario no le cobre también. El cron de este sistema sigue usando esAntiguo: mientras la tarjeta antigua
+ * siga ligada, no le cobra (nunca dos cobros).
+ */
+export const tieneSuscripcionFlow = (r: { flowSubscriptionId: string | null }) => !!r.flowSubscriptionId;
+export const AP_DESLIGA = "autopago_desliga_tarjeta_antigua";
+
+/**
  * Aplica un cobro automático pagado (status 2 en Flow). Idempotente por token.
  * El local queda al día 30 días más desde el fin de su período (o desde hoy si ya venció).
  */

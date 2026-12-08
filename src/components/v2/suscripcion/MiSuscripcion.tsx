@@ -244,7 +244,7 @@ function UnaSucursal() {
           <span className={`q-st-apic${auto ? " on" : ""}`}><RefreshCw /></span>
           <div className="q-st-apt"><b>Pago automático</b>
             <small>{auto ? (apNuevo && ap?.tarjeta ? `Activado con ${ap.tarjeta}` : "Activado · se cobra solo cada mes con tu tarjeta")
-              : ap?.estado === "antiguo" ? "Desactivado · para activarlo escríbenos y lo dejamos listo."
+              : ap?.estado === "antiguo" ? "Lo maneja el sistema anterior · para cambiarlo escríbenos."
               : "Desactivado · se cobra solo con tu tarjeta cada mes, por el total de tu plan."}</small></div>
           <div className="q-st-apx">
             {auto ? <button type="button" className="q-st-sw on" role="switch" aria-checked="true" aria-label="Desactivar pago automático" onClick={() => setDesactivar(true)} />

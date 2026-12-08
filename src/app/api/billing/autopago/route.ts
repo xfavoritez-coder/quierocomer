@@ -3,7 +3,7 @@ import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { flowPost } from "@/lib/billing/flow";
 import { getRestaurantSubscriptions } from "@/lib/billing/subscription-helpers";
-import { AP_OFF, esAntiguo, inscripciones } from "@/lib/billing/autopago";
+import { AP_OFF, inscripciones, tieneSuscripcionFlow } from "@/lib/billing/autopago";
 
 /**
  * Pago automático para planes por módulos (ver src/lib/billing/autopago.ts).
@@ -31,7 +31,7 @@ async function local(req: NextRequest, restaurantId: string | null | undefined) 
 export async function GET(req: NextRequest) {
   const l = await local(req, req.nextUrl.searchParams.get("restaurantId"));
   if (!l) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-  if (esAntiguo(l.r)) return NextResponse.json({ estado: "antiguo", tarjeta: null, puede: false });
+  if (tieneSuscripcionFlow(l.r)) return NextResponse.json({ estado: "antiguo", tarjeta: null, puede: false });
   const ins = (await inscripciones([l.r.id])).get(l.r.id);
   const items = await getRestaurantSubscriptions(l.r.id);
   return NextResponse.json({ estado: ins ? "activo" : "inactivo", tarjeta: ins?.tarjeta || null, puede: !l.r.billingExempt && items.length > 0 });
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   const l = await local(req, body?.restaurantId);
   if (!l || l.owner.status !== "ACTIVE") return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   const { owner, r } = l;
-  if (esAntiguo(r)) return NextResponse.json({ error: "Este local ya tiene pago automático con el sistema anterior." }, { status: 400 });
+  if (tieneSuscripcionFlow(r)) return NextResponse.json({ error: "Este local ya tiene pago automático con el sistema anterior." }, { status: 400 });
   if (r.billingExempt) return NextResponse.json({ error: "Este local no paga suscripción." }, { status: 400 });
   if (!(await getRestaurantSubscriptions(r.id)).length) return NextResponse.json({ error: "Elige tu plan primero." }, { status: 400 });
 
