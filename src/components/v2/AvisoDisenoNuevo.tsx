@@ -45,7 +45,9 @@ export default function AvisoDisenoNuevo({ basePath = "/panel" }: { basePath?: s
     let vivo = true;
     let t: ReturnType<typeof setTimeout> | undefined;
     // Pequeña pausa para que se alcance a ver Inicio debajo (como el prototipo).
-    const abrir = () => { t = setTimeout(() => { if (vivo) setVer(true); }, 450); };
+    // Dueño (dic 2026): en vez del modal «Bienvenido a tu nuevo panel» se abre directo la portada del
+    // recorrido (el ecosistema conectado, ver Recorrido.tsx). Se marca visto al abrirla, para no repetirla.
+    const abrir = () => { t = setTimeout(() => { if (vivo) cerrarRef.current(true, true); }, 450); };
     fetch("/api/panel/aviso-diseno", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { mostrar?: boolean; persona?: string | null } | null) => {
@@ -62,6 +64,7 @@ export default function AvisoDisenoNuevo({ basePath = "/panel" }: { basePath?: s
     return () => { vivo = false; if (t) clearTimeout(t); };
   }, []);
 
+  const cerrarRef = useRef<(irAInicio: boolean | string, recorrido?: boolean) => void>(() => {});
   const cerrar = useCallback((irAInicio: boolean | string, recorrido = false) => {
     setVer(false);
     if (!forzado.current) {
@@ -72,6 +75,7 @@ export default function AvisoDisenoNuevo({ basePath = "/panel" }: { basePath?: s
     // Como el prototipo (weltour): primero Inicio y medio segundo después arranca el recorrido.
     if (recorrido) setTimeout(abrirRecorrido, 500);
   }, [router, basePath]);
+  cerrarRef.current = cerrar;
 
   useEffect(() => {
     if (!ver) return;
