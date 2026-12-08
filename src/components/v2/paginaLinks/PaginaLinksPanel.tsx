@@ -10,6 +10,7 @@ import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { Btn, Field, Girando, Panel, Pill, Switch, Toast, V2Styles } from "@/components/v2/ui";
 import { useParams } from "@/components/v2/reportes/Reportes";
 import PaginaLinksVista from "@/components/paginaLinks/PaginaLinksVista";
+import SubirFoto from "@/components/SubirFoto";
 import { ICONOS_PROPIOS, NOMBRE_BASE, botonesDe, limpiarUrl, type ConfigLinks, type Disponibles, type Horas, type IconoPropio, type LinkItem, type TipoBase } from "@/lib/paginaLinks/tipos";
 
 const BASE = "https://quierocomer.com";
@@ -92,6 +93,20 @@ export default function PaginaLinksPanel() {
       {pestana === "links" ? (
         <div className="q-pl-grid">
           <div className="q-pl-ed">
+            <section className="q-pl-card">
+              <h2>Portada</h2>
+              <p className="q-pl-sub">Una foto de tu local o tus platos arriba de la página. Se difumina hacia abajo. Mejor horizontal.</p>
+              {cfg.portada && (
+                <div className="q-pl-cov">
+                  <img src={cfg.portada} alt="Portada" />
+                  <button type="button" className="q-pl-covx" onClick={() => set({ portada: undefined })}><Trash2 />Quitar</button>
+                </div>
+              )}
+              <div className={`q-pl-up${cfg.portada ? " sm" : ""}`}>
+                <SubirFoto key={cfg.portada || "nueva"} folder="portadas" label={cfg.portada ? "Cambiar foto" : "Subir portada"} height={cfg.portada ? "48px" : "120px"} onUpload={(url: string) => set({ portada: url })} />
+              </div>
+            </section>
+
             <Botones cfg={cfg} d={d.disponibles} set={set} abrir={(id) => setSp(id ? { editar: id } : { agregar: "1" })} />
 
             <section className="q-pl-card">
@@ -116,7 +131,7 @@ export default function PaginaLinksPanel() {
           <aside className="q-pl-prev">
             <div className="q-pl-prevh">Así se ve</div>
             <div className="q-pl-phone">
-              <PaginaLinksVista previa nombre={d.local.nombre} logoUrl={d.local.logoUrl} frase={cfg.frase} botones={botonesDe(cfg, d.disponibles)} redes={cfg.redes}
+              <PaginaLinksVista previa nombre={d.local.nombre} logoUrl={d.local.logoUrl} frase={cfg.frase} portada={cfg.portada} botones={botonesDe(cfg, d.disponibles)} redes={cfg.redes}
                 horas={d.local.horas} mostrarHorario={cfg.horario} oscuro={d.local.oscuro} acento={d.local.acento} />
             </div>
           </aside>
@@ -171,8 +186,8 @@ function Botones({ cfg, d, set, abrir }: { cfg: ConfigLinks; d: Disponibles; set
               <span className="q-pl-ico"><Ico /></span>
               <span className="q-pl-tx">
                 {l.tipo === "propio" ? <b>{l.titulo}</b>
-                  : <input className="q-pl-tit" value={l.titulo ?? ""} placeholder={base?.titulo || nombre} disabled={falta} aria-label={`Texto del botón ${nombre}`}
-                      onChange={(e) => cambiar(l.id, { titulo: e.target.value || undefined })} />}
+                  : <input className="q-pl-tit" value={l.titulo ?? base?.titulo ?? nombre} disabled={falta} aria-label={`Texto del botón ${nombre}`}
+                      onChange={(e) => { const v = e.target.value; cambiar(l.id, { titulo: !v.trim() || v === base?.titulo ? undefined : v }); }} />}
                 <small>{l.tipo === "propio" ? (l.url || "").replace(/^https?:\/\//, "").replace(/\/$/, "") : falta ? <>{nombre} · <Pill>No lo tienes activo</Pill> {DONDE_ACTIVAR[l.tipo as TipoBase]}</> : nombre}</small>
               </span>
               <span className="q-pl-acc">
@@ -284,6 +299,15 @@ function PlStyles() {
     .q-pl-cardh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
     .q-in{width:100%;padding:10px 12px;border-radius:10px;border:0;box-shadow:inset 0 0 0 1px var(--pline);font:inherit;color:var(--ink);background:#fff;outline:none}
     .q-in:focus{box-shadow:inset 0 0 0 2px var(--amber)}
+    .q-pl-cov{position:relative;border-radius:12px;overflow:hidden;height:150px}
+    .q-pl-cov img{width:100%;height:100%;object-fit:cover;display:block}
+    .q-pl-covx{position:absolute;right:10px;bottom:10px;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:9px;background:rgba(255,255,255,.94)!important;box-shadow:0 4px 12px -4px rgba(87,83,78,.4);color:#B91C1C;font-weight:600;font-size:13px}
+    .q-pl-covx svg{width:14px;height:14px}
+    .q-pl-up{margin-top:10px}
+    .q-pl-up>div>div:not(:first-child){border:1.5px dashed #F3D58A!important;background:var(--amber-tint2)!important}
+    .q-pl-up span{color:var(--amber-ink)!important;font-weight:600;font-size:13px!important}
+    .q-pl-up.sm>div>div>div>div:first-child{display:none}
+    .q-pl-up img{display:none!important}
     .q-pl-redes{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
     .q-pl-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
     .q-pl-it{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);background:#fff}

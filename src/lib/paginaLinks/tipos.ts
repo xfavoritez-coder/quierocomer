@@ -12,6 +12,8 @@ export type ConfigLinks = {
   links: LinkItem[];
   redes: Redes;
   frase?: string;
+  /** Foto de portada arriba de la página (se difumina hacia abajo). */
+  portada?: string;
   /** Mostrar «Abierto ahora» con el horario de hoy (se toca para ver todos). */
   horario: boolean;
   /** Qué abren los QR que ya están impresos (quierocomer.com/qr/<slug>). Sin valor: como siempre. */
@@ -58,6 +60,7 @@ export function normalizar(c: Partial<ConfigLinks> | null | undefined, redesPorD
     links,
     redes: { instagram: s(r.instagram), tiktok: s(r.tiktok), facebook: s(r.facebook), whatsapp: s(r.whatsapp), maps: s(r.maps) },
     frase: s(c.frase).slice(0, 120) || undefined,
+    ...(typeof c.portada === "string" && /^https:\/\//i.test(c.portada) ? { portada: c.portada.slice(0, 500) } : {}),
     horario: c.horario !== false,
     ...(c.qrImpreso === "links" || c.qrImpreso === "carta" ? { qrImpreso: c.qrImpreso } : {}),
   };

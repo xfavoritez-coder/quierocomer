@@ -20,14 +20,22 @@ function IcoRed({ k }: { k: string }) {
   return <MapPin />;
 }
 
+/** Texto legible sobre el color de acento: oscuro sobre colores claros (ámbar), blanco sobre oscuros (verde, azul). */
+function textoSobre(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec((hex || "").trim());
+  if (!m) return "#2B2118";
+  const n = parseInt(m[1], 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { const x = v / 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; });
+  return .2126 * c[0] + .7152 * c[1] + .0722 * c[2] > .4 ? "#2B2118" : "#fff";
+}
+
 export type VistaProps = {
-  nombre: string; logoUrl: string | null; frase?: string; botones: Boton[]; redes: Redes; horas: Horas | null; mostrarHorario: boolean;
+  nombre: string; logoUrl: string | null; frase?: string; portada?: string; botones: Boton[]; redes: Redes; horas: Horas | null; mostrarHorario: boolean;
   oscuro: boolean; acento: string; previa?: boolean;
   /** Para contar los clics más adelante (estadísticas). */
   onClic?: (id: string) => void;
 };
 
-export default function PaginaLinksVista({ nombre, logoUrl, frase, botones, redes, horas, mostrarHorario, oscuro, acento, previa, onClic }: VistaProps) {
+export default function PaginaLinksVista({ nombre, logoUrl, frase, portada, botones, redes, horas, mostrarHorario, oscuro, acento, previa, onClic }: VistaProps) {
   const [verHoras, setVerHoras] = useState(false);
   // El estado de hoy se calcula en el navegador (hora de Chile), para no dejarlo fijo en la caché.
   const [hoy, setHoy] = useState<{ abierto: boolean; txt: string } | null>(null);
@@ -37,8 +45,9 @@ export default function PaginaLinksVista({ nombre, logoUrl, frase, botones, rede
   const rs = urlsRedes(redes);
   const orden = [1, 2, 3, 4, 5, 6, 0]; // lunes a domingo
   return (
-    <main className={`pl${oscuro ? " pl-d" : ""}${previa ? " pl-prev" : ""}`} style={{ ["--ac" as string]: acento }}>
+    <main className={`pl${oscuro ? " pl-d" : ""}${previa ? " pl-prev" : ""}${portada ? " pl-cv" : ""}`} style={{ ["--ac" as string]: acento, ["--act" as string]: textoSobre(acento) }}>
       <div className="pl-glow" aria-hidden />
+      {portada && <div className="pl-cov" aria-hidden><img src={portada} alt="" /></div>}
       <div className="pl-in">
         {logoUrl ? <img className="pl-logo" src={logoUrl} alt={nombre} /> : <div className="pl-logo pl-ini">{iniciales}</div>}
         <h1>{nombre}</h1>
@@ -83,6 +92,12 @@ const CSS = `
 .pl{--tx:#3F3A36;--tx2:#78716C;--bt:#fff;--btl:rgba(68,64,60,.1);min-height:100svh;background:#F9F7F4;color:var(--tx);font-family:Inter,system-ui,-apple-system,sans-serif;position:relative;overflow:hidden;display:flex;justify-content:center}
 .pl-d{--tx:#fff;--tx2:rgba(255,255,255,.68);--bt:rgba(255,255,255,.07);--btl:rgba(255,255,255,.12);background:linear-gradient(165deg,#1d1a17 0%,#24201c 55%,#171513 100%)}
 .pl-prev{min-height:100%}
+.pl-cov{position:absolute;left:0;right:0;top:0;height:250px;overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,#000 35%,transparent);mask-image:linear-gradient(to bottom,#000 35%,transparent)}
+.pl-cov img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.04)}
+.pl-cv .pl-in{padding-top:150px}.pl-prev.pl-cv .pl-in{padding-top:130px}
+.pl-prev .pl-cov{height:220px}
+.pl-cv .pl-logo{box-shadow:0 0 0 4px var(--bg0,#F9F7F4),0 12px 30px -12px rgba(0,0,0,.45)}
+.pl-d.pl-cv .pl-logo{box-shadow:0 0 0 4px #1d1a17,0 12px 30px -12px rgba(0,0,0,.6)}
 .pl-glow{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 85% 0%,color-mix(in srgb,var(--ac) 22%,transparent) 0%,transparent 50%),radial-gradient(ellipse at 0% 100%,color-mix(in srgb,var(--ac) 12%,transparent) 0%,transparent 45%)}
 .pl-in{position:relative;width:100%;max-width:440px;padding:44px 20px 40px;display:flex;flex-direction:column;align-items:center;text-align:center}
 .pl-prev .pl-in{padding:34px 16px 28px}
@@ -101,9 +116,9 @@ const CSS = `
 .pl-bts{width:100%;display:flex;flex-direction:column;gap:10px;margin-top:24px}
 .pl-bt{display:flex;align-items:center;gap:13px;text-align:left;text-decoration:none;color:var(--tx);background:var(--bt);box-shadow:inset 0 0 0 1px var(--btl);border-radius:18px;padding:14px 16px;min-height:64px;transition:transform .15s}
 .pl-bt:hover{transform:translateY(-1px)}
-.pl-bt.pr{background:var(--ac);color:#2B2118;box-shadow:0 10px 24px -12px color-mix(in srgb,var(--ac) 80%,transparent)}
+.pl-bt.pr{background:var(--ac);color:var(--act,#2B2118);box-shadow:0 10px 24px -12px color-mix(in srgb,var(--ac) 80%,transparent)}
 .pl-bi{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--ac)}
-.pl-bt.pr .pl-bi{background:rgba(255,255,255,.4);color:#2B2118}
+.pl-bt.pr .pl-bi{background:rgba(255,255,255,.28);color:var(--act,#2B2118)}.pl-bt.pr small{color:var(--act,#2B2118);opacity:.8}
 .pl-bi svg{width:19px;height:19px}
 .pl-bx{flex:1;min-width:0}.pl-bx b{display:block;font-size:15.5px;font-weight:700;line-height:1.25}.pl-bx small{display:block;font-size:12.5px;opacity:.75;margin-top:2px}
 .pl-ar{width:18px;height:18px;opacity:.45;flex:none}
