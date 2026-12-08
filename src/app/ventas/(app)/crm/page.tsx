@@ -32,7 +32,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   const pagina = Math.max(1, parseInt(one(sp.p)) || 1);
 
   const base: Prisma.LeadWhereInput = {
-    NOT: { captureSource: "example" },
+    OR: [{ captureSource: null }, { captureSource: { not: "example" } }],
     ...(origen === "web" ? { sellerId: null } : origen === "terreno" ? { sellerId: { not: null } } : {}),
     ...(q ? { OR: ["localName", "ownerName", "email", "whatsapp", "commune", "city", "generatedSlug"].map((f) => ({ [f]: { contains: q, mode: "insensitive" } })) } : {}),
   };
