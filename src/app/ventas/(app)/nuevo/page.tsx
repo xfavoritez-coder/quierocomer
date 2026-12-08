@@ -116,7 +116,7 @@ export default function VentasNuevoPage() {
                 <div key={p.preview} style={{ position: "relative" }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={p.preview} alt={`Foto ${i + 1}`} style={{ width: 84, height: 84, objectFit: "cover", borderRadius: 10, border: "1px solid var(--line)" }} />
-                  <button type="button" aria-label="Quitar foto" onClick={() => setPhotos(photos.filter((_, j) => j !== i))} style={{ position: "absolute", top: -6, right: -6, width: 22, height: 22, borderRadius: "50%", border: "none", background: "#111", color: "#fff", cursor: "pointer", fontSize: 12 }}>✕</button>
+                  <button type="button" aria-label="Quitar foto" onClick={() => setPhotos(photos.filter((_, j) => j !== i))} style={{ position: "absolute", top: -6, right: -6, width: 22, height: 22, borderRadius: "50%", border: "none", background: "#57534E", color: "#fff", cursor: "pointer", fontSize: 12 }}>✕</button>
                 </div>
               ))}
             </div>

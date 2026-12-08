@@ -76,7 +76,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
           <h1>CRM</h1>
           <p>Todos los locales que se han registrado en QuieroComer: web y terreno. <span className="ventas-mono">{cuenta(null)}</span> en total.</p>
         </div>
-        <Link href="/ventas/nuevo" className="ventas-btn" style={{ background: "#FEAC01", color: "#3B2400" }}>+ Nuevo local</Link>
+        <Link href="/ventas/nuevo" className="ventas-btn">+ Nuevo local</Link>
       </div>
 
       <nav className="crm-tabs" aria-label="Estados">
@@ -102,7 +102,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
           <option value="">Última actividad</option>
           <option value="registro">Fecha de registro</option>
         </select>
-        <button className="ventas-btn" style={{ background: "#FEAC01", color: "#3B2400" }}>Buscar</button>
+        <button className="ventas-btn">Buscar</button>
         {(q || origen || estado || orden === "registro") && <Link href={href({ q: null, origen: null, estado: null, orden: null, p: null })} className="ventas-btn ghost">Limpiar</Link>}
       </form>
 

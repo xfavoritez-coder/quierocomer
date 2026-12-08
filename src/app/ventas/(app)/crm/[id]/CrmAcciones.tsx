@@ -48,7 +48,7 @@ export default function CrmAcciones({ id, estado, seguimiento }: { id: string; e
         <h2>Próximo seguimiento</h2>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <input className="ventas-input" type="datetime-local" value={fecha} onChange={(e) => setFecha(e.target.value)} style={{ flex: "1 1 200px", width: "auto", color: "var(--ink)" }} aria-label="Fecha de seguimiento" />
-          <button type="button" className="ventas-btn" style={{ background: "#FEAC01", color: "#3B2400" }} disabled={!!busy || !fecha || fecha === aInput(seguimiento)} onClick={() => guardar({ crmFollowUpAt: new Date(fecha).toISOString() }, "fecha")}>{busy === "fecha" ? "Guardando…" : "Agendar"}</button>
+          <button type="button" className="ventas-btn" disabled={!!busy || !fecha || fecha === aInput(seguimiento)} onClick={() => guardar({ crmFollowUpAt: new Date(fecha).toISOString() }, "fecha")}>{busy === "fecha" ? "Guardando…" : "Agendar"}</button>
           {seguimiento && <button type="button" className="ventas-btn ghost" disabled={!!busy} onClick={() => { setFecha(""); guardar({ crmFollowUpAt: null }, "fecha"); }}>Quitar</button>}
         </div>
       </div>
@@ -57,7 +57,7 @@ export default function CrmAcciones({ id, estado, seguimiento }: { id: string; e
         <h2>Nueva nota</h2>
         <textarea className="ventas-input" rows={3} maxLength={2000} value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Qué conversaron, qué le interesa, cuándo volver a llamar…" style={{ resize: "vertical", color: "var(--ink)" }} />
         <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
-          <button className="ventas-btn" style={{ background: "#FEAC01", color: "#3B2400" }} disabled={!!busy || !nota.trim()}>{busy === "nota" ? "Guardando…" : "Guardar nota"}</button>
+          <button className="ventas-btn" disabled={!!busy || !nota.trim()}>{busy === "nota" ? "Guardando…" : "Guardar nota"}</button>
         </div>
       </form>
       {error && <p style={{ color: "#DC2626", fontSize: 14, margin: 0 }}>{error}</p>}

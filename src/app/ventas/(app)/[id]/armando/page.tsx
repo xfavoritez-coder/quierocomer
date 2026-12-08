@@ -92,7 +92,7 @@ export default function ArmandoPage({ params }: { params: Promise<{ id: string }
             <motion.div key="dots" style={{ display: "flex", gap: 10 }}>
               {[0, 1, 2].map((i) => (
                 <motion.span key={i} animate={reduce ? {} : { scale: [0.8, 1.15, 0.8], opacity: [0.5, 1, 0.5] }} transition={{ repeat: Infinity, duration: 1.1, delay: i * 0.15 }}
-                  style={{ width: 13, height: 13, borderRadius: "50%", background: i === 1 ? "var(--amber)" : "#F4C77E", display: "inline-block" }} />
+                  style={{ width: 13, height: 13, borderRadius: "50%", background: i === 1 ? "var(--amber)" : "#FFD36B", display: "inline-block" }} />
               ))}
             </motion.div>
           )}
