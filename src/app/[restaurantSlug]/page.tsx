@@ -506,6 +506,13 @@ export default async function CommuneOrNotFoundPage({ params }: Props) {
     if (activeFeatures === 0 && !conPaginaLinks) {
       redirect(`/qr/${restaurantSlug}`)
     }
+    // Dueño (dic 2026): si la página de links tiene un solo botón, se va directo a ese link (no tiene sentido
+    // mostrar una página con un único botón). No aplica si el menú está en pausa ni a las cuentas demo.
+    if (!isPaused && !rest.isDemo) {
+      const [cfgUno, dispUno] = await Promise.all([leerConfigLinks(rest as any), disponiblesDe(rest as any)])
+      const unicos = botonesDe(cfgUno, dispUno)
+      if (unicos.length === 1) redirect(unicos[0].url)
+    }
     const leadData = await prisma.lead.findFirst({
       where: { generatedSlug: restaurantSlug },
       select: { panelVisitedAt: true, sellerId: true },
