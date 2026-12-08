@@ -562,7 +562,7 @@ export default function InicioV2() {
         {conVentas && sinVentasHoy && !cargando && <span className="q-per-n">Aún no hay ventas hoy · <button type="button" onClick={() => setPeriodo("ayer")}>Ver ayer</button></span>}
       </div>
       {conVentas ? <>
-      {(bWsp || bCarta) && <div className="q-blh q-blh0"><span className="q-bli"><DollarSign /></span><h2>Tus ventas</h2><small>{pCorto} · punto de venta y tienda online</small><a href={`/panel/analytics${P.rep ? `?periodo=${P.rep}` : ""}`}>Ver reporte <ArrowRight /></a></div>}
+      <div className="q-blh q-blh0"><span className="q-bli"><DollarSign /></span><h2>Tus ventas</h2><small>{pCorto} · punto de venta y tienda online</small><a href={repUrl("resumen")}>Ver reporte <ArrowRight /></a></div>
       <div className={cargando ? "q-dim" : undefined}>
       <Kpis items={[
         { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} cmp={ant ? fmt(ant.productSales) : undefined} sd={P.pas} />, c: "#16a34a" },
