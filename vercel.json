@@ -83,6 +83,10 @@
     {
       "path": "/api/cron/pruebas",
       "schedule": "7 * * * *"
+    },
+    {
+      "path": "/api/cron/pagos-pendientes",
+      "schedule": "*/10 * * * *"
     }
   ]
 }

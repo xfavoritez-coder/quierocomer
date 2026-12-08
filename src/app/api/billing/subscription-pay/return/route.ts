@@ -1,17 +1,38 @@
 import { NextRequest } from "next/server";
-import { redirect } from "next/navigation";
+import { confirmarPagoPlan } from "@/lib/billing/confirmarPlan";
 
 /**
- * GET /api/billing/subscription-pay/return
+ * GET|POST /api/billing/subscription-pay/return
  * Flow redirects here after the user completes payment.
- * The confirm webhook handles the actual activation.
- * We just redirect to the subscription page with a success param.
+ * The confirm webhook handles the actual activation. Para los pagos de plan (/api/billing/plan/pagar) además se
+ * confirma aquí mismo (dic 2026): si el aviso de Flow falla, el pago igual queda registrado al volver el cliente.
+ * Si Flow dice que no está pagado, se vuelve sin «upgraded=ok» (antes decía ok aunque el pago no se hiciera).
  */
-export async function GET(req: NextRequest) {
+async function tokenDe(req: NextRequest): Promise<string | null> {
+  const q = req.nextUrl.searchParams.get("token");
+  if (q) return q;
+  if (req.method !== "POST") return null;
+  try { const f = await req.formData(); const t = f.get("token"); return typeof t === "string" ? t : null; } catch { return null; }
+}
+
+async function volver(req: NextRequest) {
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";
+  const token = await tokenDe(req);
+  if (token) {
+    try {
+      const r = await confirmarPagoPlan(token);
+      if (!r.ok && r.estado === "no_pagado") return Response.redirect(`${baseUrl}/panel/suscripcion?pago=error`, 303);
+    } catch (e) {
+      console.error("[subscription-pay/return] confirmar", e);
+    }
+  }
   return Response.redirect(`${baseUrl}/panel/suscripcion?upgraded=ok`, 303);
 }
 
+export async function GET(req: NextRequest) {
+  return volver(req);
+}
+
 export async function POST(req: NextRequest) {
-  return GET(req);
+  return volver(req);
 }
