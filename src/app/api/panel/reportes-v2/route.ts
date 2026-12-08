@@ -76,7 +76,8 @@ function agregar(vs: Venta[], from: string, to: string, catalogoGrupos?: Map<str
   const porDia = new Map(dias(from, to).map((d) => [d, { ymd: d, ventas: 0, pedidos: 0, propinas: 0 }]));
   const pagos = new Map<string, { label: string; monto: number; pedidos: number }>();
   const canales = new Map<Canal, { key: Canal; label: string; ventas: number; pedidos: number }>();
-  const platos = new Map<string, { name: string; qty: number; venta: number }>();
+  // Por plato también lo vendido en cada canal (Reportes › Platos, dueño dic 2026): { canal: [cantidad, venta] }.
+  const platos = new Map<string, { name: string; qty: number; venta: number; canales: Partial<Record<Canal, [number, number]>> }>();
   const modificadores = new Map<string, { name: string; grupo: string; qty: number }>();
   const horas = Array.from({ length: 24 }, (_, h) => ({ hora: h, ventas: 0, pedidos: 0, mesas: 0, ventaMesa: 0 }));
   // Por mesa (etiqueta del POS: «Mesa 4», «Terraza 2»…), tamaño del grupo y duración.
@@ -94,7 +95,8 @@ function agregar(vs: Venta[], from: string, to: string, catalogoGrupos?: Map<str
     const c = canales.get(v.canal) || { key: v.canal, label: CANALES.find((x) => x[0] === v.canal)![1], ventas: 0, pedidos: 0 }; c.ventas += v.neto; c.pedidos++; canales.set(v.canal, c);
     horas[v.hora].ventas += v.neto; horas[v.hora].pedidos++;
     for (const it of v.items) {
-      const x = platos.get(it.name) || { name: it.name, qty: 0, venta: 0 }; x.qty += it.qty; x.venta += it.rev; platos.set(it.name, x);
+      const x = platos.get(it.name) || { name: it.name, qty: 0, venta: 0, canales: {} }; x.qty += it.qty; x.venta += it.rev; platos.set(it.name, x);
+      const pc = x.canales[v.canal] || (x.canales[v.canal] = [0, 0]); pc[0] += it.qty; pc[1] += it.rev;
       for (const op of it.opciones) { const k = op.g + "\u0000" + op.v; const m = modificadores.get(k) || { name: op.v, grupo: op.g, qty: 0 }; m.qty += it.qty; modificadores.set(k, m); }
     }
     if (v.mesa) {

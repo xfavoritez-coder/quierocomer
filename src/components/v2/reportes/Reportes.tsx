@@ -411,6 +411,7 @@ function DetalleDias({ c, a, b }: { c: Ctx; a: Agg; b: Agg | null }) {
 }
 
 // ── Platos ──────────────────────────────────────────────────────────────
+const CANALES_UI = CANALES.filter((x): x is [Canal, string] => x[0] !== "todos");
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 function PlatosTab({ c }: { c: Ctx }) {
   const { data, error } = useReporte(c);
@@ -421,10 +422,16 @@ function PlatosTab({ c }: { c: Ctx }) {
   const vistas = new Map((menu.data?.vistas || []).map((v) => [norm(v.name), v.vistas]));
   // El número del ranking es siempre el lugar por venta; ordenar la tabla no lo cambia.
   const base = a.platos.map((p) => ({ ...p, vistas: vistas.get(norm(p.name)) ?? null })).sort((x, y) => y.venta - x.venta).map((p, i) => ({ ...p, rk: i + 1 }));
-  const o = ordenTabla(c, base, {
-    plato: { v: (p) => p.name, txt: true }, vendidos: { v: (p) => p.qty }, venta: { v: (p) => p.venta }, margen: { v: () => null },
-    vistas: { v: (p) => p.vistas }, sepiden: { v: (p) => (p.vistas ? p.qty / p.vistas : null) },
-  }, "venta");
+  // Venta de cada plato por canal (Mesa, Tienda online, Retiro…): una columna por canal con venta en el período.
+  // Con el filtro de canal puesto no se repite (ya es un solo canal).
+  const chs = c.canal ? [] : CANALES_UI.filter(([k]) => a.platos.some((p) => p.canales?.[k]?.[1]));
+  type Fila = (typeof base)[number];
+  const cols: Record<string, { v: (p: Fila) => string | number | null; txt?: boolean }> = {
+    plato: { v: (p) => p.name, txt: true }, vendidos: { v: (p) => p.qty }, venta: { v: (p) => p.venta },
+    vistas: { v: (p) => p.vistas }, conversion: { v: (p) => (p.vistas ? p.qty / p.vistas : null) },
+  };
+  for (const [k] of chs) cols["c-" + k] = { v: (p) => p.canales?.[k]?.[1] ?? null };
+  const o = ordenTabla(c, base, cols, "venta");
   const filas = o.filas;
   const vendidos = a.platos.reduce((s, p) => s + p.qty, 0);
   const vendidosB = b ? b.platos.reduce((s, p) => s + p.qty, 0) : null;
@@ -443,15 +450,16 @@ function PlatosTab({ c }: { c: Ctx }) {
     <Caja t="Ranking de platos" className="q-rp-tw" extra={<span className="q-rp-sw">Desliza →</span>}>
       {!filas.length ? <SinDatos t="Sin platos vendidos en este período" txt="Los platos salen de las líneas de cada pedido del punto de venta y de la tienda online." /> : (<>
         <div className="q-rp-sc"><table className="q-rp-t">
-          <thead><tr>{o.th("plato", "Plato", "fx")}{o.th("vendidos", "Vendidos")}{o.th("venta", "Venta")}{o.th("margen", "Margen")}{o.th("vistas", "Vistas en el menú")}{o.th("sepiden", "Se piden")}</tr></thead>
+          <thead><tr>{o.th("plato", "Plato", "fx")}{o.th("vendidos", "Vendidos")}{o.th("venta", "Venta total")}{chs.map(([k, l]) => o.th("c-" + k, l))}{o.th("vistas", "Vistas en el menú")}{o.th("conversion", "Conversión")}</tr></thead>
           <tbody>{filas.slice(0, 100).map((p) => (
             <tr key={p.name}><td className="fx"><span className="q-rp-rk">{p.rk}</span><b>{p.name}</b></td><td>{num(Math.round(p.qty * 10) / 10)}</td><td>{fmt(p.venta)}</td>
-              <td><span className="q-rp-mg">—</span></td><td>{p.vistas == null ? "—" : num(p.vistas)}</td><td>{p.vistas ? `${Math.min(100, Math.round((p.qty / p.vistas) * 100))}%` : "—"}</td></tr>
+              {chs.map(([k]) => { const x = p.canales?.[k]; return <td key={k}>{x && x[1] ? <>{fmt(x[1])}<small className="q-rp-cq">{num(Math.round(x[0] * 10) / 10)} un.</small></> : <span className="q-rp-mg">—</span>}</td>; })}
+              <td>{p.vistas == null ? "—" : num(p.vistas)}</td><td>{p.vistas ? `${Math.min(100, Math.round((p.qty / p.vistas) * 100))}%` : "—"}</td></tr>
           ))}</tbody>
         </table></div>
       </>)}
     </Caja>
-    <p className="q-rp-nota">El margen aparece cuando cada plato tenga su receta con costo en <b>Bodega</b>. «Se piden» = de cada 100 que lo abren en el menú digital, cuántos se venden.{filas.length > 100 ? ` Se muestran los 100 primeros de ${filas.length}.` : ""}</p>
+    <p className="q-rp-nota">Haz clic en el título de cualquier columna para ordenar de mayor a menor o al revés. <b>Conversión</b> = de cada 100 personas que abren el plato en el menú digital, cuántas lo piden. El margen aparece cuando cada plato tenga su receta con costo en <b>Bodega</b>.{filas.length > 100 ? ` Se muestran los 100 primeros de ${filas.length}.` : ""}</p>
     {(() => {
       const mods = a.modificadores || [];
       const f = norm(fMod);
@@ -568,6 +576,7 @@ export function RpStyles() {
     .q-rp-t tr.tot td{background:#FAF9F7;font-weight:700;border-top:1px solid var(--line)}
     .q-rp-rk{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#F5F3EF;color:var(--ink3);font-size:11.5px;font-weight:700;margin-right:10px}
     .q-rp-mg{display:inline-block;padding:2px 9px;border-radius:999px;background:#F5F5F4;color:var(--mute);font-weight:600;font-size:12px}
+    .q-rp-cq{display:block;font-size:11.5px;color:var(--ink3);font-weight:500}
     .q-rp-sw{display:none;font-size:12px;color:var(--mute)}
     .q-rp-nota{font-size:12.5px;color:var(--ink3);margin:2px 2px 14px;line-height:1.5}
     .q-rp-mf{padding:7px 11px;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 1px var(--pline);font-size:13px;color:var(--ink);width:min(220px,46vw)}

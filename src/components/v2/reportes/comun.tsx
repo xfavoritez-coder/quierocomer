@@ -11,7 +11,7 @@ export type Agg = {
   ventas: number; pedidos: number; propinas: number; descuentos: number; ventaMesa: number; propinaMesa: number;
   dias: Dia[]; pagos: { label: string; monto: number; pedidos: number }[];
   canales: { key: Canal; label: string; ventas: number; pedidos: number }[];
-  platos: { name: string; qty: number; venta: number }[];
+  platos: { name: string; qty: number; venta: number; canales?: Partial<Record<Canal, [number, number]>> }[];
   modificadores: { name: string; grupo: string; qty: number }[];
   horas: { hora: number; ventas: number; pedidos: number; mesas: number; ventaMesa?: number }[];
   mesa: { mesas: number; ventas: number; comensales: number; porPersona: number | null; duracion: number | null; garzones: { nombre: string; mesas: number; venta: number; comensales: number; propinas: number }[];
