@@ -239,6 +239,8 @@ function UnaSucursal() {
           </div>
           {est !== "EXEMPT" && monto > 0 && <div className="q-str">
             <b>{fmt(monto)}<span> /mes + IVA</span></b>
+            {/* Descuento especial (lo pone QuieroComer): siempre a la vista, con su nombre. */}
+            {promo && <span className="q-st-promo"><Tag />{promo.nombre} · {promo.pct ? `−${promo.pct}%` : `−${fmt(promo.monto)} al mes`} incluido</span>}
             {cambio && est !== "NONE" && actualMes > 0 && <div className="q-st-nuevo">Con los cambios que elegiste abajo pasas de <s>{fmt(actualMes)}</s> a <strong>{fmt(nuevoMes)}</strong>.</div>}
             {c.btn && c.act && <Btn kind="pri" disabled={saving} onClick={c.act} className="q-stb"><CreditCard />{saving ? "Procesando…" : c.btn}</Btn>}
             {c.link && c.act && <button type="button" className="q-st-lnk" disabled={saving} onClick={c.act}>{c.link}</button>}
@@ -513,6 +515,7 @@ function Styles() {
     .q-st-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.q-st-chips span{font-size:12.5px;font-weight:600;color:var(--ink2);background:#FAF9F6;border:1px solid var(--line);border-radius:8px;padding:4px 9px}
     .q-stc2 .q-str>b span{font-size:13px;font-weight:500;color:var(--ink3)}
     .q-st-iva{margin-top:-4px}
+    .q-st-promo{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#15803D;background:#ECFDF3;border:1px solid #BBF7D0;border-radius:999px;padding:4px 11px}.q-st-promo svg{width:14px;height:14px}
     .q-st-nuevo{font-size:12.5px;color:#A86E00;background:#FFFAEB;border:1px solid #FBE3A6;border-radius:9px;padding:6px 10px;text-align:left;max-width:260px;line-height:1.4}
     .q-st-lnk{font-size:13.5px;font-weight:600;color:var(--amber-ink)!important;text-decoration:underline!important;text-underline-offset:3px}
     .q-st-ap{display:flex;align-items:center;gap:14px;padding:13px 22px;border-top:1px solid var(--line);background:#FCFBF9}
