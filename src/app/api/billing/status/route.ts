@@ -90,7 +90,12 @@ export async function GET(req: NextRequest) {
     billingEmail: restaurant.billingEmail,
   });
 
+  // Pedidos de la tienda online en el ciclo (para la cinta del panel al 80% / 100% del plan).
+  const uso = await import("@/lib/billing/order-limits").then((m) => m.usoTienda(restaurantId)).catch(() => null);
+  const tienda = uso && uso.limite != null ? { usados: uso.usados, limite: uso.limite, proyeccion: uso.proyeccion, fin: uso.fin, siguiente: uso.siguiente } : null;
+
   return NextResponse.json({
+    tienda,
     restaurantId: restaurant.id,
     plan: restaurant.plan,
     subscriptionStatus: restaurant.subscriptionStatus,

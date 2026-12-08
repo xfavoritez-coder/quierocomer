@@ -599,6 +599,13 @@ export async function loadEcommerceLive(key: string, opts?: { fromApp?: boolean 
   if (!r || !r.ecommerceEnabled) return null;
   const store = parseStoreConfig(r.ecommerceStoreConfig, { accent: r.cartaAccentColor });
   const avail = resolveAvailability(parseHours(r.ecommerceHours), { deliveryEnabled: store.deliveryEnabled, pickupEnabled: store.pickupEnabled });
+  // Tope de pedidos del plan alcanzado (dueño, dic 2026): la tienda se muestra cerrada hasta que suba de plan
+  // o empiece el ciclo siguiente. Si la consulta falla, la tienda sigue como estaba (nunca la cierra por error).
+  const llena = await import("@/lib/billing/order-limits").then((m) => m.tiendaLlena(r.id)).catch(() => null);
+  if (llena) {
+    avail.openStatus = { ...avail.openStatus, open: false, closedByClosure: true, closure: { reason: "No estamos recibiendo pedidos online por ahora", affectsDelivery: true, affectsPickup: true, until: llena } };
+    avail.deliveryEnabled = false; avail.pickupEnabled = false;
+  }
   const activeHHs = activeHappyHours((r.happyHours as any[]).filter((h) => appliesToChannel(h, "ecommerce")));
 
   // Promos activas hoy (igual lógica que loadEcommerceStorefront) para aplicar

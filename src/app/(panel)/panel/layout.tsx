@@ -302,6 +302,34 @@ function ExpiryBanner({ restaurantId, v2 = false, billing }: { restaurantId: str
   const isFreeTrialExpired = status.plan === "FREE" && status.subscriptionStatus === "NONE" && !status.lastPaymentAt && !!status.trialUsed;
   const isFreePlan = isFreeNeverTried || isFreeTrialExpired;
 
+  // Tope de pedidos de la tienda online (dueño, dic 2026). Va solo si no hay un aviso de pago (ese manda).
+  const td = (status as { tienda?: { usados: number; limite: number; proyeccion: number; fin: string; siguiente: { id: string; n: string } | null } | null }).tienda;
+  if (v2 && td && !isExpiringSoon && !isExpiredActive && !pasoHora && !wasDowngraded && !isFreePlan) {
+    const lleno = td.usados >= td.limite;
+    const cerca = td.usados >= td.limite * 0.8 || td.proyeccion > td.limite;
+    if (lleno || cerca) {
+      const fin = new Date(td.fin).toLocaleDateString("es-CL", { day: "numeric", month: "long", timeZone: "America/Santiago" });
+      const sig = td.siguiente?.n || "un plan mayor";
+      const href = td.siguiente ? `/panel/suscripcion?agregar=tienda:${td.siguiente.id}&revisar=1` : "/panel/suscripcion";
+      const [tit, txt, cta] = lleno
+        ? [`Tu tienda online dejó de recibir pedidos`, `Llegaste a los ${td.limite} pedidos de tu plan en este ciclo. Pásate a ${sig} y vuelve a recibir al tiro.`, `Pasarme a ${sig}`]
+        : td.usados >= td.limite * 0.8
+        ? [`Llevas ${td.usados} de ${td.limite} pedidos este ciclo`, `Al llegar a ${td.limite} tu tienda deja de recibir pedidos hasta el ${fin}.`, `Pasarme a ${sig}`]
+        : [`A este ritmo pasarás los ${td.limite} pedidos de tu plan`, `Llevas ${td.usados} y cerrarías el ciclo con ~${td.proyeccion}. Al llegar a ${td.limite} tu tienda deja de recibir pedidos.`, `Ver ${sig}`];
+      return (
+        <div className={`qc-cinta${lleno ? " qc-cinta-dn" : ""}`} role="status">
+          <style>{`.qc-cinta{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center}
+.qc-cinta-dn{background:#B42318}.qc-cinta b{font-weight:700}.qc-cinta span{opacity:.92}
+.qc-cinta a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.qc-cinta svg{width:15px;height:15px;flex:none}
+@media(max-width:700px){.qc-cinta span{display:none}}`}</style>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><path d="M3 6h18M16 10a4 4 0 0 1-8 0" /></svg>
+          <b>{tit}</b><span>{txt}</span><a href={href}>{cta} →</a>
+        </div>
+      );
+    }
+  }
+
   if (!isExpiringSoon && !isExpiredActive && !pasoHora && !wasDowngraded && !isFreePlan) return null;
 
   const isExpired = isExpiredActive || wasDowngraded;

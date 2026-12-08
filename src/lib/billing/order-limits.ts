@@ -104,3 +104,15 @@ export async function canPlaceOrder(restaurantId: string): Promise<{ allowed: bo
   }
   return { allowed: true };
 }
+
+/**
+ * ¿La tienda llegó al tope de pedidos de su plan? Devuelve hasta cuándo (fin del ciclo, «YYYY-MM-DDTHH:MM» en hora
+ * de Chile, como los cierres programados) o null. La usa el storefront para mostrar la tienda cerrada.
+ */
+export async function tiendaLlena(restaurantId: string): Promise<string | null> {
+  const u = await usoTienda(restaurantId);
+  if (!u || u.limite == null || u.usados < u.limite) return null;
+  const f = new Date(u.fin);
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(f).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour === "24" ? "00" : p.hour}:${p.minute}`;
+}
