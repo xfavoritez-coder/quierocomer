@@ -42,7 +42,8 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
   const [abierta, setAbierta] = useState(false);
   const c = calcular(sel, promo);
   const nombre = (id: string) => modulo(id)?.n || id;
-  const elegirPlan = (k: ProductoId, id: string) => setSel({ ...sel, planes: { ...sel.planes, [k]: sel.planes[k] === id ? null : id } });
+  // La carta nunca queda sin plan: al desmarcar la pagada (o la gratis) vuelve a la gratis.
+  const elegirPlan = (k: ProductoId, id: string) => setSel({ ...sel, planes: { ...sel.planes, [k]: sel.planes[k] === id ? (k === "carta" ? "carta-gratis" : null) : id } });
   const togMod = (id: string) => setSel({ ...sel, modulos: sel.modulos.includes(id) ? sel.modulos.filter((x) => x !== id) : [...sel.modulos, id] });
   const cuenta = c.lineas.length + c.mods.length + (c.yrB ? 1 : 0);
   const antes = c.total + c.ahorro;

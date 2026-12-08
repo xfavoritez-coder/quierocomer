@@ -171,6 +171,8 @@ export function seleccionDe(subs: { itemId: string }[]): Seleccion {
   const ids = new Set(subs.map((s) => idCatalogo(s.itemId)));
   const planes: Seleccion["planes"] = {};
   PRODUCTOS_CAT.forEach((pr) => { const pl = pr.planes.find((x) => x.p > 0 && ids.has(x.id)); if (pl) planes[pr.k] = pl.id; });
+  // La carta gratis la tienen todos los locales (dueño, dic 2026): siempre aparece marcada si no tiene la pagada.
+  if (!planes.carta) planes.carta = "carta-gratis";
   const inc = calcular({ planes, modulos: [], anual: false }).incluidos;
   const modulos = [...ids].filter((m) => !!modulo(m) && !inc.has(m));
   return { planes, modulos, anual: false };
