@@ -3,7 +3,7 @@
 // con mensual/anual, combos y dominio. Mismo catálogo y mismos números que quierocomer.com/precios
 // (src/lib/precios/catalogo.ts). El pago lo hace /api/billing/plan/pagar.
 import { useState } from "react";
-import { Lock, Monitor, ShoppingBag, QrCode, Gift, ShoppingCart, ArrowRight, Check, Sparkles } from "lucide-react";
+import { Lock, Monitor, ShoppingBag, QrCode, Gift, ShoppingCart, ArrowRight, Check, Sparkles, Tag } from "lucide-react";
 import { useQuery, type Elegir } from "@/components/v2/modulos/Vitrina";
 import Conoce, { precioModulo, tieneConoce } from "./Conoce";
 import { cobrosAlContratar, detalleModulo, MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, calcular, modulo, type ProductoId, type Promo, type Seleccion } from "@/lib/precios/catalogo";
@@ -142,12 +142,14 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
               ? <div className="vp-ln"><span>Módulo · Dominio .cl propio<small>Gratis por pagar el año</small></span><span className="gr"><s>{$(c.yrB)}</s> Gratis</span></div>
               : <div className="vp-ln"><span>Módulo · Dominio .cl propio<small>Se cobra una vez al año · <em className="hint">gratis si pagas anual</em></small></span><span>{$(c.yr)}<small>al año</small></span></div>)}
             {(c.pct > 0 || c.anu > 0 || !!c.promo) && (() => {
-              // Antes (precio de lista) y cómo queda, con las razones del descuento. Montos netos al mes.
+              // Como un carrito: subtotal, cada descuento en su línea y cuánto ahorra. Montos netos al mes.
               const lista = c.sumP + c.sumE;
-              return <div className="vp-sav">
-                <div className="vp-sav-r"><span className="a"><small>Antes</small><s>{$(lista)}</s></span><ArrowRight /><span className="n"><small>Ahora</small><b>{$(c.total)}</b></span><span className="m">al mes</span></div>
-                <div className="vp-sav-c">{c.pct > 0 && <i>−{c.pct}% por {c.n} productos</i>}{c.promo && <i className="pr"><Gift />{c.promo.pct ? `−${c.promo.pct}%` : `−${$(c.promo.monto)}`} · {c.promo.nombre}</i>}{c.anu > 0 && <i>−20% por pago anual</i>}</div>
-                <div className="vp-sav-t">Ahorras <b>{$(lista - c.total)}</b> al mes{sel.anual ? <> · <b>{$((lista - c.total) * 12)}</b> al año</> : null}</div>
+              return <div className="vp-dc">
+                <div className="vp-ln st"><span>Subtotal</span><span>{$(lista)}</span></div>
+                {c.pct > 0 && <div className="vp-ln dsc"><span><Tag />Combo {c.n} productos · −{c.pct}%</span><span>−{$(c.desc)}</span></div>}
+                {c.promo && <div className="vp-ln dsc pr"><span><Gift />{c.promo.nombre}{c.promo.pct ? ` · −${c.promo.pct}%` : ""}</span><span>−{$(c.promo.monto)}</span></div>}
+                {c.anu > 0 && <div className="vp-ln dsc"><span><Tag />Pago anual · −20%</span><span>−{$(c.anu)}</span></div>}
+                <div className="vp-ah">Ahorras <b>{$(lista - c.total)}</b> al mes{sel.anual ? <> · <b>{$((lista - c.total) * 12)}</b> al año</> : null}</div>
               </div>;
             })()}
             {!c.pct && c.n === 1 && <p className="vp-empty">Suma otro producto y obtén 10% de descuento.</p>}
@@ -180,15 +182,13 @@ function VitrinaStyles() {
     .vp-pi{flex:none;width:44px;height:44px;border-radius:12px;background:var(--vt);color:var(--vb);display:grid;place-items:center}.vp-pi svg{width:22px;height:22px;stroke-width:1.9}
     .vp-ph h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.2}.vp-ph p{margin:0;font-size:13.5px;color:var(--ink2)}
     .vp .vp-none{margin-left:auto;border:0;background:none;font-size:12.5px;color:var(--ink3);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+    .vp-dc{margin-top:4px}
+    .vp-ln.st{border-top:1px dashed #E7E3DC;margin-top:4px;padding-top:12px;font-weight:600}
+    .vp-ln.dsc{color:#15803D;font-weight:600}.vp-ln.dsc>span:first-child{display:inline-flex;align-items:center;gap:7px}
+    .vp-ln.dsc svg{width:15px;height:15px;flex:none}.vp-ln.dsc>span:last-child{font-variant-numeric:tabular-nums}
+    .vp-ln.dsc.pr{color:#A86E00}
+    .vp-ah{margin:8px 0 2px;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:#15803D;background:#ECFDF3;border-radius:999px;padding:5px 11px}.vp-ah b{font-weight:800}
     .vp-hoyn{font-size:12.5px;color:var(--ink3);margin:8px 0 0;line-height:1.4}
-    .vp-sav{margin:12px 0 4px;padding:14px;border-radius:14px;background:linear-gradient(135deg,#F0FDF4,#FFFBEB);box-shadow:0 0 0 1px #D9F2E1}
-    .vp-sav-r{display:flex;align-items:flex-end;gap:10px}.vp-sav-r>svg{width:16px;height:16px;color:#16A34A;margin-bottom:5px;flex:none}
-    .vp-sav-r small{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#78716C;margin-bottom:2px}
-    .vp-sav-r .a s{font-size:17px;font-weight:600;color:#A8A29E;text-decoration-thickness:1.5px;font-variant-numeric:tabular-nums}
-    .vp-sav-r .n b{font-size:22px;font-weight:800;color:#15803D;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-    .vp-sav-r .m{font-size:12px;color:#78716C;margin-bottom:4px}
-    .vp-sav-c{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.vp-sav-c i{font-style:normal;font-size:12px;font-weight:700;color:#15803D;background:#DCFCE7;padding:3px 9px;border-radius:999px}.vp-sav-c i.pr{color:#8A5300;background:#FFF1D1;display:inline-flex;align-items:center;gap:5px}.vp-sav-c i.pr svg{width:13px;height:13px}
-    .vp-sav-t{margin-top:9px;font-size:13px;color:#57534E}.vp-sav-t b{color:#15803D;font-weight:800}
     .vp-plans{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px}
     .vp .vp-plan{position:relative;text-align:left;border:0;background:#fff;border-radius:16px;padding:16px;box-shadow:0 0 0 1px var(--line);display:flex;flex-direction:column;gap:2px;transition:box-shadow .15s}
     .vp .vp-plan:hover{box-shadow:0 0 0 1.5px #FED680}
