@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
       },
     });
     const restaurants = await prisma.restaurant.findMany({
-        where: { ownerId: { not: null } },
+        where: { ownerId: { not: null }, isInternal: false }, // los internos (demo viva, muestras) no son clientes: no van en Lifecycle
         orderBy: { createdAt: "desc" },
         select: {
           id: true, slug: true, name: true, logoUrl: true, communeSlug: true,
