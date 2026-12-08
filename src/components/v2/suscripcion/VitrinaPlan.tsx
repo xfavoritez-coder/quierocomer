@@ -3,7 +3,9 @@
 // con mensual/anual, combos y dominio. Mismo catálogo y mismos números que quierocomer.com/precios
 // (src/lib/precios/catalogo.ts). El pago lo hace /api/billing/plan/pagar.
 import { useState } from "react";
-import { Lock, Monitor, ShoppingBag, QrCode, Gift, ShoppingCart, ArrowRight, Check } from "lucide-react";
+import { Lock, Monitor, ShoppingBag, QrCode, Gift, ShoppingCart, ArrowRight, Check, Sparkles } from "lucide-react";
+import { useQuery, type Elegir } from "@/components/v2/modulos/Vitrina";
+import Conoce, { precioModulo, tieneConoce } from "./Conoce";
 import { MODULOS_CAT, PAGOS_UNICOS, PRODUCTOS_CAT, calcular, modulo, type ProductoId, type Seleccion } from "@/lib/precios/catalogo";
 
 const $ = (n: number) => "$" + Math.round(n).toLocaleString("es-CL");
@@ -39,14 +41,30 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
   const togMod = (id: string) => setSel({ ...sel, modulos: sel.modulos.includes(id) ? sel.modulos.filter((x) => x !== id) : [...sel.modulos, id] });
   const cuenta = c.lineas.length + c.mods.length + (c.yrB ? 1 : 0);
   const antes = c.total + c.ahorro;
+  // «Ver qué incluye»: la vitrina del producto o módulo en un modal (?conoce=<id>).
+  const [conoce, setConoce] = useQuery("conoce");
+  const cerrarConoce = () => {
+    const u = new URL(window.location.href); u.searchParams.delete("pantalla");
+    window.history.replaceState(window.history.state, "", u.pathname + u.search); setConoce(null);
+  };
+  const irA = (k: string) => { cerrarConoce(); requestAnimationFrame(() => document.getElementById(`vp-${k}`)?.scrollIntoView({ behavior: "smooth", block: "start" })); };
+  const elegirDe = (id: string): Elegir => {
+    const pr = PRODUCTOS_CAT.find((p) => p.k === id);
+    if (pr) return { label: sel.planes[pr.k] ? `Ver los planes de ${pr.n}` : `Elegir un plan de ${pr.n}`, on: () => irA(pr.k) };
+    if (c.incluidos.has(id)) return { label: "Ya viene incluido en tu plan", listo: true, on: cerrarConoce };
+    if (pronto.has(id) && !actual.modulos.includes(id)) return { label: "Próximamente · te avisamos", listo: true, on: cerrarConoce };
+    if (sel.modulos.includes(id)) return { label: "Ya está en tu selección", listo: true, on: cerrarConoce };
+    return { label: `Sumar a mi plan · ${precioModulo(id)} + IVA`, on: () => { togMod(id); cerrarConoce(); } };
+  };
+  const verMas = (id: string, txt = "Ver qué incluye") => tieneConoce(id)
+    ? <button type="button" className="vp-vm" onClick={() => setConoce(id)}><Sparkles aria-hidden />{txt}</button> : null;
 
   return (
     <div className="vp">
       <div className="vp-l">
         {PRODUCTOS_CAT.map((pr) => (
-          <section className="vp-prod" key={pr.k}>
-            <div className="vp-ph"><span className="vp-pi">{ICO[pr.k]}</span><div><h2>{pr.n}</h2><p>{pr.d}</p></div>
-</div>
+          <section className="vp-prod" key={pr.k} id={`vp-${pr.k}`}>
+            <div className="vp-ph"><span className="vp-pi">{ICO[pr.k]}</span><div className="vp-pht"><h2>{pr.n}</h2><p>{pr.d}</p></div>{verMas(pr.k)}</div>
             <div className="vp-plans" style={{ "--n": pr.planes.length } as React.CSSProperties}>
               {pr.planes.map((pl, ix) => {
                 const nuevos = pl.inc.filter((i) => !(pr.planes[ix - 1]?.inc || []).includes(i));
@@ -80,7 +98,8 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
               const on = inc || sel.modulos.includes(m.id);
               const soon = pronto.has(m.id) && !actual.modulos.includes(m.id) && !inc;
               return (
-                <button type="button" key={m.id} className={`vp-ex${inc ? " inc" : ""}${soon ? " soon" : ""}`} aria-pressed={on} aria-disabled={inc || soon} onClick={() => { if (!inc && !soon) togMod(m.id); }}>
+                <div className="vp-exw" key={m.id}>
+                <button type="button" className={`vp-ex${inc ? " inc" : ""}${soon ? " soon" : ""}`} aria-pressed={on} aria-disabled={inc || soon} onClick={() => { if (!inc && !soon) togMod(m.id); }}>
                   {inc ? <span className="vp-ck" aria-hidden /> : soon ? <span className="vp-soon">Próximamente</span> : <span className="vp-sw" aria-hidden />}
                   <span className={`vp-p${inc ? " i" : ""}`}>
                     {inc ? <><s>{$(m.p)}</s><span>Incluido</span></>
@@ -91,9 +110,12 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
                   </span>
                   <span className="vp-t"><b>{m.n}</b><span>{m.w}</span></span>
                 </button>
+                {verMas(m.id, "Ver más")}
+                </div>
               );
             })}
           </div>
+          {conoce && tieneConoce(conoce) && <Conoce id={conoce} onClose={cerrarConoce} elegir={elegirDe(conoce)} />}
           <div className="vp-once"><span>Pagos únicos o por uso:</span>{PAGOS_UNICOS.filter(([n]) => !/implementación/i.test(n)).map(([n, v]) => <span key={n}><b>{n}</b> {v}</span>)}</div>
         </section>
       </div>
@@ -188,6 +210,13 @@ function VitrinaStyles() {
     .vp-sin .vp-sel{left:16px;right:auto;top:50%;transform:translateY(-50%)}
     .vp-sin b{font-size:14.5px;font-weight:700;color:var(--ink)}.vp-sin small{font-size:12.5px;color:var(--ink3)}
     .vp-plan[aria-pressed=true] .vp-sel::after,.vp-sin[aria-pressed=true] .vp-sel::after{content:"";width:9px;height:5px;border:2.5px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+    .vp-pht{flex:1;min-width:0}
+    .vp .vp-vm{flex:none;display:inline-flex;align-items:center;gap:6px;border:0;background:#FFF4D6;color:#8A5300;font-size:13px;font-weight:700;padding:8px 13px;border-radius:999px;cursor:pointer;transition:background .15s,transform .15s;white-space:nowrap}
+    .vp .vp-vm:hover{background:#FFE9AD;transform:translateY(-1px)}.vp-vm svg{width:15px;height:15px}
+    .vp-exw{position:relative;display:grid}
+    .vp .vp-exw .vp-ex{padding-bottom:42px}
+    .vp .vp-exw .vp-vm{position:absolute;left:10px;bottom:9px;padding:5px 10px;font-size:12px;background:transparent;color:#A86E00}
+    .vp .vp-exw .vp-vm:hover{background:#FFF4D6;transform:none}.vp-exw .vp-vm svg{width:13px;height:13px}
     .vp-extras{background:#fff;border-radius:18px;padding:18px;box-shadow:0 0 0 1px var(--line)}
     .vp-extras h2{margin:0;font-size:20px;font-weight:800}.vp-extras>p{font-size:13.5px;color:var(--ink2);margin:2px 0 12px}
     .vp-eg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}

@@ -30,7 +30,9 @@ export function useQuery(key: string): [string | null, (v: string | null) => voi
   return [v, set];
 }
 
-export function Vitrina({ m, local, sub, prods, canAct, enPlan }: { m: ModDef; local?: Local; sub: SubData | null; prods: Prod[] | null; canAct: boolean; enPlan: boolean }) {
+/** `elegir`: dentro de Mi suscripción el botón no abre la activación, marca (o lleva a) el ítem en la selección. */
+export type Elegir = { label: string; on: () => void; listo?: boolean };
+export function Vitrina({ m, local, sub, prods, canAct, enPlan, elegir }: { m: ModDef; local?: Local; sub: SubData | null; prods: Prod[] | null; canAct: boolean; enPlan: boolean; elegir?: Elegir }) {
   const v = m.vitrina!;
   const Icon = m.icon;
   const [pq, setPq] = useQuery("pantalla");
@@ -43,7 +45,9 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan }: { m: ModDef; l
   const soon = esProximamente(m, sub);
   const abrirAct = () => setAct("1");
 
-  const cta = (grande = true) => soon
+  const cta = (grande = true) => elegir
+    ? <button type="button" className={`q-btn ${elegir.listo ? "q-ghost" : "q-pri"}${grande ? " vt-xl" : ""}`} onClick={elegir.on}>{elegir.listo && <Check />}{elegir.label}</button>
+    : soon
     ? <span className={`q-btn vt-soon-btn${grande ? " vt-xl" : ""}`} aria-disabled="true"><Clock />Próximamente</span>
     : !canAct
     ? <p className="vt-ask">Pídele al dueño del local que lo active desde Mi suscripción.</p>
@@ -57,11 +61,11 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan }: { m: ModDef; l
         <div className="vt-badge"><Icon />{m.nombre}</div>
         <h1 className="vt-h">{v.h}</h1>
         <p className="vt-sub">{v.sub}</p>
-        {enPlan && <p className="vt-enplan">Ya lo tienes en tu plan. Si aún no lo ves en tu menú, <a href="/panel/ayuda">escríbenos</a> y lo dejamos listo.</p>}
+        {enPlan && !elegir && <p className="vt-enplan">Ya lo tienes en tu plan. Si aún no lo ves en tu menú, <a href="/panel/ayuda">escríbenos</a> y lo dejamos listo.</p>}
         {!enPlan && <div className="vt-cta">{cta()}{m.slug === "tienda-online" && local?.slug
           ? <a className="q-btn q-ghost vt-xl" href={`/api/panel/vista-tienda?slug=${encodeURIComponent(local.slug)}`} target="_blank" rel="noopener">Prueba tu tienda ↗</a>
-          : <a className="vt-link" href="/panel/ayuda">Hablar con nosotros <span aria-hidden="true">→</span></a>}</div>}
-        {!enPlan && <p className="vt-fine">{soon ? <>Estamos terminando este módulo{precioTxt ? <> · <b>{precioTxt}</b></> : ""} · te avisamos apenas puedas activarlo</> : m.cobro ? <>{precioTxt ? <><b>{precioTxt}</b> · </> : ""}<span className="vt-nw">se suma a tu plan · sin permanencia</span></> : "Lo dejamos activo contigo · sin instalar nada"}</p>}
+          : elegir ? null : <a className="vt-link" href="/panel/ayuda">Hablar con nosotros <span aria-hidden="true">→</span></a>}</div>}
+        {!enPlan && !elegir && <p className="vt-fine">{soon ? <>Estamos terminando este módulo{precioTxt ? <> · <b>{precioTxt}</b></> : ""} · te avisamos apenas puedas activarlo</> : m.cobro ? <>{precioTxt ? <><b>{precioTxt}</b> · </> : ""}<span className="vt-nw">se suma a tu plan · sin permanencia</span></> : "Lo dejamos activo contigo · sin instalar nada"}</p>}
       </section>
 
       <section className="vt-stage">
