@@ -377,7 +377,7 @@ function RsStyles() {
     .rs-ic{width:30px;height:30px;border-radius:9px;background:#FFF4D6;color:#B45309;display:grid;place-items:center;flex:none}.rs-ic svg{width:15px;height:15px}
     .rs-ideas li.up .rs-ic{background:#ECFDF3;color:#15803D}.rs-ideas li.dn .rs-ic{background:#FEF2F2;color:#B91C1C}
     .rs-g2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
-    .rs-b{padding:16px 18px;min-width:0}
+    .rs-b{padding:16px 18px;min-width:0}.rs-b .q-rp-ch{margin-bottom:30px}
     .rs-bt{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.rs-bt b{font-size:14.5px;color:#292524}.rs-bt .rs-mu{font-size:12.5px}
     .rs-ver{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:#B45309;font:600 12.5px inherit;cursor:pointer;padding:0}.rs-ver svg{width:13px;height:13px}
     .rs-vac{color:var(--ink3);font-size:13px;margin:8px 0}
