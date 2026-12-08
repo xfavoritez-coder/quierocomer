@@ -15,7 +15,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 
-type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; sales: number; orders: number }[]; channels: { name: string; sales: number; orders: number }[]; products: { name: string; qty: number; revenue?: number }[]; productsBy?: Record<string, { name: string; qty: number; revenue?: number }[]>; dineInStats?: { totalOrders: number }; tipsTotal?: number; discountTotal?: number };
+type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; sales: number; orders: number }[]; channels: { name: string; sales: number; orders: number }[]; products: { name: string; qty: number; revenue?: number }[]; productsBy?: Record<string, { name: string; qty: number; revenue?: number }[]>; dineInStats?: { totalOrders: number }; tipsTotal?: number; discountTotal?: number; discountsBy?: { name: string; monto: number; n: number }[] };
 // Se marca la primera vez que Inicio termina de cargar en esta pestaña.
 let inicioYaCargo = false;
 
@@ -44,7 +44,9 @@ function sumar(reps: Rep[]): Rep {
   const platos = new Map<string, { name: string; qty: number; revenue: number }>();
   const porCanal = new Map<string, Map<string, { name: string; qty: number; revenue: number }>>();
   let mesas = 0;
+  const descs = new Map<string, { name: string; monto: number; n: number }>();
   for (const r of reps) {
+    for (const d of r.discountsBy || []) { const x = descs.get(d.name) || { name: d.name, monto: 0, n: 0 }; x.monto += d.monto; x.n += d.n; descs.set(d.name, x); }
     for (const [k, ps] of Object.entries(r.productsBy || {})) {
       const m = porCanal.get(k) || new Map(); porCanal.set(k, m);
       for (const p of ps) { const x = m.get(p.name) || { name: p.name, qty: 0, revenue: 0 }; x.qty += p.qty || 0; x.revenue += p.revenue || 0; m.set(p.name, x); }
@@ -58,6 +60,7 @@ function sumar(reps: Rep[]): Rep {
     productSales: reps.reduce((n, r) => n + (r.productSales || 0), 0), tipsTotal: reps.reduce((n, r) => n + (r.tipsTotal || 0), 0), discountTotal: reps.reduce((n, r) => n + (r.discountTotal || 0), 0), ordersCount: reps.reduce((n, r) => n + (r.ordersCount || 0), 0),
     hourly: [...horas.values()], channels: [...canales.values()], products: [...platos.values()].sort((a, b) => b.qty - a.qty),
     productsBy: Object.fromEntries([...porCanal.entries()].map(([k, m]) => [k, [...m.values()]])), dineInStats: { totalOrders: mesas },
+    discountsBy: [...descs.values()].sort((a, b) => b.monto - a.monto),
   };
 }
 type Suc = { id: string; ventas: number; pedidos: number; antes: number | null };
@@ -102,8 +105,8 @@ function Delta({ v, unit = "%", vs, cmp, inverso, sd }: { v: number | null; unit
   return <em className={`q-kd ${up !== !!inverso ? "q-up" : "q-dn"}`}>{up ? "▲" : "▼"} {Math.abs(v)}{unit}{cmp && <span className="q-kdc"> · {cmp}</span>}{vs && <span className="q-kdv"> {vs}</span>}</em>;
 }
 
-function Kpis({ items }: { items: { label: string; value: React.ReactNode; d: React.ReactNode; c: string }[] }) {
-  return <div className="q-kc">{items.map((k) => <div key={k.label} className="q-k" style={{ ["--c" as string]: k.c }}><small>{k.label}</small><b>{k.value}</b>{k.d}</div>)}</div>;
+function Kpis({ items }: { items: { label: string; value: React.ReactNode; d: React.ReactNode; c: string; x?: React.ReactNode }[] }) {
+  return <div className="q-kc">{items.map((k) => <div key={k.label} className="q-k" style={{ ["--c" as string]: k.c }}><small>{k.label}</small><b>{k.value}</b>{k.d}{k.x}</div>)}</div>;
 }
 
 function HourChart({ today, last, dia, nowH }: { today: number[]; last: number[]; dia: string; nowH: number | null }) {
@@ -588,7 +591,9 @@ export default function InicioV2() {
         { label: "Pedidos", value: hoy.ordersCount, d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} vs={P.vs} cmp={`${ant.ordersCount} ${ant.ordersCount === 1 ? "pedido" : "pedidos"}`} /> : <Delta v={null} sd={P.pas} />, c: "#FEAC01" },
         { label: "Ticket promedio", value: fmt(tk), d: <Delta v={ant ? pct(tk, tkA) : null} vs={P.vs} cmp={ant ? fmt(tkA) : undefined} sd={P.pas} />, c: "#3b82f6" },
         // Descuentos dados (cupones y promos). Las propinas van en Reportes › Mesas. Más descuento = ▲ en rojo.
-        { label: "Descuentos dados", value: fmt(hoy.discountTotal || 0), d: <Delta inverso v={ant && ant.discountTotal ? pct(hoy.discountTotal || 0, ant.discountTotal) : null} vs={P.vs} cmp={ant ? fmt(ant.discountTotal || 0) : undefined} sd={P.pas} />, c: "#8b5cf6" },
+        { label: "Descuentos dados", value: fmt(hoy.discountTotal || 0), d: <Delta inverso v={ant && ant.discountTotal ? pct(hoy.discountTotal || 0, ant.discountTotal) : null} vs={P.vs} cmp={ant ? fmt(ant.discountTotal || 0) : undefined} sd={P.pas} />, c: "#8b5cf6",
+          // Dónde se dieron (chiquito): cupones de la tienda online, mesa, retiro, delivery…
+          x: (hoy.discountsBy || []).length > 0 && <span className="q-kx">{(hoy.discountsBy || []).slice(0, 3).map((d) => `${d.name} ${fmt(d.monto)}`).join(" · ")}{(hoy.discountsBy || []).length > 3 ? " · …" : ""}</span> },
       ]} />
       </div>
       <div className="q-mo">{attBox}</div>
@@ -684,6 +689,7 @@ export function Styles() {
     .q-k:before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--c)}
     .q-k small{display:block;color:var(--ink3);font-size:12.5px;font-weight:600}.q-k b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;margin:4px 0 2px;font-variant-numeric:tabular-nums;color:var(--ink)}
     .q-kd{font-style:normal;font-size:12.5px;font-weight:600;color:var(--ink3)}.q-kd.q-up{color:#15803d}.q-kd.q-dn{color:#DC2626}.q-kdv,.q-kdc{color:var(--ink3);font-weight:500}
+    .q-kx{display:block;margin-top:6px;font-size:11.5px;color:var(--ink3);line-height:1.4}
     .q-i2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}.q-i2 .q-box{margin:0}
     .q-i2w{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
     .q-chh{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 6px}.q-chh>div{flex:1;min-width:0}.q-chh b{display:block}.q-chh small{color:var(--ink3);font-size:12.5px}

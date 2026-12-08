@@ -15,7 +15,7 @@ function montoLinea(ln: Record<string, unknown>, qty: number): number {
 type Canal = { name: string; sales: number; orders: number };
 type Producto = { name: string; qty: number; revenue: number };
 type Hora = { hour: number; sales: number; orders: number };
-export type Rep = { productSales: number; ordersCount: number; tipsTotal: number; discountTotal: number; hourly: Hora[]; channels: Canal[]; products: Producto[];
+export type Rep = { productSales: number; ordersCount: number; tipsTotal: number; discountTotal: number; discountsBy: { name: string; monto: number; n: number }[]; hourly: Hora[]; channels: Canal[]; products: Producto[];
   /** Lo más vendido de cada canal (mismas claves que channels). */
   productsBy?: Record<string, Producto[]>; dineInStats?: { totalOrders: number } };
 
@@ -47,7 +47,7 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
     }),
     prisma.onlineOrder.findMany({
       where: { restaurantId, status: { not: "CANCELLED" }, source: { in: ["ecommerce", "toteat-import"] }, createdAt: { gte: start, lte: end }, OR: [{ paymentStatus: "paid" }, { paymentMethod: { notIn: ONLINE_PAY } }] },
-      select: { id: true, total: true, discount: true, deliveryFee: true, createdAt: true, source: true, orderType: true, items: true },
+      select: { id: true, total: true, discount: true, couponCode: true, deliveryFee: true, createdAt: true, source: true, orderType: true, items: true },
     }),
   ]);
 
@@ -61,6 +61,13 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
 
   let productSales = 0, ordersCount = 0, tipsTotal = 0, discountTotal = 0, dineIn = 0;
   const hourly = new Map<number, { sales: number; orders: number }>();
+  // Descuentos por dónde se dieron (Inicio, dueño dic 2026): cupones de la tienda online, mesa, retiro, delivery…
+  const descuentos = new Map<string, { monto: number; n: number }>();
+  const desc = (cn: string, monto: number, cupon?: string | null) => {
+    if (!(monto > 0)) return;
+    const k = cn === TIENDA && cupon ? "Cupones tienda online" : cn;
+    const d = descuentos.get(k) || { monto: 0, n: 0 }; d.monto += monto; d.n++; descuentos.set(k, d);
+  };
   const channels = new Map<string, { sales: number; orders: number }>();
   const products = new Map<string, { qty: number; revenue: number }>();
   const porCanal = new Map<string, Map<string, { qty: number; revenue: number }>>();
@@ -89,6 +96,7 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
     const cv = channels.get(cn) || { sales: 0, orders: 0 };
     cv.sales += sale; cv.orders++; channels.set(cn, cv);
     if (cn === "Mesa") dineIn++;
+    desc(cn, o.discountAmount || 0, orig?.couponCode);
     sumar(cn, Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : []);
   }
 
@@ -104,11 +112,13 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
     const cn = canalOnline(o);
     const cv = channels.get(cn) || { sales: 0, orders: 0 };
     cv.sales += sale; cv.orders++; channels.set(cn, cv);
+    desc(cn, o.discount || 0, o.couponCode);
     sumar(cn, Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : []);
   }
 
   return {
     productSales, ordersCount, tipsTotal, discountTotal,
+    discountsBy: [...descuentos.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.monto - a.monto),
     hourly: [...hourly.entries()].map(([hour, v]) => ({ hour, ...v })).sort((a, b) => a.hour - b.hour),
     channels: [...channels.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.sales - a.sales),
     products: [...products.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.qty - a.qty).slice(0, 30),
