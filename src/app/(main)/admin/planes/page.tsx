@@ -242,7 +242,7 @@ export default function PlanesPage() {
             <button onClick={() => mutate(c => { c[pool][idx].features.push(""); })}
               style={{ ...btnOutline, alignSelf: "flex-start", padding: "4px 10px", fontSize: "0.72rem" }}>+ característica</button>
           </div>
-          <button onClick={() => setEditingId(null)} style={{ ...goldBtn, fontSize: "0.78rem", padding: "8px 14px", alignSelf: "flex-end" }}>Listo</button>
+          <button onClick={() => save()} disabled={saving} style={{ ...goldBtn, fontSize: "0.78rem", padding: "8px 14px", alignSelf: "flex-end" }}>{saving ? "Guardando…" : "Listo y guardar"}</button>
         </div>
       );
     }
@@ -322,7 +322,7 @@ export default function PlanesPage() {
               onChange={e => setPlan("addons", idx, "comingSoon", e.target.checked)} />
             Próximamente (aún no disponible)
           </label>
-          <button onClick={() => setEditingId(null)} style={{ ...goldBtn, fontSize: "0.72rem", padding: "6px 12px", alignSelf: "flex-end" }}>Listo</button>
+          <button onClick={() => save()} disabled={saving} style={{ ...goldBtn, fontSize: "0.72rem", padding: "6px 12px", alignSelf: "flex-end" }}>{saving ? "Guardando…" : "Listo y guardar"}</button>
         </div>
       );
     }
