@@ -704,8 +704,9 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     const badge = gr.id === "pos" && nPos > 0 ? String(nPos) : gr.badge;
     // Clientes: el total en gris (no es una alerta) y en Recuperación los recuperados.
     const gris = gr.id === "clientes" && cliN?.clientes ? fmtN(cliN.clientes) : null;
-    const subN = (href: string) => gr.id === "clientes" && href.endsWith("/clientes/recuperacion") && cliN?.recuperados
-      ? <span className="v2-bd gris" title="Clientes recuperados">{fmtN(cliN.recuperados)}</span> : null;
+    const subN = (href: string) => gr.id !== "clientes" || !cliN ? null
+      : href.endsWith("/clientes/recuperacion") ? (cliN.recuperados ? <span className="v2-bd gris" title="Clientes recuperados">{fmtN(cliN.recuperados)}</span> : null)
+      : href.endsWith("/clientes") && cliN.clientes ? <span className="v2-bd gris" title="Clientes">{fmtN(cliN.clientes)}</span> : null;
     // Minutos de Delivery y Retiro en una segunda línea bajo «Tiempos de entrega» (antes «50 · 35 min» al lado,
     // que no se entendía y se cortaba).
     const mini = posMin?.delivery || posMin?.retiro
@@ -1102,7 +1103,9 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-prueba{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px;padding:10px 12px 10px 16px;border-radius:12px;background:linear-gradient(120deg,#FFF6E0,#FFFBF2);box-shadow:inset 0 0 0 1px #FBE3A6;font-size:13.5px;color:#57534E}
 .v2-prueba b{color:#3F3A36}
 .v2-prueba button{margin-left:auto;display:inline-flex;align-items:center;gap:4px;border-radius:10px;background:#FEAC01;color:#fff;font-weight:600;font-size:13px;padding:8px 12px;border:0;cursor:pointer}.v2-prueba button svg{width:15px;height:15px}
-.v2-bd.gris{background:transparent;color:var(--ink3,#78716C);font-weight:600;padding:1px 2px}
+.v2-sub .v2-it{display:flex;align-items:center}
+.v2-bd.gris{background:#F1EEE8;color:#78716C;font:600 11px/1.5 Inter,system-ui,sans-serif;letter-spacing:.01em;padding:1px 8px;font-variant-numeric:tabular-nums}
+.v2-it.on .v2-bd.gris,.v2-it:hover .v2-bd.gris{background:#FFF1CC;color:#8A5A00}
 .v2-bd{margin-left:auto;font:700 11px 'IBM Plex Mono',ui-monospace,monospace;background:var(--amber);color:#fff;border-radius:99px;padding:1px 7px;flex:none}
 .v2-two{display:flex;flex-direction:column;line-height:1.25;min-width:0}.v2-mini{font-size:11.5px;color:var(--mute);font-weight:500;font-variant-numeric:tabular-nums;margin-top:1px}
 /* Punto de venta dentro de la app: alto completo, sin barra de arriba ni márgenes. */
