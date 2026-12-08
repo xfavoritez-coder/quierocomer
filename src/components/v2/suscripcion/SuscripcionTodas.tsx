@@ -6,7 +6,7 @@
 // queda guardada y la próxima vez aparece igual. Servidor: /api/billing/group-pay.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Lock, X, ShoppingCart } from "lucide-react";
+import { Check, Lock, X, ShoppingCart, Tag } from "lucide-react";
 import { iconoMod } from "./iconos";
 import { aplicarMulti, dctoMulti, TRAMOS_MULTI } from "@/lib/precios/catalogo";
 import type { PedidosCiclo } from "./VitrinaPlan";
@@ -132,10 +132,21 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
         </div>
 
         {filas.filter((f) => f.estado !== "EXEMPT").length > 1 && <div className="st-tr" aria-label="Descuento multisucursal">
-          <div className="st-tr-h"><b>Descuento multisucursal</b><span>Paga tus sucursales juntas y cada una baja de precio.</span></div>
-          <div className="st-tr-l">
-            <div className={pagan.length <= 1 ? "on n" : ""}>1 sucursal<b>—</b><small>sin descuento</small></div>
-            {TRAMOS_MULTI.map(([d, h, p]) => { const on = pagan.length >= d && (h == null || pagan.length <= h); return <div key={d} className={on ? "on" : ""}>{h == null ? `${d} o más` : d === h ? `${d} sucursales` : `${d} a ${h}`}<b>−{p}%</b><small>{on ? "tu pago" : "\u00a0"}</small></div>; })}
+          <div className="st-tr-h">
+            <span className="st-tr-i" aria-hidden><Tag /></span>
+            <div className="st-tr-t"><b>Descuento multisucursal</b><span>Mientras más sucursales pagas juntas, menos pagas por cada una.</span></div>
+            <em className={pct ? "st-tr-st" : "st-tr-st n"}>{pct ? `−${pct}% en este pago` : "Sin descuento aún"}</em>
+          </div>
+          <div className="st-tr-l" style={{ ["--n" as string]: TRAMOS_MULTI.length + 1 }}>
+            {([[1, 1, 0], ...TRAMOS_MULTI] as [number, number | null, number][]).map(([d, h, p]) => {
+              const maxP = Math.max(1, ...TRAMOS_MULTI.map((t) => t[2]));
+              const on = pagan.length >= d && (h == null || pagan.length <= h) || (d === 1 && pagan.length < 1);
+              const paso = !on && pagan.length > (h ?? Infinity);
+              return <div key={d} className={`st-tr-c${on ? " on" : ""}${paso ? " ok" : ""}${p === 0 ? " z" : ""}`}>
+                <div className="st-tr-b" style={{ height: 34 + Math.round((p / maxP) * 52) }}><b>{p ? `−${p}%` : "0%"}</b>{on && <small>Tu pago</small>}</div>
+                <span>{h == null ? `${d} o más` : d === h ? (d === 1 ? "1 sucursal" : `${d} sucursales`) : `${d} a ${h}`}</span>
+              </div>;
+            })}
           </div>
           {sinMarcar.length > 0 && ahorroMas > 0 && <p className="st-tr-x">💡 Suma <b>{sinMarcar[0].nombre}</b> a este pago{pctMas > pct ? <>: el descuento sube a <b>−{pctMas}%</b> en todas</> : <>: también queda con −{pctMas}%</>} y ahorras <b>{fmt(ahorroMas + (pctMas > pct ? pagan.reduce((a, f) => a + (f.precioEspecial ? 0 : Math.round(monto(f) * (pctMas - pct) / 100)), 0) : 0))} más</b>.</p>}
         </div>}
@@ -400,14 +411,24 @@ function Estilos() {
     .st-sh h3{margin:0 0 2px;font-size:19px;letter-spacing:-.015em}.st-sub{margin:0 0 12px;color:var(--ink3);font-size:13.5px}
     .st-ls{border-top:1px dashed var(--line);padding:8px 0}.st-ls>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:14px}.st-ls small{display:block;color:var(--ink3);font-size:12px}.st-ls b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
     .st-was{color:var(--ink3);font-size:14px;margin-bottom:-6px}
-    .st-tr{background:#fff;border-radius:18px;box-shadow:0 0 0 1px var(--line);padding:16px 18px;margin-bottom:14px}
-    .st-tr-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:12px}.st-tr-h b{font-size:15px;color:#57534E}.st-tr-h span{font-size:13px;color:var(--ink3)}
-    .st-tr-l{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-    .st-tr-l>div{border-radius:12px;padding:9px 8px;text-align:center;background:#FAF8F5;font-size:12px;color:var(--ink2)}.st-tr-l b{display:block;font-size:17px;color:#57534E;margin:1px 0}.st-tr-l small{font-size:11px;color:var(--ink3)}
-    .st-tr-l>div.on{background:#ECFDF3;box-shadow:0 0 0 1.5px #86EFAC;color:#15803D}.st-tr-l>div.on b,.st-tr-l>div.on small{color:#15803D}.st-tr-l>div.on.n{background:#FAF8F5;box-shadow:0 0 0 1.5px #E7E3DC;color:var(--ink2)}.st-tr-l>div.on.n b,.st-tr-l>div.on.n small{color:var(--ink2)}
+    .st-tr{background:#fff;border-radius:18px;box-shadow:0 0 0 1px var(--line);padding:18px 20px 16px;margin-bottom:14px}
+    .st-tr-h{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+    .st-tr-i{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#FFF4D6;color:#A86E00}.st-tr-i svg{width:19px;height:19px}
+    .st-tr-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.st-tr-t b{font-size:15px;color:#57534E}.st-tr-t span{font-size:13px;color:var(--ink3);line-height:1.35}
+    .st-tr-st{flex:none;font-style:normal;font-size:12.5px;font-weight:700;padding:6px 11px;border-radius:999px;background:#ECFDF3;color:#15803D;box-shadow:0 0 0 1px #BBF7D0}.st-tr-st.n{background:#F5F3EF;color:var(--ink3);box-shadow:none}
+    .st-tr-l{display:grid;grid-template-columns:repeat(var(--n,4),1fr);gap:10px;align-items:end}
+    .st-tr-c{display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0}
+    .st-tr-c>span{font-size:12.5px;color:var(--ink3);text-align:center;font-weight:600}
+    .st-tr-b{border-radius:12px 12px 6px 6px;background:#F5F3EF;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;transition:height .3s,background .2s}
+    .st-tr-b b{font-size:17px;font-weight:800;color:#A8A29E;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+    .st-tr-b small{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#fff;opacity:.95}
+    .st-tr-c.ok .st-tr-b{background:#FFF1C7}.st-tr-c.ok .st-tr-b b{color:#A86E00}
+    .st-tr-c.on .st-tr-b{background:linear-gradient(180deg,#FEBE2E,#FEAC01);box-shadow:0 8px 18px -8px rgba(254,172,1,.7)}.st-tr-c.on .st-tr-b b{color:#fff;font-size:19px}
+    .st-tr-c.on>span{color:#57534E;font-weight:700}
+    .st-tr-c.z.on .st-tr-b{background:#E7E5E4;box-shadow:none}.st-tr-c.z.on .st-tr-b b{color:#57534E}.st-tr-c.z.on .st-tr-b small{color:#78716C}
     .st-tr-x{margin:12px 0 0;padding:10px 13px;border-radius:12px;background:#FFFAEB;box-shadow:0 0 0 1px #F5E6C4;font-size:13px;line-height:1.45;color:var(--ink2)}.st-tr-x b{color:#A86E00}
     .st-st,.st-dc{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:4px 0}.st-st{border-top:1px dashed var(--line);padding-top:10px;font-weight:600}.st-dc{color:#15803D;font-weight:600}.st-st b,.st-dc b{font-variant-numeric:tabular-nums;white-space:nowrap}
-    @media(max-width:560px){.st-tr-l{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:560px){.st-tr-h{flex-wrap:wrap;align-items:flex-start}.st-tr-t{flex:1 1 calc(100% - 50px)}.st-tr-st{margin-left:50px}.st-tr-l{gap:6px}.st-tr-b b{font-size:15px}.st-tr-c.on .st-tr-b b{font-size:16px}.st-tr-b small{font-size:9px}.st-tr-c>span{font-size:11px}}
     .st-tt{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:12px;font-size:17px;font-weight:700}.st-tt b{font-size:22px;font-variant-numeric:tabular-nums}
     .st-full{width:100%;justify-content:center;margin-top:8px}
     @media(max-width:900px){.st-cart{bottom:-28px;margin:14px 0 -28px}}

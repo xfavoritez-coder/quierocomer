@@ -40,8 +40,11 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan, elegir }: { m: M
   const tab = Math.max(0, v.tabs.findIndex((t) => PANT(t) === pq));
   const [act, setAct] = useQuery("activar");
   const p = precio(m, sub);
-  const nombre = local?.name || "Tu local";
-  const items: Prod[] = prods && prods.length ? prods : EJ.map((n, i) => ({ id: "e" + i, name: n[0], price: n[1], foto: null }));
+  // Mi App (dueño, dic 2026): el ejemplo del celular es siempre Hand Roll, con su logo y sus platos.
+  const demo = m.slug === "app";
+  const muestra: Local | undefined = demo ? { ...(local as Local), name: "Hand Roll", logoUrl: HR_LOGO } : local;
+  const nombre = muestra?.name || "Tu local";
+  const items: Prod[] = demo ? HR_PRODS : prods && prods.length ? prods : EJ.map((n, i) => ({ id: "e" + i, name: n[0], price: n[1], foto: null }));
   const precioTxt = p ? `${p.desde ? "Desde " : ""}${fmt(p.neto)}/mes + IVA` : null;
   const soon = esProximamente(m, sub);
   const abrirAct = () => setAct("1");
@@ -99,11 +102,11 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan, elegir }: { m: M
       </section>
 
       <section className="vt-stage">
-        <div className="vt-cap">Así se vería, <b>con tu carta de hoy</b> · {nombre}</div>
+        <div className="vt-cap">{demo ? <>Ejemplo real · <b>{nombre}</b></> : <>Así se vería, <b>con tu carta de hoy</b> · {nombre}</>}</div>
         <div className="vt-tabs" role="tablist">
           {v.tabs.map((t, i) => <button type="button" role="tab" aria-selected={i === tab} key={t} className={i === tab ? "vt-on" : ""} onClick={() => setPq(i ? PANT(t) : null)}>{t}</button>)}
         </div>
-        <div className="vt-ph"><div className="vt-notch" /><div className="vt-scr" key={tab}><Pantalla slug={m.slug} tab={tab} local={local} items={items} /></div></div>
+        <div className="vt-ph"><div className="vt-notch" /><div className="vt-scr" key={tab}><Pantalla slug={m.slug} tab={tab} local={muestra} items={items} /></div></div>
         {v.fc.map(([a, b], i) => <div key={a} className={`vt-fc ${i ? "vt-r" : "vt-l"}`}><span className="vt-dot" /><div><b>{a}</b><small>{i === 0 && m.slug === "tienda-online" ? `${b} · ${fmt(items[0].price + (items[1]?.price || 0))}` : i === 1 && m.slug === "menu-digital" ? items[0].name : b}</small></div></div>)}
       </section>
 
@@ -212,6 +215,13 @@ function Confirmar({ m, sub, onClose }: { m: ModDef; sub: SubData | null; onClos
   );
 }
 
+const HR_LOGO = "https://awbeyxfqtrdfhengabmw.supabase.co/storage/v1/object/public/fotos/restaurants/hand-roll/logo.png";
+const HR_PRODS: Prod[] = [
+  { id: "hr1", name: "Acevichado Roll", price: 9900, foto: "https://awbeyxfqtrdfhengabmw.supabase.co/storage/v1/object/public/fotos/dishes/hand-roll/cmo22e5fk002xl4048o7evqj8_0.jpg" },
+  { id: "hr2", name: "California Ebi Tempura", price: 6900, foto: "https://awbeyxfqtrdfhengabmw.supabase.co/storage/v1/object/public/fotos/dishes/hand-roll/cmo22e5c1001ql4046w43luay_0.jpg" },
+  { id: "hr3", name: "Gyozas", price: 5900, foto: "https://awbeyxfqtrdfhengabmw.supabase.co/storage/v1/object/public/fotos/dishes/hand-roll/cmo22e5530003l404fz4fx53d_0.jpg" },
+  { id: "hr4", name: "La NUEVA Promo 60", price: 52400, discountPrice: 27900, foto: "https://awbeyxfqtrdfhengabmw.supabase.co/storage/v1/object/public/fotos/dishes/cmo22e53z0000l404vsw2cksk-1790616875531-la-nueva-promo-60.webp" },
+];
 const EJ: [string, number][] = [["Tu plato estrella", 8900], ["Tu segundo favorito", 7900], ["Algo para compartir", 8500], ["Un postre", 3500]];
 
 function Logo({ local, big }: { local?: Local; big?: boolean }) {

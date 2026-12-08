@@ -134,7 +134,7 @@ export const MODS: ModDef[] = [
         ["📊", "Sabes cuánto vende", "Descargas, pedidos desde la app y ventas, en su resumen."],
       ],
       flow: ["Mi carta", "Tienda online", "App", "Clientes"], hl: "App",
-      steps: [["Escríbenos", "Te contamos cómo funciona y lo que necesitas."], ["La preparamos", "Con tu logo y tus colores, y la publicamos."], ["Comparte el link", "Con un QR en tu local y en tu tienda."]],
+      steps: [["La activas", "Eliges el plan en Mi suscripción y la pagas en línea."], ["La preparamos", "Con tu logo y tus colores, y la publicamos."], ["Comparte el link", "Con un QR en tu local y en tu tienda."]],
     },
   },
   {
