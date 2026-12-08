@@ -189,8 +189,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       g("repartidores", "Repartidores", Bike, items(by["motoristas"])),
     ]) },
     { sec: "Canales de venta", groups: clean([
-      // Página de links (dic 2026): incluida para todos los locales; primera del grupo, con «Nuevo».
-      g("paginalinks", "Página de links", Link2, (carta?.items.length || by["ecommerce"]?.items.length) ? [{ label: "Página de links", href: `${base}/pagina-links` }] : [], "Nuevo", true),
+      // Página de links (dic 2026): incluida para todos los locales; primera del grupo.
+      g("paginalinks", "Página de links", Link2, (carta?.items.length || by["ecommerce"]?.items.length) ? [{ label: "Página de links", href: `${base}/pagina-links` }] : [], undefined, true),
       // Orden pedido por el dueño (dic 2026): Tienda online, Menú digital, Pedidos WhatsApp, App.
       // Encuestas es configuración: va como pestaña «Encuesta de satisfacción» en Configuración (?tab=encuesta).
       g("tienda", "Tienda online", Store, items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas")),
