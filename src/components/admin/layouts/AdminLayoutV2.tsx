@@ -21,6 +21,7 @@ import Recorrido, { abrirRecorrido } from "@/components/v2/Recorrido";
 import { VistaSucursalProvider, leerVista, guardarVista, type VistaSucursal } from "@/components/v2/vistaSucursal";
 import { ROL, rolDe } from "@/components/v2/usuarios/roles";
 import { Campana, useConteo, AVISOS_CSS } from "@/components/v2/avisos/Avisos";
+import { supabase } from "@/lib/supabase";
 
 interface Restaurant { id: string; name: string; slug: string; logoUrl?: string | null; plan?: string; hasToteat?: boolean; profileType?: string; branchName?: string | null }
 
@@ -476,6 +477,47 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   const nombreVista = vista.tipo === "todas" ? "Todas las sucursales" : vista.tipo === "marca" ? `Todas · ${vista.marca}` : etiqueta(selected);
   // Notificaciones de la vista: la sucursal elegida o todas las de «Todas» / «Todas · marca».
   const idsAvisos = useMemo(() => (vista.tipo === "una" ? (selected?.id ? [selected.id] : []) : vista.ids), [vista, selected?.id]);
+  // Números del menú (dueño, dic 2026): pedidos activos del Punto de venta siempre al día (realtime de PosOrder,
+  // con una consulta que solo cuenta; dentro del POS manda el número del propio POS), y en Clientes el total de
+  // clientes y los recuperados, en gris. Todo se pide después de pintar la página, sin bloquearla.
+  const tienePos = allGroups.some((g) => g.id === "pos" && !g.locked);
+  const tieneCli = allGroups.some((g) => g.id === "clientes");
+  const keyIds = idsAvisos.slice(0, 30).join(",");
+  const [posVivo, setPosVivo] = useState<number | null>(null);
+  const [cliN, setCliN] = useState<{ clientes: number | null; recuperados: number } | null>(null);
+  useEffect(() => {
+    setPosVivo(null);
+    if (!tienePos || !keyIds) return;
+    let vivo = true, t: ReturnType<typeof setTimeout> | null = null;
+    const cargar = () => fetch(`/api/panel/contadores?que=pos&ids=${encodeURIComponent(keyIds)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null)).then((d) => { if (vivo && typeof d?.pos === "number") setPosVivo(d.pos); }).catch(() => {});
+    const pronto = () => { if (t) clearTimeout(t); t = setTimeout(cargar, 700); };
+    const t0 = setTimeout(cargar, 300);
+    const sb = supabase;
+    const chs = sb ? keyIds.split(",").map((id) => sb.channel(`menu-pos-${id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "PosOrder", filter: `restaurantId=eq.${id}` }, pronto)
+      .subscribe()) : [];
+    const iv = setInterval(() => { if (document.visibilityState === "visible") cargar(); }, 60_000);
+    const onVis = () => { if (document.visibilityState === "visible") cargar(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { vivo = false; clearTimeout(t0); if (t) clearTimeout(t); clearInterval(iv); chs.forEach((ch) => sb?.removeChannel(ch)); document.removeEventListener("visibilitychange", onVis); };
+  }, [tienePos, keyIds]);
+  useEffect(() => {
+    setCliN(null);
+    if (!tieneCli || !keyIds) return;
+    const k = `qc_cnt_cli:${keyIds}`;
+    try { const c = JSON.parse(sessionStorage.getItem(k) || "null"); if (c && Date.now() - c.t < 600_000) { setCliN(c.d); return; } } catch {}
+    let vivo = true;
+    const t = setTimeout(() => fetch(`/api/panel/contadores?que=clientes&ids=${encodeURIComponent(keyIds)}`)
+      .then((r) => (r.ok ? r.json() : null)).then((d) => {
+        if (!vivo || !d || d.error) return;
+        const v = { clientes: d.clientes ?? null, recuperados: d.recuperados || 0 };
+        setCliN(v); try { sessionStorage.setItem(k, JSON.stringify({ t: Date.now(), d: v })); } catch {}
+      }).catch(() => {}), 1500);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [tieneCli, keyIds]);
+  const fmtN = (n: number) => n.toLocaleString("es-CL");
+
   const nombresAvisos = useMemo(() => Object.fromEntries(restaurants.map((r: any) => [r.id, r.name === etiqueta(r) ? r.name : `${r.name} · ${etiqueta(r)}`])), [restaurants]); // eslint-disable-line react-hooks/exhaustive-deps
   const elegirTodas = () => { guardarVista("todas"); setVistaRaw("todas"); setLocOpen(false); setMob(false); };
   const elegirMarca = (k: string, rs: any[]) => {
@@ -658,7 +700,12 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
         <Icon className="i v2-li" /><ChevronRight className="v2-tw" />
       </span>
     );
-    const badge = gr.id === "pos" && posBadge > 0 ? String(posBadge) : gr.badge;
+    const nPos = enPosRuta ? posBadge : posVivo ?? 0;
+    const badge = gr.id === "pos" && nPos > 0 ? String(nPos) : gr.badge;
+    // Clientes: el total en gris (no es una alerta) y en Recuperación los recuperados.
+    const gris = gr.id === "clientes" && cliN?.clientes ? fmtN(cliN.clientes) : null;
+    const subN = (href: string) => gr.id === "clientes" && href.endsWith("/clientes/recuperacion") && cliN?.recuperados
+      ? <span className="v2-bd gris" title="Clientes recuperados">{fmtN(cliN.recuperados)}</span> : null;
     // Minutos de Delivery y Retiro en una segunda línea bajo «Tiempos de entrega» (antes «50 · 35 min» al lado,
     // que no se entendía y se cortaba).
     const mini = posMin?.delivery || posMin?.retiro
@@ -671,13 +718,13 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
         <>
           <Link data-tour={gr.id} className={`v2-it v2-nt${subs.length ? " v2-has" : ""}${activeHref === it.href ? " on" : isOn ? " grp-on" : ""}${isOpen && subs.length ? " open" : ""}`} href={it.href}
             onClick={() => { if (subs.length) setOpen((o) => new Set(o).add(gr.id)); }}>
-            {subs.length ? lead : <Icon className="i" />}<span>{gr.label}</span>{badge && <span className="v2-bd">{badge}</span>}
+            {subs.length ? lead : <Icon className="i" />}<span>{gr.label}</span>{badge ? <span className="v2-bd">{badge}</span> : gris && <span className="v2-bd gris" title="Clientes">{gris}</span>}
           </Link>
           {isOpen && subs.length > 0 && (
             <div className="v2-sub">
               {subs.map((s) => (
                 <Link key={s.href} className={`v2-it${s.href === activeHref ? " on" : ""}`} href={s.href}>
-                  {mini && s.href.endsWith("/punto-de-venta/tiempos") ? <span className="v2-two">{s.label}<small className="v2-mini">{mini}</small></span> : s.label}
+                  {mini && s.href.endsWith("/punto-de-venta/tiempos") ? <span className="v2-two">{s.label}<small className="v2-mini">{mini}</small></span> : s.label}{subN(s.href)}
                 </Link>
               ))}
             </div>
@@ -698,13 +745,13 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     return (
       <>
         <button data-tour={gr.id} className={`v2-it v2-nt v2-has${isOn ? " grp-on" : ""}${isOpen ? " open" : ""}`} onClick={() => toggle(gr.id)} aria-expanded={isOpen}>
-          {lead}<span>{gr.label}</span>{badge && <span className="v2-bd">{badge}</span>}
+          {lead}<span>{gr.label}</span>{badge ? <span className="v2-bd">{badge}</span> : gris && <span className="v2-bd gris" title="Clientes">{gris}</span>}
         </button>
         {isOpen && (
           <div className="v2-sub">
             {gr.items.map((it) => (
               <Link key={it.href} className={`v2-it${it.href === activeHref ? " on" : ""}`} href={it.href}>
-                {mini && it.href.endsWith("/punto-de-venta/tiempos") ? <span className="v2-two">{it.label}<small className="v2-mini">{mini}</small></span> : it.label}
+                {mini && it.href.endsWith("/punto-de-venta/tiempos") ? <span className="v2-two">{it.label}<small className="v2-mini">{mini}</small></span> : it.label}{subN(it.href)}
               </Link>
             ))}
           </div>
@@ -1055,6 +1102,7 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-prueba{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px;padding:10px 12px 10px 16px;border-radius:12px;background:linear-gradient(120deg,#FFF6E0,#FFFBF2);box-shadow:inset 0 0 0 1px #FBE3A6;font-size:13.5px;color:#57534E}
 .v2-prueba b{color:#3F3A36}
 .v2-prueba button{margin-left:auto;display:inline-flex;align-items:center;gap:4px;border-radius:10px;background:#FEAC01;color:#fff;font-weight:600;font-size:13px;padding:8px 12px;border:0;cursor:pointer}.v2-prueba button svg{width:15px;height:15px}
+.v2-bd.gris{background:transparent;color:var(--ink3,#78716C);font-weight:600;padding:1px 2px}
 .v2-bd{margin-left:auto;font:700 11px 'IBM Plex Mono',ui-monospace,monospace;background:var(--amber);color:#fff;border-radius:99px;padding:1px 7px;flex:none}
 .v2-two{display:flex;flex-direction:column;line-height:1.25;min-width:0}.v2-mini{font-size:11.5px;color:var(--mute);font-weight:500;font-variant-numeric:tabular-nums;margin-top:1px}
 /* Punto de venta dentro de la app: alto completo, sin barra de arriba ni márgenes. */
