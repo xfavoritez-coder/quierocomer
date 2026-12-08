@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { parseCentroPedidosConfig } from "@/lib/ecommerce/config";
 
 /**
  * Checks admin auth via cookie-based auth.
@@ -102,6 +103,33 @@ export async function requireRestaurantForOwner(
 
   await assertOwnsRestaurant(req, restaurantId);
   return restaurantId;
+}
+
+/**
+ * Carta COMPARTIDA (multimarca): ¿el usuario puede gestionar la carta de `cartaRestaurantId`
+ * PORQUE opera un local (`viaRestaurantId`) que vende esa carta?
+ * Se cumple cuando: el usuario tiene acceso a `viaRestaurantId` (dueño o staff, o superadmin),
+ * ambos locales son del MISMO dueño, y `viaRestaurantId` tiene `sellsMenuFromRestaurantId` =
+ * `cartaRestaurantId`. Mismo criterio que la lectura de la carta compartida
+ * (verifySharedMenuAccess en /api/panel/ecommerce/menu). Pensado SOLO para agotar/reponer.
+ */
+export async function sellsSharedCarta(
+  req: NextRequest,
+  cartaRestaurantId: string,
+  viaRestaurantId: string | null | undefined,
+): Promise<boolean> {
+  if (!viaRestaurantId || viaRestaurantId === cartaRestaurantId) return false;
+  // El usuario debe tener acceso al local que vende la carta (via).
+  if (!isSuperAdmin(req)) {
+    const owned = await getOwnedRestaurantIds(req);
+    if (!owned || !owned.includes(viaRestaurantId)) return false;
+  }
+  const [via, target] = await Promise.all([
+    prisma.restaurant.findUnique({ where: { id: viaRestaurantId }, select: { ownerId: true, centroPedidosConfig: true } }),
+    prisma.restaurant.findUnique({ where: { id: cartaRestaurantId }, select: { ownerId: true } }),
+  ]);
+  if (!via || !target || !via.ownerId || via.ownerId !== target.ownerId) return false;
+  return parseCentroPedidosConfig(via.centroPedidosConfig).sellsMenuFromRestaurantId === cartaRestaurantId;
 }
 
 /**

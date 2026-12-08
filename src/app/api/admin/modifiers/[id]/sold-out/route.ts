@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { checkAdminAuth, isSuperAdmin, getOwnedRestaurantIds } from "@/lib/adminAuth";
+import { checkAdminAuth, isSuperAdmin, getOwnedRestaurantIds, sellsSharedCarta } from "@/lib/adminAuth";
 import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
 import { revalidateEcommerceCache } from "@/lib/ecommerce/revalidate";
 
@@ -30,7 +30,11 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
 
   if (!isSuperAdmin(req)) {
     const ownedIds = await getOwnedRestaurantIds(req);
-    if (!ownedIds || !ownedIds.includes(restaurantId)) {
+    let allowed = !!ownedIds && ownedIds.includes(restaurantId);
+    // Carta compartida (multimarca): el local que VENDE esta carta puede agotar/reponer sus
+    // modificadores pasando ?forRestaurantId=<su local>. Mismo criterio que la carta de platos.
+    if (!allowed) allowed = await sellsSharedCarta(req, restaurantId, req.nextUrl.searchParams.get("forRestaurantId"));
+    if (!allowed) {
       return NextResponse.json({ error: "No tienes acceso a este modificador" }, { status: 403 });
     }
   }

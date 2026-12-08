@@ -395,10 +395,11 @@ export default function PosCartaPanel({ restaurantId, title, onBack }: { restaur
     setData(d => d ? { ...d, products: d.products.map(p => p.id === id ? { ...p, is_sold_out: next } : p) } : d)
     broadcastSoldOut('product', id, next) // sincroniza el tomador de pedidos al instante
     try {
-      const res = await fetch(`/api/admin/dishes/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ soldOut: next }) })
+      // Carta compartida: el plato es del local DUEÑO de la carta; forRestaurantId autoriza agotarlo desde este local.
+      const res = await fetch(`/api/admin/dishes/${id}${isShared ? `?forRestaurantId=${restaurantId}` : ''}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ soldOut: next }) })
       if (!res.ok) { setData(d => d ? { ...d, products: d.products.map(p => p.id === id ? { ...p, is_sold_out: !next } : p) } : d); broadcastSoldOut('product', id, !next) }
     } catch { setData(d => d ? { ...d, products: d.products.map(p => p.id === id ? { ...p, is_sold_out: !next } : p) } : d); broadcastSoldOut('product', id, !next) }
-  }, [])
+  }, [isShared, restaurantId])
 
   const toggleModSoldOut = useCallback(async (id: string, next: boolean) => {
     const apply = (val: boolean) => setData(d => d ? {
@@ -408,10 +409,10 @@ export default function PosCartaPanel({ restaurantId, title, onBack }: { restaur
     apply(next)
     broadcastSoldOut('option', id, next)
     try {
-      const res = await fetch(`/api/admin/modifiers/${id}/sold-out`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ soldOut: next }) })
+      const res = await fetch(`/api/admin/modifiers/${id}/sold-out${isShared ? `?forRestaurantId=${restaurantId}` : ''}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ soldOut: next }) })
       if (!res.ok) { apply(!next); broadcastSoldOut('option', id, !next) }
     } catch { apply(!next); broadcastSoldOut('option', id, !next) }
-  }, [])
+  }, [isShared, restaurantId])
 
 
   const handleProductSaved = useCallback((saved: Partial<Product> & { id: string }) => {

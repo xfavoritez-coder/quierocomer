@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { checkAdminAuth, assertOwnsRestaurant, authErrorResponse } from "@/lib/adminAuth";
+import { checkAdminAuth, assertOwnsRestaurant, authErrorResponse, sellsSharedCarta } from "@/lib/adminAuth";
 import { translateDish } from "@/lib/ai/translateContent";
 import { logActivity } from "@/lib/admin/logActivity";
 import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
@@ -17,7 +17,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     // Ownership check: fetch dish first to get restaurantId + current name/desc for translation comparison
     const existing = await prisma.dish.findUnique({ where: { id }, select: { restaurantId: true, name: true, description: true } });
     if (!existing) return NextResponse.json({ error: "Plato no encontrado" }, { status: 404 });
-    await assertOwnsRestaurant(req, existing.restaurantId);
+    // Permiso normal: dueño/super del local de la carta. Excepción ACOTADA: un local que VENDE
+    // esta carta compartida (multimarca) puede SOLO agotar/reponer (soldOut) — nunca editar el
+    // plato — pasando ?forRestaurantId=<su local>. Cualquier otro cambio exige propiedad directa.
+    const via = req.nextUrl.searchParams.get("forRestaurantId");
+    const soldOutOnly = !!body && typeof body === "object" && body.soldOut !== undefined && Object.keys(body).every((k) => k === "soldOut");
+    const cartaCompartida = !!via && soldOutOnly && (await sellsSharedCarta(req, existing.restaurantId, via));
+    if (!cartaCompartida) await assertOwnsRestaurant(req, existing.restaurantId);
 
     // Enforce max 5 RECOMMENDED for non-Premium plans
     if (body.tags !== undefined && body.tags.includes("RECOMMENDED")) {

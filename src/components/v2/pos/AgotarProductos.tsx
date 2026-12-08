@@ -118,7 +118,8 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
   const avisar = (id: string, v: boolean) => window.dispatchEvent(new CustomEvent(POS_SOLDOUT_EVENT, { detail: { kind: "product", id, soldOut: v } }));
   const guardar = async (id: string, v: boolean) => {
     try {
-      const r = await fetch(`/api/admin/dishes/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ soldOut: v }) });
+      // Carta compartida: el plato es del local DUEÑO de la carta; forRestaurantId autoriza agotarlo desde este local.
+      const r = await fetch(`/api/admin/dishes/${id}${isShared ? `?forRestaurantId=${restaurantId}` : ""}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ soldOut: v }) });
       return r.ok;
     } catch { return false; }
   };
@@ -141,7 +142,7 @@ export default function AgotarProductos({ restaurantId }: { restaurantId: string
   const avisarMod = (id: string, v: boolean) => window.dispatchEvent(new CustomEvent(POS_SOLDOUT_EVENT, { detail: { kind: "option", id, soldOut: v } }));
   const guardarMod = async (id: string, v: boolean) => {
     try {
-      const r = await fetch(`/api/admin/modifiers/${id}/sold-out`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ soldOut: v }) });
+      const r = await fetch(`/api/admin/modifiers/${id}/sold-out${isShared ? `?forRestaurantId=${restaurantId}` : ""}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ soldOut: v }) });
       return r.ok;
     } catch { return false; }
   };
