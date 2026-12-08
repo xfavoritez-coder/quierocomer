@@ -720,8 +720,8 @@ export function Styles() {
     .q-cmt-d{font-size:12px;color:var(--ink3);margin-left:auto}
     .q-cmt-t{margin:0;font-size:13.5px;color:var(--ink2);line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
     .q-tv{padding:0 18px}
-    .q-tv-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 12px;padding-bottom:2px}.q-tv-tabs::-webkit-scrollbar{display:none}
-    .q-tv-tabs button{flex:none;border:1px solid var(--line)!important;background:#fff!important;border-radius:999px!important;padding:5px 12px;font:500 12.5px inherit;color:var(--ink2);cursor:pointer;white-space:nowrap}
+    .q-tv-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:4px 0 12px;padding-bottom:2px}.q-tv-tabs::-webkit-scrollbar{display:none}
+    .q-tv-tabs button{flex:none;border:1px solid var(--line)!important;background:#fff!important;border-radius:999px!important;padding:4px 11px!important;min-height:0!important;height:auto!important;font-family:inherit;font-size:12.5px!important;font-weight:500;line-height:1.4!important;color:var(--ink2);cursor:pointer;white-space:nowrap;box-shadow:none!important}
     .q-tv-tabs button:hover{border-color:#D6D3CE}.q-tv-tabs button.on{background:#FFF4D6!important;border-color:#FEAC01!important;color:#57534E;font-weight:600}
     .q-tv-h,.q-tv-r{display:grid;grid-template-columns:minmax(0,1fr) 76px 96px;align-items:center;gap:10px}
     .q-tv-r{padding:11px 0;border-top:1px solid var(--pline)}
