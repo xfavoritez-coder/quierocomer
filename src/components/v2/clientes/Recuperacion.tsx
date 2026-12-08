@@ -13,6 +13,9 @@ import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, ChevronRight, CircleHelp, Plus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Panel, Toast, V2Styles, fmt, slugify, Girando } from "@/components/v2/ui";
+import { Vitrina, VITRINA_CSS } from "@/components/v2/modulos/Vitrina";
+import { modBySlug, enSuscripcion, diasPrueba, type Local } from "@/components/v2/modulos/catalogo";
+import { useModulos, puedeActivar } from "@/components/v2/modulos/useModulos";
 import { Avi, CrmStyles, Franja, Interruptor, Kpis, Seg, fechaCorta, sale, useUrl } from "./crm";
 
 type Estado = "recuperada" | "en-espera" | "no-volvio" | "proximo";
@@ -135,6 +138,8 @@ export default function RecuperacionV2() {
   const objetivo = ids || (rid ? [rid] : []);
   const nAct = ids ? (datos?.activas || []).filter((x) => ids.includes(x)).length : on ? 1 : 0;
   const [cambiando, setCambiando] = useState(false);
+  const [usar, setUsar] = useState(false); // ya lo tiene en su plan: se muestra la pantalla aunque nunca la usó
+  const prueba = diasPrueba((session?.restaurants.find((x) => x.id === rid) as Local | undefined)?.pruebas?.["recuperacion-de-clientes"]);
   const [apagar, setApagar] = useState(false);
   const cambiar = async (v: boolean) => {
     setCambiando(true); setApagar(false);
@@ -154,6 +159,9 @@ export default function RecuperacionV2() {
     finally { setCambiando(false); }
   };
 
+  // Nunca la usó y está apagada (una sucursal): la vitrina del módulo, con prueba gratis de 7 días.
+  if (datos && !ids && !datos.config.activa && datos.kpis.contactados === 0 && !usar) return <VitrinaRecup onUsar={() => setUsar(true)} />;
+
   return (
     <div className="q cr">
       <V2Styles /><CrmStyles />
@@ -166,7 +174,7 @@ export default function RecuperacionV2() {
         <Franja on={on} accion={ids ? undefined : "Configurar"} onAccion={() => setSp({ configurar: "1", cliente: null })}
           extra={<button type="button" role="switch" aria-checked={on} aria-label={on ? "Apagar la recuperación automática" : "Activar la recuperación automática"} title={on ? "Apagar" : "Activar"}
             disabled={cambiando} className={`cr-sw${on ? " is-on" : ""}`} onClick={() => (on ? setApagar(true) : cambiar(true))} />}>
-          {on ? <><b>Recuperación automática activada{ids && nAct < ids.length ? ` en ${nAct} de ${ids.length} sucursales` : ""}.</b> <span className="cr-only-d">Cada mañana revisa quién dejó de venir y le escribe por correo.</span></>
+          {on ? <><b>Recuperación automática activada{ids && nAct < ids.length ? ` en ${nAct} de ${ids.length} sucursales` : ""}.</b> <span className="cr-only-d">{prueba ? <>Prueba gratis: {prueba === 1 ? "queda 1 día" : `quedan ${prueba} días`}.</> : "Cada mañana revisa quién dejó de venir y le escribe por correo."}</span></>
             : <><b>Recuperación automática apagada.</b> No se envía nada.</>}
         </Franja>
         <Kpis items={[
@@ -465,3 +473,14 @@ const CF_CSS = `
   .cf-pie{flex-direction:column;align-items:stretch;padding:16px 20px 20px}
 }
 `;
+
+/** Vitrina de Recuperación de clientes (igual que las de los otros módulos): prueba gratis o activar. */
+function VitrinaRecup({ onUsar }: { onUsar: () => void }) {
+  const { session, local, sub, prods } = useModulos(true);
+  const m = modBySlug("recuperacion-de-clientes")!;
+  const sel = session?.restaurants.find((r) => r.id === session?.selectedRestaurantId);
+  const enPlan = !!sub && enSuscripcion(m, null, sub);
+  useEffect(() => { if (enPlan) onUsar(); }, [enPlan, onUsar]);
+  if (!sub || enPlan) return <div className="q"><V2Styles /><Girando texto="Cargando recuperación…" /></div>;
+  return <div className="q"><V2Styles /><style>{VITRINA_CSS}</style><Vitrina m={m} local={local} sub={sub} prods={prods} canAct={puedeActivar(session?.role, sel?.menuSections)} enPlan={false} /></div>;
+}

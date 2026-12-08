@@ -19,7 +19,7 @@
 import { prisma } from "@/lib/prisma";
 import { guardarPromo, leerPromo } from "@/lib/billing/promo";
 
-export const MODULOS_PRUEBA = ["tienda-online", "punto-de-venta", "inventario", "finanzas", "pedidos-whatsapp"] as const;
+export const MODULOS_PRUEBA = ["tienda-online", "punto-de-venta", "inventario", "finanzas", "pedidos-whatsapp", "recuperacion-de-clientes"] as const;
 export type ModuloPrueba = (typeof MODULOS_PRUEBA)[number];
 export const DIAS_PRUEBA = 7;
 export const PCT_DESCUENTO = 20;
@@ -36,7 +36,22 @@ const MARCA: Partial<Record<ModuloPrueba, "ecommerceEnabled" | "posEnabled" | "b
 // Pedidos Wsp usa la marca al revés: orderingNavHidden = true lo esconde.
 const WSP = "pedidos-whatsapp";
 const ITEMS_WSP = ["d812571e-4a3e-416c-8162-2e9c1c66a16a", "pedidos-wa", "whatsapp"];
+// Recuperación de clientes no tiene marca propia: se enciende con recovery.enabled de la config de la tienda.
+const REC = "recuperacion-de-clientes";
+const ITEMS_REC = ["recuperacion", "87bd789c-a022-431b-a6ff-6c663e113b0c", "tienda-alto"];
+async function recuperacionOn(rid: string): Promise<boolean> {
+  const r = await prisma.restaurant.findUnique({ where: { id: rid }, select: { ecommerceStoreConfig: true } });
+  const c = r?.ecommerceStoreConfig as { recovery?: { enabled?: boolean } } | null;
+  return !!c?.recovery?.enabled;
+}
 async function encender(rid: string, m: ModuloPrueba, on: boolean) {
+  if (m === REC) {
+    const r = await prisma.restaurant.findUnique({ where: { id: rid }, select: { ecommerceStoreConfig: true } });
+    const prev = (r?.ecommerceStoreConfig && typeof r.ecommerceStoreConfig === "object" && !Array.isArray(r.ecommerceStoreConfig)) ? (r.ecommerceStoreConfig as Record<string, unknown>) : {};
+    const rec = (prev.recovery && typeof prev.recovery === "object" ? prev.recovery : {}) as Record<string, unknown>;
+    await prisma.restaurant.update({ where: { id: rid }, data: { ecommerceStoreConfig: { ...prev, recovery: { ...rec, enabled: on } } as object } });
+    return;
+  }
   if (m === WSP) { await prisma.restaurant.update({ where: { id: rid }, data: { orderingNavHidden: !on } }); return; }
   const marca = MARCA[m];
   if (marca) await prisma.restaurant.update({ where: { id: rid }, data: { [marca]: on } });
@@ -75,6 +90,7 @@ async function yaLoTiene(rid: string, m: ModuloPrueba): Promise<boolean> {
   const r = await prisma.restaurant.findUnique({ where: { id: rid }, select: { ecommerceEnabled: true, posEnabled: true, bodegaEnabled: true, orderingNavHidden: true, slug: true } });
   if (!r) return true;
   if (m === WSP) return !r.orderingNavHidden;
+  if (m === REC) return recuperacionOn(rid);
   const marca = MARCA[m];
   if (marca) return !!r[marca];
   const { localesConFinanzas } = await import("@/lib/billing/subscription-helpers");
@@ -118,7 +134,7 @@ export async function aplicarDescuentoPrueba(rid: string): Promise<boolean> {
 /** ¿Contrató algo después de empezar la prueba? (cualquier ítem activado desde entonces). */
 async function contratoDesde(rid: string, m: ModuloPrueba, desde: Date): Promise<boolean> {
   const where = { restaurantId: rid, status: "ACTIVE", activatedAt: { gte: desde } } as const;
-  const filtro = m === "tienda-online" ? { categoryId: "tienda-online" } : m === "punto-de-venta" ? { categoryId: "__plans" } : m === WSP ? { itemId: { in: ITEMS_WSP } } : {};
+  const filtro = m === "tienda-online" ? { categoryId: "tienda-online" } : m === "punto-de-venta" ? { categoryId: "__plans" } : m === WSP ? { itemId: { in: ITEMS_WSP } } : m === REC ? { itemId: { in: ITEMS_REC } } : {};
   return (await prisma.billingSubscription.count({ where: { ...where, ...filtro } })) > 0;
 }
 

@@ -197,9 +197,26 @@ export const MODS: ModDef[] = [
   },
   {
     slug: "recuperacion-de-clientes", nombre: "Recuperación de clientes", icon: Users, cobro: { tipo: "addon", id: "recuperacion" },
-    pitch: "Recupera a los clientes que dejaron de venir, en automático.",
+    pitch: "Recupera a los clientes que dejaron de venir, en automático.", donde: "Clientes › Recuperación", abrir: "/panel/clientes/recuperacion",
     promesa: "Los que dejaron de venir, de vuelta",
-    ben: [["✉️", "Les escribimos solos", "Cuando un cliente deja de venir, le llega un correo. Tú no haces nada."], ["🎁", "Un cupón para volver", "Con un descuento para que regrese."], ["📈", "Ves quién volvió", "Y cuánto compró al volver."]],
+    ben: [["✉️", "Les escribimos solos", "Cuando un cliente deja de venir, le llega un correo. Tú no haces nada."], ["🎁", "Un cupón para volver", "Con el descuento que tú eliges."], ["📈", "Ves quién volvió", "Y cuánto compró al volver."]],
+    vitrina: {
+      h: "Los clientes que se fueron, de vuelta.",
+      sub: "Cada mañana revisamos quién dejó de venir y le escribimos por ti: primero le preguntamos por qué, y luego le regalamos un cupón para que vuelva. Tú solo ves cuántos volvieron y cuánto vendiste.",
+      t: "Encuesta y cupón automáticos para los clientes que dejaron de venir",
+      tabs: ["Encuesta", "Cupón", "Volvió"],
+      fc: [["Encuesta respondida", "Martina · «Precios altos»"], ["Cliente recuperado", "Martina volvió con su cupón 🎉"]],
+      feats: [
+        ["🔎", "Detecta a los que se fueron", "Sabe cada cuánto viene cada cliente y nota cuándo dejó de venir."],
+        ["✉️", "Le pregunta por qué", "Un correo con tu logo: «¿por qué no volviste?». Responde con un clic."],
+        ["🎁", "Un cupón que tú eliges", "Tú decides el descuento. Le llega con un código único, para la tienda online o el local."],
+        ["📊", "Sabes por qué se van", "Precios, delivery, atención… los motivos ordenados para que mejores."],
+        ["💰", "Ves cuánto recuperaste", "Quién volvió, qué pidió y cuánto gastó al volver."],
+        ["🤝", "Sin molestar", "Cada cliente recibe la encuesta y el cupón una sola vez. Nunca a quien se dio de baja."],
+      ],
+      flow: ["Punto de venta", "Tienda online", "Recuperación", "Clientes", "Reportes"], hl: "Recuperación",
+      steps: [["Actívala", "Con un clic, sin configurar nada."], ["Elige tu descuento", "El cupón que les regalas para volver."], ["Mira quién vuelve", "Cada mañana les escribimos solos."]],
+    },
   },
   {
     slug: "boletas-electronicas", nombre: "Boletas electrónicas", icon: FileText, cobro: { tipo: "addon", id: "boletas" },
@@ -300,7 +317,7 @@ export type Local = {
   pruebas?: Record<string, { inicio: string; fin: string; estado: "activa" | "terminada" | "contratada" }>;
 };
 /** Módulos con prueba gratis de 7 días. */
-export const CON_PRUEBA = ["tienda-online", "punto-de-venta", "inventario", "finanzas", "pedidos-whatsapp"];
+export const CON_PRUEBA = ["tienda-online", "punto-de-venta", "inventario", "finanzas", "pedidos-whatsapp", "recuperacion-de-clientes"];
 /** Días que quedan de una prueba activa (redondeado hacia arriba), o null. */
 export function diasPrueba(p?: { fin: string; estado: string } | null): number | null {
   if (!p || p.estado !== "activa") return null;
