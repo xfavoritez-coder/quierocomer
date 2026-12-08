@@ -114,7 +114,10 @@ type Bucket = { date: string; label: string; newClients: number; recurringClient
 const SERIES: [string, string][] = [["7d", "7 días"], ["30d", "30 días"], ["90d", "90 días"], ["365d", "1 año"]];
 function NuevosRecurrentes({ c }: { c: Ctx }) {
   const serie = SERIES.some((x) => x[0] === c.sp.get("serie")) ? (c.sp.get("serie") as string) : "30d";
-  const { data, error } = useJson<{ buckets: Bucket[]; gran: string }>(`/api/panel/ecommerce/pos-orders/clients/chart?restaurantId=${c.rid}&range=${serie}`);
+  // Respetar la sucursal seleccionada: sin branchIds la API auto-expande a toda la marca (brandSlug).
+  // Con «Todas» se pasan los ids explícitos; con una sola sucursal se pasa solo esa.
+  const branchParam = c.ids ? `&branchIds=${c.ids.join(",")}` : "";
+  const { data, error } = useJson<{ buckets: Bucket[]; gran: string }>(`/api/panel/ecommerce/pos-orders/clients/chart?restaurantId=${c.rid}&range=${serie}${branchParam}`);
   const bs = data?.buckets || [];
   const nuevos = bs.reduce((s, b) => s + b.newClients, 0), rec = bs.reduce((s, b) => s + b.recurringClients, 0);
   const max = Math.max(1, ...bs.map((b) => b.newClients + b.recurringClients));
