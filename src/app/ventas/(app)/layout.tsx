@@ -13,12 +13,22 @@ export default async function VentasAppLayout({ children }: { children: React.Re
   return (
     <>
       <header className="ventas-bar">
-        <Link href="/ventas" className="ventas-brand"><span className="mk">Q</span><span className="t">Ventas</span></Link>
+        <Link href="/ventas" className="ventas-brand">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="" width={34} height={36} />
+          <span className="t">QuieroComer</span>
+          <span className="tag">Ventas</span>
+        </Link>
         <NavLinks isAdmin={seller.role === "ADMIN"} />
-        <span className="me" style={{ fontSize: 13, color: "var(--ink-3)", whiteSpace: "nowrap" }}>{seller.name}</span>
-        <form action="/api/ventas/logout" method="post">
-          <button className="ventas-btn ghost" style={{ padding: "7px 12px", fontSize: 13 }}>Salir</button>
-        </form>
+        <div className="ventas-me">
+          <span className="av" aria-hidden="true">{seller.name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</span>
+          <span className="nm">{seller.name}</span>
+          <form action="/api/ventas/logout" method="post">
+            <button className="out" title="Salir" aria-label="Salir">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4M14 12H4" /></svg>
+            </button>
+          </form>
+        </div>
       </header>
       <main className="ventas-main">{children}</main>
     </>

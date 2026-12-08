@@ -2,12 +2,35 @@
 .ventas-root{--bg:#FAF9F7;--surface:#fff;--sunk:#F3F1EC;--line:#ECE8E1;--ink:#57534E;--ink-2:#78716C;--ink-3:#A8A29E;--amber:#FEAC01;--amber-ink:#A86E00;--amber-tint:#FFF4D6;
   --sans:'Inter',ui-sans-serif,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace;
   min-height:100dvh;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
-.ventas-bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;height:60px;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--line)}
-.ventas-brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:15px;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
-.ventas-brand .mk{width:34px;height:34px;border-radius:10px;background:var(--amber);display:grid;place-items:center;color:#fff;font-weight:800;box-shadow:0 6px 14px -8px rgba(254,172,1,.6)}
-.ventas-nav{display:flex;gap:4px;flex:1;overflow-x:auto;scrollbar-width:none}
-.ventas-nav a{padding:8px 12px;border-radius:9px;font-size:14px;font-weight:600;color:var(--ink-2);text-decoration:none;white-space:nowrap}
-.ventas-nav a:hover{background:var(--sunk)}
+.ventas-bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:20px;height:68px;padding:0 24px;background:rgba(255,255,255,.88);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
+.ventas-brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;letter-spacing:-.03em;color:var(--ink);text-decoration:none;flex:none}
+.ventas-brand img{width:32px;height:auto;display:block}
+.ventas-brand .tag{font-size:11.5px;font-weight:700;letter-spacing:.02em;color:#A86E00;background:#FFF4D6;border-radius:999px;padding:3px 9px;margin-left:2px}
+.ventas-nav{display:flex;gap:2px;margin:0 auto;padding:4px;background:var(--sunk);border-radius:14px}
+.ventas-nav a{display:flex;align-items:center;gap:7px;padding:8px 14px;border-radius:10px;font-size:14px;font-weight:600;color:var(--ink-2);text-decoration:none;white-space:nowrap;transition:background .15s,color .15s,box-shadow .15s}
+.ventas-nav a:hover{color:var(--ink)}
+.ventas-nav a .ic{display:grid;place-items:center}
+.ventas-nav a svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ventas-nav a.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(87,83,78,.12),0 4px 12px -6px rgba(87,83,78,.18)}
+.ventas-nav a.on .ic{color:#FEAC01}
+.ventas-me{display:flex;align-items:center;gap:10px;flex:none}
+.ventas-me .av{width:34px;height:34px;border-radius:50%;background:#FFF4D6;color:#A86E00;display:grid;place-items:center;font-size:13px;font-weight:800}
+.ventas-me .nm{font-size:13.5px;font-weight:600;color:var(--ink-2);white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis}
+.ventas-me form{margin:0}
+.ventas-me .out{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink-2);display:grid;place-items:center;cursor:pointer}
+.ventas-me .out:hover{background:var(--sunk);color:var(--ink)}
+.ventas-me .out svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:1100px){.ventas-me .nm{display:none}}
+@media (max-width:760px){
+  .ventas-bar{height:58px;padding:0 14px;justify-content:space-between}
+  .ventas-nav{position:fixed;left:0;right:0;bottom:0;z-index:40;margin:0;border-radius:0;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));justify-content:space-around}
+  .ventas-nav a{flex:1;flex-direction:column;gap:3px;padding:6px 2px;font-size:11px;border-radius:10px}
+  .ventas-nav a svg{width:22px;height:22px}
+  .ventas-nav a.on{box-shadow:none;background:#FFF4D6;color:#A86E00}
+  .ventas-nav a.on .ic{color:#A86E00}
+  .ventas-main{padding-bottom:96px!important}
+  .vc-mbar{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
+}
 .ventas-main{max-width:1100px;margin:0 auto;padding:24px 20px 60px}
 .ventas-card{background:var(--surface);border:1px solid var(--line);border-radius:14px}
 .ventas-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 20px;border-radius:12px;border:none;background:var(--amber);color:#fff;font:inherit;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none}
@@ -22,7 +45,6 @@
 a.ventas-row{cursor:pointer;transition:background .15s}a.ventas-row:hover{background:rgba(0,0,0,.03)}
 .ventas-row .when{font-size:12px;color:var(--ink-3);text-align:right}
 @media (max-width:640px){
-  .ventas-bar{padding:0 12px;gap:8px}.ventas-brand span.t,.ventas-bar .me{display:none}.ventas-nav a{padding:8px 9px}
   .ventas-main{padding:18px 14px 50px}
   .ventas-row{grid-template-columns:1fr auto;padding:13px 14px}
   .ventas-row .when{grid-column:1 / -1;text-align:left}
@@ -31,9 +53,6 @@ a.ventas-row{cursor:pointer;transition:background .15s}a.ventas-row:hover{backgr
 /* ── Secciones nuevas (Calculadora y CRM): tema claro, ámbar QuieroComer #FEAC01, tinta piedra (nada negro) ── */
 .vx{--ink:#57534E;--ink-2:#78716C;--ink-3:#A8A29E;--line:#ECE8E1;--amber:#FEAC01;--tint:#FFF4D6;--tint2:#FFFAEB;--brown:#9A4A06;--on:#3B2400;color:var(--ink)}
 .vx h1{font-size:clamp(26px,4vw,34px);font-weight:800;letter-spacing:-.02em;margin:0;line-height:1.1}
-.ventas-nav a.on{background:#FFF4D6;color:#9A4A06}
-.ventas-nav a.star{color:#9A4A06}
-.ventas-nav a.star::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#FEAC01;margin-right:7px;vertical-align:1px}
 
 /* Calculadora */
 .vc-hd{display:grid;gap:14px;margin-bottom:22px}
