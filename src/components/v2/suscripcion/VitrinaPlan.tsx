@@ -245,7 +245,7 @@ function VitrinaStyles() {
     .vp .vp-ex[aria-pressed=true]{box-shadow:0 0 0 2px #FEAC01;background:var(--vt2)}
     .vp-ex.inc{cursor:default}.vp-ex.soon{cursor:default;opacity:.75}
     .vp-ex>.vp-sw,.vp-ex>.vp-ck,.vp-ex>.vp-soon{grid-area:s}.vp-ex>.vp-p{grid-area:p;justify-self:end}.vp-ex .vp-t{grid-area:t}
-    .vp-ck{width:24px;height:24px;border-radius:50%;background:#FEAC01 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='%233B2400' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+    .vp-ck{width:24px;height:24px;border-radius:50%;background:#FEAC01 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
     .vp-sw{width:40px;height:24px;border-radius:999px;background:#E7E3DC;position:relative;transition:background .15s}
     .vp-sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.15);transition:transform .15s}
     .vp-ex[aria-pressed=true] .vp-sw{background:#FEAC01}.vp-ex[aria-pressed=true] .vp-sw::after{transform:translateX(16px)}
