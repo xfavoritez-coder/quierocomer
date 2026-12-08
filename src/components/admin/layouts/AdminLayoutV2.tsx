@@ -9,7 +9,7 @@ import Link from "next/link";
 import {
   Home, UtensilsCrossed, BarChart3, Receipt, Bike, MessageCircle, Store, QrCode, Smartphone,
   Users, Gift, Package, TrendingUp, Settings, CreditCard, HelpCircle, ChevronRight, ChevronDown,
-  Search, X, LogOut, User, ExternalLink, Check, Shield, Undo2, Plus, PanelLeft, Play, ChevronsUpDown, GripVertical,
+  Search, X, LogOut, User, ExternalLink, Check, Shield, Undo2, Plus, PanelLeft, Play, ChevronsUpDown, GripVertical, Link2,
 } from "lucide-react";
 import { MODS, usable, type LoyaltyInfo } from "@/components/v2/modulos/catalogo";
 import { buildNav, type NavSection } from "./AdminLayoutOwner";
@@ -59,6 +59,7 @@ type V2Block = { sec?: string; groups: V2Group[] };
 const LABELS: Record<string, string> = {
   "": "Inicio",
   "/menus": "Productos",
+  "/pagina-links": "Página de links",
   "/analytics": "Reportes",
   "/clientes": "Clientes",
   "/clientes/recuperacion": "Recuperación",
@@ -188,6 +189,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       g("repartidores", "Repartidores", Bike, items(by["motoristas"])),
     ]) },
     { sec: "Canales de venta", groups: clean([
+      // Página de links (dic 2026): incluida para todos los locales; primera del grupo, con «Nuevo».
+      g("paginalinks", "Página de links", Link2, (carta?.items.length || by["ecommerce"]?.items.length) ? [{ label: "Página de links", href: `${base}/pagina-links` }] : [], "Nuevo", true),
       // Orden pedido por el dueño (dic 2026): Tienda online, Menú digital, Pedidos WhatsApp, App.
       // Encuestas es configuración: va como pestaña «Encuesta de satisfacción» en Configuración (?tab=encuesta).
       g("tienda", "Tienda online", Store, items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas")),

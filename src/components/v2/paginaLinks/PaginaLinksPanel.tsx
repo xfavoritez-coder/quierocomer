@@ -1,0 +1,329 @@
+"use client";
+// Canales de venta › Página de links (dic 2026). El dueño arma su página pública quierocomer.com/<slug>:
+// qué botones se muestran y en qué orden, links propios, redes, frase y horario. Y sus dos QR por separado:
+// uno a la página de links y otro directo a la carta.
+// Direcciones: ?pestana=qr · ?agregar=1 (agregar link) · ?editar=<id> (editar link propio).
+import { useEffect, useMemo, useRef, useState } from "react";
+import { QRCodeCanvas } from "qrcode.react";
+import { ArrowDown, ArrowUp, BookOpen, Calendar, Camera, Copy, Download, ExternalLink, Gift, GripVertical, Heart, Link2, MapPin, MessageCircle, Music, Pencil, Phone, Plus, Printer, ShoppingBag, Star, Trash2 } from "lucide-react";
+import { useAdminSession } from "@/lib/admin/useAdminSession";
+import { Btn, Field, Girando, Panel, Pill, Switch, Toast, V2Styles } from "@/components/v2/ui";
+import { useParams } from "@/components/v2/reportes/Reportes";
+import PaginaLinksVista from "@/components/paginaLinks/PaginaLinksVista";
+import { ICONOS_PROPIOS, NOMBRE_BASE, botonesDe, limpiarUrl, type ConfigLinks, type Disponibles, type Horas, type IconoPropio, type LinkItem, type TipoBase } from "@/lib/paginaLinks/tipos";
+
+const BASE = "https://quierocomer.com";
+const ICONO: Record<string, React.ComponentType<{ className?: string }>> = {
+  tienda: ShoppingBag, carta: BookOpen, whatsapp: MessageCircle, fidelidad: Gift, resena: Star,
+  link: Link2, calendario: Calendar, mapa: MapPin, estrella: Star, regalo: Gift, corazon: Heart, musica: Music, camara: Camera, telefono: Phone, bolsa: ShoppingBag,
+};
+const DONDE_ACTIVAR: Record<TipoBase, string> = {
+  tienda: "Actívala en Tienda online", carta: "", whatsapp: "Actívalo en Pedidos Wsp", fidelidad: "Actívala en Loyalty", resena: "Actívalas en Clientes › Satisfacción y reseñas",
+};
+
+type Datos = {
+  config: ConfigLinks; disponibles: Disponibles; guardada: boolean; qrHoy: "links" | "carta";
+  local: { nombre: string; slug: string; logoUrl: string | null; oscuro: boolean; acento: string; horas: Horas | null };
+};
+
+export default function PaginaLinksPanel() {
+  const { selectedRestaurantId: rid } = useAdminSession();
+  const [sp, setSp] = useParams();
+  const [d, setD] = useState<Datos | null>(null);
+  const [cfg, setCfg] = useState<ConfigLinks | null>(null);
+  const [orig, setOrig] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
+
+  useEffect(() => {
+    if (!rid) return;
+    setD(null); setErr(null);
+    fetch(`/api/panel/pagina-links?restaurantId=${rid}`).then((r) => r.json()).then((j) => {
+      if (j.error) { setErr(j.error); return; }
+      setD(j); setCfg(j.config); setOrig(JSON.stringify(j.config));
+    }).catch(() => setErr("No pudimos cargar tu página de links."));
+  }, [rid]);
+
+  const cambios = !!cfg && JSON.stringify(cfg) !== orig;
+  const pestana = sp.get("pestana") === "qr" ? "qr" : "links";
+  const editarId = sp.get("editar");
+  const abiertoLink = sp.get("agregar") === "1" || !!editarId;
+
+  const guardar = async () => {
+    if (!cfg || !rid) return;
+    setGuardando(true);
+    try {
+      const r = await fetch("/api/panel/pagina-links", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, config: cfg }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "No se pudo guardar");
+      setCfg(j.config); setOrig(JSON.stringify(j.config)); say("Cambios guardados. Tu página ya está actualizada.");
+    } catch (e) { say(e instanceof Error ? e.message : "No se pudo guardar"); }
+    setGuardando(false);
+  };
+
+  if (!rid) return <div className="q"><V2Styles /><Girando /></div>;
+  if (err) return <div className="q"><V2Styles /><p className="q-lead">{err}</p></div>;
+  if (!d || !cfg) return <div className="q"><V2Styles /><Girando /></div>;
+
+  const url = `${BASE}/${d.local.slug}`;
+  const set = (p: Partial<ConfigLinks>) => setCfg({ ...cfg, ...p });
+  const editando = editarId ? cfg.links.find((l) => l.id === editarId && l.tipo === "propio") : undefined;
+
+  return (
+    <div className="q q-pl">
+      <V2Styles /><PlStyles />
+      <div className="q-pl-eb">Canales de venta</div>
+      <h1>Página de links</h1>
+      <p className="q-lead">Tu link para Instagram, WhatsApp y tus QR: todo lo de tu local en un solo lugar.</p>
+
+      <div className="q-pl-url">
+        <span className="q-pl-urlt"><Link2 /><b>{url.replace("https://", "")}</b></span>
+        <Btn onClick={() => { navigator.clipboard?.writeText(url).then(() => say("Link copiado")).catch(() => say(url)); }}><Copy />Copiar</Btn>
+        <a className="q-btn q-ghost" href={`/${d.local.slug}`} target="_blank" rel="noreferrer"><ExternalLink />Abrir</a>
+      </div>
+
+      <div className="q-pl-tabs">
+        <button className={pestana === "links" ? "on" : ""} onClick={() => setSp({ pestana: null })}>Links</button>
+        <button className={pestana === "qr" ? "on" : ""} onClick={() => setSp({ pestana: "qr" })}>Códigos QR</button>
+      </div>
+
+      {pestana === "links" ? (
+        <div className="q-pl-grid">
+          <div className="q-pl-ed">
+            <Botones cfg={cfg} d={d.disponibles} set={set} abrir={(id) => setSp(id ? { editar: id } : { agregar: "1" })} />
+
+            <section className="q-pl-card">
+              <h2>Redes sociales</h2>
+              <p className="q-pl-sub">Aparecen como íconos arriba de los botones. Deja vacío lo que no uses.</p>
+              <div className="q-pl-redes">
+                {([["instagram", "Instagram", "@tulocal"], ["tiktok", "TikTok", "@tulocal"], ["facebook", "Facebook", "facebook.com/tulocal"], ["whatsapp", "WhatsApp", "9 1234 5678"], ["maps", "Cómo llegar", "Dirección o link de Google Maps"]] as const).map(([k, l, ph]) => (
+                  <Field key={k} label={l}><input className="q-in" value={cfg.redes[k] || ""} placeholder={ph} onChange={(e) => set({ redes: { ...cfg.redes, [k]: e.target.value } })} /></Field>
+                ))}
+              </div>
+            </section>
+
+            <section className="q-pl-card">
+              <h2>Texto y horario</h2>
+              <Field label="Frase bajo tu nombre" opt hint="Por ejemplo: «Pizzas a la piedra en Ñuñoa desde 2015»."><input className="q-in" maxLength={120} value={cfg.frase || ""} onChange={(e) => set({ frase: e.target.value })} /></Field>
+              <div style={{ marginTop: 14 }}>
+                <Switch on={cfg.horario && !!d.local.horas} onChange={(v) => set({ horario: v })} label="Mostrar si estás abierto"
+                  hint={d.local.horas ? "Muestra «Abierto ahora» y al tocarlo se ven los horarios de toda la semana." : "Aún no tienes horario configurado en Pedidos o Tienda online."} />
+              </div>
+            </section>
+          </div>
+          <aside className="q-pl-prev">
+            <div className="q-pl-prevh">Así se ve</div>
+            <div className="q-pl-phone">
+              <PaginaLinksVista previa nombre={d.local.nombre} logoUrl={d.local.logoUrl} frase={cfg.frase} botones={botonesDe(cfg, d.disponibles)} redes={cfg.redes}
+                horas={d.local.horas} mostrarHorario={cfg.horario} oscuro={d.local.oscuro} acento={d.local.acento} />
+            </div>
+          </aside>
+        </div>
+      ) : (
+        <Qrs slug={d.local.slug} nombre={d.local.nombre} qrImpreso={cfg.qrImpreso || d.qrHoy} set={(v) => set({ qrImpreso: v })} />
+      )}
+
+      {cambios && (
+        <div className="q-pl-save">
+          <span>Tienes cambios sin guardar</span>
+          <Btn onClick={() => setCfg(JSON.parse(orig))}>Descartar</Btn>
+          <Btn kind="pri" disabled={guardando} onClick={guardar}>{guardando ? "Guardando…" : "Guardar cambios"}</Btn>
+        </div>
+      )}
+
+      <LinkPropio key={editarId || (abiertoLink ? "nuevo" : "x")} open={abiertoLink} item={editando} onClose={() => setSp({ agregar: null, editar: null })}
+        onSave={(l) => {
+          const existe = cfg.links.some((x) => x.id === l.id);
+          set({ links: existe ? cfg.links.map((x) => (x.id === l.id ? l : x)) : [...cfg.links, l] });
+          setSp({ agregar: null, editar: null });
+        }} />
+      <Toast text={toast} />
+    </div>
+  );
+}
+
+// ── Lista de botones: encender, ordenar (arrastrando o con flechas), renombrar ──
+function Botones({ cfg, d, set, abrir }: { cfg: ConfigLinks; d: Disponibles; set: (p: Partial<ConfigLinks>) => void; abrir: (id?: string) => void }) {
+  const [arr, setArr] = useState<number | null>(null);
+  const mover = (de: number, a: number) => {
+    if (a < 0 || a >= cfg.links.length || de === a) return;
+    const xs = [...cfg.links]; const [x] = xs.splice(de, 1); xs.splice(a, 0, x); set({ links: xs });
+  };
+  const cambiar = (id: string, p: Partial<LinkItem>) => set({ links: cfg.links.map((l) => (l.id === id ? { ...l, ...p } : l)) });
+  return (
+    <section className="q-pl-card">
+      <div className="q-pl-cardh"><div><h2>Botones</h2><p className="q-pl-sub">Arrastra para ordenarlos. El primero se destaca.</p></div>
+        <Btn kind="pri" onClick={() => abrir()}><Plus />Agregar link</Btn></div>
+      <ul className="q-pl-list">
+        {cfg.links.map((l, i) => {
+          const base = l.tipo !== "propio" ? d[l.tipo as TipoBase] : null;
+          const falta = l.tipo !== "propio" && !base;
+          const Ico = ICONO[l.tipo === "propio" ? l.icono || "link" : l.tipo] || Link2;
+          const nombre = l.tipo === "propio" ? l.titulo || "Link" : NOMBRE_BASE[l.tipo as TipoBase];
+          return (
+            <li key={l.id} className={`q-pl-it${falta ? " off" : ""}${arr === i ? " arr" : ""}`} draggable={!falta}
+              onDragStart={(e) => { setArr(i); e.dataTransfer.effectAllowed = "move"; }}
+              onDragOver={(e) => { e.preventDefault(); if (arr !== null && arr !== i) { mover(arr, i); setArr(i); } }}
+              onDragEnd={() => setArr(null)}>
+              <span className="q-pl-grip" aria-hidden="true"><GripVertical /></span>
+              <span className="q-pl-ico"><Ico /></span>
+              <span className="q-pl-tx">
+                {l.tipo === "propio" ? <b>{l.titulo}</b>
+                  : <input className="q-pl-tit" value={l.titulo ?? ""} placeholder={base?.titulo || nombre} disabled={falta} aria-label={`Texto del botón ${nombre}`}
+                      onChange={(e) => cambiar(l.id, { titulo: e.target.value || undefined })} />}
+                <small>{l.tipo === "propio" ? (l.url || "").replace(/^https?:\/\//, "").replace(/\/$/, "") : falta ? <>{nombre} · <Pill>No lo tienes activo</Pill> {DONDE_ACTIVAR[l.tipo as TipoBase]}</> : nombre}</small>
+              </span>
+              <span className="q-pl-acc">
+                <button className="q-pl-mini" aria-label="Subir" disabled={i === 0} onClick={() => mover(i, i - 1)}><ArrowUp /></button>
+                <button className="q-pl-mini" aria-label="Bajar" disabled={i === cfg.links.length - 1} onClick={() => mover(i, i + 1)}><ArrowDown /></button>
+                {l.tipo === "propio" && <>
+                  <button className="q-pl-mini" aria-label="Editar" onClick={() => abrir(l.id)}><Pencil /></button>
+                  <button className="q-pl-mini dn" aria-label="Eliminar" onClick={() => { if (confirm(`¿Eliminar «${l.titulo}»?`)) set({ links: cfg.links.filter((x) => x.id !== l.id) }); }}><Trash2 /></button>
+                </>}
+                <button type="button" role="switch" aria-checked={l.on && !falta} aria-label={`Mostrar ${nombre}`} disabled={falta}
+                  className={`q-swb${l.on && !falta ? " on" : ""}`} onClick={() => cambiar(l.id, { on: !l.on })} />
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+// ── Agregar o editar un link propio (?agregar=1 · ?editar=<id>) ──
+function LinkPropio({ open, item, onClose, onSave }: { open: boolean; item?: LinkItem; onClose: () => void; onSave: (l: LinkItem) => void }) {
+  const [titulo, setTitulo] = useState(item?.titulo || "");
+  const [url, setUrl] = useState(item?.url || "");
+  const [icono, setIcono] = useState<IconoPropio>(item?.icono || "link");
+  const [error, setError] = useState<string | null>(null);
+  const ok = () => {
+    const u = limpiarUrl(url);
+    if (!titulo.trim()) return setError("Escribe el texto del botón.");
+    if (!u) return setError("Ese link no es válido. Ejemplo: instagram.com/tulocal");
+    onSave({ id: item?.id || `p${Date.now().toString(36)}`, tipo: "propio", on: item?.on ?? true, titulo: titulo.trim().slice(0, 60), url: u, icono });
+  };
+  return (
+    <Panel open={open} onClose={onClose} title={item ? "Editar link" : "Agregar link"}
+      footer={<><Btn onClick={onClose}>Cancelar</Btn><Btn kind="pri" onClick={ok}>{item ? "Guardar" : "Agregar"}</Btn></>}>
+      <Field label="Texto del botón"><input className="q-in" autoFocus maxLength={60} value={titulo} placeholder="Ej: Reserva tu mesa" onChange={(e) => { setTitulo(e.target.value); setError(null); }} /></Field>
+      <Field label="Link"><input className="q-in" value={url} placeholder="Ej: instagram.com/tulocal" inputMode="url" onChange={(e) => { setUrl(e.target.value); setError(null); }} /></Field>
+      <Field label="Ícono">
+        <div className="q-pl-icos">
+          {ICONOS_PROPIOS.map(([k, l]) => { const I = ICONO[k]; return <button key={k} type="button" title={l} aria-label={l} className={icono === k ? "on" : ""} onClick={() => setIcono(k)}><I /></button>; })}
+        </div>
+      </Field>
+      {error && <p className="q-pl-err">{error}</p>}
+    </Panel>
+  );
+}
+
+// ── Códigos QR: página de links y carta, por separado ──
+function Qrs({ slug, nombre, qrImpreso, set }: { slug: string; nombre: string; qrImpreso: "links" | "carta"; set: (v: "links" | "carta") => void }) {
+  const tarjetas: [string, string, string, string][] = [
+    ["links", "QR de tu página de links", "Para tu vitrina, bolsas, flyers o tarjetas: muestra todo lo de tu local.", `${BASE}/${slug}`],
+    ["carta", "QR de tu carta", "Para las mesas: abre tu carta directo, sin pasos extra.", `${BASE}/qr/${slug}?carta=1`],
+  ];
+  return (
+    <>
+      <div className="q-pl-qrs">
+        {tarjetas.map(([k, t, s, u]) => <QrCard key={k} id={`qr-${k}`} titulo={t} sub={s} url={u} archivo={`qr-${k === "links" ? "pagina-de-links" : "carta"}-${slug}.png`} nombre={nombre} />)}
+      </div>
+      <section className="q-pl-card">
+        <h2>Tus QR ya impresos</h2>
+        <p className="q-pl-sub">Los QR que imprimiste antes (quierocomer.com/qr/{slug}) siguen funcionando. Elige qué abren:</p>
+        <div className="q-pl-opts">
+          {([["carta", "Abrir la carta directo", "Ideal si están en las mesas."], ["links", "Abrir tu página de links", "Muestra la carta y todo lo demás que tienes."]] as const).map(([k, t, s]) => (
+            <button key={k} className={qrImpreso === k ? "on" : ""} onClick={() => set(k)}><i /><span><b>{t}</b><small>{s}</small></span></button>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function QrCard({ id, titulo, sub, url, archivo, nombre }: { id: string; titulo: string; sub: string; url: string; archivo: string; nombre: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const png = () => ref.current?.querySelector("canvas")?.toDataURL("image/png") || "";
+  const descargar = () => { const a = document.createElement("a"); a.href = png(); a.download = archivo; a.click(); };
+  const imprimir = () => {
+    const w = window.open("", "_blank"); if (!w) return;
+    w.document.write(`<!doctype html><title>${titulo}</title><body style="margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:Inter,system-ui,sans-serif;color:#57534E"><img src="${png()}" style="width:9cm;height:9cm"><h2 style="margin:18px 0 4px">${nombre.replace(/</g, "&lt;")}</h2><p style="margin:0">${url.replace("https://", "")}</p><script>onload=()=>{print()}</script></body>`);
+    w.document.close();
+  };
+  const corto = useMemo(() => url.replace("https://", ""), [url]);
+  return (
+    <section className="q-pl-card q-pl-qr" id={id}>
+      <div ref={ref} className="q-pl-qrimg"><QRCodeCanvas value={url} size={600} marginSize={2} fgColor="#3F3A36" style={{ width: 180, height: 180 }} /></div>
+      <h2>{titulo}</h2>
+      <p className="q-pl-sub">{sub}</p>
+      <code>{corto}</code>
+      <div className="q-pl-qra"><Btn kind="pri" onClick={descargar}><Download />Descargar</Btn><Btn onClick={imprimir}><Printer />Imprimir</Btn></div>
+    </section>
+  );
+}
+
+function PlStyles() {
+  return <style>{`
+    .q-pl{padding-bottom:90px}
+    .q-pl-eb{font-size:12.5px;font-weight:600;color:var(--amber-ink);margin-bottom:4px}
+    .q-pl-url{display:flex;align-items:center;gap:8px;margin:18px 0 18px;flex-wrap:wrap}
+    .q-pl-urlt{display:flex;align-items:center;gap:8px;flex:1;min-width:200px;padding:10px 14px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px var(--pline);font-family:var(--mono);font-size:13px;overflow:hidden}
+    .q-pl-urlt b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q-pl-urlt svg{width:16px;height:16px;color:var(--amber-ink);flex:none}
+    .q-pl-url a.q-btn{text-decoration:none}
+    .q-pl-tabs{display:flex;gap:6px;margin-bottom:16px}
+    .q-pl-tabs button{padding:7px 14px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff;font-weight:600;font-size:13.5px;color:var(--ink2)}
+    .q-pl-tabs button.on{background:var(--dark);color:#fff;box-shadow:none}
+    .q-pl-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+    .q-pl-ed{display:flex;flex-direction:column;gap:16px;min-width:0}
+    .q-pl-card{background:#fff;border-radius:16px;box-shadow:inset 0 0 0 1px var(--line);padding:20px}
+    .q-pl-card h2{font-size:16px;font-weight:700;margin:0;color:var(--ink)}
+    .q-pl-sub{margin:3px 0 14px;font-size:13px;color:var(--ink3);line-height:1.45}
+    .q-pl-cardh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+    .q-in{width:100%;padding:10px 12px;border-radius:10px;border:0;box-shadow:inset 0 0 0 1px var(--pline);font:inherit;color:var(--ink);background:#fff;outline:none}
+    .q-in:focus{box-shadow:inset 0 0 0 2px var(--amber)}
+    .q-pl-redes{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+    .q-pl-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+    .q-pl-it{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);background:#fff}
+    .q-pl-it.arr{box-shadow:inset 0 0 0 2px var(--amber);background:var(--amber-tint2)}
+    .q-pl-it.off .q-pl-ico,.q-pl-it.off .q-pl-tit{opacity:.5}
+    .q-pl-grip{color:var(--mute);cursor:grab;display:flex}.q-pl-grip svg{width:16px;height:16px}
+    .q-pl-it.off .q-pl-grip{visibility:hidden}
+    .q-pl-ico{width:34px;height:34px;border-radius:10px;background:var(--amber-tint);color:var(--amber-ink);display:flex;align-items:center;justify-content:center;flex:none}.q-pl-ico svg{width:17px;height:17px}
+    .q-pl-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+    .q-pl-tx b{font-weight:600;font-size:14px;padding:4px 0}
+    .q-pl-tx small{font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:6px;flex-wrap:wrap;overflow:hidden;text-overflow:ellipsis}
+    .q-pl-tit{border:0;background:transparent;font:inherit;font-weight:600;font-size:14px;color:var(--ink);padding:4px 6px;margin-left:-6px;border-radius:7px;outline:none;width:100%}
+    .q-pl-tit:hover{background:var(--hover)}.q-pl-tit:focus{background:#fff;box-shadow:inset 0 0 0 2px var(--amber)}
+    .q-pl-tit::placeholder{color:var(--ink)!important;opacity:1!important}
+    .q-pl-acc{display:flex;align-items:center;gap:4px;flex:none}
+    .q-pl-mini{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--ink3)}
+    .q-pl-mini:hover{background:var(--hover)}.q-pl-mini:disabled{opacity:.3;cursor:default}.q-pl-mini svg{width:15px;height:15px}.q-pl-mini.dn{color:#B91C1C}
+    .q-pl-acc .q-swb{margin-left:6px}.q-swb:disabled{opacity:.4;cursor:default}
+    .q-pl-prev{position:sticky;top:16px}
+    .q-pl-prevh{font-size:12.5px;font-weight:600;color:var(--ink3);margin:0 0 8px 4px}
+    .q-pl-phone{border-radius:34px;padding:10px;background:#E7E4DD;box-shadow:0 18px 40px -22px rgba(87,83,78,.5)}
+    .q-pl-phone>main{border-radius:26px;overflow:hidden;height:620px;overflow-y:auto}
+    .q-pl-save{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:10px 10px 10px 18px;box-shadow:0 10px 30px -8px rgba(87,83,78,.35),inset 0 0 0 1px var(--line)}
+    .q-pl-save span{font-weight:600;font-size:13.5px;color:var(--ink2);margin-right:6px}
+    .q-pl-icos{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+    .q-pl-icos button{height:44px;border-radius:11px;box-shadow:inset 0 0 0 1px var(--pline);display:flex;align-items:center;justify-content:center;color:var(--ink2)}
+    .q-pl-icos button.on{box-shadow:inset 0 0 0 2px var(--amber);background:var(--amber-tint2);color:var(--amber-ink)}.q-pl-icos svg{width:18px;height:18px}
+    .q-pl-err{color:#B91C1C;font-size:13px;margin:6px 0 0}
+    .q-pl-qrs{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+    .q-pl-qr{display:flex;flex-direction:column;align-items:center;text-align:center}
+    .q-pl-qrimg{padding:12px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--line);margin-bottom:14px;line-height:0}
+    .q-pl-qr code{font-family:var(--mono);font-size:12px;color:var(--ink2);background:var(--hover);padding:5px 9px;border-radius:7px;margin-bottom:14px;word-break:break-all}
+    .q-pl-qra{display:flex;gap:8px}
+    .q-pl-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .q-pl-opts button{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:14px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff}
+    .q-pl-opts button.on{box-shadow:inset 0 0 0 2px var(--amber);background:var(--amber-tint2)}
+    .q-pl-opts i{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--pline);flex:none;margin-top:1px}
+    .q-pl-opts button.on i{box-shadow:inset 0 0 0 5px var(--amber)}
+    .q-pl-opts b{display:block;font-size:14px}.q-pl-opts small{font-size:12.5px;color:var(--ink3)}
+    @media(max-width:980px){.q-pl-grid{grid-template-columns:1fr}.q-pl-prev{position:static}.q-pl-phone{max-width:360px;margin:0 auto}}
+    @media(max-width:700px){.q-pl-redes,.q-pl-qrs,.q-pl-opts{grid-template-columns:1fr}.q-pl-cardh{flex-direction:column}.q-pl-mini{width:28px}.q-pl-save{left:12px;right:12px;transform:none}.q-pl-save span{display:none}.q-pl-save .q-btn{flex:1;justify-content:center}}
+  `}</style>;
+}

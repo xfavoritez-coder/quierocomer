@@ -6,6 +6,9 @@ import { prisma } from '@/lib/prisma'
 import PageHitTracker from '@/components/PageHitTracker'
 import OwnerPanelBar from '@/components/qr/carta/OwnerPanelBar'
 import MenuPausedPage from '@/components/qr/MenuPausedPage'
+import PaginaLinksVista from '@/components/paginaLinks/PaginaLinksVista'
+import { claveLinks, disponiblesDe, horasDe, leerConfigLinks } from '@/lib/paginaLinks/server'
+import { botonesDe } from '@/lib/paginaLinks/tipos'
 const BASE = 'https://quierocomer.com'
 
 export const revalidate = 3600
@@ -52,6 +55,9 @@ async function getRestaurantLanding(slug: string) {
       website: true,
       phone: true,
       orderingBusinessHours: true,
+      ecommerceHours: true,
+      ecommerceEnabled: true,
+      ecommerceStoreConfig: true,
       updatedAt: true,
       categories: { select: { id: true, name: true }, orderBy: { position: 'asc' } },
       dishes: {
@@ -73,34 +79,12 @@ async function getRestaurantLanding(slug: string) {
 // Restaurant landing page component
 // ---------------------------------------------------------------------------
 
-const BTN = {
-  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-  background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.13)',
-  borderRadius: 18, padding: '18px 20px', textDecoration: 'none', color: '#fff',
-  minHeight: 80, position: 'relative',
-} as const
-
-const ARROW = {
-  position: 'absolute', right: 20, top: '50%', transform: 'translateY(-50%)',
-  fontSize: '1.3rem', color: 'rgba(255,255,255,0.35)',
-} as const
-
-function RestaurantLanding({ r }: { r: NonNullable<Awaited<ReturnType<typeof getRestaurantLanding>>> & { id: string } }) {
-  const initials = r.name.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase()
-  const hasLoyalty = !!r.loyaltyProgram?.active
-  const loyaltyIcon = r.loyaltyProgram?.stampIcon || '★'
+async function RestaurantLanding({ r }: { r: NonNullable<Awaited<ReturnType<typeof getRestaurantLanding>>> & { id: string } }) {
+  // Página de links (dic 2026): links, orden, links propios y redes que eligió el dueño en el panel.
+  const [cfgLinks, dispLinks] = await Promise.all([leerConfigLinks(r as any), disponiblesDe(r as any)])
+  const horasLinks = horasDe(r as any)
   const accent = (r as any).cartaAccentColor || '#F4A623'
   const isLight = (r as any).cartaColorMode !== 'DARK'
-  const btnStyle: React.CSSProperties = {
-    ...BTN,
-    background: isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.07)',
-    border: isLight ? '1px solid rgba(0,0,0,0.1)' : '1px solid rgba(255,255,255,0.13)',
-    color: isLight ? '#111' : '#fff',
-  }
-  const arrowStyle: React.CSSProperties = {
-    ...ARROW,
-    color: accent,
-  }
 
   // Build full Menu JSON-LD so Google can show dish photos from the canonical URL
   const allCategories = (r as any).categories ?? [];
@@ -192,97 +176,8 @@ function RestaurantLanding({ r }: { r: NonNullable<Awaited<ReturnType<typeof get
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }} />
     <PageHitTracker restaurantId={r.id} page="landing" />
-    <main style={{
-      minHeight: '100svh',
-      background: isLight ? '#F9F7F4' : 'linear-gradient(160deg, #111 0%, #1c1c1c 60%, #0e0e0e 100%)',
-      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-      padding: '36px 20px 60px', fontFamily: 'system-ui, -apple-system, sans-serif',
-      position: 'relative', overflow: 'hidden',
-    }}>
-      {/* Subtle accent glow overlays */}
-      <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0, background: `radial-gradient(ellipse at 82% 5%, color-mix(in srgb, ${accent} ${isLight ? '18%' : '11%'}, transparent) 0%, transparent 46%), radial-gradient(ellipse at 6% 90%, color-mix(in srgb, ${accent} ${isLight ? '12%' : '7%'}, transparent) 0%, transparent 40%)` }} />
-      <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
-
-      {/* Logo */}
-      <div style={{ marginBottom: 20 }}>
-        {r.logoUrl ? (
-          <img src={r.logoUrl} alt={r.name} style={{ width: 88, height: 88, borderRadius: '50%', objectFit: 'cover', border: '3px solid rgba(255,255,255,0.12)', display: 'block' }} />
-        ) : (
-          <div style={{ width: 88, height: 88, borderRadius: '50%', background: 'rgba(255,255,255,0.07)', border: `3px solid ${accent}`, boxShadow: `0 0 24px ${accent}55`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30, fontWeight: 800, color: accent }}>{initials}</div>
-        )}
-      </div>
-
-      {/* Name + category */}
-      <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 800, color: isLight ? '#111' : '#fff', textAlign: 'center', letterSpacing: '-0.02em', lineHeight: 1.2 }}>
-        {r.name}
-      </h1>
-      {/* Action buttons */}
-      <div style={{ marginTop: 36, display: 'flex', flexDirection: 'column', gap: 10, width: '100%', maxWidth: 380 }}>
-        {/* Carta — siempre visible */}
-        <a href={`/qr/${r.slug}?carta=1`} style={btnStyle}>
-          <span style={{ fontSize: 24, lineHeight: 1, flexShrink: 0 }}>📖</span>
-          <span style={{ textAlign: 'center' }}>
-            <span style={{ display: 'block', fontSize: '1.05rem', fontWeight: 700, lineHeight: 1.2 }}>Ver carta</span>
-          </span>
-          <span style={arrowStyle}>›</span>
-        </a>
-
-        {/* Pedido online — solo si está activo */}
-        {r.orderingEnabled && (
-          <a href={`/pedir/${r.slug}`} style={btnStyle}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.85 }}><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-            <span style={{ textAlign: 'center' }}>
-              <span style={{ display: 'block', fontSize: '1.05rem', fontWeight: 700, lineHeight: 1.2 }}>Pedir online</span>
-            </span>
-            <span style={arrowStyle}>›</span>
-          </a>
-        )}
-
-        {/* Loyalty — solo si programa activo */}
-        {hasLoyalty && (
-          <a href={`/fidelidad/${r.slug}`} style={btnStyle}>
-            <span style={{ fontSize: 24, lineHeight: 1, flexShrink: 0 }}>🎁</span>
-            <span style={{ textAlign: 'center' }}>
-              <span style={{ display: 'block', fontSize: '1.05rem', fontWeight: 700, lineHeight: 1.2 }}>Tarjeta de premios</span>
-            </span>
-            <span style={arrowStyle}>›</span>
-          </a>
-        )}
-
-        {/* Reseña Google */}
-        {r.reviewMode !== 'private' && r.reviewMode !== 'off' && r.googleReviewUrl && (
-          <a href={r.googleReviewUrl} target="_blank" rel="noopener noreferrer" style={btnStyle}>
-            <span style={{ fontSize: 24, lineHeight: 1, flexShrink: 0 }}>⭐</span>
-            <span style={{ textAlign: 'center' }}>
-              <span style={{ display: 'block', fontSize: '1.05rem', fontWeight: 700, lineHeight: 1.2 }}>
-                {r.reviewReward ? 'Comenta y gana' : 'Déjanos una reseña'}
-              </span>
-            </span>
-            <span style={arrowStyle}>›</span>
-          </a>
-        )}
-
-        {/* Reseña privada */}
-        {r.reviewMode === 'private' && (
-          <a href={`/resena/${r.slug}`} style={btnStyle}>
-            <span style={{ fontSize: 24, lineHeight: 1, flexShrink: 0 }}>⭐</span>
-            <span style={{ textAlign: 'center' }}>
-              <span style={{ display: 'block', fontSize: '1.05rem', fontWeight: 700, lineHeight: 1.2 }}>
-                {r.reviewReward ? 'Comenta y gana' : 'Déjanos tu opinión'}
-              </span>
-            </span>
-            <span style={arrowStyle}>›</span>
-          </a>
-        )}
-      </div>
-
-      {/* Footer */}
-      <a href="https://quierocomer.com" target="_blank" rel="noopener noreferrer"
-        style={{ marginTop: 48, fontSize: '0.72rem', color: isLight ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.35)', letterSpacing: '0.04em', textDecoration: 'none' }}>
-        Powered by <strong style={{ color: isLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.55)' }}>QuieroComer</strong>
-      </a>
-      </div>
-    </main>
+    <PaginaLinksVista nombre={r.name} logoUrl={r.logoUrl} frase={cfgLinks.frase} botones={botonesDe(cfgLinks, dispLinks)} redes={cfgLinks.redes}
+      horas={horasLinks} mostrarHorario={cfgLinks.horario} oscuro={!isLight} acento={accent} />
     </>
   )
 }
@@ -605,8 +500,9 @@ export default async function CommuneOrNotFoundPage({ params }: Props) {
     const hasReview = rest.reviewMode !== 'off' && (rest.reviewMode === 'private' || !!rest.googleReviewUrl)
     const activeFeatures = [hasOrdering, hasLoyalty, hasReview].filter(Boolean).length
 
-    if (activeFeatures === 0) {
-      // Sin features activas: servir la carta QR directamente
+    // Sin features activas y sin página de links armada por el dueño: servir la carta QR directamente.
+    const conPaginaLinks = !!(await prisma.platformSetting.findUnique({ where: { key: claveLinks(rest.id) }, select: { key: true } }).catch(() => null))
+    if (activeFeatures === 0 && !conPaginaLinks) {
       redirect(`/qr/${restaurantSlug}`)
     }
     const leadData = await prisma.lead.findFirst({

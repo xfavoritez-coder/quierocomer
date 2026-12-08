@@ -325,7 +325,7 @@ export default function InicioV2() {
   const nombre = (session?.name || "").split(" ")[0];
   const slug = ids ? null : ini?.slug || rest?.slug;
   const links: [string, string][] = slug ? [
-    ["Tu página de links", `quierocomer.com/${slug}`],
+    ["Página de links", `quierocomer.com/${slug}`],
     ...(rest?.ecommerceEnabled ? [["Tienda online", ini?.dominio || `quierocomer.com/ecommerce/${slug}`] as [string, string]] : []),
     ["Carta QR digital", `quierocomer.com/qr/${slug}?carta=1`],
     ["Pedidos Wsp", `quierocomer.com/pedir/${slug}`],

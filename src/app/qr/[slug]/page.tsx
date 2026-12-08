@@ -107,7 +107,11 @@ export default async function CartaPage({
         || loyaltyActive
         || fresh.reviewMode === "private"
         || (fresh.reviewMode !== "off" && !!fresh.googleReviewUrl);
-      if (hasLanding) redirect(`/${slug}`);
+      // Página de links (dic 2026): el dueño elige qué abren los QR ya impresos (carta directo o página de links).
+      const pl = await prisma.platformSetting.findUnique({ where: { key: `paginalinks:${fresh.id}` }, select: { value: true } }).catch(() => null);
+      let qrImpreso: string | undefined;
+      try { qrImpreso = pl?.value ? JSON.parse(pl.value)?.qrImpreso : undefined; } catch { qrImpreso = undefined; }
+      if (qrImpreso === "links" || (qrImpreso !== "carta" && hasLanding)) redirect(`/${slug}`);
     }
   }
 
