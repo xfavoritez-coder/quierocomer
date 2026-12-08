@@ -73,7 +73,7 @@ export default function PaginaLinksVista({ nombre, logoUrl, frase, portada, boto
         <div className="pl-bts">
           {botones.map((b) => {
             const I = ICONO[b.icono] || Link2;
-            // Dueño (dic 2026): todos iguales, sin destacado ni subtexto; ícono junto al título, centrados.
+            // Dueño (dic 2026): todos iguales, sin destacado ni subtexto; tipo lista: ícono y título a la izquierda, flecha a la derecha.
             return (
               <a key={b.id} className="pl-bt" href={b.url} {...(b.externo ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={() => onClic?.(b.id)}>
                 <span className="pl-bx"><span className="pl-bi"><I /></span><b>{b.titulo}</b></span>
@@ -115,13 +115,13 @@ main.pl h1{color:var(--tx);margin:16px 0 0;font-size:25px;font-weight:800;letter
 .pl-redes{display:flex;gap:10px;margin-top:16px}
 .pl-redes a{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--tx);background:var(--bt);box-shadow:inset 0 0 0 1px var(--btl);transition:transform .15s}.pl-redes a:hover{transform:translateY(-2px)}
 .pl-bts{width:100%;display:flex;flex-direction:column;gap:10px;margin-top:24px}
-.pl-bt{position:relative;display:flex;align-items:center;justify-content:center;gap:13px;text-align:left;text-decoration:none;color:var(--tx);background:var(--bt);box-shadow:inset 0 0 0 1px var(--btl);border-radius:18px;padding:14px 16px;min-height:64px;transition:transform .15s}
+.pl-bt{position:relative;display:flex;align-items:center;gap:14px;text-align:left;text-decoration:none;color:var(--tx);background:var(--bt);box-shadow:inset 0 0 0 1px var(--btl);border-radius:18px;padding:14px 16px;min-height:64px;transition:transform .15s}
 .pl-bt:hover{transform:translateY(-1px)}
 .pl-bt.pr{background:var(--ac);color:var(--act,#2B2118);box-shadow:0 10px 24px -12px color-mix(in srgb,var(--ac) 80%,transparent)}
-.pl-bi{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--ac)}
+.pl-bi{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--ac)}
 .pl-bt.pr .pl-bi{background:rgba(255,255,255,.28);color:var(--act,#2B2118)}.pl-bt.pr small{color:var(--act,#2B2118);opacity:.8}
-.pl-bi svg{width:17px;height:17px}
-.pl-bx{min-width:0;display:flex;align-items:center;justify-content:center;gap:11px;padding:0 34px}.pl-bx b{display:block;font-size:15.5px;font-weight:700;line-height:1.25}.pl-bx small{display:block;font-size:12.5px;opacity:.75;margin-top:2px}
-.pl-ar{position:absolute;right:16px;top:50%;margin-top:-9px;width:18px;height:18px;opacity:.45}
+.pl-bi svg{width:19px;height:19px}
+.pl-bx{flex:1;min-width:0;display:flex;align-items:center;gap:14px}.pl-bx b{display:block;font-size:15.5px;font-weight:700;line-height:1.25}.pl-bx small{display:block;font-size:12.5px;opacity:.75;margin-top:2px}
+.pl-ar{flex:none;width:18px;height:18px;opacity:.45}
 .pl-pw{margin-top:34px;font-size:11.5px;color:var(--tx2);text-decoration:none;opacity:.8}.pl-pw b{font-weight:700}
 `;
