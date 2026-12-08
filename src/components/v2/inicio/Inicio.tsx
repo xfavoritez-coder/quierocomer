@@ -8,7 +8,7 @@
 import CargaQC from "@/components/v2/CargaQC";
 import { abrirRecorrido } from "@/components/v2/Recorrido";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight } from "lucide-react";
+import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight, QrCode, DollarSign } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
@@ -18,7 +18,7 @@ type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; 
 let inicioYaCargo = false;
 
 type Comentario = { id: string; name: string | null; comment: string | null; avg: number | null; at: string; suc?: string };
-type Ini = { atencion: { stockBajo: number; resenasMalas: number; pruebaDias: number | null; pagoPendiente: boolean }; pasos: { datos: boolean; productos: boolean; horarios: boolean; pedidoPrueba: boolean }; conVentas: boolean; slug: string | null; dominio?: string | null; comentarios?: Comentario[] };
+type Ini = { atencion: { stockBajo: number; resenasMalas: number; pruebaDias: number | null; pagoPendiente: boolean }; pasos: { datos: boolean; productos: boolean; horarios: boolean; pedidoPrueba: boolean }; conVentas: boolean; bloques?: { ventas: boolean; whatsapp: boolean; carta: boolean }; slug: string | null; dominio?: string | null; comentarios?: Comentario[] };
 
 const TZ = "America/Santiago";
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
@@ -53,6 +53,38 @@ function sumar(reps: Rep[]): Rep {
   };
 }
 type Suc = { id: string; ventas: number; pedidos: number; antes: number | null };
+// Bloques por canal (dic 2026): pedidos por WhatsApp (/api/panel/inicio/whatsapp) y carta digital
+// (/api/panel/menu-digital/reportes?que=resumen). Solo lectura.
+type Wsp = { actual: { pedidos: number; monto: number; ticket: number }; comparar: { pedidos: number; monto: number; ticket: number } | null; serie: { k: string; n: number }[]; top: { name: string; qty: number }[] };
+type CartaK = { visitantes: number; visitas: number; platosPorVisita: number; volvieron: number };
+type Carta = { actual: CartaK & { llamadas: number }; comparar: CartaK | null; serie: { k: string; visitas: number }[]; top: { name: string; visitas: number }[] };
+/** Rango del período y su comparación (días completos). «Hoy» no se compara: el día va en curso. */
+function rangoDe(periodo: Periodo) {
+  const t = ymd(new Date());
+  const lun = masD(t, -((new Date(t + "T12:00:00Z").getUTCDay() + 6) % 7));
+  const [yA, mA, dA] = t.split("-").map(Number);
+  const pM = mA === 1 ? 12 : mA - 1, pY = mA === 1 ? yA - 1 : yA, pMes = `${pY}-${String(pM).padStart(2, "0")}`;
+  const ult = new Date(Date.UTC(pY, pM, 0)).getUTCDate();
+  if (periodo === "ayer") return { from: masD(t, -1), to: masD(t, -1), cf: masD(t, -8), ct: masD(t, -8) };
+  if (periodo === "semana") return { from: lun, to: t, cf: masD(lun, -7), ct: masD(t, -7) };
+  if (periodo === "mes") return { from: `${t.slice(0, 7)}-01`, to: t, cf: `${pMes}-01`, ct: `${pMes}-${String(Math.min(dA, ult)).padStart(2, "0")}` };
+  return { from: t, to: t, cf: null, ct: null };
+}
+const DIAS_C = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+/** Barras simples por día (o por hora si es un solo día), con el máximo en ámbar fuerte. */
+function Serie({ pts }: { pts: { k: string; v: number }[] }) {
+  const m = Math.max(1, ...pts.map((p) => p.v));
+  const hora = pts.length === 24;
+  const et = (k: string) => (hora ? `${k}h` : pts.length <= 7 ? DIAS_C[new Date(k + "T12:00:00Z").getUTCDay()] : String(Number(k.slice(8))));
+  const imax = pts.reduce((b, p, i) => (p.v > pts[b].v ? i : b), 0);
+  const cada = hora ? 3 : pts.length > 16 ? 3 : 1;
+  return (
+    <div className="q-sr">
+      <div className="q-srb">{pts.map((p, i) => <div key={p.k} title={`${et(p.k)}: ${p.v}`}><i className={i === imax && p.v > 0 ? "mx" : undefined} style={{ height: `${Math.max(2, (p.v / m) * 100)}%` }} /></div>)}</div>
+      <div className="q-srx">{pts.map((p, i) => <span key={p.k}>{i % cada === 0 ? et(p.k) : ""}</span>)}</div>
+    </div>
+  );
+}
 
 // cmp = valor absoluto con el que se compara (monto/cantidad del período pasado), en pequeño junto al %.
 // inverso: subir es malo (ej. descuentos dados) → el ▲ va en rojo.
@@ -268,6 +300,23 @@ export default function InicioV2() {
     return () => { vivo = false; };
   }, [clave, periodo]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Bloques de WhatsApp y carta (solo con un local elegido; en «Todas» se queda el resumen de ventas).
+  const [wsp, setWsp] = useState<Wsp | null>(null);
+  const [carta, setCarta] = useState<Carta | null>(null);
+  const bWsp = !ids && !!ini?.bloques?.whatsapp, bCarta = !ids && !!ini?.bloques?.carta;
+  useEffect(() => {
+    if (!rid || (!bWsp && !bCarta)) { setWsp(null); setCarta(null); return; }
+    let vivo = true;
+    const { from, to, cf, ct } = rangoDe(periodo);
+    const q = `restaurantId=${rid}&from=${from}&to=${to}${cf && ct ? `&cfrom=${cf}&cto=${ct}` : ""}`;
+    const j = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    Promise.all([bWsp ? j(`/api/panel/inicio/whatsapp?${q}`) : null, bCarta ? j(`/api/panel/menu-digital/reportes?que=resumen&${q}`) : null]).then(([w, c]) => {
+      if (!vivo) return;
+      setWsp(w && !w.error ? w : null); setCarta(c && !c.error ? c : null);
+    });
+    return () => { vivo = false; };
+  }, [clave, periodo, bWsp, bCarta]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const listo = !!(ini && hoy);
   useEffect(() => { if (listo) inicioYaCargo = true; }, [listo]);
   const yaCargo = inicioYaCargo;
@@ -377,6 +426,51 @@ export default function InicioV2() {
       <a className="q-cmt-all" href="/panel/clientes/satisfaccion-y-resenas">Ver todas las valoraciones <ArrowRight /></a>
     </Box>
   );
+  const B = ini.bloques;
+  const conVentas = !B || B.ventas;
+  const pCorto = periodo === "hoy" ? "Hoy" : periodo === "ayer" ? "Ayer" : periodo === "semana" ? "Esta semana" : "Este mes";
+  const vsTxt = periodo === "ayer" ? `vs el ${diaAyer} anterior` : periodo === "semana" ? "vs la semana pasada" : "vs el mes pasado";
+  const dlt = (a: number, b: number | undefined | null) => (periodo === "hoy" || b == null ? <em className="q-kd">{periodo === "hoy" ? "En lo que va del día" : "Sin datos para comparar"}</em> : <Delta v={pct(a, b)} vs={vsTxt} />);
+  const wspBox = bWsp && (
+    <section className="q-blq">
+      <div className="q-blh"><span className="q-bli"><MessageCircle /></span><h2>Pedidos por WhatsApp</h2><small>{pCorto} · desde tu carta</small><a href="/panel/pedir-online">Ver pedidos <ArrowRight /></a></div>
+      {wsp ? <>
+        <Kpis items={[
+          { label: "Pedidos recibidos", value: wsp.actual.pedidos, d: dlt(wsp.actual.pedidos, wsp.comparar?.pedidos), c: "#16a34a" },
+          { label: "Monto pedido", value: fmt(wsp.actual.monto), d: dlt(wsp.actual.monto, wsp.comparar?.monto), c: "#FEAC01" },
+          { label: "Ticket promedio", value: fmt(wsp.actual.ticket), d: dlt(wsp.actual.ticket, wsp.comparar?.ticket || null), c: "#3b82f6" },
+          { label: "Visitas que terminaron en pedido", value: carta && carta.actual.visitas ? `${(Math.round((wsp.actual.pedidos / carta.actual.visitas) * 1000) / 10).toLocaleString("es-CL")}%` : "—", d: <em className="q-kd">{carta ? `${wsp.actual.pedidos} de ${carta.actual.visitas.toLocaleString("es-CL")} visitas` : "Visitas a tu carta"}</em>, c: "#8b5cf6" },
+        ]} />
+        <div className="q-i2 q-i2w">
+          <Box><div className="q-chh"><div><b>{periodo === "hoy" || periodo === "ayer" ? "Pedidos por hora" : "Pedidos por día"}</b><small>Pedidos que te mandaron por WhatsApp</small></div></div><Serie pts={wsp.serie.map((x) => ({ k: x.k, v: x.n }))} /></Box>
+          <Box title="Lo más pedido">{wsp.top.length ? <Top rows={wsp.top.map((x) => [x.name, x.qty] as [string, number])} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Sin pedidos {P.corto}.</p>}</Box>
+        </div>
+      </> : <div className="q-kc">{[0, 1, 2, 3].map((i) => <div key={i} className="q-skel" style={{ height: 96 }} />)}</div>}
+    </section>
+  );
+  const cartaBox = bCarta && (
+    <section className="q-blq">
+      <div className="q-blh"><span className="q-bli"><QrCode /></span><h2>Tu carta digital</h2><small>{pCorto}</small><a href="/panel/menu-digital/reportes">Ver reporte <ArrowRight /></a></div>
+      {carta ? <>
+        <Kpis items={[
+          { label: "Visitas a tu carta", value: carta.actual.visitas.toLocaleString("es-CL"), d: dlt(carta.actual.visitas, carta.comparar?.visitas), c: "#FEAC01" },
+          { label: "Personas distintas", value: carta.actual.visitantes.toLocaleString("es-CL"), d: dlt(carta.actual.visitantes, carta.comparar?.visitantes), c: "#16a34a" },
+          { label: "Platos vistos por visita", value: (Math.round((carta.actual.platosPorVisita || 0) * 10) / 10).toLocaleString("es-CL"), d: dlt(carta.actual.platosPorVisita || 0, carta.comparar?.platosPorVisita || null), c: "#3b82f6" },
+          { label: "Volvieron a tu carta", value: carta.actual.visitantes ? `${Math.round((carta.actual.volvieron / carta.actual.visitantes) * 100)}%` : "—", d: <em className="q-kd">{carta.actual.volvieron.toLocaleString("es-CL")} personas que ya habían venido</em>, c: "#8b5cf6" },
+        ]} />
+        <div className="q-i2 q-i2w">
+          <Box><div className="q-chh"><div><b>{periodo === "hoy" || periodo === "ayer" ? "Visitas por hora" : "Visitas por día"}</b><small>Veces que abrieron tu carta{carta.actual.llamadas ? ` · ${carta.actual.llamadas} llamadas al garzón` : ""}</small></div></div><Serie pts={carta.serie.map((x) => ({ k: x.k, v: x.visitas }))} /></Box>
+          <Box title="Los platos más vistos">{carta.top.length ? <Top rows={carta.top.slice(0, 5).map((x) => [x.name, x.visitas] as [string, number])} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Sin visitas {P.corto}.</p>}</Box>
+        </div>
+      </> : <div className="q-kc">{[0, 1, 2, 3].map((i) => <div key={i} className="q-skel" style={{ height: 96 }} />)}</div>}
+    </section>
+  );
+  // Sugerencia suave con un dato real del local, para lo que le falta (sin tienda online).
+  const sugerencia = !conVentas && !rest?.ecommerceEnabled && (wsp?.actual.pedidos || carta?.actual.visitantes) ? (
+    <div className="q-sug"><div><b>{wsp?.actual.pedidos ? `${wsp.actual.pedidos} ${wsp.actual.pedidos === 1 ? "pedido" : "pedidos"} por WhatsApp ${P.corto}` : `${carta!.actual.visitantes.toLocaleString("es-CL")} personas vieron tu carta ${P.corto}`}</b>
+      <p>{wsp?.actual.pedidos ? "Con tu tienda online te pagan al pedir y los pedidos llegan ordenados, sin escribirlos uno por uno." : "Con pedidos por WhatsApp o tu tienda online, pueden pedirte directo desde tu carta, sin comisión."}</p></div>
+      <a href="/panel/suscripcion">Ver planes y módulos <ArrowRight /></a></div>
+  ) : null;
   const attBox = porSuc ? <PorSucursal filas={porSuc} nombres={nombres} iconos={iconos} corto={P.corto} vs={P.cmp} cargando={cargando} compacto /> : cmtBox;
 
   return (
@@ -389,8 +483,10 @@ export default function InicioV2() {
         <div className="q-segp" role="tablist" aria-label="Período">
           {PERIODOS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={periodo === k} className={periodo === k ? "on" : ""} onClick={() => setPeriodo(k)}>{l}</button>)}
         </div>
-        {sinVentasHoy && !cargando && <span className="q-per-n">Aún no hay ventas hoy · <button type="button" onClick={() => setPeriodo("ayer")}>Ver ayer</button></span>}
+        {conVentas && sinVentasHoy && !cargando && <span className="q-per-n">Aún no hay ventas hoy · <button type="button" onClick={() => setPeriodo("ayer")}>Ver ayer</button></span>}
       </div>
+      {conVentas ? <>
+      {(bWsp || bCarta) && <div className="q-blh q-blh0"><span className="q-bli"><DollarSign /></span><h2>Tus ventas</h2><small>{pCorto} · punto de venta y tienda online</small><a href={`/panel/analytics${P.rep ? `?periodo=${P.rep}` : ""}`}>Ver reporte <ArrowRight /></a></div>}
       <div className={cargando ? "q-dim" : undefined}>
       <Kpis items={[
         { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} cmp={ant ? fmt(ant.productSales) : undefined} sd={P.pas} />, c: "#16a34a" },
@@ -413,6 +509,14 @@ export default function InicioV2() {
         <Box title="Ventas por canal">{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
         <Box title={`Lo más vendido ${P.corto}`}>{top.length ? <Top rows={top} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
       </div>
+      {wspBox}
+      {cartaBox}
+      </> : <>
+      {wspBox}
+      {cartaBox}
+      {sugerencia}
+      {!porSuc && <div className="q-i2">{cmtBox}<div /></div>}
+      </>}
       {porSuc && cmtBox}
       {links.length > 0 && <><div className="q-eb2">Tus links</div>
         <div className="q-lnk q-lnkr">{links.map(([n, u]) => <a key={n} href={`https://${u}`} target="_blank" rel="noopener noreferrer"><span><b>{n}</b><small>{u}</small></span><ExternalLink /></a>)}</div></>}
@@ -451,6 +555,20 @@ function PorSucursal({ filas, nombres, iconos, corto, vs, cargando, compacto }: 
 
 export function Styles() {
   return <style>{`
+    /* Bloques por canal (dic 2026): Tus ventas, Pedidos por WhatsApp, Tu carta digital. */
+    .q-blq{margin-top:30px}
+    .q-blh{display:flex;align-items:center;gap:10px;margin:0 0 2px}.q-blh0{margin-top:22px}
+    .q-bli{width:32px;height:32px;border-radius:10px;background:#FFF1D1;color:#B07400;display:grid;place-items:center;flex:none}.q-bli svg{width:17px;height:17px}
+    .q-blh h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em;color:var(--ink)}.q-blh small{color:var(--ink3);font-size:12.5px}
+    .q-blh a{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:#A86E00!important;text-decoration:none;white-space:nowrap}.q-blh a svg{width:14px;height:14px}
+    .q-blh+.q-kc{margin-top:12px}
+    .q-sr{padding:6px 18px 14px}.q-srb{display:flex;align-items:flex-end;gap:4px;height:150px}
+    .q-srb>div{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center}.q-srb i{display:block;width:78%;max-width:34px;border-radius:5px 5px 0 0;background:#FDD97A}.q-srb i.mx{background:#FEAC01}
+    .q-srx{display:flex;gap:4px;margin-top:6px}.q-srx span{flex:1;text-align:center;font-size:11px;color:var(--ink3);white-space:nowrap}
+    .q-sug{display:flex;gap:16px;align-items:center;margin:26px 0 14px;border-radius:16px;padding:16px 20px;background:linear-gradient(120deg,#FFF6E0,#FFFBF2);box-shadow:inset 0 0 0 1px #FBE3A6}
+    .q-sug b{display:block;font-size:15px;color:var(--ink)}.q-sug p{margin:3px 0 0;font-size:13px;color:var(--ink2)}
+    .q-sug a{margin-left:auto;display:inline-flex;align-items:center;gap:6px;border-radius:11px;background:#FEAC01;color:#3F3A36;font-weight:600;font-size:13.5px;padding:10px 15px;text-decoration:none;white-space:nowrap}.q-sug a svg{width:15px;height:15px}
+    @media(max-width:700px){.q-blh small{display:none}.q-sug{flex-direction:column;align-items:flex-start}.q-sug a{margin-left:0}}
     /* Saludo más discreto que el título de una sección: lo importante en Inicio son los números. */
     .q .q-h1{font-size:22px;font-weight:700;letter-spacing:-.02em;margin:0 0 3px;color:var(--ink)}
     .q-skel{background:#F3F1EC;border-radius:14px;margin-bottom:14px;animation:qsk 1.2s ease-in-out infinite}@keyframes qsk{50%{opacity:.55}}

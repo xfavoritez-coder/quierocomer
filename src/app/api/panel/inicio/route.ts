@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
 
   const rest = await safe(prisma.restaurant.findUnique({
     where: { id: restaurantId },
-    select: { bodegaId: true, slug: true, subscriptionStatus: true, trialEndsAt: true, ecommerceStoreConfig: true, address: true, phone: true, scheduleJson: true, ecommerceHours: true, orderingBusinessHours: true, _count: { select: { dishes: true } } },
+    select: { bodegaId: true, slug: true, subscriptionStatus: true, trialEndsAt: true, ecommerceStoreConfig: true, address: true, phone: true, scheduleJson: true, ecommerceHours: true, orderingBusinessHours: true, posEnabled: true, ecommerceEnabled: true, createdAt: true, lastPaymentAt: true, _count: { select: { dishes: true } } },
   }), null);
 
   // Lo del POS (pedidos por aceptar, garzón, mesas abiertas) ya se ve en el POS: acá solo lo que el dueño
@@ -61,6 +61,18 @@ export async function GET(req: NextRequest) {
       prisma.onlineOrder.count({ where: { restaurantId } }),
     ]).then(([a, b]) => a + b), 0),
   ]);
+  // Bloques del Inicio según lo que usa el local (dic 2026): ventas (punto de venta / tienda), pedidos por
+  // WhatsApp y la carta digital (siempre). Un local que ya existía (pagó, tiene visitas o lleva más de
+  // 14 días) nunca ve la pantalla de cuenta nueva, aunque no tenga ventas (ej. locales solo con carta QR).
+  const [ventasCount, wspCount, visitasCount] = await Promise.all([
+    safe(Promise.all([
+      prisma.posOrder.count({ where: { restaurantId } }),
+      prisma.onlineOrder.count({ where: { restaurantId, source: { in: ["ecommerce", "toteat-import"] } } }),
+    ]).then(([a, b]) => a + b), 0),
+    safe(prisma.onlineOrder.count({ where: { restaurantId, source: "pedir-online" } }), 0),
+    safe(prisma.session.count({ where: { restaurantId } }), 0),
+  ]);
+  const antiguo = !!rest?.lastPaymentAt || visitasCount > 0 || (!!rest?.createdAt && now - rest.createdAt.getTime() > 14 * 864e5);
   const horarios = !!(rest?.scheduleJson || rest?.ecommerceHours || rest?.orderingBusinessHours);
 
   // Últimas valoraciones de encuestas de satisfacción (con o sin comentario, máx 5)
@@ -94,7 +106,8 @@ export async function GET(req: NextRequest) {
       horarios,
       pedidoPrueba: pedidosTotales > 0,
     },
-    conVentas: pedidosTotales > 0,
+    conVentas: pedidosTotales > 0 || antiguo,
+    bloques: { ventas: !!rest?.posEnabled || !!rest?.ecommerceEnabled || ventasCount > 0, whatsapp: wspCount > 0, carta: true },
     slug: rest?.slug || null,
     // Dominio propio de la tienda (haruna.cl) o, si no tiene, el de su marca (kojo.cl): Inicio lo muestra en «Tus links».
     dominio: (() => { const c = parseStoreConfig(rest?.ecommerceStoreConfig); return c.customDomain || c.brandDomain || null; })(),
