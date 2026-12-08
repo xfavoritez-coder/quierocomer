@@ -6,6 +6,7 @@ import CheckoutForm from "@/components/ecommerce/CheckoutForm";
 import BarraVistaPrevia from "@/components/ecommerce/BarraVistaPrevia";
 import { enVistaPreviaSlug, conPagoDePrueba } from "@/lib/ecommerce/vistaPrevia";
 import GtmScript from "@/components/ecommerce/GtmScript";
+import { pixelConMarca } from "@/lib/meta/pixelMarca";
 import MetaPixelScript from "@/components/ecommerce/MetaPixelScript";
 
 export const dynamic = "force-dynamic";
@@ -55,5 +56,5 @@ export default async function EcommerceCheckoutPage({ params }: { params: Promis
   const tenant = previa ? conPagoDePrueba(encontrado) : encontrado;
   const basePath = slug.includes(".") ? "" : (tenant.customDomain && slug === tenant.customDomain ? "" : `/ecommerce/${tenant.slug}`);
   if (previa) return <><meta name="robots" content="noindex,nofollow" /><BarraVistaPrevia activa={false} /><CheckoutForm tenant={tenant} basePath={basePath} previa /></>;
-  return <><GtmScript id={tenant.gtmId} /><MetaPixelScript id={tenant.metaPixelId} /><CheckoutForm tenant={tenant} basePath={basePath} /></>;
+  return <><GtmScript id={tenant.gtmId} /><MetaPixelScript id={await pixelConMarca(tenant.id, tenant.metaPixelId)} /><CheckoutForm tenant={tenant} basePath={basePath} /></>;
 }

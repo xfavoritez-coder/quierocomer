@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getPlatformSetting } from "@/lib/platformSettings";
 import { parseTrackingTexts } from "@/lib/ecommerce/trackingTexts";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
+import { pixelConMarca } from "@/lib/meta/pixelMarca";
 import { confirmFlowPayment } from "@/lib/payments/flowConfirm";
 import { confirmWebpayPayment } from "@/lib/payments/webpayConfirm";
 
@@ -17,6 +18,7 @@ export async function GET(
     where: { id: orderId },
     select: {
       id: true,
+      restaurantId: true,
       orderNumber: true,
       customerName: true,
       orderType: true,
@@ -143,5 +145,7 @@ export async function GET(
     restaurantAddress: storeCfg.hideTrackingAddress ? null : (order.restaurant.address ?? null),
     colorMode: order.restaurant.cartaColorMode ?? "LIGHT",
     accentColor: order.restaurant.cartaAccentColor ?? null,
+    // Pixel de Meta (público) para el Purchase del navegador al volver de un pago online (?pagado=1).
+    metaPixelId: await pixelConMarca(order.restaurantId, storeCfg.metaPixelId),
   });
 }

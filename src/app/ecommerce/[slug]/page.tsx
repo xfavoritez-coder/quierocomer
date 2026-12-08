@@ -11,6 +11,7 @@ import BrandStore from "@/components/ecommerce/BrandStore";
 import ImpactStoreFront from "@/components/ecommerce/ImpactStoreFront";
 import ModernStoreFront from "@/components/ecommerce/ModernStoreFront";
 import GtmScript from "@/components/ecommerce/GtmScript";
+import { pixelConMarca } from "@/lib/meta/pixelMarca";
 import MetaPixelScript from "@/components/ecommerce/MetaPixelScript";
 import StorePwa from "@/components/ecommerce/StorePwa";
 import AppFlagSync from "@/components/ecommerce/AppFlagSync";
@@ -180,7 +181,7 @@ export default async function EcommerceStorePage({ params, searchParams }: { par
   }
 
   const gtm = <GtmScript id={data.tenant.gtmId} />;
-  const metaPixel = <MetaPixelScript id={data.tenant.metaPixelId} />;
+  const metaPixel = <MetaPixelScript id={await pixelConMarca(data.tenant.id, data.tenant.metaPixelId)} />;
   // PWA instalable solo en dominio propio (scope "/"); en el dominio principal la tienda sigue como web.
   const pwa = <StorePwa enabled={basePath === ""} />;
   const hit = <PageHitTracker restaurantId={data.tenant.id} page="ecommerce" />;

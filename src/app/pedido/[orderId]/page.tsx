@@ -58,6 +58,7 @@ interface OrderData {
   updatedAt: string;
   colorMode: string;
   accentColor: string | null;
+  metaPixelId?: string | null;
   trackingTexts?: TrackingTexts;
 }
 
@@ -338,6 +339,33 @@ export default function PedidoPage({ params }: { params: Promise<{ orderId: stri
       }
     } catch { /* no-op */ }
   }, []);
+
+  // Compra para Meta (dic 2026): el retorno de Webpay salta directo acá, sin pasar por /checkout (donde se
+  // disparaba el Purchase del navegador). Se dispara aquí una sola vez por pedido, con el mismo eventID que
+  // usa la Conversions API (order-<id>) para que Meta no la cuente doble.
+  const compraEnviada = useRef(false);
+  const [vieneDePago] = useState(() => { try { return new URLSearchParams(window.location.search).get("pagado") === "1"; } catch { return false; } });
+  useEffect(() => {
+    const o = order as (OrderData & { total?: number; items?: unknown }) | null;
+    if (!vieneDePago || !o?.metaPixelId || compraEnviada.current) return;
+    if (o.paymentStatus && o.paymentStatus !== "paid") return;
+    compraEnviada.current = true;
+    const clave = `qc-fb-purchase:${orderId}`;
+    try { if (localStorage.getItem(clave)) return; localStorage.setItem(clave, "1"); } catch { /* sin almacenamiento */ }
+    type Fbq = ((...a: unknown[]) => void) & { callMethod?: (...a: unknown[]) => void; queue?: unknown[]; loaded?: boolean; version?: string; push?: unknown };
+    const w = window as unknown as { fbq?: Fbq; _fbq?: Fbq };
+    if (!w.fbq) {
+      const n: Fbq = function (...a: unknown[]) { if (n.callMethod) n.callMethod(...a); else n.queue!.push(a); } as Fbq;
+      n.queue = []; n.loaded = true; n.version = "2.0"; n.push = n; w.fbq = n; if (!w._fbq) w._fbq = n;
+      const sc = document.createElement("script"); sc.async = true; sc.src = "https://connect.facebook.net/en_US/fbevents.js"; document.head.appendChild(sc);
+    }
+    const items = Array.isArray(o.items) ? (o.items as { dishName?: string; quantity?: number }[]) : [];
+    w.fbq!("init", o.metaPixelId);
+    w.fbq!("track", "Purchase", {
+      value: o.total || 0, currency: "CLP", content_type: "product",
+      content_ids: items.map((i) => i.dishName).filter(Boolean), num_items: items.reduce((n, i) => n + (i.quantity || 1), 0),
+    }, { eventID: `order-${orderId}` });
+  }, [order, vieneDePago, orderId]);
 
   // Polling fallback cada 12 segundos
   useEffect(() => {
