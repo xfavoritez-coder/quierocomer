@@ -354,20 +354,13 @@ export default function InicioV2() {
     const enCurso = periodo !== "ayer";
     if (ridPrevio.current !== clave) { setHoy(null); setAnt(null); setAntTotal(null); setPorSuc(null); ridPrevio.current = clave; }
     setCargando(true);
-    const R = (id: string, f: string, tt: string, extra = "") => j(`/api/panel/ecommerce/pos-orders/report?restaurantId=${id}&from=${f}&to=${tt}${extra}`).then((d) => (d && !d.error ? (d as Rep) : null));
-    // En curso, el período pasado se corta en el mismo momento: los días anteriores completos y el último día
-    // hasta esta misma hora y minuto (así no sale rojo a media jornada). Además se trae completo para «cerró en».
+    // Un solo request por sucursal: /api/panel/inicio/ventas devuelve { actual, comparar, total }.
     const uno = async (id: string) => {
-      const actual = R(id, from, to);
-      let cmp: Promise<Rep | null>, total: Promise<Rep | null> = Promise.resolve(null);
-      if (!enCurso) cmp = R(id, cf, ct);
-      else {
-        const ultimo = R(id, ct, ct, `&untilMinute=${mn}`);
-        cmp = cf < ct ? Promise.all([R(id, cf, masD(ct, -1)), ultimo]).then(([x, y]) => (x && y ? sumar([x, y]) : y || x)) : ultimo;
-        total = R(id, cf, ct);
-      }
-      const [d, c, tot] = await Promise.all([actual, cmp, total]);
-      return [d || VACIO, c, tot] as const;
+      const params = new URLSearchParams({ restaurantId: id, from, to, cf, ct });
+      if (enCurso) params.set("min", String(mn));
+      const d = await j(`/api/panel/inicio/ventas?${params}`);
+      if (!d) return [VACIO, null, null] as const;
+      return [(d.actual || VACIO) as Rep, d.comparar as Rep | null, d.total as Rep | null] as const;
     };
     Promise.all((ids || [rid]).map(uno)).then((rs) => {
       if (!vivo) return;
