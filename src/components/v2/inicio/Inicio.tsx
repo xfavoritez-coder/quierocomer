@@ -131,6 +131,12 @@ function Serie({ pts }: { pts: { k: string; v: number }[] }) {
 
 // cmp = valor absoluto con el que se compara (monto/cantidad del período pasado), en pequeño junto al %.
 // inverso: subir es malo (ej. descuentos dados) → el ▲ va en rojo.
+/** A cuántos se les dio el descuento: personas (cupones), mesas o pedidos. */
+function unidadDesc(nombre: string, n: number) {
+  const u = /cup[oó]n/i.test(nombre) ? ["persona", "personas"] : /^mesa/i.test(nombre) ? ["mesa", "mesas"] : ["pedido", "pedidos"];
+  return n === 1 ? u[0] : u[1];
+}
+
 function Delta({ v, unit = "%", vs, cmp, inverso, sd }: { v: number | null; unit?: string; vs?: string; cmp?: string; inverso?: boolean; sd?: string }) {
   if (v === null) return <em className="q-kd">Sin datos {sd || "de la semana pasada"}</em>;
   const up = v >= 0;
@@ -696,10 +702,12 @@ export default function InicioV2() {
         { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} cmp={ant ? fmt(ant.productSales) : undefined} sd={P.pas} />, c: "#16a34a" },
         { label: "Pedidos", value: hoy.ordersCount, d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} vs={P.vs} cmp={`${ant.ordersCount} ${ant.ordersCount === 1 ? "pedido" : "pedidos"}`} /> : <Delta v={null} sd={P.pas} />, c: "#FEAC01" },
         { label: "Ticket promedio", value: fmt(tk), d: <Delta v={ant ? pct(tk, tkA) : null} vs={P.vs} cmp={ant ? fmt(tkA) : undefined} sd={P.pas} />, c: "#3b82f6" },
-        // Descuentos dados (cupones y promos). Las propinas van en Reportes › Mesas. Más descuento = ▲ en rojo.
-        { label: "Descuentos dados", value: fmt(hoy.discountTotal || 0), d: <Delta inverso v={ant && ant.discountTotal ? pct(hoy.discountTotal || 0, ant.discountTotal) : null} vs={P.vs} cmp={ant ? fmt(ant.discountTotal || 0) : undefined} sd={P.pas} />, c: "#8b5cf6",
-          // Dónde se dieron (chiquito): cupones de la tienda online, mesa, retiro, delivery…
-          x: (hoy.discountsBy || []).length > 0 && <span className="q-kx">{(hoy.discountsBy || []).slice(0, 3).map((d) => `${d.name} ${fmt(d.monto)}`).join(" · ")}{(hoy.discountsBy || []).length > 3 ? " · …" : ""}</span> },
+        // Descuentos dados (cupones y promos). Las propinas van en Reportes › Mesas. Sin comparación (dueño, dic 2026:
+        // no es un valor para comparar). Debajo, dónde se dieron y a cuántos: personas, mesas o pedidos.
+        { label: "Descuentos dados", value: fmt(hoy.discountTotal || 0), c: "#8b5cf6",
+          d: (hoy.discountsBy || []).length > 0 ? <span className="q-kx">{(hoy.discountsBy || []).slice(0, 4).map((d) => (
+            <span key={d.name} className="q-kxl"><span>{d.name} · {d.n.toLocaleString("es-CL")} {unidadDesc(d.name, d.n)}</span><b>{fmt(d.monto)}</b></span>
+          ))}</span> : <span className="q-kx">Sin descuentos en este período</span> },
       ]} />
       </div>
       <div className="q-mo">{attBox}</div>
@@ -799,6 +807,7 @@ export function Styles() {
     .q-k small{display:block;color:var(--ink3);font-size:12.5px;font-weight:600}.q-k b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;margin:4px 0 2px;font-variant-numeric:tabular-nums;color:var(--ink)}
     .q-kd{font-style:normal;font-size:12.5px;font-weight:600;color:var(--ink3)}.q-kd.q-up{color:#15803d}.q-kd.q-dn{color:#DC2626}.q-kdv,.q-kdc{color:var(--ink3);font-weight:500}
     .q-kx{display:block;margin-top:6px;font-size:11.5px;color:var(--ink3);line-height:1.4}
+    .q-kxl{display:flex;justify-content:space-between;gap:8px}.q-kxl>span{min-width:0}.q-kx .q-kxl b{font:600 11.5px/1.5 Inter,system-ui,sans-serif;letter-spacing:0;color:var(--ink2);flex:none;margin:0}.q-kxl+.q-kxl{margin-top:2px}
     .q-i2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}.q-i2 .q-box{margin:0}
     .q-i2w{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
     .q-chh{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 6px}.q-chh>div{flex:1;min-width:0}.q-chh b{display:block}.q-chh small{color:var(--ink3);font-size:12.5px}
