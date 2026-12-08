@@ -6,6 +6,7 @@ import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { toast } from "sonner";
 import SkeletonLoading from "@/components/admin/SkeletonLoading";
 import { usePanelLang } from "@/lib/i18n/panel";
+import { ColoresMarca } from "@/components/v2/ColoresMarca";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -133,6 +134,14 @@ export default function AjustesPage() {
     <div style={{ maxWidth: 640 }}>
       <h1 style={{ fontFamily: F, fontSize: "1.2rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 20px", display: "flex", alignItems: "center", gap: 8 }}><Settings size={20} color="var(--adm-text3)" /> {t("settings_title")}</h1>
 
+
+      {/* Diseño de la carta (dic 2026): antes en Configuración › Mi restaurante. La página de links tiene el suyo. */}
+      <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: "20px", marginBottom: 16, boxShadow: "var(--adm-card-shadow, none)" }}>
+        <h3 style={{ fontFamily: F, fontSize: "0.9rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 4px", display: "flex", alignItems: "center", gap: 7 }}><Sun size={16} color="var(--adm-text3)" /> Diseño de la carta</h3>
+        <p style={{ fontFamily: FB, fontSize: "0.75rem", color: "var(--adm-text3)", margin: "0 0 14px" }}>El color y el modo de tu carta QR. También se usan en tu tarjeta de loyalty. El de tu página de links se cambia en <a href="/panel/pagina-links" style={{ color: "#B45309", fontWeight: 600 }}>Página de links</a>.</p>
+        <ColoresMarca color={data.cartaAccentColor} modo={data.cartaColorMode === "DARK" ? "DARK" : "LIGHT"} labelColor="Color de tu carta" labelModo="Modo de la carta"
+          onColor={(c) => save({ cartaAccentColor: c })} onModo={(m) => save({ cartaColorMode: m })} />
+      </div>
 
       {/* Vista por defecto — FIRST */}
       <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: "20px", marginBottom: 16, boxShadow: "var(--adm-card-shadow, none)" }}>

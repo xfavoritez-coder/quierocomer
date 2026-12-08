@@ -83,8 +83,9 @@ async function RestaurantLanding({ r }: { r: NonNullable<Awaited<ReturnType<type
   // Página de links (dic 2026): links, orden, links propios y redes que eligió el dueño en el panel.
   const [cfgLinks, dispLinks] = await Promise.all([leerConfigLinks(r as any), disponiblesDe(r as any)])
   const horasLinks = horasDe(r as any)
-  const accent = (r as any).cartaAccentColor || '#F4A623'
-  const isLight = (r as any).cartaColorMode !== 'DARK'
+  // Diseño propio de la página de links; sin elegir, el de la carta QR.
+  const accent = cfgLinks.color || (r as any).cartaAccentColor || '#F4A623'
+  const isLight = (cfgLinks.modo || (r as any).cartaColorMode) !== 'DARK'
 
   // Build full Menu JSON-LD so Google can show dish photos from the canonical URL
   const allCategories = (r as any).categories ?? [];

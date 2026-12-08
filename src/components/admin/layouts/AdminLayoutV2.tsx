@@ -189,15 +189,15 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       g("repartidores", "Repartidores", Bike, items(by["motoristas"])),
     ]) },
     { sec: "Canales de venta", groups: clean([
-      // Página de links (dic 2026): incluida para todos los locales; primera del grupo.
-      g("paginalinks", "Página de links", Link2, (carta?.items.length || by["ecommerce"]?.items.length) ? [{ label: "Página de links", href: `${base}/pagina-links` }] : [], undefined, true),
-      // Orden pedido por el dueño (dic 2026): Tienda online, Menú digital, Pedidos WhatsApp, App.
+      // Orden pedido por el dueño (dic 2026): Tienda online, Menú digital, Página de links, Pedidos WhatsApp, App.
       // Encuestas es configuración: va como pestaña «Encuesta de satisfacción» en Configuración (?tab=encuesta).
       g("tienda", "Tienda online", Store, items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas")),
       // Multi-carta va aquí (dueño, dic 2026: «esa función es para el menú digital»); Valoraciones vive en Clientes › Satisfacción y reseñas.
       g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r) && !(r === "/control" && bodegaTieneControl)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)
         // Reportes del menú digital (página propia, al final del submenú).
         .flatMap((i, k, xs) => k === xs.length - 1 ? [i, { label: "Reportes", href: `${base}/menu-digital/reportes` }] : [i])),
+      // Página de links (dic 2026): incluida para todos los locales; va después de Menú digital.
+      g("paginalinks", "Página de links", Link2, (carta?.items.length || by["ecommerce"]?.items.length) ? [{ label: "Página de links", href: `${base}/pagina-links` }] : [], undefined, true),
       g("whatsapp", "Pedidos Wsp", MessageCircle, items(by["ordering"])),
       g("app", "App", Smartphone, items(by["app"])),
     ]) },

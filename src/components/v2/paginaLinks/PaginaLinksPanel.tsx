@@ -4,10 +4,11 @@
 // uno a la página de links y otro directo a la carta.
 // Direcciones: ?pestana=qr · ?agregar=1 (agregar link) · ?editar=<id> (editar link propio).
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ColoresMarca } from "@/components/v2/ColoresMarca";
 import { QRCodeCanvas } from "qrcode.react";
 import { ArrowDown, ArrowUp, BookOpen, Calendar, Camera, Copy, Download, ExternalLink, Gift, GripVertical, Heart, Link2, MapPin, MessageCircle, Music, Pencil, Phone, Plus, Printer, ShoppingBag, Star, Trash2 } from "lucide-react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
-import { Btn, Field, Girando, Panel, Pill, Switch, Toast, V2Styles } from "@/components/v2/ui";
+import { Btn, Field, Girando, Panel, Switch, Toast, V2Styles } from "@/components/v2/ui";
 import { useParams } from "@/components/v2/reportes/Reportes";
 import PaginaLinksVista from "@/components/paginaLinks/PaginaLinksVista";
 import SubirFoto from "@/components/SubirFoto";
@@ -19,8 +20,11 @@ const ICONO: Record<string, React.ComponentType<{ className?: string }>> = {
   tienda: ShoppingBag, carta: BookOpen, whatsapp: MessageCircle, fidelidad: Gift, resena: Star,
   link: Link2, calendario: Calendar, mapa: MapPin, estrella: Star, regalo: Gift, corazon: Heart, musica: Music, camara: Camera, telefono: Phone, bolsa: ShoppingBag,
 };
-const DONDE_ACTIVAR: Record<TipoBase, string> = {
-  tienda: "Actívala en Tienda online", carta: "", whatsapp: "Actívalo en Pedidos Wsp", fidelidad: "Actívala en Loyalty", resena: "Actívalas en Clientes › Satisfacción y reseñas",
+// Módulo al que pertenece cada link (va bajo el título) y dónde se activa si el local no lo tiene (botón directo).
+const MODULO_BASE: Record<TipoBase, string> = { tienda: "Tienda online", carta: "Menú digital", whatsapp: "Pedidos Wsp", fidelidad: "Loyalty", resena: "Reseñas" };
+const ACTIVAR_EN: Record<TipoBase, string> = {
+  tienda: "/panel/mas-modulos/tienda-online", carta: "/panel/mas-modulos/menu-digital", whatsapp: "/panel/mas-modulos/pedidos-whatsapp",
+  fidelidad: "/panel/mas-modulos/loyalty", resena: "/panel/clientes/satisfaccion-y-resenas",
 };
 
 type Datos = {
@@ -120,6 +124,13 @@ export default function PaginaLinksPanel() {
               </div>
             </section>
 
+            <section className="q-pl-card">
+              <h2>Diseño</h2>
+              <p className="q-pl-sub">El color y el modo de tu página de links. El de tu carta QR se cambia en Menú digital › Configuración.</p>
+              <ColoresMarca color={cfg.color || d.local.acento} modo={cfg.modo || (d.local.oscuro ? "DARK" : "LIGHT")}
+                onColor={(c) => set({ color: c || "#f4a623" })} onModo={(m) => set({ modo: m })} labelColor="Color de los botones" />
+            </section>
+
             <Botones cfg={cfg} d={d.disponibles} set={set} abrir={(id) => setSp(id ? { editar: id } : { agregar: "1" })} />
 
             <section className="q-pl-card">
@@ -150,7 +161,7 @@ export default function PaginaLinksPanel() {
             <div className="q-pl-prevh">Así se ve</div>
             <div className="q-pl-phone">
               <PaginaLinksVista previa nombre={d.local.nombre} logoUrl={d.local.logoUrl} frase={cfg.frase} portada={cfg.portada} botones={botonesDe(cfg, d.disponibles)} redes={{ ...cfg.redes, maps: cfg.redes.maps && dir.address ? (dir.lat != null ? `https://www.google.com/maps/search/?api=1&query=${dir.lat},${dir.lng}` : dir.address) : "" }}
-                horas={d.local.horas} mostrarHorario={cfg.horario} oscuro={d.local.oscuro} acento={d.local.acento} />
+                horas={d.local.horas} mostrarHorario={cfg.horario} oscuro={(cfg.modo || (d.local.oscuro ? "DARK" : "LIGHT")) === "DARK"} acento={cfg.color || d.local.acento} />
             </div>
           </aside>
         </div>
@@ -206,7 +217,7 @@ function Botones({ cfg, d, set, abrir }: { cfg: ConfigLinks; d: Disponibles; set
                 {l.tipo === "propio" ? <b>{l.titulo}</b>
                   : <input className="q-pl-tit" value={l.titulo ?? base?.titulo ?? nombre} disabled={falta} aria-label={`Texto del botón ${nombre}`}
                       onChange={(e) => { const v = e.target.value; cambiar(l.id, { titulo: !v.trim() || v === base?.titulo ? undefined : v }); }} />}
-                <small>{l.tipo === "propio" ? (l.url || "").replace(/^https?:\/\//, "").replace(/\/$/, "") : falta ? <>{nombre} · <Pill>No lo tienes activo</Pill> {DONDE_ACTIVAR[l.tipo as TipoBase]}</> : nombre}</small>
+                <small>{l.tipo === "propio" ? (l.url || "").replace(/^https?:\/\//, "").replace(/\/$/, "") : falta ? <>{MODULO_BASE[l.tipo as TipoBase]} · No lo tienes activo · <a className="q-pl-act" href={ACTIVAR_EN[l.tipo as TipoBase]}>Activar</a></> : MODULO_BASE[l.tipo as TipoBase]}</small>
               </span>
               <span className="q-pl-acc">
                 <button className="q-pl-mini" aria-label="Subir" disabled={i === 0} onClick={() => mover(i, i - 1)}><ArrowUp /></button>
@@ -339,7 +350,8 @@ function PlStyles() {
     .q-pl-ico{width:34px;height:34px;border-radius:10px;background:var(--amber-tint);color:var(--amber-ink);display:flex;align-items:center;justify-content:center;flex:none}.q-pl-ico svg{width:17px;height:17px}
     .q-pl-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
     .q-pl-tx b{font-weight:600;font-size:14px;padding:4px 0}
-    .q-pl-tx small{font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:6px;flex-wrap:wrap;overflow:hidden;text-overflow:ellipsis}
+    .q-pl-tx small{font-size:13px;color:var(--ink3);display:flex;align-items:center;gap:5px;flex-wrap:wrap;overflow:hidden;text-overflow:ellipsis}
+    .q .q-pl-act{color:#B45309;font-weight:700;text-decoration:none;padding:2px 9px;border-radius:99px;background:var(--amber-tint2,#FFF7E0)}.q .q-pl-act:hover{text-decoration:underline}
     .q-pl-tit{border:0;background:transparent;font:inherit;font-weight:600;font-size:14px;color:var(--ink);padding:4px 6px;margin-left:-6px;border-radius:7px;outline:none;width:100%}
     .q-pl-tit:hover{background:var(--hover)}.q-pl-tit:focus{background:#fff;box-shadow:inset 0 0 0 2px var(--amber)}
     .q-pl-tit::placeholder{color:var(--ink)!important;opacity:1!important}

@@ -104,7 +104,7 @@ const CSS = `
 .pl-prev .pl-in{padding:34px 16px 28px}
 .pl-logo{width:92px;height:92px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 35%,transparent),0 12px 30px -12px rgba(0,0,0,.4);background:#fff}
 .pl-ini{display:grid;place-items:center;font-size:30px;font-weight:800;color:var(--ac);background:var(--bt)}
-.pl h1{margin:16px 0 0;font-size:25px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+main.pl h1{color:var(--tx);margin:16px 0 0;font-size:25px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 .pl-frase{margin:6px 0 0;font-size:14.5px;color:var(--tx2);line-height:1.45;max-width:340px}
 .pl-hoy{margin-top:12px;display:inline-flex;align-items:center;gap:7px;border:0;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;color:var(--tx2);background:var(--bt);box-shadow:inset 0 0 0 1px var(--btl);border-radius:999px;padding:6px 12px}
 .pl-hoy i{width:7px;height:7px;border-radius:50%;background:#A8A29E}.pl-hoy.ok{color:#15803D}.pl-d .pl-hoy.ok{color:#86EFAC}.pl-hoy.ok i{background:#22C55E}

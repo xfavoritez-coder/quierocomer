@@ -14,11 +14,6 @@ import CentroPedidosConfig from "@/components/ecommerce/CentroPedidosConfig";
 import { Btn, Toast, V2Styles, initials } from "@/components/v2/ui";
 
 import CargaQC from "@/components/v2/CargaQC";
-const COLORES: { value: string | null; label: string; color: string }[] = [
-  { value: null, label: "Ámbar", color: "#F4A623" }, { value: "#ef4444", label: "Rojo", color: "#ef4444" },
-  { value: "#22c55e", label: "Verde", color: "#22c55e" }, { value: "#3b82f6", label: "Azul", color: "#3b82f6" },
-  { value: "#a855f7", label: "Morado", color: "#a855f7" }, { value: "#ec4899", label: "Rosa", color: "#ec4899" },
-];
 const DIETAS: [string, string][] = [["OMNIVORE", "Omnívoro"], ["VEGETARIAN", "Vegetariano"], ["VEGAN", "Vegano"]];
 
 type Datos = {
@@ -35,7 +30,6 @@ export default function MiRestaurante() {
   const [orig, setOrig] = useState<Datos>(VACIO);
   const [cargado, setCargado] = useState(false);
   const [slug, setSlug] = useState("");
-  const [color, setColor] = useState("#F4A623");
   const [guardando, setGuardando] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -53,7 +47,7 @@ export default function MiRestaurante() {
       youtube: j.youtube || "", website: j.website || "", slug: j.slug || "", cartaAccentColor: j.cartaAccentColor || null,
       cartaColorMode: j.cartaColorMode === "DARK" ? "DARK" : "LIGHT",
     };
-    setD(x); setOrig(x); setSlug(x.slug); if (x.cartaAccentColor) setColor(x.cartaAccentColor);
+    setD(x); setOrig(x); setSlug(x.slug);
     setCargado(true);
   }, [rid]);
   useEffect(() => { cargar(); }, [cargar]);
@@ -127,16 +121,9 @@ export default function MiRestaurante() {
           </div>
 
           <div className="q-box mr-b">
-            <div className="q-eb">Marca</div>
-            <div className="q-f"><label>Color del local</label>
-              <div className="mr-cols">{COLORES.map((o) => { const on = d.cartaAccentColor === o.value; return (
-                <button key={o.label} type="button" title={o.label} className={`mr-dot${on ? " is-on" : ""}`} style={{ background: o.color }} onClick={() => { set("cartaAccentColor", o.value); guardar({ cartaAccentColor: o.value }, "color", "Color actualizado"); }} />); })}
-                <label className={`mr-dot mr-cus${d.cartaAccentColor && !COLORES.some((o) => o.value === d.cartaAccentColor) ? " is-on" : ""}`} style={{ background: color }} title="Otro color">
-                  <input type="color" value={color} onChange={(e) => setColor(e.target.value)} onBlur={() => { set("cartaAccentColor", color); guardar({ cartaAccentColor: color }, "color", "Color actualizado"); }} /></label>
-              </div><small className="q-hint">Se usa en botones y detalles de tu carta y tu tarjeta de loyalty.</small></div>
-            <div className="q-f"><label>Modo de la carta y la tarjeta</label>
-              <div className="mr-seg">{([["LIGHT", "Claro"], ["DARK", "Oscuro"]] as const).map(([v, l]) => <button key={v} type="button" className={d.cartaColorMode === v ? "is-on" : ""} onClick={() => { set("cartaColorMode", v); guardar({ cartaColorMode: v }, "modo", "Listo"); }}>{l}</button>)}</div></div>
-            <div className="q-f"><label>Link público</label>
+            <div className="q-eb">Link público</div>
+            <p className="mr-mut">El color y el modo de tu carta están en <a href="/panel/ajustes">Menú digital › Configuración</a>; los de tu página de links, en <a href="/panel/pagina-links">Página de links</a>.</p>
+            <div className="q-f">
               <div className="mr-slug"><span>quierocomer.com/</span><input value={slug} onChange={(e) => setSlug(e.target.value)} /></div>
               <small className="q-hint">⚠️ Si lo cambias, los QR que ya imprimiste dejan de funcionar.</small>
               <div className="mr-a" style={{ justifyContent: "space-between" }}>
@@ -164,7 +151,7 @@ function Estilos() {
     .mr-g{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;max-width:1040px}.mr-col{display:grid;gap:12px;min-width:0}
     .mr-b{padding:16px}.mr-b>.q-eb,.mr-ebx{padding:0 0 10px!important}
     .mr-a{display:flex;justify-content:flex-end;gap:8px;margin-top:4px;align-items:center}
-    .mr-mut{color:var(--ink2);font-size:13.5px;line-height:1.5;margin:0 0 10px}
+    .mr-mut{color:var(--ink2);font-size:13.5px;line-height:1.5;margin:0 0 10px}.mr-mut a{color:#B45309;font-weight:600}
     .mr-logo{display:flex;gap:14px;align-items:center;margin-bottom:14px}.mr-logo img,.mr-l0{width:64px;height:64px;border-radius:14px;object-fit:cover;flex:none;background:#F3F1EC}
     .mr-l0{display:grid;place-items:center;font-weight:700;color:var(--ink2)}.mr-logo b{display:block;font-size:14px}.mr-logo small{display:block;color:var(--ink3);font-size:12.5px;margin-bottom:6px}
     .q .mr-b textarea{width:100%;box-sizing:border-box;border:1px solid var(--pline);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;resize:vertical}
