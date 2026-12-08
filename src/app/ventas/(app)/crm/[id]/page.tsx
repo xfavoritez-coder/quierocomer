@@ -71,7 +71,7 @@ export default async function CrmLeadPage({ params }: { params: Promise<{ id: st
         <div style={{ flex: "1 1 240px", minWidth: 0 }}>
           <h1 style={{ fontSize: 26 }}>{lead.localName || restaurant?.name || "Local sin nombre"}</h1>
           <div style={{ color: "var(--ink-2)", fontSize: 14, marginTop: 4 }}>
-            {[lead.ownerName && `Contacto: ${lead.ownerName}`, lead.cuisine, lead.commune || lead.city, lead.sellerId ? `Terreno${lead.seller ? ` · ${lead.seller.name}` : ""}` : "Registro web"].filter(Boolean).join(" · ")}
+            {[lead.ownerName && `Contacto: ${lead.ownerName}`, lead.cuisine, lead.commune || lead.city, lead.sellerId ? `Terreno${lead.seller ? ` · ${lead.seller.name}` : ""}` : lead.captureSource === "panel" ? "Registro en el panel" : "Registro web"].filter(Boolean).join(" · ")}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
             {lead.whatsapp && <a className="ventas-btn ghost" style={{ padding: "8px 12px", fontSize: 14 }} href={`https://wa.me/${telIntl(lead.whatsapp)}`} target="_blank" rel="noreferrer">WhatsApp</a>}
