@@ -17,8 +17,17 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
   return r?.ownerId === panelId;
 }
 
+/** Monto de una línea (mismos campos que lee el reporte de ventas). */
+function montoLinea(ln: Record<string, unknown>, qty: number): number {
+  const n = (k: string) => Number(ln[k]);
+  for (const k of ["amountAfterTax", "netPrice"]) if (n(k) > 0) return n(k);
+  for (const k of ["unitPriceAfterTax", "unitTotal", "unit_price", "unitPrice", "price"]) if (n(k) > 0) return n(k) * qty;
+  for (const k of ["amount", "total"]) if (n(k) > 0) return n(k);
+  return 0;
+}
+
 type Canal = { name: string; sales: number; orders: number };
-type Producto = { name: string; qty: number };
+type Producto = { name: string; qty: number; revenue: number };
 type Hora = { hour: number; sales: number; orders: number };
 type Rep = { productSales: number; ordersCount: number; tipsTotal: number; discountTotal: number; hourly: Hora[]; channels: Canal[]; products: Producto[]; dineInStats?: { totalOrders: number } };
 
@@ -47,7 +56,7 @@ async function reporteRapido(restaurantId: string, fromYmd: string, toYmd: strin
     }),
     prisma.onlineOrder.findMany({
       where: { restaurantId, status: { not: "CANCELLED" }, source: { in: ["ecommerce", "toteat-import"] }, createdAt: { gte: start, lte: end }, OR: [{ paymentStatus: "paid" }, { paymentMethod: { notIn: ONLINE_PAY } }] },
-      select: { id: true, total: true, tipAmount: true, discountTotal: true, createdAt: true, source: true, orderType: true },
+      select: { id: true, total: true, discount: true, deliveryFee: true, createdAt: true, source: true, orderType: true, items: true },
     }),
   ]);
 
@@ -57,7 +66,7 @@ async function reporteRapido(restaurantId: string, fromYmd: string, toYmd: strin
   let productSales = 0, ordersCount = 0, tipsTotal = 0, discountTotal = 0, dineIn = 0;
   const hourly = new Map<number, { sales: number; orders: number }>();
   const channels = new Map<string, { sales: number; orders: number }>();
-  const products = new Map<string, number>();
+  const products = new Map<string, { qty: number; revenue: number }>();
 
   for (const o of posOrders) {
     if (!passMinute(o.createdAt)) continue;
@@ -76,17 +85,16 @@ async function reporteRapido(restaurantId: string, fromYmd: string, toYmd: strin
     const items = Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : [];
     for (const it of items) {
       const name = String(it.name || "").trim();
-      const qty = Number(it.quantity) || 1;
-      if (name) products.set(name, (products.get(name) || 0) + qty);
+      const qty = Number(it.quantity ?? it.qty) || 1;
+      if (name) { const p = products.get(name) || { qty: 0, revenue: 0 }; p.qty += qty; p.revenue += montoLinea(it, qty); products.set(name, p); }
     }
   }
 
   for (const o of unmirroredOnline) {
     if (!passMinute(o.createdAt)) continue;
-    const sale = (o.total || 0) - (o.tipAmount || 0);
+    const sale = Math.max(0, (o.total || 0) - (o.deliveryFee ?? 0));
     productSales += sale;
-    tipsTotal += o.tipAmount || 0;
-    discountTotal += o.discountTotal || 0;
+    discountTotal += o.discount || 0;
     ordersCount++;
     const h = chileHour(o.createdAt);
     const hv = hourly.get(h) || { sales: 0, orders: 0 };
@@ -94,13 +102,19 @@ async function reporteRapido(restaurantId: string, fromYmd: string, toYmd: strin
     const cn = o.orderType === "pickup" ? "Retiro" : o.source === "toteat-import" ? "Apps de delivery" : "Web";
     const cv = channels.get(cn) || { sales: 0, orders: 0 };
     cv.sales += sale; cv.orders++; channels.set(cn, cv);
+    const items = Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : [];
+    for (const it of items) {
+      const name = String(it.name || it.productName || "").trim();
+      const qty = Number(it.quantity ?? it.qty) || 1;
+      if (name) { const p = products.get(name) || { qty: 0, revenue: 0 }; p.qty += qty; p.revenue += montoLinea(it, qty); products.set(name, p); }
+    }
   }
 
   return {
     productSales, ordersCount, tipsTotal, discountTotal,
     hourly: [...hourly.entries()].map(([hour, v]) => ({ hour, ...v })).sort((a, b) => a.hour - b.hour),
     channels: [...channels.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.sales - a.sales),
-    products: [...products.entries()].map(([name, qty]) => ({ name, qty })).sort((a, b) => b.qty - a.qty).slice(0, 10),
+    products: [...products.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.qty - a.qty).slice(0, 30),
     dineInStats: { totalOrders: dineIn },
   };
 }
