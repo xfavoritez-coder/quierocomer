@@ -5,7 +5,7 @@ import { flowPost, safeFlowEmail } from "@/lib/billing/flow";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
 import { inscripciones } from "@/lib/billing/autopago";
 import { type ItemSel, totalConItems, validarItems } from "@/lib/billing/grupo-items";
-import { dctoMulti, TRAMOS_MULTI } from "@/lib/precios/catalogo";
+import { dctoMulti, nombreItem, TRAMOS_MULTI } from "@/lib/precios/catalogo";
 import { getPricing } from "@/lib/pricing";
 
 /**
@@ -62,6 +62,7 @@ export async function GET(req: NextRequest) {
   const ap = await inscripciones(rs.map((r) => r.id)); // pago automático por módulos
   const pref = new Map<string, string>();
   for (const p of prefs) if (!pref.has(p.restaurantId)) pref.set(p.restaurantId, p.action);
+  await getPricing().catch(() => null); // nombres y tramos de /admin/planes
   // Un solo Promise.all para todas las sucursales (en vez de secuencial)
   const filas = await Promise.all(rs.map(async (r) => {
     const tot = await calculateMonthlyTotal(r.id);
@@ -69,7 +70,7 @@ export async function GET(req: NextRequest) {
       id: r.id, nombre: sucursal(r), estado: r.billingExempt ? "EXEMPT" : r.subscriptionStatus,
       vence: (r.trialEndsAt && r.subscriptionStatus === "TRIALING" ? r.trialEndsAt : r.currentPeriodEnd)?.toISOString() || null,
       mensualNeto: tot.totalNet, mensual: tot.totalGross,
-      plan: tot.items.map((i) => i.name).filter(Boolean),
+      plan: tot.items.map((i) => nombreItem(i.itemId, i.name)).filter(Boolean),
       itemIds: tot.items.map((i) => i.itemId),
       automatico: !!r.flowSubscriptionId || ap.has(r.id),
       precioEspecial: r.billingCustomPrice != null, // precio negociado: no lleva descuento multisucursal
@@ -78,7 +79,6 @@ export async function GET(req: NextRequest) {
   }));
   // Mismo orden en que llegaron los ids (el del menú).
   filas.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-  await getPricing().catch(() => null); // aplica los tramos de /admin/planes
   return NextResponse.json({ sucursales: filas, tramos: TRAMOS_MULTI });
 }
 

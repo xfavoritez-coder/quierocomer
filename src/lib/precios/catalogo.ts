@@ -163,6 +163,19 @@ export const CONFIG_ID: Record<string, string> = {
   dominio: "dominio",
 };
 export const idConfig = (id: string) => CONFIG_ID[id] || id;
+/** Ids antiguos que siguen en billing_subscription de producción → id del catálogo actual. */
+export const ID_ANTIGUO: Record<string, string> = { "pos-inicial": "basico", "pos-evolucion": "avanzado", "pos-expande": "premium", "apps-delivery": "apps", "carta-qr": "carta-inteligente", "pedidos-wa": "whatsapp" };
+/** Nombre legible de un ítem de suscripción (planes y módulos, también los ids antiguos). */
+export function nombreItem(itemId: string, nombre?: string | null): string {
+  const id = ID_ANTIGUO[itemId] || idCatalogo(itemId);
+  for (const pr of PRODUCTOS_CAT) {
+    const pl = pr.planes.find((x) => x.id === id);
+    if (pl) return pr.k === "pos" ? `POS ${pl.n}` : pl.n;
+  }
+  const m = modulo(id);
+  if (m) return m.n;
+  return nombre && nombre !== itemId ? nombre : itemId;
+}
 export const idCatalogo = (cfgId: string) => Object.keys(CONFIG_ID).find((k) => CONFIG_ID[k] === cfgId) || cfgId;
 export const categoriaDe = (k: ProductoId): string | null => (k === "pos" ? "__plans" : k === "tienda" ? "tienda-online" : null);
 
