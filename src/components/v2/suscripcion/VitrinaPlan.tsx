@@ -77,7 +77,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
                 <button type="button" key={m.id} className={`vp-ex${inc ? " inc" : ""}${soon ? " soon" : ""}`} aria-pressed={on} aria-disabled={inc || soon} onClick={() => { if (!inc && !soon) togMod(m.id); }}>
                   {inc ? <span className="vp-ck" aria-hidden /> : soon ? <span className="vp-soon">Próximamente</span> : <span className="vp-sw" aria-hidden />}
                   <span className={`vp-p${inc ? " i" : ""}`}>
-                    {inc ? <><s>{$(m.p)}</s>Incluido</>
+                    {inc ? <><s>{$(m.p)}</s><span>Incluido</span></>
                       : m.anual ? (sel.anual
                         ? <span className="vp-pa"><span><s>{$(m.p)}</s> <b className="g">Gratis</b></span><small className="g">✓ Con tu pago anual</small></span>
                         : <span className="vp-pa"><span>{$(m.p)}<small> /año</small></span><small>Gratis pagando anual</small></span>)
@@ -178,7 +178,7 @@ function VitrinaStyles() {
     .vp-soon{font-size:10.5px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:#6B4600;background:var(--vt2);border:1px solid #FEAC01;border-radius:50px;padding:3px 9px;white-space:nowrap}
     .vp-t b{display:block;font-size:14px;font-weight:700;line-height:1.25}.vp-t span{display:block;font-size:12.5px;color:var(--ink2);line-height:1.4;margin-top:3px}
     .vp-p{font-weight:800;white-space:nowrap;font-size:14.5px;font-variant-numeric:tabular-nums}
-    .vp-p.i{display:flex;align-items:baseline;gap:7px;font-size:12.5px;color:var(--vb)}.vp-p.i s{font-size:12px;font-weight:500;color:#B5AEA4}
+    .vp-p.i{display:flex;flex-direction:column;align-items:flex-end;gap:1px;width:max-content;font-size:12.5px;line-height:1.25;color:var(--vb)}.vp-p.i s{font-size:12px;font-weight:500;color:#B5AEA4}
     .vp-pa{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}.vp-pa>span small{font-size:12px;font-weight:600;color:var(--ink2)}.vp-pa s{font-size:12px;font-weight:500;color:#B5AEA4}
     .vp-pa>small{font-size:10.5px;font-weight:700;color:#A86E00;background:#FFF1CF;padding:2px 8px;border-radius:999px;margin-top:5px;white-space:nowrap}
     .vp-pa .g{color:#15803D}.vp-pa>small.g{background:#E7F6EE}
