@@ -41,11 +41,16 @@ export default function AddressPicker({
   lat,
   lng,
   onChange,
+  mapa = true,
+  autoFocus,
 }: {
   address: string;
   lat: number | null;
   lng: number | null;
   onChange: (address: string, lat: number | null, lng: number | null) => void;
+  /** false: sin mapa (modales chicos); igual guarda lat/lng de la dirección elegida. */
+  mapa?: boolean;
+  autoFocus?: boolean;
 }) {
   const [text, setText] = useState(address);
   const [results, setResults] = useState<Suggestion[]>([]);
@@ -60,7 +65,9 @@ export default function AddressPicker({
   const handleChange = (val: string) => {
     setText(val);
     textRef.current = val;
-    onChange(val, lat, lng);
+    // Dueño (dic 2026): la ubicación sale de la dirección elegida en la lista (Google), igual que en la
+    // tienda online. Si se vuelve a escribir, la ubicación anterior ya no corresponde.
+    onChange(val, null, null);
 
     if (timer.current) clearTimeout(timer.current);
     const q = val.trim();
@@ -69,7 +76,7 @@ export default function AddressPicker({
     timer.current = setTimeout(async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/geo/search?q=${encodeURIComponent(q)}&all=1`);
+        const res = await fetch(`/api/geo/search?q=${encodeURIComponent(q)}`);
         const data = await res.json();
         setResults(Array.isArray(data) ? data : []);
         setOpen(true);
@@ -87,16 +94,19 @@ export default function AddressPicker({
     try {
       let la: number | null = null;
       let ln: number | null = null;
+      let dir = s.display_name;
       if (s.lat && s.lat !== "0") {
         la = Number(s.lat);
         ln = Number(s.lon);
       } else {
         const res = await fetch(`/api/geo/place?place_id=${encodeURIComponent(String(s.place_id))}`);
         const d = await res.json();
-        if (d) { la = Number(d.lat); ln = Number(d.lon); }
+        if (d) { la = Number(d.lat); ln = Number(d.lon); if (d.display_name) dir = d.display_name; }
       }
-      // El texto del input no se toca — solo se actualizan las coordenadas
-      onChange(textRef.current, la, ln);
+      // La dirección queda escrita como la entrega Google (calle número, comuna, ciudad), igual que en la tienda online.
+      setText(dir);
+      textRef.current = dir;
+      onChange(dir, la, ln);
     } catch { /* noop */ }
   };
 
@@ -122,6 +132,7 @@ export default function AddressPicker({
           onFocus={() => results.length && setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           placeholder="Ej: Avenida Providencia 2550, Providencia"
+          autoFocus={autoFocus}
           style={inputStyle}
           autoComplete="off"
         />
@@ -148,7 +159,7 @@ export default function AddressPicker({
         )}
       </div>
 
-      {lat != null && lng != null ? (
+      {lat != null && lng != null ? (mapa ? (
         <>
           <div style={{ position: "relative", zIndex: 0, height: 200, borderRadius: 10, overflow: "hidden", border: "1px solid var(--adm-card-border)" }}>
             <MapView lat={lat} lng={lng} onDragEnd={handleDrag} />
@@ -158,8 +169,12 @@ export default function AddressPicker({
           </p>
         </>
       ) : (
-        <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: 0 }}>
-          Escribe la dirección para buscar y fijar el pin en el mapa.
+        <p style={{ fontFamily: FB, fontSize: "0.74rem", color: "#15803D", margin: 0, display: "flex", alignItems: "center", gap: 5 }}>
+          <MapPin size={13} /> Ubicación encontrada en el mapa.
+        </p>
+      )) : (
+        <p style={{ fontFamily: FB, fontSize: "0.74rem", color: text.trim() ? "#A86E00" : "var(--adm-text3)", margin: 0 }}>
+          {text.trim() ? "Elige tu dirección de la lista para ubicarla en el mapa." : "Escribe la dirección y elígela de la lista."}
         </p>
       )}
     </div>

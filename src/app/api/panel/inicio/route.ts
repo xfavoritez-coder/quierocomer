@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
 
   const rest = await safe(prisma.restaurant.findUnique({
     where: { id: restaurantId },
-    select: { bodegaId: true, slug: true, subscriptionStatus: true, trialEndsAt: true, ecommerceStoreConfig: true, address: true, phone: true, instagram: true, scheduleJson: true, ecommerceHours: true, orderingBusinessHours: true, posEnabled: true, ecommerceEnabled: true, createdAt: true, lastPaymentAt: true, _count: { select: { dishes: true } } },
+    select: { bodegaId: true, slug: true, subscriptionStatus: true, trialEndsAt: true, ecommerceStoreConfig: true, address: true, lat: true, lng: true, phone: true, instagram: true, scheduleJson: true, ecommerceHours: true, orderingBusinessHours: true, posEnabled: true, ecommerceEnabled: true, createdAt: true, lastPaymentAt: true, _count: { select: { dishes: true } } },
   }), null);
 
   // Lo del POS (pedidos por aceptar, garzón, mesas abiertas) ya se ve en el POS: acá solo lo que el dueño
@@ -105,13 +105,13 @@ export async function GET(req: NextRequest) {
     },
     // Primeros pasos (004: solo 4). Se marcan solos con lo que ya hay en la base.
     pasos: {
-      datos: !!(rest?.address && rest?.phone),
+      datos: !!(rest?.address && rest?.phone && rest?.lat != null),
       productos: (rest?._count?.dishes || 0) > 0,
       horarios,
       pedidoPrueba: pedidosTotales > 0,
     },
     // Para completar los datos desde el Inicio sin ir a Configuración (modal «Completar datos»).
-    datosLocal: { address: rest?.address || "", phone: rest?.phone || "", instagram: rest?.instagram || "" },
+    datosLocal: { address: rest?.address || "", phone: rest?.phone || "", instagram: rest?.instagram || "", lat: rest?.lat ?? null, lng: rest?.lng ?? null },
     conVentas: pedidosTotales > 0 || antiguo,
     // Ventas: con ventas en 30 días, o recién activado (local de menos de 30 días con POS o tienda).
     // Carta: con visitas en 30 días, o siempre si no hay otro bloque que mostrar.

@@ -7,6 +7,7 @@
 // esta semana (lunes a hoy) con los mismos días de la semana pasada; este mes (día 1 a hoy) con el mes pasado a la misma altura.
 import CargaQC from "@/components/v2/CargaQC";
 import { abrirRecorrido } from "@/components/v2/Recorrido";
+import AddressPicker from "@/components/admin/AddressPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, Check, MessageCircle, Play, ChevronRight, Store, UtensilsCrossed, Clock, ShoppingBag, ArrowRight, QrCode, DollarSign } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
@@ -18,7 +19,7 @@ type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; 
 let inicioYaCargo = false;
 
 type Comentario = { id: string; name: string | null; comment: string | null; avg: number | null; at: string; suc?: string };
-type Ini = { atencion: { stockBajo: number; resenasMalas: number; pruebaDias: number | null; pagoPendiente: boolean }; pasos: { datos: boolean; productos: boolean; horarios: boolean; pedidoPrueba: boolean }; datosLocal?: { address: string; phone: string; instagram: string }; conVentas: boolean; bloques?: { ventas: boolean; whatsapp: boolean; carta: boolean }; slug: string | null; dominio?: string | null; comentarios?: Comentario[] };
+type Ini = { atencion: { stockBajo: number; resenasMalas: number; pruebaDias: number | null; pagoPendiente: boolean }; pasos: { datos: boolean; productos: boolean; horarios: boolean; pedidoPrueba: boolean }; datosLocal?: { address: string; phone: string; instagram: string; lat?: number | null; lng?: number | null }; conVentas: boolean; bloques?: { ventas: boolean; whatsapp: boolean; carta: boolean }; slug: string | null; dominio?: string | null; comentarios?: Comentario[] };
 
 const TZ = "America/Santiago";
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
@@ -179,11 +180,15 @@ export function Pasos({ ini, onDatos }: { ini: Ini; onDatos?: () => void }) {
 }
 
 // Modal rápido: pide solo lo que falta (dirección, teléfono, Instagram) y lo guarda sin salir del Inicio.
-function DatosLocal({ rid, inicial, onClose, onSaved }: { rid: string; inicial?: { address: string; phone: string; instagram: string }; onClose: () => void; onSaved: (d: { address: string; phone: string; instagram: string }) => void }) {
+function DatosLocal({ rid, inicial, onClose, onSaved }: { rid: string; inicial?: { address: string; phone: string; instagram: string; lat?: number | null; lng?: number | null }; onClose: () => void; onSaved: (d: { address: string; phone: string; instagram: string; lat: number | null; lng: number | null }) => void }) {
   const [d, setD] = useState({ address: inicial?.address || "", phone: inicial?.phone || "", instagram: inicial?.instagram || "" });
+  // Ubicación (lat/lng) de la dirección elegida en la lista de Google, como en la tienda online.
+  const [geo, setGeo] = useState<{ lat: number | null; lng: number | null }>({ lat: inicial?.lat ?? null, lng: inicial?.lng ?? null });
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [onClose]);
+  // La dirección falta si no está o si no tiene ubicación en el mapa (lat/lng).
+  const faltaCampo = (k: "address" | "phone" | "instagram") => !(inicial?.[k] || "").trim() || (k === "address" && inicial?.lat == null);
   const campos: [keyof typeof d, string, string, string][] = [
     ["address", "Dirección", "Ej: Av. Italia 1234, Providencia", "Para que tus clientes sepan dónde estás."],
     ["phone", "Teléfono", "Ej: 9 1234 5678", "Para que te llamen o escriban."],
@@ -191,13 +196,14 @@ function DatosLocal({ rid, inicial, onClose, onSaved }: { rid: string; inicial?:
   ];
   const guardar = async () => {
     if (!d.address.trim() || !d.phone.trim()) { setError("Completa la dirección y el teléfono."); return; }
+    if (geo.lat == null || geo.lng == null) { setError("Elige tu dirección de la lista para ubicarla en el mapa."); return; }
     setGuardando(true); setError(null);
-    const r = await fetch(`/api/admin/locales/${rid}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address: d.address.trim(), phone: d.phone.trim(), instagram: d.instagram.trim().replace(/^@/, "") || null }) }).catch(() => null);
+    const r = await fetch(`/api/admin/locales/${rid}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address: d.address.trim(), lat: geo.lat, lng: geo.lng, phone: d.phone.trim(), instagram: d.instagram.trim().replace(/^@/, "") || null }) }).catch(() => null);
     setGuardando(false);
     if (!r?.ok) { setError("No se pudo guardar. Intenta de nuevo."); return; }
-    onSaved({ address: d.address.trim(), phone: d.phone.trim(), instagram: d.instagram.trim() });
+    onSaved({ address: d.address.trim(), phone: d.phone.trim(), instagram: d.instagram.trim(), lat: geo.lat, lng: geo.lng });
   };
-  const faltan = campos.filter(([k]) => k !== "instagram" && !(inicial?.[k] || "").trim()).map(([, l]) => l.toLowerCase());
+  const faltan = campos.filter(([k]) => k !== "instagram" && faltaCampo(k)).map(([, l]) => l.toLowerCase());
   return (
     <div className="q-dm-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="q-dm" role="dialog" aria-modal="true" aria-labelledby="q-dm-t">
@@ -205,13 +211,15 @@ function DatosLocal({ rid, inicial, onClose, onSaved }: { rid: string; inicial?:
         <h3 id="q-dm-t">Datos de tu restaurante</h3>
         <p>{faltan.length ? `Te falta ${faltan.join(" y ")}. Complétalo aquí y listo.` : "Revisa que todo esté bien."}</p>
         {campos.map(([k, l, ph, hint]) => {
-          const falta = k !== "instagram" && !(inicial?.[k] || "").trim();
+          const falta = k !== "instagram" && faltaCampo(k);
           return (
-            <label key={k} className={`q-dm-f${falta ? " falta" : ""}`}>
+            <div key={k} className={`q-dm-f${falta ? " falta" : ""}`}>
               <span>{l}{falta && <em>Falta</em>}</span>
-              <input value={d[k]} placeholder={ph} onChange={(e) => { setD({ ...d, [k]: e.target.value }); setError(null); }} autoFocus={falta && k === campos.find(([x]) => x !== "instagram" && !(inicial?.[x] || "").trim())?.[0]} />
-              <small>{hint}</small>
-            </label>
+              {k === "address"
+                ? <div className="q-dm-ad"><AddressPicker mapa={false} address={d.address} lat={geo.lat} lng={geo.lng} autoFocus={falta} onChange={(a, la, ln) => { setD((x) => ({ ...x, address: a })); setGeo({ lat: la, lng: ln }); setError(null); }} /></div>
+                : <input value={d[k]} placeholder={ph} onChange={(e) => { setD({ ...d, [k]: e.target.value }); setError(null); }} autoFocus={falta && k === campos.find(([x]) => x !== "instagram" && faltaCampo(x))?.[0]} />}
+              {k !== "address" && <small>{hint}</small>}
+            </div>
           );
         })}
         {error && <p className="q-dm-err">{error}</p>}
@@ -606,6 +614,7 @@ export function Styles() {
     .q-dm-f{display:block;margin-bottom:12px}
     .q-dm-f span{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13.5px;margin-bottom:5px}
     .q-dm-f em{font-style:normal;font-size:11px;font-weight:700;color:var(--amber-ink);background:var(--amber-tint);border-radius:99px;padding:1px 8px}
+    .q-dm-ad input{background:#fff!important;border:0!important;box-shadow:inset 0 0 0 1px var(--pline);border-radius:10px!important;font-size:14px!important;color:var(--ink)!important}
     .q-dm-f input{width:100%;padding:10px 12px;border-radius:10px;border:0;box-shadow:inset 0 0 0 1px var(--pline);font:inherit;color:var(--ink);outline:none}
     .q-dm-f.falta input{box-shadow:inset 0 0 0 1.5px #F5C451;background:#FFFCF4}
     .q-dm-f input:focus{box-shadow:inset 0 0 0 2px var(--amber)}
