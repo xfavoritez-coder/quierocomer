@@ -148,7 +148,7 @@ function UnaSucursal() {
   };
 
   // «Pagar ahora» de la tarjeta de estado: con cambios, se revisan antes; sin cambios, se paga el mes de lo que tiene.
-  const pagarAhora = () => { if (dirty) abrirCheckout(true); else pagar("pagar", { ...actual, anual: false }); };
+  const pagarAhora = () => abrirCheckout(true); // siempre se revisa el detalle (con IVA) antes de ir a Flow
 
   // Pago automático: el mismo registro de tarjeta en Flow que usa Mi restaurante (/api/billing/subscribe).
   const puedeAuto = !!r && ["GOLD", "PREMIUM", "SILVER"].includes(r.plan) && ["ACTIVE", "CANCELED"].includes(r.subscriptionStatus);
@@ -262,7 +262,7 @@ function UnaSucursal() {
 
   const resumenCheckout = checkout && data && (
     <DetModal onClose={() => abrirCheckout(false)} ico={<Lock />} eb={r?.name || "Tu plan"} title={actualNet === 0 ? "Activa tu plan" : hoy.monto === 0 ? "Revisa tu cambio" : "Revisa y paga"}
-      footer={<><Btn onClick={() => abrirCheckout(false)}>Seguir eligiendo</Btn><Btn kind="pri" disabled={saving || !cuentaSel.lineas.length && !cuentaSel.mods.length && !cuentaSel.yrB} onClick={() => pagar("cambio")}>{saving ? "Procesando…" : hoy.monto > 0 ? `Pagar ${fmt(hoy.monto)}` : "Guardar cambios"}</Btn></>}>
+      footer={<><Btn onClick={() => abrirCheckout(false)}>{dirty ? "Seguir eligiendo" : "Cancelar"}</Btn><Btn kind="pri" disabled={saving || !cuentaSel.lineas.length && !cuentaSel.mods.length && !cuentaSel.yrB} onClick={() => (dirty ? pagar("cambio") : pagar("pagar", { ...actual, anual: false }))}>{saving ? "Procesando…" : hoy.monto > 0 ? `Pagar ${fmt(hoy.monto)}` : "Guardar cambios"}</Btn></>}>
       <div className="q-co">
         {cuentaSel.lineas.map((l) => <div key={l.n}><span>{l.n}</span><b>{fmt(l.p)}</b></div>)}
         {cuentaSel.mods.map((m) => <div key={m.id}><span>Módulo · {m.n}</span><b>{fmt(m.p)}</b></div>)}
@@ -304,7 +304,7 @@ function UnaSucursal() {
         {pest === "plan" && <div>
           {limite && <div className="q-use" style={{ marginTop: 0, marginBottom: 16 }}><span>Pedidos de tu tienda este mes</span><b>{usados} de {limite}</b><span className="q-ub"><i style={{ width: `${Math.min(100, (usados / limite) * 100)}%` }} /></span></div>}
           <VitrinaPlan sel={sel} setSel={setSel} actual={actual} pronto={pronto} dirty={dirty} ajuste={ajuste ? actualNet : null} hoy={hoy} saving={saving}
-            onPagar={() => (dirty ? abrirCheckout(true) : pagar("pagar"))} pendiente={pendiente} onDescartar={() => { agregarRef.current = null; setSel(actual); }} />
+            onPagar={() => abrirCheckout(true)} pendiente={pendiente} onDescartar={() => { agregarRef.current = null; setSel(actual); }} />
           <p className="q-note">¿Necesitas algo distinto? <a className="q-lnkb" href="/panel/ayuda">Escríbenos</a>.</p>
           {r?.subscriptionStatus !== "CANCELED" && actualNet > 0 && <p className="q-note"><button type="button" className="q-lnkb q-mute" onClick={() => setCancelar(true)}>Cancelar suscripción</button></p>}
         </div>}
