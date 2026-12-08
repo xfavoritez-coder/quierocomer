@@ -306,7 +306,7 @@ function VitrinaStyles() {
       .vp-bill.open{max-height:76svh;overflow:auto}
       .vp .vp-mbar{display:flex;align-items:center;gap:12px;width:100%;border:0;background:#fff;padding:10px 12px;text-align:left;position:sticky;top:0;z-index:1}
       .vp-mi{flex:none;width:40px;height:40px;border-radius:12px;background:var(--vt);color:var(--vb);display:grid;place-items:center;position:relative}.vp-mi svg{width:20px;height:20px}
-      .vp-mi i{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#FEAC01;color:var(--von);font-size:11px;font-weight:800;line-height:19px;font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff}
+      .vp-mi i{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#FEAC01;color:#fff;font-size:11px;font-weight:800;line-height:19px;font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff}
       .vp-mt{flex:1;min-width:0}.vp-mt b{display:block;font-size:18px;font-weight:800;white-space:nowrap}.vp-mt b small{font-size:12px;font-weight:500;color:var(--ink2)}
       .vp-mt span{font-size:12.5px;color:var(--vb);font-weight:700}.vp-mt s{font-weight:500}
       .vp-go{flex:none;border-radius:11px;background:#FEAC01;color:#fff;font-weight:800;padding:10px 14px;font-size:14px}
