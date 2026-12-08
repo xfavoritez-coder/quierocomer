@@ -112,22 +112,23 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
             {c.yrB > 0 && (sel.anual
               ? <div className="vp-ln"><span>Módulo · Dominio .cl propio<small>Gratis por pagar el año</small></span><span className="gr"><s>{$(c.yrB)}</s> Gratis</span></div>
               : <div className="vp-ln"><span>Módulo · Dominio .cl propio<small>Se cobra una vez al año · <em className="hint">gratis si pagas anual</em></small></span><span>{$(c.yr)}<small>al año</small></span></div>)}
-            {(c.pct > 0 || c.anu > 0) && <div className="vp-ln sub"><span>Subtotal{c.yr ? " mensual" : ""}</span><span>{$(c.sumP + c.sumE)}</span></div>}
-            {c.pct > 0 && <div className="vp-ln dc"><span>Descuento por {c.n} productos ({c.pct}%)</span><span>−{$(c.desc)}</span></div>}
-            {c.anu > 0 && <div className="vp-ln dc"><span>Pago anual · 20% de descuento</span><span>−{$(c.anu * 12)}<small>al año</small></span></div>}
+            {(c.pct > 0 || c.anu > 0) && (() => {
+              // Antes (precio de lista) y cómo queda, con las razones del descuento. Montos netos al mes.
+              const lista = c.sumP + c.sumE;
+              return <div className="vp-sav">
+                <div className="vp-sav-r"><span className="a"><small>Antes</small><s>{$(lista)}</s></span><ArrowRight /><span className="n"><small>Ahora</small><b>{$(c.total)}</b></span><span className="m">al mes</span></div>
+                <div className="vp-sav-c">{c.pct > 0 && <i>−{c.pct}% por {c.n} productos</i>}{c.anu > 0 && <i>−20% por pago anual</i>}</div>
+                <div className="vp-sav-t">Ahorras <b>{$(lista - c.total)}</b> al mes{sel.anual ? <> · <b>{$((lista - c.total) * 12)}</b> al año</> : null}</div>
+              </div>;
+            })()}
             {!c.pct && c.n === 1 && <p className="vp-empty">Suma otro producto y obtén 10% de descuento.</p>}
           </div>
           <div className="vp-tot">
-            <div className="t1"><span className="lb">{sel.anual ? "Equivale al mes" : "Pagas al mes"}</span>{c.ahorro > 0 && <span className="was"><s>{$(antes)}</s><b>−{Math.round((c.ahorro / antes) * 100)}%</b></span>}</div>
+            <div className="t1"><span className="lb">{sel.anual ? "Equivale al mes" : "Pagas al mes"}</span></div>
             <div className="t2"><span className="big">{$(c.total)}</span><span className="neto">neto<br />+ IVA</span></div>
-            <div className="cv"><span className="cl"><b>{sel.anual ? "Total con IVA · pago anual" : "Total con IVA · al mes"}</b><small>{sel.anual ? `Incluye ${$((c.total * 12 + c.yr) * IVA)} de IVA` : `Incluye ${$(c.total * IVA)} de IVA (19%)`}</small></span>
-              <span className="cm">{$((sel.anual ? c.total * 12 + c.yr : c.total) * (1 + IVA))}</span></div>
-            {c.yr > 0 && !sel.anual && <div className="yr"><span>Dominio .cl · una vez al año, con IVA</span><b>{$(c.yr * (1 + IVA))}</b></div>}
+            {sel.anual && <div className="vp-hoyn">Un solo pago de {$(c.total * 12 + c.yr)} + IVA por los próximos 12 meses.</div>}
+            {c.yr > 0 && !sel.anual && <div className="vp-hoyn">Más {$(c.yr)} + IVA una vez al año por el dominio .cl.</div>}
             {dirty && !sel.anual && hoy.monto === 0 && <div className="vp-hoyn">{hoy.nota}</div>}
-            {(dirty || sel.anual) && hoy.monto > 0 && (Math.abs(hoy.monto - Math.round((sel.anual ? c.total * 12 + c.yr : c.total) * (1 + IVA))) <= 1
-              // Si hoy se paga lo mismo que el total, no se repite el monto: solo se aclara qué cubre.
-              ? <div className="vp-hoyn">Hoy pagas este total · {hoy.nota}</div>
-              : <div className="hoy"><span>Hoy pagas<small>{hoy.nota}</small></span><b>{$(hoy.monto)}</b></div>)}
             <button type="button" className="pay" disabled={saving || !cuenta || (!dirty && !sel.anual && !pendiente)} onClick={onPagar}>
               {saving ? "Procesando…" : !dirty && !sel.anual && pendiente ? <>Pagar ahora<ArrowRight /></> : !dirty && !sel.anual ? <><Check />Este es tu plan</> : <>{hoy.boton}<ArrowRight /></>}
             </button>
@@ -150,7 +151,15 @@ function VitrinaStyles() {
     .vp-pi{flex:none;width:44px;height:44px;border-radius:12px;background:var(--vt);color:var(--vb);display:grid;place-items:center}.vp-pi svg{width:22px;height:22px;stroke-width:1.9}
     .vp-ph h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.2}.vp-ph p{margin:0;font-size:13.5px;color:var(--ink2)}
     .vp .vp-none{margin-left:auto;border:0;background:none;font-size:12.5px;color:var(--ink3);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
-    .vp-hoyn{font-size:12.5px;color:var(--ink3);margin:-2px 0 10px;line-height:1.4}
+    .vp-hoyn{font-size:12.5px;color:var(--ink3);margin:8px 0 0;line-height:1.4}
+    .vp-sav{margin:12px 0 4px;padding:14px;border-radius:14px;background:linear-gradient(135deg,#F0FDF4,#FFFBEB);box-shadow:0 0 0 1px #D9F2E1}
+    .vp-sav-r{display:flex;align-items:flex-end;gap:10px}.vp-sav-r>svg{width:16px;height:16px;color:#16A34A;margin-bottom:5px;flex:none}
+    .vp-sav-r small{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#78716C;margin-bottom:2px}
+    .vp-sav-r .a s{font-size:17px;font-weight:600;color:#A8A29E;text-decoration-thickness:1.5px;font-variant-numeric:tabular-nums}
+    .vp-sav-r .n b{font-size:22px;font-weight:800;color:#15803D;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+    .vp-sav-r .m{font-size:12px;color:#78716C;margin-bottom:4px}
+    .vp-sav-c{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.vp-sav-c i{font-style:normal;font-size:12px;font-weight:700;color:#15803D;background:#DCFCE7;padding:3px 9px;border-radius:999px}
+    .vp-sav-t{margin-top:9px;font-size:13px;color:#57534E}.vp-sav-t b{color:#15803D;font-weight:800}
     .vp-plans{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px}
     .vp .vp-plan{position:relative;text-align:left;border:0;background:#fff;border-radius:16px;padding:16px;box-shadow:0 0 0 1px var(--line);display:flex;flex-direction:column;gap:2px;transition:box-shadow .15s}
     .vp .vp-plan:hover{box-shadow:0 0 0 1.5px #FED680}

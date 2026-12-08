@@ -262,7 +262,15 @@ function UnaSucursal() {
 
   const resumenCheckout = checkout && data && (
     <DetModal onClose={() => abrirCheckout(false)} ico={<Lock />} eb={r?.name || "Tu plan"} title={actualNet === 0 ? "Activa tu plan" : hoy.monto === 0 ? "Revisa tu cambio" : "Revisa y paga"}
-      footer={<><Btn onClick={() => abrirCheckout(false)}>{dirty ? "Seguir eligiendo" : "Cancelar"}</Btn><Btn kind="pri" disabled={saving || !cuentaSel.lineas.length && !cuentaSel.mods.length && !cuentaSel.yrB} onClick={() => (dirty ? pagar("cambio") : pagar("pagar", { ...actual, anual: false }))}>{saving ? "Procesando…" : hoy.monto > 0 ? `Pagar ${fmt(hoy.monto)}` : "Guardar cambios"}</Btn></>}>
+      footer={<div className="q-cof">
+        <button type="button" className="q-cof-pay" disabled={saving || !cuentaSel.lineas.length && !cuentaSel.mods.length && !cuentaSel.yrB} onClick={() => (dirty ? pagar("cambio") : pagar("pagar", { ...actual, anual: false }))}>
+          {hoy.monto > 0 && <CreditCard />}{saving ? "Procesando…" : hoy.monto > 0 ? <>Pagar <b>{fmt(hoy.monto)}</b></> : "Guardar cambios"}
+        </button>
+        <div className="q-cof-r">
+          <button type="button" className="q-cof-x" onClick={() => abrirCheckout(false)}>{dirty ? "Seguir eligiendo" : "Cancelar"}</button>
+          {hoy.monto > 0 && <span className="q-cof-w"><Lock />Pago con Webpay · tus datos de tarjeta nunca pasan por QuieroComer</span>}
+        </div>
+      </div>}>
       <div className="q-co">
         {cuentaSel.lineas.map((l) => <div key={l.n}><span>{l.n}</span><b>{fmt(l.p)}</b></div>)}
         {cuentaSel.mods.map((m) => <div key={m.id}><span>Módulo · {m.n}</span><b>{fmt(m.p)}</b></div>)}
@@ -277,7 +285,6 @@ function UnaSucursal() {
       {/* «Hoy pagas» solo si hoy se paga algo distinto del total; si es $0 se explica en una línea. */}
       {hoy.monto === 0 && <p className="qd-nota">{hoy.nota}</p>}
       {hoy.monto > 0 && Math.abs(hoy.monto - Math.round((sel.anual ? cuentaSel.total * 12 : cuentaSel.total) * 1.19)) > 1 && <div className="q-hoy"><span>Hoy pagas</span><b>{fmt(hoy.monto)}</b><small>{hoy.nota}</small></div>}
-      {hoy.monto > 0 && <p className="qd-nota" style={{ display: "flex", alignItems: "center", gap: 6 }}><Lock style={{ width: 13, height: 13 }} />Pago con Webpay: tus datos de tarjeta nunca pasan por QuieroComer.</p>}
     </DetModal>
   );
 
@@ -305,7 +312,6 @@ function UnaSucursal() {
           {limite && <div className="q-use" style={{ marginTop: 0, marginBottom: 16 }}><span>Pedidos de tu tienda este mes</span><b>{usados} de {limite}</b><span className="q-ub"><i style={{ width: `${Math.min(100, (usados / limite) * 100)}%` }} /></span></div>}
           <VitrinaPlan sel={sel} setSel={setSel} actual={actual} pronto={pronto} dirty={dirty} ajuste={ajuste ? actualNet : null} hoy={hoy} saving={saving}
             onPagar={() => abrirCheckout(true)} pendiente={pendiente} onDescartar={() => { agregarRef.current = null; setSel(actual); }} />
-          <p className="q-note">¿Necesitas algo distinto? <a className="q-lnkb" href="/panel/ayuda">Escríbenos</a>.</p>
           {r?.subscriptionStatus !== "CANCELED" && actualNet > 0 && <p className="q-note"><button type="button" className="q-lnkb q-mute" onClick={() => setCancelar(true)}>Cancelar suscripción</button></p>}
         </div>}
         {pest === "pagos" && <>
@@ -449,6 +455,17 @@ function Styles() {
     .q-mr{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .15s}.q-mr.on{box-shadow:inset 0 0 0 1.5px #FEAC01}
     .q-mi{width:38px;height:38px;border-radius:10px;background:#F5F4F1;color:#78716C;display:grid;place-items:center;flex:none}.q-mi svg{width:19px;height:19px;stroke-width:1.8}.q-mr.on .q-mi{background:var(--amber-tint);color:#A86E00}
     .q-str{display:flex;flex-direction:column;align-items:flex-end;gap:8px;text-align:right;flex:none}.q-str>b{font-size:28px;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}.q-str>b span{font-size:14px;font-weight:500;color:var(--ink3)}.q-str small{color:var(--ink3);font-size:12.5px}
+    .qd-f:has(.q-cof){display:block}
+    .q-cof{display:flex;flex-direction:column;gap:12px;width:100%}
+    .qd .q-cof .q-cof-pay{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:52px;border:0;border-radius:14px;background:#FEAC01;color:#fff;font:700 16px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 0 #D18E00,0 6px 16px rgba(254,172,1,.3);transition:transform .08s,box-shadow .08s,filter .12s}
+    .qd .q-cof-pay b{font-weight:800;font-variant-numeric:tabular-nums}.q-cof-pay svg{width:19px;height:19px;flex:none}
+    .qd .q-cof-pay:hover:not(:disabled){filter:brightness(1.04)}.q-cof-pay:active:not(:disabled){transform:translateY(2px);box-shadow:0 0 0 #D18E00,0 2px 6px rgba(254,172,1,.25)}
+    .qd .q-cof .q-cof-pay:disabled{opacity:.55;cursor:not-allowed}
+    .q-cof-r{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .q-cof-x{border:0;background:none;padding:4px 0;font:600 13.5px Inter,system-ui,sans-serif;color:var(--ink2);cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#D6D3D1}
+    .q-cof-x:hover{color:var(--ink)}
+    .q-cof-w{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink3)}.q-cof-w svg{width:13px;height:13px;flex:none}
+    @media(max-width:520px){.q-cof-r{flex-direction:column-reverse;align-items:center}}
     .q-stb{align-self:stretch;display:inline-flex!important;align-items:center;justify-content:center;gap:8px;padding:12px 22px!important;font-size:15px!important;border-radius:12px!important;box-shadow:0 2px 0 #D18E00,0 4px 12px rgba(254,172,1,.28);transition:transform .08s,box-shadow .08s}.q-stb svg{width:17px;height:17px;flex:none}.q-stb:hover:not(:disabled){filter:brightness(1.03)}.q-stb:active:not(:disabled){transform:translateY(2px);box-shadow:0 0 0 #D18E00,0 2px 6px rgba(254,172,1,.22)}
     .q-stc2{padding:0;overflow:hidden}.q-stc2.t-warn{border-color:#FBD786}.q-stc2.t-dn{border-color:#FCA5A5}
     .q-st-top{display:flex;gap:24px;padding:20px 22px;align-items:flex-start}
