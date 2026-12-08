@@ -216,6 +216,42 @@ function TopVentas({ titulo, rows, porCanal }: { titulo: string; rows: { name: s
   );
 }
 
+/** Carta digital › Los platos más vistos (dueño, dic 2026): igual que «Lo más vendido», con vistas, vendidos y monto,
+ *  ordenable por cualquiera. Lo vendido sale de las ventas del mismo período (se cruza por nombre del plato). */
+function TopVistos({ titulo, vistos, ventas }: { titulo: string; vistos: { name: string; visitas: number }[]; ventas: { name: string; qty: number; revenue?: number }[] }) {
+  type K = "vistas" | "qty" | "monto";
+  const [por, setPor] = useState<K>("vistas");
+  const nk = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  const vend = new Map<string, { qty: number; revenue: number }>();
+  for (const p of ventas) { const k = nk(p.name); const x = vend.get(k) || { qty: 0, revenue: 0 }; x.qty += p.qty || 0; x.revenue += p.revenue || 0; vend.set(k, x); }
+  const filas = vistos.map((x) => ({ name: x.name, vistas: x.visitas, qty: vend.get(nk(x.name))?.qty || 0, monto: vend.get(nk(x.name))?.revenue || 0 }));
+  const fs = [...filas].sort((a, b) => b[por] - a[por] || b.vistas - a.vistas).slice(0, 5);
+  const max = Math.max(1, ...fs.map((x) => x[por]));
+  const conVentas = ventas.length > 0;
+  const Col = ({ k, l }: { k: K; l: string }) => (
+    <button type="button" className={por === k ? "on" : ""} aria-pressed={por === k} onClick={() => setPor(k)} title={`Ordenar por ${l.toLowerCase()}`}>{l}{por === k ? <ArrowDown /> : <ArrowUpDown />}</button>
+  );
+  const cols = conVentas ? "minmax(0,1fr) 58px 72px 88px" : "minmax(0,1fr) 72px";
+  return (
+    <>
+      <div className="q-tv-top"><div className="q-eb">{titulo}</div></div>
+      <div className="q-tv">
+        <div className="q-tv-h" style={{ gridTemplateColumns: cols }}><span /><Col k="vistas" l="Vistas" />{conVentas && <><Col k="qty" l="Vendidos" /><Col k="monto" l="Monto" /></>}</div>
+        {fs.map((x) => (
+          <div key={x.name} className="q-tv-r" style={{ gridTemplateColumns: cols }}>
+            <span className="q-tv-n"><span>{x.name}</span><i><b style={{ width: `${(x[por] / max) * 100}%` }} /></i></span>
+            <span className={`q-tv-c${por === "vistas" ? " on" : ""}`}>{x.vistas.toLocaleString("es-CL")}</span>
+            {conVentas && <>
+              <span className={`q-tv-c${por === "qty" ? " on" : ""}`}>{x.qty ? x.qty.toLocaleString("es-CL") : "—"}</span>
+              <span className={`q-tv-c${por === "monto" ? " on" : ""}`}>{x.monto ? fmt(x.monto) : "—"}</span>
+            </>}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 const PASOS = [
   { k: "datos", t: "Datos de tu restaurante", s: "Dirección, teléfono e Instagram.", min: "2 min", href: "/panel/configuracion/general" },
   { k: "productos", t: "Cambia los productos de ejemplo por los tuyos", s: "Sube tu carta o edítala aquí mismo.", min: "10 min", href: "/panel/menus" },
@@ -624,7 +660,7 @@ export default function InicioV2() {
         ]} />
         <div className="q-i2 q-i2w">
           <Box><div className="q-chh"><div><b>{periodo === "hoy" || periodo === "ayer" ? "Visitas por hora" : "Visitas por día"}</b><small>Veces que abrieron tu carta{carta.actual.llamadas ? ` · ${carta.actual.llamadas} llamadas al garzón` : ""}</small></div></div><Serie pts={carta.serie.map((x) => ({ k: x.k, v: x.visitas }))} /></Box>
-          <Box title="Los platos más vistos" mas={{ href: "/panel/menu-digital/reportes" }}>{carta.top.length ? <Top rows={carta.top.slice(0, 5).map((x) => [x.name, x.visitas] as [string, number])} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Sin visitas {P.corto}.</p>}</Box>
+          <Box title={carta.top.length ? undefined : "Los platos más vistos"} mas={{ href: "/panel/menu-digital/reportes" }}>{carta.top.length ? <TopVistos titulo="Los platos más vistos" vistos={carta.top} ventas={hoy?.products || []} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>Sin visitas {P.corto}.</p>}</Box>
         </div>
       </> : <div className="q-kc">{[0, 1, 2, 3].map((i) => <div key={i} className="q-skel" style={{ height: 96 }} />)}</div>}
     </section>
