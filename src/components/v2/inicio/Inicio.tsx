@@ -710,7 +710,7 @@ export default function InicioV2() {
           ))}</span> : <span className="q-kx">Sin descuentos en este período</span> },
       ]} />
       </div>
-      <div className="q-mo">{attBox}</div>
+      {porSuc && <div className="q-mo">{attBox}</div>}
       <div className="q-i2 q-i2w">
         <Box>
           <div className="q-chh"><div><b>Ventas por hora</b><small>{P.sub}, en miles de pesos<span className="q-dsk"> · pasa el mouse para comparar con {periodo === "semana" ? "la semana pasada" : `el ${P.cmp.toLowerCase()}`}</span></small></div>
@@ -723,15 +723,16 @@ export default function InicioV2() {
         <Box title="Ventas por canal" mas={{ href: repUrl("ventas") }}>{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
         <Box title={top.length ? undefined : `Lo más vendido ${P.corto}`} mas={{ href: repUrl("platos") }}>{top.length ? <TopVentas titulo={`Lo más vendido ${P.corto}`} rows={top} porCanal={hoy.productsBy} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
       </div>
-      {/* Últimas valoraciones en «Todas»: al final de la sección de ventas, antes de WhatsApp, carta y loyalty (dueño, dic 2026). */}
-      {porSuc && cmtBox}
-      {wspBox}
+      {/* Orden (dueño, dic 2026): ventas → últimas valoraciones → carta digital → los otros módulos.
+          Con una sucursal, en el computador las valoraciones van al lado de «Ventas por hora»; en el celular, aquí. */}
+      {porSuc ? cmtBox : <div className="q-mo">{cmtBox}</div>}
       {cartaBox}
+      {wspBox}
       {loyBox}
       </> : <>
       {porSuc ? cmtBox : <div className="q-i2">{cmtBox}<div /></div>}
-      {wspBox}
       {cartaBox}
+      {wspBox}
       {loyBox}
       </>}
       {valoracion && <ValoracionPanel id={valoracion.id} inicial={cmts.find((x) => x.id === valoracion.id)} onClose={() => setValoracion(null)} />}
@@ -875,7 +876,7 @@ export function Styles() {
     .q-per-n{font-size:13px;color:var(--ink3)}.q-per-n button{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--amber-ink);cursor:pointer}
     .q .q-per-r{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--amber-ink);text-decoration:none;white-space:nowrap}.q-per-r svg{width:15px;height:15px}
     .q-dim{opacity:.5;transition:opacity .15s}
-    @media(max-width:700px){.q-per{gap:8px}.q-segp{width:100%}.q-segp button{flex:1}.q .q-per-r{margin-left:0}}
+    @media(max-width:700px){.q-per{gap:8px}.q-segp{width:100%}.q-segp button{flex:1}.q .q-per-r{margin-left:auto}}
     .q .q-fal{border:0;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:4px;margin-top:10px;padding:7px 12px;border-radius:999px;background:var(--amber-tint);color:#8A5A00;font-size:13px;font-weight:600;text-decoration:none}.q .q-fal svg{width:15px;height:15px;transition:transform .15s}
     .q-mo{display:none}.q-dk{display:block}.q-dk .q-box{height:100%}
     .q-wel{display:flex;align-items:center;gap:18px;margin-bottom:14px}.q-wel h1{font-size:26px;font-weight:700;margin:6px 0 2px;letter-spacing:-.02em}
