@@ -5,7 +5,7 @@ export type ModuloId = "boletas" | "mesas" | "kds" | "inventario" | "finanzas" |
 /** `anual`: `p` se cobra una vez al año (no suma al mes). `unico`: pago único al contratarlo, además de `p`. */
 export type Modulo = { id: ModuloId; n: string; p: number; w: string; anual?: boolean; unico?: number };
 export type ProductoId = "pos" | "tienda" | "carta" | "loyalty";
-export type PlanCat = { id: string; n: string; p: number; tag?: string; suave?: boolean; para: string; f: string[]; inc: ModuloId[]; ref: number };
+export type PlanCat = { id: string; n: string; p: number; tag?: string; suave?: boolean; para: string; f: string[]; inc: ModuloId[]; ref: number; fb?: string[] };
 export type Producto = { k: ProductoId; n: string; d: string; planes: PlanCat[] };
 
 export const IVA = 0.19;
@@ -51,7 +51,7 @@ const BASE: { k: ProductoId; n: string; d: string; planes: PlanBase[] }[] = [
   { k: "tienda", n: "Tienda online", d: "Tu tienda propia, 0% comisión. El plan va por pedidos al mes.", planes: [
     { id: "tienda-pequeno", n: "Tienda 100", p: 19900, para: "Hasta 100 pedidos al mes.", f: ["Tienda con tu marca, 0% comisión", "Webpay, MercadoPago y Flow", "Panel de pedidos y comandas", "Cupones y encuestas", "Integración con Toteat"], inc: [] },
     { id: "tienda-crecer", n: "Tienda 500", p: 49900, para: "Hasta 500 pedidos al mes.", f: ["Todo lo de Tienda 100"], inc: ["repartidores"] },
-    { id: "tienda-alto", n: "Tienda ilimitada", p: 89900, tag: "Todo incluido", suave: true, para: "Sin límite de pedidos.", f: ["Todo lo de Tienda 500", "Implementación de la app gratis ($29.900)"], inc: ["repartidores", "recuperacion", "app"] },
+    { id: "tienda-alto", n: "Tienda ilimitada", p: 89900, tag: "Todo incluido", suave: true, para: "Sin límite de pedidos.", f: ["Todo lo de Tienda 500"], inc: ["repartidores", "recuperacion", "app"] },
   ] },
   { k: "carta", n: "Carta digital", d: "La página de tu local en el celular de cada cliente.", planes: [
     { id: "carta-gratis", n: "Carta gratis", p: 0, para: "Tu carta QR, hoy mismo.", f: ["Carta QR digital", "1 diseño de carta", "Edita platos y precios"], inc: [] },
@@ -63,10 +63,17 @@ const BASE: { k: ProductoId; n: string; d: string; planes: PlanBase[] }[] = [
 ];
 
 /** Valor de referencia: precio base del producto (POS) o del propio plan, más los módulos que trae incluidos. */
+/** Textos del plan: los fijos más «Implementación de la app gratis» si trae la app incluida (su pago único no se cobra). */
+function textosPlan(fb: string[], inc: ModuloId[]): string[] {
+  const app = modulo("app");
+  return inc.includes("app") && app?.unico ? [...fb, `Implementación de la app gratis ($${app.unico.toLocaleString("es-CL")})`] : [...fb];
+}
 export const PRODUCTOS_CAT: Producto[] = BASE.map((pr) => ({
   ...pr,
-  planes: pr.planes.map((pl) => ({ ...pl, ref: pl.inc.length ? (pr.k === "pos" ? pr.planes[0].p : pl.p) + pl.inc.reduce((a, i) => a + (modulo(i)?.p || 0), 0) : 0 })),
+  planes: pr.planes.map((pl) => ({ ...pl, fb: pl.f, f: textosPlan(pl.f, pl.inc), ref: pl.inc.length ? (pr.k === "pos" ? pr.planes[0].p : pl.p) + pl.inc.reduce((a, i) => a + (modulo(i)?.p || 0), 0) : 0 })),
 }));
+/** Módulos que trae cada plan según el código (lo que se usa si /admin/planes no dice otra cosa). */
+export const INC_CODIGO: Record<string, ModuloId[]> = Object.fromEntries(BASE.flatMap((pr) => pr.planes.map((pl) => [pl.id, [...pl.inc]])));
 export const producto = (k: ProductoId) => PRODUCTOS_CAT.find((p) => p.k === k)!;
 
 /** Descuento por juntar productos pagados (con precio > 0): 2 → 10%, 3 → 15%, 4 → 20%. */
@@ -164,7 +171,7 @@ export function mismaSeleccion(a: Seleccion, b: Seleccion) {
 // Los precios que se editan en /admin/planes (pricing_config) mandan: se aplican sobre este catálogo en el
 // servidor (getPricing) y en el navegador (usePrecios / Mi suscripción). Los textos y lo que incluye cada plan
 // siguen aquí. «Anual» y «Pago único» también vienen de /admin/planes.
-type PrecioCfg = { id: string; price: number };
+type PrecioCfg = { id: string; price: number; modulos?: string[] };
 let versionPrecios = 0;
 export const versionDePrecios = () => versionPrecios;
 export function aplicarPrecios(cfg: { plans?: PrecioCfg[]; addons?: PrecioCfg[] } | null | undefined) {
@@ -190,6 +197,14 @@ export function aplicarPrecios(cfg: { plans?: PrecioCfg[]; addons?: PrecioCfg[] 
     if (pl.p === 0) return; // Carta gratis
     const p = pr.k === "pos" || pr.k === "tienda" ? precioDe(cfg.plans, pl.id) : precioDe(cfg.addons, idConfig(pl.id));
     if (p != null && p !== pl.p) { pl.p = p; cambio = true; }
+    // Módulos incluidos: los que se marcan en /admin/planes mandan sobre los del código (dic 2026).
+    if (pr.k === "pos" || pr.k === "tienda") {
+      const mods = cfg.plans?.find((x) => x.id === pl.id)?.modulos;
+      const inc = (Array.isArray(mods) ? mods.filter((i) => MODULOS_CAT.some((m) => m.id === i)) : INC_CODIGO[pl.id] || []) as ModuloId[];
+      if (inc.join() !== pl.inc.join()) { pl.inc = inc; cambio = true; }
+    }
+    const f = textosPlan(pl.fb || pl.f, pl.inc);
+    if (f.join("|") !== pl.f.join("|")) { pl.f = f; cambio = true; }
   }));
   if (!cambio) return;
   PRODUCTOS_CAT.forEach((pr) => pr.planes.forEach((pl) => {

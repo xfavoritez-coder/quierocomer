@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { toast } from "sonner";
 import type { PricingConfig, PricePlan, PriceLine, PricingHeadings } from "@/lib/pricing";
+import { INC_CODIGO, MODULOS_CAT } from "@/lib/precios/catalogo";
 
 const F = "var(--font-display)";
 const GOLD = "#F4A623";
@@ -12,6 +13,8 @@ type Tab = "planes" | "modulos" | "extras";
 
 const clone = <T,>(x: T): T => (typeof structuredClone === "function" ? structuredClone(x) : JSON.parse(JSON.stringify(x)));
 const fmt = (n: number) => `$${(Number(n) || 0).toLocaleString("es-CL")}`;
+/** Módulos que trae el plan: los marcados en /admin/planes o, si nunca se tocaron, los del código. */
+const modulosDe = (p: PricePlan): string[] => p.modulos ?? INC_CODIGO[p.id] ?? [];
 const uid = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
 
 /* ── Styles ─────────────────────────────────────────────────── */
@@ -229,6 +232,25 @@ export default function PlanesPage() {
               </select>
             </div>
           )}
+          {pool === "plans" && INC_CODIGO[p.id] && (
+            <div style={{ marginBottom: 12 }}>
+              <div style={{ fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text2)", marginBottom: 6 }}>Módulos incluidos</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {MODULOS_CAT.map(m => {
+                  const sel = modulosDe(p);
+                  const on = sel.includes(m.id);
+                  return (
+                    <button key={m.id} type="button" title={on ? "Incluido en el plan (no se cobra aparte)" : "No incluido: se vende como módulo extra"}
+                      onClick={() => mutate(c => { const actual = modulosDe(c[pool][idx]); c[pool][idx].modulos = on ? actual.filter(x => x !== m.id) : [...actual, m.id]; })}
+                      style={{ border: `1.5px solid ${on ? GOLD : "var(--adm-card-border)"}`, background: on ? "rgba(254,172,1,.14)" : "transparent", color: on ? "#57534E" : "var(--adm-text3)", borderRadius: 99, padding: "4px 10px", fontFamily: F, fontSize: "0.72rem", fontWeight: on ? 700 : 500, cursor: "pointer" }}>
+                      {on ? "✓ " : "+ "}{m.n}
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", marginTop: 6, lineHeight: 1.4 }}>Lo que no esté marcado se ofrece como módulo extra. Si incluyes la app, su implementación queda gratis. Los textos de abajo no cambian solos: ajústalos si hace falta.</div>
+            </div>
+          )}
           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
             {p.features.map((f, fi) => (
               <div key={fi} style={{ display: "flex", gap: 6, alignItems: "center" }}>
@@ -268,6 +290,12 @@ export default function PlanesPage() {
             );
           })}
         </ul>
+        {pool === "plans" && INC_CODIGO[p.id] && (
+          <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px dashed var(--adm-card-border)", fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", lineHeight: 1.45 }}>
+            <b style={{ color: "var(--adm-text2)" }}>Módulos incluidos:</b>{" "}
+            {modulosDe(p).length ? modulosDe(p).map(id => MODULOS_CAT.find(m => m.id === id)?.n || id).join(", ") : "ninguno"}
+          </div>
+        )}
         <div style={{ display: "flex", gap: 6, marginTop: 14 }}>
           <button style={btnOutline} onClick={() => setEditingId(p.id)}>✏️ Editar</button>
           <button style={btnDanger} onClick={() => { removePlan(pool, idx); }}>🗑</button>

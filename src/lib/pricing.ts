@@ -23,6 +23,7 @@ export interface PricePlan {
   comingSoon?: boolean;  // Marca el módulo/extra como "Próximamente" (badge; aún no disponible para contratar).
   cobro?: "anual";       // Módulos: "anual" = `price` se cobra una vez al año (nunca suma al cobro mensual). Vacío = mensual.
   unico?: number;        // Módulos: pago único al contratarlo (p. ej. implementación de la app), además de su precio.
+  modulos?: string[];    // Planes POS/Tienda: módulos del catálogo que trae incluidos (ids de src/lib/precios/catalogo.ts). Sin valor: los del código.
 }
 
 export interface PricingCategory {
@@ -181,6 +182,7 @@ function cleanPlans(a: unknown): PricePlan[] {
       ...(o.comingSoon === true ? { comingSoon: true } : {}),
       ...(o.cobro === "anual" ? { cobro: "anual" as const } : {}),
       ...(Math.round(Number(o.unico) || 0) > 0 ? { unico: Math.round(Number(o.unico)) } : {}),
+      ...(Array.isArray(o.modulos) ? { modulos: [...new Set(o.modulos.map((x) => String(x)).filter(Boolean))] } : {}),
     };
   });
 }
