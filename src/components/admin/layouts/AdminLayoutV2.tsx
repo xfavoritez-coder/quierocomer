@@ -1009,7 +1009,7 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-ext{position:absolute;right:6px;top:4px;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--mute)!important}
 .v2-itw.sg .v2-ext{right:6px}
 .v2-ext:hover{background:#ECEAE5;color:var(--ink)!important}.v2-ext svg{width:14px;height:14px}
-.v2-it.v2-lock{color:var(--ink3)!important}.v2-it.v2-lock .i{opacity:.55}.v2-it.v2-lock.on .i{opacity:1}
+/* Módulos sin activar: mismo color que el resto (dueño, dic 2026); los distingue la etiqueta «Activar». */
 .v2-bd{margin-left:auto;font:700 11px 'IBM Plex Mono',ui-monospace,monospace;background:var(--amber);color:#fff;border-radius:99px;padding:1px 7px;flex:none}
 .v2-two{display:flex;flex-direction:column;line-height:1.25;min-width:0}.v2-mini{font-size:11.5px;color:var(--mute);font-weight:500;font-variant-numeric:tabular-nums;margin-top:1px}
 /* Punto de venta dentro de la app: alto completo, sin barra de arriba ni márgenes. */
