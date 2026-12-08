@@ -175,7 +175,7 @@ export function mismaSeleccion(a: Seleccion, b: Seleccion) {
 // Los precios que se editan en /admin/planes (pricing_config) mandan: se aplican sobre este catálogo en el
 // servidor (getPricing) y en el navegador (usePrecios / Mi suscripción). Los textos y lo que incluye cada plan
 // siguen aquí. «Anual» y «Pago único» también vienen de /admin/planes.
-type PrecioCfg = { id: string; price: number; modulos?: string[] };
+type PrecioCfg = { id: string; price: number; modulos?: string[]; name?: string; features?: string[] };
 let versionPrecios = 0;
 export const versionDePrecios = () => versionPrecios;
 export function aplicarPrecios(cfg: { plans?: PrecioCfg[]; addons?: PrecioCfg[] } | null | undefined) {
@@ -193,6 +193,9 @@ export function aplicarPrecios(cfg: { plans?: PrecioCfg[]; addons?: PrecioCfg[] 
     const anual = c.cobro === "anual";
     const p = precioDe(cfg.addons, idConfig(m.id));
     if (p != null && p !== m.p) { m.p = p; cambio = true; }
+    // El nombre que se pone en /admin/planes manda en todas partes (dic 2026).
+    const nom = typeof c.name === "string" ? c.name.trim() : "";
+    if (nom && nom !== m.n) { m.n = nom; cambio = true; }
     if (anual !== !!m.anual) { m.anual = anual; cambio = true; }
     const u = Math.round(Number(c.unico) || 0);
     if (u > 0 && u !== m.unico) { m.unico = u; cambio = true; }
@@ -206,6 +209,15 @@ export function aplicarPrecios(cfg: { plans?: PrecioCfg[]; addons?: PrecioCfg[] 
       const mods = cfg.plans?.find((x) => x.id === pl.id)?.modulos;
       const inc = (Array.isArray(mods) ? mods.filter((i) => MODULOS_CAT.some((m) => m.id === i)) : INC_CODIGO[pl.id] || []) as ModuloId[];
       if (inc.join() !== pl.inc.join()) { pl.inc = inc; cambio = true; }
+    }
+    // Nombre y textos desde /admin/planes. En POS y Tienda los textos se arman con los módulos incluidos, así
+    // que de ahí solo se toma el nombre; en Carta y Loyalty también la lista de lo que incluye.
+    const c = pr.k === "pos" || pr.k === "tienda" ? cfg.plans?.find((x) => x.id === pl.id) : cfg.addons?.find((x) => x.id === idConfig(pl.id));
+    const nom = typeof c?.name === "string" ? c.name.trim() : "";
+    if (nom && nom !== pl.n) { pl.n = nom; cambio = true; }
+    if (pr.k !== "pos" && pr.k !== "tienda" && Array.isArray(c?.features)) {
+      const fs = c!.features.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim());
+      if (fs.length && fs.join("|") !== (pl.fb || []).join("|")) { pl.fb = fs; cambio = true; }
     }
     const f = textosPlan(pl.fb || pl.f, pl.inc);
     if (f.join("|") !== pl.f.join("|")) { pl.f = f; cambio = true; }
