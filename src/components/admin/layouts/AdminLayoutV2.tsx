@@ -20,6 +20,7 @@ import { LogoLocalCtx } from "@/components/v2/LogoLocal";
 import Recorrido, { abrirRecorrido } from "@/components/v2/Recorrido";
 import { VistaSucursalProvider, leerVista, guardarVista, type VistaSucursal } from "@/components/v2/vistaSucursal";
 import { ROL, rolDe } from "@/components/v2/usuarios/roles";
+import { Campana, useConteo, AVISOS_CSS } from "@/components/v2/avisos/Avisos";
 
 interface Restaurant { id: string; name: string; slug: string; logoUrl?: string | null; plan?: string; hasToteat?: boolean; profileType?: string; branchName?: string | null }
 
@@ -114,6 +115,7 @@ const LABELS: Record<string, string> = {
   "/perfil": "Mi perfil",
   "/roles": "Roles y permisos",
   "/notificaciones": "Notificaciones",
+  "/avisos": "Notificaciones",
   "/integraciones": "Integraciones",
   "/integraciones/toteat": "Integraciones",
   "/caja-y-turnos": "Caja y turnos",
@@ -472,6 +474,9 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   const tituloVista = vista.tipo === "todas" ? "Todas las sucursales" : vista.tipo === "marca" ? vista.marca : (selected?.name || "Local");
   const subVista = vista.tipo === "todas" ? `${restaurants.length} locales` : vista.tipo === "marca" ? "Todas las sucursales" : (selected ? lugar(selected) : "");
   const nombreVista = vista.tipo === "todas" ? "Todas las sucursales" : vista.tipo === "marca" ? `Todas · ${vista.marca}` : etiqueta(selected);
+  // Notificaciones de la vista: la sucursal elegida o todas las de «Todas» / «Todas · marca».
+  const idsAvisos = useMemo(() => (vista.tipo === "una" ? (selected?.id ? [selected.id] : []) : vista.ids), [vista, selected?.id]);
+  const nombresAvisos = useMemo(() => Object.fromEntries(restaurants.map((r: any) => [r.id, r.name === etiqueta(r) ? r.name : `${r.name} · ${etiqueta(r)}`])), [restaurants]); // eslint-disable-line react-hooks/exhaustive-deps
   const elegirTodas = () => { guardarVista("todas"); setVistaRaw("todas"); setLocOpen(false); setMob(false); };
   const elegirMarca = (k: string, rs: any[]) => {
     guardarVista(`marca:${k}`); setVistaRaw(`marca:${k}`); setLocOpen(false); setMob(false);
@@ -484,24 +489,15 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     if (id !== selected?.id) setSelectedRestaurant(id);
   };
 
-  // Pedidos activos por sucursal (el número del selector). Se piden al abrirlo y cada 60 s mientras está
-  // abierto. Si la API falla, el selector se muestra sin números.
-  const [activos, setActivos] = useState<Record<string, number> | null>(null);
+  // Notificaciones (dueño, dic 2026): el número del selector son los avisos sin leer de cada sucursal (antes eran los
+  // pedidos activos; los pedidos que quedan abiertos ahora llegan como aviso). Rojo si hay algo urgente.
   const idsKey = restaurants.map((r) => r.id).slice(0, 30).join(",");
-  useEffect(() => {
-    if (!locOpen || !idsKey) return;
-    let vivo = true;
-    const cargar = () => fetch(`/api/panel/sucursales/activos?ids=${encodeURIComponent(idsKey)}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (vivo) setActivos(d?.activos && typeof d.activos === "object" && Object.keys(d.activos).length ? d.activos : null); })
-      .catch(() => { if (vivo) setActivos(null); });
-    cargar();
-    const iv = setInterval(cargar, 60_000);
-    return () => { vivo = false; clearInterval(iv); };
-  }, [locOpen, idsKey]);
+  const conteo = useConteo(idsKey ? idsKey.split(",") : [], locOpen);
+  const activos = conteo ? Object.fromEntries(Object.entries(conteo).map(([k, v]) => [k, v.n])) : null;
+  const urgentes = (rs: { id: string }[]) => !!conteo && rs.some((r) => conteo[r.id]?.urgente);
   const suma = (rs: { id: string }[]) => rs.reduce((n, r) => n + (Number(activos?.[r.id]) || 0), 0);
   // Con número de pedidos activos, la elegida se marca solo con el fondo (sin ✓, para que los números queden alineados).
-  const Num = ({ n }: { n: number | undefined }) => (activos && typeof n === "number" ? <small className="v2-num">{n}</small> : null);
+  const Num = ({ n, rs }: { n: number | undefined; rs?: { id: string }[] }) => (activos && typeof n === "number" ? <small className={`v2-num${n > 0 ? (rs && urgentes(rs) ? " r" : " a") : ""}`}>{n}</small> : null);
 
   // «Esta sección se ve por sucursal»: en las vistas «Todas», salvo las secciones de VEN_TODAS(_EXACTO).
   const rel = pathname.startsWith(basePath) ? pathname.slice(basePath.length) || "/" : pathname;
@@ -713,7 +709,8 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
         {/* El botón para esconder el menú va arriba, a la derecha de «QuieroComer» (dueño, dic 2026). */}
         <div className="v2-pierow">
           <Link className="v2-pie" href={basePath} onClick={irInicioGirando} aria-label="QuieroComer, ir al inicio"><img src="/logo.png" alt="" />QuieroComer</Link>
-          <button className="v2-tg v2-tg-f" onClick={toggleCol} title="Esconder menú ([)" aria-label="Esconder menú"><PanelLeft /></button>
+          <span className="v2-pier"><Campana modo="escritorio" ids={idsAvisos} nombres={nombresAvisos} base={basePath} />
+          <button className="v2-tg v2-tg-f" onClick={toggleCol} title="Esconder menú ([)" aria-label="Esconder menú"><PanelLeft /></button></span>
         </div>
         <div className="v2-wsrow">
           <button className="v2-ws" onClick={() => abreSelector && setLocOpen((o) => !o)} title={col && !mob ? `${tituloVista} · ${subVista || ""}` : abreSelector ? "Cambiar sucursal" : undefined} style={abreSelector ? undefined : { cursor: "default" }} aria-expanded={abreSelector ? locOpen : undefined}>
@@ -733,7 +730,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
             )}
             {multi && !locQ && (
               <button className={`v2-popi${vista.tipo === "todas" ? " on" : ""}`} onClick={elegirTodas}>
-                <span className="v2-pico"><Store /></span><span>Todas las sucursales<small>{restaurants.length} locales{marcas.length > 1 ? ` · ${marcas.length} marcas` : ""}</small></span><Num n={activos ? suma(restaurants) : undefined} />
+                <span className="v2-pico"><Store /></span><span>Todas las sucursales<small>{restaurants.length} locales{marcas.length > 1 ? ` · ${marcas.length} marcas` : ""}</small></span><Num n={activos ? suma(restaurants) : undefined} rs={restaurants} />
                 {vista.tipo === "todas" && !activos && <Check className="ck" />}
               </button>
             )}
@@ -746,7 +743,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
                   <div className="v2-pg"><Logo r={todos[0]} size={18} />{marca}</div>
                   {todos.length > 1 && !locQ && (
                     <button className={`v2-popi v2-pin${marcaOn ? " on" : ""}`} onClick={() => elegirMarca(k, todos)}>
-                      <span>Todas {marca}</span><Num n={activos ? suma(rs) : undefined} />
+                      <span>Todas {marca}</span><Num n={activos ? suma(rs) : undefined} rs={rs} />
                       {marcaOn && !activos && <Check className="ck" />}
                     </button>
                   )}
@@ -754,7 +751,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
                     const on = vista.tipo === "una" && r.id === selected?.id;
                     return (
                       <button key={r.id} className={`v2-popi v2-pin${on ? " on" : ""}`} onClick={() => elegirSucursal(r.id)}>
-                        <span>{lugar(r) || r.name}</span><Num n={activos?.[r.id]} />
+                        <span>{lugar(r) || r.name}</span><Num n={activos?.[r.id]} rs={[r]} />
                         {on && !(activos && typeof activos[r.id] === "number") && <Check className="ck" />}
                       </button>
                     );
@@ -768,7 +765,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
                 {multi && <Link className="v2-popi" href={`${basePath}/configuracion/sucursales`} onClick={() => setLocOpen(false)}><Settings className="i" />Administrar sucursales</Link>}
               </div>
             )}
-            {multi && activos && <p className="v2-pnote">El número son los pedidos activos.</p>}
+            {multi && activos && <p className="v2-pnote">El número son las notificaciones sin leer.</p>}
           </div>
         )}
       </div>
@@ -844,6 +841,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
               ? <><span>{activeGroup.label}</span><ChevronRight className="i" /><b>{activeItem.label}</b></>
               : <b>{activeGroup?.label || LABELS[pathname.slice(basePath.length)] || "Inicio"}</b>}
           </div>
+          <span className="v2-topbell"><Campana modo="celular" ids={idsAvisos} nombres={nombresAvisos} base={basePath} /></span>
         </header>
         <LogoLocalCtx.Provider value={logoMenu}>
         <main className="v2-content" ref={contentRef}>
@@ -908,7 +906,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       {/* Recorrido por la app: desde el aviso, tu usuario › Recorrido por la app o /panel?recorrido=1. */}
       <Recorrido basePath={basePath} />
 
-      <style>{CSS}</style>
+      <style>{CSS + AVISOS_CSS}</style>
     </div>
     </>
   );
@@ -941,6 +939,8 @@ const CSS = `
 .v2-psrch{display:flex;align-items:center;gap:8px;height:34px;margin:2px 2px 6px;padding:0 10px;border-radius:9px;background:#F5F3F0}.v2-psrch .i{width:14px;height:14px;color:var(--mute)}.v2-psrch input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:13px;color:var(--ink)}
 .v2-popi.on{color:var(--ink)!important;font-weight:600}
 .v2-popi .v2-num{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--ink3);background:#F3F1ED;border-radius:20px;padding:1px 8px;flex:none}
+.v2-popi .v2-num.a{background:#FEAC01;color:#fff;font-weight:700}.v2-popi .v2-num.r{background:#DC2626;color:#fff;font-weight:700}
+.v2-pier{display:inline-flex;align-items:center;gap:2px}.v2-topbell{margin-left:auto;display:inline-flex}
 .v2-popi .v2-num+.ck{display:none}.v2-popi span+.ck{margin-left:auto}
 .v2-locs{max-height:min(80vh,560px);overflow-y:auto;right:auto;min-width:272px;border-radius:14px;padding:6px;box-shadow:0 18px 48px rgba(41,37,36,.16),0 2px 6px rgba(41,37,36,.06);width:max-content;max-width:min(360px,calc(100vw - 20px))}
 .v2-locs .v2-popi.on{background:#FFF6E6}.v2-locs .v2-popi{padding:8px 10px;border-radius:9px}
