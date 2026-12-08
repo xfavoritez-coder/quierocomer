@@ -406,7 +406,7 @@ export default function InicioV2() {
               </div>
             ))}
           </div>
-          <a className="q-btn q-ghost q-sm" href="/panel/clientes/satisfaccion-y-resenas" style={{ margin: "8px 18px 16px" }}>Ver todas las valoraciones <ArrowRight /></a>
+          <a className="q-cmt-all" href="/panel/clientes/satisfaccion-y-resenas">Ver todas las valoraciones <ArrowRight /></a>
         </Box>
       )}
       {links.length > 0 && <><div className="q-eb2">Tus links</div>
@@ -488,6 +488,9 @@ export function Styles() {
     .q-cmt-s{font-size:13px;color:#FEAC01;letter-spacing:1px}
     .q-cmt-d{font-size:12px;color:var(--ink3);margin-left:auto}
     .q-cmt-t{margin:0;font-size:13.5px;color:var(--ink2);line-height:1.45}
+    .q-cmt-all{display:flex;align-items:center;justify-content:center;gap:6px;margin:6px 0 0;padding:13px 18px;border-top:1px solid var(--pline);font-size:14px;font-weight:700;color:var(--amber-ink);text-decoration:none;border-radius:0 0 14px 14px;transition:background .15s}
+    .q-cmt-all:hover{background:var(--amber-tint2)}
+    .q-cmt-all svg{width:16px;height:16px;transition:transform .15s}.q-cmt-all:hover svg{transform:translateX(3px)}
     .q-lnk{display:grid;gap:8px;padding:0 18px 16px}.q-lnkr{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));padding:0}
     .q-lnk a{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);text-decoration:none}
     .q-lnk a span{flex:1;min-width:0}.q-lnk b{display:block;font-size:13.5px}.q-lnk small{display:block;font-size:12px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q-lnk svg{width:16px;height:16px;color:var(--ink3);flex:none}
