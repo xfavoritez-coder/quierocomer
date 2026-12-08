@@ -46,7 +46,9 @@ type Fila = {
   estado: "recuperada" | "en-espera" | "no-volvio" | "proximo";
   venia: number | null; sinVenir: number | null; ultimo: string | null;
   encuesta: { paso: Paso; fecha: string | null; motivo: string | null; detalle: string | null; comentario: string | null } | null;
-  cupon: { codigo: string | null; paso: "enviado" | "abierto" | "usado" | "cola"; fecha: string | null } | null;
+  cupon: { codigo: string | null; paso: "enviado" | "abierto" | "usado" | "cola"; fecha: string | null; enviado?: string | null } | null;
+  /** Primer correo que recibió (encuesta o cupón). */
+  contacto?: string | null;
   volvio: { fecha: string; canal: string; detalle: string; monto: number; descuento: number; despues: { n: number; monto: number; pedidos: boolean } } | null;
   sale: string | null; // fecha del próximo envío (encuesta o cupón)
   saleQue: "encuesta" | "cupon" | null;
@@ -176,6 +178,7 @@ async function calcular(restaurantId: string): Promise<Datos | null> {
     const cup = x.cup ? {
       codigo: x.cup.couponCode, paso: (cupUsado ? "usado" : !x.cup.sentAt ? "cola" : abrio(x.cup) ? "abierto" : "enviado") as "enviado" | "abierto" | "usado" | "cola",
       fecha: (cupUsado && ped ? new Date(ped.t) : x.cup.sentAt || x.cup.createdAt).toISOString(),
+      enviado: x.cup.sentAt ? x.cup.sentAt.toISOString() : null,
     } : null;
     // Cupón que todavía no sale: 3 días después de la encuesta.
     let sale: string | null = null;
@@ -190,7 +193,7 @@ async function calcular(restaurantId: string): Promise<Datos | null> {
 
     filas.push({
       id: x.enc?.id || x.cup!.id, nombre: x.nombre || g?.name || seg?.name || x.email.split("@")[0], email: x.email, clienteId: g?.id || null,
-      estado, venia, sinVenir, ultimo: ult ? new Date(ult).toISOString() : null, encuesta: enc, cupon: cup,
+      estado, venia, sinVenir, ultimo: ult ? new Date(ult).toISOString() : null, encuesta: enc, cupon: cup, contacto: new Date(contacto).toISOString(),
       volvio: convertido && ped ? {
         fecha: new Date(ped.t).toISOString(), canal: ped.canal, detalle: ped.detalle, monto: ped.monto, descuento: ped.descuento,
         despues: { n: despues.length, monto: despues.reduce((s, p) => s + p.net, 0), pedidos: despues.every((p) => p.origen !== "pos") },
