@@ -19,13 +19,22 @@ export async function DELETE(
   const { id } = await params;
   if (!id) return NextResponse.json({ error: "Falta id" }, { status: 400 });
 
-  const r = await prisma.restaurant.findUnique({ where: { id }, select: { id: true, name: true } });
+  const r = await prisma.restaurant.findUnique({ where: { id }, select: { id: true, name: true, ownerId: true } });
   if (!r) return NextResponse.json({ error: "Local no encontrado" }, { status: 404 });
 
   try {
     await prisma.$transaction(async (tx) => {
       await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = replica`);
       await borrarLocalTx(tx as unknown as Parameters<typeof borrarLocalTx>[0], id);
+
+      // Si el dueño se queda sin locales, borrar su cuenta también
+      if (r.ownerId) {
+        const otros = await tx.restaurant.count({ where: { ownerId: r.ownerId } });
+        if (otros === 0) {
+          await tx.$executeRawUnsafe(`DELETE FROM "PanelShortLink" WHERE "ownerId" = '${r.ownerId}'`);
+          await tx.$executeRawUnsafe(`DELETE FROM "RestaurantOwner" WHERE "id" = '${r.ownerId}'`);
+        }
+      }
     }, { timeout: 30000 });
 
     return NextResponse.json({ ok: true, deleted: r.name });
