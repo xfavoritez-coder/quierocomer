@@ -79,6 +79,10 @@ export const producto = (k: ProductoId) => PRODUCTOS_CAT.find((p) => p.k === k)!
 /** Descuento por juntar productos pagados (con precio > 0): 2 → 10%, 3 → 15%, 4 → 20%. */
 export const dctoCombo = (n: number) => (n >= 4 ? 20 : n === 3 ? 15 : n === 2 ? 10 : 0);
 export const COMBOS: [n: number, pct: number][] = [[2, 10], [3, 15], [4, 20]];
+/** Descuento multisucursal (dueño, dic 2026): se gana pagando JUNTAS varias sucursales en un mismo pago
+ *  (Mi suscripción › Todas). Cubre todo lo del local. 2 → 10% · 3-4 → 15% · 5 o más → 20%. */
+export const dctoMulti = (n: number) => (n >= 5 ? 20 : n >= 3 ? 15 : n === 2 ? 10 : 0);
+export const TRAMOS_MULTI: [desde: number, hasta: number | null, pct: number][] = [[2, 2, 10], [3, 4, 15], [5, null, 20]];
 
 /** Pagos únicos o por uso (informativos). */
 export const PAGOS_UNICOS: [n: string, v: string][] = [

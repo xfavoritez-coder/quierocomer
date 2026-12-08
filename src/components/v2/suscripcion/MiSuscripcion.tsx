@@ -5,7 +5,9 @@
 // igual que Mi restaurante) y /api/billing/unsubscribe (desactivar). Pago de varias sucursales: /api/billing/group-pay.
 // Las URL de retorno de Flow NO se tocan: vuelven a /panel/suscripcion?upgraded=ok, que aquí se muestra como aviso.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CreditCard, Gift, Lock, RefreshCw, Tag, X, FileText, Receipt, Building2, MapPin } from "lucide-react";
+import { CreditCard, Gift, Lock, RefreshCw, Tag, X, FileText, Receipt, Building2, MapPin, CircleX } from "lucide-react";
+import { guardarVista } from "@/components/v2/vistaSucursal";
+import { dctoMulti } from "@/lib/precios/catalogo";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import SuscripcionTodas from "./SuscripcionTodas";
 import VitrinaPlan, { calcularHoy, type PedidosCiclo } from "./VitrinaPlan";
@@ -358,13 +360,22 @@ function UnaSucursal() {
       </div>}
       {err ? <Box><p className="q-note" style={{ margin: 18 }}>No pudimos cargar tu suscripción. <button type="button" className="q-lnkb" onClick={load}>Reintentar</button></p></Box> : !data ? <CargaQC enPagina /> : (<>
         {statusCard()}
+        {(() => {
+          // Descuento multisucursal: si tiene varias sucursales, invitarlo a pagarlas juntas (Mi suscripción › Todas).
+          const n = (session?.restaurants || []).length;
+          const p = dctoMulti(n);
+          if (n < 2 || !p || !actualNet) return null;
+          return <div className="q-msuc"><span className="q-msuc-i"><Tag /></span>
+            <p>Tienes <b>{n} sucursales</b>. Si las pagas juntas te llevas <b>−{p}% en cada una</b>.</p>
+            <button type="button" onClick={() => { guardarVista("todas"); window.location.href = "/panel/suscripcion"; }}>Pagar todas juntas →</button></div>;
+        })()}
         <nav className="q-tabs">
           {([["plan", "Tu plan"], ["pagos", "Pagos y boletas"], ["facturacion", "Datos de facturación"]] as [Pestana, string][]).map(([k, l]) => <button type="button" key={k} className={pest === k ? "on" : ""} onClick={() => setPest(k)}>{l}</button>)}
         </nav>
         {pest === "plan" && <div>
           <VitrinaPlan pedidos={r?.pedidosCiclo || null} sel={sel} setSel={setSel} actual={actual} pronto={pronto} dirty={dirty} ajuste={ajuste ? actualNet : null} hoy={hoy} saving={saving}
             onPagar={() => abrirCheckout(true)} pendiente={pendiente} promo={promo} onDescartar={() => { agregarRef.current = null; setSel(actual); }} />
-          {r?.subscriptionStatus !== "CANCELED" && actualNet > 0 && <p className="q-note"><button type="button" className="q-lnkb q-mute" onClick={() => setCancelar(true)}>Cancelar suscripción</button></p>}
+          {r?.subscriptionStatus !== "CANCELED" && actualNet > 0 && <p className="q-note"><button type="button" className="q-lnkb q-mute" onClick={() => setCancelar(true)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><CircleX size={15} aria-hidden />Cancelar suscripción</button></p>}
         </div>}
         {pest === "pagos" && <>
           <Box>
@@ -576,6 +587,11 @@ function Styles() {
     @media(max-width:900px){.q-cart{bottom:-28px;margin:14px 0 -28px}}
     @media(max-width:700px){.q-mg{grid-template-columns:minmax(0,1fr)}.q-cart{gap:12px;padding:9px 9px 9px 12px;border-radius:16px}.q-chips{display:none}.q-ctot{flex:1}.q-cdesc{display:none}}
     .q-soon-tag{flex:none;font-size:11px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:#6B4600;background:var(--amber-tint2);border:1px solid var(--amber);border-radius:50px;padding:4px 11px;white-space:nowrap}
+    .q-msuc{display:flex;gap:14px;align-items:center;margin:0 0 18px;padding:13px 16px;border-radius:16px;background:linear-gradient(135deg,#ECFDF3,#F0FDF4);box-shadow:0 0 0 1px #BBF7D0}
+    .q-msuc-i{flex:none;width:36px;height:36px;border-radius:11px;background:#fff;color:#15803D;display:grid;place-items:center}.q-msuc-i svg{width:18px;height:18px}
+    .q-msuc p{margin:0;flex:1;font-size:13.5px;line-height:1.5;color:var(--ink2)}.q-msuc p b{color:#57534E}
+    .q-msuc button{flex:none;border:0;background:none;font:inherit;font-size:13.5px;font-weight:700;color:#15803D;cursor:pointer;white-space:nowrap}
+    @media(max-width:560px){.q-msuc{flex-wrap:wrap}.q-msuc button{margin-left:50px}}
     .q-use{margin-top:12px;padding:12px 14px;border-radius:12px;background:#FAF9F7;display:grid;grid-template-columns:1fr auto;gap:8px;font-size:13px;color:var(--ink2)}.q-use .q-ub{grid-column:1/-1}.q-ub{height:8px;border-radius:9px;background:#F3F1EC;overflow:hidden}.q-ub i{display:block;height:100%;background:#FEAC01}
     .q-res{padding-bottom:14px}.q-res.dirty{border-color:#FBD786}
     .q-rl,.q-rt{padding:0 18px}.q-rl>div,.q-rt>div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:13.5px}.q-rl b,.q-rt b{font-variant-numeric:tabular-nums}
