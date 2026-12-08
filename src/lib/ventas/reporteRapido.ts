@@ -15,7 +15,9 @@ function montoLinea(ln: Record<string, unknown>, qty: number): number {
 type Canal = { name: string; sales: number; orders: number };
 type Producto = { name: string; qty: number; revenue: number };
 type Hora = { hour: number; sales: number; orders: number };
-export type Rep = { productSales: number; ordersCount: number; tipsTotal: number; discountTotal: number; hourly: Hora[]; channels: Canal[]; products: Producto[]; dineInStats?: { totalOrders: number } };
+export type Rep = { productSales: number; ordersCount: number; tipsTotal: number; discountTotal: number; hourly: Hora[]; channels: Canal[]; products: Producto[];
+  /** Lo más vendido de cada canal (mismas claves que channels). */
+  productsBy?: Record<string, Producto[]>; dineInStats?: { totalOrders: number } };
 
 function chileHour(d: Date): number {
   const h = parseInt(new Intl.DateTimeFormat("en-US", { timeZone: "America/Santiago", hour: "2-digit", hour12: false }).format(d), 10);
@@ -26,7 +28,10 @@ function chileMinute(d: Date): number {
   return (parseInt(p.find((x) => x.type === "hour")?.value || "0", 10) % 24) * 60 + parseInt(p.find((x) => x.type === "minute")?.value || "0", 10);
 }
 
-const CANAL: Record<string, string> = { "dine-in": "Mesa", dinein: "Mesa", pickup: "Retiro", delivery: "Delivery", quick: "Venta rapida", QUICK: "Venta rapida" };
+const CANAL: Record<string, string> = { "dine-in": "Mesa", dinein: "Mesa", pickup: "Retiro", delivery: "Delivery", quick: "Venta rápida", QUICK: "Venta rápida" };
+const TIENDA = "Tienda online";
+/** Nombre del producto en una línea (el POS lo guarda en productName; la tienda en name/dishName). */
+const nombreLinea = (it: Record<string, unknown>) => String(it.name || it.productName || it.dishName || "").trim();
 const ONLINE_PAY = ["webpay", "flow", "mercadopago"];
 
 /** Reporte ligero de un rango de fechas para el Inicio. No hace atribución multimarca (eso es del reporte completo). */
@@ -47,12 +52,27 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
   ]);
 
   const mirroredIds = new Set(posOrders.filter((o) => o.externalId?.startsWith("oo-")).map((o) => o.externalId!.slice(3)));
+  // Pedidos de la tienda online copiados al POS (externalId «oo-<id>»): cuentan como «Tienda online», no como retiro/delivery
+  // del POS. Los de la carta QR en la mesa (orderType DINE_IN) siguen siendo «Mesa».
+  const onlinePor = new Map(onlineOrders.map((o) => [o.id, o]));
+  const canalOnline = (o: { orderType: string | null; source: string }) =>
+    /dine/i.test(o.orderType || "") ? "Mesa" : o.source === "toteat-import" ? "Apps de delivery" : TIENDA;
   const unmirroredOnline = onlineOrders.filter((o) => !mirroredIds.has(o.id));
 
   let productSales = 0, ordersCount = 0, tipsTotal = 0, discountTotal = 0, dineIn = 0;
   const hourly = new Map<number, { sales: number; orders: number }>();
   const channels = new Map<string, { sales: number; orders: number }>();
   const products = new Map<string, { qty: number; revenue: number }>();
+  const porCanal = new Map<string, Map<string, { qty: number; revenue: number }>>();
+  const sumar = (canal: string, items: Record<string, unknown>[]) => {
+    const pc = porCanal.get(canal) || new Map<string, { qty: number; revenue: number }>(); porCanal.set(canal, pc);
+    for (const it of items) {
+      const name = nombreLinea(it);
+      if (!name) continue;
+      const qty = Number(it.quantity ?? it.qty) || 1, rev = montoLinea(it, qty);
+      for (const m of [products, pc]) { const p = m.get(name) || { qty: 0, revenue: 0 }; p.qty += qty; p.revenue += rev; m.set(name, p); }
+    }
+  };
 
   for (const o of posOrders) {
     if (!passMinute(o.createdAt)) continue;
@@ -64,16 +84,12 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
     const h = chileHour(o.createdAt);
     const hv = hourly.get(h) || { sales: 0, orders: 0 };
     hv.sales += sale; hv.orders++; hourly.set(h, hv);
-    const cn = CANAL[o.saleType || ""] || "Mesa";
+    const orig = o.externalId?.startsWith("oo-") ? onlinePor.get(o.externalId.slice(3)) : undefined;
+    const cn = orig ? canalOnline(orig) : o.externalId?.startsWith("oo-") ? TIENDA : CANAL[o.saleType || ""] || "Mesa";
     const cv = channels.get(cn) || { sales: 0, orders: 0 };
     cv.sales += sale; cv.orders++; channels.set(cn, cv);
-    if (o.saleType === "dine-in" || o.saleType === "dinein") dineIn++;
-    const items = Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : [];
-    for (const it of items) {
-      const name = String(it.name || "").trim();
-      const qty = Number(it.quantity ?? it.qty) || 1;
-      if (name) { const p = products.get(name) || { qty: 0, revenue: 0 }; p.qty += qty; p.revenue += montoLinea(it, qty); products.set(name, p); }
-    }
+    if (cn === "Mesa") dineIn++;
+    sumar(cn, Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : []);
   }
 
   for (const o of unmirroredOnline) {
@@ -85,15 +101,10 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
     const h = chileHour(o.createdAt);
     const hv = hourly.get(h) || { sales: 0, orders: 0 };
     hv.sales += sale; hv.orders++; hourly.set(h, hv);
-    const cn = o.orderType === "pickup" ? "Retiro" : o.source === "toteat-import" ? "Apps de delivery" : "Web";
+    const cn = canalOnline(o);
     const cv = channels.get(cn) || { sales: 0, orders: 0 };
     cv.sales += sale; cv.orders++; channels.set(cn, cv);
-    const items = Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : [];
-    for (const it of items) {
-      const name = String(it.name || it.productName || "").trim();
-      const qty = Number(it.quantity ?? it.qty) || 1;
-      if (name) { const p = products.get(name) || { qty: 0, revenue: 0 }; p.qty += qty; p.revenue += montoLinea(it, qty); products.set(name, p); }
-    }
+    sumar(cn, Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : []);
   }
 
   return {
@@ -101,6 +112,7 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
     hourly: [...hourly.entries()].map(([hour, v]) => ({ hour, ...v })).sort((a, b) => a.hour - b.hour),
     channels: [...channels.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.sales - a.sales),
     products: [...products.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.qty - a.qty).slice(0, 30),
+    productsBy: Object.fromEntries([...porCanal.entries()].map(([k, m]) => [k, [...m.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.qty - a.qty).slice(0, 30)])),
     dineInStats: { totalOrders: dineIn },
   };
 }

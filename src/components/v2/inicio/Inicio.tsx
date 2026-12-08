@@ -15,7 +15,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 
-type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; sales: number; orders: number }[]; channels: { name: string; sales: number; orders: number }[]; products: { name: string; qty: number; revenue?: number }[]; dineInStats?: { totalOrders: number }; tipsTotal?: number; discountTotal?: number };
+type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; sales: number; orders: number }[]; channels: { name: string; sales: number; orders: number }[]; products: { name: string; qty: number; revenue?: number }[]; productsBy?: Record<string, { name: string; qty: number; revenue?: number }[]>; dineInStats?: { totalOrders: number }; tipsTotal?: number; discountTotal?: number };
 // Se marca la primera vez que Inicio termina de cargar en esta pestaña.
 let inicioYaCargo = false;
 
@@ -28,7 +28,7 @@ const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: 
 const minCl = () => { const p = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date()); return (parseInt(p.find((x) => x.type === "hour")?.value || "0", 10) % 24) * 60 + parseInt(p.find((x) => x.type === "minute")?.value || "0", 10); };
 const hourCl = () => { const h = parseInt(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date()), 10); return h === 24 ? 0 : h; };
 // «App» = pedidos desde la app propia del local (ej. Hand Roll), aparte de la tienda web.
-const CANAL: Record<string, string> = { Mesa: "Mesas", "Venta rapida": "Venta rápida", Web: "Tienda online", App: "App", "Apps de delivery": "Apps de delivery", Retiro: "Retiro" };
+const CANAL: Record<string, string> = { Mesa: "Mesas", "Venta rapida": "Venta rápida", "Venta rápida": "Venta rápida", Web: "Tienda online", "Tienda online": "Tienda online", App: "App", "Apps de delivery": "Apps de delivery", Retiro: "Retiro", Delivery: "Delivery" };
 const diaDe = (ymdStr: string) => new Date(ymdStr + "T12:00:00Z").toLocaleDateString("es-CL", { timeZone: "UTC", weekday: "long" });
 const masD = (ymdStr: string, n: number) => { const d = new Date(ymdStr + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 type Periodo = "hoy" | "ayer" | "semana" | "mes";
@@ -42,8 +42,13 @@ function sumar(reps: Rep[]): Rep {
   const horas = new Map<number, { hour: number; sales: number; orders: number }>();
   const canales = new Map<string, { name: string; sales: number; orders: number }>();
   const platos = new Map<string, { name: string; qty: number; revenue: number }>();
+  const porCanal = new Map<string, Map<string, { name: string; qty: number; revenue: number }>>();
   let mesas = 0;
   for (const r of reps) {
+    for (const [k, ps] of Object.entries(r.productsBy || {})) {
+      const m = porCanal.get(k) || new Map(); porCanal.set(k, m);
+      for (const p of ps) { const x = m.get(p.name) || { name: p.name, qty: 0, revenue: 0 }; x.qty += p.qty || 0; x.revenue += p.revenue || 0; m.set(p.name, x); }
+    }
     for (const h of r.hourly || []) { const x = horas.get(h.hour) || { hour: h.hour, sales: 0, orders: 0 }; x.sales += h.sales || 0; x.orders += h.orders || 0; horas.set(h.hour, x); }
     for (const c of r.channels || []) { const x = canales.get(c.name) || { name: c.name, sales: 0, orders: 0 }; x.sales += c.sales || 0; x.orders += c.orders || 0; canales.set(c.name, x); }
     for (const p of r.products || []) { const x = platos.get(p.name) || { name: p.name, qty: 0, revenue: 0 }; x.qty += p.qty || 0; x.revenue += p.revenue || 0; platos.set(p.name, x); }
@@ -51,7 +56,8 @@ function sumar(reps: Rep[]): Rep {
   }
   return {
     productSales: reps.reduce((n, r) => n + (r.productSales || 0), 0), tipsTotal: reps.reduce((n, r) => n + (r.tipsTotal || 0), 0), discountTotal: reps.reduce((n, r) => n + (r.discountTotal || 0), 0), ordersCount: reps.reduce((n, r) => n + (r.ordersCount || 0), 0),
-    hourly: [...horas.values()], channels: [...canales.values()], products: [...platos.values()].sort((a, b) => b.qty - a.qty), dineInStats: { totalOrders: mesas },
+    hourly: [...horas.values()], channels: [...canales.values()], products: [...platos.values()].sort((a, b) => b.qty - a.qty),
+    productsBy: Object.fromEntries([...porCanal.entries()].map(([k, m]) => [k, [...m.values()]])), dineInStats: { totalOrders: mesas },
   };
 }
 type Suc = { id: string; ventas: number; pedidos: number; antes: number | null };
@@ -136,16 +142,27 @@ function Top({ rows }: { rows: [string, number][] }) {
 }
 
 /** Lo más vendido: unidades y monto por producto, ordenable por cualquiera de las dos (dueño, dic 2026). */
-function TopVentas({ rows }: { rows: { name: string; qty: number; revenue?: number }[] }) {
+/** Lo más vendido, con una pestaña por canal cuando vende por más de uno (Todo · Mesas · Tienda online · Retiro…). */
+function TopVentas({ rows, porCanal }: { rows: { name: string; qty: number; revenue?: number }[]; porCanal?: Record<string, { name: string; qty: number; revenue?: number }[]> }) {
   const [por, setPor] = useState<"qty" | "monto">("qty");
+  const [canal, setCanal] = useState("");
+  const canales = Object.entries(porCanal || {}).filter(([, ps]) => ps.length)
+    .map(([k, ps]) => ({ k, l: CANAL[k] || k, total: ps.reduce((n, p) => n + (p.revenue || 0), 0) })).sort((a, b) => b.total - a.total);
+  const activo = canales.some((c) => c.k === canal) ? canal : "";
+  const lista = activo ? porCanal![activo] : rows;
   const v = (x: { qty: number; revenue?: number }) => (por === "qty" ? x.qty : x.revenue || 0);
-  const fs = [...rows].sort((a, b) => v(b) - v(a) || b.qty - a.qty).slice(0, 5);
+  const fs = [...lista].sort((a, b) => v(b) - v(a) || b.qty - a.qty).slice(0, 5);
   const max = Math.max(1, ...fs.map(v));
   const Col = ({ k, l }: { k: "qty" | "monto"; l: string }) => (
     <button type="button" className={por === k ? "on" : ""} aria-pressed={por === k} onClick={() => setPor(k)} title={`Ordenar por ${l.toLowerCase()}`}>{l}{por === k ? <ArrowDown /> : <ArrowUpDown />}</button>
   );
   return (
     <div className="q-tv">
+      {canales.length > 1 && (
+        <div className="q-tv-tabs" role="tablist" aria-label="Canal">
+          {[{ k: "", l: "Todo" }, ...canales].map((c) => <button key={c.k || "todo"} type="button" role="tab" aria-selected={activo === c.k} className={activo === c.k ? "on" : ""} onClick={() => setCanal(c.k)}>{c.l}</button>)}
+        </div>
+      )}
       <div className="q-tv-h"><span /><Col k="qty" l="Unidades" /><Col k="monto" l="Monto" /></div>
       {fs.map((x) => (
         <div key={x.name} className="q-tv-r">
@@ -585,7 +602,7 @@ export default function InicioV2() {
       </div>
       <div className={`q-i2${cargando ? " q-dim" : ""}`}>
         <Box title="Ventas por canal" mas={{ href: repUrl("ventas") }}>{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
-        <Box title={`Lo más vendido ${P.corto}`} mas={{ href: repUrl("platos") }}>{top.length ? <TopVentas rows={top} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
+        <Box title={`Lo más vendido ${P.corto}`} mas={{ href: repUrl("platos") }}>{top.length ? <TopVentas rows={top} porCanal={hoy.productsBy} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
       </div>
       {wspBox}
       {cartaBox}
@@ -703,6 +720,9 @@ export function Styles() {
     .q-cmt-d{font-size:12px;color:var(--ink3);margin-left:auto}
     .q-cmt-t{margin:0;font-size:13.5px;color:var(--ink2);line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
     .q-tv{padding:0 18px}
+    .q-tv-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 12px;padding-bottom:2px}.q-tv-tabs::-webkit-scrollbar{display:none}
+    .q-tv-tabs button{flex:none;border:1px solid var(--line)!important;background:#fff!important;border-radius:999px!important;padding:5px 12px;font:500 12.5px inherit;color:var(--ink2);cursor:pointer;white-space:nowrap}
+    .q-tv-tabs button:hover{border-color:#D6D3CE}.q-tv-tabs button.on{background:#FFF4D6!important;border-color:#FEAC01!important;color:#57534E;font-weight:600}
     .q-tv-h,.q-tv-r{display:grid;grid-template-columns:minmax(0,1fr) 76px 96px;align-items:center;gap:10px}
     .q-tv-r{padding:11px 0;border-top:1px solid var(--pline)}
     .q-tv-h{padding:0 0 8px;font-size:11.5px;font-weight:600;color:var(--ink3)}
