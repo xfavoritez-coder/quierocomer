@@ -5,6 +5,7 @@ import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { toast } from "sonner";
 import { Plus, Trash2, ExternalLink, FileText, GripVertical, Eye, EyeOff, ChevronDown, ChevronUp, Search } from "lucide-react";
 import type { PageBlock } from "@/lib/ecommerce/page-blocks";
+import { subirImagen } from "@/components/v2/carta/comun";
 import crypto from "crypto";
 
 const F = "var(--font-display)";
@@ -69,7 +70,21 @@ function BlockEditor({ block, onChange, onDelete, onMoveUp, onMoveDown, isFirst,
         )}
         {block.type === "image" && (
           <>
-            <div><label style={lbl}>URL de la imagen</label><input value={block.data.url} onChange={e => onChange({ ...block, data: { ...block.data, url: e.target.value } })} placeholder="https://..." style={inp} /></div>
+            <div><label style={lbl}>Imagen</label>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 38, padding: "0 14px", borderRadius: 10, background: "#FEAC01", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" }}>
+                  {block.data.url ? "Cambiar imagen" : "Subir imagen"}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }} onChange={async e => {
+                    const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+                    const t = toast.loading("Subiendo imagen…");
+                    try { const url = await subirImagen(f); onChange({ ...block, data: { ...block.data, url } }); toast.success("Imagen subida", { id: t }); }
+                    catch (err) { toast.error(err instanceof Error ? err.message : "No se pudo subir la imagen", { id: t }); }
+                  }} />
+                </label>
+                <span style={{ fontSize: 12, color: "var(--adm-text3)" }}>JPG, PNG o WebP · máx. 10 MB</span>
+              </div>
+            </div>
+            <div><label style={lbl}>O pega el link de una imagen</label><input value={block.data.url} onChange={e => onChange({ ...block, data: { ...block.data, url: e.target.value } })} placeholder="https://..." style={inp} /></div>
             {block.data.url && <img src={block.data.url} alt="" style={{ maxHeight: 120, borderRadius: 8, objectFit: "cover" }} />}
             <div><label style={lbl}>Pie de foto (opcional)</label><input value={block.data.caption || ""} onChange={e => onChange({ ...block, data: { ...block.data, caption: e.target.value } })} style={inp} /></div>
           </>

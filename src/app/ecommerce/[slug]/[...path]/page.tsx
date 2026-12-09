@@ -220,5 +220,5 @@ export default async function EcommerceProductPage({ params }: { params: Promise
   if (data.tenant.theme === "impact") {
     return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}<ImpactStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} initialProductSlug={initialPageSlug ? undefined : productSlug} pages={data.pages} initialPageSlug={initialPageSlug} /></>;
   }
-  return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}<StoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} initialProductSlug={initialPageSlug ? undefined : productSlug} pages={data.pages} initialPageSlug={initialPageSlug} /></>;
+  return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}<StoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} initialProductSlug={initialPageSlug ? undefined : productSlug} pages={data.pages} initialPageSlug={initialPageSlug} initialLocales={path.length === 1 && path[0] === "locales"} /></>;
 }

@@ -6,6 +6,9 @@ import { ShoppingCart, Search, Plus, Minus, X, MapPin, Store, ChevronDown, Chevr
 import CustomerMenu, { type CustomerMenuView } from "./CustomerMenu";
 import StoreBottomNav from "./StoreBottomNav";
 import StoreFooter from "./StoreFooter";
+import PageContentRenderer from "./PageContentRenderer";
+import { LocalesViewContent } from "./ModernStoreFront";
+import { FileText, ExternalLink } from "lucide-react";
 import CartDrawer from "./CartDrawer";
 import type { StoreTenant, StoreCategory, StoreProduct, BrandBranch } from "@/lib/ecommerce/storefront-data";
 import { useCartStore } from "@/lib/ecommerce/cart-store";
@@ -43,7 +46,10 @@ interface Props {
   initialProductSlug?: string;
   pages?: import("@/lib/ecommerce/page-blocks").EcommercePageData[];
   initialPageSlug?: string;
+  initialLocales?: boolean; // la URL es /locales
 }
+
+type StoreView = "carta" | "locales" | `page:${string}`;
 
 // Muestra solo hasta la primera coma de la dirección
 export function shortAddr(address: string) {
@@ -78,8 +84,26 @@ function isDarkHex(hex?: string): boolean {
   return (r * 299 + g * 587 + b * 114) / 1000 < 140;
 }
 
-export default function StoreFront({ tenant, categories, products, basePath, brandControls, siblings, initialProductSlug }: Props) {
+export default function StoreFront({ tenant, categories, products, basePath, brandControls, siblings, initialProductSlug, pages = [], initialPageSlug, initialLocales }: Props) {
   const storeBase = basePath ?? `/ecommerce/${tenant.slug}`;
+  // Vistas de la tienda: carta, locales y páginas de contenido (cada una con su URL).
+  const pageSlugs = pages.filter((p) => p.pageType === "content").map((p) => p.slug);
+  const [view, setView] = useState<StoreView>(() => initialLocales ? "locales" : initialPageSlug && pageSlugs.includes(initialPageSlug) ? `page:${initialPageSlug}` : "carta");
+  const goView = useCallback((v: StoreView) => {
+    setView(v);
+    const target = v === "locales" ? `${storeBase}/locales` : v.startsWith("page:") ? `${storeBase}/${v.slice(5)}` : (storeBase || "/");
+    try { if (window.location.pathname !== target) window.history.pushState(null, "", target); } catch { /* noop */ }
+    window.scrollTo({ top: 0 });
+  }, [storeBase]);
+  useEffect(() => {
+    const onPop = () => {
+      const last = window.location.pathname.split("/").pop() || "";
+      setView(last === "locales" ? "locales" : pageSlugs.includes(last) ? `page:${last}` : "carta");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // ?coupon=CODE (link del email de recuperación): el checkout lo aplica solo.
   useEffect(() => { capturePendingCouponFromUrl(); }, []);
   const communeSlug = tenant.commune ? slugify(tenant.commune) : "";
@@ -450,6 +474,9 @@ export default function StoreFront({ tenant, categories, products, basePath, bra
         </div>
       </header>
 
+      {/* ── Menú de la tienda: Carta · Locales · páginas ── */}
+      {!brandMode && <StoreViewNav view={view} pages={pages} primaryColor={primaryColor} onGo={goView} />}
+
       {/* ── Barra de marca: elegir / cambiar sucursal (solo /ecommerce/marca) ──
           Solo desktop: en móvil la entrada única es la barra "¿Cómo quieres
           pedir?" (MobileDeliveryBar), para no duplicar el mismo botón. */}
@@ -467,6 +494,8 @@ export default function StoreFront({ tenant, categories, products, basePath, bra
         </button>
       )}
 
+      {/* ── Vista Carta (se oculta, no se desmonta, para no romper el scroll-spy) ── */}
+      <div hidden={view !== "carta"}>
       {/* ── Hero: banner completo, sin recorte ni capa oscura ────── */}
       {tenant.bannerUrl && (
         <div className="w-full overflow-hidden">
@@ -615,10 +644,22 @@ export default function StoreFront({ tenant, categories, products, basePath, bra
           </div>
         </div>
       </div>
+      </div>
+
+      {/* ── Vista Locales ── */}
+      {view === "locales" && (
+        <LocalesViewContent tenant={tenant} siblings={siblings ?? []} primaryColor={primaryColor} onViewHours={() => tenant.weeklyHours && setHoursModalOpen(true)} />
+      )}
+
+      {/* ── Vista de página de contenido ── */}
+      {view.startsWith("page:") && (() => {
+        const page = pages.find((p) => p.slug === view.slice(5) && p.pageType === "content");
+        return page ? <PageContentRenderer blocks={page.content} primaryColor={primaryColor} title={page.title} /> : null;
+      })()}
 
       {/* ── Footer ───────────────────────────────────────────────── */}
       <div className="pb-32 sm:pb-14">
-        <StoreFooter tenant={tenant} primaryColor={primaryColor} variant="base" brandMode={!!brandControls} siblings={siblings} hideAddress={brandControls?.hiddenBranch} />
+        <StoreFooter tenant={tenant} primaryColor={primaryColor} variant="base" brandMode={!!brandControls} siblings={siblings} hideAddress={brandControls?.hiddenBranch} pages={pages} />
       </div>
 
       {/* Modal producto */}
@@ -1334,5 +1375,38 @@ export function DeliveryModal({ tenant, primaryColor, onClose, siblings, variant
         </div>
       </div>
     </div>
+  );
+}
+
+// Menú de la tienda (tema clásico): pestañas tipo píldora, centradas en
+// escritorio y con scroll horizontal en móvil. Los links externos abren aparte.
+function StoreViewNav({ view, pages, primaryColor, onGo }: {
+  view: StoreView;
+  pages: import("@/lib/ecommerce/page-blocks").EcommercePageData[];
+  primaryColor: string;
+  onGo: (v: StoreView) => void;
+}) {
+  const pill = (active: boolean) => `shrink-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-[14px] font-semibold transition ${active ? "text-white shadow-sm" : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"}`;
+  const act = (active: boolean) => (active ? { background: primaryColor } : undefined);
+  return (
+    <nav className="bg-white border-b border-gray-100">
+      <div className="no-scrollbar max-w-6xl mx-auto px-4 py-2.5 flex gap-1.5 overflow-x-auto sm:justify-center" style={{ scrollbarWidth: "none" }}>
+        <button type="button" onClick={() => onGo("carta")} className={pill(view === "carta")} style={act(view === "carta")}>
+          <UtensilsCrossed className="w-4 h-4" /> Carta
+        </button>
+        <button type="button" onClick={() => onGo("locales")} className={pill(view === "locales")} style={act(view === "locales")}>
+          <MapPin className="w-4 h-4" /> Locales
+        </button>
+        {pages.map((pg) => pg.pageType === "external_link" ? (
+          <a key={pg.id} href={pg.externalUrl || "#"} target="_blank" rel="noopener noreferrer" className={pill(false)}>
+            {pg.title} <ExternalLink className="w-3.5 h-3.5 opacity-60" />
+          </a>
+        ) : (
+          <button key={pg.id} type="button" onClick={() => onGo(`page:${pg.slug}`)} className={pill(view === `page:${pg.slug}`)} style={act(view === `page:${pg.slug}`)}>
+            <FileText className="w-4 h-4" /> {pg.title}
+          </button>
+        ))}
+      </div>
+    </nav>
   );
 }

@@ -1552,7 +1552,7 @@ function ModernLoginModal({ tenant, primaryColor, onClose, onLogged }: {
 }
 
 // ── Locales View Content ──────────────────────
-function LocalesViewContent({ tenant, siblings, primaryColor, onViewHours }: {
+export function LocalesViewContent({ tenant, siblings, primaryColor, onViewHours }: {
   tenant: StoreTenant; siblings: BrandBranch[]; primaryColor: string; onViewHours: () => void;
 }) {
   const [branchHours, setBranchHours] = useState<Map<string, import("@/lib/ecommerce/hours").DayHours[] | null>>(new Map());
