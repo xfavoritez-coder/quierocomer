@@ -66,7 +66,86 @@ export function ResumenTab({ c }: { c: Ctx }) {
 
 // ── Clientes ────────────────────────────────────────────────────────────
 type CliV2 = { clientes: { estado: "activo" | "nuevo" | "riesgo" | "perdido" }[] };
+// Clientes (dic 2026): con ventas, los compradores y debajo los visitantes de la carta; sin ventas (solo carta
+// digital, caso Alleria) solo los visitantes, para que no salga todo en cero.
 export function ClientesTab({ c }: { c: Ctx }) {
+  if (c.vende === false) return <VisitantesCarta c={c} />;
+  return <><ClientesVentas c={c} /><h2 className="q-rp-h2">Visitantes de tu menú digital</h2><VisitantesCarta c={c} /></>;
+}
+
+type VisRep = {
+  gran: "day" | "week" | "month"; recortado: boolean; personas: number; nuevas: number; volvieron: number; repitieron: number; visitas: number; registrados: number; duracionMs: number | null;
+  porDia: { date: string; label: string; nuevos: number; vuelven: number }[]; origen: { k: string; label: string; n: number }[];
+  idiomaCelular: { label: string; n: number }[]; idiomaCarta: { label: string; n: number }[];
+  horas: { h: number; nuevos: number; vuelven: number }[]; platosNuevos: { name: string; n: number }[]; platosVuelven: { name: string; n: number }[];
+};
+const minutos = (ms: number) => { const m = ms / 60000; return m < 1 ? `${Math.round(ms / 1000)} s` : `${m < 10 ? m.toFixed(1).replace(".", ",") : Math.round(m)} min`; };
+
+/** Visitantes del menú digital: quiénes abren la carta, si son nuevos o vuelven, por dónde llegan, su idioma y qué miran. */
+function VisitantesCarta({ c }: { c: Ctx }) {
+  const { data: d, error } = useJson<VisRep>(`/api/panel/reportes-v2/modulos?${qSuc(c)}&que=visitantes&from=${c.r.from}&to=${c.r.to}`);
+  if (!d) return <Cargando error={error} />;
+  if (!d.personas) return <Caja t="Visitantes de tu menú digital"><SinDatos t="Nadie abrió tu menú digital en este período" txt="Cuando escaneen tu QR o abran el link de tu carta, aquí ves quiénes son nuevos, quiénes vuelven y qué miran." /></Caja>;
+  const bs = d.porDia, max = Math.max(1, ...bs.map((b) => b.nuevos + b.vuelven));
+  const cada = bs.length <= 12 ? 1 : bs.length <= 31 ? 5 : 4;
+  const conHoras = d.horas.filter((h) => h.nuevos + h.vuelven > 0).map((h) => h.h);
+  const ini = conHoras.length ? Math.min(...conHoras) : 0, fin = conHoras.length ? Math.max(...conHoras) : 23;
+  const totO = d.origen.reduce((s, o) => s + o.n, 0);
+  const totCel = d.idiomaCelular.reduce((s, x) => s + x.n, 0), totCar = d.idiomaCarta.reduce((s, x) => s + x.n, 0);
+  return (<>
+    <p className="q-rp-nota" style={{ marginTop: 0 }}>Personas que abrieron tu <b>menú digital</b> en el período (cada celular cuenta una vez). <b>Nueva</b> = abrió tu carta por primera vez en este período; <b>volvió</b> = ya la había abierto antes.</p>
+    <div className="q-rp-k4"><Stats items={[
+      { label: "Vieron tu carta", value: num(d.personas), sub: `personas · ${num(d.visitas)} visitas` },
+      { label: "Nuevas", value: num(d.nuevas), sub: `${pc(d.nuevas, d.personas)}% · primera vez en tu carta` },
+      { label: "Volvieron", value: `${pc(d.volvieron, d.personas)}%`, sub: `${num(d.volvieron)} personas que ya habían venido` },
+      { label: "Se quedan", value: d.duracionMs ? minutos(d.duracionMs) : "—", sub: d.repitieron ? `${num(d.repitieron)} la abrieron más de una vez` : "tiempo típico mirando la carta" },
+    ]} /></div>
+    <Caja t="Primera vez vs los que ya habían venido">
+      <p className="q-rp-sub">{c.r.fechas}{d.gran === "week" ? " · por semana" : d.gran === "month" ? " · por mes" : " · por día"}</p>
+      {/* Por día cada persona cuenta en el día que vino (si vino dos días, en los dos): por eso no se suman totales aquí. */}
+      <div className="q-rp-nrl">
+        <span><i className="n" />Primera vez</span>
+        <span><i className="r" />Ya habían venido</span>
+        <small>Personas por {d.gran === "week" ? "semana" : d.gran === "month" ? "mes" : "día"}</small>
+      </div>
+      <div className="q-rp-nr" role="img" aria-label="Personas por día: primera vez y las que ya habían venido">
+        {bs.map((b, i) => {
+          const t = b.nuevos + b.vuelven;
+          return (
+            <div key={b.date} className="q-rp-nrc" tabIndex={t ? 0 : undefined}>
+              {t > 0 && <div className="q-rp-tip"><b>{b.label}</b><br />{b.nuevos} primera vez · {b.vuelven} ya habían venido</div>}
+              <div className="q-rp-nrs" style={{ height: `${(t / max) * 100}%` }}>
+                {b.nuevos > 0 && <i className="n" style={{ flexGrow: b.nuevos }} />}
+                {b.vuelven > 0 && <i className="r" style={{ flexGrow: b.vuelven }} />}
+              </div>
+              <em>{i % cada === 0 ? b.label : ""}</em>
+            </div>
+          );
+        })}
+      </div>
+    </Caja>
+    <div className="q-rp-g2">
+      <Caja t="Por dónde entran"><BarrasH fmtV={num} rows={d.origen.map((o) => ({ k: o.k, label: o.label, v: o.n, sub: `${pc(o.n, totO)}%` }))} /></Caja>
+      <Caja t="A qué hora llegan">
+        <Barras aria="Visitas por hora" alto={170} data={Array.from({ length: fin - ini + 1 }, (_, i) => {
+          const h = d.horas[ini + i];
+          return { k: String(h.h), label: fin - ini + 1 > 12 && h.h % 3 !== 0 ? "" : `${h.h}h`, v: h.nuevos + h.vuelven, tip: <><b>{h.h}:00 · {num(h.nuevos + h.vuelven)} visitas</b><span>{num(h.nuevos)} primera vez · {num(h.vuelven)} ya habían venido</span></> };
+        })} />
+      </Caja>
+    </div>
+    <div className="q-rp-g2">
+      <Caja t="Idioma de su celular"><BarrasH fmtV={num} rows={d.idiomaCelular.slice(0, 6).map((x) => ({ k: x.label, label: x.label, v: x.n, sub: `${pc(x.n, totCel)}%` }))} /></Caja>
+      <Caja t="Idioma que eligen en la carta"><BarrasH fmtV={num} rows={d.idiomaCarta.slice(0, 6).map((x) => ({ k: x.label, label: x.label, v: x.n, sub: `${pc(x.n, totCar)}%` }))} /></Caja>
+    </div>
+    <div className="q-rp-g2">
+      <Caja t="Qué miran los que vienen por primera vez"><BarrasH fmtV={num} rows={d.platosNuevos.map((x) => ({ k: x.name, label: x.name, v: x.n, sub: "personas" }))} vacio="Ninguna persona nueva abrió un plato" /></Caja>
+      <Caja t="Qué miran los que ya habían venido"><BarrasH fmtV={num} rows={d.platosVuelven.map((x) => ({ k: x.name, label: x.name, v: x.n, sub: "personas" }))} vacio="Nadie que volvió abrió un plato" /></Caja>
+    </div>
+    {d.recortado && <p className="q-rp-nota">Período muy largo: se usaron las primeras 30.000 visitas. Elige un rango más corto para el detalle exacto.</p>}
+  </>);
+}
+
+function ClientesVentas({ c }: { c: Ctx }) {
   const { data, error } = useReporte(c, true);
   // Estado de cada cliente (activo, en riesgo…) y nuevos vs recurrentes: por sucursal; con varias no se muestran.
   const est = useJson<CliV2>(c.ids ? null : `/api/panel/clientes-v2?restaurantId=${c.rid}`);
@@ -610,6 +689,7 @@ export function RpOtrosStyles() {
     .q-rp-map{padding:0 18px 4px}
     .q-rp-map0{height:380px;border-radius:14px;background:linear-gradient(90deg,#F3F1EC,#FAF9F7,#F3F1EC);background-size:200% 100%;animation:qrpl 1.2s infinite}
     .q-rp-map .leaflet-container{font-family:inherit}
+    .q-rp-h2{font-size:18px;font-weight:700;margin:26px 0 10px}
     .q-rp-nrl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:0 18px 12px;font-size:13px;color:var(--ink3)}
     .q-rp-nrl span{display:inline-flex;align-items:center;gap:6px}.q-rp-nrl b{color:var(--ink);font-variant-numeric:tabular-nums}
     .q-rp-nrl small{font-size:12.5px}

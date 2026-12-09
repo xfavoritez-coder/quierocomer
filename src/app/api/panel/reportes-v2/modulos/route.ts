@@ -48,6 +48,94 @@ async function menu(ids: string[], start: Date, end: Date) {
   };
 }
 
+/** Visitantes del menú digital (Reportes › Clientes, dic 2026): personas únicas (guestId) que abrieron la carta, nuevas vs
+ *  que vuelven (isReturningVisitor: ya habían visitado ESTE local), por día/semana/mes, por dónde entran, idioma del
+ *  celular y el que eligen en la carta, qué miran los nuevos y los que vuelven, a qué hora llegan y cuánto se quedan.
+ *  Solo lectura. Sirve también a locales que solo tienen carta digital (sin ventas). */
+const IDIOMA: Record<string, string> = { es: "Español", en: "Inglés", pt: "Portugués", fr: "Francés", it: "Italiano", de: "Alemán", zh: "Chino", ja: "Japonés", ko: "Coreano", ru: "Ruso", he: "Hebreo", ar: "Árabe", nl: "Neerlandés", th: "Tailandés" };
+// La página de origen manda sobre isQrScan: el link con marca de QR también se pega en la bio de Instagram (caso Alleria:
+// 369 visitas «QR» venían de l.instagram.com). Un QR escaneado con la cámara no trae página de origen.
+function origenDe(qr: boolean, ref: string | null): [string, string] {
+  const r = (ref || "").toLowerCase();
+  if (!r || r.includes("quierocomer.com/qr/")) return qr ? ["qr", "QR en el local"] : ["directo", "Link directo o guardado"];
+  if (r.includes("instagram")) return ["instagram", "Instagram"];
+  if (r.includes("facebook") || r.includes("fb.")) return ["facebook", "Facebook"];
+  if (r.includes("whatsapp") || r.includes("wa.me")) return ["whatsapp", "WhatsApp"];
+  if (r.includes("google")) return ["google", "Google"];
+  if (r.includes("tiktok")) return ["tiktok", "TikTok"];
+  if (r.includes("weixin") || r.includes("wechat")) return ["wechat", "WeChat"];
+  if (r.includes("quierocomer.com")) return ["links", "Tu página de links"];
+  return ["otras", "Otras páginas"];
+}
+async function visitantes(ids: string[], start: Date, end: Date, from: string, to: string) {
+  const restaurantId = ids.length === 1 ? ids[0] : { in: ids };
+  const ses = await prisma.session.findMany({
+    where: { restaurantId, isBot: false, startedAt: { gte: start, lte: end } },
+    select: { guestId: true, startedAt: true, isReturningVisitor: true, isQrScan: true, externalReferer: true, language: true, cartaLang: true, durationMs: true, dishesViewed: true, qrUserId: true },
+    orderBy: { startedAt: "asc" }, take: 30000,
+  });
+  const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
+  const partes = (d: Date) => { const p = Object.fromEntries(fmt.formatToParts(d).map((x) => [x.type, x.value])); return { ymd: `${p.year}-${p.month}-${p.day}`, h: Number(p.hour) % 24 }; };
+  const dias = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1;
+  const gran = dias <= 31 ? "day" : dias <= 120 ? "week" : "month";
+  const lunes = (ymd: string) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+  const llave = (ymd: string) => (gran === "day" ? ymd : gran === "week" ? lunes(ymd) : ymd.slice(0, 7) + "-01");
+  // Barras vacías para todo el rango (también días sin visitas).
+  const barras = new Map<string, { nuevos: Set<string>; vuelven: Set<string> }>();
+  for (let d = new Date(from + "T12:00:00Z"); d.toISOString().slice(0, 10) <= to; d.setUTCDate(d.getUTCDate() + 1)) { const k = llave(d.toISOString().slice(0, 10)); if (!barras.has(k)) barras.set(k, { nuevos: new Set(), vuelven: new Set() }); }
+
+  const personas = new Set<string>(), visitasPor = new Map<string, number>(), registrados = new Set<string>();
+  const origen = new Map<string, { label: string; n: number }>(), idiomaCel = new Map<string, Set<string>>(), idiomaCarta = new Map<string, Set<string>>();
+  const horas = Array.from({ length: 24 }, () => ({ nuevos: 0, vuelven: 0 }));
+  const platosN = new Map<string, Set<string>>(), platosV = new Map<string, Set<string>>();
+  const durs: number[] = [];
+  for (const s of ses) {
+    const g = s.guestId; personas.add(g); visitasPor.set(g, (visitasPor.get(g) || 0) + 1);
+    if (s.qrUserId) registrados.add(s.qrUserId);
+    const { ymd, h } = partes(s.startedAt);
+    const b = barras.get(llave(ymd)); if (b) (s.isReturningVisitor ? b.vuelven : b.nuevos).add(g);
+    if (s.isReturningVisitor) horas[h].vuelven++; else horas[h].nuevos++;
+    const [ok, ol] = origenDe(s.isQrScan, s.externalReferer); const o = origen.get(ok) || { label: ol, n: 0 }; o.n++; origen.set(ok, o);
+    const lc = (s.language || "").slice(0, 2).toLowerCase(); const ln = lc ? IDIOMA[lc] || "Otros" : "Sin dato";
+    (idiomaCel.get(ln) || idiomaCel.set(ln, new Set()).get(ln)!).add(g);
+    const cl = (s.cartaLang || "es").slice(0, 2).toLowerCase(); const cn = IDIOMA[cl] || "Otros";
+    (idiomaCarta.get(cn) || idiomaCarta.set(cn, new Set()).get(cn)!).add(g);
+    if (s.durationMs && s.durationMs > 0 && s.durationMs < 2 * 3600e3) durs.push(s.durationMs);
+    const v = Array.isArray(s.dishesViewed) ? (s.dishesViewed as { dishId?: string; detailMs?: number }[]) : [];
+    const m = s.isReturningVisitor ? platosV : platosN;
+    for (const d of v) if (d?.dishId && (d.detailMs || 0) > 0) (m.get(d.dishId) || m.set(d.dishId, new Set()).get(d.dishId)!).add(g);
+  }
+  // «Volvieron» = ya habían abierto la carta ANTES del período (misma regla que Inicio › «Volvieron a tu carta» y el
+  // reporte del Menú digital); «nuevas» = el resto (su primera vez fue en el período). Nuevas + volvieron = personas.
+  const guestIds = [...personas];
+  let volvieron = 0;
+  for (let i = 0; i < guestIds.length; i += 5000) {
+    const antes = await prisma.session.groupBy({ by: ["guestId"], where: { restaurantId, isBot: false, guestId: { in: guestIds.slice(i, i + 5000) }, startedAt: { lt: start } } });
+    volvieron += antes.length;
+  }
+  const repitieron = [...visitasPor.values()].filter((n) => n > 1).length;
+  const top = (m: Map<string, Set<string>>) => [...m.entries()].map(([id, st]) => ({ id, n: st.size })).sort((a, b) => b.n - a.n).slice(0, 8);
+  const tn = top(platosN), tv = top(platosV);
+  const platoIds = [...new Set([...tn, ...tv].map((x) => x.id))];
+  const dishes = platoIds.length ? await prisma.dish.findMany({ where: { id: { in: platoIds } }, select: { id: true, name: true } }) : [];
+  const nombre = new Map(dishes.map((d) => [d.id, d.name]));
+  const conNombre = (xs: { id: string; n: number }[]) => xs.filter((x) => nombre.has(x.id)).slice(0, 6).map((x) => ({ name: nombre.get(x.id) as string, n: x.n }));
+  const porSet = (m: Map<string, Set<string>>) => [...m.entries()].map(([label, st]) => ({ label, n: st.size })).sort((a, b) => b.n - a.n);
+  durs.sort((a, b) => a - b);
+  const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const etiqueta = (k: string) => { const d = new Date(k + "T12:00:00Z"); return gran === "month" ? MES[d.getUTCMonth()] : `${d.getUTCDate()} ${MES[d.getUTCMonth()]}`; };
+  return {
+    gran, recortado: ses.length >= 30000,
+    personas: personas.size, nuevas: personas.size - volvieron, volvieron, repitieron, visitas: ses.length, registrados: registrados.size,
+    duracionMs: durs.length ? durs[Math.floor(durs.length / 2)] : null,
+    porDia: [...barras.entries()].map(([k, b]) => ({ date: k, label: etiqueta(k), nuevos: b.nuevos.size, vuelven: b.vuelven.size })),
+    origen: [...origen.entries()].map(([k, o]) => ({ k, label: o.label, n: o.n })).sort((a, b) => b.n - a.n),
+    idiomaCelular: porSet(idiomaCel), idiomaCarta: porSet(idiomaCarta),
+    horas: horas.map((x, h) => ({ h, ...x })),
+    platosNuevos: conNombre(tn), platosVuelven: conNombre(tv),
+  };
+}
+
 /** Tienda online: embudo por visitante (sessionId de StatEvent), carritos abandonados, cupones que fallaron y encuestas. */
 /** Tienda online: embudo de visitas, carritos abandonados (agregaron al carrito y no compraron en el período),
  *  recuperación por correo, ventas de la tienda y la app (por día, hora, productos y medio de pago), cupones y encuestas. */
@@ -183,7 +271,7 @@ export async function GET(req: NextRequest) {
   const que = sp.get("que") || "";
   const from = sp.get("from") || "", to = sp.get("to") || "";
   if (!restaurantId || !YMD.test(from) || !YMD.test(to) || from > to) return NextResponse.json({ error: "Parámetros inválidos" }, { status: 400 });
-  if (ids.length > 1 && que !== "menu" && que !== "tienda") return NextResponse.json({ error: "Este reporte es de una sucursal" }, { status: 400 });
+  if (ids.length > 1 && que !== "menu" && que !== "tienda" && que !== "visitantes") return NextResponse.json({ error: "Este reporte es de una sucursal" }, { status: 400 });
   if (!(await puedeTodas(req, ids))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   const start = chileDayRangeUtc(from).start, end = chileDayRangeUtc(to).end;
   try {
@@ -192,6 +280,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ loyalty: !!p });
     }
     if (que === "menu") return NextResponse.json(await menu(ids, start, end));
+    if (que === "visitantes") return NextResponse.json(await visitantes(ids, start, end, from, to));
     if (que === "tienda") return NextResponse.json(await tienda(ids, start, end, from, to));
     if (que === "loyalty") return NextResponse.json(await loyalty(restaurantId, start, end, from, to, sp.get("ligero") === "1"));
     return NextResponse.json({ error: "Falta «que»" }, { status: 400 });

@@ -24,6 +24,8 @@ export type Ctx = {
   /** Vista «Todas las sucursales» o «Todas · {marca}»: las sucursales que se suman (null = una sucursal). */
   ids: string[] | null; nombres: Record<string, string>; cmp: { from: string; to: string } | null; cmpNombre: string | null; canal: Canal | null; canalNombre: string;
   sp: URLSearchParams; setSp: (p: Record<string, string | null>) => void; hoy: string; ir: (p: string) => void; mods: Mods;
+  /** El local tiene algún producto que vende (si no, solo carta digital: Clientes muestra los visitantes de la carta). */
+  vende?: boolean;
   /** Tienda online › Reportes con su canal normal: no se repite «· Tienda online» en los textos. */
   canalTxt?: string;
 };
@@ -111,11 +113,12 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
   // Con varias sucursales: las pestañas que se pueden sumar (Tiempos, Loyalty, Finanzas y Sugerencias son de una sucursal).
   // Pestañas según los productos que tiene activos el local (dueño, dic 2026: «no puede ser lo mismo para todos»):
   // · Tienda online, Mesas, Delivery/Tiempos y Loyalty salen solo si el local tiene ese producto (mods, arriba).
-  // · Resumen, Ventas, Productos, Clientes, Sugerencias y Finanzas necesitan ventas: solo con algún producto que venda
+  // · Resumen, Ventas, Productos, Sugerencias y Finanzas necesitan ventas: solo con algún producto que venda
   //   (tienda, POS, Toteat, centro de pedidos, pedidos por WhatsApp o app). Sin ninguno (solo carta digital, caso
   //   Alleria) Reportes abre en «Menú digital» y no se piden datos de ventas.
+  // · Clientes sale siempre: con ventas muestra los compradores y debajo los visitantes de la carta; sin ventas, solo los visitantes.
   const vende = enTienda || !rest || !!(rest.ecommerceEnabled || rest.posEnabled || rest.hasToteat || rest.centroPedidosEnabled || rest.orderingEnabled || rest.appEnabled);
-  const DE_VENTAS = ["sugerencias", "resumen", "ventas", "platos", "clientes", "finanzas"];
+  const DE_VENTAS = ["sugerencias", "resumen", "ventas", "platos", "finanzas"];
   const tabsTodas = TABS.filter(([k]) => !enTienda || TABS_TIENDA.includes(k)).map(([k, l, d]) => (enTienda && k === "tienda" ? [k, "Conversión", d] : [k, l, d]) as [string, string, string]).filter(([k]) => (ids && ["tiempos", "loyalty", "finanzas", "sugerencias"].includes(k) ? false : k === "tienda" ? mods.tienda : k === "mesas" ? mods.pos : k === "loyalty" ? mods.loyalty : (k === "delivery" || k === "tiempos") ? mods.delivery : true));
   // Sin ventas, «Menú digital» va primero.
   const tabs = vende ? tabsTodas : [...tabsTodas.filter(([k]) => k === "menu"), ...tabsTodas.filter(([k]) => k !== "menu" && !DE_VENTAS.includes(k))];
@@ -126,7 +129,7 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => { tabsRef.current?.querySelector<HTMLElement>(".on")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [pestana]);
 
-  const ctx: Ctx | null = rid ? { rid, ids, nombres, r, cmp, cmpNombre, canal, canalNombre, sp, setSp, hoy: hoyCL(), ir: (p) => setSp({ pestana: p === "resumen" ? null : p, orden: null, dir: null, pag: null }), mods, canalTxt: canal && !(enTienda && canal === "tienda") ? ` · ${canalNombre}` : "" } : null;
+  const ctx: Ctx | null = rid ? { rid, ids, nombres, r, cmp, cmpNombre, canal, canalNombre, sp, setSp, hoy: hoyCL(), ir: (p) => setSp({ pestana: p === "resumen" ? null : p, orden: null, dir: null, pag: null }), mods, vende, canalTxt: canal && !(enTienda && canal === "tienda") ? ` · ${canalNombre}` : "" } : null;
   const filtrosActivos = (sp.get("comparar") && sp.get("comparar") !== compararDefecto(periodo)) || (enTienda ? canal !== "tienda" : !!canal);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
 
