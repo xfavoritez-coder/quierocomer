@@ -1,7 +1,10 @@
 "use client";
 import Link from "next/link";
 import { ArrowLeft, Clock } from "lucide-react";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useSessionContext } from "@/lib/admin/SessionContext";
+import { pickUi } from "@/components/v2/pick";
 import HorarioEditor from "@/components/ecommerce/HorarioEditor";
 import CierresEditor from "@/components/ecommerce/CierresEditor";
 
@@ -9,7 +12,7 @@ const F = "var(--font-display)";
 const FB = "var(--font-body)";
 const ACCENT = "#F4A623";
 
-export default function HoursPage() {
+function HoursPage() {
   const session = useSessionContext();
   const restaurantId = session?.selectedRestaurantId;
 
@@ -35,3 +38,12 @@ export default function HoursPage() {
     </div>
   );
 }
+
+// Diseño nuevo: el horario de la tienda se configura solo en Configuración › Horarios.
+function IrAHorarios() {
+  const router = useRouter();
+  useEffect(() => { router.replace("/panel/configuracion/horarios"); }, [router]);
+  return null;
+}
+
+export default pickUi(HoursPage, IrAHorarios);

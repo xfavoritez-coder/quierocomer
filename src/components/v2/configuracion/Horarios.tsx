@@ -119,6 +119,9 @@ export default function Horarios() {
   const [propio, setPropio] = useState<Record<Canal, boolean>>({ tienda: false, whatsapp: false });
   const [canalDias, setCanalDias] = useState<Record<Canal, Dias> | null>(null);
   const [cierres, setCierres] = useState<Cierre[]>([]);
+  // Tienda online «siempre abierta» (horario sin aplicar, ecommerceHours.enabled = false): así están la mayoría
+  // de las tiendas. Se respeta al guardar; antes esta pantalla activaba el horario de la tienda a la fuerza.
+  const [siempre, setSiempre] = useState(false);
   const [orig, setOrig] = useState<string>("");
   const [guardando, setGuardando] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -165,12 +168,16 @@ export default function Horarios() {
       setPropio(pr);
       setCanalDias({ tienda: pr.tienda ? tDias : base, whatsapp: pr.whatsapp ? waDias : base });
       setCierres(Array.isArray(ecoH?.closures) ? ecoH!.closures! : []);
-      setOrig(JSON.stringify({ base, pr, t: pr.tienda ? tDias : null, w: pr.whatsapp ? waDias : null }));
+      const sa = !ecoH?.enabled;
+      if (sa) pr.tienda = false;
+      setSiempre(sa);
+      setPropio(pr);
+      setOrig(JSON.stringify({ base, pr, t: pr.tienda ? tDias : null, w: pr.whatsapp ? waDias : null, sa }));
       setCargado(true);
     });
   }, [rid]);
 
-  const sucio = useMemo(() => !!local && !!canalDias && orig !== JSON.stringify({ base: local, pr: propio, t: propio.tienda ? canalDias.tienda : null, w: propio.whatsapp ? canalDias.whatsapp : null }), [local, canalDias, propio, orig]);
+  const sucio = useMemo(() => !!local && !!canalDias && orig !== JSON.stringify({ base: local, pr: propio, t: propio.tienda ? canalDias.tienda : null, w: propio.whatsapp ? canalDias.whatsapp : null, sa: siempre }), [local, canalDias, propio, orig, siempre]);
 
   // Panel del canal: se edita un borrador y se aplica al cerrar con «Listo».
   useEffect(() => {
@@ -199,10 +206,10 @@ export default function Horarios() {
     const t = propio.tienda ? canalDias.tienda : local;
     const w = propio.whatsapp ? canalDias.whatsapp : local;
     const r1 = await fetch(`/api/admin/locales/${rid}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scheduleJson: { v: 2, dias: local, propio }, orderingBusinessHours: w }) }).catch(() => null);
-    const r2 = await fetch("/api/panel/ecommerce/hours", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, hours: { enabled: true, days: t } }) }).catch(() => null);
+    const r2 = await fetch("/api/panel/ecommerce/hours", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, hours: { enabled: !siempre, days: t } }) }).catch(() => null);
     setGuardando(false);
     if (r1?.ok && r2?.ok) {
-      setOrig(JSON.stringify({ base: local, pr: propio, t: propio.tienda ? canalDias.tienda : null, w: propio.whatsapp ? canalDias.whatsapp : null }));
+      setOrig(JSON.stringify({ base: local, pr: propio, t: propio.tienda ? canalDias.tienda : null, w: propio.whatsapp ? canalDias.whatsapp : null, sa: siempre }));
       avisar("Horarios guardados");
     } else setError("No se pudieron guardar los horarios. Intenta de nuevo.");
   }
@@ -254,6 +261,8 @@ export default function Horarios() {
 .q button.hr-ci:hover{background:#FAF9F7}.hr-b .q-eb+button.hr-ci{border-top:0}
 .hr-ci>div{flex:1;min-width:0}.hr-ci b{display:block;font-weight:600;font-size:14px}.hr-ci small{display:block;color:var(--ink3);font-size:12.5px;margin-top:2px}
 .hr-ci .hr-fe{font-size:13px;color:var(--ink2);white-space:nowrap}
+.hr-rt .hr-seg{flex:none}.hr-seg button{white-space:nowrap;font-size:13px;padding:6px 11px}
+@media(max-width:640px){.hr-rt{flex-wrap:wrap}.hr-rt .hr-seg{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}.hr-rt .hr-seg button{padding:7px 4px}}
 .hr-add{padding:12px 18px 16px}.hr-add .q-btn{width:auto}
 .hr-pie{color:var(--ink3);font-size:12.5px;margin:4px 2px 80px;max-width:760px;line-height:1.5}
 .hr-bar{position:sticky;bottom:0;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:12px 0;background:linear-gradient(transparent,var(--bg) 30%);max-width:760px}
@@ -268,7 +277,7 @@ export default function Horarios() {
 @media(max-width:640px){.hr-dia{flex-wrap:wrap;gap:8px 12px}.hr-dia b{width:auto;flex:1}.hr-h{width:100%;margin-left:50px}.q .hr-h input{flex:1;width:auto;min-width:0}.hr-cer{margin-left:0}.hr-f{grid-template-columns:1fr}.hr-ci .hr-fe{display:none}}
 `}</style>
       <h1 style={{ margin: "0 0 4px" }}>Horarios</h1>
-      <p className="q-lead" style={{ margin: "0 0 16px", maxWidth: 640 }}>Un solo horario del local para todos los canales. Cada canal puede tener su propio horario si lo necesita.</p>
+      <p className="q-lead" style={{ margin: "0 0 16px", maxWidth: 640 }}>El único lugar para los horarios: el del local, el de cada canal (si es distinto) y los cierres programados.</p>
 
       {!cargado || !local || !canalDias ? <CargaQC enPagina /> : (
         <>
@@ -279,8 +288,26 @@ export default function Horarios() {
 
           {canales.length > 0 && (
             <div className="q-box hr-b">
-              <div className="q-eb">Horario distinto por canal</div>
-              {canales.map((c) => (
+              <div className="q-eb">Horario de cada canal</div>
+              {canales.map((c) => c === "tienda" ? (
+                <div className="hr-r hr-rt" key={c}>
+                  <div>
+                    <b>{CANAL[c][0]}</b>
+                    <small>{siempre ? "Siempre abierta: recibe pedidos a cualquier hora (los cierres programados sí se respetan)." : propio.tienda ? resumen(canalDias.tienda) : `Usa el horario del local. ${CANAL[c][1]}.`}</small>
+                  </div>
+                  {propio.tienda && !siempre && <Btn className="q-btn hr-ed" onClick={() => irA({ canal: c, cierre: null })}>Editar</Btn>}
+                  <div className="q-seg hr-seg" role="radiogroup" aria-label="Horario de la tienda online">
+                    {([["local", "Igual al local"], ["propio", "Propio"], ["siempre", "Siempre abierta"]] as const).map(([k, l]) => {
+                      const on = k === "siempre" ? siempre : k === "propio" ? !siempre && propio.tienda : !siempre && !propio.tienda;
+                      return <button key={k} type="button" role="radio" aria-checked={on} className={on ? "on" : ""} onClick={() => {
+                        setSiempre(k === "siempre");
+                        if (k === "propio") { setPropio({ ...propio, tienda: true }); if (!propio.tienda) irA({ canal: "tienda", cierre: null }); }
+                        else { setPropio({ ...propio, tienda: false }); setCanalDias({ ...canalDias, tienda: local }); }
+                      }}>{l}</button>;
+                    })}
+                  </div>
+                </div>
+              ) : (
                 <div className="hr-r" key={c}>
                   <div>
                     <b>{CANAL[c][0]}</b>

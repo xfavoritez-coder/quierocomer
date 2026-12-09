@@ -45,6 +45,7 @@ export default function EcommerceConfiguracionPage() {
   // Cada pestaña con su dirección (?tab=). «Encuesta de satisfacción» solo existe en el diseño nuevo.
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab") as TabId | null;
+    if (t === "horario" && ui === "v2") { window.location.replace("/panel/configuracion/horarios"); return; }
     if (t && TABS_OK.includes(t) && (t !== "encuesta" || ui === "v2")) setTabSt(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ui]);
@@ -192,7 +193,8 @@ export default function EcommerceConfiguracionPage() {
       {!loading && (
         <div className="qcfg-tabs">
           <TabChip active={tab === "tienda"} onClick={() => setTab("tienda")} icon={Store} label="Tienda" />
-          <TabChip active={tab === "horario"} onClick={() => setTab("horario")} icon={Clock} label="Horario" />
+          {/* Diseño nuevo: el horario vive solo en Configuración › Horarios (un solo lugar para todos los canales). */}
+          {ui === "v2" ? <TabLink href="/panel/configuracion/horarios" icon={Clock} label="Horario" /> : <TabChip active={tab === "horario"} onClick={() => setTab("horario")} icon={Clock} label="Horario" />}
           <TabChip active={tab === "tiempos"} onClick={() => setTab("tiempos")} icon={Truck} label="Tiempos" />
           <TabChip active={tab === "pagos"} onClick={() => setTab("pagos")} icon={CreditCard} label="Pagos" />
           <TabChip active={tab === "pedidos"} onClick={() => setTab("pedidos")} icon={ConciergeBell} label="Pedidos" />
