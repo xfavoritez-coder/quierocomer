@@ -30,7 +30,7 @@ const TABS: [string, string, string][] = [
   ["visitas", "Visitas", "Cada visita al menú, una por una: qué miró, cuánto rato y si llamó al garzón."],
   ["visitantes", "Visitantes", "Quiénes te visitan: cuándo llegan, si vuelven y qué comen."],
   ["busquedas", "Búsquedas", "Qué buscan en tu menú y qué no encuentran."],
-  ["genio", "Genio", "Cuántos usan el Genio para elegir y qué cambia cuando lo usan."],
+  // «Genio» se quitó de las pestañas (dueño, dic 2026). GenioTab queda por si vuelve.
   ["garzon", "Llamadas al garzón", "Cuántas veces llaman al garzón, desde qué mesa y cuánto se demoran en ir."],
 ];
 
