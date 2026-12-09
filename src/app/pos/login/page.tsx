@@ -1,4 +1,5 @@
 'use client'
+import { irAlPanel } from '../AppPosAlPanel'
 import { useState, useRef, useMemo } from 'react'
 
 function isNightInChile(): boolean {
@@ -108,7 +109,8 @@ export default function PosLogin() {
       }
       if (remember) localStorage.setItem('qc_panel_remember', '1')
       else { localStorage.removeItem('qc_panel_remember'); sessionStorage.setItem('panel_session', '1') }
-      window.location.href = '/pos'
+      // Panel nuevo (dueño, dic 2026): todos entran al panel nuevo, cada uno a lo que su rol puede ver.
+      await irAlPanel()
     } catch {
       setError('Error de conexión. Intenta de nuevo.')
       setLoading(false)
