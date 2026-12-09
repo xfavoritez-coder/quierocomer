@@ -1,6 +1,39 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth } from "@/lib/adminAuth";
+import { LANZAMIENTO_DISENO, claveRecorrido, type SeguimientoRecorrido } from "@/lib/admin/avisoDiseno";
+
+// Panel nuevo: quién vio el aviso del rediseño (seenRedesignAt, SQL crudo) y cómo le fue con el recorrido (PlatformSetting).
+async function panelNuevo(restaurantId: string, ownerId: string | null, ownerName: string | null) {
+  const desde = LANZAMIENTO_DISENO ? new Date(LANZAMIENTO_DISENO).getTime() : 0;
+  const miembros = await prisma.teamMember.findMany({ where: { restaurantId, status: "ACTIVE" }, select: { id: true, name: true, role: true } }).catch(() => []);
+  const personas: { tipo: "owner" | "member"; id: string; nombre: string; rol: string }[] = [
+    ...(ownerId ? [{ tipo: "owner" as const, id: ownerId, nombre: ownerName || "Dueño", rol: "Dueño" }] : []),
+    ...miembros.map((m) => ({ tipo: "member" as const, id: m.id, nombre: m.name, rol: String(m.role) })),
+  ];
+  if (!personas.length) return [];
+  const vistos = new Map<string, Date | null>();
+  try {
+    if (ownerId) {
+      const f = await prisma.$queryRaw<{ id: string; seenRedesignAt: Date | null }[]>`SELECT "id", "seenRedesignAt" FROM "RestaurantOwner" WHERE "id" = ${ownerId}`;
+      for (const x of f) vistos.set(`o:${x.id}`, x.seenRedesignAt);
+    }
+    if (miembros.length) {
+      const f = await prisma.$queryRaw<{ id: string; seenRedesignAt: Date | null }[]>`SELECT "id", "seenRedesignAt" FROM "TeamMember" WHERE "id" = ANY(${miembros.map((m) => m.id)})`;
+      for (const x of f) vistos.set(`m:${x.id}`, x.seenRedesignAt);
+    }
+  } catch { /* columna sin migrar */ }
+  const filas = await prisma.platformSetting.findMany({ where: { key: { in: personas.map((p) => claveRecorrido(p.tipo, p.id)) } } }).catch(() => []);
+  const rec = new Map(filas.map((f) => { let v: SeguimientoRecorrido = {}; try { v = f.value ? JSON.parse(f.value) : {}; } catch {} return [f.key, v] as const; }));
+  return personas.map((p) => {
+    const visto = vistos.get(`${p.tipo === "owner" ? "o" : "m"}:${p.id}`);
+    return {
+      nombre: p.nombre, rol: p.rol,
+      vioEn: visto && new Date(visto).getTime() >= desde ? new Date(visto).toISOString() : null,
+      recorrido: rec.get(claveRecorrido(p.tipo, p.id)) || null,
+    };
+  }).filter((p, i) => i === 0 || p.vioEn || p.recorrido); // el dueño siempre; del equipo, solo quien lo vio
+}
 
 /**
  * Lazy-load detail data for a single lifecycle row (expanded view).
@@ -49,7 +82,7 @@ export async function GET(req: NextRequest) {
   // Regular restaurant
   const restaurant = await prisma.restaurant.findUnique({
     where: { id },
-    select: { owner: { select: { email: true } }, slug: true },
+    select: { owner: { select: { email: true, name: true } }, ownerId: true, slug: true },
   });
   if (!restaurant) return NextResponse.json({ error: "Restaurante no encontrado" }, { status: 404 });
 
@@ -61,7 +94,7 @@ export async function GET(req: NextRequest) {
       })
     : null;
 
-  const [recentActivity, emailsSent] = await Promise.all([
+  const [recentActivity, emailsSent, panel] = await Promise.all([
     prisma.panelActivity.findMany({
       where: { restaurantId: id },
       select: { action: true, details: true, createdAt: true },
@@ -76,6 +109,7 @@ export async function GET(req: NextRequest) {
           take: 10,
         })
       : Promise.resolve([]),
+    panelNuevo(id, restaurant.ownerId, restaurant.owner?.name || null).catch(() => []),
   ]);
 
   return NextResponse.json({
@@ -91,5 +125,6 @@ export async function GET(req: NextRequest) {
       createdAt: e.createdAt.toISOString(),
     })),
     leadEvents: Array.isArray(lead?.events) ? lead.events : [],
+    panelNuevo: panel,
   });
 }

@@ -10,7 +10,7 @@
 // Pide al menú (AdminLayoutV2) con el evento "qc:menu" que se muestre completo (sin íconos ni
 // secciones contraídas) y, en celular, que abra el cajón; al terminar le pide «restaurar» y el menú
 // vuelve a como lo tenía la persona.
-// Al terminar o cerrar se registra `tourSeenAt` (POST /api/panel/recorrido, solo para medir; nunca bloquea nada).
+// Se registra al empezar, terminar o cerrar (POST /api/panel/recorrido, solo para medir en admin; nunca bloquea nada).
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { BarChart3, Bike, BookOpen, Check, ChefHat, Heart, LayoutGrid, Megaphone, MessageCircle, Monitor, Package, Plus, QrCode, Store, X, Zap } from "lucide-react";
@@ -82,13 +82,18 @@ export default function Recorrido({ basePath = "/panel" }: { basePath?: string }
     }, 80);
   }, []);
 
+  // Para medir en admin (ficha del cliente): inicio, fin o en qué paso lo cerró. Nunca bloquea nada.
+  const registrar = (evento: "inicio" | "fin" | "cerrado", pasoN?: number) =>
+    fetch("/api/panel/recorrido", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ evento, paso: pasoN }) }).catch(() => {});
+
   const terminar = useCallback((irAInicio: boolean) => {
+    const p = pasoRef.current;
+    if (p != null) registrar(irAInicio ? "fin" : "cerrado", p < 0 ? 0 : p + 1);
     clearTimeout(timer.current);
     setPaso(null);
     setBlanco(null);
     menu({ restaurar: true });
     try { localStorage.setItem(CLAVE_LOCAL, new Date().toISOString()); } catch { /* sin almacenamiento */ }
-    fetch("/api/panel/recorrido", { method: "POST", keepalive: true }).catch(() => {});
     if (irAInicio && pathname !== basePath) router.push(basePath);
   }, [pathname, basePath, router]);
 
@@ -214,7 +219,7 @@ export default function Recorrido({ basePath = "/panel" }: { basePath?: string }
   });
 
   if (paso == null) return null;
-  const siguiente = () => { dirRef.current = 1; ir(paso + 1); };
+  const siguiente = () => { if (paso === -1) registrar("inicio"); dirRef.current = 1; ir(paso + 1); };
   const atras = () => { dirRef.current = -1; ir(paso - 1); };
   const cerrarX = <button type="button" className="qt-fx" onClick={() => terminar(false)} aria-label="Cerrar recorrido"><X /></button>;
 
@@ -442,14 +447,14 @@ const CSS = `
 .qt-lc img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
 .qt-lc em{width:100%;height:100%;border-radius:50%;background:linear-gradient(145deg,#FFC94D,#FEAC01);display:grid;place-items:center;color:#fff;font-style:normal;font-weight:800;font-size:22px}
 .qt-lc b{font-size:12.5px;font-weight:700;color:#fff;background:rgba(0,0,0,.35);padding:3px 10px;border-radius:99px;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
-.qt-tt{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:34px 24px 20px;background:linear-gradient(180deg,transparent,rgba(30,22,12,.85));color:#fff}
+.qt-tt{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:34px 24px 20px;background:linear-gradient(180deg,transparent,rgba(30,22,12,.85));color:#fff;text-align:center}
 .qt-ey{display:inline-flex;align-items:center;gap:7px;margin-bottom:9px;padding:3px 12px 3px 3px;border-radius:99px;background:rgba(254,172,1,.16);box-shadow:inset 0 0 0 1px rgba(254,172,1,.55),0 0 20px rgba(254,172,1,.22);backdrop-filter:blur(6px);font-size:14px;font-weight:800;color:#FFD27A;letter-spacing:-.01em}
 .qt-ey i{width:22px;height:22px;border-radius:50%;background:#fff;display:grid;place-items:center}.qt-ey img{width:16px;height:16px;border-radius:50%}
 .qt-tt b{display:block;font-size:25px;font-weight:800;letter-spacing:-.03em;line-height:1.12}
 .qt-ib{padding:18px 24px 22px}
 .qt-pts{list-style:none;margin:0 0 18px;padding:0;display:flex;flex-direction:column;gap:11px}
-.qt-pts li{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--ink2);line-height:1.35}.qt-pts li b{display:block;color:var(--ink);font-size:14.5px}
-.qt-pts li>span{width:36px;height:36px;border-radius:11px;background:#FFF1D1;color:#C98500;display:grid;place-items:center;flex:none}.qt-pts svg{width:18px;height:18px}
+.qt-pts li{display:flex;align-items:center;gap:13px;font-size:15.5px;color:var(--ink2);line-height:1.35}.qt-pts li b{display:block;color:var(--ink);font-size:16.5px}
+.qt-pts li>span{width:40px;height:40px;border-radius:12px;background:#FFF1D1;color:#C98500;display:grid;place-items:center;flex:none}.qt-pts svg{width:20px;height:20px}
 .qt-card.big.intro .qt-b{display:flex;gap:10px;margin:0}
 .qt-card.big.intro .qt-b .q-btn{flex:1;justify-content:center;padding:13px 12px;font-size:15px;border-radius:14px;white-space:nowrap}
 .qt-card.big.intro .q-ghost{background:#fff!important;box-shadow:inset 0 0 0 1px var(--pline);color:var(--ink2)!important}

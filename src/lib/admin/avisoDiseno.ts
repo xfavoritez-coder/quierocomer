@@ -112,3 +112,29 @@ export async function marcarRecorrido(p: PersonaAviso): Promise<boolean> {
     return false;
   }
 }
+
+// ── Seguimiento del recorrido para admin (ficha del cliente › Actividad) ──
+// Se guarda en PlatformSetting (clave `recorrido:o:<ownerId>` o `recorrido:m:<teamMemberId>`, valor JSON)
+// para no depender de la columna `tourSeenAt` (no existe en producción) ni tocar el esquema.
+export type EventoRecorrido = "inicio" | "fin" | "cerrado";
+export interface SeguimientoRecorrido { iniciadoEn?: string; terminadoEn?: string; cerradoEn?: string; pasoCerrado?: number; veces?: number }
+
+export const claveRecorrido = (tipo: "owner" | "member", id: string) => `recorrido:${tipo === "owner" ? "o" : "m"}:${id}`;
+
+export async function registrarRecorrido(p: PersonaAviso, evento: EventoRecorrido, paso?: number): Promise<boolean> {
+  try {
+    const key = claveRecorrido(p.tipo, p.id);
+    const fila = await prisma.platformSetting.findUnique({ where: { key } });
+    let v: SeguimientoRecorrido = {};
+    try { v = fila?.value ? JSON.parse(fila.value) : {}; } catch { v = {}; }
+    const ahora = new Date().toISOString();
+    if (evento === "inicio") { v.iniciadoEn = v.iniciadoEn || ahora; v.veces = (v.veces || 0) + 1; }
+    else if (evento === "fin") { v.terminadoEn = v.terminadoEn || ahora; }
+    else { v.cerradoEn = ahora; if (typeof paso === "number" && paso >= 0 && paso < 100) v.pasoCerrado = Math.floor(paso); }
+    const value = JSON.stringify(v);
+    await prisma.platformSetting.upsert({ where: { key }, create: { key, value }, update: { value } });
+    return true;
+  } catch {
+    return false;
+  }
+}
