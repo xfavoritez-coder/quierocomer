@@ -21,7 +21,16 @@ interface Entry {
   leadTimeline: { deliveredAt: string | null; emailOpenedAt: string | null; emailClickedAt: string | null; activatedAt: string | null } | null;
 }
 interface Stats { total: number; leads: number; enTrial: number; activos: number; dormidos: number; vencidos: number; tasaActivacion: number }
-interface Detail { recentActivity: { action: string; details?: any; createdAt: string }[]; emailsSent: { purpose: string; status: string; openedAt: string | null; clickedAt: string | null; createdAt: string }[]; leadEvents: any[] }
+interface PanelNuevo { nombre: string; rol: string; vioEn: string | null; recorrido: { iniciadoEn?: string; terminadoEn?: string; cerradoEn?: string; pasoCerrado?: number; veces?: number } | null }
+const ROL_TM: Record<string, string> = { Dueño: "Dueño", ADMIN: "Administrador", MANAGER: "Encargado", CASHIER: "Cajero", WAITER: "Garzón", KITCHEN: "Cocina", VIEWER: "Equipo" };
+function estadoRecorrido(r: PanelNuevo["recorrido"]): { txt: string; tono: Tono } {
+  if (r?.terminadoEn) return { txt: `Terminó el recorrido · ${fechaHora(r.terminadoEn)}`, tono: "verde" };
+  if (r?.iniciadoEn) return { txt: `Lo empezó ${fechaHora(r.iniciadoEn)}${r.pasoCerrado ? ` · lo cerró en el paso ${r.pasoCerrado}` : " · no lo terminó"}`, tono: "ambar" };
+  if (r?.cerradoEn) return { txt: `Lo saltó («Ahora no») · ${fechaHora(r.cerradoEn)}`, tono: "gris" };
+  return { txt: "No ha hecho el recorrido", tono: "gris" };
+}
+function fechaHora(iso: string) { return new Date(iso).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
+interface Detail { recentActivity: { action: string; details?: any; createdAt: string }[]; emailsSent: { purpose: string; status: string; openedAt: string | null; clickedAt: string | null; createdAt: string }[]; leadEvents: any[]; panelNuevo?: PanelNuevo[] }
 type Item = { id: string; name: string; price: number; categoryId?: string };
 interface SubInfo {
   restaurant: { subscriptionStatus: string; currentPeriodEnd: string | null; lastPaymentAt: string | null; trialEndsAt: string | null; billingExempt: boolean; billingCustomPrice: number | null; hasAutoRenewal: boolean; ordersThisMonth: number };
@@ -596,6 +605,14 @@ function Actividad({ e }: { e: Entry }) {
     if (m.openedAt) its.push({ t: m.openedAt, txt: "Abrió el correo", tono: "verde" });
     if (m.clickedAt) its.push({ t: m.clickedAt, txt: "Hizo clic en el correo", tono: "verde" });
   }
+  for (const pn of det.panelNuevo || []) {
+    const quien = (det.panelNuevo || []).length > 1 ? pn.nombre : undefined;
+    if (pn.vioEn) its.push({ t: pn.vioEn, txt: "Vio el panel nuevo", extra: quien, tono: "azul" });
+    const r = pn.recorrido;
+    if (r?.iniciadoEn) its.push({ t: r.iniciadoEn, txt: "Inició el recorrido", extra: quien, tono: "ambar" });
+    if (r?.terminadoEn) its.push({ t: r.terminadoEn, txt: "Terminó el recorrido", extra: quien, tono: "verde" });
+    else if (r?.cerradoEn) its.push({ t: r.cerradoEn, txt: r.pasoCerrado ? `Cerró el recorrido en el paso ${r.pasoCerrado}` : "Saltó el recorrido («Ahora no»)", extra: quien, tono: "gris" });
+  }
   its.push({ t: e.createdAt, txt: "Se registró", tono: "violeta" });
   its.sort((a, b) => new Date(b.t).getTime() - new Date(a.t).getTime());
 
@@ -610,6 +627,20 @@ function Actividad({ e }: { e: Entry }) {
 
   return (
     <div className="lc-tl">
+      {!!det.panelNuevo?.length && (
+        <div className="lc-pnv">
+          <h4>Panel nuevo</h4>
+          {det.panelNuevo.map((pn, i) => { const er = estadoRecorrido(pn.recorrido); return (
+            <div key={i} className="lc-pnv-r">
+              <div className="lc-pnv-q"><b>{pn.nombre}</b><small>{ROL_TM[pn.rol] || pn.rol}</small></div>
+              <div className="lc-pnv-e">
+                <span><i style={{ background: TONO[pn.vioEn ? "azul" : "gris"].dot }} />{pn.vioEn ? `Vio el panel nuevo · ${fechaHora(pn.vioEn)}` : "Aún no ve el panel nuevo"}</span>
+                <span><i style={{ background: TONO[er.tono].dot }} />{er.txt}</span>
+              </div>
+            </div>
+          ); })}
+        </div>
+      )}
       {dias.map((g) => (
         <div key={g.dia} className="lc-tl-d">
           <h4>{g.dia}</h4>
@@ -859,6 +890,10 @@ html.lc-sin-scroll{overflow:hidden}
 .lc-pagos li:last-child{border-bottom:0}
 .lc-pagos span{display:flex;flex-direction:column;color:var(--tx)}.lc-pagos small{font-size:12px;color:var(--mu)}.lc-pagos b{color:var(--tx)}
 .lc-tl{display:flex;flex-direction:column;gap:14px}
+.lc-pnv h4{margin:0 0 8px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}
+.lc-pnv-r{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}.lc-pnv-r+.lc-pnv-r{margin-top:8px}
+.lc-pnv-q{display:flex;align-items:baseline;gap:8px}.lc-pnv-q b{font-size:14px;color:var(--tx)}.lc-pnv-q small{font-size:12px;color:var(--mu)}
+.lc-pnv-e{display:flex;flex-direction:column;gap:5px}.lc-pnv-e span{display:flex;align-items:center;gap:9px;font-size:13.5px;color:var(--tx2)}.lc-pnv-e i{flex:none;width:9px;height:9px;border-radius:50%}
 .lc-tl-d h4{margin:0 0 8px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}
 .lc-tl-d ul{list-style:none;margin:0;padding:4px 14px;background:#fff;border:1px solid var(--ln);border-radius:14px}
 .lc-tl-d li{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid #F3F1ED}
@@ -886,16 +921,39 @@ html.lc-sin-scroll{overflow:hidden}
 .lc-err{color:#B42318;font-size:13px;margin:10px 0 0}
 @media(max-width:1000px){.lc-kpis{grid-template-columns:repeat(3,1fr)}.lc-th,.lc-row{grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) 110px}.lc-th span:nth-child(4),.lc-ult{display:none}}
 @media(max-width:640px){
-  .lc-head{flex-direction:column;gap:10px}.lc-head h1{font-size:22px}
-  .lc-kpis{grid-template-columns:repeat(2,1fr)}.lc-kpi b{font-size:22px}
-  .lc-kpi:last-child{grid-column:1/-1}
-  .lc-bar{flex-direction:column}.lc-q{flex:none}.lc-sel{width:100%}
+  .lc{padding:0 0 32px}
+  .lc-head{align-items:center;gap:10px;margin:2px 0 14px}.lc-head h1{font-size:22px;margin:0}.lc-head p{display:none}
+  .lc-head .lc-btn{height:34px;padding:0 11px;font-size:12.5px}
+  /* Indicadores: una fila deslizable y compacta en vez de 5 tarjetas grandes. */
+  .lc-kpis{display:flex;overflow-x:auto;gap:8px;margin:0 -16px 14px;padding:0 16px 2px;scrollbar-width:none}.lc-kpis::-webkit-scrollbar{display:none}
+  .lc-kpi{flex:none;min-width:118px;padding:10px 12px;border-radius:12px}
+  .lc-kpi b{font-size:20px}.lc-kpi-l{font-size:12px}.lc-kpi small{font-size:11px;white-space:nowrap}
+  .lc-bar{gap:8px}.lc-q{height:40px}.lc-q input{font-size:16px}
+  .lc-sel{flex:none;width:44px;height:40px;padding:0;color:transparent;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2357534E' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 6h18M6 12h12M10 18h4'/%3E%3C/svg%3E") center/18px no-repeat;-webkit-appearance:none;appearance:none}
+  .lc-sel option{color:#3F3B36}
+  .lc-chips{margin:0 -16px;padding:2px 16px 12px}
   .lc-th{display:none}
-  .lc-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who who" "st uso";row-gap:8px;padding:12px 14px}
-  .lc-who{grid-area:who}.lc-st{grid-area:st}.lc-c-uso{grid-area:uso;width:96px}
-  .lc-pn{width:100%}.lc-pn-top{padding:16px 16px 0}
+  .lc-list{border-radius:14px}
+  .lc-row{grid-template-columns:minmax(0,1fr) 86px;grid-template-areas:"who who" "st uso";gap:8px 12px;padding:12px 14px;min-height:0}
+  .lc-who{grid-area:who;gap:10px}.lc-st{grid-area:st;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 8px}.lc-c-uso{grid-area:uso;align-self:center}
+  .lc-who b{font-size:14.5px}.lc-who small{font-size:12px}
+  .lc-nmr .lc-mini{opacity:1}
+  /* Ficha del cliente: pantalla completa, acciones en una fila deslizable, pestañas fijas arriba. */
+  .lc-pn{width:100%}.lc-pn-top{padding:14px 16px 0}
+  .lc-x{top:10px;right:10px}
+  .lc-pn-id{gap:12px;padding-right:40px}.lc-pn-id h2{font-size:18px}.lc-pn-id p{font-size:12.5px}
+  .lc-pn-st{margin-top:10px;font-size:12.5px}
+  .lc-acts{flex-wrap:nowrap;overflow-x:auto;margin:12px -16px 2px;padding:0 16px 2px;scrollbar-width:none}.lc-acts::-webkit-scrollbar{display:none}
+  .lc-acts>*{flex:none;height:36px}
+  .lc-tabs{margin:6px -16px 0;padding:0 8px;overflow-x:auto;scrollbar-width:none}.lc-tabs button{flex:1;white-space:nowrap;padding:11px 8px 10px}
+  .lc-pn-body{padding:12px 12px calc(32px + env(safe-area-inset-bottom))}
+  .lc-card{padding:14px}
   .lc-nums{grid-template-columns:repeat(2,1fr)}
   .lc-checks,.lc-mods{grid-template-columns:1fr}
-  .lc-tabs{overflow-x:auto}
+  .lc-dsc-f{grid-template-columns:1fr}
+  .lc-kv>div{font-size:13.5px}.lc-cp{min-width:0}.lc-cp b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lc-total b{font-size:24px}
+  .lc-tl-d li{gap:10px}.lc-tl-d time{font-size:11.5px}
+  .lc-modal{padding:18px 16px;border-radius:16px}
 }
 `;

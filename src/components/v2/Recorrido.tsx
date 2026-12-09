@@ -319,7 +319,7 @@ function Red({ movil, logo, nombre }: { movil: boolean; logo: string | null; nom
         </span>
       ); })}
       <span className="qt-lc" style={{ top: `${(CY / H) * 100}%` }}>
-        <i>{logo ? <img src={logo} alt="" /> : <em>{iniciales(nombre)}</em>}</i><b>{nombre}</b>
+        <i title={nombre}>{logo ? <img src={logo} alt={nombre} /> : <em>{iniciales(nombre)}</em>}</i>
       </span>
     </div>
   );
