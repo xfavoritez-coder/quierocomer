@@ -9,6 +9,7 @@ import type { Prisma } from "@prisma/client";
 import { chileDayRangeUtc } from "@/lib/driver/serialize";
 import { usoTienda } from "@/lib/billing/order-limits";
 import { propinaRestable } from "@/lib/ventas/propina";
+import { pruebasDe, PCT_DESCUENTO } from "@/lib/pruebas";
 
 export type Nivel = "urgente" | "aviso" | "info";
 export type Aviso = {
@@ -152,6 +153,33 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
           href: "/panel/punto-de-venta", cta: "Revisar" });
       }
     }),
+
+    // ── Prueba gratis de un módulo (dueño, dic 2026): desde el día 5, con lo que logró en la prueba, para animarlo
+    // a activarlo antes de que se apague (con el descuento del primer mes).
+    safe((async () => {
+      const ps = (await pruebasDe([restaurantId]))[restaurantId] || {};
+      const NOM: Record<string, string> = { "tienda-online": "la tienda online", "punto-de-venta": "el punto de venta", inventario: "Inventario", finanzas: "Finanzas", "pedidos-whatsapp": "Pedidos Wsp", "recuperacion-de-clientes": "Recuperación de clientes" };
+      for (const [m, pr] of Object.entries(ps)) {
+        if (!pr || pr.estado !== "activa") continue;
+        const ini = new Date(pr.inicio), fin = new Date(pr.fin);
+        const dia5 = new Date(ini.getTime() + 4 * D);
+        if (ahora < dia5 || ahora >= fin) continue;
+        const quedan = Math.max(1, Math.ceil((fin.getTime() - ahora.getTime()) / D));
+        let logro = "";
+        if (m === "tienda-online" || m === "punto-de-venta") {
+          const os = await safe(prisma.posOrder.findMany({ where: { restaurantId, createdAt: { gte: ini }, posStatus: { not: "canceled" }, provider: m === "tienda-online" ? "ecommerce" : { notIn: ["ecommerce", "legacy"] } }, select: { totalAmount: true, tipAmount: true, paidAmount: true, rawPayload: true }, take: 5000 }), []);
+          const total = os.reduce((a, o) => a + Math.max(0, (o.totalAmount || 0) - propinaRestable(o)), 0);
+          if (os.length) logro = m === "tienda-online" ? `Ya recibiste ${uno(os.length, "pedido", "pedidos")} por ${fmt(total)} con tu tienda online.` : `Ya registraste ${uno(os.length, "venta", "ventas")} por ${fmt(total)} en el punto de venta.`;
+        } else if (m === "recuperacion-de-clientes") {
+          const n = await safe(prisma.recoveryEnrollment.count({ where: { restaurantId, convertedAt: { gte: ini } } }), 0);
+          if (n) logro = `Ya volvieron ${uno(n, "cliente", "clientes")} con el cupón de recuperación.`;
+        }
+        add({ id: `prueba5-${m}-${pr.inicio.slice(0, 10)}`, nivel: "aviso", icono: "🎁", at: dia5,
+          titulo: quedan === 1 ? `Mañana termina tu prueba de ${NOM[m] || m}` : `Te quedan ${quedan} días de prueba de ${NOM[m] || m}`,
+          cuerpo: `${logro ? logro + " " : ""}Actívalo antes del ${fechaCorta(fin)} con ${PCT_DESCUENTO}% de descuento el primer mes y sigue sin cortes.`,
+          href: "/panel", cta: `Activar con ${PCT_DESCUENTO}%`, soloDueno: true });
+      }
+    })(), undefined),
 
     // ── Clientes recuperados (volvieron con el cupón de recuperación).
     safe(prisma.recoveryEnrollment.findMany({ where: { restaurantId, convertedAt: { gte: new Date(ahora.getTime() - 35 * D) } }, select: { id: true, customerName: true, convertedAt: true, convertedOrderId: true, couponCode: true, contextJson: true }, orderBy: { convertedAt: "desc" }, take: 60 }), []).then(async (rs) => {
