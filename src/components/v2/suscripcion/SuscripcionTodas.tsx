@@ -6,7 +6,7 @@
 // queda guardada y la próxima vez aparece igual. Servidor: /api/billing/group-pay.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Lock, X, ShoppingCart, Tag } from "lucide-react";
+import { Check, Gift, Lock, X, ShoppingCart, Tag } from "lucide-react";
 import { iconoMod } from "./iconos";
 import { aplicarMulti, dctoMulti, TRAMOS_MULTI } from "@/lib/precios/catalogo";
 import type { PedidosCiclo } from "./VitrinaPlan";
@@ -121,33 +121,31 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
           const varias = filas.filter((f) => f.estado !== "EXEMPT").length > 1;
           const tramos = [[1, 1, 0], ...TRAMOS_MULTI] as [number, number | null, number][];
           const idx = Math.max(0, tramos.findIndex(([d, h]) => nT >= d && (h == null || nT <= h)));
-          const sig = tramos[idx + 1];
-          const faltan = sig ? sig[0] - nT : 0;
           const fuera = filas.filter((f) => !sel[f.id] && f.alDia);
           return <div className="st-hx">
             <div className="st-hx-top">
               <div className="st-hx-l">
                 <span className="st-hx-eb">{elegidas.length ? (elegidas.length === 1 ? "PAGAS 1 SUCURSAL" : `PAGAS ${elegidas.length} SUCURSALES JUNTAS`) : "ELIGE QUÉ SUCURSALES PAGAS"}</span>
-                {elegidas.length > 0 && <div className="st-hx-tot">{ahorro > 0 && <s>{fmt(subtotal)}</s>}<b>{fmt(total)}</b></div>}
                 <div className="st-hx-av">
                   <span className="st-hx-lg">{elegidas.slice(0, 5).map((f) => <Logo key={f.id} f={f} />)}{fuera.slice(0, 2).map((f) => <Logo key={f.id} f={f} tenue />)}</span>
                   <small>{elegidas.length ? `Cada una queda al día 30 días más${fuera.length ? ` · ${fuera.map((f) => (f.marca || f.nombre).split(" · ")[0]).join(", ")} ya al día` : ""}` : "Marca abajo las sucursales que pagas tú."}{conAuto > 0 ? ` · ${conAuto} con pago automático` : ""}</small>
                 </div>
               </div>
               {elegidas.length > 0 && <div className="st-hx-r">
+                {ahorro > 0 && <span className="st-hx-bd"><Gift />Descuento multisucursal <em>−{pct}%</em></span>}
+                <div className="st-hx-tot">{ahorro > 0 && <s>{fmt(subtotal)}</s>}<b>{fmt(total)}</b></div>
                 <Btn kind="pri" className="st-btn st-hx-btn" onClick={() => setConfirmar(true)}>Pagar {elegidas.length === 1 ? "1 sucursal" : `${elegidas.length} sucursales`} →</Btn>
                 <small className="st-seg"><Lock />IVA incluido · Webpay</small>
               </div>}
             </div>
             {varias && <div className="st-hx-tr" aria-label="Descuento multisucursal">
-              <div className="st-hx-trh"><span>Descuento multisucursal</span><span><b>{nT === 1 ? "1 sucursal" : `${nT} sucursales`}</b> {alDiaFuera ? "contando las al día" : "en este pago"}</span></div>
-              <div className="st-hx-ln" style={{ ["--n" as string]: tramos.length }}>
-                <i className="st-hx-fill" style={{ width: `${(idx / (tramos.length - 1)) * 100}%` }} />
-                {tramos.map(([d, h, p], k) => <span key={d} className={`st-hx-d${k < idx ? " ok" : k === idx ? " on" : ""}`} style={{ left: `${(k / (tramos.length - 1)) * 100}%` }}>
-                  <i /><b>{p ? `−${p}%` : "0%"}</b><small>{h == null ? `${d}+` : d === h ? d : `${d}–${h}`}</small>
-                </span>)}
+              <div className="st-hx-trh"><span>Mientras más sucursales al día, más descuento en cada una</span><b>Tienes {nT}</b></div>
+              <div className="st-hx-tc">
+                {tramos.map(([d, h, p], k) => <div key={d} className={k < idx ? "ok" : k === idx ? "on" : ""}>
+                  {k === idx && <i>TÚ ESTÁS AQUÍ</i>}
+                  <b>{p ? `−${p}%` : "0%"}</b><small>{h == null ? `${d} o más` : d === h ? (d === 1 ? "1 sucursal" : `${d} sucursales`) : `${d} a ${h}`}</small>
+                </div>)}
               </div>
-              {sig && faltan > 0 && <p className="st-hx-x">Con <b>{faltan === 1 ? "1 sucursal más" : `${faltan} sucursales más`}</b> pasas a −{sig[2]}% en todas.</p>}
             </div>}
           </div>;
         })()}
@@ -392,16 +390,18 @@ function Estilos() {
     .st-hx-av{display:flex;align-items:center;gap:14px;margin-top:14px;flex-wrap:wrap}.st-hx-av small{font-size:13px;color:#57534E}
     .st-hx-lg{display:flex}.st-hx-lg .st-lg{width:34px;height:34px;border-radius:50%;border:2.5px solid #FFF8E6;margin-right:-9px;background:#fff}.st-hx-lg .st-lg.tenue{opacity:.55}
     .st-hx-r{display:flex;flex-direction:column;align-items:flex-end;gap:8px}.st-hx-btn{padding:13px 22px!important;font-size:15px!important;border-radius:14px!important}
-    .st-hx-tr{margin-top:20px;background:#fff;border:1px solid #F3E3B8;border-radius:16px;padding:14px 18px 12px}
-    .st-hx-trh{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#57534E;margin-bottom:16px}.st-hx-trh b{color:#292524}
-    .st-hx-ln{position:relative;height:6px;background:#F1EEE7;border-radius:9px;margin:0 22px 54px}
-    .st-hx-fill{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:linear-gradient(90deg,#FFD166,#FEAC01)}
-    .st-hx-d{position:absolute;top:-7px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;width:64px}
-    .st-hx-d i{width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #E7E5E4;box-sizing:border-box}
-    .st-hx-d.ok i{background:#FEAC01;border-color:#FEAC01}.st-hx-d.on i{border:5px solid #FEAC01;box-shadow:0 0 0 5px rgba(254,172,1,.18)}
-    .st-hx-d b{font-size:13.5px;color:#57534E}.st-hx-d.on b{color:#B45309;font-weight:800}.st-hx-d small{font-size:11px;color:#A8A29E;margin-top:-3px}
-    .st-hx-x{margin:0;font-size:12.5px;color:#57534E}.st-hx-x b{color:#B45309}
-    @media(max-width:640px){.st-hx{padding:20px 16px 16px}.st-hx-tot b{font-size:34px}.st-hx-r{width:100%;align-items:stretch}.st-hx-r .st-seg{justify-content:center}.st-hx-ln{margin:0 18px 54px}}.st-row:first-child{border-top:0}
+    .st-hx-bd{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #F5D27A;color:#B45309;font-size:12.5px;font-weight:700;padding:5px 11px 5px 9px;border-radius:99px;box-shadow:0 1px 2px rgba(180,83,9,.08)}.st-hx-bd svg{width:15px;height:15px}
+    .st-hx-bd em{font-style:normal;background:#FEAC01;color:#fff;border-radius:99px;padding:1px 7px;font-size:11.5px}
+    .st-hx-r .st-hx-tot{margin:0}
+    .st-hx-tr{margin-top:20px;background:#fff;border:1px solid #F3E3B8;border-radius:16px;padding:14px 16px}
+    .st-hx-trh{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#57534E;margin-bottom:14px}.st-hx-trh b{color:#292524;white-space:nowrap}
+    .st-hx-tc{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+    .st-hx-tc div{position:relative;border:1.5px solid #EEEAE2;border-radius:12px;padding:10px 6px;text-align:center;background:#FCFBF8}
+    .st-hx-tc b{display:block;font-size:20px;font-weight:800;color:#A8A29E;letter-spacing:-.02em}.st-hx-tc small{font-size:12px;color:#78716C;white-space:nowrap}
+    .st-hx-tc .ok{background:#FFFAEC;border-color:#F8E3AE}.st-hx-tc .ok b{color:#D97706}
+    .st-hx-tc .on{background:#fff;border:2px solid #FEAC01;box-shadow:0 0 0 4px rgba(254,172,1,.14)}.st-hx-tc .on b{color:#B45309;font-size:22px}.st-hx-tc .on small{color:#292524;font-weight:700}
+    .st-hx-tc .on i{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#57534E;color:#fff;font-style:normal;font-size:10px;font-weight:700;letter-spacing:.03em;padding:2px 8px;border-radius:99px;white-space:nowrap}
+    @media(max-width:640px){.st-hx{padding:20px 16px 16px}.st-hx-tot b{font-size:34px}.st-hx-r{width:100%;align-items:stretch}.st-hx-r .st-seg{justify-content:center}.st-hx-r .st-hx-bd{align-self:flex-start}.st-hx-tc{grid-template-columns:repeat(2,1fr);row-gap:14px}.st-hx-tc b{font-size:18px}.st-hx-trh{font-size:12.5px}}.st-row:first-child{border-top:0}
     .st-ck,.q .st-ck{flex:none;box-sizing:border-box;width:22px;height:22px;border-radius:7px;border:2px solid #A8A29E!important;background:#fff!important;box-shadow:none!important;display:grid;place-items:center;padding:0;cursor:pointer;color:#fff;transition:border-color .12s,background .12s}.st-ck:hover:not(:disabled){border-color:#FEAC01!important}.st-ck.on,.q .st-ck.on{background:#FEAC01!important;border-color:#FEAC01!important}.st-ck svg{width:14px;height:14px;stroke-width:3}.st-ck:disabled,.q .st-ck:disabled{cursor:default;background:#F5F4F1!important;border-color:#D6D3CD!important}
     .st-nm b{display:block;font-size:14.5px}.st-nm small{display:block;color:var(--ink3);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .st-mo{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:96px}.st-mo small{display:block;font-weight:500;color:var(--ink3);font-size:12px}
