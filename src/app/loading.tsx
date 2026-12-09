@@ -81,7 +81,7 @@ function SkeletonSitio() {
 // Mientras se abre el panel con el diseño nuevo (cookie qc_ui=v2 o ?diseno=nuevo) nunca se ve este skeleton: va la
 // pantalla de carga de QuieroComer (dueño, dic 2026: «siempre el loading de QuieroComer»). El script marca
 // <html class="qc-v2"> antes de pintar, igual que (panel)/layout. El resto del sitio sigue con el skeleton.
-const MARCA_V2 = `try{var d=new URLSearchParams(location.search).get('diseno');if(/^\\/panel(\\/|$)/.test(location.pathname)&&(d?d==='nuevo':/(?:^|;\\s*)qc_ui=v2/.test(document.cookie)))document.documentElement.classList.add('qc-v2')}catch(e){}`;
+const MARCA_V2 = `try{var d=new URLSearchParams(location.search).get('diseno');if(/^\\/panel(\\/|$)/.test(location.pathname)&&(d?d==='nuevo':!/(?:^|;\\s*)qc_ui=old/.test(document.cookie)))document.documentElement.classList.add('qc-v2')}catch(e){}`;
 
 export default function RootLoading() {
   return (

@@ -84,6 +84,15 @@ export async function proxy(req: NextRequest) {
     return res;
   }
   if (req.nextUrl.pathname.startsWith("/api/")) return NextResponse.next();
+  // Lanzamiento (dueño, dic 2026): el login antiguo ya no se usa. /panel/login va a /entrar (con ?next) y
+  // «Olvidé mi contraseña» a la vista de recuperar de /entrar.
+  if (req.nextUrl.pathname === "/panel/login" || req.nextUrl.pathname === "/panel/forgot-password") {
+    const u = req.nextUrl.clone(); const next = req.nextUrl.searchParams.get("next");
+    u.pathname = "/entrar"; u.search = "";
+    if (req.nextUrl.pathname === "/panel/forgot-password") u.searchParams.set("vista", "recuperar");
+    else if (next && next.startsWith("/")) u.searchParams.set("next", next);
+    return NextResponse.redirect(u);
+  }
   // «Entrar» con la sesión ya iniciada (y verificada arriba): directo al panel, sin volver a pedir la clave.
   // No aplica a la cuenta demo ni a la vista de recuperar contraseña.
   if (req.nextUrl.pathname === "/entrar" && req.cookies.get("panel_token")?.value && !req.cookies.get("panel_demo")?.value && !req.cookies.get("panel_demo_slug")?.value && !req.nextUrl.searchParams.has("vista")) {

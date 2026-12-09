@@ -18,7 +18,7 @@ import { prisma } from "@/lib/prisma";
  * Mientras sea null (aún no hay fecha), el criterio es «cuenta creada hace más de 1 día»,
  * así una cuenta recién registrada no lo ve.
  */
-export const LANZAMIENTO_DISENO: string | null = null;
+export const LANZAMIENTO_DISENO: string | null = "2026-12-09T01:45:00Z"; // lanzamiento a todos (dueño, 9 dic 2026)
 const MARGEN_CUENTA_NUEVA_MS = 24 * 60 * 60 * 1000;
 
 /** ¿La cuenta ya existía antes del diseño nuevo? (criterio de «cliente actual»). */
@@ -71,19 +71,22 @@ export async function leerVisto(p: PersonaAviso): Promise<{ visto: boolean; enBa
     const filas = p.tipo === "owner"
       ? await prisma.$queryRaw<{ seenRedesignAt: Date | null }[]>`SELECT "seenRedesignAt" FROM "RestaurantOwner" WHERE "id" = ${p.id}`
       : await prisma.$queryRaw<{ seenRedesignAt: Date | null }[]>`SELECT "seenRedesignAt" FROM "TeamMember" WHERE "id" = ANY(${p.ids})`;
-    return { visto: filas.some((f) => f.seenRedesignAt != null), enBase: true };
+    // Lo que se marcó ANTES del lanzamiento (pruebas) no cuenta: a todos les sale una vez desde el lanzamiento.
+    const desde = LANZAMIENTO_DISENO ? new Date(LANZAMIENTO_DISENO).getTime() : 0;
+    return { visto: filas.some((f) => f.seenRedesignAt != null && new Date(f.seenRedesignAt).getTime() >= desde), enBase: true };
   } catch {
     return { visto: false, enBase: false };
   }
 }
 
-/** Marca que ya lo vio (no pisa la primera fecha). Devuelve false si no se pudo guardar en la base. */
+const LANZ = () => new Date(LANZAMIENTO_DISENO || 0);
+/** Marca que ya lo vio (no pisa la primera fecha después del lanzamiento). Devuelve false si no se pudo guardar en la base. */
 export async function marcarVisto(p: PersonaAviso): Promise<boolean> {
   try {
     if (p.tipo === "owner") {
-      await prisma.$executeRaw`UPDATE "RestaurantOwner" SET "seenRedesignAt" = NOW() WHERE "id" = ${p.id} AND "seenRedesignAt" IS NULL`;
+      await prisma.$executeRaw`UPDATE "RestaurantOwner" SET "seenRedesignAt" = NOW() WHERE "id" = ${p.id} AND ("seenRedesignAt" IS NULL OR "seenRedesignAt" < ${LANZ()})`;
     } else {
-      await prisma.$executeRaw`UPDATE "TeamMember" SET "seenRedesignAt" = NOW() WHERE "id" = ANY(${p.ids}) AND "seenRedesignAt" IS NULL`;
+      await prisma.$executeRaw`UPDATE "TeamMember" SET "seenRedesignAt" = NOW() WHERE "id" = ANY(${p.ids}) AND ("seenRedesignAt" IS NULL OR "seenRedesignAt" < ${LANZ()})`;
     }
     return true;
   } catch {

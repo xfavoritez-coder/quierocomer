@@ -14,7 +14,7 @@ export default function PanelRootLayout({ children }: { children: React.ReactNod
       <script dangerouslySetInnerHTML={{ __html: `
         (function(){
           try{var d=(location.search.match(/[?&]diseno=(nuevo|anterior)/)||[])[1];
-          if(d?d==='nuevo':/(?:^|;\\s*)qc_ui=v2/.test(document.cookie))document.documentElement.classList.add('qc-v2');}catch(e){}
+          if(d?d==='nuevo':!/(?:^|;\\s*)qc_ui=old/.test(document.cookie))document.documentElement.classList.add('qc-v2');}catch(e){}
           var t=localStorage.getItem('qc_panel_theme');
           if(t==='dark'){document.currentScript.parentElement.classList.remove('theme-light');document.currentScript.parentElement.classList.add('theme-dark');}
         })();

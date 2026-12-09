@@ -1,21 +1,20 @@
 "use client";
-// Interruptor del diseño nuevo (decisión 004). Mientras se migra sección por
-// sección, el diseño nuevo se enciende por navegador con la cookie `qc_ui=v2`.
-// Para probarlo: abrir /panel?diseno=nuevo (y /panel?diseno=anterior para volver).
-// Por defecto TODOS siguen con el diseño actual: nada cambia en producción.
+// Interruptor del diseño nuevo (decisión 004). LANZAMIENTO (dueño, 9 dic 2026): el diseño nuevo es el de
+// todos por defecto. Solo ve el anterior quien lo elige con «Volver al diseño anterior» (cookie qc_ui=old).
+// Los valores viejos de la cookie (v1/v2 de las pruebas) ya no cuentan: todos parten en el nuevo.
+// Atajos: /panel?diseno=nuevo y /panel?diseno=anterior.
 import { useEffect, useState } from "react";
 
 export type UiVersion = "v1" | "v2";
 const COOKIE = "qc_ui";
 
 export function getUiVersion(): UiVersion {
-  if (typeof document === "undefined") return "v1";
-  const m = document.cookie.match(/(?:^|;\s*)qc_ui=(v1|v2)/);
-  return (m?.[1] as UiVersion) || "v1";
+  if (typeof document === "undefined") return "v2";
+  return /(?:^|;\s*)qc_ui=old(?:;|$)/.test(document.cookie) ? "v1" : "v2";
 }
 
 export function setUiVersion(v: UiVersion) {
-  document.cookie = `${COOKIE}=${v}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+  document.cookie = `${COOKIE}=${v === "v1" ? "old" : "v2"}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
   document.documentElement.classList.toggle("qc-v2", v === "v2"); // pantalla de carga (ver (panel)/layout.tsx)
 }
 

@@ -157,7 +157,7 @@ export function usePanelSession() {
       mustChangePassword: false,
       seenFeatures: [],
     };
-    window.location.href = "/panel/login";
+    window.location.href = "/entrar"; // login nuevo (lanzamiento, dic 2026)
   }, []);
 
   const clearMustChangePassword = useCallback(() => {

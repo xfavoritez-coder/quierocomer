@@ -560,6 +560,8 @@ export default function AdminLayoutOwner({ name, restaurants, selectedRestaurant
         >
           {name}
         </Link>
+        {/* Lanzamiento (dic 2026): quien volvió al diseño anterior puede regresar al nuevo. */}
+        <a href="/panel?diseno=nuevo" title="Ir al diseño nuevo" style={{ fontFamily: FB, fontSize: "0.7rem", fontWeight: 700, color: GOLD, textDecoration: "none", whiteSpace: "nowrap", flexShrink: 0 }}>Diseño nuevo</a>
         <button onClick={() => { onClose?.(); logout(); }} style={{ background: "none", border: "none", cursor: "pointer", padding: 4, flexShrink: 0 }}>
           <LogOut size={15} color="#ef4444" />
         </button>

@@ -15,7 +15,7 @@ import { Btn, V2Styles } from "@/components/v2/ui";
 import { abrirRecorrido } from "@/components/v2/Recorrido";
 import { ArrowRight, Check, Gift, LineChart, Monitor, Package, ShoppingBag, Smartphone, type LucideIcon } from "lucide-react";
 
-const CLAVE_LOCAL = "qc_aviso_diseno_visto"; // respaldo si la migración 08 no está corrida
+const CLAVE_LOCAL = "qc_aviso_diseno_visto_lanz"; // «_lanz»: lo marcado en las pruebas no cuenta // respaldo si la migración 08 no está corrida
 const leerLocal = (persona: string) => { try { return localStorage.getItem(`${CLAVE_LOCAL}:${persona}`) != null; } catch { return false; } };
 const guardarLocal = (persona: string) => { try { localStorage.setItem(`${CLAVE_LOCAL}:${persona}`, new Date().toISOString()); } catch { /* sin almacenamiento */ } };
 

@@ -1037,7 +1037,7 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
   }
 
   if (error) {
-    if (typeof window !== "undefined") window.location.href = "/panel/login";
+    if (typeof window !== "undefined") window.location.href = "/entrar";
     return null;
   }
 
