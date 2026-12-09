@@ -878,7 +878,7 @@ export default function EcommerceConfiguracionPage() {
           {ui === "v2" && tab === "pedidos" && (
             <div className="qcfg-at">
               <Atajo href="/panel/notificaciones" icon={Bell} t="Avisos de pedidos nuevos" s="En este dispositivo y por correo. En Configuración › Notificaciones." />
-              <Atajo href="/panel/ecommerce/encuesta" icon={Star} t="Encuesta de satisfacción" s={cfg.survey?.enabled ? "Activada. Se configura en Tienda online › Encuesta." : "Apagada. Se activa en Tienda online › Encuesta."} />
+              <Atajo href="/panel/ecommerce/encuesta" icon={Star} t="Encuesta de satisfacción" s={cfg.survey?.enabled ? "Activada. Se configura en Tienda online › Encuesta de satisfacción." : "Apagada. Se activa en Tienda online › Encuesta de satisfacción."} />
             </div>
           )}
           {ui === "v2" && tab === "web" && (
