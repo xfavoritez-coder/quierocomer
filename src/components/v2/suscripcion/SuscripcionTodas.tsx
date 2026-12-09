@@ -159,7 +159,8 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
                 <button type="button" className={`st-ck${on ? " on" : ""}`} disabled={!ok} onClick={() => marcar(f)} aria-label={`${on ? "No pagar" : "Pagar"} ${f.nombre}`} aria-pressed={on}>{on && <Check />}</button>
                 <Logo f={f} />
                 <span className="st-nm"><b>{f.nombre}{estado(f)}</b><small>{resumenPlan(c ? c.nombres : f.plan)}</small></span>
-                <span className="st-mo">{f.estado === "EXEMPT" ? "Sin costo" : on && pct > 0 && !f.precioEspecial && monto(f) > 0 ? <>{fmt(conDcto(f))}<s>{fmt(monto(f))}</s><small>/mes con IVA · −{pct}%</small></> : c ? <>{fmt(c.mensual)}{c.mensual !== f.mensual && f.mensual > 0 && <s>{fmt(f.mensual)}</s>}<small>/mes con IVA</small></> : f.mensual > 0 ? <>{fmt(f.mensual)}<small>/mes con IVA</small></> : "—"}</span>
+                <span className="st-mo">{/* Netos (+ IVA), igual que Mi suscripción de una sucursal; el IVA se suma en el modal de pago. */}
+                  {f.estado === "EXEMPT" ? "Sin costo" : on && pct > 0 && !f.precioEspecial && monto(f) > 0 ? <>{fmt(neto(conDcto(f)))}<s>{fmt(neto(monto(f)))}</s><small>/mes + IVA · −{pct}%</small></> : c ? <>{fmt(neto(c.mensual))}{c.mensual !== f.mensual && f.mensual > 0 && <s>{fmt(neto(f.mensual))}</s>}<small>/mes + IVA</small></> : f.mensual > 0 ? <>{fmt(neto(f.mensual))}<small>/mes + IVA</small></> : "—"}</span>
                 {c && <span className="st-cb"><ShoppingCart />{[...c.mas.map((x) => `+ ${x}`), ...c.menos.map((x) => `− ${x}`)].join(" · ") || "Plan cambiado"}<button type="button" className="st-lnk" onClick={() => { const n = { ...cambios }; delete n[f.id]; setCambios(n); setSel({ ...sel, [f.id]: pagable(f) && f.laPago }); }}>Quitar del carrito</button></span>}
                 <span className="st-ft">
                   {f.automatico && !c ? "✓ Pago automático activado. " : !ok ? "" : !on ? "No la incluyes en tu pago (por ejemplo, si la paga un socio). " : ""}
@@ -187,9 +188,9 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
           <div className="st-pm-cd"><small>Total a pagar hoy · IVA incluido</small><b>{fmt(total)}</b>
             {ahorro > 0 ? <span><Gift />−{pct}% multisucursal · antes {fmt(subtotal)}</span> : <span>Cada sucursal suma 30 días a su plan</span>}</div>
           {!!conCambios && <p className="st-sub">Los cambios de plan se activan apenas se confirme el pago.</p>}
-          <div className="st-pm-ls">{elegidas.map((f) => <div key={f.id}><span><b>{f.nombre}</b>{cambios[f.id] ? <small>Plan nuevo: {resumenPlan(cambios[f.id].nombres)}</small> : <EstadoPago f={f} />}</span><em>{fmt(Math.round(conDcto(f) / 1.19))}</em></div>)}</div>
+          <div className="st-pm-ls">{elegidas.map((f) => <div key={f.id}><span><b>{f.nombre}</b>{cambios[f.id] ? <small>Plan nuevo: {resumenPlan(cambios[f.id].nombres)}</small> : <EstadoPago f={f} />}</span><em>{fmt(neto(conDcto(f)))}</em></div>)}</div>
           {/* En Mi suscripción los precios van netos (dueño, dic 2026): aquí el neto, el IVA y el total que se cobra. */}
-          <div className="st-pm-iva"><div><span>Neto</span><b>{fmt(Math.round(total / 1.19))}</b></div><div><span>IVA (19%)</span><b>{fmt(total - Math.round(total / 1.19))}</b></div><div className="t"><span>Total con IVA</span><b>{fmt(total)}</b></div></div>
+          <div className="st-pm-iva"><div><span>Neto</span><b>{fmt(neto(total))}</b></div><div><span>IVA (19%)</span><b>{fmt(total - neto(total))}</b></div><div className="t"><span>Total con IVA</span><b>{fmt(total)}</b></div></div>
           <Btn kind="pri" disabled={pagando} onClick={pagar} className="st-btn st-full">{pagando ? "Procesando…" : `Pagar ${fmt(total)} →`}</Btn>
           <Btn disabled={pagando} onClick={() => setConfirmar(false)} className="st-full">Volver</Btn>
           <p className="st-seg st-c"><Lock />IVA incluido · tus datos de tarjeta nunca pasan por QuieroComer</p>
@@ -229,6 +230,8 @@ function Logo({ f, tenue }: { f: Fila; tenue?: boolean }) {
  * Con un cambio de plan en el carrito sí se puede (se paga el mes con el plan nuevo).
  */
 function pagable(f: Fila, c?: Cambio) { return f.estado !== "EXEMPT" && (c ? c.mensual > 0 : f.mensual > 0 && !f.automatico); }
+/** Monto neto (sin IVA) de un monto con IVA. */
+const neto = (conIva: number) => Math.round(conIva / 1.19);
 const resumenPlan = (p: string[]) => (p.length ? p.slice(0, 3).join(" · ") + (p.length > 3 ? ` · +${p.length - 3}` : "") : "Sin plan");
 
 function etiqueta(e: string) {
@@ -355,7 +358,7 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
           </>}
         </div>
         <div className="se-f">
-          <span className="se-tot">{iguales ? <><small>Sin cambios</small><b>{fmt(f.mensual)}<span> /mes</span></b></> : <><small>Nuevo mensual{f.mensual > 0 ? <> · antes <s>{fmt(f.mensual)}</s></> : null}</small><b>{mensual == null ? "…" : fmt(mensual)}<span> /mes con IVA</span></b></>}</span>
+          <span className="se-tot">{iguales ? <><small>Sin cambios</small><b>{fmt(neto(f.mensual))}<span> /mes + IVA</span></b></> : <><small>Nuevo mensual{f.mensual > 0 ? <> · antes <s>{fmt(neto(f.mensual))}</s></> : null}</small><b>{mensual == null ? "…" : fmt(neto(mensual))}<span> /mes + IVA</span></b></>}</span>
           {msg && <span className="se-err">{msg}</span>}
           {puedeGuardar && <Btn disabled={guardando} onClick={guardarSinPagar}>{guardando ? "Guardando…" : "Guardar sin pagar"}</Btn>}
           <Btn kind="pri" disabled={guardando || (!iguales && mensual == null)} onClick={listo}>{iguales ? (cambio ? "Quitar del carrito" : "Listo") : cambio ? "Actualizar carrito" : "Agregar al carrito"}</Btn>
