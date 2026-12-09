@@ -196,7 +196,7 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
       if (r.monto > 0 && vh > r.monto) {
         add({ id: `maximo-${hoy}`, nivel: "info", icono: "🏆", at: ahora,
           titulo: "¡Hoy rompiste tu récord de ventas!",
-          cuerpo: `Llevas ${fmt(vh)}: más que cualquier otro día de tu historia (tu mejor día era el ${diaSemana(r.ymd)} ${fechaCorta(new Date(`${r.ymd}T15:00:00Z`))}, con ${fmt(r.monto)}).`,
+          cuerpo: `Hoy llevas ${fmt(vh)} vendidos y es tu mejor día de la historia. El récord anterior era el ${diaSemana(r.ymd)} ${fechaCorta(new Date(`${r.ymd}T15:00:00Z`))}, con ${fmt(r.monto)}.`,
           href: "/panel", cta: "Ver Inicio" });
       } else if (r.ymd === ayer && r.previo > 0) {
         add({ id: `maximo-${ayer}`, nivel: "info", icono: "🏆", at: a9(hoy),

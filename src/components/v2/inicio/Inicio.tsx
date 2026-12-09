@@ -784,7 +784,7 @@ export default function InicioV2() {
           {porSuc && rotas.length > 1
             // Varias (dueño, dic 2026): cada una con lo que lleva y su récord anterior.
             ? <ul className="q-rec-l">{rotas.map((x) => <li key={x.id}><b>{nombres[x.id] || "Sucursal"}</b> {fmt(x.ventas)} <em>· récord anterior {fmt(records[x.id]!.monto)}</em></li>)}</ul>
-            : <span>{porSuc ? `Lleva ${fmt(rotas[0].ventas)}, más que cualquier otro día de su historia. Su mejor día era el ${fechaR}, con ${fmt(r0.monto)}.` : `Llevas ${fmt(hoy.productSales)}, más que cualquier otro día de tu historia. Tu mejor día era el ${fechaR}, con ${fmt(r0.monto)}.`}</span>}
+            : <span>{porSuc ? `Hoy lleva ${fmt(rotas[0].ventas)} vendidos y es su mejor día de la historia. El récord anterior era el ${fechaR}, con ${fmt(r0.monto)}.` : `Hoy llevas ${fmt(hoy.productSales)} vendidos y es tu mejor día de la historia. El récord anterior era el ${fechaR}, con ${fmt(r0.monto)}.`}</span>}
         </div><button type="button" className="q-rec-x" aria-label="Cerrar" onClick={() => { try { localStorage.setItem(recK, "1"); } catch { /* sin almacenamiento */ } setRecCerrado(recK); }}>×</button><i className="q-rec-cf" aria-hidden /></div>;
       })()}
       <div className={cargando ? "q-dim" : undefined}>

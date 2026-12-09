@@ -590,6 +590,26 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     ...(mob ? {} : { loyalty: [`/fidelidad/${slugSel}`, "Ver tu tarjeta de Loyalty como la ve tu cliente (se abre en otra pestaña)"] as [string, string] }),
   } : {};
   // Logo del local en la pastilla del menú (celular); con «Todas» va el ícono de tienda.
+  // «Todas las sucursales» (dueño, dic 2026): si alguna de las sucursales vistas tiene el plan vencido (en holgura o
+  // pendiente), la cinta roja lo dice y lleva a Mi suscripción (en la vista de todas, donde se pagan juntas).
+  const cintaMulti = (() => {
+    if (vista.tipo === "una" || isDemo) return null;
+    const ahora = Date.now();
+    const mal = (rsVista as { name: string; branchName?: string | null; commune?: string | null; subscriptionStatus?: string; currentPeriodEnd?: string | null; billingExempt?: boolean; isDemo?: boolean }[])
+      .filter((r) => !r.billingExempt && !r.isDemo && ((r.subscriptionStatus === "ACTIVE" && !!r.currentPeriodEnd && +new Date(r.currentPeriodEnd) < ahora) || r.subscriptionStatus === "PAST_DUE" || r.subscriptionStatus === "UNPAID"));
+    if (!mal.length) return null;
+    const nom = (r: (typeof mal)[number]) => [r.name, r.branchName || r.commune].filter(Boolean).join(" · ");
+    const tit = mal.length === 1 ? `${nom(mal[0])} tiene el plan vencido` : `${mal.length} de tus sucursales tienen el plan vencido`;
+    return <div className="qc-cinta qc-cinta-dn" role="status">
+      <style>{`.qc-cinta{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center}
+.qc-cinta-dn{background:#B42318}.qc-cinta b{font-weight:700}.qc-cinta span{opacity:.92}
+.qc-cinta a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.qc-cinta svg{width:15px;height:15px;flex:none}
+@media(max-width:700px){.qc-cinta span{display:none}}`}</style>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></svg>
+      <b>{tit}</b><span>Págalas para que sus tiendas, cartas y pedidos sigan funcionando.</span><a href="/panel/suscripcion">Ir a Mi suscripción →</a>
+    </div>;
+  })();
   const logoMenu = vista.tipo !== "una" ? <Pila rs={rsVista} card={18} paso={4} badge={false} /> : <Logo r={selected} size={24} />;
   // ── Arrastrar para ordenar (tipo Notion) ────────────────────────────────────────────────────────────────
   // Computador: el agarre ⋮⋮ aparece a la izquierda al pasar el mouse. Celular: se mantiene apretado (~0,4 s).
@@ -891,7 +911,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   return (
     <>
     {/* La cinta va arriba de todo, sobre el menú lateral y el contenido (en el POS no: ocupa toda la pantalla). */}
-    {!enPos && aviso}
+    {!enPos && (cintaMulti ?? aviso)}
     <div className={`v2${enPos ? " v2-pos" : ""}${enPos && foco ? " v2-foco" : ""}`}>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" precedence="default" />
       {Side}
