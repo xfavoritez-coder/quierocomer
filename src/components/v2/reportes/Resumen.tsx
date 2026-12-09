@@ -135,22 +135,25 @@ function ideas(c: Ctx, data: Reporte): Idea[] {
 }
 
 // ── Resumen ──────────────────────────────────────────────────────────────────────────────────────────
-type Tiempo = { mostrar: boolean; pedidos?: number; promedio?: number | null; prometido?: number | null; pctATiempo?: number | null };
+type Tiempo = { mostrar: boolean; pedidos?: number; promedio?: number | null; prometido?: number | null; pctATiempo?: number | null; despacho?: { monto: number; pedidos: number } };
 
 /** Tiempo total de entrega: desde que entra el pedido de delivery hasta que se marca entregado. */
 function TiempoEntrega({ t, ir }: { t: Tiempo; ir: () => void }) {
   const p = t.pctATiempo;
   const color = p == null ? "#A8A29E" : p >= 80 ? "#0E9384" : p >= 60 ? "#D97706" : "#DC2626";
   const dif = t.promedio != null && t.prometido != null ? t.promedio - t.prometido : null;
+  const des = t.despacho; // lo que pagaron los clientes por el despacho en el período
   return (
     <div className="q-box rs-b rs-te">
-      <div className="rs-bt"><b><Bike />Tiempo de entrega</b><button className="rs-ver" onClick={ir}>Tiempos <ArrowRight /></button></div>
-      {!t.pedidos ? <p className="rs-vac">Sin repartos entregados en este período. Se mide desde que entra el pedido hasta que se marca entregado.</p> : (
+      <div className="rs-bt"><b><Bike />Delivery</b><button className="rs-ver" onClick={ir}>Tiempos <ArrowRight /></button></div>
+      {!t.pedidos ? <p className="rs-vac">Sin repartos entregados en este período. Se mide desde que entra el pedido hasta que se marca entregado.{des && des.monto > 0 ? <> Cobrado en despacho: <b>{fmt(des.monto)}</b> en {num(des.pedidos)} pedidos.</> : null}</p> : (
         <div className="rs-te-g">
           <div className="rs-te-big"><small>Promedio, de que entra a que se entrega</small><b>{t.promedio} <span>min</span></b>
             {dif != null && <em style={{ color: dif > 0 ? "#DC2626" : "#0E9384" }}>{dif > 0 ? `${dif} min sobre lo prometido` : dif < 0 ? `${-dif} min bajo lo prometido` : "justo lo prometido"}</em>}</div>
           <div><small>Prometido al cliente</small><b>{t.prometido != null ? `${t.prometido} min` : "—"}</b></div>
           <div><small>Deliveries medidos</small><b>{num(t.pedidos)}</b></div>
+          <div className="rs-te-des"><small>Cobrado en despacho</small><b>{fmt(des?.monto || 0)}</b>
+            {des && des.pedidos > 0 && <em>{num(des.pedidos)} pedidos · {fmt(Math.round(des.monto / des.pedidos))} c/u</em>}</div>
           <div className="rs-te-pct"><small>Llegaron a tiempo</small><b style={{ color }}>{p != null ? `${p}%` : "—"}</b>
             <span className="rs-te-bar"><i style={{ width: `${p ?? 0}%`, background: color }} /></span></div>
         </div>
@@ -366,7 +369,7 @@ function RsStyles() {
     .rs-lgh i{display:inline-block;width:16px;height:0;border-top:2.5px solid #F5A300}.rs-lgh i.b{border-top:2px dashed #A8A29E}
     .rs-sp{height:14px}
     .rs-te{margin-bottom:16px}.rs-te .rs-bt b{display:inline-flex;align-items:center;gap:7px}.rs-te .rs-bt b svg{width:17px;height:17px;color:#0E9384}
-    .rs-te-g{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.2fr;gap:0;margin-top:6px}
+    .rs-te-g{display:grid;grid-template-columns:1.3fr 1fr 1fr 1.1fr 1.1fr;gap:0;margin-top:6px}.rs-te-des em{display:block;font-style:normal;font-size:12px;color:var(--ink3)}
     .rs-te-g>div{padding:4px 18px;border-left:1px solid var(--line);min-width:0}.rs-te-g>div:first-child{border-left:0;padding-left:0}
     .rs-te-g small{display:block;font-size:12px;color:var(--ink3)}.rs-te-g b{display:block;font-size:22px;font-weight:700;color:#292524;margin:3px 0 2px}
     .rs-te-big b{font-size:30px;letter-spacing:-.02em}.rs-te-big b span{font-size:16px;font-weight:600;color:var(--ink3)}.rs-te-big em{font-style:normal;font-size:12.5px;font-weight:600}
@@ -424,7 +427,7 @@ function RsStyles() {
     .rs-ma{width:16px;height:16px;color:#D6D3CE;flex:none}.rs-mod:hover .rs-ma{color:#B45309}
     @media(max-width:760px){
       .rs-hero{padding:18px 16px 0}.rs-hh>div>b{font-size:32px}
-      .rs-te-g{grid-template-columns:1fr 1fr;gap:12px 0}.rs-te-g>div{padding:4px 14px}.rs-te-g>div:nth-child(odd){border-left:0;padding-left:0}.rs-te-big{grid-column:1/-1;border-left:0!important;padding-left:0!important}.rs-te-g>div:nth-child(2){border-left:0;padding-left:0}.rs-te-g>div:nth-child(3){border-left:1px solid var(--line);padding-left:14px}.rs-te-pct{grid-column:1/-1;border-left:0!important;padding-left:0!important}
+      .rs-te-g{grid-template-columns:1fr 1fr;gap:14px 0}.rs-te-g>div{padding:4px 14px}.rs-te-big{grid-column:1/-1;border-left:0!important;padding-left:0!important}.rs-te-g>div:nth-child(2),.rs-te-g>div:nth-child(4){border-left:0;padding-left:0}.rs-te-g>div:nth-child(3),.rs-te-g>div:nth-child(5){border-left:1px solid var(--line);padding-left:14px}
       .rs-k4{grid-template-columns:1fr 1fr;margin:0 -16px}.rs-k4>div{padding:12px 16px}.rs-k4>div:nth-child(3){border-left:0}.rs-k4>div:nth-child(n+3){border-top:1px solid var(--line)}
       .rs-ideas ul{grid-template-columns:1fr}
       .rs-g2{grid-template-columns:1fr}
