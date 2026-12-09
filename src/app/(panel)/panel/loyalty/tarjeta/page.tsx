@@ -2,14 +2,12 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
-import { CreditCard, Plus, Trash2, ChevronDown, ChevronRight, Link2, Copy, QrCode, Clock } from "lucide-react";
+import { CreditCard, Plus, Trash2, ChevronDown, ChevronRight, Link2, Copy, QrCode, ExternalLink, Printer, Gift, Palette, Check, Image as ImageIcon } from "lucide-react";
+import { V2Styles, Girando } from "@/components/v2/ui";
 import { toast } from "sonner";
 import SubirFoto from "@/components/SubirFoto";
 import ComoFuncionaLoyalty, { BotonComoFunciona } from "@/components/v2/loyalty/ComoFuncionaLoyalty";
 
-const F = "var(--font-display)";
-const FB = "var(--font-body)";
-const GOLD = "#F4A623";
 
 const STAMP_ICONS = [
   // Símbolos y varios
@@ -23,28 +21,6 @@ const STAMP_ICONS = [
   "🐷", "🐸", "🐵", "🐔", "🐧", "🦄", "🐢", "🐙", "🦋", "🐝",
   "🐬", "🐳", "🦈", "🦩",
 ];
-
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "10px 12px",
-  boxSizing: "border-box",
-  background: "var(--adm-card)",
-  border: "1px solid var(--adm-card-border)",
-  borderRadius: 8,
-  color: "var(--adm-text)",
-  fontFamily: FB,
-  fontSize: "0.88rem",
-  outline: "none",
-};
-
-const labelStyle: React.CSSProperties = {
-  display: "block",
-  fontFamily: F,
-  fontSize: "0.78rem",
-  fontWeight: 600,
-  color: "var(--adm-text2)",
-  marginBottom: 6,
-};
 
 interface RewardTier {
   stamp: number;
@@ -243,430 +219,95 @@ export default function LoyaltyCardPage() {
   };
 
 
+  const toggleActivo = async () => {
+    const newActive = !form.active;
+    update({ active: newActive });
+    if (!selectedRestaurantId) return;
+    try {
+      const res = await fetch("/api/loyalty/program", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId: selectedRestaurantId, ...form, active: newActive, showGiftBadge: true }),
+      });
+      if (!res.ok) throw new Error();
+      setSaved(true);
+    } catch {
+      update({ active: !newActive });
+      toast.error("Error al guardar");
+    }
+  };
+
+  const imprimirQr = () => {
+    const win = window.open("", "_blank");
+    if (!win) return;
+    win.document.write(`<!DOCTYPE html><html><head><title>QR Fidelización</title><style>body{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:sans-serif;gap:16px;padding:32px}img{width:260px;height:260px}p{font-size:14px;color:#555;margin:0}@media print{button{display:none}}</style></head><body><img src="${qrDataUrl}" /><p>${enrollUrl}</p><button onclick="window.print()">Imprimir</button></body></html>`);
+    win.document.close();
+  };
+
+  const fotoActual = form.bgImageUrl && (
+    <span className="ly-foto">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={form.bgImageUrl} alt="Fondo" />
+      <button type="button" onClick={() => update({ bgImageUrl: "" })} aria-label="Quitar imagen">×</button>
+    </span>
+  );
+
   return (
-    <div style={{ maxWidth: 820 }}>
-      <ComoFuncionaLoyalty open={como} onClose={() => setComo(false)} slug={restaurants.find((r) => r.id === selectedRestaurantId)?.slug}
+    <div className="q ly">
+      <V2Styles /><style>{LY_CSS}</style>
+      <ComoFuncionaLoyalty open={como} onClose={() => setComo(false)} slug={restaurant?.slug}
         meta={form.stampGoal} icono={form.stampIcon} premio={[...form.rewards].sort((x, y) => y.stamp - x.stamp)[0]?.reward || null}
-        nombre={restaurants.find((r) => r.id === selectedRestaurantId)?.name} />
-      {/* Header */}
-      <div style={{ marginBottom: 20 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "6px 12px", flexWrap: "wrap", margin: "0 0 4px" }}>
-          <h1 style={{ fontFamily: F, fontSize: "1.2rem", fontWeight: 700, color: "var(--adm-text)", margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
-            <CreditCard size={20} color="var(--adm-text3)" /> Configuración de Loyalty
-          </h1>
-          <BotonComoFunciona onClick={() => setComo(true)} />
-        </div>
-        <p style={{ fontFamily: FB, fontSize: "0.88rem", color: "var(--adm-text2)", margin: 0, lineHeight: 1.5 }}>
-          Configura la tarjeta de sellos que tus clientes guardarán en Apple Wallet y Google Wallet.
-        </p>
+        nombre={restaurant?.name} />
+
+      <div className="ly-hd">
+        <div className="ly-ttl"><h1>Configuración de Loyalty</h1><BotonComoFunciona onClick={() => setComo(true)} /></div>
+        <p className="q-lead">Configura la tarjeta de sellos que tus clientes guardan en Apple Wallet y Google Wallet.</p>
       </div>
 
       {loading || loadingProgram ? (
-        <p style={{ fontFamily: FB, color: "var(--adm-text3)", fontSize: "0.85rem" }}>Cargando configuración…</p>
+        <Girando texto="Cargando configuración…" />
       ) : (
-        <div style={{ display: "grid", gap: 28, gridTemplateColumns: "minmax(0,1fr) 320px" }} className="loyalty-grid">
-          {/* ── Formulario ── */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-            {/* Activar */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, padding: 14, background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12 }}>
-              <div>
-                <p style={{ fontFamily: F, fontSize: "0.9rem", fontWeight: 600, color: "var(--adm-text)", margin: 0 }}>Programa activo</p>
-                <p style={{ fontFamily: FB, fontSize: "0.78rem", color: "var(--adm-text3)", margin: "2px 0 0" }}>
-                  Cuando esté activo, tus clientes podrán inscribirse y recibir su tarjeta.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  const newActive = !form.active;
-                  update({ active: newActive });
-                  if (!selectedRestaurantId) return;
-                  try {
-                    const res = await fetch("/api/loyalty/program", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ restaurantId: selectedRestaurantId, ...form, active: newActive, showGiftBadge: true }),
-                    });
-                    if (!res.ok) throw new Error();
-                    setSaved(true);
-                  } catch {
-                    update({ active: !newActive });
-                    toast.error("Error al guardar");
-                  }
-                }}
-                aria-pressed={form.active}
-                style={{ position: "relative", height: 26, width: 46, flexShrink: 0, borderRadius: 999, border: "none", cursor: "pointer", background: form.active ? "#16a34a" : "var(--adm-card-border)", transition: "background 0.15s" }}
-              >
-                <span style={{ position: "absolute", top: 3, left: form.active ? 23 : 3, height: 20, width: 20, borderRadius: "50%", background: "#fff", transition: "left 0.15s" }} />
-              </button>
+        <div className="ly-g">
+          {/* ── Programa + link de inscripción ── */}
+          <section className="ly-c ly-o1">
+            <div className="ly-act">
+              <span className={`ly-dot${form.active ? " on" : ""}`} />
+              <span className="ly-act-t">
+                <b>{form.active ? "Programa activo" : "Programa pausado"}</b>
+                <small>{form.active ? "Tus clientes pueden inscribirse y sumar sellos." : "Actívalo para que tus clientes puedan inscribirse y recibir su tarjeta."}</small>
+              </span>
+              <button type="button" role="switch" aria-checked={form.active} aria-label="Programa activo" className={`q-swb${form.active ? " on" : ""}`} onClick={toggleActivo} />
             </div>
-
             {/* Link de inscripción + QR — solo restaurantes (STORE lo tiene en el dashboard) */}
             {!isStore && enrollUrl && (
-              <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 10, overflow: "hidden" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px" }}>
-                  <Link2 size={14} color="var(--adm-text3)" style={{ flexShrink: 0 }} />
-                  <input readOnly value={enrollUrl} onFocus={(e) => e.target.select()} style={{ ...inputStyle, flex: 1, padding: "6px 8px", fontSize: "0.78rem", border: "none", background: "transparent", color: "var(--adm-text2)", minWidth: 0 }} />
-                  <button type="button" onClick={() => { navigator.clipboard?.writeText(enrollUrl); toast.success("Link copiado"); }} title="Copiar link" style={{ flexShrink: 0, padding: "5px 10px", borderRadius: 6, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", cursor: "pointer", display: "flex", alignItems: "center", gap: 4, fontSize: "0.75rem", fontFamily: F, fontWeight: 600 }}>
-                    <Copy size={12} /> Copiar
-                  </button>
-                  <a href={enrollUrl} target="_blank" rel="noreferrer" style={{ flexShrink: 0, padding: "5px 10px", borderRadius: 6, border: `1px solid ${GOLD}40`, color: GOLD, fontSize: "0.75rem", fontFamily: F, fontWeight: 600, textDecoration: "none", whiteSpace: "nowrap" }}>
-                    Ver →
-                  </a>
+              <div className="ly-link">
+                <small>Link de inscripción</small>
+                <div className="ly-link-r">
+                  <Link2 />
+                  <code title={enrollUrl}>{enrollUrl.replace(/^https?:\/\//, "")}</code>
+                  <button type="button" onClick={() => { navigator.clipboard?.writeText(enrollUrl); toast.success("Link copiado"); }}><Copy />Copiar</button>
+                  <a href={enrollUrl} target="_blank" rel="noreferrer">Ver <ExternalLink /></a>
                 </div>
-                <div style={{ borderTop: "1px solid var(--adm-card-border)" }}>
-                  <button
-                    type="button"
-                    onClick={() => setShowQr((s) => !s)}
-                    style={{ width: "100%", padding: "8px 12px", background: "transparent", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, color: "var(--adm-text2)", fontFamily: F, fontSize: "0.75rem", fontWeight: 600 }}
-                  >
-                    <QrCode size={13} />
-                    {showQr ? "Ocultar QR de inscripción" : "Ver QR de inscripción"}
-                    {showQr ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                  </button>
-                  {showQr && qrDataUrl && (
-                    <div style={{ padding: "0 12px 14px", display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-                      <div style={{ background: "#fff", padding: 8, borderRadius: 10, border: "1px solid var(--adm-card-border)", flexShrink: 0 }}>
-                        <img src={qrDataUrl} alt="QR inscripción" width={110} height={110} style={{ display: "block" }} />
-                      </div>
-                      <div style={{ flex: 1, minWidth: 160 }}>
-                        <p style={{ fontFamily: FB, fontSize: "0.78rem", color: "var(--adm-text2)", margin: "0 0 10px", lineHeight: 1.5 }}>
-                          Imprime este QR y ponlo en tus mesas o mostrador. El cliente lo escanea y la tarjeta queda en su teléfono.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const win = window.open("", "_blank");
-                            if (!win) return;
-                            win.document.write(`<!DOCTYPE html><html><head><title>QR Fidelización</title><style>body{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:sans-serif;gap:16px;padding:32px}img{width:260px;height:260px}p{font-size:14px;color:#555;margin:0}@media print{button{display:none}}</style></head><body><img src="${qrDataUrl}" /><p>${enrollUrl}</p><button onclick="window.print()">Imprimir</button></body></html>`);
-                            win.document.close();
-                          }}
-                          style={{ padding: "7px 14px", borderRadius: 8, border: `1px solid ${GOLD}50`, background: `${GOLD}15`, color: GOLD, fontFamily: F, fontSize: "0.78rem", fontWeight: 700, cursor: "pointer" }}
-                        >
-                          🖨️ Imprimir QR
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Nombre */}
-            <div>
-              <label style={labelStyle}>Título de la tarjeta <span style={{ color: "var(--adm-text3)", fontWeight: 400 }}>(lo que ves en la vista previa y en el Wallet)</span></label>
-              <input type="text" value={form.name} maxLength={80} placeholder="Ej: Tarjeta VIP, Club de puntos, Mis recompensas…" onChange={(e) => update({ name: e.target.value })} style={inputStyle} />
-            </div>
-
-            {/* Texto hero */}
-            <div>
-              <label style={labelStyle}>Texto descriptivo <span style={{ color: "var(--adm-text3)", fontWeight: 400 }}>(se muestra en la página de inscripción)</span></label>
-              <textarea
-                value={form.heroText}
-                maxLength={300}
-                rows={3}
-                placeholder="Acumula sellos cada vez que compras y canjéalos por productos gratis. Tu tarjeta se guarda directamente en tu celular."
-                onChange={(e) => update({ heroText: e.target.value })}
-                style={{ ...inputStyle, resize: "none" }}
-              />
-            </div>
-
-            {/* Cantidad de sellos */}
-            <div>
-              <label style={labelStyle}>Cantidad de sellos de la tarjeta</label>
-              <input
-                type="number"
-                min={1}
-                max={50}
-                value={form.stampGoal}
-                onChange={(e) => update({ stampGoal: Math.max(1, Math.min(50, Number(e.target.value) || 1)) })}
-                style={{ ...inputStyle, width: 120 }}
-              />
-              <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "6px 0 0" }}>
-                Cuántos espacios de sello tiene la tarjeta (entre 1 y 50).
-              </p>
-            </div>
-
-            {/* Niveles de recompensa */}
-            <div>
-              <label style={labelStyle}>Recompensas por nivel</label>
-              <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "-2px 0 10px" }}>
-                Define qué gana el cliente al llegar a cierto número de sellos. Puedes poner varias (ej: sello 3 y sello {form.stampGoal}).
-              </p>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {form.rewards.map((tier, i) => (
-                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                      <span style={{ fontFamily: FB, fontSize: "0.78rem", color: "var(--adm-text3)" }}>Al sello</span>
-                      <select
-                        value={tier.stamp}
-                        onChange={(e) => updateTier(i, { stamp: Number(e.target.value) })}
-                        style={{ ...inputStyle, width: 64, padding: "8px 6px" }}
-                      >
-                        {Array.from({ length: form.stampGoal }, (_, k) => k + 1).map((n) => (
-                          <option key={n} value={n}>{n}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <input
-                      type="text"
-                      value={tier.reward}
-                      maxLength={120}
-                      placeholder="Ej: Un café gratis"
-                      onChange={(e) => updateTier(i, { reward: e.target.value })}
-                      style={{ ...inputStyle, flex: 1 }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeTier(i)}
-                      title="Quitar nivel"
-                      style={{ height: 38, width: 38, flexShrink: 0, borderRadius: 8, border: "1px solid rgba(239,68,68,0.25)", background: "rgba(239,68,68,0.06)", color: "#ef4444", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={addTier}
-                  style={{ display: "flex", alignItems: "center", gap: 6, alignSelf: "flex-start", padding: "8px 12px", borderRadius: 8, border: "1px dashed var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", fontFamily: F, fontSize: "0.78rem", fontWeight: 600, cursor: "pointer" }}
-                >
-                  <Plus size={14} /> Agregar recompensa
+                <button type="button" className="ly-qr-t" onClick={() => setShowQr((s) => !s)}>
+                  <QrCode />{showQr ? "Ocultar QR de inscripción" : "Ver QR de inscripción"}{showQr ? <ChevronDown /> : <ChevronRight />}
                 </button>
-              </div>
-            </div>
-
-            {/* Condiciones (pie de tarjeta) */}
-            <div>
-              <label style={labelStyle}>Condiciones <span style={{ color: "var(--adm-text3)", fontWeight: 400 }}>(se muestran al pie de la tarjeta)</span></label>
-              <textarea
-                value={form.description}
-                maxLength={300}
-                rows={2}
-                placeholder="Ej: Válido de lunes a viernes. No acumulable con otras promociones."
-                onChange={(e) => update({ description: e.target.value })}
-                style={{ ...inputStyle, resize: "none" }}
-              />
-            </div>
-
-            {/* Vencimiento de tarjeta */}
-            <div style={{ padding: "14px 16px", background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-                <Clock size={15} color="var(--adm-text3)" />
-                <label style={{ ...labelStyle, margin: 0 }}>Vencimiento de la tarjeta</label>
-              </div>
-              <p style={{ fontFamily: FB, fontSize: "0.75rem", color: "var(--adm-text3)", margin: "0 0 10px", lineHeight: 1.5 }}>
-                Si el cliente no usa la tarjeta durante este período, quedará expirada. Útil para mantener el programa activo.
-              </p>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                <select
-                  value={EXPIRY_OPTIONS.some(o => o.value === form.cardExpiryDays) ? (form.cardExpiryDays ?? "") : "custom"}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    if (v === "") { update({ cardExpiryDays: null }); setCustomExpiry(""); }
-                    else if (v === "custom") { setCustomExpiry(String(form.cardExpiryDays ?? "")); }
-                    else { update({ cardExpiryDays: Number(v) }); setCustomExpiry(""); }
-                  }}
-                  style={{ ...inputStyle, width: "auto", minWidth: 180 }}
-                >
-                  {EXPIRY_OPTIONS.map((o) => (
-                    <option key={o.value ?? "none"} value={o.value ?? ""}>{o.label}</option>
-                  ))}
-                  <option value="custom">Personalizado…</option>
-                </select>
-                {(!EXPIRY_OPTIONS.some(o => o.value === form.cardExpiryDays) && form.cardExpiryDays !== null) && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <input
-                      type="number"
-                      min={7}
-                      max={3650}
-                      value={customExpiry || form.cardExpiryDays || ""}
-                      onChange={(e) => {
-                        const n = Number(e.target.value);
-                        setCustomExpiry(e.target.value);
-                        if (n >= 7 && n <= 3650) update({ cardExpiryDays: n });
-                      }}
-                      style={{ ...inputStyle, width: 80 }}
-                    />
-                    <span style={{ fontFamily: FB, fontSize: "0.78rem", color: "var(--adm-text3)" }}>días</span>
+                {showQr && qrDataUrl && (
+                  <div className="ly-qr">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={qrDataUrl} alt="QR inscripción" />
+                    <div>
+                      <p>Imprime este QR y ponlo en tus mesas o mostrador. El cliente lo escanea y la tarjeta queda en su teléfono.</p>
+                      <button type="button" className="q-btn q-ghost" onClick={imprimirQr}><Printer />Imprimir QR</button>
+                    </div>
                   </div>
                 )}
               </div>
-            </div>
+            )}
+          </section>
 
-            {/* Icono del sello — colapsable */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setShowIcons((s) => !s)}
-                style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: 8, borderRadius: 10, cursor: "pointer", background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", color: "var(--adm-text2)", fontFamily: F, fontSize: "0.82rem", fontWeight: 600 }}
-              >
-                <span style={{ height: 38, width: 38, borderRadius: 8, flexShrink: 0, background: "var(--adm-hover)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: form.stampIcon === "logo" ? "0.58rem" : "1.2rem" }}>
-                  {form.stampIcon === "logo" && restaurant?.logoUrl
-                    ? <img src={restaurant.logoUrl} alt="" style={{ width: 24, height: 24, borderRadius: 5, objectFit: "cover" }} />
-                    : form.stampIcon}
-                </span>
-                <span style={{ flex: 1, textAlign: "left" }}>Icono del sello</span>
-                {showIcons ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-              </button>
-
-              {showIcons && (
-                <div style={{ marginTop: 8, padding: "12px", borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "var(--adm-card)" }}>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    {restaurant?.logoUrl && (
-                      <button
-                        type="button"
-                        onClick={() => update({ stampIcon: "logo" })}
-                        title="Usar el logo del restaurante"
-                        style={{
-                          height: 42, minWidth: 42, padding: "0 8px", borderRadius: 10, cursor: "pointer",
-                          display: "flex", alignItems: "center", gap: 6,
-                          background: form.stampIcon === "logo" ? "rgba(244,166,35,0.14)" : "var(--adm-hover)",
-                          border: `1.5px solid ${form.stampIcon === "logo" ? GOLD : "var(--adm-card-border)"}`,
-                        }}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={restaurant.logoUrl} alt="" style={{ width: 24, height: 24, borderRadius: 5, objectFit: "cover" }} />
-                        <span style={{ fontFamily: F, fontSize: "0.72rem", fontWeight: 600, color: "var(--adm-text2)" }}>Logo</span>
-                      </button>
-                    )}
-                    {STAMP_ICONS.map((icon) => {
-                      const active = form.stampIcon === icon;
-                      return (
-                        <button
-                          key={icon}
-                          type="button"
-                          onClick={() => update({ stampIcon: icon })}
-                          style={{
-                            height: 42, width: 42, borderRadius: 10, fontSize: "1.2rem", cursor: "pointer",
-                            background: active ? "rgba(244,166,35,0.14)" : "var(--adm-hover)",
-                            border: `1.5px solid ${active ? GOLD : "var(--adm-card-border)"}`,
-                          }}
-                        >
-                          {icon}
-                        </button>
-                      );
-                    })}
-                    <input
-                      type="text"
-                      value={form.stampIcon}
-                      onChange={(e) => update({ stampIcon: [...e.target.value.trim()][0] || "★" })}
-                      title="O escribe tu propio símbolo/emoji"
-                      style={{ ...inputStyle, width: 60, textAlign: "center", fontSize: "1.1rem" }}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-
-            {/* Color de la tarjeta en Wallet (Apple/Google Wallet — fondo sólido en el celular) */}
-            <div style={{ padding: "14px 16px", background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12 }}>
-              <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 4px" }}>Color de la tarjeta en el celular</p>
-              <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "0 0 12px", lineHeight: 1.45 }}>
-                Fondo sólido que se ve en Apple Wallet y Google Wallet. No afecta la página de inscripción.
-              </p>
-              <div style={{ display: "flex", gap: 28, flexWrap: "wrap" }}>
-                <div>
-                  <label style={labelStyle}>Color de fondo</label>
-                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                    <input type="color" value={form.cardColorHex} onChange={(e) => update({ cardColorHex: e.target.value })} style={{ height: 40, width: 56, padding: 2, cursor: "pointer", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "var(--adm-card)" }} />
-                    <span style={{ fontFamily: "monospace", fontSize: "0.82rem", color: "var(--adm-text2)" }}>{form.cardColorHex}</span>
-                  </div>
-                </div>
-                <div>
-                  <label style={labelStyle}>Color de los sellos</label>
-                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                    <input type="color" value={form.stampColorHex} onChange={(e) => update({ stampColorHex: e.target.value })} style={{ height: 40, width: 56, padding: 2, cursor: "pointer", borderRadius: 8, border: "1px solid var(--adm-card-border)", background: "var(--adm-card)" }} />
-                    <span style={{ fontFamily: "monospace", fontSize: "0.82rem", color: "var(--adm-text2)" }}>{form.stampColorHex}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Imagen de fondo */}
-            <div>
-              <label style={labelStyle}>Imagen de fondo</label>
-              {/* STORE: siempre puede subir foto */}
-              {isStore ? (
-                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  {form.bgImageUrl && (
-                    <div style={{ position: "relative", flexShrink: 0 }}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={form.bgImageUrl} alt="Fondo" style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 10, border: "1px solid var(--adm-card-border)", display: "block" }} />
-                      <button type="button" onClick={() => update({ bgImageUrl: "" })} style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: "50%", background: "#ef4444", border: "none", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700 }}>×</button>
-                    </div>
-                  )}
-                  <SubirFoto
-                    folder="loyalty-bg"
-                    label={form.bgImageUrl ? "Cambiar imagen" : "Subir imagen de fondo"}
-                    height="40px"
-                    onUpload={(url: string) => update({ bgImageUrl: url })}
-                  />
-                </div>
-              ) : dishPhotos.length === 0 ? (
-                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  {form.bgImageUrl && (
-                    <div style={{ position: "relative", flexShrink: 0 }}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={form.bgImageUrl} alt="Fondo" style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 10, border: "1px solid var(--adm-card-border)", display: "block" }} />
-                      <button type="button" onClick={() => update({ bgImageUrl: "" })} style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: "50%", background: "#ef4444", border: "none", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700 }}>×</button>
-                    </div>
-                  )}
-                  <SubirFoto
-                    folder="loyalty-bg"
-                    label={form.bgImageUrl ? "Cambiar imagen" : "Subir imagen de fondo"}
-                    height="40px"
-                    onUpload={(url: string) => update({ bgImageUrl: url })}
-                  />
-                </div>
-              ) : (
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => setShowPhotos((s) => !s)}
-                    style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: 8, borderRadius: 10, cursor: "pointer", background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", color: "var(--adm-text2)", fontFamily: F, fontSize: "0.82rem", fontWeight: 600 }}
-                  >
-                    <span style={{ height: 38, width: 38, borderRadius: 8, flexShrink: 0, background: form.bgImageUrl ? `center/cover url(${form.bgImageUrl})` : "var(--adm-hover)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.58rem", color: "var(--adm-text3)" }}>
-                      {!form.bgImageUrl && "Sin"}
-                    </span>
-                    <span style={{ flex: 1, textAlign: "left" }}>
-                      {form.bgImageUrl ? "Imagen seleccionada" : "Elegir una foto de fondo"}
-                    </span>
-                    <ChevronDown size={16} style={{ transform: showPhotos ? "rotate(180deg)" : "none", transition: "transform 0.15s" }} />
-                  </button>
-
-                  {showPhotos && (
-                    <div style={{ marginTop: 8, maxHeight: 220, overflowY: "auto", padding: 10, borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "var(--adm-card)", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(56px, 1fr))", gap: 8 }}>
-                      <button type="button" onClick={() => update({ bgImageUrl: "" })} title="Sin imagen de fondo" style={{ aspectRatio: "1", borderRadius: 8, cursor: "pointer", background: "var(--adm-hover)", border: `2px solid ${!form.bgImageUrl ? GOLD : "var(--adm-card-border)"}`, color: "var(--adm-text3)", fontFamily: F, fontSize: "0.6rem", fontWeight: 600 }}>
-                        Ninguna
-                      </button>
-                      {dishPhotos.map((ph) => {
-                        const active = form.bgImageUrl === ph.url;
-                        return (
-                          <button key={ph.url} type="button" onClick={() => update({ bgImageUrl: ph.url })} title={ph.name} style={{ aspectRatio: "1", borderRadius: 8, cursor: "pointer", padding: 0, overflow: "hidden", border: `2px solid ${active ? GOLD : "var(--adm-card-border)"}`, backgroundImage: `url(${ph.url})`, backgroundSize: "cover", backgroundPosition: "center" }} />
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Guardar */}
-            <div style={{ display: "flex", alignItems: "center", gap: 14, paddingTop: 4 }}>
-              <button type="button" onClick={handleSave} disabled={saving} style={{ padding: "10px 20px", borderRadius: 8, border: `1.5px solid ${GOLD}`, background: GOLD, color: "#1a1a1a", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: saving ? "default" : "pointer", opacity: saving ? 0.6 : 1 }}>
-                {saving ? "Guardando…" : "Guardar cambios"}
-              </button>
-              {saved && <span style={{ fontFamily: F, fontSize: "0.8rem", color: "#16a34a" }}>✓ Guardado</span>}
-              {saveError && <span style={{ fontFamily: F, fontSize: "0.8rem", color: "#ef4444" }}>{saveError}</span>}
-            </div>
-
-          </div>
-
-          {/* ── Vista previa ── */}
-          <div style={{ height: "fit-content" }}>
-            <p style={{ fontFamily: F, fontSize: "0.72rem", fontWeight: 600, color: "var(--adm-text3)", margin: "0 0 10px", textTransform: "uppercase", letterSpacing: "0.05em" }}>Vista previa</p>
+          {/* ── Vista previa (al lado en computador, arriba en celular) ── */}
+          <aside className="ly-prev ly-o2">
+            <div className="ly-eb">Vista previa</div>
             <CardPreview
               color={form.cardColorHex}
               stampColor={form.stampColorHex}
@@ -679,18 +320,262 @@ export default function LoyaltyCardPage() {
               rewards={form.rewards}
               description={form.description}
             />
-            <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "10px 0 0", lineHeight: 1.5 }}>
-              Así se verá aproximadamente en el teléfono del cliente. Ejemplo con algunos sellos.
-            </p>
+            <p className="q-note">Así se verá aproximadamente en el celular del cliente, con un sello de ejemplo.</p>
+          </aside>
+
+          {/* ── La tarjeta ── */}
+          <section className="ly-c ly-o3">
+            <header className="ly-sh"><span className="ly-si"><CreditCard /></span><div><h2>La tarjeta</h2><p>Lo que tu cliente ve en su Wallet y al inscribirse.</p></div></header>
+            <div className="q-f">
+              <label>Título de la tarjeta <small>· se ve en la tarjeta y en el Wallet</small></label>
+              <input type="text" value={form.name} maxLength={80} placeholder="Ej: Tarjeta VIP, Club de puntos, Mis recompensas…" onChange={(e) => update({ name: e.target.value })} />
+            </div>
+            <div className="q-f">
+              <label>Texto descriptivo <small>· se muestra en la página de inscripción</small></label>
+              <textarea value={form.heroText} maxLength={300} rows={3}
+                placeholder="Acumula sellos cada vez que compras y canjéalos por productos gratis. Tu tarjeta se guarda directamente en tu celular."
+                onChange={(e) => update({ heroText: e.target.value })} />
+            </div>
+            <div className="q-g2">
+              <div className="q-f">
+                <label>Cantidad de sellos</label>
+                <input type="number" min={1} max={50} value={form.stampGoal}
+                  onChange={(e) => update({ stampGoal: Math.max(1, Math.min(50, Number(e.target.value) || 1)) })} />
+                <small className="q-hint">Espacios de la tarjeta, entre 1 y 50.</small>
+              </div>
+              <div className="q-f">
+                <label>Vencimiento</label>
+                <div className="ly-venc">
+                  <select
+                    value={EXPIRY_OPTIONS.some(o => o.value === form.cardExpiryDays) ? (form.cardExpiryDays ?? "") : "custom"}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (v === "") { update({ cardExpiryDays: null }); setCustomExpiry(""); }
+                      else if (v === "custom") { setCustomExpiry(String(form.cardExpiryDays ?? "")); }
+                      else { update({ cardExpiryDays: Number(v) }); setCustomExpiry(""); }
+                    }}
+                  >
+                    {EXPIRY_OPTIONS.map((o) => (
+                      <option key={o.value ?? "none"} value={o.value ?? ""}>{o.label}</option>
+                    ))}
+                    <option value="custom">Personalizado…</option>
+                  </select>
+                  {(!EXPIRY_OPTIONS.some(o => o.value === form.cardExpiryDays) && form.cardExpiryDays !== null) && (
+                    <span className="ly-dias">
+                      <input type="number" min={7} max={3650} value={customExpiry || form.cardExpiryDays || ""}
+                        onChange={(e) => {
+                          const n = Number(e.target.value);
+                          setCustomExpiry(e.target.value);
+                          if (n >= 7 && n <= 3650) update({ cardExpiryDays: n });
+                        }} />
+                      días
+                    </span>
+                  )}
+                </div>
+                <small className="q-hint">Si no la usa en ese tiempo, la tarjeta expira.</small>
+              </div>
+            </div>
+          </section>
+
+          {/* ── Recompensas ── */}
+          <section className="ly-c ly-o4">
+            <header className="ly-sh"><span className="ly-si"><Gift /></span><div><h2>Recompensas</h2><p>Qué gana el cliente al llegar a cierto sello. Puedes poner varias (ej: sello 3 y sello {form.stampGoal}).</p></div></header>
+            <div className="ly-tiers">
+              {form.rewards.map((tier, i) => (
+                <div key={i} className="ly-tier">
+                  <label className="ly-tier-s">
+                    <span>Sello</span>
+                    <select value={tier.stamp} onChange={(e) => updateTier(i, { stamp: Number(e.target.value) })}>
+                      {Array.from({ length: form.stampGoal }, (_, k) => k + 1).map((n) => (
+                        <option key={n} value={n}>{n}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <input type="text" value={tier.reward} maxLength={120} placeholder="Ej: Un café gratis"
+                    onChange={(e) => updateTier(i, { reward: e.target.value })} />
+                  <button type="button" className="ly-del" onClick={() => removeTier(i)} title="Quitar recompensa" aria-label="Quitar recompensa"><Trash2 /></button>
+                </div>
+              ))}
+              {form.rewards.length === 0 && <p className="ly-vacio">Aún no defines premios. Agrega al menos uno para que tus clientes sepan qué ganan.</p>}
+              <button type="button" className="ly-add" onClick={addTier}><Plus />Agregar recompensa</button>
+            </div>
+            <div className="q-f" style={{ marginTop: 16, marginBottom: 0 }}>
+              <label>Condiciones <small>· se muestran al pie de la tarjeta</small></label>
+              <textarea value={form.description} maxLength={300} rows={2}
+                placeholder="Ej: Válido de lunes a viernes. No acumulable con otras promociones."
+                onChange={(e) => update({ description: e.target.value })} />
+            </div>
+          </section>
+
+          {/* ── Diseño ── */}
+          <section className="ly-c ly-o5">
+            <header className="ly-sh"><span className="ly-si"><Palette /></span><div><h2>Diseño</h2><p>El sello, los colores y el fondo de la tarjeta en Apple Wallet y Google Wallet.</p></div></header>
+
+            <div className="q-f">
+              <label>Icono del sello</label>
+              <button type="button" className="ly-pick" onClick={() => setShowIcons((s) => !s)}>
+                <span className="ly-pick-i">
+                  {form.stampIcon === "logo" && restaurant?.logoUrl
+                    // eslint-disable-next-line @next/next/no-img-element
+                    ? <img src={restaurant.logoUrl} alt="" />
+                    : form.stampIcon}
+                </span>
+                <span className="ly-pick-t">{showIcons ? "Elige un icono" : "Cambiar icono"}</span>
+                {showIcons ? <ChevronDown /> : <ChevronRight />}
+              </button>
+              {showIcons && (
+                <div className="ly-icons">
+                  {restaurant?.logoUrl && (
+                    <button type="button" onClick={() => update({ stampIcon: "logo" })} title="Usar el logo del restaurante" className={`ly-logo${form.stampIcon === "logo" ? " on" : ""}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={restaurant.logoUrl} alt="" />Logo
+                    </button>
+                  )}
+                  {STAMP_ICONS.map((icon) => (
+                    <button key={icon} type="button" onClick={() => update({ stampIcon: icon })} className={form.stampIcon === icon ? "on" : ""}>{icon}</button>
+                  ))}
+                  <input type="text" value={form.stampIcon} title="O escribe tu propio símbolo/emoji"
+                    onChange={(e) => update({ stampIcon: [...e.target.value.trim()][0] || "★" })} />
+                </div>
+              )}
+            </div>
+
+            <div className="q-g2">
+              <div className="q-f">
+                <label>Color de fondo</label>
+                <span className="ly-color"><input type="color" value={form.cardColorHex} onChange={(e) => update({ cardColorHex: e.target.value })} /><code>{form.cardColorHex.toUpperCase()}</code></span>
+              </div>
+              <div className="q-f">
+                <label>Color de los sellos</label>
+                <span className="ly-color"><input type="color" value={form.stampColorHex} onChange={(e) => update({ stampColorHex: e.target.value })} /><code>{form.stampColorHex.toUpperCase()}</code></span>
+              </div>
+            </div>
+            <p className="q-note" style={{ margin: "-4px 0 14px" }}>Los colores son el fondo sólido de la tarjeta en el celular. No cambian la página de inscripción.</p>
+
+            <div className="q-f" style={{ marginBottom: 0 }}>
+              <label>Imagen de fondo <small>opcional</small></label>
+              {isStore || dishPhotos.length === 0 ? (
+                <div className="ly-up">
+                  {fotoActual}
+                  <SubirFoto
+                    folder="loyalty-bg"
+                    label={form.bgImageUrl ? "Cambiar imagen" : "Subir imagen de fondo"}
+                    height="40px"
+                    onUpload={(url: string) => update({ bgImageUrl: url })}
+                  />
+                </div>
+              ) : (
+                <>
+                  <button type="button" className="ly-pick" onClick={() => setShowPhotos((s) => !s)}>
+                    <span className="ly-pick-i" style={form.bgImageUrl ? { background: `center/cover url(${form.bgImageUrl})` } : undefined}>{!form.bgImageUrl && <ImageIcon />}</span>
+                    <span className="ly-pick-t">{form.bgImageUrl ? "Imagen seleccionada" : "Elegir una foto de tus platos"}</span>
+                    <ChevronDown style={{ transform: showPhotos ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
+                  </button>
+                  {showPhotos && (
+                    <div className="ly-fotos">
+                      <button type="button" onClick={() => update({ bgImageUrl: "" })} title="Sin imagen de fondo" className={`ly-nada${!form.bgImageUrl ? " on" : ""}`}>Ninguna</button>
+                      {dishPhotos.map((ph) => (
+                        <button key={ph.url} type="button" onClick={() => update({ bgImageUrl: ph.url })} title={ph.name}
+                          className={form.bgImageUrl === ph.url ? "on" : ""} style={{ backgroundImage: `url(${ph.url})` }} />
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </section>
+
+          {/* ── Guardar ── */}
+          <div className="ly-bar ly-o6">
+            <span className="ly-bar-m">
+              {saveError ? <em className="err">{saveError}</em> : saved ? <em className="ok"><Check />Guardado</em> : <em>Los cambios se envían a las tarjetas ya instaladas.</em>}
+            </span>
+            <button type="button" className="q-btn q-pri" onClick={handleSave} disabled={saving}>{saving ? "Guardando…" : "Guardar cambios"}</button>
           </div>
         </div>
       )}
-
-
-      <style>{`@media (max-width: 760px){ .loyalty-grid{ grid-template-columns: 1fr !important; } }`}</style>
     </div>
   );
 }
+
+const LY_CSS = `
+.ly{max-width:1080px}
+.ly-hd{margin-bottom:20px}
+.ly .lc-como{border:1px solid #FDDD8C!important;background:#FFF6DD!important;padding:3px 11px 3px 8px!important;color:#8A5A00!important;font-size:13px}.ly .lc-como:hover{background:#FFECB3!important}
+.ly-ttl{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-bottom:4px}.ly-ttl h1{margin:0!important}
+.ly-g{display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-areas:"a p" "b p" "c p" "d p" "e p";column-gap:22px;row-gap:14px;align-items:start}
+.ly-o1{grid-area:a}.ly-o2{grid-area:p}.ly-o3{grid-area:b}.ly-o4{grid-area:c}.ly-o5{grid-area:d}.ly-o6{grid-area:e}
+.ly-c{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.ly-sh{display:flex;gap:12px;align-items:flex-start;margin-bottom:16px}
+.ly-si{width:36px;height:36px;border-radius:11px;background:var(--amber-tint2);color:#C98500;display:grid;place-items:center;flex:none}.ly-si svg{width:18px;height:18px}
+.ly-sh h2{margin:1px 0 2px;font-size:16px;font-weight:700;letter-spacing:-.01em}.ly-sh p{margin:0;font-size:13px;color:var(--ink3);line-height:1.45}
+.ly-c .q-f select,.ly-c .q-f textarea{resize:none}
+.ly-act{display:flex;align-items:center;gap:12px}
+.ly-dot{width:10px;height:10px;border-radius:50%;background:#D6D3CD;flex:none;box-shadow:0 0 0 4px #F3F1EC}.ly-dot.on{background:#16A34A;box-shadow:0 0 0 4px #DCFCE7}
+.ly-act-t{flex:1;min-width:0}.ly-act-t b{display:block;font-weight:700;font-size:15px}.ly-act-t small{display:block;color:var(--ink3);font-size:12.5px;margin-top:2px;line-height:1.45}
+.ly-link{margin-top:16px;padding-top:14px;border-top:1px solid #F3F1EC}
+.ly-link>small{display:block;font-size:12px;font-weight:600;color:var(--ink3);margin-bottom:7px}
+.ly-link-r{display:flex;align-items:center;gap:8px;background:#FAF9F7;border:1px solid var(--line);border-radius:11px;padding:6px 6px 6px 11px}
+.ly-link-r>svg{width:15px;height:15px;color:var(--mute);flex:none}
+.ly-link-r code{flex:1;min-width:0;font:500 13px var(--mono);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ly-link-r button,.ly-link-r a{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:13px!important;font-weight:600!important;padding:6px 10px!important;border-radius:8px;background:#fff!important;box-shadow:inset 0 0 0 1px var(--pline);color:var(--ink2)!important;text-decoration:none;white-space:nowrap}
+.ly-link-r a{color:var(--amber-ink)!important}.ly-link-r svg{width:13px;height:13px}
+.ly-qr-t{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:13px!important;font-weight:600!important;color:var(--ink2)!important}.ly-qr-t svg{width:15px;height:15px}
+.ly-qr{display:flex;gap:16px;align-items:center;margin-top:12px;padding:14px;border-radius:12px;background:#FFF8E8;border:1px solid #FDE7A8}
+.ly-qr img{width:108px;height:108px;border-radius:10px;background:#fff;padding:6px;flex:none}
+.ly-qr p{margin:0 0 10px;font-size:13px;color:var(--ink2);line-height:1.45}
+.ly-prev{position:sticky;top:16px}
+.ly-eb{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:2px 0 10px}
+.ly-venc{display:flex;gap:8px;align-items:center}.ly-venc select{flex:1;min-width:0}
+.ly-dias{display:flex;align-items:center;gap:6px;color:var(--ink3);font-size:13px}.ly-dias input{width:80px!important}
+.ly-tiers{display:flex;flex-direction:column;gap:8px}
+.ly-tier{display:flex;align-items:center;gap:8px}
+.ly-tier-s{display:flex;align-items:center;flex:none;border:1px solid var(--pline);border-radius:10px;background:#FFF8E8;padding-left:10px;overflow:hidden}
+.ly-tier-s span{font-size:12.5px;font-weight:600;color:var(--amber-ink)}
+.ly-tier-s select{border:0;background:transparent;font:inherit;font-weight:700;font-size:14.5px;padding:10px 6px;color:var(--ink);outline:none}
+.ly-tier>input{flex:1;min-width:0;font:inherit;font-size:14.5px;padding:10px 12px;border:1px solid var(--pline);border-radius:10px;background:#fff;color:var(--ink);outline:none}
+.ly-tier>input:focus{border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-tint2)}
+.ly-del{width:40px;height:40px;flex:none;border-radius:10px;display:grid;place-items:center;color:var(--mute)!important}.ly-del:hover{background:#FEF2F2!important;color:#B91C1C!important}.ly-del svg{width:16px;height:16px}
+.ly-vacio{margin:0;font-size:13px;color:var(--ink3);background:#FAF9F7;border-radius:10px;padding:10px 12px}
+.ly-add{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:9px 13px!important;border-radius:10px;box-shadow:inset 0 0 0 1px var(--pline);border:1px dashed transparent!important;color:var(--amber-ink)!important;font-weight:600!important;font-size:13.5px}.ly-add:hover{background:var(--amber-tint2)!important}.ly-add svg{width:15px;height:15px}
+.ly-pick{display:flex;align-items:center;gap:10px;width:100%;padding:6px 12px 6px 6px!important;border-radius:12px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff!important;text-align:left}
+.ly-pick:hover{background:#FCFBF9!important}.ly-pick>svg{width:16px;height:16px;color:var(--mute)}
+.ly-pick-i{width:40px;height:40px;border-radius:9px;background:#F5F4F1;display:grid;place-items:center;font-size:19px;flex:none;color:var(--mute)}.ly-pick-i img{width:26px;height:26px;border-radius:6px;object-fit:cover}.ly-pick-i svg{width:17px;height:17px}
+.ly-pick-t{flex:1;font-weight:600;color:var(--ink2)}
+.ly-icons{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding:10px;border-radius:12px;background:#FAF9F7;border:1px solid var(--line)}
+.ly-icons button{width:40px;height:40px;border-radius:10px;font-size:19px!important;background:#fff!important;box-shadow:inset 0 0 0 1px var(--line)}
+.ly-icons button.on{box-shadow:inset 0 0 0 2px var(--amber);background:var(--amber-tint2)!important}
+.ly-icons .ly-logo{width:auto;display:inline-flex;align-items:center;gap:6px;padding:0 10px 0 7px;font-size:12.5px!important;font-weight:600!important;color:var(--ink2)!important}.ly-logo img{width:24px;height:24px;border-radius:6px;object-fit:cover}
+.ly-icons input{width:56px!important;height:40px;text-align:center;font-size:18px!important;padding:0!important;border:1px solid var(--pline);border-radius:10px;background:#fff}
+.ly-color{display:flex;align-items:center;gap:10px;border:1px solid var(--pline);border-radius:10px;padding:5px 12px 5px 5px;background:#fff}
+.ly-color input{width:40px!important;height:32px;padding:0!important;border:0!important;border-radius:8px;background:none;cursor:pointer;box-shadow:none!important}
+.ly-color input::-webkit-color-swatch-wrapper{padding:0}.ly-color input::-webkit-color-swatch{border:1px solid rgba(0,0,0,.1);border-radius:7px}
+.ly-color code{font:500 13px var(--mono);color:var(--ink2)}
+.ly-up{display:flex;align-items:center;gap:12px}
+.ly-foto{position:relative;flex:none}.ly-foto img{width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
+.ly-foto button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#DC2626!important;color:#fff!important;font-size:13px;font-weight:700;line-height:1;display:grid;place-items:center}
+.ly-fotos{margin-top:8px;max-height:220px;overflow-y:auto;padding:10px;border-radius:12px;border:1px solid var(--line);background:#FAF9F7;display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px}
+.ly-fotos button{aspect-ratio:1;border-radius:9px;background-size:cover!important;background-position:center!important;box-shadow:inset 0 0 0 1px var(--line);background-color:#fff!important}
+.ly-fotos button.on{box-shadow:0 0 0 2px var(--amber)}
+.ly-nada{font-size:11px!important;font-weight:600!important;color:var(--ink3)!important}
+.ly-bar{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 10px 10px 16px;box-shadow:0 10px 30px -12px rgba(41,37,36,.25)}
+.ly-bar-m{flex:1;min-width:0;font-size:13px;color:var(--ink3)}.ly-bar-m em{font-style:normal;display:inline-flex;align-items:center;gap:5px}
+.ly-bar-m .ok{color:#15803D;font-weight:600}.ly-bar-m .err{color:#B91C1C;font-weight:600}.ly-bar-m svg{width:15px;height:15px}
+.ly-bar .q-pri{padding:11px 20px}
+@media(max-width:860px){
+ .ly-g{grid-template-columns:minmax(0,1fr);grid-template-areas:"a" "p" "b" "c" "d" "e"}
+ .ly-prev{position:static;width:100%;max-width:300px;justify-self:center}
+ .ly-c{padding:16px}
+}
+@media(max-width:700px){
+ .ly .q-g2{grid-template-columns:1fr 1fr}
+ .ly-link-r{flex-wrap:wrap;padding:8px}.ly-link-r code{flex-basis:calc(100% - 26px)}.ly-link-r button,.ly-link-r a{flex:1;justify-content:center}
+ .ly-qr{flex-direction:column;align-items:flex-start}
+ .ly-bar-m:has(em:not(.ok):not(.err)){display:none}.ly-bar{padding:8px}
+ .ly-bar .q-pri{flex:1;justify-content:center}
+}
+@media(max-width:420px){.ly .q-g2{grid-template-columns:1fr}}
+`;
 
 // Vista previa — muestra el fondo sólido del Wallet (Apple/Google), no la página de inscripción
 function CardPreview({ color, stampColor, bgImage, logoUrl, restaurantName, programName, stampGoal, stampIcon, rewards, description }: {

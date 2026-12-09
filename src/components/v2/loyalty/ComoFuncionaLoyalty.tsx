@@ -88,9 +88,9 @@ const BTN_CSS = `.lc-como{display:inline-flex;align-items:center;gap:5px;border:
 
 const CSS = `
 .lf-ov{position:fixed;inset:0;z-index:1000;background:rgba(41,37,36,.45);backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px;animation:lfF .18s ease}
-.lf-m{position:relative;width:min(860px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#fff;border-radius:24px;box-shadow:0 30px 80px rgba(41,37,36,.28);animation:lfU .26s cubic-bezier(.2,.9,.3,1.2);font-family:Inter,system-ui,sans-serif;color:#292524}
+.lf-m{position:relative;width:min(860px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#fff;border-radius:24px;box-shadow:0 30px 80px rgba(41,37,36,.28);animation:lfU .26s cubic-bezier(.2,.9,.3,1.2);font-family:Inter,system-ui,sans-serif;color:#292524}
 .lf-m *{font-family:inherit;box-sizing:border-box}
-@keyframes lfF{from{opacity:0}}@keyframes lfU{from{opacity:0;transform:translateY(14px) scale(.98)}}
+@keyframes lfF{from{opacity:0}}@keyframes lfS{from{transform:translateY(40px);opacity:.5}}@keyframes lfU{from{opacity:0;transform:translateY(14px) scale(.98)}}
 .lf-x{position:absolute;top:14px;right:14px;z-index:3;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.75);color:#57534E;font-size:22px;line-height:1;cursor:pointer;padding:0}
 .lf-x:hover{background:#fff}
 .lf-hero{position:relative;overflow:hidden;display:flex;align-items:center;gap:26px;padding:30px 32px 28px;background:linear-gradient(135deg,#FFE6A8 0%,#FEC94A 55%,#FEAC01 100%);color:#3B2A00}
@@ -130,6 +130,10 @@ const CSS = `
 .lf-ok{flex:none;border:0;background:#FEAC01;color:#fff;font:inherit;font-weight:700;font-size:14.5px;padding:11px 22px;border-radius:12px;cursor:pointer;box-shadow:0 6px 16px rgba(254,172,1,.35)}
 .lf-ok:hover{background:#F5A300}
 @media(max-width:720px){
+  /* Celular: hoja que sube desde abajo, alto según la pantalla visible (100dvh) para que no se corte arriba ni abajo. */
+  .lf-ov{place-items:end center;padding:12px 0 0}
+  .lf-m{width:100%;max-height:calc(100dvh - 12px);border-radius:22px 22px 0 0;animation:lfS .28s cubic-bezier(.2,.9,.3,1)}
+  .lf-x{position:sticky;top:10px;float:right;margin:10px 10px -44px 0;background:rgba(255,255,255,.85)}
   .lf-hero{flex-direction:column;align-items:flex-start;padding:26px 20px 24px}.lf-hero h2{font-size:22px;padding-right:30px}
   .lf-card{width:230px;align-self:center}
   .lf-pasos{grid-template-columns:1fr;gap:0;padding:20px 20px 4px}.lf-pasos::before{display:none}
@@ -137,6 +141,6 @@ const CSS = `
   .lf-pasos li:not(:last-child)::after{content:"";position:absolute;left:28px;top:64px;bottom:4px;border-left:2px dashed #EAD9B0}
   .lf-ic{grid-row:1/3;margin:0}.lf-pasos b{align-self:end}
   .lf-qr{margin:14px 20px 0;flex-direction:column;align-items:flex-start}
-  .lf-pie{flex-direction:column;align-items:stretch;padding:16px 20px 20px}
+  .lf-pie{flex-direction:column;align-items:stretch;padding:16px 20px calc(20px + env(safe-area-inset-bottom))}
 }
 `;
