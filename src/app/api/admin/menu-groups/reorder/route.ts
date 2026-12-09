@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth, requireRestaurantForOwner, authErrorResponse } from "@/lib/adminAuth";
+import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
 
 export async function PUT(req: NextRequest) {
   const authErr = checkAdminAuth(req);
@@ -20,6 +21,8 @@ export async function PUT(req: NextRequest) {
       ),
     );
 
+    const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true } }).catch(() => null);
+    if (r?.slug) revalidateQrCache(r.slug); // la carta pública muestra el nuevo orden al tiro
     return NextResponse.json({ ok: true });
   } catch (e: any) {
     console.error("[menu-groups/reorder] error:", e);

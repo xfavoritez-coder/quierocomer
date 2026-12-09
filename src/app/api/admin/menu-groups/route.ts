@@ -1,6 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth, requireRestaurantForOwner, authErrorResponse } from "@/lib/adminAuth";
+import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
+// La carta pública se cachea (10 min): al cambiar las cartas se refresca al tiro (dic 2026).
+async function refrescarCarta(restaurantId: string) {
+  try {
+    const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true } });
+    if (r?.slug) revalidateQrCache(r.slug);
+  } catch { /* no bloquea el guardado */ }
+}
+
 
 function slugify(name: string): string {
   return name
@@ -69,6 +78,7 @@ export async function POST(req: NextRequest) {
       include: { categories: { select: { id: true, name: true } } },
     });
 
+    await refrescarCarta(restaurantId);
     return NextResponse.json(group);
   } catch (e: any) {
     console.error("[menu-groups] POST error:", e);
@@ -120,9 +130,11 @@ export async function PUT(req: NextRequest) {
         where: { id },
         include: { categories: { select: { id: true, name: true }, orderBy: { position: "asc" } } },
       });
+      await refrescarCarta(group.restaurantId);
       return NextResponse.json(refreshed);
     }
 
+    await refrescarCarta(group.restaurantId);
     return NextResponse.json(updated);
   } catch (e: any) {
     console.error("[menu-groups] PUT error:", e);
@@ -150,6 +162,7 @@ export async function DELETE(req: NextRequest) {
     });
 
     await prisma.menuGroup.delete({ where: { id } });
+    await refrescarCarta(group.restaurantId);
     return NextResponse.json({ ok: true });
   } catch (e: any) {
     console.error("[menu-groups] DELETE error:", e);

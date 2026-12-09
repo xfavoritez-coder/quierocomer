@@ -225,11 +225,9 @@ export default async function CartaPage({
     if (group) {
       activeMenuGroup = { slug: group.slug, name: group.name };
       const groupCatIds = new Set(group.categories.map((c: any) => c.id));
-      // Categories not assigned to ANY group appear in all menus
-      const allAssignedCatIds = new Set(menuGroups.flatMap((g: any) => g.categories.map((c: any) => c.id)));
-      categories = scheduled.categories.filter(
-        (c: any) => groupCatIds.has(c.id) || !allAssignedCatIds.has(c.id),
-      );
+      // Cada carta muestra solo sus categorías (dueño, dic 2026: Hand Roll veía «Salsas y Extras» en Bebestibles
+      // porque antes una categoría sin carta salía en todas). El panel avisa cuáles no están en ninguna carta.
+      categories = scheduled.categories.filter((c: any) => groupCatIds.has(c.id));
       const filteredCatIds = new Set(categories.map((c: any) => c.id));
       dishes = scheduled.dishes.filter((d: any) => filteredCatIds.has(d.categoryId));
     }

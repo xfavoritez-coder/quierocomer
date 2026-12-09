@@ -91,6 +91,8 @@ export default function MultiCarta() {
                     <Btn onClick={() => set({ carta: g.id }, true)}>Editar</Btn></div>)}</Arrastrable>)}
               </SortableContext>
             </DndContext>
+            {(() => { const usadas = new Set(grupos.flatMap((g) => g.categories.map((c) => c.id))); const sin = cats.filter((c) => !usadas.has(c.id)); return sin.length > 0 && (
+              <div className="mc-aviso" style={{ marginTop: 12 }}><b>{sin.length === 1 ? "1 categoría no está" : `${sin.length} categorías no están`} en ninguna carta</b>: {sin.map((c) => c.name).join(", ")}. {on ? "Tus clientes no la" + (sin.length === 1 ? "" : "s") + " ven: agrégala" + (sin.length === 1 ? "" : "s") + " a una carta con «Editar»." : "Cuando enciendas Multi-carta no se verán: agrégala" + (sin.length === 1 ? "" : "s") + " a una carta."}</div>); })()}
             <p className="mu-nota">Arrastra para cambiar el orden. Si borras una carta, sus categorías no se borran.</p>
           </div>}
         </div>
@@ -125,6 +127,11 @@ function Editor({ g, rid, grupos, cats, onClose, onListo }: { g: Grupo | null; r
   const enOtra = new Map<string, string>();
   for (const o of grupos) if (o.id !== g?.id) for (const c of o.categories) enOtra.set(c.id, o.name);
   const mueve = [...sel].filter((id) => enOtra.has(id) && !g?.categories.some((c) => c.id === id));
+  // Las categorías que ya están en otra carta no se ofrecen (dueño, dic 2026: «deberían ir desapareciendo para que no se
+  // repitan»). Quedan a un clic por si se quiere mover una de carta.
+  const [verOtras, setVerOtras] = useState(false);
+  const libres = cats.filter((c) => sel.has(c.id) || !enOtra.has(c.id));
+  const ocultas = cats.filter((c) => !sel.has(c.id) && enOtra.has(c.id));
 
   async function guardar() {
     setError(null);
@@ -161,9 +168,11 @@ function Editor({ g, rid, grupos, cats, onClose, onListo }: { g: Grupo | null; r
       </div>
       <div className="q-sec"><h4>Categorías que muestra <small className="mc-opt">{sel.size}</small></h4>
         {!cats.length && <p className="mc-mut">No tienes categorías todavía.</p>}
-        {cats.map((c) => { const on = sel.has(c.id); const otra = enOtra.get(c.id); return (
+        {!!cats.length && !libres.length && !ocultas.length && <p className="mc-mut">Todas tus categorías ya están en otras cartas.</p>}
+        {(verOtras ? cats : libres).map((c) => { const on = sel.has(c.id); const otra = enOtra.get(c.id); return (
           <label key={c.id} className="mu-cat"><input type="checkbox" checked={on} onChange={() => { const s = new Set(sel); if (on) s.delete(c.id); else s.add(c.id); setSel(s); }} />
             <span><b>{c.name}</b>{(c._count || otra) && <small>{c._count ? `${c._count.dishes} producto${c._count.dishes === 1 ? "" : "s"}` : ""}{c._count && otra ? " · " : ""}{otra ? `hoy en «${otra}»` : ""}</small>}</span></label>); })}
+        {!!ocultas.length && <button type="button" className="mc-lnk mu-otras" onClick={() => setVerOtras(!verOtras)}>{verOtras ? "Ocultar las que ya están en otras cartas" : `Ver ${ocultas.length} categoría${ocultas.length === 1 ? "" : "s"} que ya está${ocultas.length === 1 ? "" : "n"} en otra carta`}</button>}
         {!!mueve.length && <div className="mc-aviso" style={{ marginTop: 10 }}>Una categoría va en una sola carta: {mueve.length === 1 ? "esa categoría sale" : `esas ${mueve.length} categorías salen`} de {[...new Set(mueve.map((id) => `«${enOtra.get(id)}»`))].join(" y ")} al guardar.</div>}
       </div>
       {g && <div className="q-sec mc-row"><Btn kind="danger" onClick={() => setBorrar(true)}>Eliminar carta</Btn></div>}
@@ -196,6 +205,7 @@ function Estilos() {
     .mu-bt-i{width:28px;height:28px;border-radius:8px;overflow:hidden;flex:none;display:grid;place-items:center;font-size:12px}.mu-bt b{font-size:14px}
     .mu-apag{font-size:12px;color:var(--ink3);text-align:center}
     .mu-imgr{display:flex;align-items:center;gap:14px}.mu-imgtx{display:flex;flex-direction:column;gap:8px}.mu-imgr small{color:var(--ink3);font-size:12.5px}
+    .mu-otras{display:inline-block;margin-top:10px;font-size:13px}
     .mu-cat{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #F3F1EC;cursor:pointer}
     .mu-cat input{width:17px;height:17px;accent-color:#FEAC01;flex:none}.mu-cat span{display:flex;flex-direction:column}.mu-cat small{color:var(--ink3);font-size:12.5px}
     @media(max-width:900px){.mu-cols{grid-template-columns:1fr}.mu-der{position:static;max-width:320px;margin:0 auto;width:100%}}
