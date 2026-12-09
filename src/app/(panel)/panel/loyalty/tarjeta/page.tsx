@@ -5,6 +5,7 @@ import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { CreditCard, Plus, Trash2, ChevronDown, ChevronRight, Link2, Copy, QrCode, Clock } from "lucide-react";
 import { toast } from "sonner";
 import SubirFoto from "@/components/SubirFoto";
+import ComoFuncionaLoyalty, { BotonComoFunciona } from "@/components/v2/loyalty/ComoFuncionaLoyalty";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -98,6 +99,14 @@ export default function LoyaltyCardPage() {
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [dishPhotos, setDishPhotos] = useState<{ name: string; url: string }[]>([]);
+  // «¿Cómo funciona?» en un modal con su propia URL (?como=1), como en Recuperación.
+  const [como, setComoSt] = useState(false);
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("como") === "1") setComoSt(true); }, []);
+  const setComo = (v: boolean) => {
+    const u = new URL(window.location.href);
+    if (v) u.searchParams.set("como", "1"); else u.searchParams.delete("como");
+    window.history.replaceState(window.history.state, "", u.pathname + u.search); setComoSt(v);
+  };
   const [showPhotos, setShowPhotos] = useState(false);
   const [showIcons, setShowIcons] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState("");
@@ -236,11 +245,17 @@ export default function LoyaltyCardPage() {
 
   return (
     <div style={{ maxWidth: 820 }}>
+      <ComoFuncionaLoyalty open={como} onClose={() => setComo(false)} slug={restaurants.find((r) => r.id === selectedRestaurantId)?.slug}
+        meta={form.stampGoal} icono={form.stampIcon} premio={[...form.rewards].sort((x, y) => y.stamp - x.stamp)[0]?.reward || null}
+        nombre={restaurants.find((r) => r.id === selectedRestaurantId)?.name} />
       {/* Header */}
       <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontFamily: F, fontSize: "1.2rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 4px", display: "flex", alignItems: "center", gap: 8 }}>
-          <CreditCard size={20} color="var(--adm-text3)" /> Tarjeta de fidelización
-        </h1>
+        <div style={{ display: "flex", alignItems: "center", gap: "6px 12px", flexWrap: "wrap", margin: "0 0 4px" }}>
+          <h1 style={{ fontFamily: F, fontSize: "1.2rem", fontWeight: 700, color: "var(--adm-text)", margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
+            <CreditCard size={20} color="var(--adm-text3)" /> Configuración de Loyalty
+          </h1>
+          <BotonComoFunciona onClick={() => setComo(true)} />
+        </div>
         <p style={{ fontFamily: FB, fontSize: "0.88rem", color: "var(--adm-text2)", margin: 0, lineHeight: 1.5 }}>
           Configura la tarjeta de sellos que tus clientes guardarán en Apple Wallet y Google Wallet.
         </p>

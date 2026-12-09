@@ -92,7 +92,7 @@ const LABELS: Record<string, string> = {
   "/app": "Resumen",
   "/app/notificaciones": "Notificaciones",
   "/loyalty": "Cómo funciona",
-  "/loyalty/tarjeta": "Tarjeta",
+  "/loyalty/tarjeta": "Configuración",
   "/loyalty/miembros": "Miembros",
   "/loyalty/notificaciones": "Notificaciones",
   "/loyalty/escanear": "Escanear",
@@ -206,7 +206,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
     ]) },
     { sec: "Clientes", groups: clean([
       g("clientes", "Clientes", Users, ver.clientes ? [{ label: "Todos los clientes", href: `${base}/clientes` }, { label: "Recuperación", href: `${base}/clientes/recuperacion` }, { label: "Satisfacción y reseñas", href: `${base}/clientes/satisfaccion-y-resenas` }] : []),
-      g("loyalty", "Loyalty", Gift, items(by["loyalty"])),
+      g("loyalty", "Loyalty", Gift, items(by["loyalty"], (r) => r !== "/loyalty")), // «Cómo funciona» va en un modal dentro de Configuración
     ]) },
     { sec: "Gestión", groups: clean([
       // Mermas es nueva (004 · v61): solo existe en el menú nuevo, después de Conteo físico.
