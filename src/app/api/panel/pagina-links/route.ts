@@ -3,7 +3,6 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { isSuperAdmin } from "@/lib/adminAuth";
 import { assertOwnership } from "@/lib/ecommerce/panelAuth";
-import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { SELECT_LINKS, disponiblesDe, guardarConfigLinks, horasDe, leerConfigLinks, redesPorDefecto } from "@/lib/paginaLinks/server";
 import { normalizar, type ConfigLinks } from "@/lib/paginaLinks/tipos";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
@@ -45,8 +44,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const bloq = await bloquearDemoReq(req);
-  if (bloq) return bloq;
+  // La cuenta demo sí puede editar su Página de links (dueño, dic 2026): es un ajuste más del panel, no una
+  // credencial ni un envío real.
   let body: { restaurantId?: string; config?: Partial<ConfigLinks> };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Body inválido" }, { status: 400 }); }
   const restaurantId = body.restaurantId || "";
