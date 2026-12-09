@@ -209,7 +209,7 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
         add({ id: `rec-${x.id}`, nivel: "info", icono: "💚", at: x.convertedAt,
           titulo: `Recuperaste a ${x.customerName?.split(" ").slice(0, 2).join(" ") || "un cliente"}`,
           cuerpo: `${importado ? "Era de tu lista importada y compró" : `Volvió${dias ? ` después de ${dias} días sin pedir` : ""}`}${x.couponCode ? ` con el cupón ${x.couponCode}` : ""}${pago ? ` y pagó ${fmt(pago)}` : ""}. Este mes llevas ${uno(delMes.length, "cliente recuperado", "clientes recuperados")}${totalMes ? ` · ${fmt(totalMes)}` : ""}.`,
-          href: "/panel/clientes/recuperacion", cta: "Ver clientes" });
+          href: "/panel/ecommerce/recuperacion", cta: "Ver clientes" });
       }
     }),
 

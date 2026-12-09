@@ -197,7 +197,7 @@ export const MODS: ModDef[] = [
   },
   {
     slug: "recuperacion-de-clientes", nombre: "Recuperación de clientes", icon: Users, cobro: { tipo: "addon", id: "recuperacion" },
-    pitch: "Recupera a los clientes que dejaron de venir, en automático.", donde: "Clientes › Recuperación", abrir: "/panel/clientes/recuperacion",
+    pitch: "Recupera a los clientes que dejaron de venir, en automático.", donde: "Tienda online › Recuperación", abrir: "/panel/ecommerce/recuperacion",
     promesa: "Los que dejaron de venir, de vuelta",
     ben: [["✉️", "Les escribimos solos", "Cuando un cliente deja de venir, le llega un correo. Tú no haces nada."], ["🎁", "Un cupón para volver", "Con el descuento que tú eliges."], ["📈", "Ves quién volvió", "Y cuánto compró al volver."]],
     vitrina: {

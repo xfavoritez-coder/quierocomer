@@ -64,7 +64,7 @@ const LABELS: Record<string, string> = {
   "/pagina-links": "Página de links",
   "/analytics": "Reportes",
   "/clientes": "Clientes",
-  "/clientes/recuperacion": "Recuperación",
+  "/ecommerce/recuperacion": "Recuperación",
   "/clientes/satisfaccion-y-resenas": "Satisfacción y reseñas",
   "/mas-modulos/mensajes-de-cumpleanos": "Mensajes de cumpleaños",
   "/menus?tab=multimenu": "Multi-carta",
@@ -194,7 +194,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
     { sec: "Canales de venta", groups: clean([
       // Orden pedido por el dueño (dic 2026): Tienda online, Menú digital, Página de links, Pedidos WhatsApp, App.
       // Encuestas es configuración: va como pestaña «Encuesta de satisfacción» en Configuración (?tab=encuesta).
-      g("tienda", "Tienda online", Store, items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas")),
+      // Recuperación (dic 2026) se movió desde Clientes: va justo después de Reportes.
+      g("tienda", "Tienda online", Store, items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas").flatMap((i) => i.href === `${base}/ecommerce/reportes` && ver.clientes ? [i, { label: "Recuperación", href: `${base}/ecommerce/recuperacion` }] : [i])),
       // Multi-carta va aquí (dueño, dic 2026: «esa función es para el menú digital»); Valoraciones vive en Clientes › Satisfacción y reseñas.
       g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r) && !(r === "/control" && bodegaTieneControl)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)
         // Reportes del menú digital (página propia, al final del submenú).
@@ -205,7 +206,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       g("app", "Mi App", Smartphone, items(by["app"])),
     ]) },
     { sec: "Clientes", groups: clean([
-      g("clientes", "Clientes", Users, ver.clientes ? [{ label: "Todos los clientes", href: `${base}/clientes` }, { label: "Recuperación", href: `${base}/clientes/recuperacion` }, { label: "Satisfacción y reseñas", href: `${base}/clientes/satisfaccion-y-resenas` }] : []),
+      g("clientes", "Clientes", Users, ver.clientes ? [{ label: "Todos los clientes", href: `${base}/clientes` }, { label: "Satisfacción y reseñas", href: `${base}/clientes/satisfaccion-y-resenas` }] : []),
       g("loyalty", "Loyalty", Gift, items(by["loyalty"], (r) => r !== "/loyalty")), // «Cómo funciona» va en un modal dentro de Configuración
     ]) },
     { sec: "Gestión", groups: clean([
@@ -254,7 +255,7 @@ function ordenar(blocks: V2Block[], o: Orden | null): V2Block[] {
 // «Esta sección se ve por sucursal». Estas se ven normal: el Punto de venta (tablero e historial ya saben
 // mostrar varias sucursales), Inicio y Reportes (suman las sucursales y muestran cada una) y las secciones de la
 // cuenta o que ya juntan sucursales (rutas relativas a /panel).
-const VEN_TODAS_EXACTO = ["/", "/analytics", "/punto-de-venta", "/punto-de-venta/historial", "/clientes", "/clientes/recuperacion", "/clientes/satisfaccion-y-resenas", "/administracion/flujo", "/avisos"];
+const VEN_TODAS_EXACTO = ["/", "/analytics", "/punto-de-venta", "/punto-de-venta/historial", "/clientes", "/ecommerce/recuperacion", "/clientes/satisfaccion-y-resenas", "/administracion/flujo", "/avisos"];
 const VEN_TODAS = ["/configuracion/sucursales", "/perfil", "/usuarios", "/roles", "/suscripcion", "/ayuda", "/mas-modulos"];
 
 // Clic en el logo QuieroComer: gira el ícono y recarga el panel completo en Inicio.
@@ -732,7 +733,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     const gris = gr.id === "clientes" && cliN?.clientes ? fmtN(cliN.clientes) : gr.id === "loyalty" && !gr.locked && cliN?.miembros ? fmtN(cliN.miembros) : null;
     const subN = (href: string) => gr.id === "loyalty" && cliN?.miembros && href.endsWith("/loyalty/miembros") ? <span className="v2-bd gris" title="Miembros">{fmtN(cliN.miembros)}</span>
       : gr.id !== "clientes" || !cliN ? null
-      : href.endsWith("/clientes/recuperacion") ? (cliN.recuperados ? <span className="v2-bd gris" title="Clientes recuperados">{fmtN(cliN.recuperados)}</span> : null)
+      : href.endsWith("/ecommerce/recuperacion") ? (cliN.recuperados ? <span className="v2-bd gris" title="Clientes recuperados">{fmtN(cliN.recuperados)}</span> : null)
       : href.endsWith("/clientes") && cliN.clientes ? <span className="v2-bd gris" title="Clientes">{fmtN(cliN.clientes)}</span> : null;
     // Minutos de Delivery y Retiro en una segunda línea bajo «Tiempos de entrega» (antes «50 · 35 min» al lado,
     // que no se entendía y se cortaba).

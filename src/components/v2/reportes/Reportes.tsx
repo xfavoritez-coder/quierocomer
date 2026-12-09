@@ -60,7 +60,12 @@ export function useParams() {
   return [sp, set] as const;
 }
 
-export default function ReportesV2() {
+// Tienda online › Reportes usa esta misma pantalla, acotada: solo el canal Tienda online por defecto
+// («Todos los canales» queda en el filtro) y sin las pestañas que no son de la tienda.
+const TABS_TIENDA = ["resumen", "ventas", "platos", "clientes", "delivery", "tiempos", "tienda"];
+
+export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
+  const enTienda = ambito === "tienda";
   const { selectedRestaurantId: rid, restaurants } = useAdminSession();
   type R = { id: string; name: string; branchName?: string | null; commune?: string | null; ecommerceEnabled?: boolean; posEnabled?: boolean; hasToteat?: boolean; centroPedidosEnabled?: boolean };
   // Con «Todas las sucursales» o «Todas · {marca}» arriba en el menú, el reporte suma esas sucursales.
@@ -91,7 +96,9 @@ export default function ReportesV2() {
   const r = useMemo(() => rango(periodo, sp.get("desde"), sp.get("hasta")), [periodo, sp]);
   const cmpKey = COMPARAR.some((c) => c[0] === sp.get("comparar")) ? (sp.get("comparar") as string) : compararDefecto(periodo);
   const cmp = useMemo(() => rangoComparar(r, cmpKey), [r, cmpKey]);
-  const canal = (CANALES.some((c) => c[0] === sp.get("canal") && c[0] !== "todos") ? sp.get("canal") : null) as Canal | null;
+  const canal = (CANALES.some((c) => c[0] === sp.get("canal") && c[0] !== "todos") ? sp.get("canal") : enTienda && sp.get("canal") !== "todos" ? "tienda" : null) as Canal | null;
+  // En Tienda online lo normal es el canal tienda (no se escribe) y «todos» sí se escribe.
+  const canalParam = (v: string) => enTienda ? (v === "tienda" ? null : v) : (v === "todos" ? null : v);
   const canalNombre = (CANALES.find((c) => c[0] === (canal || "todos")) as [string, string])[1];
   const cmpNombre = cmpKey === "nada" ? null : (COMPARAR.find((c) => c[0] === cmpKey) as [string, string])[1];
 
@@ -101,22 +108,22 @@ export default function ReportesV2() {
     loyalty: !!est.data?.loyalty, delivery: !!rest?.ecommerceEnabled || !!rest?.centroPedidosEnabled || !!rest?.posEnabled || !!rest?.hasToteat,
   };
   // Con varias sucursales: las pestañas que se pueden sumar (Tiempos, Loyalty, Finanzas y Sugerencias son de una sucursal).
-  const tabs = TABS.filter(([k]) => (ids && ["tiempos", "loyalty", "finanzas", "sugerencias"].includes(k) ? false : k === "tienda" ? mods.tienda : k === "mesas" ? mods.pos : k === "loyalty" ? mods.loyalty : (k === "delivery" || k === "tiempos") ? mods.delivery : true));
+  const tabs = TABS.filter(([k]) => !enTienda || TABS_TIENDA.includes(k)).map(([k, l, d]) => (enTienda && k === "tienda" ? [k, "Conversión", d] : [k, l, d]) as [string, string, string]).filter(([k]) => (ids && ["tiempos", "loyalty", "finanzas", "sugerencias"].includes(k) ? false : k === "tienda" ? mods.tienda : k === "mesas" ? mods.pos : k === "loyalty" ? mods.loyalty : (k === "delivery" || k === "tiempos") ? mods.delivery : true));
   const pestana = tabs.some((t) => t[0] === sp.get("pestana")) ? (sp.get("pestana") as string) : "resumen";
-  const tab = TABS.find((t) => t[0] === pestana) as [string, string, string];
+  const tab = tabs.find((t) => t[0] === pestana) as [string, string, string];
 
   // En celular la pestaña activa siempre queda a la vista.
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => { tabsRef.current?.querySelector<HTMLElement>(".on")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [pestana]);
 
   const ctx: Ctx | null = rid ? { rid, ids, nombres, r, cmp, cmpNombre, canal, canalNombre, sp, setSp, hoy: hoyCL(), ir: (p) => setSp({ pestana: p === "resumen" ? null : p, orden: null, dir: null, pag: null }), mods } : null;
-  const filtrosActivos = (sp.get("comparar") && sp.get("comparar") !== compararDefecto(periodo)) || !!canal;
+  const filtrosActivos = (sp.get("comparar") && sp.get("comparar") !== compararDefecto(periodo)) || (enTienda ? canal !== "tienda" : !!canal);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
 
   return (
     <div className="q q-rp">
       <V2Styles /><RpStyles /><RpOtrosStyles />
-      <h1>Reportes</h1>
+      <h1>{enTienda ? "Reportes de tu tienda online" : "Reportes"}</h1>
       <div className="q-rp-tabs" ref={tabsRef}>
         {tabs.map(([k, l]) => <button key={k} className={k === pestana ? "on" : ""} onClick={() => ctx?.ir(k)}>{l}</button>)}
       </div>
@@ -140,7 +147,7 @@ export default function ReportesV2() {
             </label>
             <label className={`q-rp-sel${canal ? " on" : ""}`}>
               <span>{canal ? canalNombre : "Canal: Todos"}</span><ChevronDown />
-              <select value={canal || "todos"} onChange={(e) => setSp({ canal: e.target.value === "todos" ? null : e.target.value })} aria-label="Canal">
+              <select value={canal || "todos"} onChange={(e) => setSp({ canal: canalParam(e.target.value) })} aria-label="Canal">
                 {CANALES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select>
             </label>
@@ -179,7 +186,7 @@ export default function ReportesV2() {
             <div className="q-eb">Comparar con</div>
             <div className="q-rp-opts">{COMPARAR.map(([k, l]) => <button key={k} className={cmpKey === k ? "on" : ""} onClick={() => setSp({ comparar: k === compararDefecto(periodo) ? null : k })}>{l}</button>)}</div>
             <div className="q-eb">Canal</div>
-            <div className="q-rp-opts">{CANALES.map(([k, l]) => <button key={k} className={(canal || "todos") === k ? "on" : ""} onClick={() => setSp({ canal: k === "todos" ? null : k })}>{l}</button>)}</div>
+            <div className="q-rp-opts">{CANALES.map(([k, l]) => <button key={k} className={(canal || "todos") === k ? "on" : ""} onClick={() => setSp({ canal: canalParam(k) })}>{l}</button>)}</div>
             <div className="q-rp-shf"><Btn kind="pri" onClick={() => setSp({ filtros: null })}>Ver reporte</Btn></div>
           </div>
         </div>

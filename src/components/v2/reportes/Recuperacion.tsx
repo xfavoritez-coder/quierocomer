@@ -67,7 +67,7 @@ export function RecuperacionTab({ c }: { c: Ctx }) {
   if (!hechas.length) return (
     <SinDatos t={data.config.activa ? "Todavía no le escribimos a nadie" : "La recuperación automática está apagada"}
       txt={data.config.activa ? "Cada mañana revisamos quién dejó de venir. Cuando salgan los primeros correos, aquí ves cuántos vuelven y cuánto venden." : "Actívala y les escribimos solos a los clientes que dejaron de venir: una encuesta y después un cupón."}
-      accion={<Link className="q-rp-ver" href="/panel/clientes/recuperacion">Ir a Recuperación →</Link>} />
+      accion={<Link className="q-rp-ver" href="/panel/ecommerce/recuperacion">Ir a Recuperación →</Link>} />
   );
 
   return (<>
@@ -104,7 +104,7 @@ export function RecuperacionTab({ c }: { c: Ctx }) {
       </Caja>
     </div>
 
-    <Caja t="Clientes recuperados" className="q-rp-tw" extra={<Link className="q-rp-ver" href="/panel/clientes/recuperacion?ver=recuperados">Ver en Clientes →</Link>}>
+    <Caja t="Clientes recuperados" className="q-rp-tw" extra={<Link className="q-rp-ver" href="/panel/ecommerce/recuperacion?ver=recuperados">Ver en Clientes →</Link>}>
       {!volvieron.length ? <SinDatos t="Nadie volvió en este período" txt="Cuando un cliente vuelve a comprar, aparece aquí con la fecha, el cupón que usó y cuánto gastó." /> : (
         <div className="q-rp-sc"><table className="q-rp-t">
           <thead><tr>{o.th("cliente", "Cliente", "fx")}{o.th("volvio", "Volvió")}{o.th("cupon", "Cupón")}{o.th("canal", "Por dónde")}{o.th("monto", "Monto")}{o.th("sin", "Estuvo sin venir")}{o.th("despues", "Pedidos después")}</tr></thead>
