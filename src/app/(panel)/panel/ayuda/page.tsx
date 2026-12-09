@@ -1,15 +1,21 @@
 "use client";
-import { useState } from "react";
-import { CheckCircle } from "lucide-react";
-import { toast } from "sonner";
-import { usePanelLang } from "@/lib/i18n/panel";
+// Soporte (dueño, dic 2026): todo llega por WhatsApp. Sin formulario: un botón grande para escribir y temas
+// rápidos que abren WhatsApp con el mensaje listo (incluye el nombre del local para saber quién escribe).
+import { Bike, BookOpen, CreditCard, Monitor, Plug, MessageCircle, ChevronRight, Camera, Store } from "lucide-react";
+import { V2Styles } from "@/components/v2/ui";
+import { usePanelSession } from "@/lib/admin/usePanelSession";
 
-const F = "var(--font-display)";
-const FB = "var(--font-body)";
-const GOLD = "#F4A623";
-const WA = "#25D366";
+const NUMERO = "56999946208";
+const NUMERO_TXT = "+56 9 9994 6208";
 
-const WA_HREF = "https://wa.me/56999946208?text=Hola%2C%20tengo%20una%20duda%20sobre%20QuieroComer%20%F0%9F%91%8B";
+const TEMAS: { icon: React.ReactNode; t: string; d: string; msg: string }[] = [
+  { icon: <Bike />, t: "Pedidos y delivery", d: "Un pedido, la tienda online o los repartos", msg: "un pedido o el delivery" },
+  { icon: <BookOpen />, t: "Mi carta", d: "Platos, precios, fotos y la carta QR", msg: "mi carta" },
+  { icon: <Monitor />, t: "Punto de venta y caja", d: "Ventas, mesas, boletas y cierre de caja", msg: "el punto de venta o la caja" },
+  { icon: <CreditCard />, t: "Pagos y suscripción", d: "Tu plan, cobros y módulos", msg: "mi plan o un pago" },
+  { icon: <Plug />, t: "Integraciones", d: "Toteat, apps de delivery y otras conexiones", msg: "una integración" },
+  { icon: <MessageCircle />, t: "Otra consulta", d: "Cualquier otra duda o idea", msg: "otra consulta" },
+];
 
 function WhatsAppIcon({ size = 22 }: { size?: number }) {
   return (
@@ -20,158 +26,67 @@ function WhatsAppIcon({ size = 22 }: { size?: number }) {
 }
 
 export default function AyudaPage() {
-  const { t } = usePanelLang();
-  const [message, setMessage] = useState("");
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
-
-  const handleSend = async () => {
-    if (!message.trim()) return;
-    setSending(true);
-    try {
-      await fetch("/api/panel/support", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: message.trim() }),
-      });
-      setSent(true);
-      setMessage("");
-    } catch {
-      toast.error(t("help_error_send"));
-    }
-    setSending(false);
-  };
+  const { restaurants, selectedRestaurantId } = usePanelSession();
+  const local = restaurants.find((r) => r.id === selectedRestaurantId) || restaurants[0];
+  const nombre = local ? [local.name, (local as { branchName?: string | null }).branchName].filter(Boolean).join(" · ") : "";
+  const wa = (tema?: string) => `https://wa.me/${NUMERO}?text=${encodeURIComponent(`Hola, ${nombre ? `soy de ${nombre}. ` : ""}Necesito ayuda${tema ? ` con ${tema}` : ""}.`)}`;
 
   return (
-    <div style={{ maxWidth: 560, fontFamily: FB }}>
+    <div className="q sp"><V2Styles />
+      <h1 className="q-h1">Soporte</h1>
+      <p className="q-lead">Escríbenos por WhatsApp y te responde una persona del equipo de QuieroComer.</p>
 
-      {/* Header */}
-      <h1 style={{
-        fontFamily: F, fontSize: "1.2rem", fontWeight: 900,
-        color: "var(--adm-text)", margin: "0 0 4px", letterSpacing: "-0.03em",
-      }}>
-        ¿En qué te podemos ayudar?
-      </h1>
-      <p style={{ fontSize: "0.88rem", color: "var(--adm-text2)", margin: "0 0 24px", lineHeight: 1.5 }}>
-        Escríbenos por WhatsApp o déjanos tu consulta y te respondemos pronto.
-      </p>
-
-      {/* WhatsApp CTA */}
-      <a
-        href={WA_HREF}
-        target="_blank"
-        rel="noopener noreferrer"
-        style={{ display: "block", textDecoration: "none", marginBottom: 12 }}
-      >
-        <div style={{
-          background: "linear-gradient(135deg, #1fbe5e 0%, #17a34a 100%)",
-          borderRadius: 20, padding: "20px 22px",
-          display: "flex", alignItems: "center", gap: 16,
-          boxShadow: "0 4px 20px rgba(37,211,102,0.25)",
-          transition: "transform 0.15s, box-shadow 0.15s",
-        }}
-          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.transform = "translateY(-1px)"; (e.currentTarget as HTMLElement).style.boxShadow = "0 6px 28px rgba(37,211,102,0.35)"; }}
-          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.transform = ""; (e.currentTarget as HTMLElement).style.boxShadow = "0 4px 20px rgba(37,211,102,0.25)"; }}
-        >
-          <div style={{
-            width: 48, height: 48, borderRadius: 14, flexShrink: 0,
-            background: "rgba(255,255,255,0.2)", display: "grid", placeItems: "center",
-            color: "#fff",
-          }}>
-            <WhatsAppIcon size={24} />
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ fontFamily: F, fontSize: "0.95rem", fontWeight: 800, color: "#fff", margin: "0 0 2px" }}>
-              Escribir por WhatsApp
-            </p>
-            <p style={{ fontFamily: FB, fontSize: "0.78rem", color: "rgba(255,255,255,0.8)", margin: 0 }}>
-              Respuesta rápida · +56 9 9994 6208
-            </p>
-          </div>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M5 12h14M12 5l7 7-7 7" />
-          </svg>
-        </div>
+      <a className="sp-hero" href={wa()} target="_blank" rel="noopener noreferrer">
+        <span className="sp-ic"><WhatsAppIcon size={30} /></span>
+        <span className="sp-ht"><b>Hablar con soporte</b><small>WhatsApp · {NUMERO_TXT}</small></span>
+        <span className="sp-go">Abrir WhatsApp<ChevronRight /></span>
       </a>
 
-      {/* Divider */}
-      <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "20px 0" }}>
-        <div style={{ flex: 1, height: 1, background: "var(--adm-card-border)" }} />
-        <span style={{ fontFamily: F, fontSize: "0.7rem", color: "var(--adm-text3)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em", whiteSpace: "nowrap" }}>
-          o escríbenos aquí
-        </span>
-        <div style={{ flex: 1, height: 1, background: "var(--adm-card-border)" }} />
+      <h2 className="sp-h2">¿Sobre qué necesitas ayuda?</h2>
+      <div className="sp-temas">
+        {TEMAS.map((x) => (
+          <a key={x.t} className="sp-tema" href={wa(x.msg)} target="_blank" rel="noopener noreferrer">
+            <span className="sp-ti">{x.icon}</span>
+            <span className="sp-tt"><b>{x.t}</b><small>{x.d}</small></span>
+            <ChevronRight className="sp-ch" />
+          </a>
+        ))}
       </div>
 
-      {/* Form card */}
-      <div style={{
-        background: "var(--adm-card)", border: "1px solid var(--adm-card-border)",
-        borderRadius: 20, padding: "22px 20px",
-      }}>
-        {sent ? (
-          <div style={{ textAlign: "center", padding: "20px 0" }}>
-            <div style={{
-              width: 48, height: 48, borderRadius: "50%",
-              background: "rgba(74,222,128,.12)", display: "flex", alignItems: "center", justifyContent: "center",
-              margin: "0 auto 12px",
-            }}>
-              <CheckCircle size={24} color="#4ade80" />
-            </div>
-            <p style={{ fontFamily: F, fontSize: "0.95rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 4px" }}>
-              {t("help_sent_title")}
-            </p>
-            <p style={{ fontSize: "0.82rem", color: "var(--adm-text3)", margin: "0 0 16px" }}>
-              {t("help_sent_desc")}
-            </p>
-            <button
-              onClick={() => setSent(false)}
-              style={{
-                padding: "8px 20px", background: "transparent",
-                border: "1px solid var(--adm-card-border)", borderRadius: 999,
-                fontFamily: F, fontSize: "0.78rem", fontWeight: 600,
-                color: "var(--adm-text2)", cursor: "pointer",
-              }}
-            >
-              Enviar otra consulta
-            </button>
-          </div>
-        ) : (
-          <>
-            <p style={{ fontFamily: F, fontSize: "0.82rem", fontWeight: 700, color: "var(--adm-text2)", margin: "0 0 12px" }}>
-              Envíanos tu consulta por escrito
-            </p>
-            <textarea
-              value={message}
-              onChange={e => setMessage(e.target.value)}
-              placeholder={t("help_placeholder")}
-              rows={4}
-              style={{
-                width: "100%", padding: "12px 14px", boxSizing: "border-box",
-                background: "var(--adm-input, rgba(255,255,255,.04))",
-                border: "1px solid var(--adm-input-border, var(--adm-card-border))",
-                borderRadius: 12, color: "var(--adm-text)", fontFamily: FB, fontSize: "0.88rem",
-                outline: "none", resize: "vertical", minHeight: 96, lineHeight: 1.55,
-              }}
-            />
-            <button
-              onClick={handleSend}
-              disabled={!message.trim() || sending}
-              style={{
-                marginTop: 12, padding: "11px 24px",
-                background: message.trim() ? `linear-gradient(135deg, #ffc44f, ${GOLD})` : "var(--adm-hover)",
-                color: message.trim() ? "#100b03" : "var(--adm-text3)",
-                border: "none", borderRadius: 999,
-                fontFamily: F, fontSize: "0.85rem", fontWeight: 700,
-                cursor: message.trim() && !sending ? "pointer" : "default",
-                opacity: sending ? 0.6 : 1, transition: "background 0.15s",
-              }}
-            >
-              {sending ? t("help_sending") : t("help_send")}
-            </button>
-          </>
-        )}
+      <div className="sp-tips">
+        <div><Camera /><span><b>Manda una captura</b> de lo que ves: así lo resolvemos más rápido.</span></div>
+        <div><Store /><span><b>El mensaje ya va con el nombre de tu local</b>, no tienes que explicar quién eres.</span></div>
       </div>
-
+      <style>{CSS}</style>
     </div>
   );
 }
+
+const CSS = `
+.sp{max-width:760px}
+.sp-hero{display:flex;align-items:center;gap:16px;margin:18px 0 26px;padding:22px 22px;border-radius:20px;text-decoration:none;color:#fff;
+  background:radial-gradient(120% 140% at 0% 0%,#2FD06B 0%,#1FAF55 55%,#178F45 100%);box-shadow:0 14px 34px -14px rgba(23,143,69,.55);transition:transform .15s,box-shadow .15s}
+.sp-hero:hover{transform:translateY(-1px);box-shadow:0 18px 40px -14px rgba(23,143,69,.6)}
+.sp-ic{width:58px;height:58px;border-radius:16px;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);display:grid;place-items:center;flex:none}
+.sp-ht{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.sp-ht b{font-size:20px;font-weight:800;letter-spacing:-.02em}.sp-ht small{font-size:14px;opacity:.9}
+.sp-go{flex:none;display:inline-flex;align-items:center;gap:4px;height:44px;padding:0 14px 0 18px;border-radius:12px;background:#fff;color:#178F45;font-weight:800;font-size:15px;white-space:nowrap}
+.sp-go svg{width:18px;height:18px}
+.sp-h2{margin:0 0 12px;font-size:16px;font-weight:800;color:var(--ink)}
+.sp-temas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sp-tema{display:flex;align-items:center;gap:13px;padding:14px 14px;border-radius:16px;background:#fff;border:1px solid var(--line);text-decoration:none;color:inherit;transition:border-color .15s,box-shadow .15s,transform .15s}
+.sp-tema:hover{border-color:#BFE8CF;box-shadow:0 6px 18px -10px rgba(23,143,69,.35);transform:translateY(-1px)}
+.sp-ti{width:42px;height:42px;border-radius:12px;background:#FFF1D1;color:#C98500;display:grid;place-items:center;flex:none}.sp-ti svg{width:20px;height:20px}
+.sp-tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sp-tt b{font-size:15px;color:var(--ink)}.sp-tt small{font-size:13px;color:var(--ink3);line-height:1.35}
+.sp-ch{width:18px;height:18px;color:#A8A29E;flex:none}
+.sp-tips{display:flex;flex-direction:column;gap:10px;margin-top:22px;padding:16px 18px;border-radius:16px;background:#F7F6F3}
+.sp-tips>div{display:flex;align-items:flex-start;gap:11px;font-size:14px;color:var(--ink2);line-height:1.4}
+.sp-tips svg{width:18px;height:18px;color:#57534E;flex:none;margin-top:1px}.sp-tips b{color:var(--ink)}
+@media(max-width:640px){
+  .sp-hero{flex-wrap:wrap;gap:14px;padding:18px;margin:14px 0 22px}
+  .sp-ic{width:52px;height:52px}.sp-ht b{font-size:18px}
+  .sp-go{width:100%;justify-content:center;height:48px;font-size:16px}
+  .sp-temas{grid-template-columns:1fr}
+}
+`;
