@@ -91,7 +91,9 @@ export default function PedidosYaTracking({ order, restaurantId, ribbon = false 
   const { label: statusLbl, color } = statusInfo(c.status, order.opsStage)
   const goingToCustomer = /picked_up|near_dropoff/i.test((c.status || '').toString())
   const eta = etaLabel(goingToCustomer ? c.dropoffEta : c.pickupEta)
-  const rightLabel = !delivered && eta ? `${statusLbl} · ${eta}` : statusLbl
+  // No repetir "· llegando" cuando el label ya dice "Llegando al cliente" (redundante);
+  // sí se muestra cuando el eta es un tiempo concreto ("~8 min").
+  const rightLabel = !delivered && eta && eta !== 'llegando' ? `${statusLbl} · ${eta}` : statusLbl
   const hasCourier = !!(c.courierName || c.courierPhone || c.courierPhoto)
   const customerHref = customerTrackingHref(order)
   const px = ribbon ? '22px' : '14px'

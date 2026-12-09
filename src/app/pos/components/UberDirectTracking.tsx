@@ -82,7 +82,9 @@ export default function UberDirectTracking({ order, ribbon = false }: {
   // ETA: hacia el cliente mientras va en camino; hacia el local antes de retirar.
   const goingToCustomer = /dropoff|pickup_complete/.test((c.status || '').toLowerCase())
   const eta = etaLabel(goingToCustomer ? c.eta : c.pickupEta)
-  const rightLabel = !delivered && eta ? `${statusLbl} · ${eta}` : statusLbl
+  // No repetir "· llegando" cuando el label ya dice "Llegando al cliente" (redundante);
+  // sí se muestra cuando el eta es un tiempo concreto ("~8 min").
+  const rightLabel = !delivered && eta && eta !== 'llegando' ? `${statusLbl} · ${eta}` : statusLbl
   const hasCourier = !!(c.courierName || c.courierPhone || c.courierImg)
 
   const px = ribbon ? '22px' : '14px'

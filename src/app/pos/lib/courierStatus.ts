@@ -1,7 +1,7 @@
 // Estados del repartidor unificados para Uber Direct y PedidosYa, usando LAS MISMAS
 // etiquetas y colores que Delifast (más lógicas/legibles que un genérico "en camino"):
 //   Buscando repartidor · Asignado · Camino al local · Repartidor en local ·
-//   En camino · Llegó al cliente · Entregado · Cancelado.
+//   Llegando al cliente · Llegó al cliente · Entregado · Cancelado.
 // Portado de statusLabel/statusColor de DelifastTracking (mismos regex/colores).
 
 export function courierStatusLabel(kw?: string | null): string {
@@ -12,7 +12,7 @@ export function courierStatusLabel(kw?: string | null): string {
   if (/at_pickup|arriving_pickup|en.?local|lleg[oó].*local|pickup/.test(e)) return 'Repartidor en local'
   if (/camino.*local|retir|en.?ruta.*pick|going.?pick/.test(e)) return 'Camino al local'
   if (/at_dropoff|arriving_dropoff|lleg[oó].*cas|en.?cas|lleg[oó].*cliente/.test(e)) return 'Llegó al cliente'
-  if (/dropoff|transit|camino|ruta/.test(e)) return 'En camino'
+  if (/dropoff|transit|camino|ruta/.test(e)) return 'Llegando al cliente'
   if (/assigned|asignad/.test(e)) return 'Asignado'
   if (/accept|confirmad/.test(e)) return 'Confirmado'
   if (/buscando|searching|pending/.test(e)) return 'Buscando repartidor'
