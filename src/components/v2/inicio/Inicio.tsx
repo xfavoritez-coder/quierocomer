@@ -943,7 +943,7 @@ export function Styles() {
     .q-dl-st{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:10px;margin:12px 0 10px}
     .q-dl-st div{background:#FAFAF9;border-radius:12px;padding:10px 12px;min-width:0}.q-dl-st small{display:block;font-size:11.5px;color:var(--ink3);font-weight:600}
     .q-dl-st b{display:block;font-size:22px;font-weight:800;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums;color:#292524}
-    .q-dl-c{display:inline-flex;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:#DCFCE7;color:#15803D}.q-dl-c.dn{background:#FEE2E2;color:#B91C1C}
+    .q-dl-c{display:inline-flex;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:#F0FDF4;color:#15803D;border:1px solid #DCFCE7}.q-dl-c.dn{background:#FEF6F6;color:#DC2626;border-color:#FDE2E2}
     .q-dl-tb{margin-top:10px}.q-dl-tb>div{display:grid;grid-template-columns:1fr 52px 66px 84px;gap:6px;align-items:center;padding:8px 0;border-top:1px solid #F5F5F4;font-size:13px}
     .q-dl-tb .h{font-size:11px;color:#A8A29E;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border:0;padding-bottom:2px}
     .q-dl-tb span{text-align:right;font-variant-numeric:tabular-nums}.q-dl-tb .h span:first-child{text-align:left}.q-dl-tb b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
