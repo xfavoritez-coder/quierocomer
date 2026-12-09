@@ -13,7 +13,9 @@ import { esSoloCartaEjemplo } from "@/lib/registro/cartaEjemploNombres";
 
 import CargaQC from "@/components/v2/CargaQC";
 type Canal = "menu" | "tienda" | "app" | "whatsapp" | "pos" | "uber" | "pedidosya";
-type Estado = "disponible" | "hoy" | "agotado" | "oculto";
+// 3 estados (dueño, dic 2026): «Agotado hoy» se quitó y quedó como parte de «Agotado». Lo que llegue como "hoy"
+// (soldOutHoy, de antes) se muestra como Agotado; ya no se ofrece en ningún selector.
+type Estado = "disponible" | "agotado" | "oculto";
 type Prod = { id: string; name: string; foto: string | null; price: number; discountPrice: number | null; categoryId: string; codigo: string | null; updatedAt: string; position: number; tags: string[]; isSpicy: boolean; isGlutenFree: boolean; dishDiet: string; nuevo: boolean; estado: Estado; canales: Record<Canal, boolean>; soloApp?: boolean; canalesSinSoloApp?: Record<Canal, boolean>; precios: { uber: number | null; pedidosya: number | null; app?: number | null } };
 type Cat = { id: string; name: string; activa: boolean };
 type Data = { canalesActivos: Canal[]; categorias: Cat[]; productos: Prod[] };
@@ -26,8 +28,7 @@ const CL_LARGO: Record<Canal, string> = { menu: "Menú digital", tienda: "Tienda
 // Se puede elegir y quitar desde el mismo selector: los otros estados lo vuelven a prender.
 const EST: Record<Estado, [string, string, string]> = {
   disponible: ["Disponible", "#16a34a", "Se puede pedir en todos tus canales."],
-  hoy: ["Agotado hoy", "#FEAC01", "Vuelve solo mañana, al abrir."],
-  agotado: ["Agotado", "#DC2626", "Hasta que lo repongas."],
+  agotado: ["Agotado", "#DC2626", "Se ve, pero no se puede pedir hasta que lo repongas."],
   oculto: ["Oculto", "#9a968d", "No se ve en ningún canal."],
 };
 const ORDEN: [string, string][] = [["categoria", "Categoría"], ["az", "A → Z"], ["precio-asc", "Precio ↑"], ["precio-desc", "Precio ↓"], ["modificado", "Último modificado"]];
@@ -73,7 +74,7 @@ export default function MiCartaV2() {
 
   const load = useCallback(() => {
     if (!rid) return;
-    fetch(`/api/panel/carta?restaurantId=${rid}`).then((r) => r.json()).then((d) => { if (d.error) { setErr(true); return; } setData(d); setErr(false);
+    fetch(`/api/panel/carta?restaurantId=${rid}`).then((r) => r.json()).then((d) => { if (d.error) { setErr(true); return; } setData({ ...d, productos: (d.productos || []).map((p: Prod) => ((p.estado as string) === "hoy" ? { ...p, estado: "agotado" } : p)) }); setErr(false);
       // Despierta el servidor de la ficha apenas carga la lista, para que la primera ficha que abran no espere el arranque en frío.
       if (d.productos?.[0]?.id) precargar(d.productos[0].id);
     }).catch(() => setErr(true));
@@ -92,7 +93,7 @@ export default function MiCartaV2() {
   const canales = data?.canalesActivos || [];
   const prods = data?.productos || [];
   const catName = useMemo(() => new Map((data?.categorias || []).map((c) => [c.id, c.name])), [data]);
-  const agotados = prods.filter((p) => p.estado === "hoy" || p.estado === "agotado").length;
+  const agotados = prods.filter((p) => p.estado === "agotado").length;
   // Ocultos: misma regla que el filtro «Ocultos» (estado Oculto o apagado en todos los canales).
   const ocultos = prods.filter((p) => p.estado === "oculto" || canales.every((c) => !p.canales[c])).length;
   const catsUsadas = (data?.categorias || []).filter((c) => prods.some((p) => p.categoryId === c.id));
@@ -102,7 +103,7 @@ export default function MiCartaV2() {
     let l = prods.filter((p) =>
       (!t || p.name.toLowerCase().includes(t) || (p.codigo || "").toLowerCase().includes(t)) &&
       (cat === "todas" || p.categoryId === cat) &&
-      (estado === "todos" || (estado === "agotados" ? p.estado === "hoy" || p.estado === "agotado" : estado === "ocultos" ? canales.every((c) => !p.canales[c]) || p.estado === "oculto" : true)));
+      (estado === "todos" || (estado === "agotados" ? p.estado === "agotado" : estado === "ocultos" ? canales.every((c) => !p.canales[c]) || p.estado === "oculto" : true)));
     if (orden === "az") l = [...l].sort((a, b) => a.name.localeCompare(b.name, "es"));
     if (orden === "precio-asc") l = [...l].sort((a, b) => a.price - b.price);
     if (orden === "precio-desc") l = [...l].sort((a, b) => b.price - a.price);
@@ -301,7 +302,7 @@ export default function MiCartaV2() {
             <label className="q-fsel"><select value="" onChange={(e) => { const c = e.target.value as Canal; if (c) patch(ids, { canal: c, visible: true }, `Visibles en ${CL_LARGO[c]}`, (x) => ({ ...x, canales: { ...x.canales, [c]: true } })); }}><option value="">Mostrar en…</option>{canales.map((c) => <option key={c} value={c}>{CL_LARGO[c]}</option>)}</select><ChevronDown /></label>
             <label className="q-fsel"><select value="" onChange={(e) => { const c = e.target.value as Canal; if (c) patch(ids, { canal: c, visible: false }, `Ocultos en ${CL_LARGO[c]}`, (x) => ({ ...x, canales: { ...x.canales, [c]: false } })); }}><option value="">Ocultar en…</option>{canales.map((c) => <option key={c} value={c}>{CL_LARGO[c]}</option>)}</select><ChevronDown /></label>
             <label className="q-fsel"><select value="" onChange={(e) => { const c = e.target.value; if (c) patch(ids, { categoryId: c }, `Movidos a ${catName.get(c)}`); }}><option value="">Cambiar categoría</option>{(data?.categorias || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select><ChevronDown /></label>
-            <button type="button" className="q-btn q-ghost q-sm" onClick={() => cambiarEstado(ids, "hoy")}>Agotar (por hoy)</button>
+            <button type="button" className="q-btn q-ghost q-sm" onClick={() => cambiarEstado(ids, "agotado")}>Agotar</button>
             <button type="button" className="q-btn q-ghost q-sm" onClick={() => cambiarEstado(ids, "disponible")}>Reponer</button>
             <button type="button" className="q-btn q-ghost q-sm q-dnt" onClick={() => eliminar(ids)}>Eliminar</button>
           </div>
@@ -609,7 +610,7 @@ function Styles() {
     .q-fot{display:flex;gap:14px;align-items:flex-start}.q-fot img,.q-fot .q-ft0{width:84px;height:84px;border-radius:12px;object-fit:cover;background:#F3F1EC;flex:none;font-size:12px}
     .q-fot>div{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
     .q-chk{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}.q-chk input{accent-color:#FEAC01;width:16px;height:16px}
-    .q-estg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+    .q-estg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
     .q .q-estg button{font:inherit;font-size:13.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 8px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink2);cursor:pointer;white-space:nowrap}
     .q-estg button i{width:8px;height:8px;border-radius:50%;flex:none}
     .q .q-estg button.on{border-color:#FEAC01;background:#FFF8E6;color:#292524;box-shadow:0 0 0 1px #FEAC01 inset}
@@ -621,7 +622,7 @@ function Styles() {
     .q .q-vispau .q-swb.on{background:#C9C5BF!important}
     .q-cdim .q-ft,.q-cdim img{opacity:.4;filter:grayscale(1)}.q-cdim .q-c1 b,.q-cdim .q-c1 .q-pr,.q-cdim .q-c1 .q-pr b{color:var(--mute)}
     .q-c2o{display:inline-flex;align-items:center;gap:4px;background:#F1EFEC;color:var(--ink2);font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}.q-c2o svg{width:12px;height:12px}
-    @media (max-width:560px){.q-estg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media (max-width:560px){.q .q-estg button{padding:10px 4px;gap:6px;font-size:13px}}
     .q-swoff{opacity:.45}.q-swoff .q-swb{cursor:not-allowed}.q-solo{margin-top:12px}.q-solo .q-hint{display:block;margin-top:6px}
 
     .q-sug{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
