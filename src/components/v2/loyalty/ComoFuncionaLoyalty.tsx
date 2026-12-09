@@ -77,7 +77,7 @@ export default function ComoFuncionaLoyalty({ open, onClose, slug, meta, icono, 
           <button type="button" className="lf-ok" onClick={onClose}>Entendido</button>
         </div>
       </div>
-      <style>{CSS}</style>
+      <style>{CSS_COMO}</style>
     </div>,
     document.body,
   );
@@ -86,7 +86,7 @@ export default function ComoFuncionaLoyalty({ open, onClose, slug, meta, icono, 
 const BTN_CSS = `.lc-como{display:inline-flex;align-items:center;gap:5px;border:1px solid #FDDD8C;background:#FFF6DD;padding:3px 11px 3px 8px;border-radius:999px;font:inherit;font-size:13px;font-weight:600;color:#8A5A00;cursor:pointer;white-space:nowrap;transition:background .15s;font-family:Inter,system-ui,sans-serif}
 .lc-como:hover{background:#FFECB3;border-color:#FEAC01}.lc-como svg{width:15px;height:15px;color:#E09A00}`;
 
-const CSS = `
+export const CSS_COMO = `
 .lf-ov{position:fixed;inset:0;z-index:1000;background:rgba(41,37,36,.45);backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px;animation:lfF .18s ease}
 .lf-m{position:relative;width:min(860px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#fff;border-radius:24px;box-shadow:0 30px 80px rgba(41,37,36,.28);animation:lfU .26s cubic-bezier(.2,.9,.3,1.2);font-family:Inter,system-ui,sans-serif;color:#292524}
 .lf-m *{font-family:inherit;box-sizing:border-box}
