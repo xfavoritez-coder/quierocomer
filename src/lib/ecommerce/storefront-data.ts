@@ -557,13 +557,23 @@ export async function getEcommerceStorefrontBaseCached(key: string, opts?: { fro
   const fromApp = opts?.fromApp === true;
   const resolved = await resolveEcommerceTenant(key);
   if (!resolved) return null;
+  // Día de Chile (YYYY-MM-DD) en la CLAVE del cache. loadEcommerceStorefront filtra
+  // los platos por día (Dish.daysOfWeek) con el "hoy" del momento en que se construye
+  // la entrada; como ese resultado queda congelado en la Data Cache hasta 10 min, una
+  // entrada construida ayer servía el set de ayer. En una marca (kojo.cl) eso hace que
+  // el plato "solo miércoles" aparezca un instante (sucursal representante, cache de
+  // hoy) y desaparezca al cambiar a la sucursal guardada (cache de ayer), o al revés.
+  // Clave por día ⇒ nunca se sirve el filtro de un día anterior; a medianoche se
+  // construye una entrada nueva ya filtrada para hoy. SSR y el fetch del cliente
+  // comparten la misma clave, así que coinciden (sin parpadeo).
+  const chileDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date());
   return unstable_cache(
     async () => {
       const r = await loadEcommerceStorefront(key, { fromApp });
       if (!r) throw new Error("ecom storefront not found: " + key); // no cachear "no existe"
       return r;
     },
-    ["ecom-storefront", resolved.id, String(fromApp)],
+    ["ecom-storefront", resolved.id, String(fromApp), chileDay],
     // Taggeado por id (invalidación directa del panel) y por slug (para que el mismo
     // revalidateQrCache(slug) que ya corre al editar el menú también lo invalide).
     { tags: ["ecom-storefront", `ecom-storefront-id-${resolved.id}`, `ecom-storefront-slug-${resolved.slug}`], revalidate: 600 },
