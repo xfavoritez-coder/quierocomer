@@ -553,7 +553,7 @@ export default function InicioV2() {
       .then((d) => { if (vivo) setRecords(d && !d.error ? d : null); });
     return () => { vivo = false; };
   }, [clave]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [tiempo, setTiempo] = useState<{ mostrar: boolean; pedidos?: number; promedio?: number | null; prometido?: number | null; pctATiempo?: number | null; sucursales?: Record<string, { pedidos: number; promedio: number | null; prometido: number | null }> } | null>(null);
+  const [tiempo, setTiempo] = useState<{ mostrar: boolean; pedidos?: number; promedio?: number | null; prometido?: number | null; pctATiempo?: number | null; despacho?: { monto: number; pedidos: number; sucursales: Record<string, { n: number; monto: number }> }; sucursales?: Record<string, { pedidos: number; promedio: number | null; prometido: number | null }> } | null>(null);
   useEffect(() => {
     if (!rid && !ids) { setTiempo(null); return; }
     let vivo = true;
@@ -807,6 +807,16 @@ export default function InicioV2() {
             value: <span style={pasado > 0 ? { color: "#DC2626" } : undefined}>{tiempo.promedio ? `${tiempo.promedio} min` : "—"}</span>,
             d: <>{pasado > 0 && <em className="q-kd q-dn">▲ {pasado} min sobre lo prometido</em>}
               <span className="q-kx">{tiempo.pedidos ? <>{tiempo.prometido ? <>Prometido {tiempo.prometido} min · </> : null}desde que entra hasta que se entrega · {tiempo.pedidos} {tiempo.pedidos === 1 ? "reparto" : "repartos"}</> : <>Sin repartos entregados en este período{tiempo.prometido ? ` · prometido ${tiempo.prometido} min` : ""}</>}</span></> };
+        })()] : []),
+        // Costo de despacho (dueño, dic 2026): cuánto pagaron los clientes por el delivery en el período. Con varias
+        // sucursales, el detalle por sucursal debajo (como los descuentos).
+        ...(tiempo?.despacho && tiempo.despacho.pedidos > 0 ? [(() => {
+          const dp = tiempo.despacho!;
+          const filas = Object.entries(dp.sucursales).sort((a, b) => b[1].monto - a[1].monto);
+          return { label: "Cobrado en despacho", value: fmt(dp.monto), c: "#EA580C",
+            d: porSuc && filas.length > 1
+              ? <span className="q-kx">{filas.slice(0, 4).map(([id, x]) => <span key={id} className="q-kxl"><span>{nombres[id] || "Sucursal"} · {x.n.toLocaleString("es-CL")} {x.n === 1 ? "despacho" : "despachos"}</span><b>{fmt(x.monto)}</b></span>)}</span>
+              : <span className="q-kx">{dp.pedidos.toLocaleString("es-CL")} {dp.pedidos === 1 ? "despacho" : "despachos"} · promedio {fmt(Math.round(dp.monto / dp.pedidos))} · lo pagan tus clientes</span> };
         })()] : []),
       ]} />
       </div>

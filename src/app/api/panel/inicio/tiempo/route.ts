@@ -33,20 +33,39 @@ export async function GET(req: NextRequest) {
     const df = parseEcommerceConfig(r.ecommerceConfig).delifast;
     return r.centroPedidosEnabled || !!(df?.enabled && df?.email && df?.password && df?.plataforma);
   });
-  if (!conReparto.length) return NextResponse.json({ mostrar: false });
+  const desde = chileDayStart(from) ?? new Date(), hasta = chileDayEnd(to) ?? new Date();
+  const todos = new Set(ids);
+  // Pedidos ruteados (dueño, dic 2026: Kojo Recoleta no mostraba tiempo): una marca puede despachar desde la cocina de
+  // OTRO local (OnlineOrder.fulfilledByRestaurantId). Ese reparto queda en el POS del local que cocina, con
+  // rawPayload.brandOrigin = la marca. Se cuenta en la marca (igual que las ventas) y no en el local que cocina.
+  const cocinas = await prisma.onlineOrder.findMany({
+    where: { restaurantId: { in: ids }, createdAt: { gte: desde, lte: hasta }, fulfilledByRestaurantId: { not: null } },
+    select: { fulfilledByRestaurantId: true }, distinct: ["fulfilledByRestaurantId"],
+  }).then((xs) => xs.map((x) => x.fulfilledByRestaurantId!).filter(Boolean)).catch(() => [] as string[]);
+  const marcaDe = (o: { restaurantId: string; rawPayload: unknown }): string => {
+    const rp = o.rawPayload && typeof o.rawPayload === "object" ? (o.rawPayload as { brandOrigin?: { id?: string } }) : null;
+    return rp?.brandOrigin?.id || o.restaurantId;
+  };
+  // Costo de despacho (dueño, dic 2026): cuánto pagaron los clientes por el delivery en el período, en cualquier
+  // sucursal (tenga o no repartidores propios). Por sucursal para la vista de varias.
+  const conCosto = await prisma.posOrder.findMany({
+    where: { restaurantId: { in: [...new Set([...ids, ...cocinas])] }, isDelivery: true, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: desde, lte: hasta }, deliveryFee: { gt: 0 } },
+    select: { restaurantId: true, deliveryFee: true, rawPayload: true },
+    take: 20000,
+  }).catch(() => [] as { restaurantId: string; deliveryFee: number; rawPayload: unknown }[]);
+  const dPor = new Map<string, { n: number; monto: number }>();
+  for (const o of conCosto) {
+    const m = marcaDe(o);
+    if (!todos.has(m)) continue;
+    const x = dPor.get(m) || { n: 0, monto: 0 }; x.n++; x.monto += o.deliveryFee; dPor.set(m, x);
+  }
+  const despacho = { monto: [...dPor.values()].reduce((a, x) => a + x.monto, 0), pedidos: [...dPor.values()].reduce((a, x) => a + x.n, 0), sucursales: Object.fromEntries(dPor) };
+  if (!conReparto.length) return NextResponse.json({ mostrar: false, despacho });
 
   // Tiempo prometido (dueño, dic 2026): el que el local tiene configurado en el punto de venta para delivery
   // (el mismo que ve el cliente al pedir). Sin comparar con la semana pasada.
   const prom = new Map(conReparto.map((r) => [r.id, parseWaitMinutes(parseStoreConfig(r.ecommerceStoreConfig).waitTimeDelivery, 0) || null]));
-  // Pedidos ruteados (dueño, dic 2026: Kojo Recoleta no mostraba tiempo): una marca puede despachar desde la cocina de
-  // OTRO local (OnlineOrder.fulfilledByRestaurantId). Ese reparto queda en el POS del local que cocina, con
-  // rawPayload.brandOrigin = la marca. Se cuenta en la marca (igual que las ventas) y no en el local que cocina.
   const propios = new Set(conReparto.map((r) => r.id));
-  const desde = chileDayStart(from) ?? new Date(), hasta = chileDayEnd(to) ?? new Date();
-  const cocinas = await prisma.onlineOrder.findMany({
-    where: { restaurantId: { in: [...propios] }, createdAt: { gte: desde, lte: hasta }, fulfilledByRestaurantId: { not: null } },
-    select: { fulfilledByRestaurantId: true }, distinct: ["fulfilledByRestaurantId"],
-  }).then((xs) => xs.map((x) => x.fulfilledByRestaurantId!).filter(Boolean)).catch(() => [] as string[]);
   const os = await prisma.posOrder.findMany({
     where: {
       restaurantId: { in: [...new Set([...propios, ...cocinas])] }, isDelivery: true, posStatus: { not: "canceled" }, provider: { not: "legacy" },
@@ -56,10 +75,6 @@ export async function GET(req: NextRequest) {
     select: { restaurantId: true, createdAt: true, opsDeliveredAt: true, completedAt: true, rawPayload: true },
     take: 20000,
   });
-  const marcaDe = (o: { restaurantId: string; rawPayload: unknown }): string => {
-    const rp = o.rawPayload && typeof o.rawPayload === "object" ? (o.rawPayload as { brandOrigin?: { id?: string } }) : null;
-    return rp?.brandOrigin?.id || o.restaurantId;
-  };
   const por = new Map<string, { n: number; suma: number; ok: number }>();
   let n = 0, suma = 0, conProm = 0, sumProm = 0, aTiempo = 0;
   for (const o0 of os) {
@@ -78,6 +93,7 @@ export async function GET(req: NextRequest) {
   const unaProm = conReparto.length === 1 ? prom.get(conReparto[0].id) ?? null : null;
   return NextResponse.json({
     mostrar: true,
+    despacho,
     pedidos: n,
     promedio: n ? Math.round(suma / n) : null,
     // Con varias sucursales: el prometido promedio de los repartos (cada uno con el de su local).

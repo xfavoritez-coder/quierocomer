@@ -600,14 +600,18 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     if (!mal.length) return null;
     const nom = (r: (typeof mal)[number]) => [r.name, r.branchName || r.commune].filter(Boolean).join(" · ");
     const tit = mal.length === 1 ? `${nom(mal[0])} tiene el plan vencido` : `${mal.length} de tus sucursales tienen el plan vencido`;
-    return <div className="qc-cinta qc-cinta-dn" role="status">
+    const corto = mal.length === 1 ? `${mal[0].branchName || mal[0].commune || mal[0].name}: plan vencido` : `${mal.length} sucursales con el plan vencido`;
+    // Celular (dueño, dic 2026): una sola línea compacta, texto corto a la izquierda y «Pagar →» a la derecha.
+    return <div className="qc-cinta qc-cinta-dn qc-cm" role="status">
       <style>{`.qc-cinta{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center}
 .qc-cinta-dn{background:#B42318}.qc-cinta b{font-weight:700}.qc-cinta span{opacity:.92}
 .qc-cinta a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
 .qc-cinta svg{width:15px;height:15px;flex:none}
-@media(max-width:700px){.qc-cinta span{display:none}}`}</style>
+@media(max-width:700px){.qc-cinta span{display:none}}
+.qc-cm .qc-cm-s,.qc-cm .qc-cm-a{display:none}
+@media(max-width:700px){.qc-cm{flex-wrap:nowrap;justify-content:flex-start;gap:7px;padding:8px 14px;font-size:12.5px;text-align:left}.qc-cm .qc-cm-t,.qc-cm .qc-cm-b{display:none}.qc-cm .qc-cm-s{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qc-cm .qc-cm-a{display:inline;background:#fff;color:#B42318;text-decoration:none;padding:3px 10px;border-radius:99px;font-size:12px}}`}</style>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></svg>
-      <b>{tit}</b><span>Págalas para que sus tiendas, cartas y pedidos sigan funcionando.</span><a href="/panel/suscripcion">Ir a Mi suscripción →</a>
+      <b className="qc-cm-t">{tit}</b><b className="qc-cm-s">{corto}</b><span>Págalas para que sus tiendas, cartas y pedidos sigan funcionando.</span><a className="qc-cm-b" href="/panel/suscripcion">Ir a Mi suscripción →</a><a className="qc-cm-a" href="/panel/suscripcion">Pagar →</a>
     </div>;
   })();
   const logoMenu = vista.tipo !== "una" ? <Pila rs={rsVista} card={18} paso={4} badge={false} /> : <Logo r={selected} size={24} />;
