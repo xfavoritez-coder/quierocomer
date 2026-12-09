@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { LayoutDashboard, Users, Target, CreditCard, Receipt, Settings } from "lucide-react";
+import { LayoutDashboard, Users, Target, CreditCard, Receipt, Settings, ShoppingBag } from "lucide-react";
 
 const F = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 const GOLD = "#F4A623";
@@ -13,6 +13,7 @@ const NAV: NavItem[] = [
   { icon: <LayoutDashboard size={18} />, label: "Dashboard", href: "/admin" },
   { icon: <Users size={18} />, label: "Clientes", href: "/admin/clientes" },
   { icon: <Target size={18} />, label: "Leads", href: "/admin/leads" },
+  { icon: <ShoppingBag size={18} />, label: "Pedidos online", href: "/admin/pedidos-ecommerce" },
   { icon: <CreditCard size={18} />, label: "Planes", href: "/admin/planes" },
   { icon: <Receipt size={18} />, label: "Facturación", href: "/admin/facturas" },
   { icon: <Settings size={18} />, label: "Ajustes", href: "/admin/ajustes" },
