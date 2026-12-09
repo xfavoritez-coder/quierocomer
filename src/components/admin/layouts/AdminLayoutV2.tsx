@@ -319,7 +319,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   }, [selected, loy, basePath, msKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const lockedKey = JSON.stringify(locked);
   // Prueba gratis activa del módulo que se está mirando (o la primera, en Inicio).
-  const PRUEBA_GRUPO: Record<string, [string, string]> = { "tienda-online": ["tienda", "Tienda online"], "punto-de-venta": ["pos", "Punto de venta"], inventario: ["inventario", "Inventario"], finanzas: ["finanzas", "Finanzas"], "pedidos-whatsapp": ["whatsapp", "Pedidos Wsp"] };
+  const PRUEBA_GRUPO: Record<string, [string, string]> = { "tienda-online": ["tienda", "Tienda online"], "punto-de-venta": ["pos", "Punto de venta"], inventario: ["inventario", "Inventario"], finanzas: ["finanzas", "Finanzas"], "pedidos-whatsapp": ["whatsapp", "Pedidos Wsp"], "carta-inteligente": ["menudig", "Carta inteligente"] };
   const pruebasSel = Object.entries((selected?.pruebas || {}) as Record<string, { fin: string; estado: string }>)
     .flatMap(([slug, p]) => { const d = diasPrueba(p); return d && PRUEBA_GRUPO[slug] ? [{ grupo: PRUEBA_GRUPO[slug][0], nombre: PRUEBA_GRUPO[slug][1], dias: d }] : []; });
   // Permisos del POS de la persona (los mismos que usa el POS): el dueño y superadmin ven todo.
@@ -712,7 +712,9 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       const it = isOn && activeItem ? activeItem : gr.items[0];
       return it.external
         ? <a data-tour={gr.id} className={`v2-it v2-ic${isOn ? " on" : ""}`} href={it.href} target="_blank" rel="noopener noreferrer" title={gr.label}><Icon className="i" /></a>
-        : <Link data-tour={gr.id} className={`v2-it v2-ic${isOn ? " on" : ""}${gr.locked ? " v2-lock" : ""}`} href={it.href} title={gr.label}><Icon className="i" /></Link>;
+        : <Link data-tour={gr.id} className={`v2-it v2-ic${isOn ? " on" : ""}${gr.locked ? " v2-lock" : ""}`} href={it.href} title={isOn ? `${gr.label} · mostrar menú` : gr.label}
+            // Clic en la sección en la que ya estás: abre el menú (y su grupo) en vez de recargar la vista.
+            onClick={isOn ? (e) => { e.preventDefault(); setOpen((o) => new Set(o).add(gr.id)); toggleCol(); } : undefined}><Icon className="i" /></Link>;
     }
     const ext = !gr.locked ? EXT[gr.id] : undefined;
     if (ext) return (
