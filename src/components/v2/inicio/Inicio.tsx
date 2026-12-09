@@ -643,9 +643,8 @@ export default function InicioV2() {
             <div className="q-lnk">{links.map(([n, u]) => <a key={n} href={`https://${u}`} target="_blank" rel="noopener noreferrer"><span><b>{n}</b><small>{u}</small></span><ExternalLink /></a>)}</div>
           </Box>
           <Box title="Te ayudamos">
-            <p className="q-note" style={{ margin: "0 18px 12px" }}>¿Dudas para partir? Te ayudamos por WhatsApp o en una llamada.</p>
+            <p className="q-note" style={{ margin: "0 18px 12px" }}>¿Dudas para partir? Te ayudamos en una llamada.</p>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", padding: "0 18px 16px" }}>
-              <a className="q-btn q-ghost" href="/panel/ayuda"><MessageCircle />Escríbenos</a>
               <a className="q-btn q-ghost" href="/panel/ayuda">Agendar una llamada</a>
             </div>
           </Box>
