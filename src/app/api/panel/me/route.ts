@@ -5,9 +5,25 @@ import { pruebasDe } from "@/lib/pruebas";
 import { esSesionDemo } from "@/lib/cuentaDemo";
 import { ponerDemoAlDiaSiFalta } from "@/lib/demoAlDia";
 import { comunaDe } from "@/lib/communeUtils";
+import { localesConCarta, planDelPanel } from "@/lib/billing/cartaPagada";
 
 // La primera carga del día de la cuenta demo puede correr sus fechas (unos segundos).
 export const maxDuration = 60;
+
+// «Último ingreso» de Usuarios y permisos: antes solo se movía al escribir la contraseña, y la sesión dura
+// días, así que quien entraba con la sesión abierta seguía con la fecha de su último login. Ahora se
+// anota al abrir el panel, a lo más una vez cada 15 minutos por persona (un update condicional, sin
+// esperar). No se anota cuando entra el superadmin «como» el local (trae la sesión de /admin).
+const CADA_MS = 15 * 60 * 1000;
+function anotarIngreso(req: NextRequest, tipo: "miembro" | "dueno", id: string) {
+  if (req.cookies.get("admin_token")?.value) return;
+  const antes = new Date(Date.now() - CADA_MS);
+  const where = { id, OR: [{ lastLoginAt: null }, { lastLoginAt: { lt: antes } }] };
+  const p = tipo === "miembro"
+    ? prisma.teamMember.updateMany({ where, data: { lastLoginAt: new Date() } })
+    : prisma.restaurantOwner.updateMany({ where, data: { lastLoginAt: new Date() } });
+  p.catch(() => {});
+}
 
 export async function GET(req: NextRequest) {
   const token = req.cookies.get("panel_token")?.value;
@@ -54,6 +70,7 @@ export async function GET(req: NextRequest) {
 
       if (!member) return NextResponse.json({ error: "User not found" }, { status: 401 });
       if (member.status !== "ACTIVE") return NextResponse.json({ error: "Cuenta no activa" }, { status: 403 });
+      anotarIngreso(req, "miembro", member.id);
 
       // Un usuario de equipo puede tener acceso a varias sucursales (una fila
       // TeamMember por local, mismo email, del mismo dueño). Devolvemos todas.
@@ -71,6 +88,7 @@ export async function GET(req: NextRequest) {
       const seen = new Set<string>();
       const finMiembro = await localesConFinanzas(siblings.flatMap((s) => (s.restaurant ? [{ id: s.restaurant.id, slug: s.restaurant.slug }] : [])));
       const pruMiembro = await pruebasDe(siblings.flatMap((s) => (s.restaurant ? [s.restaurant.id] : [])));
+      const cartaMiembro = await localesConCarta(siblings.flatMap((s) => (s.restaurant ? [s.restaurant.id] : [])));
       const restaurants = siblings
         .filter((s) => {
           if (!s.restaurant || seen.has(s.restaurant.id)) return false;
@@ -89,7 +107,7 @@ export async function GET(req: NextRequest) {
             : null;
           // Secciones del POS visibles para este usuario (null = todas).
           const memberPos = Array.isArray(s.posSections) ? (s.posSections as string[]) : null;
-          return { ...rest, commune: comunaDe(rest.commune, rest.address), menuSections: memberSections, posSections: memberPos, isGarzon: !!s.isGarzon, branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null, fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null, faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null, hasToteat: !!toteatApiToken, isDemo: !!isDemo, hasControl: !!controlEnabled, hasFinancial: true, finanzasOn: finMiembro.has(rest.id), pruebas: pruMiembro[rest.id] || {} };
+          return { ...rest, plan: planDelPanel(rest.plan, cartaMiembro.has(rest.id)), commune: comunaDe(rest.commune, rest.address), menuSections: memberSections, posSections: memberPos, isGarzon: !!s.isGarzon, branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null, fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null, faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null, hasToteat: !!toteatApiToken, isDemo: !!isDemo, hasControl: !!controlEnabled, hasFinancial: true, finanzasOn: finMiembro.has(rest.id), pruebas: pruMiembro[rest.id] || {} };
         });
 
       return NextResponse.json({
@@ -113,6 +131,8 @@ export async function GET(req: NextRequest) {
     if (!owner) {
       return NextResponse.json({ error: "Owner not found" }, { status: 401 });
     }
+    // La cuenta demo no se anota.
+    if (owner.status !== "SUSPENDED" && !owner.restaurants.some((r) => r.isDemo)) anotarIngreso(req, "dueno", owner.id);
 
     // Demo tokens don't require ACTIVE status check
     if (owner.status === "SUSPENDED") {
@@ -120,9 +140,11 @@ export async function GET(req: NextRequest) {
     }
 
     // Don't leak the API token to the client; just expose a boolean
-    const [finDueno, pruDueno] = await Promise.all([localesConFinanzas(owner.restaurants), pruebasDe(owner.restaurants.map((x) => x.id))]);
+    const [finDueno, pruDueno, cartaDueno] = await Promise.all([localesConFinanzas(owner.restaurants), pruebasDe(owner.restaurants.map((x) => x.id)), localesConCarta(owner.restaurants.map((x) => x.id))]);
     const restaurants = owner.restaurants.map(({ toteatApiToken, isDemo, controlEnabled, financialEnabled: _fin, ecommerceStoreConfig, ...rest }) => ({
       ...rest,
+      // Carta inteligente contratada en Mi suscripción → cuenta como PREMIUM aunque Restaurant.plan diga otra cosa.
+      plan: planDelPanel(rest.plan, cartaDueno.has(rest.id)),
       commune: comunaDe(rest.commune, rest.address),
       branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null,
       fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null,

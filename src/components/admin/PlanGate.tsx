@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { canAccess, requiredPlan, PLAN_INFO, type Feature, type Plan as PlanKey } from "@/lib/plans";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
+import { useUiVersion } from "@/lib/admin/uiVersion";
+import ActivarCarta, { FUNCIONES_CARTA } from "@/components/v2/menudigital/ActivarCarta";
 import { Tag, Megaphone, BarChart3, Globe, Bell, Mail, Cake, Users, UtensilsCrossed, LayoutGrid, FileText, ShoppingCart } from "lucide-react";
 type Plan = PlanKey;
 
@@ -40,14 +42,17 @@ export default function PlanGate({ plan, feature, children, blur = true }: Props
   const hasAccess = canAccess(plan, feature);
   const { selectedRestaurantId } = usePanelSession();
   const [trialUsed, setTrialUsed] = useState(false);
+  const ui = useUiVersion();
+  // Diseño nuevo (dic 2026): las funciones de la carta muestran la página «Activar Carta inteligente».
+  const cartaV2 = ui === "v2" && !!FUNCIONES_CARTA[feature];
 
   useEffect(() => {
-    if (hasAccess || !selectedRestaurantId) return;
+    if (hasAccess || !selectedRestaurantId || cartaV2) return;
     fetch(`/api/billing/status?restaurantId=${selectedRestaurantId}`)
       .then(r => r.ok ? r.json() : null)
       .then(d => { if (d?.trialUsed) setTrialUsed(true); })
       .catch(() => {});
-  }, [hasAccess, selectedRestaurantId]);
+  }, [hasAccess, selectedRestaurantId, cartaV2]);
 
   if (hasAccess) return <>{children}</>;
 
@@ -56,6 +61,8 @@ export default function PlanGate({ plan, feature, children, blur = true }: Props
   const cfg = FEATURE_CONFIG[feature];
 
   if (!blur) return null;
+  if (cartaV2) return <ActivarCarta feature={feature} />;
+  if (ui === null && FUNCIONES_CARTA[feature]) return null; // mientras se sabe el diseño, sin el bloqueo morado de paso
 
   const openModal = () => {
     window.dispatchEvent(new CustomEvent("show-plan-modal", { detail: { initialTab: needed } }));

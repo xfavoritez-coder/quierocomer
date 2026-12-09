@@ -1,4 +1,5 @@
-// Prueba gratis de 7 días (dueño, dic 2026): Tienda online, Punto de venta, Inventario, Finanzas y Pedidos Wsp.
+// Prueba gratis de 7 días (dueño, dic 2026): Tienda online, Punto de venta, Inventario, Finanzas, Pedidos Wsp,
+// Recuperación y Carta inteligente.
 // La activa el propio local desde la vitrina del módulo, una sola vez por módulo y local, sin tarjeta.
 //
 // NO usa billing_subscription (un ítem TRIALING se suma al cobro mensual): se guarda aparte en
@@ -15,11 +16,17 @@
 // Descuento: si activa mientras prueba, 20% el primer mes. Se pone como promo del local («Prueba gratis ·
 // primer mes», mismo mecanismo que el descuento especial del superadmin) al tocar «Activar» durante la
 // prueba, y el cron lo quita después del primer pago (o si no paga, 2 días después de terminar la prueba).
+//
+// Carta inteligente (dic 2026): su «marca» es Restaurant.plan (lo que leen el panel y la carta pública). Solo se
+// ofrece con la Carta gratis (plan FREE): la prueba lo pasa a PREMIUM sin tocar subscriptionStatus, y al vencer,
+// si no contrató la Carta inteligente, vuelve a FREE (los anuncios, ofertas, etc. no se borran).
 // Solo servidor.
 import { prisma } from "@/lib/prisma";
 import { guardarPromo, leerPromo } from "@/lib/billing/promo";
+import { IDS_CARTA } from "@/lib/billing/cartaPagada";
+import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
 
-export const MODULOS_PRUEBA = ["tienda-online", "punto-de-venta", "inventario", "finanzas", "pedidos-whatsapp", "recuperacion-de-clientes"] as const;
+export const MODULOS_PRUEBA = ["tienda-online", "punto-de-venta", "inventario", "finanzas", "pedidos-whatsapp", "recuperacion-de-clientes", "carta-inteligente"] as const;
 export type ModuloPrueba = (typeof MODULOS_PRUEBA)[number];
 export const DIAS_PRUEBA = 7;
 export const PCT_DESCUENTO = 20;
@@ -44,7 +51,20 @@ async function recuperacionOn(rid: string): Promise<boolean> {
   const c = r?.ecommerceStoreConfig as { recovery?: { enabled?: boolean } } | null;
   return !!c?.recovery?.enabled;
 }
+const CARTA = "carta-inteligente";
+async function cartaContratada(rid: string): Promise<boolean> {
+  return (await prisma.billingSubscription.count({ where: { restaurantId: rid, itemId: { in: IDS_CARTA }, status: "ACTIVE" } })) > 0;
+}
 async function encender(rid: string, m: ModuloPrueba, on: boolean) {
+  if (m === CARTA) {
+    const r = await prisma.restaurant.findUnique({ where: { id: rid }, select: { plan: true, slug: true } });
+    if (!r) return;
+    // Encender: solo desde la Carta gratis. Apagar: solo si sigue en PREMIUM y no contrató la carta (no se baja un plan pagado).
+    if (on && r.plan === "FREE") await prisma.restaurant.update({ where: { id: rid }, data: { plan: "PREMIUM" } });
+    if (!on && r.plan === "PREMIUM" && !(await cartaContratada(rid))) await prisma.restaurant.update({ where: { id: rid }, data: { plan: "FREE" } });
+    revalidateQrCache(r.slug);
+    return;
+  }
   if (m === REC) {
     const r = await prisma.restaurant.findUnique({ where: { id: rid }, select: { ecommerceStoreConfig: true } });
     const prev = (r?.ecommerceStoreConfig && typeof r.ecommerceStoreConfig === "object" && !Array.isArray(r.ecommerceStoreConfig)) ? (r.ecommerceStoreConfig as Record<string, unknown>) : {};
@@ -87,8 +107,9 @@ export function finDePrueba(inicio: Date): Date {
 
 /** ¿El local ya puede usar el módulo sin prueba? (si es así, no se ofrece). */
 async function yaLoTiene(rid: string, m: ModuloPrueba): Promise<boolean> {
-  const r = await prisma.restaurant.findUnique({ where: { id: rid }, select: { ecommerceEnabled: true, posEnabled: true, bodegaEnabled: true, orderingNavHidden: true, slug: true } });
+  const r = await prisma.restaurant.findUnique({ where: { id: rid }, select: { ecommerceEnabled: true, posEnabled: true, bodegaEnabled: true, orderingNavHidden: true, slug: true, plan: true } });
   if (!r) return true;
+  if (m === CARTA) return r.plan !== "FREE" || (await cartaContratada(rid));
   if (m === WSP) return !r.orderingNavHidden;
   if (m === REC) return recuperacionOn(rid);
   const marca = MARCA[m];
@@ -102,6 +123,7 @@ export async function iniciarPrueba(rid: string, m: ModuloPrueba, autor?: string
   const g = leer(s?.value);
   if (g[m]) return { ok: false, error: "Ya usaste la prueba gratis de este módulo." };
   if (await yaLoTiene(rid, m)) return { ok: false, error: "Ya tienes este módulo activo." };
+  if (m === CARTA && (await cartaRiesgosa(rid))) return { ok: false, error: "No pudimos empezar la prueba en este local. Actívala desde Mi suscripción." };
   const inicio = new Date();
   const prueba: Prueba = { inicio: inicio.toISOString(), fin: finDePrueba(inicio).toISOString(), estado: "activa" };
   g[m] = prueba;
@@ -109,6 +131,14 @@ export async function iniciarPrueba(rid: string, m: ModuloPrueba, autor?: string
   await encender(rid, m, true);
   await prisma.panelActivity.create({ data: { restaurantId: rid, action: "prueba_iniciada", details: { modulo: m, fin: prueba.fin, autor: autor || null } } }).catch(() => {});
   return { ok: true, prueba };
+}
+
+/** Carta: el cron diario baja a FREE (y deja subscriptionStatus en NONE) a los locales con plan pagado, ACTIVE, sin
+ *  tarjeta y con el período vencido. Si pasarlo a PREMIUM lo dejaría en ese caso, no se ofrece la prueba. */
+async function cartaRiesgosa(rid: string): Promise<boolean> {
+  const r = await prisma.restaurant.findUnique({ where: { id: rid }, select: { subscriptionStatus: true, billingExempt: true, mpSubscriptionId: true, flowCustomerId: true, currentPeriodEnd: true } });
+  if (!r || r.subscriptionStatus !== "ACTIVE" || r.billingExempt || r.mpSubscriptionId || r.flowCustomerId) return false;
+  return !r.currentPeriodEnd || r.currentPeriodEnd.getTime() < Date.now() + (DIAS_PRUEBA + 2) * 864e5;
 }
 
 /**
@@ -134,7 +164,7 @@ export async function aplicarDescuentoPrueba(rid: string): Promise<boolean> {
 /** ¿Contrató algo después de empezar la prueba? (cualquier ítem activado desde entonces). */
 async function contratoDesde(rid: string, m: ModuloPrueba, desde: Date): Promise<boolean> {
   const where = { restaurantId: rid, status: "ACTIVE", activatedAt: { gte: desde } } as const;
-  const filtro = m === "tienda-online" ? { categoryId: "tienda-online" } : m === "punto-de-venta" ? { categoryId: "__plans" } : m === WSP ? { itemId: { in: ITEMS_WSP } } : m === REC ? { itemId: { in: ITEMS_REC } } : {};
+  const filtro = m === "tienda-online" ? { categoryId: "tienda-online" } : m === "punto-de-venta" ? { categoryId: "__plans" } : m === WSP ? { itemId: { in: ITEMS_WSP } } : m === REC ? { itemId: { in: ITEMS_REC } } : m === CARTA ? { itemId: { in: IDS_CARTA } } : {};
   return (await prisma.billingSubscription.count({ where: { ...where, ...filtro } })) > 0;
 }
 
