@@ -104,33 +104,34 @@ function top5<T>(xs: T[], v: (x: T) => number, label: (x: T) => string, key: (x:
 }
 
 // ── Conclusiones automáticas ─────────────────────────────────────────────────────────────────────────
-type Idea = { i: React.ReactNode; t: React.ReactNode; tono?: "up" | "dn" };
+// Cada idea: etiqueta corta (k), el dato grande (v) y una línea de contexto (s). Diseño A (dueño, dic 2026).
+type Idea = { i: React.ReactNode; k: string; v: React.ReactNode; s: React.ReactNode; tono?: "up" | "dn" };
 function ideas(c: Ctx, data: Reporte): Idea[] {
   const a = data.actual, b = data.comparar, out: Idea[] = [];
   const dias = a.dias.filter((d) => d.ymd <= c.hoy && d.ventas > 0);
   if (dias.length > 1) {
     const m = dias.reduce((x, y) => (y.ventas > x.ventas ? y : x));
-    out.push({ i: <Trophy />, t: <>Tu mejor día fue el <b>{diaSem(m.ymd).toLowerCase()}</b>: {fmt(m.ventas)} en {num(m.pedidos)} pedidos.</> });
+    out.push({ i: <Trophy />, k: "Mejor día", v: diaSem(m.ymd), s: <>{fmt(m.ventas)} en {num(m.pedidos)} pedidos</> });
   }
   const hs = a.horas.filter((h) => h.ventas > 0);
   if (hs.length > 2 && a.ventas > 0) {
     const h = hs.reduce((x, y) => (y.ventas > x.ventas ? y : x));
-    out.push({ i: <Clock />, t: <>Tu hora fuerte es <b>{HORA(h.hora)}–{HORA((h.hora + 1) % 24)}</b>: ahí entra el {pc(h.ventas, a.ventas)}% de lo que vendes.</> });
+    out.push({ i: <Clock />, k: "Hora fuerte", v: `${HORA(h.hora)}–${HORA((h.hora + 1) % 24)}`, s: <>ahí entra el {pc(h.ventas, a.ventas)}% de la venta</> });
   }
   if (data.sucursales && data.sucursales.length > 1) {
     const s = [...data.sucursales].sort((x, y) => y.ventas - x.ventas)[0];
-    if (s && a.ventas > 0) out.push({ i: <Store />, t: <><b>{c.nombres[s.id] || "Una sucursal"}</b> aporta el {pc(s.ventas, a.ventas)}% de la venta total.</> });
+    if (s && a.ventas > 0) out.push({ i: <Store />, k: "Sucursal que más vende", v: c.nombres[s.id] || "Una sucursal", s: <>aporta el {pc(s.ventas, a.ventas)}% de la venta total</> });
     const cre = data.sucursales.filter((x) => x.comparar && x.comparar.ventas > 0).map((x) => ({ x, p: pct(x.ventas, x.comparar!.ventas) as number })).sort((p, q) => p.p - q.p);
     const peor = cre[0];
-    if (peor && peor.p <= -10) out.push({ i: <TrendingUp />, tono: "dn", t: <><b>{c.nombres[peor.x.id] || "Una sucursal"}</b> vendió {Math.abs(peor.p)}% menos que {c.cmpNombre?.toLowerCase() || "antes"}: vale la pena revisarla.</> });
+    if (peor && peor.p <= -10) out.push({ i: <TrendingUp />, tono: "dn", k: "Para revisar", v: c.nombres[peor.x.id] || "Una sucursal", s: <><span className="rs-dn">▼ {Math.abs(peor.p)}%</span> vs. {c.cmpNombre?.toLowerCase() || "antes"}</> });
   }
   const top = [...a.platos].sort((x, y) => y.venta - x.venta)[0];
-  if (top && top.venta > 0) out.push({ i: <Utensils />, t: <><b>{top.name}</b> es tu producto estrella: {fmt(top.venta)} ({num(Math.round(top.qty))} vendidos).</> });
+  if (top && top.venta > 0) out.push({ i: <Utensils />, k: "Producto estrella", v: top.name, s: <>{fmt(top.venta)} · {num(Math.round(top.qty))} vendidos</> });
   const tk = a.pedidos ? a.ventas / a.pedidos : 0, tkb = b && b.pedidos ? b.ventas / b.pedidos : 0;
   const ptk = tkb ? (pct(tk, tkb) as number) : null;
-  if (ptk != null && Math.abs(ptk) >= 5) out.push({ i: <Wallet />, tono: ptk > 0 ? "up" : "dn", t: <>Tu ticket promedio {ptk > 0 ? "subió" : "bajó"} <b>{Math.abs(ptk)}%</b>: {fmt(tk)} por pedido.</> });
+  if (ptk != null && Math.abs(ptk) >= 5) out.push({ i: <Wallet />, tono: ptk > 0 ? "up" : "dn", k: "Ticket promedio", v: fmt(tk), s: <><span className={ptk > 0 ? "rs-up" : "rs-dn"}>{ptk > 0 ? "▲" : "▼"} {Math.abs(ptk)}%</span> vs. {c.cmpNombre?.toLowerCase() || "antes"}</> });
   const cl = data.clientes;
-  if (cl && cl.compradores > 4) out.push({ i: <Heart />, t: <><b>{pc(cl.vuelven, cl.compradores)}%</b> de tus clientes ya había comprado antes · {num(cl.nuevos)} nuevos.</> });
+  if (cl && cl.compradores > 4) out.push({ i: <Heart />, k: "Clientes que vuelven", v: `${pc(cl.vuelven, cl.compradores)}%`, s: <>ya habían comprado antes · {num(cl.nuevos)} nuevos</> });
   return out.slice(0, 4);
 }
 
@@ -235,7 +236,7 @@ export function ResumenTab({ c }: { c: Ctx }) {
     {lista.length > 0 && (
       <div className="q-box rs-ideas">
         <div className="rs-ti"><Lightbulb /><b>Lo que tienes que saber</b></div>
-        <ul>{lista.map((x, i) => <li key={i} className={x.tono || ""}><span className="rs-ic">{x.i}</span><p>{x.t}</p></li>)}</ul>
+        <ul>{lista.map((x, i) => <li key={i} className={x.tono || ""}><span className="rs-ik"><span className="rs-ic">{x.i}</span>{x.k}</span><b title={typeof x.v === "string" ? x.v : undefined}>{x.v}</b><small>{x.s}</small></li>)}</ul>
       </div>
     )}
 
@@ -256,7 +257,7 @@ export function ResumenTab({ c }: { c: Ctx }) {
         <div className="q-box rs-b">
           <div className="rs-bt"><b>Lo más vendido</b><button className="rs-ver" onClick={() => c.ir("platos")}>Productos <ArrowRight /></button></div>
           {platos.length ? <ol className="rs-top">{platos.map((p, i) => (
-            <li key={p.name}><span className="rs-n">{i + 1}</span><div><span className="rs-tn"><b>{p.name}</b><em>{fmt(p.venta)}</em></span><span className="rs-tb"><i style={{ width: `${(p.venta / maxPl) * 100}%` }} /></span><small>{num(Math.round(p.qty))} vendidos · {pc(p.venta, a.ventas)}% de la venta</small></div></li>
+            <li key={p.name}><div><span className="rs-tn"><b>{p.name}</b><em>{fmt(p.venta)}</em></span><span className="rs-tb"><i style={{ width: `${(p.venta / maxPl) * 100}%` }} /></span><small>{num(Math.round(p.qty))} vendidos · {pc(p.venta, a.ventas)}% de la venta</small></div></li>
           ))}</ol> : <p className="rs-vac">Sin productos vendidos.</p>}
         </div>
         <div className="q-box rs-b">
@@ -380,13 +381,16 @@ function RsStyles() {
     .rs-k4>div{padding:14px 22px;border-left:1px solid var(--line)}.rs-k4>div:first-child{border-left:0}
     .rs-k4 small{display:block;font-size:12px;color:var(--ink3)}.rs-k4 b{display:block;font-size:20px;font-weight:700;color:#292524;margin:2px 0}
     .rs-k4 .q-rp-dl,.rs-k4 .rs-mu{font-size:12px}
-    .rs-ideas{padding:16px 18px;margin-bottom:12px;background:linear-gradient(135deg,#FFFBEB,#fff 60%)}
-    .rs-ti{display:flex;align-items:center;gap:8px;margin-bottom:8px}.rs-ti svg{width:17px;height:17px;color:#D97706}.rs-ti b{font-size:14.5px;color:#292524}
-    .rs-ideas ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}
-    .rs-ideas li{display:flex;gap:10px;align-items:flex-start;padding:8px 0}
-    .rs-ideas p{margin:0;font-size:13.5px;line-height:1.45;color:var(--ink2)}.rs-ideas p b{color:#292524}
-    .rs-ic{width:30px;height:30px;border-radius:9px;background:#FFF4D6;color:#B45309;display:grid;place-items:center;flex:none}.rs-ic svg{width:15px;height:15px}
+    .rs-ideas{padding:16px 18px 18px;margin-bottom:12px}
+    .rs-ti{display:flex;align-items:center;gap:8px;margin-bottom:12px}.rs-ti svg{width:17px;height:17px;color:#A86E00}.rs-ti b{font-size:14.5px;color:#292524}
+    .rs-ideas ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+    .rs-ideas li{display:flex;flex-direction:column;gap:6px;min-width:0;background:#FCFBF9;border:1px solid var(--line);border-radius:14px;padding:14px}
+    .rs-ik{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.05em}
+    .rs-ideas li>b{font-size:21px;font-weight:800;letter-spacing:-.02em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .rs-ideas li>small{font-size:12.5px;color:var(--ink3);line-height:1.4}
+    .rs-ic{width:24px;height:24px;border-radius:8px;background:#FFF1D1;color:#A86E00;display:grid;place-items:center;flex:none}.rs-ic svg{width:13px;height:13px}
     .rs-ideas li.up .rs-ic{background:#ECFDF3;color:#15803D}.rs-ideas li.dn .rs-ic{background:#FEF2F2;color:#B91C1C}
+    .rs-up{color:#15803D;font-weight:700}.rs-dn{color:#B91C1C;font-weight:700}
     .rs-g2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
     .rs-b{padding:16px 18px;min-width:0}.rs-b .q-rp-ch{margin-bottom:30px}
     .rs-bt{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.rs-bt b{font-size:14.5px;color:#292524}.rs-bt .rs-mu{font-size:12.5px}
@@ -405,8 +409,6 @@ function RsStyles() {
     .rs-seg-l{height:30px;border-radius:10px;margin-bottom:14px}.rs-seg-l i{display:grid;place-items:center}.rs-seg-l span{font-size:11.5px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.2)}
     .rs-top{list-style:none;margin:0;padding:0;display:grid;gap:12px}
     .rs-top li{display:flex;gap:12px;align-items:flex-start}.rs-top li>div{flex:1;min-width:0}
-    .rs-n{width:24px;height:24px;border-radius:7px;background:#F3F1EC;color:var(--ink3);font-size:12px;font-weight:700;display:grid;place-items:center;flex:none}
-    .rs-top li:first-child .rs-n{background:#FEAC01;color:#fff}
     .rs-tn{display:flex;justify-content:space-between;gap:10px;font-size:13.5px}.rs-tn b{font-weight:600;color:#292524;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rs-tn em{font-style:normal;font-weight:700;color:#292524;white-space:nowrap}
     .rs-tb{display:block;height:6px;border-radius:9px;background:#F3F1EC;margin:6px 0 4px;overflow:hidden}.rs-tb i{display:block;height:100%;border-radius:9px;background:#FEAC01}
     .rs-top small{font-size:11.5px;color:var(--mute)}
@@ -431,7 +433,7 @@ function RsStyles() {
       .rs-hero{padding:18px 16px 0}.rs-hh>div>b{font-size:32px}
       .rs-te-g{grid-template-columns:1fr 1fr;gap:14px 0}.rs-te-g>div{padding:4px 14px}.rs-te-big{grid-column:1/-1;border-left:0!important;padding-left:0!important}.rs-te-g>div:nth-child(2),.rs-te-g>div:nth-child(4){border-left:0;padding-left:0}.rs-te-g>div:nth-child(3),.rs-te-g>div:nth-child(5){border-left:1px solid var(--line);padding-left:14px}
       .rs-k4{grid-template-columns:1fr 1fr;margin:0 -16px}.rs-k4>div{padding:12px 16px}.rs-k4>div:nth-child(3){border-left:0}.rs-k4>div:nth-child(n+3){border-top:1px solid var(--line)}
-      .rs-ideas ul{grid-template-columns:1fr}
+      .rs-ideas ul{grid-template-columns:1fr 1fr}.rs-ideas li>b{font-size:18px}
       .rs-g2{grid-template-columns:1fr}
       .rs-dn{flex-direction:column;align-items:stretch}.rs-dn-g{align-self:center}
       .rs-cv{height:140px}
