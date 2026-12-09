@@ -102,9 +102,74 @@ export async function proxy(req: NextRequest) {
   return dominios(req);
 }
 
-function dominios(req: NextRequest) {
+// ═══════════════════════════════════════════════════════════
+//  Carta en el dominio propio (dic 2026, src/lib/qr/cartaDominio.ts):
+//  quierocomer.com/qr/<slug> → https://<dominio>/carta-qr[/<slug>] con 307 inmediato, para los locales que lo
+//  activaron. La lista sale de /api/public/carta-dominios y se guarda 60 s en memoria (sin base de datos aquí).
+//  Si la lista no responde, no se reenvía aquí: lo hace de respaldo src/app/qr/[slug]/layout.tsx.
+// ═══════════════════════════════════════════════════════════
+type LocalDominio = { slug: string; dominio: string; unico: boolean; links: boolean };
+let listaDominios: { t: number; v: Map<string, LocalDominio> } | null = null;
+let pidiendo: Promise<void> | null = null;
+
+async function localesConDominio(origen: string): Promise<Map<string, LocalDominio> | null> {
+  if (listaDominios && Date.now() - listaDominios.t < 60_000) return listaDominios.v;
+  if (!pidiendo) {
+    pidiendo = (async () => {
+      try {
+        const ctl = new AbortController();
+        const to = setTimeout(() => ctl.abort(), 1500);
+        const r = await fetch(`${origen}/api/public/carta-dominios`, { signal: ctl.signal, cache: "no-store" });
+        clearTimeout(to);
+        if (r.ok) {
+          const j = (await r.json()) as { locales?: LocalDominio[] };
+          listaDominios = { t: Date.now(), v: new Map((j.locales || []).map((l) => [l.slug, l])) };
+        }
+      } catch { /* sin lista: no se reenvía aquí */ }
+      finally { pidiendo = null; }
+    })();
+  }
+  // Con una lista vieja se usa esa y se actualiza por detrás; solo la primera vez se espera (máx. 1,5 s).
+  if (!listaDominios) await pidiendo;
+  return listaDominios?.v ?? null;
+}
+
+async function cartaEnDominio(req: NextRequest): Promise<string | null> {
+  // Solo la carta y el QR de mesa (/qr/<slug>/mesa/<n> = /qr/<slug>?mesa=<n>); no /garzon, /carta ni /admin.
+  const m = req.nextUrl.pathname.match(/^\/qr\/([^/]+)(?:\/mesa\/([^/]+))?\/?$/);
+  if (!m || m[1] === "admin") return null;
+  let slug = m[1];
+  try { slug = decodeURIComponent(slug); } catch { return null; }
+  const sp = new URLSearchParams(req.nextUrl.searchParams);
+  if (m[2]) { let mesa = m[2]; try { mesa = decodeURIComponent(mesa); } catch { return null; } sp.set("mesa", mesa); }
+  if (sp.get("embed") === "mobile" || sp.get("showcase") === "1") return null; // vistas previas del panel
+  const lista = await localesConDominio(req.nextUrl.origin);
+  const l = lista?.get(slug);
+  if (!l) return null;
+  if (l.links && !sp.get("carta") && !sp.get("mesa")) return null; // esos QR abren la página de links (quierocomer.com)
+  const u = new URL(`https://${l.dominio}/carta-qr${l.unico ? "" : `/${encodeURIComponent(slug)}`}`);
+  for (const [k, v] of sp) if (k !== "gid") u.searchParams.append(k, v);
+  const gid = req.cookies.get("quierocomer_guest_id")?.value;
+  let g = "";
+  try { g = gid ? decodeURIComponent(gid) : ""; } catch { g = ""; }
+  if (/^[A-Za-z0-9_-]{10,64}$/.test(g)) u.searchParams.set("gid", g);
+  return u.toString();
+}
+
+async function dominios(req: NextRequest) {
   const rawHost = (req.headers.get("host") || "").split(":")[0].toLowerCase();
-  if (isAppHost(rawHost)) return NextResponse.next();
+  if (isAppHost(rawHost)) {
+    // La carta (/qr/<slug>) necesita la URL completa en su layout para reenviar al dominio propio del local
+    // (src/app/qr/[slug]/layout.tsx). Siempre se escribe aquí, así nadie puede mandarla inventada.
+    if (req.nextUrl.pathname.startsWith("/qr/")) {
+      const ir = await cartaEnDominio(req);
+      if (ir) return NextResponse.redirect(ir, 307);
+      const headers = new Headers(req.headers);
+      headers.set("x-qc-url", req.nextUrl.pathname + req.nextUrl.search);
+      return NextResponse.next({ request: { headers } });
+    }
+    return NextResponse.next();
+  }
 
   const host = rawHost.replace(/^www\./, "");
   const { pathname, search } = req.nextUrl;
@@ -131,6 +196,31 @@ function dominios(req: NextRequest) {
   // por correo/SMS con el dominio propio del local, pero la página vive en la raíz
   // de QC, no bajo /ecommerce/{host}. No reescribir o caerían al storefront (home).
   if (pathname.startsWith("/pedido/") || pathname.startsWith("/encuesta/")) return NextResponse.next();
+
+  // ── Carta en el dominio propio (dic 2026, src/lib/qr/cartaDominio.ts) ──
+  //   handroll.cl/carta-qr            → (interno) /qr/_dominio   (la página resuelve el local por el dominio)
+  //   kojo.cl/carta-qr/<slug>[/…]     → (interno) /qr/<slug>[/…]
+  //   handroll.cl/qr/<slug>[/…]       → redirige a /carta-qr/<slug>[/…] (links internos de la carta)
+  //   handroll.cl/pedir/<slug>        → quierocomer.com/pedir/<slug> (pedidos por WhatsApp desde la carta)
+  // La página solo muestra cartas de locales de ese dominio; las demás las manda a quierocomer.com.
+  if (pathname === "/carta-qr" || pathname === "/carta-qr/") {
+    const url = req.nextUrl.clone();
+    url.pathname = "/qr/_dominio";
+    return NextResponse.rewrite(url);
+  }
+  if (pathname.startsWith("/carta-qr/")) {
+    const url = req.nextUrl.clone();
+    url.pathname = `/qr/${pathname.slice("/carta-qr/".length)}`;
+    return NextResponse.rewrite(url);
+  }
+  if (pathname.startsWith("/qr/")) {
+    const url = req.nextUrl.clone();
+    url.pathname = `/carta-qr/${pathname.slice("/qr/".length)}`;
+    return NextResponse.redirect(url);
+  }
+  if (pathname.startsWith("/pedir/")) {
+    return NextResponse.redirect(new URL(pathname + search, `https://${MAIN_DOMAIN}`));
+  }
 
   // ── Dominio de ECOMMERCE ──────────────────────────────────
   // Reescribir todas las rutas de dominios de ecommerce a /ecommerce/{host}{pathname}

@@ -21,6 +21,9 @@ export type ConfigLinks = {
   horario: boolean;
   /** Qué abren los QR que ya están impresos (quierocomer.com/qr/<slug>). Sin valor: como siempre. */
   qrImpreso?: "links" | "carta";
+  /** Abrir la carta en el dominio propio de la tienda (handroll.cl/carta-qr) en vez de quierocomer.com, para que el
+   *  comensal sea la misma persona en la carta y en la tienda (src/lib/qr/cartaDominio.ts). */
+  cartaEnDominio?: boolean;
 };
 /** Lo que el local tiene para cada link de QuieroComer (null = no lo tiene activo). */
 export type Disponibles = Record<TipoBase, { url: string; titulo: string; sub?: string } | null>;
@@ -68,6 +71,7 @@ export function normalizar(c: Partial<ConfigLinks> | null | undefined, redesPorD
     ...(c.modo === "LIGHT" || c.modo === "DARK" ? { modo: c.modo } : {}),
     horario: c.horario !== false,
     ...(c.qrImpreso === "links" || c.qrImpreso === "carta" ? { qrImpreso: c.qrImpreso } : {}),
+    ...(c.cartaEnDominio === true ? { cartaEnDominio: true } : {}),
   };
 }
 

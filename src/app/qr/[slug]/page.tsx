@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { cache } from "react";
 import { headers } from "next/headers";
+import { esHostApp, localesDelDominio } from "@/lib/qr/cartaDominio";
 import { unstable_cache } from "next/cache";
 import { getRestaurantBySlug } from "@/lib/qr/queries/getRestaurant";
 import { conPrecioCanal } from "@/lib/carta/canales";
@@ -30,8 +31,18 @@ import { getCachedTopDishIds } from "@/lib/qr/utils/getTopDishIds";
 // Metadata always uses Spanish (restaurant name doesn't change)
 const getCachedRestaurant = cache((slug: string, lang: Lang) => getRestaurantBySlug(slug, lang));
 
+// Carta en el dominio propio (src/lib/qr/cartaDominio.ts): handroll.cl/carta-qr llega aquí como /qr/_dominio
+// (lo reescribe src/proxy.ts) y se resuelve al local de ese dominio.
+const resolverSlug = cache(async (raw: string): Promise<string | null> => {
+  if (raw !== "_dominio") return raw;
+  const host = (await headers()).get("host") || "";
+  const ls = await localesDelDominio(host);
+  return ls.length === 1 ? ls[0].slug : null;
+});
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const { slug } = await params;
+  const slug = await resolverSlug((await params).slug);
+  if (!slug) return {};
   const restaurant = await getCachedRestaurant(slug, "es");
 
   if (!restaurant) return {};
@@ -77,11 +88,25 @@ export default async function CartaPage({
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ mesa?: string; vista?: string; lang?: string; showcase?: string; embed?: string; menu?: string; carta?: string }>;
 }) {
-  const { slug } = await params;
+  const rawSlug = (await params).slug;
+  const todos = (await searchParams) as Record<string, string | string[] | undefined>;
   const { mesa: tableId, vista: urlView, lang: urlLang, showcase, embed, menu: menuSlug, carta: cartaParam } = await searchParams;
   const isShowcase = showcase === "1";
   const isEmbed = embed === "mobile";
   const isQrScan = !!tableId;
+
+  // ── Carta en el dominio propio del local (dic 2026, src/lib/qr/cartaDominio.ts) ──
+  const host = (await headers()).get("host") || "";
+  const enDominioPropio = !esHostApp(host);
+  const qs = () => { const u = new URLSearchParams(); for (const [k, v] of Object.entries(todos)) for (const x of Array.isArray(v) ? v : v != null ? [v] : []) u.append(k, x); const t = u.toString(); return t ? `?${t}` : ""; };
+  const slugResuelto = await resolverSlug(rawSlug);
+  if (!slugResuelto) redirect("/"); // handroll.cl/carta-qr en un dominio sin un único local → inicio de la tienda
+  const slug = slugResuelto;
+  if (enDominioPropio) {
+    // En un dominio propio solo se muestran las cartas de los locales de ese dominio; el resto, en quierocomer.com.
+    const ls = await localesDelDominio(host);
+    if (!ls.some((l) => l.slug === slug)) redirect(`https://quierocomer.com/qr/${encodeURIComponent(slug)}${qs()}`);
+  }
 
   // Resolve language: URL param > Accept-Language header > fallback (es)
   let lang: Lang = "es";
@@ -93,7 +118,7 @@ export default async function CartaPage({
   }
 
   // Check redirect-relevant fields with a fresh (uncached) query so toggles take effect immediately
-  if (!cartaParam && !tableId && !isEmbed && !isShowcase) {
+  if (!enDominioPropio && !cartaParam && !tableId && !isEmbed && !isShowcase) {
     const fresh = await prisma.restaurant.findUnique({
       where: { slug },
       select: { id: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true },
@@ -114,6 +139,8 @@ export default async function CartaPage({
       if (qrImpreso === "links" || (qrImpreso !== "carta" && hasLanding)) redirect(`/${slug}`);
     }
   }
+
+  // El reenvío de quierocomer.com al dominio propio lo hacen src/proxy.ts (307 inmediato) y, de respaldo, layout.tsx.
 
   // Run restaurant fetch (with translations) and weather check in parallel
   const [restaurantCache, weather] = await Promise.all([

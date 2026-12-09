@@ -15,7 +15,8 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      { source: '/carta-qr', destination: '/carta-digital-qr', permanent: true },
+      // Solo en quierocomer.com: en el dominio propio de un local, /carta-qr es su carta (src/lib/qr/cartaDominio.ts).
+      { source: '/carta-qr', has: [{ type: 'host', value: '(?:(?:www\\.)?quierocomer\\.com|localhost|127\\.0\\.0\\.1|.*\\.vercel\\.app)' }], destination: '/carta-digital-qr', permanent: true },
       { source: '/carta-digital', destination: '/carta-digital-qr', permanent: true },
       { source: '/localesfeed/mapa', destination: '/localesfeed?tab=mapa', permanent: false },
       // WhatsApp truncó la URL y la mostró como "...quina" — redirige al local correcto

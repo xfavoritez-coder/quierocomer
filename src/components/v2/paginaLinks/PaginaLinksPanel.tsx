@@ -29,6 +29,8 @@ const ACTIVAR_EN: Record<TipoBase, string> = {
 
 type Datos = {
   config: ConfigLinks; disponibles: Disponibles; guardada: boolean; qrHoy: "links" | "carta";
+  /** «handroll.cl/carta-qr» si la tienda tiene dominio propio (o de marca); null si no. */
+  cartaDominio?: string | null;
   local: { nombre: string; slug: string; address: string; lat: number | null; lng: number | null; logoUrl: string | null; oscuro: boolean; acento: string; horas: Horas | null };
 };
 
@@ -166,7 +168,8 @@ export default function PaginaLinksPanel() {
           </aside>
         </div>
       ) : (
-        <Qrs slug={d.local.slug} nombre={d.local.nombre} qrImpreso={cfg.qrImpreso || d.qrHoy} set={(v) => set({ qrImpreso: v })} />
+        <Qrs slug={d.local.slug} nombre={d.local.nombre} qrImpreso={cfg.qrImpreso || d.qrHoy} set={(v) => set({ qrImpreso: v })}
+          cartaDominio={d.cartaDominio || null} enDominio={!!cfg.cartaEnDominio} setEnDominio={(v) => set({ cartaEnDominio: v || undefined })} />
       )}
 
       {cambios && (
@@ -265,10 +268,13 @@ function LinkPropio({ open, item, onClose, onSave }: { open: boolean; item?: Lin
 }
 
 // ── Códigos QR: página de links y carta, por separado ──
-function Qrs({ slug, nombre, qrImpreso, set }: { slug: string; nombre: string; qrImpreso: "links" | "carta"; set: (v: "links" | "carta") => void }) {
+function Qrs({ slug, nombre, qrImpreso, set, cartaDominio, enDominio, setEnDominio }: {
+  slug: string; nombre: string; qrImpreso: "links" | "carta"; set: (v: "links" | "carta") => void;
+  cartaDominio: string | null; enDominio: boolean; setEnDominio: (v: boolean) => void;
+}) {
   const tarjetas: [string, string, string, string][] = [
     ["links", "QR de tu página de links", "Para tu vitrina, bolsas, flyers o tarjetas: muestra todo lo de tu local.", `${BASE}/${slug}`],
-    ["carta", "QR de tu carta", "Para las mesas: abre tu carta directo, sin pasos extra.", `${BASE}/qr/${slug}?carta=1`],
+    ["carta", "QR de tu carta", "Para las mesas: abre tu carta directo, sin pasos extra.", cartaDominio && enDominio ? `https://${cartaDominio}` : `${BASE}/qr/${slug}?carta=1`],
   ];
   return (
     <>
@@ -284,6 +290,13 @@ function Qrs({ slug, nombre, qrImpreso, set }: { slug: string; nombre: string; q
           ))}
         </div>
       </section>
+      {cartaDominio && (
+        <section className="q-pl-card" style={{ marginTop: 16 }}>
+          <h2>Tu carta en tu dominio</h2>
+          <Switch on={enDominio} onChange={setEnDominio} label={`Abrir en ${cartaDominio.split("/")[0]}`}
+            hint={`Tu carta queda en ${cartaDominio}. Tus QR de siempre siguen funcionando y llevan solos ahí. Así quien mira tu carta y después compra en tu tienda online es la misma persona en Clientes: ves lo que miró y lo que pidió.`} />
+        </section>
+      )}
     </>
   );
 }

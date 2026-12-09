@@ -6,6 +6,8 @@ import { assertOwnership } from "@/lib/ecommerce/panelAuth";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { SELECT_LINKS, disponiblesDe, guardarConfigLinks, horasDe, leerConfigLinks, redesPorDefecto } from "@/lib/paginaLinks/server";
 import { normalizar, type ConfigLinks } from "@/lib/paginaLinks/tipos";
+import { parseStoreConfig } from "@/lib/ecommerce/store-config";
+import { localesDelDominio } from "@/lib/qr/cartaDominio";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,8 +33,13 @@ export async function GET(req: NextRequest) {
   ]);
   // Como se comportan hoy los QR impresos si el dueño no ha elegido: página de links si tiene algo más que la carta.
   const qrHoy: "links" | "carta" = disponibles.whatsapp || disponibles.fidelidad || disponibles.resena ? "links" : "carta";
+  // Dominio propio de la tienda (o de la marca): permite abrir la carta allá (handroll.cl/carta-qr).
+  const sc = r.ecommerceEnabled ? parseStoreConfig(r.ecommerceStoreConfig) : null;
+  const dominio = sc?.customDomain || sc?.brandDomain || null;
+  const unico = dominio ? (await localesDelDominio(dominio)).length === 1 : false;
   return NextResponse.json({
     config, disponibles, guardada: !!guardada, qrHoy,
+    cartaDominio: dominio ? `${dominio}/carta-qr${unico ? "" : `/${r.slug}`}` : null,
     local: { nombre: r.name, slug: r.slug, address: r.address || "", lat: r.lat ?? null, lng: r.lng ?? null, logoUrl: r.logoUrl, oscuro: r.cartaColorMode === "DARK", acento: r.cartaAccentColor || "#F4A623", horas: horasDe(r) },
   });
 }
