@@ -31,7 +31,7 @@ const TABS: [string, string, string][] = [
   ["visitantes", "Visitantes", "Quiénes te visitan: cuándo llegan, si vuelven y qué comen."],
   ["busquedas", "Búsquedas", "Qué buscan en tu menú y qué no encuentran."],
   // El Genio ya no se usa (dueño, dic 2026): se quitó la pestaña, el dato «Usaron el Genio» y la columna de Visitas.
-  ["garzon", "Llamadas al garzón", "Cuántas veces llaman al garzón, desde qué mesa y cuánto se demoran en ir."],
+  ["garzon", "Llamadas al garzón", "Cuántas veces llaman al garzón, desde qué mesa y a qué hora."],
 ];
 
 // ── Formato ──
@@ -423,7 +423,7 @@ function DetalleVisita({ v }: { v: Visita }) {
     </div>
     {v.categorias.length > 0 && <div className="q-sec"><h4>Categorías que recorrió</h4><div className="q-rp-pills" style={{ padding: 0 }}>{v.categorias.map((k, i) => <span key={i}>{k.name}{k.ms > 1000 && <b>{msTxt(k.ms)}</b>}</span>)}</div></div>}
     {v.busquedas.length > 0 && <div className="q-sec"><h4>Lo que buscó</h4><div className="q-rp-pills" style={{ padding: 0 }}>{v.busquedas.map((q, i) => <span key={i}>«{q}»</span>)}</div></div>}
-    {v.llamadas.length > 0 && <div className="q-sec"><h4>Llamó al garzón</h4><div className="q-rp-kv" style={{ padding: 0 }}>{v.llamadas.map((l, i) => <div key={i}><span><b>{l.mesa || "Sin mesa"}</b><small>{cuando(l.hora, false)}</small></span><strong className={l.seg == null ? "q-dn" : ""}>{l.seg == null ? "Sin atender" : `fue en ${segTxt(l.seg)}`}</strong></div>)}</div></div>}
+    {v.llamadas.length > 0 && <div className="q-sec"><h4>Llamó al garzón</h4><div className="q-rp-kv" style={{ padding: 0 }}>{v.llamadas.map((l, i) => <div key={i}><span><b>{l.mesa || "Sin mesa"}</b></span><strong className="q-md-cat">{cuando(l.hora, false)}</strong></div>)}</div></div>}
   </>);
 }
 
@@ -508,22 +508,26 @@ function GarzonTab({ c }: { c: Ctx }) {
   const { data: d, error } = useJson<GarzonR>(url(c, "garzon"));
   if (!d) return <Cargando error={error} />;
   const o = ordenTabla(c, d.mesas, {
-    mesa: { v: (m) => m.mesa, txt: true }, llamadas: { v: (m) => m.llamadas }, sin: { v: (m) => m.sinAtender }, resp: { v: (m) => m.promSeg },
+    mesa: { v: (m) => m.mesa, txt: true }, llamadas: { v: (m) => m.llamadas },
   }, "llamadas");
   const unDia = c.r.from === c.r.to;
-  const sin = d.total - d.atendidas;
+  // Sin «Atendidas», «Sin atender» ni «Tiempo en ir a la mesa» (dueño, dic 2026): dependen de que el garzón marque que
+  // va a la mesa, y no todos lo hacen, así que esos números salían mal (ej. «1512 min»). Solo se muestran las llamadas.
+  const topMesa = [...d.mesas].sort((p, q) => q.llamadas - p.llamadas)[0];
+  const maxH = Math.max(0, ...d.horas);
+  const picoH = maxH > 0 ? d.horas.indexOf(maxH) : -1;
   return (<>
     <div className="q-rp-k4"><Stats items={[
       { label: "Llamadas", value: num(d.total) },
-      { label: "Atendidas", value: d.total ? `${pc(d.atendidas, d.total)}%` : "—", tone: d.total && pc(d.atendidas, d.total) < 80 ? "warn" : undefined, sub: `${num(d.atendidas)} de ${num(d.total)}` },
-      { label: "Tiempo en ir a la mesa", value: segTxt(d.promSeg), tone: d.promSeg != null && d.promSeg > 180 ? "warn" : undefined, sub: "promedio de las atendidas" },
-      { label: "Sin atender", value: num(sin), tone: sin ? "dn" : undefined, sub: "nadie las marcó como atendidas" },
+      { label: "Mesas que llamaron", value: num(d.mesas.length) },
+      { label: "La que más llama", value: topMesa ? <span className="q-rp-kt">{topMesa.mesa}</span> : "—", sub: topMesa ? `${num(topMesa.llamadas)} ${topMesa.llamadas === 1 ? "llamada" : "llamadas"}` : undefined },
+      { label: "Hora con más llamadas", value: picoH >= 0 ? `${picoH}:00` : "—", sub: picoH >= 0 ? `${num(maxH)} ${maxH === 1 ? "llamada" : "llamadas"}` : undefined },
     ]} /></div>
     <Caja t={unDia ? "Llamadas por hora" : "Llamadas por día"}>
       {!d.total ? <SinDatos t="Nadie llamó al garzón en este período" txt="Las llamadas llegan cuando un cliente toca «Llamar al garzón» en el menú digital." accion={<Link className="q-rp-ver" href="/panel/garzon">Ir a Llamar al garzón →</Link>} /> :
         <Barras aria="Llamadas al garzón" data={(unDia ? d.serie.filter((_, i) => { const h = rangoHoras(d.horas); return i >= h.desde && i <= h.hasta; }) : d.serie).map((p) => {
           const e = etiqueta(c, p.k, d.serie.length);
-          return { k: p.k, label: e.label, sub: p.k === c.hoy ? "hoy" : undefined, v: e.futuro ? null : p.n, tip: <><b>{e.titulo} · {num(p.n)} {p.n === 1 ? "llamada" : "llamadas"}</b>{p.sin ? <><br />{num(p.sin)} sin atender</> : null}</> };
+          return { k: p.k, label: e.label, sub: p.k === c.hoy ? "hoy" : undefined, v: e.futuro ? null : p.n, tip: <b>{e.titulo} · {num(p.n)} {p.n === 1 ? "llamada" : "llamadas"}</b> };
         })} />}
     </Caja>
     <div className="q-rp-g2">
@@ -531,9 +535,9 @@ function GarzonTab({ c }: { c: Ctx }) {
       <Caja t="Mesas que más llaman" className="q-rp-tw" extra={<span className="q-rp-sw">Desliza →</span>}>
         {!d.mesas.length ? <p className="q-rp-vac" style={{ marginBottom: 14 }}>Sin llamadas en este período.</p> : (
           <div className="q-rp-sc"><table className="q-rp-t">
-            <thead><tr>{o.th("mesa", "Mesa", "fx")}{o.th("llamadas", "Llamadas")}{o.th("sin", "Sin atender")}{o.th("resp", "Tiempo en ir")}</tr></thead>
+            <thead><tr>{o.th("mesa", "Mesa", "fx")}{o.th("llamadas", "Llamadas")}</tr></thead>
             <tbody>{o.filas.slice(0, 50).map((m) => (
-              <tr key={m.mesa}><td className="fx"><b>{m.mesa}</b></td><td>{num(m.llamadas)}</td><td>{m.sinAtender ? <span className="q-dn">{num(m.sinAtender)}</span> : "—"}</td><td>{segTxt(m.promSeg)}</td></tr>
+              <tr key={m.mesa}><td className="fx"><b>{m.mesa}</b></td><td>{num(m.llamadas)}</td></tr>
             ))}</tbody>
           </table></div>
         )}
@@ -542,7 +546,7 @@ function GarzonTab({ c }: { c: Ctx }) {
     {d.recientes.length > 0 && (
       <Caja t="Últimas llamadas" extra={<Link className="q-rp-ver" href="/panel/garzon">Ver en vivo →</Link>}>
         <div className="q-rp-kv">{d.recientes.slice(0, 12).map((l) => (
-          <div key={l.id}><span><b>{l.mesa || "Sin mesa"}</b><small>{cuando(l.hora)}</small></span><strong className={l.seg == null ? "q-dn" : ""}>{l.seg == null ? "Sin atender" : `fue en ${segTxt(l.seg)}`}</strong></div>
+          <div key={l.id}><span><b>{l.mesa || "Sin mesa"}</b></span><strong className="q-md-cat">{cuando(l.hora)}</strong></div>
         ))}</div>
       </Caja>
     )}
