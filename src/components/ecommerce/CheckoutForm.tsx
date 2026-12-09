@@ -85,6 +85,9 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
   const [marketing, setMarketing] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
   const [paymentFailed, setPaymentFailed] = useState(false);
+  // Nº de pagos fallidos seguidos (en esta sesión, por local): escala el aviso y
+  // desincentiva el reintento ciego, que es lo que gatilla el bloqueo anti-fraude del banco.
+  const [failCount, setFailCount] = useState(0);
   const searchParams = useSearchParams();
   const [accom, setAccom] = useState<{ pending: string[]; notesPart: string }>({ pending: [], notesPart: "" });
   const onAccomResolve = useCallback((r: { pending: string[]; notesPart: string }) => setAccom(r), []);
@@ -219,6 +222,7 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
 
     if (pago === "exito") {
       try { sessionStorage.removeItem(PENDING_KEY); } catch {}
+      try { sessionStorage.removeItem(`qc-pay-fails:${tenant.id}`); } catch {}
       // Pedido completado: limpiar cupón/comentario/acompañamientos guardados.
       try { localStorage.removeItem(`qc-checkout-extra:${tenant.id}`); localStorage.removeItem(`qc-accom:${tenant.id}`); } catch {}
       // Valor REAL pagado = el total del servidor guardado antes de ir al pago (con
@@ -250,12 +254,25 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
         fetch("/api/ecommerce/payment/fail", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId: failId }) }).catch(() => {});
       }
       try { sessionStorage.removeItem(PENDING_KEY); } catch {}
+      // Cuenta los intentos fallidos seguidos para escalar el aviso (2º+ intento →
+      // empuja a transferencia/efectivo o a llamar al banco, en vez de reintentar a ciegas).
+      let n = 1;
+      try {
+        const k = `qc-pay-fails:${tenant.id}`;
+        n = (parseInt(sessionStorage.getItem(k) || "0", 10) || 0) + 1;
+        sessionStorage.setItem(k, String(n));
+      } catch {}
+      setFailCount(n);
       setPaymentFailed(true);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const methods = tenant.paymentMethods.filter((m) => PAY_META[m]);
+  // Medios SIN pasarela (efectivo/transferencia/tarjeta al recibir): alternativa a
+  // ofrecer cuando el pago online falla, para no depender de reintentar la tarjeta.
+  const offlineMethods = methods.filter((m) => !PAY_META[m]?.online);
+  const offlineLabels = offlineMethods.map((m) => PAY_META[m]?.label).filter(Boolean);
   useEffect(() => { if (!payment && methods.length) setPayment(methods[0]); }, [methods, payment]);
 
   // Tipo de entrega efectivo respetando lo habilitado por la tienda: si solo hay
@@ -566,12 +583,34 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
           {/* Aviso de pago fallido: el cliente volvió sin completar el pago. */}
           {paymentFailed && (
             <div className="rounded-2xl border border-red-200 bg-red-50 p-4 flex items-start gap-3">
-              <X size={18} />
-              <div className="min-w-0">
-                <p className="font-black text-sm text-red-700 m-0">Tu pago no se completó</p>
-                <p className="text-xs text-red-600 mt-1 leading-relaxed">Guardamos tu pedido acá. Revisa tus datos y vuelve a intentar el pago cuando quieras.</p>
+              <CreditCard size={18} className="text-red-500 shrink-0 mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <p className="font-black text-sm text-red-700 m-0">
+                  {failCount >= 2 ? "El pago sigue sin completarse" : "Tu pago no se completó"}
+                </p>
+                <p className="text-xs text-red-600 mt-1 leading-relaxed">
+                  Tu pedido quedó guardado aquí, no lo perdiste.
+                  {failCount >= 2
+                    ? " Llevas varios intentos: para que tu banco no bloquee la tarjeta por seguridad, evita reintentar seguido."
+                    : " Si tu banco rechazó el pago, espera unos segundos antes de reintentar — intentarlo muchas veces seguidas puede hacer que el banco lo bloquee."}
+                </p>
+                <ul className="text-xs text-red-600 mt-2 leading-relaxed list-disc pl-4 space-y-0.5">
+                  <li>Prueba con otra tarjeta.</li>
+                  {offlineLabels.length > 0 && <li>O paga con {offlineLabels.join(" o ")} (lo eliges más abajo).</li>}
+                  <li>Si sigue fallando, llama a tu banco para autorizar el pago.</li>
+                </ul>
+                {offlineMethods.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => { setPayment(offlineMethods[0]); setPaymentFailed(false); }}
+                    className="inline-block mt-2 text-xs font-black underline"
+                    style={{ color: primaryColor }}
+                  >
+                    Pagar con {PAY_META[offlineMethods[0]]?.label}
+                  </button>
+                )}
               </div>
-              <button onClick={() => setPaymentFailed(false)} className="ml-auto text-red-400 hover:text-red-600 shrink-0"><X className="w-4 h-4" /></button>
+              <button onClick={() => setPaymentFailed(false)} className="ml-auto text-red-400 hover:text-red-600 shrink-0" aria-label="Cerrar"><X className="w-4 h-4" /></button>
             </div>
           )}
 
