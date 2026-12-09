@@ -249,11 +249,11 @@ export default function Recorrido({ basePath = "/panel" }: { basePath?: string }
         ) : paso >= N ? (
           <>
             {cerrarX}
-            <Conectado />
+            <Conectado logo={local?.logoUrl || null} nombre={local?.name || "Tu restaurante"} />
             <span className="qt-pill">Todo conectado</span>
             <h3>Desde ahora, tu restaurante está todo conectado</h3>
             <p>Bienvenido a tu nuevo <b>ecosistema gastronómico</b>: cada venta, plato y cliente, en un solo lugar.</p>
-            <div className="qt-b"><Btn kind="ghost" onClick={atras}>Atrás</Btn><Btn kind="pri" data-sig onClick={() => terminar(true)}>¡Vamos!</Btn></div>
+            <div className="qt-b"><Btn kind="ghost" onClick={atras}>Atrás</Btn><Btn kind="pri" data-sig onClick={() => terminar(true)}>¡Listo!</Btn></div>
             <small className="qt-rep">Puedes repetirlo desde tu usuario › Recorrido por la app.</small>
           </>
         ) : (
@@ -320,7 +320,7 @@ function Red({ movil, logo, nombre }: { movil: boolean; logo: string | null; nom
   );
 }
 // ── Final: los módulos giran en órbitas alrededor del restaurante y se «encienden» con una onda y chispas.
-function Conectado() {
+function Conectado({ logo, nombre }: { logo: string | null; nombre: string }) {
   const orbitas: [number, React.ComponentType<{ className?: string }>[]][] = [
     [62, [Monitor, QrCode, MessageCircle]],
     [100, [ChefHat, Store, Heart, BarChart3]],
@@ -337,7 +337,8 @@ function Conectado() {
         </div>
       ))}
       {Array.from({ length: 14 }).map((_, i) => <span key={i} className="qt-spk" style={{ ["--a" as string]: `${i * (360 / 14)}deg`, animationDelay: `${.45 + (i % 3) * .05}s` }} />)}
-      <span className="qt-core"><Check /></span>
+      {/* Al centro, el logo del local; arriba, el check de «listo». */}
+      <span className="qt-core">{logo ? <img src={logo} alt="" /> : <em>{iniciales(nombre)}</em>}<i className="qt-ok"><Check /></i></span>
     </div>
   );
 }
@@ -455,6 +456,13 @@ const CSS = `
 .qt-card.big.intro .q-pri{box-shadow:0 8px 20px -8px rgba(254,172,1,.8)}
 @media(max-width:600px){.qt-md i{width:32px;height:32px;border-radius:10px}.qt-md i svg{width:15px;height:15px}.qt-md b{font-size:8.5px}.qt-lc i{width:64px;height:64px}.qt-lc em{font-size:18px}.qt-tt b{font-size:22px}.qt-ib{padding:16px 18px 20px}}
 @media(max-width:370px){.qt-card.big.intro .qt-b .q-btn{font-size:14px;padding:12px 8px}}
+.qt-core{background:#fff!important;padding:4px;overflow:visible}
+.qt-core>img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.qt-core>em{width:100%;height:100%;border-radius:50%;background:linear-gradient(145deg,#FFC94D,#FEAC01);display:grid;place-items:center;color:#fff;font-style:normal;font-weight:800;font-size:24px}
+.qt-ok{position:absolute;top:-4px;right:-6px;width:32px;height:32px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFC94A,#FEAC01 55%,#E39200);display:grid;place-items:center;color:#fff;box-shadow:0 0 0 3px #4A443E,0 0 18px rgba(254,172,1,.8);animation:qtOk .45s .5s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes qtOk{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:scale(1)}}
+.qt-core .qt-ok svg{width:17px;height:17px;stroke-width:3.2}
+.qt-fin{margin-bottom:20px!important}
 @media(max-width:560px){.qt-nd b{display:none}.qt-nd i{width:30px;height:30px;border-radius:9px}.qt-nd i svg{width:15px;height:15px}.qt-ctr i{width:58px;height:58px}.qt-card.big h3{font-size:20px}.qt-fin{height:250px}.qt-orb{scale:.8}}
 @media(prefers-reduced-motion:reduce){.qt-spot,.qt-card{transition:opacity .15s}.qt-card.big *{animation-duration:.01s!important;animation-iteration-count:1!important}}
 `;
