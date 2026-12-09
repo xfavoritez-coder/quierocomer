@@ -862,7 +862,7 @@ function PorSucursal({ filas, nombres, iconos, corto, vs, cargando, compacto, en
               <span className="q-suc-n"><b>{iconos[x.id] && <IconoMarca {...iconos[x.id]} />}{nombres[x.id] || "Sucursal"}</b><small>{x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}{x.pedidos > 0 ? ` · ${fmt(Math.round(x.ventas / x.pedidos))} ticket promedio` : ""}</small>
                 {/* Tiempo de entrega de cada sucursal: solo las que tienen repartidores propios o Delifast. */}
                 {(() => { const t = entrega?.[x.id]; if (!t || !t.pedidos || !t.promedio) return null; const mal = !!t.prometido && t.promedio > t.prometido;
-                  return <small className="q-suc-t"><Bike size={14} strokeWidth={2} aria-hidden className="q-suc-ti" />Entrega <b style={mal ? { color: "#DC2626" } : undefined}>{t.promedio} min</b>{t.prometido ? ` · prometido ${t.prometido} min` : ""}{mal ? <b style={{ color: "#DC2626" }}> (+{t.promedio - t.prometido!})</b> : null}</small>; })()}</span>
+                  return <small className="q-suc-t"><Bike size={14} strokeWidth={2} aria-hidden className="q-suc-ti" />Entrega <b style={mal ? { color: "#DC2626" } : undefined}>{t.promedio} min</b>{t.prometido ? ` · prometido ${t.prometido} min` : ""}{mal ? <b style={{ color: "#DC2626" }}> (+{t.promedio - t.prometido!})</b> : null}{t.pedidos ? <em className="q-suc-rn"> · {t.pedidos} {t.pedidos === 1 ? "reparto" : "repartos"}</em> : null}</small>; })()}</span>
               <span className="q-tr"><i style={{ width: `${(x.ventas / m) * 100}%` }} /></span>
               <span className="q-suc-v"><b>{fmt(x.ventas)}</b>{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : null}</span>
             </div>
@@ -920,7 +920,7 @@ export function Styles() {
     @keyframes qcopa{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-3px) rotate(3deg)}}@keyframes qsp{0%,100%{opacity:.2;transform:scale(.5)}50%{opacity:1;transform:scale(1)}}
     @media(max-width:600px){.q-rec{gap:12px;padding:14px 40px 14px 12px}.q-rec-c{width:52px;height:52px}.q-rec b{font-size:15px}}
     @keyframes qrec{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-    .q-suc .q-suc-n small.q-suc-t .q-suc-ti{display:inline-block;vertical-align:-2px;margin-right:5px;color:#A8A29E}.q .q-suc .q-suc-n small.q-suc-t{display:block;margin-top:3px;white-space:normal}.q-suc .q-suc-n .q-suc-t b{display:inline;font-size:inherit;font-weight:700;color:#57534E;margin:0}
+    .q-suc .q-suc-n small.q-suc-t .q-suc-ti{display:inline-block;vertical-align:-2px;margin-right:5px;color:#A8A29E}.q-suc-rn{font-style:normal;color:#A8A29E}.q .q-suc .q-suc-n small.q-suc-t{display:block;margin-top:3px;white-space:normal}.q-suc .q-suc-n .q-suc-t b{display:inline;font-size:inherit;font-weight:700;color:#57534E;margin:0}
     .q-kdv,.q-kdc,.q-kdvc{color:var(--ink3);font-weight:500}.q-kdvc{display:none}
     .q-kx{display:block;margin-top:6px;font-size:11.5px;color:var(--ink3);line-height:1.4}
     .q-kxl{display:flex;justify-content:space-between;gap:8px}.q-kxl>span{min-width:0}.q-kx .q-kxl b{font:600 11.5px/1.5 Inter,system-ui,sans-serif;letter-spacing:0;color:var(--ink2);flex:none;margin:0}.q-kxl+.q-kxl{margin-top:2px}
