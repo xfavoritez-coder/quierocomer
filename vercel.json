@@ -17,6 +17,10 @@
       "schedule": "59 3 * * *"
     },
     {
+      "path": "/api/cron/grace-period",
+      "schedule": "10 4 * * *"
+    },
+    {
       "path": "/api/cron/expiry-notify",
       "schedule": "0 20 * * *"
     },

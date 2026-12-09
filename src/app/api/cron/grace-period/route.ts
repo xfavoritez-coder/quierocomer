@@ -11,7 +11,7 @@ const GRACE_DAYS = 5; // mismo plazo que muestra Mi suscripción
  *
  * - Day 0 (expiry day): handled by expiry-notify cron (email + WA)
  * - Day 1-5 (grace): subscription stays ACTIVE, everything works
- * - Day 5+: sets subscriptionStatus = PAST_DUE, orderingEnabled = false
+ * - Day 5+: sets subscriptionStatus = PAST_DUE, orderingEnabled = false, quita precio especial y descuento
  *   (pauses online orders, carta QR stays visible, POS closes open tables but no new ones)
  *
  * When payment is received (webhook), status returns to ACTIVE and
@@ -42,6 +42,7 @@ export async function GET(req: NextRequest) {
         billingExempt: false,
         plan: { not: "FREE" },
         flowSubscriptionId: null, // no auto-renewal
+        isDemo: false, // un local demo no se cobra
       },
       select: {
         id: true, name: true, plan: true, currentPeriodEnd: true,
@@ -59,8 +60,13 @@ export async function GET(req: NextRequest) {
         data: {
           subscriptionStatus: "PAST_DUE",
           orderingEnabled: false, // pauses online ordering
+          // «No siguió pagando» (dueño, dic 2026): pierde todo beneficio y queda como cualquier cliente.
+          // Sus servicios siguen en su plan, a precio normal, para cuando quiera pagar.
+          billingCustomPrice: null,
         },
       });
+      // Descuento especial con nombre (si tenía): también se quita.
+      try { const { guardarPromo } = await import("@/lib/billing/promo"); await guardarPromo(r.id, null, "cron:grace-period"); } catch { /* sin descuento */ }
 
       // Log it
       await prisma.panelActivity.create({
@@ -90,7 +96,7 @@ export async function GET(req: NextRequest) {
               <p>El plan de <strong>${r.name}</strong> venció hace ${GRACE_DAYS} días y no hemos recibido el pago.</p>
               <p>Para proteger tu operación, <strong>pausamos los pedidos online</strong>. Tu carta QR y tu tienda siguen visibles, pero los clientes no pueden hacer pedidos nuevos hasta que regularices.</p>
               <p><strong>Es súper fácil reactivar:</strong> solo paga y todo vuelve a funcionar al instante.</p>
-              <p><a href="https://quierocomer.com/panel/suscripcion" style="display:inline-block;padding:14px 28px;background:#F4A623;color:#111;border-radius:10px;text-decoration:none;font-weight:700;font-size:16px">Pagar y reactivar</a></p>
+              <p><a href="https://quierocomer.com/panel/suscripcion" style="display:inline-block;padding:14px 28px;background:#FEAC01;color:#fff;border-radius:10px;text-decoration:none;font-weight:700;font-size:16px">Pagar y reactivar</a></p>
               <p style="color:#888;font-size:13px;margin-top:20px">Si tienes alguna duda, escríbenos por WhatsApp o responde este email. Estamos para ayudarte.</p>
             `,
             purpose: "grace_expired",

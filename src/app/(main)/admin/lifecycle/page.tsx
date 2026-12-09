@@ -143,7 +143,7 @@ function vencido(e: { stage: Stage; billingExempt: boolean; subscriptionStatus: 
   const ms = Date.now() - new Date(e.currentPeriodEnd).getTime();
   return ms > 0 ? Math.max(1, Math.ceil(ms / 86400000)) : null;
 }
-const holguraTxt = (d: number) => (d <= HOLGURA_DIAS ? `día ${d} de ${HOLGURA_DIAS} de holgura` : `holgura terminada hace ${d - HOLGURA_DIAS} d`);
+const holguraTxt = (d: number, st?: string) => (st === "PAST_DUE" ? "no siguió pagando · pedidos pausados" : d <= HOLGURA_DIAS ? `día ${d} de ${HOLGURA_DIAS} de holgura` : `holgura terminada hace ${d - HOLGURA_DIAS} d`);
 function BadgeVencido() {
   return <span className="lc-badge" style={{ color: "#B91C1C", background: "#FEF2F2" }}><i style={{ background: "#DC2626" }} />Vencido</span>;
 }
@@ -301,7 +301,7 @@ export default function ClientesPage() {
           return (
             <div key={e.id} role="button" tabIndex={0} className={`lc-row${u.cliente === e.id ? " on" : ""}`} onClick={() => ir({ cliente: e.id, pestana: "resumen" }, true)} onKeyDown={(ev) => { if (ev.key === "Enter") ir({ cliente: e.id, pestana: "resumen" }, true); }}>
               <span className="lc-who"><Logo e={e} /><span><span className="lc-nmr"><b>{e.name}{promos[e.id] && <i className="lc-ptag" title={"Descuento especial: " + (promos[e.id].pct ? "−" + promos[e.id].pct + "%" : "−" + clp(promos[e.id].monto) + " al mes")}>{promos[e.id].nombre}</i>}</b></span><small>{[c.nombre, comuna(e.commune)].filter(Boolean).join(" · ") || e.slug}</small></span></span>
-              <span className="lc-st">{vencido(e) != null ? <><BadgeVencido /><small style={{ color: "#B91C1C" }}>{holguraTxt(vencido(e)!)}</small></> : <Badge stage={e.stage} />}{vencido(e) == null && e.subscriptionStatus === "TRIALING" && e.trialDaysLeft != null && <small>{e.trialDaysLeft > 0 ? `quedan ${e.trialDaysLeft} días` : "vence hoy"}</small>}</span>
+              <span className="lc-st">{vencido(e) != null ? <><BadgeVencido /><small style={{ color: "#B91C1C" }}>{holguraTxt(vencido(e)!, e.subscriptionStatus)}</small></> : <Badge stage={e.stage} />}{vencido(e) == null && e.subscriptionStatus === "TRIALING" && e.trialDaysLeft != null && <small>{e.trialDaysLeft > 0 ? `quedan ${e.trialDaysLeft} días` : "vence hoy"}</small>}</span>
               <span className="lc-c-uso"><Uso v={e.engagement} /></span>
               <span className="lc-ult">{hace(e.lastActivity)}</span>
             </div>
@@ -353,7 +353,7 @@ function Panel({ entry, pestana, onPestana, onClose, onUpdate, accion, onAccion,
               </div>
             </div>
             <div className="lc-pn-st">
-              {vencido(entry) != null ? <><BadgeVencido /><span>Plan vencido · {holguraTxt(vencido(entry)!)}.</span></> : <><Badge stage={entry.stage} />
+              {vencido(entry) != null ? <><BadgeVencido /><span>Plan vencido · {holguraTxt(vencido(entry)!, entry.subscriptionStatus)}.</span></> : <><Badge stage={entry.stage} />
               <span>{ETAPA[entry.stage]?.que}</span></>}
             </div>
             <div className="lc-acts">
@@ -490,6 +490,30 @@ function Descuento({ id, d, onCambio }: { id: string; d: SubInfo; onCambio: () =
 }
 
 /** Plan bonificado: sin cobro. Al quitarlo queda como cliente normal (sin precio especial, día 1 de 5 de holgura). */
+// Pasó la holgura sin pagar (dueño, dic 2026): se le quita todo beneficio y queda como cliente con el pago atrasado.
+function NoPago({ id, nombre, onCambio }: { id: string; nombre: string; onCambio: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const ir = async () => {
+    if (!confirm(`¿Pasar ${nombre} a «No siguió pagando»? Se le quita el precio especial y cualquier descuento, sus pedidos online quedan pausados y en Mi suscripción ve sus servicios a precio normal para pagar.`)) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/admin/locales/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ noSiguioPagando: true }) });
+      if (!res.ok) { const j = await res.json().catch(() => ({})); alert(j.error || "No se pudo actualizar"); return; }
+      await fetch(`/api/admin/locales/${id}/promo`, { method: "DELETE" }).catch(() => {});
+      onCambio();
+    } finally { setBusy(false); }
+  };
+  return (
+    <section className="lc-card lc-bon">
+      <div className="lc-bon-t">
+        <h3>No siguió pagando</h3>
+        <p className="lc-nota">Se hace solo al terminar sus {HOLGURA_DIAS} días de holgura. Si no quieres esperar, quítale ahora los beneficios y déjalo con el pago atrasado.</p>
+      </div>
+      <button type="button" className="lc-btn lc-btn-dn" disabled={busy} onClick={ir}>{busy ? "Guardando…" : "Pasar a no pagó"}</button>
+    </section>
+  );
+}
+
 function Bonificado({ id, nombre, on, sinCobro, onCambio }: { id: string; nombre: string; on: boolean; sinCobro: boolean; onCambio: () => void }) {
   const [busy, setBusy] = useState(false);
   const cambiar = async (forzar?: false) => {
@@ -552,6 +576,8 @@ function PlanCobro({ e }: { e: Entry }) {
     <Bonificado id={e.id} nombre={e.name} on={r.billingExempt} sinCobro={!r.currentPeriodEnd || !["ACTIVE", "PAST_DUE", "TRIALING"].includes(r.subscriptionStatus)} onCambio={cargar} />
 
     <Descuento id={e.id} d={d} onCambio={cargar} />
+
+    {!r.billingExempt && r.subscriptionStatus !== "PAST_DUE" && vencido(e) != null && <NoPago id={e.id} nombre={e.name} onCambio={cargar} />}
 
     <PlanModulos restaurantId={e.id} onCambio={() => cargar()} />
 

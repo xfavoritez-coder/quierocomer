@@ -250,6 +250,18 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       if (lejos || sinCobro) { data.currentPeriodEnd = new Date(Date.now() - 864e5); data.subscriptionStatus = "ACTIVE"; }
     }
 
+    // «No siguió pagando» (dueño, dic 2026): pasó la holgura sin pagar. Pierde todo beneficio (precio especial,
+    // bonificado, demo) y queda como cualquier cliente con el pago atrasado: lo mismo que hace el cron grace-period
+    // (PAST_DUE + pedidos online pausados). Sus servicios quedan en su plan, a precio normal, para cuando quiera pagar.
+    if (body.noSiguioPagando === true) {
+      data.billingExempt = false;
+      data.billingCustomPrice = null;
+      data.isDemo = false;
+      data.subscriptionStatus = "PAST_DUE";
+      data.orderingEnabled = false;
+      await prisma.panelActivity.create({ data: { restaurantId: id, action: "grace_period_expired", details: { action: "admin_no_siguio_pagando" } } }).catch(() => {});
+    }
+
     const restaurant = await prisma.restaurant.update({ where: { id }, data });
     // Invalidar cache del feed si cambiaron campos visibles al usuario
     const feedFields = ['name','phone','website','websiteIsOrderUrl','cartaProvider','instagram','googleMapsUrl','address','logoUrl','isActive'];
