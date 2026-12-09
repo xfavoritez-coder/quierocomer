@@ -88,7 +88,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
   const pctMas = dctoMulti(pagan.length + alDiaFuera + 1);
   const ahorroMas = sinMarcar[0] && pctMas > 0 && !sinMarcar[0].precioEspecial ? Math.round(monto(sinMarcar[0]) * pctMas / 100) : 0;
   const conCambios = Object.keys(cambios).length;
-  const pendientes = elegidas.filter((f) => ["PAST_DUE", "UNPAID"].includes(f.estado)).length;
+  const pendientes = elegidas.filter((f) => ["PAST_DUE", "UNPAID"].includes(f.estado) || (f.estado === "ACTIVE" && !!f.vence && +new Date(f.vence) < Date.now())).length;
 
   // La casilla es también la preferencia «yo pago esta sucursal»: se recuerda.
   const marcar = (f: Fila) => {
@@ -115,44 +115,27 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
       <div className="q-hd"><div><h1>Mi suscripción</h1><p className="q-lead">{titulo} ({ids.length})</p></div></div>
       {aviso && <div className="st-avs"><span><b>¡Pago recibido!</b> Tus sucursales quedaron al día. El comprobante te llega al correo.</span><button type="button" aria-label="Cerrar aviso" onClick={() => setAviso(null)}><X /></button></div>}
       {err ? <Box><p className="q-note" style={{ margin: 18 }}>No pudimos cargar tus sucursales. <button type="button" className="st-lnk" onClick={cargar}>Reintentar</button></p></Box> : !filas ? <CargaQC enPagina /> : (<>
+        {/* Simple (dueño, dic 2026: «se ve mucho de todo»): total y botón arriba, descuento en una línea con sus tramos chicos. */}
         <div className="q-box st-hero">
           <div className="st-hl">
-            {pendientes ? <Pill tone="warn">{pendientes} con pago pendiente</Pill> : <Pill tone="ok">Todo en orden</Pill>}
-            <h3>{elegidas.length ? `Pagas ${elegidas.length} de ${filas.length} sucursales juntas` : filas.some((f) => pagable(f, cambios[f.id])) ? "Elige qué sucursales pagas" : "No hay pagos por hacer aquí"}</h3>
-            <p>Un solo pago y cada sucursal queda al día 30 días más. Marca abajo las que pagas tú y toca «Editar plan y módulos» para sumar o quitar módulos: los cambios se van al carrito.</p>
+            {pendientes > 0 && <Pill tone="warn">{pendientes} con pago pendiente</Pill>}
+            <h3>{elegidas.length ? `Pagas ${elegidas.length} de ${filas.length} sucursales` : filas.some((f) => pagable(f, cambios[f.id])) ? "Elige qué sucursales pagas" : "No hay pagos por hacer aquí"}</h3>
+            <p>Un solo pago y cada una queda al día 30 días más.{conAuto > 0 ? ` ${conAuto === 1 ? "1 se cobra sola" : `${conAuto} se cobran solas`} con pago automático.` : ""}</p>
           </div>
           {elegidas.length > 0 && <div className="st-hr">
-            {ahorro > 0 && <s className="st-was">{fmt(subtotal)}</s>}
-            <b>{fmt(total)}</b>
+            <span className="st-pr">{ahorro > 0 && <s className="st-was">{fmt(subtotal)}</s>}<b>{fmt(total)}</b></span>
             <Btn kind="pri" className="st-btn" onClick={() => setConfirmar(true)}>Pagar {elegidas.length === 1 ? "1 sucursal" : `${elegidas.length} sucursales`}</Btn>
-            <small>IVA incluido</small>
-            <span className="st-seg"><Lock />Pago seguro con Webpay</span>
+            <small className="st-seg"><Lock />IVA incluido · Webpay</small>
           </div>}
-          <div className="st-auto">
-            {conAuto > 0 && <span className="q-pill q-pill-ok">✓ Pago automático activado en {conAuto === 1 ? "1 sucursal" : `${conAuto} sucursales`}</span>}
-            <small>{conAuto > 0 ? "Esas se cobran solas cada mes." : "El pago automático se activa en cada sucursal, desde su Mi suscripción."}</small>
-          </div>
+          {filas.filter((f) => f.estado !== "EXEMPT").length > 1 && (() => {
+            const nT = pagan.length + alDiaFuera;
+            return <div className="st-dm" aria-label="Descuento multisucursal">
+              <span className="st-dm-t"><Tag />Descuento multisucursal{pct > 0 ? <> <b>−{pct}%</b></> : null}<small> · {nT === 1 ? "1 sucursal" : `${nT} sucursales`}{alDiaFuera ? ` (${alDiaFuera} ya al día)` : ""}</small></span>
+              <span className="st-dm-l">{TRAMOS_MULTI.map(([d, h, p]) => <i key={d} className={nT >= d && (h == null || nT <= h) ? "on" : undefined}>{h == null ? `${d}+` : d === h ? d : `${d}–${h}`} · −{p}%</i>)}</span>
+              {sinMarcar.length > 0 && ahorroMas > 0 && <small className="st-dm-x">Suma {sinMarcar[0].nombre}{pctMas > pct ? ` y el descuento sube a −${pctMas}%` : ""}: ahorras {fmt(ahorroMas + (pctMas > pct ? pagan.reduce((a, f) => a + (f.precioEspecial ? 0 : Math.round(monto(f) * (pctMas - pct) / 100)), 0) : 0))} más.</small>}
+            </div>;
+          })()}
         </div>
-
-        {filas.filter((f) => f.estado !== "EXEMPT").length > 1 && <div className="st-tr" aria-label="Descuento multisucursal">
-          <div className="st-tr-h">
-            <span className="st-tr-i" aria-hidden><Tag /></span>
-            <div className="st-tr-t"><b>Descuento multisucursal</b><span>Cuentan todas tus sucursales al día, las pagues juntas o en su propia fecha.</span></div>
-          </div>
-          <div className="st-tr-l" style={{ ["--n" as string]: TRAMOS_MULTI.length + 1 }}>
-            {([[1, 1, 0], ...TRAMOS_MULTI] as [number, number | null, number][]).map(([d, h, p]) => {
-              const maxP = Math.max(1, ...TRAMOS_MULTI.map((t) => t[2]));
-              const nT = pagan.length + alDiaFuera;
-              const on = nT >= d && (h == null || nT <= h) || (d === 1 && nT < 1);
-              const paso = !on && nT > (h ?? Infinity);
-              return <div key={d} className={`st-tr-c${on ? " on" : ""}${paso ? " ok" : ""}${p === 0 ? " z" : ""}`}>
-                <div className="st-tr-b" style={{ height: 34 + Math.round((p / maxP) * 52) }}>{on && <i className="st-tr-pin">Estás aquí</i>}<b>{p ? `−${p}%` : "0%"}</b></div>
-                <span>{h == null ? `${d} o más` : d === h ? (d === 1 ? "1 sucursal" : `${d} sucursales`) : `${d} a ${h}`}</span>
-              </div>;
-            })}
-          </div>
-          {sinMarcar.length > 0 && ahorroMas > 0 && <p className="st-tr-x">💡 Suma <b>{sinMarcar[0].nombre}</b> a este pago{pctMas > pct ? <>: el descuento sube a <b>−{pctMas}%</b> en todas</> : <>: también queda con −{pctMas}%</>} y ahorras <b>{fmt(ahorroMas + (pctMas > pct ? pagan.reduce((a, f) => a + (f.precioEspecial ? 0 : Math.round(monto(f) * (pctMas - pct) / 100)), 0) : 0))} más</b>.</p>}
-        </div>}
         <Box>
           {filas.map((f) => {
             const c = cambios[f.id];
@@ -174,7 +157,6 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
             );
           })}
         </Box>
-        <p className="q-note">Los cambios de plan se aplican cuando se confirma el pago: cada sucursal paga su mes con el plan nuevo y queda al día 30 días más.</p>
         {conCambios > 0 && elegidas.length > 0 && <div className="st-cart">
           <span className="st-ci" aria-hidden><ShoppingCart /><i>{conCambios}</i></span>
           <span className="st-ct"><b>{fmt(total)}<span> con IVA</span></b><button type="button" className="q-lnkb" onClick={() => setConfirmar(true)}>{conCambios === 1 ? "Ver 1 sucursal" : `Ver ${conCambios} sucursales`}</button></span>
@@ -189,7 +171,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
         <div className="st-sh" role="dialog" aria-modal="true" aria-label="Confirmar pago">
           <h3>Pagar {elegidas.length === 1 ? "1 sucursal" : `${elegidas.length} sucursales`}</h3>
           <p className="st-sub">Un solo pago. Cada sucursal suma 30 días a su plan{conCambios ? " y los cambios de plan se activan apenas se confirme" : ""}.</p>
-          <div className="st-ls">{elegidas.map((f) => <div key={f.id}><span>{f.nombre}<small>{cambios[f.id] ? `Plan nuevo: ${resumenPlan(cambios[f.id].nombres)}` : f.estado === "ACTIVE" && f.vence ? `Al día hasta el ${fecha(f.vence)}` : etiqueta(f.estado)}</small></span><b>{fmt(monto(f))}</b></div>)}</div>
+          <div className="st-ls">{elegidas.map((f) => <div key={f.id}><span>{f.nombre}<small>{cambios[f.id] ? `Plan nuevo: ${resumenPlan(cambios[f.id].nombres)}` : f.estado === "ACTIVE" && f.vence ? (+new Date(f.vence) < Date.now() ? `En holgura · venció el ${fecha(f.vence)}` : `Al día hasta el ${fecha(f.vence)}`) : etiqueta(f.estado)}</small></span><b>{fmt(monto(f))}</b></div>)}</div>
           {ahorro > 0 && <><div className="st-st"><span>Subtotal</span><b>{fmt(subtotal)}</b></div>
             <div className="st-dc"><span>Descuento multisucursal · {pagan.length + alDiaFuera} sucursales{alDiaFuera ? ` (${alDiaFuera} ya al día)` : ""} · −{pct}%</span><b>−{fmt(ahorro)}</b></div></>}
           <div className="st-tt"><span>Total</span><b>{fmt(total)}</b></div>
@@ -218,6 +200,8 @@ function estado(f: Fila) {
   if (f.estado === "PAST_DUE") return <Pill tone="warn">Pago pendiente</Pill>;
   if (f.estado === "UNPAID") return <Pill tone="dn">Vencida</Pill>;
   if (f.estado === "TRIALING") return <Pill tone="warn">En prueba</Pill>;
+  // Plan activo con la fecha ya pasada = días de holgura (dueño, dic 2026: decía «Al día» estando en holgura).
+  if (f.estado === "ACTIVE" && f.vence && +new Date(f.vence) < Date.now()) return <Pill tone="warn">En holgura</Pill>;
   if (f.estado === "ACTIVE") return <Pill tone="ok">Al día</Pill>;
   if (f.estado === "CANCELED") return <Pill>Cancelada</Pill>;
   return <Pill>Sin plan</Pill>;
@@ -367,7 +351,13 @@ function Estilos() {
     .st-auto{flex-basis:100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding-top:14px;border-top:1px solid #F3F1EC}.st-auto small{color:var(--ink3);font-size:12.5px}
     .st-autob{padding:7px 12px!important;font-size:13px!important}.st-autob svg{width:14px;height:14px}
     .st-hl{flex:1;min-width:0}.st-hl h3{margin:8px 0 4px;font-size:18px;letter-spacing:-.015em}.st-hl p{margin:0;color:var(--ink2);font-size:13.5px;max-width:520px}
-    .st-hr{display:flex;flex-direction:column;align-items:flex-end;gap:8px;text-align:right;flex:none}.st-hr>b{font-size:28px;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}.st-hr small{color:var(--ink3);font-size:12.5px}
+    .st-hr{display:flex;flex-direction:column;align-items:flex-end;gap:8px;text-align:right;flex:none}.st-hr>b{font-size:28px;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}.st-pr{display:flex;align-items:baseline;gap:8px}.st-pr b{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}.st-pr .st-was{font-size:13.5px}
+    .st-hl h3{margin-top:0!important}.st-hl .q-pill{margin-bottom:6px}
+    .st-dm{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding-top:14px;border-top:1px solid #F3F1EC}
+    .st-dm-t{font-size:13.5px;font-weight:600;color:#57534E;line-height:1.5}.st-dm-t svg{display:inline-block;vertical-align:-2px;margin-right:7px;width:15px;height:15px;color:#D97706}.st-dm-t b{color:#15803D}.st-dm-t small{font-weight:500;color:var(--ink3);font-size:12.5px}
+    .st-dm-l{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:auto}.st-dm-l i{font-style:normal;font-size:12px;color:var(--ink3);background:#F7F5F0;border-radius:999px;padding:3px 10px;font-variant-numeric:tabular-nums}.st-dm-l i.on{background:#FEF3D7;color:#92400E;font-weight:700}
+    .st-dm-x{flex-basis:100%;font-size:12.5px;color:var(--ink3)}
+    @media(max-width:640px){.st-dm-l{margin-left:0}.st-hr{align-items:stretch;text-align:left;width:100%}.st-pr{justify-content:space-between}}.st-hr small{color:var(--ink3);font-size:12.5px}
     .st-btn{padding:11px 20px!important;font-size:14.5px!important}
     .st-seg{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink3);margin:0}.st-seg svg{width:13px;height:13px}.st-c{display:flex;justify-content:center;margin-top:10px}
     .st-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 14px;align-items:center;padding:14px 18px;border-top:1px solid #F3F1EC}.st-row:first-child{border-top:0}

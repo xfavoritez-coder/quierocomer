@@ -7,6 +7,7 @@ import { inscripciones } from "@/lib/billing/autopago";
 import { type ItemSel, totalConItems, validarItems } from "@/lib/billing/grupo-items";
 import { nombreItem, TRAMOS_MULTI } from "@/lib/precios/catalogo";
 import { getPricing } from "@/lib/pricing";
+import { comunaDe } from "@/lib/communeUtils";
 import { otrasAlDia, pctMultisucursal } from "@/lib/billing/multisucursal";
 
 /**
@@ -35,16 +36,16 @@ async function dueno(req: NextRequest, ids: string[]) {
       id: true, email: true,
       restaurants: {
         where: { id: { in: ids } },
-        select: { id: true, name: true, commune: true, ecommerceStoreConfig: true, subscriptionStatus: true, currentPeriodEnd: true, trialEndsAt: true, billingExempt: true, flowSubscriptionId: true, billingCustomPrice: true },
+        select: { id: true, name: true, commune: true, address: true, ecommerceStoreConfig: true, subscriptionStatus: true, currentPeriodEnd: true, trialEndsAt: true, billingExempt: true, flowSubscriptionId: true, billingCustomPrice: true },
       },
     },
   });
   return owner;
 }
 
-const sucursal = (r: { name: string; commune: string | null; ecommerceStoreConfig: unknown }) => {
+const sucursal = (r: { name: string; commune: string | null; address?: string | null; ecommerceStoreConfig: unknown }) => {
   const cfg = r.ecommerceStoreConfig && typeof r.ecommerceStoreConfig === "object" ? (r.ecommerceStoreConfig as Record<string, unknown>) : {};
-  const lugar = (typeof cfg.branchName === "string" && cfg.branchName.trim()) || r.commune || "";
+  const lugar = (typeof cfg.branchName === "string" && cfg.branchName.trim()) || comunaDe(r.commune, r.address) || "";
   return lugar ? `${r.name} · ${lugar}` : r.name;
 };
 
