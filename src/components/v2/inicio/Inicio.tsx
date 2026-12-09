@@ -26,6 +26,27 @@ const CACHE_MS = 6 * 3600e3;
 function leerCache<T>(k: string): T | null {
   try { const o = JSON.parse(localStorage.getItem(k) || "null"); return o && Date.now() - o.t < CACHE_MS ? (o.v as T) : null; } catch { return null; }
 }
+/** Copa dorada con brillos, para el récord de ventas. */
+function Copa() {
+  return <svg className="q-rec-c" viewBox="0 0 64 64" aria-hidden>
+    <defs>
+      <linearGradient id="qcg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#FFE27A" /><stop offset=".45" stopColor="#FEAC01" /><stop offset="1" stopColor="#D97706" /></linearGradient>
+      <linearGradient id="qcb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#B45309" /><stop offset="1" stopColor="#78350F" /></linearGradient>
+    </defs>
+    <circle cx="32" cy="32" r="30" fill="#FFF7DF" stroke="#FCD98A" strokeWidth="1.5" />
+    <path d="M20 18h-6a1 1 0 0 0-1 1c0 6 3.5 10.5 9 11.5M44 18h6a1 1 0 0 1 1 1c0 6-3.5 10.5-9 11.5" fill="none" stroke="#E59A00" strokeWidth="3" strokeLinecap="round" />
+    <path d="M19 14h26v8c0 8.3-5.8 14-13 14s-13-5.7-13-14z" fill="url(#qcg)" />
+    <path d="M23 17h4v6c0 4 1.4 6.8 3.5 8.6-4.5-.8-7.5-4.6-7.5-9.6z" fill="#fff" opacity=".45" />
+    <path d="M32 19.5l1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" fill="#fff" opacity=".9" />
+    <path d="M29 36h6v6h-6z" fill="#E59A00" />
+    <rect x="22" y="42" width="20" height="8" rx="2" fill="url(#qcb)" />
+    <rect x="26" y="44.5" width="12" height="3" rx="1" fill="#FCD34D" />
+    <path className="q-sp" d="M12 8l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" fill="#FEAC01" />
+    <path className="q-sp q-sp2" d="M53 9l.9 2.2 2.2.9-2.2.9-.9 2.2-.9-2.2-2.2-.9 2.2-.9z" fill="#F59E0B" />
+    <path className="q-sp q-sp3" d="M54 44l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z" fill="#FBBF24" />
+  </svg>;
+}
+
 function guardarCache(k: string, v: unknown) {
   try {
     const pre = k.split(":")[0] + ":";
@@ -405,6 +426,7 @@ export default function InicioV2() {
   const [periodo, setPeriodoSt] = useState<Periodo>("hoy");
   const [cargando, setCargando] = useState(false);
   const ridPrevio = useRef<string | undefined>(undefined);
+  const [recCerrado, setRecCerrado] = useState("");
   const nombres = useMemo(() => {
     type R = { id: string; name: string; branchName?: string | null; commune?: string | null };
     const sel = ((session?.restaurants || []) as unknown as R[]).filter((x) => ids?.includes(x.id));
@@ -751,10 +773,13 @@ export default function InicioV2() {
         if (!rotas.length) return null;
         const r0 = records[rotas[0].id]!;
         const fechaR = new Date(`${r0.ymd}T12:00:00Z`).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-        return <div className="q-rec" role="status"><span className="q-rec-i">🏆</span><div>
+        // Se ve todo el día (mientras siga siendo récord) hasta que lo cierren; cerrado, no vuelve ese día.
+        const recK = `qcrec:${new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" })}:${rotas.map((x) => x.id).join(",")}`;
+        if (recCerrado === recK || (() => { try { return !!localStorage.getItem(recK); } catch { return false; } })()) return null;
+        return <div className="q-rec" role="status"><Copa /><div className="q-rec-t">
           <b>{porSuc ? `¡${rotas.length === 1 ? (nombres[rotas[0].id] || "Una sucursal") + " rompió su" : `${rotas.length} sucursales rompieron su`} récord de ventas hoy!` : "¡Felicitaciones! Hoy rompiste tu récord de ventas"}</b>
           <span>{porSuc ? `Vendieron más que cualquier otro día de su historia${rotas.length === 1 ? ` (su mejor día era el ${fechaR}, con ${fmt(r0.monto)})` : `: ${rotas.map((x) => nombres[x.id] || "Sucursal").join(", ")}`}.` : `Llevas ${fmt(hoy.productSales)}, más que cualquier otro día de tu historia. Tu mejor día era el ${fechaR}, con ${fmt(r0.monto)}.`}</span>
-        </div></div>;
+        </div><button type="button" className="q-rec-x" aria-label="Cerrar" onClick={() => { try { localStorage.setItem(recK, "1"); } catch { /* sin almacenamiento */ } setRecCerrado(recK); }}>×</button><i className="q-rec-cf" aria-hidden /></div>;
       })()}
       <div className={cargando ? "q-dim" : undefined}>
       <Kpis items={[
@@ -879,9 +904,14 @@ export function Styles() {
     .q-k{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;position:relative;overflow:hidden;min-width:0}
     .q-k:before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--c)}
     .q-k small{display:block;color:var(--ink3);font-size:12.5px;font-weight:600}.q-k b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;margin:4px 0 2px;font-variant-numeric:tabular-nums;color:var(--ink)}
-    .q-kd{font-style:normal;font-size:12.5px;font-weight:600;color:var(--ink3)}.q-kd.q-up{color:#15803d}.q-kd.q-dn{color:#DC2626}.q-rec{display:flex;gap:14px;align-items:center;background:linear-gradient(120deg,#FFF4D6,#FFFBEF);border:1px solid #FCD98A;border-radius:16px;padding:14px 18px;margin:8px 0 14px;animation:qrec .5s ease-out}
-    .q-rec-i{width:44px;height:44px;border-radius:50%;background:#FEAC01;display:grid;place-items:center;font-size:22px;flex:none;box-shadow:0 4px 14px rgba(254,172,1,.35)}
-    .q-rec b{display:block;font-size:15.5px;color:#57534E;font-weight:800}.q-rec span{display:block;font-size:13px;color:#78716C;margin-top:2px;line-height:1.4}.q-rec .q-rec-i{display:grid;margin:0;color:#fff}
+    .q-kd{font-style:normal;font-size:12.5px;font-weight:600;color:var(--ink3)}.q-kd.q-up{color:#15803d}.q-kd.q-dn{color:#DC2626}.q-rec{position:relative;overflow:hidden;display:flex;gap:16px;align-items:center;background:radial-gradient(120% 140% at 0% 0%,#FFE7A3 0%,#FFF3D1 38%,#FFFBF0 75%);border:1px solid #F8CF6B;border-radius:18px;padding:16px 44px 16px 16px;margin:8px 0 14px;box-shadow:0 6px 22px rgba(254,172,1,.16);animation:qrec .55s cubic-bezier(.2,1.3,.4,1)}
+    .q-rec-c{flex:none;width:64px;height:64px;filter:drop-shadow(0 4px 8px rgba(202,138,4,.35));animation:qcopa 2.6s ease-in-out infinite}
+    .q-rec-c .q-sp{transform-origin:center;transform-box:fill-box;animation:qsp 1.8s ease-in-out infinite}.q-rec-c .q-sp2{animation-delay:.6s}.q-rec-c .q-sp3{animation-delay:1.2s}
+    .q-rec-t{position:relative;z-index:1;min-width:0}.q-rec b{display:block;font-size:16px;color:#57534E;font-weight:800;line-height:1.3}.q-rec-t span{display:block;font-size:13px;color:#78716C;margin-top:3px;line-height:1.45}
+    .q-rec-x{position:absolute;top:8px;right:10px;z-index:2;width:28px;height:28px;border:0;border-radius:50%;background:rgba(255,255,255,.7);color:#A8A29E;font-size:18px;line-height:1;cursor:pointer}.q-rec-x:hover{background:#fff;color:#57534E}
+    .q-rec-cf{position:absolute;top:0;bottom:0;left:0;width:96px;pointer-events:none;background:radial-gradient(circle,#FEAC01 2px,transparent 2.5px) 78% 22%/100% 100% no-repeat,radial-gradient(circle,#F472B6 2px,transparent 2.5px) 88% 70%/100% 100% no-repeat,radial-gradient(circle,#60A5FA 2.5px,transparent 3px) 70% 82%/100% 100% no-repeat,radial-gradient(circle,#34D399 2px,transparent 2.5px) 95% 35%/100% 100% no-repeat,radial-gradient(circle,#FEAC01 1.5px,transparent 2px) 64% 12%/100% 100% no-repeat,radial-gradient(circle,#F472B6 1.5px,transparent 2px) 58% 90%/100% 100% no-repeat;opacity:.75}
+    @keyframes qcopa{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-3px) rotate(3deg)}}@keyframes qsp{0%,100%{opacity:.2;transform:scale(.5)}50%{opacity:1;transform:scale(1)}}
+    @media(max-width:600px){.q-rec{gap:12px;padding:14px 40px 14px 12px}.q-rec-c{width:52px;height:52px}.q-rec b{font-size:15px}}
     @keyframes qrec{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
     .q-suc .q-suc-n small.q-suc-t{display:block;margin-top:3px;white-space:normal}.q-suc .q-suc-n .q-suc-t b{display:inline;font-size:inherit;font-weight:700;color:#57534E;margin:0}
     .q-kdv,.q-kdc,.q-kdvc{color:var(--ink3);font-weight:500}.q-kdvc{display:none}
