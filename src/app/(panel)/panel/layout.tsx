@@ -1056,8 +1056,10 @@ function PanelLayoutInner({ children }: { children: React.ReactNode }) {
   const selectedRest = selectedRestEarly;
   const isDemo = isDemoEarly;
 
-  // En modo PWA standalone solo mostramos el contenido sin navegación del panel
-  if (isStandaloneApp) {
+  // En modo PWA standalone (app instalada) el diseño anterior muestra solo el contenido, sin navegación.
+  // El diseño nuevo (el de todos desde el 9 dic 2026) abre con su menú completo, igual que en el navegador:
+  // si no, la app instalada quedaba en Inicio sin menú y sin poder ir a ninguna parte (Horus Kojo, dic 2026).
+  if (isStandaloneApp && uiVersion === "v1") {
     return (
       <SessionContext.Provider value={ctxValue}>
         <div style={{ minHeight: "100dvh", background: "var(--adm-bg, #0e0e0e)", color: "var(--adm-text, #f0f0f0)" }}>
