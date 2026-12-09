@@ -66,10 +66,14 @@ const PAGO: Record<string, string> = {
   efectivo: "Efectivo", cash: "Efectivo", debito: "Débito", "débito": "Débito", debit: "Débito", credito: "Crédito", "crédito": "Crédito", credit: "Crédito",
   tarjeta: "Tarjeta", transferencia: "Transferencia", transfer: "Transferencia", mixto: "Mixto",
 };
-const pagoDe = (raw: string): string => {
+// payment_type_code de Transbank: VD débito, VP prepago, VN crédito, VC/SI/S2/NC crédito en cuotas.
+const WEBPAY_TIPO: Record<string, string> = { VD: "Débito", VP: "Prepago", VN: "Crédito", VC: "Crédito en cuotas", SI: "Crédito en cuotas", S2: "Crédito en cuotas", NC: "Crédito en cuotas" };
+const PASARELA: Record<string, string> = { webpay: "Webpay", flow: "Flow", mercadopago: "MercadoPago", kushki: "Kushki", tuu: "TUU" };
+const pagoDe = (raw: string, webpayTipo?: string | null): string => {
   const m = raw.toLowerCase().trim();
   if (!m) return "Sin registrar";
-  if (ONLINE_PAY.includes(m)) return "Pago online";
+  // Pago online: con Webpay se sabe si fue débito o crédito; en las otras pasarelas, el nombre de la pasarela.
+  if (ONLINE_PAY.includes(m)) return m === "webpay" && webpayTipo && WEBPAY_TIPO[webpayTipo.toUpperCase()] ? `${WEBPAY_TIPO[webpayTipo.toUpperCase()]} (online)` : `${PASARELA[m]} (online)`;
   return PAGO[m] || m.charAt(0).toUpperCase() + m.slice(1);
 };
 
@@ -138,7 +142,7 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
         restaurantId, source: { in: ["ecommerce", "toteat-import"] }, createdAt: { gte: start, lte: end }, status: { not: "CANCELLED" },
         OR: [{ paymentStatus: "paid" }, { paymentMethod: { notIn: ["webpay", "flow", "mercadopago"] } }],
       },
-      select: { id: true, total: true, deliveryFee: true, discount: true, createdAt: true, items: true, paymentMethod: true, orderType: true, channel: true, fromApp: true, customerEmail: true, customerPhone: true, customerName: true },
+      select: { id: true, total: true, deliveryFee: true, discount: true, createdAt: true, items: true, paymentMethod: true, webpayPaymentType: true, orderType: true, channel: true, fromApp: true, customerEmail: true, customerPhone: true, customerName: true },
     }),
   ]);
 
@@ -146,8 +150,9 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
   const espejo = new Set(pos.filter((o) => o.externalId?.startsWith("oo-")).map((o) => o.externalId.slice(3)));
   const faltan = [...espejo].filter((id) => !online.some((o) => o.id === id));
   const canalOnline = new Map<string, { channel: string; fromApp: boolean }>(online.map((o) => [o.id, { channel: o.channel, fromApp: !!o.fromApp }]));
+  const tipoWebpay = new Map<string, string | null>(online.map((o) => [o.id, o.webpayPaymentType]));
   if (faltan.length) {
-    for (const o of await prisma.onlineOrder.findMany({ where: { id: { in: faltan } }, select: { id: true, channel: true, fromApp: true } })) canalOnline.set(o.id, { channel: o.channel, fromApp: !!o.fromApp });
+    for (const o of await prisma.onlineOrder.findMany({ where: { id: { in: faltan } }, select: { id: true, channel: true, fromApp: true, webpayPaymentType: true } })) { canalOnline.set(o.id, { channel: o.channel, fromApp: !!o.fromApp }); tipoWebpay.set(o.id, o.webpayPaymentType); }
   }
 
   // Config de carta compartida de ESTE local (para la atribución por ítem).
@@ -189,7 +194,7 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
     out.push({
       id: o.id, t: created, ymd: chileYmd(o.createdAt), hora: chileHour(o.createdAt), canal,
       neto: Math.max(0, totalAmount - (o.deliveryFee || 0) - tip), propina: tip, descuento: o.discountAmount || 0,
-      pago: canal === "apps" ? "En la app de delivery" : pagoDe(String(rp.posPayment?.method || rp.webPayment?.method || "")),
+      pago: canal === "apps" ? "En la app de delivery" : pagoDe(String(rp.posPayment?.method || rp.webPayment?.method || ""), ooId ? tipoWebpay.get(ooId) : null),
       items: lineas(items), email: (o.customerEmail || "").trim().toLowerCase(), phone: o.customerPhone || "", nombre: (o.customerName || "").trim(),
       mesa: mesa ? {
         label: (o.tableLabel || "Sin mesa").trim(), covers: covers > 0 ? covers : null, garzon: typeof rp.mesa?.garzon === "string" ? rp.mesa.garzon : rp.mesa?.garzon?.name || null,
@@ -206,7 +211,7 @@ export async function cargarVentas(restaurantId: string, fromYmd: string, toYmd:
     if (espejo.has(o.id)) continue;
     out.push({
       id: o.id, t: o.createdAt.getTime(), ymd: chileYmd(o.createdAt), hora: chileHour(o.createdAt), canal: canalOnlineSolo(o),
-      neto: Math.max(0, (o.total || 0) - (o.deliveryFee || 0)), propina: 0, descuento: o.discount || 0, pago: pagoDe(o.paymentMethod || ""),
+      neto: Math.max(0, (o.total || 0) - (o.deliveryFee || 0)), propina: 0, descuento: o.discount || 0, pago: pagoDe(o.paymentMethod || "", o.webpayPaymentType),
       items: lineas(o.items), email: (o.customerEmail || "").trim().toLowerCase(), phone: o.customerPhone || "", nombre: (o.customerName || "").trim(), mesa: null,
       delivery: null,
     });

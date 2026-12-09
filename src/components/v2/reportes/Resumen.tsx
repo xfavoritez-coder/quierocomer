@@ -218,7 +218,7 @@ export function ResumenTab({ c }: { c: Ctx }) {
     <div className="q-box rs-hero">
       <div className="rs-hh">
         <div>
-          <small>{c.r.to >= c.hoy ? `Ventas ${c.r.nombre.toLowerCase()} · hasta ahora` : `Vendiste ${c.r.nombre.toLowerCase()}`}{c.canal ? ` · ${c.canalNombre}` : ""}{multi ? ` · ${data.sucursales!.length} sucursales` : ""}</small>
+          <small>{c.r.to >= c.hoy ? `Ventas ${c.r.nombre.toLowerCase()} · hasta ahora` : `Vendiste ${c.r.nombre.toLowerCase()}`}{c.canalTxt}{multi ? ` · ${data.sucursales!.length} sucursales` : ""}</small>
           <b>{fmt(a.ventas)}</b>
           <p><Delta a={a.ventas} b={base?.ventas} />{base && cn ? <span className="rs-mu"> {fmt(base.ventas)} {cn}{ca ? " a esta hora" : ""}</span> : null}{faltan > 0 && <span className="rs-mu"> · faltan {faltan} {faltan === 1 ? "día" : "días"}</span>}</p>
         </div>

@@ -25,6 +25,8 @@ export type Ctx = {
   /** Vista «Todas las sucursales» o «Todas · {marca}»: las sucursales que se suman (null = una sucursal). */
   ids: string[] | null; nombres: Record<string, string>; cmp: { from: string; to: string } | null; cmpNombre: string | null; canal: Canal | null; canalNombre: string;
   sp: URLSearchParams; setSp: (p: Record<string, string | null>) => void; hoy: string; ir: (p: string) => void; mods: Mods;
+  /** Tienda online › Reportes con su canal normal: no se repite «· Tienda online» en los textos. */
+  canalTxt?: string;
 };
 type Mods = { tienda: boolean; pos: boolean; loyalty: boolean; delivery: boolean };
 
@@ -116,7 +118,7 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => { tabsRef.current?.querySelector<HTMLElement>(".on")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [pestana]);
 
-  const ctx: Ctx | null = rid ? { rid, ids, nombres, r, cmp, cmpNombre, canal, canalNombre, sp, setSp, hoy: hoyCL(), ir: (p) => setSp({ pestana: p === "resumen" ? null : p, orden: null, dir: null, pag: null }), mods } : null;
+  const ctx: Ctx | null = rid ? { rid, ids, nombres, r, cmp, cmpNombre, canal, canalNombre, sp, setSp, hoy: hoyCL(), ir: (p) => setSp({ pestana: p === "resumen" ? null : p, orden: null, dir: null, pag: null }), mods, canalTxt: canal && !(enTienda && canal === "tienda") ? ` · ${canalNombre}` : "" } : null;
   const filtrosActivos = (sp.get("comparar") && sp.get("comparar") !== compararDefecto(periodo)) || (enTienda ? canal !== "tienda" : !!canal);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
 
@@ -337,9 +339,10 @@ function VentasTab({ c }: { c: Ctx }) {
           tip: <><b>{h.hora}:00 · {fmt(h.v)}</b><br />{h.n} pedidos{b ? ` · ${cn} ${fmt(h.c || 0)}` : ""}</>,
         }))} /> : <VentasPorDia c={c} a={a} b={b} />}
       </Caja>
-      <div className="q-rp-g2">
+      {/* Con un solo canal elegido (ej. Tienda online › Reportes) el cuadro «Por canal» sobra: solo los medios de pago. */}
+      <div className={c.canal ? "" : "q-rp-g2"}>
         <Caja t="Cómo te pagaron"><BarrasH rows={a.pagos.map((p) => ({ k: p.label, label: p.label, v: p.monto, sub: `${p.pedidos} ${p.pedidos === 1 ? "pedido" : "pedidos"}` }))} /></Caja>
-        <Caja t="Por canal"><BarrasH rows={a.canales.map((x) => ({ k: x.key, label: x.label, v: x.ventas, sub: `${x.pedidos} ${x.pedidos === 1 ? "pedido" : "pedidos"}` }))} /></Caja>
+        {!c.canal && <Caja t="Por canal"><BarrasH rows={a.canales.map((x) => ({ k: x.key, label: x.label, v: x.ventas, sub: `${x.pedidos} ${x.pedidos === 1 ? "pedido" : "pedidos"}` }))} /></Caja>}
       </div>
       {!unDia && <DetalleDias c={c} a={a} b={b} />}
     </>)}
@@ -356,7 +359,7 @@ export function PorSucursal({ c, data }: { c: Ctx; data: Reporte }) {
   const cn = c.cmpNombre?.toLowerCase();
   return (
     <Caja t="Ventas por sucursal" className="q-rp-tw" extra={<span className="q-rp-sw">Desliza →</span>}>
-      <p className="q-rp-sub">{c.r.fechas}{c.canal ? ` · ${c.canalNombre}` : ""}{cn ? ` · comparado con ${cn}` : ""}</p>
+      <p className="q-rp-sub">{c.r.fechas}{c.canalTxt}{cn ? ` · comparado con ${cn}` : ""}</p>
       <div className="q-rp-sc"><table className="q-rp-t q-rp-suc">
         <thead><tr><th className="fx">Sucursal</th><th>Ventas</th><th>Del total</th><th>Pedidos</th><th>Ticket</th>{cn && <th>vs {cn}</th>}</tr></thead>
         <tbody>{filas.map((x) => (

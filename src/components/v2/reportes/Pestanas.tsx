@@ -39,7 +39,7 @@ export function ResumenTab({ c }: { c: Ctx }) {
     <div className="q-box q-rp-hero">
       <div>
         {/* Si el período incluye hoy, el día no ha terminado: «Ventas hoy · hasta ahora», no «Vendiste». */}
-        <small>{c.r.to >= c.hoy ? `Ventas ${c.r.nombre.toLowerCase()} · hasta ahora` : `Vendiste ${c.r.nombre.toLowerCase()}`}{c.canal ? ` · ${c.canalNombre}` : ""}</small>
+        <small>{c.r.to >= c.hoy ? `Ventas ${c.r.nombre.toLowerCase()} · hasta ahora` : `Vendiste ${c.r.nombre.toLowerCase()}`}{c.canalTxt}</small>
         <b>{fmt(a.ventas)}</b>
         {/* Lo justo: % contra el período pasado (a esta hora si va en curso) con su monto, y los pedidos de ambos. */}
         <div className="q-rp-hs">
@@ -559,7 +559,7 @@ const COLOR: Record<Sug["p"], string> = { Urgente: "#DC2626", Plata: "#FEAC01", 
 export function SugerenciasTab({ c }: { c: Ctx }) {
   const r = rango("esta-semana", null, null);
   const cmp = rangoComparar(r, "semana-pasada");
-  const sc: Ctx = { ...c, r, cmp, canal: null, cmpNombre: "Semana pasada" };
+  const sc: Ctx = { ...c, r, cmp, canal: null, canalTxt: "", cmpNombre: "Semana pasada" };
   const { data, error } = useReporte(sc);
   const menu = useMenuRep(sc);
   const cli = useJson<CliV2>(`/api/panel/clientes-v2?restaurantId=${c.rid}`);
