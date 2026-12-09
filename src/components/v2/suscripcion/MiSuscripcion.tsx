@@ -163,7 +163,8 @@ function UnaSucursal() {
   const r = data?.restaurant;
   // Mismo plan, pero con los precios nuevos (combos, módulos incluidos) pagaría menos que hoy:
   // se puede guardar para que el cobro siguiente salga con los precios nuevos. Si pagaría más, no se ofrece.
-  const ajuste = !!data && !!r && mismaSeleccion(sel, actual) && actualNet > 0 && !r.billingExempt && r.billingCustomPrice == null && cuentaSel.mes < actualNet - 1;
+  // Solo con el plan vigente (vencido, «Pagar ahora» ya cobra con los precios nuevos y el multisucursal).
+  const ajuste = !!data && !!r && r.subscriptionStatus === "ACTIVE" && !!r.currentPeriodEnd && +new Date(r.currentPeriodEnd) > ahora && mismaSeleccion(sel, actual) && actualNet > 0 && !r.billingExempt && r.billingCustomPrice == null && cuentaSel.mes < actualNet - 1;
   const dirty = !!data && (!mismaSeleccion(sel, actual) || ajuste);
   const quedan = r?.currentPeriodEnd ? Math.max(1, dias(r.currentPeriodEnd)) : null;
   const vigente = !!r && r.subscriptionStatus === "ACTIVE" && !!r.currentPeriodEnd && +new Date(r.currentPeriodEnd) > ahora;
@@ -349,7 +350,7 @@ function UnaSucursal() {
             {cuentaSel.promo && <div className="dc"><span><Gift />{cuentaSel.promo.nombre}{cuentaSel.promo.pct ? ` · −${cuentaSel.promo.pct}%` : ""}</span><b>−{fmt(cuentaSel.promo.monto)}</b></div>}
             {cuentaSel.anu > 0 && <div className="dc"><span><Tag />Pago anual · −20%</span><b>−{fmt(cuentaSel.anu)}</b></div>}
             <div className="tm"><span>Total al mes</span><b>{fmt(cuentaSel.total)} <small>+ IVA</small></b></div>
-            {lista > cuentaSel.total && <p className="q-ck-ah">Ahorras {fmt(lista - cuentaSel.total)} al mes{sel.anual ? ` · ${fmt((lista - cuentaSel.total) * 12)} al año` : ""}</p>}
+            
           </div>
           {hoy.monto > 0 ? <div className="q-ck-p">
             {sel.anual && <div><span>12 meses × {fmt(cuentaSel.total)}</span><b>{fmt(cuentaSel.total * 12)}</b></div>}
@@ -392,7 +393,7 @@ function UnaSucursal() {
           {([["plan", "Tu plan"], ["pagos", "Pagos y boletas"], ["facturacion", "Datos de facturación"]] as [Pestana, string][]).map(([k, l]) => <button type="button" key={k} className={pest === k ? "on" : ""} onClick={() => setPest(k)}>{l}</button>)}
         </nav>
         {pest === "plan" && <div>
-          <VitrinaPlan pedidos={r?.pedidosCiclo || null} sel={sel} setSel={setSel} actual={actual} pronto={pronto} dirty={dirty} ajuste={ajuste ? actualNet : null} hoy={hoy} saving={saving}
+          <VitrinaPlan multi={multiPct > 0 && data?.multi ? { pct: multiPct, n: data.multi.n } : null} pedidos={r?.pedidosCiclo || null} sel={sel} setSel={setSel} actual={actual} pronto={pronto} dirty={dirty} ajuste={ajuste ? actualNet : null} hoy={hoy} saving={saving}
             onPagar={() => abrirCheckout(true)} pendiente={pendiente} promo={promo} onDescartar={() => { agregarRef.current = null; setSel(actual); }} />
           {r?.subscriptionStatus !== "CANCELED" && actualNet > 0 && <p className="q-note"><button type="button" className="q-lnkb q-mute" onClick={() => setCancelar(true)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><CircleX size={15} aria-hidden />Cancelar suscripción</button></p>}
         </div>}
@@ -645,7 +646,7 @@ function Styles() {
     .qd-cmp .on{background:#FFF7E6;color:var(--ink)}.qd-cmp svg.ok{width:15px;height:15px;color:#A86E00;stroke-width:3}.qd-cmp .no{color:#D6D3CD}
     .qd-nota{margin:0;font-size:12.5px;color:var(--ink3)}
     .qd-f{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--line);background:#fff}
-    @media(max-width:640px){.qd-ov{align-items:flex-end;padding:0}.qd{max-width:none;max-height:92vh;border-radius:20px 20px 0 0;animation:qdm .22s cubic-bezier(.2,.9,.3,1)}@keyframes qdm{from{transform:translateY(40px);opacity:.6}}.qd-ck{grid-template-columns:1fr}.qd-f>*{flex:1;justify-content:center}.qd-pr b{font-size:28px}}
+    @media(max-width:640px){.qd-ov{align-items:flex-end;padding:0}.qd{max-width:none;max-height:92vh;max-height:92dvh;border-radius:20px 20px 0 0;animation:qdm .22s cubic-bezier(.2,.9,.3,1)}@keyframes qdm{from{transform:translateY(40px);opacity:.6}}.qd-ck{grid-template-columns:1fr}.qd-f>*{flex:1;justify-content:center}.qd-f{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}.qd-b{min-height:0}.qd-pr b{font-size:28px}}
     .qf-box{padding:0;overflow:hidden}
     .qf-top{display:flex;align-items:center;gap:14px;padding:18px 20px;border-bottom:1px solid var(--line)}
     .qf-ti{width:40px;height:40px;border-radius:12px;background:var(--amber-tint);color:#A86E00;display:grid;place-items:center;flex:none}.qf-ti svg{width:19px;height:19px}

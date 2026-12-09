@@ -36,12 +36,17 @@ export type PedidosCiclo = { usados: number; limite: number | null; plan: string
 const LIMITE_TIENDA: Record<string, number | null> = { "tienda-pequeno": 100, "tienda-crecer": 500, "tienda-alto": null };
 const diaMes = (iso: string) => new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short", timeZone: "America/Santiago" }).replace(".", "");
 
-export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste, hoy, saving, onPagar, onDescartar, pendiente, promo, pedidos }: {
+export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste, hoy, saving, onPagar, onDescartar, pendiente, promo, pedidos, multi }: {
   sel: Seleccion; setSel: (s: Seleccion) => void; actual: Seleccion; pronto: Set<string>; dirty: boolean; ajuste: number | null; hoy: Hoy; saving: boolean;
   onPagar: () => void; onDescartar: () => void; pendiente?: boolean; promo?: Promo | null; pedidos?: PedidosCiclo | null;
+  /** Descuento multisucursal de «Pagar ahora» (sin cambios, mensual): mismo cálculo que el servidor. */
+  multi?: { pct: number; n: number } | null;
 }) {
   const [abierta, setAbierta] = useState(false);
   const c = calcular(sel, promo);
+  // Multisucursal (dueño, dic 2026): el carrito y el resumen muestran lo mismo que el bloque de pagar.
+  const mm = !dirty && !sel.anual && multi && multi.pct > 0 ? Math.round((c.mes * multi.pct) / 100) : 0;
+  const totalV = c.total - mm;
   const nombre = (id: string) => modulo(id)?.n || id;
   // La carta nunca queda sin plan: al desmarcar la pagada (o la gratis) vuelve a la gratis.
   const elegirPlan = (k: ProductoId, id: string) => setSel({ ...sel, planes: { ...sel.planes, [k]: sel.planes[k] === id ? (k === "carta" ? "carta-gratis" : null) : id } });
@@ -138,11 +143,11 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
         </section>
       </div>
 
-      <aside className="vp-aside">
+      <aside className={`vp-aside${abierta ? " open" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) setAbierta(false); }}>
         <div className={`vp-bill${abierta ? " open" : ""}`}>
           <button type="button" className="vp-mbar" aria-expanded={abierta} onClick={() => setAbierta(!abierta)}>
             <span className="vp-mi"><ShoppingCart /><i>{cuenta}</i></span>
-            <span className="vp-mt"><b>{$(c.total)} <small>/mes + IVA{sel.anual ? " · anual" : ""}</small></b><span>{c.ahorro > 0 ? <>Antes <s>{$(antes)}</s></> : dirty ? "Tienes cambios sin pagar" : "Tu plan actual"}</span></span>
+            <span className="vp-mt"><b>{$(totalV)} <small>/mes + IVA{sel.anual ? " · anual" : ""}</small></b><span>{c.ahorro > 0 ? <>Antes <s>{$(antes)}</s></> : dirty ? "Tienes cambios sin pagar" : "Tu plan actual"}</span></span>
             <span className="vp-go">{abierta ? "Cerrar" : "Ver resumen"}</span>
           </button>
           <div className="vp-bt"><h3>Tu resumen</h3><p>{dirty && ajuste == null ? "Se actualiza con lo que elijas." : "Esto es lo que tienes hoy."}</p>
@@ -158,7 +163,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
             {c.yrB > 0 && (sel.anual
               ? <div className="vp-ln"><span>Módulo · Dominio .cl propio<small>Gratis por pagar el año</small></span><span className="gr"><s>{$(c.yrB)}</s> Gratis</span></div>
               : <div className="vp-ln"><span>Módulo · Dominio .cl propio<small>Se cobra una vez al año · <em className="hint">gratis si pagas anual</em></small></span><span>{$(c.yr)}<small>al año</small></span></div>)}
-            {(c.pct > 0 || c.anu > 0 || !!c.promo) && (() => {
+            {(c.pct > 0 || c.anu > 0 || !!c.promo || mm > 0) && (() => {
               // Como un carrito: subtotal, cada descuento en su línea y cuánto ahorra. Montos netos al mes.
               const lista = c.sumP + c.sumE;
               return <div className="vp-dc">
@@ -166,12 +171,13 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
                 {c.pct > 0 && <div className="vp-ln dsc"><span><Tag />Combo {c.n} productos · −{c.pct}%</span><span>−{$(c.desc)}</span></div>}
                 {c.promo && <div className="vp-ln dsc pr"><span><Gift />{c.promo.nombre}{c.promo.pct ? ` · −${c.promo.pct}%` : ""}</span><span>−{$(c.promo.monto)}</span></div>}
                 {c.anu > 0 && <div className="vp-ln dsc"><span><Tag />Pago anual · −20%</span><span>−{$(c.anu)}</span></div>}
+                {mm > 0 && <div className="vp-ln dsc"><span><Tag />Multisucursal · {multi!.n} sucursales · −{multi!.pct}%</span><span>−{$(mm)}</span></div>}
               </div>;
             })()}
             {!c.pct && c.n === 1 && <p className="vp-empty">Suma otro producto y obtén 10% de descuento.</p>}
           </div>
           <div className="vp-tot">
-            <div className="t2"><span className="lb">{sel.anual ? "Total al mes" : "Total"}</span><span className="tv"><span className="big">{$(c.total)}</span><span className="neto">neto<br />+ IVA</span></span></div>
+            <div className="t2"><span className="lb">{sel.anual ? "Total al mes" : "Total"}</span><span className="tv"><span className="big">{$(totalV)}</span><span className="neto">neto<br />+ IVA</span></span></div>
             {sel.anual && <div className="vp-hoyn">Un solo pago de {$(c.total * 12 + c.yr)} + IVA por los próximos 12 meses.</div>}
             {c.yr > 0 && !sel.anual && <div className="vp-hoyn">Más {$(c.yr)} + IVA una vez al año por el dominio .cl.</div>}
             {dirty && !sel.anual && hoy.monto === 0 && <div className="vp-hoyn">{hoy.nota}</div>}
@@ -304,7 +310,10 @@ function VitrinaStyles() {
       .vp-bill{max-width:560px;margin:0 auto;box-shadow:0 0 0 1px var(--line),0 -10px 30px -12px rgba(90,60,10,.35)}
       .vp-bill .vp-bt,.vp-bill .vp-lines,.vp-bill .vp-tot{display:none}
       .vp-bill.open .vp-bt,.vp-bill.open .vp-lines,.vp-bill.open .vp-tot{display:block}
-      .vp-bill.open{max-height:76svh;overflow:auto}
+      .vp-bill.open{max-height:calc(88vh - env(safe-area-inset-bottom,0px));max-height:calc(88dvh - env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain}
+      .vp-aside.open{top:0;display:flex;align-items:flex-end;padding:0;background:rgba(41,37,36,.42);backdrop-filter:blur(2px)}
+      .vp-aside.open .vp-bill{width:100%;border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(41,37,36,.25)}
+      .vp-aside.open .vp-tot{padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
       .vp .vp-mbar{display:flex;align-items:center;gap:12px;width:100%;border:0;background:#fff;padding:10px 12px;text-align:left;position:sticky;top:0;z-index:1}
       .vp-mi{flex:none;width:40px;height:40px;border-radius:12px;background:var(--vt);color:var(--vb);display:grid;place-items:center;position:relative}.vp-mi svg{width:20px;height:20px}
       .vp-mi i{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#FEAC01;color:#fff;font-size:11px;font-weight:800;line-height:19px;font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff}
