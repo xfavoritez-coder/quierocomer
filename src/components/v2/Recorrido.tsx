@@ -35,7 +35,7 @@ type Paso = { sel: string; menu?: boolean; pos?: boolean; t: string; d: React.Re
 // un grupo con «Activar» (.v2-lock) no cuenta, y los que no están en pantalla (permisos) se saltan solos.
 const ACTIVO = ":not(.v2-lock)";
 const PASOS: Paso[] = [
-  { sel: ".v2-side .v2-ws", menu: true, t: "Tu local y tus sucursales", d: <>Aquí eliges el local y cambia <b>toda la app</b>. Si tienes más de uno, es <b>multisucursal</b>: pasas de una sucursal a otra o ves <b>todas juntas</b>, con ventas, pedidos y reportes sumados. Cada local con su carta, su caja y su equipo, en una sola cuenta.</> },
+  { sel: ".v2-side .v2-ws", menu: true, t: "Tu local y tus sucursales", d: <>Aquí eliges tu local. Si tienes varios, cambias de sucursal o las ves <b>todas juntas</b>, con ventas y reportes sumados.</> },
   { sel: `.v2-side [data-tour="carta"]${ACTIVO}`, menu: true, t: "Mi carta", d: <>Tu carta manda en <b>todos tus canales</b>: cambias un precio o agotas un plato una vez y se ve en todas partes.</> },
   { sel: `.v2-side [data-tour="reportes"]${ACTIVO}`, menu: true, t: "Reportes", d: <>Cuánto vendes, qué platos dejan más y cómo van tus canales. En <b>✨ Sugerencias</b> te decimos qué hacer para vender más.</> },
   { sel: `.v2-side [data-tour="clientes"]${ACTIVO}`, menu: true, t: "Clientes", d: <>Una ficha por cliente con todo lo que hace en tu local y tus canales. Ves quién vuelve y a quién recuperar.</> },
