@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ColoresMarca } from "@/components/v2/ColoresMarca";
 import { QRCodeCanvas } from "qrcode.react";
-import { ArrowDown, ArrowUp, BookOpen, Calendar, Camera, Copy, Download, ExternalLink, Gift, GripVertical, Heart, Link2, MapPin, MessageCircle, Music, Pencil, Phone, Plus, Printer, ShoppingBag, Star, Trash2 } from "lucide-react";
+import { BookOpen, Calendar, Camera, Copy, Download, ExternalLink, Gift, GripVertical, Heart, Link2, MapPin, MessageCircle, Music, Pencil, Phone, Plus, Printer, ShoppingBag, Star, Trash2 } from "lucide-react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { Btn, Field, Girando, Panel, Switch, Toast, V2Styles } from "@/components/v2/ui";
 import { useParams } from "@/components/v2/reportes/Reportes";
@@ -210,11 +210,21 @@ function Botones({ cfg, d, set, abrir }: { cfg: ConfigLinks; d: Disponibles; set
           const Ico = ICONO[l.tipo === "propio" ? l.icono || "link" : l.tipo] || Link2;
           const nombre = l.tipo === "propio" ? l.titulo || "Link" : NOMBRE_BASE[l.tipo as TipoBase];
           return (
-            <li key={l.id} className={`q-pl-it${falta ? " off" : ""}${arr === i ? " arr" : ""}`} draggable={!falta}
+            <li key={l.id} data-i={i} className={`q-pl-it${falta ? " off" : ""}${arr === i ? " arr" : ""}`} draggable={!falta}
               onDragStart={(e) => { setArr(i); e.dataTransfer.effectAllowed = "move"; }}
               onDragOver={(e) => { e.preventDefault(); if (arr !== null && arr !== i) { mover(arr, i); setArr(i); } }}
               onDragEnd={() => setArr(null)}>
-              <span className="q-pl-grip" aria-hidden="true"><GripVertical /></span>
+              {/* Arrastrar con el dedo (celular): el drag nativo del navegador no funciona con touch. */}
+              <span className="q-pl-grip" aria-hidden="true"
+                onTouchStart={() => { if (!falta) setArr(i); }}
+                onTouchMove={(e) => {
+                  if (arr === null) return;
+                  const t = e.touches[0];
+                  const li = document.elementFromPoint(t.clientX, t.clientY)?.closest("li[data-i]") as HTMLElement | null;
+                  const j = li ? Number(li.dataset.i) : NaN;
+                  if (Number.isInteger(j) && j !== arr) { mover(arr, j); setArr(j); }
+                }}
+                onTouchEnd={() => setArr(null)} onTouchCancel={() => setArr(null)}><GripVertical /></span>
               <span className="q-pl-ico"><Ico /></span>
               <span className="q-pl-tx">
                 {l.tipo === "propio" ? <b>{l.titulo}</b>
@@ -223,8 +233,6 @@ function Botones({ cfg, d, set, abrir }: { cfg: ConfigLinks; d: Disponibles; set
                 <small>{l.tipo === "propio" ? (l.url || "").replace(/^https?:\/\//, "").replace(/\/$/, "") : falta ? <>{MODULO_BASE[l.tipo as TipoBase]} · No lo tienes activo · <a className="q-pl-act" href={ACTIVAR_EN[l.tipo as TipoBase]}>Activar</a></> : MODULO_BASE[l.tipo as TipoBase]}</small>
               </span>
               <span className="q-pl-acc">
-                <button className="q-pl-mini" aria-label="Subir" disabled={i === 0} onClick={() => mover(i, i - 1)}><ArrowUp /></button>
-                <button className="q-pl-mini" aria-label="Bajar" disabled={i === cfg.links.length - 1} onClick={() => mover(i, i + 1)}><ArrowDown /></button>
                 {l.tipo === "propio" && <>
                   <button className="q-pl-mini" aria-label="Editar" onClick={() => abrir(l.id)}><Pencil /></button>
                   <button className="q-pl-mini dn" aria-label="Eliminar" onClick={() => { if (confirm(`¿Eliminar «${l.titulo}»?`)) set({ links: cfg.links.filter((x) => x.id !== l.id) }); }}><Trash2 /></button>
@@ -358,7 +366,7 @@ function PlStyles() {
     .q-pl-it{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);background:#fff}
     .q-pl-it.arr{box-shadow:inset 0 0 0 2px var(--amber);background:var(--amber-tint2)}
     .q-pl-it.off .q-pl-ico,.q-pl-it.off .q-pl-tit{opacity:.5}
-    .q-pl-grip{color:var(--mute);cursor:grab;display:flex}.q-pl-grip svg{width:16px;height:16px}
+    .q-pl-grip{color:var(--mute);cursor:grab;display:flex;touch-action:none;padding:6px 2px;margin:-6px 0}.q-pl-grip svg{width:16px;height:16px}
     .q-pl-it.off .q-pl-grip{visibility:hidden}
     .q-pl-ico{width:34px;height:34px;border-radius:10px;background:var(--amber-tint);color:var(--amber-ink);display:flex;align-items:center;justify-content:center;flex:none}.q-pl-ico svg{width:17px;height:17px}
     .q-pl-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
