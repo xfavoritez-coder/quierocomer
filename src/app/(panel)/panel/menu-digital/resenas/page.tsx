@@ -1,10 +1,15 @@
 "use client";
-// Menú digital › Reseñas (dic 2026: se movió desde Clientes › Satisfacción y reseñas). Son las reseñas que dejan
-// desde la carta; misma pantalla y mismos datos. En el diseño actual (v1) se ve Valoraciones, como antes.
+// Reseñas se movió a Página de links › Reseñas (dueño, dic 2026). Esta dirección queda para los links viejos y lleva a
+// la nueva con los mismos filtros. En el diseño actual (v1) muestra Valoraciones, igual que antes.
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { pickUi } from "@/components/v2/pick";
 import ValoracionesPage from "../../valoraciones/page";
-import SatisfaccionV2 from "@/components/v2/clientes/Satisfaccion";
 
-function ResenasCarta() { return <SatisfaccionV2 solo="resenas" />; }
+function ResenasMovidas() {
+  const router = useRouter();
+  useEffect(() => { router.replace(`/panel/pagina-links/resenas${window.location.search}`); }, [router]);
+  return null;
+}
 
-export default pickUi(ValoracionesPage, ResenasCarta);
+export default pickUi(ValoracionesPage, ResenasMovidas);

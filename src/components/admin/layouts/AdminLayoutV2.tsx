@@ -68,6 +68,7 @@ const LABELS: Record<string, string> = {
   "/clientes/satisfaccion-y-resenas": "Satisfacción y reseñas",
   "/ecommerce/encuesta": "Encuesta y satisfacción",
   "/menu-digital/resenas": "Reseñas",
+  "/pagina-links/resenas": "Reseñas",
   "/mas-modulos/mensajes-de-cumpleanos": "Mensajes de cumpleaños",
   "/menus?tab=multimenu": "Multi-carta",
   "/anuncios": "Anuncios",
@@ -205,9 +206,10 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       // antes en Clientes › Satisfacción y reseñas): va antes de Reportes.
       g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r) && !(r === "/control" && bodegaTieneControl)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)
         // Reportes del menú digital (página propia, al final del submenú).
-        .flatMap((i, k, xs) => k === xs.length - 1 ? [i, ...(ver.clientes ? [{ label: "Reseñas", href: `${base}/menu-digital/resenas` }] : []), { label: "Reportes", href: `${base}/menu-digital/reportes` }] : [i])),
+        .flatMap((i, k, xs) => k === xs.length - 1 ? [i, { label: "Reportes", href: `${base}/menu-digital/reportes` }] : [i])),
       // Página de links (dic 2026): incluida para todos los locales; va después de Menú digital.
-      g("paginalinks", "Página de links", Link2, (carta?.items.length || by["ecommerce"]?.items.length) ? [{ label: "Página de links", href: `${base}/pagina-links` }] : [], undefined, true),
+      // Reseñas (dueño, dic 2026) se movió desde Menú digital: va como subsección de Página de links.
+      g("paginalinks", "Página de links", Link2, (carta?.items.length || by["ecommerce"]?.items.length) ? [{ label: "Página de links", href: `${base}/pagina-links` }, ...(ver.clientes ? [{ label: "Reseñas", href: `${base}/pagina-links/resenas` }] : [])] : [], undefined, true),
       g("whatsapp", "Pedidos Wsp", MessageCircle, items(by["ordering"])),
       g("app", "Mi App", Smartphone, items(by["app"])),
     ]) },
@@ -261,7 +263,7 @@ function ordenar(blocks: V2Block[], o: Orden | null): V2Block[] {
 // «Esta sección se ve por sucursal». Estas se ven normal: el Punto de venta (tablero e historial ya saben
 // mostrar varias sucursales), Inicio y Reportes (suman las sucursales y muestran cada una) y las secciones de la
 // cuenta o que ya juntan sucursales (rutas relativas a /panel).
-const VEN_TODAS_EXACTO = ["/", "/analytics", "/punto-de-venta", "/punto-de-venta/historial", "/clientes", "/ecommerce/recuperacion", "/clientes/satisfaccion-y-resenas", "/ecommerce/encuesta", "/menu-digital/resenas", "/administracion/flujo", "/avisos"];
+const VEN_TODAS_EXACTO = ["/", "/analytics", "/punto-de-venta", "/punto-de-venta/historial", "/clientes", "/ecommerce/recuperacion", "/clientes/satisfaccion-y-resenas", "/ecommerce/encuesta", "/menu-digital/resenas", "/pagina-links/resenas", "/administracion/flujo", "/avisos"];
 const VEN_TODAS = ["/configuracion/sucursales", "/perfil", "/usuarios", "/roles", "/suscripcion", "/ayuda", "/mas-modulos"];
 
 // Clic en el logo QuieroComer: gira el ícono y recarga el panel completo en Inicio.

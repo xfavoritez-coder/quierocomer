@@ -340,7 +340,7 @@ function Modulos({ c, data, menu, tienda, loy }: { c: Ctx; data: Reporte; menu: 
     // Notas de la Encuesta de satisfacción (Tienda online) y de las Reseñas de la carta (Menú digital), dic 2026.
     // Llevan a sus páginas, que son de la sucursal elegida: por eso no salen al ver varias juntas.
     { k: "encuesta", t: "Encuesta de satisfacción", i: <Star />, v: t ? enc.v : "…", s: t ? enc.s : "", show: c.mods.tienda && !c.ids, href: "/panel/ecommerce/encuesta" },
-    { k: "resenas", t: "Reseñas de la carta", i: <MessageSquare />, v: menu ? res.v : "…", s: menu ? res.s : "", show: !c.ids, href: "/panel/menu-digital/resenas" },
+    { k: "resenas", t: "Reseñas de la carta", i: <MessageSquare />, v: menu ? res.v : "…", s: menu ? res.s : "", show: !c.ids, href: "/panel/pagina-links/resenas" },
     { k: "loyalty", t: "Loyalty", i: <Gift />, v: l ? `${num(l.miembros || 0)} miembros` : "…", s: l?.miembro && l.noMiembro && l.noMiembro.gasto ? `gastan ${Math.abs(pct(l.miembro.gasto, l.noMiembro.gasto) || 0)}% ${l.miembro.gasto >= l.noMiembro.gasto ? "más" : "menos"}` : "sin compras de miembros", tone: l?.miembro && l.noMiembro && l.miembro.gasto > l.noMiembro.gasto ? "up" : undefined, show: c.mods.loyalty },
     { k: "finanzas", t: "Finanzas", i: <CreditCard />, v: "Sin costos", s: "falta cargar recetas y gastos", show: !c.ids },
   ];

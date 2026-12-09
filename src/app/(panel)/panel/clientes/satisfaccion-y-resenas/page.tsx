@@ -20,7 +20,7 @@ function SatisfaccionMovida() {
     const resenas = sp.get("pestana") === "resenas" || !tienda;
     sp.delete("pestana");
     const q = sp.toString();
-    router.replace(`${resenas ? "/panel/menu-digital/resenas" : "/panel/ecommerce/encuesta"}${q ? `?${q}` : ""}`);
+    router.replace(`${resenas ? "/panel/pagina-links/resenas" : "/panel/ecommerce/encuesta"}${q ? `?${q}` : ""}`);
   }, [listo, tienda, router]);
   return null;
 }

@@ -424,7 +424,7 @@ function Resenas({ d, rid, say, onChange, pagina, setSp }: { d: Datos; rid: stri
   };
 
   if (d.sucursales) {
-    const MODO = { off: "No muestra el botón", google: "Lleva a Google", private: "Quedan aquí" } as const;
+    const MODO = { off: "No muestra el botón", google: "Lleva a Google", private: "Se reciben en el panel" } as const;
     return (<>
       <div className="cr-box sa-rvm">
         <div className="cr-eb" style={{ marginTop: 0 }}>Reseñas desde la carta en cada sucursal</div>
@@ -442,7 +442,7 @@ function Resenas({ d, rid, say, onChange, pagina, setSp }: { d: Datos; rid: stri
   return (<>
     <div className="cr-box sa-rvm">
       <div className="cr-eb" style={{ marginTop: 0 }}>Cuando alguien quiere dejar una reseña desde la carta</div>
-      <Seg value={modo} options={[["off", "No mostrar"], ["google", "Ir a Google"], ["private", "Que quede aquí"]]} onChange={(m) => { setModo(m); if (m !== "google" || google.trim()) guardar(m); }} />
+      <Seg value={modo} options={[["off", "No mostrar"], ["google", "Ir a Google"], ["private", "En mi panel"]]} onChange={(m) => { setModo(m); if (m !== "google" || google.trim()) guardar(m); }} />
       <small className="cr-hint">
         {modo === "off" ? "La carta no muestra el botón de reseña." : modo === "google" ? "El botón de la carta lleva directo a tu página de Google." : "Las reseñas llegan solo a ti. Te avisamos por correo cada vez que llega una."}
       </small>
