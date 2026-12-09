@@ -32,14 +32,15 @@ const EST: Record<Estado, [string, string, string]> = {
 };
 const ORDEN: [string, string][] = [["categoria", "Categoría"], ["az", "A → Z"], ["precio-asc", "Precio ↑"], ["precio-desc", "Precio ↓"], ["modificado", "Último modificado"]];
 
-function caracts(p: { tags: string[]; isSpicy: boolean; isGlutenFree: boolean; dishDiet: string; nuevo?: boolean; newBadge?: boolean; soloApp?: boolean }): [string, boolean][] {
-  const r: [string, boolean][] = [];
+function caracts(p: { tags: string[]; isSpicy: boolean; isGlutenFree: boolean; dishDiet: string; nuevo?: boolean; newBadge?: boolean; soloApp?: boolean }): [string, boolean, string?][] {
+  // Dieta, sin gluten y picante van como ícono (los mismos del menú digital); el nombre sale al pasar el mouse.
+  const r: [string, boolean, string?][] = [];
   if (p.soloApp) r.push(["Solo en la app", true]);
-  if (p.tags.includes("RECOMMENDED")) r.push(["Recomendado", true]);
+  if (p.tags.includes("RECOMMENDED")) r.push(["Destacado", true]);
   if (p.nuevo || p.newBadge || p.tags.includes("NEW")) r.push(["Nuevo", true]);
-  if (p.dishDiet === "VEGAN") r.push(["Vegano", false]); else if (p.dishDiet === "VEGETARIAN") r.push(["Vegetariano", false]);
-  if (p.isGlutenFree) r.push(["Sin gluten", false]);
-  if (p.isSpicy) r.push(["Picante", false]);
+  if (p.dishDiet === "VEGAN") r.push(["Vegano", false, "🌿"]); else if (p.dishDiet === "VEGETARIAN") r.push(["Vegetariano", false, "🥗"]);
+  if (p.isGlutenFree) r.push(["Sin gluten", false, "🌾"]);
+  if (p.isSpicy) r.push(["Picante", false, "🌶️"]);
   return r;
 }
 
@@ -246,7 +247,7 @@ export default function MiCartaV2() {
                   ...list.map((p) => (
                     <tr key={p.id} className={`q-pr-row${sel.has(p.id) ? " sel" : ""}`} onPointerEnter={() => precargar(p.id)} onClick={() => abrir(p.id)}>
                       <td className="q-cb" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={sel.has(p.id)} onChange={() => toggleSel(p.id)} aria-label={`Seleccionar ${p.name}`} /></td>
-                      <td><div className="q-pn">{foto(p, 40)}<span><b>{p.name}</b><span className="q-tg">{caracts(p).map(([t, a]) => <em key={t} className={a ? "a" : ""}>{t}</em>)}</span></span></div></td>
+                      <td><div className="q-pn">{foto(p, 40)}<span><b>{p.name}</b><span className="q-tg">{caracts(p).map(([t, a, ic]) => ic ? <i key={t} className="q-ic" title={t} aria-label={t}>{ic}</i> : <em key={t} className={a ? "a" : ""}>{t}</em>)}</span></span></div></td>
                       <td><span className="q-prc">{precio(p)}</span></td>
                       <td onClick={(e) => e.stopPropagation()}>{estadoPill(p)}</td>
                       <td>{chips(p)}</td>
@@ -280,7 +281,7 @@ export default function MiCartaV2() {
                           ? <span className="q-c2o"><EyeOff />Oculto · no se ve en ningún lado</span>
                           : <>{p.estado !== "disponible" && <span className="q-c2e" style={{ ["--c" as string]: EST[p.estado][1] }}><i />{EST[p.estado][0]}</span>}
                             <small>{canales.filter((c) => p.canales[c]).length}/{canales.length} canales</small></>}
-                        {caracts(p).map(([t, a]) => <em key={t} className={a ? "a" : ""}>{t}</em>)}
+                        {caracts(p).map(([t, a, ic]) => ic ? <i key={t} className="q-ic" title={t} aria-label={t}>{ic}</i> : <em key={t} className={a ? "a" : ""}>{t}</em>)}
                       </span>
                     </span>
                     <ChevronRight className="q-chev" />
@@ -510,7 +511,7 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
         </div>
         <div className="q-sec"><h4>Características</h4>
           <div className="q-tgs">
-            {([["rec", "Recomendado", "⭐"], ["nuevo", "Nuevo", "✨"], ["isSpicy", "Picante", "🌶️"], ["isGlutenFree", "Sin gluten", "🌾"], ["isLactoseFree", "Sin lactosa", "🥛"]] as const).map(([k, l, ic]) => <button key={k} type="button" aria-pressed={!!f[k]} className={f[k] ? "on" : ""} onClick={() => setF({ ...f, [k]: !f[k] })}><i aria-hidden>{ic}</i>{l}</button>)}
+            {([["rec", "Destacado", "⭐"], ["nuevo", "Nuevo", "✨"], ["isSpicy", "Picante", "🌶️"], ["isGlutenFree", "Sin gluten", "🌾"], ["isLactoseFree", "Sin lactosa", "🥛"]] as const).map(([k, l, ic]) => <button key={k} type="button" aria-pressed={!!f[k]} className={f[k] ? "on" : ""} onClick={() => setF({ ...f, [k]: !f[k] })}><i aria-hidden>{ic}</i>{l}</button>)}
             {([["VEGAN", "Vegano", "🌿"], ["VEGETARIAN", "Vegetariano", "🥗"]] as const).map(([k, l, ic]) => <button key={k} type="button" aria-pressed={f.dishDiet === k} className={f.dishDiet === k ? "on" : ""} onClick={() => setF({ ...f, dishDiet: f.dishDiet === k ? "OMNIVORE" : k })}><i aria-hidden>{ic}</i>{l}</button>)}
           </div>
           <small className="q-hint">Se muestran como íconos en tu tienda y en el menú digital.</small>
@@ -572,7 +573,7 @@ function Styles() {
     .q-pr-row:hover .q-pn b{text-decoration:underline;text-decoration-color:#FEAC01;text-underline-offset:3px}
     .q-pn{display:flex;align-items:center;gap:10px;min-width:0}.q-pn b{display:block;font-weight:600}
     .q-ft{border-radius:10px;object-fit:cover;flex:none;background:#F3F1EC}.q-ft0{display:grid;place-items:center;color:var(--ink3);font-weight:700}
-    .q-tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.q-tg em{font-style:normal;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:#F3F1EC;color:var(--ink2)}.q-tg em.a{background:var(--amber-tint);color:#8A5A00}
+    .q-tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.q-tg em{font-style:normal;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:#F3F1EC;color:var(--ink2)}.q-tg em.a{background:var(--amber-tint);color:#8A5A00}.q-tg .q-ic,.q-c2 .q-ic{font-style:normal;font-size:14px;line-height:1.2;cursor:default}
     .q-prc{display:inline-block;padding:4px 9px;border:1px dashed var(--pline);border-radius:8px;white-space:nowrap}
     .q-pr s{color:var(--ink3);font-weight:500}.q-pr b{font-variant-numeric:tabular-nums}
     .q-estw{position:relative;display:inline-block}
