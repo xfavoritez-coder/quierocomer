@@ -329,17 +329,24 @@ export default function AdminDashboard() {
     <div style={{ maxWidth: 900, margin: "0 auto", padding: "0 0 40px", overflowX: "hidden" }}>
       <style>{`
         @media (max-width: 600px) {
-          .adm-stat-cards { grid-template-columns: repeat(2, 1fr) !important; }
+          .adm-stat-cards { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
+          .adm-dh { flex-direction: column; align-items: stretch !important; gap: 12px !important; margin-bottom: 14px !important; }
+          .adm-dh-c { flex-wrap: nowrap !important; width: 100%; }
+          .adm-dh-c select { flex: 1; min-width: 0; width: auto !important; height: 40px; font-size: 0.85rem !important; }
+          .adm-dh-c button { width: 40px !important; height: 40px !important; flex: none; }
+          .adm-per { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 16px !important; padding: 0 16px; }
+          .adm-per::-webkit-scrollbar { display: none; }
+          .adm-per button { flex: none; white-space: nowrap; padding: 7px 14px !important; }
         }
       `}</style>
 
       {/* ── Header ── */}
-      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 22 }}>
+      <div className="adm-dh" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 22 }}>
         <div>
           <h1 style={{ fontFamily: F, fontSize: "1.5rem", color: "var(--adm-text)", margin: 0, fontWeight: 800 }}>Dashboard</h1>
           <p style={{ fontFamily: F, fontSize: "0.75rem", color: "var(--adm-text3)", margin: "3px 0 0" }}>{periodLabel} · {new Date(data.from).toLocaleDateString("es-CL", { day: "numeric", month: "short" })} → {new Date(data.to).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}</p>
         </div>
-        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+        <div className="adm-dh-c" style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
           {isSuper && (
             <select value={filterRestaurant} onChange={e => setFilterRestaurant(e.target.value)}
               style={{ padding: "7px 12px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 10, color: "var(--adm-text)", fontFamily: F, fontSize: "0.78rem", outline: "none" }}>
@@ -355,7 +362,7 @@ export default function AdminDashboard() {
       </div>
 
       {/* ── Period selector ── */}
-      <div style={{ display: "flex", gap: 6, marginBottom: 20, flexWrap: "wrap" }}>
+      <div className="adm-per" style={{ display: "flex", gap: 6, marginBottom: 20, flexWrap: "wrap" }}>
         {PERIODS.map(p => (
           <button key={p.key} onClick={() => setPeriod(p.key)} style={{
             padding: "6px 16px", borderRadius: 999, cursor: "pointer",
@@ -375,7 +382,7 @@ export default function AdminDashboard() {
           <input type="date" value={customTo} onChange={e => setCustomTo(e.target.value)}
             style={{ padding: "7px 12px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 10, color: "var(--adm-text)", fontFamily: F, fontSize: "0.78rem", outline: "none" }} />
           <button onClick={fetchData}
-            style={{ padding: "7px 16px", borderRadius: 10, background: GOLD, color: "#0e0e0e", fontFamily: F, fontSize: "0.78rem", fontWeight: 700, border: "none", cursor: "pointer" }}>
+            style={{ padding: "7px 16px", borderRadius: 10, background: GOLD, color: "#fff", fontFamily: F, fontSize: "0.78rem", fontWeight: 700, border: "none", cursor: "pointer" }}>
             Aplicar
           </button>
         </div>
