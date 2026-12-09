@@ -252,7 +252,12 @@ function UnaSucursal() {
     const actualMes = data!.billing.totalNet;
     const nuevoMes = cuentaSel.total;
     const cambio = dirty && cuentaSel.total > 0;
-    const monto = est === "NONE" || (cambio && actualMes <= 0) ? nuevoMes : actualMes; // con cambios, el nuevo total se ve en «Tu cuenta»
+    // Sin cambios, «Pagar ahora» cobra lo que tiene con los precios de hoy y el descuento multisucursal (igual que
+    // /api/billing/plan/pagar y que el carrito): ese es el monto que se muestra, no lo que pagaba antes (dueño, dic 2026).
+    const sinCambios = mismaSeleccion(sel, actual) && r.billingCustomPrice == null && cuentaSel.mes > 0;
+    const monto = est === "NONE" || (cambio && actualMes <= 0) ? nuevoMes
+      : sinCambios ? cuentaSel.mes - Math.round((cuentaSel.mes * multiPct) / 100)
+      : actualMes; // con cambios, el nuevo total se ve en «Tu cuenta»
     const diasA = (t: number | null) => (t ? Math.max(1, Math.ceil((t - ahora) / DIA)) : 0);
     const haceDias = fin ? Math.max(1, Math.floor((ahora - fin) / DIA)) : 0;
     const finTxt = fecha(r.currentPeriodEnd);
@@ -285,6 +290,7 @@ function UnaSucursal() {
             <b>{fmt(monto)}<span> /mes + IVA</span></b>
             {/* Descuento especial (lo pone QuieroComer): siempre a la vista, con su nombre. */}
             {promo && <span className="q-st-promo"><Gift />{promo.nombre} · {promo.pct ? `−${promo.pct}%` : `−${fmt(promo.monto)} al mes`} incluido</span>}
+            {sinCambios && multiPct > 0 && est !== "NONE" && <span className="q-st-promo"><Gift />Descuento multisucursal · −{multiPct}% incluido</span>}
             {c.btn && c.act && <Btn kind="pri" disabled={saving} onClick={c.act} className="q-stb"><CreditCard />{saving ? "Procesando…" : c.btn}</Btn>}
             {c.link && c.act && <button type="button" className="q-st-lnk" disabled={saving} onClick={c.act}>{c.link}</button>}
           </div>}

@@ -145,8 +145,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
             <span className="vp-mt"><b>{$(c.total)} <small>/mes + IVA{sel.anual ? " · anual" : ""}</small></b><span>{c.ahorro > 0 ? <>Antes <s>{$(antes)}</s></> : dirty ? "Tienes cambios sin pagar" : "Tu plan actual"}</span></span>
             <span className="vp-go">{abierta ? "Cerrar" : "Ver resumen"}</span>
           </button>
-          <div className="vp-bt"><h3>Tu resumen</h3><p>{ajuste != null ? "Tu plan con los precios nuevos." : dirty ? "Se actualiza con lo que elijas." : "Esto es lo que tienes hoy."}</p>
-            {ajuste != null && <div className="vp-aj">Hoy pagas <b>{$(ajuste)}</b> netos al mes. {c.mes < ajuste ? <>Con los precios nuevos pagas <b>{$(c.mes)}</b>: guarda para aplicarlo desde tu próximo cobro.</> : <>Con los precios nuevos tu plan queda en <b>{$(c.mes)}</b>.</>}</div>}
+          <div className="vp-bt"><h3>Tu resumen</h3><p>{dirty && ajuste == null ? "Se actualiza con lo que elijas." : "Esto es lo que tienes hoy."}</p>
             <div className="vp-per" role="group" aria-label="Forma de pago">
               <button type="button" className={sel.anual ? "" : "on"} aria-pressed={!sel.anual} onClick={() => setSel({ ...sel, anual: false })}>Mensual</button>
               <button type="button" className={sel.anual ? "on" : ""} aria-pressed={sel.anual} onClick={() => setSel({ ...sel, anual: true })}>Anual <em>−20%</em></button>
