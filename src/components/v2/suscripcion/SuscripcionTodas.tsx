@@ -181,21 +181,33 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
         onListo={(c) => { const n = { ...cambios }; if (c) n[f.id] = c; else delete n[f.id]; setCambios(n); if (c) setSel({ ...sel, [f.id]: true }); setEditar(null); if (c) flash("Agregado al carrito"); }} /> : null; })()}
 
       {confirmar && <Capa onFuera={() => { if (!pagando) setConfirmar(false); }}>
-        <div className="st-sh" role="dialog" aria-modal="true" aria-label="Confirmar pago">
-          <h3>Pagar {elegidas.length === 1 ? "1 sucursal" : `${elegidas.length} sucursales`}</h3>
-          <p className="st-sub">Un solo pago. Cada sucursal suma 30 días a su plan{conCambios ? " y los cambios de plan se activan apenas se confirme" : ""}.</p>
-          <div className="st-ls">{elegidas.map((f) => <div key={f.id}><span>{f.nombre}<small>{cambios[f.id] ? `Plan nuevo: ${resumenPlan(cambios[f.id].nombres)}` : f.estado === "ACTIVE" && f.vence ? (+new Date(f.vence) < Date.now() ? `En holgura · venció el ${fecha(f.vence)}` : `Al día hasta el ${fecha(f.vence)}`) : etiqueta(f.estado)}</small></span><b>{fmt(monto(f))}</b></div>)}</div>
-          {ahorro > 0 && <><div className="st-st"><span>Subtotal</span><b>{fmt(subtotal)}</b></div>
-            <div className="st-dc"><span>Descuento multisucursal · {pagan.length + alDiaFuera} sucursales{alDiaFuera ? ` (${alDiaFuera} ya al día)` : ""} · −{pct}%</span><b>−{fmt(ahorro)}</b></div></>}
-          <div className="st-tt"><span>Total</span><b>{fmt(total)}</b></div>
-          <Btn kind="pri" disabled={pagando} onClick={pagar} className="st-btn st-full">{pagando ? "Procesando…" : "Ir a pagar con Webpay"}</Btn>
+        {/* Opción C (dueño, dic 2026): logos arriba, el total en una tarjeta ámbar y cada sucursal con su estado. */}
+        <div className="st-sh st-pm" role="dialog" aria-modal="true" aria-label="Confirmar pago">
+          <div className="st-pm-hd"><h3>Pagar {elegidas.length === 1 ? "1 sucursal" : `${elegidas.length} sucursales`}</h3><span className="st-hx-lg">{elegidas.slice(0, 5).map((f) => <Logo key={f.id} f={f} />)}</span></div>
+          <div className="st-pm-cd"><small>Total a pagar hoy</small><b>{fmt(total)}</b>
+            {ahorro > 0 ? <span><Gift />−{pct}% multisucursal · antes {fmt(subtotal)}</span> : <span>Cada sucursal suma 30 días a su plan</span>}</div>
+          {!!conCambios && <p className="st-sub">Los cambios de plan se activan apenas se confirme el pago.</p>}
+          <div className="st-pm-ls">{elegidas.map((f) => <div key={f.id}><span><b>{f.nombre}</b>{cambios[f.id] ? <small>Plan nuevo: {resumenPlan(cambios[f.id].nombres)}</small> : <EstadoPago f={f} />}</span><em>{fmt(conDcto(f))}</em></div>)}</div>
+          <Btn kind="pri" disabled={pagando} onClick={pagar} className="st-btn st-full">{pagando ? "Procesando…" : `Pagar ${fmt(total)} →`}</Btn>
           <Btn disabled={pagando} onClick={() => setConfirmar(false)} className="st-full">Volver</Btn>
-          <p className="st-seg st-c"><Lock />Tus datos de tarjeta nunca pasan por QuieroComer</p>
+          <p className="st-seg st-c"><Lock />IVA incluido · tus datos de tarjeta nunca pasan por QuieroComer</p>
         </div>
       </Capa>}
       <Toast text={toast} />
     </div>
   );
+}
+
+/** Estado en el modal de pago: verde si está al día; rojo con los días de holgura que le quedan si venció. */
+function EstadoPago({ f }: { f: Fila }) {
+  if (f.estado === "ACTIVE" && f.vence) {
+    const v = +new Date(f.vence);
+    if (v >= Date.now()) return <small className="st-pm-ok">Al día hasta el {fecha(f.vence)}</small>;
+    const quedan = Math.ceil((v + 5 * 864e5 - Date.now()) / 864e5); // holgura de 5 días (cron grace-period)
+    return <small className="st-pm-no">{quedan > 1 ? `Vencido · quedan ${quedan} días` : quedan === 1 ? "Vencido · queda 1 día" : "Vencido · se desactiva hoy"}</small>;
+  }
+  if (f.estado === "PAST_DUE" || f.estado === "UNPAID") return <small className="st-pm-no">Vencido</small>;
+  return <small>{etiqueta(f.estado)}</small>;
 }
 
 /** Logo (favicon) de la marca de la sucursal; sin logo, su inicial. */
@@ -442,6 +454,15 @@ function Estilos() {
     .se-err{width:100%;color:#B91C1C;font-size:12.5px;font-weight:600}
     .q.st-ov{position:fixed;inset:0;z-index:2000;overscroll-behavior:contain;background:rgba(41,37,36,.42);display:grid;place-items:center;padding:16px}
     .st-sh{width:min(460px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:20px;padding:22px;box-shadow:0 30px 80px rgba(41,37,36,.28)}
+    .st-pm-hd{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.st-pm-hd h3{margin:0!important;font-weight:700}.st-pm-hd .st-hx-lg{flex:none}.st-pm-hd .st-hx-lg .st-lg{border-color:#fff;background:#FFF3D6;color:#B45309;display:grid;place-items:center;font-weight:800;font-size:13px;overflow:hidden}
+    .st-pm-cd{position:relative;overflow:hidden;border-radius:18px;padding:16px 18px;margin-bottom:12px;background:radial-gradient(120% 140% at 100% 0%,#FFE9B0 0%,#FFF6DD 50%,#FFFBF0 100%);border:1px solid #F8DE9B;color:#292524}
+    .st-pm-cd:after{content:"";position:absolute;right:-34px;top:-34px;width:130px;height:130px;border-radius:50%;background:rgba(254,172,1,.08)}
+    .st-pm-cd small{display:block;font-size:12.5px;font-weight:700;color:#B45309}.st-pm-cd b{display:block;font-size:36px;font-weight:800;letter-spacing:-.03em;line-height:1.1;margin:2px 0 8px;font-variant-numeric:tabular-nums}
+    .st-pm-cd span{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:#B45309;background:#fff;border:1px solid #F5D27A;padding:3px 10px;border-radius:99px}.st-pm-cd span svg{width:14px;height:14px}
+    .st-pm-ls{margin-bottom:14px}.st-pm-ls>div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #F5F5F4}
+    .st-pm-ls b{display:block;font-size:14px;font-weight:600}.st-pm-ls small{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:#F5F5F4;color:#57534E}
+    .st-pm-ls .st-pm-ok{background:#DCFCE7;color:#15803D}.st-pm-ls .st-pm-no{background:#FEE2E2;color:#B91C1C}.st-pm-ls em{font-style:normal;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .st-pm .st-btn{color:#fff!important;box-shadow:0 6px 16px rgba(254,172,1,.32);padding:14px!important;font-size:15px!important;border-radius:14px!important}
     .st-sh h3{margin:0 0 2px;font-size:19px;letter-spacing:-.015em}.st-sub{margin:0 0 12px;color:var(--ink3);font-size:13.5px}
     .st-ls{border-top:1px dashed var(--line);padding:8px 0}.st-ls>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:14px}.st-ls small{display:block;color:var(--ink3);font-size:12px}.st-ls b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
     .st-was{color:var(--ink3);font-size:14px;margin-bottom:-6px}
