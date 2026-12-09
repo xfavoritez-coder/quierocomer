@@ -229,6 +229,14 @@ export function encodeCashClose(c: CashClosePayload): Uint8Array {
   e.boldOn().line("ARQUEO DE EFECTIVO").boldOff();
   e.line(lineColumns("Apertura", money(c.opening)));
   e.line(lineColumns("Ventas en efectivo", money(c.cashSales)));
+  // Movimientos de efectivo del turno (retiros e ingresos), cada uno con su motivo.
+  // Van entre las ventas y el esperado, así el papel cuadra igual que la pantalla.
+  const movs = c.movimientos || [];
+  for (const m of movs) {
+    const signo = m.tipo === "ingreso" ? "+" : "-";
+    const etiqueta = (m.tipo === "ingreso" ? "Ingreso" : "Retiro") + (m.motivo ? " - " + m.motivo : "");
+    e.line(lineColumns(etiqueta, signo + money(m.monto)));
+  }
   e.line(lineColumns("Efectivo esperado", money(c.expectedCash)));
   if (c.countedCash != null) {
     e.line(lineColumns("Efectivo contado", money(c.countedCash)));

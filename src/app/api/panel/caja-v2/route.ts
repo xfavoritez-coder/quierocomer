@@ -109,13 +109,14 @@ export async function GET(req: NextRequest) {
     };
   }
   const movOk = await tablaMovimientos();
-  const movs = abierta ? await movimientosDe([abierta.id]) : null;
+  const movIds = [abierta?.id, ultimaCaja?.id].filter((x): x is string => !!x);
+  const movs = movIds.length ? await movimientosDe(movIds) : null;
   return NextResponse.json({
     arqueoCiego: expande > 0,
     movimientosOk: movOk,
     ultimoTurno: ultimo,
     turnoActual,
-    ultimaCaja: ultimaCaja ? cajaOut(ultimaCaja) : null,
+    ultimaCaja: ultimaCaja ? { ...cajaOut(ultimaCaja), movimientos: movs?.[ultimaCaja.id] ?? [] } : null,
     ultimaApertura: ultimaCaja?.initialAmount ?? null,
     canales: abierta ? await canales(restaurantId, abierta.openedAt, new Date()) : [],
     movimientos: abierta ? (movs?.[abierta.id] ?? []) : [],

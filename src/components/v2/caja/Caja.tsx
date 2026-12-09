@@ -159,7 +159,9 @@ function Hoy({ rid, sp, ir }: { rid: string; sp: URLSearchParams; ir: (p: Record
       jobId: "cierre_" + uuidv4(), restaurantName: local?.name, date: now.toLocaleDateString("es-CL"), openedAt: hora(c.openedAt),
       closedAt: hora(now.toISOString()), closedAccounts: cuentas,
       methods: [...METODOS_FIJOS, ...extra].map((m) => ({ label: metodo(m), amount: porMetodo[m]?.amount ?? 0, count: porMetodo[m]?.count ?? 0 })),
-      totalTips: totalPropinas, totalSales: totalVentas, opening: inicial, cashSales: ventasEfectivo, expectedCash: esperado,
+      totalTips: totalPropinas, totalSales: totalVentas, opening: inicial, cashSales: ventasEfectivo,
+      movimientos: movs.map((m) => ({ tipo: m.tipo, monto: m.monto, motivo: m.motivo })),
+      expectedCash: esperado,
       countedCash: hayContado ? n : null, difference: hayContado ? (dif as number) : null, note: nota || undefined,
     };
   };

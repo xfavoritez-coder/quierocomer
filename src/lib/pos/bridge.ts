@@ -84,6 +84,12 @@ export interface CashCloseMethod {
   count: number
 }
 
+export interface CashCloseMovement {
+  tipo: 'retiro' | 'ingreso'
+  monto: number
+  motivo?: string | null
+}
+
 export interface CashClosePayload {
   jobId: string
   restaurantName?: string
@@ -96,6 +102,7 @@ export interface CashClosePayload {
   totalSales: number
   opening: number
   cashSales: number
+  movimientos?: CashCloseMovement[]  // retiros/ingresos de efectivo del turno
   expectedCash: number
   countedCash: number | null  // null = efectivo no contado
   difference: number | null

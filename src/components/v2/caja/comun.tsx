@@ -96,7 +96,9 @@ export function reciboGuardado(c: CajaH, restaurantName?: string) {
     jobId: "cierre_" + uuidv4(), restaurantName, date: c.closedAt ? new Date(c.closedAt).toLocaleDateString("es-CL") : "",
     openedAt: hora(c.openedAt), closedAt: hora(c.closedAt), closedAccounts: c.closedAccounts ?? 0, methods: metodos,
     totalTips: c.totalTips ?? 0, totalSales: c.totalSales ?? metodos.reduce((s, x) => s + x.amount, 0), opening: ini,
-    cashSales: Math.max(0, esperadoEf - ini - neto), expectedCash: esperadoEf, countedCash: cnt.efectivo ?? esperadoEf, difference: c.difference ?? 0, note: c.note || undefined,
+    cashSales: Math.max(0, esperadoEf - ini - neto),
+    movimientos: (c.movimientos || []).map((m) => ({ tipo: m.tipo, monto: m.monto, motivo: m.motivo })),
+    expectedCash: esperadoEf, countedCash: cnt.efectivo ?? esperadoEf, difference: c.difference ?? 0, note: c.note || undefined,
   };
 }
 
