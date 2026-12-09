@@ -709,13 +709,6 @@ export default function EcommerceConfiguracionPage() {
               </div>
               <Toggle on={cfg.showWhatsApp} onClick={() => patch({ showWhatsApp: !cfg.showWhatsApp })} />
             </div>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--adm-card-border)" }}>
-              <div>
-                <p style={{ fontFamily: F, fontSize: "0.85rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>Teléfono de contacto</p>
-                <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "1px 0 0" }}>Muestra el número de teléfono del local en la tienda y en las tarjetas de sucursales.</p>
-              </div>
-              <Toggle on={cfg.showPhone} onClick={() => patch({ showPhone: !cfg.showPhone })} />
-            </div>
           </section>
           )}
 
