@@ -51,7 +51,7 @@ const BASE: { k: ProductoId; n: string; d: string; planes: PlanBase[] }[] = [
   { k: "tienda", n: "Tienda online", d: "Tu tienda propia, 0% comisión. El plan va por pedidos al mes.", planes: [
     { id: "tienda-pequeno", n: "Tienda 100", p: 19900, para: "Hasta 100 pedidos al mes.", f: ["Tienda con tu marca, 0% comisión", "Webpay, MercadoPago y Flow", "Panel de pedidos y comandas", "Cupones y encuestas", "Integración con Toteat"], inc: [] },
     { id: "tienda-crecer", n: "Tienda 500", p: 49900, para: "Hasta 500 pedidos al mes.", f: ["Todo lo de Tienda 100"], inc: ["repartidores"] },
-    { id: "tienda-alto", n: "Tienda ilimitada", p: 89900, tag: "Todo incluido", suave: true, para: "Sin límite de pedidos.", f: ["Todo lo de Tienda 500"], inc: ["repartidores", "recuperacion", "app"] },
+    { id: "tienda-alto", n: "Tienda ilimitada", p: 89900, tag: "Todo incluido", suave: true, para: "Sin límite de pedidos.", f: ["Todo lo de Tienda 500"], inc: ["repartidores", "recuperacion"] },
   ] },
   { k: "carta", n: "Carta digital", d: "La página de tu local en el celular de cada cliente.", planes: [
     { id: "carta-gratis", n: "Carta gratis", p: 0, para: "Tu carta QR, hoy mismo.", f: ["Carta QR digital", "1 diseño de carta", "Edita platos y precios"], inc: [] },
