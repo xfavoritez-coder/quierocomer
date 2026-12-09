@@ -645,7 +645,9 @@ export default function InicioV2() {
           <Box title="Te ayudamos">
             <p className="q-note" style={{ margin: "0 18px 12px" }}>¿Dudas para partir? Te ayudamos en una llamada.</p>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", padding: "0 18px 16px" }}>
-              <a className="q-btn q-ghost" href="/panel/ayuda">Agendar una llamada</a>
+              {/* Abre WhatsApp con el mensaje listo para pedir la llamada (dueño, dic 2026). */}
+              <a className="q-btn q-ghost" target="_blank" rel="noopener noreferrer"
+                href={`https://wa.me/56999946208?text=${encodeURIComponent(`Hola, necesito una llamada para que me ayuden a partir con QuieroComer${rid && nombres[rid] ? ` (${nombres[rid]})` : ""}.`)}`}>Agendar una llamada</a>
             </div>
           </Box>
         </div>
