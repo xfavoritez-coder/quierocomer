@@ -696,7 +696,7 @@ export default function InicioV2() {
   const repUrl = (pestana: string) => `/panel/analytics?${new URLSearchParams({ pestana, ...(P.rep ? { periodo: P.rep } : {}) })}`;
   // Nunca un bloque vacío en Inicio (dueño, dic 2026): sin valoraciones, el bloque no aparece.
   const cmtBox = cmts.length > 0 && (
-    <Box title="Últimas valoraciones" className="q-cmtb" mas={{ href: "/panel/clientes/satisfaccion-y-resenas", label: "Ver todas las valoraciones" }}>
+    <Box title="Últimas valoraciones" className="q-cmtb" mas={{ href: "/panel/ecommerce/encuesta", label: "Ver todas las valoraciones" }}>
       {cmts.length ? <div className="q-cmts vf-list"><VfStyles />
         {cmts.map((c) => (
           <ValoracionFila key={c.id} nombre={c.name || "Anónimo"} nota={c.avg} comentario={c.comment} lugar={c.suc ? nombres[c.suc] : null} fecha={c.at}

@@ -66,6 +66,8 @@ const LABELS: Record<string, string> = {
   "/clientes": "Clientes",
   "/ecommerce/recuperacion": "Recuperación",
   "/clientes/satisfaccion-y-resenas": "Satisfacción y reseñas",
+  "/ecommerce/encuesta": "Encuesta",
+  "/menu-digital/resenas": "Reseñas",
   "/mas-modulos/mensajes-de-cumpleanos": "Mensajes de cumpleaños",
   "/menus?tab=multimenu": "Multi-carta",
   "/anuncios": "Anuncios",
@@ -194,19 +196,20 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
     { sec: "Canales de venta", groups: clean([
       // Orden pedido por el dueño (dic 2026): Tienda online, Menú digital, Página de links, Pedidos WhatsApp, App.
       // Encuestas es configuración: va como pestaña «Encuesta de satisfacción» en Configuración (?tab=encuesta).
-      // Recuperación (dic 2026) se movió desde Clientes: va justo después de Reportes.
-      g("tienda", "Tienda online", Store, items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas").flatMap((i) => i.href === `${base}/ecommerce/reportes` && ver.clientes ? [i, { label: "Recuperación", href: `${base}/ecommerce/recuperacion` }] : [i])),
-      // Multi-carta va aquí (dueño, dic 2026: «esa función es para el menú digital»); Valoraciones vive en Clientes › Satisfacción y reseñas.
+      // Recuperación y Encuesta (dic 2026) se movieron desde Clientes: van justo después de Reportes.
+      g("tienda", "Tienda online", Store, items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas").flatMap((i) => i.href === `${base}/ecommerce/reportes` && ver.clientes ? [i, { label: "Recuperación", href: `${base}/ecommerce/recuperacion` }, { label: "Encuesta", href: `${base}/ecommerce/encuesta` }] : [i])),
+      // Multi-carta va aquí (dueño, dic 2026: «esa función es para el menú digital»). Valoraciones es «Reseñas» (dic 2026,
+      // antes en Clientes › Satisfacción y reseñas): va antes de Reportes.
       g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r) && !(r === "/control" && bodegaTieneControl)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)
         // Reportes del menú digital (página propia, al final del submenú).
-        .flatMap((i, k, xs) => k === xs.length - 1 ? [i, { label: "Reportes", href: `${base}/menu-digital/reportes` }] : [i])),
+        .flatMap((i, k, xs) => k === xs.length - 1 ? [i, ...(ver.clientes ? [{ label: "Reseñas", href: `${base}/menu-digital/resenas` }] : []), { label: "Reportes", href: `${base}/menu-digital/reportes` }] : [i])),
       // Página de links (dic 2026): incluida para todos los locales; va después de Menú digital.
       g("paginalinks", "Página de links", Link2, (carta?.items.length || by["ecommerce"]?.items.length) ? [{ label: "Página de links", href: `${base}/pagina-links` }] : [], undefined, true),
       g("whatsapp", "Pedidos Wsp", MessageCircle, items(by["ordering"])),
       g("app", "Mi App", Smartphone, items(by["app"])),
     ]) },
     { sec: "Clientes", groups: clean([
-      g("clientes", "Clientes", Users, ver.clientes ? [{ label: "Todos los clientes", href: `${base}/clientes` }, { label: "Satisfacción y reseñas", href: `${base}/clientes/satisfaccion-y-resenas` }] : []),
+      g("clientes", "Clientes", Users, ver.clientes ? [{ label: "Todos los clientes", href: `${base}/clientes` }] : []),
       g("loyalty", "Loyalty", Gift, items(by["loyalty"], (r) => r !== "/loyalty")), // «Cómo funciona» va en un modal dentro de Configuración
     ]) },
     { sec: "Gestión", groups: clean([
@@ -255,7 +258,7 @@ function ordenar(blocks: V2Block[], o: Orden | null): V2Block[] {
 // «Esta sección se ve por sucursal». Estas se ven normal: el Punto de venta (tablero e historial ya saben
 // mostrar varias sucursales), Inicio y Reportes (suman las sucursales y muestran cada una) y las secciones de la
 // cuenta o que ya juntan sucursales (rutas relativas a /panel).
-const VEN_TODAS_EXACTO = ["/", "/analytics", "/punto-de-venta", "/punto-de-venta/historial", "/clientes", "/ecommerce/recuperacion", "/clientes/satisfaccion-y-resenas", "/administracion/flujo", "/avisos"];
+const VEN_TODAS_EXACTO = ["/", "/analytics", "/punto-de-venta", "/punto-de-venta/historial", "/clientes", "/ecommerce/recuperacion", "/clientes/satisfaccion-y-resenas", "/ecommerce/encuesta", "/menu-digital/resenas", "/administracion/flujo", "/avisos"];
 const VEN_TODAS = ["/configuracion/sucursales", "/perfil", "/usuarios", "/roles", "/suscripcion", "/ayuda", "/mas-modulos"];
 
 // Clic en el logo QuieroComer: gira el ícono y recarga el panel completo en Inicio.
@@ -485,7 +488,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   const tieneCli = allGroups.some((g) => g.id === "clientes" || (g.id === "loyalty" && !g.locked));
   const keyIds = idsAvisos.slice(0, 30).join(",");
   const [posVivo, setPosVivo] = useState<number | null>(null);
-  const [cliN, setCliN] = useState<{ clientes: number | null; recuperados: number; miembros?: number; recActiva?: boolean } | null>(null);
+  const [cliN, setCliN] = useState<{ clientes: number | null; recuperados: number; miembros?: number; recActiva?: boolean; encActiva?: boolean } | null>(null);
   useEffect(() => {
     setPosVivo(null);
     if (!tienePos || !keyIds) return;
@@ -506,13 +509,13 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   useEffect(() => {
     setCliN(null);
     if (!tieneCli || !keyIds) return;
-    const k = `qc_cnt_cli3:${keyIds}`;
+    const k = `qc_cnt_cli4:${keyIds}`;
     try { const c = JSON.parse(sessionStorage.getItem(k) || "null"); if (c && Date.now() - c.t < 600_000) { setCliN(c.d); return; } } catch {}
     let vivo = true;
     const t = setTimeout(() => fetch(`/api/panel/contadores?que=clientes&ids=${encodeURIComponent(keyIds)}`)
       .then((r) => (r.ok ? r.json() : null)).then((d) => {
         if (!vivo || !d || d.error) return;
-        const v = { clientes: d.clientes ?? null, recuperados: d.recuperados || 0, miembros: d.miembros || 0, recActiva: d.recActiva !== false };
+        const v = { clientes: d.clientes ?? null, recuperados: d.recuperados || 0, miembros: d.miembros || 0, recActiva: d.recActiva !== false, encActiva: d.encActiva !== false };
         setCliN(v); try { sessionStorage.setItem(k, JSON.stringify({ t: Date.now(), d: v })); } catch {}
       }).catch(() => {}), 1500);
     return () => { vivo = false; clearTimeout(t); };
@@ -520,8 +523,10 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   // Recuperación encendida o apagada desde su pantalla: el menú cambia «Activar» al instante.
   useEffect(() => {
     const h = (e: Event) => setCliN((c) => (c ? { ...c, recActiva: !!(e as CustomEvent).detail } : c));
+    const he = (e: Event) => setCliN((c) => (c ? { ...c, encActiva: !!(e as CustomEvent).detail } : c));
     window.addEventListener("qc-recuperacion", h);
-    return () => window.removeEventListener("qc-recuperacion", h);
+    window.addEventListener("qc-encuesta", he);
+    return () => { window.removeEventListener("qc-recuperacion", h); window.removeEventListener("qc-encuesta", he); };
   }, []);
   const fmtN = (n: number) => n.toLocaleString("es-CL");
 
@@ -739,6 +744,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     const gris = gr.id === "clientes" && cliN?.clientes ? fmtN(cliN.clientes) : gr.id === "loyalty" && !gr.locked && cliN?.miembros ? fmtN(cliN.miembros) : null;
     const subN = (href: string) => gr.id === "loyalty" && cliN?.miembros && href.endsWith("/loyalty/miembros") ? <span className="v2-bd gris" title="Miembros">{fmtN(cliN.miembros)}</span>
       // Recuperación vive en Tienda online (dic 2026): sus recuperados van ahí.
+      : href.endsWith("/ecommerce/encuesta") ? (cliN && !cliN.encActiva ? <span className="v2-act" title="La encuesta de satisfacción está apagada">Activar</span> : null)
       : href.endsWith("/ecommerce/recuperacion") ? (cliN && !cliN.recActiva ? <span className="v2-act" title="La recuperación automática está apagada">Activar</span> : cliN?.recuperados ? <span className="v2-bd gris" title="Clientes recuperados">{fmtN(cliN.recuperados)}</span> : null)
       : gr.id !== "clientes" || !cliN ? null
       : href.endsWith("/clientes") && cliN.clientes ? <span className="v2-bd gris" title="Clientes">{fmtN(cliN.clientes)}</span> : null;
@@ -776,7 +782,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       const cls = `v2-it${isOn ? " on" : ""}`;
       return it.external
         ? <a data-tour={gr.id} className={cls} href={it.href} target="_blank" rel="noopener noreferrer"><Icon className="i" /><span>{gr.label}</span><ExternalLink className="lk" /></a>
-        : <Link data-tour={gr.id} className={cls} href={it.href}><Icon className="i" /><span>{gr.label}</span></Link>;
+        : <Link data-tour={gr.id} className={cls} href={it.href}><Icon className="i" /><span>{gr.label}</span>{gris && <span className="v2-bd gris" title="Clientes">{gris}</span>}</Link>;
     }
     return (
       <>

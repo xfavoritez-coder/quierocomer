@@ -24,7 +24,7 @@ const ICONO: Record<string, React.ComponentType<{ className?: string }>> = {
 const MODULO_BASE: Record<TipoBase, string> = { tienda: "Tienda online", carta: "Menú digital", whatsapp: "Pedidos Wsp", fidelidad: "Loyalty", resena: "Reseñas" };
 const ACTIVAR_EN: Record<TipoBase, string> = {
   tienda: "/panel/mas-modulos/tienda-online", carta: "/panel/mas-modulos/menu-digital", whatsapp: "/panel/mas-modulos/pedidos-whatsapp",
-  fidelidad: "/panel/mas-modulos/loyalty", resena: "/panel/clientes/satisfaccion-y-resenas",
+  fidelidad: "/panel/mas-modulos/loyalty", resena: "/panel/menu-digital/resenas",
 };
 
 type Datos = {

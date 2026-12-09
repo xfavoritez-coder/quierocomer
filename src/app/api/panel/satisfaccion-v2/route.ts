@@ -98,7 +98,7 @@ async function calcular(restaurantId: string) {
       local: r.name, sucursal,
       tienda: !!r.ecommerceEnabled,
       encuesta: {
-        activa: cfg.survey.enabled, horas: cfg.survey.hoursAfter, asunto: cfg.survey.subject, intro: cfg.survey.intro,
+        activa: cfg.survey.enabled, horas: cfg.survey.hoursAfter, asunto: cfg.survey.subject, intro: cfg.survey.intro, gracias: cfg.survey.thankYou,
         preguntas: cfg.survey.questions.filter((q) => q.active).map((q) => ({ id: q.id, texto: q.text })),
       },
       kpis: {

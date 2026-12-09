@@ -112,7 +112,7 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
           add({ id: `val-${v.id}`, nivel: "urgente", icono: "⭐", at: v.createdAt,
             titulo: "Nueva valoración", estrellas: p,
             cuerpo: `${v.comment ? `«${v.comment.slice(0, 140)}»` : "Sin comentario"}${v.customerName ? ` · ${v.customerName}` : ""}`,
-            href: "/panel/clientes/satisfaccion-y-resenas", cta: "Ver valoración" });
+            href: "/panel/ecommerce/encuesta", cta: "Ver valoración" });
           continue;
         }
         const k = ymdChile(v.createdAt); if (k === hoy) continue;
@@ -125,7 +125,7 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
         add({ id: `valdia-${k}`, nivel: "info", icono: "💬", at: a9(sumaDias(k, 1)),
           titulo: `${uno(d.n, "valoración nueva", "valoraciones nuevas")} ${cuando}`, estrellas: d.suma / d.n,
           cuerpo: d.frase ? `«${d.frase}»${d.n > 1 ? ` y ${uno(d.n - 1, "más", "más")}` : ""}` : "Revisa lo que dicen tus clientes.",
-          href: "/panel/clientes/satisfaccion-y-resenas", cta: "Verlas" });
+          href: "/panel/ecommerce/encuesta", cta: "Verlas" });
       }
     }),
 

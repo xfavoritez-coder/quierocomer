@@ -24,7 +24,7 @@ type Resp = {
 type Resena = { id: string; nota: number; comentario: string; autor: string; nueva: boolean; fecha: string; sucursal?: string };
 type Datos = {
   local: string; tienda: boolean;
-  encuesta: { activa: boolean; horas: number; asunto: string; intro: string; preguntas: { id: string; texto: string }[] };
+  encuesta: { activa: boolean; horas: number; asunto: string; intro: string; gracias?: string; preguntas: { id: string; texto: string }[] };
   kpis: { promedio: number | null; respuestasMes: number; pedidosMes: number; bajas: number; total: number };
   respuestas: Resp[]; preguntas: { id: string; texto: string; promedio: number | null; n: number }[];
   semanas: { desde: string; promedio: number | null; n: number }[];
@@ -37,7 +37,9 @@ const HORAS: [number, string][] = [[1, "1 hora"], [3, "3 horas"], [6, "6 horas"]
 const horasTxt = (h: number) => (h >= 24 ? "al otro día de entregar" : h === 1 ? "1 hora después de entregar" : `${h} horas después de entregar`);
 const slugResp = (r: Resp) => (r.pedido?.numero ? `pedido-${r.pedido.numero}` : `r-${r.id.slice(-8)}`);
 
-export default function SatisfaccionV2() {
+/** `solo` (dic 2026): la encuesta vive en Tienda online › Encuesta y las reseñas en Menú digital › Reseñas.
+ *  Sin `solo` se ve como antes (las dos pestañas). */
+export default function SatisfaccionV2({ solo }: { solo?: "encuesta" | "resenas" } = {}) {
   const session = useSessionContext();
   const rid = session?.selectedRestaurantId || null;
   // «Todas las sucursales» / «Todas · {marca}»: se juntan; la configuración queda en cada sucursal.
@@ -46,7 +48,7 @@ export default function SatisfaccionV2() {
   const suc = ids ? `ids=${ids.join(",")}` : rid ? `restaurantId=${rid}` : "";
   const router = useRouter();
   const [sp, setSp] = useUrl();
-  const pestana = sp.get("pestana") === "resenas" ? "resenas" : "encuesta";
+  const pestana = solo || (sp.get("pestana") === "resenas" ? "resenas" : "encuesta");
   const estrellas = Math.min(5, Math.max(0, Number(sp.get("estrellas")) || 0));
   const respSlug = sp.get("respuesta");
   const configurar = sp.get("configurar") === "1";
@@ -72,19 +74,19 @@ export default function SatisfaccionV2() {
     <div className="q cr">
       <V2Styles /><CrmStyles /><SaStyles />
       <div className="cr-hd">
-        <h1>Satisfacción y reseñas</h1>
-        <p>Qué opinan tus clientes de sus pedidos y de tu local.{ids ? <> · <b>{vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"}</b> ({ids.length})</> : null}</p>
+        <h1>{solo === "encuesta" ? "Encuesta de satisfacción" : solo === "resenas" ? "Reseñas de la carta" : "Satisfacción y reseñas"}</h1>
+        <p>{solo === "encuesta" ? "Qué opinan tus clientes de sus pedidos online." : solo === "resenas" ? "Lo que dejan tus clientes desde la carta del menú digital." : "Qué opinan tus clientes de sus pedidos y de tu local."}{ids ? <> · <b>{vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"}</b> ({ids.length})</> : null}</p>
       </div>
       {err && <div className="cr-err">{err} <button className="cr-lnk" onClick={load}>Reintentar</button></div>}
       {!datos ? (!err && <CargaQC enPagina />) : (<>
-        <div className="cr-tabs" role="tablist">
+        {!solo && <div className="cr-tabs" role="tablist">
           <button role="tab" aria-selected={pestana === "encuesta"} className={pestana === "encuesta" ? "is-on" : ""} onClick={() => setSp({ pestana: null, pagina: null })}>
             Encuesta de pedidos <span className="cn">{datos.kpis.total.toLocaleString("es-CL")}</span>
           </button>
           <button role="tab" aria-selected={pestana === "resenas"} className={pestana === "resenas" ? "is-on" : ""} onClick={() => setSp({ pestana: "resenas", estrellas: null, respuesta: null, configurar: null, pagina: null })}>
             Reseñas de la carta {datos.resenas.sinLeer > 0 ? <span className="cn al">{datos.resenas.sinLeer} {datos.resenas.sinLeer === 1 ? "nueva" : "nuevas"}</span> : <span className="cn">{datos.resenas.lista.length}</span>}
           </button>
-        </div>
+        </div>}
         {pestana === "encuesta"
           ? <Encuesta d={datos} estrellas={estrellas} setSp={setSp} pagina={pagina} />
           : <Resenas d={datos} rid={rid!} say={say} onChange={(r) => setDatos({ ...datos, resenas: r })} pagina={pagina} setSp={setSp} />}
@@ -104,7 +106,7 @@ export default function SatisfaccionV2() {
 // Ir a otra página: la escribe en la URL (la 1 no se escribe) y sube al inicio de la lista.
 const irPagina = (setSp: (p: Record<string, string | null>) => void, n: number) => {
   setSp({ pagina: n > 1 ? String(n) : null });
-  document.querySelector(".cr-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  (document.querySelector(".cr-tabs") || document.querySelector(".cr-hd"))?.scrollIntoView({ behavior: "smooth", block: "start" });
 };
 
 function Encuesta({ d, estrellas, setSp, pagina }: { d: Datos; estrellas: number; setSp: (p: Record<string, string | null>) => void; pagina: number }) {
@@ -270,6 +272,10 @@ function ConfigEncuesta({ rid, d, onClose, onSaved, onErr }: { rid: string; d: D
   const [horas, setHoras] = useState(HORAS.some((h) => h[0] === e.horas) ? e.horas : 3);
   const [asunto, setAsunto] = useState(e.asunto);
   const [intro, setIntro] = useState(e.intro);
+  const [gracias, setGracias] = useState(e.gracias || "");
+  const [correoPrueba, setCorreoPrueba] = useState("");
+  const [probando, setProbando] = useState(false);
+  const [okPrueba, setOkPrueba] = useState<string | null>(null);
   const [preg, setPreg] = useState(e.preguntas.map((q) => ({ ...q })));
   const [busy, setBusy] = useState(false);
   const ultimo = useRef<HTMLInputElement>(null);
@@ -291,14 +297,34 @@ function ConfigEncuesta({ rid, d, onClose, onSaved, onErr }: { rid: string; d: D
       const apagadas = viejas.filter((q) => q.active === false && !qs.some((x) => x.id === q.id));
       cfg.survey = {
         ...cfg.survey, enabled: on, hoursAfter: horas, subject: asunto.trim() || cfg.survey?.subject, intro: intro.trim() || cfg.survey?.intro,
+        thankYou: gracias.trim() || cfg.survey?.thankYou,
         questions: [...qs.map((q) => ({ id: q.id, text: q.texto.slice(0, 160), active: true })), ...apagadas],
       };
       const p = await fetch("/api/panel/ecommerce/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, config: cfg }) });
       const pd = await p.json().catch(() => ({}));
       if (!p.ok) throw new Error(pd.error || "No se pudo guardar");
+      // El menú (Tienda online › Encuesta) muestra «Activar» cuando está apagada: se actualiza al tiro.
+      try { Object.keys(sessionStorage).filter((k) => k.startsWith("qc_cnt_cli")).forEach((k) => sessionStorage.removeItem(k)); } catch {}
+      window.dispatchEvent(new CustomEvent("qc-encuesta", { detail: on }));
       onClose(); onSaved();
     } catch (x) { onErr((x as Error).message || "No se pudo guardar"); }
     finally { setBusy(false); }
+  };
+
+  // Prueba: la misma API de antes (/api/panel/ecommerce/survey/test). Usa lo que está guardado, no lo que se está escribiendo.
+  const ini = useRef(JSON.stringify([on, horas, asunto, intro, gracias, preg]));
+  const cambios = JSON.stringify([on, horas, asunto, intro, gracias, preg]) !== ini.current;
+  const probar = async () => {
+    const to = correoPrueba.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { onErr("Escribe un correo válido"); return; }
+    setProbando(true); setOkPrueba(null);
+    try {
+      const r = await fetch("/api/panel/ecommerce/survey/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, email: to }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "No se pudo enviar");
+      setOkPrueba(to); setCorreoPrueba("");
+    } catch (x) { onErr((x as Error).message || "No se pudo enviar"); }
+    finally { setProbando(false); }
   };
 
   return (
@@ -337,6 +363,12 @@ function ConfigEncuesta({ rid, d, onClose, onSaved, onErr }: { rid: string; d: D
         <small className="cr-hint">Al final siempre va un espacio para comentarios.</small>
       </div>
       <div className="cr-pes">
+        <h4>Después de responder</h4>
+        <label className="lb" htmlFor="sa-gracias">Texto de agradecimiento</label>
+        <input id="sa-gracias" value={gracias} maxLength={200} placeholder="¡Gracias por tu respuesta!" onChange={(x) => setGracias(x.target.value)} />
+        <small className="cr-hint">Lo ve el cliente al enviar la encuesta.</small>
+      </div>
+      <div className="cr-pes">
         <h4>Así le llega</h4>
         <div className="cr-prev">
           <b>{rep(asunto)}</b>
@@ -344,6 +376,15 @@ function ConfigEncuesta({ rid, d, onClose, onSaved, onErr }: { rid: string; d: D
           {preg.filter((q) => q.texto.trim()).map((q) => <div key={q.id} className="cr-prq"><span>{q.texto}</span><Stars v={0} /></div>)}
           <small>Toca las estrellas para responder.</small>
         </div>
+      </div>
+      <div className="cr-pes">
+        <h4>Enviar una prueba</h4>
+        <div className="sa-pr">
+          <input type="email" inputMode="email" aria-label="Correo para la prueba" placeholder="tucorreo@ejemplo.com" value={correoPrueba} onChange={(x) => { setCorreoPrueba(x.target.value); setOkPrueba(null); }} />
+          <Btn onClick={probar} disabled={probando || !correoPrueba.trim()}><Mail />{probando ? "Enviando…" : "Enviar prueba"}</Btn>
+        </div>
+        {okPrueba ? <small className="cr-hint sa-ok">Listo, le enviamos la prueba a {okPrueba}.</small>
+          : <small className="cr-hint">{cambios ? "Guarda primero: la prueba usa la encuesta guardada." : "No necesita un pedido real y no cuenta en las respuestas."}</small>}
       </div>
     </Panel>
   );
@@ -437,6 +478,10 @@ function ListaResenas({ lista, marcar, pagina, onPagina }: { lista: Resena[]; ma
 function SaStyles() {
   return <style>{`
 .sa-rvm{padding:14px 16px}
+.sa-pr{display:flex;gap:8px;align-items:center}
+.sa-pr input{flex:1;min-width:0}
+.sa-pr .q-btn{flex:none;white-space:nowrap}
+.sa-ok{color:#15803d}
 .sa-rvm .cr-seg{margin-top:4px}
 .sa-rvm label.lb{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}
 .sa-rvm label.lb small{font-weight:500;color:var(--mute)}
