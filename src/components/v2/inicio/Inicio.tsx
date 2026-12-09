@@ -874,9 +874,7 @@ function PorSucursal({ filas, nombres, iconos, corto, vs, cargando, compacto, en
           return (
             <div key={x.id}>
               <span className="q-suc-n"><b>{iconos[x.id] && <IconoMarca {...iconos[x.id]} />}{nombres[x.id] || "Sucursal"}</b><small>{x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}{x.pedidos > 0 ? ` · ${fmt(Math.round(x.ventas / x.pedidos))} ticket promedio` : ""}</small>
-                {/* Tiempo de entrega de cada sucursal: solo las que tienen repartidores propios o Delifast. */}
-                {(() => { const t = entrega?.[x.id]; if (!t || !t.pedidos || !t.promedio) return null; const mal = !!t.prometido && t.promedio > t.prometido;
-                  return <small className="q-suc-t"><Bike size={14} strokeWidth={2} aria-hidden className="q-suc-ti" />{t.pedidos} {t.pedidos === 1 ? "reparto" : "repartos"} · Entrega <b style={mal ? { color: "#DC2626" } : undefined}>{t.promedio} min</b>{t.prometido ? <em className="q-suc-rn"> · prometido {t.prometido} min</em> : null}</small>; })()}</span>
+</span>
               <span className="q-tr"><i style={{ width: `${(x.ventas / m) * 100}%` }} /></span>
               <span className="q-suc-v"><b>{fmt(x.ventas)}</b>{d != null ? <small className={d >= 0 ? "q-up" : "q-dn"} title={`vs ${vs.toLowerCase()}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d)}%</small> : null}</span>
             </div>
@@ -937,7 +935,7 @@ export function Styles() {
     @keyframes qrec{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
     .q-suc .q-suc-n small.q-suc-t .q-suc-ti{display:inline-block;vertical-align:-2px;margin-right:5px;color:#A8A29E}.q-suc-rn{font-style:normal;color:#A8A29E}.q .q-suc .q-suc-n small.q-suc-t{display:block;margin-top:3px;white-space:normal}.q-suc .q-suc-n .q-suc-t b{display:inline;font-size:inherit;font-weight:700;color:#57534E;margin:0}
     .q-kdv,.q-kdc,.q-kdvc{color:var(--ink3);font-weight:500}.q-kdvc{display:none}
-    .q-dl{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-top:12px}
+    .q-dl{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:12px 0 14px}
     .q-dl:before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:3px;background:#EA580C}
     .q-dl-h{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;color:var(--ink2)}.q-dl-h svg{color:var(--ink3)}
     .q-dl-st{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:10px;margin:12px 0 10px}
