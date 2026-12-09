@@ -6,6 +6,7 @@ import { getClientSegmentation, type ClientRow } from "@/lib/ecommerce/client-se
 import { indexEnrollments, surveyMinDays, COUPON_DAYS_AFTER_SURVEY } from "@/lib/ecommerce/recovery-eligibility";
 import { readImportedClients, buildImportedChurnedClients } from "@/lib/ecommerce/recoveryImport";
 import { cargarBase, itemNames, normEmail, type Grupo } from "../clientes-v2/datos";
+import { propinaRestable } from "@/lib/ventas/propina";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -132,7 +133,7 @@ async function calcular(restaurantId: string, baseCompartida?: Promise<Awaited<R
   const ids = [...convIds];
   const [onl, pos] = ids.length ? await memoizar(`ped:${marca}`, () => Promise.all([
     prisma.onlineOrder.findMany({ where: { id: { in: ids } }, select: { id: true, orderNumber: true, total: true, deliveryFee: true, discount: true, createdAt: true, items: true, deliveryAddress: true, source: true } }),
-    prisma.posOrder.findMany({ where: { id: { in: ids } }, select: { id: true, totalAmount: true, deliveryFee: true, tipAmount: true, discountAmount: true, createdAt: true, items: true, saleType: true, isDelivery: true, tableLabel: true } }),
+    prisma.posOrder.findMany({ where: { id: { in: ids } }, select: { id: true, totalAmount: true, deliveryFee: true, tipAmount: true, paidAmount: true, rawPayload: true, discountAmount: true, createdAt: true, items: true, saleType: true, isDelivery: true, tableLabel: true } }),
   ])) : [[], []];
   const resumen = (items: unknown) => { const it = itemNames(items); const s = it.slice(0, 3).map((i) => `${i.qty} ${i.name}`).join(", "); return it.length > 3 ? `${s} y ${it.length - 3} más` : s; };
   const pedido = new Map<string, { t: number; canal: string; detalle: string; monto: number; descuento: number }>();
@@ -145,7 +146,7 @@ async function calcular(restaurantId: string, baseCompartida?: Promise<Awaited<R
     t: o.createdAt.getTime(),
     canal: o.saleType === "dine-in" ? "Mesa (POS)" : o.saleType === "delivery" || o.isDelivery ? "Delivery (POS)" : o.saleType === "pickup" ? "Retiro (POS)" : "Punto de venta",
     detalle: [o.saleType === "dine-in" ? o.tableLabel || "Mesa" : "Pedido", resumen(o.items)].filter(Boolean).join(" · "),
-    monto: Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0)), descuento: o.discountAmount || 0,
+    monto: Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o)), descuento: o.discountAmount || 0,
   });
 
   const grupoPor = new Map<string, Grupo>();

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { chileTodayYmd, chileDayRangeUtc } from "@/lib/driver/serialize";
+import { propinaRestable } from "@/lib/ventas/propina";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest) {
       select: {
         customerLat: true, customerLng: true, customerName: true,
         customerPhone: true, customerEmail: true, addressLine: true,
-        totalAmount: true, deliveryFee: true, tipAmount: true, createdAt: true,
+        totalAmount: true, deliveryFee: true, tipAmount: true, paidAmount: true, createdAt: true,
       },
       orderBy: { createdAt: "desc" },
     });
@@ -62,7 +63,7 @@ export async function GET(req: NextRequest) {
     for (const o of orders) {
       const key = o.customerPhone.replace(/\D/g, "");
       if (!key) continue;
-      const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0));
+      const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o));
       const existing = map.get(key);
       if (existing) {
         existing.orders++;
@@ -107,7 +108,7 @@ export async function GET(req: NextRequest) {
       customerLng: { not: null },
       createdAt: { gte: start, lte: end },
     },
-    select: { customerLat: true, customerLng: true, totalAmount: true, deliveryFee: true, tipAmount: true },
+    select: { customerLat: true, customerLng: true, totalAmount: true, deliveryFee: true, tipAmount: true, paidAmount: true },
   });
 
   const points = orders
@@ -115,7 +116,7 @@ export async function GET(req: NextRequest) {
     .map(o => ({
       lat: o.customerLat as number,
       lng: o.customerLng as number,
-      net: Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0)),
+      net: Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o)),
     }));
 
   return NextResponse.json({ points });

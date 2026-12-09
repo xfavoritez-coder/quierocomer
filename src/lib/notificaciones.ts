@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { chileDayRangeUtc } from "@/lib/driver/serialize";
 import { usoTienda } from "@/lib/billing/order-limits";
+import { propinaRestable } from "@/lib/ventas/propina";
 
 export type Nivel = "urgente" | "aviso" | "info";
 export type Aviso = {
@@ -41,7 +42,7 @@ async function ventasPorDia(restaurantId: string, desde: string, hasta: string):
   ]);
   const espejo = new Set(pos.filter((o) => o.externalId?.startsWith("oo-")).map((o) => o.externalId!.slice(3)));
   const m = new Map<string, number>();
-  for (const o of pos) { if (esRuteado(o.rawPayload)) continue; const k = ymdChile(o.createdAt); m.set(k, (m.get(k) || 0) + Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0))); }
+  for (const o of pos) { if (esRuteado(o.rawPayload)) continue; const k = ymdChile(o.createdAt); m.set(k, (m.get(k) || 0) + Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o))); }
   for (const o of online) { if (espejo.has(o.id)) continue; const k = ymdChile(o.createdAt); m.set(k, (m.get(k) || 0) + Math.max(0, (o.total || 0) - (o.deliveryFee ?? 0))); }
   return m;
 }
@@ -158,9 +159,9 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
       const ids = rs.map((x) => x.convertedOrderId).filter((x): x is string => !!x);
       const [ords, pos] = ids.length ? await Promise.all([
         safe(prisma.onlineOrder.findMany({ where: { id: { in: ids } }, select: { id: true, total: true } }), []),
-        safe(prisma.posOrder.findMany({ where: { id: { in: ids } }, select: { id: true, totalAmount: true, tipAmount: true } }), []),
+        safe(prisma.posOrder.findMany({ where: { id: { in: ids } }, select: { id: true, totalAmount: true, tipAmount: true, paidAmount: true, rawPayload: true } }), []),
       ]) : [[], []];
-      const monto = new Map([...ords.map((o) => [o.id, o.total || 0] as const), ...pos.map((o) => [o.id, Math.max(0, (o.totalAmount || 0) - (o.tipAmount || 0))] as const)]);
+      const monto = new Map([...ords.map((o) => [o.id, o.total || 0] as const), ...pos.map((o) => [o.id, Math.max(0, (o.totalAmount || 0) - propinaRestable(o))] as const)]);
       const mes = ymdChile(ahora).slice(0, 7);
       const delMes = rs.filter((x) => x.convertedAt && ymdChile(x.convertedAt).slice(0, 7) === mes);
       const totalMes = delMes.reduce((a, x) => a + (monto.get(x.convertedOrderId || "") || 0), 0);

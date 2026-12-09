@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { chileDayRangeUtc } from "@/lib/driver/serialize";
 import { canalDeVenta, canalOnlineSolo, type Canal as CanalK } from "@/app/api/panel/reportes-v2/ventas";
+import { propinaRestable } from "@/lib/ventas/propina";
 
 // Reporte ligero de ventas (Inicio y notificaciones). Movido desde /api/panel/inicio/ventas.
 
@@ -94,7 +95,7 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
 
   for (const o of posOrders) {
     if (!passMinute(o.createdAt)) continue;
-    const sale = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0));
+    const sale = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o));
     productSales += sale;
     tipsTotal += o.tipAmount || 0;
     discountTotal += o.discountAmount || 0;

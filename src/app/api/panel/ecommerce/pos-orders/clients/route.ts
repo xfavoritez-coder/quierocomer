@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { isSuperAdmin } from "@/lib/adminAuth";
 import { phoneKey } from "@/lib/ecommerce/phoneCL";
+import { propinaRestable } from "@/lib/ventas/propina";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -123,7 +124,7 @@ export async function GET(req: NextRequest) {
         select: {
           restaurantId: true, externalId: true, customerEmail: true, customerName: true,
           customerPhone: true, totalAmount: true, deliveryFee: true,
-          tipAmount: true, createdAt: true, items: true,
+          tipAmount: true, paidAmount: true, createdAt: true, items: true,
         },
         orderBy: { createdAt: "asc" },
       }),
@@ -148,7 +149,7 @@ export async function GET(req: NextRequest) {
       email: o.customerEmail || "",
       name:  o.customerName  || "",
       phone: o.customerPhone || "",
-      net:   Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0)),
+      net:   Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o)),
       createdAt: o.createdAt,
       items: o.items,
       rid: o.restaurantId,

@@ -8,6 +8,7 @@ import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { pickAutomation, surveyMinDays, indexEnrollments } from "@/lib/ecommerce/recovery-eligibility";
 import { readImportedClients, buildImportedChurnedClients } from "@/lib/ecommerce/recoveryImport";
 import { chileDayStart, toChileDateStr } from "@/lib/promoDates";
+import { propinaRestable } from "@/lib/ventas/propina";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -212,11 +213,11 @@ export async function GET(req: NextRequest) {
     }
     const [onlineOrders, posOrders] = await Promise.all([
       [...onlineIdSet].length ? prisma.onlineOrder.findMany({ where: { id: { in: [...onlineIdSet] } }, select: { total: true, deliveryFee: true } }) : [],
-      [...posIdSet].length ? prisma.posOrder.findMany({ where: { id: { in: [...posIdSet] } }, select: { totalAmount: true, deliveryFee: true, tipAmount: true } }) : [],
+      [...posIdSet].length ? prisma.posOrder.findMany({ where: { id: { in: [...posIdSet] } }, select: { totalAmount: true, deliveryFee: true, tipAmount: true, paidAmount: true, rawPayload: true } }) : [],
     ]);
     recoveredRevenue =
       onlineOrders.reduce((s, o) => s + Math.max(0, (o.total || 0) - (o.deliveryFee || 0)), 0) +
-      posOrders.reduce((s, o) => s + Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0)), 0);
+      posOrders.reduce((s, o) => s + Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o)), 0);
   }
 
   // Detalle de clientes recuperados
@@ -247,7 +248,7 @@ export async function GET(req: NextRequest) {
       } else {
         const po = await prisma.posOrder.findUnique({
           where: { id: oid },
-          select: { id: true, totalAmount: true, deliveryFee: true, tipAmount: true, createdAt: true, items: true, customerName: true, restaurant: { select: { name: true, ecommerceStoreConfig: true } } },
+          select: { id: true, totalAmount: true, deliveryFee: true, tipAmount: true, paidAmount: true, rawPayload: true, createdAt: true, items: true, customerName: true, restaurant: { select: { name: true, ecommerceStoreConfig: true } } },
         });
         if (po) {
           const branchCfg = po.restaurant?.ecommerceStoreConfig as Record<string, unknown> | null;
@@ -255,7 +256,7 @@ export async function GET(req: NextRequest) {
           const items = parseOrderItems(po.items);
           recoveredClients.push({
             name: po.customerName || e.customerName, email: e.customerEmail, phone: e.customerPhone || null,
-            orderId: po.id, orderTotal: Math.max(0, (po.totalAmount || 0) - (po.deliveryFee || 0) - (po.tipAmount || 0)),
+            orderId: po.id, orderTotal: Math.max(0, (po.totalAmount || 0) - (po.deliveryFee || 0) - propinaRestable(po)),
             orderDate: po.createdAt.toISOString(), branchName, usedCoupon: couponUsed(e), items,
           });
         }
@@ -294,7 +295,7 @@ export async function GET(req: NextRequest) {
     const [posTodos, onlineOrders] = await Promise.all([
       prisma.posOrder.findMany({
         where: { restaurantId: { in: allIds }, posStatus: { not: "canceled" }, customerEmail: { in: emails, mode: "insensitive" } },
-        select: { externalId: true, customerEmail: true, totalAmount: true, deliveryFee: true, tipAmount: true },
+        select: { externalId: true, customerEmail: true, totalAmount: true, deliveryFee: true, tipAmount: true, paidAmount: true, rawPayload: true },
       }),
       prisma.onlineOrder.findMany({
         where: {
@@ -311,7 +312,7 @@ export async function GET(req: NextRequest) {
     const posOrders = await sinRuteados(posTodos, allIds); // sin pedidos ruteados desde otra marca
     for (const o of posOrders) {
       if (o.externalId?.startsWith("oo-")) mirrored.add(o.externalId.slice(3));
-      add(o.customerEmail, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0));
+      add(o.customerEmail, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o));
     }
     for (const o of onlineOrders) if (!mirrored.has(o.id)) add(o.customerEmail, (o.total || 0) - (o.deliveryFee || 0));
     for (const r of surveyResponses) r.totalSpent = spent.get(r.customerEmail.toLowerCase()) ?? 0;

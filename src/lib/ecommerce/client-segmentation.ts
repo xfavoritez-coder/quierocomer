@@ -7,6 +7,7 @@ import { sinRuteados } from "@/lib/ventas/ruteados";
 // ═══════════════════════════════════════════════════════════
 import { prisma } from "@/lib/prisma";
 import { phoneKey } from "@/lib/ecommerce/phoneCL";
+import { propinaRestable } from "@/lib/ventas/propina";
 
 export interface ClientRow {
   email: string;
@@ -94,7 +95,7 @@ export async function getClientSegmentation(restaurantId: string, filterBranchId
       select: {
         restaurantId: true, externalId: true, customerEmail: true, customerName: true,
         customerPhone: true, totalAmount: true, deliveryFee: true,
-        tipAmount: true, createdAt: true, items: true,
+        tipAmount: true, paidAmount: true, createdAt: true, items: true,
       },
       orderBy: { createdAt: "asc" },
     }),
@@ -118,7 +119,7 @@ export async function getClientSegmentation(restaurantId: string, filterBranchId
 
   const orders: NormOrder[] = posOrders.map((o) => ({
     email: o.customerEmail || "", name: o.customerName || "", phone: o.customerPhone || "",
-    net: Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0)),
+    net: Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o)),
     createdAt: o.createdAt, items: o.items, rid: o.restaurantId,
   }));
 

@@ -8,6 +8,7 @@ import SectionErrorBoundary from '../SectionErrorBoundary'
 import StoreEventsPanel from '@/components/ecommerce/StoreEventsPanel'
 import PastOrderDetail from '../PastOrderDetail'
 import type { PastOrder } from '../PastOrderDetail'
+import { propinaRestable } from '@/lib/ventas/propina'
 
 const DeliveryHeatmap = dynamic(() => import('../DeliveryHeatmap'), { ssr: false, loading: () => <div style={{ height: 340, borderRadius: 14, background: 'var(--sunk)', border: '1px solid var(--line)' }} /> })
 
@@ -2208,7 +2209,7 @@ function FichaCliente({ client, restaurantId, allBranches, onClose }: {
     const monthMap = new Map<string, number>()
     for (const o of orders) {
       const ym = o.createdAt.slice(0, 7)
-      const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0))
+      const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o))
       monthMap.set(ym, (monthMap.get(ym) ?? 0) + net)
     }
     if (monthMap.size === 0) return null
@@ -3621,7 +3622,7 @@ export default function PosReportesPanel({ restaurantId, title, onBack, allBranc
                   const d = await res.json()
                   if (d.orders?.length > 0) {
                     const orders = d.orders as { totalAmount: number; deliveryFee: number; tipAmount: number; createdAt: string }[]
-                    const totalSpent = orders.reduce((s, o) => s + Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0)), 0)
+                    const totalSpent = orders.reduce((s, o) => s + Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o)), 0)
                     const avgTicket = orders.length > 0 ? Math.round(totalSpent / orders.length) : 0
                     const daysSince = orders[0] ? Math.round((Date.now() - new Date(orders[0].createdAt).getTime()) / 86400000) : 0
                     const freq = orders.length >= 2 ? Math.round((new Date(orders[0].createdAt).getTime() - new Date(orders[orders.length - 1].createdAt).getTime()) / 86400000 / (orders.length - 1)) : null

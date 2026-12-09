@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { idsDe, puedeTodas } from "../../reportes-v2/sucursales";
 import { buscarGrupo, cargarBase, estadoDe, itemNames, type Origen } from "../datos";
 import { consentimientosDe } from "@/lib/clienteUnico";
+import { propinaRestable } from "@/lib/ventas/propina";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -70,7 +71,7 @@ export async function GET(req: NextRequest) {
     const [pos, on, surveys, qrUsers, consents, members, recs, branches] = await Promise.all([
       prisma.posOrder.findMany({
         where: { id: { in: posIds.slice(0, 80) } },
-        select: { id: true, restaurantId: true, provider: true, saleType: true, tableLabel: true, totalAmount: true, tipAmount: true, deliveryFee: true, discountAmount: true, items: true, createdAt: true, addressLine: true, isDelivery: true, orderReference: true },
+        select: { id: true, restaurantId: true, provider: true, saleType: true, tableLabel: true, totalAmount: true, tipAmount: true, paidAmount: true, rawPayload: true, deliveryFee: true, discountAmount: true, items: true, createdAt: true, addressLine: true, isDelivery: true, orderReference: true },
       }),
       prisma.onlineOrder.findMany({
         where: { id: { in: onIds.slice(0, 80) } },
@@ -115,7 +116,7 @@ export async function GET(req: NextRequest) {
       canal[c] = (canal[c] || 0) + 1;
       if ((st === "delivery" || o.isDelivery) && o.addressLine) dirs[o.addressLine.split(",")[0].trim()] = (dirs[o.addressLine.split(",")[0].trim()] || 0) + 1;
       const titulo = app ? `Pedido por ${app}` : st === "dine-in" ? `Pagó ${o.tableLabel || "su mesa"} en el POS` : st === "delivery" || o.isDelivery ? "Pedido delivery en el POS" : st === "pickup" ? "Pedido para retiro en el POS" : st === "quick" ? "Venta rápida en el POS" : "Compra en el POS";
-      const total = Math.max(0, (o.totalAmount || 0) - (o.tipAmount || 0));
+      const total = Math.max(0, (o.totalAmount || 0) - propinaRestable(o));
       ev.push({ t: o.createdAt.toISOString(), tipo: "pedido", origen: "pos", titulo: titulo + enSuc(o.restaurantId), detalle: [resumenItems(o.items), clp(total), o.discountAmount ? `descuento ${clp(o.discountAmount)}` : ""].filter(Boolean).join(" · ") });
     }
     for (const o of on) {

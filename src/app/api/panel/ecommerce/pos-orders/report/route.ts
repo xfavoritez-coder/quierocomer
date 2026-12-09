@@ -5,6 +5,7 @@ import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { isSuperAdmin } from "@/lib/adminAuth";
 import { chileTodayYmd, chileDayRangeUtc } from "@/lib/driver/serialize";
 import { parseCentroPedidosConfig } from "@/lib/ecommerce/config";
+import { propinaRestable } from "@/lib/ventas/propina";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -204,7 +205,7 @@ export async function GET(req: NextRequest) {
   for (const o of orders) {
     if (!passHour(o.createdAt)) continue;
     filteredCount++;
-    const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0));
+    const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o));
     productSales += net;
     deliveryTotal += o.deliveryFee || 0;
     tipsTotal += o.tipAmount || 0;
@@ -647,7 +648,7 @@ export async function GET(req: NextRequest) {
   const monthEnd = chileDayRangeUtc(today).end;
   const monthOrders = await prisma.posOrder.findMany({
     where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, createdAt: { gte: monthStart, lte: monthEnd } },
-    select: { externalId: true, totalAmount: true, deliveryFee: true, tipAmount: true, createdAt: true },
+    select: { externalId: true, totalAmount: true, deliveryFee: true, tipAmount: true, paidAmount: true, rawPayload: true, createdAt: true },
   });
   // Set de OnlineOrder ya espejados DENTRO del mes (para no duplicar en el gráfico mensual).
   const mirroredMonthIds = new Set<string>();
@@ -656,7 +657,7 @@ export async function GET(req: NextRequest) {
   }
   const dayMap = new Map<number, { sales: number; orders: number }>();
   for (const o of monthOrders) {
-    const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0));
+    const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o));
     const day = parseInt(chileYmd(o.createdAt).slice(8, 10), 10);
     const e = dayMap.get(day) || { sales: 0, orders: 0 };
     e.sales += net;
@@ -696,7 +697,7 @@ export async function GET(req: NextRequest) {
   for (const o of orders) {
     if (!passHour(o.createdAt)) continue;
     const ymd = chileYmd(o.createdAt);
-    const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0));
+    const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o));
     const e = rangeDayMap.get(ymd) || { sales: 0, orders: 0 };
     e.sales += net; e.orders += 1;
     rangeDayMap.set(ymd, e);
@@ -717,7 +718,7 @@ export async function GET(req: NextRequest) {
   const rangeMonthMap = new Map<string, { sales: number; orders: number }>();
   for (const o of orders) {
     const ym = chileYmd(o.createdAt).slice(0, 7);
-    const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0));
+    const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o));
     const e = rangeMonthMap.get(ym) || { sales: 0, orders: 0 };
     e.sales += net; e.orders += 1;
     rangeMonthMap.set(ym, e);
@@ -751,7 +752,7 @@ export async function GET(req: NextRequest) {
   const tableCountMap = new Map<string, { orders: number; sales: number }>();
   const dineInHourMap = new Map<number, { orders: number; sales: number }>();
   for (const o of dineInOrders) {
-    const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0));
+    const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o));
     const tbl = (o.tableLabel || "Sin mesa").trim();
     const te = tableCountMap.get(tbl) || { orders: 0, sales: 0 };
     te.orders += 1; te.sales += net; tableCountMap.set(tbl, te);
@@ -774,7 +775,7 @@ export async function GET(req: NextRequest) {
   }
   const sectorMap = new Map<string, { orders: number; sales: number }>();
   for (const o of dineInOrders) {
-    const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0));
+    const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o));
     const tbl = (o.tableLabel || "").trim();
     const sn = labelToSectorName.get(tbl) || "Sin sector";
     const e = sectorMap.get(sn) || { orders: 0, sales: 0 };
@@ -808,7 +809,7 @@ export async function GET(req: NextRequest) {
         price: it.unit_price || 0,
         addedAt: it.addedAt || null,
       })) : [];
-      const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - (o.tipAmount || 0));
+      const net = Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o));
       return {
         id: o.id,
         table: (o.tableLabel || "").trim(),
