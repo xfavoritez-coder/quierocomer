@@ -254,7 +254,7 @@ function ordenar(blocks: V2Block[], o: Orden | null): V2Block[] {
 // «Esta sección se ve por sucursal». Estas se ven normal: el Punto de venta (tablero e historial ya saben
 // mostrar varias sucursales), Inicio y Reportes (suman las sucursales y muestran cada una) y las secciones de la
 // cuenta o que ya juntan sucursales (rutas relativas a /panel).
-const VEN_TODAS_EXACTO = ["/", "/analytics", "/punto-de-venta", "/punto-de-venta/historial", "/clientes", "/clientes/recuperacion", "/clientes/satisfaccion-y-resenas", "/administracion/flujo"];
+const VEN_TODAS_EXACTO = ["/", "/analytics", "/punto-de-venta", "/punto-de-venta/historial", "/clientes", "/clientes/recuperacion", "/clientes/satisfaccion-y-resenas", "/administracion/flujo", "/avisos"];
 const VEN_TODAS = ["/configuracion/sucursales", "/perfil", "/usuarios", "/roles", "/suscripcion", "/ayuda", "/mas-modulos"];
 
 // Clic en el logo QuieroComer: gira el ícono y recarga el panel completo en Inicio.
@@ -609,7 +609,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
 .qc-cinta svg{width:15px;height:15px;flex:none}
 @media(max-width:700px){.qc-cinta span{display:none}}
 .qc-cm .qc-cm-s,.qc-cm .qc-cm-a{display:none}
-@media(max-width:700px){.qc-cm{flex-wrap:nowrap;justify-content:center;gap:8px;padding:8px 14px;font-size:12.5px}.qc-cm .qc-cm-t,.qc-cm .qc-cm-b{display:none}.qc-cm .qc-cm-s{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qc-cm .qc-cm-a{display:inline;background:#fff;color:#B42318;text-decoration:none;padding:3px 10px;border-radius:99px;font-size:12px}}`}</style>
+@media(max-width:700px){.qc-cm{flex-wrap:nowrap;justify-content:center;gap:8px;padding:8px 14px;font-size:12.5px}.qc-cm .qc-cm-t,.qc-cm .qc-cm-b{display:none}.qc-cm .qc-cm-s{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qc-cm .qc-cm-a{display:inline;color:#fff;text-decoration:underline;text-underline-offset:3px;font-size:12.5px;flex:none}}`}</style>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></svg>
       <b className="qc-cm-t">{tit}</b><b className="qc-cm-s">{corto}</b><span>Págalas para que sus tiendas, cartas y pedidos sigan funcionando.</span><a className="qc-cm-b" href="/panel/suscripcion">Ir a Mi suscripción →</a><a className="qc-cm-a" href="/panel/suscripcion">Pagar →</a>
     </div>;
@@ -929,7 +929,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
           <div className="v2-brand">
             <Link className="v2-brand-a" href={basePath} onClick={irInicioGirando} aria-label="Ir al inicio del panel"><img src="/logo.png" alt="" /><b>QuieroComer</b></Link>
             {/* El nombre de la vista abre el menú con el selector de sucursales desplegado. */}
-            {tituloVista && <button type="button" className="v2-brand-l" onClick={() => { setMob(true); if (abreSelector) setLocOpen(true); }} aria-label={abreSelector ? "Cambiar sucursal" : "Abrir menú"}>{tituloVista}{vista.tipo !== "una" ? ` (${vista.ids.length})` : ""}</button>}
+            {tituloVista && <button type="button" className="v2-brand-l" onClick={() => { setMob(true); if (abreSelector) setLocOpen(true); }} aria-label={abreSelector ? "Cambiar sucursal" : "Abrir menú"}>{vista.tipo === "todas" ? "Todas" : tituloVista}{vista.tipo !== "una" ? ` (${vista.ids.length})` : ""}</button>}
           </div>
           <div className="v2-crumb">
             {/* Pantalla principal de un grupo «main» (Mi carta, Clientes…): solo el nombre del grupo, sin «› Productos». */}
