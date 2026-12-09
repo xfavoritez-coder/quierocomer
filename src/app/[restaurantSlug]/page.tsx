@@ -493,8 +493,9 @@ export default async function CommuneOrNotFoundPage({ params }: Props) {
       ((rest as any).subscriptionStatus === 'TRIALING' && _trialEnd && _chileDate(_trialEnd) >= _todayChile) ||
       ((rest as any).subscriptionStatus === 'CANCELED' && _periodEnd && _chileDate(_periodEnd) >= _todayChile)
     const neverPaid = !(rest as any).lastPaymentAt
-    const trialExpired = !!(rest as any).trialEndsAt && _chileDate(new Date((rest as any).trialEndsAt)) < _todayChile
-    const isPaused = !isMenuLive && (!neverPaid || trialExpired)
+    // Carta gratis siempre en línea (dueño, dic 2026): el local que nunca pagó no se pausa aunque arrastre una prueba
+    // vencida; se ve como carta FREE. Solo se pausa quien pagó y dejó de pagar (pasado el plazo de gracia).
+    const isPaused = !isMenuLive && !neverPaid
 
     const hasOrdering = rest.orderingEnabled
     const hasLoyalty = !!rest.loyaltyProgram?.active

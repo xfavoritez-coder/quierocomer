@@ -114,7 +114,7 @@ export default function CartaBasic({
       {/* Filter bar — solo Gold y Premium */}
       {(restaurant as any).plan !== "FREE" && (
         <div style={{ borderBottom: "1px solid var(--carta-border, #ede9e0)", padding: "6px 14px 7px", background: "var(--carta-bg-solid, #faf6ee)" }}>
-          <CartaFilterBar active={activeFilter} onToggle={toggleFilter} compact />
+          <CartaFilterBar active={activeFilter} onToggle={toggleFilter} hasSpicy={dishes.some((d: any) => d.isSpicy)} compact />
         </div>
       )}
 

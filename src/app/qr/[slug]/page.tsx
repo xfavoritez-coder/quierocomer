@@ -171,12 +171,13 @@ export default async function CartaPage({
     (_r.subscriptionStatus === "CANCELED" && _periodEnd && _chileDate(_periodEnd) >= _todayChile);
   // Restaurants that never paid get free-tier access UNLESS they had a trial/demo that expired
   const neverPaid = !_r.lastPaymentAt;
-  const trialExpired = !!_r.trialEndsAt && _chileDate(new Date(_r.trialEndsAt)) < _todayChile;
   // Prueba de 7 días de la Carta inteligente (src/lib/pruebas.ts): mientras está activa, la carta va en línea aunque
   // el local arrastre una prueba antigua vencida (trialEndsAt) — caso El Suculento, dic 2026.
   const pruebaCarta = !isMenuLive ? (await pruebasDe([_r.id]).catch(() => ({} as Record<string, Pruebas>)))[_r.id]?.["carta-inteligente"] : undefined;
   const enPruebaCarta = !!pruebaCarta && pruebaCarta.estado === "activa" && new Date(pruebaCarta.fin).getTime() > _now.getTime();
-  const isPaused = !isMenuLive && !enPruebaCarta && (!neverPaid || trialExpired);
+  // Carta gratis siempre en línea (dueño, dic 2026): el local que nunca pagó no se pausa aunque arrastre una prueba
+  // vencida (trialEndsAt); se ve como carta FREE (ver `plan` más abajo). Solo se pausa quien pagó y dejó de pagar.
+  const isPaused = !isMenuLive && !enPruebaCarta && !neverPaid;
 
   // Only Premium restaurants support multilingual — override lang for others
   if ((restaurant as any).plan !== "PREMIUM" && !isValidLang(urlLang)) {

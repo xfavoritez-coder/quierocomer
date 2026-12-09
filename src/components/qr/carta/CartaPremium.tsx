@@ -486,7 +486,7 @@ export default function CartaPremium({
       {/* Filter bar — solo Gold y Premium, y si el dueño no lo desactivó */}
       {(restaurant as any).plan !== "FREE" && (restaurant as any).filterBarEnabled !== false && (
         <div style={{ borderBottom: "1px solid var(--carta-border)", padding: "10px 12px" }}>
-          <CartaFilterBar active={activeFilter} onToggle={toggleFilter} />
+          <CartaFilterBar active={activeFilter} onToggle={toggleFilter} hasSpicy={dishes.some((d: any) => d.isSpicy)} />
         </div>
       )}
 
