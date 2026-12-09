@@ -777,8 +777,14 @@ export default function InicioV2() {
         const recK = `qcrec:${new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" })}:${rotas.map((x) => x.id).join(",")}`;
         if (recCerrado === recK || (() => { try { return !!localStorage.getItem(recK); } catch { return false; } })()) return null;
         return <div className="q-rec" role="status"><Copa /><div className="q-rec-t">
-          <b>{porSuc ? `¡${rotas.length === 1 ? (nombres[rotas[0].id] || "Una sucursal") + " rompió su" : `${rotas.length} sucursales rompieron su`} récord de ventas hoy!` : "¡Felicitaciones! Hoy rompiste tu récord de ventas"}</b>
-          <span>{porSuc ? `Vendieron más que cualquier otro día de su historia${rotas.length === 1 ? ` (su mejor día era el ${fechaR}, con ${fmt(r0.monto)})` : `: ${rotas.map((x) => nombres[x.id] || "Sucursal").join(", ")}`}.` : `Llevas ${fmt(hoy.productSales)}, más que cualquier otro día de tu historia. Tu mejor día era el ${fechaR}, con ${fmt(r0.monto)}.`}</span>
+          <b>{!porSuc ? "¡Felicitaciones! Hoy rompiste tu récord de ventas"
+            : rotas.length === 1 ? `¡${nombres[rotas[0].id] || "Una sucursal"} rompió su récord de ventas hoy!`
+            : rotas.length === 2 ? `¡${nombres[rotas[0].id] || "Una sucursal"} y ${nombres[rotas[1].id] || "otra sucursal"} rompieron su récord de ventas hoy!`
+            : `¡${rotas.length} sucursales rompieron su récord de ventas hoy!`}</b>
+          {porSuc && rotas.length > 1
+            // Varias (dueño, dic 2026): cada una con lo que lleva y su récord anterior.
+            ? <ul className="q-rec-l">{rotas.map((x) => <li key={x.id}><b>{nombres[x.id] || "Sucursal"}</b> {fmt(x.ventas)} <em>· récord anterior {fmt(records[x.id]!.monto)}</em></li>)}</ul>
+            : <span>{porSuc ? `Lleva ${fmt(rotas[0].ventas)}, más que cualquier otro día de su historia. Su mejor día era el ${fechaR}, con ${fmt(r0.monto)}.` : `Llevas ${fmt(hoy.productSales)}, más que cualquier otro día de tu historia. Tu mejor día era el ${fechaR}, con ${fmt(r0.monto)}.`}</span>}
         </div><button type="button" className="q-rec-x" aria-label="Cerrar" onClick={() => { try { localStorage.setItem(recK, "1"); } catch { /* sin almacenamiento */ } setRecCerrado(recK); }}>×</button><i className="q-rec-cf" aria-hidden /></div>;
       })()}
       <div className={cargando ? "q-dim" : undefined}>
@@ -908,6 +914,7 @@ export function Styles() {
     .q-rec-c{flex:none;width:64px;height:64px;filter:drop-shadow(0 4px 8px rgba(202,138,4,.35));animation:qcopa 2.6s ease-in-out infinite}
     .q-rec-c .q-sp{transform-origin:center;transform-box:fill-box;animation:qsp 1.8s ease-in-out infinite}.q-rec-c .q-sp2{animation-delay:.6s}.q-rec-c .q-sp3{animation-delay:1.2s}
     .q-rec-t{position:relative;z-index:1;min-width:0}.q-rec b{display:block;font-size:16px;color:#57534E;font-weight:800;line-height:1.3}.q-rec-t span{display:block;font-size:13px;color:#78716C;margin-top:3px;line-height:1.45}
+    .q-rec-l{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px}.q-rec-l li{font-size:13px;color:#57534E}.q-rec .q-rec-l b{display:inline;font-size:13px;font-weight:700}.q-rec-l em{font-style:normal;color:#A8A29E;white-space:nowrap}
     .q-rec-x{position:absolute;top:8px;right:10px;z-index:2;width:28px;height:28px;border:0;border-radius:50%;background:rgba(255,255,255,.7);color:#A8A29E;font-size:18px;line-height:1;cursor:pointer}.q-rec-x:hover{background:#fff;color:#57534E}
     .q-rec-cf{position:absolute;top:0;bottom:0;left:0;width:96px;pointer-events:none;background:radial-gradient(circle,#FEAC01 2px,transparent 2.5px) 78% 22%/100% 100% no-repeat,radial-gradient(circle,#F472B6 2px,transparent 2.5px) 88% 70%/100% 100% no-repeat,radial-gradient(circle,#60A5FA 2.5px,transparent 3px) 70% 82%/100% 100% no-repeat,radial-gradient(circle,#34D399 2px,transparent 2.5px) 95% 35%/100% 100% no-repeat,radial-gradient(circle,#FEAC01 1.5px,transparent 2px) 64% 12%/100% 100% no-repeat,radial-gradient(circle,#F472B6 1.5px,transparent 2px) 58% 90%/100% 100% no-repeat;opacity:.75}
     @keyframes qcopa{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-3px) rotate(3deg)}}@keyframes qsp{0%,100%{opacity:.2;transform:scale(.5)}50%{opacity:1;transform:scale(1)}}
