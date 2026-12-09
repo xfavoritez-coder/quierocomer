@@ -1130,7 +1130,7 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-it .chev{margin-left:auto;width:14px;height:14px;transition:transform .15s;color:var(--mute)}
 .v2-it.open .chev{transform:rotate(90deg)}
 .v2-it .lk{margin-left:auto;width:14px;height:14px;color:var(--mute)}
-.v2-itw{position:relative}.v2-itw .v2-bd{margin-right:28px}.v2-itw>.v2-it:has(.v2-bd)>span:not(.v2-lead):not(.v2-bd){padding-right:4px!important}.v2-itw>.v2-it>span:not(.v2-lead):not(.v2-bd){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;padding-right:30px}
+.v2-itw{position:relative}.v2-itw>.v2-it .v2-bd{margin-right:28px}.v2-itw>.v2-it:has(.v2-bd)>span:not(.v2-lead):not(.v2-bd){padding-right:4px!important}.v2-itw>.v2-it>span:not(.v2-lead):not(.v2-bd){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;padding-right:30px}
 .v2-ext{position:absolute;right:6px;top:4px;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--mute)!important}
 .v2-itw.sg .v2-ext{right:6px}
 .v2-ext:hover{background:#ECEAE5;color:var(--ink)!important}.v2-ext svg{width:14px;height:14px}
