@@ -13,7 +13,8 @@
 // Al terminar o cerrar se registra `tourSeenAt` (POST /api/panel/recorrido, solo para medir; nunca bloquea nada).
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { BarChart3, Bike, BookOpen, Check, ChefHat, Heart, Megaphone, MessageCircle, Monitor, Package, QrCode, Store, X } from "lucide-react";
+import { BarChart3, Bike, BookOpen, Check, ChefHat, Heart, LayoutGrid, Megaphone, MessageCircle, Monitor, Package, Plus, QrCode, Store, X, Zap } from "lucide-react";
+import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { Btn, V2Styles } from "@/components/v2/ui";
 
 const EVENTO = "qc:recorrido";
@@ -47,6 +48,8 @@ const visible = (el: Element | null): el is HTMLElement => !!el && (el as HTMLEl
 
 export default function Recorrido({ basePath = "/panel" }: { basePath?: string }) {
   const router = useRouter();
+  const { restaurants, selectedRestaurantId } = usePanelSession();
+  const local = restaurants.find((r) => r.id === selectedRestaurantId) || restaurants[0];
   const pathname = usePathname();
   const searchParams = useSearchParams();
   // null = cerrado · -1 = pantalla inicial · 0..N-1 = pasos · N = final
@@ -221,15 +224,27 @@ export default function Recorrido({ basePath = "/panel" }: { basePath?: string }
       {/* Mientras corre el recorrido no se puede tocar la app. */}
       <div className="qt-blk" />
       <div ref={spotRef} className={`qt-spot${centrada ? " full" : ""}`} />
-      <div ref={cardRef} className={`qt-card${centrada ? " cen" : ""}${hoja ? " hoja" : ""}${paso != null && (paso < 0 || paso >= N) ? " big" : ""}`} role="dialog" aria-live="polite" aria-label="Recorrido por la app">
+      <div ref={cardRef} className={`qt-card${centrada ? " cen" : ""}${hoja ? " hoja" : ""}${paso != null && (paso < 0 || paso >= N) ? " big" : ""}${paso === -1 ? " intro" : ""}`} role="dialog" aria-live="polite" aria-label="Recorrido por la app">
         {paso === -1 ? (
+          // Bienvenida «Renovamos tu panel» (dueño, dic 2026): red de módulos conectados entre sí y con el
+          // local al centro (su logo y su nombre), sobre fondo oscuro; abajo tres puntos y los botones.
           <>
-            {cerrarX}
-            <Ecosistema />
-            <span className="qt-pill">✨ Renovamos QuieroComer</span>
-            <h3>Ahora todo tu restaurante está conectado</h3>
-            <p>Punto de venta, carta, tienda online, WhatsApp, cocina, bodega y reportes trabajando juntos, más <b>módulos nuevos</b>. Te mostramos lo principal en {N} pasos.</p>
-            <div className="qt-b"><Btn kind="ghost" onClick={() => terminar(false)}>Ahora no</Btn><Btn kind="pri" data-sig onClick={siguiente}>Empezar recorrido</Btn></div>
+            <div className="qt-art">
+              {cerrarX}
+              <Red movil={ancho < 600} logo={local?.logoUrl || null} nombre={local?.name || "Tu restaurante"} />
+              <div className="qt-tt">
+                <span className="qt-ey"><i><img src="/logo.png" alt="" /></i>Renovamos tu panel</span>
+                <b>Todo tu restaurante, ahora conectado</b>
+              </div>
+            </div>
+            <div className="qt-ib">
+              <ul className="qt-pts">
+                <li><span><LayoutGrid /></span><div><b>Todo en un solo lugar</b>Ventas, carta, pedidos y clientes.</div></li>
+                <li><span><Zap /></span><div><b>Más rápido y simple</b>Encuentra todo en menos clics.</div></li>
+                <li><span><Plus /></span><div><b>Módulos nuevos</b>Inventario, finanzas, loyalty y más.</div></li>
+              </ul>
+              <div className="qt-b"><Btn kind="ghost" onClick={() => terminar(false)}>Ahora no</Btn><Btn kind="pri" data-sig onClick={siguiente}>Empezar recorrido →</Btn></div>
+            </div>
           </>
         ) : paso >= N ? (
           <>
@@ -261,34 +276,46 @@ export default function Recorrido({ basePath = "/panel" }: { basePath?: string }
   );
 }
 
-// ── Intro: el ecosistema (como la portada de quierocomer.com). Tu restaurante al centro, los módulos
-// alrededor, líneas que se dibujan y puntitos que viajan entre ellos.
-const W = 520, H = 300, CX = 260, CY = 150;
-const MODS: [React.ComponentType<{ className?: string }>, string][] = [
-  [Monitor, "Punto de venta"], [ChefHat, "Cocina"], [Package, "Bodega"], [BarChart3, "Reportes"], [Megaphone, "Marketing"],
-  [Heart, "Fidelización"], [MessageCircle, "WhatsApp"], [Bike, "Delivery"], [Store, "Tienda online"], [QrCode, "Carta QR"],
+// ── Intro: una red donde todo se conecta. El local al centro (su logo y nombre); cada módulo se une al local,
+// a sus vecinos y a otros del otro lado; por las líneas viajan pulsos y el módulo brilla cuando le llega uno.
+const RED: [React.ComponentType<{ className?: string }>, string][] = [
+  [Monitor, "Punto de venta"], [ChefHat, "Cocina"], [Package, "Inventario"], [BarChart3, "Reportes"], [Megaphone, "Marketing"],
+  [Heart, "Loyalty"], [MessageCircle, "WhatsApp"], [Bike, "Delivery"], [Store, "Tienda online"], [QrCode, "Carta QR"],
 ];
-const pos = (i: number, n: number, rx: number, ry: number) => { const a = -Math.PI / 2 + (i / n) * Math.PI * 2; return [CX + Math.cos(a) * rx, CY + Math.sin(a) * ry]; };
-function Ecosistema() {
-  const ns = MODS.map((m, i) => { const [x, y] = pos(i, MODS.length, 205, 112); return { m, x, y, i }; });
+const iniciales = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "QC";
+function Red({ movil, logo, nombre }: { movil: boolean; logo: string | null; nombre: string }) {
+  const W = 480, H = movil ? 400 : 412, CX = 240, CY = movil ? 138 : 148;
+  const rx = movil ? 158 : 190, ry = movil ? 92 : 98;
+  const pts = RED.map((_, i) => { const a = (i / RED.length) * Math.PI * 2 - Math.PI / 2; return [CX + Math.cos(a) * rx, CY + Math.sin(a) * ry]; });
+  const n = pts.length;
+  const aristas: [number, number, boolean][] = [];
+  for (let i = 0; i < n; i++) { aristas.push([i, (i + 1) % n, true], [i, (i + 2) % n, false]); if (i % 2 === 0) aristas.push([i, (i + 4) % n, false]); }
   return (
-    <div className="qt-eco" aria-hidden="true">
-      <svg viewBox={`0 0 ${W} ${H}`}>
-        <defs><radialGradient id="qtg"><stop offset="0" stopColor="#FEAC01" stopOpacity=".55" /><stop offset="1" stopColor="#FEAC01" stopOpacity="0" /></radialGradient></defs>
-        <circle cx={CX} cy={CY} r="120" fill="url(#qtg)" className="qt-glow" />
-        {ns.map(({ x, y, i }) => {
-          const j = ns[(i + 3) % ns.length];
-          return <g key={i}>
-            <path d={`M${CX} ${CY} L${x} ${y}`} className="qt-ln" style={{ animationDelay: `${.25 + i * .07}s` }} />
-            <path d={`M${x} ${y} Q${CX} ${CY} ${j.x} ${j.y}`} className="qt-ln2" style={{ animationDelay: `${.9 + i * .05}s` }} />
-            <circle r="2.6" className="qt-dot"><animateMotion dur={`${2.4 + (i % 4) * .5}s`} begin={`${1 + i * .2}s`} repeatCount="indefinite" path={i % 2 ? `M${x} ${y} L${CX} ${CY}` : `M${CX} ${CY} L${x} ${y}`} /></circle>
+    <div className="qt-red" style={{ height: H }} aria-hidden="true">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+        <defs><linearGradient id="qtgr"><stop offset="0" stopColor="#FEAC01" stopOpacity=".1" /><stop offset="1" stopColor="#FFD27A" /></linearGradient></defs>
+        {aristas.map(([a, b, r], k) => {
+          const [x1, y1] = pts[a], [x2, y2] = pts[b];
+          const mx = (x1 + x2) / 2 + (CX - (x1 + x2) / 2) * .18, my = (y1 + y2) / 2 + (CY - (y1 + y2) / 2) * .18;
+          const d = `M${x1} ${y1}Q${mx} ${my} ${x2} ${y2}`;
+          return <g key={k}>
+            <path d={d} className={`qt-nn${r ? " r" : ""}`} />
+            {k % 2 === 0 && <circle r="2.2" className="qt-pz"><animateMotion dur={`${2.6 + (k % 5) * .55}s`} begin={`${(k * .37) % 3}s`} repeatCount="indefinite" path={k % 4 ? d : `M${x2} ${y2}Q${mx} ${my} ${x1} ${y1}`} /></circle>}
           </g>;
         })}
+        {pts.map(([x, y], i) => <g key={i}>
+          <path d={`M${CX} ${CY}L${x} ${y}`} className="qt-nc" />
+          <circle r="2.8" className="qt-dot"><animateMotion dur={`${2 + (i % 3) * .6}s`} begin={`${i * .25}s`} repeatCount="indefinite" path={i % 2 ? `M${x} ${y}L${CX} ${CY}` : `M${CX} ${CY}L${x} ${y}`} /></circle>
+        </g>)}
       </svg>
-      {ns.map(({ m: [I, l], x, y, i }) => (
-        <span key={l} className={`qt-nd${i === 0 ? " pri" : ""}`} style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, animationDelay: `${.15 + i * .07}s` }}><i><I /></i><b>{l}</b></span>
-      ))}
-      <span className="qt-ctr" style={{ left: "50%", top: "50%" }}><i><Store /></i><b>Tu restaurante</b></span>
+      {pts.map(([x, y], i) => { const [I, t] = RED[i]; return (
+        <span key={t} className={`qt-md${i === 0 ? " on" : ""}`} style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` }}>
+          <i style={{ animationDelay: `${i * .37}s` }}><I /></i><b>{t}</b>
+        </span>
+      ); })}
+      <span className="qt-lc" style={{ top: `${(CY / H) * 100}%` }}>
+        <i>{logo ? <img src={logo} alt="" /> : <em>{iniciales(nombre)}</em>}</i><b>{nombre}</b>
+      </span>
     </div>
   );
 }
@@ -391,6 +418,43 @@ const CSS = `
 @keyframes qtWave{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(3.4)}}
 @keyframes qtSpk{0%{opacity:0;transform:rotate(var(--a)) translateY(-46px)}25%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(-150px)}}
 @keyframes qtCore{from{transform:scale(0)}to{transform:scale(1)}}
+/* Bienvenida «Renovamos tu panel» */
+.qt-card.big.intro{padding:0;background:#fff;color:var(--ink);width:min(500px,calc(100vw - 24px));text-align:left;border-radius:26px}
+.qt-art{position:relative;background:linear-gradient(165deg,#2A2118 0%,#4A3516 55%,#8A5A00 100%);overflow:hidden}
+.qt-card.intro .qt-fx{z-index:6;background:rgba(255,255,255,.14);color:#fff;border-radius:50%;width:34px;height:34px;top:12px;right:12px}
+.qt-red{position:relative;width:100%}
+.qt-red>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.qt-nn{stroke:#FEAC01;stroke-width:.9;fill:none;opacity:.32}.qt-nn.r{opacity:.5;stroke-width:1.1}
+.qt-nc{stroke:url(#qtgr);stroke-width:1.3;fill:none;opacity:.75}
+.qt-pz{fill:#FFE3A3;filter:drop-shadow(0 0 4px #FEAC01)}
+.qt-red .qt-dot{fill:#FFD27A;filter:drop-shadow(0 0 4px #FEAC01)}
+.qt-md{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;z-index:2}
+.qt-md i{position:relative;width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.1);backdrop-filter:blur(4px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);display:grid;place-items:center;color:#FFE3A3;animation:qtFl 3.4s ease-in-out infinite}
+.qt-md i::after{content:"";position:absolute;inset:-3px;border-radius:14px;animation:qtHit 3.6s ease-out infinite;animation-delay:inherit}
+.qt-md.on i{background:#FEAC01;color:#fff;box-shadow:0 0 22px rgba(254,172,1,.7)}
+.qt-md i svg{width:18px;height:18px}
+.qt-md b{font-size:10px;font-weight:600;color:#E9DFCF;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+@keyframes qtFl{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes qtHit{0%,70%{box-shadow:0 0 0 0 rgba(254,172,1,0)}78%{box-shadow:0 0 0 2px rgba(254,172,1,.8),0 0 18px rgba(254,172,1,.7)}100%{box-shadow:0 0 0 8px rgba(254,172,1,0)}}
+.qt-lc{position:absolute;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:7px;z-index:3}
+.qt-lc i{width:80px;height:80px;border-radius:50%;background:#fff;padding:4px;box-shadow:0 0 0 3px #FEAC01,0 0 0 12px rgba(254,172,1,.18),0 0 60px rgba(254,172,1,.75);display:block}
+.qt-lc img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.qt-lc em{width:100%;height:100%;border-radius:50%;background:linear-gradient(145deg,#FFC94D,#FEAC01);display:grid;place-items:center;color:#fff;font-style:normal;font-weight:800;font-size:22px}
+.qt-lc b{font-size:12.5px;font-weight:700;color:#fff;background:rgba(0,0,0,.35);padding:3px 10px;border-radius:99px;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.qt-tt{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:34px 24px 20px;background:linear-gradient(180deg,transparent,rgba(30,22,12,.85));color:#fff}
+.qt-ey{display:inline-flex;align-items:center;gap:7px;margin-bottom:9px;padding:3px 12px 3px 3px;border-radius:99px;background:rgba(254,172,1,.16);box-shadow:inset 0 0 0 1px rgba(254,172,1,.55),0 0 20px rgba(254,172,1,.22);backdrop-filter:blur(6px);font-size:14px;font-weight:800;color:#FFD27A;letter-spacing:-.01em}
+.qt-ey i{width:22px;height:22px;border-radius:50%;background:#fff;display:grid;place-items:center}.qt-ey img{width:16px;height:16px;border-radius:50%}
+.qt-tt b{display:block;font-size:25px;font-weight:800;letter-spacing:-.03em;line-height:1.12}
+.qt-ib{padding:18px 24px 22px}
+.qt-pts{list-style:none;margin:0 0 18px;padding:0;display:flex;flex-direction:column;gap:11px}
+.qt-pts li{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--ink2);line-height:1.35}.qt-pts li b{display:block;color:var(--ink);font-size:14.5px}
+.qt-pts li>span{width:36px;height:36px;border-radius:11px;background:#FFF1D1;color:#C98500;display:grid;place-items:center;flex:none}.qt-pts svg{width:18px;height:18px}
+.qt-card.big.intro .qt-b{display:flex;gap:10px;margin:0}
+.qt-card.big.intro .qt-b .q-btn{flex:1;justify-content:center;padding:13px 12px;font-size:15px;border-radius:14px;white-space:nowrap}
+.qt-card.big.intro .q-ghost{background:#fff!important;box-shadow:inset 0 0 0 1px var(--pline);color:var(--ink2)!important}
+.qt-card.big.intro .q-pri{box-shadow:0 8px 20px -8px rgba(254,172,1,.8)}
+@media(max-width:600px){.qt-md i{width:32px;height:32px;border-radius:10px}.qt-md i svg{width:15px;height:15px}.qt-md b{font-size:8.5px}.qt-lc i{width:64px;height:64px}.qt-lc em{font-size:18px}.qt-tt b{font-size:22px}.qt-ib{padding:16px 18px 20px}}
+@media(max-width:370px){.qt-card.big.intro .qt-b .q-btn{font-size:14px;padding:12px 8px}}
 @media(max-width:560px){.qt-nd b{display:none}.qt-nd i{width:30px;height:30px;border-radius:9px}.qt-nd i svg{width:15px;height:15px}.qt-ctr i{width:58px;height:58px}.qt-card.big h3{font-size:20px}.qt-fin{height:250px}.qt-orb{scale:.8}}
 @media(prefers-reduced-motion:reduce){.qt-spot,.qt-card{transition:opacity .15s}.qt-card.big *{animation-duration:.01s!important;animation-iteration-count:1!important}}
 `;
