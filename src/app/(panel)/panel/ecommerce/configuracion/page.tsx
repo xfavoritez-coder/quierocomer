@@ -38,15 +38,26 @@ export default function EcommerceConfiguracionPage() {
   const [allMethods, setAllMethods] = useState<string[]>(["webpay", "efectivo", "transferencia", "tarjeta"]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  type TabId = "tienda" | "horario" | "pagos" | "pedidos" | "avisos" | "web" | "tiempos" | "encuesta";
+  type TabId = "tienda" | "horario" | "pagos" | "pedidos" | "avisos" | "web" | "tiempos" | "encuesta" | "diseno";
   const TABS_OK: TabId[] = ["tienda", "horario", "pagos", "pedidos", "avisos", "web", "tiempos", "encuesta"];
+  // Diseño nuevo (dic 2026): 4 pestañas (Tienda, Diseño, Pedidos, Web) + Delivery y Acompañamientos. Horario, pagos,
+  // avisos y encuesta viven en su propio lugar (Configuración › Horarios / Métodos de pago / Notificaciones y
+  // Tienda online › Encuesta); la marca y quién prepara, en Configuración › Sucursales y marcas.
+  // Las direcciones viejas (?tab=…) llevan a su nuevo lugar.
+  const V2_IR: Partial<Record<string, string>> = { horario: "/panel/configuracion/horarios", pagos: "/panel/configuracion/pagos", avisos: "/panel/notificaciones", encuesta: "/panel/ecommerce/encuesta" };
+  const V2_TAB: Partial<Record<string, TabId>> = { tienda: "tienda", tiempos: "tienda", diseno: "diseno", pedidos: "pedidos", web: "web" };
   const ui = useUiVersion();
   const [tab, setTabSt] = useState<TabId>("tienda");
   // Cada pestaña con su dirección (?tab=). «Encuesta de satisfacción» solo existe en el diseño nuevo.
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab") as TabId | null;
-    if (t === "horario" && ui === "v2") { window.location.replace("/panel/configuracion/horarios"); return; }
-    if (t && TABS_OK.includes(t) && (t !== "encuesta" || ui === "v2")) setTabSt(t);
+    if (ui === "v2") {
+      if (t && V2_IR[t]) { window.location.replace(V2_IR[t]!); return; }
+      const n = t ? V2_TAB[t] : undefined;
+      if (n) { setTabSt(n); if (n !== t) setTab(n); }
+      return;
+    }
+    if (t && TABS_OK.includes(t) && t !== "encuesta") setTabSt(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ui]);
   const setTab = (t: TabId) => {
@@ -55,6 +66,8 @@ export default function EcommerceConfiguracionPage() {
     if (t === "tienda") u.searchParams.delete("tab"); else u.searchParams.set("tab", t);
     window.history.replaceState(null, "", u);
   };
+  /** ¿Se ve esta sección? `v1`: su pestaña en el diseño anterior (igual que siempre); `v2`: en el nuevo (null = vive en otro lugar). */
+  const en = (v1: TabId, v2: TabId | null) => (ui === "v2" ? v2 !== null && tab === v2 : tab === v1);
   const surveyGuardada = useCallback((survey: EcommerceStoreConfig["survey"]) => setCfg((c) => ({ ...c, survey })), []);
   const [pushState, setPushState] = useState<"unknown" | "unsupported" | "denied" | "inactive" | "active">("unknown");
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -192,15 +205,20 @@ export default function EcommerceConfiguracionPage() {
       {/* Tabs */}
       {!loading && (
         <div className="qcfg-tabs">
+          {ui === "v2" ? (<>
           <TabChip active={tab === "tienda"} onClick={() => setTab("tienda")} icon={Store} label="Tienda" />
-          {/* Diseño nuevo: el horario vive solo en Configuración › Horarios (un solo lugar para todos los canales). */}
-          {ui === "v2" ? <TabLink href="/panel/configuracion/horarios" icon={Clock} label="Horario" /> : <TabChip active={tab === "horario"} onClick={() => setTab("horario")} icon={Clock} label="Horario" />}
+          <TabChip active={tab === "diseno"} onClick={() => setTab("diseno")} icon={Palette} label="Diseño" />
+          <TabChip active={tab === "pedidos"} onClick={() => setTab("pedidos")} icon={ConciergeBell} label="Pedidos" />
+          <TabChip active={tab === "web"} onClick={() => setTab("web")} icon={Globe} label="Web" />
+          </>) : (<>
+          <TabChip active={tab === "tienda"} onClick={() => setTab("tienda")} icon={Store} label="Tienda" />
+          <TabChip active={tab === "horario"} onClick={() => setTab("horario")} icon={Clock} label="Horario" />
           <TabChip active={tab === "tiempos"} onClick={() => setTab("tiempos")} icon={Truck} label="Tiempos" />
           <TabChip active={tab === "pagos"} onClick={() => setTab("pagos")} icon={CreditCard} label="Pagos" />
           <TabChip active={tab === "pedidos"} onClick={() => setTab("pedidos")} icon={ConciergeBell} label="Pedidos" />
           <TabChip active={tab === "avisos"} onClick={() => setTab("avisos")} icon={Bell} label="Avisos" />
           <TabChip active={tab === "web"} onClick={() => setTab("web")} icon={Globe} label="Web y marca" />
-          {ui === "v2" && <TabChip active={tab === "encuesta"} onClick={() => setTab("encuesta")} icon={Star} label="Encuesta" />}
+          </>)}
           <TabLink href="/panel/ecommerce/delivery" icon={Truck} label="Delivery" />
           <TabLink href="/panel/ecommerce/acompanamientos" icon={UtensilsCrossed} label="Acompañamientos" />
         </div>
@@ -211,7 +229,7 @@ export default function EcommerceConfiguracionPage() {
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 16 }}>
           {/* Tipos de entrega */}
-          {tab === "tienda" && (
+          {en("tienda", "tienda") && (
           <section style={card}>
             <SectionTitle icon={Store} title="Tipos de entrega" sub="Elige qué formas de recibir el pedido aceptas en tu tienda online." />
             <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
@@ -250,7 +268,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Dominio propio */}
-          {tab === "web" && (
+          {en("web", "web") && (
           <section style={card}>
             <SectionTitle icon={Globe} title="Dominio propio" sub="Conecta tu propio dominio para que tu tienda se vea en él con URLs limpias (ej: haruna.cl/checkout)." />
             <div style={{ marginTop: 12 }}>
@@ -269,7 +287,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Marca multisucursal */}
-          {tab === "web" && (
+          {en("web", null) && (
           <section style={card}>
             <SectionTitle icon={Store} title="Marca multisucursal" sub="Si tienes varias sucursales, usa el MISMO identificador de marca en todas. Tus clientes entran a una página de marca y se les asigna la sucursal más cercana." />
             <div style={{ marginTop: 12, display: "grid", gap: 12 }}>
@@ -316,7 +334,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Punto de venta que prepara los pedidos (ruteo por marca) */}
-          {tab === "web" && ownerRestaurants.length > 1 && (
+          {en("web", null) && ownerRestaurants.length > 1 && (
           <section style={card}>
             <SectionTitle icon={Store} title="Punto de venta que prepara los pedidos" sub="Elige en qué local se cocinan y despachan los pedidos de ecommerce de esta marca. Si eliges otro local, sus pedidos aparecerán en el POS de ese local con un distintivo de esta marca. No afecta las mesas." />
             <div style={{ marginTop: 12 }}>
@@ -335,7 +353,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Google Tag Manager */}
-          {tab === "web" && (
+          {en("web", "web") && (
           <section style={card}>
             <SectionTitle icon={BarChart3} title="Google Tag Manager" sub="Mide el tráfico de tu tienda online. Pega el ID de tu contenedor (formato GTM-XXXXXX)." />
             <div style={{ marginTop: 12 }}>
@@ -354,7 +372,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Meta Pixel */}
-          {tab === "web" && (
+          {en("web", "web") && (
           <section style={card}>
             <SectionTitle icon={BarChart3} title="Meta Pixel" sub="Conecta tu tienda con Facebook/Instagram Ads. Pega el ID de tu Pixel (solo números, ej: 1234567890123)." />
             <div style={{ display: "grid", gap: 14, marginTop: 12 }}>
@@ -379,7 +397,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Colores de marca */}
-          {tab === "tienda" && (
+          {en("tienda", "diseno") && (
           <section style={card}>
             <SectionTitle icon={Palette} title="Colores de marca" sub="Se aplican en tu tienda online (botones, precios, header y categorías)." />
             <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
@@ -403,7 +421,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Tema de la tienda */}
-          {tab === "tienda" && (
+          {en("tienda", "diseno") && (
           <section style={card}>
             <SectionTitle icon={Palette} title="Tema de la tienda" sub="El diseño con el que se ve tu tienda online." />
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginTop: 12 }}>
@@ -436,7 +454,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Notificaciones de pedidos */}
-          {tab === "avisos" && (
+          {en("avisos", null) && (
           <section style={card}>
             <SectionTitle icon={Bell} title="Notificaciones de pedidos" sub="Recibe un aviso en este dispositivo cuando llegue un pedido nuevo." />
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 12 }}>
@@ -458,7 +476,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Aviso de pedidos por correo */}
-          {tab === "avisos" && (
+          {en("avisos", null) && (
           <section style={card}>
             <SectionTitle icon={Mail} title="Aviso de pedidos por correo" sub="Te enviamos un correo con los datos de cada pedido nuevo (cliente, monto, medio de pago, entrega)." />
             <div style={{ marginTop: 12 }}>
@@ -475,7 +493,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Logo de la tienda */}
-          {tab === "web" && (
+          {en("web", "diseno") && (
           <section style={card}>
             <SectionTitle icon={ImageIcon} title="Logo de la tienda" sub="Logo que se muestra en tu tienda online. Si no subes uno, se usa el logo del local (el de Configuración general). Ideal: imagen cuadrada con fondo transparente (PNG)." />
             <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 12 }}>
@@ -505,7 +523,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* SEO en Google */}
-          {tab === "web" && (
+          {en("web", "web") && (
           <section style={card}>
             <SectionTitle icon={Search} title="SEO en Google" sub="Lo que aparece en los resultados de búsqueda (título, descripción y favicon del sitio)." />
             <div style={{ display: "grid", gap: 14, marginTop: 12 }}>
@@ -552,7 +570,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Favicon */}
-          {tab === "web" && (
+          {en("web", "diseno") && (
           <section style={card}>
             <SectionTitle icon={ImageIcon} title="Favicon" sub="El ícono que se ve en la pestaña del navegador, en tu tienda y en la web de seguimiento del pedido. Si no subes uno, se usa tu logo. Ideal: imagen cuadrada (PNG)." />
             <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 12 }}>
@@ -581,7 +599,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Banner de la tienda (tema base) */}
-          {tab === "web" && (
+          {en("web", "diseno") && (
           <section style={card}>
             <SectionTitle icon={ImageIcon} title="Banner de la tienda" sub="Imagen grande (hero) que se muestra COMPLETA arriba en tu tienda con el tema Base (no se recorta). Ideal: imagen horizontal/panorámica, ancho ~2000px (JPG, PNG o WebP). Para que se vea nítida en escritorio, súbela lo más ancha posible." />
             <div style={{ marginTop: 12 }}>
@@ -613,7 +631,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Política de privacidad */}
-          {tab === "web" && (
+          {en("web", "web") && (
           <section style={card}>
             <SectionTitle icon={Globe} title="Política de privacidad" sub="Datos de contacto que aparecen en la página de privacidad de tu tienda (tudominio/privacidad). Si los dejas vacíos, se usan los del local." />
             <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
@@ -654,7 +672,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Tiempos de entrega estimados */}
-          {tab === "tiempos" && (
+          {en("tiempos", "tienda") && (
           <section style={card}>
             <SectionTitle icon={Truck} title="Tiempo de entrega estimado" sub="Lo que ve el cliente al pedir, en bloques de 5 minutos. Este dato lo lee Delifast." />
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 14 }}>
@@ -684,7 +702,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Menú del cliente */}
-          {tab === "tienda" && (
+          {en("tienda", "diseno") && (
           <section style={card}>
             <SectionTitle icon={Heart} title="Menú del cliente" sub="Opciones que ve el cliente en el menú de la tienda." />
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
@@ -712,7 +730,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Métodos de pago */}
-          {tab === "pagos" && (
+          {en("pagos", null) && (
           <section style={card}>
             <SectionTitle icon={CreditCard} title="Métodos de pago" sub="Elige qué medios de pago ve el cliente en el checkout." />
             <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
@@ -735,7 +753,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Notas */}
-          {tab === "pedidos" && (
+          {en("pedidos", "pedidos") && (
           <section style={card}>
             <SectionTitle icon={CalendarClock} title="Pedidos programados" sub="Permite que el cliente pida con anticipación (incluso con el local cerrado). El pedido se envía a la cocina automáticamente a la hora justa, según tu tiempo de entrega estimado." />
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
@@ -757,7 +775,7 @@ export default function EcommerceConfiguracionPage() {
           </section>
           )}
 
-          {tab === "pedidos" && (
+          {en("pedidos", "pedidos") && (
           <section style={card}>
             <SectionTitle icon={Clock} title="Anular pedidos fuera de horario" sub="Si un pago con Webpay se confirma cuando el local ya está cerrado (según tu horario), el pedido se anula automáticamente y se le reembolsa el total al cliente a su tarjeta. El cliente recibe un correo avisando, y el pedido solo aparece en el historial del POS marcado como anulado y reembolsado." />
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
@@ -770,7 +788,7 @@ export default function EcommerceConfiguracionPage() {
           </section>
           )}
 
-          {tab === "pedidos" && (
+          {en("pedidos", "pedidos") && (
           <section style={card}>
             <SectionTitle icon={StickyNote} title="Notas del cliente" sub="Campo opcional en el checkout para instrucciones (ej: sin cebolla)." />
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
@@ -781,7 +799,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Seguimiento del pedido — auto avanzar a Preparando */}
-          {tab === "pedidos" && (
+          {en("pedidos", "pedidos") && (
           <section style={card}>
             <SectionTitle icon={Clock} title="Seguimiento del pedido" sub="Lo que ve el cliente en el enlace de seguimiento de su pedido." />
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
@@ -809,7 +827,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Envío al POS (Toteat) — reintento automático */}
-          {tab === "pedidos" && (
+          {en("pedidos", "pedidos") && (
           <section style={card}>
             <SectionTitle icon={Package} title="Envío al POS (Toteat)" sub="Qué hacer cuando un pedido del ecommerce no logra enviarse a Toteat (p. ej. la caja está cerrada en ese momento)." />
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
@@ -823,7 +841,7 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {/* Candado anti-doble-pedido */}
-          {tab === "pedidos" && (
+          {en("pedidos", "pedidos") && (
           <section style={card}>
             <SectionTitle icon={ShieldCheck} title="Candado anti-doble-pedido" sub="Evita que un cliente pague el mismo pedido dos veces por error. Si vuelve a enviar un carrito idéntico a los pocos minutos, le avisamos y debe confirmar antes de pagar de nuevo." />
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
@@ -849,6 +867,25 @@ export default function EcommerceConfiguracionPage() {
           )}
 
           {tab === "encuesta" && <EncuestaSatisfaccion embebido onSaved={surveyGuardada} />}
+
+          {/* Diseño nuevo: lo que antes eran pestañas aquí y ahora vive en su propio lugar. */}
+          {ui === "v2" && tab === "tienda" && (
+            <div className="qcfg-at">
+              <Atajo href="/panel/configuracion/horarios" icon={Clock} t="Horario de la tienda" s="Igual al local, propio o siempre abierta. Se configura en Configuración › Horarios." />
+              <Atajo href="/panel/configuracion/pagos" icon={CreditCard} t="Métodos de pago" s={`Qué medios de pago ve el cliente (${cfg.paymentMethods.length} activos). En Configuración › Métodos de pago.`} />
+            </div>
+          )}
+          {ui === "v2" && tab === "pedidos" && (
+            <div className="qcfg-at">
+              <Atajo href="/panel/notificaciones" icon={Bell} t="Avisos de pedidos nuevos" s="En este dispositivo y por correo. En Configuración › Notificaciones." />
+              <Atajo href="/panel/ecommerce/encuesta" icon={Star} t="Encuesta de satisfacción" s={cfg.survey?.enabled ? "Activada. Se configura en Tienda online › Encuesta." : "Apagada. Se activa en Tienda online › Encuesta."} />
+            </div>
+          )}
+          {ui === "v2" && tab === "web" && (
+            <div className="qcfg-at">
+              <Atajo href="/panel/configuracion/sucursales" icon={Store} t="Marca y sucursales" s="Nombre de la sucursal, link de la marca y quién prepara los pedidos. En Configuración › Sucursales y marcas." />
+            </div>
+          )}
 
           {tab !== "horario" && tab !== "encuesta" && (
           <div className="qcfg-save">
@@ -884,6 +921,13 @@ const CFG_CSS = `
 .qcfg section p{line-height:1.5}
 .qcfg input:not([type=color]):not([type=checkbox]):not([type=radio]):not([type=file]),.qcfg select,.qcfg textarea{border-radius:10px!important;font-size:14px!important;border:1px solid var(--pline)!important;background:#fff!important;transition:border-color .12s,box-shadow .12s}
 .qcfg input:not([type=color]):not([type=checkbox]):not([type=radio]):not([type=file]):focus,.qcfg select:focus,.qcfg textarea:focus{border-color:var(--amber)!important;box-shadow:0 0 0 4px var(--amber-tint2)!important;outline:none}
+.qcfg-at{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.qcfg-atr{display:flex;align-items:center;gap:12px;padding:14px 18px;text-decoration:none;color:var(--ink)}
+.qcfg-atr+.qcfg-atr{border-top:1px solid #F3F1EC}
+.qcfg-atr:hover{background:#FAF9F7}
+.qcfg-ati{width:34px;height:34px;border-radius:10px;background:#F5F4F1;display:grid;place-items:center;flex:none;color:#57534E}
+.qcfg-att{flex:1;min-width:0}.qcfg-att b{display:block;font-size:14px;font-weight:600}.qcfg-att small{display:block;font-size:12.5px;color:var(--ink3);margin-top:2px;line-height:1.4}
+.qcfg-atx{color:var(--mute);flex:none}
 .qcfg-save{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px -6px 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;box-shadow:0 -6px 20px rgba(23,22,15,.06)}
 .qcfg-save span{font-size:13px;color:var(--ink3)}
 .qcfg-save .q-btn{padding:11px 18px}
@@ -925,6 +969,17 @@ function urlBase64ToUint8Array(base64String: string) {
 
 function TabChip({ active, onClick, icon: Icon, label }: { active: boolean; onClick: () => void; icon: any; label: string }) {
   return <button type="button" onClick={onClick} className={`qcfg-tab${active ? " on" : ""}`}><Icon /> {label}</button>;
+}
+
+// Fila que lleva a la pantalla donde ahora vive algo (diseño nuevo).
+function Atajo({ href, icon: Icon, t, s }: { href: string; icon: any; t: string; s: string }) {
+  return (
+    <Link href={href} className="qcfg-atr">
+      <span className="qcfg-ati"><Icon size={17} /></span>
+      <span className="qcfg-att"><b>{t}</b><small>{s}</small></span>
+      <ArrowUpRight size={16} className="qcfg-atx" />
+    </Link>
+  );
 }
 
 // Pestaña que navega a una página propia (Delivery, Acompañamientos).
