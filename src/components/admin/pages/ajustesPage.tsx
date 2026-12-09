@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
-import { Settings, Moon, Sun, Bell, Layout, List, BookOpen, Rocket, LayoutGrid } from "lucide-react";
+import { Settings, Moon, Sun, Bell, Layout, List, BookOpen, Rocket, LayoutGrid, Lock } from "lucide-react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { toast } from "sonner";
@@ -125,7 +125,15 @@ export default function AjustesPage() {
   };
 
   const hasDesign = activePlan === "SILVER" || activePlan === "GOLD" || activePlan === "PREMIUM";
-  const showPlanModal = () => window.dispatchEvent(new CustomEvent("show-plan-modal", { detail: { initialTab: "SILVER" } }));
+  // Ya no hay planes Pro/Premium a la venta (dueño, dic 2026): los diseños y la campanita vienen con la Carta inteligente.
+  // «Activar» lleva a Mi suscripción con el modal de activar la Carta inteligente abierto (?agregar=mod:…).
+  const showPlanModal = () => { window.location.href = "/panel/suscripcion?agregar=mod:carta-inteligente"; };
+  const lockCarta = (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", background: "#FFF8E6", border: "1px solid #F5D9A8", borderRadius: 12, padding: "9px 10px 9px 12px", margin: "0 0 12px" }}>
+      <span style={{ fontFamily: FB, fontSize: "0.78rem", color: "#8A5A00", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}><Lock size={13} /> Viene con la Carta inteligente</span>
+      <button onClick={showPlanModal} style={{ fontFamily: F, fontSize: "0.78rem", fontWeight: 700, color: "#fff", background: "#FEAC01", border: "none", borderRadius: 9, padding: "7px 14px", cursor: "pointer", whiteSpace: "nowrap" }}>Activar</button>
+    </div>
+  );
 
   if (loading) return <SkeletonLoading type="form" />;
   if (!data || !rid) return <div style={{ padding: 40, textAlign: "center" }}><p style={{ color: "var(--adm-text2)", fontFamily: F }}>{t("select_restaurant")}</p></div>;
@@ -147,7 +155,7 @@ export default function AjustesPage() {
       <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: "20px", marginBottom: 16, boxShadow: "var(--adm-card-shadow, none)" }}>
         <h3 style={{ fontFamily: F, fontSize: "0.9rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 4px", display: "flex", alignItems: "center", gap: 7 }}><Layout size={16} color="var(--adm-text3)" /> {t("default_view")}</h3>
         <p style={{ fontFamily: FB, fontSize: "0.75rem", color: "var(--adm-text3)", margin: "0 0 14px" }}>{t("default_view_desc")}</p>
-        {!hasDesign && <button onClick={showPlanModal} style={{ fontFamily: FB, fontSize: "0.72rem", color: "#7c3aed", margin: "0 0 10px", fontWeight: 600, background: "none", border: "none", cursor: "pointer", padding: 0, textDecoration: "underline", textUnderlineOffset: 2 }}>Desbloquear Pro →</button>}
+        {!hasDesign && lockCarta}
         <div style={{ display: "flex", gap: 8, position: "relative" }}>
           {VIEW_OPTIONS.map(opt => {
             const active = (data.defaultView || "lista") === opt.value;
@@ -226,16 +234,17 @@ export default function AjustesPage() {
 {(() => {
         const hasWaiter = activePlan === "PREMIUM";
         return (
-          <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: "20px", marginBottom: 16, boxShadow: "var(--adm-card-shadow, none)", opacity: hasWaiter ? 1 : 0.5 }}>
+          <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: "20px", marginBottom: 16, boxShadow: "var(--adm-card-shadow, none)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-              <div>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <h3 style={{ fontFamily: F, fontSize: "0.9rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 4px", display: "flex", alignItems: "center", gap: 7 }}><Bell size={16} color="var(--adm-text3)" /> {t("waiter_bell")}</h3>
                 {!hasWaiter
-                  ? <button onClick={() => window.dispatchEvent(new CustomEvent("show-plan-modal", { detail: { initialTab: "PREMIUM" } }))} style={{ fontFamily: FB, fontSize: "0.72rem", color: "#9333ea", margin: 0, fontWeight: 600, background: "none", border: "none", cursor: "pointer", padding: 0, textDecoration: "underline", textUnderlineOffset: 2 }}>{t("available_premium")}</button>
+                  ? <p style={{ fontFamily: FB, fontSize: "0.75rem", color: "var(--adm-text3)", margin: "0 0 12px" }}>Tu cliente toca un botón en la carta y el garzón lo sabe al instante.</p>
                   : <p style={{ fontFamily: FB, fontSize: "0.75rem", color: "var(--adm-text3)", margin: 0 }}>
                       {data.waiterPanelActive ? t("waiter_active") : t("waiter_inactive")}
                     </p>
                 }
+                {!hasWaiter && <div style={{ margin: "0 0 -12px" }}>{lockCarta}</div>}
               </div>
               {hasWaiter && (
                 <Toggle

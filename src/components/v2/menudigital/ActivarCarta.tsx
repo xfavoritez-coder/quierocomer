@@ -15,7 +15,9 @@ import type { Feature } from "@/lib/plans";
 import type { Local } from "@/components/v2/modulos/catalogo";
 
 /** Funciones de la carta que trae la Carta inteligente (las demás siguen con el bloqueo de siempre). */
-export const FUNCIONES_CARTA: Partial<Record<Feature, { t: string; d: string; fila: string }>> = {
+/** «export_pdf» no es una función de los planes antiguos: la Carta inteligente la trae (dueño, dic 2026). */
+export type FuncionCarta = Feature | "export_pdf";
+export const FUNCIONES_CARTA: Partial<Record<FuncionCarta, { t: string; d: string; fila: string }>> = {
   announcements: { t: "Anuncios en tu carta", d: "Lo primero que ven tus clientes al abrir la carta: novedades, eventos y horarios.", fila: "anuncios" },
   promotions: { t: "Ofertas en tu carta", d: "Crea ofertas por tiempo limitado que se ven destacadas en tu carta.", fila: "anuncios" },
   waiter: { t: "Llamar al garzón", d: "Tu cliente toca un botón en la carta y el garzón lo sabe al instante.", fila: "garzon" },
@@ -23,6 +25,7 @@ export const FUNCIONES_CARTA: Partial<Record<Feature, { t: string; d: string; fi
   stats_basic: { t: "Estadísticas de tu carta", d: "Qué platos miran, cuáles ignoran y a qué hora llega más gente.", fila: "stats" },
   stats_advanced: { t: "Estadísticas de tu carta", d: "Cada visita y cada plato visto, por horario y dispositivo.", fila: "stats" },
   suggestions: { t: "Sugerencias en tu carta", d: "Sugiere acompañamientos y bebidas para subir el ticket de cada mesa.", fila: "anuncios" },
+  export_pdf: { t: "Tu carta en PDF", d: "Descárgala lista para imprimir, con tus platos, precios y fotos, en el diseño que elijas.", fila: "pdf" },
   multi_menu: { t: "Multi-carta", d: "Un solo QR con varias cartas: almuerzo, noche, bar o cada concepto de tu local.", fila: "disenos" },
 };
 
@@ -34,9 +37,10 @@ const FILAS: { k: string; t: string; gratis: string | boolean; intel: string | b
   { k: "idiomas", t: "Multilenguaje (inglés y portugués)", gratis: false, intel: true },
   { k: "garzon", t: "Llamar al garzón", gratis: false, intel: true },
   { k: "stats", t: "Valoraciones y estadísticas", gratis: false, intel: true },
+  { k: "pdf", t: "Carta en PDF para imprimir", gratis: false, intel: true },
 ];
 
-export default function ActivarCarta({ feature }: { feature: Feature }) {
+export default function ActivarCarta({ feature }: { feature: FuncionCarta }) {
   const session = useSessionContext();
   const rid = session?.selectedRestaurantId || null;
   const local = session?.restaurants.find((r) => r.id === rid) as (Local & { menuSections?: string[] | null }) | undefined;

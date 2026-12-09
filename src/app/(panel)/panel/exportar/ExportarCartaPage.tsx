@@ -5,6 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import SkeletonLoading from "@/components/admin/SkeletonLoading";
 import ExportarCarta from "@/components/exportar/ExportarCarta";
+import ActivarCarta from "@/components/v2/menudigital/ActivarCarta";
+import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { usePanelLang } from "@/lib/i18n/panel";
 
 interface Restaurant {
@@ -51,6 +53,10 @@ const F = "var(--font-display)";
 export default function ExportarCartaPage() {
   const { t } = usePanelLang();
   const { selectedRestaurantId, setSelectedRestaurant, loading: sessionLoading } = useAdminSession();
+  // Exportar PDF viene con la Carta inteligente (dueño, dic 2026). El panel ve PREMIUM a quien la tiene (planDelPanel);
+  // los planes pagados antiguos (Silver/Gold) la siguen teniendo. Con plan gratis se muestra «Activar Carta inteligente».
+  const { activePlan } = usePanelSession();
+  const conCarta = ["SILVER", "GOLD", "PREMIUM"].includes(String(activePlan).toUpperCase());
   const searchParams = useSearchParams();
   const ridFromUrl = searchParams.get("rid");
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
@@ -88,7 +94,9 @@ export default function ExportarCartaPage() {
       .finally(() => setLoading(false));
   }, [restaurantId]);
 
-  if (sessionLoading || loading) return <SkeletonLoading type="form" />;
+  if (sessionLoading) return <SkeletonLoading type="form" />;
+  if (!conCarta) return <ActivarCarta feature="export_pdf" />;
+  if (loading) return <SkeletonLoading type="form" />;
   if (error || !restaurant)
     return (
       <div style={{ padding: 40, textAlign: "center" }}>
