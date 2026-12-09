@@ -1449,12 +1449,6 @@ function TabSesiones({ rid, from, to }: { rid: string; from: string; to: string 
                   {s.genioData?.birthdaySaved && <span style={{ fontSize: "0.65rem", padding: "1px 6px", borderRadius: 4, background: "rgba(167,139,250,0.15)", color: "#a78bfa", fontWeight: 600 }}>🎂 Guardó cumple</span>}
                   {!s.genioData?.birthdaySaved && s.genioData?.birthdayDismissed && <span title="Vio el modal de cumple pero lo cerró sin guardar" style={{ fontSize: "0.65rem", padding: "1px 6px", borderRadius: 4, background: "rgba(155,155,155,0.15)", color: "var(--adm-text2)" }}>🎂✕ Cerró cumple</span>}
                   {!s.genioData?.birthdaySaved && !s.genioData?.birthdayDismissed && s.genioData?.birthdayModalAutoShown && <span title="Se le mostró el modal automático de cumple" style={{ fontSize: "0.65rem", padding: "1px 6px", borderRadius: 4, background: "rgba(167,139,250,0.10)", color: "#a78bfa" }}>🎂 Modal mostrado</span>}
-                  {/* Genio */}
-                  {s.genioData?.timesUsed > 0 && (
-                    <span title={s.genioData.completed ? "Completó el Genio" : `Abrió el Genio (llegó hasta: ${s.genioData.lastStep || "inicio"})`} style={{ fontSize: "0.65rem", padding: "1px 6px", borderRadius: 4, background: s.genioData.completed ? "rgba(74,222,128,0.15)" : "rgba(244,166,35,0.15)", color: s.genioData.completed ? "#16a34a" : "#F4A623" }}>
-                      🧞 {s.genioData.completed ? "Genio completado" : "Abrió Genio"}
-                    </span>
-                  )}
                   {/* Garzón */}
                   {s.waiterCalls?.length > 0 && <span style={{ fontSize: "0.65rem", padding: "1px 6px", borderRadius: 4, background: "rgba(127,191,220,0.15)", color: "#7fbfdc" }}>🔔 Garzón</span>}
                   {/* Sesion sospechosa */}

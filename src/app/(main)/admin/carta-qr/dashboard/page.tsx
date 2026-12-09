@@ -8,7 +8,6 @@ const GOLD = "#F4A623";
 const GREEN = "#16a34a";
 const BLUE = "#7fbfdc";
 const RED = "#ef4444";
-const PURPLE = "#a78bfa";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short" });
@@ -103,12 +102,10 @@ export default function CartaQRDashboardPage() {
             <StatCard value={`${verifiedPct}%`} label="Verificados" color={GREEN} sub={`${data.users.verified} cuentas`} />
             <StatCard value={data.events.menuViews.toLocaleString("es-CL")} label="Visitas al menú" color={GOLD} />
             <StatCard value={data.events.dishViews.toLocaleString("es-CL")} label="Vistas de platos" color={BLUE} />
-            <StatCard value={data.events.genioSessions.toLocaleString("es-CL")} label="Sesiones Genio" color={PURPLE} />
           </div>
 
           {/* Engagement stats */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 20 }}>
-            <StatCard value={data.events.genioRecommendations.toLocaleString("es-CL")} label="Recomendaciones Genio" color={PURPLE} />
             <StatCard value={data.events.promoViews.toLocaleString("es-CL")} label="Vistas de promos" color={GOLD} />
             <StatCard value={data.events.reviews.toLocaleString("es-CL")} label="Reseñas enviadas" color={GREEN} />
           </div>

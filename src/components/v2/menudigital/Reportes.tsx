@@ -30,7 +30,7 @@ const TABS: [string, string, string][] = [
   ["visitas", "Visitas", "Cada visita al menú, una por una: qué miró, cuánto rato y si llamó al garzón."],
   ["visitantes", "Visitantes", "Quiénes te visitan: cuándo llegan, si vuelven y qué comen."],
   ["busquedas", "Búsquedas", "Qué buscan en tu menú y qué no encuentran."],
-  // «Genio» se quitó de las pestañas (dueño, dic 2026). GenioTab queda por si vuelve.
+  // El Genio ya no se usa (dueño, dic 2026): se quitó la pestaña, el dato «Usaron el Genio» y la columna de Visitas.
   ["garzon", "Llamadas al garzón", "Cuántas veces llaman al garzón, desde qué mesa y cuánto se demoran en ir."],
 ];
 
@@ -41,9 +41,6 @@ const msTxt = (ms: number | null | undefined) => (ms == null ? "—" : segTxt(Ma
 /** "YYYY-MM-DD HH:MM:SS" (hora de Chile) → «Lun 3 · 14:05». */
 const cuando = (t: string | null | undefined, conDia = true) => (t ? `${conDia ? diaSem(t.slice(0, 10)) + " · " : ""}${t.slice(11, 16)}` : "—");
 const DIETA: Record<string, string> = { OMNIVORE: "Come de todo", CARNIVORE: "Come de todo", VEGETARIAN: "Vegetariano", VEGAN: "Vegano", PESCETARIAN: "Pescetariano" };
-const dieta = (k: string) => DIETA[k.toUpperCase()] || k.charAt(0).toUpperCase() + k.slice(1);
-const RESTR: Record<string, string> = { _spicy: "Sin picante", spicy: "Sin picante", soja: "Sin soya", soya: "Sin soya" };
-const restr = (k: string) => RESTR[k.toLowerCase()] || (/^sin /i.test(k) ? k : `Sin ${k.toLowerCase()}`);
 const IDIOMA: Record<string, string> = { es: "Español", en: "Inglés", pt: "Portugués", fr: "Francés", de: "Alemán", it: "Italiano", zh: "Chino" };
 const DISPOSITIVO: Record<string, string> = { mobile: "Celular", tablet: "Tablet", desktop: "Computador", unknown: "Otro" };
 
@@ -76,11 +73,6 @@ type VisitantesR = {
   llegada: { qrScans: number; direct: number; devices: { name: string; count: number }[] };
   dietas: { diets: { key: string; label: string; count: number }[]; totalDietGuests: number; restrictions: { name: string; label: string; count: number }[] };
   idiomas: { code: string; count: number }[];
-};
-type GenioM = { avgDishesViewed: number; avgDurationMs: number; conversionRate: number; returnRate: number; sessionCount: number };
-type GenioR = {
-  withGenio: GenioM; withoutGenio: GenioM; funnel: { starts: number; dietMarked: number; completed: number; completionRate: number; dietRate: number };
-  dietDistribution: { type: string; count: number }[]; restrictionsList: { name: string; count: number }[]; recomendaciones: { mostradas: number; tocadas: number }; favoritos: number;
 };
 type BusqR = { total: number; sinResultado: number; distintas: number; filas: { query: string; veces: number; sinResultado: number; personas: number; ultima: string | null }[] };
 type GarzonR = {
@@ -166,7 +158,6 @@ export default function MenuDigitalReportes() {
         : pestana === "visitas" ? <VisitasTab c={ctx} />
         : pestana === "visitantes" ? <VisitantesTab c={ctx} />
         : pestana === "busquedas" ? <BusquedasTab c={ctx} />
-        : pestana === "genio" ? <GenioTab c={ctx} />
         : pestana === "garzon" ? <GarzonTab c={ctx} />
         : <ResumenTab c={ctx} />}
 
@@ -243,7 +234,6 @@ function ResumenTab({ c }: { c: Ctx }) {
         <div className="q-rp-kv">
           <div><span><b>Volvieron otro día</b><small>Ya habían abierto tu menú antes</small></span><strong>{num(a.volvieron)}{a.visitantes ? <small className="q-md-pc"> · {pc(a.volvieron, a.visitantes)}%</small> : null}</strong></div>
           <div><span><b>Guardaron su cumpleaños</b><small>Para mandarles un saludo</small></span><strong>{num(a.cumpleanos)}</strong></div>
-          <div><span><b>Usaron el Genio</b><small>El asistente que recomienda según su dieta</small></span><strong>{num(a.genio)}</strong></div>
           <div><span><b>Platos que abre cada visita</b><small>En promedio</small></span><strong>{a.platosPorVisita.toLocaleString("es-CL")}</strong></div>
           <div><span><b>Llamadas al garzón</b><small>Desde el botón del menú</small></span><strong>{num(a.llamadas)}</strong></div>
         </div>
@@ -387,13 +377,12 @@ function VisitasTab({ c }: { c: Ctx }) {
     <Caja t="Visitas al menú" className="q-rp-tw" extra={<span className="q-rp-sw">Desliza →</span>}>
       {!d.filas.length ? <SinDatos t={solo ? "Ninguna visita con actividad" : "Nadie abrió tu menú en este período"} txt={solo ? "Quita «Solo con actividad» para ver también las visitas cortas." : "Prueba con un período más largo."} /> : (
         <div className="q-rp-sc"><table className="q-rp-t q-md-vt">
-          <thead><tr>{o.th("hora", "Cuándo", "fx")}{o.th("quien", "Visitante", "fx")}{o.th("duracion", "Duración")}{o.th("platos", "Platos abiertos")}<th>Genio</th>{o.th("garzon", "Garzón")}{o.th("dias", "Días que vino")}<th className="fx">Por dónde</th></tr></thead>
+          <thead><tr>{o.th("hora", "Cuándo", "fx")}{o.th("quien", "Visitante", "fx")}{o.th("duracion", "Duración")}{o.th("platos", "Platos abiertos")}{o.th("garzon", "Garzón")}{o.th("dias", "Días que vino")}<th className="fx">Por dónde</th></tr></thead>
           <tbody>{filas.map((v) => (
             <tr key={v.id} onClick={() => c.setSp({ visita: v.id })} className={v.sospechosa ? "sus" : ""}>
               <td className="fx"><b>{v.hora ? diaSem(v.hora.slice(0, 10)) : "—"}</b> <small>{v.hora?.slice(11, 16)}</small></td>
               <td className="fx"><button className="q-md-who" onClick={(e) => { e.stopPropagation(); c.setSp({ visita: v.id }); }}>{v.nombre || `Visitante ${v.anon}`}</button>{v.sospechosa && <small>sospechosa</small>}</td>
               <td>{msTxt(v.duracionMs)}</td><td>{v.platos.length || <span className="q-md-0">0</span>}</td>
-              <td>{v.genio === "completo" ? "✓ Completo" : v.genio === "abrio" ? "Lo abrió" : "—"}</td>
               <td>{v.llamadas.length || "—"}</td><td>{v.diasQueVino > 1 ? `${v.diasQueVino} días` : "Primera vez"}</td>
               <td className="fx q-md-cat">{[v.qr ? `QR${v.mesa ? " " + v.mesa : ""}` : "Link", v.dispositivo ? DISPOSITIVO[v.dispositivo] || v.dispositivo : null].filter(Boolean).join(" · ")}</td>
             </tr>
@@ -425,7 +414,6 @@ function DetalleVisita({ v }: { v: Visita }) {
         {v.dispositivo && <Pill>{DISPOSITIVO[v.dispositivo] || v.dispositivo}</Pill>}
         {v.idioma && <Pill>{IDIOMA[v.idioma] || v.idioma.toUpperCase()}</Pill>}
         {v.cumpleanos && <Pill tone="ok">Guardó su cumpleaños</Pill>}
-        {v.genio && <Pill tone={v.genio === "completo" ? "ok" : "warn"}>{v.genio === "completo" ? "Completó el Genio" : "Abrió el Genio"}</Pill>}
         {v.sospechosa && <Pill tone="dn">Sospechosa</Pill>}
       </div>
       <Stats items={[{ label: "Duración", value: msTxt(v.duracionMs) }, { label: "Platos", value: num(v.platos.length) }, { label: "Garzón", value: num(v.llamadas.length) }]} />
@@ -471,14 +459,10 @@ function VisitantesTab({ c }: { c: Ctx }) {
         <BarrasH fmtV={num} rows={d.idiomas.map((x) => ({ k: x.code, label: IDIOMA[x.code] || x.code.toUpperCase(), v: x.count }))} vacio="Sin datos de idioma" />
       </Caja>
     </div>
-    <div className="q-rp-g2">
+    <div>
       <Caja t="Qué comen">
-        <p className="q-rp-sub">{d.dietas.totalDietGuests ? `${num(d.dietas.totalDietGuests)} personas contaron su dieta` : "Lo cuentan en el Genio o al registrarse"}</p>
+        <p className="q-rp-sub">{d.dietas.totalDietGuests ? `${num(d.dietas.totalDietGuests)} personas contaron su dieta` : "Lo cuentan al registrarse"}</p>
         <BarrasH fmtV={num} rows={d.dietas.diets.map((x) => ({ k: x.key, label: DIETA[x.key] || x.label, v: x.count }))} vacio="Nadie contó su dieta en este período" />
-      </Caja>
-      <Caja t="Qué no pueden comer">
-        <BarrasH fmtV={num} rows={d.dietas.restrictions.map((x) => ({ k: x.name, label: x.label || restr(x.name), v: x.count }))} vacio="Nadie marcó restricciones en este período" />
-        <p className="q-rp-sub" style={{ marginTop: 8 }}>Ideas para marcar platos o agregar filtros en tu menú.</p>
       </Caja>
     </div>
   </>);
@@ -516,48 +500,6 @@ function BusquedasTab({ c }: { c: Ctx }) {
         </table></div>
       </>)}
     </Caja>
-  </>);
-}
-
-// ── Genio ───────────────────────────────────────────────────────────────
-function GenioTab({ c }: { c: Ctx }) {
-  const { data: g, error } = useJson<GenioR>(url(c, "genio"));
-  if (!g) return <Cargando error={error} />;
-  const f = g.funnel, rc = g.recomendaciones;
-  const con = g.withGenio, sin = g.withoutGenio;
-  const filas: [string, (m: GenioM) => string, (m: GenioM) => number][] = [
-    ["Platos que abre", (m) => m.avgDishesViewed.toLocaleString("es-CL"), (m) => m.avgDishesViewed],
-    ["Tiempo en el menú", (m) => msTxt(m.avgDurationMs), (m) => m.avgDurationMs],
-    ["Dejan sus datos", (m) => `${m.conversionRate}%`, (m) => m.conversionRate],
-    ["Vuelven otro día", (m) => `${m.returnRate}%`, (m) => m.returnRate],
-  ];
-  return (<>
-    <div className="q-rp-k4"><Stats items={[
-      { label: "Abrieron el Genio", value: num(f.starts), sub: con.sessionCount + sin.sessionCount ? `${pc(con.sessionCount, con.sessionCount + sin.sessionCount)}% de las visitas` : "—" },
-      { label: "Contaron su dieta", value: num(f.dietMarked), sub: f.starts ? `${f.dietRate}% de los que lo abrieron` : "—" },
-      { label: "Lo terminaron", value: num(f.completed), sub: f.starts ? `${f.completionRate}% de los que lo abrieron` : "—" },
-      { label: "Recomendaciones tocadas", value: num(rc.tocadas), sub: rc.mostradas ? `${pc(rc.tocadas, rc.mostradas)}% de ${num(rc.mostradas)} mostradas` : "Sin recomendaciones" },
-    ]} /></div>
-    <div className="q-rp-g2">
-      <Caja t="Del Genio a la recomendación">
-        {!f.starts ? <SinDatos t="Nadie abrió el Genio en este período" txt="El Genio aparece en tu menú digital y recomienda platos según la dieta y los gustos de cada persona." /> :
-          <Embudo pasos={[{ l: "Abrieron el Genio", n: f.starts }, { l: "Contaron su dieta", n: f.dietMarked }, { l: "Lo terminaron", n: f.completed }]} />}
-      </Caja>
-      <Caja t="Con Genio vs sin Genio">
-        {!con.sessionCount ? <p className="q-rp-vac">Cuando alguien use el Genio, aquí ves si mira más platos y vuelve más.</p> : (
-          <div className="q-md-vs">
-            <div className="h"><span /><b>Con Genio</b><b>Sin Genio</b></div>
-            {filas.map(([l, t, v]) => <div key={l}><span>{l}</span><b className={v(con) > v(sin) ? "q-up" : ""}>{t(con)}</b><b>{t(sin)}</b></div>)}
-            <div className="n"><span>Visitas</span><b>{num(con.sessionCount)}</b><b>{num(sin.sessionCount)}</b></div>
-          </div>
-        )}
-      </Caja>
-    </div>
-    <div className="q-rp-g2">
-      <Caja t="Qué dieta marcan"><BarrasH fmtV={num} rows={g.dietDistribution.map((x) => ({ k: x.type, label: dieta(x.type), v: x.count }))} vacio="Nadie terminó el Genio en este período" /></Caja>
-      <Caja t="Qué no pueden comer"><BarrasH fmtV={num} rows={g.restrictionsList.slice(0, 8).map((x) => ({ k: x.name, label: restr(x.name), v: x.count }))} vacio="Nadie marcó restricciones en este período" /></Caja>
-    </div>
-    <p className="q-rp-nota">Dieta y restricciones de quienes terminaron el Genio en el período. {g.favoritos ? `Además, marcaron ${num(g.favoritos)} ${g.favoritos === 1 ? "plato" : "platos"} como favorito.` : ""}</p>
   </>);
 }
 
