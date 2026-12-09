@@ -62,7 +62,7 @@ export async function sendOrderStatusEmail(orderId: string, status: OrderEmailSt
               total: order.total,
               orderType: order.orderType,
               orderNumber,
-              estimatedTime,
+              trackingUrl,
               logoUrl,
               primaryColor,
             }),

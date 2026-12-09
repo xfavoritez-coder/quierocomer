@@ -169,7 +169,7 @@ export function orderInDeliveryEmailHtml(opts: {
   total: number;
   orderType: string;
   orderNumber: string;
-  estimatedTime?: string | null;
+  trackingUrl?: string | null;
   logoUrl?: string | null;
   primaryColor?: string | null;
 }): string {
@@ -181,6 +181,7 @@ export function orderInDeliveryEmailHtml(opts: {
   const line = isDelivery
     ? `${hola}tu pedido en <strong>${opts.restaurantName}</strong> ya salió con el repartidor. Total: <strong>$${opts.total.toLocaleString("es-CL")}</strong>.`
     : `${hola}tu pedido en <strong>${opts.restaurantName}</strong> ya está listo para retirar en el local. Total: <strong>$${opts.total.toLocaleString("es-CL")}</strong>.`;
+  const accent = opts.primaryColor && /^#[0-9a-fA-F]{3,6}$/.test(opts.primaryColor) ? opts.primaryColor : GOLD;
 
   return wrapBranded(`
   <tr><td style="padding-bottom:20px;text-align:center;">
@@ -192,10 +193,15 @@ export function orderInDeliveryEmailHtml(opts: {
     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f9f9f9;border-radius:10px;">
       <tr><td style="padding:16px 18px;">
         <div style="font-size:15px;color:#333;line-height:1.6;">${line}</div>
-        ${opts.estimatedTime ? `<div style="font-size:13px;color:#888;margin-top:8px;">⏱ Tiempo estimado: ${opts.estimatedTime}</div>` : ""}
       </td></tr>
     </table>
   </td></tr>
+  ${opts.trackingUrl ? `
+  <tr><td style="padding-bottom:16px;">
+    <table cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td align="center" style="padding:4px 0;">
+      <a href="${opts.trackingUrl}" style="display:inline-block;background:${accent};color:#fff;font-size:15px;font-weight:800;padding:14px 32px;border-radius:12px;text-decoration:none;">Seguir mi pedido en vivo</a>
+    </td></tr></table>
+  </td></tr>` : ""}
   `, opts);
 }
 
