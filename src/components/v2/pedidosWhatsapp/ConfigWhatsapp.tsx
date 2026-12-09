@@ -3,13 +3,13 @@
 // Mismos datos y mismas API que la pantalla anterior (components/admin/pages/pedirOnlinePage.tsx):
 // - Activar/desactivar: PATCH /api/panel/ordering-enabled (con la misma revisión de plan que antes).
 // - Datos del pedido: PUT /api/admin/locales/[id] (orderingPhone, orderingDelivery, orderingMinAmount, orderingWaitTime,
-//   orderingNote, orderingPaymentMethods). Banner de destacados y barra de filtros se guardan al tocarlos.
+//   orderingNote, orderingPaymentMethods).
 // - El horario ya no se edita aquí: vive en Configuración › Horarios («Igual al local» o «Propio» para WhatsApp).
 import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Download, ExternalLink, Clock, ArrowRight } from "lucide-react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
-import { V2Styles, Btn, Switch, Seg, Pill, Toast } from "@/components/v2/ui";
+import { V2Styles, Btn, Seg, Pill, Toast } from "@/components/v2/ui";
 import CargaQC from "@/components/v2/CargaQC";
 
 type Pais = "CL" | "US";
@@ -61,8 +61,6 @@ export default function ConfigWhatsapp() {
   const [d, setD] = useState<Datos | null>(null);
   const [orig, setOrig] = useState("");
   const [guardando, setGuardando] = useState(false);
-  const [destacados, setDestacados] = useState(true);
-  const [filtros, setFiltros] = useState(true);
   const [qr, setQr] = useState("");
   const [copiado, setCopiado] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -83,7 +81,6 @@ export default function ConfigWhatsapp() {
         pagos: (x.orderingPaymentMethods || "efectivo,transferencia,tarjeta").split(",").filter(Boolean),
       };
       setD(nd); setOrig(JSON.stringify(nd));
-      setDestacados(x.orderingShowFeatured ?? true); setFiltros(x.filterBarEnabled ?? true);
       fetch("/api/panel/activity", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, action: "pedidos_online_visit", details: { orderingEnabled: !!x.orderingEnabled } }) }).catch(() => {});
     }).catch(() => setError("No se pudo cargar la configuración."));
   }, [rid]);
@@ -130,14 +127,6 @@ export default function ConfigWhatsapp() {
       else avisar((await r.json().catch(() => ({}))).error || "No se pudo guardar");
     } catch { avisar("Error de conexión"); }
     setGuardando(false);
-  }
-
-  async function guardarAlTiro(campo: "orderingShowFeatured" | "filterBarEnabled", v: boolean, revertir: () => void, ok: string) {
-    if (!rid) return;
-    try {
-      const r = await fetch(`/api/admin/locales/${rid}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [campo]: v }) });
-      if (r.ok) avisar(ok); else { revertir(); avisar("No se pudo guardar"); }
-    } catch { revertir(); avisar("Error de conexión"); }
   }
 
   const copiar = () => { navigator.clipboard?.writeText(link).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 1800); }).catch(() => {}); };
@@ -249,14 +238,6 @@ export default function ConfigWhatsapp() {
                 <Btn kind="pri" disabled={!sucio || guardando} onClick={guardar}>{guardando ? "Guardando…" : "Guardar"}</Btn>
               </div>
             </div>
-
-            <div className="q-box wa-b">
-              <div className="q-eb">Cómo se ve tu página</div>
-              <Switch on={destacados} label="Platos destacados arriba" hint="Carrusel con tus platos destacados al inicio de la página."
-                onChange={(v) => { setDestacados(v); guardarAlTiro("orderingShowFeatured", v, () => setDestacados(!v), v ? "Destacados visibles" : "Destacados ocultos"); }} />
-              <Switch on={filtros} label="Filtros rápidos" hint="Popular, Vegano, Sin gluten, Picante… sobre los productos."
-                onChange={(v) => { setFiltros(v); guardarAlTiro("filterBarEnabled", v, () => setFiltros(!v), v ? "Filtros visibles" : "Filtros ocultos"); }} />
-            </div>
           </div>
         </div>
       </>}
@@ -306,7 +287,6 @@ const CSS = `
   .q .wa-b textarea{width:100%;box-sizing:border-box;border:1px solid var(--pline);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;resize:vertical}
   .wa-a{display:flex;justify-content:flex-end;gap:10px;align-items:center;margin-top:4px}
   .wa .q-seg{flex-wrap:nowrap}.wa .q-seg button{white-space:nowrap}
-  .wa-b .q-sw+.q-sw{margin-top:10px}
   @media(max-width:860px){.wa-g{grid-template-columns:1fr}}
   @media(max-width:520px){.wa-2{grid-template-columns:1fr}.wa-link{flex-direction:column;align-items:stretch}.wa-qr{align-self:center}
     .wa .q-seg{display:flex;width:100%}.wa .q-seg button{flex:1;padding-left:6px;padding-right:6px;font-size:12.5px}}
