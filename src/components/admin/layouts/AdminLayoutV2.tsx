@@ -66,7 +66,7 @@ const LABELS: Record<string, string> = {
   "/clientes": "Clientes",
   "/ecommerce/recuperacion": "Recuperación",
   "/clientes/satisfaccion-y-resenas": "Satisfacción y reseñas",
-  "/ecommerce/encuesta": "Encuesta de satisfacción",
+  "/ecommerce/encuesta": "Encuesta y satisfacción",
   "/menu-digital/resenas": "Reseñas",
   "/mas-modulos/mensajes-de-cumpleanos": "Mensajes de cumpleaños",
   "/menus?tab=multimenu": "Multi-carta",
@@ -145,6 +145,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
   const by: Record<string, NavSection | undefined> = {};
   sections.forEach((s) => { by[s.key] = s; });
   const rel = (h: string) => (h.startsWith(base) ? h.slice(base.length) : h);
+  const ORDEN_TIENDA = ["/ecommerce/pedidos", "/ecommerce/clientes", "/ecommerce/cupones", "/ecommerce/recuperacion", "/ecommerce/encuesta", "/ecommerce/paginas", "/ecommerce/reportes", "/ecommerce/configuracion"];
+  const ordenTienda = (its: V2Item[]) => its.map((it, k) => ({ it, k, o: ORDEN_TIENDA.indexOf(rel(it.href)) })).sort((a, b) => (a.o < 0 ? 99 : a.o) - (b.o < 0 ? 99 : b.o) || a.k - b.k).map((x) => x.it);
   const items = (s: NavSection | undefined, filter?: (r: string) => boolean): V2Item[] =>
     (s?.items || [])
       .filter((i) => !filter || filter(rel(i.href)))
@@ -197,7 +199,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       // Orden pedido por el dueño (dic 2026): Tienda online, Menú digital, Página de links, Pedidos WhatsApp, App.
       // Encuestas es configuración: va como pestaña «Encuesta de satisfacción» en Configuración (?tab=encuesta).
       // Recuperación y Encuesta (dic 2026) se movieron desde Clientes: van justo después de Reportes.
-      g("tienda", "Tienda online", Store, items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas").flatMap((i) => i.href === `${base}/ecommerce/reportes` && ver.clientes ? [i, { label: "Recuperación", href: `${base}/ecommerce/recuperacion` }, { label: "Encuesta de satisfacción", href: `${base}/ecommerce/encuesta` }] : [i])),
+      // Orden (dueño, dic 2026): Pedidos, Clientes, Cupones, Recuperación, Encuesta y satisfacción, Páginas, Reportes, Configuración.
+      g("tienda", "Tienda online", Store, ordenTienda(items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas").flatMap((i) => i.href === `${base}/ecommerce/reportes` && ver.clientes ? [i, { label: "Recuperación", href: `${base}/ecommerce/recuperacion` }, { label: "Encuesta y satisfacción", href: `${base}/ecommerce/encuesta` }] : [i]))),
       // Multi-carta va aquí (dueño, dic 2026: «esa función es para el menú digital»). Valoraciones es «Reseñas» (dic 2026,
       // antes en Clientes › Satisfacción y reseñas): va antes de Reportes.
       g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r) && !(r === "/control" && bodegaTieneControl)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)

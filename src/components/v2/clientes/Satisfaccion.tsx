@@ -74,7 +74,7 @@ export default function SatisfaccionV2({ solo }: { solo?: "encuesta" | "resenas"
     <div className="q cr">
       <V2Styles /><CrmStyles /><SaStyles />
       <div className="cr-hd">
-        <h1>{solo === "encuesta" ? "Encuesta de satisfacción" : solo === "resenas" ? "Reseñas de la carta" : "Satisfacción y reseñas"}</h1>
+        <h1>{solo === "encuesta" ? "Encuesta y satisfacción" : solo === "resenas" ? "Reseñas de la carta" : "Satisfacción y reseñas"}</h1>
         <p>{solo === "encuesta" ? "Qué opinan tus clientes de sus pedidos online." : solo === "resenas" ? "Lo que dejan tus clientes desde la carta del menú digital." : "Qué opinan tus clientes de sus pedidos y de tu local."}{ids ? <> · <b>{vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"}</b> ({ids.length})</> : null}</p>
       </div>
       {err && <div className="cr-err">{err} <button className="cr-lnk" onClick={load}>Reintentar</button></div>}
@@ -218,7 +218,9 @@ function Respuesta({ r: r0, onClose, onFicha }: { r: Resp | null; onClose: () =>
   const d = r.detalle;
   // Navegación dentro del mismo panel (dueño, dic 2026): «Ver pedido» y «Ver ficha del cliente» se abren aquí mismo,
   // con flecha para volver. Cada vista con su dirección: ?ver=pedido | ?ver=cliente.
-  const mail = r.email && full && <Btn onClick={() => irVer("correo")}><Mail />Escribirle por correo</Btn>;
+  // Sale apenas se abre (dueño, dic 2026: «se demora en aparecer»); si se toca antes de que llegue el detalle, el panel
+  // del correo espera ese detalle y sigue solo.
+  const mail = r.email && full !== null && <Btn onClick={() => irVer("correo")}><Mail />Escribirle por correo</Btn>;
   const volver = <button type="button" className="cr-back" onClick={() => irVer(null)} aria-label="Volver a la valoración"><ChevronLeft /></button>;
   if (ver === "cliente" && r.clienteId) return (
     <Panel open onClose={onClose} lead={volver} title={r.nombre}
@@ -227,6 +229,9 @@ function Respuesta({ r: r0, onClose, onFicha }: { r: Resp | null; onClose: () =>
     </Panel>
   );
   if (ver === "correo" && r.email && full) return <Correo r={r} volver={volver} onClose={onClose} onListo={() => irVer(null)} />;
+  if (ver === "correo" && r.email && cargando) return (
+    <Panel open onClose={onClose} lead={volver} title="Escribirle por correo"><p style={{ color: "var(--ink3)", padding: "24px 0", textAlign: "center" }}>Cargando…</p></Panel>
+  );
   if (ver === "pedido" && r.pedido) return (
     <Panel open onClose={onClose} lead={volver} title={r.pedido.numero ? `Pedido #${r.pedido.numero}` : "Pedido"}
       footer={<>{mail}<Btn kind="pri" onClick={() => irVer(null)}>Volver</Btn></>}>
