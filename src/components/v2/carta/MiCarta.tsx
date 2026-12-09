@@ -19,7 +19,7 @@ type Cat = { id: string; name: string; activa: boolean };
 type Data = { canalesActivos: Canal[]; categorias: Cat[]; productos: Prod[] };
 type Det = { id: string; name: string; description: string | null; categoryId: string; price: number; discountPrice: number | null; uberEatsPrice: number | null; appPrice?: number | null; photos: string[]; isPhotoReferential: boolean; tags: string[]; newBadge: boolean; isSpicy: boolean; isGlutenFree: boolean; isLactoseFree: boolean; dishDiet: string; ingredients: string | null; toteatProductId: string | null; modifierTemplates: { id: string; name: string; groups: { id: string }[] }[]; sugeridos: { id: string; name: string }[]; translations: { lang: string; isManual: boolean }[]; alergenos: Record<string, string[]> };
 
-const CL: Record<Canal, string> = { menu: "Menú", tienda: "Tienda", app: "App", whatsapp: "WhatsApp", pos: "POS", uber: "Uber", pedidosya: "PedidosYa" };
+const CL: Record<Canal, string> = { menu: "Menú digital", tienda: "Tienda", app: "App", whatsapp: "WhatsApp", pos: "POS", uber: "Uber", pedidosya: "PedidosYa" };
 // App = la app móvil de tu tienda (solo si el local tiene el módulo App). Regla de visibilidad en lib/carta/canales (visibleEnApp).
 const CL_LARGO: Record<Canal, string> = { menu: "Menú digital", tienda: "Tienda online", app: "App", whatsapp: "Pedidos Wsp", pos: "Punto de venta", uber: "Uber Eats", pedidosya: "PedidosYa" };
 // «Oculto» = el producto apagado en todos lados (Dish.isActive = false, el «ocultar» del panel antiguo).
@@ -170,7 +170,9 @@ export default function MiCartaV2() {
   };
   const chips = (p: Prod) => (
     <span className="q-chs" onClick={(e) => e.stopPropagation()}>
-      {canales.map((c) => <button key={c} type="button" className={`q-ch${p.canales[c] ? " on" : ""}`} title={`${p.canales[c] ? "Visible" : "Oculto"} en ${CL_LARGO[c]}${p.soloApp && c !== "app" && !p.canales[c] ? " (es «Solo en la app»: al mostrarlo aquí deja de serlo)" : ""}. Clic para ${p.canales[c] ? "ocultar" : "mostrar"}.`} onClick={() => toggleCanal(p, c)}>{CL[c]}</button>)}
+      {/* Producto «Oculto»: no sale en ningún canal aunque el canal esté encendido. Antes la etiqueta
+         seguía verde y parecía que se veía (dic 2026); ahora queda gris y lo explica. */}
+      {canales.map((c) => <button key={c} type="button" className={`q-ch${p.canales[c] ? (p.estado === "oculto" ? " on pausa" : " on") : ""}`} title={p.canales[c] && p.estado === "oculto" ? `Encendido en ${CL_LARGO[c]}, pero el producto está Oculto: no se ve en ningún lado hasta que lo pongas Disponible. Clic para apagarlo en ${CL_LARGO[c]}.` : `${p.canales[c] ? "Visible" : "Oculto"} en ${CL_LARGO[c]}${p.soloApp && c !== "app" && !p.canales[c] ? " (es «Solo en la app»: al mostrarlo aquí deja de serlo)" : ""}. Clic para ${p.canales[c] ? "ocultar" : "mostrar"}.`} onClick={() => toggleCanal(p, c)}>{CL[c]}</button>)}
     </span>
   );
   const precio = (p: Prod) => (
@@ -274,7 +276,7 @@ export default function MiCartaV2() {
             ))}
           </div>
         </>)}
-        <p className="q-note">Clic en una etiqueta de «Se ve en» la prende o la apaga en ese canal. El estado «Agotado» aplica a todos los canales.</p>
+        <p className="q-note">Clic en una etiqueta de «Se ve en» la prende o la apaga en ese canal. Los estados «Agotado» y «Oculto» aplican a todos los canales: un producto oculto no se ve en ningún lado (sus canales quedan en gris).</p>
       </>)}
 
       {ids.length > 0 && (
@@ -525,8 +527,9 @@ function Styles() {
     .q-pop button:hover{background:var(--hover)}.q-pop button i{width:9px;height:9px;border-radius:50%;flex:none}.q-pop button span{flex:1}.q-pop button small{display:block;color:var(--ink3);font-size:12px}
     .q-pop button svg{width:15px;height:15px;color:var(--ink3)}.q-pop button.dn{color:#B91C1C}.q-pop button.dn svg{color:#B91C1C}
     .q-chs{display:flex;flex-wrap:nowrap;gap:4px}
-    .q-ch{font:inherit;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:999px;border:1px dashed #D6D3CD;background:#fff;color:var(--mute);text-decoration:line-through;cursor:pointer}
+    .q-ch{font:inherit;font-size:11.5px;font-weight:600;padding:3px 8px;white-space:nowrap;border-radius:999px;border:1px dashed #D6D3CD;background:#fff;color:var(--mute);text-decoration:line-through;cursor:pointer}
     .q-ch.on{border:1px solid transparent;background:#ECFDF3;color:#15803D;text-decoration:none}
+    .q-ch.on.pausa{background:#F1EFEC;color:#8A857C}
     .q-acc{white-space:nowrap;text-align:right;width:1%}.q-sm{padding:6px 10px;font-size:12.5px}.q-sm svg{width:14px;height:14px}
     .q-ed{opacity:0;transition:opacity .12s}.q-pr-row:hover .q-ed,.q-pr-row:focus-within .q-ed{opacity:1}
     @media(hover:none){.q-ed{opacity:1}}
