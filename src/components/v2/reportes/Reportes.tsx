@@ -67,7 +67,7 @@ const TABS_TIENDA = ["resumen", "ventas", "platos", "clientes", "delivery", "tie
 export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
   const enTienda = ambito === "tienda";
   const { selectedRestaurantId: rid, restaurants } = useAdminSession();
-  type R = { id: string; name: string; branchName?: string | null; commune?: string | null; ecommerceEnabled?: boolean; posEnabled?: boolean; hasToteat?: boolean; centroPedidosEnabled?: boolean };
+  type R = { id: string; name: string; branchName?: string | null; commune?: string | null; ecommerceEnabled?: boolean; posEnabled?: boolean; hasToteat?: boolean; centroPedidosEnabled?: boolean; orderingEnabled?: boolean; appEnabled?: boolean };
   // Con «Todas las sucursales» o «Todas · {marca}» arriba en el menú, el reporte suma esas sucursales.
   const vista = useVistaSucursal();
   const rs = (restaurants || []) as unknown as R[];
@@ -83,6 +83,7 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
   const rest = (ids ? {
     ecommerceEnabled: delGrupo.some((x) => x.ecommerceEnabled), posEnabled: delGrupo.some((x) => x.posEnabled),
     hasToteat: delGrupo.some((x) => x.hasToteat), centroPedidosEnabled: delGrupo.some((x) => x.centroPedidosEnabled),
+    orderingEnabled: delGrupo.some((x) => x.orderingEnabled), appEnabled: delGrupo.some((x) => x.appEnabled),
   } : rs.find((x) => x.id === rid)) as Partial<R> | undefined;
   const [sp, setSp] = useParams();
   const [movil, setMovil] = useState(false);
@@ -108,8 +109,17 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
     loyalty: !!est.data?.loyalty, delivery: !!rest?.ecommerceEnabled || !!rest?.centroPedidosEnabled || !!rest?.posEnabled || !!rest?.hasToteat,
   };
   // Con varias sucursales: las pestañas que se pueden sumar (Tiempos, Loyalty, Finanzas y Sugerencias son de una sucursal).
-  const tabs = TABS.filter(([k]) => !enTienda || TABS_TIENDA.includes(k)).map(([k, l, d]) => (enTienda && k === "tienda" ? [k, "Conversión", d] : [k, l, d]) as [string, string, string]).filter(([k]) => (ids && ["tiempos", "loyalty", "finanzas", "sugerencias"].includes(k) ? false : k === "tienda" ? mods.tienda : k === "mesas" ? mods.pos : k === "loyalty" ? mods.loyalty : (k === "delivery" || k === "tiempos") ? mods.delivery : true));
-  const pestana = tabs.some((t) => t[0] === sp.get("pestana")) ? (sp.get("pestana") as string) : "resumen";
+  // Pestañas según los productos que tiene activos el local (dueño, dic 2026: «no puede ser lo mismo para todos»):
+  // · Tienda online, Mesas, Delivery/Tiempos y Loyalty salen solo si el local tiene ese producto (mods, arriba).
+  // · Resumen, Ventas, Productos, Clientes, Sugerencias y Finanzas necesitan ventas: solo con algún producto que venda
+  //   (tienda, POS, Toteat, centro de pedidos, pedidos por WhatsApp o app). Sin ninguno (solo carta digital, caso
+  //   Alleria) Reportes abre en «Menú digital» y no se piden datos de ventas.
+  const vende = enTienda || !rest || !!(rest.ecommerceEnabled || rest.posEnabled || rest.hasToteat || rest.centroPedidosEnabled || rest.orderingEnabled || rest.appEnabled);
+  const DE_VENTAS = ["sugerencias", "resumen", "ventas", "platos", "clientes", "finanzas"];
+  const tabsTodas = TABS.filter(([k]) => !enTienda || TABS_TIENDA.includes(k)).map(([k, l, d]) => (enTienda && k === "tienda" ? [k, "Conversión", d] : [k, l, d]) as [string, string, string]).filter(([k]) => (ids && ["tiempos", "loyalty", "finanzas", "sugerencias"].includes(k) ? false : k === "tienda" ? mods.tienda : k === "mesas" ? mods.pos : k === "loyalty" ? mods.loyalty : (k === "delivery" || k === "tiempos") ? mods.delivery : true));
+  // Sin ventas, «Menú digital» va primero.
+  const tabs = vende ? tabsTodas : [...tabsTodas.filter(([k]) => k === "menu"), ...tabsTodas.filter(([k]) => k !== "menu" && !DE_VENTAS.includes(k))];
+  const pestana = tabs.some((t) => t[0] === sp.get("pestana")) ? (sp.get("pestana") as string) : vende ? "resumen" : "menu";
   const tab = tabs.find((t) => t[0] === pestana) as [string, string, string];
 
   // En celular la pestaña activa siempre queda a la vista.
@@ -145,12 +155,12 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
                 {COMPARAR.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select>
             </label>
-            <label className={`q-rp-sel${canal ? " on" : ""}`}>
+            {vende && <label className={`q-rp-sel${canal ? " on" : ""}`}>
               <span>{canal ? canalNombre : "Canal: Todos"}</span><ChevronDown />
               <select value={canal || "todos"} onChange={(e) => setSp({ canal: canalParam(e.target.value) })} aria-label="Canal">
                 {CANALES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select>
-            </label>
+            </label>}
             <span className="q-rp-sp" />
           </>)}
           {movil && <button className="q-rp-ic" onClick={() => setSp({ filtros: "1" })} aria-label="Más filtros"><SlidersHorizontal />{filtrosActivos && <i />}</button>}
@@ -164,7 +174,7 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
         )}
       </>)}
 
-      {!ctx ? <CargaQC enPagina />
+      {!ctx || (!ids && !rest) ? <CargaQC enPagina />
         : pestana === "ventas" ? <VentasTab c={ctx} />
         : pestana === "platos" ? <PlatosTab c={ctx} />
         : pestana === "clientes" ? <ClientesTab c={ctx} />
@@ -184,8 +194,8 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
             <div className="q-rp-shh"><b>Filtros del reporte</b><button className="q-btn q-ghost q-ico" onClick={() => setSp({ filtros: null })} aria-label="Cerrar"><X /></button></div>
             <div className="q-eb">Comparar con</div>
             <div className="q-rp-opts">{COMPARAR.map(([k, l]) => <button key={k} className={cmpKey === k ? "on" : ""} onClick={() => setSp({ comparar: k === compararDefecto(periodo) ? null : k })}>{l}</button>)}</div>
-            <div className="q-eb">Canal</div>
-            <div className="q-rp-opts">{CANALES.map(([k, l]) => <button key={k} className={(canal || "todos") === k ? "on" : ""} onClick={() => setSp({ canal: canalParam(k) })}>{l}</button>)}</div>
+            {vende && <><div className="q-eb">Canal</div>
+            <div className="q-rp-opts">{CANALES.map(([k, l]) => <button key={k} className={(canal || "todos") === k ? "on" : ""} onClick={() => setSp({ canal: canalParam(k) })}>{l}</button>)}</div></>}
             <div className="q-rp-shf"><Btn kind="pri" onClick={() => setSp({ filtros: null })}>Ver reporte</Btn></div>
           </div>
         </div>
