@@ -8,6 +8,7 @@ import { usePosFeatures } from '../lib/usePosFeatures'
 import { usePosNav } from '../lib/usePosNav'
 import { usePosCash } from '@/lib/pos/cashApi'
 import { supabase } from '@/lib/supabase'
+import { fetchCompartido } from '@/lib/pos/fetchCompartido'
 
 type Section = 'mesas' | 'retiro' | 'delivery' | 'centro' | 'none'
 
@@ -25,7 +26,7 @@ export default function PosTopBar({ active, mesasCount }: { active: Section; mes
     if (!restaurantId) return
     const fetchCounts = async () => {
       try {
-        const r = await fetch(`/api/panel/ecommerce/pos-orders?restaurantId=${restaurantId}&scope=activos`, { cache: 'no-store' })
+        const r = await fetchCompartido(`/api/panel/ecommerce/pos-orders?restaurantId=${restaurantId}&scope=activos`)
         const d = await r.json()
         if (r.ok && Array.isArray(d.orders)) {
           const delivery = d.orders.filter((o: any) => o.isDelivery || o.saleType === 'delivery').length

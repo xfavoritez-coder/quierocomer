@@ -65,7 +65,7 @@ const C = {
 // Componente reutilizable: recibe el restaurantId por prop (el panel lo toma de
 // la sesión; el POS lo toma de usePosRestaurant). `backHref`/`backLabel` definen
 // el enlace "atrás" según dónde se embeba.
-export function TomarPedidos({ restaurantId, backHref = "/panel/centro-pedidos", backLabel = "Centro de pedidos", disableToteat = false, tableLabel = null, existingOrderId = null, onDone, garzones = [], preloadedData, modalMode = false }: { restaurantId?: string | null; backHref?: string; backLabel?: string; disableToteat?: boolean; tableLabel?: string | null; existingOrderId?: string | null; onDone?: () => void; garzones?: string[]; preloadedData?: StorefrontData | null; modalMode?: boolean }) {
+export function TomarPedidos({ restaurantId, backHref = "/panel/centro-pedidos", backLabel = "Centro de pedidos", disableToteat = false, tableLabel = null, existingOrderId = null, onDone, garzones = [], garzonesLoaded = true, defaultGarzon = null, preloadedData, modalMode = false }: { restaurantId?: string | null; backHref?: string; backLabel?: string; disableToteat?: boolean; tableLabel?: string | null; existingOrderId?: string | null; onDone?: () => void; garzones?: string[]; garzonesLoaded?: boolean; defaultGarzon?: string | null; preloadedData?: StorefrontData | null; modalMode?: boolean }) {
   const [data, setData] = useState<StorefrontData | null>(preloadedData || null);
   const [posAvailable, setPosAvailable] = useState(false);
   const [mapsKey, setMapsKey] = useState<string | null>(null);
@@ -91,7 +91,7 @@ export function TomarPedidos({ restaurantId, backHref = "/panel/centro-pedidos",
       {!modalMode && <CollapseSidebar />}
       {loading ? <Center><Loader2 size={22} className="animate-spin" /> Cargando catálogo…</Center>
         : err || !data ? <Center>{err || "No disponible"}</Center>
-        : <POS data={data} restaurantId={restaurantId!} posAvailable={posAvailable && !disableToteat} disableToteat={disableToteat} mapsKey={mapsKey} backHref={modalMode ? "" : backHref} backLabel={modalMode ? "" : backLabel} tableLabel={tableLabel} existingOrderId={existingOrderId} onDone={onDone} garzones={garzones} modalMode={modalMode} />}
+        : <POS data={data} restaurantId={restaurantId!} posAvailable={posAvailable && !disableToteat} disableToteat={disableToteat} mapsKey={mapsKey} backHref={modalMode ? "" : backHref} backLabel={modalMode ? "" : backLabel} tableLabel={tableLabel} existingOrderId={existingOrderId} onDone={onDone} garzones={garzones} garzonesLoaded={garzonesLoaded} defaultGarzon={defaultGarzon} modalMode={modalMode} />}
     </>
   );
 }
@@ -111,7 +111,7 @@ function Center({ children }: { children: React.ReactNode }) {
   return <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, minHeight: 300, fontFamily: FB, color: "var(--adm-text2)" }}>{children}</div>;
 }
 
-function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey, backHref, backLabel, tableLabel = null, existingOrderId = null, onDone, garzones = [], modalMode = false }: { data: StorefrontData; restaurantId: string; posAvailable: boolean; disableToteat?: boolean; mapsKey: string | null; backHref: string; backLabel: string; tableLabel?: string | null; existingOrderId?: string | null; onDone?: () => void; garzones?: string[]; modalMode?: boolean }) {
+function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey, backHref, backLabel, tableLabel = null, existingOrderId = null, onDone, garzones = [], garzonesLoaded = true, defaultGarzon = null, modalMode = false }: { data: StorefrontData; restaurantId: string; posAvailable: boolean; disableToteat?: boolean; mapsKey: string | null; backHref: string; backLabel: string; tableLabel?: string | null; existingOrderId?: string | null; onDone?: () => void; garzones?: string[]; garzonesLoaded?: boolean; defaultGarzon?: string | null; modalMode?: boolean }) {
   const { tenant, categories, products } = data;
   // Modo mesa (dine-in): el pedido se ancla a una mesa. Oculta tipo/cliente/
   // descuento/pago (el pago es al cobrar) y al enviar crea/suma al PosOrder dine-in.
@@ -121,6 +121,13 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
   // el garzón queda como "Garzón".
   const [covers, setCovers] = useState<string>(isMesa && !existingOrderId ? "2" : "");
   const [garzon, setGarzon] = useState<string>("");
+  // Al abrir la mesa queda elegido el garzón que usa el POS (el usuario con sesión, si
+  // calza con un garzón), apenas llega la lista. No pisa lo que el garzón ya eligió.
+  useEffect(() => {
+    if (isMesa && !existingOrderId && defaultGarzon && garzones.includes(defaultGarzon)) setGarzon((g) => g || defaultGarzon);
+  }, [isMesa, existingOrderId, defaultGarzon, garzones]);
+  // Hay garzones configurados pero nadie elegido: se pide elegir uno antes de abrir.
+  const faltaGarzon = isMesa && !existingOrderId && garzones.length > 0 && !garzon.trim();
   const [mesaModalOpen, setMesaModalOpen] = useState<boolean>(isMesa && !existingOrderId);
   // Cuentas por cliente (mesa): cliente activo al que se comandan los productos
   // (0 = "Compartido"/mesa), y nombres opcionales por comensal ({ "1": "Ana", ... }).
@@ -723,6 +730,10 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
                 </button>;
               })}
             </div>
+          ) : !garzonesLoaded ? (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "11px 13px", borderRadius: 11, border: `1px solid ${C.border}`, background: C.card, color: C.text3, fontFamily: PS, fontSize: "0.85rem" }}>
+              <Loader2 size={15} className="animate-spin" /> Cargando garzones…
+            </div>
           ) : (
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "11px 13px", borderRadius: 11, border: `1px dashed ${C.border}`, background: C.card, color: C.text2, fontFamily: PS, fontSize: "0.85rem" }}>
               <User size={15} /> <b style={{ color: C.text, fontWeight: 700 }}>Garzón</b>
@@ -731,9 +742,9 @@ function POS({ data, restaurantId, posAvailable, disableToteat = false, mapsKey,
           )}
         </div>
 
-        <button onClick={() => setMesaModalOpen(false)}
-          style={{ padding: "13px", borderRadius: 12, border: "none", fontFamily: PS, fontSize: "0.92rem", fontWeight: 800, cursor: "pointer", background: accent, color: readableText(accent) }}>
-          Abrir mesa →
+        <button onClick={() => { if (!faltaGarzon && garzonesLoaded) setMesaModalOpen(false); }} disabled={faltaGarzon || !garzonesLoaded}
+          style={{ padding: "13px", borderRadius: 12, border: "none", fontFamily: PS, fontSize: "0.92rem", fontWeight: 800, cursor: faltaGarzon || !garzonesLoaded ? "not-allowed" : "pointer", background: accent, color: readableText(accent), opacity: faltaGarzon || !garzonesLoaded ? 0.5 : 1, whiteSpace: "nowrap" }}>
+          {faltaGarzon ? "Elige el garzón" : "Abrir mesa →"}
         </button>
       </div>
     </div>

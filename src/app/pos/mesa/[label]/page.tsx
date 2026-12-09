@@ -7,7 +7,7 @@
 // (para agregar rondas) en el query. Embebe el MISMO tomador en modo mesa.
 import { Suspense } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
-import { usePanelGarzones } from '../../lib/usePanelGarzones'
+import { usePanelGarzonesState } from '../../lib/usePanelGarzones'
 import { TomarPedidos } from '@/app/(panel)/panel/centro-pedidos/tomar-pedidos/page'
 import { usePosRestaurant } from '../../lib/usePosRestaurant'
 import { staffFirst } from '@/lib/pos/staffOrder'
@@ -20,7 +20,8 @@ function PosMesaInner() {
   const label = decodeURIComponent(String(params?.label ?? ''))
   const order = sp.get('order')
   // Garzones = usuarios del panel marcados con "Es garzón" (panel → Usuarios).
-  const garzones = usePanelGarzones(restaurantId)
+  const { garzones, loaded: garzonesLoaded } = usePanelGarzonesState(restaurantId)
+  const staff = staffFirst(garzones, userName)
   return (
     <div className="pos-tomar-wrap">
       <style>{`.pos-tomar-wrap{padding:24px 32px;min-height:100dvh;background:#f8fafc}@media(max-width:767px){.pos-tomar-wrap{padding:16px}}`}</style>
@@ -31,7 +32,9 @@ function PosMesaInner() {
         disableToteat
         tableLabel={label}
         existingOrderId={order}
-        garzones={staffFirst(garzones, userName).names}
+        garzones={staff.names}
+        garzonesLoaded={garzonesLoaded}
+        defaultGarzon={staff.me}
         onDone={() => router.push('/pos?tab=mesas')}
       />
     </div>

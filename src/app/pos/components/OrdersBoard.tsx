@@ -19,6 +19,7 @@ import PedidosYaTracking, { PedidosYaStatusPill } from './PedidosYaTracking'
 import { playDelifastWarning } from '../lib/orderSound'
 import { supabase } from '@/lib/supabase'
 import CustomerOrdersDrawer, { CustomerOrdersContent } from './CustomerOrdersDrawer'
+import { fetchCompartido } from '@/lib/pos/fetchCompartido'
 
 type OrderType = 'retiro' | 'delivery' | 'todos'
 
@@ -2459,7 +2460,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
       if (isMulti) {
         const results = await Promise.all(
           allBranches!.map(b =>
-            fetch(`/api/panel/ecommerce/pos-orders?restaurantId=${b.id}&scope=activos`, { cache: 'no-store' })
+            fetchCompartido(`/api/panel/ecommerce/pos-orders?restaurantId=${b.id}&scope=activos`)
               .then(r => r.ok ? r.json() : null)
               .then(d => Array.isArray(d?.orders) ? (d.orders as PosOrderLite[]).map(o => ({ ...o, _branchId: b.id })) : [])
               .catch(() => [])
@@ -2474,7 +2475,7 @@ export default function OrdersBoard({ restaurantId, type, allBranches, onOrdersU
         setUberEnabled(false); setPedidosyaEnabled(false)
         setSelected(prev => prev ? (merged.find(o => o.id === prev.id) ?? null) : null)
       } else {
-        const r = await fetch(`/api/panel/ecommerce/pos-orders?restaurantId=${restaurantId}&scope=activos`, { cache: 'no-store' })
+        const r = await fetchCompartido(`/api/panel/ecommerce/pos-orders?restaurantId=${restaurantId}&scope=activos`)
         const d = await r.json()
         if (r.ok && Array.isArray(d.orders)) {
           setOrders(d.orders)

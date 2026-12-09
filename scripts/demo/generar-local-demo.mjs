@@ -894,7 +894,7 @@ for (let bi = 0; bi < BRANCHES.length; bi++) {
   };
   rows.Restaurant = [...(rows.Restaurant || []), restaurant];
   // Suscripción: todo activo, a $0 y exento de cobro (como Kojo / Hand Roll en docs/decisions/006 §8).
-  [["pos-expande", "plan", "__plans"], ["tienda-alto", "plan", "tienda-online"], ["carta-qr", "addon", null], ["pedidos-wa", "addon", null], ["loyalty", "addon", null], ["repartidores", "addon", null], ["apps-delivery", "addon", null], ["mesas", "addon", null], ["recuperacion", "addon", null]]
+  [["pos-expande", "plan", "__plans"], ["tienda-alto", "plan", "tienda-online"], ["carta-qr", "addon", null], ["pedidos-wa", "addon", null], ["loyalty", "addon", null], ["repartidores", "addon", null], ["apps-delivery", "addon", null], ["mesas", "addon", null], ["recuperacion", "addon", null], ["finanzas", "addon", null]]
     .forEach(([itemId, itemType, categoryId]) => add("billing_subscription", { id: id("bill"), restaurantId: rid, itemId, itemType, categoryId, status: "ACTIVE", priceOverride: 0, activatedAt: T(createdLocal), createdAt: T(createdLocal), updatedAt: T(now) }));
 }
 

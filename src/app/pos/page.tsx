@@ -40,6 +40,8 @@ import { prefetchPosOrderConfig } from './components/PosQuickOrder'
 import dynamic from 'next/dynamic'
 import PosTiemposStrip from './components/PosTiemposStrip'
 import { usePosEmbed, urlTablero, type PosVista, type PosSub } from './lib/posEmbed'
+import { fetchCompartido } from '@/lib/pos/fetchCompartido'
+import { precargarGarzones } from './lib/usePanelGarzones'
 
 // Cocina (KDS) dentro de la app (solo POS embebido): se carga recién cuando se abre.
 const KdsPage = dynamic(() => import('@/app/(panel)/panel/centro-pedidos/kds/page'), { ssr: false })
@@ -212,6 +214,8 @@ export default function PosHomePage() {
   const rawNavigate = usePosNav()
   const isDesktop = useIsDesktop()
   const { restaurantId, restaurant, restaurants, loading: posLoading, posEnabled, isOwner, posSections, userName } = usePosRestaurant()
+  // Garzones en memoria desde que se entra al POS: al abrir una mesa aparecen al tiro.
+  useEffect(() => { precargarGarzones(restaurantId) }, [restaurantId])
   // POS dentro de la app (diseño nuevo, /panel/punto-de-venta). null = POS de siempre (/pos).
   // Embebido: sin hamburguesa, logo ni selector de sucursal (pasan al menú lateral), sin la
   // cinta roja de caja, con la franja de tiempos y cada parte con su dirección.
@@ -391,7 +395,7 @@ export default function PosHomePage() {
   const fetchMesaOrders = useCallback(async () => {
     if (!restaurantId) return
     try {
-      const r = await fetch(`/api/panel/ecommerce/pos-orders?restaurantId=${restaurantId}&scope=activos`, { cache: 'no-store' })
+      const r = await fetchCompartido(`/api/panel/ecommerce/pos-orders?restaurantId=${restaurantId}&scope=activos`)
       if (!r.ok) return
       // El tiempo de las mesas se cuenta con la hora del servidor (no la del equipo)
       syncServerClock(r.headers.get('date'))
@@ -410,7 +414,7 @@ export default function PosHomePage() {
     if (brandSiblings.length < 2) return
     const results = await Promise.all(brandSiblings.map(async branch => {
       try {
-        const r = await fetch(`/api/panel/ecommerce/pos-orders?restaurantId=${branch.id}&scope=activos`, { cache: 'no-store' })
+        const r = await fetchCompartido(`/api/panel/ecommerce/pos-orders?restaurantId=${branch.id}&scope=activos`)
         if (!r.ok) return null
         const d = await r.json()
         const list = Array.isArray(d.orders) ? d.orders : []
@@ -595,7 +599,7 @@ export default function PosHomePage() {
       const ids = restaurants.length > 1 ? restaurants.map(b => b.id) : [restaurantId]
       Promise.all(
         ids.map(id =>
-          fetch(`/api/panel/ecommerce/pos-orders?restaurantId=${id}&scope=activos`, { cache: 'no-store' })
+          fetchCompartido(`/api/panel/ecommerce/pos-orders?restaurantId=${id}&scope=activos`)
             .then(r => r.ok ? r.json() : null)
             .then(d => ({ id, orders: Array.isArray(d?.orders) ? d.orders as any[] : [] }))
             .catch(() => ({ id, orders: [] as any[] }))
@@ -653,7 +657,7 @@ export default function PosHomePage() {
     if (!restaurantId) return
     const fetchAlertConfig = async () => {
       try {
-        const r = await fetch(`/api/panel/ecommerce/pos-orders?restaurantId=${restaurantId}&scope=activos`, { cache: 'no-store' })
+        const r = await fetchCompartido(`/api/panel/ecommerce/pos-orders?restaurantId=${restaurantId}&scope=activos`)
         if (!r.ok) return
         const d = await r.json()
         if (typeof d.prepAlertMinutes === 'number') setPrepAlertMin(d.prepAlertMinutes)

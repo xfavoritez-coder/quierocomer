@@ -21,6 +21,7 @@ import StaleAccountsCleanup from '../StaleAccountsCleanup'
 import TurnoBar from '../TurnoBar'
 import CajaStepper from '../CajaStepper'
 import CloseOpenOrdersModal, { type OpenOrderLite } from '../CloseOpenOrdersModal'
+import { fetchCompartido } from '@/lib/pos/fetchCompartido'
 
 const TEST_USER_ID = 'pos-garzon'
 
@@ -130,7 +131,7 @@ export default function PosCajaPanel({ restaurantId, title, onDone, onBack }: { 
     // cerrar de todas formas). skipGate=true cuando el usuario ya pasó por el modal.
     if (!skipGate) {
       try {
-        const r = await fetch(`/api/panel/ecommerce/pos-orders?restaurantId=${restaurantId}&scope=activos`, { cache: 'no-store' })
+        const r = await fetchCompartido(`/api/panel/ecommerce/pos-orders?restaurantId=${restaurantId}&scope=activos`)
         const d = await r.json()
         if (d?.alertOpenOrdersOnClose) {
           const open = (Array.isArray(d.orders) ? d.orders : []).filter((o: OpenOrderLite & { posStatus?: string }) => o.opsStage !== 'delivered' && o.posStatus !== 'canceled')

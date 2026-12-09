@@ -5,6 +5,7 @@
 // acciones. Reemplaza el estado de caja basado en Dexie/pos_events.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { fetchCompartido } from '@/lib/pos/fetchCompartido'
 
 export interface ServerShift {
   id: string
@@ -99,7 +100,7 @@ export function usePosCash(restaurantId?: string, pollMs = 12000): PosCashState 
     const rid = ridRef.current
     if (!rid) return
     try {
-      const r = await fetch(`/api/pos/cash?restaurantId=${rid}`, { cache: 'no-store' })
+      const r = await fetchCompartido(`/api/pos/cash?restaurantId=${rid}`)
       if (r.ok) {
         const j = await r.json()
         setState({ shift: j.shift ?? null, caja: j.caja ?? null, shiftClosedCajas: j.shiftClosedCajas ?? 0 })
@@ -147,7 +148,7 @@ export function usePosOpenCajas(restaurantIds: string[], pollMs = 60000): { open
       try {
         const results = await Promise.all(ids.map(async (rid) => {
           try {
-            const r = await fetch(`/api/pos/cash?restaurantId=${rid}`, { cache: 'no-store' })
+            const r = await fetchCompartido(`/api/pos/cash?restaurantId=${rid}`)
             if (!r.ok) return [rid, null] as const
             const j = await r.json()
             const caja = j.caja as ServerCaja | null | undefined
