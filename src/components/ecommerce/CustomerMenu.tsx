@@ -14,10 +14,13 @@ interface MyOrder { id: string; orderNumber: number | null; total: number; statu
 
 const STATUS_LABEL: Record<string, string> = { PENDING: "Nuevo", ACCEPTED: "Aceptado", PREPARING: "Preparando", IN_DELIVERY: "En reparto", READY: "Listo", DONE: "Entregado", CANCELLED: "Cancelado" };
 
+/** Secciones de la tienda (Carta, Locales, páginas) que el tema muestra arriba en el menú. */
+export type MenuSeccion = { key: string; label: string; icon: React.ReactNode; activo?: boolean; onClick?: () => void; href?: string };
+
 export type CustomerMenuView = "root" | "profile" | "orders" | "favorites" | "contact" | "social";
 type View = CustomerMenuView;
 
-export default function CustomerMenu({ tenant, primaryColor, onClose, side = "right", products = [], initialView = "root", variant = "drawer", initialLoginExpanded = false }: { tenant: StoreTenant; primaryColor: string; onClose: () => void; side?: "left" | "right"; products?: StoreProduct[]; initialView?: CustomerMenuView; variant?: "drawer" | "sheet" | "modern"; initialLoginExpanded?: boolean }) {
+export default function CustomerMenu({ tenant, primaryColor, onClose, side = "right", products = [], initialView = "root", variant = "drawer", initialLoginExpanded = false, secciones = [] }: { secciones?: MenuSeccion[]; tenant: StoreTenant; primaryColor: string; onClose: () => void; side?: "left" | "right"; products?: StoreProduct[]; initialView?: CustomerMenuView; variant?: "drawer" | "sheet" | "modern"; initialLoginExpanded?: boolean }) {
   const [view, setView] = useState<View>(initialView);
   // Enlaces de descarga de la app: solo en la WEB (dentro de la app no tiene sentido).
   const [showAppLinks, setShowAppLinks] = useState(false);
@@ -157,6 +160,24 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
                       <InlineLogin primaryColor={primaryColor} tenant={tenant} onLogged={() => { setLoginExpanded(false); loadUser(); }} />
                     </div>
                   </div>
+                </div>
+              )}
+
+              {secciones.length > 0 && (
+                <div className="bg-white rounded-2xl border border-gray-100 divide-y divide-gray-100 overflow-hidden mb-4">
+                  {secciones.map((sc) => sc.href ? (
+                    <a key={sc.key} href={sc.href} target="_blank" rel="noopener noreferrer" className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 transition text-left">
+                      <span style={{ color: primaryColor }}>{sc.icon}</span>
+                      <span className="flex-1 text-sm font-bold text-gray-800">{sc.label}</span>
+                      <ChevronRight className="w-4 h-4 text-gray-300" />
+                    </a>
+                  ) : (
+                    <button key={sc.key} onClick={() => { requestClose(); sc.onClick?.(); }} className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 transition text-left" style={sc.activo ? { background: `${primaryColor}12` } : undefined}>
+                      <span style={{ color: primaryColor }}>{sc.icon}</span>
+                      <span className="flex-1 text-sm font-bold text-gray-800">{sc.label}</span>
+                      {sc.activo ? <span className="w-2 h-2 rounded-full" style={{ background: primaryColor }} /> : <ChevronRight className="w-4 h-4 text-gray-300" />}
+                    </button>
+                  ))}
                 </div>
               )}
 
