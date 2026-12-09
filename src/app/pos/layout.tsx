@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Toaster } from 'sonner'
 import PosServiceWorker from './PosServiceWorker'
+import AppPosAlPanel from './AppPosAlPanel'
 import PosOrderSound from './components/PosOrderSound'
 import './pos.css'
 
@@ -88,6 +89,7 @@ export default function PosLayout({ children }: { children: React.ReactNode }) {
         }
       `}</style>
       <PosServiceWorker />
+      <AppPosAlPanel />
       <PosOrderSound />
       {children}
       <Toaster
