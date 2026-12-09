@@ -15,7 +15,7 @@ import { guardarVista } from "@/components/v2/vistaSucursal";
 import { Box, Btn, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import CargaQC from "@/components/v2/CargaQC";
 
-type Fila = { id: string; nombre: string; estado: string; vence: string | null; mensual: number; plan: string[]; itemIds: string[]; automatico: boolean; laPago: boolean; precioEspecial?: boolean; alDia?: boolean };
+type Fila = { id: string; nombre: string; estado: string; vence: string | null; mensual: number; plan: string[]; itemIds: string[]; automatico: boolean; laPago: boolean; precioEspecial?: boolean; alDia?: boolean; marca?: string; logo?: string | null };
 /** Cambio de plan de una sucursal que está en el carrito (aún no aplicado). */
 type Cambio = { itemIds: string[]; mensual: number; nombres: string[]; mas: string[]; menos: string[] };
 const fecha = (s: string | null) => (s ? new Date(s).toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "—");
@@ -88,7 +88,6 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
   const pctMas = dctoMulti(pagan.length + alDiaFuera + 1);
   const ahorroMas = sinMarcar[0] && pctMas > 0 && !sinMarcar[0].precioEspecial ? Math.round(monto(sinMarcar[0]) * pctMas / 100) : 0;
   const conCambios = Object.keys(cambios).length;
-  const pendientes = elegidas.filter((f) => ["PAST_DUE", "UNPAID"].includes(f.estado) || (f.estado === "ACTIVE" && !!f.vence && +new Date(f.vence) < Date.now())).length;
 
   // La casilla es también la preferencia «yo pago esta sucursal»: se recuerda.
   const marcar = (f: Fila) => {
@@ -115,27 +114,43 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
       <div className="q-hd"><div><h1>Mi suscripción</h1><p className="q-lead">{titulo} ({ids.length})</p></div></div>
       {aviso && <div className="st-avs"><span><b>¡Pago recibido!</b> Tus sucursales quedaron al día. El comprobante te llega al correo.</span><button type="button" aria-label="Cerrar aviso" onClick={() => setAviso(null)}><X /></button></div>}
       {err ? <Box><p className="q-note" style={{ margin: 18 }}>No pudimos cargar tus sucursales. <button type="button" className="st-lnk" onClick={cargar}>Reintentar</button></p></Box> : !filas ? <CargaQC enPagina /> : (<>
-        {/* Simple (dueño, dic 2026: «se ve mucho de todo»): total y botón arriba, descuento en una línea con sus tramos chicos. */}
-        <div className="q-box st-hero">
-          <div className="st-hl">
-            {pendientes > 0 && <Pill tone="warn">{pendientes} con pago pendiente</Pill>}
-            <h3>{elegidas.length ? `Pagas ${elegidas.length} de ${filas.length} sucursales` : filas.some((f) => pagable(f, cambios[f.id])) ? "Elige qué sucursales pagas" : "No hay pagos por hacer aquí"}</h3>
-            <p>Un solo pago y cada una queda al día 30 días más.{conAuto > 0 ? ` ${conAuto === 1 ? "1 se cobra sola" : `${conAuto} se cobran solas`} con pago automático.` : ""}</p>
-          </div>
-          {elegidas.length > 0 && <div className="st-hr">
-            <span className="st-pr">{ahorro > 0 && <s className="st-was">{fmt(subtotal)}</s>}<b>{fmt(total)}</b></span>
-            <Btn kind="pri" className="st-btn" onClick={() => setConfirmar(true)}>Pagar {elegidas.length === 1 ? "1 sucursal" : `${elegidas.length} sucursales`}</Btn>
-            <small className="st-seg"><Lock />IVA incluido · Webpay</small>
-          </div>}
-          {filas.filter((f) => f.estado !== "EXEMPT").length > 1 && (() => {
-            const nT = pagan.length + alDiaFuera;
-            return <div className="st-dm" aria-label="Descuento multisucursal">
-              <span className="st-dm-t"><Tag />Descuento multisucursal{pct > 0 ? <> <b>−{pct}%</b></> : null}<small> · {nT === 1 ? "1 sucursal" : `${nT} sucursales`}{alDiaFuera ? ` (${alDiaFuera} ya al día)` : ""}</small></span>
-              <span className="st-dm-l">{TRAMOS_MULTI.map(([d, h, p]) => <i key={d} className={nT >= d && (h == null || nT <= h) ? "on" : undefined}>{h == null ? `${d}+` : d === h ? d : `${d}–${h}`} · −{p}%</i>)}</span>
-              {sinMarcar.length > 0 && ahorroMas > 0 && <small className="st-dm-x">Suma {sinMarcar[0].nombre}{pctMas > pct ? ` y el descuento sube a −${pctMas}%` : ""}: ahorras {fmt(ahorroMas + (pctMas > pct ? pagan.reduce((a, f) => a + (f.precioEspecial ? 0 : Math.round(monto(f) * (pctMas - pct) / 100)), 0) : 0))} más.</small>}
-            </div>;
-          })()}
-        </div>
+        {/* Opción A (dueño, dic 2026): bloque dorado con el total (normal tachado y con descuento), las sucursales
+            como logos y una línea de progreso con los tramos del descuento multisucursal. */}
+        {(() => {
+          const nT = pagan.length + alDiaFuera;
+          const varias = filas.filter((f) => f.estado !== "EXEMPT").length > 1;
+          const tramos = [[1, 1, 0], ...TRAMOS_MULTI] as [number, number | null, number][];
+          const idx = Math.max(0, tramos.findIndex(([d, h]) => nT >= d && (h == null || nT <= h)));
+          const sig = tramos[idx + 1];
+          const faltan = sig ? sig[0] - nT : 0;
+          const fuera = filas.filter((f) => !sel[f.id] && f.alDia);
+          return <div className="st-hx">
+            <div className="st-hx-top">
+              <div className="st-hx-l">
+                <span className="st-hx-eb">{elegidas.length ? (elegidas.length === 1 ? "PAGAS 1 SUCURSAL" : `PAGAS ${elegidas.length} SUCURSALES JUNTAS`) : "ELIGE QUÉ SUCURSALES PAGAS"}</span>
+                {elegidas.length > 0 && <div className="st-hx-tot">{ahorro > 0 && <s>{fmt(subtotal)}</s>}<b>{fmt(total)}</b></div>}
+                <div className="st-hx-av">
+                  <span className="st-hx-lg">{elegidas.slice(0, 5).map((f) => <Logo key={f.id} f={f} />)}{fuera.slice(0, 2).map((f) => <Logo key={f.id} f={f} tenue />)}</span>
+                  <small>{elegidas.length ? `Cada una queda al día 30 días más${fuera.length ? ` · ${fuera.map((f) => (f.marca || f.nombre).split(" · ")[0]).join(", ")} ya al día` : ""}` : "Marca abajo las sucursales que pagas tú."}{conAuto > 0 ? ` · ${conAuto} con pago automático` : ""}</small>
+                </div>
+              </div>
+              {elegidas.length > 0 && <div className="st-hx-r">
+                <Btn kind="pri" className="st-btn st-hx-btn" onClick={() => setConfirmar(true)}>Pagar {elegidas.length === 1 ? "1 sucursal" : `${elegidas.length} sucursales`} →</Btn>
+                <small className="st-seg"><Lock />IVA incluido · Webpay</small>
+              </div>}
+            </div>
+            {varias && <div className="st-hx-tr" aria-label="Descuento multisucursal">
+              <div className="st-hx-trh"><span>Descuento multisucursal</span><span><b>{nT === 1 ? "1 sucursal" : `${nT} sucursales`}</b> {alDiaFuera ? "contando las al día" : "en este pago"}</span></div>
+              <div className="st-hx-ln" style={{ ["--n" as string]: tramos.length }}>
+                <i className="st-hx-fill" style={{ width: `${(idx / (tramos.length - 1)) * 100}%` }} />
+                {tramos.map(([d, h, p], k) => <span key={d} className={`st-hx-d${k < idx ? " ok" : k === idx ? " on" : ""}`} style={{ left: `${(k / (tramos.length - 1)) * 100}%` }}>
+                  <i /><b>{p ? `−${p}%` : "0%"}</b><small>{h == null ? `${d}+` : d === h ? d : `${d}–${h}`}</small>
+                </span>)}
+              </div>
+              {sig && faltan > 0 && <p className="st-hx-x">Con <b>{faltan === 1 ? "1 sucursal más" : `${faltan} sucursales más`}</b> pasas a −{sig[2]}% en todas.</p>}
+            </div>}
+          </div>;
+        })()}
         <Box>
           {filas.map((f) => {
             const c = cambios[f.id];
@@ -144,8 +159,8 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
             return (
               <div key={f.id} className={`st-row${on ? "" : " off"}`}>
                 <button type="button" className={`st-ck${on ? " on" : ""}`} disabled={!ok} onClick={() => marcar(f)} aria-label={`${on ? "No pagar" : "Pagar"} ${f.nombre}`} aria-pressed={on}>{on && <Check />}</button>
-                <span className="st-nm"><b>{f.nombre}</b><small>{resumenPlan(c ? c.nombres : f.plan)}</small></span>
-                <span className="st-est">{estado(f)}</span>
+                <Logo f={f} />
+                <span className="st-nm"><b>{f.nombre}{estado(f)}</b><small>{resumenPlan(c ? c.nombres : f.plan)}</small></span>
                 <span className="st-mo">{f.estado === "EXEMPT" ? "Sin costo" : on && pct > 0 && !f.precioEspecial && monto(f) > 0 ? <>{fmt(conDcto(f))}<s>{fmt(monto(f))}</s><small>/mes con IVA · −{pct}%</small></> : c ? <>{fmt(c.mensual)}{c.mensual !== f.mensual && f.mensual > 0 && <s>{fmt(f.mensual)}</s>}<small>/mes con IVA</small></> : f.mensual > 0 ? <>{fmt(f.mensual)}<small>/mes con IVA</small></> : "—"}</span>
                 {c && <span className="st-cb"><ShoppingCart />{[...c.mas.map((x) => `+ ${x}`), ...c.menos.map((x) => `− ${x}`)].join(" · ") || "Plan cambiado"}<button type="button" className="st-lnk" onClick={() => { const n = { ...cambios }; delete n[f.id]; setCambios(n); setSel({ ...sel, [f.id]: pagable(f) && f.laPago }); }}>Quitar del carrito</button></span>}
                 <span className="st-ft">
@@ -183,6 +198,13 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
       <Toast text={toast} />
     </div>
   );
+}
+
+/** Logo (favicon) de la marca de la sucursal; sin logo, su inicial. */
+function Logo({ f, tenue }: { f: Fila; tenue?: boolean }) {
+  const [mal, setMal] = useState(false);
+  const ini = (f.marca || f.nombre).trim().charAt(0).toUpperCase();
+  return <span className={`st-lg${tenue ? " tenue" : ""}`} title={f.nombre}>{f.logo && !mal ? <img src={f.logo} alt="" onError={() => setMal(true)} /> : ini}</span>;
 }
 
 /**
@@ -360,14 +382,33 @@ function Estilos() {
     @media(max-width:640px){.st-dm-l{margin-left:0}.st-hr{align-items:stretch;text-align:left;width:100%}.st-pr{justify-content:space-between}}.st-hr small{color:var(--ink3);font-size:12.5px}
     .st-btn{padding:11px 20px!important;font-size:14.5px!important}
     .st-seg{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink3);margin:0}.st-seg svg{width:13px;height:13px}.st-c{display:flex;justify-content:center;margin-top:10px}
-    .st-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 14px;align-items:center;padding:14px 18px;border-top:1px solid #F3F1EC}.st-row:first-child{border-top:0}
+    .st-row{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:15px 20px;border-top:1px solid #F3F1EC}
+    .st-lg{width:36px;height:36px;border-radius:11px;background:#F5F1E8;display:grid;place-items:center;overflow:hidden;font-weight:800;font-size:14px;color:#92400E;flex:none}.st-lg img{width:100%;height:100%;object-fit:cover}
+    .st-nm b{display:flex!important;align-items:center;gap:8px;flex-wrap:wrap}.st-nm b .q-pill{font-size:11px;padding:2px 8px}
+    .st-hx{position:relative;overflow:hidden;border-radius:22px;padding:24px 24px 20px;margin-bottom:14px;background:radial-gradient(120% 140% at 100% 0%,#FFE9B0 0%,#FFF6DD 42%,#FFFDF7 78%);border:1px solid #F8DE9B}
+    .st-hx-top{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap}.st-hx-l{min-width:0}.st-hx-l .q-pill{margin-bottom:8px}
+    .st-hx-eb{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;color:#B45309}
+    .st-hx-tot{display:flex;align-items:baseline;gap:10px;margin:8px 0 2px}.st-hx-tot b{font-size:42px;font-weight:800;letter-spacing:-.03em;line-height:1;color:#292524;font-variant-numeric:tabular-nums}.st-hx-tot s{font-size:16px;color:#A8A29E;font-weight:600}
+    .st-hx-av{display:flex;align-items:center;gap:14px;margin-top:14px;flex-wrap:wrap}.st-hx-av small{font-size:13px;color:#57534E}
+    .st-hx-lg{display:flex}.st-hx-lg .st-lg{width:34px;height:34px;border-radius:50%;border:2.5px solid #FFF8E6;margin-right:-9px;background:#fff}.st-hx-lg .st-lg.tenue{opacity:.55}
+    .st-hx-r{display:flex;flex-direction:column;align-items:flex-end;gap:8px}.st-hx-btn{padding:13px 22px!important;font-size:15px!important;border-radius:14px!important}
+    .st-hx-tr{margin-top:20px;background:#fff;border:1px solid #F3E3B8;border-radius:16px;padding:14px 18px 12px}
+    .st-hx-trh{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#57534E;margin-bottom:16px}.st-hx-trh b{color:#292524}
+    .st-hx-ln{position:relative;height:6px;background:#F1EEE7;border-radius:9px;margin:0 22px 54px}
+    .st-hx-fill{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:linear-gradient(90deg,#FFD166,#FEAC01)}
+    .st-hx-d{position:absolute;top:-7px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;width:64px}
+    .st-hx-d i{width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #E7E5E4;box-sizing:border-box}
+    .st-hx-d.ok i{background:#FEAC01;border-color:#FEAC01}.st-hx-d.on i{border:5px solid #FEAC01;box-shadow:0 0 0 5px rgba(254,172,1,.18)}
+    .st-hx-d b{font-size:13.5px;color:#57534E}.st-hx-d.on b{color:#B45309;font-weight:800}.st-hx-d small{font-size:11px;color:#A8A29E;margin-top:-3px}
+    .st-hx-x{margin:0;font-size:12.5px;color:#57534E}.st-hx-x b{color:#B45309}
+    @media(max-width:640px){.st-hx{padding:20px 16px 16px}.st-hx-tot b{font-size:34px}.st-hx-r{width:100%;align-items:stretch}.st-hx-r .st-seg{justify-content:center}.st-hx-ln{margin:0 18px 54px}}.st-row:first-child{border-top:0}
     .st-ck,.q .st-ck{flex:none;box-sizing:border-box;width:22px;height:22px;border-radius:7px;border:2px solid #A8A29E!important;background:#fff!important;box-shadow:none!important;display:grid;place-items:center;padding:0;cursor:pointer;color:#fff;transition:border-color .12s,background .12s}.st-ck:hover:not(:disabled){border-color:#FEAC01!important}.st-ck.on,.q .st-ck.on{background:#FEAC01!important;border-color:#FEAC01!important}.st-ck svg{width:14px;height:14px;stroke-width:3}.st-ck:disabled,.q .st-ck:disabled{cursor:default;background:#F5F4F1!important;border-color:#D6D3CD!important}
     .st-nm b{display:block;font-size:14.5px}.st-nm small{display:block;color:var(--ink3);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .st-mo{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:96px}.st-mo small{display:block;font-weight:500;color:var(--ink3);font-size:12px}
-    .st-row.off .st-nm,.st-row.off .st-mo{opacity:.55}
-    .st-ft{grid-column:2/-1;font-size:12.5px;color:var(--ink3)}
+    .st-row.off .st-nm,.st-row.off .st-mo,.st-row.off .st-lg{opacity:.55}
+    .st-ft{grid-column:3/-1;font-size:12.5px;color:var(--ink3)}
     .st-mo s{display:block;font-weight:500;color:var(--ink3);font-size:12px}
-    .st-cb{grid-column:2/-1;display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font-size:12.5px;color:#92400E;background:#FFF8E6;border-radius:9px;padding:6px 10px}.st-cb svg{width:14px;height:14px}
+    .st-cb{grid-column:3/-1;display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font-size:12.5px;color:#92400E;background:#FFF8E6;border-radius:9px;padding:6px 10px}.st-cb svg{width:14px;height:14px}
     .st-ft{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
     .q .st-ed{border:1px solid #E7E5E0;background:#fff;border-radius:9px;padding:6px 11px;font:inherit;font-size:12.5px;font-weight:700;color:#44403C;cursor:pointer}.q .st-ed:hover{border-color:#FEAC01}
     .st-ir{color:var(--ink3)!important;font-weight:500!important}
@@ -431,7 +472,7 @@ function Estilos() {
     .st-full{width:100%;justify-content:center;margin-top:8px}
     @media(max-width:900px){.st-cart{bottom:-28px;margin:14px 0 -28px}}
     @media(max-width:640px){.st-hero{flex-direction:column;align-items:stretch;padding:18px}.st-hr{align-items:stretch;text-align:left}.st-hr>b{font-size:26px}
-      .st-row{grid-template-columns:auto minmax(0,1fr) auto;padding:13px 14px}.st-est{grid-column:2;grid-row:2}.st-mo{grid-column:3;grid-row:1/3}.st-ft{grid-column:2/-1}
+      .st-row{grid-template-columns:auto auto minmax(0,1fr) auto;padding:13px 14px;gap:4px 10px}.st-row .st-lg{width:30px;height:30px}.st-ft{grid-column:3/-1}
       .q.st-ov{align-items:end;padding:0}.st-sh{border-radius:20px 20px 0 0}
       .st-sh{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);padding-bottom:max(22px,env(safe-area-inset-bottom))}.st-sh.se{padding-bottom:0}.se-f{padding-bottom:max(14px,env(safe-area-inset-bottom))}.se-md{grid-template-columns:1fr}.se-pl{grid-template-columns:1fr 1fr}.se-f .q-btn,.se-f button{flex:1;justify-content:center}.se-tot{flex-basis:100%}
       .st-cart{gap:12px;padding:9px 9px 9px 12px;border-radius:16px}}

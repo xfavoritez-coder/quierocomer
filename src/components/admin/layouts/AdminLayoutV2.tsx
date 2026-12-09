@@ -586,7 +586,8 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     paginalinks: [`/${slugSel}`, "Ver tu página de links como la ve tu cliente (se abre en otra pestaña)"],
     tienda: [`/ecommerce/${slugSel}`, "Ver tu tienda como la ve tu cliente (se abre en otra pestaña)"],
     menudig: [`/qr/${slugSel}`, "Ver tu menú digital como lo ve tu cliente (se abre en otra pestaña)"],
-    loyalty: [`/fidelidad/${slugSel}`, "Ver tu tarjeta de Loyalty como la ve tu cliente (se abre en otra pestaña)"],
+    // En el celular, Loyalty muestra solo el número de miembros, sin el enlace externo (dueño, dic 2026).
+    ...(mob ? {} : { loyalty: [`/fidelidad/${slugSel}`, "Ver tu tarjeta de Loyalty como la ve tu cliente (se abre en otra pestaña)"] as [string, string] }),
   } : {};
   // Logo del local en la pastilla del menú (celular); con «Todas» va el ícono de tienda.
   const logoMenu = vista.tipo !== "una" ? <Pila rs={rsVista} card={18} paso={4} badge={false} /> : <Logo r={selected} size={24} />;

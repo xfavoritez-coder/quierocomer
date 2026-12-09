@@ -36,7 +36,7 @@ async function dueno(req: NextRequest, ids: string[]) {
       id: true, email: true,
       restaurants: {
         where: { id: { in: ids } },
-        select: { id: true, name: true, commune: true, address: true, ecommerceStoreConfig: true, subscriptionStatus: true, currentPeriodEnd: true, trialEndsAt: true, billingExempt: true, flowSubscriptionId: true, billingCustomPrice: true },
+        select: { id: true, name: true, logoUrl: true, commune: true, address: true, ecommerceStoreConfig: true, subscriptionStatus: true, currentPeriodEnd: true, trialEndsAt: true, billingExempt: true, flowSubscriptionId: true, billingCustomPrice: true },
       },
     },
   });
@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
   const filas = await Promise.all(rs.map(async (r) => {
     const tot = await calculateMonthlyTotal(r.id);
     return {
-      id: r.id, nombre: sucursal(r), estado: r.billingExempt ? "EXEMPT" : r.subscriptionStatus,
+      id: r.id, nombre: sucursal(r), marca: r.name, logo: ((r.ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl || r.logoUrl || null), estado: r.billingExempt ? "EXEMPT" : r.subscriptionStatus,
       vence: (r.trialEndsAt && r.subscriptionStatus === "TRIALING" ? r.trialEndsAt : r.currentPeriodEnd)?.toISOString() || null,
       mensualNeto: tot.totalNet, mensual: tot.totalGross,
       plan: tot.items.map((i) => nombreItem(i.itemId, i.name)).filter(Boolean),
