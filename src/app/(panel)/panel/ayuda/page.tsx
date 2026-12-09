@@ -39,7 +39,7 @@ export default function AyudaPage() {
       <a className="sp-hero" href={wa()} target="_blank" rel="noopener noreferrer">
         <span className="sp-ic"><WhatsAppIcon size={30} /></span>
         <span className="sp-ht"><b>Hablar con soporte</b><small>WhatsApp · {NUMERO_TXT}</small></span>
-        <span className="sp-go">Abrir WhatsApp<ChevronRight /></span>
+        <span className="sp-go">Iniciar chat<ChevronRight /></span>
       </a>
 
       <h2 className="sp-h2">¿Sobre qué necesitas ayuda?</h2>
