@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronRight, Clock, SlidersHorizontal, X } from "lucide-react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
-import { Av, Btn, Panel, Pill, Stats, Toast, V2Styles, initials } from "@/components/v2/ui";
+import { Av, Btn, Panel, Pill, Seg, Stats, Toast, V2Styles, initials } from "@/components/v2/ui";
 import {
   Barras, BarrasH, COMPARAR, Caja, Delta, PERIODOS, SinDatos, compararDefecto, diaCorto, diaSem, hoyCL, num, ordenTabla, rango, rangoComparar, useJson,
   type Rango,
@@ -49,7 +49,7 @@ type K = { visitantes: number; visitas: number; duracionMs: number; platosPorVis
 type ResumenR = { actual: K & { conCuenta: number; llamadas: number }; comparar: K | null; serie: { k: string; visitas: number; visitantes: number }[]; serieComparar: { k: string; visitas: number }[] | null; horas: number[]; top: { name: string; visitas: number }[] };
 type PlatosR = {
   visitas: number;
-  filas: { id: string; name: string; categoria: string | null; activo: boolean; nuevo: boolean; aperturas: number; visitas: number; pct: number; promMs: number | null }[];
+  filas: { id: string; name: string; categoria: string | null; foto: string | null; activo: boolean; nuevo: boolean; aperturas: number; visitas: number; pct: number; promMs: number | null }[];
   categorias: { name: string; totalMs: number; pct: number }[];
   porHorario: { key: string; label: string; hint: string; name: string; photo: string | null; count: number; sales: number }[];
   salud: { total: number; healthScore: number; withoutPhoto: Salud; withoutDescription: Salud; weakDescription: Salud; withoutPrice: Salud } | null;
@@ -256,15 +256,16 @@ function PlatosTab({ c }: { c: Ctx }) {
   const ventas = useMemo(() => new Map((x?.rows || []).filter((f) => f.mapped).map((f) => [f.dishId, f.sales])), [x]);
   if (!data) return <Cargando error={error} />;
   const base = data.filas.map((f) => ({ ...f, ventas: ventas.has(f.id) ? (ventas.get(f.id) as number) : null }));
-  const o = ordenTabla(c, base, {
-    plato: { v: (f) => f.name, txt: true }, categoria: { v: (f) => f.categoria, txt: true }, visitas: { v: (f) => f.visitas }, pct: { v: (f) => f.pct },
-    aperturas: { v: (f) => f.aperturas }, tiempo: { v: (f) => f.promMs }, ventas: { v: (f) => f.ventas }, sepiden: { v: (f) => (f.ventas != null && f.aperturas ? f.ventas / f.aperturas : null) },
-  }, "visitas");
   const abiertos = base.filter((f) => f.visitas > 0);
   const top = [...abiertos].sort((p, q) => q.visitas - p.visitas)[0];
   const lento = [...abiertos].filter((f) => (f.promMs || 0) >= 1000 && f.aperturas >= 2).sort((p, q) => (q.promMs || 0) - (p.promMs || 0))[0];
   const nadie = base.filter((f) => f.activo && !f.nuevo && f.visitas === 0);
   const s = data.salud;
+  const ver = (["menos", "sin"] as const).find((k) => k === c.sp.get("ver")) || "mas";
+  const todos = c.sp.get("todos") === "1";
+  const porVisitas = [...base].sort((p, q) => q.visitas - p.visitas || q.aperturas - p.aperturas || p.name.localeCompare(q.name)).map((f, i) => ({ ...f, rk: f.visitas ? i + 1 : 0 }));
+  const maxVis = porVisitas[0]?.visitas || 0;
+  const lista = ver === "sin" ? porVisitas.filter((f) => f.activo && f.visitas === 0) : ver === "menos" ? porVisitas.filter((f) => f.visitas > 0).reverse() : porVisitas.filter((f) => f.visitas > 0);
   return (<>
     <div className="q-rp-k4"><Stats items={[
       { label: "Platos abiertos", value: `${num(abiertos.length)} de ${num(base.filter((f) => f.activo).length)}`, sub: data.visitas ? `en ${num(data.visitas)} visitas` : "Sin visitas" },
@@ -272,6 +273,35 @@ function PlatosTab({ c }: { c: Ctx }) {
       { label: "Más rato mirando", value: <span className="q-rp-kt">{lento?.name || "—"}</span>, sub: lento ? `${msTxt(lento.promMs)} en promedio` : "—" },
       { label: "Nadie lo abrió", value: num(nadie.length), tone: nadie.length ? "warn" : undefined, sub: nadie.length ? "platos con más de 7 días" : "Todos tuvieron visitas" },
     ]} /></div>
+
+    {/* Ranking (dueño, dic 2026: «la tab platos está anticuada»): en vez de la tabla de 6 columnas, una lista con foto,
+        barra del % de visitas y los datos de cada plato. Filtro Más mirados / Menos mirados / Sin visitas (?ver=) y
+        «Ver todos» (?todos=1). La tabla completa queda oculta para que «Exportar» siga bajando el CSV igual que antes. */}
+    <Caja t="Ranking de platos" extra={base.length ? <Seg value={ver} options={[["mas", "Más vistos"], ["menos", "Menos vistos"], ["sin", `Sin abrir${nadie.length ? ` (${nadie.length})` : ""}`]]} onChange={(v) => c.setSp({ ver: v === "mas" ? null : v, todos: null })} /> : undefined}>
+      {!base.length ? <SinDatos t="Tu carta no tiene platos" txt="Agrega platos en Mi carta y aparecerán aquí." accion={<Link className="q-rp-ver" href="/panel/menus">Ir a Mi carta →</Link>} />
+        : !lista.length ? <p className="q-rp-vac">{ver === "sin" ? "Todos tus platos tuvieron visitas en este período. ¡Bien!" : "Nadie abrió un plato en este período."}</p> : (<>
+        <ol className="q-pl">{(todos ? lista : lista.slice(0, 10)).map((f) => (
+          <li key={f.id}>
+            <span className={`q-pl-n${f.rk && f.rk <= 3 ? " top" : ""}`}>{f.rk || ""}</span>
+            {f.foto ? <img className="q-pl-f" src={f.foto} alt="" loading="lazy" /> : <span className="q-pl-f q-pl-f0">{initials(f.name)}</span>}
+            <div className="q-pl-c">
+              <div className="q-pl-t"><b>{f.name}</b>{!f.activo && <em>oculto</em>}{f.nuevo && <em className="nv">nuevo</em>}</div>
+              <small>{f.categoria || "Sin categoría"}</small>
+              {f.visitas > 0 && <i className="q-pl-b"><b style={{ width: `${Math.max(3, (f.visitas / (maxVis || 1)) * 100)}%` }} /></i>}
+            </div>
+            <div className="q-pl-d">
+              {f.visitas ? <><b>{num(f.visitas)} {f.visitas === 1 ? "visita" : "visitas"}</b><small>{f.pct.toLocaleString("es-CL")}% de las visitas · {msTxt(f.promMs)} mirando</small></>
+                : <small>Nadie lo abrió</small>}
+              {x && f.ventas != null && <small className="q-pl-v">{num(f.ventas)} vendidos{f.aperturas ? ` · se piden ${pc(f.ventas, f.aperturas)}%` : ""}</small>}
+            </div>
+          </li>
+        ))}</ol>
+        {lista.length > 10 && <button type="button" className="q-pl-mas" onClick={() => c.setSp({ todos: todos ? null : "1" })}>{todos ? "Ver menos" : `Ver los ${num(lista.length)} platos`}</button>}
+      </>)}
+      <table className="q-rp-t" hidden><thead><tr><th>Plato</th><th>Categoría</th><th>Visitas que lo abren</th><th>% de las visitas</th><th>Veces abierto</th><th>Tiempo mirando</th>{x && <><th>Vendidos</th><th>Se piden</th></>}</tr></thead>
+        <tbody>{porVisitas.map((f) => <tr key={f.id}><td>{f.name}</td><td>{f.categoria || ""}</td><td>{f.visitas}</td><td>{f.pct}%</td><td>{f.aperturas}</td><td>{msTxt(f.promMs)}</td>{x && <><td>{f.ventas ?? ""}</td><td>{f.ventas != null && f.aperturas ? `${pc(f.ventas, f.aperturas)}%` : ""}</td></>}</tr>)}</tbody></table>
+    </Caja>
+    <p className="q-rp-nota">«Visitas» cuenta cada visita una sola vez aunque abra el plato varias veces. «Mirando» es el promedio de tiempo con el plato abierto.{x ? " «Se piden» = de cada 100 veces que lo abren, cuántos se venden (ventas de Toteat; puede pasar de 100% si lo piden directo al garzón)." : ""}</p>
 
     {data.porHorario.length > 0 && (
       <Caja t="El plato estrella de cada momento del día">
@@ -281,26 +311,12 @@ function PlatosTab({ c }: { c: Ctx }) {
             <small>{p.label} <em>{p.hint} h</em></small>
             {p.photo ? <img src={p.photo} alt="" /> : <span className="q-md-ph">{initials(p.name)}</span>}
             <b>{p.name}</b>
-            <span>{num(p.count)} visitas{p.sales > 0 ? ` · ${num(p.sales)} vendidos` : ""}</span>
+            <span>{num(p.count)} {p.count === 1 ? "visita" : "visitas"}{p.sales > 0 ? ` · ${num(p.sales)} vendidos` : ""}</span>
           </div>
         ))}</div>
       </Caja>
     )}
 
-    <Caja t="Todos los platos" className="q-rp-tw" extra={<span className="q-rp-sw">Desliza →</span>}>
-      {!base.length ? <SinDatos t="Tu carta no tiene platos" txt="Agrega platos en Mi carta y aparecerán aquí." accion={<Link className="q-rp-ver" href="/panel/menus">Ir a Mi carta →</Link>} /> : (
-        <div className="q-rp-sc"><table className="q-rp-t">
-          <thead><tr>{o.th("plato", "Plato", "fx")}{o.th("categoria", "Categoría", "fx")}{o.th("visitas", "Visitas que lo abren")}{o.th("pct", "% de las visitas")}{o.th("aperturas", "Veces abierto")}{o.th("tiempo", "Tiempo mirando")}
-            {x && o.th("ventas", "Vendidos")}{x && o.th("sepiden", "Se piden")}</tr></thead>
-          <tbody>{o.filas.slice(0, 300).map((f) => (
-            <tr key={f.id}><td className="fx"><b>{f.name}</b>{!f.activo && <small>oculto</small>}{f.nuevo && <small>nuevo</small>}</td><td className="fx q-md-cat">{f.categoria || "—"}</td>
-              <td>{f.visitas ? num(f.visitas) : <span className="q-md-0">0</span>}</td><td>{f.pct ? `${f.pct.toLocaleString("es-CL")}%` : "—"}</td><td>{num(f.aperturas)}</td><td>{msTxt(f.promMs)}</td>
-              {x && <td>{f.ventas == null ? "—" : num(f.ventas)}</td>}{x && <td>{f.ventas != null && f.aperturas ? `${pc(f.ventas, f.aperturas)}%` : "—"}</td>}</tr>
-          ))}</tbody>
-        </table></div>
-      )}
-    </Caja>
-    <p className="q-rp-nota">«Visitas que lo abren» cuenta cada visita una sola vez aunque abra el plato varias veces. «Tiempo mirando» es el promedio con el plato abierto.{x ? " «Se piden» = de cada 100 veces que lo abren, cuántos se venden (ventas de Toteat; puede pasar de 100% si lo piden directo al garzón)." : ""}</p>
 
     <div className="q-rp-g2">
       <Caja t="Dónde se quedan más rato">
@@ -558,6 +574,29 @@ function MdStyles() {
     .q-md .q-rp-t tbody tr:hover td{background:#FCFBF9}
     .q-md .q-rp-t td.fx small{margin-left:6px;font-size:11.5px;color:var(--mute)}
     .q-md-cat{color:var(--ink3)}
+    .q-pl{list-style:none;margin:0;padding:0 18px}
+    .q-pl li{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}.q-pl li:first-child{border-top:0}
+    .q-pl-n{flex:none;width:22px;text-align:center;font-size:12.5px;font-weight:700;color:var(--mute)}
+    .q-pl-n.top{color:var(--amber-ink)}
+    .q-md .q-seg button{white-space:nowrap}
+    .q-pl-f{flex:none;width:46px;height:46px;border-radius:12px;object-fit:cover;background:#F3F1EC}
+    .q-pl-f0{display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--ink3)}
+    .q-pl-c{flex:1;min-width:0}
+    .q-pl-t{display:flex;align-items:center;gap:6px;min-width:0}.q-pl-t b{font-size:14.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .q-pl-t em{flex:none;font-style:normal;font-size:11px;font-weight:600;color:var(--ink3);background:#F3F1EC;border-radius:6px;padding:1px 6px}.q-pl-t em.nv{color:#067647;background:#ECFDF3}
+    .q-pl-c>small{display:block;font-size:12.5px;color:var(--ink3);margin-top:1px}
+    .q-pl-b{display:block;height:6px;border-radius:9px;background:#F3F1EC;margin-top:7px;overflow:hidden;max-width:420px}.q-pl-b b{display:block;height:100%;border-radius:9px;background:var(--amber)}
+    .q-pl-d{flex:none;text-align:right;display:flex;flex-direction:column;gap:1px;min-width:150px}
+    .q-pl-d b{font-size:14px;color:var(--ink)}.q-pl-d small{font-size:12px;color:var(--ink3)}.q-pl-d .q-pl-v{color:#067647;font-weight:600}
+    .q-pl-mas{display:block;width:calc(100% - 36px);margin:4px 18px 16px;padding:10px;border-radius:10px;border:1px dashed var(--pline);background:#fff;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink2);cursor:pointer}
+    .q-pl-mas:hover{border-color:var(--amber);color:var(--amber-ink)}
+    @media(max-width:720px){
+      .q-pl{padding:0 14px}.q-pl li{flex-wrap:wrap;gap:10px}
+      .q-pl-d{min-width:0;width:100%;text-align:left;padding-left:84px;margin-top:-4px}
+      .q-md .q-seg button{padding:7px 10px;font-size:13px}
+      .q-pl-f{width:42px;height:42px}
+    }
+
     .q-md-0{color:var(--mute)}
     .q-md-pc{font-weight:500;color:var(--ink3);font-size:12.5px}
     .q-md-hor{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:2px 18px 0}
