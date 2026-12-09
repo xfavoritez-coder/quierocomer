@@ -5,8 +5,9 @@ import { flowPost, safeFlowEmail } from "@/lib/billing/flow";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
 import { inscripciones } from "@/lib/billing/autopago";
 import { type ItemSel, totalConItems, validarItems } from "@/lib/billing/grupo-items";
-import { dctoMulti, nombreItem, TRAMOS_MULTI } from "@/lib/precios/catalogo";
+import { nombreItem, TRAMOS_MULTI } from "@/lib/precios/catalogo";
 import { getPricing } from "@/lib/pricing";
+import { otrasAlDia, pctMultisucursal } from "@/lib/billing/multisucursal";
 
 /**
  * Pago de varias sucursales juntas (Mi suscripción con «Todas las sucursales»).
@@ -79,7 +80,11 @@ export async function GET(req: NextRequest) {
   }));
   // Mismo orden en que llegaron los ids (el del menú).
   filas.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-  return NextResponse.json({ sucursales: filas, tramos: TRAMOS_MULTI });
+  // Descuento multisucursal: también cuentan las sucursales al día que no se pagan ahora (aquí o fuera de esta lista).
+  const ahora = new Date();
+  const alDia = rs.filter((r) => !r.billingExempt && r.subscriptionStatus === "ACTIVE" && !!r.currentPeriodEnd && r.currentPeriodEnd > ahora).map((r) => r.id);
+  const fuera = await otrasAlDia(rs.map((r) => r.id)).catch(() => 0);
+  return NextResponse.json({ sucursales: filas.map((f) => ({ ...f, alDia: alDia.includes(f.id) })), fuera, tramos: TRAMOS_MULTI });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -119,9 +124,9 @@ export async function POST(req: NextRequest) {
     .filter((x) => !x.r.billingExempt && x.tot.totalGross > 0)
     .map((x) => ({ id: x.r.id, nombre: sucursal(x.r), neto: x.tot.totalNet, bruto: x.tot.totalGross, items: x.items, especial: x.r.billingCustomPrice != null }));
   if (!lineas.length) return NextResponse.json({ error: "Estas sucursales no tienen nada que pagar. Elige un plan primero." }, { status: 400 });
-  // Descuento multisucursal: según cuántas sucursales van en ESTE pago. Misma cuenta que muestra la pantalla.
-  await getPricing().catch(() => null); // tramos de /admin/planes
-  const pct = dctoMulti(lineas.length);
+  // Descuento multisucursal (dueño, dic 2026): las que van en ESTE pago + las otras del dueño que están al día
+  // (se paguen juntas o no). Misma cuenta que muestra la pantalla.
+  const { pct, n: nMulti } = await pctMultisucursal(lineas.map((l) => l.id));
   const listaBruto = lineas.reduce((s, l) => s + l.bruto, 0);
   if (pct > 0) for (const l of lineas) if (!l.especial) { l.neto = Math.round(l.neto * (1 - pct / 100)); l.bruto = Math.round(l.bruto * (1 - pct / 100)); }
   const total = lineas.reduce((s, l) => s + l.bruto, 0);
@@ -141,7 +146,7 @@ export async function POST(req: NextRequest) {
     await prisma.panelActivity.createMany({
       data: lineas.map((l) => ({
         restaurantId: l.id, action: "group_payment_pending",
-        details: { token: payment.token, commerceOrder, amountNet: l.neto, amountGross: l.bruto, total, sucursales: lineas.length, ownerId: owner.id, ...(pct > 0 ? { dctoMultisucursal: pct, totalSinDescuento: listaBruto } : {}), ...(l.items ? { items: l.items } : {}) },
+        details: { token: payment.token, commerceOrder, amountNet: l.neto, amountGross: l.bruto, total, sucursales: lineas.length, ownerId: owner.id, ...(pct > 0 ? { dctoMultisucursal: pct, sucursalesMulti: nMulti, totalSinDescuento: listaBruto } : {}), ...(l.items ? { items: l.items } : {}) },
       })),
     });
     return NextResponse.json({ ok: true, url: `${payment.url}?token=${payment.token}`, total });

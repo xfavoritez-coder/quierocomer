@@ -5,6 +5,7 @@ import { checkAdminAuth } from "@/lib/adminAuth";
 import { getPricing } from "@/lib/pricing";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
 import { usoTienda } from "@/lib/billing/order-limits";
+import { pctMultisucursal } from "@/lib/billing/multisucursal";
 
 /**
  * GET /api/billing/subscription-data?restaurantId=X
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
   // Todas las queries en un solo Promise.all — antes ordersThisMonth e invoices iban secuenciales.
   // calculateMonthlyTotal ya llama a getRestaurantSubscriptions, así que billing.items = subscriptions.
 
-  const [restaurant, config, billing, payments, promo, uso, invoices] = await Promise.all([
+  const [restaurant, config, billing, payments, promo, uso, invoices, multi] = await Promise.all([
     prisma.restaurant.findUnique({
       where: { id: restaurantId },
       select: {
@@ -57,6 +58,8 @@ export async function GET(req: NextRequest) {
       orderBy: { emittedAt: "desc" },
       take: 20,
     }),
+    // Descuento multisucursal de «Pagar ahora»: esta + las otras sucursales del dueño al día.
+    pctMultisucursal([restaurantId]).catch(() => ({ pct: 0, n: 1, otras: 0 })),
   ]);
   const subscriptions = billing.items;
 
@@ -85,6 +88,7 @@ export async function GET(req: NextRequest) {
     billing,
     // Descuento especial con nombre (lo pone el superadmin): se muestra en Mi suscripción.
     promo,
+    multi: restaurant.billingCustomPrice != null || restaurant.billingExempt ? { pct: 0, n: multi.n } : { pct: multi.pct, n: multi.n },
     catalog: {
       plans: config.plans,
       addons: config.addons,

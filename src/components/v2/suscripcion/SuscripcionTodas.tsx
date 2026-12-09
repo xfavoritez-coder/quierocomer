@@ -15,7 +15,7 @@ import { guardarVista } from "@/components/v2/vistaSucursal";
 import { Box, Btn, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import CargaQC from "@/components/v2/CargaQC";
 
-type Fila = { id: string; nombre: string; estado: string; vence: string | null; mensual: number; plan: string[]; itemIds: string[]; automatico: boolean; laPago: boolean; precioEspecial?: boolean };
+type Fila = { id: string; nombre: string; estado: string; vence: string | null; mensual: number; plan: string[]; itemIds: string[]; automatico: boolean; laPago: boolean; precioEspecial?: boolean; alDia?: boolean };
 /** Cambio de plan de una sucursal que está en el carrito (aún no aplicado). */
 type Cambio = { itemIds: string[]; mensual: number; nombres: string[]; mas: string[]; menos: string[] };
 const fecha = (s: string | null) => (s ? new Date(s).toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "—");
@@ -23,6 +23,7 @@ const fecha = (s: string | null) => (s ? new Date(s).toLocaleDateString("es-CL",
 export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titulo: string }) {
   const session = useSessionContext();
   const [filas, setFilas] = useState<Fila[] | null>(null);
+  const [fuera, setFuera] = useState(0);
   const [err, setErr] = useState(false);
   const [sel, setSel] = useState<Record<string, boolean>>({});
   const [confirmar, setConfirmar] = useState(false);
@@ -52,7 +53,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
       try { guardado = JSON.parse(sessionStorage.getItem(CLAVE) || "{}"); } catch {}
       const fs = d.sucursales as Fila[];
       guardado = Object.fromEntries(Object.entries(guardado).filter(([id]) => fs.some((f) => f.id === id)));
-      setFilas(fs); setCambiosS(guardado);
+      setFilas(fs); setCambiosS(guardado); setFuera(typeof d.fuera === "number" ? d.fuera : 0);
       setSel(Object.fromEntries(fs.map((f) => [f.id, pagable(f, guardado[f.id]) && (f.laPago || !!guardado[f.id])])));
     }).catch(() => setErr(true));
   }, [idsKey, CLAVE]);
@@ -76,13 +77,15 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
   // Descuento multisucursal (dueño, dic 2026): según cuántas sucursales van en este pago; cubre todo lo del local.
   // Las de precio especial negociado no llevan descuento. El servidor (group-pay) hace la misma cuenta.
   const pagan = elegidas.filter((f) => monto(f) > 0);
-  const pct = dctoMulti(pagan.length);
+  // También cuentan las sucursales del dueño que ya están al día y no van en este pago (dueño, dic 2026).
+  const alDiaFuera = (filas || []).filter((f) => !sel[f.id] && f.alDia).length + fuera;
+  const pct = dctoMulti(pagan.length + alDiaFuera);
   const conDcto = (f: Fila) => (pct && !f.precioEspecial ? Math.round(monto(f) * (1 - pct / 100)) : monto(f));
   const subtotal = elegidas.reduce((s, f) => s + monto(f), 0);
   const total = elegidas.reduce((s, f) => s + conDcto(f), 0);
   const ahorro = subtotal - total;
-  const sinMarcar = (filas || []).filter((f) => !sel[f.id] && pagable(f, cambios[f.id]));
-  const pctMas = dctoMulti(pagan.length + 1);
+  const sinMarcar = (filas || []).filter((f) => !sel[f.id] && !f.alDia && pagable(f, cambios[f.id]));
+  const pctMas = dctoMulti(pagan.length + alDiaFuera + 1);
   const ahorroMas = sinMarcar[0] && pctMas > 0 && !sinMarcar[0].precioEspecial ? Math.round(monto(sinMarcar[0]) * pctMas / 100) : 0;
   const conCambios = Object.keys(cambios).length;
   const pendientes = elegidas.filter((f) => ["PAST_DUE", "UNPAID"].includes(f.estado)).length;
@@ -134,13 +137,14 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
         {filas.filter((f) => f.estado !== "EXEMPT").length > 1 && <div className="st-tr" aria-label="Descuento multisucursal">
           <div className="st-tr-h">
             <span className="st-tr-i" aria-hidden><Tag /></span>
-            <div className="st-tr-t"><b>Descuento multisucursal</b><span>Mientras más sucursales pagas juntas, menos pagas por cada una.</span></div>
+            <div className="st-tr-t"><b>Descuento multisucursal</b><span>Cuentan todas tus sucursales al día, las pagues juntas o en su propia fecha.</span></div>
           </div>
           <div className="st-tr-l" style={{ ["--n" as string]: TRAMOS_MULTI.length + 1 }}>
             {([[1, 1, 0], ...TRAMOS_MULTI] as [number, number | null, number][]).map(([d, h, p]) => {
               const maxP = Math.max(1, ...TRAMOS_MULTI.map((t) => t[2]));
-              const on = pagan.length >= d && (h == null || pagan.length <= h) || (d === 1 && pagan.length < 1);
-              const paso = !on && pagan.length > (h ?? Infinity);
+              const nT = pagan.length + alDiaFuera;
+              const on = nT >= d && (h == null || nT <= h) || (d === 1 && nT < 1);
+              const paso = !on && nT > (h ?? Infinity);
               return <div key={d} className={`st-tr-c${on ? " on" : ""}${paso ? " ok" : ""}${p === 0 ? " z" : ""}`}>
                 <div className="st-tr-b" style={{ height: 34 + Math.round((p / maxP) * 52) }}>{on && <i className="st-tr-pin">Estás aquí</i>}<b>{p ? `−${p}%` : "0%"}</b></div>
                 <span>{h == null ? `${d} o más` : d === h ? (d === 1 ? "1 sucursal" : `${d} sucursales`) : `${d} a ${h}`}</span>
@@ -187,7 +191,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
           <p className="st-sub">Un solo pago. Cada sucursal suma 30 días a su plan{conCambios ? " y los cambios de plan se activan apenas se confirme" : ""}.</p>
           <div className="st-ls">{elegidas.map((f) => <div key={f.id}><span>{f.nombre}<small>{cambios[f.id] ? `Plan nuevo: ${resumenPlan(cambios[f.id].nombres)}` : f.estado === "ACTIVE" && f.vence ? `Al día hasta el ${fecha(f.vence)}` : etiqueta(f.estado)}</small></span><b>{fmt(monto(f))}</b></div>)}</div>
           {ahorro > 0 && <><div className="st-st"><span>Subtotal</span><b>{fmt(subtotal)}</b></div>
-            <div className="st-dc"><span>Descuento multisucursal · {pagan.length} sucursales · −{pct}%</span><b>−{fmt(ahorro)}</b></div></>}
+            <div className="st-dc"><span>Descuento multisucursal · {pagan.length + alDiaFuera} sucursales{alDiaFuera ? ` (${alDiaFuera} ya al día)` : ""} · −{pct}%</span><b>−{fmt(ahorro)}</b></div></>}
           <div className="st-tt"><span>Total</span><b>{fmt(total)}</b></div>
           <Btn kind="pri" disabled={pagando} onClick={pagar} className="st-btn st-full">{pagando ? "Procesando…" : "Ir a pagar con Webpay"}</Btn>
           <Btn disabled={pagando} onClick={() => setConfirmar(false)} className="st-full">Volver</Btn>

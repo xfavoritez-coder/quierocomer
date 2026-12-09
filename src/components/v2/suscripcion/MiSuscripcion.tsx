@@ -24,6 +24,8 @@ type SubData = {
   billing: { totalNet: number; totalGross: number; customPrice: number | null; discount: number };
   catalog: { plans: PlanItem[]; addons: PlanItem[] };
   promo?: Promo | null;
+  /** Descuento multisucursal de «Pagar ahora» (esta + las otras sucursales del dueño al día). */
+  multi?: { pct: number; n: number };
   payments: { id: string; date: string; method: string; amount: number; plan: string | null }[];
   invoices: { id: string; periodo: string | null; pdfUrl: string | null; date: string; amount: number }[];
   billingInfo: Record<string, string | null>;
@@ -168,7 +170,8 @@ function UnaSucursal() {
   // ¿Le toca pagar? Vence en 5 días o menos, ya venció o está pausado, y no tiene pago automático.
   const pendiente = !!r && !r.billingExempt && r.billingCustomPrice == null && !r.hasAutoRenewal && ap?.estado !== "activo" && actualNet > 0
     && ["ACTIVE", "PAST_DUE", "UNPAID", "CANCELED"].includes(r.subscriptionStatus) && (!r.currentPeriodEnd || +new Date(r.currentPeriodEnd) - ahora <= PLAZO_DIAS * 864e5);
-  const hoy = calcularHoy(sel, actual, { actualNet, quedan, activo: vigente, dirty, desde: vigente ? fecha(r!.currentPeriodEnd) : null, promo });
+  const multiPct = data?.multi?.pct || 0;
+  const hoy = calcularHoy(sel, actual, { actualNet, quedan, activo: vigente, dirty, desde: vigente ? fecha(r!.currentPeriodEnd) : null, promo, multi: multiPct });
   // Módulos «Próximamente» (los marca el superadmin en pricing_config), en ids del catálogo.
   const pronto = useMemo(() => new Set((data?.catalog.addons || []).filter((a) => a.comingSoon).map((a) => idCatalogo(a.id))), [data]);
 
@@ -345,6 +348,7 @@ function UnaSucursal() {
           {hoy.monto > 0 ? <div className="q-ck-p">
             {sel.anual && <div><span>12 meses × {fmt(cuentaSel.total)}</span><b>{fmt(cuentaSel.total * 12)}</b></div>}
             {prorrateo && <div><span>{hoy.nota}</span><b>{fmt(neto)}</b></div>}
+            {!dirty && !sel.anual && multiPct > 0 && <div className="dc"><span><Tag />Multisucursal · {data.multi!.n} sucursales al día · −{multiPct}%</span><b>−{fmt(Math.round((cuentaSel.mes * multiPct) / 100))}</b></div>}
             <div><span>Neto</span><b>{fmt(neto)}</b></div>
             <div><span>IVA (19%)</span><b>{fmt(iva)}</b></div>
             <div className="tot"><span>Total a pagar hoy</span><b>{fmt(hoy.monto)}</b></div>
@@ -375,8 +379,8 @@ function UnaSucursal() {
           const p = dctoMulti(n);
           if (n < 2 || !p || !actualNet) return null;
           return <div className="q-msuc"><span className="q-msuc-i"><Tag /></span>
-            <p>Tienes <b>{n} sucursales</b>. Si las pagas juntas te llevas <b>−{p}% en cada una</b>.</p>
-            <button type="button" onClick={() => { guardarVista("todas"); window.location.href = "/panel/suscripcion"; }}>Pagar todas juntas →</button></div>;
+            <p>Tienes <b>{n} sucursales</b>. Mientras estén al día, cada una paga con <b>−{p}%</b>, juntas o en su propia fecha.</p>
+            <button type="button" onClick={() => { guardarVista("todas"); window.location.href = "/panel/suscripcion"; }}>Ver todas →</button></div>;
         })()}
         <nav className="q-tabs">
           {([["plan", "Tu plan"], ["pagos", "Pagos y boletas"], ["facturacion", "Datos de facturación"]] as [Pestana, string][]).map(([k, l]) => <button type="button" key={k} className={pest === k ? "on" : ""} onClick={() => setPest(k)}>{l}</button>)}
@@ -533,7 +537,7 @@ function Styles() {
     .q-ck b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;color:var(--ink)}
     .q-ck-it>div>span{color:var(--ink)}.q-ck-it small{display:block;font-size:12px;color:var(--ink3)}
     .q-ck-s{border-top:1px solid var(--line);padding-top:10px}.q-ck-s>div>span{color:var(--ink2)}
-    .q-ck-s .dc span,.q-ck-s .dc b{color:#15803D;font-weight:600}.q-ck-s .dc span{display:inline-flex;align-items:center;gap:6px}.q-ck-s .dc svg{width:14px;height:14px}
+    .q-ck-s .dc span,.q-ck-s .dc b,.q-ck-p .dc span,.q-ck-p .dc b{color:#15803D;font-weight:600}.q-ck-s .dc span,.q-ck-p .dc span{display:inline-flex;align-items:center;gap:6px}.q-ck-s .dc svg,.q-ck-p .dc svg{width:14px;height:14px}
     .q-ck-s .tm{margin-top:4px;padding-top:9px;border-top:1px dashed var(--line)}.q-ck-s .tm span{font-weight:700;color:var(--ink)}.q-ck-s .tm b{font-weight:700}.q-ck-s .tm small{font-size:12px;font-weight:500;color:var(--ink3)}
     .q-ck-ah{margin:6px 0 0;display:inline-block;font-size:12.5px;font-weight:700;color:#15803D;background:#ECFDF3;border-radius:8px;padding:4px 10px}
     .q-ck-p{background:#FAFAF8;border:1px solid var(--line);border-radius:14px;padding:12px 14px}.q-ck-p>div>span{color:var(--ink2)}

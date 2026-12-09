@@ -7,6 +7,7 @@ import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
 import { getPricing } from "@/lib/pricing";
 import { calcular, cobrosAlContratar, idConfig } from "@/lib/precios/catalogo";
 import { getPromo, marcarPromoAplicada } from "@/lib/billing/promo";
+import { pctMultisucursal } from "@/lib/billing/multisucursal";
 import { ACCION_PENDIENTE, IVA, aplicarItems, descuentoEsNuestro, guardarCombo, itemsDe, limpiarSeleccion } from "@/lib/billing/planNuevo";
 
 const DIA = 864e5;
@@ -84,11 +85,15 @@ export async function POST(req: NextRequest) {
   const guardar = async () => { await aplicarItems(restaurantId, items); await guardarCombo(restaurantId, cuenta.desc + promoMonto); await marcarPromoAplicada(restaurantId, promoMonto); };
 
   let tipo: "anual" | "mes" | "prorrateo";
+  let multi = { pct: 0, n: 1 };
   let chargeNet: number;
   if (sel.anual) {
     tipo = "anual"; chargeNet = cuenta.total * 12 + dominioCobro; // pagos únicos (el dominio va gratis)
   } else if (body.modo === "pagar") {
-    tipo = "mes"; chargeNet = nuevoNet + dominioCobro;
+    // Descuento multisucursal (dueño, dic 2026): esta + las otras sucursales del dueño al día. Lo mismo que muestra
+    // el resumen antes de pagar (subscription-data › multi).
+    multi = await pctMultisucursal([restaurantId]);
+    tipo = "mes"; chargeNet = Math.round(nuevoNet * (1 - multi.pct / 100)) + dominioCobro;
   } else {
     // Primera vez: 7 días gratis si nunca usó la prueba (igual que el flujo de siempre).
     if (actualNet === 0 && !r.trialReminderSentAt && r.subscriptionStatus !== "ACTIVE") {
@@ -127,7 +132,7 @@ export async function POST(req: NextRequest) {
     await prisma.panelActivity.create({
       data: {
         restaurantId, action: ACCION_PENDIENTE,
-        details: { token: payment.token, commerceOrder, tipo, anual: sel.anual, items, combo: cuenta.desc + promoMonto, promo: promoMonto, chargeNet, chargeGross, mensualNet: nuevoNet, lineas: cuenta.lineas.map((l) => l.n), unicos: unicos.items },
+        details: { token: payment.token, commerceOrder, tipo, anual: sel.anual, items, combo: cuenta.desc + promoMonto, promo: promoMonto, chargeNet, chargeGross, mensualNet: nuevoNet, ...(multi.pct > 0 ? { dctoMultisucursal: multi.pct, sucursalesMulti: multi.n } : {}), lineas: cuenta.lineas.map((l) => l.n), unicos: unicos.items },
       },
     });
     return NextResponse.json({ ok: true, action: "pay", url: `${payment.url}?token=${payment.token}`, chargeNet, chargeGross });

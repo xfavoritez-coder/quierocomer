@@ -15,12 +15,13 @@ const ICO: Record<ProductoId, React.ReactNode> = { pos: <Monitor />, tienda: <Sh
 export type Hoy = { monto: number; nota: string; boton: string };
 
 /** Cuánto se paga hoy con la selección (misma regla que /api/billing/plan/pagar; el servidor manda). */
-export function calcularHoy(sel: Seleccion, actual: Seleccion, o: { actualNet: number; quedan: number | null; activo: boolean; dirty: boolean; desde?: string | null; promo?: Promo | null }): Hoy {
+export function calcularHoy(sel: Seleccion, actual: Seleccion, o: { actualNet: number; quedan: number | null; activo: boolean; dirty: boolean; desde?: string | null; promo?: Promo | null; multi?: number }): Hoy {
   const c = calcular(sel, o.promo);
   // Cobros de una vez por módulos nuevos (anual del dominio, implementación de la app…): misma regla que el servidor.
   const dom = cobrosAlContratar(sel, c.incluidos, (id) => actual.modulos.includes(id)).total;
   if (sel.anual) return { monto: Math.round((c.total * 12 + dom) * (1 + IVA)), nota: "Un solo pago por los próximos 12 meses.", boton: "Pagar el año" };
-  if (!o.dirty) return { monto: Math.round((c.mes + dom) * (1 + IVA)), nota: "Suma 30 días a tu plan.", boton: "Pagar el mes" };
+  // Sin cambios («Pagar ahora»): lleva el descuento multisucursal si el dueño tiene otras sucursales al día (igual que el servidor).
+  if (!o.dirty) return { monto: Math.round((c.mes - Math.round((c.mes * (o.multi || 0)) / 100) + dom) * (1 + IVA)), nota: "Suma 30 días a tu plan.", boton: "Pagar el mes" };
   const dif = c.mes - o.actualNet;
   if (o.actualNet === 0) return { monto: Math.round((c.mes + dom) * (1 + IVA)), nota: "Tu primer mes. Si nunca usaste la prueba, parte con 7 días gratis.", boton: "Contratar y pagar" };
   if (dif <= 0 && !dom && o.activo) return { monto: 0, nota: `Hoy no pagas nada. Tu nuevo total se cobra desde tu próximo pago${o.desde ? `, el ${o.desde}` : ""}.`, boton: "Guardar cambios" };

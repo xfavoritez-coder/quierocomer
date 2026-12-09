@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { flowPost } from "@/lib/billing/flow";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
+import { pctMultisucursal } from "@/lib/billing/multisucursal";
 import { AP_COBRO, AP_MAX_INTENTOS, esAntiguo, inscripciones, revisarCobro } from "@/lib/billing/autopago";
 
 /**
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
   for (const [rid, insc] of ins) {
     const r = await prisma.restaurant.findUnique({
       where: { id: rid },
-      select: { id: true, name: true, subscriptionStatus: true, currentPeriodEnd: true, billingExempt: true, flowSubscriptionId: true, flowCustomerId: true },
+      select: { id: true, name: true, subscriptionStatus: true, currentPeriodEnd: true, billingExempt: true, flowSubscriptionId: true, flowCustomerId: true, billingCustomPrice: true },
     });
     if (!r) continue;
     const nota = (accion: string, detalle?: string) => out.push({ local: r.name, accion, detalle });
@@ -60,10 +61,14 @@ export async function GET(req: NextRequest) {
       if (bloqueado) { nota("omitido", bloqueado); continue; }
       if (previos.length >= AP_MAX_INTENTOS) { nota("omitido", `${previos.length} intentos fallidos este período`); continue; }
 
-      const tot = await calculateMonthlyTotal(rid);
+      const tot0 = await calculateMonthlyTotal(rid);
+      // Descuento multisucursal (dueño, dic 2026): esta + las otras sucursales del dueño al día. Mismo % que el pago
+      // en línea. Solo cambia el monto; precio especial negociado no lleva descuento.
+      const multi = r.billingCustomPrice == null ? await pctMultisucursal([rid]) : { pct: 0, n: 1 };
+      const tot = multi.pct > 0 ? { ...tot0, totalNet: Math.round(tot0.totalNet * (1 - multi.pct / 100)), totalGross: Math.round(tot0.totalGross * (1 - multi.pct / 100)) } : tot0;
       if (tot.totalGross < 350) { nota("omitido", "monto muy bajo"); continue; }
       const intento = previos.length + 1;
-      if (simular) { nota("cobraría", `$${tot.totalGross} · intento ${intento}`); continue; }
+      if (simular) { nota("cobraría", `$${tot.totalGross}${multi.pct ? ` (−${multi.pct}% multisucursal)` : ""} · intento ${intento}`); continue; }
 
       // commerceOrder único por local + período + intento: Flow rechaza uno repetido.
       const commerceOrder = `ap_${rid.slice(-10)}_${periodo}_${intento}`;
@@ -77,7 +82,7 @@ export async function GET(req: NextRequest) {
           urlReturn: `${baseUrl}/panel/suscripcion`,
         });
         await prisma.panelActivity.create({
-          data: { restaurantId: rid, action: AP_COBRO, details: { token: c.token, flowOrder: c.flowOrder ?? null, commerceOrder, periodo, intento, amountNet: tot.totalNet, amountGross: tot.totalGross } },
+          data: { restaurantId: rid, action: AP_COBRO, details: { token: c.token, flowOrder: c.flowOrder ?? null, commerceOrder, periodo, intento, amountNet: tot.totalNet, amountGross: tot.totalGross, ...(multi.pct > 0 ? { dctoMultisucursal: multi.pct, sucursalesMulti: multi.n } : {}) } },
         });
         // Si Flow ya lo cobró al instante, revisarCobro lo aplica de inmediato (el aviso de Flow también lo haría).
         let st: number | null = null;
