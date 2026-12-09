@@ -198,7 +198,7 @@ export default function EcommerceConfiguracionPage() {
           <TabChip active={tab === "pedidos"} onClick={() => setTab("pedidos")} icon={ConciergeBell} label="Pedidos" />
           <TabChip active={tab === "avisos"} onClick={() => setTab("avisos")} icon={Bell} label="Avisos" />
           <TabChip active={tab === "web"} onClick={() => setTab("web")} icon={Globe} label="Web y marca" />
-          {ui === "v2" && <TabChip active={tab === "encuesta"} onClick={() => setTab("encuesta")} icon={Star} label="Encuesta de satisfacción" />}
+          {ui === "v2" && <TabChip active={tab === "encuesta"} onClick={() => setTab("encuesta")} icon={Star} label="Encuesta" />}
           <TabLink href="/panel/ecommerce/delivery" icon={Truck} label="Delivery" />
           <TabLink href="/panel/ecommerce/acompanamientos" icon={UtensilsCrossed} label="Acompañamientos" />
         </div>
@@ -867,13 +867,13 @@ const card: React.CSSProperties = { background: "#fff", border: "1px solid var(-
 // Diseño nuevo (v2): las variables --adm-* de las secciones se apuntan a los tonos del panel nuevo,
 // así cada bloque toma la tipografía Inter, bordes suaves y campos con foco ámbar.
 const CFG_CSS = `
-.qcfg{max-width:760px;margin:0 auto;padding:4px 0 0;--adm-card:#fff;--adm-card-border:#ECEAE5;--adm-text:#17160F;--adm-text2:#4C4A44;--adm-text3:#6B675F;--adm-hover:#FAF9F7;--adm-input:#fff;--adm-input-border:#E2DFD8;--adm-toggle-off:#D6D3CD;--font-display:Inter,system-ui,sans-serif;--font-body:Inter,system-ui,sans-serif}
+.qcfg{max-width:980px;margin:0 auto;padding:4px 0 0;--adm-card:#fff;--adm-card-border:#ECEAE5;--adm-text:#17160F;--adm-text2:#4C4A44;--adm-text3:#6B675F;--adm-hover:#FAF9F7;--adm-input:#fff;--adm-input-border:#E2DFD8;--adm-toggle-off:#D6D3CD;--font-display:Inter,system-ui,sans-serif;--font-body:Inter,system-ui,sans-serif}
 .qcfg-back{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink3);text-decoration:none;margin-bottom:12px}
 .qcfg-back:hover{color:var(--ink)}
 .qcfg-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);margin:4px 0 2px}
 .qcfg-tabs::-webkit-scrollbar{display:none}
-.qcfg-tab{display:inline-flex;align-items:center;gap:7px;padding:10px 12px 11px;font-size:14px;font-weight:600;color:var(--ink3)!important;white-space:nowrap;border-bottom:2px solid transparent!important;margin-bottom:-1px;text-decoration:none;flex:none}
-.qcfg-tab svg{width:16px;height:16px}
+.qcfg-tab{display:inline-flex;align-items:center;gap:4px;padding:10px 11px 11px;font-size:14px;font-weight:600;color:var(--ink3)!important;white-space:nowrap;border-bottom:2px solid transparent!important;margin-bottom:-1px;text-decoration:none;flex:none}
+.qcfg-tab>svg:first-child{display:none}.qcfg-tab svg{width:13px;height:13px}
 .qcfg-tab:hover{color:var(--ink)!important}
 .qcfg-tab.on{color:var(--ink)!important;border-bottom-color:var(--amber)!important}
 .qcfg-tab.on svg{color:var(--amber)}
@@ -885,7 +885,7 @@ const CFG_CSS = `
 .qcfg-save{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px -6px 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;box-shadow:0 -6px 20px rgba(23,22,15,.06)}
 .qcfg-save span{font-size:13px;color:var(--ink3)}
 .qcfg-save .q-btn{padding:11px 18px}
-@media (max-width:640px){.qcfg-save span{display:none}.qcfg-save .q-btn{width:100%;justify-content:center}.qcfg section{padding:16px!important}}
+@media (max-width:640px){.qcfg-tabs{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent);padding-right:28px}.qcfg-save span{display:none}.qcfg-save .q-btn{width:100%;justify-content:center}.qcfg section{padding:16px!important}}
 `;
 
 function SectionTitle({ icon: Icon, title, sub }: { icon: any; title: string; sub: string }) {
