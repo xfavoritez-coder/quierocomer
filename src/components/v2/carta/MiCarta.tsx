@@ -462,7 +462,6 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
               <label className="q-btn q-ghost q-sm" style={{ cursor: "pointer" }}>{subiendo ? "Subiendo…" : f.photos[0] ? "Cambiar foto" : "Subir foto"}<input type="file" accept="image/*" hidden onChange={(e) => { const x = e.target.files?.[0]; if (x) subir(x); e.target.value = ""; }} /></label>
               {f.photos.length > 1 && <small className="q-hint">{f.photos.length} fotos</small>}
               <label className="q-chk"><input type="checkbox" checked={f.isPhotoReferential} onChange={(e) => setF({ ...f, isPhotoReferential: e.target.checked })} /> Foto referencial</label>
-              <small className="q-hint">Hasta 5 fotos. La primera es la principal.</small>
             </div>
           </div>
         </div>
