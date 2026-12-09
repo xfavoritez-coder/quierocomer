@@ -16,7 +16,6 @@ import {
 } from "./comun";
 import { ClientesTab, DeliveryTab, FinanzasTab, LoyaltyTab, MenuTab, MesasTab, SugerenciasTab, TiendaTab, RpOtrosStyles } from "./Pestanas";
 import { ResumenTab, Curva, CURVA_CSS } from "./Resumen";
-import { RecuperacionTab } from "./Recuperacion";
 
 import CargaQC from "@/components/v2/CargaQC";
 import TiemposPorHora from "./TiemposPorHora";
@@ -36,7 +35,6 @@ const TABS: [string, string, string][] = [
   ["ventas", "Ventas", "Cuánto vendiste, cuándo y cómo te pagaron."],
   ["platos", "Productos", "Qué productos se venden, cuánto dejan y cuáles mirar."],
   ["clientes", "Clientes", "Quiénes te compran y cuántos vuelven."],
-  ["recuperacion", "Recuperación", "Los clientes que dejaron de venir: a quién le escribimos, quiénes volvieron y cuánto vendieron."],
   ["delivery", "Delivery y repartidores", "Cuánto se demoran tus deliveries y dónde se atrasan."],
   ["tiempos", "Tiempos de entrega", "Cómo cambiaron durante el día los tiempos que ven tus clientes (Delivery, Retiro) y el de solicitar motoristas."],
   ["mesas", "Mesas", "Cómo rinden tus mesas y garzones."],
@@ -170,7 +168,6 @@ export default function ReportesV2({ ambito }: { ambito?: "tienda" } = {}) {
         : pestana === "ventas" ? <VentasTab c={ctx} />
         : pestana === "platos" ? <PlatosTab c={ctx} />
         : pestana === "clientes" ? <ClientesTab c={ctx} />
-        : pestana === "recuperacion" ? <RecuperacionTab c={ctx} />
         : pestana === "delivery" ? <DeliveryTab c={ctx} />
         : pestana === "tiempos" ? <TiemposTab c={ctx} />
         : pestana === "mesas" ? <MesasTab c={ctx} />

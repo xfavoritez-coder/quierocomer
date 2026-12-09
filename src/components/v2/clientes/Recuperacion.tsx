@@ -5,7 +5,7 @@
 // APIs: /api/panel/recuperacion-v2 (lectura) · /api/panel/ecommerce/settings (guardar config, ya existía) ·
 //       /api/panel/ecommerce/recovery/import (clientes de antes, ya existía).
 // Direcciones: ?ver=recuperados|en-espera|no-volvieron|proximos · ?cliente=<nombre> (panel) · ?configurar=1 (panel) ·
-//   ?como=1 (modal «¿Cómo funciona?») · ?orden=recuperado|contacto|sin-venir|monto&dir=asc (lista; por defecto lo más nuevo arriba).
+//   ?como=1 (modal «¿Cómo funciona?») · ?periodo=7d|30d|mes|mes-pasado (Resultados; sin nada = desde siempre) · ?orden=recuperado|contacto|sin-venir|monto&dir=asc (lista; por defecto lo más nuevo arriba).
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -17,6 +17,8 @@ import { Vitrina, VITRINA_CSS } from "@/components/v2/modulos/Vitrina";
 import { modBySlug, enSuscripcion, diasPrueba, type Local } from "@/components/v2/modulos/catalogo";
 import { useModulos, puedeActivar } from "@/components/v2/modulos/useModulos";
 import { Avi, CrmStyles, Franja, Interruptor, Kpis, Seg, fechaCorta, sale, useUrl } from "./crm";
+import { RecuperacionResultados, PERIODOS_REC } from "./RecuperacionResultados";
+
 
 type Estado = "recuperada" | "en-espera" | "no-volvio" | "proximo";
 type Fila = {
@@ -154,6 +156,8 @@ export default function RecuperacionV2() {
         if (!p.ok) throw new Error((await p.json().catch(() => ({}))).error || "No se pudo guardar");
       }
       say(v ? "Recuperación automática activada" : "Recuperación automática apagada");
+      try { Object.keys(sessionStorage).filter((k) => k.startsWith("qc_cnt_cli")).forEach((k) => sessionStorage.removeItem(k)); } catch {}
+      window.dispatchEvent(new CustomEvent("qc-recuperacion", { detail: v }));
       load();
     } catch (e) { say((e as Error).message || "No se pudo guardar"); }
     finally { setCambiando(false); }
@@ -177,22 +181,10 @@ export default function RecuperacionV2() {
           {on ? <><b>Recuperación automática activada{ids && nAct < ids.length ? ` en ${nAct} de ${ids.length} sucursales` : ""}.</b> <span className="cr-only-d">{prueba ? <>Prueba gratis: {prueba === 1 ? "queda 1 día" : `quedan ${prueba} días`}.</> : "Cada mañana revisa quién dejó de venir y le escribe por correo."}</span></>
             : <><b>Recuperación automática apagada.</b> No se envía nada.</>}
         </Franja>
-        <Kpis items={[
-          { c: "#16a34a", label: "Volvieron", value: k!.volvieron.toLocaleString("es-CL"), sub: `de ${k!.contactados.toLocaleString("es-CL")} contactados${k!.contactados ? ` · ${Math.round((k!.volvieron / k!.contactados) * 100)}%` : ""}` },
-          { c: "#7c3aed", label: "Venta recuperada", value: fmt(k!.venta), sub: "en su primer pedido al volver" },
-          { c: "#FEAC01", label: "Cupones usados", value: <>{k!.cuponesUsados.toLocaleString("es-CL")} <span className="kof">de {k!.cuponesEnviados.toLocaleString("es-CL")}</span></>, sub: `cupón de ${pct}%` },
-        ]} />
-        <div className="cr-box cr-why">
-          <div className="cr-why-h">
-            <div><h2>¿Por qué se van?</h2><small>{datos.respuestas.toLocaleString("es-CL")} {datos.respuestas === 1 ? "respuesta" : "respuestas"} a la encuesta</small></div>
-            {datos.motivos[0] && datos.respuestas > 0 && <span className="cr-why-top">Motivo principal: <b>{datos.motivos[0][0]}</b> · {Math.round((datos.motivos[0][1] / datos.respuestas) * 100)}%</span>}
-          </div>
-          {datos.motivos.length ? <div className="cr-why-g">{datos.motivos.map(([m, n]) => (
-            <div key={m} className="cr-mb" title={`${m}: ${n} ${n === 1 ? "respuesta" : "respuestas"}`}>
-              <span>{m}</span><b>{n} <em>· {Math.round((n / Math.max(1, datos.respuestas)) * 100)}%</em></b><i><u style={{ width: `${(n / datos.motivos[0][1]) * 100}%` }} /></i>
-            </div>
-          ))}</div> : <p className="cr-mu" style={{ margin: "6px 0 0" }}>Cuando respondan la encuesta, aquí ves los motivos.</p>}
-        </div>
+        <RecuperacionResultados filas={datos.filas} cupon={pct}
+          periodo={PERIODOS_REC.some((p) => p[0] === sp.get("periodo")) ? sp.get("periodo")! : "todo"}
+          onPeriodo={(p) => setSp({ periodo: p === "todo" ? null : p })} />
+        <h2 className="cr-lt">Clientes</h2>
         <div className="cr-grid cr-g1">
           <div>
             <div className="cr-cats" role="tablist">

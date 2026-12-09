@@ -485,7 +485,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   const tieneCli = allGroups.some((g) => g.id === "clientes" || (g.id === "loyalty" && !g.locked));
   const keyIds = idsAvisos.slice(0, 30).join(",");
   const [posVivo, setPosVivo] = useState<number | null>(null);
-  const [cliN, setCliN] = useState<{ clientes: number | null; recuperados: number; miembros?: number } | null>(null);
+  const [cliN, setCliN] = useState<{ clientes: number | null; recuperados: number; miembros?: number; recActiva?: boolean } | null>(null);
   useEffect(() => {
     setPosVivo(null);
     if (!tienePos || !keyIds) return;
@@ -506,17 +506,23 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   useEffect(() => {
     setCliN(null);
     if (!tieneCli || !keyIds) return;
-    const k = `qc_cnt_cli2:${keyIds}`;
+    const k = `qc_cnt_cli3:${keyIds}`;
     try { const c = JSON.parse(sessionStorage.getItem(k) || "null"); if (c && Date.now() - c.t < 600_000) { setCliN(c.d); return; } } catch {}
     let vivo = true;
     const t = setTimeout(() => fetch(`/api/panel/contadores?que=clientes&ids=${encodeURIComponent(keyIds)}`)
       .then((r) => (r.ok ? r.json() : null)).then((d) => {
         if (!vivo || !d || d.error) return;
-        const v = { clientes: d.clientes ?? null, recuperados: d.recuperados || 0, miembros: d.miembros || 0 };
+        const v = { clientes: d.clientes ?? null, recuperados: d.recuperados || 0, miembros: d.miembros || 0, recActiva: d.recActiva !== false };
         setCliN(v); try { sessionStorage.setItem(k, JSON.stringify({ t: Date.now(), d: v })); } catch {}
       }).catch(() => {}), 1500);
     return () => { vivo = false; clearTimeout(t); };
   }, [tieneCli, keyIds]);
+  // Recuperación encendida o apagada desde su pantalla: el menú cambia «Activar» al instante.
+  useEffect(() => {
+    const h = (e: Event) => setCliN((c) => (c ? { ...c, recActiva: !!(e as CustomEvent).detail } : c));
+    window.addEventListener("qc-recuperacion", h);
+    return () => window.removeEventListener("qc-recuperacion", h);
+  }, []);
   const fmtN = (n: number) => n.toLocaleString("es-CL");
 
   const nombresAvisos = useMemo(() => Object.fromEntries(restaurants.map((r: any) => [r.id, r.name === etiqueta(r) ? r.name : `${r.name} · ${etiqueta(r)}`])), [restaurants]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -733,7 +739,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     const gris = gr.id === "clientes" && cliN?.clientes ? fmtN(cliN.clientes) : gr.id === "loyalty" && !gr.locked && cliN?.miembros ? fmtN(cliN.miembros) : null;
     const subN = (href: string) => gr.id === "loyalty" && cliN?.miembros && href.endsWith("/loyalty/miembros") ? <span className="v2-bd gris" title="Miembros">{fmtN(cliN.miembros)}</span>
       // Recuperación vive en Tienda online (dic 2026): sus recuperados van ahí.
-      : href.endsWith("/ecommerce/recuperacion") ? (cliN?.recuperados ? <span className="v2-bd gris" title="Clientes recuperados">{fmtN(cliN.recuperados)}</span> : null)
+      : href.endsWith("/ecommerce/recuperacion") ? (cliN && !cliN.recActiva ? <span className="v2-act" title="La recuperación automática está apagada">Activar</span> : cliN?.recuperados ? <span className="v2-bd gris" title="Clientes recuperados">{fmtN(cliN.recuperados)}</span> : null)
       : gr.id !== "clientes" || !cliN ? null
       : href.endsWith("/clientes") && cliN.clientes ? <span className="v2-bd gris" title="Clientes">{fmtN(cliN.clientes)}</span> : null;
     // Minutos de Delivery y Retiro en una segunda línea bajo «Tiempos de entrega» (antes «50 · 35 min» al lado,

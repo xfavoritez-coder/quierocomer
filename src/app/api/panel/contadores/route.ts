@@ -44,7 +44,9 @@ export async function GET(req: NextRequest) {
     }
 
     // Clientes y recuperados (la recuperación es por marca, igual que su pantalla).
-    const rs = await prisma.restaurant.findMany({ where: { id: { in: ids } }, select: { brandSlug: true } });
+    const rs = await prisma.restaurant.findMany({ where: { id: { in: ids } }, select: { brandSlug: true, ecommerceStoreConfig: true } });
+    // ¿Recuperación encendida en alguna sucursal de la vista? (el menú muestra «Activar» si no).
+    const recActiva = rs.some((r) => { const c = r.ecommerceStoreConfig as { recovery?: { enabled?: boolean } } | null; return !!c?.recovery?.enabled; });
     const marcas = [...new Set(rs.map((r) => r.brandSlug).filter((x): x is string => !!x))];
     const todos = marcas.length ? (await prisma.restaurant.findMany({ where: { brandSlug: { in: marcas } }, select: { id: true } })).map((r) => r.id) : [];
     const idsRec = [...new Set([...ids, ...todos])];
@@ -62,7 +64,7 @@ export async function GET(req: NextRequest) {
     const usados = codigos.length ? new Set((await prisma.ecommerceCouponUse.findMany({ where: { couponCode: { in: codigos } }, select: { couponCode: true } })).map((u) => u.couponCode)) : new Set<string>();
     const rec = new Set<string>();
     for (const e of enr) if (e.status === "converted" || (e.couponCode && usados.has(e.couponCode))) rec.add(normEmail(e.customerEmail));
-    return NextResponse.json({ clientes: base ? base.grupos.length : null, recuperados: rec.size, miembros }, { headers: { "Cache-Control": "private, max-age=300" } });
+    return NextResponse.json({ clientes: base ? base.grupos.length : null, recuperados: rec.size, miembros, recActiva }, { headers: { "Cache-Control": "private, max-age=300" } });
   } catch (e) {
     console.error("[contadores]", e);
     return NextResponse.json({ error: "No se pudo contar" }, { status: 500 });

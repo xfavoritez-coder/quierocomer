@@ -8,7 +8,7 @@
 //     y destacadas «la que más vende», «la que más creció» y «mejor ticket». Después, lo mismo de arriba sumado.
 //   · Al final, accesos a cada reporte con su dato clave.
 import { useMemo, useState } from "react";
-import { ArrowRight, BookOpen, Clock, CreditCard, Gift, Heart, Lightbulb, Package, ShoppingBag, Store, Trophy, TrendingUp, Users, Utensils, Wallet, Bike } from "lucide-react";
+import { ArrowRight, BookOpen, RotateCcw, Clock, CreditCard, Gift, Heart, Lightbulb, Package, ShoppingBag, Store, Trophy, TrendingUp, Users, Utensils, Wallet, Bike } from "lucide-react";
 import { fmt } from "@/components/v2/ui";
 import { Barras, Delta, diaSem, diaCorto, miles, num, pct, useJson, type Agg, type LoyRep, type Reporte, type TiendaRep } from "./comun";
 import { Cargando, qSuc, totales, useMenuRep, useReporte, type Ctx } from "./Reportes";
@@ -329,13 +329,15 @@ function Modulos({ c, data, menu, tienda, loy }: { c: Ctx; data: Reporte; menu: 
     { k: "mesas", t: "Mesas", i: <Utensils />, v: `${num(a.mesa.mesas)} mesas`, s: a.mesa.porPersona ? `${fmt(a.mesa.porPersona)} por persona` : "sin comensales registrados", show: c.mods.pos },
     { k: "menu", t: "Menú digital", i: <BookOpen />, v: menu ? `${num(menu.visitas)} escaneos` : "…", s: menu && menu.visitas ? `${pc(menu.miraron, menu.visitas)}% abre un plato` : "sin visitas", show: true },
     { k: "tienda", t: "Tienda online", i: <ShoppingBag />, v: t ? `${t.embudo[0].n ? (Math.round((t.embudo[4].n / t.embudo[0].n) * 1000) / 10).toLocaleString("es-CL") : 0}% compra` : "…", s: "de cada 100 visitas", show: c.mods.tienda },
+    // Recuperación (dic 2026): ya no es pestaña de Reportes; la tarjeta lleva a Tienda online › Recuperación.
+    { k: "recuperacion", t: "Recuperación", i: <RotateCcw />, v: t?.recuperacion ? `${num(t!.recuperacion!.volvieron)} volvieron` : "Ver resultados", s: t?.recuperacion ? `de ${num(t!.recuperacion!.enviados)} contactados` : "clientes que dejaron de venir", show: c.mods.tienda && !c.ids },
     { k: "loyalty", t: "Loyalty", i: <Gift />, v: l ? `${num(l.miembros || 0)} miembros` : "…", s: l?.miembro && l.noMiembro && l.noMiembro.gasto ? `gastan ${Math.abs(pct(l.miembro.gasto, l.noMiembro.gasto) || 0)}% ${l.miembro.gasto >= l.noMiembro.gasto ? "más" : "menos"}` : "sin compras de miembros", tone: l?.miembro && l.noMiembro && l.miembro.gasto > l.noMiembro.gasto ? "up" : undefined, show: c.mods.loyalty },
     { k: "finanzas", t: "Finanzas", i: <CreditCard />, v: "Sin costos", s: "falta cargar recetas y gastos", show: !c.ids },
   ];
   return (<>
     <div className="rs-eb">Explora cada reporte</div>
     <div className="rs-mods">{tarjetas.filter((x) => x.show).map((x) => (
-      <button key={x.k} className="rs-mod" onClick={() => c.ir(x.k)}>
+      <button key={x.k} className="rs-mod" onClick={() => (x.k === "recuperacion" ? (window.location.href = "/panel/ecommerce/recuperacion") : c.ir(x.k))}>
         <span className="rs-mi">{x.i}</span>
         <span className="rs-mt"><small>{x.t}</small><b>{x.v}</b><span className={x.tone ? `q-rp-dl ${x.tone}` : ""}>{x.s}</span></span>
         <ArrowRight className="rs-ma" />
