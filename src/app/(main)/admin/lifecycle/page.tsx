@@ -104,7 +104,7 @@ const WA_TEMPLATES = [
 const clp = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const iniciales = (s: string) => s.split(" ").map((w) => w[0] || "").join("").slice(0, 2).toUpperCase();
-const comuna = (c: string | null) => (c ? c.replace(/-/g, " ").replace(/\b\w/g, (x) => x.toUpperCase()) : "");
+const comuna = (c: string | null) => (c ? (c.includes("-") || c === c.toLowerCase() ? c.replace(/-/g, " ").replace(/(^| )(\S)/g, (_m, a, b) => a + b.toUpperCase()) : c) : "");
 function hace(iso: string | null): string {
   if (!iso) return "Nunca";
   const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);

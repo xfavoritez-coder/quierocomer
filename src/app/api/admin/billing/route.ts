@@ -1,3 +1,4 @@
+import { comunaDe } from "@/lib/communeUtils";
 import { nombreItem } from "@/lib/precios/catalogo";
 import { NextRequest, NextResponse } from "next/server";
 import { checkAdminAuth } from "@/lib/adminAuth";
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest) {
       currentPeriodEnd: true, lastPaymentAt: true, trialEndsAt: true,
       billingExempt: true, mpPayerEmail: true, customPlanPriceNet: true,
       flowPlanId: true, flowSubscriptionId: true, billingRut: true,
-      logoUrl: true, commune: true, ecommerceStoreConfig: true,
+      logoUrl: true, commune: true, address: true, ecommerceStoreConfig: true,
     },
     orderBy: { currentPeriodEnd: "desc" },
   });
@@ -103,7 +104,7 @@ export async function GET(req: NextRequest) {
       id: r.id,
       name: r.name,
       logo: sc.faviconUrl || r.logoUrl || null,
-      sucursal: sc.branchName || r.commune || null,
+      sucursal: sc.branchName || comunaDe(r.commune, r.address) || null,
       plan: r.plan,
       subscriptionStatus: r.subscriptionStatus,
       currentPeriodEnd: r.currentPeriodEnd?.toISOString() ?? null,

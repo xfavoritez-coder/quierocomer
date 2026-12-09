@@ -55,6 +55,25 @@ const SLUG_MAP: Record<string, string> = {
 
 // Known commune display name overrides (lowercase raw → display string)
 const DISPLAY_MAP: Record<string, string> = {
+  'quinta normal': 'Quinta Normal',
+  'san bernardo': 'San Bernardo',
+  'puente alto': 'Puente Alto',
+  'pirque': 'Pirque',
+  'san josé de maipo': 'San José de Maipo',
+  'colina': 'Colina',
+  'lampa': 'Lampa',
+  'tiltil': 'Tiltil',
+  'padre hurtado': 'Padre Hurtado',
+  'calera de tango': 'Calera de Tango',
+  'maría pinto': 'María Pinto',
+  'alhué': 'Alhué',
+  'san pedro': 'San Pedro',
+  'el monte': 'El Monte',
+  'viña del mar': 'Viña del Mar',
+  'valparaíso': 'Valparaíso',
+  'concepción': 'Concepción',
+  'rancagua': 'Rancagua',
+  'temuco': 'Temuco',
   'providencia': 'Providencia',
   'santiago': 'Santiago',
   'santiago centro': 'Santiago Centro',
@@ -133,6 +152,13 @@ export function extractCommune(address: string): { commune: string; communeSlug:
   const parts = address.split(',').map(p => p.trim()).filter(Boolean)
   if (parts.length < 2) return null
 
+  // Primero una comuna conocida que no sea «Santiago» (dueño, dic 2026): Google arma «Manuel Montt 1496, Providencia,
+  // Santiago» y se guardaba «Santiago» (la ciudad) en vez de Providencia. «Santiago» solo si no hay otra.
+  for (let i = 1; i < parts.length; i++) {
+    const k = parts[i].replace(/^\d{5,7}\s+/, '').trim().toLowerCase().normalize('NFC')
+    if (k !== 'santiago' && DISPLAY_MAP[k]) return { commune: DISPLAY_MAP[k], communeSlug: SLUG_MAP[k] ?? slugify(DISPLAY_MAP[k]) }
+  }
+
   // Scan from second-to-last backwards, skip noise segments
   let raw: string | null = null
   for (let i = parts.length - 1; i >= 1; i--) {
@@ -158,4 +184,15 @@ export function extractCommune(address: string): { commune: string; communeSlug:
   if (/^\d/.test(communeSlug)) return null
 
   return { commune, communeSlug }
+}
+
+/** Comuna para MOSTRAR: si la guardada es «Santiago» pero la dirección dice otra comuna (Providencia, Recoleta…),
+ *  se usa esa. Corrige los locales guardados antes del arreglo de extractCommune sin tocar la base. */
+export function comunaDe(commune: string | null | undefined, address: string | null | undefined): string | null {
+  const c = (commune || '').trim()
+  if (address && (!c || c.toLowerCase() === 'santiago')) {
+    const x = extractCommune(address)
+    if (x?.commune && x.commune.toLowerCase() !== 'santiago') return x.commune
+  }
+  return c || null
 }

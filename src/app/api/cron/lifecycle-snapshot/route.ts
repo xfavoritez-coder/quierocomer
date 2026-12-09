@@ -1,3 +1,4 @@
+import { comunaDe } from "@/lib/communeUtils";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { computeLifecycleStage, computeEngagementScore } from "@/lib/admin/lifecycle";
@@ -32,7 +33,7 @@ export async function GET(req: NextRequest) {
         where: { ownerId: { not: null }, isInternal: false }, // los internos (demo viva, muestras) no son clientes: no van en Lifecycle
         orderBy: { createdAt: "desc" },
         select: {
-          id: true, slug: true, name: true, logoUrl: true, communeSlug: true,
+          id: true, slug: true, name: true, logoUrl: true, communeSlug: true, commune: true, address: true, ecommerceStoreConfig: true,
           plan: true, subscriptionStatus: true, trialEndsAt: true,
           billingExempt: true, isDemo: true, createdAt: true, ownerId: true,
           mpPayerEmail: true, currentPeriodEnd: true, lastPaymentAt: true,
@@ -156,7 +157,7 @@ export async function GET(req: NextRequest) {
       if (lead?.activated) totalActivated++;
 
       return {
-        id: r.id, slug: r.slug, name: r.name, logoUrl: r.logoUrl, commune: r.communeSlug || null,
+        id: r.id, slug: r.slug, name: r.name, logoUrl: r.logoUrl, commune: (r.ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName || comunaDe(r.commune, r.address) || r.communeSlug || null,
         plan: r.plan, stage, engagement, engagementChecks, salud, trialDaysLeft,
         lastActivity: lastKnownAt?.toISOString() || null,
         sessions7d, totalSessions,

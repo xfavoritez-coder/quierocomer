@@ -4,6 +4,7 @@ import { localesConFinanzas } from "@/lib/billing/subscription-helpers";
 import { pruebasDe } from "@/lib/pruebas";
 import { esSesionDemo } from "@/lib/cuentaDemo";
 import { ponerDemoAlDiaSiFalta } from "@/lib/demoAlDia";
+import { comunaDe } from "@/lib/communeUtils";
 
 // La primera carga del día de la cuenta demo puede correr sus fechas (unos segundos).
 export const maxDuration = 60;
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
 
       const restaurant = await prisma.restaurant.findFirst({
         where: { slug: demoSlug, isDemo: true },
-        select: { id: true, name: true, slug: true, logoUrl: true, commune: true, qrToken: true, plan: true, subscriptionStatus: true, toteatApiToken: true, isDemo: true, multiMenuEnabled: true, controlEnabled: true, financialEnabled: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true, reviewReward: true, profileType: true, ecommerceEnabled: true, bodegaEnabled: true, centroPedidosEnabled: true, posEnabled: true, appEnabled: true, orderingNavHidden: true, viewerSections: true, ecommerceStoreConfig: true },
+        select: { id: true, name: true, slug: true, logoUrl: true, commune: true, address: true, qrToken: true, plan: true, subscriptionStatus: true, toteatApiToken: true, isDemo: true, multiMenuEnabled: true, controlEnabled: true, financialEnabled: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true, reviewReward: true, profileType: true, ecommerceEnabled: true, bodegaEnabled: true, centroPedidosEnabled: true, posEnabled: true, appEnabled: true, orderingNavHidden: true, viewerSections: true, ecommerceStoreConfig: true },
       });
       if (!restaurant) return NextResponse.json({ error: "Demo no encontrado" }, { status: 401 });
 
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({
         role: "OWNER",
         name: restaurant.name,
-        restaurants: [{ ...rest, branchName, hasToteat: !!toteatApiToken, isDemo: true, hasControl: !!_ce, hasFinancial: true, finanzasOn: finDemo.has(restaurant.id) }],
+        restaurants: [{ ...rest, commune: comunaDe(rest.commune, rest.address), branchName, hasToteat: !!toteatApiToken, isDemo: true, hasControl: !!_ce, hasFinancial: true, finanzasOn: finDemo.has(restaurant.id) }],
         selectedRestaurantId: restaurant.id,
         mustChangePassword: false,
       });
@@ -63,7 +64,7 @@ export async function GET(req: NextRequest) {
           status: "ACTIVE",
           ...(ownerId ? { restaurant: { ownerId } } : { restaurantId: member.restaurantId }),
         },
-        select: { role: true, menuSections: true, posSections: true, isGarzon: true, restaurant: { select: { id: true, name: true, slug: true, logoUrl: true, commune: true, qrToken: true, plan: true, subscriptionStatus: true, toteatApiToken: true, isDemo: true, multiMenuEnabled: true, controlEnabled: true, financialEnabled: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true, reviewReward: true, profileType: true, ecommerceEnabled: true, bodegaEnabled: true, centroPedidosEnabled: true, posEnabled: true, appEnabled: true, orderingNavHidden: true, viewerSections: true, ecommerceStoreConfig: true } } },
+        select: { role: true, menuSections: true, posSections: true, isGarzon: true, restaurant: { select: { id: true, name: true, slug: true, logoUrl: true, commune: true, address: true, qrToken: true, plan: true, subscriptionStatus: true, toteatApiToken: true, isDemo: true, multiMenuEnabled: true, controlEnabled: true, financialEnabled: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true, reviewReward: true, profileType: true, ecommerceEnabled: true, bodegaEnabled: true, centroPedidosEnabled: true, posEnabled: true, appEnabled: true, orderingNavHidden: true, viewerSections: true, ecommerceStoreConfig: true } } },
         orderBy: { restaurant: { createdAt: "asc" } },
       });
 
@@ -88,7 +89,7 @@ export async function GET(req: NextRequest) {
             : null;
           // Secciones del POS visibles para este usuario (null = todas).
           const memberPos = Array.isArray(s.posSections) ? (s.posSections as string[]) : null;
-          return { ...rest, menuSections: memberSections, posSections: memberPos, isGarzon: !!s.isGarzon, branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null, fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null, faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null, hasToteat: !!toteatApiToken, isDemo: !!isDemo, hasControl: !!controlEnabled, hasFinancial: true, finanzasOn: finMiembro.has(rest.id), pruebas: pruMiembro[rest.id] || {} };
+          return { ...rest, commune: comunaDe(rest.commune, rest.address), menuSections: memberSections, posSections: memberPos, isGarzon: !!s.isGarzon, branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null, fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null, faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null, hasToteat: !!toteatApiToken, isDemo: !!isDemo, hasControl: !!controlEnabled, hasFinancial: true, finanzasOn: finMiembro.has(rest.id), pruebas: pruMiembro[rest.id] || {} };
         });
 
       return NextResponse.json({
@@ -106,7 +107,7 @@ export async function GET(req: NextRequest) {
 
     const owner = await prisma.restaurantOwner.findUnique({
       where: { id: panelId },
-      include: { restaurants: { select: { id: true, name: true, slug: true, logoUrl: true, commune: true, qrToken: true, plan: true, subscriptionStatus: true, toteatApiToken: true, isDemo: true, multiMenuEnabled: true, controlEnabled: true, financialEnabled: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true, reviewReward: true, profileType: true, ecommerceEnabled: true, bodegaEnabled: true, centroPedidosEnabled: true, posEnabled: true, appEnabled: true, orderingNavHidden: true, viewerSections: true, ecommerceStoreConfig: true, brandSlug: true }, orderBy: { createdAt: 'asc' } } },
+      include: { restaurants: { select: { id: true, name: true, slug: true, logoUrl: true, commune: true, address: true, qrToken: true, plan: true, subscriptionStatus: true, toteatApiToken: true, isDemo: true, multiMenuEnabled: true, controlEnabled: true, financialEnabled: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true, reviewReward: true, profileType: true, ecommerceEnabled: true, bodegaEnabled: true, centroPedidosEnabled: true, posEnabled: true, appEnabled: true, orderingNavHidden: true, viewerSections: true, ecommerceStoreConfig: true, brandSlug: true }, orderBy: { createdAt: 'asc' } } },
     });
 
     if (!owner) {
@@ -122,6 +123,7 @@ export async function GET(req: NextRequest) {
     const [finDueno, pruDueno] = await Promise.all([localesConFinanzas(owner.restaurants), pruebasDe(owner.restaurants.map((x) => x.id))]);
     const restaurants = owner.restaurants.map(({ toteatApiToken, isDemo, controlEnabled, financialEnabled: _fin, ecommerceStoreConfig, ...rest }) => ({
       ...rest,
+      commune: comunaDe(rest.commune, rest.address),
       branchName: (ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName ?? null,
       fulfillmentRestaurantId: (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId ?? null,
       faviconUrl: (ecommerceStoreConfig as { faviconUrl?: string | null } | null)?.faviconUrl ?? null,
