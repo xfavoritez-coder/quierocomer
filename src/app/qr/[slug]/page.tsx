@@ -1,3 +1,4 @@
+import { esEmailDemo } from "@/lib/cuentaDemo";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { cache } from "react";
@@ -122,9 +123,11 @@ export default async function CartaPage({
   if (!enDominioPropio && !cartaParam && !tableId && !isEmbed && !isShowcase) {
     const fresh = await prisma.restaurant.findUnique({
       where: { slug },
-      select: { id: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true },
+      select: { id: true, orderingEnabled: true, reviewMode: true, googleReviewUrl: true, isActive: true, isDemo: true, owner: { select: { email: true } } },
     }).catch(() => null);
-    if (fresh) {
+    // La Página de links (/[slug]) solo se arma para locales activos, demos y la cuenta demo; a un local inactivo
+    // la manda de vuelta aquí. Sin esta condición quedaba un bucle /qr/slug → /slug → /qr/slug.
+    if (fresh && (fresh.isActive || fresh.isDemo || esEmailDemo(fresh.owner?.email))) {
       const loyaltyActive = !!(await prisma.loyaltyProgram.findUnique({
         where: { restaurantId: fresh.id },
         select: { active: true },

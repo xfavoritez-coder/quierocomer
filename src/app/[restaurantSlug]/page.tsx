@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { EMAIL_DEMO } from '@/lib/cuentaDemo'
 import { notFound, redirect } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -21,7 +22,9 @@ type Props = { params: Promise<{ restaurantSlug: string }> }
 
 async function getRestaurantLanding(slug: string) {
   const r = await prisma.restaurant.findFirst({
-    where: { slug, OR: [{ isActive: true }, { isDemo: true }] },
+    // Cuenta demo (correo «demo»): sus locales quedan isActive=false para no salir en los listados públicos,
+    // pero su Página de links sí debe abrir (antes rebotaba /slug → /qr/slug → /slug sin fin).
+    where: { slug, OR: [{ isActive: true }, { isDemo: true }, { owner: { email: { equals: EMAIL_DEMO, mode: 'insensitive' } } }] },
     select: {
       id: true,
       slug: true,
