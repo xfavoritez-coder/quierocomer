@@ -4,9 +4,15 @@
  * Ej.: Kojo paga sus 3 y Horus (mismo dueño) está al día → 4 sucursales → 15%. Si una deja de pagar, las demás
  * bajan de tramo en su próximo cobro (nunca en un mes ya pagado).
  *
- * «Al día» = plan ACTIVO con el período vigente (no en holgura), sin exención y que no sea demo.
+ * «Al día» = plan ACTIVO con el período vigente o dentro de sus 5 días de holgura (dueño, dic 2026: una sucursal
+ * que todavía está en plazo para pagar sigue contando), sin exención y que no sea demo. Pasada la holgura queda
+ * PAST_DUE («no siguió pagando») y deja de contar.
  */
 import { prisma } from "@/lib/prisma";
+
+export const HOLGURA_MULTI_DIAS = 5; // mismo plazo que el cron grace-period y Mi suscripción
+/** Desde qué fecha de vencimiento una sucursal sigue contando (vigente o en holgura). */
+export const desdeAlDia = (ahora = new Date()) => new Date(ahora.getTime() - HOLGURA_MULTI_DIAS * 864e5);
 import { dctoMulti } from "@/lib/precios/catalogo";
 import { getPricing } from "@/lib/pricing";
 
@@ -19,7 +25,7 @@ export async function otrasAlDia(ids: string[]): Promise<number> {
   return prisma.restaurant.count({
     where: {
       ownerId: { in: ownerIds }, id: { notIn: ids }, isDemo: false, billingExempt: false,
-      subscriptionStatus: "ACTIVE", currentPeriodEnd: { gt: new Date() },
+      subscriptionStatus: "ACTIVE", currentPeriodEnd: { gt: desdeAlDia() },
     },
   });
 }

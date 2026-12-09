@@ -8,7 +8,7 @@ import { type ItemSel, totalConItems, validarItems } from "@/lib/billing/grupo-i
 import { nombreItem, TRAMOS_MULTI } from "@/lib/precios/catalogo";
 import { getPricing } from "@/lib/pricing";
 import { comunaDe } from "@/lib/communeUtils";
-import { otrasAlDia, pctMultisucursal } from "@/lib/billing/multisucursal";
+import { desdeAlDia, otrasAlDia, pctMultisucursal } from "@/lib/billing/multisucursal";
 
 /**
  * Pago de varias sucursales juntas (Mi suscripción con «Todas las sucursales»).
@@ -83,7 +83,7 @@ export async function GET(req: NextRequest) {
   filas.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
   // Descuento multisucursal: también cuentan las sucursales al día que no se pagan ahora (aquí o fuera de esta lista).
   const ahora = new Date();
-  const alDia = rs.filter((r) => !r.billingExempt && r.subscriptionStatus === "ACTIVE" && !!r.currentPeriodEnd && r.currentPeriodEnd > ahora).map((r) => r.id);
+  const alDia = rs.filter((r) => !r.billingExempt && r.subscriptionStatus === "ACTIVE" && !!r.currentPeriodEnd && r.currentPeriodEnd > desdeAlDia(ahora)).map((r) => r.id);
   const fuera = await otrasAlDia(rs.map((r) => r.id)).catch(() => 0);
   return NextResponse.json({ sucursales: filas.map((f) => ({ ...f, alDia: alDia.includes(f.id) })), fuera, tramos: TRAMOS_MULTI });
 }
