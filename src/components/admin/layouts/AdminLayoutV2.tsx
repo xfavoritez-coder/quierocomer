@@ -64,6 +64,7 @@ const LABELS: Record<string, string> = {
   "/pagina-links": "Página de links",
   "/analytics": "Reportes",
   "/clientes": "Clientes",
+  "/clientes/campanas": "Campañas",
   "/ecommerce/recuperacion": "Recuperación",
   "/clientes/satisfaccion-y-resenas": "Satisfacción y reseñas",
   "/ecommerce/encuesta": "Encuesta y satisfacción",
@@ -214,7 +215,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       g("app", "Mi App", Smartphone, items(by["app"])),
     ]) },
     { sec: "Clientes", groups: clean([
-      g("clientes", "Clientes", Users, ver.clientes ? [{ label: "Todos los clientes", href: `${base}/clientes` }] : []),
+      g("clientes", "Clientes", Users, ver.clientes ? [{ label: "Todos los clientes", href: `${base}/clientes` }, { label: "Campañas", href: `${base}/clientes/campanas` }] : []),
       g("loyalty", "Loyalty", Gift, items(by["loyalty"], (r) => r !== "/loyalty")), // «Cómo funciona» va en un modal dentro de Configuración
     ]) },
     { sec: "Gestión", groups: clean([

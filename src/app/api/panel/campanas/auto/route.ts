@@ -1,0 +1,32 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { tiendaDe } from "@/lib/campanas/envio";
+import { autoDef, filaAuto, type AutoCfg, type AutoKey } from "@/lib/campanas/auto";
+import { limpiarCupon, puede, texto } from "../comun";
+
+export const runtime = "nodejs";
+
+/** PUT /api/panel/campanas/auto — { restaurantId, key, activa?, asunto?, cuerpo?, cupon?, cfg? }: prende/apaga o edita
+ *  una automática. La demo puede prenderlas (el envío real nunca corre para la demo). */
+export async function PUT(req: NextRequest) {
+  const b = await req.json().catch(() => null) as Record<string, unknown> | null;
+  const rid = typeof b?.restaurantId === "string" ? b.restaurantId : null;
+  if (!rid || !(await puede(req, rid))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  const def = autoDef(String(b!.key || ""));
+  if (!def) return NextResponse.json({ error: "Automática desconocida" }, { status: 400 });
+  const f = await filaAuto(rid, def.key as AutoKey);
+  const activa = typeof b!.activa === "boolean" ? b!.activa : f.activa;
+  const asunto = "asunto" in b! ? texto(b!.asunto, 200).trim() || def.asunto : f.asunto;
+  const cuerpo = "cuerpo" in b! ? texto(b!.cuerpo, 5000).trim() || def.cuerpo : f.cuerpo;
+  const tienda = await tiendaDe(rid);
+  const cupon = "cupon" in b! ? (tienda.cupones ? limpiarCupon(b!.cupon) : null) : f.cupon;
+  const cfg = { ...(f.config as AutoCfg) };
+  if (b!.cfg && typeof b!.cfg === "object") {
+    const c = b!.cfg as AutoCfg;
+    if (def.key === "extranamos" && Number(c.dias) >= 7 && Number(c.dias) <= 180) cfg.dias = Math.round(Number(c.dias));
+    if (def.key === "fiel" && Number(c.n) >= 2 && Number(c.n) <= 100) cfg.n = Math.round(Number(c.n));
+  }
+  await prisma.$executeRaw`UPDATE "Campana" SET "activa" = ${activa}, "asunto" = ${asunto}, "cuerpo" = ${cuerpo},
+    "cupon" = ${cupon ? JSON.stringify(cupon) : null}::jsonb, "config" = ${JSON.stringify(cfg)}::jsonb, "updatedAt" = (now() AT TIME ZONE 'UTC') WHERE "id" = ${f.id}`;
+  return NextResponse.json({ ok: true, activa, asunto, cuerpo, cupon, cfg: { dias: cfg.dias, n: cfg.n }, cuando: def.cuando({ ...def.cfg, ...cfg }) });
+}

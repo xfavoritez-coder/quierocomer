@@ -2,13 +2,18 @@ import { prisma } from "@/lib/prisma";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import type { Coupon } from "@/lib/ecommerce/coupons";
 import { resolveBrandIds } from "@/lib/ecommerce/client-segmentation";
+import { pareceCuponCampana } from "@/lib/campanas/correo";
+import { validarCuponCampana } from "@/lib/campanas/cupon";
 
 /** Nombre visible de una sucursal: branchName configurado o, si no hay, el nombre del local. */
 export function branchDisplayName(r: { name: string; ecommerceStoreConfig: unknown }): string {
   return parseStoreConfig(r.ecommerceStoreConfig).branchName?.trim() || r.name;
 }
 
-export const isRecoveryCouponCode = (code: string) => code.toUpperCase().trim().startsWith("VUELVE-");
+const esVuelve = (code: string) => code.toUpperCase().trim().startsWith("VUELVE-");
+/** Cupones que no viven en el JSON del local: recuperación (VUELVE-*) y campañas de Clientes › Campañas (NOMBRE-XXXXX).
+ *  Solo se consultan si el código no es un cupón del local, así que no cambian los cupones normales. */
+export const isRecoveryCouponCode = (code: string) => esVuelve(code) || pareceCuponCampana(code);
 
 /** % que se prometió en el email del cupón (nunca el configurado hoy):
  *  1. guardado en el enrollment al enviar (contextJson.couponPercent);
@@ -30,7 +35,7 @@ async function promisedPercent(e: { restaurantId: string; contextJson: unknown; 
   return parseStoreConfig(home?.ecommerceStoreConfig).recovery.recoveryIncentive.couponPercent || 15;
 }
 
-type Result =
+export type Result =
   | { ok: true; coupon: Pick<Coupon, "id" | "code" | "type" | "label" | "freeProductId" | "discountType" | "discountValue" | "maxDiscountAmount" | "discountIncludesDelivery"> }
   | { ok: false; error: string };
 
@@ -39,6 +44,7 @@ type Result =
  *  sucursal de la marca que envió el email (no en otras marcas). Usado tanto al aplicar el cupón como al pagar (checkout). */
 export async function validateRecoveryCoupon(rawCode: string, restaurantId: string): Promise<Result> {
   const code = rawCode.toUpperCase().trim();
+  if (!esVuelve(code)) return validarCuponCampana(code, restaurantId);
   const enrollment = await prisma.recoveryEnrollment.findFirst({
     where: { couponCode: code, automation: "recovery_incentive" },
     select: { id: true, restaurantId: true, status: true, contextJson: true, emailLogId: true },
