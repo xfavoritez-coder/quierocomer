@@ -14,6 +14,8 @@ export type Nivel = "urgente" | "aviso" | "info";
 export type Aviso = {
   id: string; nivel: Nivel; icono: string; titulo: string; cuerpo: string;
   href?: string; cta?: string; at: string; soloDueno?: boolean;
+  /** Valoraciones: nota de 1 a 5 (o el promedio del día), se dibuja con estrellas. */
+  estrellas?: number;
 };
 
 const VENTANA_DIAS = 14;
@@ -109,7 +111,7 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
         const p = promedio(v.ratings); if (p == null) continue;
         if (p <= 2) {
           add({ id: `val-${v.id}`, nivel: "urgente", icono: "⭐", at: v.createdAt,
-            titulo: `Nueva valoración de ${Math.round(p)}★`,
+            titulo: "Nueva valoración", estrellas: p,
             cuerpo: `${v.comment ? `«${v.comment.slice(0, 140)}»` : "Sin comentario"}${v.customerName ? ` · ${v.customerName}` : ""}`,
             href: "/panel/clientes/satisfaccion-y-resenas", cta: "Ver valoración" });
           continue;
@@ -122,7 +124,7 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
       for (const [k, d] of porDia) {
         const cuando = k === ayer ? "ayer" : `el ${diaSemana(k)}`;
         add({ id: `valdia-${k}`, nivel: "info", icono: "💬", at: a9(sumaDias(k, 1)),
-          titulo: `${uno(d.n, "valoración nueva", "valoraciones nuevas")} ${cuando} · promedio ${(d.suma / d.n).toFixed(1).replace(".", ",")}`,
+          titulo: `${uno(d.n, "valoración nueva", "valoraciones nuevas")} ${cuando}`, estrellas: d.suma / d.n,
           cuerpo: d.frase ? `«${d.frase}»${d.n > 1 ? ` y ${uno(d.n - 1, "más", "más")}` : ""}` : "Revisa lo que dicen tus clientes.",
           href: "/panel/clientes/satisfaccion-y-resenas", cta: "Verlas" });
       }

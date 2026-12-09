@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Bell, CheckCheck, Settings } from "lucide-react";
 
-export type AvisoUI = { id: string; nivel: "urgente" | "aviso" | "info"; icono: string; titulo: string; cuerpo: string; href?: string; cta?: string; at: string; restaurantId: string; leido: boolean };
+export type AvisoUI = { id: string; nivel: "urgente" | "aviso" | "info"; icono: string; titulo: string; cuerpo: string; href?: string; cta?: string; at: string; restaurantId: string; leido: boolean; estrellas?: number };
 export type Conteo = Record<string, { n: number; urgente: boolean }>;
 
 const hace = (iso: string) => {
@@ -107,6 +107,7 @@ export function ListaAvisos({ items, err, nombres, max }: { items: AvisoUI[] | n
           <span className={`qa-ic ${a.nivel}`} aria-hidden>{a.icono}</span>
           <div className="qa-tx">
             <div className="qa-h"><b>{a.titulo}</b><time>{hace(a.at)}{!a.leido && <i className="qa-dot" aria-label="Nueva" />}</time></div>
+            {a.estrellas != null && <Estrellas v={a.estrellas} />}
             <p>{a.cuerpo}</p>
             <div className="qa-f">
               {a.href && <a href={a.href}>{a.cta || "Ver"} <ArrowRight /></a>}
@@ -117,6 +118,15 @@ export function ListaAvisos({ items, err, nombres, max }: { items: AvisoUI[] | n
       ))}
     </ul>
   );
+}
+
+/** Nota de una valoración en estrellas (relleno parcial para promedios como 4,5). */
+function Estrellas({ v }: { v: number }) {
+  const n = Math.max(0, Math.min(5, v));
+  return <span className="qa-st" aria-label={`${n.toFixed(1).replace(".", ",")} de 5 estrellas`}>
+    <span className="qa-st-b" aria-hidden>★★★★★<span className="qa-st-f" style={{ width: `${(n / 5) * 100}%` }}>★★★★★</span></span>
+    <b>{n.toFixed(1).replace(".", ",")}</b>
+  </span>;
 }
 
 /** Campana: en escritorio abre un panel al lado del menú; en celular lleva a /panel/avisos. */
@@ -185,6 +195,7 @@ export const AVISOS_CSS = `
 .qa-h{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .qa-h b{font-size:13.8px;line-height:1.35;color:#292524;font-weight:700}
 .qa-h time{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:#A8A29E;white-space:nowrap;margin-top:1px}
+.qa-st{display:inline-flex;align-items:center;gap:6px;margin:3px 0 1px}.qa-st-b{position:relative;display:inline-block;font-size:14px;letter-spacing:1px;line-height:1;color:#E7E5E4}.qa-st-f{position:absolute;left:0;top:0;overflow:hidden;white-space:nowrap;color:#FEAC01}.qa-st b{font-size:12.5px;font-weight:700;color:#57534E}
 .qa-dot{width:8px;height:8px;border-radius:50%;background:#FEAC01;display:inline-block}.qa-i.urg .qa-dot{background:#DC2626}
 .qa-i p{margin:3px 0 0;font-size:13px;line-height:1.45;color:#78716C;overflow-wrap:anywhere}
 .qa-f{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:7px}.qa-f:empty{display:none}
