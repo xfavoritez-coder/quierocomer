@@ -258,8 +258,14 @@ export default function PosMesasConfigPanel({ restaurantId, title, onBack }: { r
                         {/* Toggle divisible */}
                         <label style={{ display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer', fontSize: 10, fontWeight: 600, color: (table as any).splittable ? '#f59e0b' : 'var(--ink-4)', userSelect: 'none', width: '100%', justifyContent: 'center' }}>
                           <input type="checkbox" checked={!!(table as any).splittable} onChange={async () => {
-                            await fetch('/api/pos/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, action: 'tables.set', tables: tables.map(t => t.id === table.id ? { ...t, splittable: !(table as any).splittable } : t) }) })
-                            const { loadPosConfig } = await import('@/lib/pos/configApi')
+                            // tables.set reemplaza TODAS las mesas: se manda la lista completa y fresca, con las
+                            // mesas originales ocultas de las que están divididas (antes, con solo las visibles,
+                            // se borraba la original y «Unir» dejaba de funcionar).
+                            const { loadPosConfig, getPosConfigSnapshot } = await import('@/lib/pos/configApi')
+                            await loadPosConfig(restaurantId, { force: true })
+                            const todas = getPosConfigSnapshot(restaurantId).tables
+                            const base = todas.length ? todas : tables
+                            await fetch('/api/pos/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, action: 'tables.set', tables: base.map(t => t.id === table.id ? { ...t, splittable: !(table as any).splittable } : t) }) })
                             await loadPosConfig(restaurantId, { force: true })
                           }} style={{ accentColor: '#f59e0b', width: 13, height: 13 }} />
                           ✂ Divisible

@@ -71,6 +71,30 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
     return tables.filter(t => t.sector_id === activeSector)
   }, [tables, activeSector])
 
+  // Mesas divididas (8 → 8A y 8B): las mitades no tienen forma propia en el plano (salían redondas, de
+  // otro tamaño y una encima de la otra). Se dibujan con la forma de la mesa original, partida en dos lado
+  // a lado dentro de su mismo espacio. La original está oculta: su lugar sale de las mitades (el servidor
+  // las crea a ±30 de ella). Solo cambia el dibujo; los datos y Dividir/Unir quedan iguales.
+  const lugar = useMemo(() => {
+    const m = new Map<string, { x: number; y: number; style: ReturnType<typeof getTableStyle> }>()
+    for (const t of tables) {
+      if (!t.split_from) continue
+      const ps = config?.tables?.[t.split_from]
+      if (!ps) continue // sin forma de la original: como antes
+      const hermanas = tables.filter(o => o.split_from === t.split_from)
+      const esB = t.split_label === 'B' || /B$/.test(t.label || '')
+      const px = hermanas.length === 2 ? Math.round((hermanas[0].x + hermanas[1].x) / 2) : t.x + (esB ? -30 : 30)
+      // Cada mesa se dibuja «grow» más grande (ver abajo): se descuenta para que entre las dos mitades
+      // ocupen lo mismo que la original, con 6 px de separación.
+      const hw = Math.max(24, ps.w / 2 - 7 / scale - 3)
+      m.set(t.id, { x: esB ? px + ps.w - hw : px, y: t.y, style: { ...ps, w: hw, rotation: 0 } })
+    }
+    return m
+  }, [tables, config, scale])
+  const styleOf = (t: PosTable) => lugar.get(t.id)?.style || getTableStyle(config, t.id)
+  const xOf = (t: PosTable) => lugar.get(t.id)?.x ?? t.x
+  const yOf = (t: PosTable) => lugar.get(t.id)?.y ?? t.y
+
   // Lienzo recortado a donde hay mesas (de TODOS los salones, para que todos midan lo mismo),
   // con margen. Así no queda un espacio vacío enorme ni se agranda el plano de más.
   const PAD = 36
@@ -79,12 +103,13 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
     if (!placed.length) return { x: 0, y: 0, w: config?.canvasW || 800, h: config?.canvasH || 500 }
     let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity
     for (const t of placed) {
-      const s = getTableStyle(config, t.id)
-      x1 = Math.min(x1, t.x); y1 = Math.min(y1, t.y)
-      x2 = Math.max(x2, t.x + s.w); y2 = Math.max(y2, t.y + s.h)
+      const s = styleOf(t), tx = xOf(t), ty = yOf(t)
+      x1 = Math.min(x1, tx); y1 = Math.min(y1, ty)
+      x2 = Math.max(x2, tx + s.w); y2 = Math.max(y2, ty + s.h)
     }
     return { x: x1 - PAD, y: y1 - PAD, w: x2 - x1 + PAD * 2, h: y2 - y1 + PAD * 2 }
-  }, [tables, config])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tables, config, lugar])
   const canvasW = box.w
   const canvasH = box.h
 
@@ -155,7 +180,7 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
           border: '1px solid var(--line)',
         }}>
           {visibleTables.map(table => {
-            const style = getTableStyle(config, table.id)
+            const style = styleOf(table)
             const key = table.label || String(table.number)
             const shown = key.replace(/^mesa\s+/i, '') || key
             const order = mesaOrderByLabel.get(key)
@@ -178,7 +203,7 @@ export default function PosFloorView({ tables, config, mesaOrderByLabel, sectors
             // más aire alrededor del número; los textos siguen calculados con el tamaño original.
             const grow = 14 / scale
             const W = style.w + grow, H = style.h + grow
-            const X = table.x - box.x - grow / 2, Y = table.y - box.y - grow / 2
+            const X = xOf(table) - box.x - grow / 2, Y = yOf(table) - box.y - grow / 2
             const isRound = style.shape === 'round'
             // Espacio útil dentro de la mesa YA dibujada (W×H), un poco menos en la redonda
             const drawn = Math.min(W, H)

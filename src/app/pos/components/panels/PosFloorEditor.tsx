@@ -222,7 +222,12 @@ export default function PosFloorEditor({ restaurantId }: { restaurantId: string 
         body: JSON.stringify({ posFloorConfig: cfg }),
       })
       // Save table positions
-      const updatedTables = rawTables.map(t => {
+      // tables.set reemplaza TODAS las mesas: lista completa y fresca, con las originales ocultas de las
+      // mesas divididas (con solo las visibles se borraban y «Unir» dejaba de funcionar).
+      const { loadPosConfig, getPosConfigSnapshot } = await import('@/lib/pos/configApi')
+      await loadPosConfig(restaurantId, { force: true })
+      const todas = getPosConfigSnapshot(restaurantId).tables
+      const updatedTables = (todas.length ? todas : rawTables).map(t => {
         const pos = positions.get(t.id) || { x: t.x, y: t.y }
         return { ...t, x: pos.x, y: pos.y, sector_id: t.sector_id }
       })
