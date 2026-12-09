@@ -35,7 +35,7 @@ interface Order {
   createdAt: string;
 }
 interface Stats { totalOrders: number; paidOrders: number; failedOrders: number; pendingOrders: number; failedAttempts: number; revenue: number; }
-interface ApiResp { date: string; hourly: number[]; stats: Stats; topFailRestaurants: { name: string; count: number }[]; orders: Order[]; }
+interface ApiResp { date: string; hourly: number[]; stats: Stats; pendingByMethod: { method: string; count: number; online: boolean }[]; topFailRestaurants: { name: string; count: number }[]; orders: Order[]; }
 
 const PAY_LABELS: Record<string, string> = { paid: "Pagado", failed: "Fallido", pending: "Pendiente" };
 const PAY_COLORS: Record<string, string> = { paid: "#22c55e", failed: RED, pending: "#f59e0b" };
@@ -174,6 +174,24 @@ export default function PedidosEcommercePage() {
           <StatCard label="Pendientes" value={String(stats.pendingOrders)} color="#f59e0b" />
           <StatCard label="Pedidos fallidos" value={String(stats.failedOrders)} color={RED} />
           <StatCard label="Intentos de pago fallidos" value={String(stats.failedAttempts)} sub="incluye reintentos" color="#f87171" />
+        </div>
+      )}
+
+      {/* Pendientes por método de pago */}
+      {data && data.pendingByMethod.length > 0 && (
+        <div style={{ background: "#1a1a1a", borderRadius: 14, padding: "16px 20px", border: "1px solid #262626", marginBottom: 20 }}>
+          <p style={{ fontSize: 11, color: "#999", margin: "0 0 12px", textTransform: "uppercase", letterSpacing: "0.05em", fontFamily: F, fontWeight: 700 }}>Pendientes por método de pago</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {data.pendingByMethod.map(p => (
+              <span key={p.method} title={p.online ? "Pago online sin confirmar — vale la pena revisar" : "Método offline (se paga en el local) — normal que quede pendiente"}
+                style={{ fontSize: 12.5, color: p.online ? "#fbbf24" : "#ccc", background: "#111", border: `1px solid ${p.online ? "#f59e0b55" : "#2a2a2a"}`, borderRadius: 20, padding: "5px 12px", textTransform: "capitalize", fontFamily: F }}>
+                {p.method} <b style={{ color: p.online ? "#f59e0b" : "#fff", marginLeft: 4 }}>{p.count}</b>
+              </span>
+            ))}
+          </div>
+          <p style={{ fontSize: 11, color: "#666", margin: "12px 0 0", fontFamily: F }}>
+            Efectivo y transferencia quedan pendientes porque se pagan en el local (normal). En <span style={{ color: "#fbbf24" }}>ámbar</span>, los pagos online sin confirmar.
+          </p>
         </div>
       )}
 

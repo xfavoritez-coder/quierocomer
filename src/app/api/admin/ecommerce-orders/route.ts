@@ -85,6 +85,22 @@ export async function GET(req: NextRequest) {
   const pendingOrders = totalOrders - paidOrders - failedOrders;
   const revenue = rows.reduce((s, o) => s + (o.paymentStatus === "paid" ? (o.total || 0) : 0), 0);
 
+  // Desglose de los PENDIENTES por método de pago. La mayoría son efectivo/transferencia
+  // (métodos offline que nunca se marcan "pagado" automáticamente, no hay riesgo); los
+  // pendientes de método online sí son pagos sin confirmar que vale la pena mirar.
+  const ONLINE_METHODS = new Set(["webpay", "flow", "mercadopago", "mercado pago", "tuu"]);
+  const pendingByMethod: { method: string; count: number; online: boolean }[] = [];
+  const pendMap = new Map<string, number>();
+  for (const o of rows) {
+    if (o.paymentStatus === "paid" || o.paymentStatus === "failed") continue;
+    const m = (o.paymentMethod || "—").toLowerCase();
+    pendMap.set(m, (pendMap.get(m) || 0) + 1);
+  }
+  for (const [method, count] of pendMap.entries()) {
+    pendingByMethod.push({ method, count, online: ONLINE_METHODS.has(method) });
+  }
+  pendingByMethod.sort((a, b) => b.count - a.count);
+
   // Top locales por pagos fallidos (para contexto del gráfico "en general").
   const topFailRestaurants = Array.from(hourlyByRestaurant.entries())
     .map(([name, count]) => ({ name, count }))
@@ -104,6 +120,7 @@ export async function GET(req: NextRequest) {
     date,
     hourly,
     stats: { totalOrders, paidOrders, failedOrders, pendingOrders, failedAttempts, revenue },
+    pendingByMethod,
     topFailRestaurants,
     orders,
   });
