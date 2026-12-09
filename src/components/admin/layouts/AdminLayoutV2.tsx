@@ -609,7 +609,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
 .qc-cinta svg{width:15px;height:15px;flex:none}
 @media(max-width:700px){.qc-cinta span{display:none}}
 .qc-cm .qc-cm-s,.qc-cm .qc-cm-a{display:none}
-@media(max-width:700px){.qc-cm{flex-wrap:nowrap;justify-content:flex-start;gap:7px;padding:8px 14px;font-size:12.5px;text-align:left}.qc-cm .qc-cm-t,.qc-cm .qc-cm-b{display:none}.qc-cm .qc-cm-s{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qc-cm .qc-cm-a{display:inline;background:#fff;color:#B42318;text-decoration:none;padding:3px 10px;border-radius:99px;font-size:12px}}`}</style>
+@media(max-width:700px){.qc-cm{flex-wrap:nowrap;justify-content:center;gap:8px;padding:8px 14px;font-size:12.5px}.qc-cm .qc-cm-t,.qc-cm .qc-cm-b{display:none}.qc-cm .qc-cm-s{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qc-cm .qc-cm-a{display:inline;background:#fff;color:#B42318;text-decoration:none;padding:3px 10px;border-radius:99px;font-size:12px}}`}</style>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></svg>
       <b className="qc-cm-t">{tit}</b><b className="qc-cm-s">{corto}</b><span>Págalas para que sus tiendas, cartas y pedidos sigan funcionando.</span><a className="qc-cm-b" href="/panel/suscripcion">Ir a Mi suscripción →</a><a className="qc-cm-a" href="/panel/suscripcion">Pagar →</a>
     </div>;
