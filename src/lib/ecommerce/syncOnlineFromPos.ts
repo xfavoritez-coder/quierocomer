@@ -17,7 +17,10 @@ export const STAGE_TO_STATUS: Record<string, string> = {
   delivered: "DONE",
 };
 
-export async function syncOnlineOrderFromPos(posOrder: { restaurantId: string; externalId: string; opsStage: string; posStatus?: string | null; rawPayload?: unknown }): Promise<void> {
+export async function syncOnlineOrderFromPos(
+  posOrder: { restaurantId: string; externalId: string; opsStage: string; posStatus?: string | null; rawPayload?: unknown },
+  opts?: { emailOnCancel?: boolean },
+): Promise<void> {
   try {
     let onlineId: string | null = null;
     if (posOrder.externalId.startsWith("oo-")) {
@@ -51,5 +54,11 @@ export async function syncOnlineOrderFromPos(posOrder: { restaurantId: string; e
     });
     // Push al cliente (PWA) con el cambio de estado.
     void import("@/lib/ecommerce/orderStatusPush").then((m) => m.sendOrderStatusPush(onlineId, status)).catch(() => {});
+    // Anulación manual desde el Centro de pedidos: correo al cliente (solo si el
+    // caller lo pide; los webhooks de proveedores NO lo piden para no duplicar).
+    if (status === "CANCELLED" && opts?.emailOnCancel) {
+      const oid = onlineId;
+      void import("@/lib/ecommerce/orderEmails").then((m) => m.sendOrderCancelledEmail(oid)).catch(() => {});
+    }
   } catch { /* best-effort */ }
 }

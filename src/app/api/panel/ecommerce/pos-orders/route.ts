@@ -706,7 +706,7 @@ export async function PATCH(req: NextRequest) {
       console.error("[pos-orders cancel] update falló", id, msg);
       return NextResponse.json({ error: `No se pudo anular: ${msg.slice(0, 300)}` }, { status: 500 });
     }
-    void syncOnlineOrderFromPos(updated).catch(() => {});
+    void syncOnlineOrderFromPos(updated, { emailOnCancel: true }).catch(() => {});
     programarDescuentoVenta(id); // bodega: anulado → devuelve los insumos (movimiento inverso)
     // Pedido de Uber Eats: avisar a Uber. Código de rechazo enumerado desde la UI
     // (body.denyReason) con fallback "OTHER". Se intenta DENY (si aún no aceptado);

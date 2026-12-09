@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { esLocalDemo } from "@/lib/cuentaDemo";
-import { sendAdminEmail, orderAcceptedEmailHtml, orderInDeliveryEmailHtml, orderCancelledRefundEmailHtml } from "@/lib/email/sendAdminEmail";
+import { sendAdminEmail, orderAcceptedEmailHtml, orderInDeliveryEmailHtml, orderCancelledRefundEmailHtml, orderCancelledEmailHtml } from "@/lib/email/sendAdminEmail";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 
 export type OrderEmailStatus = "ACCEPTED" | "IN_DELIVERY" | "READY";
@@ -116,5 +116,59 @@ export async function sendOrderCancelledRefundEmail(orderId: string): Promise<vo
     });
   } catch (err) {
     console.error(`[orderEmails] correo de anulación/reembolso falló para ${orderId}:`, err instanceof Error ? err.message : err);
+  }
+}
+
+/**
+ * Avisa al cliente que su pedido se anuló manualmente (desde el panel o el
+ * Centro de pedidos). Incluye el motivo si el local lo registró. Si el pedido
+ * se pagó en línea, el correo indica que el local gestionará la devolución
+ * (la anulación manual NO reembolsa automáticamente). Respeta el switch
+ * trackingEmailEnabled del local, igual que el correo de confirmación.
+ * Best-effort: nunca lanza.
+ */
+export async function sendOrderCancelledEmail(orderId: string): Promise<void> {
+  try {
+    const order = await prisma.onlineOrder.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true, orderNumber: true, customerName: true, customerEmail: true, total: true, restaurantId: true,
+        cancellationReason: true, paymentStatus: true,
+        restaurant: { select: { name: true, logoUrl: true, cartaAccentColor: true, ecommerceStoreConfig: true } },
+      },
+    });
+    if (!order?.customerEmail) return;
+    if (await esLocalDemo(order.restaurantId)) return; // local demo: sin correos reales
+
+    const restaurantName = order.restaurant?.name ?? "";
+    const rn = restaurantName || "el local";
+    const orderNumber = String(order.orderNumber ?? order.id.slice(-6));
+    const storeCfg = parseStoreConfig(order.restaurant?.ecommerceStoreConfig, { accent: order.restaurant?.cartaAccentColor });
+    // Mismo criterio que el correo de confirmación: si el local apagó el correo
+    // de seguimiento, no se envía (el reembolso por tienda cerrada es la excepción).
+    if (!storeCfg.trackingEmailEnabled) return;
+    const logoUrl = storeCfg.storeLogoUrl ?? order.restaurant?.logoUrl ?? null;
+    const primaryColor = storeCfg.primaryColor ?? null;
+    const fromSender = restaurantName ? `${restaurantName} <hola@quierocomer.cl>` : undefined;
+    const paidOnline = order.paymentStatus === "paid";
+
+    await sendAdminEmail({
+      to: order.customerEmail,
+      subject: `Pedido #${orderNumber} anulado · ${rn}`,
+      html: orderCancelledEmailHtml({
+        customerName: order.customerName,
+        restaurantName,
+        total: order.total,
+        orderNumber,
+        reason: order.cancellationReason,
+        paidOnline,
+        logoUrl,
+        primaryColor,
+      }),
+      from: fromSender,
+      purpose: "order",
+    });
+  } catch (err) {
+    console.error(`[orderEmails] correo de anulación falló para ${orderId}:`, err instanceof Error ? err.message : err);
   }
 }

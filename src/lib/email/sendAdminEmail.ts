@@ -276,6 +276,51 @@ export function orderCancelledRefundEmailHtml(opts: {
   `, opts);
 }
 
+// Escapa texto libre (ej. el motivo de anulación que escribe el local) para
+// insertarlo seguro en el HTML del correo.
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+// ─── Order cancelled (manual) email ──────────────────────────────────
+// Pedido anulado manualmente desde el panel o el Centro de pedidos. A
+// diferencia del correo de anulación por tienda cerrada, aquí NO afirmamos que
+// se reembolsó: si el cliente pagó en línea, avisamos que el local gestionará
+// la devolución; si pagó al recibir, no hay nada que devolver.
+export function orderCancelledEmailHtml(opts: {
+  customerName: string;
+  restaurantName: string;
+  total: number;
+  orderNumber: string;
+  reason?: string | null;
+  paidOnline?: boolean;
+  logoUrl?: string | null;
+  primaryColor?: string | null;
+}): string {
+  const firstName = (opts.customerName || "").trim().split(" ")[0] || "";
+  const hola = firstName ? `Hola ${firstName}, ` : "";
+  const reason = (opts.reason || "").trim();
+  return wrapBranded(`
+  <tr><td style="padding-bottom:20px;text-align:center;">
+    <div style="font-size:44px;line-height:1;margin-bottom:10px;">😔</div>
+    <h1 style="font-size:22px;font-weight:800;color:#111;margin:0 0 6px;">Pedido anulado</h1>
+    <p style="font-size:14px;color:#777;margin:0;">Pedido #${opts.orderNumber}</p>
+  </td></tr>
+  <tr><td style="padding-bottom:16px;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f9f9f9;border-radius:10px;">
+      <tr><td style="padding:16px 18px;">
+        <div style="font-size:15px;color:#333;line-height:1.6;">${hola}lamentamos informarte que tu pedido en <strong>${opts.restaurantName}</strong> fue anulado. Total: <strong>$${opts.total.toLocaleString("es-CL")}</strong>.</div>
+        ${reason ? `<div style="font-size:14px;color:#555;line-height:1.6;margin-top:10px;">Motivo: ${escapeHtml(reason)}</div>` : ""}
+        ${opts.paidOnline ? `<div style="font-size:15px;color:#333;line-height:1.6;margin-top:10px;">Como pagaste en línea, el local gestionará la devolución de tu dinero. Si tienes dudas, responde este correo o contáctate con el local.</div>` : ""}
+      </td></tr>
+    </table>
+  </td></tr>
+  <tr><td style="font-size:13px;color:#aaa;text-align:center;padding-bottom:4px;">
+    Lamentamos las molestias. ¡Esperamos verte pronto!
+  </td></tr>
+  `, opts);
+}
+
 // ─── Email templates ──────────────────────────────────────────────────
 
 export function resetPasswordEmailHtml(name: string, resetLink: string, restaurantName?: string): string {

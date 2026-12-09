@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { teamMemberCanAccess } from "@/lib/ecommerce/panelAuth";
-import { sendOrderStatusEmail } from "@/lib/ecommerce/orderEmails";
+import { sendOrderStatusEmail, sendOrderCancelledEmail } from "@/lib/ecommerce/orderEmails";
 import { sendSurveyEmail, storeAbsBase } from "@/lib/ecommerce/surveyEmail";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 
@@ -126,6 +126,11 @@ export async function PATCH(req: NextRequest) {
   // IN_DELIVERY y READY ya no disparan correo — el cliente lo ve en el tracking.
   if (effectiveStatus === "ACCEPTED" && order.customerEmail) {
     void sendOrderStatusEmail(order.id, effectiveStatus);
+  }
+
+  // Anulación manual: avisar al cliente por correo (con el motivo, si lo hay).
+  if (effectiveStatus === "CANCELLED" && order.customerEmail) {
+    void sendOrderCancelledEmail(order.id);
   }
 
   // Al completarse el pedido, enviar encuesta de satisfacción si tiene email.
