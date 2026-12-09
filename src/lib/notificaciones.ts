@@ -282,13 +282,28 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
 // pasa de 12 s se responde con lo último que había (o vacío) mientras termina en segundo plano.
 const cache = new Map<string, { t: number; v: Aviso[] }>();
 const enCurso = new Map<string, Promise<Aviso[]>>();
+// Además se guarda en la base (PlatformSetting «avisos:<id>», dic 2026: el panel se ponía lento con varias sucursales):
+// cada servidor de Vercel tiene su propia memoria y una sola conexión a la base, así que recalcular en cada uno los
+// avisos de 4 sucursales dejaba en fila las demás consultas (Mi suscripción tardaba ~1 min). Ahora se lee lo guardado
+// (una consulta) y solo se recalcula si tiene más de 5 minutos.
+const AV_MS = 300_000;
 export async function avisosCache(restaurantId: string): Promise<Aviso[]> {
   const c = cache.get(restaurantId);
-  if (c && Date.now() - c.t < 300_000) return c.v;
+  if (c && Date.now() - c.t < AV_MS) return c.v;
   let p = enCurso.get(restaurantId);
   if (!p) {
-    p = avisosDe(restaurantId).catch(() => [] as Aviso[]).then((v) => { cache.set(restaurantId, { t: Date.now(), v }); return v; })
-      .finally(() => enCurso.delete(restaurantId));
+    const key = `avisos:${restaurantId}`;
+    p = (async () => {
+      const g = await safe(prisma.platformSetting.findUnique({ where: { key } }), null);
+      if (g?.value && Date.now() - g.updatedAt.getTime() < AV_MS) {
+        try { const v = JSON.parse(g.value) as Aviso[]; cache.set(restaurantId, { t: g.updatedAt.getTime(), v }); return v; } catch { /* se recalcula */ }
+      }
+      const v = await avisosDe(restaurantId).catch(() => [] as Aviso[]);
+      cache.set(restaurantId, { t: Date.now(), v });
+      const value = JSON.stringify(v);
+      await safe(prisma.platformSetting.upsert({ where: { key }, update: { value }, create: { key, value } }), null);
+      return v;
+    })().finally(() => enCurso.delete(restaurantId));
     enCurso.set(restaurantId, p);
   }
   return Promise.race([p, new Promise<Aviso[]>((ok) => setTimeout(() => ok(c?.v || []), 12_000))]);

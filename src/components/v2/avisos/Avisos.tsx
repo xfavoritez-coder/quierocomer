@@ -38,7 +38,9 @@ export function useConteo(ids: string[], activo = true) {
   }, [key]);
   useEffect(() => {
     if (!activo) return;
-    cargar();
+    // La primera carga espera un poco: así la página trae sus propios datos primero (dueño, dic 2026: con varias
+    // sucursales la campana competía con Mi suscripción y la página tardaba).
+    const t0 = setTimeout(cargar, 2500);
     const iv = setInterval(cargar, 120_000);
     // Al marcar leídas: el número baja al tiro (sin esperar al servidor) y después se confirma con el conteo real.
     const re = (e: Event) => {
@@ -47,7 +49,7 @@ export function useConteo(ids: string[], activo = true) {
       cargar();
     };
     window.addEventListener("qc:avisos-leidos", re);
-    return () => { clearInterval(iv); window.removeEventListener("qc:avisos-leidos", re); };
+    return () => { clearTimeout(t0); clearInterval(iv); window.removeEventListener("qc:avisos-leidos", re); };
   }, [cargar, activo]);
   return conteo;
 }
