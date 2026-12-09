@@ -4,7 +4,7 @@
 // Guardar usa la API de siempre (/api/admin/dishes/[id]) para no perder nada de lo que hace hoy.
 // Direcciones: ?buscar= ?estado= ?orden= ?categoria= y el editor en ?producto=<id>|nuevo (Atrás lo cierra).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Search, Pencil, MoreHorizontal, ChevronDown, ChevronRight, X, Check, Copy, Trash2, Lock, EyeOff } from "lucide-react";
+import { Plus, Search, Pencil, MoreHorizontal, ChevronDown, ChevronRight, X, Check, Copy, Trash2, Lock, EyeOff, ImagePlus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Empty, Field, Panel, Switch, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import ImportarCarta, { useImportar } from "@/components/v2/carta/ImportarCarta";
@@ -369,6 +369,7 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
   const [sug, setSug] = useState<{ id: string; name: string }[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [subiendo, setSubiendo] = useState(false);
+  const [arrastrando, setArrastrando] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -484,14 +485,22 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
           </div>}
         </div>
         <div className="q-sec">
-          <div className="q-fot">
-            {f.photos[0] ? <img src={f.photos[0]} alt="" /> : <span className="q-ft0">Sin foto</span>}
-            <div>
-              <label className="q-btn q-ghost q-sm" style={{ cursor: "pointer" }}>{subiendo ? "Subiendo…" : f.photos[0] ? "Cambiar foto" : "Subir foto"}<input type="file" accept="image/*" hidden onChange={(e) => { const x = e.target.files?.[0]; if (x) subir(x); e.target.value = ""; }} /></label>
-              {f.photos.length > 1 && <small className="q-hint">{f.photos.length} fotos</small>}
-              <label className="q-chk"><input type="checkbox" checked={f.isPhotoReferential} onChange={(e) => setF({ ...f, isPhotoReferential: e.target.checked })} /> Foto referencial</label>
-            </div>
-          </div>
+          {/* Foto (dueño, dic 2026): un solo recuadro para subir (clic o arrastrar); sin el check «Foto referencial».
+              isPhotoReferential se sigue guardando con el valor que ya tenía el producto. */}
+          <h4 className="q-vis2" style={{ marginTop: 0 }}>Foto</h4>
+          <label className={`q-fz${f.photos[0] ? " con" : ""}${arrastrando ? " drag" : ""}`}
+            onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }} onDragLeave={() => setArrastrando(false)}
+            onDrop={(e) => { e.preventDefault(); setArrastrando(false); const x = e.dataTransfer.files?.[0]; if (x && x.type.startsWith("image/")) subir(x); }}>
+            <input type="file" accept="image/*" hidden disabled={subiendo} onChange={(e) => { const x = e.target.files?.[0]; if (x) subir(x); e.target.value = ""; }} />
+            {f.photos[0]
+              ? <><img src={f.photos[0]} alt="" />{subiendo && <span className="q-fz-sub">Subiendo…</span>}</>
+              : <span className="q-fz-v"><i><ImagePlus size={22} /></i><b>{subiendo ? "Subiendo…" : "Subir foto"}</b><small>Haz clic o arrastra una imagen aquí</small></span>}
+          </label>
+          {f.photos[0] && <div className="q-fz-acc">
+            <label className="q-btn q-ghost q-sm" style={{ cursor: "pointer" }}><ImagePlus size={15} />{subiendo ? "Subiendo…" : "Cambiar foto"}<input type="file" accept="image/*" hidden disabled={subiendo} onChange={(e) => { const x = e.target.files?.[0]; if (x) subir(x); e.target.value = ""; }} /></label>
+            <button type="button" className="q-btn q-ghost q-sm" onClick={() => setF({ ...f, photos: f.photos.slice(1) })}><Trash2 size={15} />Quitar</button>
+            {f.photos.length > 1 && <small className="q-hint" style={{ margin: 0 }}>{f.photos.length} fotos</small>}
+          </div>}
         </div>
         <div className="q-sec">
           <Field label="Nombre"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ej: Bowl Raíz" /></Field>
@@ -607,6 +616,15 @@ function Styles() {
     .q-ck{width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 1.5px var(--pline);display:grid;place-items:center;flex:none}.q-ck.on{background:#FEAC01;box-shadow:none;color:#fff}.q-ck svg{width:14px;height:14px}
     .q-ovh{align-items:flex-end;justify-content:stretch}
     .q-hoja{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:18px 16px 22px}.q-hoja h3{margin:0 0 12px;font-size:17px}
+    .q-fz{display:block;position:relative;cursor:pointer;border:1.5px dashed #E3DED3;border-radius:14px;background:#FBFAF7;transition:border-color .15s,background .15s;overflow:hidden}
+    .q-fz:hover,.q-fz.drag{border-color:#FEAC01;background:#FFF8E6}
+    .q-fz-v{display:flex;flex-direction:column;align-items:center;gap:4px;padding:26px 16px;text-align:center}
+    .q-fz-v i{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#FFF1D1;color:#B77900;margin-bottom:6px}
+    .q-fz-v b{font-size:14.5px;color:var(--ink)}.q-fz-v small{font-size:12.5px;color:var(--ink3)}
+    .q-fz.con{border-style:solid;border-color:var(--line,#EAE6DD);background:#F3F1EC;width:180px;height:180px}
+    .q-fz.con img{width:100%;height:100%;object-fit:cover;display:block}
+    .q-fz-sub{position:absolute;inset:0;display:grid;place-items:center;background:rgba(255,255,255,.75);font-weight:700;font-size:13px}
+    .q-fz-acc{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}.q-fz-acc .q-btn{gap:6px;white-space:nowrap;height:34px;padding:0 12px;font-size:13.5px;font-family:inherit;line-height:1}
     .q-fot{display:flex;gap:14px;align-items:flex-start}.q-fot img,.q-fot .q-ft0{width:84px;height:84px;border-radius:12px;object-fit:cover;background:#F3F1EC;flex:none;font-size:12px}
     .q-fot>div{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
     .q-chk{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}.q-chk input{accent-color:#FEAC01;width:16px;height:16px}
