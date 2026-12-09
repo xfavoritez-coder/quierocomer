@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
     where: { restaurantId: { in: allIds } },
     select: { restaurantId: true, automation: true, status: true, sentAt: true, openedAt: true, clickedAt: true, emailLogId: true, convertedAt: true, convertedOrderId: true, couponCode: true, surveyReason: true, surveyDetail: true, surveyComment: true, surveyAnsweredAt: true, createdAt: true, customerName: true, customerEmail: true, customerPhone: true },
     orderBy: { createdAt: "desc" },
-    take: 5000,
+    take: 50000, // antes 5000: los locales con más envíos perdían los recuperados antiguos (Hand Roll: 7 de 16)
   });
 
   const couponCodes = enrollments.filter(e => e.automation === "recovery_incentive" && e.couponCode).map(e => e.couponCode!);

@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
       prisma.recoveryEnrollment.findMany({
         where: { restaurantId: { in: idsRec }, automation: { in: ["abandonment_survey", "recovery_incentive"] }, sentAt: { not: null } },
         select: { status: true, couponCode: true, customerEmail: true },
-        take: 5000,
+        take: 50000, // antes 5000: los locales con más envíos perdían los recuperados antiguos (Hand Roll: 7 de 16)
       }),
       // Miembros de Loyalty de las sucursales de la vista (cada sucursal tiene su programa).
       prisma.loyaltyMember.count({ where: { restaurantId: { in: ids }, revoked: false } }).catch(() => 0),

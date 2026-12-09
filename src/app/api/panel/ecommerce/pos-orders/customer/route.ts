@@ -45,9 +45,11 @@ export async function GET(req: NextRequest) {
   if (!restaurantId || (!phone && !email)) return NextResponse.json({ error: "Faltan parámetros" }, { status: 400 });
   if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
-  const orClauses: { customerPhone?: string; customerEmail?: string }[] = [];
+  // El correo se compara sin importar mayúsculas: Recuperación y la segmentación lo guardan normalizado
+  // («juan@gmail.com») y el pedido puede traer «Juan@Gmail.com».
+  const orClauses: ({ customerPhone: string } | { customerEmail: { equals: string; mode: "insensitive" } })[] = [];
   if (phone) orClauses.push({ customerPhone: phone });
-  if (email) orClauses.push({ customerEmail: email });
+  if (email) orClauses.push({ customerEmail: { equals: email.trim(), mode: "insensitive" } });
   const where = { restaurantId: { in: allIds }, posStatus: { not: "canceled" as const }, provider: { not: "legacy" }, ...(orClauses.length > 0 ? { OR: orClauses } : {}) };
 
   if (countOnly) {
@@ -115,6 +117,33 @@ export async function GET(req: NextRequest) {
     select: baseSelect,
   }) as unknown as OrderRow[];
   orders = orders.map(o => ({ ...o, surveySentAt: null, surveyEmailOpenedAt: null }));
+
+  // Pedidos de la tienda online que NO pasaron por el POS (los antiguos, o importados de Toteat): también son
+  // pedidos del cliente. Sin esto, la ficha de un cliente de Recuperación salía vacía aunque la tabla dijera
+  // «2 pedidos» (la tabla cuenta ambos). Los espejados al POS (externalId «oo-<id>») ya vienen arriba.
+  if (email) {
+    const online = await prisma.onlineOrder.findMany({
+      where: { restaurantId: { in: allIds }, customerEmail: { equals: email.trim(), mode: "insensitive" }, status: { not: "CANCELLED" } },
+      orderBy: { createdAt: "desc" }, take: 60,
+      select: { id: true, restaurantId: true, orderNumber: true, customerName: true, customerPhone: true, orderType: true, deliveryAddress: true, total: true, deliveryFee: true, items: true, createdAt: true, surveySentAt: true, surveyEmailOpenedAt: true },
+    }).catch(() => []);
+    if (online.length) {
+      const espejados = new Set((await prisma.posOrder.findMany({ where: { externalId: { in: online.map((o) => `oo-${o.id}`) } }, select: { externalId: true } }).catch(() => [])).map((o) => o.externalId));
+      const extra = online.filter((o) => !espejados.has(`oo-${o.id}`)).map((o) => {
+        const delivery = o.orderType === "delivery" || !!o.deliveryAddress;
+        return {
+          id: o.id, restaurantId: o.restaurantId, orderReference: o.orderNumber != null ? String(o.orderNumber) : null,
+          customerName: o.customerName || "", customerPhone: o.customerPhone || "", addressLine: o.deliveryAddress || "",
+          saleType: delivery ? "delivery" : "pickup", isDelivery: delivery, opsStage: "delivered",
+          opsReadyForDeliveryAt: null, opsDispatchedAt: null, opsDeliveredAt: null,
+          totalAmount: o.total || 0, paidAmount: o.total || 0, tipAmount: 0, changeAmount: 0, deliveryFee: o.deliveryFee || 0,
+          items: o.items, createdAt: o.createdAt, posStatus: "closed", vendorName: "Tienda online", tableLabel: null, rawPayload: null,
+          surveySentAt: o.surveySentAt, surveyEmailOpenedAt: o.surveyEmailOpenedAt,
+        } as unknown as OrderRow;
+      });
+      orders = [...orders, ...extra].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)).slice(0, 60);
+    }
+  }
 
   // Check which orders have a survey response
   const orderIds = orders.map(o => o.id);

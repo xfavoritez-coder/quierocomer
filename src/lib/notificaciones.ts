@@ -182,7 +182,7 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
     })(), undefined),
 
     // ── Clientes recuperados (volvieron con el cupón de recuperación).
-    safe(prisma.recoveryEnrollment.findMany({ where: { restaurantId, convertedAt: { gte: new Date(ahora.getTime() - 35 * D) } }, select: { id: true, customerName: true, convertedAt: true, convertedOrderId: true, couponCode: true, contextJson: true }, orderBy: { convertedAt: "desc" }, take: 60 }), []).then(async (rs) => {
+    safe(prisma.recoveryEnrollment.findMany({ where: { restaurantId, automation: { in: ["abandonment_survey", "recovery_incentive"] }, status: { not: "failed" }, convertedAt: { gte: new Date(ahora.getTime() - 35 * D) } }, select: { id: true, customerName: true, customerEmail: true, convertedAt: true, convertedOrderId: true, couponCode: true, contextJson: true }, orderBy: { convertedAt: "desc" }, take: 200 }), []).then(async (rs) => {
       if (!rs.length) return;
       const ids = rs.map((x) => x.convertedOrderId).filter((x): x is string => !!x);
       const [ords, pos] = ids.length ? await Promise.all([
@@ -191,9 +191,15 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
       ]) : [[], []];
       const monto = new Map([...ords.map((o) => [o.id, o.total || 0] as const), ...pos.map((o) => [o.id, Math.max(0, (o.totalAmount || 0) - propinaRestable(o))] as const)]);
       const mes = ymdChile(ahora).slice(0, 7);
-      const delMes = rs.filter((x) => x.convertedAt && ymdChile(x.convertedAt).slice(0, 7) === mes);
-      const totalMes = delMes.reduce((a, x) => a + (monto.get(x.convertedOrderId || "") || 0), 0);
-      for (const x of rs) {
+      // Una persona = un cliente recuperado (dueño, dic 2026: Hand Roll decía 15 y eran menos). Si volvió con la encuesta
+      // y además con el cupón, hay dos registros: se cuenta y se avisa una sola vez, con el más reciente.
+      const persona = (x: (typeof rs)[number]) => (x.customerEmail || x.id).trim().toLowerCase();
+      const vistos = new Set<string>();
+      const unicos = rs.filter((x) => { const k = persona(x); if (vistos.has(k)) return false; vistos.add(k); return true; });
+      const delMes = unicos.filter((x) => x.convertedAt && ymdChile(x.convertedAt).slice(0, 7) === mes);
+      const pedidosMes = new Set(rs.filter((x) => x.convertedAt && ymdChile(x.convertedAt).slice(0, 7) === mes).map((x) => x.convertedOrderId).filter(Boolean));
+      const totalMes = [...pedidosMes].reduce((a, id) => a + (monto.get(id || "") || 0), 0);
+      for (const x of unicos) {
         if (!x.convertedAt || x.convertedAt < desde) continue;
         const dias = Number((x.contextJson as { daysSince?: number } | null)?.daysSince) || null;
         const pago = monto.get(x.convertedOrderId || "");

@@ -92,7 +92,7 @@ async function calcular(restaurantId: string, baseCompartida?: Promise<Awaited<R
       where: { restaurantId: { in: allIds }, automation: { in: ["abandonment_survey", "recovery_incentive"] } },
       select: { id: true, automation: true, status: true, sentAt: true, openedAt: true, clickedAt: true, emailLogId: true, convertedAt: true, convertedOrderId: true, couponCode: true, surveyReason: true, surveyDetail: true, surveyComment: true, surveyAnsweredAt: true, createdAt: true, customerName: true, customerEmail: true },
       orderBy: { createdAt: "desc" },
-      take: 5000,
+      take: 50000, // antes 5000: los locales con más envíos perdían los recuperados antiguos (Hand Roll: 7 de 16)
     })),
     baseCompartida || cargarBase(restaurantId).catch(() => null),
     // Sin filtro de sucursal, la segmentación solo depende de la marca.

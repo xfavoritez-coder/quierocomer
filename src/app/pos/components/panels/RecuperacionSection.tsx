@@ -7,7 +7,8 @@ const clp = (n: number) => '$' + (Math.round(n) || 0).toLocaleString('es-CL')
 // Tope práctico de envíos por ejecución diaria del cron (presupuesto de 240s con
 // ~500ms entre correos). Solo para estimar el ritmo en el panel; el cron no usa la
 // tabla de 50 que se muestra abajo, re-segmenta todo y envía hasta este tope.
-const DAILY_SEND_CAP = 1000
+// Ritmo de envío (dueño, dic 2026: «hay que ser sincero»): el tope de 1.000 correos por mañana es para TODOS los
+// locales juntos. A cada local le mostramos lo que de verdad se le envió: promedio diario de los últimos 7 días.
 // El cron de recuperación corre a las 14:00 UTC (≈11:00 Chile en horario de verano).
 const CRON_HOUR_UTC = 14
 /** Próxima corrida del cron: hoy a las 14:00 UTC si aún no pasó, si no mañana. */
@@ -156,7 +157,10 @@ export default function RecuperacionSection({ restaurantId, onSelectClient }: { 
 
   const k = data.kpis
   const pendingTotal = queueData?.queueTotal ?? 0
-  const daysToContactAll = Math.max(1, Math.ceil(pendingTotal / DAILY_SEND_CAP))
+  const enviados7 = queueData?.recentTotals?.week ?? 0
+  const enviadosHoy = queueData?.recentTotals?.today ?? 0
+  const ritmoDia = enviados7 > 0 ? Math.max(1, Math.round(enviados7 / 7)) : 0
+  const daysToContactAll = ritmoDia > 0 ? Math.max(1, Math.ceil(pendingTotal / ritmoDia)) : null
   const nextRun = nextCronRunDate()
   const nextRunDay = nextRun.toLocaleDateString('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: 'short' })
   const nextRunTime = nextRun.toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit' })
@@ -352,15 +356,18 @@ export default function RecuperacionSection({ restaurantId, onSelectClient }: { 
           <div style={{ fontFamily: F, fontSize: '0.7rem', color: 'var(--ink-3)', marginBottom: 12 }}>
             {(queueData?.queueTotal ?? 0).toLocaleString('es-CL')} clientes pendientes. Se contacta a quienes llevan 30+ días sin pedir (o 2,5× su frecuencia habitual). Primero reciben la encuesta, y 3 días después el cupón de descuento.
           </div>
-          {/* Indicador de ritmo: el cron envía hasta ~480/día, no los 50 que se listan. */}
+          {/* Indicador de ritmo: lo que realmente se le envió a este local (promedio de 7 días), no el tope global. */}
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12, padding: '9px 11px', borderRadius: 10, background: 'var(--amber-tint-2)', border: '1px solid var(--amber-tint)' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 7, background: 'var(--surface)', border: '1px solid var(--amber-tint)', fontFamily: F, fontSize: '0.74rem', fontWeight: 800, color: 'var(--amber-ink,var(--amber-press))' }}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>
-              ~{DAILY_SEND_CAP} correos/día
+              {ritmoDia > 0 ? `~${ritmoDia.toLocaleString('es-CL')} correos/día para tu local` : 'Aún sin envíos esta semana'}
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 7, background: 'var(--surface)', border: '1px solid var(--line)', fontFamily: F, fontSize: '0.74rem', fontWeight: 800, color: 'var(--ink-2)' }}>
+              {enviadosHoy.toLocaleString('es-CL')} hoy · {enviados7.toLocaleString('es-CL')} en 7 días
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 7, background: 'var(--surface)', border: '1px solid var(--line)', fontFamily: F, fontSize: '0.74rem', fontWeight: 800, color: 'var(--ink-2)' }}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-              ~{daysToContactAll.toLocaleString('es-CL')} {daysToContactAll === 1 ? 'día' : 'días'} para contactarlos a todos
+              {daysToContactAll != null ? `~${daysToContactAll.toLocaleString('es-CL')} ${daysToContactAll === 1 ? 'día' : 'días'} para contactarlos a todos` : 'Se calcula con los primeros envíos'}
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 7, background: 'var(--jade-tint)', border: '1px solid var(--jade-tint)', fontFamily: F, fontSize: '0.74rem', fontWeight: 800, color: 'var(--jade)' }}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>
