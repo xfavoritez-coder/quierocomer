@@ -16,9 +16,11 @@ import { phoneKey } from "@/lib/ecommerce/phoneCL";
 import { guestIdValido, leerClienteUnico, type UnionRow } from "@/lib/clienteUnico";
 import { propinaRestable } from "@/lib/ventas/propina";
 
-export type Origen = "menu" | "cumple" | "tienda" | "ws" | "pos" | "loy" | "enc";
+export type Origen = "menu" | "cumple" | "tienda" | "ws" | "pos" | "app" | "loy" | "enc";
 export type Estado = "activo" | "nuevo" | "riesgo" | "perdido";
-export const ORIGENES: Origen[] = ["menu", "cumple", "tienda", "ws", "pos", "loy", "enc"];
+export const ORIGENES: Origen[] = ["menu", "cumple", "tienda", "ws", "pos", "app", "loy", "enc"];
+// Pedidos que llegan desde apps de delivery (PedidosYa, Uber Eats) al POS: su canal es la app, no el punto de venta.
+export const esApp = (provider: string | null | undefined) => provider === "pedidosya" || provider === "pya" || provider === "ubereats";
 
 export type PedidoRef = { k: "pos" | "on"; id: string; t: number; net: number; origen: Origen; rid: string; items: unknown };
 
@@ -183,10 +185,11 @@ export async function cargarBase(sucursal: string | string[], fresh = false): Pr
   const pedidos: (PedidoRef & { nodo: number; enc: boolean })[] = [];
   // Pedidos importados de la tienda online anterior (Mercat, provider "mercat": delivery/retiro pagado en la web) son de
   // Tienda online, no del punto de venta, aunque vivan en PosOrder (dueño, dic 2026: caso Kojo, «llegó por la tienda»).
+  // Igual los de PedidosYa / Uber Eats: llegaron por la app de delivery.
   for (const o of posOrders) {
     if (o.externalId?.startsWith("oo-") && (onlineIds.has(o.externalId.slice(3)) || ajenos.has(o.externalId.slice(3)))) continue; // espejo de un pedido online (propio o de otra marca)
     const nodo = add({ email: normEmail(o.customerEmail), phone: phoneKey(o.customerPhone), name: (o.customerName || "").trim() });
-    pedidos.push({ nodo, k: "pos", id: o.id, t: o.createdAt.getTime(), net: Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o)), origen: o.provider === "mercat" ? "tienda" : "pos", rid: o.restaurantId, items: o.items, enc: conEncuesta.has(o.id) });
+    pedidos.push({ nodo, k: "pos", id: o.id, t: o.createdAt.getTime(), net: Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o)), origen: o.provider === "mercat" ? "tienda" : esApp(o.provider) ? "app" : "pos", rid: o.restaurantId, items: o.items, enc: conEncuesta.has(o.id) });
   }
   for (const o of onlineOrders) {
     if (!(o.customerEmail?.trim() || o.customerPhone?.trim())) continue;

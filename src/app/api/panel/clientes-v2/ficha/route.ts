@@ -112,12 +112,13 @@ export async function GET(req: NextRequest) {
     for (const o of pos) {
       const st = o.saleType;
       const app = o.provider === "ubereats" ? "Uber Eats" : o.provider === "pya" || o.provider === "pedidosya" ? "PedidosYa" : null;
-      const c = app || (st === "dine-in" ? "Mesa" : st === "delivery" || o.isDelivery ? "Delivery" : st === "pickup" ? "Retiro" : st === "quick" ? "Venta rápida" : "Local");
+      const c = app || (o.provider === "mercat" ? "Tienda online" : st === "dine-in" ? "Mesa" : st === "delivery" || o.isDelivery ? "Delivery" : st === "pickup" ? "Retiro" : st === "quick" ? "Venta rápida" : "Local");
       canal[c] = (canal[c] || 0) + 1;
       if ((st === "delivery" || o.isDelivery) && o.addressLine) dirs[o.addressLine.split(",")[0].trim()] = (dirs[o.addressLine.split(",")[0].trim()] || 0) + 1;
-      const titulo = app ? `Pedido por ${app}` : st === "dine-in" ? `Pagó ${o.tableLabel || "su mesa"} en el POS` : st === "delivery" || o.isDelivery ? "Pedido delivery en el POS" : st === "pickup" ? "Pedido para retiro en el POS" : st === "quick" ? "Venta rápida en el POS" : "Compra en el POS";
+      const mercat = o.provider === "mercat";
+      const titulo = app ? `Pedido por ${app}` : mercat ? (st === "delivery" || o.isDelivery ? "Pedido delivery por la tienda online" : "Pedido por la tienda online") : st === "dine-in" ? `Pagó ${o.tableLabel || "su mesa"} en el POS` : st === "delivery" || o.isDelivery ? "Pedido delivery en el POS" : st === "pickup" ? "Pedido para retiro en el POS" : st === "quick" ? "Venta rápida en el POS" : "Compra en el POS";
       const total = Math.max(0, (o.totalAmount || 0) - propinaRestable(o));
-      ev.push({ t: o.createdAt.toISOString(), tipo: "pedido", origen: "pos", titulo: titulo + enSuc(o.restaurantId), detalle: [resumenItems(o.items), clp(total), o.discountAmount ? `descuento ${clp(o.discountAmount)}` : ""].filter(Boolean).join(" · ") });
+      ev.push({ t: o.createdAt.toISOString(), tipo: "pedido", origen: app ? "app" : mercat ? "tienda" : "pos", titulo: titulo + enSuc(o.restaurantId), detalle: [resumenItems(o.items), clp(total), o.discountAmount ? `descuento ${clp(o.discountAmount)}` : ""].filter(Boolean).join(" · ") });
     }
     for (const o of on) {
       const ws = o.source === "pedir-online";

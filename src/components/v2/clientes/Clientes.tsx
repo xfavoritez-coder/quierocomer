@@ -15,7 +15,7 @@ import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { canAccess, maxVisibleClients } from "@/lib/plans";
 import { Box, Btn, Empty, Field, PageHead, Panel, Stats, Toast, V2Styles, fmt, initials, Girando } from "@/components/v2/ui";
 
-type Origen = "menu" | "cumple" | "tienda" | "ws" | "pos" | "loy" | "enc";
+type Origen = "menu" | "cumple" | "tienda" | "ws" | "pos" | "app" | "loy" | "enc";
 type Estado = "activo" | "nuevo" | "riesgo" | "perdido";
 type Cli = {
   id: string; nombre: string; email: string | null; telefono: string | null; origenes: Origen[]; pedidos: number; gastado: number;
@@ -45,7 +45,7 @@ const CANAL_TXT: Record<string, string> = { menu: "menú digital", tienda: "tien
 
 export const ORIG: Record<Origen, [string, string]> = {
   menu: ["Menú digital", "#7C3AED"], cumple: ["Cumpleaños", "#DB2777"], tienda: ["Tienda online", "#2563EB"], ws: ["WhatsApp", "#16A34A"],
-  pos: ["Punto de venta", "#FEAC01"], loy: ["Loyalty", "#0D9488"], enc: ["Encuesta", "#64748B"],
+  pos: ["Punto de venta", "#FEAC01"], app: ["Apps de delivery", "#DC2626"], loy: ["Loyalty", "#0D9488"], enc: ["Encuesta", "#64748B"],
 };
 const EST: Record<Estado | "anonimo", [string, string]> = {
   activo: ["Activo", "ok"], nuevo: ["Nuevo", "ok"], riesgo: ["En riesgo", "warn"], perdido: ["Perdido", "dn"], anonimo: ["Anónimo", "mute"],
