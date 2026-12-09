@@ -5,7 +5,7 @@
 // Un «modificador» es una plantilla; cada plantilla tiene una o más preguntas (grupos) con sus opciones.
 // Dirección: /panel/menus?tab=modificadores [&buscar=] y el editor en &modificador=<id>|nuevo; &traer=toteat.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Search, Utensils, GripVertical, X, Download } from "lucide-react";
+import { Plus, Search, Utensils, GripVertical, X, Download, ChevronRight } from "lucide-react";
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
@@ -60,9 +60,9 @@ export default function Modificadores() {
   return (
     <div className="q">
       <V2Styles /><EstilosComun /><Estilos />
-      <div className="mc-hd"><div style={{ flex: 1, minWidth: 0 }}><h1>Modificadores</h1>
+      <div className="mc-hd mo-hd"><div style={{ flex: 1, minWidth: 0 }}><h1>Modificadores</h1>
         <p className="q-lead">Opciones que el cliente elige al pedir: tamaños, extras, salsas, punto de cocción.</p></div>
-        <div className="mc-hd-a">{toteat && <Btn onClick={() => set({ traer: "toteat", modificador: null }, true)}>Traer de Toteat</Btn>}
+        <div className="mc-hd-a">{toteat && <Btn onClick={() => set({ traer: "toteat", modificador: null }, true)} title="Traer de Toteat" aria-label="Traer de Toteat"><Download className="mo-mob" /><span className="mo-dsk">Traer de Toteat</span></Btn>}
           <Btn kind="pri" onClick={() => set({ modificador: "nuevo", traer: null }, true)}><Plus />Nuevo</Btn></div></div>
 
       <div className="mo-bus"><Search /><input value={buscar} placeholder="Buscar modificador u opción…" onChange={(e) => set({ buscar: e.target.value || null })} />
@@ -83,6 +83,7 @@ export default function Modificadores() {
             {!!opts.length && <div className="mo-pills">{opts.slice(0, 8).map((o) => <span key={o.id} className={o.isHidden ? "off" : ""}>{o.name}{o.priceAdjustment !== 0 && <i> {mas(o.priceAdjustment)}</i>}{o.isHidden && " · agotado"}</span>)}
               {opts.length > 8 && <span className="mo-more">+{opts.length - 8}</span>}</div>}
             <div className="mo-pie"><span><Utensils />{m.dishes.length ? `En ${m.dishes.length} plato${m.dishes.length === 1 ? "" : "s"}` : "Sin platos"}</span>{falta && <em>Sin código Toteat</em>}</div>
+            <ChevronRight className="mo-ir" aria-hidden />
           </div>);
       })}</div>
 
@@ -372,7 +373,11 @@ function Estilos() {
     .q .mo-bus button{padding:4px;color:var(--ink3)}
     .mo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start}
     .mo-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;cursor:pointer;display:flex;flex-direction:column;gap:4px}
-    .mo-card:hover{border-color:#D6D3CD}
+    .mo-card:hover{border-color:#D6D3CD;box-shadow:0 2px 10px rgba(28,25,23,.06)}.mo-card:active{background:#FAF9F6}
+    .mo-card{position:relative;padding-right:42px;transition:border-color .15s,box-shadow .15s}
+    .mo-ir{position:absolute;right:14px;top:50%;transform:translateY(-50%);width:20px;height:20px;color:#A8A29E}
+    .mo-card:hover .mo-ir{color:var(--ink)}
+    .mo-mob{display:none}
     .mo-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mo-t b{font-size:15.5px}
     .mo-t em{font:600 10px var(--mono);font-style:normal;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px}
     .mo-obl{background:#FFF1D1;color:#8A5A00;border:1px solid #F5D9A8}.mo-opc{background:#F1EFEA;color:var(--dark);border:1px solid #E7E4DD}
@@ -419,6 +424,11 @@ function Estilos() {
     .mo-ti input{width:17px;height:17px;accent-color:#FEAC01;flex:none}
     .mo-ti span{flex:1;min-width:0;display:flex;flex-direction:column}.mo-ti small{color:var(--ink3);font-size:12.5px}
     .mo-ti em{font-style:normal;font:600 12.5px var(--mono);color:var(--ink2)}
-    @media(max-width:760px){.mo-grid{grid-template-columns:1fr}.mo-oh,.mo-or{grid-template-columns:16px 1fr 84px 96px 20px;gap:6px}}
+    @media(max-width:760px){.mo-mob{display:inline-block}.mo-dsk{display:none}
+      .q .mo-hd{display:grid;grid-template-columns:1fr auto;column-gap:10px;row-gap:4px;align-items:center}
+      .mo-hd>div:first-child{display:contents}.mo-hd h1{grid-column:1;grid-row:1;margin:0}
+      .mo-hd .q-lead{grid-column:1/-1;grid-row:2}.mo-hd .mc-hd-a{grid-column:2;grid-row:1}
+      .mo-card{padding:14px 40px 14px 14px}.mo-grid{gap:10px}
+      .mo-grid{grid-template-columns:1fr}.mo-oh,.mo-or{grid-template-columns:16px 1fr 84px 96px 20px;gap:6px}}
   `}</style>;
 }
