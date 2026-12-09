@@ -126,6 +126,19 @@ function leerUrl() {
   return { etapa: sp.get("etapa") || "todos", q: sp.get("q") || "", orden: sp.get("orden") || "actividad", cliente: sp.get("cliente"), pestana: sp.get("pestana") || "resumen", accion: sp.get("accion") };
 }
 
+// Plan vencido (dueño, dic 2026): si el período ya pasó, no dice «Pagando» sino «Vencido» y en qué día de la
+// holgura va (5 días, igual que el cron grace-period y Mi suscripción).
+const HOLGURA_DIAS = 5;
+function vencido(e: { stage: Stage; billingExempt: boolean; subscriptionStatus: string; currentPeriodEnd: string | null }): number | null {
+  if (e.billingExempt || e.stage === "BONIFICADO" || !e.currentPeriodEnd || !["ACTIVE", "PAST_DUE"].includes(e.subscriptionStatus)) return null;
+  const ms = Date.now() - new Date(e.currentPeriodEnd).getTime();
+  return ms > 0 ? Math.max(1, Math.ceil(ms / 86400000)) : null;
+}
+const holguraTxt = (d: number) => (d <= HOLGURA_DIAS ? `día ${d} de ${HOLGURA_DIAS} de holgura` : `holgura terminada hace ${d - HOLGURA_DIAS} d`);
+function BadgeVencido() {
+  return <span className="lc-badge" style={{ color: "#B91C1C", background: "#FEF2F2" }}><i style={{ background: "#DC2626" }} />Vencido</span>;
+}
+
 function Badge({ stage }: { stage: Stage }) {
   const e = ETAPA[stage] || ETAPA.DEMO; const t = TONO[e.tono];
   return <span className="lc-badge" style={{ color: t.fg, background: t.bg }}><i style={{ background: t.dot }} />{e.label}</span>;
@@ -279,7 +292,7 @@ export default function ClientesPage() {
           return (
             <div key={e.id} role="button" tabIndex={0} className={`lc-row${u.cliente === e.id ? " on" : ""}`} onClick={() => ir({ cliente: e.id, pestana: "resumen" }, true)} onKeyDown={(ev) => { if (ev.key === "Enter") ir({ cliente: e.id, pestana: "resumen" }, true); }}>
               <span className="lc-who"><Logo e={e} /><span><span className="lc-nmr"><b>{e.name}{promos[e.id] && <i className="lc-ptag" title={"Descuento especial: " + (promos[e.id].pct ? "−" + promos[e.id].pct + "%" : "−" + clp(promos[e.id].monto) + " al mes")}>{promos[e.id].nombre}</i>}</b><Entrar e={e} chico /></span><small>{[c.nombre, comuna(e.commune)].filter(Boolean).join(" · ") || e.slug}</small></span></span>
-              <span className="lc-st"><Badge stage={e.stage} />{e.subscriptionStatus === "TRIALING" && e.trialDaysLeft != null && <small>{e.trialDaysLeft > 0 ? `quedan ${e.trialDaysLeft} días` : "vence hoy"}</small>}</span>
+              <span className="lc-st">{vencido(e) != null ? <><BadgeVencido /><small style={{ color: "#B91C1C" }}>{holguraTxt(vencido(e)!)}</small></> : <Badge stage={e.stage} />}{vencido(e) == null && e.subscriptionStatus === "TRIALING" && e.trialDaysLeft != null && <small>{e.trialDaysLeft > 0 ? `quedan ${e.trialDaysLeft} días` : "vence hoy"}</small>}</span>
               <span className="lc-c-uso"><Uso v={e.engagement} /></span>
               <span className="lc-ult">{hace(e.lastActivity)}</span>
             </div>
@@ -331,8 +344,8 @@ function Panel({ entry, pestana, onPestana, onClose, onUpdate, accion, onAccion,
               </div>
             </div>
             <div className="lc-pn-st">
-              <Badge stage={entry.stage} />
-              <span>{ETAPA[entry.stage]?.que}</span>
+              {vencido(entry) != null ? <><BadgeVencido /><span>Plan vencido · {holguraTxt(vencido(entry)!)}.</span></> : <><Badge stage={entry.stage} />
+              <span>{ETAPA[entry.stage]?.que}</span></>}
             </div>
             <div className="lc-acts">
               <Entrar e={entry} />

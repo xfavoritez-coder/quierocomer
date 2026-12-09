@@ -19,7 +19,25 @@ export async function GET(req: NextRequest) {
 
   const { entries, stats, computedAt } = cached.value as { entries: any[]; stats: any; computedAt?: string };
 
+  // Estado de cobro siempre fresco (la foto se arma al apretar «Actualizar»): si un local pagó o venció
+  // después, la lista lo muestra bien igual (p. ej. «Vencido · día 2 de 5 de holgura»).
   const slice = entries.slice(offset, offset + limit);
+  const ids = slice.map((e) => e.id).filter((id): id is string => typeof id === "string");
+  if (ids.length) {
+    const frescos = await prisma.restaurant.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, subscriptionStatus: true, currentPeriodEnd: true, lastPaymentAt: true, billingExempt: true },
+    }).catch(() => []);
+    const porId = new Map(frescos.map((r) => [r.id, r]));
+    for (const e of slice) {
+      const r = porId.get(e.id);
+      if (!r) continue;
+      e.subscriptionStatus = r.subscriptionStatus;
+      e.currentPeriodEnd = r.currentPeriodEnd?.toISOString() || null;
+      e.lastPaymentAt = r.lastPaymentAt?.toISOString() || null;
+      e.billingExempt = r.billingExempt;
+    }
+  }
   return NextResponse.json({
     entries: slice,
     stats,
