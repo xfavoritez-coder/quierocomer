@@ -84,8 +84,6 @@ export async function mejorDiaHistorico(restaurantId: string): Promise<RecordVen
   await safe(prisma.platformSetting.upsert({ where: { key }, update: { value }, create: { key, value } }), null);
   return nuevo;
 }
-/** Días de historia (para no celebrar un «récord» en la primera semana). */
-const diasDesde = (ymd: string) => Math.round((Date.now() - chileDayRangeUtc(ymd).start.getTime()) / D);
 
 const ABIERTO: Prisma.PosOrderWhereInput = { posStatus: { notIn: ["canceled", "delivered"] }, opsStage: { not: "delivered" }, completedAt: null, closedUnpaidAt: null };
 
@@ -191,7 +189,7 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
     // ── Récord histórico: hoy (en vivo) o ayer vendió más que cualquier otro día de su historia.
     safe((async () => {
       const r = await mejorDiaHistorico(restaurantId);
-      if (!r || diasDesde(r.desde) < 30) return;
+      if (!r) return; // Sucursal nueva también celebra cada récord (dueño, dic 2026: sin mínimo de días).
       const vh = (await ventasPorDia(restaurantId, hoy, hoy)).get(hoy) || 0;
       if (r.monto > 0 && vh > r.monto) {
         add({ id: `maximo-${hoy}`, nivel: "info", icono: "🏆", at: ahora,

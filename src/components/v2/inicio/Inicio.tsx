@@ -798,27 +798,32 @@ export default function InicioV2() {
           d: (hoy.discountsBy || []).length > 0 ? <span className="q-kx">{(hoy.discountsBy || []).slice(0, 4).map((d) => (
             <span key={d.name} className="q-kxl"><span>{d.name} · {d.n.toLocaleString("es-CL")} {unidadDesc(d.name, d.n)}</span><b>{fmt(d.monto)}</b></span>
           ))}</span> : <span className="q-kx">Sin descuentos en este período</span> },
-        // Tiempo total de entrega: desde que entra el pedido hasta que se marca entregado (solo delivery).
-        ...(tiempo?.mostrar ? [(() => {
-          // Prometido = el tiempo de delivery configurado en el punto de venta. Si el promedio lo pasa, va en rojo con
-          // cuántos minutos se pasó; si cumple, color normal (dueño, dic 2026).
-          const pasado = tiempo.promedio && tiempo.prometido ? tiempo.promedio - tiempo.prometido : 0;
-          return { label: "Tiempo de entrega", c: "#0E9384",
-            value: <span style={pasado > 0 ? { color: "#DC2626" } : undefined}>{tiempo.promedio ? `${tiempo.promedio} min` : "—"}</span>,
-            d: <>{pasado > 0 && <em className="q-kd q-dn">▲ {pasado} min sobre lo prometido</em>}
-              <span className="q-kx">{tiempo.pedidos ? <>{tiempo.prometido ? <>Prometido {tiempo.prometido} min · </> : null}desde que entra hasta que se entrega · {tiempo.pedidos} {tiempo.pedidos === 1 ? "reparto" : "repartos"}</> : <>Sin repartos entregados en este período{tiempo.prometido ? ` · prometido ${tiempo.prometido} min` : ""}</>}</span></> };
-        })()] : []),
-        // Costo de despacho (dueño, dic 2026): cuánto pagaron los clientes por el delivery en el período. Con varias
-        // sucursales, el detalle por sucursal debajo (como los descuentos).
-        ...(tiempo?.despacho && tiempo.despacho.pedidos > 0 ? [(() => {
-          const dp = tiempo.despacho!;
-          const filas = Object.entries(dp.sucursales).sort((a, b) => b[1].monto - a[1].monto);
-          return { label: "Cobrado en despacho", value: fmt(dp.monto), c: "#EA580C",
-            d: porSuc && filas.length > 1
-              ? <span className="q-kx">{filas.slice(0, 4).map(([id, x]) => <span key={id} className="q-kxl"><span>{nombres[id] || "Sucursal"} · {x.n.toLocaleString("es-CL")} {x.n === 1 ? "despacho" : "despachos"}</span><b>{fmt(x.monto)}</b></span>)}</span>
-              : <span className="q-kx">{dp.pedidos.toLocaleString("es-CL")} {dp.pedidos === 1 ? "despacho" : "despachos"} · promedio {fmt(Math.round(dp.monto / dp.pedidos))} · lo pagan tus clientes</span> };
-        })()] : []),
       ]} />
+      {/* Delivery (dueño, dic 2026, opción A): un solo bloque con la entrega promedio, los despachos y lo cobrado en
+          despacho; con varias sucursales, una tablita por sucursal. */}
+      {(() => {
+        const dp = tiempo?.despacho;
+        const conT = !!tiempo?.mostrar && !!tiempo.pedidos;
+        if (!conT && !(dp && dp.pedidos > 0)) return null;
+        const pasado = conT && tiempo!.promedio && tiempo!.prometido ? tiempo!.promedio - tiempo!.prometido : 0;
+        const ts = tiempo?.sucursales || {};
+        const filas = porSuc ? [...new Set([...Object.keys(dp?.sucursales || {}), ...Object.keys(ts).filter((k) => ts[k].pedidos > 0)])]
+          .map((id) => ({ id, n: dp?.sucursales[id]?.n || ts[id]?.pedidos || 0, monto: dp?.sucursales[id]?.monto || 0, min: ts[id]?.promedio ?? null, prom: ts[id]?.prometido ?? null }))
+          .sort((x, y) => y.monto - x.monto || y.n - x.n) : [];
+        return <div className="q-dl">
+          <div className="q-dl-h"><Bike size={16} strokeWidth={2} aria-hidden />Delivery {P.corto}</div>
+          <div className="q-dl-st">
+            {conT && <div><small>Entrega promedio</small><b style={pasado > 0 ? { color: "#DC2626" } : undefined}>{tiempo!.promedio} min</b></div>}
+            <div><small>Despachos</small><b>{(dp?.pedidos || tiempo?.pedidos || 0).toLocaleString("es-CL")}</b></div>
+            <div><small>Cobrado en despacho</small><b>{fmt(dp?.monto || 0)}</b></div>
+          </div>
+          {conT && tiempo!.prometido ? <span className={`q-dl-c${pasado > 0 ? " dn" : ""}`}>{pasado > 0 ? `▲ ${pasado} min sobre lo prometido (${tiempo!.prometido} min)` : `A tiempo · prometido ${tiempo!.prometido} min`}</span> : null}
+          {filas.length > 1 && <div className="q-dl-tb">
+            <div className="h"><span>Sucursal</span><span>Desp.</span><span>Entrega</span><span>Cobrado</span></div>
+            {filas.map((x) => <div key={x.id}><b>{nombres[x.id] || "Sucursal"}</b><span>{x.n}</span><span style={x.min && x.prom && x.min > x.prom ? { color: "#DC2626" } : undefined}>{x.min ? `${x.min} min` : "—"}</span><span>{fmt(x.monto)}</span></div>)}
+          </div>}
+        </div>;
+      })()}
       </div>
       {porSuc && <div className="q-mo">{attBox}</div>}
       <div className="q-i2 q-i2w">
@@ -932,6 +937,17 @@ export function Styles() {
     @keyframes qrec{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
     .q-suc .q-suc-n small.q-suc-t .q-suc-ti{display:inline-block;vertical-align:-2px;margin-right:5px;color:#A8A29E}.q-suc-rn{font-style:normal;color:#A8A29E}.q .q-suc .q-suc-n small.q-suc-t{display:block;margin-top:3px;white-space:normal}.q-suc .q-suc-n .q-suc-t b{display:inline;font-size:inherit;font-weight:700;color:#57534E;margin:0}
     .q-kdv,.q-kdc,.q-kdvc{color:var(--ink3);font-weight:500}.q-kdvc{display:none}
+    .q-dl{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-top:12px}
+    .q-dl:before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:3px;background:#EA580C}
+    .q-dl-h{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;color:var(--ink2)}.q-dl-h svg{color:var(--ink3)}
+    .q-dl-st{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:10px;margin:12px 0 10px}
+    .q-dl-st div{background:#FAFAF9;border-radius:12px;padding:10px 12px;min-width:0}.q-dl-st small{display:block;font-size:11.5px;color:var(--ink3);font-weight:600}
+    .q-dl-st b{display:block;font-size:22px;font-weight:800;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums;color:#292524}
+    .q-dl-c{display:inline-flex;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:#DCFCE7;color:#15803D}.q-dl-c.dn{background:#FEE2E2;color:#B91C1C}
+    .q-dl-tb{margin-top:10px}.q-dl-tb>div{display:grid;grid-template-columns:1fr 52px 66px 84px;gap:6px;align-items:center;padding:8px 0;border-top:1px solid #F5F5F4;font-size:13px}
+    .q-dl-tb .h{font-size:11px;color:#A8A29E;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border:0;padding-bottom:2px}
+    .q-dl-tb span{text-align:right;font-variant-numeric:tabular-nums}.q-dl-tb .h span:first-child{text-align:left}.q-dl-tb b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    @media(max-width:600px){.q-dl-st b{font-size:17px}.q-dl-tb>div{grid-template-columns:1fr 34px 54px 72px;font-size:12.5px}}
     .q-kx{display:block;margin-top:6px;font-size:11.5px;color:var(--ink3);line-height:1.4}
     .q-kxl{display:flex;justify-content:space-between;gap:8px}.q-kxl>span{min-width:0}.q-kx .q-kxl b{font:600 11.5px/1.5 Inter,system-ui,sans-serif;letter-spacing:0;color:var(--ink2);flex:none;margin:0}.q-kxl+.q-kxl{margin-top:2px}
     .q-i2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}.q-i2 .q-box{margin:0}
