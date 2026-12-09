@@ -249,9 +249,11 @@ function TopVentas({ titulo, rows, porCanal }: { titulo: string; rows: { name: s
       <div className="q-tv-h"><span /><Col k="qty" l="Unidades" /><Col k="monto" l="Monto" /></div>
       {fs.map((x) => (
         <div key={x.name} className="q-tv-r">
-          <span className="q-tv-n"><span>{x.name}</span><i><b style={{ width: `${(v(x) / max) * 100}%` }} /></i></span>
+          <span className="q-tv-n"><span>{x.name}</span></span>
           <span className={`q-tv-c${por === "qty" ? " on" : ""}`}>{x.qty.toLocaleString("es-CL")}</span>
           <span className={`q-tv-c${por === "monto" ? " on" : ""}`}>{fmt(x.revenue || 0)}</span>
+          {/* Barra bajo la fila completa: nombre y cifras quedan en la misma línea (dueño, dic 2026). */}
+          <i className="q-tv-b"><b style={{ width: `${(v(x) / max) * 100}%` }} /></i>
         </div>
       ))}
     </div>
@@ -282,12 +284,13 @@ function TopVistos({ titulo, vistos, ventas }: { titulo: string; vistos: { name:
         <div className="q-tv-h" style={{ gridTemplateColumns: cols }}><span /><Col k="vistas" l="Vistas" />{conVentas && <><Col k="qty" l="Vendidos" /><Col k="monto" l="Monto" /></>}</div>
         {fs.map((x) => (
           <div key={x.name} className="q-tv-r" style={{ gridTemplateColumns: cols }}>
-            <span className="q-tv-n"><span>{x.name}</span><i><b style={{ width: `${(x[por] / max) * 100}%` }} /></i></span>
+            <span className="q-tv-n"><span>{x.name}</span></span>
             <span className={`q-tv-c${por === "vistas" ? " on" : ""}`}>{x.vistas.toLocaleString("es-CL")}</span>
             {conVentas && <>
               <span className={`q-tv-c${por === "qty" ? " on" : ""}`}>{x.qty ? x.qty.toLocaleString("es-CL") : "—"}</span>
               <span className={`q-tv-c${por === "monto" ? " on" : ""}`}>{x.monto ? fmt(x.monto) : "—"}</span>
             </>}
+            <i className="q-tv-b"><b style={{ width: `${(x[por] / max) * 100}%` }} /></i>
           </div>
         ))}
       </div>
@@ -999,8 +1002,10 @@ export function Styles() {
     .q-tv-h button{border:0;background:none;padding:2px 0;font:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;justify-self:end}
     .q-tv-h button svg{width:12px;height:12px;opacity:.45}.q-tv-h button:hover{color:#57534E}
     .q-tv-h button.on{color:#57534E;font-weight:700}.q-tv-h button.on svg{opacity:1;color:#A86E00}
-    .q-tv-n{min-width:0;display:flex;flex-direction:column;gap:5px}.q-tv-n>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
-    .q-tv-n i{display:block;height:3px;border-radius:3px;background:#F3F1EC;overflow:hidden}.q-tv-n i b{display:block;height:100%;border-radius:3px;background:#FEAC01;transition:width .25s}
+    .q-tv-r{row-gap:7px}
+    .q-tv-n{min-width:0}.q-tv-n>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+    .q-tv-b{grid-column:1/-1;display:block;height:3px;border-radius:3px;background:#F3F1EC;overflow:hidden}.q-tv-b b{display:block;height:100%;border-radius:3px;background:#FEAC01;transition:width .25s}
+    @media(max-width:700px){.q-tv-h,.q-tv-r{grid-template-columns:minmax(0,1fr) 64px 84px;gap:8px}.q-tv-r{row-gap:7px}}
     .q-tv-c{text-align:right;font-size:13.5px;color:var(--ink3);font-variant-numeric:tabular-nums;white-space:nowrap}.q-tv-c.on{color:#57534E;font-weight:700}
     .q-bxm{display:flex;flex-direction:column}.q-bxm>.q-bxf{margin-top:auto}
     .q-bxm>:nth-last-child(2){margin-bottom:16px}
