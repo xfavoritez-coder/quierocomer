@@ -126,7 +126,7 @@ export async function cargarBase(sucursal: string | string[], fresh = false): Pr
   const [posOrders, onlineOrders, regs, members, program, surveys, ses, anon, cu] = await Promise.all([
     prisma.posOrder.findMany({
       where: { restaurantId: { in: allIds }, posStatus: { not: "canceled" }, provider: { not: "legacy" }, OR: [{ customerEmail: { not: "" } }, { customerPhone: { not: "" } }] },
-      select: { id: true, restaurantId: true, externalId: true, customerEmail: true, customerName: true, customerPhone: true, totalAmount: true, deliveryFee: true, tipAmount: true, paidAmount: true, createdAt: true, items: true },
+      select: { id: true, restaurantId: true, externalId: true, provider: true, customerEmail: true, customerName: true, customerPhone: true, totalAmount: true, deliveryFee: true, tipAmount: true, paidAmount: true, createdAt: true, items: true },
     }),
     prisma.onlineOrder.findMany({
       where: {
@@ -181,10 +181,12 @@ export async function cargarBase(sucursal: string | string[], fresh = false): Pr
   const union = (a: number, b: number) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[rb] = ra; };
 
   const pedidos: (PedidoRef & { nodo: number; enc: boolean })[] = [];
+  // Pedidos importados de la tienda online anterior (Mercat, provider "mercat": delivery/retiro pagado en la web) son de
+  // Tienda online, no del punto de venta, aunque vivan en PosOrder (dueño, dic 2026: caso Kojo, «llegó por la tienda»).
   for (const o of posOrders) {
     if (o.externalId?.startsWith("oo-") && (onlineIds.has(o.externalId.slice(3)) || ajenos.has(o.externalId.slice(3)))) continue; // espejo de un pedido online (propio o de otra marca)
     const nodo = add({ email: normEmail(o.customerEmail), phone: phoneKey(o.customerPhone), name: (o.customerName || "").trim() });
-    pedidos.push({ nodo, k: "pos", id: o.id, t: o.createdAt.getTime(), net: Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o)), origen: "pos", rid: o.restaurantId, items: o.items, enc: conEncuesta.has(o.id) });
+    pedidos.push({ nodo, k: "pos", id: o.id, t: o.createdAt.getTime(), net: Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o)), origen: o.provider === "mercat" ? "tienda" : "pos", rid: o.restaurantId, items: o.items, enc: conEncuesta.has(o.id) });
   }
   for (const o of onlineOrders) {
     if (!(o.customerEmail?.trim() || o.customerPhone?.trim())) continue;
