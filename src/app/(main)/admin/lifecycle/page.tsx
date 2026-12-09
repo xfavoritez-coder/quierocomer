@@ -300,7 +300,7 @@ export default function ClientesPage() {
           const c = contacto(e);
           return (
             <div key={e.id} role="button" tabIndex={0} className={`lc-row${u.cliente === e.id ? " on" : ""}`} onClick={() => ir({ cliente: e.id, pestana: "resumen" }, true)} onKeyDown={(ev) => { if (ev.key === "Enter") ir({ cliente: e.id, pestana: "resumen" }, true); }}>
-              <span className="lc-who"><Logo e={e} /><span><span className="lc-nmr"><b>{e.name}{promos[e.id] && <i className="lc-ptag" title={"Descuento especial: " + (promos[e.id].pct ? "−" + promos[e.id].pct + "%" : "−" + clp(promos[e.id].monto) + " al mes")}>{promos[e.id].nombre}</i>}</b></span><small>{[c.nombre, comuna(e.commune)].filter(Boolean).join(" · ") || e.slug}</small></span></span>
+              <span className="lc-who"><Logo e={e} /><span><span className="lc-nmr"><b>{e.name}</b></span><small>{[c.nombre, comuna(e.commune)].filter(Boolean).join(" · ") || e.slug}</small></span></span>
               <span className="lc-st">{vencido(e) != null ? <><BadgeVencido /><small style={{ color: "#B91C1C" }}>{holguraTxt(vencido(e)!, e.subscriptionStatus)}</small></> : <Badge stage={e.stage} />}{vencido(e) == null && e.subscriptionStatus === "TRIALING" && e.trialDaysLeft != null && <small>{e.trialDaysLeft > 0 ? `quedan ${e.trialDaysLeft} días` : "vence hoy"}</small>}</span>
               <span className="lc-c-uso"><Uso v={e.engagement} /></span>
               <span className="lc-ult">{hace(e.lastActivity)}</span>
@@ -960,8 +960,11 @@ html.lc-sin-scroll{overflow:hidden}
   .lc-chips{margin:0 -16px;padding:2px 16px 12px}
   .lc-th{display:none}
   .lc-list{border-radius:14px}
-  .lc-row{grid-template-columns:minmax(0,1fr) 86px;grid-template-areas:"who who" "st uso";gap:8px 12px;padding:12px 14px;min-height:0}
-  .lc-who{grid-area:who;gap:10px}.lc-st{grid-area:st;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 8px}.lc-c-uso{grid-area:uso;align-self:center}
+  /* Estado arriba a la derecha (dueño, dic 2026); el uso debajo, también a la derecha. */
+  .lc-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who st" "who uso";gap:6px 10px;padding:12px 14px;min-height:0}
+  .lc-who{grid-area:who;gap:10px;align-self:center}.lc-st{grid-area:st;align-items:flex-end;text-align:right;gap:2px}.lc-st small{font-size:11px}
+  .lc-st .lc-badge{padding:3px 9px;font-size:12px}
+  .lc-c-uso{grid-area:uso;width:84px;justify-self:end}
   .lc-who b{font-size:14.5px}.lc-who small{font-size:12px}
   .lc-nmr .lc-mini{opacity:1}
   /* Ficha del cliente: pantalla completa, acciones en una fila deslizable, pestañas fijas arriba. */

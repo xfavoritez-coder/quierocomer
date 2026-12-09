@@ -33,12 +33,23 @@ function subscribe(listener: () => void) {
   return () => _listeners.delete(listener);
 }
 
+// Último estado conocido por local (dueño, dic 2026): la cinta roja «Tu plan venció…» sale al tiro al abrir
+// cualquier sección, en vez de aparecer tarde y empujar la página. Después se confirma con el servidor.
+const CLAVE = (rid: string) => `qc_billing_${rid}`;
+function leerGuardado(rid: string): BillingStatus | null {
+  try { const v = localStorage.getItem(CLAVE(rid)); return v ? (JSON.parse(v) as BillingStatus) : null; } catch { return null; }
+}
+function guardar(rid: string, d: BillingStatus) {
+  try { localStorage.setItem(CLAVE(rid), JSON.stringify(d)); } catch { /* sin almacenamiento */ }
+}
+
 function fetchBilling(restaurantId: string) {
   if (_rid === restaurantId && (_status || _loading)) return;
-  // Nuevo restaurantId: resetear
+  // Nuevo restaurantId: partir con lo último guardado de ese local (o nada)
   if (_rid !== restaurantId) {
-    _status = null;
+    _status = leerGuardado(restaurantId);
     _rid = restaurantId;
+    if (_status) notify();
   }
   _loading = true;
   fetch(`/api/billing/status?restaurantId=${restaurantId}`)
@@ -46,6 +57,7 @@ function fetchBilling(restaurantId: string) {
     .then((d) => {
       if (d && _rid === restaurantId) {
         _status = d;
+        guardar(restaurantId, d);
         notify();
       }
     })
