@@ -693,7 +693,8 @@ export default function InicioV2() {
   // Con una sucursal va al lado del gráfico; en «Todas» ahí van las ventas por sucursal y los comentarios abajo.
   const cmts = ini.comentarios || [];
   const repUrl = (pestana: string) => `/panel/analytics?${new URLSearchParams({ pestana, ...(P.rep ? { periodo: P.rep } : {}) })}`;
-  const cmtBox = (
+  // Nunca un bloque vacío en Inicio (dueño, dic 2026): sin valoraciones, el bloque no aparece.
+  const cmtBox = cmts.length > 0 && (
     <Box title="Últimas valoraciones" className="q-cmtb" mas={{ href: "/panel/clientes/satisfaccion-y-resenas", label: "Ver todas las valoraciones" }}>
       {cmts.length ? <div className="q-cmts vf-list"><VfStyles />
         {cmts.map((c) => (
@@ -742,7 +743,7 @@ export default function InicioV2() {
       </> : <div className="q-kc">{[0, 1, 2, 3].map((i) => <div key={i} className="q-skel" style={{ height: 96 }} />)}</div>}
     </section>
   );
-  const loyBox = loy && (
+  const loyBox = loy && (loy.a.miembros > 0 || loy.a.nuevos > 0 || loy.a.sellos > 0 || loy.a.canjes > 0) && (
     <section className="q-blq">
       <div className="q-blh"><span className="q-bli"><Gift /></span><h2>Tu programa de fidelidad</h2><small>{pCorto}{ids && loy.a.locales > 1 ? ` · ${loy.a.locales} sucursales` : ""}</small></div>
       <Kpis items={[
@@ -825,25 +826,25 @@ export default function InicioV2() {
       })()}
       </div>
       {porSuc && <div className="q-mo">{attBox}</div>}
-      <div className="q-i2 q-i2w">
+      <div className={attBox ? "q-i2 q-i2w" : undefined}>
         <Box mas={{ href: repUrl("ventas") }}>
           <div className="q-chh"><div><b>Ventas por hora</b><small>{P.sub}, en miles de pesos<span className="q-dsk"> · pasa el mouse para comparar con {periodo === "semana" ? "la semana pasada" : `el ${P.cmp.toLowerCase()}`}</span></small></div></div>
           <div className={cargando ? "q-dim" : undefined}><HourChart today={today} last={last} dia={dia} nowH={periodo === "hoy" ? nowH : null} /></div>
         </Box>
-        <div className="q-dk">{attBox}</div>
+        {attBox && <div className="q-dk">{attBox}</div>}
       </div>
-      <div className={`q-i2${cargando ? " q-dim" : ""}`}>
+      {(canales.length > 0 || top.length > 0 || cargando) && <div className={`q-i2${cargando ? " q-dim" : ""}`}>
         <Box title="Ventas por canal" mas={{ href: repUrl("ventas") }}>{canales.length ? <Bars rows={canales} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
         <Box title={top.length ? undefined : `Lo más vendido ${P.corto}`} mas={{ href: repUrl("platos") }}>{top.length ? <TopVentas titulo={`Lo más vendido ${P.corto}`} rows={top} porCanal={hoy.productsBy} /> : <p className="q-note" style={{ margin: "0 18px 16px" }}>{periodo === "hoy" ? "Aún no hay ventas hoy." : `Sin ventas ${P.corto}.`}</p>}</Box>
-      </div>
+      </div>}
       {/* Orden (dueño, dic 2026): ventas → últimas valoraciones → carta digital → los otros módulos.
           Con una sucursal, en el computador las valoraciones van al lado de «Ventas por hora»; en el celular, aquí. */}
-      {porSuc ? cmtBox : <div className="q-mo">{cmtBox}</div>}
+      {porSuc ? cmtBox : cmtBox && <div className="q-mo">{cmtBox}</div>}
       {cartaBox}
       {wspBox}
       {loyBox}
       </> : <>
-      {porSuc ? cmtBox : <div className="q-i2">{cmtBox}<div /></div>}
+      {porSuc ? cmtBox : cmtBox && <div className="q-i2">{cmtBox}<div /></div>}
       {cartaBox}
       {wspBox}
       {loyBox}
