@@ -6,7 +6,7 @@ import { parseClosures, type Closure } from "@/lib/ecommerce/hours";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
-const ACCENT = "#F4A623";
+const ACCENT = "#FEAC01";
 const DANGER = "#ef4444";
 
 const card: React.CSSProperties = { background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: 18 };
@@ -158,7 +158,7 @@ export default function CierresEditor({ restaurantId }: { restaurantId?: string 
           <p style={{ fontFamily: FB, fontSize: "0.7rem", color: "var(--adm-text3)", margin: "6px 2px 0" }}>Si cierras solo uno, el otro sigue disponible. Si cierras ambos, la tienda queda cerrada.</p>
         </div>
 
-        <button onClick={guardar} disabled={saving} style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 18px", background: ACCENT, border: "none", borderRadius: 10, color: "#1a1a1a", fontFamily: F, fontSize: "0.85rem", fontWeight: 800, cursor: saving ? "wait" : "pointer", opacity: saving ? 0.6 : 1 }}>
+        <button onClick={guardar} disabled={saving} style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 18px", background: ACCENT, border: "none", borderRadius: 10, color: "#fff", fontFamily: F, fontSize: "0.85rem", fontWeight: 800, cursor: saving ? "wait" : "pointer", opacity: saving ? 0.6 : 1 }}>
           <Plus size={16} /> {saving ? "Guardando…" : editing ? "Guardar cambios" : "Agregar cierre"}
         </button>
       </section>

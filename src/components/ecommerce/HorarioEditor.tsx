@@ -6,7 +6,7 @@ import { parseHours, DAY_KEYS, DAY_NAMES, type EcommerceHours } from "@/lib/ecom
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
-const ACCENT = "#F4A623";
+const ACCENT = "#FEAC01";
 
 const card: React.CSSProperties = { background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: 18 };
 const inp: React.CSSProperties = { padding: "6px 8px", background: "var(--adm-input, var(--adm-card))", border: "1px solid var(--adm-input-border, var(--adm-card-border))", borderRadius: 8, color: "var(--adm-text)", fontFamily: FB, fontSize: "0.82rem", outline: "none" };
@@ -106,7 +106,7 @@ export default function HorarioEditor({ restaurantId, showHeader = false }: { re
         </section>
       )}
 
-      <button onClick={save} disabled={saving} style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 6, padding: "11px 20px", background: ACCENT, border: "none", borderRadius: 10, color: "#1a1a1a", fontFamily: F, fontSize: "0.85rem", fontWeight: 800, cursor: saving ? "wait" : "pointer", opacity: saving ? 0.6 : 1 }}>
+      <button onClick={save} disabled={saving} style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 6, padding: "11px 20px", background: ACCENT, border: "none", borderRadius: 10, color: "#fff", fontFamily: F, fontSize: "0.85rem", fontWeight: 800, cursor: saving ? "wait" : "pointer", opacity: saving ? 0.6 : 1 }}>
         <Save size={16} /> {saving ? "Guardando…" : "Guardar horario"}
       </button>
     </div>

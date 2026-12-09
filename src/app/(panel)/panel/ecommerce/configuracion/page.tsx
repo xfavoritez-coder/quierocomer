@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Settings, Save, Palette, CreditCard, StickyNote, ConciergeBell, Truck, UtensilsCrossed, Store, Package, Bike, Bell, Heart, Globe, BarChart3, Mail, Image as ImageIcon, Upload, X as XIcon, Clock, CalendarClock, Search, ShieldCheck, Star } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Settings, Save, Palette, CreditCard, StickyNote, ConciergeBell, Truck, UtensilsCrossed, Store, Package, Bike, Bell, Heart, Globe, BarChart3, Mail, Image as ImageIcon, Upload, X as XIcon, Clock, CalendarClock, Search, ShieldCheck, Star } from "lucide-react";
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { parseStoreConfig, type EcommerceStoreConfig } from "@/lib/ecommerce/store-config";
@@ -10,10 +10,11 @@ import HorarioEditor from "@/components/ecommerce/HorarioEditor";
 import CierresEditor from "@/components/ecommerce/CierresEditor";
 import EncuestaSatisfaccion from "@/components/ecommerce/EncuestaSatisfaccion";
 import { useUiVersion } from "@/lib/admin/uiVersion";
+import { V2Styles } from "@/components/v2/ui";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
-const ACCENT = "#F4A623";
+const ACCENT = "#FEAC01";
 
 // Bloques de 5 minutos para los tiempos de entrega. Mismos valores que el
 // selector inline del POS (PosTiemposInline). Delifast lee este dato, así que
@@ -176,24 +177,20 @@ export default function EcommerceConfiguracionPage() {
   }
 
   return (
-    <div style={{ maxWidth: 680, margin: "0 auto", padding: "8px 4px 40px" }}>
-      <Link href="/panel/ecommerce" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text3)", textDecoration: "none", marginBottom: 18 }}>
-        <ArrowLeft size={15} /> Ecommerce
-      </Link>
-
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6 }}>
-        <div style={{ width: 42, height: 42, borderRadius: 12, background: `${ACCENT}1a`, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <Settings size={20} color={ACCENT} />
-        </div>
+    <div className="q qcfg">
+      <V2Styles />
+      <style>{CFG_CSS}</style>
+      <Link href="/panel/ecommerce" className="qcfg-back"><ArrowLeft size={14} /> Tienda online</Link>
+      <div className="q-hd" style={{ marginBottom: 14 }}>
         <div>
-          <h1 style={{ fontFamily: F, fontSize: "1.3rem", fontWeight: 800, color: "var(--adm-text)", margin: 0 }}>Configuración de la tienda</h1>
-          <p style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text2)", margin: "2px 0 0" }}>Colores de marca, métodos de pago y opciones del checkout.</p>
+          <h1>Configuración de la tienda</h1>
+          <p className="q-lead">Cómo se ve tu tienda, cómo te pagan y cómo recibes los pedidos.</p>
         </div>
       </div>
 
       {/* Tabs */}
       {!loading && (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 18, marginBottom: 4 }}>
+        <div className="qcfg-tabs">
           <TabChip active={tab === "tienda"} onClick={() => setTab("tienda")} icon={Store} label="Tienda" />
           <TabChip active={tab === "horario"} onClick={() => setTab("horario")} icon={Clock} label="Horario" />
           <TabChip active={tab === "tiempos"} onClick={() => setTab("tiempos")} icon={Truck} label="Tiempos" />
@@ -208,9 +205,9 @@ export default function EcommerceConfiguracionPage() {
       )}
 
       {loading ? (
-        <p style={{ fontFamily: FB, color: "var(--adm-text3)", marginTop: 24 }}>Cargando…</p>
+        <div className="q-gir"><i />Cargando…</div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 16 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 16 }}>
           {/* Tipos de entrega */}
           {tab === "tienda" && (
           <section style={card}>
@@ -448,7 +445,7 @@ export default function EcommerceConfiguracionPage() {
                 <button
                   onClick={pushState === "active" ? unsubscribePush : subscribePush}
                   disabled={pushState === "denied"}
-                  style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 16px", borderRadius: 10, border: `1px solid ${pushState === "active" ? "#22c55e" : "var(--adm-card-border)"}`, background: pushState === "active" ? "rgba(34,197,94,0.12)" : ACCENT, color: pushState === "active" ? "#22c55e" : "#1a1a1a", fontFamily: F, fontSize: "0.82rem", fontWeight: 800, cursor: pushState === "denied" ? "not-allowed" : "pointer", opacity: pushState === "denied" ? 0.5 : 1, flexShrink: 0 }}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 16px", borderRadius: 10, border: `1px solid ${pushState === "active" ? "#22c55e" : ACCENT}`, background: pushState === "active" ? "rgba(34,197,94,0.12)" : ACCENT, color: pushState === "active" ? "#22c55e" : "#fff", fontFamily: F, fontSize: "0.82rem", fontWeight: 800, cursor: pushState === "denied" ? "not-allowed" : "pointer", opacity: pushState === "denied" ? 0.5 : 1, flexShrink: 0 }}
                 >
                   <Bell size={15} /> {pushState === "active" ? "Desactivar" : "Activar notificaciones"}
                 </button>
@@ -852,9 +849,12 @@ export default function EcommerceConfiguracionPage() {
           {tab === "encuesta" && <EncuestaSatisfaccion embebido onSaved={surveyGuardada} />}
 
           {tab !== "horario" && tab !== "encuesta" && (
-          <button onClick={save} disabled={saving || cfg.paymentMethods.length === 0 || (!cfg.pickupEnabled && !cfg.deliveryEnabled)} style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 6, padding: "11px 20px", background: ACCENT, border: "none", borderRadius: 10, color: "#1a1a1a", fontFamily: F, fontSize: "0.85rem", fontWeight: 800, cursor: saving ? "wait" : "pointer", opacity: saving || cfg.paymentMethods.length === 0 || (!cfg.pickupEnabled && !cfg.deliveryEnabled) ? 0.5 : 1 }}>
-            <Save size={16} /> {saving ? "Guardando…" : "Guardar configuración"}
-          </button>
+          <div className="qcfg-save">
+            <span>Los cambios se aplican en tu tienda al guardar.</span>
+            <button onClick={save} disabled={saving || cfg.paymentMethods.length === 0 || (!cfg.pickupEnabled && !cfg.deliveryEnabled)} className="q-btn q-pri">
+              <Save size={16} /> {saving ? "Guardando…" : "Guardar cambios"}
+            </button>
+          </div>
           )}
         </div>
       )}
@@ -862,15 +862,39 @@ export default function EcommerceConfiguracionPage() {
   );
 }
 
-const card: React.CSSProperties = { background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: 18 };
+const card: React.CSSProperties = { background: "#fff", border: "1px solid var(--line)", borderRadius: 16, padding: "20px 22px", boxShadow: "0 1px 2px rgba(23,22,15,.03)" };
+
+// Diseño nuevo (v2): las variables --adm-* de las secciones se apuntan a los tonos del panel nuevo,
+// así cada bloque toma la tipografía Inter, bordes suaves y campos con foco ámbar.
+const CFG_CSS = `
+.qcfg{max-width:760px;margin:0 auto;padding:4px 0 0;--adm-card:#fff;--adm-card-border:#ECEAE5;--adm-text:#17160F;--adm-text2:#4C4A44;--adm-text3:#6B675F;--adm-hover:#FAF9F7;--adm-input:#fff;--adm-input-border:#E2DFD8;--adm-toggle-off:#D6D3CD;--font-display:Inter,system-ui,sans-serif;--font-body:Inter,system-ui,sans-serif}
+.qcfg-back{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink3);text-decoration:none;margin-bottom:12px}
+.qcfg-back:hover{color:var(--ink)}
+.qcfg-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);margin:4px 0 2px}
+.qcfg-tabs::-webkit-scrollbar{display:none}
+.qcfg-tab{display:inline-flex;align-items:center;gap:7px;padding:10px 12px 11px;font-size:14px;font-weight:600;color:var(--ink3)!important;white-space:nowrap;border-bottom:2px solid transparent!important;margin-bottom:-1px;text-decoration:none;flex:none}
+.qcfg-tab svg{width:16px;height:16px}
+.qcfg-tab:hover{color:var(--ink)!important}
+.qcfg-tab.on{color:var(--ink)!important;border-bottom-color:var(--amber)!important}
+.qcfg-tab.on svg{color:var(--amber)}
+.qcfg-tab.ext{color:var(--mute)!important}
+.qcfg section h2{font-size:16px!important;font-weight:700!important;letter-spacing:-.01em}
+.qcfg section p{line-height:1.5}
+.qcfg input:not([type=color]):not([type=checkbox]):not([type=radio]):not([type=file]),.qcfg select,.qcfg textarea{border-radius:10px!important;font-size:14px!important;border:1px solid var(--pline)!important;background:#fff!important;transition:border-color .12s,box-shadow .12s}
+.qcfg input:not([type=color]):not([type=checkbox]):not([type=radio]):not([type=file]):focus,.qcfg select:focus,.qcfg textarea:focus{border-color:var(--amber)!important;box-shadow:0 0 0 4px var(--amber-tint2)!important;outline:none}
+.qcfg-save{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px -6px 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;box-shadow:0 -6px 20px rgba(23,22,15,.06)}
+.qcfg-save span{font-size:13px;color:var(--ink3)}
+.qcfg-save .q-btn{padding:11px 18px}
+@media (max-width:640px){.qcfg-save span{display:none}.qcfg-save .q-btn{width:100%;justify-content:center}.qcfg section{padding:16px!important}}
+`;
 
 function SectionTitle({ icon: Icon, title, sub }: { icon: any; title: string; sub: string }) {
   return (
-    <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-      <Icon size={18} color={ACCENT} style={{ marginTop: 2, flexShrink: 0 }} />
+    <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+      <span style={{ width: 36, height: 36, borderRadius: 10, background: "#FFF8E8", display: "grid", placeItems: "center", flexShrink: 0 }}><Icon size={18} color="#A86E00" /></span>
       <div>
-        <h2 style={{ fontFamily: F, fontSize: "0.95rem", fontWeight: 800, color: "var(--adm-text)", margin: 0 }}>{title}</h2>
-        <p style={{ fontFamily: FB, fontSize: "0.76rem", color: "var(--adm-text3)", margin: "2px 0 0", lineHeight: 1.4 }}>{sub}</p>
+        <h2 style={{ fontFamily: F, fontSize: "1rem", fontWeight: 700, color: "var(--adm-text)", margin: "1px 0 0" }}>{title}</h2>
+        <p style={{ fontFamily: FB, fontSize: "0.8rem", color: "var(--adm-text3)", margin: "3px 0 0", lineHeight: 1.45 }}>{sub}</p>
       </div>
     </div>
   );
@@ -898,21 +922,12 @@ function urlBase64ToUint8Array(base64String: string) {
 }
 
 function TabChip({ active, onClick, icon: Icon, label }: { active: boolean; onClick: () => void; icon: any; label: string }) {
-  return (
-    <button onClick={onClick} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 13px", borderRadius: 999, cursor: "pointer", fontFamily: F, fontSize: "0.8rem", fontWeight: 700, border: `1px solid ${active ? ACCENT : "var(--adm-card-border)"}`, background: active ? `${ACCENT}1a` : "transparent", color: active ? ACCENT : "var(--adm-text2)" }}>
-      <Icon size={15} /> {label}
-    </button>
-  );
+  return <button type="button" onClick={onClick} className={`qcfg-tab${active ? " on" : ""}`}><Icon /> {label}</button>;
 }
 
-// Chip que navega a una página propia (Delivery, Acompañamientos), con el mismo
-// estilo que los tabs.
+// Pestaña que navega a una página propia (Delivery, Acompañamientos).
 function TabLink({ href, icon: Icon, label }: { href: string; icon: any; label: string }) {
-  return (
-    <Link href={href} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 13px", borderRadius: 999, cursor: "pointer", fontFamily: F, fontSize: "0.8rem", fontWeight: 700, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text2)", textDecoration: "none" }}>
-      <Icon size={15} /> {label}
-    </Link>
-  );
+  return <Link href={href} className="qcfg-tab ext"><Icon /> {label} <ArrowUpRight size={13} /></Link>;
 }
 
 function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
@@ -943,9 +958,5 @@ function ThemeOption({ active, onClick, title, desc, swatch, accent }: { active:
 }
 
 function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
-  return (
-    <button onClick={onClick} style={{ width: 46, height: 26, borderRadius: 13, border: "none", cursor: "pointer", position: "relative", background: on ? "#22c55e" : "var(--adm-toggle-off, #ccc)", transition: "background .2s", flexShrink: 0 }}>
-      <span style={{ position: "absolute", top: 3, left: on ? 23 : 3, width: 20, height: 20, borderRadius: "50%", background: "#fff", transition: "left .2s", boxShadow: "0 1px 3px rgba(0,0,0,.3)" }} />
-    </button>
-  );
+  return <button type="button" role="switch" aria-checked={on} onClick={onClick} className={`q-swb${on ? " on" : ""}`} />;
 }

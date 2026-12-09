@@ -8,7 +8,7 @@ import { parseStoreConfig, type EcommerceStoreConfig, type SurveyQuestion } from
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
-const ACCENT = "#F4A623";
+const ACCENT = "#FEAC01";
 
 // Encuesta de satisfacción de la tienda online. En el diseño nuevo vive como pestaña de
 // Tienda online › Configuración (?tab=encuesta, embebido); en el diseño actual es su propia página.
@@ -206,7 +206,7 @@ export default function EncuestaSatisfaccion({ embebido, onSaved }: { embebido?:
 
 const card: React.CSSProperties = { background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: 18 };
 const input: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "9px 12px", background: "var(--adm-input, var(--adm-card))", border: "1px solid var(--adm-input-border, var(--adm-card-border))", borderRadius: 9, color: "var(--adm-text)", fontFamily: FB, fontSize: "0.86rem", outline: "none" };
-const btn = (bg: string): React.CSSProperties => ({ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 18px", background: bg, border: "none", borderRadius: 10, color: "#1a1a1a", fontFamily: F, fontSize: "0.85rem", fontWeight: 800, cursor: "pointer" });
+const btn = (bg: string): React.CSSProperties => ({ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 18px", background: bg, border: "none", borderRadius: 10, color: "#fff", fontFamily: F, fontSize: "0.85rem", fontWeight: 800, cursor: "pointer" });
 const arrowBtn = (disabled: boolean): React.CSSProperties => ({ display: "grid", placeItems: "center", width: 20, height: 16, background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 5, cursor: disabled ? "not-allowed" : "pointer", color: "var(--adm-text3)", opacity: disabled ? 0.4 : 1, padding: 0 });
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
