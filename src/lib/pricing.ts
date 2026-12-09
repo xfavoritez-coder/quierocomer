@@ -61,6 +61,7 @@ export interface PricingConfig {
   headings?: PricingHeadings;  // Títulos/subtítulos de las secciones por defecto
   categories?: PricingCategory[]; // Secciones/categorías custom (además de las 2 por defecto)
   multisucursal?: { desde: number; pct: number }[]; // Descuento por pagar varias sucursales juntas
+  multisucursalMinimo?: number; // Neto mensual mínimo de una sucursal para contar en el descuento (anti sucursales fantasma)
 }
 
 const KEY = "pricing_config";
@@ -240,6 +241,7 @@ function normalize(p: unknown): PricingConfig {
       .map((x) => ({ desde: Math.round(Number(x?.desde)), pct: Math.round(Number(x?.pct)) }))
       .filter((x) => Number.isFinite(x.desde) && x.desde >= 2 && Number.isFinite(x.pct) && x.pct >= 0 && x.pct <= 90)
       .sort((a, b) => a.desde - b.desde) } : {}),
+    ...(Number.isFinite(Number(o.multisucursalMinimo)) && Number(o.multisucursalMinimo) >= 0 ? { multisucursalMinimo: Math.round(Number(o.multisucursalMinimo)) } : {}),
   };
 }
 

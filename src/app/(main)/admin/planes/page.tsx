@@ -476,6 +476,15 @@ export default function PlanesPage() {
         </table>
       </div>
       {tramos.length === 0 && <p style={{ fontFamily: F, fontSize: "0.85rem", color: "var(--adm-text3)", padding: "16px 0" }}>Sin tramos: no hay descuento por pagar varias sucursales.</p>}
+      <div style={{ marginTop: 16, maxWidth: 560, background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14, padding: "14px 16px", boxShadow: "var(--adm-card-shadow)", fontFamily: F }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <b style={{ fontSize: "0.88rem", color: "var(--adm-text)" }}>Mínimo por sucursal para contar</b>
+          <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6, fontSize: "0.82rem", color: "var(--adm-text3)" }}>$
+            <input style={{ ...inp, padding: "5px 8px", width: 100, fontWeight: 700 }} type="number" min={0} step={100} value={cfg.multisucursalMinimo ?? 19900}
+              onChange={e => mutate(c => { c.multisucursalMinimo = Math.max(0, Math.round(Number(e.target.value) || 0)); })} /> neto/mes</span>
+        </div>
+        <p style={{ fontSize: "0.76rem", color: "var(--adm-text3)", margin: "6px 0 0" }}>Una sucursal suma al descuento solo si está al día y paga al menos este monto al mes. Evita que se creen sucursales vacías para subir de tramo. Las de $0 o exentas no cuentan.</p>
+      </div>
     </div>
   );
 

@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
   } else if (body.modo === "pagar") {
     // Descuento multisucursal (dueño, dic 2026): esta + las otras sucursales del dueño al día. Lo mismo que muestra
     // el resumen antes de pagar (subscription-data › multi).
-    multi = await pctMultisucursal([restaurantId]);
+    multi = await pctMultisucursal([restaurantId], { [restaurantId]: nuevoNet });
     tipo = "mes"; chargeNet = Math.round(nuevoNet * (1 - multi.pct / 100)) + dominioCobro;
   } else {
     // Primera vez: 7 días gratis si nunca usó la prueba (igual que el flujo de siempre).
