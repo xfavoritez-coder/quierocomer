@@ -1,5 +1,6 @@
 "use client";
 
+import AgotadoTag, { estaAgotado, FOTO_AGOTADA } from "./AgotadoTag";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import type { Dish, Category } from "@prisma/client";
 import FavoriteHeart from "./FavoriteHeart";
@@ -452,7 +453,7 @@ function DishSlide({
           <div style={{ flex: 1, minWidth: 0 }}>
             {categoryName && <span style={{ color: "var(--carta-detail-sub)", fontSize: "13.5px", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.8px", marginBottom: 4, display: "block" }}>{categoryName}</span>}
             <h2 style={{ fontSize: "32px", fontWeight: 800, color: "var(--carta-detail-heading)", lineHeight: 1.1, margin: 0, letterSpacing: "-0.5px" }}>
-              {dish.name}
+              {dish.name}<AgotadoTag dish={dish} style={{ marginLeft: 10, fontSize: 12, padding: "3px 9px", letterSpacing: ".04em" }} />
             </h2>
             {/* Precio base: se oculta si algún grupo de modificadores usa "precio final por opción". */}
             {dishHidesBasePrice(dish) ? null : discountPercent ? (

@@ -1,5 +1,6 @@
 "use client";
 
+import AgotadoTag, { estaAgotado, FOTO_AGOTADA } from "./AgotadoTag";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 
 function isLightColor(hex: string | null | undefined): boolean {
@@ -653,7 +654,7 @@ function ImpactDishCard({
             <img
               src={photo} alt={dish.name} loading="lazy"
               onLoad={() => setImgLoaded(true)}
-              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: imgLoaded ? 1 : 0, transition: "opacity 0.3s ease" }}
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: imgLoaded ? 1 : 0, transition: "opacity 0.3s ease", ...(imgLoaded && estaAgotado(dish) ? FOTO_AGOTADA : {}) }}
             />
           </>
         ) : (
@@ -712,7 +713,7 @@ function ImpactDishCard({
           margin: "0 0 4px", fontSize: 18, fontWeight: 700,
           color: "var(--carta-text)", display: "flex", alignItems: "center", gap: 4,
         }}>
-          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{dish.name}</span>
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{dish.name}</span><AgotadoTag dish={dish} />
           {(dish as any).dishDiet === "VEGAN" && <span style={{ fontSize: "16px", flexShrink: 0 }}>🌿</span>}
           {(dish as any).dishDiet === "VEGETARIAN" && <span style={{ fontSize: "16px", flexShrink: 0 }}>🥗</span>}
           {(dish as any).isSpicy && <span style={{ fontSize: "16px", flexShrink: 0 }}>🌶️</span>}

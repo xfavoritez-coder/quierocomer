@@ -1,5 +1,6 @@
 "use client";
 
+import AgotadoTag, { estaAgotado, FOTO_AGOTADA } from "./AgotadoTag";
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 
 import { Search, X, Globe } from "lucide-react";
@@ -177,7 +178,7 @@ function FeedHero({ dishes, restaurant, onDishSelect }: { dishes: Dish[]; restau
           lineHeight: 1.05, letterSpacing: "-0.8px",
           textShadow: "0 2px 8px rgba(0,0,0,0.4)",
         }}>
-          {dish.name}
+          {dish.name}<AgotadoTag dish={dish} style={{ marginLeft: 10 }} />
         </h1>
 
         {/* Description */}
@@ -250,7 +251,7 @@ function FeedDishCard({ dish, onClick, isPopular, pEntry }: {
       {/* Photo */}
       {photo ? (
         <div style={{ position: "relative", width: "100%", aspectRatio: "16 / 10" }}>
-          <img src={photo} alt={dish.name} loading="lazy" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+          <img src={photo} alt={dish.name} loading="lazy" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", ...(estaAgotado(dish) ? FOTO_AGOTADA : {}) }} />
           {/* En CartaFeed el indicador de picante ya esta en los attribute circles
              abajo de la foto, no agregamos un SpicyStamp adicional. */}
 
@@ -316,6 +317,7 @@ function FeedDishCard({ dish, onClick, isPopular, pEntry }: {
             <span className="font-[family-name:var(--font-dm)]" style={{ fontSize: 19, fontWeight: 600, color: "#1a1a1a", letterSpacing: "-0.2px" }}>
               {dish.name}
             </span>
+            <AgotadoTag dish={dish} style={{ marginLeft: 0 }} />
             {isNew && (
               <span style={{ display: "inline-block", background: "var(--carta-accent, #e85530)", color: "#fff", fontSize: 9, fontWeight: 600, padding: "2px 6px", borderRadius: 4, letterSpacing: "0.3px", verticalAlign: "middle" }}>
                 {t(lang, "new" as any) || "NUEVO"}

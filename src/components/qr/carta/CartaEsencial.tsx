@@ -1,5 +1,6 @@
 "use client";
 
+import AgotadoTag, { estaAgotado, FOTO_AGOTADA } from "./AgotadoTag";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Search, X, Globe } from "lucide-react";
 import { trackCategoryDwell } from "@/lib/sessionTracker";
@@ -783,7 +784,7 @@ export default function CartaEsencial({
                       color: C.ink, lineHeight: 1.3, flex: 1, minWidth: 0,
                       fontFamily: "system-ui, -apple-system, sans-serif",
                     }}>
-                      {dish.name}
+                      {dish.name}<AgotadoTag dish={dish} style={{ letterSpacing: ".04em" }} />
                     </span>
                     <span style={{
                       fontSize: 15, fontWeight: 500, color: C.ink, flexShrink: 0, whiteSpace: "nowrap",

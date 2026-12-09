@@ -1,5 +1,6 @@
 "use client";
 
+import AgotadoTag, { estaAgotado, FOTO_AGOTADA } from "./AgotadoTag";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import type { Dish, Category } from "@prisma/client";
 import { trackDetailOpen, trackDetailClose, getDbSessionId } from "@/lib/sessionTracker";
@@ -220,7 +221,7 @@ export default function DishDetailEsencial({
             fontSize: 30, fontWeight: 700, lineHeight: .98,
             letterSpacing: "-.03em", margin: "0 0 6px", color: C.ink,
           }}>
-            {dish.name}
+            {dish.name}<AgotadoTag dish={dish} style={{ marginLeft: 10, fontSize: 12, padding: "3px 9px", letterSpacing: ".04em", fontFamily: "system-ui, -apple-system, sans-serif" }} />
           </h2>
 
           {/* Price */}

@@ -1,5 +1,6 @@
 "use client";
 
+import AgotadoTag, { estaAgotado, FOTO_AGOTADA } from "./AgotadoTag";
 import { useState } from "react";
 import type { Dish } from "@prisma/client";
 import SpicyStamp from "./SpicyStamp";
@@ -42,7 +43,7 @@ function BasicCard({ dish, onClick, averageRating, autoRecommended, recommendati
     <>
       <div className="shrink-0 relative overflow-hidden bg-neutral-900" style={{ width: 80, height: 80, borderRadius: 10 }}>
         {photo ? (
-          <img src={photo} alt={dish.name} loading="lazy" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+          <img src={photo} alt={dish.name} loading="lazy" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", ...(estaAgotado(dish) ? FOTO_AGOTADA : {}) }} />
         ) : (
           <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(145deg, color-mix(in srgb, var(--carta-accent, #F4A623) 12%, var(--carta-surface, #f5f5f0)), color-mix(in srgb, var(--carta-accent, #F4A623) 4%, var(--carta-surface, #f5f5f0)))", position: "relative", overflow: "hidden" }}>
             <DishPlaceholderIcon size={24} />
@@ -54,7 +55,7 @@ function BasicCard({ dish, onClick, averageRating, autoRecommended, recommendati
       <div className="flex-1 min-w-0 flex flex-col justify-center gap-1">
         <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
           <h3 className="font-[family-name:var(--font-dm)]" style={{ fontSize: "1rem", fontWeight: 700, color: "var(--carta-text)", lineHeight: 1.3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, minWidth: 0 }}>
-            {dish.name}{" "}<DishBadges dish={dish} />
+            {dish.name}{" "}<DishBadges dish={dish} /><AgotadoTag dish={dish} />
           </h3>
           {dish.tags?.includes("NEW") && <span style={{ fontSize: "9px", fontWeight: 700, color: "white", background: "var(--carta-accent, #e85530)", padding: "2px 7px", borderRadius: 50, letterSpacing: "0.05em", flexShrink: 0 }}>NUEVO</span>}
         </div>
@@ -140,7 +141,7 @@ function PremiumCard({ dish, onClick, autoRecommended, restaurantName, isPopular
         {photo ? (
           <>
             {!loaded && <div style={{ position: "absolute", inset: 0, background: "#1a1a1a", overflow: "hidden" }}><div style={{ position: "absolute", inset: 0, background: "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.04) 50%, transparent 100%)", animation: "shimmer 1.5s infinite" }} /></div>}
-            <img src={photo} alt={dish.name} loading="lazy" onLoad={() => setLoaded(true)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: loaded ? 1 : 0, transition: "opacity 0.3s ease" }} />
+            <img src={photo} alt={dish.name} loading="lazy" onLoad={() => setLoaded(true)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: loaded ? 1 : 0, transition: "opacity 0.3s ease", ...(loaded && estaAgotado(dish) ? FOTO_AGOTADA : {}) }} />
           </>
         ) : (
           <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(145deg, color-mix(in srgb, var(--carta-accent, #F4A623) 12%, var(--carta-surface, #1a1a1a)), color-mix(in srgb, var(--carta-accent, #F4A623) 4%, var(--carta-surface, #1a1a1a)))", position: "relative" }}>
@@ -161,7 +162,7 @@ function PremiumCard({ dish, onClick, autoRecommended, restaurantName, isPopular
       <div style={{ padding: "10px 12px 12px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
           <h3 className="font-[family-name:var(--font-dm)]" style={{ fontSize: "1rem", fontWeight: 700, color: "var(--carta-text)", lineHeight: 1.3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", margin: 0, flex: 1, minWidth: 0 }}>
-            {dish.name}{" "}<DishBadges dish={dish} />
+            {dish.name}{" "}<DishBadges dish={dish} /><AgotadoTag dish={dish} />
           </h3>
           {dish.tags?.includes("NEW") && <span style={{ background: "var(--carta-accent, #e85530)", color: "white", fontSize: "9px", fontWeight: 700, padding: "2px 7px", borderRadius: 50, letterSpacing: "0.05em", flexShrink: 0 }}>NUEVO</span>}
         </div>
