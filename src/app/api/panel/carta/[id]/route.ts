@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { checkAdminAuth, assertOwnsRestaurant, authErrorResponse } from "@/lib/adminAuth";
+import { checkAdminAuth, getOwnedRestaurantIds } from "@/lib/adminAuth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,7 +11,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const authErr = checkAdminAuth(req);
   if (authErr) return authErr;
   const { id } = await params;
-  const d = await prisma.dish.findFirst({
+  // El producto y los locales del usuario se piden a la vez (antes uno tras otro): la ficha abre más rápido.
+  const [d, propios] = await Promise.all([prisma.dish.findFirst({
     where: { id, deletedAt: null },
     select: {
       id: true, restaurantId: true, name: true, description: true, categoryId: true, price: true, discountPrice: true, uberEatsPrice: true, appPrice: true,
@@ -22,9 +23,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       translations: { select: { lang: true, isManual: true, updatedAt: true } },
       dishIngredients: { select: { ingredient: { select: { name: true, allergens: { where: { type: "ALLERGEN" }, select: { name: true } } } } } },
     },
-  });
+  }), getOwnedRestaurantIds(req).catch(() => [] as string[])]);
   if (!d) return NextResponse.json({ error: "Producto no encontrado" }, { status: 404 });
-  try { await assertOwnsRestaurant(req, d.restaurantId); } catch (e) { return authErrorResponse(e); }
+  // Misma regla que assertOwnsRestaurant: null = superadmin (ve todo).
+  if (propios && !propios.includes(d.restaurantId)) return NextResponse.json({ error: "No tienes permisos para este restaurant" }, { status: 403 });
 
   // Alérgenos detectados por ingrediente: «Sésamo: por el tahini».
   const alergenos: Record<string, string[]> = {};

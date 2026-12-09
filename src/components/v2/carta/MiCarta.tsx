@@ -72,14 +72,19 @@ export default function MiCartaV2() {
 
   const load = useCallback(() => {
     if (!rid) return;
-    fetch(`/api/panel/carta?restaurantId=${rid}`).then((r) => r.json()).then((d) => { if (d.error) { setErr(true); return; } setData(d); setErr(false); }).catch(() => setErr(true));
+    fetch(`/api/panel/carta?restaurantId=${rid}`).then((r) => r.json()).then((d) => { if (d.error) { setErr(true); return; } setData(d); setErr(false);
+      // Despierta el servidor de la ficha apenas carga la lista, para que la primera ficha que abran no espere el arranque en frío.
+      if (d.productos?.[0]?.id) precargar(d.productos[0].id);
+    }).catch(() => setErr(true));
   }, [rid]);
   useEffect(() => { load(); }, [load]);
 
   const leerUrl = useCallback(() => {
     const s = new URLSearchParams(window.location.search);
     setQ(s.get("buscar") || ""); setEstado(s.get("estado") || "todos"); setOrden(s.get("orden") || "categoria"); setCat(s.get("categoria") || "todas");
-    setEditId(s.get("producto"));
+    const pid = s.get("producto"); setEditId(pid);
+    // Si se entra directo a una ficha (link o recargar), su detalle se pide junto con la lista y no después.
+    if (pid) precargar(pid);
   }, []);
   useEffect(() => { leerUrl(); window.addEventListener("popstate", leerUrl); return () => window.removeEventListener("popstate", leerUrl); }, [leerUrl]);
 
@@ -239,7 +244,7 @@ export default function MiCartaV2() {
                 {grupos.map(([cid, list]) => [
                   cid ? <tr key={"g" + cid} className="q-gr"><td colSpan={6}>{(catName.get(cid) || "Sin categoría").toUpperCase()} <span>{list.length}</span></td></tr> : null,
                   ...list.map((p) => (
-                    <tr key={p.id} className={`q-pr-row${sel.has(p.id) ? " sel" : ""}`} onClick={() => abrir(p.id)}>
+                    <tr key={p.id} className={`q-pr-row${sel.has(p.id) ? " sel" : ""}`} onPointerEnter={() => precargar(p.id)} onClick={() => abrir(p.id)}>
                       <td className="q-cb" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={sel.has(p.id)} onChange={() => toggleSel(p.id)} aria-label={`Seleccionar ${p.name}`} /></td>
                       <td><div className="q-pn">{foto(p, 40)}<span><b>{p.name}</b><span className="q-tg">{caracts(p).map(([t, a]) => <em key={t} className={a ? "a" : ""}>{t}</em>)}</span></span></div></td>
                       <td><span className="q-prc">{precio(p)}</span></td>
@@ -262,7 +267,7 @@ export default function MiCartaV2() {
               <div key={"m" + cid}>
                 {cid && <div className="q-rgh">{catName.get(cid) || "Sin categoría"} <span>{list.length}</span></div>}
                 <Box>{list.map((p) => (
-                  <button type="button" key={p.id} className={`q-card${sel.has(p.id) ? " sel" : ""}${p.estado === "oculto" ? " q-cdim" : ""}`} onClick={() => (selMode ? toggleSel(p.id) : abrir(p.id))}>
+                  <button type="button" key={p.id} className={`q-card${sel.has(p.id) ? " sel" : ""}${p.estado === "oculto" ? " q-cdim" : ""}`} onPointerDown={() => { if (!selMode) precargar(p.id); }} onClick={() => (selMode ? toggleSel(p.id) : abrir(p.id))}>
                     {selMode && <span className={`q-ck${sel.has(p.id) ? " on" : ""}`}>{sel.has(p.id) && <Check />}</span>}
                     {foto(p, 52)}
                     {/* Celular (dueño, dic 2026: «muy apretado»): dos líneas. Nombre y precio arriba; abajo, en una sola
@@ -324,11 +329,31 @@ function SlidersIcon() {
   return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>;
 }
 
+// ── Detalle del producto: caché + precarga (dic 2026, «la ficha tiene que cargar muy rápido») ──
+// Se pide al pasar el mouse o apoyar el dedo sobre la fila, así al soltar el clic ya viene en camino o llegó.
+// Dura 60 s (si otro equipo lo cambió, al rato se vuelve a pedir) y se borra al guardar.
+// Si el servidor no contesta en 8 s se corta y se reintenta una vez sola; si tampoco, se ofrece «Reintentar».
+const detCache = new Map<string, { t: number; p: Promise<{ producto?: Det; error?: string }> }>();
+function pedirDetalle(id: string, fresco = false) {
+  const c = detCache.get(id);
+  if (!fresco && c && Date.now() - c.t < 60_000) return c.p;
+  const una = (ms: number) => {
+    const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), ms);
+    return fetch(`/api/panel/carta/${id}`, { signal: ac.signal }).then((r) => r.json()).finally(() => clearTimeout(tm));
+  };
+  const p = una(8000).catch(() => una(12000));
+  p.then((d) => { if (!d?.producto) detCache.delete(id); }, () => detCache.delete(id));
+  detCache.set(id, { t: Date.now(), p });
+  return p;
+}
+const precargar = (id: string) => { if (id && id !== "nuevo") pedirDetalle(id).catch(() => {}); };
+
 // ── Editor de producto (panel a la derecha, 640px; pantalla completa en celular) ──
 function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string; rid: string; data: Data; onClose: () => void; onSaved: (m: string) => void; onDup: (id: string) => void; onDel: (id: string) => void }) {
   const nuevo = id === "nuevo";
   const lista = data.productos.find((p) => p.id === id);
   const [det, setDet] = useState<Det | null>(null);
+  const [intento, setIntento] = useState(0);
   const [f, setF] = useState({ name: "", description: "", categoryId: data.categorias[0]?.id || "", price: "", discountPrice: "", uberEatsPrice: "", appPrice: "", photos: [] as string[], isPhotoReferential: false, rec: false, nuevo: false, dishDiet: "OMNIVORE", isSpicy: false, isGlutenFree: false, isLactoseFree: false, ingredients: "" });
   const TODOS: Record<Canal, boolean> = { menu: true, tienda: true, app: true, whatsapp: true, pos: true, uber: true, pedidosya: true };
   const [vis, setVis] = useState<Record<Canal, boolean>>(TODOS);
@@ -346,14 +371,14 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
 
   useEffect(() => {
     if (nuevo) return;
-    setDet(null);
-    fetch(`/api/panel/carta/${id}`).then((r) => r.json()).then((d) => {
+    setDet(null); setError("");
+    pedirDetalle(id, intento > 0).then((d) => {
       if (!d.producto) { setError(d.error || "No encontramos este producto"); return; }
       const p: Det = d.producto; setDet(p);
       setF({ name: p.name, description: p.description || "", categoryId: p.categoryId, price: String(p.price ?? ""), discountPrice: p.discountPrice ? String(p.discountPrice) : "", uberEatsPrice: p.uberEatsPrice ? String(p.uberEatsPrice) : "", appPrice: p.appPrice ? String(p.appPrice) : "", photos: p.photos || [], isPhotoReferential: p.isPhotoReferential, rec: p.tags.includes("RECOMMENDED"), nuevo: p.newBadge, dishDiet: p.dishDiet, isSpicy: p.isSpicy, isGlutenFree: p.isGlutenFree, isLactoseFree: p.isLactoseFree, ingredients: p.ingredients || "" });
-    }).catch(() => setError("No pudimos cargar el producto"));
+    }).catch(() => setError("No pudimos cargar el producto. Revisa tu conexión."));
     if (lista) { setVis(lista.canales); setSoloApp(!!lista.soloApp); setEst(lista.estado); }
-  }, [id, nuevo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [id, nuevo, intento]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const num = (s: string) => { const n = Number(String(s).replace(/[^\d]/g, "")); return s.trim() === "" ? null : n; };
   const subir = async (file: File) => {
@@ -411,6 +436,7 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
       for (const x of ahoraS) if (!antesS.has(x)) await req("POST", x);
     }
     setSaving(false);
+    if (dishId) detCache.delete(dishId);
     onSaved(nuevo ? "Producto creado" : "Cambios guardados");
     onClose();
   };
@@ -432,7 +458,7 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
   return (
     <Panel open onClose={onClose} title={titulo}
       footer={<><Btn onClick={onClose}>Cancelar</Btn><Btn kind="pri" disabled={saving || cargando} onClick={guardar}>{saving ? "Guardando…" : nuevo ? "Crear producto" : "Guardar"}</Btn></>}>
-      {error && <div className="q-err" style={{ marginTop: 16 }}>{error}</div>}
+      {error && <div className="q-err" style={{ marginTop: 16 }}>{error}{!nuevo && !det && <> <button type="button" className="q-lnkb" onClick={() => setIntento((n) => n + 1)}>Reintentar</button></>}</div>}
       {cargando ? <div className="q-spinw"><span className="q-spin" /></div> : (<>
         {/* Estado y dónde se ve: arriba de todo (dueño, dic 2026: «lo usan mucho, no puede estar tan abajo»). */}
         <div className="q-sec q-vis">
