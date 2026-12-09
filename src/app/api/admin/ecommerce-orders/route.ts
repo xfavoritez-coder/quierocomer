@@ -39,11 +39,15 @@ export async function GET(req: NextRequest) {
 
   const { start, end } = chileDayRangeUtc(date);
 
-  const where: { source: string; createdAt: { gte: Date; lte: Date }; restaurantId?: string } = {
+  const where: { source: string; createdAt: { gte: Date; lte: Date }; restaurantId?: string; restaurant?: { isInternal: boolean } } = {
     source: "ecommerce",
     createdAt: { gte: start, lte: end },
   };
+  // Locales internos/de muestra operados por QC (isInternal, p.ej. "Fuego demo") no
+  // entran en el reporte global. Si se filtra un local específico se respeta aunque
+  // sea interno (lo eligió el usuario a propósito).
   if (restaurantId) where.restaurantId = restaurantId;
+  else where.restaurant = { isInternal: false };
 
   const rows = await prisma.onlineOrder.findMany({
     where,
