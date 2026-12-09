@@ -4,7 +4,7 @@
 // Guardar usa la API de siempre (/api/admin/dishes/[id]) para no perder nada de lo que hace hoy.
 // Direcciones: ?buscar= ?estado= ?orden= ?categoria= y el editor en ?producto=<id>|nuevo (Atrás lo cierra).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Search, Pencil, MoreHorizontal, ChevronDown, ChevronRight, X, Check, Copy, Trash2, Lock } from "lucide-react";
+import { Plus, Search, Pencil, MoreHorizontal, ChevronDown, ChevronRight, X, Check, Copy, Trash2, Lock, EyeOff } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Empty, Field, Panel, Switch, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import ImportarCarta, { useImportar } from "@/components/v2/carta/ImportarCarta";
@@ -87,6 +87,8 @@ export default function MiCartaV2() {
   const prods = data?.productos || [];
   const catName = useMemo(() => new Map((data?.categorias || []).map((c) => [c.id, c.name])), [data]);
   const agotados = prods.filter((p) => p.estado === "hoy" || p.estado === "agotado").length;
+  // Ocultos: misma regla que el filtro «Ocultos» (estado Oculto o apagado en todos los canales).
+  const ocultos = prods.filter((p) => p.estado === "oculto" || canales.every((c) => !p.canales[c])).length;
   const catsUsadas = (data?.categorias || []).filter((c) => prods.some((p) => p.categoryId === c.id));
 
   const filtrados = useMemo(() => {
@@ -200,7 +202,11 @@ export default function MiCartaV2() {
           <p className="q-lead">{prods.length} productos<span className="q-dsk"> · {catsUsadas.length} categorías</span>{agotados > 0 && (estado === "agotados"
             // Mostrando agotados: el mismo lugar sirve para volver a ver todos de un clic.
             ? <> · <span className="q-agon">{agotados} {agotados === 1 ? "agotado" : "agotados"}<button type="button" onClick={() => { setEstado("todos"); setF("estado", "todos", "todos"); }} title="Volver a ver todos">Ver todos ✕</button></span></>
-            : <> · <button type="button" className="q-lnkb" onClick={() => { setF("estado", "agotados", "todos"); setEstado("agotados"); }}>{agotados} {agotados === 1 ? "agotado" : "agotados"}</button></>)}</p></div>
+            : <> · <button type="button" className="q-lnkb" onClick={() => { setF("estado", "agotados", "todos"); setEstado("agotados"); }}>{agotados} {agotados === 1 ? "agotado" : "agotados"}</button></>)}
+            {/* Acceso rápido a los ocultos (dueño, dic 2026), igual que los agotados. */}
+            {ocultos > 0 && (estado === "ocultos"
+              ? <> · <span className="q-agon">{ocultos} {ocultos === 1 ? "oculto" : "ocultos"}<button type="button" onClick={() => { setEstado("todos"); setF("estado", "todos", "todos"); }} title="Volver a ver todos">Ver todos ✕</button></span></>
+              : <> · <button type="button" className="q-lnkb" onClick={() => { setF("estado", "ocultos", "todos"); setEstado("ocultos"); }}>{ocultos} {ocultos === 1 ? "oculto" : "ocultos"}</button></>)}</p></div>
         <div className="q-hd-a"><Btn onClick={imp.abrir} className="q-dsk" data-imp-carta>Importar carta</Btn><Btn kind="pri" onClick={nuevo}><Plus /><span className="q-dsk">Nuevo producto</span><span className="q-mob">Nuevo</span></Btn></div>
       </div>
 
@@ -209,7 +215,7 @@ export default function MiCartaV2() {
       {err ? <Box><Empty title="No pudimos cargar tu carta" text="Puede ser tu conexión. Tus datos están a salvo." action={<Btn kind="pri" onClick={load}>Reintentar</Btn>} /></Box> : !data ? <CargaQC enPagina /> : (<>
         <div className="q-fb">
           <label className="q-srch"><Search /><input value={q} placeholder={mob ? "Buscar producto" : "Buscar producto o código"} onChange={(e) => { setQ(e.target.value); setParams({ buscar: e.target.value || null }); }} /></label>
-          <label className="q-fsel q-dsk"><span>Estado:</span><select value={estado} onChange={(e) => { setEstado(e.target.value); setF("estado", e.target.value, "todos"); }}><option value="todos">Todos</option><option value="agotados">Agotados</option><option value="ocultos">Ocultos en todos los canales</option></select><ChevronDown /></label>
+          <label className="q-fsel q-dsk"><span>Estado:</span><select value={estado} onChange={(e) => { setEstado(e.target.value); setF("estado", e.target.value, "todos"); }}><option value="todos">Todos</option><option value="agotados">Agotados</option><option value="ocultos">Ocultos</option></select><ChevronDown /></label>
           <label className="q-fsel q-dsk"><span>Ordenar:</span><select value={orden} onChange={(e) => { setOrden(e.target.value); setF("orden", e.target.value, "categoria"); }}>{ORDEN.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><ChevronDown /></label>
           <button type="button" className={`q-btn q-ghost q-mob q-fbt${filtroActivo || orden !== "categoria" ? " dot" : ""}`} onClick={(e) => { e.stopPropagation(); setHoja(true); }} aria-label="Filtros"><SlidersIcon /></button>
           <button type="button" className="q-btn q-ghost q-mob" onClick={() => { setSelMode(!selMode); if (selMode) setSel(new Set()); }}>{selMode ? "Listo" : "Seleccionar"}</button>
@@ -218,7 +224,7 @@ export default function MiCartaV2() {
           <button type="button" className={cat === "todas" ? "on" : ""} onClick={() => { setCat("todas"); setF("categoria", "todas", "todas"); }}>Todas <span>{prods.length}</span></button>
           {catsUsadas.map((c) => <button type="button" key={c.id} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setF("categoria", c.id, "todas"); }}>{c.name} <span>{prods.filter((p) => p.categoryId === c.id).length}</span></button>)}
         </div>
-        {filtroActivo && <div className="q-fil">Mostrando: {estado === "agotados" ? "Agotados" : "Ocultos en todos los canales"} · <button type="button" className="q-lnkb" onClick={() => { setEstado("todos"); setF("estado", "todos", "todos"); }}>Quitar filtro ✕</button></div>}
+        {filtroActivo && <div className="q-fil">Mostrando: {estado === "agotados" ? "Agotados" : "Ocultos (no se ven en ningún lado)"} · <button type="button" className="q-lnkb" onClick={() => { setEstado("todos"); setF("estado", "todos", "todos"); }}>Quitar filtro ✕</button></div>}
 
         {!prods.length ? <Box><Empty title="Tu carta está vacía" text="Agrega tu primer producto o importa tu carta desde fotos, un PDF o un link." action={<div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}><Btn onClick={imp.abrir} data-imp-carta>Importar carta</Btn><Btn kind="pri" onClick={nuevo}><Plus />Nuevo producto</Btn></div>} /></Box>
           : !filtrados.length ? <Box><Empty title="No hay productos con este filtro" /></Box> : (<>
@@ -256,7 +262,7 @@ export default function MiCartaV2() {
               <div key={"m" + cid}>
                 {cid && <div className="q-rgh">{catName.get(cid) || "Sin categoría"} <span>{list.length}</span></div>}
                 <Box>{list.map((p) => (
-                  <button type="button" key={p.id} className={`q-card${sel.has(p.id) ? " sel" : ""}`} onClick={() => (selMode ? toggleSel(p.id) : abrir(p.id))}>
+                  <button type="button" key={p.id} className={`q-card${sel.has(p.id) ? " sel" : ""}${p.estado === "oculto" ? " q-cdim" : ""}`} onClick={() => (selMode ? toggleSel(p.id) : abrir(p.id))}>
                     {selMode && <span className={`q-ck${sel.has(p.id) ? " on" : ""}`}>{sel.has(p.id) && <Check />}</span>}
                     {foto(p, 52)}
                     {/* Celular (dueño, dic 2026: «muy apretado»): dos líneas. Nombre y precio arriba; abajo, en una sola
@@ -264,8 +270,11 @@ export default function MiCartaV2() {
                     <span className="q-cb2">
                       <span className="q-c1"><b>{p.name}</b>{precio(p)}</span>
                       <span className="q-c2">
-                        {p.estado !== "disponible" && <span className="q-c2e" style={{ ["--c" as string]: EST[p.estado][1] }}><i />{EST[p.estado][0]}</span>}
-                        <small>{canales.filter((c) => p.canales[c]).length}/{canales.length} canales</small>
+                        {/* Oculto (dic 2026): que se note y sin «4/4 canales», que daba a entender que se veía. */}
+                        {p.estado === "oculto"
+                          ? <span className="q-c2o"><EyeOff />Oculto · no se ve en ningún lado</span>
+                          : <>{p.estado !== "disponible" && <span className="q-c2e" style={{ ["--c" as string]: EST[p.estado][1] }}><i />{EST[p.estado][0]}</span>}
+                            <small>{canales.filter((c) => p.canales[c]).length}/{canales.length} canales</small></>}
                         {caracts(p).map(([t, a]) => <em key={t} className={a ? "a" : ""}>{t}</em>)}
                       </span>
                     </span>
@@ -298,7 +307,7 @@ export default function MiCartaV2() {
         <div className="q-ov q-ovh" onClick={() => setHoja(false)}>
           <div className="q-hoja" onClick={(e) => e.stopPropagation()}>
             <h3>Filtros</h3>
-            <Field label="Estado"><select value={estado} onChange={(e) => { setEstado(e.target.value); setF("estado", e.target.value, "todos"); }}><option value="todos">Todos</option><option value="agotados">Agotados</option><option value="ocultos">Ocultos en todos los canales</option></select></Field>
+            <Field label="Estado"><select value={estado} onChange={(e) => { setEstado(e.target.value); setF("estado", e.target.value, "todos"); }}><option value="todos">Todos</option><option value="agotados">Agotados</option><option value="ocultos">Ocultos</option></select></Field>
             <Field label="Ordenar"><select value={orden} onChange={(e) => { setOrden(e.target.value); setF("orden", e.target.value, "categoria"); }}>{ORDEN.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
             <Btn kind="pri" onClick={() => setHoja(false)} style={{ width: "100%", justifyContent: "center" }}>Ver productos</Btn>
           </div>
@@ -325,6 +334,10 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
   const [vis, setVis] = useState<Record<Canal, boolean>>(TODOS);
   // «Solo en la app» (Dish.appOnly): no sale en ningún otro canal. Al quitarlo vuelve a salir donde salía (canalesSinSoloApp).
   const [soloApp, setSoloApp] = useState(false);
+  // Estado del producto (dic 2026): antes solo se veía en la tabla de escritorio; en el celular la ficha mostraba los
+  // canales encendidos aunque estuviera Oculto (caso Alleria). Se guarda con «Guardar», igual que el resto.
+  const estAntes: Estado = lista?.estado || "disponible";
+  const [est, setEst] = useState<Estado>(estAntes);
   // Sugeridos elegidos en el panel; null = todavía sin tocar (se usan los que vienen del detalle).
   const [sug, setSug] = useState<{ id: string; name: string }[] | null>(null);
   const [saving, setSaving] = useState(false);
@@ -339,7 +352,7 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
       const p: Det = d.producto; setDet(p);
       setF({ name: p.name, description: p.description || "", categoryId: p.categoryId, price: String(p.price ?? ""), discountPrice: p.discountPrice ? String(p.discountPrice) : "", uberEatsPrice: p.uberEatsPrice ? String(p.uberEatsPrice) : "", appPrice: p.appPrice ? String(p.appPrice) : "", photos: p.photos || [], isPhotoReferential: p.isPhotoReferential, rec: p.tags.includes("RECOMMENDED"), nuevo: p.newBadge, dishDiet: p.dishDiet, isSpicy: p.isSpicy, isGlutenFree: p.isGlutenFree, isLactoseFree: p.isLactoseFree, ingredients: p.ingredients || "" });
     }).catch(() => setError("No pudimos cargar el producto"));
-    if (lista) { setVis(lista.canales); setSoloApp(!!lista.soloApp); }
+    if (lista) { setVis(lista.canales); setSoloApp(!!lista.soloApp); setEst(lista.estado); }
   }, [id, nuevo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const num = (s: string) => { const n = Number(String(s).replace(/[^\d]/g, "")); return s.trim() === "" ? null : n; };
@@ -379,6 +392,11 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
       const j = await x.json().catch(() => ({}));
       return x.ok && Array.isArray(j.productos) && j.productos[0] ? j.productos[0].canales : null;
     };
+    // Estado: la misma llamada que el selector de la lista (PATCH estado), solo si cambió.
+    if (dishId && est !== estAntes) {
+      const x = await fetch("/api/panel/carta", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, ids: [dishId], estado: est }) });
+      if (!x.ok) { const j = await x.json().catch(() => ({})); setSaving(false); return setError(j.error || "No se pudo cambiar el estado"); }
+    }
     let antes: Record<Canal, boolean> = lista?.canales || TODOS;
     if (dishId && tieneApp && soloApp !== !!lista?.soloApp) antes = (await enviar({ soloApp })) || (soloApp ? { ...antes, ...Object.fromEntries(data.canalesActivos.filter((c) => c !== "app").map((c) => [c, false])), app: true } : antes);
     for (const c of data.canalesActivos) {
@@ -416,6 +434,27 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
       footer={<><Btn onClick={onClose}>Cancelar</Btn><Btn kind="pri" disabled={saving || cargando} onClick={guardar}>{saving ? "Guardando…" : nuevo ? "Crear producto" : "Guardar"}</Btn></>}>
       {error && <div className="q-err" style={{ marginTop: 16 }}>{error}</div>}
       {cargando ? <div className="q-spinw"><span className="q-spin" /></div> : (<>
+        {/* Estado y dónde se ve: arriba de todo (dueño, dic 2026: «lo usan mucho, no puede estar tan abajo»). */}
+        <div className="q-sec q-vis">
+          <h4>Estado</h4>
+          <div className="q-estg" role="radiogroup" aria-label="Estado">
+            {(Object.keys(EST) as Estado[]).map((k) => (
+              <button key={k} type="button" role="radio" aria-checked={est === k} className={est === k ? "on" : ""} onClick={() => setEst(k)}>
+                <i style={{ background: EST[k][1] }} />{EST[k][0]}
+              </button>
+            ))}
+          </div>
+          {est === "oculto"
+            ? <div className="q-ocav"><EyeOff /><span><b>Este producto está oculto</b>No se ve en ningún canal.</span><button type="button" onClick={() => setEst("disponible")}>Mostrar</button></div>
+            : <small className="q-hint q-esth">{EST[est][2]}</small>}
+          <h4 className="q-vis2">Dónde se ve</h4>
+          <div className={`q-g2${est === "oculto" ? " q-vispau" : ""}`}>{data.canalesActivos.map((c) => <span key={c} className={soloApp && c !== "app" ? "q-swoff" : ""} title={soloApp && c !== "app" ? "Es «Solo en la app». Quítalo para mostrarlo aquí." : undefined}><Switch on={vis[c]} onChange={(v) => { if (!(soloApp && c !== "app")) setVis({ ...vis, [c]: v }); }} label={CL_LARGO[c]} /></span>)}</div>
+          {est === "oculto" && <small className="q-hint q-esth">Se verá en los canales encendidos cuando lo pongas Disponible.</small>}
+          {tieneApp && <div className="q-solo">
+            <Switch on={soloApp} onChange={cambiarSoloApp} label="Solo en la app" />
+            <small className="q-hint">{soloApp ? (vis.app ? "Solo aparece y se puede pedir desde la app. No sale en el menú digital, la tienda web, WhatsApp, el POS ni Uber." : "Es «Solo en la app» pero está oculto en la app: hoy no sale en ningún lado.") : "Exclusivo de la app: no sale en ningún otro canal. Sirve para premiar a quien descarga tu app."}</small>
+          </div>}
+        </div>
         <div className="q-sec">
           <div className="q-fot">
             {f.photos[0] ? <img src={f.photos[0]} alt="" /> : <span className="q-ft0">Sin foto</span>}
@@ -443,13 +482,6 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
             {tieneUber && <Field label="Precio en Uber Eats" opt><input inputMode="numeric" value={f.uberEatsPrice} onChange={(e) => setF({ ...f, uberEatsPrice: e.target.value })} placeholder={f.price ? `Usa ${fmt(Number(f.price) || 0)}` : "$"} /></Field>}
           </div>
           {tieneApp && <small className="q-hint">Precio en la app: si lo dejas vacío usa el de la tienda. Si lo pones, en la app manda sobre ofertas y happy hours y el producto sale en «Exclusivo de la APP».</small>}
-        </div>
-        <div className="q-sec"><h4>Dónde se ve</h4>
-          <div className="q-g2">{data.canalesActivos.map((c) => <span key={c} className={soloApp && c !== "app" ? "q-swoff" : ""} title={soloApp && c !== "app" ? "Es «Solo en la app». Quítalo para mostrarlo aquí." : undefined}><Switch on={vis[c]} onChange={(v) => { if (!(soloApp && c !== "app")) setVis({ ...vis, [c]: v }); }} label={CL_LARGO[c]} /></span>)}</div>
-          {tieneApp && <div className="q-solo">
-            <Switch on={soloApp} onChange={cambiarSoloApp} label="Solo en la app" />
-            <small className="q-hint">{soloApp ? (vis.app ? "Solo aparece y se puede pedir desde la app. No sale en el menú digital, la tienda web, WhatsApp, el POS ni Uber." : "Es «Solo en la app» pero está oculto en la app: hoy no sale en ningún lado.") : "Exclusivo de la app: no sale en ningún otro canal. Sirve para premiar a quien descarga tu app."}</small>
-          </div>}
         </div>
         <div className="q-sec"><h4>Características</h4>
           <div className="q-tgs">
@@ -551,6 +583,19 @@ function Styles() {
     .q-fot{display:flex;gap:14px;align-items:flex-start}.q-fot img,.q-fot .q-ft0{width:84px;height:84px;border-radius:12px;object-fit:cover;background:#F3F1EC;flex:none;font-size:12px}
     .q-fot>div{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
     .q-chk{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}.q-chk input{accent-color:#FEAC01;width:16px;height:16px}
+    .q-estg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+    .q .q-estg button{font:inherit;font-size:13.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 8px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink2);cursor:pointer;white-space:nowrap}
+    .q-estg button i{width:8px;height:8px;border-radius:50%;flex:none}
+    .q .q-estg button.on{border-color:#FEAC01;background:#FFF8E6;color:#292524;box-shadow:0 0 0 1px #FEAC01 inset}
+    .q-esth{display:block;margin-top:8px}
+    .q-ocav{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:12px;background:#F5F4F1;border:1px solid var(--line);font-size:13px;color:var(--ink2)}
+    .q-ocav>svg{width:18px;height:18px;color:var(--mute);flex:none}.q-ocav span{flex:1;min-width:0}.q-ocav b{display:block;color:#292524}
+    .q .q-ocav button{font:inherit;font-weight:700;font-size:13px;background:#FEAC01;color:#fff;border:0;border-radius:10px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+    .q-vis h4.q-vis2{margin-top:18px}
+    .q .q-vispau .q-swb.on{background:#C9C5BF!important}
+    .q-cdim .q-ft,.q-cdim img{opacity:.4;filter:grayscale(1)}.q-cdim .q-c1 b,.q-cdim .q-c1 .q-pr,.q-cdim .q-c1 .q-pr b{color:var(--mute)}
+    .q-c2o{display:inline-flex;align-items:center;gap:4px;background:#F1EFEC;color:var(--ink2);font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}.q-c2o svg{width:12px;height:12px}
+    @media (max-width:560px){.q-estg{grid-template-columns:repeat(2,minmax(0,1fr))}}
     .q-swoff{opacity:.45}.q-swoff .q-swb{cursor:not-allowed}.q-solo{margin-top:12px}.q-solo .q-hint{display:block;margin-top:6px}
 
     .q-sug{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
