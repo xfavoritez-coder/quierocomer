@@ -1361,7 +1361,11 @@ function ModifiersOverlay({ product, groups, onAdd, onClose }: {
     return { group_id: g.id, group_name: g.name, value_id: vid, value: val.name, price_delta: val.price_delta, toteat_modifier_code: val.toteat_modifier_code ?? null }
   }))
   const unitPrice = product.price + optionsFlat.reduce((s, o) => s + o.price_delta, 0)
-  const canAdd = groups.every(g => (selected[g.id]?.length ?? 0) >= Math.max(1, g.min_select))
+  // Un grupo OPCIONAL (is_required=false, min 0) se satisface con 0 selecciones.
+  // Solo los requeridos exigen al menos 1 (o su min_select si es mayor). Antes se
+  // usaba Math.max(1, min_select) para TODOS, lo que obligaba a elegir también en
+  // los opcionales (ej. "Agrega una bebida" min 0) — la web sí lo hacía bien.
+  const canAdd = groups.every(g => (selected[g.id]?.length ?? 0) >= (g.is_required ? Math.max(1, g.min_select) : g.min_select))
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
