@@ -122,10 +122,18 @@ export async function PATCH(req: NextRequest) {
   // igual en todas las pantallas.
   void import("@/lib/ecommerce/syncPosFromOnline").then((m) => m.syncPosOrderFromOnline(order.id, effectiveStatus)).catch(() => {});
 
-  // Correo al cliente: solo al aceptar el pedido (con link de seguimiento en vivo).
-  // IN_DELIVERY y READY ya no disparan correo — el cliente lo ve en el tracking.
+  // Correo al cliente al aceptar el pedido (con link de seguimiento en vivo).
   if (effectiveStatus === "ACCEPTED" && order.customerEmail) {
     void sendOrderStatusEmail(order.id, effectiveStatus);
+  }
+
+  // Retiro: avisar cuando el pedido está LISTO. Delivery: avisar cuando sale
+  // EN REPARTO. (Cada tipo recibe solo el aviso que le corresponde.)
+  if (order.customerEmail && effectiveStatus === "READY" && order.orderType === "PICKUP") {
+    void sendOrderStatusEmail(order.id, "READY");
+  }
+  if (order.customerEmail && effectiveStatus === "IN_DELIVERY" && order.orderType === "DELIVERY") {
+    void sendOrderStatusEmail(order.id, "IN_DELIVERY");
   }
 
   // Anulación manual: avisar al cliente por correo (con el motivo, si lo hay).

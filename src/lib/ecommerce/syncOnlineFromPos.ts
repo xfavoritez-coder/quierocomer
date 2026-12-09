@@ -37,7 +37,7 @@ export async function syncOnlineOrderFromPos(
     const status = posOrder.posStatus === "canceled" ? "CANCELLED" : STAGE_TO_STATUS[posOrder.opsStage];
     if (!status) return;
 
-    const current = await prisma.onlineOrder.findUnique({ where: { id: onlineId }, select: { status: true, statusHistory: true } });
+    const current = await prisma.onlineOrder.findUnique({ where: { id: onlineId }, select: { status: true, statusHistory: true, orderType: true } });
     if (!current || current.status === status) return; // sin cambios
 
     const history = Array.isArray(current.statusHistory) ? (current.statusHistory as any[]) : [];
@@ -59,6 +59,13 @@ export async function syncOnlineOrderFromPos(
     if (status === "CANCELLED" && opts?.emailOnCancel) {
       const oid = onlineId;
       void import("@/lib/ecommerce/orderEmails").then((m) => m.sendOrderCancelledEmail(oid)).catch(() => {});
+    }
+    // Retiro LISTO / Delivery EN REPARTO: correo al cliente. Se dispara aquí
+    // gestione quien gestione el pedido (board POS, KDS, repartidor o courier),
+    // y como el panel escribe su espejo con prisma directo no hay doble envío.
+    if ((status === "READY" && current.orderType === "PICKUP") || (status === "IN_DELIVERY" && current.orderType === "DELIVERY")) {
+      const oid = onlineId;
+      void import("@/lib/ecommerce/orderEmails").then((m) => m.sendOrderStatusEmail(oid, status as "READY" | "IN_DELIVERY")).catch(() => {});
     }
   } catch { /* best-effort */ }
 }
