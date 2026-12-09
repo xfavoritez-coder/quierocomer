@@ -22,6 +22,8 @@ async function menu(ids: string[], start: Date, end: Date) {
     prisma.waiterCall.count({ where: { restaurantId, calledAt: { gte: start, lte: end } } }),
     prisma.statEvent.findMany({ where: { restaurantId, eventType: "SEARCH_PERFORMED", createdAt: { gte: start, lte: end }, resultsCount: 0, query: { not: null } }, select: { query: true, metadata: true }, take: 5000 }),
   ]);
+  // Reseñas de la carta del período (nota de la tarjeta en Reportes › Resumen). Si falla, sin nota.
+  const res = await prisma.privateReview.aggregate({ where: { restaurantId, createdAt: { gte: start, lte: end }, rating: { gte: 1, lte: 5 } }, _avg: { rating: true }, _count: { _all: true } }).catch(() => null);
   const porPlato = new Map<string, number>();
   let miraron = 0;
   for (const s of sesiones) {
@@ -41,6 +43,7 @@ async function menu(ids: string[], start: Date, end: Date) {
   }
   return {
     visitas, miraron, conCuenta, llamadas, vistas: vistas.slice(0, 200),
+    resenas: res && res._count._all ? { promedio: res._avg.rating || 0, n: res._count._all } : null,
     sinResultado: [...q.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([query, n]) => ({ query, n })),
   };
 }

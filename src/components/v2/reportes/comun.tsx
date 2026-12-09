@@ -28,7 +28,7 @@ export type Reporte = { desde: string; hasta: string; canalesConVenta: Canal[]; 
   compararAhora?: { ventas: number; pedidos: number; corte: string } | null;
   /** Solo con varias sucursales (?ids=): lo de cada una en el período y en la comparación. */
   sucursales?: { id: string; ventas: number; pedidos: number; comparar: { ventas: number; pedidos: number } | null }[] | null };
-export type MenuRep = { visitas: number; miraron: number; conCuenta: number; llamadas: number; vistas: { name: string; vistas: number }[]; sinResultado: { query: string; n: number }[] };
+export type MenuRep = { visitas: number; miraron: number; conCuenta: number; llamadas: number; vistas: { name: string; vistas: number }[]; sinResultado: { query: string; n: number }[]; resenas?: { promedio: number; n: number } | null };
 export type MesaFila = { label: string; cuentas: number; venta: number; comensales: number; propinas: number; duracion: number | null };
 export type TiendaRep = {
   embudo: { paso: string; n: number }[]; abandonos: number; abandonosEnPago?: number; montoAbandonado: number;
