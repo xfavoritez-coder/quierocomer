@@ -93,27 +93,55 @@ function sqlBorrarLocal(rid: string): string[] {
   ];
 }
 
+/** Lo mínimo que se usa de la transacción (el cliente de Prisma del proyecto tiene extensiones). */
+type Tx = {
+  restaurant: { findMany: (a: { where: { ownerId: string }; select: { id: true } }) => Promise<{ id: string }[]> };
+  $executeRawUnsafe: (sql: string) => Promise<number>;
+  $queryRawUnsafe: <T = unknown>(sql: string, ...values: unknown[]) => Promise<T>;
+};
+
+/** Tablas que referencia una sentencia (FROM "X" / JOIN "X"), incluidas las de subconsultas. */
+function tablasDe(sql: string): string[] {
+  return [...sql.matchAll(/\b(?:FROM|JOIN)\s+"([^"]+)"/gi)].map((m) => m[1]);
+}
+
+/**
+ * Ejecuta los DELETE saltando los que tocan tablas que no existen en esta BD
+ * (prod puede no tener todas las tablas del schema, p. ej. las de Loyalty).
+ * Se revisa ANTES con to_regclass: dentro de una transacción de Postgres un
+ * error 42P01 aborta toda la transacción, así que no sirve capturarlo después.
+ * Cualquier otro error se propaga y la transacción hace rollback completo.
+ */
+async function ejecutarBorrado(tx: Pick<Tx, "$executeRawUnsafe" | "$queryRawUnsafe">, sqls: string[]) {
+  const todas = [...new Set(sqls.flatMap(tablasDe))];
+  const faltan = await tx.$queryRawUnsafe<{ name: string }[]>(
+    `SELECT name FROM unnest($1::text[]) AS name WHERE to_regclass(quote_ident(name)) IS NULL`,
+    todas,
+  );
+  const inexistentes = new Set(faltan.map((r) => r.name));
+  if (inexistentes.size) console.warn("[borrar] tablas inexistentes, se saltan:", [...inexistentes].join(", "));
+  for (const sql of sqls) {
+    if (tablasDe(sql).some((t) => inexistentes.has(t))) continue;
+    await tx.$executeRawUnsafe(sql);
+  }
+}
+
 /**
  * Borra por completo una cuenta: sus locales con todos sus datos y el dueño.
  * Se llama dentro de una transacción con `SET LOCAL session_replication_role = replica`
  * (sin revisar FK), igual que siempre lo hizo /api/admin/lead/[id]/nuke.
  */
-/** Lo mínimo que se usa de la transacción (el cliente de Prisma del proyecto tiene extensiones). */
-type Tx = {
-  restaurant: { findMany: (a: { where: { ownerId: string }; select: { id: true } }) => Promise<{ id: string }[]> };
-  $executeRawUnsafe: (sql: string) => Promise<number>;
-};
-
 export async function borrarCuentaTx(tx: Tx, oid: string) {
   const restaurants = await tx.restaurant.findMany({ where: { ownerId: oid }, select: { id: true } });
-  for (const r of restaurants) {
-    for (const sql of sqlBorrarLocal(r.id)) await tx.$executeRawUnsafe(sql);
-  }
-  await tx.$executeRawUnsafe(`DELETE FROM "PanelShortLink" WHERE "ownerId" = '${oid}'`);
-  await tx.$executeRawUnsafe(`DELETE FROM "RestaurantOwner" WHERE "id" = '${oid}'`);
+  const sqls = restaurants.flatMap((r) => sqlBorrarLocal(r.id));
+  sqls.push(
+    `DELETE FROM "PanelShortLink" WHERE "ownerId" = '${oid}'`,
+    `DELETE FROM "RestaurantOwner" WHERE "id" = '${oid}'`,
+  );
+  await ejecutarBorrado(tx, sqls);
 }
 
 /** Borra un solo local (sin tocar la cuenta del dueño ni los demás locales). */
 export async function borrarLocalTx(tx: Prisma.TransactionClient, rid: string) {
-  for (const sql of sqlBorrarLocal(rid)) await tx.$executeRawUnsafe(sql);
+  await ejecutarBorrado(tx as unknown as Tx, sqlBorrarLocal(rid));
 }
