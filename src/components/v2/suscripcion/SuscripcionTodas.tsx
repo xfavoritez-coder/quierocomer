@@ -133,9 +133,10 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
               </div>
               {elegidas.length > 0 && <div className="st-hx-r">
                 {ahorro > 0 && <span className="st-hx-bd"><Gift />Descuento multisucursal <em>−{pct}%</em></span>}
-                <div className="st-hx-tot">{ahorro > 0 && <s>{fmt(subtotal)}</s>}<b>{fmt(total)}</b></div>
+                {/* Netos (dueño, dic 2026): el IVA se suma solo en el modal de pago. */}
+                <div className="st-hx-tot">{ahorro > 0 && <s>{fmt(neto(subtotal))}</s>}<b>{fmt(neto(total))}</b><small className="st-hx-iva">+ IVA</small></div>
                 <Btn kind="pri" className="st-btn st-hx-btn" onClick={() => setConfirmar(true)}>Pagar {elegidas.length === 1 ? "1 sucursal" : `${elegidas.length} sucursales`} →</Btn>
-                <small className="st-seg"><Lock />IVA incluido · Webpay</small>
+                <small className="st-seg"><Lock />Neto · el IVA se suma al pagar · Webpay</small>
               </div>}
             </div>
             {varias && <div className="st-hx-tr" aria-label="Descuento multisucursal">
@@ -173,7 +174,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
         </Box>
         {conCambios > 0 && elegidas.length > 0 && <div className="st-cart">
           <span className="st-ci" aria-hidden><ShoppingCart /><i>{conCambios}</i></span>
-          <span className="st-ct"><b>{fmt(total)}<span> con IVA</span></b><button type="button" className="q-lnkb" onClick={() => setConfirmar(true)}>{conCambios === 1 ? "Ver 1 sucursal" : `Ver ${conCambios} sucursales`}</button></span>
+          <span className="st-ct"><b>{fmt(neto(total))}<span> + IVA</span></b><button type="button" className="q-lnkb" onClick={() => setConfirmar(true)}>{conCambios === 1 ? "Ver 1 sucursal" : `Ver ${conCambios} sucursales`}</button></span>
           <Btn kind="pri" className="st-btn" onClick={() => setConfirmar(true)}>Revisar y pagar</Btn>
         </div>}
       </>)}
@@ -414,7 +415,7 @@ function Estilos() {
     .st-hx-r{display:flex;flex-direction:column;align-items:flex-end;gap:8px}.st-hx-btn{padding:13px 22px!important;font-size:15px!important;border-radius:14px!important}
     .st-hx-bd{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #F5D27A;color:#B45309;font-size:12.5px;font-weight:700;padding:5px 11px 5px 9px;border-radius:99px;box-shadow:0 1px 2px rgba(180,83,9,.08)}.st-hx-bd svg{width:15px;height:15px}
     .st-hx-bd em{font-style:normal;background:#FEAC01;color:#fff;border-radius:99px;padding:1px 7px;font-size:11.5px}
-    .st-hx-r .st-hx-tot{margin:0}
+    .st-hx-r .st-hx-tot{margin:0}.st-hx-iva{font-size:15px;font-weight:700;color:#78716C}
     .st-hx-tr{margin-top:20px;background:#fff;border:1px solid #F3E3B8;border-radius:16px;padding:14px 16px}
     .st-hx-trh{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#57534E;margin-bottom:14px}.st-hx-trh b{color:#292524;white-space:nowrap}
     .st-hx-tc{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
