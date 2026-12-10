@@ -210,6 +210,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [delErr, setDelErr] = useState("");
   const [uploading, setUploading] = useState(false);
   const [movs, setMovs] = useState<Mov[] | null>(null);
   const [lotes, setLotes] = useState<Lote[]>(it?.lotes ?? []);
@@ -281,12 +282,12 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
 
   async function eliminarDefinitivo() {
     if (!it || !confirm(`¿Eliminar «${it.nombre}» DEFINITIVAMENTE del inventario? Se borra el producto por completo y no se puede deshacer.`)) return;
-    setDeleting(true); setErr("");
+    setDeleting(true); setDelErr("");
     const r = await fetch(`/api/panel/bodega/insumos/${it.id}?restaurantId=${restaurantId}&hard=1`, { method: "DELETE" });
     const x = await r.json().catch(() => ({}));
     setDeleting(false);
     if (!r.ok) {
-      setErr(x.error === "tiene-historial" ? (x.mensaje || "No se puede borrar definitivamente: el insumo tiene historial. Usa «Eliminar» para ocultarlo.") : (x.error || "No se pudo eliminar."));
+      setDelErr(x.error === "tiene-historial" ? (x.mensaje || "No se puede borrar definitivamente: el insumo tiene historial. Usa «Eliminar» para ocultarlo.") : (x.error || "No se pudo eliminar."));
       return;
     }
     onGone("Insumo eliminado definitivamente");
@@ -376,6 +377,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
       {!nuevo && (
         <div className="q-danger">
           <button type="button" className="q-btn q-del2" disabled={deleting} onClick={eliminarDefinitivo}>{deleting ? "Eliminando…" : "Eliminar definitivamente"}</button>
+          {delErr && <div className="q-err" style={{ margin: 0 }}>{delErr}</div>}
           <span className="q-note" style={{ margin: 0 }}>Borra el producto y todo su registro del inventario. Solo funciona si nunca se usó (sin movimientos, compras ni recetas). No se puede deshacer. Para ocultar un producto con historial, usa «Eliminar».</span>
         </div>
       )}
