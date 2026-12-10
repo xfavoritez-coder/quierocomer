@@ -132,13 +132,19 @@ function pedirExp(origen: string) {
   return pidiendoExp;
 }
 
-function portada(req: NextRequest, event?: NextFetchEvent) {
+async function portada(req: NextRequest, event?: NextFetchEvent) {
   const ver = req.nextUrl.searchParams.get("lp");
   if (ver === "a") return NextResponse.next();
   if (ver === "b" || ver === "c" || ver === "d") { const u = req.nextUrl.clone(); u.pathname = `/lp/${ver}`; u.searchParams.delete("lp"); return NextResponse.rewrite(u); }
   if (req.method !== "GET" || BOT.test(req.headers.get("user-agent") || "")) return NextResponse.next();
   const p = pedirExp(req.nextUrl.origin);
-  if (p) event?.waitUntil(p);
+  if (p) {
+    event?.waitUntil(p);
+    // Servidor recién encendido (sin datos aún): se espera la respuesta un momento (viene del caché de Vercel,
+    // tarda milisegundos). Antes se mostraba la portada de siempre sin sortear ni contar la visita, y con poco
+    // tráfico eso le pasaba a casi todos.
+    if (!exp) await Promise.race([p, new Promise((r) => setTimeout(r, 800))]);
+  }
   const e = exp?.v;
   if (!e?.activo) return NextResponse.next();
   const peso = (v: string) => Number(e.pesos[v]) || 0;
