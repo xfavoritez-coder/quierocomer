@@ -18,6 +18,7 @@ import { PosPestanas, Revelar } from "@/components/sitio/Interactivos";
 import { Cierre } from "@/components/sitio/Pie";
 import { FAQ, WHATSAPP_URL } from "@/components/sitio/datos";
 import ExpContador from "@/components/sitio/ExpContador";
+import ComoFunciona from "@/components/sitio/lp/ComoFunciona";
 import { BarraPrueba, Check, Equis, Flecha, Logos } from "@/components/sitio/lp/Comun";
 import "@/components/sitio/lp/lp.css";
 
@@ -66,7 +67,7 @@ export default function VarianteC() {
             <p className="lead">Carta, caja, tienda online y clientes en un solo sistema, para que dejes de apagar incendios y vuelvas a disfrutar tu restaurante.</p>
             <div className="lpc-ctas">
               <a className="btn lg" href="#prueba-gratis" data-trial>Prueba 7 días gratis</a>
-              <a className="btn lg gh" href="#plan">Cómo funciona</a>
+              <a className="btn lg gh" href="#como">Cómo funciona</a>
             </div>
             <ul className="lpc-fine"><li><Check />Sin tarjeta</li><li><Check />Todo activado</li><li><Check />Sin permanencia</li></ul>
           </div>
@@ -121,6 +122,16 @@ export default function VarianteC() {
               <li><b>Hecho en Chile</b><span>Soporte por WhatsApp, en tu idioma</span></li>
             </ul>
           </div>
+        </div>
+      </section>
+
+      {/* Cómo funciona: por dónde llega el pedido → tu restaurante → todo se mueve solo */}
+      <section className="sec lpc-como" id="como" aria-labelledby="co-t">
+        <div className="w c">
+          <div className="k">Cómo funciona</div>
+          <h2 id="co-t" className="h2 mx" style={{ maxWidth: 820, marginTop: 10 }}>Todos tus pedidos, <em className="lcf-em">en un solo lugar.</em></h2>
+          <p className="lcf-sub">Desde la mesa, tu tienda o las apps: cada pedido entra a tu restaurante y todo se mueve solo. Toca un canal y míralo.</p>
+          <ComoFunciona />
         </div>
       </section>
 
