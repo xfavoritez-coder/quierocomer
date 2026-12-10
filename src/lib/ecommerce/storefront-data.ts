@@ -6,6 +6,7 @@
 import { gruposRepetibles } from "@/lib/modificadores/repetibles";
 import { unstable_cache } from "next/cache";
 import { datosTransferenciaDe, type DatosTransferencia } from "@/lib/ecommerce/transferencia";
+import { anunciosDe, type Anuncio } from "@/lib/ecommerce/anuncios";
 import { prisma } from "@/lib/prisma";
 import { filasApp, ocultosEnCanal, preciosEnCanal, visibleEnApp } from "@/lib/carta/canales";
 import { parseDeliveryZones, parseDeliveryConfig, type DeliveryZone, type DeliveryConfig } from "@/lib/ecommerce/delivery";
@@ -67,6 +68,8 @@ export interface StoreTenant {
   paymentMethods: string[];
   /** Datos bancarios para pagar por transferencia (null = no configurados). */
   transferencia: DatosTransferencia | null;
+  /** Anuncios activos para la cinta de arriba (la tienda filtra por día/hora en el navegador). */
+  anuncios: Anuncio[];
   deliveryZones: DeliveryZone[]; // solo zonas activas (modo "zones")
   deliveryConfig: DeliveryConfig; // modo "distance" (polígono + km)
   googleMapsKey: string | null; // key de navegador para autocompletar direcciones
@@ -225,6 +228,7 @@ export async function loadEcommerceTenant(slug: string, opts?: { previa?: boolea
     waitTime: r.orderingWaitTime, waitTimePickup: store.waitTimePickup, waitTimeDelivery: store.waitTimeDelivery, minAmount: r.orderingMinAmount ?? null, minOrderPickup: store.minOrderPickup, minOrderDelivery: store.minOrderDelivery,
     paymentMethods: store.paymentMethods,
     transferencia: datosTransferenciaDe(r.ecommerceStoreConfig),
+    anuncios: anunciosDe(r.ecommerceStoreConfig),
     deliveryZones: parseDeliveryZones(r.ecommerceDeliveryZones).filter((z) => z.active),
     deliveryConfig: parseDeliveryConfig(r.ecommerceDeliveryConfig),
     googleMapsKey: parseEcommerceConfig(r.ecommerceConfig).googleMaps?.apiKey || null,
@@ -500,6 +504,7 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
       minOrderDelivery: store.minOrderDelivery,
       paymentMethods: store.paymentMethods,
       transferencia: datosTransferenciaDe(restaurant.ecommerceStoreConfig),
+      anuncios: anunciosDe(restaurant.ecommerceStoreConfig),
       deliveryZones: parseDeliveryZones(restaurant.ecommerceDeliveryZones).filter((z) => z.active),
       deliveryConfig: parseDeliveryConfig(restaurant.ecommerceDeliveryConfig),
       googleMapsKey: parseEcommerceConfig(restaurant.ecommerceConfig).googleMaps?.apiKey || null,
