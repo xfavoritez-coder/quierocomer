@@ -13,6 +13,9 @@ type Insumo = { id: string; nombre: string; categoria: string; familia: string |
 type ConteoLite = { id: string; fecha: string; tipo: string; contadoPor: string | null; diferencia: number | null; _count: { lineas: number }; conDiferencia: number };
 type ConteoDet = { id: string; fecha: string; tipo: string; contadoPor: string | null; diferencia: number | null; fotoUrl: string | null; lineas: { cantidad: number; stockSistema: number | null; valorizado: number | null; unidad: string; insumo: { id: string; nombre: string } }[] };
 
+type FilaTR = { insumoId: string; nombre: string; unidad: string; inicio: number; compras: number; final: number; real: number; mermas: number; teorico: number; dif: number; valor: number; sinPrecio: boolean };
+type TR = { desde: string; dias: number; filas: FilaTR[]; total: { real: number; teorico: number; mermas: number; dif: number }; sinVentas: boolean };
+
 const TIPO: Record<string, string> = { SEMANAL: "Semanal", APERTURA: "Apertura", CIERRE_MES: "Cierre de mes" };
 const u = (x: string) => UNIDAD_LABEL[x] || x.toLowerCase();
 const precio = (i: Insumo) => i.precioConIva ?? (i.ultimoPrecio != null ? i.ultimoPrecio * 1.19 : 0);
@@ -43,6 +46,7 @@ export default function ConteoV2() {
   const [hist, setHist] = useState<ConteoLite[] | null>(null);
   const [cfg, setCfg] = useState<{ conteoCiego: boolean; recordatorioConteo: string | null } | null>(null);
   const [det, setDet] = useState<ConteoDet | null>(null);
+  const [tr, setTr] = useState<TR | null | undefined>(undefined);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [tipo, setTipo] = useState<"SEMANAL" | "APERTURA" | "CIERRE_MES">("SEMANAL");
   const [saving, setSaving] = useState(false);
@@ -62,6 +66,8 @@ export default function ConteoV2() {
   useEffect(() => {
     if (!detId || !restaurantId) { setDet(null); return; }
     fetch(`/api/panel/bodega/conteo?restaurantId=${restaurantId}&id=${detId}`).then((r) => r.json()).then((d) => setDet(d.conteo || null)).catch(() => setDet(null));
+    setTr(undefined);
+    fetch(`/api/panel/bodega/conteo?restaurantId=${restaurantId}&id=${detId}&teorico=1`).then((r) => r.json()).then((d) => setTr(d.teoricoReal || null)).catch(() => setTr(null));
   }, [detId, restaurantId]);
 
   const num = (s?: string) => { if (s == null || s.trim() === "") return null; const n = Number(s.replace(",", ".")); return Number.isFinite(n) && n >= 0 ? n : null; };
@@ -180,9 +186,37 @@ export default function ConteoV2() {
             ))}
             <p className="q-note">Los otros {det.lineas.filter((l) => !l.valorizado).length} insumos estaban igual.</p>
           </div>
+          <TeoricoReal tr={tr} />
         </>)}
       </Panel>
       <Toast text={toast} />
+    </div>
+  );
+}
+
+// Teórico vs real: lo que salió de verdad de la bodega desde el conteo anterior contra lo que explican ventas y mermas.
+function TeoricoReal({ tr }: { tr: TR | null | undefined }) {
+  const [todos, setTodos] = useState(false);
+  if (tr === undefined) return <div className="q-sec"><h4>Teórico vs real</h4><Girando /></div>;
+  if (!tr) return <div className="q-sec"><h4>Teórico vs real</h4><p className="q-note">Se calcula desde tu segundo conteo, con los insumos que contaste las dos veces: compara lo que usaste de verdad con lo que debió usarse según tus ventas y recetas.</p></div>;
+  const faltan = tr.filas.filter((f) => f.dif > 1e-6);
+  const lista = todos ? tr.filas : faltan.slice(0, 8);
+  return (
+    <div className="q-sec"><h4>Teórico vs real</h4>
+      <p className="q-note" style={{ marginTop: 0 }}>Desde el conteo del {new Date(tr.desde).toLocaleDateString("es-CL", { day: "numeric", month: "long" })} ({tr.dias} {tr.dias === 1 ? "día" : "días"}). Uso real = lo que tenías + lo que compraste − lo que contaste ahora.</p>
+      <Stats items={[
+        { label: "Usaste de verdad", value: fmt(tr.total.real) },
+        { label: "Según ventas", value: fmt(tr.total.teorico) },
+        { label: "Mermas anotadas", value: fmt(tr.total.mermas) },
+        { label: "Sin explicar", value: tr.total.dif > 0 ? fmt(tr.total.dif) : fmt(0), tone: tr.total.dif > 0 ? "dn" : undefined },
+      ]} />
+      {tr.sinVentas && <p className="q-note">No hubo ventas con receta en este período: el teórico queda en cero.</p>}
+      {lista.map((f) => (
+        <div key={f.insumoId} className="q-cpl"><span><b>{f.nombre}</b><small>Usaste {qty(f.real)} {u(f.unidad)} · según ventas {qty(f.teorico)}{f.mermas ? ` · mermas ${qty(f.mermas)}` : ""} {u(f.unidad)}</small></span>
+          <b className={f.dif > 1e-6 ? "q-dn" : ""}>{f.dif > 1e-6 ? `+${qty(f.dif)} ${u(f.unidad)}` : "Calza"}{f.dif > 1e-6 && f.valor > 0 ? <small style={{ display: "block", textAlign: "right", fontWeight: 600 }}>{fmt(f.valor)}</small> : null}</b></div>
+      ))}
+      {!faltan.length && !todos && <p className="q-note">Nada sin explicar: lo que usaste calza con tus ventas y mermas.</p>}
+      {tr.filas.length > lista.length || todos ? <button type="button" className="q-link" style={{ marginTop: 8, background: "none", border: 0, padding: 0, cursor: "pointer" }} onClick={() => setTodos(!todos)}>{todos ? "Ver solo lo que falta" : `Ver los ${tr.filas.length} insumos`}</button> : null}
     </div>
   );
 }

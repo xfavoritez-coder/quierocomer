@@ -4,6 +4,7 @@ import { prisma, runInTx } from "@/lib/prisma";
 import { ensureOwnBodega } from "@/lib/bodega/provision";
 import { aplicarEfecto } from "@/lib/bodega/movimientos";
 import { quienEs } from "@/lib/bodega/quien";
+import { teoricoVsReal } from "@/lib/bodega/teoricoReal";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -130,6 +131,10 @@ export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id");
   if (!restaurantId) return NextResponse.json({ error: "Falta restaurantId" }, { status: 400 });
   if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  // Teórico vs real contra el conteo anterior (se pide aparte, al abrir el detalle, para no frenar la lista).
+  if (id && req.nextUrl.searchParams.get("teorico") === "1") {
+    return NextResponse.json({ teoricoReal: await teoricoVsReal(restaurantId, id) });
+  }
   if (id) {
     const c = await prisma.conteo.findFirst({
       where: { id, restaurantId },
