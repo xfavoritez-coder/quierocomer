@@ -70,6 +70,7 @@ export function payInfo(o: Order): { label: string; tone: "ok" | "warn" | "dn" |
   if (o.paymentStatus === "paid") return { label: "Pagado", tone: "ok" };
   if (o.paymentStatus === "failed") return { label: "Pago fallido", tone: "dn" };
   if (isOnline(o)) return { label: "Pago pendiente", tone: "warn" };
+  if (o.paymentMethod === "transferencia") return { label: "Por confirmar", tone: "warn" };
   return { label: "Por pagar", tone: "warn" };
 }
 const PAYFAIL_CAT: Record<string, string> = {

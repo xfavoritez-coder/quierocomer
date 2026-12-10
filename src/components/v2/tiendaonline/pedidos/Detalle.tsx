@@ -126,7 +126,19 @@ export default function Detalle({ order, onClose, onStatusChange, onForceStatus,
   const items = Array.isArray(order.items) ? order.items : [];
   const actions = NEXT_ACTIONS[order.status] ?? [];
   const main = primaryAction(order);
-  const pay = payInfo(order);
+  // Transferencia: el local confirma a mano cuando le llega el comprobante.
+  const [transfPagada, setTransfPagada] = useState(false);
+  const [transfBusy, setTransfBusy] = useState(false);
+  const pay = payInfo(transfPagada ? { ...order, paymentStatus: "paid" } : order);
+  const porConfirmarTransf = !transfPagada && order.paymentMethod === "transferencia" && !order.paymentGateway && order.paymentStatus !== "paid" && order.paymentStatus !== "refunded" && order.paymentStatus !== "partial_refund" && order.status !== "CANCELLED";
+  const confirmarTransf = async () => {
+    setTransfBusy(true);
+    try {
+      const r = await fetch("/api/panel/ecommerce/pago-recibido", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: order.restaurantId, orderId: order.id }) });
+      if (r.ok) setTransfPagada(true);
+    } catch {}
+    setTransfBusy(false);
+  };
   const pf = payFailInfo(order);
   const subtotal = items.reduce((s, it) => s + (it.unitTotal ?? it.unit_price ?? 0) * it.quantity, 0);
   const canRequestCourier = uberEnabled && order.orderType === "DELIVERY" && order.status === "PREPARING" && !order.uberDeliveryId;
@@ -200,6 +212,7 @@ export default function Detalle({ order, onClose, onStatusChange, onForceStatus,
             {(order.discount ?? 0) > 0 && <div style={{ color: "var(--amber-ink)" }}><span>Descuento{order.couponCode ? ` (${order.couponCode})` : ""}</span><span>−{fmt(order.discount!)}</span></div>}
             <div className="big"><span>Total</span><span>{fmt(order.total)}</span></div>
             <div><span>Pago</span><span className={`pd-tag ${pay.tone}`} style={{ fontFamily: "inherit" }}>{PAY_LABEL[order.paymentMethod] || order.paymentMethod} · {pay.label}</span></div>
+            {porConfirmarTransf && <div style={{ justifyContent: "flex-end" }}><button onClick={confirmarTransf} disabled={transfBusy} style={{ background: "#FEAC01", color: "#fff", border: 0, borderRadius: 10, padding: "8px 14px", fontWeight: 700, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap", opacity: transfBusy ? 0.6 : 1 }}>{transfBusy ? "Guardando…" : "Recibí la transferencia"}</button></div>}
             {pf && <div style={{ color: RED, fontSize: 12.5, justifyContent: "flex-end", textAlign: "right" }}><span><b>{pf.title}</b>{pf.detail ? <span style={{ color: "var(--ink3)" }}> · {pf.detail}</span> : null}</span></div>}
           </div>
           {showWebpayToken && (order.webpayToken || order.webpayBuyOrder) && (

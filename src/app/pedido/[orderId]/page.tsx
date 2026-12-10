@@ -1,4 +1,6 @@
 "use client";
+import TransferenciaCard from "@/components/ecommerce/TransferenciaCard";
+import type { DatosTransferencia } from "@/lib/ecommerce/transferencia";
 import { useEffect, useRef, useState } from "react";
 import { use } from "react";
 import dynamic from "next/dynamic";
@@ -60,6 +62,8 @@ interface OrderData {
   accentColor: string | null;
   metaPixelId?: string | null;
   trackingTexts?: TrackingTexts;
+  transferencia?: DatosTransferencia;
+  comprobanteHref?: string | null;
 }
 
 interface Theme {
@@ -634,6 +638,14 @@ export default function PedidoPage({ params }: { params: Promise<{ orderId: stri
             <p style={{ fontFamily: FONT, fontSize: 16, fontWeight: 700, color: theme.text, margin: 0 }}>
               {fmtScheduled(order.scheduledFor)}
             </p>
+          </div>
+        )}
+
+        {/* Transferencia por confirmar: datos para transferir y enviar el comprobante (dic 2026) */}
+        {order.transferencia && (
+          <div style={{ margin: "0 0 16px", textAlign: "left" }}>
+            <TransferenciaCard datos={order.transferencia} total={order.total} color={theme.accent} whatsappHref={order.comprobanteHref}
+              titulo="Paga por transferencia" nota="Transfiere el monto y envía el comprobante. El local confirma tu pago al recibirlo." />
           </div>
         )}
 

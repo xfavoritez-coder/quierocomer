@@ -8,6 +8,7 @@
 // - Pedidos WhatsApp: Restaurant.orderingPaymentMethods ("efectivo,transferencia,tarjeta") vía /api/admin/locales/[id].
 
 import { useCallback, useEffect, useState } from "react";
+import { TIPOS_CUENTA, type DatosTransferencia } from "@/lib/ecommerce/transferencia";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Field, Panel, Toast, V2Styles } from "@/components/v2/ui";
 
@@ -63,6 +64,10 @@ export default function MetodosPago() {
   const [solicitadas, setSolicitadas] = useState<Record<string, string>>({});
   const [sol, setSol] = useState<{ nota: string; telefono: string }>({ nota: "", telefono: "" });
   const [enviando, setEnviando] = useState(false);
+  // Datos bancarios para la transferencia en la tienda online (se muestran al cliente con botones para copiar).
+  const VACIO: DatosTransferencia = { titular: "", rut: "", banco: "", tipoCuenta: "Cuenta corriente", numero: "", email: "" };
+  const [banco, setBanco] = useState<DatosTransferencia>(VACIO);
+  const [bancoIni, setBancoIni] = useState<string>("");
   const avisar = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
 
   const irA = useCallback((v: string | null) => {
@@ -131,6 +136,17 @@ export default function MetodosPago() {
   }
 
   useEffect(() => {
+    if (!rid || !tiendaActiva || metodo !== "transferencia") return;
+    let vivo = true;
+    fetch(`/api/panel/ecommerce/transferencia?restaurantId=${rid}`).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => {
+      if (!vivo || !j?.datos) return;
+      const d = { ...j.datos, tipoCuenta: j.datos.tipoCuenta || "Cuenta corriente" } as DatosTransferencia;
+      setBanco(d); setBancoIni(JSON.stringify(d));
+    });
+    return () => { vivo = false; };
+  }, [rid, tiendaActiva, metodo]);
+
+  useEffect(() => {
     setConfirmar(false); setError(null); setSol({ nota: "", telefono: "" });
     if (!metodo || !cargado) { setBor(null); return; }
     if (metodo === "nuevo") { setBor({ id: "", nombre: "", pos: true, tienda: false, wa: false, boleta: true }); return; }
@@ -173,9 +189,16 @@ export default function MetodosPago() {
     if (cambiosT && tiendaCfg) reqs.push(fetch("/api/panel/ecommerce/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, config: { ...tiendaCfg, paymentMethods: t2 } }) }).catch(() => null));
     if (cambiosW) reqs.push(fetch(`/api/admin/locales/${rid}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderingPaymentMethods: w2.join(",") }) }).catch(() => null));
     const res = await Promise.all(reqs);
+    // Datos bancarios: después del resto, para no pisarse con el guardado de la configuración de la tienda.
+    const cambiosBanco = f.id === "transferencia" && tiendaActiva && !borrar && JSON.stringify(banco) !== bancoIni;
+    if (cambiosBanco) {
+      if ((banco.titular || banco.banco || banco.numero) && !(banco.titular.trim() && banco.banco.trim() && banco.numero.trim())) { setGuardando(false); return setError("Para mostrar tus datos completa titular, banco y número de cuenta."); }
+      res.push(await fetch("/api/panel/ecommerce/transferencia", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, datos: banco }) }).catch(() => null));
+    }
     setGuardando(false);
     if (res.some((r) => !r?.ok)) return setError("No se pudo guardar. Revisa tu conexión e intenta de nuevo.");
     setPos(p2); setTienda(t2); setWa(w2);
+    if (cambiosBanco) setBancoIni(JSON.stringify(banco));
     if (cambiosT && tiendaCfg) setTiendaCfg({ ...tiendaCfg, paymentMethods: t2 });
     avisar(borrar ? `${f.nombre} eliminado` : nuevo ? `${bor.nombre.trim()} agregado` : "Cambios guardados");
     irA(null);
@@ -188,6 +211,8 @@ export default function MetodosPago() {
       <V2Styles />
       <style>{`
 .mp2-b{max-width:760px}
+.mp2-bk{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.mp2-bk{grid-template-columns:1fr}}
 .q button.mp2-r{display:flex;width:100%;text-align:left;align-items:center;gap:14px;padding:13px 18px;border:0;border-top:1px solid #F3F1EC;background:#fff;cursor:pointer;font:inherit;color:var(--ink)}
 .q button.mp2-r:hover{background:#FAF9F7}.mp2-b .q-eb+button.mp2-r{border-top:0}
 .mp2-r>div{flex:1;min-width:0}.mp2-r b{display:block;font-weight:600;font-size:14px}.mp2-r small{display:block;color:var(--ink3);font-size:12.5px;margin-top:2px}
@@ -254,6 +279,20 @@ export default function MetodosPago() {
             <div className="mp2-c"><div><b>Punto de venta</b><small>Como opción al cobrar en la caja.</small></div>{sw(bor.pos, () => setBor({ ...bor, pos: !bor.pos }), "Punto de venta")}</div>
             {fila && puedeTienda(fila) && <div className="mp2-c"><div><b>Tienda online</b><small>{fila.tienda === "efectivo" || fila.tienda === "tarjeta" || fila.tienda === "transferencia" ? "El cliente lo elige al pedir y paga al recibir." : "El cliente paga online al pedir."}</small></div>{sw(bor.tienda, () => setBor({ ...bor, tienda: !bor.tienda }), "Tienda online")}</div>}
             {fila && puedeWa(fila) && <div className="mp2-c"><div><b>Pedidos Wsp</b><small>Aparece en el pedido que llega por WhatsApp.</small></div>{sw(bor.wa, () => setBor({ ...bor, wa: !bor.wa }), "Pedidos Wsp")}</div>}
+            {fila?.id === "transferencia" && tiendaActiva && (
+              <>
+                <div className="mp2-h">Datos para transferir</div>
+                <p style={{ margin: "0 0 12px", fontSize: 13, lineHeight: 1.5, color: "var(--ink3)" }}>Se muestran al cliente al pagar en tu tienda online, con botones para copiar, y le pedimos que te mande el comprobante por WhatsApp. Si los dejas vacíos, coordinas la transferencia como hasta ahora.</p>
+                <div className="mp2-bk">
+                  <Field label="Titular"><input type="text" maxLength={80} value={banco.titular} onChange={(e) => setBanco({ ...banco, titular: e.target.value })} /></Field>
+                  <Field label="RUT"><input type="text" maxLength={20} placeholder="12.345.678-9" value={banco.rut} onChange={(e) => setBanco({ ...banco, rut: e.target.value })} /></Field>
+                  <Field label="Banco"><input type="text" maxLength={60} placeholder="Banco de Chile" value={banco.banco} onChange={(e) => setBanco({ ...banco, banco: e.target.value })} /></Field>
+                  <Field label="Tipo de cuenta"><select value={banco.tipoCuenta} onChange={(e) => setBanco({ ...banco, tipoCuenta: e.target.value })}>{TIPOS_CUENTA.map((t) => <option key={t}>{t}</option>)}</select></Field>
+                  <Field label="N° de cuenta"><input type="text" maxLength={40} inputMode="numeric" value={banco.numero} onChange={(e) => setBanco({ ...banco, numero: e.target.value })} /></Field>
+                  <Field label="Correo" opt><input type="email" maxLength={120} value={banco.email} onChange={(e) => setBanco({ ...banco, email: e.target.value })} /></Field>
+                </div>
+              </>
+            )}
             {boletas && (
               <>
                 <div className="mp2-h">Boleta</div>

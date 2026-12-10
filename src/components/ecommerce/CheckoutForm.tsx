@@ -1,4 +1,5 @@
 "use client";
+import TransferenciaCard from "@/components/ecommerce/TransferenciaCard";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, MapPin, Store, Banknote, ArrowLeftRight, CreditCard, Wallet, Loader2, X, Minus, Plus, Trash2, ChevronRight, ShoppingCart, Motorbike, Lock, Check } from "lucide-react";
@@ -780,13 +781,17 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
                     <meta.Icon className="w-5 h-5 shrink-0" style={{ color: sel ? primaryColor : "#9ca3af" }} />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-bold text-gray-800">{meta.label}</p>
-                      <p className="text-xs text-gray-400">{meta.hint}</p>
+                      <p className="text-xs text-gray-400">{m === "transferencia" && tenant.transferencia ? "Te mostramos los datos para transferir" : meta.hint}</p>
                     </div>
                     <input type="radio" name="payment" checked={sel} onChange={() => setPayment(m)} style={{ accentColor: primaryColor }} />
                   </label>
                 );
               })}
               {!methods.length && <p className="text-sm text-gray-400">Esta tienda aún no tiene métodos de pago configurados.</p>}
+              {payment === "transferencia" && tenant.transferencia && (
+                <TransferenciaCard datos={tenant.transferencia} total={finalTotal} color={primaryColor}
+                  nota="Transfiere este monto y, al confirmar tu pedido, envía el comprobante por WhatsApp. El local confirma el pago al recibirlo." />
+              )}
             </div>
           </Block>
 

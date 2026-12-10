@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getPlatformSetting } from "@/lib/platformSettings";
 import { parseTrackingTexts } from "@/lib/ecommerce/trackingTexts";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
+import { datosTransferenciaDe, linkComprobante } from "@/lib/ecommerce/transferencia";
 import { pixelConMarca } from "@/lib/meta/pixelMarca";
 import { confirmFlowPayment } from "@/lib/payments/flowConfirm";
 import { confirmWebpayPayment } from "@/lib/payments/webpayConfirm";
@@ -147,5 +148,10 @@ export async function GET(
     accentColor: order.restaurant.cartaAccentColor ?? null,
     // Pixel de Meta (público) para el Purchase del navegador al volver de un pago online (?pagado=1).
     metaPixelId: await pixelConMarca(order.restaurantId, storeCfg.metaPixelId),
+    // Transferencia por confirmar (dueño, dic 2026): datos bancarios del local y link para mandar el comprobante.
+    ...(order.paymentMethod === "transferencia" && paymentStatus !== "paid" && status !== "CANCELLED" ? (() => {
+      const datos = datosTransferenciaDe(order.restaurant.ecommerceStoreConfig);
+      return datos ? { transferencia: datos, comprobanteHref: linkComprobante(order.restaurant.whatsapp || order.restaurant.phone, { numero: order.orderNumber, total: order.total, nombre: order.customerName }) } : {};
+    })() : {}),
   });
 }
