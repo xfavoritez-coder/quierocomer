@@ -529,7 +529,7 @@ function Estilos() {
     .st-pm-ls b{display:block;font-size:14px;font-weight:600}.st-pm-ls small{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:#F5F5F4;color:#57534E}
     .st-pm-ls .st-pm-ok{background:#DCFCE7;color:#15803D}.st-pm-ls .st-pm-no{background:#FEE2E2;color:#B91C1C}.st-pm-ls em{font-style:normal;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
     .st-pm-iva{margin:-4px 0 14px;font-size:13.5px;color:#57534E}.st-pm-iva div{display:flex;justify-content:space-between;padding:3px 0}.st-pm-iva b{font-weight:600;font-variant-numeric:tabular-nums}.st-pm-iva .t{color:#292524;font-weight:700;border-top:1px dashed #E7E5E4;margin-top:4px;padding-top:8px}.st-pm-iva .t b{font-weight:800}
-    .st-pm .st-btn{color:#fff!important;box-shadow:0 6px 16px rgba(254,172,1,.32);padding:14px!important;font-size:15px!important;border-radius:14px!important}
+    .st-pm .st-btn{color:#fff!important;box-shadow:0 6px 16px rgba(254,172,1,.32);padding:14px!important;font-size:15px!important;border-radius:14px!important;justify-content:center!important}
     .st-sh h3{margin:0 0 2px;font-size:19px;letter-spacing:-.015em}.st-sub{margin:0 0 12px;color:var(--ink3);font-size:13.5px}
     .st-ls{border-top:1px dashed var(--line);padding:8px 0}.st-ls>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:14px}.st-ls small{display:block;color:var(--ink3);font-size:12px}.st-ls b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
     .st-was{color:var(--ink3);font-size:14px;margin-bottom:-6px}
