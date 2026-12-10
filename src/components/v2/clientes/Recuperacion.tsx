@@ -5,7 +5,7 @@
 // APIs: /api/panel/recuperacion-v2 (lectura) · /api/panel/ecommerce/settings (guardar config, ya existía) ·
 //       /api/panel/ecommerce/recovery/import (clientes de antes, ya existía).
 // Direcciones: ?ver=recuperados|en-espera|no-volvieron|proximos · ?cliente=<nombre> (panel) · ?configurar=1 (panel) ·
-//   ?como=1 (modal «¿Cómo funciona?») · ?periodo=7d|30d|mes|mes-pasado (Resultados; sin nada = desde siempre) · ?orden=recuperado|contacto|sin-venir|monto&dir=asc (lista; por defecto lo más nuevo arriba).
+//   ?como=1 (modal «¿Cómo funciona?») · ?resp=con|sin (respuestas de la encuesta, con o sin comentario) · ?periodo=7d|30d|mes|mes-pasado (Resultados; sin nada = desde siempre) · ?orden=recuperado|contacto|sin-venir|monto&dir=asc (lista; por defecto lo más nuevo arriba).
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -18,6 +18,23 @@ import { modBySlug, enSuscripcion, diasPrueba, type Local } from "@/components/v
 import { useModulos, puedeActivar } from "@/components/v2/modulos/useModulos";
 import { Avi, CrmStyles, Franja, Interruptor, Kpis, Seg, fechaCorta, sale, useUrl } from "./crm";
 import { RecuperacionResultados, PERIODOS_REC } from "./RecuperacionResultados";
+
+const RESP_CSS = `
+.cr-resp{margin-bottom:22px}
+.cr-rr{align-items:flex-start!important}
+.cr-rb{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.cr-rh{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.cr-rh b{font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cr-rh time{flex:none;font-size:12px;color:var(--ink3);white-space:nowrap}
+.cr-re{font-size:12px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cr-rm{font-size:13px;color:var(--ink2)}.cr .cr-rm b{display:inline;font-size:13px;color:var(--ink)}
+.cr-rb q{display:block;margin-top:4px;background:#FFF8E6;border:1px solid #FCE3A6;border-radius:10px;padding:8px 10px;font-size:13px;font-style:italic;color:var(--ink2);white-space:pre-wrap;overflow-wrap:anywhere}
+.cr-rb q::before{content:"«"}.cr-rb q::after{content:"»"}
+.cr-rn{font-size:12px;color:var(--mute)}
+.cr-mas{display:block;width:100%;padding:12px;border-top:1px solid #F3F1EC;background:#fff;font:600 13px inherit;font-family:inherit;color:var(--amber-ink);cursor:pointer}
+.cr-mas:hover{background:#FCFBF9}
+@media (max-width:640px){.cr-rh{flex-direction:column;gap:1px}.cr-rr>svg.cr-chev{display:none}}
+`;
 
 
 type Estado = "recuperada" | "en-espera" | "no-volvio" | "proximo";
@@ -168,7 +185,7 @@ export default function RecuperacionV2() {
 
   return (
     <div className="q cr">
-      <V2Styles /><CrmStyles />
+      <V2Styles /><CrmStyles /><style>{RESP_CSS}</style>
       <div className="cr-hd">
         <div className="cr-ttl"><h1>Recuperación</h1><button className="cr-como" onClick={() => setSp({ como: "1", cliente: null, configurar: null })}><CircleHelp />¿Cómo funciona?</button></div>
         <p>Encuesta y cupón automáticos para los que dejaron de venir.{ids ? <> · <b>{vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"}</b> ({ids.length})</> : null}</p>
@@ -184,6 +201,8 @@ export default function RecuperacionV2() {
         <RecuperacionResultados filas={datos.filas} cupon={pct}
           periodo={PERIODOS_REC.some((p) => p[0] === sp.get("periodo")) ? sp.get("periodo")! : "todo"}
           onPeriodo={(p) => setSp({ periodo: p === "todo" ? null : p })} />
+        <Respuestas filas={datos.filas} filtro={sp.get("resp")} onFiltro={(f) => setSp({ resp: f })}
+          onAbrir={(id) => setSp({ cliente: slugs.por.get(id) || null, configurar: null })} />
         <h2 className="cr-lt">Clientes</h2>
         <div className="cr-grid cr-g1">
           <div>
@@ -242,6 +261,53 @@ export default function RecuperacionV2() {
       <Toast text={toast} />
     </div>
   );
+}
+
+// Últimas respuestas de la encuesta «¿por qué no volviste?»: quién, cuándo, el motivo y el comentario.
+// ?resp=con|sin filtra por si dejó comentario (sin nada = todas).
+const RESP: [string, string][] = [["todas", "Todas"], ["con", "Con comentario"], ["sin", "Sin comentario"]];
+const fechaHora = (iso: string) => new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+function Respuestas({ filas, filtro, onFiltro, onAbrir }: { filas: Fila[]; filtro: string | null; onFiltro: (f: string | null) => void; onAbrir: (id: string) => void }) {
+  const [max, setMax] = useState(5);
+  const todas = useMemo(() => filas.filter((f) => f.encuesta?.paso === "respondida")
+    .sort((a, b) => new Date(b.encuesta!.fecha || 0).getTime() - new Date(a.encuesta!.fecha || 0).getTime()), [filas]);
+  const f = filtro === "con" || filtro === "sin" ? filtro : "todas";
+  const n = { todas: todas.length, con: todas.filter((r) => r.encuesta!.comentario?.trim()).length, sin: 0 };
+  n.sin = n.todas - n.con;
+  const lista = todas.filter((r) => f === "todas" || (f === "con") === !!r.encuesta!.comentario?.trim());
+  return (<>
+    <h2 className="cr-lt">Respuestas de la encuesta</h2>
+    <div className="cr-cats" role="tablist">
+      {RESP.map(([k, l]) => (
+        <button key={k} role="tab" aria-selected={f === k} className={f === k ? "is-on" : ""} onClick={() => { onFiltro(k === "todas" ? null : k); setMax(5); }}>
+          {l} <span>{n[k as keyof typeof n].toLocaleString("es-CL")}</span>
+        </button>
+      ))}
+    </div>
+    <div className="cr-list cr-resp">
+      {lista.length ? lista.slice(0, max).map((r, i) => {
+        const e = r.encuesta!;
+        return (
+          <button key={r.id} className="cr-row cr-rr" onClick={() => onAbrir(r.id)}>
+            <Avi nombre={r.nombre} i={i} />
+            <span className="cr-rb">
+              <span className="cr-rh"><b>{r.nombre}</b>{e.fecha && <time>{fechaHora(e.fecha)}</time>}</span>
+              {r.email && <small className="cr-re">{r.email}</small>}
+              <span className="cr-rm"><b>{e.motivo || "Sin motivo"}</b>{e.detalle && <> · {e.detalle}</>}</span>
+              {e.comentario?.trim() ? <q>{e.comentario.trim()}</q> : <small className="cr-rn">Sin comentario</small>}
+            </span>
+            <ChevronRight className="cr-chev" />
+          </button>
+        );
+      }) : (
+        <div className="cr-empty">
+          <b>{todas.length ? "Nada por aquí" : "Todavía no hay respuestas"}</b>
+          {todas.length ? (f === "con" ? "Nadie ha dejado comentario todavía." : "Todos los que respondieron dejaron comentario.") : "Cuando un cliente responda la encuesta, su respuesta aparece aquí."}
+        </div>
+      )}
+      {lista.length > max && <button className="cr-mas" onClick={() => setMax((m) => m + 20)}>Ver más ({(lista.length - max).toLocaleString("es-CL")})</button>}
+    </div>
+  </>);
 }
 
 function Paso({ ok, t, d, children }: { ok: boolean; t: string; d: React.ReactNode; children?: React.ReactNode }) {
