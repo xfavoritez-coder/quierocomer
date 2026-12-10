@@ -1372,7 +1372,7 @@ export function DeliveryModal({ tenant, primaryColor, onClose, siblings, variant
             </>
           )}
 
-          <button onClick={confirm} disabled={tab === "delivery" && !deliveryReady} className="mt-1 w-full py-3 rounded-xl text-white font-black text-sm transition hover:opacity-90 disabled:opacity-40" style={{ background: primaryColor }}>
+          <button onClick={confirm} disabled={tab === "delivery" && !deliveryReady} className="qc-dm-ok mt-1 w-full py-3 rounded-xl text-white font-black text-sm transition hover:opacity-90 disabled:opacity-40" style={{ background: primaryColor }}>
             Confirmar
           </button>
         </div>

@@ -16,6 +16,7 @@ const CSS = `
    lo único sólido es el botón Confirmar. */
 .qc-impact .qc-dm-tab{background:rgba(255,255,255,0.04) !important;border-color:rgba(255,255,255,0.12) !important;color:#9a9a9a !important}
 .qc-impact .qc-dm-tab.on{background:color-mix(in srgb,var(--carta-accent) 14%,transparent) !important;border-color:color-mix(in srgb,var(--carta-accent) 60%,transparent) !important;color:#fff !important}
+.qc-impact .qc-dm-ok{border-radius:999px !important;padding-top:14px !important;padding-bottom:14px !important;font-size:15px !important;background:color-mix(in srgb,var(--carta-accent) 36%,rgba(255,255,255,0.10)) !important;border:1px solid color-mix(in srgb,var(--carta-accent) 45%,rgba(255,255,255,0.22)) !important;box-shadow:inset 0 1px 0 rgba(255,255,255,0.3),0 10px 26px color-mix(in srgb,var(--carta-accent) 28%,rgba(0,0,0,0.4)) !important;text-shadow:0 1px 6px rgba(0,0,0,0.35)}
 .qc-impact .bg-white{background:#1a1a1a !important}
 .qc-impact .bg-gray-50{background:#151515 !important}
 .qc-impact .bg-gray-100{background:#242424 !important}
