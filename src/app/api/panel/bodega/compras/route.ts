@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { cicloDe } from "@/lib/billing/order-limits";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { ensureOwnBodega } from "@/lib/bodega/provision";
 
@@ -43,7 +44,15 @@ export async function GET(req: NextRequest) {
     new Set(compras.map((c) => (c.proveedorNombre || "").trim()).filter(Boolean))
   ).sort();
 
-  return NextResponse.json({ compras, proveedores });
+  // Facturas/boletas leídas con IA en el ciclo de facturación actual (registro para cobrarlas a futuro).
+  const escaneosIA = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { currentPeriodEnd: true } })
+    .then(async (r) => {
+      const { inicio } = cicloDe(r?.currentPeriodEnd ?? null);
+      const usados = await prisma.apiUsage.count({ where: { action: "bodega_leer_documento", createdAt: { gte: inicio }, meta: { path: ["restaurantId"], equals: restaurantId } } });
+      return { usados, inicio: inicio.toISOString() };
+    }).catch(() => null);
+
+  return NextResponse.json({ compras, proveedores, escaneosIA });
 }
 
 /** POST /api/panel/bodega/compras → crea la cabecera de una compra (documento). */

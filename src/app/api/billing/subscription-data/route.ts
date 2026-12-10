@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { checkAdminAuth } from "@/lib/adminAuth";
 import { getPricing } from "@/lib/pricing";
 import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
-import { usoTienda } from "@/lib/billing/order-limits";
+import { usoTienda, cicloDe } from "@/lib/billing/order-limits";
 import { pctMultisucursal } from "@/lib/billing/multisucursal";
 
 /**
@@ -69,6 +69,13 @@ export async function GET(req: NextRequest) {
 
   const hasAutoRenewal = !!restaurant.flowSubscriptionId;
 
+  // Facturas/boletas leídas con IA en Inventario (ApiUsage «bodega_leer_documento»), contadas en el ciclo actual.
+  // Hoy no se cobran: es el registro para poder cobrarlas a futuro.
+  const inicioCiclo = uso?.inicio ? new Date(uso.inicio) : cicloDe(restaurant.currentPeriodEnd).inicio;
+  const escaneosIA = lite ? null : await prisma.apiUsage.count({
+    where: { action: "bodega_leer_documento", createdAt: { gte: inicioCiclo }, meta: { path: ["restaurantId"], equals: restaurantId } },
+  }).then((usados) => ({ usados, inicio: inicioCiclo.toISOString() })).catch(() => null);
+
   return NextResponse.json({
     restaurant: {
       id: restaurant.id,
@@ -85,6 +92,7 @@ export async function GET(req: NextRequest) {
       hasAutoRenewal,
       ordersThisMonth: uso?.usados ?? 0,
       pedidosCiclo: uso,
+      escaneosIA,
     },
     subscriptions,
     billing,

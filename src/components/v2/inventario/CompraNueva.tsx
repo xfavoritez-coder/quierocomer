@@ -147,6 +147,7 @@ export function CompraStyles() {
     .q-ll-g select,.q-ll-g input{width:100%;min-width:0;font:inherit;font-size:14px;padding:9px 10px;border:1px solid var(--pline);border-radius:10px;background:#fff;color:var(--ink);outline:none}
     .q-ll-g select:focus,.q-ll-g input:focus{border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-tint2)}
     .q-ll-w{display:block;margin-top:6px;font-size:12px;color:#8A5A00}
+    .q-ll-ok{display:block;margin-top:6px;font-size:12px;color:#3F7A4C}
     @media(max-width:560px){.q-ll-g{grid-template-columns:1fr 1fr}.q-ll-g select{grid-column:1/-1}}
     @media(max-width:700px){.q-cfoto{flex-wrap:wrap}.q-cfoto-a{width:100%;padding-left:64px}}
   `}</style>;
@@ -162,7 +163,7 @@ export function useProveedores(restaurantId: string | null | undefined) {
 }
 
 type InsumoOpt = { id: string; nombre: string; unidadBase: string; ultimoPrecio?: number | null };
-type LineaUI = { texto: string; insumoId: string; cant: string; precio: string; match: "alias" | "parecido" | null; revisarUnidad: boolean; unidadDoc: string | null };
+type LineaUI = { texto: string; insumoId: string; cant: string; precio: string; match: "alias" | "parecido" | null; revisarUnidad: boolean; unidadDoc: string | null; uDoc: string | null; cantDoc: number | null; convertida: boolean };
 type Leida = { lineas: LineaUI[]; insumos: InsumoOpt[]; provNuevo: { nombre: string; rut: string | null } | null };
 const UN_CORTA: Record<string, string> = { KG: "kg", GR: "g", LT: "L", ML: "ml", UN: "un", DOCENA: "doc", PAQUETE: "paq", CAJA: "caja", BANDEJA: "band", ATADO: "atado" };
 const UN_DOC: Record<string, string> = { kg: "kg", g: "g", l: "L", ml: "ml", un: "un", docena: "doc", paquete: "paq", caja: "caja", bandeja: "band", atado: "atado" };
@@ -187,7 +188,7 @@ function LineasLeidas({ leida, setLeida, nc }: { leida: Leida; setLeida: (l: Lei
               <div className="q-ll-g">
                 <select value={l.insumoId} aria-label={`Insumo para ${l.texto}`} onChange={(e) => {
                   const x = leida.insumos.find((y) => y.id === e.target.value);
-                  upd(i, { insumoId: e.target.value, match: null, precio: l.precio || (x?.ultimoPrecio != null ? String(x.ultimoPrecio) : "") });
+                  upd(i, { insumoId: e.target.value, match: null, convertida: false, precio: l.precio || (x?.ultimoPrecio != null ? String(x.ultimoPrecio) : "") });
                 }}>
                   <option value="">No agregar</option>
                   {leida.insumos.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
@@ -195,6 +196,7 @@ function LineasLeidas({ leida, setLeida, nc }: { leida: Leida; setLeida: (l: Lei
                 <label className="q-cin"><input inputMode="decimal" value={l.cant} onChange={(e) => upd(i, { cant: e.target.value.replace(/[^\d.,]/g, "") })} aria-label="Cantidad" placeholder="Cant." /><em>{ins ? UN_CORTA[ins.unidadBase] || "" : UN_DOC[l.unidadDoc || ""] || ""}</em></label>
                 <label className="q-cin"><em>$</em><input inputMode="decimal" value={l.precio} onChange={(e) => upd(i, { precio: e.target.value.replace(/[^\d.]/g, "") })} aria-label="Precio unitario sin IVA" placeholder="Precio s/IVA" /></label>
               </div>
+              {l.insumoId && l.convertida && !l.revisarUnidad && <small className="q-ll-ok">Convertido como la última vez: {numTxt(l.cantDoc)} {l.uDoc} → {l.cant} {ins ? UN_CORTA[ins.unidadBase] || "" : ""}.</small>}
               {l.insumoId && l.revisarUnidad && <small className="q-ll-w">En el documento viene en «{l.unidadDoc}»: revisa que la cantidad esté en {ins ? UN_CORTA[ins.unidadBase] : "la unidad del insumo"}.</small>}
             </div>
           );
@@ -235,9 +237,10 @@ export default function CompraNuevaV2() {
       setLeida({
         insumos: x.insumos || [],
         provNuevo: !doc.proveedorId && doc.proveedorNombre ? { nombre: doc.proveedorNombre, rut: doc.proveedorRut } : null,
-        lineas: (doc.lineas || []).map((l: { texto: string; insumoId: string | null; cantidad: number | null; precioUnitNeto: number | null; match: LineaUI["match"]; revisarUnidad: boolean; unidad: string | null }) => ({
+        lineas: (doc.lineas || []).map((l: { texto: string; insumoId: string | null; cantidad: number | null; precioUnitNeto: number | null; match: LineaUI["match"]; revisarUnidad: boolean; unidad: string | null; cantidadDoc?: number | null; convertida?: boolean }) => ({
           texto: l.texto, insumoId: l.insumoId || "", cant: numTxt(l.cantidad), precio: l.precioUnitNeto != null ? String(Math.round(l.precioUnitNeto)) : "",
-          match: l.match, revisarUnidad: l.revisarUnidad, unidadDoc: l.unidad && l.unidad !== "otra" ? l.unidad : null })),
+          match: l.match, revisarUnidad: l.revisarUnidad, unidadDoc: l.unidad && l.unidad !== "otra" ? l.unidad : null,
+          uDoc: l.unidad || null, cantDoc: l.cantidadDoc ?? null, convertida: !!l.convertida })),
       });
       say("Listo, revisa lo que leímos");
     } catch { say("No pudimos leer la foto. Completa los datos a mano."); }
@@ -272,7 +275,9 @@ export default function CompraNuevaV2() {
     let fallas = 0;
     for (const l of aAgregar) {
       const rl = await fetch(`/api/panel/bodega/compras/${x.compra.id}/lineas`, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId, insumoId: l.insumoId, cantidad: parseFloat(l.cant.replace(",", ".")), precioUnitNeto: l.precio, textoFoto: l.texto }) }).catch(() => null);
+        body: JSON.stringify({ restaurantId, insumoId: l.insumoId, cantidad: parseFloat(l.cant.replace(",", ".")), precioUnitNeto: l.precio, textoFoto: l.texto,
+          // Unidad del documento sin conversión estándar (caja, paquete…): se aprende la equivalencia confirmada.
+          ...(l.revisarUnidad && l.uDoc && l.cantDoc ? { cantidadDoc: l.cantDoc, unidadDoc: l.uDoc } : {}) }) }).catch(() => null);
       if (!rl?.ok) fallas++;
     }
     const quedan = (leida?.lineas.length || 0) - aAgregar.length + fallas;

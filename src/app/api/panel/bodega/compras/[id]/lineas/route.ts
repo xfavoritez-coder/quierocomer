@@ -83,6 +83,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const precioConIvaBase = precioUnitConIva * ratio; // costo con IVA por unidad base
   // Texto tal como venía en la foto del documento: se guarda en la línea y enseña el alias.
   const textoFoto = typeof body?.textoFoto === "string" ? body.textoFoto.trim().slice(0, 200) : "";
+  // Equivalencia confirmada para una unidad del documento sin conversión estándar (caja, paquete…): se recuerda en el alias.
+  const cantidadDoc = Number(body?.cantidadDoc);
+  const unidadDoc = typeof body?.unidadDoc === "string" ? body.unidadDoc.trim().toLowerCase().slice(0, 20) : "";
+  const conv = textoFoto && unidadDoc && Number.isFinite(cantidadDoc) && cantidadDoc > 0 ? { factor: cantidadBase / cantidadDoc, unidadDoc } : null;
   const LSEL = { id: true, cantidad: true, unidad: true, precioNeto: true, iva: true, precioTotal: true, precioUnitario: true, insumo: { select: { id: true, nombre: true } } } as const;
 
   // Nota de crédito: lo devuelto sale del stock (retiro FIFO, en unidad base) y la línea queda
@@ -98,7 +102,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       const ins = await tx.insumo.findUnique({ where: { id: insumoId }, select: INSUMO_SELECT });
       return { linea, insumo: ins };
     });
-    if (textoFoto) await aprenderAlias(rest.bodegaId, compra.proveedorId, textoFoto, insumoId);
+    if (textoFoto) await aprenderAlias(rest.bodegaId, compra.proveedorId, textoFoto, insumoId, conv);
     return NextResponse.json(r);
   }
 
@@ -118,7 +122,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await recalcularCostos(tx, rest.bodegaId!); // preparaciones que lo usan
     return { linea, insumo: insumo2 };
   });
-  if (textoFoto) await aprenderAlias(rest.bodegaId, compra.proveedorId, textoFoto, insumoId);
+  if (textoFoto) await aprenderAlias(rest.bodegaId, compra.proveedorId, textoFoto, insumoId, conv);
 
   return NextResponse.json({ linea, insumo: insumoActualizado });
 }

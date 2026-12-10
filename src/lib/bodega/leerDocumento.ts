@@ -19,6 +19,10 @@ export type LineaLeida = {
   insumoId: string | null; match: "alias" | "parecido" | null;
   /** La unidad del documento no se pudo pasar a la del insumo: revisar la cantidad. */
   revisarUnidad: boolean;
+  /** Se convirtió con la equivalencia aprendida del alias (no estándar). */
+  convertida?: boolean;
+  /** Cantidad tal como viene en el documento (en `unidad`). */
+  cantidadDoc?: number | null;
 };
 export type DocumentoLeido = {
   tipo: TipoDoc; folio: string | null; fecha: string | null; total: number | null;
@@ -33,7 +37,10 @@ function asegurarAlias() {
     aliasLista = prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "InsumoAlias" (
       "bodegaId" TEXT NOT NULL, "proveedorId" TEXT NOT NULL DEFAULT '', "texto" TEXT NOT NULL,
       "insumoId" TEXT NOT NULL, "veces" INTEGER NOT NULL DEFAULT 1, "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
-      PRIMARY KEY ("bodegaId","proveedorId","texto"))`).catch((e) => { aliasLista = null; throw e; });
+      PRIMARY KEY ("bodegaId","proveedorId","texto"))`)
+      // Conversión aprendida (dic 2026): «2 cajas» del documento = factor × unidad base del insumo.
+      .then(() => prisma.$executeRawUnsafe(`ALTER TABLE "InsumoAlias" ADD COLUMN IF NOT EXISTS "factor" DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS "unidadDoc" TEXT`))
+      .catch((e) => { aliasLista = null; throw e; });
   }
   return aliasLista;
 }
@@ -41,17 +48,23 @@ function asegurarAlias() {
 export const normTexto = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
   .replace(/[^a-z0-9ñ ]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
 
-/** Recuerda que, en esta bodega (y con este proveedor), `texto` es el insumo `insumoId`. */
-export async function aprenderAlias(bodegaId: string, proveedorId: string | null, texto: string, insumoId: string) {
+/** Recuerda que, en esta bodega (y con este proveedor), `texto` es el insumo `insumoId`. Con `conv`, recuerda además
+ *  cuántas unidades base del insumo trae 1 unidad del documento (p. ej. 1 «caja» = 12 UN), para convertir solo la próxima vez.
+ *  Sin `conv` se mantiene la conversión que ya tenía, salvo que el alias pase a otro insumo (ahí se borra). */
+export async function aprenderAlias(bodegaId: string, proveedorId: string | null, texto: string, insumoId: string, conv?: { factor: number; unidadDoc: string } | null) {
   const t = normTexto(texto);
   if (!t) return;
+  const f = conv && Number.isFinite(conv.factor) && conv.factor > 0 ? conv.factor : null;
+  const u = f ? conv!.unidadDoc.slice(0, 20) : null;
   try {
     await asegurarAlias();
     for (const p of proveedorId ? [proveedorId, ""] : [""]) {
       await prisma.$executeRawUnsafe(
-        `INSERT INTO "InsumoAlias" ("bodegaId","proveedorId","texto","insumoId") VALUES ($1,$2,$3,$4)
-         ON CONFLICT ("bodegaId","proveedorId","texto") DO UPDATE SET "insumoId"=EXCLUDED."insumoId", "veces"="InsumoAlias"."veces"+1, "updatedAt"=now()`,
-        bodegaId, p, t, insumoId);
+        `INSERT INTO "InsumoAlias" ("bodegaId","proveedorId","texto","insumoId","factor","unidadDoc") VALUES ($1,$2,$3,$4,$5,$6)
+         ON CONFLICT ("bodegaId","proveedorId","texto") DO UPDATE SET "insumoId"=EXCLUDED."insumoId", "veces"="InsumoAlias"."veces"+1, "updatedAt"=now(),
+           "factor" = CASE WHEN EXCLUDED."factor" IS NOT NULL THEN EXCLUDED."factor" WHEN "InsumoAlias"."insumoId"<>EXCLUDED."insumoId" THEN NULL ELSE "InsumoAlias"."factor" END,
+           "unidadDoc" = CASE WHEN EXCLUDED."factor" IS NOT NULL THEN EXCLUDED."unidadDoc" WHEN "InsumoAlias"."insumoId"<>EXCLUDED."insumoId" THEN NULL ELSE "InsumoAlias"."unidadDoc" END`,
+        bodegaId, p, t, insumoId, f, u);
     }
   } catch (e) { console.error("[alias] no se pudo guardar:", (e as Error).message); }
 }
@@ -199,10 +212,10 @@ export async function cruzarDocumento(bodegaId: string, crudo: Crudo): Promise<D
   }
 
   // Alias aprendidos de esta bodega (los del proveedor primero).
-  let alias: { proveedorId: string; texto: string; insumoId: string }[] = [];
+  let alias: { proveedorId: string; texto: string; insumoId: string; factor: number | null; unidadDoc: string | null }[] = [];
   try {
     await asegurarAlias();
-    alias = await prisma.$queryRawUnsafe(`SELECT "proveedorId","texto","insumoId" FROM "InsumoAlias" WHERE "bodegaId"=$1`, bodegaId);
+    alias = await prisma.$queryRawUnsafe(`SELECT "proveedorId","texto","insumoId","factor","unidadDoc" FROM "InsumoAlias" WHERE "bodegaId"=$1`, bodegaId);
   } catch (e) { console.error("[alias] lectura:", (e as Error).message); }
   const existe = new Map(insumos.map((i) => [i.id, i]));
 
@@ -222,16 +235,19 @@ export async function cruzarDocumento(bodegaId: string, crudo: Crudo): Promise<D
     let cantidad = l.cantidad != null && l.cantidad > 0 ? l.cantidad : null;
     let precio = l.precioUnitario != null && l.precioUnitario >= 0 ? l.precioUnitario : (l.totalLinea != null && cantidad ? l.totalLinea / cantidad : null);
     if (precio != null && crudo.preciosIncluyenIva) precio = precio / 1.19;
-    let revisarUnidad = false;
+    const cantidadDoc = cantidad;
+    let revisarUnidad = false, convertida = false;
     if (ins && cantidad != null) {
-      const f = factor(l.unidad, ins.unidadBase);
+      let f = factor(l.unidad, ins.unidadBase);
+      // Sin conversión estándar: la que el local confirmó la última vez para este mismo texto y unidad.
+      if (f == null && a && a.insumoId === ins.id && a.factor && a.factor > 0 && a.unidadDoc === l.unidad) { f = a.factor; convertida = true; }
       if (f == null) revisarUnidad = true;
       else { cantidad = cantidad * f; if (precio != null) precio = precio / f; }
     }
     return {
       texto: l.texto.trim().slice(0, 200), cantidad: cantidad != null ? Math.round(cantidad * 1000) / 1000 : null, unidad: l.unidad,
       precioUnitNeto: precio != null ? Math.round(precio * 100) / 100 : null,
-      insumoId: ins?.id || null, match, revisarUnidad,
+      insumoId: ins?.id || null, match, revisarUnidad, convertida, cantidadDoc,
     };
   });
 

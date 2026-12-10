@@ -39,9 +39,10 @@ export default function ComprasV2() {
     if (id) url.searchParams.set("factura", id); else { url.searchParams.delete("factura"); url.searchParams.delete("editar"); url.searchParams.delete("linea"); }
     window.history.replaceState(null, "", url.pathname + url.search); setFactura(id);
   };
+  const [ia, setIa] = useState<{ usados: number; inicio: string } | null>(null);
   const load = useCallback(() => {
     if (!restaurantId) return;
-    fetch(`/api/panel/bodega/compras?restaurantId=${restaurantId}`).then((r) => r.json()).then((d) => setList(d.compras || [])).catch(() => setList([]));
+    fetch(`/api/panel/bodega/compras?restaurantId=${restaurantId}`).then((r) => r.json()).then((d) => { setList(d.compras || []); setIa(d.escaneosIA || null); }).catch(() => setList([]));
   }, [restaurantId]);
   useEffect(() => { load(); }, [load]);
 
@@ -73,6 +74,7 @@ export default function ComprasV2() {
           { label: `Compraste en ${mes}`, value: fmt(delMes.reduce((s, c) => s + (c.totalDeclarado || 0), 0)), sub: `${delMes.length} ${delMes.length === 1 ? "compra" : "compras"}` },
           { label: "Por pagar", value: fmt(porPagar.reduce((s, c) => s + (c.totalDeclarado || 0), 0)), tone: porPagar.length ? "warn" : undefined, sub: `${porPagar.length} ${porPagar.length === 1 ? "compra" : "compras"}` },
           { label: "Proveedores este mes", value: new Set(delMes.map((c) => c.proveedorId || c.proveedorNombre)).size },
+          ...(ia ? [{ label: "Leídas con IA", value: ia.usados, sub: `este ciclo, desde el ${new Date(ia.inicio).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}` }] : []),
         ]} />
         <div style={{ marginBottom: 12 }}><Seg value={ver} onChange={setVer} options={[["todas", "Todas"], ["por-pagar", `Por pagar · ${porPagar.length}`], ["pagadas", "Pagadas"]]} /></div>
         {!shown.length ? <Box><Empty title={ver === "por-pagar" ? "No debes nada" : "No hay compras pagadas"} /></Box> : grupos.map(([k, cs]) => (

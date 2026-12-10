@@ -33,7 +33,7 @@ function fechaHora(iso: string) { return new Date(iso).toLocaleString("es-CL", {
 interface Detail { recentActivity: { action: string; details?: any; createdAt: string }[]; emailsSent: { purpose: string; status: string; openedAt: string | null; clickedAt: string | null; createdAt: string }[]; leadEvents: any[]; panelNuevo?: PanelNuevo[] }
 type Item = { id: string; name: string; price: number; categoryId?: string };
 interface SubInfo {
-  restaurant: { subscriptionStatus: string; currentPeriodEnd: string | null; lastPaymentAt: string | null; trialEndsAt: string | null; billingExempt: boolean; billingCustomPrice: number | null; hasAutoRenewal: boolean; ordersThisMonth: number };
+  restaurant: { subscriptionStatus: string; currentPeriodEnd: string | null; lastPaymentAt: string | null; trialEndsAt: string | null; billingExempt: boolean; billingCustomPrice: number | null; hasAutoRenewal: boolean; ordersThisMonth: number; escaneosIA?: { usados: number; inicio: string } | null };
   subscriptions: { itemId: string; itemType: string; categoryId: string | null; status: string; name: string; price: number }[];
   billing: { totalNet: number; totalGross: number };
   catalog: { plans: Item[]; addons: Item[] };
@@ -570,6 +570,7 @@ function PlanCobro({ e }: { e: Entry }) {
         <div><span>Último pago</span><b>{r.lastPaymentAt ? fecha(r.lastPaymentAt) : "Nunca"}</b></div>
         <div><span>Pago automático</span><b>{r.hasAutoRenewal ? "Sí" : "No"}</b></div>
         <div><span>Pedidos este mes</span><b>{r.ordersThisMonth.toLocaleString("es-CL")}</b></div>
+        {r.escaneosIA && <div><span>Facturas leídas con IA (ciclo)</span><b>{r.escaneosIA.usados.toLocaleString("es-CL")}</b></div>}
       </div>
     </section>
 

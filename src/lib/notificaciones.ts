@@ -260,6 +260,24 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
           href: "/panel/analytics?pestana=ventas&periodo=ayer", cta: "Ver reporte" });
       }
     }),
+    // ── Inventario: familias que llegaron al mínimo (dic 2026). Solo campana, un aviso por día; respeta el
+    // interruptor «Aviso cuando un insumo llega al mínimo» de Configuración de Inventario.
+    safe((async () => {
+      const rest = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { bodegaEnabled: true, bodegaId: true, bodega: { select: { avisoMinimo: true } } } });
+      if (!rest?.bodegaEnabled || !rest.bodegaId || rest.bodega?.avisoMinimo === false) return;
+      const [ins, cfg] = await Promise.all([
+        prisma.insumo.findMany({ where: { bodegaId: rest.bodegaId, activo: true, familia: { not: null } }, select: { familia: true, stockActual: true } }),
+        prisma.familiaConfig.findMany({ where: { bodegaId: rest.bodegaId, stockMinimo: { gt: 0 } }, select: { familia: true, stockMinimo: true } }),
+      ]);
+      const sum = new Map<string, number>();
+      ins.forEach((i) => { const f = (i.familia || "").trim(); if (f) sum.set(f, (sum.get(f) || 0) + i.stockActual); });
+      const bajos = cfg.filter((c) => (sum.get(c.familia) || 0) <= c.stockMinimo).map((c) => c.familia);
+      if (!bajos.length) return;
+      const lista = bajos.slice(0, 4).join(", ") + (bajos.length > 4 ? ` y ${uno(bajos.length - 4, "más", "más")}` : "");
+      add({ id: `stock-${hoy}`, nivel: "aviso", icono: "📦", at: a9(hoy) <= ahora ? a9(hoy) : ahora,
+        titulo: `${uno(bajos.length, "producto llegó", "productos llegaron")} al mínimo`,
+        cuerpo: `${lista}. Revisa qué pedir.`, href: "/panel/bodega/por-comprar", cta: "Ver por comprar" });
+    })(), undefined),
   ]);
 
   // ── Platos muy vendidos sin foto (una sugerencia por semana).

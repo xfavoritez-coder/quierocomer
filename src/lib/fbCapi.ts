@@ -38,7 +38,8 @@ interface CapiEventOptions {
 }
 
 export async function sendCapiEvent(opts: CapiEventOptions): Promise<void> {
-  const token = process.env.FB_CAPI_TOKEN;
+  // FB_CAPI_TOKEN si existe; si no, el token de Meta que ya está en Vercel (META_ACCESS_TOKEN).
+  const token = process.env.FB_CAPI_TOKEN || process.env.META_ACCESS_TOKEN;
   if (!token) return;
 
   const cookies = parseCookies(opts.cookieHeader ?? null);

@@ -336,12 +336,8 @@ function UnaSucursal() {
         const mesCompleto = Math.round(cuentaSel.total * 1.19);
         const prorrateo = !sel.anual && dirty && vigente && actualNet > 0 && hoy.monto > 0 && Math.abs(hoy.monto - mesCompleto) > 1;
         const f = (ms: number) => fecha(new Date(ms).toISOString());
-        // Multisucursal: se aplica en cada cobro mensual (también el automático) mientras las sucursales sigan al día.
-        const conMulti = !sel.anual && multiPct > 0;
-        const mensual = conMulti ? cuentaSel.total - Math.round((cuentaSel.total * multiPct) / 100) : cuentaSel.total;
-        const mientras = conMulti ? ` mientras tus ${data.multi!.n} sucursales sigan al día` : "";
         const cubre = sel.anual ? `Cubre 12 meses, hasta el ${f(base + 365 * 864e5)}.`
-          : prorrateo && finMs ? `Desde el ${f(finMs)} pagas ${fmt(mensual)} + IVA al mes${mientras}.`
+          : prorrateo && finMs ? `Cubre hasta el ${f(finMs)}.`
           : actualNet === 0 ? hoy.nota
           : `Cubre hasta el ${f(base + 30 * 864e5)}.`;
         // Ahorro por los módulos que el plan trae incluidos (igual que en el carrito).
