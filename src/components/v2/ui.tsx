@@ -5,6 +5,7 @@
 // panel lateral solo para detalle/edición.
 import { useEffect } from "react";
 import { X, ChevronRight, ArrowRight } from "lucide-react";
+import CargaQC from "./CargaQC";
 
 export const fmt = (n: number | null | undefined) =>
   n == null || isNaN(n as number) ? "—" : (n < 0 ? "−" : "") + "$" + Math.round(Math.abs(n)).toLocaleString("es-CL");
@@ -97,7 +98,9 @@ export function Empty({ title, text, action }: { title: string; text?: string; a
 
 /** Carga dentro de una sección: circulito ámbar girando y un texto corto. `chico`: en línea, para paneles y listas. */
 export function Girando({ texto = "Cargando…", chico = false }: { texto?: string; chico?: boolean }) {
-  return <div className={`q-gir${chico ? " chico" : ""}`} role="status" aria-busy="true"><i aria-hidden="true" /><span>{texto}</span></div>;
+  // Carga de sección = loader QC (logo + barrita ámbar). El spinner queda solo para cargas chicas dentro de un bloque.
+  if (!chico) return <CargaQC enLinea texto={texto} />;
+  return <div className="q-gir chico" role="status" aria-busy="true"><i aria-hidden="true" /><span>{texto}</span></div>;
 }
 
 export function Toast({ text }: { text: string | null }) {

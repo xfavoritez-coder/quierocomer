@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import PlanesModal from "@/components/PlanesModal";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -16,30 +17,63 @@ const FEATURES = [
   { icon: "🔗", text: "Link propio de tu programa de fidelización" },
 ];
 
+// Resultado por local en memoria: al pasar entre pestañas de Loyalty no se vuelve a consultar.
+const CACHE = new Map<string, { has: boolean; exento: boolean }>();
+
+// Pide el estado del plan con tiempo máximo: si la red se cuelga no queda «Cargando…» para siempre.
+async function pedirEstado(rid: string): Promise<{ has: boolean; exento: boolean } | null> {
+  for (let intento = 0; intento < 2; intento++) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const r = await fetch(`/api/billing/status?restaurantId=${rid}`, { signal: ctl.signal });
+      if (r.ok) {
+        const d = await r.json();
+        return { has: !!d.hasLoyalty, exento: !!d.billingExempt };
+      }
+      if (r.status === 401 || r.status === 404) return { has: false, exento: false };
+    } catch { /* timeout o red: reintenta una vez */ }
+    finally { clearTimeout(t); }
+  }
+  return null;
+}
+
 export default function LoyaltyGate({ children }: { children: React.ReactNode }) {
   const { selectedRestaurantId, loading: sessionLoading } = usePanelSession();
-  const [hasLoyalty, setHasLoyalty] = useState<boolean | null>(null);
-  const [billingExempt, setBillingExempt] = useState(false);
+  const enCache = selectedRestaurantId ? CACHE.get(selectedRestaurantId) : undefined;
+  const [hasLoyalty, setHasLoyalty] = useState<boolean | null>(enCache ? enCache.has : null);
+  const [billingExempt, setBillingExempt] = useState(enCache?.exento ?? false);
+  const [fallo, setFallo] = useState(false);
+  const [intento, setIntento] = useState(0);
   const [showPlans, setShowPlans] = useState(false);
 
   useEffect(() => {
     if (sessionLoading) return;
     if (!selectedRestaurantId) { setHasLoyalty(false); return; }
-    fetch(`/api/billing/status?restaurantId=${selectedRestaurantId}`)
-      .then(r => r.ok ? r.json() : null)
-      .then(d => {
-        if (!d) { setHasLoyalty(false); return; }
-        setBillingExempt(!!d.billingExempt);
-        setHasLoyalty(!!d.hasLoyalty);
-      })
-      .catch(() => setHasLoyalty(false));
-  }, [selectedRestaurantId, sessionLoading]);
+    const c = CACHE.get(selectedRestaurantId);
+    if (c) { setHasLoyalty(c.has); setBillingExempt(c.exento); return; }
+    let vivo = true;
+    setHasLoyalty(null); setFallo(false);
+    pedirEstado(selectedRestaurantId).then((d) => {
+      if (!vivo) return;
+      if (!d) { setFallo(true); return; }
+      CACHE.set(selectedRestaurantId, d);
+      setBillingExempt(d.exento);
+      setHasLoyalty(d.has);
+    });
+    return () => { vivo = false; };
+  }, [selectedRestaurantId, sessionLoading, intento]);
 
-  if (hasLoyalty === null || sessionLoading) return (
-    <p style={{ fontFamily: "var(--font-body)", color: "var(--adm-text3)", fontSize: "0.85rem", padding: 20 }}>
-      Cargando…
-    </p>
+  if (fallo) return (
+    <div style={{ maxWidth: 420, margin: "60px auto", padding: "0 20px", textAlign: "center", fontFamily: FB }}>
+      <p style={{ fontSize: "0.92rem", color: "var(--adm-text)", margin: "0 0 14px" }}>No pudimos cargar Loyalty. Revisa tu conexión e inténtalo de nuevo.</p>
+      <button onClick={() => setIntento((n) => n + 1)} style={{ padding: "11px 22px", border: "none", borderRadius: 10, background: "#FEAC01", color: "#fff", fontWeight: 700, fontSize: "0.88rem", cursor: "pointer", whiteSpace: "nowrap" }}>
+        Reintentar
+      </button>
+    </div>
   );
+
+  if (hasLoyalty === null || sessionLoading) return <CargaQC enPagina />;
 
   if (billingExempt || hasLoyalty) return <>{children}</>;
 

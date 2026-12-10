@@ -3,7 +3,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { CreditCard, Plus, Trash2, ChevronDown, ChevronRight, Link2, Copy, QrCode, ExternalLink, Printer, Gift, Palette, Check, Image as ImageIcon } from "lucide-react";
-import { V2Styles, Girando } from "@/components/v2/ui";
+import { V2Styles } from "@/components/v2/ui";
+import CargaQC from "@/components/v2/CargaQC";
 import { toast } from "sonner";
 import SubirFoto from "@/components/SubirFoto";
 import ComoFuncionaLoyalty, { BotonComoFunciona } from "@/components/v2/loyalty/ComoFuncionaLoyalty";
@@ -133,7 +134,7 @@ export default function LoyaltyCardPage() {
     setSaved(false);
     setSaveError("");
     fetch(`/api/loyalty/program?restaurantId=${selectedRestaurantId}`)
-      .then((r) => r.json())
+      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then((data) => {
         const p = data.program;
         setForm(
@@ -265,7 +266,7 @@ export default function LoyaltyCardPage() {
       </div>
 
       {loading || loadingProgram ? (
-        <Girando texto="Cargando configuración…" />
+        <CargaQC enPagina />
       ) : (
         <div className="ly-g">
           {/* ── Programa + link de inscripción ── */}
