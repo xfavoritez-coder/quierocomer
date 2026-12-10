@@ -40,9 +40,11 @@ export default function ComprasV2() {
     window.history.replaceState(null, "", url.pathname + url.search); setFactura(id);
   };
   const [ia, setIa] = useState<{ usados: number; inicio: string } | null>(null);
+  const [ordenes, setOrdenes] = useState<{ id: string; numero: number; proveedorId: string | null; proveedorNombre: string; items: unknown[]; paraFecha: string | null; createdAt: string }[]>([]);
   const load = useCallback(() => {
     if (!restaurantId) return;
     fetch(`/api/panel/bodega/compras?restaurantId=${restaurantId}`).then((r) => r.json()).then((d) => { setList(d.compras || []); setIa(d.escaneosIA || null); }).catch(() => setList([]));
+    fetch(`/api/panel/bodega/ordenes?restaurantId=${restaurantId}&estado=enviada`).then((r) => (r.ok ? r.json() : { ordenes: [] })).then((d) => setOrdenes(d.ordenes || [])).catch(() => {});
   }, [restaurantId]);
   useEffect(() => { load(); }, [load]);
 
@@ -67,6 +69,17 @@ export default function ComprasV2() {
       <V2Styles />
       <PageHead title="Compras" lead="Lo que le compras a tus proveedores. Al registrarla, el stock sube solo."
         actions={<Btn kind="pri" onClick={() => (window.location.href = "/panel/bodega/compras/nueva")}><Plus />Registrar compra</Btn>} />
+      {ordenes.length > 0 && (<>
+        {/* Pedidos enviados desde «Por comprar» que aún no llegan (órdenes de compra). */}
+        <div className="q-rgh" style={{ marginTop: 0 }}>Por recibir · {ordenes.length}</div>
+        <Box>{ordenes.map((o) => {
+          const dc = (s: string) => new Date(s.length === 10 ? s + "T12:00:00" : s).toLocaleDateString("es-CL", { weekday: "short", day: "numeric", month: "short" });
+          const ir = () => (window.location.href = `/panel/bodega/compras/nueva?orden=${o.id}${o.proveedorId ? `&proveedor=${o.proveedorId}` : ""}`);
+          return <Row key={o.id} onClick={ir} lead={<Av text={initials(o.proveedorNombre)} />} title={o.proveedorNombre || "Proveedor"}
+            sub={[`Pedido N° ${o.numero}`, `enviado ${dc(o.createdAt)}`, o.paraFecha ? `para el ${dc(o.paraFecha)}` : "", `${o.items.length} ${o.items.length === 1 ? "producto" : "productos"}`].filter(Boolean).join(" · ")}
+            right={<Btn kind="pri" onClick={(e: React.MouseEvent) => { e.stopPropagation(); ir(); }}>Recibir</Btn>} />;
+        })}</Box>
+      </>)}
       {list === null ? <CargaQC enPagina /> : !all.length ? (
         <Box><Empty title="Aún no hay compras" text="Registra tu primera compra con la factura o boleta: el stock sube solo." action={<Btn kind="pri" onClick={() => (window.location.href = "/panel/bodega/compras/nueva")}><Plus />Registrar compra</Btn>} /></Box>
       ) : (<>

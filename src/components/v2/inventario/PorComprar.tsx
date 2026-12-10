@@ -3,8 +3,8 @@
 // APIs existentes: /api/panel/bodega/familias (GET/PUT), /insumos (precio y nombres) y /proveedores (WhatsApp, correo, entrega).
 // Direcciones: ?pestana=familias · ?familia=<slug> (panel) · ?enviar=<proveedor> (ventana de envío).
 // El pedido se abre en WhatsApp (wa.me) o en el correo (mailto) con el texto armado; no se envía solo.
-// Decisión revisable: «Pedido enviado» se recuerda en este navegador (3 días), porque aún no hay API de
-// pedidos «Por recibir» en Compras.
+// «Pedido enviado» (dic 2026): al abrir WhatsApp o el correo se guarda una orden de compra (/api/panel/bodega/ordenes)
+// que queda «por recibir» en Compras; «Recibir» arma la compra con sus líneas y «Pedir de nuevo» la anula.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Mail, MessageCircle, X } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
@@ -54,28 +54,40 @@ export default function PorComprarV2() {
   const [qs, setQs] = useState<Record<string, number>>({});
   const [txt, setTxt] = useState<Record<string, string>>({});
   const [off, setOff] = useState<Record<string, boolean>>({});
-  const [sent, setSent] = useState<Record<string, number>>({});
+  const [ordenes, setOrdenes] = useState<{ id: string; proveedorId: string | null; createdAt: string }[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
-  const KEY = `qc_pedidos_enviados_${restaurantId}`;
 
   const load = useCallback(() => {
     if (!restaurantId) return;
     fetch(`/api/panel/bodega/familias?restaurantId=${restaurantId}`).then((r) => r.json()).then((d) => setFams(d.familias || [])).catch(() => setFams([]));
     fetch(`/api/panel/bodega/proveedores?restaurantId=${restaurantId}`).then((r) => r.json()).then((d) => setProvs(d.proveedores || [])).catch(() => {});
     fetch(`/api/panel/bodega/insumos?restaurantId=${restaurantId}`).then((r) => r.json()).then((d) => setInsumos(d.insumos || [])).catch(() => {});
-  }, [restaurantId]);
+    cargarOrdenes();
+  }, [restaurantId]); // eslint-disable-line react-hooks/exhaustive-deps
+  function cargarOrdenes() {
+    if (!restaurantId) return;
+    fetch(`/api/panel/bodega/ordenes?restaurantId=${restaurantId}&estado=enviada`).then((r) => r.json()).then((d) => setOrdenes(d.ordenes || [])).catch(() => {});
+  }
   useEffect(() => { load(); }, [load]);
-  useEffect(() => {
-    try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); const now = Date.now(); setSent(Object.fromEntries(Object.entries(s).filter(([, t]) => now - (t as number) < 3 * DIA_MS)) as Record<string, number>); } catch {}
-  }, [KEY]);
-  const marcarEnviado = (pid: string | null) => {
-    const n = { ...sent }; if (pid) n[pid] = Date.now(); else return;
-    setSent(n); try { localStorage.setItem(KEY, JSON.stringify(n)); } catch {}
+  // Pedido enviado = orden de compra «por recibir» de ese proveedor (la más reciente).
+  const ordenDe = useMemo(() => { const m = new Map<string, { id: string; createdAt: string }>(); ordenes.forEach((o) => { if (o.proveedorId && !m.has(o.proveedorId)) m.set(o.proveedorId, o); }); return m; }, [ordenes]);
+  const sent = useMemo(() => Object.fromEntries([...ordenDe].map(([k, o]) => [k, new Date(o.createdAt).getTime()])) as Record<string, number>, [ordenDe]);
+  const marcarEnviado = async (pid: string, G: Familia[], canal: Canal, paraFecha: string | null) => {
+    const items = G.filter((f) => !off[f.familia]).map((f) => {
+      const ins = insDe.get(f.familia) || [];
+      return { n: f.familia, q: qOf(f), un: u(f.unidad), insumoId: ins.length === 1 ? ins[0].id : null };
+    });
+    setOrdenes((o) => [{ id: "tmp", proveedorId: pid, createdAt: new Date().toISOString() }, ...o]);
+    await fetch("/api/panel/bodega/ordenes", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ restaurantId, proveedorId: pid, proveedorNombre: provMap.get(pid)?.nombre || "", items, canal, paraFecha }) }).catch(() => null);
+    cargarOrdenes();
   };
-  const olvidarEnviado = (pid: string) => {
-    const n = { ...sent }; delete n[pid];
-    setSent(n); try { localStorage.setItem(KEY, JSON.stringify(n)); } catch {}
+  const olvidarEnviado = async (pid: string) => {
+    const o = ordenDe.get(pid);
+    setOrdenes((x) => x.filter((y) => y.proveedorId !== pid));
+    if (o && o.id !== "tmp") await fetch("/api/panel/bodega/ordenes", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, id: o.id, estado: "anulada" }) }).catch(() => null);
+    cargarOrdenes();
   };
 
   const provMap = useMemo(() => new Map(provs.map((p) => [p.id, p])), [provs]);
@@ -175,7 +187,7 @@ export default function PorComprarV2() {
               <div key={k} className="q-box q-cpc sent">
                 <div className="q-cpch"><Av text={initials(nombre)} /><span className="q-row-t"><b>{nombre}</b><small>{G.map((f) => f.familia).join(", ")}</small></span>
                   <span className="q-cpsent"><Check />Pedido enviado {dias === 0 ? "hoy" : dias === 1 ? "ayer" : `hace ${dias} días`}</span>
-                  <span className="q-cpsa"><Btn kind="link" onClick={() => olvidarEnviado(k)}>Pedir de nuevo</Btn><Btn onClick={() => (window.location.href = "/panel/bodega/compras/nueva")}>Recibir →</Btn></span></div>
+                  <span className="q-cpsa"><Btn kind="link" onClick={() => olvidarEnviado(k)}>Pedir de nuevo</Btn><Btn onClick={() => (window.location.href = `/panel/bodega/compras/nueva?proveedor=${k}${ordenDe.get(k) && ordenDe.get(k)!.id !== "tmp" ? `&orden=${ordenDe.get(k)!.id}` : ""}`)}>Recibir →</Btn></span></div>
               </div>
             );
           }
@@ -202,7 +214,7 @@ export default function PorComprarV2() {
         <EnviarModal prov={provMap.get(envCur[0]) || null} nombre={provMap.get(envCur[0])?.nombre || envCur[1][0].config!.proveedorNombre || ""} local={local}
           items={envCur[1].filter((f) => !off[f.familia]).map((f) => ({ n: f.familia, q: qOf(f), un: u(f.unidad) }))}
           onClose={() => setSp({ enviar: null })}
-          onSent={(c) => { marcarEnviado(envCur[0]); setSp({ enviar: null }); say(c === "ws" ? "Se abrió WhatsApp con el pedido" : "Se abrió tu correo con el pedido"); }} />
+          onSent={(c, f) => { marcarEnviado(envCur[0], envCur[1], c, f); setSp({ enviar: null }); say(c === "ws" ? "Se abrió WhatsApp con el pedido" : "Se abrió tu correo con el pedido"); }} />
       )}
       <Toast text={toast} />
       <style>{`
@@ -292,7 +304,7 @@ function FamiliaPanel({ restaurantId, f, provs, ins, onClose, onSaved }: { resta
   );
 }
 
-function EnviarModal({ prov, nombre, local, items, onClose, onSent }: { prov: Prov | null; nombre: string; local: string; items: { n: string; q: number; un: string }[]; onClose: () => void; onSent: (c: Canal) => void }) {
+function EnviarModal({ prov, nombre, local, items, onClose, onSent }: { prov: Prov | null; nombre: string; local: string; items: { n: string; q: number; un: string }[]; onClose: () => void; onSent: (c: Canal, paraFecha: string | null) => void }) {
   const [canal, setCanal] = useState<Canal>(prov?.telefono ? "ws" : "em");
   const hoy = new Date(); hoy.setHours(12, 0, 0, 0);
   const d1 = new Date(+hoy + DIA_MS), d2 = new Date(+hoy + 2 * DIA_MS);
@@ -310,7 +322,7 @@ function EnviarModal({ prov, nombre, local, items, onClose, onSent }: { prov: Pr
       ? `https://wa.me/${waNum(prov?.telefono || "")}?text=${encodeURIComponent(msg)}`
       : `mailto:${prov?.correo || ""}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(msg)}`;
     window.open(url, canal === "ws" ? "_blank" : "_self");
-    onSent(canal);
+    onSent(canal, fecha ? `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, "0")}-${String(fecha.getDate()).padStart(2, "0")}` : null);
   };
   const opts: [Canal, string][] = [];
   if (prov?.telefono) opts.push(["ws", "WhatsApp"]);
