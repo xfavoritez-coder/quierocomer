@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { restaurantePublico } from "@/lib/qr/restaurantePublico";
 import TestPage from "./TestPage";
@@ -12,6 +14,11 @@ export default async function PruebanuevoPage({
 }: {
   searchParams: Promise<{ slug?: string; r?: string }>;
 }) {
+  // Herramienta interna: solo superadmin con sesión. Expone datos de cualquier local vía ?slug.
+  const jar = await cookies();
+  if (!jar.get("admin_token")?.value || !jar.get("admin_id")?.value) redirect("/admin/login");
+  if (jar.get("admin_role")?.value !== "SUPERADMIN") notFound();
+
   const { slug: slugParam } = await searchParams;
 
   let slug = slugParam;
