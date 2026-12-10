@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 // ─── Pricing (USD per 1M tokens / per unit) ──────────────────────────
 
 const CLAUDE_PRICING: Record<string, { input: number; output: number }> = {
+  "claude-opus-5-5":           { input: 4,    output: 20 },
   "claude-sonnet-4-6":         { input: 3,    output: 15 },
   "claude-sonnet-4-20250514":  { input: 3,    output: 15 },
   "claude-haiku-4-5-20251001": { input: 0.80, output: 4 },

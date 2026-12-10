@@ -4,15 +4,17 @@
 // GET/POST /api/panel/bodega/proveedores y /api/upload (fotos).
 // Al guardar, se abre el detalle de la compra con «Agregar insumo» listo (?linea=nueva),
 // donde cada insumo suma su stock (como antes en /compras/[id]/insumos).
-// Pendiente (revisable): «Sube la foto y la leemos» del prototipo no existe aún (no hay API que lea
-// facturas); la foto se guarda y los datos se completan a mano.
+// «Sube la foto y la leemos» (dic 2026): al subir la foto del documento se lee con IA
+// (/api/panel/bodega/compras/leer-foto), se completan proveedor, tipo, folio, fecha y total, y se
+// proponen las líneas cruzadas con los insumos (alias aprendidos o nombre parecido). El dueño revisa;
+// al guardar se crea la compra y se agregan las líneas elegidas (cada una enseña su alias).
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, Loader2, Plus } from "lucide-react";
+import { ImagePlus, Loader2, Plus, Sparkles } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Field, Panel, Seg, Toast } from "@/components/v2/ui";
 import ComprasV2 from "@/components/v2/inventario/Compras";
 
-export const TIPO_DOC: [string, string][] = [["factura", "Factura"], ["boleta", "Boleta"], ["nota_entrega", "Nota de entrega"]];
+export const TIPO_DOC: [string, string][] = [["factura", "Factura"], ["boleta", "Boleta"], ["nota_credito", "Nota de crédito"], ["nota_entrega", "Nota de entrega"]];
 export const METODO: [string, string][] = [["transferencia", "Transferencia"], ["efectivo", "Efectivo"], ["debito", "Débito"], ["webpay", "Webpay"]];
 export const docLabel = (k?: string | null) => TIPO_DOC.find(([x]) => x === k)?.[1] || "Documento";
 export const metodoLabel = (k?: string | null) => METODO.find(([x]) => x === k)?.[1] || "";
@@ -90,9 +92,10 @@ export function DatosForm({ restaurantId, d, set, provs, setProvs, onErr }: {
     </div>
     <div className="q-sec"><h4>Documento</h4>
       <div className="q-tgs">{TIPO_DOC.map(([k, l]) => <button key={k} type="button" className={d.documentoTipo === k ? "on" : ""} onClick={() => set({ documentoTipo: k })}>{l}</button>)}</div>
+      {d.documentoTipo === "nota_credito" && <p className="q-note" style={{ marginTop: -6 }}>Los insumos que agregues a una nota de crédito salen del stock (lo que devolviste al proveedor).</p>}
       <div className="q-g2">
         <Field label="N° del documento"><input value={d.documentoFolio} onChange={(e) => set({ documentoFolio: e.target.value })} placeholder="Ej: 10293" /></Field>
-        <Field label="Total" hint="Lo que dice el documento, con IVA."><input inputMode="decimal" value={d.total} onChange={(e) => set({ total: e.target.value.replace(/[^\d.]/g, "") })} placeholder="$" /></Field>
+        <Field label="Total" hint={d.documentoTipo === "nota_credito" ? "Lo que dice la nota, con IVA. Se descuenta de lo comprado." : "Lo que dice el documento, con IVA."}><input inputMode="decimal" value={d.total} onChange={(e) => set({ total: e.target.value.replace(/[^\d.]/g, "") })} placeholder="$" /></Field>
       </div>
       <div className="q-g2">
         <Field label="Llegó el"><input type="date" value={d.fechaEntrega} onChange={(e) => set({ fechaEntrega: e.target.value })} /></Field>
@@ -128,6 +131,23 @@ export function CompraStyles() {
     .q-spin{animation:qspin 1s linear infinite}@keyframes qspin{to{transform:rotate(360deg)}}
     .q-cin{display:flex;align-items:center;gap:6px}.q-cin em{font-style:normal;font-size:12.5px;color:var(--ink3);min-width:20px}
     .q-mval{padding:10px 12px;border-radius:10px;background:#FAF9F7;border:1px solid #F3F1EC;font-weight:700;font-variant-numeric:tabular-nums}
+    .q-leyendo{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--amber-tint);border:1px solid #FBD786;color:#8A5A00}
+    .q-leyendo.idle{background:#FAF9F7;border-color:var(--line);color:var(--ink2)}
+    .q-leyendo>svg{width:18px;height:18px;flex:none}.q-leyendo>span{flex:1;min-width:0;display:flex;flex-direction:column}
+    .q-leyendo b{font-size:13.5px;color:var(--ink)}.q-leyendo small{font-size:12.5px;color:var(--ink3)}.q-leyendo .q-btn{flex:none;white-space:nowrap}
+    .q-ll-c{font-weight:500;color:var(--ink3);font-size:12.5px;margin-left:6px}
+    .q-ll{display:flex;flex-direction:column;gap:8px}
+    .q-ll-r{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
+    .q-ll-r.off{background:#FAF9F7}.q-ll-r.off .q-ll-t span{color:var(--ink3)}
+    .q-ll-t{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--ink)}
+    .q-ll-t span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .q-ll-t em{flex:none;font-style:normal;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--amber-tint);color:#8A5A00}
+    .q-ll-t em.ok{background:#E8F5EC;color:#1F7A3D}
+    .q-ll-g{display:grid;grid-template-columns:minmax(0,1fr) 120px 130px;gap:8px}.q-ll-g .q-cin em{min-width:0;flex:none}
+    .q-ll-g select,.q-ll-g input{width:100%;min-width:0;font:inherit;font-size:14px;padding:9px 10px;border:1px solid var(--pline);border-radius:10px;background:#fff;color:var(--ink);outline:none}
+    .q-ll-g select:focus,.q-ll-g input:focus{border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-tint2)}
+    .q-ll-w{display:block;margin-top:6px;font-size:12px;color:#8A5A00}
+    @media(max-width:560px){.q-ll-g{grid-template-columns:1fr 1fr}.q-ll-g select{grid-column:1/-1}}
     @media(max-width:700px){.q-cfoto{flex-wrap:wrap}.q-cfoto-a{width:100%;padding-left:64px}}
   `}</style>;
 }
@@ -141,6 +161,50 @@ export function useProveedores(restaurantId: string | null | undefined) {
   return [provs, setProvs] as const;
 }
 
+type InsumoOpt = { id: string; nombre: string; unidadBase: string; ultimoPrecio?: number | null };
+type LineaUI = { texto: string; insumoId: string; cant: string; precio: string; match: "alias" | "parecido" | null; revisarUnidad: boolean; unidadDoc: string | null };
+type Leida = { lineas: LineaUI[]; insumos: InsumoOpt[]; provNuevo: { nombre: string; rut: string | null } | null };
+const UN_CORTA: Record<string, string> = { KG: "kg", GR: "g", LT: "L", ML: "ml", UN: "un", DOCENA: "doc", PAQUETE: "paq", CAJA: "caja", BANDEJA: "band", ATADO: "atado" };
+const UN_DOC: Record<string, string> = { kg: "kg", g: "g", l: "L", ml: "ml", un: "un", docena: "doc", paquete: "paq", caja: "caja", bandeja: "band", atado: "atado" };
+const numTxt = (n: number | null | undefined) => (n == null ? "" : String(Math.round(n * 1000) / 1000));
+
+/** Lo que leímos de la foto: cada línea con su insumo, cantidad y precio sin IVA, editables. */
+function LineasLeidas({ leida, setLeida, nc }: { leida: Leida; setLeida: (l: Leida) => void; nc: boolean }) {
+  const upd = (i: number, patch: Partial<LineaUI>) => setLeida({ ...leida, lineas: leida.lineas.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
+  const listas = leida.lineas.filter((l) => l.insumoId).length;
+  return (
+    <div className="q-sec"><h4>Lo que leímos <small className="q-ll-c">{listas} de {leida.lineas.length} con insumo</small></h4>
+      {leida.lineas.length === 0 && <p className="q-note" style={{ margin: 0 }}>No encontramos productos en la foto. Los agregas después de guardar.</p>}
+      <div className="q-ll">
+        {leida.lineas.map((l, i) => {
+          const ins = leida.insumos.find((x) => x.id === l.insumoId);
+          return (
+            <div key={i} className={`q-ll-r${l.insumoId ? "" : " off"}`}>
+              <div className="q-ll-t"><span title={l.texto}>{l.texto}</span>
+                {l.match === "alias" && l.insumoId && <em className="ok">Reconocido</em>}
+                {l.match === "parecido" && l.insumoId && <em>Revisa</em>}
+              </div>
+              <div className="q-ll-g">
+                <select value={l.insumoId} aria-label={`Insumo para ${l.texto}`} onChange={(e) => {
+                  const x = leida.insumos.find((y) => y.id === e.target.value);
+                  upd(i, { insumoId: e.target.value, match: null, precio: l.precio || (x?.ultimoPrecio != null ? String(x.ultimoPrecio) : "") });
+                }}>
+                  <option value="">No agregar</option>
+                  {leida.insumos.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+                </select>
+                <label className="q-cin"><input inputMode="decimal" value={l.cant} onChange={(e) => upd(i, { cant: e.target.value.replace(/[^\d.,]/g, "") })} aria-label="Cantidad" placeholder="Cant." /><em>{ins ? UN_CORTA[ins.unidadBase] || "" : UN_DOC[l.unidadDoc || ""] || ""}</em></label>
+                <label className="q-cin"><em>$</em><input inputMode="decimal" value={l.precio} onChange={(e) => upd(i, { precio: e.target.value.replace(/[^\d.]/g, "") })} aria-label="Precio unitario sin IVA" placeholder="Precio s/IVA" /></label>
+              </div>
+              {l.insumoId && l.revisarUnidad && <small className="q-ll-w">En el documento viene en «{l.unidadDoc}»: revisa que la cantidad esté en {ins ? UN_CORTA[ins.unidadBase] : "la unidad del insumo"}.</small>}
+            </div>
+          );
+        })}
+      </div>
+      {leida.lineas.length > 0 && <p className="q-note">Precio por unidad, sin IVA. {nc ? "Al guardar, lo elegido sale del stock (devolución)." : "Al guardar, cada insumo elegido suma su stock."} Lo que quede en «No agregar» lo puedes sumar después. La próxima vez reconocemos estos nombres solos.</p>}
+    </div>
+  );
+}
+
 export default function CompraNuevaV2() {
   const session = useSessionContext();
   const restaurantId = session?.selectedRestaurantId;
@@ -149,34 +213,93 @@ export default function CompraNuevaV2() {
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [leyendo, setLeyendo] = useState(false);
+  const [leida, setLeida] = useState<Leida | null>(null);
+  const [creandoProv, setCreandoProv] = useState(false);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
   // Viene desde Por comprar o Proveedores con ?proveedor=<id>
   useEffect(() => { const p = new URLSearchParams(window.location.search).get("proveedor"); if (p) setD((x) => ({ ...x, proveedorId: p })); }, []);
   const set = (patch: Partial<DatosCompra>) => setD((x) => ({ ...x, ...patch }));
   const salir = () => { window.location.href = "/panel/bodega/compras"; };
 
+  async function leer(url: string) {
+    if (!restaurantId) return;
+    setLeyendo(true); setErr("");
+    try {
+      const r = await fetch("/api/panel/bodega/compras/leer-foto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, fotoUrl: url }) });
+      const x = await r.json().catch(() => ({}));
+      if (!r.ok || !x.doc) { say(x.error || "No pudimos leer la foto. Completa los datos a mano."); return; }
+      const doc = x.doc;
+      setD((p) => ({ ...p, documentoTipo: doc.tipo || p.documentoTipo, documentoFolio: doc.folio || p.documentoFolio,
+        total: doc.total != null ? String(doc.total) : p.total, fechaEntrega: doc.fecha || p.fechaEntrega, proveedorId: doc.proveedorId || p.proveedorId }));
+      setLeida({
+        insumos: x.insumos || [],
+        provNuevo: !doc.proveedorId && doc.proveedorNombre ? { nombre: doc.proveedorNombre, rut: doc.proveedorRut } : null,
+        lineas: (doc.lineas || []).map((l: { texto: string; insumoId: string | null; cantidad: number | null; precioUnitNeto: number | null; match: LineaUI["match"]; revisarUnidad: boolean; unidad: string | null }) => ({
+          texto: l.texto, insumoId: l.insumoId || "", cant: numTxt(l.cantidad), precio: l.precioUnitNeto != null ? String(Math.round(l.precioUnitNeto)) : "",
+          match: l.match, revisarUnidad: l.revisarUnidad, unidadDoc: l.unidad && l.unidad !== "otra" ? l.unidad : null })),
+      });
+      say("Listo, revisa lo que leímos");
+    } catch { say("No pudimos leer la foto. Completa los datos a mano."); }
+    finally { setLeyendo(false); }
+  }
+
+  async function crearProvLeido() {
+    if (!leida?.provNuevo || !restaurantId) return;
+    setCreandoProv(true);
+    const r = await fetch("/api/panel/bodega/proveedores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, nombre: leida.provNuevo.nombre, rut: leida.provNuevo.rut || undefined }) });
+    const x = await r.json().catch(() => ({}));
+    setCreandoProv(false);
+    if (!r.ok || !x.proveedor) { say(x.error || "No se pudo crear el proveedor"); return; }
+    setProvs([...provs, x.proveedor].sort((a, b) => a.nombre.localeCompare(b.nombre)));
+    set({ proveedorId: x.proveedor.id }); setLeida({ ...leida, provNuevo: null });
+  }
+
+  const aAgregar = (leida?.lineas || []).filter((l) => l.insumoId);
+
   async function guardar() {
     const c = cuerpoCompra(d);
     if (c.error) { setErr(c.error); return; }
+    for (const l of aAgregar) {
+      if (!(parseFloat(l.cant.replace(",", ".")) > 0)) { setErr(`Falta la cantidad de «${l.texto}» (o déjalo en «No agregar»).`); return; }
+      if (!(parseFloat(l.precio) >= 0)) { setErr(`Falta el precio sin IVA de «${l.texto}» (o déjalo en «No agregar»).`); return; }
+    }
     setSaving(true); setErr("");
     const r = await fetch("/api/panel/bodega/compras", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, ...c.body }) });
     const x = await r.json().catch(() => ({}));
     if (!r.ok || !x.compra?.id) { setSaving(false); setErr(x.error || "No se pudo guardar la compra."); return; }
-    window.location.href = `/panel/bodega/compras/${x.compra.id}?linea=nueva`;
+    // Una por una (cada línea mueve stock en su propia transacción, igual que agregarlas a mano).
+    let fallas = 0;
+    for (const l of aAgregar) {
+      const rl = await fetch(`/api/panel/bodega/compras/${x.compra.id}/lineas`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId, insumoId: l.insumoId, cantidad: parseFloat(l.cant.replace(",", ".")), precioUnitNeto: l.precio, textoFoto: l.texto }) }).catch(() => null);
+      if (!rl?.ok) fallas++;
+    }
+    const quedan = (leida?.lineas.length || 0) - aAgregar.length + fallas;
+    window.location.href = `/panel/bodega/compras/${x.compra.id}${!leida || aAgregar.length === 0 || quedan > 0 ? "?linea=nueva" : ""}`;
   }
 
+  const nc = d.documentoTipo === "nota_credito";
   return (
     <>
       <ComprasV2 />
       <div className="q">
         <Panel open onClose={salir} title="Registrar compra"
-          footer={<><Btn onClick={salir}>Cancelar</Btn><Btn kind="pri" disabled={saving} onClick={guardar}>{saving ? "Guardando…" : "Guardar y agregar insumos"}</Btn></>}>
+          footer={<><Btn onClick={salir}>Cancelar</Btn><Btn kind="pri" disabled={saving || leyendo} onClick={guardar}>{saving ? "Guardando…" : aAgregar.length ? `Guardar con ${aAgregar.length} ${aAgregar.length === 1 ? "insumo" : "insumos"}` : "Guardar y agregar insumos"}</Btn></>}>
           {err && <div className="q-err" style={{ marginTop: 16 }}>{err}</div>}
           <div className="q-sec">
-            <FotoBox url={d.fotoUrl} onUrl={(u) => set({ fotoUrl: u })} titulo="Foto de la factura" texto="Boleta, factura o nota de entrega. Queda guardada con la compra." onErr={say} />
-            <p className="q-note">Después de guardar, agregas lo que llegó: cada insumo suma su stock y actualiza su último precio.</p>
+            <FotoBox url={d.fotoUrl} onUrl={(u) => { set({ fotoUrl: u }); if (u) leer(u); else setLeida(null); }} titulo="Foto del documento" texto="Sube la foto y la leemos: factura, boleta o nota de crédito." onErr={say} />
+            {leyendo
+              ? <div className="q-leyendo"><Loader2 className="q-spin" /><span><b>Leyendo el documento…</b><small>Toma unos segundos. Completamos los datos y los productos.</small></span></div>
+              : d.fotoUrl && !leida
+                ? <div className="q-leyendo idle"><Sparkles /><span><b>¿No se completó?</b><small>Puedes volver a intentarlo o llenar los datos a mano.</small></span><Btn kind="link" type="button" onClick={() => d.fotoUrl && leer(d.fotoUrl)}>Leer de nuevo</Btn></div>
+                : <p className="q-note">{leida ? "Revisa los datos: los leímos de la foto." : "Después de guardar, agregas lo que llegó: cada insumo suma su stock y actualiza su último precio."}</p>}
+            {leida?.provNuevo && !d.proveedorId && (
+              <div className="q-leyendo idle"><Plus /><span><b>{leida.provNuevo.nombre}</b><small>{leida.provNuevo.rut ? `RUT ${leida.provNuevo.rut} · ` : ""}No está en tus proveedores</small></span><Btn kind="pri" type="button" disabled={creandoProv} onClick={crearProvLeido}>{creandoProv ? "Creando…" : "Crear"}</Btn></div>
+            )}
           </div>
           {restaurantId && <DatosForm restaurantId={restaurantId} d={d} set={set} provs={provs} setProvs={setProvs} onErr={say} />}
+          {leida && <LineasLeidas leida={leida} setLeida={setLeida} nc={nc} />}
         </Panel>
         <Toast text={toast} />
         <CompraStyles />

@@ -12,6 +12,7 @@
 import { prisma } from "@/lib/prisma";
 import { leerItems, norm, type ItemVenta } from "@/lib/bodega/descontarVenta";
 import { convertir, crearCalculadora, type PrepCalc } from "@/lib/bodega/recetas";
+import { leerCombos, type ParteCombo } from "@/lib/bodega/combos";
 
 const ymdCL = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 
@@ -75,7 +76,10 @@ export async function cargarContexto(bodegaId: string) {
     const cands = (porNombre.get(norm(it.nombre)) || []).filter((d) => !it.menuRestaurantId || d.restaurantId === it.menuRestaurantId);
     return cands.find((d) => !d.deletedAt) || cands[0] || null;
   };
-  return { bodegaId, locales, dishes, recetaDe: new Map(recetas.map((r) => [r.dishId, r])), insumoInfo, prepDe: calc.prepDe, calc, resolver };
+  // Combos: sus partes (platos) se descuentan con su propia receta.
+  const comboIds = recetas.filter((r) => r.modo === "combo").map((r) => r.dishId);
+  const partesDe = comboIds.length ? await leerCombos(prisma, comboIds) : new Map<string, ParteCombo[]>();
+  return { bodegaId, locales, dishes, recetaDe: new Map(recetas.map((r) => [r.dishId, r])), partesDe, insumoInfo, prepDe: calc.prepDe, calc, resolver };
 }
 
 /** Abre una cantidad de un insumo en sus ingredientes si es una preparación (en cadena). */
@@ -138,14 +142,25 @@ export async function consumoTeorico(ctx: Contexto, desde: Date, hasta: Date, lo
         const q = convertir(cantidad, unidad, ins.unidadBase);
         if (q != null) abrir(ctx, ins.id, q, sumar);
       };
-      if (r.modo === "tal_cual") {
-        const ins = r.insumoId ? ctx.insumoInfo.get(r.insumoId) : undefined;
-        if (ins) abrir(ctx, ins.id, it.qty, sumar);
-        return;
-      }
-      for (const l of r.lineas) {
-        if (l.tipo === "envase" && !conEnvases) continue;
-        linea(l.insumoId, l.cantidad * it.qty, l.unidad);
+      type R = NonNullable<typeof r>;
+      const base = (rr: R, qty: number) => {
+        if (rr.modo === "no_descontar") { prod.costo += (rr.costoEstimado || 0) * qty; return; }
+        if (rr.modo === "tal_cual") {
+          const ins = rr.insumoId ? ctx.insumoInfo.get(rr.insumoId) : undefined;
+          if (ins) abrir(ctx, ins.id, qty, sumar);
+          return;
+        }
+        if (rr.modo === "combo") return;
+        for (const l of rr.lineas) {
+          if (l.tipo === "envase" && !conEnvases) continue;
+          linea(l.insumoId, l.cantidad * qty, l.unidad);
+        }
+      };
+      if (r.modo === "combo") {
+        for (const p of ctx.partesDe.get(d.id) || []) { const rp = ctx.recetaDe.get(p.dishId); if (rp) base(rp, it.qty * p.cantidad); }
+      } else {
+        if (r.modo === "tal_cual") { base(r, it.qty); return; }
+        base(r, it.qty);
       }
       for (const m of r.modificadores) {
         const elegido = it.optionIds.includes(m.optionId) || (!!m.option?.name && it.optionNombres.includes(norm(m.option.name)));

@@ -17,7 +17,7 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
   return r?.ownerId === panelId;
 }
 
-const TIPOS = ["factura", "boleta", "nota_entrega"];
+const TIPOS = ["factura", "boleta", "nota_credito", "nota_entrega"];
 const METODOS = ["transferencia", "efectivo", "debito", "webpay"];
 const ESTADOS_PAGO = ["por_pagar", "pagada"];
 
@@ -91,7 +91,8 @@ export async function POST(req: NextRequest) {
       proveedorNombre: prov.nombre,
       documentoTipo,
       documentoFolio,
-      totalDeclarado: total,
+      // Nota de crédito: total en negativo, así resta en lo comprado y en lo por pagar.
+      totalDeclarado: documentoTipo === "nota_credito" ? -total : total,
       metodoPago,
       estadoPago,
       comentarios: typeof body?.comentarios === "string" && body.comentarios.trim() ? body.comentarios.trim() : null,

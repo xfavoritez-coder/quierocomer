@@ -24,11 +24,12 @@ type Ins = {
 type Tipo = "ingrediente" | "envase";
 type Linea = { insumoId: string; cantidad: number; unidad: string; tipo: Tipo };
 type Mod = { optionId: string; insumoId: string; cantidad: number; unidad: string };
-type Modo = "receta" | "tal_cual" | "no_descontar";
+type Modo = "receta" | "tal_cual" | "no_descontar" | "combo";
+type ParteCombo = { dishId: string; cantidad: number };
 type Receta = { dishId: string; modo: Modo; insumoId: string | null; costoEstimado: number | null; lineas: Linea[]; modificadores: Mod[] };
 type Prep = { id: string; insumoId: string; rinde: number; lineas: Linea[] };
 type Plato = { id: string; nombre: string; precio: number; foto: string | null; activo: boolean; categoriaId: string; categoria: string; catPos: number; pos: number; opciones: { id: string; nombre: string }[] };
-type Data = { platos: Plato[]; recetas: Receta[]; preparaciones: Prep[]; insumos: Ins[]; descuentoActivo: boolean };
+type Data = { platos: Plato[]; recetas: Receta[]; combos?: Record<string, ParteCombo[]>; preparaciones: Prep[]; insumos: Ins[]; descuentoActivo: boolean };
 type Pestana = "platos" | "preparaciones" | "por-revisar";
 type Calc = ReturnType<typeof crearCalculadora>;
 
@@ -111,19 +112,31 @@ export default function RecetasV2() {
   const calc = useMemo(() => crearCalculadora(insumos, preps as PrepCalc[]), [insumos, preps]);
   const recByDish = useMemo(() => new Map((data?.recetas || []).map((r) => [r.dishId, r])), [data]);
 
+  // Costo de un plato según cómo descuenta (un combo suma el costo de sus platos).
+  const costoDe = useCallback((dishId: string, prof = 0): { costo: number | null; sinPrecio: boolean } => {
+    const r = recByDish.get(dishId);
+    if (!r) return { costo: null, sinPrecio: false };
+    if (r.modo === "receta") {
+      const ing = r.lineas.filter((l) => l.tipo !== "envase");
+      if (ing.length) { const c = calc.costoLineas(ing); return { costo: c.valor, sinPrecio: c.sinPrecio }; }
+    } else if (r.modo === "tal_cual" && r.insumoId) {
+      const c = calc.costoUnit(r.insumoId); return { costo: c.sinPrecio ? null : c.valor, sinPrecio: c.sinPrecio };
+    } else if (r.modo === "no_descontar" && r.costoEstimado != null) return { costo: r.costoEstimado, sinPrecio: false };
+    else if (r.modo === "combo" && prof === 0) {
+      const partes = data?.combos?.[dishId] || [];
+      let t = 0, alguno = false, sinPrecio = false;
+      for (const x of partes) { const c = costoDe(x.dishId, 1); if (c.costo != null) { t += c.costo * x.cantidad; alguno = true; } else sinPrecio = true; if (c.sinPrecio) sinPrecio = true; }
+      return { costo: alguno ? t : null, sinPrecio };
+    }
+    return { costo: null, sinPrecio: false };
+  }, [recByDish, calc, data]);
   // Costo y margen de cada plato según cómo descuenta.
   const resumen = useCallback((p: Plato) => {
     const r = recByDish.get(p.id);
     if (!r) return { r, costo: null as number | null, m: null as number | null, sinPrecio: false };
-    let costo: number | null = null, sinPrecio = false;
-    if (r.modo === "receta") {
-      const ing = r.lineas.filter((l) => l.tipo !== "envase");
-      if (ing.length) { const c = calc.costoLineas(ing); costo = c.valor; sinPrecio = c.sinPrecio; }
-    } else if (r.modo === "tal_cual" && r.insumoId) {
-      const c = calc.costoUnit(r.insumoId); costo = c.sinPrecio ? null : c.valor; sinPrecio = c.sinPrecio;
-    } else if (r.modo === "no_descontar" && r.costoEstimado != null) costo = r.costoEstimado;
+    const { costo, sinPrecio } = costoDe(p.id);
     return { r, costo, m: costo != null ? margen(p.precio, costo) : null, sinPrecio };
-  }, [recByDish, calc]);
+  }, [recByDish, costoDe]);
 
   const platos = data?.platos || [];
   const grupos = useMemo(() => {
@@ -206,6 +219,7 @@ export default function RecetasV2() {
                       const sub = !r ? <em className="rc2-iv">Sin receta · no descuenta</em>
                         : r.modo === "no_descontar" ? "No descuenta de bodega"
                         : r.modo === "tal_cual" ? `Se vende tal cual · ${r.insumoId ? insById.get(r.insumoId)?.nombre || "—" : "elige el insumo"}`
+                        : r.modo === "combo" ? `Combo · ${(data?.combos?.[p.id] || []).map((x) => (x.cantidad !== 1 ? `${qty(x.cantidad)} ` : "") + (platos.find((y) => y.id === x.dishId)?.nombre || "—")).join(" + ") || "elige los platos"}`
                         : nIng ? plural(nIng, "ingrediente") + (nMod ? ` · ${nMod} con modificadores` : "") : <em className="rc2-iv">Sin ingredientes · no descuenta</em>;
                       return (
                         <button key={p.id} className="rc2-row" onClick={() => go({ plato: p.id, preparacion: null, producir: null })}>
@@ -267,6 +281,7 @@ export default function RecetasV2() {
       {estado === "ok" && data && restaurantId && platoAbierto && (
         <PanelPlato key={platoAbierto.id} restaurantId={restaurantId} plato={platoAbierto} receta={recByDish.get(platoAbierto.id) || null}
           insumos={insumos} prepByIns={prepByIns} calc={calc} onClose={cerrar}
+          platos={platos} partes={data.combos?.[platoAbierto.id] || []} recByDish={recByDish} costoDe={costoDe}
           onSaved={(t) => { say(t); cerrar(); load(); }} />
       )}
       {estado === "ok" && data && restaurantId && (prepSel === "nueva" || prepAbierta) && (
@@ -360,8 +375,9 @@ const deBorr = (ls: Borrador[], tipo: Tipo): Linea[] => ls.map((l) => ({ insumoI
 const nuevaLinea = (i: Ins): Borrador => { const d = lineaPorDefecto(i.unidadBase); return { insumoId: i.id, cant: qty(d.cantidad), unidad: d.unidad }; };
 
 // ── Panel: receta del plato ──
-function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onClose, onSaved }: {
+function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onClose, onSaved, platos, partes: partes0, recByDish, costoDe }: {
   restaurantId: string; plato: Plato; receta: Receta | null; insumos: Ins[]; prepByIns: Map<string, Prep>; calc: Calc;
+  platos: Plato[]; partes: ParteCombo[]; recByDish: Map<string, Receta>; costoDe: (dishId: string) => { costo: number | null; sinPrecio: boolean };
   onClose: () => void; onSaved: (t: string) => void;
 }) {
   const insById = useMemo(() => new Map(insumos.map((i) => [i.id, i])), [insumos]);
@@ -372,16 +388,22 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
   const [talCual, setTalCual] = useState(receta?.insumoId || "");
   const [costoEst, setCostoEst] = useState(receta?.costoEstimado != null ? String(Math.round(receta.costoEstimado)) : "");
   const [nuevoMod, setNuevoMod] = useState<{ optionId: string; insumoId: string; cant: string } | null>(null);
+  const [partes, setPartes] = useState<{ dishId: string; cant: string }[]>(partes0.map((x) => ({ dishId: x.dishId, cant: qty(x.cantidad) })));
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
 
   const activos = insumos.filter((i) => i.activo);
+  // Combo: platos que lo componen (no el mismo ni otro combo).
+  const partesL = partes.map((x) => ({ dishId: x.dishId, cantidad: num(x.cant) })).filter((x) => x.cantidad > 0);
+  const elegibles = platos.filter((x) => x.id !== plato.id && recByDish.get(x.id)?.modo !== "combo" && !partes.some((y) => y.dishId === x.id));
+  const cCombo = partesL.reduce((a, x) => { const k = costoDe(x.dishId); return { t: a.t + (k.costo || 0) * x.cantidad, n: a.n + (k.costo != null ? 1 : 0), falta: a.falta || k.costo == null || k.sinPrecio }; }, { t: 0, n: 0, falta: false });
   const envases = activos.filter(esEnvase);
   const ingL = deBorr(ing, "ingrediente");
   const c = calc.costoLineas(ingL);
   const neto = plato.precio / IVA;
   const costo = modo === "receta" ? (ingL.length ? c.valor : null)
-    : modo === "tal_cual" ? (talCual && !calc.costoUnit(talCual).sinPrecio ? calc.costoUnit(talCual).valor : null) : null;
+    : modo === "tal_cual" ? (talCual && !calc.costoUnit(talCual).sinPrecio ? calc.costoUnit(talCual).valor : null)
+    : modo === "combo" ? (cCombo.n ? cCombo.t : null) : null;
   const m = costo != null ? margen(plato.precio, costo) : null;
   const cEnv = calc.costoLineas(deBorr(env, "envase")).valor;
   const mLlevar = costo != null && env.length ? margen(plato.precio, costo + cEnv) : null;
@@ -394,7 +416,7 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
     const r = await fetch(`/api/panel/bodega/recetas/${plato.id}`, {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ restaurantId, modo, insumoId: modo === "tal_cual" ? talCual || null : null, costoEstimado: costoEst ? num(costoEst) : null,
-        lineas: [...ingL, ...deBorr(env, "envase")], modificadores: mods }),
+        lineas: [...ingL, ...deBorr(env, "envase")], modificadores: mods, platos: modo === "combo" ? partesL : undefined }),
     }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
     setSaving(false);
@@ -402,48 +424,7 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
     onSaved("Receta guardada");
   };
 
-  return (
-    <Panel open onClose={onClose} title={plato.nombre} lead={<Thumb name={plato.nombre} foto={plato.foto} size={36} />}
-      footer={<><Btn onClick={onClose}>Cancelar</Btn><Btn kind="pri" disabled={saving || (modo === "tal_cual" && !talCual)} onClick={guardar}>{saving ? "Guardando…" : "Guardar"}</Btn></>}>
-      {err && <div className="q-err" style={{ marginTop: 16 }}>{err}</div>}
-      {modo !== "no_descontar" && costo != null && (
-        <div className="rc2-sec">
-          <div className="rc2-st3">
-            <div><small>Precio sin IVA</small><b>{fmt(neto)}</b></div>
-            <div><small>Costo</small><b>{fmt(costo)}</b></div>
-            <div><small>Margen · meta {META_MARGEN}%</small>{m != null && <MgPill m={m} />}</div>
-          </div>
-          {modo === "receta" && c.sinPrecio && <div className="rc2-warn">Un insumo no tiene precio: el costo real es más alto.</div>}
-        </div>
-      )}
-      <div className="rc2-sec">
-        <h4>¿Cómo se descuenta de bodega?</h4>
-        <div className="rc2-seg">
-          {([["receta", "Con receta"], ["tal_cual", "Tal cual"], ["no_descontar", "No descontar"]] as [Modo, string][]).map(([k, l]) => (
-            <button key={k} type="button" className={modo === k ? "is-on" : ""} onClick={() => setModo(k)}>{l}</button>
-          ))}
-        </div>
-        <small className="rc2-ph">{modo === "receta" ? "Lo que lleva el plato, con cantidades." : modo === "tal_cual" ? "Se vende como llega (una bebida en lata): equivale a 1 del insumo." : "El plato no tiene receta. Sirve para platos que cambian cada día."}</small>
-      </div>
-
-      {modo === "receta" && (<>
-        <div className="rc2-sec">
-          <h4>Ingredientes <small>por porción</small></h4>
-          {!ing.length && <small className="rc2-ph rc2-ph0">Agrega lo que lleva una porción: insumos de tu bodega o preparaciones.</small>}
-          <Lineas lineas={ing} setLineas={setIng} insById={insById} prepByIns={prepByIns} calc={calc} pie="Costo por porción" />
-          <Buscador placeholder="Agregar insumo o preparación…" opciones={activos} insById={insById} prepByIns={prepByIns} calc={calc}
-            onPick={(i) => { if (!ing.some((l) => l.insumoId === i.id)) setIng([...ing, nuevaLinea(i)]); }} />
-          <small className="rc2-ph">Si una porción lleva media palta, escribe 0,5.</small>
-        </div>
-        <div className="rc2-sec">
-          <h4>Para llevar <small>envases que se suman</small></h4>
-          {!env.length && <small className="rc2-ph rc2-ph0">Agrega el envase, la bolsa o los cubiertos.</small>}
-          <Lineas lineas={env} setLineas={setEnv} insById={insById} prepByIns={prepByIns} calc={calc} pie="Envases" envase />
-          <Buscador placeholder="Agregar envase…" opciones={envases.length ? envases : activos} insById={insById} prepByIns={prepByIns} calc={calc}
-            onPick={(i) => { if (!env.some((l) => l.insumoId === i.id)) setEnv([...env, { insumoId: i.id, cant: "1", unidad: lineaPorDefecto(i.unidadBase).unidad }]); }} />
-          {env.length > 0 && costo != null && <div className="rc2-pmg"><span>Costo para llevar · {fmt(costo + cEnv)}</span>{mLlevar != null && <MgPill m={mLlevar} />}</div>}
-          <small className="rc2-ph">Se descuentan solo en pedidos para llevar, Tienda online y delivery.</small>
-        </div>
+  const modsSec = (
         <div className="rc2-sec">
           <h4>Con modificadores</h4>
           {!mods.length && !nuevoMod && <small className="rc2-ph rc2-ph0">Si una opción cambia lo que lleva (tamaño grande, proteína extra), agrégala aquí.</small>}
@@ -485,12 +466,82 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
           )}
           {!plato.opciones.length && <small className="rc2-ph">Este plato no tiene modificadores en Mi carta.</small>}
         </div>
+  );
+
+  return (
+    <Panel open onClose={onClose} title={plato.nombre} lead={<Thumb name={plato.nombre} foto={plato.foto} size={36} />}
+      footer={<><Btn onClick={onClose}>Cancelar</Btn><Btn kind="pri" disabled={saving || (modo === "tal_cual" && !talCual) || (modo === "combo" && !partesL.length)} onClick={guardar}>{saving ? "Guardando…" : "Guardar"}</Btn></>}>
+      {err && <div className="q-err" style={{ marginTop: 16 }}>{err}</div>}
+      {modo !== "no_descontar" && costo != null && (
+        <div className="rc2-sec">
+          <div className="rc2-st3">
+            <div><small>Precio sin IVA</small><b>{fmt(neto)}</b></div>
+            <div><small>Costo</small><b>{fmt(costo)}</b></div>
+            <div><small>Margen · meta {META_MARGEN}%</small>{m != null && <MgPill m={m} />}</div>
+          </div>
+          {modo === "receta" && c.sinPrecio && <div className="rc2-warn">Un insumo no tiene precio: el costo real es más alto.</div>}
+          {modo === "combo" && cCombo.falta && <div className="rc2-warn">Un plato del combo no tiene receta o le falta un precio: el costo real es más alto.</div>}
+        </div>
+      )}
+      <div className="rc2-sec">
+        <h4>¿Cómo se descuenta de bodega?</h4>
+        <div className="rc2-seg">
+          {([["receta", "Receta"], ["combo", "Combo"], ["tal_cual", "Tal cual"], ["no_descontar", "No descontar"]] as [Modo, string][]).map(([k, l]) => (
+            <button key={k} type="button" className={modo === k ? "is-on" : ""} onClick={() => setModo(k)}>{l}</button>
+          ))}
+        </div>
+        <small className="rc2-ph">{modo === "receta" ? "Lo que lleva el plato, con cantidades." : modo === "combo" ? "Se arma con otros platos de tu carta: cada venta descuenta la receta de cada uno." : modo === "tal_cual" ? "Se vende como llega (una bebida en lata): equivale a 1 del insumo." : "El plato no tiene receta. Sirve para platos que cambian cada día."}</small>
+      </div>
+
+      {modo === "receta" && (<>
+        <div className="rc2-sec">
+          <h4>Ingredientes <small>por porción</small></h4>
+          {!ing.length && <small className="rc2-ph rc2-ph0">Agrega lo que lleva una porción: insumos de tu bodega o preparaciones.</small>}
+          <Lineas lineas={ing} setLineas={setIng} insById={insById} prepByIns={prepByIns} calc={calc} pie="Costo por porción" />
+          <Buscador placeholder="Agregar insumo o preparación…" opciones={activos} insById={insById} prepByIns={prepByIns} calc={calc}
+            onPick={(i) => { if (!ing.some((l) => l.insumoId === i.id)) setIng([...ing, nuevaLinea(i)]); }} />
+          <small className="rc2-ph">Si una porción lleva media palta, escribe 0,5.</small>
+        </div>
+        <div className="rc2-sec">
+          <h4>Para llevar <small>envases que se suman</small></h4>
+          {!env.length && <small className="rc2-ph rc2-ph0">Agrega el envase, la bolsa o los cubiertos.</small>}
+          <Lineas lineas={env} setLineas={setEnv} insById={insById} prepByIns={prepByIns} calc={calc} pie="Envases" envase />
+          <Buscador placeholder="Agregar envase…" opciones={envases.length ? envases : activos} insById={insById} prepByIns={prepByIns} calc={calc}
+            onPick={(i) => { if (!env.some((l) => l.insumoId === i.id)) setEnv([...env, { insumoId: i.id, cant: "1", unidad: lineaPorDefecto(i.unidadBase).unidad }]); }} />
+          {env.length > 0 && costo != null && <div className="rc2-pmg"><span>Costo para llevar · {fmt(costo + cEnv)}</span>{mLlevar != null && <MgPill m={mLlevar} />}</div>}
+          <small className="rc2-ph">Se descuentan solo en pedidos para llevar, Tienda online y delivery.</small>
+        </div>
+        {modsSec}
         {can && (
           <div className="rc2-sec">
             <h4>Con tu stock de hoy</h4>
             <div className="rc2-can"><b>{can.n}</b><span>{plato.nombre} se pueden preparar.<small>Lo primero que se acaba: {insById.get(can.limitante)?.nombre} (quedan {fq(insById.get(can.limitante)?.stockActual || 0, insById.get(can.limitante)?.unidadBase || "UN")}).</small></span></div>
           </div>
         )}
+      </>)}
+
+      {modo === "combo" && (<>
+        <div className="rc2-sec">
+          <h4>Platos del combo <small>por combo vendido</small></h4>
+          {!partes.length && <small className="rc2-ph rc2-ph0">Agrega los platos que trae (ej. Hamburguesa + Papas fritas). Cada uno descuenta su propia receta.</small>}
+          {partes.map((x, j) => {
+            const pl = platos.find((y) => y.id === x.dishId);
+            const r = recByDish.get(x.dishId);
+            const k = costoDe(x.dishId);
+            return (
+              <div key={x.dishId} className="rc2-cb">
+                <span className="rc2-lnm"><b>{pl?.nombre || "Plato borrado"}</b><small>{!r ? "Sin receta · no descuenta" : k.costo != null ? `Costo ${fmt(k.costo)} c/u` : r.modo === "no_descontar" ? "No descuenta" : "Sin costo"}</small></span>
+                <label className="rc2-q"><input inputMode="decimal" value={x.cant} aria-label={`Cantidad de ${pl?.nombre || "plato"}`} onChange={(e) => setPartes(partes.map((y, i) => (i === j ? { ...y, cant: e.target.value } : y)))} /><span>un</span></label>
+                <button type="button" className="rc2-x" aria-label="Quitar" onClick={() => setPartes(partes.filter((_, i) => i !== j))}>✕</button>
+              </div>
+            );
+          })}
+          <select className="rc2-sel" value="" onChange={(e) => { if (e.target.value) setPartes([...partes, { dishId: e.target.value, cant: "1" }]); }} aria-label="Agregar plato al combo" style={{ marginTop: 8 }}>
+            <option value="">Agregar plato…</option>{elegibles.map((x) => <option key={x.id} value={x.id}>{x.nombre}{recByDish.get(x.id) ? "" : " (sin receta)"}</option>)}
+          </select>
+          <small className="rc2-ph">Los envases se descuentan con la receta de cada plato (solo para llevar). Si el combo trae algo a elección (la bebida), agrégalo abajo como opción.</small>
+        </div>
+        {modsSec}
       </>)}
 
       {modo === "tal_cual" && (
@@ -713,8 +764,8 @@ function RecetasStyles() {
 .rc2-st3>div{background:#FAF9F7;border:1px solid #EFEDE8;border-radius:12px;padding:10px 12px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 .rc2-st3 small{font-size:12px;font-weight:600;color:var(--ink3)}.rc2-st3 b{font:700 14px var(--mono);white-space:nowrap}
 .rc2-warn{margin-top:10px;background:var(--amber-tint2);border-radius:10px;padding:9px 12px;font-size:13px;color:#6B4600}
-.rc2-seg{display:grid;grid-template-columns:repeat(3,1fr);background:#F3F1EC;border-radius:11px;padding:3px;gap:3px}
-.rc2 .rc2-seg button{padding:8px 6px;border-radius:9px;font-weight:600;font-size:13px;color:var(--ink2)}
+.rc2-seg{display:grid;grid-template-columns:repeat(4,1fr);background:#F3F1EC;border-radius:11px;padding:3px;gap:3px}
+.rc2 .rc2-seg button{padding:8px 6px;border-radius:9px;font-weight:600;font-size:13px;color:var(--ink2);white-space:nowrap}
 .rc2-seg button.is-on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(41,37,36,.12),0 0 0 1px #E7E4DD}
 .rc2-ph{display:block;color:var(--ink3);font-size:12px;margin-top:6px;line-height:1.45}
 .rc2-ph0{margin:0 0 10px}
@@ -748,6 +799,7 @@ function RecetasStyles() {
 .rc2-po small{font:600 12px var(--mono);color:var(--ink3);white-space:nowrap}
 .rc2-none{display:block;padding:8px 10px;color:var(--ink3);font-size:12.5px}
 .rc2-pmg{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;font-size:13px;color:var(--ink2)}
+.rc2-cb{display:grid;grid-template-columns:minmax(0,1fr) 92px auto;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed #EFEDE8}
 .rc2-r2{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px dashed #EFEDE8;font-size:13.5px}
 .rc2-r2>span{min-width:0}.rc2-r2 b{font-weight:600}
 .rc2-r2>small{font-size:12px;color:var(--ink3);text-align:right;margin-left:auto}
@@ -789,7 +841,7 @@ function RecetasStyles() {
  .rc2-ln{grid-template-columns:28px minmax(0,1fr) 88px 22px}
  .rc2-sub{display:none}
  .rc2-tot{padding:10px 30px 2px 36px}
- .rc2 .rc2-seg button{font-size:12px;padding:8px 4px}
+ .rc2 .rc2-seg button{font-size:11.5px;padding:8px 2px;letter-spacing:-.1px}
  .rc2-po small{display:none}
  .rc2-nmod{grid-template-columns:1fr}
 }

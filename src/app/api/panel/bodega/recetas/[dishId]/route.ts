@@ -1,16 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma, runInTx } from "@/lib/prisma";
+import { asegurarTablaCombos, guardarCombo, type ParteCombo } from "@/lib/bodega/combos";
 import { ErrorRecetas, UNIDADES_OK, bodegaDelLocal, errorRecetas, leerLineas } from "@/lib/bodega/recetasApi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MODOS = ["receta", "tal_cual", "no_descontar"];
+const MODOS = ["receta", "tal_cual", "no_descontar", "combo"];
 
 /**
  * PUT /api/panel/bodega/recetas/[dishId]
  * Body: { restaurantId, modo, insumoId?, costoEstimado?, lineas: [{insumoId,cantidad,unidad,tipo}],
- *         modificadores: [{optionId,insumoId,cantidad,unidad}] }
+ *         modificadores: [{optionId,insumoId,cantidad,unidad}], platos?: [{dishId,cantidad}] (modo «combo») }
  * Guarda cómo descuenta el plato. Las líneas se guardan siempre (aunque el modo sea otro)
  * para no perderlas al cambiar de modo. «Con receta» sin nada = vuelve a «Sin receta».
  */
@@ -42,6 +43,24 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ dish
   }
   if (modo === "tal_cual" && !insumoTalCual) return NextResponse.json({ error: "Elige qué insumo es" }, { status: 400 });
 
+  // Combo: los platos que lo componen (de esta carta, que no sean el mismo combo ni otro combo).
+  const partes: ParteCombo[] = [];
+  if (modo === "combo") {
+    const vistosP = new Set<string>();
+    for (const p of Array.isArray(body?.platos) ? body.platos.slice(0, 30) : []) {
+      const cantidad = Number(p?.cantidad);
+      if (typeof p?.dishId !== "string" || p.dishId === dishId || vistosP.has(p.dishId) || !Number.isFinite(cantidad) || cantidad <= 0) continue;
+      vistosP.add(p.dishId);
+      partes.push({ dishId: p.dishId, cantidad });
+    }
+    if (!partes.length) return NextResponse.json({ error: "Elige los platos que trae el combo" }, { status: 400 });
+    const ok = await prisma.dish.findMany({ where: { id: { in: partes.map((p) => p.dishId) }, restaurantId, deletedAt: null }, select: { id: true, receta: { select: { modo: true } } } });
+    if (ok.length !== partes.length) return NextResponse.json({ error: "Un plato no es de tu carta" }, { status: 400 });
+    if (ok.some((d) => d.receta?.modo === "combo")) return NextResponse.json({ error: "Un combo no puede llevar otro combo" }, { status: 400 });
+  }
+  const previo = await prisma.receta.findUnique({ where: { dishId }, select: { modo: true } });
+  if (modo === "combo" || previo?.modo === "combo") await asegurarTablaCombos();
+
   // Todos los insumos tienen que ser de la bodega del local.
   const usados = Array.from(new Set([...lineas.map((l) => l.insumoId), ...mods.map((m) => m.insumoId), ...(insumoTalCual ? [insumoTalCual] : [])]));
   if (usados.length) {
@@ -58,11 +77,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ dish
     const out = await runInTx(async (tx) => {
       const vacia = modo === "receta" && !lineas.length && !mods.length;
       if (vacia) {
+        if (previo?.modo === "combo") await guardarCombo(tx, dishId, []);
         await tx.receta.deleteMany({ where: { dishId } });
         return null;
       }
       const data = { modo, insumoId: modo === "tal_cual" ? insumoTalCual : null, costoEstimado: modo === "no_descontar" ? costoEstimado : null };
       const r = await tx.receta.upsert({ where: { dishId }, create: { dishId, ...data }, update: data, select: { id: true } });
+      if (modo === "combo" || previo?.modo === "combo") await guardarCombo(tx, dishId, modo === "combo" ? partes : []);
       await tx.recetaLinea.deleteMany({ where: { recetaId: r.id } });
       await tx.recetaModificador.deleteMany({ where: { recetaId: r.id } });
       if (lineas.length) await tx.recetaLinea.createMany({ data: lineas.map((l, i) => ({ recetaId: r.id, insumoId: l.insumoId, cantidad: l.cantidad, unidad: l.unidad as any, tipo: l.tipo, posicion: i })) });

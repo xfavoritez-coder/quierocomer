@@ -34,6 +34,7 @@ import { prisma, runInTx } from "@/lib/prisma";
 import { aplicarEfecto } from "@/lib/bodega/movimientos";
 import { convertir } from "@/lib/bodega/recetas";
 import { bodegasConDescuento } from "@/lib/bodega/descuentoConfig";
+import { leerCombos } from "@/lib/bodega/combos";
 
 type Tx = any;
 
@@ -160,16 +161,19 @@ async function calcularConsumo(
   }
   if (!resueltos.length) return { consumo, sinMatch };
 
-  const recetas: any[] = await tx.receta.findMany({
-    where: { dishId: { in: [...new Set(resueltos.map((r) => r.dishId))] } },
-    select: {
-      dishId: true, modo: true,
-      insumo: { select: INSUMO_MIN },
-      lineas: { select: { tipo: true, cantidad: true, unidad: true, insumo: { select: INSUMO_MIN } } },
-      modificadores: { select: { optionId: true, cantidad: true, unidad: true, option: { select: { name: true } }, insumo: { select: INSUMO_MIN } } },
-    },
-  });
+  const RECETA_SEL = {
+    dishId: true, modo: true,
+    insumo: { select: INSUMO_MIN },
+    lineas: { select: { tipo: true, cantidad: true, unidad: true, insumo: { select: INSUMO_MIN } } },
+    modificadores: { select: { optionId: true, cantidad: true, unidad: true, option: { select: { name: true } }, insumo: { select: INSUMO_MIN } } },
+  } as const;
+  const recetas: any[] = await tx.receta.findMany({ where: { dishId: { in: [...new Set(resueltos.map((r) => r.dishId))] } }, select: RECETA_SEL });
   const recetaDe = new Map(recetas.map((r) => [r.dishId as string, r]));
+  // Combos: descuentan las recetas de los platos que los componen (src/lib/bodega/combos.ts).
+  const comboIds = recetas.filter((r) => r.modo === "combo").map((r) => r.dishId as string);
+  const partesDe = await leerCombos(tx, comboIds);
+  const faltan = [...new Set([...partesDe.values()].flat().map((p) => p.dishId))].filter((id) => !recetaDe.has(id));
+  if (faltan.length) for (const r of await tx.receta.findMany({ where: { dishId: { in: faltan } }, select: RECETA_SEL })) recetaDe.set(r.dishId, r);
 
   const sumar = (insumo: InsumoMin, cantidad: number, unidad: string) => {
     const q = convertir(cantidad, unidad, insumo.unidadBase);
@@ -182,22 +186,40 @@ async function calcularConsumo(
     else consumo.set(insumo.id, { cantidad: q, insumo });
   };
 
-  for (const { it, dishId } of resueltos) {
-    const r = recetaDe.get(dishId);
-    if (!r) continue; // plato sin receta: no descuenta
-    if (r.modo === "no_descontar") continue;
+  // Descuenta una receta `qty` veces (sin modificadores: esos van con el ítem vendido; dentro de
+  // un combo, lo elegido se cubre con los modificadores del propio combo).
+  const aplicar = (r: any, qty: number) => {
+    if (r.modo === "no_descontar" || r.modo === "combo") return;
     if (r.modo === "tal_cual") {
-      if (r.insumo) sumar(r.insumo, it.qty, r.insumo.unidadBase); // 1 unidad del insumo por venta
-      continue;
+      if (r.insumo) sumar(r.insumo, qty, r.insumo.unidadBase); // 1 unidad del insumo por venta
+      return;
     }
     for (const l of r.lineas) {
       if (l.tipo === "envase" && !conEnvases) continue; // envases: solo para llevar / delivery
-      sumar(l.insumo, l.cantidad * it.qty, l.unidad);
+      sumar(l.insumo, l.cantidad * qty, l.unidad);
     }
+  };
+  const modificadores = (r: any, it: ItemVenta) => {
     for (const m of r.modificadores) {
       const elegido = it.optionIds.includes(m.optionId) || (!!m.option?.name && it.optionNombres.includes(norm(m.option.name)));
       if (elegido) sumar(m.insumo, m.cantidad * it.qty, m.unidad); // puede ser negativa («Sin pan»)
     }
+  };
+
+  for (const { it, dishId } of resueltos) {
+    const r = recetaDe.get(dishId);
+    if (!r) continue; // plato sin receta: no descuenta
+    if (r.modo === "no_descontar") continue;
+    if (r.modo === "combo") {
+      for (const p of partesDe.get(dishId) || []) {
+        const rp = recetaDe.get(p.dishId);
+        if (rp) aplicar(rp, it.qty * p.cantidad);
+      }
+      modificadores(r, it);
+      continue;
+    }
+    aplicar(r, it.qty);
+    modificadores(r, it);
   }
   for (const [k, v] of consumo) if (!(v.cantidad > EPS)) consumo.delete(k);
   return { consumo, sinMatch };

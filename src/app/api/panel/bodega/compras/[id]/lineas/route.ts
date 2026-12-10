@@ -3,6 +3,8 @@ import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { prisma, runInTx } from "@/lib/prisma";
 import { recomputeStock, precioDeCompra } from "@/lib/bodega/movimientos";
 import { recalcularCostos } from "@/lib/bodega/preparaciones";
+import { devolverLinea } from "@/lib/bodega/notaCredito";
+import { aprenderAlias } from "@/lib/bodega/leerDocumento";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -62,18 +64,38 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const iva = precioTotal - precioNeto;
 
   const rest = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { bodegaId: true } });
-  const compra = await prisma.compra.findUnique({ where: { id }, select: { bodegaId: true, fecha: true } });
+  const compra = await prisma.compra.findUnique({ where: { id }, select: { bodegaId: true, fecha: true, documentoTipo: true, proveedorId: true } });
   if (!compra || !rest?.bodegaId || compra.bodegaId !== rest.bodegaId) return NextResponse.json({ error: "Compra no encontrada" }, { status: 404 });
   const insumo = await prisma.insumo.findUnique({ where: { id: insumoId }, select: { bodegaId: true, nombre: true, unidadBase: true } });
   if (!insumo) return NextResponse.json({ error: "Insumo no encontrado" }, { status: 404 });
   if (!rest?.bodegaId || insumo.bodegaId !== rest.bodegaId) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   const precioUnitario = precioUnitNeto; // costo unitario neto
+  // Texto tal como venía en la foto del documento: se guarda en la línea y enseña el alias.
+  const textoFoto = typeof body?.textoFoto === "string" ? body.textoFoto.trim().slice(0, 200) : "";
+  const LSEL = { id: true, cantidad: true, unidad: true, precioNeto: true, iva: true, precioTotal: true, precioUnitario: true, insumo: { select: { id: true, nombre: true } } } as const;
+
+  // Nota de crédito: lo devuelto sale del stock (retiro FIFO) y la línea queda en negativo.
+  // No cambia el último precio del insumo.
+  if (compra.documentoTipo === "nota_credito") {
+    const r = await runInTx(async (tx) => {
+      const linea = await tx.compraLinea.create({
+        data: { compraId: id, insumoId, textoOriginal: textoFoto || insumo.nombre, cantidad: -cantidad, unidad: insumo.unidadBase,
+          precioNeto: -precioNeto, iva: -iva, precioTotal: -precioTotal, precioUnitario },
+        select: LSEL,
+      });
+      await devolverLinea(tx, { bodegaId: rest.bodegaId!, restaurantId, insumoId, cantidad, compraLineaId: linea.id, fecha: compra.fecha });
+      const ins = await tx.insumo.findUnique({ where: { id: insumoId }, select: INSUMO_SELECT });
+      return { linea, insumo: ins };
+    });
+    if (textoFoto) await aprenderAlias(rest.bodegaId, compra.proveedorId, textoFoto, insumoId);
+    return NextResponse.json(r);
+  }
 
   const { linea, insumo: insumoActualizado } = await runInTx(async (tx) => {
     const linea = await tx.compraLinea.create({
       data: {
-        compraId: id, insumoId, textoOriginal: insumo.nombre,
+        compraId: id, insumoId, textoOriginal: textoFoto || insumo.nombre,
         cantidad, unidad: insumo.unidadBase, precioNeto, iva, precioTotal, precioUnitario,
       },
       select: { id: true, cantidad: true, unidad: true, precioNeto: true, iva: true, precioTotal: true, precioUnitario: true, insumo: { select: { id: true, nombre: true } } },
@@ -86,6 +108,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await recalcularCostos(tx, rest.bodegaId!); // preparaciones que lo usan
     return { linea, insumo: insumo2 };
   });
+  if (textoFoto) await aprenderAlias(rest.bodegaId, compra.proveedorId, textoFoto, insumoId);
 
   return NextResponse.json({ linea, insumo: insumoActualizado });
 }

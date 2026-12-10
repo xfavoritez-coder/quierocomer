@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { prisma, runInTx } from "@/lib/prisma";
 import { recomputeStock, precioDeCompra } from "@/lib/bodega/movimientos";
+import { devolverLinea, revertirDevoluciones } from "@/lib/bodega/notaCredito";
 import { recalcularCostos } from "@/lib/bodega/preparaciones";
 
 export const runtime = "nodejs";
@@ -30,7 +31,7 @@ async function loadLinea(req: NextRequest, id: string, lineaId: string, restaura
   const rest = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { bodegaId: true } });
   const linea = await prisma.compraLinea.findUnique({
     where: { id: lineaId },
-    select: { id: true, compraId: true, insumoId: true, cantidad: true, compra: { select: { bodegaId: true } } },
+    select: { id: true, compraId: true, insumoId: true, cantidad: true, compra: { select: { bodegaId: true, documentoTipo: true, fecha: true, restaurantId: true } } },
   });
   if (!linea || linea.compraId !== id) return { error: "Línea no encontrada", status: 404 as const };
   if (!rest?.bodegaId || linea.compra.bodegaId !== rest.bodegaId) return { error: "No autorizado", status: 403 as const };
@@ -61,6 +62,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const precioNeto = precioUnitNeto * cantidad;
   const precioTotal = precioUnitConIva * cantidad;
   const iva = precioTotal - precioNeto;
+  const LSEL = { id: true, cantidad: true, unidad: true, precioNeto: true, iva: true, precioTotal: true, precioUnitario: true, insumo: { select: { id: true, nombre: true } } } as const;
+
+  // Nota de crédito: se devuelve lo que se había sacado y se vuelve a sacar la cantidad nueva.
+  if (linea.compra.documentoTipo === "nota_credito") {
+    const ins = await runInTx(async (tx) => {
+      await revertirDevoluciones(tx, [lineaId]);
+      await tx.compraLinea.update({ where: { id: lineaId }, data: { cantidad: -cantidad, precioNeto: -precioNeto, iva: -iva, precioTotal: -precioTotal, precioUnitario: precioUnitNeto } });
+      if (linea.insumoId) await devolverLinea(tx, { bodegaId: linea.compra.bodegaId!, restaurantId: linea.compra.restaurantId || restaurantId, insumoId: linea.insumoId, cantidad, compraLineaId: lineaId, fecha: linea.compra.fecha });
+      return linea.insumoId ? tx.insumo.findUnique({ where: { id: linea.insumoId }, select: INSUMO_SELECT }) : null;
+    });
+    const lineaAct = await prisma.compraLinea.findUnique({ where: { id: lineaId }, select: LSEL });
+    return NextResponse.json({ linea: lineaAct, insumo: ins });
+  }
 
   const insumo = await runInTx(async (tx) => {
     await tx.compraLinea.update({ where: { id: lineaId }, data: { cantidad, precioNeto, iva, precioTotal, precioUnitario: precioUnitNeto } });
@@ -85,6 +99,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const insumo = await runInTx(async (tx) => {
     // Borra el lote y recalcula stock = Σ lotes (lo ya consumido no vuelve).
     if (lote) await tx.insumoLote.delete({ where: { id: lote.id } });
+    // Nota de crédito: lo devuelto vuelve al stock.
+    if (linea.compra.documentoTipo === "nota_credito") await revertirDevoluciones(tx, [lineaId]);
     await tx.compraLinea.delete({ where: { id: lineaId } });
     return linea.insumoId ? recomputeStock(tx, linea.insumoId) : null;
   });

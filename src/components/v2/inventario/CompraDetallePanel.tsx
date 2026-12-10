@@ -94,7 +94,7 @@ export default function CompraDetallePanel({ id, initial, onClose, onChanged }: 
   // Al abrir «editar», cargar el formulario con lo guardado.
   useEffect(() => {
     if (!editar || !c) return;
-    setD({ proveedorId: c.proveedorId || "", fechaSolicitud: c.fechaSolicitud?.slice(0, 10) || "", fechaEntrega: c.fecha.slice(0, 10), total: c.totalDeclarado != null ? String(c.totalDeclarado) : "",
+    setD({ proveedorId: c.proveedorId || "", fechaSolicitud: c.fechaSolicitud?.slice(0, 10) || "", fechaEntrega: c.fecha.slice(0, 10), total: c.totalDeclarado != null ? String(Math.abs(c.totalDeclarado)) : "",
       metodoPago: c.metodoPago || "transferencia", estadoPago: c.estadoPago || "por_pagar", documentoTipo: c.documentoTipo || "factura", documentoFolio: c.documentoFolio || "",
       comentarios: c.comentarios || "", fotoUrl: c.fotoUrl, fotoPagoUrl: c.fotoPagoUrl });
     setErr("");
@@ -122,7 +122,7 @@ export default function CompraDetallePanel({ id, initial, onClose, onChanged }: 
     const neto = L.reduce((s, l) => s + (l.precioNeto ?? l.precioUnitario * l.cantidad), 0);
     return { total, neto, iva: total - neto };
   }, [lineas]);
-  const dif = c?.totalDeclarado != null && lineas?.length ? c.totalDeclarado - tot.total : null;
+  const dif = c?.totalDeclarado != null && lineas?.length ? Math.abs(c.totalDeclarado) - Math.abs(tot.total) : null; // abs: la nota de crédito va en negativo
   const prov = provs.find((p) => p.id === c?.proveedorId);
   const pagada = c?.estadoPago === "pagada";
   const nombre = c?.proveedorNombre || "Sin proveedor";
@@ -174,7 +174,7 @@ export default function CompraDetallePanel({ id, initial, onClose, onChanged }: 
             <div className="b"><span>Suma de insumos</span><span>{fmt(tot.total)}</span></div>
           </div>
         )}
-        {dif != null && Math.abs(dif) > 0.5 && <div className="q-iwarn">{dif > 0 ? `Faltan ${fmt(dif)} para llegar al total del documento (${fmt(c.totalDeclarado)}).` : `La suma supera el total del documento en ${fmt(-dif)}.`}</div>}
+        {dif != null && Math.abs(dif) > 0.5 && <div className="q-iwarn">{dif > 0 ? `Faltan ${fmt(dif)} para llegar al total del documento (${fmt(Math.abs(c.totalDeclarado ?? 0))}).` : `La suma supera el total del documento en ${fmt(-dif)}.`}</div>}
       </div>
 
       <div className="q-sec"><h4>Pago</h4>
@@ -245,7 +245,7 @@ function LineaForm({ restaurantId, compraId, linea, insumos, setInsumos, onDone,
   onDone: (msg: string, l?: Linea) => void; onDeleted?: () => void; onCancel: () => void; onErr: (m: string) => void;
 }) {
   const [insumoId, setInsumoId] = useState(linea?.insumo.id || "");
-  const [cant, setCant] = useState(linea ? String(linea.cantidad) : "");
+  const [cant, setCant] = useState(linea ? String(Math.abs(linea.cantidad)) : "");
   const [neto, setNeto] = useState(linea ? String(linea.precioUnitario) : "");
   const [bruto, setBruto] = useState(linea ? String(Math.round(linea.precioUnitario * 1.19)) : "");
   const [busy, setBusy] = useState(false);

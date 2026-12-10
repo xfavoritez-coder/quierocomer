@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { leerCombos } from "@/lib/bodega/combos";
 import { prisma } from "@/lib/prisma";
 import { bodegaDelLocal, errorRecetas } from "@/lib/bodega/recetasApi";
 import { leerDescuentoAuto } from "@/lib/bodega/descuentoConfig";
@@ -82,6 +83,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       platos,
       recetas,
+      // Combos: platos que componen cada combo (src/lib/bodega/combos.ts).
+      combos: Object.fromEntries(await leerCombos(prisma, recetas.filter((r) => r.modo === "combo").map((r) => r.dishId))),
       preparaciones,
       insumos: insumos.map((i) => ({ ...i, fechaPrecio: fechaDe.get(i.id) ?? null })),
       // Descuento por venta (src/lib/bodega/descontarVenta.ts): POS, tienda online, Toteat y

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma, runInTx } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { recomputeStock } from "@/lib/bodega/movimientos";
+import { revertirDevoluciones } from "@/lib/bodega/notaCredito";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
   return r?.ownerId === panelId;
 }
 
-const TIPOS = ["factura", "boleta", "nota_entrega"];
+const TIPOS = ["factura", "boleta", "nota_credito", "nota_entrega"];
 const METODOS = ["transferencia", "efectivo", "debito", "webpay"];
 const ESTADOS_PAGO = ["por_pagar", "pagada"];
 
@@ -46,7 +47,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   const rest = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { bodegaId: true } });
-  const compra = await prisma.compra.findUnique({ where: { id }, select: { bodegaId: true } });
+  const compra = await prisma.compra.findUnique({ where: { id }, select: { bodegaId: true, documentoTipo: true, totalDeclarado: true, _count: { select: { lineas: true } } } });
   if (!compra || !rest?.bodegaId || compra.bodegaId !== rest.bodegaId) return NextResponse.json({ error: "Compra no encontrada" }, { status: 404 });
 
   const data: Record<string, any> = {};
@@ -72,7 +73,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
   if (body.documentoTipo !== undefined) {
     if (!TIPOS.includes(String(body.documentoTipo))) return NextResponse.json({ error: "Tipo de documento inválido" }, { status: 400 });
+    // Una nota de crédito resta stock y una compra lo suma: con insumos ya agregados no se cambia de una a otra.
+    const eraNC = compra.documentoTipo === "nota_credito", esNC = body.documentoTipo === "nota_credito";
+    if (eraNC !== esNC && compra._count.lineas > 0) return NextResponse.json({ error: eraNC ? "Esta nota de crédito ya tiene insumos. Quítalos antes de cambiar el tipo." : "Esta compra ya tiene insumos. Para una nota de crédito registra un documento nuevo." }, { status: 409 });
     data.documentoTipo = body.documentoTipo;
+  }
+  // Nota de crédito: el total se guarda en negativo para que reste en lo comprado y en lo por pagar.
+  const tipoFinal = data.documentoTipo ?? compra.documentoTipo;
+  const totalBase = data.totalDeclarado !== undefined ? data.totalDeclarado : compra.totalDeclarado;
+  if (totalBase != null && (data.totalDeclarado !== undefined || data.documentoTipo !== undefined)) {
+    data.totalDeclarado = tipoFinal === "nota_credito" ? -Math.abs(totalBase) : Math.abs(totalBase);
   }
   if (body.documentoFolio !== undefined) {
     const f = String(body.documentoFolio).trim();
@@ -112,6 +122,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
   await runInTx(async (tx) => {
     await tx.insumoLote.deleteMany({ where: { compraLineaId: { in: lineas.map((l) => l.id) } } });
+    await revertirDevoluciones(tx, lineas.map((l) => l.id)); // nota de crédito: lo devuelto vuelve al stock
     await tx.compraLinea.deleteMany({ where: { compraId: id } });
     await tx.compra.delete({ where: { id } });
     for (const insumoId of insumoIds) await recomputeStock(tx, insumoId);
