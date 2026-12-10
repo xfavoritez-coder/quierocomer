@@ -132,6 +132,7 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
   const tot = Math.max(1, alDia + prueba + holgura + vencidos);
   const sk = <span className="pu-sk" />;
   const [verSemana, setVerSemana] = useState(false);
+  const [verPagos, setVerPagos] = useState(false);
   const mesNombre = new Date().toLocaleDateString("es-CL", { month: "long", timeZone: "America/Santiago" });
   return (<>
     <style>{`
@@ -155,6 +156,8 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
       .pu-wl{margin-top:6px;display:grid;gap:2px;font-family:${F};font-size:.76rem}
       .pu-wl>div{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:7px 12px;border-radius:10px;background:var(--adm-card-border)}
       .pu-wl>div>span:first-child{min-width:0}.pu-wl b{color:var(--adm-text)}.pu-wl small{display:block;color:var(--adm-text3);font-size:.7rem}
+      .pu-lk{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}.pu-lk u{text-decoration:underline dotted;text-underline-offset:3px;color:var(--adm-text)}.pu-lk:hover u,.pu-lk.on u{color:${GOLD}}.pu-lk i{font-style:normal;margin-left:2px;color:var(--adm-text3)}
+      .pu-pg{margin-top:10px}
       .pu-wd{flex:none;text-align:right;color:var(--adm-text2)}.pu-wd b{display:block;font-variant-numeric:tabular-nums}
       .pu-rec{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px dashed var(--adm-card-border);font-family:${F};font-size:.76rem;color:var(--adm-text3)}
       .pu-rec b{color:var(--adm-text2);font-size:.86rem;font-variant-numeric:tabular-nums}.pu-rec small{font-weight:500;color:var(--adm-text3);font-size:.72rem}
@@ -186,7 +189,13 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
             pagan sus planes activos) va más chico, debajo. */}
         <span className="pu-k">Ingresos de {mesNombre}</span>
         <div className="pu-n">{billing ? (billing.ingresoMes ? fmtMoney(billing.ingresoMes.neto) : "—") : sk}</div>
-        <div className="pu-r">{billing?.ingresoMes ? <span>neto · {billing.ingresoMes.pagos === 1 ? "1 pago" : `${billing.ingresoMes.pagos} pagos`} exitosos · {billing.ingresoMes.locales === 1 ? "1 local" : `${billing.ingresoMes.locales} locales`}</span> : null}</div>
+        <div className="pu-r">{billing?.ingresoMes ? (billing.ingresoMes.pagos > 0
+          // Se puede tocar para ver qué locales pagaron (dueño, dic 2026).
+          ? <button type="button" className={`pu-lk${verPagos ? " on" : ""}`} onClick={() => setVerPagos(!verPagos)} aria-expanded={verPagos}>neto · {billing.ingresoMes.pagos === 1 ? "1 pago" : `${billing.ingresoMes.pagos} pagos`} exitosos · <u>{billing.ingresoMes.locales === 1 ? "1 local" : `${billing.ingresoMes.locales} locales`}</u> <i>{verPagos ? "▴" : "▾"}</i></button>
+          : <span>neto · sin pagos todavía</span>) : null}</div>
+        {verPagos && billing?.ingresoMes && <div className="pu-wl pu-pg">{[...billing.ingresoMes.lista].sort((a, b) => b.at.localeCompare(a.at)).map((x, i) => (
+          <div key={x.restaurantId + x.at + i}><span><b>{x.nombre || "Local"}</b><small>{new Date(x.at).toLocaleDateString("es-CL", { day: "numeric", month: "long", timeZone: "America/Santiago" })}</small></span><span className="pu-wd"><b>{fmtMoney(x.neto)}</b></span></div>
+        ))}</div>}
         {billing && <div className="pu-rec"><span>Recurrente si todos pagan</span><b>{fmtMoney(billing.totalMonthlyRevenue)} <small>/mes · {pagando} {pagando === 1 ? "local" : "locales"}</small></b></div>}
         {billing && <>
           <div className="pu-bar">
