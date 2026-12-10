@@ -128,11 +128,8 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
   const holgura = rs.filter((r) => esVencido(r) && esActivo(r)).length;
   const vencidos = rs.filter((r) => esVencido(r) && !esActivo(r) && r.subscriptionStatus !== "CANCELED").length;
   const pagando = rs.filter(esActivo).length;
-  const semana = rs.filter((r) => esActivo(r) && r.daysLeft !== null && r.daysLeft > 0 && r.daysLeft <= 7);
-  const enJuego = semana.reduce((s, r) => s + r.netAmount, 0);
   const tot = Math.max(1, alDia + prueba + holgura + vencidos);
   const sk = <span className="pu-sk" />;
-  const [verSemana, setVerSemana] = useState(false);
   const [verPagos, setVerPagos] = useState(false);
   const [vista, setVista] = useState<"ingresos" | "ventas">("ingresos");
   const pct = billing && billing.totalMonthlyRevenue > 0 && billing.ingresoMes ? Math.min(100, Math.round((billing.ingresoMes.neto / billing.totalMonthlyRevenue) * 100)) : 0;
@@ -224,14 +221,6 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
             <div><small><i style={{ background: GOLD }} />En holgura</small><b>{holgura}</b></div>
             <div><small><i style={{ background: "#E5484D" }} />Vencidos</small><b>{vencidos}</b></div>
           </div>
-          {semana.length > 0 && <>
-            <button type="button" className={`pu-w${verSemana ? " on" : ""}`} onClick={() => setVerSemana(!verSemana)} aria-expanded={verSemana}>
-              <span>⚠ {semana.length === 1 ? "1 vence" : `${semana.length} vencen`} esta semana</span><b>{fmtMoney(enJuego)} en juego <i>{verSemana ? "▴" : "▾"}</i></b>
-            </button>
-            {verSemana && <div className="pu-wl">{[...semana].sort((a, b) => (a.daysLeft || 0) - (b.daysLeft || 0)).map((r) => (
-              <div key={r.id}><span><b>{r.name}</b>{r.sucursal ? <small>{r.sucursal}</small> : null}</span><span className="pu-wd">{r.daysLeft === 1 ? "mañana" : `en ${r.daysLeft} días`}<b>{fmtMoney(r.netAmount)}</b></span></div>
-            ))}</div>}
-          </>}
         </>}
         {/* Línea del mes: lo cobrado acumulado día a día (pagos exitosos de ingresoMes). */}
         {billing?.ingresoMes && billing.ingresoMes.neto > 0 ? <Curva serie={serieMes} hasta={serieMes.length} /> : <div style={{ height: 18 }} />}
