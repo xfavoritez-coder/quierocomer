@@ -107,18 +107,19 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
 
       <style>{`
         .adm-sidebar {
-          width: 210px; flex-shrink: 0;
+          width: 228px; flex-shrink: 0;
           background: #fff; border-right: 1px solid var(--adm-card-border);
           display: flex; flex-direction: column;
           position: fixed; top: 0; left: 0; bottom: 0; z-index: 50; overflow: hidden;
         }
         .adm-sidebar a:hover { background: #f4f5f7 !important; }
-        .adm-main { flex: 1; margin-left: 210px; padding: 24px 32px; min-height: 100vh; background: var(--adm-bg); }
+        .adm-main { flex: 1; margin-left: 228px; padding: 24px 32px; min-height: 100vh; background: var(--adm-bg); }
         .adm-mobilebar { display: none; }
         .adm-brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-family: Inter, system-ui, sans-serif; }
         .adm-brand img { width: 24px; height: 24px; display: block; }
         .adm-brand b { font-size: 15.5px; font-weight: 800; letter-spacing: -.02em; color: #44403C; }
         .adm-brand em { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: #A86E00; background: #FFF4D6; border-radius: 999px; padding: 3px 8px; }
+        .adm-sidebar .adm-brand { gap: 7px; } .adm-sidebar .adm-brand b { font-size: 15px; } .adm-sidebar .adm-brand em { font-size: 10.5px; padding: 2px 7px; }
         .adm-burger { width: 40px; height: 40px; border-radius: 12px; border: 0; background: #F5F5F4; color: #57534E; display: grid; place-items: center; cursor: pointer; padding: 0; font-size: 1rem; flex: none; }
         .adm-burger span { display: flex; flex-direction: column; gap: 5px; }
         .adm-burger span i { display: block; width: 18px; height: 2px; border-radius: 2px; background: #57534E; }

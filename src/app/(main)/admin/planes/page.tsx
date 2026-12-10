@@ -197,6 +197,26 @@ export default function PlanesPage() {
   );
 
   /* ── Plan card (view mode) ──────────────────────────────── */
+  /** Vista previa (dueño, dic 2026): los módulos incluidos que no están escritos en la lista ni vienen del plan
+   *  anterior («Todo lo de …») se muestran solos, igual que en el sitio (p. ej. App propia en Tienda ilimitada). */
+  const extrasModulos = (p: PricePlan, pool: PK): string[] => {
+    if (pool !== "plans" || !INC_CODIGO[p.id]) return [];
+    const cat = (x: PricePlan) => x.categoryId && catIds.has(x.categoryId) ? x.categoryId : defaultCatId;
+    const grupo = cfg.plans.filter((x) => cat(x) === cat(p));
+    const prev = grupo[grupo.findIndex((x) => x.id === p.id) - 1];
+    const base = prev && p.features.some((f) => /^todo lo de/i.test(f.trim())) ? modulosDe(prev) : [];
+    const escrito = (n: string) => p.features.some((f) => { const a = f.trim().toLowerCase(), b = n.toLowerCase(); return a.length > 3 && (b.includes(a) || a.includes(b)); });
+    const out: string[] = [];
+    for (const id of modulosDe(p)) {
+      if (base.includes(id)) continue;
+      const m = MODULOS_CAT.find((x) => x.id === id);
+      if (!m || escrito(m.n)) continue;
+      out.push(m.n);
+      if (m.unico && !p.features.some((f) => /implementaci/i.test(f))) out.push(`Implementación de la app gratis (${fmt(m.unico)})`);
+    }
+    return out;
+  };
+
   const renderPlanCard = (p: PricePlan, idx: number, pool: PK) => {
     const isRec = p.recommended === true;
     const isEditing = editingId === p.id;
@@ -280,7 +300,7 @@ export default function PlanesPage() {
         {p.subtitle && <div style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", marginTop: 4 }}>{p.subtitle}</div>}
         <div style={{ height: 1, background: "var(--adm-card-border)", margin: "16px 0 14px" }} />
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 7, flex: 1 }}>
-          {p.features.map((f, fi) => {
+          {[...p.features, ...extrasModulos(p, pool)].map((f, fi) => {
             const hi = (p.highlightedFeatures || []).some(h => h.trim().toLowerCase() === f.trim().toLowerCase());
             return (
               <li key={fi} style={{ display: "flex", gap: 7, alignItems: "flex-start", fontFamily: F, fontSize: "0.8rem", color: hi ? "var(--adm-text)" : "var(--adm-text2)", fontWeight: hi ? 700 : 400, lineHeight: 1.35 }}>
