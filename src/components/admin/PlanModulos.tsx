@@ -172,13 +172,20 @@ export default function PlanModulos({ restaurantId, onCambio }: { restaurantId: 
           const on = mods.has(a.id);
           const b = bonoDe(a.id);
           const incluido = on && !b && (incPlan.has(a.id) || subs.find((x) => x.itemId === a.id)?.priceOverride === 0);
-          return <div key={a.id} className={`pm-modw${on ? " on" : ""}${b ? " bon" : ""}`}>
+          // Viene en un plan que está bonificado (p. ej. POS Profesional): se ve bonificado junto con el plan.
+          // No se le crea bono propio: ya está en $0 por venir incluido.
+          const planId = incluido ? [pos, tienda].find((pid) => pid && incluidosDePlanes([pid]).has(a.id)) : undefined;
+          const bp = planId ? bonoDe(planId) : undefined;
+          const nomPlan = planId ? [...posPlans, ...tiendaPlans].find((x) => x.id === planId)?.name : "";
+          return <div key={a.id} className={`pm-modw${on ? " on" : ""}${b || bp ? " bon" : ""}`}>
             <button type="button" role="switch" aria-checked={on} className={`pm-mod${on ? " on" : ""}`} onClick={() => toggleMod(a.id)}>
               <span><b>{a.name}</b><small>{a.cobro === "anual" ? clp(a.price) + "/año · gratis pagando anual" : a.id === "dominio" ? "Cobro anual · ver /admin/planes" : a.price ? clp(a.price) + "/mes" + (a.unico ? " + " + clp(a.unico) + " único" : "") : "Incluido"}</small></span><span className="pm-tg"><i /></span>
             </button>
             {!fl.billingExempt && <div className="pm-mb">
-              <span>{b ? <><Gift /><span className="pm-bt"><b>Bonificado</b><small>{b.bonoHasta ? `hasta el ${fechaBono(b.bonoHasta)}` : "para siempre"}</small></span></> : incluido ? "Incluido en su plan ($0)" : on ? "Se le cobra" : "No lo tiene"}</span>
-              <button type="button" className="pm-bk" onClick={() => setBonoAbierto({ id: a.id, nombre: a.name })}>{b ? "Cambiar" : "Bonificar"}</button>
+              <span>{b ? <><Gift /><span className="pm-bt"><b>Bonificado</b><small>{b.bonoHasta ? `hasta el ${fechaBono(b.bonoHasta)}` : "para siempre"}</small></span></>
+                : bp ? <><Gift /><span className="pm-bt"><b>Bonificado con el plan</b><small>{nomPlan}{bp.bonoHasta ? ` · hasta el ${fechaBono(bp.bonoHasta)}` : ""}</small></span></>
+                : incluido ? "Incluido en su plan ($0)" : on ? "Se le cobra" : "No lo tiene"}</span>
+              {!bp && <button type="button" className="pm-bk" onClick={() => setBonoAbierto({ id: a.id, nombre: a.name })}>{b ? "Cambiar" : "Bonificar"}</button>}
             </div>}
           </div>;
         })}</div>
