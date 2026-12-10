@@ -254,8 +254,10 @@ export function aplicarPrecios(cfg: { plans?: PrecioCfg[]; addons?: PrecioCfg[];
     const nom = typeof c.name === "string" ? c.name.trim() : "";
     if (nom && nom !== m.n) { m.n = nom; cambio = true; }
     if (anual !== !!m.anual) { m.anual = anual; cambio = true; }
+    // El pago único de /admin/planes manda: vacío = sin pago único (antes quedaba el del código, $29.900 de la
+    // app, y se cobraba aunque en /admin/planes no apareciera).
     const u = Math.round(Number(c.unico) || 0);
-    if (u > 0 && u !== m.unico) { m.unico = u; cambio = true; }
+    if ((u || undefined) !== m.unico) { m.unico = u || undefined; cambio = true; }
   });
   PRODUCTOS_CAT.forEach((pr) => pr.planes.forEach((pl) => {
     if (pl.p === 0) return; // Carta gratis
