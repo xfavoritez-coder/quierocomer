@@ -29,7 +29,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
   const [confirmar, setConfirmar] = useState(false);
   const [pagando, setPagando] = useState(false);
   const [toast, setToastS] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<"ok" | null>(null);
+  const [aviso, setAviso] = useState<"ok" | "pendiente" | "error" | null>(null);
   const [cambios, setCambiosS] = useState<Record<string, Cambio>>({});
   const [editar, setEditarS] = useState<string | null>(null);
   const flash = (t: string) => { setToastS(t); setTimeout(() => setToastS(null), 3000); };
@@ -68,9 +68,29 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
   }, [filas]);
   useEffect(() => {
     const s = new URLSearchParams(window.location.search);
+    // «pendiente»: Flow aún no confirma el pago (o falló el aviso); se reintenta solo y la página se actualiza.
+    if (s.get("pago") === "pendiente") setAviso("pendiente");
+    if (s.get("pago") === "error") setAviso("error");
     if (s.get("pago") === "ok" || s.get("upgraded") === "ok") { setAviso("ok"); try { Object.keys(sessionStorage).filter((k) => k.startsWith("qc_carrito_grupo:")).forEach((k) => sessionStorage.removeItem(k)); } catch {} }
     const su = s.get("sucursal"); if (su) setEditarS(su);
   }, []);
+
+  // Pago en confirmación: revisa cada 15 s (hasta ~8 min). Cuando las sucursales quedan al día, avisa «¡Pago recibido!».
+  useEffect(() => {
+    if (aviso !== "pendiente") return;
+    let n = 0;
+    const tok = new URLSearchParams(window.location.search).get("t");
+    const t = setInterval(async () => {
+      n++; if (n > 30) { clearInterval(t); return; }
+      if (tok) {
+        const d = await fetch(`/api/billing/group-pay/estado?t=${encodeURIComponent(tok)}`).then((r) => r.json()).catch(() => null);
+        if (d?.estado === "confirmado") { clearInterval(t); setAviso("ok"); try { Object.keys(sessionStorage).filter((k) => k.startsWith("qc_carrito_grupo:")).forEach((k) => sessionStorage.removeItem(k)); } catch {} }
+        if (d?.estado === "rechazado") { clearInterval(t); setAviso("error"); }
+      }
+      cargar();
+    }, 15000);
+    return () => clearInterval(t);
+  }, [aviso, cargar]);
 
   const elegidas = useMemo(() => (filas || []).filter((f) => sel[f.id]), [filas, sel]);
   const monto = (f: Fila) => cambios[f.id]?.mensual ?? f.mensual;
@@ -112,11 +132,12 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
   return (
     <div className="q"><V2Styles /><Estilos />
       <div className="q-hd"><div><h1>Mi suscripción</h1><p className="q-lead">{titulo} ({ids.length})</p></div></div>
-      {aviso && <div className="st-avs"><span><b>¡Pago recibido!</b> Tus sucursales quedaron al día. El comprobante te llega al correo.</span><button type="button" aria-label="Cerrar aviso" onClick={() => setAviso(null)}><X /></button></div>}
+      {aviso && <div className={`st-avs${aviso === "error" ? " err" : aviso === "pendiente" ? " pend" : ""}`}><span>{aviso === "ok" ? <><b>¡Pago recibido!</b> Tus sucursales quedaron al día. El comprobante te llega al correo.</> : aviso === "pendiente" ? <><b>Tu pago está siendo procesado.</b> Se verá reflejado en unos minutos; esta página se actualiza sola. No necesitas pagar de nuevo.</> : <><b>El pago no se realizó.</b> No se hizo ningún cobro. Puedes intentarlo de nuevo.</>}</span><button type="button" aria-label="Cerrar aviso" onClick={() => setAviso(null)}><X /></button></div>}
       {err ? <Box><p className="q-note" style={{ margin: 18 }}>No pudimos cargar tus sucursales. <button type="button" className="st-lnk" onClick={cargar}>Reintentar</button></p></Box> : !filas ? <CargaQC enPagina /> : (<>
         {/* Opción A (dueño, dic 2026): bloque dorado con el total (normal tachado y con descuento), las sucursales
             como logos y una línea de progreso con los tramos del descuento multisucursal. */}
-        {(() => {
+        {/* Pago en confirmación: no se muestra el bloque de pagar (ni montos), para no invitar a pagar de nuevo. */}
+        {aviso !== "pendiente" && (() => {
           const nT = pagan.length + alDiaFuera;
           const varias = filas.filter((f) => f.estado !== "EXEMPT").length > 1;
           const tramos = [[1, 1, 0], ...TRAMOS_MULTI] as [number, number | null, number][];
@@ -174,7 +195,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
             );
           })}
         </Box>
-        {conCambios > 0 && elegidas.length > 0 && <div className="st-cart">
+        {aviso !== "pendiente" && conCambios > 0 && elegidas.length > 0 && <div className="st-cart">
           <span className="st-ci" aria-hidden><ShoppingCart /><i>{conCambios}</i></span>
           <span className="st-ct"><b>{fmt(neto(total))}<span> + IVA</span></b><button type="button" className="q-lnkb" onClick={() => setConfirmar(true)}>{conCambios === 1 ? "Ver 1 sucursal" : `Ver ${conCambios} sucursales`}</button></span>
           <Btn kind="pri" className="st-btn" onClick={() => setConfirmar(true)}>Revisar y pagar</Btn>
@@ -430,7 +451,7 @@ function Estilos() {
     .st-lnk{background:none;border:0;padding:0;color:#B45309;font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
     .st-avs{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:12px;margin-bottom:14px;font-size:13.5px;background:#ECFDF3;color:#15803D}.st-avs>span{flex:1}.st-avs button{background:none;border:0;cursor:pointer;color:inherit}.st-avs svg{width:16px;height:16px}
     .st-hero{display:flex;flex-wrap:wrap;gap:14px 24px;padding:20px;align-items:center;margin-bottom:16px}
-    .st-avs.err{background:#FEF2F2;color:#B91C1C}
+    .st-avs.pend{background:#FFF4D6;color:#A86E00}.st-avs.err{background:#FEF2F2;color:#B91C1C}
     .st-auto{flex-basis:100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding-top:14px;border-top:1px solid #F3F1EC}.st-auto small{color:var(--ink3);font-size:12.5px}
     .st-autob{padding:7px 12px!important;font-size:13px!important}.st-autob svg{width:14px;height:14px}
     .st-hl{flex:1;min-width:0}.st-hl h3{margin:8px 0 4px;font-size:18px;letter-spacing:-.015em}.st-hl p{margin:0;color:var(--ink2);font-size:13.5px;max-width:520px}
