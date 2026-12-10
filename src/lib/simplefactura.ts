@@ -19,6 +19,22 @@ const EMISOR = {
   CorreoEmisor: "favoritez@gmail.com",
 };
 
+// Ambiente SII: 0 = certificación (pruebas, sin validez tributaria), 1 = producción.
+// Se controla con la env SIMPLEFACTURA_AMBIENTE; default 0 (seguro) hasta confirmar
+// que el emisor está habilitado en producción y con folios CAF cargados.
+const AMBIENTE: 0 | 1 = process.env.SIMPLEFACTURA_AMBIENTE === "1" ? 1 : 0;
+
+/** Ambiente SII configurado: 0=certificación, 1=producción. */
+export function siiAmbiente(): 0 | 1 {
+  return AMBIENTE;
+}
+/** true si el wrapper está apuntando a producción SII. */
+export function enProduccion(): boolean {
+  return AMBIENTE === 1;
+}
+/** Datos públicos del emisor (razón social QuieroComer). */
+export const EMISOR_INFO = { rut: EMISOR.RUTEmisor, razonSocial: EMISOR.RznSoc };
+
 // ── Auth ──
 
 let cachedToken: { token: string; expiresAt: number } | null = null;
@@ -240,7 +256,7 @@ export async function descargarPDF(folio: number, tipoDTE: number): Promise<Buff
     dteReferenciadoExterno: {
       folio,
       codigoTipoDte: tipoDTE,
-      ambiente: 0, // 0=certificacion, 1=produccion
+      ambiente: AMBIENTE,
     },
   });
   return result.pdf;
@@ -257,7 +273,7 @@ export async function enviarPorEmail(folio: number, tipoDTE: number, email: stri
     dteReferenciadoExterno: {
       folio,
       codigoTipoDte: tipoDTE,
-      ambiente: 0,
+      ambiente: AMBIENTE,
     },
     mail: {
       to: email,
@@ -324,4 +340,23 @@ export async function emitirFacturaSuscripcion(input: SuscripcionInput & {
   });
 
   return result;
+}
+
+// ── Consulta de folios CAF disponibles (diagnóstico) ──
+
+/**
+ * Cantidad de folios disponibles (sin usar) para un tipo de DTE en el ambiente dado.
+ * Sirve para confirmar que el emisor tiene timbraje cargado antes de emitir.
+ * tipoDTE: 33 = factura afecta · 39 = boleta afecta.
+ */
+export async function consultarFoliosDisponibles(
+  tipoDTE: number,
+  ambiente: 0 | 1 = AMBIENTE,
+): Promise<number> {
+  const result = await sfFetch("/folios/consultar/disponibles", {
+    rutEmpresa: EMISOR.RUTEmisor,
+    tipoDTE,
+    ambiente,
+  });
+  return typeof result?.data === "number" ? result.data : 0;
 }
