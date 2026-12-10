@@ -84,7 +84,7 @@ export default function ActivarCarta({ feature }: { feature: FuncionCarta }) {
           {err && <p className="vt-enplan" style={{ color: "#B91C1C" }}>{err}</p>}
           {prueba?.estado === "terminada" && <p className="vt-enplan">Tu prueba gratis terminó. Todo lo que configuraste quedó guardado: actívala y sigue donde quedaste.</p>}
           {canAct && <p className="vt-fine">{ofrecePrueba
-            ? <><b>7 días gratis</b> · sin tarjeta · si la activas durante la prueba, <b>20% de descuento el primer mes</b></>
+            ? <><b>7 días gratis</b> · sin tarjeta</>
             : <>{precioTxt && <><b>{precioTxt}</b> · </>}<span className="vt-nw">se suma a tu plan · sin permanencia</span></>}</p>}
         </section>
 
