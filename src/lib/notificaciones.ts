@@ -241,22 +241,17 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
       }
     })(), undefined),
 
-    // ── Sugerencias y logros según sus ventas (ayer vs. el mismo día de las semanas anteriores).
+    // ── Logros según sus ventas (ayer vs. el mismo día de las semanas anteriores). Solo buenas noticias: el aviso
+    // «Ayer vendiste X% menos» se quitó (dueño, dic 2026: molesta).
     safe(ventasPorDia(restaurantId, sumaDias(hoy, -57), ayer), new Map<string, number>()).then((v) => {
       const va = v.get(ayer) || 0;
       const prev = [7, 14, 21, 28, 35, 42, 49, 56].map((n) => v.get(sumaDias(ayer, -n)) || 0);
-      const semanaPasada = prev[0];
       const dia = diaSemana(ayer);
       const conDatos = prev.filter((x) => x > 0).length;
       if (va > 0 && conDatos >= 4 && va > Math.max(...prev)) {
         add({ id: `record-${ayer}`, nivel: "info", icono: "🎉", at: a9(hoy),
           titulo: `¡Récord! Tu mejor ${dia}`,
           cuerpo: `${fmt(va)} en ventas, ${Math.round(((va - Math.max(...prev)) / Math.max(...prev)) * 100)}% más que tu ${dia} más alto de las últimas 8 semanas.`,
-          href: "/panel/analytics?pestana=ventas&periodo=ayer", cta: "Ver reporte" });
-      } else if (semanaPasada >= 50000 && va < semanaPasada * 0.85) {
-        add({ id: `baja-${ayer}`, nivel: "info", icono: "📉", at: a9(hoy),
-          titulo: `Ayer vendiste ${Math.round((1 - va / semanaPasada) * 100)}% menos que el ${dia} pasado`,
-          cuerpo: `${fmt(va)} contra ${fmt(semanaPasada)}. Revisa en el reporte en qué horario y canal se notó la baja.`,
           href: "/panel/analytics?pestana=ventas&periodo=ayer", cta: "Ver reporte" });
       }
     }),
