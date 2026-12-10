@@ -292,7 +292,6 @@ export default function MiCartaV2() {
             ))}
           </div>
         </>)}
-        <p className="q-note">Clic en una etiqueta de «Se ve en» la prende o la apaga en ese canal. Los estados «Agotado» y «Oculto» aplican a todos los canales: un producto oculto no se ve en ningún lado (sus canales quedan en gris).</p>
       </>)}
 
       {ids.length > 0 && (
