@@ -394,7 +394,7 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
                   <span className={`st-ck${on ? " on" : ""}`}>{on && <Check />}</span>
                 </button>); })}
             </div>
-            {ahorroInc > 0 && <p className="se-ah"><Check />Con los módulos incluidos en el plan ahorras <b>{fmt(ahorroInc)}</b> /mes + IVA</p>}</>}
+            </>}
           </>}
         </div>
         <div className="se-f">
