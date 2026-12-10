@@ -1144,7 +1144,7 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 .v2-ext:hover{background:#ECEAE5;color:var(--ink)!important}.v2-ext svg{width:14px;height:14px}
 /* Módulos sin activar: mismo color que el resto (dueño, dic 2026); los distingue la etiqueta «Activar». */
 /* Celular (dueño, dic 2026): texto corto y botón compacto en la misma fila (antes el botón caía solo a la derecha). */
-@media(max-width:640px){.v2-sub .v2-it{display:flex;align-items:center}
+.v2-sub .v2-it{display:flex;align-items:center}
 .v2-bd.gris{background:#F1EEE8;color:#78716C;font:600 11px/1.5 Inter,system-ui,sans-serif;letter-spacing:.01em;padding:1px 8px;font-variant-numeric:tabular-nums}
 .v2-it.on .v2-bd.gris,.v2-it:hover .v2-bd.gris{background:#FFF1CC;color:#8A5A00}
 .v2-bd{margin-left:auto;font:700 11px 'IBM Plex Mono',ui-monospace,monospace;background:var(--amber);color:#fff;border-radius:99px;padding:1px 7px;flex:none}
