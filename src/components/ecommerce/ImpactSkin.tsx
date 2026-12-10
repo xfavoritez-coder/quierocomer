@@ -11,7 +11,7 @@ export default function ImpactSkin() {
 }
 
 const CSS = `
-.qc-impact{color:#f0f0f0}
+.qc-impact{color:#f0f0f0;color-scheme:dark}
 .qc-impact .bg-white{background:#1a1a1a !important}
 .qc-impact .bg-gray-50{background:#151515 !important}
 .qc-impact .bg-gray-100{background:#242424 !important}
@@ -43,6 +43,26 @@ const CSS = `
 .qc-impact .border-red-200{border-color:rgba(239,68,68,0.4) !important}
 .qc-impact .text-red-700{color:#f87171 !important}
 .qc-impact .shadow-sm,.qc-impact .shadow,.qc-impact .shadow-md,.qc-impact .shadow-lg,.qc-impact .shadow-xl,.qc-impact .shadow-2xl{box-shadow:0 8px 30px rgba(0,0,0,0.5) !important}
+/* Variantes con opacidad, degradados y tonos que no estaban cubiertos (carrito, checkout, sugerencias). */
+.qc-impact .bg-gray-50\\/50,.qc-impact .bg-gray-50\\/60,.qc-impact .bg-gray-50\\/70,.qc-impact .bg-gray-50\\/80{background:rgba(255,255,255,0.035) !important}
+.qc-impact .from-gray-50.bg-gradient-to-b{background:rgba(255,255,255,0.03) !important}
+.qc-impact .from-gray-50\\/70.bg-gradient-to-l{background:linear-gradient(to left,#1a1a1a,transparent) !important}
+.qc-impact .hover\\:bg-gray-50\\/80:hover{background:rgba(255,255,255,0.06) !important}
+.qc-impact .hover\\:bg-gray-200:hover{background:#333 !important}
+.qc-impact .bg-gray-300{background:#3a3a3a !important}
+.qc-impact .bg-white\\/90{background:rgba(18,18,18,0.82) !important}
+.qc-impact .bg-white\\/55{background:rgba(18,18,18,0.5) !important}
+.qc-impact .border-gray-300,.qc-impact .border-gray-400,.qc-impact .hover\\:border-gray-200:hover,.qc-impact .hover\\:border-gray-300:hover,.qc-impact .hover\\:border-gray-400:hover,.qc-impact .focus\\:border-gray-400:focus{border-color:#444 !important}
+.qc-impact .hover\\:text-gray-600:hover,.qc-impact .hover\\:text-gray-700:hover,.qc-impact .hover\\:text-gray-800:hover{color:#e5e5e5 !important}
+.qc-impact .bg-amber-50{background:rgba(245,158,11,0.12) !important}
+.qc-impact .border-amber-200{border-color:rgba(245,158,11,0.35) !important}
+.qc-impact .text-amber-900,.qc-impact .text-amber-700{color:#fcd34d !important}
+.qc-impact .text-amber-600{color:#fbbf24 !important}
+.qc-impact .bg-red-50\\/60{background:rgba(239,68,68,0.12) !important}
+.qc-impact .hover\\:bg-red-100:hover{background:rgba(239,68,68,0.2) !important}
+.qc-impact .border-red-100{border-color:rgba(239,68,68,0.3) !important}
+.qc-impact .text-red-600{color:#f87171 !important}
+.qc-impact .shadow-sm.bg-white,.qc-impact .bg-white.border-gray-100{background:#232323 !important}
 /* Botón cerrar (X) 100% liquid glass */
 .qc-impact .qc-glass-x{
   background:rgba(255,255,255,0.07) !important;

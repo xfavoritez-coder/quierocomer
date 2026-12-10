@@ -754,7 +754,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     const gris = gr.id === "clientes" && cliN?.clientes ? fmtN(cliN.clientes) : gr.id === "loyalty" && !gr.locked && cliN?.miembros ? fmtN(cliN.miembros) : null;
     const subN = (href: string) => gr.id === "loyalty" && cliN?.miembros && href.endsWith("/loyalty/miembros") ? <span className="v2-bd gris" title="Miembros">{fmtN(cliN.miembros)}</span>
       // Recuperación vive en Tienda online (dic 2026): sus recuperados van ahí.
-      : href.endsWith("/ecommerce/encuesta") ? (cliN && !cliN.encActiva ? <span className="v2-act" title="La encuesta de satisfacción está apagada">Activar</span> : null)
+      : href.endsWith("/ecommerce/encuesta") ? (cliN && !cliN.encActiva ? <span className="v2-bd gris" title="La encuesta de satisfacción está apagada (es gratis: se enciende en Encuestas)">Apagada</span> : null)
       : href.endsWith("/ecommerce/recuperacion") ? (cliN && !cliN.recActiva ? <span className="v2-act" title="La recuperación automática está apagada">Activar</span> : cliN?.recuperados ? <span className="v2-bd gris" title="Clientes recuperados">{fmtN(cliN.recuperados)}</span> : null)
       : gr.id !== "clientes" || !cliN ? null
       : href.endsWith("/clientes") && cliN.clientes ? <span className="v2-bd gris" title="Clientes">{fmtN(cliN.clientes)}</span> : null;

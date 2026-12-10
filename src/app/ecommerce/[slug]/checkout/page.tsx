@@ -47,13 +47,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-export default async function EcommerceCheckoutPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function EcommerceCheckoutPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { slug } = await params;
+  // ?theme=impact|modern|base: ver el checkout con otro tema (igual que la tienda; solo cambia el diseño).
+  const tema = (await searchParams).theme;
   // Vista previa del dueño (lib/ecommerce/vistaPrevia): checkout de prueba, aunque la tienda no esté activada.
   const previa = !slug.includes(".") && (await enVistaPreviaSlug(slug));
   const encontrado = previa ? await loadEcommerceTenant(slug, { previa: true }) : await resolveTenant(slug);
   if (!encontrado) return notFound();
-  const tenant = previa ? conPagoDePrueba(encontrado) : encontrado;
+  const base = previa ? conPagoDePrueba(encontrado) : encontrado;
+  const tenant = tema === "impact" || tema === "modern" || tema === "base" ? { ...base, theme: tema as "impact" | "modern" | "base" } : base;
   const basePath = slug.includes(".") ? "" : (tenant.customDomain && slug === tenant.customDomain ? "" : `/ecommerce/${tenant.slug}`);
   if (previa) return <><meta name="robots" content="noindex,nofollow" /><BarraVistaPrevia activa={false} /><CheckoutForm tenant={tenant} basePath={basePath} previa /></>;
   return <><GtmScript id={tenant.gtmId} /><MetaPixelScript id={await pixelConMarca(tenant.id, tenant.metaPixelId)} /><CheckoutForm tenant={tenant} basePath={basePath} /></>;
