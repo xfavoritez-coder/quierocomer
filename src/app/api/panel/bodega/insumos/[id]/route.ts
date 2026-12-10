@@ -85,14 +85,56 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 }
 
-/** DELETE /api/panel/bodega/insumos/[id]?restaurantId=X — soft delete (activo:false). */
+/** DELETE /api/panel/bodega/insumos/[id]?restaurantId=X
+ *  Por defecto: soft delete (activo:false) — deja de aparecer en Stock, queda en «Inactivos».
+ *  Con &hard=1: borrado DEFINITIVO. Solo si el insumo no tiene NINGÚN registro asociado
+ *  (lotes, movimientos, compras, conteos, mermas, recetas, modificadores, ni es una preparación);
+ *  si lo tiene, no se borra y se devuelve 409 con el detalle para que la UI ofrezca el borrado suave. */
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const restaurantId = req.nextUrl.searchParams.get("restaurantId") || "";
+  const hard = ["1", "true"].includes((req.nextUrl.searchParams.get("hard") || "").toLowerCase());
 
   const auth = await authInsumo(req, id, restaurantId);
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  await prisma.insumo.update({ where: { id }, data: { activo: false } });
-  return NextResponse.json({ ok: true });
+  if (!hard) {
+    await prisma.insumo.update({ where: { id }, data: { activo: false } });
+    return NextResponse.json({ ok: true });
+  }
+
+  // Borrado definitivo: comprobar que no haya historial ni referencias antes de tocar nada.
+  const [lotes, movimientos, compras, conteos, mermas, recetaLineas, recetaMods, recetaTalCual, preparacion] = await Promise.all([
+    prisma.insumoLote.count({ where: { insumoId: id } }),
+    prisma.movimientoInsumo.count({ where: { insumoId: id } }),
+    prisma.compraLinea.count({ where: { insumoId: id } }),
+    prisma.conteoLinea.count({ where: { insumoId: id } }),
+    prisma.mermaLinea.count({ where: { insumoId: id } }),
+    prisma.recetaLinea.count({ where: { insumoId: id } }),
+    prisma.recetaModificador.count({ where: { insumoId: id } }),
+    prisma.receta.count({ where: { insumoId: id } }),
+    prisma.preparacion.count({ where: { insumoId: id } }),
+  ]);
+
+  const partes: string[] = [];
+  const plural = (n: number, sing: string, plu: string) => `${n} ${n === 1 ? sing : plu}`;
+  if (movimientos) partes.push(plural(movimientos, "movimiento", "movimientos"));
+  if (lotes) partes.push(plural(lotes, "lote", "lotes"));
+  if (compras) partes.push(plural(compras, "compra", "compras"));
+  if (conteos) partes.push(plural(conteos, "conteo", "conteos"));
+  if (mermas) partes.push(plural(mermas, "merma", "mermas"));
+  const enRecetas = recetaLineas + recetaMods + recetaTalCual;
+  if (enRecetas) partes.push(plural(enRecetas, "receta", "recetas"));
+  if (preparacion) partes.push("es una preparación");
+
+  if (partes.length > 0) {
+    return NextResponse.json({
+      error: "tiene-historial",
+      blockers: { lotes, movimientos, compras, conteos, mermas, recetas: enRecetas, preparacion },
+      mensaje: `No se puede borrar definitivamente porque tiene ${partes.join(", ")}. Usa «Eliminar» para ocultarlo (queda en «Inactivos») sin perder el historial.`,
+    }, { status: 409 });
+  }
+
+  await prisma.insumo.delete({ where: { id } });
+  return NextResponse.json({ ok: true, hard: true });
 }

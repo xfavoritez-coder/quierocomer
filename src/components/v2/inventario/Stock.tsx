@@ -209,6 +209,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
   const [datosOpen, setDatosOpen] = useState(nuevo);
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [movs, setMovs] = useState<Mov[] | null>(null);
   const [lotes, setLotes] = useState<Lote[]>(it?.lotes ?? []);
@@ -276,6 +277,19 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
     const x = await r.json().catch(() => ({}));
     if (!r.ok) { setErr(x.error || "No se pudo eliminar."); return; }
     onGone("Insumo eliminado");
+  }
+
+  async function eliminarDefinitivo() {
+    if (!it || !confirm(`¿Eliminar «${it.nombre}» DEFINITIVAMENTE del inventario? Se borra el producto por completo y no se puede deshacer.`)) return;
+    setDeleting(true); setErr("");
+    const r = await fetch(`/api/panel/bodega/insumos/${it.id}?restaurantId=${restaurantId}&hard=1`, { method: "DELETE" });
+    const x = await r.json().catch(() => ({}));
+    setDeleting(false);
+    if (!r.ok) {
+      setErr(x.error === "tiene-historial" ? (x.mensaje || "No se puede borrar definitivamente: el insumo tiene historial. Usa «Eliminar» para ocultarlo.") : (x.error || "No se pudo eliminar."));
+      return;
+    }
+    onGone("Insumo eliminado definitivamente");
   }
 
   async function mover() {
@@ -359,6 +373,12 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
         </Field>
       )}
       {!nuevo && <div className="q-swwrap"><Switch on={d.activo} onChange={(v) => set("activo", v)} label="Activo" hint="Un insumo desactivado no aparece en Stock; lo ves en «Inactivos»." /></div>}
+      {!nuevo && (
+        <div className="q-danger">
+          <button type="button" className="q-btn q-del2" disabled={deleting} onClick={eliminarDefinitivo}>{deleting ? "Eliminando…" : "Eliminar definitivamente"}</button>
+          <span className="q-note" style={{ margin: 0 }}>Borra el producto y todo su registro del inventario. Solo funciona si nunca se usó (sin movimientos, compras ni recetas). No se puede deshacer. Para ocultar un producto con historial, usa «Eliminar».</span>
+        </div>
+      )}
     </>
   );
 
@@ -469,6 +489,9 @@ function StockStyles() {
     .q-hhex{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#FAF9F7;border:1px solid #F3F1EC;border-radius:10px;padding:10px 12px;margin:-2px 0 14px;font-size:13.5px}.q-hhex b{font-variant-numeric:tabular-nums}
     .q-frow{display:flex;gap:8px}.q-frow>input,.q-frow>select{flex:1;min-width:0}
     .q-swwrap .q-sw{padding:12px 0 0}
+    .q-danger{margin-top:16px;padding-top:14px;border-top:1px solid #F3F1EC;display:flex;flex-direction:column;gap:6px}
+    .q-del2{align-self:flex-start;color:#B42318;font-weight:600;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+    .q-del2:disabled{opacity:.6}
     .q-ipan .q-stats{grid-template-columns:repeat(4,minmax(0,1fr))!important}
     .q-ipan .q-stats b{font-size:17px}
     @media(max-width:700px){
