@@ -30,6 +30,8 @@ export interface Anuncio {
   link: string | null;
   /** El cliente la puede cerrar (vuelve al día siguiente). */
   cerrable: boolean;
+  /** Texto en movimiento: la cinta pasa como un letrero (marquesina). */
+  movimiento: boolean;
 }
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -69,6 +71,7 @@ export function limpiarAnuncio(raw: unknown): Anuncio | null {
     dias: dias.length === 7 ? [] : dias,
     desde, hasta: desde && hasta && hasta < desde ? desde : hasta,
     horaDesde, horaHasta, link: limpiarLink(o.link), cerrable: o.cerrable !== false,
+    movimiento: o.movimiento === true,
   };
 }
 

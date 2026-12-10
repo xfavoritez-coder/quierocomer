@@ -22,7 +22,8 @@ export function IconoCinta({ icono, size = 17 }: { icono: IconoAnuncio; size?: n
 const claveCierre = (tid: string, id: string) => `qc-anuncio-cerrado:${tid}:${id}`;
 
 /** La cinta tal cual (sin lógica de fechas): la usa la tienda y la vista previa del panel. */
-export function Cinta({ a, onCerrar, onCopiar, copiado, puntos }: { a: Anuncio; onCerrar?: () => void; onCopiar?: () => void; copiado?: boolean; puntos?: { n: number; i: number } }) {
+export function Cinta({ a, onCerrar, onCopiar, copiado, puntos, todos }: { a: Anuncio; onCerrar?: () => void; onCopiar?: (cod: string, id: string) => void; copiado?: boolean | string | null; puntos?: { n: number; i: number }; todos?: Anuncio[] }) {
+  if (a.movimiento) return <Marquesina items={todos?.length ? todos : [a]} color={a.color} onCerrar={onCerrar} onCopiar={onCopiar} copiado={typeof copiado === "string" ? copiado : copiado ? a.id : null} />;
   const cuerpo = (
     <>
       <span className="qca-ico"><IconoCinta icono={a.icono} /></span>
@@ -35,13 +36,47 @@ export function Cinta({ a, onCerrar, onCopiar, copiado, puntos }: { a: Anuncio; 
       <div className="qca-in">
         {a.link ? <a className="qca-main" href={a.link}>{cuerpo}</a> : <span className="qca-main">{cuerpo}</span>}
         {a.codigo && (
-          <button type="button" className="qca-cod" style={{ color: a.color }} onClick={onCopiar} title="Copiar código">
+          <button type="button" className="qca-cod" style={{ color: a.color }} onClick={() => onCopiar?.(a.codigo!, a.id)} title="Copiar código">
             {a.codigo}{copiado ? <Check size={12} strokeWidth={3} /> : <Copy size={12} strokeWidth={2.6} />}
           </button>
         )}
         {puntos && puntos.n > 1 && <span className="qca-dots" aria-hidden>{Array.from({ length: puntos.n }, (_, k) => <i key={k} className={k === puntos.i ? "on" : ""} />)}</span>}
       </div>
       {a.cerrable && onCerrar && <button type="button" className="qca-x" onClick={onCerrar} aria-label="Cerrar anuncio"><X size={15} strokeWidth={2.4} /></button>}
+    </div>
+  );
+}
+
+/**
+ * Cinta en movimiento (tipo letrero): el texto pasa de derecha a izquierda sin cortes.
+ * Se repite el bloque hasta llenar la pantalla y la pista se duplica para que el loop no se note.
+ * Se pausa al pasar el mouse o tocarla, y queda quieta si el teléfono pide «reducir movimiento».
+ */
+function Marquesina({ items, color, onCerrar, onCopiar, copiado }: { items: Anuncio[]; color: string; onCerrar?: () => void; onCopiar?: (cod: string, id: string) => void; copiado: string | null }) {
+  const largo = items.reduce((n, x) => n + x.texto.length + (x.codigo ? x.codigo.length + 4 : 0) + 6, 0);
+  const reps = Math.max(2, Math.ceil(170 / Math.max(largo, 1)));
+  const anchoAprox = reps * largo * 10; // px aprox. de media pista (letra mayúscula espaciada)
+  const dur = Math.max(14, Math.round(anchoAprox / 55)); // ~55 px por segundo
+  const bloque = (k: number) => (
+    <span className="qcm-g" key={k} aria-hidden={k > 0 || undefined}>
+      {Array.from({ length: reps }, (_, r) => items.map((x) => (
+        <span className="qcm-it" key={`${r}-${x.id}`}>
+          <span className="qcm-ico"><IconoCinta icono={x.icono === "ninguno" ? "estrella" : x.icono} size={15} /></span>
+          {x.link ? <a href={x.link} className="qcm-tx">{x.texto}</a> : <span className="qcm-tx">{x.texto}</span>}
+          {x.codigo && (
+            <button type="button" className="qcm-cod" style={{ color }} onClick={() => onCopiar?.(x.codigo!, x.id)} title="Copiar código" tabIndex={k > 0 ? -1 : 0}>
+              {x.codigo}{copiado === x.id ? <Check size={11} strokeWidth={3} /> : <Copy size={11} strokeWidth={2.6} />}
+            </button>
+          )}
+        </span>
+      )))}
+    </span>
+  );
+  return (
+    <div className={`qca qcm${onCerrar ? " qcm-cx" : ""}`} style={{ background: color, ["--qcm-c" as string]: color, ["--qcm-d" as string]: `${dur}s` }} role="region" aria-label="Anuncio">
+      <style>{CSS}</style>
+      <div className="qcm-vp"><div className="qcm-pista">{bloque(0)}{bloque(1)}</div></div>
+      {onCerrar && <button type="button" className="qca-x" onClick={onCerrar} aria-label="Cerrar anuncio"><X size={15} strokeWidth={2.4} /></button>}
     </div>
   );
 }
@@ -72,18 +107,17 @@ export default function CintaAnuncios({ anuncios, tenantId }: { anuncios: Anunci
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anuncios, cerrados, tick]);
 
+  const enMovimiento = vigentes.some((x) => x.movimiento);
   useEffect(() => {
-    if (vigentes.length < 2) return;
+    if (vigentes.length < 2 || enMovimiento) return;
     const t = setInterval(() => setI((x) => x + 1), 5000);
     return () => clearInterval(t);
-  }, [vigentes.length]);
+  }, [vigentes.length, enMovimiento]);
 
   if (!listo || !vigentes.length) return null;
-  const a = vigentes[i % vigentes.length];
+  const a = enMovimiento ? vigentes.find((x) => x.movimiento)! : vigentes[i % vigentes.length];
 
-  function copiar() {
-    if (!a.codigo) return;
-    const cod = a.codigo;
+  function copiar(cod: string, id: string) {
     try { navigator.clipboard?.writeText(cod); } catch {}
     // Queda puesto en el checkout (mismo lugar donde el checkout guarda el cupón escrito).
     try {
@@ -91,16 +125,20 @@ export default function CintaAnuncios({ anuncios, tenantId }: { anuncios: Anunci
       const prev = JSON.parse(localStorage.getItem(k) || "{}") || {};
       if (!prev.coupon && !prev.couponCode) localStorage.setItem(k, JSON.stringify({ ...prev, couponCode: cod }));
     } catch {}
-    setCopiado(a.id);
+    setCopiado(id);
     setTimeout(() => setCopiado(null), 1800);
   }
 
+  // En movimiento se cierran todos los que van en la cinta; si no, solo el que se está viendo.
+  const visibles = enMovimiento ? vigentes : [a];
+  const cerrable = visibles.every((x) => x.cerrable);
   function cerrar() {
-    try { localStorage.setItem(claveCierre(tenantId, a.id), ahoraChile().fecha); } catch {}
-    setCerrados((s) => new Set(s).add(a.id));
+    const hoy = ahoraChile().fecha;
+    for (const x of visibles) { try { localStorage.setItem(claveCierre(tenantId, x.id), hoy); } catch {} }
+    setCerrados((s) => { const n = new Set(s); visibles.forEach((x) => n.add(x.id)); return n; });
   }
 
-  return <Cinta a={a} onCerrar={cerrar} onCopiar={copiar} copiado={copiado === a.id} puntos={{ n: vigentes.length, i: i % vigentes.length }} />;
+  return <Cinta a={a} todos={enMovimiento ? vigentes : undefined} onCerrar={cerrable ? cerrar : undefined} onCopiar={copiar} copiado={enMovimiento ? copiado : copiado === a.id} puntos={{ n: vigentes.length, i: i % vigentes.length }} />;
 }
 
 const CSS = `
@@ -114,5 +152,20 @@ a.qca-main:hover .qca-tx{text-decoration:underline;text-underline-offset:2px}
 .qca-dots{display:inline-flex;gap:4px;flex:none;margin-left:4px}.qca-dots i{width:5px;height:5px;border-radius:9px;background:rgba(255,255,255,.5)}.qca-dots i.on{background:#fff}
 .qca-x{position:absolute;right:8px;bottom:6px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:#fff;opacity:.85;cursor:pointer;border-radius:8px}
 .qca-x:hover{opacity:1;background:rgba(255,255,255,.15)}
+.qca.qcm{padding:0;padding-top:env(safe-area-inset-top,0px);text-align:left;font-weight:800;font-size:12.5px;letter-spacing:.16em;text-transform:uppercase}
+.qcm-vp{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
+.qcm-cx .qcm-vp{margin-right:40px}
+.qcm-pista{display:flex;width:max-content;animation:qcmPasa var(--qcm-d,30s) linear infinite;will-change:transform}
+.qcm-vp:hover .qcm-pista,.qcm-vp:active .qcm-pista{animation-play-state:paused}
+.qcm-g{display:flex;flex:none}
+.qcm-it{display:inline-flex;align-items:center;gap:14px;padding:12px 0 12px 28px;white-space:nowrap}
+.qcm-ico{display:inline-flex;opacity:.95;filter:drop-shadow(0 1px 1px rgba(0,0,0,.12))}
+.qcm-tx{color:#fff;text-decoration:none;text-shadow:0 1px 1px rgba(0,0,0,.08)}
+a.qcm-tx:hover{text-decoration:underline;text-underline-offset:3px}
+.qcm-cod{display:inline-flex;align-items:center;gap:5px;background:#fff;border:0;border-radius:999px;padding:4px 10px 4px 11px;font:inherit;font-size:11.5px;letter-spacing:.12em;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.qcm .qca-x{top:50%;bottom:auto;transform:translateY(-50%);margin-top:calc(env(safe-area-inset-top,0px) / 2)}
+@keyframes qcmPasa{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.qcm-pista{animation:none}}
+@media(max-width:640px){.qca.qcm{font-size:11.5px;letter-spacing:.14em}.qcm-it{gap:11px;padding:11px 0 11px 22px}}
 @media(max-width:640px){.qca{font-size:12.5px;padding-left:12px;padding-right:38px;text-align:left}.qca-in{justify-content:flex-start}}
 `;
