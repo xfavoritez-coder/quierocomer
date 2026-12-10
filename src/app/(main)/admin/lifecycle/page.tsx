@@ -4,6 +4,7 @@
 // al tocar uno, un panel lateral (pantalla completa en celular) con Resumen, Plan y cobro, y Actividad.
 // Cada vista tiene su dirección: ?etapa=&q=&orden= (lista), ?cliente=<id>&pestana=resumen|plan|actividad.
 import PlanModulos from "@/components/admin/PlanModulos";
+import { aplicarPrecios, calcular, idCatalogo, seleccionDe } from "@/lib/precios/catalogo";
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { ENGAGEMENT_CRITERIA, type LifecycleStage } from "@/lib/admin/lifecycle";
 
@@ -453,7 +454,17 @@ function Descuento({ id, d, onCambio }: { id: string; d: SubInfo; onCambio: () =
   const hoyPromo = p ? (p.pct ? Math.round((d.billing.totalNet * p.pct) / (100 - p.pct)) : p.monto) : 0;
   const sinPromo = d.billing.totalNet + hoyPromo;
   const m = tipo === "pct" ? Math.min(90, Number(monto) || 0) : Math.round(Number(monto) || 0);
-  const queda = tipo === "pct" ? Math.round(sinPromo * (1 - m / 100)) : Math.max(0, sinPromo - m);
+  // Misma cuenta que ve el cliente en Mi suscripción (combo, descuento especial y bonificado), para que el aviso
+  // calce con lo que paga. El combo se guarda recién cuando el local paga, por eso no sirve el total de hoy.
+  const queda = useMemo(() => {
+    const simple = tipo === "pct" ? Math.round(sinPromo * (1 - m / 100)) : Math.max(0, sinPromo - m);
+    try {
+      aplicarPrecios(d.catalog as Parameters<typeof aplicarPrecios>[0]);
+      const subs = d.subscriptions as (SubInfo["subscriptions"][number] & { bonificado?: boolean })[];
+      const c = calcular(seleccionDe(subs), m > 0 ? (tipo === "pct" ? { nombre, monto: 0, pct: m } : { nombre, monto: m }) : null, subs.filter((x) => x.bonificado).map((x) => idCatalogo(x.itemId)));
+      return c.sumP + c.sumE > 0 ? c.mes : simple;
+    } catch { return simple; }
+  }, [d, tipo, m, nombre, sinPromo]);
   const etiqueta = (x: { monto: number; pct?: number }) => (x.pct ? `−${x.pct}%` : `−${clp(x.monto)}`);
   const pedir = async (method: "PUT" | "DELETE", body?: object) => {
     setBusy(true); setErr(null);
