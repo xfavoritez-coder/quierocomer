@@ -1,4 +1,5 @@
 "use client";
+import BuscadorLocal from "@/components/admin/BuscadorLocal";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 
@@ -560,11 +561,7 @@ export default function AdminDashboard() {
         </div>
         <div className="adm-dh-c" style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
           {isSuper && (
-            <select value={filterRestaurant} onChange={e => setFilterRestaurant(e.target.value)}
-              style={{ padding: "7px 12px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 10, color: "var(--adm-text)", fontFamily: F, fontSize: "0.78rem", outline: "none" }}>
-              <option value="" style={{ background: "var(--adm-select-bg)" }}>Todos los locales</option>
-              {restaurants.map(r => <option key={r.id} value={r.id} style={{ background: "var(--adm-select-bg)" }}>{r.name}</option>)}
-            </select>
+            <BuscadorLocal locales={restaurants} value={filterRestaurant} onChange={setFilterRestaurant} font={F} />
           )}
           <button onClick={fetchData} title="Actualizar"
             style={{ width: 34, height: 34, borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "var(--adm-select-bg)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--adm-text3)", fontSize: "1rem" }}>
