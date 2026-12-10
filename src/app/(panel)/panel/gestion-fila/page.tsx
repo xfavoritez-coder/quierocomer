@@ -179,7 +179,7 @@ export default function GestionFilaPage() {
             {phoneRequired && <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Teléfono *" inputMode="tel" style={inp} />}
             <div style={{ display: "flex", gap: 8 }}>
               <input value={party} onChange={(e) => setParty(e.target.value.replace(/\D/g, ""))} placeholder="Pers." title="Personas" inputMode="numeric" style={{ ...inp, width: 72, textAlign: "center", flexShrink: 0 }} />
-              <button onClick={add} disabled={adding || !name.trim() || (phoneRequired && !phone.trim())} style={{ flex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "12px 16px", background: "#F4A623", color: "#0a0a0a", border: "none", borderRadius: 10, fontFamily: F, fontSize: "0.9rem", fontWeight: 700, cursor: adding ? "wait" : "pointer", opacity: (!name.trim() || (phoneRequired && !phone.trim())) ? 0.5 : 1 }}><Plus size={16} /> {adding ? "…" : "Agregar"}</button>
+              <button onClick={add} disabled={adding || !name.trim() || (phoneRequired && !phone.trim())} style={{ flex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "12px 16px", background: "#F4A623", color: "#fff", border: "none", borderRadius: 10, fontFamily: F, fontSize: "0.9rem", fontWeight: 700, cursor: adding ? "wait" : "pointer", opacity: (!name.trim() || (phoneRequired && !phone.trim())) ? 0.5 : 1 }}><Plus size={16} /> {adding ? "…" : "Agregar"}</button>
             </div>
           </div>
         ) : (
@@ -187,7 +187,7 @@ export default function GestionFilaPage() {
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre *" style={inp} />
             {phoneRequired && <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Teléfono *" style={inp} />}
             <input value={party} onChange={(e) => setParty(e.target.value.replace(/\D/g, ""))} placeholder="Pers." title="Personas" style={{ ...inp, textAlign: "center" }} />
-            <button onClick={add} disabled={adding || !name.trim() || (phoneRequired && !phone.trim())} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 16px", background: "#F4A623", color: "#0a0a0a", border: "none", borderRadius: 10, fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: adding ? "wait" : "pointer", opacity: (!name.trim() || (phoneRequired && !phone.trim())) ? 0.5 : 1 }}><Plus size={15} /> {adding ? "…" : "Agregar"}</button>
+            <button onClick={add} disabled={adding || !name.trim() || (phoneRequired && !phone.trim())} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 16px", background: "#F4A623", color: "#fff", border: "none", borderRadius: 10, fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: adding ? "wait" : "pointer", opacity: (!name.trim() || (phoneRequired && !phone.trim())) ? 0.5 : 1 }}><Plus size={15} /> {adding ? "…" : "Agregar"}</button>
           </div>
         )}
         {msg && <p style={{ fontFamily: FB, fontSize: "0.72rem", color: msg.includes("copiado") ? "#16a34a" : "#dc2626", margin: "8px 0 0" }}>{msg}</p>}

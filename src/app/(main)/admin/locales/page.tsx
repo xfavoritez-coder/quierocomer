@@ -1047,7 +1047,7 @@ export default function AdminLocales() {
                     {handoffResult.emailSent ? "📧 Email enviado al dueño" : `⚠ El email falló: ${handoffResult.emailError}. Mándale las credenciales tú.`}
                   </p>
                 </div>
-                <button onClick={() => { setHandoffOpen(false); setHandoffResult(null); }} style={{ width: "100%", padding: "11px", background: "#F4A623", border: "none", borderRadius: 8, color: "#0a0a0a", fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: "pointer" }}>
+                <button onClick={() => { setHandoffOpen(false); setHandoffResult(null); }} style={{ width: "100%", padding: "11px", background: "#F4A623", border: "none", borderRadius: 8, color: "#fff", fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: "pointer" }}>
                   Listo
                 </button>
               </>
@@ -1348,7 +1348,7 @@ function ToteatSection({ restaurant, onUpdate }: { restaurant: Restaurant; onUpd
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {editing ? (
               <>
-                <button onClick={save} disabled={busy} style={{ padding: "8px 14px", background: "#F4A623", color: "#000", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.75rem", fontWeight: 700, cursor: busy ? "wait" : "pointer", opacity: busy ? 0.6 : 1 }}>
+                <button onClick={save} disabled={busy} style={{ padding: "8px 14px", background: "#F4A623", color: "#fff", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.75rem", fontWeight: 700, cursor: busy ? "wait" : "pointer", opacity: busy ? 0.6 : 1 }}>
                   {busy ? "Guardando..." : "Guardar"}
                 </button>
                 <button onClick={() => { setEditing(false); setMsg(null); }} disabled={busy} style={{ padding: "8px 14px", background: "transparent", color: "var(--adm-text3)", border: "1px solid var(--adm-card-border)", borderRadius: 8, fontFamily: F, fontSize: "0.75rem", cursor: "pointer" }}>
@@ -2142,7 +2142,7 @@ function WalletSection({ restaurantId }: { restaurantId: string }) {
           style={{ width: 150, padding: "9px 12px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.85rem", outline: "none" }} />
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Nota (opcional: n° transferencia)"
           style={{ flex: 1, minWidth: 180, padding: "9px 12px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.85rem", outline: "none" }} />
-        <button disabled={saving || !amount} onClick={() => topUp(Number(amount))} style={{ padding: "9px 18px", background: "#F4A623", color: "#1a1a1a", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: saving || !amount ? "not-allowed" : "pointer", opacity: saving || !amount ? 0.6 : 1 }}>
+        <button disabled={saving || !amount} onClick={() => topUp(Number(amount))} style={{ padding: "9px 18px", background: "#F4A623", color: "#fff", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: saving || !amount ? "not-allowed" : "pointer", opacity: saving || !amount ? 0.6 : 1 }}>
           {saving ? "Guardando…" : "Recargar"}
         </button>
       </div>
@@ -2232,7 +2232,7 @@ function OwnerEditor({ restaurantId, owner, onSaved }: { restaurantId: string; o
         </div>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 14 }}>
-        <button onClick={save} disabled={saving || !dirty} style={{ padding: "10px 18px", background: "#F4A623", color: "#1a1a1a", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: saving || !dirty ? "not-allowed" : "pointer", opacity: saving || !dirty ? 0.6 : 1 }}>
+        <button onClick={save} disabled={saving || !dirty} style={{ padding: "10px 18px", background: "#F4A623", color: "#fff", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: saving || !dirty ? "not-allowed" : "pointer", opacity: saving || !dirty ? 0.6 : 1 }}>
           {saving ? "Guardando…" : "Guardar dueño"}
         </button>
         {emailTaken && (

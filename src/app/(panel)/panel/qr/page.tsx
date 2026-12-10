@@ -315,7 +315,7 @@ export default function PanelQRPage() {
         <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
           <button onClick={generatePDF} disabled={generating} style={{
             flex: 1, padding: "12px 14px", borderRadius: 12, border: "none", cursor: generating ? "wait" : "pointer",
-            background: GOLD, color: "#0a0a0a", fontFamily: F, fontSize: "0.85rem", fontWeight: 700,
+            background: GOLD, color: "#fff", fontFamily: F, fontSize: "0.85rem", fontWeight: 700,
             display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
             opacity: generating ? 0.6 : 1,
           }}>
@@ -358,7 +358,7 @@ export default function PanelQRPage() {
             <div style={{ display: "flex", gap: 8 }}>
               <a href={previewDataUrl} download={`QR-${slug}-x${quantity}.png`} style={{
                 flex: 1, padding: "12px 14px", borderRadius: 12, textDecoration: "none",
-                background: GOLD, color: "#0a0a0a", fontFamily: F, fontSize: "0.85rem", fontWeight: 700,
+                background: GOLD, color: "#fff", fontFamily: F, fontSize: "0.85rem", fontWeight: 700,
                 display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
               }}>
                 <Download size={16} /> Descargar

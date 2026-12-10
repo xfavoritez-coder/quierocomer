@@ -67,7 +67,7 @@ const LABELS: Record<string, string> = {
   "/clientes/campanas": "Campañas",
   "/ecommerce/recuperacion": "Recuperación",
   "/clientes/satisfaccion-y-resenas": "Satisfacción y reseñas",
-  "/ecommerce/encuesta": "Encuesta y satisfacción",
+  "/ecommerce/encuesta": "Encuestas",
   "/menu-digital/resenas": "Reseñas",
   "/pagina-links/resenas": "Reseñas",
   "/mas-modulos/mensajes-de-cumpleanos": "Mensajes de cumpleaños",
@@ -202,8 +202,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       // Orden pedido por el dueño (dic 2026): Tienda online, Menú digital, Página de links, Pedidos WhatsApp, App.
       // Encuestas es configuración: va como pestaña «Encuesta de satisfacción» en Configuración (?tab=encuesta).
       // Recuperación y Encuesta (dic 2026) se movieron desde Clientes: van justo después de Reportes.
-      // Orden (dueño, dic 2026): Pedidos, Clientes, Cupones, Recuperación, Encuesta y satisfacción, Páginas, Reportes, Configuración.
-      g("tienda", "Tienda online", Store, ordenTienda(items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas").flatMap((i) => i.href === `${base}/ecommerce/reportes` && ver.clientes ? [i, { label: "Recuperación", href: `${base}/ecommerce/recuperacion` }, { label: "Encuesta y satisfacción", href: `${base}/ecommerce/encuesta` }] : [i]))),
+      // Orden (dueño, dic 2026): Pedidos, Clientes, Cupones, Recuperación, Encuestas, Páginas, Reportes, Configuración.
+      g("tienda", "Tienda online", Store, ordenTienda(items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas").flatMap((i) => i.href === `${base}/ecommerce/reportes` && ver.clientes ? [i, { label: "Recuperación", href: `${base}/ecommerce/recuperacion` }, { label: "Encuestas", href: `${base}/ecommerce/encuesta` }] : [i]))),
       // Multi-carta va aquí (dueño, dic 2026: «esa función es para el menú digital»). Valoraciones es «Reseñas» (dic 2026,
       // antes en Clientes › Satisfacción y reseñas): va antes de Reportes.
       g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r) && !(r === "/control" && bodegaTieneControl)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)
@@ -1105,7 +1105,7 @@ const CSS = `
 .v2-pila-c{position:absolute;display:block;line-height:0;border-radius:9px;box-shadow:0 0 0 2px #fff,0 2px 6px rgba(41,37,36,.18);transition:transform .2s}
 .v2-pila-c .v2-logo{display:block;border-radius:8px}
 .v2-ws:hover .v2-pila-c:nth-child(2){transform:translate(2px,-2px)}.v2-ws:hover .v2-pila-c:nth-child(3){transform:translate(4px,-4px)}
-.v2-pila-n{position:absolute;right:-6px;bottom:-5px;z-index:5;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#FEAC01;color:#57534E;font-size:10px;font-weight:800;display:grid;place-items:center;box-shadow:0 0 0 2px #fff}.v2-logo-t svg{width:17px;height:17px}
+.v2-pila-n{position:absolute;right:-6px;bottom:-5px;z-index:5;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#FEAC01;color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;box-shadow:0 0 0 2px #fff}.v2-logo-t svg{width:17px;height:17px}
 .v2-logo{border-radius:9px;object-fit:cover;flex:none}
 .v2-logo-i{display:grid;place-items:center;background:var(--amber);color:#fff;font-weight:800}
 .v2-ws-t{min-width:0;display:flex;flex-direction:column}

@@ -291,7 +291,7 @@ function TabResenas({ rid }: { rid: string }) {
           {avg ? (
             <p style={{ fontSize: "0.85rem", color: "var(--adm-text2)", margin: 0 }}>
               Promedio <strong style={{ color: "var(--adm-text)" }}>{avg}</strong> · {reviews.length} reseña{reviews.length !== 1 ? "s" : ""}
-              {unread > 0 && <span style={{ marginLeft: 8, background: GOLD, color: "#0a0a0a", borderRadius: 999, padding: "1px 8px", fontSize: "0.75rem", fontWeight: 700 }}>{unread} nueva{unread !== 1 ? "s" : ""}</span>}
+              {unread > 0 && <span style={{ marginLeft: 8, background: GOLD, color: "#fff", borderRadius: 999, padding: "1px 8px", fontSize: "0.75rem", fontWeight: 700 }}>{unread} nueva{unread !== 1 ? "s" : ""}</span>}
             </p>
           ) : (
             <p style={{ fontSize: "0.85rem", color: "var(--adm-text3)", margin: 0 }}>Todavía no tienes reseñas privadas.</p>

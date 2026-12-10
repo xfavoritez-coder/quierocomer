@@ -366,7 +366,7 @@ function EnviarModal({ prov, nombre, local, items, onClose, onSent }: { prov: Pr
         .q-em>div{display:flex;gap:10px;padding:9px 14px;border-bottom:1px solid #F3F1EC}.q-em span{width:52px;color:var(--ink3);flex:none}
         .q-em p{margin:0;padding:12px 14px;white-space:pre-wrap;line-height:1.5}
         .q-mo-f{display:flex;align-items:center;gap:14px;padding:14px 20px;border-top:1px solid var(--line)}.q-mo-f small{flex:1;color:var(--ink3);font-size:12.5px;line-height:1.45}
-        @media(max-width:700px){.q-mov-ov{align-items:flex-end;padding:0}.q-mo{border-radius:16px 16px 0 0;max-height:92vh}.q-mo-f{flex-direction:column;align-items:stretch}.q-mo-f .q-btn{justify-content:center}}
+        @media(max-width:700px){.q-mov-ov{align-items:flex-end;padding:0}.q-mo{border-radius:16px 16px 0 0;max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px)}.q-mo-f{flex-direction:column;align-items:stretch}.q-mo-f .q-btn{justify-content:center}}
       `}</style>
     </div>
   );

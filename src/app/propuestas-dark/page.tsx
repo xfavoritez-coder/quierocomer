@@ -69,7 +69,7 @@ export default function PropuestasDark() {
           }}>
             <div style={{ width: 95, minHeight: 80, background: "linear-gradient(135deg, #3a2a1a, #2a1f14)", flexShrink: 0 }} />
             <div style={{ flex: 1, padding: "10px 12px" }}>
-              <span style={{ display: "inline-block", fontSize: "9.5px", fontWeight: 800, color: "#0e0e0e", background: "#F4A623", letterSpacing: "0.12em", textTransform: "uppercase", padding: "3px 8px", borderRadius: 999, marginBottom: 5 }}>OFERTA</span>
+              <span style={{ display: "inline-block", fontSize: "9.5px", fontWeight: 800, color: "#fff", background: "#F4A623", letterSpacing: "0.12em", textTransform: "uppercase", padding: "3px 8px", borderRadius: 999, marginBottom: 5 }}>OFERTA</span>
               <p style={{ fontSize: 14, fontWeight: 700, color: "#f0f0f0", margin: 0 }}>Pizza Margherita</p>
               <p style={{ fontSize: "12.5px", color: "#bbb", margin: "2px 0 0", lineHeight: 1.4 }}>La clásica italiana con tomate y mozzarella</p>
               <div style={{ display: "flex", alignItems: "baseline", gap: 6, marginTop: 5 }}>

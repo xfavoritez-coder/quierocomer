@@ -118,7 +118,7 @@ export default function ContactView({
               <span style={{
                 display: 'inline-flex', alignItems: 'center', gap: 6,
                 padding: '8px 18px', borderRadius: 10,
-                background: '#F4A623', color: '#0a0a0a',
+                background: '#F4A623', color: '#fff',
                 fontSize: 13, fontWeight: 700,
               }}>
                 Sube tu carta · 60 segundos →

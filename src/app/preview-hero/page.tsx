@@ -98,7 +98,7 @@ function HeroCompacto() {
 
       {/* Logo + name */}
       <div style={{ position: "absolute", top: 12, left: 16, display: "flex", alignItems: "center", gap: 8, zIndex: 2 }}>
-        <div style={{ width: 28, height: 28, borderRadius: "50%", background: "#F4A623", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.75rem", fontWeight: 700, color: "#0e0e0e" }}>{RESTAURANT.initial}</div>
+        <div style={{ width: 28, height: 28, borderRadius: "50%", background: "#F4A623", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.75rem", fontWeight: 700, color: "#fff" }}>{RESTAURANT.initial}</div>
         <span style={{ color: "rgba(255,255,255,0.9)", fontSize: "1rem", fontWeight: 400, textShadow: "0 1px 4px rgba(0,0,0,0.4)" }}>{RESTAURANT.name}</span>
       </div>
 
@@ -132,7 +132,7 @@ function HeroSlim() {
 
       {/* Logo + name top-left */}
       <div style={{ position: "absolute", top: 10, left: 14, display: "flex", alignItems: "center", gap: 8, zIndex: 2 }}>
-        <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#F4A623", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.65rem", fontWeight: 700, color: "#0e0e0e" }}>{RESTAURANT.initial}</div>
+        <div style={{ width: 24, height: 24, borderRadius: "50%", background: "#F4A623", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.65rem", fontWeight: 700, color: "#fff" }}>{RESTAURANT.initial}</div>
         <span style={{ color: "rgba(255,255,255,0.85)", fontSize: "0.88rem", fontWeight: 400, textShadow: "0 1px 3px rgba(0,0,0,0.4)" }}>{RESTAURANT.name}</span>
       </div>
 
@@ -164,7 +164,7 @@ function HeroCard() {
     <div style={{ padding: "12px 16px 0", background: "#f7f7f5" }}>
       {/* Logo + name above card */}
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10, padding: "8px 0" }}>
-        <div style={{ width: 30, height: 30, borderRadius: "50%", background: "#F4A623", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.8rem", fontWeight: 700, color: "#0e0e0e" }}>{RESTAURANT.initial}</div>
+        <div style={{ width: 30, height: 30, borderRadius: "50%", background: "#F4A623", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.8rem", fontWeight: 700, color: "#fff" }}>{RESTAURANT.initial}</div>
         <span style={{ color: "#0e0e0e", fontSize: "1.1rem", fontWeight: 500 }}>{RESTAURANT.name}</span>
       </div>
 
@@ -211,7 +211,7 @@ function HeroPeek() {
 
       {/* Logo top-left */}
       <div style={{ position: "absolute", top: 10, left: 14, display: "flex", alignItems: "center", gap: 6, zIndex: 2 }}>
-        <div style={{ width: 22, height: 22, borderRadius: "50%", background: "#F4A623", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.6rem", fontWeight: 700, color: "#0e0e0e" }}>{RESTAURANT.initial}</div>
+        <div style={{ width: 22, height: 22, borderRadius: "50%", background: "#F4A623", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.6rem", fontWeight: 700, color: "#fff" }}>{RESTAURANT.initial}</div>
         <span style={{ color: "rgba(255,255,255,0.8)", fontSize: "0.82rem", fontWeight: 400 }}>{RESTAURANT.name}</span>
       </div>
 

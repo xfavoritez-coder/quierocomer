@@ -172,7 +172,7 @@ export default function AdminCampanias() {
         <h1 style={{ fontFamily: F, fontSize: "1.4rem", color: "#F4A623", margin: 0 }}>Campañas</h1>
         <div style={{ display: "flex", gap: 10 }}>
           <RestaurantPicker />
-          {!creating && <button onClick={() => setCreating(true)} style={{ padding: "8px 16px", background: "#F4A623", color: "#0a0a0a", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: "pointer" }}>+ Nueva campaña</button>}
+          {!creating && <button onClick={() => setCreating(true)} style={{ padding: "8px 16px", background: "#F4A623", color: "#fff", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: "pointer" }}>+ Nueva campaña</button>}
         </div>
       </div>
 
@@ -205,7 +205,7 @@ export default function AdminCampanias() {
           )}
 
           <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
-            <button onClick={editing ? handleUpdate : handleCreate} disabled={!fName} style={{ padding: "10px 20px", background: "#F4A623", color: "#0a0a0a", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: "pointer" }}>
+            <button onClick={editing ? handleUpdate : handleCreate} disabled={!fName} style={{ padding: "10px 20px", background: "#F4A623", color: "#fff", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: "pointer" }}>
               {editing ? "Guardar cambios" : "Crear borrador"}
             </button>
             <button onClick={resetForm} style={{ padding: "10px 20px", background: "none", border: "1px solid #2A2A2A", borderRadius: 8, color: "#888", fontFamily: F, fontSize: "0.85rem", cursor: "pointer" }}>Cancelar</button>

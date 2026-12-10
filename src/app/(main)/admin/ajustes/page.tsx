@@ -222,7 +222,7 @@ export default function AjustesPage() {
           style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: "monospace", fontSize: "0.82rem", outline: "none", marginBottom: 12 }}
         />
         <button onClick={saveKeys} disabled={keySaving || !keyLoaded} style={{
-          padding: "10px 18px", background: GOLD, color: "#111", border: "none", borderRadius: 8,
+          padding: "10px 18px", background: GOLD, color: "#fff", border: "none", borderRadius: 8,
           fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: keySaving ? "wait" : "pointer", opacity: keySaving || !keyLoaded ? 0.6 : 1,
         }}>
           {keySaving ? "Guardando…" : "Guardar API keys"}
@@ -281,7 +281,7 @@ export default function AjustesPage() {
         <textarea value={bank.instructions} onChange={(e) => setBank((p) => ({ ...p, instructions: e.target.value }))} placeholder="Ej: Envía el comprobante al email con el nombre de tu local." rows={2}
           style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.85rem", outline: "none", marginBottom: 12, resize: "vertical" }} />
         <button onClick={saveBank} disabled={bankSaving || !keyLoaded} style={{
-          padding: "10px 18px", background: GOLD, color: "#111", border: "none", borderRadius: 8,
+          padding: "10px 18px", background: GOLD, color: "#fff", border: "none", borderRadius: 8,
           fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: bankSaving ? "wait" : "pointer", opacity: bankSaving || !keyLoaded ? 0.6 : 1,
         }}>
           {bankSaving ? "Guardando…" : "Guardar datos de transferencia"}
@@ -315,7 +315,7 @@ export default function AjustesPage() {
         </div>
         <div style={{ display: "flex", gap: 10, marginTop: 14, alignItems: "center" }}>
           <button onClick={addTier} style={{ padding: "9px 14px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: "pointer" }}>+ Agregar tramo</button>
-          <button onClick={saveTiers} disabled={tiersSaving} style={{ padding: "10px 18px", background: GOLD, color: "#111", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: tiersSaving ? "wait" : "pointer", opacity: tiersSaving ? 0.6 : 1 }}>{tiersSaving ? "Guardando…" : "Guardar tramos"}</button>
+          <button onClick={saveTiers} disabled={tiersSaving} style={{ padding: "10px 18px", background: GOLD, color: "#fff", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: tiersSaving ? "wait" : "pointer", opacity: tiersSaving ? 0.6 : 1 }}>{tiersSaving ? "Guardando…" : "Guardar tramos"}</button>
         </div>
         <p style={{ fontFamily: F, fontSize: "0.68rem", color: "var(--adm-text3)", margin: "8px 0 0" }}>El % es el recargo sobre el monto base del tramo (recargo ÷ Desde). Si el costo supera el último tramo, se aplica el recargo del tramo más alto.</p>
       </div>
@@ -351,7 +351,7 @@ export default function AjustesPage() {
         <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Notas de la versión</label>
         <textarea value={da.releaseNotes} onChange={(e) => setDa((p) => ({ ...p, releaseNotes: e.target.value }))} rows={2} placeholder="Mejoras y correcciones." style={{ width: "100%", boxSizing: "border-box", padding: "9px 12px", background: "var(--adm-select-bg)", border: "1px solid var(--adm-card-border)", borderRadius: 8, color: "var(--adm-text)", fontFamily: FB, fontSize: "0.85rem", outline: "none", resize: "vertical", marginBottom: 14 }} />
 
-        <button onClick={saveDriverApp} disabled={daSaving || !daLoaded || apkUploading} style={{ padding: "10px 18px", background: GOLD, color: "#111", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: daSaving ? "wait" : "pointer", opacity: daSaving || !daLoaded || apkUploading ? 0.6 : 1 }}>
+        <button onClick={saveDriverApp} disabled={daSaving || !daLoaded || apkUploading} style={{ padding: "10px 18px", background: GOLD, color: "#fff", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: daSaving ? "wait" : "pointer", opacity: daSaving || !daLoaded || apkUploading ? 0.6 : 1 }}>
           {daSaving ? "Guardando…" : "Guardar configuración de la app"}
         </button>
 
@@ -377,7 +377,7 @@ export default function AjustesPage() {
         </p>
 
         <button onClick={handleSync} disabled={syncing} style={{
-          padding: "10px 18px", background: GOLD, color: "#111", border: "none", borderRadius: 8,
+          padding: "10px 18px", background: GOLD, color: "#fff", border: "none", borderRadius: 8,
           fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: syncing ? "wait" : "pointer",
         }}>
           {syncing ? "Sincronizando…" : "Sincronizar planes en Flow"}
@@ -459,7 +459,7 @@ export default function AjustesPage() {
 
         <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
           <button onClick={saveTexts} disabled={textsSaving || !textsLoaded} style={{
-            padding: "10px 18px", background: GOLD, color: "#111", border: "none", borderRadius: 8,
+            padding: "10px 18px", background: GOLD, color: "#fff", border: "none", borderRadius: 8,
             fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: textsSaving ? "wait" : "pointer", opacity: textsSaving || !textsLoaded ? 0.6 : 1,
           }}>
             {textsSaving ? "Guardando…" : "Guardar textos"}

@@ -38,7 +38,7 @@ export default function WelcomeTutorial({ onDismiss }: { onDismiss: () => void }
           <button onClick={() => setStep(1)} style={{
             padding: '14px 40px', borderRadius: 14,
             background: '#F4A623', border: 'none',
-            color: '#000', fontSize: 15, fontWeight: 700,
+            color: '#fff', fontSize: 15, fontWeight: 700,
             cursor: 'pointer', width: '100%',
           }}>
             ¿Cómo funciona?
@@ -118,7 +118,7 @@ export default function WelcomeTutorial({ onDismiss }: { onDismiss: () => void }
           <button onClick={onDismiss} style={{
             padding: '14px 40px', borderRadius: 14,
             background: '#F4A623', border: 'none',
-            color: '#000', fontSize: 15, fontWeight: 700,
+            color: '#fff', fontSize: 15, fontWeight: 700,
             cursor: 'pointer', width: '100%',
           }}>
             Empezar

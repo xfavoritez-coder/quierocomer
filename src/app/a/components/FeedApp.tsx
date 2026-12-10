@@ -340,7 +340,7 @@ export default function FeedApp({ dishes, userDiet, savedProfile, tasteData, sav
             Filtros
             {activeSecondaryCount > 0 && (
               <span style={{
-                background: '#F4A623', color: '#000',
+                background: '#F4A623', color: '#fff',
                 fontSize: 9, fontWeight: 700, width: 14, height: 14,
                 borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}>

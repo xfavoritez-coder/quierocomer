@@ -103,7 +103,7 @@ export default function QuieroComerAdminPage() {
                     }}>
                       <span style={{ fontSize: 13, color: "#ddd" }}>{s.query}</span>
                       <span style={{
-                        fontSize: 11, fontWeight: 700, color: "#111",
+                        fontSize: 11, fontWeight: 700, color: "#fff",
                         background: GOLD, borderRadius: 20, padding: "2px 8px", minWidth: 24, textAlign: "center",
                       }}>{s.count}</span>
                     </div>

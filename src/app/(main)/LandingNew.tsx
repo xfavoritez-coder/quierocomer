@@ -550,7 +550,7 @@ section{position:relative}
 .mientras-content{position:relative;z-index:2;padding:80px clamp(22px,4vw,64px);text-align:center;max-width:1200px;width:100%;margin:0 auto;display:flex;flex-direction:column;align-items:center}
 .mientras-title{font-family:var(--font-display);font-size:clamp(34px,6vw,56px);max-width:100%;line-height:1.1;font-weight:500;color:var(--cream);margin-bottom:20px}
 .mientras-chip{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;background:rgba(20,18,14,.75);border:1px solid rgba(232,163,61,.2);border-radius:10px;backdrop-filter:blur(8px)}
-.mientras-chip-icon{width:24px;height:24px;border-radius:50%;background:var(--amber);display:flex;align-items:center;justify-content:center;color:#160e06;flex-shrink:0}
+.mientras-chip-icon{width:24px;height:24px;border-radius:50%;background:var(--amber);display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
 .mientras-chip-icon svg{width:14px;height:14px}
 .mientras-chip-stat{font-size:12px;font-weight:700;color:var(--cream)}
 .mientras-chip-sub{font-size:10px;color:rgba(232,221,200,.5)}

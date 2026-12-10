@@ -89,7 +89,7 @@ export default function OwnerPanelBar({ slug }: { slug: string }) {
           background: #F4A623;
           border: none;
           border-radius: 20px;
-          color: #1A0900;
+          color: #fff;
           font-family: "Space Grotesk", system-ui, sans-serif;
           font-size: 16px;
           font-weight: 700;

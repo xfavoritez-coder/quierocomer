@@ -210,7 +210,7 @@ export default function SearchExplore({
                   <div style={{ position: 'absolute', top: 12, left: 12, zIndex: 2 }}>
                     <span style={{
                       padding: '5px 12px', borderRadius: 20,
-                      background: '#F4A623', color: '#000',
+                      background: '#F4A623', color: '#fff',
                       fontSize: 11, fontWeight: 700,
                     }}>
                       ✨ Recomendado para {hour >= 5 && hour < 12 ? 'desayunar' : hour >= 12 && hour < 18 ? 'almorzar' : 'cenar'}

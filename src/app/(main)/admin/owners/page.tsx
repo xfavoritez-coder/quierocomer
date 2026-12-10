@@ -208,7 +208,7 @@ export default function OwnersPage() {
           <p style={{ fontFamily: F, fontSize: "0.78rem", color: "#999", margin: "4px 0 0" }}>{owners.length} usuarios registrados</p>
         </div>
         <button onClick={openCreate} style={{
-          padding: "10px 22px", background: GOLD, color: "#0a0a0a", border: "none",
+          padding: "10px 22px", background: GOLD, color: "#fff", border: "none",
           borderRadius: 10, fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: "pointer",
           display: "flex", alignItems: "center", gap: 6,
         }}>
@@ -392,7 +392,7 @@ export default function OwnersPage() {
               <>
                 <label style={{ display: "block", fontFamily: F, fontSize: "0.72rem", color: "#999", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.5px" }}>Nueva contraseña</label>
                 <input type="password" value={formPassword} onChange={e => setFormPassword(e.target.value)} placeholder="Mínimo 8 caracteres" style={inputStyle} />
-                <button onClick={handleSetPassword} disabled={formLoading} style={{ marginTop: 20, width: "100%", padding: 12, background: GOLD, color: "#0a0a0a", border: "none", borderRadius: 10, fontFamily: F, fontWeight: 700, cursor: "pointer", fontSize: "0.88rem" }}>
+                <button onClick={handleSetPassword} disabled={formLoading} style={{ marginTop: 20, width: "100%", padding: 12, background: GOLD, color: "#fff", border: "none", borderRadius: 10, fontFamily: F, fontWeight: 700, cursor: "pointer", fontSize: "0.88rem" }}>
                   {formLoading ? "Guardando..." : "Guardar contraseña"}
                 </button>
               </>
@@ -466,7 +466,7 @@ export default function OwnersPage() {
                 )}
 
                 <button onClick={modal === "create" ? handleCreate : handleEdit} disabled={formLoading} style={{
-                  marginTop: 4, width: "100%", padding: 13, background: GOLD, color: "#0a0a0a",
+                  marginTop: 4, width: "100%", padding: 13, background: GOLD, color: "#fff",
                   border: "none", borderRadius: 10, fontFamily: F, fontWeight: 700, cursor: "pointer",
                   fontSize: "0.9rem", opacity: formLoading ? 0.7 : 1,
                 }}>

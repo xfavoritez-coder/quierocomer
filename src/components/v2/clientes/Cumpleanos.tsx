@@ -218,7 +218,7 @@ function CuStyles() {
 .cu-wh{color:var(--ink3);font-size:12px;text-align:center}
 @media(max-width:760px){
  .cu-ov{place-items:end stretch;padding:0}
- .cu-mx{grid-template-columns:1fr;max-height:94vh;border-radius:24px 24px 0 0;overflow-y:auto}
+ .cu-mx{grid-template-columns:1fr;max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);border-radius:24px 24px 0 0;overflow-y:auto}
  .cu-l{padding:22px 20px 0}.cu-l h2{font-size:23px}.cu-v{min-height:0;padding:18px 0 22px}
  .cu-r{overflow:visible;padding:22px 20px 18px}.cu-mvm{transform:none}
 }

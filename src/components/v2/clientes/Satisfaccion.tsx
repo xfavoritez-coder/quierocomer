@@ -74,7 +74,7 @@ export default function SatisfaccionV2({ solo }: { solo?: "encuesta" | "resenas"
     <div className="q cr">
       <V2Styles /><CrmStyles /><SaStyles />
       <div className="cr-hd">
-        <h1>{solo === "encuesta" ? "Encuesta y satisfacción" : solo === "resenas" ? "Reseñas de la carta" : "Satisfacción y reseñas"}</h1>
+        <h1>{solo === "encuesta" ? "Encuestas" : solo === "resenas" ? "Reseñas de la carta" : "Satisfacción y reseñas"}</h1>
         <p>{solo === "encuesta" ? "Qué opinan tus clientes de sus pedidos online." : solo === "resenas" ? "Lo que dejan tus clientes desde la carta del menú digital." : "Qué opinan tus clientes de sus pedidos y de tu local."}{ids ? <> · <b>{vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"}</b> ({ids.length})</> : null}</p>
       </div>
       {err && <div className="cr-err">{err} <button className="cr-lnk" onClick={load}>Reintentar</button></div>}

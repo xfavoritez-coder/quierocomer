@@ -382,7 +382,7 @@ body { font-family:Inter,system-ui,-apple-system,sans-serif; background:radial-g
 .rg-phone { background:#080808; border:8px solid #252525; border-radius:38px; padding:12px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 0 80px rgba(244,166,35,.16); }
 .rg-screen { overflow:hidden; border-radius:26px; background:#0c0c0c; border:1px solid rgba(255,255,255,.08); }
 .rg-food-img { height:170px; background:linear-gradient(to bottom,transparent 45%,rgba(0,0,0,.86)),#1a1a1a; background-size:cover; background-position:center; padding:14px; display:flex; flex-direction:column; justify-content:flex-end; }
-.rg-tag { align-self:flex-start; background:var(--gold); color:#17110a; font-size:9px; font-weight:800; padding:4px 7px; border-radius:999px; margin-bottom:8px; }
+.rg-tag { align-self:flex-start; background:var(--gold); color:#fff; font-size:9px; font-weight:800; padding:4px 7px; border-radius:999px; margin-bottom:8px; }
 .rg-food-img h3 { font-size:21px; line-height:1.05; margin-bottom:5px; }
 .rg-food-img small { color:#e9dfcf; font-size:11px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .rg-price { color:var(--gold); font-weight:800; margin-top:6px; font-size:15px; }

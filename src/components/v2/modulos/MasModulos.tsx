@@ -301,7 +301,7 @@ const CSS = `
 .q .mv-bol div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px dashed #EAE6DE}.q .mv-bol div span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q .mv-bol .mv-tot{font-weight:800;font-size:14px}
 @media(max-width:760px){
  .q .mm-ov{place-items:end center;padding:0}
- .q .mm-mx{grid-template-columns:1fr;max-height:94vh;border-radius:24px 24px 0 0;overflow-y:auto}
+ .q .mm-mx{grid-template-columns:1fr;max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);border-radius:24px 24px 0 0;overflow-y:auto}
  .q .mm-l{padding:22px 20px 0}.q .mm-l h2{font-size:23px}.q .mm-v{min-height:0;padding:18px 0 22px}
  .q .mm-r{overflow:visible;padding:22px 20px 18px}.q .mv-m{transform:none}
 }

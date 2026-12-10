@@ -443,7 +443,7 @@ export default function AgregarLocalPage() {
               onClick={confirm}
               style={{
                 width: "100%", padding: "16px", borderRadius: 50, border: "none",
-                background: "#F4A623", color: "#0e0e0e",
+                background: "#F4A623", color: "#fff",
                 fontSize: "1rem", fontWeight: 700, cursor: "pointer",
               }}
             >
@@ -519,7 +519,7 @@ export default function AgregarLocalPage() {
               }}
               style={{
                 display: "block", width: "100%", padding: "16px", borderRadius: 50,
-                background: "#F4A623", color: "#0e0e0e",
+                background: "#F4A623", color: "#fff",
                 fontSize: "1rem", fontWeight: 700, cursor: "pointer", border: "none", marginBottom: 10,
               }}
             >
@@ -689,7 +689,7 @@ export default function AgregarLocalPage() {
                       setPhotoProgress("");
                     }
                   }}
-                  style={{ width: "100%", padding: "16px", borderRadius: 50, border: "none", background: "#F4A623", color: "#0e0e0e", fontSize: "1rem", fontWeight: 700, cursor: "pointer", marginBottom: 10 }}
+                  style={{ width: "100%", padding: "16px", borderRadius: 50, border: "none", background: "#F4A623", color: "#fff", fontSize: "1rem", fontWeight: 700, cursor: "pointer", marginBottom: 10 }}
                 >
                   Aplicar {photoResults.filter(r => r.selected && r.photoUrl).length} fotos
                 </button>
@@ -742,7 +742,7 @@ export default function AgregarLocalPage() {
                   <p style={{ fontSize: "1rem", color: "#F4A623", fontWeight: 600, margin: 0, wordBreak: "break-all" }}>{ownerDone.password}</p>
                 </div>
                 {ownerSendWelcome && <p style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.78rem", textAlign: "center", margin: "0 0 16px" }}>Se envio el correo de bienvenida</p>}
-                <button onClick={() => setOwnerModal(false)} style={{ width: "100%", padding: "14px", borderRadius: 50, background: "#F4A623", color: "#0e0e0e", fontSize: "0.95rem", fontWeight: 700, border: "none", cursor: "pointer" }}>Cerrar</button>
+                <button onClick={() => setOwnerModal(false)} style={{ width: "100%", padding: "14px", borderRadius: 50, background: "#F4A623", color: "#fff", fontSize: "0.95rem", fontWeight: 700, border: "none", cursor: "pointer" }}>Cerrar</button>
               </>
             ) : (
               <>

@@ -553,7 +553,7 @@ function Estilos() {
     @media(max-width:640px){.st-hero{flex-direction:column;align-items:stretch;padding:18px}.st-hr{align-items:stretch;text-align:left}.st-hr>b{font-size:26px}
       .st-row{grid-template-columns:auto auto minmax(0,1fr) auto;padding:13px 14px;gap:4px 10px}.st-row .st-lg{width:30px;height:30px}.st-ft{grid-column:3/-1}
       .q.st-ov{align-items:end;padding:0}.st-sh{border-radius:20px 20px 0 0}
-      .st-sh{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);padding-bottom:max(22px,env(safe-area-inset-bottom))}.st-sh.se{padding-bottom:0}.se-f{padding-bottom:max(14px,env(safe-area-inset-bottom))}.se-md{grid-template-columns:1fr}.se-pl{grid-template-columns:1fr 1fr}.se-f .q-btn,.se-f button{flex:1;justify-content:center}.se-tot{flex-basis:100%}
+      .st-sh{max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);padding-bottom:max(22px,env(safe-area-inset-bottom))}.st-sh.se{padding-bottom:0}.se-f{padding-bottom:max(14px,env(safe-area-inset-bottom))}.se-md{grid-template-columns:1fr}.se-pl{grid-template-columns:1fr 1fr}.se-f .q-btn,.se-f button{flex:1;justify-content:center}.se-tot{flex-basis:100%}
       .st-cart{gap:12px;padding:9px 9px 9px 12px;border-radius:16px}}
   `}</style>;
 }

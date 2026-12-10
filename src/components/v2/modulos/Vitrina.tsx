@@ -453,5 +453,5 @@ export const VITRINA_CSS = `
 .q .vt-pln{flex:1;min-width:0}.q .vt-pln b{display:block;font-size:14px}.q .vt-pln small{color:var(--ink3);font-size:12px}
 .q .vt-pln em{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:var(--amber);border-radius:99px;padding:1px 7px;margin-left:6px;vertical-align:1px}
 @media(max-width:900px){.q .vt-fc{display:none}.q .vt-feats,.q .vt-steps{grid-template-columns:1fr}.q .vt-steps{padding:20px;gap:18px}.q .vt-steps li{flex-direction:row;text-align:left;align-items:flex-start}.q .vt-steps li:not(:last-child)::after{top:48px;bottom:-14px;left:21px;right:auto;border-top:0;border-left:2px dashed #EADFC8}.q .vt-steps p{margin:0}.q .vt-stage{border-radius:22px}.q .vt-ph{width:262px;height:540px}.q .vt-hero{padding-top:6px}}
-@media(max-width:700px){.q .vt-ov{place-items:end center;padding:0}.q .vt-act{border-radius:20px 20px 0 0;width:100%}.q .vt-cta>*{flex:1 1 auto;justify-content:center}}
+@media(max-width:700px){.q .vt-ov{place-items:end center;padding:0}.q .vt-act{border-radius:20px 20px 0 0;width:100%;max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px)}.q .vt-cta>*{flex:1 1 auto;justify-content:center}}
 `;

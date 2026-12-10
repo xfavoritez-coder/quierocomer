@@ -67,7 +67,7 @@ function Propuesta2() {
             </button>
           ))}
           <button style={{
-            background: "#F4A623", color: "#0e0e0e", border: "none", borderRadius: 50,
+            background: "#F4A623", color: "#fff", border: "none", borderRadius: 50,
             padding: "10px 20px", fontSize: 12, fontWeight: 800, cursor: "pointer",
             boxShadow: "0 4px 16px rgba(244,166,35,0.3)",
           }}>Activar</button>
@@ -109,7 +109,7 @@ function Propuesta3() {
 
           {/* CTA row */}
           <div style={{ display: "flex", gap: 8 }}>
-            <button style={{ flex: 1, padding: "12px 0", borderRadius: 10, border: "none", background: "#F4A623", color: "#0e0e0e", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>
+            <button style={{ flex: 1, padding: "12px 0", borderRadius: 10, border: "none", background: "#F4A623", color: "#fff", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>
               Activar mi carta →
             </button>
             <button style={{ padding: "12px 16px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.12)", background: "transparent", color: "#aaa", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
@@ -139,7 +139,7 @@ function Propuesta4() {
         {/* Tab */}
         <button onClick={() => setOpen(!open)} style={{
           position: "absolute", top: "50%", right: 0, transform: "translateY(-50%)",
-          background: "#F4A623", color: "#0e0e0e", border: "none", borderRadius: "8px 0 0 8px",
+          background: "#F4A623", color: "#fff", border: "none", borderRadius: "8px 0 0 8px",
           padding: "12px 6px", fontSize: 10, fontWeight: 800, cursor: "pointer",
           writingMode: "vertical-rl", textOrientation: "mixed", letterSpacing: "0.1em",
         }}>DEMO</button>
@@ -162,7 +162,7 @@ function Propuesta4() {
             <button style={{ padding: "10px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", color: "#aaa", fontSize: 12, cursor: "pointer", textAlign: "left" }}>📊 Ver demo estadísticas</button>
             <button style={{ padding: "10px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", color: "#aaa", fontSize: 12, cursor: "pointer", textAlign: "left" }}>📱 Ver mi QR</button>
             <div style={{ flex: 1 }} />
-            <button style={{ padding: "14px 0", borderRadius: 10, border: "none", background: "#F4A623", color: "#0e0e0e", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>
+            <button style={{ padding: "14px 0", borderRadius: 10, border: "none", background: "#F4A623", color: "#fff", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>
               Activar mi carta →
             </button>
           </div>
@@ -213,7 +213,7 @@ function Propuesta5() {
               ))}
             </div>
             <div style={{ display: "flex", gap: 6 }}>
-              <button style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "none", background: "#F4A623", color: "#0e0e0e", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>
+              <button style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "none", background: "#F4A623", color: "#fff", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>
                 Activar carta
               </button>
               <button style={{ padding: "10px 14px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.1)", background: "transparent", color: "#888", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>

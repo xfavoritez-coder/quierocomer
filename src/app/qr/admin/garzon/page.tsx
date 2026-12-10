@@ -67,7 +67,7 @@ export default function GarzonSetup() {
           padding: "14px 0",
           borderRadius: 50,
           background: "#F4A623",
-          color: "#0e0e0e",
+          color: "#fff",
           fontSize: "1rem",
           fontWeight: 700,
           border: "none",

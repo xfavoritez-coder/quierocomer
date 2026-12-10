@@ -61,7 +61,7 @@ export default function AdminExperiencias() {
     <div style={{ maxWidth: 800 }}>
       <div className="adm-flex-wrap" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24, gap: 10 }}>
         <h1 style={{ fontFamily: F, fontSize: "1.4rem", color: "#F4A623", margin: 0 }}>Experiencias</h1>
-        {!assigning && <button onClick={() => setAssigning(true)} style={{ padding: "8px 16px", background: "#F4A623", color: "#0a0a0a", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: "pointer" }}>+ Asignar a local</button>}
+        {!assigning && <button onClick={() => setAssigning(true)} style={{ padding: "8px 16px", background: "#F4A623", color: "#fff", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: "pointer" }}>+ Asignar a local</button>}
       </div>
 
       {/* Assign form */}
@@ -77,7 +77,7 @@ export default function AdminExperiencias() {
             {templates.map(t => <option key={t.id} value={t.id} style={{ background: "#1A1A1A" }}>{t.iconEmoji} {t.name} ({t.category})</option>)}
           </select>
           <div style={{ display: "flex", gap: 8 }}>
-            <button onClick={handleAssign} disabled={!assignLocal || !assignTemplate} style={{ flex: 1, padding: "10px", background: "#F4A623", color: "#0a0a0a", border: "none", borderRadius: 10, fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: "pointer" }}>Asignar</button>
+            <button onClick={handleAssign} disabled={!assignLocal || !assignTemplate} style={{ flex: 1, padding: "10px", background: "#F4A623", color: "#fff", border: "none", borderRadius: 10, fontFamily: F, fontSize: "0.85rem", fontWeight: 700, cursor: "pointer" }}>Asignar</button>
             <button onClick={() => setAssigning(false)} style={{ padding: "10px 16px", background: "none", border: "1px solid #2A2A2A", borderRadius: 10, color: "#888", fontFamily: F, fontSize: "0.85rem", cursor: "pointer" }}>Cancelar</button>
           </div>
         </div>

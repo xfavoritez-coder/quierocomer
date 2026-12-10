@@ -29,7 +29,7 @@ const cardRecS: React.CSSProperties = {
   boxShadow: `0 0 0 1px rgba(244,166,35,0.2), 0 12px 32px -16px rgba(244,166,35,0.3)`,
 };
 const badgeS: React.CSSProperties = {
-  position: "absolute", top: -10, left: 20, background: GOLD, color: "#111",
+  position: "absolute", top: -10, left: 20, background: GOLD, color: "#fff",
   fontFamily: F, fontSize: "0.6rem", fontWeight: 800, letterSpacing: "0.5px",
   textTransform: "uppercase", padding: "3px 10px", borderRadius: 50,
 };
@@ -57,7 +57,7 @@ const inp: React.CSSProperties = {
   width: "100%", boxSizing: "border-box", outline: "none",
 };
 const goldBtn: React.CSSProperties = {
-  background: GOLD, border: "none", borderRadius: 10, color: "#111",
+  background: GOLD, border: "none", borderRadius: 10, color: "#fff",
   fontFamily: F, fontWeight: 900, fontSize: "0.85rem", padding: "10px 20px", cursor: "pointer",
 };
 const sectionHead: React.CSSProperties = {

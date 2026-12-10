@@ -562,7 +562,7 @@ function InsumoModal({ restaurantId, familias, insumo, ingresoManual, conIva, on
                     <ArrowDownToLine size={17} /> Ingreso
                   </button>
                 )}
-                <button onClick={() => { setMoveType("retiro"); setMoveQty(""); setMovePrecio(""); setMoveMotivo("consumo"); setMoveNota(""); }} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, padding: "12px", borderRadius: 11, border: "none", background: "#f59e0b", color: "#3a2a00", fontFamily: F, fontSize: "0.9rem", fontWeight: 800, cursor: "pointer" }}>
+                <button onClick={() => { setMoveType("retiro"); setMoveQty(""); setMovePrecio(""); setMoveMotivo("consumo"); setMoveNota(""); }} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, padding: "12px", borderRadius: 11, border: "none", background: "#f59e0b", color: "#fff", fontFamily: F, fontSize: "0.9rem", fontWeight: 800, cursor: "pointer" }}>
                   <ArrowUpFromLine size={17} /> Retiro
                 </button>
               </div>

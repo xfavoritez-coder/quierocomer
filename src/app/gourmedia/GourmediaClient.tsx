@@ -25,7 +25,7 @@ export default function GourmediaClient() {
             autoFocus
           />
           <br />
-          <button onClick={() => { if (pin === PASS) setAuth(true); }} style={{ marginTop: 12, padding: "10px 28px", borderRadius: 999, border: "none", background: "#F4A623", color: "#0e0e0e", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>
+          <button onClick={() => { if (pin === PASS) setAuth(true); }} style={{ marginTop: 12, padding: "10px 28px", borderRadius: 999, border: "none", background: "#F4A623", color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>
             Entrar
           </button>
         </div>

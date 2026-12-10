@@ -143,7 +143,7 @@ export default function ConversionCTA({ restaurantId, type, dishName, onRegister
         <EmailTypoHint email={email} onAccept={setEmail} />
 
         <button onClick={handleSubmit} disabled={!email || !name || status === "loading"} style={{
-          width: "100%", padding: "10px", background: "#F4A623", color: "#0a0a0a", border: "none", borderRadius: 50,
+          width: "100%", padding: "10px", background: "#F4A623", color: "#fff", border: "none", borderRadius: 50,
           fontSize: "0.85rem", fontWeight: 700, fontFamily: "inherit", cursor: "pointer", opacity: status === "loading" ? 0.6 : 1,
         }}>
           {status === "loading" ? "Registrando..." : copy.cta}

@@ -95,5 +95,5 @@ const CSS = `
 .cn-x svg{width:20px;height:20px}
 .cn-b{clear:both;margin-top:-40px}
 @keyframes cnF{from{opacity:0}}@keyframes cnU{from{opacity:0;transform:translateY(18px) scale(.985)}}
-@media(max-width:640px){.cn-ov{padding:10px 0 0}.cn{max-height:calc(100dvh - 10px);border-radius:22px 22px 0 0;padding:10px 16px 8px}.q .cn-x{margin-right:-6px}}
+@media(max-width:640px){.cn-ov{padding:10px 0 0}.cn{max-height:calc(100dvh - 64px);border-radius:22px 22px 0 0;padding:10px 16px 8px}.q .cn-x{margin-right:-6px}}
 `;

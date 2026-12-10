@@ -103,7 +103,7 @@ export default function HeroSlim({ restaurant, heroDishes, onDishSelect }: HeroS
           ) : (
             <div
               className="flex items-center justify-center rounded-full"
-              style={{ width: 28, height: 28, background: "#F4A623", fontSize: "0.7rem", fontWeight: 700, color: "#0e0e0e" }}
+              style={{ width: 28, height: 28, background: "#F4A623", fontSize: "0.7rem", fontWeight: 700, color: "#fff" }}
             >
               {initial}
             </div>

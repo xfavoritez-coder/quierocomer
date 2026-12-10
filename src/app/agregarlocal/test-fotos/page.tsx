@@ -76,7 +76,7 @@ export default function TestFotos() {
 
       <div style={{ marginBottom: 20 }}>
         <input value={restaurantId} onChange={e => setRestaurantId(e.target.value)} placeholder="slug del local (default: calendula)" style={{ padding: 12, borderRadius: 8, border: "1px solid #333", background: "#1a1a1a", color: "white", width: "100%", marginBottom: 8, boxSizing: "border-box" }} />
-        <button onClick={loadDishes} style={{ padding: "12px 24px", background: "#F4A623", color: "#0e0e0e", border: "none", borderRadius: 8, fontWeight: 700, cursor: "pointer", marginRight: 8 }}>Cargar platos</button>
+        <button onClick={loadDishes} style={{ padding: "12px 24px", background: "#F4A623", color: "#fff", border: "none", borderRadius: 8, fontWeight: 700, cursor: "pointer", marginRight: 8 }}>Cargar platos</button>
         <button onClick={searchPhotos} disabled={!dishes.length} style={{ padding: "12px 24px", background: dishes.length ? "#4ade80" : "#333", color: "#0e0e0e", border: "none", borderRadius: 8, fontWeight: 700, cursor: dishes.length ? "pointer" : "not-allowed" }}>Buscar fotos</button>
       </div>
 
@@ -107,7 +107,7 @@ export default function TestFotos() {
               </div>
             ))}
           </div>
-          <button onClick={applyPhotos} style={{ padding: "14px 32px", background: "#F4A623", color: "#0e0e0e", border: "none", borderRadius: 50, fontWeight: 700, fontSize: "1rem", cursor: "pointer" }}>
+          <button onClick={applyPhotos} style={{ padding: "14px 32px", background: "#F4A623", color: "#fff", border: "none", borderRadius: 50, fontWeight: 700, fontSize: "1rem", cursor: "pointer" }}>
             Aplicar {results.filter(r => r.selected && r.photoUrl).length} fotos
           </button>
         </>

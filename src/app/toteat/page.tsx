@@ -137,7 +137,7 @@ export default function ToteatPage() {
       <div style={{ maxWidth: 980, margin: "0 auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
           <h1 style={{ margin: 0, fontSize: 26, letterSpacing: -0.5 }}>📊 Toteat · Ventas de hoy</h1>
-          <button onClick={load} disabled={loading} style={{ padding: "8px 16px", background: "#F4A623", color: "#000", border: "none", borderRadius: 8, fontWeight: 700, fontSize: 13, cursor: loading ? "wait" : "pointer", opacity: loading ? 0.6 : 1 }}>
+          <button onClick={load} disabled={loading} style={{ padding: "8px 16px", background: "#F4A623", color: "#fff", border: "none", borderRadius: 8, fontWeight: 700, fontSize: 13, cursor: loading ? "wait" : "pointer", opacity: loading ? 0.6 : 1 }}>
             {loading ? "Cargando…" : "Actualizar"}
           </button>
         </div>

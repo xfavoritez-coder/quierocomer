@@ -257,7 +257,7 @@ function ConfiguracionGeneralPage() {
             />
           </div>
           <button onClick={saveSlug} disabled={slugSaving || slugInput.trim() === infoSlug}
-            style={{ padding: "10px 16px", background: GOLD, color: "#0a0a0a", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: slugSaving || slugInput.trim() === infoSlug ? "default" : "pointer", opacity: slugInput.trim() === infoSlug ? 0.4 : 1 }}>
+            style={{ padding: "10px 16px", background: GOLD, color: "#fff", border: "none", borderRadius: 8, fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: slugSaving || slugInput.trim() === infoSlug ? "default" : "pointer", opacity: slugInput.trim() === infoSlug ? 0.4 : 1 }}>
             {slugSaving ? "..." : "Guardar"}
           </button>
         </div>

@@ -747,7 +747,7 @@ export default function WhatsAppPage() {
               setNewTopic(""); setNewContent("");
             }} disabled={!newTopic.trim() || !newContent.trim() || savingKnowledge} style={{
               padding: "10px 24px", borderRadius: 10, border: "none", cursor: "pointer",
-              background: GOLD, color: "#0a0a0a", fontSize: 13, fontWeight: 700,
+              background: GOLD, color: "#fff", fontSize: 13, fontWeight: 700,
               opacity: (!newTopic.trim() || !newContent.trim()) ? 0.3 : 1,
             }}>
               {savingKnowledge ? "Guardando..." : "Agregar"}

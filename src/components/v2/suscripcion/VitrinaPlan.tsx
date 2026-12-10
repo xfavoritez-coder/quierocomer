@@ -159,7 +159,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
         </section>
       </div>
 
-      <aside className={`vp-aside${abierta ? " open" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) setAbierta(false); }}>
+      <aside className={`vp-aside${abierta ? " open" : ""}${!dirty && !abierta ? " quieto" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) setAbierta(false); }}>
         <div className={`vp-bill${abierta ? " open" : ""}`}>
           <button type="button" className="vp-mbar" aria-expanded={abierta} onClick={() => setAbierta(!abierta)}>
             <span className="vp-mi"><ShoppingCart /><i>{cuenta}</i></span>
@@ -335,6 +335,7 @@ function VitrinaStyles() {
     @media(max-width:900px){
       .vp{grid-template-columns:minmax(0,1fr);padding-bottom:96px}
       .vp-aside{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:40;padding:0 10px calc(10px + env(safe-area-inset-bottom,0px))}
+      .vp-aside.quieto{display:none}
       .vp-bill{max-width:560px;margin:0 auto;box-shadow:0 0 0 1px var(--line),0 -10px 30px -12px rgba(90,60,10,.35)}
       .vp-bill .vp-bt,.vp-bill .vp-lines,.vp-bill .vp-tot{display:none}
       .vp-bill.open .vp-bt,.vp-bill.open .vp-lines,.vp-bill.open .vp-tot{display:block}
@@ -347,7 +348,7 @@ function VitrinaStyles() {
       .vp-mi i{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#FEAC01;color:#fff;font-size:11px;font-weight:800;line-height:19px;font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff}
       .vp-mt{flex:1;min-width:0}.vp-mt b{display:block;font-size:18px;font-weight:800;white-space:nowrap}.vp-mt b small{font-size:12px;font-weight:500;color:var(--ink2)}
       .vp-mt span{font-size:12.5px;color:var(--vb);font-weight:700}.vp-mt s{font-weight:500}
-      .vp-go{flex:none;border-radius:11px;background:#FEAC01;color:#fff;font-weight:800;padding:10px 14px;font-size:14px}
+      .vp .vp-go{flex:none;border-radius:11px;background:#FEAC01;color:#fff!important;font-weight:800;padding:10px 14px;font-size:14px}
     }
   `}</style>;
 }

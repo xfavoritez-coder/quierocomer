@@ -321,7 +321,7 @@ function ClientesPage() {
                   <Link href="/panel/planes" style={{
                     display: "inline-flex", alignItems: "center", gap: 6,
                     padding: "9px 18px", borderRadius: 9,
-                    background: GOLD, color: "#1a1a1a",
+                    background: GOLD, color: "#fff",
                     fontFamily: F, fontSize: "0.8rem", fontWeight: 800,
                     textDecoration: "none",
                   }}>

@@ -155,5 +155,5 @@ const CSS = `
 .pa-go{margin-top:18px;width:100%;display:flex!important;align-items:center;justify-content:center;gap:8px;border:0!important;border-radius:14px!important;padding:15px!important;font:inherit;font-size:16px!important;font-weight:800;color:#fff!important;background:linear-gradient(180deg,#FEBE2E,#FEAC01)!important;box-shadow:0 12px 24px -10px rgba(254,172,1,.8)!important;cursor:pointer;transition:transform .12s}
 .pa-go:hover{transform:translateY(-1px)}.pa-go:disabled{opacity:.7;cursor:wait;transform:none}.pa-go svg{width:17px;height:17px}
 .pa-f{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0 0;font-size:12px;color:#A8A29E}.pa-f svg{width:13px;height:13px}
-@media(max-width:560px){.pa-ov{place-items:end center;padding:0}.pa{border-radius:24px 24px 0 0;max-height:96vh}.pa-hero{padding:22px 18px 18px;gap:14px}.pa-ph{width:52px;height:88px}.pa-hero h3{font-size:20px}.pa-b{padding:16px 18px 20px}.pa-steps{grid-template-columns:1fr;gap:8px}}
+@media(max-width:560px){.pa-ov{place-items:end center;padding:0}.pa{border-radius:24px 24px 0 0;max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px)}.pa-hero{padding:22px 18px 18px;gap:14px}.pa-ph{width:52px;height:88px}.pa-hero h3{font-size:20px}.pa-b{padding:16px 18px 20px}.pa-steps{grid-template-columns:1fr;gap:8px}}
 `;

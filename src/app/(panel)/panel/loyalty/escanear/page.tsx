@@ -364,7 +364,7 @@ function EmployeeAppTab({ restaurantId, slug }: { restaurantId: string; slug: st
               type="button"
               disabled={pinLoading || !pinInput || actionLoading}
               onClick={() => handleSetPin(true)}
-              style={{ padding: "12px 20px", borderRadius: 10, border: "none", background: GOLD, color: "#1a1a1a", fontFamily: F, fontSize: "0.88rem", fontWeight: 700, cursor: "pointer", opacity: pinLoading || !pinInput ? 0.5 : 1, whiteSpace: "nowrap" }}
+              style={{ padding: "12px 20px", borderRadius: 10, border: "none", background: GOLD, color: "#fff", fontFamily: F, fontSize: "0.88rem", fontWeight: 700, cursor: "pointer", opacity: pinLoading || !pinInput ? 0.5 : 1, whiteSpace: "nowrap" }}
             >
               {pinLoading ? "Activando…" : "Activar escáner"}
             </button>
@@ -464,7 +464,7 @@ function EmployeeAppTab({ restaurantId, slug }: { restaurantId: string; slug: st
                 </button>
               </div>
               <button type="button" disabled={pinLoading || !pinInput} onClick={() => handleSetPin(false)}
-                style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: GOLD, color: "#1a1a1a", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: "pointer", opacity: pinLoading || !pinInput ? 0.5 : 1, whiteSpace: "nowrap" }}>
+                style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: GOLD, color: "#fff", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: "pointer", opacity: pinLoading || !pinInput ? 0.5 : 1, whiteSpace: "nowrap" }}>
                 {pinLoading ? "Guardando…" : "Guardar"}
               </button>
               <button type="button" onClick={() => { setChangingPin(false); setPinInput(""); setPinError(""); }}

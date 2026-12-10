@@ -132,7 +132,7 @@ export const CSS_COMO = `
 @media(max-width:720px){
   /* Celular: hoja que sube desde abajo, alto según la pantalla visible (100dvh) para que no se corte arriba ni abajo. */
   .lf-ov{place-items:end center;padding:12px 0 0}
-  .lf-m{width:100%;max-height:calc(100dvh - 12px);border-radius:22px 22px 0 0;animation:lfS .28s cubic-bezier(.2,.9,.3,1)}
+  .lf-m{width:100%;max-height:calc(100dvh - 64px);border-radius:22px 22px 0 0;animation:lfS .28s cubic-bezier(.2,.9,.3,1)}
   .lf-x{position:sticky;top:10px;float:right;margin:10px 10px -44px 0;background:rgba(255,255,255,.85)}
   .lf-hero{flex-direction:column;align-items:flex-start;padding:26px 20px 24px}.lf-hero h2{font-size:22px;padding-right:30px}
   .lf-card{width:230px;align-self:center}

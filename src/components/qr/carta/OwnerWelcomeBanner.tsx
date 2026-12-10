@@ -97,7 +97,7 @@ export default function OwnerWelcomeBanner({ slug, token }: Props) {
           background: #F4A623;
           border: none;
           border-radius: 20px;
-          color: #1A0900;
+          color: #fff;
           font-size: 13px;
           font-weight: 700;
           letter-spacing: -0.01em;

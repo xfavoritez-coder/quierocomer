@@ -334,7 +334,7 @@ export default function DemoAnalyticsPage() {
                 target="_blank"
                 style={{
                   display: "inline-block", padding: "12px 32px", borderRadius: 50,
-                  background: "#F4A623", color: "#0e0e0e",
+                  background: "#F4A623", color: "#fff",
                   fontSize: "0.92rem", fontWeight: 700, textDecoration: "none",
                 }}
               >

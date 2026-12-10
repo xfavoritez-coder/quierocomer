@@ -274,7 +274,7 @@ export default function ConfirmacionClient() {
                   {preview?.logoUrl ? (
                     <img src={preview.logoUrl} alt="" style={{ width: 16, height: 16, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
                   ) : (
-                    <div style={{ width: 16, height: 16, borderRadius: "50%", background: "#F4A623", fontSize: 7, fontWeight: 700, color: "#0e0e0e", display: "grid", placeItems: "center", flexShrink: 0 }}>{displayName.charAt(0)}</div>
+                    <div style={{ width: 16, height: 16, borderRadius: "50%", background: "#F4A623", fontSize: 7, fontWeight: 700, color: "#fff", display: "grid", placeItems: "center", flexShrink: 0 }}>{displayName.charAt(0)}</div>
                   )}
                   <span style={{ fontSize: 10, fontWeight: 500, color: "rgba(255,255,255,0.9)", textAlign: "left" }}>{displayName}</span>
                   <div style={{ marginLeft: "auto", width: 14, height: 14, borderRadius: "50%", overflow: "hidden", flexShrink: 0 }}>
@@ -435,7 +435,7 @@ export default function ConfirmacionClient() {
                     body: JSON.stringify({ localName: localName || "Local", ownerName: "Dueño", email: emailDraft.trim() }),
                   }).then(() => { setLeadEmail(emailDraft.trim()); setEditingEmail(false); }).catch(() => {}).finally(() => setSavingEmail(false));
                 }}
-                style={{ height: 40, padding: "0 16px", borderRadius: 10, border: "none", background: "var(--amber)", color: "#0e0e0e", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+                style={{ height: 40, padding: "0 16px", borderRadius: 10, border: "none", background: "var(--amber)", color: "#fff", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
               >
                 {savingEmail ? "..." : "Guardar"}
               </button>
@@ -477,7 +477,7 @@ a { color: inherit; text-decoration: none; }
 .step-number { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; border: 1px solid rgba(232,163,61,.2); background: transparent; color: var(--muted); }
 .step.active { color: var(--amber-2); }
 .step.active .step-number { color: var(--amber-2); border-color: var(--amber); background: rgba(232,163,61,.1); }
-.step.done .step-number { background: var(--amber); color: #0e0e0e; border-color: var(--amber); font-size: 11px; }
+.step.done .step-number { background: var(--amber); color: #fff; border-color: var(--amber); font-size: 11px; }
 .step.done { color: var(--cream-2); }
 .shell { border: 1px solid var(--line); background: linear-gradient(180deg, rgba(14,11,8,.86), rgba(14,11,8,.62)); border-radius: 28px; padding: 24px; box-shadow: 0 28px 90px rgba(0,0,0,.38); backdrop-filter: blur(14px); position: relative; overflow: hidden; }
 .centered-shell { max-width: 760px; margin: 0 auto; text-align: center; }

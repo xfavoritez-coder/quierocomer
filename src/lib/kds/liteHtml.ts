@@ -272,7 +272,7 @@ export function pairPage(error?: string): string {
   .sub{ font-size:11px; letter-spacing:2px; text-transform:uppercase; color:#8a7550; margin:0 0 18px; }
   .box p{ color:#51607a; font-size:14px; margin:0 0 16px; line-height:1.5; }
   .box input{ width:100%; font-size:26px; letter-spacing:5px; text-align:center; text-transform:uppercase; padding:13px; border:1px solid #e0d5c3; border-radius:10px; margin-bottom:12px; color:#1a1a1a; outline:none; }
-  .box button{ width:100%; padding:14px; border:0; border-radius:10px; background:#F4A623; color:#1a1a1a; font-size:17px; font-weight:800; cursor:pointer; }
+  .box button{ width:100%; padding:14px; border:0; border-radius:10px; background:#F4A623; color:#fff; font-size:17px; font-weight:800; cursor:pointer; }
   .err{ background:#FEF2F2; border:1px solid #FECACA; color:#dc2626; border-radius:8px; padding:9px 12px; font-size:13px; font-weight:700; margin:0 0 12px; }
 </style></head>
 <body>

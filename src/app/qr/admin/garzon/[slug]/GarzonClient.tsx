@@ -330,7 +330,7 @@ export default function GarzonPanel({ restaurantId, restaurantName }: { restaura
             }}
             style={{
               padding: "16px 40px", borderRadius: 50, background: "#F4A623",
-              color: "#0e0e0e", fontSize: "1rem", fontWeight: 700,
+              color: "#fff", fontSize: "1rem", fontWeight: 700,
               border: "none", cursor: "pointer", marginTop: 8,
             }}
           >
@@ -352,7 +352,7 @@ export default function GarzonPanel({ restaurantId, restaurantName }: { restaura
             width: "100%",
             padding: "14px 20px",
             background: "#F4A623",
-            color: "#0e0e0e",
+            color: "#fff",
             fontSize: "0.95rem",
             fontWeight: 700,
             border: "none",
