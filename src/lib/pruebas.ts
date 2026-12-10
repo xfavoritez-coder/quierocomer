@@ -30,6 +30,7 @@ export const MODULOS_PRUEBA = ["tienda-online", "punto-de-venta", "inventario", 
 export type ModuloPrueba = (typeof MODULOS_PRUEBA)[number];
 export const DIAS_PRUEBA = 7;
 export const PCT_DESCUENTO = 20;
+const DESCUENTO_PRUEBA_ACTIVO = false;
 export const NOMBRE_PROMO = "Prueba gratis · primer mes";
 
 export type Prueba = { inicio: string; fin: string; estado: "activa" | "terminada" | "contratada" };
@@ -146,6 +147,8 @@ async function cartaRiesgosa(rid: string): Promise<boolean> {
  * No pisa un descuento especial que ya tenga (p. ej. «Cliente inicial»).
  */
 export async function aplicarDescuentoPrueba(rid: string): Promise<boolean> {
+  // Desactivado (dueño, dic 2026): ya no se ofrece el 20% por activar durante la prueba.
+  if (!DESCUENTO_PRUEBA_ACTIVO) return false;
   const s = await prisma.platformSetting.findUnique({ where: { key: CLAVE(rid) } }).catch(() => null);
   const g = leer(s?.value);
   const ahora = Date.now();

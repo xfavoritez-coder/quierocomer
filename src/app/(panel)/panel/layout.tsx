@@ -270,9 +270,14 @@ export function TrialBanner({ restaurantId, plan: propPlan, trialEndsAt: propTri
   );
 }
 
+// Cierre de la cinta de pedidos: se recuerda en este navegador por ciclo y por nivel (cerca / lleno).
+function leerCierre(k: string) { try { return localStorage.getItem(k) === "1"; } catch { return false; } }
+function guardarCierre(k: string) { try { localStorage.setItem(k, "1"); } catch {} }
+
 function ExpiryBanner({ restaurantId, v2 = false, billing }: { restaurantId: string | null; v2?: boolean; billing?: BillingStatus | null }) {
   const status = billing ?? null;
   const { t } = usePanelLang();
+  const [cintaCerrada, setCintaCerrada] = useState<string | null>(null);
 
   if (!status || status.billingExempt) return null;
 
@@ -303,28 +308,34 @@ function ExpiryBanner({ restaurantId, v2 = false, billing }: { restaurantId: str
   const isFreePlan = isFreeNeverTried || isFreeTrialExpired;
 
   // Tope de pedidos de la tienda online (dueño, dic 2026). Va solo si no hay un aviso de pago (ese manda).
+  // Aparece desde el 70% del tope (p. ej. 70 de 100), en una sola línea y se puede cerrar; al llegar al tope vuelve a salir.
   const td = (status as { tienda?: { usados: number; limite: number; proyeccion: number; fin: string; siguiente: { id: string; n: string } | null } | null }).tienda;
   if (v2 && td && !isExpiringSoon && !isExpiredActive && !pasoHora && !wasDowngraded && !isFreePlan) {
     const lleno = td.usados >= td.limite;
-    const cerca = td.usados >= td.limite * 0.8 || td.proyeccion > td.limite;
-    if (lleno || cerca) {
-      const fin = new Date(td.fin).toLocaleDateString("es-CL", { day: "numeric", month: "long", timeZone: "America/Santiago" });
+    const cerca = td.usados >= td.limite * 0.7;
+    const claveCierre = `qc-cinta-tienda:${restaurantId}:${td.fin.slice(0, 10)}:${lleno ? "lleno" : "cerca"}`;
+    if ((lleno || cerca) && cintaCerrada !== claveCierre && !leerCierre(claveCierre)) {
       const sig = td.siguiente?.n || "un plan mayor";
       const href = td.siguiente ? `/panel/suscripcion?agregar=tienda:${td.siguiente.id}&revisar=1` : "/panel/suscripcion";
-      const [tit, txt, cta] = lleno
-        ? [`Tu tienda online dejó de recibir pedidos`, `Llegaste a los ${td.limite} pedidos de tu plan en este ciclo. Pásate a ${sig} y vuelve a recibir al tiro.`, `Pasarme a ${sig}`]
-        : td.usados >= td.limite * 0.8
-        ? [`Llevas ${td.usados} de ${td.limite} pedidos este ciclo`, `Al llegar a ${td.limite} tu tienda deja de recibir pedidos hasta el ${fin}.`, `Pasarme a ${sig}`]
-        : [`Tu tienda podría superar los ${td.limite} pedidos de tu plan`, `Llevas ${td.usados} pedidos y la proyección al cierre del ciclo es de ${td.proyeccion}. Al llegar a ${td.limite}, la tienda deja de recibir pedidos.`, `Ver ${sig}`];
+      // En celular va un texto corto para que quepa en una línea sin cortarse.
+      const [tit, corto, cta] = lleno
+        ? [`Tu tienda llegó a los ${td.limite} pedidos del plan y no recibe más`, `Tienda pausada`, `Pasarme a ${sig}`]
+        : [`Llevas ${td.usados} de ${td.limite} pedidos de tu plan`, `${td.usados} de ${td.limite} pedidos`, `Ver ${sig}`];
       return (
-        <div className={`qc-cinta${lleno ? " qc-cinta-dn" : ""}`} role="status">
-          <style>{`.qc-cinta{position:relative;z-index:26;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center}
-.qc-cinta-dn{background:#B42318}.qc-cinta b{font-weight:700}.qc-cinta span{opacity:.92}
-.qc-cinta a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
-.qc-cinta svg{width:15px;height:15px;flex:none}
-@media(max-width:700px){.qc-cinta span{display:none}}`}</style>
+        <div className={`qc-cinta qc-cinta1${lleno ? " qc-cinta-dn" : ""}`} role="status">
+          <style>{`.qc-cinta1{position:relative;z-index:26;display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 44px 8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.3 Inter,system-ui,sans-serif;white-space:nowrap}
+.qc-cinta1.qc-cinta-dn{background:#B42318}.qc-cinta1 b{font-weight:700;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.qc-cinta1 a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px;flex:none}
+.qc-cinta1>svg{width:15px;height:15px;flex:none}
+.qc-cinta1 .qc-x{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:#fff;display:grid;place-items:center;cursor:pointer}
+.qc-cinta1 .qc-x:hover{background:rgba(255,255,255,.18)}.qc-cinta1 .qc-x svg{width:16px;height:16px}
+.qc-cinta1 .qc-c{display:none}
+@media(max-width:700px){.qc-cinta1 .qc-l{display:none}.qc-cinta1 .qc-c{display:block}.qc-cinta1{justify-content:flex-start;font-size:12.5px;gap:8px;padding-left:12px}}`}</style>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><path d="M3 6h18M16 10a4 4 0 0 1-8 0" /></svg>
-          <b>{tit}</b><span>{txt}</span><a href={href}>{cta} →</a>
+          <b className="qc-l">{tit}</b><b className="qc-c">{corto}</b><a href={href}>{cta} →</a>
+          <button type="button" className="qc-x" aria-label="Cerrar aviso" onClick={() => { guardarCierre(claveCierre); setCintaCerrada(claveCierre); }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
         </div>
       );
     }

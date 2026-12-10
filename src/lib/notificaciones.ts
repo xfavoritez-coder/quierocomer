@@ -9,7 +9,7 @@ import type { Prisma } from "@prisma/client";
 import { chileDayRangeUtc } from "@/lib/driver/serialize";
 import { usoTienda } from "@/lib/billing/order-limits";
 import { propinaRestable } from "@/lib/ventas/propina";
-import { pruebasDe, PCT_DESCUENTO } from "@/lib/pruebas";
+import { pruebasDe } from "@/lib/pruebas";
 
 export type Nivel = "urgente" | "aviso" | "info";
 export type Aviso = {
@@ -176,8 +176,8 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
         }
         add({ id: `prueba5-${m}-${pr.inicio.slice(0, 10)}`, nivel: "aviso", icono: "🎁", at: dia5,
           titulo: quedan === 1 ? `Mañana termina tu prueba de ${NOM[m] || m}` : `Te quedan ${quedan} días de prueba de ${NOM[m] || m}`,
-          cuerpo: `${logro ? logro + " " : ""}Actívalo antes del ${fechaCorta(fin)} con ${PCT_DESCUENTO}% de descuento el primer mes y sigue sin cortes.`,
-          href: "/panel", cta: `Activar con ${PCT_DESCUENTO}%`, soloDueno: true });
+          cuerpo: `${logro ? logro + " " : ""}Actívalo antes del ${fechaCorta(fin)} y sigue sin cortes.`,
+          href: "/panel/suscripcion", cta: "Activar", soloDueno: true });
       }
     })(), undefined),
 

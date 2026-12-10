@@ -973,10 +973,8 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
             // Prueba gratis de 7 días (src/lib/pruebas.ts): franja en el módulo que se está probando y en Inicio.
             <div className="v2-prueba">
               <span><span className="v2-prueba-d">🎁 Estás probando </span><span className="v2-prueba-m">🎁 </span><b>{pruebaAqui.nombre}</b> gratis · {pruebaAqui.dias === 1 ? "queda 1 día" : `quedan ${pruebaAqui.dias} días`}</span>
-              {verModulos && <button type="button" onClick={async () => {
-                await fetch("/api/panel/pruebas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: selected?.id, accion: "descuento" }) }).catch(() => null);
-                window.location.href = `${basePath}/suscripcion`;
-              }}><span className="v2-prueba-d">Actívalo con 20% el primer mes</span><span className="v2-prueba-m">Activar −20%</span> <ChevronRight /></button>}
+              {/* Sin descuento por activar durante la prueba (dueño, dic 2026): solo lleva a Mi suscripción. */}
+              {verModulos && <button type="button" onClick={() => { window.location.href = `${basePath}/suscripcion`; }}><span className="v2-prueba-d">Activar {pruebaAqui.nombre}</span><span className="v2-prueba-m">Activar</span> <ChevronRight /></button>}
             </div>
           )}
           <VistaSucursalProvider value={vista}>
