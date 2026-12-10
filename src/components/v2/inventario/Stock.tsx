@@ -57,8 +57,17 @@ const precioPorMedida = (precioUn: number | null, contenido?: number | null, uni
   const m = unidadContenido ? MEDIDA_GRANDE[unidadContenido] : undefined;
   if (!m || precioUn == null || !(contenido && contenido > 0)) return null;
   const enMedida = contenido * m.factor; // contenido en kg, L o un
-  return enMedida > 0 ? { valor: precioUn / enMedida, label: m.label } : null;
+  // Pesos enteros (CLP): el valor derivado de la presentación nunca lleva decimales.
+  return enMedida > 0 ? { valor: Math.round(precioUn / enMedida), label: m.label } : null;
 };
+// Aviso de unidad: un contenido menor a 1 g/ml casi siempre es un kilo o litro escrito en la unidad chica
+// (ej: «0,9 g» queriendo decir 900 g = 0,9 kg), y dispara el precio por kilo.
+const sospechaUnidad = (contenido: number, unidadContenido: string) =>
+  contenido > 0 && contenido < 1 && (unidadContenido === "GR" || unidadContenido === "ML")
+    ? `¿Seguro? ${qty(contenido)} ${u(unidadContenido)} es muy poco. Si querías decir ${qty(contenido * 1000)} ${u(unidadContenido)}, elige ${unidadContenido === "GR" ? "Kilo (kg)" : "Litro (L)"} o escribe ${qty(contenido * 1000)}.`
+    : null;
+// Acepta coma decimal (es-CL): «0,9» → «0.9». Antes la coma se borraba y «0,9» quedaba como «09».
+const decimalInput = (v: string) => v.replace(",", ".").replace(/[^\d.]/g, "");
 const COLS = ["#F6E7CF", "#E3EFDF", "#F3E1DA", "#E4E9F2", "#EFE6F2", "#E8EEE0", "#F4EBD8"];
 const col = (s: string) => COLS[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % COLS.length];
 const MOTIVO: Record<string, string> = { consumo: "Consumo", merma: "Merma", ajuste: "Ajuste", otro: "Otro", venta: "Venta", produccion: "Producción", devolucion: "Devolución al proveedor" };
@@ -450,9 +459,20 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
         <Field label="Presentación" opt hint="Cuánto contiene 1 unidad, para usar este producto en gramos, ml o unidades dentro de recetas y retiros. Ej: 1 sobre = 5 g · 1 caja = 100 un. Déjalo vacío si no aplica.">
           <div className="q-presrow">
             <span>1 {u(d.unidad)} =</span>
-            <input inputMode="decimal" value={d.contenido} onChange={(e) => set("contenido", e.target.value.replace(/[^\d.]/g, ""))} placeholder="0" />
+            <input inputMode="decimal" value={d.contenido} onChange={(e) => set("contenido", decimalInput(e.target.value))} placeholder="0" />
             <select value={d.unidadContenido} onChange={(e) => set("unidadContenido", e.target.value)}>{opcionesContenido(d.unidad).map((x) => <option key={x} value={x}>{UNIDAD_NOMBRE[x]} ({UNIDAD_LABEL[x]})</option>)}</select>
           </div>
+          {(() => {
+            const c = parseFloat(d.contenido);
+            if (!(c > 0)) return null;
+            const aviso = sospechaUnidad(c, d.unidadContenido);
+            const pUn = Number.isFinite(precioNum) ? precioNum : null;
+            const ppm = precioPorMedida(pUn, c, d.unidadContenido);
+            return <>
+              {ppm && <p className="q-note" style={{ margin: "6px 0 0" }}>Queda a <b>{fmt(ppm.valor)}/{ppm.label}</b> ({cfg.ingresoConIva ? "con" : "sin"} IVA).</p>}
+              {aviso && <div className="q-iwarn" style={{ marginTop: 6 }}>{aviso}</div>}
+            </>;
+          })()}
         </Field>
       )}
       {!nuevo && <div className="q-swwrap"><Switch on={d.activo} onChange={(v) => set("activo", v)} label="Activo" hint="Un insumo desactivado no aparece en Stock; lo ves en «Inactivos»." /></div>}
