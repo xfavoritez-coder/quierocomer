@@ -176,9 +176,11 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
       .pu-rec b{color:var(--adm-text2);font-size:.86rem;font-variant-numeric:tabular-nums}.pu-rec small{font-weight:500;color:var(--adm-text3);font-size:.72rem}
       .pu-one{margin-bottom:12px;display:flex;flex-direction:column}
       .pu-one.pu-g{padding-bottom:0;overflow:hidden}
-      .pu-tb{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
-      .pu-tb button{border:0;border-radius:999px;padding:7px 15px;font-family:${F};font-size:.8rem;font-weight:700;background:rgba(255,255,255,.75);box-shadow:inset 0 0 0 1px var(--adm-card-border);color:var(--adm-text3);cursor:pointer;white-space:nowrap}
-      .pu-tb button.on{background:#FEAC01;color:#fff;box-shadow:0 4px 12px rgba(254,172,1,.35)}
+      .pu-tb{display:flex;gap:22px;margin-bottom:18px;box-shadow:inset 0 -1px 0 var(--adm-card-border)}
+      .pu-tb button{position:relative;border:0;background:none;padding:2px 0 11px;font-family:${F};font-size:.86rem;font-weight:600;color:var(--adm-text3);cursor:pointer;white-space:nowrap;transition:color .15s}
+      .pu-tb button:hover{color:var(--adm-text2)}
+      .pu-tb button.on{color:var(--adm-text);font-weight:700}
+      .pu-tb button.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px 3px 0 0;background:#FEAC01}
       .pu-de{font-size:.95rem;font-weight:600;letter-spacing:0;color:var(--adm-text3);margin-left:10px}
       .pu-pr{height:10px;border-radius:9px;background:rgba(0,0,0,.06);overflow:hidden;margin-top:16px}.pu-pr i{display:block;height:100%;background:linear-gradient(90deg,#FEAC01,#F59E0B);border-radius:9px;box-shadow:0 0 10px rgba(254,172,1,.45)}
       .pu-mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
@@ -312,7 +314,7 @@ function Rankings({ data, ecom, ventaLocal, period, rid }: { data: DashData; eco
     <div className="pu-c pu-g rk">
       <style>{`
         .rk{margin-bottom:20px;padding-bottom:14px}
-        .rk .pu-tb{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -22px 16px;padding:0 22px}.rk .pu-tb::-webkit-scrollbar{display:none}
+        .rk .pu-tb{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin:0 -22px 16px;padding:0 22px}.rk .pu-tb::-webkit-scrollbar{display:none}
         .rk .pu-tb button{flex:none}
         .rk-tot{font-family:${F};font-size:1.9rem;font-weight:800;letter-spacing:-.03em;color:var(--adm-text);margin:8px 0 14px;font-variant-numeric:tabular-nums}
         .rk-l{display:flex;flex-direction:column;gap:2px}
