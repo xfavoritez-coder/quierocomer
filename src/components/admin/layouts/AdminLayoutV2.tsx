@@ -605,14 +605,13 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   };
   const rsVista = vista.tipo === "una" ? [] : restaurants.filter((r: any) => vista.ids.includes(r.id));
 
-  // ↗ «Ver como cliente» (004): al lado de Tienda online, Menú digital y Loyalty abre su link real en otra pestaña.
+  // ↗ «Ver como cliente» (004): al lado de Página de links, Tienda online y Menú digital abre su link real en otra pestaña.
   const slugSel = selected?.slug;
   const EXT: Record<string, [string, string]> = slugSel ? {
     paginalinks: [`/${slugSel}`, "Ver tu página de links como la ve tu cliente (se abre en otra pestaña)"],
     tienda: [`/ecommerce/${slugSel}`, "Ver tu tienda como la ve tu cliente (se abre en otra pestaña)"],
     menudig: [`/qr/${slugSel}`, "Ver tu menú digital como lo ve tu cliente (se abre en otra pestaña)"],
-    // En el celular, Loyalty muestra solo el número de miembros, sin el enlace externo (dueño, dic 2026).
-    ...(mob ? {} : { loyalty: [`/fidelidad/${slugSel}`, "Ver tu tarjeta de Loyalty como la ve tu cliente (se abre en otra pestaña)"] as [string, string] }),
+    // Loyalty: sin enlace externo, solo el número de miembros (dueño, dic 2026).
   } : {};
   // Logo del local en la pastilla del menú (celular); con «Todas» va el ícono de tienda.
   // «Todas las sucursales» (dueño, dic 2026): si alguna de las sucursales vistas tiene el plan vencido (en holgura o
