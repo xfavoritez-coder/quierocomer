@@ -343,7 +343,7 @@ function UnaSucursal() {
         const cubre = sel.anual ? `Cubre 12 meses, hasta el ${f(base + 365 * 864e5)}.`
           : prorrateo && finMs ? `Desde el ${f(finMs)} pagas ${fmt(mensual)} + IVA al mes${mientras}.`
           : actualNet === 0 ? hoy.nota
-          : `Cubre hasta el ${f(base + 30 * 864e5)}. Después, ${fmt(mensual)} + IVA al mes${mientras}.`;
+          : `Cubre hasta el ${f(base + 30 * 864e5)}.`;
         // Ahorro por los módulos que el plan trae incluidos (igual que en el carrito).
         const incAhorro = Math.max(0, cuentaSel.ref - (cuentaSel.sumP + cuentaSel.sumE));
         return <div className="q-ck">
