@@ -109,13 +109,17 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
                 const on = sel.planes[pr.k] === pl.id;
                 const tuyo = actual.planes[pr.k] === pl.id;
                 const ah = pl.ref ? pl.ref - pl.p : 0;
+                const bo = bonoDe(pl.id); // bonificado por QuieroComer: precio tachado y $0 (dueño, dic 2026)
                 return (
-                  <button type="button" key={pl.id} className="vp-plan" aria-pressed={on} onClick={() => elegirPlan(pr.k, pl.id)}>
+                  <button type="button" key={pl.id} className={`vp-plan${bo ? " bo" : ""}`} aria-pressed={on} onClick={() => elegirPlan(pr.k, pl.id)}>
                     <span className="vp-sel" aria-hidden />
-                    <span className="vp-pt"><b>{pl.n}</b>{bonoDe(pl.id) ? <span className="vp-tag ok">{tuyo ? "Tu plan · " : ""}Bonificado</span> : tuyo ? <span className="vp-tag ok">Tu plan</span> : pl.tag && pl.tag !== "Recomendado" && <span className={`vp-tag${pl.tag === "Todo incluido" ? "" : " s"}`}>{pl.tag}</span>}</span>
+                    <span className="vp-pt"><b>{pl.n}</b>{bo ? <span className="vp-tag bo"><Gift />{tuyo ? "Tu plan · " : ""}Bonificado</span> : tuyo ? <span className="vp-tag ok">Tu plan</span> : pl.tag && pl.tag !== "Recomendado" && <span className={`vp-tag${pl.tag === "Todo incluido" ? "" : " s"}`}>{pl.tag}</span>}</span>
                     <span className="vp-for">{pl.para}</span>
-                    <span className="vp-pr">{pl.p ? $(pl.p) : "$0"}{pl.p > 0 && <small> /mes + IVA</small>}</span>
-                    <span className="vp-ref">{ah > 0 && <><s>{$(pl.ref)}</s><em>ahorras {$(ah)}</em></>}</span>
+                    {bo && pl.p > 0
+                      ? <><span className="vp-pr bo"><s>{$(pl.p)}</s>$0<small> /mes</small></span>
+                        <span className="vp-ref bo">Gratis{bo.hasta ? " " : ", "}{textoBono(bo)}</span></>
+                      : <><span className="vp-pr">{pl.p ? $(pl.p) : "$0"}{pl.p > 0 && <small> /mes + IVA</small>}</span>
+                        <span className="vp-ref">{ah > 0 && <><s>{$(pl.ref)}</s><em>ahorras {$(ah)}</em></>}</span></>}
                     <ul className="vp-feat">{pl.f.map((t) => <li key={t}>{t}</li>)}{nuevos.map((i) => <li key={i} className="x">{nombre(i)}</li>)}</ul>
                   </button>
                 );
@@ -135,9 +139,9 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
                 <div className="vp-exw" key={m.id}>
                 <button type="button" className={`vp-ex${inc ? " inc" : ""}${soon ? " soon" : ""}`} aria-pressed={on} aria-disabled={inc || soon} onClick={() => { if (!inc && !soon) togMod(m.id); }}>
                   {inc ? <span className="vp-ck" aria-hidden /> : soon ? <span className="vp-soon">Próximamente</span> : <span className="vp-sw" aria-hidden />}
-                  <span className={`vp-p${inc ? " i" : ""}`}>
+                  <span className={`vp-p${inc || bonoDe(m.id) ? " i" : ""}${(inc && incBonificado.has(m.id)) || (!inc && bonoDe(m.id)) ? " bo" : ""}`}>
                     {inc ? <><s>{$(m.p)}</s><span>{incBonificado.has(m.id) ? "Bonificado con tu plan" : "Incluido"}</span></>
-                      : bonoDe(m.id) ? <><s>{$(m.p)}</s><span>Bonificado</span></>
+                      : bonoDe(m.id) ? <><s>{$(m.p)}</s><span>Bonificado · $0</span></>
                       : m.anual ? (sel.anual
                         ? <span className="vp-pa"><span><s>{$(m.p)}</s> <b className="g">Gratis</b></span><small className="g">✓ Con tu pago anual</small></span>
                         : <span className="vp-pa"><span>{$(m.p)}<small> /año</small></span><small>Gratis pagando anual</small></span>)
@@ -187,7 +191,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
                 {incAhorro > 0 && <div className="vp-ln dsc"><span><Check />Módulos incluidos en tu plan</span><span>−{$(incAhorro)}</span></div>}
                 {c.pct > 0 && <div className="vp-ln dsc"><span><Tag />Combo {c.n} productos −{c.pct}%</span><span>−{$(c.desc)}</span></div>}
                 {c.promo && <div className="vp-ln dsc pr"><span><Gift />{c.promo.nombre}{c.promo.pct ? ` −${c.promo.pct}%` : ""}</span><span>−{$(c.promo.monto)}</span></div>}
-                {c.bono > 0 && <div className="vp-ln dsc pr"><span><Gift />Bonificado por QuieroComer</span><span>−{$(c.bono)}</span></div>}
+                {c.bono > 0 && <div className="vp-ln dsc bo"><span><Gift />Bonificado por QuieroComer</span><span>−{$(c.bono)}</span></div>}
                 {c.anu > 0 && <div className="vp-ln dsc"><span><Tag />Pago anual −20%</span><span>−{$(c.anu)}</span></div>}
                 {mm > 0 && <div className="vp-ln dsc"><span><Tag />Multisucursal · {multi!.n} sucursales −{multi!.pct}%</span><span>−{$(mm)}</span></div>}
               </div>;
@@ -239,6 +243,12 @@ function VitrinaStyles() {
     .vp-plan:focus-visible,.vp-ex:focus-visible{outline:3px solid #FEAC01;outline-offset:3px}
     .vp-pt{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding-right:28px}.vp-pt b{font-size:16.5px;font-weight:800}
     .vp-tag{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#FFF4D6;color:#A86E00;border:1px solid #FDE3A0}.vp-tag.s{background:#F5F5F4;color:#57534E;border-color:#E7E5E4}.vp-tag.ok{background:#ECFDF3;color:#15803D}
+    .vp-tag.bo{display:inline-flex;align-items:center;gap:4px;background:#F2ECFC;color:#6B3FB8;border-color:#E2D5F8}.vp-tag.bo svg{width:12px;height:12px;flex:none}
+    .vp .vp-plan.bo{background:linear-gradient(180deg,#FAF7FF,#fff 60%)}.vp .vp-plan.bo[aria-pressed=true]{background:linear-gradient(180deg,#F5EFFE,#fff 70%)}
+    .vp-pr.bo{display:flex;align-items:baseline;gap:8px;color:#6B3FB8}.vp-pr.bo s{font-size:15px;font-weight:600;color:#A8A29E;letter-spacing:0}.vp-pr.bo small{color:#8B6BC8}
+    .vp-ref.bo{white-space:normal;color:#6B3FB8;font-weight:600;line-height:1.35}
+    .vp-p.i.bo{color:#6B3FB8}
+    .vp-ln.dsc.bo{color:#6B3FB8}
     .vp-for{font-size:13px;color:var(--ink2)}
     .vp-pr{margin-top:10px;font-size:27px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}.vp-pr small{font-size:12.5px;font-weight:500;color:var(--ink3);letter-spacing:0}
     .vp-ref{font-size:12.5px;color:var(--ink3);min-height:19px;white-space:nowrap}.vp-ref s{margin-right:6px}.vp-ref em{font-style:normal;color:var(--vb);font-weight:700}

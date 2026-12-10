@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Gift, Lock, X, ShoppingCart, Tag } from "lucide-react";
 import { iconoMod } from "./iconos";
-import { aplicarMulti, aplicarPrecios, calcular, dctoMulti, incluidosDePlanes, seleccionDe, TRAMOS_MULTI } from "@/lib/precios/catalogo";
+import { aplicarMulti, aplicarPrecios, calcular, dctoMulti, idCatalogo, incluidosDePlanes, seleccionDe, TRAMOS_MULTI } from "@/lib/precios/catalogo";
 import type { PedidosCiclo } from "./VitrinaPlan";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { guardarVista } from "@/components/v2/vistaSucursal";
@@ -281,9 +281,13 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
   const [errCot, setErrCot] = useState<string | null>(null); // selección cuyo precio no se pudo calcular
   const [guardando, setGuardando] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // Planes o módulos que QuieroComer le bonifica a esta sucursal (van en $0): se ven en morado con el precio tachado.
+  const [bonos, setBonos] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     fetch(`/api/billing/subscription-data?restaurantId=${f.id}`).then((r) => r.json()).then((d) => {
+      const subs: { itemId: string; bonificado?: boolean }[] = Array.isArray(d?.subscriptions) ? d.subscriptions : [];
+      setBonos(new Set(subs.filter((s) => s.bonificado).flatMap((s) => [s.itemId, idCatalogo(s.itemId)])));
       if (d?.catalog) { try { aplicarPrecios(d.catalog); } catch { /* precios base */ } catCache = d.catalog; setCat(d.catalog); } else if (!catCache) setErr(true);
       const pc = d?.restaurant?.pedidosCiclo ?? null; pedCache[f.id] = pc; setPed(pc);
     }).catch(() => { if (!catCache) setErr(true); });
@@ -351,8 +355,10 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
     return <div className="se-pl">
       <button type="button" className={actual === null ? "on" : ""} onClick={() => elegirPlan(grupo, null)}><b>{vacio}</b><span>$0</span></button>
       {grupo.map((g) => { const soon = g.comingSoon && !f.itemIds.includes(g.id); return (
-        <button type="button" key={g.id} disabled={soon} className={actual === g.id ? "on" : ""} onClick={() => elegirPlan(grupo, g.id)}>
-          <b>{g.name}{f.itemIds.includes(g.id) && <em>Actual</em>}</b><span>{soon ? "Próximamente" : <>{fmt(g.price)}<small> /mes + IVA</small></>}</span>
+        <button type="button" key={g.id} disabled={soon} className={`${actual === g.id ? "on" : ""}${bonos.has(g.id) ? " bo" : ""}`} onClick={() => elegirPlan(grupo, g.id)}>
+          <b>{g.name}{f.itemIds.includes(g.id) && <em>Actual</em>}</b>
+          {bonos.has(g.id) ? <span className="se-bo"><s>{fmt(g.price)}</s>$0<em><Gift />Bonificado</em></span>
+            : <span>{soon ? "Próximamente" : <>{fmt(g.price)}<small> /mes + IVA</small></>}</span>}
         </button>); })}
     </div>;
   };
@@ -377,7 +383,7 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
               {mods.map((m) => { const inc = incluidos.has(m.id); const on = inc || sel.includes(m.id); const soon = !inc && m.comingSoon && !f.itemIds.includes(m.id); return (
                 <button type="button" key={m.id} disabled={soon || inc} className={`${on ? "on" : ""}${inc ? " inc" : ""}`} onClick={() => toggle(m.id)} aria-pressed={on}>
                   <span className="se-ic">{iconoMod(m)}</span>
-                  <span className="se-mn"><b>{m.name}</b><small>{inc ? <><s>{fmt(m.price)}</s> Incluido en el plan</> : soon ? "Próximamente" : <>{fmt(m.price)} /mes + IVA{on && <em className="se-ex">Extra</em>}</>}</small></span>
+                  <span className="se-mn"><b>{m.name}</b><small>{inc ? <><s>{fmt(m.price)}</s> Incluido en el plan</> : bonos.has(m.id) ? <span className="se-bom"><s>{fmt(m.price)}</s> $0 · Bonificado</span> : soon ? "Próximamente" : <>{fmt(m.price)} /mes + IVA{on && <em className="se-ex">Extra</em>}</>}</small></span>
                   <span className={`st-ck${on ? " on" : ""}`}>{on && <Check />}</span>
                 </button>); })}
             </div>
@@ -476,6 +482,10 @@ function Estilos() {
     .se-ub{grid-column:1/-1;display:block;height:6px;border-radius:6px;background:#EEEBE5;overflow:hidden}.se-ub i{display:block;height:100%;background:#FEAC01;border-radius:6px}
     .se-use em{grid-column:1/-1;font-style:normal;font-size:12.5px;font-weight:600;color:#C2410C}.se-use.warn{background:#FFF7F0}.se-use.warn .se-ub i{background:#EA580C}
     .se-b{padding:0 20px 16px;overflow-y:auto;flex:1;min-height:0;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}.se-b h4{margin:16px 0 8px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:600}
+    .q .se-pl button.bo{background:linear-gradient(180deg,#FAF7FF,#fff);border-color:#E2D5F8}.q .se-pl button.bo.on{border-color:#FEAC01}
+    .se-pl .se-bo{display:flex!important;align-items:baseline;flex-wrap:wrap;gap:4px 6px;color:#6B3FB8}.se-pl .se-bo s{font-weight:500;color:#A8A29E;font-size:12px}
+    .se-pl .se-bo em{display:inline-flex;align-items:center;gap:3px;color:#6B3FB8!important;background:#F2ECFC!important}.se-pl .se-bo em svg{width:11px;height:11px}
+    .se-bom{color:#6B3FB8;font-weight:700}.se-bom s{font-weight:500;color:#A8A29E;margin-right:2px}
     .se-pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
     .q .se-pl button,.q .se-md button{border:1.5px solid #E7E5E0;background:#fff;border-radius:12px;padding:10px 12px;text-align:left;font:inherit;cursor:pointer;color:inherit}
     .se-pl button b{display:flex;align-items:center;gap:6px;font-size:13.5px}.se-pl button em{font-style:normal;font-size:10.5px;font-weight:700;color:#15803D;background:#ECFDF3;border-radius:6px;padding:1px 6px}

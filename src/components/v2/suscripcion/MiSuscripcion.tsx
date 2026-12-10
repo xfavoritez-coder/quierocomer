@@ -292,7 +292,7 @@ function UnaSucursal() {
           {est !== "EXEMPT" && monto > 0 && <div className="q-str">
             <b>{fmt(monto)}<span> /mes + IVA</span></b>
             {/* Descuento especial (lo pone QuieroComer): siempre a la vista, con su nombre. */}
-            {bonos.length > 0 && <span className="q-st-promo"><Gift />Bonificado por QuieroComer: {bonos.map((b) => `${nombreItem(b.id)} (${textoBono(b)})`).join(", ")}</span>}
+            {bonos.length > 0 && <span className="q-st-promo bo"><Gift />Bonificado por QuieroComer: {bonos.map((b) => `${nombreItem(b.id)} (${textoBono(b)})`).join(", ")}</span>}
             {promo && <span className="q-st-promo"><Gift />{promo.nombre} · {promo.pct ? `−${promo.pct}%` : `−${fmt(promo.monto)} al mes`} incluido</span>}
             {sinCambios && multiPct > 0 && est !== "NONE" && <span className="q-st-promo"><Gift />Descuento multisucursal −{multiPct}% incluido</span>}
             {c.btn && c.act && <Btn kind="pri" disabled={saving} onClick={c.act} className="q-stb"><CreditCard />{saving ? "Procesando…" : c.btn}</Btn>}
@@ -354,7 +354,7 @@ function UnaSucursal() {
             {incAhorro > 0 && <div className="dc"><span><Check />Módulos incluidos en tu plan</span><b>−{fmt(incAhorro)}</b></div>}
             {cuentaSel.pct > 0 && <div className="dc"><span><Tag />Combo {cuentaSel.n} productos −{cuentaSel.pct}%</span><b>−{fmt(cuentaSel.desc)}</b></div>}
             {cuentaSel.promo && <div className="dc"><span><Gift />{cuentaSel.promo.nombre}{cuentaSel.promo.pct ? ` −${cuentaSel.promo.pct}%` : ""}</span><b>−{fmt(cuentaSel.promo.monto)}</b></div>}
-            {cuentaSel.bono > 0 && <div className="dc"><span><Gift />Bonificado por QuieroComer</span><b>−{fmt(cuentaSel.bono)}</b></div>}
+            {cuentaSel.bono > 0 && <div className="dc bo"><span><Gift />Bonificado por QuieroComer</span><b>−{fmt(cuentaSel.bono)}</b></div>}
             {cuentaSel.anu > 0 && <div className="dc"><span><Tag />Pago anual −20%</span><b>−{fmt(cuentaSel.anu)}</b></div>}
             <div className="tm"><span>Total al mes</span><b>{fmt(cuentaSel.total)} <small>+ IVA</small></b></div>
             
@@ -589,7 +589,8 @@ function Styles() {
     .q-stc2 .q-str>b{font-size:34px;letter-spacing:-.03em}.q-stc2 .q-str>b span{font-size:13px;font-weight:500;color:var(--ink3);letter-spacing:0}
     .q-stc2 .q-stb{min-width:260px}
     .q-st-iva{margin-top:-4px}
-    .q-st-promo{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#A86E00;background:#FFF4D6;border-radius:999px;padding:5px 11px}.q-st-promo svg{width:14px;height:14px}
+    .q-st-promo{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#A86E00;background:#FFF4D6;border-radius:999px;padding:5px 11px}.q-st-promo svg{width:14px;height:14px}.q-st-promo.bo{color:#6B3FB8;background:#F2ECFC}
+    .q-ck-s .dc.bo span,.q-ck-s .dc.bo b,.q-ck-p .dc.bo span,.q-ck-p .dc.bo b{color:#6B3FB8}
     .q-st-nuevo{font-size:12.5px;color:#A86E00;background:#FFFAEB;border:1px solid #FBE3A6;border-radius:9px;padding:6px 10px;text-align:left;max-width:260px;line-height:1.4}
     .q-st-lnk{font-size:13.5px;font-weight:600;color:var(--amber-ink)!important;text-decoration:underline!important;text-underline-offset:3px}
     .q-st-ap{display:flex;align-items:center;gap:14px;padding:13px 22px;border-top:1px solid var(--line);background:#FCFBF9}
