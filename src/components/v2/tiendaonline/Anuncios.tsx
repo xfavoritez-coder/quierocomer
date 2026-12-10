@@ -101,7 +101,7 @@ export default function Anuncios() {
           <Btn kind="pri" onClick={guardarEd} disabled={guardando} style={{ marginLeft: "auto" }}>{guardando ? "Guardando…" : "Guardar anuncio"}</Btn>
         </>}>
         {ed && <>
-          <div className="an-pv"><small>Vista previa</small><Cinta a={{ ...ed, texto: ed.texto || "Tu mensaje aquí" }} onCerrar={ed.cerrable ? () => {} : undefined} /></div>
+          <div className="an-pv"><small>Vista previa</small><Cinta a={{ ...ed, texto: ed.texto || "Tu mensaje aquí" }} /></div>
           <Switch on={ed.activo} onChange={(v) => set({ activo: v })} label="Anuncio encendido" hint="Apágalo para guardarlo sin mostrarlo." />
           <Switch on={ed.movimiento} onChange={(v) => set({ movimiento: v })} label="Texto en movimiento" hint="La cinta pasa como un letrero, de derecha a izquierda." />
           <Field label="Mensaje"><input value={ed.texto} maxLength={140} onChange={(e) => set({ texto: e.target.value })} placeholder="Hoy 30% de descuento con" /></Field>
@@ -136,7 +136,6 @@ export default function Anuncios() {
             <Field label="Desde las"><input type="time" value={ed.horaDesde || "18:00"} onChange={(e) => set({ horaDesde: e.target.value })} /></Field>
             <Field label="Hasta las"><input type="time" value={ed.horaHasta || "20:00"} onChange={(e) => set({ horaHasta: e.target.value })} /></Field>
           </div>}
-          <Switch on={ed.cerrable} onChange={(v) => set({ cerrable: v })} label="El cliente la puede cerrar" hint="Con la X. Vuelve a aparecer al día siguiente." />
         </>}
       </Panel>
       <Toast text={toast} />

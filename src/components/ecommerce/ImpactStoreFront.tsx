@@ -19,6 +19,7 @@ import StoreStyles from "./StoreStyles";
 import ImpactSkin from "./ImpactSkin";
 import { DeliveryModal } from "./StoreFront";
 import CartDrawer from "./CartDrawer";
+import { AvisoImpact } from "@/components/ecommerce/CintaAnuncios";
 
 interface Props {
   tenant: StoreTenant;
@@ -350,6 +351,13 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
           </span>
         </button>
       </div>
+
+      {/* ── Anuncio (Tienda online › Anuncios): en Impact va como tarjeta, no como cinta arriba ── */}
+      {tenant.anuncios?.length ? (
+        <div className="imp-menu-grid" style={{ position: "relative", zIndex: 1, padding: "14px 14px 0" }}>
+          <AvisoImpact anuncios={tenant.anuncios} tenantId={tenant.id} accent={accent} />
+        </div>
+      ) : null}
 
       {/* ── Aviso de cierre (programado / horario) ── */}
       {!isOpen && (

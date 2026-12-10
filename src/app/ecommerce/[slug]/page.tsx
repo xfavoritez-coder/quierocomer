@@ -193,7 +193,7 @@ export default async function EcommerceStorePage({ params, searchParams }: { par
   const jsonLd = <StoreJsonLd tenant={data.tenant} categories={data.categories} products={data.products} />;
   // Link con ?coupon= (email de recuperación): guarda el cupón y avisa que ya está listo (todos los temas).
   const couponWelcome = <CouponWelcome restaurantSlug={data.tenant.slug} color={data.tenant.primaryColor} />;
-  // Cinta de anuncios arriba de toda la tienda (Tienda online › Anuncios).
+  // Cinta de anuncios arriba de toda la tienda (Tienda online › Anuncios). En Impact va como tarjeta dentro (AvisoImpact).
   const cinta = data.tenant.anuncios?.length ? <CintaAnuncios anuncios={data.tenant.anuncios} tenantId={data.tenant.id} /> : null;
   const effectiveTheme = themeOverride || data.tenant.theme;
   if (previa) {
@@ -201,14 +201,14 @@ export default async function EcommerceStorePage({ params, searchParams }: { par
     const props = { tenant: data.tenant, categories: data.categories, products: data.products, basePath, siblings, pages: data.pages };
     const barra = <><meta name="robots" content="noindex,nofollow" /><BarraVistaPrevia activa={activa} /></>;
     if (effectiveTheme === "modern") return <>{barra}{cinta}<ModernStoreFront {...props} /></>;
-    if (effectiveTheme === "impact") return <>{barra}{cinta}<ImpactStoreFront {...props} /></>;
+    if (effectiveTheme === "impact") return <>{barra}<ImpactStoreFront {...props} /></>;
     return <>{barra}{cinta}<StoreFront {...props} /></>;
   }
   if (effectiveTheme === "modern") {
     return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}{couponWelcome}{cinta}<ModernStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} pages={data.pages} /></>;
   }
   if (effectiveTheme === "impact") {
-    return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}{couponWelcome}{cinta}<ImpactStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} pages={data.pages} /></>;
+    return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}{couponWelcome}<ImpactStoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} pages={data.pages} /></>;
   }
   return <>{gtm}{metaPixel}{pwa}{hit}{appSync}{jsonLd}{couponWelcome}{cinta}<StoreFront tenant={data.tenant} categories={data.categories} products={data.products} basePath={basePath} siblings={siblings} pages={data.pages} /></>;
 }

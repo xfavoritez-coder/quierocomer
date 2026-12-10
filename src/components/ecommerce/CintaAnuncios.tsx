@@ -3,11 +3,12 @@
  * Cinta de anuncios arriba de la tienda online (src/lib/ecommerce/anuncios.ts).
  * - Muestra los anuncios vigentes ahora (día, fecha y hora de Chile). Si hay varios, rotan cada 5 s.
  * - El código va en una pastilla: al tocarla se copia y queda puesto en el checkout.
- * - Se puede cerrar con la X (vuelve a aparecer al día siguiente).
+ * - Sin X para cerrar (dueño, dic 2026). En el tema Impact va como tarjeta dentro de la tienda (AvisoImpact).
  * No se dibuja nada en el servidor: así no depende de la hora del servidor ni del caché de la página.
  */
 import { useEffect, useMemo, useState } from "react";
 import { Gift, Flame, Bike, Star, Megaphone, Percent, Copy, Check, X } from "lucide-react";
+import AnnouncementBanner from "@/components/qr/carta/AnnouncementBanner";
 import { anuncioVigente, ahoraChile, type Anuncio, type IconoAnuncio } from "@/lib/ecommerce/anuncios";
 
 const ICONOS: Record<IconoAnuncio, React.ComponentType<{ size?: number; strokeWidth?: number }> | null> = {
@@ -81,42 +82,21 @@ function Marquesina({ items, color, onCerrar, onCopiar, copiado }: { items: Anun
   );
 }
 
-export default function CintaAnuncios({ anuncios, tenantId }: { anuncios: Anuncio[]; tenantId: string }) {
+/** Lógica compartida de la tienda: anuncios vigentes ahora (se revisa cada minuto) y copiar el código. */
+function useAnuncios(anuncios: Anuncio[], tenantId: string) {
   const [listo, setListo] = useState(false);
-  const [cerrados, setCerrados] = useState<Set<string>>(new Set());
-  const [i, setI] = useState(0);
   const [copiado, setCopiado] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
-
   useEffect(() => {
-    const hoy = ahoraChile().fecha;
-    const c = new Set<string>();
-    for (const a of anuncios) {
-      try { if (localStorage.getItem(claveCierre(tenantId, a.id)) === hoy) c.add(a.id); } catch {}
-    }
-    setCerrados(c);
     setListo(true);
-    // Revisa cada minuto si cambió lo vigente (p. ej. termina el happy hour).
     const t = setInterval(() => setTick((x) => x + 1), 60_000);
     return () => clearInterval(t);
-  }, [anuncios, tenantId]);
-
+  }, []);
   const vigentes = useMemo(() => {
     const ahora = ahoraChile();
-    return anuncios.filter((a) => anuncioVigente(a, ahora) && !cerrados.has(a.id));
+    return anuncios.filter((a) => anuncioVigente(a, ahora));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [anuncios, cerrados, tick]);
-
-  const enMovimiento = vigentes.some((x) => x.movimiento);
-  useEffect(() => {
-    if (vigentes.length < 2 || enMovimiento) return;
-    const t = setInterval(() => setI((x) => x + 1), 5000);
-    return () => clearInterval(t);
-  }, [vigentes.length, enMovimiento]);
-
-  if (!listo || !vigentes.length) return null;
-  const a = enMovimiento ? vigentes.find((x) => x.movimiento)! : vigentes[i % vigentes.length];
-
+  }, [anuncios, tick]);
   function copiar(cod: string, id: string) {
     try { navigator.clipboard?.writeText(cod); } catch {}
     // Queda puesto en el checkout (mismo lugar donde el checkout guarda el cupón escrito).
@@ -128,17 +108,42 @@ export default function CintaAnuncios({ anuncios, tenantId }: { anuncios: Anunci
     setCopiado(id);
     setTimeout(() => setCopiado(null), 1800);
   }
+  return { listo, vigentes, copiar, copiado };
+}
 
-  // En movimiento se cierran todos los que van en la cinta; si no, solo el que se está viendo.
-  const visibles = enMovimiento ? vigentes : [a];
-  const cerrable = visibles.every((x) => x.cerrable);
-  function cerrar() {
-    const hoy = ahoraChile().fecha;
-    for (const x of visibles) { try { localStorage.setItem(claveCierre(tenantId, x.id), hoy); } catch {} }
-    setCerrados((s) => { const n = new Set(s); visibles.forEach((x) => n.add(x.id)); return n; });
-  }
+/** Cinta arriba de la tienda (todos los temas menos Impact). Sin X para cerrar (dueño, dic 2026). */
+export default function CintaAnuncios({ anuncios, tenantId }: { anuncios: Anuncio[]; tenantId: string }) {
+  const { listo, vigentes, copiar, copiado } = useAnuncios(anuncios, tenantId);
+  const [i, setI] = useState(0);
+  const enMovimiento = vigentes.some((x) => x.movimiento);
+  useEffect(() => {
+    if (vigentes.length < 2 || enMovimiento) return;
+    const t = setInterval(() => setI((x) => x + 1), 5000);
+    return () => clearInterval(t);
+  }, [vigentes.length, enMovimiento]);
+  if (!listo || !vigentes.length) return null;
+  const a = enMovimiento ? vigentes.find((x) => x.movimiento)! : vigentes[i % vigentes.length];
+  return <Cinta a={a} todos={enMovimiento ? vigentes : undefined} onCopiar={copiar} copiado={enMovimiento ? copiado : copiado === a.id} puntos={{ n: vigentes.length, i: i % vigentes.length }} />;
+}
 
-  return <Cinta a={a} todos={enMovimiento ? vigentes : undefined} onCerrar={cerrable ? cerrar : undefined} onCopiar={copiar} copiado={enMovimiento ? copiado : copiado === a.id} puntos={{ n: vigentes.length, i: i % vigentes.length }} />;
+/**
+ * Tema Impact: el anuncio va dentro de la tienda (no como cinta arriba) con el MISMO diseño del aviso de la
+ * Carta QR Impact (AnnouncementBanner «glass»): tarjeta oscura con borde y brillo del color de la tienda,
+ * texto centrado, «Ver más» si es largo y puntitos si hay varios (dueño, dic 2026).
+ */
+export function AvisoImpact({ anuncios, tenantId, accent }: { anuncios: Anuncio[]; tenantId: string; accent: string }) {
+  const { listo, vigentes } = useAnuncios(anuncios, tenantId);
+  const lista = useMemo(() => vigentes.map((x) => ({
+    id: x.id,
+    text: x.codigo ? `${x.texto} · Código ${x.codigo}` : x.texto,
+    linkUrl: x.link,
+  })), [vigentes]);
+  if (!listo || !lista.length) return null;
+  return (
+    <div style={{ ["--carta-accent" as string]: accent }}>
+      <AnnouncementBanner announcements={lista} variant="glass" accentColor={accent} />
+    </div>
+  );
 }
 
 const CSS = `
