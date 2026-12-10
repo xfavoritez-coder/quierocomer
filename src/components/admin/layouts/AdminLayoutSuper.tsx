@@ -38,6 +38,17 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
 
   useEffect(() => { setMenuOpen(false); }, [pathname]);
   useEffect(() => { document.title = "QuieroComer — Admin"; }, []);
+  // Registros nuevos con prueba gratis (desde la última visita a Experimento): número verde en el menú.
+  // Al entrar a /admin/experimento se marcan como vistos y el número desaparece.
+  const [nuevos, setNuevos] = useState(0);
+  useEffect(() => {
+    if (pathname.startsWith("/admin/experimento")) {
+      setNuevos(0);
+      fetch("/api/admin/experimento/nuevos", { method: "POST" }).catch(() => {});
+      return;
+    }
+    fetch("/api/admin/experimento/nuevos").then((r) => (r.ok ? r.json() : null)).then((d) => setNuevos(d?.nuevos || 0)).catch(() => {});
+  }, [pathname]);
 
   const NavContent = () => (
     <nav style={{ display: "flex", flexDirection: "column", gap: 2, padding: "8px" }}>
@@ -53,6 +64,9 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
           }}>
             <span style={{ color: active ? GOLD : "#999", display: "flex" }}>{n.icon}</span>
             <span>{n.label}</span>
+            {n.href === "/admin/experimento" && nuevos > 0 && (
+              <span title={`${nuevos} ${nuevos === 1 ? "registro nuevo" : "registros nuevos"} con prueba gratis`} style={{ marginLeft: "auto", background: "#16A34A", color: "#fff", borderRadius: 999, padding: "2px 8px", fontSize: "0.7rem", fontWeight: 800, lineHeight: 1.4, whiteSpace: "nowrap" }}>{nuevos} {nuevos === 1 ? "nuevo" : "nuevos"}</span>
+            )}
           </Link>
         );
       })}
