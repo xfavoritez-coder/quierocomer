@@ -15,7 +15,7 @@ import { guardarVista } from "@/components/v2/vistaSucursal";
 import { Box, Btn, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import CargaQC from "@/components/v2/CargaQC";
 
-type Fila = { id: string; nombre: string; estado: string; vence: string | null; mensual: number; plan: string[]; itemIds: string[]; automatico: boolean; laPago: boolean; precioEspecial?: boolean; alDia?: boolean; marca?: string; logo?: string | null };
+type Fila = { id: string; nombre: string; estado: string; vence: string | null; mensual: number; plan: string[]; itemIds: string[]; automatico: boolean; laPago: boolean; precioEspecial?: boolean; alDia?: boolean; posDe?: string | null; marca?: string; logo?: string | null };
 /** Cambio de plan de una sucursal que está en el carrito (aún no aplicado). */
 type Cambio = { itemIds: string[]; mensual: number; nombres: string[]; mas: string[]; menos: string[] };
 const fecha = (s: string | null) => (s ? new Date(s).toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "—");
@@ -54,7 +54,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
       const fs = d.sucursales as Fila[];
       guardado = Object.fromEntries(Object.entries(guardado).filter(([id]) => fs.some((f) => f.id === id)));
       setFilas(fs); setCambiosS(guardado); setFuera(typeof d.fuera === "number" ? d.fuera : 0);
-      setSel(Object.fromEntries(fs.map((f) => [f.id, pagable(f, guardado[f.id]) && (f.laPago || !!guardado[f.id])])));
+      setSel(Object.fromEntries(fs.map((f) => [f.id, pagable(f, guardado[f.id]) && (!!guardado[f.id] || (f.laPago && !yaPagada(f)))])));
     }).catch(() => setErr(true));
   }, [idsKey, CLAVE]);
   useEffect(() => { cargar(); }, [cargar]);
@@ -159,12 +159,12 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
               <div key={f.id} className={`st-row${on ? "" : " off"}`}>
                 <button type="button" className={`st-ck${on ? " on" : ""}`} disabled={!ok} onClick={() => marcar(f)} aria-label={`${on ? "No pagar" : "Pagar"} ${f.nombre}`} aria-pressed={on}>{on && <Check />}</button>
                 <Logo f={f} />
-                <span className="st-nm"><b>{f.nombre}{estado(f)}</b><small>{resumenPlan(c ? c.nombres : f.plan)}</small></span>
+                <span className="st-nm"><b>{f.nombre}{estado(f)}</b><small>{resumenPlan(c ? c.nombres : f.plan)}</small>{f.posDe && <small className="st-pc">Usa el punto de venta de {f.posDe}</small>}</span>
                 <span className="st-mo">{/* Netos (+ IVA), igual que Mi suscripción de una sucursal; el IVA se suma en el modal de pago. */}
                   {f.estado === "EXEMPT" ? "Sin costo" : on && pct > 0 && !f.precioEspecial && monto(f) > 0 ? <>{fmt(neto(conDcto(f)))}<s>{fmt(neto(monto(f)))}</s><small>/mes + IVA −{pct}%</small></> : c ? <>{fmt(neto(c.mensual))}{c.mensual !== f.mensual && f.mensual > 0 && <s>{fmt(neto(f.mensual))}</s>}<small>/mes + IVA</small></> : f.mensual > 0 ? <>{fmt(neto(f.mensual))}<small>/mes + IVA</small></> : "—"}</span>
-                {c && <span className="st-cb"><ShoppingCart />{[...c.mas.map((x) => `+ ${x}`), ...c.menos.map((x) => `− ${x}`)].join(" · ") || "Plan cambiado"}<button type="button" className="st-lnk" onClick={() => { const n = { ...cambios }; delete n[f.id]; setCambios(n); setSel({ ...sel, [f.id]: pagable(f) && f.laPago }); }}>Quitar del carrito</button></span>}
+                {c && <span className="st-cb"><ShoppingCart />{[...c.mas.map((x) => `+ ${x}`), ...c.menos.map((x) => `− ${x}`)].join(" · ") || "Plan cambiado"}<button type="button" className="st-lnk" onClick={() => { const n = { ...cambios }; delete n[f.id]; setCambios(n); setSel({ ...sel, [f.id]: pagable(f) && f.laPago && !yaPagada(f) }); }}>Quitar del carrito</button></span>}
                 <span className="st-ft">
-                  {f.automatico && !c ? "✓ Pago automático activado. " : !ok ? "" : !on ? "No la incluyes en tu pago (por ejemplo, si la paga un socio). " : ""}
+                  {f.automatico && !c ? "✓ Pago automático activado. " : !ok ? "" : !on ? (yaPagada(f) ? `Ya está pagada hasta el ${fecha(f.vence)}. Márcala solo si quieres adelantar el próximo mes. ` : "No la incluyes en tu pago (por ejemplo, si la paga un socio). ") : ""}
                   {f.estado !== "EXEMPT" && <button type="button" className="st-ed" onClick={() => setEditar(f.id)}>{f.itemIds.length || c ? "Editar plan y módulos" : "Elegir su plan"}</button>}
                   <button type="button" className="st-lnk st-ir" onClick={() => verPlan(f.id)}>Ir a la sucursal</button>
                 </span>
@@ -230,6 +230,12 @@ function Logo({ f, tenue }: { f: Fila; tenue?: boolean }) {
  * Se puede pagar en grupo si tiene monto, no está exenta y no se cobra sola (evita cobrar dos veces).
  * Con un cambio de plan en el carrito sí se puede (se paga el mes con el plan nuevo).
  */
+/**
+ * Ya pagada: plan activo al que le quedan más de 7 días. No se marca sola en el pago conjunto
+ * (dueño, dic 2026: «si Horus ya pagó, no sumarlo»); se puede marcar a mano para adelantar el mes.
+ * Igual cuenta para el descuento multisucursal (alDia).
+ */
+function yaPagada(f: Fila) { return f.estado === "ACTIVE" && !!f.vence && +new Date(f.vence) > Date.now() + 7 * 864e5; }
 function pagable(f: Fila, c?: Cambio) { return f.estado !== "EXEMPT" && (c ? c.mensual > 0 : f.mensual > 0 && !f.automatico); }
 /** Monto neto (sin IVA) de un monto con IVA. */
 const neto = (conIva: number) => Math.round(conIva / 1.19);
@@ -442,7 +448,7 @@ function Estilos() {
     .st-hx-tc .on i{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#57534E;color:#fff;font-style:normal;font-size:10px;font-weight:700;letter-spacing:.03em;padding:2px 8px;border-radius:99px;white-space:nowrap}
     @media(max-width:640px){.st-hx{padding:20px 16px 16px}.st-hx-tot b{font-size:34px}.st-hx-r{width:100%;align-items:stretch}.st-hx-r .st-seg{justify-content:center}.st-hx-r .st-hx-bd{align-self:flex-start}.st-hx-tc{grid-template-columns:repeat(2,1fr);row-gap:14px}.st-hx-tc b{font-size:18px}.st-hx-trh{font-size:12.5px}}.st-row:first-child{border-top:0}
     .st-ck,.q .st-ck{flex:none;box-sizing:border-box;width:22px;height:22px;border-radius:7px;border:2px solid #A8A29E!important;background:#fff!important;box-shadow:none!important;display:grid;place-items:center;padding:0;cursor:pointer;color:#fff;transition:border-color .12s,background .12s}.st-ck:hover:not(:disabled){border-color:#FEAC01!important}.st-ck.on,.q .st-ck.on{background:#FEAC01!important;border-color:#FEAC01!important}.st-ck svg{width:14px;height:14px;stroke-width:3}.st-ck:disabled,.q .st-ck:disabled{cursor:default;background:#F5F4F1!important;border-color:#D6D3CD!important}
-    .st-nm b{display:block;font-size:14.5px}.st-nm small{display:block;color:var(--ink3);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .st-nm b{display:block;font-size:14.5px}.st-nm small{display:block;color:var(--ink3);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.st-nm small.st-pc{color:#B45309;font-weight:600}
     .st-mo{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:96px}.st-mo small{display:block;font-weight:500;color:var(--ink3);font-size:12px}
     .st-row.off .st-nm,.st-row.off .st-mo,.st-row.off .st-lg{opacity:.55}
     .st-ft{grid-column:3/-1;font-size:12.5px;color:var(--ink3)}

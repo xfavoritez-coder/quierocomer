@@ -64,8 +64,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   // ?lite=1 (tarjeta «Qué tiene activo» de /admin): solo lo que prende o apaga y el cobro especial. Sin los conteos
   // de visitas y eventos, que en locales grandes hacían lenta la pestaña «Plan y cobro».
   if (req.nextUrl.searchParams.get("lite") === "1") {
-    const r = await prisma.restaurant.findUnique({ where: { id }, select: { id: true, plan: true, posEnabled: true, ecommerceEnabled: true, appEnabled: true, orderingNavHidden: true, isDemo: true, billingExempt: true, billingCustomPrice: true } });
-    return r ? NextResponse.json(r) : NextResponse.json({ error: "No encontrado" }, { status: 404 });
+    const r = await prisma.restaurant.findUnique({ where: { id }, select: { id: true, plan: true, posEnabled: true, ecommerceEnabled: true, appEnabled: true, orderingNavHidden: true, isDemo: true, billingExempt: true, billingCustomPrice: true, ownerId: true, ecommerceStoreConfig: true } });
+    if (!r) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+    // POS compartido (dic 2026): si sus pedidos se preparan en el POS de otro local del mismo dueño
+    // (Sucursales › «Se prepara en»), no necesita POS propio. Solo para mostrarlo en «Qué tiene activo».
+    const { ownerId, ecommerceStoreConfig, ...rest } = r;
+    const fid = (ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId;
+    const otro = fid && fid !== id ? await prisma.restaurant.findFirst({ where: { id: fid, ownerId: ownerId ?? undefined }, select: { name: true, ecommerceStoreConfig: true } }).catch(() => null) : null;
+    const suc = (otro?.ecommerceStoreConfig as { branchName?: string | null } | null)?.branchName;
+    return NextResponse.json({ ...rest, posDe: otro ? (suc ? `${otro.name} · ${suc}` : otro.name) : null });
   }
 
   const restaurant = await prisma.restaurant.findUnique({

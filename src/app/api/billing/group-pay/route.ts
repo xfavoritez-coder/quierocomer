@@ -66,6 +66,12 @@ export async function GET(req: NextRequest) {
   for (const p of prefs) if (!pref.has(p.restaurantId)) pref.set(p.restaurantId, p.action);
   await getPricing().catch(() => null); // nombres y tramos de /admin/planes
   // Un solo Promise.all para todas las sucursales (en vez de secuencial)
+  // POS compartido (dic 2026): sus pedidos se preparan en el POS de otra sucursal de la lista. Solo se muestra.
+  const posDe = (r: { id: string; ecommerceStoreConfig: unknown }) => {
+    const fid = (r.ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId;
+    const o = fid && fid !== r.id ? rs.find((x) => x.id === fid) : null;
+    return o ? sucursal(o) : null;
+  };
   const filas = await Promise.all(rs.map(async (r) => {
     const tot = await calculateMonthlyTotal(r.id);
     return {
@@ -77,6 +83,7 @@ export async function GET(req: NextRequest) {
       automatico: !!r.flowSubscriptionId || ap.has(r.id),
       precioEspecial: r.billingCustomPrice != null, // precio negociado: no lleva descuento multisucursal
       laPago: pref.get(r.id) !== "grupo_pago_excluir",
+      posDe: posDe(r),
     };
   }));
   // Mismo orden en que llegaron los ids (el del menú).

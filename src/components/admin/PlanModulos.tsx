@@ -12,7 +12,7 @@ import { aplicarPrecios, incluidosDePlanes } from "@/lib/precios/catalogo";
 
 type Item = { id: string; name: string; price: number; categoryId?: string | null; cobro?: string; unico?: number };
 type Sub = { itemId: string; itemType: string; categoryId: string | null; status: string; name?: string; price?: number; priceOverride?: number | null; bonificado?: boolean; bonoHasta?: string | null };
-type Flags = { plan: string; posEnabled: boolean; ecommerceEnabled: boolean; appEnabled: boolean; orderingNavHidden: boolean; isDemo: boolean; billingExempt: boolean; billingCustomPrice: number | null };
+type Flags = { plan: string; posEnabled: boolean; ecommerceEnabled: boolean; appEnabled: boolean; orderingNavHidden: boolean; isDemo: boolean; billingExempt: boolean; billingCustomPrice: number | null; posDe?: string | null };
 
 const CARTA_INTELIGENTE = "f1c00df6-bd21-4938-8a59-1df30d67206c";
 const WHATSAPP = "d812571e-4a3e-416c-8162-2e9c1c66a16a";
@@ -25,7 +25,7 @@ const FLAG_MODULO: Record<string, (on: boolean) => Partial<Flags>> = {
   [WHATSAPP]: (on) => ({ orderingNavHidden: !on }),
 };
 
-export default function PlanModulos({ restaurantId, onCambio }: { restaurantId: string; onCambio?: (f: Partial<Flags>) => void }) {
+export default function PlanModulos({ restaurantId, onCambio, pedidos }: { restaurantId: string; onCambio?: (f: Partial<Flags>) => void; pedidos?: { usados: number; limite: number | null; inicio: string } | null }) {
   const [cat, setCat] = useState<{ plans: Item[]; addons: Item[] } | null>(null);
   const [subs, setSubs] = useState<Sub[]>([]);
   const [fl, setFl] = useState<Flags | null>(null);
@@ -44,7 +44,7 @@ export default function PlanModulos({ restaurantId, onCambio }: { restaurantId: 
       aplicarPrecios(a.catalog); // módulos que trae cada plan, según /admin/planes
       setCat(a.catalog);
       setSubs((a.subscriptions || []).filter((s: Sub) => s.status === "ACTIVE" || s.status === "TRIALING"));
-      setFl({ plan: b.plan, posEnabled: !!b.posEnabled, ecommerceEnabled: !!b.ecommerceEnabled, appEnabled: !!b.appEnabled, orderingNavHidden: !!b.orderingNavHidden, isDemo: !!b.isDemo, billingExempt: !!b.billingExempt, billingCustomPrice: b.billingCustomPrice ?? null });
+      setFl({ plan: b.plan, posEnabled: !!b.posEnabled, ecommerceEnabled: !!b.ecommerceEnabled, appEnabled: !!b.appEnabled, orderingNavHidden: !!b.orderingNavHidden, isDemo: !!b.isDemo, billingExempt: !!b.billingExempt, billingCustomPrice: b.billingCustomPrice ?? null, posDe: b.posDe ?? null });
     } catch { setErr(true); }
   }, [restaurantId]);
   useEffect(() => { cargar(); }, [cargar]);
@@ -149,10 +149,13 @@ export default function PlanModulos({ restaurantId, onCambio }: { restaurantId: 
       <Grupo t="Punto de venta" activo={!!pos}>
         <div className="pm-seg">{[{ id: "", name: "Sin POS", price: 0 }, ...posPlans].map((p) => <button type="button" key={p.id || "no"} className={pos === p.id ? "on" : ""} onClick={() => pos !== p.id && elegirPlan(p.id, tienda)}>{p.name}{p.price ? <small>{clp(p.price)}</small> : null}{bonoDe(p.id) && <i className="pm-gb">Bonificado</i>}</button>)}</div>
         {!fl.billingExempt && lineaPlan(posPlans, pos, "POS")}
+        {/* POS compartido: sus pedidos se preparan en el POS de otro local del dueño (Sucursales › «Se prepara en»). */}
+        {fl.posDe && <p className="pm-pc">{pos ? "Además, sus pedidos online" : "Sin POS propio a propósito: sus pedidos online"} llegan al POS de <b>{fl.posDe}</b>. No hay que activarle POS.</p>}
       </Grupo>
       <Grupo t="Tienda online" activo={!!tienda}>
         <div className="pm-seg">{[{ id: "", name: "Sin tienda", price: 0 }, ...tiendaPlans].map((p) => <button type="button" key={p.id || "no"} className={tienda === p.id ? "on" : ""} onClick={() => tienda !== p.id && elegirPlan(pos, p.id)}>{p.name}{p.price ? <small>{clp(p.price)}</small> : null}{bonoDe(p.id) && <i className="pm-gb">Bonificado</i>}</button>)}</div>
         {!fl.billingExempt && lineaPlan(tiendaPlans, tienda, "Tienda")}
+        {pedidos && <p className="pm-pc pm-ped">Tienda online este ciclo: <b>{pedidos.usados.toLocaleString("es-CL")}{pedidos.limite ? ` de ${pedidos.limite.toLocaleString("es-CL")}` : ""} pedidos</b> · desde el {new Date(pedidos.inicio).toLocaleDateString("es-CL", { day: "numeric", month: "short", timeZone: "America/Santiago" })}</p>}
       </Grupo>
       <Grupo t="Carta QR" activo>
         <div className="pm-seg">
@@ -261,6 +264,7 @@ function Estilos() {
 .pm-h h3{margin:0;font-size:15px;font-weight:700;color:#44403C}
 .pm-ok{font-size:12.5px;font-weight:600;color:#15803D;background:#ECFDF3;border-radius:99px;padding:4px 10px}
 .pm-nota{margin:4px 0 4px;font-size:13px;color:#78716C;line-height:1.45}
+.pm-pc{margin:8px 0 0;padding:8px 11px;border-radius:10px;background:#FFF8E6;border:1px solid #FDE3A7;font-size:13px;color:#57534E;line-height:1.45}.pm-pc b{color:#292524}
 .pm-btn{margin-top:8px;border:1px solid #E7E5E4;background:#fff;border-radius:10px;padding:8px 12px;font:600 13px inherit;cursor:pointer}
 .pm-grp{margin-top:16px}
 .pm-grp>span{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#78716C;margin-bottom:8px}
