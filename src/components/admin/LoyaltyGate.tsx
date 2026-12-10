@@ -51,7 +51,7 @@ export default function LoyaltyGate({ children }: { children: React.ReactNode })
     if (sessionLoading) return;
     if (!selectedRestaurantId) { setHasLoyalty(false); return; }
     const c = CACHE.get(selectedRestaurantId);
-    if (c) { setHasLoyalty(c.has); setBillingExempt(c.exento); return; }
+    if (c) { setFallo(false); setHasLoyalty(c.has); setBillingExempt(c.exento); return; }
     let vivo = true;
     setHasLoyalty(null); setFallo(false);
     pedirEstado(selectedRestaurantId).then((d) => {
