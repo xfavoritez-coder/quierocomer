@@ -587,7 +587,7 @@ function StockStyles() {
     .q-frow{display:flex;gap:8px}.q-frow>input,.q-frow>select{flex:1;min-width:0}
     .q-swwrap .q-sw{padding:12px 0 0}
     .q-presrow{display:flex;align-items:center;gap:8px}.q-presrow span{white-space:nowrap;color:var(--ink2);font-size:13.5px;font-weight:600}.q-presrow input{width:88px;flex:none}.q-presrow select{flex:1;min-width:0}
-    .q-uin{font:inherit;font-size:13px;border:1px solid var(--pline);border-radius:8px;background:#fff;padding:6px 6px;color:var(--ink2)}
+    .q-uin.q-uin{font:inherit;font-size:13px;border:1px solid var(--pline);border-radius:8px;background:#fff;padding:6px 30px 6px 10px;color:var(--ink2);appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a837a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;cursor:pointer}
     .q-danger{margin-top:16px;padding-top:14px;border-top:1px solid #F3F1EC;display:flex;flex-direction:column;gap:6px}
     .q-del2{align-self:flex-start;color:#B42318;font-weight:600;font-size:13px;text-decoration:underline;text-underline-offset:3px}
     .q-del2:disabled{opacity:.6}
