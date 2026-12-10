@@ -967,11 +967,11 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
           {pruebaAqui && (
             // Prueba gratis de 7 días (src/lib/pruebas.ts): franja en el módulo que se está probando y en Inicio.
             <div className="v2-prueba">
-              <span>🎁 Estás probando <b>{pruebaAqui.nombre}</b> gratis · {pruebaAqui.dias === 1 ? "te queda 1 día" : `te quedan ${pruebaAqui.dias} días`}</span>
+              <span><span className="v2-prueba-d">🎁 Estás probando </span><span className="v2-prueba-m">🎁 </span><b>{pruebaAqui.nombre}</b> gratis · {pruebaAqui.dias === 1 ? "queda 1 día" : `quedan ${pruebaAqui.dias} días`}</span>
               {verModulos && <button type="button" onClick={async () => {
                 await fetch("/api/panel/pruebas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: selected?.id, accion: "descuento" }) }).catch(() => null);
                 window.location.href = `${basePath}/suscripcion`;
-              }}>Actívalo con 20% el primer mes <ChevronRight /></button>}
+              }}><span className="v2-prueba-d">Actívalo con 20% el primer mes</span><span className="v2-prueba-m">Activar −20%</span> <ChevronRight /></button>}
             </div>
           )}
           <VistaSucursalProvider value={vista}>
@@ -1152,6 +1152,9 @@ html.v2-arrastrando,html.v2-arrastrando *{cursor:grabbing!important}
 /* Módulos sin activar: mismo color que el resto (dueño, dic 2026); los distingue la etiqueta «Activar». */
 .v2-prueba{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px;padding:10px 12px 10px 16px;border-radius:12px;background:linear-gradient(120deg,#FFF6E0,#FFFBF2);box-shadow:inset 0 0 0 1px #FBE3A6;font-size:13.5px;color:#57534E}
 .v2-prueba b{color:#3F3A36}
+.v2-prueba-m{display:none}
+/* Celular (dueño, dic 2026): texto corto y botón compacto en la misma fila (antes el botón caía solo a la derecha). */
+@media(max-width:640px){.v2-prueba{flex-wrap:nowrap;gap:10px;padding:9px 10px 9px 12px;margin-bottom:12px;font-size:13px}.v2-prueba>span{flex:1;min-width:0;line-height:1.35}.v2-prueba-d{display:none}.v2-prueba-m{display:inline}.v2-prueba button{flex:none;padding:8px 10px;font-size:12.5px;white-space:nowrap}}
 .v2-prueba button{margin-left:auto;display:inline-flex;align-items:center;gap:4px;border-radius:10px;background:#FEAC01;color:#fff;font-weight:600;font-size:13px;padding:8px 12px;border:0;cursor:pointer}.v2-prueba button svg{width:15px;height:15px}
 .v2-sub .v2-it{display:flex;align-items:center}
 .v2-bd.gris{background:#F1EEE8;color:#78716C;font:600 11px/1.5 Inter,system-ui,sans-serif;letter-spacing:.01em;padding:1px 8px;font-variant-numeric:tabular-nums}
