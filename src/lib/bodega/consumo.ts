@@ -11,7 +11,7 @@
 // ═══════════════════════════════════════════════════════════
 import { prisma } from "@/lib/prisma";
 import { leerItems, norm, type ItemVenta } from "@/lib/bodega/descontarVenta";
-import { convertir, crearCalculadora, type PrepCalc } from "@/lib/bodega/recetas";
+import { aUnidadBase, crearCalculadora, type PrepCalc } from "@/lib/bodega/recetas";
 
 const ymdCL = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 
@@ -24,7 +24,7 @@ function montoLinea(ln: Record<string, unknown>, qty: number): number {
   return 0;
 }
 
-export type InsumoInfo = { id: string; nombre: string; unidadBase: string; familia: string | null; stockActual: number; costo: number; sinPrecio: boolean; esPrep: boolean };
+export type InsumoInfo = { id: string; nombre: string; unidadBase: string; familia: string | null; stockActual: number; costo: number; sinPrecio: boolean; esPrep: boolean; contenidoPorUnidad: number | null; unidadContenido: string | null };
 export type ConsumoInsumo = { cantidad: number; porDia: Map<string, number> };
 export type Producto = { key: string; dishId: string | null; nombre: string; restaurantId: string | null; unidades: number; monto: number; conReceta: boolean; costo: number };
 
@@ -52,13 +52,13 @@ export async function cargarContexto(bodegaId: string) {
         modificadores: { select: { optionId: true, cantidad: true, unidad: true, insumoId: true, option: { select: { name: true } } } },
       },
     }),
-    prisma.insumo.findMany({ where: { bodegaId }, select: { id: true, nombre: true, unidadBase: true, familia: true, stockActual: true, activo: true, ultimoPrecio: true, rendimiento: true, precioConRendimiento: true } }),
+    prisma.insumo.findMany({ where: { bodegaId }, select: { id: true, nombre: true, unidadBase: true, familia: true, stockActual: true, activo: true, ultimoPrecio: true, rendimiento: true, precioConRendimiento: true, contenidoPorUnidad: true, unidadContenido: true } }),
     prisma.preparacion.findMany({ where: { bodegaId }, select: { id: true, insumoId: true, rinde: true, lineas: { select: { insumoId: true, cantidad: true, unidad: true, tipo: true } } } }),
   ]);
   const calc = crearCalculadora(insumos as any, preps as PrepCalc[]);
   const insumoInfo = new Map<string, InsumoInfo>(insumos.map((i) => {
     const c = calc.costoUnit(i.id);
-    return [i.id, { id: i.id, nombre: i.nombre, unidadBase: i.unidadBase, familia: i.familia, stockActual: i.stockActual, costo: c.valor, sinPrecio: c.sinPrecio, esPrep: calc.esPreparacion(i.id) }];
+    return [i.id, { id: i.id, nombre: i.nombre, unidadBase: i.unidadBase, familia: i.familia, stockActual: i.stockActual, costo: c.valor, sinPrecio: c.sinPrecio, esPrep: calc.esPreparacion(i.id), contenidoPorUnidad: i.contenidoPorUnidad, unidadContenido: i.unidadContenido }];
   }));
 
   const porId = new Map(dishes.map((d) => [d.id, d]));
@@ -86,7 +86,7 @@ function abrir(ctx: Contexto, insumoId: string, cantidad: number, sumar: (id: st
   for (const l of p.lineas) {
     const ins = ctx.insumoInfo.get(l.insumoId);
     if (!ins) continue;
-    const q = convertir(l.cantidad, l.unidad, ins.unidadBase);
+    const q = aUnidadBase(l.cantidad, l.unidad, ins);
     if (q == null) continue;
     abrir(ctx, l.insumoId, q * f, sumar, prof + 1);
   }
@@ -135,7 +135,7 @@ export async function consumoTeorico(ctx: Contexto, desde: Date, hasta: Date, lo
       const linea = (insumoId: string | null, cantidad: number, unidad: string) => {
         const ins = insumoId ? ctx.insumoInfo.get(insumoId) : undefined;
         if (!ins) return;
-        const q = convertir(cantidad, unidad, ins.unidadBase);
+        const q = aUnidadBase(cantidad, unidad, ins);
         if (q != null) abrir(ctx, ins.id, q, sumar);
       };
       if (r.modo === "tal_cual") {

@@ -58,6 +58,7 @@ export async function GET(req: NextRequest) {
         select: {
           id: true, nombre: true, categoria: true, familia: true, unidadBase: true, activo: true,
           ultimoPrecio: true, rendimiento: true, precioConRendimiento: true, stockActual: true, fotoUrl: true,
+          contenidoPorUnidad: true, unidadContenido: true,
         },
       }),
     ]);

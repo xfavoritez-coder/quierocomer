@@ -8,7 +8,7 @@ import { crearCalculadora, type PrepCalc } from "@/lib/bodega/recetas";
 type Tx = any;
 export const FAMILIA_PREPARACIONES = "Preparaciones";
 
-const INSUMO_CALC = { id: true, nombre: true, unidadBase: true, ultimoPrecio: true, rendimiento: true, precioConRendimiento: true } as const;
+const INSUMO_CALC = { id: true, nombre: true, unidadBase: true, ultimoPrecio: true, rendimiento: true, precioConRendimiento: true, contenidoPorUnidad: true, unidadContenido: true } as const;
 
 async function cargar(tx: Tx, bodegaId: string) {
   const [insumos, preps] = await Promise.all([

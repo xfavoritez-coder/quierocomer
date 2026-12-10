@@ -32,6 +32,7 @@ const INSUMO_SELECT = {
   id: true, nombre: true, categoria: true, unidadBase: true,
   ultimoPrecio: true, rendimiento: true, precioConRendimiento: true, familia: true,
   stockActual: true, fotoUrl: true, esCritico: true, activo: true,
+  contenidoPorUnidad: true, unidadContenido: true,
 } as const;
 
 /** PATCH /api/panel/bodega/insumos/[id] — edita un insumo. */
@@ -59,6 +60,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (body.familia !== undefined) data.familia = typeof body.familia === "string" && body.familia.trim() ? body.familia.trim().slice(0, 80) : null;
   if (body.fotoUrl !== undefined) data.fotoUrl = typeof body.fotoUrl === "string" && body.fotoUrl.trim() ? body.fotoUrl.trim() : null;
   if (body.activo !== undefined) data.activo = body.activo === true || body.activo === "true";
+
+  // Presentación (contenido por unidad): ambos campos juntos. Vacío/0 → limpia.
+  if (body.contenidoPorUnidad !== undefined || body.unidadContenido !== undefined) {
+    const cont = Number(body.contenidoPorUnidad);
+    const uc = typeof body.unidadContenido === "string" ? body.unidadContenido.trim().toUpperCase() : "";
+    if (!(cont > 0) || !uc) { data.contenidoPorUnidad = null; data.unidadContenido = null; }
+    else if (!UNIDADES.includes(uc)) return NextResponse.json({ error: "Unidad de contenido inválida" }, { status: 400 });
+    else { data.contenidoPorUnidad = cont; data.unidadContenido = uc; }
+  }
 
   // Precio / rendimiento (y recalcular precio con rendimiento si cambia alguno).
   const precioNext = body.ultimoPrecio !== undefined ? Number(body.ultimoPrecio) : auth.insumo.ultimoPrecio;

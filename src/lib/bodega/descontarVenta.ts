@@ -32,7 +32,7 @@ import crypto from "crypto";
 import { after } from "next/server";
 import { prisma, runInTx } from "@/lib/prisma";
 import { aplicarEfecto } from "@/lib/bodega/movimientos";
-import { convertir } from "@/lib/bodega/recetas";
+import { aUnidadBase } from "@/lib/bodega/recetas";
 import { bodegasConDescuento } from "@/lib/bodega/descuentoConfig";
 
 type Tx = any;
@@ -113,10 +113,10 @@ function huellaDe(items: ItemVenta[], activo: boolean, conEnvases: boolean): str
 
 // ── Cálculo del consumo deseado ─────────────────────────────────────────────────
 
-type InsumoMin = { id: string; bodegaId: string; unidadBase: string; nombre: string };
+type InsumoMin = { id: string; bodegaId: string; unidadBase: string; nombre: string; contenidoPorUnidad: number | null; unidadContenido: string | null };
 type Consumo = Map<string, { cantidad: number; insumo: InsumoMin }>;
 
-const INSUMO_MIN = { id: true, bodegaId: true, unidadBase: true, nombre: true } as const;
+const INSUMO_MIN = { id: true, bodegaId: true, unidadBase: true, nombre: true, contenidoPorUnidad: true, unidadContenido: true } as const;
 
 async function calcularConsumo(
   tx: Tx,
@@ -172,7 +172,7 @@ async function calcularConsumo(
   const recetaDe = new Map(recetas.map((r) => [r.dishId as string, r]));
 
   const sumar = (insumo: InsumoMin, cantidad: number, unidad: string) => {
-    const q = convertir(cantidad, unidad, insumo.unidadBase);
+    const q = aUnidadBase(cantidad, unidad, insumo);
     if (q == null) {
       console.warn("[bodega/descontarVenta] unidad incompatible", insumo.id, unidad, "→", insumo.unidadBase);
       return;
