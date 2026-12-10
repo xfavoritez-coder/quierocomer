@@ -13,6 +13,8 @@ interface Props {
   onClose: () => void;
   // Tema base: la foto se scrollea junto con la descripción y sin degradado.
   scrollImage?: boolean;
+  /** La imagen baja junto con el detalle (sin cambiar su tamaño ni el degradado). Tema Impact (dueño, dic 2026). */
+  scrollJunto?: boolean;
   // Modo marca: aún no se eligió sucursal. En vez de agregar, se intercepta el
   // botón para que el cliente elija primero dónde pedir (dirección / retiro).
   intercept?: boolean;
@@ -32,7 +34,7 @@ function parseIncludes(text: string | null): { title: string; detail: string }[]
   }).filter((x) => x.title).slice(0, 40);
 }
 
-export default function ProductModal({ product, primaryColor, onClose, scrollImage, intercept, onIntercept }: Props) {
+export default function ProductModal({ product, primaryColor, onClose, scrollImage, scrollJunto, intercept, onIntercept }: Props) {
   const [qty, setQty] = useState(1);
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
   const [errorGroupId, setErrorGroupId] = useState<string | null>(null);
@@ -295,7 +297,7 @@ export default function ProductModal({ product, primaryColor, onClose, scrollIma
           <X className="w-5 h-5 text-gray-700" />
         </button>
 
-        {scrollImage ? (
+        {scrollImage || scrollJunto ? (
           // Tema base: imagen + detalle scrollean juntos; solo el footer queda fijo.
           <div ref={scrollerRef} className="flex-1 overflow-y-auto overscroll-contain flex flex-col">
             {imageBlock}
