@@ -136,7 +136,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
                 {/* Netos (dueño, dic 2026): el IVA se suma solo en el modal de pago. */}
                 <div className="st-hx-tot">{ahorro > 0 && <s>{fmt(neto(subtotal))}</s>}<b>{fmt(neto(total))}</b><small className="st-hx-iva">+ IVA</small></div>
                 <Btn kind="pri" className="st-btn st-hx-btn" onClick={() => setConfirmar(true)}>Pagar {elegidas.length === 1 ? "1 sucursal" : `${elegidas.length} sucursales`} →</Btn>
-                <small className="st-seg"><Lock />Neto · el IVA se suma al pagar · Webpay</small>
+                <small className="st-seg"><Lock />Pago seguro con Webpay</small>
               </div>}
             </div>
             {varias && <div className="st-hx-tr" aria-label="Descuento multisucursal">
