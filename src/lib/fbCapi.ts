@@ -128,3 +128,31 @@ export async function capiCartaReady(opts: {
     contentName: "Carta QR Lista",
   });
 }
+
+/** Prueba 7 días desde el formulario de quierocomer.com (dueño, dic 2026): mismo par de eventos que dispara el
+ *  navegador al guardar los datos (CompleteRegistration + Purchase), con el mismo event_id para que Meta los
+ *  junte y no los cuente dos veces. Llega aunque el navegador bloquee el píxel. */
+export async function capiPruebaLanding(opts: {
+  eventId: string;
+  email: string;
+  phone?: string | null;
+  sourceUrl?: string | null;
+  cookieHeader?: string | null;
+  clientIp?: string | null;
+  userAgent?: string | null;
+}) {
+  const tel = (opts.phone || "").replace(/\D/g, "");
+  const base = {
+    email: opts.email,
+    phone: tel ? (tel.length === 9 ? "56" + tel : tel) : undefined,
+    sourceUrl: opts.sourceUrl && /^https?:\/\//.test(opts.sourceUrl) ? opts.sourceUrl : "https://quierocomer.com/",
+    value: 49900,
+    cookieHeader: opts.cookieHeader,
+    clientIp: opts.clientIp,
+    userAgent: opts.userAgent,
+  };
+  await Promise.all([
+    sendCapiEvent({ ...base, eventName: "CompleteRegistration", eventId: `${opts.eventId}_reg`, contentName: "Prueba 7 días (landing)" }),
+    sendCapiEvent({ ...base, eventName: "Purchase", eventId: `${opts.eventId}_pur`, contentName: "Plan PREMIUM" }),
+  ]);
+}

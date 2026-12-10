@@ -1,4 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
+import { capiPruebaLanding } from "@/lib/fbCapi";
+import { revisarAvisosDueno } from "@/lib/avisosDueno";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { sendAdminEmail } from "@/lib/email/sendAdminEmail";
@@ -198,7 +200,7 @@ export async function POST(req: NextRequest) {
     revalidatePath(`/${slug}`);
 
     // Crear Lead (sin activar hasta confirmar email)
-    await prisma.lead.create({
+    const lead = await prisma.lead.create({
       data: {
         localName: localName.trim(),
         ownerName: ownerName.trim(),
@@ -231,7 +233,13 @@ export async function POST(req: NextRequest) {
         html: correoCredencialesHtml({ ownerName, localName, email: email.trim().toLowerCase(), clave: generatedPassword, entrarUrl: buildAutoLoginUrl(base, owner.id), base }),
         purpose: "email_confirmation",
       }).then(() => true).catch((err: unknown) => { console.error("[registrar] correo de la landing:", err); return false; });
-      return NextResponse.json({ ok: true, slug: restaurant.slug, email: email.trim().toLowerCase(), ownerName, localName, enviado });
+      // Meta (Conversions API): «registro completado» desde el servidor, después de responder (no demora el formulario).
+      const evento = `landing_${lead.id}`;
+      const cookieHeader = req.headers.get("cookie"), userAgent = req.headers.get("user-agent"), sourceUrl = req.headers.get("referer");
+      // Correo al dueño de QuieroComer al tiro (el cron de cada 10 min lo salta: cada aviso tiene su candado).
+      after(() => revisarAvisosDueno().catch((e) => console.error("[registrar] aviso al dueño:", e)));
+      after(() => capiPruebaLanding({ eventId: evento, email: email.trim().toLowerCase(), phone: whatsapp, sourceUrl, cookieHeader, clientIp: ip, userAgent }));
+      return NextResponse.json({ ok: true, slug: restaurant.slug, email: email.trim().toLowerCase(), ownerName, localName, enviado, evento });
     }
 
     // Enviar email de confirmación (sin credenciales — las credenciales van después de confirmar)

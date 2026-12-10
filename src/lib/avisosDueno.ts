@@ -55,7 +55,7 @@ export function correoAviso(a: Aviso): string {
       <tr><td style="padding:9px 0;border-top:1px solid #F0EEE9;font-size:13px;color:#A8A29E">Cuándo</td>
       <td style="padding:9px 0;border-top:1px solid #F0EEE9;font-size:14px;color:#57534E">${esc(hora(a.at))}</td></tr>
     </table>
-    <a href="${a.href}" style="display:inline-block;margin-top:22px;padding:11px 18px;border-radius:10px;background:#FEAC01;color:#57534E;font-size:14px;font-weight:700;text-decoration:none">Ver en el superadmin</a>
+    <a href="${a.href}" style="display:inline-block;margin-top:22px;padding:11px 18px;border-radius:10px;background:#FEAC01;color:#fff;font-size:14px;font-weight:700;text-decoration:none">Ver en el superadmin</a>
   </td></tr>
   <tr><td style="padding:14px 4px 0;font-size:11px;color:#A8A29E">Aviso automático de QuieroComer.</td></tr>
 </table></td></tr></table></body></html>`;
@@ -132,7 +132,8 @@ export async function avisosEntre(desde: Date, hasta: Date): Promise<Aviso[]> {
       ["Llegó por", l.captureSource === "landing" ? "Prueba 7 días · quierocomer.com" : "Registro web"]];
     const href = `${BASE}/admin/leads`;
     if (l.createdAt > desde && l.createdAt <= hasta) {
-      out.push({ id: `registro-${l.id}`, tipo: "registro", at: l.createdAt, local: l.localName, titulo: "Se registró desde la web", filas: fila, href });
+      out.push({ id: `registro-${l.id}`, tipo: "registro", at: l.createdAt, local: l.localName,
+        titulo: l.captureSource === "landing" ? "Dejó sus datos en quierocomer.com y empezó su prueba gratis de 7 días" : "Se registró desde la web", filas: fila, href });
     }
     if (l.captureSource === "landing" && l.activated && l.activatedAt && l.activatedAt > desde && l.activatedAt <= hasta) {
       out.push({ id: `pruebaweb-${l.id}`, tipo: "prueba", at: l.activatedAt, local: l.localName, titulo: "Confirmó su correo y empezó la prueba gratis de 7 días", filas: fila, href });
@@ -154,7 +155,7 @@ export async function revisarAvisosDueno(): Promise<{ enviados: number; revisado
     try { await prisma.platformSetting.create({ data: { key: `avisodueno:${a.id}`.slice(0, 190), value: a.at.toISOString() } }); }
     catch { continue; } // ya se avisó
     try {
-      const asunto = a.tipo === "pago" ? `💰 ${a.local} pagó ${pesos(a.monto || 0)}` : a.tipo === "prueba" ? `🧪 ${a.local} activó una prueba gratis` : `✨ Nuevo registro: ${a.local}`;
+      const asunto = a.tipo === "pago" ? `💰 ${a.local} pagó ${pesos(a.monto || 0)}` : a.tipo === "prueba" ? `🧪 ${a.local} activó una prueba gratis` : a.titulo.includes("quierocomer.com") ? `✨ Nueva prueba gratis desde la web: ${a.local}` : `✨ Nuevo registro: ${a.local}`;
       await sendAdminEmail({ to: PARA, subject: asunto, html: correoAviso(a), purpose: `aviso_dueno_${a.tipo}` });
       enviados++;
     } catch (e) { console.error("[avisosDueno]", a.id, e); }
