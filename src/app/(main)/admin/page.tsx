@@ -373,13 +373,11 @@ function BillingSection({ data }: { data: BillingData }) {
             const dl = r.daysLeft;
             const urg = dl !== null && dl <= 5;
             const fin = r.currentPeriodEnd || r.trialEndsAt;
-            const items = r.items?.length ? r.items : [r.plan];
             return (
               <div key={r.id} className="fx-r">
                 <div className="fx-n">
                   <LogoFx src={r.logo} nombre={r.name} />
                   <div><b title={r.name}>{r.name}{r.sucursal && <small> · {r.sucursal}</small>}</b>
-                    <div className="fx-mods" title={items.join(", ")}><b>{items.length} {items.length === 1 ? "módulo" : "módulos"}</b> · {items.join(", ")}</div>
                   </div>
                 </div>
                 <div className="fx-st">
