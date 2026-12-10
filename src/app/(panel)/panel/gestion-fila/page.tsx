@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { ListOrdered, Plus, Bell, Check, X, Copy, RefreshCw, QrCode } from "lucide-react";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -196,7 +197,7 @@ export default function GestionFilaPage() {
       {/* Fila activa */}
       <p style={{ fontFamily: F, fontSize: "0.72rem", fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: ".06em", margin: "0 2px 8px" }}>En fila ({active.length})</p>
       {loading ? (
-        <p style={{ fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text3)", padding: 20, textAlign: "center" }}>Cargando…</p>
+        <CargaQC enLinea />
       ) : active.length === 0 ? (
         <p style={{ fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text3)", padding: 24, textAlign: "center", background: "var(--adm-card)", border: "1px dashed var(--adm-card-border)", borderRadius: 12 }}>Nadie en la fila por ahora.</p>
       ) : (

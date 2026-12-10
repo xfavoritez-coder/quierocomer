@@ -7,6 +7,7 @@ import { clp } from "@/lib/bodega/labels";
 import { F, FB, ACCENT, TIPO_DOC, ESTADO_PAGO, type Compra } from "./_shared";
 import { pickUi } from "@/components/v2/pick";
 import ComprasV2 from "@/components/v2/inventario/Compras";
+import CargaQC from "@/components/v2/CargaQC";
 
 function ComprasPage() {
   const session = useSessionContext();
@@ -52,7 +53,7 @@ function ComprasPage() {
       </div>
 
       {loading ? (
-        <div style={{ padding: 50, textAlign: "center", fontFamily: FB, color: "var(--adm-text3)" }}>Cargando compras…</div>
+        <CargaQC enLinea texto="Cargando compras…" />
       ) : compras.length === 0 ? (
         <div style={{ maxWidth: 420, margin: "40px auto", textAlign: "center" }}>
           <div style={{ width: 60, height: 60, borderRadius: 16, background: "var(--adm-hover)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}><Receipt size={28} color="var(--adm-text3)" /></div>

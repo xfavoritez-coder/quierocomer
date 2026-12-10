@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const GOLD = "#F4A623";
@@ -148,7 +149,7 @@ export default function HappyHoursTab({ restaurantId, categories, dishes = [] }:
     setFDays(prev => prev.includes(d) ? prev.filter(x => x !== d) : [...prev, d].sort());
   };
 
-  if (loading) return <p style={{ fontFamily: F, color: "var(--adm-text3)", padding: 20 }}>Cargando...</p>;
+  if (loading) return <CargaQC enLinea />;
 
   return (
     <div>

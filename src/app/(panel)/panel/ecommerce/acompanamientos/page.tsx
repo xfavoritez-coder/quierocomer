@@ -5,6 +5,7 @@ import { ArrowLeft, Plus, Trash2, Save, UtensilsCrossed, Lock, AlertTriangle, Ch
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { parseAccompConfig, emptyAccompConfig, type AccompConfig } from "@/lib/ecommerce/accompaniments";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -121,7 +122,7 @@ export default function AccompanimentsPage() {
       </div>
 
       {loading ? (
-        <p style={{ fontFamily: FB, color: "var(--adm-text3)", marginTop: 24 }}>Cargando…</p>
+        <CargaQC enLinea />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 20 }}>
           {/* ── Alerta: productos sin acompañamiento asignado ── */}

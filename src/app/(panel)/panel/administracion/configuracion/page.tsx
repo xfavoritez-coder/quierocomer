@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { Plus, X, ChevronDown, User, Zap, Trash2, Edit2 } from "lucide-react";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display, system-ui)";
 const FB = "var(--font-body, system-ui)";
@@ -566,7 +567,7 @@ function AgentsSection({ restaurantId }: { restaurantId: string }) {
 
       <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, overflow: "hidden", marginBottom: 12 }}>
         {loading ? (
-          <p style={{ fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text3)", padding: "16px", margin: 0 }}>Cargando...</p>
+          <CargaQC enLinea />
         ) : agents.length === 0 ? (
           <p style={{ fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text3)", padding: "16px", margin: 0 }}>Sin agentes configurados.</p>
         ) : agents.map((a, i) => (
@@ -665,7 +666,7 @@ function RulesSection({ restaurantId, categories }: { restaurantId: string; cate
 
       <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 12, overflow: "hidden" }}>
         {loading ? (
-          <p style={{ fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text3)", padding: "16px", margin: 0 }}>Cargando...</p>
+          <CargaQC enLinea />
         ) : rules.length === 0 ? (
           <p style={{ fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text3)", padding: "16px", margin: 0 }}>
             Sin reglas aún. Se crean automáticamente cuando categorizas movimientos bancarios.
@@ -880,9 +881,7 @@ export default function ConfiguracionFinanciera() {
 
       {/* Contenido */}
       {loading ? (
-        <div style={{ fontFamily: FB, color: "var(--adm-text3)", padding: "32px 0", textAlign: "center" }}>
-          Cargando categorías...
-        </div>
+        <CargaQC enLinea texto="Cargando categorías…" />
       ) : error ? (
         <div style={{ fontFamily: FB, color: "#ef4444", padding: "16px 0" }}>{error}</div>
       ) : categories.length === 0 ? (

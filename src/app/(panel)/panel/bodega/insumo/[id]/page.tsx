@@ -5,6 +5,7 @@ import { ArrowLeft, Receipt, TrendingUp, ArrowLeftRight, ArrowDownToLine, ArrowU
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { clp, fmtStock, UNIDAD_LABEL } from "@/lib/bodega/labels";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -94,7 +95,7 @@ export default function InsumoFichaPage({ params }: { params: Promise<{ id: stri
       </div>
 
       {loading ? (
-        <div style={{ padding: 40, textAlign: "center", fontFamily: FB, color: "var(--adm-text3)" }}>Cargando…</div>
+        <CargaQC enLinea />
       ) : (
         <>
           {/* Gráfico de precio */}

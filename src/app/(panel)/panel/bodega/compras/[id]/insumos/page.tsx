@@ -7,6 +7,7 @@ import { clp } from "@/lib/bodega/labels";
 import { F, FB, ACCENT, btnPrimary, LineasEditor, type Compra } from "../../_shared";
 import { pickUi } from "@/components/v2/pick";
 import CompraDetalleV2 from "@/components/v2/inventario/CompraDetalle";
+import CargaQC from "@/components/v2/CargaQC";
 
 function InsumosCompraPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -37,7 +38,7 @@ function InsumosCompraPage({ params }: { params: Promise<{ id: string }> }) {
       </div>
 
       {loading ? (
-        <div style={{ padding: 50, textAlign: "center", fontFamily: FB, color: "var(--adm-text3)" }}>Cargando…</div>
+        <CargaQC enLinea />
       ) : restaurantId ? (
         <>
           <LineasEditor restaurantId={restaurantId} compraId={id} totalDoc={compra?.totalDeclarado ?? null} />

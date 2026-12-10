@@ -7,6 +7,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { fmtStock, UNIDAD_LABEL } from "@/lib/bodega/labels";
 import { pickUi } from "@/components/v2/pick";
 import PorComprarV2 from "@/components/v2/inventario/PorComprar";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -81,7 +82,7 @@ function PorComprarPage() {
       )}
 
       {loading ? (
-        <div style={{ padding: 40, textAlign: "center", fontFamily: FB, color: "var(--adm-text3)" }}>Cargando…</div>
+        <CargaQC enLinea />
       ) : (
         <>
           {/* Lista Por comprar (por proveedor) */}

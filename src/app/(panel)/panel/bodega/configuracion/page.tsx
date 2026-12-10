@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { pickUi } from "@/components/v2/pick";
 import ConfiguracionV2 from "@/components/v2/inventario/Configuracion";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -52,7 +53,7 @@ function BodegaConfigPage() {
       </div>
 
       {loading ? (
-        <div style={{ padding: 40, textAlign: "center", fontFamily: FB, color: "var(--adm-text3)" }}>Cargando…</div>
+        <CargaQC enLinea />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <ToggleRow

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { ArrowLeft, Wallet, Building2, Copy, Check } from "lucide-react";
 import Link from "next/link";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -141,7 +142,7 @@ export default function SaldoDelivery() {
       <div style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 16, padding: 20 }}>
         <h2 style={{ fontFamily: F, fontSize: "1.05rem", fontWeight: 800, color: "var(--adm-text)", margin: "0 0 14px" }}>Movimientos</h2>
         {loading ? (
-          <p style={{ fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text3)" }}>Cargando…</p>
+          <CargaQC enLinea />
         ) : txns.length === 0 ? (
           <p style={{ fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text3)" }}>Aún no hay movimientos.</p>
         ) : (

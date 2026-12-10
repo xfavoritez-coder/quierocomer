@@ -6,6 +6,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { F, FB, ACCENT, CompraHeaderForm, type Compra } from "../_shared";
 import { pickUi } from "@/components/v2/pick";
 import CompraDetalleV2 from "@/components/v2/inventario/CompraDetalle";
+import CargaQC from "@/components/v2/CargaQC";
 
 function EditarCompraPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -35,7 +36,7 @@ function EditarCompraPage({ params }: { params: Promise<{ id: string }> }) {
       </div>
 
       {loading ? (
-        <div style={{ padding: 50, textAlign: "center", fontFamily: FB, color: "var(--adm-text3)" }}>Cargando…</div>
+        <CargaQC enLinea />
       ) : notFound || !compra ? (
         <div style={{ padding: 40, textAlign: "center", fontFamily: FB, color: "var(--adm-text2)" }}>No se encontró la factura.</div>
       ) : restaurantId ? (

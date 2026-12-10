@@ -7,6 +7,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { defaultDeliveryConfig, type DeliveryZone, type DeliveryConfig } from "@/lib/ecommerce/delivery";
 import DeliveryPolygonEditor from "@/components/ecommerce/DeliveryPolygonEditor";
 import DeliveryPolygonEditorMulti, { type BranchDelivery } from "@/components/ecommerce/DeliveryPolygonEditorMulti";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -177,7 +178,7 @@ export default function EcommerceDeliveryPage() {
       )}
 
       {loading ? (
-        <p style={{ fontFamily: FB, color: "var(--adm-text3)", marginTop: 24 }}>Cargando…</p>
+        <CargaQC enLinea />
       ) : (
         <>
           {/* Selector de modo */}

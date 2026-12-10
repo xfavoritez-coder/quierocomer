@@ -15,6 +15,7 @@ import type { StorefrontData, StoreProduct, StoreOptionGroup } from "@/lib/ecomm
 import type { AccompConfig } from "@/lib/ecommerce/accompaniments";
 import { usePosFeatures } from "@/app/pos/lib/usePosFeatures";
 import { juntarOpciones } from "@/lib/modificadores/texto";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -89,7 +90,7 @@ export function TomarPedidos({ restaurantId, backHref = "/panel/centro-pedidos",
   return (
     <>
       {!modalMode && <CollapseSidebar />}
-      {loading ? <Center><Loader2 size={22} className="animate-spin" /> Cargando catálogo…</Center>
+      {loading ? <CargaQC enLinea texto="Cargando catálogo…" />
         : err || !data ? <Center>{err || "No disponible"}</Center>
         : <POS data={data} restaurantId={restaurantId!} posAvailable={posAvailable && !disableToteat} disableToteat={disableToteat} mapsKey={mapsKey} backHref={modalMode ? "" : backHref} backLabel={modalMode ? "" : backLabel} tableLabel={tableLabel} existingOrderId={existingOrderId} onDone={onDone} garzones={garzones} garzonesLoaded={garzonesLoaded} defaultGarzon={defaultGarzon} modalMode={modalMode} />}
     </>

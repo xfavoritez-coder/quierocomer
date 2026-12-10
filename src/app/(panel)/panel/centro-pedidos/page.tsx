@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { supabase } from "@/lib/supabase";
 import { isOrderSoundEnabled, classifyOrderType, getDisabledOrderTypes } from "@/app/pos/lib/orderSound";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -375,7 +376,7 @@ export default function CentroPedidosPage({
       })()}
 
       {loading ? (
-        <p style={{ fontFamily: FB, color: "var(--adm-text3)", padding: 30, textAlign: "center" }}>Cargando pedidos…</p>
+        <CargaQC enLinea texto="Cargando pedidos…" />
       ) : view === "historial" ? (
         orders.length === 0 ? (
           <div style={{ padding: 40, textAlign: "center" }}>

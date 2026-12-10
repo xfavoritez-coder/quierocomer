@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import LoyaltyNav from "../LoyaltyNav";
 import { TrendingUp, Users, Star, Gift, Award, BarChart2 } from "lucide-react";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -124,7 +125,7 @@ export default function LoyaltyReportesPage() {
       </div>
 
       {loading && (
-        <div style={{ textAlign: "center", padding: "60px 0", color: "var(--adm-text3)", fontFamily: FB, fontSize: "0.85rem" }}>Cargando…</div>
+        <CargaQC enLinea />
       )}
 
       {error && (

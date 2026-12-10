@@ -4,6 +4,7 @@ import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { toast } from "sonner";
 import { pickUi } from "@/components/v2/pick";
 import MiSuscripcionV2 from "@/components/v2/suscripcion/MiSuscripcion";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 const FB = F;
@@ -136,7 +137,7 @@ function SuscripcionPage() {
   };
 
   if (!selectedRestaurantId) return null;
-  if (loading) return <p style={{ fontFamily: FB, color: "#999", textAlign: "center", padding: "60px 0" }}>Cargando...</p>;
+  if (loading) return <CargaQC enLinea />;
   if (!data) return <p style={{ fontFamily: FB, color: "#999", textAlign: "center", padding: "60px 0" }}>No se pudo cargar la suscripción</p>;
 
   const r = data.restaurant;

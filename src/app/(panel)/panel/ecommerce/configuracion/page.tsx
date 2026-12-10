@@ -11,6 +11,7 @@ import CierresEditor from "@/components/ecommerce/CierresEditor";
 import EncuestaSatisfaccion from "@/components/ecommerce/EncuestaSatisfaccion";
 import { useUiVersion } from "@/lib/admin/uiVersion";
 import { V2Styles } from "@/components/v2/ui";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -225,7 +226,7 @@ export default function EcommerceConfiguracionPage() {
       )}
 
       {loading ? (
-        <div className="q-gir"><i />Cargando…</div>
+        <CargaQC enLinea />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 16 }}>
           {/* Tipos de entrega */}

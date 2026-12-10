@@ -2,6 +2,7 @@
 
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import PosReportesPanel from "@/app/pos/components/panels/PosReportesPanel";
+import CargaQC from "@/components/v2/CargaQC";
 
 // Estilos del POS inyectados en el panel: tokens + clases de pos.css que usa PosReportesPanel.
 // Se escapan los márgenes del contenedor del panel (owl-main: 24px/32px desktop, 20px/16px mobile)
@@ -88,9 +89,7 @@ export default function ReportesV1() {
 
   if (!restaurantId) {
     return (
-      <div style={{ padding: 32, textAlign: "center", color: "var(--adm-text3)", fontFamily: "var(--font-body)", fontSize: "0.9rem" }}>
-        Cargando…
-      </div>
+      <CargaQC enLinea />
     );
   }
 

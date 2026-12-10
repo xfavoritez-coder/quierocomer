@@ -5,6 +5,7 @@ import { ArrowLeft, Bike, Plus, Pencil, X, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import ReplayRecorrido from "../seguimiento/ReplayRecorrido";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -54,7 +55,7 @@ export default function RepartidoresPage() {
         </div>
       </div>
 
-      {loading ? <p style={{ fontFamily: FB, color: "var(--adm-text3)", padding: 20 }}>Cargando…</p> : (
+      {loading ? <CargaQC enLinea /> : (
         <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
           {/* Repartidores */}
           <section>

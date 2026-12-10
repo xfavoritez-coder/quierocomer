@@ -7,6 +7,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { CATEGORIA_LABEL, CATEGORIA_ORDER, UNIDAD_LABEL, clp, fmtStock } from "@/lib/bodega/labels";
 import { pickUi } from "@/components/v2/pick";
 import ConteoV2 from "@/components/v2/inventario/Conteo";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -107,7 +108,7 @@ function ConteoPage() {
       )}
 
       {loading ? (
-        <div style={{ padding: 50, textAlign: "center", fontFamily: FB, color: "var(--adm-text3)" }}>Cargando inventario…</div>
+        <CargaQC enLinea texto="Cargando inventario…" />
       ) : insumos.length === 0 ? (
         <div style={{ padding: 40, textAlign: "center", fontFamily: FB, color: "var(--adm-text3)" }}>No hay insumos para contar.</div>
       ) : (

@@ -6,6 +6,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { clp } from "@/lib/bodega/labels";
 import { pickUi } from "@/components/v2/pick";
 import ProveedoresV2 from "@/components/v2/inventario/Proveedores";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -62,7 +63,7 @@ function ProveedoresPage() {
       </div>
 
       {loading ? (
-        <div style={{ padding: 50, textAlign: "center", fontFamily: FB, color: "var(--adm-text3)" }}>Cargando…</div>
+        <CargaQC enLinea />
       ) : proveedores.length === 0 ? (
         <div style={{ maxWidth: 420, margin: "40px auto", textAlign: "center" }}>
           <div style={{ width: 60, height: 60, borderRadius: 16, background: "var(--adm-hover)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}><Truck size={28} color="var(--adm-text3)" /></div>

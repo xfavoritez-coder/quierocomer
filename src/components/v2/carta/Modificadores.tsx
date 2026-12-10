@@ -18,7 +18,16 @@ type Grp = { id: string; name: string; required: boolean; minSelect: number; max
 type Tpl = { id: string; name: string; groups: Grp[]; dishes: { id: string; name: string }[] };
 
 const API = "/api/admin/modifier-templates";
-const req = (method: string, body: object) => fetch(API, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+// Cada llamada tiene tiempo máximo: si la red o el servidor se cuelgan, el botón no queda pegado en «Guardando…».
+async function req(method: string, body: object) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 20000);
+  try {
+    return await fetch(API, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
+  } catch {
+    throw new Error("La conexión tardó demasiado. Revisa tu internet y vuelve a guardar.");
+  } finally { clearTimeout(t); }
+}
 async function reqJson(method: string, body: object) {
   const r = await req(method, body);
   const d = await r.json().catch(() => ({}));
@@ -179,19 +188,23 @@ function Editor({ m, rid, toteat, cats, prods, onClose, onListo, onAbrir }: { m:
       idsGrupos.push(gid!);
       const oVivas = new Set(x.opts.map((o) => o.id).filter(Boolean));
       for (const oo of og?.options || []) if (!oVivas.has(oo.id)) await reqJson("DELETE", { optionId: oo.id });
+      // Opciones ya existentes que cambiaron (nombre, precio, agotada): se guardan en paralelo, no una por una.
+      const cambios: Promise<unknown>[] = [];
       const orden: string[] = [];
       for (const o of x.opts) {
         const precio = precioN(o.precio);
         if (!o.id) {
           const no: Opt = await reqJson("PUT", { addOptionToGroup: gid, name: o.name.trim(), priceAdjustment: precio });
-          if (!o.hay) await reqJson("PUT", { optionId: no.id, isHidden: true });
+          o.id = no.id; // si algo falla después, al reintentar no se vuelve a crear (no se duplica)
+          if (!o.hay) cambios.push(reqJson("PUT", { optionId: no.id, isHidden: true }));
           orden.push(no.id);
         } else {
           const oo = og?.options.find((y) => y.id === o.id);
-          if (oo && (oo.name !== o.name.trim() || oo.priceAdjustment !== precio || !!oo.isHidden !== !o.hay)) await reqJson("PUT", { optionId: o.id, name: o.name.trim(), priceAdjustment: precio, isHidden: !o.hay });
+          if (oo && (oo.name !== o.name.trim() || oo.priceAdjustment !== precio || !!oo.isHidden !== !o.hay)) cambios.push(reqJson("PUT", { optionId: o.id, name: o.name.trim(), priceAdjustment: precio, isHidden: !o.hay }));
           orden.push(o.id);
         }
       }
+      await Promise.all(cambios);
       const antes = (og?.options || []).filter((y) => oVivas.has(y.id)).map((y) => y.id);
       if (orden.join() !== antes.join()) await reqJson("PUT", { reorderOptions: { groupId: gid, ids: orden } });
     }

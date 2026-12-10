@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import jsQR from "jsqr";
 import { CreditCard, Camera, Check, Gift, AlertCircle, Smartphone, Link2, RefreshCw, Eye, EyeOff, Copy, CheckCheck } from "lucide-react";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -329,7 +330,7 @@ function EmployeeAppTab({ restaurantId, slug }: { restaurantId: string; slug: st
     try { await navigator.clipboard.writeText(scanUrl); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {}
   };
 
-  if (loading) return <p style={{ fontFamily: FB, color: "var(--adm-text3)", fontSize: "0.85rem" }}>Cargando…</p>;
+  if (loading) return <CargaQC enLinea />;
 
   // ── Estado inicial: sin token ──
   if (!state?.scanToken) {
@@ -587,7 +588,7 @@ export default function LoyaltyScanPage() {
       </div>
 
       {loading ? (
-        <p style={{ fontFamily: FB, color: "var(--adm-text3)", fontSize: "0.85rem" }}>Cargando…</p>
+        <CargaQC enLinea />
       ) : tab === "scanner" ? (
         <ScannerTab restaurantId={selectedRestaurantId ?? ""} />
       ) : (

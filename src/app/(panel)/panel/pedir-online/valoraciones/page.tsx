@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Star } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -48,7 +49,7 @@ export default function ValoracionesPedidosPage() {
   }, [restaurantId]);
 
   if (loading) return (
-    <div style={{ padding: 32, color: "var(--adm-text3)", fontFamily: FB, fontSize: "0.85rem" }}>Cargando valoraciones…</div>
+    <CargaQC enLinea texto="Cargando valoraciones…" />
   );
 
   const responses = data?.responses ?? [];

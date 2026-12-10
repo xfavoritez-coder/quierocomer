@@ -5,6 +5,7 @@ import { ArrowLeft, Plus, Trash2, Save, Ticket, ChevronDown } from "lucide-react
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { parseCoupons, DAY_CODES, type Coupon } from "@/lib/ecommerce/coupons";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -74,7 +75,7 @@ export default function CouponsPage() {
       </div>
 
       {loading ? (
-        <p style={{ fontFamily: FB, color: "var(--adm-text3)", marginTop: 24 }}>Cargando…</p>
+        <CargaQC enLinea />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 20 }}>
           {coupons.length === 0 && <div style={{ textAlign: "center", padding: "36px 20px", border: "1px dashed var(--adm-card-border)", borderRadius: 14, fontFamily: FB, color: "var(--adm-text3)" }}>Aún no tienes cupones. Crea el primero.</div>}

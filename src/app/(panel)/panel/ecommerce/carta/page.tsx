@@ -5,6 +5,7 @@ import { ArrowLeft, ShoppingBag, Search, Check, Loader2, UtensilsCrossed, Packag
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import type { StorefrontData } from "@/lib/ecommerce/storefront-data";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -182,7 +183,7 @@ export default function EcommerceCatalogoPage() {
       )}
 
       {loading ? (
-        <p style={{ fontFamily: FB, color: "var(--adm-text3)", marginTop: 20, display: "flex", alignItems: "center", gap: 8 }}><Loader2 size={16} className="animate-spin" /> Cargando catálogo…</p>
+        <CargaQC enLinea texto="Cargando catálogo…" />
       ) : prodTotal === 0 ? (
         <div style={{ textAlign: "center", padding: "48px 20px", border: "1px dashed var(--adm-card-border)", borderRadius: 14, fontFamily: FB, color: "var(--adm-text3)", marginTop: 16 }}>No hay productos en tu carta.</div>
       ) : (

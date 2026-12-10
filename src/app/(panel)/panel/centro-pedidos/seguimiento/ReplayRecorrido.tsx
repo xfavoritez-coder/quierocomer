@@ -4,6 +4,7 @@
 // Datos: /api/panel/ecommerce/pos-orders/replay. Reusa Leaflet (window.L) ya cargado por la página.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X, Play, Pause, SkipBack, Gauge } from "lucide-react";
+import CargaQC from "@/components/v2/CargaQC";
 
 type Ping = { lat: number; lng: number; t: number };
 type Ord = {
@@ -205,7 +206,7 @@ export default function ReplayRecorrido({ restaurantId, driverId, day, onClose }
         {data === "err" ? (
           <div style={{ padding: 40, textAlign: "center", fontFamily: FB, color: "var(--adm-text3)" }}>No pudimos cargar el recorrido.</div>
         ) : !data ? (
-          <div style={{ padding: 40, textAlign: "center", fontFamily: FB, color: "var(--adm-text3)" }}>Cargando…</div>
+          <CargaQC enLinea />
         ) : (
           <>
             <div style={{ display: "flex", flexWrap: "wrap", minHeight: 0, flex: 1 }}>

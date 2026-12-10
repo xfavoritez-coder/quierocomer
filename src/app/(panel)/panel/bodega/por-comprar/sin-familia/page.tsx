@@ -5,6 +5,7 @@ import { ArrowLeft, CheckCircle2, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { CATEGORIA_LABEL, UNIDAD_LABEL, fmtStock } from "@/lib/bodega/labels";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -54,7 +55,7 @@ export default function SinFamiliaPage() {
       </div>
 
       {loading ? (
-        <div style={{ padding: 40, textAlign: "center", fontFamily: FB, color: "var(--adm-text3)" }}>Cargando…</div>
+        <CargaQC enLinea />
       ) : insumos.length === 0 ? (
         <div style={{ display: "flex", alignItems: "center", gap: 12, background: "rgba(45,212,191,0.08)", border: "1px solid rgba(45,212,191,0.3)", borderRadius: 14, padding: 16 }}>
           <CheckCircle2 size={22} color={ACCENT} />

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -210,7 +211,7 @@ export default function MenuGroupsManager({ restaurantId }: { restaurantId: stri
     groups.filter(g => g.id !== expandedId).flatMap(g => g.categories.map(c => c.id)),
   );
 
-  if (loading) return <p style={{ fontFamily: F, color: "var(--adm-text2)", fontSize: "0.82rem" }}>Cargando...</p>;
+  if (loading) return <CargaQC enLinea />;
 
   return (
     <div>

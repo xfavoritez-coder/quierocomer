@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { ArrowLeft, RefreshCw, BarChart3, Calendar, ChevronLeft, ChevronRight, TrendingUp, Bike, Receipt, ShoppingBag } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -118,7 +119,7 @@ export default function ReportePage() {
       </div>
 
       {loading ? (
-        <p style={{ fontFamily: FB, color: "var(--adm-text3)", padding: 40, textAlign: "center" }}>Cargando reporte…</p>
+        <CargaQC enLinea texto="Cargando reporte…" />
       ) : !data ? (
         <p style={{ fontFamily: FB, color: "var(--adm-text3)", padding: 40, textAlign: "center" }}>No se pudo cargar el reporte.</p>
       ) : (

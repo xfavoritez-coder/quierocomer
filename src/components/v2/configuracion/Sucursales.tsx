@@ -7,6 +7,7 @@
 // Lee todo de la sesión (/api/panel/me ya trae nombre, sucursal, comuna, brandSlug y quién prepara la tienda).
 
 import { useCallback, useEffect, useState } from "react";
+import CargaQC from "@/components/v2/CargaQC";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Panel, Pill, Toast, V2Styles } from "@/components/v2/ui";
 
@@ -155,7 +156,7 @@ function EditarTienda({ id, otros, nombreSuc, onSaved, onErr }: { id: string; ot
     return () => { vivo = false; };
   }, [id]);
   if (falla) return <div className="sc-ed"><h4>Tienda online</h4><p>No pudimos cargar los datos de la tienda de esta sucursal.</p></div>;
-  if (!f || !ini) return <div className="sc-ed"><h4>Tienda online</h4><p>Cargando…</p></div>;
+  if (!f || !ini) return <div className="sc-ed"><h4>Tienda online</h4><CargaQC enLinea /></div>;
   const sucio = JSON.stringify(f) !== JSON.stringify(ini);
   const guardar = async () => {
     setBusy(true);

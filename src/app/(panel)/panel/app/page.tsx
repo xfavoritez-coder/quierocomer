@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Smartphone, Bell, Users, ShoppingBag, Sparkles, Target, Trophy, Download, Copy, Check, ChevronDown } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -151,7 +152,7 @@ export default function AppResumenPage() {
       </div>
 
       {loading && !s ? (
-        <div style={{ ...card, textAlign: "center", color: "var(--adm-text3)", fontFamily: FB }}>Cargando métricas…</div>
+        <CargaQC enLinea texto="Cargando métricas…" />
       ) : !s ? (
         <div style={{ ...card, textAlign: "center", color: "var(--adm-text3)", fontFamily: FB }}>No se pudieron cargar las métricas.</div>
       ) : (

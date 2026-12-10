@@ -7,6 +7,7 @@ import { Plus, Trash2, ExternalLink, FileText, GripVertical, Eye, EyeOff, Chevro
 import type { PageBlock } from "@/lib/ecommerce/page-blocks";
 import { subirImagen } from "@/components/v2/carta/comun";
 import crypto from "crypto";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -277,7 +278,7 @@ export default function EcommercePagesAdmin() {
       {editing ? (
         <PageEditor page={editing} onSave={savePage} onCancel={() => setEditing(null)} />
       ) : loading ? (
-        <p style={{ fontFamily: FB, color: "var(--adm-text3)", fontSize: 14 }}>Cargando...</p>
+        <CargaQC enLinea />
       ) : pages.length === 0 ? (
         <div style={{ textAlign: "center", padding: "40px 20px", color: "var(--adm-text3)" }}>
           <p style={{ fontFamily: F, fontSize: "0.9rem", fontWeight: 600 }}>Sin páginas</p>

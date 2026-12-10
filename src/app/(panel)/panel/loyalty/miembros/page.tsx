@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { toast } from "sonner";
 import { CreditCard, Plus, Search, RotateCcw, Trash2, Check, Circle } from "lucide-react";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -178,7 +179,7 @@ export default function LoyaltyMembersPage() {
 
       {/* Lista */}
       {loading || loadingList ? (
-        <p style={{ fontFamily: FB, color: "var(--adm-text3)", fontSize: "0.85rem" }}>Cargando miembros…</p>
+        <CargaQC enLinea texto="Cargando miembros…" />
       ) : members.length === 0 ? (
         <div style={{ textAlign: "center", padding: "56px 20px" }}>
           <CreditCard size={38} color="var(--adm-card-border)" style={{ marginBottom: 12 }} />

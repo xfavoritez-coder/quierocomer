@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, BarChart3, Package, CheckCircle2, Bike, Bell, RefreshCw, Banknote, SlidersHorizontal, Users, ChefHat, Hourglass, Timer, Coffee } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -119,7 +120,7 @@ export default function ReportesMotoristasPage() {
         </div>
       </div>
 
-      {loading && !data ? <p style={{ fontFamily: FB, color: "var(--adm-text3)", padding: 20 }}>Cargando…</p> : data && (
+      {loading && !data ? <CargaQC enLinea /> : data && (
         <>
           {/* KPIs */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, marginBottom: 14 }}>

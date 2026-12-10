@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Users, RefreshCw, Search, Phone, Repeat, TrendingUp, ShoppingBag, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { useUiVersion } from "@/lib/admin/uiVersion";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -95,7 +96,7 @@ export default function ClientesPage() {
       </div>
 
       {loading ? (
-        <p style={{ fontFamily: FB, color: "var(--adm-text3)", padding: 40, textAlign: "center" }}>Cargando clientes…</p>
+        <CargaQC enLinea texto="Cargando clientes…" />
       ) : !summary || customers.length === 0 ? (
         <div style={{ textAlign: "center", padding: "48px 20px", border: "1px dashed var(--adm-card-border)", borderRadius: 14, fontFamily: FB, color: "var(--adm-text3)" }}>Aún no hay clientes con pedidos.</div>
       ) : (

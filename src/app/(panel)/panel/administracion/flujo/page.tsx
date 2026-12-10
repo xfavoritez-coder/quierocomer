@@ -4,6 +4,7 @@ import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import FinanzasTodas from "@/components/v2/finanzas/FinanzasTodas";
 import { ChevronLeft, ChevronRight, Plus, X, Download, TrendingUp, Landmark, ChevronDown } from "lucide-react";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display, system-ui)";
 const FB = "var(--font-body, system-ui)";
@@ -672,7 +673,7 @@ function FlujoUnaSucursal() {
       {/* P&L Card */}
       <div style={{ padding: "20px", borderRadius: 16, background: "var(--adm-card,#fff)", border: "1px solid var(--adm-card-border,#f0f0f0)" }}>
         {loading
-          ? <p style={{ fontFamily: FB, color: "var(--adm-text3,#999)", textAlign: "center", padding: "32px 0", margin: 0 }}>Cargando...</p>
+          ? <CargaQC enLinea />
           : <PLStatement categories={categories} entries={entries} monthStr={monthLabel(year, month)} agentPending={agentPending} />
         }
       </div>
@@ -720,7 +721,7 @@ function AnnualSummary({ restaurantId }: { restaurantId: string }) {
       .then(r => r.json()).then(setData).catch(() => {}).finally(() => setLoading(false));
   }, [restaurantId, year]);
 
-  if (loading) return <p style={{ fontFamily: FB, color: "var(--adm-text3,#999)", textAlign: "center", padding: "40px 0" }}>Cargando resumen anual...</p>;
+  if (loading) return <CargaQC enLinea texto="Cargando resumen anual…" />;
   if (!data) return null;
 
   const maxBar = Math.max(...data.months.map(m => Math.max(m.income, m.expense)), 1);

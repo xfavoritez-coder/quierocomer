@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Bell, Send, MapPin, Users, Cake, History } from "lucide-react";
 import AddressPicker from "@/components/admin/AddressPicker";
 import type { MemberFilter } from "@/lib/loyalty/memberFilter";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -324,7 +325,7 @@ export default function LoyaltyNotifyPage() {
       </div>
 
       {loading ? (
-        <p style={{ fontFamily: FB, color: "var(--adm-text3)", fontSize: "0.85rem" }}>Cargando…</p>
+        <CargaQC enLinea />
       ) : tab === "send" ? (
         <>
           {/* Selector de audiencia */}
@@ -473,7 +474,7 @@ export default function LoyaltyNotifyPage() {
       ) : tab === "birthday" ? (
         /* ── Tab Cumpleaños ── */
         loadingBirthday ? (
-          <p style={{ fontFamily: FB, color: "var(--adm-text3)", fontSize: "0.85rem" }}>Cargando…</p>
+          <CargaQC enLinea />
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
             <p style={{ fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text2)", margin: 0, lineHeight: 1.5 }}>
@@ -550,7 +551,7 @@ export default function LoyaltyNotifyPage() {
       ) : (
         /* ── Tab Cercanía ── */
         loadingGeo ? (
-          <p style={{ fontFamily: FB, color: "var(--adm-text3)", fontSize: "0.85rem" }}>Cargando…</p>
+          <CargaQC enLinea />
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
             <p style={{ fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text2)", margin: 0, lineHeight: 1.5 }}>

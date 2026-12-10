@@ -230,7 +230,7 @@ function Respuesta({ r: r0, onClose, onFicha }: { r: Resp | null; onClose: () =>
   );
   if (ver === "correo" && r.email && full) return <Correo r={r} volver={volver} onClose={onClose} onListo={() => irVer(null)} />;
   if (ver === "correo" && r.email && cargando) return (
-    <Panel open onClose={onClose} lead={volver} title="Escribirle por correo"><p style={{ color: "var(--ink3)", padding: "24px 0", textAlign: "center" }}>Cargando…</p></Panel>
+    <Panel open onClose={onClose} lead={volver} title="Escribirle por correo"><CargaQC enLinea /></Panel>
   );
   if (ver === "pedido" && r.pedido) return (
     <Panel open onClose={onClose} lead={volver} title={r.pedido.numero ? `Pedido #${r.pedido.numero}` : "Pedido"}

@@ -5,6 +5,7 @@ import { ArrowLeft, Radio, RefreshCw, Bike, Phone, MapPin, ExternalLink, Crossha
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { supabase } from "@/lib/supabase";
 import ReplayRecorrido from "./ReplayRecorrido";
+import CargaQC from "@/components/v2/CargaQC";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -472,7 +473,7 @@ export default function SeguimientoPage() {
           </div>
 
           {loading ? (
-            <p style={{ fontFamily: FB, color: "var(--adm-text3)", padding: 24, textAlign: "center" }}>Cargando…</p>
+            <CargaQC enLinea />
           ) : lista.length === 0 ? (
             <div style={{ padding: "30px 16px", textAlign: "center", background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 14 }}>
               <p style={{ fontFamily: F, fontSize: "0.95rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 4px" }}>
