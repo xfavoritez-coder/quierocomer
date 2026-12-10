@@ -138,7 +138,7 @@ export default function StockV2() {
       ) : (<>
         <Stats items={[
           { label: "Valor en bodega", value: fmt(valor * f), sub: cfg.conIva ? "con IVA, al precio de compra" : "sin IVA, al precio de compra" },
-          { label: "Bajo el mínimo", value: nBajo, tone: nBajo ? "dn" : undefined, sub: nBajo ? <a className="q-link" href="/panel/bodega/por-comprar">van a Por comprar</a> : "van a Por comprar" },
+          { label: "Insumos bajo el mínimo", value: nBajo, tone: nBajo ? "dn" : undefined, sub: nBajo ? <a className="q-link" href="/panel/bodega/por-comprar">van a Por comprar</a> : "van a Por comprar" },
           { label: "Insumos", value: activos.length, sub: `en ${new Set(activos.map((i) => i.categoria)).size} categorías` },
         ]} />
         <div className="q-sbar">
