@@ -30,20 +30,28 @@ export async function syncPosOrderFromOnline(onlineOrderId: string, status: stri
     // Ubicar el PosOrder espejo: primero por "oo-<id>", luego por toteatOrderId.
     let posOrder = await prisma.posOrder.findFirst({
       where: { externalId: `oo-${onlineOrderId}` },
-      select: { id: true, opsStage: true, posStatus: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true },
+      select: { id: true, opsStage: true, posStatus: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true, rawPayload: true },
     });
     if (!posOrder) {
       const oo = await prisma.onlineOrder.findUnique({ where: { id: onlineOrderId }, select: { toteatOrderId: true, restaurantId: true } });
       if (oo?.toteatOrderId) {
         posOrder = await prisma.posOrder.findFirst({
           where: { restaurantId: oo.restaurantId, externalId: oo.toteatOrderId },
-          select: { id: true, opsStage: true, posStatus: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true },
+          select: { id: true, opsStage: true, posStatus: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true, rawPayload: true },
         });
       }
     }
     if (!posOrder) return;
 
     const now = new Date();
+
+    // Pedido de WhatsApp «por confirmar» en el POS: si lo aceptan (o cambian) desde
+    // «Pedidos WhatsApp», se quita la marca para que el POS muestre su avance normal.
+    const raw = (posOrder.rawPayload && typeof posOrder.rawPayload === "object" && !Array.isArray(posOrder.rawPayload)) ? (posOrder.rawPayload as Record<string, unknown>) : null;
+    if (raw?.waPendingAccept && status !== "PENDING") {
+      const { waPendingAccept: _wa, ...resto } = raw;
+      await prisma.posOrder.update({ where: { id: posOrder.id }, data: { rawPayload: (Object.keys(resto).length ? resto : null) as object } });
+    }
 
     if (status === "CANCELLED") {
       if (posOrder.posStatus === "canceled") return; // sin cambios

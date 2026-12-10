@@ -25,11 +25,18 @@ async function backfillMirror(restaurantId: string): Promise<void> {
   const since = new Date(Date.now() - 6 * 3600_000);
   const oos = await prisma.onlineOrder.findMany({
     where: {
-      restaurantId, source: "ecommerce", createdAt: { gte: since },
-      status: { in: ["ACCEPTED", "PREPARING", "READY", "IN_DELIVERY"] },
-      // Los programados que aún no se liberan NO se espejan: se quedan en la franja morada
-      // «Programados» hasta que el cron los suelte a su hora (antes entraban al tiro como pedido).
-      OR: [{ scheduledFor: null }, { scheduledReleasedAt: { not: null } }],
+      restaurantId, createdAt: { gte: since },
+      OR: [
+        {
+          source: "ecommerce",
+          status: { in: ["ACCEPTED", "PREPARING", "READY", "IN_DELIVERY"] },
+          // Los programados que aún no se liberan NO se espejan: se quedan en la franja morada
+          // «Programados» hasta que el cron los suelte a su hora (antes entraban al tiro como pedido).
+          OR: [{ scheduledFor: null }, { scheduledReleasedAt: { not: null } }],
+        },
+        // Pedidos por WhatsApp: también llegan al POS (los nuevos, «por confirmar»).
+        { source: "pedir-online", status: { in: ["PENDING", "ACCEPTED", "PREPARING", "READY", "IN_DELIVERY"] } },
+      ],
     },
     select: { id: true },
     take: 60,
@@ -212,7 +219,8 @@ export async function GET(req: NextRequest) {
   // KDS: número de pedido corto que se reinicia cada día (para control por teclado).
   if (scope === "kds") {
     const nums = await dailyOrderNumbers(restaurantId, orders.map((o) => ({ id: o.id, createdAt: o.createdAt })));
-    const withNum = orders.map((o) => ({ ...o, dailyNumber: nums[o.id] ?? null, driverTime, pickupTime, deliveryTime }));
+    // Los pedidos de WhatsApp «por confirmar» no van a cocina hasta aceptarlos.
+    const withNum = orders.filter((o) => !(o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload) && (o.rawPayload as Record<string, unknown>).waPendingAccept)).map((o) => ({ ...o, dailyNumber: nums[o.id] ?? null, driverTime, pickupTime, deliveryTime }));
     return NextResponse.json({ orders: withNum, from: fromYmd, to: toYmd, today, localLat, localLng, driverTime, pickupTime, deliveryTime });
   }
 
@@ -749,6 +757,28 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ order: updated });
   }
 
+  // ── Aceptar un pedido de WhatsApp «por confirmar» ─────────────────────
+  // Quita la marca y pasa el pedido de WhatsApp a Aceptado (se ve igual en «Pedidos WhatsApp»).
+  if (body?.action === "waAccept") {
+    const order = await prisma.posOrder.findUnique({ where: { id }, select: { restaurantId: true, externalId: true, rawPayload: true } });
+    if (!order || order.restaurantId !== restaurantId) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+    const prevRaw = (order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload))
+      ? { ...(order.rawPayload as Record<string, unknown>) } : {};
+    delete prevRaw.waPendingAccept;
+    const updated = await prisma.posOrder.update({ where: { id }, data: { rawPayload: (Object.keys(prevRaw).length ? prevRaw : null) as object } });
+    if (order.externalId?.startsWith("oo-")) {
+      const ooId = order.externalId.slice(3);
+      const oo = await prisma.onlineOrder.findUnique({ where: { id: ooId }, select: { status: true, statusHistory: true, customerEmail: true } });
+      if (oo && oo.status === "PENDING") {
+        const history = Array.isArray(oo.statusHistory) ? (oo.statusHistory as unknown[]) : [];
+        await prisma.onlineOrder.update({ where: { id: ooId }, data: { status: "ACCEPTED", statusHistory: [...history, { status: "ACCEPTED", ts: new Date().toISOString() }] as unknown as object } });
+        void import("@/lib/ecommerce/orderStatusPush").then((m) => m.sendOrderStatusPush(ooId, "ACCEPTED")).catch(() => {});
+        if (oo.customerEmail) void import("@/lib/ecommerce/orderEmails").then((m) => m.sendOrderStatusEmail(ooId, "ACCEPTED")).catch(() => {});
+      }
+    }
+    return NextResponse.json({ order: updated });
+  }
+
   // ── Editar datos del cliente ──────────────────────────────────────────
   if (body?.action === "editCustomer") {
     const newName = String(body?.customerName || "").trim();
@@ -769,7 +799,7 @@ export async function PATCH(req: NextRequest) {
   const opsStage = (body?.opsStage || "").toString();
   if (!STAGES.includes(opsStage)) return NextResponse.json({ error: "Etapa inválida" }, { status: 400 });
 
-  const order = await prisma.posOrder.findUnique({ where: { id }, select: { restaurantId: true, isDelivery: true, deliveryFee: true, provider: true, externalId: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true, paidAmount: true, totalAmount: true, restaurant: { select: { centroPedidosConfig: true } } } });
+  const order = await prisma.posOrder.findUnique({ where: { id }, select: { restaurantId: true, isDelivery: true, deliveryFee: true, provider: true, externalId: true, opsReadyForDeliveryAt: true, opsDispatchedAt: true, paidAmount: true, totalAmount: true, rawPayload: true, restaurant: { select: { centroPedidosConfig: true } } } });
   if (!order || order.restaurantId !== restaurantId) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
 
   // Un pedido con dirección pero sin monto de delivery se toma como retiro.
@@ -784,6 +814,9 @@ export async function PATCH(req: NextRequest) {
   // Timestamps de etapa (para el orden y los tiempos en la app del repartidor).
   const now = new Date();
   const data: any = { opsStage: stage };
+  // Si avanzan un pedido de WhatsApp «por confirmar», queda aceptado (se quita la marca).
+  const rawWa = (order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload)) ? (order.rawPayload as Record<string, unknown>) : null;
+  if (rawWa?.waPendingAccept) { const { waPendingAccept: _wa, ...resto } = rawWa; data.rawPayload = Object.keys(resto).length ? resto : null; }
   if (stage === "ready") data.opsReadyForDeliveryAt = order.opsReadyForDeliveryAt ?? now;
   if (stage === "out_for_delivery") data.opsDispatchedAt = order.opsDispatchedAt ?? now;
   if (stage === "delivered") {

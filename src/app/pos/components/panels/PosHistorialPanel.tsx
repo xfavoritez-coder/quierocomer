@@ -197,6 +197,7 @@ function sourceTag(o: { provider?: string | null; vendorName?: string | null }):
   if (o.provider === 'ubereats') return { label: 'Uber Eats', color: '#0f0f0f' }
   if (o.provider === 'toteat') return { label: 'Toteat', color: '#ea580c' }
   // Espejo del ecommerce: "-Web" = tienda pública; sin sufijo = tomado en el POS.
+  if (/-whatsapp$/i.test(vn)) return { label: 'WhatsApp', color: '#16a34a' }
   if (/-web$/i.test(vn)) return { label: 'Ecommerce', color: '#0d9488' }
   return { label: 'Manual', color: '#2563eb' }
 }

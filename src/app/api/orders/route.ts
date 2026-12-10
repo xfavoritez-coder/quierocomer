@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
+import { mirrorOnlineOrderToCentro } from "@/lib/ecommerce/centroMirror";
 import { prisma } from "@/lib/prisma";
 import { guardarConsentimiento, guestIdValido, registrarDispositivo } from "@/lib/clienteUnico";
 
@@ -79,6 +80,11 @@ export async function POST(req: NextRequest) {
         await guardarConsentimiento({ restaurantId: resId, canal: "whatsapp", consentimiento: body.consentimiento, local: r?.name, refId: order.id, guestId: body.guestId, email: customerEmail, telefono: customerPhone, ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null });
       }
     } catch { /* nunca bloquea el pedido */ }
+
+    // Punto de venta: el pedido de WhatsApp también llega al POS («por confirmar»), igual que
+    // los de la tienda online. Si el local usa Toteat no se espeja (lo decide el espejo).
+    try { after(() => mirrorOnlineOrderToCentro(order.id, "web").catch((e) => console.error("[orders] mirror POS:", e))); }
+    catch { void mirrorOnlineOrderToCentro(order.id, "web").catch(() => {}); }
 
     // Send push notifications to subscribed panel devices (non-blocking)
     prisma.orderPushSubscription.findMany({ where: { restaurantId: resId, isActive: true } })

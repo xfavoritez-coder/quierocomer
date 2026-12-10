@@ -33,7 +33,7 @@ function normalizeFrom(from: string): string {
 export function localNameFromVendor(vendorName: string | null | undefined, fallback: string): string {
   const v = (vendorName || "").trim();
   if (!v) return fallback;
-  let name = v.replace(/^QC-/i, "").replace(/-Web$/i, "").trim();
+  let name = v.replace(/^QC-/i, "").replace(/-(Web|App|WhatsApp)$/i, "").trim();
   if (!name || /^quierocomer$/i.test(name)) return fallback;
   return name;
 }

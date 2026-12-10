@@ -25,7 +25,7 @@ const itemRevRaw = (it: Record<string, unknown>): number =>
 export type Canal = "mesa" | "tienda" | "app" | "rapida" | "retiro" | "ws" | "apps";
 export const CANALES: [Canal, string][] = [
   ["mesa", "Mesa"], ["tienda", "Tienda online"], ["app", "App"], ["rapida", "Venta rápida"], ["retiro", "Retiro"],
-  ["apps", "Uber Eats y PedidosYa"],
+  ["ws", "WhatsApp"], ["apps", "Uber Eats y PedidosYa"],
 ];
 
 /** Opción elegida en una línea: `v` = valor (ej. "Salmón"), `g` = grupo del modificador
@@ -49,6 +49,8 @@ export function canalDeVenta(
   const prov = (o.provider || "").toLowerCase();
   if (prov === "ubereats" || prov === "pya" || prov === "pedidosya") return "apps";
   if (!o.isDelivery && ((o.tableLabel && o.tableLabel.trim()) || o.saleType === "dine-in")) return "mesa";
+  // Pedido por WhatsApp que llegó al POS (espejo «QC-<local>-WhatsApp»).
+  if (/-whatsapp$/i.test((o.vendorName || "").trim())) return "ws";
   const espejado = (o.externalId || "").startsWith("oo-") || prov === "ecommerce";
   const enLinea = online ? online.channel !== "manual" : /-web$/i.test((o.vendorName || "").trim());
   if (espejado && enLinea) return online?.fromApp ? "app" : "tienda";

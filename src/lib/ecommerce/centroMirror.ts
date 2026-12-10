@@ -108,7 +108,11 @@ export async function mirrorOnlineOrderToCentro(
   const isDelivery = !isDineIn && order.orderType === "DELIVERY";
   const base = `QC-${(order.restaurant.name || "").trim() || "QuieroComer"}`;
   // Origen del pedido en el nombre de canal: App (desde la app Capacitor) o Web.
-  const vendorName = order.fromApp ? `${base}-App` : channel === "web" ? `${base}-Web` : base;
+  // Pedido por WhatsApp (pedir-online): canal propio → el POS muestra la pastilla «WhatsApp».
+  const isWhatsApp = order.source === "pedir-online";
+  const vendorName = isWhatsApp ? `${base}-WhatsApp` : order.fromApp ? `${base}-App` : channel === "web" ? `${base}-Web` : base;
+  // WhatsApp llega «por confirmar»: el POS muestra Aceptar (rechazar se hace en el detalle).
+  const waPendingAccept = isWhatsApp && order.status === "PENDING" && !canceled;
 
   const items = Array.isArray(order.items)
     ? (order.items as unknown as StoredItem[]).map((it) => ({
@@ -156,6 +160,7 @@ export async function mirrorOnlineOrderToCentro(
         totalAmount: total,
         paidAmount: alreadyPaid ? total : 0,
         rawPayload: ({
+          ...(waPendingAccept ? { waPendingAccept: true } : {}),
           ...(alreadyPaid ? { webPayment: { method: payMethod || "online", at: new Date().toISOString() } } : {}),
           ...(order.notes?.trim() ? { orderNotes: order.notes.trim() } : {}),
           ...(order.customerNote?.trim() ? { customerNote: order.customerNote.trim() } : {}),

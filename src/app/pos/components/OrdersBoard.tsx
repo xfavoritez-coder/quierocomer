@@ -457,6 +457,26 @@ function OrderCard({
   // muestra Aceptar/Rechazar y oculta el avance normal hasta aceptarlo.
   const uberPendingAccept = isUberEats && !!(order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) && (order.rawPayload as Record<string, unknown>).uberPendingAccept)
   const [uberBusy, setUberBusy] = useState(false)
+  // Pedido por WhatsApp (espejo «QC-<local>-WhatsApp»): pastilla verde y, si llegó nuevo,
+  // «Por confirmar» con Aceptar (rechazar se hace en el detalle, como en la tienda online).
+  const isWhatsApp = /-whatsapp$/i.test((order.vendorName || '').trim())
+  const waPending = isWhatsApp && !!(order.rawPayload && typeof order.rawPayload === 'object' && !Array.isArray(order.rawPayload) && (order.rawPayload as Record<string, unknown>).waPendingAccept)
+  const waLink = (() => {
+    let d = (order.customerPhone || '').replace(/\D/g, '')
+    if (!d) return null
+    if (d.length === 9 && d.startsWith('9')) d = '56' + d
+    return `https://wa.me/${d}`
+  })()
+  const waAccept = async () => {
+    setUberBusy(true)
+    try {
+      const r = await fetch('/api/panel/ecommerce/pos-orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId: order._branchId ?? restaurantId, id: order.id, action: 'waAccept' }) })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) { window.alert(d.error || 'No se pudo aceptar'); return }
+      onCourierChanged?.()
+    } catch { window.alert('Error de conexión') }
+    finally { setUberBusy(false) }
+  }
   const uberAct = async (action: 'uberAccept' | 'reject') => {
     if (action === 'reject' && !window.confirm('¿Rechazar este pedido de Uber Eats? Se avisará a Uber y el pedido se anula.')) return
     setUberBusy(true)
@@ -608,6 +628,7 @@ function OrderCard({
             </div>
             {cols === 2 && showTypeChip && <span style={{ ...chip(typeColor), flexShrink: 0 }}>{typeLabel}</span>}
             {cols === 2 && showTypeChip && isUberEats && <span style={{ ...chip('#16a34a'), flexShrink: 0 }}>UberEats</span>}
+            {cols === 2 && isWhatsApp && <span style={{ ...chip('#16a34a'), display: 'inline-flex', alignItems: 'center', gap: 4, textTransform: 'none', letterSpacing: 0, fontFamily: 'var(--sans)', fontSize: 11, flexShrink: 0 }}><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1-.2-.1-1-.4-2-1.2-.7-.6-1.2-1.4-1.3-1.7-.1-.2 0-.4.1-.5l.4-.5.3-.4v-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.7 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>WhatsApp</span>}
             {cols === 2 && branchLabel && <span style={{ display: 'inline-flex', padding: '2px 7px', borderRadius: 6, background: 'var(--sunk)', border: '1px solid var(--line)', fontSize: 11, fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>{branchLabel}</span>}
           </div>
           <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, fontSize: 15.5, color: 'var(--ink)', flexShrink: 0 }}>
@@ -615,10 +636,11 @@ function OrderCard({
           </span>
         </div>
         {/* Fila 2: chips inline + dirección (el texto fluye y envuelve debajo) */}
-        {(secondary || (cols !== 2 && (showTypeChip || branchLabel))) && (
+        {(secondary || (cols !== 2 && (showTypeChip || branchLabel || isWhatsApp))) && (
           <div style={{ fontSize: 14, color: 'var(--ink-2)', lineHeight: 1.6, wordBreak: 'break-word' }}>
             {cols !== 2 && showTypeChip && <span style={{ ...chip(typeColor), display: 'inline-flex', marginRight: 5, verticalAlign: 'middle', position: 'relative', top: -1 }}>{typeLabel}</span>}
             {cols !== 2 && showTypeChip && isUberEats && <span style={{ ...chip('#16a34a'), display: 'inline-flex', marginRight: 5, verticalAlign: 'middle', position: 'relative', top: -1 }}>UberEats</span>}
+            {cols !== 2 && isWhatsApp && <span style={{ ...chip('#16a34a'), display: 'inline-flex', alignItems: 'center', gap: 4, textTransform: 'none', letterSpacing: 0, fontFamily: 'var(--sans)', fontSize: 11, marginRight: 5, verticalAlign: 'middle', position: 'relative', top: -1 }}><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1-.2-.1-1-.4-2-1.2-.7-.6-1.2-1.4-1.3-1.7-.1-.2 0-.4.1-.5l.4-.5.3-.4v-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.7 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>WhatsApp</span>}
             {cols !== 2 && branchLabel && <span style={{ display: 'inline-flex', padding: '2px 7px', borderRadius: 6, background: 'var(--sunk)', border: '1px solid var(--line)', fontSize: 11, fontWeight: 600, color: 'var(--ink-3)', marginRight: 5, verticalAlign: 'middle', position: 'relative', top: -1 }}>{branchLabel}</span>}
             {isDelivery && order.addressLine && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: 'inline', verticalAlign: 'middle', marginRight: 3, color: 'var(--ink-4)', position: 'relative', top: -1 }}><path d="M12 21C12 21 5 13.5 5 9a7 7 0 0 1 14 0c0 4.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>}
             {secondary}
@@ -637,6 +659,13 @@ function OrderCard({
           }}>
             {paidReal ? 'Pagado' : 'Por pagar'}
           </span>
+          )}
+          {/* WhatsApp: escribirle al cliente directo (link sutil, no botón sólido). */}
+          {isWhatsApp && waLink && (
+            <a href={waLink} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title="Escribir al cliente por WhatsApp"
+              style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 700, color: '#15803d', textDecoration: 'none', padding: '3px 8px', borderRadius: 6, border: '1px solid #16a34a40', background: '#16a34a0d', whiteSpace: 'nowrap', flexShrink: 0 }}>
+              Escribir
+            </a>
           )}
         </div>
       </div>
@@ -691,9 +720,10 @@ function OrderCard({
 
       {/* Footer coloreado: estado + (si está pagado) botón de avance (solo delivery/retiro) */}
       {!isDineIn && (() => {
-        const footerColor = delifastCancelled ? RED : (STAGE_COLOR[order.opsStage] ?? '#aaa')
+        const footerColor = delifastCancelled ? RED : waPending ? '#8b5cf6' : (STAGE_COLOR[order.opsStage] ?? '#aaa')
         const stageLabel = delifastCancelled
           ? 'Reparto cancelado'
+          : waPending ? 'Por confirmar'
           : (STAGE_LABEL[order.opsStage] ?? order.opsStage)
         // Pastilla del repartidor PROPIO (app QuieroComer Delivery).
         const conPillRepartidor = order.isDelivery && !!order.assignedDriverId && !order.uberDeliveryId && !order.pyaShippingId && !order.delifastVentaId && !isUberEats && !isUberDirectDelivery && (order.opsStage === 'out_for_delivery' || order.opsStage === 'delivered')
@@ -743,7 +773,14 @@ function OrderCard({
               </span>
             )}
             {/* Botón de avance de etapa — mismo para pagado e impago */}
-            {!uberPendingAccept && next && (
+            {/* Pedido de WhatsApp por confirmar: solo Aceptar (rechazar se hace en el detalle). */}
+            {waPending && (
+              <button onClick={waAccept} disabled={uberBusy}
+                style={{ fontSize: 12.5, fontWeight: 700, padding: '7px 14px', borderRadius: 8, border: 'none', background: '#16a34a', color: '#fff', cursor: uberBusy ? 'default' : 'pointer', opacity: uberBusy ? 0.6 : 1, fontFamily: 'var(--sans)', whiteSpace: 'nowrap', flexShrink: 0, marginLeft: 'auto' }}>
+                {uberBusy ? '…' : 'Aceptar'}
+              </button>
+            )}
+            {!uberPendingAccept && !waPending && next && (
               <button
                 onClick={() => paid ? onStageChange(order, next.stage) : onBlock(order)}
                 disabled={busy}
@@ -831,7 +868,7 @@ function OrderCard({
             })()}
             {/* Solicitar repartidor externo (Uber Direct / PedidosYa) — delivery en prep/listo.
                 NO para pedidos de Uber Eats: Uber ya hace el reparto, no se pide otro courier. */}
-            {!isUberEats && <PosCourierActions order={order} restaurantId={order._branchId ?? restaurantId} uberEnabled={uberEnabled} pedidosyaEnabled={pedidosyaEnabled} onChanged={() => onCourierChanged?.()} />}
+            {!isUberEats && !waPending && <PosCourierActions order={order} restaurantId={order._branchId ?? restaurantId} uberEnabled={uberEnabled} pedidosyaEnabled={pedidosyaEnabled} onChanged={() => onCourierChanged?.()} />}
             {/* Botón "Entregado" — cuando Delifast no tiene tracking, canceló, o en out_for_delivery sin tracking activo.
                 `!next`: si el botón de avance normal ya ofrece "Entregado" (pedido sin delifastVentaId),
                 no duplicarlo aquí. */}
