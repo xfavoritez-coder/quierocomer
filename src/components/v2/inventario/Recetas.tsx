@@ -12,7 +12,7 @@ import { Box, Btn, Empty, PageHead, Panel, Toast, V2Styles, fmt, qty } from "@/c
 import { UNIDAD_LABEL } from "@/lib/bodega/labels";
 import CargaQC from "@/components/v2/CargaQC";
 import {
-  DIAS_PRECIO_VIEJO, IVA, META_MARGEN, convertir, crearCalculadora, lineaPorDefecto, margen, porcionesPosibles, tonoMargen,
+  DIAS_PRECIO_VIEJO, IVA, META_MARGEN, convertir, crearCalculadora, lineaPorDefecto, lineaPorDefectoInsumo, unidadesParaInsumo, margen, porcionesPosibles, tonoMargen,
   type LineaCalc, type PrepCalc,
 } from "@/lib/bodega/recetas";
 
@@ -20,6 +20,7 @@ type Ins = {
   id: string; nombre: string; categoria: string; familia: string | null; unidadBase: string; activo: boolean;
   ultimoPrecio: number | null; rendimiento: number | null; precioConRendimiento: number | null;
   stockActual: number; fotoUrl: string | null; fechaPrecio: string | null;
+  contenidoPorUnidad?: number | null; unidadContenido?: string | null;
 };
 type Tipo = "ingrediente" | "envase";
 type Linea = { insumoId: string; cantidad: number; unidad: string; tipo: Tipo };
@@ -47,6 +48,7 @@ const fq = (q: number, un: string) => `${qty(q)} ${u(un)}`;
 const plural = (n: number, s: string, p = s + "s") => `${n} ${n === 1 ? s : p}`;
 const UNID_PREP: [string, string][] = [["LT", "Litros"], ["KG", "Kilos"], ["UN", "Unidades"], ["GR", "Gramos"], ["ML", "Mililitros"]];
 const esEnvase = (i: Ins) => /envase|desechable/i.test(i.familia || "") || i.categoria === "DESECHABLE";
+const tienePres = (i?: { contenidoPorUnidad?: number | null; unidadContenido?: string | null } | null) => !!(i && i.contenidoPorUnidad && i.contenidoPorUnidad > 0 && i.unidadContenido);
 const FALTA_MIG = "Recetas todavía no está activada en tu cuenta. Tu stock, compras y mermas siguen funcionando igual.";
 
 // ── Dirección: cada pestaña y cada panel tiene su URL (pushState + popstate) ──
@@ -320,7 +322,10 @@ function Lineas({ lineas, setLineas, insById, prepByIns, calc, pie, envase }: {
             <Thumb name={i.nombre} foto={i.fotoUrl} prep={es} size={28} />
             <span className="rc2-lnm"><b>{i.nombre}</b><small>{es && <><span className="rc2-pk">Preparación</span> · </>}{cu.sinPrecio ? <span className="rc2-dn">sin precio</span> : `${fmt(cu.valor)}/${u(i.unidadBase)}`}</small></span>
             <label className="rc2-q"><input inputMode="decimal" value={l.cant} aria-label={`Cantidad de ${i.nombre}`}
-              onChange={(e) => setLineas(lineas.map((x, k) => (k === j ? { ...x, cant: e.target.value } : x)))} /><span>{u(l.unidad)}</span></label>
+              onChange={(e) => setLineas(lineas.map((x, k) => (k === j ? { ...x, cant: e.target.value } : x)))} />
+              {tienePres(i)
+                ? <select className="rc2-uin" aria-label={`Unidad de ${i.nombre}`} value={l.unidad} onChange={(e) => setLineas(lineas.map((x, k) => (k === j ? { ...x, unidad: e.target.value } : x)))}>{unidadesParaInsumo(i).map((x) => <option key={x} value={x}>{u(x)}</option>)}</select>
+                : <span>{u(l.unidad)}</span>}</label>
             <span className="rc2-sub">{sub == null ? "—" : fmt(sub)}</span>
             <button type="button" className="rc2-x" aria-label={`Quitar ${i.nombre}`} onClick={() => setLineas(lineas.filter((_, k) => k !== j))}>✕</button>
           </div>
@@ -372,7 +377,7 @@ function Buscador({ placeholder, opciones, insById, prepByIns, calc, onPick }: {
 
 const aBorr = (ls: Linea[], tipo: Tipo): Borrador[] => ls.filter((l) => (l.tipo || "ingrediente") === tipo).map((l) => ({ insumoId: l.insumoId, cant: qty(l.cantidad), unidad: l.unidad }));
 const deBorr = (ls: Borrador[], tipo: Tipo): Linea[] => ls.map((l) => ({ insumoId: l.insumoId, cantidad: num(l.cant), unidad: l.unidad, tipo })).filter((l) => l.cantidad > 0);
-const nuevaLinea = (i: Ins): Borrador => { const d = lineaPorDefecto(i.unidadBase); return { insumoId: i.id, cant: qty(d.cantidad), unidad: d.unidad }; };
+const nuevaLinea = (i: Ins): Borrador => { const d = lineaPorDefectoInsumo(i); return { insumoId: i.id, cant: qty(d.cantidad), unidad: d.unidad }; };
 
 // ── Panel: receta del plato ──
 function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onClose, onSaved, platos, partes: partes0, recByDish, costoDe }: {
@@ -407,7 +412,7 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
   const m = costo != null ? margen(plato.precio, costo) : null;
   const cEnv = calc.costoLineas(deBorr(env, "envase")).valor;
   const mLlevar = costo != null && env.length ? margen(plato.precio, costo + cEnv) : null;
-  const can = modo === "receta" && ingL.length ? porcionesPosibles(ingL, (id) => { const i = insById.get(id); return i ? { stock: i.stockActual, unidadBase: i.unidadBase } : null; }) : null;
+  const can = modo === "receta" && ingL.length ? porcionesPosibles(ingL, (id) => { const i = insById.get(id); return i ? { stock: i.stockActual, unidadBase: i.unidadBase, contenidoPorUnidad: i.contenidoPorUnidad, unidadContenido: i.unidadContenido } : null; }) : null;
   const opcion = (id: string) => plato.opciones.find((o) => o.id === id)?.nombre || "Opción";
   const tc = talCual ? insById.get(talCual) : null;
 
@@ -442,7 +447,7 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
           })}
           {nuevoMod ? (() => {
             const i = insById.get(nuevoMod.insumoId);
-            const un = i ? lineaPorDefecto(i.unidadBase).unidad : "UN";
+            const un = i ? lineaPorDefectoInsumo(i).unidad : "UN";
             const n = num(nuevoMod.cant);
             return (
               <div className="rc2-nmod">
@@ -507,7 +512,7 @@ function PanelPlato({ restaurantId, plato, receta, insumos, prepByIns, calc, onC
           {!env.length && <small className="rc2-ph rc2-ph0">Agrega el envase, la bolsa o los cubiertos.</small>}
           <Lineas lineas={env} setLineas={setEnv} insById={insById} prepByIns={prepByIns} calc={calc} pie="Envases" envase />
           <Buscador placeholder="Agregar envase…" opciones={envases.length ? envases : activos} insById={insById} prepByIns={prepByIns} calc={calc}
-            onPick={(i) => { if (!env.some((l) => l.insumoId === i.id)) setEnv([...env, { insumoId: i.id, cant: "1", unidad: lineaPorDefecto(i.unidadBase).unidad }]); }} />
+            onPick={(i) => { if (!env.some((l) => l.insumoId === i.id)) setEnv([...env, { insumoId: i.id, cant: "1", unidad: lineaPorDefectoInsumo(i).unidad }]); }} />
           {env.length > 0 && costo != null && <div className="rc2-pmg"><span>Costo para llevar · {fmt(costo + cEnv)}</span>{mLlevar != null && <MgPill m={mLlevar} />}</div>}
           <small className="rc2-ph">Se descuentan solo en pedidos para llevar, Tienda online y delivery.</small>
         </div>
@@ -780,6 +785,7 @@ function RecetasStyles() {
 .rc2-q input{flex:1;min-width:0;width:100%;border:0;outline:0;background:none;font:600 14px var(--mono);text-align:right;padding:0 6px 0 10px;color:var(--ink)}
 .rc2-q span{font:600 12.5px var(--mono);color:var(--ink3)}
 .rc2-q:focus-within{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-tint2)}
+.rc2-uin{border:0;outline:0;background:none;font:600 12.5px var(--mono);color:var(--ink3);padding:0;max-width:56px}
 .rc2-pre{padding:0 0 0 12px}.rc2-pre input{text-align:left}
 .rc2-sub{font:600 12.5px var(--mono);color:var(--ink2);text-align:right}
 .rc2-x{font-size:12.5px;font-weight:600;color:var(--ink3)!important;padding:2px 6px!important;border-radius:6px}

@@ -4,6 +4,7 @@ import { prisma, runInTx } from "@/lib/prisma";
 import { recomputeStock, precioDeCompra } from "@/lib/bodega/movimientos";
 import { devolverLinea, revertirDevoluciones } from "@/lib/bodega/notaCredito";
 import { recalcularCostos } from "@/lib/bodega/preparaciones";
+import { aUnidadBase } from "@/lib/bodega/recetas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ async function loadLinea(req: NextRequest, id: string, lineaId: string, restaura
   const rest = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { bodegaId: true } });
   const linea = await prisma.compraLinea.findUnique({
     where: { id: lineaId },
-    select: { id: true, compraId: true, insumoId: true, cantidad: true, compra: { select: { bodegaId: true, documentoTipo: true, fecha: true, restaurantId: true } } },
+    select: { id: true, compraId: true, insumoId: true, cantidad: true, unidad: true, compra: { select: { bodegaId: true, documentoTipo: true, fecha: true, restaurantId: true } }, insumo: { select: { unidadBase: true, contenidoPorUnidad: true, unidadContenido: true } } },
   });
   if (!linea || linea.compraId !== id) return { error: "Línea no encontrada", status: 404 as const };
   if (!rest?.bodegaId || linea.compra.bodegaId !== rest.bodegaId) return { error: "No autorizado", status: 403 as const };
@@ -64,12 +65,21 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const iva = precioTotal - precioNeto;
   const LSEL = { id: true, cantidad: true, unidad: true, precioNeto: true, iva: true, precioTotal: true, precioUnitario: true, insumo: { select: { id: true, nombre: true } } } as const;
 
+  // La línea conserva su unidad (p. ej. "kg"); el lote y el stock van en unidad base.
+  const unidadIngreso = (linea.unidad || linea.insumo?.unidadBase || "").toUpperCase();
+  const insBase = { unidadBase: linea.insumo?.unidadBase || unidadIngreso, contenidoPorUnidad: linea.insumo?.contenidoPorUnidad, unidadContenido: linea.insumo?.unidadContenido };
+  const cantidadBase = aUnidadBase(cantidad, unidadIngreso, insBase);
+  if (cantidadBase == null || !(cantidadBase > 0)) return NextResponse.json({ error: "La unidad no es compatible con este insumo" }, { status: 400 });
+  const ratio = cantidad / cantidadBase;
+  const precioUnitarioBase = precioUnitNeto * ratio;
+  const precioConIvaBase = precioUnitConIva * ratio;
+
   // Nota de crédito: se devuelve lo que se había sacado y se vuelve a sacar la cantidad nueva.
   if (linea.compra.documentoTipo === "nota_credito") {
     const ins = await runInTx(async (tx) => {
       await revertirDevoluciones(tx, [lineaId]);
       await tx.compraLinea.update({ where: { id: lineaId }, data: { cantidad: -cantidad, precioNeto: -precioNeto, iva: -iva, precioTotal: -precioTotal, precioUnitario: precioUnitNeto } });
-      if (linea.insumoId) await devolverLinea(tx, { bodegaId: linea.compra.bodegaId!, restaurantId: linea.compra.restaurantId || restaurantId, insumoId: linea.insumoId, cantidad, compraLineaId: lineaId, fecha: linea.compra.fecha });
+      if (linea.insumoId) await devolverLinea(tx, { bodegaId: linea.compra.bodegaId!, restaurantId: linea.compra.restaurantId || restaurantId, insumoId: linea.insumoId, cantidad: cantidadBase, compraLineaId: lineaId, fecha: linea.compra.fecha });
       return linea.insumoId ? tx.insumo.findUnique({ where: { id: linea.insumoId }, select: INSUMO_SELECT }) : null;
     });
     const lineaAct = await prisma.compraLinea.findUnique({ where: { id: lineaId }, select: LSEL });
@@ -78,8 +88,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const insumo = await runInTx(async (tx) => {
     await tx.compraLinea.update({ where: { id: lineaId }, data: { cantidad, precioNeto, iva, precioTotal, precioUnitario: precioUnitNeto } });
-    if (lote) await tx.insumoLote.update({ where: { id: lote.id }, data: { cantidadInicial: cantidad, cantidadRestante: cantidad, precioUnitario: precioUnitConIva } });
-    const ins = await recomputeStock(tx, linea.insumoId!, await precioDeCompra(tx, linea.insumoId!, precioUnitNeto));
+    if (lote) await tx.insumoLote.update({ where: { id: lote.id }, data: { cantidadInicial: cantidadBase, cantidadRestante: cantidadBase, precioUnitario: precioConIvaBase } });
+    const ins = await recomputeStock(tx, linea.insumoId!, await precioDeCompra(tx, linea.insumoId!, precioUnitarioBase));
     if (linea.compra.bodegaId) await recalcularCostos(tx, linea.compra.bodegaId); // preparaciones que lo usan
     return ins;
   });

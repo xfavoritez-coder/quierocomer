@@ -2480,6 +2480,9 @@ model Insumo {
   rendimiento          Float?
   precioConRendimiento Float?
   familia              String?
+  /// Presentación: cuánto contenido tiene 1 unidad base (ej: 1 sobre = 5 GR). Puente unidad↔gramos en recetas y movimientos. 004.
+  contenidoPorUnidad   Float?
+  unidadContenido      UnidadMedida?
   compraLineas         CompraLinea[]
   conteoLineas         ConteoLinea[]
   bodega               Bodega             @relation(fields: [bodegaId], references: [id])

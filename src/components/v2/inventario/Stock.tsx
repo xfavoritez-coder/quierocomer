@@ -18,6 +18,7 @@ type Insumo = {
   id: string; nombre: string; categoria: string; unidadBase: string; ultimoPrecio: number | null; rendimiento: number | null;
   precioConRendimiento: number | null; familia: string | null; stockActual: number; valorStock: number; precioConIva: number | null;
   fotoUrl: string | null; esCritico: boolean; activo?: boolean; lotes?: Lote[];
+  contenidoPorUnidad?: number | null; unidadContenido?: string | null;
 };
 type FamCfg = { stockMinimo: number; cantidadSolicitar: number; proveedorId: string | null; proveedorNombre: string | null };
 type Familia = { familia: string; sumStock: number; insumos: number; unidad: string; config: FamCfg | null };
@@ -28,6 +29,10 @@ type Accion = "ingreso" | "retiro" | "ajustar";
 const u = (x: string) => UNIDAD_LABEL[x] || x.toLowerCase();
 // Nombre del producto, con su unidad entre paréntesis si la config lo pide (ej: "Arroz Sushi (Kilo)").
 const nombreUn = (nombre: string, unidadBase: string, on: boolean) => on ? `${nombre} (${UNIDAD_NOMBRE[unidadBase] || UNIDAD_LABEL[unidadBase] || unidadBase})` : nombre;
+// Unidades discretas (se cuentan por pieza): admiten «presentación» (contenido en peso/volumen).
+const DISCRETAS = ["UN", "DOCENA", "PAQUETE", "CAJA", "BANDEJA", "ATADO"];
+const MEDIBLES = ["GR", "KG", "ML", "LT"];
+const tienePres = (it?: { contenidoPorUnidad?: number | null; unidadContenido?: string | null } | null) => !!(it && it.contenidoPorUnidad && it.contenidoPorUnidad > 0 && it.unidadContenido);
 const COLS = ["#F6E7CF", "#E3EFDF", "#F3E1DA", "#E4E9F2", "#EFE6F2", "#E8EEE0", "#F4EBD8"];
 const col = (s: string) => COLS[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % COLS.length];
 const MOTIVO: Record<string, string> = { consumo: "Consumo", merma: "Merma", ajuste: "Ajuste", otro: "Otro", venta: "Venta", produccion: "Producción", devolucion: "Devolución al proveedor" };
@@ -206,6 +211,8 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
     precio: it?.ultimoPrecio != null ? String(it.ultimoPrecio) : "", rend: it?.rendimiento != null ? String(it.rendimiento) : "100",
     familia: it?.familia ?? "", fotoUrl: it?.fotoUrl ?? null as string | null, activo: it?.activo ?? true,
     minimo: fam?.config ? String(fam.config.stockMinimo) : "",
+    contenido: it?.contenidoPorUnidad != null ? String(it.contenidoPorUnidad) : "",
+    unidadContenido: it?.unidadContenido ?? "GR",
   });
   const [famNueva, setFamNueva] = useState(false);
   const [datosOpen, setDatosOpen] = useState(nuevo);
@@ -226,8 +233,9 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
   const [mMotivo, setMMotivo] = useState("VENCIDO");
   const [mRetiro, setMRetiro] = useState("consumo");
   const [mNota, setMNota] = useState("");
+  const [mUnidad, setMUnidad] = useState(it?.unidadBase || "UN");
   const [moving, setMoving] = useState(false);
-  useEffect(() => { setMq(accion === "ajustar" && it ? qty(it.stockActual).replace(/\./g, "") : ""); setMPrecio(""); setMNota(""); }, [accion]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setMq(accion === "ajustar" && it ? qty(it.stockActual).replace(/\./g, "") : ""); setMPrecio(""); setMNota(""); setMUnidad(it?.unidadBase || "UN"); }, [accion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadMovs = useCallback(() => {
     if (!it) return;
@@ -256,7 +264,13 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
     if (!Number.isFinite(precioNum) || precioNum < 0) { setErr("El precio es obligatorio."); setDatosOpen(true); return; }
     if (!Number.isFinite(rendNum) || rendNum <= 0) { setErr("El aprovechamiento es obligatorio."); setDatosOpen(true); return; }
     setSaving(true); setErr("");
-    const payload = { restaurantId, nombre: d.nombre, categoria: d.categoria, unidadBase: d.unidad, ultimoPrecio: d.precio, rendimiento: d.rend, familia: d.familia, fotoUrl: d.fotoUrl, ...(nuevo ? {} : { activo: d.activo }) };
+    const conPres = DISCRETAS.includes(d.unidad);
+    const payload = {
+      restaurantId, nombre: d.nombre, categoria: d.categoria, unidadBase: d.unidad, ultimoPrecio: d.precio, rendimiento: d.rend, familia: d.familia, fotoUrl: d.fotoUrl,
+      contenidoPorUnidad: conPres && d.contenido ? d.contenido : "",
+      unidadContenido: conPres && d.contenido ? d.unidadContenido : "",
+      ...(nuevo ? {} : { activo: d.activo }),
+    };
     const r = await fetch(nuevo ? "/api/panel/bodega/insumos" : `/api/panel/bodega/insumos/${it!.id}`, { method: nuevo ? "POST" : "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const x = await r.json().catch(() => ({}));
     if (!r.ok) { setSaving(false); setErr(x.error || "No se pudo guardar."); return; }
@@ -308,6 +322,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
       body = { tipo: "ingreso", cantidad: n, ...(mPrecio && parseFloat(mPrecio) >= 0 ? { precioConIva: mPrecio } : {}) };
     } else {
       body = mClase === "merma" ? { tipo: "retiro", cantidad: n, motivo: "merma", mermaMotivo: mMotivo } : { tipo: "retiro", cantidad: n, motivo: mRetiro };
+      if (tienePres(it) && mUnidad !== it!.unidadBase) body.unidad = mUnidad; // consumo en gramos/ml según presentación
     }
     if (mNota.trim()) body.nota = mNota.trim();
     setMoving(true);
@@ -337,7 +352,9 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
           : <div className="q-tgs">{[["consumo", "Consumo"], ["otro", "Otro"]].map(([k, l]) => <button key={k} type="button" className={mRetiro === k ? "on" : ""} onClick={() => setMRetiro(k)}>{l}</button>)}</div>}
       </>)}
       <div className="q-g2">
-        <Field label={accion === "ajustar" ? "¿Cuánto hay?" : "Cantidad"}><div className="q-cin"><input inputMode="decimal" autoFocus value={mq} onChange={(e) => setMq(e.target.value)} placeholder="0" /><em>{un}</em></div></Field>
+        <Field label={accion === "ajustar" ? "¿Cuánto hay?" : "Cantidad"}><div className="q-cin"><input inputMode="decimal" autoFocus value={mq} onChange={(e) => setMq(e.target.value)} placeholder="0" />
+          {accion === "retiro" && tienePres(it) ? <select className="q-uin" value={mUnidad} onChange={(e) => setMUnidad(e.target.value)}>{[it!.unidadBase, it!.unidadContenido!].map((x) => <option key={x} value={x}>{u(x)}</option>)}</select> : <em>{un}</em>}
+        </div></Field>
         {accion === "ingreso" ? <Field label={`Precio por ${un}`} opt hint="Con IVA. Si lo dejas vacío, usa el último precio."><input inputMode="decimal" value={mPrecio} onChange={(e) => setMPrecio(e.target.value.replace(/[^\d.,]/g, "").replace(",", "."))} placeholder="$" /></Field>
           : accion === "ajustar" ? <Field label="Según el sistema"><div className="q-mval">{qty(it.stockActual)} {un}</div></Field> : <div />}
       </div>
@@ -373,6 +390,15 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
       {d.familia.trim() && (
         <Field label={`Stock mínimo de la familia «${d.familia.trim()}»`} opt hint="Cuando la familia llega a este mínimo, aparece en Por comprar.">
           <div className="q-cin"><input inputMode="decimal" value={d.minimo} onChange={(e) => set("minimo", e.target.value.replace(/[^\d.]/g, ""))} placeholder="0" /><em>{u(d.unidad)}</em></div>
+        </Field>
+      )}
+      {DISCRETAS.includes(d.unidad) && (
+        <Field label="Presentación" opt hint="Cuánto contiene 1 unidad, para usar este producto en gramos o ml dentro de recetas y retiros. Ej: 1 sobre = 5 g. Déjalo vacío si no aplica.">
+          <div className="q-presrow">
+            <span>1 {u(d.unidad)} =</span>
+            <input inputMode="decimal" value={d.contenido} onChange={(e) => set("contenido", e.target.value.replace(/[^\d.]/g, ""))} placeholder="0" />
+            <select value={d.unidadContenido} onChange={(e) => set("unidadContenido", e.target.value)}>{MEDIBLES.map((x) => <option key={x} value={x}>{UNIDAD_NOMBRE[x]} ({UNIDAD_LABEL[x]})</option>)}</select>
+          </div>
         </Field>
       )}
       {!nuevo && <div className="q-swwrap"><Switch on={d.activo} onChange={(v) => set("activo", v)} label="Activo" hint="Un insumo desactivado no aparece en Stock; lo ves en «Inactivos»." /></div>}
@@ -493,6 +519,8 @@ function StockStyles() {
     .q-hhex{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#FAF9F7;border:1px solid #F3F1EC;border-radius:10px;padding:10px 12px;margin:-2px 0 14px;font-size:13.5px}.q-hhex b{font-variant-numeric:tabular-nums}
     .q-frow{display:flex;gap:8px}.q-frow>input,.q-frow>select{flex:1;min-width:0}
     .q-swwrap .q-sw{padding:12px 0 0}
+    .q-presrow{display:flex;align-items:center;gap:8px}.q-presrow span{white-space:nowrap;color:var(--ink2);font-size:13.5px;font-weight:600}.q-presrow input{width:88px;flex:none}.q-presrow select{flex:1;min-width:0}
+    .q-uin{font:inherit;font-size:13px;border:1px solid var(--pline);border-radius:8px;background:#fff;padding:6px 6px;color:var(--ink2)}
     .q-danger{margin-top:16px;padding-top:14px;border-top:1px solid #F3F1EC;display:flex;flex-direction:column;gap:6px}
     .q-del2{align-self:flex-start;color:#B42318;font-weight:600;font-size:13px;text-decoration:underline;text-underline-offset:3px}
     .q-del2:disabled{opacity:.6}

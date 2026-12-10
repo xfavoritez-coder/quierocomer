@@ -21,6 +21,17 @@ async function assertOwnership(req: NextRequest, restaurantId: string): Promise<
   return r?.ownerId === panelId;
 }
 
+/** Presentación (contenido por unidad). Devuelve los campos a guardar, o un error.
+ *  Si no viene nada en el body: {} (no toca). Si viene vacío/0: limpia (null). */
+export function presentacionData(body: any): { data: Record<string, any> } | { error: string } {
+  if (body?.contenidoPorUnidad === undefined && body?.unidadContenido === undefined) return { data: {} };
+  const cont = Number(body?.contenidoPorUnidad);
+  const uc = typeof body?.unidadContenido === "string" ? body.unidadContenido.trim().toUpperCase() : "";
+  if (!(cont > 0) || !uc) return { data: { contenidoPorUnidad: null, unidadContenido: null } };
+  if (!UNIDADES.includes(uc)) return { error: "Unidad de contenido inválida" };
+  return { data: { contenidoPorUnidad: cont, unidadContenido: uc } };
+}
+
 /** GET /api/panel/bodega/insumos?restaurantId=X → insumos activos de la bodega del local. */
 export async function GET(req: NextRequest) {
   const restaurantId = req.nextUrl.searchParams.get("restaurantId");
@@ -40,6 +51,7 @@ export async function GET(req: NextRequest) {
       id: true, nombre: true, categoria: true, unidadBase: true,
       ultimoPrecio: true, rendimiento: true, precioConRendimiento: true, familia: true,
       stockActual: true, fotoUrl: true, esCritico: true, activo: true,
+      contenidoPorUnidad: true, unidadContenido: true,
     },
   });
 
@@ -111,7 +123,11 @@ export async function POST(req: NextRequest) {
     id: true, nombre: true, categoria: true, unidadBase: true,
     ultimoPrecio: true, rendimiento: true, precioConRendimiento: true, familia: true,
     stockActual: true, fotoUrl: true, esCritico: true,
+    contenidoPorUnidad: true, unidadContenido: true,
   } as const;
+
+  const pres = presentacionData(body);
+  if ("error" in pres) return NextResponse.json({ error: pres.error }, { status: 400 });
 
   const bodegaId = await ensureOwnBodega(restaurantId);
   try {
@@ -131,6 +147,7 @@ export async function POST(req: NextRequest) {
           stockActual: 0,
           fotoUrl,
           esCritico: body?.esCritico === true,
+          ...pres.data,
         },
         select: INSUMO_SELECT,
       });

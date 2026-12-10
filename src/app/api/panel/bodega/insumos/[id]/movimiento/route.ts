@@ -4,6 +4,7 @@ import { prisma, runInTx } from "@/lib/prisma";
 import { aplicarEfecto } from "@/lib/bodega/movimientos";
 import { quienEs } from "@/lib/bodega/quien";
 import { MERMA_KEYS } from "@/lib/bodega/mermas";
+import { aUnidadBase } from "@/lib/bodega/recetas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,9 +41,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!Number.isFinite(cantidad) || cantidad <= 0) return NextResponse.json({ error: "Cantidad inválida" }, { status: 400 });
 
   const rest = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { bodegaId: true } });
-  const insumo = await prisma.insumo.findUnique({ where: { id }, select: { bodegaId: true, stockActual: true, ultimoPrecio: true } });
+  const insumo = await prisma.insumo.findUnique({ where: { id }, select: { bodegaId: true, stockActual: true, ultimoPrecio: true, unidadBase: true, contenidoPorUnidad: true, unidadContenido: true } });
   if (!insumo) return NextResponse.json({ error: "Insumo no encontrado" }, { status: 404 });
   if (!rest?.bodegaId || insumo.bodegaId !== rest.bodegaId) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+
+  // Unidad opcional: si viene una unidad distinta a la base (ej. gramos con presentación), se convierte a unidad base.
+  let cantidadBase = cantidad;
+  const unidad = typeof body?.unidad === "string" ? body.unidad.trim().toUpperCase() : "";
+  if (unidad && unidad !== insumo.unidadBase) {
+    const conv = aUnidadBase(cantidad, unidad, insumo);
+    if (conv == null || !(conv > 0)) return NextResponse.json({ error: "La unidad no es compatible con este insumo" }, { status: 400 });
+    cantidadBase = conv;
+  }
 
   const nota = typeof body?.nota === "string" && body.nota.trim() ? body.nota.trim().slice(0, 240) : null;
   const MOTIVOS = ["consumo", "merma", "ajuste", "otro"];
@@ -65,7 +75,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const out = await runInTx(async (tx) => {
-    const eff = await aplicarEfecto(tx, { insumoId: id, tipo: tipo as "ingreso" | "retiro", cantidad, precioConIva: precio, fecha: new Date() });
+    const eff = await aplicarEfecto(tx, { insumoId: id, tipo: tipo as "ingreso" | "retiro", cantidad: cantidadBase, precioConIva: precio, fecha: new Date() });
     await tx.movimientoInsumo.create({ data: { insumoId: id, bodegaId: insumo.bodegaId, restaurantId, tipo, motivo, mermaMotivo, registradoPor, cantidad: eff.cantidadAplicada, costoUnitario: eff.costoUnitario, costoTotal: eff.costoTotal, nota, detalle: eff.detalle } });
     const insumoUpd = await tx.insumo.findUnique({ where: { id }, select: INSUMO_SELECT });
     return { insumo: insumoUpd, eff };

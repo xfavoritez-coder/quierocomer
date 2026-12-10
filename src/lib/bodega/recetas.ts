@@ -35,6 +35,38 @@ export function unidadesPara(base: string): UnidadMedida[] {
   return (Object.keys(DIM) as UnidadMedida[]).filter((k) => DIM[k][0] === d);
 }
 
+// ── Presentación (contenido por unidad): puente unidad discreta ↔ contenido (ej: 1 sobre = 5 g) ──
+export type Presentacion = { unidadBase: string; contenidoPorUnidad?: number | null; unidadContenido?: string | null };
+const tienePres = (i: Presentacion) => !!(i.contenidoPorUnidad && i.contenidoPorUnidad > 0 && i.unidadContenido);
+
+/** Convierte `cantidad` de la unidad `unidad` a la UNIDAD BASE del insumo. Usa el puente de
+ *  presentación si la unidad es del contenido (ej: base «Unidad», contenido 5 GR → 10 GR = 2 unidades).
+ *  null si no es compatible ni por dimensión ni por presentación. */
+export function aUnidadBase(cantidad: number, unidad: string, i: Presentacion): number | null {
+  const directo = convertir(cantidad, unidad, i.unidadBase);
+  if (directo != null) return directo;
+  if (tienePres(i)) {
+    const enContenido = convertir(cantidad, unidad, i.unidadContenido!);
+    if (enContenido != null) return enContenido / (i.contenidoPorUnidad as number);
+  }
+  return null;
+}
+
+/** Unidades válidas para escribir una cantidad de este insumo: las de su dimensión base,
+ *  más las de la dimensión del contenido si tiene presentación. */
+export function unidadesParaInsumo(i: Presentacion): UnidadMedida[] {
+  const base = unidadesPara(i.unidadBase);
+  if (tienePres(i)) for (const x of unidadesPara(i.unidadContenido!)) if (!base.includes(x)) base.push(x);
+  return base;
+}
+
+/** Unidad y cantidad por defecto al agregar una línea para este insumo: si tiene presentación,
+ *  parte en su contenido (ej: 5 g = 1 unidad); si no, el default por dimensión. */
+export function lineaPorDefectoInsumo(i: Presentacion): { cantidad: number; unidad: UnidadMedida } {
+  if (tienePres(i)) return { cantidad: i.contenidoPorUnidad as number, unidad: i.unidadContenido as UnidadMedida };
+  return lineaPorDefecto(i.unidadBase);
+}
+
 /** Unidad y cantidad por defecto al agregar una línea: 1 un, 100 g o 50 ml (v55). */
 export function lineaPorDefecto(base: string): { cantidad: number; unidad: UnidadMedida } {
   const d = DIM[base]?.[0];
@@ -50,6 +82,8 @@ export type InsumoCalc = {
   ultimoPrecio: number | null;
   rendimiento: number | null;
   precioConRendimiento: number | null;
+  contenidoPorUnidad?: number | null;
+  unidadContenido?: string | null;
 };
 export type LineaCalc = { insumoId: string; cantidad: number; unidad: string; tipo?: string };
 export type PrepCalc = { id: string; insumoId: string; rinde: number; lineas: LineaCalc[] };
@@ -98,7 +132,7 @@ export function crearCalculadora(insumos: InsumoCalc[], preps: PrepCalc[]) {
   function costoLinea(l: LineaCalc, visitando?: Set<string>): number | null {
     const i = byId.get(l.insumoId);
     if (!i) return null;
-    const q = convertir(l.cantidad, l.unidad, i.unidadBase);
+    const q = aUnidadBase(l.cantidad, l.unidad, i);
     const c = costoUnit(l.insumoId, visitando);
     if (q == null || c.sinPrecio) return null;
     return q * c.valor;
@@ -141,14 +175,14 @@ export function tonoMargen(m: number, meta = META_MARGEN): "ok" | "mid" | "low" 
 /** Cuántas porciones alcanzan con el stock de hoy y qué se acaba primero (solo ingredientes). */
 export function porcionesPosibles(
   lineas: LineaCalc[],
-  stock: (insumoId: string) => { stock: number; unidadBase: string } | null
+  stock: (insumoId: string) => ({ stock: number } & Presentacion) | null
 ): { n: number; limitante: string } | null {
   let best: { n: number; limitante: string } | null = null;
   for (const l of lineas) {
     if (l.tipo === "envase") continue;
     const s = stock(l.insumoId);
     if (!s) continue;
-    const q = convertir(l.cantidad, l.unidad, s.unidadBase);
+    const q = aUnidadBase(l.cantidad, l.unidad, s);
     if (q == null || q <= 0) continue;
     const n = Math.max(0, Math.floor(s.stock / q + 1e-9));
     if (!best || n < best.n) best = { n, limitante: l.insumoId };
