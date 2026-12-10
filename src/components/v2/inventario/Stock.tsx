@@ -281,6 +281,8 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
   const [mUnidad, setMUnidad] = useState(it?.unidadBase || "UN");
   const [moving, setMoving] = useState(false);
   useEffect(() => { setMq(accion === "ajustar" && it ? qty(it.stockActual).replace(/\./g, "") : ""); setMPrecio(""); setMNota(""); setMUnidad(it?.unidadBase || "UN"); setMRetiro(cfg.retiroMotivos[0] || ""); }, [accion]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Si la config llega después de montar (o cambia), deja el primer motivo preseleccionado.
+  useEffect(() => { setMRetiro((prev) => (cfg.retiroMotivos.includes(prev) ? prev : (cfg.retiroMotivos[0] || ""))); }, [cfg.retiroMotivos]);
 
   const loadMovs = useCallback(() => {
     if (!it) return;
