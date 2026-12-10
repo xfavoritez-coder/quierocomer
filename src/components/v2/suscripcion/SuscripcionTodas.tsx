@@ -128,7 +128,6 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
                 <span className="st-hx-eb">{elegidas.length ? (elegidas.length === 1 ? "PAGAS 1 SUCURSAL" : `PAGAS ${elegidas.length} SUCURSALES JUNTAS`) : "ELIGE QUÉ SUCURSALES PAGAS"}</span>
                 {/* Título (dueño, dic 2026): llena el lado izquierdo, que quedaba vacío junto al total. */}
                 <h2 className="st-hx-h">{elegidas.length > 1 ? "Un solo pago y todas quedan al día" : elegidas.length ? "Deja tu sucursal al día" : "Paga tus sucursales en un solo pago"}</h2>
-                {ahorro > 0 && elegidas.length > 0 && <span className="st-hx-ah"><Gift />Ahorras <b>{fmt(neto(ahorro))}</b> + IVA este mes con el descuento multisucursal</span>}
                 <div className="st-hx-av">
                   <span className="st-hx-lg">{elegidas.slice(0, 5).map((f) => <Logo key={f.id} f={f} />)}{fuera.slice(0, 2).map((f) => <Logo key={f.id} f={f} tenue />)}</span>
                   <small>{elegidas.length ? `Cada una queda al día 30 días más${fuera.length ? ` · ${fuera.map((f) => (f.marca || f.nombre).split(" · ")[0]).join(", ")} ya al día` : ""}` : "Marca abajo las sucursales que pagas tú."}{conAuto > 0 ? ` · ${conAuto} con pago automático` : ""}</small>
