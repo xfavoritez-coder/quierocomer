@@ -24,6 +24,7 @@ export type BillingStatus = {
 let _status: BillingStatus | null = null;
 let _rid: string | null = null;
 let _loading = false;
+let _pedido: string | null = null; // local cuyo estado ya se pidió al servidor
 let _listeners = new Set<() => void>();
 
 function notify() { _listeners.forEach((l) => l()); }
@@ -43,8 +44,16 @@ function guardar(rid: string, d: BillingStatus) {
   try { localStorage.setItem(CLAVE(rid), JSON.stringify(d)); } catch { /* sin almacenamiento */ }
 }
 
+/** Parte con lo último guardado del local, ANTES del primer dibujo (sin esto la cinta aparecía un instante
+ *  después que la página: «desaparece y aparece» en cada recarga, dueño dic 2026). */
+function partirConGuardado(restaurantId: string) {
+  if (_rid === restaurantId || typeof window === "undefined") return;
+  _status = leerGuardado(restaurantId);
+  _rid = restaurantId;
+}
+
 function fetchBilling(restaurantId: string) {
-  if (_rid === restaurantId && (_status || _loading)) return;
+  if (_rid === restaurantId && _pedido === restaurantId && (_status || _loading)) return;
   // Nuevo restaurantId: partir con lo último guardado de ese local (o nada)
   if (_rid !== restaurantId) {
     _status = leerGuardado(restaurantId);
@@ -52,6 +61,7 @@ function fetchBilling(restaurantId: string) {
     if (_status) notify();
   }
   _loading = true;
+  _pedido = restaurantId;
   fetch(`/api/billing/status?restaurantId=${restaurantId}`)
     .then((r) => r.ok ? r.json() : null)
     .then((d) => {
@@ -70,6 +80,7 @@ export function refreshBillingStatus() {
   if (_rid) {
     _loading = false;
     _status = null;
+    _pedido = null;
     fetchBilling(_rid);
   }
 }
@@ -79,6 +90,7 @@ export function refreshBillingStatus() {
  * BillingStatus con un solo fetch a /api/billing/status.
  */
 export function useBillingStatus(restaurantId: string | null): BillingStatus | null {
+  if (restaurantId) partirConGuardado(restaurantId);
   const status = useSyncExternalStore(subscribe, getSnapshot, () => null);
 
   useEffect(() => {

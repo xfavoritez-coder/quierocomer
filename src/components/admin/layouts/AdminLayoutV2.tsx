@@ -266,7 +266,8 @@ function ordenar(blocks: V2Block[], o: Orden | null): V2Block[] {
 // mostrar varias sucursales), Inicio y Reportes (suman las sucursales y muestran cada una) y las secciones de la
 // cuenta o que ya juntan sucursales (rutas relativas a /panel).
 const VEN_TODAS_EXACTO = ["/", "/analytics", "/punto-de-venta", "/punto-de-venta/historial", "/clientes", "/ecommerce/recuperacion", "/clientes/satisfaccion-y-resenas", "/ecommerce/encuesta", "/menu-digital/resenas", "/pagina-links/resenas", "/administracion/flujo", "/avisos"];
-const VEN_TODAS = ["/configuracion/sucursales", "/perfil", "/usuarios", "/roles", "/suscripcion", "/ayuda", "/mas-modulos"];
+// Inventario (dueño, dic 2026): con «Todas» se ve normal y arriba se elige de qué sucursal es la bodega (bodega/layout.tsx).
+const VEN_TODAS = ["/bodega", "/configuracion/sucursales", "/perfil", "/usuarios", "/roles", "/suscripcion", "/ayuda", "/mas-modulos"];
 
 // Clic en el logo QuieroComer: gira el ícono y recarga el panel completo en Inicio.
 function irInicioGirando(e: React.MouseEvent<HTMLAnchorElement>) {
@@ -985,7 +986,8 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
                   {restaurants.filter((r) => "ids" in vista && vista.ids.includes(r.id)).map((r: any) => (
                     <button key={r.id} onClick={() => elegirSucursal(r.id)}>
                       <Logo r={r} size={22} />
-                      <span>{lugar(r) || r.name}{vista.tipo === "todas" && marcas.length > 1 && <small>{r.name}</small>}</span>
+                      {/* Siempre el nombre del local arriba y la comuna o sucursal abajo (dueño, dic 2026). */}
+                      <span>{r.name}{lugar(r) && <small>{lugar(r)}</small>}</span>
                       <ChevronRight className="i" />
                     </button>
                   ))}
@@ -1075,7 +1077,7 @@ const CSS = `
 .v2-porsuc-l{display:flex;flex-direction:column;gap:8px;text-align:left}
 .v2-porsuc-l button{text-align:left;display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border:1px solid var(--line)!important;background:#fff!important;border-radius:12px;font-weight:600;color:var(--ink)!important}
 .v2-porsuc-l button:hover{border-color:#E9A548!important;background:var(--amber-tint2)!important}
-.v2-porsuc-l button>span{flex:1;min-width:0}.v2-porsuc-l small{display:block;font-weight:500;font-size:12px;color:var(--mute)}
+.v2-porsuc-l button>span:not(.v2-logo){flex:1;min-width:0}.v2-porsuc-l .v2-logo{flex:none}.v2-porsuc-l small{display:block;font-weight:500;font-size:12px;color:var(--mute)}
 .v2-porsuc-l .i{color:var(--mute)}
 .v2-pfoot{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
 .v2-pnote{margin:6px 9px 2px;color:var(--mute);font-size:12px}

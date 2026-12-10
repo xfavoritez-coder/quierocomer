@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Gift, Lock, X, ShoppingCart, Tag } from "lucide-react";
 import { iconoMod } from "./iconos";
-import { aplicarMulti, aplicarPrecios, dctoMulti, incluidosDePlanes, TRAMOS_MULTI } from "@/lib/precios/catalogo";
+import { aplicarMulti, aplicarPrecios, dctoMulti, incluidosDePlanes, seleccionDe, TRAMOS_MULTI } from "@/lib/precios/catalogo";
 import type { PedidosCiclo } from "./VitrinaPlan";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { guardarVista } from "@/components/v2/vistaSucursal";
@@ -323,9 +323,10 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
   const puedeGuardar = !iguales && mensual != null && f.mensual > 0 && mensual <= f.mensual && f.estado === "ACTIVE";
   const guardarSinPagar = async () => {
     setGuardando(true); setMsg(null);
-    // subscription-pay no deja en $0 los incluidos nuevos: solo se mandan los que ya tenía (bajar de plan).
-    const items = sel.filter((id) => !incluidos.has(id) || f.itemIds.includes(id)).map((id) => { const p = cat!.plans.find((x) => x.id === id); return p ? { itemId: id, itemType: "plan", categoryId: p.categoryId === "tienda-online" ? "tienda-online" : "__plans" } : { itemId: id, itemType: "addon", categoryId: null }; });
-    const res = await fetch("/api/billing/subscription-pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: f.id, items }) });
+    // Mismo guardado que Mi suscripción de una sucursal (/api/billing/plan/pagar, modo «cambio»): deja los módulos
+    // incluidos en $0, recalcula el combo y respeta lo bonificado. Con el período vigente y bajando, no cobra nada.
+    const seleccion = seleccionDe(sel.map((itemId) => ({ itemId })));
+    const res = await fetch("/api/billing/plan/pagar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: f.id, seleccion, modo: "cambio" }) });
     const d = await res.json().catch(() => ({}));
     if (res.ok && d.action === "pay" && d.url) { window.location.href = d.url; return; }
     if (res.ok) return onGuardado();
