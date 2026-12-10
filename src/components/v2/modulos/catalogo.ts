@@ -317,7 +317,7 @@ export type Local = {
   pruebas?: Record<string, { inicio: string; fin: string; estado: "activa" | "terminada" | "contratada" }>;
 };
 /** Módulos con prueba gratis de 7 días. */
-export const CON_PRUEBA = ["tienda-online", "punto-de-venta", "inventario", "finanzas", "pedidos-whatsapp", "recuperacion-de-clientes"];
+export const CON_PRUEBA = ["tienda-online", "punto-de-venta", "inventario", "finanzas", "pedidos-whatsapp", "recuperacion-de-clientes", "repartidores"];
 /** Días que quedan de una prueba activa (redondeado hacia arriba), o null. */
 export function diasPrueba(p?: { fin: string; estado: string } | null): number | null {
   if (!p || p.estado !== "activa") return null;

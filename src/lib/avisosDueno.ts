@@ -16,7 +16,7 @@ const BASE = "https://quierocomer.com";
 
 const NOMBRE_MODULO: Record<string, string> = {
   "tienda-online": "Tienda online", "punto-de-venta": "Punto de venta", inventario: "Inventario",
-  finanzas: "Finanzas", "pedidos-whatsapp": "Pedidos por WhatsApp",
+  finanzas: "Finanzas", "pedidos-whatsapp": "Pedidos por WhatsApp", repartidores: "Repartidores",
 };
 
 type Aviso = {

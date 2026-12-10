@@ -144,7 +144,7 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
     // a activarlo antes de que se apague (con el descuento del primer mes).
     safe((async () => {
       const ps = (await pruebasDe([restaurantId]))[restaurantId] || {};
-      const NOM: Record<string, string> = { "tienda-online": "la tienda online", "punto-de-venta": "el punto de venta", inventario: "Inventario", finanzas: "Finanzas", "pedidos-whatsapp": "Pedidos Wsp", "recuperacion-de-clientes": "Recuperación de clientes" };
+      const NOM: Record<string, string> = { "tienda-online": "la tienda online", "punto-de-venta": "el punto de venta", inventario: "Inventario", finanzas: "Finanzas", "pedidos-whatsapp": "Pedidos Wsp", "recuperacion-de-clientes": "Recuperación de clientes", repartidores: "Repartidores" };
       for (const [m, pr] of Object.entries(ps)) {
         if (!pr || pr.estado !== "activa") continue;
         const ini = new Date(pr.inicio), fin = new Date(pr.fin);

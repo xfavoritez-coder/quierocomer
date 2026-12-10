@@ -1,5 +1,5 @@
 // Prueba gratis de 7 días (dueño, dic 2026): Tienda online, Punto de venta, Inventario, Finanzas, Pedidos Wsp,
-// Recuperación y Carta inteligente.
+// Recuperación, Carta inteligente y Repartidores.
 // La activa el propio local desde la vitrina del módulo, una sola vez por módulo y local, sin tarjeta.
 //
 // NO usa billing_subscription (un ítem TRIALING se suma al cobro mensual): se guarda aparte en
@@ -26,7 +26,7 @@ import { guardarPromo, leerPromo } from "@/lib/billing/promo";
 import { IDS_CARTA } from "@/lib/billing/cartaPagada";
 import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
 
-export const MODULOS_PRUEBA = ["tienda-online", "punto-de-venta", "inventario", "finanzas", "pedidos-whatsapp", "recuperacion-de-clientes", "carta-inteligente"] as const;
+export const MODULOS_PRUEBA = ["tienda-online", "punto-de-venta", "inventario", "finanzas", "pedidos-whatsapp", "recuperacion-de-clientes", "carta-inteligente", "repartidores"] as const;
 export type ModuloPrueba = (typeof MODULOS_PRUEBA)[number];
 export const DIAS_PRUEBA = 7;
 export const PCT_DESCUENTO = 20;
@@ -38,8 +38,10 @@ export type Pruebas = Partial<Record<ModuloPrueba, Prueba>>;
 type Guardado = Pruebas & { _promo?: { desde: string } };
 
 const CLAVE = (rid: string) => `prueba:${rid}`;
-const MARCA: Partial<Record<ModuloPrueba, "ecommerceEnabled" | "posEnabled" | "bodegaEnabled">> = {
+const MARCA: Partial<Record<ModuloPrueba, "ecommerceEnabled" | "posEnabled" | "bodegaEnabled" | "centroPedidosEnabled">> = {
   "tienda-online": "ecommerceEnabled", "punto-de-venta": "posEnabled", inventario: "bodegaEnabled",
+  // Repartidores (dic 2026): su marca es la del Centro de pedidos (ver modActivo en components/v2/modulos/catalogo.ts).
+  repartidores: "centroPedidosEnabled",
 };
 // Pedidos Wsp usa la marca al revés: orderingNavHidden = true lo esconde.
 const WSP = "pedidos-whatsapp";
@@ -47,6 +49,8 @@ const ITEMS_WSP = ["d812571e-4a3e-416c-8162-2e9c1c66a16a", "pedidos-wa", "whatsa
 // Recuperación de clientes no tiene marca propia: se enciende con recovery.enabled de la config de la tienda.
 const REC = "recuperacion-de-clientes";
 const ITEMS_REC = ["recuperacion", "87bd789c-a022-431b-a6ff-6c663e113b0c", "tienda-alto"];
+// Repartidores: el módulo suelto o un plan que lo trae (POS Profesional, Tienda 500 e ilimitada).
+const ITEMS_REP = ["repartidores", "049ffb16-5b73-4515-8131-63fd4d39c98b", "premium", "tienda-crecer", "tienda-alto"];
 async function recuperacionOn(rid: string): Promise<boolean> {
   const r = await prisma.restaurant.findUnique({ where: { id: rid }, select: { ecommerceStoreConfig: true } });
   const c = r?.ecommerceStoreConfig as { recovery?: { enabled?: boolean } } | null;
@@ -108,7 +112,7 @@ export function finDePrueba(inicio: Date): Date {
 
 /** ¿El local ya puede usar el módulo sin prueba? (si es así, no se ofrece). */
 async function yaLoTiene(rid: string, m: ModuloPrueba): Promise<boolean> {
-  const r = await prisma.restaurant.findUnique({ where: { id: rid }, select: { ecommerceEnabled: true, posEnabled: true, bodegaEnabled: true, orderingNavHidden: true, slug: true, plan: true } });
+  const r = await prisma.restaurant.findUnique({ where: { id: rid }, select: { ecommerceEnabled: true, posEnabled: true, bodegaEnabled: true, centroPedidosEnabled: true, orderingNavHidden: true, slug: true, plan: true } });
   if (!r) return true;
   if (m === CARTA) return r.plan !== "FREE" || (await cartaContratada(rid));
   if (m === WSP) return !r.orderingNavHidden;
@@ -167,7 +171,7 @@ export async function aplicarDescuentoPrueba(rid: string): Promise<boolean> {
 /** ¿Contrató algo después de empezar la prueba? (cualquier ítem activado desde entonces). */
 async function contratoDesde(rid: string, m: ModuloPrueba, desde: Date): Promise<boolean> {
   const where = { restaurantId: rid, status: "ACTIVE", activatedAt: { gte: desde } } as const;
-  const filtro = m === "tienda-online" ? { categoryId: "tienda-online" } : m === "punto-de-venta" ? { categoryId: "__plans" } : m === WSP ? { itemId: { in: ITEMS_WSP } } : m === REC ? { itemId: { in: ITEMS_REC } } : m === CARTA ? { itemId: { in: IDS_CARTA } } : {};
+  const filtro = m === "tienda-online" ? { categoryId: "tienda-online" } : m === "punto-de-venta" ? { categoryId: "__plans" } : m === WSP ? { itemId: { in: ITEMS_WSP } } : m === REC ? { itemId: { in: ITEMS_REC } } : m === CARTA ? { itemId: { in: IDS_CARTA } } : m === "repartidores" ? { itemId: { in: ITEMS_REP } } : {};
   return (await prisma.billingSubscription.count({ where: { ...where, ...filtro } })) > 0;
 }
 
