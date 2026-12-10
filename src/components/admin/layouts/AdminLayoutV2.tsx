@@ -61,7 +61,10 @@ type V2Block = { sec?: string; groups: V2Group[] };
 const LABELS: Record<string, string> = {
   "": "Inicio",
   "/menus": "Productos",
-  "/pagina-links": "Página de links",
+  "/pagina-links": "Diseño",
+  "/pagina-links/botones": "Botones",
+  "/pagina-links/configuracion": "Configuración",
+  "/menu-digital/tu-qr": "Tu QR",
   "/analytics": "Reportes",
   "/clientes": "Clientes",
   "/clientes/campanas": "Campañas",
@@ -208,10 +211,11 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       // antes en Clientes › Satisfacción y reseñas): va antes de Reportes.
       g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r) && !(r === "/control" && bodegaTieneControl)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)
         // Reportes del menú digital (página propia, al final del submenú).
-        .flatMap((i, k, xs) => k === xs.length - 1 ? [i, { label: "Reportes", href: `${base}/menu-digital/reportes` }] : [i])),
+        // «Tu QR» (dueño, dic 2026): QR de la carta, QR ya impresos y carta en tu dominio (antes en Página de links).
+        .flatMap((i, k, xs) => k === xs.length - 1 ? [i, { label: "Tu QR", href: `${base}/menu-digital/tu-qr` }, { label: "Reportes", href: `${base}/menu-digital/reportes` }] : [i])),
       // Página de links (dic 2026): incluida para todos los locales; va después de Menú digital.
       // Reseñas (dueño, dic 2026) se movió desde Menú digital: va como subsección de Página de links.
-      g("paginalinks", "Página de links", Link2, (carta?.items.length || by["ecommerce"]?.items.length) ? [{ label: "Página de links", href: `${base}/pagina-links` }, ...(ver.clientes ? [{ label: "Reseñas", href: `${base}/pagina-links/resenas` }] : [])] : [], undefined, true),
+      g("paginalinks", "Página de links", Link2, (carta?.items.length || by["ecommerce"]?.items.length) ? [{ label: "Diseño", href: `${base}/pagina-links` }, { label: "Botones", href: `${base}/pagina-links/botones` }, { label: "Configuración", href: `${base}/pagina-links/configuracion` }, ...(ver.clientes ? [{ label: "Reseñas", href: `${base}/pagina-links/resenas` }] : [])] : [], undefined, true),
       g("whatsapp", "Pedidos Wsp", MessageCircle, items(by["ordering"])),
       g("app", "Mi App", Smartphone, items(by["app"])),
     ]) },

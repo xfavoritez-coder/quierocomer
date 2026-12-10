@@ -2,7 +2,7 @@
 // Canales de venta › Página de links (dic 2026). El dueño arma su página pública quierocomer.com/<slug>:
 // qué botones se muestran y en qué orden, links propios, redes, frase y horario. Y sus dos QR por separado:
 // uno a la página de links y otro directo a la carta.
-// Direcciones: ?pestana=qr · ?agregar=1 (agregar link) · ?editar=<id> (editar link propio).
+// Direcciones: ?agregar=1 (agregar link) · ?editar=<id> (editar link propio).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ColoresMarca } from "@/components/v2/ColoresMarca";
 import { QRCodeCanvas } from "qrcode.react";
@@ -34,7 +34,17 @@ type Datos = {
   local: { nombre: string; slug: string; address: string; lat: number | null; lng: number | null; logoUrl: string | null; oscuro: boolean; acento: string; horas: Horas | null };
 };
 
-export default function PaginaLinksPanel() {
+/** Secciones (dueño, dic 2026): Página de links › Diseño · Botones · Configuración (y Reseñas, aparte), y Menú digital ›
+ *  Tu QR (QR de la carta, qué abren los QR ya impresos y carta en tu dominio). Misma pantalla y mismo guardado. */
+export type SeccionLinks = "diseno" | "botones" | "config" | "qr";
+const TITULOS: Record<SeccionLinks, [string, string, string]> = {
+  diseno: ["Página de links", "Diseño", "Cómo se ve tu página: portada, colores, texto, horario y redes."],
+  botones: ["Página de links", "Botones", "Qué botones aparecen, en qué orden y tus links propios."],
+  config: ["Página de links", "Configuración", "Tu link, qué se abre al entrar y el QR de tu página."],
+  qr: ["Menú digital", "Tu QR", "El QR de tu carta para las mesas y qué abren los QR que ya imprimiste."],
+};
+
+export default function PaginaLinksPanel({ seccion = "diseno" }: { seccion?: SeccionLinks }) {
   const { selectedRestaurantId: rid } = useAdminSession();
   const [sp, setSp] = useParams();
   const [d, setD] = useState<Datos | null>(null);
@@ -47,6 +57,7 @@ export default function PaginaLinksPanel() {
   const [guardando, setGuardando] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [verIgual, setVerIgual] = useState(false);
+  const [verPrev, setVerPrev] = useState(false); // celular: la vista previa se abre con «Ver cómo queda»
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
 
   useEffect(() => {
@@ -62,7 +73,6 @@ export default function PaginaLinksPanel() {
 
   const dirCambio = JSON.stringify(dir) !== dirOrig;
   const cambios = (!!cfg && JSON.stringify(cfg) !== orig) || dirCambio;
-  const pestana = sp.get("pestana") === "qr" ? "qr" : "links";
   const editarId = sp.get("editar");
   const abiertoLink = sp.get("agregar") === "1" || !!editarId;
 
@@ -93,29 +103,33 @@ export default function PaginaLinksPanel() {
   const salto = saltoDe(cfg, botonesDe(cfg, d.disponibles));
   const editando = editarId ? cfg.links.find((l) => l.id === editarId && l.tipo === "propio") : undefined;
 
+  const [eb, titulo, lead] = TITULOS[seccion];
+  const vistaPrevia = (
+    <div className={`q-pl-phone${salto && !verIgual ? " salta" : ""}`}>
+      {salto && !verIgual && (
+        <div className="q-pl-skip"><b><ArrowRight />Tu link se salta esta página</b>
+          <small>Quien entre a {url.replace("https://", "")} llega directo a <b>{salto.titulo}</b>.</small>
+          <button type="button" onClick={() => setVerIgual(true)}>Ver la página igual</button></div>
+      )}
+      <PaginaLinksVista previa nombre={d.local.nombre} logoUrl={d.local.logoUrl} frase={cfg.frase} portada={cfg.portada} botones={botonesDe(cfg, d.disponibles)} redes={{ ...cfg.redes, maps: cfg.redes.maps && dir.address ? (dir.lat != null ? `https://www.google.com/maps/search/?api=1&query=${dir.lat},${dir.lng}` : dir.address) : "" }}
+        horas={d.local.horas} mostrarHorario={cfg.horario} oscuro={(cfg.modo || (d.local.oscuro ? "DARK" : "LIGHT")) === "DARK"} acento={cfg.color || d.local.acento} />
+    </div>
+  );
+
   return (
     <div className="q q-pl">
       <V2Styles /><PlStyles />
-      <div className="q-pl-eb">Canales de venta</div>
-      <h1>Página de links</h1>
-      <p className="q-lead">Tu link para Instagram, WhatsApp y tus QR: todo lo de tu local en un solo lugar.</p>
+      <div className="q-pl-eb">{eb}</div>
+      <h1>{titulo}</h1>
+      <p className="q-lead">{lead}</p>
 
-      <div className="q-pl-url">
-        <span className="q-pl-urlt"><Link2 /><b>{url.replace("https://", "")}</b></span>
-        <Btn onClick={() => { navigator.clipboard?.writeText(url).then(() => say("Link copiado")).catch(() => say(url)); }}><Copy />Copiar</Btn>
-        <a className="q-btn q-ghost" href={`/${d.local.slug}`} target="_blank" rel="noreferrer"><ExternalLink />Abrir</a>
-      </div>
-
-      <div className="q-pl-tabs">
-        <button className={pestana === "links" ? "on" : ""} onClick={() => setSp({ pestana: null })}>Links</button>
-        <button className={pestana === "qr" ? "on" : ""} onClick={() => setSp({ pestana: "qr" })}>Códigos QR</button>
-      </div>
-
-      {pestana === "links" ? (
+      {seccion === "qr" ? (
+        <TuQr slug={d.local.slug} nombre={d.local.nombre} qr={cfg.qrImpreso || d.qrHoy} setQr={(k) => set({ qrImpreso: k })}
+          cartaDominio={d.cartaDominio || null} enDominio={!!cfg.cartaEnDominio} setEnDominio={(v) => set({ cartaEnDominio: v || undefined })} />
+      ) : (
         <div className="q-pl-grid">
           <div className="q-pl-ed">
-            <QueSeAbre cfg={cfg} d={d} set={set} />
-
+            {seccion === "diseno" && <>
             <section className="q-pl-card">
               <h2>Portada</h2>
               <p className="q-pl-sub">Una foto de tu local o tus platos arriba de la página. Se difumina hacia abajo. Mejor horizontal.</p>
@@ -131,13 +145,20 @@ export default function PaginaLinksPanel() {
             </section>
 
             <section className="q-pl-card">
-              <h2>Diseño</h2>
+              <h2>Colores</h2>
               <p className="q-pl-sub">El color y el modo de tu página de links. El de tu carta QR se cambia en Menú digital › Configuración.</p>
               <ColoresMarca color={cfg.color || d.local.acento} modo={cfg.modo || (d.local.oscuro ? "DARK" : "LIGHT")}
                 onColor={(c) => set({ color: c || "#f4a623" })} onModo={(m) => set({ modo: m })} labelColor="Color de los botones" />
             </section>
 
-            <Botones cfg={cfg} d={d.disponibles} set={set} abrir={(id) => setSp(id ? { editar: id } : { agregar: "1" })} />
+            <section className="q-pl-card">
+              <h2>Texto y horario</h2>
+              <Field label="Frase bajo tu nombre" opt hint="Por ejemplo: «Pizzas a la piedra en Ñuñoa desde 2015»."><input className="q-in" maxLength={120} value={cfg.frase || ""} onChange={(e) => set({ frase: e.target.value })} /></Field>
+              <div style={{ marginTop: 14 }}>
+                <Switch on={cfg.horario && !!d.local.horas} onChange={(v) => set({ horario: v })} label="Mostrar si estás abierto"
+                  hint={d.local.horas ? "Muestra «Abierto ahora» y al tocarlo se ven los horarios de toda la semana." : "Aún no tienes horario configurado en Pedidos o Tienda online."} />
+              </div>
+            </section>
 
             <section className="q-pl-card">
               <h2>Redes sociales</h2>
@@ -153,32 +174,30 @@ export default function PaginaLinksPanel() {
                 {!!cfg.redes.maps && <div className="q-pl-dir"><AddressPicker mapa={false} address={dir.address} lat={dir.lat} lng={dir.lng} onChange={(a, la, ln) => setDir({ address: a, lat: la, lng: ln })} /></div>}
               </div>
             </section>
+            </>}
 
+            {seccion === "botones" && <Botones cfg={cfg} d={d.disponibles} set={set} abrir={(id) => setSp(id ? { editar: id } : { agregar: "1" })} />}
+
+            {seccion === "config" && <>
             <section className="q-pl-card">
-              <h2>Texto y horario</h2>
-              <Field label="Frase bajo tu nombre" opt hint="Por ejemplo: «Pizzas a la piedra en Ñuñoa desde 2015»."><input className="q-in" maxLength={120} value={cfg.frase || ""} onChange={(e) => set({ frase: e.target.value })} /></Field>
-              <div style={{ marginTop: 14 }}>
-                <Switch on={cfg.horario && !!d.local.horas} onChange={(v) => set({ horario: v })} label="Mostrar si estás abierto"
-                  hint={d.local.horas ? "Muestra «Abierto ahora» y al tocarlo se ven los horarios de toda la semana." : "Aún no tienes horario configurado en Pedidos o Tienda online."} />
+              <h2>Tu link</h2>
+              <p className="q-pl-sub">Ponlo en tu Instagram, WhatsApp y Google.</p>
+              <div className="q-pl-url">
+                <span className="q-pl-urlt"><Link2 /><b>{url.replace("https://", "")}</b></span>
+                <Btn onClick={() => { navigator.clipboard?.writeText(url).then(() => say("Link copiado")).catch(() => say(url)); }}><Copy />Copiar</Btn>
+                <a className="q-btn q-ghost" href={`/${d.local.slug}`} target="_blank" rel="noreferrer"><ExternalLink />Abrir</a>
               </div>
             </section>
+            <QueSeAbre cfg={cfg} d={d} set={set} />
+            <QrCard id="qr-links" titulo="QR de tu página de links" sub="Para tu vitrina, bolsas, flyers o tarjetas: muestra todo lo de tu local." url={url} archivo={`qr-pagina-de-links-${d.local.slug}.png`} nombre={d.local.nombre} />
+            </>}
           </div>
-          <aside className="q-pl-prev">
-            <div className="q-pl-prevh">Así se ve</div>
-            <div className={`q-pl-phone${salto && !verIgual ? " salta" : ""}`}>
-              {salto && !verIgual && (
-                <div className="q-pl-skip"><b><ArrowRight />Tu link se salta esta página</b>
-                  <small>Quien entre a {url.replace("https://", "")} llega directo a <b>{salto.titulo}</b>.</small>
-                  <button type="button" onClick={() => setVerIgual(true)}>Ver la página igual</button></div>
-              )}
-              <PaginaLinksVista previa nombre={d.local.nombre} logoUrl={d.local.logoUrl} frase={cfg.frase} portada={cfg.portada} botones={botonesDe(cfg, d.disponibles)} redes={{ ...cfg.redes, maps: cfg.redes.maps && dir.address ? (dir.lat != null ? `https://www.google.com/maps/search/?api=1&query=${dir.lat},${dir.lng}` : dir.address) : "" }}
-                horas={d.local.horas} mostrarHorario={cfg.horario} oscuro={(cfg.modo || (d.local.oscuro ? "DARK" : "LIGHT")) === "DARK"} acento={cfg.color || d.local.acento} />
-            </div>
+          <aside className={`q-pl-prev${verPrev ? " abierta" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) setVerPrev(false); }}>
+            <div className="q-pl-prevh">Así se ve{verPrev && <button type="button" className="q-pl-prevx" onClick={() => setVerPrev(false)}>Cerrar</button>}</div>
+            {vistaPrevia}
           </aside>
+          <button type="button" className={`q-pl-verfab${cambios ? " alto" : ""}`} onClick={() => setVerPrev(true)}><ExternalLink />Ver cómo queda</button>
         </div>
-      ) : (
-        <Qrs slug={d.local.slug} nombre={d.local.nombre}
-          cartaDominio={d.cartaDominio || null} enDominio={!!cfg.cartaEnDominio} setEnDominio={(v) => set({ cartaEnDominio: v || undefined })} />
       )}
 
       {cambios && (
@@ -300,7 +319,6 @@ function QueSeAbre({ cfg, d, set }: { cfg: ConfigLinks; d: Datos; set: (p: Parti
     if (m === "links") return set({ entrada: "links", directo: undefined });
     set({ entrada: "directo", directo: elegido || activos.find((x) => x.id === "carta")?.id || activos[0]?.id });
   };
-  const qr = cfg.qrImpreso || d.qrHoy;
   return (
     <section className="q-pl-card q-pl-abre">
       <h2>¿Qué se abre?</h2>
@@ -318,40 +336,37 @@ function QueSeAbre({ cfg, d, set }: { cfg: ConfigLinks; d: Datos; set: (p: Parti
           </span>
         </div>
       </div>
-      <div className="q-pl-ar q-pl-ar2">
-        <span className="q-pl-ari"><QrCode /></span>
-        <span><b>Tus QR ya impresos</b><small>quierocomer.com/qr/{d.local.slug}</small></span>
-      </div>
-      <div className="q-pl-opts">
-        {([["carta", "Abrir la carta directo", "Ideal si están en las mesas."], ["links", "Igual que tu link", "Abre lo mismo que elegiste arriba."]] as const).map(([k, t, sub]) => (
-          <button type="button" key={k} className={qr === k ? "on" : ""} onClick={() => set({ qrImpreso: k })}><i /><span><b>{t}</b><small>{sub}</small></span></button>
-        ))}
-      </div>
     </section>
   );
 }
 
-function Qrs({ slug, nombre, cartaDominio, enDominio, setEnDominio }: {
-  slug: string; nombre: string;
+function TuQr({ slug, nombre, qr, setQr, cartaDominio, enDominio, setEnDominio }: {
+  slug: string; nombre: string; qr: "links" | "carta"; setQr: (k: "links" | "carta") => void;
   cartaDominio: string | null; enDominio: boolean; setEnDominio: (v: boolean) => void;
 }) {
-  const tarjetas: [string, string, string, string][] = [
-    ["links", "QR de tu página de links", "Para tu vitrina, bolsas, flyers o tarjetas: muestra todo lo de tu local.", `${BASE}/${slug}`],
-    ["carta", "QR de tu carta", "Para las mesas: abre tu carta directo, sin pasos extra.", cartaDominio && enDominio ? `https://${cartaDominio}` : `${BASE}/qr/${slug}?carta=1`],
-  ];
+  const url = cartaDominio && enDominio ? `https://${cartaDominio}` : `${BASE}/qr/${slug}?carta=1`;
   return (
-    <>
-      <div className="q-pl-qrs">
-        {tarjetas.map(([k, t, s, u]) => <QrCard key={k} id={`qr-${k}`} titulo={t} sub={s} url={u} archivo={`qr-${k === "links" ? "pagina-de-links" : "carta"}-${slug}.png`} nombre={nombre} />)}
-      </div>
-      {cartaDominio && (
-        <section className="q-pl-card" style={{ marginTop: 16 }}>
-          <h2>Tu carta en tu dominio</h2>
-          <Switch on={enDominio} onChange={setEnDominio} label={`Abrir en ${cartaDominio.split("/")[0]}`}
-            hint={`Tu carta queda en ${cartaDominio}. Tus QR de siempre siguen funcionando y llevan solos ahí. Así quien mira tu carta y después compra en tu tienda online es la misma persona en Clientes: ves lo que miró y lo que pidió.`} />
+    <div className="q-pl-tqr">
+      <QrCard id="qr-carta" titulo="QR de tu carta" sub="Para las mesas: abre tu carta directo, sin pasos extra." url={url} archivo={`qr-carta-${slug}.png`} nombre={nombre} />
+      <div className="q-pl-tqrd">
+        <section className="q-pl-card">
+          <h2>Tus QR ya impresos</h2>
+          <p className="q-pl-sub">Los QR que imprimiste antes (quierocomer.com/qr/{slug}). ¿Qué abren?</p>
+          <div className="q-pl-opts">
+            {([["carta", "Abrir la carta directo", "Ideal si están en las mesas."], ["links", "Mi página de links", "Abre lo mismo que tu link (Página de links › Configuración)."]] as const).map(([k, t, sub]) => (
+              <button type="button" key={k} className={qr === k ? "on" : ""} onClick={() => setQr(k)}><i /><span><b>{t}</b><small>{sub}</small></span></button>
+            ))}
+          </div>
         </section>
-      )}
-    </>
+        {cartaDominio && (
+          <section className="q-pl-card">
+            <h2>Tu carta en tu dominio</h2>
+            <Switch on={enDominio} onChange={setEnDominio} label={`Abrir en ${cartaDominio.split("/")[0]}`}
+              hint={`Tu carta queda en ${cartaDominio}. Tus QR de siempre siguen funcionando y llevan solos ahí. Así quien mira tu carta y después compra en tu tienda online es la misma persona en Clientes: ves lo que miró y lo que pidió.`} />
+          </section>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -466,7 +481,16 @@ function PlStyles() {
     .q-pl-opts i{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--pline);flex:none;margin-top:1px}
     .q-pl-opts button.on i{box-shadow:inset 0 0 0 5px var(--amber)}
     .q-pl-opts b{display:block;font-size:14px}.q-pl-opts small{font-size:12.5px;color:var(--ink3)}
-    @media(max-width:980px){.q-pl-grid{grid-template-columns:1fr}.q-pl-prev{position:static}.q-pl-phone{max-width:360px;margin:0 auto}}
+    .q-pl-verfab{display:none}
+    .q-pl-prevx{float:right;border:0;background:#fff;color:#57534E;font:inherit;font-size:13px;font-weight:700;border-radius:999px;padding:6px 14px;cursor:pointer}
+    .q-pl-tqr{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:16px;align-items:start}.q-pl-tqrd{display:flex;flex-direction:column;gap:16px}
+    @media(max-width:980px){.q-pl-grid{grid-template-columns:1fr}.q-pl-phone{max-width:360px;margin:0 auto}
+      .q-pl-prev{display:none}
+      .q-pl-prev.abierta{display:block;position:fixed;inset:0;z-index:80;background:rgba(41,37,36,.55);padding:72px 16px 24px;overflow:auto}
+      .q-pl-prev.abierta .q-pl-prevh{color:#fff;max-width:360px;margin:0 auto 10px;line-height:30px}
+      .q-pl-verfab{display:inline-flex;align-items:center;gap:8px;position:fixed;right:16px;bottom:20px;z-index:70;border:0;border-radius:999px;padding:12px 18px;background:#FEAC01;color:#fff;font:inherit;font-size:14px;font-weight:700;white-space:nowrap;box-shadow:0 10px 24px -10px rgba(168,110,0,.7);cursor:pointer}
+      .q-pl-verfab svg{width:16px;height:16px}.q-pl-verfab.alto{bottom:88px}
+      .q-pl-tqr{grid-template-columns:1fr}}
     @media(max-width:700px){.q-pl-redes,.q-pl-qrs,.q-pl-opts{grid-template-columns:1fr}.q-pl-cardh{flex-direction:column}.q-pl-mini{width:28px}.q-pl-save{left:12px;right:12px;transform:none}.q-pl-save span{display:none}.q-pl-save .q-btn{flex:1;justify-content:center}}
   `}</style>;
 }
