@@ -146,7 +146,7 @@ const CSS = `
 .pd-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px}
 .pd-tabs button{padding:10px 14px;font-weight:600;color:var(--ink3);border-bottom:2px solid transparent!important;margin-bottom:-1px;display:inline-flex;align-items:center;gap:7px}
 .pd-tabs button.on{color:var(--ink);border-bottom-color:var(--amber)!important}
-.pd-tabs button b{font-size:12px;font-weight:700;background:var(--amber);color:#fff;border-radius:999px;padding:1px 7px;min-width:20px;text-align:center}
+.pd-tabs button b{font-size:12px;font-weight:700;background:#FFF4D6;color:#A86E00;border-radius:999px;padding:1px 7px;min-width:20px;text-align:center}
 .pd-tabs button b.mute{background:#F3F1EC;color:var(--ink3)}
 .pd-tools{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 .pd-search{position:relative;flex:1 1 260px;min-width:0;max-width:480px}
@@ -336,9 +336,9 @@ const CSS = `
  .pd-colsel button i{width:8px;height:8px;border-radius:50%}
  .pd-colsel button span{font-family:var(--mono);font-size:12px;color:var(--ink3);margin-left:auto}
  .pd-colsel button em{font-style:normal;overflow:hidden;text-overflow:ellipsis}
- .pd-colsel button.on{background:var(--amber)!important;color:#fff!important;box-shadow:none}
- .pd-colsel button.on i{background:#fff!important}
- .pd-colsel button.on span{color:#fff}
+ .pd-colsel button.on{background:#FFF4D6!important;color:#A86E00!important;box-shadow:inset 0 0 0 1.5px #F7DD9A}
+
+ .pd-colsel button.on span{color:#A86E00}
  .pd-board{display:block;overflow:visible}
  .pd-col{display:none;background:none;border:0;padding:0}
  .pd-col.on{display:flex}

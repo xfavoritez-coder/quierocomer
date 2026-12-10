@@ -27,3 +27,5 @@ Excepciones: cuando el dueño diga «no subas», o cuando primero haya que mostr
 # Regla de diseño: botones ámbar
 
 Todo botón con fondo ámbar (#FEAC01 o tonos parecidos) lleva la letra blanca (#fff), nunca negra ni café oscuro.
+
+El ámbar fuerte (#FEAC01 de fondo) es SOLO para botones de acción. Filtros o pestañas seleccionadas, chips, contadores, pastillas y etiquetas usan ámbar suave: fondo #FFF4D6, texto #A86E00, borde #F7DD9A.
