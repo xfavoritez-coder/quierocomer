@@ -30,15 +30,25 @@ interface State {
   // Secciones del POS visibles para ESTE usuario (null = todas). El dueño ve todas.
   posSections: string[] | null
   userName: string | null
+  /** Plan vencido pasada la holgura (dic 2026): desde cuándo el POS está en pausa (ISO). null = funciona normal. */
+  pausadoDesde: string | null
 }
 
 // Global singleton — fetched once for the lifetime of the SPA session.
 // Arranca VACÍO (no con el FALLBACK): así ninguna pantalla muestra datos de un
 // restaurante equivocado mientras resuelve el real (evita el flash de otra caja).
 let _restaurantId = ''
-let _state: State = { restaurantId: '', restaurant: null, restaurants: [], loading: true, posEnabled: null, isOwner: null, posSections: null, userName: null }
+let _state: State = { restaurantId: '', restaurant: null, restaurants: [], loading: true, posEnabled: null, isOwner: null, posSections: null, userName: null, pausadoDesde: null }
 let _listeners = new Set<() => void>()
 let _fetched = false
+
+// Mismo criterio que el panel: pago atrasado (el cron lo marca 5 días después del vencimiento), salvo bonificados y demo.
+function pausadoDesde(r: any): string | null {
+  if (!r || r.billingExempt || r.isDemo) return null
+  if (r.subscriptionStatus !== 'PAST_DUE' && r.subscriptionStatus !== 'UNPAID') return null
+  const fin = r.currentPeriodEnd ? new Date(r.currentPeriodEnd).getTime() : Date.now()
+  return new Date(fin + 5 * 864e5).toISOString()
+}
 
 function notify() { _listeners.forEach(l => l()) }
 
@@ -73,7 +83,7 @@ function init() {
           const r = await fetch(`/api/pos/restaurant?id=${id}`).then(r => r.ok ? r.json() : null)
           if (r?.id) {
             syncEventsRestaurant(id)
-            _state = { restaurantId: id, restaurant: { id: r.id, name: r.name, slug: r.slug, logoUrl: r.logoUrl ?? null, branchName: r.branchName ?? null }, restaurants: [], loading: false, posEnabled: typeof r.posEnabled === "boolean" ? r.posEnabled : null, isOwner: null, posSections: null, userName: null }
+            _state = { restaurantId: id, restaurant: { id: r.id, name: r.name, slug: r.slug, logoUrl: r.logoUrl ?? null, branchName: r.branchName ?? null }, restaurants: [], loading: false, posEnabled: typeof r.posEnabled === "boolean" ? r.posEnabled : null, isOwner: null, posSections: null, userName: null, pausadoDesde: null }
             notify()
             return
           }
@@ -99,6 +109,7 @@ function init() {
         // El dueño ve todo el POS; un team member se limita a su posSections (null = todas).
         posSections: !data.teamMember ? null : (Array.isArray((rest as any)?.posSections) ? (rest as any).posSections : null),
         userName: data.name ?? null,
+        pausadoDesde: pausadoDesde(rest),
       }
       notify()
     })
@@ -139,7 +150,7 @@ export function switchPosBranch(id: string): void {
 export function resetPosRestaurant(): void {
   _fetched = false
   _restaurantId = ''
-  _state = { restaurantId: '', restaurant: null, restaurants: [], loading: true, posEnabled: null, isOwner: null, posSections: null, userName: null }
+  _state = { restaurantId: '', restaurant: null, restaurants: [], loading: true, posEnabled: null, isOwner: null, posSections: null, userName: null, pausadoDesde: null }
   notify()
 }
 

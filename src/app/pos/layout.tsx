@@ -3,6 +3,7 @@ import { Toaster } from 'sonner'
 import PosServiceWorker from './PosServiceWorker'
 import AppPosAlPanel from './AppPosAlPanel'
 import PosOrderSound from './components/PosOrderSound'
+import PosPlanPausa from './PosPlanPausa'
 import './pos.css'
 
 export const metadata: Metadata = {
@@ -91,6 +92,7 @@ export default function PosLayout({ children }: { children: React.ReactNode }) {
       <PosServiceWorker />
       <AppPosAlPanel />
       <PosOrderSound />
+      <PosPlanPausa />
       {children}
       <Toaster
         position="bottom-center"

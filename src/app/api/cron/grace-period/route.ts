@@ -12,7 +12,8 @@ const GRACE_DAYS = 5; // mismo plazo que muestra Mi suscripción
  * - Day 0 (expiry day): handled by expiry-notify cron (email + WA)
  * - Day 1-5 (grace): subscription stays ACTIVE, everything works
  * - Day 5+: sets subscriptionStatus = PAST_DUE, orderingEnabled = false, quita precio especial y descuento
- *   (pauses online orders, carta QR stays visible, POS closes open tables but no new ones)
+ *   (pauses online orders, carta QR stays visible; el POS muestra la pantalla de pausa: src/app/pos/PosPlanPausa.tsx)
+ *   Corre a las 7:10 UTC (~4 AM en Chile) para que la pausa no caiga en medio de un turno.
  *
  * When payment is received (webhook), status returns to ACTIVE and
  * orderingEnabled is set back to true.

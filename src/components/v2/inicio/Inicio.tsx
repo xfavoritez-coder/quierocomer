@@ -819,6 +819,9 @@ export default function InicioV2() {
         </div>
         {conVentas && sinVentasHoy && !cargando && <span className="q-per-n">Aún no hay ventas hoy · <button type="button" onClick={() => setPeriodo("ayer")}>Ver ayer</button></span>}
       </div>
+      {/* Plan vencido (dueño, dic 2026): pasada la holgura, el POS y los pedidos online quedan en pausa. Tarjeta roja
+          fija en Inicio + una ventana al entrar, una vez al día. Nada se borra. */}
+      {ini?.atencion.pagoPendiente && <PlanPausado dueno={session?.role === "OWNER" || session?.role === "SUPERADMIN"} />}
       {conVentas ? <>
       {periodo === "hoy" && !cargando && records && (() => {
         // Sucursales que hoy superaron su mejor día de la historia.
@@ -1121,4 +1124,46 @@ export function Styles() {
       .q-suc>div{grid-template-columns:minmax(0,1fr) 96px}.q-suc .q-tr{display:none}
       .q-wel{gap:14px}.q-ring{width:68px;height:68px}.q-ring span{width:54px;height:54px;font-size:15px}.q-wel h1{font-size:22px}}
   `}</style>;
+}
+
+function PlanPausado({ dueno }: { dueno: boolean }) {
+  const k = `qcpausa:${new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" })}`;
+  const [modal, setModal] = useState(false);
+  useEffect(() => { try { if (!localStorage.getItem(k)) setModal(true); } catch { /* sin almacenamiento */ } }, [k]);
+  const cerrar = () => { try { localStorage.setItem(k, "1"); } catch { /* sin almacenamiento */ } setModal(false); };
+  const pagar = () => { cerrar(); window.location.href = "/panel/suscripcion"; };
+  const txt = "Tu Punto de venta y los pedidos de tu tienda online están en pausa. Tus ventas, productos y clientes siguen guardados: al pagar, todo vuelve a funcionar al tiro.";
+  return (<>
+    <div className="q-pz" role="alert">
+      <span className="q-pz-i" aria-hidden>!</span>
+      <div className="q-pz-t"><b>Tu plan está vencido</b><span>{txt}</span></div>
+      {dueno ? <button type="button" className="q-pz-b" onClick={pagar}>Pagar ahora</button> : <span className="q-pz-n">Avísale al dueño del local</span>}
+    </div>
+    {modal && <div className="q-pz-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) cerrar(); }}>
+      <div className="q-pz-m" role="dialog" aria-modal="true" aria-label="Tu plan está vencido">
+        <span className="q-pz-i big" aria-hidden>!</span>
+        <h3>Tu plan está vencido</h3>
+        <p>{txt}</p>
+        <div className="q-pz-f">
+          <button type="button" className="q-pz-g" onClick={cerrar}>Ahora no</button>
+          {dueno ? <button type="button" className="q-pz-b" onClick={pagar}>Pagar y reactivar</button> : <button type="button" className="q-pz-b" onClick={cerrar}>Entendido</button>}
+        </div>
+      </div>
+    </div>}
+    <style>{`
+      .q-pz{display:flex;align-items:center;gap:14px;background:#FEF2F2;border:1px solid #FECACA;border-radius:18px;padding:16px;margin:18px 0 16px}
+      .q-pz-i{flex:none;width:40px;height:40px;border-radius:50%;background:#B42318;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}
+      .q-pz-i.big{width:52px;height:52px;font-size:26px;margin:0 auto 12px}
+      .q-pz-t{flex:1;min-width:0}.q-pz-t b{display:block;font-size:16px;font-weight:800;color:#991B1B}.q-pz-t span{display:block;font-size:13px;color:#7F1D1D;margin-top:3px;line-height:1.45}
+      .q .q-pz-b{flex:none;white-space:nowrap;background:#B42318;color:#fff;border:0;border-radius:12px;padding:11px 18px;font:inherit;font-weight:700;cursor:pointer}
+      .q .q-pz-b:hover{background:#912018}
+      .q .q-pz-g{white-space:nowrap;background:#fff;color:#57534E;border:1px solid #E7E5E4;border-radius:12px;padding:11px 18px;font:inherit;font-weight:600;cursor:pointer}
+      .q-pz-n{flex:none;font-size:13px;font-weight:600;color:#991B1B}
+      .q-pz-ov{position:fixed;inset:0;z-index:80;background:rgba(41,37,36,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+      .q-pz-m{width:min(420px,100%);background:#fff;border-radius:18px;padding:26px 22px 20px;text-align:center;box-shadow:0 20px 60px rgba(23,22,15,.25)}
+      .q-pz-m h3{margin:0 0 8px;font-size:19px;font-weight:800;color:#57534E}.q-pz-m p{margin:0 0 18px;font-size:14px;line-height:1.5;color:#78716C}
+      .q-pz-f{display:flex;gap:10px;justify-content:center}.q .q-pz-f button{flex:1;width:auto;min-width:0;padding-left:10px;padding-right:10px}
+      @media(max-width:600px){.q-pz{flex-wrap:wrap}.q .q-pz-b{width:100%}.q-pz-n{width:100%}}
+    `}</style>
+  </>);
 }
