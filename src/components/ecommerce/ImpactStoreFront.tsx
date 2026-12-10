@@ -251,7 +251,7 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
       <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none", background: `radial-gradient(120% 55% at 50% -8%, color-mix(in srgb, ${accent} 42%, transparent), transparent 62%), radial-gradient(90% 45% at 100% 28%, color-mix(in srgb, ${accent} 20%, transparent), transparent 58%), radial-gradient(95% 48% at 0% 66%, color-mix(in srgb, ${accent} 18%, transparent), transparent 58%), radial-gradient(120% 50% at 50% 108%, color-mix(in srgb, ${accent} 22%, transparent), transparent 62%)` }} />
 
       {/* ── Header glass ── */}
-      <div ref={headerRef} style={{ position: "sticky", top: 0, zIndex: 40, background: "rgba(16,16,16,0.45)", backdropFilter: "blur(22px) saturate(180%)", WebkitBackdropFilter: "blur(22px) saturate(180%)", borderBottom: "1px solid rgba(255,255,255,0.10)" }}>
+      <div ref={headerRef} style={{ position: "sticky", top: 0, zIndex: 40, background: "rgba(16,16,16,0.45)", backdropFilter: "blur(22px) saturate(180%)", WebkitBackdropFilter: "blur(22px) saturate(180%)", borderBottom: !searchOpen && grouped.length > 0 ? "1px solid transparent" : "1px solid rgba(255,255,255,0.10)" }}>
         <div className="imp-menu-grid" style={{ display: "flex", alignItems: "center", gap: 10, padding: "calc(10px + env(safe-area-inset-top)) 16px 10px" }}>
           <button onClick={() => setMenuOpen(true)} aria-label="Menú" style={glassBtn}><MenuIcon size={18} color="#eaeaea" /></button>
           {tenant.logoUrl
@@ -344,32 +344,25 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
 
       {/* ── Chips de categorías — flotando (glass), sticky al hacer scroll ── */}
       {!searchOpen && grouped.length > 0 && (
-        <div style={{ position: "sticky", top: headerH - 1, zIndex: 38, background: "transparent", display: "flex", alignItems: "center" }}>
+        // Igual que la carta Impact (dueño, dic 2026): la fila de categorías es parte del header glass (mismo vidrio),
+        // así los chips nunca quedan flotando sobre las fotos de los platos.
+        <div style={{ position: "sticky", top: headerH - 1, zIndex: 38, background: "rgba(16,16,16,0.45)", backdropFilter: "blur(22px) saturate(180%)", WebkitBackdropFilter: "blur(22px) saturate(180%)", borderBottom: "1px solid rgba(255,255,255,0.10)", display: "flex", alignItems: "center" }}>
           {chipScroll.left && (
             <button onClick={() => scrollChips(-1)} aria-label="Anterior" style={{ flexShrink: 0, display: "flex", alignItems: "center", padding: "0 4px 0 10px", border: "none", background: "transparent", cursor: "pointer", color: "#fff" }}>
               <ChevronLeft size={22} />
             </button>
           )}
-          <div ref={chipsRef} className="imp-scroll imp-menu-grid" style={{ flex: 1, minWidth: 0, display: "flex", gap: 8, overflowX: "auto", padding: "10px 14px 10px", scrollbarWidth: "none", background: "transparent" }}>
+          <div ref={chipsRef} className="imp-scroll imp-menu-grid" style={{ flex: 1, minWidth: 0, display: "flex", gap: 8, overflowX: "auto", padding: "8px 14px 10px", scrollbarWidth: "none", background: "transparent", maskImage: "linear-gradient(to right, transparent, black 14px, black calc(100% - 20px), transparent)", WebkitMaskImage: "linear-gradient(to right, transparent, black 14px, black calc(100% - 20px), transparent)" }}>
           {grouped.map(({ cat }) => {
             const on = cat.id === activeCat;
             return (
               <button key={cat.id} data-cat={cat.id} onClick={() => scrollToCategory(cat.id)} style={{
+                // Mismo chip que la carta Impact oscura: activo con el color de la tienda (borde + tinte suave), el resto discreto.
                 whiteSpace: "nowrap", flexShrink: 0, padding: "10px 18px", fontSize: 15, fontWeight: 800, cursor: "pointer", borderRadius: 999,
-                // Liquid glass NEUTRO (sin tinte de la tienda). El backdrop-filter recorta bien
-                // al pill porque el radio y el filtro van en el MISMO elemento. Nada de sombra
-                // externa oscura (creaba la "franja gris" sobre fotos claras): solo vidrio
-                // translucido + brillo interno especular + borde blanco tenue.
-                // Activo = el mismo vidrio, un poco mas opaco y con borde mas marcado.
-                background: on ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.11)",
-                backdropFilter: "blur(18px) saturate(180%) brightness(1.06)",
-                WebkitBackdropFilter: "blur(18px) saturate(180%) brightness(1.06)",
-                border: on ? "1px solid rgba(255,255,255,0.5)" : "1px solid rgba(255,255,255,0.26)",
-                boxShadow: on
-                  ? "inset 0 1px 0.5px rgba(255,255,255,0.6), inset 0 -6px 12px rgba(255,255,255,0.07)"
-                  : "inset 0 1px 0.5px rgba(255,255,255,0.5), inset 0 -6px 12px rgba(255,255,255,0.06)",
-                color: "#fff",
-                textShadow: "0 1px 5px rgba(0,0,0,0.6)",
+                border: on ? `1px solid color-mix(in srgb, ${accent} 55%, transparent)` : "1px solid rgba(255,255,255,0.13)",
+                background: on ? `color-mix(in srgb, ${accent} 10%, transparent)` : "rgba(255,255,255,0.055)",
+                color: on ? "#fff" : "#8a8a8a",
+                transition: "all 0.2s ease",
               }}>{cat.name}</button>
             );
           })}
