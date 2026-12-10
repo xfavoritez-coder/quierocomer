@@ -126,6 +126,9 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
             <div className="st-hx-top">
               <div className="st-hx-l">
                 <span className="st-hx-eb">{elegidas.length ? (elegidas.length === 1 ? "PAGAS 1 SUCURSAL" : `PAGAS ${elegidas.length} SUCURSALES JUNTAS`) : "ELIGE QUÉ SUCURSALES PAGAS"}</span>
+                {/* Título (dueño, dic 2026): llena el lado izquierdo, que quedaba vacío junto al total. */}
+                <h2 className="st-hx-h">{elegidas.length > 1 ? "Un solo pago y todas quedan al día" : elegidas.length ? "Deja tu sucursal al día" : "Paga tus sucursales en un solo pago"}</h2>
+                {ahorro > 0 && elegidas.length > 0 && <span className="st-hx-ah"><Gift />Ahorras <b>{fmt(neto(ahorro))}</b> + IVA este mes con el descuento multisucursal</span>}
                 <div className="st-hx-av">
                   <span className="st-hx-lg">{elegidas.slice(0, 5).map((f) => <Logo key={f.id} f={f} />)}{fuera.slice(0, 2).map((f) => <Logo key={f.id} f={f} tenue />)}</span>
                   <small>{elegidas.length ? `Cada una queda al día 30 días más${fuera.length ? ` · ${fuera.map((f) => (f.marca || f.nombre).split(" · ")[0]).join(", ")} ya al día` : ""}` : "Marca abajo las sucursales que pagas tú."}{conAuto > 0 ? ` · ${conAuto} con pago automático` : ""}</small>
@@ -275,6 +278,7 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
   const [err, setErr] = useState(false);
   const [sel, setSel] = useState<string[]>(cambio?.itemIds ?? f.itemIds);
   const [cotizado, setCotizado] = useState<{ key: string; valor: number } | null>(cambio ? { key: [...cambio.itemIds].sort().join(","), valor: cambio.mensual } : null);
+  const [errCot, setErrCot] = useState<string | null>(null); // selección cuyo precio no se pudo calcular
   const [guardando, setGuardando] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -297,7 +301,7 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
     if (iguales) return;
     let vivo = true;
     fetch("/api/billing/group-pay/cotizar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: f.id, itemIds: selKey ? selKey.split(",") : [] }) })
-      .then((r) => r.json()).then((d) => { if (vivo && typeof d.mensual === "number") setCotizado({ key: selKey, valor: d.mensual }); }).catch(() => {});
+      .then((r) => r.json()).then((d) => { if (!vivo) return; if (typeof d.mensual === "number") setCotizado({ key: selKey, valor: d.mensual }); else setErrCot(selKey); }).catch(() => { if (vivo) setErrCot(selKey); });
     return () => { vivo = false; };
   }, [selKey, iguales, f.id]);
 
@@ -373,7 +377,7 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
               {mods.map((m) => { const inc = incluidos.has(m.id); const on = inc || sel.includes(m.id); const soon = !inc && m.comingSoon && !f.itemIds.includes(m.id); return (
                 <button type="button" key={m.id} disabled={soon || inc} className={`${on ? "on" : ""}${inc ? " inc" : ""}`} onClick={() => toggle(m.id)} aria-pressed={on}>
                   <span className="se-ic">{iconoMod(m)}</span>
-                  <span className="se-mn"><b>{m.name}</b><small>{inc ? <><s>{fmt(m.price)}</s> Incluido en el plan</> : soon ? "Próximamente" : `${fmt(m.price)} /mes + IVA`}</small></span>
+                  <span className="se-mn"><b>{m.name}</b><small>{inc ? <><s>{fmt(m.price)}</s> Incluido en el plan</> : soon ? "Próximamente" : <>{fmt(m.price)} /mes + IVA{on && <em className="se-ex">Extra</em>}</>}</small></span>
                   <span className={`st-ck${on ? " on" : ""}`}>{on && <Check />}</span>
                 </button>); })}
             </div>
@@ -381,7 +385,7 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
           </>}
         </div>
         <div className="se-f">
-          <span className="se-tot">{iguales ? <><small>Sin cambios</small><b>{fmt(neto(f.mensual))}<span> /mes + IVA</span></b></> : <><small>Nuevo mensual{f.mensual > 0 ? <> · antes <s>{fmt(neto(f.mensual))}</s></> : null}</small><b>{mensual == null ? "…" : fmt(neto(mensual))}<span> /mes + IVA</span></b></>}</span>
+          <span className="se-tot">{iguales ? <><small>Sin cambios</small><b>{fmt(neto(f.mensual))}<span> /mes + IVA</span></b></> : <><small>Nuevo mensual{f.mensual > 0 ? <> · antes <s>{fmt(neto(f.mensual))}</s></> : null}</small>{mensual == null && errCot === selKey ? <b className="se-noc">No pudimos calcular el precio. Cierra e intenta de nuevo.</b> : <b>{mensual == null ? "…" : fmt(neto(mensual))}<span> /mes + IVA</span></b>}</>}</span>
           {msg && <span className="se-err">{msg}</span>}
           {puedeGuardar && <Btn disabled={guardando} onClick={guardarSinPagar}>{guardando ? "Guardando…" : "Guardar sin pagar"}</Btn>}
           <Btn kind="pri" disabled={guardando || (!iguales && mensual == null)} onClick={listo}>{iguales ? (cambio ? "Quitar del carrito" : "Listo") : cambio ? "Actualizar carrito" : "Agregar al carrito"}</Btn>
@@ -431,6 +435,8 @@ function Estilos() {
     .st-hx{position:relative;overflow:hidden;border-radius:22px;padding:24px 24px 20px;margin-bottom:14px;background:radial-gradient(120% 140% at 100% 0%,#FFE9B0 0%,#FFF6DD 42%,#FFFDF7 78%);border:1px solid #F8DE9B}
     .st-hx-top{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap}.st-hx-l{min-width:0}.st-hx-l .q-pill{margin-bottom:8px}
     .st-hx-eb{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;color:#B45309}
+    .st-hx-h{margin:8px 0 0!important;font-size:28px!important;font-weight:800!important;letter-spacing:-.03em;line-height:1.12;color:#292524;max-width:440px}
+    .st-hx-ah{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:13.5px;color:#16794C;font-weight:600}.st-hx-ah b{font-weight:800}.st-hx-ah svg{width:15px;height:15px;flex:none}
     .st-hx-tot{display:flex;align-items:baseline;gap:10px;margin:8px 0 2px}.st-hx-tot b{font-size:42px;font-weight:800;letter-spacing:-.03em;line-height:1;color:#292524;font-variant-numeric:tabular-nums}.st-hx-tot s{font-size:16px;color:#A8A29E;font-weight:600}
     .st-hx-av{display:flex;align-items:center;gap:14px;margin-top:14px;flex-wrap:wrap}.st-hx-av small{font-size:13px;color:#57534E}
     .st-hx-lg{display:flex}.st-hx-lg .st-lg{width:34px;height:34px;border-radius:50%;border:2.5px solid #FFF8E6;margin-right:-9px;background:#fff}.st-hx-lg .st-lg.tenue{opacity:.55}
@@ -446,7 +452,7 @@ function Estilos() {
     .st-hx-tc .ok{background:#FFFAEC;border-color:#F8E3AE}.st-hx-tc .ok b{color:#D97706}
     .st-hx-tc .on{background:#fff;border:2px solid #FEAC01;box-shadow:0 0 0 4px rgba(254,172,1,.14)}.st-hx-tc .on b{color:#B45309;font-size:22px}.st-hx-tc .on small{color:#292524;font-weight:700}
     .st-hx-tc .on i{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#57534E;color:#fff;font-style:normal;font-size:10px;font-weight:700;letter-spacing:.03em;padding:2px 8px;border-radius:99px;white-space:nowrap}
-    @media(max-width:640px){.st-hx{padding:20px 16px 16px}.st-hx-tot b{font-size:34px}.st-hx-r{width:100%;align-items:stretch}.st-hx-r .st-seg{justify-content:center}.st-hx-r .st-hx-bd{align-self:flex-start}.st-hx-tc{grid-template-columns:repeat(2,1fr);row-gap:14px}.st-hx-tc b{font-size:18px}.st-hx-trh{font-size:12.5px}}.st-row:first-child{border-top:0}
+    @media(max-width:640px){.st-hx{padding:20px 16px 16px}.st-hx-h{font-size:22px!important}.st-hx-ah{font-size:12.5px;align-items:flex-start}.st-hx-tot b{font-size:34px}.st-hx-r{width:100%;align-items:stretch}.st-hx-r .st-seg{justify-content:center}.st-hx-r .st-hx-bd{align-self:flex-start}.st-hx-tc{grid-template-columns:repeat(2,1fr);row-gap:14px}.st-hx-tc b{font-size:18px}.st-hx-trh{font-size:12.5px}}.st-row:first-child{border-top:0}
     .st-ck,.q .st-ck{flex:none;box-sizing:border-box;width:22px;height:22px;border-radius:7px;border:2px solid #A8A29E!important;background:#fff!important;box-shadow:none!important;display:grid;place-items:center;padding:0;cursor:pointer;color:#fff;transition:border-color .12s,background .12s}.st-ck:hover:not(:disabled){border-color:#FEAC01!important}.st-ck.on,.q .st-ck.on{background:#FEAC01!important;border-color:#FEAC01!important}.st-ck svg{width:14px;height:14px;stroke-width:3}.st-ck:disabled,.q .st-ck:disabled{cursor:default;background:#F5F4F1!important;border-color:#D6D3CD!important}
     .st-nm b{display:block;font-size:14.5px}.st-nm small{display:block;color:var(--ink3);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.st-nm small.st-pc{color:#B45309;font-weight:600}
     .st-mo{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:96px}.st-mo small{display:block;font-weight:500;color:var(--ink3);font-size:12px}
@@ -478,6 +484,12 @@ function Estilos() {
     .q .se-pl button:disabled,.q .se-md button:disabled{opacity:.5;cursor:default}
     .q .se-md button.inc:disabled{opacity:1}.se-md button.inc small s{color:#A8A29E;margin-right:4px}.se-md button.inc .st-ck{cursor:default}
     .se-ah{display:flex;align-items:center;gap:7px;margin:12px 0 0;padding:9px 12px;border-radius:10px;background:#ECFDF3;color:#15803D;font-size:13px;font-weight:500}.se-ah svg{width:15px;height:15px;flex:none}.se-ah b{font-weight:800}
+    /* Extra (lo pide aparte) vs incluido en el plan (dueño, dic 2026): el incluido va crema y con check suave;
+       el extra, blanco con borde ámbar, check lleno y la etiqueta «Extra». */
+    .q .se-md button.on.inc{background:#FFFBF0;border-color:#F6E2AE}.se-md button.inc .st-ck.on{background:#FCE9BC!important;border-color:#FCE9BC!important;color:#B45309}
+    .q .se-md button.on:not(.inc){background:#fff;border-color:#FEAC01;box-shadow:0 0 0 3px rgba(254,172,1,.12)}
+    .se-ex{display:inline-block;margin-left:6px;font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.02em;color:#B45309;border:1px solid #F5C451;border-radius:99px;padding:0 6px;line-height:15px;vertical-align:1px}
+    .se-noc{font-size:13px!important;font-weight:600!important;color:#B42318!important;letter-spacing:0!important}
     .se-md{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
     .q .se-md button{display:flex;align-items:center;gap:10px}
     .se-ic{width:32px;height:32px;border-radius:9px;background:#F5F4F1;color:#78716C;display:grid;place-items:center;flex:none}.se-ic svg{width:16px;height:16px}

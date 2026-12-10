@@ -21,14 +21,22 @@ export type ItemSel = { itemId: string; itemType: string; categoryId: string | n
 export async function validarItems(restaurantId: string, ids: unknown): Promise<ItemSel[] | null> {
   if (!Array.isArray(ids)) return null;
   const cfg = await getPricing();
-  const actuales = new Set((await prisma.billingSubscription.findMany({ where: { restaurantId, status: { in: ["ACTIVE", "TRIALING"] } }, select: { itemId: true } })).map((s) => s.itemId));
+  const vigentes = await prisma.billingSubscription.findMany({ where: { restaurantId, status: { in: ["ACTIVE", "TRIALING"] } }, select: { itemId: true, itemType: true, categoryId: true } });
+  const actuales = new Set(vigentes.map((s) => s.itemId));
   const out: ItemSel[] = [];
   const categorias = new Set<string>();
   for (const id of new Set(ids.filter((x): x is string => typeof x === "string"))) {
     const plan = cfg.plans.find((p) => p.id === id);
     const addon = plan ? null : cfg.addons.find((p) => p.id === id);
     const item = plan || addon;
-    if (!item) return null;
+    if (!item) {
+      // Ítem antiguo que ya no está en el catálogo (ej. «carta-qr», «pos-expande»): si la sucursal ya lo tiene
+      // activo se mantiene tal cual (no se cancela al pagar); si no lo tiene, la selección no es válida.
+      const v = vigentes.find((s) => s.itemId === id);
+      if (!v) return null;
+      out.push({ itemId: id, itemType: v.itemType, categoryId: v.categoryId ?? null });
+      continue;
+    }
     if (item.comingSoon && !actuales.has(id)) return null;
     if (plan) {
       const cat = plan.categoryId && plan.categoryId !== "__plans" ? plan.categoryId : "__plans";
