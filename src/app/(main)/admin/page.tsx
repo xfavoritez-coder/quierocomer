@@ -134,6 +134,8 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
   const sk = <span className="pu-sk" />;
   const [verSemana, setVerSemana] = useState(false);
   const [verPagos, setVerPagos] = useState(false);
+  const [vista, setVista] = useState<"ingresos" | "ventas">("ingresos");
+  const pct = billing && billing.totalMonthlyRevenue > 0 && billing.ingresoMes ? Math.min(100, Math.round((billing.ingresoMes.neto / billing.totalMonthlyRevenue) * 100)) : 0;
   const mesNombre = new Date().toLocaleDateString("es-CL", { month: "long", timeZone: "America/Santiago" });
   return (<>
     <style>{`
@@ -142,7 +144,7 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
       .pu-g{display:flex;flex-direction:column;padding-bottom:0;overflow:hidden;background:linear-gradient(150deg,rgba(254,172,1,.12) 0%,var(--adm-card) 58%)}
       .pu-k{font-family:${F};font-size:.68rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--adm-text3)}
       .pu-n{font-family:${F};font-size:2.5rem;font-weight:800;letter-spacing:-.035em;line-height:1;margin-top:10px;color:var(--adm-text);font-variant-numeric:tabular-nums}
-      .pu-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-family:${F};font-size:.78rem;color:var(--adm-text2)}
+      .pu-r{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;margin-top:8px;font-family:${F};font-size:.78rem;color:var(--adm-text2)}
       .pu-up{color:#16A34A;font-weight:700}.pu-dn{color:#DC2626;font-weight:700}
       .pu-sp{display:block;width:calc(100% + 44px);margin:12px -22px 0;height:78px}
       .pu-ch{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-family:${F};font-size:.74rem;color:var(--adm-text2)}
@@ -162,6 +164,18 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
       .pu-wd{flex:none;text-align:right;color:var(--adm-text2)}.pu-wd b{display:block;font-variant-numeric:tabular-nums}
       .pu-rec{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px dashed var(--adm-card-border);font-family:${F};font-size:.76rem;color:var(--adm-text3)}
       .pu-rec b{color:var(--adm-text2);font-size:.86rem;font-variant-numeric:tabular-nums}.pu-rec small{font-weight:500;color:var(--adm-text3);font-size:.72rem}
+      .pu-one{margin-bottom:12px;display:flex;flex-direction:column}
+      .pu-one.pu-g{padding-bottom:0;overflow:hidden}
+      .pu-tb{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+      .pu-tb button{border:0;border-radius:999px;padding:7px 15px;font-family:${F};font-size:.8rem;font-weight:700;background:var(--adm-select-bg,#F4F5F7);color:var(--adm-text3);cursor:pointer;white-space:nowrap}
+      .pu-tb button.on{background:#FEAC01;color:#fff}
+      .pu-de{font-size:.95rem;font-weight:600;letter-spacing:0;color:var(--adm-text3);margin-left:10px}
+      .pu-pr{height:10px;border-radius:9px;background:var(--adm-card-border);overflow:hidden;margin-top:16px}.pu-pr i{display:block;height:100%;background:#22A06B;border-radius:9px}
+      .pu-mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+      .pu-mini>div{background:var(--adm-select-bg,#FAFAFB);border-radius:12px;padding:10px 12px;font-family:${F}}
+      .pu-mini small{display:flex;align-items:center;font-size:.72rem;color:var(--adm-text3)}.pu-mini small i{width:7px;height:7px;border-radius:50%;margin-right:6px;flex:none}
+      .pu-mini b{display:block;font-size:1.15rem;color:var(--adm-text);margin-top:2px;font-variant-numeric:tabular-nums}
+      @media(max-width:700px){.pu-tl{display:none}.pu-tb{flex-wrap:nowrap}.pu-mini{grid-template-columns:1fr 1fr}.pu-de{display:block;margin:6px 0 0;font-size:.85rem}}
       .pu-kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
       .pu-kp .pu-c{padding:15px 16px}.pu-kp .pu-n{font-size:1.6rem;margin-top:8px}
       .pu-kp small{display:block;font-family:${F};font-size:.7rem;color:var(--adm-text3);margin-top:5px;line-height:1.35}
@@ -169,8 +183,45 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
       @keyframes pusk{to{opacity:.45}}
       @media(max-width:700px){.pu{grid-template-columns:1fr}.pu-kp{grid-template-columns:1fr 1fr;gap:10px}.pu-n{font-size:2.1rem}}
     `}</style>
-    <div className="pu">
-      <div className="pu-c pu-g">
+    {/* Una sola tarjeta con pestañas (opción B del dueño, dic 2026): lo que cobra QuieroComer y lo que venden los locales. */}
+    <div className={`pu-c pu-one${vista === "ventas" ? " pu-g" : ""}`}>
+      <div className="pu-tb" role="tablist">
+        <button type="button" role="tab" aria-selected={vista === "ingresos"} className={vista === "ingresos" ? "on" : ""} onClick={() => setVista("ingresos")}>Ingresos<span className="pu-tl"> QuieroComer</span></button>
+        <button type="button" role="tab" aria-selected={vista === "ventas"} className={vista === "ventas" ? "on" : ""} onClick={() => setVista("ventas")}>Ventas<span className="pu-tl"> de los locales</span></button>
+      </div>
+      {vista === "ingresos" ? <>
+        {/* Ingreso real: lo que de verdad pagaron este mes, contra lo que entraría si todos pagan (recurrente). */}
+        <span className="pu-k">{mesNombre}</span>
+        <div className="pu-n">{billing ? (billing.ingresoMes ? fmtMoney(billing.ingresoMes.neto) : "—") : sk}{billing && <span className="pu-de">de {fmtMoney(billing.totalMonthlyRevenue)} posibles</span>}</div>
+        {billing && <div className="pu-pr"><i style={{ width: `${pct}%` }} /></div>}
+        <div className="pu-r">{billing && <>
+          <span>{pct}% cobrado ·</span>
+          {billing.ingresoMes && billing.ingresoMes.pagos > 0
+            // Se puede tocar para ver qué locales pagaron.
+            ? <button type="button" className={`pu-lk${verPagos ? " on" : ""}`} onClick={() => setVerPagos(!verPagos)} aria-expanded={verPagos}><u>{billing.ingresoMes.pagos === 1 ? "1 pago exitoso" : `${billing.ingresoMes.pagos} pagos exitosos`}</u> <i>{verPagos ? "▴" : "▾"}</i></button>
+            : <span>sin pagos todavía</span>}
+          <span>·</span><span>{pagando} {pagando === 1 ? "local pagando" : "locales pagando"} · neto</span>
+        </>}</div>
+        {verPagos && billing?.ingresoMes && <div className="pu-wl pu-pg">{[...billing.ingresoMes.lista].sort((a, b) => b.at.localeCompare(a.at)).map((x, i) => (
+          <div key={x.restaurantId + x.at + i}><span><b>{x.nombre || "Local"}</b><small>{new Date(x.at).toLocaleDateString("es-CL", { day: "numeric", month: "long", timeZone: "America/Santiago" })}</small></span><span className="pu-wd"><b>{fmtMoney(x.neto)}</b></span></div>
+        ))}</div>}
+        {billing && <>
+          <div className="pu-mini">
+            <div><small><i style={{ background: "#22A06B" }} />Al día</small><b>{alDia}</b></div>
+            <div><small><i style={{ background: "#8B5CF6" }} />En prueba</small><b>{prueba}</b></div>
+            <div><small><i style={{ background: GOLD }} />En holgura</small><b>{holgura}</b></div>
+            <div><small><i style={{ background: "#E5484D" }} />Vencidos</small><b>{vencidos}</b></div>
+          </div>
+          {semana.length > 0 && <>
+            <button type="button" className={`pu-w${verSemana ? " on" : ""}`} onClick={() => setVerSemana(!verSemana)} aria-expanded={verSemana}>
+              <span>⚠ {semana.length === 1 ? "1 vence" : `${semana.length} vencen`} esta semana</span><b>{fmtMoney(enJuego)} en juego <i>{verSemana ? "▴" : "▾"}</i></b>
+            </button>
+            {verSemana && <div className="pu-wl">{[...semana].sort((a, b) => (a.daysLeft || 0) - (b.daysLeft || 0)).map((r) => (
+              <div key={r.id}><span><b>{r.name}</b>{r.sucursal ? <small>{r.sucursal}</small> : null}</span><span className="pu-wd">{r.daysLeft === 1 ? "mañana" : `en ${r.daysLeft} días`}<b>{fmtMoney(r.netAmount)}</b></span></div>
+            ))}</div>}
+          </>}
+        </>}
+      </> : <>
         <span className="pu-k">Vendido a través de QuieroComer {QUE[period] || ""}</span>
         <div className="pu-n">{resumen ? fmtMoney(resumen.total) : sk}</div>
         <div className="pu-r">
@@ -184,44 +235,7 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
           {resumen.porCanal.apps > 0 && <div><i style={{ background: "#A78BFA" }} />Apps de delivery<b>{fmtMoney(resumen.porCanal.apps)}</b></div>}
         </div>}
         {resumen && resumen.total > 0 ? <Curva serie={resumen.serie} hasta={hasta} /> : <div style={{ height: 18 }} />}
-      </div>
-      <div className="pu-c pu-m">
-        {/* Ingreso real (dueño, dic 2026): lo que de verdad pagaron este mes. El recurrente (lo que entraría si todos
-            pagan sus planes activos) va más chico, debajo. */}
-        <span className="pu-k">Ingresos de {mesNombre}</span>
-        <div className="pu-n">{billing ? (billing.ingresoMes ? fmtMoney(billing.ingresoMes.neto) : "—") : sk}</div>
-        <div className="pu-r">{billing?.ingresoMes ? (billing.ingresoMes.pagos > 0
-          // Se puede tocar para ver qué locales pagaron (dueño, dic 2026).
-          ? <button type="button" className={`pu-lk${verPagos ? " on" : ""}`} onClick={() => setVerPagos(!verPagos)} aria-expanded={verPagos}>neto · {billing.ingresoMes.pagos === 1 ? "1 pago" : `${billing.ingresoMes.pagos} pagos`} exitosos · <u>{billing.ingresoMes.locales === 1 ? "1 local" : `${billing.ingresoMes.locales} locales`}</u> <i>{verPagos ? "▴" : "▾"}</i></button>
-          : <span>neto · sin pagos todavía</span>) : null}</div>
-        {verPagos && billing?.ingresoMes && <div className="pu-wl pu-pg">{[...billing.ingresoMes.lista].sort((a, b) => b.at.localeCompare(a.at)).map((x, i) => (
-          <div key={x.restaurantId + x.at + i}><span><b>{x.nombre || "Local"}</b><small>{new Date(x.at).toLocaleDateString("es-CL", { day: "numeric", month: "long", timeZone: "America/Santiago" })}</small></span><span className="pu-wd"><b>{fmtMoney(x.neto)}</b></span></div>
-        ))}</div>}
-        {billing && <div className="pu-rec"><span>Recurrente si todos pagan</span><b>{fmtMoney(billing.totalMonthlyRevenue)} <small>/mes · {pagando} {pagando === 1 ? "local" : "locales"}</small></b></div>}
-        {billing && <>
-          <div className="pu-bar">
-            {alDia > 0 && <i style={{ flex: alDia, background: "#22A06B" }} />}
-            {prueba > 0 && <i style={{ flex: prueba, background: "#8B5CF6" }} />}
-            {holgura > 0 && <i style={{ flex: holgura, background: GOLD }} />}
-            {vencidos > 0 && <i style={{ flex: vencidos, background: "#E5484D" }} />}
-            {tot === 1 && !alDia && !prueba && !holgura && !vencidos && <i style={{ flex: 1 }} />}
-          </div>
-          <div className="pu-lg">
-            <span><i style={{ background: "#22A06B" }} /><b>{alDia}</b> al día</span>
-            <span><i style={{ background: "#8B5CF6" }} /><b>{prueba}</b> en prueba</span>
-            <span><i style={{ background: GOLD }} /><b>{holgura}</b> en holgura</span>
-            <span><i style={{ background: "#E5484D" }} /><b>{vencidos}</b> vencidos</span>
-          </div>
-          {semana.length > 0 && <>
-            <button type="button" className={`pu-w${verSemana ? " on" : ""}`} onClick={() => setVerSemana(!verSemana)} aria-expanded={verSemana}>
-              <span>⚠ {semana.length === 1 ? "1 vence" : `${semana.length} vencen`} esta semana</span><b>{fmtMoney(enJuego)} en juego <i>{verSemana ? "▴" : "▾"}</i></b>
-            </button>
-            {verSemana && <div className="pu-wl">{[...semana].sort((a, b) => (a.daysLeft || 0) - (b.daysLeft || 0)).map((r) => (
-              <div key={r.id}><span><b>{r.name}</b>{r.sucursal ? <small>{r.sucursal}</small> : null}</span><span className="pu-wd">{r.daysLeft === 1 ? "mañana" : `en ${r.daysLeft} días`}<b>{fmtMoney(r.netAmount)}</b></span></div>
-            ))}</div>}
-          </>}
-        </>}
-      </div>
+      </>}
     </div>
     <div className="pu-kp">
       <div className="pu-c"><span className="pu-k">📱 Carta QR</span><div className="pu-n">{data ? data.uniqueGuests.toLocaleString("es-CL") : sk}</div><small>{data ? `${data.totalSessions.toLocaleString("es-CL")} sesiones · ${fmtDuration(data.avgDurationSec)} prom.` : " "}</small></div>

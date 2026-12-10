@@ -38,7 +38,7 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
 
   useEffect(() => { setMenuOpen(false); }, [pathname]);
   useEffect(() => { document.title = "QuieroComer — Admin"; }, []);
-  // Registros nuevos (desde la última visita a Leads): número verde en el menú.
+  // Registros nuevos (desde la última visita a Leads): número ámbar en el menú.
   // Al entrar a Leads (/admin/leads → /admin/funnel) se marcan como vistos y el número desaparece.
   const [nuevos, setNuevos] = useState(0);
   useEffect(() => {
@@ -65,7 +65,7 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
             <span style={{ color: active ? GOLD : "#999", display: "flex" }}>{n.icon}</span>
             <span>{n.label}</span>
             {n.href === "/admin/leads" && nuevos > 0 && (
-              <span title={`${nuevos} ${nuevos === 1 ? "registro nuevo" : "registros nuevos"}`} style={{ marginLeft: "auto", background: "#16A34A", color: "#fff", borderRadius: 999, padding: "2px 8px", fontSize: "0.7rem", fontWeight: 800, lineHeight: 1.4, whiteSpace: "nowrap" }}>{nuevos} {nuevos === 1 ? "nuevo" : "nuevos"}</span>
+              <span title={`${nuevos} ${nuevos === 1 ? "registro nuevo" : "registros nuevos"}`} style={{ marginLeft: "auto", background: "#FEAC01", color: "#fff", borderRadius: 999, padding: "2px 9px", fontSize: "0.7rem", fontWeight: 800, lineHeight: 1.4, whiteSpace: "nowrap", boxShadow: "0 2px 6px rgba(254,172,1,.35)" }}>{nuevos} {nuevos === 1 ? "nuevo" : "nuevos"}</span>
             )}
           </Link>
         );
