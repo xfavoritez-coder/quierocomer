@@ -289,12 +289,47 @@ async function _getFeedDishes(): Promise<FeedDish[]> {
   return feedDishes
 }
 
-/** Cached version — shared across all users, revalidates every 5 minutes */
-export const getFeedDishes = unstable_cache(
-  _getFeedDishes,
-  ['feed-dishes-v10'],
+// Caché compacta (dic 2026): la lista completa pesaba más de 2 MB y Vercel no guarda en caché nada sobre ese límite
+// («items over 2MB can not be cached»), así que se recalculaba en cada visita de las páginas de plato y del buscador.
+// Se guarda compacta: los datos del local una sola vez (no repetidos en cada plato) y sin los campos que están en su
+// valor por defecto. Al leerla se arma exactamente la misma lista de antes.
+const CAMPOS_LOCAL = [
+  'restaurante', 'restauranteSlug', 'restauranteLogo', 'restauranteDireccion', 'restaurantePhone', 'restaurantePlaceId',
+  'restauranteLat', 'restauranteLng', 'isShowcase', 'googleRating', 'googleRatingCount', 'googleMapsUrl',
+  'restauranteWebsite', 'restauranteWebsiteIsOrderUrl', 'restauranteCartaProvider', 'restauranteInstagram',
+] as const
+const porDefecto = (): Partial<FeedDish> => ({
+  descripcion: null, precioDescuento: null, fotoUrl: null, cuisineTag: null, sabores: [], txDishType: [], txIngredient: [],
+  tags: [], enOferta: false, isHero: false, avgRating: null, ratingCount: 0, commentCount: 0, popularityScore: 0, createdAt: null,
+})
+const igual = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === 0 && b.length === 0)
+type Compacto = { l: Record<string, Partial<FeedDish>>; p: Partial<FeedDish>[] }
+
+async function _getFeedDishesCompacto(): Promise<Compacto> {
+  const lista = await _getFeedDishes()
+  const def = porDefecto() as Record<string, unknown>
+  const l: Compacto['l'] = {}
+  const p = lista.map((d) => {
+    const x = { ...d } as Record<string, unknown>
+    if (!l[d.restauranteId]) l[d.restauranteId] = Object.fromEntries(CAMPOS_LOCAL.map((k) => [k, d[k]])) as Partial<FeedDish>
+    for (const k of CAMPOS_LOCAL) delete x[k]
+    for (const k in def) if (igual(x[k], def[k])) delete x[k]
+    return x as Partial<FeedDish>
+  })
+  return { l, p }
+}
+
+const getFeedDishesCompacto = unstable_cache(
+  _getFeedDishesCompacto,
+  ['feed-dishes-v11'],
   { revalidate: 900, tags: ['feed-dishes'] }, // 15 minutes
 )
+
+/** Cached version — shared across all users, revalidates every 15 minutes */
+export async function getFeedDishes(): Promise<FeedDish[]> {
+  const { l, p } = await getFeedDishesCompacto()
+  return p.map((d) => ({ ...porDefecto(), ...d, ...l[d.restauranteId as string] }) as FeedDish)
+}
 
 
 /** Cached category count map — full DB, revalidates every 12 hours via cron */
