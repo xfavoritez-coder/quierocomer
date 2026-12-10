@@ -47,13 +47,17 @@ const opcionesContenido = (base: string) => {
   return CONTENIDO.filter((x) => !misma.includes(x));
 };
 const tienePres = (it?: { contenidoPorUnidad?: number | null; unidadContenido?: string | null } | null) => !!(it && it.contenidoPorUnidad && it.contenidoPorUnidad > 0 && it.unidadContenido);
-// Precio por kilo/litro derivado de la presentación (solo si el contenido es peso o volumen).
-const MEDIDA_GRANDE: Record<string, { aKgL: number; label: string }> = { GR: { aKgL: 1 / 1000, label: "kg" }, KG: { aKgL: 1, label: "kg" }, ML: { aKgL: 1 / 1000, label: "L" }, LT: { aKgL: 1, label: "L" } };
+// Precio por la medida grande de la presentación: por kilo (peso), por litro (volumen) o por unidad (conteo).
+const MEDIDA_GRANDE: Record<string, { factor: number; label: string }> = {
+  GR: { factor: 1 / 1000, label: "kg" }, KG: { factor: 1, label: "kg" },
+  ML: { factor: 1 / 1000, label: "L" }, LT: { factor: 1, label: "L" },
+  UN: { factor: 1, label: "un" }, DOCENA: { factor: 12, label: "un" },
+};
 const precioPorMedida = (precioUn: number | null, contenido?: number | null, unidadContenido?: string | null) => {
   const m = unidadContenido ? MEDIDA_GRANDE[unidadContenido] : undefined;
   if (!m || precioUn == null || !(contenido && contenido > 0)) return null;
-  const enGrande = contenido * m.aKgL; // contenido en kg o L
-  return enGrande > 0 ? { valor: precioUn / enGrande, label: m.label } : null;
+  const enMedida = contenido * m.factor; // contenido en kg, L o un
+  return enMedida > 0 ? { valor: precioUn / enMedida, label: m.label } : null;
 };
 const COLS = ["#F6E7CF", "#E3EFDF", "#F3E1DA", "#E4E9F2", "#EFE6F2", "#E8EEE0", "#F4EBD8"];
 const col = (s: string) => COLS[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % COLS.length];
@@ -483,7 +487,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
           { label: "En bodega", value: fmt((x.valorStock || 0) * pf) },
         ]} />
         {(() => { const ppm = tienePres(x) ? precioPorMedida(x.precioConIva != null ? x.precioConIva * pf : null, x.contenidoPorUnidad, x.unidadContenido) : null; return ppm && (
-          <div className="q-hhex" style={{ margin: "12px 0 0" }}><span>Precio por {ppm.label === "kg" ? "kilo" : "litro"} {cfg.conIva ? "con" : "sin"} IVA</span><b>{fmt(ppm.valor)}/{ppm.label}</b></div>
+          <div className="q-hhex" style={{ margin: "12px 0 0" }}><span>Precio por {ppm.label === "kg" ? "kilo" : ppm.label === "L" ? "litro" : "unidad"} {cfg.conIva ? "con" : "sin"} IVA</span><b>{fmt(ppm.valor)}/{ppm.label}</b></div>
         ); })()}
         {alcTxt(alcanza) && <p className={`q-note${alcBajo(alcanza) ? " q-dn" : ""}`} style={{ margin: "10px 0 0" }}>{alcanza?.estado === "sin-datos" ? "Alcanza: sin datos aún. Se calcula con lo que usas en los próximos días" : alcanza?.dias != null && alcanza.dias <= 0 ? "Se acaba hoy" : `Alcanza para ${Math.round(alcanza?.dias || 0)} ${Math.round(alcanza?.dias || 0) === 1 ? "día" : "días"}`}{alcanza?.estado === "ok" && alcanza.consumoDiario > 0 ? ` (usas ~${qty(alcanza.consumoDiario)} ${un} por día abierto)` : ""}</p>}
         {lw && <div className="q-iwarn">Está bajo el mínimo. Ya aparece en <a className="q-link" href="/panel/bodega/por-comprar">Por comprar →</a></div>}
