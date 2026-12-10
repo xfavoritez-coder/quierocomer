@@ -283,7 +283,18 @@ function BillingSection({ data }: { data: BillingData }) {
     vencidos: data.restaurants.filter((r) => esVencido(r) && !esActivo(r)),
     todos: data.restaurants,
   };
-  const rows = [...grupos[tab]].sort((a, b) => (b.billingExempt ? -1 : b.grossAmount) - (a.billingExempt ? -1 : a.grossAmount));
+  // Orden (dueño, dic 2026): por defecto los que vencen primero arriba y los que ya renovaron abajo. Se cambia
+  // tocando «Vence» o «Monto» (otro toque invierte el sentido). Sin fecha o bonificados van siempre al final.
+  const [orden, setOrden] = useState<{ col: "dias" | "monto"; asc: boolean }>({ col: "dias", asc: true });
+  const ordenar = (col: "dias" | "monto") => setOrden((o) => (o.col === col ? { col, asc: !o.asc } : { col, asc: col === "dias" }));
+  const rows = [...grupos[tab]].sort((a, b) => {
+    const va = orden.col === "dias" ? (a.billingExempt ? null : a.daysLeft) : (a.billingExempt ? null : a.grossAmount);
+    const vb = orden.col === "dias" ? (b.billingExempt ? null : b.daysLeft) : (b.billingExempt ? null : b.grossAmount);
+    if (va === null || va === undefined) return vb === null || vb === undefined ? 0 : 1;
+    if (vb === null || vb === undefined) return -1;
+    return orden.asc ? va - vb : vb - va;
+  });
+  const flecha = (col: "dias" | "monto") => (orden.col === col ? (orden.asc ? " ↑" : " ↓") : "");
   const activos = grupos.activos;
   const totalMes = activos.reduce((s, r) => s + r.grossAmount, 0);
   const porVencer = activos.filter((r) => r.daysLeft !== null && r.daysLeft > 0 && r.daysLeft <= 5).length;
@@ -323,9 +334,14 @@ function BillingSection({ data }: { data: BillingData }) {
         .fx-bar{height:4px;border-radius:9px;background:var(--adm-select-bg,#F3F1EC);overflow:hidden;max-width:160px}.fx-bar i{display:block;height:100%;background:#FEAC01;border-radius:9px}.fx-bar i.u{background:#F97316}.fx-bar i.x{background:#FCA5A5}.fx-st{align-items:flex-start}@media(min-width:761px){.fx-st .fx-bar{width:100%;max-width:200px}}
         .fx-m{text-align:right}.fx-m b{display:block;font-size:1.12rem;font-weight:800;color:var(--adm-text);font-variant-numeric:tabular-nums;letter-spacing:-.3px}.fx-m b small{font-size:.7rem;font-weight:600;color:var(--adm-text3);margin-left:2px}
         .fx-m span{display:block;font-size:.7rem;color:var(--adm-text3);margin-top:3px;white-space:nowrap}.fx-m em{font-style:normal;font-weight:700;color:#A86E00}
+        .fx-hd{display:grid;grid-template-columns:minmax(0,1fr) 220px 210px;gap:20px;align-items:center;padding:6px 14px 8px;border-bottom:1px solid var(--adm-card-border)}
+        .fx-hd>span,.fx-hd button{font:inherit;font-size:.68rem;font-weight:700;color:var(--adm-text3);text-transform:uppercase;letter-spacing:.06em}
+        .fx-hd button{border:0;background:none;padding:4px 0;cursor:pointer;text-align:left;display:flex;align-items:baseline;gap:6px;white-space:nowrap}.fx-hd button.r{justify-content:flex-end;text-align:right}
+        .fx-hd button:hover,.fx-hd button.on{color:#A86E00}.fx-hd small{font-size:.66rem;font-weight:500;text-transform:none;letter-spacing:0;color:var(--adm-text3)}
         .fx-e{padding:26px;text-align:center;color:var(--adm-text3);font-size:.85rem}
         @media(max-width:760px){.fx-top{padding:18px 16px 14px}.fx-kp{width:100%;display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.fx-k{flex:1;min-width:0}.fx-tabs{margin:0 16px 6px;max-width:calc(100% - 32px)}.fx-l{padding:4px 6px 10px}
-          .fx-r{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n m" "s s";gap:10px 12px;padding:14px 10px}.fx-n{grid-area:n}.fx-m{grid-area:m}.fx-st{grid-area:s;flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}.fx-bar{flex:1;min-width:80px}}
+          .fx-r{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n m" "s s";gap:10px 12px;padding:14px 10px}.fx-n{grid-area:n}.fx-m{grid-area:m}.fx-st{grid-area:s;flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}.fx-bar{flex:1;min-width:80px}
+          .fx-hd{display:flex;gap:16px;padding:6px 10px 8px}.fx-hd>span{display:none}.fx-hd small{display:none}}
       `}</style>
       <div className="fx-top">
         <div className="fx-t"><span className="fx-ic">💳</span><div><h3>Facturación</h3><small>Lo que paga cada local al mes, IVA incluido</small></div></div>
@@ -343,6 +359,15 @@ function BillingSection({ data }: { data: BillingData }) {
       </div>
       {rows.length === 0 ? <p className="fx-e">Sin locales en esta lista.</p> : (
         <div className="fx-l">
+          <div className="fx-hd">
+            <span>Local</span>
+            <button type="button" className={orden.col === "dias" ? "on" : ""} onClick={() => ordenar("dias")} title={orden.col === "dias" && orden.asc ? "Primero los que vencen antes" : "Primero los que tienen más días"}>
+              Vence{flecha("dias") || " ↕"}<small>{orden.col === "dias" ? (orden.asc ? "primero los que vencen" : "primero los renovados") : ""}</small>
+            </button>
+            <button type="button" className={`r${orden.col === "monto" ? " on" : ""}`} onClick={() => ordenar("monto")}>
+              Monto{flecha("monto") || " ↕"}<small>{orden.col === "monto" ? (orden.asc ? "menor primero" : "mayor primero") : ""}</small>
+            </button>
+          </div>
           {rows.map((r) => {
             const [lbl, cls] = r.billingExempt ? ["Bonificado", "bo"] : esVencido(r) && r.subscriptionStatus === "ACTIVE" ? ["En holgura", "mal"] : ESTADO[r.subscriptionStatus] || ESTADO.NONE;
             const dl = r.daysLeft;
