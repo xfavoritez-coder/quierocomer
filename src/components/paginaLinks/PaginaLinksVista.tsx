@@ -73,7 +73,7 @@ export default function PaginaLinksVista({ nombre, logoUrl, frase, portada, boto
         <div className="pl-bts">
           {botones.map((b) => {
             const I = ICONO[b.icono] || Link2;
-            // Diseño A (dueño, dic 2026): ícono de línea sin caja, título a la izquierda, borde fino del color; el primero resaltado.
+            // Diseño A (dueño, dic 2026): ícono de línea sin caja, título a la izquierda, borde fino del color; todos iguales (ninguno resaltado).
             return (
               <a key={b.id} className="pl-bt" href={b.url} {...(b.externo ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={() => onClic?.(b.id)}>
                 <span className="pl-bx"><span className="pl-bi"><I /></span><b>{b.titulo}</b></span>
@@ -119,9 +119,6 @@ main.pl h1{color:var(--tx);margin:12px 0 0;font-size:25px;font-weight:800;letter
 .pl-bt{position:relative;display:flex;align-items:center;gap:16px;text-align:left;text-decoration:none;color:var(--tx);background:var(--bt);border:1px solid color-mix(in srgb,var(--ac) 24%,transparent);border-radius:14px;padding:0 18px;min-height:58px;transition:transform .15s,border-color .15s}
 .pl-d .pl-bt{background:rgba(255,255,255,.025)}
 .pl-bt:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--ac) 55%,transparent)}
-/* Diseño A (dueño, dic 2026): el primer botón va resaltado con borde y brillo del color de la página. */
-.pl-bt:first-child{border-color:color-mix(in srgb,var(--ac) 70%,transparent);background:linear-gradient(100deg,color-mix(in srgb,var(--ac) 16%,var(--bt)),color-mix(in srgb,var(--ac) 4%,var(--bt)));box-shadow:0 8px 24px -14px var(--ac)}
-.pl-d .pl-bt:first-child{background:linear-gradient(100deg,color-mix(in srgb,var(--ac) 16%,transparent),color-mix(in srgb,var(--ac) 4%,transparent))}
 .pl-bi{display:grid;place-items:center;flex:none;color:var(--ac)}
 .pl:not(.pl-d) .pl-bi{color:color-mix(in srgb,var(--ac) 82%,#000)}
 .pl:not(.pl-d) .pl-redes a{color:color-mix(in srgb,var(--ac) 82%,#000)}
