@@ -32,6 +32,8 @@ interface Props {
 }
 
 const FB = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+// Misma letra que la carta Impact (chips de categorías y nombre del local).
+const FD = "'DM Sans', -apple-system, 'Segoe UI', Roboto, sans-serif";
 const DISPLAY = "'Bebas Neue', Impact, sans-serif";
 
 export default function ImpactStoreFront({ tenant, categories, products, basePath, siblings, initialProductSlug }: Props) {
@@ -78,6 +80,9 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
   // Altura del header (para dejar los chips de categoría sticky justo debajo).
   const headerRef = useRef<HTMLDivElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
+  const fixedChipsRef = useRef<HTMLDivElement>(null);
+  const anclaRef = useRef<HTMLDivElement>(null);
+  const [fija, setFija] = useState(false); // los chips ya subieron: se muestran dentro del header
   const [headerH, setHeaderH] = useState(62);
   useEffect(() => {
     const el = headerRef.current;
@@ -88,6 +93,15 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  useEffect(() => {
+    let raf = 0;
+    const calc = () => { raf = 0; const a = anclaRef.current; setFija(!!a && a.getBoundingClientRect().bottom < headerH + 4); };
+    const on = () => { if (!raf) raf = requestAnimationFrame(calc); };
+    calc();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => { window.removeEventListener("scroll", on); if (raf) cancelAnimationFrame(raf); };
+  }, [headerH, searchOpen]);
 
   const byCategory = useMemo(() => {
     const m = new Map<string, StoreProduct[]>();
@@ -141,16 +155,18 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
 
   // Auto-desplazar el chip activo para que quede a la vista en la barra.
   useEffect(() => {
-    const cont = chipsRef.current;
-    if (!cont || !activeCat) return;
-    const el = cont.querySelector(`[data-cat="${activeCat}"]`) as HTMLElement | null;
-    if (el) {
-      // Relativo al borde visible del contenedor (offsetLeft daba valores
-      // erróneos al agregar los chevrons y cortaba la 1ª categoría).
-      const delta = el.getBoundingClientRect().left - cont.getBoundingClientRect().left;
-      cont.scrollTo({ left: Math.max(0, cont.scrollLeft + delta - 16), behavior: "smooth" });
+    if (!activeCat) return;
+    for (const cont of [chipsRef.current, fixedChipsRef.current]) {
+      if (!cont) continue;
+      const el = cont.querySelector(`[data-cat="${activeCat}"]`) as HTMLElement | null;
+      if (el) {
+        // Relativo al borde visible del contenedor (offsetLeft daba valores
+        // erróneos al agregar los chevrons y cortaba la 1ª categoría).
+        const delta = el.getBoundingClientRect().left - cont.getBoundingClientRect().left;
+        cont.scrollTo({ left: Math.max(0, cont.scrollLeft + delta - 16), behavior: "smooth" });
+      }
     }
-  }, [activeCat]);
+  }, [activeCat, fija]);
 
   // Flechas < > para desplazar los chips de categoría cuando no caben.
   const [chipScroll, setChipScroll] = useState({ left: false, right: false });
@@ -161,8 +177,7 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
     setChipScroll({ left: el.scrollLeft > 4, right: el.scrollLeft < maxScroll - 4 });
   }, []);
   const scrollChips = (dir: 1 | -1) => {
-    const el = chipsRef.current;
-    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.7, behavior: "smooth" });
+    for (const el of [chipsRef.current, fixedChipsRef.current]) if (el) el.scrollBy({ left: dir * el.clientWidth * 0.7, behavior: "smooth" });
   };
   useEffect(() => {
     updateChipScroll();
@@ -233,12 +248,43 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
     fontFamily: FB,
   } as React.CSSProperties;
 
+  // Fila de categorías (misma en la página y en el header fijo). `fijo`: la copia del header.
+  const filaChips = (ref: React.RefObject<HTMLDivElement | null>, fijo: boolean) => (
+        <div style={{ display: "flex", alignItems: "center" }}>
+      {chipScroll.left && (
+        <button onClick={() => scrollChips(-1)} aria-label="Anterior" style={{ flexShrink: 0, display: "flex", alignItems: "center", padding: "0 4px 0 10px", border: "none", background: "transparent", cursor: "pointer", color: "#fff" }}>
+          <ChevronLeft size={22} />
+        </button>
+      )}
+      <div ref={ref} className="imp-scroll imp-menu-grid" style={{ flex: 1, minWidth: 0, display: "flex", gap: 8, overflowX: "auto", padding: fijo ? "2px 14px 10px" : "8px 14px 10px", scrollbarWidth: "none", background: "transparent", maskImage: "linear-gradient(to right, transparent, black 14px, black calc(100% - 20px), transparent)", WebkitMaskImage: "linear-gradient(to right, transparent, black 14px, black calc(100% - 20px), transparent)" }}>
+      {grouped.map(({ cat }) => {
+        const on = cat.id === activeCat;
+        return (
+          <button key={cat.id} data-cat={cat.id} tabIndex={fija === fijo ? 0 : -1} onClick={() => scrollToCategory(cat.id)} style={{
+            // Mismo chip que la carta Impact oscura: activo con el color de la tienda (borde + tinte suave), el resto discreto.
+            whiteSpace: "nowrap", flexShrink: 0, padding: "10px 18px", fontSize: 15, fontWeight: 700, fontFamily: FD, cursor: "pointer", borderRadius: 999,
+            border: on ? `1px solid color-mix(in srgb, ${accent} 55%, transparent)` : "1px solid rgba(255,255,255,0.13)",
+            background: on ? `color-mix(in srgb, ${accent} 10%, transparent)` : "rgba(255,255,255,0.055)",
+            color: on ? "#fff" : "#777",
+            transition: "all 0.2s ease",
+          }}>{cat.name}</button>
+        );
+      })}
+      </div>
+      {chipScroll.right && (
+        <button onClick={() => scrollChips(1)} aria-label="Siguiente" style={{ flexShrink: 0, display: "flex", alignItems: "center", padding: "0 10px 0 4px", border: "none", background: "transparent", cursor: "pointer", color: "#fff" }}>
+          <ChevronRight size={22} />
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <div className="qc-storefront qc-impact" style={{ minHeight: "100dvh", color: "var(--carta-text)", position: "relative", background: "#0b0b0b", ...themeVars }}>
       <StoreStyles />
       <ImpactSkin />
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700&display=swap');
         .imp-scroll::-webkit-scrollbar{display:none}
         .imp-menu-grid{max-width:1200px;margin:0 auto}
         .imp-plato-grid{display:grid;grid-template-columns:1fr;gap:11px}
@@ -251,13 +297,13 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
       <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none", background: `radial-gradient(120% 55% at 50% -8%, color-mix(in srgb, ${accent} 42%, transparent), transparent 62%), radial-gradient(90% 45% at 100% 28%, color-mix(in srgb, ${accent} 20%, transparent), transparent 58%), radial-gradient(95% 48% at 0% 66%, color-mix(in srgb, ${accent} 18%, transparent), transparent 58%), radial-gradient(120% 50% at 50% 108%, color-mix(in srgb, ${accent} 22%, transparent), transparent 62%)` }} />
 
       {/* ── Header glass ── */}
-      <div ref={headerRef} style={{ position: "sticky", top: 0, zIndex: 40, background: "rgba(16,16,16,0.45)", backdropFilter: "blur(22px) saturate(180%)", WebkitBackdropFilter: "blur(22px) saturate(180%)", borderBottom: !searchOpen && grouped.length > 0 ? "1px solid transparent" : "1px solid rgba(255,255,255,0.10)" }}>
-        <div className="imp-menu-grid" style={{ display: "flex", alignItems: "center", gap: 10, padding: "calc(10px + env(safe-area-inset-top)) 16px 10px" }}>
+      <div style={{ position: "sticky", top: 0, zIndex: 40, background: "rgba(16,16,16,0.45)", backdropFilter: "blur(22px) saturate(180%)", WebkitBackdropFilter: "blur(22px) saturate(180%)"}}>
+        <div ref={headerRef} className="imp-menu-grid" style={{ display: "flex", alignItems: "center", gap: 10, padding: "calc(10px + env(safe-area-inset-top)) 16px 10px" }}>
           <button onClick={() => setMenuOpen(true)} aria-label="Menú" style={glassBtn}><MenuIcon size={18} color="#eaeaea" /></button>
           {tenant.logoUrl
             ? <img src={tenant.logoUrl} alt={tenant.name} style={{ width: 36, height: 36, borderRadius: 10, objectFit: "cover" }} />
             : <div style={{ width: 36, height: 36, borderRadius: 10, background: accent, display: "grid", placeItems: "center", fontWeight: 800, color: "#0e0e0e" }}>{tenant.name.charAt(0).toUpperCase()}</div>}
-          <span style={{ flex: 1, minWidth: 0, fontWeight: 800, fontSize: 18, color: "#fff", letterSpacing: "-0.3px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tenant.name}</span>
+          <span style={{ flex: 1, minWidth: 0, fontFamily: FD, fontWeight: 700, fontSize: 19, color: "#fff", letterSpacing: "-0.3px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tenant.name}</span>
           <button onClick={openCart} aria-label="Carrito" style={{
             position: "relative", width: 40, height: 40, borderRadius: "50%", display: "grid", placeItems: "center", cursor: "pointer", flexShrink: 0,
             background: mounted && itemCount > 0 ? `color-mix(in srgb, ${accent} 55%, rgba(255,255,255,0.10))` : "rgba(255,255,255,0.12)",
@@ -268,6 +314,11 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
             {mounted && itemCount > 0 && <span style={{ position: "absolute", top: -3, right: -3, minWidth: 18, height: 18, padding: "0 4px", borderRadius: 999, background: "rgba(255,255,255,0.28)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.55)", color: "#fff", fontSize: "0.62rem", fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{itemCount}</span>}
           </button>
         </div>
+        {!searchOpen && grouped.length > 0 && (
+          <div aria-hidden={!fija} style={{ overflow: "hidden", maxHeight: fija ? 64 : 0, opacity: fija ? 1 : 0, transition: "max-height 0.25s ease, opacity 0.2s ease" }}>
+            {filaChips(fixedChipsRef, true)}
+          </div>
+        )}
       </div>
 
       {/* ── Selector de entrega — DISTINTIVO, arriba del banner (puerta de entrada al pedido) ── */}
@@ -342,36 +393,11 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
         </button>
       </div>
 
-      {/* ── Chips de categorías — flotando (glass), sticky al hacer scroll ── */}
+      {/* ── Chips de categorías (como la carta Impact): aquí en la página y, al bajar, una copia dentro del
+          mismo header de vidrio → todo conectado, sin franja divisoria. ── */}
       {!searchOpen && grouped.length > 0 && (
-        // Igual que la carta Impact (dueño, dic 2026): la fila de categorías es parte del header glass (mismo vidrio),
-        // así los chips nunca quedan flotando sobre las fotos de los platos.
-        <div style={{ position: "sticky", top: headerH - 1, zIndex: 38, background: "rgba(16,16,16,0.45)", backdropFilter: "blur(22px) saturate(180%)", WebkitBackdropFilter: "blur(22px) saturate(180%)", borderBottom: "1px solid rgba(255,255,255,0.10)", display: "flex", alignItems: "center" }}>
-          {chipScroll.left && (
-            <button onClick={() => scrollChips(-1)} aria-label="Anterior" style={{ flexShrink: 0, display: "flex", alignItems: "center", padding: "0 4px 0 10px", border: "none", background: "transparent", cursor: "pointer", color: "#fff" }}>
-              <ChevronLeft size={22} />
-            </button>
-          )}
-          <div ref={chipsRef} className="imp-scroll imp-menu-grid" style={{ flex: 1, minWidth: 0, display: "flex", gap: 8, overflowX: "auto", padding: "8px 14px 10px", scrollbarWidth: "none", background: "transparent", maskImage: "linear-gradient(to right, transparent, black 14px, black calc(100% - 20px), transparent)", WebkitMaskImage: "linear-gradient(to right, transparent, black 14px, black calc(100% - 20px), transparent)" }}>
-          {grouped.map(({ cat }) => {
-            const on = cat.id === activeCat;
-            return (
-              <button key={cat.id} data-cat={cat.id} onClick={() => scrollToCategory(cat.id)} style={{
-                // Mismo chip que la carta Impact oscura: activo con el color de la tienda (borde + tinte suave), el resto discreto.
-                whiteSpace: "nowrap", flexShrink: 0, padding: "10px 18px", fontSize: 15, fontWeight: 800, cursor: "pointer", borderRadius: 999,
-                border: on ? `1px solid color-mix(in srgb, ${accent} 55%, transparent)` : "1px solid rgba(255,255,255,0.13)",
-                background: on ? `color-mix(in srgb, ${accent} 10%, transparent)` : "rgba(255,255,255,0.055)",
-                color: on ? "#fff" : "#8a8a8a",
-                transition: "all 0.2s ease",
-              }}>{cat.name}</button>
-            );
-          })}
-          </div>
-          {chipScroll.right && (
-            <button onClick={() => scrollChips(1)} aria-label="Siguiente" style={{ flexShrink: 0, display: "flex", alignItems: "center", padding: "0 10px 0 4px", border: "none", background: "transparent", cursor: "pointer", color: "#fff" }}>
-              <ChevronRight size={22} />
-            </button>
-          )}
+        <div ref={anclaRef} style={{ position: "relative", zIndex: 1, opacity: fija ? 0 : 1, pointerEvents: fija ? "none" : "auto", transition: "opacity 0.2s ease" }}>
+          {filaChips(chipsRef, false)}
         </div>
       )}
 
