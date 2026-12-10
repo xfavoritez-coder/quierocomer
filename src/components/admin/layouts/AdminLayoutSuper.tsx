@@ -38,16 +38,16 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
 
   useEffect(() => { setMenuOpen(false); }, [pathname]);
   useEffect(() => { document.title = "QuieroComer — Admin"; }, []);
-  // Registros nuevos con prueba gratis (desde la última visita a Experimento): número verde en el menú.
-  // Al entrar a /admin/experimento se marcan como vistos y el número desaparece.
+  // Registros nuevos (desde la última visita a Leads): número verde en el menú.
+  // Al entrar a Leads (/admin/leads → /admin/funnel) se marcan como vistos y el número desaparece.
   const [nuevos, setNuevos] = useState(0);
   useEffect(() => {
-    if (pathname.startsWith("/admin/experimento")) {
+    if (pathname.startsWith("/admin/funnel") || pathname.startsWith("/admin/leads")) {
       setNuevos(0);
-      fetch("/api/admin/experimento/nuevos", { method: "POST" }).catch(() => {});
+      fetch("/api/admin/leads/nuevos", { method: "POST" }).catch(() => {});
       return;
     }
-    fetch("/api/admin/experimento/nuevos").then((r) => (r.ok ? r.json() : null)).then((d) => setNuevos(d?.nuevos || 0)).catch(() => {});
+    fetch("/api/admin/leads/nuevos").then((r) => (r.ok ? r.json() : null)).then((d) => setNuevos(d?.nuevos || 0)).catch(() => {});
   }, [pathname]);
 
   const NavContent = () => (
@@ -64,8 +64,8 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
           }}>
             <span style={{ color: active ? GOLD : "#999", display: "flex" }}>{n.icon}</span>
             <span>{n.label}</span>
-            {n.href === "/admin/experimento" && nuevos > 0 && (
-              <span title={`${nuevos} ${nuevos === 1 ? "registro nuevo" : "registros nuevos"} con prueba gratis`} style={{ marginLeft: "auto", background: "#16A34A", color: "#fff", borderRadius: 999, padding: "2px 8px", fontSize: "0.7rem", fontWeight: 800, lineHeight: 1.4, whiteSpace: "nowrap" }}>{nuevos} {nuevos === 1 ? "nuevo" : "nuevos"}</span>
+            {n.href === "/admin/leads" && nuevos > 0 && (
+              <span title={`${nuevos} ${nuevos === 1 ? "registro nuevo" : "registros nuevos"}`} style={{ marginLeft: "auto", background: "#16A34A", color: "#fff", borderRadius: 999, padding: "2px 8px", fontSize: "0.7rem", fontWeight: 800, lineHeight: 1.4, whiteSpace: "nowrap" }}>{nuevos} {nuevos === 1 ? "nuevo" : "nuevos"}</span>
             )}
           </Link>
         );
