@@ -67,9 +67,17 @@ export async function GET(req: NextRequest) {
   await getPricing().catch(() => null); // nombres y tramos de /admin/planes
   // Un solo Promise.all para todas las sucursales (en vez de secuencial)
   // POS compartido (dic 2026): sus pedidos se preparan en el POS de otra sucursal de la lista. Solo se muestra.
-  const posDe = (r: { id: string; ecommerceStoreConfig: unknown }) => {
+  // POS compartido: el local que recibe sus pedidos puede ser de otra marca del mismo dueño (p. ej. Kojo Recoleta →
+  // Horus Vegan) y no venir en esta lista: se busca aparte, solo entre los locales del mismo dueño.
+  const fidDe = (r: { id: string; ecommerceStoreConfig: unknown }) => {
     const fid = (r.ecommerceStoreConfig as { fulfillmentRestaurantId?: string | null } | null)?.fulfillmentRestaurantId;
-    const o = fid && fid !== r.id ? rs.find((x) => x.id === fid) : null;
+    return fid && fid !== r.id ? fid : null;
+  };
+  const faltan = [...new Set(rs.map(fidDe).filter((x): x is string => !!x && !rs.some((y) => y.id === x)))];
+  const otros = faltan.length ? await prisma.restaurant.findMany({ where: { id: { in: faltan }, ownerId: owner.id }, select: { id: true, name: true, commune: true, address: true, ecommerceStoreConfig: true } }) : [];
+  const posDe = (r: { id: string; ecommerceStoreConfig: unknown }) => {
+    const fid = fidDe(r);
+    const o = fid ? (rs.find((x) => x.id === fid) || otros.find((x) => x.id === fid)) : null;
     return o ? sucursal(o) : null;
   };
   const filas = await Promise.all(rs.map(async (r) => {

@@ -369,14 +369,21 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
         <div className="se-h"><div><small>Plan de la sucursal</small><h3>{f.nombre}</h3></div><button type="button" className="se-x" aria-label="Cerrar" onClick={onClose}><X /></button></div>
         <div className="se-b">
           {err ? <p className="q-note">No pudimos cargar los planes. Cierra e intenta de nuevo.</p> : !cat ? <div className="se-sk">{[0, 1, 2].map((i) => <div key={i} />)}</div> : <>
-            <h4>Punto de venta</h4>{tarjetaPlan(pos, "Sin POS")}
+            <h4>Punto de venta</h4>
+            {/* POS compartido: sus pedidos online llegan al POS de otra sucursal (Sucursales › «Se prepara en»). */}
+            {f.posDe && <p className="se-pc">{pos.some((g) => sel.includes(g.id)) ? "Además, sus pedidos online" : "No necesita POS propio: sus pedidos online"} llegan al punto de venta de <b>{f.posDe}</b>.</p>}
+            {tarjetaPlan(pos, "Sin POS")}
             {tienda.length > 0 && <><h4>Tienda online</h4>
               {ped && (ped.plan || ped.usados > 0) && (() => {
                 const pl = tienda.find((g) => sel.includes(g.id))?.id; const lim = pl ? LIM_TIENDA[pl] ?? null : null;
                 const corto = lim != null && Math.max(ped.usados, ped.proyeccion) > lim;
-                return <div className={`se-use${corto ? " warn" : ""}`}><span>Pedidos de la tienda este ciclo <small>· se reinicia el {diaCorto(ped.fin)}</small></span><b>{ped.usados.toLocaleString("es-CL")}{lim != null && <small> de {lim}</small>}</b>
+                // Igual que en Mi suscripción de una sucursal (VitrinaPlan): fechas del ciclo y proyección al cierre.
+                return <div className={`se-use${corto ? " warn" : ""}`}>
+                  <div className="se-uh"><span>Pedidos de la tienda este ciclo</span><b>{ped.usados.toLocaleString("es-CL")}{lim != null && <small> de {lim}</small>}</b></div>
                   {lim != null && <i className="se-ub"><i style={{ width: `${Math.min(100, (ped.usados / lim) * 100)}%` }} /></i>}
-                  {corto && <em>{ped.usados >= lim! ? "Esta sucursal alcanzó el límite de pedidos de su plan." : `Según el ritmo actual, se proyectan unos ${ped.proyeccion.toLocaleString("es-CL")} pedidos en el ciclo, lo que supera el límite de este plan.`}</em>}</div>;
+                  <p>Del {diaCorto(ped.inicio)} al {diaCorto(ped.fin)} · se reinicia el {diaCorto(ped.fin)}{ped.usados > 0 ? ` · proyección al cierre: ${ped.proyeccion.toLocaleString("es-CL")} pedidos` : ""}.
+                    {corto && <b> {ped.usados >= lim! ? "Esta sucursal llegó al límite de este plan." : "Este plan le quedaría corto."}</b>}</p>
+                </div>;
               })()}
               {tarjetaPlan(tienda, "Sin tienda")}</>}
             {mods.length > 0 && <><h4>Módulos</h4><div className="se-md">
@@ -474,13 +481,15 @@ function Estilos() {
     .st-ci i{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#FEAC01;color:#fff;font-size:11.5px;font-weight:700;line-height:20px;font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff}
     .st-ct{flex:1;min-width:0;line-height:1.25}.st-ct b{display:block;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}.st-ct b span{font-size:12.5px;font-weight:500;color:var(--ink3)}.q .st-ct .q-lnkb{font-size:12.5px;font-weight:600;color:#B45309;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block}
     .st-sh.se{width:min(760px,100%);max-height:min(92vh,92dvh);padding:0;display:flex;flex-direction:column;overflow:hidden}
+    .se-pc{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:#FFF6DF;border:1px solid #F7DD9A;color:#57534E;font-size:13px;line-height:1.45}.se-pc b{color:#A86E00}
     .se-h{display:flex;justify-content:space-between;gap:12px;padding:18px 20px 10px}.se-h small{color:var(--ink3);font-size:12px}.se-h h3{margin:2px 0 0}
     .q .se-x{background:none;border:0;cursor:pointer;color:var(--ink3);padding:4px}.se-x svg{width:20px;height:20px}
     .se-sk{display:grid;gap:10px;padding-top:16px}.se-sk div{height:74px;border-radius:14px;background:linear-gradient(90deg,#F5F3EF 25%,#FAF9F7 50%,#F5F3EF 75%);background-size:200% 100%;animation:sesk 1.2s linear infinite}@keyframes sesk{to{background-position:-200% 0}}
-    .se-use{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:6px 10px;margin:0 0 10px;padding:11px 14px;border-radius:12px;background:#FAF9F7;font-size:13px;color:var(--ink2)}
-    .se-use small{color:var(--ink3);font-size:12px}.se-use>b{font-size:17px;font-weight:800;color:#57534E;font-variant-numeric:tabular-nums}.se-use>b small{font-size:12.5px;font-weight:600}
-    .se-ub{grid-column:1/-1;display:block;height:6px;border-radius:6px;background:#EEEBE5;overflow:hidden}.se-ub i{display:block;height:100%;background:#FEAC01;border-radius:6px}
-    .se-use em{grid-column:1/-1;font-style:normal;font-size:12.5px;font-weight:600;color:#C2410C}.se-use.warn{background:#FFF7F0}.se-use.warn .se-ub i{background:#EA580C}
+    .se-use{margin:0 0 12px;padding:12px 16px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px var(--line)}
+    .se-uh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13.5px;color:var(--ink2)}.se-uh b{font-size:20px;font-weight:800;color:#57534E;font-variant-numeric:tabular-nums}.se-uh small{font-size:13px;font-weight:600;color:var(--ink3)}
+    .se-ub{display:block;height:6px;margin-top:8px;border-radius:6px;background:#EEEBE5;overflow:hidden}.se-ub i{display:block;height:100%;background:#FEAC01;border-radius:6px}
+    .se-use p{margin:7px 0 0;font-size:12.5px;color:var(--ink3);line-height:1.45}
+    .se-use.warn{box-shadow:0 0 0 1px #FBD5B5;background:#FFF7F0}.se-use.warn .se-ub i{background:#EA580C}.se-use.warn p b{color:#C2410C}
     .se-b{padding:0 20px 16px;overflow-y:auto;flex:1;min-height:0;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}.se-b h4{margin:16px 0 8px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:600}
     .q .se-pl button.bo{background:linear-gradient(180deg,#FAF7FF,#fff);border-color:#E2D5F8}.q .se-pl button.bo.on{border-color:#FEAC01}
     .se-pl .se-bo{display:flex!important;align-items:baseline;flex-wrap:wrap;gap:4px 6px;color:#6B3FB8}.se-pl .se-bo s{font-weight:500;color:#A8A29E;font-size:12px}
