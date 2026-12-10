@@ -50,7 +50,9 @@ type Fila = {
   cupon: { codigo: string | null; paso: "enviado" | "abierto" | "usado" | "cola"; fecha: string | null; enviado?: string | null } | null;
   /** Primer correo que recibió (encuesta o cupón). */
   contacto?: string | null;
-  volvio: { fecha: string; canal: string; detalle: string; monto: number; descuento: number; despues: { n: number; monto: number; pedidos: boolean } } | null;
+  /** Sucursal que le escribió (vista «Todas»). */
+  sucursal?: string | null;
+  volvio: { fecha: string; canal: string; en?: string | null; detalle: string; monto: number; descuento: number; despues: { n: number; monto: number; pedidos: boolean } } | null;
   sale: string | null; // fecha del próximo envío (encuesta o cupón)
   saleQue: "encuesta" | "cupon" | null;
 };
@@ -90,7 +92,7 @@ async function calcular(restaurantId: string, baseCompartida?: Promise<Awaited<R
   const [enrollments, base, segmentacion] = await Promise.all([
     memoizar(`enr:${marca}`, () => prisma.recoveryEnrollment.findMany({
       where: { restaurantId: { in: allIds }, automation: { in: ["abandonment_survey", "recovery_incentive"] } },
-      select: { id: true, automation: true, status: true, sentAt: true, openedAt: true, clickedAt: true, emailLogId: true, convertedAt: true, convertedOrderId: true, couponCode: true, surveyReason: true, surveyDetail: true, surveyComment: true, surveyAnsweredAt: true, createdAt: true, customerName: true, customerEmail: true },
+      select: { id: true, restaurantId: true, automation: true, status: true, sentAt: true, openedAt: true, clickedAt: true, emailLogId: true, convertedAt: true, convertedOrderId: true, couponCode: true, surveyReason: true, surveyDetail: true, surveyComment: true, surveyAnsweredAt: true, createdAt: true, customerName: true, customerEmail: true },
       orderBy: { createdAt: "desc" },
       take: 50000, // antes 5000: los locales con más envíos perdían los recuperados antiguos (Hand Roll: 7 de 16)
     })),
@@ -112,9 +114,14 @@ async function calcular(restaurantId: string, baseCompartida?: Promise<Awaited<R
 
   // Una entrada por correo: la encuesta y el cupón más recientes.
   type E = (typeof enrollments)[number];
+  // Recuperación por sucursal (dueño, dic 2026): cada sucursal ve SOLO los correos que envió ella. Los de las
+  // hermanas solo sirven para no repetir clientes en «Próximos envíos».
   const porEmail = new Map<string, { enc?: E; cup?: E; nombre: string | null; email: string }>();
+  const contactadosMarca = new Set<string>();
   for (const e of enrollments) {
     if (e.status === "failed") continue;
+    contactadosMarca.add(normEmail(e.customerEmail));
+    if (e.restaurantId !== restaurantId) continue;
     const k = normEmail(e.customerEmail);
     const x = porEmail.get(k) || { nombre: null, email: e.customerEmail };
     if (e.automation === "abandonment_survey" && !x.enc) x.enc = e;
@@ -132,23 +139,26 @@ async function calcular(restaurantId: string, baseCompartida?: Promise<Awaited<R
   }
   const ids = [...convIds];
   const [onl, pos] = ids.length ? await memoizar(`ped:${marca}`, () => Promise.all([
-    prisma.onlineOrder.findMany({ where: { id: { in: ids } }, select: { id: true, orderNumber: true, total: true, deliveryFee: true, discount: true, createdAt: true, items: true, deliveryAddress: true, source: true } }),
-    prisma.posOrder.findMany({ where: { id: { in: ids } }, select: { id: true, totalAmount: true, deliveryFee: true, tipAmount: true, paidAmount: true, rawPayload: true, discountAmount: true, createdAt: true, items: true, saleType: true, isDelivery: true, tableLabel: true } }),
+    prisma.onlineOrder.findMany({ where: { id: { in: ids } }, select: { id: true, restaurantId: true, orderNumber: true, total: true, deliveryFee: true, discount: true, createdAt: true, items: true, deliveryAddress: true, source: true } }),
+    prisma.posOrder.findMany({ where: { id: { in: ids } }, select: { id: true, restaurantId: true, totalAmount: true, deliveryFee: true, tipAmount: true, paidAmount: true, rawPayload: true, discountAmount: true, createdAt: true, items: true, saleType: true, isDelivery: true, tableLabel: true } }),
   ])) : [[], []];
   const resumen = (items: unknown) => { const it = itemNames(items); const s = it.slice(0, 3).map((i) => `${i.qty} ${i.name}`).join(", "); return it.length > 3 ? `${s} y ${it.length - 3} más` : s; };
-  const pedido = new Map<string, { t: number; canal: string; detalle: string; monto: number; descuento: number }>();
+  const pedido = new Map<string, { t: number; canal: string; detalle: string; monto: number; descuento: number; rid: string }>();
   for (const o of onl) pedido.set(o.id, {
-    t: o.createdAt.getTime(), canal: o.source === "pedir-online" ? "WhatsApp" : `Tienda online · ${o.deliveryAddress ? "delivery" : "retiro"}`,
+    rid: o.restaurantId, t: o.createdAt.getTime(), canal: o.source === "pedir-online" ? "WhatsApp" : `Tienda online · ${o.deliveryAddress ? "delivery" : "retiro"}`,
     detalle: [o.orderNumber ? `Pedido #${o.orderNumber}` : "Pedido", resumen(o.items)].filter(Boolean).join(" · "),
     monto: Math.max(0, (o.total || 0) - (o.deliveryFee || 0)), descuento: o.discount || 0,
   });
   for (const o of pos) pedido.set(o.id, {
-    t: o.createdAt.getTime(),
+    rid: o.restaurantId, t: o.createdAt.getTime(),
     canal: o.saleType === "dine-in" ? "Mesa (POS)" : o.saleType === "delivery" || o.isDelivery ? "Delivery (POS)" : o.saleType === "pickup" ? "Retiro (POS)" : "Punto de venta",
     detalle: [o.saleType === "dine-in" ? o.tableLabel || "Mesa" : "Pedido", resumen(o.items)].filter(Boolean).join(" · "),
     monto: Math.max(0, (o.totalAmount || 0) - (o.deliveryFee || 0) - propinaRestable(o)), descuento: o.discountAmount || 0,
   });
 
+  // Nombre de cada sucursal de la marca («Volvió en Kojo Recoleta» y la columna de la vista «Todas»).
+  const nombreSuc = new Map((await memoizar(`suc:${marca}`, () => prisma.restaurant.findMany({ where: { id: { in: allIds } }, select: { id: true, name: true, ecommerceStoreConfig: true } })))
+    .map((x) => { const b = parseStoreConfig(x.ecommerceStoreConfig).branchName?.trim(); return [x.id, b && b !== x.name ? `${x.name} ${b}` : x.name] as [string, string]; }));
   const grupoPor = new Map<string, Grupo>();
   for (const g of base?.grupos || []) for (const em of g.emails) grupoPor.set(em, g);
   const segPor = new Map<string, ClientRow>();
@@ -213,8 +223,9 @@ async function calcular(restaurantId: string, baseCompartida?: Promise<Awaited<R
     filas.push({
       id: x.enc?.id || x.cup!.id, nombre: x.nombre || g?.name || seg?.name || x.email.split("@")[0], email: x.email, clienteId: g?.id || null,
       estado, venia, sinVenir, ultimo: ult ? new Date(ult).toISOString() : null, encuesta: enc, cupon: cup, contacto: new Date(contacto).toISOString(),
+      sucursal: nombreSuc.get(restaurantId) || null,
       volvio: convertido && ped ? {
-        fecha: new Date(ped.t).toISOString(), canal: ped.canal, detalle: ped.detalle, monto: ped.monto, descuento: ped.descuento,
+        fecha: new Date(ped.t).toISOString(), canal: ped.canal, en: ped.rid !== restaurantId ? nombreSuc.get(ped.rid) || null : null, detalle: ped.detalle, monto: ped.monto, descuento: ped.descuento,
         despues: { n: despues.length, monto: despues.reduce((s, p) => s + p.net, 0), pedidos: despues.every((p) => p.origen !== "pos") },
       } : null,
       sale, saleQue: sale ? "cupon" : null,
@@ -235,12 +246,11 @@ async function calcular(restaurantId: string, baseCompartida?: Promise<Awaited<R
       const u = await prisma.qRUser.findMany({ where: { email: { in: emails, mode: "insensitive" }, unsubscribedAt: { not: null } }, select: { email: true } });
       for (const x of u) if (x.email) bajas.add(normEmail(x.email));
     }
-    const hermanas = allIds.length > 1 ? await prisma.restaurant.findMany({ where: { id: { in: allIds } }, select: { id: true, ecommerceStoreConfig: true } }) : [];
-    const conRecup = new Set(hermanas.filter((h) => parseStoreConfig(h.ecommerceStoreConfig).recovery.enabled).map((h) => h.id));
     const cola = candidatos.flatMap((c) => {
       const em = normEmail(c.email);
-      if (bajas.has(em) || porEmail.has(em) || idx.hasEnrollment.has(`${em}::abandonment_survey`)) return [];
-      if (c.lastRestaurantId && c.lastRestaurantId !== restaurantId && conRecup.has(c.lastRestaurantId)) return [];
+      if (bajas.has(em) || contactadosMarca.has(em) || idx.hasEnrollment.has(`${em}::abandonment_survey`)) return [];
+      // Solo los clientes de esta sucursal (su último pedido fue aquí), igual que el cron.
+      if (c.lastRestaurantId && c.lastRestaurantId !== restaurantId) return [];
       const min = surveyMinDays(c, rc);
       return [{ c, faltan: Math.max(0, min - c.daysSinceLastOrder) }];
     }).sort((a, b) => a.faltan - b.faltan || b.c.riskScore - a.c.riskScore);
@@ -279,7 +289,8 @@ async function calcular(restaurantId: string, baseCompartida?: Promise<Awaited<R
  *  quitan las repetidas) y los totales se vuelven a contar desde esas filas. */
 function juntar(partes: Datos[]): Datos {
   const vistas = new Set<string>();
-  const filas = partes.flatMap((d) => d.filas).filter((f) => { const k = (f.estado === "proximo" ? "p:" : "f:") + normEmail(f.email); if (vistas.has(k)) return false; vistas.add(k); return true; });
+  // Cada sucursal ve solo sus envíos, así que las filas ya no se repiten entre hermanas (se quita por id).
+  const filas = partes.flatMap((d) => d.filas).filter((f) => { const k = (f.estado === "proximo" ? "p:" + normEmail(f.email) : "f:" + f.id); if (vistas.has(k)) return false; vistas.add(k); return true; });
   const hechas = filas.filter((f) => f.estado !== "proximo");
   const motivos: Record<string, number> = {};
   for (const f of hechas) if (f.encuesta?.motivo) motivos[f.encuesta.motivo] = (motivos[f.encuesta.motivo] || 0) + 1;

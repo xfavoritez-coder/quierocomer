@@ -55,7 +55,8 @@ export async function GET(req: NextRequest) {
     const [base, enr, miembros, encuestas] = await Promise.all([
       cargarBase(ids.length === 1 ? ids[0] : ids).catch(() => null),
       prisma.recoveryEnrollment.findMany({
-        where: { restaurantId: { in: idsRec }, automation: { in: ["abandonment_survey", "recovery_incentive"] }, sentAt: { not: null } },
+        // Solo los correos que enviaron las sucursales de la vista (recuperación por sucursal, dic 2026).
+        where: { restaurantId: { in: ids }, automation: { in: ["abandonment_survey", "recovery_incentive"] }, sentAt: { not: null } },
         select: { status: true, couponCode: true, customerEmail: true },
         take: 50000, // antes 5000: los locales con más envíos perdían los recuperados antiguos (Hand Roll: 7 de 16)
       }),

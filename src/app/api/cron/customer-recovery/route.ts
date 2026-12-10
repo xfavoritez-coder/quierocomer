@@ -5,7 +5,7 @@ import { parseStoreConfig, type RecoveryConfig } from "@/lib/ecommerce/store-con
 import { getClientSegmentation, resolveBrandIds, type ClientRow } from "@/lib/ecommerce/client-segmentation";
 import { pickAutomation, indexEnrollments, type RecoveryAutomation } from "@/lib/ecommerce/recovery-eligibility";
 import { readImportedClients, buildImportedChurnedClients } from "@/lib/ecommerce/recoveryImport";
-import { branchDisplayName } from "@/lib/ecommerce/recoveryCoupon";
+import { branchDisplayName, sucursalesDelCupon } from "@/lib/ecommerce/recoveryCoupon";
 import { firstBuyerSubject, firstBuyerHtml, firstBuyerText } from "@/lib/email/recovery/firstBuyerEmail";
 import { atRiskSubject, atRiskHtml, atRiskText } from "@/lib/email/recovery/atRiskEmail";
 import { abandonmentSurveySubject, abandonmentSurveyHtml, abandonmentSurveyText } from "@/lib/email/recovery/abandonmentSurveyEmail";
@@ -47,7 +47,6 @@ export async function GET(req: NextRequest) {
       const cfg = parseStoreConfig(r.ecommerceStoreConfig);
       return cfg.recovery.enabled;
     });
-    const eligibleIds = new Set(eligible.map(r => r.id));
 
     // 2. Emails dados de baja (global)
     const unsubscribed = new Set<string>();
@@ -62,7 +61,7 @@ export async function GET(req: NextRequest) {
     // justa entre los locales; así ninguno (p. ej. Hand Roll con 14k) acapara el día.
     type Job = {
       restaurantId: string; storeName: string; branchName: string; logoUrl: string | null;
-      accent: string; storeUrl: string; client: ClientRow; automation: Automation; rc: RecoveryConfig;
+      accent: string; storeUrl: string; client: ClientRow; automation: Automation; rc: RecoveryConfig; validoEn: string[] | null;
     };
     const queues: Job[][] = [];
     const queuedEmails = new Set<string>(); // un mismo email recibe un solo correo por corrida
@@ -86,6 +85,9 @@ export async function GET(req: NextRequest) {
         // Historial de envíos de TODA la marca (últimos 180 días): así no se repite
         // la encuesta desde otra sucursal y el cupón exige una encuesta realmente enviada.
         const brandIds = await resolveBrandIds(rest.id);
+        // Dónde vale el cupón de esta sucursal (ella + las de la marca con recuperación activa).
+        const donde = await sucursalesDelCupon(rest.id).catch(() => null);
+        const validoEn = donde && !donde.todas && donde.nombres.length ? donde.nombres : null;
         const existing = await prisma.recoveryEnrollment.findMany({
           where: { restaurantId: { in: brandIds }, createdAt: { gte: since180 } },
           select: { customerEmail: true, automation: true, sentAt: true, status: true, createdAt: true, surveyReason: true },
@@ -95,9 +97,10 @@ export async function GET(req: NextRequest) {
         const jobs: Job[] = [];
         for (const client of clients) {
           if (!client.email) continue;
-          // Cada cliente se contacta desde la sucursal de su ÚLTIMO pedido (el cupón solo
-          // vale ahí). Si esa sucursal no tiene recuperación activa, lo toma esta.
-          if (client.lastRestaurantId && client.lastRestaurantId !== rest.id && eligibleIds.has(client.lastRestaurantId)) continue;
+          // Recuperación por sucursal (dueño, dic 2026): cada cliente se contacta SOLO desde la sucursal de su
+          // último pedido. Si esa sucursal no tiene la recuperación activa, nadie le escribe (antes lo «adoptaba»
+          // otra sucursal de la marca, que pagaba por clientes ajenos).
+          if (client.lastRestaurantId && client.lastRestaurantId !== rest.id) continue;
           const email = client.email.toLowerCase();
           if (unsubscribed.has(email) || queuedEmails.has(email)) continue;
 
@@ -125,7 +128,7 @@ export async function GET(req: NextRequest) {
           queuedEmails.add(email);
           jobs.push({
             restaurantId: rest.id, storeName: rest.name, branchName: branchDisplayName(rest),
-            logoUrl: cfg.storeLogoUrl ?? rest.logoUrl, accent: cfg.primaryColor, storeUrl, client, automation, rc,
+            logoUrl: cfg.storeLogoUrl ?? rest.logoUrl, accent: cfg.primaryColor, storeUrl, client, automation, rc, validoEn,
           });
         }
         if (jobs.length) queues.push(jobs);
@@ -183,7 +186,7 @@ export async function GET(req: NextRequest) {
       try {
         const sent = await enrollAndSend({
           restaurantId: job.restaurantId, storeName: job.storeName, branchName: job.branchName,
-          logoUrl: job.logoUrl, accent: job.accent, storeUrl: job.storeUrl, client: job.client, automation: job.automation, rc: job.rc,
+          logoUrl: job.logoUrl, accent: job.accent, storeUrl: job.storeUrl, client: job.client, automation: job.automation, rc: job.rc, validoEn: job.validoEn,
         });
         if (sent) totalSent++; else totalSkipped++;
       } catch (e) {
@@ -229,9 +232,9 @@ export async function GET(req: NextRequest) {
 /** Inscribe al cliente y envía el email. Devuelve true si se envió. */
 async function enrollAndSend(args: {
   restaurantId: string; storeName: string; branchName: string; logoUrl: string | null;
-  accent: string; storeUrl: string; client: ClientRow; automation: Automation; rc: RecoveryConfig;
+  accent: string; storeUrl: string; client: ClientRow; automation: Automation; rc: RecoveryConfig; validoEn?: string[] | null;
 }): Promise<boolean> {
-  const { restaurantId, storeName, branchName, logoUrl, accent, storeUrl, client, automation, rc } = args;
+  const { restaurantId, storeName, branchName, logoUrl, accent, storeUrl, client, automation, rc, validoEn } = args;
   if (await esLocalDemo(restaurantId)) return false; // local demo: sin correos reales
 
   // Verificación de seguridad: consulta directa a DB para evitar duplicados
@@ -314,8 +317,8 @@ async function enrollAndSend(args: {
         surveyReason = prevEnrollment?.surveyReason || null;
       } catch { /* noop */ }
       subject = recoveryIncentiveSubject({ customerName: client.name, storeName, couponPercent: rc.recoveryIncentive.couponPercent });
-      html = recoveryIncentiveHtml({ ...commonArgs, surveyReason, couponCode: couponCode!, couponPercent: rc.recoveryIncentive.couponPercent, branchName });
-      text = recoveryIncentiveText({ ...commonArgs, couponCode: couponCode!, couponPercent: rc.recoveryIncentive.couponPercent, branchName });
+      html = recoveryIncentiveHtml({ ...commonArgs, surveyReason, couponCode: couponCode!, couponPercent: rc.recoveryIncentive.couponPercent, branchName, validoEn });
+      text = recoveryIncentiveText({ ...commonArgs, couponCode: couponCode!, couponPercent: rc.recoveryIncentive.couponPercent, branchName, validoEn });
       break;
   }
 

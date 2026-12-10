@@ -10,6 +10,23 @@ export function branchDisplayName(r: { name: string; ecommerceStoreConfig: unkno
   return parseStoreConfig(r.ecommerceStoreConfig).branchName?.trim() || r.name;
 }
 
+/**
+ * Recuperación por sucursal (dueño, dic 2026): cada sucursal paga y envía su recuperación; lo único compartido
+ * en la marca es el cupón, que vale en la sucursal que lo envió y en las demás sucursales de la marca que
+ * TIENEN la recuperación activa (una sucursal sin el módulo no recibe pedidos con estos descuentos).
+ * Devuelve los ids donde vale, sus nombres y si son todas las sucursales de la marca.
+ */
+export async function sucursalesDelCupon(senderId: string): Promise<{ ids: string[]; nombres: string[]; todas: boolean }> {
+  const brandIds = await resolveBrandIds(senderId);
+  const rs = await prisma.restaurant.findMany({ where: { id: { in: brandIds } }, select: { id: true, name: true, ecommerceStoreConfig: true } });
+  const validas = rs.filter((r) => r.id === senderId || parseStoreConfig(r.ecommerceStoreConfig).recovery.enabled);
+  const nombres = [...new Set(validas.map((r) => branchDisplayName(r).trim()).filter(Boolean))];
+  return { ids: validas.map((r) => r.id), nombres: nombres.length === validas.length ? nombres : [], todas: validas.length === rs.length };
+}
+
+/** «A, B y C» */
+export const listaNombres = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
+
 const esVuelve = (code: string) => code.toUpperCase().trim().startsWith("VUELVE-");
 /** Cupones que no viven en el JSON del local: recuperación (VUELVE-*) y campañas de Clientes › Campañas (NOMBRE-XXXXX).
  *  Solo se consultan si el código no es un cupón del local, así que no cambian los cupones normales. */
@@ -54,6 +71,11 @@ export async function validateRecoveryCoupon(rawCode: string, restaurantId: stri
   if (enrollment.restaurantId !== restaurantId) {
     const brandIds = await resolveBrandIds(enrollment.restaurantId);
     if (!brandIds.includes(restaurantId)) return { ok: false, error: "Este cupón no es válido en esta tienda" };
+    // Misma marca: solo en sucursales con la recuperación activa (más la que lo envió).
+    const donde = await sucursalesDelCupon(enrollment.restaurantId);
+    if (!donde.ids.includes(restaurantId)) {
+      return { ok: false, error: donde.nombres.length ? `Este cupón vale en ${listaNombres(donde.nombres)}` : "Este cupón no es válido en esta sucursal" };
+    }
   }
 
   // Un solo uso: se registra en EcommerceCouponUse al confirmar el pedido/pago con el

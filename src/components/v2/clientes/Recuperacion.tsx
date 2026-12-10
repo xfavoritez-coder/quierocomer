@@ -44,7 +44,8 @@ type Fila = {
   encuesta: { paso: "enviada" | "abierta" | "respondida" | "cola"; fecha: string | null; motivo: string | null; detalle: string | null; comentario: string | null } | null;
   cupon: { codigo: string | null; paso: "enviado" | "abierto" | "usado" | "cola"; fecha: string | null; enviado?: string | null } | null;
   contacto?: string | null;
-  volvio: { fecha: string; canal: string; detalle: string; monto: number; descuento: number; despues: { n: number; monto: number; pedidos: boolean } } | null;
+  sucursal?: string | null;
+  volvio: { fecha: string; canal: string; en?: string | null; detalle: string; monto: number; descuento: number; despues: { n: number; monto: number; pedidos: boolean } } | null;
   sale: string | null; saleQue: "encuesta" | "cupon" | null;
 };
 type Datos = {
@@ -226,7 +227,7 @@ export default function RecuperacionV2() {
               {lista.length ? lista.map((r, i) => (
                 <button key={r.id} className="cr-row" onClick={() => setSp({ cliente: slugs.por.get(r.id) || null, configurar: null })}>
                   <Avi nombre={r.nombre} i={i} />
-                  <span className="cr-nm"><b>{r.nombre}</b><small>{pasos(r)}</small></span>
+                  <span className="cr-nm"><b>{r.nombre}</b><small>{ids && r.sucursal && r.estado !== "proximo" ? `${r.sucursal} · ` : ""}{pasos(r)}{r.volvio?.en ? ` · volvió en ${r.volvio.en}` : ""}</small></span>
                   {conVolvio && <span className="cr-cst cr-only-d"><small>Volvió</small><b>{r.volvio ? fechaCorta(r.volvio.fecha) : "—"}</b></span>}
                   <span className="cr-cst cr-only-d"><small>Sin venir</small><b>{r.sinVenir != null ? `${r.sinVenir} días` : "—"}</b></span>
                   <span className="cr-rs"><EPill e={r.estado} />{r.volvio && <b>{fmt(r.volvio.monto)}</b>}</span>
@@ -346,7 +347,7 @@ function Detalle({ r, pct, onClose, onFicha }: { r: Fila | null; pct: number; on
         ) : r.estado === "proximo" ? <Paso ok={false} t="Cupón" d="3 días después de la encuesta" />
           : r.sale ? <Paso ok={false} t="Cupón" d={`Sale ${sale(r.sale)} por correo`} /> : null}
         {v ? (
-          <Paso ok t="Volvió" d={`${fechaCorta(v.fecha)} · ${v.canal}`}>
+          <Paso ok t={v.en ? `Volvió en ${v.en}` : "Volvió"} d={`${fechaCorta(v.fecha)} · ${v.canal}`}>
             <div className="cr-tq">
               <div className="cr-p2"><span>{v.detalle}</span><b style={{ fontFamily: "var(--mono)" }}>{fmt(v.monto)}</b></div>
               {v.descuento > 0 && <div className="cr-p2"><span>Descuento del cupón</span><span style={{ fontFamily: "var(--mono)" }}>−{fmt(v.descuento)}</span></div>}
