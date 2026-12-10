@@ -80,7 +80,7 @@ export default function StockV2() {
   const [insumos, setInsumos] = useState<Insumo[] | null>(null);
   const [inactivos, setInactivos] = useState<Insumo[] | null>(null);
   const [familias, setFamilias] = useState<Familia[]>([]);
-  const [cfg, setCfg] = useState({ ingresoManual: true, conIva: true, unidadEnNombre: false });
+  const [cfg, setCfg] = useState({ ingresoManual: true, conIva: true, unidadEnNombre: false, ingresoConIva: false });
   const [toast, setToast] = useState<string | null>(null);
   const [alc, setAlc] = useState<Record<string, AlcanzaInfo>>({});
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
@@ -104,7 +104,7 @@ export default function StockV2() {
   useEffect(() => {
     if (!restaurantId) return;
     fetch(`/api/panel/bodega/config?restaurantId=${restaurantId}`).then((r) => r.json())
-      .then((d) => setCfg({ ingresoManual: d.ingresoManualEnabled !== false, conIva: d.mostrarPreciosConIva !== false, unidadEnNombre: d.mostrarUnidadEnNombre === true })).catch(() => {});
+      .then((d) => setCfg({ ingresoManual: d.ingresoManualEnabled !== false, conIva: d.mostrarPreciosConIva !== false, unidadEnNombre: d.mostrarUnidadEnNombre === true, ingresoConIva: d.ingresoConIva === true })).catch(() => {});
   }, [restaurantId]);
   const reloadAll = () => { load(); if (inactivos !== null) loadInactivos(); };
 
@@ -209,14 +209,14 @@ const alcBajo = (a?: AlcanzaInfo) => !!a && a.estado === "ok" && a.dias != null 
 function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, cfg, onClose, onSaved, onGone, onErr, alcanza }: {
   alcanza?: AlcanzaInfo;
   restaurantId: string; it: Insumo | null; accion: Accion | null; setAccion: (a: Accion | null) => void; fam: Familia | null; lw: boolean;
-  familias: string[]; cfg: { ingresoManual: boolean; conIva: boolean; unidadEnNombre: boolean }; onClose: () => void;
+  familias: string[]; cfg: { ingresoManual: boolean; conIva: boolean; unidadEnNombre: boolean; ingresoConIva: boolean }; onClose: () => void;
   onSaved: (msg: string, nuevoId?: string) => void; onGone: (msg: string) => void; onErr: (msg: string) => void;
 }) {
   const nuevo = !it;
   const pf = cfg.conIva ? 1 : 1 / 1.19;
   const [d, setD] = useState({
     nombre: it?.nombre ?? "", categoria: it?.categoria ?? "ABARROTE", unidad: it?.unidadBase ?? "UN",
-    precio: it?.ultimoPrecio != null ? String(it.ultimoPrecio) : "", rend: it?.rendimiento != null ? String(it.rendimiento) : "100",
+    precio: it?.ultimoPrecio != null ? String(cfg.ingresoConIva ? Math.round(it.ultimoPrecio * 1.19) : it.ultimoPrecio) : "", rend: it?.rendimiento != null ? String(it.rendimiento) : "100",
     familia: it?.familia ?? "", fotoUrl: it?.fotoUrl ?? null as string | null, activo: it?.activo ?? true,
     minimo: fam?.config ? String(fam.config.stockMinimo) : "",
     contenido: it?.contenidoPorUnidad != null ? String(it.contenidoPorUnidad) : "",
@@ -253,7 +253,12 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
   useEffect(() => { loadMovs(); }, [loadMovs]);
 
   const precioNum = parseFloat(d.precio), rendNum = parseFloat(d.rend);
-  const conRend = Number.isFinite(precioNum) && Number.isFinite(rendNum) && rendNum > 0 ? precioNum / (rendNum / 100) : null;
+  // Si el ingreso es con IVA, el precio neto (para costos y recetas) es ÷ 1,19.
+  const precioMostradoInicial = it?.ultimoPrecio != null ? String(cfg.ingresoConIva ? Math.round(it.ultimoPrecio * 1.19) : it.ultimoPrecio) : "";
+  const precioNeto = cfg.ingresoConIva && Number.isFinite(precioNum)
+    ? (d.precio === precioMostradoInicial && it?.ultimoPrecio != null ? it.ultimoPrecio : precioNum / 1.19)
+    : precioNum;
+  const conRend = Number.isFinite(precioNeto) && Number.isFinite(rendNum) && rendNum > 0 ? precioNeto / (rendNum / 100) : null;
   const un = u(it?.unidadBase ?? d.unidad);
 
   async function subirFoto(file: File) {
@@ -274,7 +279,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
     setSaving(true); setErr("");
     const conPres = DISCRETAS.includes(d.unidad);
     const payload = {
-      restaurantId, nombre: d.nombre, categoria: d.categoria, unidadBase: d.unidad, ultimoPrecio: d.precio, rendimiento: d.rend, familia: d.familia, fotoUrl: d.fotoUrl,
+      restaurantId, nombre: d.nombre, categoria: d.categoria, unidadBase: d.unidad, ultimoPrecio: cfg.ingresoConIva ? String(precioNeto) : d.precio, rendimiento: d.rend, familia: d.familia, fotoUrl: d.fotoUrl,
       contenidoPorUnidad: conPres && d.contenido ? d.contenido : "",
       unidadContenido: conPres && d.contenido ? d.unidadContenido : "",
       ...(nuevo ? {} : { activo: d.activo }),
@@ -386,7 +391,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
         <Field label="Unidad"><select value={d.unidad} onChange={(e) => set("unidad", e.target.value)}>{UNIDADES.map((x) => <option key={x} value={x}>{UNIDAD_NOMBRE[x]} ({UNIDAD_LABEL[x]})</option>)}</select></Field>
       </div>
       <div className="q-g2">
-        <Field label={`Precio por ${u(d.unidad)}`} hint="Sin IVA, el último que pagaste."><input inputMode="decimal" value={d.precio} onChange={(e) => set("precio", e.target.value.replace(/[^\d.]/g, ""))} placeholder="$" /></Field>
+        <Field label={`Precio por ${u(d.unidad)}`} hint={cfg.ingresoConIva ? "Con IVA, el último que pagaste. Se guarda neto para los costos." : "Sin IVA, el último que pagaste."}><input inputMode="decimal" value={d.precio} onChange={(e) => set("precio", e.target.value.replace(/[^\d.]/g, ""))} placeholder="$" /></Field>
         <Field label="Se aprovecha" hint="Lo que queda después de pelar o limpiar."><div className="q-cin"><input inputMode="decimal" value={d.rend} onChange={(e) => set("rend", e.target.value.replace(/[^\d.]/g, ""))} placeholder="100" /><em>%</em></div></Field>
       </div>
       <div className="q-hhex"><span>Costo real para recetas</span><b>{conRend != null ? `${fmt(conRend)}/${u(d.unidad)}` : "—"}</b></div>

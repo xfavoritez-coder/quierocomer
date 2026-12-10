@@ -28,6 +28,7 @@ function out(b: any) {
     recordatorioConteo: b?.recordatorioConteo ?? null,
     avisoMinimo: b?.avisoMinimo ?? true,
     mostrarUnidadEnNombre: b?.mostrarUnidadEnNombre ?? false,
+    ingresoConIva: b?.ingresoConIva ?? false,
     // Locales que comparten esta bodega (las ventas de todos descuentan del mismo stock).
     locales: (b?.restaurants || []).map((r: any) => r.ecommerceStoreConfig?.branchName || r.name),
   };
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest) {
   if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   const bodegaId = await ensureOwnBodega(restaurantId);
-  const bodega = await prisma.bodega.findUnique({ where: { id: bodegaId }, select: { ingresoManualEnabled: true, mostrarPreciosConIva: true, conteoCiego: true, recordatorioConteo: true, avisoMinimo: true, mostrarUnidadEnNombre: true, restaurants: { select: { name: true, ecommerceStoreConfig: true } } } });
+  const bodega = await prisma.bodega.findUnique({ where: { id: bodegaId }, select: { ingresoManualEnabled: true, mostrarPreciosConIva: true, conteoCiego: true, recordatorioConteo: true, avisoMinimo: true, mostrarUnidadEnNombre: true, ingresoConIva: true, restaurants: { select: { name: true, ecommerceStoreConfig: true } } } });
   // Descuento automático por venta (por bodega; apagado por defecto). Ver descuentoConfig.ts.
   const desc = await leerDescuentoAuto(bodegaId);
   return NextResponse.json({ ...out(bodega), descuentoVentaAuto: desc.activo, descuentoDisponible: desc.disponible });
@@ -60,6 +61,7 @@ export async function PUT(req: NextRequest) {
   if (typeof body?.conteoCiego === "boolean") data.conteoCiego = body.conteoCiego;
   if (typeof body?.avisoMinimo === "boolean") data.avisoMinimo = body.avisoMinimo;
   if (typeof body?.mostrarUnidadEnNombre === "boolean") data.mostrarUnidadEnNombre = body.mostrarUnidadEnNombre;
+  if (typeof body?.ingresoConIva === "boolean") data.ingresoConIva = body.ingresoConIva;
   // recordatorioConteo: uno de RECORDATORIOS, o null (nunca). "" también significa null.
   if (body?.recordatorioConteo !== undefined) {
     const r = body.recordatorioConteo;
@@ -80,7 +82,7 @@ export async function PUT(req: NextRequest) {
 
   const bodega = await prisma.bodega.update({
     where: { id: bodegaId }, data,
-    select: { ingresoManualEnabled: true, mostrarPreciosConIva: true, conteoCiego: true, recordatorioConteo: true, avisoMinimo: true, mostrarUnidadEnNombre: true },
+    select: { ingresoManualEnabled: true, mostrarPreciosConIva: true, conteoCiego: true, recordatorioConteo: true, avisoMinimo: true, mostrarUnidadEnNombre: true, ingresoConIva: true },
   });
   const desc = await leerDescuentoAuto(bodegaId);
   return NextResponse.json({
@@ -90,6 +92,7 @@ export async function PUT(req: NextRequest) {
     recordatorioConteo: bodega.recordatorioConteo,
     avisoMinimo: bodega.avisoMinimo,
     mostrarUnidadEnNombre: bodega.mostrarUnidadEnNombre,
+    ingresoConIva: bodega.ingresoConIva,
     descuentoVentaAuto: desc.activo,
   });
 }

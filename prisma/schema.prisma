@@ -2405,6 +2405,8 @@ model Bodega {
   avisoMinimo          Boolean         @default(true)
   /// Muestra la unidad junto al nombre del producto en Stock (ej: "Arroz (Kilo)"). 004.
   mostrarUnidadEnNombre Boolean        @default(false)
+  /// Al crear/editar un insumo, el precio se ingresa CON IVA (se guarda neto). 004.
+  ingresoConIva        Boolean         @default(false)
   compras              Compra[]
   familiaConfigs       FamiliaConfig[]
   insumos              Insumo[]
