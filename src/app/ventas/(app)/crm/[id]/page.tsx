@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentSeller } from "@/lib/ventas/session";
 import { estadoCrm, type CrmNota } from "@/lib/ventas/crm";
 import CrmAcciones from "./CrmAcciones";
+import { NIVEL_QC, PLAN_QC, clientesQC } from "@/lib/ventas/crm-clientes";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Local · CRM · QuieroComer Ventas" };
@@ -40,6 +41,7 @@ export default async function CrmLeadPage({ params }: { params: Promise<{ id: st
   if (!lead || lead.captureSource === "example") notFound();
 
   const restaurant = lead.generatedSlug ? await prisma.restaurant.findUnique({ where: { slug: lead.generatedSlug }, select: { slug: true, name: true, isActive: true, isDemo: true } }) : null;
+  const qc = (await clientesQC([lead])).get(lead.id) || null;
   const st = estadoCrm(lead.crmStatus);
   const notas = ((lead.crmNotes ?? []) as CrmNota[]).filter((n) => n && n.text).sort((a, b) => (b.ts || "").localeCompare(a.ts || ""));
   const correo = lead.email || notas.find((n) => n.kind === "email")?.value || "";
@@ -69,7 +71,7 @@ export default async function CrmLeadPage({ params }: { params: Promise<{ id: st
 
       <div className="crm-card" style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-          <h1 style={{ fontSize: 26 }}>{lead.localName || restaurant?.name || "Local sin nombre"}</h1>
+          <h1 style={{ fontSize: 26 }}>{lead.localName || restaurant?.name || "Local sin nombre"}{qc && <span className={`crm-badge ${NIVEL_QC[qc.nivel].cls}`} style={{ fontSize: 12, verticalAlign: 5 }}>{NIVEL_QC[qc.nivel].label}</span>}</h1>
           <div style={{ color: "var(--ink-2)", fontSize: 14, marginTop: 4 }}>
             {[lead.ownerName && `Contacto: ${lead.ownerName}`, lead.cuisine, lead.commune || lead.city, lead.sellerId ? `Terreno${lead.seller ? ` · ${lead.seller.name}` : ""}` : lead.captureSource === "panel" ? "Registro en el panel" : "Registro web"].filter(Boolean).join(" · ")}
           </div>
@@ -101,6 +103,21 @@ export default async function CrmLeadPage({ params }: { params: Promise<{ id: st
         </div>
 
         <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
+          {qc && (
+            <div className={`crm-card crm-qc ${NIVEL_QC[qc.nivel].cls}`}>
+              <h2>{qc.nivel === "cliente" ? "Ya es cliente de QuieroComer" : qc.nivel === "prueba" ? "Está probando QuieroComer" : "Tiene cuenta en QuieroComer"}</h2>
+              {qc.locales.length ? (
+                <ul className="crm-qcl">
+                  {qc.locales.map((r) => (
+                    <li key={r.slug}>
+                      <span><b>{r.name}</b><small>{PLAN_QC[r.plan] || r.plan}</small></span>
+                      <a href={`/${r.slug}`} target="_blank" rel="noreferrer">Ver ↗</a>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p style={{ margin: 0, fontSize: 14, color: "var(--ink-2)" }}>Creó su cuenta pero todavía no tiene locales.</p>}
+            </div>
+          )}
           <div className="crm-card">
             <h2>Datos</h2>
             <dl className="crm-kv" style={{ margin: 0 }}>
@@ -110,7 +127,7 @@ export default async function CrmLeadPage({ params }: { params: Promise<{ id: st
               <dt>Ciudad</dt><dd>{lead.commune || lead.city || "—"}</dd>
               <dt>Registro</dt><dd>{fmt(lead.createdAt)}</dd>
               <dt>Carta</dt><dd>{lead.cartaUrl ? <a href={lead.cartaUrl} target="_blank" rel="noreferrer">{lead.cartaType === "LINK" ? "Link" : "Archivo"} ↗</a> : lead.cartaType === "PHOTO" ? "Fotos" : "—"} · {lead.cartaStatus.toLowerCase()}</dd>
-              <dt>Cuenta</dt><dd>{lead.activatedAt ? "Activada" : lead.convertedToOwnerId ? "Creada" : "Sin cuenta"}</dd>
+              <dt>Cuenta</dt><dd>{qc ? NIVEL_QC[qc.nivel].label : lead.activatedAt ? "Activada" : lead.convertedToOwnerId ? "Creada" : "Sin cuenta"}</dd>
             </dl>
           </div>
           <div className="crm-card">

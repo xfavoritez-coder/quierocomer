@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 
 // El CRM de /ventas lista la tabla Lead. Los locales que se registraron directo en el panel (sin pasar por
 // /subircarta ni por terreno) no tienen Lead: aquí se les crea uno, para que el CRM tenga a todos los
-// locales de la base. Solo inserta (nunca modifica ni borra) y se salta los demos. Un lead por dueño.
+// locales de la base que tienen correo real (los de Google Maps no). Solo inserta (nunca modifica ni borra) y se salta los demos. Un lead por dueño.
 let ultima = 0;
 const CADA_MS = 10 * 60_000;
 
@@ -29,6 +29,8 @@ export async function sincronizarLocalesSinLead(): Promise<number> {
     const vistos = new Set<string>();
     for (const r of locales) {
       const correo = (r.owner?.email || "").trim().toLowerCase();
+      // Sin correo real (locales sacados de Google Maps, cuentas demo): no se suman al CRM.
+      if (!correo.includes("@") || correo.endsWith(".invalid")) continue;
       const clave = r.ownerId || r.slug;
       if (slugs.has(r.slug) || (r.ownerId && duenos.has(r.ownerId)) || (correo && correos.has(correo)) || vistos.has(clave)) continue;
       vistos.add(clave);

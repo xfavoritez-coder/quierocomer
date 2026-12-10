@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { CRM_ESTADOS, CRM_GRUPOS, estadoCrm } from "@/lib/ventas/crm";
 import { sincronizarLocalesSinLead } from "@/lib/ventas/crm-sync";
+import { CRM_CON_CONTACTO, NIVEL_QC, clientesQC } from "@/lib/ventas/crm-clientes";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "CRM · QuieroComer Ventas" };
@@ -19,8 +20,9 @@ function finDeHoy() {
   return new Date(new Date(`${hoy}T23:59:59-03:00`).getTime() + 3600000); // holgura por horario de verano
 }
 
-// CRM de /ventas: todos los locales que alguna vez se registraron en QuieroComer (leads web de /subircarta
-// y los capturados en terreno). Filtros en la URL: ?ver=grupo&q=texto&origen=web|terreno&orden=…&p=2
+// CRM de /ventas: los locales que dejaron su correo o teléfono (funnel de /subircarta y registro en el panel)
+// y los capturados en terreno. Los sacados de Google Maps (sin contacto) no aparecen. Cada uno indica si ya
+// está en QuieroComer (cliente con plan, en prueba o solo con cuenta). Filtros en la URL: ?ver=grupo&q=texto&origen=web|terreno&orden=…&p=2
 export default async function CrmPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   await sincronizarLocalesSinLead(); // suma al CRM los locales registrados directo en el panel
@@ -32,9 +34,11 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   const pagina = Math.max(1, parseInt(one(sp.p)) || 1);
 
   const base: Prisma.LeadWhereInput = {
-    OR: [{ captureSource: null }, { captureSource: { not: "example" } }],
-    ...(origen === "web" ? { sellerId: null } : origen === "terreno" ? { sellerId: { not: null } } : {}),
-    ...(q ? { OR: ["localName", "ownerName", "email", "whatsapp", "commune", "city", "generatedSlug"].map((f) => ({ [f]: { contains: q, mode: "insensitive" } })) } : {}),
+    AND: [
+      CRM_CON_CONTACTO,
+      origen === "web" ? { sellerId: null } : origen === "terreno" ? { sellerId: { not: null } } : {},
+      q ? { OR: ["localName", "ownerName", "email", "whatsapp", "commune", "city", "generatedSlug"].map((f) => ({ [f]: { contains: q, mode: "insensitive" } })) } : {},
+    ],
   };
   const seguir: Prisma.LeadWhereInput = { crmFollowUpAt: { lte: finDeHoy() } };
   const grupo = CRM_GRUPOS.find((g) => g.id === ver);
@@ -55,10 +59,11 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
       orderBy: orden === "registro" ? { createdAt: "desc" } : { updatedAt: "desc" },
       skip: (pagina - 1) * POR_PAGINA,
       take: POR_PAGINA,
-      select: { id: true, localName: true, ownerName: true, whatsapp: true, email: true, city: true, commune: true, crmStatus: true, crmFollowUpAt: true, createdAt: true, updatedAt: true, convertedToOwnerId: true, activatedAt: true, sellerId: true, captureSource: true, seller: { select: { name: true } } },
+      select: { id: true, localName: true, ownerName: true, whatsapp: true, email: true, generatedSlug: true, city: true, commune: true, crmStatus: true, crmFollowUpAt: true, createdAt: true, updatedAt: true, convertedToOwnerId: true, activatedAt: true, sellerId: true, captureSource: true, seller: { select: { name: true } } },
     }),
   ]);
 
+  const qc = await clientesQC(leads);
   const cuenta = (estados: readonly string[] | null) => porEstado.filter((r) => !estados || estados.includes(r.crmStatus)).reduce((a, r) => a + r._count._all, 0);
   const href = (cambios: Record<string, string | number | null>) => {
     const u = new URLSearchParams();
@@ -76,7 +81,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
       <div className="crm-hd">
         <div>
           <h1>CRM</h1>
-          <p>Todos los locales que se han registrado en QuieroComer: web, panel y terreno. <span className="ventas-mono">{cuenta(null)}</span> en total.</p>
+          <p>Locales que dejaron su correo o teléfono (web y panel) y los de terreno. <span className="ventas-mono">{cuenta(null)}</span> en total.</p>
         </div>
         <Link href="/ventas/nuevo" className="ventas-btn">+ Nuevo local</Link>
       </div>
@@ -120,7 +125,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
                 <div style={{ minWidth: 0 }}>
                   <div className="n">
                     {l.localName || "Local sin nombre"}
-                    {l.activatedAt ? <span className="crm-badge g">Activado</span> : l.convertedToOwnerId ? <span className="crm-badge">Con cuenta</span> : null}
+                    {(() => { const c = qc.get(l.id); if (c) return <span className={`crm-badge ${NIVEL_QC[c.nivel].cls}`}>{NIVEL_QC[c.nivel].label}</span>; return l.convertedToOwnerId ? <span className="crm-badge">Con cuenta</span> : null; })()}
                   </div>
                   <div className="s">{[l.ownerName, l.commune || l.city, l.sellerId ? `Terreno${l.seller ? ` · ${l.seller.name}` : ""}` : l.captureSource === "panel" ? "Panel" : "Web", l.whatsapp || l.email].filter(Boolean).join(" · ")}</div>
                 </div>
