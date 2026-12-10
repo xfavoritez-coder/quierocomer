@@ -42,6 +42,8 @@ interface BillingRow {
 interface BillingData {
   restaurants: BillingRow[];
   totalMonthlyRevenue: number;
+  /** Lo que de verdad entró este mes (pagos exitosos del plan, neto). */
+  ingresoMes?: { neto: number; pagos: number; locales: number; desde: string; lista: { restaurantId: string; nombre: string; neto: number; at: string }[] };
 }
 
 const card: React.CSSProperties = {
@@ -129,6 +131,8 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
   const enJuego = semana.reduce((s, r) => s + r.netAmount, 0);
   const tot = Math.max(1, alDia + prueba + holgura + vencidos);
   const sk = <span className="pu-sk" />;
+  const [verSemana, setVerSemana] = useState(false);
+  const mesNombre = new Date().toLocaleDateString("es-CL", { month: "long", timeZone: "America/Santiago" });
   return (<>
     <style>{`
       .pu{display:grid;grid-template-columns:1.35fr 1fr;gap:12px;margin-bottom:12px}
@@ -146,7 +150,14 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
       .pu-bar{display:flex;height:10px;border-radius:8px;overflow:hidden;margin-top:16px;gap:2px;background:var(--adm-card-border)}
       .pu-lg{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px;margin-top:12px;font-family:${F};font-size:.76rem;color:var(--adm-text2)}
       .pu-lg b{color:var(--adm-text)}.pu-lg i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px}
-      .pu-w{margin-top:14px;padding:9px 12px;border-radius:12px;background:rgba(254,172,1,.12);font-family:${F};font-size:.76rem;color:var(--adm-text);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+      .pu-w{margin-top:14px;padding:9px 12px;border-radius:12px;background:rgba(254,172,1,.12);font-family:${F};font-size:.76rem;color:var(--adm-text);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;width:100%;border:0;cursor:pointer;text-align:left}
+      .pu-w:hover,.pu-w.on{background:rgba(254,172,1,.2)}.pu-w i{font-style:normal;margin-left:4px;color:var(--adm-text3)}
+      .pu-wl{margin-top:6px;display:grid;gap:2px;font-family:${F};font-size:.76rem}
+      .pu-wl>div{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:7px 12px;border-radius:10px;background:var(--adm-card-border)}
+      .pu-wl>div>span:first-child{min-width:0}.pu-wl b{color:var(--adm-text)}.pu-wl small{display:block;color:var(--adm-text3);font-size:.7rem}
+      .pu-wd{flex:none;text-align:right;color:var(--adm-text2)}.pu-wd b{display:block;font-variant-numeric:tabular-nums}
+      .pu-rec{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px dashed var(--adm-card-border);font-family:${F};font-size:.76rem;color:var(--adm-text3)}
+      .pu-rec b{color:var(--adm-text2);font-size:.86rem;font-variant-numeric:tabular-nums}.pu-rec small{font-weight:500;color:var(--adm-text3);font-size:.72rem}
       .pu-kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
       .pu-kp .pu-c{padding:15px 16px}.pu-kp .pu-n{font-size:1.6rem;margin-top:8px}
       .pu-kp small{display:block;font-family:${F};font-size:.7rem;color:var(--adm-text3);margin-top:5px;line-height:1.35}
@@ -171,9 +182,12 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
         {resumen && resumen.total > 0 ? <Curva serie={resumen.serie} hasta={hasta} /> : <div style={{ height: 18 }} />}
       </div>
       <div className="pu-c pu-m">
-        <span className="pu-k">Ingreso mensual recurrente</span>
-        <div className="pu-n">{billing ? fmtMoney(billing.totalMonthlyRevenue) : sk}</div>
-        <div className="pu-r">{billing ? <span>neto · {pagando} locales pagando{pagando ? ` · promedio ${fmtMoney(Math.round(billing.totalMonthlyRevenue / pagando))}` : ""}</span> : null}</div>
+        {/* Ingreso real (dueño, dic 2026): lo que de verdad pagaron este mes. El recurrente (lo que entraría si todos
+            pagan sus planes activos) va más chico, debajo. */}
+        <span className="pu-k">Ingresos de {mesNombre}</span>
+        <div className="pu-n">{billing ? (billing.ingresoMes ? fmtMoney(billing.ingresoMes.neto) : "—") : sk}</div>
+        <div className="pu-r">{billing?.ingresoMes ? <span>neto · {billing.ingresoMes.pagos === 1 ? "1 pago" : `${billing.ingresoMes.pagos} pagos`} exitosos · {billing.ingresoMes.locales === 1 ? "1 local" : `${billing.ingresoMes.locales} locales`}</span> : null}</div>
+        {billing && <div className="pu-rec"><span>Recurrente si todos pagan</span><b>{fmtMoney(billing.totalMonthlyRevenue)} <small>/mes · {pagando} {pagando === 1 ? "local" : "locales"}</small></b></div>}
         {billing && <>
           <div className="pu-bar">
             {alDia > 0 && <i style={{ flex: alDia, background: "#22A06B" }} />}
@@ -188,7 +202,14 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
             <span><i style={{ background: GOLD }} /><b>{holgura}</b> en holgura</span>
             <span><i style={{ background: "#E5484D" }} /><b>{vencidos}</b> vencidos</span>
           </div>
-          {semana.length > 0 && <div className="pu-w"><span>⚠ {semana.length === 1 ? "1 vence" : `${semana.length} vencen`} esta semana</span><b>{fmtMoney(enJuego)} en juego</b></div>}
+          {semana.length > 0 && <>
+            <button type="button" className={`pu-w${verSemana ? " on" : ""}`} onClick={() => setVerSemana(!verSemana)} aria-expanded={verSemana}>
+              <span>⚠ {semana.length === 1 ? "1 vence" : `${semana.length} vencen`} esta semana</span><b>{fmtMoney(enJuego)} en juego <i>{verSemana ? "▴" : "▾"}</i></b>
+            </button>
+            {verSemana && <div className="pu-wl">{[...semana].sort((a, b) => (a.daysLeft || 0) - (b.daysLeft || 0)).map((r) => (
+              <div key={r.id}><span><b>{r.name}</b>{r.sucursal ? <small>{r.sucursal}</small> : null}</span><span className="pu-wd">{r.daysLeft === 1 ? "mañana" : `en ${r.daysLeft} días`}<b>{fmtMoney(r.netAmount)}</b></span></div>
+            ))}</div>}
+          </>}
         </>}
       </div>
     </div>

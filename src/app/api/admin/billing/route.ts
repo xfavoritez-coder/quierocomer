@@ -125,5 +125,25 @@ export async function GET(req: NextRequest) {
     .filter(r => r.subscriptionStatus === "ACTIVE" && !r.billingExempt)
     .reduce((sum, r) => sum + r.netAmount, 0);
 
-  return NextResponse.json({ restaurants: rows, totalMonthlyRevenue });
+  // Ingreso real del mes en curso (dueño, dic 2026): lo que de verdad entró, sumando los pagos exitosos del plan
+  // (online y manuales) desde el día 1 del mes en Chile. Neto: si el registro trae solo el bruto, se le quita el IVA.
+  const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const inicioMes = new Date(`${ymd.slice(0, 8)}01T00:00:00-03:00`);
+  const netoDe = (d: Record<string, unknown>) => {
+    const n = Number(d.amountNet ?? NaN);
+    if (Number.isFinite(n) && n > 0) return n;
+    const g = Number(d.amountGross ?? d.amount ?? d.monto ?? NaN);
+    return Number.isFinite(g) && g > 0 ? Math.round(g / 1.19) : 0;
+  };
+  const delMes = pagos.filter((p) => p.createdAt >= inicioMes);
+  const nombre = new Map(rows.map((r) => [r.id, r.name]));
+  const ingresoMes = {
+    neto: delMes.reduce((s, p) => s + netoDe((p.details || {}) as Record<string, unknown>), 0),
+    pagos: delMes.length,
+    locales: new Set(delMes.map((p) => p.restaurantId)).size,
+    desde: inicioMes.toISOString(),
+    lista: delMes.map((p) => ({ restaurantId: p.restaurantId, nombre: nombre.get(p.restaurantId) || "", neto: netoDe((p.details || {}) as Record<string, unknown>), at: p.createdAt.toISOString() })),
+  };
+
+  return NextResponse.json({ restaurants: rows, totalMonthlyRevenue, ingresoMes });
 }
