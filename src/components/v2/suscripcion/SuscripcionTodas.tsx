@@ -128,13 +128,13 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
                 <span className="st-hx-eb">{elegidas.length ? (elegidas.length === 1 ? "PAGAS 1 SUCURSAL" : `PAGAS ${elegidas.length} SUCURSALES JUNTAS`) : "ELIGE QUÉ SUCURSALES PAGAS"}</span>
                 {/* Título (dueño, dic 2026): llena el lado izquierdo, que quedaba vacío junto al total. */}
                 <h2 className="st-hx-h">{elegidas.length > 1 ? "Un solo pago y todas quedan al día" : elegidas.length ? "Deja tu sucursal al día" : "Paga tus sucursales en un solo pago"}</h2>
+                {elegidas.length > 0 && ahorro > 0 && <span className="st-hx-bd st-hx-bd2"><Gift />Descuento multisucursal <em>−{pct}%</em></span>}
                 <div className="st-hx-av">
                   <span className="st-hx-lg">{elegidas.slice(0, 5).map((f) => <Logo key={f.id} f={f} />)}{fuera.slice(0, 2).map((f) => <Logo key={f.id} f={f} tenue />)}</span>
                   <small>{elegidas.length ? `Cada una queda al día 30 días más${fuera.length ? ` · ${fuera.map((f) => (f.marca || f.nombre).split(" · ")[0]).join(", ")} ya al día` : ""}` : "Marca abajo las sucursales que pagas tú."}{conAuto > 0 ? ` · ${conAuto} con pago automático` : ""}</small>
                 </div>
               </div>
               {elegidas.length > 0 && <div className="st-hx-r">
-                {ahorro > 0 && <span className="st-hx-bd"><Gift />Descuento multisucursal <em>−{pct}%</em></span>}
                 {/* Netos (dueño, dic 2026): el IVA se suma solo en el modal de pago. */}
                 <div className="st-hx-tot">{ahorro > 0 && <s>{fmt(neto(subtotal))}</s>}<b>{fmt(neto(total))}</b><small className="st-hx-iva">+ IVA</small></div>
                 <Btn kind="pri" className="st-btn st-hx-btn" onClick={() => setConfirmar(true)}>Pagar {elegidas.length === 1 ? "1 sucursal" : `${elegidas.length} sucursales`} →</Btn>
@@ -456,6 +456,7 @@ function Estilos() {
     .st-hx-lg{display:flex}.st-hx-lg .st-lg{width:34px;height:34px;border-radius:50%;border:2.5px solid #FFF8E6;margin-right:-9px;background:#fff}.st-hx-lg .st-lg.tenue{opacity:.55}
     .st-hx-r{display:flex;flex-direction:column;align-items:flex-end;gap:8px}.st-hx-btn{padding:13px 22px!important;font-size:15px!important;border-radius:14px!important;justify-content:center!important;text-align:center}
     .st-hx-bd{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #F5D27A;color:#B45309;font-size:12.5px;font-weight:700;padding:5px 11px 5px 9px;border-radius:99px;box-shadow:0 1px 2px rgba(180,83,9,.08)}.st-hx-bd svg{width:15px;height:15px}
+    .st-hx-bd2{margin-top:12px}.st-hx-l .st-hx-bd2+.st-hx-av{margin-top:12px}
     .st-hx-bd em{font-style:normal;color:#B45309;font-weight:800;padding-left:7px;margin-left:1px;border-left:1px solid #F5D27A}
     .st-hx-r .st-hx-tot{margin:0}.st-hx-iva{font-size:15px;font-weight:700;color:#78716C}
     .st-hx-tr{margin-top:20px;background:#fff;border:1px solid #F3E3B8;border-radius:16px;padding:14px 16px}
