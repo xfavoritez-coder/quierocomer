@@ -128,7 +128,7 @@ const CSS = `
 .cj-pl{display:flex;margin-top:6px}.cj-pl span{flex:1;font-size:12px;color:var(--ink3)}.cj-pl span.is-d{color:#15803D}.cj-pl span.is-now{color:var(--ink);font-weight:600}
 /* Sin turno */
 .cj-big{display:flex;align-items:center;gap:14px;border-color:var(--amber);background:var(--amber-tint2)}.cj-big b{font-size:16px}.cj-big p{margin:4px 0 0;color:var(--ink2);font-size:14px}
-.cj-bi{width:42px;height:42px;border-radius:12px;background:var(--amber);color:#fff;display:grid;place-items:center;flex:none}.cj-bi svg{width:22px;height:22px}
+.cj-bi{width:42px;height:42px;border-radius:12px;background:#FFF4D6;color:#A86E00;box-shadow:inset 0 0 0 1px #F7DD9A;display:grid;place-items:center;flex:none}.cj-bi svg{width:22px;height:22px}
 .cj-last{margin-top:12px}
 .cj-lrow{display:flex;align-items:center;gap:12px;padding:4px 0}.cj-lrow b{font-size:14.5px}.cj-lrow .mono{font:700 14px var(--mono)}
 .cj-last .cj-lnk{font-size:13px;margin-top:6px;display:inline-block}

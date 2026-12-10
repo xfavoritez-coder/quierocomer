@@ -74,7 +74,7 @@ const CSS = `
 .q .tt-box{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:12px}
 .q .tt-prob{display:flex;align-items:center;gap:12px;background:var(--amber-tint2);border:1px solid #FBD786;border-radius:14px;padding:12px 14px;margin-bottom:8px}
 .q .tt-prob b{font-size:14px;color:#6B4600;display:block}.q .tt-prob small{color:var(--ink2);font-size:13px;display:block}
-.q .tt-pi{width:26px;height:26px;border-radius:50%;background:var(--amber);color:#fff;font-weight:800;display:grid;place-items:center;flex:none}
+.q .tt-pi{width:26px;height:26px;border-radius:50%;background:#FFF4D6;color:#A86E00;box-shadow:inset 0 0 0 1px #F7DD9A;font-weight:800;display:grid;place-items:center;flex:none}
 .q .tt-flow{padding:4px 16px}.q .tt-fr{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #F3F1EC}.q .tt-fr:first-child{border-top:0}
 .q .tt-fr b{display:block;font-size:14px;font-weight:600}.q .tt-fr small{display:block;color:var(--ink3);font-size:12.5px}
 .q .tt-dot{width:10px;height:10px;border-radius:50%;flex:none}.q .tt-dot.ok{background:#16A34A;box-shadow:0 0 0 4px #DCFCE7}.q .tt-dot.warn{background:var(--amber);box-shadow:0 0 0 4px var(--amber-tint)}.q .tt-dot.mute{background:#D6D3CD;box-shadow:0 0 0 4px #F3F1EC}
@@ -114,7 +114,7 @@ const CSS = `
 .q .tt-lh{font:600 12.5px var(--mono);color:var(--ink3);flex:none;min-width:42px}
 .q .tt-ld{font-size:12px;font-weight:600;width:84px;flex:none}.q .tt-ld.in{color:#1D4ED8}.q .tt-ld.out{color:#6B4600}
 .q .tt-set{max-width:620px;padding:16px}.q .tt-set h3{margin:0 0 6px;font-size:16px;font-weight:700}
-.q .tt-st{display:flex;gap:12px;padding:10px 0}.q .tt-sn{width:26px;height:26px;border-radius:50%;background:var(--amber);color:#fff;font-weight:700;display:grid;place-items:center;flex:none;font-size:13px}
+.q .tt-st{display:flex;gap:12px;padding:10px 0}.q .tt-sn{width:26px;height:26px;border-radius:50%;background:#FFF4D6;color:#A86E00;box-shadow:inset 0 0 0 1px #F7DD9A;font-weight:700;display:grid;place-items:center;flex:none;font-size:13px}
 .q .tt-st>div{flex:1;min-width:0}.q .tt-st b{display:block;font-size:14px;font-weight:600}.q .tt-st small{display:block;color:var(--ink2);font-size:13px;margin-top:2px;line-height:1.5}
 .q .tt-st .tt-lb{font-size:12px;margin:8px 0 4px;color:var(--ink2)}
 .q .tt-mod{position:fixed;inset:0;background:rgba(23,22,15,.32);z-index:130;display:grid;place-items:center;padding:16px}

@@ -273,7 +273,7 @@ function BillingSection({ data }: { data: BillingData }) {
       <style>{`
         .fx{background:var(--adm-card);border:1px solid var(--adm-card-border);border-radius:20px;box-shadow:var(--adm-card-shadow);margin-bottom:20px;overflow:hidden;font-family:${F}}
         .fx-top{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;justify-content:space-between;padding:22px 24px 18px;background:linear-gradient(180deg,rgba(254,172,1,.09),transparent)}
-        .fx-t{display:flex;align-items:center;gap:12px}.fx-ic{width:40px;height:40px;border-radius:12px;background:#FEAC01;color:#fff;display:grid;place-items:center;font-size:19px;box-shadow:0 6px 14px -6px rgba(254,172,1,.8)}
+        .fx-t{display:flex;align-items:center;gap:12px}.fx-ic{width:40px;height:40px;border-radius:12px;background:#FFF4D6;color:#A86E00;box-shadow:inset 0 0 0 1px #F7DD9A;display:grid;place-items:center;font-size:19px}
         .fx-t h3{margin:0;font-size:1.05rem;font-weight:800;color:var(--adm-text)}.fx-t small{display:block;font-size:.76rem;color:var(--adm-text3);margin-top:2px}
         .fx-kp{display:flex;gap:10px;flex-wrap:wrap}
         .fx-k{background:var(--adm-card);border:1px solid var(--adm-card-border);border-radius:14px;padding:10px 14px;min-width:120px}

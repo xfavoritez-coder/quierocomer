@@ -493,14 +493,14 @@ const CF_CSS = `
 @keyframes cfF{from{opacity:0}}@keyframes cfU{from{opacity:0;transform:translateY(14px) scale(.98)}}
 .cf-x{position:absolute;top:14px;right:14px;z-index:2;width:34px;height:34px;border-radius:50%!important;border:0!important;background:rgba(255,255,255,.75)!important;color:#57534E;font-size:22px;line-height:1;cursor:pointer;box-shadow:none!important;padding:0!important;min-height:0!important}
 .cf-x:hover{background:#fff!important}
-.cf-hero{position:relative;overflow:hidden;padding:30px 32px 26px;background:linear-gradient(135deg,#FFE6A8 0%,#FEC94A 55%,#FEAC01 100%);color:#3B2A00}
-.cf-tag{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:rgba(255,255,255,.6);padding:4px 10px;border-radius:99px}
+.cf-hero{position:relative;overflow:hidden;padding:30px 32px 26px;background:radial-gradient(120% 140% at 0% 0%,#FFF1C2 0%,#FFF8E6 50%,#fff 100%);border-bottom:1px solid #F3EEE2;color:#3B2A00}
+.cf-tag{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#A86E00;background:#FFF4D6;padding:4px 10px;border-radius:99px}
 .cf-hero h2{margin:12px 0 6px;font-size:26px;line-height:1.15;font-weight:800;letter-spacing:-.02em;max-width:520px}
 .cf-hero p{margin:0;font-size:15px;max-width:480px;color:#5C4300}
-.cf-deco i{position:absolute;border-radius:50%;background:rgba(255,255,255,.28)}
+.cf-deco i{position:absolute;border-radius:50%;background:rgba(254,172,1,.08)}
 .cf-deco i:nth-child(1){width:180px;height:180px;right:-40px;top:-60px}
-.cf-deco i:nth-child(2){width:110px;height:110px;right:110px;bottom:-60px;background:rgba(255,255,255,.18)}
-.cf-deco i:nth-child(3){width:46px;height:46px;right:70px;top:40px;background:rgba(255,255,255,.4)}
+.cf-deco i:nth-child(2){width:110px;height:110px;right:110px;bottom:-60px;background:rgba(254,172,1,.06)}
+.cf-deco i:nth-child(3){width:46px;height:46px;right:70px;top:40px;background:rgba(254,172,1,.06)}
 .cf-pasos{list-style:none;margin:0;padding:28px 26px 8px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;position:relative}
 .cf-pasos::before{content:"";position:absolute;top:56px;left:calc(26px + 12.5% - 8px);right:calc(26px + 12.5% - 8px);border-top:2px dashed #EAD9B0}
 .cf-pasos li{position:relative;text-align:center}

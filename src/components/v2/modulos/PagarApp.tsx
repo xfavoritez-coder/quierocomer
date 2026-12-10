@@ -128,8 +128,8 @@ const CSS = `
 .pa-x{position:absolute;top:14px;right:14px;z-index:2;width:34px;height:34px;border-radius:50%!important;border:0!important;background:rgba(255,255,255,.7)!important;display:grid;place-items:center;cursor:pointer;color:#57534E;padding:0!important;box-shadow:none!important}
 .pa-x svg{width:18px;height:18px}
 .pa-hero{display:flex;gap:18px;align-items:center;padding:26px 24px 22px;background:radial-gradient(120% 140% at 0% 0%,#FFF1C2 0%,#FFF8E6 45%,#fff 100%);border-bottom:1px solid #F3EEE2}
-.pa-ph{position:relative;flex:none;width:62px;height:104px;border-radius:16px;background:linear-gradient(160deg,#FEC02E,#FEAC01);box-shadow:0 14px 28px -10px rgba(254,172,1,.75),inset 0 0 0 3px rgba(255,255,255,.35);display:grid;place-items:center;color:#fff;transform:rotate(-6deg)}
-.pa-ph svg{width:26px;height:26px}.pa-ph-n{position:absolute;top:7px;left:50%;transform:translateX(-50%);width:18px;height:4px;border-radius:4px;background:rgba(255,255,255,.55)}
+.pa-ph{position:relative;flex:none;width:62px;height:104px;border-radius:16px;background:linear-gradient(160deg,#fff,#FFF6DF);box-shadow:0 14px 28px -14px rgba(168,110,0,.45),inset 0 0 0 2px #F7DD9A;display:grid;place-items:center;color:#C98500;transform:rotate(-6deg)}
+.pa-ph svg{width:26px;height:26px}.pa-ph-n{position:absolute;top:7px;left:50%;transform:translateX(-50%);width:18px;height:4px;border-radius:4px;background:#F7DD9A}
 .pa-eb{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#A86E00}
 .pa-hero h3{margin:3px 0 6px;font-size:23px;font-weight:800;letter-spacing:-.02em;color:#292524}
 .pa-hero p{margin:0;font-size:13.5px;color:#78716C;line-height:1.45}
@@ -151,7 +151,7 @@ const CSS = `
 .pa-steps li+li::before{content:"";position:absolute;top:19px;right:calc(50% + 26px);width:calc(100% - 52px);height:2px;border-radius:2px;background:repeating-linear-gradient(90deg,#F5C451 0 6px,transparent 6px 11px)}
 .pa-steps i{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-style:normal;color:#A86E00;background:#fff;box-shadow:inset 0 0 0 1.5px #F7DD9A,0 6px 14px -8px rgba(168,110,0,.35)}
 .pa-steps i svg{width:19px;height:19px;stroke-width:2}
-.pa-steps li:first-child i{color:#fff;background:linear-gradient(160deg,#FEC02E,#FEAC01);box-shadow:0 8px 18px -8px rgba(254,172,1,.9)}
+.pa-steps li:first-child i{background:#FFF6DF}
 .pa-steps b{display:block;margin-top:9px;font-size:13px;font-weight:800;color:#292524;white-space:nowrap}
 .pa-steps small{display:block;margin-top:2px;font-size:11.5px;color:#A8A29E;line-height:1.3}
 .pa-err{margin:12px 0 0;font-size:13px;color:#B91C1C}

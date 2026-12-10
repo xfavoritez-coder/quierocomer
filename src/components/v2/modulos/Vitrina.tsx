@@ -320,7 +320,7 @@ function Pantalla({ slug, tab, local, items }: { slug: string; tab: number; loca
 export const VITRINA_CSS = `
 .q .vt{max-width:1080px;margin:0 auto}
 .q .vt-hero{text-align:center;padding:22px 8px 0}
-.q .vt-ic{width:66px;height:66px;border-radius:19px;background:linear-gradient(145deg,#FFC23D,#FEAC01);color:#fff;display:grid;place-items:center;margin:0 auto 16px;box-shadow:0 14px 30px -12px rgba(254,172,1,.7)}
+.q .vt-ic{width:66px;height:66px;border-radius:19px;background:linear-gradient(160deg,#fff,#FFF4D6);color:#C98500;display:grid;place-items:center;margin:0 auto 16px;box-shadow:inset 0 0 0 1.5px #F7DD9A,0 14px 30px -16px rgba(168,110,0,.45)}
 .q .vt-ic svg{width:32px;height:32px;stroke-width:1.8}
 .q .vt-ic-s{width:52px;height:52px;border-radius:15px}.q .vt-ic-s svg{width:26px;height:26px}
 .q .vt-ic-m{width:48px;height:48px;border-radius:14px;margin:0}.q .vt-ic-m svg{width:24px;height:24px}

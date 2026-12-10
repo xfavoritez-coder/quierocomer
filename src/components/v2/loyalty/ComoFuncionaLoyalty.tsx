@@ -93,13 +93,13 @@ export const CSS_COMO = `
 @keyframes lfF{from{opacity:0}}@keyframes lfS{from{transform:translateY(40px);opacity:.5}}@keyframes lfU{from{opacity:0;transform:translateY(14px) scale(.98)}}
 .lf-x{position:absolute;top:14px;right:14px;z-index:3;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.75);color:#57534E;font-size:22px;line-height:1;cursor:pointer;padding:0}
 .lf-x:hover{background:#fff}
-.lf-hero{position:relative;overflow:hidden;display:flex;align-items:center;gap:26px;padding:30px 32px 28px;background:linear-gradient(135deg,#FFE6A8 0%,#FEC94A 55%,#FEAC01 100%);color:#3B2A00}
+.lf-hero{position:relative;overflow:hidden;display:flex;align-items:center;gap:26px;padding:30px 32px 28px;background:radial-gradient(120% 140% at 0% 0%,#FFF1C2 0%,#FFF8E6 50%,#fff 100%);border-bottom:1px solid #F3EEE2;color:#3B2A00}
 .lf-hl{flex:1;min-width:0;position:relative;z-index:1}
-.lf-tag{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:rgba(255,255,255,.6);padding:4px 10px;border-radius:99px}
+.lf-tag{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#A86E00;background:#FFF4D6;padding:4px 10px;border-radius:99px}
 .lf-hero h2{margin:12px 0 8px;font-size:27px;line-height:1.15;font-weight:800;letter-spacing:-.02em}
 .lf-hero p{margin:0;font-size:14.5px;max-width:400px;color:#5C4300;line-height:1.5}
-.lf-deco i{position:absolute;border-radius:50%;background:rgba(255,255,255,.25)}
-.lf-deco i:nth-child(1){width:200px;height:200px;right:-50px;top:-80px}.lf-deco i:nth-child(2){width:120px;height:120px;left:42%;bottom:-70px;background:rgba(255,255,255,.16)}
+.lf-deco i{position:absolute;border-radius:50%;background:rgba(254,172,1,.08)}
+.lf-deco i:nth-child(1){width:200px;height:200px;right:-50px;top:-80px}.lf-deco i:nth-child(2){width:120px;height:120px;left:42%;bottom:-70px;background:rgba(254,172,1,.06)}
 .lf-card{position:relative;z-index:1;flex:none;width:250px;border-radius:20px;padding:16px 16px 14px;background:linear-gradient(150deg,#FFFFFF 0%,#FFF7E3 100%);box-shadow:0 18px 40px -12px rgba(120,72,0,.45);transform:rotate(3deg);animation:lfC 3.2s ease-in-out infinite}
 @keyframes lfC{0%,100%{transform:rotate(3deg) translateY(0)}50%{transform:rotate(2deg) translateY(-5px)}}
 .lf-card-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.lf-card-h span{min-width:0}
