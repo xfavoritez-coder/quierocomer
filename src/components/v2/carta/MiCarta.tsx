@@ -45,6 +45,18 @@ function caracts(p: { tags: string[]; isSpicy: boolean; isGlutenFree: boolean; d
   return r;
 }
 
+// Íconos (dieta, sin gluten, picante) al lado del nombre: el nombre se corta con «…», los íconos nunca se mueven
+// (dueño, dic 2026). Las etiquetas de texto (Destacado, Nuevo, Solo en la app) van debajo.
+type ConCaracts = Parameters<typeof caracts>[0];
+function iconosDe(p: ConCaracts) {
+  const ics = caracts(p).filter(([, , ic]) => ic);
+  return ics.length ? <span className="q-nmi">{ics.map(([t, , ic]) => <i key={t} className="q-ic" title={t} aria-label={t}>{ic}</i>)}</span> : null;
+}
+function pillsDe(p: ConCaracts) {
+  const ps = caracts(p).filter(([, , ic]) => !ic);
+  return ps.length ? <span className="q-tg">{ps.map(([t, a]) => <em key={t} className={a ? "a" : ""}>{t}</em>)}</span> : null;
+}
+
 function setParams(ch: Record<string, string | null>, push = false) {
   const u = new URL(window.location.href);
   for (const [k, v] of Object.entries(ch)) { if (v) u.searchParams.set(k, v); else u.searchParams.delete(k); }
@@ -248,7 +260,7 @@ export default function MiCartaV2() {
                   ...list.map((p) => (
                     <tr key={p.id} className={`q-pr-row${sel.has(p.id) ? " sel" : ""}`} onPointerEnter={() => precargar(p.id)} onClick={() => abrir(p.id)}>
                       <td className="q-cb" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={sel.has(p.id)} onChange={() => toggleSel(p.id)} aria-label={`Seleccionar ${p.name}`} /></td>
-                      <td><div className="q-pn">{foto(p, 40)}<span><b>{p.name}</b><span className="q-tg">{caracts(p).map(([t, a, ic]) => ic ? <i key={t} className="q-ic" title={t} aria-label={t}>{ic}</i> : <em key={t} className={a ? "a" : ""}>{t}</em>)}</span></span></div></td>
+                      <td><div className="q-pn">{foto(p, 40)}<span className="q-pnt"><span className="q-nm"><b>{p.name}</b>{iconosDe(p)}</span>{pillsDe(p)}</span></div></td>
                       <td><span className="q-prc">{precio(p)}</span></td>
                       <td onClick={(e) => e.stopPropagation()}>{estadoPill(p)}</td>
                       <td>{chips(p)}</td>
@@ -275,14 +287,14 @@ export default function MiCartaV2() {
                     {/* Celular (dueño, dic 2026: «muy apretado»): dos líneas. Nombre y precio arriba; abajo, en una sola
                         línea chica, el estado (si no está disponible), los canales y las etiquetas. */}
                     <span className="q-cb2">
-                      <span className="q-c1"><b>{p.name}</b>{precio(p)}</span>
+                      <span className="q-c1"><span className="q-nm"><b>{p.name}</b>{iconosDe(p)}</span>{precio(p)}</span>
                       <span className="q-c2">
                         {/* Oculto (dic 2026): que se note y sin «4/4 canales», que daba a entender que se veía. */}
                         {p.estado === "oculto"
                           ? <span className="q-c2o"><EyeOff />Oculto · no se ve en ningún lado</span>
                           : <>{p.estado !== "disponible" && <span className="q-c2e" style={{ ["--c" as string]: EST[p.estado][1] }}><i />{EST[p.estado][0]}</span>}
                             <small>{canales.filter((c) => p.canales[c]).length}/{canales.length} canales</small></>}
-                        {caracts(p).map(([t, a, ic]) => ic ? <i key={t} className="q-ic" title={t} aria-label={t}>{ic}</i> : <em key={t} className={a ? "a" : ""}>{t}</em>)}
+                        {caracts(p).filter(([, , ic]) => !ic).map(([t, a]) => <em key={t} className={a ? "a" : ""}>{t}</em>)}
                       </span>
                     </span>
                     <ChevronRight className="q-chev" />
@@ -581,6 +593,9 @@ function Styles() {
     .q-pr-row{cursor:pointer}.q-pr-row:hover td{background:#FCFBF9}.q-pr-row.sel td{background:var(--amber-tint2)}
     .q-pr-row:hover .q-pn b{text-decoration:underline;text-decoration-color:#FEAC01;text-underline-offset:3px}
     .q-pn{display:flex;align-items:center;gap:10px;min-width:0}.q-pn b{display:block;font-weight:600}
+    .q-pnt{min-width:0;flex:1;display:block}
+    .q-nm{display:flex;align-items:center;gap:6px;min-width:0}.q-nm>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .q-nmi{flex:none;display:inline-flex;align-items:center;gap:3px}
     .q-ft{border-radius:10px;object-fit:cover;flex:none;background:#F3F1EC}.q-ft0{display:grid;place-items:center;color:var(--ink3);font-weight:700}
     .q-tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.q-tg em{font-style:normal;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:#F3F1EC;color:var(--ink2)}.q-tg em.a{background:var(--amber-tint);color:#8A5A00}.q-tg .q-ic,.q-c2 .q-ic{font-style:normal;font-size:14px;line-height:1.2;cursor:default}
     .q-prc{display:inline-block;padding:4px 9px;border:1px dashed var(--pline);border-radius:8px;white-space:nowrap}
@@ -607,7 +622,7 @@ function Styles() {
     .q-card{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;background:none;border:0;border-top:1px solid #F3F1EC;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
     .q-box>.q-card:first-child{border-top:0}.q-card.sel{background:var(--amber-tint2)}
     .q-cb2{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
-    .q-c1{display:flex;align-items:flex-start;gap:10px}.q-c1>b{flex:1;min-width:0;font-weight:600;font-size:14.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .q-c1{display:flex;align-items:flex-start;gap:10px}.q-c1>.q-nm{flex:1}.q-c1 .q-nm>b{font-weight:600;font-size:14.5px;line-height:1.3}
     .q-c1 .q-pr{flex:none;font-size:14px;text-align:right;line-height:1.3}.q-c1 .q-pr s{display:block;font-size:11.5px}
     .q-c2{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;font-size:11.5px;line-height:1.3}.q-c2 small{color:var(--ink3);font-size:11.5px}
     .q-c2 em{font-style:normal;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:#F3F1EC;color:var(--ink2)}.q-c2 em.a{background:var(--amber-tint);color:#8A5A00}
@@ -637,7 +652,7 @@ function Styles() {
     .q .q-ocav button{font:inherit;font-weight:700;font-size:13px;background:#FEAC01;color:#fff;border:0;border-radius:10px;padding:8px 14px;cursor:pointer;white-space:nowrap}
     .q-vis h4.q-vis2{margin-top:18px}
     .q .q-vispau .q-swb.on{background:#C9C5BF!important}
-    .q-cdim .q-ft,.q-cdim img{opacity:.4;filter:grayscale(1)}.q-cdim .q-c1 b,.q-cdim .q-c1 .q-pr,.q-cdim .q-c1 .q-pr b{color:var(--mute)}
+    .q-cdim .q-ft,.q-cdim img{opacity:.4;filter:grayscale(1)}.q-cdim .q-c1 .q-nm>b,.q-cdim .q-c1 .q-pr,.q-cdim .q-c1 .q-pr b{color:var(--mute)}
     .q-c2o{display:inline-flex;align-items:center;gap:4px;background:#F1EFEC;color:var(--ink2);font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}.q-c2o svg{width:12px;height:12px}
     @media (max-width:560px){.q .q-estg button{padding:10px 4px;gap:6px;font-size:13px}}
     .q-swoff{opacity:.45}.q-swoff .q-swb{cursor:not-allowed}.q-solo{margin-top:12px}.q-solo .q-hint{display:block;margin-top:6px}
