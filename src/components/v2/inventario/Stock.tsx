@@ -98,7 +98,7 @@ export default function StockV2() {
   const [insumos, setInsumos] = useState<Insumo[] | null>(null);
   const [inactivos, setInactivos] = useState<Insumo[] | null>(null);
   const [familias, setFamilias] = useState<Familia[]>([]);
-  const [cfg, setCfg] = useState({ ingresoManual: true, conIva: true, unidadEnNombre: false, presentacionEnNombre: false, ingresoConIva: false, galeria: false });
+  const [cfg, setCfg] = useState({ ingresoManual: true, conIva: true, unidadEnNombre: false, presentacionEnNombre: false, ingresoConIva: false, galeria: false, retiroMotivos: [] as string[] });
   const [toast, setToast] = useState<string | null>(null);
   const [alc, setAlc] = useState<Record<string, AlcanzaInfo>>({});
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
@@ -122,7 +122,7 @@ export default function StockV2() {
   useEffect(() => {
     if (!restaurantId) return;
     fetch(`/api/panel/bodega/config?restaurantId=${restaurantId}`).then((r) => r.json())
-      .then((d) => setCfg({ ingresoManual: d.ingresoManualEnabled !== false, conIva: d.mostrarPreciosConIva !== false, unidadEnNombre: d.mostrarUnidadEnNombre === true, presentacionEnNombre: d.mostrarPresentacionEnNombre === true, ingresoConIva: d.ingresoConIva === true, galeria: d.mostrarVistaGaleria === true })).catch(() => {});
+      .then((d) => setCfg({ ingresoManual: d.ingresoManualEnabled !== false, conIva: d.mostrarPreciosConIva !== false, unidadEnNombre: d.mostrarUnidadEnNombre === true, presentacionEnNombre: d.mostrarPresentacionEnNombre === true, ingresoConIva: d.ingresoConIva === true, galeria: d.mostrarVistaGaleria === true, retiroMotivos: Array.isArray(d.retiroMotivos) ? d.retiroMotivos : [] })).catch(() => {});
   }, [restaurantId]);
   const reloadAll = () => { load(); if (inactivos !== null) loadInactivos(); };
 
@@ -246,7 +246,7 @@ const alcBajo = (a?: AlcanzaInfo) => !!a && a.estado === "ok" && a.dias != null 
 function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, cfg, onClose, onSaved, onGone, onErr, alcanza }: {
   alcanza?: AlcanzaInfo;
   restaurantId: string; it: Insumo | null; accion: Accion | null; setAccion: (a: Accion | null) => void; fam: Familia | null; lw: boolean;
-  familias: string[]; cfg: { ingresoManual: boolean; conIva: boolean; unidadEnNombre: boolean; presentacionEnNombre: boolean; ingresoConIva: boolean }; onClose: () => void;
+  familias: string[]; cfg: { ingresoManual: boolean; conIva: boolean; unidadEnNombre: boolean; presentacionEnNombre: boolean; ingresoConIva: boolean; retiroMotivos: string[] }; onClose: () => void;
   onSaved: (msg: string, nuevoId?: string) => void; onGone: (msg: string) => void; onErr: (msg: string) => void;
 }) {
   const nuevo = !it;
@@ -276,11 +276,11 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
   const [mPrecio, setMPrecio] = useState("");
   const [mClase, setMClase] = useState<"merma" | "retiro">("merma");
   const [mMotivo, setMMotivo] = useState("VENCIDO");
-  const [mRetiro, setMRetiro] = useState("consumo");
+  const [mRetiro, setMRetiro] = useState(cfg.retiroMotivos[0] || "");
   const [mNota, setMNota] = useState("");
   const [mUnidad, setMUnidad] = useState(it?.unidadBase || "UN");
   const [moving, setMoving] = useState(false);
-  useEffect(() => { setMq(accion === "ajustar" && it ? qty(it.stockActual).replace(/\./g, "") : ""); setMPrecio(""); setMNota(""); setMUnidad(it?.unidadBase || "UN"); }, [accion]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setMq(accion === "ajustar" && it ? qty(it.stockActual).replace(/\./g, "") : ""); setMPrecio(""); setMNota(""); setMUnidad(it?.unidadBase || "UN"); setMRetiro(cfg.retiroMotivos[0] || ""); }, [accion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadMovs = useCallback(() => {
     if (!it) return;
@@ -399,7 +399,9 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
         <div style={{ marginBottom: 12 }}><Seg value={mClase} onChange={setMClase} options={[["merma", "Merma"], ["retiro", "Otro retiro"]]} /></div>
         {mClase === "merma"
           ? <div className="q-tgs">{MERMA_MOTIVOS.map(([k, l]) => <button key={k} type="button" className={mMotivo === k ? "on" : ""} onClick={() => setMMotivo(k)}>{l}</button>)}</div>
-          : <div className="q-tgs">{[["consumo", "Consumo"], ["otro", "Otro"]].map(([k, l]) => <button key={k} type="button" className={mRetiro === k ? "on" : ""} onClick={() => setMRetiro(k)}>{l}</button>)}</div>}
+          : cfg.retiroMotivos.length
+            ? <div className="q-tgs">{cfg.retiroMotivos.map((m) => <button key={m} type="button" className={mRetiro === m ? "on" : ""} onClick={() => setMRetiro(m)}>{m}</button>)}</div>
+            : <p className="q-note" style={{ margin: "-4px 0 10px" }}>Se registra como retiro sin motivo. Agrega motivos (ej: Venta, Colación) en <a className="q-link" href="/panel/bodega/configuracion#retiro-motivos">Configuración</a>.</p>}
       </>)}
       <div className="q-g2">
         <Field label={accion === "ajustar" ? "¿Cuánto hay?" : "Cantidad"}><div className="q-cin"><input inputMode="decimal" autoFocus value={mq} onChange={(e) => setMq(e.target.value)} placeholder="0" />
@@ -509,7 +511,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
           return (
             <div key={m.id} className="q-imv">
               <span className={`q-imt ${ent ? "q-in" : "q-out"}`}>{ent ? "+" : "−"}</span>
-              <span className="q-row-t"><b>{ent ? "Ingreso" : MOTIVO[m.motivo || ""] || "Retiro"}</b><small>{[fechaCorta(m.fecha), m.nota, m.costoTotal ? fmt(m.costoTotal) : ""].filter(Boolean).join(" · ")}</small></span>
+              <span className="q-row-t"><b>{ent ? "Ingreso" : MOTIVO[m.motivo || ""] || m.motivo || "Retiro"}</b><small>{[fechaCorta(m.fecha), m.nota, m.costoTotal ? fmt(m.costoTotal) : ""].filter(Boolean).join(" · ")}</small></span>
               <b className={ent ? "q-up" : ""}>{ent ? "+" : "−"}{qty(Math.abs(m.cantidad))} {un}</b>
             </div>
           );

@@ -5,7 +5,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, PageHead, Switch, Toast, V2Styles } from "@/components/v2/ui";
 
 import CargaQC from "@/components/v2/CargaQC";
-type Cfg = { ingresoManualEnabled: boolean; mostrarPreciosConIva: boolean; conteoCiego: boolean; recordatorioConteo: string | null; avisoMinimo: boolean; mostrarUnidadEnNombre: boolean; mostrarPresentacionEnNombre: boolean; mostrarVistaGaleria: boolean; ingresoConIva: boolean; locales: string[]; descuentoVentaAuto: boolean; descuentoDisponible?: boolean };
+type Cfg = { ingresoManualEnabled: boolean; mostrarPreciosConIva: boolean; conteoCiego: boolean; recordatorioConteo: string | null; avisoMinimo: boolean; mostrarUnidadEnNombre: boolean; mostrarPresentacionEnNombre: boolean; mostrarVistaGaleria: boolean; ingresoConIva: boolean; retiroMotivos: string[]; locales: string[]; descuentoVentaAuto: boolean; descuentoDisponible?: boolean };
 const REC: [string, string][] = [["lunes", "Cada lunes"], ["diario", "Cada día"], ["quincena", "Cada 15 días"], ["fin_mes", "A fin de mes"], ["", "Nunca"]];
 
 export default function ConfiguracionV2() {
@@ -13,16 +13,18 @@ export default function ConfiguracionV2() {
   const restaurantId = session?.selectedRestaurantId;
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [nuevoMotivo, setNuevoMotivo] = useState("");
 
   useEffect(() => {
     if (!restaurantId) return;
     fetch(`/api/panel/bodega/config?restaurantId=${restaurantId}`).then((r) => r.json()).then(setCfg).catch(() => setCfg(null));
   }, [restaurantId]);
 
-  // Desde Recetas › «Configurar» (#descuento-venta): lleva directo al interruptor.
+  // Desde Recetas › «Configurar» (#descuento-venta) o desde Stock › retiro (#retiro-motivos): lleva directo.
   useEffect(() => {
-    if (cfg && typeof window !== "undefined" && window.location.hash === "#descuento-venta") {
-      document.getElementById("descuento-venta")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (cfg && typeof window !== "undefined") {
+      const h = window.location.hash.slice(1);
+      if (h === "descuento-venta" || h === "retiro-motivos") document.getElementById(h)?.scrollIntoView({ behavior: "smooth", block: "center" });
     }
   }, [cfg]);
 
@@ -33,6 +35,16 @@ export default function ConfiguracionV2() {
     if (r.ok) setToast("Guardado"); else { setCfg(prev); setToast("No se pudo guardar"); }
     setTimeout(() => setToast(null), 2000);
   };
+
+  const agregarMotivo = () => {
+    const t = nuevoMotivo.trim().slice(0, 24);
+    if (!t || !cfg) return;
+    if (cfg.retiroMotivos.some((m) => m.toLowerCase() === t.toLowerCase())) { setNuevoMotivo(""); return; }
+    if (cfg.retiroMotivos.length >= 10) { setToast("Máximo 10 motivos"); setTimeout(() => setToast(null), 2000); return; }
+    save({ retiroMotivos: [...cfg.retiroMotivos, t] });
+    setNuevoMotivo("");
+  };
+  const quitarMotivo = (m: string) => { if (cfg) save({ retiroMotivos: cfg.retiroMotivos.filter((x) => x !== m) }); };
 
   return (
     <div className="q">
@@ -50,6 +62,16 @@ export default function ConfiguracionV2() {
           <Switch on={cfg.mostrarVistaGaleria} onChange={(v) => save({ mostrarVistaGaleria: v })} label="Ver los productos en cuadrícula (galería)" hint="En Stock, los insumos se muestran como tarjetas en una cuadrícula que aprovecha todo el ancho de la pantalla, en vez de una lista. Ideal para computador." />
         </Box>
         <Box title="Stock"><Switch on={cfg.ingresoManualEnabled} onChange={(v) => save({ ingresoManualEnabled: v })} label="Permitir ingreso manual" hint="Si lo apagas, el botón «+ Ingreso» del insumo se oculta y el stock solo entra con Compras. Los retiros y mermas siguen disponibles." /></Box>
+        <div id="retiro-motivos"><Box title="Motivos de retiro manual">
+          <div className="q-mot">
+            <p className="q-moth">Al hacer un «Retiro o merma → Otro retiro», se podrá elegir uno de estos motivos. Si no agregas ninguno, el retiro se registra sin motivo (interno).</p>
+            {cfg.retiroMotivos.length > 0 && <div className="q-chips">{cfg.retiroMotivos.map((m) => <span key={m} className="q-chip">{m}<button type="button" aria-label={`Quitar ${m}`} onClick={() => quitarMotivo(m)}>×</button></span>)}</div>}
+            <div className="q-motadd">
+              <input value={nuevoMotivo} maxLength={24} onChange={(e) => setNuevoMotivo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); agregarMotivo(); } }} placeholder="Ej: Venta, Colación, Limpieza" />
+              <button type="button" className="q-motbtn" onClick={agregarMotivo} disabled={!nuevoMotivo.trim()}>Agregar</button>
+            </div>
+          </div>
+        </Box></div>
         <Box title="Conteo físico">
           <Switch on={cfg.conteoCiego} onChange={(v) => save({ conteoCiego: v })} label="Conteo sin ver cuánto debería haber" hint="Quien cuenta no ve el stock del sistema. Así el conteo es honesto." />
           <div className="q-bcr"><b>Recordarme contar</b>
@@ -64,6 +86,16 @@ export default function ConfiguracionV2() {
         .q-bcr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-top:1px solid #F3F1EC}
         .q-bcr select{font:inherit;padding:9px 12px;border:1px solid var(--pline);border-radius:10px;background:#fff;min-width:170px}
         .q-bcp{margin:4px 18px 16px;line-height:1.5;color:var(--ink2)}
+        .q-mot{padding:4px 18px 16px}
+        .q-moth{margin:4px 0 12px;line-height:1.5;color:var(--ink2);font-size:13.5px}
+        .q-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+        .q-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 7px 6px 13px;background:var(--amber-tint2);border:1px solid #F0E6CE;border-radius:999px;font-weight:600;font-size:13.5px;color:var(--ink)}
+        .q-chip button{display:grid;place-items:center;width:19px;height:19px;border:0;border-radius:50%;background:rgba(41,37,36,.12);color:var(--ink2);font-size:14px;line-height:1;cursor:pointer}
+        .q-chip button:hover{background:rgba(41,37,36,.25);color:#fff}
+        .q-motadd{display:flex;gap:8px;max-width:420px}
+        .q-motadd input{flex:1;font:inherit;padding:9px 12px;border:1px solid var(--pline);border-radius:10px;background:#fff}
+        .q-motbtn{font:inherit;font-weight:600;padding:9px 16px;border:0;border-radius:10px;background:var(--ink);color:#fff;cursor:pointer}
+        .q-motbtn:disabled{opacity:.4;cursor:default}
       `}</style>
     </div>
   );

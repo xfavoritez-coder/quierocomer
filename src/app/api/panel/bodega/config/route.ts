@@ -31,6 +31,7 @@ function out(b: any) {
     ingresoConIva: b?.ingresoConIva ?? false,
     mostrarPresentacionEnNombre: b?.mostrarPresentacionEnNombre ?? false,
     mostrarVistaGaleria: b?.mostrarVistaGaleria ?? false,
+    retiroMotivos: Array.isArray(b?.retiroMotivos) ? b.retiroMotivos : [],
     // Locales que comparten esta bodega (las ventas de todos descuentan del mismo stock).
     locales: (b?.restaurants || []).map((r: any) => r.ecommerceStoreConfig?.branchName || r.name),
   };
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest) {
   if (!(await assertOwnership(req, restaurantId))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   const bodegaId = await ensureOwnBodega(restaurantId);
-  const bodega = await prisma.bodega.findUnique({ where: { id: bodegaId }, select: { ingresoManualEnabled: true, mostrarPreciosConIva: true, conteoCiego: true, recordatorioConteo: true, avisoMinimo: true, mostrarUnidadEnNombre: true, ingresoConIva: true, mostrarPresentacionEnNombre: true, mostrarVistaGaleria: true, restaurants: { select: { name: true, ecommerceStoreConfig: true } } } });
+  const bodega = await prisma.bodega.findUnique({ where: { id: bodegaId }, select: { ingresoManualEnabled: true, mostrarPreciosConIva: true, conteoCiego: true, recordatorioConteo: true, avisoMinimo: true, mostrarUnidadEnNombre: true, ingresoConIva: true, mostrarPresentacionEnNombre: true, mostrarVistaGaleria: true, retiroMotivos: true, restaurants: { select: { name: true, ecommerceStoreConfig: true } } } });
   // Descuento automático por venta (por bodega; apagado por defecto). Ver descuentoConfig.ts.
   const desc = await leerDescuentoAuto(bodegaId);
   return NextResponse.json({ ...out(bodega), descuentoVentaAuto: desc.activo, descuentoDisponible: desc.disponible });
@@ -66,6 +67,18 @@ export async function PUT(req: NextRequest) {
   if (typeof body?.ingresoConIva === "boolean") data.ingresoConIva = body.ingresoConIva;
   if (typeof body?.mostrarPresentacionEnNombre === "boolean") data.mostrarPresentacionEnNombre = body.mostrarPresentacionEnNombre;
   if (typeof body?.mostrarVistaGaleria === "boolean") data.mostrarVistaGaleria = body.mostrarVistaGaleria;
+  // Motivos de retiro manual: lista de etiquetas por local (saneadas, únicas, máx 10 · 24 chars).
+  if (Array.isArray(body?.retiroMotivos)) {
+    const vistos = new Set<string>();
+    const motivos: string[] = [];
+    for (const m of body.retiroMotivos) {
+      const t = (m == null ? "" : String(m)).trim().slice(0, 24);
+      const k = t.toLowerCase();
+      if (t && !vistos.has(k)) { vistos.add(k); motivos.push(t); }
+      if (motivos.length >= 10) break;
+    }
+    data.retiroMotivos = motivos;
+  }
   // recordatorioConteo: uno de RECORDATORIOS, o null (nunca). "" también significa null.
   if (body?.recordatorioConteo !== undefined) {
     const r = body.recordatorioConteo;
@@ -86,7 +99,7 @@ export async function PUT(req: NextRequest) {
 
   const bodega = await prisma.bodega.update({
     where: { id: bodegaId }, data,
-    select: { ingresoManualEnabled: true, mostrarPreciosConIva: true, conteoCiego: true, recordatorioConteo: true, avisoMinimo: true, mostrarUnidadEnNombre: true, ingresoConIva: true, mostrarPresentacionEnNombre: true, mostrarVistaGaleria: true },
+    select: { ingresoManualEnabled: true, mostrarPreciosConIva: true, conteoCiego: true, recordatorioConteo: true, avisoMinimo: true, mostrarUnidadEnNombre: true, ingresoConIva: true, mostrarPresentacionEnNombre: true, mostrarVistaGaleria: true, retiroMotivos: true },
   });
   const desc = await leerDescuentoAuto(bodegaId);
   return NextResponse.json({
@@ -99,6 +112,7 @@ export async function PUT(req: NextRequest) {
     ingresoConIva: bodega.ingresoConIva,
     mostrarPresentacionEnNombre: bodega.mostrarPresentacionEnNombre,
     mostrarVistaGaleria: bodega.mostrarVistaGaleria,
+    retiroMotivos: bodega.retiroMotivos,
     descuentoVentaAuto: desc.activo,
   });
 }

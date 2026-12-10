@@ -55,8 +55,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const nota = typeof body?.nota === "string" && body.nota.trim() ? body.nota.trim().slice(0, 240) : null;
+  // Motivos reservados del sistema + los personalizados que el local configuró para retiro manual.
   const MOTIVOS = ["consumo", "merma", "ajuste", "otro"];
-  const motivo = tipo === "retiro" ? (MOTIVOS.includes((body?.motivo || "").toString()) ? (body.motivo as string) : "consumo") : null;
+  let motivo: string | null = null;
+  if (tipo === "retiro") {
+    const pedido = (body?.motivo || "").toString();
+    if (MOTIVOS.includes(pedido)) motivo = pedido;
+    else {
+      const bod = await prisma.bodega.findUnique({ where: { id: insumo.bodegaId }, select: { retiroMotivos: true } });
+      motivo = (bod?.retiroMotivos || []).includes(pedido) ? pedido : "otro"; // «otro» = retiro sin motivo (interno)
+    }
+  }
   // 004 · Inventario v61: motivo de la merma y quién la registró (opcionales).
   const mermaMotivo = motivo === "merma" && MERMA_KEYS.includes(body?.mermaMotivo) ? (body.mermaMotivo as string) : null;
   const registradoPor = await quienEs(req);
