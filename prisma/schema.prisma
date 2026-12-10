@@ -2409,6 +2409,8 @@ model Bodega {
   ingresoConIva        Boolean         @default(false)
   /// Muestra la presentación junto al nombre del producto en Stock (ej: "Azúcar (5 g)"). 004.
   mostrarPresentacionEnNombre Boolean   @default(false)
+  /// Stock en vista de cuadrícula/galería (tarjetas) en vez de lista. 004.
+  mostrarVistaGaleria  Boolean         @default(false)
   compras              Compra[]
   familiaConfigs       FamiliaConfig[]
   insumos              Insumo[]

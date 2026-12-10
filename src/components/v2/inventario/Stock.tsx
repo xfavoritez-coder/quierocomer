@@ -86,7 +86,7 @@ export default function StockV2() {
   const [insumos, setInsumos] = useState<Insumo[] | null>(null);
   const [inactivos, setInactivos] = useState<Insumo[] | null>(null);
   const [familias, setFamilias] = useState<Familia[]>([]);
-  const [cfg, setCfg] = useState({ ingresoManual: true, conIva: true, unidadEnNombre: false, presentacionEnNombre: false, ingresoConIva: false });
+  const [cfg, setCfg] = useState({ ingresoManual: true, conIva: true, unidadEnNombre: false, presentacionEnNombre: false, ingresoConIva: false, galeria: false });
   const [toast, setToast] = useState<string | null>(null);
   const [alc, setAlc] = useState<Record<string, AlcanzaInfo>>({});
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
@@ -110,7 +110,7 @@ export default function StockV2() {
   useEffect(() => {
     if (!restaurantId) return;
     fetch(`/api/panel/bodega/config?restaurantId=${restaurantId}`).then((r) => r.json())
-      .then((d) => setCfg({ ingresoManual: d.ingresoManualEnabled !== false, conIva: d.mostrarPreciosConIva !== false, unidadEnNombre: d.mostrarUnidadEnNombre === true, presentacionEnNombre: d.mostrarPresentacionEnNombre === true, ingresoConIva: d.ingresoConIva === true })).catch(() => {});
+      .then((d) => setCfg({ ingresoManual: d.ingresoManualEnabled !== false, conIva: d.mostrarPreciosConIva !== false, unidadEnNombre: d.mostrarUnidadEnNombre === true, presentacionEnNombre: d.mostrarPresentacionEnNombre === true, ingresoConIva: d.ingresoConIva === true, galeria: d.mostrarVistaGaleria === true })).catch(() => {});
   }, [restaurantId]);
   const reloadAll = () => { load(); if (inactivos !== null) loadInactivos(); };
 
@@ -168,6 +168,23 @@ export default function StockV2() {
         ) : grupos.map((g) => (
           <div key={g.c}>
             <div className="q-rgh"><span>{CATEGORIA_LABEL[g.c] || g.c}</span><span>{g.items.length} · {fmt(g.total * f)}</span></div>
+            {cfg.galeria ? (
+              <div className="q-grid">{g.items.map((it) => {
+                const fm = minOf(it), lw = isLow(it);
+                const ref = fm ? fm.sumStock : it.stockActual, mn = fm?.config?.stockMinimo ?? null;
+                const top = Math.max(mn || 0, ref) * 1.25 || 1;
+                return (
+                  <button key={it.id} className="q-card" onClick={() => setSp({ insumo: it.id, accion: null })}>
+                    <span className="q-cth"><Thumb it={it} size={52} />{it.esCritico && <span className="q-crit" title="Es crítico">★</span>}</span>
+                    <b className="q-cnm">{nombreUn(it.nombre, it.unidadBase, cfg.unidadEnNombre, it, cfg.presentacionEnNombre)}</b>
+                    <small className="q-cfam">{it.familia || "Sin familia"}{ver === "inactivos" ? " · inactivo" : ""}</small>
+                    <span className="q-cql"><b className={lw ? "q-dn" : ""}>Quedan {qty(it.stockActual)} {u(it.unidadBase)}</b>{alcTxt(alc[it.id]) ? <small className={alcBajo(alc[it.id]) ? "q-dn" : ""}>{alcTxt(alc[it.id])}</small> : mn != null ? <small>mín. {fm && fm.insumos > 1 ? "familia " : ""}{qty(mn)}</small> : <small>sin mínimo</small>}</span>
+                    {mn != null && <span className={`q-ibar${lw ? " lo" : ""}`}><i style={{ width: `${Math.min(100, (Math.max(0, ref) / top) * 100)}%` }} /><u style={{ left: `${(mn / top) * 100}%` }} /></span>}
+                    <span className="q-cpr"><b>{fmt((it.valorStock || 0) * f)}</b><small>{it.precioConIva != null ? `${fmt(it.precioConIva * f)}/${u(it.unidadBase)}` : "sin precio"}</small></span>
+                  </button>
+                );
+              })}</div>
+            ) : (
             <Box>{g.items.map((it) => {
               const fm = minOf(it), lw = isLow(it);
               const ref = fm ? fm.sumStock : it.stockActual, mn = fm?.config?.stockMinimo ?? null;
@@ -185,6 +202,7 @@ export default function StockV2() {
                 </button>
               );
             })}</Box>
+            )}
           </div>
         ))}
         <p className="q-note">Con mínimo, la barra muestra lo que queda y la raya marca el mínimo de su familia (se configura en <a className="q-link" href="/panel/bodega/por-comprar?pestana=familias">Por comprar › Familias</a>). Precios {cfg.conIva ? "con" : "sin"} IVA, según <a className="q-link" href="/panel/bodega/configuracion">Configuración</a>.</p>
@@ -507,6 +525,15 @@ function StockStyles() {
     .q-srch:focus-within{border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-tint2)}
     .q-sfil{margin-bottom:4px;overflow-x:auto;scrollbar-width:none}
     .q-ith{border-radius:10px;flex:none;display:grid;place-items:center;font-weight:800;font-size:12px;color:#57534E;object-fit:cover;box-shadow:inset 0 0 0 1px rgba(41,37,36,.06)}
+    .q-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:12px}
+    .q-card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;background:#fff;border:1px solid #F3F1EC;border-radius:14px;padding:14px}
+    .q-card:hover{background:#FCFBF9;border-color:var(--pline)}
+    .q-cth{position:relative;margin-bottom:8px}.q-cth .q-crit{position:absolute;top:-5px;right:-9px}
+    .q-cnm{font-size:14.5px;font-weight:600;line-height:1.25}
+    .q-cfam{color:var(--ink3);font-size:12.5px}
+    .q-cql{display:flex;flex-direction:column;margin-top:8px;font-size:13px}.q-cql b{font-weight:600}.q-cql small{color:var(--ink3);margin-top:1px}
+    .q-card .q-ibar{width:100%;margin-top:7px}
+    .q-cpr{display:flex;justify-content:space-between;align-items:baseline;width:100%;gap:8px;margin-top:9px;font-variant-numeric:tabular-nums}.q-cpr b{font-weight:600}.q-cpr small{color:var(--ink3);font-size:12px}
     .q-irow{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 16px;border-top:1px solid #F3F1EC;background:#fff}
     .q-box>.q-irow:first-child{border-top:0}.q-irow:hover{background:#FCFBF9}
     .q-inm{flex:1;min-width:0;display:flex;flex-direction:column}.q-inm b{font-size:14.5px;font-weight:600}.q-inm small{color:var(--ink3);font-size:12.5px;margin-top:1px}

@@ -5,7 +5,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, PageHead, Switch, Toast, V2Styles } from "@/components/v2/ui";
 
 import CargaQC from "@/components/v2/CargaQC";
-type Cfg = { ingresoManualEnabled: boolean; mostrarPreciosConIva: boolean; conteoCiego: boolean; recordatorioConteo: string | null; avisoMinimo: boolean; mostrarUnidadEnNombre: boolean; mostrarPresentacionEnNombre: boolean; ingresoConIva: boolean; locales: string[]; descuentoVentaAuto: boolean; descuentoDisponible?: boolean };
+type Cfg = { ingresoManualEnabled: boolean; mostrarPreciosConIva: boolean; conteoCiego: boolean; recordatorioConteo: string | null; avisoMinimo: boolean; mostrarUnidadEnNombre: boolean; mostrarPresentacionEnNombre: boolean; mostrarVistaGaleria: boolean; ingresoConIva: boolean; locales: string[]; descuentoVentaAuto: boolean; descuentoDisponible?: boolean };
 const REC: [string, string][] = [["lunes", "Cada lunes"], ["diario", "Cada día"], ["quincena", "Cada 15 días"], ["fin_mes", "A fin de mes"], ["", "Nunca"]];
 
 export default function ConfiguracionV2() {
@@ -47,6 +47,7 @@ export default function ConfiguracionV2() {
         <Box title="Productos">
           <Switch on={cfg.mostrarUnidadEnNombre} onChange={(v) => save({ mostrarUnidadEnNombre: v })} label="Mostrar la unidad en el nombre del producto" hint="En Stock, junto al nombre aparece su unidad: «Arroz Sushi (Kilo)», «Azúcar mini (Unidad)». Útil cuando tienes productos iguales en distinta medida." />
           <Switch on={cfg.mostrarPresentacionEnNombre} onChange={(v) => save({ mostrarPresentacionEnNombre: v })} label="Mostrar la presentación en el nombre del producto" hint="En Stock, junto al nombre aparece su contenido por unidad: «Azúcar mini (5 g)», «Té Lipton (100 un)». Solo en los insumos que tienen presentación definida." />
+          <Switch on={cfg.mostrarVistaGaleria} onChange={(v) => save({ mostrarVistaGaleria: v })} label="Ver los productos en cuadrícula (galería)" hint="En Stock, los insumos se muestran como tarjetas en una cuadrícula que aprovecha todo el ancho de la pantalla, en vez de una lista. Ideal para computador." />
         </Box>
         <Box title="Stock"><Switch on={cfg.ingresoManualEnabled} onChange={(v) => save({ ingresoManualEnabled: v })} label="Permitir ingreso manual" hint="Si lo apagas, el botón «+ Ingreso» del insumo se oculta y el stock solo entra con Compras. Los retiros y mermas siguen disponibles." /></Box>
         <Box title="Conteo físico">
