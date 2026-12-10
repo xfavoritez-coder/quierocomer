@@ -274,7 +274,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
   // Movimiento
   const [mq, setMq] = useState("");
   const [mPrecio, setMPrecio] = useState("");
-  const [mClase, setMClase] = useState<"merma" | "retiro">("merma");
+  const [mClase, setMClase] = useState<"merma" | "retiro">("retiro");
   const [mMotivo, setMMotivo] = useState("VENCIDO");
   const [mRetiro, setMRetiro] = useState(cfg.retiroMotivos[0] || "");
   const [mNota, setMNota] = useState("");
@@ -398,7 +398,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
       <h4>{T[accion][0]}</h4>
       <p className="q-note" style={{ margin: "-6px 0 12px" }}>{T[accion][1]}{accion === "ingreso" && <> <a className="q-link" href="/panel/bodega/compras/nueva">Registrar compra</a></>}</p>
       {accion === "retiro" && (<>
-        <div style={{ marginBottom: 12 }}><Seg value={mClase} onChange={setMClase} options={[["merma", "Merma"], ["retiro", "Otro retiro"]]} /></div>
+        <div style={{ marginBottom: 12 }}><Seg value={mClase} onChange={setMClase} options={[["retiro", "Retiro"], ["merma", "Merma"]]} /></div>
         {mClase === "merma"
           ? <div className="q-tgs">{MERMA_MOTIVOS.map(([k, l]) => <button key={k} type="button" className={mMotivo === k ? "on" : ""} onClick={() => setMMotivo(k)}>{l}</button>)}</div>
           : cfg.retiroMotivos.length
