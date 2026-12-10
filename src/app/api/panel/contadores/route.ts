@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
     const marcas = [...new Set(rs.map((r) => r.brandSlug).filter((x): x is string => !!x))];
     const todos = marcas.length ? (await prisma.restaurant.findMany({ where: { brandSlug: { in: marcas } }, select: { id: true } })).map((r) => r.id) : [];
     const idsRec = [...new Set([...ids, ...todos])];
-    const [base, enr, miembros] = await Promise.all([
+    const [base, enr, miembros, encuestas] = await Promise.all([
       cargarBase(ids.length === 1 ? ids[0] : ids).catch(() => null),
       prisma.recoveryEnrollment.findMany({
         where: { restaurantId: { in: idsRec }, automation: { in: ["abandonment_survey", "recovery_incentive"] }, sentAt: { not: null } },
@@ -61,12 +61,14 @@ export async function GET(req: NextRequest) {
       }),
       // Miembros de Loyalty de las sucursales de la vista (cada sucursal tiene su programa).
       prisma.loyaltyMember.count({ where: { restaurantId: { in: ids }, revoked: false } }).catch(() => 0),
+      // Encuestas respondidas (Tienda online › Encuestas): el número va en el menú.
+      prisma.ecommerceSurveyResponse.count({ where: { restaurantId: { in: ids } } }).catch(() => 0),
     ]);
     const codigos = enr.map((e) => e.couponCode).filter((x): x is string => !!x);
     const usados = codigos.length ? new Set((await prisma.ecommerceCouponUse.findMany({ where: { couponCode: { in: codigos } }, select: { couponCode: true } })).map((u) => u.couponCode)) : new Set<string>();
     const rec = new Set<string>();
     for (const e of enr) if (e.status === "converted" || (e.couponCode && usados.has(e.couponCode))) rec.add(normEmail(e.customerEmail));
-    return NextResponse.json({ clientes: base ? base.grupos.length : null, recuperados: rec.size, miembros, recActiva, encActiva }, { headers: { "Cache-Control": "private, max-age=300" } });
+    return NextResponse.json({ clientes: base ? base.grupos.length : null, recuperados: rec.size, miembros, recActiva, encActiva, encuestas }, { headers: { "Cache-Control": "private, max-age=300" } });
   } catch (e) {
     console.error("[contadores]", e);
     return NextResponse.json({ error: "No se pudo contar" }, { status: 500 });

@@ -141,16 +141,17 @@ export interface SurveyConfig {
   questions: SurveyQuestion[]; // preguntas (orden = orden del array); escala 1-5
 }
 
+// Encuesta por defecto = la de Kojo Sushi (dueño, dic 2026): una sola pregunta, 3 h después de entregado.
 export const DEFAULT_SURVEY_QUESTIONS: SurveyQuestion[] = [
-  { id: "q_web", text: "¿Cómo calificarías tu experiencia en la página web?", active: true },
-  { id: "q_delivery", text: "¿Cómo calificarías la rapidez de la entrega?", active: true },
-  { id: "q_food", text: "¿Cómo calificarías la comida?", active: true },
+  { id: "q_exp", text: "¿Cómo calificarías tu experiencia?", active: true },
 ];
 
+// Toda tienda que nunca configuró la encuesta la tiene ACTIVADA (dueño, dic 2026). Si el local la apagó
+// (survey.enabled = false guardado), se respeta.
 const DEFAULT_SURVEY: SurveyConfig = {
-  enabled: false,
+  enabled: true,
   hoursAfter: 3,
-  subject: "¿Cómo estuvo tu pedido de {local}?",
+  subject: "{nombre}, ¿cómo estuvo tu pedido?",
   intro: "Nos encantaría conocer tu opinión. Califica tu experiencia del 1 al 5.",
   thankYou: "¡Gracias por tu respuesta!",
   questions: DEFAULT_SURVEY_QUESTIONS,
@@ -171,7 +172,7 @@ function parseSurvey(raw: unknown): SurveyConfig {
         .slice(0, 12)
     : DEFAULT_SURVEY_QUESTIONS;
   return {
-    enabled: o.enabled === true,
+    enabled: hasSurvey ? o.enabled === true : DEFAULT_SURVEY.enabled,
     hoursAfter: nonNegInt(o.hoursAfter, DEFAULT_SURVEY.hoursAfter) || DEFAULT_SURVEY.hoursAfter,
     subject: typeof o.subject === "string" && o.subject.trim() ? o.subject.trim().slice(0, 160) : DEFAULT_SURVEY.subject,
     intro: typeof o.intro === "string" && o.intro.trim() ? o.intro.trim().slice(0, 400) : DEFAULT_SURVEY.intro,

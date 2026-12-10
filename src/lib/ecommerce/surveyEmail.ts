@@ -20,7 +20,10 @@ export function fillVars(tpl: string, vars: { nombre: string; local: string }): 
     .replace(/\{nombre\}/gi, vars.nombre || "")
     .replace(/\{local\}/gi, vars.local || "")
     .replace(/\s{2,}/g, " ")
-    .trim();
+    .trim()
+    // Sin nombre, «{nombre}, ¿cómo…» quedaba «, ¿cómo…»: se quita la coma suelta y va con mayúscula.
+    .replace(/^[,;:\s]+/, "")
+    .replace(/^(¿?)(\p{Ll})/u, (_m, q: string, c: string) => q + c.toUpperCase());
 }
 
 interface SendSurveyArgs {

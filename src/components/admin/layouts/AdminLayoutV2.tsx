@@ -500,7 +500,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   const tieneCli = allGroups.some((g) => g.id === "clientes" || (g.id === "loyalty" && !g.locked));
   const keyIds = idsAvisos.slice(0, 30).join(",");
   const [posVivo, setPosVivo] = useState<number | null>(null);
-  const [cliN, setCliN] = useState<{ clientes: number | null; recuperados: number; miembros?: number; recActiva?: boolean; encActiva?: boolean } | null>(null);
+  const [cliN, setCliN] = useState<{ clientes: number | null; recuperados: number; miembros?: number; recActiva?: boolean; encActiva?: boolean; encuestas?: number } | null>(null);
   useEffect(() => {
     setPosVivo(null);
     if (!tienePos || !keyIds) return;
@@ -521,13 +521,13 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   useEffect(() => {
     setCliN(null);
     if (!tieneCli || !keyIds) return;
-    const k = `qc_cnt_cli4:${keyIds}`;
+    const k = `qc_cnt_cli5:${keyIds}`;
     try { const c = JSON.parse(sessionStorage.getItem(k) || "null"); if (c && Date.now() - c.t < 600_000) { setCliN(c.d); return; } } catch {}
     let vivo = true;
     const t = setTimeout(() => fetch(`/api/panel/contadores?que=clientes&ids=${encodeURIComponent(keyIds)}`)
       .then((r) => (r.ok ? r.json() : null)).then((d) => {
         if (!vivo || !d || d.error) return;
-        const v = { clientes: d.clientes ?? null, recuperados: d.recuperados || 0, miembros: d.miembros || 0, recActiva: d.recActiva !== false, encActiva: d.encActiva !== false };
+        const v = { clientes: d.clientes ?? null, recuperados: d.recuperados || 0, miembros: d.miembros || 0, recActiva: d.recActiva !== false, encActiva: d.encActiva !== false, encuestas: d.encuestas || 0 };
         setCliN(v); try { sessionStorage.setItem(k, JSON.stringify({ t: Date.now(), d: v })); } catch {}
       }).catch(() => {}), 1500);
     return () => { vivo = false; clearTimeout(t); };
@@ -758,7 +758,8 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     const gris = gr.id === "clientes" && cliN?.clientes ? fmtN(cliN.clientes) : gr.id === "loyalty" && !gr.locked && cliN?.miembros ? fmtN(cliN.miembros) : null;
     const subN = (href: string) => gr.id === "loyalty" && cliN?.miembros && href.endsWith("/loyalty/miembros") ? <span className="v2-bd gris" title="Miembros">{fmtN(cliN.miembros)}</span>
       // Recuperación vive en Tienda online (dic 2026): sus recuperados van ahí.
-      : href.endsWith("/ecommerce/encuesta") ? (cliN && !cliN.encActiva ? <span className="v2-bd gris" title="La encuesta de satisfacción está apagada (es gratis: se enciende en Encuestas)">Apagada</span> : null)
+      // Encuestas: la cantidad de respuestas (antes decía «Apagada»; dueño, dic 2026).
+      : href.endsWith("/ecommerce/encuesta") ? (cliN?.encuestas ? <span className="v2-bd" title="Encuestas respondidas">{fmtN(cliN.encuestas)}</span> : null)
       : href.endsWith("/ecommerce/recuperacion") ? (cliN && !cliN.recActiva ? <span className="v2-act" title="La recuperación automática está apagada">Activar</span> : cliN?.recuperados ? <span className="v2-bd gris" title="Clientes recuperados">{fmtN(cliN.recuperados)}</span> : null)
       : gr.id !== "clientes" || !cliN ? null
       : href.endsWith("/clientes") && cliN.clientes ? <span className="v2-bd gris" title="Clientes">{fmtN(cliN.clientes)}</span> : null;

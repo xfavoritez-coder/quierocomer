@@ -103,29 +103,15 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
   if (!r) return [];
 
   await Promise.all([
-    // ── Valoraciones: las de 1-2★ al tiro (urgente); el resto, un resumen por día a las 9:00 del día siguiente.
+    // ── Encuestas (valoraciones): cada respuesta nueva avisa al tiro (dueño, dic 2026). Las de 1-2★ como urgentes.
     safe(prisma.ecommerceSurveyResponse.findMany({ where: { restaurantId, createdAt: { gte: desde } }, select: { id: true, customerName: true, comment: true, ratings: true, createdAt: true }, orderBy: { createdAt: "desc" }, take: 300 }), []).then((rs) => {
-      const porDia = new Map<string, { n: number; suma: number; frase: string | null }>();
       for (const v of rs) {
         const p = promedio(v.ratings); if (p == null) continue;
-        if (p <= 2) {
-          add({ id: `val-${v.id}`, nivel: "urgente", icono: "⭐", at: v.createdAt,
-            titulo: "Nueva valoración", estrellas: p,
-            cuerpo: `${v.comment ? `«${v.comment.slice(0, 140)}»` : "Sin comentario"}${v.customerName ? ` · ${v.customerName}` : ""}`,
-            href: "/panel/ecommerce/encuesta", cta: "Ver valoración" });
-          continue;
-        }
-        const k = ymdChile(v.createdAt); if (k === hoy) continue;
-        const d = porDia.get(k) || { n: 0, suma: 0, frase: null };
-        d.n++; d.suma += p; if (!d.frase && v.comment && p >= 4) d.frase = v.comment.slice(0, 90);
-        porDia.set(k, d);
-      }
-      for (const [k, d] of porDia) {
-        const cuando = k === ayer ? "ayer" : `el ${diaSemana(k)}`;
-        add({ id: `valdia-${k}`, nivel: "info", icono: "💬", at: a9(sumaDias(k, 1)),
-          titulo: `${uno(d.n, "valoración nueva", "valoraciones nuevas")} ${cuando}`, estrellas: d.suma / d.n,
-          cuerpo: d.frase ? `«${d.frase}»${d.n > 1 ? ` y ${uno(d.n - 1, "más", "más")}` : ""}` : "Revisa lo que dicen tus clientes.",
-          href: "/panel/ecommerce/encuesta", cta: "Verlas" });
+        const nombre = v.customerName?.split(" ").slice(0, 2).join(" ");
+        add({ id: `val-${v.id}`, nivel: p <= 2 ? "urgente" : "info", icono: p <= 2 ? "⭐" : "💬", at: v.createdAt,
+          titulo: nombre ? `Nueva encuesta de ${nombre}` : "Nueva encuesta", estrellas: p,
+          cuerpo: v.comment ? `«${v.comment.slice(0, 140)}»` : "Sin comentario.",
+          href: "/panel/ecommerce/encuesta", cta: "Ver encuesta" });
       }
     }),
 
