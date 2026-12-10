@@ -2,6 +2,7 @@
 // «Ver qué incluye» de Mi suscripción: abre, sin salir de la página, la misma vitrina de activación del
 // producto o módulo (con SU local y SUS productos). El botón de la vitrina no activa nada aquí: suma el
 // módulo a la selección o lleva a los planes del producto. URL propia: ?conoce=<id del catálogo>.
+import Beneficios from "@/components/v2/modulos/Beneficios";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChefHat, Globe, X } from "lucide-react";
@@ -65,7 +66,7 @@ export default function Conoce({ id, onClose, elegir }: { id: string; onClose: (
         </section>
         <h2 className="vt-st">Lo que trae</h2>
         <p className="vt-sd">{(m?.donde || ex?.donde) ? <>Lo encuentras en <b>{m?.donde || ex?.donde}</b>, conectado con lo que ya usas.</> : "Conectado con lo que ya usas."}</p>
-        <div className="vt-feats">{ben.map(([e, a, b]) => <div key={a} className="vt-f"><div className="vt-fi">{e}</div><h3>{a}</h3><p>{b}</p></div>)}</div>
+        <Beneficios items={ben} />
         <div style={{ height: 28 }} />
       </div>
     );

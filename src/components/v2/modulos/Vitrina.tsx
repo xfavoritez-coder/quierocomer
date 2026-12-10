@@ -3,6 +3,7 @@
 // Portada → escenario con el celular mostrando SU local y SUS productos de Mi carta → Todo lo que trae →
 // Se conecta con todo → Listo en 3 pasos → Cierre. «Activar» abre la confirmación y lleva a Mi suscripción
 // con el módulo marcado: ahí se ve el precio final y se paga (o se empieza la prueba) con el flujo de siempre.
+import Beneficios from "@/components/v2/modulos/Beneficios";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Clock } from "lucide-react";
 import { fmt } from "@/components/v2/ui";
@@ -130,7 +131,7 @@ export function Vitrina({ m, local, sub, prods, canAct, enPlan, elegir }: { m: M
 
       <h2 className="vt-st">Todo lo que trae</h2>
       <p className="vt-sd">Pensado para restaurantes como el tuyo, conectado con lo que ya usas.</p>
-      <div className="vt-feats">{v.feats.map(([e, a, b]) => <div key={a} className="vt-f"><div className="vt-fi">{e}</div><h3>{a}</h3><p>{m.slug === "tienda-online" && a === "Tu propio link" && local?.slug ? `quierocomer.com/ecommerce/${local.slug}, o tu propio dominio si ya tienes uno.` : b}</p></div>)}</div>
+      <Beneficios items={v.feats.map(([e, a, b]) => [e, a, m.slug === "tienda-online" && a === "Tu propio link" && local?.slug ? `quierocomer.com/ecommerce/${local.slug}, o tu propio dominio si ya tienes uno.` : b])} />
 
       <h2 className="vt-st">Se conecta con todo</h2>
       <p className="vt-sd">Usa tu misma carta, tus mismos clientes y tus mismos reportes. Nada que mantener por separado.</p>
