@@ -172,11 +172,16 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
             {c.yrB > 0 && (sel.anual
               ? <div className="vp-ln"><span>Módulo · Dominio .cl propio<small>Gratis por pagar el año</small></span><span className="gr"><s>{$(c.yrB)}</s> Gratis</span></div>
               : <div className="vp-ln"><span>Módulo · Dominio .cl propio<small>Se cobra una vez al año · <em className="hint">gratis si pagas anual</em></small></span><span>{$(c.yr)}<small>al año</small></span></div>)}
-            {(c.pct > 0 || c.anu > 0 || !!c.promo || mm > 0 || c.bono > 0) && (() => {
+            {(() => {
               // Como un carrito: subtotal, cada descuento en su línea y cuánto ahorra. Montos netos al mes.
-              const lista = c.sumP + c.sumE;
+              // Módulos que traen los planes (dueño, dic 2026): lo que valdrían sueltos frente al precio del plan
+              // (el mismo «Antes» de arriba); el subtotal parte de ese valor para que la suma calce con el total.
+              const incAhorro = Math.max(0, c.ref - (c.sumP + c.sumE));
+              if (!(c.pct > 0 || c.anu > 0 || !!c.promo || mm > 0 || c.bono > 0 || incAhorro > 0)) return null;
+              const lista = c.sumP + c.sumE + incAhorro;
               return <div className="vp-dc">
                 <div className="vp-ln st"><span>Subtotal</span><span>{$(lista)}</span></div>
+                {incAhorro > 0 && <div className="vp-ln dsc"><span><Check />Módulos incluidos en tu plan</span><span>−{$(incAhorro)}</span></div>}
                 {c.pct > 0 && <div className="vp-ln dsc"><span><Tag />Combo {c.n} productos · −{c.pct}%</span><span>−{$(c.desc)}</span></div>}
                 {c.promo && <div className="vp-ln dsc pr"><span><Gift />{c.promo.nombre}{c.promo.pct ? ` · −${c.promo.pct}%` : ""}</span><span>−{$(c.promo.monto)}</span></div>}
                 {c.bono > 0 && <div className="vp-ln dsc pr"><span><Gift />Bonificado por QuieroComer</span><span>−{$(c.bono)}</span></div>}
@@ -320,7 +325,7 @@ function VitrinaStyles() {
       .vp-bill{max-width:560px;margin:0 auto;box-shadow:0 0 0 1px var(--line),0 -10px 30px -12px rgba(90,60,10,.35)}
       .vp-bill .vp-bt,.vp-bill .vp-lines,.vp-bill .vp-tot{display:none}
       .vp-bill.open .vp-bt,.vp-bill.open .vp-lines,.vp-bill.open .vp-tot{display:block}
-      .vp-bill.open{max-height:calc(88vh - env(safe-area-inset-bottom,0px));max-height:calc(88dvh - env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain}
+      .vp-bill.open{max-height:calc(78vh - env(safe-area-inset-bottom,0px));max-height:calc(78dvh - env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain}
       .vp-aside.open{top:0;display:flex;align-items:flex-end;padding:0;background:rgba(41,37,36,.42);backdrop-filter:blur(2px)}
       .vp-aside.open .vp-bill{width:100%;border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(41,37,36,.25)}
       .vp-aside.open .vp-tot{padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}

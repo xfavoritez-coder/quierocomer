@@ -623,7 +623,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     const corto = mal.length === 1 ? `${mal[0].branchName || mal[0].commune || mal[0].name}: plan vencido` : `${mal.length} sucursales con el plan vencido`;
     // Celular (dueño, dic 2026): una sola línea compacta, texto corto a la izquierda y «Pagar →» a la derecha.
     return <div className="qc-cinta qc-cinta-dn qc-cm" role="status">
-      <style>{`.qc-cinta{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center}
+      <style>{`.qc-cinta{position:relative;z-index:26;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center}
 .qc-cinta-dn{background:#B42318}.qc-cinta b{font-weight:700}.qc-cinta span{opacity:.92}
 .qc-cinta a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
 .qc-cinta svg{width:15px;height:15px;flex:none}

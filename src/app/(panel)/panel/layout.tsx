@@ -318,7 +318,7 @@ function ExpiryBanner({ restaurantId, v2 = false, billing }: { restaurantId: str
         : [`Tu tienda podría superar los ${td.limite} pedidos de tu plan`, `Llevas ${td.usados} pedidos y la proyección al cierre del ciclo es de ${td.proyeccion}. Al llegar a ${td.limite}, la tienda deja de recibir pedidos.`, `Ver ${sig}`];
       return (
         <div className={`qc-cinta${lleno ? " qc-cinta-dn" : ""}`} role="status">
-          <style>{`.qc-cinta{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center}
+          <style>{`.qc-cinta{position:relative;z-index:26;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center}
 .qc-cinta-dn{background:#B42318}.qc-cinta b{font-weight:700}.qc-cinta span{opacity:.92}
 .qc-cinta a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
 .qc-cinta svg{width:15px;height:15px;flex:none}
@@ -354,7 +354,7 @@ function ExpiryBanner({ restaurantId, v2 = false, billing }: { restaurantId: str
       : ["Tu plan vence en 2 días", "Paga ahora y sigues sin cortes.", "Pagar ahora", PAGAR];
     return (
       <div className={`qc-cinta${peligro ? " qc-cinta-dn" : ""}`} role="status">
-        <style>{`.qc-cinta{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center}
+        <style>{`.qc-cinta{position:relative;z-index:26;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center}
 .qc-cinta-dn{background:#B42318}.qc-cinta b{font-weight:700}.qc-cinta span{opacity:.92}
 .qc-cinta a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
 .qc-cinta svg{width:15px;height:15px;flex:none}
