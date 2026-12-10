@@ -9,6 +9,7 @@ import Ecosistema from "@/components/sitio/Ecosistema";
 import { TiendaVitrina, RecuperacionVitrina } from "@/components/sitio/Vitrinas";
 import { Cierre } from "@/components/sitio/Pie";
 import { FAQ, WHATSAPP_URL } from "@/components/sitio/datos";
+import ExpContador from "@/components/sitio/ExpContador";
 
 const TITULO = "QuieroComer — Software para restaurantes: carta digital, punto de venta, tienda online y fidelización";
 const DESC = "Carta digital, punto de venta, tienda online, fidelización y reportes conectados en una sola plataforma. Vende más, trabaja más ordenado y haz que tus clientes vuelvan. Prueba 7 días gratis.";
@@ -43,6 +44,7 @@ export default function Inicio() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <Revelar />
+      <ExpContador variante="a" />
 
       {/* Portada */}
       <section className="hero">

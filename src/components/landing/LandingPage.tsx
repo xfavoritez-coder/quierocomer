@@ -91,6 +91,8 @@ export default function LandingPage({ initialTitleText, initialTitleId }: { init
   }, []);
 
   const trackCtaClick = () => {
+    // Experimento de la portada (variante d, /admin/experimento): cuenta el clic en «sube tu carta».
+    try { window.dispatchEvent(new Event("qc-exp-clic")); } catch { /* noop */ }
     fetch("/api/qr/stat-events", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

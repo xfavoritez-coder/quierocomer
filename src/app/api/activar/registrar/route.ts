@@ -239,6 +239,9 @@ export async function POST(req: NextRequest) {
       // Correo al dueño de QuieroComer al tiro (el cron de cada 10 min lo salta: cada aviso tiene su candado).
       after(() => revisarAvisosDueno().catch((e) => console.error("[registrar] aviso al dueño:", e)));
       after(() => capiPruebaLanding({ eventId: evento, email: email.trim().toLowerCase(), phone: whatsapp, sourceUrl, cookieHeader, clientIp: ip, userAgent }));
+      // Experimento de la portada (/admin/experimento): el registro suma a la variante que vio este visitante.
+      const ck = req.headers.get("cookie");
+      if (ck?.includes("qc_lp=")) after(() => import("@/lib/experimento/landing").then((x) => x.anotarRegistro(ck, restaurant.id)).catch(() => {}));
       return NextResponse.json({ ok: true, slug: restaurant.slug, email: email.trim().toLowerCase(), ownerName, localName, enviado, evento });
     }
 
@@ -251,6 +254,10 @@ export async function POST(req: NextRequest) {
     }).catch((err: unknown) => {
       console.error("[registrar] Error sending confirmation email:", err);
     });
+
+    // Experimento de la portada (/admin/experimento): registro desde el sitio anterior (variante d).
+    const ck = req.headers.get("cookie");
+    if (ck?.includes("qc_lp=")) after(() => import("@/lib/experimento/landing").then((x) => x.anotarRegistro(ck, restaurant.id)).catch(() => {}));
 
     return NextResponse.json({
       ok: true,

@@ -61,6 +61,11 @@ export async function PATCH(
       userAgent: req.headers.get("user-agent"),
     }).catch(() => {});
 
+    // Experimento de la portada (/admin/experimento): subir la carta con los datos de contacto es el registro
+    // del sitio anterior (variante d).
+    const ck = req.headers.get("cookie");
+    if (ck?.includes("qc_lp=")) await import("@/lib/experimento/landing").then((x) => x.anotarRegistro(ck)).catch(() => {});
+
     return NextResponse.json({ id: lead.id });
   } catch (error) {
     console.error("[SubirCarta PATCH]", error);

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, type NextFetchEvent } from "next/server";
 import { verificar } from "@/lib/sesion";
 
 // ═══════════════════════════════════════════════════════════
@@ -65,7 +65,7 @@ async function cookiesMalas(req: NextRequest): Promise<string[]> {
   return malas;
 }
 
-export async function proxy(req: NextRequest) {
+export async function proxy(req: NextRequest, event?: NextFetchEvent) {
   const malas = await cookiesMalas(req);
   if (malas.length) {
     const esApi = req.nextUrl.pathname.startsWith("/api/");
@@ -99,7 +99,61 @@ export async function proxy(req: NextRequest) {
     const u = req.nextUrl.clone(); u.pathname = "/panel"; u.search = "";
     return NextResponse.redirect(u);
   }
+  if (req.nextUrl.pathname === "/" && isAppHost((req.headers.get("host") || "").split(":")[0].toLowerCase())) return portada(req, event);
   return dominios(req);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Experimento de la portada (dic 2026, src/lib/experimento/landing.ts, /admin/experimento).
+//  quierocomer.com/ muestra una de cuatro landings: a = la de siempre, b = /lp/b, c = /lp/c, d = /lp/d (el sitio
+//  anterior, donde el local sube su carta). La URL sigue siendo /.
+//  Cada visitante conserva la suya (cookie qc_lp) y lleva un id al azar (qc_vid) para contar visitas y registros.
+//  El % de cada una sale de /api/public/experimento-landing y se guarda 60 s en memoria. Nunca se espera esa
+//  respuesta: mientras no esté, se muestra la portada de siempre (la página no se pone más lenta).
+//  Buscadores y vistas previas de links siempre ven la portada de siempre. ?lp=b muestra una variante sin contarla.
+// ═══════════════════════════════════════════════════════════
+type Exp = { activo: boolean; pesos: Record<string, number> };
+let exp: { t: number; v: Exp } | null = null;
+let pidiendoExp: Promise<void> | null = null;
+const BOT = /bot|crawl|spider|slurp|facebookexternalhit|whatsapp|telegram|preview|lighthouse|headless|pagespeed|vercel/i;
+
+function pedirExp(origen: string) {
+  if (pidiendoExp || (exp && Date.now() - exp.t < 60_000)) return null;
+  pidiendoExp = (async () => {
+    try {
+      const ctl = new AbortController();
+      const to = setTimeout(() => ctl.abort(), 3000);
+      const r = await fetch(`${origen}/api/public/experimento-landing`, { signal: ctl.signal, cache: "no-store" });
+      clearTimeout(to);
+      if (r.ok) { const j = (await r.json()) as Exp; exp = { t: Date.now(), v: { activo: !!j.activo, pesos: j.pesos || {} } }; }
+    } catch { /* sin datos: portada de siempre */ }
+    finally { pidiendoExp = null; }
+  })();
+  return pidiendoExp;
+}
+
+function portada(req: NextRequest, event?: NextFetchEvent) {
+  const ver = req.nextUrl.searchParams.get("lp");
+  if (ver === "a") return NextResponse.next();
+  if (ver === "b" || ver === "c" || ver === "d") { const u = req.nextUrl.clone(); u.pathname = `/lp/${ver}`; u.searchParams.delete("lp"); return NextResponse.rewrite(u); }
+  if (req.method !== "GET" || BOT.test(req.headers.get("user-agent") || "")) return NextResponse.next();
+  const p = pedirExp(req.nextUrl.origin);
+  if (p) event?.waitUntil(p);
+  const e = exp?.v;
+  if (!e?.activo) return NextResponse.next();
+  const peso = (v: string) => Number(e.pesos[v]) || 0;
+  let v = req.cookies.get("qc_lp")?.value || "";
+  const TODAS = ["a", "b", "c", "d"];
+  if (!TODAS.includes(v) || peso(v) <= 0) {
+    // Sorteo según el % de cada variante (la que va ganando sale más).
+    const tot = TODAS.reduce((s, x) => s + peso(x), 0);
+    let r = Math.random() * (tot || 1); v = "a";
+    for (const x of TODAS) { r -= peso(x); if (r < 0) { v = x; break; } }
+  }
+  const res = v === "a" ? NextResponse.next() : NextResponse.rewrite(Object.assign(req.nextUrl.clone(), { pathname: `/lp/${v}` }));
+  res.cookies.set("qc_lp", v, { path: "/", maxAge: 60 * 86400, sameSite: "lax" });
+  if (!req.cookies.get("qc_vid")?.value) res.cookies.set("qc_vid", crypto.randomUUID().replace(/-/g, ""), { path: "/", maxAge: 365 * 86400, sameSite: "lax" });
+  return res;
 }
 
 // ═══════════════════════════════════════════════════════════

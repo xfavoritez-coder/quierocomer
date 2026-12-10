@@ -1,7 +1,7 @@
 "use client";
 // Modal «Prueba 7 días gratis». Se abre con cualquier elemento [data-trial] y tiene su propia URL (#prueba-gratis).
 // Envía a /api/activar/registrar (origen landing): crea el local con la carta de ejemplo y manda el correo con
-// usuario, contraseña y el botón para entrar. El 409 «existe» lleva a /entrar.
+// usuario, contraseña y el botón para entrar. El 409 «existe» lleva a /entrar. Si sale bien va a /prueba-lista.
 import { useEffect, useRef, useState } from "react";
 
 const HASH = "#prueba-gratis";
@@ -66,15 +66,11 @@ export default function ModalPrueba() {
         setError(d.existe ? <>Ese correo ya tiene una cuenta. <a href="/entrar">Entra a tu panel</a>.</> : d.error || "No pudimos crear tu panel. Intenta de nuevo.");
         return;
       }
-      try {
-        // Mismo event_id que manda el servidor (Conversions API): Meta los junta y cuenta uno solo.
-        const ev = typeof d.evento === "string" ? d.evento : null;
-        window.fbq?.("track", "CompleteRegistration", { content_name: "Prueba 7 días (landing)", currency: "CLP", value: 49900 }, ...(ev ? [{ eventID: `${ev}_reg` }] : []));
-        // Purchase en $0 (dueño, dic 2026): queda el evento, pero no suma como venta (no paga nada al registrarse).
-        window.fbq?.("track", "Purchase", { content_name: "Prueba 7 días (landing)", currency: "CLP", value: 0 }, ...(ev ? [{ eventID: `${ev}_pur` }] : []));
-        window.gtag?.("event", "sign_up", { method: "landing" });
-      } catch { /* noop */ }
-      setHecho({ local: d.localName || local, email: d.email || email });
+      // Página de éxito (dueño, dic 2026): /prueba-lista dice «revisa tu correo» y ahí se mandan los eventos de
+      // Meta (CompleteRegistration con el mismo event_id que el servidor, así Meta los cuenta una vez) y Google.
+      try { sessionStorage.setItem("qc_prueba_ok", JSON.stringify({ local: d.localName || local, email: d.email || email, evento: typeof d.evento === "string" ? d.evento : null })); } catch { /* noop */ }
+      location.href = "/prueba-lista";
+      return;
     } catch {
       setError("Sin conexión. Revisa tu internet e intenta de nuevo.");
     } finally {
