@@ -593,17 +593,6 @@ export default function AdminDashboard() {
             )}
           </div>
         )}
-        {ecom && ecom.topDishes.length > 0 && (
-          <div style={card}>
-            <h3 style={sectionTitle}>🍽️ Top platos vendidos</h3>
-            <BarList items={ecom.topDishes.slice(0, 8).map(d => ({
-              label: d.name,
-              sub: d.local ? `(${d.local})` : undefined,
-              value: d.qty,
-              value2: fmtMoney(d.revenue),
-            }))} />
-          </div>
-        )}
         {data.birthdaysByRestaurant && data.birthdaysByRestaurant.length > 0 && (
           <div style={card}>
             <h3 style={sectionTitle}>🎂 Cumpleaños por local</h3>
