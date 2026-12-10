@@ -61,6 +61,8 @@ type Datos = {
   config: { activa: boolean; cupon: number; maxCorreos: number; diasEncuesta: number };
   kpis: { contactados: number; volvieron: number; venta: number; cuponesEnviados: number; cuponesUsados: number };
   motivos: [string, number][]; respuestas: number; filas: Fila[]; totalProximos: number; importados: number;
+  /** Otras sucursales de la marca (una sucursal): para aplicar la misma configuración. */
+  hermanas?: { id: string; nombre: string; activa: boolean }[];
   /** Sucursales con la recuperación encendida (vista «Todas»: para el interruptor). */
   activas?: string[];
 };
@@ -157,8 +159,10 @@ async function calcular(restaurantId: string, baseCompartida?: Promise<Awaited<R
   });
 
   // Nombre de cada sucursal de la marca («Volvió en Kojo Recoleta» y la columna de la vista «Todas»).
-  const nombreSuc = new Map((await memoizar(`suc:${marca}`, () => prisma.restaurant.findMany({ where: { id: { in: allIds } }, select: { id: true, name: true, ecommerceStoreConfig: true } })))
-    .map((x) => { const b = parseStoreConfig(x.ecommerceStoreConfig).branchName?.trim(); return [x.id, b && b !== x.name ? `${x.name} ${b}` : x.name] as [string, string]; }));
+  const sucs = await prisma.restaurant.findMany({ where: { id: { in: allIds } }, select: { id: true, name: true, ecommerceStoreConfig: true } });
+  const nombreSuc = new Map(sucs.map((x) => { const b = parseStoreConfig(x.ecommerceStoreConfig).branchName?.trim(); return [x.id, b && b !== x.name ? `${x.name} ${b}` : x.name] as [string, string]; }));
+  // Otras sucursales de la marca (para «Aplicar a todas las sucursales» en Configurar).
+  const hermanas = sucs.filter((x) => x.id !== restaurantId).map((x) => ({ id: x.id, nombre: nombreSuc.get(x.id) || x.name, activa: parseStoreConfig(x.ecommerceStoreConfig).recovery.enabled }));
   const grupoPor = new Map<string, Grupo>();
   for (const g of base?.grupos || []) for (const em of g.emails) grupoPor.set(em, g);
   const segPor = new Map<string, ClientRow>();
@@ -275,6 +279,7 @@ async function calcular(restaurantId: string, baseCompartida?: Promise<Awaited<R
   });
 
   return {
+    hermanas,
     config: { activa: rc.enabled, cupon: rc.recoveryIncentive.couponPercent, maxCorreos: rc.maxEmailsPerMonth, diasEncuesta: rc.abandonmentSurvey.daysInactive },
     kpis: { contactados: filas.length, volvieron, venta, cuponesEnviados, cuponesUsados },
     motivos: ORDEN_MOTIVOS.map((m) => [m, motivos[m] || 0] as [string, number]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]),

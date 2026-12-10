@@ -53,6 +53,7 @@ type Datos = {
   kpis: { contactados: number; volvieron: number; venta: number; cuponesEnviados: number; cuponesUsados: number };
   motivos: [string, number][]; respuestas: number; filas: Fila[]; totalProximos: number; importados: number;
   activas?: string[];
+  hermanas?: { id: string; nombre: string; activa: boolean }[];
 };
 
 // Lo último que se cargó, para mostrarlo al instante al volver (y se actualiza por detrás).
@@ -368,6 +369,9 @@ function Configurar({ rid, datos, onClose, onSaved, onErr }: { rid: string; dato
   const [busy, setBusy] = useState(false);
   const [imp, setImp] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  // Aplicar el mismo % y máximo de correos a las otras sucursales de la marca que tienen la recuperación activa.
+  const otras = (datos.hermanas || []).filter((h) => h.activa);
+  const [aTodas, setATodas] = useState(false);
 
   const guardar = async () => {
     setBusy(true);
@@ -380,7 +384,23 @@ function Configurar({ rid, datos, onClose, onSaved, onErr }: { rid: string; dato
       const p = await fetch("/api/panel/ecommerce/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, config: cfg }) });
       const pd = await p.json().catch(() => ({}));
       if (!p.ok) throw new Error(pd.error || "No se pudo guardar");
-      onClose(); onSaved(on ? `Guardado · cupón de ${pct}%` : "Guardado · recuperación apagada");
+      let fallaron = 0;
+      if (aTodas && otras.length) {
+        // Solo el % del cupón y el máximo de correos: cada sucursal mantiene su interruptor y su lista importada.
+        const r = await Promise.all(otras.map(async (h) => {
+          try {
+            const gh = await fetch(`/api/panel/ecommerce/settings?restaurantId=${h.id}`); const dh = await gh.json();
+            if (!gh.ok || !dh?.config) return false;
+            const c2 = dh.config;
+            c2.recovery = { ...c2.recovery, maxEmailsPerMonth: max, recoveryIncentive: { ...c2.recovery?.recoveryIncentive, couponPercent: pct } };
+            const ph = await fetch("/api/panel/ecommerce/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: h.id, config: c2 }) });
+            return ph.ok;
+          } catch { return false; }
+        }));
+        fallaron = r.filter((x) => !x).length;
+      }
+      onClose();
+      onSaved(fallaron ? `Guardado aquí · no se pudo aplicar en ${fallaron} sucursal${fallaron > 1 ? "es" : ""}` : aTodas && otras.length ? `Guardado en ${otras.length + 1} sucursales · cupón de ${pct}%` : on ? `Guardado · cupón de ${pct}%` : "Guardado · recuperación apagada");
     } catch (e) { onErr((e as Error).message || "No se pudo guardar"); }
     finally { setBusy(false); }
   };
@@ -409,13 +429,21 @@ function Configurar({ rid, datos, onClose, onSaved, onErr }: { rid: string; dato
       <div className="cr-pes">
         <h4>Descuento del cupón</h4>
         <Seg value={pct} options={[10, 15, 20, 25].map((p) => [p, `${p}%`] as [number, string])} onChange={setPct} />
-        <small className="cr-hint">Un solo uso, en cualquier local de tu marca. Ejemplo: en un pedido de {fmt(18000)} descuenta {fmt((18000 * pct) / 100)}.</small>
+        <small className="cr-hint">Un solo uso, en esta sucursal y en las de tu marca con la recuperación activa. Ejemplo: en un pedido de {fmt(18000)} descuenta {fmt((18000 * pct) / 100)}.</small>
       </div>
       <div className="cr-pes">
         <h4>Máximo de correos al mes por cliente</h4>
         <Seg value={max} options={[1, 2, 3].map((p) => [p, String(p)] as [number, string])} onChange={setMax} />
         <small className="cr-hint">Cuenta todos los correos automáticos. El cupón no cuenta para este límite.</small>
       </div>
+      {otras.length > 0 && (
+        <div className="cr-pes">
+          <label style={{ display: "flex", gap: 10, alignItems: "flex-start", cursor: "pointer", fontSize: 14, lineHeight: 1.45 }}>
+            <input type="checkbox" checked={aTodas} onChange={(e) => setATodas(e.target.checked)} style={{ width: 18, height: 18, marginTop: 1, accentColor: "#FEAC01", flex: "none" }} />
+            <span><b>Aplicar a todas las sucursales</b><br /><small className="cr-mu">Deja el mismo % del cupón y el mismo máximo de correos en {otras.map((h) => h.nombre).join(", ")}. Así el cliente recibe la misma oferta venga de donde venga.</small></span>
+          </label>
+        </div>
+      )}
       <div className="cr-pes">
         <h4>Clientes de antes</h4>
         <p className="cr-mu" style={{ margin: "0 0 10px", fontSize: 13.5 }}>Si tienes una lista de clientes de otro sistema, súbela y también entran a la recuperación.{datos.importados ? ` Ya tienes ${datos.importados.toLocaleString("es-CL")} cargados.` : ""}</p>
