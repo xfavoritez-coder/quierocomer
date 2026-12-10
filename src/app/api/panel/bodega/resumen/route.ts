@@ -138,8 +138,9 @@ export async function GET(req: NextRequest) {
     const orden = { dn: 0, warn: 1, mute: 2 };
     alertas.sort((a, b) => orden[a.tono] - orden[b.tono]);
 
-    // Valor de lo que hay en bodega (neto, al costo de compra con rendimiento). Para «Todas» en el Resumen.
-    const valorBodega = [...ctx.insumoInfo.values()].filter((i) => !i.esPrep && i.stockActual > 0).reduce((t, i) => t + i.stockActual * i.costo, 0);
+    // Valor de lo que hay en bodega CON IVA, igual que la pantalla Bodega (lotes FIFO de insumos activos). Para «Todas».
+    const lotesVal = await prisma.insumoLote.findMany({ where: { cantidadRestante: { gt: 0 }, insumo: { bodegaId, activo: true } }, select: { cantidadRestante: true, precioUnitario: true } });
+    const valorBodega = lotesVal.reduce((t, l) => t + l.cantidadRestante * l.precioUnitario, 0);
     return NextResponse.json({
       bodegaId, periodo, local, locales: ctx.locales.map((l) => ({ id: l.id, nombre: l.name })),
       descuentoAuto: descuento.activo, conStock, ultimoConteo: conteo?.fecha ?? null,

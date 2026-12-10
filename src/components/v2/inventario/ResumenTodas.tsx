@@ -81,13 +81,13 @@ export default function ResumenTodas({ locales, onElegir }: { locales: Local[]; 
       {head}
       {filtro}
       <Stats items={[
-        { label: "Consumo según ventas", value: fmt(consumo), sub: tr == null ? `${filas.length} bodegas · ${PER[periodo]}` : `${tr > 0 ? "+" : ""}${tr}% vs el período anterior` },
+        { label: "Consumo según ventas", value: fmt(consumo), sub: `sin IVA · ${tr == null ? PER[periodo] : `${tr > 0 ? "+" : ""}${tr}% vs el período anterior`}` },
         { label: "Costo de lo vendido", value: fc == null ? "—" : pctTxt(fc), tone: tono(fc), sub: `todas juntas · meta ${Math.round(meta * 100)}%` },
-        { label: "Valor en bodega", value: fmt(valor), sub: "neto, al precio de compra" },
+        { label: "Valor en bodega", value: fmt(valor), sub: "con IVA, al precio de compra (igual que Bodega)" },
         { label: "Alertas", value: nAl, tone: nAl ? "dn" : undefined, sub: nAl ? "toca una sucursal para verlas" : "todo en orden" },
       ]} />
       <Box>
-        <div className="q-tt-h"><span>Sucursal</span><span>Costo de lo vendido</span><span>Consumo</span><span>En bodega</span><span>Alertas</span><span /></div>
+        <div className="q-tt-h"><span>Sucursal</span><span>Costo de lo vendido</span><span>Consumo sin IVA</span><span>En bodega con IVA</span><span>Alertas</span><span /></div>
         {filas.map((f) => {
           const k = f.r.kpis, al = alertas(f);
           return (
@@ -97,8 +97,8 @@ export default function ResumenTodas({ locales, onElegir }: { locales: Local[]; 
                 <small>{f.locales.map((l) => l.commune).filter(Boolean).join(" + ") || "—"}{f.locales.length > 1 ? " · bodega compartida" : ""}</small>
               </span>
               <span className={`q-tt-v ${tono(k.foodCost) || ""}`}><em>Costo</em>{k.foodCost == null ? "—" : pctTxt(k.foodCost)}</span>
-              <span className="q-tt-v"><em>Consumo</em>{fmt(k.consumo)}</span>
-              <span className="q-tt-v"><em>En bodega</em>{f.r.conStock ? fmt(k.valorBodega || 0) : "sin compras"}</span>
+              <span className="q-tt-v"><em>Consumo sin IVA</em>{fmt(k.consumo)}</span>
+              <span className="q-tt-v"><em>Bodega con IVA</em>{f.r.conStock ? fmt(k.valorBodega || 0) : "sin compras"}</span>
               <span className={`q-tt-a${al.length ? " on" : ""}`}>{al.length ? <><AlertTriangle />{al.length}<small>{al[0].titulo}</small></> : "Todo en orden"}</span>
               <ChevronRight className="q-tt-c" />
             </button>

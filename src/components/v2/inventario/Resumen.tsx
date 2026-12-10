@@ -106,7 +106,7 @@ export default function ResumenInventario() {
       {filtros}
 
       <Stats items={[
-        { label: "Consumo según ventas", value: fmt(K.consumo), sub: <><Trend v={pct(K.consumo, K.consumoAntes)} /> {P.cmp}</> },
+        { label: "Consumo según ventas", value: fmt(K.consumo), sub: <><Trend v={pct(K.consumo, K.consumoAntes)} /> {P.cmp} · sin IVA</> },
         { label: "Costo de lo vendido", value: K.foodCost == null ? "—" : pctTxt(K.foodCost), tone: fcTone as any, sub: K.foodCost == null ? "sin ventas con receta" : `de lo vendido con receta · meta ${Math.round(K.metaFoodCost * 100)}%` },
         { label: "Ventas con receta", value: cob == null ? "—" : `${Math.round(cob * 100)}%`, tone: cob == null ? undefined : cob < 0.6 ? "dn" : cob < 0.9 ? "warn" : "up", sub: data.sinReceta.length ? `${data.sinReceta.length} productos sin receta` : "todo lo vendido tiene receta" },
         { label: "Alertas", value: nAlertas, tone: nAlertas ? "dn" : undefined, sub: nAlertas ? "revisa abajo" : "todo en orden" },
@@ -143,7 +143,7 @@ export default function ResumenInventario() {
 
       <Box>
         <div className="q-rbh">
-          <div><div className="q-eb">Consumo por insumo</div><p>Lo que se gastó {P.txt} según lo vendido ({K.pedidos.toLocaleString("es-CL")} pedidos). Toca un insumo para ver el detalle.</p></div>
+          <div><div className="q-eb">Consumo por insumo</div><p>Lo que se gastó {P.txt} según lo vendido ({K.pedidos.toLocaleString("es-CL")} pedidos). Montos y precios sin IVA. Toca un insumo para ver el detalle.</p></div>
           <Seg value={por} onChange={(v) => setSp({ por: v === "cantidad" ? null : v })} options={[["cantidad", "Cantidad"], ["plata", "En $"]]} />
         </div>
         {!usados.length ? <Empty title="Sin consumo en este período" text="Cuando vendas productos con receta, aquí verás cuánto se usó de cada insumo." /> : (
