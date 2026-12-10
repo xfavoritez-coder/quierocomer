@@ -16,6 +16,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
+        {/* El traductor de Chrome (Android con el teléfono en otro idioma) reemplaza los textos por <font>; luego React
+            intenta quitar o insertar junto a nodos que ya no están ahí, lanza NotFoundError y la página cae a la de
+            error («Estamos con alta demanda»). Pasó en la carta QR de La Oveja Negra (dic 2026). Esto solo evita
+            el error en ese caso; si el nodo está donde React espera, todo funciona igual que antes. */}
+        <script dangerouslySetInnerHTML={{ __html: `(function(){if(typeof Node!=="function"||!Node.prototype)return;var r=Node.prototype.removeChild;Node.prototype.removeChild=function(c){if(c&&c.parentNode!==this){if(c.parentNode)return r.call(c.parentNode,c);return c}return r.apply(this,arguments)};var i=Node.prototype.insertBefore;Node.prototype.insertBefore=function(n,ref){if(ref&&ref.parentNode!==this){return i.call(ref.parentNode||this,n,ref.parentNode?ref:null)}return i.apply(this,arguments)}})();` }} />
         <link rel="alternate" hrefLang="es" href="https://quierocomer.com" />
         <link rel="alternate" hrefLang="es-CL" href="https://quierocomer.com" />
         <link rel="alternate" hrefLang="x-default" href="https://quierocomer.com" />
