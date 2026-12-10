@@ -21,6 +21,11 @@ export type ConfigLinks = {
   horario: boolean;
   /** Qué abren los QR que ya están impresos (quierocomer.com/qr/<slug>). Sin valor: como siempre. */
   qrImpreso?: "links" | "carta";
+  /** Qué abre el link quierocomer.com/<slug> (dueño, dic 2026). Sin valor: automático (con un solo botón va directo a
+   *  ese botón; con varios, muestra la página). «links»: la página siempre. «directo»: va al botón `directo`. */
+  entrada?: "links" | "directo";
+  /** Id del botón al que va directo el link (con `entrada: "directo"`). */
+  directo?: string;
   /** Abrir la carta en el dominio propio de la tienda (handroll.cl/carta-qr) en vez de quierocomer.com, para que el
    *  comensal sea la misma persona en la carta y en la tienda (src/lib/qr/cartaDominio.ts). */
   cartaEnDominio?: boolean;
@@ -71,6 +76,7 @@ export function normalizar(c: Partial<ConfigLinks> | null | undefined, redesPorD
     ...(c.modo === "LIGHT" || c.modo === "DARK" ? { modo: c.modo } : {}),
     horario: c.horario !== false,
     ...(c.qrImpreso === "links" || c.qrImpreso === "carta" ? { qrImpreso: c.qrImpreso } : {}),
+    ...(c.entrada === "links" ? { entrada: "links" as const } : c.entrada === "directo" && typeof c.directo === "string" && c.directo ? { entrada: "directo" as const, directo: c.directo.slice(0, 60) } : {}),
     ...(c.cartaEnDominio === true ? { cartaEnDominio: true } : {}),
   };
 }
@@ -108,6 +114,16 @@ export function botonesDe(c: ConfigLinks, d: Disponibles): Boton[] {
     out.push({ id: l.id, titulo: l.titulo || x.titulo, sub: l.titulo ? undefined : x.sub, url: x.url, icono: l.tipo, externo: /^https?:/i.test(x.url) });
   }
   return out;
+}
+
+/**
+ * A qué botón salta el link sin mostrar la página (null = se muestra la página). Si el botón elegido ya no está
+ * (se apagó el módulo o el link), vuelve a lo automático. `auto` = false deja fuera el salto automático (cuentas demo).
+ */
+export function saltoDe(c: ConfigLinks, bs: Boton[], auto = true): Boton | null {
+  if (c.entrada === "links") return null;
+  if (c.entrada === "directo") { const b = bs.find((x) => x.id === c.directo); if (b) return b; }
+  return auto && bs.length === 1 ? bs[0] : null;
 }
 
 export const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];

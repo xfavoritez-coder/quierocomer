@@ -9,7 +9,7 @@ import OwnerPanelBar from '@/components/qr/carta/OwnerPanelBar'
 import MenuPausedPage from '@/components/qr/MenuPausedPage'
 import PaginaLinksVista from '@/components/paginaLinks/PaginaLinksVista'
 import { claveLinks, disponiblesDe, horasDe, leerConfigLinks, redesParaMostrar } from '@/lib/paginaLinks/server'
-import { botonesDe } from '@/lib/paginaLinks/tipos'
+import { botonesDe, saltoDe } from '@/lib/paginaLinks/tipos'
 const BASE = 'https://quierocomer.com'
 
 export const revalidate = 3600
@@ -512,10 +512,11 @@ export default async function CommuneOrNotFoundPage({ params }: Props) {
     }
     // Dueño (dic 2026): si la página de links tiene un solo botón, se va directo a ese link (no tiene sentido
     // mostrar una página con un único botón). No aplica si el menú está en pausa ni a las cuentas demo.
-    if (!isPaused && !rest.isDemo) {
+    // Desde dic 2026 el dueño también elige: mostrar siempre la página, o ir directo a un botón (saltoDe).
+    if (!isPaused) {
       const [cfgUno, dispUno] = await Promise.all([leerConfigLinks(rest as any), disponiblesDe(rest as any)])
-      const unicos = botonesDe(cfgUno, dispUno)
-      if (unicos.length === 1) redirect(unicos[0].url)
+      const salto = saltoDe(cfgUno, botonesDe(cfgUno, dispUno), !rest.isDemo)
+      if (salto) redirect(salto.url)
     }
     const leadData = await prisma.lead.findFirst({
       where: { generatedSlug: restaurantSlug },
