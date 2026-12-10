@@ -183,7 +183,7 @@ export default function SuscripcionTodas({ ids, titulo }: { ids: string[]; titul
       </>)}
       {editar && filas && (() => { const f = filas.find((x) => x.id === editar); return f ? <EditarSucursal f={f} cambio={cambios[f.id]} onClose={() => setEditar(null)}
         onGuardado={() => { const n = { ...cambios }; delete n[f.id]; setCambios(n); setEditar(null); flash("Cambios guardados. Se aplican desde su próximo cobro"); cargar(); }}
-        onListo={(c) => { const n = { ...cambios }; if (c) n[f.id] = c; else delete n[f.id]; setCambios(n); if (c) setSel({ ...sel, [f.id]: true }); setEditar(null); if (c) flash("Agregado al carrito"); }} /> : null; })()}
+        onListo={(c) => { const n = { ...cambios }; if (c) n[f.id] = c; else delete n[f.id]; setCambios(n); if (c) setSel({ ...sel, [f.id]: true }); setEditar(null); if (c) flash(cambios[f.id] || !c.itemIds.some((x) => !f.itemIds.includes(x)) ? "Carrito actualizado" : "Agregado al carrito"); }} /> : null; })()}
 
       {confirmar && <Capa onFuera={() => { if (!pagando) setConfirmar(false); }}>
         {/* Opción C (dueño, dic 2026): logos arriba, el total en una tarjeta ámbar y cada sucursal con su estado. */}
@@ -298,6 +298,8 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
   }, [onClose, guardando]);
 
   const iguales = sel.length === f.itemIds.length && sel.every((x) => f.itemIds.includes(x));
+  // ¿Suma algo nuevo al plan actual? Si solo quita, el botón dice «Actualizar carrito».
+  const agrega = sel.some((x) => !f.itemIds.includes(x));
   // Precio con IVA según el servidor (respeta descuentos y precios especiales de la sucursal).
   const selKey = [...sel].sort().join(",");
   const mensual = iguales ? f.mensual : cotizado?.key === selKey ? cotizado.valor : null;
@@ -401,7 +403,7 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
           <span className="se-tot">{iguales ? <><small>Sin cambios</small><b>{fmt(neto(f.mensual))}<span> /mes + IVA</span></b></> : <><small>Nuevo mensual{f.mensual > 0 ? <> · antes <s>{fmt(neto(f.mensual))}</s></> : null}</small>{mensual == null && errCot === selKey ? <b className="se-noc">No pudimos calcular el precio. Cierra e intenta de nuevo.</b> : <b>{mensual == null ? "…" : fmt(neto(mensual))}<span> /mes + IVA</span></b>}</>}</span>
           {msg && <span className="se-err">{msg}</span>}
           {puedeGuardar && <Btn disabled={guardando} onClick={guardarSinPagar}>{guardando ? "Guardando…" : "Guardar sin pagar"}</Btn>}
-          <Btn kind="pri" disabled={guardando || (!iguales && mensual == null)} onClick={listo}>{iguales ? (cambio ? "Quitar del carrito" : "Listo") : cambio ? "Actualizar carrito" : "Agregar al carrito"}</Btn>
+          <Btn kind="pri" disabled={guardando || (!iguales && mensual == null)} onClick={listo}>{iguales ? (cambio ? "Quitar del carrito" : "Listo") : (cambio || !agrega) ? "Actualizar carrito" : "Agregar al carrito"}</Btn>
         </div>
       </div>
     </Capa>
@@ -558,7 +560,7 @@ function Estilos() {
     @media(max-width:560px){.st-tr-h{flex-wrap:wrap;align-items:flex-start}.st-tr-t{flex:1 1 calc(100% - 50px)}.st-tr-st{margin-left:50px}.st-tr-l{gap:6px}.st-tr-b b{font-size:15px}.st-tr-c.on .st-tr-b b{font-size:16px}.st-tr-b small{font-size:9px}.st-tr-c>span{font-size:11px}}
     .st-tt{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:12px;font-size:17px;font-weight:700}.st-tt b{font-size:22px;font-variant-numeric:tabular-nums}
     .st-full{width:100%;justify-content:center;margin-top:8px}
-    @media(max-width:900px){.st-cart{bottom:-28px;margin:14px 0 -28px}}
+    @media(max-width:900px){.st-cart{bottom:calc(10px + env(safe-area-inset-bottom,0px));margin:14px 0 0}}
     @media(max-width:640px){.st-hero{flex-direction:column;align-items:stretch;padding:18px}.st-hr{align-items:stretch;text-align:left}.st-hr>b{font-size:26px}
       .st-row{grid-template-columns:auto auto minmax(0,1fr) auto;padding:13px 14px;gap:4px 10px}.st-row .st-lg{width:30px;height:30px}.st-ft{grid-column:3/-1}
       .q.st-ov{align-items:end;padding:0}.st-sh{border-radius:20px 20px 0 0}
