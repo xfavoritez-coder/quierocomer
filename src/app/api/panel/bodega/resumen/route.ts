@@ -138,10 +138,12 @@ export async function GET(req: NextRequest) {
     const orden = { dn: 0, warn: 1, mute: 2 };
     alertas.sort((a, b) => orden[a.tono] - orden[b.tono]);
 
+    // Valor de lo que hay en bodega (neto, al costo de compra con rendimiento). Para «Todas» en el Resumen.
+    const valorBodega = [...ctx.insumoInfo.values()].filter((i) => !i.esPrep && i.stockActual > 0).reduce((t, i) => t + i.stockActual * i.costo, 0);
     return NextResponse.json({
-      periodo, local, locales: ctx.locales.map((l) => ({ id: l.id, nombre: l.name })),
+      bodegaId, periodo, local, locales: ctx.locales.map((l) => ({ id: l.id, nombre: l.name })),
       descuentoAuto: descuento.activo, conStock, ultimoConteo: conteo?.fecha ?? null,
-      kpis: { consumo: Math.round(consumo), consumoAntes: Math.round(consumoAntes), ventas: Math.round(montoTot), ventasConReceta: Math.round(montoCon), cobertura, foodCost, metaFoodCost: (100 - META_MARGEN) / 100, pedidos: act.pedidos },
+      kpis: { valorBodega: Math.round(valorBodega), consumo: Math.round(consumo), consumoAntes: Math.round(consumoAntes), ventas: Math.round(montoTot), ventasConReceta: Math.round(montoCon), cobertura, foodCost, metaFoodCost: (100 - META_MARGEN) / 100, pedidos: act.pedidos },
       insumos, sinReceta, alertas,
       sinCompras: [...new Set([...act.porInsumo.keys(), ...ult14.porInsumo.keys()])].filter((id) => !conLote.has(id) && !ctx.insumoInfo.get(id)?.esPrep).length,
     });

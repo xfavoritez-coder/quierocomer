@@ -1,8 +1,10 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Warehouse } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
+import ResumenTodas from "@/components/v2/inventario/ResumenTodas";
 
 import CargaQC from "@/components/v2/CargaQC";
 const F = "var(--font-display)";
@@ -22,6 +24,20 @@ export default function BodegaLayout({ children }: { children: React.ReactNode }
   // sucursal es la bodega (sin salir de la vista de todas). Solo las sucursales con Inventario activo.
   const conBodega = vista.tipo === "una" || !session ? [] : session.restaurants.filter((r) => vista.ids.includes(r.id) && (r as any).bodegaEnabled);
   const enVista = vista.tipo !== "una";
+  // Resumen con «Todas» (dueño, dic 2026): por defecto muestra todas las bodegas juntas; ?ver=sucursal = una sola.
+  const pathname = usePathname();
+  const esResumen = /\/bodega\/resumen$/.test(pathname || "");
+  const [verUna, setVerUna] = useState(false);
+  useEffect(() => {
+    const r = () => { try { setVerUna(new URLSearchParams(window.location.search).get("ver") === "sucursal"); } catch {} };
+    r(); window.addEventListener("popstate", r); return () => window.removeEventListener("popstate", r);
+  }, [pathname]);
+  const marcarVer = (una: boolean) => {
+    const url = new URL(window.location.href);
+    if (una) url.searchParams.set("ver", "sucursal"); else url.searchParams.delete("ver");
+    window.history.replaceState(null, "", url.pathname + url.search);
+    setVerUna(una);
+  };
   useEffect(() => {
     if (!session || !enVista || !conBodega.length) return;
     if (!conBodega.some((r) => r.id === session.selectedRestaurantId)) session.setSelectedRestaurant(conBodega[0].id);
@@ -59,14 +75,17 @@ export default function BodegaLayout({ children }: { children: React.ReactNode }
   }
 
   if (enVista && conBodega.length > 1) {
+    const todasOn = esResumen && !verUna;
+    const elegir = (id: string) => { if (esResumen) marcarVer(true); if (id !== session.selectedRestaurantId) session.setSelectedRestaurant(id); };
     return (
       <>
         <div className="bod-suc" role="group" aria-label="Sucursal del inventario">
           <span>Inventario de</span>
-          <div>{conBodega.map((r) => {
-            const on = r.id === session.selectedRestaurantId;
+          <div>{esResumen && <button type="button" aria-pressed={todasOn} className={todasOn ? "on" : ""} onClick={() => marcarVer(false)}><b>Todas</b><small>{conBodega.length} sucursales</small></button>}
+            {conBodega.map((r) => {
+            const on = !todasOn && r.id === session.selectedRestaurantId;
             const comuna = (r as any).commune as string | null | undefined;
-            return <button type="button" key={r.id} aria-pressed={on} className={on ? "on" : ""} onClick={() => !on && session.setSelectedRestaurant(r.id)}><b>{r.name}</b>{comuna && <small>{comuna}</small>}</button>;
+            return <button type="button" key={r.id} aria-pressed={on} className={on ? "on" : ""} onClick={() => !on && elegir(r.id)}><b>{r.name}</b>{comuna && <small>{comuna}</small>}</button>;
           })}</div>
           <style>{`.bod-suc{display:flex;align-items:center;gap:10px;margin:0 0 16px;font-family:Inter,system-ui,sans-serif}
 .bod-suc>span{flex:none;font-size:12.5px;font-weight:600;color:#78716C}
@@ -77,7 +96,9 @@ export default function BodegaLayout({ children }: { children: React.ReactNode }
 .bod-suc button.on{border-color:#FEAC01!important;background:#FFFBF0!important;box-shadow:inset 0 0 0 1px #FEAC01}
 @media(max-width:640px){.bod-suc{flex-direction:column;align-items:stretch;gap:6px}}`}</style>
         </div>
-        <div key={session.selectedRestaurantId}>{children}</div>
+        {todasOn
+          ? <ResumenTodas locales={conBodega.map((r) => ({ id: r.id, name: r.name, commune: (r as any).commune ?? null }))} onElegir={elegir} />
+          : <div key={session.selectedRestaurantId}>{children}</div>}
       </>
     );
   }
