@@ -136,6 +136,16 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
   const [verPagos, setVerPagos] = useState(false);
   const [vista, setVista] = useState<"ingresos" | "ventas">("ingresos");
   const pct = billing && billing.totalMonthlyRevenue > 0 && billing.ingresoMes ? Math.min(100, Math.round((billing.ingresoMes.neto / billing.totalMonthlyRevenue) * 100)) : 0;
+  const hoyDia = Number(new Date().toLocaleDateString("en-US", { day: "numeric", timeZone: "America/Santiago" })) || 1;
+  const serieMes = (() => {
+    const porDia = Array(hoyDia).fill(0);
+    for (const x of billing?.ingresoMes?.lista || []) {
+      const d = Number(new Date(x.at).toLocaleDateString("en-US", { day: "numeric", timeZone: "America/Santiago" }));
+      if (d >= 1 && d <= hoyDia) porDia[d - 1] += x.neto;
+    }
+    let acc = 0;
+    return [0, ...porDia.map((v) => (acc += v))];
+  })();
   const mesNombre = new Date().toLocaleDateString("es-CL", { month: "long", timeZone: "America/Santiago" });
   return (<>
     <style>{`
@@ -167,12 +177,12 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
       .pu-one{margin-bottom:12px;display:flex;flex-direction:column}
       .pu-one.pu-g{padding-bottom:0;overflow:hidden}
       .pu-tb{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
-      .pu-tb button{border:0;border-radius:999px;padding:7px 15px;font-family:${F};font-size:.8rem;font-weight:700;background:var(--adm-select-bg,#F4F5F7);color:var(--adm-text3);cursor:pointer;white-space:nowrap}
-      .pu-tb button.on{background:#FEAC01;color:#fff}
+      .pu-tb button{border:0;border-radius:999px;padding:7px 15px;font-family:${F};font-size:.8rem;font-weight:700;background:rgba(255,255,255,.75);box-shadow:inset 0 0 0 1px var(--adm-card-border);color:var(--adm-text3);cursor:pointer;white-space:nowrap}
+      .pu-tb button.on{background:#FEAC01;color:#fff;box-shadow:0 4px 12px rgba(254,172,1,.35)}
       .pu-de{font-size:.95rem;font-weight:600;letter-spacing:0;color:var(--adm-text3);margin-left:10px}
-      .pu-pr{height:10px;border-radius:9px;background:var(--adm-card-border);overflow:hidden;margin-top:16px}.pu-pr i{display:block;height:100%;background:#22A06B;border-radius:9px}
+      .pu-pr{height:10px;border-radius:9px;background:rgba(0,0,0,.06);overflow:hidden;margin-top:16px}.pu-pr i{display:block;height:100%;background:linear-gradient(90deg,#FEAC01,#F59E0B);border-radius:9px;box-shadow:0 0 10px rgba(254,172,1,.45)}
       .pu-mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
-      .pu-mini>div{background:var(--adm-select-bg,#FAFAFB);border-radius:12px;padding:10px 12px;font-family:${F}}
+      .pu-mini>div{background:rgba(255,255,255,.72);border:1px solid var(--adm-card-border);border-radius:14px;padding:11px 13px;font-family:${F};backdrop-filter:blur(6px)}
       .pu-mini small{display:flex;align-items:center;font-size:.72rem;color:var(--adm-text3)}.pu-mini small i{width:7px;height:7px;border-radius:50%;margin-right:6px;flex:none}
       .pu-mini b{display:block;font-size:1.15rem;color:var(--adm-text);margin-top:2px;font-variant-numeric:tabular-nums}
       @media(max-width:700px){.pu-tl{display:none}.pu-tb{flex-wrap:nowrap}.pu-mini{grid-template-columns:1fr 1fr}.pu-de{display:block;margin:6px 0 0;font-size:.85rem}}
@@ -184,7 +194,7 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
       @media(max-width:700px){.pu{grid-template-columns:1fr}.pu-kp{grid-template-columns:1fr 1fr;gap:10px}.pu-n{font-size:2.1rem}}
     `}</style>
     {/* Una sola tarjeta con pestañas (opción B del dueño, dic 2026): lo que cobra QuieroComer y lo que venden los locales. */}
-    <div className={`pu-c pu-one${vista === "ventas" ? " pu-g" : ""}`}>
+    <div className="pu-c pu-one pu-g">
       <div className="pu-tb" role="tablist">
         <button type="button" role="tab" aria-selected={vista === "ingresos"} className={vista === "ingresos" ? "on" : ""} onClick={() => setVista("ingresos")}>Ingresos<span className="pu-tl"> QuieroComer</span></button>
         <button type="button" role="tab" aria-selected={vista === "ventas"} className={vista === "ventas" ? "on" : ""} onClick={() => setVista("ventas")}>Ventas<span className="pu-tl"> de los locales</span></button>
@@ -221,6 +231,8 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
             ))}</div>}
           </>}
         </>}
+        {/* Línea del mes: lo cobrado acumulado día a día (pagos exitosos de ingresoMes). */}
+        {billing?.ingresoMes && billing.ingresoMes.neto > 0 ? <Curva serie={serieMes} hasta={serieMes.length} /> : <div style={{ height: 18 }} />}
       </> : <>
         <span className="pu-k">Vendido a través de QuieroComer {QUE[period] || ""}</span>
         <div className="pu-n">{resumen ? fmtMoney(resumen.total) : sk}</div>
@@ -244,6 +256,118 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
       <div className="pu-c"><span className="pu-k">🎂 Cumpleaños</span><div className="pu-n">{data ? data.birthdaysSaved.toLocaleString("es-CL") : sk}</div><small>guardados en el período</small></div>
     </div>
   </>);
+}
+
+type Opinion = { id: string; nombre: string | null; nota: number | null; comentario: string | null; local: string; at: string };
+const iniciales = (n: string) => n.replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "·";
+function hace(iso: string) {
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 60) return m <= 1 ? "recién" : `hace ${m} min`;
+  const h = Math.round(m / 60); if (h < 24) return `hace ${h} h`;
+  const d = Math.round(h / 24); if (d < 7) return d === 1 ? "ayer" : `hace ${d} días`;
+  return new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short", timeZone: "America/Santiago" }).replace(".", "");
+}
+function Estrellas({ n }: { n: number | null }) {
+  if (n == null) return null;
+  const r = Math.round(n);
+  return <span className="rk-st" aria-label={`${n} de 5`}>{"★★★★★".slice(0, r)}<i>{"★★★★★".slice(r)}</i><b>{String(n).replace(".", ",")}</b></span>;
+}
+
+/** Rankings por local (opción A del dueño, dic 2026): una tarjeta con pestañas, sin números ni medallas. */
+function Rankings({ data, ecom, ventaLocal, period, rid }: { data: DashData; ecom: EcomData | null; ventaLocal: VentaLocal[] | null; period: string; rid: string }) {
+  type Tab = "venta" | "tienda" | "qr" | "encuestas" | "resenas" | "cumple";
+  const [tab, setTab] = useState<Tab>("venta");
+  const [todos, setTodos] = useState(false);
+  const [op, setOp] = useState<{ encuestas: Opinion[]; resenas: Opinion[] } | null>(null);
+  useEffect(() => { setOp(null); }, [rid]);
+  useEffect(() => {
+    if ((tab !== "encuestas" && tab !== "resenas") || op) return;
+    fetch(`/api/admin/opiniones${rid ? `?restaurantId=${rid}` : ""}`).then((r) => r.json()).then((d) => setOp({ encuestas: d.encuestas || [], resenas: d.resenas || [] })).catch(() => setOp({ encuestas: [], resenas: [] }));
+  }, [tab, op, rid]);
+  useEffect(() => { setTodos(false); }, [tab]);
+  const q = QUE[period] || "";
+  const tabs: [Tab, string][] = [["venta", "Venta total"], ["tienda", "Pedidos tienda"], ["qr", "Visitas carta QR"], ["encuestas", "Encuestas"], ["resenas", "Reseñas carta"], ["cumple", "Cumpleaños"]];
+  type Fila = { k: string; n: string; v: number; main: string; sub?: string };
+  let filas: Fila[] | null = null, kick = "", total = "", vacio = "";
+  if (tab === "venta") {
+    filas = ventaLocal ? ventaLocal.map((r) => ({ k: r.id, n: r.name, v: r.revenue, main: fmtMoney(r.revenue), sub: `${r.orders.toLocaleString("es-CL")} ${r.orders === 1 ? "venta" : "ventas"}` })) : null;
+    const t = (ventaLocal || []).reduce((a, r) => a + r.revenue, 0), c = (ventaLocal || []).reduce((a, r) => a + r.orders, 0);
+    kick = `Venta total ${q} · ${(ventaLocal || []).length} locales`; total = ventaLocal ? `${fmtMoney(t)}` : ""; vacio = "Sin ventas en el período."; if (ventaLocal) kick += ` · ${c.toLocaleString("es-CL")} ventas`;
+  } else if (tab === "tienda") {
+    const b = ecom?.byRestaurant || [];
+    filas = ecom ? b.map((r) => ({ k: r.id, n: r.name, v: r.orders, main: `${r.orders.toLocaleString("es-CL")} ${r.orders === 1 ? "pedido" : "pedidos"}`, sub: fmtMoney(r.revenue) })) : null;
+    kick = `Pedidos de la tienda online ${q}`; total = ecom ? `${b.reduce((a, r) => a + r.orders, 0).toLocaleString("es-CL")} pedidos · ${fmtMoney(b.reduce((a, r) => a + r.revenue, 0))}` : ""; vacio = "Sin pedidos de la tienda en el período.";
+  } else if (tab === "qr") {
+    filas = data.restaurantRanking.map((r, i) => ({ k: r.name + i, n: r.name, v: r.uniqueGuests, main: r.uniqueGuests.toLocaleString("es-CL"), sub: "visitas" }));
+    kick = `Personas que abrieron la carta QR ${q}`; total = data.restaurantRanking.reduce((a, r) => a + r.uniqueGuests, 0).toLocaleString("es-CL"); vacio = "Sin visitas en el período.";
+  } else if (tab === "cumple") {
+    const b = data.birthdaysByRestaurant || [];
+    filas = b.map((r, i) => ({ k: r.name + i, n: r.name, v: r.count, main: r.count.toLocaleString("es-CL"), sub: r.count === 1 ? "cumpleaños" : "cumpleaños" }));
+    kick = `Cumpleaños guardados ${q}`; total = b.reduce((a, r) => a + r.count, 0).toLocaleString("es-CL"); vacio = "Sin cumpleaños guardados en el período.";
+  }
+  const max = Math.max(1, ...(filas || []).map((f) => f.v));
+  const lista = tab === "encuestas" ? op?.encuestas : tab === "resenas" ? op?.resenas : null;
+  const LIM = 8;
+  return (
+    <div className="pu-c pu-g rk">
+      <style>{`
+        .rk{margin-bottom:20px;padding-bottom:14px}
+        .rk .pu-tb{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -22px 16px;padding:0 22px}.rk .pu-tb::-webkit-scrollbar{display:none}
+        .rk .pu-tb button{flex:none}
+        .rk-tot{font-family:${F};font-size:1.9rem;font-weight:800;letter-spacing:-.03em;color:var(--adm-text);margin:8px 0 14px;font-variant-numeric:tabular-nums}
+        .rk-l{display:flex;flex-direction:column;gap:2px}
+        .rk-r{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:12px;font-family:${F}}
+        .rk-r.top{background:rgba(254,172,1,.12)}
+        .rk-av{width:34px;height:34px;border-radius:10px;background:#FFF4D6;color:#A86E00;display:grid;place-items:center;font-weight:800;font-size:.75rem;flex:none;box-shadow:inset 0 0 0 1px #F7DD9A}
+        .rk-n{flex:1;min-width:0}.rk-n b{display:block;font-size:.88rem;font-weight:600;color:var(--adm-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .rk-bar{height:5px;border-radius:9px;background:rgba(0,0,0,.06);margin-top:6px;overflow:hidden}.rk-bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#FEAC01,#F59E0B)}
+        .rk-v{text-align:right;flex:none}.rk-v b{display:block;font-size:.92rem;color:var(--adm-text);font-variant-numeric:tabular-nums}.rk-v small{font-size:.72rem;color:var(--adm-text3)}
+        .rk-mas{border:0;background:none;font-family:${F};font-size:.8rem;font-weight:700;color:#C98500;cursor:pointer;padding:8px 10px 0}
+        .rk-e{font-family:${F};font-size:.82rem;color:var(--adm-text3);padding:18px 10px}
+        .rk-o{display:flex;gap:12px;padding:12px 10px;border-radius:12px;font-family:${F}}.rk-o+.rk-o{border-top:1px solid var(--adm-card-border)}
+        .rk-ob{flex:1;min-width:0}.rk-oh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+        .rk-oh b{font-size:.88rem;color:var(--adm-text)}.rk-oh small{font-size:.72rem;color:var(--adm-text3);white-space:nowrap}
+        .rk-ol{font-size:.74rem;color:var(--adm-text3);margin-top:1px}
+        .rk-oc{margin-top:6px;font-size:.84rem;color:var(--adm-text2);line-height:1.45;background:rgba(255,255,255,.7);border:1px solid var(--adm-card-border);border-radius:10px;padding:8px 11px}
+        .rk-st{color:#FEAC01;font-size:.85rem;letter-spacing:1px;white-space:nowrap}.rk-st i{font-style:normal;color:rgba(0,0,0,.12)}.rk-st b{color:var(--adm-text);font-size:.8rem;margin-left:6px;letter-spacing:0}
+        .rk-st.mal{color:#E5484D}
+      `}</style>
+      <div className="pu-tb" role="tablist">
+        {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
+      </div>
+      {tab !== "encuestas" && tab !== "resenas" && <>
+        <span className="pu-k">{kick}</span>
+        <div className="rk-tot">{total || <span className="pu-sk" />}</div>
+        {filas === null ? <p className="rk-e">Calculando…</p> : filas.length === 0 ? <p className="rk-e">{vacio}</p> : <div className="rk-l">
+          {(todos ? filas : filas.slice(0, LIM)).map((f, i) => (
+            <div key={f.k} className={`rk-r${i === 0 ? " top" : ""}`}>
+              <span className="rk-av">{iniciales(f.n)}</span>
+              <div className="rk-n"><b title={f.n}>{f.n}</b><div className="rk-bar"><i style={{ width: `${Math.max(2, (f.v / max) * 100)}%`, opacity: i === 0 ? 1 : 0.75 }} /></div></div>
+              <div className="rk-v"><b>{f.main}</b>{f.sub && <small>{f.sub}</small>}</div>
+            </div>
+          ))}
+          {filas.length > LIM && <button type="button" className="rk-mas" onClick={() => setTodos(!todos)}>{todos ? "Ver menos ▴" : `Ver los ${filas.length} ▾`}</button>}
+        </div>}
+      </>}
+      {(tab === "encuestas" || tab === "resenas") && <>
+        <span className="pu-k">{tab === "encuestas" ? "Últimas encuestas de la tienda online" : "Últimas reseñas privadas de la carta"}</span>
+        {lista && lista.length > 0 && (() => { const ns = lista.map((o) => o.nota).filter((n): n is number => n != null); const p = ns.length ? Math.round((ns.reduce((a, b) => a + b, 0) / ns.length) * 10) / 10 : null; return <div className="rk-tot">{p != null ? <>{String(p).replace(".", ",")} <span style={{ fontSize: "1rem", color: "#FEAC01" }}>★</span> <span style={{ fontSize: ".85rem", fontWeight: 600, color: "var(--adm-text3)", letterSpacing: 0 }}>promedio de las últimas {lista.length}</span></> : "—"}</div>; })()}
+        {!lista ? <p className="rk-e">Cargando…</p> : lista.length === 0 ? <p className="rk-e">{tab === "encuestas" ? "Todavía no hay encuestas respondidas." : "Todavía no hay reseñas."}</p> : <div className="rk-l" style={{ gap: 0 }}>
+          {(todos ? lista : lista.slice(0, LIM)).map((o) => (
+            <div key={o.id} className="rk-o">
+              <span className="rk-av">{iniciales(o.nombre || o.local)}</span>
+              <div className="rk-ob">
+                <div className="rk-oh"><b>{o.nombre || "Cliente"}</b><Estrellas n={o.nota} /></div>
+                <div className="rk-ol">{o.local} · {hace(o.at)}</div>
+                {o.comentario && <div className="rk-oc">«{o.comentario}»</div>}
+              </div>
+            </div>
+          ))}
+          {lista.length > LIM && <button type="button" className="rk-mas" onClick={() => setTodos(!todos)}>{todos ? "Ver menos ▴" : `Ver las ${lista.length} ▾`}</button>}
+        </div>}
+      </>}
+    </div>
+  );
 }
 
 function BarList({ items }: { items: { label: string; value: number; sub?: string; value2?: string }[] }) {
@@ -370,7 +494,7 @@ function BillingSection({ data }: { data: BillingData }) {
       <div className="fx-top">
         <div className="fx-t"><span className="fx-ic">💳</span><div><h3>Facturación</h3><small>Lo que paga cada local al mes, IVA incluido</small></div></div>
         <div className="fx-kp">
-          <div className="fx-k big"><span>Ingresos del mes</span><b>{fmtMoney(totalMes)}</b></div>
+          <div className="fx-k big"><span>Ingresos esperados del mes</span><b>{fmtMoney(totalMes)}</b></div>
           <div className="fx-k"><span>Pagando</span><b>{activos.length}</b></div>
           <div className="fx-k"><span>Promedio</span><b>{fmtMoney(promedio)}</b></div>
           <div className={`fx-k${porVencer ? " warn" : ""}`}><span>Vencen en 5 días</span><b>{porVencer}</b></div>
@@ -623,7 +747,8 @@ export default function AdminDashboard() {
         <StatCard icon="🎂" label="Cumpleaños" value={data.birthdaysSaved} accent="#f472b6" />
       </div>}
 
-      {/* ── Rankings grid ── */}
+      {/* ── Rankings: una tarjeta con pestañas (super) / grilla de siempre (dueño) ── */}
+      {isSuper ? <Rankings data={data} ecom={ecom} ventaLocal={ventaLocal} period={period} rid={filterRestaurant} /> : <>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginBottom: 20 }}>
         {data.restaurantRanking.length > 1 && (
           <div style={card}>
@@ -664,6 +789,8 @@ export default function AdminDashboard() {
           </div>
         )}
       </div>
+
+      </>}
 
       {/* ── Billing ── */}
       {isSuper && billing && <BillingSection data={billing} />}
