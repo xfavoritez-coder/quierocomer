@@ -7,6 +7,7 @@ import { calculateMonthlyTotal } from "@/lib/billing/subscription-helpers";
 import { getPricing } from "@/lib/pricing";
 import { calcular, cobrosAlContratar, idConfig } from "@/lib/precios/catalogo";
 import { getPromo, marcarPromoAplicada } from "@/lib/billing/promo";
+import { bonosDe } from "@/lib/billing/bonos";
 import { pctMultisucursal } from "@/lib/billing/multisucursal";
 import { ACCION_PENDIENTE, IVA, aplicarItems, descuentoEsNuestro, guardarCombo, itemsDe, limpiarSeleccion } from "@/lib/billing/planNuevo";
 
@@ -57,10 +58,11 @@ export async function POST(req: NextRequest) {
   }
 
   const sel = limpiarSeleccion(body.seleccion);
-  const [config, actuales, promo] = await Promise.all([
+  const [config, actuales, promo, bonos] = await Promise.all([
     getPricing(),
     prisma.billingSubscription.findMany({ where: { restaurantId, status: { in: ["ACTIVE", "TRIALING"] } }, select: { itemId: true } }),
     getPromo(restaurantId),
+    bonosDe(restaurantId), // planes o módulos bonificados por QuieroComer (vigentes): van en $0
   ]);
   const activos = new Set(actuales.map((s) => s.itemId));
   // Un módulo marcado «Próximamente» por el superadmin no se puede contratar (salvo que ya lo tenga).
@@ -68,7 +70,8 @@ export async function POST(req: NextRequest) {
   sel.modulos = sel.modulos.filter((m) => !pronto.has(idConfig(m)) || activos.has(idConfig(m)));
 
   // Con el descuento especial del local (si tiene): va dentro de cuenta.mes y se guarda junto al combo.
-  const cuenta = calcular(sel, promo);
+  // Lo bonificado por QuieroComer se resta en cuenta.mes (mismo cálculo que calculateMonthlyTotal y la vitrina).
+  const cuenta = calcular(sel, promo, bonos.map((b) => b.itemId));
   const promoMonto = cuenta.promo?.monto || 0;
   const items = itemsDe(sel, cuenta);
   if (!items.length) return NextResponse.json({ error: "Elige al menos un plan o un módulo" }, { status: 400 });
@@ -78,7 +81,7 @@ export async function POST(req: NextRequest) {
   const fin = r.currentPeriodEnd ? new Date(r.currentPeriodEnd) : null;
   const vigente = !!fin && fin > now && ["ACTIVE", "TRIALING", "CANCELED"].includes(r.subscriptionStatus);
   // Cobros de una vez por módulos nuevos: anuales (dominio; gratis pagando el año) y pagos únicos (implementación).
-  const unicos = cobrosAlContratar(sel, cuenta.incluidos, (id) => activos.has(idConfig(id)));
+  const unicos = cobrosAlContratar(sel, cuenta.incluidos, (id) => activos.has(idConfig(id)), cuenta.bonificados);
   const dominioCobro = unicos.total;
   const nuevoNet = cuenta.mes;
 

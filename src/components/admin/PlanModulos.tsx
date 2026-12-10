@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 type Item = { id: string; name: string; price: number; categoryId?: string | null; cobro?: string; unico?: number };
-type Sub = { itemId: string; itemType: string; categoryId: string | null; status: string };
+type Sub = { itemId: string; itemType: string; categoryId: string | null; status: string; name?: string; price?: number; bonificado?: boolean; bonoHasta?: string | null };
 type Flags = { plan: string; posEnabled: boolean; ecommerceEnabled: boolean; appEnabled: boolean; orderingNavHidden: boolean; isDemo: boolean; billingExempt: boolean; billingCustomPrice: number | null };
 
 const CARTA_INTELIGENTE = "f1c00df6-bd21-4938-8a59-1df30d67206c";
@@ -123,7 +123,65 @@ export default function PlanModulos({ restaurantId, onCambio }: { restaurantId: 
           </button>;
         })}</div>
       </Grupo>
+      {!fl.billingExempt && <Bonos restaurantId={restaurantId} subs={subs} especial={fl.billingCustomPrice != null} onCambio={cargar} />}
       <Estilos />
+    </div>
+  );
+}
+
+const fechaBono = (iso: string) => new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Santiago" });
+const hoyMas = (dias: number) => new Date(Date.now() + dias * 864e5).toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
+
+/** Bonificar un plan o uno o varios módulos (no todo el local): van en $0 en su cobro, para siempre o hasta una fecha.
+ *  Se guarda aparte (lib/billing/bonos.ts), así no se pierde cuando el local cambia su plan. */
+function Bonos({ restaurantId, subs, especial, onCambio }: { restaurantId: string; subs: Sub[]; especial: boolean; onCambio: () => Promise<void> | void }) {
+  const [abierto, setAbierto] = useState<string | null>(null);
+  const [modo, setModo] = useState<"siempre" | "hasta">("siempre");
+  const [hasta, setHasta] = useState(hoyMas(30));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  // Solo lo que se cobra (precio > 0) o lo ya bonificado. Los incluidos en el plan ya van en $0.
+  const items = subs.filter((s) => s.bonificado || (s.price ?? 0) > 0);
+  const enviar = async (metodo: "PUT" | "DELETE", itemId: string) => {
+    setBusy(true); setErr(null);
+    try {
+      const r = await fetch(`/api/admin/locales/${restaurantId}/bonos${metodo === "DELETE" ? `?itemId=${encodeURIComponent(itemId)}` : ""}`, {
+        method: metodo, headers: { "Content-Type": "application/json" },
+        ...(metodo === "PUT" ? { body: JSON.stringify({ itemId, hasta: modo === "hasta" ? hasta : null }) } : {}),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "No se pudo guardar");
+      setAbierto(null);
+      await onCambio();
+    } catch (e) { setErr(e instanceof Error ? e.message : "No se pudo guardar"); }
+    setBusy(false);
+  };
+  return (
+    <div className="pm-grp pm-bono">
+      <span><i className={items.some((s) => s.bonificado) ? "on" : ""} />Bonificar por plan o módulo</span>
+      <p className="pm-nota">Lo bonificado le sale $0 en su mensualidad, el pago automático y «Todas las sucursales». El local lo ve como «Bonificado por QuieroComer».{especial ? " Ojo: tiene precio especial, que manda sobre esto." : ""}</p>
+      {!items.length ? <p className="pm-nota">No tiene nada con cobro activo para bonificar.</p> : <div className="pm-bl">
+        {items.map((s) => (
+          <div key={s.itemId} className={`pm-bi${s.bonificado ? " on" : ""}`}>
+            <div className="pm-bt">
+              <span><b>{s.name || s.itemId}</b><small>{s.bonificado ? <>Bonificado · {s.bonoHasta ? `hasta el ${fechaBono(s.bonoHasta)}` : "para siempre"}</> : `${clp(s.price || 0)}/mes`}</small></span>
+              {s.bonificado
+                ? <span className="pm-bb"><button type="button" className="pm-btn" disabled={busy} onClick={() => { setAbierto(abierto === s.itemId ? null : s.itemId); setModo(s.bonoHasta ? "hasta" : "siempre"); if (s.bonoHasta) setHasta(new Date(new Date(s.bonoHasta).getTime() - 864e5).toLocaleDateString("en-CA", { timeZone: "America/Santiago" })); }}>Cambiar</button><button type="button" className="pm-btn" disabled={busy} onClick={() => enviar("DELETE", s.itemId)}>Quitar</button></span>
+                : <button type="button" className="pm-btn pm-pri" disabled={busy} onClick={() => { setAbierto(abierto === s.itemId ? null : s.itemId); setModo("siempre"); setHasta(hoyMas(30)); }}>Bonificar</button>}
+            </div>
+            {abierto === s.itemId && <div className="pm-bf">
+              <div className="pm-seg">
+                <button type="button" className={modo === "siempre" ? "on" : ""} onClick={() => setModo("siempre")}>Para siempre</button>
+                <button type="button" className={modo === "hasta" ? "on" : ""} onClick={() => setModo("hasta")}>Hasta una fecha</button>
+              </div>
+              {modo === "hasta" && <label className="pm-fe">Último día bonificado<input type="date" value={hasta} min={hoyMas(1)} onChange={(e) => setHasta(e.target.value)} /></label>}
+              <p className="pm-nota">{modo === "hasta" ? "Después de esa fecha se le vuelve a cobrar solo, desde su siguiente cobro." : "No se le cobra hasta que lo quites."}</p>
+              <span className="pm-bb"><button type="button" className="pm-btn" disabled={busy} onClick={() => setAbierto(null)}>Cancelar</button><button type="button" className="pm-btn pm-pri" disabled={busy || (modo === "hasta" && !hasta)} onClick={() => enviar("PUT", s.itemId)}>{busy ? "Guardando…" : "Guardar"}</button></span>
+            </div>}
+          </div>
+        ))}
+      </div>}
+      {err && <p className="pm-err">{err}</p>}
     </div>
   );
 }
@@ -158,6 +216,20 @@ function Estilos() {
 .pm-tg{flex:none;width:34px;height:20px;border-radius:99px;background:#D6D3D1;position:relative;transition:background .15s}
 .pm-tg i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}
 .pm-mod.on .pm-tg{background:#22A06B}.pm-mod.on .pm-tg i{left:16px}
+.pm-bono{border-top:1px solid #F0EEEC;padding-top:14px}
+.pm-bl{display:flex;flex-direction:column;gap:8px}
+.pm-bi{border:1px solid #E7E5E4;border-radius:11px;padding:10px 12px;background:#fff}
+.pm-bi.on{border-color:#FCD98A;background:#FFFBF0}
+.pm-bt{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pm-bt>span:first-child{display:flex;flex-direction:column;min-width:0}
+.pm-bt b{font-size:13.5px;font-weight:600;color:#44403C}.pm-bt small{font-size:12px;color:#A8A29E}.pm-bi.on .pm-bt small{color:#A86E00;font-weight:600}
+.pm-bb{display:flex;gap:6px;flex:none}.pm-bb .pm-btn{margin-top:0;white-space:nowrap}
+.pm-pri{background:#FEAC01!important;border-color:#FEAC01!important;color:#fff!important}
+.pm-bf{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.pm-bf .pm-bb{justify-content:flex-end}
+.pm-fe{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#57534E}
+.pm-fe input{border:1px solid #E7E5E4;border-radius:9px;padding:7px 10px;font:inherit;color:#44403C}
+.pm-err{margin:8px 0 0;font-size:13px;color:#B42318}
 @media(max-width:600px){.pm-mods{grid-template-columns:1fr}}
 `}</style>;
 }

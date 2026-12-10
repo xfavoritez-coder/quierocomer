@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Gift, Lock, X, ShoppingCart, Tag } from "lucide-react";
 import { iconoMod } from "./iconos";
-import { aplicarMulti, dctoMulti, TRAMOS_MULTI } from "@/lib/precios/catalogo";
+import { aplicarMulti, aplicarPrecios, dctoMulti, incluidosDePlanes, TRAMOS_MULTI } from "@/lib/precios/catalogo";
 import type { PedidosCiclo } from "./VitrinaPlan";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { guardarVista } from "@/components/v2/vistaSucursal";
@@ -274,7 +274,7 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
 
   useEffect(() => {
     fetch(`/api/billing/subscription-data?restaurantId=${f.id}`).then((r) => r.json()).then((d) => {
-      if (d?.catalog) { catCache = d.catalog; setCat(d.catalog); } else if (!catCache) setErr(true);
+      if (d?.catalog) { try { aplicarPrecios(d.catalog); } catch { /* precios base */ } catCache = d.catalog; setCat(d.catalog); } else if (!catCache) setErr(true);
       const pc = d?.restaurant?.pedidosCiclo ?? null; pedCache[f.id] = pc; setPed(pc);
     }).catch(() => { if (!catCache) setErr(true); });
   }, [f.id]);
@@ -300,8 +300,18 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
   const mods = cat?.addons || [];
   const todos = [...pos, ...tienda, ...mods];
   const nombre = (id: string) => todos.find((x) => x.id === id)?.name || id;
-  const elegirPlan = (grupo: Item[], id: string | null) => setSel((s) => [...s.filter((x) => !grupo.some((g) => g.id === x)), ...(id ? [id] : [])]);
-  const toggle = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  // Como en Mi suscripción de una sucursal: al elegir un plan, los módulos que trae quedan marcados («Incluido»,
+  // en $0) y los que traía el plan anterior se quitan.
+  const elegirPlan = (grupo: Item[], id: string | null) => setSel((s) => {
+    const antes = incluidosDePlanes(s.filter((x) => grupo.some((g) => g.id === x)));
+    const sinPlan = s.filter((x) => !grupo.some((g) => g.id === x));
+    const quedan = incluidosDePlanes(sinPlan); // lo que trae el plan del otro grupo (POS o tienda)
+    const base = sinPlan.filter((x) => !antes.has(x) || quedan.has(x));
+    const nuevo = [...base, ...(id ? [id] : [])];
+    return [...nuevo, ...[...incluidosDePlanes(nuevo)].filter((m) => !nuevo.includes(m))];
+  });
+  const incluidos = incluidosDePlanes(sel);
+  const toggle = (id: string) => { if (incluidos.has(id)) return; setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])); };
 
   const listo = () => {
     if (iguales) return onListo(null);
@@ -313,7 +323,8 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
   const puedeGuardar = !iguales && mensual != null && f.mensual > 0 && mensual <= f.mensual && f.estado === "ACTIVE";
   const guardarSinPagar = async () => {
     setGuardando(true); setMsg(null);
-    const items = sel.map((id) => { const p = cat!.plans.find((x) => x.id === id); return p ? { itemId: id, itemType: "plan", categoryId: p.categoryId === "tienda-online" ? "tienda-online" : "__plans" } : { itemId: id, itemType: "addon", categoryId: null }; });
+    // subscription-pay no deja en $0 los incluidos nuevos: solo se mandan los que ya tenía (bajar de plan).
+    const items = sel.filter((id) => !incluidos.has(id) || f.itemIds.includes(id)).map((id) => { const p = cat!.plans.find((x) => x.id === id); return p ? { itemId: id, itemType: "plan", categoryId: p.categoryId === "tienda-online" ? "tienda-online" : "__plans" } : { itemId: id, itemType: "addon", categoryId: null }; });
     const res = await fetch("/api/billing/subscription-pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: f.id, items }) });
     const d = await res.json().catch(() => ({}));
     if (res.ok && d.action === "pay" && d.url) { window.location.href = d.url; return; }
@@ -349,10 +360,10 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
               })()}
               {tarjetaPlan(tienda, "Sin tienda")}</>}
             {mods.length > 0 && <><h4>Módulos</h4><div className="se-md">
-              {mods.map((m) => { const on = sel.includes(m.id); const soon = m.comingSoon && !f.itemIds.includes(m.id); return (
-                <button type="button" key={m.id} disabled={soon} className={on ? "on" : ""} onClick={() => toggle(m.id)} aria-pressed={on}>
+              {mods.map((m) => { const inc = incluidos.has(m.id); const on = inc || sel.includes(m.id); const soon = !inc && m.comingSoon && !f.itemIds.includes(m.id); return (
+                <button type="button" key={m.id} disabled={soon || inc} className={`${on ? "on" : ""}${inc ? " inc" : ""}`} onClick={() => toggle(m.id)} aria-pressed={on}>
                   <span className="se-ic">{iconoMod(m)}</span>
-                  <span className="se-mn"><b>{m.name}</b><small>{soon ? "Próximamente" : `${fmt(m.price)} /mes + IVA`}</small></span>
+                  <span className="se-mn"><b>{m.name}</b><small>{inc ? <><s>{fmt(m.price)}</s> Incluido en el plan</> : soon ? "Próximamente" : `${fmt(m.price)} /mes + IVA`}</small></span>
                   <span className={`st-ck${on ? " on" : ""}`}>{on && <Check />}</span>
                 </button>); })}
             </div></>}
@@ -454,6 +465,7 @@ function Estilos() {
     .se-pl button span{display:block;margin-top:3px;font-size:13px;font-weight:700}.se-pl button small{font-weight:500;color:var(--ink3);font-size:11.5px}
     .q .se-pl button.on,.q .se-md button.on{border-color:#FEAC01;background:#FFFBF0}
     .q .se-pl button:disabled,.q .se-md button:disabled{opacity:.5;cursor:default}
+    .q .se-md button.inc:disabled{opacity:1}.se-md button.inc small s{color:#A8A29E;margin-right:4px}.se-md button.inc .st-ck{cursor:default}
     .se-md{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
     .q .se-md button{display:flex;align-items:center;gap:10px}
     .se-ic{width:32px;height:32px;border-radius:9px;background:#F5F4F1;color:#78716C;display:grid;place-items:center;flex:none}.se-ic svg{width:16px;height:16px}

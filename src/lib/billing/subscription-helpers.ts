@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getPricing, type PricePlan } from "@/lib/pricing";
+import { bonosDe, montoBono } from "@/lib/billing/bonos";
 
 const IVA_RATE = 0.19;
 
@@ -14,6 +15,10 @@ export interface SubscriptionItem {
   price: number; // net CLP effective (override or catalog)
   priceOverride: number | null;
   catalogPrice: number;
+  /** Bonificado por QuieroComer (superadmin): no se cobra mientras esté vigente. */
+  bonificado?: boolean;
+  /** Hasta cuándo dura la bonificación (null = para siempre). */
+  bonoHasta?: string | null;
 }
 
 export interface BillingTotal {
@@ -22,6 +27,8 @@ export interface BillingTotal {
   discount: number;
   discountType: string | null;
   customPrice: number | null;
+  /** Lo que se descuenta por ítems bonificados (neto, ya restado de totalNet). */
+  bono: number;
   totalNet: number;
   totalGross: number; // net + IVA
 }
@@ -32,12 +39,14 @@ export interface BillingTotal {
  * Get all active/trialing subscriptions for a restaurant, resolved against PricingConfig.
  */
 export async function getRestaurantSubscriptions(restaurantId: string): Promise<SubscriptionItem[]> {
-  const [subs, config] = await Promise.all([
+  const [subs, config, bonos] = await Promise.all([
     prisma.billingSubscription.findMany({
       where: { restaurantId, status: { in: ["ACTIVE", "TRIALING"] } },
     }),
     getPricing(),
+    bonosDe(restaurantId),
   ]);
+  const bonoDe = new Map(bonos.map((b) => [b.itemId, b]));
 
   const allItems = [...config.plans, ...config.addons];
   const itemMap = new Map<string, PricePlan>(allItems.map(p => [p.id, p]));
@@ -56,6 +65,7 @@ export async function getRestaurantSubscriptions(restaurantId: string): Promise<
       price,
       priceOverride: sub.priceOverride,
       catalogPrice,
+      ...(bonoDe.has(sub.itemId) ? { bonificado: true, bonoHasta: bonoDe.get(sub.itemId)!.hasta } : {}),
     };
   });
 }
@@ -77,7 +87,7 @@ export async function calculateMonthlyTotal(restaurantId: string): Promise<Billi
   const items = await getRestaurantSubscriptions(restaurantId);
 
   if (!restaurant || restaurant.billingExempt) {
-    return { items, subtotal: 0, discount: 0, discountType: null, customPrice: null, totalNet: 0, totalGross: 0 };
+    return { items, subtotal: 0, discount: 0, discountType: null, customPrice: null, bono: 0, totalNet: 0, totalGross: 0 };
   }
 
   const subtotal = items.reduce((sum, i) => sum + i.price, 0);
@@ -90,6 +100,7 @@ export async function calculateMonthlyTotal(restaurantId: string): Promise<Billi
       discount: subtotal - totalNet,
       discountType: "custom",
       customPrice: restaurant.billingCustomPrice,
+      bono: 0, // el precio especial manda: no se le resta nada más
       totalNet,
       totalGross: Math.round(totalNet * (1 + IVA_RATE)),
     };
@@ -106,9 +117,12 @@ export async function calculateMonthlyTotal(restaurantId: string): Promise<Billi
     }
   }
 
-  const totalNet = Math.max(0, subtotal - discount);
+  const conDescuento = Math.max(0, subtotal - discount);
+  // Ítems bonificados: se resta su parte proporcional (misma regla que la vitrina, ver lib/billing/bonos.ts).
+  const bono = montoBono(subtotal, conDescuento, items.filter((i) => i.bonificado).reduce((s, i) => s + i.price, 0));
+  const totalNet = conDescuento - bono;
   return {
-    items, subtotal, discount, discountType, customPrice: null,
+    items, subtotal, discount, discountType, customPrice: null, bono,
     totalNet,
     totalGross: Math.round(totalNet * (1 + IVA_RATE)),
   };

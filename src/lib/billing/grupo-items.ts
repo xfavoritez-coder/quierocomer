@@ -8,6 +8,8 @@
 import { prisma } from "@/lib/prisma";
 import { getPricing } from "@/lib/pricing";
 import { sincronizarModulos } from "@/lib/billing/subscription-helpers";
+import { bonosDe, montoBono } from "@/lib/billing/bonos";
+import { incluidosDePlanes } from "@/lib/precios/catalogo";
 
 const IVA_RATE = 0.19;
 export type ItemSel = { itemId: string; itemType: string; categoryId: string | null };
@@ -35,27 +37,37 @@ export async function validarItems(restaurantId: string, ids: unknown): Promise<
       out.push({ itemId: id, itemType: "plan", categoryId: cat });
     } else out.push({ itemId: id, itemType: "addon", categoryId: null });
   }
+  // Los módulos que trae el plan elegido van siempre (en $0), igual que en Mi suscripción de una sucursal.
+  const ya = new Set(out.map((i) => i.itemId));
+  incluidosDePlanes(out.filter((i) => i.itemType === "plan").map((i) => i.itemId)).forEach((m) => { if (!ya.has(m)) out.push({ itemId: m, itemType: "addon", categoryId: null }); });
   return out;
 }
 
 /** Total mensual que tendría la sucursal con esta selección (misma regla que calculateMonthlyTotal). */
 export async function totalConItems(restaurantId: string, items: ItemSel[]): Promise<{ totalNet: number; totalGross: number }> {
-  const [r, cfg, subs] = await Promise.all([
+  const [r, cfg, subs, bonos] = await Promise.all([
     prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { billingExempt: true, billingCustomPrice: true, billingDiscount: true, billingDiscountType: true } }),
     getPricing(),
     prisma.billingSubscription.findMany({ where: { restaurantId }, select: { itemId: true, priceOverride: true, status: true } }),
+    bonosDe(restaurantId),
   ]);
   if (!r || r.billingExempt) return { totalNet: 0, totalGross: 0 };
   const catalogo = new Map([...cfg.plans, ...cfg.addons].map((p) => [p.id, p.price]));
   // El precio especial por ítem se respeta solo si el ítem ya estaba activo (como en calculateMonthlyTotal).
   const override = new Map(subs.filter((s) => s.status === "ACTIVE" || s.status === "TRIALING").map((s) => [s.itemId, s.priceOverride]));
-  const subtotal = items.reduce((s, i) => s + (override.get(i.itemId) ?? catalogo.get(i.itemId) ?? 0), 0);
+  // Incluido en un plan elegido: $0 (como planNuevo, que lo guarda con priceOverride = 0).
+  const inc = incluidosDePlanes(items.filter((i) => i.itemType === "plan").map((i) => i.itemId));
+  const precio = (id: string) => (inc.has(id) ? 0 : override.get(id) ?? catalogo.get(id) ?? 0);
+  const subtotal = items.reduce((s, i) => s + precio(i.itemId), 0);
   let totalNet: number;
   if (r.billingCustomPrice != null) totalNet = r.billingCustomPrice;
   else {
     let descuento = 0;
     if (r.billingDiscount && r.billingDiscountType) descuento = r.billingDiscountType === "percent" ? Math.round((subtotal * r.billingDiscount) / 100) : r.billingDiscount;
     totalNet = Math.max(0, subtotal - descuento);
+    // Ítems bonificados por QuieroComer: misma regla que calculateMonthlyTotal (lib/billing/bonos.ts).
+    const bonif = new Set(bonos.map((b) => b.itemId));
+    totalNet -= montoBono(subtotal, totalNet, items.filter((i) => bonif.has(i.itemId)).reduce((s, i) => s + precio(i.itemId), 0));
   }
   return { totalNet, totalGross: Math.round(totalNet * (1 + IVA_RATE)) };
 }
@@ -69,13 +81,19 @@ export async function aplicarItems(restaurantId: string, items: ItemSel[]) {
     if (!nuevos.has(s.itemId)) await prisma.billingSubscription.update({ where: { id: s.id }, data: { status: "CANCELED", canceledAt: now } });
   }
   const actuales = new Set(current.map((s) => s.itemId));
+  // Módulos que trae el plan elegido: en $0 (priceOverride = 0), igual que planNuevo de Mi suscripción.
+  const inc = incluidosDePlanes(items.filter((i) => i.itemType === "plan").map((i) => i.itemId));
   for (const item of items) {
     if (!actuales.has(item.itemId)) {
+      const po = inc.has(item.itemId) ? 0 : undefined;
       await prisma.billingSubscription.upsert({
         where: { restaurantId_itemId: { restaurantId, itemId: item.itemId } },
-        update: { status: "ACTIVE", canceledAt: null, activatedAt: now },
-        create: { restaurantId, itemId: item.itemId, itemType: item.itemType, categoryId: item.categoryId, status: "ACTIVE" },
+        update: { status: "ACTIVE", canceledAt: null, activatedAt: now, ...(po === 0 ? { priceOverride: 0 } : {}) },
+        create: { restaurantId, itemId: item.itemId, itemType: item.itemType, categoryId: item.categoryId, status: "ACTIVE", ...(po === 0 ? { priceOverride: 0 } : {}) },
       });
+    } else if (inc.has(item.itemId)) {
+      const s = current.find((c) => c.itemId === item.itemId);
+      if (s && s.priceOverride !== 0) await prisma.billingSubscription.update({ where: { id: s.id }, data: { priceOverride: 0 } });
     }
   }
   await sincronizarModulos(restaurantId, [...actuales], [...nuevos]);

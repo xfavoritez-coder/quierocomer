@@ -31,9 +31,10 @@ export const detalleModulo = (m: Modulo) => m.unico ? m.w + ". Implementación �
 /** Lo que se cobra una sola vez al contratar módulos nuevos: los anuales (gratis pagando el plan anual) y los
  *  pagos únicos (p. ej. implementación de la app). Los módulos que vienen incluidos en un plan no pagan nada.
  *  `yaTiene`: módulos que el local ya tenía (esos no se vuelven a cobrar). Misma regla en el panel y en el cobro. */
-export function cobrosAlContratar(sel: Seleccion, incluidos: Set<string>, yaTiene: (id: string) => boolean) {
+export function cobrosAlContratar(sel: Seleccion, incluidos: Set<string>, yaTiene: (id: string) => boolean, bonificados?: Set<string>) {
   const items: { id: string; n: string; monto: number; tipo: "anual" | "unico"; gratis?: boolean }[] = [];
-  sel.modulos.filter((id) => !incluidos.has(id) && !yaTiene(id)).forEach((id) => {
+  // Bonificado por QuieroComer: tampoco paga el cobro anual ni el pago único.
+  sel.modulos.filter((id) => !incluidos.has(id) && !yaTiene(id) && !bonificados?.has(id)).forEach((id) => {
     const m = modulo(id); if (!m) return;
     if (m.anual) items.push({ id, n: m.n, monto: sel.anual ? 0 : m.p, tipo: "anual", gratis: sel.anual });
     if (m.unico) items.push({ id, n: m.n, monto: m.unico, tipo: "unico" });
@@ -109,14 +110,30 @@ export type Cuenta = {
   mes: number; anu: number; total: number; yr: number; yrB: number; ahorro: number; ref: number; incluidos: Set<string>;
   /** Descuento especial del local (lo pone el superadmin con nombre), ya aplicado en `mes`. */
   promo: Promo | null;
+  /** Parte bonificada por QuieroComer (planes o módulos que el superadmin dejó en $0), ya restada en `mes`. */
+  bono: number;
+  /** Ids del catálogo de lo bonificado que está en la selección. */
+  bonificados: Set<string>;
 };
+
+/** Parte del total neto que se bonifica: proporcional a la lista bonificada, después de combo y promo.
+ *  Misma regla en la vitrina y en el servidor (lib/billing/bonos.ts, calculateMonthlyTotal). */
+export function montoBono(subtotalLista: number, totalNet: number, listaBonificada: number): number {
+  if (subtotalLista <= 0 || totalNet <= 0 || listaBonificada <= 0) return 0;
+  return Math.min(totalNet, Math.round((Math.min(listaBonificada, subtotalLista) * totalNet) / subtotalLista));
+}
 
 /** La cuenta de la vitrina, con los mismos números del sitio: combos, pago anual −20% y dominio gratis pagando anual. */
 /** Descuento especial con nombre (p. ej. «Cliente inicial»): monto fijo neto al mes. */
 /** `pct` > 0: porcentaje sobre lo que elija (después del combo); si no, `monto` fijo neto al mes. */
 export type Promo = { nombre: string; monto: number; pct?: number };
 
-export function calcular(sel: Seleccion, promo?: Promo | null): Cuenta {
+/** `bonos`: ids (de pricing_config o del catálogo) bonificados por QuieroComer para este local. */
+export function calcular(sel: Seleccion, promo?: Promo | null, bonos?: Iterable<string> | null): Cuenta {
+  const bon = new Set<string>();
+  for (const b of bonos || []) bon.add(idCatalogo(b));
+  const bonificados = new Set<string>();
+  let listaBon = 0;
   const incluidos = new Set<string>();
   const lineas: Cuenta["lineas"] = [];
   let sumP = 0, refT = 0, n = 0;
@@ -125,24 +142,27 @@ export function calcular(sel: Seleccion, promo?: Promo | null): Cuenta {
     const pl = pr.planes.find((x) => x.id === id); if (!pl) return;
     pl.inc.forEach((i) => incluidos.add(i));
     sumP += pl.p; if (pl.p > 0) n++; refT += pl.ref || pl.p;
+    if (bon.has(pl.id)) { bonificados.add(pl.id); listaBon += pl.p; }
     lineas.push({ k: pr.k, n: pr.n === pl.n ? pr.n : `${pr.n} · ${pl.n}`, s: pl.inc.length ? "Incluye " + pl.inc.map((i) => modulo(i)!.n).join(", ") : "", inc: pl.inc.map((i) => modulo(i)!.n), p: pl.p });
   });
   const pct = dctoCombo(n);
   const desc = Math.round((sumP * pct) / 100);
   const extra = sel.modulos.filter((i) => !incluidos.has(i)).map((i) => modulo(i)).filter(Boolean) as Modulo[];
-  const yrB = extra.filter((m) => m.anual).reduce((a, m) => a + m.p, 0);
+  const yrB = extra.filter((m) => m.anual && !bon.has(m.id)).reduce((a, m) => a + m.p, 0); // bonificado: no se cobra
   const yr = sel.anual ? 0 : yrB;
   const mods = extra.filter((m) => !m.anual);
   const sumE = mods.reduce((a, m) => a + m.p, 0);
+  extra.forEach((m) => { if (bon.has(m.id)) { bonificados.add(m.id); if (!m.anual) listaBon += m.p; } });
   const bruto = sumP - desc + sumE;
   const pm = !promo || bruto <= 0 ? 0
     : promo.pct && promo.pct > 0 ? Math.round((bruto * Math.min(100, promo.pct)) / 100)
     : promo.monto > 0 ? Math.min(promo.monto, bruto) : 0;
-  const mes = bruto - pm;
+  const bono = montoBono(sumP + sumE, bruto - pm, listaBon);
+  const mes = bruto - pm - bono;
   refT += sumE;
   const anu = sel.anual ? Math.round(mes * DCTO_ANUAL) : 0;
   const total = mes - anu;
-  return { lineas, mods, sumP, sumE, n, pct, desc, mes, anu, total, yr, yrB, ahorro: refT - total, ref: refT, incluidos, promo: pm ? { nombre: promo!.nombre, monto: pm, ...(promo!.pct ? { pct: promo!.pct } : {}) } : null };
+  return { lineas, mods, sumP, sumE, n, pct, desc, mes, anu, total, yr, yrB, ahorro: refT - total, ref: refT, incluidos, promo: pm ? { nombre: promo!.nombre, monto: pm, ...(promo!.pct ? { pct: promo!.pct } : {}) } : null, bono, bonificados };
 }
 
 /** Id de cada plan o módulo del catálogo en pricing_config (lo que se guarda en BillingSubscription.itemId).
@@ -178,6 +198,15 @@ export function nombreItem(itemId: string, nombre?: string | null): string {
 }
 export const idCatalogo = (cfgId: string) => Object.keys(CONFIG_ID).find((k) => CONFIG_ID[k] === cfgId) || cfgId;
 export const categoriaDe = (k: ProductoId): string | null => (k === "pos" ? "__plans" : k === "tienda" ? "tienda-online" : null);
+
+/** Módulos (ids de pricing_config) que vienen incluidos en estos planes (ids de pricing_config o del catálogo).
+ *  Misma regla que la vitrina: lo incluido va en $0. */
+export function incluidosDePlanes(ids: Iterable<string>): Set<string> {
+  const set = new Set([...ids].map(idCatalogo));
+  const out = new Set<string>();
+  PRODUCTOS_CAT.forEach((pr) => pr.planes.forEach((pl) => { if (set.has(pl.id)) pl.inc.forEach((i) => out.add(idConfig(i))); }));
+  return out;
+}
 
 /** Selección actual de un local a partir de sus suscripciones activas (itemId de pricing_config). */
 export function seleccionDe(subs: { itemId: string }[]): Seleccion {

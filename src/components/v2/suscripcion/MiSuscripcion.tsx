@@ -10,14 +10,14 @@ import { guardarVista } from "@/components/v2/vistaSucursal";
 import { dctoMulti } from "@/lib/precios/catalogo";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import SuscripcionTodas from "./SuscripcionTodas";
-import VitrinaPlan, { calcularHoy, type PedidosCiclo } from "./VitrinaPlan";
-import { aplicarPrecios, calcular, cobrosAlContratar, idCatalogo, mismaSeleccion, modulo, seleccionDe, type Promo, type Seleccion } from "@/lib/precios/catalogo";
+import VitrinaPlan, { calcularHoy, textoBono, type Bono, type PedidosCiclo } from "./VitrinaPlan";
+import { aplicarPrecios, calcular, cobrosAlContratar, idCatalogo, mismaSeleccion, modulo, nombreItem, seleccionDe, type Promo, type Seleccion } from "@/lib/precios/catalogo";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Field, Pill, Toast, V2Styles, fmt } from "@/components/v2/ui";
 
 import CargaQC from "@/components/v2/CargaQC";
 type PlanItem = { id: string; name: string; price: number; features: string[]; categoryId?: string; recommended?: boolean; highlightedFeatures?: string[]; subtitle?: string; comingSoon?: boolean };
-type SubItem = { itemId: string; itemType: string; categoryId: string | null; status: string; name: string; price: number; priceOverride?: number | null };
+type SubItem = { itemId: string; itemType: string; categoryId: string | null; status: string; name: string; price: number; priceOverride?: number | null; bonificado?: boolean; bonoHasta?: string | null };
 type SubData = {
   restaurant: { id: string; name: string; plan: string; subscriptionStatus: string; currentPeriodEnd: string | null; lastPaymentAt: string | null; trialEndsAt: string | null; billingExempt: boolean; billingCustomPrice: number | null; hasAutoRenewal: boolean; ordersThisMonth?: number; pedidosCiclo?: PedidosCiclo | null };
   subscriptions: SubItem[];
@@ -158,7 +158,9 @@ function UnaSucursal() {
 
   const [ahora] = useState(() => Date.now());
   const promo = data?.promo || null;
-  const cuentaSel = useMemo(() => calcular(sel, promo), [sel, promo]);
+  // Planes o módulos bonificados por QuieroComer (los pone el superadmin): van en $0 mientras estén vigentes.
+  const bonos = useMemo<Bono[]>(() => (data?.subscriptions || []).filter((s) => s.bonificado).map((s) => ({ id: idCatalogo(s.itemId), hasta: s.bonoHasta ?? null })), [data]);
+  const cuentaSel = useMemo(() => calcular(sel, promo, bonos.map((b) => b.id)), [sel, promo, bonos]);
   const actualNet = data?.billing.totalNet ?? 0;
   const r = data?.restaurant;
   // Mismo plan, pero con los precios nuevos (combos, módulos incluidos) pagaría menos que hoy:
@@ -172,7 +174,7 @@ function UnaSucursal() {
   const pendiente = !!r && !r.billingExempt && r.billingCustomPrice == null && !r.hasAutoRenewal && ap?.estado !== "activo" && actualNet > 0
     && ["ACTIVE", "PAST_DUE", "UNPAID", "CANCELED"].includes(r.subscriptionStatus) && (!r.currentPeriodEnd || +new Date(r.currentPeriodEnd) - ahora <= PLAZO_DIAS * 864e5);
   const multiPct = data?.multi?.pct || 0;
-  const hoy = calcularHoy(sel, actual, { actualNet, quedan, activo: vigente, dirty, desde: vigente ? fecha(r!.currentPeriodEnd) : null, promo, multi: multiPct });
+  const hoy = calcularHoy(sel, actual, { actualNet, quedan, activo: vigente, dirty, desde: vigente ? fecha(r!.currentPeriodEnd) : null, promo, multi: multiPct, bonos });
   // Módulos «Próximamente» (los marca el superadmin en pricing_config), en ids del catálogo.
   const pronto = useMemo(() => new Set((data?.catalog.addons || []).filter((a) => a.comingSoon).map((a) => idCatalogo(a.id))), [data]);
 
@@ -290,6 +292,7 @@ function UnaSucursal() {
           {est !== "EXEMPT" && monto > 0 && <div className="q-str">
             <b>{fmt(monto)}<span> /mes + IVA</span></b>
             {/* Descuento especial (lo pone QuieroComer): siempre a la vista, con su nombre. */}
+            {bonos.length > 0 && <span className="q-st-promo"><Gift />Bonificado por QuieroComer: {bonos.map((b) => `${nombreItem(b.id)} (${textoBono(b)})`).join(", ")}</span>}
             {promo && <span className="q-st-promo"><Gift />{promo.nombre} · {promo.pct ? `−${promo.pct}%` : `−${fmt(promo.monto)} al mes`} incluido</span>}
             {sinCambios && multiPct > 0 && est !== "NONE" && <span className="q-st-promo"><Gift />Descuento multisucursal · −{multiPct}% incluido</span>}
             {c.btn && c.act && <Btn kind="pri" disabled={saving} onClick={c.act} className="q-stb"><CreditCard />{saving ? "Procesando…" : c.btn}</Btn>}
@@ -342,12 +345,13 @@ function UnaSucursal() {
             {cuentaSel.lineas.map((l) => <div key={l.n}><span>{l.n}</span><b>{fmt(l.p)}</b></div>)}
             {cuentaSel.mods.map((m) => <div key={m.id}><span>{m.n}</span><b>{fmt(m.p)}</b></div>)}
             {cuentaSel.yrB > 0 && <div><span>Dominio .cl propio<small>{sel.anual ? "Gratis con pago anual" : "Una vez al año"}</small></span><b>{sel.anual ? "Gratis" : fmt(cuentaSel.yrB)}</b></div>}
-            {cobrosAlContratar(sel, cuentaSel.incluidos, (id) => actual.modulos.includes(id)).items.filter((u) => u.tipo === "unico").map((u) => <div key={"u" + u.id}><span>Implementación · {u.n}<small>Pago único</small></span><b>{fmt(u.monto)}</b></div>)}
+            {cobrosAlContratar(sel, cuentaSel.incluidos, (id) => actual.modulos.includes(id), cuentaSel.bonificados).items.filter((u) => u.tipo === "unico").map((u) => <div key={"u" + u.id}><span>Implementación · {u.n}<small>Pago único</small></span><b>{fmt(u.monto)}</b></div>)}
           </div>
           <div className="q-ck-s">
-            {(cuentaSel.pct > 0 || cuentaSel.anu > 0 || !!cuentaSel.promo) && <div><span>Subtotal</span><b>{fmt(lista)}</b></div>}
+            {(cuentaSel.pct > 0 || cuentaSel.anu > 0 || !!cuentaSel.promo || cuentaSel.bono > 0) && <div><span>Subtotal</span><b>{fmt(lista)}</b></div>}
             {cuentaSel.pct > 0 && <div className="dc"><span><Tag />Combo {cuentaSel.n} productos · −{cuentaSel.pct}%</span><b>−{fmt(cuentaSel.desc)}</b></div>}
             {cuentaSel.promo && <div className="dc"><span><Gift />{cuentaSel.promo.nombre}{cuentaSel.promo.pct ? ` · −${cuentaSel.promo.pct}%` : ""}</span><b>−{fmt(cuentaSel.promo.monto)}</b></div>}
+            {cuentaSel.bono > 0 && <div className="dc"><span><Gift />Bonificado por QuieroComer</span><b>−{fmt(cuentaSel.bono)}</b></div>}
             {cuentaSel.anu > 0 && <div className="dc"><span><Tag />Pago anual · −20%</span><b>−{fmt(cuentaSel.anu)}</b></div>}
             <div className="tm"><span>Total al mes</span><b>{fmt(cuentaSel.total)} <small>+ IVA</small></b></div>
             
@@ -394,7 +398,7 @@ function UnaSucursal() {
         </nav>
         {pest === "plan" && <div>
           <VitrinaPlan multi={multiPct > 0 && data?.multi ? { pct: multiPct, n: data.multi.n } : null} pedidos={r?.pedidosCiclo || null} sel={sel} setSel={setSel} actual={actual} pronto={pronto} dirty={dirty} ajuste={ajuste ? actualNet : null} hoy={hoy} saving={saving}
-            onPagar={() => abrirCheckout(true)} pendiente={pendiente} promo={promo} onDescartar={() => { agregarRef.current = null; setSel(actual); }} />
+            onPagar={() => abrirCheckout(true)} pendiente={pendiente} promo={promo} bonos={bonos} onDescartar={() => { agregarRef.current = null; setSel(actual); }} />
           {r?.subscriptionStatus !== "CANCELED" && actualNet > 0 && <p className="q-note"><button type="button" className="q-lnkb q-mute" onClick={() => setCancelar(true)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><CircleX size={15} aria-hidden />Cancelar suscripción</button></p>}
         </div>}
         {pest === "pagos" && <>

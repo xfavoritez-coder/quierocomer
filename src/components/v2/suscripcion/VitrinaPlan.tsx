@@ -13,12 +13,17 @@ const IVA = 0.19;
 const ICO: Record<ProductoId, React.ReactNode> = { pos: <Monitor />, tienda: <ShoppingBag />, carta: <QrCode />, loyalty: <Gift /> };
 
 export type Hoy = { monto: number; nota: string; boton: string };
+/** Plan o módulo bonificado por QuieroComer (id del catálogo; `hasta` null = para siempre). */
+export type Bono = { id: string; hasta: string | null };
+const fechaCorta = (iso: string) => new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Santiago" });
+/** «Bonificado por QuieroComer · hasta el 31 ene 2027» (o «para siempre» si no tiene fecha). */
+export const textoBono = (b: { hasta: string | null }) => b.hasta ? `hasta el ${fechaCorta(b.hasta)}` : "sin fecha de término";
 
 /** Cuánto se paga hoy con la selección (misma regla que /api/billing/plan/pagar; el servidor manda). */
-export function calcularHoy(sel: Seleccion, actual: Seleccion, o: { actualNet: number; quedan: number | null; activo: boolean; dirty: boolean; desde?: string | null; promo?: Promo | null; multi?: number }): Hoy {
-  const c = calcular(sel, o.promo);
+export function calcularHoy(sel: Seleccion, actual: Seleccion, o: { actualNet: number; quedan: number | null; activo: boolean; dirty: boolean; desde?: string | null; promo?: Promo | null; multi?: number; bonos?: Bono[] }): Hoy {
+  const c = calcular(sel, o.promo, o.bonos?.map((b) => b.id));
   // Cobros de una vez por módulos nuevos (anual del dominio, implementación de la app…): misma regla que el servidor.
-  const dom = cobrosAlContratar(sel, c.incluidos, (id) => actual.modulos.includes(id)).total;
+  const dom = cobrosAlContratar(sel, c.incluidos, (id) => actual.modulos.includes(id), c.bonificados).total;
   if (sel.anual) return { monto: Math.round((c.total * 12 + dom) * (1 + IVA)), nota: "Un solo pago por los próximos 12 meses.", boton: "Pagar el año" };
   // Sin cambios («Pagar ahora»): lleva el descuento multisucursal si el dueño tiene otras sucursales al día (igual que el servidor).
   if (!o.dirty) return { monto: Math.round((c.mes - Math.round((c.mes * (o.multi || 0)) / 100) + dom) * (1 + IVA)), nota: "Suma 30 días a tu plan.", boton: "Pagar el mes" };
@@ -36,14 +41,17 @@ export type PedidosCiclo = { usados: number; limite: number | null; plan: string
 const LIMITE_TIENDA: Record<string, number | null> = { "tienda-pequeno": 100, "tienda-crecer": 500, "tienda-alto": null };
 const diaMes = (iso: string) => new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short", timeZone: "America/Santiago" }).replace(".", "");
 
-export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste, hoy, saving, onPagar, onDescartar, pendiente, promo, pedidos, multi }: {
+export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste, hoy, saving, onPagar, onDescartar, pendiente, promo, pedidos, multi, bonos = [] }: {
   sel: Seleccion; setSel: (s: Seleccion) => void; actual: Seleccion; pronto: Set<string>; dirty: boolean; ajuste: number | null; hoy: Hoy; saving: boolean;
   onPagar: () => void; onDescartar: () => void; pendiente?: boolean; promo?: Promo | null; pedidos?: PedidosCiclo | null;
   /** Descuento multisucursal de «Pagar ahora» (sin cambios, mensual): mismo cálculo que el servidor. */
   multi?: { pct: number; n: number } | null;
+  /** Planes o módulos bonificados por QuieroComer (van en $0 mientras estén vigentes). */
+  bonos?: Bono[];
 }) {
   const [abierta, setAbierta] = useState(false);
-  const c = calcular(sel, promo);
+  const c = calcular(sel, promo, bonos.map((b) => b.id));
+  const bonoDe = (id: string) => bonos.find((b) => b.id === id);
   // Multisucursal (dueño, dic 2026): el carrito y el resumen muestran lo mismo que el bloque de pagar.
   const mm = !dirty && !sel.anual && multi && multi.pct > 0 ? Math.round((c.mes * multi.pct) / 100) : 0;
   const totalV = c.total - mm;
@@ -101,7 +109,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
                 return (
                   <button type="button" key={pl.id} className="vp-plan" aria-pressed={on} onClick={() => elegirPlan(pr.k, pl.id)}>
                     <span className="vp-sel" aria-hidden />
-                    <span className="vp-pt"><b>{pl.n}</b>{tuyo ? <span className="vp-tag ok">Tu plan</span> : pl.tag && pl.tag !== "Recomendado" && <span className={`vp-tag${pl.tag === "Todo incluido" ? "" : " s"}`}>{pl.tag}</span>}</span>
+                    <span className="vp-pt"><b>{pl.n}</b>{bonoDe(pl.id) ? <span className="vp-tag ok">{tuyo ? "Tu plan · " : ""}Bonificado</span> : tuyo ? <span className="vp-tag ok">Tu plan</span> : pl.tag && pl.tag !== "Recomendado" && <span className={`vp-tag${pl.tag === "Todo incluido" ? "" : " s"}`}>{pl.tag}</span>}</span>
                     <span className="vp-for">{pl.para}</span>
                     <span className="vp-pr">{pl.p ? $(pl.p) : "$0"}{pl.p > 0 && <small> /mes + IVA</small>}</span>
                     <span className="vp-ref">{ah > 0 && <><s>{$(pl.ref)}</s><em>ahorras {$(ah)}</em></>}</span>
@@ -126,6 +134,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
                   {inc ? <span className="vp-ck" aria-hidden /> : soon ? <span className="vp-soon">Próximamente</span> : <span className="vp-sw" aria-hidden />}
                   <span className={`vp-p${inc ? " i" : ""}`}>
                     {inc ? <><s>{$(m.p)}</s><span>Incluido</span></>
+                      : bonoDe(m.id) ? <><s>{$(m.p)}</s><span>Bonificado</span></>
                       : m.anual ? (sel.anual
                         ? <span className="vp-pa"><span><s>{$(m.p)}</s> <b className="g">Gratis</b></span><small className="g">✓ Con tu pago anual</small></span>
                         : <span className="vp-pa"><span>{$(m.p)}<small> /año</small></span><small>Gratis pagando anual</small></span>)
@@ -159,17 +168,18 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
           <div className="vp-lines">
             {c.lineas.length ? c.lineas.map((l) => <div className="vp-ln" key={l.n}><span>{l.n}{l.inc.length > 0 && <span className="vp-inc">{l.inc.map((x) => <i key={x}><Check />{x}</i>)}</span>}</span><span>{l.p ? $(l.p) : "$0"}</span></div>) : <p className="vp-empty">Aún no eliges ningún plan.</p>}
             {c.mods.map((m) => <div className="vp-ln" key={m.id}><span>Módulo · {m.n}</span><span>{$(m.p)}</span></div>)}
-            {cobrosAlContratar(sel, c.incluidos, (id) => actual.modulos.includes(id)).items.filter((u) => u.tipo === "unico").map((u) => <div className="vp-ln" key={"u" + u.id}><span>Implementación · {u.n}<small>Pago único, solo al contratarlo</small></span><span>{$(u.monto)}<small>una vez</small></span></div>)}
+            {cobrosAlContratar(sel, c.incluidos, (id) => actual.modulos.includes(id), c.bonificados).items.filter((u) => u.tipo === "unico").map((u) => <div className="vp-ln" key={"u" + u.id}><span>Implementación · {u.n}<small>Pago único, solo al contratarlo</small></span><span>{$(u.monto)}<small>una vez</small></span></div>)}
             {c.yrB > 0 && (sel.anual
               ? <div className="vp-ln"><span>Módulo · Dominio .cl propio<small>Gratis por pagar el año</small></span><span className="gr"><s>{$(c.yrB)}</s> Gratis</span></div>
               : <div className="vp-ln"><span>Módulo · Dominio .cl propio<small>Se cobra una vez al año · <em className="hint">gratis si pagas anual</em></small></span><span>{$(c.yr)}<small>al año</small></span></div>)}
-            {(c.pct > 0 || c.anu > 0 || !!c.promo || mm > 0) && (() => {
+            {(c.pct > 0 || c.anu > 0 || !!c.promo || mm > 0 || c.bono > 0) && (() => {
               // Como un carrito: subtotal, cada descuento en su línea y cuánto ahorra. Montos netos al mes.
               const lista = c.sumP + c.sumE;
               return <div className="vp-dc">
                 <div className="vp-ln st"><span>Subtotal</span><span>{$(lista)}</span></div>
                 {c.pct > 0 && <div className="vp-ln dsc"><span><Tag />Combo {c.n} productos · −{c.pct}%</span><span>−{$(c.desc)}</span></div>}
                 {c.promo && <div className="vp-ln dsc pr"><span><Gift />{c.promo.nombre}{c.promo.pct ? ` · −${c.promo.pct}%` : ""}</span><span>−{$(c.promo.monto)}</span></div>}
+                {c.bono > 0 && <div className="vp-ln dsc pr"><span><Gift />Bonificado por QuieroComer</span><span>−{$(c.bono)}</span></div>}
                 {c.anu > 0 && <div className="vp-ln dsc"><span><Tag />Pago anual · −20%</span><span>−{$(c.anu)}</span></div>}
                 {mm > 0 && <div className="vp-ln dsc"><span><Tag />Multisucursal · {multi!.n} sucursales · −{multi!.pct}%</span><span>−{$(mm)}</span></div>}
               </div>;
