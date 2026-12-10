@@ -20,7 +20,7 @@ const NOMBRE_MODULO: Record<string, string> = {
 };
 
 type Aviso = {
-  id: string; tipo: "prueba" | "registro" | "pago"; at: Date;
+  id: string; tipo: "prueba" | "registro" | "pago" | "solicitud"; at: Date;
   titulo: string; local: string; filas: [string, string][]; monto?: number; href: string;
 };
 
@@ -32,6 +32,7 @@ const ETIQUETA: Record<Aviso["tipo"], { txt: string; bg: string; fg: string }> =
   pago: { txt: "Pago recibido", bg: "#ECFDF5", fg: "#047857" },
   prueba: { txt: "Prueba gratis", bg: "#FFF7E0", fg: "#B45309" },
   registro: { txt: "Nuevo registro", bg: "#EFF6FF", fg: "#1D4ED8" },
+  solicitud: { txt: "Solicitud de conexión", bg: "#F5F3FF", fg: "#6D28D9" },
 };
 
 export function correoAviso(a: Aviso): string {

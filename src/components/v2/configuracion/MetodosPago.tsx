@@ -58,6 +58,11 @@ export default function MetodosPago() {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // Pagos online (dueño, dic 2026): conectados o no (Integraciones) y si ya pidió conectarlos (/api/panel/pasarelas).
+  const [conectadas, setConectadas] = useState<Record<string, boolean>>({});
+  const [solicitadas, setSolicitadas] = useState<Record<string, string>>({});
+  const [sol, setSol] = useState<{ nota: string; telefono: string }>({ nota: "", telefono: "" });
+  const [enviando, setEnviando] = useState(false);
   const avisar = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
 
   const irA = useCallback((v: string | null) => {
@@ -76,7 +81,12 @@ export default function MetodosPago() {
       fetch(`/api/panel/ecommerce/pos-orders/settings?restaurantId=${rid}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       tiendaActiva ? fetch(`/api/panel/ecommerce/settings?restaurantId=${rid}`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null),
       fetch(`/api/admin/locales/${rid}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    ]).then(([p, t, l]) => {
+      fetch(`/api/panel/integraciones?restaurantId=${rid}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch(`/api/panel/pasarelas?restaurantId=${rid}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ]).then(([p, t, l, ig, ps]) => {
+      const integ = (ig?.integraciones || {}) as Record<string, boolean>;
+      setConectadas({ webpay: !!integ.webpay, flow: !!integ.flow, mercadopago: !!integ.mercadopago });
+      setSolicitadas((ps?.solicitadas || {}) as Record<string, string>);
       const lista = Array.isArray(p?.config?.paymentMethods) && p.config.paymentMethods.length ? (p.config.paymentMethods as PM[]) : POS_DEF;
       setPos(lista.map((m) => ({ key: m.key, label: m.label || m.key, emitsFiscal: m.emitsFiscal !== false })));
       setBoletas(!!p?.sharkposEnabled);
@@ -99,14 +109,29 @@ export default function MetodosPago() {
   const puedeTienda = (f: Fila) => tiendaActiva && !!f.tienda && (tiendaPosibles.includes(f.tienda) || tienda.includes(f.tienda));
   const puedeWa = (f: Fila) => (waActivo || wa.length > 0) && !!f.wa;
 
+  // Webpay, Mercado Pago y Flow sin conectar: no se activan aquí, se piden (llega un correo a QuieroComer).
+  const ONLINE = ["webpay", "mercadopago", "flow"];
+  const porConectar = (f: Fila) => ONLINE.includes(f.id) && !conectadas[f.id] && !enTienda(f) && !enPos(f);
+  async function solicitar(id: string) {
+    if (!rid) return;
+    setEnviando(true); setError(null);
+    const r = await fetch("/api/panel/pasarelas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, pasarela: id, ...sol }) }).then((x) => x.json().then((j) => ({ ok: x.ok, j }))).catch(() => null);
+    setEnviando(false);
+    if (!r?.ok) return setError("No se pudo enviar. Intenta de nuevo.");
+    setSolicitadas((x) => ({ ...x, [id]: r.j.at }));
+    avisar("Solicitud enviada. Te contactamos pronto.");
+    irA(null);
+  }
+
   function canalesTxt(f: Fila) {
+    if (porConectar(f)) return solicitadas[f.id] ? `Solicitado el ${new Date(solicitadas[f.id]).toLocaleDateString("es-CL", { day: "numeric", month: "short" })} · te contactamos` : "Sin conectar";
     const c = [enPos(f) && "POS", enTienda(f) && "Tienda", enWa(f) && "WhatsApp"].filter(Boolean) as string[];
     if (!c.length) return "Desactivado";
     return c.join(" · ") + (boletas && enPos(f) && boletaDe(f) ? " · emite boleta" : "");
   }
 
   useEffect(() => {
-    setConfirmar(false); setError(null);
+    setConfirmar(false); setError(null); setSol({ nota: "", telefono: "" });
     if (!metodo || !cargado) { setBor(null); return; }
     if (metodo === "nuevo") { setBor({ id: "", nombre: "", pos: true, tienda: false, wa: false, boleta: true }); return; }
     const f = filas.find((x) => x.id === metodo);
@@ -174,6 +199,11 @@ export default function MetodosPago() {
 .mp2-h{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:18px 0 2px}
 .mp2-h:first-child{margin-top:4px}
 .q .mp2-p input[type=text]{width:100%;border:1px solid var(--pline);border-radius:10px;padding:9px 12px;font:inherit;font-size:14px;background:#fff;color:var(--ink);box-sizing:border-box}
+.mp2-sol{flex:none;font-size:12.5px;font-weight:700;color:#fff;background:#FEAC01;border-radius:999px;padding:6px 12px;white-space:nowrap}
+.mp2-ok{flex:none;font-size:12px;font-weight:700;color:#15803D;background:#ECFDF3;border-radius:999px;padding:5px 10px;white-space:nowrap}
+.mp2-pi{background:#FFF6DF;border:1px solid #F7DD9A;border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.5;color:#57534E;margin-bottom:14px}
+.mp2-pi b{color:#A86E00}
+.q .mp2-p textarea{width:100%;border:1px solid var(--pline);border-radius:10px;padding:9px 12px;font:inherit;font-size:14px;background:#fff;color:var(--ink);box-sizing:border-box;min-height:80px;resize:vertical}
 .mp2-del{border-top:1px solid #F3F1EC;margin-top:18px;padding-top:16px}.mp2-del p{margin:0 0 10px;font-size:13.5px;color:var(--ink2)}
 `}</style>
       <h1 style={{ margin: "0 0 4px" }}>Métodos de pago</h1>
@@ -181,26 +211,43 @@ export default function MetodosPago() {
 
       {!cargado ? <CargaQC enPagina /> : (
         <>
-          <div className="q-box mp2-b">
-            <div className="q-eb">Métodos</div>
-            {filas.map((f) => {
+          {([["Métodos", filas.filter((f) => !ONLINE.includes(f.id) && f.id !== "tuu")], ["Pagos online", filas.filter((f) => ONLINE.includes(f.id) || f.id === "tuu")]] as [string, Fila[]][]).map(([titulo, lista], k) => (
+          <div className="q-box mp2-b" key={titulo} style={k ? { marginTop: 16 } : undefined}>
+            <div className="q-eb">{titulo}</div>
+            {lista.map((f) => {
               const off = !enPos(f) && !enTienda(f) && !enWa(f);
+              const pc = porConectar(f);
               return (
                 <button type="button" key={f.id} className={`mp2-r${off ? " is-off" : ""}`} onClick={() => irA(f.id)}>
                   <div><b>{f.nombre}</b><small>{canalesTxt(f)}</small></div>
-                  <span aria-hidden="true">›</span>
+                  {pc && !solicitadas[f.id] ? <span className="mp2-sol">Solicitar conexión</span> : pc ? <span className="mp2-ok">Solicitado</span> : <span aria-hidden="true">›</span>}
                 </button>
               );
             })}
-            <div className="mp2-add"><Btn onClick={() => irA("nuevo")}>+ Nuevo método</Btn></div>
+            {!k && <div className="mp2-add"><Btn onClick={() => irA("nuevo")}>+ Nuevo método</Btn></div>}
           </div>
-          <p className="mp2-pie">Los pagos online (Webpay, Flow, Mercado Pago, TUU) necesitan estar conectados en Integraciones para funcionar en la tienda. Los métodos propios, como «Junaeb» o «Cheque», solo aparecen en la caja del punto de venta.</p>
+          ))}
+          <p className="mp2-pie">Los pagos online le cobran al cliente al pedir en tu tienda online y el dinero llega a tu cuenta. Para conectarlos toca «Solicitar conexión» y nosotros lo dejamos funcionando. Los métodos propios, como «Junaeb» o «Cheque», solo aparecen en la caja del punto de venta.</p>
         </>
       )}
 
       <Panel open={!!bor} onClose={() => irA(null)} title={bor?.id ? bor.nombre : "Nuevo método de pago"}
-        footer={<><Btn onClick={() => irA(null)}>Cancelar</Btn><Btn kind="pri" disabled={guardando} onClick={() => guardar()}>{guardando ? "Guardando…" : bor?.id ? "Guardar" : "Agregar método"}</Btn></>}>
-        {bor && (
+        footer={fila && porConectar(fila)
+          ? <><Btn onClick={() => irA(null)}>{solicitadas[fila.id] ? "Cerrar" : "Cancelar"}</Btn>{!solicitadas[fila.id] && <Btn kind="pri" disabled={enviando} onClick={() => solicitar(fila.id)}>{enviando ? "Enviando…" : "Solicitar conexión"}</Btn>}</>
+          : <><Btn onClick={() => irA(null)}>Cancelar</Btn><Btn kind="pri" disabled={guardando} onClick={() => guardar()}>{guardando ? "Guardando…" : bor?.id ? "Guardar" : "Agregar método"}</Btn></>}>
+        {bor && fila && porConectar(fila) ? (
+          <div className="mp2-p">
+            <div className="mp2-pi">Con <b>{fila.nombre}</b> tus clientes pagan online al pedir en tu tienda: con tarjeta de débito o crédito, sin efectivo ni máquina, y el dinero llega a tu cuenta.</div>
+            {solicitadas[fila.id] ? (
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>Ya lo solicitaste el {new Date(solicitadas[fila.id]).toLocaleDateString("es-CL", { day: "numeric", month: "long" })}. Te contactamos para dejarlo funcionando; cuando esté conectado lo activas aquí mismo.</p>
+            ) : <>
+              <p style={{ margin: "0 0 14px", fontSize: 14, lineHeight: 1.5 }}>Lo conectamos nosotros: te pedimos los datos de tu cuenta de {fila.nombre} (o te ayudamos a crearla) y lo dejamos listo en tu tienda.</p>
+              <Field label="Teléfono de contacto" opt><input type="text" maxLength={30} placeholder="9 1234 5678" value={sol.telefono} onChange={(e) => setSol({ ...sol, telefono: e.target.value })} /></Field>
+              <div style={{ marginTop: 12 }}><Field label="Mensaje" opt hint="Por ejemplo: ya tengo cuenta, o necesito crearla."><textarea maxLength={500} value={sol.nota} onChange={(e) => setSol({ ...sol, nota: e.target.value })} /></Field></div>
+            </>}
+            {error && <p className="q-err">{error}</p>}
+          </div>
+        ) : bor && (
           <div className="mp2-p">
             {(!bor.id || fila?.propio) && <Field label="Nombre" hint={!bor.id ? "Por ejemplo: Junaeb, Cheque, Edenred." : undefined}><input type="text" maxLength={40} value={bor.nombre} onChange={(e) => setBor({ ...bor, nombre: e.target.value })} /></Field>}
             <div className="mp2-h">Dónde aparece</div>
