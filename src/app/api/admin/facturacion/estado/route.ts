@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { checkAdminAuth, isSuperAdmin } from "@/lib/adminAuth";
 import {
   consultarFoliosDisponibles,
+  consultarFoliosSinUso,
   siiAmbiente,
   enProduccion,
   EMISOR_INFO,
@@ -10,8 +11,10 @@ import {
 /**
  * GET /api/admin/facturacion/estado
  * Diagnóstico read-only del estado de facturación SII (SimpleFactura).
- * Confirma ambiente (certificación/producción) y folios CAF disponibles
- * para factura (33) y boleta (39), sin emitir ningún documento.
+ * No emite ningún documento. Para cada ambiente (certificación=0, producción=1)
+ * y tipo (factura=33, boleta=39) reporta:
+ *  - sinUso: folios ya timbrados y sin usar en SimpleFactura (lo que permite emitir ahora).
+ *  - disponiblesSII: folios consultados en vivo al SII (requiere certificado cargado).
  */
 export async function GET(req: NextRequest) {
   const authErr = checkAdminAuth(req);
@@ -20,36 +23,41 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Solo superadmin" }, { status: 403 });
   }
 
-  const ambiente = siiAmbiente();
-  const out: {
-    ambiente: 0 | 1;
-    ambienteLabel: string;
-    enProduccion: boolean;
-    emisor: typeof EMISOR_INFO;
-    folios: Record<number, number | null>;
-    errores: Record<number, string>;
-    listoParaProduccion: boolean;
-  } = {
-    ambiente,
-    ambienteLabel: ambiente === 1 ? "producción" : "certificación",
-    enProduccion: enProduccion(),
-    emisor: EMISOR_INFO,
-    folios: {},
-    errores: {},
-    listoParaProduccion: false,
-  };
+  type Celda = { sinUso: number | null; disponiblesSII: number | null; error?: string };
+  const ambientes: { amb: 0 | 1; label: string; tipos: Record<number, Celda> }[] = [];
 
-  for (const tipo of [33, 39]) {
-    try {
-      out.folios[tipo] = await consultarFoliosDisponibles(tipo);
-    } catch (e) {
-      out.folios[tipo] = null;
-      out.errores[tipo] = e instanceof Error ? e.message : String(e);
+  for (const amb of [1, 0] as const) {
+    const tipos: Record<number, Celda> = {};
+    for (const tipo of [33, 39]) {
+      const celda: Celda = { sinUso: null, disponiblesSII: null };
+      try {
+        celda.sinUso = await consultarFoliosSinUso(tipo, amb);
+      } catch (e) {
+        celda.error = e instanceof Error ? e.message : String(e);
+      }
+      try {
+        celda.disponiblesSII = await consultarFoliosDisponibles(tipo, amb);
+      } catch (e) {
+        if (!celda.error) celda.error = e instanceof Error ? e.message : String(e);
+      }
+      tipos[tipo] = celda;
     }
+    ambientes.push({ amb, label: amb === 1 ? "producción" : "certificación", tipos });
   }
 
-  // Listo para producción = ambiente 1 y hay folios de factura (33) disponibles.
-  out.listoParaProduccion = ambiente === 1 && (out.folios[33] ?? 0) > 0;
+  const ambienteActual = siiAmbiente();
+  const prod = ambientes.find((a) => a.amb === 1);
+  const facturaProdOk = (prod?.tipos[33]?.sinUso ?? 0) > 0;
 
-  return NextResponse.json(out);
+  return NextResponse.json({
+    ambienteActual,
+    ambienteActualLabel: ambienteActual === 1 ? "producción" : "certificación",
+    enProduccion: enProduccion(),
+    emisor: EMISOR_INFO,
+    ambientes,
+    // Listo para facturar en producción = env en 1 y hay folios 33 sin uso en producción.
+    listoParaProduccion: enProduccion() && facturaProdOk,
+    // Puede pasarse a producción (ya hay folios) aunque el env aún esté en 0.
+    folios33ProduccionCargados: facturaProdOk,
+  });
 }

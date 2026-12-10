@@ -344,19 +344,37 @@ export async function emitirFacturaSuscripcion(input: SuscripcionInput & {
 
 // ── Consulta de folios CAF disponibles (diagnóstico) ──
 
-/**
- * Cantidad de folios disponibles (sin usar) para un tipo de DTE en el ambiente dado.
- * Sirve para confirmar que el emisor tiene timbraje cargado antes de emitir.
- * tipoDTE: 33 = factura afecta · 39 = boleta afecta.
- */
-export async function consultarFoliosDisponibles(
+async function consultarFolios(
+  path: "/folios/consultar/disponibles" | "/folios/consultar/sin-uso",
   tipoDTE: number,
-  ambiente: 0 | 1 = AMBIENTE,
+  ambiente: 0 | 1,
 ): Promise<number> {
-  const result = await sfFetch("/folios/consultar/disponibles", {
+  const result = await sfFetch(path, {
     rutEmpresa: EMISOR.RUTEmisor,
     tipoDTE,
     ambiente,
   });
   return typeof result?.data === "number" ? result.data : 0;
+}
+
+/**
+ * Folios disponibles consultados EN VIVO al SII (requiere certificado del emisor
+ * cargado y empresa habilitada). tipoDTE: 33 = factura afecta · 39 = boleta afecta.
+ */
+export async function consultarFoliosDisponibles(
+  tipoDTE: number,
+  ambiente: 0 | 1 = AMBIENTE,
+): Promise<number> {
+  return consultarFolios("/folios/consultar/disponibles", tipoDTE, ambiente);
+}
+
+/**
+ * Folios ya timbrados y SIN USO cargados en SimpleFactura (lo que realmente
+ * permite emitir ahora, sin consultar al SII en vivo).
+ */
+export async function consultarFoliosSinUso(
+  tipoDTE: number,
+  ambiente: 0 | 1 = AMBIENTE,
+): Promise<number> {
+  return consultarFolios("/folios/consultar/sin-uso", tipoDTE, ambiente);
 }
