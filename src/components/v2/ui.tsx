@@ -123,6 +123,7 @@ const CSS = `
  font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:14px}
 .q *{box-sizing:border-box}
 .q button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+.q input{text-overflow:ellipsis}
 .q h1{font-size:26px;font-weight:800;letter-spacing:-.03em;margin:0 0 4px;color:var(--ink)}
 .q-lead{color:var(--ink3);margin:0;line-height:1.5}
 .q-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}
@@ -186,6 +187,11 @@ const CSS = `
 @media(max-width:700px){
  /* Celular: título a la izquierda y botones a la derecha, a la misma altura (si no caben, bajan alineados a la derecha). */
  .q-hd{flex-wrap:wrap;gap:10px 12px}.q-hd>div:first-child{flex:1 1 160px;min-width:0}.q-hd-a{margin-left:auto;padding-top:4px}
+ /* Dos o más botones: bajan a una fila propia a lo ancho, repartidos parejo (no quedan sueltos a la derecha ni se cortan). */
+ .q-hd>.q-hd-a:has(>:nth-child(2)),.q-hd>.q-hd-a:has(>.q-hd-a>:nth-child(2)){flex:1 1 100%;margin-left:0;padding-top:0}
+ .q-hd-a>.q-hd-a{flex:1 1 100%}
+ .q-hd-a:has(>:nth-child(2)){flex-wrap:wrap}
+ .q-hd-a:has(>:nth-child(2))>.q-btn:not(.q-ico){flex:1 1 auto;justify-content:center}
  .q-stats{grid-template-columns:1fr 1fr!important}
  .q-stats>div:nth-child(3):last-child{grid-column:1/-1}
  .q-pan .q-stats{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px}.q-pan .q-stats>div{padding:10px}.q-pan .q-stats b{font-size:15px}

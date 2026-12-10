@@ -331,11 +331,11 @@ const CSS = `
 /* Tablet: las columnas se desplazan de lado. Celular: columnas como pestañas. */
 @media(max-width:1100px) and (min-width:761px){.pd-board{grid-template-columns:repeat(4,minmax(240px,1fr));margin-right:-16px;padding-right:16px}}
 @media(max-width:760px){
- .pd-colsel{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 12px;padding:0 16px 2px;scrollbar-width:none}
- .pd-colsel::-webkit-scrollbar{display:none}
- .pd-colsel button{flex:none;display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border-radius:999px;font-weight:700;font-size:13.5px;background:#fff;box-shadow:inset 0 0 0 1px var(--pline);color:var(--ink2)}
+ .pd-colsel{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 12px}
+ .pd-colsel button{min-width:0;display:flex;align-items:center;gap:7px;padding:9px 13px;white-space:nowrap;border-radius:999px;font-weight:700;font-size:13.5px;background:#fff;box-shadow:inset 0 0 0 1px var(--pline);color:var(--ink2)}
  .pd-colsel button i{width:8px;height:8px;border-radius:50%}
- .pd-colsel button span{font-family:var(--mono);font-size:12px;color:var(--ink3)}
+ .pd-colsel button span{font-family:var(--mono);font-size:12px;color:var(--ink3);margin-left:auto}
+ .pd-colsel button em{font-style:normal;overflow:hidden;text-overflow:ellipsis}
  .pd-colsel button.on{background:var(--amber)!important;color:#fff!important;box-shadow:none}
  .pd-colsel button.on i{background:#fff!important}
  .pd-colsel button.on span{color:#fff}

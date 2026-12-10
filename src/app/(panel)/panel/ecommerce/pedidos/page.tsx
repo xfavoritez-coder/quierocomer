@@ -26,11 +26,11 @@ import Detalle from "@/components/v2/tiendaonline/pedidos/Detalle";
 import Historial from "@/components/v2/tiendaonline/pedidos/Historial";
 
 // Columnas del tablero (estados reales de OnlineOrder).
-const COLS: { id: string; label: string; statuses: OrderStatus[]; color: string }[] = [
+const COLS: { id: string; label: string; corto?: string; statuses: OrderStatus[]; color: string }[] = [
   { id: "nuevos", label: "Nuevos", statuses: ["PENDING"], color: STATUS_COLOR.PENDING },
   { id: "aceptados", label: "Aceptados", statuses: ["ACCEPTED"], color: STATUS_COLOR.ACCEPTED },
   { id: "preparando", label: "Preparando", statuses: ["PREPARING"], color: STATUS_COLOR.PREPARING },
-  { id: "listos", label: "Listos y en reparto", statuses: ["READY", "IN_DELIVERY"], color: STATUS_COLOR.READY },
+  { id: "listos", label: "Listos y en reparto", corto: "Listos y reparto", statuses: ["READY", "IN_DELIVERY"], color: STATUS_COLOR.READY },
 ];
 
 export default function EcommercePedidosPage() {
@@ -330,7 +330,7 @@ export default function EcommercePedidosPage() {
         <div className="pd-tools">
           <div className="pd-search">
             <Search />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nombre, teléfono, dirección o número…" aria-label="Buscar pedido" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nombre, teléfono o número…" aria-label="Buscar pedido" />
             {query && <button onClick={() => setQuery("")} aria-label="Limpiar búsqueda"><X /></button>}
           </div>
           {manualCount > 0 && (
@@ -354,7 +354,7 @@ export default function EcommercePedidosPage() {
           <div className="pd-colsel" role="tablist">
             {COLS.map((c) => (
               <button key={c.id} role="tab" aria-selected={colSel === c.id} className={colSel === c.id ? "on" : ""} onClick={() => ir({ col: c.id }, false)}>
-                <i style={{ background: c.color }} />{c.label}<span>{colOrders(c.statuses).length}</span>
+                <i style={{ background: c.color }} /><em>{c.corto ?? c.label}</em><span>{colOrders(c.statuses).length}</span>
               </button>
             ))}
           </div>
