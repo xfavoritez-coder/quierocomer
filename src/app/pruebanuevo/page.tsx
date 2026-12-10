@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { restaurantePublico } from "@/lib/qr/restaurantePublico";
 import TestPage from "./TestPage";
 
 export const metadata = {
@@ -61,5 +62,7 @@ export default async function PruebanuevoPage({
     );
   }
 
-  return <TestPage restaurant={restaurant} />;
+  // Seguridad: esta página pasa el local a un componente cliente (TestPage), así que se quitan
+  // tokens, llaves y correos de clientes antes de serializarlo al navegador. Ver restaurantePublico.ts.
+  return <TestPage restaurant={restaurantePublico(restaurant as any)} />;
 }
