@@ -611,9 +611,12 @@ export async function loadEcommerceLive(key: string, opts?: { fromApp?: boolean 
   const avail = resolveAvailability(parseHours(r.ecommerceHours), { deliveryEnabled: store.deliveryEnabled, pickupEnabled: store.pickupEnabled });
   // Tope de pedidos del plan alcanzado (dueño, dic 2026): la tienda se muestra cerrada hasta que suba de plan
   // o empiece el ciclo siguiente. Si la consulta falla, la tienda sigue como estaba (nunca la cierra por error).
-  const llena = await import("@/lib/billing/order-limits").then((m) => m.tiendaLlena(r.id)).catch(() => null);
+  // Plan vencido pasada la holgura (dueño, dic 2026): mismo cierre, sin fecha y sin decir por qué (no menciona pagos).
+  const ol = await import("@/lib/billing/order-limits");
+  const pausada = await ol.planPausado(r.id).catch(() => false);
+  const llena = pausada ? "2099-12-31T23:59" : await ol.tiendaLlena(r.id).catch(() => null);
   if (llena) {
-    avail.openStatus = { ...avail.openStatus, open: false, closedByClosure: true, closure: { reason: "No estamos recibiendo pedidos online por ahora", affectsDelivery: true, affectsPickup: true, until: llena } };
+    avail.openStatus = { ...avail.openStatus, open: false, closedByClosure: true, closure: { reason: ol.TEXTO_TIENDA_CERRADA, affectsDelivery: true, affectsPickup: true, until: llena } };
     avail.deliveryEnabled = false; avail.pickupEnabled = false;
   }
   const activeHHs = activeHappyHours((r.happyHours as any[]).filter((h) => appliesToChannel(h, "ecommerce")));

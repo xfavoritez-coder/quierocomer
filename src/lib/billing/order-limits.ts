@@ -95,8 +95,20 @@ export async function getOrderLimit(restaurantId: string): Promise<{ limit: numb
   return { limit: u.limite, used: u.usados, remaining: Math.max(0, u.limite - u.usados), pct: u.pct };
 }
 
+/** Texto que ve el comensal cuando la tienda no recibe pedidos (límite o plan vencido): neutro, sin hablar de pagos. */
+export const TEXTO_TIENDA_CERRADA = "No estamos recibiendo pedidos online por ahora";
+
+/** Plan vencido pasada la holgura (dueño, dic 2026): la tienda online se cierra para los comensales. Bonificados y demo, nunca. */
+export async function planPausado(restaurantId: string): Promise<boolean> {
+  const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { subscriptionStatus: true, billingExempt: true, isDemo: true } });
+  return !!r && !r.billingExempt && !r.isDemo && (r.subscriptionStatus === "PAST_DUE" || r.subscriptionStatus === "UNPAID");
+}
+
 /** ¿Puede entrar un pedido nuevo de la tienda online? */
 export async function canPlaceOrder(restaurantId: string): Promise<{ allowed: boolean; reason?: string }> {
+  if (await planPausado(restaurantId).catch(() => false)) {
+    return { allowed: false, reason: `${TEXTO_TIENDA_CERRADA}. ¡Vuelve pronto!` };
+  }
   const limits = await getOrderLimit(restaurantId);
   if (!limits) return { allowed: true };
   if (limits.remaining <= 0) {

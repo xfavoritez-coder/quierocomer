@@ -848,6 +848,11 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
       )}
 
       {/* ── Closed banner ────── */}
+      {!tenant.openStatus.open && tenant.openStatus.closedByClosure && tenant.openStatus.closure && (
+        <div className="bg-gray-100 text-gray-700 border-b border-gray-200 text-center py-3 px-4">
+          <span className="text-sm font-semibold inline-flex items-center gap-1.5"><Lock size={14} className="shrink-0" /> {tenant.openStatus.closure.reason}</span>
+        </div>
+      )}
       {/* ── Partial closure notice ────── */}
       {tenant.openStatus.open && tenant.openStatus.closure && (tenant.openStatus.closure.affectsDelivery || tenant.openStatus.closure.affectsPickup) && (
         <div className="bg-amber-50 text-amber-900 border-b border-amber-200 text-center py-2.5 px-4">
