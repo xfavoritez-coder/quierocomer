@@ -60,8 +60,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: "No se puede editar: ya se consumió parte de este lote. Bórralo y créalo de nuevo." }, { status: 409 });
   }
 
-  const precioNeto = precioUnitNeto * cantidad;
-  const precioTotal = precioUnitConIva * cantidad;
+  // Totales de la línea en pesos enteros (CLP). El precio unitario que escribió el usuario se guarda tal cual;
+  // al comprar por presentación (p. ej. $2,98/g × 900 g) el total salía con decimales.
+  const precioNeto = Math.round(precioUnitNeto * cantidad);
+  const precioTotal = Math.round(precioUnitConIva * cantidad);
   const iva = precioTotal - precioNeto;
   const LSEL = { id: true, cantidad: true, unidad: true, precioNeto: true, iva: true, precioTotal: true, precioUnitario: true, insumo: { select: { id: true, nombre: true } } } as const;
 

@@ -60,8 +60,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!Number.isFinite(cantidad) || cantidad <= 0) return NextResponse.json({ error: "Cantidad inválida" }, { status: 400 });
   if (!Number.isFinite(precioUnitNeto) || precioUnitNeto < 0) return NextResponse.json({ error: "Precio inválido" }, { status: 400 });
   if (!Number.isFinite(precioUnitConIva) || precioUnitConIva < 0) return NextResponse.json({ error: "Precio inválido" }, { status: 400 });
-  const precioNeto = precioUnitNeto * cantidad;
-  const precioTotal = precioUnitConIva * cantidad;
+  // Totales de la línea en pesos enteros (CLP). El precio unitario que escribió el usuario se guarda tal cual;
+  // al comprar por presentación (p. ej. $2,98/g × 900 g) el total salía con decimales.
+  const precioNeto = Math.round(precioUnitNeto * cantidad);
+  const precioTotal = Math.round(precioUnitConIva * cantidad);
   const iva = precioTotal - precioNeto;
 
   const rest = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { bodegaId: true } });
