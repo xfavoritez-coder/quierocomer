@@ -453,7 +453,7 @@ function Estilos() {
     .st-hx-tot{display:flex;align-items:baseline;gap:10px;margin:8px 0 2px}.st-hx-tot b{font-size:42px;font-weight:800;letter-spacing:-.03em;line-height:1;color:#292524;font-variant-numeric:tabular-nums}.st-hx-tot s{font-size:16px;color:#A8A29E;font-weight:600}
     .st-hx-av{display:flex;align-items:center;gap:14px;margin-top:14px;flex-wrap:wrap}.st-hx-av small{font-size:13px;color:#57534E}
     .st-hx-lg{display:flex}.st-hx-lg .st-lg{width:34px;height:34px;border-radius:50%;border:2.5px solid #FFF8E6;margin-right:-9px;background:#fff}.st-hx-lg .st-lg.tenue{opacity:.55}
-    .st-hx-r{display:flex;flex-direction:column;align-items:flex-end;gap:8px}.st-hx-btn{padding:13px 22px!important;font-size:15px!important;border-radius:14px!important}
+    .st-hx-r{display:flex;flex-direction:column;align-items:flex-end;gap:8px}.st-hx-btn{padding:13px 22px!important;font-size:15px!important;border-radius:14px!important;justify-content:center!important;text-align:center}
     .st-hx-bd{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #F5D27A;color:#B45309;font-size:12.5px;font-weight:700;padding:5px 11px 5px 9px;border-radius:99px;box-shadow:0 1px 2px rgba(180,83,9,.08)}.st-hx-bd svg{width:15px;height:15px}
     .st-hx-bd em{font-style:normal;color:#B45309;font-weight:800;padding-left:7px;margin-left:1px;border-left:1px solid #F5D27A}
     .st-hx-r .st-hx-tot{margin:0}.st-hx-iva{font-size:15px;font-weight:700;color:#78716C}
