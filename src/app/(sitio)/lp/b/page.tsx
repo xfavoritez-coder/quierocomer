@@ -22,12 +22,12 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://quierocomer.com" },
 };
 
-// La noche de un restaurante: lo que pasa y lo que cambia.
+// La noche de un restaurante (opción A elegida por el dueño, dic 2026): línea de tiempo nocturna, poco texto.
 const NOCHE: [hora: string, dolor: string, antes: string, ahora: string][] = [
-  ["20:47", "El local se llena", "Comandas a gritos, papelitos y un pedido que se perdió entre la caja y la cocina.", "Cada pedido entra a la misma pantalla y llega solo a la cocina, con su tiempo."],
-  ["21:30", "Se acaba el salmón", "Lo sigues vendiendo en la tienda y en las apps, y después hay que llamar a pedir disculpas.", "Lo marcas agotado una vez y desaparece de la carta, la tienda y las apps al instante."],
-  ["22:15", "Llegan los pedidos de delivery", "La app se queda con hasta un 30% de cada pedido, y el cliente queda siendo de ella.", "Tu tienda propia con 0% de comisión. El pedido es tuyo y el cliente también."],
-  ["00:10", "Cierras la caja", "Calculadora, cuaderno y una diferencia que nadie sabe explicar.", "Efectivo, tarjeta y propinas cuadrados por turno, en segundos."],
+  ["20:47", "El local se llena", "Comandas a gritos", "Cada pedido directo a cocina"],
+  ["21:30", "Se acaba el salmón", "Lo sigues vendiendo", "Agotado en todo, en un toque"],
+  ["22:15", "Llega el delivery", "La app se lleva 30%", "Tu tienda, 0% comisión"],
+  ["00:10", "Cierras la caja", "Cuaderno y calculadora", "Caja cuadrada en segundos"],
 ];
 
 export default function VarianteB() {
@@ -52,20 +52,24 @@ export default function VarianteB() {
 
       <Logos texto="Dueños que ya trabajan con QuieroComer" />
 
-      {/* Una noche en tu restaurante */}
-      <section className="sec g" id="noche" aria-labelledby="noche-t">
+      {/* Una noche en tu restaurante: cielo de noche, línea de tiempo con horas que brillan */}
+      <section className="lpb-nt" id="noche" aria-labelledby="noche-t">
+        <i className="lpb-nt-st" aria-hidden="true" /><i className="lpb-nt-luna" aria-hidden="true" />
         <div className="w">
-          <div className="c" data-rv>
-            <div className="k">Una noche cualquiera</div>
-            <h2 id="noche-t" className="h2 mx" style={{ maxWidth: 820, marginTop: 10 }}>Lo vivimos. Por eso lo arreglamos.</h2>
-            <p className="lead mx" style={{ maxWidth: 620, marginTop: 18 }}>No lo diseñamos en una oficina. Lo hicimos pensando en un viernes a las nueve de la noche, con el local lleno.</p>
+          <div data-rv>
+            <span className="lpb-nt-ey">☾ Una noche cualquiera</span>
+            <h2 id="noche-t" className="lpb-nt-h">Lo hicimos pensando en un <em>viernes a las nueve</em>, con el local lleno.</h2>
           </div>
-          <ol className="lpb-noche">
+          <ol className="lpb-nt-tl">
             {NOCHE.map(([h, t, antes, ahora]) => (
               <li key={h} data-rv>
-                <div className="lpb-h"><b>{h}</b><span>{t}</span></div>
-                <p className="lpb-antes">{antes}</p>
-                <p className="lpb-ahora"><i><Check /></i>{ahora}</p>
+                <i className="lpb-nt-dot" aria-hidden="true" />
+                <b className="lpb-nt-hr">{h}</b>
+                <span className="lpb-nt-t">{t}</span>
+                <div className="lpb-nt-c">
+                  <s>{antes}</s>
+                  <p><i><Check /></i>{ahora}</p>
+                </div>
               </li>
             ))}
           </ol>
