@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 
 const F = "var(--font-display)";
@@ -78,6 +78,127 @@ function StatCard({ label, value, sub, accent, icon }: { label: string; value: s
       {sub && <p style={{ fontFamily: F, fontSize: "0.66rem", color: "var(--adm-text3)", margin: 0 }}>{sub}</p>}
     </div>
   );
+}
+
+type Resumen = { total: number; ventas: number; porCanal: { local: number; online: number; apps: number }; serie: number[]; porHora: boolean };
+
+// Caché local del Dashboard (dueño, dic 2026: «que entrar al admin sea instantáneo»): se pinta al tiro lo último que
+// se vio y se actualiza por detrás. Solo comodidad: si el navegador no deja guardar, carga normal.
+const CK = "qc_adm_dash1:";
+function leerCache<T>(k: string): T | null { try { const v = localStorage.getItem(CK + k); return v ? (JSON.parse(v) as T) : null; } catch { return null; } }
+function guardarCache(k: string, v: unknown) { try { localStorage.setItem(CK + k, JSON.stringify(v)); } catch { /* sin espacio o bloqueado */ } }
+
+const QUE: Record<string, string> = { today: "hoy", yesterday: "ayer", week: "esta semana", month: "este mes", custom: "en el rango" };
+const VS: Record<string, string> = { today: "vs. el mismo día la semana pasada", yesterday: "vs. el mismo día la semana pasada", week: "vs. la semana anterior", month: "vs. los 30 días anteriores", custom: "vs. el período anterior" };
+
+function Curva({ serie, hasta }: { serie: number[]; hasta: number }) {
+  const s = serie.slice(0, Math.max(2, hasta));
+  const max = Math.max(1, ...s);
+  const W = 400, H = 84;
+  const pts = s.map((v, i) => [(i / (s.length - 1)) * W, H - 6 - (v / max) * (H - 18)]);
+  // Curva suave (Catmull-Rom → Bézier)
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    d += ` C${p1[0] + (p2[0] - p0[0]) / 6} ${p1[1] + (p2[1] - p0[1]) / 6}, ${p2[0] - (p3[0] - p1[0]) / 6} ${p2[1] - (p3[1] - p1[1]) / 6}, ${p2[0]} ${p2[1]}`;
+  }
+  return (
+    <svg className="pu-sp" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="puga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={GOLD} stopOpacity=".32" /><stop offset="1" stopColor={GOLD} stopOpacity="0" /></linearGradient></defs>
+      <path d={`${d} L${W} ${H} L0 ${H}Z`} fill="url(#puga)" />
+      <path d={d} fill="none" stroke={GOLD} strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/** Arranque del Dashboard (opción A del dueño, dic 2026): lo vendido a través de QuieroComer y el ingreso mensual. */
+function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; resumen: Resumen | null; prev: Resumen | null; billing: BillingData | null; data: DashData | null; ov: EcomData["overview"] | undefined }) {
+  const delta = resumen && prev && prev.total > 0 ? Math.round(((resumen.total - prev.total) / prev.total) * 100) : null;
+  const ahora = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Santiago" })).getHours() + 1;
+  const hasta = resumen ? (resumen.porHora ? (period === "today" ? ahora : 24) : resumen.serie.length) : 0;
+  // Mismos grupos que la sección de cobros de abajo.
+  const rs = billing?.restaurants || [];
+  const esActivo = (r: BillingRow) => r.subscriptionStatus === "ACTIVE" && !r.billingExempt;
+  const esVencido = (r: BillingRow) => ["CANCELED", "PAST_DUE", "UNPAID"].includes(r.subscriptionStatus) || (esActivo(r) && r.daysLeft !== null && r.daysLeft <= 0);
+  const alDia = rs.filter((r) => esActivo(r) && !esVencido(r)).length;
+  const prueba = rs.filter((r) => r.subscriptionStatus === "TRIALING").length;
+  const holgura = rs.filter((r) => esVencido(r) && esActivo(r)).length;
+  const vencidos = rs.filter((r) => esVencido(r) && !esActivo(r) && r.subscriptionStatus !== "CANCELED").length;
+  const pagando = rs.filter(esActivo).length;
+  const semana = rs.filter((r) => esActivo(r) && r.daysLeft !== null && r.daysLeft > 0 && r.daysLeft <= 7);
+  const enJuego = semana.reduce((s, r) => s + r.netAmount, 0);
+  const tot = Math.max(1, alDia + prueba + holgura + vencidos);
+  const sk = <span className="pu-sk" />;
+  return (<>
+    <style>{`
+      .pu{display:grid;grid-template-columns:1.35fr 1fr;gap:12px;margin-bottom:12px}
+      .pu-c{background:var(--adm-card);border:1px solid var(--adm-card-border);border-radius:18px;box-shadow:var(--adm-card-shadow);padding:20px 22px;min-width:0}
+      .pu-g{display:flex;flex-direction:column;padding-bottom:0;overflow:hidden;background:linear-gradient(150deg,rgba(254,172,1,.12) 0%,var(--adm-card) 58%)}
+      .pu-k{font-family:${F};font-size:.68rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--adm-text3)}
+      .pu-n{font-family:${F};font-size:2.5rem;font-weight:800;letter-spacing:-.035em;line-height:1;margin-top:10px;color:var(--adm-text);font-variant-numeric:tabular-nums}
+      .pu-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-family:${F};font-size:.78rem;color:var(--adm-text2)}
+      .pu-up{color:#16A34A;font-weight:700}.pu-dn{color:#DC2626;font-weight:700}
+      .pu-sp{display:block;width:calc(100% + 44px);margin:12px -22px 0;height:78px}
+      .pu-ch{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-family:${F};font-size:.74rem;color:var(--adm-text2)}
+      .pu-ch b{display:block;font-size:.95rem;color:var(--adm-text);margin-top:2px;font-variant-numeric:tabular-nums}
+      .pu-ch i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+      .pu-m .pu-n{font-size:2rem}
+      .pu-bar{display:flex;height:10px;border-radius:8px;overflow:hidden;margin-top:16px;gap:2px;background:var(--adm-card-border)}
+      .pu-lg{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px;margin-top:12px;font-family:${F};font-size:.76rem;color:var(--adm-text2)}
+      .pu-lg b{color:var(--adm-text)}.pu-lg i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px}
+      .pu-w{margin-top:14px;padding:9px 12px;border-radius:12px;background:rgba(254,172,1,.12);font-family:${F};font-size:.76rem;color:var(--adm-text);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+      .pu-kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
+      .pu-kp .pu-c{padding:15px 16px}.pu-kp .pu-n{font-size:1.6rem;margin-top:8px}
+      .pu-kp small{display:block;font-family:${F};font-size:.7rem;color:var(--adm-text3);margin-top:5px;line-height:1.35}
+      .pu-sk{display:inline-block;width:140px;max-width:70%;height:.8em;border-radius:8px;background:var(--adm-card-border);animation:pusk 1.2s ease-in-out infinite alternate}
+      @keyframes pusk{to{opacity:.45}}
+      @media(max-width:700px){.pu{grid-template-columns:1fr}.pu-kp{grid-template-columns:1fr 1fr;gap:10px}.pu-n{font-size:2.1rem}}
+    `}</style>
+    <div className="pu">
+      <div className="pu-c pu-g">
+        <span className="pu-k">Vendido a través de QuieroComer {QUE[period] || ""}</span>
+        <div className="pu-n">{resumen ? fmtMoney(resumen.total) : sk}</div>
+        <div className="pu-r">
+          {delta != null && <span className={delta >= 0 ? "pu-up" : "pu-dn"}>{delta >= 0 ? "▲" : "▼"} {Math.abs(delta)}%</span>}
+          {delta != null && <span>{VS[period] || ""}</span>}
+          {resumen && <span>{delta != null ? "· " : ""}{resumen.ventas.toLocaleString("es-CL")} ventas</span>}
+        </div>
+        {resumen && resumen.total > 0 && <div className="pu-ch">
+          <div><i style={{ background: GOLD }} />En el local<b>{fmtMoney(resumen.porCanal.local)}</b></div>
+          <div><i style={{ background: "#60A5FA" }} />Tienda online<b>{fmtMoney(resumen.porCanal.online)}</b></div>
+          {resumen.porCanal.apps > 0 && <div><i style={{ background: "#A78BFA" }} />Apps de delivery<b>{fmtMoney(resumen.porCanal.apps)}</b></div>}
+        </div>}
+        {resumen && resumen.total > 0 ? <Curva serie={resumen.serie} hasta={hasta} /> : <div style={{ height: 18 }} />}
+      </div>
+      <div className="pu-c pu-m">
+        <span className="pu-k">Ingreso mensual recurrente</span>
+        <div className="pu-n">{billing ? fmtMoney(billing.totalMonthlyRevenue) : sk}</div>
+        <div className="pu-r">{billing ? <span>neto · {pagando} locales pagando{pagando ? ` · promedio ${fmtMoney(Math.round(billing.totalMonthlyRevenue / pagando))}` : ""}</span> : null}</div>
+        {billing && <>
+          <div className="pu-bar">
+            {alDia > 0 && <i style={{ flex: alDia, background: "#22A06B" }} />}
+            {prueba > 0 && <i style={{ flex: prueba, background: "#8B5CF6" }} />}
+            {holgura > 0 && <i style={{ flex: holgura, background: GOLD }} />}
+            {vencidos > 0 && <i style={{ flex: vencidos, background: "#E5484D" }} />}
+            {tot === 1 && !alDia && !prueba && !holgura && !vencidos && <i style={{ flex: 1 }} />}
+          </div>
+          <div className="pu-lg">
+            <span><i style={{ background: "#22A06B" }} /><b>{alDia}</b> al día</span>
+            <span><i style={{ background: "#8B5CF6" }} /><b>{prueba}</b> en prueba</span>
+            <span><i style={{ background: GOLD }} /><b>{holgura}</b> en holgura</span>
+            <span><i style={{ background: "#E5484D" }} /><b>{vencidos}</b> vencidos</span>
+          </div>
+          {semana.length > 0 && <div className="pu-w"><span>⚠ {semana.length === 1 ? "1 vence" : `${semana.length} vencen`} esta semana</span><b>{fmtMoney(enJuego)} en juego</b></div>}
+        </>}
+      </div>
+    </div>
+    <div className="pu-kp">
+      <div className="pu-c"><span className="pu-k">📱 Carta QR</span><div className="pu-n">{data ? data.uniqueGuests.toLocaleString("es-CL") : sk}</div><small>{data ? `${data.totalSessions.toLocaleString("es-CL")} sesiones · ${fmtDuration(data.avgDurationSec)} prom.` : " "}</small></div>
+      <div className="pu-c"><span className="pu-k">🛒 Tienda online</span><div className="pu-n">{ov ? ov.totalOrders.toLocaleString("es-CL") : sk}</div><small>{ov ? (ov.totalOrders ? `${fmtMoney(ov.totalRevenue)} · ticket ${fmtMoney(Math.round(ov.avgTicket))}` : "Sin pedidos en el período") : " "}</small></div>
+      <div className="pu-c"><span className="pu-k">🔁 Vuelven</span><div className="pu-n">{ov ? `${Math.round(ov.repeatRate)}%` : sk}</div><small>{ov ? `de ${ov.uniqueCustomers.toLocaleString("es-CL")} clientes de la tienda` : " "}</small></div>
+      <div className="pu-c"><span className="pu-k">🎂 Cumpleaños</span><div className="pu-n">{data ? data.birthdaysSaved.toLocaleString("es-CL") : sk}</div><small>guardados en el período</small></div>
+    </div>
+  </>);
 }
 
 function BarList({ items }: { items: { label: string; value: number; sub?: string; value2?: string }[] }) {
@@ -247,7 +368,10 @@ export default function AdminDashboard() {
   const [billing, setBilling] = useState<BillingData | null>(null);
   const [ecom, setEcom] = useState<EcomData | null>(null);
   const [ventaLocal, setVentaLocal] = useState<VentaLocal[] | null>(null);
+  const [resumen, setResumen] = useState<Resumen | null>(null);
+  const [prev, setPrev] = useState<Resumen | null>(null);
   const [loading, setLoading] = useState(true);
+  const pedido = useRef(0);
 
   // Calcula fecha inicio del período en hora Chile (igual que el dashboard API)
   const getPeriodSince = () => {
@@ -266,8 +390,23 @@ export default function AdminDashboard() {
 
   const fetchData = useCallback(() => {
     if (sessionLoading) return;
-    setLoading(true);
     const rid = isSuper ? filterRestaurant : selectedRestaurantId;
+    // Instantáneo: si ya vimos este período, se pinta lo guardado y se refresca por detrás (sin spinner).
+    type Snap = { data?: DashData; ecom?: EcomData; ventaLocal?: VentaLocal[]; resumen?: Resumen; prev?: Resumen };
+    const key = `${isSuper ? "s" : "o"}|${period}|${rid || ""}|${customFrom}|${customTo}`;
+    const n = ++pedido.current;
+    const vivo = () => n === pedido.current; // si cambiaste de período, las respuestas viejas no pisan las nuevas
+    const conCache = period !== "custom";
+    const snap: Snap = (conCache && leerCache<Snap>(key)) || {};
+    const anota = (k: keyof Snap, v: unknown) => { (snap as Record<string, unknown>)[k] = v; if (conCache) guardarCache(key, snap); };
+    if (snap.data) {
+      setData(snap.data); setEcom(snap.ecom ?? null); setVentaLocal(snap.ventaLocal ?? null);
+      setResumen(snap.resumen ?? null); setPrev(snap.prev ?? null);
+      setLoading(false);
+    } else {
+      setLoading(true);
+      setResumen(null); setPrev(null); setEcom(null);
+    }
     const params = new URLSearchParams();
     if (rid) params.set("restaurantId", rid);
     params.set("period", period);
@@ -276,9 +415,9 @@ export default function AdminDashboard() {
     params.set("mode", "admin");
     fetch(`/api/admin/dashboard?${params}`)
       .then(r => r.json())
-      .then(d => { if (!d.error) setData(d); })
+      .then(d => { if (!d.error) { anota("data", d); if (vivo()) setData(d); } })
       .catch(() => {})
-      .finally(() => setLoading(false));
+      .finally(() => { if (vivo()) setLoading(false); });
 
     // Ecommerce data — misma fecha inicio que el dashboard
     if (isSuper) {
@@ -287,15 +426,33 @@ export default function AdminDashboard() {
       if (rid) ecomParams.set("restaurantId", rid);
       fetch(`/api/admin/ecommerce-dashboard?${ecomParams}`)
         .then(r => r.json())
-        .then(d => { if (!d.error) setEcom(d); })
+        .then(d => { if (!d.error) { anota("ecom", d); if (vivo()) setEcom(d); } })
         .catch(() => {});
 
-      // Venta total por local: aparte (es lo más pesado) → no bloquea el dashboard.
-      setVentaLocal(null);
-      fetch(`/api/admin/ventas-por-local?${ecomParams}`)
+      // Venta total por local + resumen del «Pulso»: aparte (es lo más pesado) → no bloquea el dashboard.
+      const since = new Date(getPeriodSince());
+      let until: Date | null = null;
+      if (period === "yesterday") until = new Date(since.getTime() + 86400000 - 1);
+      else if (period === "custom" && customTo) until = new Date(customTo + "T23:59:59.999-03:00");
+      const vParams = new URLSearchParams(ecomParams);
+      if (until) vParams.set("until", until.toISOString());
+      if (!snap.ventaLocal) setVentaLocal(null);
+      fetch(`/api/admin/ventas-por-local?${vParams}`)
         .then(r => r.json())
-        .then(d => { if (!d.error && Array.isArray(d.ventaTotalPorLocal)) setVentaLocal(d.ventaTotalPorLocal); else setVentaLocal([]); })
-        .catch(() => setVentaLocal([]));
+        .then(d => {
+          const vl = !d.error && Array.isArray(d.ventaTotalPorLocal) ? d.ventaTotalPorLocal : [];
+          anota("ventaLocal", vl); if (vivo()) setVentaLocal(vl);
+          if (d.resumen) { anota("resumen", d.resumen); if (vivo()) setResumen(d.resumen); }
+          // Comparación: misma ventana desplazada (hoy/ayer/semana → 7 días; mes → 30; rango → su largo).
+          const fin = until ?? new Date(Math.floor(Date.now() / 60000) * 60000); // al minuto: la caché del servidor sirve
+          const shift = period === "month" ? 30 * 86400000 : period === "custom" ? Math.max(86400000, fin.getTime() - since.getTime()) : 7 * 86400000;
+          const pParams = new URLSearchParams();
+          pParams.set("since", new Date(since.getTime() - shift).toISOString());
+          pParams.set("until", new Date(fin.getTime() - shift).toISOString());
+          if (rid) pParams.set("restaurantId", rid);
+          return fetch(`/api/admin/ventas-por-local?${pParams}`).then(r => r.json()).then(p => { if (p.resumen) { anota("prev", p.resumen); if (vivo()) setPrev(p.resumen); } });
+        })
+        .catch(() => { if (vivo() && !snap.ventaLocal) setVentaLocal([]); });
     }
   }, [sessionLoading, isSuper, filterRestaurant, selectedRestaurantId, period, customFrom, customTo]);
 
@@ -303,9 +460,11 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (!isSuper) return;
+    const c = leerCache<BillingData>("billing");
+    if (c) setBilling(c);
     fetch("/api/admin/billing")
       .then(r => r.json())
-      .then(d => setBilling(d))
+      .then(d => { if (!d?.error) { setBilling(d); guardarCache("billing", d); } })
       .catch(() => {});
   }, [isSuper]);
 
@@ -388,7 +547,8 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* ── Stat cards ── */}
+      {/* ── Pulso (super) / Stat cards (dueño) ── */}
+      {isSuper ? <Pulso period={period} resumen={resumen} prev={prev} billing={billing} data={data} ov={ov} /> :
       <div className="adm-stat-cards" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 12, marginBottom: 20 }}>
         <StatCard icon="📱" label="Visitas carta QR" value={data.uniqueGuests} accent={GOLD}
           sub={`${data.totalSessions} sesiones · ${fmtDuration(data.avgDurationSec)} prom.`} />
@@ -397,7 +557,7 @@ export default function AdminDashboard() {
             sub={`${ov.paidOrders} pagados · ${ov.uniqueCustomers} clientes`} />
         )}
         <StatCard icon="🎂" label="Cumpleaños" value={data.birthdaysSaved} accent="#f472b6" />
-      </div>
+      </div>}
 
       {/* ── Rankings grid ── */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginBottom: 20 }}>
