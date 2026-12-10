@@ -57,7 +57,8 @@ export async function totalConItems(restaurantId: string, items: ItemSel[]): Pro
   const override = new Map(subs.filter((s) => s.status === "ACTIVE" || s.status === "TRIALING").map((s) => [s.itemId, s.priceOverride]));
   // Incluido en un plan elegido: $0 (como planNuevo, que lo guarda con priceOverride = 0).
   const inc = incluidosDePlanes(items.filter((i) => i.itemType === "plan").map((i) => i.itemId));
-  const precio = (id: string) => (inc.has(id) ? 0 : override.get(id) ?? catalogo.get(id) ?? 0);
+  // priceOverride = 0 solo lo escribe «incluido en el plan»: si ya no lo incluye, vuelve a su precio.
+  const precio = (id: string) => { if (inc.has(id)) return 0; const o = override.get(id); return (o === 0 ? null : o) ?? catalogo.get(id) ?? 0; };
   const subtotal = items.reduce((s, i) => s + precio(i.itemId), 0);
   let totalNet: number;
   if (r.billingCustomPrice != null) totalNet = r.billingCustomPrice;
@@ -74,6 +75,7 @@ export async function totalConItems(restaurantId: string, items: ItemSel[]): Pro
 
 /** Deja activa exactamente esta selección (igual que applyItems de subscription-pay). Idempotente. */
 export async function aplicarItems(restaurantId: string, items: ItemSel[]) {
+  await getPricing(); // deja aplicados los módulos incluidos que se marcan en /admin/planes (incluidosDePlanes)
   const now = new Date();
   const nuevos = new Set(items.map((i) => i.itemId));
   const current = await prisma.billingSubscription.findMany({ where: { restaurantId, status: { in: ["ACTIVE", "TRIALING"] } } });
@@ -86,14 +88,19 @@ export async function aplicarItems(restaurantId: string, items: ItemSel[]) {
   for (const item of items) {
     if (!actuales.has(item.itemId)) {
       const po = inc.has(item.itemId) ? 0 : undefined;
+      const antes = await prisma.billingSubscription.findUnique({ where: { restaurantId_itemId: { restaurantId, itemId: item.itemId } }, select: { priceOverride: true } });
+      // Vuelve a activarse fuera de un plan: si quedó en $0 por haber venido incluido antes, recupera su precio.
+      const reset = po !== 0 && antes?.priceOverride === 0 ? { priceOverride: null } : {};
       await prisma.billingSubscription.upsert({
         where: { restaurantId_itemId: { restaurantId, itemId: item.itemId } },
-        update: { status: "ACTIVE", canceledAt: null, activatedAt: now, ...(po === 0 ? { priceOverride: 0 } : {}) },
+        update: { status: "ACTIVE", canceledAt: null, activatedAt: now, itemType: item.itemType, categoryId: item.categoryId, ...(po === 0 ? { priceOverride: 0 } : reset) },
         create: { restaurantId, itemId: item.itemId, itemType: item.itemType, categoryId: item.categoryId, status: "ACTIVE", ...(po === 0 ? { priceOverride: 0 } : {}) },
       });
-    } else if (inc.has(item.itemId)) {
+    } else {
       const s = current.find((c) => c.itemId === item.itemId);
-      if (s && s.priceOverride !== 0) await prisma.billingSubscription.update({ where: { id: s.id }, data: { priceOverride: 0 } });
+      if (s && inc.has(item.itemId) && s.priceOverride !== 0) await prisma.billingSubscription.update({ where: { id: s.id }, data: { priceOverride: 0 } });
+      // Ya no lo trae el plan (cambió de plan y lo mantiene): pasa a cobrarse a precio normal.
+      else if (s && !inc.has(item.itemId) && s.priceOverride === 0) await prisma.billingSubscription.update({ where: { id: s.id }, data: { priceOverride: null } });
     }
   }
   await sincronizarModulos(restaurantId, [...actuales], [...nuevos]);

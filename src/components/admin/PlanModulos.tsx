@@ -8,6 +8,7 @@
 // Los ítems antiguos que no están en el catálogo nuevo se conservan tal cual (no se cancelan).
 import { useCallback, useEffect, useState } from "react";
 import { Gift } from "lucide-react";
+import { aplicarPrecios, incluidosDePlanes } from "@/lib/precios/catalogo";
 
 type Item = { id: string; name: string; price: number; categoryId?: string | null; cobro?: string; unico?: number };
 type Sub = { itemId: string; itemType: string; categoryId: string | null; status: string; name?: string; price?: number; priceOverride?: number | null; bonificado?: boolean; bonoHasta?: string | null };
@@ -40,6 +41,7 @@ export default function PlanModulos({ restaurantId, onCambio }: { restaurantId: 
         fetch(`/api/billing/subscription-data?restaurantId=${restaurantId}&lite=1`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject())),
         fetch(`/api/admin/locales/${restaurantId}?lite=1`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject())),
       ]);
+      aplicarPrecios(a.catalog); // módulos que trae cada plan, según /admin/planes
       setCat(a.catalog);
       setSubs((a.subscriptions || []).filter((s: Sub) => s.status === "ACTIVE" || s.status === "TRIALING"));
       setFl({ plan: b.plan, posEnabled: !!b.posEnabled, ecommerceEnabled: !!b.ecommerceEnabled, appEnabled: !!b.appEnabled, orderingNavHidden: !!b.orderingNavHidden, isDemo: !!b.isDemo, billingExempt: !!b.billingExempt, billingCustomPrice: b.billingCustomPrice ?? null });
@@ -94,6 +96,15 @@ export default function PlanModulos({ restaurantId, onCambio }: { restaurantId: 
     return false;
   };
 
+  /** Al cambiar de plan: se marcan los módulos que trae el plan nuevo y se quitan los que solo venían con el anterior
+   *  (igual que en Mi suscripción). El servidor los deja en $0. */
+  const elegirPlan = (posId: string, tiendaId: string) => {
+    const nuevo = incluidosDePlanes([posId, tiendaId].filter(Boolean));
+    const viejo = incluidosDePlanes([pos, tienda].filter(Boolean));
+    const n = new Set([...mods].filter((id) => !viejo.has(id) || nuevo.has(id)));
+    nuevo.forEach((id) => { if (cat.addons.some((a) => a.id === id)) n.add(id); });
+    return guardar(posId, tiendaId, n);
+  };
   const toggleMod = (id: string) => { const n = new Set(mods); if (n.has(id)) n.delete(id); else n.add(id); guardar(pos, tienda, n); };
   const setCarta = (on: boolean) => {
     if (on === inteligente) return;
@@ -102,19 +113,25 @@ export default function PlanModulos({ restaurantId, onCambio }: { restaurantId: 
   };
   const modulos = cat.addons.filter((a) => a.id !== CARTA_INTELIGENTE);
   const bonoDe = (id: string) => subs.find((x) => x.itemId === id && x.bonificado);
+  const incPlan = incluidosDePlanes([pos, tienda].filter(Boolean));
   const especial = fl.billingCustomPrice != null;
   /** Para bonificar algo que no tiene activo: primero se le activa (como al tocarlo) y después se bonifica. */
   const activar = async (id: string): Promise<boolean> => {
     if (ids.has(id)) return true;
-    if (posPlans.some((p) => p.id === id)) return guardar(id, tienda, mods);
-    if (tiendaPlans.some((p) => p.id === id)) return guardar(pos, id, mods);
+    if (posPlans.some((p) => p.id === id)) return elegirPlan(id, tienda);
+    if (tiendaPlans.some((p) => p.id === id)) return elegirPlan(pos, id);
     const n = new Set(mods); n.add(id);
     return guardar(pos, tienda, n, id === CARTA_INTELIGENTE ? { plan: "PREMIUM" } : {});
   };
   /** Línea bajo cada plan: bonificar el plan que tiene (o el que se elija). */
   const lineaPlan = (lista: Item[], actual: string, etiqueta: string) => {
     const it = lista.find((p) => p.id === actual);
-    if (!it) return null;
+    // Sin plan elegido: se puede bonificar cualquiera (al guardar se le activa y queda en $0).
+    if (!it) return <div className="pm-bl">
+      <span><Gift />Bonificar un plan {etiqueta}:</span>
+      <span className="pm-bks">{lista.map((p) => { const nom = p.name.toLowerCase().startsWith(etiqueta.toLowerCase()) ? p.name : `${etiqueta} ${p.name}`;
+        return <button type="button" key={p.id} className="pm-bk" onClick={() => setBonoAbierto({ id: p.id, nombre: nom })}>{p.name}</button>; })}</span>
+    </div>;
     const b = bonoDe(it.id);
     const nom = it.name.toLowerCase().startsWith(etiqueta.toLowerCase()) ? it.name : `${etiqueta} ${it.name}`;
     return <div className={`pm-bl${b ? " on" : ""}`}>
@@ -130,11 +147,11 @@ export default function PlanModulos({ restaurantId, onCambio }: { restaurantId: 
       <p className="pm-nota">Al tocar se guarda y se prende o apaga en su panel.{nota ? ` ${nota}` : ""}</p>
 
       <Grupo t="Punto de venta" activo={!!pos}>
-        <div className="pm-seg">{[{ id: "", name: "Sin POS", price: 0 }, ...posPlans].map((p) => <button type="button" key={p.id || "no"} className={pos === p.id ? "on" : ""} onClick={() => pos !== p.id && guardar(p.id, tienda, mods)}>{p.name}{p.price ? <small>{clp(p.price)}</small> : null}{bonoDe(p.id) && <i className="pm-gb">Bonificado</i>}</button>)}</div>
+        <div className="pm-seg">{[{ id: "", name: "Sin POS", price: 0 }, ...posPlans].map((p) => <button type="button" key={p.id || "no"} className={pos === p.id ? "on" : ""} onClick={() => pos !== p.id && elegirPlan(p.id, tienda)}>{p.name}{p.price ? <small>{clp(p.price)}</small> : null}{bonoDe(p.id) && <i className="pm-gb">Bonificado</i>}</button>)}</div>
         {!fl.billingExempt && lineaPlan(posPlans, pos, "POS")}
       </Grupo>
       <Grupo t="Tienda online" activo={!!tienda}>
-        <div className="pm-seg">{[{ id: "", name: "Sin tienda", price: 0 }, ...tiendaPlans].map((p) => <button type="button" key={p.id || "no"} className={tienda === p.id ? "on" : ""} onClick={() => tienda !== p.id && guardar(pos, p.id, mods)}>{p.name}{p.price ? <small>{clp(p.price)}</small> : null}{bonoDe(p.id) && <i className="pm-gb">Bonificado</i>}</button>)}</div>
+        <div className="pm-seg">{[{ id: "", name: "Sin tienda", price: 0 }, ...tiendaPlans].map((p) => <button type="button" key={p.id || "no"} className={tienda === p.id ? "on" : ""} onClick={() => tienda !== p.id && elegirPlan(pos, p.id)}>{p.name}{p.price ? <small>{clp(p.price)}</small> : null}{bonoDe(p.id) && <i className="pm-gb">Bonificado</i>}</button>)}</div>
         {!fl.billingExempt && lineaPlan(tiendaPlans, tienda, "Tienda")}
       </Grupo>
       <Grupo t="Carta QR" activo>
@@ -154,7 +171,7 @@ export default function PlanModulos({ restaurantId, onCambio }: { restaurantId: 
         <div className="pm-mods">{modulos.map((a) => {
           const on = mods.has(a.id);
           const b = bonoDe(a.id);
-          const incluido = on && subs.find((x) => x.itemId === a.id)?.priceOverride === 0 && !b;
+          const incluido = on && !b && (incPlan.has(a.id) || subs.find((x) => x.itemId === a.id)?.priceOverride === 0);
           return <div key={a.id} className={`pm-modw${on ? " on" : ""}${b ? " bon" : ""}`}>
             <button type="button" role="switch" aria-checked={on} className={`pm-mod${on ? " on" : ""}`} onClick={() => toggleMod(a.id)}>
               <span><b>{a.name}</b><small>{a.cobro === "anual" ? clp(a.price) + "/año · gratis pagando anual" : a.id === "dominio" ? "Cobro anual · ver /admin/planes" : a.price ? clp(a.price) + "/mes" + (a.unico ? " + " + clp(a.unico) + " único" : "") : "Incluido"}</small></span><span className="pm-tg"><i /></span>
@@ -255,7 +272,7 @@ function Estilos() {
 .pm-mod.on .pm-tg{background:#22A06B}.pm-mod.on .pm-tg i{left:16px}
 .pm-pri{background:#FEAC01!important;border-color:#FEAC01!important;color:#fff!important}
 .pm-gb{font-style:normal;font-size:10.5px;font-weight:700;color:#A86E00;background:#FFF4D6;border-radius:99px;padding:1px 7px;margin-top:2px}
-.pm-bl{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:8px 10px;border-radius:10px;background:#FAFAF9;font-size:12.5px;color:#78716C}
+.pm-bl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:8px 10px;border-radius:10px;background:#FAFAF9;font-size:12.5px;color:#78716C}
 .pm-bl>span{display:flex;align-items:center;gap:6px;min-width:0}.pm-bl svg{width:14px;height:14px;flex:none;color:#A8A29E}
 .pm-bl.on{background:#FFF8E6}.pm-bl.on svg{color:#D18E00}.pm-bl b{color:#A86E00;font-weight:700}
 .pm-bk{flex:none;border:1px solid #F1CF85;background:#fff;color:#A86E00;border-radius:99px;padding:4px 11px;font:700 12px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
@@ -264,7 +281,7 @@ function Estilos() {
 .pm-modw.on{border-color:#BFE3CF}.pm-modw.bon{border-color:#F1CF85}
 .pm-modw .pm-mod{border:0;border-radius:0;flex:1}
 .pm-mb{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px 7px 12px;border-top:1px solid #F3F1EC;font-size:11.5px;color:#A8A29E}
-.pm-mb>span{display:flex;align-items:center;gap:5px;min-width:0}.pm-mb svg{width:13px;height:13px;color:#D18E00;flex:none}.pm-mb b{color:#A86E00}.pm-bt{display:flex;flex-direction:column;line-height:1.25;min-width:0}.pm-bt small{font-size:11px;color:#A8A29E;white-space:nowrap}
+.pm-mb>span{display:flex;align-items:center;gap:5px;min-width:0}.pm-mb svg{width:13px;height:13px;color:#D18E00;flex:none}.pm-mb b{color:#A86E00}.pm-bks{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.pm-bks .pm-bk{white-space:nowrap}.pm-bt{display:flex;flex-direction:column;line-height:1.25;min-width:0}.pm-bt small{font-size:11px;color:#A8A29E;white-space:nowrap}
 .pm-modw.bon .pm-mb{background:#FFF8E6}
 .pm-mb .pm-bk{padding:3px 10px;font-size:11.5px}
 .pm-nb{margin-top:14px}

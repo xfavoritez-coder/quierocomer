@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth } from "@/lib/adminAuth";
-import { sincronizarModulos } from "@/lib/billing/subscription-helpers";
+import { aplicarItems } from "@/lib/billing/grupo-items";
+import { getPricing } from "@/lib/pricing";
+import { incluidosDePlanes } from "@/lib/precios/catalogo";
 
 /**
  * POST /api/billing/update-subscription
@@ -25,36 +27,23 @@ export async function POST(req: NextRequest) {
     items: { itemId: string; itemType: string; categoryId: string | null }[];
   };
 
-  const now = new Date();
+  // Módulos que trae el plan elegido (los de /admin/planes): se agregan solos y quedan en $0, igual que al
+  // pagar desde Mi suscripción. Al cambiar de plan, aplicarItems devuelve a precio normal lo que ya no incluye.
+  await getPricing();
+  const ya = new Set(items.map((i) => i.itemId));
+  incluidosDePlanes(items.filter((i) => i.itemType === "plan").map((i) => i.itemId)).forEach((m) => {
+    if (!ya.has(m)) items.push({ itemId: m, itemType: "addon", categoryId: null });
+  });
   const newItemIds = new Set(items.map(i => i.itemId));
-
-  // Get current active subscriptions
   const current = await prisma.billingSubscription.findMany({
     where: { restaurantId, status: { in: ["ACTIVE", "TRIALING"] } },
+    select: { itemId: true },
   });
-
   const currentIds = new Set(current.map(s => s.itemId));
-
-  // Deactivate items that are no longer selected
-  const toDeactivate = current.filter(s => !newItemIds.has(s.itemId));
-  for (const s of toDeactivate) {
-    await prisma.billingSubscription.update({
-      where: { id: s.id },
-      data: { status: "CANCELED", canceledAt: now },
-    });
-  }
-
-  // Activate new items
   const toActivate = items.filter(i => !currentIds.has(i.itemId));
-  for (const item of toActivate) {
-    await prisma.billingSubscription.upsert({
-      where: { restaurantId_itemId: { restaurantId, itemId: item.itemId } },
-      update: { status: "ACTIVE", canceledAt: null, activatedAt: now, itemType: item.itemType, categoryId: item.categoryId },
-      create: { restaurantId, itemId: item.itemId, itemType: item.itemType, categoryId: item.categoryId, status: "ACTIVE" },
-    });
-  }
+  const toDeactivate = current.filter(s => !newItemIds.has(s.itemId));
 
-  await sincronizarModulos(restaurantId, [...currentIds], [...newItemIds]);
+  await aplicarItems(restaurantId, items);
 
   // Log the change
   await prisma.panelActivity.create({
