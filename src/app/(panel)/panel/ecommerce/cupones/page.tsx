@@ -26,6 +26,7 @@ export default function CouponsPage() {
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [dishes, setDishes] = useState<Dish[]>([]);
   const [uses, setUses] = useState<Record<string, number>>({});
+  const [brand, setBrand] = useState<{ shared: boolean; branches: string[] }>({ shared: false, branches: [] });
   const [expanded, setExpanded] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -35,7 +36,7 @@ export default function CouponsPage() {
     setLoading(true);
     fetch(`/api/panel/ecommerce/coupons?restaurantId=${restaurantId}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d) { setCoupons(parseCoupons(d.coupons)); setDishes(d.dishes || []); setUses(d.uses || {}); } })
+      .then((d) => { if (d) { setCoupons(parseCoupons(d.coupons)); setDishes(d.dishes || []); setUses(d.uses || {}); setBrand(d.brand || { shared: false, branches: [] }); } })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [restaurantId]);
@@ -73,6 +74,13 @@ export default function CouponsPage() {
           <p style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text2)", margin: "2px 0 0" }}>Códigos con % o monto fijo, vigencia, mínimo y límites de uso.</p>
         </div>
       </div>
+
+      {brand.shared && (
+        <div style={{ display: "flex", gap: 8, alignItems: "flex-start", background: `${ACCENT}12`, border: `1px solid ${ACCENT}33`, borderRadius: 12, padding: "10px 12px", marginBottom: 16, fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text2)" }}>
+          <Ticket size={15} color={ACCENT} style={{ flexShrink: 0, marginTop: 1 }} />
+          <span>Estos cupones se comparten con {brand.branches.length === 1 ? brand.branches[0] : `las sucursales de la marca (${brand.branches.join(", ")})`}. Al guardar, los cambios aplican en todas. El <b>límite de usos es por sucursal</b> (cada una su cuota).</span>
+        </div>
+      )}
 
       {loading ? (
         <CargaQC enLinea />

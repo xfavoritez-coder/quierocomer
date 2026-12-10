@@ -17,7 +17,8 @@ import { parseCentroPedidosConfig } from "@/lib/ecommerce/config";
 import { isValidPhoneCL, normalizePhoneCL, PHONE_CL_ERROR } from "@/lib/ecommerce/phoneCL";
 import { fireMetaPurchase } from "@/lib/meta/capi";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
-import { parseCoupons, validateCoupon, computeDiscount } from "@/lib/ecommerce/coupons";
+import { validateCoupon, computeDiscount } from "@/lib/ecommerce/coupons";
+import { findBrandCoupon } from "@/lib/ecommerce/brandCoupons";
 import { isRecoveryCouponCode, validateRecoveryCoupon } from "@/lib/ecommerce/recoveryCoupon";
 import { registerCouponUse } from "@/lib/ecommerce/couponUse";
 import { sendOrderStatusEmail } from "@/lib/ecommerce/orderEmails";
@@ -258,7 +259,9 @@ export async function POST(req: NextRequest) {
     let couponNote: string | null = null;
     let couponError: string | null = null;
     if (couponCode) {
-      const found = parseCoupons(restaurant.ecommerceCoupons).find((c) => c.code === String(couponCode).toUpperCase().trim());
+      // Cupón de tienda compartido por marca (mismo brandSlug): la definición vale
+      // en todas las sucursales; los límites de uso se cuentan por sucursal (abajo).
+      const found = await findBrandCoupon(restaurant.id, String(couponCode));
       if (!found && isRecoveryCouponCode(String(couponCode))) {
         // Cupón de recuperación (VUELVE-*): vive en RecoveryEnrollment; vale en cualquier sucursal de la marca.
         const r = await validateRecoveryCoupon(String(couponCode), restaurant.id);

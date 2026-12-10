@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { parseCoupons, validateCoupon, computeDiscount } from "@/lib/ecommerce/coupons";
+import { validateCoupon, computeDiscount } from "@/lib/ecommerce/coupons";
+import { findBrandCoupon } from "@/lib/ecommerce/brandCoupons";
 import { isRecoveryCouponCode, validateRecoveryCoupon } from "@/lib/ecommerce/recoveryCoupon";
 
 export const runtime = "nodejs";
@@ -24,7 +25,9 @@ export async function POST(req: NextRequest) {
     if (!restaurant || !restaurant.ecommerceEnabled) return NextResponse.json({ valid: false, error: "Tienda no disponible" });
 
     const normalCode = String(code).toUpperCase().trim();
-    const coupon = parseCoupons(restaurant.ecommerceCoupons).find((c) => c.code === normalCode);
+    // Cupones de tienda compartidos por marca (mismo brandSlug). Las definiciones
+    // valen en todas las sucursales; los límites de uso se cuentan por sucursal.
+    const coupon = await findBrandCoupon(restaurant.id, normalCode);
 
     // Cupones de recuperación (VUELVE-*): viven en RecoveryEnrollment, no en el JSON.
     // Misma validación que el checkout (misma marca + un solo uso).

@@ -8,7 +8,8 @@ import { nextOrderNumber } from "@/lib/ecommerce/orderNumber";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { parseWaitMinutes, validateScheduledFor } from "@/lib/ecommerce/scheduling";
 import { parseHours } from "@/lib/ecommerce/hours";
-import { parseCoupons, validateCoupon, computeDiscount } from "@/lib/ecommerce/coupons";
+import { validateCoupon, computeDiscount } from "@/lib/ecommerce/coupons";
+import { findBrandCoupon } from "@/lib/ecommerce/brandCoupons";
 import { isRecoveryCouponCode, validateRecoveryCoupon } from "@/lib/ecommerce/recoveryCoupon";
 import { registerCouponUse } from "@/lib/ecommerce/couponUse";
 import { parseCentroPedidosConfig, posScheduleSettings } from "@/lib/ecommerce/config";
@@ -163,8 +164,8 @@ export async function POST(req: NextRequest) {
       // y la nota si es válido; si no, si el código EXISTE en ese local (para preferir su
       // error específico sobre un simple "no encontrado" de otra marca).
       const resolveFor = async (ownerId: string): Promise<{ ok: true; discount: number; note: string | null; code: string } | { ok: false; exists: boolean; error: string }> => {
-        const owner = await prisma.restaurant.findUnique({ where: { id: ownerId }, select: { ecommerceCoupons: true } });
-        const found = parseCoupons(owner?.ecommerceCoupons).find((c) => c.code === rawCoupon);
+        // Cupón de tienda compartido por marca (mismo brandSlug); límites por sucursal.
+        const found = await findBrandCoupon(ownerId, rawCoupon);
         if (!found && isRecoveryCouponCode(rawCoupon)) {
           const r = await validateRecoveryCoupon(rawCoupon, ownerId);
           if (r.ok) return { ok: true, discount: computeDiscount(r.coupon, subtotal, fee), note: null, code: r.coupon.code };
