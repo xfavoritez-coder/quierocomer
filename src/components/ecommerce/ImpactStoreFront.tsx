@@ -324,30 +324,28 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
 
       {/* ── Selector de entrega — DISTINTIVO, arriba del banner (puerta de entrada al pedido) ── */}
       <div className="imp-menu-grid" style={{ position: "relative", zIndex: 1, padding: "14px 14px 0" }}>
+        {/* Mismo lenguaje que el anuncio de abajo: vidrio oscuro con borde del color de la tienda,
+            sin bloques sólidos (lo único sólido en Impact son los botones de acción). */}
         <button onClick={() => setDeliveryModalOpen(true)} style={{
-          width: "100%", display: "flex", alignItems: "center", gap: 12, borderRadius: 18,
-          padding: "13px 15px", color: "#fff", cursor: "pointer", textAlign: "left",
-          background: deliverySelected
-            ? "rgba(255,255,255,0.07)"
-            : `color-mix(in srgb, ${accent} 13%, rgba(255,255,255,0.06))`,
-          backdropFilter: "blur(16px) saturate(160%)",
-          WebkitBackdropFilter: "blur(16px) saturate(160%)",
+          width: "100%", display: "flex", alignItems: "center", gap: 12, borderRadius: 16,
+          padding: "12px 14px", color: "#fff", cursor: "pointer", textAlign: "left",
+          background: "rgba(8,8,8,0.32)",
+          backdropFilter: "blur(12px)",
+          WebkitBackdropFilter: "blur(12px)",
           border: deliverySelected
-            ? "1px solid rgba(255,255,255,0.16)"
-            : `1px solid color-mix(in srgb, ${accent} 34%, rgba(255,255,255,0.26))`,
-          boxShadow: deliverySelected
-            ? "inset 0 1px 0 rgba(255,255,255,0.16)"
-            : `inset 0 1px 0 rgba(255,255,255,0.22), 0 8px 24px color-mix(in srgb, ${accent} 22%, transparent)`,
+            ? "1px solid rgba(255,255,255,0.14)"
+            : `1px solid color-mix(in srgb, ${accent} 45%, transparent)`,
+          boxShadow: "inset 0 0 12px rgba(255,255,255,0.03)",
         }}>
-          <span style={{ flexShrink: 0, width: 42, height: 42, borderRadius: 13, display: "grid", placeItems: "center", background: accent, boxShadow: "inset 0 1px 0 rgba(255,255,255,0.4), 0 3px 10px rgba(0,0,0,0.3)" }}>
-            <MapPin size={21} color="#fff" strokeWidth={2.4} />
+          <span style={{ flexShrink: 0, width: 40, height: 40, borderRadius: 12, display: "grid", placeItems: "center", background: `color-mix(in srgb, ${accent} 14%, transparent)`, border: `1px solid color-mix(in srgb, ${accent} 35%, transparent)` }}>
+            <MapPin size={19} color={`color-mix(in srgb, ${accent} 60%, #ffffff)`} strokeWidth={2.2} />
           </span>
           <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
-            <span style={{ fontSize: "0.68rem", fontWeight: 800, letterSpacing: "0.5px", textTransform: "uppercase", color: deliverySelected ? "rgba(255,255,255,0.5)" : `color-mix(in srgb, ${accent} 45%, #ffffff)` }}>{deliveryEyebrow}</span>
+            <span style={{ fontSize: "0.66rem", fontWeight: 700, letterSpacing: "0.6px", textTransform: "uppercase", color: "rgba(255,255,255,0.55)" }}>{deliveryEyebrow}</span>
             <span style={{ fontSize: "1rem", fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", lineHeight: 1.15 }}>{deliveryLabel}</span>
           </span>
-          <span style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 2, fontSize: "0.8rem", fontWeight: 800, color: accent }}>
-            {deliverySelected ? "Cambiar" : "Elegir"}<ChevronRight size={16} color={accent} />
+          <span style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 2, fontSize: "0.8rem", fontWeight: 700, color: `color-mix(in srgb, ${accent} 60%, #ffffff)` }}>
+            {deliverySelected ? "Cambiar" : "Elegir"}<ChevronRight size={16} />
           </span>
         </button>
       </div>

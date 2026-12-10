@@ -1230,12 +1230,12 @@ export function DeliveryModal({ tenant, primaryColor, onClose, siblings, variant
         {/* Tabs */}
         <div className={`flex gap-2 ${variant === "modern" ? "px-6 pb-4" : "p-4"}`}>
           {tenant.pickupEnabled && (
-            <button onClick={() => setTab("pickup")} className={`flex-1 py-3 ${variant === "modern" ? "rounded-full" : "rounded-xl"} font-bold text-sm border transition flex items-center justify-center gap-2 ${tab === "pickup" ? "text-white border-transparent" : "text-gray-600 border-gray-200 bg-white hover:bg-gray-50"}`} style={tab === "pickup" ? { background: primaryColor } : {}}>
+            <button onClick={() => setTab("pickup")} className={`qc-dm-tab${tab === "pickup" ? " on" : ""} flex-1 py-3 ${variant === "modern" ? "rounded-full" : "rounded-xl"} font-bold text-sm border transition flex items-center justify-center gap-2 ${tab === "pickup" ? "text-white border-transparent" : "text-gray-600 border-gray-200 bg-white hover:bg-gray-50"}`} style={tab === "pickup" ? { background: primaryColor } : {}}>
               <Store className="w-4 h-4" /> Retiro
             </button>
           )}
           {tenant.deliveryEnabled && (
-            <button onClick={() => setTab("delivery")} className={`flex-1 py-3 ${variant === "modern" ? "rounded-full" : "rounded-xl"} font-bold text-sm border transition flex items-center justify-center gap-2 ${tab === "delivery" ? "text-white border-transparent" : "text-gray-600 border-gray-200 bg-white hover:bg-gray-50"}`} style={tab === "delivery" ? { background: primaryColor } : {}}>
+            <button onClick={() => setTab("delivery")} className={`qc-dm-tab${tab === "delivery" ? " on" : ""} flex-1 py-3 ${variant === "modern" ? "rounded-full" : "rounded-xl"} font-bold text-sm border transition flex items-center justify-center gap-2 ${tab === "delivery" ? "text-white border-transparent" : "text-gray-600 border-gray-200 bg-white hover:bg-gray-50"}`} style={tab === "delivery" ? { background: primaryColor } : {}}>
               <MapPin className="w-4 h-4" /> Delivery
             </button>
           )}

@@ -12,6 +12,10 @@ export default function ImpactSkin() {
 
 const CSS = `
 .qc-impact{color:#f0f0f0;color-scheme:dark}
+/* Modal «¿Cómo quieres tu pedido?»: la opción elegida va sutil (tinte + borde del color);
+   lo único sólido es el botón Confirmar. */
+.qc-impact .qc-dm-tab{background:rgba(255,255,255,0.04) !important;border-color:rgba(255,255,255,0.12) !important;color:#9a9a9a !important}
+.qc-impact .qc-dm-tab.on{background:color-mix(in srgb,var(--carta-accent) 14%,transparent) !important;border-color:color-mix(in srgb,var(--carta-accent) 60%,transparent) !important;color:#fff !important}
 .qc-impact .bg-white{background:#1a1a1a !important}
 .qc-impact .bg-gray-50{background:#151515 !important}
 .qc-impact .bg-gray-100{background:#242424 !important}
