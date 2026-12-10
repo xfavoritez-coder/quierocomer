@@ -73,8 +73,7 @@ export default function PaginaLinksVista({ nombre, logoUrl, frase, portada, boto
         <div className="pl-bts">
           {botones.map((b) => {
             const I = ICONO[b.icono] || Link2;
-            // Dueño (dic 2026): todos iguales, sin destacado ni subtexto; ícono y título centrados en el botón pero alineados
-            // entre sí (columna central compartida con subgrid: la marca el título más largo).
+            // Diseño A (dueño, dic 2026): ícono de línea sin caja, título a la izquierda, borde fino del color; el primero resaltado.
             return (
               <a key={b.id} className="pl-bt" href={b.url} {...(b.externo ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={() => onClic?.(b.id)}>
                 <span className="pl-bx"><span className="pl-bi"><I /></span><b>{b.titulo}</b></span>
@@ -115,21 +114,19 @@ main.pl h1{color:var(--tx);margin:12px 0 0;font-size:25px;font-weight:800;letter
 .pl-horas div{display:flex;justify-content:space-between;font-size:13px;padding:5px 0;color:var(--tx2)}.pl-horas b{font-weight:600;color:var(--tx);font-variant-numeric:tabular-nums}
 .pl-horas div.hoy span,.pl-horas div.hoy b{color:var(--ac);font-weight:700}
 .pl-redes{display:flex;gap:10px;margin-top:16px}
-.pl-redes a{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--tx);background:var(--bt);box-shadow:inset 0 0 0 1px var(--btl);transition:transform .15s}.pl-redes a:hover{transform:translateY(-2px)}
-.pl-bts{width:100%;display:flex;flex-direction:column;gap:10px;margin-top:34px}
-@supports (grid-template-columns:subgrid){
-.pl-bts{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
-.pl-bts .pl-bt{grid-column:1/-1;display:grid;grid-template-columns:subgrid;column-gap:0}
-.pl-bts .pl-bx{grid-column:2;flex:none}
-.pl-bts .pl-ar{grid-column:3;justify-self:end}
-}
-.pl-bt{position:relative;display:flex;align-items:center;gap:14px;text-align:left;text-decoration:none;color:var(--tx);background:var(--bt);box-shadow:inset 0 0 0 1px var(--btl);border-radius:18px;padding:14px 16px;min-height:64px;transition:transform .15s}
-.pl-bt:hover{transform:translateY(-1px)}
-.pl-bt.pr{background:var(--ac);color:var(--act,#2B2118);box-shadow:0 10px 24px -12px color-mix(in srgb,var(--ac) 80%,transparent)}
-.pl-bi{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--ac)}
-.pl-bt.pr .pl-bi{background:rgba(255,255,255,.28);color:var(--act,#2B2118)}.pl-bt.pr small{color:var(--act,#2B2118);opacity:.8}
-.pl-bi svg{width:19px;height:19px}
-.pl-bx{flex:1;min-width:0;display:flex;align-items:center;gap:14px}.pl-bx b{display:block;font-size:15.5px;font-weight:700;line-height:1.25}.pl-bx small{display:block;font-size:12.5px;opacity:.75;margin-top:2px}
-.pl-ar{flex:none;width:18px;height:18px;opacity:.45}
+.pl-redes a{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--ac);background:transparent;border:1px solid color-mix(in srgb,var(--ac) 35%,transparent);transition:transform .15s}.pl-redes a:hover{transform:translateY(-2px)}
+.pl-bts{width:100%;display:flex;flex-direction:column;gap:10px;margin-top:30px}
+.pl-bt{position:relative;display:flex;align-items:center;gap:16px;text-align:left;text-decoration:none;color:var(--tx);background:var(--bt);border:1px solid color-mix(in srgb,var(--ac) 24%,transparent);border-radius:14px;padding:0 18px;min-height:58px;transition:transform .15s,border-color .15s}
+.pl-d .pl-bt{background:rgba(255,255,255,.025)}
+.pl-bt:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--ac) 55%,transparent)}
+/* Diseño A (dueño, dic 2026): el primer botón va resaltado con borde y brillo del color de la página. */
+.pl-bt:first-child{border-color:color-mix(in srgb,var(--ac) 70%,transparent);background:linear-gradient(100deg,color-mix(in srgb,var(--ac) 16%,var(--bt)),color-mix(in srgb,var(--ac) 4%,var(--bt)));box-shadow:0 8px 24px -14px var(--ac)}
+.pl-d .pl-bt:first-child{background:linear-gradient(100deg,color-mix(in srgb,var(--ac) 16%,transparent),color-mix(in srgb,var(--ac) 4%,transparent))}
+.pl-bi{display:grid;place-items:center;flex:none;color:var(--ac)}
+.pl:not(.pl-d) .pl-bi{color:color-mix(in srgb,var(--ac) 82%,#000)}
+.pl:not(.pl-d) .pl-redes a{color:color-mix(in srgb,var(--ac) 82%,#000)}
+.pl-bi svg{width:22px;height:22px;stroke-width:1.6}
+.pl-bx{flex:1;min-width:0;display:flex;align-items:center;gap:16px}.pl-bx b{display:block;font-size:15.5px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis}
+.pl-ar{flex:none;width:18px;height:18px;opacity:.5;stroke-width:1.8}
 .pl-pw{margin-top:34px;font-size:11.5px;color:var(--tx2);text-decoration:none;opacity:.8}.pl-pw b{font-weight:700}
 `;
