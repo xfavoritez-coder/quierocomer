@@ -29,9 +29,17 @@ type Accion = "ingreso" | "retiro" | "ajustar";
 const u = (x: string) => UNIDAD_LABEL[x] || x.toLowerCase();
 // Nombre del producto, con su unidad entre paréntesis si la config lo pide (ej: "Arroz Sushi (Kilo)").
 const nombreUn = (nombre: string, unidadBase: string, on: boolean) => on ? `${nombre} (${UNIDAD_NOMBRE[unidadBase] || UNIDAD_LABEL[unidadBase] || unidadBase})` : nombre;
-// Unidades discretas (se cuentan por pieza): admiten «presentación» (contenido en peso/volumen).
+// Unidades discretas (se cuentan por pieza): admiten «presentación» (contenido en peso/volumen o en piezas).
 const DISCRETAS = ["UN", "DOCENA", "PAQUETE", "CAJA", "BANDEJA", "ATADO"];
-const MEDIBLES = ["GR", "KG", "ML", "LT"];
+// Unidades que puede tener el «contenido» de una presentación: peso, volumen o conteo.
+const CONTENIDO = ["GR", "KG", "ML", "LT", "UN", "DOCENA"];
+// Opciones de contenido para una base: se excluye la dimensión de la base (el puente convierte
+// entre dimensiones distintas: 1 caja = 100 un, 1 sobre = 5 g). Así «un» no admite «un».
+const DIM_UN = ["UN", "DOCENA"];
+const opcionesContenido = (base: string) => {
+  const misma = DIM_UN.includes(base) ? DIM_UN : ["GR", "KG"].includes(base) ? ["GR", "KG"] : ["ML", "LT"].includes(base) ? ["ML", "LT"] : [];
+  return CONTENIDO.filter((x) => !misma.includes(x));
+};
 const tienePres = (it?: { contenidoPorUnidad?: number | null; unidadContenido?: string | null } | null) => !!(it && it.contenidoPorUnidad && it.contenidoPorUnidad > 0 && it.unidadContenido);
 const COLS = ["#F6E7CF", "#E3EFDF", "#F3E1DA", "#E4E9F2", "#EFE6F2", "#E8EEE0", "#F4EBD8"];
 const col = (s: string) => COLS[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % COLS.length];
@@ -393,11 +401,11 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
         </Field>
       )}
       {DISCRETAS.includes(d.unidad) && (
-        <Field label="Presentación" opt hint="Cuánto contiene 1 unidad, para usar este producto en gramos o ml dentro de recetas y retiros. Ej: 1 sobre = 5 g. Déjalo vacío si no aplica.">
+        <Field label="Presentación" opt hint="Cuánto contiene 1 unidad, para usar este producto en gramos, ml o unidades dentro de recetas y retiros. Ej: 1 sobre = 5 g · 1 caja = 100 un. Déjalo vacío si no aplica.">
           <div className="q-presrow">
             <span>1 {u(d.unidad)} =</span>
             <input inputMode="decimal" value={d.contenido} onChange={(e) => set("contenido", e.target.value.replace(/[^\d.]/g, ""))} placeholder="0" />
-            <select value={d.unidadContenido} onChange={(e) => set("unidadContenido", e.target.value)}>{MEDIBLES.map((x) => <option key={x} value={x}>{UNIDAD_NOMBRE[x]} ({UNIDAD_LABEL[x]})</option>)}</select>
+            <select value={d.unidadContenido} onChange={(e) => set("unidadContenido", e.target.value)}>{opcionesContenido(d.unidad).map((x) => <option key={x} value={x}>{UNIDAD_NOMBRE[x]} ({UNIDAD_LABEL[x]})</option>)}</select>
           </div>
         </Field>
       )}
