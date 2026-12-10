@@ -105,7 +105,7 @@ export async function capiPaso2Completed(opts: {
   };
   await Promise.all([
     sendCapiEvent({ ...base, eventName: "CompleteRegistration", eventId: `paso2_reg_${opts.leadId}` }),
-    sendCapiEvent({ ...base, eventName: "Purchase", eventId: `paso2_pur_${opts.leadId}` }),
+    sendCapiEvent({ ...base, eventName: "Purchase", eventId: `paso2_pur_${opts.leadId}`, value: 0 }), // registro gratis: $0
   ]);
 }
 
@@ -153,6 +153,6 @@ export async function capiPruebaLanding(opts: {
   };
   await Promise.all([
     sendCapiEvent({ ...base, eventName: "CompleteRegistration", eventId: `${opts.eventId}_reg`, contentName: "Prueba 7 días (landing)" }),
-    sendCapiEvent({ ...base, eventName: "Purchase", eventId: `${opts.eventId}_pur`, contentName: "Plan PREMIUM" }),
+    sendCapiEvent({ ...base, eventName: "Purchase", eventId: `${opts.eventId}_pur`, contentName: "Prueba 7 días (landing)", value: 0 }), // $0: no es venta
   ]);
 }

@@ -29,8 +29,7 @@ export default function ExitoClient({ restaurant, plan, stillProcessing }: Props
     const p = plan || "PREMIUM";
     trackStartTrial(p);
     // Fire Purchase so Facebook Ads can track conversions
-    const PLAN_VALUES: Record<string, number> = { FREE: 44900, GOLD: 41650, PREMIUM: 53431 };
-    trackPurchase(p, PLAN_VALUES[p] || 49900);
+    trackPurchase(p, 0); // prueba gratis: $0, no marca venta
   }, []);
 
   return (

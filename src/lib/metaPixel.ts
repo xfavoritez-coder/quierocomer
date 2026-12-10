@@ -32,7 +32,7 @@ function fbq(event: string, params?: FbqParams) {
 /** User creates an account */
 export function trackRegistration() {
   fbq("CompleteRegistration", { currency: "CLP", value: 49900 });
-  fbq("Purchase", { content_name: "Registro", currency: "CLP", value: 49900 });
+  fbq("Purchase", { content_name: "Registro", currency: "CLP", value: 0 }); // registro gratis: $0, no suma como venta
 }
 
 /** Landing/planes: user submits local name + email to start */
@@ -52,7 +52,8 @@ export function trackStartTrial(plan: string) {
 
 /** Paid plan activated (Gold/Premium via MercadoPago) */
 export function trackPurchase(plan: string, value: number) {
-  const v = typeof value === "number" && value > 0 ? value : 49900;
+  // 0 = registro o prueba gratis (dueño, dic 2026: queda el evento pero no marca venta).
+  const v = typeof value === "number" && value >= 0 ? value : 49900;
   fbq("Purchase", { content_name: `Plan ${plan}`, currency: "CLP", value: v });
 }
 
@@ -64,7 +65,7 @@ export function trackCartaUpload() {
 /** Subir carta — paso 2 completado (datos del local = lead real con contacto) */
 export function trackCartaInfo() {
   fbq("CompleteRegistration", { content_name: "Subir Carta Completo", currency: "CLP", value: 49900 });
-  fbq("Purchase", { content_name: "Subir Carta Completo", currency: "CLP", value: 49900 });
+  fbq("Purchase", { content_name: "Subir Carta Completo", currency: "CLP", value: 0 }); // registro gratis: $0
 }
 
 /** Carta lista — confirmación final (refuerzo de conversión) */

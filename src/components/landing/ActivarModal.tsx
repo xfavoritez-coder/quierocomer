@@ -41,7 +41,7 @@ export default function ActivarModal({ open, onClose }: Props) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error al enviar");
-      trackPurchase("PREMIUM", 49900);
+      trackPurchase("PREMIUM", 0); // registro gratis: $0
       try {
         sessionStorage.setItem("qc_welcome", JSON.stringify({
           localName: data.localName || formData.localName,

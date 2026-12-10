@@ -52,6 +52,9 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
   const [abierta, setAbierta] = useState(false);
   const c = calcular(sel, promo, bonos.map((b) => b.id));
   const bonoDe = (id: string) => bonos.find((b) => b.id === id);
+  // Módulos que trae un plan elegido que está bonificado: se ven «Bonificado con tu plan» (ya van en $0 por venir incluidos).
+  const incBonificado = new Set<string>();
+  PRODUCTOS_CAT.forEach((pr) => { const id = sel.planes[pr.k]; const pl = id ? pr.planes.find((x) => x.id === id) : null; if (pl && bonoDe(pl.id)) pl.inc.forEach((i) => incBonificado.add(i)); });
   // Multisucursal (dueño, dic 2026): el carrito y el resumen muestran lo mismo que el bloque de pagar.
   const mm = !dirty && !sel.anual && multi && multi.pct > 0 ? Math.round((c.mes * multi.pct) / 100) : 0;
   const totalV = c.total - mm;
@@ -133,7 +136,7 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
                 <button type="button" className={`vp-ex${inc ? " inc" : ""}${soon ? " soon" : ""}`} aria-pressed={on} aria-disabled={inc || soon} onClick={() => { if (!inc && !soon) togMod(m.id); }}>
                   {inc ? <span className="vp-ck" aria-hidden /> : soon ? <span className="vp-soon">Próximamente</span> : <span className="vp-sw" aria-hidden />}
                   <span className={`vp-p${inc ? " i" : ""}`}>
-                    {inc ? <><s>{$(m.p)}</s><span>Incluido</span></>
+                    {inc ? <><s>{$(m.p)}</s><span>{incBonificado.has(m.id) ? "Bonificado con tu plan" : "Incluido"}</span></>
                       : bonoDe(m.id) ? <><s>{$(m.p)}</s><span>Bonificado</span></>
                       : m.anual ? (sel.anual
                         ? <span className="vp-pa"><span><s>{$(m.p)}</s> <b className="g">Gratis</b></span><small className="g">✓ Con tu pago anual</small></span>

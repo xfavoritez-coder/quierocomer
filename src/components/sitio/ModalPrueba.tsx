@@ -70,7 +70,8 @@ export default function ModalPrueba() {
         // Mismo event_id que manda el servidor (Conversions API): Meta los junta y cuenta uno solo.
         const ev = typeof d.evento === "string" ? d.evento : null;
         window.fbq?.("track", "CompleteRegistration", { content_name: "Prueba 7 días (landing)", currency: "CLP", value: 49900 }, ...(ev ? [{ eventID: `${ev}_reg` }] : []));
-        window.fbq?.("track", "Purchase", { content_name: "Plan PREMIUM", currency: "CLP", value: 49900 }, ...(ev ? [{ eventID: `${ev}_pur` }] : []));
+        // Purchase en $0 (dueño, dic 2026): queda el evento, pero no suma como venta (no paga nada al registrarse).
+        window.fbq?.("track", "Purchase", { content_name: "Prueba 7 días (landing)", currency: "CLP", value: 0 }, ...(ev ? [{ eventID: `${ev}_pur` }] : []));
         window.gtag?.("event", "sign_up", { method: "landing" });
       } catch { /* noop */ }
       setHecho({ local: d.localName || local, email: d.email || email });

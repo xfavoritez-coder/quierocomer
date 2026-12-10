@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Gift, Lock, X, ShoppingCart, Tag } from "lucide-react";
 import { iconoMod } from "./iconos";
-import { aplicarMulti, aplicarPrecios, dctoMulti, incluidosDePlanes, seleccionDe, TRAMOS_MULTI } from "@/lib/precios/catalogo";
+import { aplicarMulti, aplicarPrecios, calcular, dctoMulti, incluidosDePlanes, seleccionDe, TRAMOS_MULTI } from "@/lib/precios/catalogo";
 import type { PedidosCiclo } from "./VitrinaPlan";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { guardarVista } from "@/components/v2/vistaSucursal";
@@ -311,6 +311,9 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
     return [...nuevo, ...[...incluidosDePlanes(nuevo)].filter((m) => !nuevo.includes(m))];
   });
   const incluidos = incluidosDePlanes(sel);
+  // Ahorro por los módulos que traen los planes elegidos (igual que la línea del carrito de Mi suscripción):
+  // lo que valdrían sueltos frente al precio del plan. Neto al mes.
+  const ahorroInc = useMemo(() => { if (!cat) return 0; const c = calcular(seleccionDe(sel.map((itemId) => ({ itemId })))); return Math.max(0, c.ref - (c.sumP + c.sumE)); }, [sel, cat]);
   const toggle = (id: string) => { if (incluidos.has(id)) return; setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])); };
 
   const listo = () => {
@@ -367,7 +370,8 @@ function EditarSucursal({ f, cambio, onClose, onListo, onGuardado }: { f: Fila; 
                   <span className="se-mn"><b>{m.name}</b><small>{inc ? <><s>{fmt(m.price)}</s> Incluido en el plan</> : soon ? "Próximamente" : `${fmt(m.price)} /mes + IVA`}</small></span>
                   <span className={`st-ck${on ? " on" : ""}`}>{on && <Check />}</span>
                 </button>); })}
-            </div></>}
+            </div>
+            {ahorroInc > 0 && <p className="se-ah"><Check />Con los módulos incluidos en el plan ahorras <b>{fmt(ahorroInc)}</b> /mes + IVA</p>}</>}
           </>}
         </div>
         <div className="se-f">
@@ -467,6 +471,7 @@ function Estilos() {
     .q .se-pl button.on,.q .se-md button.on{border-color:#FEAC01;background:#FFFBF0}
     .q .se-pl button:disabled,.q .se-md button:disabled{opacity:.5;cursor:default}
     .q .se-md button.inc:disabled{opacity:1}.se-md button.inc small s{color:#A8A29E;margin-right:4px}.se-md button.inc .st-ck{cursor:default}
+    .se-ah{display:flex;align-items:center;gap:7px;margin:12px 0 0;padding:9px 12px;border-radius:10px;background:#ECFDF3;color:#15803D;font-size:13px;font-weight:500}.se-ah svg{width:15px;height:15px;flex:none}.se-ah b{font-weight:800}
     .se-md{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
     .q .se-md button{display:flex;align-items:center;gap:10px}
     .se-ic{width:32px;height:32px;border-radius:9px;background:#F5F4F1;color:#78716C;display:grid;place-items:center;flex:none}.se-ic svg{width:16px;height:16px}
