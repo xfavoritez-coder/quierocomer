@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma, runInTx } from "@/lib/prisma";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { ensureOwnBodega } from "@/lib/bodega/provision";
+import { aplicarEfecto } from "@/lib/bodega/movimientos";
+import { quienEs } from "@/lib/bodega/quien";
 import { CATEGORIAS, UNIDADES } from "@/lib/bodega/labels";
 
 export const runtime = "nodejs";
@@ -104,27 +106,46 @@ export async function POST(req: NextRequest) {
   const stock = Number(body?.stockInicial) || 0;
   const fotoUrl = typeof body?.fotoUrl === "string" && body.fotoUrl.trim() ? body.fotoUrl.trim() : null;
 
+  const stockInicial = Number.isFinite(stock) && stock > 0 ? stock : 0;
+  const INSUMO_SELECT = {
+    id: true, nombre: true, categoria: true, unidadBase: true,
+    ultimoPrecio: true, rendimiento: true, precioConRendimiento: true, familia: true,
+    stockActual: true, fotoUrl: true, esCritico: true,
+  } as const;
+
   const bodegaId = await ensureOwnBodega(restaurantId);
   try {
-    const insumo = await prisma.insumo.create({
-      data: {
-        bodegaId,
-        nombre,
-        categoria: categoria as any,
-        unidadBase: unidadBase as any,
-        ultimoPrecio: precio,
-        rendimiento,
-        precioConRendimiento,
-        familia,
-        stockActual: Number.isFinite(stock) && stock >= 0 ? stock : 0,
-        fotoUrl,
-        esCritico: body?.esCritico === true,
-      },
-      select: {
-        id: true, nombre: true, categoria: true, unidadBase: true,
-        ultimoPrecio: true, rendimiento: true, precioConRendimiento: true, familia: true,
-        stockActual: true, fotoUrl: true, esCritico: true,
-      },
+    const insumo = await runInTx(async (tx) => {
+      const creado = await tx.insumo.create({
+        data: {
+          bodegaId,
+          nombre,
+          categoria: categoria as any,
+          unidadBase: unidadBase as any,
+          ultimoPrecio: precio,
+          rendimiento,
+          precioConRendimiento,
+          familia,
+          // El stock real sale de los lotes (Σ cantidadRestante): parte en 0 y, si hay
+          // stock inicial, lo respalda el lote de abajo (si no, el próximo recomputeStock lo dejaría en 0).
+          stockActual: 0,
+          fotoUrl,
+          esCritico: body?.esCritico === true,
+        },
+        select: INSUMO_SELECT,
+      });
+      if (stockInicial > 0) {
+        // Lote FIFO al último precio conocido CON IVA, para que valorStock/precio promedio cuadren.
+        const eff = await aplicarEfecto(tx, { insumoId: creado.id, tipo: "ingreso", cantidad: stockInicial, precioConIva: precio * 1.19, fecha: new Date() });
+        await tx.movimientoInsumo.create({
+          data: {
+            insumoId: creado.id, bodegaId, restaurantId, tipo: "ingreso", nota: "Stock inicial",
+            registradoPor: await quienEs(req), cantidad: eff.cantidadAplicada, costoUnitario: eff.costoUnitario, costoTotal: eff.costoTotal, detalle: eff.detalle,
+          },
+        });
+        return tx.insumo.findUnique({ where: { id: creado.id }, select: INSUMO_SELECT });
+      }
+      return creado;
     });
     return NextResponse.json({ insumo });
   } catch (e: any) {
