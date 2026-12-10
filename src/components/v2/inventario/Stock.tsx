@@ -193,6 +193,7 @@ export default function StockV2() {
                     <span className="q-cql"><b className={lw ? "q-dn" : ""}>Quedan {qty(it.stockActual)} {u(it.unidadBase)}</b>{alcTxt(alc[it.id]) ? <small className={alcBajo(alc[it.id]) ? "q-dn" : ""}>{alcTxt(alc[it.id])}</small> : mn != null ? <small>mín. {fm && fm.insumos > 1 ? "familia " : ""}{qty(mn)}</small> : <small>sin mínimo</small>}</span>
                     {mn != null && <span className={`q-ibar${lw ? " lo" : ""}`}><i style={{ width: `${Math.min(100, (Math.max(0, ref) / top) * 100)}%` }} /><u style={{ left: `${(mn / top) * 100}%` }} /></span>}
                     <span className="q-cpr"><b>{fmt((it.valorStock || 0) * f)}</b><small>{it.precioConIva != null ? `${fmt(it.precioConIva * f)}/${u(it.unidadBase)}` : "sin precio"}</small></span>
+                    {(() => { const ppm = tienePres(it) ? precioPorMedida(it.precioConIva != null ? it.precioConIva * f : null, it.contenidoPorUnidad, it.unidadContenido) : null; return ppm && <small className="q-cpm">{fmt(ppm.valor)}/{ppm.label}</small>; })()}
                   </button>
                 );
               })}</div>
@@ -549,6 +550,7 @@ function StockStyles() {
     .q-cql{display:flex;flex-direction:column;margin-top:8px;font-size:13px}.q-cql b{font-weight:600}.q-cql small{color:var(--ink3);margin-top:1px}
     .q-card .q-ibar{width:100%;margin-top:8px}
     .q-cpr{display:flex;justify-content:space-between;align-items:baseline;width:100%;gap:8px;margin-top:auto;padding-top:11px;border-top:1px solid #F3F1EC;font-variant-numeric:tabular-nums}.q-cpr b{font-weight:600}.q-cpr small{color:var(--ink3);font-size:12px}
+    .q-cpm{width:100%;text-align:right;color:var(--ink3);font-size:11px;margin-top:2px;font-variant-numeric:tabular-nums}
     .q-irow{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 16px;border-top:1px solid #F3F1EC;background:#fff}
     .q-box>.q-irow:first-child{border-top:0}.q-irow:hover{background:#FCFBF9}
     .q-inm{flex:1;min-width:0;display:flex;flex-direction:column}.q-inm b{font-size:14.5px;font-weight:600}.q-inm small{color:var(--ink3);font-size:12.5px;margin-top:1px}
