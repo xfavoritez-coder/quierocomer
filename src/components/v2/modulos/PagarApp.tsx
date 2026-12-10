@@ -7,7 +7,7 @@
 // · Si ya viene en su plan (p. ej. Tienda ilimitada) y está al día: «Pedir mi app» sin cobro (POST /api/panel/app/solicitud).
 // · Si viene en su plan pero el plan venció: se paga el mes del plan (modo «pagar») y al volver se pide la app.
 import { useEffect, useMemo, useState } from "react";
-import { Check, Lock, Smartphone, X } from "lucide-react";
+import { Check, CreditCard, Lock, Palette, Rocket, Smartphone, X } from "lucide-react";
 import { fmt } from "@/components/v2/ui";
 import { calcular, cobrosAlContratar, modulo, seleccionDe, type Promo, type Seleccion } from "@/lib/precios/catalogo";
 import { calcularHoy } from "@/components/v2/suscripcion/VitrinaPlan";
@@ -97,14 +97,14 @@ export default function PagarApp({ rid, sub, onClose, onPedida }: { rid: string;
               <div className="pa-tl"><span>Neto</span><span>{fmt(neto)}</span></div>
               <div className="pa-tl"><span>IVA (19%)</span><span>{fmt(hoy.monto - neto)}</span></div>
               <div className="pa-tt"><span>Total a pagar hoy</span><strong>{fmt(hoy.monto)}</strong></div>
-              <small>{incluida ? "Tu plan venció: pagas el mes de tu plan (la app viene incluida). " : `${hoy.nota} `}Después, {fmt(c.mes)} + IVA al mes en total. Sin permanencia.</small>
+              {incluida && <small>Tu plan venció: pagas el mes de tu plan (la app viene incluida).</small>}
             </div>
           )}
 
           <ol className="pa-steps">
-            <li><i>1</i><span><b>{gratis ? "Confirmas" : "Pagas"}</b><small>{gratis ? "En un clic" : "Con Webpay, ahora"}</small></span></li>
-            <li><i>2</i><span><b>La armamos</b><small>Con tu logo y colores</small></span></li>
-            <li><i><Check /></i><span><b>Publicada</b><small>App Store y Google Play</small></span></li>
+            <li><i>{gratis ? <Check /> : <CreditCard />}</i><b>{gratis ? "Confirmas" : "Pagas hoy"}</b><small>{gratis ? "En un clic" : "Con Webpay"}</small></li>
+            <li><i><Palette /></i><b>La armamos</b><small>Con tu logo y colores</small></li>
+            <li><i><Rocket /></i><b>Publicada</b><small>App Store y Google Play</small></li>
           </ol>
 
           {err && <p className="pa-err">{err}</p>}
@@ -146,14 +146,18 @@ const CSS = `
 .pa-tot>small{display:block;margin-top:6px;font-size:12.5px;color:#A8A29E;line-height:1.45}
 .pa-free{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#ECFDF3;box-shadow:inset 0 0 0 1px #BBF7D0}
 .pa-free b{display:block;color:#15803D}.pa-free small{display:block;font-size:12.5px;color:#57534E;margin-top:2px}.pa-free strong{font-size:26px;font-weight:800;color:#15803D}
-.pa-steps{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.pa-steps li{display:flex;gap:8px;align-items:flex-start}
-.pa-steps i{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;color:#A86E00;background:#FFF4D6}.pa-steps i svg{width:13px;height:13px;stroke-width:3}
-.pa-steps b{display:block;font-size:13px;color:#292524}.pa-steps small{display:block;font-size:11.5px;color:#A8A29E;line-height:1.3}
+.pa-steps{list-style:none;margin:16px 0 0;padding:16px 6px 14px;display:grid;grid-template-columns:repeat(3,1fr);border-radius:18px;background:linear-gradient(180deg,#FFFBF0,#fff);box-shadow:inset 0 0 0 1px #F5EAD0}
+.pa-steps li{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 4px}
+.pa-steps li+li::before{content:"";position:absolute;top:19px;right:calc(50% + 26px);width:calc(100% - 52px);height:2px;border-radius:2px;background:repeating-linear-gradient(90deg,#F5C451 0 6px,transparent 6px 11px)}
+.pa-steps i{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-style:normal;color:#A86E00;background:#fff;box-shadow:inset 0 0 0 1.5px #F7DD9A,0 6px 14px -8px rgba(168,110,0,.35)}
+.pa-steps i svg{width:19px;height:19px;stroke-width:2}
+.pa-steps li:first-child i{color:#fff;background:linear-gradient(160deg,#FEC02E,#FEAC01);box-shadow:0 8px 18px -8px rgba(254,172,1,.9)}
+.pa-steps b{display:block;margin-top:9px;font-size:13px;font-weight:800;color:#292524;white-space:nowrap}
+.pa-steps small{display:block;margin-top:2px;font-size:11.5px;color:#A8A29E;line-height:1.3}
 .pa-err{margin:12px 0 0;font-size:13px;color:#B91C1C}
 .pa-n{margin:12px 0 0;font-size:13.5px;color:#57534E}
 .pa-go{margin-top:18px;width:100%;display:flex!important;align-items:center;justify-content:center;gap:8px;border:0!important;border-radius:14px!important;padding:15px!important;font:inherit;font-size:16px!important;font-weight:800;color:#fff!important;background:linear-gradient(180deg,#FEBE2E,#FEAC01)!important;box-shadow:0 12px 24px -10px rgba(254,172,1,.8)!important;cursor:pointer;transition:transform .12s}
 .pa-go:hover{transform:translateY(-1px)}.pa-go:disabled{opacity:.7;cursor:wait;transform:none}.pa-go svg{width:17px;height:17px}
 .pa-f{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0 0;font-size:12px;color:#A8A29E}.pa-f svg{width:13px;height:13px}
-@media(max-width:560px){.pa-ov{place-items:end center;padding:0}.pa{border-radius:24px 24px 0 0;max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px)}.pa-hero{padding:22px 18px 18px;gap:14px}.pa-ph{width:52px;height:88px}.pa-hero h3{font-size:20px}.pa-b{padding:16px 18px 20px}.pa-steps{grid-template-columns:1fr;gap:8px}}
+@media(max-width:560px){.pa-ov{place-items:end center;padding:0}.pa{border-radius:24px 24px 0 0;max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px)}.pa-hero{padding:22px 18px 18px;gap:14px}.pa-ph{width:52px;height:88px}.pa-hero h3{font-size:20px}.pa-b{padding:16px 18px 20px}.pa-steps{padding:14px 2px 12px}}
 `;
