@@ -2411,6 +2411,8 @@ model Bodega {
   mostrarPresentacionEnNombre Boolean   @default(false)
   /// Stock en vista de cuadrícula/galería (tarjetas) en vez de lista. 004.
   mostrarVistaGaleria  Boolean         @default(false)
+  /// Motivos de retiro manual configurables por local (ej: Venta, Colación, Limpieza). Vacío = retiro sin motivo. 004.
+  retiroMotivos        String[]        @default([])
   compras              Compra[]
   familiaConfigs       FamiliaConfig[]
   insumos              Insumo[]
