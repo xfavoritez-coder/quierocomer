@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { prisma, runInTx } from "@/lib/prisma";
-import { recomputeStock } from "@/lib/bodega/movimientos";
+import { recomputeStock, precioDeCompra } from "@/lib/bodega/movimientos";
+import { recalcularCostos } from "@/lib/bodega/preparaciones";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -64,7 +65,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const insumo = await runInTx(async (tx) => {
     await tx.compraLinea.update({ where: { id: lineaId }, data: { cantidad, precioNeto, iva, precioTotal, precioUnitario: precioUnitNeto } });
     if (lote) await tx.insumoLote.update({ where: { id: lote.id }, data: { cantidadInicial: cantidad, cantidadRestante: cantidad, precioUnitario: precioUnitConIva } });
-    return recomputeStock(tx, linea.insumoId!, { ultimoPrecio: precioUnitNeto });
+    const ins = await recomputeStock(tx, linea.insumoId!, await precioDeCompra(tx, linea.insumoId!, precioUnitNeto));
+    if (linea.compra.bodegaId) await recalcularCostos(tx, linea.compra.bodegaId); // preparaciones que lo usan
+    return ins;
   });
 
   const lineaAct = await prisma.compraLinea.findUnique({ where: { id: lineaId }, select: { id: true, cantidad: true, unidad: true, precioNeto: true, iva: true, precioTotal: true, precioUnitario: true, insumo: { select: { id: true, nombre: true } } } });

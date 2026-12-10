@@ -49,7 +49,7 @@ export function refVenta(posOrderId: string): string {
 
 // ── Lectura tolerante de los ítems (formatos: espejo QC, Toteat, Uber) ──────────
 
-type ItemVenta = {
+export type ItemVenta = {
   productId: string | null;
   code: string | null;
   nombre: string;
@@ -62,11 +62,11 @@ type ItemVenta = {
 const s = (v: unknown): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "").trim();
 
 /** Normaliza un nombre para comparar: minúsculas, sin tildes ni espacios repetidos. */
-function norm(v: string): string {
+export function norm(v: string): string {
   return v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-function leerItems(raw: unknown): ItemVenta[] {
+export function leerItems(raw: unknown): ItemVenta[] {
   if (!Array.isArray(raw)) return [];
   const out: ItemVenta[] = [];
   for (const r of raw) {

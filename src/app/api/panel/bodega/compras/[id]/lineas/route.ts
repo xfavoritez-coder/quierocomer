@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { teamMemberCanAccess, demoPuede } from "@/lib/ecommerce/panelAuth";
 import { prisma, runInTx } from "@/lib/prisma";
-import { recomputeStock } from "@/lib/bodega/movimientos";
+import { recomputeStock, precioDeCompra } from "@/lib/bodega/movimientos";
+import { recalcularCostos } from "@/lib/bodega/preparaciones";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -81,7 +82,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await tx.insumoLote.create({
       data: { insumoId, compraLineaId: linea.id, fecha: compra.fecha, precioUnitario: precioUnitConIva, cantidadInicial: cantidad, cantidadRestante: cantidad },
     });
-    const insumo2 = await recomputeStock(tx, insumoId, { ultimoPrecio: precioUnitario });
+    const insumo2 = await recomputeStock(tx, insumoId, await precioDeCompra(tx, insumoId, precioUnitario));
+    await recalcularCostos(tx, rest.bodegaId!); // preparaciones que lo usan
     return { linea, insumo: insumo2 };
   });
 

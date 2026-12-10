@@ -19,6 +19,17 @@ export async function recomputeStock(tx: Tx, insumoId: string, extra: Record<str
   return tx.insumo.update({ where: { id: insumoId }, data: { stockActual: stock, ...extra }, select: INSUMO_SELECT });
 }
 
+/**
+ * Precio que deja una compra en el insumo (neto por unidad base). Actualiza también el costo real
+ * (precio ÷ % aprovechable), que es el que usan las recetas: antes solo se guardaba el último precio
+ * y el costo de los platos quedaba pegado al precio con que se creó el insumo (dic 2026).
+ */
+export async function precioDeCompra(tx: Tx, insumoId: string, precioNeto: number): Promise<{ ultimoPrecio: number; precioConRendimiento: number }> {
+  const i = await tx.insumo.findUnique({ where: { id: insumoId }, select: { rendimiento: true } });
+  const r = i?.rendimiento && i.rendimiento > 0 ? i.rendimiento / 100 : 1;
+  return { ultimoPrecio: precioNeto, precioConRendimiento: precioNeto / r };
+}
+
 export type EfectoResultado = {
   cantidadAplicada: number;
   costoUnitario: number | null;
