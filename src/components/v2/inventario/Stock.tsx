@@ -28,7 +28,13 @@ type Accion = "ingreso" | "retiro" | "ajustar";
 
 const u = (x: string) => UNIDAD_LABEL[x] || x.toLowerCase();
 // Nombre del producto, con su unidad entre paréntesis si la config lo pide (ej: "Arroz Sushi (Kilo)").
-const nombreUn = (nombre: string, unidadBase: string, on: boolean) => on ? `${nombre} (${UNIDAD_NOMBRE[unidadBase] || UNIDAD_LABEL[unidadBase] || unidadBase})` : nombre;
+// Nombre con la unidad y/o la presentación entre paréntesis, según la config. Ej: "Azúcar (Unidad · 5 g)".
+const nombreUn = (nombre: string, unidadBase: string, onUn: boolean, it?: { contenidoPorUnidad?: number | null; unidadContenido?: string | null } | null, onPres?: boolean) => {
+  const partes: string[] = [];
+  if (onUn) partes.push(UNIDAD_NOMBRE[unidadBase] || UNIDAD_LABEL[unidadBase] || unidadBase);
+  if (onPres && it && it.contenidoPorUnidad && it.contenidoPorUnidad > 0 && it.unidadContenido) partes.push(`${qty(it.contenidoPorUnidad)} ${u(it.unidadContenido)}`);
+  return partes.length ? `${nombre} (${partes.join(" · ")})` : nombre;
+};
 // Unidades discretas (se cuentan por pieza): admiten «presentación» (contenido en peso/volumen o en piezas).
 const DISCRETAS = ["UN", "DOCENA", "PAQUETE", "CAJA", "BANDEJA", "ATADO"];
 // Unidades que puede tener el «contenido» de una presentación: peso, volumen o conteo.
@@ -80,7 +86,7 @@ export default function StockV2() {
   const [insumos, setInsumos] = useState<Insumo[] | null>(null);
   const [inactivos, setInactivos] = useState<Insumo[] | null>(null);
   const [familias, setFamilias] = useState<Familia[]>([]);
-  const [cfg, setCfg] = useState({ ingresoManual: true, conIva: true, unidadEnNombre: false, ingresoConIva: false });
+  const [cfg, setCfg] = useState({ ingresoManual: true, conIva: true, unidadEnNombre: false, presentacionEnNombre: false, ingresoConIva: false });
   const [toast, setToast] = useState<string | null>(null);
   const [alc, setAlc] = useState<Record<string, AlcanzaInfo>>({});
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
@@ -104,7 +110,7 @@ export default function StockV2() {
   useEffect(() => {
     if (!restaurantId) return;
     fetch(`/api/panel/bodega/config?restaurantId=${restaurantId}`).then((r) => r.json())
-      .then((d) => setCfg({ ingresoManual: d.ingresoManualEnabled !== false, conIva: d.mostrarPreciosConIva !== false, unidadEnNombre: d.mostrarUnidadEnNombre === true, ingresoConIva: d.ingresoConIva === true })).catch(() => {});
+      .then((d) => setCfg({ ingresoManual: d.ingresoManualEnabled !== false, conIva: d.mostrarPreciosConIva !== false, unidadEnNombre: d.mostrarUnidadEnNombre === true, presentacionEnNombre: d.mostrarPresentacionEnNombre === true, ingresoConIva: d.ingresoConIva === true })).catch(() => {});
   }, [restaurantId]);
   const reloadAll = () => { load(); if (inactivos !== null) loadInactivos(); };
 
@@ -169,7 +175,7 @@ export default function StockV2() {
               return (
                 <button key={it.id} className="q-irow" onClick={() => setSp({ insumo: it.id, accion: null })}>
                   <Thumb it={it} />
-                  <span className="q-inm"><b>{nombreUn(it.nombre, it.unidadBase, cfg.unidadEnNombre)}{it.esCritico && <span className="q-crit" title="Es crítico">★</span>}</b>
+                  <span className="q-inm"><b>{nombreUn(it.nombre, it.unidadBase, cfg.unidadEnNombre, it, cfg.presentacionEnNombre)}{it.esCritico && <span className="q-crit" title="Es crítico">★</span>}</b>
                     <small>{it.familia || "Sin familia"}{ver === "inactivos" ? " · inactivo" : ""}</small></span>
                   <span className="q-ibw">
                     <span className="q-ibl"><b className={lw ? "q-dn" : ""}>Quedan {qty(it.stockActual)} {u(it.unidadBase)}</b>{alcTxt(alc[it.id]) ? <small className={alcBajo(alc[it.id]) ? "q-dn" : ""}>{alcTxt(alc[it.id])}</small> : mn != null ? <small>mín. {fm && fm.insumos > 1 ? "familia " : ""}{qty(mn)}</small> : <small>sin mínimo</small>}</span>
@@ -209,7 +215,7 @@ const alcBajo = (a?: AlcanzaInfo) => !!a && a.estado === "ok" && a.dias != null 
 function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, cfg, onClose, onSaved, onGone, onErr, alcanza }: {
   alcanza?: AlcanzaInfo;
   restaurantId: string; it: Insumo | null; accion: Accion | null; setAccion: (a: Accion | null) => void; fam: Familia | null; lw: boolean;
-  familias: string[]; cfg: { ingresoManual: boolean; conIva: boolean; unidadEnNombre: boolean; ingresoConIva: boolean }; onClose: () => void;
+  familias: string[]; cfg: { ingresoManual: boolean; conIva: boolean; unidadEnNombre: boolean; presentacionEnNombre: boolean; ingresoConIva: boolean }; onClose: () => void;
   onSaved: (msg: string, nuevoId?: string) => void; onGone: (msg: string) => void; onErr: (msg: string) => void;
 }) {
   const nuevo = !it;
@@ -436,7 +442,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
   const x = it!;
   const mn = fam?.config?.stockMinimo;
   return (
-    <Panel open onClose={onClose} title={nombreUn(x.nombre, x.unidadBase, cfg.unidadEnNombre)} lead={<Thumb it={x} size={36} />}
+    <Panel open onClose={onClose} title={nombreUn(x.nombre, x.unidadBase, cfg.unidadEnNombre, x, cfg.presentacionEnNombre)} lead={<Thumb it={x} size={36} />}
       footer={<>
         <Btn kind="danger" style={{ marginRight: "auto" }} onClick={eliminar}>Eliminar</Btn>
         {datosOpen ? <><Btn onClick={() => setDatosOpen(false)}>Cancelar</Btn><Btn kind="pri" disabled={saving || uploading} onClick={guardar}>{saving ? "Guardando…" : "Guardar"}</Btn></>

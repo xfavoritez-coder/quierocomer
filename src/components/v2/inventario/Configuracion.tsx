@@ -5,7 +5,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, PageHead, Switch, Toast, V2Styles } from "@/components/v2/ui";
 
 import CargaQC from "@/components/v2/CargaQC";
-type Cfg = { ingresoManualEnabled: boolean; mostrarPreciosConIva: boolean; conteoCiego: boolean; recordatorioConteo: string | null; avisoMinimo: boolean; mostrarUnidadEnNombre: boolean; ingresoConIva: boolean; locales: string[]; descuentoVentaAuto: boolean; descuentoDisponible?: boolean };
+type Cfg = { ingresoManualEnabled: boolean; mostrarPreciosConIva: boolean; conteoCiego: boolean; recordatorioConteo: string | null; avisoMinimo: boolean; mostrarUnidadEnNombre: boolean; mostrarPresentacionEnNombre: boolean; ingresoConIva: boolean; locales: string[]; descuentoVentaAuto: boolean; descuentoDisponible?: boolean };
 const REC: [string, string][] = [["lunes", "Cada lunes"], ["diario", "Cada día"], ["quincena", "Cada 15 días"], ["fin_mes", "A fin de mes"], ["", "Nunca"]];
 
 export default function ConfiguracionV2() {
@@ -44,7 +44,10 @@ export default function ConfiguracionV2() {
           <Switch on={cfg.mostrarPreciosConIva} onChange={(v) => save({ mostrarPreciosConIva: v })} label="Mostrar precios con IVA" hint="En Stock, Recetas y Compras. Los márgenes siempre se calculan sin IVA." />
           <Switch on={cfg.ingresoConIva} onChange={(v) => save({ ingresoConIva: v })} label="Ingresar el precio de los insumos con IVA" hint="Al crear o editar un insumo, el «Precio por unidad» se escribe con IVA incluido. El sistema guarda el neto (÷ 1,19) para los costos y recetas. No afecta el precio de las compras, que ya se ingresa con y sin IVA." />
         </Box>
-        <Box title="Productos"><Switch on={cfg.mostrarUnidadEnNombre} onChange={(v) => save({ mostrarUnidadEnNombre: v })} label="Mostrar la unidad en el nombre del producto" hint="En Stock, junto al nombre aparece su unidad: «Arroz Sushi (Kilo)», «Azúcar mini (Unidad)». Útil cuando tienes productos iguales en distinta medida." /></Box>
+        <Box title="Productos">
+          <Switch on={cfg.mostrarUnidadEnNombre} onChange={(v) => save({ mostrarUnidadEnNombre: v })} label="Mostrar la unidad en el nombre del producto" hint="En Stock, junto al nombre aparece su unidad: «Arroz Sushi (Kilo)», «Azúcar mini (Unidad)». Útil cuando tienes productos iguales en distinta medida." />
+          <Switch on={cfg.mostrarPresentacionEnNombre} onChange={(v) => save({ mostrarPresentacionEnNombre: v })} label="Mostrar la presentación en el nombre del producto" hint="En Stock, junto al nombre aparece su contenido por unidad: «Azúcar mini (5 g)», «Té Lipton (100 un)». Solo en los insumos que tienen presentación definida." />
+        </Box>
         <Box title="Stock"><Switch on={cfg.ingresoManualEnabled} onChange={(v) => save({ ingresoManualEnabled: v })} label="Permitir ingreso manual" hint="Si lo apagas, el botón «+ Ingreso» del insumo se oculta y el stock solo entra con Compras. Los retiros y mermas siguen disponibles." /></Box>
         <Box title="Conteo físico">
           <Switch on={cfg.conteoCiego} onChange={(v) => save({ conteoCiego: v })} label="Conteo sin ver cuánto debería haber" hint="Quien cuenta no ve el stock del sistema. Así el conteo es honesto." />
