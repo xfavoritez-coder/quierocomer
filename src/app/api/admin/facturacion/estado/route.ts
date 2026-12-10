@@ -25,8 +25,10 @@ export async function GET(req: NextRequest) {
 
   type Celda = { sinUso: number | null; disponiblesSII: number | null; error?: string };
   const ambientes: { amb: 0 | 1; label: string; tipos: Record<number, Celda> }[] = [];
+  const pausa = () => new Promise((r) => setTimeout(r, 600));
 
-  for (const amb of [1, 0] as const) {
+  // Certificación primero: si hay límite de llamadas, que no sacrifique el dato útil.
+  for (const amb of [0, 1] as const) {
     const tipos: Record<number, Celda> = {};
     for (const tipo of [33, 39]) {
       const celda: Celda = { sinUso: null, disponiblesSII: null };
@@ -35,11 +37,13 @@ export async function GET(req: NextRequest) {
       } catch (e) {
         celda.error = e instanceof Error ? e.message : String(e);
       }
+      await pausa();
       try {
         celda.disponiblesSII = await consultarFoliosDisponibles(tipo, amb);
       } catch (e) {
         if (!celda.error) celda.error = e instanceof Error ? e.message : String(e);
       }
+      await pausa();
       tipos[tipo] = celda;
     }
     ambientes.push({ amb, label: amb === 1 ? "producción" : "certificación", tipos });
