@@ -225,6 +225,57 @@ async function visitas(restaurantId: string, r: Rango, pagina: number, soloActiv
   return { total, pagina, paginas: Math.max(1, Math.ceil(total / POR)), filas };
 }
 
+// Versión liviana para Inicio › «Tu carta digital» (?ligero=1, dic 2026): solo lo que muestra ese bloque
+// (visitas, visitantes, platos por visita, volvieron, llamadas al garzón, visitas por día/hora y los platos
+// más vistos), en 4 consultas por período en vez de ~20. Mismas reglas que el reporte completo:
+// «volvieron» = visitantes del período con alguna visita anterior al período; un plato cuenta como visto
+// si lo abrieron (detailMs > 0), una vez por visita. Se guarda 60 s por sucursal y período.
+type K = { visitantes: number; visitas: number; platosPorVisita: number; volvieron: number };
+async function kpisLigero(rid: string, r: Rango): Promise<K> {
+  const [x] = await prisma.$queryRaw<{ visitas: bigint; visitantes: bigint; platos: number | null; volvieron: bigint }[]>`
+    SELECT count(*)::bigint AS visitas, count(DISTINCT s."guestId")::bigint AS visitantes,
+      avg(CASE WHEN jsonb_typeof(s."dishesViewed") = 'array' THEN jsonb_array_length(s."dishesViewed") ELSE 0 END)::float8 AS platos,
+      (SELECT count(DISTINCT v."guestId") FROM "Session" v
+        WHERE v."restaurantId" = ${rid} AND v."startedAt" >= ${r.start} AND v."startedAt" <= ${r.end}
+          AND EXISTS (SELECT 1 FROM "Session" p WHERE p."guestId" = v."guestId" AND p."restaurantId" = ${rid} AND p."startedAt" < ${r.start}))::bigint AS volvieron
+    FROM "Session" s WHERE s."restaurantId" = ${rid} AND s."startedAt" >= ${r.start} AND s."startedAt" <= ${r.end}`;
+  return { visitas: Number(x?.visitas || 0), visitantes: Number(x?.visitantes || 0), volvieron: Number(x?.volvieron || 0), platosPorVisita: Math.round((x?.platos || 0) * 10) / 10 };
+}
+const CACHE_LIG = new Map<string, { t: number; d: unknown }>();
+async function resumenLigero(rid: string, r: Rango, c: Rango | null) {
+  const key = `${rid}|${r.start.toISOString()}|${r.end.toISOString()}|${c?.start.toISOString() || ""}`;
+  const hit = CACHE_LIG.get(key);
+  if (hit && Date.now() - hit.t < 60_000) return hit.d;
+  const unDia = r.from === r.to;
+  const [a, b, llamadas, filas, top] = await Promise.all([
+    kpisLigero(rid, r),
+    c ? kpisLigero(rid, c) : Promise.resolve(null),
+    prisma.waiterCall.count({ where: { restaurantId: rid, calledAt: { gte: r.start, lte: r.end } } }),
+    prisma.$queryRaw<{ k: string; visitas: number }[]>`
+      SELECT CASE WHEN ${unDia} THEN extract(hour FROM (s."startedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'America/Santiago')::int::text
+        ELSE to_char((s."startedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'America/Santiago', 'YYYY-MM-DD') END AS k, count(*)::int AS visitas
+      FROM "Session" s WHERE s."restaurantId" = ${rid} AND s."startedAt" >= ${r.start} AND s."startedAt" <= ${r.end} GROUP BY 1`,
+    prisma.$queryRaw<{ id: string; n: number }[]>`
+      SELECT e->>'dishId' AS id, count(DISTINCT s.id)::int AS n
+      FROM "Session" s CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(s."dishesViewed") = 'array' THEN s."dishesViewed" ELSE '[]'::jsonb END) e
+      WHERE s."restaurantId" = ${rid} AND s."startedAt" >= ${r.start} AND s."startedAt" <= ${r.end}
+        AND e->>'dishId' IS NOT NULL AND jsonb_typeof(e->'detailMs') = 'number' AND (e->>'detailMs')::numeric > 0
+      GROUP BY 1 ORDER BY 2 DESC LIMIT 6`,
+  ]);
+  const keys = unDia ? Array.from({ length: 24 }, (_, h) => String(h)) : diasDe(r.from, r.to);
+  const por = new Map(filas.map((f) => [f.k, f.visitas]));
+  const dishes = top.length ? await prisma.dish.findMany({ where: { id: { in: top.map((t) => t.id) } }, select: { id: true, name: true } }) : [];
+  const nombre = new Map(dishes.map((d) => [d.id, d.name]));
+  const d = {
+    actual: { ...a, llamadas }, comparar: b,
+    serie: keys.map((k) => ({ k, visitas: por.get(k) || 0 })),
+    top: top.filter((t) => nombre.has(t.id)).map((t) => ({ name: nombre.get(t.id) as string, visitas: t.n })),
+  };
+  if (CACHE_LIG.size > 500) CACHE_LIG.clear();
+  CACHE_LIG.set(key, { t: Date.now(), d });
+  return d;
+}
+
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const restaurantId = sp.get("restaurantId") || "";
@@ -236,6 +287,7 @@ export async function GET(req: NextRequest) {
   const r: Rango = { start: chileDayRangeUtc(from).start, end: chileDayRangeUtc(to).end, from, to };
   const c: Rango | null = YMD.test(cfrom) && YMD.test(cto) && cfrom <= cto ? { start: chileDayRangeUtc(cfrom).start, end: chileDayRangeUtc(cto).end, from: cfrom, to: cto } : null;
   try {
+    if (que === "resumen" && sp.get("ligero") === "1") return NextResponse.json(await resumenLigero(restaurantId, r, c));
     if (que === "resumen") return NextResponse.json(await resumen(restaurantId, r, c));
     if (que === "platos") return NextResponse.json(await platos(restaurantId, r));
     if (que === "visitantes") return NextResponse.json(await visitantes(restaurantId, r));

@@ -575,7 +575,7 @@ export default function InicioV2() {
     const j = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null)).then((d) => (d && !d.error ? d : null)).catch(() => null);
     Promise.all([
       bWsp ? Promise.all(lista.map((id) => j(`/api/panel/inicio/whatsapp?${q(id)}`))) : null,
-      bCarta ? Promise.all(lista.map((id) => j(`/api/panel/menu-digital/reportes?que=resumen&${q(id)}`))) : null,
+      bCarta ? Promise.all(lista.map((id) => j(`/api/panel/menu-digital/reportes?que=resumen&ligero=1&${q(id)}`))) : null,
     ]).then(([ws, cs]) => {
       if (!vivo) return;
       setWsp(ws ? sumarWsp(ws.filter(Boolean) as Wsp[]) : null); setCarta(cs ? sumarCarta(cs.filter(Boolean) as Carta[]) : null);
