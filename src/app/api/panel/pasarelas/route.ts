@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   if (!PASARELAS[p]) return NextResponse.json({ error: "Pasarela no válida" }, { status: 400 });
   if (!rid || !(await assertOwnership(req, rid))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
-  const r = await prisma.restaurant.findUnique({ where: { id: rid }, select: { name: true, slug: true, phone: true, whatsapp: true, owner: { select: { name: true, email: true, whatsapp: true } } } });
+  const r = await prisma.restaurant.findUnique({ where: { id: rid }, select: { name: true, slug: true, commune: true, phone: true, whatsapp: true, owner: { select: { name: true, email: true, whatsapp: true } } } });
   if (!r) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
 
   // Una solicitud por pasarela cada 24 h (si vuelve a pedirla, no se repite el correo).
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
       to: PARA, purpose: "aviso_dueno_solicitud",
       subject: `🔌 ${r.name} quiere conectar ${PASARELAS[p]}`,
       html: correoAviso({
-        id: clave(rid, p), tipo: "solicitud", at, local: r.name, titulo: `Pidió conectar ${PASARELAS[p]} a su tienda online.`,
+        id: clave(rid, p), tipo: "solicitud", at, local: r.name, lugar: r.commune || undefined, titulo: `Pidió conectar ${PASARELAS[p]} a su tienda online.`,
         filas: [["Pasarela", PASARELAS[p]], ["Dueño", r.owner?.name || ""], ["Correo", r.owner?.email || ""],
           ["Teléfono", telefono || r.owner?.whatsapp || r.whatsapp || r.phone || ""], ["Mensaje", nota]],
         href: `https://quierocomer.com/admin/locales?q=${encodeURIComponent(r.slug)}`,

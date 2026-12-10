@@ -22,6 +22,10 @@ const NOMBRE_MODULO: Record<string, string> = {
 type Aviso = {
   id: string; tipo: "prueba" | "registro" | "pago" | "solicitud"; at: Date;
   titulo: string; local: string; filas: [string, string][]; monto?: number; href: string;
+  /** Comuna del local (dueño, dic 2026: «que diga la comuna»), bajo el nombre. */
+  lugar?: string;
+  /** Servicios contratados, en lista ordenada (planes primero, luego los extras). */
+  servicios?: { nombre: string; plan: boolean }[];
 };
 
 const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
@@ -34,6 +38,19 @@ const ETIQUETA: Record<Aviso["tipo"], { txt: string; bg: string; fg: string }> =
   registro: { txt: "Nuevo registro", bg: "#EFF6FF", fg: "#1D4ED8" },
   solicitud: { txt: "Solicitud de conexión", bg: "#F5F3FF", fg: "#6D28D9" },
 };
+
+/** Bloque «Servicios contratados»: una fila por servicio, los planes con su etiqueta y los extras debajo. */
+function servicios(xs?: { nombre: string; plan: boolean }[]): string {
+  if (!xs?.length) return "";
+  const orden = [...xs.filter((x) => x.plan), ...xs.filter((x) => !x.plan)];
+  const filas = orden.map((x, i) => `
+      <tr><td style="padding:9px 12px;${i ? "border-top:1px solid #F3E7C6;" : ""}font-size:14px;color:#57534E">
+        <span style="display:inline-block;width:18px;height:18px;line-height:18px;border-radius:50%;background:#FFF4D6;color:#A86E00;font-size:11px;font-weight:800;text-align:center;margin-right:9px;vertical-align:middle">✓</span><span style="vertical-align:middle;${x.plan ? "font-weight:700" : ""}">${esc(x.nombre)}</span>
+      </td><td align="right" style="padding:9px 12px;${i ? "border-top:1px solid #F3E7C6;" : ""}font-size:11px;font-weight:700;color:${x.plan ? "#A86E00" : "#A8A29E"};text-transform:uppercase;letter-spacing:.04em;white-space:nowrap">${x.plan ? "Plan" : "Extra"}</td></tr>`).join("");
+  return `<p style="margin:0 0 8px;font-size:12px;font-weight:700;color:#A8A29E;text-transform:uppercase;letter-spacing:.06em">Servicios contratados · ${orden.length}</p>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FFFBF0;border:1px solid #F7DD9A;border-radius:12px;margin:0 0 18px;border-collapse:separate">${filas}
+    </table>`;
+}
 
 export function correoAviso(a: Aviso): string {
   const e = ETIQUETA[a.tipo];
@@ -49,9 +66,11 @@ export function correoAviso(a: Aviso): string {
   </td></tr>
   <tr><td style="background:#FFFFFF;border:1px solid #ECE9E2;border-radius:16px;padding:28px 26px">
     <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:${e.bg};color:${e.fg};font-size:12px;font-weight:700">${e.txt}</span>
-    <h1 style="margin:14px 0 4px;font-size:21px;line-height:1.3;color:#57534E">${esc(a.local)}</h1>
+    <h1 style="margin:14px 0 ${a.lugar ? "2px" : "4px"};font-size:21px;line-height:1.3;color:#57534E">${esc(a.local)}</h1>
+    ${a.lugar ? `<p style="margin:0 0 6px;font-size:14px;color:#A86E00;font-weight:600">📍 ${esc(a.lugar)}</p>` : ""}
     <p style="margin:0 0 ${a.monto != null ? "16px" : "20px"};font-size:14px;color:#78716C">${esc(a.titulo)}</p>
     ${a.monto != null ? `<p style="margin:0 0 20px;font-size:30px;font-weight:800;color:#57534E;letter-spacing:-.5px">${pesos(a.monto)}<span style="font-size:13px;font-weight:500;color:#A8A29E"> IVA incl.</span></p>` : ""}
+    ${servicios(a.servicios)}
     <table width="100%" cellpadding="0" cellspacing="0" border="0">${filas}
       <tr><td style="padding:9px 0;border-top:1px solid #F0EEE9;font-size:13px;color:#A8A29E">Cuándo</td>
       <td style="padding:9px 0;border-top:1px solid #F0EEE9;font-size:14px;color:#57534E">${esc(hora(a.at))}</td></tr>
@@ -65,7 +84,7 @@ export function correoAviso(a: Aviso): string {
 async function locales(ids: string[]) {
   const rs = ids.length ? await prisma.restaurant.findMany({
     where: { id: { in: [...new Set(ids)] } },
-    select: { id: true, name: true, slug: true, isInternal: true, owner: { select: { name: true, email: true, whatsapp: true } } },
+    select: { id: true, name: true, slug: true, isInternal: true, commune: true, owner: { select: { name: true, email: true, whatsapp: true } } },
   }) : [];
   return new Map(rs.map((r) => [r.id, r]));
 }
@@ -92,16 +111,16 @@ export async function avisosEntre(desde: Date, hasta: Date): Promise<Aviso[]> {
     const r = L.get(p.restaurantId);
     if (!r || r.isInternal) continue;
     const d = (p.details || {}) as { plan?: string; amountGross?: number; method?: string; source?: string; token?: string; periodEnd?: string };
-    let detalle = "";
+    let servs: { nombre: string; plan: boolean }[] = [];
     if (d.token) {
       const pend = await prisma.panelActivity.findFirst({ where: { action: ACCION_PENDIENTE, details: { path: ["token"], equals: d.token } }, select: { details: true } }).catch(() => null);
       const items = ((pend?.details as { items?: ItemPlan[] } | null)?.items || []);
-      detalle = items.map((i) => nombreItem(i.itemId)).join(", ");
+      servs = items.map((i) => ({ nombre: nombreItem(i.itemId), plan: i.itemType === "plan" }));
     }
     out.push({
-      id: `pago-${p.id}`, tipo: "pago", at: p.createdAt, local: r.name, monto: Number(d.amountGross) || 0,
-      titulo: d.plan || "Pago del plan",
-      filas: [["Incluye", detalle], ["Medio", d.method || (d.source === "subscription" ? "Suscripción Flow" : "Pago online")],
+      id: `pago-${p.id}`, tipo: "pago", at: p.createdAt, local: r.name, lugar: r.commune || undefined, monto: Number(d.amountGross) || 0,
+      titulo: d.plan || "Pago del plan", servicios: servs,
+      filas: [["Medio", d.method || (d.source === "subscription" ? "Suscripción Flow" : "Pago online")],
         ["Pagado hasta", d.periodEnd ? new Date(d.periodEnd).toLocaleDateString("es-CL", { timeZone: "America/Santiago", day: "numeric", month: "long", year: "numeric" }) : ""],
         ["Dueño", [r.owner?.name, r.owner?.email].filter(Boolean).join(" · ")]],
       href: `${BASE}/admin/locales?local=${encodeURIComponent(r.id)}`,
@@ -119,7 +138,7 @@ export async function avisosEntre(desde: Date, hasta: Date): Promise<Aviso[]> {
       const ini = pr?.inicio ? new Date(pr.inicio) : null;
       if (!ini || !(ini > desde && ini <= hasta)) continue;
       out.push({
-        id: `prueba-${rid}-${m}-${pr!.inicio}`, tipo: "prueba", at: ini, local: r.name,
+        id: `prueba-${rid}-${m}-${pr!.inicio}`, tipo: "prueba", at: ini, local: r.name, lugar: r.commune || undefined,
         titulo: `Activó la prueba gratis de 7 días de ${NOMBRE_MODULO[m] || m}`,
         filas: [["Módulo", NOMBRE_MODULO[m] || m], ["Termina", pr!.fin ? new Date(pr!.fin).toLocaleDateString("es-CL", { timeZone: "America/Santiago", day: "numeric", month: "long" }) : ""],
           ["Dueño", [r.owner?.name, r.owner?.email].filter(Boolean).join(" · ")], ["WhatsApp", r.owner?.whatsapp || ""]],
@@ -156,7 +175,7 @@ export async function revisarAvisosDueno(): Promise<{ enviados: number; revisado
     try { await prisma.platformSetting.create({ data: { key: `avisodueno:${a.id}`.slice(0, 190), value: a.at.toISOString() } }); }
     catch { continue; } // ya se avisó
     try {
-      const asunto = a.tipo === "pago" ? `💰 ${a.local} pagó ${pesos(a.monto || 0)}` : a.tipo === "prueba" ? `🧪 ${a.local} activó una prueba gratis` : a.titulo.includes("quierocomer.com") ? `✨ Nueva prueba gratis desde la web: ${a.local}` : `✨ Nuevo registro: ${a.local}`;
+      const asunto = a.tipo === "pago" ? `💰 ${a.local}${a.lugar ? ` (${a.lugar})` : ""} pagó ${pesos(a.monto || 0)}` : a.tipo === "prueba" ? `🧪 ${a.local} activó una prueba gratis` : a.titulo.includes("quierocomer.com") ? `✨ Nueva prueba gratis desde la web: ${a.local}` : `✨ Nuevo registro: ${a.local}`;
       await sendAdminEmail({ to: PARA, subject: asunto, html: correoAviso(a), purpose: `aviso_dueno_${a.tipo}` });
       enviados++;
     } catch (e) { console.error("[avisosDueno]", a.id, e); }
