@@ -13,6 +13,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Av, Btn, Field, Panel, Pill, Stats, Toast, fmt, initials, qty, Girando } from "@/components/v2/ui";
 import { CompraStyles, DatosForm, FotoBox, METODO, cuerpoCompra, docLabel, metodoLabel, useProveedores, type DatosCompra } from "@/components/v2/inventario/CompraNueva";
 import { CATEGORIA_LABEL, CATEGORIA_ORDER, UNIDADES, UNIDAD_LABEL, UNIDAD_NOMBRE } from "@/lib/bodega/labels";
+import { unidadesParaInsumo } from "@/lib/bodega/recetas";
 
 type Compra = {
   id: string; fecha: string; fechaSolicitud: string | null; proveedorId: string | null; proveedorNombre: string | null;
@@ -23,7 +24,7 @@ type Compra = {
 // (sin loader) mientras se completa el resto en segundo plano.
 export type CompraSeed = Pick<Compra, "id" | "fecha" | "proveedorId" | "proveedorNombre" | "documentoTipo" | "documentoFolio" | "totalDeclarado" | "estadoPago" | "_count">;
 type Linea = { id: string; cantidad: number; unidad: string; precioNeto: number | null; iva: number | null; precioTotal: number; precioUnitario: number; insumo: { id: string; nombre: string } };
-type InsumoLite = { id: string; nombre: string; unidadBase: string; ultimoPrecio: number | null };
+type InsumoLite = { id: string; nombre: string; unidadBase: string; ultimoPrecio: number | null; contenidoPorUnidad?: number | null; unidadContenido?: string | null };
 
 const u = (x: string) => UNIDAD_LABEL[x] || x.toLowerCase();
 const dia = (s: string | null) => s ? new Date(s).toLocaleDateString("es-CL", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).replace(".", "") : "—";
@@ -249,9 +250,14 @@ function LineaForm({ restaurantId, compraId, linea, insumos, setInsumos, onDone,
   const [neto, setNeto] = useState(linea ? String(linea.precioUnitario) : "");
   const [bruto, setBruto] = useState(linea ? String(Math.round(linea.precioUnitario * 1.19)) : "");
   const [busy, setBusy] = useState(false);
+  const [unidad, setUnidad] = useState<string>(linea ? linea.unidad : "");
   const [nuevo, setNuevo] = useState<null | { nombre: string; categoria: string; unidad: string; precio: string; rend: string }>(null);
   const ins = insumos.find((i) => i.id === insumoId);
-  const un = linea ? u(linea.unidad) : ins ? u(ins.unidadBase) : "";
+  // Si el insumo tiene presentación (p. ej. 1 un = 5 g) se puede comprar en g/ml/kg/L además de su unidad base.
+  const pres = !!(ins?.contenidoPorUnidad && ins.contenidoPorUnidad > 0 && ins.unidadContenido);
+  const opcionesUn = ins ? unidadesParaInsumo({ unidadBase: ins.unidadBase, contenidoPorUnidad: ins.contenidoPorUnidad, unidadContenido: ins.unidadContenido }) : [];
+  const unSel = linea ? linea.unidad : (unidad || ins?.unidadBase || "");
+  const un = u(unSel);
   const onNeto = (v: string) => { v = v.replace(/[^\d.]/g, ""); setNeto(v); const n = parseFloat(v); setBruto(Number.isFinite(n) ? String(Math.round(n * 1.19)) : ""); };
   const onBruto = (v: string) => { v = v.replace(/[^\d.]/g, ""); setBruto(v); const b = parseFloat(v); setNeto(Number.isFinite(b) ? String(Math.round(b / 1.19)) : ""); };
   const cN = parseFloat(cant.replace(",", ".")), nN = parseFloat(neto), bN = parseFloat(bruto);
@@ -261,6 +267,7 @@ function LineaForm({ restaurantId, compraId, linea, insumos, setInsumos, onDone,
   const elegir = (idx: string) => {
     setInsumoId(idx);
     const i = insumos.find((x) => x.id === idx);
+    setUnidad(i?.unidadBase || "");
     if (i?.ultimoPrecio != null && !neto) onNeto(String(i.ultimoPrecio));
   };
 
@@ -286,7 +293,7 @@ function LineaForm({ restaurantId, compraId, linea, insumos, setInsumos, onDone,
     if (!(nN >= 0)) { onErr("Ingresa el precio sin IVA"); return; }
     setBusy(true);
     const url = linea ? `/api/panel/bodega/compras/${compraId}/lineas/${linea.id}` : `/api/panel/bodega/compras/${compraId}/lineas`;
-    const b = linea ? { restaurantId, cantidad: cN, precioUnitNeto: neto, precioUnitConIva: bruto } : { restaurantId, insumoId, cantidad: cN, precioUnitNeto: neto, precioUnitConIva: bruto };
+    const b = linea ? { restaurantId, cantidad: cN, precioUnitNeto: neto, precioUnitConIva: bruto } : { restaurantId, insumoId, cantidad: cN, precioUnitNeto: neto, precioUnitConIva: bruto, unidad: unSel };
     const r = await fetch(url, { method: linea ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
     const x = await r.json().catch(() => ({}));
     setBusy(false);
@@ -329,7 +336,11 @@ function LineaForm({ restaurantId, compraId, linea, insumos, setInsumos, onDone,
       ))}
       {!nuevo && (<>
         <div className="q-g2">
-          <Field label="Cantidad que llegó"><div className="q-cin"><input inputMode="decimal" value={cant} onChange={(e) => setCant(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0" /><em>{un}</em></div></Field>
+          <Field label="Cantidad que llegó"><div className="q-cin"><input inputMode="decimal" value={cant} onChange={(e) => setCant(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0" />
+            {!linea && pres
+              ? <select value={unSel} onChange={(e) => setUnidad(e.target.value)} style={{ border: "none", background: "transparent", font: "inherit", fontWeight: 600, color: "#6b7280", padding: "0 2px", cursor: "pointer" }}>{opcionesUn.map((x) => <option key={x} value={x}>{u(x)}</option>)}</select>
+              : <em>{un}</em>}
+          </div></Field>
           <Field label="Total sin IVA"><div className="q-mval">{totNeto != null ? fmt(totNeto) : "—"}</div></Field>
         </div>
         <div className="q-g2">
