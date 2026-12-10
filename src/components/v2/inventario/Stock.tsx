@@ -193,7 +193,7 @@ export default function StockV2() {
       {open && restaurantId && (
         <InsumoPanel key={sel || ""} restaurantId={restaurantId} it={current} accion={accion} setAccion={(a) => setSp({ accion: a })}
           fam={current ? minOf(current) : null} alcanza={current ? alc[current.id] : undefined} lw={current ? isLow(current) : false} familias={nombresFam} cfg={cfg}
-          onClose={close} onSaved={(msg, nuevoId) => { say(msg); reloadAll(); if (nuevoId) setSp({ insumo: nuevoId }); }}
+          onClose={close} onSaved={(msg, nuevoId) => { say(msg); reloadAll(); if (nuevoId) close(); }}
           onGone={(msg) => { say(msg); close(); reloadAll(); }} onErr={say} />
       )}
       <Toast text={toast} />
