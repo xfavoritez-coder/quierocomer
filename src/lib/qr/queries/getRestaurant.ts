@@ -2,6 +2,7 @@ import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { preciosEnCanal } from "@/lib/carta/canales";
 import type { Lang } from "@/lib/qr/i18n";
+import { restaurantePublico } from "@/lib/qr/restaurantePublico";
 
 async function _getRestaurantBySlug(slug: string, lang: Lang) {
   const needTranslations = lang !== "es";
@@ -135,7 +136,8 @@ async function _getRestaurantBySlug(slug: string, lang: Lang) {
   const [pMenu, pWsp] = await Promise.all([preciosEnCanal(restaurant.id, "menu"), preciosEnCanal(restaurant.id, "whatsapp")]);
   const _preciosCanal = { menu: Object.fromEntries(pMenu) as Record<string, number>, whatsapp: Object.fromEntries(pWsp) as Record<string, number> };
 
-  return { ...r, dishes: filteredDishes, _preciosCanal, ratingMap: {} as Record<string, { avg: number; count: number }> };
+  // Sin datos privados: este objeto llega al navegador (src/lib/qr/restaurantePublico.ts).
+  return { ...restaurantePublico(r), dishes: filteredDishes, _preciosCanal, ratingMap: {} as Record<string, { avg: number; count: number }> };
 }
 
 // Cache per slug+lang — 5 minutes TTL (tag-based invalidation garantiza actualización inmediata en cambios del panel)
@@ -149,7 +151,7 @@ export function getRestaurantBySlug(slug: string, lang: Lang = "es") {
       if (!result) throw new Error(`Restaurant not found: ${slug}`)
       return result
     },
-    ["qr-restaurant", slug, lang],
+    ["qr-restaurant-v2", slug, lang], // v2: sin datos privados (no reusar entradas viejas de la caché)
     {
       tags: ["qr-restaurant", `qr-restaurant-${slug}`],
       revalidate: 600,
