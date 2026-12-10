@@ -17,7 +17,10 @@ function montoLinea(ln: Record<string, unknown>, qty: number): number {
 type Canal = { name: string; sales: number; orders: number };
 type Producto = { name: string; qty: number; revenue: number };
 type Hora = { hour: number; sales: number; orders: number };
-export type Rep = { productSales: number; ordersCount: number; tipsTotal: number; discountTotal: number; discountsBy: { name: string; monto: number; n: number }[]; hourly: Hora[]; channels: Canal[]; products: Producto[];
+type Dia = { day: string; sales: number; orders: number };
+export type Rep = { productSales: number; ordersCount: number; tipsTotal: number; discountTotal: number; discountsBy: { name: string; monto: number; n: number }[]; hourly: Hora[];
+  /** Ventas por día (fecha de Chile, YYYY-MM-DD): el gráfico de Inicio en «Esta semana» y «Este mes». */
+  daily: Dia[]; channels: Canal[]; products: Producto[];
   /** Lo más vendido de cada canal (mismas claves que channels). */
   productsBy?: Record<string, Producto[]>; dineInStats?: { totalOrders: number } };
 
@@ -25,6 +28,7 @@ function chileHour(d: Date): number {
   const h = parseInt(new Intl.DateTimeFormat("en-US", { timeZone: "America/Santiago", hour: "2-digit", hour12: false }).format(d), 10);
   return h === 24 ? 0 : h;
 }
+const ymdCL = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 function chileMinute(d: Date): number {
   const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d);
   return (parseInt(p.find((x) => x.type === "hour")?.value || "0", 10) % 24) * 60 + parseInt(p.find((x) => x.type === "minute")?.value || "0", 10);
@@ -39,7 +43,9 @@ const ONLINE_PAY = ["webpay", "flow", "mercadopago"];
 export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd: string, untilMinute: number | null): Promise<Rep> {
   const start = chileDayRangeUtc(fromYmd).start;
   const end = chileDayRangeUtc(toYmd).end;
-  const passMinute = (d: Date) => untilMinute === null || chileMinute(d) <= untilMinute;
+  // «A esta altura»: el corte por la hora actual va solo en el ÚLTIMO día del rango (dic 2026: antes cortaba todos
+  // los días, y la semana o el mes pasado se comparaban solo hasta esta hora de cada día).
+  const passMinute = (d: Date) => untilMinute === null || ymdCL(d) < toYmd || chileMinute(d) <= untilMinute;
 
   const [posTodos, onlineOrders] = await Promise.all([
     prisma.posOrder.findMany({
@@ -73,6 +79,8 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
 
   let productSales = 0, ordersCount = 0, tipsTotal = 0, discountTotal = 0, dineIn = 0;
   const hourly = new Map<number, { sales: number; orders: number }>();
+  const daily = new Map<string, { sales: number; orders: number }>();
+  const porDia = (d: Date, sale: number) => { const k = ymdCL(d); const v = daily.get(k) || { sales: 0, orders: 0 }; v.sales += sale; v.orders++; daily.set(k, v); };
   // Descuentos por dónde se dieron (Inicio, dueño dic 2026): cupones de la tienda online, mesa, retiro, delivery…
   const descuentos = new Map<string, { monto: number; n: number }>();
   const desc = (cn: string, monto: number, cupon?: string | null) => {
@@ -103,6 +111,7 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
     const h = chileHour(o.createdAt);
     const hv = hourly.get(h) || { sales: 0, orders: 0 };
     hv.sales += sale; hv.orders++; hourly.set(h, hv);
+    porDia(o.createdAt, sale);
     const orig = o.externalId?.startsWith("oo-") ? onlinePor.get(o.externalId.slice(3)) : undefined;
     const cn = nombre(canalDeVenta(o, orig || null), o.isDelivery || o.saleType === "delivery", o.saleType === "quick" || o.saleType === "QUICK");
     const cv = channels.get(cn) || { sales: 0, orders: 0 };
@@ -121,6 +130,7 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
     const h = chileHour(o.createdAt);
     const hv = hourly.get(h) || { sales: 0, orders: 0 };
     hv.sales += sale; hv.orders++; hourly.set(h, hv);
+    porDia(o.createdAt, sale);
     const cn = o.source === "toteat-import" ? "Apps de delivery" : nombre(canalOnlineSolo(o), /DELIVERY/i.test(o.orderType || ""), false);
     const cv = channels.get(cn) || { sales: 0, orders: 0 };
     cv.sales += sale; cv.orders++; channels.set(cn, cv);
@@ -132,6 +142,7 @@ export async function reporteRapido(restaurantId: string, fromYmd: string, toYmd
     productSales, ordersCount, tipsTotal, discountTotal,
     discountsBy: [...descuentos.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.monto - a.monto),
     hourly: [...hourly.entries()].map(([hour, v]) => ({ hour, ...v })).sort((a, b) => a.hour - b.hour),
+    daily: [...daily.entries()].map(([day, v]) => ({ day, ...v })).sort((a, b) => a.day.localeCompare(b.day)),
     channels: [...channels.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.sales - a.sales),
     products: [...products.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.qty - a.qty).slice(0, 30),
     productsBy: Object.fromEntries([...porCanal.entries()].map(([k, m]) => [k, [...m.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.qty - a.qty).slice(0, 30)])),

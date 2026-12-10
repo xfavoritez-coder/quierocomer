@@ -16,7 +16,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, V2Styles, fmt } from "@/components/v2/ui";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 
-type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; sales: number; orders: number }[]; channels: { name: string; sales: number; orders: number }[]; products: { name: string; qty: number; revenue?: number }[]; productsBy?: Record<string, { name: string; qty: number; revenue?: number }[]>; dineInStats?: { totalOrders: number }; tipsTotal?: number; discountTotal?: number; discountsBy?: { name: string; monto: number; n: number }[] };
+type Rep = { productSales: number; ordersCount: number; hourly: { hour: number; sales: number; orders: number }[]; daily?: { day: string; sales: number; orders: number }[]; channels: { name: string; sales: number; orders: number }[]; products: { name: string; qty: number; revenue?: number }[]; productsBy?: Record<string, { name: string; qty: number; revenue?: number }[]>; dineInStats?: { totalOrders: number }; tipsTotal?: number; discountTotal?: number; discountsBy?: { name: string; monto: number; n: number }[] };
 // Se marca la primera vez que Inicio termina de cargar en esta pestaña.
 let inicioYaCargo = false;
 // Inicio al instante (dueño, dic 2026: con 4 sucursales se quedaba en «Cargando…»). Se guarda lo último que se vio en
@@ -107,6 +107,7 @@ function sumarCarta(cs: Carta[]): Carta | null {
 /** Suma los reportes de varias sucursales (vista «Todas»), como el POS en «todas». */
 function sumar(reps: Rep[]): Rep {
   const horas = new Map<number, { hour: number; sales: number; orders: number }>();
+  const dias = new Map<string, { day: string; sales: number; orders: number }>();
   const canales = new Map<string, { name: string; sales: number; orders: number }>();
   const platos = new Map<string, { name: string; qty: number; revenue: number }>();
   const porCanal = new Map<string, Map<string, { name: string; qty: number; revenue: number }>>();
@@ -118,6 +119,7 @@ function sumar(reps: Rep[]): Rep {
       const m = porCanal.get(k) || new Map(); porCanal.set(k, m);
       for (const p of ps) { const x = m.get(p.name) || { name: p.name, qty: 0, revenue: 0 }; x.qty += p.qty || 0; x.revenue += p.revenue || 0; m.set(p.name, x); }
     }
+    for (const d of r.daily || []) { const x = dias.get(d.day) || { day: d.day, sales: 0, orders: 0 }; x.sales += d.sales || 0; x.orders += d.orders || 0; dias.set(d.day, x); }
     for (const h of r.hourly || []) { const x = horas.get(h.hour) || { hour: h.hour, sales: 0, orders: 0 }; x.sales += h.sales || 0; x.orders += h.orders || 0; horas.set(h.hour, x); }
     for (const c of r.channels || []) { const x = canales.get(c.name) || { name: c.name, sales: 0, orders: 0 }; x.sales += c.sales || 0; x.orders += c.orders || 0; canales.set(c.name, x); }
     for (const p of r.products || []) { const x = platos.get(p.name) || { name: p.name, qty: 0, revenue: 0 }; x.qty += p.qty || 0; x.revenue += p.revenue || 0; platos.set(p.name, x); }
@@ -125,7 +127,7 @@ function sumar(reps: Rep[]): Rep {
   }
   return {
     productSales: reps.reduce((n, r) => n + (r.productSales || 0), 0), tipsTotal: reps.reduce((n, r) => n + (r.tipsTotal || 0), 0), discountTotal: reps.reduce((n, r) => n + (r.discountTotal || 0), 0), ordersCount: reps.reduce((n, r) => n + (r.ordersCount || 0), 0),
-    hourly: [...horas.values()], channels: [...canales.values()], products: [...platos.values()].sort((a, b) => b.qty - a.qty),
+    hourly: [...horas.values()], daily: [...dias.values()].sort((a, b) => a.day.localeCompare(b.day)), channels: [...canales.values()], products: [...platos.values()].sort((a, b) => b.qty - a.qty),
     productsBy: Object.fromEntries([...porCanal.entries()].map(([k, m]) => [k, [...m.values()]])), dineInStats: { totalOrders: mesas },
     discountsBy: [...descs.values()].sort((a, b) => b.monto - a.monto),
   };
@@ -192,20 +194,57 @@ function HourChart({ today, last, dia, nowH }: { today: number[]; last: number[]
     return Array.from({ length: b - a + 1 }, (_, i) => a + i);
   }, [today, last, nowH]);
   const max = Math.max(1, ...hours.map((h) => Math.max(today[h], last[h])));
-  const step = max > 400000 ? 100000 : max > 200000 ? 50000 : max > 80000 ? 20000 : 10000;
-  const top = Math.ceil(max / step) * step;
-  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step).reverse();
+  const { top, ticks } = ejeY(max);
   return (
     <div className="q-bch" role="img" aria-label="Ventas por hora de hoy">
-      <div className="q-bgrid">{ticks.map((t) => <div key={t} style={{ bottom: `${(t / top) * 100}%` }}><span>{Math.round(t / 1000)}</span></div>)}</div>
+      <div className="q-bgrid">{ticks.map((t) => <div key={t} style={{ bottom: `${(t / top) * 100}%` }}><span>{Math.round(t / 1000).toLocaleString("es-CL")}</span></div>)}</div>
       <div className="q-bcols" style={{ gridTemplateColumns: `repeat(${hours.length},1fr)` }}>
-        {hours.map((h) => (
+        {hours.map((h, i) => (
           <div key={h} className="q-bcol" tabIndex={today[h] || last[h] ? 0 : -1}>
-            {(today[h] > 0 || last[h] > 0) && <div className="q-btip"><b>{h}:00 · {fmt(today[h])}</b><br />{dia} {fmt(last[h])}</div>}
+            {(today[h] > 0 || last[h] > 0) && <div className={`q-btip${borde(i, hours.length)}`}><b>{h}:00 · {fmt(today[h])}</b><br />{dia} {fmt(last[h])}</div>}
             {today[h] > 0 ? <i style={{ height: `${(today[h] / top) * 100}%` }} /> : <span className="q-bnd">·</span>}
             <em>{h}{h === nowH && <><br /><b>ahora</b></>}</em>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/** Eje Y con números redondos y a lo más ~6 líneas, sea cual sea el monto (dic 2026: con un mes salían 23 líneas). */
+function ejeY(max: number) {
+  const bruto = max / 5;
+  const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, bruto))));
+  const step = Math.max(10000, [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= bruto) || 10 * p);
+  const top = Math.max(step, Math.ceil(max / step) * step);
+  return { top, ticks: Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step).reverse() };
+}
+/** El cuadro de detalle de las primeras y últimas barras se ancla al borde, para que no quede cortado. */
+const borde = (i: number, n: number) => { const k = n > 6 ? 2 : 1; return n > 1 && i < k ? " l" : n > 1 && i >= n - k ? " r" : ""; };
+
+/** Ventas por día («Esta semana» / «Este mes»): cada barra es un día; el detalle lo compara con el mismo día del período anterior. */
+function DayChart({ dias, actual, antes, cmp }: { dias: { k: string; c: string | null }[]; actual: Record<string, number>; antes: Record<string, number>; cmp: string }) {
+  const semana = dias.length <= 7;
+  const max = Math.max(1, ...dias.map((d) => Math.max(actual[d.k] || 0, d.c ? antes[d.c] || 0 : 0)));
+  const { top, ticks } = ejeY(max);
+  const hoyK = ymd(new Date());
+  const et = (k: string) => (semana ? DIAS_C[new Date(k + "T12:00:00Z").getUTCDay()] : String(Number(k.slice(8))));
+  const largo = (k: string) => new Date(k + "T12:00:00Z").toLocaleDateString("es-CL", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+  const cada = dias.length > 16 ? 3 : 1;
+  return (
+    <div className="q-bch" role="img" aria-label="Ventas por día">
+      <div className="q-bgrid">{ticks.map((t) => <div key={t} style={{ bottom: `${(t / top) * 100}%` }}><span>{Math.round(t / 1000).toLocaleString("es-CL")}</span></div>)}</div>
+      <div className="q-bcols" style={{ gridTemplateColumns: `repeat(${dias.length},1fr)` }}>
+        {dias.map((d, i) => {
+          const v = actual[d.k] || 0, a = d.c ? antes[d.c] || 0 : 0;
+          return (
+            <div key={d.k} className="q-bcol" tabIndex={v || a ? 0 : -1}>
+              {(v > 0 || a > 0) && <div className={`q-btip${borde(i, dias.length)}`}><b>{largo(d.k)} · {fmt(v)}</b>{d.c && <><br />{cmp} ({largo(d.c)}) {fmt(a)}</>}</div>}
+              {v > 0 ? <i style={{ height: `${(v / top) * 100}%` }} /> : <span className="q-bnd">·</span>}
+              <em>{i % cada === 0 || d.k === hoyK ? et(d.k) : ""}{d.k === hoyK && <><br /><b>hoy</b></>}</em>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -687,6 +726,15 @@ export default function InicioV2() {
     ? { ventas: "Ventas del mes", corto: "este mes", vs: "el mes pasado a esta altura", vsc: "mes pasado", cmp: "Mes pasado", sub: "Este mes (día 1 a hoy), sumando cada hora", rep: "este-mes", pas: "del mes pasado" }
     : { ventas: "Ventas de hoy", corto: "hoy", vs: `el ${fecha.dia} pasado a esta hora`, vsc: `${fecha.dia.slice(0, 3)} pasado`, cmp: `${cap(fecha.dia) || "Mismo día"} pasado`, sub: "Hoy", rep: "hoy", pas: "del día pasado" };
   const dia = P.cmp;
+  // «Esta semana» / «Este mes»: el gráfico va por día. Cada día se compara con el mismo día del período anterior
+  // (mismo día de la semana pasada; mismo número de día del mes pasado); el día de hoy se compara hasta esta misma hora.
+  const porDia = periodo === "semana" || periodo === "mes" ? (() => {
+    const r = rangoDe(periodo);
+    const dias: { k: string; c: string | null }[] = [];
+    for (let d = r.from, i = 0; d <= r.to && i < 31; d = masD(d, 1), i++) { const c = r.cf ? masD(r.cf, i) : null; dias.push({ k: d, c: c && r.ct && c <= r.ct ? c : null }); }
+    const mapa = (x: Rep | null | undefined) => Object.fromEntries((x?.daily || []).map((v) => [v.day, v.sales]));
+    return { dias, actual: mapa(hoy), antes: mapa(ant) };
+  })() : null;
   const sinVentasHoy = periodo === "hoy" && !hoy.ordersCount;
   const canales = [...(hoy.channels || []).filter((c) => c.sales > 0).reduce((m, c) => { const k = CANAL[c.name] || c.name; m.set(k, (m.get(k) || 0) + c.sales); return m; }, new Map<string, number>())]
     .sort((x, y) => y[1] - x[1]);
@@ -832,8 +880,13 @@ export default function InicioV2() {
       {porSuc && <div className="q-mo">{attBox}</div>}
       <div className={attBox ? "q-i2 q-i2w" : undefined}>
         <Box mas={{ href: repUrl("ventas") }}>
-          <div className="q-chh"><div><b>Ventas por hora</b><small>{P.sub}, en miles de pesos<span className="q-dsk"> · pasa el mouse para comparar con {periodo === "semana" ? "la semana pasada" : `el ${P.cmp.toLowerCase()}`}</span></small></div></div>
-          <div className={cargando ? "q-dim" : undefined}><HourChart today={today} last={last} dia={dia} nowH={periodo === "hoy" ? nowH : null} /></div>
+          {porDia ? <>
+            <div className="q-chh"><div><b>Ventas por día</b><small>{periodo === "semana" ? "Esta semana (lunes a hoy)" : "Este mes (día 1 a hoy)"}, en miles de pesos<span className="q-dsk"> · pasa el mouse para comparar con {periodo === "semana" ? "el mismo día de la semana pasada" : "el mismo día del mes pasado"}</span></small></div></div>
+            <div className={cargando ? "q-dim" : undefined}><DayChart dias={porDia.dias} actual={porDia.actual} antes={porDia.antes} cmp={P.cmp} /></div>
+          </> : <>
+            <div className="q-chh"><div><b>Ventas por hora</b><small>{P.sub}, en miles de pesos<span className="q-dsk"> · pasa el mouse para comparar con {`el ${P.cmp.toLowerCase()}`}</span></small></div></div>
+            <div className={cargando ? "q-dim" : undefined}><HourChart today={today} last={last} dia={dia} nowH={periodo === "hoy" ? nowH : null} /></div>
+          </>}
         </Box>
         {attBox && <div className="q-dk">{attBox}</div>}
       </div>
@@ -966,6 +1019,7 @@ export function Styles() {
     .q-bcol em{position:absolute;top:100%;left:0;right:0;text-align:center;font-style:normal;font-size:11px;color:var(--ink3);margin-top:6px;line-height:1.2}.q-bcol em b{color:#8A5A00;font-weight:700}
     .q-btip{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#57534E;color:#fff;font-size:12px;padding:7px 10px;border-radius:8px;white-space:nowrap;z-index:3;pointer-events:none}
     .q-bcol:hover .q-btip,.q-bcol:focus .q-btip{display:block}.q-bcol .q-btip{bottom:auto;top:-10px;transform:translate(-50%,-100%)}
+    .q-bcol .q-btip.l{left:0;transform:translate(0,-100%)}.q-bcol .q-btip.r{left:auto;right:0;transform:translate(0,-100%)}
     .q-ar{display:flex;align-items:center;gap:10px;padding:10px 18px;border-top:1px solid #F3F1EC;font-size:13.5px}.q-ar:first-of-type{border-top:0}
     .q-ar i{width:8px;height:8px;border-radius:50%;flex:none}.q-ar span{flex:1;min-width:0}.q-sm{padding:6px 11px;font-size:12.5px}
     .q-att{padding-bottom:6px}
