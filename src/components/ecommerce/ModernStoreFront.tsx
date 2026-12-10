@@ -582,7 +582,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
       {/* Load DM Sans from Google Fonts */}
       {/* eslint-disable-next-line @next/next/no-page-custom-font */}
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&display=swap" />
-      <style dangerouslySetInnerHTML={{ __html: `html{background:${tenant.headerBgColor || "#ffffff"};overscroll-behavior-y:none}body{overscroll-behavior-y:none}.qc-storefront,.qc-storefront *,.qc-storefront ::before,.qc-storefront ::after{font-family:${MODERN_SANS}}.qc-storefront button,.qc-storefront a,.qc-storefront [role=button]{cursor:pointer}@keyframes qc-cart-shake{0%{transform:scale(1) rotate(0)}15%{transform:scale(1.08) rotate(-10deg)}30%{transform:scale(1.08) rotate(10deg)}45%{transform:scale(1.05) rotate(-6deg)}60%{transform:scale(1.03) rotate(4deg)}75%{transform:scale(1.01) rotate(-2deg)}100%{transform:scale(1) rotate(0)}}.qc-storefront .cart-bump{animation:qc-cart-shake .6s ease!important}` }} />
+      <style dangerouslySetInnerHTML={{ __html: `html{background:${tenant.headerBgColor || "#ffffff"};overscroll-behavior-y:none}body{overscroll-behavior-y:none}.qc-storefront,.qc-storefront *,.qc-storefront ::before,.qc-storefront ::after{font-family:${MODERN_SANS}}.qc-storefront button,.qc-storefront a,.qc-storefront [role=button]{cursor:pointer}@keyframes qc-cart-shake{0%{transform:scale(1) rotate(0)}15%{transform:scale(1.08) rotate(-10deg)}30%{transform:scale(1.08) rotate(10deg)}45%{transform:scale(1.05) rotate(-6deg)}60%{transform:scale(1.03) rotate(4deg)}75%{transform:scale(1.01) rotate(-2deg)}100%{transform:scale(1) rotate(0)}}.qc-storefront .cart-bump{animation:qc-cart-shake .6s ease!important}.qc-catnav{top:calc(env(safe-area-inset-top) + 66px)}@media(min-width:1024px){.qc-catnav{top:calc(env(safe-area-inset-top) + 64px)}}` }} />
       <div aria-hidden className="fixed top-0 inset-x-0 z-[35]" style={{ height: "env(safe-area-inset-top)", background: tenant.headerBgColor || "#ffffff" }} />
       <StoreStyles />
       <Toaster position="top-center" richColors offset={{ top: "calc(env(safe-area-inset-top) + 16px)" }} mobileOffset={{ top: "calc(env(safe-area-inset-top) + 16px)" }} />
@@ -596,13 +596,13 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
         }}
       >
         {/* ── Mobile header ── */}
-        <div className="lg:hidden max-w-5xl mx-auto px-4 h-14 flex items-center justify-between relative">
+        <div className="lg:hidden max-w-5xl mx-auto px-4 h-[66px] flex items-center justify-between relative">
           <button onClick={() => setDrawerOpen(true)} aria-label="Menú" className={`w-10 h-10 flex items-center justify-center rounded-lg transition ${headerDark ? "text-white hover:bg-white/15" : "text-gray-700 hover:bg-black/5"}`}>
-            <MenuIcon className="w-[22px] h-[22px]" />
+            <MenuIcon className="w-[24px] h-[24px]" />
           </button>
           <a href={storeBase || "/"} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center" onClick={(e) => { e.preventDefault(); setActiveView("carta"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
             {tenant.logoUrl ? (
-              <img src={tenant.logoUrl} alt={tenant.name} className="w-auto object-contain" style={{ height: 48 }} />
+              <img src={tenant.logoUrl} alt={tenant.name} className="w-auto object-contain" style={{ height: 54 }} />
             ) : (
               <span className="flex items-center gap-2.5 min-w-0">
                 {/* Sin logo: inicial del local en un círculo con el color de la tienda. */}
@@ -613,11 +613,11 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
           </a>
           <div className="flex items-center gap-1">
             <button onClick={() => loggedIn ? openMenu("root") : setLoginModalOpen(true)} aria-label="Mi cuenta" className={`w-10 h-10 flex items-center justify-center rounded-lg transition ${headerDark ? "text-white hover:bg-white/15" : "text-gray-700 hover:bg-black/5"}`}>
-              <User className="w-[22px] h-[22px]" />
+              <User className="w-[24px] h-[24px]" />
             </button>
             <button onClick={openCart} aria-label="Ver carrito" className={`w-10 h-10 flex items-center justify-center rounded-lg transition relative ${headerDark ? "text-white hover:bg-white/15" : "text-gray-700 hover:bg-black/5"}`}>
               <span className={`relative inline-flex ${cartBump ? "cart-bump" : ""}`}>
-                <ShoppingCart className="w-[22px] h-[22px]" />
+                <ShoppingCart className="w-[24px] h-[24px]" />
                 {badge > 0 && <span className="absolute -top-1.5 -right-2 text-white text-[10px] font-black rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center shadow bg-red-500">{badge}</span>}
               </span>
             </button>
@@ -625,11 +625,11 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
         </div>
 
         {/* ── Desktop header ── */}
-        <div className="hidden lg:flex max-w-5xl mx-auto px-0 h-16 items-center gap-5">
+        <div className="hidden lg:flex max-w-5xl mx-auto px-0 h-[72px] items-center gap-5">
           {/* Logo */}
           <a href={storeBase || "/"} className="shrink-0" onClick={(e) => { e.preventDefault(); setActiveView("carta"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
             {tenant.logoUrl ? (
-              <img src={tenant.logoUrl} alt={tenant.name} className="w-auto object-contain" style={{ height: 44 }} />
+              <img src={tenant.logoUrl} alt={tenant.name} className="w-auto object-contain" style={{ height: 50 }} />
             ) : (
               <span className="flex items-center gap-2.5 min-w-0">
                 {/* Sin logo: inicial del local en un círculo con el color de la tienda. */}
@@ -695,14 +695,14 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
           ))}
 
           {/* User */}
-          <button onClick={() => loggedIn ? openMenu("root") : setLoginModalOpen(true)} aria-label="Mi cuenta" className={`shrink-0 w-9 h-9 flex items-center justify-center rounded-lg transition ${headerDark ? "text-white hover:bg-white/15" : "text-gray-600 hover:bg-black/5"}`}>
-            <User className="w-[18px] h-[18px]" />
+          <button onClick={() => loggedIn ? openMenu("root") : setLoginModalOpen(true)} aria-label="Mi cuenta" className={`shrink-0 w-10 h-10 flex items-center justify-center rounded-lg transition ${headerDark ? "text-white hover:bg-white/15" : "text-gray-600 hover:bg-black/5"}`}>
+            <User className="w-[20px] h-[20px]" />
           </button>
 
           {/* Cart */}
-          <button onClick={openCart} aria-label="Ver carrito" className={`shrink-0 w-9 h-9 flex items-center justify-center rounded-lg transition relative ${headerDark ? "text-white hover:bg-white/15" : "text-gray-600 hover:bg-black/5"}`}>
+          <button onClick={openCart} aria-label="Ver carrito" className={`shrink-0 w-10 h-10 flex items-center justify-center rounded-lg transition relative ${headerDark ? "text-white hover:bg-white/15" : "text-gray-600 hover:bg-black/5"}`}>
             <span className={`relative inline-flex ${cartBump ? "cart-bump" : ""}`}>
-              <ShoppingCart className="w-[18px] h-[18px]" />
+              <ShoppingCart className="w-[20px] h-[20px]" />
               {badge > 0 && <span className="absolute -top-1.5 -right-2 text-white text-[10px] font-black rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center shadow bg-red-500">{badge}</span>}
             </span>
           </button>
@@ -899,7 +899,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
       </div>
 
       {/* ── Category navigation — premium minimal ────── */}
-      {activeView === "carta" && <div ref={catNavRef} className="sticky z-20" style={{ top: "calc(env(safe-area-inset-top) + 56px)", background: "#f5f3ee" }}>
+      {activeView === "carta" && <div ref={catNavRef} className="sticky z-20 qc-catnav" style={{ background: "#f5f3ee" }}>
         <div className="max-w-5xl mx-auto px-4">
           {searchOpen ? (
             <div className="flex items-center gap-2" style={{ height: 40 }}>

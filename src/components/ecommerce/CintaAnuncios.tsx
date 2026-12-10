@@ -61,11 +61,11 @@ function Marquesina({ items, color, onCerrar, onCopiar, copiado }: { items: Anun
     <span className="qcm-g" key={k} aria-hidden={k > 0 || undefined}>
       {Array.from({ length: reps }, (_, r) => items.map((x) => (
         <span className="qcm-it" key={`${r}-${x.id}`}>
-          <span className="qcm-ico"><IconoCinta icono={x.icono === "ninguno" ? "estrella" : x.icono} size={15} /></span>
+          <span className="qcm-ico"><IconoCinta icono={x.icono === "ninguno" ? "estrella" : x.icono} size={13} /></span>
           {x.link ? <a href={x.link} className="qcm-tx">{x.texto}</a> : <span className="qcm-tx">{x.texto}</span>}
           {x.codigo && (
             <button type="button" className="qcm-cod" style={{ color }} onClick={() => onCopiar?.(x.codigo!, x.id)} title="Copiar código" tabIndex={k > 0 ? -1 : 0}>
-              {x.codigo}{copiado === x.id ? <Check size={11} strokeWidth={3} /> : <Copy size={11} strokeWidth={2.6} />}
+              {x.codigo}{copiado === x.id ? <Check size={10} strokeWidth={3} /> : <Copy size={10} strokeWidth={2.6} />}
             </button>
           )}
         </span>
@@ -152,20 +152,20 @@ a.qca-main:hover .qca-tx{text-decoration:underline;text-underline-offset:2px}
 .qca-dots{display:inline-flex;gap:4px;flex:none;margin-left:4px}.qca-dots i{width:5px;height:5px;border-radius:9px;background:rgba(255,255,255,.5)}.qca-dots i.on{background:#fff}
 .qca-x{position:absolute;right:8px;bottom:6px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:#fff;opacity:.85;cursor:pointer;border-radius:8px}
 .qca-x:hover{opacity:1;background:rgba(255,255,255,.15)}
-.qca.qcm{padding:0;padding-top:env(safe-area-inset-top,0px);text-align:left;font-weight:800;font-size:12.5px;letter-spacing:.16em;text-transform:uppercase}
-.qcm-vp{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
+.qca.qcm{padding:0;padding-top:env(safe-area-inset-top,0px);text-align:left;font-weight:800;font-size:11px;letter-spacing:.2em;text-transform:uppercase}
+.qcm-vp{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.35),#000 2.5%,#000 97.5%,rgba(0,0,0,.35));mask-image:linear-gradient(90deg,rgba(0,0,0,.35),#000 2.5%,#000 97.5%,rgba(0,0,0,.35))}
 .qcm-cx .qcm-vp{margin-right:40px}
 .qcm-pista{display:flex;width:max-content;animation:qcmPasa var(--qcm-d,30s) linear infinite;will-change:transform}
 .qcm-vp:hover .qcm-pista,.qcm-vp:active .qcm-pista{animation-play-state:paused}
 .qcm-g{display:flex;flex:none}
-.qcm-it{display:inline-flex;align-items:center;gap:14px;padding:12px 0 12px 28px;white-space:nowrap}
+.qcm-it{display:inline-flex;align-items:center;gap:12px;padding:7px 0 7px 26px;white-space:nowrap;line-height:14px}
 .qcm-ico{display:inline-flex;opacity:.95;filter:drop-shadow(0 1px 1px rgba(0,0,0,.12))}
 .qcm-tx{color:#fff;text-decoration:none;text-shadow:0 1px 1px rgba(0,0,0,.08)}
 a.qcm-tx:hover{text-decoration:underline;text-underline-offset:3px}
-.qcm-cod{display:inline-flex;align-items:center;gap:5px;background:#fff;border:0;border-radius:999px;padding:4px 10px 4px 11px;font:inherit;font-size:11.5px;letter-spacing:.12em;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.12)}
-.qcm .qca-x{top:50%;bottom:auto;transform:translateY(-50%);margin-top:calc(env(safe-area-inset-top,0px) / 2)}
+.qcm-cod{display:inline-flex;align-items:center;gap:4px;background:#fff;border:0;border-radius:999px;padding:1px 8px 1px 9px;font:inherit;font-size:10px;line-height:12px;letter-spacing:.12em;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.qcm .qca-x{width:24px;height:24px;top:50%;bottom:auto;transform:translateY(-50%);margin-top:calc(env(safe-area-inset-top,0px) / 2)}
 @keyframes qcmPasa{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media(prefers-reduced-motion:reduce){.qcm-pista{animation:none}}
-@media(max-width:640px){.qca.qcm{font-size:11.5px;letter-spacing:.14em}.qcm-it{gap:11px;padding:11px 0 11px 22px}}
+@media(max-width:640px){.qca.qcm{font-size:10.5px;letter-spacing:.18em}.qcm-it{gap:10px;padding:7px 0 7px 22px}}
 @media(max-width:640px){.qca{font-size:12.5px;padding-left:12px;padding-right:38px;text-align:left}.qca-in{justify-content:flex-start}}
 `;
