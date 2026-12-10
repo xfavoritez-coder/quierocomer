@@ -61,6 +61,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return authErrorResponse(e);
   }
 
+  // ?lite=1 (tarjeta «Qué tiene activo» de /admin): solo lo que prende o apaga y el cobro especial. Sin los conteos
+  // de visitas y eventos, que en locales grandes hacían lenta la pestaña «Plan y cobro».
+  if (req.nextUrl.searchParams.get("lite") === "1") {
+    const r = await prisma.restaurant.findUnique({ where: { id }, select: { id: true, plan: true, posEnabled: true, ecommerceEnabled: true, appEnabled: true, orderingNavHidden: true, isDemo: true, billingExempt: true, billingCustomPrice: true } });
+    return r ? NextResponse.json(r) : NextResponse.json({ error: "No encontrado" }, { status: 404 });
+  }
+
   const restaurant = await prisma.restaurant.findUnique({
     where: { id },
     include: {

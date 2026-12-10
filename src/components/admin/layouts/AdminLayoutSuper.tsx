@@ -25,15 +25,6 @@ interface Props {
   children: React.ReactNode;
 }
 
-function QCLogo({ size = 20 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
-      <circle cx="16" cy="16" r="14" fill={GOLD} />
-      <text x="16" y="21" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="800" fontFamily="Inter,sans-serif">Q</text>
-    </svg>
-  );
-}
-
 export default function AdminLayoutSuper({ name, logout, children }: Props) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -71,17 +62,11 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
     <div className="theme-light" style={{ display: "flex", minHeight: "100vh", background: "var(--adm-bg)", overflowX: "hidden", fontFamily: F }}>
       {/* Mobile top bar */}
       <div className="adm-mobilebar">
-        <button onClick={() => setMenuOpen(o => !o)} style={{
-          background: "none", border: "none", width: 40, height: 40,
-          display: "flex", alignItems: "center", justifyContent: "center",
-          color: "#333", fontSize: "1.2rem", cursor: "pointer", padding: 0,
-        }}>
-          {menuOpen ? "✕" : "☰"}
+        {/* Igual que el panel (dueño, dic 2026): menú y marca a la izquierda, con el logo de QuieroComer. */}
+        <button className="adm-burger" aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"} onClick={() => setMenuOpen(o => !o)}>
+          {menuOpen ? "✕" : <span aria-hidden><i /><i /></span>}
         </button>
-        <Link href="/admin" style={{ fontFamily: F, fontSize: "0.92rem", fontWeight: 800, color: "#111", textDecoration: "none", display: "flex", alignItems: "center", gap: 7 }}>
-          <QCLogo size={22} /> Admin
-        </Link>
-        <div style={{ width: 40 }} />
+        <Link href="/admin" className="adm-brand"><img src="/logo.png" alt="" /><b>QuieroComer</b><em>Admin</em></Link>
       </div>
 
       {/* Mobile menu — full height from top */}
@@ -89,9 +74,7 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
         <div onClick={() => setMenuOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.3)", zIndex: 998 }} />
         <div className="adm-mobilemenu">
           <div style={{ padding: "14px 16px 10px", borderBottom: "1px solid var(--adm-card-border)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <span style={{ fontFamily: F, fontSize: "0.92rem", fontWeight: 800, color: "#111", display: "flex", alignItems: "center", gap: 8 }}>
-              <QCLogo size={24} /> Admin
-            </span>
+            <span className="adm-brand"><img src="/logo.png" alt="" /><b>QuieroComer</b><em>Admin</em></span>
             <button onClick={() => setMenuOpen(false)} style={{ background: "none", border: "none", color: "#999", fontSize: "1.2rem", cursor: "pointer", padding: "4px" }}>✕</button>
           </div>
           <NavContent />
@@ -107,9 +90,7 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
       {/* Desktop sidebar */}
       <aside className="adm-sidebar">
         <div style={{ padding: "18px 18px 14px", borderBottom: "1px solid var(--adm-card-border)", flexShrink: 0 }}>
-          <Link href="/admin" style={{ fontFamily: F, fontSize: "0.92rem", fontWeight: 800, color: "#111", textDecoration: "none", display: "flex", alignItems: "center", gap: 8 }}>
-            <QCLogo size={24} /> Admin
-          </Link>
+          <Link href="/admin" className="adm-brand"><img src="/logo.png" alt="" /><b>QuieroComer</b><em>Admin</em></Link>
           <div style={{ fontSize: "0.72rem", color: "#999", fontFamily: F, marginTop: 4 }}>{name}</div>
         </div>
         <div style={{ flex: 1, overflowY: "auto", padding: "6px 0" }}>
@@ -134,6 +115,14 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
         .adm-sidebar a:hover { background: #f4f5f7 !important; }
         .adm-main { flex: 1; margin-left: 210px; padding: 24px 32px; min-height: 100vh; background: var(--adm-bg); }
         .adm-mobilebar { display: none; }
+        .adm-brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-family: Inter, system-ui, sans-serif; }
+        .adm-brand img { width: 24px; height: 24px; display: block; }
+        .adm-brand b { font-size: 15.5px; font-weight: 800; letter-spacing: -.02em; color: #44403C; }
+        .adm-brand em { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: #A86E00; background: #FFF4D6; border-radius: 999px; padding: 3px 8px; }
+        .adm-burger { width: 40px; height: 40px; border-radius: 12px; border: 0; background: #F5F5F4; color: #57534E; display: grid; place-items: center; cursor: pointer; padding: 0; font-size: 1rem; flex: none; }
+        .adm-burger span { display: flex; flex-direction: column; gap: 5px; }
+        .adm-burger span i { display: block; width: 18px; height: 2px; border-radius: 2px; background: #57534E; }
+        .adm-burger span i:last-child { width: 12px; }
         .adm-mobilemenu {
           position: fixed; top: 0; left: 0; width: min(280px, 85vw); bottom: 0;
           background: #fff; border-right: 1px solid var(--adm-card-border);
@@ -146,7 +135,7 @@ export default function AdminLayoutSuper({ name, logout, children }: Props) {
           .adm-mobilebar {
             display: flex; position: fixed; top: 0; left: 0; right: 0; z-index: 999;
             height: 56px; padding: 0 12px; background: #fff; border-bottom: 1px solid var(--adm-card-border);
-            justify-content: space-between; align-items: center;
+            justify-content: flex-start; gap: 12px; align-items: center;
           }
           .adm-main { margin-left: 0; padding: 68px 16px 32px; overflow-x: hidden; }
         }

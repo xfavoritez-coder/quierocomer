@@ -22,6 +22,8 @@ export async function GET(req: NextRequest) {
   if (authErr) return authErr;
 
   const restaurantId = req.nextUrl.searchParams.get("restaurantId");
+  // ?lite=1 (tarjeta «Qué tiene activo» de /admin): sin pagos, boletas, pedidos del ciclo ni multisucursal.
+  const lite = req.nextUrl.searchParams.get("lite") === "1";
   if (!restaurantId) return NextResponse.json({ error: "restaurantId requerido" }, { status: 400 });
 
   // Todas las queries en un solo Promise.all — antes ordersThisMonth e invoices iban secuenciales.
@@ -44,22 +46,22 @@ export async function GET(req: NextRequest) {
     }),
     getPricing(),
     calculateMonthlyTotal(restaurantId),
-    prisma.panelActivity.findMany({
+    lite ? Promise.resolve([]) : prisma.panelActivity.findMany({
       where: { restaurantId, action: { in: ["payment_received", "manual_payment"] } },
       select: { id: true, action: true, details: true, createdAt: true },
       orderBy: { createdAt: "desc" },
       take: 20,
     }),
     getPromo(restaurantId),
-    usoTienda(restaurantId).catch(() => null),
-    prisma.invoice.findMany({
+    lite ? Promise.resolve(null) : usoTienda(restaurantId).catch(() => null),
+    lite ? Promise.resolve([]) : prisma.invoice.findMany({
       where: { restaurantId },
       select: { id: true, periodo: true, pdfUrl: true, emittedAt: true, emailSentAt: true, total: true },
       orderBy: { emittedAt: "desc" },
       take: 20,
     }),
     // Descuento multisucursal de «Pagar ahora»: esta + las otras sucursales del dueño al día.
-    pctMultisucursal([restaurantId]).catch(() => ({ pct: 0, n: 1, otras: 0 })),
+    lite ? Promise.resolve({ pct: 0, n: 1, otras: 0 }) : pctMultisucursal([restaurantId]).catch(() => ({ pct: 0, n: 1, otras: 0 })),
   ]);
   const subscriptions = billing.items;
 
