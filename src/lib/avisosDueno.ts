@@ -67,7 +67,7 @@ export function correoAviso(a: Aviso): string {
   <tr><td style="background:#FFFFFF;border:1px solid #ECE9E2;border-radius:16px;padding:28px 26px">
     <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:${e.bg};color:${e.fg};font-size:12px;font-weight:700">${e.txt}</span>
     <h1 style="margin:14px 0 ${a.lugar ? "2px" : "4px"};font-size:21px;line-height:1.3;color:#57534E">${esc(a.local)}</h1>
-    ${a.lugar ? `<p style="margin:0 0 6px;font-size:14px;color:#A86E00;font-weight:600">📍 ${esc(a.lugar)}</p>` : ""}
+    ${a.lugar ? `<p style="margin:0 0 6px;font-size:14px;color:#A86E00;font-weight:600">${esc(a.lugar)}</p>` : ""}
     <p style="margin:0 0 ${a.monto != null ? "16px" : "20px"};font-size:14px;color:#78716C">${esc(a.titulo)}</p>
     ${a.monto != null ? `<p style="margin:0 0 20px;font-size:30px;font-weight:800;color:#57534E;letter-spacing:-.5px">${pesos(a.monto)}<span style="font-size:13px;font-weight:500;color:#A8A29E"> IVA incl.</span></p>` : ""}
     ${servicios(a.servicios)}
