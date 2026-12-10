@@ -448,7 +448,7 @@ function Estilos() {
     .st-hx-lg{display:flex}.st-hx-lg .st-lg{width:34px;height:34px;border-radius:50%;border:2.5px solid #FFF8E6;margin-right:-9px;background:#fff}.st-hx-lg .st-lg.tenue{opacity:.55}
     .st-hx-r{display:flex;flex-direction:column;align-items:flex-end;gap:8px}.st-hx-btn{padding:13px 22px!important;font-size:15px!important;border-radius:14px!important}
     .st-hx-bd{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #F5D27A;color:#B45309;font-size:12.5px;font-weight:700;padding:5px 11px 5px 9px;border-radius:99px;box-shadow:0 1px 2px rgba(180,83,9,.08)}.st-hx-bd svg{width:15px;height:15px}
-    .st-hx-bd em{font-style:normal;background:#FEAC01;color:#fff;border-radius:99px;padding:1px 7px;font-size:11.5px}
+    .st-hx-bd em{font-style:normal;color:#B45309;font-weight:800;padding-left:7px;margin-left:1px;border-left:1px solid #F5D27A}
     .st-hx-r .st-hx-tot{margin:0}.st-hx-iva{font-size:15px;font-weight:700;color:#78716C}
     .st-hx-tr{margin-top:20px;background:#fff;border:1px solid #F3E3B8;border-radius:16px;padding:14px 16px}
     .st-hx-trh{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#57534E;margin-bottom:14px}.st-hx-trh b{color:#292524;white-space:nowrap}

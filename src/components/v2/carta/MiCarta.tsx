@@ -37,7 +37,6 @@ function caracts(p: { tags: string[]; isSpicy: boolean; isGlutenFree: boolean; d
   // Dieta, sin gluten y picante van como ícono (los mismos del menú digital); el nombre sale al pasar el mouse.
   const r: [string, boolean, string?][] = [];
   if (p.soloApp) r.push(["Solo en la app", true]);
-  if (p.tags.includes("RECOMMENDED")) r.push(["Destacado", true]);
   if (p.nuevo || p.newBadge || p.tags.includes("NEW")) r.push(["Nuevo", true]);
   if (p.dishDiet === "VEGAN") r.push(["Vegano", false, "🌿"]); else if (p.dishDiet === "VEGETARIAN") r.push(["Vegetariano", false, "🥗"]);
   if (p.isGlutenFree) r.push(["Sin gluten", false, "🌾"]);
@@ -199,7 +198,11 @@ export default function MiCartaV2() {
   const precio = (p: Prod) => (
     <span className="q-pr">{p.discountPrice ? <><s>{fmt(p.price)}</s> <b>{fmt(p.discountPrice)}</b></> : <b>{fmt(p.price)}</b>}</span>
   );
-  const foto = (p: Prod, s: number) => p.foto ? <img src={p.foto} alt="" className="q-ft" style={{ width: s, height: s }} loading="lazy" /> : <span className="q-ft q-ft0" style={{ width: s, height: s }}>{p.name.slice(0, 1)}</span>;
+  const foto0 = (p: Prod, s: number) => p.foto ? <img src={p.foto} alt="" className="q-ft" style={{ width: s, height: s }} loading="lazy" /> : <span className="q-ft q-ft0" style={{ width: s, height: s }}>{p.name.slice(0, 1)}</span>;
+  // Destacado (dueño, dic 2026): sello con estrella en la esquina de la foto, en vez de la cápsula «Destacado».
+  const foto = (p: Prod, s: number) => p.tags.includes("RECOMMENDED")
+    ? <span className="q-fw dst" title="Destacado">{foto0(p, s)}<span className="q-dst" aria-label="Destacado"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" /></svg></span></span>
+    : foto0(p, s);
 
   const filtroActivo = estado !== "todos";
   const nuevo = () => abrir("nuevo");
@@ -596,7 +599,10 @@ function Styles() {
     .q-pnt{min-width:0;flex:1;display:block}
     .q-nm{display:flex;align-items:center;gap:6px;min-width:0}.q-nm>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .q-nmi{flex:none;display:inline-flex;align-items:center;gap:3px}
-    .q-ft{border-radius:10px;object-fit:cover;flex:none;background:#F3F1EC}.q-ft0{display:grid;place-items:center;color:var(--ink3);font-weight:700}
+    .q-ft{border-radius:10px;object-fit:cover;flex:none;background:#F3F1EC}
+    .q-fw{position:relative;flex:none;display:inline-flex}.q-fw.dst>.q-ft{box-shadow:0 0 0 2px #fff,0 0 0 4px #F5C451}
+    .q-dst{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;background:#FFF8E6;display:grid;place-items:center;box-shadow:0 0 0 2px #fff,0 2px 6px rgba(168,110,0,.35)}
+    .q-dst svg{width:14px;height:14px;fill:#F0A000}.q-ft0{display:grid;place-items:center;color:var(--ink3);font-weight:700}
     .q-tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.q-tg em{font-style:normal;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:#F3F1EC;color:var(--ink2)}.q-tg em.a{background:var(--amber-tint);color:#8A5A00}.q-tg .q-ic,.q-c2 .q-ic{font-style:normal;font-size:14px;line-height:1.2;cursor:default}
     .q-prc{display:inline-block;padding:4px 9px;border:1px dashed var(--pline);border-radius:8px;white-space:nowrap}
     .q-pr s{color:var(--ink3);font-weight:500}.q-pr b{font-variant-numeric:tabular-nums}
