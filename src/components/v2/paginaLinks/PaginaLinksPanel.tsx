@@ -304,12 +304,9 @@ function QueSeAbre({ cfg, d, set }: { cfg: ConfigLinks; d: Datos; set: (p: Parti
   return (
     <section className="q-pl-card q-pl-abre">
       <h2>¿Qué se abre?</h2>
-      <p className="q-pl-sub">Tu página queda armada igual; aquí decides si se muestra o se salta.</p>
-      <div className="q-pl-ar">
-        <span className="q-pl-ari"><Link2 /></span>
-        <span><b>Tu link</b><small>quierocomer.com/{d.local.slug} · Instagram, WhatsApp, Google</small></span>
-      </div>
+      <p className="q-pl-sub">Cuando alguien entra a tu link (el de Instagram, WhatsApp o Google), ¿qué ve primero?</p>
       <div className="q-pl-op1">
+        <button type="button" className={modo === "auto" ? "on" : ""} onClick={() => elegir("auto")}><i /><span><b>Automático</b><small>Si tu página tiene un solo botón (por ejemplo, solo «Ver la carta»), el cliente llega directo ahí. Si tiene dos o más, ve tu página para elegir.</small></span></button>
         <button type="button" className={modo === "links" ? "on" : ""} onClick={() => elegir("links")}><i /><span><b>Mi página de links, siempre</b><small>Con tu logo, portada, horario y redes, aunque tengas un solo botón.</small></span></button>
         <div role="button" tabIndex={0} className={`q-pl-opd${modo === "directo" ? " on" : ""}`} onClick={() => modo !== "directo" && elegir("directo")} onKeyDown={(e) => { if (e.key === "Enter" && modo !== "directo") elegir("directo"); }}>
           <i /><span><b>Ir directo a…</b><small>Se salta la página y abre lo que elijas.</small>
@@ -317,10 +314,9 @@ function QueSeAbre({ cfg, d, set }: { cfg: ConfigLinks; d: Datos; set: (p: Parti
               <button type="button" key={c.id} disabled={!c.on} title={c.on ? undefined : "Está apagado"} className={elegido === c.id ? "on" : ""}
                 onClick={(e) => { e.stopPropagation(); set({ entrada: "directo", directo: c.id }); }}>{c.titulo}</button>
             ))}</span>}
-            {modo === "directo" && !elegido && <small className="q-pl-warn">Elige a dónde va. Mientras tanto funciona en automático.</small>}
+            {modo === "directo" && !elegido && <small className="q-pl-warn">Elige a dónde va. Mientras no elijas, funciona en automático.</small>}
           </span>
         </div>
-        <button type="button" className={modo === "auto" ? "on" : ""} onClick={() => elegir("auto")}><i /><span><b>Automático <em>como hoy</em></b><small>Con un solo botón va directo; con varios, muestra la página.</small></span></button>
       </div>
       <div className="q-pl-ar q-pl-ar2">
         <span className="q-pl-ari"><QrCode /></span>
