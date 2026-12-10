@@ -83,7 +83,6 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
           <h1>CRM</h1>
           <p>Locales que dejaron su correo o teléfono (web y panel) y los de terreno. <span className="ventas-mono">{cuenta(null)}</span> en total.</p>
         </div>
-        <Link href="/ventas/nuevo" className="ventas-btn">+ Nuevo local</Link>
       </div>
 
       <nav className="crm-tabs" aria-label="Estados">
