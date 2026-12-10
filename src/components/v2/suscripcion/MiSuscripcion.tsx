@@ -5,7 +5,7 @@
 // igual que Mi restaurante) y /api/billing/unsubscribe (desactivar). Pago de varias sucursales: /api/billing/group-pay.
 // Las URL de retorno de Flow NO se tocan: vuelven a /panel/suscripcion?upgraded=ok, que aquí se muestra como aviso.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CreditCard, Gift, Lock, RefreshCw, Tag, X, FileText, Receipt, Building2, MapPin, CircleX } from "lucide-react";
+import { Check, CreditCard, Gift, Lock, RefreshCw, Tag, X, FileText, Receipt, Building2, MapPin, CircleX } from "lucide-react";
 import { guardarVista } from "@/components/v2/vistaSucursal";
 import { dctoMulti } from "@/lib/precios/catalogo";
 import { useVistaSucursal } from "@/components/v2/vistaSucursal";
@@ -294,7 +294,7 @@ function UnaSucursal() {
             {/* Descuento especial (lo pone QuieroComer): siempre a la vista, con su nombre. */}
             {bonos.length > 0 && <span className="q-st-promo"><Gift />Bonificado por QuieroComer: {bonos.map((b) => `${nombreItem(b.id)} (${textoBono(b)})`).join(", ")}</span>}
             {promo && <span className="q-st-promo"><Gift />{promo.nombre} · {promo.pct ? `−${promo.pct}%` : `−${fmt(promo.monto)} al mes`} incluido</span>}
-            {sinCambios && multiPct > 0 && est !== "NONE" && <span className="q-st-promo"><Gift />Descuento multisucursal · −{multiPct}% incluido</span>}
+            {sinCambios && multiPct > 0 && est !== "NONE" && <span className="q-st-promo"><Gift />Descuento multisucursal −{multiPct}% incluido</span>}
             {c.btn && c.act && <Btn kind="pri" disabled={saving} onClick={c.act} className="q-stb"><CreditCard />{saving ? "Procesando…" : c.btn}</Btn>}
             {c.link && c.act && <button type="button" className="q-st-lnk" disabled={saving} onClick={c.act}>{c.link}</button>}
           </div>}
@@ -336,10 +336,16 @@ function UnaSucursal() {
         const mesCompleto = Math.round(cuentaSel.total * 1.19);
         const prorrateo = !sel.anual && dirty && vigente && actualNet > 0 && hoy.monto > 0 && Math.abs(hoy.monto - mesCompleto) > 1;
         const f = (ms: number) => fecha(new Date(ms).toISOString());
+        // Multisucursal: se aplica en cada cobro mensual (también el automático) mientras las sucursales sigan al día.
+        const conMulti = !sel.anual && multiPct > 0;
+        const mensual = conMulti ? cuentaSel.total - Math.round((cuentaSel.total * multiPct) / 100) : cuentaSel.total;
+        const mientras = conMulti ? ` mientras tus ${data.multi!.n} sucursales sigan al día` : "";
         const cubre = sel.anual ? `Cubre 12 meses, hasta el ${f(base + 365 * 864e5)}.`
-          : prorrateo && finMs ? `Desde el ${f(finMs)} pagas ${fmt(cuentaSel.total)} + IVA al mes.`
+          : prorrateo && finMs ? `Desde el ${f(finMs)} pagas ${fmt(mensual)} + IVA al mes${mientras}.`
           : actualNet === 0 ? hoy.nota
-          : `Cubre hasta el ${f(base + 30 * 864e5)}. Después, ${fmt(cuentaSel.total)} + IVA al mes.`;
+          : `Cubre hasta el ${f(base + 30 * 864e5)}. Después, ${fmt(mensual)} + IVA al mes${mientras}.`;
+        // Ahorro por los módulos que el plan trae incluidos (igual que en el carrito).
+        const incAhorro = Math.max(0, cuentaSel.ref - (cuentaSel.sumP + cuentaSel.sumE));
         return <div className="q-ck">
           <div className="q-ck-it">
             {cuentaSel.lineas.map((l) => <div key={l.n}><span>{l.n}</span><b>{fmt(l.p)}</b></div>)}
@@ -348,18 +354,19 @@ function UnaSucursal() {
             {cobrosAlContratar(sel, cuentaSel.incluidos, (id) => actual.modulos.includes(id), cuentaSel.bonificados).items.filter((u) => u.tipo === "unico").map((u) => <div key={"u" + u.id}><span>Implementación · {u.n}<small>Pago único</small></span><b>{fmt(u.monto)}</b></div>)}
           </div>
           <div className="q-ck-s">
-            {(cuentaSel.pct > 0 || cuentaSel.anu > 0 || !!cuentaSel.promo || cuentaSel.bono > 0) && <div><span>Subtotal</span><b>{fmt(lista)}</b></div>}
-            {cuentaSel.pct > 0 && <div className="dc"><span><Tag />Combo {cuentaSel.n} productos · −{cuentaSel.pct}%</span><b>−{fmt(cuentaSel.desc)}</b></div>}
-            {cuentaSel.promo && <div className="dc"><span><Gift />{cuentaSel.promo.nombre}{cuentaSel.promo.pct ? ` · −${cuentaSel.promo.pct}%` : ""}</span><b>−{fmt(cuentaSel.promo.monto)}</b></div>}
+            {(cuentaSel.pct > 0 || cuentaSel.anu > 0 || !!cuentaSel.promo || cuentaSel.bono > 0 || incAhorro > 0) && <div><span>Subtotal</span><b>{fmt(lista + incAhorro)}</b></div>}
+            {incAhorro > 0 && <div className="dc"><span><Check />Módulos incluidos en tu plan</span><b>−{fmt(incAhorro)}</b></div>}
+            {cuentaSel.pct > 0 && <div className="dc"><span><Tag />Combo {cuentaSel.n} productos −{cuentaSel.pct}%</span><b>−{fmt(cuentaSel.desc)}</b></div>}
+            {cuentaSel.promo && <div className="dc"><span><Gift />{cuentaSel.promo.nombre}{cuentaSel.promo.pct ? ` −${cuentaSel.promo.pct}%` : ""}</span><b>−{fmt(cuentaSel.promo.monto)}</b></div>}
             {cuentaSel.bono > 0 && <div className="dc"><span><Gift />Bonificado por QuieroComer</span><b>−{fmt(cuentaSel.bono)}</b></div>}
-            {cuentaSel.anu > 0 && <div className="dc"><span><Tag />Pago anual · −20%</span><b>−{fmt(cuentaSel.anu)}</b></div>}
+            {cuentaSel.anu > 0 && <div className="dc"><span><Tag />Pago anual −20%</span><b>−{fmt(cuentaSel.anu)}</b></div>}
             <div className="tm"><span>Total al mes</span><b>{fmt(cuentaSel.total)} <small>+ IVA</small></b></div>
             
           </div>
           {hoy.monto > 0 ? <div className="q-ck-p">
             {sel.anual && <div><span>12 meses × {fmt(cuentaSel.total)}</span><b>{fmt(cuentaSel.total * 12)}</b></div>}
             {prorrateo && <div><span>{hoy.nota}</span><b>{fmt(neto)}</b></div>}
-            {!dirty && !sel.anual && multiPct > 0 && <div className="dc"><span><Tag />Multisucursal · {data.multi!.n} sucursales al día · −{multiPct}%</span><b>−{fmt(Math.round((cuentaSel.mes * multiPct) / 100))}</b></div>}
+            {!dirty && !sel.anual && multiPct > 0 && <div className="dc"><span><Tag />Multisucursal · {data.multi!.n} sucursales al día −{multiPct}%</span><b>−{fmt(Math.round((cuentaSel.mes * multiPct) / 100))}</b></div>}
             <div><span>Neto</span><b>{fmt(neto)}</b></div>
             <div><span>IVA (19%)</span><b>{fmt(iva)}</b></div>
             <div className="tot"><span>Total a pagar hoy</span><b>{fmt(hoy.monto)}</b></div>

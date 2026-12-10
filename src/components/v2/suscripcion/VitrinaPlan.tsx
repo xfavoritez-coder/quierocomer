@@ -185,11 +185,11 @@ export default function VitrinaPlan({ sel, setSel, actual, pronto, dirty, ajuste
               return <div className="vp-dc">
                 <div className="vp-ln st"><span>Subtotal</span><span>{$(lista)}</span></div>
                 {incAhorro > 0 && <div className="vp-ln dsc"><span><Check />Módulos incluidos en tu plan</span><span>−{$(incAhorro)}</span></div>}
-                {c.pct > 0 && <div className="vp-ln dsc"><span><Tag />Combo {c.n} productos · −{c.pct}%</span><span>−{$(c.desc)}</span></div>}
-                {c.promo && <div className="vp-ln dsc pr"><span><Gift />{c.promo.nombre}{c.promo.pct ? ` · −${c.promo.pct}%` : ""}</span><span>−{$(c.promo.monto)}</span></div>}
+                {c.pct > 0 && <div className="vp-ln dsc"><span><Tag />Combo {c.n} productos −{c.pct}%</span><span>−{$(c.desc)}</span></div>}
+                {c.promo && <div className="vp-ln dsc pr"><span><Gift />{c.promo.nombre}{c.promo.pct ? ` −${c.promo.pct}%` : ""}</span><span>−{$(c.promo.monto)}</span></div>}
                 {c.bono > 0 && <div className="vp-ln dsc pr"><span><Gift />Bonificado por QuieroComer</span><span>−{$(c.bono)}</span></div>}
-                {c.anu > 0 && <div className="vp-ln dsc"><span><Tag />Pago anual · −20%</span><span>−{$(c.anu)}</span></div>}
-                {mm > 0 && <div className="vp-ln dsc"><span><Tag />Multisucursal · {multi!.n} sucursales · −{multi!.pct}%</span><span>−{$(mm)}</span></div>}
+                {c.anu > 0 && <div className="vp-ln dsc"><span><Tag />Pago anual −20%</span><span>−{$(c.anu)}</span></div>}
+                {mm > 0 && <div className="vp-ln dsc"><span><Tag />Multisucursal · {multi!.n} sucursales −{multi!.pct}%</span><span>−{$(mm)}</span></div>}
               </div>;
             })()}
             {!c.pct && c.n === 1 && <p className="vp-empty">Suma otro producto y obtén 10% de descuento.</p>}
