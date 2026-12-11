@@ -135,15 +135,23 @@ export async function GET(req: NextRequest) {
     const g = Number(d.amountGross ?? d.amount ?? d.monto ?? NaN);
     return Number.isFinite(g) && g > 0 ? Math.round(g / 1.19) : 0;
   };
+  // Con IVA (dueño, dic 2026): el bruto que trae el pago; si solo trae el neto, se le suma el IVA.
+  const brutoDe = (d: Record<string, unknown>) => {
+    const g = Number(d.amountGross ?? d.amount ?? d.monto ?? NaN);
+    if (Number.isFinite(g) && g > 0) return Math.round(g);
+    const n = netoDe(d);
+    return n > 0 ? Math.round(n * 1.19) : 0;
+  };
   const delMes = pagos.filter((p) => p.createdAt >= inicioMes);
   const nombre = new Map(rows.map((r) => [r.id, r.name]));
   const sucursal = new Map(rows.map((r) => [r.id, r.sucursal]));
   const ingresoMes = {
     neto: delMes.reduce((s, p) => s + netoDe((p.details || {}) as Record<string, unknown>), 0),
+    bruto: delMes.reduce((s, p) => s + brutoDe((p.details || {}) as Record<string, unknown>), 0),
     pagos: delMes.length,
     locales: new Set(delMes.map((p) => p.restaurantId)).size,
     desde: inicioMes.toISOString(),
-    lista: delMes.map((p) => ({ restaurantId: p.restaurantId, nombre: nombre.get(p.restaurantId) || "", sucursal: sucursal.get(p.restaurantId) || null, neto: netoDe((p.details || {}) as Record<string, unknown>), at: p.createdAt.toISOString() })),
+    lista: delMes.map((p) => ({ restaurantId: p.restaurantId, nombre: nombre.get(p.restaurantId) || "", sucursal: sucursal.get(p.restaurantId) || null, neto: netoDe((p.details || {}) as Record<string, unknown>), bruto: brutoDe((p.details || {}) as Record<string, unknown>), at: p.createdAt.toISOString() })),
   };
 
   return NextResponse.json({ restaurants: rows, totalMonthlyRevenue, ingresoMes });

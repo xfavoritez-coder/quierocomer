@@ -43,8 +43,8 @@ interface BillingRow {
 interface BillingData {
   restaurants: BillingRow[];
   totalMonthlyRevenue: number;
-  /** Lo que de verdad entró este mes (pagos exitosos del plan, neto). */
-  ingresoMes?: { neto: number; pagos: number; locales: number; desde: string; lista: { restaurantId: string; nombre: string; sucursal?: string | null; neto: number; at: string }[] };
+  /** Lo que de verdad entró este mes (pagos exitosos del plan). Se muestra con IVA (bruto). */
+  ingresoMes?: { neto: number; bruto?: number; pagos: number; locales: number; desde: string; lista: { restaurantId: string; nombre: string; sucursal?: string | null; neto: number; bruto?: number; at: string }[] };
 }
 
 const card: React.CSSProperties = {
@@ -137,7 +137,7 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
     const porDia = Array(hoyDia).fill(0);
     for (const x of billing?.ingresoMes?.lista || []) {
       const d = Number(new Date(x.at).toLocaleDateString("en-US", { day: "numeric", timeZone: "America/Santiago" }));
-      if (d >= 1 && d <= hoyDia) porDia[d - 1] += x.neto;
+      if (d >= 1 && d <= hoyDia) porDia[d - 1] += x.bruto ?? x.neto;
     }
     let acc = 0;
     return [0, ...porDia.map((v) => (acc += v))];
@@ -200,7 +200,7 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
       {vista === "ingresos" ? <>
         {/* Ingreso real: lo que de verdad pagaron este mes, contra lo que entraría si todos pagan (recurrente). */}
         <span className="pu-k">{mesNombre}</span>
-        <div className="pu-n">{billing ? (billing.ingresoMes ? fmtMoney(billing.ingresoMes.neto) : "—") : sk}{billing && <span className="pu-de">neto, sin IVA</span>}</div>
+        <div className="pu-n">{billing ? (billing.ingresoMes ? fmtMoney(billing.ingresoMes.bruto ?? billing.ingresoMes.neto) : "—") : sk}{billing && <span className="pu-de">IVA incluido</span>}</div>
         <div className="pu-r">{billing && <>
           {billing.ingresoMes && billing.ingresoMes.pagos > 0
             // Se puede tocar para ver qué locales pagaron.
@@ -209,7 +209,7 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
           <span>·</span><span>{pagando} {pagando === 1 ? "local pagando" : "locales pagando"}</span>
         </>}</div>
         {verPagos && billing?.ingresoMes && <div className="pu-wl pu-pg">{[...billing.ingresoMes.lista].sort((a, b) => b.at.localeCompare(a.at)).map((x, i) => (
-          <div key={x.restaurantId + x.at + i}><span><b>{x.nombre || "Local"}</b><small>{x.sucursal ? `${x.sucursal} · ` : ""}{new Date(x.at).toLocaleDateString("es-CL", { day: "numeric", month: "long", timeZone: "America/Santiago" })}</small></span><span className="pu-wd"><b>{fmtMoney(x.neto)}</b></span></div>
+          <div key={x.restaurantId + x.at + i}><span><b>{x.nombre || "Local"}</b><small>{x.sucursal ? `${x.sucursal} · ` : ""}{new Date(x.at).toLocaleDateString("es-CL", { day: "numeric", month: "long", timeZone: "America/Santiago" })}</small></span><span className="pu-wd"><b>{fmtMoney(x.bruto ?? x.neto)}</b></span></div>
         ))}</div>}
         {billing && <>
           <div className="pu-mini">
