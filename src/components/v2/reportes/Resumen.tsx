@@ -8,10 +8,10 @@
 //     y destacadas «la que más vende», «la que más creció» y «mejor ticket». Después, lo mismo de arriba sumado.
 //   · Al final, accesos a cada reporte con su dato clave.
 import { useMemo, useState } from "react";
-import { ArrowRight, BookOpen, RotateCcw, Clock, CreditCard, Gift, Heart, Lightbulb, MessageSquare, Package, Star, ShoppingBag, Store, Trophy, TrendingUp, Users, Utensils, Wallet, Bike } from "lucide-react";
+import { ArrowRight, Clock, Heart, Lightbulb, Store, Trophy, TrendingUp, Utensils, Wallet, Bike } from "lucide-react";
 import { fmt } from "@/components/v2/ui";
-import { Barras, Delta, diaSem, diaCorto, miles, num, pct, useJson, type Agg, type LoyRep, type Reporte, type TiendaRep } from "./comun";
-import { Cargando, qSuc, totales, useMenuRep, useReporte, type Ctx } from "./Reportes";
+import { Barras, Delta, diaSem, diaCorto, miles, num, pct, useJson, type Agg, type Reporte } from "./comun";
+import { Cargando, totales, useReporte, type Ctx } from "./Reportes";
 
 /** Colores categóricos (validados para daltonismo, en este orden fijo); el 6.º y siguientes van en «Otras». */
 const CAT = ["#F5A300", "#2E90FA", "#E04F5F", "#0E9384", "#7A5AF8"];
@@ -165,11 +165,8 @@ function TiempoEntrega({ t, ir }: { t: Tiempo; ir: () => void }) {
 
 export function ResumenTab({ c }: { c: Ctx }) {
   const { data, error } = useReporte(c, true);
-  const menu = useMenuRep(c);
-  const tienda = useJson<TiendaRep>(c.mods.tienda ? `/api/panel/reportes-v2/modulos?${qSuc(c)}&que=tienda&from=${c.r.from}&to=${c.r.to}` : null);
   // Tiempo de entrega (dic 2026): una o varias sucursales; la API dice si se muestra (repartidores propios o Delifast).
   const tiempo = useJson<Tiempo>(`/api/panel/inicio/tiempo?${c.ids ? `ids=${c.ids.join(",")}` : `restaurantId=${c.rid}`}&from=${c.r.from}&to=${c.r.to}`);
-  const loy = useJson<LoyRep>(c.mods.loyalty && !c.ids ? `/api/panel/reportes-v2/modulos?restaurantId=${c.rid}&que=loyalty&from=${c.r.from}&to=${c.r.to}` : null);
   const lista = useMemo(() => (data ? ideas(c, data) : []), [data]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!data) return <Cargando error={error} />;
   const a = data.actual, b = data.comparar, tb = totales(b), ca = data.compararAhora || null;
@@ -267,7 +264,6 @@ export function ResumenTab({ c }: { c: Ctx }) {
       </div>
     </>)}
 
-    <Modulos c={c} data={data} menu={menu.data} tienda={tienda.data} loy={loy.data} />
   </>);
 }
 
@@ -315,45 +311,6 @@ function Sucursales({ c, data }: { c: Ctx; data: Reporte }) {
       })}</div>
     </div>
   );
-}
-
-// ── Accesos a cada reporte con su dato clave ─────────────────────────────────────────────────────────
-function Modulos({ c, data, menu, tienda, loy }: { c: Ctx; data: Reporte; menu: { visitas: number; miraron: number; resenas?: { promedio: number; n: number } | null } | null; tienda: TiendaRep | null; loy: LoyRep | null }) {
-  const a = data.actual, b = data.comparar, cl = data.clientes;
-  const top = [...a.platos].sort((x, y) => y.qty - x.qty)[0];
-  const minTxt = (n: number | null) => (n == null ? "—" : `${n} min`);
-  const t = tienda, l = loy;
-  const nota = (x: { promedio: number; n: number } | null | undefined, uno: string, varios: string, nada: string) => x
-    ? { v: `★ ${x.promedio.toFixed(1).replace(".", ",")}`, s: `${num(x.n)} ${x.n === 1 ? uno : varios} en el período` }
-    : { v: "Sin notas", s: nada };
-  const enc = nota(t?.satisfaccion, "respuesta", "respuestas", "nadie respondió en este período");
-  const res = nota(menu?.resenas, "reseña", "reseñas", "sin reseñas en este período");
-  const tarjetas: { k: string; t: string; i: React.ReactNode; v: string; s: string; tone?: "up" | "dn"; show: boolean; href?: string }[] = [
-    { k: "platos", t: "Productos", i: <Package />, v: top?.name || "Sin ventas", s: top ? `el más pedido · ${num(Math.round(top.qty))}` : "en este período", show: true },
-    { k: "clientes", t: "Clientes", i: <Users />, v: cl ? `${num(cl.nuevos)} nuevos` : "…", s: cl && cl.compradores ? `${pc(cl.vuelven, cl.compradores)}% vuelve` : "sin compradores identificados", show: true },
-    { k: "delivery", t: "Delivery", i: <Bike />, v: minTxt(a.delivery.prom), s: a.delivery.prom == null ? "sin entregas registradas" : b?.delivery.prom != null ? `promedio · ${Math.abs(a.delivery.prom - b.delivery.prom)} min más ${a.delivery.prom > b.delivery.prom ? "lento" : "rápido"}` : "tiempo promedio", tone: a.delivery.prom != null && b?.delivery.prom != null && a.delivery.prom > b.delivery.prom ? "dn" : undefined, show: c.mods.delivery },
-    { k: "mesas", t: "Mesas", i: <Utensils />, v: `${num(a.mesa.mesas)} mesas`, s: a.mesa.porPersona ? `${fmt(a.mesa.porPersona)} por persona` : "sin comensales registrados", show: c.mods.pos },
-    { k: "menu", t: "Menú digital", i: <BookOpen />, v: menu ? `${num(menu.visitas)} escaneos` : "…", s: menu && menu.visitas ? `${pc(menu.miraron, menu.visitas)}% abre un plato` : "sin visitas", show: true },
-    { k: "tienda", t: "Tienda online", i: <ShoppingBag />, v: t ? `${t.embudo[0].n ? (Math.round((t.embudo[4].n / t.embudo[0].n) * 1000) / 10).toLocaleString("es-CL") : 0}% compra` : "…", s: "de cada 100 visitas", show: c.mods.tienda },
-    // Recuperación (dic 2026): ya no es pestaña de Reportes; la tarjeta lleva a Tienda online › Recuperación.
-    { k: "recuperacion", href: "/panel/ecommerce/recuperacion", t: "Recuperación", i: <RotateCcw />, v: t?.recuperacion ? `${num(t!.recuperacion!.volvieron)} volvieron` : "Ver resultados", s: t?.recuperacion ? `de ${num(t!.recuperacion!.enviados)} contactados` : "clientes que dejaron de venir", show: c.mods.tienda && !c.ids },
-    // Notas de la Encuesta de satisfacción (Tienda online) y de las Reseñas de la carta (Menú digital), dic 2026.
-    // Llevan a sus páginas, que son de la sucursal elegida: por eso no salen al ver varias juntas.
-    { k: "encuesta", t: "Encuesta de satisfacción", i: <Star />, v: t ? enc.v : "…", s: t ? enc.s : "", show: c.mods.tienda && !c.ids, href: "/panel/ecommerce/encuesta" },
-    { k: "resenas", t: "Reseñas de la carta", i: <MessageSquare />, v: menu ? res.v : "…", s: menu ? res.s : "", show: !c.ids, href: "/panel/pagina-links/resenas" },
-    { k: "loyalty", t: "Loyalty", i: <Gift />, v: l ? `${num(l.miembros || 0)} miembros` : "…", s: l?.miembro && l.noMiembro && l.noMiembro.gasto ? `gastan ${Math.abs(pct(l.miembro.gasto, l.noMiembro.gasto) || 0)}% ${l.miembro.gasto >= l.noMiembro.gasto ? "más" : "menos"}` : "sin compras de miembros", tone: l?.miembro && l.noMiembro && l.miembro.gasto > l.noMiembro.gasto ? "up" : undefined, show: c.mods.loyalty },
-    { k: "finanzas", t: "Finanzas", i: <CreditCard />, v: "Sin costos", s: "falta cargar recetas y gastos", show: !c.ids },
-  ];
-  return (<>
-    <div className="rs-eb">Explora cada reporte</div>
-    <div className="rs-mods">{tarjetas.filter((x) => x.show).map((x) => (
-      <button key={x.k} className="rs-mod" onClick={() => (x.href ? (window.location.href = x.href) : c.ir(x.k))}>
-        <span className="rs-mi">{x.i}</span>
-        <span className="rs-mt"><small>{x.t}</small><b>{x.v}</b><span className={x.tone ? `q-rp-dl ${x.tone}` : ""}>{x.s}</span></span>
-        <ArrowRight className="rs-ma" />
-      </button>
-    ))}</div>
-  </>);
 }
 
 /** CSS de la curva (también la usa Reportes › Ventas con rangos largos). */
@@ -430,14 +387,6 @@ function RsStyles() {
     .rs-sc-d{font-size:12px}
     .rs-sc-m{display:flex;gap:16px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:13px;font-weight:600;color:#292524}.rs-sc-m small{display:block;font-size:11px;color:var(--mute);font-weight:500}
     .rs-pr{align-self:flex-start;margin-top:8px;font-size:11.5px;font-weight:600;color:#92400E;background:#FFF4D6;border-radius:999px;padding:3px 9px}
-    .rs-eb{font:600 11px var(--mono,inherit);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:20px 2px 10px}
-    .rs-mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
-    .rs-mod{display:flex;align-items:center;gap:12px;text-align:left;background:#fff!important;border:1px solid var(--line)!important;border-radius:14px!important;padding:14px;cursor:pointer;font:inherit;color:inherit;transition:border-color .15s,box-shadow .15s}
-    .rs-mod:hover{border-color:#FEAC01;box-shadow:0 6px 18px -10px rgba(180,83,9,.4)}
-    .rs-mi{width:38px;height:38px;border-radius:11px;background:#FFF4D6;color:#B45309;display:grid;place-items:center;flex:none}.rs-mi svg{width:18px;height:18px}
-    .rs-mt{flex:1;min-width:0}.rs-mt small{display:block;font-size:12px;color:var(--ink3)}.rs-mt b{display:block;font-size:15px;color:#292524;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .rs-mt>span{display:block;font-size:12px;color:var(--mute)}
-    .rs-ma{width:16px;height:16px;color:#D6D3CE;flex:none}.rs-mod:hover .rs-ma{color:#B45309}
     @media(max-width:760px){
       .rs-hero{padding:18px 16px 0}.rs-hh>div>b{font-size:32px}
       .rs-te-g{grid-template-columns:1fr 1fr;gap:14px 0}.rs-te-g>div{padding:4px 14px}.rs-te-big{grid-column:1/-1;border-left:0!important;padding-left:0!important}.rs-te-g>div:nth-child(2),.rs-te-g>div:nth-child(4){border-left:0;padding-left:0}.rs-te-g>div:nth-child(3),.rs-te-g>div:nth-child(5){border-left:1px solid var(--line);padding-left:14px}
