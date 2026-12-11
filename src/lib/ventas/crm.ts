@@ -7,7 +7,6 @@ export const CRM_ESTADOS = [
   { id: "demo_hecha", label: "Demo hecha", color: "#2563EB" },
   { id: "interesado", label: "Interesado", color: "#8B5CF6" },
   { id: "registro_enviado", label: "Registro enviado", color: "#D97706" },
-  { id: "registrado", label: "Registrado", color: "#16A34A" },
   { id: "activo", label: "Activo", color: "#15803D" },
   { id: "cliente_qc", label: "Cliente QuieroComer", color: "#A86E00" }, // ya paga un plan (dueño, dic 2026)
   { id: "cerrado", label: "Cerrado", color: "#A16207" },
@@ -17,15 +16,19 @@ export const CRM_ESTADOS = [
 ] as const;
 
 export const CRM_IDS = new Set<string>(CRM_ESTADOS.map((e) => e.id));
-export const estadoCrm = (id: string) => CRM_ESTADOS.find((e) => e.id === id) ?? { id, label: id || "Sin estado", color: "#78716C" };
+// «Registrado» lo ponía el sistema solo (al registrarse en el panel o desde terreno) y no decía nada de la venta:
+// en el CRM se muestra y se cuenta como «Nuevo» (dueño, dic 2026). El dato guardado no se toca.
+export const ESTADOS_COMO_NUEVO = ["nuevo", "registrado"] as const;
+export const estadoVisible = (id: string) => (id === "registrado" ? "nuevo" : id);
+export const estadoCrm = (id: string) => { const v = estadoVisible(id); return CRM_ESTADOS.find((e) => e.id === v) ?? { id: v, label: v || "Sin estado", color: "#78716C" }; };
 
 /** Pestañas del CRM (cada una con su URL: /ventas/crm?ver=…). */
 export const CRM_GRUPOS = [
   { id: "todos", label: "Todos", estados: null },
-  { id: "nuevos", label: "Nuevos", estados: ["nuevo"] },
+  { id: "nuevos", label: "Nuevos", estados: ["nuevo", "registrado"] },
   { id: "en-proceso", label: "En proceso", estados: ["llamando", "contactado", "demo_hecha"] },
   { id: "interesados", label: "Interesados", estados: ["interesado", "registro_enviado"] },
-  { id: "ganados", label: "Ganados", estados: ["registrado", "activo", "cliente_qc", "cerrado"] },
+  { id: "ganados", label: "Ganados", estados: ["activo", "cliente_qc", "cerrado"] },
   { id: "descartados", label: "Descartados", estados: ["no_interesado", "no_existe", "perdido"] },
 ] as const;
 

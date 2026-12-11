@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { CRM_ESTADOS, CRM_GRUPOS, estadoCrm } from "@/lib/ventas/crm";
+import { CRM_ESTADOS, CRM_GRUPOS, ESTADOS_COMO_NUEVO, estadoCrm } from "@/lib/ventas/crm";
 import { sincronizarLocalesSinLead } from "@/lib/ventas/crm-sync";
 import { CRM_CON_CONTACTO, NIVEL_QC, clientesQC, etiquetaQC, leadsOcultosPorCuenta } from "@/lib/ventas/crm-clientes";
 
@@ -49,7 +49,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
     AND: [
       base,
       ver === "por-seguir" ? seguir : grupo?.estados ? { crmStatus: { in: [...grupo.estados] } } : {},
-      estado ? { crmStatus: estado } : {},
+      estado ? { crmStatus: estado === "nuevo" ? { in: [...ESTADOS_COMO_NUEVO] } : estado } : {},
     ],
   };
 

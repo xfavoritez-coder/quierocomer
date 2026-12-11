@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentSeller } from "@/lib/ventas/session";
-import { estadoCrm, type CrmNota } from "@/lib/ventas/crm";
+import { estadoCrm, estadoVisible, type CrmNota } from "@/lib/ventas/crm";
 import CrmAcciones from "./CrmAcciones";
 import { NIVEL_QC, PLAN_QC, clientesQC, etiquetaQC } from "@/lib/ventas/crm-clientes";
 
@@ -88,7 +88,7 @@ export default async function CrmLeadPage({ params }: { params: Promise<{ id: st
 
       <div className="crm-grid">
         <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
-          <CrmAcciones id={lead.id} nombre={lead.localName} estado={lead.crmStatus} seguimiento={lead.crmFollowUpAt?.toISOString() ?? null}
+          <CrmAcciones id={lead.id} nombre={lead.localName} estado={estadoVisible(lead.crmStatus)} seguimiento={lead.crmFollowUpAt?.toISOString() ?? null}
             puedeBorrar={seller.role === "ADMIN" || (!!lead.sellerId && lead.sellerId === seller.id)} />
 
           <div className="crm-card">
