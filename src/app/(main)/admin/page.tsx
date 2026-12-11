@@ -44,7 +44,7 @@ interface BillingData {
   restaurants: BillingRow[];
   totalMonthlyRevenue: number;
   /** Lo que de verdad entró este mes (pagos exitosos del plan, neto). */
-  ingresoMes?: { neto: number; pagos: number; locales: number; desde: string; lista: { restaurantId: string; nombre: string; neto: number; at: string }[] };
+  ingresoMes?: { neto: number; pagos: number; locales: number; desde: string; lista: { restaurantId: string; nombre: string; sucursal?: string | null; neto: number; at: string }[] };
 }
 
 const card: React.CSSProperties = {
@@ -132,7 +132,6 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
   const sk = <span className="pu-sk" />;
   const [verPagos, setVerPagos] = useState(false);
   const [vista, setVista] = useState<"ingresos" | "ventas">("ingresos");
-  const pct = billing && billing.totalMonthlyRevenue > 0 && billing.ingresoMes ? Math.min(100, Math.round((billing.ingresoMes.neto / billing.totalMonthlyRevenue) * 100)) : 0;
   const hoyDia = Number(new Date().toLocaleDateString("en-US", { day: "numeric", timeZone: "America/Santiago" })) || 1;
   const serieMes = (() => {
     const porDia = Array(hoyDia).fill(0);
@@ -179,7 +178,7 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
       .pu-tb button.on{color:var(--adm-text);font-weight:700}
       .pu-tb button.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px 3px 0 0;background:#FEAC01}
       .pu-de{font-size:.95rem;font-weight:600;letter-spacing:0;color:var(--adm-text3);margin-left:10px}
-      .pu-pr{height:10px;border-radius:9px;background:rgba(0,0,0,.06);overflow:hidden;margin-top:16px}.pu-pr i{display:block;height:100%;background:linear-gradient(90deg,#FEAC01,#F59E0B);border-radius:9px;box-shadow:0 0 10px rgba(254,172,1,.45)}
+      
       .pu-mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
       .pu-mini>div{background:rgba(255,255,255,.72);border:1px solid var(--adm-card-border);border-radius:14px;padding:11px 13px;font-family:${F};backdrop-filter:blur(6px)}
       .pu-mini small{display:flex;align-items:center;font-size:.72rem;color:var(--adm-text3)}.pu-mini small i{width:7px;height:7px;border-radius:50%;margin-right:6px;flex:none}
@@ -201,18 +200,16 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
       {vista === "ingresos" ? <>
         {/* Ingreso real: lo que de verdad pagaron este mes, contra lo que entraría si todos pagan (recurrente). */}
         <span className="pu-k">{mesNombre}</span>
-        <div className="pu-n">{billing ? (billing.ingresoMes ? fmtMoney(billing.ingresoMes.neto) : "—") : sk}{billing && <span className="pu-de">de {fmtMoney(billing.totalMonthlyRevenue)} posibles</span>}</div>
-        {billing && <div className="pu-pr"><i style={{ width: `${pct}%` }} /></div>}
+        <div className="pu-n">{billing ? (billing.ingresoMes ? fmtMoney(billing.ingresoMes.neto) : "—") : sk}{billing && <span className="pu-de">neto, sin IVA</span>}</div>
         <div className="pu-r">{billing && <>
-          <span>{pct}% cobrado ·</span>
           {billing.ingresoMes && billing.ingresoMes.pagos > 0
             // Se puede tocar para ver qué locales pagaron.
             ? <button type="button" className={`pu-lk${verPagos ? " on" : ""}`} onClick={() => setVerPagos(!verPagos)} aria-expanded={verPagos}><u>{billing.ingresoMes.pagos === 1 ? "1 pago exitoso" : `${billing.ingresoMes.pagos} pagos exitosos`}</u> <i>{verPagos ? "▴" : "▾"}</i></button>
             : <span>sin pagos todavía</span>}
-          <span>·</span><span>{pagando} {pagando === 1 ? "local pagando" : "locales pagando"} · neto</span>
+          <span>·</span><span>{pagando} {pagando === 1 ? "local pagando" : "locales pagando"}</span>
         </>}</div>
         {verPagos && billing?.ingresoMes && <div className="pu-wl pu-pg">{[...billing.ingresoMes.lista].sort((a, b) => b.at.localeCompare(a.at)).map((x, i) => (
-          <div key={x.restaurantId + x.at + i}><span><b>{x.nombre || "Local"}</b><small>{new Date(x.at).toLocaleDateString("es-CL", { day: "numeric", month: "long", timeZone: "America/Santiago" })}</small></span><span className="pu-wd"><b>{fmtMoney(x.neto)}</b></span></div>
+          <div key={x.restaurantId + x.at + i}><span><b>{x.nombre || "Local"}</b><small>{x.sucursal ? `${x.sucursal} · ` : ""}{new Date(x.at).toLocaleDateString("es-CL", { day: "numeric", month: "long", timeZone: "America/Santiago" })}</small></span><span className="pu-wd"><b>{fmtMoney(x.neto)}</b></span></div>
         ))}</div>}
         {billing && <>
           <div className="pu-mini">

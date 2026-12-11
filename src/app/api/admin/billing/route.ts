@@ -137,12 +137,13 @@ export async function GET(req: NextRequest) {
   };
   const delMes = pagos.filter((p) => p.createdAt >= inicioMes);
   const nombre = new Map(rows.map((r) => [r.id, r.name]));
+  const sucursal = new Map(rows.map((r) => [r.id, r.sucursal]));
   const ingresoMes = {
     neto: delMes.reduce((s, p) => s + netoDe((p.details || {}) as Record<string, unknown>), 0),
     pagos: delMes.length,
     locales: new Set(delMes.map((p) => p.restaurantId)).size,
     desde: inicioMes.toISOString(),
-    lista: delMes.map((p) => ({ restaurantId: p.restaurantId, nombre: nombre.get(p.restaurantId) || "", neto: netoDe((p.details || {}) as Record<string, unknown>), at: p.createdAt.toISOString() })),
+    lista: delMes.map((p) => ({ restaurantId: p.restaurantId, nombre: nombre.get(p.restaurantId) || "", sucursal: sucursal.get(p.restaurantId) || null, neto: netoDe((p.details || {}) as Record<string, unknown>), at: p.createdAt.toISOString() })),
   };
 
   return NextResponse.json({ restaurants: rows, totalMonthlyRevenue, ingresoMes });
