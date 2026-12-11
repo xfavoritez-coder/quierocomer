@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
     const marcas = [...new Set(rs.map((r) => r.brandSlug).filter((x): x is string => !!x))];
     const todos = marcas.length ? (await prisma.restaurant.findMany({ where: { brandSlug: { in: marcas } }, select: { id: true } })).map((r) => r.id) : [];
     const idsRec = [...new Set([...ids, ...todos])];
-    const [base, enr, miembros, encuestas] = await Promise.all([
+    const [base, enr, miembros, encuestas, wsp] = await Promise.all([
       cargarBase(ids.length === 1 ? ids[0] : ids).catch(() => null),
       prisma.recoveryEnrollment.findMany({
         // Solo los correos que enviaron las sucursales de la vista (recuperación por sucursal, dic 2026).
@@ -64,12 +64,14 @@ export async function GET(req: NextRequest) {
       prisma.loyaltyMember.count({ where: { restaurantId: { in: ids }, revoked: false } }).catch(() => 0),
       // Encuestas respondidas (Tienda online › Encuestas): el número va en el menú.
       prisma.ecommerceSurveyResponse.count({ where: { restaurantId: { in: ids } } }).catch(() => 0),
+      // Clientes de Pedidos WhatsApp: teléfonos distintos, igual que su pantalla Clientes.
+      prisma.onlineOrder.groupBy({ by: ["customerPhone"], where: { restaurantId: { in: ids }, source: "pedir-online" } }).then((g) => g.length).catch(() => 0),
     ]);
     const codigos = enr.map((e) => e.couponCode).filter((x): x is string => !!x);
     const usados = codigos.length ? new Set((await prisma.ecommerceCouponUse.findMany({ where: { couponCode: { in: codigos } }, select: { couponCode: true } })).map((u) => u.couponCode)) : new Set<string>();
     const rec = new Set<string>();
     for (const e of enr) if (e.status === "converted" || (e.couponCode && usados.has(e.couponCode))) rec.add(normEmail(e.customerEmail));
-    return NextResponse.json({ clientes: base ? base.grupos.length : null, recuperados: rec.size, miembros, recActiva, encActiva, encuestas }, { headers: { "Cache-Control": "private, max-age=300" } });
+    return NextResponse.json({ clientes: base ? base.grupos.length : null, recuperados: rec.size, miembros, recActiva, encActiva, encuestas, wsp }, { headers: { "Cache-Control": "private, max-age=300" } });
   } catch (e) {
     console.error("[contadores]", e);
     return NextResponse.json({ error: "No se pudo contar" }, { status: 500 });
