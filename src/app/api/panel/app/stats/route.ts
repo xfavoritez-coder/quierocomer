@@ -69,13 +69,14 @@ export async function GET(req: NextRequest) {
   // Top productos + compradores únicos + listado (solo pedidos de la app).
   const prodMap = new Map<string, { name: string; qty: number; revenue: number }>();
   const appBuyers = new Set<string>();
+  const appNameByPhone = new Map<string, string>();
   const appList: { id: string; customer: string; phone: string; total: number; status: string; orderType: string; createdAt: Date }[] = [];
   for (const o of orders) {
     const k = ymd(o.createdAt);
     const slot = byDay.get(k);
     if (o.fromApp) {
       appOrders++; appRevenue += o.total || 0; if (slot) slot.app++;
-      if (o.customerPhone) appBuyers.add(o.customerPhone);
+      if (o.customerPhone) { appBuyers.add(o.customerPhone); if (!appNameByPhone.has(o.customerPhone)) appNameByPhone.set(o.customerPhone, o.customerName || "—"); }
       if (appList.length < 50) appList.push({ id: o.id, customer: o.customerName || "—", phone: o.customerPhone || "", total: o.total || 0, status: o.status, orderType: o.orderType, createdAt: o.createdAt });
       const items = Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : [];
       for (const it of items) {
@@ -93,18 +94,42 @@ export async function GET(req: NextRequest) {
   const topProducts = Array.from(prodMap.values()).sort((a, b) => b.qty - a.qty).slice(0, 5);
   const conversionPct = totalDev ? Math.round((appBuyers.size / totalDev) * 100) : 0;
 
-  // Por cada cliente del listado: desde cuándo usa la app (fecha de su PRIMER
-  // pedido desde la app — AppDevice no guarda el teléfono, así que no se puede
-  // vincular el dispositivo al cliente) y cuántos pedidos lleva en total
-  // (histórico, toda la tienda, no solo la ventana). Se vincula por customerPhone.
-  const listPhones = Array.from(new Set(appList.map((o) => o.phone).filter(Boolean)));
-  const [appFirst, lifetimeCounts] = await Promise.all([
-    prisma.onlineOrder.groupBy({ by: ["customerPhone"], where: { restaurantId, source: "ecommerce", fromApp: true, customerPhone: { in: listPhones }, ...realOrderWhere }, _min: { createdAt: true } }),
-    prisma.onlineOrder.groupBy({ by: ["customerPhone"], where: { restaurantId, source: "ecommerce", customerPhone: { in: listPhones }, ...realOrderWhere }, _count: { _all: true } }),
+  // Para los clientes que pidieron por la app en la ventana: su PRIMER pedido
+  // desde la app, su PRIMER pedido histórico (cualquier canal) y su total de
+  // pedidos. Se vincula por customerPhone. (AppDevice no guarda el teléfono, así
+  // que no se puede usar la fecha de instalación real del dispositivo.)
+  const appPhones = Array.from(appBuyers);
+  const [firstAppRows, firstEverRows, lifetimeRows] = await Promise.all([
+    prisma.onlineOrder.groupBy({ by: ["customerPhone"], where: { restaurantId, source: "ecommerce", fromApp: true, customerPhone: { in: appPhones }, ...realOrderWhere }, _min: { createdAt: true } }),
+    prisma.onlineOrder.groupBy({ by: ["customerPhone"], where: { restaurantId, source: "ecommerce", customerPhone: { in: appPhones }, ...realOrderWhere }, _min: { createdAt: true } }),
+    prisma.onlineOrder.groupBy({ by: ["customerPhone"], where: { restaurantId, source: "ecommerce", customerPhone: { in: appPhones }, ...realOrderWhere }, _count: { _all: true } }),
   ]);
-  const firstByPhone = new Map(appFirst.map((d) => [d.customerPhone, d._min.createdAt]));
-  const countByPhone = new Map(lifetimeCounts.map((c) => [c.customerPhone, c._count._all]));
+  const firstByPhone = new Map(firstAppRows.map((d) => [d.customerPhone, d._min.createdAt]));
+  const firstEverByPhone = new Map(firstEverRows.map((d) => [d.customerPhone, d._min.createdAt]));
+  const countByPhone = new Map(lifetimeRows.map((c) => [c.customerPhone, c._count._all]));
   const appListOut = appList.map((o) => ({ ...o, appSince: (o.phone && firstByPhone.get(o.phone)) || null, lifetimeOrders: (o.phone && countByPhone.get(o.phone)) || null }));
+
+  // Clientes NUEVOS captados por la app: su primer pedido histórico en Hand Roll
+  // fue desde la app (primer-app === primer-histórico), y ocurrió en la ventana.
+  // Es decir: se descargaron la app para comprar por PRIMERA vez en el local.
+  const newAppCustomers: { name: string; phone: string; since: Date; orders: number; returned: boolean }[] = [];
+  for (const phone of appPhones) {
+    const app = firstByPhone.get(phone);
+    const ever = firstEverByPhone.get(phone);
+    if (!app || !ever) continue;
+    const firstWasApp = ever.getTime() === app.getTime(); // su primer pedido de todos fue por la app
+    if (firstWasApp && ever >= from) {
+      const orders = countByPhone.get(phone) || 1;
+      newAppCustomers.push({ name: appNameByPhone.get(phone) || "—", phone, since: app, orders, returned: orders > 1 });
+    }
+  }
+  newAppCustomers.sort((a, b) => b.since.getTime() - a.since.getTime());
+  const appAcquisition = {
+    newInWindow: newAppCustomers.length,
+    appBuyersInWindow: appPhones.length,
+    returnedCount: newAppCustomers.filter((c) => c.returned).length,
+    customers: newAppCustomers.slice(0, 100),
+  };
 
   return NextResponse.json({
     days,
@@ -118,6 +143,7 @@ export async function GET(req: NextRequest) {
     conversion: { buyers: appBuyers.size, devices: totalDev, pct: conversionPct },
     topProducts,
     appOrdersList: appListOut,
+    appAcquisition,
     exclusiveProducts: exclusives,
     notifications: notifs,
   });

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Smartphone, Bell, Users, ShoppingBag, Sparkles, Target, Trophy, Download, Copy, Check, ChevronDown } from "lucide-react";
+import { Smartphone, Bell, Users, ShoppingBag, Sparkles, Target, Trophy, Download, Copy, Check, ChevronDown, UserPlus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import CargaQC from "@/components/v2/CargaQC";
 
@@ -24,6 +24,7 @@ interface Stats {
   conversion: { buyers: number; devices: number; pct: number };
   topProducts: { name: string; qty: number; revenue: number }[];
   appOrdersList: { id: string; customer: string; phone: string; total: number; status: string; orderType: string; createdAt: string; appSince: string | null; lifetimeOrders: number | null }[];
+  appAcquisition: { newInWindow: number; appBuyersInWindow: number; returnedCount: number; customers: { name: string; phone: string; since: string; orders: number; returned: boolean }[] };
   exclusiveProducts: number;
   notifications: { title: string; sent: number; total: number; createdAt: string }[];
 }
@@ -54,6 +55,25 @@ export default function AppResumenPage() {
       document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch { /* noop */ } ta.remove();
     }
     setCopied(key); setTimeout(() => setCopied((c) => (c === key ? null : c)), 1500);
+  }
+
+  // Descarga la lista de clientes nuevos captados por la app como CSV (para
+  // campañas de bienvenida/fidelización fuera de la plataforma).
+  function exportNewCustomers(rows: { name: string; phone: string; since: string; orders: number; returned: boolean }[]) {
+    const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
+    const header = ["Nombre", "Telefono", "Primer pedido (app)", "Pedidos en total", "Volvio a pedir"];
+    const lines = rows.map((c) => [
+      toName(c.name),
+      c.phone || "",
+      new Date(c.since).toLocaleDateString("es-CL", { timeZone: "America/Santiago", day: "2-digit", month: "2-digit", year: "numeric" }),
+      String(c.orders),
+      c.returned ? "Si" : "No",
+    ].map(esc).join(","));
+    const csv = "﻿" + [header.map(esc).join(","), ...lines].join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `clientes-nuevos-app-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   }
 
   useEffect(() => {
@@ -229,6 +249,50 @@ export default function AppResumenPage() {
               </div>
             )}
           </div>
+
+          {/* Clientes NUEVOS captados por la app */}
+          {s.appAcquisition && (
+            <div style={card}>
+              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 7, color: "#16a34a", marginBottom: 4 }}>
+                    <UserPlus size={17} />
+                    <span style={{ fontFamily: F, fontSize: "0.92rem", fontWeight: 800, color: "var(--adm-text)" }}>Clientes nuevos captados por la app</span>
+                  </div>
+                  <p style={{ fontFamily: FB, fontSize: "0.76rem", color: "var(--adm-text3)", margin: 0, maxWidth: 560 }}>
+                    Su primer pedido en Hand Roll fue desde la app: la descargaron para comprar por primera vez. (Últimos {days} días.)
+                  </p>
+                </div>
+                {s.appAcquisition.customers.length > 0 && (
+                  <button onClick={() => exportNewCustomers(s.appAcquisition.customers)} style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, fontFamily: F, fontSize: "0.74rem", fontWeight: 700, color: "var(--adm-text2)", background: "var(--adm-hover)", border: "1px solid var(--adm-card-border)", borderRadius: 9, padding: "7px 11px", cursor: "pointer" }} title="Descargar CSV con nombre, teléfono y fecha">
+                    <Download size={14} /> Exportar CSV
+                  </button>
+                )}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: s.appAcquisition.customers.length > 0 ? 14 : 0 }}>
+                <Tile icon={<UserPlus size={16} />} label={`Nuevos por la app (${days}d)`} value={s.appAcquisition.newInWindow} sub="primer pedido en el local" accent />
+                <Tile icon={<ShoppingBag size={16} />} label={`Compraron por la app (${days}d)`} value={s.appAcquisition.appBuyersInWindow} sub="clientes únicos" />
+                <Tile icon={<Sparkles size={16} />} label="Ya volvieron a pedir" value={s.appAcquisition.returnedCount} sub={`de los ${s.appAcquisition.newInWindow} nuevos`} />
+              </div>
+              {s.appAcquisition.customers.length > 0 && (
+                <div style={{ display: "grid", gap: 6, maxHeight: 360, overflowY: "auto" }}>
+                  {s.appAcquisition.customers.map((c) => (
+                    <div key={c.phone} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "8px 12px", borderRadius: 10, background: "var(--adm-hover)" }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontFamily: F, fontSize: "0.84rem", fontWeight: 700, color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{toName(c.name)}</div>
+                        <div style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)" }}>
+                          {c.phone || "sin teléfono"} · 1er pedido {new Date(c.since).toLocaleDateString("es-CL", { timeZone: "America/Santiago", day: "2-digit", month: "short", year: "numeric" })}
+                        </div>
+                      </div>
+                      <span style={{ flexShrink: 0, fontFamily: F, fontSize: "0.64rem", fontWeight: 800, padding: "3px 9px", borderRadius: 999, background: c.returned ? "rgba(22,163,74,0.14)" : "var(--adm-hover)", color: c.returned ? "#16a34a" : "var(--adm-text3)", border: c.returned ? "none" : "1px solid var(--adm-card-border)" }}>
+                        {c.returned ? `Volvió · ${c.orders} pedidos` : "Solo 1 pedido"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Pedidos hechos desde la app */}
           <div style={card}>
