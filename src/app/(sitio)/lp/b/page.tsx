@@ -16,7 +16,7 @@ import { BarraPrueba, Check, Flecha, Logos } from "@/components/sitio/lp/Comun";
 import "@/components/sitio/lp/lp.css";
 
 export const metadata: Metadata = {
-  title: "QuieroComer — Hecho por dueños de restaurante, para dueños de restaurante",
+  title: "QuieroComer — Hecho por dueños de restaurantes, para dueños de restaurantes",
   description: "Carta digital, punto de venta, tienda online y fidelización conectados. Hecho por gente que tiene restaurantes. Prueba 7 días gratis.",
   robots: { index: false, follow: true },
   alternates: { canonical: "https://quierocomer.com" },
@@ -40,8 +40,8 @@ export default function VarianteB() {
       <section className="lpb-hero eco-sec dkz" aria-labelledby="b-t">
         <div className="w">
           <div className="lpb-hd c">
-            <span className="lpb-pill"><i aria-hidden="true" />Hecho en Chile por dueños de restaurante</span>
-            <h1 id="b-t" className="h1">Creado por dueños de restaurante. <em>Para dueños de restaurante.</em></h1>
+            <span className="lpb-pill"><i aria-hidden="true" />Hecho en Chile por dueños de restaurantes</span>
+            <h1 id="b-t" className="h1">Creado por dueños de restaurantes. <em>Para dueños de restaurantes.</em></h1>
             <p className="lead mx">Sabemos lo que es la hora punta, la caja que no cuadra y el cliente que no volvió. Por eso en QuieroComer todo está conectado: entra un pedido y caja, cocina, bodega y clientes se mueven solos.</p>
             <div className="ctas"><a className="btn lg" href="#prueba-gratis" data-trial>Prueba 7 días gratis</a><a className="lnk" href="#noche">Mira una noche con QuieroComer</a></div>
             <div className="fine">Todo activado · Sin tarjeta · Sin permanencia</div>
