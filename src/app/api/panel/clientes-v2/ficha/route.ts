@@ -137,7 +137,7 @@ export async function GET(req: NextRequest) {
       const mercat = o.provider === "mercat";
       const titulo = app ? `Pedido por ${app}` : mercat ? (st === "delivery" || o.isDelivery ? "Pedido delivery por la tienda online" : "Pedido por la tienda online") : st === "dine-in" ? `Pagó ${o.tableLabel || "su mesa"} en el POS` : st === "delivery" || o.isDelivery ? "Pedido delivery en el POS" : st === "pickup" ? "Pedido para retiro en el POS" : st === "quick" ? "Venta rápida en el POS" : "Compra en el POS";
       const total = Math.max(0, (o.totalAmount || 0) - propinaRestable(o));
-      ev.push({ t: o.createdAt.toISOString(), tipo: "pedido", origen: app ? "app" : mercat ? "tienda" : "pos", titulo: titulo + enSuc(o.restaurantId), detalle: [resumenItems(o.items), clp(total), o.discountAmount ? `descuento ${clp(o.discountAmount)}` : ""].filter(Boolean).join(" · ") });
+      ev.push({ t: o.createdAt.toISOString(), tipo: "pedido", origen: app ? "app" : mercat ? "tienda" : "pos", titulo: titulo + enSuc(o.restaurantId), detalle: [resumenItems(o.items), clp(total), o.deliveryFee ? `incluye envío ${clp(o.deliveryFee)}` : "", o.discountAmount ? `descuento ${clp(o.discountAmount)}` : ""].filter(Boolean).join(" · ") });
     }
     for (const o of on) {
       const ws = o.source === "pedir-online";
@@ -149,7 +149,7 @@ export async function GET(req: NextRequest) {
       ev.push({
         t: o.createdAt.toISOString(), tipo: "pedido", origen: ws ? "ws" : "tienda",
         titulo: `Pedido ${num}${ws ? "por WhatsApp" : "por la tienda online"}` + enSuc(o.restaurantId),
-        detalle: [o.deliveryAddress ? `Delivery a ${dirCorta(o.deliveryAddress)}` : "Retiro", resumenItems(o.items), clp(o.total || 0), o.couponCode ? `usó cupón ${o.couponCode}` : ""].filter(Boolean).join(" · "),
+        detalle: [o.deliveryAddress ? `Delivery a ${dirCorta(o.deliveryAddress)}` : "Retiro", resumenItems(o.items), clp(o.total || 0), o.deliveryFee ? `incluye envío ${clp(o.deliveryFee)}` : "", o.couponCode ? `usó cupón ${o.couponCode}` : ""].filter(Boolean).join(" · "),
       });
     }
     const notas: number[] = [];
@@ -195,6 +195,11 @@ export async function GET(req: NextRequest) {
     for (const p of g.pedidos) for (const it of itemNames(p.items)) platos[it.name] = (platos[it.name] || 0) + it.qty;
     const top = (m: Record<string, number>, n: number) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) => k);
     const qr = qrUsers[0];
+    // Sucursal donde más pide (solo si la vista tiene varias): «Kojo Sushi · Recoleta».
+    const porSuc: Record<string, number> = {};
+    for (const p of g.pedidos) porSuc[p.rid] = (porSuc[p.rid] || 0) + 1;
+    const sucTop = multi ? top(porSuc, 1)[0] : null;
+    const primera = g.pedidos.length ? Math.min(...g.pedidos.map((p) => p.t)) : g.registeredAt || null;
 
     return NextResponse.json({
       anonimo: false,
@@ -205,6 +210,7 @@ export async function GET(req: NextRequest) {
       frecuenciaDias: freq ? Math.round(freq) : null, visitas: nSes,
       proyeccion: freq && g.pedidos.length ? Math.round((gastado / g.pedidos.length) * (30 / freq)) : null,
       favoritos: top(platos, 2), canal: top(canal, 2), direccion: top(dirs, 1)[0] || null,
+      sucursal: sucTop ? suc.get(sucTop) || null : null, desde: primera ? new Date(primera).toISOString() : null,
       loyalty: g.memberIds.length ? { sellos: members.reduce((s, m) => s + m.stamps, 0), meta: base.stampGoal, tarjetas: members.reduce((s, m) => s + m.completedCards, 0) } : null,
       satisfaccion: notas.length ? { promedio: notas.reduce((a, b) => a + b, 0) / notas.length, n: notas.length } : null,
       recuperacion: recup, cupones: cupones.sort((a, b) => b.t.localeCompare(a.t)),

@@ -34,7 +34,7 @@ type Ficha = {
   anonimo: false; id: string; nombre: string; email: string | null; telefono: string | null; emails: string[]; telefonos: string[];
   origenes: Origen[]; estado: Estado; cumple: string | null; dieta: string | null; qrUserId: string | null; qrEmail: string | null; qrNombre: string | null;
   pedidos: number; gastado: number; ticket: number; frecuenciaDias: number | null; visitas: number; proyeccion: number | null;
-  favoritos: string[]; canal: string[]; direccion: string | null; loyalty: { sellos: number; meta: number | null; tarjetas: number } | null;
+  favoritos: string[]; canal: string[]; direccion: string | null; sucursal?: string | null; desde?: string | null; loyalty: { sellos: number; meta: number | null; tarjetas: number } | null;
   satisfaccion: { promedio: number; n: number } | null; recuperacion: Rec[]; cupones: { codigo: string; t: string; pedido: string; descuento: number }[];
   dispositivos: number; registrado: string | null; recibeCorreos: boolean | null; eventos: Ev[];
   privacidad?: { aceptado: string; canal: string; texto: string } | null; marketing?: { acepta: boolean; t: string; canal: string; texto: string } | null;
@@ -459,53 +459,113 @@ function FichaPanel({ id, rid, suc, isDemo, sp, setSp, lista, anonimos, onClose,
   const ff = f && !f.anonimo ? f : null;
   const tel = ff?.telefono || null;
   const puedeEditar = !!ff?.qrUserId && !isDemo;
+  const contacto = ff ? [ff.email, telTxt(tel), ff.cumple ? `🎂 ${cumpleTxt(ff.cumple)}` : null].filter(Boolean) : [];
 
   return (<>
     <div className="q-cl-fp">
       <Panel open onClose={onClose} title="Clientes" lead={<button className="q-cl-bk" onClick={onClose} aria-label="Volver a Clientes">‹</button>}>
         {err ? <div className="q-err" style={{ marginTop: 16 }}>{err}</div> : !f ? <Girando texto="Cargando ficha…" /> : (<>
-          <div className="q-cl-hero">
-            <CAv nombre={nombre} anon={anon} size={56} />
-            <div className="q-cl-hi">
-              <div className="q-cl-ht"><h2>{nombre}</h2><EPill e={anon ? "anonimo" : ff!.estado} /></div>
-              {ff ? (
-                <div className="q-cl-hc">
-                  {ff.email && <span><Mail />{ff.email}</span>}
-                  {tel && <span><Phone />{telTxt(tel)}</span>}
-                  {ff.cumple && <span>🎂 {cumpleTxt(ff.cumple)}</span>}
-                  {!ff.email && !tel && <span>Sin datos de contacto</span>}
+          {/* Ficha A compacta (dueño, dic 2026): perfil en una tarjeta, acciones directas y los números en una franja.
+              Computador: dos columnas (perfil, números y detalles | actividad). Celular: pestañas Actividad / Detalles. */}
+          <div className={`q-cl-fa${ff ? "" : " solo"} v-${vista}`}>
+            <div className="q-cl-side">
+              <div className="q-cl-pf">
+                <div className="q-cl-pfh">
+                  <CAv nombre={nombre} anon={anon} size={48} />
+                  <div className="q-cl-pfn">
+                    <div className="q-cl-ht"><h2>{nombre}</h2><EPill e={anon ? "anonimo" : ff!.estado} /></div>
+                    <small>{ff ? (contacto.length ? contacto.map((x, i) => <span key={i}>{i ? " · " : ""}<span className="nw">{x}</span></span>) : "Sin datos de contacto")
+                      : "Sin datos de contacto · se une a una ficha cuando deje su correo o teléfono"}</small>
+                  </div>
+                  {ff && !isDemo && (
+                    <div className="q-cl-ha" ref={menuRef}>
+                      <Btn className="q-ico" aria-label="Más acciones" onClick={() => setMenu(!menu)}><MoreHorizontal /></Btn>
+                      {menu && (
+                        <div className="q-cl-menu" role="menu">
+                          {puedeEditar && <button onClick={() => { setMenu(false); setSp({ editar: "1" }); }}><Pencil />Editar datos</button>}
+                          <button className="bad" onClick={() => { setMenu(false); setSp({ borrar: "1" }); }}><Trash2 />Borrar sus datos</button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-              ) : <div className="q-cl-hc"><span>Sin datos de contacto · se une a una ficha cuando deje su correo o teléfono</span></div>}
-              <OTags o={ff ? ff.origenes : ["menu"]} />
-            </div>
-            {ff && !isDemo && (
-              <div className="q-cl-ha" ref={menuRef}>
-                {puedeEditar && <Btn className="q-cl-ed" onClick={() => setSp({ editar: "1" })}><Pencil />Editar</Btn>}
-                <Btn className="q-ico" aria-label="Más acciones" onClick={() => setMenu(!menu)}><MoreHorizontal /></Btn>
-                {menu && (
-                  <div className="q-cl-menu" role="menu">
-                    {tel ? <a href={`https://wa.me/${waNum(tel)}`} target="_blank" rel="noopener noreferrer" onClick={() => setMenu(false)}><MessageCircle />Enviar WhatsApp</a>
-                      : <span className="off"><MessageCircle />Enviar WhatsApp<small>No tiene teléfono</small></span>}
-                    {ff.email && <a href={`mailto:${ff.email}`} onClick={() => setMenu(false)}><Mail />Enviar correo</a>}
-                    <button className="bad" onClick={() => { setMenu(false); setSp({ borrar: "1" }); }}><Trash2 />Borrar sus datos</button>
+                <div className="q-cl-pfp"><OTags o={ff ? ff.origenes : ["menu"]} />{ff?.sucursal && <span className="q-cl-sp">{ff.sucursal}</span>}</div>
+                {ff && (
+                  <div className="q-cl-acc">
+                    {tel ? <a className="wa" href={`https://wa.me/${waNum(tel)}`} target="_blank" rel="noopener noreferrer"><MessageCircle />WhatsApp</a> : <span className="off" title="No tiene teléfono"><MessageCircle />WhatsApp</span>}
+                    {tel ? <a href={`tel:+${waNum(tel)}`}><Phone />Llamar</a> : <span className="off" title="No tiene teléfono"><Phone />Llamar</span>}
+                    {ff.email ? <a href={`mailto:${ff.email}`}><Mail />Correo</a> : <span className="off" title="No tiene correo"><Mail />Correo</span>}
                   </div>
                 )}
               </div>
-            )}
-          </div>
 
-          <div className="q-cl-fk">
-            {ff ? <Stats items={[
-              { label: "Total gastado", value: fmt(ff.gastado), sub: `${ff.pedidos} ${ff.pedidos === 1 ? "pedido" : "pedidos"}` },
-              { label: "Ticket promedio", value: ff.pedidos ? fmt(ff.ticket) : "—" },
-              { label: "Frecuencia", value: frecTxt(ff.frecuenciaDias) },
-              { label: "Visitas al menú", value: ff.visitas.toLocaleString("es-CL"), sub: "Menú digital" },
-            ]} /> : <Stats items={[{ label: "Visitas al menú", value: f.visitas.toLocaleString("es-CL"), sub: "Últimas visitas" }, { label: "Pedidos", value: "—", sub: "Aún no se identifica" }]} />}
-          </div>
+              <div className="q-cl-strip">
+                {ff ? (<>
+                  <div title="Lo que pagó sin contar envío ni propina"><small>Gastado</small><b>{fmt(ff.gastado)}</b><em>{ff.pedidos} {ff.pedidos === 1 ? "pedido" : "pedidos"}</em></div>
+                  <div><small>Ticket</small><b>{ff.pedidos ? fmt(ff.ticket) : "—"}</b><em>promedio</em></div>
+                  <div title={frecTxt(ff.frecuenciaDias)}><small>Frecuencia</small><b>{ff.frecuenciaDias == null ? "—" : ff.frecuenciaDias <= 1 ? "Diaria" : ff.frecuenciaDias < 45 ? `${ff.frecuenciaDias} días` : `${Math.round(ff.frecuenciaDias / 30)} meses`}</b><em>{ff.frecuenciaDias == null ? (ff.pedidos === 1 ? "1er pedido" : "sin datos") : "entre pedidos"}</em></div>
+                  <div><small>Menú</small><b>{ff.visitas.toLocaleString("es-CL")}</b><em>{ff.visitas === 1 ? "visita" : "visitas"}</em></div>
+                </>) : (<>
+                  <div><small>Menú</small><b>{f.visitas.toLocaleString("es-CL")}</b><em>visitas</em></div>
+                  <div><small>Pedidos</small><b>—</b><em>sin identificar</em></div>
+                </>)}
+              </div>
 
-          {ff && <div className="q-cl-tabs q-cl-m"><button className={vista === "act" ? "on" : ""} onClick={() => setSp({ vista: null })}>Actividad</button><button className={vista === "det" ? "on" : ""} onClick={() => setSp({ vista: "detalles" })}>Detalles</button></div>}
+              {ff && <div className="q-cl-tabs"><button className={vista === "act" ? "on" : ""} onClick={() => setSp({ vista: null })}>Actividad</button><button className={vista === "det" ? "on" : ""} onClick={() => setSp({ vista: "detalles" })}>Detalles</button></div>}
 
-          <div className={`q-cl-split${ff ? "" : " solo"} v-${vista}`}>
+              {ff && (
+                <div className="q-cl-det">
+                  <div className="q-cl-dt">Detalles</div>
+                  <Box title="Datos">
+                    <KV k="Dirección habitual" v={ff.direccion || "—"} />
+                    {ff.sucursal && <KV k="Sucursal" v={ff.sucursal} />}
+                    <KV k="Canal preferido" v={ff.canal.join(" y ") || "—"} />
+                    <KV k="Cliente desde" v={ff.desde ? fechaCorta(ff.desde) : "—"} />
+                    <KV k="Platos favoritos" v={ff.favoritos.join(" · ") || "—"} />
+                    <KV k="Dieta" v={ff.dieta ? DIETA[ff.dieta] || ff.dieta : "—"} />
+                  </Box>
+                  <Box title="Fidelidad y recuperación">
+                    <KV k="Loyalty" v={ff.loyalty ? `${ff.loyalty.sellos}${ff.loyalty.meta ? "/" + ff.loyalty.meta : ""} sellos${ff.loyalty.tarjetas ? ` · ${ff.loyalty.tarjetas} ${ff.loyalty.tarjetas === 1 ? "tarjeta completa" : "tarjetas completas"}` : ""}` : "No está inscrito"} />
+                    <KV k="Satisfacción" v={ff.satisfaccion ? `★ ${ff.satisfaccion.promedio.toFixed(1).replace(".", ",")} (${ff.satisfaccion.n} ${ff.satisfaccion.n === 1 ? "encuesta" : "encuestas"})` : "Sin encuestas"} />
+                    <KV k="Recuperación" v={ff.recuperacion.length ? (ff.recuperacion.some((r) => r.convertido) ? "Recuperado" : ff.recuperacion[0].estado) : "No ha entrado"} tone={ff.recuperacion.some((r) => r.convertido) ? "ok" : undefined} />
+                    <KV k="Proyección mensual" v={ff.proyeccion ? fmt(ff.proyeccion) : "—"} />
+                  </Box>
+                  {ff.recuperacion.length > 0 && (
+                    <Box title="Recuperación">
+                      {ff.recuperacion.map((r) => (
+                        <div key={r.id}>
+                          <button className="q-cl-kv q-click" onClick={() => setRecAbierta(recAbierta === r.id ? null : r.id)}>
+                            <span>{r.tipo}<small>{r.enviado ? fechaCorta(r.enviado) : "En cola"}</small></span>
+                            <b className={r.convertido ? "q-up" : ""}>{r.estado}</b><span className="q-cl-vd">{recAbierta === r.id ? "Ocultar" : "Ver detalle →"}</span>
+                          </button>
+                          {recAbierta === r.id && <RecDetalle r={r} />}
+                        </div>
+                      ))}
+                    </Box>
+                  )}
+                  <Box title="Cupones usados">
+                    {ff.cupones.length ? ff.cupones.map((c, i) => <KV key={i} k={c.codigo} sub={`${c.pedido} · ${fechaCorta(c.t)}`} v={c.descuento ? "−" + fmt(c.descuento) : "Usado"} />)
+                      : <p className="q-note" style={{ padding: "4px 18px 14px", margin: 0 }}>No ha usado cupones.</p>}
+                  </Box>
+                  <Box title="Identidad y privacidad">
+                    {(ff.emails.length > 1 || ff.telefonos.length > 1) && <KV k="Datos unidos" v={[...ff.emails, ...ff.telefonos.map((t) => telTxt(t) as string)].join(" · ")} />}
+                    <KV k="Dispositivos unidos" v={ff.dispositivos ? String(ff.dispositivos) : "—"} />
+                    <KV k="Registrado en el menú" v={ff.registrado ? fechaCorta(ff.registrado) : "No"} />
+                    <KV k="Recibe correos" v={ff.recibeCorreos == null ? "—" : ff.recibeCorreos ? "Sí" : "Se dio de baja"} />
+                    <KV k="Aviso de privacidad" sub={ff.privacidad ? `En ${CANAL_TXT[ff.privacidad.canal] || ff.privacidad.canal}` : undefined}
+                      v={ff.privacidad ? `Aceptado el ${fechaCorta(ff.privacidad.aceptado)}` : "Sin registro"} />
+                    <KV k="Acepta marketing" sub={ff.marketing ? `${CANAL_TXT[ff.marketing.canal] || ff.marketing.canal} · ${fechaCorta(ff.marketing.t)}` : undefined}
+                      v={ff.marketing ? (ff.marketing.acepta ? "Sí" : "No") : "Sin registro"} tone={ff.marketing?.acepta ? "ok" : undefined} />
+                    {!isDemo && (
+                      <div className="q-cl-pa">
+                        <Btn kind="danger" onClick={() => setSp({ borrar: "1" })}>Borrar sus datos</Btn>
+                      </div>
+                    )}
+                  </Box>
+                </div>
+              )}
+            </div>
+
             <div className="q-box q-cl-act">
               <div className="q-eb" style={{ marginBottom: 12 }}>Actividad en todos los canales</div>
               {ff && <div className="q-cl-cats sm">{ACT.map(([k, l]) => <button key={k} className={act === k ? "on" : ""} onClick={() => setSp({ act: k === "todo" ? null : k })}>{l}</button>)}</div>}
@@ -515,54 +575,6 @@ function FichaPanel({ id, rid, suc, isDemo, sp, setSp, lista, anonimos, onClose,
                 ))}</div>
               ) : <p className="q-note" style={{ padding: "6px 18px 16px" }}>Sin actividad de este tipo.</p>}
             </div>
-            {ff && (
-              <div className="q-cl-det">
-                <Box title="Gustos">
-                  <KV k="Platos favoritos" v={ff.favoritos.join(" · ") || "—"} />
-                  <KV k="Dieta" v={ff.dieta ? DIETA[ff.dieta] || ff.dieta : "—"} />
-                  <KV k="Canal preferido" v={ff.canal.join(" y ") || "—"} />
-                  <KV k="Dirección habitual" v={ff.direccion || "—"} />
-                </Box>
-                <Box title="Fidelidad y recuperación">
-                  <KV k="Loyalty" v={ff.loyalty ? `${ff.loyalty.sellos}${ff.loyalty.meta ? "/" + ff.loyalty.meta : ""} sellos${ff.loyalty.tarjetas ? ` · ${ff.loyalty.tarjetas} ${ff.loyalty.tarjetas === 1 ? "tarjeta completa" : "tarjetas completas"}` : ""}` : "No está inscrito"} />
-                  <KV k="Satisfacción" v={ff.satisfaccion ? `★ ${ff.satisfaccion.promedio.toFixed(1).replace(".", ",")} (${ff.satisfaccion.n} ${ff.satisfaccion.n === 1 ? "encuesta" : "encuestas"})` : "Sin encuestas"} />
-                  <KV k="Recuperación" v={ff.recuperacion.length ? (ff.recuperacion.some((r) => r.convertido) ? "Recuperado" : ff.recuperacion[0].estado) : "No ha entrado"} tone={ff.recuperacion.some((r) => r.convertido) ? "ok" : undefined} />
-                  <KV k="Proyección mensual" v={ff.proyeccion ? fmt(ff.proyeccion) : "—"} />
-                </Box>
-                {ff.recuperacion.length > 0 && (
-                  <Box title="Recuperación">
-                    {ff.recuperacion.map((r) => (
-                      <div key={r.id}>
-                        <button className="q-cl-kv q-click" onClick={() => setRecAbierta(recAbierta === r.id ? null : r.id)}>
-                          <span>{r.tipo}<small>{r.enviado ? fechaCorta(r.enviado) : "En cola"}</small></span>
-                          <b className={r.convertido ? "q-up" : ""}>{r.estado}</b><span className="q-cl-vd">{recAbierta === r.id ? "Ocultar" : "Ver detalle →"}</span>
-                        </button>
-                        {recAbierta === r.id && <RecDetalle r={r} />}
-                      </div>
-                    ))}
-                  </Box>
-                )}
-                <Box title="Cupones usados">
-                  {ff.cupones.length ? ff.cupones.map((c, i) => <KV key={i} k={c.codigo} sub={`${c.pedido} · ${fechaCorta(c.t)}`} v={c.descuento ? "−" + fmt(c.descuento) : "Usado"} />)
-                    : <p className="q-note" style={{ padding: "4px 18px 14px", margin: 0 }}>No ha usado cupones.</p>}
-                </Box>
-                <Box title="Identidad y privacidad">
-                  {(ff.emails.length > 1 || ff.telefonos.length > 1) && <KV k="Datos unidos" v={[...ff.emails, ...ff.telefonos.map((t) => telTxt(t) as string)].join(" · ")} />}
-                  <KV k="Dispositivos unidos" v={ff.dispositivos ? String(ff.dispositivos) : "—"} />
-                  <KV k="Registrado en el menú" v={ff.registrado ? fechaCorta(ff.registrado) : "No"} />
-                  <KV k="Recibe correos" v={ff.recibeCorreos == null ? "—" : ff.recibeCorreos ? "Sí" : "Se dio de baja"} />
-                  <KV k="Aviso de privacidad" sub={ff.privacidad ? `En ${CANAL_TXT[ff.privacidad.canal] || ff.privacidad.canal}` : undefined}
-                    v={ff.privacidad ? `Aceptado el ${fechaCorta(ff.privacidad.aceptado)}` : "Sin registro"} />
-                  <KV k="Acepta marketing" sub={ff.marketing ? `${CANAL_TXT[ff.marketing.canal] || ff.marketing.canal} · ${fechaCorta(ff.marketing.t)}` : undefined}
-                    v={ff.marketing ? (ff.marketing.acepta ? "Sí" : "No") : "Sin registro"} tone={ff.marketing?.acepta ? "ok" : undefined} />
-                  {!isDemo && (
-                    <div className="q-cl-pa">
-                      <Btn kind="danger" onClick={() => setSp({ borrar: "1" })}>Borrar sus datos</Btn>
-                    </div>
-                  )}
-                </Box>
-              </div>
-            )}
           </div>
         </>)}
       </Panel>
@@ -717,7 +729,7 @@ function ClStyles() {
     .q-cl-cats{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;scrollbar-width:none}.q-cl-cats::-webkit-scrollbar{display:none}
     .q-cl-cats button{flex:none;display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff;font-weight:600;font-size:13px;color:var(--ink2)}
     .q-cl-cats button span{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
-    .q-cl-cats button.on{background:var(--dark);box-shadow:none;color:#fff}.q-cl-cats button.on span{color:#E7E5E4}
+    .q-cl-cats button.on{background:#FFF4D6;box-shadow:inset 0 0 0 1px #F7DD9A;color:#A86E00}.q-cl-cats button.on span{color:#A86E00}
     .q-cl-cats.sm{padding:0 18px;margin-bottom:6px}.q-cl-cats.sm button{padding:6px 11px;font-size:12.5px}
     .q-cl-fo{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink3);margin:-2px 2px 12px}.q-cl-fo b{color:var(--ink)}
     .q .q-cl-fo button{margin-left:6px;color:var(--amber-ink);font-weight:600;font-size:13px}
@@ -785,6 +797,29 @@ function ClStyles() {
     .q-cl-menu .off{color:var(--mute);flex-wrap:wrap}.q-cl-menu .off small{width:100%;padding-left:25px;font-weight:500;font-size:12px}
     .q-cl-fk .q-stats{grid-template-columns:repeat(4,minmax(0,1fr))!important}
     .q-cl-fk .q-stats>div{background:#fff}
+    .q-cl-fa{display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px;align-items:start}
+    .q-cl-fa.solo{grid-template-columns:1fr}
+    .q-cl-side{display:flex;flex-direction:column;gap:12px;min-width:0}
+    .q-cl-pf{background:#fff;border:1px solid #EEECE7;border-radius:16px;padding:16px}
+    .q-cl-pfh{display:flex;align-items:center;gap:12px}
+    .q-cl-pfn{flex:1;min-width:0}.q-cl-pfn .q-cl-ht{gap:7px}.q-cl-pfn h2{font-size:19px!important;line-height:1.2;overflow-wrap:anywhere}
+    .q-cl-pfn>small{display:block;margin-top:3px;font-size:12.5px;color:#A8A29E;overflow-wrap:anywhere;line-height:1.4}.q-cl-pfn .nw{white-space:nowrap}
+    .q-cl-pfh .q-cl-ha{align-self:flex-start}
+    .q-cl-pfp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}
+    .q-cl-sp{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:99px;background:#F3F1EC;color:#57534E;white-space:nowrap}
+    .q-cl-acc{display:flex;gap:8px;margin-top:12px}
+    .q-cl-acc>*{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;height:38px;border-radius:11px;background:#fff;border:1px solid #E7E5E0;font-size:13px;font-weight:600;color:#57534E;text-decoration:none;white-space:nowrap}
+    .q-cl-acc>a:hover{border-color:#D6D3D1;background:#FAF9F7}.q-cl-acc .wa{color:#15803d}.q-cl-acc .off{opacity:.45;cursor:default}
+    .q-cl-acc svg{width:15px;height:15px;flex:none}
+    .q-cl-strip{display:grid;grid-template-columns:1fr 1fr;background:#fff;border:1px solid #EEECE7;border-radius:16px;overflow:hidden}
+    .q-cl-strip>div{padding:11px 12px;min-width:0;border-left:1px solid #F1EFEA;border-top:1px solid #F1EFEA}
+    .q-cl-strip>div:nth-child(odd){border-left:0}.q-cl-strip>div:nth-child(-n+2){border-top:0}
+    .q-cl-strip small{display:block;font-size:10.5px;color:#A8A29E;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+    .q-cl-strip b{display:block;font-size:16px;font-weight:700;margin-top:3px;color:#292524;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .q-cl-strip em{display:block;font-style:normal;font-size:11.5px;color:#A8A29E;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .q-cl-dt{font-size:12px;font-weight:700;color:#A8A29E;text-transform:uppercase;letter-spacing:.05em;margin:6px 2px -2px;line-height:1}
+    .q-cl-fa .q-cl-det .q-box:last-child{margin-bottom:0}
+    .q-cl-fa .q-cl-kv>b{max-width:62%}
     .q-cl-split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:12px;align-items:start}
     .q-cl-split.solo{grid-template-columns:1fr}
     .q-cl-act{padding-bottom:6px}
@@ -811,9 +846,10 @@ function ClStyles() {
     .q-cl-uq{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px;border:1px solid var(--line);border-radius:12px;background:#FAF9F7}
     .q-cl-uq .q-cl-who{flex:1;min-width:180px}.q-cl-um{width:18px;height:18px;color:var(--amber-ink);flex:none}
     .q-cl-red{background:#B91C1C!important}.q-cl-red:hover{background:#991B1B!important}
-    .q-cl-tabs{display:none;background:#F3F1EC;border-radius:10px;padding:3px;margin-bottom:12px}
-    .q-cl-tabs button{flex:1;padding:8px;border-radius:8px;font-weight:600;color:var(--ink3)}
-    .q-cl-tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+    .q-cl-tabs{display:none;gap:22px;border-bottom:1px solid #E7E5E0;padding:0 2px;margin-top:2px}
+    .q .q-cl-tabs button{padding:0 0 10px;font-size:14px;font-weight:600;color:#A8A29E;position:relative}
+    .q .q-cl-tabs button.on{color:#292524}
+    .q .q-cl-tabs button.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2.5px;border-radius:3px;background:#F0B03A}
     @media(max-width:700px){
       .q-cl .q-cl-d{display:none!important}
       .q-cl .q-cl-m{display:flex}
@@ -824,10 +860,20 @@ function ClStyles() {
       .q-cl-hero{flex-wrap:wrap;padding:14px;gap:12px}
       .q-cl-hi{width:calc(100% - 68px);flex:none}
       .q-cl-ha{width:100%;justify-content:flex-end}.q-cl-ha>.q-cl-ed{flex:1;justify-content:center}
+      .q-cl-pfh .q-cl-ha{width:auto}
       .q-cl-fk .q-stats{grid-template-columns:1fr 1fr!important}
       .q-cl-fk .q-stats>div:nth-child(3):last-child{grid-column:auto}
       .q-cl-fk .q-stats b{font-size:17px}
       .q-cl-tabs{display:flex}
+      .q-cl-fa{grid-template-columns:1fr;gap:12px}
+      .q-cl-fa.v-act .q-cl-det{display:none}
+      .q-cl-fa.v-det .q-cl-act{display:none}
+      .q-cl-dt{display:none}
+      .q-cl-pf{padding:14px}
+      .q-cl-strip{grid-template-columns:repeat(4,minmax(0,1fr))}
+      .q-cl-strip>div{border-top:0!important;border-left:1px solid #F1EFEA!important;padding:10px 8px}.q-cl-strip>div:first-child{border-left:0!important}
+      .q-cl-strip b{font-size:14.5px}.q-cl-strip em{font-size:11px}
+      .q-cl-fa.solo .q-cl-strip{grid-template-columns:1fr 1fr}
       .q-cl-split{grid-template-columns:1fr}
       .q-cl-split.v-act .q-cl-det{display:none}
       .q-cl-split.v-det .q-cl-act{display:none}
