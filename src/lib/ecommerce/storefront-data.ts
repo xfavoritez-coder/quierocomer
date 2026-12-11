@@ -8,6 +8,7 @@ import { unstable_cache } from "next/cache";
 import { datosTransferenciaDe, type DatosTransferencia } from "@/lib/ecommerce/transferencia";
 import { anunciosDe, type Anuncio } from "@/lib/ecommerce/anuncios";
 import { prisma } from "@/lib/prisma";
+import { direccionConDetalle } from "@/lib/communeUtils";
 import { filasApp, ocultosEnCanal, preciosEnCanal, visibleEnApp } from "@/lib/carta/canales";
 import { parseDeliveryZones, parseDeliveryConfig, type DeliveryZone, type DeliveryConfig } from "@/lib/ecommerce/delivery";
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
@@ -222,7 +223,7 @@ export async function loadEcommerceTenant(slug: string, opts?: { previa?: boolea
   return {
     id: r.id, slug: r.slug, name: r.name, branchName: store.branchName, logoUrl: store.storeLogoUrl ?? r.logoUrl, bannerUrl: store.bannerUrl ?? r.orderingBannerUrl, appAndroidUrl: r.appAndroidUrl ?? null, appIosUrl: r.appIosUrl ?? null,
     primaryColor: store.primaryColor, headerBgColor: store.headerBgColor, categoryColor: store.categoryColor, notesEnabled: store.notesEnabled, posShowDescriptions: store.posShowDescriptions,
-    address: r.address, whatsapp: r.whatsapp, phone: r.phone,
+    address: direccionConDetalle(r.address, (r.ecommerceStoreConfig as { addressDetail?: string } | null)?.addressDetail), whatsapp: r.whatsapp, phone: r.phone,
     instagram: r.instagram, tiktok: (r as any).tiktok ?? null, facebook: (r as any).facebook ?? null, youtube: (r as any).youtube ?? null, googleMapsUrl: (r as any).googleMapsUrl ?? null, lat: r.lat ?? null, lng: r.lng ?? null, website: r.website, contactEmail: r.owner?.email ?? null, privacyEmail: store.privacyEmail, privacyPhone: store.privacyPhone, privacyAddress: store.privacyAddress, favoritesEnabled: store.favoritesEnabled, theme: store.theme, bannerProductIds: store.bannerProductIds, customDomain: store.customDomain, faviconUrl: store.faviconUrl, gtmId: store.gtmId, metaPixelId: store.metaPixelId, pageTitle: store.pageTitle, metaDescription: store.metaDescription, brandSlug: store.brandSlug,
     deliveryEnabled: avail.deliveryEnabled, pickupEnabled: avail.pickupEnabled,
     waitTime: r.orderingWaitTime, waitTimePickup: store.waitTimePickup, waitTimeDelivery: store.waitTimeDelivery, minAmount: r.orderingMinAmount ?? null, minOrderPickup: store.minOrderPickup, minOrderDelivery: store.minOrderDelivery,
@@ -469,7 +470,7 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
       categoryColor: store.categoryColor,
       notesEnabled: store.notesEnabled,
       posShowDescriptions: store.posShowDescriptions,
-      address: restaurant.address,
+      address: direccionConDetalle(restaurant.address, (restaurant.ecommerceStoreConfig as { addressDetail?: string } | null)?.addressDetail),
       whatsapp: restaurant.whatsapp,
       phone: restaurant.phone,
       instagram: restaurant.instagram,
@@ -745,7 +746,7 @@ export async function loadEcommerceBrand(brandSlug: string): Promise<BrandData |
     const dcfg = parseDeliveryConfig(r.ecommerceDeliveryConfig);
     const avail = resolveAvailability(parseHours(r.ecommerceHours), { deliveryEnabled: cfg.deliveryEnabled, pickupEnabled: cfg.pickupEnabled });
     return {
-      id: r.id, slug: r.slug, name: r.name, branchName: cfg.branchName, address: r.address,
+      id: r.id, slug: r.slug, name: r.name, branchName: cfg.branchName, address: direccionConDetalle(r.address, (r.ecommerceStoreConfig as { addressDetail?: string } | null)?.addressDetail),
       whatsapp: r.whatsapp ?? null, phone: r.phone ?? null, instagram: r.instagram ?? null, googleMapsUrl: r.googleMapsUrl ?? null,
       lat: dcfg.origin?.lat ?? r.lat ?? null, lng: dcfg.origin?.lng ?? r.lng ?? null,
       logoUrl: r.logoUrl, primaryColor: cfg.primaryColor,

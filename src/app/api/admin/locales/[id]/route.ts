@@ -229,6 +229,19 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       data.communeSlug = communeData?.communeSlug ?? null
     }
 
+    // Detalle de la dirección (Local 66, Depto 302, Oficina 4): vive en ecommerceStoreConfig.addressDetail,
+    // preservando el resto de llaves. Lo puede editar el dueño.
+    let detalleCambiado = false
+    if (body.addressDetail !== undefined) {
+      const cur = await prisma.restaurant.findUnique({ where: { id }, select: { ecommerceStoreConfig: true } });
+      const base = (cur?.ecommerceStoreConfig && typeof cur.ecommerceStoreConfig === "object" && !Array.isArray(cur.ecommerceStoreConfig))
+        ? { ...(cur.ecommerceStoreConfig as Record<string, unknown>) } : {};
+      const det = typeof body.addressDetail === "string" ? body.addressDetail.trim().slice(0, 60) : "";
+      if (det) base.addressDetail = det; else delete base.addressDetail;
+      data.ecommerceStoreConfig = base;
+      detalleCambiado = true
+    }
+
     // Features del POS (Mesas / Arqueo de caja / Cobros): se fusionan en el JSON
     // centroPedidosConfig preservando el resto de llaves. Solo superadmin.
     if (isSuperAdmin(req) && body.posFeatures && typeof body.posFeatures === "object") {
@@ -287,12 +300,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     }
     // Invalidar cache ecommerce si cambiaron campos visibles en la tienda online
     const ecomFields = ['googleMapsUrl','address','phone','whatsapp','instagram','name','logoUrl'];
-    if (ecomFields.some(f => data[f] !== undefined)) {
+    if (detalleCambiado || ecomFields.some(f => data[f] !== undefined)) {
       revalidateEcommerceCache({ slug: restaurant.slug });
     }
     // Invalidar landing page del restaurante si cambiaron campos visibles ahí
     const landingFields = ['name', 'logoUrl', 'cartaAccentColor', 'cartaColorMode', 'orderingEnabled', 'primaryCategory', 'address', 'commune', 'googleReviewUrl', 'googleRating', 'googleRatingCount', 'reviewReward', 'reviewMode'];
-    if (landingFields.some(f => data[f] !== undefined)) {
+    if (detalleCambiado || landingFields.some(f => data[f] !== undefined)) {
       revalidatePath(`/${restaurant.slug}`);
     }
 

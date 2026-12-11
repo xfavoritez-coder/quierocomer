@@ -166,6 +166,8 @@ export function extractCommune(address: string): { commune: string; communeSlug:
     const lower = part.toLowerCase()
     // Skip region/country noise
     if (SKIP_SEGMENTS.some(s => lower.includes(s))) continue
+    // «local 66», «depto 302», «oficina 4»: es el detalle de la dirección, no la comuna
+    if (/^(local|loc\.|depto|dpto|departamento|oficina|of\.|piso|torre|block|casa|isla|stand)\b/i.test(part)) continue
     // Strip leading postal code: "7510259 Providencia" → "Providencia"
     part = part.replace(/^\d{5,7}\s+/, '').trim()
     if (part.length >= 3) { raw = part; break }
@@ -195,4 +197,15 @@ export function comunaDe(commune: string | null | undefined, address: string | n
     if (x?.commune && x.commune.toLowerCase() !== 'santiago') return x.commune
   }
   return c || null
+}
+
+/** Dirección con el detalle del local (Local 66, Depto 302, Oficina 4) metido después de la calle:
+ *  «Av. Italia 1350, Local 4, Providencia, Santiago». Sin detalle, la dirección tal cual. */
+export function direccionConDetalle(address: string | null | undefined, detalle: string | null | undefined): string | null {
+  const a = (address || '').trim()
+  const d = (detalle || '').trim()
+  if (!a) return d || null
+  if (!d || a.toLowerCase().includes(d.toLowerCase())) return a
+  const i = a.indexOf(',')
+  return i === -1 ? `${a}, ${d}` : `${a.slice(0, i)}, ${d}${a.slice(i)}`
 }

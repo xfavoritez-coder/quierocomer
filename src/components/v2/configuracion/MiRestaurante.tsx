@@ -17,11 +17,11 @@ import CargaQC from "@/components/v2/CargaQC";
 const DIETAS: [string, string][] = [["OMNIVORE", "Omnívoro"], ["VEGETARIAN", "Vegetariano"], ["VEGAN", "Vegano"]];
 
 type Datos = {
-  name: string; description: string; logoUrl: string; dietType: string; address: string; lat: number | null; lng: number | null;
+  name: string; description: string; logoUrl: string; dietType: string; address: string; addressDetail: string; lat: number | null; lng: number | null;
   phone: string; whatsapp: string; googleMapsUrl: string; instagram: string; tiktok: string; facebook: string; youtube: string; website: string;
   slug: string; cartaAccentColor: string | null; cartaColorMode: "LIGHT" | "DARK";
 };
-const VACIO: Datos = { name: "", description: "", logoUrl: "", dietType: "OMNIVORE", address: "", lat: null, lng: null, phone: "", whatsapp: "", googleMapsUrl: "", instagram: "", tiktok: "", facebook: "", youtube: "", website: "", slug: "", cartaAccentColor: null, cartaColorMode: "LIGHT" };
+const VACIO: Datos = { name: "", description: "", logoUrl: "", dietType: "OMNIVORE", address: "", addressDetail: "", lat: null, lng: null, phone: "", whatsapp: "", googleMapsUrl: "", instagram: "", tiktok: "", facebook: "", youtube: "", website: "", slug: "", cartaAccentColor: null, cartaColorMode: "LIGHT" };
 
 export default function MiRestaurante() {
   const session = useSessionContext();
@@ -42,7 +42,7 @@ export default function MiRestaurante() {
     const j = await r.json();
     const x: Datos = {
       name: j.name || "", description: j.description || "", logoUrl: j.logoUrl || "", dietType: j.dietType || "OMNIVORE",
-      address: j.address || "", lat: j.lat ?? null, lng: j.lng ?? null, phone: j.phone || "", whatsapp: j.whatsapp || "",
+      address: j.address || "", addressDetail: (j.ecommerceStoreConfig && typeof j.ecommerceStoreConfig === "object" ? j.ecommerceStoreConfig.addressDetail : "") || "", lat: j.lat ?? null, lng: j.lng ?? null, phone: j.phone || "", whatsapp: j.whatsapp || "",
       googleMapsUrl: j.googleMapsUrl || "", instagram: j.instagram || "", tiktok: j.tiktok || "", facebook: j.facebook || "",
       youtube: j.youtube || "", website: j.website || "", slug: j.slug || "", cartaAccentColor: j.cartaAccentColor || null,
       cartaColorMode: j.cartaColorMode === "DARK" ? "DARK" : "LIGHT",
@@ -65,7 +65,7 @@ export default function MiRestaurante() {
   const set = <K extends keyof Datos>(k: K, v: Datos[K]) => setD((x) => ({ ...x, [k]: v }));
   const nulo = (s: string) => s.trim() || null;
   const datosCambiados = (["name", "description", "dietType"] as const).some((k) => d[k] !== orig[k]);
-  const contactoCambiado = (["address", "phone", "whatsapp", "googleMapsUrl"] as const).some((k) => d[k] !== orig[k]) || d.lat !== orig.lat;
+  const contactoCambiado = (["address", "addressDetail", "phone", "whatsapp", "googleMapsUrl"] as const).some((k) => d[k] !== orig[k]) || d.lat !== orig.lat;
   const redesCambiadas = (["instagram", "tiktok", "facebook", "youtube", "website"] as const).some((k) => d[k] !== orig[k]);
   const link = orig.slug ? `https://quierocomer.com/${orig.slug}` : null;
 
@@ -103,12 +103,13 @@ export default function MiRestaurante() {
           <div className="q-box mr-b">
             <div className="q-eb">Dirección y contacto</div>
             <div className="q-f"><label>Dirección</label><AddressPicker address={d.address} lat={d.lat} lng={d.lng} onChange={(a, la, ln) => setD((x) => ({ ...x, address: a, lat: la, lng: ln }))} /></div>
+            <div className="q-f"><label>Local, depto u oficina <small>opcional</small></label><input value={d.addressDetail} maxLength={60} placeholder="Ej: Local 66, Depto 302, Oficina 4" onChange={(e) => set("addressDetail", e.target.value)} /></div>
             <div className="mr-2">
               <div className="q-f"><label>Teléfono</label><input value={d.phone} placeholder="+56 2 2345 6789" onChange={(e) => set("phone", e.target.value)} /></div>
               <div className="q-f"><label>WhatsApp</label><input value={d.whatsapp} placeholder="+56 9 1234 5678" onChange={(e) => set("whatsapp", e.target.value)} /></div>
             </div>
             <div className="q-f"><label>Link de Google Maps <small>opcional</small></label><input value={d.googleMapsUrl} placeholder="https://maps.app.goo.gl/…" onChange={(e) => set("googleMapsUrl", e.target.value)} /></div>
-            <div className="mr-a"><Btn kind="pri" disabled={!contactoCambiado || guardando === "contacto"} onClick={() => guardar({ address: nulo(d.address) as string, lat: d.lat, lng: d.lng, phone: nulo(d.phone) as string, whatsapp: nulo(d.whatsapp) as string, googleMapsUrl: nulo(d.googleMapsUrl) as string }, "contacto")}>Guardar</Btn></div>
+            <div className="mr-a"><Btn kind="pri" disabled={!contactoCambiado || guardando === "contacto"} onClick={() => guardar({ address: nulo(d.address) as string, addressDetail: d.addressDetail.trim(), lat: d.lat, lng: d.lng, phone: nulo(d.phone) as string, whatsapp: nulo(d.whatsapp) as string, googleMapsUrl: nulo(d.googleMapsUrl) as string }, "contacto")}>Guardar</Btn></div>
           </div>
         </div>
 
