@@ -26,6 +26,7 @@ interface OrderItem {
   unitTotal: number;
   selectedOptions?: { optionName: string }[];
   notes?: string;
+  comment?: string; // nota del cliente para este producto
 }
 
 interface StatusEntry {
@@ -780,9 +781,9 @@ export default function PedidoPage({ params }: { params: Promise<{ orderId: stri
                     {juntarOpciones(item.selectedOptions.map((o) => o.optionName))}
                   </p>
                 )}
-                {item.notes && (
+                {(item.notes || item.comment) && (
                   <p style={{ fontSize: 12, color: theme.text2, margin: "2px 0 0", fontStyle: "italic" }}>
-                    Nota: {item.notes}
+                    Nota: {item.notes || item.comment}
                   </p>
                 )}
               </div>

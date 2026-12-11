@@ -16,7 +16,7 @@ export interface ComandaOrder {
   deliveryAddress?: string | null;
   paymentMethod: string;
   paymentStatus?: string;
-  items: { dishName?: string; name?: string; quantity: number; unitTotal?: number; unit_price?: number; selectedOptions?: { optionName: string }[]; notes?: string }[];
+  items: { dishName?: string; name?: string; quantity: number; unitTotal?: number; unit_price?: number; selectedOptions?: { optionName: string }[]; notes?: string; comment?: string }[];
   total: number;
   deliveryFee?: number;
   discount?: number;
@@ -86,7 +86,7 @@ export default function ComandaPrint({ order, storeName, paperWidth = 80 }: { or
             {it.selectedOptions?.length ? (
               <div style={{ paddingLeft: 10 }}>{it.selectedOptions.map((o) => `- ${o.optionName}`).join("\n").split("\n").map((l, k) => <div key={k}>{l}</div>)}</div>
             ) : null}
-            {it.notes ? <div style={{ paddingLeft: 10, fontStyle: "italic" }}>* {it.notes}</div> : null}
+            {it.notes || it.comment ? <div style={{ paddingLeft: 10, fontStyle: "italic", fontWeight: 700 }}>* {it.notes || it.comment}</div> : null}
           </div>
         );
       })}

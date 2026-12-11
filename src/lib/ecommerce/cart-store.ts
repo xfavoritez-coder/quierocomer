@@ -28,6 +28,7 @@ export interface CartItem {
   is_happy_hour?: boolean; // el precio del ítem viene de un happy hour activo
   promo_id?: string | null; // oferta activa al momento de agregar al carrito
   options: CartItemOption[];
+  comment?: string; // nota del cliente para este producto (ej: «sin cebolla»), si el local lo permite
 }
 
 export interface DeliveryAddress {
@@ -53,8 +54,8 @@ interface CartState {
   adoptRestaurant: (id: string, products: AdoptProduct[]) => void;
   repriceItems: (products: RepriceProduct[]) => void;
   addItem: (item: CartItem) => void;
-  removeItem: (productId: string, options: CartItemOption[]) => void;
-  updateQty: (productId: string, options: CartItemOption[], delta: number) => void;
+  removeItem: (productId: string, options: CartItemOption[], comment?: string) => void;
+  updateQty: (productId: string, options: CartItemOption[], delta: number, comment?: string) => void;
   clearCart: () => void;
   setDeliveryType: (t: DeliveryType) => void;
   setNotes: (n: string) => void;
@@ -69,6 +70,13 @@ interface CartState {
 
 function optionsKey(options: CartItemOption[]): string {
   return options.map((o) => `${o.value_id}`).sort().join(",");
+}
+
+// Una línea del carrito = producto + opciones + nota. Dos «Hamburguesa» con notas
+// distintas («sin cebolla» / sin nota) son líneas separadas para que la cocina
+// sepa cuál es cuál.
+function sameLine(i: CartItem, productId: string, key: string, comment?: string): boolean {
+  return i.product_id === productId && optionsKey(i.options) === key && (i.comment || "") === (comment || "");
 }
 
 // Forma mínima del producto de la carta que necesita el re-cotizado del carrito.
@@ -180,7 +188,7 @@ export const useCartStore = create<CartState>()(
       addItem: (newItem) => {
         const items = get().items;
         const key = optionsKey(newItem.options);
-        const idx = items.findIndex((i) => i.product_id === newItem.product_id && optionsKey(i.options) === key);
+        const idx = items.findIndex((i) => sameLine(i, newItem.product_id, key, newItem.comment));
         if (idx >= 0) {
           const updated = [...items];
           updated[idx] = { ...updated[idx], quantity: updated[idx].quantity + newItem.quantity };
@@ -190,15 +198,15 @@ export const useCartStore = create<CartState>()(
         }
       },
 
-      removeItem: (productId, options) => {
+      removeItem: (productId, options, comment) => {
         const key = optionsKey(options);
-        set({ items: get().items.filter((i) => !(i.product_id === productId && optionsKey(i.options) === key)) });
+        set({ items: get().items.filter((i) => !sameLine(i, productId, key, comment)) });
       },
 
-      updateQty: (productId, options, delta) => {
+      updateQty: (productId, options, delta, comment) => {
         const key = optionsKey(options);
         const updated = get().items
-          .map((i) => (i.product_id === productId && optionsKey(i.options) === key ? { ...i, quantity: i.quantity + delta } : i))
+          .map((i) => (sameLine(i, productId, key, comment) ? { ...i, quantity: i.quantity + delta } : i))
           .filter((i) => i.quantity > 0);
         set({ items: updated });
       },

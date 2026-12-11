@@ -823,7 +823,7 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
             {mounted && (
               <div className="flex flex-col gap-2">
                 {items.map((it) => (
-                  <div key={`${it.product_id}-${it.options.map((o) => o.value_id).join(",")}`} className="flex gap-3 text-sm items-start">
+                  <div key={`${it.product_id}-${it.options.map((o) => o.value_id).join(",")}-${it.comment || ""}`} className="flex gap-3 text-sm items-start">
                     {it.image_url ? (
                       <img src={it.image_url} alt="" className="w-12 h-12 rounded-xl object-cover shrink-0" />
                     ) : (
@@ -834,13 +834,14 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
                       {it.options.length > 0 && (
                         <span className="block text-xs text-gray-400 truncate">{juntarOpciones(it.options.map((o) => o.value))}</span>
                       )}
+                      {it.comment && <span className="block text-xs text-gray-500 italic break-words">Nota: {it.comment}</span>}
                       <div className="flex items-center gap-2 mt-1.5">
                         <div className="flex items-center gap-1 bg-gray-100 rounded-lg">
-                          <button type="button" onClick={() => updateQty(it.product_id, it.options, -1)} className="p-1.5 text-gray-600" aria-label="Quitar uno"><Minus className="w-3.5 h-3.5" /></button>
+                          <button type="button" onClick={() => updateQty(it.product_id, it.options, -1, it.comment)} className="p-1.5 text-gray-600" aria-label="Quitar uno"><Minus className="w-3.5 h-3.5" /></button>
                           <span className="w-5 text-center font-black text-xs text-gray-900">{it.quantity}</span>
-                          <button type="button" onClick={() => updateQty(it.product_id, it.options, 1)} className="p-1.5 text-gray-600" aria-label="Agregar uno"><Plus className="w-3.5 h-3.5" /></button>
+                          <button type="button" onClick={() => updateQty(it.product_id, it.options, 1, it.comment)} className="p-1.5 text-gray-600" aria-label="Agregar uno"><Plus className="w-3.5 h-3.5" /></button>
                         </div>
-                        <button type="button" onClick={() => removeItem(it.product_id, it.options)} className="text-gray-400 hover:text-red-500 p-1" aria-label="Eliminar"><Trash2 className="w-4 h-4" /></button>
+                        <button type="button" onClick={() => removeItem(it.product_id, it.options, it.comment)} className="text-gray-400 hover:text-red-500 p-1" aria-label="Eliminar"><Trash2 className="w-4 h-4" /></button>
                       </div>
                     </div>
                     <span className="font-semibold text-gray-700 shrink-0">{clp(it.unit_price * it.quantity)}</span>

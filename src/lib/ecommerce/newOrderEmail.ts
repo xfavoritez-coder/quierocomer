@@ -13,7 +13,7 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 }
 
-type OrderItem = { name?: string; dishName?: string; quantity?: number; unit_price?: number; unitTotal?: number; selectedOptions?: { optionName?: string }[] };
+type OrderItem = { name?: string; dishName?: string; quantity?: number; unit_price?: number; unitTotal?: number; selectedOptions?: { optionName?: string }[]; comment?: string };
 
 /**
  * Envía un correo al local avisando de un pedido nuevo (cliente, monto, medio de pago,
@@ -51,7 +51,8 @@ export async function sendNewOrderEmailToStore(orderId: string): Promise<void> {
       const qty = Number(it.quantity) || 1;
       const opts = Array.isArray(it.selectedOptions) ? it.selectedOptions.map((op) => op?.optionName).filter(Boolean) : [];
       const optStr = opts.length ? ` <span style="color:#888">(${esc(opts.join(", "))})</span>` : "";
-      return `<tr><td style="padding:4px 0;color:#222">${qty}× ${name}${optStr}</td></tr>`;
+      const nota = typeof it.comment === "string" && it.comment.trim() ? `<br><span style="color:#8a5a00;font-style:italic">Nota: ${esc(it.comment.trim())}</span>` : "";
+      return `<tr><td style="padding:4px 0;color:#222">${qty}× ${name}${optStr}${nota}</td></tr>`;
     }).join("");
 
     const row = (label: string, value: string, strong = false) =>

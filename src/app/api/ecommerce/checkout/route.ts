@@ -39,11 +39,12 @@ function cartSignature(items: unknown): string {
   const arr = Array.isArray(items) ? items : [];
   return arr
     .map((raw) => {
-      const it = (raw ?? {}) as { name?: string; dishName?: string; quantity?: number; options?: { value?: string }[] };
+      const it = (raw ?? {}) as { name?: string; dishName?: string; quantity?: number; options?: { value?: string }[]; comment?: string };
       const name = String(it.name ?? it.dishName ?? "").trim().toLowerCase();
       const qty = Number(it.quantity) || 0;
       const opts = Array.isArray(it.options) ? it.options.map((o) => String(o?.value ?? "").trim().toLowerCase()).sort().join(",") : "";
-      return `${name}|${qty}|${opts}`;
+      const nota = typeof it.comment === "string" ? it.comment.trim().toLowerCase() : "";
+      return nota ? `${name}|${qty}|${opts}|${nota}` : `${name}|${qty}|${opts}`;
     })
     .sort()
     .join(";");
@@ -58,6 +59,14 @@ interface CartItemIn {
   toteat_code?: string | null;
   promo_id?: string | null;
   options?: { group_id: string; group_name: string; value_id: string; value: string; price_delta: number; toteat_modifier_code?: string | null }[];
+  comment?: string | null; // nota del cliente para este producto (solo si el local activó «Notas por producto»)
+}
+
+// Nota por producto: texto plano, una línea, máx. 140 caracteres.
+function limpiarNotaItem(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const s = v.replace(/[\u0000-\u001F\u007F]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 140);
+  return s || undefined;
 }
 
 /**
@@ -325,6 +334,10 @@ export async function POST(req: NextRequest) {
       toteat_code: it.toteat_code ?? null,
       promo_id: it.promo_id ?? null,
       options: it.options ?? [],
+      // Nota del cliente para este producto. Se guarda como `comment` (el mismo campo
+      // que usan los pedidos manuales y las mesas), así la leen el POS, la cocina (KDS),
+      // la impresión de comandas y Toteat sin cambios.
+      ...(store.itemNotesEnabled && limpiarNotaItem(it.comment) ? { comment: limpiarNotaItem(it.comment) } : {}),
     }));
 
     // ── Candado anti-doble-pedido ──

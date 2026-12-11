@@ -21,10 +21,13 @@ interface Props {
   // botón para que el cliente elija primero dónde pedir (dirección / retiro).
   intercept?: boolean;
   onIntercept?: () => void;
+  /** «Notas por producto» activado en Configuración de la tienda online: muestra el campo de nota. */
+  itemNotes?: boolean;
 }
 
-export default function ProductModal({ product, primaryColor, onClose, scrollImage, scrollJunto, intercept, onIntercept }: Props) {
+export default function ProductModal({ product, primaryColor, onClose, scrollImage, scrollJunto, intercept, onIntercept, itemNotes }: Props) {
   const [qty, setQty] = useState(1);
+  const [nota, setNota] = useState("");
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
   const [errorGroupId, setErrorGroupId] = useState<string | null>(null);
   const groupRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -125,6 +128,7 @@ export default function ProductModal({ product, primaryColor, onClose, scrollIma
       is_happy_hour: product.is_happy_hour === true,
       promo_id: product.promo_id ?? null,
       options,
+      ...(itemNotes && nota.trim() ? { comment: nota.replace(/\s+/g, " ").trim().slice(0, 140) } : {}),
     });
     window.dispatchEvent(new CustomEvent("cart:item-added"));
     onClose(); // cierre inmediato al agregar: solo se anima el carrito, no el modal
@@ -243,6 +247,28 @@ export default function ProductModal({ product, primaryColor, onClose, scrollIma
           </div>
         </div>
       ))}
+
+      {/* Nota para este producto (solo si el local lo activó en Configuración) */}
+      {itemNotes && (
+        <div>
+          <label htmlFor={`nota-${product.id}`} className="flex items-center gap-2 mb-2">
+            <span className="font-bold text-sm text-gray-800">Nota para este producto</span>
+            <span className="text-[10px] font-semibold text-gray-400">Opcional</span>
+          </label>
+          <textarea
+            id={`nota-${product.id}`}
+            value={nota}
+            onChange={(e) => setNota(e.target.value.slice(0, 140))}
+            maxLength={140}
+            rows={2}
+            placeholder="Ej: sin cebolla, salsa aparte"
+            className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-[16px] sm:text-sm text-gray-700 placeholder:text-gray-400 resize-none focus:outline-none"
+            onFocus={(e) => { e.currentTarget.style.borderColor = primaryColor; }}
+            onBlur={(e) => { e.currentTarget.style.borderColor = ""; }}
+          />
+          {nota.length > 100 && <p className="text-[11px] text-gray-400 text-right mt-0.5">{nota.length}/140</p>}
+        </div>
+      )}
     </>
   );
 

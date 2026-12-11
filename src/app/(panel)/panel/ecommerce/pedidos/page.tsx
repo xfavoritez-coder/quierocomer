@@ -448,7 +448,7 @@ function Card({ o, now, isNew, busy, onOpen, onAdvance, onPrint, onReject }: { o
         {shown.length > 0 && (
           <ul className="pd-items">
             {shown.map((it, i) => (
-              <li key={i}><b>{it.quantity}×</b>{it.dishName || it.name}{it.selectedOptions?.length ? <small>{juntarOpciones(it.selectedOptions.map((x) => x.optionName))}</small> : null}</li>
+              <li key={i}><b>{it.quantity}×</b>{it.dishName || it.name}{it.selectedOptions?.length ? <small>{juntarOpciones(it.selectedOptions.map((x) => x.optionName))}</small> : null}{it.comment || it.notes ? <small className="nota">Nota: {it.comment || it.notes}</small> : null}</li>
             ))}
             {items.length > shown.length && <li className="more">+{items.length - shown.length} producto{items.length - shown.length !== 1 ? "s" : ""} más</li>}
           </ul>

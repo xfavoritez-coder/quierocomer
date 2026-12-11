@@ -26,6 +26,7 @@ export interface EcommerceStoreConfig {
   categoryColor: string; // color de los títulos de categoría (= principal si no se define)
   paymentMethods: string[]; // métodos de pago que se muestran al cliente
   notesEnabled: boolean; // mostrar el campo de notas (opcional) en el checkout
+  itemNotesEnabled: boolean; // permitir una nota por producto (ej: «sin cebolla» en una hamburguesa). OFF por defecto
   posShowDescriptions: boolean; // mostrar la descripción de los productos en "Tomar pedidos"
   pickupEnabled: boolean; // aceptar pedidos para retiro en local
   deliveryEnabled: boolean; // aceptar pedidos con delivery
@@ -222,6 +223,7 @@ export function parseStoreConfig(raw: unknown, fb: Fallback = {}): EcommerceStor
     categoryColor: isHex(o.categoryColor) ? o.categoryColor.trim() : primary,
     paymentMethods: methods,
     notesEnabled: o.notesEnabled !== false,
+    itemNotesEnabled: o.itemNotesEnabled === true,
     posShowDescriptions: o.posShowDescriptions === true,
     pickupEnabled: o.pickupEnabled !== false,
     deliveryEnabled: o.deliveryEnabled !== false,

@@ -201,7 +201,7 @@ export default function Detalle({ order, onClose, onStatusChange, onForceStatus,
           <h4>Productos</h4>
           {items.map((it, i) => (
             <div key={i} className="pd-dit">
-              <p><b>{it.quantity}×</b>{it.dishName || it.name}{it.selectedOptions?.length ? <small>{juntarOpciones(it.selectedOptions.map((o) => o.optionName))}</small> : null}</p>
+              <p><b>{it.quantity}×</b>{it.dishName || it.name}{it.selectedOptions?.length ? <small>{juntarOpciones(it.selectedOptions.map((o) => o.optionName))}</small> : null}{it.comment || it.notes ? <small className="nota">Nota: {it.comment || it.notes}</small> : null}</p>
               <span>{fmt((it.unitTotal ?? it.unit_price ?? 0) * it.quantity)}</span>
             </div>
           ))}

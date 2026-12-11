@@ -70,7 +70,7 @@ export default function CartDrawer({ open, onClose, tenant, primaryColor, onOpen
 
   const removeUnavailable = () => {
     for (const item of items) {
-      if (unavailableIds.has(item.product_id)) removeItem(item.product_id, item.options);
+      if (unavailableIds.has(item.product_id)) removeItem(item.product_id, item.options, item.comment);
     }
     setUnavailableIds(new Set());
   };
@@ -142,7 +142,7 @@ export default function CartDrawer({ open, onClose, tenant, primaryColor, onOpen
                 const isUnavailable = unavailableIds.has(item.product_id);
                 return (
                   <div
-                    key={`${item.product_id}-${item.options.map((o) => o.value_id).join(",")}`}
+                    key={`${item.product_id}-${item.options.map((o) => o.value_id).join(",")}-${item.comment || ""}`}
                     className={`flex gap-3 items-center ${isUnavailable ? "opacity-60" : ""}`}
                   >
                     {item.image_url ? (
@@ -152,6 +152,7 @@ export default function CartDrawer({ open, onClose, tenant, primaryColor, onOpen
                     )}
                     <div className="flex-1 min-w-0">
                       <p className={`text-sm font-bold leading-snug ${isUnavailable ? "line-through text-gray-400" : "text-gray-900"}`}>{item.name}</p>
+                      {item.comment && <p className="text-xs text-gray-500 italic mt-0.5 break-words">Nota: {item.comment}</p>}
                       {isUnavailable ? (
                         <p className="text-xs font-semibold text-red-500 mt-0.5">Ya no disponible</p>
                       ) : (
@@ -160,18 +161,18 @@ export default function CartDrawer({ open, onClose, tenant, primaryColor, onOpen
                     </div>
                     {isUnavailable ? (
                       <button
-                        onClick={() => { removeItem(item.product_id, item.options); setUnavailableIds((prev) => { const next = new Set(prev); next.delete(item.product_id); return next; }); }}
+                        onClick={() => { removeItem(item.product_id, item.options, item.comment); setUnavailableIds((prev) => { const next = new Set(prev); next.delete(item.product_id); return next; }); }}
                         className="w-7 h-7 rounded-full bg-red-50 flex items-center justify-center text-red-400 hover:bg-red-100 transition shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     ) : (
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <button onClick={() => updateQty(item.product_id, item.options, -1)} className="w-7 h-7 rounded-full border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 transition">
+                        <button onClick={() => updateQty(item.product_id, item.options, -1, item.comment)} className="w-7 h-7 rounded-full border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 transition">
                           <Minus className="w-3.5 h-3.5" />
                         </button>
                         <span className="w-5 text-center text-sm font-black text-gray-900">{item.quantity}</span>
-                        <button onClick={() => updateQty(item.product_id, item.options, 1)} className="w-7 h-7 rounded-full border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 transition">
+                        <button onClick={() => updateQty(item.product_id, item.options, 1, item.comment)} className="w-7 h-7 rounded-full border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 transition">
                           <Plus className="w-3.5 h-3.5" />
                         </button>
                       </div>

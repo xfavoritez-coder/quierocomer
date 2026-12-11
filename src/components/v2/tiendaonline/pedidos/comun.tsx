@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 export type OrderStatus = "PENDING" | "ACCEPTED" | "PREPARING" | "IN_DELIVERY" | "READY" | "DONE" | "CANCELLED";
 
-export interface OrderItem { dishName?: string; name?: string; quantity: number; unitTotal?: number; unit_price?: number; selectedOptions?: { optionName: string }[] }
+export interface OrderItem { dishName?: string; name?: string; quantity: number; unitTotal?: number; unit_price?: number; selectedOptions?: { optionName: string }[]; comment?: string; notes?: string }
 export interface CourierInfo {
   source?: string | null; // "deliveryhandroll" cuando lo gestiona DH; ausente/otro = Uber Direct
   statusLabel?: string | null; // etiqueta de estado ya traducida (DH)
@@ -208,6 +208,7 @@ const CSS = `
 .pd-items li{font-size:14px;line-height:1.35;color:var(--ink)}
 .pd-items li b{font-family:var(--mono);font-weight:800;margin-right:4px}
 .pd-items li small{display:block;color:var(--ink3);font-size:12.5px;padding-left:22px}
+.pd-items li small.nota,.pd-dit small.nota{color:#A86E00;font-style:italic;font-weight:600}
 .pd-items .more{color:var(--ink3);font-size:12.5px}
 .pd-note{font-size:12.5px;color:#92400E;background:#FFFBEB;border-radius:8px;padding:6px 9px;line-height:1.4}
 .pd-card-tot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px dashed var(--line);flex-wrap:wrap}

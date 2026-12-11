@@ -1048,6 +1048,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
             try { window.history.replaceState(null, "", storeBase || "/"); } catch { /* noop */ }
           }}
           scrollImage
+          itemNotes={tenant.itemNotesEnabled === true}
           intercept={brandMode && !hasBranch}
           onIntercept={() => { const p = selectedProduct; setSelectedProduct(null); brandControls!.onRequireBranch(p); }}
         />
@@ -1285,7 +1286,7 @@ function ModernCartPanel({ tenant, primaryColor, cartBump, mounted, onOpenDelive
         <>
           <div className="p-4 flex flex-col gap-3 max-h-64 overflow-y-auto">
             {items.map((item) => (
-              <div key={`${item.product_id}-${item.options.map((o) => o.value_id).join(",")}`} className="flex gap-2 items-center">
+              <div key={`${item.product_id}-${item.options.map((o) => o.value_id).join(",")}-${item.comment || ""}`} className="flex gap-2 items-center">
                 {item.image_url ? (
                   <img src={item.image_url} alt="" loading="lazy" decoding="async" className="w-10 h-10 rounded-lg object-cover shrink-0" />
                 ) : (
@@ -1293,14 +1294,15 @@ function ModernCartPanel({ tenant, primaryColor, cartBump, mounted, onOpenDelive
                 )}
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-bold text-gray-900 truncate">{item.name}</p>
+                  {item.comment && <p className="text-[11px] text-gray-500 italic truncate">Nota: {item.comment}</p>}
                   <p className="text-xs font-black mt-0.5" style={{ color: primaryColor }}>{clp(item.unit_price * item.quantity)}</p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <button onClick={() => updateQty(item.product_id, item.options, -1)} className="w-6 h-6 rounded-md border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 transition">
+                  <button onClick={() => updateQty(item.product_id, item.options, -1, item.comment)} className="w-6 h-6 rounded-md border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 transition">
                     <Minus className="w-3 h-3" />
                   </button>
                   <span className="w-5 text-center text-xs font-black text-gray-900">{item.quantity}</span>
-                  <button onClick={() => updateQty(item.product_id, item.options, 1)} className="w-6 h-6 rounded-md border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 transition">
+                  <button onClick={() => updateQty(item.product_id, item.options, 1, item.comment)} className="w-6 h-6 rounded-md border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 transition">
                     <Plus className="w-3 h-3" />
                   </button>
                 </div>

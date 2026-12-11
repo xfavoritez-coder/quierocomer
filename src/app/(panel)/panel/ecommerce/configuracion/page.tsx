@@ -799,6 +799,13 @@ export default function EcommerceConfiguracionPage() {
               <span style={{ fontFamily: FB, fontSize: "0.85rem", color: "var(--adm-text2)" }}>Recibir notas del cliente</span>
               <Toggle on={cfg.notesEnabled} onClick={() => patch({ notesEnabled: !cfg.notesEnabled })} />
             </div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 12 }}>
+              <div style={{ maxWidth: 380 }}>
+                <p style={{ fontFamily: F, fontSize: "0.85rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>Notas por producto</p>
+                <p style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)", margin: "1px 0 0" }}>El cliente puede escribir una nota en cada producto (ej: «sin cebolla»). Sale en la comanda de cocina y caja, en el POS y en Pedidos.</p>
+              </div>
+              <Toggle on={cfg.itemNotesEnabled} onClick={() => patch({ itemNotesEnabled: !cfg.itemNotesEnabled })} />
+            </div>
           </section>
           )}
 
