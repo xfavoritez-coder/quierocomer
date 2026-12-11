@@ -271,12 +271,7 @@ async function calcular(restaurantId: string, baseCompartida?: Promise<Awaited<R
     }
   }
 
-  const orden: Record<Fila["estado"], number> = { proximo: 3, "en-espera": 1, recuperada: 0, "no-volvio": 2 };
-  filas.sort((a, b) => {
-    const fa = Math.max(...[a.encuesta?.fecha, a.cupon?.fecha, a.volvio?.fecha].filter(Boolean).map((d) => new Date(d!).getTime()));
-    const fb = Math.max(...[b.encuesta?.fecha, b.cupon?.fecha, b.volvio?.fecha].filter(Boolean).map((d) => new Date(d!).getTime()));
-    return fb - fa || orden[a.estado] - orden[b.estado];
-  });
+  ordenarFilas(filas);
 
   return {
     hermanas,
@@ -290,13 +285,24 @@ async function calcular(restaurantId: string, baseCompartida?: Promise<Awaited<R
   };
 }
 
+/** Lo más nuevo arriba: la última novedad de cada cliente (volvió, cupón o encuesta). */
+const ORDEN_ESTADO: Record<Fila["estado"], number> = { proximo: 3, "en-espera": 1, recuperada: 0, "no-volvio": 2 };
+function ordenarFilas(filas: Fila[]) {
+  const t = (f: Fila) => Math.max(...[f.encuesta?.fecha, f.cupon?.fecha, f.volvio?.fecha].filter(Boolean).map((d) => new Date(d!).getTime()), 0);
+  filas.sort((a, b) => t(b) - t(a) || ORDEN_ESTADO[a.estado] - ORDEN_ESTADO[b.estado]);
+}
+
 /** Varias sucursales (vista «Todas»): una fila por cliente (las de la misma marca comparten envíos, así que se
  *  quitan las repetidas) y los totales se vuelven a contar desde esas filas. */
 function juntar(partes: Datos[]): Datos {
   const vistas = new Set<string>();
   // Cada sucursal ve solo sus envíos, así que las filas ya no se repiten entre hermanas (se quita por id).
   const filas = partes.flatMap((d) => d.filas).filter((f) => { const k = (f.estado === "proximo" ? "p:" + normEmail(f.email) : "f:" + f.id); if (vistas.has(k)) return false; vistas.add(k); return true; });
+  // Cada sucursal venía ordenada por separado: al juntarlas se vuelve a ordenar (antes la recuperada de una
+  // sucursal quedaba bajo todas las filas de otra). Los próximos envíos siguen al final, en su orden.
   const hechas = filas.filter((f) => f.estado !== "proximo");
+  ordenarFilas(hechas);
+  filas.splice(0, filas.length, ...hechas, ...filas.filter((f) => f.estado === "proximo"));
   const motivos: Record<string, number> = {};
   for (const f of hechas) if (f.encuesta?.motivo) motivos[f.encuesta.motivo] = (motivos[f.encuesta.motivo] || 0) + 1;
   const activa = partes.find((d) => d.config.activa) || partes[0];

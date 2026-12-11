@@ -33,6 +33,13 @@ const RESP_CSS = `
 .cr-rn{font-size:12px;color:var(--mute)}
 .cr-mas{display:block;width:100%;padding:12px;border-top:1px solid #F3F1EC;background:#fff;font:600 13px inherit;font-family:inherit;color:var(--amber-ink);cursor:pointer}
 .cr-mas:hover{background:#FCFBF9}
+.cr-pag{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 2px 0;font-size:12.5px;color:var(--ink3);flex-wrap:wrap}
+.cr-pag>div{display:flex;align-items:center;gap:4px}
+.q .cr-pag button{min-width:32px;height:32px;padding:0 8px;border-radius:9px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:600;color:var(--ink2)}
+.q .cr-pag button:hover:not(:disabled){border-color:#D6D3D1}
+.q .cr-pag button.on{background:#FFF4D6;color:#A86E00;border-color:#F7DD9A}
+.q .cr-pag button:disabled{opacity:.4;cursor:default}
+.cr-pag em{font-style:normal;padding:0 2px;color:var(--mute)}
 @media (max-width:640px){.cr-rh{flex-direction:column;gap:1px}.cr-rr>svg.cr-chev{display:none}}
 `;
 
@@ -148,6 +155,14 @@ export default function RecuperacionV2() {
       return asc ? x - y : y - x;
     });
   }, [datos, ver, orden, asc]);
+  // Lista de a 10 (dueño, dic 2026): con miles de clientes pintarlos todos hacía lenta la pantalla.
+  const POR_PAG = 10;
+  const [pag, setPag] = useState(1);
+  useEffect(() => { setPag(1); }, [ver, orden, asc, suc]);
+  const nPags = Math.max(1, Math.ceil(lista.length / POR_PAG));
+  const pagina = lista.slice((Math.min(pag, nPags) - 1) * POR_PAG, Math.min(pag, nPags) * POR_PAG);
+  const listaRef = useRef<HTMLDivElement>(null);
+  const irPag = (n: number) => { setPag(n); listaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const ordenar = (k: (typeof ORDEN)[number]) => setSp({ orden: k === "reciente" ? null : k, dir: k === orden && !asc ? "asc" : null });
   const conVolvio = lista.some((f) => f.volvio);
   const abierto = clienteSlug ? slugs.m.get(clienteSlug) || null : null;
@@ -215,7 +230,7 @@ export default function RecuperacionV2() {
                 </button>
               ))}
             </div>
-            <div className="cr-list">
+            <div className="cr-list" ref={listaRef}>
               {lista.length > 1 && ver !== "proximos" && (
                 <div className="cr-ord">
                   <span>Ordenar:</span>
@@ -225,7 +240,7 @@ export default function RecuperacionV2() {
                   ))}
                 </div>
               )}
-              {lista.length ? lista.map((r, i) => (
+              {lista.length ? pagina.map((r, i) => (
                 <button key={r.id} className="cr-row" onClick={() => setSp({ cliente: slugs.por.get(r.id) || null, configurar: null })}>
                   <Avi nombre={r.nombre} i={i} />
                   <span className="cr-nm"><b>{r.nombre}</b><small>{ids && r.sucursal && r.estado !== "proximo" ? `${r.sucursal} · ` : ""}{pasos(r)}{r.volvio?.en ? ` · volvió en ${r.volvio.en}` : ""}</small></span>
@@ -242,6 +257,7 @@ export default function RecuperacionV2() {
                 </div>
               )}
             </div>
+            {nPags > 1 && <Paginas pag={Math.min(pag, nPags)} n={nPags} total={lista.length} porPag={POR_PAG} onIr={irPag} />}
             {datos.totalProximos > 60 && ver === "proximos" && <p className="cr-hint">Se muestran los 60 envíos más cercanos de {datos.totalProximos.toLocaleString("es-CL")}.</p>}
             <p className="cr-hint">Solo se escribe a clientes perdidos que ya habían pedido 2 veces o más. Un mismo cliente recibe la encuesta y el cupón una sola vez.</p>
           </div>
@@ -262,6 +278,25 @@ export default function RecuperacionV2() {
         </div>, document.body)}
       <Toast text={toast} />
     </div>
+  );
+}
+
+// Paginador de la lista: ‹ 1 2 3 … 12 › y «11–20 de 1.234».
+function Paginas({ pag, n, total, porPag, onIr }: { pag: number; n: number; total: number; porPag: number; onIr: (n: number) => void }) {
+  const nums: (number | "…")[] = [];
+  for (let i = 1; i <= n; i++) {
+    if (i === 1 || i === n || Math.abs(i - pag) <= 1) nums.push(i);
+    else if (nums[nums.length - 1] !== "…") nums.push("…");
+  }
+  return (
+    <nav className="cr-pag" aria-label="Páginas">
+      <span>{((pag - 1) * porPag + 1).toLocaleString("es-CL")}–{Math.min(pag * porPag, total).toLocaleString("es-CL")} de {total.toLocaleString("es-CL")}</span>
+      <div>
+        <button type="button" disabled={pag <= 1} onClick={() => onIr(pag - 1)} aria-label="Página anterior">‹</button>
+        {nums.map((x, i) => x === "…" ? <em key={`e${i}`}>…</em> : <button key={x} type="button" className={x === pag ? "on" : ""} aria-current={x === pag ? "page" : undefined} onClick={() => onIr(x)}>{x}</button>)}
+        <button type="button" disabled={pag >= n} onClick={() => onIr(pag + 1)} aria-label="Página siguiente">›</button>
+      </div>
+    </nav>
   );
 }
 
@@ -481,6 +516,7 @@ function ComoFunciona({ open, datos, onClose }: { open: boolean; datos: Datos; o
     <div className="cf-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="cf-m" role="dialog" aria-modal="true" aria-labelledby="cf-t">
         <button type="button" className="cf-x" onClick={onClose} aria-label="Cerrar">×</button>
+        <div className="cf-sc">
         <div className="cf-hero">
           <span className="cf-tag">Automático · cada mañana</span>
           <h2 id="cf-t">Así recuperamos a tus clientes</h2>
@@ -504,8 +540,9 @@ function ComoFunciona({ open, datos, onClose }: { open: boolean; datos: Datos; o
             <div className="cf-res-v"><b>{fmt(k.venta)}</b><small>venta recuperada</small></div>
           </div>
         </div>
+        <p className="cf-nota">Cada cliente recibe la encuesta y el cupón una sola vez. Nunca le escribimos a quien se dio de baja de los correos{c.maxCorreos ? `, y se envían como máximo ${c.maxCorreos.toLocaleString("es-CL")} correos al mes` : ""}.</p>
+        </div>
         <div className="cf-pie">
-          <p>Cada cliente recibe la encuesta y el cupón una sola vez. Nunca le escribimos a quien se dio de baja de los correos{c.maxCorreos ? `, y se envían como máximo ${c.maxCorreos.toLocaleString("es-CL")} correos al mes` : ""}.</p>
           <button type="button" className="cf-ok" onClick={onClose}>Entendido</button>
         </div>
       </div>
@@ -517,10 +554,12 @@ function ComoFunciona({ open, datos, onClose }: { open: boolean; datos: Datos; o
 
 const CF_CSS = `
 .cf-ov{position:fixed;inset:0;z-index:1000;background:rgba(41,37,36,.45);backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px;animation:cfF .18s ease}
-.cf-m{position:relative;width:min(820px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#fff;border-radius:24px;box-shadow:0 30px 80px rgba(41,37,36,.28);animation:cfU .26s cubic-bezier(.2,.9,.3,1.2);font-family:Inter,system-ui,sans-serif;color:#292524}
+.cf-m{position:relative;width:min(820px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:hidden;display:flex;flex-direction:column;background:#fff;border-radius:24px;box-shadow:0 30px 80px rgba(41,37,36,.28);animation:cfU .26s cubic-bezier(.2,.9,.3,1.2);font-family:Inter,system-ui,sans-serif;color:#292524}
 .cf-m *{font-family:inherit}
+.cf-sc{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.cf-ov{padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
 @keyframes cfF{from{opacity:0}}@keyframes cfU{from{opacity:0;transform:translateY(14px) scale(.98)}}
-.cf-x{position:absolute;top:14px;right:14px;z-index:2;width:34px;height:34px;border-radius:50%!important;border:0!important;background:rgba(255,255,255,.75)!important;color:#57534E;font-size:22px;line-height:1;cursor:pointer;box-shadow:none!important;padding:0!important;min-height:0!important}
+.cf-x{position:absolute;top:12px;right:12px;z-index:3;box-shadow:0 1px 4px rgba(0,0,0,.08)!important;width:34px;height:34px;border-radius:50%!important;border:0!important;background:rgba(255,255,255,.75)!important;color:#57534E;font-size:22px;line-height:1;cursor:pointer;box-shadow:none!important;padding:0!important;min-height:0!important}
 .cf-x:hover{background:#fff!important}
 .cf-hero{position:relative;overflow:hidden;padding:30px 32px 26px;background:radial-gradient(120% 140% at 0% 0%,#FFF1C2 0%,#FFF8E6 50%,#fff 100%);border-bottom:1px solid #F3EEE2;color:#3B2A00}
 .cf-tag{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#A86E00;background:#FFF4D6;padding:4px 10px;border-radius:99px}
@@ -545,8 +584,9 @@ const CF_CSS = `
 .cf-res-g b{display:block;font-size:24px;font-weight:800;letter-spacing:-.02em}
 .cf-res-g small{font-size:12.5px;color:#78716C}
 .cf-res-v b{color:#0E9384}
-.cf-pie{display:flex;align-items:center;gap:18px;padding:18px 26px 24px}
-.cf-pie p{flex:1;margin:0;font-size:12.5px;color:#78716C;line-height:1.5}
+.cf-pie{flex:none;display:flex;align-items:center;gap:18px;padding:16px 26px 20px;border-top:1px solid #F3EEE2;background:#fff}
+.cf-nota{margin:14px 26px 18px;font-size:12.5px;color:#78716C;line-height:1.5}
+.cf-pie{justify-content:flex-end}
 .cf-ok{flex:none;border:0!important;background:#FEAC01!important;color:#fff!important;font:inherit;font-weight:700;font-size:14.5px;padding:11px 22px!important;border-radius:12px!important;cursor:pointer;box-shadow:0 6px 16px rgba(254,172,1,.35)!important}
 .cf-ok:hover{background:#F5A300!important}
 @media(max-width:720px){
@@ -557,7 +597,7 @@ const CF_CSS = `
   .cf-pasos li:not(:last-child)::after{content:"";position:absolute;left:28px;top:64px;bottom:4px;border-left:2px dashed #EAD9B0}
   .cf-ic{grid-row:span 2;margin:0}
   .cf-res{margin:10px 20px 0}.cf-res-g{grid-template-columns:1fr 1fr}.cf-res-v{grid-column:span 2}
-  .cf-pie{flex-direction:column;align-items:stretch;padding:16px 20px 20px}
+  .cf-pie{flex-direction:column;align-items:stretch;padding:12px 20px 16px}.cf-nota{margin:12px 20px 16px}
 }
 `;
 
