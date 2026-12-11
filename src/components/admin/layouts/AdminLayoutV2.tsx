@@ -371,6 +371,22 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   // al navegar hay que volver arriba a mano (el reset automático del navegador no aplica).
   const contentRef = useRef<HTMLElement>(null);
   useEffect(() => { setMob(false); contentRef.current?.scrollTo({ top: 0 }); }, [pathname]);
+  // Pestañas de Mi carta (/menus?tab=…) desde el menú (dueño, dic 2026): son la MISMA página (de cliente), solo cambia
+  // ?tab. Con <Link> Next igual pedía la página al servidor y dejaba la pestaña anterior pegada hasta que respondía
+  // (sin loader). Aquí se cambia la dirección al instante (history.pushState, que Next sincroniza con
+  // useSearchParams) y la nueva pestaña muestra su propia carga mientras llegan sus datos.
+  const RUTAS_PESTANA = ["/menus"];
+  const pestanaAlInstante = (e: React.MouseEvent) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = (e.target as HTMLElement).closest("a");
+    if (!a || (a.target && a.target !== "_self")) return;
+    const u = new URL(a.href, window.location.href);
+    if (u.origin !== window.location.origin || u.pathname !== window.location.pathname || u.search === window.location.search) return;
+    if (!RUTAS_PESTANA.some((r) => u.pathname.endsWith(r))) return;
+    e.preventDefault();
+    window.history.pushState(null, "", u.pathname + u.search + u.hash);
+    setMob(false); contentRef.current?.scrollTo({ top: 0 });
+  };
 
   // Punto de venta dentro de la app: ocupa todo el alto, sin la barra de arriba (el POS trae la suya).
   // «Pantalla completa» del POS esconde el menú. El POS avisa sus pedidos activos (contador ámbar del
@@ -924,7 +940,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
         )}
       </div>
       <button className="v2-srch" onClick={() => setQ("")} title="Buscar una sección"><Search className="i" /><span>Buscar o ir a…</span></button>
-      <nav className="v2-nav" ref={navRef}>
+      <nav className="v2-nav" ref={navRef} onClickCapture={pestanaAlInstante}>
         {blocks.map((b, bi) => (
           <div key={b.sec || `b${bi}`} data-ds={b.sec || undefined} className={`v2-blk${arr?.tipo === "s" && arr.id === b.sec ? " v2-drag" : ""}`}>
             {b.sec && !(col && !mob) && (
