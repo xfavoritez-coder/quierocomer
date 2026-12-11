@@ -147,7 +147,7 @@ export function AvisoImpact({ anuncios, tenantId, accent }: { anuncios: Anuncio[
 }
 
 const CSS = `
-.qca{position:relative;z-index:61;color:#fff;font:600 13.5px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;padding:9px 40px;padding-top:calc(9px + env(safe-area-inset-top,0px));text-align:center}
+.qca{position:relative;z-index:36;color:#fff;font:600 13.5px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;padding:9px 40px;padding-top:calc(9px + env(safe-area-inset-top,0px));text-align:center}
 .qca-in{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;max-width:900px;margin:0 auto}
 .qca-main{display:inline-flex;align-items:center;gap:8px;min-width:0;color:#fff;text-decoration:none}
 a.qca-main:hover .qca-tx{text-decoration:underline;text-underline-offset:2px}
