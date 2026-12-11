@@ -18,12 +18,12 @@
 import { prisma } from "@/lib/prisma";
 
 export const EXP = "landing";
-// StoryBrand (c) se quitó del experimento (dueño, dic 2026): no recibe visitantes ni sale en /admin. Su página
-// /lp/c sigue existiendo (se ve con ?lp=c) y sus visitas antiguas quedan guardadas.
-export const VARIANTES = ["a", "b", "d"] as const;
+// Variantes pausadas (dueño, dic 2026): no reciben visitantes nuevos ni entran al cálculo de la mejor, pero su página
+// se sigue viendo con su link (?lp=x o /lp/x). StoryBrand (c) queda pausada por defecto.
+export const VARIANTES = ["a", "b", "c", "d"] as const;
 export type Variante = (typeof VARIANTES)[number];
-export const NOMBRES: Record<Variante, string> = { a: "Portada actual", b: "Por dueños de restaurante", d: "Sitio anterior (sube tu carta)" };
-export const RUTA: Record<Variante, string> = { a: "/", b: "/lp/b", d: "/lp/d" };
+export const NOMBRES: Record<Variante, string> = { a: "Portada actual", b: "Por dueños de restaurante", c: "StoryBrand", d: "Sitio anterior (sube tu carta)" };
+export const RUTA: Record<Variante, string> = { a: "/", b: "/lp/b", c: "/lp/c", d: "/lp/d" };
 export const esVariante = (v: unknown): v is Variante => typeof v === "string" && (VARIANTES as readonly string[]).includes(v);
 
 const MIN_VISITAS = 100;
@@ -34,24 +34,28 @@ export async function asegurarTablas() {
   if (lista) return;
   await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "Experimento" ("id" TEXT PRIMARY KEY, "activo" BOOLEAN NOT NULL DEFAULT false, "fijo" TEXT, "iniciadoAt" TIMESTAMP(3), "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT now())`);
   await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "ExperimentoVisita" ("vid" TEXT NOT NULL, "experimento" TEXT NOT NULL, "variante" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT now(), "clicAt" TIMESTAMP(3), "registroAt" TIMESTAMP(3), "restaurantId" TEXT, PRIMARY KEY ("experimento", "vid"))`);
+  await prisma.$executeRawUnsafe(`ALTER TABLE "Experimento" ADD COLUMN IF NOT EXISTS "pausadas" TEXT`);
   await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "ExperimentoVisita_exp_var" ON "ExperimentoVisita" ("experimento", "variante")`);
   lista = true;
 }
 
-export type Config = { activo: boolean; fijo: Variante | null; iniciadoAt: string | null };
+export type Config = { activo: boolean; fijo: Variante | null; iniciadoAt: string | null; pausadas: Variante[] };
+const PAUSADAS_INICIAL: Variante[] = ["c"];
 export async function leerConfig(): Promise<Config> {
   await asegurarTablas();
-  const r = await prisma.$queryRawUnsafe<{ activo: boolean; fijo: string | null; iniciadoAt: Date | null }[]>(`SELECT "activo", "fijo", "iniciadoAt" FROM "Experimento" WHERE "id" = $1`, EXP);
+  const r = await prisma.$queryRawUnsafe<{ activo: boolean; fijo: string | null; iniciadoAt: Date | null; pausadas: string | null }[]>(`SELECT "activo", "fijo", "iniciadoAt", "pausadas" FROM "Experimento" WHERE "id" = $1`, EXP);
   const c = r[0];
-  return { activo: !!c?.activo, fijo: esVariante(c?.fijo) ? c!.fijo as Variante : null, iniciadoAt: c?.iniciadoAt?.toISOString() ?? null };
+  const pausadas = c?.pausadas == null ? PAUSADAS_INICIAL : c.pausadas.split(",").filter(esVariante);
+  return { activo: !!c?.activo, fijo: esVariante(c?.fijo) ? c!.fijo as Variante : null, iniciadoAt: c?.iniciadoAt?.toISOString() ?? null, pausadas };
 }
-export async function guardarConfig(c: { activo?: boolean; fijo?: Variante | null }) {
+export async function guardarConfig(c: { activo?: boolean; fijo?: Variante | null; pausadas?: Variante[] }) {
   const a = await leerConfig();
   const activo = c.activo ?? a.activo, fijo = c.fijo === undefined ? a.fijo : c.fijo;
+  const pausadas = (c.pausadas ?? a.pausadas).filter(esVariante).join(",");
   const iniciado = activo && !a.iniciadoAt ? new Date() : a.iniciadoAt ? new Date(a.iniciadoAt) : null;
   await prisma.$executeRawUnsafe(
-    `INSERT INTO "Experimento" ("id", "activo", "fijo", "iniciadoAt", "updatedAt") VALUES ($1, $2, $3, $4, now())
-     ON CONFLICT ("id") DO UPDATE SET "activo" = $2, "fijo" = $3, "iniciadoAt" = $4, "updatedAt" = now()`, EXP, activo, fijo, iniciado);
+    `INSERT INTO "Experimento" ("id", "activo", "fijo", "iniciadoAt", "pausadas", "updatedAt") VALUES ($1, $2, $3, $4, $5, now())
+     ON CONFLICT ("id") DO UPDATE SET "activo" = $2, "fijo" = $3, "iniciadoAt" = $4, "pausadas" = $5, "updatedAt" = now()`, EXP, activo, fijo, iniciado, pausadas);
 }
 
 /** Visita (una por visitante), clic en la prueba gratis o registro. Nunca lanza error. */
@@ -102,6 +106,7 @@ const beta = (a: number, b: number) => { const x = gamma(a); return x / (x + gam
 
 /** Probabilidad de que cada variante sea la que más convierte (0..1). */
 export function probMejor(st: Stat[], n = 20000): Record<Variante, number> {
+  // Solo compiten las que vienen en st (las pausadas se sacan antes; quedan en 0).
   const gana: Record<string, number> = { a: 0, b: 0, c: 0, d: 0 };
   for (let i = 0; i < n; i++) {
     let mejor = "", max = -1;
@@ -113,12 +118,19 @@ export function probMejor(st: Stat[], n = 20000): Record<Variante, number> {
 
 /** % de visitantes nuevos que recibe cada variante. */
 export function pesos(st: Stat[], prob: Record<Variante, number>, fijo: Variante | null): Record<Variante, number> {
+  // st trae solo las variantes que compiten (sin las pausadas): las que no vienen reciben 0.
+  const vs = st.map((s) => s.variante);
+  const de = (f: (v: Variante) => number) => Object.fromEntries(VARIANTES.map((v) => [v, vs.includes(v) ? f(v) : 0])) as Record<Variante, number>;
   if (fijo) return Object.fromEntries(VARIANTES.map((v) => [v, +(v === fijo)])) as Record<Variante, number>;
-  if (st.some((s) => s.visitas < MIN_VISITAS)) return Object.fromEntries(VARIANTES.map((v) => [v, 1 / VARIANTES.length])) as Record<Variante, number>;
+  if (!vs.length) return de(() => 0);
+  if (st.some((s) => s.visitas < MIN_VISITAS)) return de(() => 1 / vs.length);
   // Piso de 8% por variante para seguir aprendiendo; el resto según la probabilidad de ser la mejor.
-  const libre = 1 - PISO * VARIANTES.length;
-  return Object.fromEntries(VARIANTES.map((v) => [v, PISO + libre * prob[v]])) as Record<Variante, number>;
+  const libre = 1 - PISO * vs.length;
+  return de((v) => PISO + libre * prob[v]);
 }
+
+/** Las variantes que compiten (no pausadas). */
+export const compiten = (st: Stat[], c: Config) => st.filter((s) => !c.pausadas.includes(s.variante));
 
 /** Ganadora clara: ≥ 95% de probabilidad de ser la mejor y al menos 20 registros en total. */
 export function ganadora(st: Stat[], prob: Record<Variante, number>): Variante | null {

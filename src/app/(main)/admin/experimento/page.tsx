@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 type V = "a" | "b" | "c" | "d";
 type Stat = { variante: V; visitas: number; clics: number; registros: number };
 type Data = {
-  config: { activo: boolean; fijo: V | null; iniciadoAt: string | null };
+  config: { activo: boolean; fijo: V | null; iniciadoAt: string | null; pausadas?: V[] };
   stats: Stat[]; prob: Record<V, number>; pesos: Record<V, number>; ganadora: V | null;
   dias: { dia: string; variante: V; visitas: number; registros: number }[];
   nombres: Record<V, string>; rutas: Record<V, string>; minimo: number;
@@ -32,7 +32,7 @@ export default function ExperimentoPage() {
   }, []);
   useEffect(() => { cargar(); const t = setInterval(cargar, 60_000); return () => clearInterval(t); }, [cargar]);
 
-  const cambiar = async (b: { activo?: boolean; fijo?: V | null }) => {
+  const cambiar = async (b: { activo?: boolean; fijo?: V | null; pausar?: V; si?: boolean }) => {
     setGuardando(true);
     await fetch("/api/admin/experimento", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).catch(() => {});
     setGuardando(false); setConfirmar(null); cargar();
@@ -41,7 +41,12 @@ export default function ExperimentoPage() {
   if (err) return <div className="ex"><Estilos /><div className="ex-card"><p>No pudimos cargar el experimento.</p><button className="ex-b2" onClick={cargar}>Reintentar</button></div></div>;
   if (!d) return <div className="ex"><Estilos /><div className="ex-card ex-sk" /></div>;
 
-  const { config: c, stats, prob, pesos, ganadora: gan } = d;
+  const { config: c, prob, pesos, ganadora: gan } = d;
+  const pausadas = c.pausadas || [];
+  // Las pausadas no compiten: van en su propia sección y no suman a los totales.
+  const stats = d.stats.filter((x) => !pausadas.includes(x.variante));
+  const fuera = d.stats.filter((x) => pausadas.includes(x.variante));
+  const parejo = stats.length ? `${Math.round(100 / stats.length)}% cada una` : "";
   const totV = stats.reduce((s, x) => s + x.visitas, 0), totR = stats.reduce((s, x) => s + x.registros, 0);
   const aprendiendo = stats.some((x) => x.visitas < d.minimo);
   const lider = [...stats].sort((x, y) => prob[y.variante] - prob[x.variante])[0];
@@ -57,7 +62,7 @@ export default function ExperimentoPage() {
       <div className="ex-hd">
         <div>
           <h1>Experimento de la portada</h1>
-          <p>Cuatro portadas compiten por quién consigue más registros (prueba de 7 días; en el sitio anterior, la carta subida con sus datos). La que va ganando se muestra más, sola.</p>
+          <p>{stats.length} portadas compiten por quién consigue más registros (prueba de 7 días; en el sitio anterior, la carta subida con sus datos). La que va ganando se muestra más, sola.</p>
         </div>
         <span className="ex-st" style={{ color: estado[1], background: estado[2] }}><i style={{ background: estado[1] }} />{estado[0]}</span>
       </div>
@@ -71,14 +76,14 @@ export default function ExperimentoPage() {
         <div className="ex-acc">
           {c.activo
             ? <button className="ex-b2" disabled={guardando} onClick={() => setConfirmar({ t: "¿Pausar el experimento?", x: "Todos los visitantes verán la portada actual (A). Los datos se guardan y puedes retomarlo cuando quieras.", ok: "Pausar", f: () => cambiar({ activo: false }) })}>Pausar</button>
-            : <button className="ex-b1" disabled={guardando} onClick={() => setConfirmar({ t: "¿Activar el experimento?", x: "Los visitantes nuevos de quierocomer.com empezarán a ver una de las tres portadas. Al principio se reparten parejo (25% cada una); cuando cada una tenga " + d.minimo + " visitantes, la que va ganando se muestra más.", ok: "Activar", f: () => cambiar({ activo: true }) })}>Activar experimento</button>}
+            : <button className="ex-b1" disabled={guardando} onClick={() => setConfirmar({ t: "¿Activar el experimento?", x: `Los visitantes nuevos de quierocomer.com empezarán a ver una de las ${stats.length} portadas. Al principio se reparten parejo (${parejo}); cuando cada una tenga ${d.minimo} visitantes, la que va ganando se muestra más.`, ok: "Activar", f: () => cambiar({ activo: true }) })}>Activar experimento</button>}
         </div>
       </div>
 
       {/* Aviso de estado */}
       {c.activo && c.fijo ? <div className="ex-msg ok"><b>{d.nombres[c.fijo]}</b> está fijada: todos los visitantes la ven. <button className="ex-lnk" onClick={() => cambiar({ fijo: null })}>Volver a repartir</button></div>
         : gan ? <div className="ex-msg ok">🏆 <b>{d.nombres[gan]}</b> ganó: tiene {pct(prob[gan], 0)} de probabilidad de ser la mejor. <button className="ex-lnk" onClick={() => setConfirmar({ t: `¿Fijar «${d.nombres[gan]}» como ganadora?`, x: "Todos los visitantes verán esa portada.", ok: "Fijar ganadora", f: () => cambiar({ fijo: gan }) })}>Fijarla para todos</button></div>
-        : c.activo && aprendiendo ? <div className="ex-msg">Aprendiendo: se reparte parejo (25% cada una) hasta que cada portada tenga {d.minimo} visitantes.</div>
+        : c.activo && aprendiendo ? <div className="ex-msg">Aprendiendo: se reparte parejo ({parejo}) hasta que cada portada tenga {d.minimo} visitantes.</div>
         : c.activo && totR > 0 ? <div className="ex-msg">Va adelante <b>{d.nombres[lider.variante]}</b> ({pct(prob[lider.variante], 0)} de probabilidad de ser la mejor). Hay ganadora cuando una pasa el 95% con al menos 20 registros.</div>
         : !c.activo ? <div className="ex-msg">El experimento está pausado: todos ven la portada actual. Revisa cada variante con «Ver» antes de activarlo.</div> : null}
 
@@ -102,11 +107,28 @@ export default function ExperimentoPage() {
               </dl>
               <div className="ex-bar"><span>Probabilidad de ser la mejor</span><b>{pct(prob[v], 0)}</b><i><em style={{ width: pct(prob[v], 1), background: COLOR[v] }} /></i></div>
               <div className="ex-bar"><span>Visitantes nuevos que recibe ahora</span><b>{c.activo ? pct(pesos[v], 0) : v === "a" ? "100%" : "0%"}</b><i><em style={{ width: c.activo ? pct(pesos[v], 1) : v === "a" ? "100%" : "0%", background: "#D6D3D1" }} /></i></div>
-              {c.activo && c.fijo !== v && <button className="ex-fix" onClick={() => setConfirmar({ t: `¿Fijar «${d.nombres[v]}» para todos?`, x: "Todos los visitantes verán esa portada hasta que vuelvas a repartir.", ok: "Fijar", f: () => cambiar({ fijo: v }) })}>Fijar para todos</button>}
+              <div className="ex-vbt">
+                {c.activo && c.fijo !== v && <button className="ex-fix" onClick={() => setConfirmar({ t: `¿Fijar «${d.nombres[v]}» para todos?`, x: "Todos los visitantes verán esa portada hasta que vuelvas a repartir.", ok: "Fijar", f: () => cambiar({ fijo: v }) })}>Fijar para todos</button>}
+                {stats.length > 1 && c.fijo !== v && <button className="ex-out" onClick={() => setConfirmar({ t: `¿Sacar «${d.nombres[v]}» del experimento?`, x: "Deja de recibir visitantes nuevos y no cuenta para elegir la mejor. Su página se sigue viendo con su link y sus datos quedan guardados; puedes volver a meterla cuando quieras.", ok: "Sacar del experimento", f: () => cambiar({ pausar: v, si: true }) })}>Sacar del experimento</button>}
+              </div>
             </div>
           );
         })}
       </div>
+
+      {/* Fuera del experimento: se ven con su link, no reciben visitantes */}
+      {fuera.length > 0 && <div className="ex-card ex-fuera">
+        <h2>Fuera del experimento</h2>
+        <p className="ex-nota" style={{ marginTop: 0 }}>No reciben visitantes nuevos ni cuentan para elegir la mejor. Su página se sigue viendo con su link.</p>
+        {fuera.map((s) => (
+          <div key={s.variante} className="ex-fr">
+            <span className="ex-lt" style={{ background: "#A8A29E" }}>{LETRA[s.variante]}</span>
+            <div className="ex-frn"><b>{d.nombres[s.variante]}</b><small>{num(s.visitas)} visitantes · {num(s.registros)} registros antes de sacarla</small></div>
+            <a className="ex-ver" href={`/?lp=${s.variante}`} target="_blank" rel="noopener">Ver ↗</a>
+            <button className="ex-b2" disabled={guardando} onClick={() => cambiar({ pausar: s.variante, si: false })}>Volver al experimento</button>
+          </div>
+        ))}
+      </div>}
 
       {/* Por día */}
       <div className="ex-card">
@@ -135,6 +157,11 @@ function Estilos() {
   return <style>{`
 .ex{max-width:1120px;margin:0 auto;padding:8px 0 40px;color:#292524;font-family:var(--font-body),Inter,system-ui,sans-serif}
 .ex *{box-sizing:border-box}
+.ex-vbt{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:auto}
+.ex-out{border:0;background:none;color:#78716C;font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:8px 4px;text-decoration:underline;text-underline-offset:2px}.ex-out:hover{color:#B91C1C}
+.ex-fuera h2{margin:0 0 4px}
+.ex-fr{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #F1EFEA;flex-wrap:wrap}
+.ex-frn{flex:1;min-width:180px}.ex-frn b{display:block;font-size:14.5px}.ex-frn small{color:#78716C;font-size:12.5px}
 .ex-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}
 .ex-hd h1{font-size:26px;font-weight:800;letter-spacing:-.03em;margin:0}
 .ex-hd p{margin:6px 0 0;color:#78716C;font-size:14.5px;max-width:620px;line-height:1.45}

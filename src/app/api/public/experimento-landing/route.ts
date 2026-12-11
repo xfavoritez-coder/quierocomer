@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { estadisticas, leerConfig, pesos, probMejor } from "@/lib/experimento/landing";
+import { compiten, estadisticas, leerConfig, pesos, probMejor } from "@/lib/experimento/landing";
 
 // Lo lee el proxy (src/proxy.ts) para repartir la portada entre las variantes del experimento.
 // Público y sin datos sensibles: solo si está activo y el % de cada variante. Se guarda 60 s en memoria.
@@ -12,7 +12,7 @@ export async function GET() {
   try {
     const c = await leerConfig();
     let p: Record<string, number> = { a: 1, b: 0, c: 0, d: 0 };
-    if (c.activo) { const st = await estadisticas(); p = pesos(st, probMejor(st, 5000), c.fijo); }
+    if (c.activo) { const st = compiten(await estadisticas(), c); p = pesos(st, probMejor(st, 5000), c.fijo); }
     const d = { activo: c.activo, pesos: p };
     cache = { t: Date.now(), d };
     return NextResponse.json(d, { headers: CC });
