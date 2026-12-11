@@ -4,6 +4,20 @@ import { idsDe, puedeTodas } from "../../reportes-v2/sucursales";
 import { buscarGrupo, cargarBase, estadoDe, itemNames, type Origen } from "../datos";
 import { consentimientosDe } from "@/lib/clienteUnico";
 import { propinaRestable } from "@/lib/ventas/propina";
+import { comunaDe, extractCommune } from "@/lib/communeUtils";
+
+
+/** «Maracaibo 5859, Conchalí, Santiago, Región Metropolitana, Chile · Dpto/casa: 415» → «Maracaibo 5859, Conchalí»
+ *  (con región: «Maracaibo 5859, Conchalí · Región Metropolitana»). El depto se mantiene. */
+function dirCorta(addr: string, conRegion = false): string {
+  const [base, ...resto] = addr.split(" · ");
+  const partes = base.split(",").map((x) => x.trim()).filter(Boolean).filter((x) => !/^chile$/i.test(x));
+  const calle = partes[0] || base;
+  const comuna = extractCommune(base)?.commune || (partes[1] && !/^regi[oó]n/i.test(partes[1]) ? partes[1] : null);
+  const region = conRegion ? partes.find((x) => /^regi[oó]n/i.test(x)) || null : null;
+  const depto = resto.join(" · ").replace(/^dpto\/casa:\s*/i, "Depto ");
+  return `${calle}${depto ? ` ${depto}` : ""}${comuna && comuna.toLowerCase() !== calle.toLowerCase() ? `, ${comuna}` : ""}${region ? ` · ${region}` : ""}`;
+}
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -89,10 +103,15 @@ export async function GET(req: NextRequest) {
         orderBy: { createdAt: "desc" }, take: 20,
         select: { id: true, automation: true, status: true, couponCode: true, sentAt: true, openedAt: true, clickedAt: true, convertedAt: true, convertedOrderId: true, surveyReason: true, surveyDetail: true, surveyComment: true, surveyAnsweredAt: true, createdAt: true, contextJson: true },
       }) : Promise.resolve([]),
-      multi ? prisma.restaurant.findMany({ where: { id: { in: base.allIds } }, select: { id: true, name: true } }) : Promise.resolve([]),
+      multi ? prisma.restaurant.findMany({ where: { id: { in: base.allIds } }, select: { id: true, name: true, commune: true, address: true, ecommerceStoreConfig: true } }) : Promise.resolve([]),
     ]);
 
-    const suc = new Map(branches.map((b) => [b.id, b.name]));
+    // «Kojo Sushi · Recoleta» (dueño, dic 2026): el nombre de la sucursal con su comuna (o el nombre de sucursal que le pusieron).
+    const suc = new Map(branches.map((b) => {
+      const cfg = b.ecommerceStoreConfig && typeof b.ecommerceStoreConfig === "object" ? (b.ecommerceStoreConfig as { branchName?: unknown }) : {};
+      const lugar = (typeof cfg.branchName === "string" && cfg.branchName.trim()) || comunaDe(b.commune, b.address) || "";
+      return [b.id, lugar && lugar.toLowerCase() !== b.name.toLowerCase() ? `${b.name} · ${lugar}` : b.name];
+    }));
     const enSuc = (rid: string) => (multi && suc.get(rid) ? ` · ${suc.get(rid)}` : "");
     // Todos los dispositivos de la persona: del menú (registro), de sus pedidos y de loyalty/WhatsApp (Cliente único).
     // (sin dispositivos compartidos por varias personas, ver datos.ts).
@@ -124,13 +143,13 @@ export async function GET(req: NextRequest) {
       const ws = o.source === "pedir-online";
       const c = ws ? "WhatsApp" : "Tienda online";
       canal[c] = (canal[c] || 0) + 1;
-      if (o.deliveryAddress) dirs[o.deliveryAddress.split(",")[0].trim()] = (dirs[o.deliveryAddress.split(",")[0].trim()] || 0) + 1;
+      if (o.deliveryAddress) { const d = dirCorta(o.deliveryAddress, true); dirs[d] = (dirs[d] || 0) + 1; }
       const num = o.orderNumber ? `#${o.orderNumber} ` : "";
       if (o.couponCode) cupones.push({ codigo: o.couponCode, t: o.createdAt.toISOString(), pedido: o.orderNumber ? `#${o.orderNumber}` : c, descuento: o.discount || 0 });
       ev.push({
         t: o.createdAt.toISOString(), tipo: "pedido", origen: ws ? "ws" : "tienda",
         titulo: `Pedido ${num}${ws ? "por WhatsApp" : "por la tienda online"}` + enSuc(o.restaurantId),
-        detalle: [o.deliveryAddress ? `Delivery a ${o.deliveryAddress.split(",")[0]}` : "Retiro", resumenItems(o.items), clp(o.total || 0), o.couponCode ? `usó cupón ${o.couponCode}` : ""].filter(Boolean).join(" · "),
+        detalle: [o.deliveryAddress ? `Delivery a ${dirCorta(o.deliveryAddress)}` : "Retiro", resumenItems(o.items), clp(o.total || 0), o.couponCode ? `usó cupón ${o.couponCode}` : ""].filter(Boolean).join(" · "),
       });
     }
     const notas: number[] = [];
