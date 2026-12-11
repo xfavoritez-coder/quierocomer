@@ -14,7 +14,7 @@ import CargaQC from "@/components/v2/CargaQC";
 export type ModuloTuQr = "tienda" | "whatsapp" | "loyalty" | "links";
 type Op = { id: string; label: string; qr: string; destino: string; clave: string; sub: string };
 type Datos = { local: { nombre: string; logo: string | null; color: string }; modulos: Record<ModuloTuQr, Op[]>; escaneos: Record<string, number> };
-type Tam = "mesa" | "media" | "carta";
+type Tam = "mesa" | "media" | "carta" | "otro";
 
 const TEXTOS: Record<ModuloTuQr, { crumb: string; lead: string; card: string; titulo: (n: string) => string; frase: string; vacio: string; elegir?: string }> = {
   tienda: { crumb: "Tienda online", lead: "Para que tus clientes abran tu tienda con la cámara del celular: en el mostrador, las bolsas o los flyers.",
@@ -29,6 +29,8 @@ const TEXTOS: Record<ModuloTuQr, { crumb: string; lead: string; card: string; ti
 };
 const LADOS: [number, string][] = [[50, "5×5 cm"], [80, "8×8 cm"], [120, "12×12 cm"]];
 const PAD_MM = 5, MARGEN_MM = 10;
+// Tamaño personalizado (dueño, dic 2026): cartel de 5 a 60 cm por lado; QR para recortar de 2 a 18 cm (cabe en A4).
+const cm = (v: string, min: number, max: number, def: number) => { const n = parseFloat(v.replace(",", ".")); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def; };
 const porHoja = (lado: number) => { const c = lado + PAD_MM * 2; return Math.floor((210 - MARGEN_MM * 2) / c) * Math.floor((297 - MARGEN_MM * 2) / c); };
 // Colores para el cartel (dueño, dic 2026): el de la marca va primero; también se puede elegir cualquiera.
 const COLORES = ["#E63946", "#E4572E", "#F59E0B", "#1FA855", "#0E9F8E", "#2563EB", "#7C3AED", "#DB2777", "#57534E"];
@@ -83,7 +85,9 @@ async function componerQr(url: string, color: string, logo: string | null, ini: 
 }
 
 function htmlCartel(o: { png: string; titulo: string; frase: string; nombre: string; logo: string | null; color: string; destino: string; w: number; h: number }) {
-  const u = (v: number) => `${((v * o.w) / 330).toFixed(2)}mm`;
+  // Se diseña a 330 px de ancho (proporción media carta); en tamaños anchos o bajos se achica para caber a lo alto.
+  const base = Math.min(o.w, o.h / 1.46);
+  const u = (v: number) => `${((v * base) / 330).toFixed(2)}mm`;
   const ini = iniciales(o.nombre);
   const logo = o.logo
     ? `<img class="lgi" src="${esc(o.logo)}" alt="" onerror="this.outerHTML='<i>${esc(ini)}</i>'">`
@@ -136,6 +140,10 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
   const [tipo, setTipo] = useState<"cartel" | "hoja">("cartel");
   const [conLogo, setConLogo] = useState(true);
   const [lado, setLado] = useState(80);
+  const [ladoOtro, setLadoOtro] = useState(false);
+  const [ladoCm, setLadoCm] = useState("10");
+  const [anchoCm, setAnchoCm] = useState("20");
+  const [altoCm, setAltoCm] = useState("30");
   const [cant, setCant] = useState(6);
   const [haciendo, setHaciendo] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -151,11 +159,13 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
       const j: Datos = await r.json();
       setD(j); setEstado("ok");
       setSel((s) => (j.modulos[modulo].some((o) => o.id === s) ? s : j.modulos[modulo][0]?.id || ""));
-      let guardado: { titulo?: string; frase?: string; tam?: Tam; color?: string | null } = {};
+      let guardado: { titulo?: string; frase?: string; tam?: Tam; color?: string | null; ancho?: string; alto?: string } = {};
       try { guardado = JSON.parse(localStorage.getItem(llave) || "{}"); } catch { /* sin almacenamiento */ }
       setTitulo(guardado.titulo ?? tx.titulo(j.local.nombre));
       setFrase(guardado.frase ?? tx.frase);
-      if (guardado.tam && TAMANOS.some(([k]) => k === guardado.tam)) setTam(guardado.tam);
+      if (guardado.tam && (guardado.tam === "otro" || TAMANOS.some(([k]) => k === guardado.tam))) setTam(guardado.tam);
+      if (guardado.ancho) setAnchoCm(guardado.ancho);
+      if (guardado.alto) setAltoCm(guardado.alto);
       setColorCartel(guardado.color && /^#[0-9a-f]{6}$/i.test(guardado.color) ? guardado.color : null);
     } catch { setEstado("error"); }
   }, [rid, modulo, llave, tx]);
@@ -166,6 +176,8 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
   const color = colorOk(d?.local.color || "");
   const ini = d ? iniciales(d.local.nombre) : "";
   const colorC = colorCartel || color;
+  const ladoMm = ladoOtro ? Math.round(cm(ladoCm, 2, 18, 10) * 10) : lado;
+  const [cW, cH] = tam === "otro" ? [Math.round(cm(anchoCm, 5, 60, 20) * 10), Math.round(cm(altoCm, 5, 60, 30) * 10)] : TAMANOS.find(([k]) => k === tam)!.slice(2) as number[];
   const paleta = [color, ...COLORES.filter((c) => c.toLowerCase() !== color.toLowerCase())];
 
   useEffect(() => {
@@ -179,8 +191,8 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
   // Recuerda el texto y el tamaño del cartel en este navegador.
   useEffect(() => {
     if (estado !== "ok") return;
-    try { localStorage.setItem(llave, JSON.stringify({ titulo, frase, tam, color: colorCartel })); } catch { /* sin almacenamiento */ }
-  }, [titulo, frase, tam, colorCartel, estado, llave]);
+    try { localStorage.setItem(llave, JSON.stringify({ titulo, frase, tam, color: colorCartel, ancho: anchoCm, alto: altoCm })); } catch { /* sin almacenamiento */ }
+  }, [titulo, frase, tam, colorCartel, anchoCm, altoCm, estado, llave]);
 
   const mes = useMemo(() => new Date().toLocaleString("es-CL", { month: "long", timeZone: "America/Santiago" }), []);
   const n = op ? d?.escaneos[op.clave] || 0 : 0;
@@ -201,7 +213,7 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
     try {
       const img = conLogo ? png || await componerQr(op.qr, color, d.local.logo, ini) : await componerQr(op.qr, color, null, ini, false);
       const { jsPDF } = await import("jspdf");
-      const celda = lado + PAD_MM * 2;
+      const celda = ladoMm + PAD_MM * 2;
       const cols = Math.floor((210 - MARGEN_MM * 2) / celda), filas = Math.floor((297 - MARGEN_MM * 2) / celda);
       const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
       for (let k = 0; k < cant; k++) {
@@ -210,7 +222,7 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
         const x = MARGEN_MM + (enPag % cols) * celda, y = MARGEN_MM + Math.floor(enPag / cols) * celda;
         pdf.setDrawColor(200); pdf.setLineDashPattern([2, 2], 0); pdf.setLineWidth(0.3);
         pdf.rect(x, y, celda, celda);
-        pdf.addImage(img, "PNG", x + PAD_MM, y + PAD_MM, lado, lado);
+        pdf.addImage(img, "PNG", x + PAD_MM, y + PAD_MM, ladoMm, ladoMm);
       }
       pdf.save(`qr-${modulo}-${op.id.split(":")[1] || "local"}-x${cant}.pdf`);
     } catch (e) { console.error("[tu-qr] hoja:", e); say("No se pudo armar la hoja"); }
@@ -218,7 +230,7 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
   };
   const imprimir = () => {
     if (!png || !op || !d) return;
-    const [, , w, h] = TAMANOS.find(([k]) => k === tam)!;
+    const w = cW, h = cH;
     const win = window.open("", "_blank");
     if (!win) { say("Permite las ventanas emergentes para imprimir"); return; }
     win.document.write(htmlCartel({ png, titulo: titulo.trim() || tx.titulo(d.local.nombre), frase: frase.trim(), nombre: d.local.nombre, logo: d.local.logo, color: colorC, destino: op.destino, w, h }));
@@ -267,8 +279,8 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
               <p className="tq-sub">Una hoja con varios QR iguales, sin texto, con líneas para recortar. Para pegar en mesas, bolsas o envases.</p>
               <div className="tq-cart">
                 <div className="tq-hoja">
-                  <div className="tq-hg" style={{ gridTemplateColumns: `repeat(${Math.floor(190 / (lado + PAD_MM * 2))},1fr)` }}>
-                    {Array.from({ length: Math.min(cant, porHoja(lado)) }, (_, k) => (
+                  <div className="tq-hg" style={{ gridTemplateColumns: `repeat(${Math.floor(190 / (ladoMm + PAD_MM * 2))},1fr)` }}>
+                    {Array.from({ length: Math.min(cant, porHoja(ladoMm)) }, (_, k) => (
                       <span key={k}>{conLogo ? (png ? <img src={png} alt="" /> : null) : <QrSolo url={op.qr} />}</span>
                     ))}
                   </div>
@@ -277,13 +289,18 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
                   <div className="tq-lbl">Logo al centro</div>
                   <div className="tq-sz"><button type="button" className={`tq-chip${conLogo ? " on" : ""}`} onClick={() => setConLogo(true)}>Con logo</button><button type="button" className={`tq-chip${!conLogo ? " on" : ""}`} onClick={() => setConLogo(false)}>Sin logo</button></div>
                   <div className="tq-lbl">Tamaño de cada QR</div>
-                  <div className="tq-sz">{LADOS.map(([v, l]) => <button key={v} type="button" className={`tq-chip${lado === v ? " on" : ""}`} onClick={() => setLado(v)}>{l}</button>)}</div>
+                  <div className="tq-sz">{LADOS.map(([v, l]) => <button key={v} type="button" className={`tq-chip${!ladoOtro && lado === v ? " on" : ""}`} onClick={() => { setLado(v); setLadoOtro(false); }}>{l}</button>)}
+                    <button type="button" className={`tq-chip${ladoOtro ? " on" : ""}`} onClick={() => setLadoOtro(true)}>Personalizado</button></div>
+                  {ladoOtro && (
+                    <div className="tq-med"><input inputMode="decimal" aria-label="Lado del QR en centímetros" value={ladoCm} onChange={(e) => setLadoCm(e.target.value.replace(/[^\d.,]/g, "").slice(0, 4))} /><span>cm por lado</span>
+                      <small>De 2 a 18 cm.</small></div>
+                  )}
                   <div className="tq-lbl">Cantidad</div>
                   <div className="tq-cnt">
                     <button type="button" aria-label="Menos" onClick={() => setCant((c) => Math.max(1, c - 1))}><Minus /></button>
                     <input inputMode="numeric" aria-label="Cantidad de QR" value={cant} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ""), 10); setCant(Number.isFinite(v) ? Math.min(200, Math.max(1, v)) : 1); }} />
                     <button type="button" aria-label="Más" onClick={() => setCant((c) => Math.min(200, c + 1))}><Plus /></button>
-                    <small>{porHoja(lado)} por hoja · {Math.ceil(cant / porHoja(lado))} {Math.ceil(cant / porHoja(lado)) === 1 ? "hoja" : "hojas"}</small>
+                    <small>{porHoja(ladoMm)} por hoja · {Math.ceil(cant / porHoja(ladoMm))} {Math.ceil(cant / porHoja(ladoMm)) === 1 ? "hoja" : "hojas"}</small>
                   </div>
                   <Btn onClick={hoja} disabled={haciendo || (conLogo && !png)}><Download />{haciendo ? "Armando…" : "Descargar PDF"}</Btn>
                 </div>
@@ -291,12 +308,15 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
               </>) : (<>
               <p className="tq-sub">Listo con tu logo y tu color. Lo imprimes en cualquier impresora o lo guardas en PDF.</p>
               <div className="tq-cart">
-                <div className="tq-mini" style={{ ["--c" as string]: colorC }}>
-                  {d.local.logo ? <img className="tq-ml" src={d.local.logo} alt="" /> : <span className="tq-ml">{ini}</span>}
-                  <span className="tq-mn">{d.local.nombre}</span>
-                  <span className="tq-mt">{titulo || tx.titulo(d.local.nombre)}</span>
-                  {frase && <span className="tq-mf">{frase}</span>}
-                  {png ? <img className="tq-mq" src={png} alt="" /> : <span className="tq-mq" />}
+                <div className="tq-mini" style={{ ["--c" as string]: colorC, aspectRatio: `${cW}/${cH}` }}>
+                  {/* Igual que el cartel impreso: en tamaños anchos o bajos el contenido se achica para caber. */}
+                  <div className="tq-mz" style={{ zoom: Math.min(1, cH / cW / 1.46) }}>
+                    {d.local.logo ? <img className="tq-ml" src={d.local.logo} alt="" /> : <span className="tq-ml">{ini}</span>}
+                    <span className="tq-mn">{d.local.nombre}</span>
+                    <span className="tq-mt">{titulo || tx.titulo(d.local.nombre)}</span>
+                    {frase && <span className="tq-mf">{frase}</span>}
+                    {png ? <img className="tq-mq" src={png} alt="" /> : <span className="tq-mq" />}
+                  </div>
                 </div>
                 <div className="tq-form">
                   <label className="tq-lbl" htmlFor={`tq-t-${modulo}`}>Texto del cartel</label>
@@ -314,7 +334,15 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
                     </label>
                   </div>
                   <div className="tq-lbl">Tamaño</div>
-                  <div className="tq-sz">{TAMANOS.map(([k, l]) => <button key={k} type="button" className={`tq-chip${tam === k ? " on" : ""}`} onClick={() => setTam(k)}>{l}</button>)}</div>
+                  <div className="tq-sz">{TAMANOS.map(([k, l]) => <button key={k} type="button" className={`tq-chip${tam === k ? " on" : ""}`} onClick={() => setTam(k)}>{l}</button>)}
+                    <button type="button" className={`tq-chip${tam === "otro" ? " on" : ""}`} onClick={() => setTam("otro")}>Personalizado</button></div>
+                  {tam === "otro" && (
+                    <div className="tq-med">
+                      <input inputMode="decimal" aria-label="Ancho en centímetros" value={anchoCm} onChange={(e) => setAnchoCm(e.target.value.replace(/[^\d.,]/g, "").slice(0, 4))} /><span>×</span>
+                      <input inputMode="decimal" aria-label="Alto en centímetros" value={altoCm} onChange={(e) => setAltoCm(e.target.value.replace(/[^\d.,]/g, "").slice(0, 4))} /><span>cm (ancho × alto)</span>
+                      <small>De 5 a 60 cm por lado.</small>
+                    </div>
+                  )}
                   <Btn onClick={imprimir} disabled={!png}><Printer />Imprimir cartel</Btn>
                 </div>
               </div>
@@ -352,6 +380,7 @@ const CSS = `
 .tq-cart{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:start}
 .tq-mini{width:150px;aspect-ratio:148/216;border-radius:8px;box-shadow:0 10px 24px -10px rgba(87,83,78,.35),inset 0 0 0 1px var(--line);overflow:hidden;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 10px;text-align:center;position:relative}
 .tq-mini:before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--c)}
+.tq-mz{display:flex;flex-direction:column;align-items:center;max-width:100%}
 .tq-ml{width:24px;height:24px;border-radius:7px;background:var(--c);color:#fff;font:800 9px Inter,sans-serif;display:flex;align-items:center;justify-content:center;object-fit:cover}
 .tq-mn{font-weight:700;font-size:7.5px;color:var(--ink2);margin-top:4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tq-mt{font-weight:900;font-size:13px;line-height:1.08;color:var(--c);margin:7px 0 4px;letter-spacing:-.02em;overflow-wrap:anywhere}
@@ -370,6 +399,10 @@ const CSS = `
 .tq-tabs{display:flex;gap:6px;margin:10px 0 12px;flex-wrap:wrap}
 .tq-hoja{width:150px;aspect-ratio:210/297;border-radius:6px;background:#fff;box-shadow:0 10px 24px -10px rgba(87,83,78,.35),inset 0 0 0 1px var(--line);padding:7px;box-sizing:border-box;overflow:hidden}
 .tq-hg{display:grid;gap:0}.tq-hg span{aspect-ratio:1;border:.5px dashed #c9c5bd;padding:8%;box-sizing:border-box;line-height:0}.tq-hg img{width:100%;height:100%}
+.tq-med{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-6px 0 16px}
+.tq-med input{width:58px;height:34px;text-align:center;border:0;border-radius:10px;box-shadow:inset 0 0 0 1px var(--pline);font:inherit;font-size:16px;font-weight:700;color:var(--ink);outline:none}
+.tq-med input:focus{box-shadow:inset 0 0 0 2px var(--amber)}
+.tq-med span{font-size:13px;color:var(--ink2);font-weight:600}.tq-med small{flex-basis:100%;font-size:12px;color:var(--ink3)}
 .tq-cnt{display:flex;align-items:center;gap:6px;margin-bottom:16px;flex-wrap:wrap}
 .tq .tq-cnt button{width:34px;height:34px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff;display:inline-flex;align-items:center;justify-content:center;color:var(--ink2)}
 .tq-cnt button svg{width:15px;height:15px}
