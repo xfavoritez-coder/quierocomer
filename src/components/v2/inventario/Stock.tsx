@@ -2,7 +2,7 @@
 // Inventario › Stock (diseño nuevo, 004 «Inventario: Stock, Recetas y Preparaciones» v54/v55).
 // Usa solo las APIs existentes: /api/panel/bodega/insumos (+ [id], movimiento, movimientos, lotes),
 // /api/panel/bodega/familias (mínimo de la familia) y /api/panel/bodega/config (IVA, ingreso manual).
-// Direcciones: ?ver=bajo-el-minimo|inactivos · ?buscar= · ?insumo=<id>|nuevo · &accion=ingreso|retiro|ajustar.
+// Direcciones: ?ver=bajo-el-minimo|sin-familia|inactivos · ?buscar= · ?insumo=<id>|nuevo · &accion=ingreso|retiro|ajustar.
 // «Alcanza» sale de /api/panel/bodega/alcanza (solo lee movimientos de consumo; si falla, no se muestra).
 // «Se usa en» depende de las recetas guardadas (migración 07): se ve en Inventario › Recetas.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,7 +23,7 @@ type Insumo = {
 type FamCfg = { stockMinimo: number; cantidadSolicitar: number; proveedorId: string | null; proveedorNombre: string | null };
 type Familia = { familia: string; sumStock: number; insumos: number; unidad: string; config: FamCfg | null };
 type Mov = { id: string; tipo: string; motivo: string | null; cantidad: number; costoTotal: number | null; nota: string | null; fecha: string };
-type Ver = "todo" | "bajo-el-minimo" | "inactivos";
+type Ver = "todo" | "bajo-el-minimo" | "sin-familia" | "inactivos";
 type Accion = "ingreso" | "retiro" | "ajustar";
 
 const u = (x: string) => UNIDAD_LABEL[x] || x.toLowerCase();
@@ -99,7 +99,7 @@ export default function StockV2() {
   const session = useSessionContext();
   const restaurantId = session?.selectedRestaurantId;
   const [sp, setSp] = useParams();
-  const ver = (["bajo-el-minimo", "inactivos"].includes(sp.get("ver") || "") ? sp.get("ver") : "todo") as Ver;
+  const ver = (["bajo-el-minimo", "sin-familia", "inactivos"].includes(sp.get("ver") || "") ? sp.get("ver") : "todo") as Ver;
   const buscar = sp.get("buscar") || "";
   const sel = sp.get("insumo");
   const accion = (sp.get("accion") as Accion | null) || null;
@@ -141,12 +141,14 @@ export default function StockV2() {
 
   const activos = insumos || [];
   const base = ver === "inactivos" ? inactivos || [] : activos;
+  const sinFam = (it: Insumo) => !(it.familia && it.familia.trim());
   const nBajo = activos.filter(isLow).length;
+  const nSinFam = activos.filter(sinFam).length;
   const valor = activos.reduce((s, it) => s + (it.valorStock || 0), 0);
 
   const grupos = useMemo(() => {
     const q = buscar.trim().toLowerCase();
-    const vis = base.filter((it) => (ver !== "bajo-el-minimo" || isLow(it)) && (!q || it.nombre.toLowerCase().includes(q) || (it.familia || "").toLowerCase().includes(q)));
+    const vis = base.filter((it) => (ver !== "bajo-el-minimo" || isLow(it)) && (ver !== "sin-familia" || sinFam(it)) && (!q || it.nombre.toLowerCase().includes(q) || (it.familia || "").toLowerCase().includes(q)));
     const g: Record<string, Insumo[]> = {};
     vis.forEach((it) => (g[it.categoria] ||= []).push(it));
     const cats = [...CATEGORIA_ORDER.filter((c) => g[c]), ...Object.keys(g).filter((c) => !CATEGORIA_ORDER.includes(c))];
@@ -181,11 +183,11 @@ export default function StockV2() {
           <Btn onClick={() => setSp({ insumo: "nuevo" })} aria-label="Nuevo insumo"><Plus /><span className="q-hide-m">Nuevo insumo</span></Btn>
         </div>
         <div className="q-sfil"><Seg value={ver} onChange={(v) => setSp({ ver: v === "todo" ? null : v })}
-          options={[["todo", `Todo · ${activos.length}`], ["bajo-el-minimo", `Bajo el mínimo · ${nBajo}`], ["inactivos", "Inactivos"]]} /></div>
+          options={[["todo", `Todo · ${activos.length}`], ["bajo-el-minimo", `Bajo el mínimo · ${nBajo}`], ["sin-familia", `Sin familia · ${nSinFam}`], ["inactivos", "Inactivos"]]} /></div>
 
         {ver === "inactivos" && inactivos === null ? <Girando chico /> : !grupos.length ? (
-          <Box><Empty title={buscar ? `Sin resultados para «${buscar}»` : ver === "inactivos" ? "No hay insumos inactivos" : "Nada bajo el mínimo"}
-            text={buscar ? undefined : ver === "inactivos" ? "Todos tus insumos están activos." : "Todo lo que tiene mínimo está sobre él."} /></Box>
+          <Box><Empty title={buscar ? `Sin resultados para «${buscar}»` : ver === "inactivos" ? "No hay insumos inactivos" : ver === "sin-familia" ? "Todos tienen familia" : "Nada bajo el mínimo"}
+            text={buscar ? undefined : ver === "inactivos" ? "Todos tus insumos están activos." : ver === "sin-familia" ? "Cada insumo está asignado a una familia." : "Todo lo que tiene mínimo está sobre él."} /></Box>
         ) : grupos.map((g) => (
           <div key={g.c}>
             <div className="q-rgh"><span>{CATEGORIA_LABEL[g.c] || g.c}</span><span>{g.items.length} · {fmt(g.total * f)}</span></div>
