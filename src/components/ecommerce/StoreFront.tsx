@@ -5,7 +5,6 @@ import { Toaster, toast } from "sonner";
 import { ShoppingCart, Search, Plus, Minus, X, MapPin, Store, ChevronDown, ChevronLeft, ChevronRight, Pencil, Menu as MenuIcon, Heart, Home, User, MessageCircle, Clock, Motorbike, Lock, UtensilsCrossed } from "lucide-react";
 import BienvenidaCliente from "./BienvenidaCliente";
 import ParaTiCliente from "./ParaTiCliente";
-import TuAnioCliente from "./TuAnioCliente";
 import { misDirecciones, separarDireccion, type DireccionCliente } from "@/lib/ecommerce/cuentaCliente";
 import CustomerMenu, { type CustomerMenuView } from "./CustomerMenu";
 import StoreBottomNav from "./StoreBottomNav";
@@ -135,6 +134,17 @@ export default function StoreFront({ tenant, categories, products, basePath, bra
   const sessionStartRef = useRef<number>(Date.now());
   const dishesViewedRef = useRef<number>(0);
   const catById = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
+  // «+» de «Pidieron lo mismo que tú», favoritos y «Viste hace poco»: suma el producto sin opciones (si tiene opciones
+  // obligatorias, ParaTiCliente abre su ficha en vez de llamar aquí).
+  const agregarRapido = useCallback((p: StoreProduct) => {
+    selectedProductRef.current = p;
+    useCartStore.getState().addItem({
+      product_id: p.id, name: p.name, unit_price: p.price, base_price: p.price, quantity: 1,
+      image_url: p.image_url ?? null, toteat_code: p.toteat_code ?? null, is_happy_hour: false, promo_id: p.promo_id ?? null, options: [],
+    });
+    window.dispatchEvent(new Event("cart:item-added"));
+  }, []);
+
   const openProduct = useCallback((p: StoreProduct) => {
     selectedProductRef.current = p;
     dishOpenAtRef.current = Date.now();
@@ -553,6 +563,15 @@ export default function StoreFront({ tenant, categories, products, basePath, bra
         <MobileDeliveryBar tenant={tenant} primaryColor={primaryColor} onOpen={openDelivery} />
       </div>
 
+      {/* ── Lo del cliente (dueño, dic 2026): saludo + «Repetir pedido» y «Pidieron lo mismo que tú», ARRIBA de la barra
+          de categorías; la barra queda justo antes de la carta. «Tu año» se quitó de la tienda. ── */}
+      {!search.trim() && (
+        <div className="max-w-6xl w-full mx-auto px-4 pt-5 pb-8 flex flex-col gap-7 empty:hidden">
+          <BienvenidaCliente restaurantId={tenant.id} products={products} color={primaryColor} className="md:max-w-[720px]" onAgregado={() => setCartDrawerOpen(true)} />
+          <ParaTiCliente restaurantId={tenant.id} products={products} color={primaryColor} onAbrir={openProduct} onAgregar={agregarRapido} />
+        </div>
+      )}
+
       {/* ── Barra de categorías — sticky al top (el header se scrollea) ── */}
       <div ref={catNavRef} className="sticky z-30 bg-white border-b border-gray-100 shadow-sm" style={{ top: "env(safe-area-inset-top)" }}>
         <div className="max-w-6xl mx-auto px-4 flex items-center">
@@ -606,12 +625,6 @@ export default function StoreFront({ tenant, categories, products, basePath, bra
         <div className="flex gap-6 items-start">
           {/* Columna productos */}
           <div className="flex-1 min-w-0 flex flex-col gap-8">
-            {/* Cliente con sesión: saludo + «Repetir» su último pedido (solo consulta si inició sesión). */}
-            {!search.trim() && <div className="flex flex-col md:flex-row gap-4 empty:hidden">
-              <BienvenidaCliente restaurantId={tenant.id} products={products} color={primaryColor} className="min-w-0 md:flex-[1.15_1_0%]" onAgregado={() => setCartDrawerOpen(true)} />
-              <TuAnioCliente restaurantId={tenant.id} local={tenant.name} logo={tenant.logoUrl} products={products} color={primaryColor} className="min-w-0 md:flex-[1_1_0%]" onAbrir={openProduct} />
-            </div>}
-            {!search.trim() && <ParaTiCliente restaurantId={tenant.id} products={products} color={primaryColor} onAbrir={openProduct} />}
             {categories.map((cat) => {
               const catProducts = byCategory.get(cat.id) ?? [];
               if (!catProducts.length) return null;

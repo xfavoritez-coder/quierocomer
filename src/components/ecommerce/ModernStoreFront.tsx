@@ -6,7 +6,6 @@ import { ShoppingCart, Search, Plus, Minus, X, MapPin, Store, ChevronDown, Chevr
 import BienvenidaCliente from "./BienvenidaCliente";
 import ParaTiCliente from "./ParaTiCliente";
 import CodigoCasillas from "./CodigoCasillas";
-import TuAnioCliente from "./TuAnioCliente";
 import CustomerMenu, { BeneficiosLogin, type CustomerMenuView } from "./CustomerMenu";
 import type { StoreTenant, StoreCategory, StoreProduct, BrandBranch } from "@/lib/ecommerce/storefront-data";
 import { useCartStore } from "@/lib/ecommerce/cart-store";
@@ -904,6 +903,15 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
         </div>
       </div>
 
+      {/* ── Lo del cliente (dueño, dic 2026): saludo + «Repetir pedido» y «Pidieron lo mismo que tú», ARRIBA del nav de
+          categorías; el nav queda justo antes de la carta. «Tu año» se quitó de la tienda. ────── */}
+      {activeView === "carta" && !search.trim() && (
+        <div className="w-full max-w-5xl mx-auto px-4 pt-5 pb-8 flex flex-col gap-7 empty:hidden">
+          <BienvenidaCliente restaurantId={tenant.id} products={products} color={primaryColor} className="md:max-w-[720px]" onAgregado={() => setCartDrawerOpen(true)} />
+          <ParaTiCliente restaurantId={tenant.id} products={products} color={primaryColor} onAbrir={openProduct} onAgregar={(p, el) => quickAddToCart(p, el)} />
+        </div>
+      )}
+
       {/* ── Category navigation — premium minimal ────── */}
       {activeView === "carta" && <div ref={catNavRef} className="sticky z-20 qc-catnav" style={{ background: pageBg }}>
         <div className="w-full max-w-5xl mx-auto px-4">
@@ -965,13 +973,6 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
 
       {/* ── Main content ────── */}
       <div className="w-full max-w-5xl mx-auto px-4 pt-4 pb-6">
-        {/* Cliente con sesión: saludo + «Repetir» su último pedido (solo consulta si inició sesión). */}
-        {/* En computador el saludo y «Tu año» van lado a lado; en celular, uno debajo del otro. */}
-        {!search.trim() && <div className="mb-6 flex flex-col md:flex-row gap-4 empty:hidden">
-          <BienvenidaCliente restaurantId={tenant.id} products={products} color={primaryColor} className="min-w-0 md:flex-[1.15_1_0%]" onAgregado={() => setCartDrawerOpen(true)} />
-          <TuAnioCliente restaurantId={tenant.id} local={tenant.name} logo={tenant.logoUrl} products={products} color={primaryColor} className="min-w-0 md:flex-[1_1_0%]" onAbrir={openProduct} />
-        </div>}
-        {!search.trim() && <ParaTiCliente restaurantId={tenant.id} products={products} color={primaryColor} className="mb-8" onAbrir={openProduct} />}
         <div className="flex flex-col gap-8">
           {categories.map((cat) => {
             const catProducts = byCategory.get(cat.id) ?? [];

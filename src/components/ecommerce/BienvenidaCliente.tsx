@@ -56,7 +56,6 @@ export default function BienvenidaCliente({ restaurantId, products, color, tema 
   };
 
   const nombre = c.user.nombre;
-  const inicial = (nombre || "").trim()[0]?.toUpperCase() || "";
   const its = (ultimo?.items || []).filter((it) => (it.name || it.dishName || "").trim());
   const primero = its[0];
   const nomPrimero = primero ? `${primero.quantity > 1 ? `${primero.quantity}× ` : ""}${(primero.name || primero.dishName || "").trim()}` : "";
@@ -65,42 +64,44 @@ export default function BienvenidaCliente({ restaurantId, products, color, tema 
   const tx = oscuro ? "#fff" : "#292524";
   const tx2 = oscuro ? "rgba(255,255,255,.6)" : "#78716C";
 
-  // Diseño A (dueño, dic 2026). Claro (Modern y Classic): tarjeta blanca. Oscuro (Impact): vidrio «liquid glass».
+  // Diseño A v2 (dueño, dic 2026): saludo grande arriba y, debajo, la tarjeta del último pedido con «Repetir pedido» en
+  // un tono suave del color de la tienda (no el color fuerte del encabezado). Oscuro (Impact): todo en vidrio «liquid glass».
   return (
-    <div className={`@container relative p-4 flex flex-col justify-center ${className}`}
-      style={oscuro
-        ? { borderRadius: 26, background: "linear-gradient(135deg, rgba(242,242,242,.075), rgba(242,242,242,.025))", border: "1px solid rgba(242,242,242,.10)", color: "#fff" }
-        : { borderRadius: 22, background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(30,25,15,.06)" }}>
-      <BotonCerrar oscuro={oscuro} onClick={cerrar} />
-      <div className="flex items-center gap-2.5 pr-9">
-        <span className="w-[38px] h-[38px] rounded-full flex items-center justify-center shrink-0 font-extrabold text-[16px]"
-          style={oscuro
-            ? { background: "rgba(255,255,255,.12)", border: "1px solid rgba(255,255,255,.16)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.3)", color: "#fff" }
-            : { background: `color-mix(in srgb, ${color} 12%, #fff)`, color }}>{inicial || "👋"}</span>
+    <div className={`@container relative ${className}`} style={{ color: tx }}>
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[18px] font-extrabold leading-tight truncate" style={{ color: tx }}>{nombre ? `Hola, ${nombre} 👋` : "¡Hola de nuevo! 👋"}</p>
-          <p className="text-[13px] mt-0.5" style={{ color: tx2 }}>{ultimo && repetible ? "Qué bueno verte de nuevo" : "Qué bueno verte por aquí. ¿Qué se te antoja hoy?"}</p>
+          <p className="text-[24px] font-extrabold leading-tight tracking-[-.02em] truncate" style={{ color: tx }}>{nombre ? `Hola, ${nombre} 👋` : "¡Hola de nuevo! 👋"}</p>
+          <p className="text-[14px] mt-0.5" style={{ color: tx2 }}>{ultimo && repetible ? "¿Lo de siempre o algo nuevo?" : "¿Qué se te antoja hoy?"}</p>
         </div>
+        <button onClick={cerrar} aria-label="Cerrar" className="shrink-0 -mr-1 rounded-full flex items-center justify-center transition"
+          style={oscuro
+            ? { width: 32, height: 32, background: "rgba(255,255,255,.10)", border: "1px solid rgba(255,255,255,.16)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.25)", color: "#eaeaea", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)" }
+            : { width: 32, height: 32, color: "#A8A29E" }}>
+          <X className="w-[18px] h-[18px]" />
+        </button>
       </div>
       {ultimo && repetible && (
-        <div className="mt-3.5 grid grid-cols-[72px_minmax(0,1fr)] @md:grid-cols-[72px_minmax(0,1fr)_auto] gap-x-3 gap-y-2.5 items-center"
+        <div className="mt-3 p-3 grid grid-cols-[72px_minmax(0,1fr)] @lg:grid-cols-[72px_minmax(0,1fr)_auto] gap-x-3 gap-y-3 items-center"
           style={oscuro
-            ? { background: "rgba(255,255,255,.035)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 20, padding: 8 }
-            : { background: "#F7F6F2", borderRadius: 16, padding: 10 }}>
+            ? { borderRadius: 24, background: "linear-gradient(135deg, rgba(255,255,255,.10), rgba(255,255,255,.035))", border: "1px solid rgba(255,255,255,.13)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.14), 0 12px 32px rgba(0,0,0,.3)", backdropFilter: "blur(20px) saturate(160%)", WebkitBackdropFilter: "blur(20px) saturate(160%)" }
+            : { borderRadius: 22, background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(30,25,15,.06)" }}>
           {foto
-            ? <img src={foto} alt="" className="w-[72px] h-[72px] object-cover" style={{ borderRadius: oscuro ? 16 : 12 }} loading="lazy" />
-            : <div className="w-[72px] h-[72px] flex items-center justify-center" style={{ borderRadius: oscuro ? 16 : 12, background: `color-mix(in srgb, ${color} 14%, transparent)`, color }}><RotateCcw className="w-6 h-6" /></div>}
+            ? <img src={foto} alt="" className="w-[72px] h-[72px] object-cover" style={{ borderRadius: 16 }} loading="lazy" />
+            : <div className="w-[72px] h-[72px] flex items-center justify-center" style={{ borderRadius: 16, background: `color-mix(in srgb, ${color} 14%, transparent)`, color: oscuro ? "#fff" : color }}><RotateCcw className="w-6 h-6" /></div>}
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-[.6px]" style={oscuro ? { color: `color-mix(in srgb, ${color} 70%, #fff)` } : { color: tx, opacity: .55 }}>Tu último pedido · {haceCuanto(ultimo.createdAt)}</p>
-            <p className="text-[15px] font-bold leading-snug mt-0.5 truncate" style={{ color: tx }}>{nomPrimero || resumenItems(ultimo.items)}</p>
-            {(resto || total) && <p className="text-[13px] mt-0.5 truncate" style={{ color: tx2 }}>{[resto, total].filter(Boolean).join(" · ")}</p>}
+            <p className="text-[11.5px] font-bold uppercase tracking-[.08em]" style={{ color: tx2 }}>Tu último pedido · {haceCuanto(ultimo.createdAt)}</p>
+            <p className="text-[16.5px] font-bold leading-snug mt-0.5 truncate" style={{ color: tx }}>{nomPrimero || resumenItems(ultimo.items)}</p>
+            {(resto || total) && <p className="text-[13.5px] mt-0.5 truncate" style={{ color: tx2 }}>{[resto, total].filter(Boolean).join(" · ")}</p>}
           </div>
-          <button onClick={repetir} className="col-span-2 @md:col-span-1 inline-flex items-center justify-center gap-1.5 rounded-full whitespace-nowrap text-white active:scale-[.97] transition"
-            style={oscuro ? { ...liquido(color), padding: "14px 18px", fontSize: 15, fontWeight: 800 } : { background: color, padding: "11px 16px", fontSize: 14, fontWeight: 700 }}>
-            <RotateCcw className="w-4 h-4" strokeWidth={2.4} /> Repetir pedido
+          <button onClick={repetir} className={`col-span-2 @lg:col-span-1 inline-flex items-center justify-center gap-2 rounded-full whitespace-nowrap active:scale-[.97] transition h-12 px-6 text-[15.5px] font-bold${oscuro ? "" : " qc-repetir"}`}
+            style={oscuro ? { ...liquido(color), fontWeight: 800 } : ({ ["--qc" as string]: color } as React.CSSProperties)}>
+            <RotateCcw className="w-[18px] h-[18px]" strokeWidth={2.5} /> Repetir pedido
           </button>
         </div>
       )}
+      {/* Tono suave del color de la tienda: con oklch queda más vivo (un verde menta si la tienda es verde); si el
+          navegador no lo entiende, usa la mezcla con blanco. */}
+      {!oscuro && <style>{`.qc-repetir{background:color-mix(in srgb,var(--qc) 14%,#fff);color:var(--qc)}@supports (color:oklch(from red l c h)){.qc-repetir{background:oklch(from var(--qc) .935 clamp(.025,c,.045) h);color:oklch(from var(--qc) min(l,.42) c h)}}.qc-repetir:hover{filter:brightness(.97)}`}</style>}
     </div>
   );
 }

@@ -7,15 +7,19 @@
 //   · «Viste hace poco»: platos que abrió, con «Borrar». Con sesión también se guarda en su cuenta (otro dispositivo).
 // Todo se pide después de mostrar la carta. Máximo 3 filas, para no empujar la carta muy abajo.
 import { useEffect, useMemo, useState } from "react";
-import { UtensilsCrossed, X } from "lucide-react";
+import { Heart, History, Minus, Plus, Users, UtensilsCrossed, X } from "lucide-react";
+import { useCartStore } from "@/lib/ecommerce/cart-store";
+import { liquido } from "./BienvenidaCliente";
 import type { StoreProduct } from "@/lib/ecommerce/storefront-data";
 import { clp } from "@/lib/ecommerce/format";
 import { borrarVistos, cuentaLite, guardarVistosEnCuenta, juntarVistos, leerVistos, paraTi, type MasPedidos, type ParaTi } from "@/lib/ecommerce/cuentaCliente";
 
 const hoy = () => new Date().toISOString().slice(0, 10);
 
-export default function ParaTiCliente({ restaurantId, products, color, tema = "claro", onAbrir, className = "" }: {
+export default function ParaTiCliente({ restaurantId, products, color, tema = "claro", onAbrir, onAgregar, className = "" }: {
   restaurantId: string; products: StoreProduct[]; color: string; tema?: "claro" | "oscuro"; onAbrir: (p: StoreProduct) => void; className?: string;
+  /** «+» de cada producto: lo suma al carrito con la lógica de cada diseño (si tiene opciones obligatorias, se abre su ficha). */
+  onAgregar?: (p: StoreProduct, el?: HTMLElement | null) => void;
 }) {
   const [data, setData] = useState<ParaTi | null>(null);
   const [mas] = useState<MasPedidos | null>(null); // «Lo más pedido»: quitado de la carta
@@ -109,7 +113,7 @@ export default function ParaTiCliente({ restaurantId, products, color, tema = "c
   const porque = top ? `Como sueles pedir ${top.name}, pensamos que te puede gustar:` : "Pensamos que te puede gustar:";
 
   return (
-    <div className={`flex flex-col gap-5 ${className}`}>
+    <div className={`flex flex-col gap-7 ${className}`}>
       {verMira && mira && (
         <div className="relative rounded-2xl p-3.5"
           style={oscuro
@@ -131,19 +135,19 @@ export default function ParaTiCliente({ restaurantId, products, color, tema = "c
       )}
 
       {ver("fav") && (
-        <Fila titulo="❤️ Tus favoritos" items={favoritos} color={color} oscuro={oscuro} onAbrir={onAbrir} />
+        <Fila icono={Heart} titulo="Tus favoritos" items={favoritos} color={color} oscuro={oscuro} onAbrir={onAbrir} onAgregar={onAgregar} />
       )}
 
       {ver("gemelo") && (
-        <Fila titulo="👯 Quienes piden como tú también piden" sub="Clientes con gustos parecidos a los tuyos" items={gemelo} color={color} oscuro={oscuro} onAbrir={onAbrir} />
+        <Fila icono={Users} titulo="Pidieron lo mismo que tú" sub="…y además se llevaron esto" items={gemelo} color={color} oscuro={oscuro} onAbrir={onAbrir} onAgregar={onAgregar} />
       )}
 
       {ver("mas") && (
-        <Fila titulo={mas?.periodo === "hoy" ? "🔥 Lo más pedido hoy" : "🔥 Lo más pedido esta semana"} items={populares} color={color} oscuro={oscuro} onAbrir={onAbrir} />
+        <Fila titulo={mas?.periodo === "hoy" ? "Lo más pedido hoy" : "Lo más pedido esta semana"} items={populares} color={color} oscuro={oscuro} onAbrir={onAbrir} onAgregar={onAgregar} />
       )}
 
       {ver("vistos") && (
-        <Fila titulo="Viste hace poco" items={vistos} color={color} oscuro={oscuro} onAbrir={onAbrir} accion={{ texto: "Borrar", fn: borrar }} />
+        <Fila icono={History} titulo="Viste hace poco" items={vistos} color={color} oscuro={oscuro} onAbrir={onAbrir} onAgregar={onAgregar} accion={{ texto: "Borrar", fn: borrar }} />
       )}
     </div>
   );
@@ -155,33 +159,74 @@ function Foto({ p, size, color }: { p: StoreProduct; size: number; color: string
     : <span className="rounded-xl flex items-center justify-center shrink-0" style={{ width: size, height: size, background: `${color}18`, color }}><UtensilsCrossed className="w-5 h-5" /></span>;
 }
 
-function Fila({ titulo, sub, items, color, oscuro, onAbrir, accion }: {
-  titulo: string; sub?: string; items: StoreProduct[]; color: string; oscuro: boolean; onAbrir: (p: StoreProduct) => void;
-  accion?: { texto: string; fn: () => void };
+// Diseño A (dueño, dic 2026): foto grande con «+» encima (al sumar pasa a «− 1 +»), nombre y precio. Títulos con
+// ícono de línea sin color (nada de emojis). En Impact todo es vidrio («liquid glass»).
+type Icono = React.ComponentType<{ className?: string; strokeWidth?: number; style?: React.CSSProperties }>;
+function Fila({ icono: Ico, titulo, sub, items, color, oscuro, onAbrir, onAgregar, accion }: {
+  icono?: Icono; titulo: string; sub?: string; items: StoreProduct[]; color: string; oscuro: boolean; onAbrir: (p: StoreProduct) => void;
+  onAgregar?: (p: StoreProduct, el?: HTMLElement | null) => void; accion?: { texto: string; fn: () => void };
 }) {
   const tx = oscuro ? "#fff" : "#292524";
-  const tx2 = oscuro ? "rgba(255,255,255,.62)" : "#78716C";
+  const tx2 = oscuro ? "rgba(255,255,255,.6)" : "#78716C";
   return (
     <div>
-      <div className="flex items-end justify-between gap-3 mb-2">
+      <div className="flex items-end justify-between gap-3 mb-3">
         <div className="min-w-0">
-          <p className="text-[15px] font-extrabold" style={{ color: tx }}>{titulo}</p>
-          {sub && <p className="text-[12px]" style={{ color: tx2 }}>{sub}</p>}
+          <p className="flex items-center gap-2 text-[17px] font-extrabold tracking-[-.01em]" style={{ color: tx }}>
+            {Ico && <Ico className="w-[18px] h-[18px] shrink-0" strokeWidth={2.2} style={{ color: oscuro ? "rgba(255,255,255,.85)" : "#57534E" }} />}
+            <span className="truncate">{titulo}</span>
+          </p>
+          {sub && <p className="text-[13px] mt-0.5" style={{ color: tx2 }}>{sub}</p>}
         </div>
-        {accion && <button onClick={accion.fn} className="text-[12.5px] font-semibold shrink-0" style={{ color: tx2 }}>{accion.texto}</button>}
+        {accion && <button onClick={accion.fn} className="text-[13px] font-semibold shrink-0" style={{ color: tx2 }}>{accion.texto}</button>}
       </div>
-      <div className="flex gap-2.5 overflow-x-auto pb-1 -mx-1 px-1" style={{ scrollbarWidth: "none" }}>
-        {items.map((p) => (
-          <button key={p.id} onClick={() => onAbrir(p)} className="shrink-0 w-[128px] text-left rounded-xl p-1.5"
-            style={oscuro ? { background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.08)" } : { background: "#fff", border: "1px solid #EEEBE6" }}>
-            {p.image_url
-              ? <img src={p.image_url} alt="" loading="lazy" className="w-full h-[84px] rounded-lg object-cover" />
-              : <span className="w-full h-[84px] rounded-lg flex items-center justify-center" style={{ background: `${color}14`, color }}><UtensilsCrossed className="w-6 h-6" /></span>}
-            <span className="block mt-1.5 px-0.5 text-[12.5px] font-bold leading-tight line-clamp-2" style={{ color: tx, minHeight: 31 }}>{p.name}</span>
-            <span className="block px-0.5 pb-0.5 text-[12px] font-semibold" style={{ color }}>{clp(p.price)}</span>
+      <div className="flex gap-3 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: "none" }}>
+        {items.map((p) => <Tarjeta key={p.id} p={p} color={color} oscuro={oscuro} onAbrir={onAbrir} onAgregar={onAgregar} />)}
+      </div>
+    </div>
+  );
+}
+
+function Tarjeta({ p, color, oscuro, onAbrir, onAgregar }: {
+  p: StoreProduct; color: string; oscuro: boolean; onAbrir: (p: StoreProduct) => void; onAgregar?: (p: StoreProduct, el?: HTMLElement | null) => void;
+}) {
+  // Cuántos hay en el carrito de este producto sin opciones (los que suma el «+»).
+  const cant = useCartStore((s) => s.items.reduce((a, i) => a + (i.product_id === p.id && !i.options?.length && !i.comment ? i.quantity : 0), 0));
+  const updateQty = useCartStore((s) => s.updateQty);
+  const conOpciones = !!p.option_groups?.some((g) => g.is_required);
+  const sumar = (e: React.MouseEvent<HTMLElement>) => {
+    e.stopPropagation();
+    if (conOpciones || !onAgregar) { onAbrir(p); return; }
+    onAgregar(p, e.currentTarget);
+  };
+  const restar = (e: React.MouseEvent) => { e.stopPropagation(); updateQty(p.id, [], -1); };
+  const vidrio: React.CSSProperties = {
+    background: "rgba(255,255,255,.16)", backdropFilter: "blur(14px) saturate(180%)", WebkitBackdropFilter: "blur(14px) saturate(180%)",
+    border: "1px solid rgba(255,255,255,.28)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.35), 0 6px 18px rgba(0,0,0,.35)", color: "#fff",
+  };
+  return (
+    <div role="button" tabIndex={0} onClick={() => onAbrir(p)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onAbrir(p); }}
+      className="shrink-0 w-[150px] md:w-[168px] text-left cursor-pointer select-none">
+      <div className="relative">
+        {p.image_url
+          ? <img src={p.image_url} alt="" loading="lazy" className="w-full h-[118px] md:h-[128px] object-cover" style={{ borderRadius: oscuro ? 20 : 18, ...(oscuro ? { border: "1px solid rgba(255,255,255,.08)" } : {}) }} />
+          : <span className="w-full h-[118px] md:h-[128px] flex items-center justify-center" style={{ borderRadius: oscuro ? 20 : 18, background: oscuro ? "rgba(255,255,255,.06)" : `color-mix(in srgb, ${color} 10%, #fff)`, color: oscuro ? "rgba(255,255,255,.6)" : color }}><UtensilsCrossed className="w-7 h-7" /></span>}
+        {cant > 0 && !conOpciones ? (
+          <span className="absolute right-2 bottom-2 flex items-center gap-1 h-[34px] px-1 rounded-full text-[14px] font-extrabold"
+            style={oscuro ? { ...liquido(color), borderRadius: 999 } : { background: color, color: "#fff", boxShadow: "0 2px 8px rgba(0,0,0,.18)" }}>
+            <button onClick={restar} aria-label="Quitar uno" className="w-[26px] h-[26px] rounded-full flex items-center justify-center"><Minus className="w-4 h-4" strokeWidth={2.6} /></button>
+            <span className="min-w-[12px] text-center">{cant}</span>
+            <button onClick={sumar} aria-label="Agregar otro" className="w-[26px] h-[26px] rounded-full flex items-center justify-center"><Plus className="w-4 h-4" strokeWidth={2.6} /></button>
+          </span>
+        ) : (
+          <button onClick={sumar} aria-label={`Agregar ${p.name}`} className="absolute right-2 bottom-2 w-[34px] h-[34px] rounded-full flex items-center justify-center active:scale-90 transition"
+            style={oscuro ? vidrio : { background: "#fff", color, boxShadow: "0 2px 8px rgba(0,0,0,.18)" }}>
+            <Plus className="w-[18px] h-[18px]" strokeWidth={2.8} />
           </button>
-        ))}
+        )}
       </div>
+      <span className="block mt-2 text-[14px] font-bold leading-tight line-clamp-2" style={{ color: oscuro ? "#fff" : "#292524" }}>{p.name}</span>
+      <span className="block mt-0.5 text-[13.5px] font-bold" style={{ color: oscuro ? `color-mix(in srgb, ${color} 55%, #fff)` : color }}>{clp(p.price)}</span>
     </div>
   );
 }

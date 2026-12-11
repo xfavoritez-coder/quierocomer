@@ -19,7 +19,6 @@ import ProductModal from "./ProductModal";
 import CustomerMenu, { type CustomerMenuView } from "./CustomerMenu";
 import BienvenidaCliente from "./BienvenidaCliente";
 import ParaTiCliente from "./ParaTiCliente";
-import TuAnioCliente from "./TuAnioCliente";
 import StoreStyles from "./StoreStyles";
 import ImpactSkin from "./ImpactSkin";
 import { DeliveryModal } from "./StoreFront";
@@ -428,6 +427,15 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
         </div>
       )}
 
+      {/* ── Lo del cliente (dueño, dic 2026): saludo + «Repetir pedido» y «Pidieron lo mismo que tú», en vidrio, ARRIBA de
+          las categorías y del menú. «Tu año» se quitó de la tienda. ── */}
+      {!q && (
+        <div className="imp-menu-grid flex flex-col gap-7 empty:hidden" style={{ position: "relative", zIndex: 1, padding: "22px 14px 6px" }}>
+          <BienvenidaCliente restaurantId={tenant.id} products={products} color={accent} tema="oscuro" className="md:max-w-[720px]" onAgregado={openCart} />
+          <ParaTiCliente restaurantId={tenant.id} products={products} color={accent} tema="oscuro" onAbrir={openProduct} onAgregar={(p) => directAdd(p)} />
+        </div>
+      )}
+
       {/* ── Categorías (tiles) ── */}
       {grouped.length >= 3 && (
         <CategoriesSection grouped={grouped} accent={accent} activeId={activeCat} onTap={scrollToCategory} />
@@ -463,12 +471,6 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
             <p style={{ fontSize: "0.95rem" }}>No encontramos productos{q ? ` para “${search}”` : ""}</p>
           </div>
         ) : <>
-          {/* Cliente con sesión: saludo + «Repetir» su último pedido (solo consulta si inició sesión). */}
-          {!q && <div className="mt-3 flex flex-col md:flex-row gap-3.5 empty:hidden">
-            <BienvenidaCliente restaurantId={tenant.id} products={products} color={accent} tema="oscuro" className="min-w-0 md:flex-[1.15_1_0%]" onAgregado={openCart} />
-            <TuAnioCliente restaurantId={tenant.id} local={tenant.name} logo={tenant.logoUrl} products={products} color={accent} tema="oscuro" className="min-w-0 md:flex-[1_1_0%]" onAbrir={openProduct} />
-          </div>}
-          {!q && <ParaTiCliente restaurantId={tenant.id} products={products} color={accent} tema="oscuro" className="mt-5" onAbrir={openProduct} />}
           {grouped.map((g) => (
           <div key={g.cat.id} id={`impact-cat-${g.cat.id}`} style={{ marginBottom: 18, scrollMarginTop: headerH + 60 }}>
             <h3 style={{ fontFamily: DISPLAY, fontSize: 22, color: "rgba(255,255,255,0.6)", margin: "30px 0 14px", letterSpacing: "0.6px", lineHeight: 0.9 }}>{g.cat.name}</h3>
