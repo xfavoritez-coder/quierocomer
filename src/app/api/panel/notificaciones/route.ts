@@ -10,9 +10,9 @@ const idsDe = (s: string | null) => (s || "").split(",").map((x) => x.trim()).fi
 const esEquipo = (req: NextRequest) => (req.cookies.get("panel_id")?.value || "").startsWith("tm_");
 
 async function permitidos(req: NextRequest, ids: string[]) {
-  const ok: string[] = [];
-  for (const id of ids) if (await assertOwnership(req, id).catch(() => false)) ok.push(id);
-  return ok;
+  // En paralelo (antes una sucursal tras otra: con varias, la campana y la página esperaban de más).
+  const res = await Promise.all(ids.map((id) => assertOwnership(req, id).catch(() => false)));
+  return ids.filter((_, i) => res[i]);
 }
 
 /**
