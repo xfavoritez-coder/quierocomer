@@ -851,7 +851,7 @@ export default function InicioV2() {
         // no es un valor para comparar). Debajo, dónde se dieron y a cuántos: personas, mesas o pedidos.
         { label: "Total descuentos", value: fmt(hoy.discountTotal || 0), c: "#8b5cf6",
           d: (hoy.discountsBy || []).length > 0 ? <span className="q-kx">{(hoy.discountsBy || []).slice(0, 4).map((d) => (
-            <span key={d.name} className="q-kxl"><span>{d.name} · {d.n.toLocaleString("es-CL")} {unidadDesc(d.name, d.n)}</span><b>{fmt(d.monto)}</b></span>
+            <span key={d.name} className="q-kxr"><span className="q-kxt"><span>{d.name.replace(/tienda online/i, "online")}</span><b>{fmt(d.monto)}</b></span><em>{d.n.toLocaleString("es-CL")} {unidadDesc(d.name, d.n)}</em><i><u style={{ width: `${Math.max(4, Math.round((d.monto / Math.max(1, hoy.discountTotal || 0)) * 100))}%` }} /></i></span>
           ))}</span> : <span className="q-kx">Sin descuentos en este período</span> },
       ]} />
       {/* Delivery (dueño, dic 2026, opción A): un solo bloque con la entrega promedio, los despachos y lo cobrado en
@@ -1008,6 +1008,11 @@ export function Styles() {
     .q-dl-tb span{text-align:right;font-variant-numeric:tabular-nums}.q-dl-tb .h span:first-child{text-align:left}.q-dl-tb b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     @media(max-width:600px){.q-dl-st b{font-size:17px}.q-dl-tb>div{grid-template-columns:1fr 34px 54px 72px;font-size:12.5px}}
     .q-kx{display:block;margin-top:6px;font-size:11.5px;color:var(--ink3);line-height:1.4}
+    .q-kc .q-kx:has(.q-kxr){display:grid;gap:8px;margin-top:8px}.q-kxr{display:block;min-width:0}
+    .q-kxt{display:flex;justify-content:space-between;align-items:baseline;gap:6px}.q-kxt>span{font-size:12px;font-weight:600;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+    .q-kc .q-kx .q-kxt b{font:700 12px/1.4 Inter,system-ui,sans-serif;letter-spacing:0;color:var(--ink2);flex:none;margin:0;font-variant-numeric:tabular-nums}
+    .q-kxr em{display:block;font-style:normal;font-size:11px;color:var(--mute);margin-top:1px}
+    .q-kxr i{display:block;height:4px;border-radius:9px;background:#F1EEFB;margin-top:4px;overflow:hidden}.q-kxr i u{display:block;height:100%;border-radius:9px;background:#A78BFA}
     .q-kxl{display:flex;justify-content:space-between;gap:8px}.q-kxl>span{min-width:0}.q-kx .q-kxl b{font:600 11.5px/1.5 Inter,system-ui,sans-serif;letter-spacing:0;color:var(--ink2);flex:none;margin:0}.q-kxl+.q-kxl{margin-top:2px}
     .q-i2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}.q-i2 .q-box{margin:0}
     .q-i2w{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
