@@ -937,7 +937,7 @@ export default function InicioV2() {
           cA = porHora(hoy.hourly, periodo === "hoy" ? nowH : null, lo, hi);
           cB = ant ? porHora(ant.hourly, null, lo, hi) : null;
         }
-        const eb = periodo === "hoy" ? `Hoy · ${fecha.larga}` : periodo === "ayer" ? "Ayer" : periodo === "semana" ? "Esta semana" : "Este mes";
+        const eb = periodo === "hoy" ? fecha.larga : periodo === "ayer" ? "Ayer" : periodo === "semana" ? "Esta semana" : "Este mes";
         return <KpiHero eb={eb} desc={detalle}
           curvas={{ ventas: { a: cA.s, b: cB?.s ?? null }, pedidos: { a: cA.o, b: cB?.o ?? null }, ticket: { a: cA.t, b: cB?.t ?? null } }}
           tabs={{
@@ -1200,14 +1200,15 @@ export function Styles() {
     .q-lnk a{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);text-decoration:none}
     .q-lnk a span{flex:1;min-width:0}.q-lnk b{display:block;font-size:13.5px}.q-lnk small{display:block;font-size:12px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q-lnk svg{width:16px;height:16px;color:var(--ink3);flex:none}
     .q-per{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:18px 0 -4px}
-    .q-segp{display:inline-flex;padding:3px;border-radius:11px;background:#F3F1EC;gap:2px}
-    .q .q-segp button{border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink3);padding:6px 14px;border-radius:8px;cursor:pointer;white-space:nowrap}
-    .q .q-segp button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(23,22,15,.08),0 0 0 1px var(--line)}
+    .q-segp{display:inline-flex;gap:7px}
+    .q .q-segp button{border:1px solid #E7E5E0;background:#fff;font:inherit;font-size:13.5px;font-weight:600;color:#78716C;padding:6px 14px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:border-color .15s,color .15s}
+    .q .q-segp button:hover{border-color:#D6D3D1;color:var(--ink2)}
+    .q .q-segp button.on{background:#FFF4D6;color:#A86E00;border-color:#F7DD9A}
     .q .q-segp button:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
     .q-per-n{font-size:13px;color:var(--ink3)}.q-per-n button{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--amber-ink);cursor:pointer}
     .q .q-per-r{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--amber-ink);text-decoration:none;white-space:nowrap}.q-per-r svg{width:15px;height:15px}
     .q-dim{opacity:.5;transition:opacity .15s}
-    @media(max-width:700px){.q-per{gap:8px}.q-segp{width:100%}.q .q-segp button{flex:1}}
+    @media(max-width:700px){.q-per{gap:8px}.q-segp{max-width:100%;overflow-x:auto;scrollbar-width:none;gap:6px}.q-segp::-webkit-scrollbar{display:none}.q .q-segp button{padding:6px 12px}}
     .q .q-fal{border:0;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:4px;margin-top:10px;padding:7px 12px;border-radius:999px;background:var(--amber-tint);color:#8A5A00;font-size:13px;font-weight:600;text-decoration:none}.q .q-fal svg{width:15px;height:15px;transition:transform .15s}
     .q-mo{display:none}.q-dk{display:block}.q-dk .q-box{height:100%}
     .q-wel{display:flex;align-items:center;gap:18px;margin-bottom:14px}.q-wel h1{font-size:26px;font-weight:700;margin:6px 0 2px;letter-spacing:-.02em}
