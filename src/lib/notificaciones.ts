@@ -145,10 +145,16 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
     safe((async () => {
       const ps = (await pruebasDe([restaurantId]))[restaurantId] || {};
       const NOM: Record<string, string> = { "tienda-online": "la tienda online", "punto-de-venta": "el punto de venta", inventario: "Inventario", finanzas: "Finanzas", "pedidos-whatsapp": "Pedidos Wsp", "recuperacion-de-clientes": "Campañas y recuperación", repartidores: "Repartidores" };
+      // Prueba completa (todos los módulos a la vez, dic 2026): un solo aviso en vez de uno por módulo.
+      const porFin = new Map<string, number>();
+      for (const pr of Object.values(ps)) if (pr?.estado === "activa") porFin.set(pr.fin, (porFin.get(pr.fin) || 0) + 1);
+      const juntos = new Set([...porFin.entries()].filter(([, n]) => n >= 3).map(([f]) => f));
+      const logros: string[] = [];
       for (const [m, pr] of Object.entries(ps)) {
         if (!pr || pr.estado !== "activa") continue;
         const ini = new Date(pr.inicio), fin = new Date(pr.fin);
-        const dia5 = new Date(ini.getTime() + 4 * D);
+        // Desde el día 5 de la prueba (en las pruebas largas, 2 días antes del fin).
+        const dia5 = new Date(Math.max(ini.getTime() + 4 * D, fin.getTime() - 3 * D));
         if (ahora < dia5 || ahora >= fin) continue;
         const quedan = Math.max(1, Math.ceil((fin.getTime() - ahora.getTime()) / D));
         let logro = "";
@@ -160,10 +166,20 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
           const n = await safe(prisma.recoveryEnrollment.count({ where: { restaurantId, convertedAt: { gte: ini } } }), 0);
           if (n) logro = `Ya volvieron ${uno(n, "cliente", "clientes")} con el cupón de recuperación.`;
         }
+        if (juntos.has(pr.fin)) { if (logro) logros.push(logro); continue; }
         add({ id: `prueba5-${m}-${pr.inicio.slice(0, 10)}`, nivel: "aviso", icono: "🎁", at: dia5,
           titulo: quedan === 1 ? `Mañana termina tu prueba de ${NOM[m] || m}` : `Te quedan ${quedan} días de prueba de ${NOM[m] || m}`,
           cuerpo: `${logro ? logro + " " : ""}Actívalo antes del ${fechaCorta(fin)} y sigue sin cortes.`,
           href: "/panel/suscripcion", cta: "Activar", soloDueno: true });
+      }
+      for (const f of juntos) {
+        const fin = new Date(f), dia5 = new Date(fin.getTime() - 3 * D);
+        if (ahora < dia5 || ahora >= fin) continue;
+        const quedan = Math.max(1, Math.ceil((fin.getTime() - ahora.getTime()) / D));
+        add({ id: `prueba5-todo-${f.slice(0, 10)}`, nivel: "aviso", icono: "🎁", at: dia5,
+          titulo: quedan === 1 ? "Mañana termina tu prueba gratis" : `Te quedan ${quedan} días de prueba gratis`,
+          cuerpo: `${logros.slice(0, 2).join(" ")}${logros.length ? " " : ""}Tienes todos los módulos hasta el ${fechaCorta(fin)}. Elige los que quieres seguir usando y no se corta nada.`,
+          href: "/panel/suscripcion", cta: "Elegir módulos", soloDueno: true });
       }
     })(), undefined),
 
@@ -301,7 +317,9 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
         titulo: `Tu plan vence en ${uno(dias, "día", "días")}`, cuerpo: `Se renueva el ${fechaCorta(fin)}. Paga antes para que todo siga funcionando.`,
         href: "/panel/suscripcion", cta: "Ir a Mi suscripción", soloDueno: true });
     }
-    if (r.subscriptionStatus === "TRIALING" && r.trialEndsAt && r.trialEndsAt > ahora && r.trialEndsAt.getTime() - ahora.getTime() < 2 * D) {
+    // Si la prueba va por módulos (prueba completa, dic 2026), ya avisa el bloque de arriba: no se repite.
+    const conPruebaModulos = r.subscriptionStatus === "TRIALING" && Object.values((await safe(pruebasDe([restaurantId]), {} as Awaited<ReturnType<typeof pruebasDe>>))[restaurantId] || {}).some((p) => p?.estado === "activa");
+    if (!conPruebaModulos && r.subscriptionStatus === "TRIALING" && r.trialEndsAt && r.trialEndsAt > ahora && r.trialEndsAt.getTime() - ahora.getTime() < 2 * D) {
       add({ id: `prueba-${r.trialEndsAt.toISOString().slice(0, 10)}`, nivel: "aviso", icono: "⏳", at: new Date(r.trialEndsAt.getTime() - 2 * D),
         titulo: "Tu prueba gratis termina pronto", cuerpo: `Termina el ${fechaCorta(r.trialEndsAt)}. Elige tu plan para no perder nada.`,
         href: "/panel/suscripcion", cta: "Elegir plan", soloDueno: true });

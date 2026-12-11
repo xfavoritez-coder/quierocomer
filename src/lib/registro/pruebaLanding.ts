@@ -80,17 +80,14 @@ export async function crearCartaEjemplo(restaurantId: string) {
   await prisma.posStaff.createMany({ data: [["Garzón 1", "garzon"], ["Garzón 2", "garzon"], ["Cajero 1", "cajero"]].map(([name, role]) => ({ id: crypto.randomUUID(), restaurantId, name, role, pinHash: "", active: true })) });
 }
 
-/** Primera vez que entra desde el correo: 7 días con todo activado (plan Premium, loyalty y los módulos del panel). */
+/** Primera vez que entra desde el correo: el local deja de ser demo. La prueba de 7 días con todos los módulos ya
+ *  partió al registrarse (iniciarPruebaCompleta en /api/activar/registrar); si no alcanzó a partir, parte aquí.
+ *  Antes (hasta dic 2026) se encendía todo aquí sin fecha de corte. */
 export async function activarPruebaLanding(ownerId: string) {
-  const fin = new Date(Date.now() + DIAS_PRUEBA * 864e5);
-  await prisma.restaurant.updateMany({
-    where: { ownerId, subscriptionStatus: "NONE" },
-    data: {
-      plan: "PREMIUM", subscriptionStatus: "TRIALING", trialEndsAt: fin,
-      loyaltyStatus: "TRIALING", loyaltyTrialEndsAt: fin, isDemo: false,
-      ecommerceEnabled: true, posEnabled: true, bodegaEnabled: true, waiterPanelActive: true,
-    },
-  });
+  await prisma.restaurant.updateMany({ where: { ownerId, isDemo: true }, data: { isDemo: false, waiterPanelActive: true } });
+  const { iniciarPruebaCompleta } = await import("@/lib/pruebas");
+  const rs = await prisma.restaurant.findMany({ where: { ownerId }, select: { id: true } });
+  for (const r of rs) await iniciarPruebaCompleta(r.id, { origen: "landing" }).catch((e) => console.error("[pruebaLanding]", e));
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));

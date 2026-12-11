@@ -60,6 +60,11 @@ export async function POST(req: NextRequest) {
     prisma.session.deleteMany({ where: { restaurantId } }),
   ]);
 
+  // Prueba gratis de 7 días con todos los módulos (dueño, dic 2026), con fecha de corte real (src/lib/pruebas.ts):
+  // el plan PREMIUM de arriba queda como la prueba de la Carta inteligente y vuelve a la Carta gratis al terminar.
+  try { const { iniciarPruebaCompleta } = await import("@/lib/pruebas"); await iniciarPruebaCompleta(restaurantId, { origen: "activar-free" }); }
+  catch (e) { console.error("[activar/free] prueba completa:", e); }
+
   // Fire-and-forget: emails de notificación
   const ownerEmail = restaurant.owner?.email;
   const ownerName = restaurant.owner?.name || ownerEmail?.split("@")[0] || "Hola";

@@ -9,6 +9,7 @@ import bcrypt from "bcryptjs";
 import { buildAutoLoginUrl } from "@/lib/email/autoLoginUrl";
 import { rateLimit, getClientIp } from "@/lib/rateLimit";
 import { ORIGEN_LANDING, claveAlAzar, crearCartaEjemplo, correoCredencialesHtml } from "@/lib/registro/pruebaLanding";
+import { iniciarPruebaCompleta } from "@/lib/pruebas";
 
 /**
  * POST /api/activar/registrar
@@ -195,6 +196,9 @@ export async function POST(req: NextRequest) {
       },
     });
     if (esLanding) await crearCartaEjemplo(restaurant.id).catch((e) => console.error("[registrar] carta de ejemplo:", e));
+    // Prueba gratis de 7 días con todos los módulos desde que se crea la cuenta (dueño, dic 2026), sin esperar a
+    // que confirme el correo. Los demás orígenes (Sube tu carta, /planes) la reciben al activar su local.
+    if (esLanding) await iniciarPruebaCompleta(restaurant.id, { origen: "landing" }).catch((e) => console.error("[registrar] prueba completa:", e));
 
     // Limpiar ISR cache para que la página del nuevo local esté disponible de inmediato
     revalidatePath(`/${slug}`);

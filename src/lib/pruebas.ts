@@ -35,7 +35,7 @@ export const NOMBRE_PROMO = "Prueba gratis · primer mes";
 
 export type Prueba = { inicio: string; fin: string; estado: "activa" | "terminada" | "contratada" };
 export type Pruebas = Partial<Record<ModuloPrueba, Prueba>>;
-type Guardado = Pruebas & { _promo?: { desde: string } };
+type Guardado = Pruebas & { _promo?: { desde: string }; _completa?: { inicio: string; fin: string; origen: string } };
 
 const CLAVE = (rid: string) => `prueba:${rid}`;
 const MARCA: Partial<Record<ModuloPrueba, "ecommerceEnabled" | "posEnabled" | "bodegaEnabled" | "centroPedidosEnabled">> = {
@@ -97,7 +97,7 @@ export async function pruebasDe(ids: string[]): Promise<Record<string, Pruebas>>
   if (!ids.length) return {};
   const rows = await prisma.platformSetting.findMany({ where: { key: { in: ids.map(CLAVE) } } }).catch(() => []);
   const out: Record<string, Pruebas> = {};
-  for (const r of rows) { const { _promo, ...p } = leer(r.value); void _promo; out[r.key.slice(7)] = p; }
+  for (const r of rows) { const { _promo, _completa, ...p } = leer(r.value); void _promo; void _completa; out[r.key.slice(7)] = p; }
   return out;
 }
 
@@ -136,6 +136,46 @@ export async function iniciarPrueba(rid: string, m: ModuloPrueba, autor?: string
   await encender(rid, m, true);
   await prisma.panelActivity.create({ data: { restaurantId: rid, action: "prueba_iniciada", details: { modulo: m, fin: prueba.fin, autor: autor || null } } }).catch(() => {});
   return { ok: true, prueba };
+}
+
+// ── Prueba completa (dueño, dic 2026) ──────────────────────────────────────────────────────────────────────────
+// Todo local que se registra (landing, Sube tu carta, /planes…) parte con 7 días de TODOS los módulos de arriba más
+// Loyalty, con el mismo corte de las pruebas por módulo (5:00 am de Chile, sin borrar datos). Se marca en «_completa».
+// - Un módulo ya contratado (cualquier pago) no se toca.
+// - Si el módulo ya estaba encendido sin pagarlo (p. ej. el plan PREMIUM que ponían /activar/trial y /activar/free),
+//   igual se registra como prueba para que venza.
+// - subscriptionStatus TRIALING + trialEndsAt quedan para el ciclo de vida del admin y los avisos; al terminar todas
+//   las pruebas, si no pagó, vuelve a NONE (ver cerrarPruebasVencidas).
+/** Inicia la prueba completa de un local (no hace nada si ya la tuvo). `inicio` sirve para respetar lo contratado
+ *  desde esa fecha al cerrar (en locales antiguos es su fecha de creación). */
+export async function iniciarPruebaCompleta(rid: string, opc: { origen: string; inicio?: Date; fin?: Date; autor?: string | null } = { origen: "registro" }): Promise<{ ok: boolean; modulos: ModuloPrueba[]; fin: string | null }> {
+  const s = await prisma.platformSetting.findUnique({ where: { key: CLAVE(rid) } }).catch(() => null);
+  const g = leer(s?.value);
+  if (g._completa) return { ok: false, modulos: [], fin: null };
+  const r = await prisma.restaurant.findUnique({ where: { id: rid }, select: { billingExempt: true, isInternal: true } });
+  if (!r || r.billingExempt || r.isInternal) return { ok: false, modulos: [], fin: null };
+  const ahora = new Date();
+  const inicio = opc.inicio || ahora;
+  const fin = opc.fin || finDePrueba(ahora);
+  const modulos: ModuloPrueba[] = [], aEncender: ModuloPrueba[] = [];
+  for (const m of MODULOS_PRUEBA) {
+    const prev = g[m];
+    // Prueba de este módulo en curso: se alarga hasta el fin de la completa. Usada o contratada: no se repite.
+    if (prev) { if (prev.estado === "activa" && new Date(prev.fin) < fin) { prev.fin = fin.toISOString(); modulos.push(m); } continue; }
+    if (await contratoDesde(rid, m, new Date(0))) continue;
+    if (m === CARTA && (await cartaRiesgosa(rid))) continue;
+    if (!(await yaLoTiene(rid, m))) aEncender.push(m);
+    g[m] = { inicio: inicio.toISOString(), fin: fin.toISOString(), estado: "activa" };
+    modulos.push(m);
+  }
+  g._completa = { inicio: inicio.toISOString(), fin: fin.toISOString(), origen: opc.origen };
+  await guardar(rid, g);
+  for (const m of aEncender) await encender(rid, m, true).catch((e) => console.error("[pruebas] encender", m, e));
+  // Estado general (admin y avisos) y Loyalty: solo si no está pagando.
+  await prisma.restaurant.updateMany({ where: { id: rid, subscriptionStatus: { in: ["NONE", "TRIALING"] } }, data: { subscriptionStatus: "TRIALING", trialEndsAt: fin } });
+  await prisma.restaurant.updateMany({ where: { id: rid, loyaltyStatus: { in: ["NONE", "TRIALING"] } }, data: { loyaltyStatus: "TRIALING", loyaltyTrialEndsAt: fin } });
+  await prisma.panelActivity.create({ data: { restaurantId: rid, action: "prueba_completa_iniciada", details: { origen: opc.origen, modulos, fin: fin.toISOString(), autor: opc.autor || null } } }).catch(() => {});
+  return { ok: true, modulos, fin: fin.toISOString() };
 }
 
 /** Carta: el cron diario baja a FREE (y deja subscriptionStatus en NONE) a los locales con plan pagado, ACTIVE, sin
@@ -208,6 +248,10 @@ export async function cerrarPruebasVencidas(): Promise<{ cerradas: number; contr
         if (actual?.nombre === NOMBRE_PROMO) await guardarPromo(rid, null, "prueba-gratis");
         delete g._promo; promos++; cambio = true;
       }
+    }
+    // Prueba completa terminada (ningún módulo sigue en prueba): si no pagó, deja de figurar «en prueba».
+    if (g._completa && !MODULOS_PRUEBA.some((m) => g[m]?.estado === "activa") && new Date(g._completa.fin).getTime() <= ahora) {
+      await prisma.restaurant.updateMany({ where: { id: rid, subscriptionStatus: "TRIALING", trialEndsAt: { lte: new Date(ahora + 6e4) } }, data: { subscriptionStatus: "NONE" } }).catch(() => {});
     }
     if (cambio) await guardar(rid, g);
   }

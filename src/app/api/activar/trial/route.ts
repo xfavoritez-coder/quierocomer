@@ -82,6 +82,10 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // Prueba gratis de 7 días con todos los módulos (dueño, dic 2026), con fecha de corte real (src/lib/pruebas.ts).
+  try { const { iniciarPruebaCompleta } = await import("@/lib/pruebas"); await iniciarPruebaCompleta(restaurantId, { origen: "activar-trial" }); }
+  catch (e) { console.error("[activar/trial] prueba completa:", e); }
+
   // On activation, backfill translations + Unsplash photos (fire-and-forget)
   if (restaurant.needsTranslation) {
     import("@/lib/ai/translateContent").then(({ translateAllForRestaurant }) => {
