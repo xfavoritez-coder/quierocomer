@@ -115,6 +115,55 @@ function telIntl(t: string) {
   return d.length === 9 && d.startsWith("9") ? "56" + d : d;
 }
 
+// ── Mismo cliente, varios intentos (dueño, dic 2026) ──
+// Una persona puede entrar por la landing y por «Sube tu carta» (o dos veces) con correos distintos: cada vez se
+// crea un lead. Aquí se juntan los que comparten WhatsApp (últimos 9 dígitos) o correo, en una sola tarjeta con
+// toda su historia. Solo es la vista: no se borra ni se mezcla nada en la base.
+const claveTel = (t: string | null) => { const d = (t || "").replace(/\D/g, ""); return d.length >= 8 ? d.slice(-9) : null; };
+const claveMail = (e: string | null) => { const m = (e || "").trim().toLowerCase(); return m.includes("@") ? m : null; };
+function agrupar(leads: Lead[]): Lead[][] {
+  const padre = leads.map((_, i) => i);
+  const raiz = (i: number): number => (padre[i] === i ? i : (padre[i] = raiz(padre[i])));
+  const visto = new Map<string, number>();
+  leads.forEach((l, i) => {
+    for (const k of [claveTel(l.whatsapp) && `t:${claveTel(l.whatsapp)}`, claveMail(l.email) && `m:${claveMail(l.email)}`]) {
+      if (!k) continue;
+      const j = visto.get(k);
+      if (j === undefined) visto.set(k, i); else padre[raiz(i)] = raiz(j);
+    }
+  });
+  const grupos = new Map<number, Lead[]>();
+  leads.forEach((l, i) => { const r = raiz(i); grupos.set(r, [...(grupos.get(r) || []), l]); });
+  const t = (x: string | null) => (x ? new Date(x).getTime() : 0);
+  // Arriba el intento más avanzado (activado, luego el que entró al panel) y, a igualdad, el más nuevo.
+  const peso = (l: Lead) => (l.activatedAt || l.activated ? 2 : 0) + (l.ownerLastLoginAt ? 1 : 0);
+  return [...grupos.values()]
+    .map((g) => [...g].sort((a, b) => peso(b) - peso(a) || t(b.createdAt) - t(a.createdAt)))
+    .sort((a, b) => Math.max(...b.map((l) => t(l.createdAt))) - Math.max(...a.map((l) => t(l.createdAt))));
+}
+const origenLead = (l: Lead) => (isLandingLead(l) || (!l.step2At && !l.previewAt && !!l.convertedToOwnerId) ? "Landing" : `Sube tu carta (${l.cartaType === "LINK" ? "link" : l.cartaType === "DOCUMENT" ? "documento" : "foto"})`);
+/** Todo lo que hizo la persona en sus distintos intentos, en orden de tiempo. */
+function historia(g: Lead[]) {
+  const ev: { t: string; txt: string; l: Lead }[] = [];
+  for (const l of g) {
+    const add = (t: string | null, txt: string) => { if (t) ev.push({ t, txt, l }); };
+    add(l.createdAt, `Entró por ${origenLead(l)}`);
+    add(l.step2At, "Llegó al paso 2");
+    add(l.completedAt, "Completó el registro");
+    add(l.deliveredAt, "Se le envió el correo");
+    add(l.emailOpenedAt, "Abrió el correo");
+    add(l.emailClickedAt, "Hizo clic en el correo");
+    add(l.whatsappSentAt, "Se le escribió por WhatsApp");
+    add(l.whatsappClickedAt, "Hizo clic en el WhatsApp");
+    add(l.onboardingDoneAt, "Terminó el onboarding");
+    add(l.panelVisitedAt, "Visitó el panel");
+    add(l.activarVisitedAt, "Vio la página de activar");
+    add(l.activatedAt, "Activó su cuenta");
+    add(l.emailBouncedAt, "El correo rebotó");
+  }
+  return ev.sort((a, b) => new Date(a.t).getTime() - new Date(b.t).getTime());
+}
+
 export default function FunnelPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [visits, setVisits] = useState<Visit[]>([]);
@@ -185,6 +234,8 @@ export default function FunnelPage() {
     });
   }, [leads, filter]);
 
+  // Una tarjeta por persona: entra si cualquiera de sus intentos calza con el filtro.
+  const grupos = useMemo(() => { const ids = new Set(filteredLeads.map((l) => l.id)); return agrupar(leads).filter((g) => g.some((l) => ids.has(l.id))); }, [leads, filteredLeads]);
   const landingCount = leads.filter(isLandingLead).length;
   const subircartaCount = leads.filter((l) => !isLandingLead(l)).length;
   const activadosCount = leads.filter((l) => l.activated).length;
@@ -279,11 +330,11 @@ export default function FunnelPage() {
       {/* Leads */}
       {!showVisits && (
         <div>
-          {filteredLeads.length === 0 && (
+          {grupos.length === 0 && (
             <div style={{ padding: 32, textAlign: "center", color: "var(--adm-text3)" }}>Sin leads en este filtro.</div>
           )}
-          {filteredLeads.map((lead) => (
-            <LeadCard key={lead.id} lead={lead} onDelete={fetchData} onReprocess={fetchData} />
+          {grupos.map((g) => (
+            <LeadCard key={g[0].id} lead={g[0]} otros={g.slice(1)} onDelete={fetchData} onReprocess={fetchData} />
           ))}
         </div>
       )}
@@ -292,8 +343,9 @@ export default function FunnelPage() {
 }
 
 /* ─── Lead Card ─── */
-function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () => void; onReprocess: () => void }) {
+function LeadCard({ lead, otros = [], anidado = false, onDelete, onReprocess }: { lead: Lead; otros?: Lead[]; anidado?: boolean; onDelete: () => void; onReprocess: () => void }) {
   const [expanded, setExpanded] = useState(false);
+  const [verOtros, setVerOtros] = useState(false);
   const isLanding = isLandingLead(lead);
   const isOrphan = !lead.email && (lead.cartaUrl || lead.cartaFileUrl) && new Date(lead.createdAt) < new Date(Date.now() - 10 * 60 * 1000);
 
@@ -366,6 +418,9 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               {isOrphan && <span style={{ color: "#f87171" }}>⚠</span>}
               <span style={{ fontSize: 15, fontWeight: 700, color: "var(--adm-text)" }}>{lead.localName || "Sin nombre"}</span>
+              {otros.length > 0 && (
+                <span title="Misma persona (mismo WhatsApp o correo) entró más de una vez" style={{ fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 10, background: "#FFF4D6", color: "#A86E00", border: "1px solid #F7DD9A" }}>{otros.length + 1} INTENTOS</span>
+              )}
               {isLanding && (
                 <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 10, background: "rgba(244,166,35,0.15)", color: "#F4A623" }}>LANDING</span>
               )}
@@ -453,6 +508,25 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
           })}
         </div>
 
+        {/* Mismo cliente, otros intentos: historia completa y cada intento con su tarjeta (nada se pierde). */}
+        {otros.length > 0 && (
+          <div style={{ margin: "0 0 12px", padding: "10px 12px", borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "var(--adm-hover,#f7f6f3)" }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 6 }}>Todo lo que hizo · {otros.length + 1} intentos</div>
+            <div style={{ display: "grid", gap: 3 }}>
+              {historia([lead, ...otros]).map((e, i) => (
+                <div key={i} style={{ display: "flex", gap: 8, fontSize: 12, color: "var(--adm-text2)", alignItems: "baseline", flexWrap: "wrap" }}>
+                  <span style={{ color: "var(--adm-text3)", minWidth: 74, fontVariantNumeric: "tabular-nums" }}>{fmtDate(e.t)}</span>
+                  <span style={{ flex: 1, minWidth: 0 }}>{e.txt}{e.l.email && <span style={{ color: "var(--adm-text3)" }}> · {e.l.email}</span>}</span>
+                </div>
+              ))}
+            </div>
+            <button type="button" onClick={() => setVerOtros(!verOtros)} style={{ marginTop: 8, border: 0, background: "none", padding: 0, cursor: "pointer", fontSize: 12, fontWeight: 600, color: "#A86E00" }}>
+              {verOtros ? "Ocultar los otros intentos ▴" : `Ver ${otros.length === 1 ? "el otro intento" : `los otros ${otros.length} intentos`} ▾`}
+            </button>
+            {verOtros && <div style={{ marginTop: 8 }}>{otros.map((o) => <LeadCard key={o.id} lead={o} anidado onDelete={onDelete} onReprocess={onReprocess} />)}</div>}
+          </div>
+        )}
+
         {/* Actions row */}
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           {domain && <a href={lead.cartaUrl!} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, color: "#F4A623", fontWeight: 600 }}>{domain} ↗</a>}
@@ -484,10 +558,11 @@ function LeadCard({ lead, onDelete, onReprocess }: { lead: Lead; onDelete: () =>
           }}>
             {expanded ? "Ocultar ▲" : "Detalle ▼"}
           </button>
-          {lead.activated
+          {/* Los intentos agrupados dentro de otra tarjeta son historia del cliente: sin botón de borrar, para no perderla. */}
+          {!anidado && (lead.activated
             ? <NukeButton leadId={lead.id} onDone={onDelete} />
             : <DeleteButton leadId={lead.id} onDone={onDelete} />
-          }
+          )}
         </div>
       </div>
 
