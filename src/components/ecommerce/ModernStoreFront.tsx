@@ -869,7 +869,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
         <div className="max-w-5xl mx-auto px-4 pt-3 pb-2.5">
           <button
             onClick={openDelivery}
-            className="w-full flex items-center gap-3 bg-white rounded-full px-5 py-3.5 shadow-sm hover:shadow transition group cursor-pointer"
+            className="w-full flex items-center gap-3 bg-white rounded-full px-5 py-3 shadow-sm hover:shadow transition group cursor-pointer"
           >
             {!deliverySelected ? (
               <>
@@ -891,7 +891,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
                   <ChevronDown className="w-4 h-4 text-gray-400 shrink-0 inline" />
                 </span>
                 {tenant.openStatus.open && estimatedTime && <span className="shrink-0 flex items-center gap-1 text-[15.5px] font-medium text-gray-400 mr-1"><Clock className="w-4 h-4" />{estimatedTime} min</span>}
-                {!tenant.openStatus.open && tenant.weeklyHours && <span onClick={(e) => { e.stopPropagation(); setHoursModalOpen(true); }} className="shrink-0 text-[12px] font-medium text-gray-400 underline underline-offset-2 hover:text-gray-600 transition mr-2">Ver horarios</span>}
+                {!tenant.openStatus.open && tenant.weeklyHours && <span onClick={(e) => { e.stopPropagation(); setHoursModalOpen(true); }} className="shrink-0 text-[14.5px] font-semibold text-gray-500 underline underline-offset-2 hover:text-gray-700 transition mr-1">Ver horarios</span>}
               </>
             )}
           </button>
