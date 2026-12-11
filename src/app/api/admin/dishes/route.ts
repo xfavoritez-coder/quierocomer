@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { restaurantId, categoryId, name, description, price, discountPrice, photos, tags, isHero, ingredients, allergens, dishDiet } = body;
+    const { restaurantId, categoryId, name, description, detailedDescription, price, discountPrice, photos, tags, isHero, ingredients, allergens, dishDiet } = body;
 
     if (!restaurantId || !categoryId || !name || price == null) {
       return NextResponse.json({ error: "restaurantId, categoryId, name y price requeridos" }, { status: 400 });
@@ -80,6 +80,7 @@ export async function POST(req: NextRequest) {
         categoryId,
         name,
         description: description || null,
+        detailedDescription: detailedDescription || null,
         price: Number(price),
         discountPrice: discountPrice ? Number(discountPrice) : null,
         baseDiscountPrice: discountPrice ? Number(discountPrice) : null, // oferta base (la respeta el cron de promos)

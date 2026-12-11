@@ -19,7 +19,7 @@ type Estado = "disponible" | "agotado" | "oculto";
 type Prod = { id: string; name: string; foto: string | null; price: number; discountPrice: number | null; categoryId: string; codigo: string | null; updatedAt: string; position: number; tags: string[]; isSpicy: boolean; isGlutenFree: boolean; dishDiet: string; nuevo: boolean; estado: Estado; canales: Record<Canal, boolean>; soloApp?: boolean; canalesSinSoloApp?: Record<Canal, boolean>; precios: { uber: number | null; pedidosya: number | null; app?: number | null } };
 type Cat = { id: string; name: string; activa: boolean };
 type Data = { canalesActivos: Canal[]; categorias: Cat[]; productos: Prod[] };
-type Det = { id: string; name: string; description: string | null; categoryId: string; price: number; discountPrice: number | null; uberEatsPrice: number | null; appPrice?: number | null; photos: string[]; isPhotoReferential: boolean; tags: string[]; newBadge: boolean; isSpicy: boolean; isGlutenFree: boolean; isLactoseFree: boolean; dishDiet: string; ingredients: string | null; toteatProductId: string | null; modifierTemplates: { id: string; name: string; groups: { id: string }[] }[]; sugeridos: { id: string; name: string }[]; translations: { lang: string; isManual: boolean }[]; alergenos: Record<string, string[]> };
+type Det = { id: string; name: string; description: string | null; detailedDescription?: string | null; categoryId: string; price: number; discountPrice: number | null; uberEatsPrice: number | null; appPrice?: number | null; photos: string[]; isPhotoReferential: boolean; tags: string[]; newBadge: boolean; isSpicy: boolean; isGlutenFree: boolean; isLactoseFree: boolean; dishDiet: string; ingredients: string | null; toteatProductId: string | null; modifierTemplates: { id: string; name: string; groups: { id: string }[] }[]; sugeridos: { id: string; name: string }[]; translations: { lang: string; isManual: boolean }[]; alergenos: Record<string, string[]> };
 
 const CL: Record<Canal, string> = { menu: "Menú digital", tienda: "Tienda", app: "App", whatsapp: "WhatsApp", pos: "POS", uber: "Uber", pedidosya: "PedidosYa" };
 // App = la app móvil de tu tienda (solo si el local tiene el módulo App). Regla de visibilidad en lib/carta/canales (visibleEnApp).
@@ -370,7 +370,7 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
   const lista = data.productos.find((p) => p.id === id);
   const [det, setDet] = useState<Det | null>(null);
   const [intento, setIntento] = useState(0);
-  const [f, setF] = useState({ name: "", description: "", categoryId: data.categorias[0]?.id || "", price: "", discountPrice: "", uberEatsPrice: "", appPrice: "", photos: [] as string[], isPhotoReferential: false, rec: false, nuevo: false, dishDiet: "OMNIVORE", isSpicy: false, isGlutenFree: false, isLactoseFree: false, ingredients: "" });
+  const [f, setF] = useState({ name: "", description: "", detalle: "", categoryId: data.categorias[0]?.id || "", price: "", discountPrice: "", uberEatsPrice: "", appPrice: "", photos: [] as string[], isPhotoReferential: false, rec: false, nuevo: false, dishDiet: "OMNIVORE", isSpicy: false, isGlutenFree: false, isLactoseFree: false, ingredients: "" });
   const TODOS: Record<Canal, boolean> = { menu: true, tienda: true, app: true, whatsapp: true, pos: true, uber: true, pedidosya: true };
   const [vis, setVis] = useState<Record<Canal, boolean>>(TODOS);
   // «Solo en la app» (Dish.appOnly): no sale en ningún otro canal. Al quitarlo vuelve a salir donde salía (canalesSinSoloApp).
@@ -392,7 +392,7 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
     pedirDetalle(id, intento > 0).then((d) => {
       if (!d.producto) { setError(d.error || "No encontramos este producto"); return; }
       const p: Det = d.producto; setDet(p);
-      setF({ name: p.name, description: p.description || "", categoryId: p.categoryId, price: String(p.price ?? ""), discountPrice: p.discountPrice ? String(p.discountPrice) : "", uberEatsPrice: p.uberEatsPrice ? String(p.uberEatsPrice) : "", appPrice: p.appPrice ? String(p.appPrice) : "", photos: p.photos || [], isPhotoReferential: p.isPhotoReferential, rec: p.tags.includes("RECOMMENDED"), nuevo: p.newBadge, dishDiet: p.dishDiet, isSpicy: p.isSpicy, isGlutenFree: p.isGlutenFree, isLactoseFree: p.isLactoseFree, ingredients: p.ingredients || "" });
+      setF({ name: p.name, description: p.description || "", detalle: p.detailedDescription || "", categoryId: p.categoryId, price: String(p.price ?? ""), discountPrice: p.discountPrice ? String(p.discountPrice) : "", uberEatsPrice: p.uberEatsPrice ? String(p.uberEatsPrice) : "", appPrice: p.appPrice ? String(p.appPrice) : "", photos: p.photos || [], isPhotoReferential: p.isPhotoReferential, rec: p.tags.includes("RECOMMENDED"), nuevo: p.newBadge, dishDiet: p.dishDiet, isSpicy: p.isSpicy, isGlutenFree: p.isGlutenFree, isLactoseFree: p.isLactoseFree, ingredients: p.ingredients || "" });
     }).catch(() => setError("No pudimos cargar el producto. Revisa tu conexión."));
     if (lista) { setVis(lista.canales); setSoloApp(!!lista.soloApp); setEst(lista.estado); }
   }, [id, nuevo, intento]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -415,7 +415,7 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
     setSaving(true);
     const tags = (det?.tags || []).filter((t) => t !== "RECOMMENDED");
     if (f.rec) tags.push("RECOMMENDED");
-    const body = { name: f.name.trim(), description: f.description.trim() || null, categoryId: f.categoryId, price, discountPrice: num(f.discountPrice), uberEatsPrice: num(f.uberEatsPrice), ...(tieneApp ? { appPrice: num(f.appPrice) === precioTienda ? null : num(f.appPrice) } : {}), photos: f.photos, isPhotoReferential: f.isPhotoReferential, tags, newBadge: f.nuevo, dishDiet: f.dishDiet, isSpicy: f.isSpicy, isGlutenFree: f.isGlutenFree, isLactoseFree: f.isLactoseFree, ingredients: f.ingredients.trim() || null };
+    const body = { name: f.name.trim(), description: f.description.trim() || null, detailedDescription: f.detalle.trim() || null, categoryId: f.categoryId, price, discountPrice: num(f.discountPrice), uberEatsPrice: num(f.uberEatsPrice), ...(tieneApp ? { appPrice: num(f.appPrice) === precioTienda ? null : num(f.appPrice) } : {}), photos: f.photos, isPhotoReferential: f.isPhotoReferential, tags, newBadge: f.nuevo, dishDiet: f.dishDiet, isSpicy: f.isSpicy, isGlutenFree: f.isGlutenFree, isLactoseFree: f.isLactoseFree, ingredients: f.ingredients.trim() || null };
     let dishId = id;
     const r = nuevo
       ? await fetch("/api/admin/dishes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, ...body }) })
@@ -519,6 +519,7 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
         <div className="q-sec">
           <Field label="Nombre"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ej: Bowl Raíz" /></Field>
           <Field label="Descripción" opt><textarea rows={3} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Lo que lleva, cómo se sirve" /></Field>
+          <Field label="Incluye" opt hint="Se muestra en la tienda como lista «Incluye». Déjalo vacío si no aplica."><textarea rows={3} value={f.detalle} onChange={(e) => setF({ ...f, detalle: e.target.value })} placeholder={"Una línea por ítem. Ej:\nBebida 250ml\nPapas fritas"} /></Field>
           <div className="q-g2">
             <Field label="Categoría"><select value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })}>{data.categorias.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
             <Field label="Código" opt><input value={det?.toteatProductId || ""} readOnly placeholder="—" title="Se cambia en «Códigos en otros sistemas»" /></Field>
