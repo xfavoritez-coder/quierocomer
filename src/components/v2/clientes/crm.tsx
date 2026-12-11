@@ -173,6 +173,12 @@ const CSS = `
 .cr-link{display:inline-flex;align-items:center;gap:4px;margin-top:10px;font-size:13px;font-weight:600;color:#B45309;text-decoration:none}
 .cr-link:hover{text-decoration:underline}
 .cr .cr-hd{margin-bottom:14px}
+.cr .cr-tnd{display:flex;align-items:flex-start;gap:7px;margin:8px 0 0;font-size:12.5px;line-height:1.45;color:#78716C}
+.cr .cr-tnd svg{width:14px;height:14px;flex-shrink:0;margin-top:2px;color:#A8A29E}
+.cr .cr-tnd.is-sin{margin-top:10px;padding:9px 12px;border-radius:10px;background:#FFF4D6;border:1px solid #F7DD9A;color:#7A5200;font-size:13px;max-width:760px}
+.cr .cr-tnd.is-sin svg{color:#A86E00}
+.cr .cr-tnd.is-sin b{color:#5C3F00}
+.cr .cr-tnd.is-sin button{background:none;border:0;padding:0;font:inherit;font-weight:700;color:#A86E00;text-decoration:underline;text-underline-offset:2px;cursor:pointer;white-space:nowrap}
 .cr .cr-hd h1{font-size:26px;margin:0 0 4px}
 .cr .cr-hd p{color:var(--ink2);margin:0;max-width:720px;line-height:1.5}
 .cr-stat .cr-sw{flex:none;margin-left:4px}

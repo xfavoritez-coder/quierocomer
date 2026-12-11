@@ -10,7 +10,7 @@ import { useVistaSucursal, tituloDeVista } from "@/components/v2/vistaSucursal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, ChevronRight, CircleHelp, Plus, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, CircleHelp, Plus, Search, Store } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Panel, Toast, V2Styles, fmt, slugify, Girando } from "@/components/v2/ui";
 import { diasPrueba, type Local } from "@/components/v2/modulos/catalogo";
@@ -228,6 +228,7 @@ export default function RecuperacionV2() {
       <div className="cr-hd">
         <div className="cr-ttl"><h1>Recuperación</h1><button className="cr-como" onClick={() => setSp({ como: "1", cliente: null, configurar: null })}><CircleHelp />¿Cómo funciona?</button></div>
         <p>Encuesta y cupón automáticos para los que dejaron de venir.{ids ? <> · <b>{tituloDeVista(vista)}</b> ({ids.length})</> : null}</p>
+        <AvisoTienda ids={ids || (rid ? [rid] : [])} />
       </div>
       {err && <div className="cr-err">{err} <button className="cr-lnk" onClick={load}>Reintentar</button></div>}
       {!datos ? (!err && <Girando texto="Cargando recuperación…" />) : (<>
@@ -301,6 +302,32 @@ export default function RecuperacionV2() {
           </div>
         </div>, document.body)}
       <Toast text={toast} />
+    </div>
+  );
+}
+
+// La recuperación funciona a través de la tienda online: el correo lleva al cliente a la tienda y el cupón se usa al
+// pedir ahí. Si la sucursal (o alguna de la vista) no tiene la tienda activa, se avisa con un link para activarla;
+// si la tiene, solo una línea sutil que lo explica.
+function AvisoTienda({ ids }: { ids: string[] }) {
+  const session = useSessionContext();
+  const router = useRouter();
+  if (!session || !ids.length) return null;
+  const locs = ids.map((id) => session.restaurants.find((r) => r.id === id)).filter(Boolean) as { id: string; name: string; branchName?: string | null; ecommerceEnabled?: boolean }[];
+  if (!locs.length) return null;
+  const sin = locs.filter((r) => !r.ecommerceEnabled);
+  if (!sin.length) return <p className="cr-tnd"><Store />Funciona con tu tienda online: el correo invita al cliente a tu tienda y el cupón se usa al pedir ahí.</p>;
+  const nom = (r: { name: string; branchName?: string | null }) => r.branchName || r.name;
+  return (
+    <div className="cr-tnd is-sin">
+      <Store />
+      <span>
+        <b>La recuperación funciona a través de la tienda online.</b> El correo lleva al cliente a tu tienda y el cupón se usa al pedir ahí.{" "}
+        {locs.length === 1 ? "Esta sucursal aún no tiene la tienda activa, así que el cliente no tendría dónde usarlo."
+          : sin.length === locs.length ? "Ninguna sucursal de esta vista tiene la tienda activa."
+          : `Sin tienda online: ${sin.map(nom).join(", ")}.`}{" "}
+        <button type="button" onClick={() => router.push("/panel/mas-modulos/tienda-online")}>Activar tienda online</button>
+      </span>
     </div>
   );
 }
