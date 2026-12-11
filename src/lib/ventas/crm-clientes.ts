@@ -11,12 +11,23 @@ import { unstable_cache } from "next/cache";
 export const CRM_CON_CONTACTO: Prisma.LeadWhereInput = {
   AND: [
     { OR: [{ captureSource: null }, { captureSource: { not: "example" } }] },
-    // Los importados en masa desde Google Places (scripts/importar-*.ts) no son contactos reales (dueño, dic 2026).
-    { NOT: { ownerName: "Google Places Import" } },
+    // Importados en masa (Google Places, proveedores, Gourmedia: correo genérico import@…) que NUNCA se trabajaron: sin
+    // WhatsApp, sin notas (ahí quedan los correos y teléfonos que se consiguieron llamando), sin seguimiento, sin
+    // vendedor y en «Nuevo». Los que tienen algún dato de contacto o se trabajaron se siguen viendo (dueño, dic 2026).
+    {
+      NOT: {
+        AND: [
+          { OR: [{ ownerName: "Google Places Import" }, { email: { equals: "import@quierocomer.com", mode: "insensitive" } }] },
+          { OR: [{ whatsapp: null }, { whatsapp: "" }] },
+          { crmNotes: { isEmpty: true } },
+          { crmStatus: { in: ["nuevo", "registrado"] } },
+          { sellerId: null },
+          { crmFollowUpAt: null },
+        ],
+      },
+    },
     // Borrados desde la ficha («Borrar cliente»): quedan guardados, pero no se muestran.
     { crmStatus: { notIn: ["eliminado", "cliente_qc"] } }, // y los marcados a mano como «Cliente QuieroComer»
-    // Y los de las demás importaciones (proveedores, Gourmedia, etc.), que se crean con este correo genérico.
-    { NOT: { email: { equals: "import@quierocomer.com", mode: "insensitive" } } },
     {
       OR: [
         { AND: [{ email: { not: "" } }, { NOT: { email: { endsWith: ".invalid", mode: "insensitive" } } }] },
@@ -103,7 +114,7 @@ export async function clientesQC(leads: LeadMin[]): Promise<Map<string, ClienteQ
 /** Ids de los leads que el CRM no muestra (dueño, dic 2026): los que ya son clientes de QuieroComer (algún local con
  *  plan pagado). Los «En prueba» y los que solo tienen cuenta sí se muestran. Se detectan con
  *  clientesQC (mismas cuatro formas de encontrar la cuenta). No se borra nada. */
-export const leadsOcultosPorCuenta = unstable_cache(calcularOcultos, ["crm-ocultos-por-cuenta"], { revalidate: 120 }); // 2 min: no frena cada carga del CRM
+export const leadsOcultosPorCuenta = unstable_cache(calcularOcultos, ["crm-ocultos-solo-clientes-v2"], { revalidate: 120 }); // 2 min: no frena cada carga del CRM
 
 async function calcularOcultos(): Promise<string[]> {
   const leads = await prisma.lead.findMany({
