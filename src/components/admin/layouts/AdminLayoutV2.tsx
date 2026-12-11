@@ -939,8 +939,8 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
             {multi && (activos || conMarcar) && <p className="v2-pnote">{conMarcar ? "Marca el cuadro de cada sucursal para ver varias juntas. " : ""}{activos ? "El número son las notificaciones sin leer." : ""}</p>}
             {conMarcar && marcadas.length > 0 && (
               <div className="v2-mkbar">
-                <button type="button" className="v2-mkx" onClick={() => setMarcadas([])}>Limpiar</button>
-                <button type="button" className="v2-mkgo" onClick={verMarcadas}>{marcadas.length === 1 ? "Ver solo esa sucursal" : `Ver ${marcadas.length} sucursales`}</button>
+                <span className="v2-mkn"><b>{marcadas.length}</b> {marcadas.length === 1 ? "marcada" : "marcadas"}<button type="button" className="v2-mkx" onClick={() => setMarcadas([])}>Quitar</button></span>
+                <button type="button" className="v2-mkgo" onClick={verMarcadas}>{marcadas.length === 1 ? "Abrir" : "Ver juntas"}<span aria-hidden>→</span></button>
               </div>
             )}
           </div>
@@ -1107,9 +1107,10 @@ const CSS = `
 .v2-mk{position:absolute;left:0;top:0;bottom:0;width:34px;display:grid;place-items:center;cursor:pointer}
 .v2-mk i{width:17px;height:17px;border-radius:5px;border:1.5px solid #D6D3D1;background:#fff;display:grid;place-items:center;transition:background .12s,border-color .12s}
 .v2-mk:hover i{border-color:#A8A29E}.v2-mk.si i{background:#FEAC01;border-color:#FEAC01}.v2-mk i svg{width:12px;height:12px;color:#fff;stroke-width:3}
-.v2-mkbar{position:sticky;bottom:-6px;margin:6px -6px -6px;padding:8px;background:#fff;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;border-radius:0 0 14px 14px}
-.v2-mkx{padding:9px 12px;border-radius:9px;font-size:13px;font-weight:600;color:var(--ink3);white-space:nowrap}.v2-mkx:hover{background:#F5F5F4}
-.v2-mkgo{flex:1;padding:9px 14px;border-radius:9px;background:#FEAC01;color:#fff!important;font-size:13.5px;font-weight:700;white-space:nowrap}.v2-mkgo:hover{background:#F0A000}
+.v2-mkbar{position:sticky;bottom:-6px;margin:6px -6px -6px;padding:8px 8px 8px 12px;background:#fff;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;justify-content:space-between;border-radius:0 0 14px 14px}
+.v2-mkn{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink3);white-space:nowrap}.v2-mkn b{color:var(--ink);font-weight:700}
+.v2 .v2-mkx{padding:4px 6px;border-radius:7px;font-size:12.5px;font-weight:600;color:#A86E00;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}.v2 .v2-mkx:hover{background:#FFF4D6}
+.v2 .v2-mkgo{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;background:#FEAC01;color:#fff;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px -2px rgba(254,172,1,.55);transition:background .15s}.v2 .v2-mkgo:hover{background:#F0A000}
 .v2-pico{width:28px;height:28px;border-radius:8px;background:#F3F1ED;display:grid;place-items:center;color:var(--ink3);flex:none!important}.v2-pico svg{width:15px;height:15px}
 .v2-psrch{display:flex;align-items:center;gap:8px;height:34px;margin:2px 2px 6px;padding:0 10px;border-radius:9px;background:#F5F3F0}.v2-psrch .i{width:14px;height:14px;color:var(--mute)}.v2-psrch input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:13px;color:var(--ink)}
 .v2-popi.on{color:var(--ink)!important;font-weight:600}
