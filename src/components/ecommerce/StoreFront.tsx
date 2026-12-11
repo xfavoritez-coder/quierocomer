@@ -5,6 +5,7 @@ import { Toaster, toast } from "sonner";
 import { ShoppingCart, Search, Plus, Minus, X, MapPin, Store, ChevronDown, ChevronLeft, ChevronRight, Pencil, Menu as MenuIcon, Heart, Home, User, MessageCircle, Clock, Motorbike, Lock, UtensilsCrossed } from "lucide-react";
 import BienvenidaCliente from "./BienvenidaCliente";
 import ParaTiCliente from "./ParaTiCliente";
+import TuAnioCliente from "./TuAnioCliente";
 import { misDirecciones, separarDireccion, type DireccionCliente } from "@/lib/ecommerce/cuentaCliente";
 import CustomerMenu, { type CustomerMenuView } from "./CustomerMenu";
 import StoreBottomNav from "./StoreBottomNav";
@@ -607,6 +608,7 @@ export default function StoreFront({ tenant, categories, products, basePath, bra
           <div className="flex-1 min-w-0 flex flex-col gap-8">
             {/* Cliente con sesión: saludo + «Repetir» su último pedido (solo consulta si inició sesión). */}
             {!search.trim() && <BienvenidaCliente restaurantId={tenant.id} products={products} color={primaryColor} onAgregado={() => setCartDrawerOpen(true)} />}
+            {!search.trim() && <TuAnioCliente restaurantId={tenant.id} local={tenant.name} products={products} color={primaryColor} onAbrir={openProduct} />}
             {!search.trim() && <ParaTiCliente restaurantId={tenant.id} products={products} color={primaryColor} onAbrir={openProduct} />}
             {categories.map((cat) => {
               const catProducts = byCategory.get(cat.id) ?? [];

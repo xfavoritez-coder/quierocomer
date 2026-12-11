@@ -5,6 +5,7 @@ import { Toaster, toast } from "sonner";
 import { ShoppingCart, Search, Plus, Minus, X, MapPin, Store, ChevronDown, ChevronLeft, ChevronRight, Pencil, Menu as MenuIcon, Heart, User, Clock, Motorbike, Lock, UtensilsCrossed, Phone, MessageCircle } from "lucide-react";
 import BienvenidaCliente from "./BienvenidaCliente";
 import ParaTiCliente from "./ParaTiCliente";
+import TuAnioCliente from "./TuAnioCliente";
 import CustomerMenu, { BeneficiosLogin, type CustomerMenuView } from "./CustomerMenu";
 import type { StoreTenant, StoreCategory, StoreProduct, BrandBranch } from "@/lib/ecommerce/storefront-data";
 import { useCartStore } from "@/lib/ecommerce/cart-store";
@@ -965,6 +966,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
       <div className="max-w-5xl mx-auto px-4 pt-4 pb-6">
         {/* Cliente con sesión: saludo + «Repetir» su último pedido (solo consulta si inició sesión). */}
         {!search.trim() && <BienvenidaCliente restaurantId={tenant.id} products={products} color={primaryColor} className="mb-6" onAgregado={() => setCartDrawerOpen(true)} />}
+        {!search.trim() && <div className="mb-6 empty:hidden"><TuAnioCliente restaurantId={tenant.id} local={tenant.name} products={products} color={primaryColor} onAbrir={openProduct} /></div>}
         {!search.trim() && <ParaTiCliente restaurantId={tenant.id} products={products} color={primaryColor} className="mb-8" onAbrir={openProduct} />}
         <div className="flex flex-col gap-8">
           {categories.map((cat) => {

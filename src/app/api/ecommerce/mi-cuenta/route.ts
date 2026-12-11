@@ -5,6 +5,7 @@ import { resolveBrandIds } from "@/lib/ecommerce/client-segmentation";
 import { validateRecoveryCoupon } from "@/lib/ecommerce/recoveryCoupon";
 import { regaloDelCliente } from "@/lib/ecommerce/cumpleRegalo";
 import { recomendacionesPara } from "@/lib/ecommerce/recomendaciones";
+import { anioDelResumen, tuAnio } from "@/lib/ecommerce/tuAnio";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
  * Cuenta del cliente en la tienda online (dueño, dic 2026). Una sola llamada liviana, que la tienda pide DESPUÉS de
  * mostrar la carta y solo si el cliente inició sesión (cookie qr_user_id).
  *
+ * GET ?restaurantId=…&anio=1 → «Tu año en [local]» (dic y 1–15 ene).
  * GET ?restaurantId=…&reco=1 → recomendaciones (mira esto + quienes piden como tú).
  * GET ?restaurantId=…&dirs=1 → solo direcciones guardadas (modal de delivery).
  * GET ?restaurantId=…&lite=1 → saludo + último pedido (para «Repetir» arriba de la carta).
@@ -69,6 +71,12 @@ export async function GET(req: NextRequest) {
   if (!restaurantId) return NextResponse.json({ error: "restaurantId requerido" }, { status: 400 });
   const u = await usuario();
   if (!u) return NextResponse.json({ user: null });
+  // ?anio=1 → «Tu año en [local]» (diciembre y la primera quincena de enero; &forzar=1 para probarlo fuera de temporada).
+  if (req.nextUrl.searchParams.get("anio") === "1") {
+    const anio = anioDelResumen(new Date(), req.nextUrl.searchParams.get("forzar") === "1");
+    const resumen = anio ? await tuAnio(restaurantId, u.email, anio).catch(() => null) : null;
+    return NextResponse.json({ resumen }, { headers: { "Cache-Control": "private, no-store" } });
+  }
   // ?reco=1 → «Juan, mira esto» y «Quienes piden como tú también piden» (src/lib/ecommerce/recomendaciones.ts).
   if (req.nextUrl.searchParams.get("reco") === "1") {
     const reco = await recomendacionesPara(restaurantId, u.email).catch(() => null);

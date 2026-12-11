@@ -19,6 +19,7 @@ import ProductModal from "./ProductModal";
 import CustomerMenu, { type CustomerMenuView } from "./CustomerMenu";
 import BienvenidaCliente from "./BienvenidaCliente";
 import ParaTiCliente from "./ParaTiCliente";
+import TuAnioCliente from "./TuAnioCliente";
 import StoreStyles from "./StoreStyles";
 import ImpactSkin from "./ImpactSkin";
 import { DeliveryModal } from "./StoreFront";
@@ -460,6 +461,7 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
         ) : <>
           {/* Cliente con sesión: saludo + «Repetir» su último pedido (solo consulta si inició sesión). */}
           {!q && <BienvenidaCliente restaurantId={tenant.id} products={products} color={accent} tema="oscuro" className="mt-3" onAgregado={openCart} />}
+          {!q && <div className="mt-5 empty:hidden"><TuAnioCliente restaurantId={tenant.id} local={tenant.name} products={products} color={accent} tema="oscuro" onAbrir={openProduct} /></div>}
           {!q && <ParaTiCliente restaurantId={tenant.id} products={products} color={accent} tema="oscuro" className="mt-5" onAbrir={openProduct} />}
           {grouped.map((g) => (
           <div key={g.cat.id} id={`impact-cat-${g.cat.id}`} style={{ marginBottom: 18, scrollMarginTop: headerH + 60 }}>
