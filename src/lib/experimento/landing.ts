@@ -19,7 +19,7 @@ import { prisma } from "@/lib/prisma";
 
 export const EXP = "landing";
 // Variantes pausadas (dueño, dic 2026): no reciben visitantes nuevos ni entran al cálculo de la mejor, pero su página
-// se sigue viendo con su link (?lp=x o /lp/x). StoryBrand (c) queda pausada por defecto.
+// se sigue viendo con su link (?lp=x o /lp/x). StoryBrand (c) y el sitio anterior (d) quedan fuera por defecto.
 export const VARIANTES = ["a", "b", "c", "d"] as const;
 export type Variante = (typeof VARIANTES)[number];
 export const NOMBRES: Record<Variante, string> = { a: "Portada actual", b: "Por dueños de restaurante", c: "StoryBrand", d: "Sitio anterior (sube tu carta)" };
@@ -40,7 +40,8 @@ export async function asegurarTablas() {
 }
 
 export type Config = { activo: boolean; fijo: Variante | null; iniciadoAt: string | null; pausadas: Variante[] };
-const PAUSADAS_INICIAL: Variante[] = ["c"];
+// D (sitio anterior) fuera por defecto (dueño, dic 2026): se usa solo en la campaña de Facebook con quierocomer.com/?lp=d.
+const PAUSADAS_INICIAL: Variante[] = ["c", "d"];
 export async function leerConfig(): Promise<Config> {
   await asegurarTablas();
   const r = await prisma.$queryRawUnsafe<{ activo: boolean; fijo: string | null; iniciadoAt: Date | null; pausadas: string | null }[]>(`SELECT "activo", "fijo", "iniciadoAt", "pausadas" FROM "Experimento" WHERE "id" = $1`, EXP);
