@@ -127,7 +127,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
                 <div style={{ minWidth: 0 }}>
                   <div className="n">
                     {l.localName || "Local sin nombre"}
-                    {(() => { const c = qc.get(l.id); if (c) return <span className={`crm-badge ${NIVEL_QC[c.nivel].cls}`}>{NIVEL_QC[c.nivel].label}</span>; return l.convertedToOwnerId ? <span className="crm-badge">Con cuenta</span> : null; })()}
+                    {(() => { const c = qc.get(l.id); return c && c.nivel !== "cuenta" ? <span className={`crm-badge ${NIVEL_QC[c.nivel].cls}`}>{NIVEL_QC[c.nivel].label}</span> : null; })() /* sin «Con cuenta» (dueño, dic 2026) */}
                   </div>
                   <div className="s">{[l.ownerName, l.commune || l.city, l.sellerId ? `Terreno${l.seller ? ` · ${l.seller.name}` : ""}` : l.captureSource === "panel" ? "Panel" : "Web", l.whatsapp || l.email].filter(Boolean).join(" · ")}</div>
                 </div>
