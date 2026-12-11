@@ -90,3 +90,34 @@ export function haceCuanto(iso: string): string {
   const m = Math.round(d / 30);
   return m <= 1 ? "hace un mes" : `hace ${m} meses`;
 }
+
+// ── Etapa 2: recomendaciones y «Viste hace poco» ────────────────────────
+export type Reco = { masPedidos: { id: string; nombre: string }[]; pedidos: string[]; gemelo: { ids: string[]; n: number } | null; populares: string[] };
+const cacheReco = new Map<string, Promise<Reco | null>>();
+/** Recomendaciones del cliente con sesión (una vez por visita y local). */
+export function recomendaciones(restaurantId: string): Promise<Reco | null> {
+  if (!conSesion()) return Promise.resolve(null);
+  let p = cacheReco.get(restaurantId);
+  if (!p) {
+    p = fetch(`/api/ecommerce/mi-cuenta?restaurantId=${encodeURIComponent(restaurantId)}&reco=1`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => j?.reco ?? null).catch(() => null);
+    cacheReco.set(restaurantId, p);
+  }
+  return p;
+}
+
+// Platos que el cliente abrió, en este navegador (con o sin sesión). Una sola lista para todas las tiendas: cada
+// tienda muestra solo los que están en su carta. Máximo 30, el más reciente primero.
+const VISTOS = "qc-vistos";
+export function anotarVisto(productId: string) {
+  try {
+    const xs: string[] = JSON.parse(localStorage.getItem(VISTOS) || "[]");
+    localStorage.setItem(VISTOS, JSON.stringify([productId, ...xs.filter((x) => x !== productId)].slice(0, 30)));
+  } catch {}
+}
+export function leerVistos(): string[] {
+  try { const xs = JSON.parse(localStorage.getItem(VISTOS) || "[]"); return Array.isArray(xs) ? xs.filter((x) => typeof x === "string") : []; } catch { return []; }
+}
+export function borrarVistos(ids: string[]) {
+  try { const quitar = new Set(ids); localStorage.setItem(VISTOS, JSON.stringify(leerVistos().filter((x) => !quitar.has(x)))); } catch {}
+}

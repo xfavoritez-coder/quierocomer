@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveBrandIds } from "@/lib/ecommerce/client-segmentation";
 import { validateRecoveryCoupon } from "@/lib/ecommerce/recoveryCoupon";
 import { regaloDelCliente } from "@/lib/ecommerce/cumpleRegalo";
+import { recomendacionesPara } from "@/lib/ecommerce/recomendaciones";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
  * Cuenta del cliente en la tienda online (dueño, dic 2026). Una sola llamada liviana, que la tienda pide DESPUÉS de
  * mostrar la carta y solo si el cliente inició sesión (cookie qr_user_id).
  *
+ * GET ?restaurantId=…&reco=1 → recomendaciones (mira esto + quienes piden como tú).
  * GET ?restaurantId=…&dirs=1 → solo direcciones guardadas (modal de delivery).
  * GET ?restaurantId=…&lite=1 → saludo + último pedido (para «Repetir» arriba de la carta).
  * GET ?restaurantId=…        → además: cuántos pedidos y favoritos, cupones vigentes, teléfono del último pedido,
@@ -67,6 +69,11 @@ export async function GET(req: NextRequest) {
   if (!restaurantId) return NextResponse.json({ error: "restaurantId requerido" }, { status: 400 });
   const u = await usuario();
   if (!u) return NextResponse.json({ user: null });
+  // ?reco=1 → «Juan, mira esto» y «Quienes piden como tú también piden» (src/lib/ecommerce/recomendaciones.ts).
+  if (req.nextUrl.searchParams.get("reco") === "1") {
+    const reco = await recomendacionesPara(restaurantId, u.email).catch(() => null);
+    return NextResponse.json({ reco }, { headers: { "Cache-Control": "private, no-store" } });
+  }
   // ?dirs=1 → solo las direcciones guardadas (el modal de delivery; una sola consulta).
   if (req.nextUrl.searchParams.get("dirs") === "1") return NextResponse.json({ direcciones: leerDirecciones(u.savedAddresses) }, { headers: { "Cache-Control": "private, no-store" } });
 

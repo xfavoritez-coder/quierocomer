@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import { anotarVisto } from "@/lib/ecommerce/cuentaCliente";
 import { parseIncludes } from "@/lib/ecommerce/includes";
 import { X, Plus, Minus, UtensilsCrossed, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
@@ -33,6 +34,9 @@ export default function ProductModal({ product, primaryColor, onClose, scrollIma
 
   const groups = product.option_groups ?? [];
   const includeItems = parseIncludes(product.detailed_description);
+
+  // «Viste hace poco» (cuenta del cliente): se anota en este navegador, sin consultar nada.
+  useEffect(() => { anotarVisto(product.id); }, [product.id]);
 
   // Bloquear scroll del body sin salto por la barra de scroll
   useEffect(() => {

@@ -18,6 +18,7 @@ import { useFavicon } from "@/lib/ecommerce/useFavicon";
 import ProductModal from "./ProductModal";
 import CustomerMenu, { type CustomerMenuView } from "./CustomerMenu";
 import BienvenidaCliente from "./BienvenidaCliente";
+import ParaTiCliente from "./ParaTiCliente";
 import StoreStyles from "./StoreStyles";
 import ImpactSkin from "./ImpactSkin";
 import { DeliveryModal } from "./StoreFront";
@@ -459,6 +460,7 @@ export default function ImpactStoreFront({ tenant, categories, products, basePat
         ) : <>
           {/* Cliente con sesión: saludo + «Repetir» su último pedido (solo consulta si inició sesión). */}
           {!q && <BienvenidaCliente restaurantId={tenant.id} products={products} color={accent} tema="oscuro" className="mt-3" onAgregado={openCart} />}
+          {!q && <ParaTiCliente restaurantId={tenant.id} products={products} color={accent} tema="oscuro" className="mt-5" onAbrir={openProduct} />}
           {grouped.map((g) => (
           <div key={g.cat.id} id={`impact-cat-${g.cat.id}`} style={{ marginBottom: 18, scrollMarginTop: headerH + 60 }}>
             <h3 style={{ fontFamily: DISPLAY, fontSize: 22, color: "rgba(255,255,255,0.6)", margin: "30px 0 14px", letterSpacing: "0.6px", lineHeight: 0.9 }}>{g.cat.name}</h3>
