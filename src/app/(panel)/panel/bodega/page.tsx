@@ -49,6 +49,7 @@ function BodegaHome() {
   const [verInactivos, setVerInactivos] = useState(false);
   const [ingresoManual, setIngresoManual] = useState(true);
   const [conIva, setConIva] = useState(true);
+  const [camposOblig, setCamposOblig] = useState(false);
   const f = conIva ? 1 : 1 / 1.19; // factor de display: con IVA o neto
 
   const estadoQ = verInactivos ? "&estado=inactivos" : "";
@@ -74,7 +75,7 @@ function BodegaHome() {
     if (!restaurantId) return;
     fetch(`/api/panel/bodega/config?restaurantId=${restaurantId}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d) { setIngresoManual(d.ingresoManualEnabled !== false); setConIva(d.mostrarPreciosConIva !== false); } })
+      .then((d) => { if (d) { setIngresoManual(d.ingresoManualEnabled !== false); setConIva(d.mostrarPreciosConIva !== false); setCamposOblig(d.camposObligatorios === true); } })
       .catch(() => {});
   }, [restaurantId]);
 
@@ -208,6 +209,7 @@ function BodegaHome() {
           insumo={editing}
           ingresoManual={ingresoManual}
           conIva={conIva}
+          camposObligatorios={camposOblig}
           onReload={reloadInsumos}
           onClose={() => { setModalOpen(false); setEditing(null); }}
           onChange={(it) => setInsumos((prev) => prev.some((x) => x.id === it.id) ? prev.map((x) => x.id === it.id ? it : x) : [...prev, it])}
@@ -239,7 +241,7 @@ function InsumoCard({ it, conIva, onOpen }: { it: Insumo; conIva: boolean; onOpe
   );
 }
 
-function InsumoModal({ restaurantId, familias, insumo, ingresoManual, conIva, onClose, onChange, onDeleted, onReload }: { restaurantId: string; familias: string[]; insumo: Insumo | null; ingresoManual: boolean; conIva: boolean; onClose: () => void; onChange: (it: Insumo) => void; onDeleted: (id: string) => void; onReload: () => void }) {
+function InsumoModal({ restaurantId, familias, insumo, ingresoManual, conIva, camposObligatorios, onClose, onChange, onDeleted, onReload }: { restaurantId: string; familias: string[]; insumo: Insumo | null; ingresoManual: boolean; conIva: boolean; camposObligatorios: boolean; onClose: () => void; onChange: (it: Insumo) => void; onDeleted: (id: string) => void; onReload: () => void }) {
   const priceF = conIva ? 1 : 1 / 1.19;
   const editing = !!insumo;
   const router = useRouter();
@@ -311,6 +313,7 @@ function InsumoModal({ restaurantId, familias, insumo, ingresoManual, conIva, on
     if (!nombre.trim()) { toast.error("Escribe el nombre del insumo"); return; }
     if (!Number.isFinite(precioNum) || precioNum < 0) { toast.error("El precio es obligatorio"); return; }
     if (!Number.isFinite(rendNum) || rendNum <= 0) { toast.error("El rendimiento es obligatorio"); return; }
+    if (!editing && camposObligatorios && !familia.trim()) { toast.error("La familia es obligatoria. Elige una o crea una nueva."); return; }
     setSaving(true);
     try {
       const payload = { restaurantId, nombre, categoria, unidadBase: unidad, ultimoPrecio: precio, rendimiento, familia, fotoUrl, ...(editing ? { activo } : {}) };

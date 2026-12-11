@@ -107,7 +107,7 @@ export default function StockV2() {
   const [insumos, setInsumos] = useState<Insumo[] | null>(null);
   const [inactivos, setInactivos] = useState<Insumo[] | null>(null);
   const [familias, setFamilias] = useState<Familia[]>([]);
-  const [cfg, setCfg] = useState({ ingresoManual: true, conIva: true, unidadEnNombre: false, presentacionEnNombre: false, ingresoConIva: false, galeria: false, retiroMotivos: [] as string[] });
+  const [cfg, setCfg] = useState({ ingresoManual: true, conIva: true, unidadEnNombre: false, presentacionEnNombre: false, ingresoConIva: false, galeria: false, camposObligatorios: false, retiroMotivos: [] as string[] });
   const [toast, setToast] = useState<string | null>(null);
   const [alc, setAlc] = useState<Record<string, AlcanzaInfo>>({});
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
@@ -131,7 +131,7 @@ export default function StockV2() {
   useEffect(() => {
     if (!restaurantId) return;
     fetch(`/api/panel/bodega/config?restaurantId=${restaurantId}`).then((r) => r.json())
-      .then((d) => setCfg({ ingresoManual: d.ingresoManualEnabled !== false, conIva: d.mostrarPreciosConIva !== false, unidadEnNombre: d.mostrarUnidadEnNombre === true, presentacionEnNombre: d.mostrarPresentacionEnNombre === true, ingresoConIva: d.ingresoConIva === true, galeria: d.mostrarVistaGaleria === true, retiroMotivos: Array.isArray(d.retiroMotivos) ? d.retiroMotivos : [] })).catch(() => {});
+      .then((d) => setCfg({ ingresoManual: d.ingresoManualEnabled !== false, conIva: d.mostrarPreciosConIva !== false, unidadEnNombre: d.mostrarUnidadEnNombre === true, presentacionEnNombre: d.mostrarPresentacionEnNombre === true, ingresoConIva: d.ingresoConIva === true, galeria: d.mostrarVistaGaleria === true, camposObligatorios: d.camposObligatorios === true, retiroMotivos: Array.isArray(d.retiroMotivos) ? d.retiroMotivos : [] })).catch(() => {});
   }, [restaurantId]);
   const reloadAll = () => { load(); if (inactivos !== null) loadInactivos(); };
 
@@ -255,7 +255,7 @@ const alcBajo = (a?: AlcanzaInfo) => !!a && a.estado === "ok" && a.dias != null 
 function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, cfg, onClose, onSaved, onGone, onErr, alcanza }: {
   alcanza?: AlcanzaInfo;
   restaurantId: string; it: Insumo | null; accion: Accion | null; setAccion: (a: Accion | null) => void; fam: Familia | null; lw: boolean;
-  familias: string[]; cfg: { ingresoManual: boolean; conIva: boolean; unidadEnNombre: boolean; presentacionEnNombre: boolean; ingresoConIva: boolean; retiroMotivos: string[] }; onClose: () => void;
+  familias: string[]; cfg: { ingresoManual: boolean; conIva: boolean; unidadEnNombre: boolean; presentacionEnNombre: boolean; ingresoConIva: boolean; camposObligatorios: boolean; retiroMotivos: string[] }; onClose: () => void;
   onSaved: (msg: string, nuevoId?: string) => void; onGone: (msg: string) => void; onErr: (msg: string) => void;
 }) {
   const nuevo = !it;
@@ -324,6 +324,8 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
     if (!d.nombre.trim()) { setErr("Escribe el nombre del insumo."); setDatosOpen(true); return; }
     if (!Number.isFinite(precioNum) || precioNum < 0) { setErr("El precio es obligatorio."); setDatosOpen(true); return; }
     if (!Number.isFinite(rendNum) || rendNum <= 0) { setErr("El aprovechamiento es obligatorio."); setDatosOpen(true); return; }
+    // Config "Campos no opcionales obligatorios al crear": exige familia al crear un insumo nuevo.
+    if (nuevo && cfg.camposObligatorios && !d.familia.trim()) { setErr("La familia es obligatoria. Elige una o crea una nueva."); setDatosOpen(true); return; }
     setSaving(true); setErr("");
     const conPres = DISCRETAS.includes(d.unidad);
     const payload = {

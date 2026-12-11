@@ -16,6 +16,7 @@ function BodegaConfigPage() {
   const restaurantId = session?.selectedRestaurantId;
   const [ingresoManual, setIngresoManual] = useState(true);
   const [conIva, setConIva] = useState(true);
+  const [camposOblig, setCamposOblig] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -24,7 +25,7 @@ function BodegaConfigPage() {
     setLoading(true);
     fetch(`/api/panel/bodega/config?restaurantId=${restaurantId}`)
       .then((r) => r.ok ? r.json() : null)
-      .then((d) => { if (d) { setIngresoManual(d.ingresoManualEnabled !== false); setConIva(d.mostrarPreciosConIva !== false); } })
+      .then((d) => { if (d) { setIngresoManual(d.ingresoManualEnabled !== false); setConIva(d.mostrarPreciosConIva !== false); setCamposOblig(d.camposObligatorios === true); } })
       .catch(() => {}).finally(() => setLoading(false));
   }, [restaurantId]);
 
@@ -41,6 +42,7 @@ function BodegaConfigPage() {
   }
   const toggleIngreso = (next: boolean) => { setIngresoManual(next); save({ ingresoManualEnabled: next }, () => setIngresoManual(!next)); };
   const toggleIva = (next: boolean) => { setConIva(next); save({ mostrarPreciosConIva: next }, () => setConIva(!next)); };
+  const toggleCamposOblig = (next: boolean) => { setCamposOblig(next); save({ camposObligatorios: next }, () => setCamposOblig(!next)); };
 
   return (
     <div style={{ maxWidth: 640, margin: "0 auto", padding: "8px 4px 96px" }}>
@@ -65,6 +67,11 @@ function BodegaConfigPage() {
             titulo="Mostrar precios con IVA"
             desc={<>En <strong>Stock</strong>, los precios y el valor del inventario se muestran {conIva ? "con IVA" : "sin IVA (neto)"}. Desactívalo para verlos sin IVA.</>}
             on={conIva} saving={saving} onToggle={toggleIva}
+          />
+          <ToggleRow
+            titulo="Campos no opcionales obligatorios al crear un producto"
+            desc={<>Al crear un insumo, exige completar los campos que no están marcados como <strong>opcional</strong>: nombre, precio, aprovechamiento y familia. Los opcionales (mínimo, presentación, foto) siguen siéndolo.</>}
+            on={camposOblig} saving={saving} onToggle={toggleCamposOblig}
           />
         </div>
       )}

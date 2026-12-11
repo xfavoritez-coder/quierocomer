@@ -2413,6 +2413,8 @@ model Bodega {
   mostrarVistaGaleria  Boolean         @default(false)
   /// Motivos de retiro manual configurables por local (ej: Venta, Colación, Limpieza). Vacío = retiro sin motivo. 004.
   retiroMotivos        String[]        @default([])
+  /// Al crear un insumo, exige los campos no opcionales (nombre, precio, aprovechamiento y familia). 004.
+  camposObligatorios   Boolean         @default(false)
   compras              Compra[]
   familiaConfigs       FamiliaConfig[]
   insumos              Insumo[]
