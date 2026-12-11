@@ -1166,7 +1166,7 @@ function ModernProductCard({
         <button
           onClick={handleFav}
           aria-label={isFav ? "Quitar de favoritos" : "Agregar a favoritos"}
-          className="absolute top-2 left-[152px] sm:left-[172px] z-10 w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-50 transition"
+          className="absolute top-2 right-2 z-10 w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-50 transition"
         >
           <Heart className={`w-4 h-4 ${heartPop ? "qc-heart-pop" : ""}`} fill={isFav ? primaryColor : "none"} color={isFav ? primaryColor : "#cbd5e1"} />
         </button>
@@ -1175,7 +1175,7 @@ function ModernProductCard({
       {/* Text content (right) */}
       <div className="flex-1 min-w-0 p-3 flex flex-col justify-center">
         <button onClick={soldOut ? undefined : onClickDetails} disabled={soldOut} className="text-left w-full">
-          <span className="flex items-center gap-1.5">
+          <span className={`flex items-center gap-1.5 ${showFav ? "pr-9" : ""}`}>
             <span className="qc-product-name font-bold text-gray-900 text-[15px] leading-snug line-clamp-2">{product.name}</span>
             {product.diet === "VEGAN" && <span title="Vegano" style={{ fontSize: 14, lineHeight: 1, flexShrink: 0 }}>🍃</span>}
             {product.diet === "VEGETARIAN" && <span title="Vegetariano" style={{ fontSize: 14, lineHeight: 1, flexShrink: 0 }}>🌱</span>}
