@@ -23,7 +23,7 @@ interface Stats {
   orders: { app: number; appRevenue: number; appAov: number; web: number; webRevenue: number; webAov: number; total: number; appSharePct: number; series: { date: string; app: number; web: number }[] };
   conversion: { buyers: number; devices: number; pct: number };
   topProducts: { name: string; qty: number; revenue: number }[];
-  appOrdersList: { id: string; customer: string; phone: string; total: number; status: string; orderType: string; createdAt: string }[];
+  appOrdersList: { id: string; customer: string; phone: string; total: number; status: string; orderType: string; createdAt: string; appSince: string | null; lifetimeOrders: number | null }[];
   exclusiveProducts: number;
   notifications: { title: string; sent: number; total: number; createdAt: string }[];
 }
@@ -247,6 +247,12 @@ export default function AppResumenPage() {
                       <div style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text3)" }}>
                         {new Date(o.createdAt).toLocaleDateString("es-CL", { timeZone: "America/Santiago", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} · {o.orderType === "DELIVERY" ? "Delivery" : "Retiro"}
                       </div>
+                      {(o.appSince || o.lifetimeOrders) && (
+                        <div style={{ fontFamily: FB, fontSize: "0.7rem", color: "var(--adm-text3)", marginTop: 2, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                          {o.appSince && <span title="Fecha de su primer pedido desde la app">📱 Usa la app desde {new Date(o.appSince).toLocaleDateString("es-CL", { timeZone: "America/Santiago", day: "2-digit", month: "short", year: "numeric" })}</span>}
+                          {o.lifetimeOrders != null && <span style={{ fontWeight: 700, color: "var(--adm-text2)" }} title="Total histórico de pedidos de este cliente en la tienda">· {o.lifetimeOrders} {o.lifetimeOrders === 1 ? "pedido" : "pedidos"} en total</span>}
+                        </div>
+                      )}
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
                       <span style={{ fontFamily: F, fontSize: "0.86rem", fontWeight: 800, color: "var(--adm-text)" }}>{clp(o.total)}</span>

@@ -93,6 +93,19 @@ export async function GET(req: NextRequest) {
   const topProducts = Array.from(prodMap.values()).sort((a, b) => b.qty - a.qty).slice(0, 5);
   const conversionPct = totalDev ? Math.round((appBuyers.size / totalDev) * 100) : 0;
 
+  // Por cada cliente del listado: desde cuándo usa la app (fecha de su PRIMER
+  // pedido desde la app — AppDevice no guarda el teléfono, así que no se puede
+  // vincular el dispositivo al cliente) y cuántos pedidos lleva en total
+  // (histórico, toda la tienda, no solo la ventana). Se vincula por customerPhone.
+  const listPhones = Array.from(new Set(appList.map((o) => o.phone).filter(Boolean)));
+  const [appFirst, lifetimeCounts] = await Promise.all([
+    prisma.onlineOrder.groupBy({ by: ["customerPhone"], where: { restaurantId, source: "ecommerce", fromApp: true, customerPhone: { in: listPhones }, ...realOrderWhere }, _min: { createdAt: true } }),
+    prisma.onlineOrder.groupBy({ by: ["customerPhone"], where: { restaurantId, source: "ecommerce", customerPhone: { in: listPhones }, ...realOrderWhere }, _count: { _all: true } }),
+  ]);
+  const firstByPhone = new Map(appFirst.map((d) => [d.customerPhone, d._min.createdAt]));
+  const countByPhone = new Map(lifetimeCounts.map((c) => [c.customerPhone, c._count._all]));
+  const appListOut = appList.map((o) => ({ ...o, appSince: (o.phone && firstByPhone.get(o.phone)) || null, lifetimeOrders: (o.phone && countByPhone.get(o.phone)) || null }));
+
   return NextResponse.json({
     days,
     devices: { total: totalDev, ios: iosDev, android: androidDev, optedIn, new: newDev, active: activeDev, series: deviceSeries },
@@ -104,7 +117,7 @@ export async function GET(req: NextRequest) {
     },
     conversion: { buyers: appBuyers.size, devices: totalDev, pct: conversionPct },
     topProducts,
-    appOrdersList: appList,
+    appOrdersList: appListOut,
     exclusiveProducts: exclusives,
     notifications: notifs,
   });
