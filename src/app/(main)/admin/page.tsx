@@ -87,7 +87,7 @@ type Resumen = { total: number; ventas: number; porCanal: { local: number; onlin
 
 // Caché local del Dashboard (dueño, dic 2026: «que entrar al admin sea instantáneo»): se pinta al tiro lo último que
 // se vio y se actualiza por detrás. Solo comodidad: si el navegador no deja guardar, carga normal.
-const CK = "qc_adm_dash1:";
+const CK = "qc_adm_dash2:";
 function leerCache<T>(k: string): T | null { try { const v = localStorage.getItem(CK + k); return v ? (JSON.parse(v) as T) : null; } catch { return null; } }
 function guardarCache(k: string, v: unknown) { try { localStorage.setItem(CK + k, JSON.stringify(v)); } catch { /* sin espacio o bloqueado */ } }
 
@@ -568,85 +568,79 @@ export default function AdminDashboard() {
     }
   };
 
+  // Carga del Dashboard (dueño, dic 2026: «que cargue solo una vez y rápido, sin números que cambian encima»):
+  //  · Todo se pide EN PARALELO (antes la comparación esperaba a la venta por local) y se pinta de UNA vez.
+  //  · Lo guardado de la visita anterior solo se muestra si tiene menos de 3 minutos (casi seguro igual a lo nuevo);
+  //    si es más viejo, se espera lo nuevo con la carga en vez de mostrar números que después saltan.
+  const FRESCO = 3 * 60_000;
   const fetchData = useCallback(() => {
     if (sessionLoading) return;
     const rid = isSuper ? filterRestaurant : selectedRestaurantId;
-    // Instantáneo: si ya vimos este período, se pinta lo guardado y se refresca por detrás (sin spinner).
-    type Snap = { data?: DashData; ecom?: EcomData; ventaLocal?: VentaLocal[]; resumen?: Resumen; prev?: Resumen };
+    type Snap = { t?: number; data?: DashData; ecom?: EcomData | null; ventaLocal?: VentaLocal[]; resumen?: Resumen | null; prev?: Resumen | null; billing?: BillingData | null };
     const key = `${isSuper ? "s" : "o"}|${period}|${rid || ""}|${customFrom}|${customTo}`;
     const n = ++pedido.current;
     const vivo = () => n === pedido.current; // si cambiaste de período, las respuestas viejas no pisan las nuevas
     const conCache = period !== "custom";
-    const snap: Snap = (conCache && leerCache<Snap>(key)) || {};
-    const anota = (k: keyof Snap, v: unknown) => { (snap as Record<string, unknown>)[k] = v; if (conCache) guardarCache(key, snap); };
-    if (snap.data) {
-      setData(snap.data); setEcom(snap.ecom ?? null); setVentaLocal(snap.ventaLocal ?? null);
-      setResumen(snap.resumen ?? null); setPrev(snap.prev ?? null);
-      setLoading(false);
-    } else {
-      setLoading(true);
-      setResumen(null); setPrev(null); setEcom(null);
-    }
+    const snap = conCache ? leerCache<Snap>(key) : null;
+    const pintar = (x: Snap) => {
+      if (x.data) setData(x.data);
+      setEcom(x.ecom ?? null); setVentaLocal(x.ventaLocal ?? null); setResumen(x.resumen ?? null); setPrev(x.prev ?? null);
+      if (x.billing) setBilling(x.billing);
+    };
+    if (snap?.data && snap.t && Date.now() - snap.t < FRESCO) { pintar(snap); setLoading(false); }
+    else setLoading(true);
+
+    const json = (u: string) => fetch(u).then(r => r.json()).catch(() => null);
     const params = new URLSearchParams();
     if (rid) params.set("restaurantId", rid);
     params.set("period", period);
     if (period === "custom" && customFrom) params.set("from", customFrom);
     if (period === "custom" && customTo) params.set("to", customTo);
     params.set("mode", "admin");
-    fetch(`/api/admin/dashboard?${params}`)
-      .then(r => r.json())
-      .then(d => { if (!d.error) { anota("data", d); if (vivo()) setData(d); } })
-      .catch(() => {})
-      .finally(() => { if (vivo()) setLoading(false); });
+    const pDash = json(`/api/admin/dashboard?${params}`);
 
-    // Ecommerce data — misma fecha inicio que el dashboard
+    let pEcom: Promise<unknown> = Promise.resolve(null), pVentas: Promise<unknown> = Promise.resolve(null), pPrev: Promise<unknown> = Promise.resolve(null), pBill: Promise<unknown> = Promise.resolve(null);
     if (isSuper) {
       const ecomParams = new URLSearchParams();
       ecomParams.set("since", getPeriodSince());
       if (rid) ecomParams.set("restaurantId", rid);
-      fetch(`/api/admin/ecommerce-dashboard?${ecomParams}`)
-        .then(r => r.json())
-        .then(d => { if (!d.error) { anota("ecom", d); if (vivo()) setEcom(d); } })
-        .catch(() => {});
-
-      // Venta total por local + resumen del «Pulso»: aparte (es lo más pesado) → no bloquea el dashboard.
+      pEcom = json(`/api/admin/ecommerce-dashboard?${ecomParams}`);
       const since = new Date(getPeriodSince());
       let until: Date | null = null;
       if (period === "yesterday") until = new Date(since.getTime() + 86400000 - 1);
       else if (period === "custom" && customTo) until = new Date(customTo + "T23:59:59.999-03:00");
       const vParams = new URLSearchParams(ecomParams);
       if (until) vParams.set("until", until.toISOString());
-      if (!snap.ventaLocal) setVentaLocal(null);
-      fetch(`/api/admin/ventas-por-local?${vParams}`)
-        .then(r => r.json())
-        .then(d => {
-          const vl = !d.error && Array.isArray(d.ventaTotalPorLocal) ? d.ventaTotalPorLocal : [];
-          anota("ventaLocal", vl); if (vivo()) setVentaLocal(vl);
-          if (d.resumen) { anota("resumen", d.resumen); if (vivo()) setResumen(d.resumen); }
-          // Comparación: misma ventana desplazada (hoy/ayer/semana → 7 días; mes → 30; rango → su largo).
-          const fin = until ?? new Date(Math.floor(Date.now() / 60000) * 60000); // al minuto: la caché del servidor sirve
-          const shift = period === "month" ? 30 * 86400000 : period === "custom" ? Math.max(86400000, fin.getTime() - since.getTime()) : 7 * 86400000;
-          const pParams = new URLSearchParams();
-          pParams.set("since", new Date(since.getTime() - shift).toISOString());
-          pParams.set("until", new Date(fin.getTime() - shift).toISOString());
-          if (rid) pParams.set("restaurantId", rid);
-          return fetch(`/api/admin/ventas-por-local?${pParams}`).then(r => r.json()).then(p => { if (p.resumen) { anota("prev", p.resumen); if (vivo()) setPrev(p.resumen); } });
-        })
-        .catch(() => { if (vivo() && !snap.ventaLocal) setVentaLocal([]); });
+      pVentas = json(`/api/admin/ventas-por-local?${vParams}`);
+      // Comparación: misma ventana desplazada (hoy/ayer/semana → 7 días; mes → 30; rango → su largo).
+      const fin = until ?? new Date(Math.floor(Date.now() / 60000) * 60000); // al minuto: la caché del servidor sirve
+      const shift = period === "month" ? 30 * 86400000 : period === "custom" ? Math.max(86400000, fin.getTime() - since.getTime()) : 7 * 86400000;
+      const pParams = new URLSearchParams();
+      pParams.set("since", new Date(since.getTime() - shift).toISOString());
+      pParams.set("until", new Date(fin.getTime() - shift).toISOString());
+      if (rid) pParams.set("restaurantId", rid);
+      pPrev = json(`/api/admin/ventas-por-local?${pParams}`);
+      pBill = json("/api/admin/billing");
     }
-  }, [sessionLoading, isSuper, filterRestaurant, selectedRestaurantId, period, customFrom, customTo]);
+    Promise.all([pDash, pEcom, pVentas, pPrev, pBill]).then(([d, e, v, pv, b]) => {
+      const dd = d as (DashData & { error?: string }) | null, ee = e as (EcomData & { error?: string }) | null;
+      const vv = v as { error?: string; ventaTotalPorLocal?: VentaLocal[]; resumen?: Resumen } | null;
+      const pp = pv as { resumen?: Resumen } | null, bb = b as (BillingData & { error?: string }) | null;
+      const x: Snap = {
+        t: Date.now(),
+        data: dd && !dd.error ? dd : snap?.data,
+        ecom: ee && !ee.error ? ee : null,
+        ventaLocal: vv && !vv.error && Array.isArray(vv.ventaTotalPorLocal) ? vv.ventaTotalPorLocal : [],
+        resumen: vv?.resumen ?? null, prev: pp?.resumen ?? null,
+        billing: bb && !bb.error ? bb : snap?.billing ?? null,
+      };
+      if (conCache && x.data) guardarCache(key, x);
+      if (!vivo()) return;
+      pintar(x); setLoading(false);
+    });
+  }, [sessionLoading, isSuper, filterRestaurant, selectedRestaurantId, period, customFrom, customTo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { fetchData(); }, [fetchData]);
-
-  useEffect(() => {
-    if (!isSuper) return;
-    const c = leerCache<BillingData>("billing");
-    if (c) setBilling(c);
-    fetch("/api/admin/billing")
-      .then(r => r.json())
-      .then(d => { if (!d?.error) { setBilling(d); guardarCache("billing", d); } })
-      .catch(() => {});
-  }, [isSuper]);
 
   if (loading || sessionLoading) {
     return (
