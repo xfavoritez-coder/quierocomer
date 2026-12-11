@@ -258,7 +258,7 @@ function HourChart({ today, last, dia, nowH }: { today: number[]; last: number[]
   const { top, ticks } = ejeY(max);
   return (
     <div className="q-bch" role="img" aria-label="Ventas por hora de hoy">
-      <div className="q-bgrid">{ticks.map((t) => <div key={t} style={{ bottom: `${(t / top) * 100}%` }}><span>{Math.round(t / 1000).toLocaleString("es-CL")}</span></div>)}</div>
+      <div className="q-bgrid">{ticks.map((t) => <div key={t} style={{ bottom: `${(t / top) * 100}%` }}><span>{montoEje(t)}</span></div>)}</div>
       <div className="q-bcols" style={{ gridTemplateColumns: `repeat(${hours.length},1fr)` }}>
         {hours.map((h, i) => (
           <div key={h} className="q-bcol" tabIndex={today[h] || last[h] ? 0 : -1}>
@@ -283,6 +283,14 @@ function ejeY(max: number) {
 /** El cuadro de detalle de las primeras y últimas barras se ancla al borde, para que no quede cortado. */
 const borde = (i: number, n: number) => { const k = n > 6 ? 2 : 1; return n > 1 && i < k ? " l" : n > 1 && i >= n - k ? " r" : ""; };
 
+/** Etiqueta del eje de montos: $2M, $1,5M, $500 mil, 0. */
+function montoEje(t: number) {
+  if (!t) return "0";
+  if (t >= 1_000_000) return `$${(t / 1_000_000).toLocaleString("es-CL", { maximumFractionDigits: 2 })}M`;
+  if (t >= 1000) return `$${Math.round(t / 1000).toLocaleString("es-CL")} mil`;
+  return `$${t.toLocaleString("es-CL")}`;
+}
+
 /** Ventas por día («Esta semana» / «Este mes»): cada barra es un día; el detalle lo compara con el mismo día del período anterior. */
 function DayChart({ dias, actual, antes, cmp }: { dias: { k: string; c: string | null }[]; actual: Record<string, number>; antes: Record<string, number>; cmp: string }) {
   const semana = dias.length <= 7;
@@ -294,7 +302,7 @@ function DayChart({ dias, actual, antes, cmp }: { dias: { k: string; c: string |
   const cada = dias.length > 16 ? 3 : 1;
   return (
     <div className="q-bch" role="img" aria-label="Ventas por día">
-      <div className="q-bgrid">{ticks.map((t) => <div key={t} style={{ bottom: `${(t / top) * 100}%` }}><span>{Math.round(t / 1000).toLocaleString("es-CL")}</span></div>)}</div>
+      <div className="q-bgrid">{ticks.map((t) => <div key={t} style={{ bottom: `${(t / top) * 100}%` }}><span>{montoEje(t)}</span></div>)}</div>
       <div className="q-bcols" style={{ gridTemplateColumns: `repeat(${dias.length},1fr)` }}>
         {dias.map((d, i) => {
           const v = actual[d.k] || 0, a = d.c ? antes[d.c] || 0 : 0;
@@ -977,10 +985,10 @@ export default function InicioV2() {
       <div className={attBox ? "q-i2 q-i2w" : undefined}>
         <Box mas={{ href: repUrl("ventas") }}>
           {porDia ? <>
-            <div className="q-chh"><div><b>Ventas por día</b><small>{periodo === "semana" ? "Esta semana (lunes a hoy)" : "Este mes (día 1 a hoy)"}, en miles de pesos<span className="q-dsk"> · pasa el mouse para comparar con {periodo === "semana" ? "el mismo día de la semana pasada" : "el mismo día del mes pasado"}</span></small></div></div>
+            <div className="q-chh"><div><b>Ventas por día</b><small>{periodo === "semana" ? "Esta semana (lunes a hoy)" : "Este mes (día 1 a hoy)"}<span className="q-dsk"> · pasa el mouse para comparar con {periodo === "semana" ? "el mismo día de la semana pasada" : "el mismo día del mes pasado"}</span></small></div></div>
             <div className={cargando ? "q-dim" : undefined}><DayChart dias={porDia.dias} actual={porDia.actual} antes={porDia.antes} cmp={P.cmp} /></div>
           </> : <>
-            <div className="q-chh"><div><b>Ventas por hora</b><small>{P.sub}, en miles de pesos<span className="q-dsk"> · pasa el mouse para comparar con {`el ${P.cmp.toLowerCase()}`}</span></small></div></div>
+            <div className="q-chh"><div><b>Ventas por hora</b><small>{P.sub}<span className="q-dsk"> · pasa el mouse para comparar con {`el ${P.cmp.toLowerCase()}`}</span></small></div></div>
             <div className={cargando ? "q-dim" : undefined}><HourChart today={today} last={last} dia={dia} nowH={periodo === "hoy" ? nowH : null} /></div>
           </>}
         </Box>
@@ -1140,8 +1148,8 @@ export function Styles() {
     .q-i2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}.q-i2 .q-box{margin:0}
     .q-i2w{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
     .q-chh{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 6px}.q-chh>div{flex:1;min-width:0}.q-chh b{display:block}.q-chh small{color:var(--ink3);font-size:12.5px}
-    .q-bch{position:relative;height:220px;margin:8px 18px 34px 46px}
-    .q-bgrid>div{position:absolute;left:0;right:0;border-top:1px solid #F3F1EC}.q-bgrid span{position:absolute;left:-40px;top:-8px;width:32px;text-align:right;font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums}
+    .q-bch{position:relative;height:220px;margin:8px 22px 34px 82px}
+    .q-bgrid>div{position:absolute;left:0;right:0;border-top:1px solid #F3F1EC}.q-bgrid span{position:absolute;left:-74px;top:-8px;width:62px;white-space:nowrap;text-align:right;font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums}
     .q-bcols{position:absolute;inset:0;display:grid;gap:4px}
     .q-bcol{position:relative;display:flex;align-items:flex-end;justify-content:center;outline:none}
     .q-bcol i{display:block;width:70%;max-width:26px;background:#FEAC01;border-radius:4px 4px 0 0;min-height:2px}
@@ -1248,7 +1256,7 @@ export function Styles() {
     .q-ahora{margin:10px 2px 0;font-size:13px;color:var(--ink3);line-height:1.45}.q-ahora b{color:var(--ink2);font-weight:700}
     @media(max-width:900px){.q-kc{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.q-kc5>.q-k:first-child{grid-column:1/-1}.q-k b{font-size:20px}.q-kdv{display:none}.q-kdvc{display:inline}
       .q-i2,.q-i2w{grid-template-columns:minmax(0,1fr)}.q-mo{display:block;margin-bottom:14px}.q-dk{display:none}.q-dsk{display:none}
-      .q-bch{height:180px;margin-left:40px;margin-right:12px}.q-bcol em{font-size:10px}.q-bcols{gap:2px}
+      .q-bch{height:180px;margin-left:72px;margin-right:14px}.q-bgrid span{left:-68px;width:58px;font-size:10.5px}.q-bcol em{font-size:10px}.q-bcols{gap:2px}
       .q-chb>div{grid-template-columns:96px 1fr 80px;font-size:12.5px}
       .q-suc>div{grid-template-columns:minmax(0,1fr) 96px}.q-suc .q-tr{display:none}
       .q-wel{gap:14px}.q-ring{width:68px;height:68px}.q-ring span{width:54px;height:54px;font-size:15px}.q-wel h1{font-size:22px}}
