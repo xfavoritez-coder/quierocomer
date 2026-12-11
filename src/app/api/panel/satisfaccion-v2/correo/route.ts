@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  let b: { id?: string; tipo?: string; pct?: number; mensaje?: string; asunto?: string; cuerpo?: string; vista?: boolean } = {};
+  let b: { id?: string; tipo?: string; pct?: number; mensaje?: string; asunto?: string; cuerpo?: string; botonTexto?: string; botonUrl?: string; vista?: boolean } = {};
   try { b = await req.json(); } catch { return NextResponse.json({ error: "Body inválido" }, { status: 400 }); }
   const tipo = TIPOS.includes(b.tipo as TipoCorreo) ? (b.tipo as TipoCorreo) : null;
   if (!tipo) return NextResponse.json({ error: "Elige qué correo enviar" }, { status: 400 });
@@ -64,6 +64,14 @@ export async function POST(req: NextRequest) {
   const asunto = (b.asunto || "").slice(0, 140);
   const cuerpo = (b.cuerpo || "").slice(0, 4000);
   if (tipo === "libre" && (!asunto.trim() || !cuerpo.trim())) return NextResponse.json({ error: "Escribe el asunto y el mensaje" }, { status: 400 });
+  // Botón propio de «Escribirlo yo»: texto + link. «tienda» = el link de la tienda online del local.
+  const botonTexto = tipo === "libre" ? (b.botonTexto || "").trim().slice(0, 40) : "";
+  let botonUrl = tipo === "libre" ? (b.botonUrl || "").trim().slice(0, 500) : "";
+  if (botonUrl === "tienda") botonUrl = storeUrl || "";
+  else if (botonUrl && !/^https?:\/\//i.test(botonUrl)) botonUrl = `https://${botonUrl}`;
+  if (botonUrl) { try { const u = new URL(botonUrl); if (!/^https?:$/.test(u.protocol) || !u.hostname.includes(".")) botonUrl = ""; } catch { botonUrl = ""; } }
+  if (!b.vista && tipo === "libre" && botonTexto && !botonUrl) return NextResponse.json({ error: "El link del botón no es válido. Revísalo (ej: https://tusitio.cl)." }, { status: 400 });
+  if (!b.vista && tipo === "libre" && !botonTexto && (b.botonUrl || "").trim()) return NextResponse.json({ error: "Escribe el texto del botón" }, { status: 400 });
 
   const ratings = (s.ratings && typeof s.ratings === "object" ? s.ratings : {}) as Record<string, { v?: number }>;
   const vs = Object.values(ratings).map((x) => Math.round(Number(x?.v))).filter((v) => v >= 1 && v <= 5);
@@ -74,7 +82,7 @@ export async function POST(req: NextRequest) {
     tipo, storeName: r.name, branchName: cfg.branchName, logoUrl: cfg.storeLogoUrl ?? r.logoUrl, accent: cfg.primaryColor, storeUrl,
     customerName: s.customerName || o?.customerName, nota, comentario: s.comment, pedidoNumero: o?.orderNumber ?? null,
     pct: pct || null, codigo: codigo || (pct ? `${PREFIJO[tipo]}-XXXXX` : null), vence: pct ? fechaTxt(vence) : null,
-    mensaje, asunto, cuerpo, unsubscribeUrl: `${BASE}/api/email/unsubscribe?email=${encodeURIComponent(to)}`,
+    mensaje, asunto, cuerpo, botonTexto, botonUrl, unsubscribeUrl: `${BASE}/api/email/unsubscribe?email=${encodeURIComponent(to)}`,
   });
   if (b.vista) return NextResponse.json({ ...correo, to });
 

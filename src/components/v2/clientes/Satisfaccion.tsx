@@ -606,25 +606,30 @@ function Correo({ r, volver, onClose, onListo }: { r: RespFull; volver: React.Re
   const [mensaje, setMensaje] = useState("");
   const [asunto, setAsunto] = useState("");
   const [cuerpo, setCuerpo] = useState("");
+  // Botón propio al final de «Escribirlo yo» (dueño, dic 2026). destino «tienda» = la tienda online del local.
+  const [btTexto, setBtTexto] = useState("");
+  const [btDestino, setBtDestino] = useState<"tienda" | "otro">("tienda");
+  const [btLink, setBtLink] = useState("");
   const [vista, setVista] = useState<{ subject: string; html: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [hecho, setHecho] = useState<{ to: string; codigo: string | null; vence: string | null } | null>(null);
   const [previos, setPrevios] = useState<{ tipo: string; at: string; codigo?: string | null }[]>([]);
   const pctEf = tipo === "disculpa" ? 0 : tipo === "descuento" ? pct || 15 : pct;
+  const btUrl = btDestino === "tienda" ? "tienda" : btLink;
   useEffect(() => { fetch(`/api/panel/satisfaccion-v2/correo?id=${encodeURIComponent(r.id)}`).then((x) => (x.ok ? x.json() : null)).then((j) => setPrevios(j?.enviados || [])).catch(() => {}); }, [r.id]);
   // Vista previa del correo real (la arma el servidor), con una pausa mientras se escribe.
   useEffect(() => {
     let vivo = true;
     const t = setTimeout(() => {
-      fetch("/api/panel/satisfaccion-v2/correo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, tipo, pct: pctEf, mensaje, asunto: asunto || "Asunto", cuerpo: cuerpo || "Escribe aquí tu mensaje…", vista: true }) })
+      fetch("/api/panel/satisfaccion-v2/correo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, tipo, pct: pctEf, mensaje, asunto: asunto || "Asunto", cuerpo: cuerpo || "Escribe aquí tu mensaje…", botonTexto: btTexto, botonUrl: btTexto ? btUrl : "", vista: true }) })
         .then((x) => (x.ok ? x.json() : null)).then((j) => { if (vivo && j?.html) setVista({ subject: j.subject, html: j.html }); }).catch(() => {});
     }, 350);
     return () => { vivo = false; clearTimeout(t); };
-  }, [r.id, tipo, pctEf, mensaje, asunto, cuerpo]);
+  }, [r.id, tipo, pctEf, mensaje, asunto, cuerpo, btTexto, btUrl]);
   const enviar = async () => {
     setBusy(true); setErr(null);
-    const res = await fetch("/api/panel/satisfaccion-v2/correo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, tipo, pct: pctEf, mensaje, asunto, cuerpo }) }).catch(() => null);
+    const res = await fetch("/api/panel/satisfaccion-v2/correo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, tipo, pct: pctEf, mensaje, asunto, cuerpo, botonTexto: btTexto, botonUrl: btTexto ? btUrl : "" }) }).catch(() => null);
     const d = res ? await res.json().catch(() => ({})) : {};
     setBusy(false);
     if (!res?.ok) { setErr(d.error || "No se pudo enviar. Intenta de nuevo."); return; }
@@ -638,7 +643,7 @@ function Correo({ r, volver, onClose, onListo }: { r: RespFull; volver: React.Re
     </Panel>
   );
   const libre = tipo === "libre";
-  const puede = libre ? !!asunto.trim() && !!cuerpo.trim() : true;
+  const puede = libre ? !!asunto.trim() && !!cuerpo.trim() && (!btTexto.trim() || btDestino === "tienda" || !!btLink.trim()) : true;
   return (
     <Panel open onClose={onClose} lead={volver} title={`Escribirle a ${r.nombre.split(" ")[0]}`}
       footer={<><Btn onClick={onListo}>Cancelar</Btn><Btn kind="pri" onClick={enviar} disabled={busy || !puede}><Mail />{busy ? "Enviando…" : "Enviar correo"}</Btn></>}>
@@ -664,6 +669,16 @@ function Correo({ r, volver, onClose, onListo }: { r: RespFull; volver: React.Re
           <h4>Tu correo</h4>
           <input className="cr-in" placeholder="Asunto" value={asunto} maxLength={140} onChange={(e) => setAsunto(e.target.value)} />
           <textarea className="cr-in cm-ta" placeholder="Escribe tu mensaje…" value={cuerpo} maxLength={4000} rows={6} onChange={(e) => setCuerpo(e.target.value)} />
+          <h4 style={{ marginTop: 16 }}>Botón al final <small className="cm-op">· opcional</small></h4>
+          <input className="cr-in" placeholder="Texto del botón (ej: Reservar mesa, Ver la promo)" value={btTexto} maxLength={40} onChange={(e) => setBtTexto(e.target.value)} />
+          {btTexto.trim() && (<>
+            <p className="cm-n" style={{ margin: "10px 0 6px" }}>¿A dónde lleva?</p>
+            <div className="cm-pcts">
+              <button type="button" className={btDestino === "tienda" ? "on" : ""} onClick={() => setBtDestino("tienda")}>Mi tienda online</button>
+              <button type="button" className={btDestino === "otro" ? "on" : ""} onClick={() => setBtDestino("otro")}>Otro link</button>
+            </div>
+            {btDestino === "otro" && <input className="cr-in" style={{ marginTop: 8 }} type="url" inputMode="url" placeholder="https://…" value={btLink} maxLength={500} onChange={(e) => setBtLink(e.target.value)} />}
+          </>)}
         </>) : (<>
           <h4>Tu mensaje <small className="cm-op">· opcional</small></h4>
           <textarea className="cr-in cm-ta" placeholder="Algo que quieras decirle con tus palabras. Va al final, firmado por tu local." value={mensaje} maxLength={1200} rows={3} onChange={(e) => setMensaje(e.target.value)} />

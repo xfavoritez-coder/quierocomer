@@ -10,7 +10,27 @@ export type ArgsCorreo = {
   customerName?: string | null; nota?: number | null; comentario?: string | null; pedidoNumero?: number | null;
   pct?: number | null; codigo?: string | null; vence?: string | null;
   mensaje?: string | null; asunto?: string | null; cuerpo?: string | null; unsubscribeUrl?: string | null;
+  /** Solo «Escribirlo yo»: botón propio al final del correo (texto + link). Sin los dos, no lleva botón. */
+  botonTexto?: string | null; botonUrl?: string | null;
 };
+
+/**
+ * Botón de cada correo (dueño, dic 2026: antes todos decían «Ver la carta», hasta la disculpa).
+ * - Con cupón: «Usar mi descuento».
+ * - Agradecimiento sin cupón: «Pedir de nuevo».
+ * - Disculpa sin cupón: sin botón (el correo invita a responder, no a comprar).
+ * - Escribirlo yo: solo el botón que el local escribió, si lo puso.
+ */
+function boton(a: ArgsCorreo): { texto: string; url: string } | null {
+  if (a.tipo === "libre") {
+    const t = (a.botonTexto || "").trim(), u = (a.botonUrl || "").trim();
+    return t && u ? { texto: t, url: u } : null;
+  }
+  if (!a.storeUrl) return null;
+  if (a.pct && a.codigo) return { texto: "Usar mi descuento", url: a.storeUrl };
+  if (a.tipo === "gracias") return { texto: "Pedir de nuevo", url: a.storeUrl };
+  return null;
+}
 
 const parrafos = (t: string) => t.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#44403C;">${esc(p).replace(/\n/g, "<br/>")}</p>`).join("");
 
@@ -73,10 +93,11 @@ export function armarCorreo(a: ArgsCorreo): { subject: string; html: string; tex
   const t = textos(a);
   const titulo = t.titulo ? `<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#292524;font-weight:800;">${esc(t.titulo)}</h1>` : "";
   const cita = a.tipo === "gracias" && a.comentario ? `<p style="margin:0 0 16px;padding:12px 14px;background:#FAF8F4;border-radius:10px;font-size:14px;font-style:italic;color:#57534E;">«${esc(a.comentario.slice(0, 280))}»</p>` : "";
-  const cta = a.storeUrl ? ctaButton(a.pct && a.codigo ? "Usar mi descuento" : "Ver la carta", a.storeUrl, a.accent) : "";
+  const bt = boton(a);
+  const cta = bt ? ctaButton(bt.texto, bt.url, a.accent) : "";
   const firma = a.tipo === "libre" ? `<p style="margin:16px 0 0;font-size:14px;color:#78716C;">— ${esc(a.storeName)}</p>` : `<p style="margin:16px 0 0;font-size:14px;color:#78716C;">Un abrazo,<br/><b style="color:#44403C;">El equipo de ${esc(a.storeName)}</b></p>`;
   const body = `${titulo}${parrafos(t.cuerpo)}${cita}${bloqueCupon(a)}${a.tipo === "libre" ? "" : bloqueMensaje(a)}${cta}${firma}`;
   const html = wrapRecoveryEmail({ storeName: a.storeName, logoUrl: a.logoUrl, accent: a.accent, bodyHtml: body, storeUrl: a.storeUrl, unsubscribeUrl: a.unsubscribeUrl });
-  const text = [t.titulo, t.cuerpo, a.pct && a.codigo ? `Tu descuento: ${a.pct}% con el código ${a.codigo}${a.vence ? ` (válido hasta el ${a.vence})` : ""}.` : "", a.tipo !== "libre" ? (a.mensaje || "") : "", a.storeUrl || "", `— ${a.storeName}`].filter(Boolean).join("\n\n");
+  const text = [t.titulo, t.cuerpo, a.pct && a.codigo ? `Tu descuento: ${a.pct}% con el código ${a.codigo}${a.vence ? ` (válido hasta el ${a.vence})` : ""}.` : "", a.tipo !== "libre" ? (a.mensaje || "") : "", bt ? `${bt.texto}: ${bt.url}` : "", `— ${a.storeName}`].filter(Boolean).join("\n\n");
   return { subject: t.asunto, html, text };
 }
