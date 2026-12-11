@@ -1127,7 +1127,7 @@ export function Styles() {
       .q .q-kh-n{font-size:40px}
       .q-kh-iz{padding:14px 0 6px}
       .q-kh-mi{gap:7px;margin-top:14px}.q-kh-mi button{padding:10px 9px}.q .q-kh-mi b{font-size:16px}.q-kh-mi small{font-size:11.5px;gap:5px}
-      .q-kh-de{margin:0 -16px}.q-kh-cv{height:88px}
+      .q-kh-de{margin:0 -16px}.q-kh-cv{height:88px}.q-kh-cv0{display:none}
     }
     .q-kx{display:block;margin-top:6px;font-size:11.5px;color:var(--ink3);line-height:1.4}
     .q-kx:has(.q-kxr){display:grid;gap:8px;margin-top:8px}.q-kxr{display:block;min-width:0}
