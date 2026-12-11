@@ -5,8 +5,10 @@ import { esLocalDemo } from "@/lib/cuentaDemo";
 import { cargarBase } from "@/app/api/panel/clientes-v2/datos";
 import { asegurarTablas, nuevoId, type CampanaRow } from "./db";
 import { filtrar, hoyChile, mesDia, type ClienteSeg } from "./segmento";
-import { destinatarios, insertarEnvios, procesar } from "./envio";
+import { destinatarios, insertarEnvios, procesar, tiendaDe } from "./envio";
 import { localesConCampanas } from "./acceso";
+import { CUERPO_CUMPLE } from "./correo";
+import { regalosParaCorreo } from "@/lib/ecommerce/cumpleRegalo";
 
 const DIA = 864e5;
 
@@ -33,8 +35,9 @@ export const AUTOS: AutoDef[] = [
   {
     key: "cumple", nombre: "Cumpleaños", cuando: () => "El día de su cumpleaños",
     asunto: "¡Feliz cumpleaños, {nombre}! 🎂",
-    cuerpo: "En {local} queremos celebrarte. Te dejamos un regalo para que lo disfrutes esta semana.",
-    cupon: { pct: 15, dias: 7 }, cfg: {},
+    // El regalo NO se configura aquí: es el de Mi restaurante › Regalo de cumpleaños (el mismo que ve en la tienda).
+    cuerpo: CUERPO_CUMPLE,
+    cupon: null, cfg: {},
   },
   {
     key: "fiel", nombre: "Cliente fiel", cuando: (c) => `Al completar su pedido número ${c.n ?? 5}`,
@@ -66,6 +69,22 @@ export function candidatos(key: AutoKey, cfg: AutoCfg, todos: ClienteSeg[], now 
     }
   }
   return out;
+}
+
+/** Clientes de la tienda online que cumplen hoy y no están en la base de Clientes con su fecha (p. ej. dejaron su
+ *  cumpleaños en Tienda › Mi cuenta pero nunca se registraron en la carta). Se suman a la automática «Cumpleaños». */
+async function cumplenHoyEnTienda(restaurantId: string, yaEstan: ClienteSeg[]): Promise<ClienteSeg[]> {
+  const [y, m, d] = hoyChile();
+  const ya = new Set(yaEstan.map((x) => x.email.toLowerCase()));
+  const rs = await prisma.$queryRaw<{ id: string; name: string | null; email: string; birthDate: Date }[]>`
+    SELECT q."id", q."name", q."email", q."birthDate" FROM "QRUser" q
+    WHERE q."birthDate" IS NOT NULL AND EXTRACT(MONTH FROM q."birthDate") = ${m} AND EXTRACT(DAY FROM q."birthDate") = ${d}
+      AND EXISTS (SELECT 1 FROM "OnlineOrder" o WHERE o."restaurantId" = ${restaurantId} AND lower(o."customerEmail") = lower(q."email"))
+    LIMIT 2000`.catch(() => []);
+  return rs.filter((r) => !ya.has(r.email.toLowerCase())).map((r) => ({
+    clave: `qr:${r.id}|${y}`, id: r.id, nombre: r.name || "", email: r.email, telefono: "",
+    pedidos: 0, gastado: 0, ticket: 0, ultimo: null, primero: null, plato: null, dias: null, estado: "activo", cumple: r.birthDate.toISOString(),
+  }));
 }
 
 /** Fila de la automática del local (la crea apagada si no existe, con los textos por defecto). */
@@ -112,8 +131,14 @@ export async function correrAutomaticas(hasta: number): Promise<{ inscritos: num
           const ya = new Set(rec.map((r) => r.customerEmail.toLowerCase()));
           lista = lista.filter((x) => !ya.has(x.email.toLowerCase()));
         }
+        if (c.autoKey === "cumple") lista = [...lista, ...(await cumplenHoyEnTienda(c.restaurantId, lista))];
         const { lista: ok } = await destinatarios(c.restaurantId, lista);
-        inscritos += await insertarEnvios(c, ok, { demo: false });
+        // Cumpleaños: lleva el regalo de Mi restaurante (mismo código que ve en la tienda). Sin tienda online no hay dónde
+        // canjearlo, así que va solo el saludo.
+        const regalos = c.autoKey === "cumple"
+          ? ((await tiendaDe(c.restaurantId)).cupones ? await regalosParaCorreo(c.restaurantId, ok.map((x) => x.email)) : new Map())
+          : undefined;
+        inscritos += await insertarEnvios(c, ok, { demo: false, regalos });
         const nuevo = JSON.stringify({ ...cfg, ultimaCorrida: hoy });
         await prisma.$executeRaw`UPDATE "Campana" SET "config" = ${nuevo}::jsonb WHERE "id" = ${c.id}`;
       }

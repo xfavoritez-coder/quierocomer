@@ -1,6 +1,6 @@
 import { runBirthdayPushes } from "../lib/loyalty/birthdayPush";
 
-runBirthdayPushes()
+runBirthdayPushes({ forzar: true })
   .then((result) => {
     console.log("Resultado:", JSON.stringify(result, null, 2));
     process.exit(0);

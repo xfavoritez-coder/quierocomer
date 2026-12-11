@@ -158,7 +158,11 @@ function RegaloCumple({ rid, tienda, avisar }: { rid: string; tienda: boolean; a
   useEffect(() => {
     let vivo = true;
     fetch(`/api/panel/cumple-regalo?restaurantId=${rid}`).then((x) => (x.ok ? x.json() : null)).then((j) => {
-      if (vivo && j?.regalo) { setR(j.regalo); setOrig(j.regalo); }
+      if (vivo && j?.regalo) {
+        setR(j.regalo); setOrig(j.regalo);
+        // Desde Campañas › Cumpleaños («Cambiar el regalo») se llega con #regalo-cumple: bajar hasta la caja.
+        if (location.hash === "#regalo-cumple") requestAnimationFrame(() => document.getElementById("regalo-cumple")?.scrollIntoView({ behavior: "smooth", block: "center" }));
+      }
     }).catch(() => {});
     return () => { vivo = false; };
   }, [rid]);
@@ -178,9 +182,9 @@ function RegaloCumple({ rid, tienda, avisar }: { rid: string; tienda: boolean; a
   }
   const TIPOS: [Regalo["tipo"], string][] = [["saludo", "Solo el saludo"], ["pct", "% de descuento"], ["regalo", "Un regalo"]];
   return (
-    <div className="q-box mr-b">
+    <div className="q-box mr-b" id="regalo-cumple">
       <div className="q-eb">Regalo de cumpleaños</div>
-      <p className="mr-mut">El día de su cumpleaños, el cliente con cuenta en tu tienda online ve un saludo y tu regalo, que se aplica solo al pagar. Un regalo por cliente al año.</p>
+      <p className="mr-mut">El día de su cumpleaños, el cliente ve un saludo y tu regalo al entrar a tu tienda online, y se aplica solo al pagar. Si tienes Campañas y recuperación con el correo de <a href="/panel/campanas/automaticas">Cumpleaños</a> encendido, ese día también le llega por correo, con este mismo regalo. Un solo regalo por cliente al año.</p>
       {!tienda && <p className="mr-av">Se muestra en tu tienda online, que esta sucursal aún no tiene activa.</p>}
       <div className="q-f"><label>Qué le regalas</label>
         <div className="mr-seg mr-segw">{TIPOS.map(([v, l]) => <button key={v} type="button" className={r.tipo === v ? "is-on" : ""} onClick={() => setR({ ...r, tipo: v })}>{l}</button>)}</div></div>

@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   if (!rid || !(await puede(req, rid))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   const ej = (b!.ejemplo && typeof b!.ejemplo === "object" ? b!.ejemplo : {}) as { nombre?: string; plato?: string | null; dias?: number | null };
   const r = await vistaPrevia(rid, {
-    asunto: texto(b!.asunto, 200) || "(sin asunto)", cuerpo: texto(b!.cuerpo, 5000), cupon: limpiarCupon(b!.cupon),
+    asunto: texto(b!.asunto, 200) || "(sin asunto)", cuerpo: texto(b!.cuerpo, 5000), cupon: limpiarCupon(b!.cupon), cumple: b!.cumple === true,
     ejemplo: { nombre: texto(ej.nombre, 60) || undefined, plato: typeof ej.plato === "string" ? ej.plato.slice(0, 120) : null, dias: typeof ej.dias === "number" ? ej.dias : null },
   });
   return NextResponse.json(r);

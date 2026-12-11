@@ -6,7 +6,8 @@ import { esLocalDemo } from "@/lib/cuentaDemo";
 import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { asegurarTablas, marcaDe, sucursalesMarca, nuevoId, type CampanaRow } from "./db";
 import { clientesDe, limpiarFiltros, type ClienteSeg } from "./segmento";
-import { codigoCupon, correoHtml, correoTexto, personalizar } from "./correo";
+import { CUERPO_CUMPLE, CUERPO_CUMPLE_SALUDO, codigoCupon, correoHtml, correoTexto, personalizar, type CuponCorreo } from "./correo";
+import { leerRegalo, esCuponCumple, type RegaloCorreo } from "@/lib/ecommerce/cumpleRegalo";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_URL || "https://quierocomer.com";
 export const TOPE = 5000;
@@ -75,14 +76,18 @@ export async function destinatarios(restaurantId: string, clientes: ClienteSeg[]
 type FilaEnvio = { id: string; clave: string; email: string; nombre: string; telefono: string; vars: string; cupon: string | null; cuponPct: number | null; cuponVence: Date | null };
 
 /** Inserta destinatarios (si ya estaban en esta campaña, no se repiten). Devuelve cuántos quedaron nuevos. */
-export async function insertarEnvios(c: Pick<CampanaRow, "id" | "restaurantId" | "cupon">, lista: ClienteSeg[], opts: { demo: boolean; claveSufijo?: string } ): Promise<number> {
+export async function insertarEnvios(c: Pick<CampanaRow, "id" | "restaurantId" | "cupon">, lista: ClienteSeg[], opts: { demo: boolean; claveSufijo?: string; regalos?: Map<string, RegaloCorreo> } ): Promise<number> {
   if (!lista.length) return 0;
   const vence = c.cupon ? new Date(Date.now() + Math.max(1, c.cupon.dias) * DIA) : null;
-  const filas: FilaEnvio[] = lista.map((x) => ({
-    id: nuevoId(), clave: x.clave + (opts.claveSufijo || ""), email: x.email.toLowerCase(), nombre: x.nombre, telefono: x.telefono || "",
-    vars: JSON.stringify({ plato: x.plato, dias: x.dias }),
-    cupon: c.cupon ? codigoCupon(x.nombre) : null, cuponPct: c.cupon ? c.cupon.pct : null, cuponVence: vence,
-  }));
+  const filas: FilaEnvio[] = lista.map((x) => {
+    const base = { id: nuevoId(), clave: x.clave + (opts.claveSufijo || ""), email: x.email.toLowerCase(), nombre: x.nombre, telefono: x.telefono || "" };
+    // Cumpleaños: el cupón es el regalo de Mi restaurante (el mismo código CUMPLE-… que ve en la tienda), no uno propio.
+    if (opts.regalos) {
+      const r = opts.regalos.get(base.email);
+      return { ...base, vars: JSON.stringify({ plato: x.plato, dias: x.dias, regalo: r?.tipo === "regalo" ? r.texto : null }), cupon: r?.codigo ?? null, cuponPct: r?.tipo === "pct" ? r.pct : null, cuponVence: r?.vence ?? null };
+    }
+    return { ...base, vars: JSON.stringify({ plato: x.plato, dias: x.dias }), cupon: c.cupon ? codigoCupon(x.nombre) : null, cuponPct: c.cupon ? c.cupon.pct : null, cuponVence: vence };
+  });
   let n = 0;
   const estado = opts.demo ? "demo" : "pendiente";
   const sentAt = opts.demo ? new Date() : null;
@@ -118,7 +123,22 @@ export async function lanzar(c: CampanaRow): Promise<{ total: number; demo: bool
   return { total, demo };
 }
 
-type EnvioRow = { id: string; email: string; nombre: string | null; vars: { plato?: string | null; dias?: number | null }; cupon: string | null; cuponPct: number | null; cuponVence: Date | null };
+type EnvioRow = { id: string; email: string; nombre: string | null; vars: { plato?: string | null; dias?: number | null; regalo?: string | null }; cupon: string | null; cuponPct: number | null; cuponVence: Date | null };
+
+/** Cupón de una fila: % de descuento, o el regalo de cumpleaños (texto) si el local regala un producto. */
+function cuponDeFila(f: Pick<EnvioRow, "cupon" | "cuponPct" | "cuponVence" | "vars">): CuponCorreo | null {
+  if (!f.cupon || !f.cuponVence) return null;
+  const regalo = f.vars?.regalo || null;
+  if (!f.cuponPct && !regalo) return null;
+  return { codigo: f.cupon, pct: f.cuponPct || 0, vence: new Date(f.cuponVence), regalo, cumple: esCuponCumple(f.cupon) };
+}
+
+/** Cupón de ejemplo del correo de cumpleaños (vista previa y prueba): el regalo configurado en Mi restaurante. */
+async function cuponCumpleEjemplo(restaurantId: string, codigo: string): Promise<CuponCorreo | null> {
+  const r = await leerRegalo(restaurantId);
+  if (r.tipo === "saludo") return null;
+  return { codigo, pct: r.tipo === "pct" ? r.pct : 0, vence: new Date(Date.now() + r.dias * DIA), regalo: r.tipo === "regalo" ? r.texto : null, cumple: true };
+}
 
 /** Manda los pendientes de una campaña por lotes de 100 hasta `hasta` (ms epoch). Seguro ante corridas en paralelo. */
 export async function procesar(c: CampanaRow, hasta: number): Promise<{ enviados: number; fallidos: number; quedan: boolean }> {
@@ -137,11 +157,12 @@ export async function procesar(c: CampanaRow, hasta: number): Promise<{ enviados
     const correos = filas.map((f) => {
       const v = { nombre: f.nombre, plato: f.vars?.plato ?? null, dias: f.vars?.dias ?? null, cupon: f.cupon, local: t.nombre };
       const asunto = personalizar(c.asunto, v);
-      const cuerpo = personalizar(c.cuerpo, v);
+      const cupon = cuponDeFila(f);
+      // Cumpleaños sin regalo («Solo el saludo»): el texto por defecto no promete un regalo que no va.
+      const cuerpo = personalizar(c.tipo === "auto" && c.autoKey === "cumple" && !cupon && c.cuerpo.trim() === CUERPO_CUMPLE ? CUERPO_CUMPLE_SALUDO : c.cuerpo, v);
       const logId = crypto.randomUUID();
       const bajaUrl = `${BASE}/api/campanas/baja?t=${f.id}`;
       const ctaUrl = `${BASE}/api/email/track/click?eid=${logId}&url=${encodeURIComponent(t.url)}`;
-      const cupon = f.cupon && f.cuponPct && f.cuponVence ? { codigo: f.cupon, pct: f.cuponPct, vence: new Date(f.cuponVence) } : null;
       return {
         f, logId, asunto,
         html: correoHtml({ local: t.nombre, logoUrl: t.logoUrl, accent: t.accent, asunto, cuerpo, cupon, ctaUrl, bajaUrl, pixelUrl: `${BASE}/api/email/track/open?eid=${logId}` }),
@@ -191,12 +212,13 @@ export async function procesar(c: CampanaRow, hasta: number): Promise<{ enviados
 }
 
 /** Correo de prueba al dueño, con datos de ejemplo. */
-export async function enviarPrueba(restaurantId: string, a: { email: string; asunto: string; cuerpo: string; cupon: { pct: number; dias: number } | null; ejemplo?: { nombre?: string; plato?: string | null; dias?: number | null } }): Promise<boolean> {
+export async function enviarPrueba(restaurantId: string, a: { email: string; asunto: string; cuerpo: string; cupon: { pct: number; dias: number } | null; cumple?: boolean; ejemplo?: { nombre?: string; plato?: string | null; dias?: number | null } }): Promise<boolean> {
   const t = await tiendaDe(restaurantId);
-  const cupon = a.cupon && t.cupones ? { codigo: "PRUEBA-XXXXX", pct: a.cupon.pct, vence: new Date(Date.now() + a.cupon.dias * DIA) } : null;
+  const cupon: CuponCorreo | null = a.cumple ? (t.cupones ? await cuponCumpleEjemplo(restaurantId, "CUMPLE-PRUEBA") : null)
+    : a.cupon && t.cupones ? { codigo: "PRUEBA-XXXXX", pct: a.cupon.pct, vence: new Date(Date.now() + a.cupon.dias * DIA) } : null;
   const v = { nombre: a.ejemplo?.nombre || "Camila", plato: a.ejemplo?.plato ?? null, dias: a.ejemplo?.dias ?? 34, cupon: cupon?.codigo ?? null, local: t.nombre };
   const asunto = "[Prueba] " + personalizar(a.asunto, v);
-  const cuerpo = personalizar(a.cuerpo, v);
+  const cuerpo = personalizar(a.cumple && !cupon && a.cuerpo.trim() === CUERPO_CUMPLE ? CUERPO_CUMPLE_SALUDO : a.cuerpo, v);
   const html = correoHtml({ local: t.nombre, logoUrl: t.logoUrl, accent: t.accent, asunto, cuerpo, cupon, ctaUrl: t.url, bajaUrl: `${BASE}/correos/baja` });
   const key = process.env.RESEND_API_KEY;
   if (!key) { console.log(`[campanas dev] prueba → ${a.email} | ${asunto}`); return true; }
@@ -210,12 +232,14 @@ export async function enviarPrueba(restaurantId: string, a: { email: string; asu
 }
 
 /** Vista previa (HTML) con un cliente de ejemplo. */
-export async function vistaPrevia(restaurantId: string, a: { asunto: string; cuerpo: string; cupon: { pct: number; dias: number } | null; ejemplo?: { nombre?: string; plato?: string | null; dias?: number | null } }) {
+export async function vistaPrevia(restaurantId: string, a: { asunto: string; cuerpo: string; cupon: { pct: number; dias: number } | null; cumple?: boolean; ejemplo?: { nombre?: string; plato?: string | null; dias?: number | null } }) {
   const t = await tiendaDe(restaurantId);
-  const cupon = a.cupon && t.cupones ? { codigo: codigoCupon(a.ejemplo?.nombre || "Camila"), pct: a.cupon.pct, vence: new Date(Date.now() + a.cupon.dias * DIA) } : null;
+  const cupon: CuponCorreo | null = a.cumple ? (t.cupones ? await cuponCumpleEjemplo(restaurantId, "CUMPLE-7KQ2XM") : null)
+    : a.cupon && t.cupones ? { codigo: codigoCupon(a.ejemplo?.nombre || "Camila"), pct: a.cupon.pct, vence: new Date(Date.now() + a.cupon.dias * DIA) } : null;
   const v = { nombre: a.ejemplo?.nombre || "Camila", plato: a.ejemplo?.plato ?? null, dias: a.ejemplo?.dias ?? 34, cupon: cupon?.codigo ?? null, local: t.nombre };
   const asunto = personalizar(a.asunto, v);
-  return { asunto, html: correoHtml({ local: t.nombre, logoUrl: t.logoUrl, accent: t.accent, asunto, cuerpo: personalizar(a.cuerpo, v), cupon, ctaUrl: "#", bajaUrl: "#" }) };
+  const cuerpo = a.cumple && !cupon && a.cuerpo.trim() === CUERPO_CUMPLE ? CUERPO_CUMPLE_SALUDO : a.cuerpo;
+  return { asunto, html: correoHtml({ local: t.nombre, logoUrl: t.logoUrl, accent: t.accent, asunto, cuerpo: personalizar(cuerpo, v), cupon, ctaUrl: "#", bajaUrl: "#" }) };
 }
 
 /** Marca quién pidió dentro de los 7 días siguientes al correo (y si usó el cupón). */

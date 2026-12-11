@@ -23,11 +23,19 @@ export function personalizar(txt: string, v: Vars): string {
     .replace(/\{local\}/g, v.local);
 }
 
+/** Cupón del correo. `regalo` (texto) = regalo de cumpleaños que no es un %; `cumple` = el título dice «regalo de cumpleaños». */
+export type CuponCorreo = { codigo: string; pct: number; vence: Date; regalo?: string | null; cumple?: boolean };
+const tituloCupon = (c: CuponCorreo) => c.regalo ? `Tu regalo de cumpleaños: ${c.regalo}` : c.cumple ? `Tu regalo de cumpleaños: ${c.pct}% de descuento` : `Tu cupón de ${c.pct}% de descuento`;
+
+/** Cuerpo por defecto del correo de cumpleaños y el que se usa cuando el local eligió «Solo el saludo» (sin regalo). */
+export const CUERPO_CUMPLE = "En {local} queremos celebrarte. Te dejamos un regalo para que lo disfrutes esta semana.";
+export const CUERPO_CUMPLE_SALUDO = "En {local} queremos celebrarte y desearte un día increíble. ¡Que lo pases muy bien!";
+
 export const fechaLarga = (d: Date) => d.toLocaleDateString("es-CL", { day: "numeric", month: "long", timeZone: "America/Santiago" });
 
 export function correoHtml(a: {
   local: string; logoUrl: string | null; accent: string; asunto: string; cuerpo: string;
-  cupon: { codigo: string; pct: number; vence: Date } | null; ctaUrl: string; ctaTexto?: string; bajaUrl: string; pixelUrl?: string | null;
+  cupon: CuponCorreo | null; ctaUrl: string; ctaTexto?: string; bajaUrl: string; pixelUrl?: string | null;
 }): string {
   const color = /^#[0-9a-f]{6}$/i.test(a.accent) ? a.accent : "#E4572E";
   const parrafos = a.cuerpo.split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#333">${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
@@ -36,7 +44,7 @@ export function correoHtml(a: {
     : `<span style="font-size:20px;font-weight:800;color:#fff">${esc(a.local)}</span>`;
   const cupon = a.cupon ? `
     <div style="border:2px dashed ${color};border-radius:12px;text-align:center;padding:14px;margin:6px 0 18px">
-      <div style="font-size:13px;color:#666;margin-bottom:4px">Tu cupón de ${a.cupon.pct}% de descuento</div>
+      <div style="font-size:13px;color:#666;margin-bottom:4px">${esc(tituloCupon(a.cupon))}</div>
       <div style="font-family:'Courier New',monospace;font-size:20px;font-weight:700;letter-spacing:1px;white-space:nowrap;color:${color}">${esc(a.cupon.codigo)}</div>
       <div style="font-size:12px;color:#888;margin-top:4px">Válido hasta el ${fechaLarga(a.cupon.vence)} · un solo uso en la tienda online</div>
     </div>` : "";
@@ -56,10 +64,10 @@ Recibes este correo porque eres cliente de ${esc(a.local)}.<br><a href="${esc(a.
 </body></html>`;
 }
 
-export function correoTexto(a: { cuerpo: string; cupon: { codigo: string; pct: number; vence: Date } | null; ctaUrl: string; bajaUrl: string; local: string }): string {
+export function correoTexto(a: { cuerpo: string; cupon: CuponCorreo | null; ctaUrl: string; bajaUrl: string; local: string }): string {
   return [
     a.cuerpo,
-    a.cupon ? `\nTu cupón de ${a.cupon.pct}% de descuento: ${a.cupon.codigo} (válido hasta el ${fechaLarga(a.cupon.vence)}).` : "",
+    a.cupon ? `\n${tituloCupon(a.cupon)}: ${a.cupon.codigo} (válido hasta el ${fechaLarga(a.cupon.vence)}).` : "",
     `\nPide aquí: ${a.ctaUrl}`,
     `\n—\nNo quieres recibir más correos de ${a.local}: ${a.bajaUrl}`,
   ].join("\n");

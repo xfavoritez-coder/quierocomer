@@ -48,12 +48,13 @@ async function cuponesDe(email: string, restaurantId: string): Promise<{ codigo:
     }).catch(() => []),
     prisma.$queryRaw<{ cupon: string; cuponVence: Date | null }[]>`
       SELECT "cupon","cuponVence" FROM "CampanaEnvio"
-      WHERE lower("email") = lower(${email}) AND "cupon" IS NOT NULL AND "estado" = 'enviado' AND "cuponUsado" = false
+      WHERE lower("email") = lower(${email}) AND "cupon" IS NOT NULL AND "cupon" NOT LIKE 'CUMPLE-%' AND "estado" = 'enviado' AND "cuponUsado" = false
         AND ("cuponVence" IS NULL OR "cuponVence" > now()) AND "restaurantId" = ANY(${marca})
       ORDER BY "createdAt" DESC LIMIT 5`.catch(() => []),
   ]);
   const candidatos = [
     ...rec.map((r) => ({ codigo: r.couponCode as string, vence: null as Date | null, origen: "Te echamos de menos" })),
+    // El regalo de cumpleaños que llegó por correo (CUMPLE-…) no va aquí: sale abajo como «Regalo de cumpleaños».
     ...camp.map((c) => ({ codigo: c.cupon, vence: c.cuponVence, origen: "Campaña" })),
   ];
   const out: { codigo: string; pct: number; vence: string | null; origen: string }[] = [];

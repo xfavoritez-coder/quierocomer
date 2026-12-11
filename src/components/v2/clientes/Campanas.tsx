@@ -38,6 +38,7 @@ type Datos = {
   resumen: { enviados: number; abiertos: number; pidieron: number; ventas: number };
   presets: { key: string; nombre: string; desc: string; filtros: Filtros; total: number }[];
   platos: string[]; autos: Auto[]; campanas: Camp[];
+  regaloCumple?: string | null;
 };
 type Seg = {
   total: number; base: number; reciben: number; sinCorreo: number; deBaja: number; recien: number; sobreTope: number;
@@ -303,7 +304,7 @@ function Automaticas({ d, rid, setSp, aviso, recargar }: { d: Datos; rid: string
                 <button type="button" role="switch" aria-checked={v} aria-label={v ? `Apagar ${a.nombre}` : `Encender ${a.nombre}`} disabled={ocup === a.key} className={`q-swb${v ? " on" : ""}`} onClick={() => cambiar(a)} />
               </div>
               <b>{a.nombre}</b>
-              <small>{a.cuando}{a.cupon ? `, con ${a.cupon.pct}% de descuento` : ""}.</small>
+              <small>{a.cuando}{a.key === "cumple" ? (d.regaloCumple && d.tienda.cupones ? `, con su regalo: ${d.regaloCumple}` : "") : a.cupon ? `, con ${a.cupon.pct}% de descuento` : ""}.</small>
               <div className="cp-ac-n">
                 {v || a.enviados30 ? <><span><b>{nf(a.enviados30)}</b> enviados</span><span><b>{nf(a.pidieron30)}</b> volvieron</span><span className={a.ventas30 ? "up" : ""}><b>{fmt(a.ventas30)}</b></span></> : <span>Apagada</span>}
               </div>
@@ -594,8 +595,8 @@ function EditorFiltros({ f, setF, platos }: { f: Filtros; setF: (f: Filtros) => 
   );
 }
 
-function Mensaje({ asunto, setAsunto, cuerpo, setCuerpo, cupon, setCupon, cupones }: {
-  asunto: string; setAsunto: (s: string) => void; cuerpo: string; setCuerpo: (s: string) => void; cupon: Cupon; setCupon: (c: Cupon) => void; cupones: boolean;
+function Mensaje({ asunto, setAsunto, cuerpo, setCuerpo, cupon, setCupon, cupones, sinCupon }: {
+  asunto: string; setAsunto: (s: string) => void; cuerpo: string; setCuerpo: (s: string) => void; cupon: Cupon; setCupon: (c: Cupon) => void; cupones: boolean; sinCupon?: boolean;
 }) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const insertar = (v: string) => {
@@ -610,7 +611,7 @@ function Mensaje({ asunto, setAsunto, cuerpo, setCuerpo, cupon, setCupon, cupone
       <div className="q-f"><label>Asunto</label><input value={asunto} onChange={(e) => setAsunto(e.target.value)} maxLength={200} placeholder="{nombre}, te guardamos tu mesa" /></div>
       <div className="q-f"><label>Texto</label><textarea ref={ta} rows={6} value={cuerpo} onChange={(e) => setCuerpo(e.target.value)} maxLength={5000} /></div>
       <div className="cp-vars"><small>Agregar al texto:</small>{VARS.map(([v, l]) => <button key={v} onClick={() => insertar(v)}>{l}</button>)}</div>
-      <div className={`cp-cup${cupon ? " on" : ""}${cupones ? "" : " off"}`}>
+      {!sinCupon && <div className={`cp-cup${cupon ? " on" : ""}${cupones ? "" : " off"}`}>
         <button type="button" role="switch" aria-checked={!!cupon} aria-label="Incluir cupón" disabled={!cupones} className={`q-swb${cupon ? " on" : ""}`} onClick={() => setCupon(cupon ? null : { pct: 15, dias: 7 })} />
         <div>
           <b>Incluir cupón de descuento</b>
@@ -624,19 +625,19 @@ function Mensaje({ asunto, setAsunto, cuerpo, setCuerpo, cupon, setCupon, cupone
             </div>
           )}
         </div>
-      </div>
+      </div>}
     </>
   );
 }
 
-function VistaPrevia({ rid, asunto, cuerpo, cupon, ejemplo }: { rid: string; asunto: string; cuerpo: string; cupon: Cupon; ejemplo?: { nombre: string; plato: string | null; dias: number | null } }) {
+function VistaPrevia({ rid, asunto, cuerpo, cupon, ejemplo, cumple }: { rid: string; asunto: string; cuerpo: string; cupon: Cupon; ejemplo?: { nombre: string; plato: string | null; dias: number | null }; cumple?: boolean }) {
   const [html, setHtml] = useState<string | null>(null);
   const [alto, setAlto] = useState(520);
-  const key = JSON.stringify({ asunto, cuerpo, cupon, ejemplo });
+  const key = JSON.stringify({ asunto, cuerpo, cupon, ejemplo, cumple });
   useEffect(() => {
     let vivo = true;
     const t = setTimeout(async () => {
-      const r = await fetch("/api/panel/campanas/vista", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, asunto, cuerpo, cupon, ejemplo }) }).catch(() => null);
+      const r = await fetch("/api/panel/campanas/vista", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, asunto, cuerpo, cupon, ejemplo, cumple: !!cumple }) }).catch(() => null);
       const j = r?.ok ? await r.json() : null;
       if (vivo && j?.html) setHtml(j.html);
     }, 400);
@@ -798,17 +799,31 @@ function EditarAuto({ rid, d, k, setSp, aviso, recargar }: { rid: string; d: Dat
         {k === "fiel" && (
           <div className="q-f" style={{ marginTop: 10 }}><label>Al completar el pedido número</label><input inputMode="numeric" value={n} onChange={(e) => setN(Math.min(100, Number(e.target.value.replace(/\D/g, "")) || 0))} onBlur={() => setN(Math.max(2, n))} /></div>
         )}
-        {k === "cumple" && <p className="q-note">Usa la fecha de cumpleaños que dejaron en el menú digital o en Loyalty.</p>}
+        {k === "cumple" && <p className="q-note">Usa la fecha de cumpleaños que dejaron en el menú digital, en la tienda online o en Loyalty.</p>}
         {d.demo && <p className="cp-demo" style={{ marginTop: 10 }}>Cuenta demo: puedes encenderla, pero nunca se envían correos reales.</p>}
         <p className="q-note">Últimos 30 días: {nf(a.enviados30)} enviados · {nf(a.pidieron30)} volvieron · {fmt(a.ventas30)} en ventas.</p>
       </div>
       <div className="q-sec">
         <h4>El correo</h4>
-        <Mensaje asunto={asunto} setAsunto={setAsunto} cuerpo={cuerpo} setCuerpo={setCuerpo} cupon={cupon} setCupon={setCupon} cupones={d.tienda.cupones} />
+        <Mensaje asunto={asunto} setAsunto={setAsunto} cuerpo={cuerpo} setCuerpo={setCuerpo} cupon={cupon} setCupon={setCupon} cupones={d.tienda.cupones} sinCupon={k === "cumple"} />
+        {k === "cumple" && (
+          // Un solo regalo de cumpleaños (dueño, dic 2026): el correo lleva el regalo de Mi restaurante, el mismo que el
+          // cliente ve en la tienda, con el mismo código. Así nunca recibe dos regalos.
+          <div className="cp-reg">
+            <i>🎁</i>
+            <div>
+              <b>{!d.tienda.cupones ? "Solo el saludo" : d.regaloCumple ? `Su regalo: ${d.regaloCumple}` : "Solo el saludo, sin regalo"}</b>
+              <small>{!d.tienda.cupones
+                ? "El regalo se canjea en la Tienda online. Actívala para incluirlo en este correo."
+                : "Es el regalo de cumpleaños de tu local, el mismo que el cliente ve en tu tienda online y con el mismo código. Un solo regalo por cliente al año."}</small>
+              {d.tienda.cupones && <a href="/panel/configuracion/general#regalo-cumple">Cambiar el regalo <ArrowRight /></a>}
+            </div>
+          </div>
+        )}
       </div>
       <div className="q-sec">
         <h4>Vista previa</h4>
-        <VistaPrevia rid={rid} asunto={asunto} cuerpo={cuerpo} cupon={cupon} />
+        <VistaPrevia rid={rid} asunto={asunto} cuerpo={cuerpo} cupon={cupon} cumple={k === "cumple"} />
       </div>
     </Panel>
   );
@@ -816,6 +831,10 @@ function EditarAuto({ rid, d, k, setSp, aviso, recargar }: { rid: string; d: Dat
 
 // ───────────────────────── Estilos ─────────────────────────
 const CSS = `
+.cp-reg{display:flex;gap:12px;align-items:flex-start;border:1px solid #F7DD9A;background:#FFF9EA;border-radius:12px;padding:12px 14px;margin-top:12px}
+.cp-reg>i{font-style:normal;font-size:20px;line-height:1.2}.cp-reg b{display:block;font-size:14px;color:var(--ink)}
+.cp-reg small{display:block;font-size:12.5px;color:var(--ink2);line-height:1.45;margin-top:2px}
+.cp-reg a{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:13px;font-weight:700;color:#A86E00;text-decoration:none}.cp-reg a svg{width:14px;height:14px}
 .cp-suc{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 16px}
 .cp-suc>span{font-size:12.5px;color:var(--ink3);font-weight:600;margin-right:4px}
 .cp-suc button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;font:inherit;font-size:13px;font-weight:600;color:var(--ink2);cursor:pointer;white-space:nowrap}

@@ -9,11 +9,15 @@ import { sendGoogleObjectMessage } from "@/lib/wallet/google";
  *
  * @returns resumen de restaurantes y destinatarios procesados
  */
-export async function runBirthdayPushes(): Promise<{ restaurants: number; members: number }> {
-  const today = new Date();
-  const month = today.getMonth() + 1;
-  const day = today.getDate();
-  const yearStart = new Date(today.getFullYear(), 0, 1); // 1 ene de este año
+export async function runBirthdayPushes(opts: { forzar?: boolean } = {}): Promise<{ restaurants: number; members: number }> {
+  // Fecha y hora de Chile (dueño, dic 2026): antes usaba la fecha UTC del servidor y el cron diario corre a las 03:59 UTC
+  // (23:59 de Chile en invierno), así que el aviso llegaba la noche anterior. Ahora se envía solo de 10:00 a 21:00 de
+  // Chile, el mismo día del cumpleaños (lo llama el cron de Campañas, cada 10 minutos; el cron diario ya no envía nada).
+  const now = new Date();
+  const [y, month, day] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(now).split("-").map(Number);
+  const hora = Number(now.toLocaleString("en-US", { timeZone: "America/Santiago", hour: "numeric", hour12: false })) % 24;
+  if (!opts.forzar && (hora < 10 || hora >= 21)) return { restaurants: 0, members: 0 };
+  const yearStart = new Date(Date.UTC(y, 0, 1, 3)); // 1 ene de este año en Chile
 
   // Programas con cumpleaños activado
   const programs = await prisma.loyaltyProgram.findMany({

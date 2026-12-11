@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { asegurarTablas, type CampanaRow } from "@/lib/campanas/db";
 import { atribuir, lanzar, leerCampana, limpiarColgados, procesar } from "@/lib/campanas/envio";
 import { correrAutomaticas } from "@/lib/campanas/auto";
+import { runBirthdayPushes } from "@/lib/loyalty/birthdayPush";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -36,6 +37,11 @@ export async function GET(req: NextRequest) {
       if (Date.now() > hasta) break;
       const c = await leerCampana(id);
       if (c) enviados += (await procesar(c, hasta).catch((e) => { errores.push(`enviar ${id}: ${(e as Error).message}`.slice(0, 200)); return { enviados: 0 }; })).enviados;
+    }
+    // Loyalty: aviso de cumpleaños en la tarjeta Wallet, el mismo día a partir de las 10:00 de Chile (una vez por año).
+    if (Date.now() < hasta) {
+      const r = await runBirthdayPushes().catch((e) => { errores.push(`loyalty cumple: ${(e as Error).message}`.slice(0, 200)); return null; });
+      if (r?.members) console.log(`[campanas] Loyalty cumpleaños: ${r.members} miembros en ${r.restaurants} locales`);
     }
     if (Date.now() < hasta) {
       const a = await correrAutomaticas(hasta);

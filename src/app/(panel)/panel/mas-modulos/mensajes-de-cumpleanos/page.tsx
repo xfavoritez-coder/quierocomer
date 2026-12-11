@@ -1,8 +1,8 @@
-"use client";
-// Módulo «Mensajes de cumpleaños» (004 «Clientes v56», v57-v59). Solo existe en el diseño nuevo:
-// en el actual (v1) lleva a Mi suscripción, igual que Más módulos.
-import { pickUi } from "@/components/v2/pick";
-import MasModulosV1 from "@/components/v2/modulos/SoloV2";
-import CumpleanosV2 from "@/components/v2/clientes/Cumpleanos";
+// Módulo «Mensajes de cumpleaños» (dueño, dic 2026): nunca se terminó (no enviaba ni cobraba) y hacía lo mismo que el
+// correo automático de Cumpleaños de Campañas y recuperación, que sí funciona y lleva el regalo de Mi restaurante.
+// La pantalla antigua sigue en src/components/v2/clientes/Cumpleanos.tsx (no se borró); esta ruta ahora lleva allá.
+import { redirect } from "next/navigation";
 
-export default pickUi(MasModulosV1, CumpleanosV2);
+export default function Page() {
+  redirect("/panel/campanas/automaticas");
+}

@@ -8,6 +8,7 @@ import { atribuir, bajasDe, lanzar, leerCampana, okEmail, procesar, tiendaDe } f
 import { AUTOS, type AutoCfg } from "@/lib/campanas/auto";
 import { correoSesion, limpiarCupon, puede, texto } from "./comun";
 import { tieneCampanas } from "@/lib/campanas/acceso";
+import { describirRegalo, leerRegalo } from "@/lib/ecommerce/cumpleRegalo";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
   try {
     await asegurarTablas();
     await atribuir(rid).catch((e) => console.error("[campanas] atribuir", e));
-    const [base, tienda, demo, filas, stats, s30, email, bajas, rest] = await Promise.all([
+    const [base, tienda, demo, filas, stats, s30, email, bajas, rest, regalo] = await Promise.all([
       lite ? Promise.resolve({ grupos: [] } as unknown as Awaited<ReturnType<typeof cargarBase>>) : cargarBase(rid),
       tiendaDe(rid),
       esLocalDemo(rid),
@@ -42,6 +43,7 @@ export async function GET(req: NextRequest) {
       correoSesion(req),
       lite ? Promise.resolve(new Set<string>()) : bajasDe(rid),
       prisma.restaurant.findUnique({ where: { id: rid }, select: { ecommerceStoreConfig: true } }),
+      leerRegalo(rid),
     ]);
     const recCfg = (rest?.ecommerceStoreConfig as { recovery?: { enabled?: boolean; recoveryIncentive?: { couponPercent?: number } } } | null)?.recovery;
     const todos = filtrar(base.grupos, {});
@@ -57,7 +59,7 @@ export async function GET(req: NextRequest) {
       const s = f ? st30.get(f.id) : undefined;
       return {
         key: a.key, nombre: a.nombre, cuando: a.cuando(cfg), activa: !!f?.activa,
-        asunto: f?.asunto ?? a.asunto, cuerpo: f?.cuerpo ?? a.cuerpo, cupon: f ? f.cupon : a.cupon, cfg: { dias: cfg.dias, n: cfg.n },
+        asunto: f?.asunto ?? a.asunto, cuerpo: f?.cuerpo ?? a.cuerpo, cupon: a.key === "cumple" ? null : f ? f.cupon : a.cupon, cfg: { dias: cfg.dias, n: cfg.n },
         enviados30: s?.enviados || 0, pidieron30: s?.pidieron || 0, ventas30: s?.ventas || 0,
       };
     });
@@ -71,6 +73,8 @@ export async function GET(req: NextRequest) {
       presets: PRESETS.map((p) => ({ ...p, total: conCorreo(filtrar(base.grupos, p.filtros)) })),
       platos: platosTop(base.grupos),
       autos,
+      // Cumpleaños lleva el regalo de Mi restaurante (el mismo que ve en la tienda), no un cupón propio.
+      regaloCumple: describirRegalo(regalo),
       campanas: filas.filter((f) => f.tipo === "manual").map((f) => ({
         id: f.id, nombre: f.nombre, estado: f.estado, filtros: f.filtros, asunto: f.asunto, cuerpo: f.cuerpo, cupon: f.cupon,
         programadaPara: f.programadaPara, enviadaAt: f.enviadaAt, createdAt: f.createdAt, total: f.total,

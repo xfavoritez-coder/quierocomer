@@ -98,8 +98,10 @@ export async function regaloDelCliente(restaurantId: string, u: { id: string; em
   if (cfg.tipo === "saludo") return { esHoy: v.esHoy, regalo: null };
   try {
     await tablas();
+    // Mismo regalo que le llegó por correo (Campañas › Cumpleaños): se busca también por correo.
     let fila = (await prisma.$queryRaw<{ cupon: string; tipo: string; pct: number | null; texto: string | null; vence: Date }[]>`
-      SELECT "cupon","tipo","pct","texto","vence" FROM "CumpleCupon" WHERE "restaurantId" = ${restaurantId} AND "qrUserId" = ${u.id} AND "anio" = ${v.anio} LIMIT 1`)[0];
+      SELECT "cupon","tipo","pct","texto","vence" FROM "CumpleCupon" WHERE "restaurantId" = ${restaurantId} AND "anio" = ${v.anio}
+        AND ("qrUserId" = ${u.id} OR lower("email") = lower(${u.email})) ORDER BY "createdAt" ASC LIMIT 1`)[0];
     if (!fila) {
       const cupon = nuevoCodigo();
       await prisma.$executeRaw`INSERT INTO "CumpleCupon" ("cupon","restaurantId","qrUserId","email","anio","tipo","pct","texto","vence")
@@ -115,6 +117,46 @@ export async function regaloDelCliente(restaurantId: string, u: { id: string; em
   } catch {
     return { esHoy: v.esHoy, regalo: null };
   }
+}
+
+/** Texto corto del regalo para el panel: «15% de descuento», «Postre gratis» o null si es solo el saludo. */
+export const describirRegalo = (c: RegaloConfig): string | null => (c.tipo === "pct" ? `${c.pct}% de descuento` : c.tipo === "regalo" ? c.texto : null);
+
+export type RegaloCorreo = { codigo: string; tipo: "pct" | "regalo"; pct: number | null; texto: string | null; vence: Date };
+
+/**
+ * El regalo de cumpleaños para el correo de Campañas (automática «Cumpleaños», que se envía el mismo día del cumpleaños).
+ * Es el MISMO regalo y el MISMO código que el cliente ve en la tienda: un solo regalo por cliente, por local y por año.
+ * Si el cliente no tiene cuenta (p. ej. solo es miembro de Loyalty), el código queda amarrado a su correo y la tienda lo
+ * reconoce cuando entra con ese correo. Devuelve null si el local eligió «Solo el saludo».
+ */
+export async function regalosParaCorreo(restaurantId: string, emails: string[], now = new Date()): Promise<Map<string, RegaloCorreo>> {
+  const out = new Map<string, RegaloCorreo>();
+  const lista = [...new Set(emails.map((e) => e.toLowerCase().trim()).filter(Boolean))];
+  if (!lista.length) return out;
+  const cfg = await leerRegalo(restaurantId);
+  if (cfg.tipo === "saludo") return out;
+  await tablas();
+  const hoy = hoyChile(now);
+  const anio = new Date(hoy).getUTCFullYear();
+  const fin = new Date(hoy + Math.max(1, cfg.dias) * 864e5 + 4 * 3600e3);
+  const users = await prisma.qRUser.findMany({ where: { email: { in: lista, mode: "insensitive" } }, select: { id: true, email: true } });
+  const idDe = new Map(users.map((u) => [u.email.toLowerCase(), u.id]));
+  type Fila = { cupon: string; email: string; tipo: string; pct: number | null; texto: string | null; vence: Date };
+  const leer = () => prisma.$queryRaw<Fila[]>`
+    SELECT DISTINCT ON (lower("email")) "cupon", lower("email") AS "email", "tipo","pct","texto","vence" FROM "CumpleCupon"
+    WHERE "restaurantId" = ${restaurantId} AND "anio" = ${anio} AND lower("email") = ANY(${lista}) ORDER BY lower("email"), "createdAt" ASC`;
+  const ya = new Set((await leer()).map((f) => f.email));
+  for (const e of lista) {
+    if (ya.has(e)) continue;
+    await prisma.$executeRaw`INSERT INTO "CumpleCupon" ("cupon","restaurantId","qrUserId","email","anio","tipo","pct","texto","vence")
+      VALUES (${nuevoCodigo()}, ${restaurantId}, ${idDe.get(e) || `correo:${e}`}, ${e}, ${anio}, ${cfg.tipo}, ${cfg.tipo === "pct" ? cfg.pct : null}, ${cfg.tipo === "regalo" ? cfg.texto : null}, ${fin})
+      ON CONFLICT DO NOTHING`.catch(() => 0);
+  }
+  for (const f of await leer()) {
+    out.set(f.email, { codigo: f.cupon, tipo: f.tipo === "regalo" ? "regalo" : "pct", pct: f.pct, texto: f.texto, vence: new Date(f.vence) });
+  }
+  return out;
 }
 
 /** Valida un código CUMPLE-XXXXXX en el checkout (mismo contrato que validateRecoveryCoupon). */
