@@ -371,7 +371,7 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
   const lista = data.productos.find((p) => p.id === id);
   const [det, setDet] = useState<Det | null>(null);
   const [intento, setIntento] = useState(0);
-  const [f, setF] = useState({ name: "", description: "", detalle: "", categoryId: data.categorias[0]?.id || "", price: "", discountPrice: "", uberEatsPrice: "", appPrice: "", photos: [] as string[], isPhotoReferential: false, rec: false, nuevo: false, dishDiet: "OMNIVORE", isSpicy: false, isGlutenFree: false, isLactoseFree: false, ingredients: "" });
+  const [f, setF] = useState({ name: "", description: "", incluye: [] as ItemIncl[], categoryId: data.categorias[0]?.id || "", price: "", discountPrice: "", uberEatsPrice: "", appPrice: "", photos: [] as string[], isPhotoReferential: false, rec: false, nuevo: false, dishDiet: "OMNIVORE", isSpicy: false, isGlutenFree: false, isLactoseFree: false, ingredients: "" });
   const TODOS: Record<Canal, boolean> = { menu: true, tienda: true, app: true, whatsapp: true, pos: true, uber: true, pedidosya: true };
   const [vis, setVis] = useState<Record<Canal, boolean>>(TODOS);
   // «Solo en la app» (Dish.appOnly): no sale en ningún otro canal. Al quitarlo vuelve a salir donde salía (canalesSinSoloApp).
@@ -393,7 +393,7 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
     pedirDetalle(id, intento > 0).then((d) => {
       if (!d.producto) { setError(d.error || "No encontramos este producto"); return; }
       const p: Det = d.producto; setDet(p);
-      setF({ name: p.name, description: p.description || "", detalle: p.detailedDescription || "", categoryId: p.categoryId, price: String(p.price ?? ""), discountPrice: p.discountPrice ? String(p.discountPrice) : "", uberEatsPrice: p.uberEatsPrice ? String(p.uberEatsPrice) : "", appPrice: p.appPrice ? String(p.appPrice) : "", photos: p.photos || [], isPhotoReferential: p.isPhotoReferential, rec: p.tags.includes("RECOMMENDED"), nuevo: p.newBadge, dishDiet: p.dishDiet, isSpicy: p.isSpicy, isGlutenFree: p.isGlutenFree, isLactoseFree: p.isLactoseFree, ingredients: p.ingredients || "" });
+      setF({ name: p.name, description: p.description || "", incluye: parseIncludes(p.detailedDescription).map((x) => ({ t: x.title, d: x.detail })), categoryId: p.categoryId, price: String(p.price ?? ""), discountPrice: p.discountPrice ? String(p.discountPrice) : "", uberEatsPrice: p.uberEatsPrice ? String(p.uberEatsPrice) : "", appPrice: p.appPrice ? String(p.appPrice) : "", photos: p.photos || [], isPhotoReferential: p.isPhotoReferential, rec: p.tags.includes("RECOMMENDED"), nuevo: p.newBadge, dishDiet: p.dishDiet, isSpicy: p.isSpicy, isGlutenFree: p.isGlutenFree, isLactoseFree: p.isLactoseFree, ingredients: p.ingredients || "" });
     }).catch(() => setError("No pudimos cargar el producto. Revisa tu conexión."));
     if (lista) { setVis(lista.canales); setSoloApp(!!lista.soloApp); setEst(lista.estado); }
   }, [id, nuevo, intento]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -416,7 +416,7 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
     setSaving(true);
     const tags = (det?.tags || []).filter((t) => t !== "RECOMMENDED");
     if (f.rec) tags.push("RECOMMENDED");
-    const body = { name: f.name.trim(), description: f.description.trim() || null, detailedDescription: f.detalle.trim() || null, categoryId: f.categoryId, price, discountPrice: num(f.discountPrice), uberEatsPrice: num(f.uberEatsPrice), ...(tieneApp ? { appPrice: num(f.appPrice) === precioTienda ? null : num(f.appPrice) } : {}), photos: f.photos, isPhotoReferential: f.isPhotoReferential, tags, newBadge: f.nuevo, dishDiet: f.dishDiet, isSpicy: f.isSpicy, isGlutenFree: f.isGlutenFree, isLactoseFree: f.isLactoseFree, ingredients: f.ingredients.trim() || null };
+    const body = { name: f.name.trim(), description: f.description.trim() || null, detailedDescription: textoIncluye(f.incluye) || null, categoryId: f.categoryId, price, discountPrice: num(f.discountPrice), uberEatsPrice: num(f.uberEatsPrice), ...(tieneApp ? { appPrice: num(f.appPrice) === precioTienda ? null : num(f.appPrice) } : {}), photos: f.photos, isPhotoReferential: f.isPhotoReferential, tags, newBadge: f.nuevo, dishDiet: f.dishDiet, isSpicy: f.isSpicy, isGlutenFree: f.isGlutenFree, isLactoseFree: f.isLactoseFree, ingredients: f.ingredients.trim() || null };
     let dishId = id;
     const r = nuevo
       ? await fetch("/api/admin/dishes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, ...body }) })
@@ -520,8 +520,8 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
         <div className="q-sec">
           <Field label="Nombre"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ej: Bowl Raíz" /></Field>
           <Field label="Descripción" opt><textarea rows={3} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Lo que lleva, cómo se sirve" /></Field>
-          <Field label="¿Qué incluye?" opt hint="Para promos y combos. Una línea por ítem; lo que va entre paréntesis se ve como detalle. Si no es promo o combo, déjalo vacío."><textarea rows={3} value={f.detalle} onChange={(e) => setF({ ...f, detalle: e.target.value })} placeholder={"Ej:\n10 Acevichado roll (pescado furai, palta)\n1 Bebida 1,5 L"} /></Field>
-          {f.detalle.trim() && <VistaIncluye nombre={f.name} precio={f.price} oferta={f.discountPrice} desc={f.description} texto={f.detalle} color={data.colorTienda || "#e63946"} />}
+          <Field label="¿Qué incluye?" opt hint="Para promos y combos. Si no es promo o combo, déjalo vacío."><EditorIncluye items={f.incluye} onChange={(incluye) => setF({ ...f, incluye })} /></Field>
+          {textoIncluye(f.incluye) && <VistaIncluye nombre={f.name} precio={f.price} oferta={f.discountPrice} desc={f.description} texto={textoIncluye(f.incluye)} color={data.colorTienda || "#e63946"} />}
           <div className="q-g2">
             <Field label="Categoría"><select value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })}>{data.categorias.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
             <Field label="Código" opt><input value={det?.toteatProductId || ""} readOnly placeholder="—" title="Se cambia en «Códigos en otros sistemas»" /></Field>
@@ -709,6 +709,30 @@ function VistaIncluye({ nombre, precio, oferta, desc, texto, color }: { nombre: 
           <b style={{ fontWeight: 700 }}>{it.title}</b>{it.detail && <span style={{ display: "block", color: "#8A847D", fontSize: 11.5 }}>{it.detail}</span>}
         </div>
       ))}
+    </div>
+  );
+}
+
+type ItemIncl = { t: string; d: string };
+
+/** Guarda los ítems con el mismo formato que lee la tienda: «Nombre (detalle)», una línea por ítem. */
+function textoIncluye(items: ItemIncl[]) {
+  return items.map((x) => ({ t: x.t.trim(), d: x.d.trim() })).filter((x) => x.t).map((x) => (x.d ? `${x.t} (${x.d})` : x.t)).join("\n");
+}
+
+/** Filas «ítem | detalle | ✕» y «+ Agregar ítem». */
+function EditorIncluye({ items, onChange }: { items: ItemIncl[]; onChange: (v: ItemIncl[]) => void }) {
+  const set = (i: number, k: keyof ItemIncl, v: string) => onChange(items.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  return (
+    <div>
+      {items.map((x, i) => (
+        <div key={i} style={{ display: "flex", gap: 6, marginBottom: 6 }}>
+          <input style={{ flex: 1, minWidth: 0 }} value={x.t} placeholder="Ej: 10 Acevichado roll" autoFocus={!x.t && !x.d && i === items.length - 1} onChange={(e) => set(i, "t", e.target.value)} />
+          <input style={{ flex: 1, minWidth: 0, color: "#78716C" }} value={x.d} placeholder="Detalle (opcional)" onChange={(e) => set(i, "d", e.target.value)} />
+          <button type="button" aria-label="Quitar ítem" title="Quitar" onClick={() => onChange(items.filter((_, j) => j !== i))} style={{ flex: "none", width: 40, border: "1px solid #E7E3DC", borderRadius: 10, background: "#fff", color: "#8A847D", fontSize: 16, cursor: "pointer" }}>✕</button>
+        </div>
+      ))}
+      <button type="button" onClick={() => onChange([...items, { t: "", d: "" }])} style={{ border: 0, background: "none", padding: "4px 0", color: "#A86E00", fontWeight: 600, fontSize: 13.5, cursor: "pointer" }}>+ Agregar ítem</button>
     </div>
   );
 }
