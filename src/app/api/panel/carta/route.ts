@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkAdminAuth, assertOwnsRestaurant, authErrorResponse } from "@/lib/adminAuth";
 import { parseEcommerceConfig } from "@/lib/ecommerce/config";
+import { parseStoreConfig } from "@/lib/ecommerce/store-config";
 import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
 import { revalidateEcommerceCache } from "@/lib/ecommerce/revalidate";
 import { CANALES, CANALES_PRECIO, visibleEnApp, type Canal } from "@/lib/carta/canales";
@@ -83,7 +84,7 @@ export async function GET(req: NextRequest) {
   try { await assertOwnsRestaurant(req, restaurantId); } catch (e) { return authErrorResponse(e); }
 
   const [rest, cats, dishes] = await Promise.all([
-    prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ecommerceEnabled: true, orderingEnabled: true, posEnabled: true, appEnabled: true, ecommerceConfig: true } }),
+    prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { ecommerceEnabled: true, orderingEnabled: true, posEnabled: true, appEnabled: true, ecommerceConfig: true, ecommerceStoreConfig: true, cartaAccentColor: true } }),
     prisma.category.findMany({ where: { restaurantId }, orderBy: { position: "asc" }, select: { id: true, name: true, position: true, isActive: true } }),
     prisma.dish.findMany({
       where: { restaurantId, deletedAt: null },
@@ -120,6 +121,7 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     canalesActivos: activos,
+    colorTienda: parseStoreConfig(rest.ecommerceStoreConfig, { accent: rest.cartaAccentColor }).primaryColor,
     categorias: cats.map((c) => ({ id: c.id, name: c.name, activa: c.isActive })),
     productos: dishes.map((d) => {
       const rs = byDish.get(d.id) || [];

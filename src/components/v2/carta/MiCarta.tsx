@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Search, Pencil, MoreHorizontal, ChevronDown, ChevronRight, X, Check, Copy, Trash2, Lock, EyeOff, ImagePlus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Box, Btn, Empty, Field, Panel, Switch, Toast, V2Styles, fmt } from "@/components/v2/ui";
+import { parseIncludes } from "@/lib/ecommerce/includes";
 import ImportarCarta, { useImportar } from "@/components/v2/carta/ImportarCarta";
 import BienvenidaCarta, { bienvenidaEnUrl, bienvenidaVista } from "@/components/v2/carta/BienvenidaCarta";
 import { esSoloCartaEjemplo } from "@/lib/registro/cartaEjemploNombres";
@@ -18,7 +19,7 @@ type Canal = "menu" | "tienda" | "app" | "whatsapp" | "pos" | "uber" | "pedidosy
 type Estado = "disponible" | "agotado" | "oculto";
 type Prod = { id: string; name: string; foto: string | null; price: number; discountPrice: number | null; categoryId: string; codigo: string | null; updatedAt: string; position: number; tags: string[]; isSpicy: boolean; isGlutenFree: boolean; dishDiet: string; nuevo: boolean; estado: Estado; canales: Record<Canal, boolean>; soloApp?: boolean; canalesSinSoloApp?: Record<Canal, boolean>; precios: { uber: number | null; pedidosya: number | null; app?: number | null } };
 type Cat = { id: string; name: string; activa: boolean };
-type Data = { canalesActivos: Canal[]; categorias: Cat[]; productos: Prod[] };
+type Data = { colorTienda?: string; canalesActivos: Canal[]; categorias: Cat[]; productos: Prod[] };
 type Det = { id: string; name: string; description: string | null; detailedDescription?: string | null; categoryId: string; price: number; discountPrice: number | null; uberEatsPrice: number | null; appPrice?: number | null; photos: string[]; isPhotoReferential: boolean; tags: string[]; newBadge: boolean; isSpicy: boolean; isGlutenFree: boolean; isLactoseFree: boolean; dishDiet: string; ingredients: string | null; toteatProductId: string | null; modifierTemplates: { id: string; name: string; groups: { id: string }[] }[]; sugeridos: { id: string; name: string }[]; translations: { lang: string; isManual: boolean }[]; alergenos: Record<string, string[]> };
 
 const CL: Record<Canal, string> = { menu: "Menú digital", tienda: "Tienda", app: "App", whatsapp: "WhatsApp", pos: "POS", uber: "Uber", pedidosya: "PedidosYa" };
@@ -519,7 +520,8 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
         <div className="q-sec">
           <Field label="Nombre"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ej: Bowl Raíz" /></Field>
           <Field label="Descripción" opt><textarea rows={3} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Lo que lleva, cómo se sirve" /></Field>
-          <Field label="Incluye" opt hint="Se muestra en la tienda como lista «Incluye». Déjalo vacío si no aplica."><textarea rows={3} value={f.detalle} onChange={(e) => setF({ ...f, detalle: e.target.value })} placeholder={"Una línea por ítem. Ej:\nBebida 250ml\nPapas fritas"} /></Field>
+          <Field label="¿Qué incluye?" opt hint="Para promos y combos. Una línea por ítem; lo que va entre paréntesis se ve como detalle. Si no es promo o combo, déjalo vacío."><textarea rows={3} value={f.detalle} onChange={(e) => setF({ ...f, detalle: e.target.value })} placeholder={"Ej:\n10 Acevichado roll (pescado furai, palta)\n1 Bebida 1,5 L"} /></Field>
+          {f.detalle.trim() && <VistaIncluye nombre={f.name} precio={f.price} oferta={f.discountPrice} desc={f.description} texto={f.detalle} color={data.colorTienda || "#e63946"} />}
           <div className="q-g2">
             <Field label="Categoría"><select value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })}>{data.categorias.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
             <Field label="Código" opt><input value={det?.toteatProductId || ""} readOnly placeholder="—" title="Se cambia en «Códigos en otros sistemas»" /></Field>
@@ -688,4 +690,25 @@ function Styles() {
       .q-pan{width:100%!important}
     }
   `}</style>;
+}
+
+/** Vista previa de cómo se ve la lista «Incluye» en la tienda, con el color del local. */
+function VistaIncluye({ nombre, precio, oferta, desc, texto, color }: { nombre: string; precio: string; oferta: string; desc: string; texto: string; color: string }) {
+  const items = parseIncludes(texto);
+  const n = (v: string) => Number(String(v).replace(/\D/g, "")) || 0;
+  const p = n(oferta) || n(precio);
+  return (
+    <div style={{ margin: "-4px 0 14px", border: "1px dashed #E2DDD4", borderRadius: 12, padding: 12, background: "#FCFBF9" }}>
+      <div style={{ fontSize: 11.5, color: "#8A847D", marginBottom: 8 }}>👁 Así se ve en tu tienda</div>
+      <div style={{ fontWeight: 800, fontSize: 14, color: "#3F3B37" }}>{nombre.trim() || "Nombre del producto"}</div>
+      {p > 0 && <div style={{ fontWeight: 800, fontSize: 14, color, margin: "2px 0 4px" }}>{fmt(p)}</div>}
+      {desc.trim() && <div style={{ fontSize: 12.5, color: "#8A847D", marginBottom: 8, whiteSpace: "pre-line" }}>{desc.trim()}</div>}
+      <div style={{ fontSize: 10, fontWeight: 900, letterSpacing: ".08em", color: "#8A847D", margin: "6px 0" }}>INCLUYE</div>
+      {items.map((it, i) => (
+        <div key={i} style={{ background: "#F5F4F2", borderLeft: `3px solid ${color}`, borderRadius: 9, padding: "7px 10px", fontSize: 12.5, marginBottom: 5, color: "#3F3B37" }}>
+          <b style={{ fontWeight: 700 }}>{it.title}</b>{it.detail && <span style={{ display: "block", color: "#8A847D", fontSize: 11.5 }}>{it.detail}</span>}
+        </div>
+      ))}
+    </div>
+  );
 }

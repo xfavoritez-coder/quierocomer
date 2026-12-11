@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import { parseIncludes } from "@/lib/ecommerce/includes";
 import { X, Plus, Minus, UtensilsCrossed, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
 import type { StoreProduct } from "@/lib/ecommerce/storefront-data";
@@ -19,19 +20,6 @@ interface Props {
   // botón para que el cliente elija primero dónde pedir (dirección / retiro).
   intercept?: boolean;
   onIntercept?: () => void;
-}
-
-// Convierte la "descripción detallada" (una línea por ítem) en una lista tipo "Incluye".
-// El texto entre paréntesis, o tras "-", "–", "—" o ":", se muestra como detalle.
-function parseIncludes(text: string | null): { title: string; detail: string }[] {
-  if (!text) return [];
-  return text.split("\n").map((l) => l.trim()).filter(Boolean).map((line) => {
-    const paren = line.match(/^(.*?)\s*\((.+)\)\s*$/);
-    if (paren) return { title: paren[1].trim(), detail: paren[2].trim() };
-    const sep = line.match(/^(.*?)\s*[-–—:]\s+(.+)$/);
-    if (sep) return { title: sep[1].trim(), detail: sep[2].trim() };
-    return { title: line, detail: "" };
-  }).filter((x) => x.title).slice(0, 40);
 }
 
 export default function ProductModal({ product, primaryColor, onClose, scrollImage, scrollJunto, intercept, onIntercept }: Props) {
