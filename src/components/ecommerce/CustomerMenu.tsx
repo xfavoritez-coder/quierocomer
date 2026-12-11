@@ -44,7 +44,7 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
   useEffect(() => { loadUser(); }, [loadUser]);
 
   async function logout() {
-    await fetch("/api/qr/user/logout", { method: "POST" }).catch(() => {});
+    await fetch("/api/qr/user/logout", { method: "DELETE" }).catch(() => {});
     setUser(null); setView("root"); toast.success("Sesión cerrada");
   }
 
@@ -345,7 +345,7 @@ function ProfileView({ user, primaryColor, onUpdate }: { user: QrUser; primaryCo
   async function save() {
     setSaving(true);
     try {
-      const res = await fetch("/api/qr/user/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim() }) });
+      const res = await fetch("/api/qr/user/update", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim() }) });
       if (!res.ok) { toast.error("No se pudo guardar"); setSaving(false); return; }
       toast.success("Perfil actualizado"); onUpdate();
     } catch { toast.error("Error de conexión"); }
