@@ -168,7 +168,6 @@ export default function ProductModal({ product, primaryColor, onClose, scrollIma
         {product.description && <p className="mt-2 text-sm text-gray-500 leading-relaxed whitespace-pre-line">{product.description}</p>}
         {includeItems.length > 0 && (
           <div className="mt-4">
-            <p className="text-[11px] font-black uppercase tracking-wider text-gray-500 mb-2">Incluye</p>
             <div className="flex flex-col gap-1.5">
               {includeItems.map((it, i) => (
                 <div key={i} className="bg-gray-50 rounded-xl pl-3 pr-3 py-2.5" style={{ borderLeft: `3px solid ${primaryColor}` }}>

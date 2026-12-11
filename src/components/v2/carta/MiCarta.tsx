@@ -519,7 +519,7 @@ function Editor({ id, rid, data, onClose, onSaved, onDup, onDel }: { id: string;
         <div className="q-sec">
           <Field label="Nombre"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ej: Bowl Raíz" /></Field>
           <Field label="Descripción" opt><textarea rows={3} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Lo que lleva, cómo se sirve" /></Field>
-          <Field label="Incluye" opt hint="Se muestra en la tienda como lista «Incluye». Déjalo vacío si no aplica."><textarea rows={3} value={f.detalle} onChange={(e) => setF({ ...f, detalle: e.target.value })} placeholder={"Una línea por ítem. Ej:\nBebida 250ml\nPapas fritas"} /></Field>
+          <Field label="Incluye" opt hint="Se muestra en la tienda bajo la descripción, una línea por ítem. Déjalo vacío si no aplica."><textarea rows={3} value={f.detalle} onChange={(e) => setF({ ...f, detalle: e.target.value })} placeholder={"Una línea por ítem. Ej:\nBebida 250ml\nPapas fritas"} /></Field>
           <div className="q-g2">
             <Field label="Categoría"><select value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })}>{data.categorias.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
             <Field label="Código" opt><input value={det?.toteatProductId || ""} readOnly placeholder="—" title="Se cambia en «Códigos en otros sistemas»" /></Field>
