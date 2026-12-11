@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { unstable_cache } from "next/cache";
 
 // CRM de /ventas (dic 2026).
 //
@@ -29,7 +30,12 @@ export const CRM_CON_CONTACTO: Prisma.LeadWhereInput = {
 // 2) ¿Ya está en QuieroComer? Se busca la cuenta del local por cuatro caminos: la cuenta a la que se
 //    convirtió el lead, el mismo correo, el mismo slug o el mismo teléfono (últimos 8 dígitos). Con la
 //    cuenta se miran sus locales y su plan: con plan pagado = cliente; en prueba = prueba; si no, solo cuenta.
-export type ClienteQC = { nivel: "cliente" | "prueba" | "cuenta"; locales: { name: string; slug: string; plan: string }[] };
+export type ClienteQC = {
+  nivel: "cliente" | "prueba" | "cuenta"; locales: { name: string; slug: string; plan: string }[];
+  /** En prueba: en qué día de los 7 va (la prueba dura 7 días: empieza 7 días antes de trialEndsAt) y cuándo termina. */
+  prueba?: { dia: number; de: number; fin: string } | null;
+};
+const DIAS_PRUEBA = 7;
 type LeadMin = { id: string; email: string | null; whatsapp: string | null; generatedSlug: string | null; convertedToOwnerId: string | null };
 
 const tel8 = (t: string | null | undefined) => { const d = (t || "").replace(/\D/g, ""); return d.length >= 8 ? d.slice(-8) : ""; };
@@ -70,7 +76,7 @@ export async function clientesQC(leads: LeadMin[]): Promise<Map<string, ClienteQ
     prisma.restaurant.findMany({
       where: { ownerId: { in: todos }, isDemo: false, NOT: { id: { startsWith: "qcdemo" } } },
       orderBy: { createdAt: "asc" },
-      select: { name: true, slug: true, ownerId: true, subscriptionStatus: true },
+      select: { name: true, slug: true, ownerId: true, subscriptionStatus: true, trialEndsAt: true },
     }),
     prisma.restaurantOwner.findMany({ where: { id: { in: todos } }, select: { id: true, email: true } }),
   ]);
@@ -80,36 +86,36 @@ export async function clientesQC(leads: LeadMin[]): Promise<Map<string, ClienteQ
     if (!ok.length) continue;
     const ls = locales.filter((r) => r.ownerId && ok.includes(r.ownerId));
     const nivel = ls.some((r) => PAGADO.has(r.subscriptionStatus)) ? "cliente" : ls.some((r) => r.subscriptionStatus === "TRIALING") ? "prueba" : "cuenta";
-    out.set(leadId, { nivel, locales: ls.map((r) => ({ name: r.name, slug: r.slug, plan: r.subscriptionStatus })) });
+    // Día de prueba: del local en prueba que termina más tarde.
+    let prueba: ClienteQC["prueba"] = null;
+    if (nivel === "prueba") {
+      const fin = ls.filter((r) => r.subscriptionStatus === "TRIALING" && r.trialEndsAt).map((r) => r.trialEndsAt!.getTime()).sort((a, b) => b - a)[0];
+      if (fin) {
+        const dia = Math.min(DIAS_PRUEBA, Math.max(1, Math.floor((Date.now() - (fin - DIAS_PRUEBA * 864e5)) / 864e5) + 1));
+        prueba = { dia, de: DIAS_PRUEBA, fin: new Date(fin).toISOString() };
+      }
+    }
+    out.set(leadId, { nivel, locales: ls.map((r) => ({ name: r.name, slug: r.slug, plan: r.subscriptionStatus })), prueba });
   }
   return out;
 }
 
-/** Ids de los leads que ya son clientes de QuieroComer (algún local de su cuenta con plan pagado), con las mismas
- *  cuatro formas de encontrar la cuenta que clientesQC. El CRM no los muestra (dueño, dic 2026): no se borra nada. */
-export async function leadsClientesPagados(): Promise<string[]> {
-  const pagados = await prisma.restaurant.findMany({
-    where: { subscriptionStatus: { in: ["ACTIVE", "PAST_DUE"] }, isDemo: false, ownerId: { not: null }, NOT: { id: { startsWith: "qcdemo" } } },
-    select: { ownerId: true },
+/** Ids de los leads que el CRM no muestra (dueño, dic 2026): los que ya tienen cuenta en QuieroComer, con plan pagado
+ *  («Cliente QuieroComer») o sin plan ni prueba («Con cuenta»). Los «En prueba» sí se muestran. Se detectan con
+ *  clientesQC (mismas cuatro formas de encontrar la cuenta). No se borra nada. */
+export const leadsOcultosPorCuenta = unstable_cache(calcularOcultos, ["crm-ocultos-por-cuenta"], { revalidate: 120 }); // 2 min: no frena cada carga del CRM
+
+async function calcularOcultos(): Promise<string[]> {
+  const leads = await prisma.lead.findMany({
+    where: CRM_CON_CONTACTO,
+    select: { id: true, email: true, whatsapp: true, generatedSlug: true, convertedToOwnerId: true },
   });
-  const demo = (e: string | null | undefined) => { const m = (e || "").trim().toLowerCase(); return m === "demo" || m.endsWith(".invalid"); };
-  const duenos = (await prisma.restaurantOwner.findMany({
-    where: { id: { in: [...new Set(pagados.map((r) => r.ownerId as string))] } }, select: { id: true, email: true, whatsapp: true },
-  })).filter((d) => !demo(d.email));
-  if (!duenos.length) return [];
-  const ownerIds = duenos.map((d) => d.id);
-  const correos = [...new Set(duenos.map((d) => mail(d.email)).filter(Boolean))];
-  const tels = new Set(duenos.map((d) => tel8(d.whatsapp)).filter(Boolean));
-  const slugs = (await prisma.restaurant.findMany({ where: { ownerId: { in: ownerIds } }, select: { slug: true } })).map((r) => r.slug);
-  const [directos, conTel] = await Promise.all([
-    prisma.lead.findMany({
-      where: { OR: [{ convertedToOwnerId: { in: ownerIds } }, { email: { in: correos, mode: "insensitive" } }, { generatedSlug: { in: slugs } }] },
-      select: { id: true },
-    }),
-    tels.size ? prisma.lead.findMany({ where: { whatsapp: { not: "" } }, select: { id: true, whatsapp: true } }) : Promise.resolve([]),
-  ]);
-  return [...new Set([...directos.map((l) => l.id), ...conTel.filter((l) => tels.has(tel8(l.whatsapp))).map((l) => l.id)])];
+  const qc = await clientesQC(leads);
+  return [...qc.entries()].filter(([, c]) => c.nivel !== "prueba").map(([id]) => id);
 }
+
+/** Texto de la pastilla: «En prueba · día 3 de 7» (o el nombre del nivel). */
+export const etiquetaQC = (c: ClienteQC) => c.nivel === "prueba" && c.prueba ? `En prueba · día ${c.prueba.dia} de ${c.prueba.de}` : NIVEL_QC[c.nivel].label;
 
 export const NIVEL_QC: Record<ClienteQC["nivel"], { label: string; cls: string }> = {
   cliente: { label: "Cliente QuieroComer", cls: "g" },

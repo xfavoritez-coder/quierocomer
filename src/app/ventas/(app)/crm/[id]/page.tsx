@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentSeller } from "@/lib/ventas/session";
 import { estadoCrm, type CrmNota } from "@/lib/ventas/crm";
 import CrmAcciones from "./CrmAcciones";
-import { NIVEL_QC, PLAN_QC, clientesQC } from "@/lib/ventas/crm-clientes";
+import { NIVEL_QC, PLAN_QC, clientesQC, etiquetaQC } from "@/lib/ventas/crm-clientes";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Local · CRM · QuieroComer Ventas" };
@@ -71,7 +71,7 @@ export default async function CrmLeadPage({ params }: { params: Promise<{ id: st
 
       <div className="crm-card" style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-          <h1 style={{ fontSize: 26 }}>{lead.localName || restaurant?.name || "Local sin nombre"}{qc && qc.nivel !== "cuenta" && <span className={`crm-badge ${NIVEL_QC[qc.nivel].cls}`} style={{ fontSize: 12, verticalAlign: 5 }}>{NIVEL_QC[qc.nivel].label}</span>}</h1>
+          <h1 style={{ fontSize: 26 }}>{lead.localName || restaurant?.name || "Local sin nombre"}{qc && qc.nivel !== "cuenta" && <span className={`crm-badge ${NIVEL_QC[qc.nivel].cls}`} style={{ fontSize: 12, verticalAlign: 5 }}>{etiquetaQC(qc)}</span>}</h1>
           <div style={{ color: "var(--ink-2)", fontSize: 14, marginTop: 4 }}>
             {[lead.ownerName && `Contacto: ${lead.ownerName}`, lead.cuisine, lead.commune || lead.city, lead.sellerId ? `Terreno${lead.seller ? ` · ${lead.seller.name}` : ""}` : lead.captureSource === "panel" ? "Registro en el panel" : "Registro web"].filter(Boolean).join(" · ")}
           </div>
@@ -107,6 +107,11 @@ export default async function CrmLeadPage({ params }: { params: Promise<{ id: st
           {qc && (
             <div className={`crm-card crm-qc ${NIVEL_QC[qc.nivel].cls}`}>
               <h2>{qc.nivel === "cliente" ? "Ya es cliente de QuieroComer" : qc.nivel === "prueba" ? "Está probando QuieroComer" : "Tiene cuenta en QuieroComer"}</h2>
+              {qc.prueba && (
+                <p style={{ margin: "0 0 10px", fontSize: 14, color: "var(--ink-2)" }}>
+                  <b style={{ color: "var(--ink)" }}>Día {qc.prueba.dia} de {qc.prueba.de}</b> de su prueba gratis · termina el {new Date(qc.prueba.fin).toLocaleDateString("es-CL", { day: "numeric", month: "long", timeZone: "America/Santiago" })}
+                </p>
+              )}
               {qc.locales.length ? (
                 <ul className="crm-qcl">
                   {qc.locales.map((r) => (

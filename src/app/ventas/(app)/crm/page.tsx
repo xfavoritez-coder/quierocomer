@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { CRM_ESTADOS, CRM_GRUPOS, estadoCrm } from "@/lib/ventas/crm";
 import { sincronizarLocalesSinLead } from "@/lib/ventas/crm-sync";
-import { CRM_CON_CONTACTO, NIVEL_QC, clientesQC, leadsClientesPagados } from "@/lib/ventas/crm-clientes";
+import { CRM_CON_CONTACTO, NIVEL_QC, clientesQC, etiquetaQC, leadsOcultosPorCuenta } from "@/lib/ventas/crm-clientes";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "CRM · QuieroComer Ventas" };
@@ -33,8 +33,8 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   const orden = one(sp.orden) === "registro" ? "registro" : "actividad";
   const pagina = Math.max(1, parseInt(one(sp.p)) || 1);
 
-  // Los que ya son clientes de QuieroComer (con plan pagado) no se muestran en el CRM (dueño, dic 2026).
-  const clientes = await leadsClientesPagados().catch(() => [] as string[]);
+  // Los que ya tienen cuenta en QuieroComer (clientes con plan o «Con cuenta») no se muestran en el CRM (dueño, dic 2026).
+  const clientes = await leadsOcultosPorCuenta().catch(() => [] as string[]);
   const base: Prisma.LeadWhereInput = {
     AND: [
       CRM_CON_CONTACTO,
@@ -127,7 +127,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
                 <div style={{ minWidth: 0 }}>
                   <div className="n">
                     {l.localName || "Local sin nombre"}
-                    {(() => { const c = qc.get(l.id); return c && c.nivel !== "cuenta" ? <span className={`crm-badge ${NIVEL_QC[c.nivel].cls}`}>{NIVEL_QC[c.nivel].label}</span> : null; })() /* sin «Con cuenta» (dueño, dic 2026) */}
+                    {(() => { const c = qc.get(l.id); return c && c.nivel !== "cuenta" ? <span className={`crm-badge ${NIVEL_QC[c.nivel].cls}`}>{etiquetaQC(c)}</span> : null; })() /* sin «Con cuenta» (dueño, dic 2026) */}
                   </div>
                   <div className="s">{[l.ownerName, l.commune || l.city, l.sellerId ? `Terreno${l.seller ? ` · ${l.seller.name}` : ""}` : l.captureSource === "panel" ? "Panel" : "Web", l.whatsapp || l.email].filter(Boolean).join(" · ")}</div>
                 </div>
