@@ -9,6 +9,7 @@ export const CRM_ESTADOS = [
   { id: "registro_enviado", label: "Registro enviado", color: "#D97706" },
   { id: "registrado", label: "Registrado", color: "#16A34A" },
   { id: "activo", label: "Activo", color: "#15803D" },
+  { id: "cliente_qc", label: "Cliente QuieroComer", color: "#A86E00" }, // ya paga un plan (dueño, dic 2026)
   { id: "cerrado", label: "Cerrado", color: "#A16207" },
   { id: "no_interesado", label: "No interesado", color: "#A8A29E" },
   { id: "no_existe", label: "No existe", color: "#DC2626" },
@@ -24,7 +25,7 @@ export const CRM_GRUPOS = [
   { id: "nuevos", label: "Nuevos", estados: ["nuevo"] },
   { id: "en-proceso", label: "En proceso", estados: ["llamando", "contactado", "demo_hecha"] },
   { id: "interesados", label: "Interesados", estados: ["interesado", "registro_enviado"] },
-  { id: "ganados", label: "Ganados", estados: ["registrado", "activo", "cerrado"] },
+  { id: "ganados", label: "Ganados", estados: ["registrado", "activo", "cliente_qc", "cerrado"] },
   { id: "descartados", label: "Descartados", estados: ["no_interesado", "no_existe", "perdido"] },
 ] as const;
 

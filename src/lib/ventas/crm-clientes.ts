@@ -13,7 +13,7 @@ export const CRM_CON_CONTACTO: Prisma.LeadWhereInput = {
     // Los importados en masa desde Google Places (scripts/importar-*.ts) no son contactos reales (dueño, dic 2026).
     { NOT: { ownerName: "Google Places Import" } },
     // Borrados desde la ficha («Borrar cliente»): quedan guardados, pero no se muestran.
-    { crmStatus: { not: "eliminado" } },
+    { crmStatus: { notIn: ["eliminado", "cliente_qc"] } }, // y los marcados a mano como «Cliente QuieroComer»
     // Y los de las demás importaciones (proveedores, Gourmedia, etc.), que se crean con este correo genérico.
     { NOT: { email: { equals: "import@quierocomer.com", mode: "insensitive" } } },
     {
@@ -83,6 +83,32 @@ export async function clientesQC(leads: LeadMin[]): Promise<Map<string, ClienteQ
     out.set(leadId, { nivel, locales: ls.map((r) => ({ name: r.name, slug: r.slug, plan: r.subscriptionStatus })) });
   }
   return out;
+}
+
+/** Ids de los leads que ya son clientes de QuieroComer (algún local de su cuenta con plan pagado), con las mismas
+ *  cuatro formas de encontrar la cuenta que clientesQC. El CRM no los muestra (dueño, dic 2026): no se borra nada. */
+export async function leadsClientesPagados(): Promise<string[]> {
+  const pagados = await prisma.restaurant.findMany({
+    where: { subscriptionStatus: { in: ["ACTIVE", "PAST_DUE"] }, isDemo: false, ownerId: { not: null }, NOT: { id: { startsWith: "qcdemo" } } },
+    select: { ownerId: true },
+  });
+  const demo = (e: string | null | undefined) => { const m = (e || "").trim().toLowerCase(); return m === "demo" || m.endsWith(".invalid"); };
+  const duenos = (await prisma.restaurantOwner.findMany({
+    where: { id: { in: [...new Set(pagados.map((r) => r.ownerId as string))] } }, select: { id: true, email: true, whatsapp: true },
+  })).filter((d) => !demo(d.email));
+  if (!duenos.length) return [];
+  const ownerIds = duenos.map((d) => d.id);
+  const correos = [...new Set(duenos.map((d) => mail(d.email)).filter(Boolean))];
+  const tels = new Set(duenos.map((d) => tel8(d.whatsapp)).filter(Boolean));
+  const slugs = (await prisma.restaurant.findMany({ where: { ownerId: { in: ownerIds } }, select: { slug: true } })).map((r) => r.slug);
+  const [directos, conTel] = await Promise.all([
+    prisma.lead.findMany({
+      where: { OR: [{ convertedToOwnerId: { in: ownerIds } }, { email: { in: correos, mode: "insensitive" } }, { generatedSlug: { in: slugs } }] },
+      select: { id: true },
+    }),
+    tels.size ? prisma.lead.findMany({ where: { whatsapp: { not: "" } }, select: { id: true, whatsapp: true } }) : Promise.resolve([]),
+  ]);
+  return [...new Set([...directos.map((l) => l.id), ...conTel.filter((l) => tels.has(tel8(l.whatsapp))).map((l) => l.id)])];
 }
 
 export const NIVEL_QC: Record<ClienteQC["nivel"], { label: string; cls: string }> = {

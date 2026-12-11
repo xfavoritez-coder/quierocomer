@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { CRM_ESTADOS, CRM_GRUPOS, estadoCrm } from "@/lib/ventas/crm";
 import { sincronizarLocalesSinLead } from "@/lib/ventas/crm-sync";
-import { CRM_CON_CONTACTO, NIVEL_QC, clientesQC } from "@/lib/ventas/crm-clientes";
+import { CRM_CON_CONTACTO, NIVEL_QC, clientesQC, leadsClientesPagados } from "@/lib/ventas/crm-clientes";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "CRM · QuieroComer Ventas" };
@@ -33,9 +33,12 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   const orden = one(sp.orden) === "registro" ? "registro" : "actividad";
   const pagina = Math.max(1, parseInt(one(sp.p)) || 1);
 
+  // Los que ya son clientes de QuieroComer (con plan pagado) no se muestran en el CRM (dueño, dic 2026).
+  const clientes = await leadsClientesPagados().catch(() => [] as string[]);
   const base: Prisma.LeadWhereInput = {
     AND: [
       CRM_CON_CONTACTO,
+      clientes.length ? { id: { notIn: clientes } } : {},
       origen === "web" ? { sellerId: null } : origen === "terreno" ? { sellerId: { not: null } } : {},
       q ? { OR: ["localName", "ownerName", "email", "whatsapp", "commune", "city", "generatedSlug"].map((f) => ({ [f]: { contains: q, mode: "insensitive" } })) } : {},
     ],

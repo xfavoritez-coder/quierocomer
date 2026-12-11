@@ -6,6 +6,7 @@ export const VENTAS_STATUSES = [
   { id: "registro_enviado", label: "Registro enviado", color: "#DE7C00", next: "Recordatorio a las 48 h" },
   { id: "registrado", label: "Registrado", color: "#16a34a", next: "Onboarding" },
   { id: "activo", label: "Activo", color: "#15803d", next: "Upsell de otros módulos" },
+  { id: "cliente_qc", label: "Cliente QuieroComer", color: "#A86E00", next: "Upsell de otros módulos" },
   { id: "perdido", label: "Perdido", color: "#dc2626", next: "Reintentar en 90 días" },
 ] as const;
 
