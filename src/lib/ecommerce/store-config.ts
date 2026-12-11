@@ -9,10 +9,20 @@ export type PaymentMethod = (typeof ALL_PAYMENT_METHODS)[number];
 
 export const DEFAULT_PRIMARY = "#e63946";
 export const DEFAULT_HEADER_BG = "#ffffff";
+// Fondo de la página de la tienda, por tema. El tema "modern" nació con el
+// beige #f5f3ee; "base" usaba gris claro (gray-50) e "impact" es oscuro. El
+// default depende del tema para no cambiar el aspecto de las tiendas actuales.
+export const DEFAULT_PAGE_BG_MODERN = "#f5f3ee";
+export const DEFAULT_PAGE_BG_BASE = "#f9fafb";
+export const DEFAULT_PAGE_BG_IMPACT = "#0b0b0b";
+export function defaultPageBg(theme: "base" | "impact" | "modern"): string {
+  return theme === "modern" ? DEFAULT_PAGE_BG_MODERN : theme === "impact" ? DEFAULT_PAGE_BG_IMPACT : DEFAULT_PAGE_BG_BASE;
+}
 
 export interface EcommerceStoreConfig {
   primaryColor: string; // color principal (botones, precios, acentos)
   headerBgColor: string; // fondo del header (detrás del logo)
+  pageBgColor: string; // fondo de la página de la tienda (área de productos). Default por tema (modern=beige #f5f3ee). Aplica a temas claros (base/modern); el tema impact es oscuro fijo.
   categoryColor: string; // color de los títulos de categoría (= principal si no se define)
   paymentMethods: string[]; // métodos de pago que se muestran al cliente
   notesEnabled: boolean; // mostrar el campo de notas (opcional) en el checkout
@@ -203,9 +213,11 @@ export function parseStoreConfig(raw: unknown, fb: Fallback = {}): EcommerceStor
     ? (o.paymentMethods as unknown[]).map(String).filter((m) => (ALL_PAYMENT_METHODS as readonly string[]).includes(m))
     : fb.paymentMethods ?? [];
   const fbMin = Math.max(0, Math.round(Number(fb.minOrder) || 0));
+  const theme = o.theme === "impact" ? "impact" : o.theme === "base" ? "base" : "modern";
   return {
     primaryColor: primary,
     headerBgColor: isHex(o.headerBgColor) ? o.headerBgColor.trim() : DEFAULT_HEADER_BG,
+    pageBgColor: isHex(o.pageBgColor) ? o.pageBgColor.trim() : defaultPageBg(theme),
     categoryColor: isHex(o.categoryColor) ? o.categoryColor.trim() : primary,
     paymentMethods: methods,
     notesEnabled: o.notesEnabled !== false,
@@ -225,7 +237,7 @@ export function parseStoreConfig(raw: unknown, fb: Fallback = {}): EcommerceStor
     duplicateGuardMinutes: nonNegInt(o.duplicateGuardMinutes, 0), // OFF por defecto (0); el local lo activa (ej. 10 min) desde Config → Pedidos
     favoritesEnabled: o.favoritesEnabled !== false, // ON por defecto en todos los locales (se apaga explícitamente)
     // Modern es el diseño por defecto; "base" (clásico) solo si el local lo eligió.
-    theme: o.theme === "impact" ? "impact" : o.theme === "base" ? "base" : "modern",
+    theme,
     bannerProductIds: Array.isArray(o.bannerProductIds)
       ? (o.bannerProductIds as unknown[]).map(String).filter(Boolean).slice(0, 5)
       : [],

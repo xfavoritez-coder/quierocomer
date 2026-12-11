@@ -29,6 +29,7 @@ export interface StoreTenant {
   appIosUrl: string | null; // enlace a la app en App Store (iPhone)
   primaryColor: string;
   headerBgColor: string;
+  pageBgColor: string;
   categoryColor: string;
   notesEnabled: boolean;
   posShowDescriptions: boolean; // mostrar descripción de productos en "Tomar pedidos"
@@ -222,7 +223,7 @@ export async function loadEcommerceTenant(slug: string, opts?: { previa?: boolea
   const avail = resolveAvailability(hours, { deliveryEnabled: store.deliveryEnabled, pickupEnabled: store.pickupEnabled });
   return {
     id: r.id, slug: r.slug, name: r.name, branchName: store.branchName, logoUrl: store.storeLogoUrl ?? r.logoUrl, bannerUrl: store.bannerUrl ?? r.orderingBannerUrl, appAndroidUrl: r.appAndroidUrl ?? null, appIosUrl: r.appIosUrl ?? null,
-    primaryColor: store.primaryColor, headerBgColor: store.headerBgColor, categoryColor: store.categoryColor, notesEnabled: store.notesEnabled, posShowDescriptions: store.posShowDescriptions,
+    primaryColor: store.primaryColor, headerBgColor: store.headerBgColor, pageBgColor: store.pageBgColor, categoryColor: store.categoryColor, notesEnabled: store.notesEnabled, posShowDescriptions: store.posShowDescriptions,
     address: direccionConDetalle(r.address, (r.ecommerceStoreConfig as { addressDetail?: string } | null)?.addressDetail), whatsapp: r.whatsapp, phone: r.phone,
     instagram: r.instagram, tiktok: (r as any).tiktok ?? null, facebook: (r as any).facebook ?? null, youtube: (r as any).youtube ?? null, googleMapsUrl: (r as any).googleMapsUrl ?? null, lat: r.lat ?? null, lng: r.lng ?? null, website: r.website, contactEmail: r.owner?.email ?? null, privacyEmail: store.privacyEmail, privacyPhone: store.privacyPhone, privacyAddress: store.privacyAddress, favoritesEnabled: store.favoritesEnabled, theme: store.theme, bannerProductIds: store.bannerProductIds, customDomain: store.customDomain, faviconUrl: store.faviconUrl, gtmId: store.gtmId, metaPixelId: store.metaPixelId, pageTitle: store.pageTitle, metaDescription: store.metaDescription, brandSlug: store.brandSlug,
     deliveryEnabled: avail.deliveryEnabled, pickupEnabled: avail.pickupEnabled,
@@ -467,6 +468,7 @@ export async function loadEcommerceStorefront(slug: string, opts?: { includeHidd
       appIosUrl: restaurant.appIosUrl ?? null,
       primaryColor: store.primaryColor,
       headerBgColor: store.headerBgColor,
+      pageBgColor: store.pageBgColor,
       categoryColor: store.categoryColor,
       notesEnabled: store.notesEnabled,
       posShowDescriptions: store.posShowDescriptions,

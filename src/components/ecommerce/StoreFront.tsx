@@ -445,7 +445,7 @@ export default function StoreFront({ tenant, categories, products, basePath, bra
   const badge = mounted ? itemCount : 0;
 
   return (
-    <div className="qc-storefront min-h-screen bg-gray-50" style={{ ...storeFontVars, paddingTop: "env(safe-area-inset-top)" }}>
+    <div className="qc-storefront min-h-screen" style={{ ...storeFontVars, paddingTop: "env(safe-area-inset-top)", background: tenant.pageBgColor || "#f9fafb" }}>
       {/* Overscroll (rubber-band) en la app: el documento pinta su fondo con el color
           del header, así al tirar hacia abajo no se ve el BLANCO detrás del status bar.
           Inline (no useEffect) para que aplique desde el primer paint, sin ventana blanca.

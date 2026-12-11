@@ -64,6 +64,8 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
   const hasBranch = brandControls?.hasBranch ?? false;
   const primaryColor = tenant.primaryColor;
   const categoryColor = tenant.categoryColor;
+  // Fondo de la tienda (configurable en Diseño). El tema modern nació beige #f5f3ee.
+  const pageBg = tenant.pageBgColor || "#f5f3ee";
   const headerDark = isDarkHex(tenant.headerBgColor);
   useFavicon(tenant.faviconUrl || tenant.logoUrl);
 
@@ -569,7 +571,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
   const estimatedTime = deliverySelected ? ((deliveryType === "delivery" ? tenant.waitTimeDelivery : tenant.waitTimePickup) || tenant.waitTime || "") : "";
 
   return (
-    <div className="qc-storefront min-h-screen flex flex-col" style={{ ...modernFontVars, paddingTop: "env(safe-area-inset-top)", background: "#f5f3ee" }}>
+    <div className="qc-storefront min-h-screen flex flex-col" style={{ ...modernFontVars, paddingTop: "env(safe-area-inset-top)", background: pageBg }}>
       {/* Desktop: tipografía más grande para mejor legibilidad */}
       <style>{`
         @media (min-width: 768px) {
@@ -865,7 +867,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
       )}
 
       {/* ── Address/delivery bar (mobile only, desktop has it in header) ────── */}
-      <div style={{ background: "#f0ede7", borderBottom: "1px solid rgba(0,0,0,.04)" }} className="relative lg:hidden">
+      <div style={{ background: pageBg, borderBottom: "1px solid rgba(0,0,0,.04)" }} className="relative lg:hidden">
         <div className="max-w-5xl mx-auto px-4 pt-3 pb-3">
           <button
             onClick={openDelivery}
@@ -899,7 +901,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
       </div>
 
       {/* ── Category navigation — premium minimal ────── */}
-      {activeView === "carta" && <div ref={catNavRef} className="sticky z-20 qc-catnav" style={{ background: "#f5f3ee" }}>
+      {activeView === "carta" && <div ref={catNavRef} className="sticky z-20 qc-catnav" style={{ background: pageBg }}>
         <div className="max-w-5xl mx-auto px-4">
           {searchOpen ? (
             <div className="flex items-center gap-2" style={{ height: 60 }}>
@@ -938,7 +940,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
                 })}
               </div>
               <div className="relative shrink-0 flex items-center">
-                <div className="absolute right-full top-0 bottom-0 w-8 pointer-events-none" style={{ background: "linear-gradient(to right, transparent, #f5f3ee)" }} />
+                <div className="absolute right-full top-0 bottom-0 w-8 pointer-events-none" style={{ background: `linear-gradient(to right, transparent, ${pageBg})` }} />
                 <button
                   onClick={() => setSearchOpen(true)}
                   className="w-10 h-10 flex items-center justify-center rounded-full bg-white text-gray-500 hover:text-gray-700 transition ml-1.5"

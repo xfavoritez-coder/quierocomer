@@ -404,12 +404,15 @@ export default function EcommerceConfiguracionPage() {
             <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
               <ColorField label="Color principal" value={cfg.primaryColor} onChange={(v) => patch({ primaryColor: v })} />
               <ColorField label="Color del header (fondo del logo)" value={cfg.headerBgColor} onChange={(v) => patch({ headerBgColor: v })} />
+              {cfg.theme !== "impact" && (
+                <ColorField label="Color de fondo de la tienda" value={cfg.pageBgColor} onChange={(v) => patch({ pageBgColor: v })} />
+              )}
               <ColorField label="Color de las categorías" value={cfg.categoryColor} onChange={(v) => patch({ categoryColor: v })} />
             </div>
             {/* Preview */}
             <div style={{ marginTop: 14, borderRadius: 12, overflow: "hidden", border: "1px solid var(--adm-card-border)" }}>
               <div style={{ background: cfg.headerBgColor, padding: "10px 14px", fontFamily: F, fontWeight: 900, color: "#111" }}>Tu Local</div>
-              <div style={{ padding: "12px 14px", background: "#f7f7f8" }}>
+              <div style={{ padding: "12px 14px", background: cfg.theme === "impact" ? "#0b0b0b" : cfg.pageBgColor }}>
                 <p style={{ fontFamily: F, fontSize: "0.72rem", fontWeight: 900, textTransform: "uppercase", letterSpacing: 1, color: cfg.categoryColor, margin: "0 0 6px" }}>Aperitivos</p>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff", borderRadius: 10, padding: "8px 10px", border: "1px solid #eee" }}>
                   <span style={{ fontFamily: FB, fontSize: "0.8rem", color: "#111", fontWeight: 700 }}>Gyozas</span>
