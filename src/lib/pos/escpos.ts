@@ -325,6 +325,13 @@ export function encodeKitchenComanda(c: KitchenComandaPayload): Uint8Array {
     e.boldOn().line(wrapText(c.customerNote.trim().toUpperCase(), WIDTH, 0)).boldOff();
   }
 
+  // Repetir la mesa al final: en cocina, al cortar la comanda, la mesa queda
+  // visible al tiro sin tener que buscar la cabecera arriba.
+  if (c.type === "mesa") {
+    e.line("-".repeat(WIDTH));
+    e.alignCenter().doubleOn().boldOn().line("MESA " + (c.tableNumber || "?")).boldOff().doubleOff().alignLeft();
+  }
+
   e.line("-".repeat(WIDTH)).lf().lf().lf().cut();
   return e.toBytes();
 }
