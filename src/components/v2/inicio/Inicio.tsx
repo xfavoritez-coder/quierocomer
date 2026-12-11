@@ -178,7 +178,7 @@ function unidadDesc(nombre: string, n: number) {
 function Delta({ v, unit = "%", vs, vsc, cmp, inverso, sd }: { v: number | null; unit?: string; vs?: string; vsc?: string; cmp?: string; inverso?: boolean; sd?: string }) {
   if (v === null) return <em className="q-kd">Sin datos {sd || "de la semana pasada"}</em>;
   const up = v >= 0;
-  return <em className={`q-kd ${up !== !!inverso ? "q-up" : "q-dn"}`}>{up ? "▲" : "▼"} {Math.abs(v)}{unit}{cmp && <span className="q-kdc"> · {cmp}</span>}{vs && <span className="q-kdv"> {vs}</span>}{(vsc || vs) && <span className="q-kdvc"> vs {vsc || vs}</span>}</em>;
+  return <em className={`q-kd ${up !== !!inverso ? "q-up" : "q-dn"}`}><span className="q-kdn">{up ? "▲" : "▼"} {Math.abs(v)}{unit}</span>{cmp && <span className="q-kdc"> · {cmp}</span>}{vs && <span className="q-kdv"> {vs}</span>}{(vsc || vs) && <span className="q-kdvc"> vs {vsc || vs}</span>}</em>;
 }
 
 function Kpis({ items }: { items: { label: string; value: React.ReactNode; d: React.ReactNode; c: string; x?: React.ReactNode }[] }) {
@@ -1109,7 +1109,7 @@ export function Styles() {
     .q-kh-iz{padding:16px 0 20px;min-width:0}
     .q-kh-eb{display:block;font-size:11.5px;font-weight:700;letter-spacing:.08em;color:#A8A29E;text-transform:uppercase}
     .q .q-kh-n{display:block;font-size:48px;font-weight:800;line-height:1.05;letter-spacing:-.03em;color:#44403C;font-variant-numeric:tabular-nums;margin:6px 0 6px}
-    .q-kh-d .q-kd{font-size:13px}
+    .q-kh-d .q-kd{font-size:13px}.q-kh-d .q-kd,.q-kh-d .q-kd .q-kdc,.q-kh-d .q-kd .q-kdv,.q-kh-d .q-kd .q-kdvc{color:#A8A29E;font-weight:500}.q-kh-d .q-kd.q-up .q-kdn{color:#15803d;font-weight:700}.q-kh-d .q-kd.q-dn .q-kdn{color:#DC2626;font-weight:700}
     .q-kh-ds{max-width:420px}
     .q-kh-mi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
     .q-kh-mi button{all:unset;cursor:pointer;background:rgba(255,255,255,.82);border:1px solid #EEEAE3;border-radius:16px;padding:11px 12px;min-width:0;transition:border-color .15s,box-shadow .15s}

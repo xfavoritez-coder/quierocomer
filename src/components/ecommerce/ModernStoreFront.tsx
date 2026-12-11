@@ -929,8 +929,8 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
                       key={cat.id}
                       data-cat={cat.id}
                       onClick={() => { if (activeView !== "carta") setActiveView("carta"); scrollToCategory(cat.id); }}
-                      className={`shrink-0 rounded-full px-4 py-2 text-[15.5px] whitespace-nowrap transition-colors ${isActive ? "font-bold text-white" : "font-semibold text-gray-500 hover:text-gray-700 bg-white"}`}
-                      style={{ marginRight: 8, boxShadow: "0 1px 2px rgba(0,0,0,.06)", ...(isActive ? { background: primaryColor } : {}) }}
+                      className={`shrink-0 rounded-full px-4 py-2 text-[15.5px] whitespace-nowrap transition-colors ${isActive ? "font-bold" : "font-semibold text-gray-500 hover:text-gray-700 bg-white"}`}
+                      style={{ marginRight: 8, border: "1px solid transparent", boxShadow: "0 1px 2px rgba(0,0,0,.06)", ...(isActive ? { color: primaryColor, background: `color-mix(in srgb, ${primaryColor} 12%, white)`, borderColor: `color-mix(in srgb, ${primaryColor} 35%, white)`, boxShadow: "none" } : {}) }}
                     >
                       {cat.name}
                     </button>
