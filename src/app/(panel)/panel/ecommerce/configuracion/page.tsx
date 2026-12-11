@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { parseStoreConfig, type EcommerceStoreConfig } from "@/lib/ecommerce/store-config";
 import MetaCapiToken from "@/components/ecommerce/MetaCapiToken";
+import ImpresionConfig from "@/components/ecommerce/ImpresionConfig";
 import HorarioEditor from "@/components/ecommerce/HorarioEditor";
 import CierresEditor from "@/components/ecommerce/CierresEditor";
 import EncuestaSatisfaccion from "@/components/ecommerce/EncuestaSatisfaccion";
@@ -875,6 +876,10 @@ export default function EcommerceConfiguracionPage() {
               </div>
             )}
           </section>
+          )}
+
+          {en("pedidos", "pedidos") && (
+            <ImpresionConfig restaurantId={restaurantId ?? undefined} storeName={ownerRestaurants.find((r) => r.id === restaurantId)?.name} />
           )}
 
           {tab === "encuesta" && <EncuestaSatisfaccion embebido onSaved={surveyGuardada} />}
