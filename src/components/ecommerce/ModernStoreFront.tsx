@@ -872,7 +872,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
 
       {/* ── Address/delivery bar (mobile only, desktop has it in header) ────── */}
       <div style={{ background: pageBg, borderBottom: "1px solid rgba(0,0,0,.04)" }} className="relative lg:hidden">
-        <div className="max-w-5xl mx-auto px-4 pt-3 pb-3">
+        <div className="w-full max-w-5xl mx-auto px-4 pt-3 pb-3">
           <button
             onClick={openDelivery}
             className="w-full flex items-center gap-3 bg-white rounded-full px-5 py-3 shadow-sm hover:shadow transition group cursor-pointer"
@@ -906,7 +906,7 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
 
       {/* ── Category navigation — premium minimal ────── */}
       {activeView === "carta" && <div ref={catNavRef} className="sticky z-20 qc-catnav" style={{ background: pageBg }}>
-        <div className="max-w-5xl mx-auto px-4">
+        <div className="w-full max-w-5xl mx-auto px-4">
           {searchOpen ? (
             <div className="flex items-center gap-2" style={{ height: 60 }}>
               <Search className="w-5 h-5 text-gray-400 shrink-0" />
@@ -964,10 +964,10 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
       {activeView === "carta" && (<>
 
       {/* ── Main content ────── */}
-      <div className="max-w-5xl mx-auto px-4 pt-4 pb-6">
+      <div className="w-full max-w-5xl mx-auto px-4 pt-4 pb-6">
         {/* Cliente con sesión: saludo + «Repetir» su último pedido (solo consulta si inició sesión). */}
         {!search.trim() && <BienvenidaCliente restaurantId={tenant.id} products={products} color={primaryColor} className="mb-6" onAgregado={() => setCartDrawerOpen(true)} />}
-        {!search.trim() && <div className="mb-6 empty:hidden"><TuAnioCliente restaurantId={tenant.id} local={tenant.name} products={products} color={primaryColor} onAbrir={openProduct} /></div>}
+        {!search.trim() && <div className="mb-6 empty:hidden"><TuAnioCliente restaurantId={tenant.id} local={tenant.name} logo={tenant.logoUrl} products={products} color={primaryColor} onAbrir={openProduct} /></div>}
         {!search.trim() && <ParaTiCliente restaurantId={tenant.id} products={products} color={primaryColor} className="mb-8" onAbrir={openProduct} />}
         <div className="flex flex-col gap-8">
           {categories.map((cat) => {
@@ -1377,7 +1377,7 @@ function SuggestionsCarousel({ suggestions, primaryColor, onOpenProduct, onQuick
   }, [totalPages]);
 
   return (
-    <div id="sugeridos" className="max-w-5xl mx-auto pt-6 pb-3 px-4">
+    <div id="sugeridos" className="w-full max-w-5xl mx-auto pt-6 pb-3 px-4">
       <div className="bg-white rounded-xl shadow-sm relative">
         {/* Header with dots */}
         <div className="px-5 pt-4 pb-3 flex items-center justify-between">

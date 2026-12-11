@@ -27,8 +27,8 @@ function pedirResumen(rid: string): Promise<Resumen | null> {
   return p;
 }
 
-export default function TuAnioCliente({ restaurantId, local, products, color, tema = "claro", onAbrir }: {
-  restaurantId: string; local: string; products: StoreProduct[]; color: string; tema?: "claro" | "oscuro"; onAbrir: (p: StoreProduct) => void;
+export default function TuAnioCliente({ restaurantId, local, logo = null, products, color, tema = "claro" }: {
+  restaurantId: string; local: string; logo?: string | null; products: StoreProduct[]; color: string; tema?: "claro" | "oscuro"; onAbrir: (p: StoreProduct) => void;
 }) {
   const [r, setR] = useState<Resumen | null>(null);
   const [nombre, setNombre] = useState<string | null>(null);
@@ -67,15 +67,21 @@ export default function TuAnioCliente({ restaurantId, local, products, color, te
           <button onClick={cerrar} aria-label="Cerrar" className="shrink-0 w-7 h-7 -mr-1 rounded-full flex items-center justify-center text-white/75"><X className="w-4 h-4" /></button>
         </div>
       )}
-      {abierto && <Historias r={r} local={local} nombre={nombre} color={color} topProd={topProd}
-        onCerrar={() => setAbierto(false)} onPedir={(p) => { setAbierto(false); onAbrir(p); }} />}
+      {abierto && <Historias r={r} local={local} logo={logo} nombre={nombre} color={color} topProd={topProd}
+        onCerrar={() => setAbierto(false)} />}
     </>
   );
 }
 
-function Historias({ r, local, nombre, color, topProd, onCerrar, onPedir }: {
-  r: Resumen; local: string; nombre: string | null; color: string; topProd: StoreProduct | null; onCerrar: () => void; onPedir: (p: StoreProduct) => void;
+function Historias({ r, local, logo, nombre, color, topProd, onCerrar }: {
+  r: Resumen; local: string; logo: string | null; nombre: string | null; color: string; topProd: StoreProduct | null; onCerrar: () => void;
 }) {
+  // Las historias se abren sobre <body>, que no tiene la letra de la tienda: la copiamos de la carta.
+  const [fuente, setFuente] = useState<string | undefined>(undefined);
+  useEffect(() => { const el = document.querySelector(".qc-storefront"); if (el) setFuente(getComputedStyle(el).fontFamily); }, []);
+  const Logo = ({ size }: { size: number }) => logo
+    ? <img src={logo} alt="" className="rounded-full object-cover shrink-0 bg-white" style={{ width: size, height: size, boxShadow: "0 0 0 2px rgba(255,255,255,.35)" }} />
+    : <span className="rounded-full shrink-0 flex items-center justify-center font-black text-white" style={{ width: size, height: size, background: "rgba(255,255,255,.18)", fontSize: size * 0.42 }}>{(local.trim()[0] || "·").toUpperCase()}</span>;
   const fecha = new Date(r.primero).toLocaleDateString("es-CL", { day: "numeric", month: "long", timeZone: "America/Santiago" });
   const laminas: { k: string; el: React.ReactNode }[] = [
     { k: "intro", el: <>
@@ -108,21 +114,19 @@ function Historias({ r, local, nombre, color, topProd, onCerrar, onPedir }: {
     <p className="text-[40px] font-black text-white mt-3 leading-tight">{r.dia ? <>Los {r.dia}<br />en {r.momento}</> : <>En {r.momento}</>}</p>
     <p className="text-[15px] text-white/80 mt-4">Ya sabemos cuándo esperarte 😄</p>
   </> });
+  // Si está entre los mejores clientes, se lo contamos en su propia lámina.
+  if (r.topPct) laminas.push({ k: "toppct", el: <>
+    <p className="text-[64px] leading-none">🏆</p>
+    <p className="text-[18px] font-semibold text-white/85 mt-3">Estás en el</p>
+    <p className="text-[56px] font-black text-white leading-none mt-1">top {r.topPct}%</p>
+    <p className="text-[20px] font-extrabold text-white mt-2">de los clientes de {local}</p>
+  </> });
+  // Despedida (dueño, dic 2026): sin botones, solo las gracias.
   laminas.push({ k: "fin", el: <>
-    {r.topPct ? <>
-      <p className="text-[64px] leading-none">🏆</p>
-      <p className="text-[18px] font-semibold text-white/85 mt-3">Estás en el</p>
-      <p className="text-[56px] font-black text-white leading-none mt-1">top {r.topPct}%</p>
-      <p className="text-[20px] font-extrabold text-white mt-2">de los clientes de {local}</p>
-    </> : <>
-      <p className="text-[64px] leading-none">🧡</p>
-      <p className="text-[28px] font-black text-white mt-3 leading-tight">Gracias por elegirnos este año</p>
-    </>}
-    <p className="text-[15px] text-white/80 mt-4">Nos vemos en {r.anio + 1}.</p>
-    {topProd && !topProd.is_sold_out && (
-      <button onClick={(e) => { e.stopPropagation(); onPedir(topProd); }} className="mt-7 rounded-2xl px-6 py-3.5 text-[15px] font-extrabold text-white whitespace-nowrap"
-        style={{ background: "rgba(255,255,255,.2)", border: "1px solid rgba(255,255,255,.45)" }}>Pedir {topProd.name} de nuevo</button>
-    )}
+    <Logo size={84} />
+    <p className="text-[30px] font-black text-white mt-6 leading-tight">Gracias por ser parte de {local}</p>
+    <p className="text-[17px] text-white/85 mt-3 leading-snug">y por confiar en nosotros todo {r.anio}.</p>
+    <p className="text-[17px] font-bold text-white mt-6">Nos vemos en {r.anio + 1} 🧡</p>
   </> });
 
   const [i, setI] = useState(0);
@@ -143,7 +147,7 @@ function Historias({ r, local, nombre, color, topProd, onCerrar, onPedir }: {
     `linear-gradient(160deg, #1e1b4b, color-mix(in srgb, ${color} 60%, #1e1b4b))`,
   ];
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80" style={{ fontFamily: fuente }}>
       <div className="relative w-full h-full sm:h-[min(760px,92dvh)] sm:max-w-[420px] sm:rounded-3xl overflow-hidden select-none"
         style={{ background: fondos[i % fondos.length], transition: "background .4s" }}
         onClick={(e) => { const x = e.clientX - (e.currentTarget as HTMLElement).getBoundingClientRect().left; if (x < (e.currentTarget as HTMLElement).clientWidth * 0.3) ant(); else sig(); }}>
@@ -154,8 +158,8 @@ function Historias({ r, local, nombre, color, topProd, onCerrar, onPedir }: {
             </span>
           ))}
         </div>
-        <div className="absolute top-[calc(22px+env(safe-area-inset-top))] inset-x-0 px-4 flex items-center justify-between z-10">
-          <span className="text-[13px] font-bold text-white/85">{local}</span>
+        <div className="absolute top-[calc(22px+env(safe-area-inset-top))] inset-x-0 flex items-center justify-between gap-3 z-10" style={{ padding: "0 16px" }}>
+          <span className="flex items-center gap-2.5 min-w-0"><Logo size={32} /><span className="text-[15px] font-extrabold text-white truncate">{local}</span></span>
           <button onClick={(e) => { e.stopPropagation(); onCerrar(); }} aria-label="Cerrar" className="w-9 h-9 rounded-full flex items-center justify-center text-white" style={{ background: "rgba(0,0,0,.2)" }}><X className="w-5 h-5" /></button>
         </div>
         <div key={laminas[i].k} className="qc-tuanio-in h-full flex flex-col items-center justify-center text-center px-8">{laminas[i].el}</div>

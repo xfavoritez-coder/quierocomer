@@ -1,6 +1,6 @@
 "use client";
 // Cuenta del cliente, etapa 2 (dueño, dic 2026). Va debajo del saludo, arriba de la carta, en los 3 diseños:
-//   · «Juan, mira esto 👀»: algo que no ha pedido, del mismo tipo que lo que más pide. Se cierra y no vuelve ese día.
+//   · «Juan, mira esto 👀»: QUITADO de la carta (dueño, dic 2026); el código queda apagado con verMira.
 //   · «👯 Quienes piden como tú también piden»: lo que piden clientes con pedidos parecidos (anónimo; ≥3 parecidos).
 //   · «❤️ Tus favoritos»: los platos que guardó con el corazón (con sesión).
 //   · «🔥 Lo más pedido hoy» (o «esta semana» si hoy hay pocos pedidos): para todos, cacheado en la CDN.
@@ -78,15 +78,16 @@ export default function ParaTiCliente({ restaurantId, products, color, tema = "c
   [data, byId]);
   // Sin repetir lo que ya sale arriba (mira esto, favoritos, quienes piden como tú).
   const populares = useMemo(() => {
-    const ya = new Set([mira?.id, ...favoritos.map((p) => p.id), ...gemelo.map((p) => p.id)]);
+    const ya = new Set([...favoritos.map((p) => p.id), ...gemelo.map((p) => p.id)]);
     return (mas?.ids || []).filter((id) => !ya.has(id)).map(disponible).filter((p): p is StoreProduct => !!p && p.price >= piso).slice(0, 8);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mas, byId, piso, mira, favoritos, gemelo]);
+  }, [mas, byId, piso, favoritos, gemelo]);
 
   const oscuro = tema === "oscuro";
   const tx = oscuro ? "#fff" : "#292524";
   const tx2 = oscuro ? "rgba(255,255,255,.62)" : "#78716C";
-  const verMira = mira && !miraCerrado;
+  // El aviso «mira esto» se quitó de la carta (dueño, dic 2026).
+  const verMira = false && mira && !miraCerrado;
   // Filas en orden de importancia; se muestran máximo 3.
   const filas = ([
     favoritos.length >= 1 && "fav",
