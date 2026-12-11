@@ -93,15 +93,37 @@ export function haceCuanto(iso: string): string {
 
 // ── Etapa 2: recomendaciones y «Viste hace poco» ────────────────────────
 export type Reco = { masPedidos: { id: string; nombre: string }[]; pedidos: string[]; gemelo: { ids: string[]; n: number } | null; populares: string[] };
-const cacheReco = new Map<string, Promise<Reco | null>>();
-/** Recomendaciones del cliente con sesión (una vez por visita y local). */
-export function recomendaciones(restaurantId: string): Promise<Reco | null> {
+export type ParaTi = { reco: Reco | null; favoritos: string[]; vistos: string[] };
+const cacheReco = new Map<string, Promise<ParaTi | null>>();
+/** Recomendaciones + favoritos + «Viste hace poco» guardado en la cuenta (una vez por visita y local, con sesión). */
+export function paraTi(restaurantId: string): Promise<ParaTi | null> {
   if (!conSesion()) return Promise.resolve(null);
   let p = cacheReco.get(restaurantId);
   if (!p) {
     p = fetch(`/api/ecommerce/mi-cuenta?restaurantId=${encodeURIComponent(restaurantId)}&reco=1`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null)).then((j) => j?.reco ?? null).catch(() => null);
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => (j ? { reco: j.reco ?? null, favoritos: Array.isArray(j.favoritos) ? j.favoritos : [], vistos: Array.isArray(j.vistos) ? j.vistos : [] } : null))
+      .catch(() => null);
     cacheReco.set(restaurantId, p);
+  }
+  return p;
+}
+export const recomendaciones = (restaurantId: string): Promise<Reco | null> => paraTi(restaurantId).then((x) => x?.reco ?? null);
+
+/** Guarda «Viste hace poco» de este local en la cuenta (solo con sesión; si falla, queda en el navegador igual). */
+export function guardarVistosEnCuenta(restaurantId: string, ids: string[]) {
+  if (!conSesion()) return;
+  fetch("/api/ecommerce/mi-cuenta", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, vistos: ids.slice(0, 30) }), keepalive: true }).catch(() => {});
+}
+
+export type MasPedidos = { periodo: "hoy" | "semana" | null; ids: string[] };
+const cacheMas = new Map<string, Promise<MasPedidos | null>>();
+/** «Lo más pedido hoy» (público, cacheado en la CDN). */
+export function masPedidos(restaurantId: string): Promise<MasPedidos | null> {
+  let p = cacheMas.get(restaurantId);
+  if (!p) {
+    p = fetch(`/api/ecommerce/mas-pedidos?restaurantId=${encodeURIComponent(restaurantId)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    cacheMas.set(restaurantId, p);
   }
   return p;
 }
@@ -120,4 +142,8 @@ export function leerVistos(): string[] {
 }
 export function borrarVistos(ids: string[]) {
   try { const quitar = new Set(ids); localStorage.setItem(VISTOS, JSON.stringify(leerVistos().filter((x) => !quitar.has(x)))); } catch {}
+}
+/** Junta lo del navegador (primero, es lo más reciente) con lo guardado en la cuenta, sin repetir. Máx. 30. */
+export function juntarVistos(local: string[], cuenta: string[]): string[] {
+  return [...new Set([...local, ...cuenta])].slice(0, 30);
 }

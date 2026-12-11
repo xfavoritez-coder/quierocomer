@@ -6,6 +6,7 @@ import { validateRecoveryCoupon } from "@/lib/ecommerce/recoveryCoupon";
 import { regaloDelCliente } from "@/lib/ecommerce/cumpleRegalo";
 import { recomendacionesPara } from "@/lib/ecommerce/recomendaciones";
 import { anioDelResumen, tuAnio } from "@/lib/ecommerce/tuAnio";
+import { guardarVistosCuenta, leerVistosCuenta } from "@/lib/ecommerce/vistosCuenta";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export const dynamic = "force-dynamic";
  * GET ?restaurantId=…&lite=1 → saludo + último pedido (para «Repetir» arriba de la carta).
  * GET ?restaurantId=…        → además: cuántos pedidos y favoritos, cupones vigentes, teléfono del último pedido,
  *                              cumpleaños y direcciones guardadas (con nombre: Casa, Trabajo…).
+ * PATCH { restaurantId, vistos: [ids] }                → guarda «Viste hace poco» en la cuenta (máx. 30).
  * PATCH { direcciones: [{ address, lat, lng, label }] } → renombrar o borrar direcciones (las nuevas se guardan solas al
  *                              pedir, con su ubicación validada en el checkout).
  */
@@ -80,8 +82,13 @@ export async function GET(req: NextRequest) {
   }
   // ?reco=1 → «Juan, mira esto» y «Quienes piden como tú también piden» (src/lib/ecommerce/recomendaciones.ts).
   if (req.nextUrl.searchParams.get("reco") === "1") {
-    const reco = await recomendacionesPara(restaurantId, u.email).catch(() => null);
-    return NextResponse.json({ reco }, { headers: { "Cache-Control": "private, no-store" } });
+    // + «Tus favoritos» y «Viste hace poco» guardado en la cuenta (se ven en cualquier dispositivo).
+    const [reco, favs, vistos] = await Promise.all([
+      recomendacionesPara(restaurantId, u.email).catch(() => null),
+      prisma.dishFavorite.findMany({ where: { qrUserId: u.id, restaurantId }, select: { dishId: true }, orderBy: { createdAt: "desc" }, take: 20 }).catch(() => []),
+      leerVistosCuenta(u.id, restaurantId),
+    ]);
+    return NextResponse.json({ reco, favoritos: favs.map((f) => f.dishId), vistos }, { headers: { "Cache-Control": "private, no-store" } });
   }
   // ?dirs=1 → solo las direcciones guardadas (el modal de delivery; una sola consulta).
   if (req.nextUrl.searchParams.get("dirs") === "1") return NextResponse.json({ direcciones: leerDirecciones(u.savedAddresses) }, { headers: { "Cache-Control": "private, no-store" } });
@@ -117,8 +124,12 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const u = await usuario();
   if (!u) return NextResponse.json({ error: "Inicia sesión" }, { status: 401 });
-  let b: { direcciones?: unknown } = {};
+  let b: { direcciones?: unknown; vistos?: unknown; restaurantId?: unknown } = {};
   try { b = await req.json(); } catch { return NextResponse.json({ error: "Body inválido" }, { status: 400 }); }
+  if (Array.isArray(b.vistos) && typeof b.restaurantId === "string" && b.restaurantId) {
+    const vistos = await guardarVistosCuenta(u.id, b.restaurantId, b.vistos).catch(() => null);
+    return vistos ? NextResponse.json({ ok: true, vistos }) : NextResponse.json({ error: "No se pudo guardar" }, { status: 500 });
+  }
   if (!Array.isArray(b.direcciones)) return NextResponse.json({ error: "Faltan las direcciones" }, { status: 400 });
   // Solo se puede renombrar o borrar lo que ya está guardado: la ubicación (lat/lng) sale siempre de lo guardado.
   const guardadas = leerDirecciones(u.savedAddresses);

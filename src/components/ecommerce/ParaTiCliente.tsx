@@ -2,20 +2,24 @@
 // Cuenta del cliente, etapa 2 (dueño, dic 2026). Va debajo del saludo, arriba de la carta, en los 3 diseños:
 //   · «Juan, mira esto 👀»: algo que no ha pedido, del mismo tipo que lo que más pide. Se cierra y no vuelve ese día.
 //   · «👯 Quienes piden como tú también piden»: lo que piden clientes con pedidos parecidos (anónimo; ≥3 parecidos).
-//   · «Viste hace poco»: platos que abrió en este navegador, con «Borrar».
-// Las recomendaciones solo se piden con sesión y después de mostrar la carta; «Viste hace poco» no consulta nada.
+//   · «❤️ Tus favoritos»: los platos que guardó con el corazón (con sesión).
+//   · «🔥 Lo más pedido hoy» (o «esta semana» si hoy hay pocos pedidos): para todos, cacheado en la CDN.
+//   · «Viste hace poco»: platos que abrió, con «Borrar». Con sesión también se guarda en su cuenta (otro dispositivo).
+// Todo se pide después de mostrar la carta. Máximo 3 filas, para no empujar la carta muy abajo.
 import { useEffect, useMemo, useState } from "react";
 import { UtensilsCrossed, X } from "lucide-react";
 import type { StoreProduct } from "@/lib/ecommerce/storefront-data";
 import { clp } from "@/lib/ecommerce/format";
-import { borrarVistos, cuentaLite, leerVistos, recomendaciones, type Reco } from "@/lib/ecommerce/cuentaCliente";
+import { borrarVistos, cuentaLite, guardarVistosEnCuenta, juntarVistos, leerVistos, masPedidos, paraTi, type MasPedidos, type ParaTi } from "@/lib/ecommerce/cuentaCliente";
 
 const hoy = () => new Date().toISOString().slice(0, 10);
 
 export default function ParaTiCliente({ restaurantId, products, color, tema = "claro", onAbrir, className = "" }: {
   restaurantId: string; products: StoreProduct[]; color: string; tema?: "claro" | "oscuro"; onAbrir: (p: StoreProduct) => void; className?: string;
 }) {
-  const [reco, setReco] = useState<Reco | null>(null);
+  const [data, setData] = useState<ParaTi | null>(null);
+  const [mas, setMas] = useState<MasPedidos | null>(null);
+  const reco = data?.reco ?? null;
   const [nombre, setNombre] = useState<string | null>(null);
   const [vistosIds, setVistosIds] = useState<string[]>([]);
   const [miraCerrado, setMiraCerrado] = useState(true);
@@ -26,13 +30,24 @@ export default function ParaTiCliente({ restaurantId, products, color, tema = "c
     try { setMiraCerrado(localStorage.getItem(claveMira) === hoy()); } catch { setMiraCerrado(false); }
     let vivo = true;
     const t = window.setTimeout(() => {
-      recomendaciones(restaurantId).then((r) => { if (vivo) setReco(r); });
+      paraTi(restaurantId).then((r) => { if (vivo) setData(r); });
+      masPedidos(restaurantId).then((r) => { if (vivo) setMas(r); });
       cuentaLite(restaurantId).then((c) => { if (vivo) setNombre(c?.user?.nombre || null); });
     }, 600);
     return () => { vivo = false; window.clearTimeout(t); };
   }, [restaurantId, claveMira]);
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+
+  // «Viste hace poco» de la cuenta: se junta con lo del navegador (solo platos de esta carta) y se guarda si cambió.
+  useEffect(() => {
+    if (!data) return;
+    const deAqui = (xs: string[]) => xs.filter((id) => byId.has(id));
+    const cuenta = deAqui(data.vistos);
+    const juntos = juntarVistos(deAqui(leerVistos()), cuenta);
+    setVistosIds(juntos);
+    if (juntos.join() !== cuenta.join()) guardarVistosEnCuenta(restaurantId, juntos);
+  }, [data, byId, restaurantId]);
   const disponible = (id: string) => { const p = byId.get(id); return p && !p.is_sold_out ? p : null; };
 
   // Las salsas, bebidas y agregados (bajo el 35% del precio típico de la carta) no se recomiendan.
@@ -42,7 +57,7 @@ export default function ParaTiCliente({ restaurantId, products, color, tema = "c
   }, [products]);
   const { mira, gemelo, top } = useMemo(() => {
     if (!reco) return { mira: null as StoreProduct | null, gemelo: [] as StoreProduct[], top: null as StoreProduct | null };
-    const pedidos = new Set(reco.pedidos);
+    const pedidos = new Set([...reco.pedidos, ...(data?.favoritos || [])]); // ni lo que ya pide ni sus favoritos
     const plato = (id: string) => { const p = disponible(id); return p && p.price >= piso ? p : null; };
     // Lo que más pide, sin contar salsas ni bebidas (para «Como sueles pedir X»).
     const t = reco.masPedidos.map((x) => byId.get(x.id)).find((p) => p && p.price >= piso) || null;
@@ -53,18 +68,41 @@ export default function ParaTiCliente({ restaurantId, products, color, tema = "c
     const g = (reco.gemelo?.ids || []).filter((id) => !pedidos.has(id) && id !== m?.id).map(plato).filter(Boolean).slice(0, 6) as StoreProduct[];
     return { mira: m, gemelo: g.length >= 2 ? g : [], top: t };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reco, byId, piso]);
+  }, [reco, data, byId, piso]);
 
   const vistos = useMemo(() => vistosIds.map(disponible).filter(Boolean).slice(0, 8) as StoreProduct[],
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [vistosIds, byId]);
+  const favoritos = useMemo(() => (data?.favoritos || []).map(disponible).filter(Boolean).slice(0, 10) as StoreProduct[],
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [data, byId]);
+  // Sin repetir lo que ya sale arriba (mira esto, favoritos, quienes piden como tú).
+  const populares = useMemo(() => {
+    const ya = new Set([mira?.id, ...favoritos.map((p) => p.id), ...gemelo.map((p) => p.id)]);
+    return (mas?.ids || []).filter((id) => !ya.has(id)).map(disponible).filter((p): p is StoreProduct => !!p && p.price >= piso).slice(0, 8);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mas, byId, piso, mira, favoritos, gemelo]);
 
   const oscuro = tema === "oscuro";
   const tx = oscuro ? "#fff" : "#292524";
   const tx2 = oscuro ? "rgba(255,255,255,.62)" : "#78716C";
   const verMira = mira && !miraCerrado;
-  const verVistos = vistos.length >= 2;
-  if (!verMira && !gemelo.length && !verVistos) return null;
+  // Filas en orden de importancia; se muestran máximo 3.
+  const filas = ([
+    favoritos.length >= 1 && "fav",
+    gemelo.length > 0 && "gemelo",
+    populares.length >= 3 && mas?.periodo && "mas",
+    vistos.length >= 2 && "vistos",
+  ].filter(Boolean) as string[]).slice(0, 3);
+  const ver = (k: string) => filas.includes(k);
+  if (!verMira && !filas.length) return null;
+  const borrar = () => {
+    const ids = vistos.map((p) => p.id);
+    borrarVistos(ids);
+    const quedan = vistosIds.filter((id) => !ids.includes(id));
+    setVistosIds(quedan);
+    guardarVistosEnCuenta(restaurantId, quedan);
+  };
 
   const cerrarMira = () => { setMiraCerrado(true); try { localStorage.setItem(claveMira, hoy()); } catch {} };
   const porque = top ? `Como sueles pedir ${top.name}, pensamos que te puede gustar:` : "Pensamos que te puede gustar:";
@@ -91,13 +129,20 @@ export default function ParaTiCliente({ restaurantId, products, color, tema = "c
         </div>
       )}
 
-      {gemelo.length > 0 && (
+      {ver("fav") && (
+        <Fila titulo="❤️ Tus favoritos" items={favoritos} color={color} oscuro={oscuro} onAbrir={onAbrir} />
+      )}
+
+      {ver("gemelo") && (
         <Fila titulo="👯 Quienes piden como tú también piden" sub="Clientes con gustos parecidos a los tuyos" items={gemelo} color={color} oscuro={oscuro} onAbrir={onAbrir} />
       )}
 
-      {verVistos && (
-        <Fila titulo="Viste hace poco" items={vistos} color={color} oscuro={oscuro} onAbrir={onAbrir}
-          accion={{ texto: "Borrar", fn: () => { borrarVistos(vistos.map((p) => p.id)); setVistosIds(leerVistos()); } }} />
+      {ver("mas") && (
+        <Fila titulo={mas?.periodo === "hoy" ? "🔥 Lo más pedido hoy" : "🔥 Lo más pedido esta semana"} items={populares} color={color} oscuro={oscuro} onAbrir={onAbrir} />
+      )}
+
+      {ver("vistos") && (
+        <Fila titulo="Viste hace poco" items={vistos} color={color} oscuro={oscuro} onAbrir={onAbrir} accion={{ texto: "Borrar", fn: borrar }} />
       )}
     </div>
   );
