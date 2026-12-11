@@ -7,6 +7,7 @@ import { regaloDelCliente } from "@/lib/ecommerce/cumpleRegalo";
 import { recomendacionesPara } from "@/lib/ecommerce/recomendaciones";
 import { anioDelResumen, tuAnio } from "@/lib/ecommerce/tuAnio";
 import { guardarVistosCuenta, leerVistosCuenta } from "@/lib/ecommerce/vistosCuenta";
+import { cerrarTuAnio, tuAnioCerrado } from "@/lib/ecommerce/tuAnioVisto";
 import { cambiarCorreos, guardarTelefono, leerPerfil, limpiarTelefono, recibeCorreos, telefonoVigente } from "@/lib/ecommerce/perfilCliente";
 
 export const runtime = "nodejs";
@@ -24,6 +25,7 @@ export const dynamic = "force-dynamic";
  *                              cumpleaños y direcciones guardadas (con nombre: Casa, Trabajo…).
  * PATCH { telefono } · { restaurantId, correos: bool } → Mis datos: teléfono y si recibe correos de este local.
  * PATCH { restaurantId, vistos: [ids] }                → guarda «Viste hace poco» en la cuenta (máx. 30).
+ * PATCH { restaurantId, tuAnioCerrado: 2026 }          → cerró el aviso «Tu año»: no vuelve a salir en ningún equipo.
  * PATCH { direcciones: [{ address, lat, lng, label }] } → renombrar o borrar direcciones (las nuevas se guardan solas al
  *                              pedir, con su ubicación validada en el checkout).
  */
@@ -79,7 +81,9 @@ export async function GET(req: NextRequest) {
   // ?anio=1 → «Tu año en [local]» (diciembre y la primera quincena de enero; &forzar=1 para probarlo fuera de temporada).
   if (req.nextUrl.searchParams.get("anio") === "1") {
     const anio = anioDelResumen(new Date(), req.nextUrl.searchParams.get("forzar") === "1");
-    const resumen = anio ? await tuAnio(restaurantId, u.email, anio).catch(() => null) : null;
+    // Si ya cerró el aviso de ese año (con la X, en cualquier equipo), no se calcula nada.
+    const cerrado = anio && !req.nextUrl.searchParams.get("forzar") ? await tuAnioCerrado(u.id, restaurantId, anio) : false;
+    const resumen = anio && !cerrado ? await tuAnio(restaurantId, u.email, anio).catch(() => null) : null;
     return NextResponse.json({ resumen }, { headers: { "Cache-Control": "private, no-store" } });
   }
   // ?reco=1 → «Juan, mira esto» y «Quienes piden como tú también piden» (src/lib/ecommerce/recomendaciones.ts).
@@ -130,7 +134,7 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const u = await usuario();
   if (!u) return NextResponse.json({ error: "Inicia sesión" }, { status: 401 });
-  let b: { direcciones?: unknown; vistos?: unknown; restaurantId?: unknown; telefono?: unknown; correos?: unknown } = {};
+  let b: { direcciones?: unknown; vistos?: unknown; restaurantId?: unknown; telefono?: unknown; correos?: unknown; tuAnioCerrado?: unknown } = {};
   try { b = await req.json(); } catch { return NextResponse.json({ error: "Body inválido" }, { status: 400 }); }
   if ("telefono" in b) {
     const t = b.telefono === null || b.telefono === "" ? null : limpiarTelefono(b.telefono);
@@ -143,6 +147,10 @@ export async function PATCH(req: NextRequest) {
     // Volver a recibir correos de este local también quita la baja de todos los correos de QuieroComer (lo pidió él).
     if (b.correos && u.unsubscribedAt) await prisma.qRUser.update({ where: { id: u.id }, data: { unsubscribedAt: null } });
     return NextResponse.json({ ok: true, correos: b.correos });
+  }
+  if (typeof b.tuAnioCerrado === "number" && Number.isInteger(b.tuAnioCerrado) && b.tuAnioCerrado > 2000 && b.tuAnioCerrado < 3000 && typeof b.restaurantId === "string" && b.restaurantId) {
+    const ok = await cerrarTuAnio(u.id, b.restaurantId, b.tuAnioCerrado).then(() => true, () => false);
+    return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "No se pudo guardar" }, { status: 500 });
   }
   if (Array.isArray(b.vistos) && typeof b.restaurantId === "string" && b.restaurantId) {
     const vistos = await guardarVistosCuenta(u.id, b.restaurantId, b.vistos).catch(() => null);

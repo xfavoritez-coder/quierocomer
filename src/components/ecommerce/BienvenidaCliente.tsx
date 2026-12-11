@@ -53,31 +53,77 @@ export default function BienvenidaCliente({ restaurantId, products, color, tema 
     else toast.error("Esos productos ya no están disponibles");
   };
 
+  const nombre = c.user.nombre;
+  const inicial = (nombre || "").trim()[0]?.toUpperCase() || "";
+  const its = (ultimo?.items || []).filter((it) => (it.name || it.dishName || "").trim());
+  const primero = its[0];
+  const nomPrimero = primero ? `${primero.quantity > 1 ? `${primero.quantity}× ` : ""}${(primero.name || primero.dishName || "").trim()}` : "";
+  const resto = its.length > 1 ? `+ ${resumenItems(its.slice(1), 1)}` : "";
+  const total = ultimo && Number(ultimo.total) > 0 ? `$${Math.round(Number(ultimo.total)).toLocaleString("es-CL")}` : "";
+  const tx = oscuro ? "#fff" : "#292524";
+  const tx2 = oscuro ? "rgba(255,255,255,.6)" : "#78716C";
+
+  // Diseño A (dueño, dic 2026). Claro (Modern y Classic): tarjeta blanca. Oscuro (Impact): vidrio «liquid glass».
   return (
-    <div className={`relative rounded-2xl p-3.5 sm:p-4 ${className}`}
-      style={oscuro ? { background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)", color: "#fff" } : { background: "#fff", border: "1px solid #EEEBE6", boxShadow: "0 1px 2px rgba(0,0,0,.04)" }}>
-      <button onClick={cerrar} aria-label="Cerrar" className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center transition"
-        style={{ color: oscuro ? "rgba(255,255,255,.55)" : "#A8A29E" }}><X className="w-4 h-4" /></button>
-      <p className="text-[17px] font-extrabold leading-tight pr-8" style={{ color: oscuro ? "#fff" : "#292524" }}>
-        {c.user.nombre ? `Hola, ${c.user.nombre} 👋` : "¡Hola de nuevo! 👋"}
-      </p>
-      {ultimo && repetible ? (
-        <div className="mt-3 flex items-center gap-3">
+    <div className={`@container relative p-4 flex flex-col justify-center ${className}`}
+      style={oscuro
+        ? { borderRadius: 26, background: "linear-gradient(135deg, rgba(242,242,242,.075), rgba(242,242,242,.025))", border: "1px solid rgba(242,242,242,.10)", color: "#fff" }
+        : { borderRadius: 22, background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(30,25,15,.06)" }}>
+      <BotonCerrar oscuro={oscuro} onClick={cerrar} />
+      <div className="flex items-center gap-2.5 pr-9">
+        <span className="w-[38px] h-[38px] rounded-full flex items-center justify-center shrink-0 font-extrabold text-[16px]"
+          style={oscuro
+            ? { background: "rgba(255,255,255,.12)", border: "1px solid rgba(255,255,255,.16)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.3)", color: "#fff" }
+            : { background: `color-mix(in srgb, ${color} 12%, #fff)`, color }}>{inicial || "👋"}</span>
+        <div className="min-w-0">
+          <p className="text-[18px] font-extrabold leading-tight truncate" style={{ color: tx }}>{nombre ? `Hola, ${nombre} 👋` : "¡Hola de nuevo! 👋"}</p>
+          <p className="text-[13px] mt-0.5" style={{ color: tx2 }}>{ultimo && repetible ? "Qué bueno verte de nuevo" : "Qué bueno verte por aquí. ¿Qué se te antoja hoy?"}</p>
+        </div>
+      </div>
+      {ultimo && repetible && (
+        <div className="mt-3.5 grid grid-cols-[72px_minmax(0,1fr)] @md:grid-cols-[72px_minmax(0,1fr)_auto] gap-x-3 gap-y-2.5 items-center"
+          style={oscuro
+            ? { background: "rgba(255,255,255,.035)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 20, padding: 8 }
+            : { background: "#F7F6F2", borderRadius: 16, padding: 10 }}>
           {foto
-            ? <img src={foto} alt="" className="w-12 h-12 rounded-xl object-cover shrink-0" loading="lazy" />
-            : <div className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${color}18`, color }}><RotateCcw className="w-5 h-5" /></div>}
-          <div className="min-w-0 flex-1">
-            <p className="text-[13.5px] font-bold" style={{ color: oscuro ? "#fff" : "#292524" }}>¿Lo de siempre?</p>
-            <p className="text-[12.5px] truncate" style={{ color: oscuro ? "rgba(255,255,255,.65)" : "#78716C" }}>{haceCuanto(ultimo.createdAt)} · {resumenItems(ultimo.items)}</p>
+            ? <img src={foto} alt="" className="w-[72px] h-[72px] object-cover" style={{ borderRadius: oscuro ? 16 : 12 }} loading="lazy" />
+            : <div className="w-[72px] h-[72px] flex items-center justify-center" style={{ borderRadius: oscuro ? 16 : 12, background: `color-mix(in srgb, ${color} 14%, transparent)`, color }}><RotateCcw className="w-6 h-6" /></div>}
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-[.6px]" style={oscuro ? { color: `color-mix(in srgb, ${color} 70%, #fff)` } : { color: tx, opacity: .55 }}>Tu último pedido · {haceCuanto(ultimo.createdAt)}</p>
+            <p className="text-[15px] font-bold leading-snug mt-0.5 truncate" style={{ color: tx }}>{nomPrimero || resumenItems(ultimo.items)}</p>
+            {(resto || total) && <p className="text-[13px] mt-0.5 truncate" style={{ color: tx2 }}>{[resto, total].filter(Boolean).join(" · ")}</p>}
           </div>
-          <button onClick={repetir} className="shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-[13px] font-bold text-white whitespace-nowrap active:scale-95 transition" style={{ background: color }}>
-            <RotateCcw className="w-4 h-4" /> Repetir
+          <button onClick={repetir} className="col-span-2 @md:col-span-1 inline-flex items-center justify-center gap-1.5 rounded-full whitespace-nowrap text-white active:scale-[.97] transition"
+            style={oscuro ? { ...liquido(color), padding: "14px 18px", fontSize: 15, fontWeight: 800 } : { background: color, padding: "11px 16px", fontSize: 14, fontWeight: 700 }}>
+            <RotateCcw className="w-4 h-4" strokeWidth={2.4} /> Repetir pedido
           </button>
         </div>
-      ) : (
-        <p className="mt-1 text-[13px]" style={{ color: oscuro ? "rgba(255,255,255,.65)" : "#78716C" }}>Qué bueno verte por aquí. ¿Qué se te antoja hoy?</p>
       )}
     </div>
+  );
+}
+
+/** Botón «liquid glass» del tema Impact (igual al botón del carrito de ImpactStoreFront). */
+export function liquido(accent: string): React.CSSProperties {
+  return {
+    color: "#fff",
+    background: `color-mix(in srgb, ${accent} 26%, rgba(255,255,255,0.10))`,
+    backdropFilter: "blur(18px) saturate(185%) brightness(1.06)", WebkitBackdropFilter: "blur(18px) saturate(185%) brightness(1.06)",
+    border: `1px solid color-mix(in srgb, ${accent} 30%, rgba(255,255,255,0.22))`,
+    boxShadow: `inset 0 1px 0 rgba(255,255,255,0.32), 0 10px 28px color-mix(in srgb, ${accent} 30%, rgba(0,0,0,0.4))`,
+    textShadow: "0 1px 6px rgba(0,0,0,0.35)", borderRadius: 999,
+  };
+}
+
+/** X de cerrar: en Impact es un círculo de vidrio; en claro, solo el ícono. */
+export function BotonCerrar({ oscuro, onClick, sobreColor = false }: { oscuro: boolean; onClick: (e: React.MouseEvent) => void; sobreColor?: boolean }) {
+  return (
+    <button onClick={onClick} aria-label="Cerrar" className="absolute top-2.5 right-2.5 z-[3] rounded-full flex items-center justify-center transition"
+      style={oscuro
+        ? { width: 30, height: 30, background: "rgba(255,255,255,.12)", border: "1px solid rgba(255,255,255,.16)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.3), 0 2px 8px rgba(0,0,0,.28)", color: "#eaeaea" }
+        : { width: 28, height: 28, color: sobreColor ? "rgba(255,255,255,.75)" : "#A8A29E" }}>
+      <X className={oscuro ? "w-3.5 h-3.5" : "w-4 h-4"} />
+    </button>
   );
 }
 
@@ -103,8 +149,7 @@ function Cumple({ c, color, oscuro, className, onCerrar }: { c: CuentaLite; colo
       style={oscuro
         ? { background: `linear-gradient(150deg, color-mix(in srgb, ${color} 28%, #1a1a1a), #1a1a1a 70%)`, border: "1px solid rgba(255,255,255,.12)", color: "#fff" }
         : { background: "linear-gradient(150deg,#FFF1C7,#FFE3EA 60%,#EEE6FF)", border: "1px solid #F3E3C8" }}>
-      <button onClick={onCerrar} aria-label="Cerrar" className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center"
-        style={{ color: oscuro ? "rgba(255,255,255,.55)" : "#A8A29E" }}><X className="w-4 h-4" /></button>
+      <BotonCerrar oscuro={oscuro} onClick={onCerrar} />
       <div className="text-[34px] leading-none">🎂</div>
       <p className="mt-1.5 text-[17px] font-extrabold leading-tight" style={{ color: oscuro ? "#fff" : "#292524" }}>
         {cu.esHoy ? `¡Feliz cumpleaños${nombre ? `, ${nombre}` : ""}!` : `¡Feliz semana de cumpleaños${nombre ? `, ${nombre}` : ""}!`}

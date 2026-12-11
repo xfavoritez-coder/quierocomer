@@ -607,8 +607,10 @@ export default function StoreFront({ tenant, categories, products, basePath, bra
           {/* Columna productos */}
           <div className="flex-1 min-w-0 flex flex-col gap-8">
             {/* Cliente con sesión: saludo + «Repetir» su último pedido (solo consulta si inició sesión). */}
-            {!search.trim() && <BienvenidaCliente restaurantId={tenant.id} products={products} color={primaryColor} onAgregado={() => setCartDrawerOpen(true)} />}
-            {!search.trim() && <TuAnioCliente restaurantId={tenant.id} local={tenant.name} logo={tenant.logoUrl} products={products} color={primaryColor} onAbrir={openProduct} />}
+            {!search.trim() && <div className="flex flex-col md:flex-row gap-4 empty:hidden">
+              <BienvenidaCliente restaurantId={tenant.id} products={products} color={primaryColor} className="min-w-0 md:flex-[1.15_1_0%]" onAgregado={() => setCartDrawerOpen(true)} />
+              <TuAnioCliente restaurantId={tenant.id} local={tenant.name} logo={tenant.logoUrl} products={products} color={primaryColor} className="min-w-0 md:flex-[1_1_0%]" onAbrir={openProduct} />
+            </div>}
             {!search.trim() && <ParaTiCliente restaurantId={tenant.id} products={products} color={primaryColor} onAbrir={openProduct} />}
             {categories.map((cat) => {
               const catProducts = byCategory.get(cat.id) ?? [];

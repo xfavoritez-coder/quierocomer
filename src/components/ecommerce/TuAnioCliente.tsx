@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { BotonCerrar, liquido } from "./BienvenidaCliente";
 import type { StoreProduct } from "@/lib/ecommerce/storefront-data";
 import { conSesion, cuentaLite } from "@/lib/ecommerce/cuentaCliente";
 
@@ -27,8 +28,8 @@ function pedirResumen(rid: string): Promise<Resumen | null> {
   return p;
 }
 
-export default function TuAnioCliente({ restaurantId, local, logo = null, products, color, tema = "claro" }: {
-  restaurantId: string; local: string; logo?: string | null; products: StoreProduct[]; color: string; tema?: "claro" | "oscuro"; onAbrir: (p: StoreProduct) => void;
+export default function TuAnioCliente({ restaurantId, local, logo = null, products, color, tema = "claro", className = "" }: {
+  restaurantId: string; local: string; logo?: string | null; products: StoreProduct[]; color: string; tema?: "claro" | "oscuro"; onAbrir: (p: StoreProduct) => void; className?: string;
 }) {
   const [r, setR] = useState<Resumen | null>(null);
   const [nombre, setNombre] = useState<string | null>(null);
@@ -50,21 +51,54 @@ export default function TuAnioCliente({ restaurantId, local, logo = null, produc
 
   if (!r) return null;
   const oscuro = tema === "oscuro";
-  const cerrar = () => { setCerrado(true); try { localStorage.setItem(`qc-tuanio:${restaurantId}:${r.anio}`, "1"); } catch {} };
+  // Se guarda en el navegador (al tiro) y en la cuenta del cliente, para que no le salga en ningún otro equipo.
+  const cerrar = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    setCerrado(true);
+    try { localStorage.setItem(`qc-tuanio:${restaurantId}:${r.anio}`, "1"); } catch {}
+    fetch("/api/ecommerce/mi-cuenta", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, tuAnioCerrado: r.anio }) }).catch(() => {});
+  };
   const topProd = r.top?.id ? products.find((p) => p.id === r.top!.id) || null : null;
 
   return (
     <>
       {!cerrado && (
-        <div className="relative rounded-2xl p-3.5 flex items-center gap-3 overflow-hidden"
-          style={{ background: `linear-gradient(120deg, ${color}, color-mix(in srgb, ${color} 55%, #2a0f3d))`, boxShadow: oscuro ? "none" : `0 6px 18px ${color}33` }}>
-          <span className="text-[30px] leading-none shrink-0">🎉</span>
-          <button onClick={() => setAbierto(true)} className="min-w-0 flex-1 text-left">
-            <span className="block text-[15px] font-extrabold text-white leading-tight">Tu {r.anio} en {local}</span>
-            <span className="block text-[12.5px] text-white/85">{nombre ? `${nombre}, mira` : "Mira"} tu resumen del año</span>
-          </button>
-          <button onClick={() => setAbierto(true)} className="shrink-0 rounded-xl px-3.5 py-2 text-[13px] font-bold whitespace-nowrap" style={{ background: "rgba(255,255,255,.22)", color: "#fff", border: "1px solid rgba(255,255,255,.35)" }}>Ver</button>
-          <button onClick={cerrar} aria-label="Cerrar" className="shrink-0 w-7 h-7 -mr-1 rounded-full flex items-center justify-center text-white/75"><X className="w-4 h-4" /></button>
+        // Diseño A (dueño, dic 2026). Claro: degradado del color de la tienda con el año calado. Oscuro (Impact):
+        // vidrio negro con brillos del color y botón «liquid glass».
+        <div role="button" tabIndex={0} onClick={() => setAbierto(true)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) setAbierto(true); }}
+          className={`relative overflow-hidden cursor-pointer text-white flex flex-col justify-between ${className}`}
+          style={oscuro
+            ? { borderRadius: 26, background: "#111", border: "1px solid rgba(255,255,255,.10)", isolation: "isolate", padding: "18px 18px 16px", minHeight: 150 }
+            : { borderRadius: 22, background: `radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, ${color} 72%, #fff) 0%, ${color} 45%, color-mix(in srgb, ${color} 22%, #000) 100%)`, padding: "18px 18px 16px", minHeight: 150, boxShadow: `0 8px 24px color-mix(in srgb, ${color} 22%, transparent)` }}>
+          {oscuro && <>
+            <span aria-hidden className="absolute rounded-full pointer-events-none" style={{ width: 260, height: 260, right: -60, top: -110, background: color, filter: "blur(60px)", opacity: .9, zIndex: 0 }} />
+            <span aria-hidden className="absolute rounded-full pointer-events-none" style={{ width: 200, height: 200, left: -70, bottom: -120, background: "#ff3d6e", filter: "blur(60px)", opacity: .45, zIndex: 0 }} />
+          </>}
+          <span aria-hidden className="absolute pointer-events-none select-none leading-none" style={oscuro
+            ? { right: -6, top: -14, fontFamily: "'Bebas Neue', Impact, sans-serif", fontSize: 120, letterSpacing: 2, color: "transparent", background: "linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0))", WebkitBackgroundClip: "text", backgroundClip: "text", zIndex: 0 }
+            : { right: -4, top: -16, fontSize: 110, fontWeight: 900, letterSpacing: "-0.04em", color: "transparent", WebkitTextStroke: "1.5px rgba(255,255,255,.2)", zIndex: 0 }}>{r.anio}</span>
+          <BotonCerrar oscuro={oscuro} sobreColor onClick={cerrar} />
+          <div className="relative z-[1]">
+            <div className="flex items-center gap-2 pr-9 text-[12px] font-bold uppercase tracking-[.8px] opacity-85 min-w-0">
+              {logo && <img src={logo} alt="" className="w-6 h-6 bg-white object-contain shrink-0" style={{ borderRadius: oscuro ? 8 : 7 }} />}
+              <span className="truncate">{local}</span>
+            </div>
+            <p className="mt-[30px] max-w-[300px]" style={oscuro
+              ? { fontFamily: "'Bebas Neue', Impact, sans-serif", fontSize: 34, letterSpacing: .4, lineHeight: .98 }
+              : { fontSize: 23, fontWeight: 800, lineHeight: 1.08 }}>
+              {nombre ? `${nombre}, tu` : "Tu"} {r.anio} en {local} ya está listo{oscuro ? "" : " 🎉"}
+            </p>
+            <div className="flex flex-wrap gap-1.5 mt-2.5">
+              {[`${r.pedidos} pedidos`, r.topPct ? `🏆 Top ${r.topPct}%` : null].filter(Boolean).map((t) => (
+                <span key={t} className="text-[12px] font-bold px-2.5 py-[5px] rounded-full" style={oscuro
+                  ? { background: "rgba(255,255,255,.10)", border: "1px solid rgba(255,255,255,.16)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.22)" }
+                  : { background: "rgba(255,255,255,.14)", border: "1px solid rgba(255,255,255,.18)" }}>{t}</span>
+              ))}
+            </div>
+            <span className="mt-3.5 inline-flex items-center gap-1.5 rounded-full whitespace-nowrap" style={oscuro
+              ? { ...liquido(color), padding: "13px 20px", fontSize: 15, fontWeight: 800 }
+              : { background: "#fff", color: "#111", padding: "10px 16px", fontSize: 14, fontWeight: 800 }}>Ver mi año →</span>
+          </div>
         </div>
       )}
       {abierto && <Historias r={r} local={local} logo={logo} nombre={nombre} color={color} topProd={topProd}

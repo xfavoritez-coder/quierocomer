@@ -966,8 +966,11 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
       {/* ── Main content ────── */}
       <div className="w-full max-w-5xl mx-auto px-4 pt-4 pb-6">
         {/* Cliente con sesión: saludo + «Repetir» su último pedido (solo consulta si inició sesión). */}
-        {!search.trim() && <BienvenidaCliente restaurantId={tenant.id} products={products} color={primaryColor} className="mb-6" onAgregado={() => setCartDrawerOpen(true)} />}
-        {!search.trim() && <div className="mb-6 empty:hidden"><TuAnioCliente restaurantId={tenant.id} local={tenant.name} logo={tenant.logoUrl} products={products} color={primaryColor} onAbrir={openProduct} /></div>}
+        {/* En computador el saludo y «Tu año» van lado a lado; en celular, uno debajo del otro. */}
+        {!search.trim() && <div className="mb-6 flex flex-col md:flex-row gap-4 empty:hidden">
+          <BienvenidaCliente restaurantId={tenant.id} products={products} color={primaryColor} className="min-w-0 md:flex-[1.15_1_0%]" onAgregado={() => setCartDrawerOpen(true)} />
+          <TuAnioCliente restaurantId={tenant.id} local={tenant.name} logo={tenant.logoUrl} products={products} color={primaryColor} className="min-w-0 md:flex-[1_1_0%]" onAbrir={openProduct} />
+        </div>}
         {!search.trim() && <ParaTiCliente restaurantId={tenant.id} products={products} color={primaryColor} className="mb-8" onAbrir={openProduct} />}
         <div className="flex flex-col gap-8">
           {categories.map((cat) => {
