@@ -328,19 +328,27 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   // activarlo; solo se esconde si el rol de la persona no tiene ese permiso. Quien no puede activar (cajero,
   // garzón) ve la vitrina con «Pídele al dueño del local que lo active».
   const msKey = JSON.stringify(ms);
+  // Locales de la vista «Todas» / marca / varias (se llena más abajo, cuando se sabe la vista). Con varias sucursales
+  // el módulo queda abierto si AL MENOS UNA lo tiene (dueño, dic 2026: en «Todas» de Kojo + Horus Vegan salía
+  // «Activar» en Campañas porque solo se miraba la sucursal elegida, Horus, aunque las 3 de Kojo lo tienen).
+  const [idsMenu, setIdsMenu] = useState<string[] | null>(null);
+  const idsMenuKey = idsMenu ? idsMenu.join(",") : "";
   const locked = useMemo(() => {
     const out: Locked = {};
     if (!selected) return out;
-    // Atenuado solo si de verdad no lo puede usar (`false`); mientras carga (`null`) el menú queda como siempre.
+    const enVista = idsMenu ? restaurants.filter((r: any) => idsMenu.includes(r.id)) : [];
+    const locales = enVista.length > 1 ? enVista : [selected];
+    // Atenuado solo si de verdad no lo puede usar (`false`) en NINGUNO de los locales de la vista; si alguno
+    // todavía carga (`null`) o lo tiene, el menú queda abierto.
     MODS.forEach((m) => {
-      if (!m.grupo || usable(m, selected, loy) !== false) return;
+      if (!m.grupo || !locales.every((r) => usable(m, r, loy) === false)) return;
       const id = GRUPO_MENU[m.grupo];
       // Campañas y recuperación no tiene permiso propio: se ve con el de Clientes (ver `ver.clientes`).
       if (ms && id !== "campanas" && !ms.includes(SECCION_GRUPO[id])) return;
       out[id] = `${basePath}/mas-modulos/${m.slug}`;
     });
     return out;
-  }, [selected, loy, basePath, msKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selected, loy, basePath, msKey, idsMenuKey, restaurants]); // eslint-disable-line react-hooks/exhaustive-deps
   const lockedKey = JSON.stringify(locked);
   // Permisos del POS de la persona (los mismos que usa el POS): el dueño y superadmin ven todo.
   const posSecs = role === "OWNER" || role === "SUPERADMIN" || !Array.isArray(selected?.posSections) ? null : (selected.posSections as string[]);
@@ -523,6 +531,9 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
   const nombreVista = vista.tipo === "todas" ? "Todas las sucursales" : vista.tipo === "marca" ? `Todas · ${vista.marca}` : vista.tipo === "varias" ? `${vista.ids.length} sucursales` : etiqueta(selected);
   // Notificaciones de la vista: la sucursal elegida o todas las de «Todas» / «Todas · marca».
   const idsAvisos = useMemo(() => (vista.tipo === "una" ? (selected?.id ? [selected.id] : []) : vista.ids), [vista, selected?.id]);
+  // El menú (módulos con «Activar») mira todos los locales de la vista: ver `locked` más arriba.
+  const idsVistaKey = vista.tipo === "una" ? "" : vista.ids.join(",");
+  useEffect(() => { setIdsMenu(idsVistaKey ? idsVistaKey.split(",") : null); }, [idsVistaKey]);
   // Números del menú (dueño, dic 2026): pedidos activos del Punto de venta siempre al día (realtime de PosOrder,
   // con una consulta que solo cuenta; dentro del POS manda el número del propio POS), y en Clientes el total de
   // clientes y los recuperados, en gris. Todo se pide después de pintar la página, sin bloquearla.

@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useSessionContext } from "@/lib/admin/SessionContext";
+import { useVistaSucursal } from "@/components/v2/vistaSucursal";
 import { Btn, Girando, Panel, Pill, Switch, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import { useUrl, useMovil } from "./crm";
 
@@ -124,7 +125,25 @@ function resumenFiltros(f: Filtros, presets: Datos["presets"]): string {
 // ───────────────────────── Componente ─────────────────────────
 export default function CampanasV2({ vista = "campanas" }: { vista?: "campanas" | "automaticas" }) {
   const session = useSessionContext();
-  const rid = session?.selectedRestaurantId || null;
+  const vistaSuc = useVistaSucursal();
+  // Varias sucursales (dueño, dic 2026): las campañas son de cada local (sus clientes, su cupón). En «Todas» se elige
+  // la sucursal arriba, solo entre las que tienen el módulo; antes se usaba la elegida en el menú aunque no lo tuviera.
+  const conModulo = useMemo(() => {
+    if (vistaSuc.tipo === "una") return [];
+    return ((session?.restaurants || []) as { id: string; name: string; campanasOn?: boolean; ecommerceStoreConfig?: unknown }[])
+      .filter((r) => vistaSuc.ids.includes(r.id) && r.campanasOn !== false)
+      .map((r) => {
+        const lugar = ((r.ecommerceStoreConfig && typeof r.ecommerceStoreConfig === "object" ? (r.ecommerceStoreConfig as { branchName?: string }).branchName : "") || "").trim();
+        return { id: r.id, nombre: lugar || r.name };
+      });
+  }, [vistaSuc, session?.restaurants]);
+  const [ridElegido, setRidElegido] = useState<string | null>(null);
+  useEffect(() => { try { setRidElegido(sessionStorage.getItem("qc_cp_local")); } catch {} }, []);
+  const elegirLocal = (id: string) => { setRidElegido(id); try { sessionStorage.setItem("qc_cp_local", id); } catch {} };
+  const sel = session?.selectedRestaurantId || null;
+  const rid = conModulo.length
+    ? (conModulo.find((x) => x.id === ridElegido) || conModulo.find((x) => x.id === sel) || conModulo[0]).id
+    : sel;
   const [sp, setSp] = useUrl();
   const movil = useMovil(760);
   const [d, setD] = useState<Datos | null>(null);
@@ -151,6 +170,12 @@ export default function CampanasV2({ vista = "campanas" }: { vista?: "campanas" 
   return (
     <div className="q cp">
       <V2Styles /><style>{CSS}</style>
+      {conModulo.length > 1 && !nueva && !ver && (
+        <div className="cp-suc" role="tablist" aria-label="Sucursal">
+          <span>Sucursal</span>
+          {conModulo.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === rid} className={x.id === rid ? "on" : ""} onClick={() => elegirLocal(x.id)}>{x.nombre}</button>)}
+        </div>
+      )}
       {!d && !err && <Girando texto={vista === "automaticas" ? "Cargando automáticas…" : "Cargando campañas…"} />}
       {err && <div className="q-err">{err} <button className="q-link" onClick={cargar}>Reintentar</button></div>}
       {d && rid && vista === "automaticas" && <Automaticas d={d} rid={rid} setSp={setSp} aviso={aviso} recargar={cargar} />}
@@ -791,6 +816,10 @@ function EditarAuto({ rid, d, k, setSp, aviso, recargar }: { rid: string; d: Dat
 
 // ───────────────────────── Estilos ─────────────────────────
 const CSS = `
+.cp-suc{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 16px}
+.cp-suc>span{font-size:12.5px;color:var(--ink3);font-weight:600;margin-right:4px}
+.cp-suc button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;font:inherit;font-size:13px;font-weight:600;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.cp-suc button.on{background:#FFF4D6;border-color:#F7DD9A;color:#A86E00}
 .cp .up,.cp-kpis .up{color:#15803D!important}
 .cp-demo{background:var(--amber-tint2,#FFF8E8);border:1px solid #F6E3B4;color:#8A5A00;border-radius:12px;padding:10px 14px;font-size:13.5px;margin:0 0 12px}
 .cp-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
