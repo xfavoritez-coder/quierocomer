@@ -100,8 +100,8 @@ export async function clientesQC(leads: LeadMin[]): Promise<Map<string, ClienteQ
   return out;
 }
 
-/** Ids de los leads que el CRM no muestra (dueño, dic 2026): los que ya tienen cuenta en QuieroComer, con plan pagado
- *  («Cliente QuieroComer») o sin plan ni prueba («Con cuenta»). Los «En prueba» sí se muestran. Se detectan con
+/** Ids de los leads que el CRM no muestra (dueño, dic 2026): los que ya son clientes de QuieroComer (algún local con
+ *  plan pagado). Los «En prueba» y los que solo tienen cuenta sí se muestran. Se detectan con
  *  clientesQC (mismas cuatro formas de encontrar la cuenta). No se borra nada. */
 export const leadsOcultosPorCuenta = unstable_cache(calcularOcultos, ["crm-ocultos-por-cuenta"], { revalidate: 120 }); // 2 min: no frena cada carga del CRM
 
@@ -111,7 +111,8 @@ async function calcularOcultos(): Promise<string[]> {
     select: { id: true, email: true, whatsapp: true, generatedSlug: true, convertedToOwnerId: true },
   });
   const qc = await clientesQC(leads);
-  return [...qc.entries()].filter(([, c]) => c.nivel !== "prueba").map(([id]) => id);
+  // Solo los que ya pagan un plan. Los que subieron su carta y crearon cuenta (sin plan) sí se muestran (dueño, dic 2026).
+  return [...qc.entries()].filter(([, c]) => c.nivel === "cliente").map(([id]) => id);
 }
 
 /** Texto de la pastilla: «En prueba · día 3 de 7» (o el nombre del nivel). */

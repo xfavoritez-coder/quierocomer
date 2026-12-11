@@ -33,7 +33,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   const orden = one(sp.orden) === "registro" ? "registro" : "actividad";
   const pagina = Math.max(1, parseInt(one(sp.p)) || 1);
 
-  // Los que ya tienen cuenta en QuieroComer (clientes con plan o «Con cuenta») no se muestran en el CRM (dueño, dic 2026).
+  // Los que ya son clientes de QuieroComer (plan pagado) no se muestran en el CRM (dueño, dic 2026).
   const clientes = await leadsOcultosPorCuenta().catch(() => [] as string[]);
   const base: Prisma.LeadWhereInput = {
     AND: [
