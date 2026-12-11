@@ -65,9 +65,16 @@ export default function AppPushOptIn({ restaurantId, brandColor = "#6366f1" }: {
       if (perm?.receive === "granted") {
         await Push.addListener("registration", (t: { value: string }) => {
           if (!t?.value) return;
+          // Adjunta el teléfono del cliente si ya hizo checkout (para saber quién
+          // tiene la app). Se guarda al upsert por token; si aún no hay, va sin él.
+          let phone: string | undefined;
+          try {
+            const d = JSON.parse(localStorage.getItem("qc-checkout-customer") || "null");
+            if (d?.phone && String(d.phone).trim()) phone = String(d.phone).trim();
+          } catch { /* noop */ }
           fetch("/api/ecommerce/app-device", {
             method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
-            body: JSON.stringify({ restaurantId, platform, token: t.value }),
+            body: JSON.stringify({ restaurantId, platform, token: t.value, ...(phone ? { phone } : {}) }),
           }).catch(() => {});
         });
         await Push.register();
