@@ -9,6 +9,7 @@ import type { StoreTenant, StoreProduct } from "@/lib/ecommerce/storefront-data"
 import { useCartStore, type CartItemOption } from "@/lib/ecommerce/cart-store";
 import { clp } from "@/lib/ecommerce/format";
 import { useCloseAnimation } from "@/lib/ecommerce/useCloseAnimation";
+import CodigoCasillas from "./CodigoCasillas";
 
 interface QrUser { id: string; name: string | null; email: string; savedAddresses?: { address: string; lat?: number | null; lng?: number | null }[] | null }
 interface OrderItemStored { name?: string; dishName?: string; product_id?: string; unit_price?: number; unitTotal?: number; quantity: number; toteat_code?: string | null; options?: CartItemOption[] }
@@ -288,7 +289,7 @@ export default function CustomerMenu({ tenant, primaryColor, onClose, side = "ri
             </>
           )}
 
-          {view === "profile" && user && <ProfileView user={user} cuenta={cuenta} primaryColor={primaryColor} onUpdate={() => { loadUser(); cargarCuenta(); }} />}
+          {view === "profile" && user && <ProfileView user={user} cuenta={cuenta} primaryColor={primaryColor} restaurantId={tenant.id} local={tenant.name} onUpdate={() => { loadUser(); cargarCuenta(); olvidarCuenta(); }} />}
           {view === "coupons" && user && <CouponsView cuenta={cuenta} primaryColor={primaryColor} onUsar={requestClose} />}
           {view === "addresses" && user && <AddressesView cuenta={cuenta} primaryColor={primaryColor} onSaved={cargarCuenta} />}
           {view === "orders" && user && <OrdersView tenant={tenant} primaryColor={primaryColor} onClose={requestClose} products={products} />}
@@ -354,11 +355,11 @@ function InlineLogin({ primaryColor, tenant, onLogged }: { primaryColor: string;
     } catch { setMsg("Error de conexión"); }
     setBusy(false);
   }
-  async function verify() {
-    if (code.trim().length !== 6 || busy) return;
+  async function verify(c = code) {
+    if (c.trim().length !== 6 || busy) return;
     setBusy(true); setMsg(null);
     try {
-      const res = await fetch("/api/qr/user/verify-otp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email.trim(), code: code.trim() }) });
+      const res = await fetch("/api/qr/user/verify-otp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email.trim(), code: c.trim() }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setMsg(d.error || "Código incorrecto"); setBusy(false); return; }
       toast.success("¡Sesión iniciada!"); onLogged();
@@ -382,15 +383,8 @@ function InlineLogin({ primaryColor, tenant, onLogged }: { primaryColor: string;
         <button onClick={send} disabled={!emailOk || busy} className="w-full py-3 rounded-xl text-white font-black text-sm disabled:opacity-40" style={{ background: primaryColor }}>{busy ? "Enviando…" : "Enviar código"}</button>
       ) : (
         <>
-          <input
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            onKeyDown={(e) => { if (e.key === "Enter") verify(); }}
-            inputMode="numeric" autoComplete="one-time-code" autoFocus style={inputStyle}
-            placeholder="Código de 6 dígitos"
-            className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-center tracking-[0.3em] outline-none focus:border-gray-400"
-          />
-          <button onClick={verify} disabled={code.length !== 6 || busy} className="w-full py-3 rounded-xl text-white font-black text-sm disabled:opacity-40" style={{ background: primaryColor }}>{busy ? "Verificando…" : "Entrar"}</button>
+          <CodigoCasillas value={code} onChange={setCode} onCompleto={(v) => verify(v)} color={primaryColor} />
+          <button onClick={() => verify()} disabled={code.length !== 6 || busy} className="w-full py-3 rounded-xl text-white font-black text-sm disabled:opacity-40" style={{ background: primaryColor }}>{busy ? "Verificando…" : "Entrar"}</button>
           <button onClick={send} disabled={busy} className="text-xs text-gray-400 self-center">Reenviar código</button>
         </>
       )}
@@ -399,14 +393,23 @@ function InlineLogin({ primaryColor, tenant, onLogged }: { primaryColor: string;
   );
 }
 
-// ── Mis datos (nombre + cumpleaños) ─────────────────────────────
-function ProfileView({ user, cuenta, primaryColor, onUpdate }: { user: QrUser; cuenta: Cuenta | null; primaryColor: string; onUpdate: () => void }) {
+// ── Mis datos (nombre, cumpleaños, teléfono y correos del local) ─────
+/** «912345678» → «9 1234 5678» (lo que se ve en el campo, siempre con +56 delante). */
+const verTel = (d: string) => (d.length === 9 ? `${d[0]} ${d.slice(1, 5)} ${d.slice(5)}` : d);
+function ProfileView({ user, cuenta, primaryColor, restaurantId, local, onUpdate }: { user: QrUser; cuenta: Cuenta | null; primaryColor: string; restaurantId: string; local: string; onUpdate: () => void }) {
   const [name, setName] = useState(user.name || "");
   const cumpleIni = cuenta?.user?.birthDate || "";
   const [cumple, setCumple] = useState(cumpleIni);
   useEffect(() => { setCumple(cumpleIni); }, [cumpleIni]);
+  const telIni = cuenta?.user?.telefono || "";
+  const [tel, setTel] = useState(verTel(telIni));
+  useEffect(() => { setTel(verTel(telIni)); }, [telIni]);
+  const [correos, setCorreos] = useState<boolean | null>(cuenta?.correos ?? null);
+  useEffect(() => { setCorreos(cuenta?.correos ?? null); }, [cuenta?.correos]);
   const [saving, setSaving] = useState(false);
-  const cambio = name.trim() !== (user.name || "") || cumple !== cumpleIni;
+  const telDigitos = tel.replace(/\D/g, "");
+  const telOk = !telDigitos || (telDigitos.length >= 8 && telDigitos.length <= 12);
+  const cambio = name.trim() !== (user.name || "") || cumple !== cumpleIni || telDigitos !== telIni;
   const hoy = new Date().toISOString().slice(0, 10);
 
   async function save() {
@@ -414,26 +417,59 @@ function ProfileView({ user, cuenta, primaryColor, onUpdate }: { user: QrUser; c
     try {
       const body: Record<string, string | null> = { name: name.trim() };
       if (cumple !== cumpleIni) body.birthDate = cumple || null;
-      const res = await fetch("/api/qr/user/update", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (!res.ok) { toast.error("No se pudo guardar"); setSaving(false); return; }
+      const [res, rt] = await Promise.all([
+        fetch("/api/qr/user/update", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+        telDigitos !== telIni ? fetch("/api/ecommerce/mi-cuenta", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ telefono: telDigitos || null }) }) : Promise.resolve(null),
+      ]);
+      if (!res.ok || (rt && !rt.ok)) { toast.error(rt && !rt.ok ? "Revisa el teléfono" : "No se pudo guardar"); setSaving(false); return; }
       toast.success("Datos guardados"); onUpdate();
     } catch { toast.error("Error de conexión"); }
     setSaving(false);
   }
 
+  async function cambiarCorreos(v: boolean) {
+    const antes = correos;
+    setCorreos(v);
+    const r = await fetch("/api/ecommerce/mi-cuenta", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, correos: v }) }).catch(() => null);
+    if (!r?.ok) { setCorreos(antes); toast.error("No se pudo guardar"); return; }
+    toast.success(v ? `Vas a recibir los correos de ${local}` : `Listo, ${local} no te va a enviar más correos`);
+  }
+
+  const lbl = "text-xs font-bold text-gray-500 uppercase tracking-wide";
+  const inp = "rounded-xl border border-gray-200 px-3 py-2.5 outline-none focus:border-gray-400";
   return (
     <div className="flex flex-col gap-4">
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col gap-3">
-        <label className="flex flex-col gap-1"><span className="text-xs font-bold text-gray-500 uppercase tracking-wide">Nombre</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre" style={{ fontSize: 16 }} className="rounded-xl border border-gray-200 px-3 py-2.5 outline-none focus:border-gray-400" /></label>
-        <label className="flex flex-col gap-1"><span className="text-xs font-bold text-gray-500 uppercase tracking-wide flex items-center gap-1.5"><Cake className="w-3.5 h-3.5" /> Cumpleaños</span>
-          <input type="date" value={cumple} max={hoy} min="1920-01-01" onChange={(e) => setCumple(e.target.value)} style={{ fontSize: 16 }} className="rounded-xl border border-gray-200 px-3 py-2.5 outline-none focus:border-gray-400 bg-white" />
+        <label className="flex flex-col gap-1"><span className={lbl}>Nombre</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre" autoComplete="name" style={{ fontSize: 16 }} className={inp} /></label>
+        <label className="flex flex-col gap-1"><span className={lbl}>Teléfono</span>
+          <span className="flex items-center rounded-xl border border-gray-200 focus-within:border-gray-400 overflow-hidden">
+            <span className="pl-3 pr-1 text-gray-400" style={{ fontSize: 16 }}>+56</span>
+            <input value={tel} onChange={(e) => { let v = e.target.value; if (v.startsWith("+56")) v = v.slice(3); setTel(v.replace(/[^\d ]/g, "").trimStart()); }}
+              inputMode="tel" autoComplete="tel-national" placeholder="9 1234 5678" style={{ fontSize: 16 }} className="flex-1 min-w-0 px-1 py-2.5 outline-none" />
+          </span>
+          <span className="text-[11px] text-gray-400">Lo usamos para rellenar tus pedidos y avisarte si pasa algo.</span>
+          {!telOk && <span className="text-[11px] text-red-500">Revisa el número.</span>}</label>
+        <label className="flex flex-col gap-1"><span className={`${lbl} flex items-center gap-1.5`}><Cake className="w-3.5 h-3.5" /> Cumpleaños</span>
+          <input type="date" value={cumple} max={hoy} min="1920-01-01" onChange={(e) => setCumple(e.target.value)} style={{ fontSize: 16 }} className={`${inp} bg-white`} />
           <span className="text-[11px] text-gray-400">Para saludarte en tu día (y a veces regalarte algo).</span></label>
-        <label className="flex flex-col gap-1"><span className="text-xs font-bold text-gray-500 uppercase tracking-wide">Correo</span>
+        <label className="flex flex-col gap-1"><span className={lbl}>Correo</span>
           <input value={user.email} disabled className="rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm text-gray-500" /></label>
-        {cuenta?.user?.telefono && <p className="text-xs text-gray-400">Teléfono de tu último pedido: <b className="text-gray-600">{cuenta.user.telefono}</b></p>}
-        <button onClick={save} disabled={saving || !cambio || !name.trim()} className="self-start px-4 py-2 rounded-xl text-white font-bold text-sm disabled:opacity-40" style={{ background: primaryColor }}>{saving ? "Guardando…" : "Guardar"}</button>
+        <button onClick={save} disabled={saving || !cambio || !name.trim() || !telOk} className="self-start px-4 py-2 rounded-xl text-white font-bold text-sm disabled:opacity-40" style={{ background: primaryColor }}>{saving ? "Guardando…" : "Guardar"}</button>
       </div>
+      {correos !== null && (
+        <div className="bg-white rounded-2xl border border-gray-100 p-4 flex items-start gap-3">
+          <Mail className="w-5 h-5 text-gray-400 shrink-0 mt-0.5" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-gray-900">Correos de {local}</p>
+            <p className="text-xs text-gray-400 mt-0.5">Novedades, descuentos y tu regalo de cumpleaños. Los avisos de tus pedidos te llegan igual.</p>
+          </div>
+          <button type="button" role="switch" aria-checked={correos} aria-label={`Recibir correos de ${local}`} onClick={() => cambiarCorreos(!correos)}
+            className="relative w-11 h-6 rounded-full shrink-0 transition-colors" style={{ background: correos ? primaryColor : "#D6D3D1" }}>
+            <span className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all" style={{ left: correos ? 22 : 2 }} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

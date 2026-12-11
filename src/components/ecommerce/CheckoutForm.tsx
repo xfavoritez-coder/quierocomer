@@ -1,4 +1,6 @@
 "use client";
+import { cuentaLite } from "@/lib/ecommerce/cuentaCliente";
+import CodigoCasillas from "@/components/ecommerce/CodigoCasillas";
 import TransferenciaCard from "@/components/ecommerce/TransferenciaCard";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -138,6 +140,15 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
         if (d.email) setEmail(d.email);
       }
     } catch {}
+    // Cliente con sesión: lo que falte (nombre, teléfono, correo) sale de su cuenta (Mi cuenta › Mis datos).
+    cuentaLite(tenant.id).then((c) => {
+      const u = c?.user;
+      if (!u) return;
+      if (u.name) setName((v) => v || u.name || "");
+      if (u.telefono) setPhone((v) => v || u.telefono || "");
+      if (u.email) setEmail((v) => v || u.email);
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (!name && !phone && !email) return; // no sobrescribir con todo vacío
@@ -356,11 +367,11 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
     } catch { setOtpMsg("Error de conexión"); }
     setOtpBusy(false);
   }
-  async function verifyOtp() {
-    if (otpCode.trim().length !== 6 || otpBusy) return;
+  async function verifyOtp(c = otpCode) {
+    if (c.trim().length !== 6 || otpBusy) return;
     setOtpBusy(true); setOtpMsg(null);
     try {
-      const res = await fetch("/api/qr/user/verify-otp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: emailTrim, code: otpCode.trim() }) });
+      const res = await fetch("/api/qr/user/verify-otp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: emailTrim, code: c.trim() }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setOtpMsg(d.error || "Código incorrecto"); setOtpBusy(false); return; }
       setVerifiedEmail(emailTrim.toLowerCase()); setOtpSent(false); setOtpCode(""); setOtpMsg(null);
@@ -654,10 +665,8 @@ export default function CheckoutForm({ tenant, basePath, previa = false }: { ten
                     <p className="text-xs text-green-600 font-semibold mt-1.5 inline-flex items-center gap-1"><Check size={13} className="shrink-0" /> Email verificado</p>
                   ) : otpSent ? (
                     <div className="mt-2 flex flex-col gap-2">
-                      <div className="flex gap-2">
-                        <input value={otpCode} onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="Código de 6 dígitos" className="flex-1 min-w-0 rounded-xl border border-gray-200 px-3 py-2.5 text-sm tracking-widest text-center outline-none focus:border-gray-400" />
-                        <button type="button" onClick={verifyOtp} disabled={otpBusy || otpCode.length !== 6} className="px-4 rounded-xl text-white font-bold text-sm transition hover:opacity-90 disabled:opacity-40" style={{ background: primaryColor }}>{otpBusy ? "…" : "Verificar"}</button>
-                      </div>
+                      <CodigoCasillas value={otpCode} onChange={setOtpCode} onCompleto={(v) => verifyOtp(v)} color={primaryColor} />
+                      <button type="button" onClick={() => verifyOtp()} disabled={otpBusy || otpCode.length !== 6} className="w-full py-2.5 rounded-xl text-white font-bold text-sm transition hover:opacity-90 disabled:opacity-40" style={{ background: primaryColor }}>{otpBusy ? "Verificando…" : "Verificar"}</button>
                       <button type="button" onClick={sendOtp} disabled={otpBusy} className="text-xs text-gray-400 self-start hover:text-gray-600">Reenviar código</button>
                     </div>
                   ) : (

@@ -7,6 +7,7 @@ import { regaloDelCliente } from "@/lib/ecommerce/cumpleRegalo";
 import { recomendacionesPara } from "@/lib/ecommerce/recomendaciones";
 import { anioDelResumen, tuAnio } from "@/lib/ecommerce/tuAnio";
 import { guardarVistosCuenta, leerVistosCuenta } from "@/lib/ecommerce/vistosCuenta";
+import { cambiarCorreos, guardarTelefono, leerPerfil, limpiarTelefono, recibeCorreos, telefonoVigente } from "@/lib/ecommerce/perfilCliente";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ export const dynamic = "force-dynamic";
  * GET ?restaurantId=…&lite=1 → saludo + último pedido (para «Repetir» arriba de la carta).
  * GET ?restaurantId=…        → además: cuántos pedidos y favoritos, cupones vigentes, teléfono del último pedido,
  *                              cumpleaños y direcciones guardadas (con nombre: Casa, Trabajo…).
+ * PATCH { telefono } · { restaurantId, correos: bool } → Mis datos: teléfono y si recibe correos de este local.
  * PATCH { restaurantId, vistos: [ids] }                → guarda «Viste hace poco» en la cuenta (máx. 30).
  * PATCH { direcciones: [{ address, lat, lng, label }] } → renombrar o borrar direcciones (las nuevas se guardan solas al
  *                              pedir, con su ubicación validada en el checkout).
@@ -36,7 +38,7 @@ const leerDirecciones = (v: unknown): Direccion[] =>
 async function usuario() {
   const id = (await cookies()).get("qr_user_id")?.value;
   if (!id) return null;
-  return prisma.qRUser.findUnique({ where: { id }, select: { id: true, name: true, email: true, birthDate: true, savedAddresses: true, createdAt: true } });
+  return prisma.qRUser.findUnique({ where: { id }, select: { id: true, name: true, email: true, birthDate: true, savedAddresses: true, createdAt: true, unsubscribedAt: true } });
 }
 
 /** Cupones del cliente que hoy valen en esta tienda: recuperación (VUELVE-*) y campañas, sin usar y sin vencer. */
@@ -94,29 +96,33 @@ export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.get("dirs") === "1") return NextResponse.json({ direcciones: leerDirecciones(u.savedAddresses) }, { headers: { "Cache-Control": "private, no-store" } });
 
   const donde = { restaurantId, source: "ecommerce", customerEmail: { equals: u.email, mode: "insensitive" as const } };
-  const [ultimo, cumple] = await Promise.all([
+  const [ultimo, cumple, perfil] = await Promise.all([
     prisma.onlineOrder.findFirst({
       where: { ...donde, status: { not: "CANCELLED" } }, orderBy: { createdAt: "desc" },
       select: { id: true, orderNumber: true, total: true, createdAt: true, orderType: true, items: true, customerPhone: true },
     }),
     // Semana de su cumpleaños: saludo + regalo del local (Configuración › Mi restaurante).
     regaloDelCliente(restaurantId, u).catch(() => null),
+    leerPerfil(u.id),
   ]);
+  // Teléfono para rellenar el checkout y Mis datos: el más reciente entre Mis datos y su último pedido.
+  const telefono = telefonoVigente(perfil, ultimo ? { customerPhone: ultimo.customerPhone, createdAt: ultimo.createdAt } : null);
   const nombre = (u.name || "").trim().split(/\s+/)[0] || null;
-  const base = { user: { nombre, name: u.name, email: u.email }, ultimo: ultimo ? { id: ultimo.id, orderNumber: ultimo.orderNumber, total: ultimo.total, createdAt: ultimo.createdAt, orderType: ultimo.orderType, items: ultimo.items } : null, cumple };
+  const base = { user: { nombre, name: u.name, email: u.email, telefono }, ultimo: ultimo ? { id: ultimo.id, orderNumber: ultimo.orderNumber, total: ultimo.total, createdAt: ultimo.createdAt, orderType: ultimo.orderType, items: ultimo.items } : null, cumple };
   if (lite) return NextResponse.json(base, { headers: { "Cache-Control": "private, no-store" } });
 
-  const [pedidos, favoritos, cupones] = await Promise.all([
+  const [pedidos, favoritos, cupones, correos] = await Promise.all([
     prisma.onlineOrder.count({ where: donde }),
     prisma.dishFavorite.count({ where: { qrUserId: u.id, restaurantId } }),
     cuponesDe(u.email, restaurantId),
+    recibeCorreos(restaurantId, u.email, !!u.unsubscribedAt),
   ]);
   const rg = cumple?.regalo;
   if (rg?.codigo && !rg.usado && rg.tipo === "pct") cupones.unshift({ codigo: rg.codigo, pct: rg.pct, vence: rg.vence, origen: "Regalo de cumpleaños" });
   return NextResponse.json({
     ...base,
-    user: { ...base.user, birthDate: u.birthDate ? u.birthDate.toISOString().slice(0, 10) : null, desde: u.createdAt.toISOString(), telefono: ultimo?.customerPhone || null },
-    pedidos, favoritos, cupones,
+    user: { ...base.user, birthDate: u.birthDate ? u.birthDate.toISOString().slice(0, 10) : null, desde: u.createdAt.toISOString(), telefono },
+    pedidos, favoritos, cupones, correos,
     direcciones: leerDirecciones(u.savedAddresses),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
@@ -124,8 +130,20 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const u = await usuario();
   if (!u) return NextResponse.json({ error: "Inicia sesión" }, { status: 401 });
-  let b: { direcciones?: unknown; vistos?: unknown; restaurantId?: unknown } = {};
+  let b: { direcciones?: unknown; vistos?: unknown; restaurantId?: unknown; telefono?: unknown; correos?: unknown } = {};
   try { b = await req.json(); } catch { return NextResponse.json({ error: "Body inválido" }, { status: 400 }); }
+  if ("telefono" in b) {
+    const t = b.telefono === null || b.telefono === "" ? null : limpiarTelefono(b.telefono);
+    if (b.telefono && !t) return NextResponse.json({ error: "Revisa el teléfono" }, { status: 400 });
+    await guardarTelefono(u.id, t);
+    if (typeof b.correos !== "boolean") return NextResponse.json({ ok: true, telefono: t });
+  }
+  if (typeof b.correos === "boolean" && typeof b.restaurantId === "string" && b.restaurantId) {
+    await cambiarCorreos(b.restaurantId, u.email, b.correos);
+    // Volver a recibir correos de este local también quita la baja de todos los correos de QuieroComer (lo pidió él).
+    if (b.correos && u.unsubscribedAt) await prisma.qRUser.update({ where: { id: u.id }, data: { unsubscribedAt: null } });
+    return NextResponse.json({ ok: true, correos: b.correos });
+  }
   if (Array.isArray(b.vistos) && typeof b.restaurantId === "string" && b.restaurantId) {
     const vistos = await guardarVistosCuenta(u.id, b.restaurantId, b.vistos).catch(() => null);
     return vistos ? NextResponse.json({ ok: true, vistos }) : NextResponse.json({ error: "No se pudo guardar" }, { status: 500 });

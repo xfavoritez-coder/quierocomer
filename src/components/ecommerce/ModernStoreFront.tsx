@@ -5,6 +5,7 @@ import { Toaster, toast } from "sonner";
 import { ShoppingCart, Search, Plus, Minus, X, MapPin, Store, ChevronDown, ChevronLeft, ChevronRight, Pencil, Menu as MenuIcon, Heart, User, Clock, Motorbike, Lock, UtensilsCrossed, Phone, MessageCircle } from "lucide-react";
 import BienvenidaCliente from "./BienvenidaCliente";
 import ParaTiCliente from "./ParaTiCliente";
+import CodigoCasillas from "./CodigoCasillas";
 import TuAnioCliente from "./TuAnioCliente";
 import CustomerMenu, { BeneficiosLogin, type CustomerMenuView } from "./CustomerMenu";
 import type { StoreTenant, StoreCategory, StoreProduct, BrandBranch } from "@/lib/ecommerce/storefront-data";
@@ -1478,11 +1479,11 @@ function ModernLoginModal({ tenant, primaryColor, onClose, onLogged }: {
     } catch { setMsg("Error de conexión"); }
     setBusy(false);
   }
-  async function verify() {
-    if (code.trim().length !== 6 || busy) return;
+  async function verify(c = code) {
+    if (c.trim().length !== 6 || busy) return;
     setBusy(true); setMsg(null);
     try {
-      const res = await fetch("/api/qr/user/verify-otp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email.trim(), code: code.trim() }) });
+      const res = await fetch("/api/qr/user/verify-otp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email.trim(), code: c.trim() }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setMsg(d.error || "Código incorrecto"); setBusy(false); return; }
       toast("¡Sesión iniciada!"); onLogged();
@@ -1534,16 +1535,9 @@ function ModernLoginModal({ tenant, primaryColor, onClose, onLogged }: {
             </>
           ) : (
             <>
-              <input
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                onKeyDown={(e) => { if (e.key === "Enter") verify(); }}
-                inputMode="numeric" autoComplete="one-time-code" autoFocus style={inputStyle}
-                placeholder="000000"
-                className="w-full rounded-xl border border-gray-200 px-4 py-3 text-center tracking-[0.4em] text-lg font-bold outline-none focus:border-gray-400 text-gray-800 transition"
-              />
+              <CodigoCasillas value={code} onChange={setCode} onCompleto={(v) => verify(v)} color={primaryColor} />
               <button
-                onClick={verify}
+                onClick={() => verify()}
                 disabled={code.length !== 6 || busy}
                 className="w-full py-3 rounded-xl text-white font-bold text-sm disabled:opacity-40 transition hover:opacity-90"
                 style={{ background: primaryColor }}
