@@ -1178,7 +1178,7 @@ function ModernProductCard({
       <div className="flex-1 min-w-0 p-3 flex flex-col justify-center">
         <button onClick={soldOut ? undefined : onClickDetails} disabled={soldOut} className="text-left w-full">
           <span className={`flex items-center gap-1.5 ${showFav ? "pr-9" : ""}`}>
-            <span className="qc-product-name font-bold text-gray-900 text-[15px] leading-snug line-clamp-2">{product.name}</span>
+            <span className="qc-product-name font-bold text-gray-900 text-[15px] leading-snug line-clamp-2 min-w-0">{product.name}</span>
             {product.diet === "VEGAN" && <span title="Vegano" style={{ fontSize: 14, lineHeight: 1, flexShrink: 0 }}>🍃</span>}
             {product.diet === "VEGETARIAN" && <span title="Vegetariano" style={{ fontSize: 14, lineHeight: 1, flexShrink: 0 }}>🌱</span>}
           </span>
