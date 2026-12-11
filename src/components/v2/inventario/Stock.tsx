@@ -23,6 +23,19 @@ type Insumo = {
 type FamCfg = { stockMinimo: number; cantidadSolicitar: number; proveedorId: string | null; proveedorNombre: string | null };
 type Familia = { familia: string; sumStock: number; insumos: number; unidad: string; config: FamCfg | null };
 type Mov = { id: string; tipo: string; motivo: string | null; cantidad: number; costoTotal: number | null; nota: string | null; fecha: string };
+// «Últimos movimientos» de la ficha del insumo: se piden al pasar el mouse o tocar la fila (antes de abrir), solo los 5
+// que se muestran, y quedan en memoria; al abrir de nuevo el mismo insumo salen al instante.
+const cacheMovs = new Map<string, Mov[]>();
+const enCurso = new Map<string, Promise<Mov[]>>();
+function precargarMovs(restaurantId: string, id: string, forzar = false): Promise<Mov[]> {
+  if (!forzar && cacheMovs.has(id)) return Promise.resolve(cacheMovs.get(id)!);
+  if (!forzar && enCurso.has(id)) return enCurso.get(id)!;
+  const p = fetch(`/api/panel/bodega/insumos/${id}/movimientos?restaurantId=${restaurantId}&limit=5`).then((r) => r.json())
+    .then((x) => { const m: Mov[] = (x.movimientos || []).slice(0, 5); cacheMovs.set(id, m); return m; })
+    .finally(() => enCurso.delete(id));
+  enCurso.set(id, p);
+  return p;
+}
 type Ver = "todo" | "bajo-el-minimo" | "sin-familia" | "inactivos";
 type Accion = "ingreso" | "retiro" | "ajustar";
 
@@ -197,7 +210,7 @@ export default function StockV2() {
                 const ref = fm ? fm.sumStock : it.stockActual, mn = fm?.config?.stockMinimo ?? null;
                 const top = Math.max(mn || 0, ref) * 1.25 || 1;
                 return (
-                  <button key={it.id} className="q-card" onClick={() => setSp({ insumo: it.id, accion: null })}>
+                  <button key={it.id} className="q-card" onPointerEnter={() => { if (restaurantId) precargarMovs(restaurantId, it.id).catch(() => {}); }} onPointerDown={() => { if (restaurantId) precargarMovs(restaurantId, it.id).catch(() => {}); }} onClick={() => setSp({ insumo: it.id, accion: null })}>
                     <span className="q-cth"><Thumb it={it} size={52} />{it.esCritico && <span className="q-crit" title="Es crítico">★</span>}</span>
                     <b className="q-cnm">{nombreUn(it.nombre, it.unidadBase, cfg.unidadEnNombre, it, cfg.presentacionEnNombre)}</b>
                     <small className="q-cfam">{it.familia || "Sin familia"}{ver === "inactivos" ? " · inactivo" : ""}</small>
@@ -214,7 +227,7 @@ export default function StockV2() {
               const ref = fm ? fm.sumStock : it.stockActual, mn = fm?.config?.stockMinimo ?? null;
               const top = Math.max(mn || 0, ref) * 1.25 || 1;
               return (
-                <button key={it.id} className="q-irow" onClick={() => setSp({ insumo: it.id, accion: null })}>
+                <button key={it.id} className="q-irow" onPointerEnter={() => { if (restaurantId) precargarMovs(restaurantId, it.id).catch(() => {}); }} onPointerDown={() => { if (restaurantId) precargarMovs(restaurantId, it.id).catch(() => {}); }} onClick={() => setSp({ insumo: it.id, accion: null })}>
                   <Thumb it={it} />
                   <span className="q-inm"><b>{nombreUn(it.nombre, it.unidadBase, cfg.unidadEnNombre, it, cfg.presentacionEnNombre)}{it.esCritico && <span className="q-crit" title="Es crítico">★</span>}</b>
                     <small>{it.familia || "Sin familia"}{ver === "inactivos" ? " · inactivo" : ""}</small></span>
@@ -229,7 +242,6 @@ export default function StockV2() {
             )}
           </div>
         ))}
-        <p className="q-note">Con mínimo, la barra muestra lo que queda y la raya marca el mínimo de su familia (se configura en <a className="q-link" href="/panel/bodega/por-comprar?pestana=familias">Por comprar › Familias</a>). Precios {cfg.conIva ? "con" : "sin"} IVA, según <a className="q-link" href="/panel/bodega/configuracion">Configuración</a>.</p>
       </>)}
 
       {open && restaurantId && (
@@ -278,7 +290,7 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
   const [deleting, setDeleting] = useState(false);
   const [delErr, setDelErr] = useState("");
   const [uploading, setUploading] = useState(false);
-  const [movs, setMovs] = useState<Mov[] | null>(null);
+  const [movs, setMovs] = useState<Mov[] | null>(() => (it ? cacheMovs.get(it.id) ?? null : null));
   const [lotes, setLotes] = useState<Lote[]>(it?.lotes ?? []);
   const fileRef = useRef<HTMLInputElement>(null);
   const set = (k: keyof typeof d, v: any) => setD((x) => ({ ...x, [k]: v }));
@@ -298,7 +310,9 @@ function InsumoPanel({ restaurantId, it, accion, setAccion, fam, lw, familias, c
 
   const loadMovs = useCallback(() => {
     if (!it) return;
-    fetch(`/api/panel/bodega/insumos/${it.id}/movimientos?restaurantId=${restaurantId}`).then((r) => r.json()).then((x) => setMovs((x.movimientos || []).slice(0, 5))).catch(() => setMovs([]));
+    // Primero lo que ya está (precargado al tocar la fila) y, si ya se había mostrado antes, se refresca por detrás.
+    const tenia = cacheMovs.has(it.id);
+    precargarMovs(restaurantId, it.id).then((m) => { setMovs(m); if (tenia) precargarMovs(restaurantId, it.id, true).then(setMovs).catch(() => {}); }).catch(() => setMovs((m) => m ?? []));
     fetch(`/api/panel/bodega/insumos/${it.id}/lotes?restaurantId=${restaurantId}`).then((r) => r.json()).then((x) => { if (x?.lotes) setLotes(x.lotes); }).catch(() => {});
   }, [it?.id, restaurantId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadMovs(); }, [loadMovs]);
