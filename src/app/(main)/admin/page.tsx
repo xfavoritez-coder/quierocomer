@@ -115,7 +115,7 @@ function Curva({ serie, hasta }: { serie: number[]; hasta: number }) {
 }
 
 /** Arranque del Dashboard (opción A del dueño, dic 2026): lo vendido a través de QuieroComer y el ingreso mensual. */
-function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; resumen: Resumen | null; prev: Resumen | null; billing: BillingData | null; data: DashData | null; ov: EcomData["overview"] | undefined }) {
+function Pulso({ parte, period, resumen, prev, billing, data, ov }: { parte: "kpis" | "ingresos"; period: string; resumen: Resumen | null; prev: Resumen | null; billing: BillingData | null; data: DashData | null; ov: EcomData["overview"] | undefined }) {
   const delta = resumen && prev && prev.total > 0 ? Math.round(((resumen.total - prev.total) / prev.total) * 100) : null;
   const ahora = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Santiago" })).getHours() + 1;
   const hasta = resumen ? (resumen.porHora ? (period === "today" ? ahora : 24) : resumen.serie.length) : 0;
@@ -170,7 +170,7 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
       .pu-wd{flex:none;text-align:right;color:var(--adm-text2)}.pu-wd b{display:block;font-variant-numeric:tabular-nums}
       .pu-rec{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px dashed var(--adm-card-border);font-family:${F};font-size:.76rem;color:var(--adm-text3)}
       .pu-rec b{color:var(--adm-text2);font-size:.86rem;font-variant-numeric:tabular-nums}.pu-rec small{font-weight:500;color:var(--adm-text3);font-size:.72rem}
-      .pu-one{margin-bottom:12px;display:flex;flex-direction:column}
+      .pu-one{margin-bottom:20px;display:flex;flex-direction:column}
       .pu-one.pu-g{padding-bottom:0;overflow:hidden}
       .pu-tb{display:flex;gap:22px;margin-bottom:18px;box-shadow:inset 0 -1px 0 var(--adm-card-border)}
       .pu-tb button{position:relative;border:0;background:none;padding:2px 0 11px;font-family:${F};font-size:.86rem;font-weight:600;color:var(--adm-text3);cursor:pointer;white-space:nowrap;transition:color .15s}
@@ -184,15 +184,16 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
       .pu-mini small{display:flex;align-items:center;font-size:.72rem;color:var(--adm-text3)}.pu-mini small i{width:7px;height:7px;border-radius:50%;margin-right:6px;flex:none}
       .pu-mini b{display:block;font-size:1.15rem;color:var(--adm-text);margin-top:2px;font-variant-numeric:tabular-nums}
       @media(max-width:700px){.pu-tl{display:none}.pu-tb{flex-wrap:nowrap}.pu-mini{grid-template-columns:1fr 1fr}.pu-de{display:block;margin:6px 0 0;font-size:.85rem}}
-      .pu-kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
+      .pu-kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:20px}
       .pu-kp .pu-c{padding:15px 16px}.pu-kp .pu-n{font-size:1.6rem;margin-top:8px}
       .pu-kp small{display:block;font-family:${F};font-size:.7rem;color:var(--adm-text3);margin-top:5px;line-height:1.35}
       .pu-sk{display:inline-block;width:140px;max-width:70%;height:.8em;border-radius:8px;background:var(--adm-card-border);animation:pusk 1.2s ease-in-out infinite alternate}
       @keyframes pusk{to{opacity:.45}}
-      @media(max-width:700px){.pu{grid-template-columns:1fr}.pu-kp{grid-template-columns:1fr 1fr;gap:10px}.pu-n{font-size:2.1rem}}
+      @media(max-width:700px){.pu{grid-template-columns:1fr}.pu-kp{grid-template-columns:1fr 1fr;gap:10px}.pu-kp>.pu-c:last-child{grid-column:1/-1}.pu-n{font-size:2.1rem}}
     `}</style>
     {/* Una sola tarjeta con pestañas (opción B del dueño, dic 2026): lo que cobra QuieroComer y lo que venden los locales. */}
-    <div className="pu-c pu-one pu-g">
+    {/* Va abajo, justo antes de Facturación (dueño, dic 2026); arriba quedan las 4 tarjetas chicas. */}
+    {parte === "ingresos" && <div className="pu-c pu-one pu-g">
       <div className="pu-tb" role="tablist">
         <button type="button" role="tab" aria-selected={vista === "ingresos"} className={vista === "ingresos" ? "on" : ""} onClick={() => setVista("ingresos")}>Ingresos<span className="pu-tl"> QuieroComer</span></button>
         <button type="button" role="tab" aria-selected={vista === "ventas"} className={vista === "ventas" ? "on" : ""} onClick={() => setVista("ventas")}>Ventas<span className="pu-tl"> de los locales</span></button>
@@ -236,13 +237,12 @@ function Pulso({ period, resumen, prev, billing, data, ov }: { period: string; r
         </div>}
         {resumen && resumen.total > 0 ? <Curva serie={resumen.serie} hasta={hasta} /> : <div style={{ height: 18 }} />}
       </>}
-    </div>
-    <div className="pu-kp">
+    </div>}
+    {parte === "kpis" && <div className="pu-kp">
       <div className="pu-c"><span className="pu-k">📱 Carta QR</span><div className="pu-n">{data ? data.uniqueGuests.toLocaleString("es-CL") : sk}</div><small>{data ? `${data.totalSessions.toLocaleString("es-CL")} sesiones · ${fmtDuration(data.avgDurationSec)} prom.` : " "}</small></div>
       <div className="pu-c"><span className="pu-k">🛒 Tienda online</span><div className="pu-n">{ov ? ov.totalOrders.toLocaleString("es-CL") : sk}</div><small>{ov ? (ov.totalOrders ? `${fmtMoney(ov.totalRevenue)} · ticket ${fmtMoney(Math.round(ov.avgTicket))}` : "Sin pedidos en el período") : " "}</small></div>
       <div className="pu-c"><span className="pu-k">🔁 Vuelven</span><div className="pu-n">{ov ? `${Math.round(ov.repeatRate)}%` : sk}</div><small>{ov ? `de ${ov.uniqueCustomers.toLocaleString("es-CL")} clientes de la tienda` : " "}</small></div>
-      <div className="pu-c"><span className="pu-k">🎂 Cumpleaños</span><div className="pu-n">{data ? data.birthdaysSaved.toLocaleString("es-CL") : sk}</div><small>guardados en el período</small></div>
-    </div>
+    </div>}
   </>);
 }
 
@@ -718,7 +718,7 @@ export default function AdminDashboard() {
       )}
 
       {/* ── Pulso (super) / Stat cards (dueño) ── */}
-      {isSuper ? <Pulso period={period} resumen={resumen} prev={prev} billing={billing} data={data} ov={ov} /> :
+      {isSuper ? <Pulso parte="kpis" period={period} resumen={resumen} prev={prev} billing={billing} data={data} ov={ov} /> :
       <div className="adm-stat-cards" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 12, marginBottom: 20 }}>
         <StatCard icon="📱" label="Visitas carta QR" value={data.uniqueGuests} accent={GOLD}
           sub={`${data.totalSessions} sesiones · ${fmtDuration(data.avgDurationSec)} prom.`} />
@@ -775,6 +775,7 @@ export default function AdminDashboard() {
       </>}
 
       {/* ── Billing ── */}
+      {isSuper && <Pulso parte="ingresos" period={period} resumen={resumen} prev={prev} billing={billing} data={data} ov={ov} />}
       {isSuper && billing && <BillingSection data={billing} />}
 
     </div>

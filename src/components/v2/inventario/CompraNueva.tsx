@@ -1,6 +1,7 @@
 "use client";
 // Inventario › Compras › Registrar compra (diseño nuevo, 004 «Inventario v60»).
-// Panel lateral sobre la lista de Compras. APIs existentes: POST /api/panel/bodega/compras,
+// Panel lateral sobre la lista de Compras, en la MISMA página (dueño, dic 2026): Compras.tsx lo abre con
+// ?registrar=1 sin navegar y, al guardar, abre ahí mismo el detalle (?factura=<id>). APIs existentes: POST /api/panel/bodega/compras,
 // GET/POST /api/panel/bodega/proveedores y /api/upload (fotos).
 // Al guardar, se abre el detalle de la compra con «Agregar insumo» listo (?linea=nueva),
 // donde cada insumo suma su stock (como antes en /compras/[id]/insumos).
@@ -9,10 +10,9 @@
 // proponen las líneas cruzadas con los insumos (alias aprendidos o nombre parecido). El dueño revisa;
 // al guardar se crea la compra y se agregan las líneas elegidas (cada una enseña su alias).
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, Loader2, Plus, Sparkles } from "lucide-react";
+import { Camera, Check, ImagePlus, Loader2, Plus, Sparkles } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Field, Panel, Seg, Toast } from "@/components/v2/ui";
-import ComprasV2 from "@/components/v2/inventario/Compras";
 
 export const TIPO_DOC: [string, string][] = [["factura", "Factura"], ["boleta", "Boleta"], ["nota_credito", "Nota de crédito"], ["nota_entrega", "Nota de entrega"]];
 export const METODO: [string, string][] = [["transferencia", "Transferencia"], ["efectivo", "Efectivo"], ["debito", "Débito"], ["webpay", "Webpay"]];
@@ -37,7 +37,7 @@ export function cuerpoCompra(d: DatosCompra): { error?: string; body?: Record<st
 }
 
 /** Zona para subir una foto (factura o comprobante). */
-export function FotoBox({ url, onUrl, titulo, texto, onErr }: { url: string | null; onUrl: (u: string | null) => void; titulo: string; texto: string; onErr: (m: string) => void }) {
+export function FotoBox({ url, onUrl, titulo, texto, onErr, ia = false }: { url: string | null; onUrl: (u: string | null) => void; titulo: string; texto: string; onErr: (m: string) => void; ia?: boolean }) {
   const [up, setUp] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
   async function subir(file: File) {
@@ -50,6 +50,21 @@ export function FotoBox({ url, onUrl, titulo, texto, onErr }: { url: string | nu
     } catch { onErr("Error de conexión"); }
     setUp(false);
   }
+  // Documento de la compra sin foto aún (dic 2026): tarjeta que cuenta que la IA lo lee y completa todo.
+  if (ia && !url) return (
+    <div className="q-cia">
+      <button type="button" className="q-cia-b" onClick={() => ref.current?.click()} disabled={up} aria-label="Subir foto del documento para leerla con IA">
+        <span className="q-cia-h"><span className="q-cia-ic">{up ? <Loader2 className="q-spin" /> : <Sparkles />}</span><span className="q-cia-tag">Con IA</span></span>
+        <b className="q-cia-t">Sácale una foto y la IA la llena por ti</b>
+        <span className="q-cia-s">Lee tu factura, boleta o nota de crédito y completa todo en segundos. Tú solo revisas.</span>
+        <span className="q-cia-l">
+          <span><Check />Proveedor por RUT</span><span><Check />Folio, fecha y total</span><span><Check />Cada producto con su insumo</span>
+        </span>
+        <span className="q-cia-btn">{up ? <><Loader2 className="q-spin" />Subiendo…</> : <><Camera />Sacar o subir foto</>}</span>
+      </button>
+      <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) subir(f); e.target.value = ""; }} />
+    </div>
+  );
   return (
     <div className={`q-cfoto${url ? " has" : ""}`}>
       <button type="button" className="q-cfoto-b" onClick={() => (url ? window.open(url, "_blank") : ref.current?.click())} aria-label={url ? `Ver ${titulo.toLowerCase()} en grande` : `Subir ${titulo.toLowerCase()}`}>
@@ -122,6 +137,17 @@ export function CompraStyles() {
     .q-tgs button{padding:7px 12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff;font-weight:600;font-size:13px;color:var(--ink2)}
     .q-tgs button.on{background:var(--amber-tint);box-shadow:inset 0 0 0 1px #FBD786;color:#8A5A00}
     .q-clab{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+    .q .q-cia-b{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:16px;border-radius:14px;border:1px solid #F7DD9A;background:linear-gradient(135deg,#FFF8E8 0%,#FFF1D1 55%,#FFE7B3 100%);cursor:pointer;position:relative;overflow:hidden}
+    .q .q-cia-b:hover{border-color:#F3C75E}.q .q-cia-b:disabled{cursor:progress}
+    .q-cia-b:after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(254,172,1,.25),transparent 70%)}
+    .q-cia-h{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+    .q-cia-ic{width:34px;height:34px;border-radius:10px;background:#FEAC01;color:#fff;display:grid;place-items:center;box-shadow:0 6px 14px -6px rgba(254,172,1,.8)}.q-cia-ic svg{width:18px;height:18px}
+    .q-cia-tag{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#FFF4D6;color:#A86E00;border:1px solid #F7DD9A}
+    .q-cia-t{font-size:15.5px;font-weight:700;color:var(--ink);line-height:1.3}
+    .q-cia-s{font-size:13px;color:var(--ink2);line-height:1.45}
+    .q-cia-l{display:flex;flex-wrap:wrap;gap:6px 14px;margin:2px 0 6px}
+    .q-cia-l span{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:#7A5200}.q-cia-l svg{width:14px;height:14px;color:#A86E00}
+    .q-cia-btn{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 16px;border-radius:10px;background:#FEAC01;color:#fff;font-weight:600;font-size:14px;white-space:nowrap}.q-cia-btn svg{width:17px;height:17px}
     .q-cfoto{display:flex;align-items:center;gap:10px;border:1.5px dashed #D6D3CD;border-radius:12px;padding:10px 12px;background:#FAF9F7}
     .q-cfoto.has{border-style:solid;border-color:var(--line);background:#fff}
     .q-cfoto-b{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left}
@@ -207,7 +233,7 @@ function LineasLeidas({ leida, setLeida, nc }: { leida: Leida; setLeida: (l: Lei
   );
 }
 
-export default function CompraNuevaV2() {
+export default function RegistrarCompraPanel({ onClose, onSaved }: { onClose: () => void; onSaved: (compraId: string, abrirAgregar: boolean) => void }) {
   const session = useSessionContext();
   const restaurantId = session?.selectedRestaurantId;
   const [provs, setProvs] = useProveedores(restaurantId);
@@ -239,7 +265,7 @@ export default function CompraNuevaV2() {
     }).catch(() => {});
   }, [restaurantId]);
   const set = (patch: Partial<DatosCompra>) => setD((x) => ({ ...x, ...patch }));
-  const salir = () => { window.location.href = "/panel/bodega/compras"; };
+  const salir = onClose;
 
   async function leer(url: string) {
     if (!restaurantId) return;
@@ -299,19 +325,18 @@ export default function CompraNuevaV2() {
     }
     if (ordenId) await fetch("/api/panel/bodega/ordenes", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, id: ordenId, estado: "recibida", compraId: x.compra.id }) }).catch(() => null);
     const quedan = (leida?.lineas.length || 0) - aAgregar.length + fallas;
-    window.location.href = `/panel/bodega/compras/${x.compra.id}${!leida || aAgregar.length === 0 || quedan > 0 ? "?linea=nueva" : ""}`;
+    setSaving(false);
+    onSaved(x.compra.id, !leida || aAgregar.length === 0 || quedan > 0);
   }
 
   const nc = d.documentoTipo === "nota_credito";
   return (
-    <>
-      <ComprasV2 />
       <div className="q">
         <Panel open onClose={salir} title="Registrar compra"
           footer={<><Btn onClick={salir}>Cancelar</Btn><Btn kind="pri" disabled={saving || leyendo} onClick={guardar}>{saving ? "Guardando…" : aAgregar.length ? `Guardar con ${aAgregar.length} ${aAgregar.length === 1 ? "insumo" : "insumos"}` : "Guardar y agregar insumos"}</Btn></>}>
           {err && <div className="q-err" style={{ marginTop: 16 }}>{err}</div>}
           <div className="q-sec">
-            <FotoBox url={d.fotoUrl} onUrl={(u) => { set({ fotoUrl: u }); if (u) leer(u); else setLeida(null); }} titulo="Foto del documento" texto="Sube la foto y la leemos: factura, boleta o nota de crédito." onErr={say} />
+            <FotoBox url={d.fotoUrl} onUrl={(u) => { set({ fotoUrl: u }); if (u) leer(u); else setLeida(null); }} titulo="Foto del documento" texto="Sube la foto y la leemos: factura, boleta o nota de crédito." onErr={say} ia />
             {leyendo
               ? <div className="q-leyendo"><Loader2 className="q-spin" /><span><b>Leyendo el documento…</b><small>Toma unos segundos. Completamos los datos y los productos.</small></span></div>
               : d.fotoUrl && !leida
@@ -327,6 +352,5 @@ export default function CompraNuevaV2() {
         <Toast text={toast} />
         <CompraStyles />
       </div>
-    </>
   );
 }

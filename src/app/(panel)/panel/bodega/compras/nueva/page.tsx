@@ -4,7 +4,10 @@ import { ArrowLeft } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { F, FB, CompraHeaderForm } from "../_shared";
 import { pickUi } from "@/components/v2/pick";
-import CompraNuevaV2 from "@/components/v2/inventario/CompraNueva";
+import ComprasV2 from "@/components/v2/inventario/Compras";
+
+// Diseño nuevo: la lista de Compras con «Registrar compra» abierto encima (misma pantalla, sin navegar al guardar).
+function CompraNuevaV2() { return <ComprasV2 nueva />; }
 
 function NuevaCompraPage() {
   const session = useSessionContext();

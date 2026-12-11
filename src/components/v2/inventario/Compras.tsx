@@ -1,19 +1,20 @@
 "use client";
 // Inventario › Compras (diseño nuevo, 004 «Inventario v60»): lista con indicadores y filtros.
-// Filtro con su propia dirección (?ver=por-pagar|pagadas). El detalle y «Registrar compra»
-// usan por ahora las pantallas existentes (/panel/bodega/compras/[id] y /nueva).
+// Filtro con su propia dirección (?ver=por-pagar|pagadas). El detalle (?factura=<id>) y «Registrar compra»
+// (?registrar=1, con &orden y &proveedor al recibir un pedido) se abren como panel en esta misma página.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Av, Box, Btn, Empty, PageHead, Pill, Row, Seg, Stats, V2Styles, fmt, initials } from "@/components/v2/ui";
 import CompraDetallePanel from "@/components/v2/inventario/CompraDetallePanel";
+import RegistrarCompraPanel from "@/components/v2/inventario/CompraNueva";
 
 import CargaQC from "@/components/v2/CargaQC";
 type Compra = { id: string; fecha: string; proveedorId: string | null; proveedorNombre: string | null; documentoTipo: string | null; documentoFolio: string | null; totalDeclarado: number | null; estadoPago: string | null; _count: { lineas: number } };
 type Ver = "todas" | "por-pagar" | "pagadas";
 const DOC: Record<string, string> = { factura: "Factura", boleta: "Boleta", nota_entrega: "Nota de entrega" };
 
-export default function ComprasV2() {
+export default function ComprasV2({ nueva = false }: { nueva?: boolean }) {
   const session = useSessionContext();
   const restaurantId = session?.selectedRestaurantId;
   const [list, setList] = useState<Compra[] | null>(null);
@@ -21,11 +22,14 @@ export default function ComprasV2() {
   // Factura abierta = ?factura=<id>. Abrir/cerrar es solo un cambio de query en la MISMA página
   // (sin navegar ni recargar la lista), para que el panel aparezca al instante.
   const [factura, setFactura] = useState<string | null>(null);
+  const [registrar, setRegistrar] = useState(nueva);
+  const [regKey, setRegKey] = useState(0);
   useEffect(() => {
     const read = () => {
       const q = new URLSearchParams(window.location.search);
       const v = q.get("ver"); if (v === "por-pagar" || v === "pagadas") setVerS(v); else setVerS("todas");
       setFactura(q.get("factura"));
+      setRegistrar(nueva || q.get("registrar") === "1");
     };
     read(); window.addEventListener("popstate", read); return () => window.removeEventListener("popstate", read);
   }, []);
@@ -38,6 +42,25 @@ export default function ComprasV2() {
     const url = new URL(window.location.href);
     if (id) url.searchParams.set("factura", id); else { url.searchParams.delete("factura"); url.searchParams.delete("editar"); url.searchParams.delete("linea"); }
     window.history.replaceState(null, "", url.pathname + url.search); setFactura(id);
+  };
+  // «Registrar compra» en la misma página (dueño, dic 2026). Desde /nueva (enlaces de otras pantallas) también
+  // se ve aquí; al cerrar o guardar, la dirección vuelve a /panel/bodega/compras.
+  const urlLista = () => { const url = new URL(window.location.href); if (url.pathname.endsWith("/nueva")) url.pathname = "/panel/bodega/compras"; return url; };
+  const abrirRegistrar = (extra: Record<string, string | null> = {}) => {
+    const url = urlLista();
+    url.searchParams.set("registrar", "1");
+    for (const k of ["orden", "proveedor", "factura", "editar", "linea"]) url.searchParams.delete(k);
+    for (const [k, v] of Object.entries(extra)) if (v) url.searchParams.set(k, v);
+    window.history.replaceState(null, "", url.pathname + url.search);
+    setFactura(null); setRegKey((n) => n + 1); setRegistrar(true);
+  };
+  const cerrarRegistrar = (abrir?: { id: string; agregar: boolean }) => {
+    const url = urlLista();
+    for (const k of ["registrar", "orden", "proveedor"]) url.searchParams.delete(k);
+    if (abrir) { url.searchParams.set("factura", abrir.id); if (abrir.agregar) url.searchParams.set("linea", "nueva"); }
+    window.history.replaceState(null, "", url.pathname + url.search);
+    setRegistrar(false);
+    if (abrir) { setFactura(abrir.id); load(); }
   };
   const [ia, setIa] = useState<{ usados: number; inicio: string } | null>(null);
   const [ordenes, setOrdenes] = useState<{ id: string; numero: number; proveedorId: string | null; proveedorNombre: string; items: unknown[]; paraFecha: string | null; createdAt: string }[]>([]);
@@ -68,20 +91,20 @@ export default function ComprasV2() {
     <div className="q">
       <V2Styles />
       <PageHead title="Compras" lead="Lo que le compras a tus proveedores. Al registrarla, el stock sube solo."
-        actions={<Btn kind="pri" onClick={() => (window.location.href = "/panel/bodega/compras/nueva")}><Plus />Registrar compra</Btn>} />
+        actions={<Btn kind="pri" onClick={() => abrirRegistrar()}><Plus />Registrar compra</Btn>} />
       {ordenes.length > 0 && (<>
         {/* Pedidos enviados desde «Por comprar» que aún no llegan (órdenes de compra). */}
         <div className="q-rgh" style={{ marginTop: 0 }}>Por recibir · {ordenes.length}</div>
         <Box>{ordenes.map((o) => {
           const dc = (s: string) => new Date(s.length === 10 ? s + "T12:00:00" : s).toLocaleDateString("es-CL", { weekday: "short", day: "numeric", month: "short" });
-          const ir = () => (window.location.href = `/panel/bodega/compras/nueva?orden=${o.id}${o.proveedorId ? `&proveedor=${o.proveedorId}` : ""}`);
+          const ir = () => abrirRegistrar({ orden: o.id, proveedor: o.proveedorId });
           return <Row key={o.id} onClick={ir} lead={<Av text={initials(o.proveedorNombre)} />} title={o.proveedorNombre || "Proveedor"}
             sub={[`Pedido N° ${o.numero}`, `enviado ${dc(o.createdAt)}`, o.paraFecha ? `para el ${dc(o.paraFecha)}` : "", `${o.items.length} ${o.items.length === 1 ? "producto" : "productos"}`].filter(Boolean).join(" · ")}
             right={<Btn kind="pri" onClick={(e: React.MouseEvent) => { e.stopPropagation(); ir(); }}>Recibir</Btn>} />;
         })}</Box>
       </>)}
       {list === null ? <CargaQC enPagina /> : !all.length ? (
-        <Box><Empty title="Aún no hay compras" text="Registra tu primera compra con la factura o boleta: el stock sube solo." action={<Btn kind="pri" onClick={() => (window.location.href = "/panel/bodega/compras/nueva")}><Plus />Registrar compra</Btn>} /></Box>
+        <Box><Empty title="Aún no hay compras" text="Registra tu primera compra con la factura o boleta: el stock sube solo." action={<Btn kind="ghost" onClick={() => abrirRegistrar()}><Plus />Registrar compra</Btn>} /></Box>
       ) : (<>
         <Stats items={[
           { label: `Compraste en ${mes}`, value: fmt(delMes.reduce((s, c) => s + (c.totalDeclarado || 0), 0)), sub: `${delMes.length} ${delMes.length === 1 ? "compra" : "compras"}` },
@@ -103,7 +126,8 @@ export default function ComprasV2() {
         ))}
       </>)}
       <style>{`.q-rgh{font-size:13px;font-weight:700;color:var(--ink2);margin:16px 2px 8px}.q-row-r .q-pill{margin-top:4px}`}</style>
-      {factura && <CompraDetallePanel key={factura} id={factura} initial={all.find((c) => c.id === factura)} onClose={() => { abrirFactura(null); load(); }} onChanged={load} />}
+      {registrar && <RegistrarCompraPanel key={regKey} onClose={() => cerrarRegistrar()} onSaved={(id, agregar) => cerrarRegistrar({ id, agregar })} />}
+      {factura && !registrar && <CompraDetallePanel key={factura} id={factura} initial={all.find((c) => c.id === factura)} onClose={() => { abrirFactura(null); load(); }} onChanged={load} />}
     </div>
   );
 }
