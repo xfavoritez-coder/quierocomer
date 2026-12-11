@@ -65,6 +65,12 @@ export async function PATCH(
     // del sitio anterior (variante d).
     const ck = req.headers.get("cookie");
     if (ck?.includes("qc_lp=")) await import("@/lib/experimento/landing").then((x) => x.anotarRegistro(ck)).catch(() => {});
+    // Experimento de títulos de la variante D: el lead se anota con el título que vio (cookie qc_lp_t).
+    const tituloId = ck?.match(/(?:^|;\s*)qc_lp_t=([A-Za-z0-9]{10,40})/)?.[1];
+    if (tituloId) {
+      const r = await prisma.restaurant.findFirst({ select: { id: true }, orderBy: { createdAt: "asc" } }).catch(() => null);
+      if (r) await prisma.statEvent.create({ data: { eventType: "LANDING_LEAD_CREATED", restaurantId: r.id, sessionId: id, metadata: { abExperiment: "landing-hero", titleId: tituloId, leadId: id } } }).catch((e) => console.warn("[subircarta] lead título:", e?.message?.slice(0, 120)));
+    }
 
     return NextResponse.json({ id: lead.id });
   } catch (error) {

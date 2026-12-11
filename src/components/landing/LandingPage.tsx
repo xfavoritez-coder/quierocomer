@@ -82,6 +82,8 @@ export default function LandingPage({ initialTitleText, initialTitleId }: { init
   const [titleId] = useState<string | null>(initialTitleId ?? null);
 
   useEffect(() => {
+    // El visitante conserva su título en las próximas visitas, y el lead se anota con él (/api/subircarta/[id]).
+    if (titleId) { try { document.cookie = `qc_lp_t=${titleId}; path=/; max-age=${60 * 86400}; samesite=lax`; } catch { /* noop */ } }
     // Solo trackear impresión — el título ya viene del servidor sin flash
     fetch("/api/qr/stat-events", {
       method: "POST",
