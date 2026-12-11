@@ -269,6 +269,8 @@ export async function POST(req: NextRequest) {
         else {
           appliedCoupon = r.coupon;
           discount = computeDiscount(r.coupon, subtotal, deliveryFee);
+          // Regalo de cumpleaños que no es descuento (p. ej. «Un postre»): queda escrito en el pedido para cocina.
+          if (r.coupon.type === "product") couponNote = `🎂 Regalo de cumpleaños (${r.coupon.code}): ${r.coupon.label || "regalo"}`;
         }
       } else if (!found) {
         couponError = "El cupón ya no existe";

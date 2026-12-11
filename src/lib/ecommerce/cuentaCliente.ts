@@ -9,7 +9,8 @@ export type ItemPedido = { name?: string; dishName?: string; product_id?: string
 export type UltimoPedido = { id: string; orderNumber: number | null; total: number; createdAt: string; orderType: string; items: ItemPedido[] };
 export type CuponCliente = { codigo: string; pct: number; vence: string | null; origen: string };
 export type DireccionCliente = { address: string; lat?: number | null; lng?: number | null; label?: string | null };
-export type CuentaLite = { user: { nombre: string | null; name: string | null; email: string } | null; ultimo: UltimoPedido | null };
+export type RegaloCumple = { codigo: string | null; tipo: "saludo" | "pct" | "regalo"; pct: number; texto: string; vence: string; usado: boolean };
+export type CuentaLite = { user: { nombre: string | null; name: string | null; email: string } | null; ultimo: UltimoPedido | null; cumple?: { esHoy: boolean; regalo: RegaloCumple | null } | null };
 export type Cuenta = CuentaLite & {
   user: (CuentaLite["user"] & { birthDate: string | null; desde: string; telefono: string | null }) | null;
   pedidos: number; favoritos: number; cupones: CuponCliente[]; direcciones: DireccionCliente[];

@@ -4,11 +4,12 @@
 // Impact y Classic). Solo consulta si hay sesión (cookie qr_user_id) y después de mostrar la carta; se puede cerrar
 // y no vuelve a salir en esa visita.
 import { useEffect, useMemo, useState } from "react";
-import { RotateCcw, X } from "lucide-react";
+import { Gift, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 import type { StoreProduct } from "@/lib/ecommerce/storefront-data";
 import { useCartStore } from "@/lib/ecommerce/cart-store";
 import { cuentaLite, reordenar, resumenItems, haceCuanto, type CuentaLite } from "@/lib/ecommerce/cuentaCliente";
+import { guardarCuponPendiente } from "@/lib/ecommerce/pendingCoupon";
 
 export default function BienvenidaCliente({ restaurantId, products, color, tema = "claro", onAgregado, className = "" }: {
   restaurantId: string; products: StoreProduct[]; color: string; tema?: "claro" | "oscuro"; onAgregado?: () => void; className?: string;
@@ -43,6 +44,7 @@ export default function BienvenidaCliente({ restaurantId, products, color, tema 
 
   if (cerrado || !c?.user) return null;
   const oscuro = tema === "oscuro";
+  if (c.cumple) return <Cumple c={c} color={color} oscuro={oscuro} className={className} onCerrar={() => { setCerrado(true); try { sessionStorage.setItem(clave, "1"); } catch {} }} />;
   const cerrar = () => { setCerrado(true); try { sessionStorage.setItem(clave, "1"); } catch {} };
   const repetir = () => {
     if (!ultimo) return;
@@ -74,6 +76,51 @@ export default function BienvenidaCliente({ restaurantId, products, color, tema 
         </div>
       ) : (
         <p className="mt-1 text-[13px]" style={{ color: oscuro ? "rgba(255,255,255,.65)" : "#78716C" }}>Qué bueno verte por aquí. ¿Qué se te antoja hoy?</p>
+      )}
+    </div>
+  );
+}
+
+// Semana de su cumpleaños: saludo (gratis para todos) + el regalo que el local configuró en Mi restaurante, con
+// «Usar mi regalo» que lo deja listo para aplicarse solo al pagar.
+function Cumple({ c, color, oscuro, className, onCerrar }: { c: CuentaLite; color: string; oscuro: boolean; className: string; onCerrar: () => void }) {
+  const [usado, setUsado] = useState(false);
+  const cu = c.cumple!;
+  const rg = cu.regalo && cu.regalo.codigo && !cu.regalo.usado ? cu.regalo : null;
+  const nombre = c.user?.nombre;
+  const hasta = rg ? new Date(new Date(rg.vence).getTime() - 5 * 3600e3).toLocaleDateString("es-CL", { day: "numeric", month: "long", timeZone: "America/Santiago" }) : "";
+  const unDia = rg ? new Date(rg.vence).getTime() - Date.now() < 30 * 3600e3 : false;
+  const que = rg ? (rg.tipo === "pct" ? `${rg.pct}% de descuento en tu pedido` : `${rg.texto} de regalo`) : "";
+  const usar = () => {
+    if (!rg?.codigo) return;
+    guardarCuponPendiente(rg.codigo);
+    setUsado(true);
+    toast.success("¡Listo! Tu regalo se aplica solo al pagar");
+  };
+  const tx2 = oscuro ? "rgba(255,255,255,.7)" : "#57534E";
+  return (
+    <div className={`relative rounded-2xl p-4 text-center overflow-hidden ${className}`}
+      style={oscuro
+        ? { background: `linear-gradient(150deg, color-mix(in srgb, ${color} 28%, #1a1a1a), #1a1a1a 70%)`, border: "1px solid rgba(255,255,255,.12)", color: "#fff" }
+        : { background: "linear-gradient(150deg,#FFF1C7,#FFE3EA 60%,#EEE6FF)", border: "1px solid #F3E3C8" }}>
+      <button onClick={onCerrar} aria-label="Cerrar" className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center"
+        style={{ color: oscuro ? "rgba(255,255,255,.55)" : "#A8A29E" }}><X className="w-4 h-4" /></button>
+      <div className="text-[34px] leading-none">🎂</div>
+      <p className="mt-1.5 text-[17px] font-extrabold leading-tight" style={{ color: oscuro ? "#fff" : "#292524" }}>
+        {cu.esHoy ? `¡Feliz cumpleaños${nombre ? `, ${nombre}` : ""}!` : `¡Feliz semana de cumpleaños${nombre ? `, ${nombre}` : ""}!`}
+      </p>
+      <p className="mt-0.5 text-[13px]" style={{ color: tx2 }}>Que tengas un día increíble. Gracias por ser parte de esta casa.</p>
+      {rg && (
+        <div className="mt-3 flex items-center gap-3 rounded-xl p-2.5 text-left" style={{ background: oscuro ? "rgba(255,255,255,.08)" : "#fff" }}>
+          <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: `${color}1F`, color }}><Gift className="w-5 h-5" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13.5px] font-bold" style={{ color: oscuro ? "#fff" : "#292524" }}>Te regalamos {que}</span>
+            <span className="block text-[12px]" style={{ color: oscuro ? "rgba(255,255,255,.6)" : "#78716C" }}>{unDia ? "Válido hoy" : `Válido hasta el ${hasta}`} · {rg.codigo}</span>
+          </span>
+          <button onClick={usar} disabled={usado} className="shrink-0 rounded-xl px-3.5 py-2.5 text-[13px] font-bold text-white whitespace-nowrap active:scale-95 transition disabled:opacity-60" style={{ background: color }}>
+            {usado ? "Listo ✓" : "Usar mi regalo"}
+          </button>
+        </div>
       )}
     </div>
   );

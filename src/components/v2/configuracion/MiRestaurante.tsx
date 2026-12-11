@@ -133,6 +133,7 @@ export default function MiRestaurante() {
             </div>
           </div>
 
+          <RegaloCumple rid={rid} tienda={!!session?.restaurants.find((r) => r.id === rid)?.ecommerceEnabled} avisar={avisar} />
         </div>
       </div>}
 
@@ -142,6 +143,63 @@ export default function MiRestaurante() {
         <CentroPedidosConfig />
       </div>}
       <Toast text={toast} />
+    </div>
+  );
+}
+
+// Regalo de cumpleaños (gratis, no es parte de ningún módulo): el día de su cumpleaños el cliente con cuenta en la
+// tienda online ve un saludo y este regalo, que se aplica solo al pagar. Uno por cliente al año.
+type Regalo = { tipo: "saludo" | "pct" | "regalo"; pct: number; texto: string; dias: number };
+function RegaloCumple({ rid, tienda, avisar }: { rid: string; tienda: boolean; avisar: (t: string) => void }) {
+  const [r, setR] = useState<Regalo | null>(null);
+  const [orig, setOrig] = useState<Regalo | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/panel/cumple-regalo?restaurantId=${rid}`).then((x) => (x.ok ? x.json() : null)).then((j) => {
+      if (vivo && j?.regalo) { setR(j.regalo); setOrig(j.regalo); }
+    }).catch(() => {});
+    return () => { vivo = false; };
+  }, [rid]);
+  if (!r || !orig) return null;
+  const cambiado = JSON.stringify(r) !== JSON.stringify(orig);
+  const valido = r.tipo !== "regalo" || !!r.texto.trim();
+  async function guardar() {
+    if (!r) return;
+    setGuardando(true); setErr(null);
+    try {
+      const x = await fetch("/api/panel/cumple-regalo", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, ...r }) });
+      const j = await x.json().catch(() => ({}));
+      if (!x.ok) throw new Error(j.error || "No se pudo guardar");
+      setR(j.regalo); setOrig(j.regalo); avisar("Regalo de cumpleaños guardado");
+    } catch (e) { setErr((e as Error).message); }
+    setGuardando(false);
+  }
+  const TIPOS: [Regalo["tipo"], string][] = [["saludo", "Solo el saludo"], ["pct", "% de descuento"], ["regalo", "Un regalo"]];
+  return (
+    <div className="q-box mr-b">
+      <div className="q-eb">Regalo de cumpleaños</div>
+      <p className="mr-mut">El día de su cumpleaños, el cliente con cuenta en tu tienda online ve un saludo y tu regalo, que se aplica solo al pagar. Un regalo por cliente al año.</p>
+      {!tienda && <p className="mr-av">Se muestra en tu tienda online, que esta sucursal aún no tiene activa.</p>}
+      <div className="q-f"><label>Qué le regalas</label>
+        <div className="mr-seg mr-segw">{TIPOS.map(([v, l]) => <button key={v} type="button" className={r.tipo === v ? "is-on" : ""} onClick={() => setR({ ...r, tipo: v })}>{l}</button>)}</div></div>
+      {r.tipo === "pct" && (
+        <div className="q-f"><label>Descuento</label>
+          <div className="mr-pct"><input type="number" min={5} max={50} value={r.pct} onChange={(e) => setR({ ...r, pct: Number(e.target.value) || 0 })} /><span>% en su pedido</span></div>
+          <small className="q-hint">Entre 5% y 50%. Se descuenta de la comida, no del despacho.</small></div>
+      )}
+      {r.tipo === "regalo" && (
+        <div className="q-f"><label>Cuál es el regalo</label>
+          <input value={r.texto} maxLength={40} placeholder="Ej: Un postre, Una bebida, Un rollo de 5 piezas" onChange={(e) => setR({ ...r, texto: e.target.value })} />
+          <small className="q-hint">Queda escrito en el pedido para que cocina lo agregue.</small></div>
+      )}
+      {r.tipo !== "saludo" && (
+        <div className="q-f"><label>Puede usarlo</label>
+          <div className="mr-seg mr-segw">{([[1, "Solo ese día"], [7, "7 días"], [30, "30 días"]] as const).map(([v, l]) => <button key={v} type="button" className={r.dias === v ? "is-on" : ""} onClick={() => setR({ ...r, dias: v })}>{l}</button>)}</div></div>
+      )}
+      {err && <p className="q-err">{err}</p>}
+      <div className="mr-a"><Btn kind="pri" disabled={!cambiado || !valido || guardando} onClick={guardar}>{guardando ? "Guardando…" : "Guardar"}</Btn></div>
     </div>
   );
 }
@@ -170,6 +228,9 @@ function Estilos() {
     .mr-lk{display:flex;gap:14px;font-size:13px}.mr-lk a,.q .mr-lk button{display:inline-flex;align-items:center;gap:5px;color:#B45309;font:inherit;font-weight:600;text-decoration:none;background:none;border:0;box-shadow:none;padding:0;cursor:pointer}
     .mr-lk svg{width:14px;height:14px}
     .mr-cp{margin-top:20px;max-width:1040px}
+    .mr-segw{display:flex;flex-wrap:wrap}.q .mr-segw button{flex:1 1 auto;white-space:nowrap}
+    .mr-av{margin:0 0 10px;padding:8px 11px;border-radius:9px;background:#FFF4D6;border:1px solid #F7DD9A;color:#A86E00;font-size:13px;line-height:1.45}
+    .mr-pct{display:flex;align-items:center;gap:8px}.q .mr-pct input{width:84px;margin:0}.mr-pct span{color:var(--ink2);font-size:13.5px}
     @media(max-width:860px){.mr-g{grid-template-columns:1fr}.mr-2{grid-template-columns:1fr}}
   `}</style>;
 }

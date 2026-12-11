@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { resolveBrandIds } from "@/lib/ecommerce/client-segmentation";
 import { validateRecoveryCoupon } from "@/lib/ecommerce/recoveryCoupon";
+import { regaloDelCliente } from "@/lib/ecommerce/cumpleRegalo";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -70,12 +71,16 @@ export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.get("dirs") === "1") return NextResponse.json({ direcciones: leerDirecciones(u.savedAddresses) }, { headers: { "Cache-Control": "private, no-store" } });
 
   const donde = { restaurantId, source: "ecommerce", customerEmail: { equals: u.email, mode: "insensitive" as const } };
-  const ultimo = await prisma.onlineOrder.findFirst({
-    where: { ...donde, status: { not: "CANCELLED" } }, orderBy: { createdAt: "desc" },
-    select: { id: true, orderNumber: true, total: true, createdAt: true, orderType: true, items: true, customerPhone: true },
-  });
+  const [ultimo, cumple] = await Promise.all([
+    prisma.onlineOrder.findFirst({
+      where: { ...donde, status: { not: "CANCELLED" } }, orderBy: { createdAt: "desc" },
+      select: { id: true, orderNumber: true, total: true, createdAt: true, orderType: true, items: true, customerPhone: true },
+    }),
+    // Semana de su cumpleaños: saludo + regalo del local (Configuración › Mi restaurante).
+    regaloDelCliente(restaurantId, u).catch(() => null),
+  ]);
   const nombre = (u.name || "").trim().split(/\s+/)[0] || null;
-  const base = { user: { nombre, name: u.name, email: u.email }, ultimo: ultimo ? { id: ultimo.id, orderNumber: ultimo.orderNumber, total: ultimo.total, createdAt: ultimo.createdAt, orderType: ultimo.orderType, items: ultimo.items } : null };
+  const base = { user: { nombre, name: u.name, email: u.email }, ultimo: ultimo ? { id: ultimo.id, orderNumber: ultimo.orderNumber, total: ultimo.total, createdAt: ultimo.createdAt, orderType: ultimo.orderType, items: ultimo.items } : null, cumple };
   if (lite) return NextResponse.json(base, { headers: { "Cache-Control": "private, no-store" } });
 
   const [pedidos, favoritos, cupones] = await Promise.all([
@@ -83,6 +88,8 @@ export async function GET(req: NextRequest) {
     prisma.dishFavorite.count({ where: { qrUserId: u.id, restaurantId } }),
     cuponesDe(u.email, restaurantId),
   ]);
+  const rg = cumple?.regalo;
+  if (rg?.codigo && !rg.usado && rg.tipo === "pct") cupones.unshift({ codigo: rg.codigo, pct: rg.pct, vence: rg.vence, origen: "Regalo de cumpleaños" });
   return NextResponse.json({
     ...base,
     user: { ...base.user, birthDate: u.birthDate ? u.birthDate.toISOString().slice(0, 10) : null, desde: u.createdAt.toISOString(), telefono: ultimo?.customerPhone || null },
