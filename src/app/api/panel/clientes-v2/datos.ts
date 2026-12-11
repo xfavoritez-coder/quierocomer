@@ -64,6 +64,8 @@ const DIA = 864e5;
 const MAX_POR_DISPOSITIVO = 3;
 const cache = new Map<string, Base>();
 const TTL = 60_000;
+const STALE = 10 * 60_000;
+const enCurso = new Map<string, Promise<Base>>();
 
 export const normEmail = (e: string | null | undefined) => (e || "").replace(/\s+/g, "").toLowerCase();
 
@@ -106,10 +108,29 @@ export function estadoDe(g: Pick<Grupo, "pedidos">, ultimaActividad: number, now
  *  clientes que pidieron, se registraron o tienen tarjeta en cualquiera de ellas, unidos como si fueran un solo local. */
 export async function cargarBase(sucursal: string | string[], fresh = false): Promise<Base> {
   const foco = [...new Set(Array.isArray(sucursal) ? sucursal : [sucursal])].sort();
-  const restaurantId = foco[0];
   const clave = foco.join(",");
   const hit = cache.get(clave);
-  if (!fresh && hit && Date.now() - hit.ts < TTL) return hit;
+  if (!fresh && hit) {
+    const edad = Date.now() - hit.ts;
+    if (edad < TTL) return hit;
+    // Hasta 10 min (dueño, dic 2026): se responde al instante con lo que hay y se actualiza por detrás. Antes, pasado
+    // 1 minuto, abrir una ficha volvía a traer todos los pedidos de la marca y podía tardar casi un minuto.
+    if (edad < STALE) { if (!enCurso.has(clave)) armarBase(foco, clave).catch(() => {}); return hit; }
+  }
+  // Pedidos al mismo tiempo (lista, ficha, contadores, recuperación) comparten una sola carga.
+  const p = enCurso.get(clave);
+  if (p && !fresh) return p;
+  return armarBase(foco, clave);
+}
+
+function armarBase(foco: string[], clave: string): Promise<Base> {
+  const p = armarBaseYa(foco, clave).finally(() => { if (enCurso.get(clave) === p) enCurso.delete(clave); });
+  enCurso.set(clave, p);
+  return p;
+}
+
+async function armarBaseYa(foco: string[], clave: string): Promise<Base> {
+  const restaurantId = foco[0];
 
   const rs = await prisma.restaurant.findMany({
     where: { id: { in: foco } },
