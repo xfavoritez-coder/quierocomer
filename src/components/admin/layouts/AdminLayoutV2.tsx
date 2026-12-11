@@ -560,6 +560,18 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     return () => { window.removeEventListener("qc-recuperacion", h); window.removeEventListener("qc-encuesta", he); };
   }, []);
   const fmtN = (n: number) => n.toLocaleString("es-CL");
+  // Encuestas: el menú muestra solo las respuestas NUEVAS desde la última vez que se entró a la pantalla.
+  // Al entrar se guarda el total visto (en este navegador) y el número desaparece.
+  const kEnc = `qc_enc_visto:${keyIds}`;
+  const [encVisto, setEncVisto] = useState<number | null>(null);
+  useEffect(() => { try { const v = localStorage.getItem(kEnc); setEncVisto(v == null ? null : Number(v) || 0); } catch { setEncVisto(null); } }, [kEnc]);
+  const enEncuesta = !!pathname?.endsWith("/ecommerce/encuesta");
+  useEffect(() => {
+    if (!enEncuesta || cliN?.encuestas == null) return;
+    try { localStorage.setItem(kEnc, String(cliN.encuestas)); } catch {}
+    setEncVisto(cliN.encuestas);
+  }, [enEncuesta, cliN?.encuestas, kEnc]);
+  const encNuevas = Math.max(0, (cliN?.encuestas || 0) - (encVisto || 0));
 
   const nombresAvisos = useMemo(() => Object.fromEntries(restaurants.map((r: any) => [r.id, r.name === etiqueta(r) ? r.name : `${r.name} · ${etiqueta(r)}`])), [restaurants]); // eslint-disable-line react-hooks/exhaustive-deps
   const elegirTodas = () => { guardarVista("todas"); setVistaRaw("todas"); setLocOpen(false); setMob(false); };
@@ -800,7 +812,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       // Recuperación vive en Tienda online (dic 2026): sus recuperados van ahí.
       // Encuestas: la cantidad de respuestas (antes decía «Apagada»; dueño, dic 2026).
       : href.endsWith("/pedir-online/clientes") ? (cliN?.wsp ? <span className="v2-bd gris" title="Clientes">{fmtN(cliN.wsp)}</span> : null)
-      : href.endsWith("/ecommerce/encuesta") ? (cliN?.encuestas ? <span className="v2-bd" title="Encuestas respondidas">{fmtN(cliN.encuestas)}</span> : null)
+      : href.endsWith("/ecommerce/encuesta") ? (encNuevas && !enEncuesta ? <span className="v2-bd" title="Encuestas nuevas">{fmtN(encNuevas)}</span> : null)
       : href.endsWith("/ecommerce/recuperacion") ? (cliN && !cliN.recActiva ? <span className="v2-act" title="La recuperación automática está apagada">Activar</span> : cliN?.recuperados ? <span className="v2-bd gris" title="Clientes recuperados">{fmtN(cliN.recuperados)}</span> : null)
       : gr.id !== "clientes" || !cliN ? null
       : href.endsWith("/clientes") && cliN.clientes ? <span className="v2-bd gris" title="Clientes">{fmtN(cliN.clientes)}</span> : null;
