@@ -104,7 +104,9 @@ const CSS = `
 .pos-tcell .tn{font-weight:500;color:#A8A29E}
 .pos-tcell b{display:inline-flex;align-items:center;gap:2px;font:600 13px var(--sans);color:var(--ink-3)}
 .pos-tcell:hover b,.pos-tcell.on b{color:var(--ink)}
-.pos-tcell b svg{width:13px;height:13px;color:#9A968D}
+.pos-tcell b{gap:4px}
+.pos-tcell b svg{width:16px;height:16px;padding:2px;border-radius:50%;background:#EFECE6;color:#57534E;stroke-width:2.6;margin-left:1px}
+.pos-tcell:hover b svg,.pos-tcell.on b svg{background:#FFF4D6;color:#A86E00}
 .pos-tdot{width:3px;height:3px;border-radius:50%;background:#CFCAC0;flex:none}
 .pos-tone{position:absolute;top:calc(100% + 2px);z-index:70;width:min(300px,calc(100vw - 32px));box-sizing:border-box;background:#fff;border:1px solid #ECEAE5;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:10px 10px 8px;text-align:left}
 .pos-tone .t2{padding:6px 40px 2px 8px;font-weight:700;font-size:15px;color:var(--ink)}

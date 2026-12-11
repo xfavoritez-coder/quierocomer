@@ -20,6 +20,9 @@ const CAMPOS: { k: PosTiempo; label: string; key: 'waitTimeDelivery' | 'waitTime
 ]
 
 type Valores = Record<PosTiempo, string>
+// Tiempos por defecto (dueño, dic 2026): un local nuevo o en prueba no tenía ninguno y la franja mostraba «—».
+// Si falta alguno, se completa con estos y se guarda (así la tienda online también los muestra); se cambian tocándolos.
+const POR_DEFECTO: Valores = { delivery: '45', retiro: '20', motoristas: '15' }
 const aNum = (s: string) => { const n = parseInt(s, 10); return Number.isFinite(n) ? n : 0 }
 
 export default function PosTiemposStrip({ restaurantId, sucursal, abierto, onAbrir }: {
@@ -46,7 +49,15 @@ export default function PosTiemposStrip({ restaurantId, sucursal, abierto, onAbr
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
         if (!vivo || !d?.config) return
-        setVals({ delivery: String(d.config.waitTimeDelivery ?? ''), retiro: String(d.config.waitTimePickup ?? ''), motoristas: String(d.config.waitTimeDriver ?? '') })
+        const v: Valores = { delivery: String(d.config.waitTimeDelivery ?? '').trim(), retiro: String(d.config.waitTimePickup ?? '').trim(), motoristas: String(d.config.waitTimeDriver ?? '').trim() }
+        const faltan = CAMPOS.filter(c => !v[c.k])
+        if (faltan.length) {
+          for (const c of faltan) v[c.k] = POR_DEFECTO[c.k]
+          const config = { ...d.config }
+          for (const c of faltan) config[c.key] = POR_DEFECTO[c.k]
+          fetch('/api/panel/ecommerce/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restaurantId, config }) }).catch(() => {})
+        }
+        setVals(v)
       })
       .catch(() => {})
     return () => { vivo = false }
