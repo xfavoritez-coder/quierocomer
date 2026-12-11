@@ -589,6 +589,12 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     guardarVista(""); setVistaRaw(""); setLocOpen(false); setMeOpen(false); setMob(false);
     if (id !== selected?.id) setSelectedRestaurant(id);
   };
+  // Otras pantallas (Inicio › Ventas por sucursal) piden abrir una sucursal con el evento «qc:elegir-sucursal».
+  const elegirRef = useRef(elegirSucursal); elegirRef.current = elegirSucursal;
+  useEffect(() => {
+    const h = (e: Event) => { const id = (e as CustomEvent).detail; if (typeof id === "string" && id) { elegirRef.current(id); window.scrollTo({ top: 0 }); } };
+    window.addEventListener("qc:elegir-sucursal", h); return () => window.removeEventListener("qc:elegir-sucursal", h);
+  }, []);
 
   // Notificaciones (dueño, dic 2026): el número del selector son los avisos sin leer de cada sucursal (antes eran los
   // pedidos activos; los pedidos que quedan abiertos ahora llegan como aviso). Rojo si hay algo urgente.

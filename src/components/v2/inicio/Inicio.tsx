@@ -1026,7 +1026,9 @@ function PorSucursal({ filas, nombres, iconos, corto, vs, cargando, compacto, en
         {fs.map((x) => {
           const d = x.antes != null ? pct(x.ventas, x.antes) : null;
           return (
-            <div key={x.id}>
+            <div key={x.id} className="q-suc-go" role="button" tabIndex={0} title={`Ver ${nombres[x.id] || "sucursal"}`}
+              onClick={() => window.dispatchEvent(new CustomEvent("qc:elegir-sucursal", { detail: x.id }))}
+              onKeyDown={(e) => { if (e.key === "Enter") window.dispatchEvent(new CustomEvent("qc:elegir-sucursal", { detail: x.id })); }}>
               <span className="q-suc-n"><b>{iconos[x.id] && <IconoMarca {...iconos[x.id]} />}{nombres[x.id] || "Sucursal"}</b><small>{x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}{x.pedidos > 0 ? ` · ${fmt(Math.round(x.ventas / x.pedidos))} ticket promedio` : ""}</small>
 </span>
               <span className="q-tr"><i style={{ width: `${(x.ventas / m) * 100}%` }} /></span>
@@ -1158,7 +1160,7 @@ export function Styles() {
     .q-tp{display:flex;align-items:center;gap:10px;padding:8px 18px;border-top:1px solid #F3F1EC;font-size:13.5px}.q-eb+.q-tp{border-top:0}
     .q-n{width:22px;height:22px;border-radius:50%;background:var(--amber-tint);color:#8A5A00;font-size:12px;font-weight:700;display:grid;place-items:center;flex:none}
     .q-tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q-tp b{font-variant-numeric:tabular-nums}
-    .q-suc{padding:0 18px 12px}.q-suc>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 120px;align-items:center;gap:14px;padding:10px 0;border-top:1px solid #F3F1EC}.q-suc>div:first-child{border-top:0}
+    .q-suc{padding:0 18px 12px}.q-suc>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 120px;align-items:center;gap:14px;padding:10px 0;border-top:1px solid #F3F1EC}.q-suc>div:first-child{border-top:0}.q-suc>.q-suc-go{cursor:pointer;margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:12px;transition:background .15s}.q-suc>.q-suc-go:hover{background:#FAF8F4}
     .q-suc-ic{display:inline-block!important;width:16px;height:16px;border-radius:4px;object-fit:contain;vertical-align:-3px;margin-right:7px}.q-suc-in{display:inline-grid!important;vertical-align:middle;position:relative;top:-2px;place-items:center;border-radius:50%;background:#FFF1D1;color:#A86E00;font-size:9.5px;font-weight:800;line-height:1}.q-suc-n b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q-suc-n small{display:block;font-size:12px;color:var(--ink3)}
     .q-succ>div{grid-template-columns:minmax(0,1fr) auto;row-gap:7px;column-gap:12px}.q-succ .q-tr{grid-column:1/-1;grid-row:2;display:block!important}.q-succ .q-suc-v{grid-column:2;grid-row:1}
     .q-suc-v{text-align:right}.q-suc-v b{display:block;font-size:14px;font-variant-numeric:tabular-nums}.q-suc-v small{display:inline-block;max-width:140px;line-height:1.3;font-size:12px;font-weight:600;color:var(--ink3)}.q-suc-v .q-up{color:#16a34a}.q-suc-v .q-dn{color:#DC2626}
