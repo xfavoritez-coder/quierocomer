@@ -1162,7 +1162,7 @@ export function Styles() {
     .q-ar{display:flex;align-items:center;gap:10px;padding:10px 18px;border-top:1px solid #F3F1EC;font-size:13.5px}.q-ar:first-of-type{border-top:0}
     .q-ar i{width:8px;height:8px;border-radius:50%;flex:none}.q-ar span{flex:1;min-width:0}.q-sm{padding:6px 11px;font-size:12.5px}
     .q-att{padding-bottom:6px}
-    .q-chb{padding:0 18px 14px}.q-chb>div{display:grid;grid-template-columns:140px 1fr 96px;align-items:center;gap:12px;padding:6px 0;font-size:13.5px}
+    .q-chb{padding:10px 18px 14px}.q-chb>div{display:grid;grid-template-columns:140px 1fr 96px;align-items:center;gap:12px;padding:6px 0;font-size:13.5px}
     .q-tr{height:10px;background:#F3F1EC;border-radius:9px;overflow:hidden}.q-tr i{display:block;height:100%;background:#FEAC01;border-radius:0 4px 4px 0}
     .q-v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
     .q-tp{display:flex;align-items:center;gap:10px;padding:8px 18px;border-top:1px solid #F3F1EC;font-size:13.5px}.q-eb+.q-tp{border-top:0}
