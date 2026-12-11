@@ -76,6 +76,16 @@ let connectPromise: Promise<IminInstance> | null = null;
 
 function reset() { inst = null; connectPromise = null; }
 
+// getPrinterStatus resuelve por callback del WebSocket; si el canal pedido no es
+// el de este modelo, puede no responder nunca. Timeout para no colgar la
+// autodetección (ej. probar SPI en un D4, que es USB) → devuelve null y se sigue.
+function statusWithTimeout(p: IminInstance, t: ConnectType, ms: number): Promise<{ value: number; text: string } | null> {
+  return Promise.race([
+    p.getPrinterStatus(t).catch(() => null),
+    new Promise<null>((res) => setTimeout(() => res(null), ms)),
+  ]);
+}
+
 // Conecta e inicializa. Si el tipo de conexión está en "auto", prueba SPI → USB →
 // Bluetooth hasta que el estado de la impresora deje de ser "no conectada".
 async function ensure(): Promise<IminInstance> {
@@ -91,12 +101,10 @@ async function ensure(): Promise<IminInstance> {
     let chosen: ConnectType | null = null;
     for (const t of order) {
       p.initPrinter(t);
-      try {
-        const st = await p.getPrinterStatus(t);
-        // value >= 0 → la impresora respondió por ese canal (0 = normal; 3/7/8 = sin
-        // papel/tapa, pero conectada). value < 0 → ese canal no es el correcto.
-        if (st && st.value >= 0) { chosen = t; break; }
-      } catch { /* probar siguiente */ }
+      // value >= 0 → la impresora respondió por ese canal (0 = normal; 3/7/8 = sin
+      // papel/tapa, pero conectada). value < 0 o sin respuesta → no es ese canal.
+      const st = await statusWithTimeout(p, t, 2000);
+      if (st && st.value >= 0) { chosen = t; break; }
     }
     if (!chosen) {
       // Ningún canal respondió "conectado". Usamos el primero de la preferencia
@@ -116,12 +124,9 @@ async function ensure(): Promise<IminInstance> {
 export async function iminGetStatus(): Promise<{ ok: boolean; connType?: ConnectType; statusValue?: number; statusText?: string; error?: string }> {
   try {
     const p = await ensure();
-    try {
-      const st = await p.getPrinterStatus(connType);
-      return { ok: st.value >= 0, connType, statusValue: st.value, statusText: st.text };
-    } catch {
-      return { ok: true, connType };
-    }
+    const st = await statusWithTimeout(p, connType, 2500);
+    if (st) return { ok: st.value >= 0, connType, statusValue: st.value, statusText: st.text };
+    return { ok: true, connType };
   } catch (e) {
     reset();
     return { ok: false, error: e instanceof Error ? e.message : "Sin conexión con iMin" };
