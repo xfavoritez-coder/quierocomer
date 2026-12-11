@@ -49,6 +49,7 @@ const plural = (n: number, s: string, p = s + "s") => `${n} ${n === 1 ? s : p}`;
 const UNID_PREP: [string, string][] = [["LT", "Litros"], ["KG", "Kilos"], ["UN", "Unidades"], ["GR", "Gramos"], ["ML", "Mililitros"]];
 const esEnvase = (i: Ins) => /envase|desechable/i.test(i.familia || "") || i.categoria === "DESECHABLE";
 const tienePres = (i?: { contenidoPorUnidad?: number | null; unidadContenido?: string | null } | null) => !!(i && i.contenidoPorUnidad && i.contenidoPorUnidad > 0 && i.unidadContenido);
+const sinTildes = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const FALTA_MIG = "Recetas todavía no está activada en tu cuenta. Tu stock, compras y mermas siguen funcionando igual.";
 
 // ── Dirección: cada pestaña y cada panel tiene su URL (pushState + popstate) ──
@@ -93,6 +94,7 @@ export default function RecetasV2() {
   const [data, setData] = useState<Data | null>(null);
   const [estado, setEstado] = useState<"cargando" | "ok" | "falta-migracion" | "error">("cargando");
   const [toast, setToast] = useState<string | null>(null);
+  const [busca, setBusca] = useState("");
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2800); };
 
   const load = useCallback(async () => {
@@ -141,11 +143,13 @@ export default function RecetasV2() {
   }, [recByDish, costoDe]);
 
   const platos = data?.platos || [];
+  const t = sinTildes(busca.trim());
+  const calza = (...xs: (string | null | undefined)[]) => !t || xs.some((x) => x && sinTildes(x).includes(t));
   const grupos = useMemo(() => {
     const g: { id: string; nombre: string; items: Plato[] }[] = [];
-    for (const p of platos) { const last = g[g.length - 1]; if (last && last.id === p.categoriaId) last.items.push(p); else g.push({ id: p.categoriaId, nombre: p.categoria, items: [p] }); }
+    for (const p of platos) { if (!calza(p.nombre, p.categoria)) continue; const last = g[g.length - 1]; if (last && last.id === p.categoriaId) last.items.push(p); else g.push({ id: p.categoriaId, nombre: p.categoria, items: [p] }); }
     return g;
-  }, [platos]);
+  }, [platos, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // «Por revisar» (v55): insumo sin precio, precio viejo, plato sin receta, margen bajo la meta.
   const revisar = useMemo(() => {
@@ -207,6 +211,15 @@ export default function RecetasV2() {
             ))}
           </div>
 
+          {(pestana === "platos" ? platos.length > 0 : pestana === "preparaciones" ? preps.length > 0 : revisar.length > 0) && (
+            <label className="rc2-srch"><Search /><input value={busca} onChange={(e) => setBusca(e.target.value)}
+              placeholder={pestana === "platos" ? "Buscar plato o categoría…" : pestana === "preparaciones" ? "Buscar preparación…" : "Buscar…"} aria-label="Buscar" />
+              {busca && <button type="button" aria-label="Borrar búsqueda" onClick={() => setBusca("")}><X /></button>}</label>
+          )}
+          {busca.trim() && (pestana === "platos" ? !grupos.length : pestana === "preparaciones" ? !preps.some((p) => calza(insById.get(p.insumoId)?.nombre)) : revisar.length > 0 && !revisar.some((x) => calza(x.nombre))) && (
+            <div className="rc2-list rc2-ok"><b>Sin resultados para «{busca.trim()}»</b><small>Prueba con otra palabra.</small></div>
+          )}
+
           {pestana === "platos" && (!platos.length
             ? <Box><Empty title="Aún no hay platos" text="Agrega tus productos en Mi carta y aquí les pones su receta." action={<Btn onClick={() => (window.location.href = "/panel/menus")}>Ir a Mi carta</Btn>} /></Box>
             : <>
@@ -243,10 +256,10 @@ export default function RecetasV2() {
             ? <Box><Empty title="Aún no hay preparaciones" text="Una salsa, unos garbanzos cocidos: lo que haces por tanda y usas en varios platos."
                 action={<Btn kind="pri" onClick={() => go({ preparacion: "nueva" })}><Plus />Nueva preparación</Btn>} /></Box>
             : <>
-              <div className="rc2-list">
+              <div className="rc2-list" hidden={!!t && !preps.some((p) => calza(insById.get(p.insumoId)?.nombre))}>
                 {preps.map((p) => {
                   const i = insById.get(p.insumoId);
-                  if (!i) return null;
+                  if (!i || !calza(i.nombre)) return null;
                   const anid = p.lineas.some((l) => prepByIns.has(l.insumoId));
                   const c = calc.costoUnit(p.insumoId);
                   return (
@@ -266,8 +279,8 @@ export default function RecetasV2() {
 
           {pestana === "por-revisar" && (revisar.length
             ? <>
-              <div className="rc2-list">
-                {revisar.map((x) => (
+              <div className="rc2-list" hidden={!revisar.some((x) => calza(x.nombre))}>
+                {revisar.filter((x) => calza(x.nombre)).map((x) => (
                   <button key={x.tipo + x.id} className="rc2-row" onClick={() => x.tipo === "Plato" ? go({ plato: x.id }) : (window.location.href = `/panel/bodega?insumo=${x.id}`)}>
                     <span className={`rc2-tag${x.tipo === "Plato" ? " is-plato" : ""}`}>{x.tipo}</span>
                     <span className="rc2-nm"><b>{x.nombre}</b><small>{x.msg}</small></span>
@@ -730,6 +743,10 @@ function RecetasStyles() {
 .rc2-stat.is-off>i{background:var(--amber);box-shadow:0 0 0 3px var(--amber-tint)}
 .rc2-stat>span{flex:1;min-width:0}.rc2-stat b{color:var(--ink)}
 .rc2-lnk{color:var(--amber-ink)!important;font-weight:600;text-decoration:underline!important;text-underline-offset:2px;white-space:nowrap}
+.rc2-srch{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--pline);border-radius:10px;padding:0 12px;margin:-4px 0 12px}
+.rc2-srch>svg{width:16px;height:16px;color:var(--ink3);flex:none}.rc2-srch input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:16px;padding:10px 0;background:none;color:var(--ink)}
+.rc2-srch:focus-within{border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-tint2)}
+.rc2 .rc2-srch button{display:inline-flex;color:var(--ink3);padding:4px}.rc2-srch button svg{width:15px;height:15px}
 .rc2-tabs{display:flex;gap:4px;border-bottom:1px solid var(--pline);margin-bottom:16px;overflow-x:auto;scrollbar-width:none}
 .rc2 .rc2-tabs button{padding:10px 12px;font-weight:600;color:var(--ink3);border-bottom:2px solid transparent!important;margin-bottom:-1px;white-space:nowrap;font-size:14.5px}
 .rc2 .rc2-tabs button.is-on{color:var(--ink);border-bottom-color:var(--amber)!important}
