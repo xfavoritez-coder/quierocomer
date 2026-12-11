@@ -66,8 +66,8 @@ export const Stars = ({ v, of = 5 }: { v: number; of?: number }) => (
 export const SNum = ({ n }: { n: number | null }) => (
   <span className={`cr-snum${n == null ? " na" : n <= 2 ? " lo" : n === 3 ? " mid" : ""}`}>{n ?? "–"}<i>★</i></span>
 );
-export const Avi = ({ nombre, i }: { nombre: string; i: number }) => (
-  <span className="cr-avi" style={{ background: AVC[i % AVC.length] }}>{nombre.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?"}</span>
+export const Avi = ({ nombre, i, neutro }: { nombre: string; i: number; neutro?: boolean }) => (
+  <span className="cr-avi" style={neutro ? { background: "#F1EFEA", color: "#57534E" } : { background: AVC[i % AVC.length] }}>{nombre.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?"}</span>
 );
 
 export function Kpis({ items }: { items: { c: string; label: string; value: React.ReactNode; sub: React.ReactNode }[] }) {

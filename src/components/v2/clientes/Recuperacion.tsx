@@ -5,19 +5,19 @@
 // APIs: /api/panel/recuperacion-v2 (lectura) · /api/panel/ecommerce/settings (guardar config, ya existía) ·
 //       /api/panel/ecommerce/recovery/import (clientes de antes, ya existía).
 // Direcciones: ?ver=recuperados|en-espera|no-volvieron|proximos · ?cliente=<nombre> (panel) · ?configurar=1 (panel) ·
-//   ?como=1 (modal «¿Cómo funciona?») · ?resp=con|sin (respuestas de la encuesta, con o sin comentario) · ?periodo=7d|30d|mes|mes-pasado (Resultados; sin nada = desde siempre) · ?orden=recuperado|contacto|sin-venir|monto&dir=asc (lista; por defecto lo más nuevo arriba).
+//   ?como=1 (modal «¿Cómo funciona?») · ?periodo=7d|30d|mes|mes-pasado (Resultados; sin nada = desde siempre) · ?orden=recuperado|contacto|sin-venir|monto&dir=asc (lista; por defecto lo más nuevo arriba).
 import { useVistaSucursal, tituloDeVista } from "@/components/v2/vistaSucursal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, ChevronRight, CircleHelp, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, CircleHelp, Plus, Search } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Panel, Toast, V2Styles, fmt, slugify, Girando } from "@/components/v2/ui";
 import { Vitrina, VITRINA_CSS } from "@/components/v2/modulos/Vitrina";
 import { modBySlug, enSuscripcion, diasPrueba, type Local } from "@/components/v2/modulos/catalogo";
 import { useModulos, puedeActivar } from "@/components/v2/modulos/useModulos";
-import { Avi, CrmStyles, Franja, Interruptor, Kpis, Seg, fechaCorta, sale, useUrl } from "./crm";
-import { RecuperacionResultados, PERIODOS_REC } from "./RecuperacionResultados";
+import { Avi, CrmStyles, Franja, Interruptor, Seg, fechaCorta, sale, useUrl } from "./crm";
+import { RecuperacionResultados, PERIODOS_REC, haceCuanto } from "./RecuperacionResultados";
 
 const RESP_CSS = `
 .cr-resp{margin-bottom:22px}
@@ -41,6 +41,25 @@ const RESP_CSS = `
 .q .cr-pag button:disabled{opacity:.4;cursor:default}
 .cr-pag em{font-style:normal;padding:0 2px;color:var(--mute)}
 @media (max-width:640px){.cr-rh{flex-direction:column;gap:1px}.cr-rr>svg.cr-chev{display:none}}
+.cr .q-ov{z-index:1100}
+.cr-bus{display:flex;align-items:center;gap:8px;padding:0 12px;height:40px;margin:0 0 10px;border:1px solid #E7E5E0;border-radius:12px;background:#fff;max-width:420px}
+.cr-bus:focus-within{border-color:#F7DD9A;box-shadow:0 0 0 3px #FFF8E8}
+.cr-bus svg{width:16px;height:16px;color:#A8A29E;flex:none}
+.cr-bus input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:14px;color:var(--ink)}
+.q .cr-bus button{flex:none;font-size:18px;line-height:1;color:#A8A29E;padding:0 2px}
+.cr-rsm{padding:9px 0;border-bottom:1px solid #F3F1EC;font-size:13px;color:#57534E}.cr-rsm:last-of-type{border-bottom:0}
+.q button.cr-rsm{display:block;width:100%;text-align:left}.q button.cr-rsm:hover b{text-decoration:underline}
+.cr-rsm b{color:#292524;font-weight:600}.cr-rsm time{float:right;font-size:11.5px;color:#A8A29E;margin-left:8px}
+.cr-rsm q{display:block;margin-top:4px;background:#FFF8E6;border:1px solid #FCE3A6;border-radius:9px;padding:6px 9px;font-style:italic;color:#57534E;font-size:12.5px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cr-rsm q::before{content:"«"}.cr-rsm q::after{content:"»"}
+.cr-rsp{display:flex;flex-direction:column}
+.cr-rsp .cr-cats{margin:0 20px 8px}
+.cr-dh{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}
+.cr-dh span{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:#F5F4F1;color:#57534E;border:1px solid #ECEAE5}
+.cr-ped{border:1px solid #EFEDE8;border-radius:14px;padding:12px 14px;background:#FCFBF9}
+.cr-ped .cr-p2{font-size:13.5px}
+.cr-ped .tot b{font:700 16px var(--mono);color:#15803d}
+.cr-ins{margin:10px 0 0;font-size:12.5px;color:var(--ink3);line-height:1.5}
 `;
 
 
@@ -82,6 +101,7 @@ const VER: [string, string, Estado | null][] = [
 ];
 const PILL: Record<Estado, [string, string]> = { recuperada: ["Recuperada", "ok"], "en-espera": ["En espera", "pay"], "no-volvio": ["No volvió", "anon"], proximo: ["Próximo envío", "pay"] };
 const DIA = 864e5;
+const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 const EPill = ({ e }: { e: Estado }) => <span className={`cr-pp ${PILL[e][1]}`}>{PILL[e][0]}</span>;
 
@@ -136,15 +156,20 @@ export default function RecuperacionV2() {
     }
     return { m, por };
   }, [datos]);
+  const abrir = (id: string) => setSp({ cliente: slugs.por.get(id) || null, configurar: null });
+  // Buscador de la lista (dueño, dic 2026): por nombre, correo o cupón; sin tildes ni mayúsculas.
+  const [busca, setBusca] = useState("");
+  const q = norm(busca.trim());
+  const base = useMemo(() => (datos?.filas || []).filter((f) => !q || norm(`${f.nombre} ${f.email} ${f.cupon?.codigo || ""}`).includes(q)), [datos, q]);
   const conteo = useMemo(() => {
-    const c: Record<string, number> = { todos: datos?.filas.length || 0 };
-    for (const [k, , e] of VER) if (e) c[k] = (datos?.filas || []).filter((f) => f.estado === e).length;
-    if (datos) { c.proximos = datos.totalProximos; c.todos = datos.filas.filter((f) => f.estado !== "proximo").length + datos.totalProximos; }
+    const c: Record<string, number> = { todos: base.length };
+    for (const [k, , e] of VER) if (e) c[k] = base.filter((f) => f.estado === e).length;
+    if (datos && !q) { c.proximos = datos.totalProximos; c.todos = datos.filas.filter((f) => f.estado !== "proximo").length + datos.totalProximos; }
     return c;
-  }, [datos]);
+  }, [datos, base, q]);
   const lista = useMemo(() => {
     const e = VER.find((v) => v[0] === ver)?.[2];
-    const l = (datos?.filas || []).filter((f) => !e || f.estado === e);
+    const l = base.filter((f) => !e || f.estado === e);
     if (orden === "reciente" && !asc) return l; // ya viene de lo más nuevo a lo más viejo
     const t = (d?: string | null) => (d ? new Date(d).getTime() : null);
     const v = (f: Fila): number | null => orden === "recuperado" ? t(f.volvio?.fecha) : orden === "sin-venir" ? f.sinVenir : orden === "monto" ? (f.volvio?.monto ?? null)
@@ -154,11 +179,11 @@ export default function RecuperacionV2() {
       if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1; // sin dato, al final
       return asc ? x - y : y - x;
     });
-  }, [datos, ver, orden, asc]);
+  }, [base, ver, orden, asc]);
   // Lista de a 10 (dueño, dic 2026): con miles de clientes pintarlos todos hacía lenta la pantalla.
   const POR_PAG = 10;
   const [pag, setPag] = useState(1);
-  useEffect(() => { setPag(1); }, [ver, orden, asc, suc]);
+  useEffect(() => { setPag(1); }, [ver, orden, asc, suc, q]);
   const nPags = Math.max(1, Math.ceil(lista.length / POR_PAG));
   const pagina = lista.slice((Math.min(pag, nPags) - 1) * POR_PAG, Math.min(pag, nPags) * POR_PAG);
   const listaRef = useRef<HTMLDivElement>(null);
@@ -215,14 +240,16 @@ export default function RecuperacionV2() {
           {on ? <><b>Recuperación automática activada{ids && nAct < ids.length ? ` en ${nAct} de ${ids.length} sucursales` : ""}.</b> <span className="cr-only-d">{prueba ? <>Prueba gratis: {prueba === 1 ? "queda 1 día" : `quedan ${prueba} días`}.</> : "Cada mañana revisa quién dejó de venir y le escribe por correo."}</span></>
             : <><b>Recuperación automática apagada.</b> No se envía nada.</>}
         </Franja>
-        <RecuperacionResultados filas={datos.filas} cupon={pct}
+        <RecuperacionResultados filas={datos.filas} multi={!!ids}
           periodo={PERIODOS_REC.some((p) => p[0] === sp.get("periodo")) ? sp.get("periodo")! : "todo"}
-          onPeriodo={(p) => setSp({ periodo: p === "todo" ? null : p })} />
-        <Respuestas filas={datos.filas} filtro={sp.get("resp")} onFiltro={(f) => setSp({ resp: f })}
-          onAbrir={(id) => setSp({ cliente: slugs.por.get(id) || null, configurar: null })} />
+          onPeriodo={(p) => setSp({ periodo: p === "todo" ? null : p })}
+          onAbrir={abrir}
+          lado={<Respuestas filas={datos.filas} onAbrir={abrir} />} />
         <h2 className="cr-lt">Clientes</h2>
         <div className="cr-grid cr-g1">
           <div>
+            <label className="cr-bus"><Search /><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente por nombre, correo o cupón" aria-label="Buscar cliente" />
+              {busca && <button type="button" onClick={() => setBusca("")} aria-label="Limpiar búsqueda">×</button>}</label>
             <div className="cr-cats" role="tablist">
               {VER.map(([key, l]) => (
                 <button key={key} role="tab" aria-selected={ver === key} className={ver === key ? "is-on" : ""} onClick={() => setSp({ ver: key === "todos" ? null : key })}>
@@ -241,8 +268,8 @@ export default function RecuperacionV2() {
                 </div>
               )}
               {lista.length ? pagina.map((r, i) => (
-                <button key={r.id} className="cr-row" onClick={() => setSp({ cliente: slugs.por.get(r.id) || null, configurar: null })}>
-                  <Avi nombre={r.nombre} i={i} />
+                <button key={r.id} className="cr-row" onClick={() => abrir(r.id)}>
+                  <Avi nombre={r.nombre} i={i} neutro />
                   <span className="cr-nm"><b>{r.nombre}</b><small>{ids && r.sucursal && r.estado !== "proximo" ? `${r.sucursal} · ` : ""}{pasos(r)}{r.volvio?.en ? ` · volvió en ${r.volvio.en}` : ""}</small></span>
                   {conVolvio && <span className="cr-cst cr-only-d"><small>Volvió</small><b>{r.volvio ? fechaCorta(r.volvio.fecha) : "—"}</b></span>}
                   <span className="cr-cst cr-only-d"><small>Sin venir</small><b>{r.sinVenir != null ? `${r.sinVenir} días` : "—"}</b></span>
@@ -251,8 +278,8 @@ export default function RecuperacionV2() {
                 </button>
               )) : (
                 <div className="cr-empty">
-                  <b>{ver === "proximos" ? "No hay envíos en cola" : datos.filas.length ? "Nada por aquí" : "Todavía no le escribimos a nadie"}</b>
-                  {ver === "proximos" ? (on ? "Cuando un cliente deje de venir, aparece aquí antes de recibir la encuesta." : "La recuperación automática está apagada.")
+                  <b>{q ? `Nadie coincide con «${busca.trim()}»` : ver === "proximos" ? "No hay envíos en cola" : datos.filas.length ? "Nada por aquí" : "Todavía no le escribimos a nadie"}</b>
+                  {q ? "Prueba con otro nombre, correo o cupón." : ver === "proximos" ? (on ? "Cuando un cliente deje de venir, aparece aquí antes de recibir la encuesta." : "La recuperación automática está apagada.")
                     : datos.filas.length ? "Prueba con otro filtro." : on ? "Cada mañana revisamos quién dejó de venir. Los primeros correos aparecen aquí." : "Actívala y cada mañana les escribimos a los clientes que dejaron de venir."}
                 </div>
               )}
@@ -264,7 +291,7 @@ export default function RecuperacionV2() {
         </div>
       </>)}
 
-      {datos && <Detalle r={abierto} pct={pct} onClose={() => setSp({ cliente: null })}
+      {datos && <Detalle r={abierto} pct={pct} multi={!!ids} onClose={() => setSp({ cliente: null })}
         onFicha={(id) => router.push(`/panel/clientes?cliente=${encodeURIComponent(id)}`)} />}
       {datos && <ComoFunciona open={como} datos={datos} onClose={() => setSp({ como: null })} />}
       {datos && configurar && rid && !ids && <Configurar rid={rid} datos={datos} onClose={() => setSp({ configurar: null })} onSaved={(t) => { say(t); load(); }} onErr={say} />}
@@ -300,74 +327,122 @@ function Paginas({ pag, n, total, porPag, onIr }: { pag: number; n: number; tota
   );
 }
 
-// Últimas respuestas de la encuesta «¿por qué no volviste?»: quién, cuándo, el motivo y el comentario.
-// ?resp=con|sin filtra por si dejó comentario (sin nada = todas).
+// Respuestas de la encuesta «¿por qué no volviste?»: en la página, las 3 últimas (junto a «¿Por qué se van?»);
+// «Ver todas» abre un modal centrado con filtro (con o sin comentario) y de a 20.
 const RESP: [string, string][] = [["todas", "Todas"], ["con", "Con comentario"], ["sin", "Sin comentario"]];
 const fechaHora = (iso: string) => new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
-function Respuestas({ filas, filtro, onFiltro, onAbrir }: { filas: Fila[]; filtro: string | null; onFiltro: (f: string | null) => void; onAbrir: (id: string) => void }) {
-  const [max, setMax] = useState(5);
+function Respuestas({ filas, onAbrir }: { filas: Fila[]; onAbrir: (id: string) => void }) {
+  const [modal, setModal] = useState(false);
   const todas = useMemo(() => filas.filter((f) => f.encuesta?.paso === "respondida")
     .sort((a, b) => new Date(b.encuesta!.fecha || 0).getTime() - new Date(a.encuesta!.fecha || 0).getTime()), [filas]);
-  const f = filtro === "con" || filtro === "sin" ? filtro : "todas";
+  return (
+    <div className="crr-box">
+      <div className="crr-h3"><h3>Respuestas de la encuesta</h3>{todas.length > 3 ? <button type="button" className="crr-lnk" onClick={() => setModal(true)}>Ver todas ({todas.length.toLocaleString("es-CL")}) →</button> : <small>{todas.length} {todas.length === 1 ? "respuesta" : "respuestas"}</small>}</div>
+      {todas.length ? todas.slice(0, 3).map((r) => (
+        <button key={r.id} type="button" className="cr-rsm" onClick={() => onAbrir(r.id)}>
+          {r.encuesta!.fecha && <time>{haceCuanto(r.encuesta!.fecha)}</time>}
+          <b>{r.nombre}</b> · {r.encuesta!.motivo || "Sin motivo"}
+          {r.encuesta!.comentario?.trim() && <q>{r.encuesta!.comentario.trim()}</q>}
+        </button>
+      )) : <p className="crr-vacio">Cuando un cliente responda la encuesta, su respuesta aparece aquí.</p>}
+      {modal && <RespuestasModal todas={todas} onAbrir={onAbrir} onClose={() => setModal(false)} />}
+    </div>
+  );
+}
+
+function RespuestasModal({ todas, onAbrir, onClose }: { todas: Fila[]; onAbrir: (id: string) => void; onClose: () => void }) {
+  const [f, setF] = useState("todas");
+  const [max, setMax] = useState(20);
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".q-pan")) onClose(); };
+    window.addEventListener("keydown", h);
+    const o = document.body.style.overflow; document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", h); document.body.style.overflow = o; };
+  }, [onClose]);
   const n = { todas: todas.length, con: todas.filter((r) => r.encuesta!.comentario?.trim()).length, sin: 0 };
   n.sin = n.todas - n.con;
   const lista = todas.filter((r) => f === "todas" || (f === "con") === !!r.encuesta!.comentario?.trim());
-  return (<>
-    <h2 className="cr-lt">Respuestas de la encuesta</h2>
-    <div className="cr-cats" role="tablist">
-      {RESP.map(([k, l]) => (
-        <button key={k} role="tab" aria-selected={f === k} className={f === k ? "is-on" : ""} onClick={() => { onFiltro(k === "todas" ? null : k); setMax(5); }}>
-          {l} <span>{n[k as keyof typeof n].toLocaleString("es-CL")}</span>
-        </button>
-      ))}
-    </div>
-    <div className="cr-list cr-resp">
-      {lista.length ? lista.slice(0, max).map((r, i) => {
-        const e = r.encuesta!;
-        return (
-          <button key={r.id} className="cr-row cr-rr" onClick={() => onAbrir(r.id)}>
-            <Avi nombre={r.nombre} i={i} />
-            <span className="cr-rb">
-              <span className="cr-rh"><b>{r.nombre}</b>{e.fecha && <time>{fechaHora(e.fecha)}</time>}</span>
-              {r.email && <small className="cr-re">{r.email}</small>}
-              <span className="cr-rm"><b>{e.motivo || "Sin motivo"}</b>{e.detalle && <> · {e.detalle}</>}</span>
-              {e.comentario?.trim() ? <q>{e.comentario.trim()}</q> : <small className="cr-rn">Sin comentario</small>}
-            </span>
-            <ChevronRight className="cr-chev" />
-          </button>
-        );
-      }) : (
-        <div className="cr-empty">
-          <b>{todas.length ? "Nada por aquí" : "Todavía no hay respuestas"}</b>
-          {todas.length ? (f === "con" ? "Nadie ha dejado comentario todavía." : "Todos los que respondieron dejaron comentario.") : "Cuando un cliente responda la encuesta, su respuesta aparece aquí."}
+  return createPortal(
+    <div className="q cr crr-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <style>{RESP_CSS}</style>
+      <div className="crr-m cr-rsp" role="dialog" aria-modal="true" aria-label="Respuestas de la encuesta">
+        <div className="crr-mh">
+          <div><h2>Respuestas de la encuesta</h2><small>{n.todas.toLocaleString("es-CL")} {n.todas === 1 ? "respuesta" : "respuestas"} · {n.con.toLocaleString("es-CL")} con comentario</small></div>
+          <button type="button" className="crr-x" onClick={onClose} aria-label="Cerrar">×</button>
         </div>
-      )}
-      {lista.length > max && <button className="cr-mas" onClick={() => setMax((m) => m + 20)}>Ver más ({(lista.length - max).toLocaleString("es-CL")})</button>}
-    </div>
-  </>);
+        <div className="cr-cats" role="tablist">
+          {RESP.map(([k, l]) => (
+            <button key={k} type="button" role="tab" aria-selected={f === k} className={f === k ? "is-on" : ""} onClick={() => { setF(k); setMax(20); }}>
+              {l} <span>{n[k as keyof typeof n].toLocaleString("es-CL")}</span>
+            </button>
+          ))}
+        </div>
+        <div className="crr-msc">
+          {lista.length ? lista.slice(0, max).map((r) => {
+            const e = r.encuesta!;
+            return (
+              <button key={r.id} type="button" className="cr-row cr-rr" onClick={() => onAbrir(r.id)}>
+                <Avi nombre={r.nombre} i={0} neutro />
+                <span className="cr-rb">
+                  <span className="cr-rh"><b>{r.nombre}</b>{e.fecha && <time>{fechaHora(e.fecha)}</time>}</span>
+                  {r.email && <small className="cr-re">{r.email}</small>}
+                  <span className="cr-rm"><b>{e.motivo || "Sin motivo"}</b>{e.detalle && <> · {e.detalle}</>}</span>
+                  {e.comentario?.trim() ? <q>{e.comentario.trim()}</q> : <small className="cr-rn">Sin comentario</small>}
+                </span>
+              </button>
+            );
+          }) : <div className="cr-empty"><b>Nada por aquí</b>{f === "con" ? "Nadie ha dejado comentario todavía." : "Todos los que respondieron dejaron comentario."}</div>}
+          {lista.length > max && <button type="button" className="cr-mas" onClick={() => setMax((m) => m + 20)}>Ver más ({(lista.length - max).toLocaleString("es-CL")})</button>}
+        </div>
+      </div>
+    </div>, document.body);
 }
 
 function Paso({ ok, t, d, children }: { ok: boolean; t: string; d: React.ReactNode; children?: React.ReactNode }) {
   return <div className={`cr-tl${ok ? " ok" : ""}`}><i /><div><b>{t}</b><small>{d}</small>{children}</div></div>;
 }
 
-function Detalle({ r, pct, onClose, onFicha }: { r: Fila | null; pct: number; onClose: () => void; onFicha: (id: string) => void }) {
+// Detalle del cliente (panel lateral): qué pidió al volver, con qué cupón, cómo se recuperó paso a paso y qué
+// compró después. Se abre desde la lista, «Últimos recuperados», «Ver todos» y las respuestas de la encuesta.
+function Detalle({ r, pct, multi, onClose, onFicha }: { r: Fila | null; pct: number; multi: boolean; onClose: () => void; onFicha: (id: string) => void }) {
   if (!r) return null;
   const e = r.encuesta, c = r.cupon, v = r.volvio;
   const diasCupon = c?.fecha ? Math.floor((Date.now() - new Date(c.fecha).getTime()) / DIA) : null;
+  // Cuánto tardó en volver desde el primer correo (o desde el cupón, si lo usó).
+  const desde = c?.paso === "usado" && c.fecha ? c.fecha : r.contacto || e?.fecha || null;
+  const tardo = v && desde ? Math.max(0, Math.floor((new Date(v.fecha).getTime() - new Date(desde).getTime()) / DIA)) : null;
+  const [pedido, ...items] = v ? v.detalle.split(" · ") : [];
+  const lugar = v?.en || (multi ? r.sucursal : null);
   return (
-    <Panel open onClose={onClose} lead={<Avi nombre={r.nombre} i={0} />} title={r.nombre}
+    <Panel open onClose={onClose} lead={<Avi nombre={r.nombre} i={0} neutro />}
+      title={<>{r.nombre}{r.email && <small style={{ display: "block", fontSize: 12.5, fontWeight: 500, color: "var(--ink3)", marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.email}</small>}</>}
       footer={<><Btn onClick={onClose}>Cerrar</Btn>{r.clienteId && <Btn kind="pri" onClick={() => onFicha(r.clienteId!)}>Ver ficha del cliente</Btn>}</>}>
       <div className="cr-pes">
-        <div className="cr-ist">
+        <div className="cr-dh"><EPill e={r.estado} />{lugar && <span>{lugar}</span>}{c?.paso === "usado" && c.codigo && <span className="cr-cod">{c.codigo}</span>}</div>
+        <div className="cr-ist" style={{ marginTop: 10 }}>
           <div><small>Venía cada</small><b>{r.venia != null ? `${r.venia} días` : "—"}</b></div>
-          <div><small>Sin venir</small><b>{r.sinVenir != null ? `${r.sinVenir} días` : "—"}</b></div>
-          <div><small>Estado</small><b><EPill e={r.estado} /></b></div>
+          <div><small>{v ? "Volvió tras" : "Sin venir"}</small><b>{r.sinVenir != null ? `${r.sinVenir} días` : "—"}</b></div>
+          <div><small>{v ? "Gastó al volver" : "Estado"}</small><b>{v ? fmt(v.monto) : PILL[r.estado][0]}</b></div>
         </div>
       </div>
+      {v && (
+        <div className="cr-pes">
+          <h4>Qué pidió al volver <small>{fechaCorta(v.fecha)} · {v.canal}</small></h4>
+          <div className="cr-ped">
+            <div className="cr-p2"><span>{pedido}</span><small>{haceCuanto(v.fecha)}</small></div>
+            {items.length > 0 && <div className="cr-p2"><span>{items.join(" · ")}</span></div>}
+            {v.descuento > 0 && <div className="cr-p2"><span>Cupón {c?.codigo ? <span className="cr-cod">{c.codigo}</span> : null} · {pct}%</span><span style={{ fontFamily: "var(--mono)" }}>−{fmt(v.descuento)}</span></div>}
+            <div className="cr-p2 tot"><span>Total</span><b>{fmt(v.monto)}</b></div>
+          </div>
+          <p className="cr-ins">
+            {c?.paso === "usado" ? "Volvió con el cupón" : "Volvió sin usar el cupón"}{tardo != null ? (tardo === 0 ? " el mismo día del correo" : ` ${tardo} ${tardo === 1 ? "día" : "días"} después del ${c?.paso === "usado" ? "cupón" : "primer correo"}`) : ""}.
+            {" "}{v.despues.n ? <>Después compró <b>{v.despues.n} {v.despues.pedidos ? (v.despues.n === 1 ? "vez" : "veces") : v.despues.n === 1 ? "visita" : "visitas"} más</b> ({fmt(v.despues.monto)}): sigue siendo cliente.</> : "Todavía no vuelve a comprar después de eso."}
+          </p>
+        </div>
+      )}
       <div className="cr-pes">
-        <h4>Qué pasó</h4>
-        <Paso ok t="Dejó de venir" d={r.ultimo ? `Último pedido el ${fechaCorta(r.ultimo)}` : "Cliente importado de otro sistema"} />
+        <h4>Cómo se recuperó</h4>
+        <Paso ok t="Dejó de venir" d={r.ultimo ? `Último pedido el ${fechaCorta(r.ultimo)}${r.venia ? ` (venía cada ${r.venia} días)` : ""}` : "Cliente importado de otro sistema"} />
         {r.estado === "proximo" || !e ? (
           r.estado === "proximo" ? <Paso ok={false} t="Encuesta" d={`Sale ${r.sale ? sale(r.sale) : "pronto"} por correo`} /> : null
         ) : (
@@ -382,15 +457,8 @@ function Detalle({ r, pct, onClose, onFicha }: { r: Fila | null; pct: number; on
             d={<><span style={{ fontFamily: "var(--mono)" }}>{c.codigo || "—"}</span> · {pct}% · {fechaCorta(c.fecha)}</>} />
         ) : r.estado === "proximo" ? <Paso ok={false} t="Cupón" d="3 días después de la encuesta" />
           : r.sale ? <Paso ok={false} t="Cupón" d={`Sale ${sale(r.sale)} por correo`} /> : null}
-        {v ? (
-          <Paso ok t={v.en ? `Volvió en ${v.en}` : "Volvió"} d={`${fechaCorta(v.fecha)} · ${v.canal}`}>
-            <div className="cr-tq">
-              <div className="cr-p2"><span>{v.detalle}</span><b style={{ fontFamily: "var(--mono)" }}>{fmt(v.monto)}</b></div>
-              {v.descuento > 0 && <div className="cr-p2"><span>Descuento del cupón</span><span style={{ fontFamily: "var(--mono)" }}>−{fmt(v.descuento)}</span></div>}
-              <div className="cr-p2"><span>Después</span><b>{v.despues.n ? `${v.despues.n} ${v.despues.pedidos ? (v.despues.n === 1 ? "pedido" : "pedidos") : v.despues.n === 1 ? "visita" : "visitas"} más · ${fmt(v.despues.monto)}` : "Todavía no vuelve a comprar"}</b></div>
-            </div>
-          </Paso>
-        ) : r.estado === "recuperada" ? <Paso ok t="Volvió" d="Compró después del correo" />
+        {v ? <Paso ok t={v.en ? `Volvió en ${v.en}` : "Volvió"} d={`${fechaCorta(v.fecha)} · ${v.canal} · ${fmt(v.monto)}`} />
+          : r.estado === "recuperada" ? <Paso ok t="Volvió" d="Compró después del correo" />
           : r.estado !== "proximo" ? <Paso ok={false} t="Todavía no vuelve" d={r.estado === "no-volvio" && diasCupon != null ? `Pasaron ${diasCupon} días desde el cupón` : "El cupón no vence"} /> : null}
       </div>
     </Panel>
