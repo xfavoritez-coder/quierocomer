@@ -32,6 +32,8 @@ export interface Anuncio {
   cerrable: boolean;
   /** Texto en movimiento: la cinta pasa como un letrero (marquesina). */
   movimiento: boolean;
+  /** Dónde mostrarlo: "web" (solo la tienda web), "app" (solo la app nativa) o "ambos". */
+  donde: "web" | "app" | "ambos";
 }
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -66,13 +68,19 @@ export function limpiarAnuncio(raw: unknown): Anuncio | null {
   let horaHasta = typeof o.horaHasta === "string" && HORA.test(o.horaHasta) ? o.horaHasta : null;
   if (!horaDesde || !horaHasta) { horaDesde = null; horaHasta = null; }
   const id = str(o.id, 40).replace(/[^a-zA-Z0-9_-]/g, "") || Math.random().toString(36).slice(2, 10);
+  const donde = o.donde === "web" || o.donde === "app" ? o.donde : "ambos";
   return {
     id, activo: o.activo !== false, texto, codigo, color, icono,
     dias: dias.length === 7 ? [] : dias,
     desde, hasta: desde && hasta && hasta < desde ? desde : hasta,
     horaDesde, horaHasta, link: limpiarLink(o.link), cerrable: o.cerrable !== false,
-    movimiento: o.movimiento === true,
+    movimiento: o.movimiento === true, donde,
   };
+}
+
+/** ¿El anuncio aplica al canal actual? esApp = corre dentro de la app nativa. */
+export function anuncioEnCanal(a: Anuncio, esApp: boolean): boolean {
+  return a.donde === "ambos" || (a.donde === "app" ? esApp : !esApp);
 }
 
 /** Lista guardada (máximo 10). */

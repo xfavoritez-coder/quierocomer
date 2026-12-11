@@ -11,7 +11,7 @@ import { COLORES_ANUNCIO, ICONOS_ANUNCIO, anuncioVigente, cuandoSeMuestra, type 
 const DIAS: [number, string][] = [[1, "L"], [2, "M"], [3, "M"], [4, "J"], [5, "V"], [6, "S"], [0, "D"]];
 const NOMBRE_ICONO: Record<string, string> = { regalo: "Regalo", fuego: "Fuego", moto: "Delivery", estrella: "Estrella", megafono: "Megáfono", porcentaje: "Porcentaje", ninguno: "Sin ícono" };
 
-const nuevo = (): Anuncio => ({ id: Math.random().toString(36).slice(2, 10), activo: true, texto: "", codigo: null, color: COLORES_ANUNCIO[0], icono: "regalo", dias: [], desde: null, hasta: null, horaDesde: null, horaHasta: null, link: null, cerrable: true, movimiento: false });
+const nuevo = (): Anuncio => ({ id: Math.random().toString(36).slice(2, 10), activo: true, texto: "", codigo: null, color: COLORES_ANUNCIO[0], icono: "regalo", dias: [], desde: null, hasta: null, horaDesde: null, horaHasta: null, link: null, cerrable: true, movimiento: false, donde: "ambos" });
 
 export default function Anuncios() {
   const session = useSessionContext();
@@ -104,6 +104,13 @@ export default function Anuncios() {
           <div className="an-pv"><small>Vista previa</small><Cinta a={{ ...ed, texto: ed.texto || "Tu mensaje aquí" }} /></div>
           <Switch on={ed.activo} onChange={(v) => set({ activo: v })} label="Anuncio encendido" hint="Apágalo para guardarlo sin mostrarlo." />
           <Switch on={ed.movimiento} onChange={(v) => set({ movimiento: v })} label="Texto en movimiento" hint="La cinta pasa como un letrero, de derecha a izquierda." />
+          <div className="q-f"><label>¿Dónde se muestra? <small>tienda web, app o ambas</small></label>
+            <div className="an-dias">
+              {([["ambos", "Web y App"], ["web", "Solo web"], ["app", "Solo app"]] as const).map(([v, l]) => (
+                <button type="button" key={v} className={`an-dia${ed.donde === v ? " on" : ""}`} onClick={() => set({ donde: v })}>{l}</button>
+              ))}
+            </div>
+          </div>
           <Field label="Mensaje"><input value={ed.texto} maxLength={140} onChange={(e) => set({ texto: e.target.value })} placeholder="Hoy 30% de descuento con" /></Field>
           <div className="an-g2">
             <Field label="Código de descuento" opt hint="Se muestra en una pastilla. Al tocarla se copia y queda puesto en el pago."><input value={ed.codigo || ""} maxLength={30} onChange={(e) => set({ codigo: e.target.value.toUpperCase().replace(/\s+/g, "") || null })} placeholder="JUEVES30" /></Field>

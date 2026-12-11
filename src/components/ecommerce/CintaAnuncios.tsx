@@ -9,7 +9,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Gift, Flame, Bike, Star, Megaphone, Percent, Copy, Check, X } from "lucide-react";
 import AnnouncementBanner from "@/components/qr/carta/AnnouncementBanner";
-import { anuncioVigente, ahoraChile, type Anuncio, type IconoAnuncio } from "@/lib/ecommerce/anuncios";
+import { anuncioVigente, anuncioEnCanal, ahoraChile, type Anuncio, type IconoAnuncio } from "@/lib/ecommerce/anuncios";
+import { isInApp } from "@/lib/ecommerce/isInApp";
 
 const ICONOS: Record<IconoAnuncio, React.ComponentType<{ size?: number; strokeWidth?: number }> | null> = {
   regalo: Gift, fuego: Flame, moto: Bike, estrella: Star, megafono: Megaphone, porcentaje: Percent, ninguno: null,
@@ -85,18 +86,20 @@ function Marquesina({ items, color, onCerrar, onCopiar, copiado }: { items: Anun
 /** Lógica compartida de la tienda: anuncios vigentes ahora (se revisa cada minuto) y copiar el código. */
 function useAnuncios(anuncios: Anuncio[], tenantId: string) {
   const [listo, setListo] = useState(false);
+  const [esApp, setEsApp] = useState(false);
   const [copiado, setCopiado] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     setListo(true);
+    setEsApp(isInApp()); // ¿corre dentro de la app nativa? (filtra anuncios por canal)
     const t = setInterval(() => setTick((x) => x + 1), 60_000);
     return () => clearInterval(t);
   }, []);
   const vigentes = useMemo(() => {
     const ahora = ahoraChile();
-    return anuncios.filter((a) => anuncioVigente(a, ahora));
+    return anuncios.filter((a) => anuncioEnCanal(a, esApp) && anuncioVigente(a, ahora));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [anuncios, tick]);
+  }, [anuncios, tick, esApp]);
   function copiar(cod: string, id: string) {
     try { navigator.clipboard?.writeText(cod); } catch {}
     // Queda puesto en el checkout (mismo lugar donde el checkout guarda el cupón escrito).
