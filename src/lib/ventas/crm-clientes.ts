@@ -10,6 +10,8 @@ import { prisma } from "@/lib/prisma";
 export const CRM_CON_CONTACTO: Prisma.LeadWhereInput = {
   AND: [
     { OR: [{ captureSource: null }, { captureSource: { not: "example" } }] },
+    // Los importados en masa desde Google Places (scripts/importar-*.ts) no son contactos reales (dueño, dic 2026).
+    { NOT: { ownerName: "Google Places Import" } },
     {
       OR: [
         { AND: [{ email: { not: "" } }, { NOT: { email: { endsWith: ".invalid", mode: "insensitive" } } }] },
