@@ -503,7 +503,7 @@ export default function AdminLocales() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"todos" | "activos" | "inactivos" | "sin_owner">("todos");
+  const [filter, setFilter] = useState<"todos" | "activos" | "inactivos" | "sin_owner" | "demos">("todos");
   const [selected, setSelected] = useState<Restaurant | null>(null);
   const [detailTab, setDetailTab] = useState<DetailTab>("general");
   const [bodegaSearch, setBodegaSearch] = useState("");
@@ -630,6 +630,8 @@ export default function AdminLocales() {
     if (filter === "activos") list = list.filter(r => r.isActive);
     if (filter === "inactivos") list = list.filter(r => !r.isActive);
     if (filter === "sin_owner") list = list.filter(r => !r.ownerId);
+    // Demos (dueño, dic 2026): locales que QuieroComer usa como demo (isInternal). No cuentan en estadísticas del admin.
+    if (filter === "demos") list = list.filter(r => r.isInternal);
     return list;
   }, [restaurants, search, filter]);
 
@@ -683,7 +685,7 @@ export default function AdminLocales() {
         <div className="q-hd-a" style={{ flexWrap: "wrap", alignItems: "center" }}>
           <Pill tone={selected.plan === "FREE" ? "mute" : "amber"}>{selected.plan === "FREE" ? "Carta gratis" : "Carta inteligente"}</Pill>
           <Pill tone={selected.isActive ? "ok" : "dn"}>{selected.isActive ? "Activo" : "Inactivo"}</Pill>
-          <Btn kind="ghost" onClick={() => toggleInternal(selected)} title="Local interno/de muestra: no cuenta en reportes del admin, facturación ni leads" style={selected.isInternal ? { boxShadow: "inset 0 0 0 1px var(--amber)", color: "var(--amber-ink)" } : undefined}>{selected.isInternal ? "★ Interno" : "Marcar interno"}</Btn>
+          <Btn kind="ghost" onClick={() => toggleInternal(selected)} title="Local demo de QuieroComer: no cuenta en las estadísticas del admin, facturación ni leads" style={selected.isInternal ? { boxShadow: "inset 0 0 0 1px var(--amber)", color: "var(--amber-ink)" } : undefined}>{selected.isInternal ? "★ Demo" : "Mover a Demos"}</Btn>
         </div>
       </div>
 
@@ -1070,14 +1072,14 @@ export default function AdminLocales() {
           style={{ flex: 1, minWidth: 0, padding: "10px 14px", background: "rgba(255,255,255,0.04)", border: "1px solid var(--adm-card-border)", borderRadius: 10, color: "var(--adm-text)", fontFamily: F, fontSize: "0.85rem", outline: "none" }}
         />
         <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          {(["todos", "activos", "inactivos", "sin_owner"] as const).map(f => (
+          {(["todos", "activos", "inactivos", "sin_owner", "demos"] as const).map(f => (
             <button key={f} onClick={() => setFilter(f)} style={{
               padding: "8px 14px", borderRadius: 8, border: "none", cursor: "pointer",
               fontFamily: F, fontSize: "0.75rem", fontWeight: 600,
               background: filter === f ? "#F4A623" : "rgba(255,255,255,0.05)",
               color: filter === f ? "#0a0a0a" : "var(--adm-text3)",
             }}>
-              {f === "sin_owner" ? "Sin owner" : f.charAt(0).toUpperCase() + f.slice(1)}
+              {f === "sin_owner" ? "Sin owner" : f === "demos" ? `Demos (${restaurants.filter(r => r.isInternal).length})` : f.charAt(0).toUpperCase() + f.slice(1)}
             </button>
           ))}
         </div>
@@ -1152,6 +1154,7 @@ export default function AdminLocales() {
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                   <p style={{ fontFamily: F, fontSize: "0.92rem", color: "var(--adm-text)", fontWeight: 600, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</p>
                   {r.ecommerceStoreConfig?.branchName && <span style={{ fontSize: "0.58rem", padding: "1px 6px", borderRadius: 4, background: "rgba(74,222,128,0.12)", color: "#4ade80", fontFamily: F, fontWeight: 700, flexShrink: 0 }}>🏷️ {r.ecommerceStoreConfig.branchName}</span>}
+                  {r.isInternal && <span style={{ fontSize: "0.58rem", padding: "1px 6px", borderRadius: 4, background: "#FFF4D6", color: "#A86E00", border: "1px solid #F7DD9A", fontFamily: F, fontWeight: 700, flexShrink: 0 }}>DEMOS</span>}
                   {r.isDemo && <span style={{ fontSize: "0.58rem", padding: "1px 5px", borderRadius: 4, background: "rgba(127,191,220,0.12)", color: "#7fbfdc", fontFamily: F, fontWeight: 600 }}>DEMO</span>}
                 </div>
                 <p style={{ fontFamily: F, fontSize: "0.72rem", color: "var(--adm-text3)", margin: 0 }}>/{r.slug} · {r._count.dishes} platos · {r._count.sessions} sesiones</p>

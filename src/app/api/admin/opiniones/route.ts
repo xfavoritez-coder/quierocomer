@@ -5,7 +5,8 @@ import { isSuperAdmin } from "@/lib/adminAuth";
 export const dynamic = "force-dynamic";
 
 // Dashboard del admin (dueño de QuieroComer, dic 2026): últimas encuestas de la tienda online y últimas
-// reseñas privadas de la carta, de todos los locales (o de uno con ?restaurantId=).
+// reseñas privadas de la carta, de todos los locales (o de uno con ?restaurantId=). Sin filtro no entran los
+// locales «Demos» (isInternal: los que QuieroComer usa como demo), igual que en el resto de las estadísticas.
 
 const promedio = (ratings: unknown): number | null => {
   const vals = Object.values((ratings && typeof ratings === "object" ? ratings : {}) as Record<string, { v?: number }>)
@@ -16,7 +17,7 @@ const promedio = (ratings: unknown): number | null => {
 export async function GET(req: NextRequest) {
   if (!isSuperAdmin(req)) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   const rid = (req.nextUrl.searchParams.get("restaurantId") || "").trim();
-  const where = rid ? { restaurantId: rid } : {};
+  const where = rid ? { restaurantId: rid } : { restaurant: { isInternal: false } };
   const [enc, res] = await Promise.all([
     prisma.ecommerceSurveyResponse.findMany({
       where, orderBy: { createdAt: "desc" }, take: 25,
