@@ -242,7 +242,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
     { sec: "Gestión", groups: clean([
       // Mermas es nueva (004 · v61): solo existe en el menú nuevo, después de Conteo físico.
       // «Inventario» (dueño, dic 2026): el clic solo abre o cierra. «Resumen» (consumo según ventas y alertas) va primero; luego «Bodega» (el stock).
-      g("inventario", "Inventario", Package, [...items(by["bodega"]), ...(bodegaTieneControl ? items(carta, (r) => r === "/control") : [])].flatMap((i) => i.href === `${base}/bodega` ? [{ label: "Resumen", href: `${base}/bodega/resumen` }, i, { label: "Recetas", href: `${base}/bodega/recetas` }] : i.href === `${base}/bodega/por-comprar` ? [i, { label: "Familias", href: `${base}/bodega/familias` }] : i.href === `${base}/bodega/conteo` ? [i, { label: "Mermas", href: `${base}/bodega/mermas` }] : [i])),
+      // Orden (dueño, dic 2026): Resumen, Bodega, Recetas, Por comprar (+ Familias), Compras, Proveedores; el resto después, como estaba.
+      g("inventario", "Inventario", Package, ordenInventario([...items(by["bodega"]), ...(bodegaTieneControl ? items(carta, (r) => r === "/control") : [])].flatMap((i) => i.href === `${base}/bodega` ? [{ label: "Resumen", href: `${base}/bodega/resumen` }, i, { label: "Recetas", href: `${base}/bodega/recetas` }] : i.href === `${base}/bodega/por-comprar` ? [i, { label: "Familias", href: `${base}/bodega/familias` }] : i.href === `${base}/bodega/conteo` ? [i, { label: "Mermas", href: `${base}/bodega/mermas` }] : [i]), base)),
       g("finanzas", "Finanzas", TrendingUp, items(by["administracion"])),
       g("masmod", "Más módulos", Plus, masModulos ? [{ label: "Más módulos", href: `${base}/mas-modulos` }] : []),
     ]) },
@@ -296,6 +297,13 @@ function irInicioGirando(e: React.MouseEvent<HTMLAnchorElement>) {
   const a = e.currentTarget, href = a.href;
   a.classList.remove("v2-gira"); void a.offsetWidth; a.classList.add("v2-gira");
   setTimeout(() => { window.location.href = href; }, 450);
+}
+
+// Orden del menú «Inventario»: las secciones nombradas primero, el resto detrás en su orden de siempre.
+const ORDEN_INVENTARIO = ["/bodega/resumen", "/bodega", "/bodega/recetas", "/bodega/por-comprar", "/bodega/familias", "/bodega/compras", "/bodega/proveedores"];
+function ordenInventario<T extends { href: string }>(xs: T[], base: string): T[] {
+  const rango = (h: string) => { const i = ORDEN_INVENTARIO.indexOf(h.startsWith(base) ? h.slice(base.length) : h); return i === -1 ? ORDEN_INVENTARIO.length : i; };
+  return xs.map((x, i) => ({ x, i })).sort((a, b) => rango(a.x.href) - rango(b.x.href) || a.i - b.i).map((o) => o.x);
 }
 
 export default function AdminLayoutV2({ name, email, restaurants, selectedRestaurantId, setSelectedRestaurant, logout, basePath = "/panel", activePlan, isDemo, hasLoyalty, role, aviso, seenFeatures, children }: Props) {
