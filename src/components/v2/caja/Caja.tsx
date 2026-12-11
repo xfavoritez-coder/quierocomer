@@ -6,7 +6,7 @@
 // cuentas locales del POS (Dexie, mismo motor de sincronización) + cobros del Centro (/api/pos/cash/sales).
 // Flujo de siempre: abrir turno → (abrir caja → cerrar caja)* → cerrar turno (con la barrera flushAndVerify).
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Clock, Bell, FileText, Check } from "lucide-react";
 import { v4 as uuidv4 } from "uuid";
 import { useSessionContext } from "@/lib/admin/SessionContext";
@@ -78,22 +78,37 @@ function Hoy({ rid, sp, ir }: { rid: string; sp: URLSearchParams; ir: (p: Record
 
   // Lo que /api/pos/cash no trae: plan (arqueo ciego), último turno, canales y movimientos.
   const [info, setInfo] = useState<Info | null>(null);
-  const cargarInfo = useCallback(() => {
-    fetch(`/api/panel/caja-v2?restaurantId=${rid}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setInfo(d)).catch(() => {});
+  const infoRef = useRef<Info | null>(null);
+  infoRef.current = info;
+  const cargarInfo = useCallback((reintento = false) => {
+    const fallo = () => { if (!reintento && !infoRef.current) window.setTimeout(() => cargarInfo(true), 2000); };
+    fetch(`/api/panel/caja-v2?restaurantId=${rid}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) setInfo(d); else fallo(); }).catch(fallo);
   }, [rid]);
-  useEffect(() => { cargarInfo(); }, [cargarInfo, caja?.id, shift?.id, step]);
-  useEffect(() => { if (!caja) return; const t = setInterval(cargarInfo, 30000); return () => clearInterval(t); }, [caja, cargarInfo]);
+  // Rapidez (dueño, dic 2026): se pide al entrar (en paralelo con la caja) y después solo cuando cambia la caja, el
+  // turno o el paso. Antes se pedía DOS veces al entrar (al montar y otra vez apenas llegaba la caja).
+  const claveInfo = useRef<string | null>(null);
+  useEffect(() => {
+    const k = loading ? "cargando" : `${caja?.id}|${shift?.id}|${step}`;
+    if (claveInfo.current === k) return;
+    const antes = claveInfo.current;
+    claveInfo.current = k;
+    if (antes === "cargando") return; // ya se pidió al entrar, con este mismo estado
+    cargarInfo();
+  }, [loading, cargarInfo, caja?.id, shift?.id, step]);
+  useEffect(() => { if (!caja) return; const t = setInterval(() => cargarInfo(), 30000); return () => clearInterval(t); }, [caja, cargarInfo]);
 
   // Ventas de ESTA caja en el servidor (Centro de pedidos), igual que la caja del POS.
   const [web, setWeb] = useState<Ventas>({ byMethod: {}, total: 0, tips: 0, count: 0 });
+  // Depende del id y la apertura de la caja (no del objeto, que llega nuevo cada 12 s y hacía repetir la consulta).
+  const cajaId = caja?.id, cajaDesde = caja?.openedAt;
   useEffect(() => {
-    if (!caja) { setWeb({ byMethod: {}, total: 0, tips: 0, count: 0 }); return; }
+    if (!cajaId || !cajaDesde) { setWeb({ byMethod: {}, total: 0, tips: 0, count: 0 }); return; }
     let vivo = true;
-    const load = () => fetch(`/api/pos/cash/sales?restaurantId=${rid}&from=${encodeURIComponent(caja.openedAt)}`, { cache: "no-store" })
+    const load = () => fetch(`/api/pos/cash/sales?restaurantId=${rid}&from=${encodeURIComponent(cajaDesde)}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null)).then((d) => { if (vivo && d) setWeb({ byMethod: d.byMethod ?? {}, total: d.total ?? 0, tips: d.tips ?? 0, count: d.count ?? 0 }); }).catch(() => {});
     load(); const t = setInterval(load, 20000);
     return () => { vivo = false; clearInterval(t); };
-  }, [rid, caja]);
+  }, [rid, cajaId, cajaDesde]);
 
   const porMetodo = useMemo(() => {
     const out: Record<string, { amount: number; tip: number; count: number }> = {};

@@ -29,15 +29,27 @@ function canalDe(provider: string, vendorName: string | null): string {
 }
 
 async function canales(restaurantId: string, desde: Date, hasta: Date) {
-  const pos = await prisma.posOrder.findMany({
-    where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, paidAmount: { gt: 0 }, updatedAt: { gte: desde, lte: hasta } },
-    select: { provider: true, totalAmount: true, paidAmount: true, vendorName: true, rawPayload: true, updatedAt: true },
-  });
+  // Rapidez (dueño, dic 2026): del rawPayload (el payload crudo, que puede ser muy pesado) solo se traen las dos
+  // partes que se usan (brandOrigin y posPayment), en vez del JSON completo de cada pedido. Mismo resultado.
+  const pos = await prisma.$queryRaw<{ provider: string; totalAmount: number; paidAmount: number; vendorName: string | null; updatedAt: Date; brandOrigin: unknown; posPayment: any }[]>`
+    SELECT "provider","totalAmount","paidAmount","vendorName","updatedAt",
+           "rawPayload"->'brandOrigin' AS "brandOrigin", "rawPayload"->'posPayment' AS "posPayment"
+    FROM "PosOrder"
+    WHERE "restaurantId" = ${restaurantId} AND "posStatus" <> 'canceled' AND "provider" <> 'legacy' AND "paidAmount" > 0
+      AND "updatedAt" >= ${desde.toISOString()}::timestamp AND "updatedAt" <= ${hasta.toISOString()}::timestamp`
+    // Si la consulta directa fallara por cualquier motivo, se usa la de siempre (más lenta, pero igual).
+    .catch(() => prisma.posOrder.findMany({
+      where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, paidAmount: { gt: 0 }, updatedAt: { gte: desde, lte: hasta } },
+      select: { provider: true, totalAmount: true, paidAmount: true, vendorName: true, rawPayload: true, updatedAt: true },
+    }).then((xs) => xs.map((o) => {
+      const rp = o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload) ? (o.rawPayload as Record<string, any>) : {};
+      return { provider: o.provider, totalAmount: o.totalAmount, paidAmount: o.paidAmount, vendorName: o.vendorName, updatedAt: o.updatedAt, brandOrigin: rp.brandOrigin ?? null, posPayment: rp.posPayment ?? null };
+    })));
   const m = new Map<string, number>();
   for (const o of pos) {
     const amount = o.totalAmount || 0;
     if (amount <= 0 || (o.paidAmount || 0) < amount) continue;
-    const rp = o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload) ? (o.rawPayload as Record<string, any>) : {};
+    const rp = { brandOrigin: o.brandOrigin, posPayment: o.posPayment && typeof o.posPayment === "object" ? o.posPayment : null } as Record<string, any>;
     if (rp?.brandOrigin) continue;
     const paidAt = rp?.posPayment?.at ? new Date(rp.posPayment.at) : o.updatedAt;
     if (paidAt < desde || paidAt > hasta) continue;
@@ -93,24 +105,30 @@ export async function GET(req: NextRequest) {
     prisma.posCashSession.findFirst({ where: { restaurantId, isOpen: false }, orderBy: { closedAt: "desc" } }),
     prisma.posShift.findFirst({ where: { restaurantId, isOpen: true }, orderBy: { openedAt: "desc" } }),
   ]);
+  // Rapidez (dueño, dic 2026): lo que depende de lo anterior va en una sola tanda (antes eran 5 consultas una tras otra).
+  const movIds = [abierta?.id, ultimaCaja?.id].filter((x): x is string => !!x);
+  const [csAbierto, csUltimo, movOk, movs, canalesHoy] = await Promise.all([
+    turnoAbierto ? prisma.posCashSession.findMany({ where: { shiftId: turnoAbierto.id, isOpen: false }, select: { difference: true, totalSales: true } }) : Promise.resolve([]),
+    ultimoTurno ? prisma.posCashSession.findMany({ where: { shiftId: ultimoTurno.id }, select: { difference: true, totalSales: true } }) : Promise.resolve([]),
+    tablaMovimientos(),
+    movIds.length ? movimientosDe(movIds) : Promise.resolve(null),
+    abierta ? canales(restaurantId, abierta.openedAt, new Date()) : Promise.resolve([]),
+  ]);
   // Resumen del turno abierto (para la confirmación de «Cerrar turno»): sus cajas cerradas.
   let turnoActual = null;
   if (turnoAbierto) {
-    const cs = await prisma.posCashSession.findMany({ where: { shiftId: turnoAbierto.id, isOpen: false }, select: { difference: true, totalSales: true } });
+    const cs = csAbierto;
     turnoActual = { id: turnoAbierto.id, cajas: cs.length, total: cs.reduce((s, c) => s + (c.totalSales || 0), 0), diferencia: cs.reduce((s, c) => s + (c.difference || 0), 0) };
   }
   let ultimo = null;
   if (ultimoTurno) {
-    const cs = await prisma.posCashSession.findMany({ where: { shiftId: ultimoTurno.id }, select: { difference: true, totalSales: true } });
+    const cs = csUltimo;
     ultimo = {
       id: ultimoTurno.id, openedAt: ultimoTurno.openedAt.toISOString(), closedAt: ultimoTurno.closedAt?.toISOString() ?? null, closedBy: ultimoTurno.closedBy,
       cajas: ultimoTurno.cajaCount ?? cs.length, total: ultimoTurno.totalSales ?? cs.reduce((s, c) => s + (c.totalSales || 0), 0),
       diferencia: cs.reduce((s, c) => s + (c.difference || 0), 0),
     };
   }
-  const movOk = await tablaMovimientos();
-  const movIds = [abierta?.id, ultimaCaja?.id].filter((x): x is string => !!x);
-  const movs = movIds.length ? await movimientosDe(movIds) : null;
   return NextResponse.json({
     arqueoCiego: expande > 0,
     movimientosOk: movOk,
@@ -118,7 +136,7 @@ export async function GET(req: NextRequest) {
     turnoActual,
     ultimaCaja: ultimaCaja ? { ...cajaOut(ultimaCaja), movimientos: movs?.[ultimaCaja.id] ?? [] } : null,
     ultimaApertura: ultimaCaja?.initialAmount ?? null,
-    canales: abierta ? await canales(restaurantId, abierta.openedAt, new Date()) : [],
+    canales: canalesHoy,
     movimientos: abierta ? (movs?.[abierta.id] ?? []) : [],
   }, { headers });
 }

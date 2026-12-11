@@ -75,14 +75,27 @@ export async function GET(req: NextRequest) {
   // ── PosOrder (Centro de pedidos) — por FECHA DE COBRO ──
   // El cobro bumpea updatedAt y guarda el instante exacto en rawPayload.posPayment.at.
   // Filtramos por eso (NO por createdAt): un pedido viejo cobrado hoy cuenta hoy.
-  const pos = await prisma.posOrder.findMany({
-    where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, paidAmount: { gt: 0 }, updatedAt: { gte: start, lte: end } },
-    select: { totalAmount: true, paidAmount: true, tipAmount: true, vendorName: true, rawPayload: true, updatedAt: true },
-  });
+  // Rapidez (dueño, dic 2026): del rawPayload solo se traen posPayment y webPayment (lo único que se usa abajo), no el
+  // JSON crudo completo de cada pedido. Mismo resultado.
+  const pos = await prisma.$queryRaw<{ totalAmount: number; paidAmount: number; tipAmount: number; vendorName: string | null; updatedAt: Date; posPayment: any; webPayment: any }[]>`
+    SELECT "totalAmount","paidAmount","tipAmount","vendorName","updatedAt",
+           "rawPayload"->'posPayment' AS "posPayment", "rawPayload"->'webPayment' AS "webPayment"
+    FROM "PosOrder"
+    WHERE "restaurantId" = ${restaurantId} AND "posStatus" <> 'canceled' AND "provider" <> 'legacy' AND "paidAmount" > 0
+      AND "updatedAt" >= ${start.toISOString()}::timestamp AND "updatedAt" <= ${end.toISOString()}::timestamp`
+    // Si la consulta directa fallara por cualquier motivo, se usa la de siempre (más lenta, pero igual).
+    .catch(() => prisma.posOrder.findMany({
+      where: { restaurantId, posStatus: { not: "canceled" }, provider: { not: "legacy" }, paidAmount: { gt: 0 }, updatedAt: { gte: start, lte: end } },
+      select: { totalAmount: true, paidAmount: true, tipAmount: true, vendorName: true, rawPayload: true, updatedAt: true },
+    }).then((xs) => xs.map((o) => {
+      const rp = o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload) ? (o.rawPayload as Record<string, any>) : {};
+      return { totalAmount: o.totalAmount, paidAmount: o.paidAmount, tipAmount: o.tipAmount, vendorName: o.vendorName, updatedAt: o.updatedAt, posPayment: rp.posPayment ?? null, webPayment: rp.webPayment ?? null };
+    })));
   for (const o of pos) {
     const amount = o.totalAmount || 0;
     if (amount <= 0 || (o.paidAmount || 0) < amount) continue; // solo pagados
-    const rp = (o.rawPayload && typeof o.rawPayload === "object" && !Array.isArray(o.rawPayload)) ? o.rawPayload as Record<string, any> : {};
+    const obj = (v: unknown) => (v && typeof v === "object" ? v : null);
+    const rp = { posPayment: obj(o.posPayment), webPayment: obj(o.webPayment) } as Record<string, any>;
     // POS multimarca: un pedido ruteado de OTRA marca (brandOrigin) se prepara y se
     // COBRA en este punto de venta, así que su dinero está físicamente en ESTA caja
     // → SÍ entra al arqueo. El cajero necesita cuadrar todo lo que llegó y se cobró
