@@ -3,14 +3,14 @@
 //   · «Juan, mira esto 👀»: QUITADO de la carta (dueño, dic 2026); el código queda apagado con verMira.
 //   · «👯 Quienes piden como tú también piden»: lo que piden clientes con pedidos parecidos (anónimo; ≥3 parecidos).
 //   · «❤️ Tus favoritos»: los platos que guardó con el corazón (con sesión).
-//   · «🔥 Lo más pedido hoy» (o «esta semana» si hoy hay pocos pedidos): para todos, cacheado en la CDN.
+//   · «🔥 Lo más pedido hoy/esta semana»: QUITADO de la carta (dueño, dic 2026); ya no se pide al servidor.
 //   · «Viste hace poco»: platos que abrió, con «Borrar». Con sesión también se guarda en su cuenta (otro dispositivo).
 // Todo se pide después de mostrar la carta. Máximo 3 filas, para no empujar la carta muy abajo.
 import { useEffect, useMemo, useState } from "react";
 import { UtensilsCrossed, X } from "lucide-react";
 import type { StoreProduct } from "@/lib/ecommerce/storefront-data";
 import { clp } from "@/lib/ecommerce/format";
-import { borrarVistos, cuentaLite, guardarVistosEnCuenta, juntarVistos, leerVistos, masPedidos, paraTi, type MasPedidos, type ParaTi } from "@/lib/ecommerce/cuentaCliente";
+import { borrarVistos, cuentaLite, guardarVistosEnCuenta, juntarVistos, leerVistos, paraTi, type MasPedidos, type ParaTi } from "@/lib/ecommerce/cuentaCliente";
 
 const hoy = () => new Date().toISOString().slice(0, 10);
 
@@ -18,7 +18,7 @@ export default function ParaTiCliente({ restaurantId, products, color, tema = "c
   restaurantId: string; products: StoreProduct[]; color: string; tema?: "claro" | "oscuro"; onAbrir: (p: StoreProduct) => void; className?: string;
 }) {
   const [data, setData] = useState<ParaTi | null>(null);
-  const [mas, setMas] = useState<MasPedidos | null>(null);
+  const [mas] = useState<MasPedidos | null>(null); // «Lo más pedido»: quitado de la carta
   const reco = data?.reco ?? null;
   const [nombre, setNombre] = useState<string | null>(null);
   const [vistosIds, setVistosIds] = useState<string[]>([]);
@@ -31,7 +31,7 @@ export default function ParaTiCliente({ restaurantId, products, color, tema = "c
     let vivo = true;
     const t = window.setTimeout(() => {
       paraTi(restaurantId).then((r) => { if (vivo) setData(r); });
-      masPedidos(restaurantId).then((r) => { if (vivo) setMas(r); });
+      // «Lo más pedido» se quitó de la carta (dueño, dic 2026): no se pide.
       cuentaLite(restaurantId).then((c) => { if (vivo) setNombre(c?.user?.nombre || null); });
     }, 600);
     return () => { vivo = false; window.clearTimeout(t); };
@@ -92,7 +92,7 @@ export default function ParaTiCliente({ restaurantId, products, color, tema = "c
   const filas = ([
     favoritos.length >= 1 && "fav",
     gemelo.length > 0 && "gemelo",
-    populares.length >= 3 && mas?.periodo && "mas",
+    false && populares.length >= 3 && mas?.periodo && "mas", // quitado (dueño, dic 2026)
     vistos.length >= 2 && "vistos",
   ].filter(Boolean) as string[]).slice(0, 3);
   const ver = (k: string) => filas.includes(k);
