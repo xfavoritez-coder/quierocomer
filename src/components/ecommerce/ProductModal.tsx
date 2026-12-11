@@ -188,7 +188,7 @@ export default function ProductModal({ product, primaryColor, onClose, scrollIma
             {group.max_select > 1 && (
               group.allow_repeat
                 ? <span className="ml-auto text-[11px] font-semibold" style={{ color: idsDe(group.id).length >= group.max_select ? primaryColor : "#9CA3AF" }}>{idsDe(group.id).length >= group.max_select ? "Completo" : `${idsDe(group.id).length} de ${group.max_select}`}</span>
-                : <span className="text-[10px] font-semibold text-gray-400">Hasta {group.max_select}</span>
+                : !new RegExp(`(^|\\D)${group.max_select}(\\D|$)`).test(group.name) && <span className="text-[10px] font-semibold text-gray-400">Hasta {group.max_select}</span>
             )}
           </div>
           <div className="flex flex-col gap-1.5">
