@@ -865,8 +865,8 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
       )}
 
       {/* ── Address/delivery bar (mobile only, desktop has it in header) ────── */}
-      <div style={{ background: "#f0ede7" }} className="relative lg:hidden">
-        <div className="max-w-5xl mx-auto px-4 pt-3 pb-2.5">
+      <div style={{ background: "#f0ede7", borderBottom: "1px solid rgba(0,0,0,.04)" }} className="relative lg:hidden">
+        <div className="max-w-5xl mx-auto px-4 pt-3 pb-3">
           <button
             onClick={openDelivery}
             className="w-full flex items-center gap-3 bg-white rounded-full px-5 py-3 shadow-sm hover:shadow transition group cursor-pointer"
