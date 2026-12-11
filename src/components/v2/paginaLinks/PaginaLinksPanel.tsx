@@ -40,7 +40,7 @@ export type SeccionLinks = "diseno" | "botones" | "config" | "qr";
 const TITULOS: Record<SeccionLinks, [string, string, string]> = {
   diseno: ["Página de links", "Diseño", "Cómo se ve tu página: portada, colores, texto, horario y redes."],
   botones: ["Página de links", "Botones", "Qué botones aparecen, en qué orden y tus links propios."],
-  config: ["Página de links", "Configuración", "Tu link, qué se abre al entrar y el QR de tu página."],
+  config: ["Página de links", "Configuración", "Tu link y qué se abre al entrar."],
   qr: ["Menú digital", "Tu QR", "El QR de tu carta para las mesas y qué abren los QR que ya imprimiste."],
 };
 
@@ -189,7 +189,11 @@ export default function PaginaLinksPanel({ seccion = "diseno" }: { seccion?: Sec
               </div>
             </section>
             <QueSeAbre cfg={cfg} d={d} set={set} />
-            <QrCard id="qr-links" titulo="QR de tu página de links" sub="Para tu vitrina, bolsas, flyers o tarjetas: muestra todo lo de tu local." url={url} archivo={`qr-pagina-de-links-${d.local.slug}.png`} nombre={d.local.nombre} />
+            {/* El QR de la página de links tiene su propia pantalla (dueño, dic 2026): Página de links › Tu QR. */}
+            <section className="q-pl-card q-pl-cardh">
+              <div><h2>QR de tu página de links</h2><p className="q-pl-sub" style={{ marginBottom: 0 }}>Descárgalo, imprime un cartel o una hoja para recortar, y mira cuántas personas entran por él.</p></div>
+              <a className="q-btn q-ghost" href="/panel/pagina-links/tu-qr" style={{ textDecoration: "none", whiteSpace: "nowrap", flex: "none" }}><QrCode />Ir a Tu QR</a>
+            </section>
             </>}
           </div>
           <aside className={`q-pl-prev${verPrev ? " abierta" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) setVerPrev(false); }}>

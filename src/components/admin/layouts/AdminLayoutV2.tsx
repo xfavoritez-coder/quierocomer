@@ -65,6 +65,10 @@ const LABELS: Record<string, string> = {
   "/pagina-links/botones": "Botones",
   "/pagina-links/configuracion": "Configuración",
   "/menu-digital/tu-qr": "Tu QR",
+  "/ecommerce/tu-qr": "Tu QR",
+  "/pedir-online/tu-qr": "Tu QR",
+  "/loyalty/tu-qr": "Tu QR",
+  "/pagina-links/tu-qr": "Tu QR",
   "/analytics": "Reportes",
   "/clientes": "Clientes",
   "/campanas": "Resumen",
@@ -154,7 +158,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
   const by: Record<string, NavSection | undefined> = {};
   sections.forEach((s) => { by[s.key] = s; });
   const rel = (h: string) => (h.startsWith(base) ? h.slice(base.length) : h);
-  const ORDEN_TIENDA = ["/ecommerce/pedidos", "/ecommerce/clientes", "/ecommerce/cupones", "/ecommerce/anuncios", "/ecommerce/encuesta", "/ecommerce/paginas", "/ecommerce/reportes", "/ecommerce/configuracion"];
+  const ORDEN_TIENDA = ["/ecommerce/pedidos", "/ecommerce/clientes", "/ecommerce/cupones", "/ecommerce/anuncios", "/ecommerce/encuesta", "/ecommerce/paginas", "/ecommerce/reportes", "/ecommerce/tu-qr", "/ecommerce/configuracion"];
   const ordenTienda = (its: V2Item[]) => its.map((it, k) => ({ it, k, o: ORDEN_TIENDA.indexOf(rel(it.href)) })).sort((a, b) => (a.o < 0 ? 99 : a.o) - (b.o < 0 ? 99 : b.o) || a.k - b.k).map((x) => x.it);
   const items = (s: NavSection | undefined, filter?: (r: string) => boolean): V2Item[] =>
     (s?.items || [])
@@ -209,7 +213,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       // Encuestas es configuración: va como pestaña «Encuesta de satisfacción» en Configuración (?tab=encuesta).
       // Recuperación y Encuesta (dic 2026) se movieron desde Clientes: van justo después de Reportes.
       // Orden (dueño, dic 2026): Pedidos, Clientes, Cupones, Recuperación, Encuestas, Páginas, Reportes, Configuración.
-      g("tienda", "Tienda online", Store, ordenTienda(items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas").flatMap((i) => i.href === `${base}/ecommerce/cupones` ? [i, { label: "Anuncios", href: `${base}/ecommerce/anuncios` }] : i.href === `${base}/ecommerce/reportes` && ver.clientes ? [i, { label: "Encuestas", href: `${base}/ecommerce/encuesta` }] : [i]))),
+      // «Tu QR» (dueño, dic 2026): cada módulo que se comparte tiene su QR, cartel e informe de escaneos (TuQrModulo).
+      g("tienda", "Tienda online", Store, ordenTienda(items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas").flatMap((i) => i.href === `${base}/ecommerce/cupones` ? [i, { label: "Anuncios", href: `${base}/ecommerce/anuncios` }] : i.href === `${base}/ecommerce/reportes` && ver.clientes ? [i, { label: "Encuestas", href: `${base}/ecommerce/encuesta` }] : i.href === `${base}/ecommerce/configuracion` ? [{ label: "Tu QR", href: `${base}/ecommerce/tu-qr` }, i] : [i]))),
       // Multi-carta va aquí (dueño, dic 2026: «esa función es para el menú digital»). Valoraciones es «Reseñas» (dic 2026,
       // antes en Clientes › Satisfacción y reseñas): va antes de Reportes.
       g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r) && !(r === "/control" && bodegaTieneControl)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)
@@ -218,8 +223,8 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
         .flatMap((i, k, xs) => k === xs.length - 1 ? [i, { label: "Tu QR", href: `${base}/menu-digital/tu-qr` }, { label: "Reportes", href: `${base}/menu-digital/reportes` }] : [i])),
       // Página de links (dic 2026): incluida para todos los locales; va después de Menú digital.
       // Reseñas (dueño, dic 2026) se movió desde Menú digital: va como subsección de Página de links.
-      g("paginalinks", "Página de links", Link2, (carta?.items.length || by["ecommerce"]?.items.length) ? [{ label: "Diseño", href: `${base}/pagina-links` }, { label: "Botones", href: `${base}/pagina-links/botones` }, { label: "Configuración", href: `${base}/pagina-links/configuracion` }, ...(ver.clientes ? [{ label: "Reseñas", href: `${base}/pagina-links/resenas` }] : [])] : [], undefined, true),
-      g("whatsapp", "Pedidos Wsp", MessageCircle, items(by["ordering"])),
+      g("paginalinks", "Página de links", Link2, (carta?.items.length || by["ecommerce"]?.items.length) ? [{ label: "Diseño", href: `${base}/pagina-links` }, { label: "Botones", href: `${base}/pagina-links/botones` }, { label: "Configuración", href: `${base}/pagina-links/configuracion` }, { label: "Tu QR", href: `${base}/pagina-links/tu-qr` }, ...(ver.clientes ? [{ label: "Reseñas", href: `${base}/pagina-links/resenas` }] : [])] : [], undefined, true),
+      g("whatsapp", "Pedidos Wsp", MessageCircle, items(by["ordering"]).flatMap((i) => i.href === `${base}/pedir-online` ? [i, { label: "Tu QR", href: `${base}/pedir-online/tu-qr` }] : [i])),
       g("app", "Mi App", Smartphone, items(by["app"])),
     ]) },
     { sec: "Clientes", groups: clean([
@@ -232,7 +237,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
         { label: "Campañas", href: `${base}/campanas/lista` },
         { label: "Automáticas", href: `${base}/campanas/automaticas` },
       ]) : null,
-      g("loyalty", "Loyalty", Gift, items(by["loyalty"], (r) => r !== "/loyalty")), // «Cómo funciona» va en un modal dentro de Configuración
+      g("loyalty", "Loyalty", Gift, items(by["loyalty"], (r) => r !== "/loyalty").flatMap((i) => i.href === `${base}/loyalty/tarjeta` ? [i, { label: "Tu QR", href: `${base}/loyalty/tu-qr` }] : [i])), // «Cómo funciona» va en un modal dentro de Configuración
     ]) },
     { sec: "Gestión", groups: clean([
       // Mermas es nueva (004 · v61): solo existe en el menú nuevo, después de Conteo físico.
