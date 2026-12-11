@@ -10,7 +10,7 @@
 // proponen las líneas cruzadas con los insumos (alias aprendidos o nombre parecido). El dueño revisa;
 // al guardar se crea la compra y se agregan las líneas elegidas (cada una enseña su alias).
 import { useEffect, useRef, useState } from "react";
-import { Camera, Check, ImagePlus, Loader2, Plus, Sparkles } from "lucide-react";
+import { Camera, ImagePlus, Loader2, Plus, Sparkles } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Field, Panel, Seg, Toast } from "@/components/v2/ui";
 
@@ -50,18 +50,14 @@ export function FotoBox({ url, onUrl, titulo, texto, onErr, ia = false }: { url:
     } catch { onErr("Error de conexión"); }
     setUp(false);
   }
-  // Documento de la compra sin foto aún (dic 2026): tarjeta que cuenta que la IA lo lee y completa todo.
+  // Documento de la compra sin foto aún (dic 2026): tarjeta simple que cuenta que la IA lo lee; solo el botón es clickeable.
   if (ia && !url) return (
     <div className="q-cia">
-      <button type="button" className="q-cia-b" onClick={() => ref.current?.click()} disabled={up} aria-label="Subir foto del documento para leerla con IA">
-        <span className="q-cia-h"><span className="q-cia-ic">{up ? <Loader2 className="q-spin" /> : <Sparkles />}</span><span className="q-cia-tag">Con IA</span></span>
-        <b className="q-cia-t">Sácale una foto y la IA la llena por ti</b>
-        <span className="q-cia-s">Lee tu factura, boleta o nota de crédito y completa todo en segundos. Tú solo revisas.</span>
-        <span className="q-cia-l">
-          <span><Check />Proveedor por RUT</span><span><Check />Folio, fecha y total</span><span><Check />Cada producto con su insumo</span>
-        </span>
-        <span className="q-cia-btn">{up ? <><Loader2 className="q-spin" />Subiendo…</> : <><Camera />Sacar o subir foto</>}</span>
-      </button>
+      <div className="q-cia-x">
+        <b><Sparkles />La IA lee tu documento</b>
+        <span>Factura, boleta o nota de crédito. Completa todo y tú solo revisas.</span>
+      </div>
+      <button type="button" className="q-cia-btn" onClick={() => ref.current?.click()} disabled={up}>{up ? <><Loader2 className="q-spin" />Subiendo…</> : <><Camera />Sacar o subir foto</>}</button>
       <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) subir(f); e.target.value = ""; }} />
     </div>
   );
@@ -137,17 +133,13 @@ export function CompraStyles() {
     .q-tgs button{padding:7px 12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pline);background:#fff;font-weight:600;font-size:13px;color:var(--ink2)}
     .q-tgs button.on{background:var(--amber-tint);box-shadow:inset 0 0 0 1px #FBD786;color:#8A5A00}
     .q-clab{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
-    .q .q-cia-b{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:16px;border-radius:14px;border:1px solid #F7DD9A;background:linear-gradient(135deg,#FFF8E8 0%,#FFF1D1 55%,#FFE7B3 100%);cursor:pointer;position:relative;overflow:hidden}
-    .q .q-cia-b:hover{border-color:#F3C75E}.q .q-cia-b:disabled{cursor:progress}
-    .q-cia-b:after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(254,172,1,.25),transparent 70%)}
-    .q-cia-h{display:flex;align-items:center;gap:8px;margin-bottom:2px}
-    .q-cia-ic{width:34px;height:34px;border-radius:10px;background:#FEAC01;color:#fff;display:grid;place-items:center;box-shadow:0 6px 14px -6px rgba(254,172,1,.8)}.q-cia-ic svg{width:18px;height:18px}
-    .q-cia-tag{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#FFF4D6;color:#A86E00;border:1px solid #F7DD9A}
-    .q-cia-t{font-size:15.5px;font-weight:700;color:var(--ink);line-height:1.3}
-    .q-cia-s{font-size:13px;color:var(--ink2);line-height:1.45}
-    .q-cia-l{display:flex;flex-wrap:wrap;gap:6px 14px;margin:2px 0 6px}
-    .q-cia-l span{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:#7A5200}.q-cia-l svg{width:14px;height:14px;color:#A86E00}
-    .q-cia-btn{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 16px;border-radius:10px;background:#FEAC01;color:#fff;font-weight:600;font-size:14px;white-space:nowrap}.q-cia-btn svg{width:17px;height:17px}
+    .q-cia{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#fff}
+    .q-cia-x{min-width:0;flex:1 1 220px;display:flex;flex-direction:column;gap:3px}
+    .q-cia-x b{display:flex;align-items:center;gap:6px;font-size:14.5px;font-weight:700;color:var(--ink)}.q-cia-x b svg{width:16px;height:16px;color:#FEAC01;flex:none}
+    .q-cia-x span{font-size:13px;color:var(--ink3);line-height:1.4}
+    .q .q-cia-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 18px;border:0;border-radius:10px;background:#FEAC01;color:#fff;font-weight:600;font-size:14px;white-space:nowrap;cursor:pointer;flex:none;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+    .q .q-cia-btn:hover{background:#F0A200}.q .q-cia-btn:disabled{opacity:.7;cursor:progress}.q-cia-btn svg{width:17px;height:17px}
+    @media(max-width:520px){.q .q-cia-btn{width:100%}}
     .q-cfoto{display:flex;align-items:center;gap:10px;border:1.5px dashed #D6D3CD;border-radius:12px;padding:10px 12px;background:#FAF9F7}
     .q-cfoto.has{border-style:solid;border-color:var(--line);background:#fff}
     .q-cfoto-b{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left}
