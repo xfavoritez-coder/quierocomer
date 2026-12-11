@@ -869,28 +869,28 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
         <div className="max-w-5xl mx-auto px-4 pt-3 pb-2.5">
           <button
             onClick={openDelivery}
-            className="w-full flex items-center gap-2.5 bg-white rounded-full px-4 py-2.5 shadow-sm hover:shadow transition group cursor-pointer"
+            className="w-full flex items-center gap-3 bg-white rounded-full px-5 py-3.5 shadow-sm hover:shadow transition group cursor-pointer"
           >
             {!deliverySelected ? (
               <>
-                <MapPin className="w-4 h-4 shrink-0" style={{ color: primaryColor }} />
-                <span className="flex-1 text-left text-[15px] text-gray-400">¿Dónde enviamos tu pedido?</span>
+                <MapPin className="w-5 h-5 shrink-0" style={{ color: primaryColor }} />
+                <span className="flex-1 text-left text-[16.5px] text-gray-400 truncate">¿Dónde enviamos tu pedido?</span>
               </>
             ) : deliveryType === "delivery" && deliveryAddress ? (
               <>
-                <Motorbike className="w-4 h-4 shrink-0" style={{ color: primaryColor }} />
-                <span className="flex-1 text-left text-[15px] font-semibold text-gray-700 truncate flex items-center gap-1.5">{shortAddr(deliveryAddress.address)} <ChevronDown className="w-3.5 h-3.5 text-gray-400 shrink-0 inline" /></span>
-                {estimatedTime && <span className="shrink-0 flex items-center gap-1 text-[14px] font-medium text-gray-400 mr-1"><Clock className="w-3.5 h-3.5" />{estimatedTime} min</span>}
+                <Motorbike className="w-5 h-5 shrink-0" style={{ color: primaryColor }} />
+                <span className="flex-1 text-left text-[17px] font-bold text-gray-700 truncate flex items-center gap-1.5">{shortAddr(deliveryAddress.address)} <ChevronDown className="w-4 h-4 text-gray-400 shrink-0 inline" /></span>
+                {estimatedTime && <span className="shrink-0 flex items-center gap-1 text-[15.5px] font-medium text-gray-400 mr-1"><Clock className="w-4 h-4" />{estimatedTime} min</span>}
               </>
             ) : (
               <>
-                <Store className="w-4 h-4 shrink-0" style={{ color: primaryColor }} />
-                <span className="flex-1 text-left text-[15px] font-semibold text-gray-700 truncate flex items-center gap-1.5">
+                <Store className="w-5 h-5 shrink-0" style={{ color: primaryColor }} />
+                <span className="flex-1 text-left text-[17px] font-bold text-gray-700 truncate flex items-center gap-1.5">
                   {tenant.branchName || "Retiro en tienda"}
                   {!tenant.openStatus.open && <span className="shrink-0 text-[12px] font-semibold text-red-500 bg-red-50 border border-red-200 px-2.5 py-px rounded-full">Cerrado</span>}
-                  <ChevronDown className="w-3.5 h-3.5 text-gray-400 shrink-0 inline" />
+                  <ChevronDown className="w-4 h-4 text-gray-400 shrink-0 inline" />
                 </span>
-                {tenant.openStatus.open && estimatedTime && <span className="shrink-0 flex items-center gap-1 text-[14px] font-medium text-gray-400 mr-1"><Clock className="w-3.5 h-3.5" />{estimatedTime} min</span>}
+                {tenant.openStatus.open && estimatedTime && <span className="shrink-0 flex items-center gap-1 text-[15.5px] font-medium text-gray-400 mr-1"><Clock className="w-4 h-4" />{estimatedTime} min</span>}
                 {!tenant.openStatus.open && tenant.weeklyHours && <span onClick={(e) => { e.stopPropagation(); setHoursModalOpen(true); }} className="shrink-0 text-[12px] font-medium text-gray-400 underline underline-offset-2 hover:text-gray-600 transition mr-2">Ver horarios</span>}
               </>
             )}
@@ -902,26 +902,26 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
       {activeView === "carta" && <div ref={catNavRef} className="sticky z-20 qc-catnav" style={{ background: "#f5f3ee" }}>
         <div className="max-w-5xl mx-auto px-4">
           {searchOpen ? (
-            <div className="flex items-center gap-2" style={{ height: 40 }}>
-              <Search className="w-4 h-4 text-gray-400 shrink-0" />
+            <div className="flex items-center gap-2" style={{ height: 60 }}>
+              <Search className="w-5 h-5 text-gray-400 shrink-0" />
               <input
                 autoFocus
                 type="text"
                 placeholder="Buscar en la carta..."
-                className="flex-1 text-sm outline-none bg-transparent text-gray-800 placeholder-gray-400"
+                className="flex-1 text-[16px] outline-none bg-transparent text-gray-800 placeholder-gray-400"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
               <button
                 onClick={() => { setSearchOpen(false); setSearch(""); }}
-                className="shrink-0 text-xs font-semibold text-gray-400 hover:text-gray-600 transition px-2"
+                className="shrink-0 text-[14px] font-semibold text-gray-400 hover:text-gray-600 transition px-2"
               >
                 Cancelar
               </button>
             </div>
           ) : (
-            <div className="flex items-center">
-              <div ref={catScrollRef} className="no-scrollbar flex overflow-x-auto flex-1 min-w-0 items-center" style={{ scrollbarWidth: "none" }}>
+            <div className="flex items-center py-2.5">
+              <div ref={catScrollRef} className="no-scrollbar flex overflow-x-auto flex-1 min-w-0 items-center py-0.5" style={{ scrollbarWidth: "none" }}>
                 {categories.map((cat) => {
                   const isActive = activeCat === cat.id;
                   return (
@@ -929,15 +929,10 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
                       key={cat.id}
                       data-cat={cat.id}
                       onClick={() => { if (activeView !== "carta") setActiveView("carta"); scrollToCategory(cat.id); }}
-                      className="shrink-0 relative py-2 transition-colors"
-                      style={{ marginRight: 24 }}
+                      className={`shrink-0 rounded-full px-4 py-2 text-[15.5px] whitespace-nowrap transition-colors ${isActive ? "font-bold text-white" : "font-semibold text-gray-500 hover:text-gray-700 bg-white"}`}
+                      style={{ marginRight: 8, boxShadow: "0 1px 2px rgba(0,0,0,.06)", ...(isActive ? { background: primaryColor } : {}) }}
                     >
-                      <span className={`text-sm tracking-wide transition-all ${isActive ? "font-extrabold" : "font-medium text-gray-400 hover:text-gray-600"}`} style={isActive ? { color: primaryColor } : {}}>
-                        {cat.name}
-                      </span>
-                      {isActive && (
-                        <span className="absolute bottom-0 left-0 right-0 h-[2.5px] rounded-full" style={{ background: primaryColor }} />
-                      )}
+                      {cat.name}
                     </button>
                   );
                 })}
@@ -946,10 +941,11 @@ export default function ModernStoreFront({ tenant, categories, products, basePat
                 <div className="absolute right-full top-0 bottom-0 w-8 pointer-events-none" style={{ background: "linear-gradient(to right, transparent, #f5f3ee)" }} />
                 <button
                   onClick={() => setSearchOpen(true)}
-                  className="w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 transition ml-1"
-                  style={{ background: "#f5f3ee" }}
+                  className="w-10 h-10 flex items-center justify-center rounded-full bg-white text-gray-500 hover:text-gray-700 transition ml-1.5"
+                  style={{ boxShadow: "0 1px 2px rgba(0,0,0,.06)" }}
+                  aria-label="Buscar en la carta"
                 >
-                  <Search className="w-[18px] h-[18px]" strokeWidth={2.5} />
+                  <Search className="w-5 h-5" strokeWidth={2.4} />
                 </button>
               </div>
             </div>
