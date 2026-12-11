@@ -15,6 +15,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { supabase } from "@/lib/supabase";
 import { isOrderSoundEnabled } from "@/app/pos/lib/orderSound";
 import ComandaPrinter from "@/components/ecommerce/ComandaPrinter";
+import ImpresionConfig from "@/components/ecommerce/ImpresionConfig";
 import { printKitchenComanda, setPrintTransport, setPrintPaperWidth } from "@/lib/pos/bridge";
 import { juntarOpciones } from "@/lib/modificadores/texto";
 import { Btn, PageHead, V2Styles, Girando, fmt } from "@/components/v2/ui";
@@ -57,6 +58,7 @@ export default function EcommercePedidosPage() {
   const [transport, setTransport] = useState<"agent" | "imin">("agent"); // Windows ESC/POS | impresora integrada iMin
   const [paperWidth, setPaperWidth] = useState<58 | 80>(80);
   const [printOrder, setPrintOrder] = useState<Order | null>(null);
+  const [showPrintCfg, setShowPrintCfg] = useState(false);
   const [paused, setPaused] = useState(false); // web cerrada momentáneamente
   const [pausedUntil, setPausedUntil] = useState<string | null>(null); // "YYYY-MM-DDTHH:MM"
   const [pauseBusy, setPauseBusy] = useState(false);
@@ -372,9 +374,11 @@ export default function EcommercePedidosPage() {
               <ExternalLink /> Ir a la web
             </a>
           )}
+          <Btn onClick={() => setShowPrintCfg(true)} title="Configurar la impresión de comandas"><Printer /> Impresión</Btn>
           <Btn className="q-ico" onClick={() => fetchOrders(false)} title="Actualizar" aria-label="Actualizar"><RefreshCw /></Btn>
         </div>}
       />
+      {showPrintCfg && <PrintConfigModal restaurantId={restaurantId ?? undefined} storeName={storeName} onClose={() => setShowPrintCfg(false)} />}
 
       <div className="pd-tabs" role="tablist">
         <button role="tab" aria-selected={view === "activos"} className={view === "activos" ? "on" : ""} onClick={() => ir({ ver: null, desde: null, hasta: null, estado: null, tipo: null, pago: null, q: null, col: null, entrega: null })}>En curso <b className={activos.length ? "" : "mute"}>{board.length}</b></button>
@@ -517,6 +521,32 @@ function Card({ o, now, isNew, busy, onOpen, onAdvance, onPrint, onReject }: { o
       </div>
       {o.status === "PENDING" && <button className="pd-rej2" onClick={(e) => { e.stopPropagation(); onReject(); }}>Rechazar pedido</button>}
     </article>
+  );
+}
+
+// Configuración de impresión accesible desde el propio tablero de Pedidos
+// (la pantalla en la que trabaja el local). Reutiliza el mismo componente
+// ImpresionConfig que vive en Configuración → es la MISMA config (un solo
+// ajuste): modo, tipo de impresora (agente/iMin) y, en iMin, el interruptor
+// "este equipo imprime automáticamente".
+function PrintConfigModal({ restaurantId, storeName, onClose }: { restaurantId?: string; storeName?: string; onClose: () => void }) {
+  useEffect(() => { const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, []);
+  useEffect(() => { const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [onClose]);
+  if (typeof document === "undefined") return null;
+  const target = document.querySelector(".theme-dark, .theme-light") ?? document.body;
+  return createPortal(
+    <div className="q pd">
+      <div className="pd-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <div role="dialog" aria-modal="true" aria-label="Configurar impresión" style={{ width: "min(560px, 94vw)", maxHeight: "90vh", overflowY: "auto", background: "var(--adm-bg, var(--adm-card))", borderRadius: 16, padding: 16, boxShadow: "0 20px 60px rgba(0,0,0,.35)" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+            <h3 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: "1.05rem", fontWeight: 800, color: "var(--adm-text)" }}>Impresión de comandas</h3>
+            <button className="q-btn q-ghost q-ico" onClick={onClose} aria-label="Cerrar"><X /></button>
+          </div>
+          <ImpresionConfig restaurantId={restaurantId} storeName={storeName} />
+        </div>
+      </div>
+    </div>,
+    target,
   );
 }
 
