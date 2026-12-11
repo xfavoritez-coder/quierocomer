@@ -19,7 +19,7 @@
  *  - La confirmación es idempotente (por token).
  */
 import { prisma } from "@/lib/prisma";
-import { flowPost } from "@/lib/billing/flow";
+import { flowGet } from "@/lib/billing/flow";
 
 export const AP_ON = "autopago_activado";
 export const AP_OFF = "autopago_desactivado";
@@ -94,7 +94,7 @@ export async function aplicarCobro(token: string, commerceOrder?: string): Promi
 
 /** Consulta a Flow un cobro y, si quedó pagado, lo aplica. Devuelve el status de Flow (1 pendiente, 2 pagado, 3 rechazado, 4 anulado). */
 export async function revisarCobro(token: string): Promise<number> {
-  const p = await flowPost<{ status: number; commerceOrder: string }>("/payment/getStatus", { token });
+  const p = await flowGet<{ status: number; commerceOrder: string }>("/payment/getStatus", { token });
   if (p.status === 2) await aplicarCobro(token, p.commerceOrder);
   return p.status;
 }

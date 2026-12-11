@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { bloquearDemoReq } from "@/lib/cuentaDemo";
 import { prisma } from "@/lib/prisma";
-import { flowPost } from "@/lib/billing/flow";
+import { flowGet } from "@/lib/billing/flow";
 import { sincronizarModulos } from "@/lib/billing/subscription-helpers";
 
 /**
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
     if (!token) return NextResponse.json({ error: "No token" }, { status: 400 });
 
     // Verify payment with Flow
-    const payment = await flowPost<{ status: number; commerceOrder: string; amount: number }>("/payment/getStatus", { token });
+    const payment = await flowGet<{ status: number; commerceOrder: string; amount: number }>("/payment/getStatus", { token });
     if (payment.status !== 2) return NextResponse.json({ error: "Payment not confirmed" }, { status: 400 });
 
     // Find the pending activity with this token

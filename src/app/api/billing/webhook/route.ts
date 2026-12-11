@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { flowPost } from "@/lib/billing/flow";
+import { flowGet } from "@/lib/billing/flow";
 import { planFromFlowId, FLOW_PLANS, PLAN_LABELS, grossOf, type PlanKey } from "@/lib/billing/plans-config";
 import { sendAdminEmail, planActivatedEmailHtml, monthlyRenewalEmailHtml } from "@/lib/email/sendAdminEmail";
 
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
 
   // Intento 1: /payment/getStatus con token
   try {
-    const result = await flowPost<any>("/payment/getStatus", { token });
+    const result = await flowGet<any>("/payment/getStatus", { token });
     paymentStatus = result.status;
     console.log(`[billing/webhook] getStatus OK: status=${result.status} for ${restaurant.name}`);
   } catch (err: any) {
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
   // Intento 2: /payment/getStatusByFlowOrder si el primero falló
   if (paymentStatus === null && flowOrder) {
     try {
-      const result = await flowPost<any>("/payment/getStatusByFlowOrder", { flowOrder });
+      const result = await flowGet<any>("/payment/getStatusByFlowOrder", { flowOrder });
       paymentStatus = result.status;
       console.log(`[billing/webhook] getStatusByFlowOrder OK: status=${result.status} for ${restaurant.name}`);
     } catch (err: any) {
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
   // Intento 3: /payment/getStatusByCommerceId
   if (paymentStatus === null) {
     try {
-      const result = await flowPost<any>("/payment/getStatusByCommerceId", { commerceId: `b_${restaurant.id.slice(-8)}` });
+      const result = await flowGet<any>("/payment/getStatusByCommerceId", { commerceId: `b_${restaurant.id.slice(-8)}` });
       paymentStatus = result.status;
       console.log(`[billing/webhook] getStatusByCommerceId OK: status=${result.status} for ${restaurant.name}`);
     } catch (err: any) {

@@ -1,7 +1,7 @@
 import { firmaLinkPanel } from "@/lib/sesion";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { flowPost } from "@/lib/billing/flow";
+import { flowGet } from "@/lib/billing/flow";
 import { FLOW_PLANS, planFromFlowId, grossOf, PLAN_LABELS, type PlanKey } from "@/lib/billing/plans-config";
 import { sendAdminEmail, planActivatedEmailHtml, adminNewActivationEmailHtml } from "@/lib/email/sendAdminEmail";
 import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
@@ -31,7 +31,7 @@ async function handleReturn(req: NextRequest) {
   // Verificar estado del pago
   let payment: { status: number };
   try {
-    payment = await flowPost<any>("/payment/getStatus", { token });
+    payment = await flowGet<any>("/payment/getStatus", { token });
   } catch (err: any) {
     console.error("[activar/pay/return] getStatus falló:", err?.message);
     return r303(`${baseUrl}/pago-cancelado`);

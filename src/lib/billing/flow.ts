@@ -68,7 +68,7 @@ export async function flowGet<T = any>(endpoint: string, params: FlowParams = {}
   const { apiKey, secret, base } = getCreds();
   const body = buildSignedBody(params, apiKey, secret);
   const url = `${base}${endpoint}?${body.toString()}`;
-  const res = await fetch(url, { method: "GET" });
+  const res = await fetch(url, { method: "GET", signal: AbortSignal.timeout(10000) });
   const text = await res.text();
   let data: any;
   try { data = JSON.parse(text); } catch { data = { raw: text }; }

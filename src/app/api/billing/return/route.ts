@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { flowPost } from "@/lib/billing/flow";
+import { flowGet } from "@/lib/billing/flow";
 import { planFromFlowId, FLOW_PLANS, PLAN_LABELS, grossOf, type PlanKey } from "@/lib/billing/plans-config";
 import { sendAdminEmail, planActivatedEmailHtml, monthlyRenewalEmailHtml } from "@/lib/email/sendAdminEmail";
 import { revalidateQrCache } from "@/lib/qr/revalidateQrCache";
@@ -63,7 +63,7 @@ async function handleReturn(req: NextRequest) {
   let paymentStatus: number | null = null;
 
   try {
-    const result = await flowPost<any>("/payment/getStatus", { token });
+    const result = await flowGet<any>("/payment/getStatus", { token });
     paymentStatus = result.status;
     console.log(`[billing/return] getStatus: ${result.status}`);
   } catch (err: any) {
@@ -72,7 +72,7 @@ async function handleReturn(req: NextRequest) {
 
   if (paymentStatus === null && flowOrder) {
     try {
-      const result = await flowPost<any>("/payment/getStatusByFlowOrder", { flowOrder });
+      const result = await flowGet<any>("/payment/getStatusByFlowOrder", { flowOrder });
       paymentStatus = result.status;
       console.log(`[billing/return] getStatusByFlowOrder: ${result.status}`);
     } catch (err: any) {
