@@ -4,7 +4,8 @@
 // (haya hecho clic o no). Al abrir se ve resaltado lo nuevo; al cerrar y volver a abrir ya aparece como leído.
 // Sin filtros ni etiquetas: los avisos simplemente llegan (dueño, dic 2026).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Bell, CheckCheck, Settings } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ArrowRight, Bell, CheckCheck, Settings, X } from "lucide-react";
 
 export type AvisoUI = { id: string; nivel: "urgente" | "aviso" | "info"; icono: string; titulo: string; cuerpo: string; href?: string; cta?: string; at: string; restaurantId: string; leido: boolean; estrellas?: number };
 export type Conteo = Record<string, { n: number; urgente: boolean }>;
@@ -131,7 +132,7 @@ function Estrellas({ v }: { v: number }) {
   </span>;
 }
 
-/** Campana: en escritorio abre un panel al lado del menú; en celular lleva a /panel/avisos. */
+
 /** «Marcar todas como leídas». */
 export function BotonLeidas({ ids, onListo }: { ids: string[]; onListo?: () => void }) {
   const [st, setSt] = useState<"" | "busy" | "ok">("");
@@ -151,14 +152,35 @@ export function Campana({ ids, nombres, base, modo }: { ids: string[]; nombres?:
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!abierto) return;
-    const fuera = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setAbierto(false); };
+    // En celular la lista va en un portal (fuera de `ref`) y tapa toda la pantalla: no hay «afuera» donde tocar.
+    const fuera = (e: MouseEvent) => { if (modo !== "celular" && ref.current && !ref.current.contains(e.target as Node)) setAbierto(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setAbierto(false); };
     document.addEventListener("mousedown", fuera); document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", fuera); document.removeEventListener("keydown", esc); };
-  }, [abierto]);
+    // En celular la lista tapa la pantalla: el fondo no se mueve mientras está abierta.
+    const prev = modo === "celular" ? document.body.style.overflow : null;
+    if (prev !== null) document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("mousedown", fuera); document.removeEventListener("keydown", esc); if (prev !== null) document.body.style.overflow = prev; };
+  }, [abierto, modo]);
   const badge = n > 0 && <em className={`qa-bd${urg ? " r" : ""}`}>{n > 99 ? "99+" : n}</em>;
   const etiqueta = n ? `Notificaciones: ${n} sin leer` : "Notificaciones";
-  if (modo === "celular") return <a className="qa-bell" href={`${base}/avisos`} aria-label={etiqueta}><Bell />{badge}</a>;
+  // Celular (dueño, dic 2026): antes era un link a /panel/avisos que recargaba toda la página (salía «Cargando»).
+  // Ahora abre la lista a pantalla completa sin salir de la página, igual de rápido que el panel de escritorio.
+  if (modo === "celular") return (
+    <div className="qa-w" ref={ref}>
+      <button type="button" className={`qa-bell${abierto ? " on" : ""}`} onClick={() => setAbierto(true)} aria-label={etiqueta} aria-expanded={abierto}><Bell />{badge}</button>
+      {/* Portal al body: la barra de arriba tiene backdrop-filter y encerraría al panel fijo dentro de sus 53px. */}
+      {abierto && createPortal(
+        <div className="qa-sheet" role="dialog" aria-modal="true" aria-label="Notificaciones">
+          <div className="qa-sh-h">
+            <button type="button" className="qa-sh-x" onClick={() => setAbierto(false)} aria-label="Cerrar"><X /></button>
+            <b>Notificaciones</b>
+            <a href={`${base}/notificaciones`} className="qa-sh-cfg" aria-label="Configurar"><Settings /></a>
+          </div>
+          <div className="qa-sh-l"><BotonLeidas ids={ids} /></div>
+          <div className="qa-sc"><ListaAvisos items={items} err={err} nombres={ids.length > 1 ? nombres : undefined} /></div>
+        </div>, document.body)}
+    </div>
+  );
   return (
     <div className="qa-w" ref={ref}>
       <button type="button" className={`qa-bell${abierto ? " on" : ""}`} onClick={() => setAbierto((o) => !o)} aria-label={etiqueta} aria-expanded={abierto} title="Notificaciones"><Bell />{badge}</button>
@@ -187,6 +209,14 @@ export const AVISOS_CSS = `
 .qa-mt{display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:6px 8px;border-radius:9px;font:600 12.5px inherit;color:#B45309;cursor:pointer;white-space:nowrap}.qa-mt:hover{background:#FFF7E0}.qa-mt:disabled{opacity:.6;cursor:wait}.qa-mt svg{width:15px;height:15px}
 .qa-ph a{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#78716C}.qa-ph a:hover{background:#F3F1EC;color:#57534E}.qa-ph svg{width:16px;height:16px}
 .qa-sc{overflow-y:auto;flex:1}
+.qa-sheet{position:fixed;inset:0;z-index:120;background:#fff;font-family:Inter,var(--font-body),system-ui,sans-serif;font-size:14px;color:#292524;display:flex;flex-direction:column;animation:qaUp .18s ease-out;padding-bottom:env(safe-area-inset-bottom)}
+@keyframes qaUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.qa-sh-h{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 10px 8px;border-bottom:1px solid #F0ECE6}
+.qa-sh-h b{text-align:center;font-size:16px;color:#292524}
+.qa-sh-x,.qa-sh-cfg{width:40px;height:40px;border:0;background:none;border-radius:11px;display:grid;place-items:center;color:#57534E;cursor:pointer}
+.qa-sh-x:active,.qa-sh-cfg:active{background:#F3F1EC}.qa-sh-x svg{width:21px;height:21px}.qa-sh-cfg svg{width:18px;height:18px}
+.qa-sh-l{display:flex;justify-content:flex-end;padding:6px 10px;border-bottom:1px solid #F5F2EC}
+.qa-sheet .qa-sc{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}.qa-sheet .qa-i{padding:14px 16px}
 .qa-all{display:flex;align-items:center;justify-content:center;gap:6px;padding:13px;border-top:1px solid #F0ECE6;font-size:13.5px;font-weight:700;color:#57534E;text-decoration:none}.qa-all:hover{background:#FAF8F5}.qa-all svg{width:15px;height:15px}
 .qa-l{list-style:none;margin:0;padding:0}
 .qa-i{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;padding:14px 18px;border-top:1px solid #F3F0EA}.qa-i:first-child{border-top:0}
