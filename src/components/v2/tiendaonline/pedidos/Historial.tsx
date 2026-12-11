@@ -177,7 +177,7 @@ function HistRow({ o, onOpen, onPrint }: { o: Order; onOpen: () => void; onPrint
   const deliv = o.orderType === "DELIVERY";
   const color = STATUS_COLOR[o.status];
   return (
-    <div className={`pd-hr${anul ? " anul" : ""}${intento ? " intento" : ""}`} role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(); }}>
+    <div className={`pd-hr${anul ? " anul" : ""}${intento ? " intento" : ""}`} role="button" tabIndex={0} style={{ ["--hr-c" as string]: color } as React.CSSProperties} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(); }}>
       <i className="bar" style={{ background: color }} />
       <b className="n">{num(o)}</b>
       <div className="who">

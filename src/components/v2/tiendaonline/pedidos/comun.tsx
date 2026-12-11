@@ -271,14 +271,16 @@ const CSS = `
 .pd-hr.intento{opacity:.7}
 @media(max-width:760px){
  .pd-grid{grid-template-columns:1fr}
- .pd-hr{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"n who who st" "tags tags t ic";gap:8px 10px;padding:12px}
+ .pd-hrows{background:none;border:0;border-radius:0;overflow:visible;display:flex;flex-direction:column;gap:12px}
+ .pd-hr{display:grid;grid-template-columns:auto minmax(0,1fr) 54px auto 36px;grid-template-areas:"n who who t t" "tags tags st st ic";gap:10px;padding:14px;background:#fff;border:1px solid var(--line)!important;border-left:4px solid var(--hr-c,var(--line))!important;border-radius:14px;box-shadow:0 1px 3px rgba(23,22,15,.06)}
  .pd-hr .bar{display:none}
  .pd-hr .n{grid-area:n;width:auto;align-self:start;padding-top:1px}
  .pd-hr .who{grid-area:who}
- .pd-hr .st{grid-area:st;min-width:0;align-self:start;padding:5px 9px;font-size:12px}
- .pd-hr .tags{grid-area:tags;min-width:0;overflow:hidden}
- .pd-hr .t{grid-area:t;width:auto;align-self:center}
- .pd-hr .pd-icb,.pd-hr .pd-icb-sp{grid-area:ic;width:36px;height:36px}
+ .pd-hr .t{grid-area:t;width:auto;align-self:start;justify-self:end;font-size:16px;white-space:nowrap;min-width:36px}
+ .pd-hr .tags{grid-area:tags;min-width:0;overflow:hidden;align-self:center}
+ .pd-hr .st{grid-area:st;justify-self:end;width:100px;min-width:0;box-sizing:border-box;text-align:center;align-self:center;padding:0 6px;height:36px;line-height:36px;font-size:12.5px;border-radius:10px}
+ .pd-hr .pd-icb,.pd-hr .pd-icb-sp{grid-area:ic;width:36px;height:36px;justify-self:end}
+ .pd-hr.anul{background:#FEF7F7}
 }
 
 /* ── Historial ── */
