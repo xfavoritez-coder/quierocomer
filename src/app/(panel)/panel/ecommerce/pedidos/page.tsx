@@ -25,12 +25,12 @@ import {
 import Detalle from "@/components/v2/tiendaonline/pedidos/Detalle";
 import Historial from "@/components/v2/tiendaonline/pedidos/Historial";
 
-// Columnas del tablero (estados reales de OnlineOrder).
-const COLS: { id: string; label: string; corto?: string; statuses: OrderStatus[]; color: string }[] = [
-  { id: "nuevos", label: "Nuevos", statuses: ["PENDING"], color: STATUS_COLOR.PENDING },
-  { id: "aceptados", label: "Aceptados", statuses: ["ACCEPTED"], color: STATUS_COLOR.ACCEPTED },
-  { id: "preparando", label: "Preparando", statuses: ["PREPARING"], color: STATUS_COLOR.PREPARING },
-  { id: "listos", label: "Listos y en reparto", corto: "Listos y reparto", statuses: ["READY", "IN_DELIVERY"], color: STATUS_COLOR.READY },
+// Grupos de «En curso», uno debajo del otro como en el POS (estados reales de OnlineOrder).
+// Un grupo sin pedidos no se muestra: nunca quedan cajas vacías.
+const COLS: { id: string; label: string; corto: string; statuses: OrderStatus[]; color: string }[] = [
+  { id: "nuevos", label: "Nuevos · por aceptar", corto: "Nuevos", statuses: ["PENDING"], color: STATUS_COLOR.PENDING },
+  { id: "cocina", label: "En cocina", corto: "En cocina", statuses: ["ACCEPTED", "PREPARING"], color: STATUS_COLOR.PREPARING },
+  { id: "listos", label: "Listos y en reparto", corto: "Listos y en reparto", statuses: ["READY", "IN_DELIVERY"], color: STATUS_COLOR.READY },
 ];
 
 export default function EcommercePedidosPage() {
@@ -145,7 +145,7 @@ export default function EcommercePedidosPage() {
     // Sonido unificado con Config → Sonidos del POS (default ON aquí): un OFF explícito lo silencia.
     if (isOrderSoundEnabled(true)) beep();
     setNewIds((s) => new Set([...s, o.id]));
-    if (jump) ir({ ver: null, col: "nuevos" }, false);
+    if (jump) ir({ ver: null, col: null, entrega: null }, false); // a «Todos»: los nuevos van arriba
     if (printModeRef.current === "auto") setPrintOrder(o); // impresión automática de comanda
   }, [ir]);
 
@@ -277,7 +277,9 @@ export default function EcommercePedidosPage() {
   const manualCount = (view === "activos" ? activos : orders).filter(isManual).length;
   const q = query.trim().toLowerCase();
   const qDigits = q.replace(/\D/g, "");
-  const board = activos.filter((o) => {
+  const entrega = sp.get("entrega") === "delivery" || sp.get("entrega") === "retiro" ? sp.get("entrega") : null;
+  const esDeliv = (o: Order) => o.orderType === "DELIVERY";
+  const boardTodo = activos.filter((o) => {
     if (hideManual && isManual(o)) return false;
     if (q) {
       const hay = [o.customerName, o.customerEmail, o.deliveryAddress, o.orderNumber != null ? `#${o.orderNumber}` : ""].filter(Boolean).join(" ").toLowerCase();
@@ -286,10 +288,12 @@ export default function EcommercePedidosPage() {
     }
     return true;
   });
-  // En cada columna, el más antiguo primero (como en cocina).
+  const board = entrega ? boardTodo.filter((o) => (entrega === "delivery") === esDeliv(o)) : boardTodo;
+  // En cada grupo, el más antiguo primero (como en cocina).
   const colOrders = (statuses: OrderStatus[]) => board.filter((o) => statuses.includes(o.status)).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   const pendingCount = activos.filter((o) => o.status === "PENDING" && !(hideManual && isManual(o))).length;
-  const colSel = COLS.find((c) => c.id === sp.get("col"))?.id ?? (pendingCount > 0 ? "nuevos" : COLS.find((c) => colOrders(c.statuses).length > 0)?.id ?? "nuevos");
+  const colSel = COLS.find((c) => c.id === sp.get("col"))?.id ?? null; // null = todos los grupos
+  const gruposVisibles = COLS.filter((c) => (!colSel || c.id === colSel) && colOrders(c.statuses).length > 0);
   const detail = detailId ? orders.find((o) => o.id === detailId) ?? null : null;
   const openDetail = (id: string, anular = false) => ir({ pedido: id, anular: anular ? "1" : null });
   const closeDetail = useCallback(() => ir({ pedido: null, anular: null }), [ir]);
@@ -322,8 +326,8 @@ export default function EcommercePedidosPage() {
       />
 
       <div className="pd-tabs" role="tablist">
-        <button role="tab" aria-selected={view === "activos"} className={view === "activos" ? "on" : ""} onClick={() => ir({ ver: null, desde: null, hasta: null, estado: null, tipo: null, pago: null, q: null })}>En curso <b className={activos.length ? "" : "mute"}>{board.length}</b></button>
-        <button role="tab" aria-selected={view === "historial"} className={view === "historial" ? "on" : ""} onClick={() => ir({ ver: "historial", col: null })}>Historial</button>
+        <button role="tab" aria-selected={view === "activos"} className={view === "activos" ? "on" : ""} onClick={() => ir({ ver: null, desde: null, hasta: null, estado: null, tipo: null, pago: null, q: null, col: null, entrega: null })}>En curso <b className={activos.length ? "" : "mute"}>{board.length}</b></button>
+        <button role="tab" aria-selected={view === "historial"} className={view === "historial" ? "on" : ""} onClick={() => ir({ ver: "historial", col: null, entrega: null })}>Historial</button>
       </div>
 
       {view === "activos" && (
@@ -350,30 +354,40 @@ export default function EcommercePedidosPage() {
         <Girando texto="Cargando pedidos…" />
       ) : (
         <>
-          {/* Celular: las columnas son pestañas. */}
-          <div className="pd-colsel" role="tablist">
+          {/* Filtros en una línea (como el POS): estado y tipo de entrega. */}
+          <div className="pd-filt" role="toolbar" aria-label="Filtrar pedidos en curso">
+            <button className={`pd-chip${!colSel ? " on" : ""}`} onClick={() => ir({ col: null }, false)}>Todos <span>{board.length}</span></button>
             {COLS.map((c) => (
-              <button key={c.id} role="tab" aria-selected={colSel === c.id} className={colSel === c.id ? "on" : ""} onClick={() => ir({ col: c.id }, false)}>
-                <i style={{ background: c.color }} /><em>{c.corto ?? c.label}</em><span>{colOrders(c.statuses).length}</span>
+              <button key={c.id} className={`pd-chip${colSel === c.id ? " on" : ""}`} onClick={() => ir({ col: colSel === c.id ? null : c.id }, false)}>
+                {c.corto} <span>{colOrders(c.statuses).length}</span>
               </button>
             ))}
+            <i className="sep" />
+            <button className={`pd-chip${entrega === "delivery" ? " on" : ""}`} onClick={() => ir({ entrega: entrega === "delivery" ? null : "delivery" }, false)}><MapPin />Delivery <span>{boardTodo.filter(esDeliv).length}</span></button>
+            <button className={`pd-chip${entrega === "retiro" ? " on" : ""}`} onClick={() => ir({ entrega: entrega === "retiro" ? null : "retiro" }, false)}><Store />Retiro <span>{boardTodo.filter((o) => !esDeliv(o)).length}</span></button>
           </div>
-          <div className="pd-board">
-            {COLS.map((c) => {
-              const list = colOrders(c.statuses);
-              return (
-                <section key={c.id} className={`pd-col${colSel === c.id ? " on" : ""}`} aria-label={c.label}>
-                  <div className="pd-col-h"><i style={{ background: c.color }} /><b>{c.label}</b><span>{list.length}</span></div>
-                  {list.length === 0 ? (
-                    <div className="pd-col-empty">{q ? "Nada coincide con la búsqueda." : c.id === "nuevos" ? "Sin pedidos nuevos. Te avisamos con un sonido cuando llegue uno." : "Sin pedidos."}</div>
-                  ) : list.map((o) => (
-                    <Card key={o.id} o={o} now={now} isNew={newIds.has(o.id)} busy={busyId === o.id}
-                      onOpen={() => openDetail(o.id)} onAdvance={() => advance(o)} onPrint={() => printComanda(o)} onReject={() => openDetail(o.id, true)} />
-                  ))}
-                </section>
-              );
-            })}
-          </div>
+          {gruposVisibles.length === 0 ? (
+            <div className="pd-vacio">
+              {q || colSel || entrega ? "Ningún pedido en curso coincide con el filtro." : "Sin pedidos en curso. Te avisamos con un sonido cuando llegue uno."}
+            </div>
+          ) : (
+            <div className="pd-grupos">
+              {gruposVisibles.map((c) => {
+                const list = colOrders(c.statuses);
+                return (
+                  <section key={c.id} aria-label={c.label}>
+                    <div className="pd-gh"><i style={{ background: c.color }} /><b>{c.label}</b><span>{list.length}</span></div>
+                    <div className="pd-grid">
+                      {list.map((o) => (
+                        <Card key={o.id} o={o} now={now} isNew={newIds.has(o.id)} busy={busyId === o.id}
+                          onOpen={() => openDetail(o.id)} onAdvance={() => advance(o)} onPrint={() => printComanda(o)} onReject={() => openDetail(o.id, true)} />
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          )}
         </>
       )}
 
@@ -415,7 +429,7 @@ function Card({ o, now, isNew, busy, onOpen, onAdvance, onPrint, onReject }: { o
   const color = STATUS_COLOR[o.status];
   const stop = (e: React.MouseEvent) => e.stopPropagation();
   return (
-    <article className={`pd-card${isNew ? " new" : ""}`} onClick={onOpen} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(); }} aria-label={`Pedido ${num(o)} de ${o.customerName || "cliente"}`}>
+    <article className={`pd-card${isNew ? " new" : ""}`} style={{ borderTop: `3px solid ${color}` }} onClick={onOpen} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(); }} aria-label={`Pedido ${num(o)} de ${o.customerName || "cliente"}`}>
       {sched && <div className="pd-sched-band"><CalendarClock /> Programado · {cuandoProgramado(o.scheduledFor!)}</div>}
       <div className="pd-card-b">
         <div className="pd-card-top">
@@ -425,7 +439,7 @@ function Card({ o, now, isNew, busy, onOpen, onAdvance, onPrint, onReject }: { o
         <div className="pd-card-c">{o.customerName || "Cliente"}</div>
         <div className="pd-badges">
           {isNew && <span className="pd-tag new">NUEVO</span>}
-          {(o.status === "READY" || o.status === "IN_DELIVERY") && <span className="pd-tag" style={{ background: `${color}18`, color }}>{STATUS_LABEL[o.status]}</span>}
+          {o.status !== "PENDING" && <span className="pd-tag" style={{ background: `${color}18`, color }}>{STATUS_LABEL[o.status]}</span>}
           <span className={`pd-tag${deliv ? " deliv" : ""}`}>{deliv ? <MapPin /> : <Store />}{deliv ? "Delivery" : "Retiro"}</span>
           {o.fromApp && <span className="pd-tag app">APP</span>}
           {o.scheduledFor && o.scheduledReleasedAt && <span className="pd-tag sched">Programado · {cuandoProgramado(o.scheduledFor)}</span>}

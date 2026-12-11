@@ -135,6 +135,7 @@ export function Estilos() { return <style>{CSS}</style>; }
 const CSS = `
 .pd{--green:#16A34A;--red:#DC2626;--purple:#7C3AED;max-width:1400px}
 .pd .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.q.pd,.pd .q,.q .pd{--mono:inherit;font-variant-numeric:tabular-nums}
 .pd-back{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink3);text-decoration:none;margin-bottom:12px}
 .pd-back:hover{color:var(--ink2)}
 .pd-back svg{width:15px;height:15px}
@@ -230,6 +231,55 @@ const CSS = `
 .pd-rej:hover{background:#FEF2F2!important}
 .pd-rej2{width:100%;padding:9px;font-size:13px;font-weight:600;color:#B91C1C!important;border-top:1px solid var(--line)!important;background:#fff!important}
 .pd-rej2:hover{background:#FEF2F2!important}
+
+/* ── En curso: grupos por estado (como el POS) ── */
+.pd-filt{display:flex;align-items:center;gap:6px;overflow-x:auto;margin:0 0 16px;padding:1px 1px 3px;scrollbar-width:none}
+.pd-filt::-webkit-scrollbar{display:none}
+.pd-filt .pd-chip{flex:none}
+.pd-filt .pd-chip span{font-weight:700;opacity:.65}
+.pd-filt .pd-chip svg{width:13px;height:13px}
+.pd-filt .sep{width:1px;height:22px;background:var(--pline);margin:0 3px;flex:none}
+.pd-grupos{display:flex;flex-direction:column;gap:24px}
+.pd-gh{display:flex;align-items:center;gap:8px;margin:0 2px 10px}
+.pd-gh i{width:10px;height:10px;border-radius:3px;flex:none}
+.pd-gh b{font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.pd-gh span{font-size:12px;font-weight:700;color:var(--ink3);background:#fff;border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+.pd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;align-items:stretch}
+.pd-grid .pd-card-b{flex:1}
+.pd-grid .pd-card-tot{margin-top:auto}
+.pd-vacio{background:#fff;border:1px dashed var(--pline);border-radius:14px;padding:34px 16px;text-align:center;color:var(--ink3);font-size:14px;line-height:1.5}
+
+/* ── Historial: filas compactas ── */
+.pd-hrows{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.pd-hr{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid #F3F2EF;cursor:pointer;min-width:0}
+.pd-hr:first-child{border-top:0}
+.pd-hr:hover{background:#FCFBF9}
+.pd-hr .bar{width:4px;height:36px;border-radius:4px;flex:none}
+.pd-hr .n{font-weight:800;font-size:15px;color:var(--ink2);width:52px;flex:none}
+.pd-hr .who{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.pd-hr .who .c{display:flex;align-items:center;gap:6px;min-width:0}
+.pd-hr .who .c b{font-weight:700;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pd-hr .who small{font-size:12.5px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pd-hr .who small.mot{color:#B91C1C;white-space:normal}
+.pd-hr .tags{display:flex;align-items:center;gap:5px;flex:none}
+.pd-hr .t{font-weight:800;font-size:15.5px;width:84px;text-align:right;flex:none}
+.pd-hr .pd-icb{width:38px;height:38px}
+.pd-hr .pd-icb-sp{width:38px;flex:none}
+.pd-hr .st{flex:none;min-width:104px;text-align:center;font-weight:700;font-size:13px;padding:8px 10px;border-radius:10px;white-space:nowrap}
+.pd-hr.anul{background:#FEF7F7}
+.pd-hr.anul .who .c b,.pd-hr.anul .t{color:#991B1B;text-decoration:line-through}
+.pd-hr.intento{opacity:.7}
+@media(max-width:760px){
+ .pd-grid{grid-template-columns:1fr}
+ .pd-hr{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"n who who st" "tags tags t ic";gap:8px 10px;padding:12px}
+ .pd-hr .bar{display:none}
+ .pd-hr .n{grid-area:n;width:auto;align-self:start;padding-top:1px}
+ .pd-hr .who{grid-area:who}
+ .pd-hr .st{grid-area:st;min-width:0;align-self:start;padding:5px 9px;font-size:12px}
+ .pd-hr .tags{grid-area:tags;min-width:0;overflow:hidden}
+ .pd-hr .t{grid-area:t;width:auto;align-self:center}
+ .pd-hr .pd-icb,.pd-hr .pd-icb-sp{grid-area:ic;width:36px;height:36px}
+}
 
 /* ── Historial ── */
 .pd-fil{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:12px}

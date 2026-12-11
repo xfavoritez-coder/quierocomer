@@ -4,7 +4,7 @@
 // anulados bien distintos. Usa los mismos pedidos que ya carga la página (sin APIs nuevas).
 // Filtros en la URL: desde, hasta, estado, tipo, pago, q.
 import { useEffect, useRef, useState } from "react";
-import { Calendar, ChevronDown, MapPin, Search, Store, X, Ban, Printer } from "lucide-react";
+import { Calendar, ChevronDown, MapPin, Search, Store, X, Printer } from "lucide-react";
 import { Empty, fmt } from "@/components/v2/ui";
 import { type Order, STATUS_LABEL, STATUS_COLOR, PAY_LABEL, isAttempt, isManual, payInfo, num, hora, ymdChile } from "./comun";
 
@@ -156,8 +156,8 @@ export default function Historial({ orders, loading, hideManual, sp, ir, onOpen,
         return (
           <section key={dia} className="pd-day">
             <div className="pd-day-h"><b>{dayTitle(dia, today)}</b><span>{lista.length} · {fmt(tDia)}</span></div>
-            <div className="pd-hlist">
-              {lista.map((o) => <HistCard key={o.id} o={o} onOpen={() => onOpen(o.id)} onPrint={() => onPrint(o)} />)}
+            <div className="pd-hrows">
+              {lista.map((o) => <HistRow key={o.id} o={o} onOpen={() => onOpen(o.id)} onPrint={() => onPrint(o)} />)}
             </div>
           </section>
         );
@@ -167,31 +167,33 @@ export default function Historial({ orders, loading, hideManual, sp, ir, onOpen,
   );
 }
 
-function HistCard({ o, onOpen, onPrint }: { o: Order; onOpen: () => void; onPrint: () => void }) {
+/** Fila compacta del historial: en computador todo en una línea; en celular se acomoda en dos. */
+function HistRow({ o, onOpen, onPrint }: { o: Order; onOpen: () => void; onPrint: () => void }) {
   const anul = o.status === "CANCELLED";
   const intento = !anul && isAttempt(o);
   const pay = payInfo(o);
-  const qty = (Array.isArray(o.items) ? o.items : []).reduce((s, it) => s + (it.quantity || 0), 0);
+  const items = Array.isArray(o.items) ? o.items : [];
+  const resumen = items.map((it) => `${it.quantity}× ${it.dishName || it.name || ""}`).join(" · ");
   const deliv = o.orderType === "DELIVERY";
+  const color = STATUS_COLOR[o.status];
   return (
-    <div className={`pd-hc${anul ? " anul" : ""}${intento ? " intento" : ""}`} role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter") onOpen(); }} style={{ cursor: "pointer" }}>
-      <div className="pd-hc-b">
-        {anul && <span className="pd-anul"><Ban /> ANULADO</span>}
-        <div className="pd-hc-t"><span className="n">{num(o)}</span><span className="c">{o.customerName || "Cliente"}</span><span className="t">{fmt(o.total)}</span></div>
-        <div className="pd-hc-s">{hora(o.createdAt)} · {qty} ítem{qty !== 1 ? "s" : ""}{deliv && o.deliveryAddress ? ` · ${o.deliveryAddress}` : ""}</div>
-        <div className="pd-badges">
-          <span className={`pd-tag${deliv ? " deliv" : ""}`}>{deliv ? <MapPin /> : <Store />}{deliv ? "Delivery" : "Retiro"}</span>
-          {o.fromApp ? <span className="pd-tag app">APP</span> : <span className="pd-tag">WEB</span>}
-          {!anul && <span className={`pd-tag ${pay.tone}`}>{PAY_LABEL[o.paymentMethod] || o.paymentMethod} · {pay.label}</span>}
-          {intento && <span className="pd-tag dn">Intento de pago</span>}
-          {o.scheduledFor && <span className="pd-tag sched">Programado</span>}
-        </div>
-        {anul && o.cancellationReason && <div style={{ fontSize: 12.5, color: "#B91C1C" }}>Motivo: {o.cancellationReason}</div>}
+    <div className={`pd-hr${anul ? " anul" : ""}${intento ? " intento" : ""}`} role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(); }}>
+      <i className="bar" style={{ background: color }} />
+      <b className="n">{num(o)}</b>
+      <div className="who">
+        <div className="c"><b>{o.customerName || "Cliente"}</b>{intento && <span className="pd-tag dn">Intento de pago</span>}</div>
+        <small>{hora(o.createdAt)}{resumen ? ` · ${resumen}` : ""}</small>
+        {anul && o.cancellationReason && <small className="mot">Motivo: {o.cancellationReason}</small>}
       </div>
-      <div className="pd-hc-f">
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><i style={{ width: 7, height: 7, borderRadius: "50%", background: STATUS_COLOR[o.status] }} />{STATUS_LABEL[o.status]}</span>
-        {!anul && <button className="q-btn q-ghost" style={{ padding: "5px 10px", fontSize: 12.5 }} onClick={(e) => { e.stopPropagation(); onPrint(); }} title="Reimprimir comanda"><Printer /> Comanda</button>}
+      <div className="tags">
+        <span className={`pd-tag${deliv ? " deliv" : ""}`}>{deliv ? <MapPin /> : <Store />}{deliv ? "Delivery" : "Retiro"}</span>
+        {o.fromApp && <span className="pd-tag app">APP</span>}
+        {o.scheduledFor && <span className="pd-tag sched">Programado</span>}
+        {!anul && <span className={`pd-tag ${pay.tone}`} title={PAY_LABEL[o.paymentMethod] || o.paymentMethod}>{pay.label}</span>}
       </div>
+      <b className="t">{fmt(o.total)}</b>
+      {anul ? <span className="pd-icb-sp" /> : <button className="pd-icb" onClick={(e) => { e.stopPropagation(); onPrint(); }} title="Reimprimir comanda" aria-label="Reimprimir comanda"><Printer /></button>}
+      <span className="st" style={{ background: `${color}14`, color }}>{STATUS_LABEL[o.status]}</span>
     </div>
   );
 }
