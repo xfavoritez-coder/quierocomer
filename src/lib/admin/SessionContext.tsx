@@ -5,7 +5,7 @@ import { createContext, useContext } from "react";
 export interface SessionData {
   role: "SUPERADMIN" | "OWNER" | string;
   name: string;
-  restaurants: { id: string; name: string; slug: string; qrToken?: string | null; ecommerceEnabled?: boolean; bodegaEnabled?: boolean; centroPedidosEnabled?: boolean; posEnabled?: boolean; appEnabled?: boolean; orderingNavHidden?: boolean; viewerSections?: string[] | null; menuSections?: string[] | null }[];
+  restaurants: { id: string; name: string; slug: string; qrToken?: string | null; ecommerceEnabled?: boolean; bodegaEnabled?: boolean; centroPedidosEnabled?: boolean; posEnabled?: boolean; appEnabled?: boolean; orderingNavHidden?: boolean; viewerSections?: string[] | null; menuSections?: string[] | null; campanasOn?: boolean }[];
   selectedRestaurantId: string | null;
   isSuper: boolean;
   loading: boolean;

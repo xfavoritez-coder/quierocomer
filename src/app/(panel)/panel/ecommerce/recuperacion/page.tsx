@@ -1,8 +1,11 @@
 "use client";
-// Tienda online › Recuperación (dic 2026: se movió desde Clientes › Recuperación; mismo módulo,
-// mismas notificaciones). En el diseño actual (v1) la recuperación vive en Punto de venta › Reportes.
-import { pickUi } from "@/components/v2/pick";
-import Inicio from "../../page";
-import RecuperacionV2 from "@/components/v2/clientes/Recuperacion";
+// Tienda online › Recuperación se movió a Campañas y recuperación › Recuperación (dic 2026). Esta dirección queda
+// para los links viejos (correos, avisos): lleva a la nueva conservando los filtros (?ver=…).
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-export default pickUi(Inicio, RecuperacionV2);
+export default function RecuperacionMovida() {
+  const router = useRouter();
+  useEffect(() => { router.replace(`/panel/campanas/recuperacion${window.location.search}`); }, [router]);
+  return null;
+}

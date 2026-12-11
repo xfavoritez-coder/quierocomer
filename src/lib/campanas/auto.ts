@@ -6,6 +6,7 @@ import { cargarBase } from "@/app/api/panel/clientes-v2/datos";
 import { asegurarTablas, nuevoId, type CampanaRow } from "./db";
 import { filtrar, hoyChile, mesDia, type ClienteSeg } from "./segmento";
 import { destinatarios, insertarEnvios, procesar } from "./envio";
+import { localesConCampanas } from "./acceso";
 
 const DIA = 864e5;
 
@@ -89,8 +90,12 @@ export async function correrAutomaticas(hasta: number): Promise<{ inscritos: num
   const [y, m, d] = hoyChile();
   const hoy = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   const autos = await prisma.$queryRaw<CampanaRow[]>`SELECT * FROM "Campana" WHERE "tipo" = 'auto' AND "activa" = true ORDER BY "updatedAt" ASC`;
+  // Solo los locales que tienen el módulo «Campañas y recuperación» (si lo dejaron de pagar, no se envía nada).
+  const conModulo = await localesConCampanas([...new Set(autos.map((a) => a.restaurantId))]);
   for (const c of autos) {
     if (Date.now() > hasta) break;
+    // «Te extrañamos» se fusionó con Recuperación (dic 2026): ya no se envía aparte.
+    if (c.autoKey === "extranamos" || !conModulo.has(c.restaurantId)) continue;
     try {
       if (await esLocalDemo(c.restaurantId)) continue; // la demo no envía nada real
       const cfg = (c.config || {}) as AutoCfg;

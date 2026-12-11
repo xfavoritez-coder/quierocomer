@@ -7,6 +7,7 @@ import { filtrar, limpiarFiltros, platosTop, PRESETS } from "@/lib/campanas/segm
 import { atribuir, bajasDe, lanzar, leerCampana, okEmail, procesar, tiendaDe } from "@/lib/campanas/envio";
 import { AUTOS, type AutoCfg } from "@/lib/campanas/auto";
 import { correoSesion, limpiarCupon, puede, texto } from "./comun";
+import { tieneCampanas } from "@/lib/campanas/acceso";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,11 +19,13 @@ type Stat = { campanaId: string; enviados: number; abiertos: number; pidieron: n
 export async function GET(req: NextRequest) {
   const rid = req.nextUrl.searchParams.get("restaurantId");
   if (!rid || !(await puede(req, rid))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  // lite=1 (pantalla Automáticas): sin la base de clientes ni los segmentos, que es lo que más demora.
+  const lite = req.nextUrl.searchParams.get("lite") === "1";
   try {
     await asegurarTablas();
     await atribuir(rid).catch((e) => console.error("[campanas] atribuir", e));
-    const [base, tienda, demo, filas, stats, s30, email, bajas] = await Promise.all([
-      cargarBase(rid),
+    const [base, tienda, demo, filas, stats, s30, email, bajas, rest] = await Promise.all([
+      lite ? Promise.resolve({ grupos: [] } as unknown as Awaited<ReturnType<typeof cargarBase>>) : cargarBase(rid),
       tiendaDe(rid),
       esLocalDemo(rid),
       prisma.$queryRaw<CampanaRow[]>`SELECT * FROM "Campana" WHERE "restaurantId" = ${rid} ORDER BY "createdAt" DESC LIMIT 200`,
@@ -37,8 +40,10 @@ export async function GET(req: NextRequest) {
         FROM "CampanaEnvio" e LEFT JOIN "EmailLog" l ON l."id" = e."emailLogId"
         WHERE e."restaurantId" = ${rid} AND e."sentAt" >= (now() AT TIME ZONE 'UTC') - interval '30 days' GROUP BY e."campanaId"`,
       correoSesion(req),
-      bajasDe(rid),
+      lite ? Promise.resolve(new Set<string>()) : bajasDe(rid),
+      prisma.restaurant.findUnique({ where: { id: rid }, select: { ecommerceStoreConfig: true } }),
     ]);
+    const recCfg = (rest?.ecommerceStoreConfig as { recovery?: { enabled?: boolean; recoveryIncentive?: { couponPercent?: number } } } | null)?.recovery;
     const todos = filtrar(base.grupos, {});
     const conCorreo = (xs: typeof todos) => xs.filter((c) => c.email && okEmail(c.email.toLowerCase(), demo) && !bajas.has(c.email.toLowerCase())).length;
     const st = new Map(stats.map((s) => [s.campanaId, s]));
@@ -59,6 +64,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       demo, email,
+      recuperacion: { activa: !!recCfg?.enabled, pct: recCfg?.recoveryIncentive?.couponPercent ?? null },
       tienda: { nombre: tienda.nombre, cupones: tienda.cupones, url: tienda.url, accent: tienda.accent, logoUrl: tienda.logoUrl },
       totalClientes: todos.length, conCorreo: conCorreo(todos),
       resumen: suma(s30),
@@ -85,6 +91,7 @@ export async function POST(req: NextRequest) {
   if (!rid || !(await puede(req, rid))) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   await asegurarTablas();
   const accion = b!.accion === "enviar" || b!.accion === "programar" ? b!.accion : "borrador";
+  if (accion !== "borrador" && !(await tieneCampanas(rid))) return NextResponse.json({ error: "Activa Campañas y recuperación para enviar campañas" }, { status: 402 });
   const nombre = texto(b!.nombre, 120).trim() || "Campaña sin nombre";
   const asunto = texto(b!.asunto, 200).trim();
   const cuerpo = texto(b!.cuerpo, 5000).trim();

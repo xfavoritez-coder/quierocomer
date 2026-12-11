@@ -144,7 +144,7 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
     // a activarlo antes de que se apague (con el descuento del primer mes).
     safe((async () => {
       const ps = (await pruebasDe([restaurantId]))[restaurantId] || {};
-      const NOM: Record<string, string> = { "tienda-online": "la tienda online", "punto-de-venta": "el punto de venta", inventario: "Inventario", finanzas: "Finanzas", "pedidos-whatsapp": "Pedidos Wsp", "recuperacion-de-clientes": "Recuperación de clientes", repartidores: "Repartidores" };
+      const NOM: Record<string, string> = { "tienda-online": "la tienda online", "punto-de-venta": "el punto de venta", inventario: "Inventario", finanzas: "Finanzas", "pedidos-whatsapp": "Pedidos Wsp", "recuperacion-de-clientes": "Campañas y recuperación", repartidores: "Repartidores" };
       for (const [m, pr] of Object.entries(ps)) {
         if (!pr || pr.estado !== "activa") continue;
         const ini = new Date(pr.inicio), fin = new Date(pr.fin);
@@ -195,7 +195,7 @@ export async function avisosDe(restaurantId: string): Promise<Aviso[]> {
         add({ id: `rec-${x.id}`, nivel: "info", icono: "💚", at: x.convertedAt,
           titulo: `Recuperaste a ${x.customerName?.split(" ").slice(0, 2).join(" ") || "un cliente"}`,
           cuerpo: `${importado ? "Era de tu lista importada y compró" : `Volvió${dias ? ` después de ${dias} días sin pedir` : ""}`}${x.couponCode ? ` con el cupón ${x.couponCode}` : ""}${pago ? ` y pagó ${fmt(pago)}` : ""}. Este mes llevas ${uno(delMes.length, "cliente recuperado", "clientes recuperados")}${totalMes ? ` · ${fmt(totalMes)}` : ""}.`,
-          href: "/panel/ecommerce/recuperacion", cta: "Ver clientes" });
+          href: "/panel/campanas/recuperacion", cta: "Ver clientes" });
       }
     }),
 

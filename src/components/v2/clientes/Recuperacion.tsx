@@ -13,9 +13,7 @@ import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, ChevronRight, CircleHelp, Plus, Search } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Panel, Toast, V2Styles, fmt, slugify, Girando } from "@/components/v2/ui";
-import { Vitrina, VITRINA_CSS } from "@/components/v2/modulos/Vitrina";
-import { modBySlug, enSuscripcion, diasPrueba, type Local } from "@/components/v2/modulos/catalogo";
-import { useModulos, puedeActivar } from "@/components/v2/modulos/useModulos";
+import { diasPrueba, type Local } from "@/components/v2/modulos/catalogo";
 import { Avi, CrmStyles, Franja, Interruptor, Seg, fechaCorta, sale, useUrl } from "./crm";
 import { RecuperacionResultados, PERIODOS_REC, haceCuanto } from "./RecuperacionResultados";
 
@@ -199,7 +197,6 @@ export default function RecuperacionV2() {
   const objetivo = ids || (rid ? [rid] : []);
   const nAct = ids ? (datos?.activas || []).filter((x) => ids.includes(x)).length : on ? 1 : 0;
   const [cambiando, setCambiando] = useState(false);
-  const [usar, setUsar] = useState(false); // ya lo tiene en su plan: se muestra la pantalla aunque nunca la usó
   const prueba = diasPrueba((session?.restaurants.find((x) => x.id === rid) as Local | undefined)?.pruebas?.["recuperacion-de-clientes"]);
   const [apagar, setApagar] = useState(false);
   const cambiar = async (v: boolean) => {
@@ -223,7 +220,7 @@ export default function RecuperacionV2() {
   };
 
   // Nunca la usó y está apagada (una sucursal): la vitrina del módulo, con prueba gratis de 7 días.
-  if (datos && !ids && !datos.config.activa && datos.kpis.contactados === 0 && !usar) return <VitrinaRecup onUsar={() => setUsar(true)} />;
+  // Sin el módulo «Campañas y recuperación» la página lleva a su vitrina (ConModulo, en la ruta).
 
   return (
     <div className="q cr">
@@ -668,14 +665,3 @@ const CF_CSS = `
   .cf-pie{flex-direction:column;align-items:stretch;padding:12px 20px 16px}.cf-nota{margin:12px 20px 16px}
 }
 `;
-
-/** Vitrina de Recuperación de clientes (igual que las de los otros módulos): prueba gratis o activar. */
-function VitrinaRecup({ onUsar }: { onUsar: () => void }) {
-  const { session, local, sub, prods } = useModulos(true);
-  const m = modBySlug("recuperacion-de-clientes")!;
-  const sel = session?.restaurants.find((r) => r.id === session?.selectedRestaurantId);
-  const enPlan = !!sub && enSuscripcion(m, null, sub);
-  useEffect(() => { if (enPlan) onUsar(); }, [enPlan, onUsar]);
-  if (!sub || enPlan) return <div className="q"><V2Styles /><Girando texto="Cargando recuperación…" /></div>;
-  return <div className="q"><V2Styles /><style>{VITRINA_CSS}</style><Vitrina m={m} local={local} sub={sub} prods={prods} canAct={puedeActivar(session?.role, sel?.menuSections)} enPlan={false} /></div>;
-}

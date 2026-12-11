@@ -265,10 +265,10 @@ export const FIDELIZACION: Producto = {
 export const MARKETING: Producto = {
   slug: "marketing",
   icono: "marketing",
-  nombre: "Marketing y recuperación",
-  titulo: "Haz que vuelvan los que se fueron.",
-  bajada: "Todos tus clientes en una lista, con sus pedidos de cada canal. Y cuando uno frecuente deja de pedir, le preguntamos por qué y le enviamos un cupón para que vuelva.",
-  precio: "$12.900 al mes + IVA · 7 días gratis",
+  nombre: "Campañas y recuperación",
+  titulo: "Haz que vuelvan, y que vuelvan seguido.",
+  bajada: "Cuando un cliente frecuente deja de pedir, le preguntamos por qué y le enviamos un cupón para que vuelva. Y tú le mandas campañas a los clientes que elijas, con tu marca.",
+  precio: "$14.900 al mes + IVA · 7 días gratis",
   escena: <EscenaMarketing />,
   destacadosTitulo: "Recupera ventas que ya dabas por perdidas.",
   destacados: [
@@ -291,6 +291,12 @@ export const MARKETING: Producto = {
       media: <CorreoRegreso />,
     },
     {
+      k: "Campañas", t: "Escríbele a los clientes que elijas.",
+      d: "Los que más gastan, los que no vienen hace un mes, los que piden sushi. Eliges el grupo, escribes el correo con tu logo y un cupón, y ves cuánto vendiste gracias a esa campaña.",
+      items: ["Grupos listos o a tu medida", "Cupón único para cada cliente", "Bienvenida, cumpleaños y cliente fiel automáticos"],
+      media: <Automatizacion />,
+    },
+    {
       k: "Reseñas", t: "Escucha antes de que reclamen.",
       d: "Después de cada pedido de la tienda, una encuesta corta. Los clientes contentos pueden dejarte su reseña en Google.",
       items: ["Encuesta de satisfacción", "Invitación a reseñar en Google", "Respuestas en tu panel"],
@@ -302,8 +308,9 @@ export const MARKETING: Producto = {
     ["Lista de clientes", "De todos tus canales."],
     ["Ficha de cliente", "Pedidos, gasto y frecuencia."],
     ["Recuperación automática", "Encuesta y cupón por correo."],
+    ["Campañas", "Correos a los clientes que elijas."],
+    ["Automáticas", "Bienvenida, cumpleaños y cliente fiel."],
     ["Encuestas", "Después de cada pedido."],
-    ["Reseñas en Google", "Para los clientes contentos."],
     ["Resultados", "Cuántos volvieron y cuánto vendieron."],
   ],
   usos: [
@@ -312,11 +319,12 @@ export const MARKETING: Producto = {
     ["Cadenas", "Todos los clientes de todas las sucursales."],
     ["Dark kitchens", "Sin salón, el correo es tu vitrina."],
   ],
-  modulo: { nombre: "Recuperación de clientes", precio: 15900, incluye: ["Recuperación automática por correo", "Encuesta y cupón de regreso", "Encuestas de satisfacción", "Invitación a reseñar en Google", "Ficha de cada cliente"], nota: NOTA_SIN_PERMANENCIA },
+  modulo: { nombre: "Campañas y recuperación", precio: 14900, incluye: ["Recuperación automática por correo", "Encuesta y cupón de regreso", "Campañas por correo a los clientes que elijas", "Bienvenida, cumpleaños y cliente fiel automáticos", "Cuánto vendiste gracias a cada correo"], nota: NOTA_SIN_PERMANENCIA },
   faq: [
     ["¿Cómo sabe que un cliente dejó de venir?", "Mira cada cuánto pedía. Si un cliente con dos o más pedidos deja de pedir a su ritmo, entra a la recuperación."],
     ["¿Por dónde le llega?", "Por correo: primero una encuesta y tres días después un cupón."],
-    ["¿Tengo que hacer algo cada vez?", "No. Una vez activada, funciona sola."],
+    ["¿Tengo que hacer algo cada vez?", "No. La recuperación y las automáticas funcionan solas. Las campañas las mandas cuando quieras."],
+    ["¿Puedo molestar a mis clientes?", "No: nunca se envía a quien se dio de baja ni dos correos al mismo cliente en 48 horas."],
     ["¿Sirve si vendo solo en el local?", "Funciona con los pedidos que tienen correo del cliente, como los de la tienda online."],
   ],
   junto: ["fidelizacion", "tienda-online", "app-propia"],

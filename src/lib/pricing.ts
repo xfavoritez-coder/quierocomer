@@ -66,6 +66,8 @@ export interface PricingConfig {
 
 const KEY = "pricing_config";
 
+/** Lo que incluye Campañas y recuperación (ver renombrarCampanas). */
+const CAMPANAS_FEATURES = ["Recuperación automática de clientes", "Campañas por correo a tus clientes", "Automáticas: bienvenida, cumpleaños y cliente fiel"];
 export const DEFAULT_PRICING: PricingConfig = {
   plans: [
     // ── Planes POS ──
@@ -127,7 +129,7 @@ export const DEFAULT_PRICING: PricingConfig = {
     { id: "apps-delivery", name: "Integración Apps Delivery", price: 6900, features: ["Uber Eats, PedidosYa, Rappi"] },
     { id: "repartidores", name: "App Repartidores propios", price: 9900, features: ["App para tu flota", "Tracking en vivo"] },
     { id: "mesas", name: "Venta en mesas", price: 3900, features: ["Gestión de mesas", "Cuentas por mesa", "Comanda a cocina"] },
-    { id: "recuperacion", name: "Recuperación de Clientes", price: 9900, features: ["Emails automáticos", "Cupones de regreso", "Encuestas de abandono"] },
+    { id: "recuperacion", name: "Campañas y recuperación", price: 14900, features: CAMPANAS_FEATURES },
     { id: "boletas", name: "Emisión de boletas electrónica", price: 5990, features: ["Boletas válidas ante SII", "Facturas electrónicas", "Integrado con el POS"] },
     { id: "inventario", name: "Inventario", price: 6900, features: ["Stock de cada insumo", "Recetas con su costo", "Compras y proveedores", "Conteo físico y mermas"] },
     { id: "finanzas", name: "Finanzas", price: 4900, features: ["Flujo de caja", "Conciliación bancaria", "Gastos por categoría"] },
@@ -274,12 +276,25 @@ export async function getPricing(): Promise<PricingConfig> {
         await setPlatformSetting(KEY, JSON.stringify(normalize(cfg)));
       }
     }
+    renombrarCampanas(cfg);
     aplicarPrecios(cfg); // los precios de /admin/planes mandan también en el catálogo de Mi suscripción
     _pricingCache = { data: cfg, ts: Date.now() };
     return cfg;
   } catch {
     _pricingCache = { data: DEFAULT_PRICING, ts: Date.now() };
     return DEFAULT_PRICING;
+  }
+}
+
+/** Campañas y recuperación (dueño, dic 2026): el add-on que antes se llamaba «Recuperación de clientes» ahora trae
+ *  también Campañas y Automáticas. Si en /admin/planes sigue con el nombre antiguo, se muestra con el nuevo (y su
+ *  nueva lista de lo que incluye) en todas partes; si el superadmin lo renombra, manda lo que escribió. */
+function renombrarCampanas(cfg: PricingConfig) {
+  for (const a of cfg.addons || []) {
+    if ((a.id === "recuperacion" || a.id === "87bd789c-a022-431b-a6ff-6c663e113b0c" || /recuperaci[oó]n/i.test(a.name)) && /^\s*recuperaci[oó]n de clientes\s*$/i.test(a.name)) {
+      a.name = "Campañas y recuperación";
+      a.features = CAMPANAS_FEATURES;
+    }
   }
 }
 

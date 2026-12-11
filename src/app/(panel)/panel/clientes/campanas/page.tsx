@@ -1,7 +1,14 @@
 "use client";
-// Clientes › Campañas (dic 2026). Solo existe en el diseño nuevo; se muestra igual con cualquier diseño.
-import CampanasV2 from "@/components/v2/clientes/Campanas";
+// Clientes › Campañas se movió a Campañas y recuperación (dic 2026). Esta dirección queda para los links viejos:
+// las automáticas (?auto=…) van a Automáticas; lo demás (?nueva, ?ver) a Campañas.
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-export default function CampanasPage() {
-  return <CampanasV2 />;
+export default function CampanasMovida() {
+  const router = useRouter();
+  useEffect(() => {
+    const q = window.location.search;
+    router.replace(`/panel/campanas/${new URLSearchParams(q).get("auto") ? "automaticas" : "lista"}${q}`);
+  }, [router]);
+  return null;
 }

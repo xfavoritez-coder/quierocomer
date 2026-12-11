@@ -19,7 +19,7 @@ export const MODULOS_CAT: Modulo[] = [
   { id: "finanzas", n: "Finanzas y conciliación bancaria", p: 14900, w: "Flujo de caja y gastos" },
   { id: "apps", n: "Integración apps de delivery", p: 9900, w: "Uber Eats y PedidosYa en tu POS" },
   { id: "repartidores", n: "App repartidores propios", p: 14900, w: "Seguimiento en vivo y propinas" },
-  { id: "recuperacion", n: "Recuperación de clientes", p: 12900, w: "Cupones a quienes dejaron de pedir" },
+  { id: "recuperacion", n: "Campañas y recuperación", p: 14900, w: "Recuperación automática, campañas por correo y automáticas" },
   { id: "app", n: "App propia con tu marca (iPhone y Android)", p: 14900, unico: 29900, w: "En App Store y Google Play" },
   { id: "whatsapp", n: "Pedidos por WhatsApp", p: 9900, w: "Pedidos desde tu carta digital" },
   { id: "dominio", n: "Dominio .cl propio", p: 10900, anual: true, w: "Tu tienda en turestaurante.cl, con registro y renovación incluidos" },

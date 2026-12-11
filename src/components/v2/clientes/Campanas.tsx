@@ -1,11 +1,12 @@
 "use client";
-// Clientes › Campañas (dic 2026, prototipo aprobado por el dueño). Correos a segmentos de clientes, con cupón único por
+// Campañas y recuperación › Campañas y › Automáticas (dic 2026, antes Clientes › Campañas). Correos a segmentos de clientes, con cupón único por
 // cliente, envío ahora o programado, resultados (abrieron, pidieron, ventas) y 4 automáticas que se envían solas.
 // Direcciones: (inicio) · ?nueva=1&paso=1|2|3[&id=<borrador>][&seg=<segmento listo>] · ?ver=<id> · ?auto=<clave>
 // APIs: /api/panel/campanas (+ /segmento, /vista, /prueba, /auto, /[id]).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, Check, Plus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Plus, X } from "lucide-react";
+import Link from "next/link";
 import { useSessionContext } from "@/lib/admin/SessionContext";
 import { Btn, Girando, Panel, Pill, Switch, Toast, V2Styles, fmt } from "@/components/v2/ui";
 import { useUrl, useMovil } from "./crm";
@@ -30,6 +31,7 @@ type Auto = {
 };
 type Datos = {
   demo: boolean; email: string | null;
+  recuperacion?: { activa: boolean; pct: number | null };
   tienda: { nombre: string; cupones: boolean; url: string; accent: string; logoUrl: string | null };
   totalClientes: number; conCorreo: number;
   resumen: { enviados: number; abiertos: number; pidieron: number; ventas: number };
@@ -120,7 +122,7 @@ function resumenFiltros(f: Filtros, presets: Datos["presets"]): string {
 }
 
 // ───────────────────────── Componente ─────────────────────────
-export default function CampanasV2() {
+export default function CampanasV2({ vista = "campanas" }: { vista?: "campanas" | "automaticas" }) {
   const session = useSessionContext();
   const rid = session?.selectedRestaurantId || null;
   const [sp, setSp] = useUrl();
@@ -134,12 +136,12 @@ export default function CampanasV2() {
     if (!rid) return;
     setErr(null);
     try {
-      const r = await fetch(`/api/panel/campanas?restaurantId=${rid}`, { cache: "no-store" });
+      const r = await fetch(`/api/panel/campanas?restaurantId=${rid}${vista === "automaticas" ? "&lite=1" : ""}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Error");
       setD(j);
     } catch (e) { setErr((e as Error).message || "No se pudieron cargar las campañas"); }
-  }, [rid]);
+  }, [rid, vista]);
   useEffect(() => { setD(null); cargar(); }, [cargar]);
 
   const nueva = sp.get("nueva") === "1";
@@ -149,9 +151,10 @@ export default function CampanasV2() {
   return (
     <div className="q cp">
       <V2Styles /><style>{CSS}</style>
-      {!d && !err && <Girando texto="Cargando campañas…" />}
+      {!d && !err && <Girando texto={vista === "automaticas" ? "Cargando automáticas…" : "Cargando campañas…"} />}
       {err && <div className="q-err">{err} <button className="q-link" onClick={cargar}>Reintentar</button></div>}
-      {d && rid && (nueva
+      {d && rid && vista === "automaticas" && <Automaticas d={d} rid={rid} setSp={setSp} aviso={aviso} recargar={cargar} />}
+      {d && rid && vista !== "automaticas" && (nueva
         ? <Asistente d={d} rid={rid} sp={sp} setSp={setSp} aviso={aviso} recargar={cargar} movil={movil} />
         : ver
           ? <VerCampana rid={rid} id={ver} d={d} setSp={setSp} aviso={aviso} recargar={cargar} />
@@ -174,7 +177,7 @@ function Inicio({ d, setSp }: { d: Datos; setSp: SetSp }) {
   return (
     <>
       <div className="q-hd">
-        <div><h1>Campañas</h1><p className="q-lead">Envía el mensaje justo a los clientes justos, y mira cuánto vendiste gracias a cada campaña.</p></div>
+        <div><h1>Campañas</h1><p className="q-lead">Elige a qué clientes escribirles, mándales un correo con tu marca y mira cuánto vendiste gracias a cada campaña.</p></div>
         <div className="q-hd-a"><Btn kind="pri" onClick={() => setSp({ nueva: "1", paso: "1", seg: null, id: null })}><Plus /> Nueva campaña</Btn></div>
       </div>
       {d.demo && <div className="cp-demo">Cuenta demo: puedes probar todo, pero no se envían correos reales a los clientes.</div>}
@@ -193,21 +196,6 @@ function Inicio({ d, setSp }: { d: Datos; setSp: SetSp }) {
               <span className="cp-seg-h"><i style={{ background: ICO[p.key]?.[1] }}>{ICO[p.key]?.[0]}</i><b>{p.nombre}</b></span>
               <small>{p.desc}</small>
               <span className="cp-seg-f"><span><b>{nf(p.total)}</b> clientes</span><em>Enviar campaña <ArrowRight /></em></span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="q-box">
-        <div className="q-eb">Automáticas · se envían solas, una vez por cliente</div>
-        <div className="cp-autos">
-          {d.autos.map((a) => (
-            <button key={a.key} className="cp-auto" onClick={() => setSp({ auto: a.key })}>
-              <span className="cp-auto-t">
-                <b>{a.nombre}</b><small>{a.cuando}{a.cupon ? `, con ${a.cupon.pct}% de descuento` : ""}</small>
-                {a.activa ? <em className="up">{nf(a.enviados30)} enviados · {nf(a.pidieron30)} volvieron (30 días)</em> : <em>Apagada</em>}
-              </span>
-              <span className={`q-swb${a.activa ? " on" : ""}`} aria-hidden="true" />
             </button>
           ))}
         </div>
@@ -237,6 +225,69 @@ function Inicio({ d, setSp }: { d: Datos; setSp: SetSp }) {
         )}
       </div>
       <p className="q-note">Nunca se envía a quien se dio de baja ni dos campañas al mismo cliente en 48 horas. «Pidieron» cuenta pedidos hechos hasta 7 días después del correo (en cualquier canal con el mismo correo).</p>
+    </>
+  );
+}
+
+// ───────────────────────── Automáticas ─────────────────────────
+// Recuperación arriba (es la que más vende y tiene su propia pantalla) y abajo las que se envían solas.
+// «Te extrañamos» se fusionó con Recuperación (dic 2026): no se muestra.
+const AUTO_ICO: Record<string, [string, string]> = { bienvenida: ["👋", "#E9F6EC"], cumple: ["🎂", "#FBE9F3"], fiel: ["⭐", "#FFF3D6"] };
+function Automaticas({ d, rid, setSp, aviso, recargar }: { d: Datos; rid: string; setSp: SetSp; aviso: (t: string) => void; recargar: () => Promise<void> }) {
+  const autos = d.autos.filter((a) => a.key !== "extranamos");
+  const [on, setOn] = useState<Record<string, boolean>>({});
+  const [ocup, setOcup] = useState<string | null>(null);
+  const esOn = (a: Auto) => on[a.key] ?? a.activa;
+  const cambiar = async (a: Auto) => {
+    const v = !esOn(a);
+    setOn((o) => ({ ...o, [a.key]: v })); setOcup(a.key);
+    const r = await fetch("/api/panel/campanas/auto", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: rid, key: a.key, activa: v }) }).catch(() => null);
+    setOcup(null);
+    if (!r?.ok) { setOn((o) => ({ ...o, [a.key]: !v })); const j = await r?.json().catch(() => null); aviso(j?.error || "No se pudo guardar"); return; }
+    aviso(v ? `«${a.nombre}» encendida` : `«${a.nombre}» apagada`);
+    recargar();
+  };
+  const rec = d.recuperacion;
+  const encendidas = autos.filter(esOn).length + (rec?.activa ? 1 : 0);
+  return (
+    <>
+      <div className="q-hd">
+        <div><h1>Automáticas</h1><p className="q-lead">Correos que se envían solos, una vez por cliente y en el momento justo. Los enciendes una vez y trabajan cada día por ti.</p></div>
+      </div>
+      {d.demo && <div className="cp-demo">Cuenta demo: puedes encenderlas, pero no se envían correos reales a los clientes.</div>}
+      <div className="cp-on"><b>{encendidas}</b> de {autos.length + 1} encendidas<span> · se revisan una vez al día y se envían entre las 10:00 y las 21:00</span></div>
+
+      <Link href="/panel/campanas/recuperacion" className="cp-rec">
+        <span className="cp-rec-i">🔄</span>
+        <span className="cp-rec-t">
+          <span className="cp-rec-h"><b>Recuperación</b><em>La que más vende</em></span>
+          <small>A quien dejó de venir le preguntamos por qué y le regalamos un cupón{rec?.pct ? ` de ${rec.pct}%` : ""} para que vuelva.</small>
+        </span>
+        <span className={`cp-est${rec?.activa ? " on" : ""}`}>{rec?.activa ? "Encendida" : "Apagada"}</span>
+        <ChevronRight className="cp-rec-ch" />
+      </Link>
+
+      <div className="cp-ag">
+        {autos.map((a) => {
+          const v = esOn(a);
+          const [ico, bg] = AUTO_ICO[a.key] || ["✉️", "#F1EFEA"];
+          return (
+            <div key={a.key} className={`cp-ac${v ? " on" : ""}`}>
+              <div className="cp-ac-h">
+                <i style={{ background: bg }}>{ico}</i>
+                <button type="button" role="switch" aria-checked={v} aria-label={v ? `Apagar ${a.nombre}` : `Encender ${a.nombre}`} disabled={ocup === a.key} className={`q-swb${v ? " on" : ""}`} onClick={() => cambiar(a)} />
+              </div>
+              <b>{a.nombre}</b>
+              <small>{a.cuando}{a.cupon ? `, con ${a.cupon.pct}% de descuento` : ""}.</small>
+              <div className="cp-ac-n">
+                {v || a.enviados30 ? <><span><b>{nf(a.enviados30)}</b> enviados</span><span><b>{nf(a.pidieron30)}</b> volvieron</span><span className={a.ventas30 ? "up" : ""}><b>{fmt(a.ventas30)}</b></span></> : <span>Apagada</span>}
+              </div>
+              <button type="button" className="cp-ac-e" onClick={() => setSp({ auto: a.key })}>Editar correo <ArrowRight /></button>
+            </div>
+          );
+        })}
+      </div>
+      <p className="q-note">Los números son de los últimos 30 días. Nunca se envía a quien se dio de baja ni dos correos al mismo cliente en 48 horas.</p>
     </>
   );
 }
@@ -755,6 +806,27 @@ const CSS = `
 .cp-seg small{color:var(--ink3);font-size:13px;line-height:1.45;flex:1}
 .cp-seg-f{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:2px}.cp-seg-f span{color:var(--ink3);font-size:13px}.cp-seg-f span b{color:var(--ink);font-size:18px;font-weight:800}
 .cp-seg-f em{font-style:normal;color:var(--amber-ink);font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.cp-seg-f em svg{width:14px;height:14px}
+.cp-on{font-size:13.5px;color:var(--ink2);margin:-4px 0 14px}.cp-on b{color:var(--ink);font-weight:800}.cp-on span{color:var(--ink3)}
+.cp-rec{display:flex;align-items:center;gap:14px;padding:18px 18px;border-radius:16px;border:1px solid #F3E2B5;background:radial-gradient(120% 160% at 0% 0%,#FFF1C2 0%,#FFF8E6 50%,#fff 100%);text-decoration:none;color:inherit;margin-bottom:14px;transition:box-shadow .15s}
+.cp-rec:hover{box-shadow:0 8px 24px -14px rgba(168,110,0,.45)}
+.cp-rec-i{width:46px;height:46px;border-radius:13px;background:#fff;display:grid;place-items:center;font-size:22px;flex:none;box-shadow:inset 0 0 0 1px #F3E2B5}
+.cp-rec-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.cp-rec-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cp-rec-h b{font-size:16px;color:var(--ink)}
+.cp-rec-h em{font-style:normal;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:99px;background:#FFF4D6;color:#A86E00;border:1px solid #F7DD9A;white-space:nowrap}
+.cp-rec-t small{color:var(--ink2);font-size:13.5px;line-height:1.45}
+.cp-est{flex:none;font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:99px;background:#F1EFEA;color:var(--ink3);white-space:nowrap}.cp-est.on{background:#E8F6EC;color:#15803D}
+.cp-rec-ch{width:18px;height:18px;color:var(--mute);flex:none}
+.cp-ag{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cp-ac{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:16px;background:#fff;padding:16px;min-width:0;transition:border-color .15s}
+.cp-ac.on{border-color:#F7DD9A}
+.cp-ac-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.cp-ac-h i{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-style:normal;font-size:19px}
+.cp-ac>b{font-size:15.5px;color:var(--ink)}
+.cp-ac>small{color:var(--ink3);font-size:13px;line-height:1.45;flex:1}
+.cp-ac-n{display:flex;flex-wrap:wrap;gap:4px 12px;padding:10px 0;border-top:1px solid #F3F1EC;margin-top:4px;font-size:12.5px;color:var(--ink3)}.cp-ac-n b{color:var(--ink);font-weight:700}.cp-ac-n .up b{color:#15803D}
+.q .cp-ac-e{align-self:flex-start;display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--amber-ink);padding:2px 0;white-space:nowrap}.cp-ac-e svg{width:14px;height:14px}
+@media(max-width:900px){.cp-ag{grid-template-columns:1fr}}
+@media(max-width:560px){.cp-rec{flex-wrap:wrap}.cp-rec-t{flex-basis:calc(100% - 60px)}.cp-est{margin-left:60px}.cp-rec-ch{display:none}}
 .cp-autos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:8px 16px 16px}
 .cp-auto{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line)!important;border-radius:12px;padding:14px!important;background:#fff!important}
 .cp-auto:hover{background:#FCFBF9!important}

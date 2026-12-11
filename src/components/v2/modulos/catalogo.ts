@@ -3,7 +3,7 @@
 // el ícono y cómo se sabe si el local ya lo tiene. Cada beneficio de este archivo se revisó contra el código
 // (ver el informe de la tarea): lo que el producto no hace se quitó o se reformuló.
 import type { LucideIcon } from "lucide-react";
-import { Store, QrCode, MessageCircle, Smartphone, Gift, Bike, ShoppingBag, UtensilsCrossed, Users, FileText, Receipt, Sparkles, Package, TrendingUp } from "lucide-react";
+import { Store, QrCode, MessageCircle, Smartphone, Gift, Bike, ShoppingBag, UtensilsCrossed, FileText, Receipt, Sparkles, Package, TrendingUp, Megaphone } from "lucide-react";
 
 export type ModId =
   | "tienda-online" | "menu-digital" | "pedidos-whatsapp" | "app" | "loyalty" | "repartidores"
@@ -19,7 +19,7 @@ export type ModDef = {
   icon: LucideIcon;
   cobro: Cobro;
   /** Id del grupo en el menú v2: si el local no lo tiene, el grupo lleva a su vitrina. Solo los que tienen vitrina. */
-  grupo?: "online" | "menudig" | "whatsapp" | "app" | "loyalty" | "delivery" | "pos" | "inventario" | "finanzas";
+  grupo?: "online" | "menudig" | "whatsapp" | "app" | "loyalty" | "delivery" | "pos" | "inventario" | "finanzas" | "campanas";
   pitch: string;
   /** Dónde queda en el menú una vez activo. */
   donde?: string;
@@ -196,26 +196,28 @@ export const MODS: ModDef[] = [
     ben: [["🍽️", "Plano de tu local", "Ves qué mesas están libres, ocupadas o por pagar."], ["🧾", "Comanda directo a cocina", "El garzón toma el pedido y llega solo a cocina."], ["💳", "Dividir la cuenta", "Cobra por persona o por producto, sin calculadora."]],
   },
   {
-    slug: "recuperacion-de-clientes", nombre: "Recuperación de clientes", icon: Users, cobro: { tipo: "addon", id: "recuperacion" },
-    pitch: "Recupera a los clientes que dejaron de venir, en automático.", donde: "Tienda online › Recuperación", abrir: "/panel/ecommerce/recuperacion",
-    promesa: "Los que dejaron de venir, de vuelta",
-    ben: [["✉️", "Les escribimos solos", "Cuando un cliente deja de venir, le llega un correo. Tú no haces nada."], ["🎁", "Un cupón para volver", "Con el descuento que tú eliges."], ["📈", "Ves quién volvió", "Y cuánto compró al volver."]],
+    // Campañas y recuperación (dueño, dic 2026): Recuperación de clientes + Campañas + Automáticas en un solo módulo.
+    // El slug sigue siendo «recuperacion-de-clientes» (lo usan la prueba gratis guardada y los links antiguos).
+    slug: "recuperacion-de-clientes", nombre: "Campañas y recuperación", icon: Megaphone, cobro: { tipo: "addon", id: "recuperacion" }, grupo: "campanas",
+    pitch: "Correos que hacen volver a tus clientes: recuperación automática, campañas y saludos que se envían solos.", donde: "Campañas y recuperación", abrir: "/panel/campanas",
+    promesa: "Que tus clientes vuelvan, y que vuelvan seguido",
+    ben: [["🔄", "Recuperación automática", "A quien dejó de venir le llega una encuesta y un cupón. Tú no haces nada."], ["✉️", "Campañas a tu medida", "Eliges a quién: los que más gastan, los que piden sushi, los nuevos… y les escribes."], ["🎂", "Automáticas", "Bienvenida, cumpleaños y cliente fiel: se envían solas."]],
     vitrina: {
-      h: "Los clientes que se fueron, de vuelta.",
-      sub: "Cada mañana revisamos quién dejó de venir y le escribimos por ti: primero le preguntamos por qué, y luego le regalamos un cupón para que vuelva. Tú solo ves cuántos volvieron y cuánto vendiste.",
-      t: "Encuesta y cupón automáticos para los clientes que dejaron de venir",
-      tabs: ["Encuesta", "Cupón", "Volvió"],
-      fc: [["Encuesta respondida", "Martina · «Precios altos»"], ["Cliente recuperado", "Martina volvió con su cupón 🎉"]],
+      h: "Que tus clientes vuelvan, y que vuelvan seguido.",
+      sub: "Recuperamos solos a los que dejaron de venir, tú mandas campañas a los clientes que elijas y los saludos de bienvenida y cumpleaños salen solos. Ves cuánto vendiste gracias a cada correo.",
+      t: "Recuperación automática, campañas por correo y automáticas",
+      tabs: ["Recuperación", "Campañas", "Automáticas"],
+      fc: [["Cliente recuperado", "Martina volvió con su cupón 🎉"], ["Campaña enviada", "«Promo sushi viernes» · 11 pidieron"]],
       feats: [
         ["🔎", "Detecta a los que se fueron", "Sabe cada cuánto viene cada cliente y nota cuándo dejó de venir."],
-        ["✉️", "Le pregunta por qué", "Un correo con tu logo: «¿por qué no volviste?». Responde con un clic."],
-        ["🎁", "Un cupón que tú eliges", "Tú decides el descuento. Le llega con un código único, para la tienda online o el local."],
-        ["📊", "Sabes por qué se van", "Precios, delivery, atención… los motivos ordenados para que mejores."],
-        ["💰", "Ves cuánto recuperaste", "Quién volvió, qué pidió y cuánto gastó al volver."],
-        ["🤝", "Sin molestar", "Cada cliente recibe la encuesta y el cupón una sola vez. Nunca a quien se dio de baja."],
+        ["🎁", "Encuesta y cupón de regreso", "Le pregunta por qué no volvió y le regala un cupón único con el descuento que eliges."],
+        ["🎯", "Campañas a quien quieras", "Los que más gastan, los que no vienen hace 30 días, los que piden un plato… con tu logo y tus colores."],
+        ["🎂", "Se envían solas", "Bienvenida al primer pedido, saludo de cumpleaños y premio al cliente fiel."],
+        ["💰", "Ves cuánto vendiste", "Quién abrió, quién volvió a pedir y cuánto gastó, campaña por campaña."],
+        ["🤝", "Sin molestar", "Nunca a quien se dio de baja ni dos correos al mismo cliente en 48 horas."],
       ],
-      flow: ["Punto de venta", "Tienda online", "Recuperación", "Clientes", "Reportes"], hl: "Recuperación",
-      steps: [["Actívala", "Con un clic, sin configurar nada."], ["Elige tu descuento", "El cupón que les regalas para volver."], ["Mira quién vuelve", "Cada mañana les escribimos solos."]],
+      flow: ["Punto de venta", "Tienda online", "Clientes", "Campañas y recuperación", "Reportes"], hl: "Campañas y recuperación",
+      steps: [["Actívalo", "Aparece al tiro en tu menú, en Campañas y recuperación."], ["Enciende lo que quieras", "Recuperación, bienvenida, cumpleaños… con un clic."], ["Mira quién vuelve", "Cada correo con lo que vendió."]],
     },
   },
   {
@@ -313,6 +315,8 @@ export type Local = {
   id: string; name: string; slug: string; logoUrl?: string | null; profileType?: string;
   ecommerceEnabled?: boolean; centroPedidosEnabled?: boolean; appEnabled?: boolean; posEnabled?: boolean; orderingNavHidden?: boolean;
   bodegaEnabled?: boolean; finanzasOn?: boolean;
+  /** Campañas y recuperación: lo calcula /api/panel/me (src/lib/campanas/acceso.ts). */
+  campanasOn?: boolean;
   /** Prueba gratis de 7 días por módulo (slug → inicio, fin, estado). Ver src/lib/pruebas.ts. */
   pruebas?: Record<string, { inicio: string; fin: string; estado: "activa" | "terminada" | "contratada" }>;
 };
@@ -343,6 +347,7 @@ export function usable(m: ModDef, r: Local | undefined, loy: LoyaltyInfo): boole
     case "punto-de-venta": return !!r.posEnabled;
     case "inventario": return !!r.bodegaEnabled;
     case "finanzas": return !!r.finanzasOn; // lo calcula /api/panel/me: incluido (Horus Vegan) o add-on activo
+    case "recuperacion-de-clientes": return r.campanasOn === undefined ? null : !!r.campanasOn; // Campañas y recuperación
     default: return false; // los demás solo se saben por la suscripción
   }
 }

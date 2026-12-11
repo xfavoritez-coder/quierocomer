@@ -9,7 +9,7 @@ import Link from "next/link";
 import {
   Home, UtensilsCrossed, BarChart3, Receipt, Bike, MessageCircle, Store, QrCode, Smartphone,
   Users, Gift, Package, TrendingUp, Settings, CreditCard, HelpCircle, ChevronRight, ChevronDown,
-  Search, X, LogOut, User, ExternalLink, Check, Shield, Undo2, Plus, PanelLeft, Play, ChevronsUpDown, GripVertical, Link2,
+  Search, X, LogOut, User, ExternalLink, Check, Shield, Undo2, Plus, PanelLeft, Play, ChevronsUpDown, GripVertical, Link2, Megaphone,
 } from "lucide-react";
 import { MODS, usable, type LoyaltyInfo } from "@/components/v2/modulos/catalogo";
 import { buildNav, type NavSection } from "./AdminLayoutOwner";
@@ -52,7 +52,7 @@ type V2Group = { id: string; label: string; icon: any; items: V2Item[]; badge?: 
 /** Módulos sin activar (004 · Vitrina): id del grupo del menú → dirección de su vitrina. */
 type Locked = Record<string, string>;
 // Grupo del menú de cada módulo con vitrina (en el catálogo se usan los ids del prototipo).
-const GRUPO_MENU: Record<string, string> = { online: "tienda", menudig: "menudig", whatsapp: "whatsapp", app: "app", loyalty: "loyalty", delivery: "repartidores", pos: "pos", inventario: "inventario", finanzas: "finanzas" };
+const GRUPO_MENU: Record<string, string> = { online: "tienda", menudig: "menudig", whatsapp: "whatsapp", app: "app", loyalty: "loyalty", delivery: "repartidores", pos: "pos", inventario: "inventario", finanzas: "finanzas", campanas: "campanas" };
 // Permiso de rol (menuSections) que corresponde a cada grupo con vitrina: si el rol lo esconde, no se muestra ni la vitrina.
 const SECCION_GRUPO: Record<string, string> = { tienda: "ecommerce", menudig: "carta", whatsapp: "ordering", app: "app", loyalty: "loyalty", repartidores: "motoristas", pos: "pos", inventario: "bodega", finanzas: "administracion" };
 type V2Block = { sec?: string; groups: V2Group[] };
@@ -67,8 +67,10 @@ const LABELS: Record<string, string> = {
   "/menu-digital/tu-qr": "Tu QR",
   "/analytics": "Reportes",
   "/clientes": "Clientes",
-  "/clientes/campanas": "Campañas",
-  "/ecommerce/recuperacion": "Recuperación",
+  "/campanas": "Resumen",
+  "/campanas/recuperacion": "Recuperación",
+  "/campanas/lista": "Campañas",
+  "/campanas/automaticas": "Automáticas",
   "/clientes/satisfaccion-y-resenas": "Satisfacción y reseñas",
   "/ecommerce/encuesta": "Encuestas",
   "/menu-digital/resenas": "Reseñas",
@@ -152,7 +154,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
   const by: Record<string, NavSection | undefined> = {};
   sections.forEach((s) => { by[s.key] = s; });
   const rel = (h: string) => (h.startsWith(base) ? h.slice(base.length) : h);
-  const ORDEN_TIENDA = ["/ecommerce/pedidos", "/ecommerce/clientes", "/ecommerce/cupones", "/ecommerce/anuncios", "/ecommerce/recuperacion", "/ecommerce/encuesta", "/ecommerce/paginas", "/ecommerce/reportes", "/ecommerce/configuracion"];
+  const ORDEN_TIENDA = ["/ecommerce/pedidos", "/ecommerce/clientes", "/ecommerce/cupones", "/ecommerce/anuncios", "/ecommerce/encuesta", "/ecommerce/paginas", "/ecommerce/reportes", "/ecommerce/configuracion"];
   const ordenTienda = (its: V2Item[]) => its.map((it, k) => ({ it, k, o: ORDEN_TIENDA.indexOf(rel(it.href)) })).sort((a, b) => (a.o < 0 ? 99 : a.o) - (b.o < 0 ? 99 : b.o) || a.k - b.k).map((x) => x.it);
   const items = (s: NavSection | undefined, filter?: (r: string) => boolean): V2Item[] =>
     (s?.items || [])
@@ -207,7 +209,7 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       // Encuestas es configuración: va como pestaña «Encuesta de satisfacción» en Configuración (?tab=encuesta).
       // Recuperación y Encuesta (dic 2026) se movieron desde Clientes: van justo después de Reportes.
       // Orden (dueño, dic 2026): Pedidos, Clientes, Cupones, Recuperación, Encuestas, Páginas, Reportes, Configuración.
-      g("tienda", "Tienda online", Store, ordenTienda(items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas").flatMap((i) => i.href === `${base}/ecommerce/cupones` ? [i, { label: "Anuncios", href: `${base}/ecommerce/anuncios` }] : i.href === `${base}/ecommerce/reportes` && ver.clientes ? [i, { label: "Recuperación", href: `${base}/ecommerce/recuperacion` }, { label: "Encuestas", href: `${base}/ecommerce/encuesta` }] : [i]))),
+      g("tienda", "Tienda online", Store, ordenTienda(items(by["ecommerce"], (r) => r !== "/ecommerce/encuestas").flatMap((i) => i.href === `${base}/ecommerce/cupones` ? [i, { label: "Anuncios", href: `${base}/ecommerce/anuncios` }] : i.href === `${base}/ecommerce/reportes` && ver.clientes ? [i, { label: "Encuestas", href: `${base}/ecommerce/encuesta` }] : [i]))),
       // Multi-carta va aquí (dueño, dic 2026: «esa función es para el menú digital»). Valoraciones es «Reseñas» (dic 2026,
       // antes en Clientes › Satisfacción y reseñas): va antes de Reportes.
       g("menudig", "Menú digital", QrCode, items(carta, (r) => !["/analytics", "/clientes", "/valoraciones"].includes(r) && !(r === "/control" && bodegaTieneControl)).map((i) => i.href.endsWith("/menus?tab=multimenu") ? { ...i, label: "Multi-carta" } : i)
@@ -221,7 +223,15 @@ function regroup(sections: NavSection[], base: string, locked: Locked = {}, masM
       g("app", "Mi App", Smartphone, items(by["app"])),
     ]) },
     { sec: "Clientes", groups: clean([
-      g("clientes", "Clientes", Users, ver.clientes ? [{ label: "Todos los clientes", href: `${base}/clientes` }, { label: "Campañas", href: `${base}/clientes/campanas` }] : []),
+      g("clientes", "Clientes", Users, ver.clientes ? [{ label: "Todos los clientes", href: `${base}/clientes` }] : []),
+      // Campañas y recuperación (dueño, dic 2026): un módulo propio, al nivel de Clientes y Loyalty. Junta Recuperación
+      // (antes en Tienda online), Campañas (antes en Clientes) y las Automáticas. Sin el módulo, lleva a su vitrina.
+      ver.clientes ? g("campanas", "Campañas y recuperación", Megaphone, [
+        { label: "Resumen", href: `${base}/campanas` },
+        { label: "Recuperación", href: `${base}/campanas/recuperacion` },
+        { label: "Campañas", href: `${base}/campanas/lista` },
+        { label: "Automáticas", href: `${base}/campanas/automaticas` },
+      ]) : null,
       g("loyalty", "Loyalty", Gift, items(by["loyalty"], (r) => r !== "/loyalty")), // «Cómo funciona» va en un modal dentro de Configuración
     ]) },
     { sec: "Gestión", groups: clean([
@@ -270,7 +280,7 @@ function ordenar(blocks: V2Block[], o: Orden | null): V2Block[] {
 // «Esta sección se ve por sucursal». Estas se ven normal: el Punto de venta (tablero e historial ya saben
 // mostrar varias sucursales), Inicio y Reportes (suman las sucursales y muestran cada una) y las secciones de la
 // cuenta o que ya juntan sucursales (rutas relativas a /panel).
-const VEN_TODAS_EXACTO = ["/", "/analytics", "/punto-de-venta", "/punto-de-venta/historial", "/clientes", "/ecommerce/recuperacion", "/clientes/satisfaccion-y-resenas", "/ecommerce/encuesta", "/menu-digital/resenas", "/pagina-links/resenas", "/administracion/flujo", "/avisos"];
+const VEN_TODAS_EXACTO = ["/", "/analytics", "/punto-de-venta", "/punto-de-venta/historial", "/clientes", "/campanas", "/campanas/recuperacion", "/clientes/satisfaccion-y-resenas", "/ecommerce/encuesta", "/menu-digital/resenas", "/pagina-links/resenas", "/administracion/flujo", "/avisos"];
 // Inventario (dueño, dic 2026): con «Todas» se ve normal y arriba se elige de qué sucursal es la bodega (bodega/layout.tsx).
 const VEN_TODAS = ["/bodega", "/configuracion/sucursales", "/perfil", "/usuarios", "/roles", "/suscripcion", "/ayuda", "/mas-modulos"];
 
@@ -325,7 +335,8 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     MODS.forEach((m) => {
       if (!m.grupo || usable(m, selected, loy) !== false) return;
       const id = GRUPO_MENU[m.grupo];
-      if (ms && !ms.includes(SECCION_GRUPO[id])) return;
+      // Campañas y recuperación no tiene permiso propio: se ve con el de Clientes (ver `ver.clientes`).
+      if (ms && id !== "campanas" && !ms.includes(SECCION_GRUPO[id])) return;
       out[id] = `${basePath}/mas-modulos/${m.slug}`;
     });
     return out;
@@ -813,7 +824,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       // Encuestas: la cantidad de respuestas (antes decía «Apagada»; dueño, dic 2026).
       : href.endsWith("/pedir-online/clientes") ? (cliN?.wsp ? <span className="v2-bd gris" title="Clientes">{fmtN(cliN.wsp)}</span> : null)
       : href.endsWith("/ecommerce/encuesta") ? (encNuevas && !enEncuesta ? <span className="v2-bd" title="Encuestas nuevas">{fmtN(encNuevas)}</span> : null)
-      : href.endsWith("/ecommerce/recuperacion") ? (cliN && !cliN.recActiva ? <span className="v2-act" title="La recuperación automática está apagada">Activar</span> : cliN?.recuperados ? <span className="v2-bd gris" title="Clientes recuperados">{fmtN(cliN.recuperados)}</span> : null)
+      : href.endsWith("/campanas/recuperacion") ? (cliN && !cliN.recActiva ? <span className="v2-act" title="La recuperación automática está apagada">Activar</span> : cliN?.recuperados ? <span className="v2-bd gris" title="Clientes recuperados">{fmtN(cliN.recuperados)}</span> : null)
       : gr.id !== "clientes" || !cliN ? null
       : href.endsWith("/clientes") && cliN.clientes ? <span className="v2-bd gris" title="Clientes">{fmtN(cliN.clientes)}</span> : null;
     // Minutos de Delivery y Retiro en una segunda línea bajo «Tiempos de entrega» (antes «50 · 35 min» al lado,
@@ -843,7 +854,7 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       );
     }
     if (gr.locked) {
-      return <Link data-tour={gr.id} className={`v2-it v2-lock${isOn ? " on" : ""}`} href={gr.items[0].href} title={`${gr.label} · no lo tienes activo: conócelo y actívalo`}><Icon className="i" /><span>{gr.label}</span><span className="v2-act">Activar</span></Link>;
+      return <Link data-tour={gr.id} className={`v2-it v2-lock${isOn ? " on" : ""}`} href={gr.items[0].href} title={`${gr.label} · no lo tienes activo: conócelo y actívalo`}><Icon className="i" /><span>{gr.id === "campanas" ? "Campañas" : gr.label}</span><span className="v2-act">Activar</span></Link>;
     }
     if (single) {
       const it = gr.items[0];
