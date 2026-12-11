@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import SkeletonLoading from "@/components/admin/SkeletonLoading";
-import { PackageSearch, ShoppingCart, ClipboardList, Trash2, BarChart3, ChevronRight, Lock } from "lucide-react";
+import { PackageSearch, ShoppingCart, ClipboardList, Trash2, BarChart3, ChevronRight, Lock, PlayCircle, X, ArrowRight } from "lucide-react";
 import { usePanelLang } from "@/lib/i18n/panel";
 
 const F = "var(--font-display)";
@@ -58,12 +58,97 @@ function ModuleCard({
   return inner;
 }
 
+// Presentación del módulo: explica de forma simple para qué sirve el Control de
+// Costos y qué hace cada parte, para quien recién lo conoce.
+function IntroModal({ onClose }: { onClose: () => void }) {
+  const pasos: { icon: any; titulo: string; disponible?: boolean; desc: string }[] = [
+    { icon: PackageSearch, titulo: "Catálogo de insumos", disponible: true, desc: "La lista de todos tus ingredientes con su precio y unidad (kilo, litro, unidad). Es la base de todo: define qué compras y a cuánto te sale." },
+    { icon: ShoppingCart, titulo: "Registro de compras", desc: "Le sacas una foto a la boleta, la IA lee los productos y precios, y tú solo confirmas. Así los precios de tus insumos se mantienen al día sin escribirlos a mano." },
+    { icon: ClipboardList, titulo: "Conteo de inventario", desc: "Imprimes una hoja, cuentas lo que hay en bodega, le sacas una foto y la IA completa el conteo. Sabes cuánto stock real tienes." },
+    { icon: Trash2, titulo: "Registro de merma", desc: "Anotas lo que se perdió o se botó: cuánto y por qué (se venció, se cayó, se quemó). Así descubres por dónde se te va la plata." },
+    { icon: BarChart3, titulo: "Dashboard de food cost", desc: "Tu food cost real: cuánto de cada venta se te va en ingredientes, alertas cuando sube un precio, y el historial para ver si mejoras." },
+  ];
+  return (
+    <div
+      onClick={onClose}
+      style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{ background: "var(--adm-card)", border: "1px solid var(--adm-card-border)", borderRadius: 18, width: "100%", maxWidth: 560, maxHeight: "86vh", overflowY: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}
+      >
+        {/* Cabecera */}
+        <div style={{ position: "sticky", top: 0, background: "linear-gradient(135deg, #16a34a, #15803d)", color: "#fff", padding: "22px 22px 20px", borderRadius: "18px 18px 0 0" }}>
+          <button onClick={onClose} aria-label="Cerrar" style={{ position: "absolute", top: 14, right: 14, width: 32, height: 32, borderRadius: 8, border: "none", background: "rgba(255,255,255,0.2)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+            <X size={18} />
+          </button>
+          <div style={{ fontSize: 34, marginBottom: 6 }}>🧮</div>
+          <h2 style={{ fontFamily: F, fontSize: "1.25rem", fontWeight: 800, margin: "0 0 6px" }}>¿Qué es el Control de Costos?</h2>
+          <p style={{ fontFamily: FB, fontSize: "0.86rem", margin: 0, opacity: 0.95, lineHeight: 1.5 }}>
+            Es tu herramienta para saber <b>cuánto te cuesta de verdad cada plato</b> y cuánto ganas. Controla el precio de tus insumos, tus compras y tu food cost en un solo lugar.
+          </p>
+        </div>
+
+        {/* Partes del módulo */}
+        <div style={{ padding: "18px 22px 8px" }}>
+          <p style={{ fontFamily: F, fontSize: "0.8rem", fontWeight: 700, color: "var(--adm-text3)", textTransform: "uppercase", letterSpacing: 0.5, margin: "0 0 12px" }}>Qué incluye</p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            {pasos.map((p, i) => (
+              <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                <div style={{ width: 38, height: 38, borderRadius: 10, flexShrink: 0, background: p.disponible ? "rgba(22,163,74,0.12)" : "var(--adm-hover)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <p.icon size={19} color={p.disponible ? GREEN : "var(--adm-text3)"} />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    <span style={{ fontFamily: F, fontSize: "0.9rem", fontWeight: 700, color: "var(--adm-text)" }}>{p.titulo}</span>
+                    <span style={{ fontSize: "0.62rem", fontWeight: 700, padding: "2px 7px", borderRadius: 5, background: p.disponible ? "rgba(22,163,74,0.14)" : "var(--adm-hover)", color: p.disponible ? GREEN : "var(--adm-text3)" }}>
+                      {p.disponible ? "Disponible" : "Próximamente"}
+                    </span>
+                  </div>
+                  <p style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text2)", margin: "3px 0 0", lineHeight: 1.5 }}>{p.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Cómo funciona (flujo) */}
+        <div style={{ padding: "12px 22px 0" }}>
+          <div style={{ background: "var(--adm-hover)", borderRadius: 12, padding: "14px 16px" }}>
+            <p style={{ fontFamily: F, fontSize: "0.8rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 10px" }}>Cómo funciona, en simple</p>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontFamily: FB, fontSize: "0.78rem", color: "var(--adm-text2)" }}>
+              <span style={{ fontWeight: 700, color: "var(--adm-text)" }}>Insumos</span>
+              <ArrowRight size={14} color="var(--adm-text3)" />
+              <span>las <b style={{ color: "var(--adm-text)" }}>compras</b> actualizan sus precios</span>
+              <ArrowRight size={14} color="var(--adm-text3)" />
+              <span>tus <b style={{ color: "var(--adm-text)" }}>recetas</b> usan esos precios</span>
+              <ArrowRight size={14} color="var(--adm-text3)" />
+              <span>el <b style={{ color: "var(--adm-text)" }}>dashboard</b> te dice tu costo y margen real</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Cierre */}
+        <div style={{ padding: "16px 22px 22px" }}>
+          <p style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text2)", margin: "0 0 14px", lineHeight: 1.5 }}>
+            Hoy puedes empezar con el <b style={{ color: "var(--adm-text)" }}>Catálogo de insumos</b>: deja tus ingredientes con su precio. El resto de las partes se van activando y potencian todo lo demás.
+          </p>
+          <button onClick={onClose} style={{ width: "100%", padding: "13px", background: GREEN, color: "#fff", border: "none", borderRadius: 10, fontFamily: F, fontSize: "0.92rem", fontWeight: 700, cursor: "pointer" }}>
+            Entendido
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function ControlHubPage() {
   const { t } = usePanelLang();
   const { selectedRestaurantId } = useAdminSession();
   const router = useRouter();
   const [data, setData] = useState<HubData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showIntro, setShowIntro] = useState(false);
 
   useEffect(() => {
     if (!selectedRestaurantId) return;
@@ -161,14 +246,24 @@ export default function ControlHubPage() {
   // Onboarded: mostrar hub
   return (
     <div style={{ padding: "24px", maxWidth: 680 }}>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontFamily: F, fontSize: "1.3rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 4px" }}>
-          🧮 {t("control_title")}
-        </h1>
-        <p style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text2)", margin: 0 }}>
-          {t("control_insumos_count").replace("{n}", String(data.insumoCount)).replace("{c}", String(data.criticoCount))}
-        </p>
+      <div style={{ marginBottom: 24, display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+        <div>
+          <h1 style={{ fontFamily: F, fontSize: "1.3rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 4px" }}>
+            🧮 {t("control_title")}
+          </h1>
+          <p style={{ fontFamily: FB, fontSize: "0.82rem", color: "var(--adm-text2)", margin: 0 }}>
+            {t("control_insumos_count").replace("{n}", String(data.insumoCount)).replace("{c}", String(data.criticoCount))}
+          </p>
+        </div>
+        <button
+          onClick={() => setShowIntro(true)}
+          style={{ display: "flex", alignItems: "center", gap: 7, flexShrink: 0, padding: "9px 14px", background: GREEN, color: "#fff", border: "none", borderRadius: 10, fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: "pointer" }}
+        >
+          <PlayCircle size={17} /> Presentación
+        </button>
       </div>
+
+      {showIntro && <IntroModal onClose={() => setShowIntro(false)} />}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <ModuleCard
