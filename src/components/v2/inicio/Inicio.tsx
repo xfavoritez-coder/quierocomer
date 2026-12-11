@@ -186,6 +186,67 @@ function Kpis({ items }: { items: { label: string; value: React.ReactNode; d: Re
   return <div className={`q-kc${items.length === 5 ? " q-kc5" : ""}`}>{items.map((k) => <div key={k.label} className="q-k" style={{ ["--c" as string]: k.c }}><small>{k.label}</small><b>{k.value}</b>{k.d}{k.x}</div>)}</div>;
 }
 
+/** Curva suave del período (área + comparación punteada). Sin datos suficientes, nada. */
+function CurvaKh({ a, b }: { a: (number | null)[]; b: (number | null)[] | null }) {
+  const W = 400, H = 100, pad = 8;
+  const vals = [...a, ...(b || [])].filter((v): v is number => v != null);
+  const n = Math.max(a.length, b?.length || 0);
+  if (n < 2 || !vals.some((v) => v > 0)) return <div className="q-kh-cv q-kh-cv0" />;
+  const mx = Math.max(1, ...vals) * 1.08, st = W / (n - 1);
+  const pts = (s: (number | null)[]) => s.map((v, i) => (v == null ? null : [i * st, H - pad - (v / mx) * (H - pad * 2)] as [number, number])).filter((x): x is [number, number] => !!x);
+  const path = (p: [number, number][]) => p.reduce((d, [x1, y1], i) => {
+    if (!i) return `M${x1},${y1}`;
+    const [x0, y0] = p[i - 1], cx = (x0 + x1) / 2;
+    return `${d} C${cx},${y0} ${cx},${y1} ${x1},${y1}`;
+  }, "");
+  const pa = pts(a), pb = b ? pts(b) : [];
+  return (
+    <svg className="q-kh-cv" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
+      <defs><linearGradient id="qkhg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#E9A23B" stopOpacity=".28" /><stop offset="1" stopColor="#E9A23B" stopOpacity="0" /></linearGradient></defs>
+      {pb.length > 1 && <path d={path(pb)} fill="none" stroke="#D6D3D1" strokeWidth="2" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}
+      {pa.length > 1 && <path d={`${path(pa)} L${pa[pa.length - 1][0]},${H} L0,${H} Z`} fill="url(#qkhg)" />}
+      {pa.length > 1 && <path d={path(pa)} fill="none" stroke="#E9A23B" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />}
+    </svg>
+  );
+}
+
+type KhTab = "ventas" | "pedidos" | "ticket" | "descuentos";
+/** Inicio (dueño, dic 2026, opción A): una tarjeta con pestañas como «Ingresos» del admin. Número grande de la
+ *  pestaña elegida con su comparación, las otras métricas en mini tarjetas y la curva del período. */
+function KpiHero({ eb, tabs, curvas, desc }: {
+  eb: string;
+  tabs: Record<KhTab, { label: string; corto: string; value: string; d: React.ReactNode; mini: React.ReactNode; color: string }>;
+  curvas: Partial<Record<KhTab, { a: (number | null)[]; b: (number | null)[] | null }>>;
+  desc: React.ReactNode;
+}) {
+  const [tab, setTab] = useState<KhTab>("ventas");
+  const orden: KhTab[] = ["ventas", "pedidos", "ticket", "descuentos"];
+  const t = tabs[tab];
+  const cv = curvas[tab];
+  return (
+    <div className="q-kh">
+      <div className="q-kh-tb" role="tablist">
+        {orden.map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}><span className="q-kh-l">{tabs[k].label}</span><span className="q-kh-c">{tabs[k].corto}</span></button>)}
+      </div>
+      <div className="q-kh-iz">
+        <span className="q-kh-eb">{eb}</span>
+        <b className="q-kh-n">{t.value}</b>
+        <div className="q-kh-d">{t.d}</div>
+        {tab === "descuentos" ? <div className="q-kh-ds">{desc}</div> : null}
+        <div className="q-kh-mi">
+          {orden.filter((k) => k !== tab).map((k) => (
+            <button key={k} type="button" onClick={() => setTab(k)}>
+              <small><i style={{ background: tabs[k].color }} /><span className="q-kh-l">{k === "ticket" ? "Ticket prom." : tabs[k].label}</span><span className="q-kh-c">{tabs[k].corto}</span></small>
+              <b>{tabs[k].value}</b>{tabs[k].mini}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="q-kh-de">{cv ? <CurvaKh a={cv.a} b={cv.b} /> : <div className="q-kh-cv q-kh-cv0" />}</div>
+    </div>
+  );
+}
+
 function HourChart({ today, last, dia, nowH }: { today: number[]; last: number[]; dia: string; nowH: number | null }) {
   const hours = useMemo(() => {
     const has = (h: number) => today[h] > 0 || last[h] > 0;
@@ -843,17 +904,49 @@ export default function InicioV2() {
         </div><button type="button" className="q-rec-x" aria-label="Cerrar" onClick={() => { try { localStorage.setItem(recK, "1"); } catch { /* sin almacenamiento */ } setRecCerrado(recK); }}>×</button><i className="q-rec-cf" aria-hidden /></div>;
       })()}
       <div className={cargando ? "q-dim" : undefined}>
-      <Kpis items={[
-        { label: P.ventas, value: fmt(hoy.productSales), d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} vsc={P.vsc} cmp={ant ? fmt(ant.productSales) : undefined} sd={P.pas} />, c: "#16a34a" },
-        { label: "Pedidos", value: hoy.ordersCount, d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} vs={P.vs} vsc={P.vsc} cmp={`${ant.ordersCount} ${ant.ordersCount === 1 ? "pedido" : "pedidos"}`} /> : <Delta v={null} sd={P.pas} />, c: "#FEAC01" },
-        { label: "Ticket promedio", value: fmt(tk), d: <Delta v={ant ? pct(tk, tkA) : null} vs={P.vs} vsc={P.vsc} cmp={ant ? fmt(tkA) : undefined} sd={P.pas} />, c: "#3b82f6" },
-        // Total descuentos (cupones y promos). Las propinas van en Reportes › Mesas. Sin comparación (dueño, dic 2026:
-        // no es un valor para comparar). Debajo, dónde se dieron y a cuántos: personas, mesas o pedidos.
-        { label: "Total descuentos", value: fmt(hoy.discountTotal || 0), c: "#8b5cf6",
-          d: (hoy.discountsBy || []).length > 0 ? <span className="q-kx">{(hoy.discountsBy || []).slice(0, 4).map((d) => (
-            <span key={d.name} className="q-kxr"><span className="q-kxt"><span>{d.name.replace(/tienda online/i, "online")}</span><b>{fmt(d.monto)}</b></span><em>{d.n.toLocaleString("es-CL")} {unidadDesc(d.name, d.n)}</em><i><u style={{ width: `${Math.max(4, Math.round((d.monto / Math.max(1, hoy.discountTotal || 0)) * 100))}%` }} /></i></span>
-          ))}</span> : <span className="q-kx">Sin descuentos en este período</span> },
-      ]} />
+      {(() => {
+        const dlt = (v: number | null, unit = "%") => v == null ? <em className="q-kh-md0">sin comparación</em> : <em className={v >= 0 ? "q-kh-mu" : "q-kh-mdn"}>{v >= 0 ? "▲" : "▼"} {Math.abs(v)}{unit}</em>;
+        const dPed = ant ? hoy.ordersCount - ant.ordersCount : null;
+        const descs = hoy.discountsBy || [];
+        const detalle = descs.length > 0 ? <span className="q-kx">{descs.slice(0, 4).map((d) => (
+          <span key={d.name} className="q-kxr"><span className="q-kxt"><span>{d.name.replace(/tienda online/i, "online")}</span><b>{fmt(d.monto)}</b></span><em>{d.n.toLocaleString("es-CL")} {unidadDesc(d.name, d.n)}</em><i><u style={{ width: `${Math.max(4, Math.round((d.monto / Math.max(1, hoy.discountTotal || 0)) * 100))}%` }} /></i></span>
+        ))}</span> : <span className="q-kx">Sin descuentos en este período</span>;
+        // Curvas: por hora (hoy / ayer) o por día (semana / mes). El ticket por hora es el acumulado hasta esa hora.
+        type HS = { hour: number; sales: number; orders: number }[];
+        const porHora = (hs: HS | undefined, hasta: number | null, lo: number, hi: number) => {
+          let cs = 0, co = 0;
+          const v = { s: [] as (number | null)[], o: [] as (number | null)[], t: [] as (number | null)[] };
+          for (let h = lo; h <= hi; h++) {
+            const x = (hs || []).find((y) => y.hour === h);
+            cs += x?.sales || 0; co += x?.orders || 0;
+            const fuera = hasta != null && h > hasta;
+            v.s.push(fuera ? null : x?.sales || 0); v.o.push(fuera ? null : x?.orders || 0); v.t.push(fuera ? null : co ? Math.round(cs / co) : null);
+          }
+          return v;
+        };
+        let cA: ReturnType<typeof porHora>, cB: ReturnType<typeof porHora> | null;
+        if (porDia) {
+          const da = new Map((hoy.daily || []).map((d) => [d.day, d])), db = new Map((ant?.daily || []).map((d) => [d.day, d]));
+          const de = (m: Map<string, { sales: number; orders: number }>, k: string | null) => (k ? m.get(k) : undefined);
+          cA = { s: porDia.dias.map((d) => de(da, d.k)?.sales || 0), o: porDia.dias.map((d) => de(da, d.k)?.orders || 0), t: porDia.dias.map((d) => { const x = de(da, d.k); return x && x.orders ? Math.round(x.sales / x.orders) : null; }) };
+          cB = ant ? { s: porDia.dias.map((d) => (d.c ? de(db, d.c)?.sales || 0 : null)), o: porDia.dias.map((d) => (d.c ? de(db, d.c)?.orders || 0 : null)), t: porDia.dias.map((d) => { const x = de(db, d.c); return x && x.orders ? Math.round(x.sales / x.orders) : null; }) } : null;
+        } else {
+          const con = [...(hoy.hourly || []), ...(ant?.hourly || [])].filter((h) => h.sales > 0 || h.orders > 0).map((h) => h.hour);
+          const lo = con.length ? Math.min(11, ...con) : 11;
+          const hi = Math.max(con.length ? Math.max(...con) : 15, periodo === "hoy" && nowH != null ? nowH : 0, 15);
+          cA = porHora(hoy.hourly, periodo === "hoy" ? nowH : null, lo, hi);
+          cB = ant ? porHora(ant.hourly, null, lo, hi) : null;
+        }
+        const eb = periodo === "hoy" ? `Hoy · ${fecha.larga}` : periodo === "ayer" ? "Ayer" : periodo === "semana" ? "Esta semana" : "Este mes";
+        return <KpiHero eb={eb} desc={detalle}
+          curvas={{ ventas: { a: cA.s, b: cB?.s ?? null }, pedidos: { a: cA.o, b: cB?.o ?? null }, ticket: { a: cA.t, b: cB?.t ?? null } }}
+          tabs={{
+            ventas: { label: "Ventas", corto: "Ventas", value: fmt(hoy.productSales), color: "#E9A23B", d: <Delta v={ant ? pct(hoy.productSales, ant.productSales) : null} vs={P.vs} vsc={P.vsc} cmp={ant ? fmt(ant.productSales) : undefined} sd={P.pas} />, mini: dlt(ant ? pct(hoy.productSales, ant.productSales) : null) },
+            pedidos: { label: "Pedidos", corto: "Pedidos", value: hoy.ordersCount.toLocaleString("es-CL"), color: "#16A34A", d: ant ? <Delta v={hoy.ordersCount - ant.ordersCount} unit={Math.abs(hoy.ordersCount - ant.ordersCount) === 1 ? " pedido" : " pedidos"} vs={P.vs} vsc={P.vsc} cmp={`${ant.ordersCount} ${ant.ordersCount === 1 ? "pedido" : "pedidos"}`} /> : <Delta v={null} sd={P.pas} />, mini: dlt(dPed, Math.abs(dPed ?? 0) === 1 ? " pedido" : " pedidos") },
+            ticket: { label: "Ticket promedio", corto: "Ticket", value: fmt(tk), color: "#3B82F6", d: <Delta v={ant ? pct(tk, tkA) : null} vs={P.vs} vsc={P.vsc} cmp={ant ? fmt(tkA) : undefined} sd={P.pas} />, mini: dlt(ant ? pct(tk, tkA) : null) },
+            descuentos: { label: "Descuentos", corto: "Descuentos", value: fmt(hoy.discountTotal || 0), color: "#8B5CF6", d: <em className="q-kd">{descs.length ? `En ${descs.length} ${descs.length === 1 ? "canal" : "canales"} · cupones y promos` : "Cupones y promos"}</em>, mini: <em className="q-kh-md0">{descs.length ? `${descs.length} ${descs.length === 1 ? "canal" : "canales"}` : "sin descuentos"}</em> },
+          }} />;
+      })()}
       {/* Delivery (dueño, dic 2026, opción A): un solo bloque con la entrega promedio, los despachos y lo cobrado en
           despacho; con varias sucursales, una tablita por sucursal. */}
       {(() => {
@@ -1007,10 +1100,39 @@ export function Styles() {
     .q-dl-tb .h{font-size:11px;color:#A8A29E;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border:0;padding-bottom:2px}
     .q-dl-tb span{text-align:right;font-variant-numeric:tabular-nums}.q-dl-tb .h span:first-child{text-align:left}.q-dl-tb b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     @media(max-width:600px){.q-dl-st b{font-size:17px}.q-dl-tb>div{grid-template-columns:1fr 34px 54px 72px;font-size:12.5px}}
+    .q-kh{position:relative;overflow:hidden;border-radius:22px;border:1px solid #EFE7D6;background:radial-gradient(120% 90% at 0% 0%,#FBEFD6 0%,#FCF6EA 40%,#FFFFFF 78%);padding:20px 22px 0;margin:18px 0 14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,44%);gap:0 28px}
+    .q-kh-tb{grid-column:1/-1;display:flex;gap:22px;border-bottom:1px solid #EDE9E1;overflow-x:auto;scrollbar-width:none}.q-kh-tb::-webkit-scrollbar{display:none}
+    .q-kh-tb button{all:unset;cursor:pointer;padding:0 0 11px;font-size:15px;font-weight:600;color:#A8A29E;white-space:nowrap;position:relative}
+    .q-kh-tb button.on{color:#44403C}.q-kh-tb button.on:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px;background:#F0B03A}
+    .q-kh-tb button:focus-visible{outline:2px solid #F0B03A;outline-offset:3px;border-radius:4px}
+    .q-kh-c{display:none}
+    .q-kh-iz{padding:16px 0 20px;min-width:0}
+    .q-kh-eb{display:block;font-size:11.5px;font-weight:700;letter-spacing:.08em;color:#A8A29E;text-transform:uppercase}
+    .q .q-kh-n{display:block;font-size:48px;font-weight:800;line-height:1.05;letter-spacing:-.03em;color:#44403C;font-variant-numeric:tabular-nums;margin:6px 0 6px}
+    .q-kh-d .q-kd{font-size:13px}
+    .q-kh-ds{max-width:420px}
+    .q-kh-mi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+    .q-kh-mi button{all:unset;cursor:pointer;background:rgba(255,255,255,.82);border:1px solid #EEEAE3;border-radius:16px;padding:11px 12px;min-width:0;transition:border-color .15s,box-shadow .15s}
+    .q-kh-mi button:hover{border-color:#E7DCC4;box-shadow:0 4px 14px rgba(120,90,30,.07)}.q-kh-mi button:focus-visible{outline:2px solid #F0B03A;outline-offset:2px}
+    .q-kh-mi small{display:flex;align-items:center;gap:6px;font-size:12px;color:#78716C;font-weight:600;white-space:nowrap;overflow:hidden}
+    .q-kh-mi small i{width:7px;height:7px;border-radius:50%;flex:none}
+    .q .q-kh-mi b{display:block;font-size:20px;font-weight:800;margin:3px 0 1px;color:#44403C;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .q-kh-mi em{display:block;font-style:normal;font-size:11.5px;font-weight:700;white-space:nowrap}
+    .q-kh-mu{color:#15803D}.q-kh-mdn{color:#DC2626}.q-kh-md0{color:#A8A29E;font-weight:600!important}
+    .q-kh-de{align-self:end;min-width:0;margin-right:-22px}
+    .q-kh-cv{display:block;width:100%;height:190px}.q-kh-cv0{height:24px}
+    @media(max-width:900px){
+      .q-kh{grid-template-columns:minmax(0,1fr);padding:18px 16px 0;margin:14px 0 12px}
+      .q-kh-tb{gap:18px}.q-kh-l{display:none}.q-kh-c{display:inline}
+      .q .q-kh-n{font-size:40px}
+      .q-kh-iz{padding:14px 0 6px}
+      .q-kh-mi{gap:7px;margin-top:14px}.q-kh-mi button{padding:10px 9px}.q .q-kh-mi b{font-size:16px}.q-kh-mi small{font-size:11.5px;gap:5px}
+      .q-kh-de{margin:0 -16px}.q-kh-cv{height:88px}
+    }
     .q-kx{display:block;margin-top:6px;font-size:11.5px;color:var(--ink3);line-height:1.4}
-    .q-kc .q-kx:has(.q-kxr){display:grid;gap:8px;margin-top:8px}.q-kxr{display:block;min-width:0}
+    .q-kx:has(.q-kxr){display:grid;gap:8px;margin-top:8px}.q-kxr{display:block;min-width:0}
     .q-kxt{display:flex;justify-content:space-between;align-items:baseline;gap:6px}.q-kxt>span{font-size:12px;font-weight:600;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-    .q-kc .q-kx .q-kxt b{font:700 12px/1.4 Inter,system-ui,sans-serif;letter-spacing:0;color:var(--ink2);flex:none;margin:0;font-variant-numeric:tabular-nums}
+    .q .q-kx .q-kxt b{font:700 12px/1.4 Inter,system-ui,sans-serif;letter-spacing:0;color:var(--ink2);flex:none;margin:0;font-variant-numeric:tabular-nums}
     .q-kxr em{display:block;font-style:normal;font-size:11px;color:var(--mute);margin-top:1px}
     .q-kxr i{display:block;height:4px;border-radius:9px;background:#F1EEFB;margin-top:4px;overflow:hidden}.q-kxr i u{display:block;height:100%;border-radius:9px;background:#A78BFA}
     .q-kxl{display:flex;justify-content:space-between;gap:8px}.q-kxl>span{min-width:0}.q-kx .q-kxl b{font:600 11.5px/1.5 Inter,system-ui,sans-serif;letter-spacing:0;color:var(--ink2);flex:none;margin:0}.q-kxl+.q-kxl{margin-top:2px}
