@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { CRM_ESTADOS, CRM_GRUPOS, ESTADOS_COMO_NUEVO, estadoCrm } from "@/lib/ventas/crm";
 import { sincronizarLocalesSinLead } from "@/lib/ventas/crm-sync";
-import { CRM_CON_CONTACTO, NIVEL_QC, clientesQC, etiquetaQC, leadsOcultosPorCuenta } from "@/lib/ventas/crm-clientes";
+import { CRM_CON_CONTACTO, NIVEL_QC, clientesQC, etiquetaQC, nivelesQC } from "@/lib/ventas/crm-clientes";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "CRM · QuieroComer Ventas" };
@@ -32,13 +32,19 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   const estado = one(sp.estado);
   const orden = one(sp.orden) === "registro" ? "registro" : "actividad";
   const pagina = Math.max(1, parseInt(one(sp.p)) || 1);
+  // Filtro «QuieroComer» (dueño, dic 2026): clientes con plan, en prueba o los que aún no lo son.
+  const qcf = ["cliente", "prueba", "no"].includes(one(sp.qc)) ? one(sp.qc) : "";
+  const niv = qcf ? await nivelesQC().catch(() => ({ cliente: [] as string[], prueba: [] as string[] })) : null;
+  const filtroQC: Prisma.LeadWhereInput =
+    !niv ? {}
+    : qcf === "cliente" ? { OR: [{ id: { in: niv.cliente } }, { crmStatus: "cliente_qc" }] }
+    : qcf === "prueba" ? { id: { in: niv.prueba } }
+    : { AND: [{ id: { notIn: [...niv.cliente, ...niv.prueba] } }, { crmStatus: { not: "cliente_qc" } }] };
 
-  // Los que ya son clientes de QuieroComer (plan pagado) no se muestran en el CRM (dueño, dic 2026).
-  const clientes = await leadsOcultosPorCuenta().catch(() => [] as string[]);
   const base: Prisma.LeadWhereInput = {
     AND: [
       CRM_CON_CONTACTO,
-      clientes.length ? { id: { notIn: clientes } } : {},
+      filtroQC,
       origen === "web" ? { sellerId: null } : origen === "terreno" ? { sellerId: { not: null } } : {},
       q ? { OR: ["localName", "ownerName", "email", "whatsapp", "commune", "city", "generatedSlug"].map((f) => ({ [f]: { contains: q, mode: "insensitive" } })) } : {},
     ],
@@ -70,7 +76,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   const cuenta = (estados: readonly string[] | null) => porEstado.filter((r) => !estados || estados.includes(r.crmStatus)).reduce((a, r) => a + r._count._all, 0);
   const href = (cambios: Record<string, string | number | null>) => {
     const u = new URLSearchParams();
-    const actual: Record<string, string> = { ver, q, origen, estado, orden: orden === "registro" ? "registro" : "", p: pagina > 1 ? String(pagina) : "" };
+    const actual: Record<string, string> = { ver, q, origen, estado, qc: qcf, orden: orden === "registro" ? "registro" : "", p: pagina > 1 ? String(pagina) : "" };
     for (const [k, v] of Object.entries({ ...actual, ...cambios })) if (v && !(k === "ver" && v === "todos")) u.set(k, String(v));
     const s = u.toString();
     return `/ventas/crm${s ? `?${s}` : ""}`;
@@ -102,6 +108,12 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
           <option value="">Cualquier estado</option>
           {CRM_ESTADOS.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
         </select>
+        <select className="ventas-input" name="qc" defaultValue={qcf} aria-label="QuieroComer">
+          <option value="">Clientes y no clientes</option>
+          <option value="cliente">Clientes QuieroComer</option>
+          <option value="prueba">En prueba</option>
+          <option value="no">Aún no son clientes</option>
+        </select>
         <select className="ventas-input" name="origen" defaultValue={origen} aria-label="Origen">
           <option value="">Web y terreno</option>
           <option value="web">Solo web</option>
@@ -112,7 +124,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
           <option value="registro">Fecha de registro</option>
         </select>
         <button className="ventas-btn ghost" style={{ background: "#fff" }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>Buscar</button>
-        {(q || origen || estado || orden === "registro") && <Link href={href({ q: null, origen: null, estado: null, orden: null, p: null })} className="ventas-btn ghost">Limpiar</Link>}
+        {(q || origen || estado || qcf || orden === "registro") && <Link href={href({ q: null, origen: null, estado: null, qc: null, orden: null, p: null })} className="ventas-btn ghost">Limpiar</Link>}
       </form>
 
       {leads.length === 0 ? (

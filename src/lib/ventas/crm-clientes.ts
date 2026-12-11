@@ -27,7 +27,7 @@ export const CRM_CON_CONTACTO: Prisma.LeadWhereInput = {
       },
     },
     // Borrados desde la ficha («Borrar cliente»): quedan guardados, pero no se muestran.
-    { crmStatus: { notIn: ["eliminado", "cliente_qc"] } }, // y los marcados a mano como «Cliente QuieroComer»
+    { crmStatus: { not: "eliminado" } },
     {
       OR: [
         { AND: [{ email: { not: "" } }, { NOT: { email: { endsWith: ".invalid", mode: "insensitive" } } }] },
@@ -111,19 +111,19 @@ export async function clientesQC(leads: LeadMin[]): Promise<Map<string, ClienteQ
   return out;
 }
 
-/** Ids de los leads que el CRM no muestra (dueño, dic 2026): los que ya son clientes de QuieroComer (algún local con
- *  plan pagado). Los «En prueba» y los que solo tienen cuenta sí se muestran. Se detectan con
- *  clientesQC (mismas cuatro formas de encontrar la cuenta). No se borra nada. */
-export const leadsOcultosPorCuenta = unstable_cache(calcularOcultos, ["crm-ocultos-solo-clientes-v2"], { revalidate: 120 }); // 2 min: no frena cada carga del CRM
+/** Leads del CRM agrupados por si ya están en QuieroComer, para el filtro «QuieroComer» del CRM (dueño, dic 2026):
+ *  cliente (algún local con plan pagado) y prueba (en prueba gratis). Mismas cuatro formas de encontrar la cuenta que
+ *  clientesQC. Guardado 2 min para no frenar cada carga del CRM. */
+export const nivelesQC = unstable_cache(calcularNiveles, ["crm-niveles-qc-v1"], { revalidate: 120 });
 
-async function calcularOcultos(): Promise<string[]> {
+async function calcularNiveles(): Promise<{ cliente: string[]; prueba: string[] }> {
   const leads = await prisma.lead.findMany({
     where: CRM_CON_CONTACTO,
     select: { id: true, email: true, whatsapp: true, generatedSlug: true, convertedToOwnerId: true },
   });
   const qc = await clientesQC(leads);
-  // Solo los que ya pagan un plan. Los que subieron su carta y crearon cuenta (sin plan) sí se muestran (dueño, dic 2026).
-  return [...qc.entries()].filter(([, c]) => c.nivel === "cliente").map(([id]) => id);
+  const de = (n: ClienteQC["nivel"]) => [...qc.entries()].filter(([, c]) => c.nivel === n).map(([id]) => id);
+  return { cliente: de("cliente"), prueba: de("prueba") };
 }
 
 /** Texto de la pastilla: «En prueba · día 3 de 7» (o el nombre del nivel). */
