@@ -30,6 +30,8 @@ const TEXTOS: Record<ModuloTuQr, { crumb: string; lead: string; card: string; ti
 const LADOS: [number, string][] = [[50, "5×5 cm"], [80, "8×8 cm"], [120, "12×12 cm"]];
 const PAD_MM = 5, MARGEN_MM = 10;
 const porHoja = (lado: number) => { const c = lado + PAD_MM * 2; return Math.floor((210 - MARGEN_MM * 2) / c) * Math.floor((297 - MARGEN_MM * 2) / c); };
+// Colores para el cartel (dueño, dic 2026): el de la marca va primero; también se puede elegir cualquiera.
+const COLORES = ["#E63946", "#E4572E", "#F59E0B", "#1FA855", "#0E9F8E", "#2563EB", "#7C3AED", "#DB2777", "#57534E"];
 const TAMANOS: [Tam, string, number, number][] = [["mesa", "Mesa 10×15", 100, 150], ["media", "Media carta", 140, 216], ["carta", "Carta", 216, 279]];
 
 const iniciales = (n: string) => n.trim().split(/\s+/).filter((w) => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "QC";
@@ -103,14 +105,11 @@ h1{font:900 ${u(31)}/1.04 Inter,sans-serif;letter-spacing:-.03em;color:${o.color
 .s{font:500 ${u(13.5)}/1.4 Inter,sans-serif;color:#6B675F;margin:0 0 ${u(16)};max-width:${u(250)}}
 .qr{padding:${u(9)};border-radius:${u(18)};box-shadow:0 0 0 ${u(3)} ${o.color};line-height:0}
 .qr img{width:${u(170)};height:${u(170)}}
-.cam{display:flex;align-items:center;gap:${u(7)};margin-top:${u(16)};font:700 ${u(12.5)} Inter,sans-serif;color:#57534E}
-.cam svg{width:${u(18)};height:${u(18)};color:${o.color}}
 .url{position:absolute;left:0;right:0;bottom:${u(14)};font:500 ${u(10.5)} 'JetBrains Mono',monospace;color:#9a968d}
 </style></head><body><div class="p">
 <div class="lg">${logo}<b>${esc(o.nombre)}</b></div>
 <h1>${esc(o.titulo)}</h1>${o.frase ? `<p class="s">${esc(o.frase)}</p>` : ""}
 <div class="qr"><img src="${o.png}" alt="QR"></div>
-<div class="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg>Escanea con la cámara de tu celular</div>
 <div class="url">${esc(o.destino)}</div>
 </div><script>window.addEventListener("load",function(){(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){setTimeout(function(){window.print()},250)})})</script></body></html>`;
 }
@@ -133,6 +132,7 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
   const [titulo, setTitulo] = useState("");
   const [frase, setFrase] = useState("");
   const [tam, setTam] = useState<Tam>("media");
+  const [colorCartel, setColorCartel] = useState<string | null>(null); // null = el color de la marca
   const [tipo, setTipo] = useState<"cartel" | "hoja">("cartel");
   const [conLogo, setConLogo] = useState(true);
   const [lado, setLado] = useState(80);
@@ -151,11 +151,12 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
       const j: Datos = await r.json();
       setD(j); setEstado("ok");
       setSel((s) => (j.modulos[modulo].some((o) => o.id === s) ? s : j.modulos[modulo][0]?.id || ""));
-      let guardado: { titulo?: string; frase?: string; tam?: Tam } = {};
+      let guardado: { titulo?: string; frase?: string; tam?: Tam; color?: string | null } = {};
       try { guardado = JSON.parse(localStorage.getItem(llave) || "{}"); } catch { /* sin almacenamiento */ }
       setTitulo(guardado.titulo ?? tx.titulo(j.local.nombre));
       setFrase(guardado.frase ?? tx.frase);
       if (guardado.tam && TAMANOS.some(([k]) => k === guardado.tam)) setTam(guardado.tam);
+      setColorCartel(guardado.color && /^#[0-9a-f]{6}$/i.test(guardado.color) ? guardado.color : null);
     } catch { setEstado("error"); }
   }, [rid, modulo, llave, tx]);
   useEffect(() => { load(); }, [load]);
@@ -164,6 +165,8 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
   const op = ops.find((o) => o.id === sel) || ops[0];
   const color = colorOk(d?.local.color || "");
   const ini = d ? iniciales(d.local.nombre) : "";
+  const colorC = colorCartel || color;
+  const paleta = [color, ...COLORES.filter((c) => c.toLowerCase() !== color.toLowerCase())];
 
   useEffect(() => {
     if (!op || !d) return;
@@ -176,8 +179,8 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
   // Recuerda el texto y el tamaño del cartel en este navegador.
   useEffect(() => {
     if (estado !== "ok") return;
-    try { localStorage.setItem(llave, JSON.stringify({ titulo, frase, tam })); } catch { /* sin almacenamiento */ }
-  }, [titulo, frase, tam, estado, llave]);
+    try { localStorage.setItem(llave, JSON.stringify({ titulo, frase, tam, color: colorCartel })); } catch { /* sin almacenamiento */ }
+  }, [titulo, frase, tam, colorCartel, estado, llave]);
 
   const mes = useMemo(() => new Date().toLocaleString("es-CL", { month: "long", timeZone: "America/Santiago" }), []);
   const n = op ? d?.escaneos[op.clave] || 0 : 0;
@@ -218,7 +221,7 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
     const [, , w, h] = TAMANOS.find(([k]) => k === tam)!;
     const win = window.open("", "_blank");
     if (!win) { say("Permite las ventanas emergentes para imprimir"); return; }
-    win.document.write(htmlCartel({ png, titulo: titulo.trim() || tx.titulo(d.local.nombre), frase: frase.trim(), nombre: d.local.nombre, logo: d.local.logo, color, destino: op.destino, w, h }));
+    win.document.write(htmlCartel({ png, titulo: titulo.trim() || tx.titulo(d.local.nombre), frase: frase.trim(), nombre: d.local.nombre, logo: d.local.logo, color: colorC, destino: op.destino, w, h }));
     win.document.close();
   };
 
@@ -288,19 +291,28 @@ export default function TuQrModulo({ modulo }: { modulo: ModuloTuQr }) {
               </>) : (<>
               <p className="tq-sub">Listo con tu logo y tu color. Lo imprimes en cualquier impresora o lo guardas en PDF.</p>
               <div className="tq-cart">
-                <div className="tq-mini" style={{ ["--c" as string]: color }}>
+                <div className="tq-mini" style={{ ["--c" as string]: colorC }}>
                   {d.local.logo ? <img className="tq-ml" src={d.local.logo} alt="" /> : <span className="tq-ml">{ini}</span>}
                   <span className="tq-mn">{d.local.nombre}</span>
                   <span className="tq-mt">{titulo || tx.titulo(d.local.nombre)}</span>
                   {frase && <span className="tq-mf">{frase}</span>}
                   {png ? <img className="tq-mq" src={png} alt="" /> : <span className="tq-mq" />}
-                  <span className="tq-ms">Escanea con la cámara de tu celular</span>
                 </div>
                 <div className="tq-form">
                   <label className="tq-lbl" htmlFor={`tq-t-${modulo}`}>Texto del cartel</label>
                   <input id={`tq-t-${modulo}`} className="tq-in" value={titulo} maxLength={48} onChange={(e) => setTitulo(e.target.value)} />
                   <label className="tq-lbl" htmlFor={`tq-f-${modulo}`}>Frase</label>
                   <input id={`tq-f-${modulo}`} className="tq-in" value={frase} maxLength={80} placeholder="Opcional" onChange={(e) => setFrase(e.target.value)} />
+                  <div className="tq-lbl">Color</div>
+                  <div className="tq-col">
+                    {paleta.map((c, k) => (
+                      <button key={c} type="button" title={k === 0 ? "Color de tu marca" : c} aria-label={k === 0 ? "Color de tu marca" : `Color ${c}`}
+                        className={colorC.toLowerCase() === c.toLowerCase() ? "on" : ""} style={{ background: c }} onClick={() => setColorCartel(k === 0 ? null : c)} />
+                    ))}
+                    <label className={`tq-colx${!paleta.some((c) => c.toLowerCase() === colorC.toLowerCase()) ? " on" : ""}`} title="Otro color" style={paleta.some((c) => c.toLowerCase() === colorC.toLowerCase()) ? undefined : { background: colorC }}>
+                      <input type="color" aria-label="Elegir otro color" value={colorC} onChange={(e) => setColorCartel(e.target.value)} />
+                    </label>
+                  </div>
                   <div className="tq-lbl">Tamaño</div>
                   <div className="tq-sz">{TAMANOS.map(([k, l]) => <button key={k} type="button" className={`tq-chip${tam === k ? " on" : ""}`} onClick={() => setTam(k)}>{l}</button>)}</div>
                   <Btn onClick={imprimir} disabled={!png}><Printer />Imprimir cartel</Btn>
@@ -345,12 +357,16 @@ const CSS = `
 .tq-mt{font-weight:900;font-size:13px;line-height:1.08;color:var(--c);margin:7px 0 4px;letter-spacing:-.02em;overflow-wrap:anywhere}
 .tq-mf{font-size:6.5px;color:var(--ink3);margin-bottom:6px;line-height:1.35}
 .tq-mq{width:72px;height:72px;padding:3px;border-radius:7px;box-shadow:0 0 0 1.5px var(--c);display:block;background:#fff}
-.tq-ms{font-weight:600;font-size:6.5px;color:var(--ink3);margin-top:6px}
 .tq-form{min-width:0}
 .tq-lbl{display:block;font-size:12px;font-weight:700;color:var(--ink3);margin:0 0 6px;text-transform:uppercase;letter-spacing:.04em}
 .tq-in{width:100%;padding:10px 12px;border-radius:10px;border:0;box-shadow:inset 0 0 0 1px var(--pline);font:inherit;font-size:16px;color:var(--ink);background:#fff;margin-bottom:14px;outline:none;box-sizing:border-box}
 .tq-in:focus{box-shadow:inset 0 0 0 2px var(--amber)}
 .tq-sz{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.tq-col{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+.tq .tq-col button,.tq-colx{width:28px;height:28px;border-radius:999px;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);cursor:pointer;position:relative}
+.tq .tq-col button.on,.tq-colx.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--amber)}
+.tq-colx{background:conic-gradient(#E63946,#F59E0B,#1FA855,#2563EB,#7C3AED,#DB2777,#E63946);display:inline-block;overflow:hidden}
+.tq-colx input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:0;padding:0}
 .tq-tabs{display:flex;gap:6px;margin:10px 0 12px;flex-wrap:wrap}
 .tq-hoja{width:150px;aspect-ratio:210/297;border-radius:6px;background:#fff;box-shadow:0 10px 24px -10px rgba(87,83,78,.35),inset 0 0 0 1px var(--line);padding:7px;box-sizing:border-box;overflow:hidden}
 .tq-hg{display:grid;gap:0}.tq-hg span{aspect-ratio:1;border:.5px dashed #c9c5bd;padding:8%;box-sizing:border-box;line-height:0}.tq-hg img{width:100%;height:100%}
