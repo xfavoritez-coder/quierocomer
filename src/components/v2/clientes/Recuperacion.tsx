@@ -6,7 +6,7 @@
 //       /api/panel/ecommerce/recovery/import (clientes de antes, ya existía).
 // Direcciones: ?ver=recuperados|en-espera|no-volvieron|proximos · ?cliente=<nombre> (panel) · ?configurar=1 (panel) ·
 //   ?como=1 (modal «¿Cómo funciona?») · ?resp=con|sin (respuestas de la encuesta, con o sin comentario) · ?periodo=7d|30d|mes|mes-pasado (Resultados; sin nada = desde siempre) · ?orden=recuperado|contacto|sin-venir|monto&dir=asc (lista; por defecto lo más nuevo arriba).
-import { useVistaSucursal } from "@/components/v2/vistaSucursal";
+import { useVistaSucursal, tituloDeVista } from "@/components/v2/vistaSucursal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -190,7 +190,7 @@ export default function RecuperacionV2() {
       <V2Styles /><CrmStyles /><style>{RESP_CSS}</style>
       <div className="cr-hd">
         <div className="cr-ttl"><h1>Recuperación</h1><button className="cr-como" onClick={() => setSp({ como: "1", cliente: null, configurar: null })}><CircleHelp />¿Cómo funciona?</button></div>
-        <p>Encuesta y cupón automáticos para los que dejaron de venir.{ids ? <> · <b>{vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"}</b> ({ids.length})</> : null}</p>
+        <p>Encuesta y cupón automáticos para los que dejaron de venir.{ids ? <> · <b>{tituloDeVista(vista)}</b> ({ids.length})</> : null}</p>
       </div>
       {err && <div className="cr-err">{err} <button className="cr-lnk" onClick={load}>Reintentar</button></div>}
       {!datos ? (!err && <Girando texto="Cargando recuperación…" />) : (<>

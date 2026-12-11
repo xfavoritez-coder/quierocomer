@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, Download, Lock, Mail, MessageCircle, MoreHorizontal, Merge, Pencil, Phone, Search, SlidersHorizontal, Trash2, Undo2, X } from "lucide-react";
-import { useVistaSucursal } from "@/components/v2/vistaSucursal";
+import { useVistaSucursal, tituloDeVista } from "@/components/v2/vistaSucursal";
 import { useAdminSession } from "@/lib/admin/useAdminSession";
 import { usePanelSession } from "@/lib/admin/usePanelSession";
 import { canAccess, maxVisibleClients } from "@/lib/plans";
@@ -253,7 +253,7 @@ export default function ClientesV2() {
       <V2Styles /><ClStyles />
       <PageHead
         title="Clientes"
-        lead={ids ? <>Los clientes de <b>{vista.tipo === "marca" ? `Todas · ${vista.marca}` : "todas tus sucursales"}</b> ({ids.length}), de todos los canales.</> : "Todos tus clientes de todos los canales, en un solo lugar."}
+        lead={ids ? <>Los clientes de <b>{vista.tipo === "todas" ? "todas tus sucursales" : tituloDeVista(vista)}</b> ({ids.length}), de todos los canales.</> : "Todos tus clientes de todos los canales, en un solo lugar."}
         actions={<Btn onClick={exportar} title={canExport ? "Descargar en CSV" : "Disponible en un plan superior"} className={canExport ? "" : "q-cl-off"}>{canExport ? <Download /> : <Lock />}Exportar</Btn>}
       />
       {err && <div className="q-err">{err}</div>}

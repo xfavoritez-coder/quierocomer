@@ -9,7 +9,14 @@ import { createContext, useContext } from "react";
 export type VistaSucursal =
   | { tipo: "una" }
   | { tipo: "todas"; ids: string[] }
-  | { tipo: "marca"; marca: string; ids: string[] };
+  | { tipo: "marca"; marca: string; ids: string[] }
+  // Varias sucursales marcadas a mano en el selector (dueño, dic 2026): p. ej. solo Providencia y Recoleta.
+  | { tipo: "varias"; ids: string[] };
+
+/** Nombre de una vista de varias sucursales para los títulos de cada sección. */
+export function tituloDeVista(v: VistaSucursal): string {
+  return v.tipo === "marca" ? `Todas · ${v.marca}` : v.tipo === "varias" ? `${v.ids.length} sucursales elegidas` : "Todas las sucursales";
+}
 
 export const VISTA_KEY = "qc_v2_vista";
 
@@ -21,7 +28,7 @@ export function useVistaSucursal(): VistaSucursal {
   return useContext(VistaSucursalContext);
 }
 
-/** Lee lo guardado: "todas", "marca:<clave>" o "" (una sucursal). */
+/** Lee lo guardado: "todas", "marca:<clave>", "varias:<id>,<id>…" o "" (una sucursal). */
 export function leerVista(): string {
   try { return localStorage.getItem(VISTA_KEY) || ""; } catch { return ""; }
 }

@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Mail, Phone, Plus } from "lucide-react";
 import { useSessionContext } from "@/lib/admin/SessionContext";
-import { useVistaSucursal } from "@/components/v2/vistaSucursal";
+import { useVistaSucursal, tituloDeVista } from "@/components/v2/vistaSucursal";
 import { Btn, Panel, Toast, V2Styles } from "@/components/v2/ui";
 import { CrmStyles, Franja, Interruptor, Kpis, Paginador, SNum, Seg, Stars, ValoracionFila, VfStyles, cuando, n1, useUrl } from "./crm";
 
@@ -75,7 +75,7 @@ export default function SatisfaccionV2({ solo }: { solo?: "encuesta" | "resenas"
       <V2Styles /><CrmStyles /><SaStyles />
       <div className="cr-hd">
         <h1>{solo === "encuesta" ? "Encuestas" : solo === "resenas" ? "Reseñas de la carta" : "Satisfacción y reseñas"}</h1>
-        <p>{solo === "encuesta" ? "Qué opinan tus clientes de sus pedidos online." : solo === "resenas" ? "Lo que dejan tus clientes desde la carta del menú digital." : "Qué opinan tus clientes de sus pedidos y de tu local."}{ids ? <> · <b>{vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"}</b> ({ids.length})</> : null}</p>
+        <p>{solo === "encuesta" ? "Qué opinan tus clientes de sus pedidos online." : solo === "resenas" ? "Lo que dejan tus clientes desde la carta del menú digital." : "Qué opinan tus clientes de sus pedidos y de tu local."}{ids ? <> · <b>{tituloDeVista(vista)}</b> ({ids.length})</> : null}</p>
       </div>
       {err && <div className="cr-err">{err} <button className="cr-lnk" onClick={load}>Reintentar</button></div>}
       {!datos ? (!err && <CargaQC enPagina />) : (<>

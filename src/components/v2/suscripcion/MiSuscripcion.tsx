@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, CreditCard, Gift, Lock, RefreshCw, Tag, X, FileText, Receipt, Building2, MapPin, CircleX } from "lucide-react";
 import { guardarVista } from "@/components/v2/vistaSucursal";
 import { dctoMulti } from "@/lib/precios/catalogo";
-import { useVistaSucursal } from "@/components/v2/vistaSucursal";
+import { useVistaSucursal, tituloDeVista } from "@/components/v2/vistaSucursal";
 import SuscripcionTodas from "./SuscripcionTodas";
 import VitrinaPlan, { calcularHoy, textoBono, type Bono, type PedidosCiclo } from "./VitrinaPlan";
 import { aplicarPrecios, calcular, cobrosAlContratar, idCatalogo, mismaSeleccion, modulo, nombreItem, seleccionDe, type Promo, type Seleccion } from "@/lib/precios/catalogo";
@@ -40,7 +40,7 @@ const CANCEL_MOTIVOS = ["Es muy caro", "No lo estoy usando", "Me cambio a otro s
 /** Con «Todas las sucursales» (o una marca) se pagan varias juntas; con una, su plan y su pago. */
 export default function MiSuscripcionV2() {
   const vista = useVistaSucursal();
-  return vista.tipo === "una" ? <UnaSucursal /> : <SuscripcionTodas ids={vista.ids} titulo={vista.tipo === "marca" ? `Todas · ${vista.marca}` : "Todas las sucursales"} />;
+  return vista.tipo === "una" ? <UnaSucursal /> : <SuscripcionTodas ids={vista.ids} titulo={tituloDeVista(vista)} />;
 }
 
 function UnaSucursal() {

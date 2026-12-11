@@ -481,12 +481,19 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       const m = marcas.find((x) => x.k === vistaRaw.slice(6));
       if (m && m.rs.length > 1 && m.rs.some((r) => r.id === selected?.id)) return { tipo: "marca", marca: m.marca, ids: m.rs.map((r) => r.id) };
     }
+    if (vistaRaw.startsWith("varias:")) {
+      // Solo las que siguen existiendo; con menos de dos (o sin la elegida adentro) vuelve a una sucursal.
+      const pedidas = new Set(vistaRaw.slice(7).split(","));
+      const ids = restaurants.filter((r) => pedidas.has(r.id)).map((r) => r.id);
+      if (ids.length > 1 && ids.includes(selected?.id)) return { tipo: "varias", ids };
+    }
     return { tipo: "una" };
   }, [multi, vistaRaw, restaurants, marcas, selected?.id]);
   // Tarjeta de la cabecera: título (local, marca o «Todas las sucursales») y debajo la sucursal.
-  const tituloVista = vista.tipo === "todas" ? "Todas las sucursales" : vista.tipo === "marca" ? vista.marca : (selected?.name || "Local");
-  const subVista = vista.tipo === "todas" ? `${restaurants.length} locales` : vista.tipo === "marca" ? "Todas las sucursales" : (selected ? lugar(selected) : "");
-  const nombreVista = vista.tipo === "todas" ? "Todas las sucursales" : vista.tipo === "marca" ? `Todas · ${vista.marca}` : etiqueta(selected);
+  const nombresVarias = vista.tipo === "varias" ? restaurants.filter((r) => vista.ids.includes(r.id)).map((r) => etiqueta(r)).join(", ") : "";
+  const tituloVista = vista.tipo === "todas" ? "Todas las sucursales" : vista.tipo === "marca" ? vista.marca : vista.tipo === "varias" ? `${vista.ids.length} sucursales` : (selected?.name || "Local");
+  const subVista = vista.tipo === "todas" ? `${restaurants.length} locales` : vista.tipo === "marca" ? "Todas las sucursales" : vista.tipo === "varias" ? nombresVarias : (selected ? lugar(selected) : "");
+  const nombreVista = vista.tipo === "todas" ? "Todas las sucursales" : vista.tipo === "marca" ? `Todas · ${vista.marca}` : vista.tipo === "varias" ? `${vista.ids.length} sucursales` : etiqueta(selected);
   // Notificaciones de la vista: la sucursal elegida o todas las de «Todas» / «Todas · marca».
   const idsAvisos = useMemo(() => (vista.tipo === "una" ? (selected?.id ? [selected.id] : []) : vista.ids), [vista, selected?.id]);
   // Números del menú (dueño, dic 2026): pedidos activos del Punto de venta siempre al día (realtime de PosOrder,
@@ -545,6 +552,22 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
     // La sucursal elegida queda dentro de la marca (el POS en «todas» parte de ella).
     if (!rs.some((r) => r.id === selected?.id)) setSelectedRestaurant(rs[0].id);
   };
+  // Varias sucursales (dueño, dic 2026): se marcan con el cuadro de cada una y se ven juntas con «Ver N sucursales».
+  // Al abrir el selector parten marcadas las de la vista actual si es «varias».
+  const [marcadas, setMarcadas] = useState<string[]>([]);
+  useEffect(() => { if (locOpen) setMarcadas(vista.tipo === "varias" ? vista.ids : []); }, [locOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const marcar = (id: string) => setMarcadas((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
+  const verMarcadas = () => {
+    const ids = restaurants.map((r) => r.id).filter((id) => marcadas.includes(id));
+    if (!ids.length) return;
+    if (ids.length === 1) return elegirSucursal(ids[0]);
+    if (ids.length === restaurants.length) return elegirTodas();
+    const v = `varias:${ids.join(",")}`;
+    guardarVista(v); setVistaRaw(v); setLocOpen(false); setMob(false);
+    // La sucursal elegida queda dentro de las marcadas (el POS en «varias» parte de ella).
+    if (!ids.includes(selected?.id)) setSelectedRestaurant(ids[0]);
+  };
+  const conMarcar = multi && restaurants.length > 2;
   const elegirSucursal = (id: string) => {
     // En celular, elegir sucursal cierra el cajón y se ve la misma sección del local elegido.
     guardarVista(""); setVistaRaw(""); setLocOpen(false); setMeOpen(false); setMob(false);
@@ -869,8 +892,13 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
                   )}
                   {rs.map((r) => {
                     const on = vista.tipo === "una" && r.id === selected?.id;
+                    const mk = marcadas.includes(r.id);
                     return (
                       <button key={r.id} className={`v2-popi v2-pin${on ? " on" : ""}`} onClick={() => elegirSucursal(r.id)}>
+                        {conMarcar && (
+                          <span className={`v2-mk${mk ? " si" : ""}`} role="checkbox" aria-checked={mk} aria-label={`Marcar ${lugar(r) || r.name}`}
+                            onClick={(e) => { e.stopPropagation(); marcar(r.id); }}><i>{mk && <Check />}</i></span>
+                        )}
                         <span>{lugar(r) || r.name}</span><Num n={activos?.[r.id]} rs={[r]} />
                         {on && !(activos && typeof activos[r.id] === "number") && <Check className="ck" />}
                       </button>
@@ -885,7 +913,13 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
                 {multi && <Link className="v2-popi" href={`${basePath}/configuracion/sucursales`} onClick={() => setLocOpen(false)}><Settings className="i" />Administrar sucursales</Link>}
               </div>
             )}
-            {multi && activos && <p className="v2-pnote">El número son las notificaciones sin leer.</p>}
+            {multi && (activos || conMarcar) && <p className="v2-pnote">{conMarcar ? "Marca el cuadro de cada sucursal para ver varias juntas. " : ""}{activos ? "El número son las notificaciones sin leer." : ""}</p>}
+            {conMarcar && marcadas.length > 0 && (
+              <div className="v2-mkbar">
+                <button type="button" className="v2-mkx" onClick={() => setMarcadas([])}>Limpiar</button>
+                <button type="button" className="v2-mkgo" onClick={verMarcadas}>{marcadas.length === 1 ? "Ver solo esa sucursal" : `Ver ${marcadas.length} sucursales`}</button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1046,7 +1080,13 @@ const CSS = `
 .v2-tg:hover{background:var(--hover);color:var(--ink)!important}.v2-tg svg{width:17px;height:17px}
 .v2-pt{font-size:12px;font-weight:700;color:var(--mute);padding:6px 9px 4px}
 .v2-pg{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:600;color:var(--ink3);padding:10px 9px 4px}.v2-pg .v2-logo{border-radius:5px}
-.v2-pin{padding-left:35px!important}
+.v2-pin{padding-left:35px!important;position:relative}
+.v2-mk{position:absolute;left:0;top:0;bottom:0;width:34px;display:grid;place-items:center;cursor:pointer}
+.v2-mk i{width:17px;height:17px;border-radius:5px;border:1.5px solid #D6D3D1;background:#fff;display:grid;place-items:center;transition:background .12s,border-color .12s}
+.v2-mk:hover i{border-color:#A8A29E}.v2-mk.si i{background:#FEAC01;border-color:#FEAC01}.v2-mk i svg{width:12px;height:12px;color:#fff;stroke-width:3}
+.v2-mkbar{position:sticky;bottom:-6px;margin:6px -6px -6px;padding:8px;background:#fff;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;border-radius:0 0 14px 14px}
+.v2-mkx{padding:9px 12px;border-radius:9px;font-size:13px;font-weight:600;color:var(--ink3);white-space:nowrap}.v2-mkx:hover{background:#F5F5F4}
+.v2-mkgo{flex:1;padding:9px 14px;border-radius:9px;background:#FEAC01;color:#fff!important;font-size:13.5px;font-weight:700;white-space:nowrap}.v2-mkgo:hover{background:#F0A000}
 .v2-pico{width:28px;height:28px;border-radius:8px;background:#F3F1ED;display:grid;place-items:center;color:var(--ink3);flex:none!important}.v2-pico svg{width:15px;height:15px}
 .v2-psrch{display:flex;align-items:center;gap:8px;height:34px;margin:2px 2px 6px;padding:0 10px;border-radius:9px;background:#F5F3F0}.v2-psrch .i{width:14px;height:14px;color:var(--mute)}.v2-psrch input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:13px;color:var(--ink)}
 .v2-popi.on{color:var(--ink)!important;font-weight:600}
