@@ -356,22 +356,26 @@ function ExpiryBanner({ restaurantId, v2 = false, billing }: { restaurantId: str
     const enPlazo = vencio && !!plazo && plazo.getTime() > now.getTime();
     // Cuando toca pagar, el botón abre directo la ventana de pago (?revisar=1); si no, lleva a elegir plan.
     const PAGAR = "/panel/suscripcion?revisar=1", PLANES = "/panel/suscripcion";
-    const [tit, txt, cta, href] = isFreeNeverTried
-      ? ["Prueba todo gratis por 7 días", "Elige tu plan y empieza hoy.", "Empezar prueba", PLANES]
-      : enPlazo ? [`Tu plan venció el ${fechaCl(periodEnd!)}`, `Paga antes del ${fechaCl(plazo!)} para que tu tienda, tu carta y tus pedidos sigan funcionando.`, "Pagar ahora", PAGAR]
-      : isExpired || isFreeTrialExpired ? ["Tu menú digital está fuera de línea", "Elige tu plan para que tus clientes vuelvan a verlo.", "Ver planes", PLANES]
-      : isToday ? ["Tu plan vence hoy", "Paga hoy y sigues sin cortes.", "Pagar ahora", PAGAR]
-      : isTomorrow ? ["Tu plan vence mañana", "Paga ahora y sigues sin cortes.", "Pagar ahora", PAGAR]
-      : ["Tu plan vence en 2 días", "Paga ahora y sigues sin cortes.", "Pagar ahora", PAGAR];
+    // Días de holgura que quedan (mismo cálculo que Mi suscripción): el dueño ve al tiro cuánto le queda.
+    const quedan = plazo ? Math.ceil((plazo.getTime() - now.getTime()) / 86400000) : 0;
+    const quedanTxt = quedan > 1 ? `Te quedan ${quedan} días para pagar` : quedan === 1 ? "Te queda 1 día para pagar" : "Hoy es el último día para pagar";
+    // [título en computador, texto en computador, título corto en celular, botón, link]. En celular va en UNA línea.
+    const [tit, txt, corto, cta, href] = isFreeNeverTried
+      ? ["Prueba todo gratis por 7 días", "Elige tu plan y empieza hoy.", "Prueba gratis 7 días", "Empezar prueba", PLANES]
+      : enPlazo ? [`Tu plan venció · ${quedanTxt.charAt(0).toLowerCase()}${quedanTxt.slice(1)}`, `Paga antes del ${fechaCl(plazo!)} para que tu tienda, tu carta y tus pedidos sigan funcionando.`, quedanTxt, "Pagar ahora", PAGAR]
+      : isExpired || isFreeTrialExpired ? ["Tu menú digital está fuera de línea", "Elige tu plan para que tus clientes vuelvan a verlo.", "Tu menú está fuera de línea", "Ver planes", PLANES]
+      : isToday ? ["Tu plan vence hoy", "Paga hoy y sigues sin cortes.", "Tu plan vence hoy", "Pagar ahora", PAGAR]
+      : isTomorrow ? ["Tu plan vence mañana", "Paga ahora y sigues sin cortes.", "Tu plan vence mañana", "Pagar ahora", PAGAR]
+      : ["Tu plan vence en 2 días", "Paga ahora y sigues sin cortes.", "Tu plan vence en 2 días", "Pagar ahora", PAGAR];
     return (
       <div className={`qc-cinta${peligro ? " qc-cinta-dn" : ""}`} role="status">
-        <style>{`.qc-cinta{position:relative;z-index:26;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center}
-.qc-cinta-dn{background:#B42318}.qc-cinta b{font-weight:700}.qc-cinta span{opacity:.92}
-.qc-cinta a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
-.qc-cinta svg{width:15px;height:15px;flex:none}
-@media(max-width:700px){.qc-cinta span{display:none}}`}</style>
+        <style>{`.qc-cinta{position:relative;z-index:26;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:nowrap;padding:8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center;white-space:nowrap}
+.qc-cinta-dn{background:#B42318}.qc-cinta b{font-weight:700;overflow:hidden;text-overflow:ellipsis;min-width:0}.qc-cinta span{opacity:.92;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.qc-cinta a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;flex:none}
+.qc-cinta svg{width:15px;height:15px;flex:none}.qc-cinta .qc-c{display:none}
+@media(max-width:700px){.qc-cinta span,.qc-cinta .qc-l{display:none}.qc-cinta .qc-c{display:block}.qc-cinta{font-size:12.5px;padding:8px 12px}}`}</style>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></svg>
-        <b>{tit}</b><span>{txt}</span><a href={href}>{cta} →</a>
+        <b className="qc-l">{tit}</b><b className="qc-c">{corto}</b><span>{txt}</span><a href={href}>{cta} →</a>
       </div>
     );
   }

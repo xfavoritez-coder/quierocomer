@@ -697,8 +697,12 @@ export default function AdminLayoutV2({ name, email, restaurants, selectedRestau
       .filter((r) => !r.billingExempt && !r.isDemo && ((r.subscriptionStatus === "ACTIVE" && !!r.currentPeriodEnd && +new Date(r.currentPeriodEnd) < ahora) || r.subscriptionStatus === "PAST_DUE" || r.subscriptionStatus === "UNPAID"));
     if (!mal.length) return null;
     const nom = (r: (typeof mal)[number]) => [r.name, r.branchName || r.commune].filter(Boolean).join(" · ");
-    const tit = mal.length === 1 ? `${nom(mal[0])} tiene el plan vencido` : `${mal.length} de tus sucursales tienen el plan vencido`;
-    const corto = mal.length === 1 ? `${mal[0].branchName || mal[0].commune || mal[0].name}: plan vencido` : `${mal.length} sucursales con el plan vencido`;
+    // Días de holgura que quedan (5 días, igual que Mi suscripción): el menor entre las que siguen activas.
+    const dias = mal.filter((r) => r.subscriptionStatus === "ACTIVE" && r.currentPeriodEnd).map((r) => Math.ceil((+new Date(r.currentPeriodEnd!) + 5 * 864e5 - ahora) / 864e5));
+    const q = dias.length ? Math.min(...dias) : null;
+    const qTxt = q == null ? "" : q > 1 ? `quedan ${q} días` : q === 1 ? "queda 1 día" : "último día";
+    const tit = (mal.length === 1 ? `${nom(mal[0])} tiene el plan vencido` : `${mal.length} de tus sucursales tienen el plan vencido`) + (qTxt ? ` · ${qTxt} para pagar` : "");
+    const corto = mal.length === 1 ? `${mal[0].branchName || mal[0].commune || mal[0].name}: ${qTxt || "plan vencido"}` : `${mal.length} sucursales vencidas${qTxt ? ` · ${qTxt}` : ""}`;
     // Celular (dueño, dic 2026): una sola línea compacta, texto corto a la izquierda y «Pagar →» a la derecha.
     return <div className="qc-cinta qc-cinta-dn qc-cm" role="status">
       <style>{`.qc-cinta{position:relative;z-index:26;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:#FEAC01;color:#fff;font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:center}
