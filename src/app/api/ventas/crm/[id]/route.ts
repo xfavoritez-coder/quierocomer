@@ -9,6 +9,23 @@ export const runtime = "nodejs";
 /** PATCH /api/ventas/crm/[id] — CRM de /ventas: cambia estado, agenda seguimiento o agrega una nota.
  *  Body: { crmStatus?: string, crmFollowUpAt?: string | null, note?: string }
  *  Usa los mismos campos que /leads (crmStatus, crmStatusHistory, crmNotes, crmFollowUpAt) y deja registro en LeadEvent. */
+/** DELETE /api/ventas/crm/[id] — «Borrar cliente» desde la ficha (dueño, dic 2026). No se borra el registro (tiene
+ *  actividad, mensajes y el sincronizador volvería a crearlo): queda con estado «eliminado», sin seguimiento, y deja de
+ *  verse en el CRM y en el inicio de /ventas. Lo puede hacer un ADMIN o el vendedor dueño del local. */
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const seller = await getSellerFromRequest(req);
+  if (!seller) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  const { id } = await params;
+  const lead = await prisma.lead.findUnique({ where: { id }, select: { id: true, crmStatus: true, captureSource: true, sellerId: true } });
+  if (!lead || lead.captureSource === "example") return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+  if (seller.role !== "ADMIN" && lead.sellerId !== seller.id) return NextResponse.json({ error: "Solo un administrador puede borrar este cliente" }, { status: 403 });
+  if (lead.crmStatus === "eliminado") return NextResponse.json({ ok: true });
+  const ts = new Date().toISOString();
+  await prisma.lead.update({ where: { id }, data: { crmStatus: "eliminado", crmFollowUpAt: null, crmStatusHistory: { push: { status: "eliminado", ts, by: seller.name } } } });
+  await addLeadEvent(id, "status_changed", "seller", seller.id, { payload: { from: lead.crmStatus, to: "eliminado", via: "crm" } }).catch(() => {});
+  return NextResponse.json({ ok: true });
+}
+
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const seller = await getSellerFromRequest(req);
   if (!seller) return NextResponse.json({ error: "No autorizado" }, { status: 401 });

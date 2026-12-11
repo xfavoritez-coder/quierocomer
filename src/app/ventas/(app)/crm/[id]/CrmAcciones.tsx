@@ -11,12 +11,28 @@ const aInput = (iso: string | null) => {
 };
 
 // Estado, seguimiento y nueva nota de un local del CRM (PATCH /api/ventas/crm/[id]).
-export default function CrmAcciones({ id, estado, seguimiento }: { id: string; estado: string; seguimiento: string | null }) {
+export default function CrmAcciones({ id, nombre, estado, seguimiento, puedeBorrar = false }: { id: string; nombre: string; estado: string; seguimiento: string | null; puedeBorrar?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nota, setNota] = useState("");
   const [fecha, setFecha] = useState(aInput(seguimiento));
+  const [confirmar, setConfirmar] = useState(false);
+
+  const borrar = async () => {
+    setBusy("borrar"); setError(null);
+    try {
+      const r = await fetch(`/api/ventas/crm/${id}`, { method: "DELETE" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "No se pudo borrar");
+      router.push("/ventas/crm");
+      router.refresh();
+    } catch (e) {
+      setError((e as Error).message);
+      setConfirmar(false);
+      setBusy(null);
+    }
+  };
 
   const guardar = async (cambio: { crmStatus?: string; crmFollowUpAt?: string | null; note?: string }, que: string) => {
     setBusy(que); setError(null);
@@ -61,6 +77,24 @@ export default function CrmAcciones({ id, estado, seguimiento }: { id: string; e
         </div>
       </form>
       {error && <p style={{ color: "#DC2626", fontSize: 14, margin: 0 }}>{error}</p>}
+      {puedeBorrar && (
+        <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14, display: "flex", justifyContent: "flex-end" }}>
+          <button type="button" className="ventas-btn ghost" disabled={!!busy} onClick={() => setConfirmar(true)} style={{ color: "#DC2626", borderColor: "#FECACA", whiteSpace: "nowrap" }}>Borrar cliente</button>
+        </div>
+      )}
+      {confirmar && (
+        <div role="dialog" aria-modal="true" onClick={() => busy !== "borrar" && setConfirmar(false)}
+          style={{ position: "fixed", inset: 0, zIndex: 100, background: "rgba(28,25,23,.45)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: "#fff", borderRadius: 18, padding: 22, width: "100%", maxWidth: 400, boxShadow: "0 20px 50px rgba(0,0,0,.18)" }}>
+            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "#292524" }}>¿Borrar «{nombre}» del CRM?</h3>
+            <p style={{ margin: "8px 0 0", fontSize: 14, color: "#57534E", lineHeight: 1.45 }}>Deja de aparecer en la lista del CRM y en tu inicio de ventas. Sus notas y actividad quedan guardadas.</p>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 18, flexWrap: "wrap" }}>
+              <button type="button" className="ventas-btn ghost" disabled={busy === "borrar"} onClick={() => setConfirmar(false)} style={{ whiteSpace: "nowrap" }}>Cancelar</button>
+              <button type="button" className="ventas-btn" disabled={busy === "borrar"} onClick={borrar} style={{ background: "#DC2626", whiteSpace: "nowrap" }}>{busy === "borrar" ? "Borrando…" : "Sí, borrar"}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

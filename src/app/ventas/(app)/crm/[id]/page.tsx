@@ -38,7 +38,7 @@ export default async function CrmLeadPage({ params }: { params: Promise<{ id: st
       leadEvents: { orderBy: { createdAt: "desc" }, take: 60, select: { id: true, type: true, chapter: true, actor: true, payload: true, createdAt: true } },
     },
   });
-  if (!lead || lead.captureSource === "example") notFound();
+  if (!lead || lead.captureSource === "example" || lead.crmStatus === "eliminado") notFound();
 
   const restaurant = lead.generatedSlug ? await prisma.restaurant.findUnique({ where: { slug: lead.generatedSlug }, select: { slug: true, name: true, isActive: true, isDemo: true } }) : null;
   const qc = (await clientesQC([lead])).get(lead.id) || null;
@@ -88,7 +88,8 @@ export default async function CrmLeadPage({ params }: { params: Promise<{ id: st
 
       <div className="crm-grid">
         <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
-          <CrmAcciones id={lead.id} estado={lead.crmStatus} seguimiento={lead.crmFollowUpAt?.toISOString() ?? null} />
+          <CrmAcciones id={lead.id} nombre={lead.localName} estado={lead.crmStatus} seguimiento={lead.crmFollowUpAt?.toISOString() ?? null}
+            puedeBorrar={seller.role === "ADMIN" || (!!lead.sellerId && lead.sellerId === seller.id)} />
 
           <div className="crm-card">
             <h2>Notas y mensajes</h2>
