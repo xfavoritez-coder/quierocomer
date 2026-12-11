@@ -15,6 +15,7 @@ import { useSessionContext } from "@/lib/admin/SessionContext";
 import { supabase } from "@/lib/supabase";
 import { isOrderSoundEnabled } from "@/app/pos/lib/orderSound";
 import ComandaPrinter from "@/components/ecommerce/ComandaPrinter";
+import { printKitchenComanda, setPrintTransport, setPrintPaperWidth } from "@/lib/pos/bridge";
 import { juntarOpciones } from "@/lib/modificadores/texto";
 import { Btn, PageHead, V2Styles, Girando, fmt } from "@/components/v2/ui";
 import {
@@ -53,6 +54,7 @@ export default function EcommercePedidosPage() {
   const [showWebpayToken, setShowWebpayToken] = useState(false);
   const [printMode, setPrintMode] = useState<"off" | "manual" | "auto">("off");
   const [agentEnabled, setAgentEnabled] = useState(false); // agente de impresión local (ESC/POS)
+  const [transport, setTransport] = useState<"agent" | "imin">("agent"); // Windows ESC/POS | impresora integrada iMin
   const [paperWidth, setPaperWidth] = useState<58 | 80>(80);
   const [printOrder, setPrintOrder] = useState<Order | null>(null);
   const [paused, setPaused] = useState(false); // web cerrada momentáneamente
@@ -61,12 +63,16 @@ export default function EcommercePedidosPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const printModeRef = useRef<"off" | "manual" | "auto">("off");
+  const transportRef = useRef<"agent" | "imin">("agent");
+  const agentEnabledRef = useRef(false);
   const knownPendingRef = useRef<Set<string>>(new Set());
   const firstLoadRef = useRef(true);
   const storeName = session?.restaurants.find((r) => r.id === restaurantId)?.name || "";
   const storeSlug = session?.restaurants.find((r) => r.id === restaurantId)?.slug || null;
 
   useEffect(() => { printModeRef.current = printMode; }, [printMode]);
+  useEffect(() => { transportRef.current = transport; }, [transport]);
+  useEffect(() => { agentEnabledRef.current = agentEnabled; }, [agentEnabled]);
   // Reloj de los tiempos transcurridos.
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
   // La antigua pestaña «Pagados» es ahora el historial filtrado por pagados.
@@ -77,7 +83,19 @@ export default function EcommercePedidosPage() {
     if (!restaurantId) return;
     fetch(`/api/panel/ecommerce/settings?restaurantId=${restaurantId}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d?.config) { setPrintMode(d.config.printMode ?? "off"); setPaperWidth(d.config.printPaperWidth === 58 ? 58 : 80); setAgentEnabled(!!d.config.printToken); } })
+      .then((d) => {
+        if (d?.config) {
+          setPrintMode(d.config.printMode ?? "off");
+          const pw = d.config.printPaperWidth === 58 ? 58 : 80;
+          setPaperWidth(pw);
+          setAgentEnabled(!!d.config.printToken);
+          const tr = d.config.printTransport === "imin" ? "imin" : "agent";
+          setTransport(tr);
+          // Espejar al bridge (localStorage) para que printKitchenComanda enrute al SDK iMin.
+          setPrintTransport(tr);
+          setPrintPaperWidth(pw);
+        }
+      })
       .catch(() => {});
   }, [restaurantId]);
 
@@ -146,7 +164,11 @@ export default function EcommercePedidosPage() {
     if (isOrderSoundEnabled(true)) beep();
     setNewIds((s) => new Set([...s, o.id]));
     if (jump) ir({ ver: null, col: null, entrega: null }, false); // a «Todos»: los nuevos van arriba
-    if (printModeRef.current === "auto") setPrintOrder(o); // impresión automática de comanda
+    // Impresión automática de comanda al llegar el pedido.
+    if (printModeRef.current === "auto") {
+      if (transportRef.current === "imin") void printComanda(o); // SDK iMin (POS Android)
+      else setPrintOrder(o); // navegador / agente
+    }
   }, [ir]);
 
   const fetchOrders = useCallback(async (announce = false) => {
@@ -225,10 +247,39 @@ export default function EcommercePedidosPage() {
     } catch { toast.error("Error de conexión"); }
   }
 
-  // Imprimir comanda: si el local tiene agente de impresión (ESC/POS), lo re-encola
-  // para que el .exe la imprima; si no, cae a la impresión por navegador.
+  // Comanda de cocina para la impresora integrada iMin (POS Android), armada
+  // desde el pedido de la tienda online (misma forma que usa el POS).
+  function kitchenPayloadImin(o: Order) {
+    return {
+      jobId: `${o.id}-kitchen`,
+      type: (o.orderType === "DELIVERY" ? "delivery" : "retiro") as "delivery" | "retiro",
+      orderLabel: `#${o.orderNumber ?? o.id.slice(-5)}`,
+      customerName: o.customerName,
+      customerPhone: o.customerPhone,
+      customerAddress: o.deliveryAddress || undefined,
+      pickupTime: o.scheduledFor || undefined,
+      customerNote: o.notes || undefined,
+      sentBy: "cocina",
+      items: (o.items || []).map((it) => ({
+        quantity: it.quantity,
+        dish_name: it.dishName || it.name || "Producto",
+        modifiers: (it.selectedOptions || []).map((op) => ({ name: op.optionName, price_adjustment: 0 })),
+      })),
+    };
+  }
+
+  // Imprimir comanda. Según el transporte configurado:
+  //  - iMin (POS Android): imprime directo por el SDK web de la impresora integrada.
+  //  - agente Windows (ESC/POS): re-encola para que el .exe la imprima.
+  //  - sin agente: impresión por navegador (ComandaPrinter).
   async function printComanda(o: Order) {
-    if (agentEnabled) {
+    if (transportRef.current === "imin") {
+      const r = await printKitchenComanda(kitchenPayloadImin(o));
+      if (r.ok) toast.success("Impreso en la impresora iMin");
+      else toast.error(r.error || "No se pudo imprimir en la impresora iMin");
+      return;
+    }
+    if (agentEnabledRef.current) {
       try {
         const res = await fetch("/api/panel/ecommerce/print-reenqueue", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, id: o.id }) });
         if (!res.ok) { const d = await res.json().catch(() => ({})); toast.error(d.error || "No se pudo enviar a la impresora"); return; }
