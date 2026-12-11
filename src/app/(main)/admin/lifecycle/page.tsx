@@ -77,7 +77,12 @@ const FILTROS: { key: string; label: string; stages: Stage[]; tono?: Tono }[] = 
   { key: "vencidos", label: "Prueba vencida", stages: ["TRIAL_VENCIDO"], tono: "gris" },
   { key: "demo", label: "Demo", stages: ["DEMO"], tono: "gris" },
 ];
-const ORDENES: [string, string][] = [["actividad", "Actividad reciente"], ["recientes", "Más nuevos"], ["uso", "Más uso"], ["nombre", "Nombre A-Z"]];
+// Orden de «Etapa» al tocar la columna (dueño, dic 2026): de más avanzado (pagando) a menos (lead), demos al final.
+const RANGO_ETAPA: Record<Stage, number> = {
+  ACTIVO: 13, BONIFICADO: 12, TRIAL_USANDO: 11, TRIAL_ACTIVO: 10, TRIAL_DORMIDO: 9, DORMIDO: 8, TRIAL_VENCIDO: 7,
+  ACTIVADO_SIN_USO: 6, LEAD_VIO_NO_ACTIVO: 5, LEAD_NO_VIO: 4, LEAD_PROCESANDO: 3, LEAD_FALLIDO: 2, DEMO: 1,
+};
+const ORDENES: [string, string][] = [["actividad", "Actividad reciente"], ["recientes", "Más nuevos"], ["uso", "Más uso"], ["nombre", "Nombre A-Z"], ["etapa", "Etapa"]];
 const PESTANAS: [string, string][] = [["resumen", "Resumen"], ["plan", "Plan y cobro"], ["actividad", "Actividad"]];
 
 const ACTION_LABELS: Record<string, string> = {
@@ -133,7 +138,7 @@ const contacto = (e: Entry) => ({ nombre: e.owner?.name || e.leadOwner || null, 
 
 function leerUrl() {
   const sp = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
-  return { etapa: sp.get("etapa") || "todos", q: sp.get("q") || "", orden: sp.get("orden") || "actividad", cliente: sp.get("cliente"), pestana: sp.get("pestana") || "resumen", accion: sp.get("accion") };
+  return { etapa: sp.get("etapa") || "todos", q: sp.get("q") || "", orden: sp.get("orden") || "actividad", dir: sp.get("dir") === "asc" ? "asc" : "desc", cliente: sp.get("cliente"), pestana: sp.get("pestana") || "resumen", accion: sp.get("accion") };
 }
 
 // Plan vencido (dueño, dic 2026): si el período ya pasó, no dice «Pagando» sino «Vencido» y en qué día de la
@@ -185,6 +190,7 @@ export default function ClientesPage() {
       if (n.etapa !== "todos") sp.set("etapa", n.etapa);
       if (n.q.trim()) sp.set("q", n.q);
       if (n.orden !== "actividad") sp.set("orden", n.orden);
+      if (n.dir === "asc") sp.set("dir", "asc");
       if (n.cliente) { sp.set("cliente", n.cliente); if (n.pestana !== "resumen") sp.set("pestana", n.pestana); if (n.accion) sp.set("accion", n.accion); }
       const url = window.location.pathname + (sp.toString() ? `?${sp}` : "");
       if (push) window.history.pushState(null, "", url); else window.history.replaceState(null, "", url);
@@ -216,7 +222,7 @@ export default function ClientesPage() {
     if (todosRef.current) return; todosRef.current = true;
     traer(2000).then(aplicar).catch(() => { todosRef.current = false; });
   }, []);
-  useEffect(() => { if (loading) return; if ((u.q.trim() || u.etapa !== "todos" || u.orden !== "actividad" || (u.cliente && !entries.some((e) => e.id === u.cliente))) && entries.length < total) cargarTodos(); }, [u, loading, entries, total, cargarTodos]);
+  useEffect(() => { if (loading) return; if ((u.q.trim() || u.etapa !== "todos" || u.orden !== "actividad" || u.dir === "asc" || (u.cliente && !entries.some((e) => e.id === u.cliente))) && entries.length < total) cargarTodos(); }, [u, loading, entries, total, cargarTodos]);
   const verMas = () => {
     setMasCargando(true);
     fetch(`/api/admin/lifecycle?page=${pageRef.current + 1}&limit=20`).then((r) => r.json()).then((d) => { setEntries((p) => [...p, ...(d.entries || [])]); pageRef.current += 1; }).catch(() => {}).finally(() => setMasCargando(false));
@@ -229,8 +235,17 @@ export default function ClientesPage() {
     const q = norm(u.q.trim());
     if (q) l = l.filter((e) => [e.name, e.slug, e.owner?.name, e.owner?.email, e.leadOwner, e.leadEmail].some((x) => x && norm(x).includes(q)));
     const t = (s: string | null) => (s ? new Date(s).getTime() : 0);
-    return [...l].sort((a, b) => u.orden === "nombre" ? a.name.localeCompare(b.name) : u.orden === "recientes" ? t(b.createdAt) - t(a.createdAt) : u.orden === "uso" ? b.engagement - a.engagement : t(b.lastActivity) - t(a.lastActivity));
-  }, [entries, filtro, u.q, u.orden]);
+    // Cada orden tiene su sentido natural (mayor a menor; el nombre, A-Z); con dir=asc se invierte.
+    const rango = (e: Entry) => (vencido(e) != null ? 12.5 : RANGO_ETAPA[e.stage] ?? 0);
+    const cmp = (a: Entry, b: Entry) => u.orden === "nombre" ? a.name.localeCompare(b.name, "es") : u.orden === "recientes" ? t(b.createdAt) - t(a.createdAt) : u.orden === "uso" ? b.engagement - a.engagement : u.orden === "etapa" ? rango(b) - rango(a) || t(b.lastActivity) - t(a.lastActivity) : t(b.lastActivity) - t(a.lastActivity);
+    return [...l].sort((a, b) => (u.dir === "asc" ? -cmp(a, b) : cmp(a, b)));
+  }, [entries, filtro, u.q, u.orden, u.dir]);
+  // Títulos de la tabla: tocar ordena por esa columna; tocar de nuevo invierte (↓ mayor a menor, ↑ menor a mayor).
+  const colOrden = (k: string, label: string) => {
+    const on = u.orden === k;
+    const flecha = on ? (u.dir === "asc" ? "↑" : "↓") : "";
+    return <button type="button" className={on ? "on" : ""} onClick={() => ir({ orden: k, dir: on && u.dir === "desc" ? "asc" : "desc" })} aria-label={`Ordenar por ${label}`}>{label}{flecha && <i>{flecha}</i>}</button>;
+  };
   const cuenta = (f: (typeof FILTROS)[number]) => {
     if (!stats) return f.stages.length ? entries.filter((e) => f.stages.includes(e.stage)).length : entries.length;
     return ({ todos: stats.total, leads: stats.leads, prueba: stats.enTrial, pagando: stats.activos, dormidos: stats.dormidos, vencidos: stats.vencidos } as Record<string, number>)[f.key] ?? entries.filter((e) => f.stages.includes(e.stage)).length;
@@ -283,7 +298,7 @@ export default function ClientesPage() {
           <input value={u.q} onChange={(e) => ir({ q: e.target.value })} placeholder="Buscar local, dueño o correo" />
           {u.q && <button type="button" aria-label="Borrar" onClick={() => ir({ q: "" })}>×</button>}
         </label>
-        <select className="lc-sel" value={u.orden} onChange={(e) => ir({ orden: e.target.value })} aria-label="Ordenar">
+        <select className="lc-sel" value={u.orden} onChange={(e) => ir({ orden: e.target.value, dir: "desc" })} aria-label="Ordenar">
           {ORDENES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
       </div>
@@ -296,7 +311,7 @@ export default function ClientesPage() {
       </nav>
 
       <div className="lc-list">
-        <div className="lc-th"><span>Local</span><span>Etapa</span><span>Uso</span><span>Última actividad</span></div>
+        <div className="lc-th"><span>{colOrden("nombre", "Local")}</span><span>{colOrden("etapa", "Etapa")}</span><span>{colOrden("uso", "Uso")}</span><span>{colOrden("actividad", "Última actividad")}</span></div>
         {lista.map((e) => {
           const c = contacto(e);
           return (
@@ -824,6 +839,8 @@ const CSS = `
 .lc-list{background:#fff;border:1px solid var(--ln);border-radius:16px;overflow:hidden}
 .lc-th,.lc-row{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1.5fr) 120px 130px;gap:14px;align-items:center;padding:0 18px}
 .lc-th{height:40px;background:var(--bg2);border-bottom:1px solid var(--ln);font-size:12px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.04em}
+.lc-th button{border:0;background:none;padding:0;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.lc-th button:hover{color:var(--tx,#1C1917)}.lc-th button.on{color:#A86E00}.lc-th button i{font-style:normal;font-size:13px}
 .lc-row{min-height:68px;border-bottom:1px solid var(--ln);cursor:pointer;transition:background .12s}
 .lc-row:last-child{border-bottom:0}.lc-row:hover{background:#FBFAF8}.lc-row.on{background:var(--am-t)}
 .lc-row:focus-visible{outline:2px solid var(--am);outline-offset:-2px}
