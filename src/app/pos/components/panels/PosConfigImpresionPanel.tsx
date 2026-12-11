@@ -6,7 +6,7 @@ import {
   listPrinters, setupPrinter, getKitchenMode, setKitchenMode,
   setPrintTransport, setPrintPaperWidth, type PrintTransport,
 } from '@/lib/pos/bridge'
-import { iminGetStatus, getIminConnType, setIminConnType, getIminIp, setIminIp } from '@/lib/pos/iminPrint'
+import { iminGetStatus, getIminConnType, setIminConnType, getIminIp, setIminIp, getIminAutoPrint, setIminAutoPrint } from '@/lib/pos/iminPrint'
 import { buildPrintAgentInstaller, buildPrintAgentUninstaller } from '@/lib/ecommerce/printAgentScript'
 
 const POS_DRIVER_URL = 'https://awbeyxfqtrdfhengabmw.supabase.co/storage/v1/object/public/fotos/drivers/diver-generico-pos.exe'
@@ -89,6 +89,7 @@ export default function PosConfigImpresionPanel({ restaurantId, title, onBack }:
   const [iminIp,       setIminIpState]  = useState('127.0.0.1')
   const [iminTesting,  setIminTesting]  = useState(false)
   const [iminTestMsg,  setIminTestMsg]  = useState('')
+  const [iminAutoPrint, setIminAutoPrintState] = useState(false)
   const printerNameRef   = useRef<HTMLInputElement>(null)
   const printerIpRef     = useRef<HTMLInputElement>(null)
   const kitchenNameRef   = useRef<HTMLInputElement>(null)
@@ -143,7 +144,7 @@ export default function PosConfigImpresionPanel({ restaurantId, title, onBack }:
   const toggleKitchen = () => { const v = !kitchen; setKitchen(v); setKitchenMode(v) }
 
   // ── iMin ──────────────────────────────────────────────────────────
-  useEffect(() => { setIminConn(getIminConnType()); setIminIpState(getIminIp()) }, [])
+  useEffect(() => { setIminConn(getIminConnType()); setIminIpState(getIminIp()); setIminAutoPrintState(getIminAutoPrint()) }, [])
   const checkImin = useCallback(async () => {
     setIminChecking(true); setIminStatus(null)
     const s = await iminGetStatus()
@@ -299,6 +300,18 @@ export default function PosConfigImpresionPanel({ restaurantId, title, onBack }:
               <button onClick={iminTest} disabled={iminTesting} style={{ ...amberBtn, opacity: iminTesting ? 0.7 : 1 }}>{iminTesting ? 'Imprimiendo…' : '🖨️  Imprimir comanda de prueba'}</button>
               {iminTestMsg && <p style={{ textAlign: 'center', fontWeight: 600, fontSize: '0.84rem', color: iminTestMsg.startsWith('✓') ? '#16a34a' : '#e05252', margin: 0 }}>{iminTestMsg}</p>}
               <button onClick={checkImin} style={ghostBtn}>Verificar de nuevo</button>
+
+              {/* Impresión automática en ESTE equipo (sin dejar abierta la pantalla de Pedidos) */}
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: iminAutoPrint ? '#dcfce7' : 'var(--amber-tint)', border: `1.5px solid ${iminAutoPrint ? '#16a34a' : 'var(--amber)'}`, borderRadius: 12, padding: '12px 14px', cursor: 'pointer' }}>
+                <input type="checkbox" checked={iminAutoPrint} onChange={e => { setIminAutoPrint(e.target.checked); setIminAutoPrintState(e.target.checked) }} style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0, accentColor: '#16a34a' }} />
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--ink)' }}>Imprimir pedidos de tienda online automáticamente en este equipo</div>
+                  <div style={{ fontSize: '0.74rem', color: 'var(--ink-2)', margin: '3px 0 0', lineHeight: 1.5 }}>
+                    Enciéndelo <strong>solo en el equipo iMin que tiene la impresora</strong>. Ese equipo imprimirá las comandas de tienda online apenas lleguen, <strong>aunque no tengas abierta la pantalla de Pedidos</strong>. Enciéndelo en <strong>un solo equipo</strong> del local para no duplicar. Imprime desde el momento en que lo activas (los pedidos anteriores no se reimprimen). Requiere Modo de impresión «Automática».
+                  </div>
+                </div>
+              </label>
+
               <div>
                 <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--ink-2)', marginBottom: 5 }}>Conexión</div>
                 <select value={iminConn} onChange={e => changeIminConn(e.target.value as any)} style={selSt}>

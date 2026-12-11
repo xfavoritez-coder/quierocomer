@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { parseStoreConfig, type EcommerceStoreConfig } from "@/lib/ecommerce/store-config";
 import { buildPrintAgentInstaller, buildPrintAgentUninstaller } from "@/lib/ecommerce/printAgentScript";
 import { printTest, setPrintTransport, setPrintPaperWidth } from "@/lib/pos/bridge";
-import { iminGetStatus, getIminConnType, setIminConnType, getIminIp, setIminIp } from "@/lib/pos/iminPrint";
+import { iminGetStatus, getIminConnType, setIminConnType, getIminIp, setIminIp, getIminAutoPrint, setIminAutoPrint } from "@/lib/pos/iminPrint";
 
 const F = "var(--font-display)";
 const FB = "var(--font-body)";
@@ -27,6 +27,7 @@ export default function ImpresionConfig({ restaurantId, storeName }: { restauran
   const [iminIp, setIminIpState] = useState("127.0.0.1");
   const [iminTesting, setIminTesting] = useState(false);
   const [iminTestMsg, setIminTestMsg] = useState("");
+  const [iminAutoPrint, setIminAutoPrintState] = useState(false);
 
   useEffect(() => {
     if (!restaurantId) return;
@@ -61,7 +62,7 @@ export default function ImpresionConfig({ restaurantId, storeName }: { restauran
     setPrintPaperWidth(cfg.printPaperWidth === 58 ? 58 : 80);
   }, [cfg.printTransport, cfg.printPaperWidth]);
   // Canal / IP del iMin (persistidos en el equipo).
-  useEffect(() => { setIminConn(getIminConnType()); setIminIpState(getIminIp()); }, []);
+  useEffect(() => { setIminConn(getIminConnType()); setIminIpState(getIminIp()); setIminAutoPrintState(getIminAutoPrint()); }, []);
 
   const checkImin = useCallback(async () => {
     setIminChecking(true); setIminStatus(null);
@@ -191,6 +192,16 @@ export default function ImpresionConfig({ restaurantId, storeName }: { restauran
               <button type="button" onClick={checkImin} style={{ padding: "9px 14px", borderRadius: 10, border: "1px solid var(--adm-card-border)", background: "transparent", color: "var(--adm-text)", fontFamily: F, fontSize: "0.82rem", fontWeight: 700, cursor: "pointer" }}>Verificar de nuevo</button>
             </div>
             {iminTestMsg && <p style={{ fontFamily: FB, fontWeight: 600, fontSize: "0.8rem", color: iminTestMsg.startsWith("✓") ? "#15803d" : "#e05252", margin: 0 }}>{iminTestMsg}</p>}
+            {/* Impresión automática en ESTE equipo, sin dejar abierta la pantalla de Pedidos */}
+            <label style={{ display: "flex", alignItems: "flex-start", gap: 10, background: iminAutoPrint ? "#dcfce7" : `${ACCENT}1a`, border: `1.5px solid ${iminAutoPrint ? "#16a34a" : ACCENT}`, borderRadius: 10, padding: "10px 12px", cursor: "pointer" }}>
+              <input type="checkbox" checked={iminAutoPrint} onChange={(e) => { setIminAutoPrint(e.target.checked); setIminAutoPrintState(e.target.checked); }} style={{ width: 18, height: 18, marginTop: 2, flexShrink: 0, accentColor: "#16a34a" }} />
+              <div>
+                <div style={{ fontFamily: F, fontWeight: 700, fontSize: "0.86rem", color: "var(--adm-text)" }}>Imprimir pedidos de tienda online automáticamente en este equipo</div>
+                <div style={{ fontFamily: FB, fontSize: "0.72rem", color: "var(--adm-text2)", margin: "3px 0 0", lineHeight: 1.5 }}>
+                  Enciéndelo <strong>solo en el equipo iMin que tiene la impresora</strong>. Ese equipo imprime las comandas de tienda online apenas llegan, <strong>aunque no tengas abierta la pantalla de Pedidos</strong>. Actívalo en <strong>un solo equipo</strong> del local para no duplicar. Imprime desde que lo activas; requiere Modo de impresión «Automática».
+                </div>
+              </div>
+            </label>
             <label style={{ display: "block" }}>
               <span style={lblStyle}>Conexión</span>
               <select value={iminConn} onChange={(e) => changeIminConn(e.target.value as "auto" | "SPI" | "USB" | "Bluetooth")} style={selStyle}>

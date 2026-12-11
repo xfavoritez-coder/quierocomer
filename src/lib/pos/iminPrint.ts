@@ -33,6 +33,36 @@ declare global { interface Window { IminPrinter?: IminCtor } }
 const SDK_URL = "/imin-printer.min.js";
 const LS_IP = "pos_imin_ip";
 const LS_CONNTYPE = "pos_imin_conntype"; // "auto" | ConnectType
+const LS_AUTOPRINT = "pos_imin_autoprint"; // "1" => este equipo imprime tienda online solo
+const LS_AUTOPRINT_SINCE = "pos_imin_autoprint_since"; // ISO: desde cuándo (se fija al activar)
+
+// ── Impresión automática por equipo (iMin) ───────────────────────
+// Flag POR DISPOSITIVO (no por local): marca al equipo iMin que tiene la
+// impresora como el que imprime automáticamente los pedidos de tienda online,
+// sin necesidad de dejar abierta la pantalla de Pedidos. Debe encenderse en UN
+// SOLO equipo del local para no duplicar comandas. Lee PosAutoPrint.
+export function getIminAutoPrint(): boolean {
+  if (typeof window === "undefined") return false;
+  return localStorage.getItem(LS_AUTOPRINT) === "1";
+}
+// Momento desde el cual este equipo empezó a auto-imprimir. Los pedidos
+// anteriores se consideran historial (se confirman en la cola sin imprimir)
+// para no soltar una ráfaga de comandas viejas al activar.
+export function getIminAutoPrintSince(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(LS_AUTOPRINT_SINCE);
+}
+export function setIminAutoPrint(on: boolean): void {
+  if (typeof window === "undefined") return;
+  if (on) {
+    localStorage.setItem(LS_AUTOPRINT, "1");
+    if (!localStorage.getItem(LS_AUTOPRINT_SINCE)) localStorage.setItem(LS_AUTOPRINT_SINCE, new Date().toISOString());
+  } else {
+    localStorage.setItem(LS_AUTOPRINT, "0");
+    localStorage.removeItem(LS_AUTOPRINT_SINCE);
+  }
+  try { window.dispatchEvent(new Event("pos-imin-autoprint-change")); } catch { /* noop */ }
+}
 
 export function getIminIp(): string {
   if (typeof window === "undefined") return "127.0.0.1";

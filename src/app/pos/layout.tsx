@@ -3,6 +3,7 @@ import { Toaster } from 'sonner'
 import PosServiceWorker from './PosServiceWorker'
 import AppPosAlPanel from './AppPosAlPanel'
 import PosOrderSound from './components/PosOrderSound'
+import PosAutoPrint from './components/PosAutoPrint'
 import PosPlanPausa from './PosPlanPausa'
 import './pos.css'
 
@@ -92,6 +93,7 @@ export default function PosLayout({ children }: { children: React.ReactNode }) {
       <PosServiceWorker />
       <AppPosAlPanel />
       <PosOrderSound />
+      <PosAutoPrint />
       <PosPlanPausa />
       {children}
       <Toaster
